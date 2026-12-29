@@ -29,7 +29,7 @@ const DISC_MARKER = /(?<![a-z0-9])dis[ck][ _-]*(\d+)/i;
 /** A `CD` marker. `CD32` and `CD 32X` name a platform, not a disc. */
 const CD_MARKER = /(?<![a-z0-9])cd[ _-]*(?!32(?!\d))(\d+)/i;
 
-/** Only a ROM or non-RAR archive that does not rule every core out can play in the emulator. */
+/** Only a ROM or non-RAR archive whose name leaves a core possible can play. */
 const canPlay = (name: string) => {
   if (getEmulatorJsCore(undefined, name)) return true;
   if (NO_CORE.test(name)) return false;

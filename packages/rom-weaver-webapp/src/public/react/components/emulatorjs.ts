@@ -6,7 +6,7 @@ const PS2_CORE = "tabstationtoo";
 /** Azahar, by the system name EmulatorJS gives it. */
 const N3DS_CORE = "3ds";
 
-/** Systems in beta, by core: anyone can play them, and the player says that they are unfinished. */
+/** Beta systems, by core: anyone can play them, and the player says they are unfinished. */
 const BETA_CORE_SYSTEMS: Readonly<Record<string, string>> = {
   [N3DS_CORE]: "Nintendo 3DS",
   [PS2_CORE]: "PlayStation 2",

@@ -657,9 +657,9 @@ const LABEL_MENU_BUTTONS = `
       })();`;
 
 /**
- * Name the controls menu's rows from the enclosing script's `buttonNames`, keyed by RetroArch button number, and let
- * a core built for EmulatorJS 4.2.3 save states. EmulatorJS builds the menu in its constructor, so the rows are
- * renamed when the loader puts the finished player on `window.EJS_emulator`.
+ * Name the controls menu's rows from the enclosing script's `buttonNames`, keyed by RetroArch button number. Also let
+ * a core built for EmulatorJS 4.2.3 save states. EmulatorJS builds the menu in its constructor. So the rows are
+ * renamed once the loader sets `window.EJS_emulator`.
  */
 const HOOK_PLAYER = `        // The core is built for EmulatorJS 4.2.3, which read a state through save_state_info: "size|address|1",
         // or an error message first. Newer versions call this function on the core instead.
@@ -702,7 +702,7 @@ const HOOK_PLAYER = `        // The core is built for EmulatorJS 4.2.3, which re
           },
         });`;
 
-/** Gives the controls menu the names of the buttons the PlayStation 2 core reads each row as. */
+/** Names each controls-menu row after the button the PlayStation 2 core reads it as. */
 const PS2_CONTROLS = `
       (() => {
         // Keyed by RetroArch button number, since the row labels may be translated.
@@ -1359,10 +1359,8 @@ const FORWARD_DOLPHIN_PERF_LINES = `
       })();`;
 
 /**
- * EmulatorJS has no GameCube, Wii or 3DS control scheme, so its controls menu would give those games generic names.
- * This gives the menu's rows the names of the buttons the core reads them as. EmulatorJS builds that menu in its
- * constructor, so the rows are renamed when the loader puts the finished player on `window.EJS_emulator`. It also lets
- * the core save states.
+ * EmulatorJS has no GameCube, Wii or 3DS control scheme, so its menu would use generic names. This script names each
+ * row after the button the core reads it as. It also lets the core save states.
  */
 const createNamedPlayer = (buttonNames: string) => `
       (() => {

@@ -1,6 +1,6 @@
 /**
- * The on-screen pad of each system. Numbers are the RetroPad inputs that the system's core reads each control from.
- * Positions are design units inside a cluster 180 wide, one for each thumb. `emulator-pad-geometry.ts` places them.
+ * Each system's on-screen pad: numbers are the RetroPad inputs its core reads. Positions are design units in a
+ * 180-wide cluster per thumb; `emulator-pad-geometry.ts` places them.
  */
 
 /** The systems that have their own pad. `generic` covers a core with none. */
@@ -69,7 +69,7 @@ type PadStick = {
   radius: number;
   /** Right, left, down, up. */
   inputs: readonly [number, number, number, number];
-  /** Sends the four D-pad inputs as presses, for a system without a stick of its own. */
+  /** Sends the four D-pad inputs as presses, for a system with no stick. */
   digital: boolean;
   text: string;
   /** The input of pressing this stick in, on a controller that has it. */
@@ -78,7 +78,7 @@ type PadStick = {
 
 type PadControl = PadButton | PadDpad | PadStick;
 
-/** A button that the geometry places: a shoulder button, or a middle one such as Start. */
+/** A shoulder or middle button, such as Start, that the geometry places. */
 type PadKey = { input: number; text: string; name: string; width?: number };
 
 type PadSpec = {
@@ -365,7 +365,7 @@ const defaultDirection = (system: PadSystem): PadDirection => (PADS[system](true
 /** Whether the system's pad can press both sticks in. `analog` is off for a PlayStation game on a digital pad. */
 const hasStickClicks = (system: PadSystem, analog: boolean) => PADS[system](analog).stick?.click !== undefined;
 
-/** The left cluster: the chosen control on top and, on a system with a stick, the other under it. */
+/** Left cluster: chosen control on top; on a stick system, the other under it. */
 const leftCluster = ({ stick }: SystemPad, direction: PadDirection) => {
   if (!stick) {
     const control: PadControl =

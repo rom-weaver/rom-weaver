@@ -366,7 +366,7 @@ const probeDirectDisc = async (blob: Blob, fileName: string, { probeRom, signal 
   try {
     return await probeRom(blob, fileName, { discId: true, signal });
   } catch (error) {
-    // Other systems' ISOs/BINs reach this probe too; one it cannot read still loads the usual way.
+    // Other systems' ISOs and BINs reach this probe too. One it cannot read still loads the usual way.
     if (signal?.aborted) throw error;
     return undefined;
   }
@@ -384,7 +384,7 @@ const directDiscIdentity = async (
   if (!(core && DIRECT_DISC_CORES.has(core))) return undefined;
   if (core === "dolphin" && !gameId) return undefined;
   const discId = coreSharesDiscSaves(core) ? normalizedSha1(probed) : undefined;
-  // Shared-save CD cores (psx, segaSaturn) need `discId` so a plain BIN/ISO shares saves with its CHD.
+  // Shared-save CD cores (psx, segaSaturn) need `discId`, so a plain BIN/ISO shares saves with its CHD.
   if (coreSharesDiscSaves(core) && core !== "dolphin" && !discId) return undefined;
   const sampleKey = gameId ?? platform;
   return discId
@@ -393,11 +393,8 @@ const directDiscIdentity = async (
 };
 
 /**
- * A disc image (ISO, BIN, IMG, GCM, or a compressed Dolphin container) goes to
- * its core as-is without extracting or hashing the entire disc. Returns
- * `undefined` for other files (such as a cartridge `.bin` or unreadable image),
- * which take `ingestRom`. A PSP or PlayStation 2 image also takes `ingestRom`,
- * with `sampledId` to find a save under its sampled ID.
+ * A disc image (ISO, BIN, IMG, GCM, or compressed Dolphin) goes to its core as-is, without a full hash. A file that
+ * gets `undefined` or a `sampledId` (PSP, PS2) takes `ingestRom`; `sampledId` finds a save under the sampled ID.
  */
 const loadEmulatorDirectDisc = async (
   blob: Blob,
@@ -633,9 +630,8 @@ const cartridgePlatform = async (core: string, blob: Blob, fileName: string): Pr
 };
 
 /**
- * Hash an uncompressed cartridge ROM directly with Web Crypto so it does not
- * have to boot the Rust WASM worker just for a SHA-1 checksum. Compressed Z3DS
- * files, disc cores, and oversized images stay on the ingest path.
+ * Hash an uncompressed cartridge ROM with Web Crypto, skipping the WASM worker for SHA-1. Compressed Z3DS files,
+ * disc cores, and oversized images stay on the ingest path.
  */
 const loadDirectCartridgeRom = async (
   blob: Blob,

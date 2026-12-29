@@ -1,6 +1,6 @@
 /**
- * Places a pad's controls in the player, in CSS pixels. `below` puts the whole pad in a band under the picture, for a
- * screen held upright. `sides` puts half of it each side of the picture.
+ * Places a pad's controls in CSS pixels. `below` puts the pad under the picture, for upright screens; `sides` puts half
+ * on each side of it.
  */
 
 import { CLUSTER_WIDTH, L3, R3, type PadControl, type PadKey, type PadSpec } from "./emulator-pad-layouts.ts";

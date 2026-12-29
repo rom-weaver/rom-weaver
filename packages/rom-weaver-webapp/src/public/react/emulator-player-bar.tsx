@@ -466,7 +466,7 @@ const EmulatorPlayerBar = ({
 
   const padVisible = isRunning && padShown(padPreferences.mode, { gamepad: player?.gamepad === true, touch });
   const sendPad = useCallback((input: number, value: number) => send("pad-input", [input, value]), [send]);
-  // The frame reports keys and gamepad presses only while the pad is up to show them.
+  // The frame reports keys and gamepad presses only while the pad is shown.
   useEffect(() => {
     if (!padVisible) return undefined;
     send("pad-watch", true);

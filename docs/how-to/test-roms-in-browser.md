@@ -74,7 +74,7 @@ A PlayStation or Saturn disc with more than one track reaches the player as a ZI
 
 A GameCube game runs on the Dolphin core. Add its disc image or DOL file; [Browser emulator support](../reference/formats.md#browser-emulator-support) lists the accepted formats and limits.
 
-Wii, Nintendo 3DS, and PlayStation 2 support are in beta, and some games may run slowly or not work. The player says so over the picture each time one of their games loads. No Wii game has been tested yet, and Wii saves cannot be loaded or imported.
+Wii, Nintendo 3DS, and PlayStation 2 support is in beta. Some games may run slowly or not work. For each of their games, the player shows a notice over the picture until you dismiss it. No Wii game has been tested yet, and Wii saves cannot be loaded or imported.
 
 On a touch screen, a Nintendo 3DS game has a circle pad above the D-pad, a C-stick under A, B, X, and Y, and L, ZL, R, ZR, **Select**, and **Start**. Tap or click the lower picture to use the 3DS touch screen. On a keyboard:
 
@@ -125,7 +125,9 @@ To link straight to a game, open a hosted weave on the Emulator page: `https://r
 
 ## Use the on-screen pad
 
-The pad has each system's own buttons. It appears by itself on a touch screen. It hides while a gamepad is connected. With a mouse, select **Pad** on the control bar, or set **Show the pad** to **On** in **Menu**, under **Controls**. There, each button shows the keyboard key bound to it.
+A system with a known layout gets its own buttons. Other cores get a generic pad. The pad appears by itself on a touch screen and hides while a gamepad is connected.
+
+With a mouse, select **Pad** on the control bar. Or set **Show the pad** to **On** in **Menu**, under **Controls**. There, each button shows its keyboard key by default.
 
 The same section of the menu has these choices:
 
@@ -133,7 +135,7 @@ The same section of the menu has these choices:
 - **Double-tap a stick to press it in:** for PlayStation and PlayStation 2. Tap a stick twice and hold to press L3 or R3 while you steer. The **L3** and **R3** buttons do the same.
 - **Button size**, **Opacity**, **Show keys on the pad**, and **Left-handed layout**.
 
-A PlayStation game starts with a digital pad, so the pad has no sticks. To get them, choose an analog controller for port 1 under **Controller Port Devices** in the same section.
+A PlayStation game starts with a digital pad, so the pad has no sticks. For sticks, set port 1 to an analog controller. Use **Controller Port Devices** in the same section.
 
 ## Change emulator settings
 

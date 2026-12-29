@@ -78,7 +78,7 @@ const useArea = (host: HTMLElement, touch: boolean) => {
   return area;
 };
 
-/** Tells the player's frame how much room the pad takes, so the picture stays clear of it. */
+/** Tells the frame how much room the pad takes, so the picture stays clear. */
 const useReservedRoom = (host: HTMLElement, mode: PadPlace | "off" | undefined, band: number, gutter: number) => {
   useLayoutEffect(() => {
     const frame = host.parentElement;
@@ -249,7 +249,7 @@ const EmulatorPad = ({
   const size = PAD_SIZE_FACTORS[preferences.size];
   const mode = shown ? area?.mode : undefined;
   const width = area?.width ?? 0;
-  // Only a pad beside the picture depends on the height, which the band under a picture changes.
+  // Only a side pad depends on the height. A band under the picture changes that height.
   const height = mode === "sides" ? (area?.height ?? 0) : 0;
   const placed = useMemo(() => {
     if (!mode) return { band: 0, controls: [], gutter: 0 };
