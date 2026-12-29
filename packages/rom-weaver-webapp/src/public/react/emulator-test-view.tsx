@@ -723,7 +723,7 @@ const EmulatorTestView = ({
       if (data?.source !== "rom-weaver-emulator" || data.kind !== "game-started" || data.gameId !== saveId) return;
       if (keptFilesRef.current.has(file)) return;
       keptFilesRef.current.add(file);
-      // Two formats of a disc share a save but are two ROMs, so each is kept under the ID that only it has.
+      // Two formats of a disc share a save but are two ROMs. Each keeps the ID only it has.
       void Promise.resolve(currentGame.saveIds?.())
         .then(async (ids) => {
           const gameId = ids?.[0] ?? romSha1;

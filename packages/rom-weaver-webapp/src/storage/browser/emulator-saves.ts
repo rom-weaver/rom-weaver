@@ -818,15 +818,15 @@ const listEmulatorSaveSha1s = async (): Promise<string[]> => {
 };
 
 /**
- * Moves a disc's earlier save from an ID of its own to the ID that every format of the disc shares, and returns
- * the ID to use. `ownIds` MUST be IDs that have a save. With several, or when another format already has a save
- * under `sharedId`, nothing moves and the first own ID stays in use, so no save replaces another.
+ * Moves a disc's earlier save from its own ID to the shared ID. Returns the ID to use.
+ * `ownIds` MUST be IDs that have a save. Nothing moves with several, or when `sharedId` already has a save.
+ * The first own ID then stays in use, so no save replaces another.
  */
 const adoptEmulatorSave = async (sharedId: string, ownIds: readonly string[]): Promise<string> => {
   const [ownId] = ownIds;
   if (!ownId) return sharedId;
   if (ownIds.length > 1) return ownId;
-  // Also brings an even older `.chd` record to this ID.
+  // Also moves a `.chd` record to this ID.
   if (!(await readEmulatorSave(ownId))) return sharedId;
   let moved = false;
   let saveId = ownId;

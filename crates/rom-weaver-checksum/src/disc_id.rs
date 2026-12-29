@@ -1,8 +1,8 @@
 //! Computes one ID for a CD game, whether its disc is stored raw or as a CHD.
 //!
 //! A compressed CHD stores a CRC-16 of every 8-sector hunk in its map. The ID is a SHA-1 over
-//! those CRCs, so a CHD gives it without decoding the disc, and a raw image gives the same ID in
-//! one pass. Any changed byte in a covered sector changes the CRC of its hunk.
+//! those CRCs. A CHD gives it without decoding the disc. A raw image gives the same ID in one
+//! pass. Any changed byte in a covered sector changes the CRC of its hunk.
 //!
 //! The ID covers whole hunks of the first data track, up to the end of its ISO 9660 volume. That
 //! part is the same in a track file, a merged BIN, a CHD, and a disc extracted from a PBP.

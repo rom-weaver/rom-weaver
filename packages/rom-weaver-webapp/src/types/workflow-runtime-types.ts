@@ -234,7 +234,7 @@ type CompressionWorkflowOptions = {
   chdSplitBin?: boolean;
   /** Probe only: also report which members a trim would extract (`probe --trim-members`). */
   trimMembers?: boolean;
-  /** Probe only: also read the disc ID that every container of the same disc shares (`probe --disc-id`). */
+  /** Probe only. Also read the disc ID that all containers of a disc share (`probe --disc-id`). */
   discId?: boolean;
   romFilter?: boolean;
   patchFilter?: boolean;
@@ -366,7 +366,7 @@ type CompressionProbeResult = {
   chdCreateMode?: string;
   /** Six-character disc ID read from a GameCube or Wii disc header. */
   gameId?: string;
-  /** With `discId`: 40 hex digits, the same for this disc's plain image and its compressed containers. */
+  /** With `discId`: 40 hex digits. Same for this disc's plain image and compressed containers. */
   discId?: string;
   /** Digests read from a CHD header, without decompressing the payload. */
   chd?: { rawSha1?: string; sha1?: string };

@@ -1220,8 +1220,8 @@ impl ChdContainerHandler {
         Ok(layout)
     }
 
-    /// The disc ID of a CD CHD from the CRCs in its hunk map, or `None` when the CHD cannot give
-    /// one; see [`rom_weaver_checksum::disc_id`].
+    /// The disc ID of a CD CHD from its hunk CRCs, or `None` when the CHD cannot give one.
+    /// See [`rom_weaver_checksum::disc_id`].
     pub(crate) fn read_disc_id(&self, source: &Path) -> Result<Option<String>> {
         let chd = ChdReadSession::open(source, None)?;
         if chd.media_kind() != ChdMediaKind::CdRom
@@ -1240,7 +1240,7 @@ impl ChdContainerHandler {
             return Ok(None);
         }
         let track_sectors = track.frames.saturating_sub(track.pad_frames);
-        // Too short a track to hold a volume descriptor also has no ID.
+        // A track under 24 sectors gets no ID: no full hunk follows its volume descriptor.
         if disc_id::disc_id_hunks(track_sectors, None).is_none() {
             return Ok(None);
         }

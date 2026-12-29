@@ -1,5 +1,5 @@
-//! Reads the ID of a disc image without decoding the whole disc, so that a compressed image and an
-//! uncompressed one of the same disc give the same ID.
+//! Reads a disc image's ID without decoding the whole disc.
+//! A compressed and an uncompressed image of one disc get the same ID.
 
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
@@ -27,8 +27,8 @@ const MAX_LOADED_BYTES: u64 = 24 * 1024 * 1024;
 const FILE_PIECES: u64 = 8;
 const FILE_PIECE_BYTES: u64 = 128 * 1024;
 
-/// The ID of the CD or GameCube disc in `source`, or `None` for an image without one: another
-/// system's disc, a file that is no disc, or a CHD that does not store its hunk CRCs.
+/// The ID of the CD or GameCube disc in `source`, or `None` for another system's disc, a non-disc
+/// file, or a CHD without hunk CRCs.
 ///
 /// Reads headers, the CHD hunk map, and samples. It never decodes the whole disc.
 pub fn read_disc_id(source: &Path) -> Result<Option<String>> {
@@ -103,7 +103,7 @@ impl DiscStream for ReadAheadStream {
                 buf = rest;
                 continue;
             }
-            // A read that goes on where the last one ended is part of a long run, so read further.
+            // A read that continues the last one is part of a long run. Read further.
             let ahead = if offset == self.window_end() {
                 (self.window.len() * 2).clamp(MIN_READ_BYTES, MAX_READ_BYTES)
             } else {

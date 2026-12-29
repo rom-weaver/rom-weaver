@@ -37,7 +37,7 @@ const normalizedSha1 = (value: string | undefined): string | undefined => {
 /** The IDs of a loaded disc's save. `checksum` names the save; see `LoadedEmulatorRom.saveIds` for the rest. */
 type SaveIdentity = Pick<LoadedEmulatorRom, "checksum" | "saveIds">;
 
-/** `ownIds` are the IDs that only this file has, which named its saves before formats shared one. */
+/** `ownIds` are the IDs that only this file has. Earlier saves of the file are under them. */
 const discSaveIdentity = (discId: string, ownIds: () => Promise<string[]>): SaveIdentity => {
   let ids: Promise<string[]> | undefined;
   return {
@@ -49,7 +49,7 @@ const discSaveIdentity = (discId: string, ownIds: () => Promise<string[]>): Save
   };
 };
 
-/** A disc's save is shared by its formats when the core plays more than one and the engine named the disc. */
+/** Formats share a disc's save when the core plays several and the engine named the disc. */
 const sharedSaveIdentity = (
   core: string | undefined,
   discId: string | undefined,
@@ -271,15 +271,13 @@ const playableExtract = async (
 };
 
 /**
- * A CHD goes to EmulatorJS as-is when its core reads CHD: a decompressed
- * multi-track disc would be several files the player cannot take as one blob.
- * The metadata-only probe supplies the platform, decoded from the disc data,
- * and the IDs that name the save. `playableChd` returns `undefined` when the
- * disc belongs to a core that cannot read a CHD (ppsspp) or the probe named no
- * platform at all, leaving the caller to extract the disc as it did before.
+ * A CHD goes to EmulatorJS as-is when its core reads CHD. A decompressed multi-track disc is several files,
+ * which the player cannot take as one blob. The metadata-only probe reads the platform from the disc data,
+ * and the IDs that name the save. `playableChd` returns `undefined` for a core that cannot read a CHD (ppsspp),
+ * or when the probe named no platform. The caller then extracts the disc.
  *
- * An archived CHD plays as-is only on PlayStation 2. Other archived discs have saves from before formats shared
- * one, under the extracted disc's SHA-1. They MUST still be extracted, or those saves are not found.
+ * An archived CHD plays as-is only on PlayStation 2. Other archived discs MUST still be extracted.
+ * Some have saves under the extracted disc's SHA-1, which are not found otherwise.
  */
 const probeEmulatorChd = async (blob: Blob, fileName: string, probeRom: ProbeRom, options: LoadEmulatorRomOptions) => {
   let sequence = 0;
@@ -328,8 +326,8 @@ const DISC_IDENTITY_PIECE_BYTES = 64 * 1024;
 
 /**
  * SHA-1 of the game ID, the file size, the first 8 MiB and 64 evenly spaced 64 KiB pieces after it. It differs
- * between an ISO and an RVZ of one disc. It named every GameCube save before the formats shared one, and PSP and
- * PlayStation 2 disc images for a while, so the result MUST NOT change, or those saves are not found.
+ * between an ISO and an RVZ of one disc. The result MUST NOT change, or stored saves are not found.
+ * GameCube, PSP and PlayStation 2 disc images have saves under it.
  */
 const directDiscChecksum = async (blob: Blob, gameId: string): Promise<string> => {
   const parts: BlobPart[] = [`${gameId}:${blob.size}:`, blob.slice(0, DISC_IDENTITY_HEAD_BYTES)];
@@ -412,8 +410,8 @@ type LoadedEmulatorRom = {
   /** Names the game's save: the ROM's SHA-1, or for a disc the ID that its formats share. */
   checksum: string;
   /**
-   * Set for a disc whose formats share a save: every ID that a save of this file can have. The first one belongs
-   * to this file alone. Reads part of the disc on the first call.
+   * Set for a disc whose formats share a save. It lists every ID that a save of this file can have.
+   * The first one belongs to this file alone. Reads part of the disc on the first call.
    */
   saveIds?: () => Promise<string[]>;
   fileName: string;
@@ -570,7 +568,7 @@ const loadExtractedRom = async (
     core,
     chd ? chd.discId : chosen.checksums?.[DISC_ID_ALGORITHM],
     checksum,
-    // Archived discs played as they were for a while, with their saves under the CHD's payload SHA-1.
+    // An archived disc can also have a save under the CHD's payload SHA-1.
     options.archivedChd ? chdPayloadSha1(chd) : undefined,
   );
   // The save ID is the chosen file's, even for a disc played as a ZIP. Earlier saves are still found.

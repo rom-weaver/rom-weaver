@@ -212,7 +212,7 @@ const CORES_WITHOUT_SAVE_LIST: ReadonlySet<string> = new Set(["3ds", "dolphin", 
 const coreKeepsSaveList = (core: string) => !CORES_WITHOUT_SAVE_LIST.has(core);
 
 /**
- * Cores that play a disc both as a plain image and as a compressed copy, so both use one save. A PlayStation 2 game
+ * Cores that play a disc plain and compressed, so both use one save. A PlayStation 2 game
  * is left out, because every one of them saves to the same memory card.
  */
 const SHARED_DISC_SAVE_CORES: ReadonlySet<string> = new Set(["dolphin", "psx", "segaSaturn"]);

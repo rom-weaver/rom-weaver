@@ -146,9 +146,12 @@ impl<F: Read + Seek> Chd<F> {
 }
 
 impl ChdReaderMetadata {
-    /// The CRC-16 that a V5 map stores for each of the first `count` decoded hunks, following
-    /// hunks that repeat an earlier one. `None` when any of them has none: an uncompressed map,
+    /// The CRC-16 a V5 map stores for each of the first `count` decoded hunks. Repeated hunks
+    /// follow the earlier hunk they copy. `None` when any of them has none: an uncompressed map,
     /// a map before V5, or a hunk held by a parent CHD.
+    ///
+    /// The V5 map layout is in
+    /// [chd.cpp](https://github.com/mamedev/mame/blob/74b9fae5a3ca3c99828fe41da154e3c84951414e/src/lib/util/chd.cpp).
     pub(crate) fn stored_hunk_crc16s(&self, count: u32) -> Option<Vec<u16>> {
         (0..count)
             .map(|hunk| self.stored_hunk_crc16(hunk))
