@@ -137,13 +137,14 @@ const ButtonControl = ({ control, lit, keys }: ControlProps<PadButton>) => (
 const ARROWS = ["M50 6 59 18H41Z", "M50 94 41 82H59Z", "M6 50 18 41V59Z", "M94 50 82 59V41Z"];
 
 const DpadControl = ({ control, lit, keys }: ControlProps<PadDpad>) => {
-  const names = keysOf(DPAD_INPUTS, keys);
+  const inputs = control.inputs ?? DPAD_INPUTS;
+  const names = keysOf(inputs, keys);
   return (
     <div className="emulator-pad-dpad" style={at(control, control.size, control.size)}>
       <svg aria-hidden="true" viewBox="0 0 100 100">
         <path d="M33 4q0-4 4-4h26q4 0 4 4v29h29q4 0 4 4v26q0 4-4 4H67v29q0 4-4 4H37q-4 0-4-4V67H4q-4 0-4-4V37q0-4 4-4h29Z" />
         {ARROWS.map((path, index) => (
-          <path data-lit={lit.has(DPAD_INPUTS[index] as number) || undefined} d={path} key={path} />
+          <path data-lit={lit.has(inputs[index] as number) || undefined} d={path} key={path} />
         ))}
       </svg>
       <KeyLabel text={names === "↑ ↓ ← →" ? "↑↓←→" : names} />

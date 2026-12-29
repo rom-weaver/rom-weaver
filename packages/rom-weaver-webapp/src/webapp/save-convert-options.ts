@@ -137,6 +137,10 @@ const SAVE_SYSTEMS: readonly SaveSystemOption[] = [
   { extension: "srm", id: "sms", labelId: "ui.saves.convert.system.sms" },
   { extension: "srm", id: "genesis", labelId: "ui.saves.convert.system.genesis" },
   { extension: "srm", id: "saturn", labelId: "ui.saves.convert.system.saturn" },
+  { extension: "srm", id: "pce", labelId: "ui.saves.convert.system.pce" },
+  { extension: "srm", id: "vb", labelId: "ui.saves.convert.system.vb" },
+  { extension: "flash", id: "ngp", labelId: "ui.saves.convert.system.ngp" },
+  { extension: "srm", id: "ws", labelId: "ui.saves.convert.system.ws" },
 ];
 
 /** Systems whose ROM header says how its save chip is wired. */

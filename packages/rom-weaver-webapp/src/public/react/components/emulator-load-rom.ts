@@ -128,6 +128,12 @@ const NCCH_NO_CRYPTO_FLAG = 0x04;
 const hasMagic = (bytes: Uint8Array, magic: string) =>
   bytes.length >= 0x104 && String.fromCharCode(...bytes.subarray(0x100, 0x104)) === magic;
 
+/** Mega Drive and 32X ROMs share the header at 0x100; its console name separates them. */
+const isSega32xRom = async (blob: Blob) => {
+  const bytes = await readBlobRange(blob)(0x100, 0x10);
+  return bytes.length >= 0x10 && String.fromCharCode(...bytes).includes("32X");
+};
+
 /**
  * Whether a 3DS cartridge image (NCSD) or executable (NCCH) is still encrypted.
  * Azahar refuses an NCCH without the no-crypto flag, and EmulatorJS then shows
@@ -584,7 +590,8 @@ const loadDirectCartridgeRom = async (
   options.signal?.throwIfAborted();
   const checksum = await sha1Hex(await blob.arrayBuffer());
   options.signal?.throwIfAborted();
-  return { blob, checksum, fileName };
+  const is32x = core === "segaMD" && (await isSega32xRom(blob));
+  return { blob, checksum, fileName, ...(is32x ? { platform: "Sega 32X" } : {}) };
 };
 
 const readEmulatorRom = async (
@@ -658,7 +665,11 @@ const loadEmulatorRom = async (
 ): Promise<LoadedEmulatorRom> => {
   const directCartridge = await loadDirectCartridgeRom(blob, fileName, options);
   if (directCartridge) return directCartridge;
-  const loaded = await readEmulatorRom(blob, fileName, options);
+  const ingested = await readEmulatorRom(blob, fileName, options);
+  const loaded =
+    ingested.platform?.trim() === "Sega Mega Drive _ Genesis" && (await isSega32xRom(ingested.blob))
+      ? { ...ingested, platform: "Sega 32X" }
+      : ingested;
   if (!loaded.saveIds) return loaded;
   return { ...loaded, checksum: await resolveEmulatorSaveId(loaded.checksum, loaded.saveIds) };
 };

@@ -801,18 +801,19 @@ The `retroarch` target writes what each system's RetroArch core reads. The brows
 
 | `--system` | System | Core save |
 | --- | --- | --- |
-| `nes`, `snes`, `gb`, `gba`, `sms` | NES, Super Nintendo, Game Boy and Game Boy Color, Game Boy Advance, Master System and Game Gear | Raw save, `.srm` |
+| `nes`, `snes`, `gb`, `gba`, `sms`, `pce`, `vb`, `ws` | NES, Super Nintendo, Game Boy and Game Boy Color, Game Boy Advance, Master System and Game Gear, PC Engine and TurboGrafx-16, Virtual Boy, WonderSwan and WonderSwan Color | Raw save, `.srm` |
 | `nds` | Nintendo DS | Raw save, `.sav` |
 | `n64` | Nintendo 64 | 296,960-byte Mupen64Plus save, `.srm` |
 | `psx` | PlayStation | Raw 128 KiB card, `.srm` |
 | `ps2` | PlayStation 2 | 8 MiB card with ECC, `.ps2` |
 | `gamecube` | GameCube | One `.gci` for each save |
-| `genesis` | Genesis and Mega Drive | Save RAM at its cartridge addresses, `.srm` |
+| `genesis` | Genesis, Mega Drive, and 32X | Save RAM at its cartridge addresses, `.srm` |
 | `saturn` | Sega Saturn | 64 KiB backup RAM bus dump, `.srm` |
+| `ngp` | Neo Geo Pocket and Color | NeoPop flash save, `.flash` |
 
 - Mupen64Plus stores SRAM and FlashRAM with each 32-bit word reversed. For most games that the editor recognizes, the conversion finds the byte order from the data. Otherwise it keeps the bytes and warns; swap the words if the game finds no save.
 - Some Genesis cartridges wire the save chip to every second byte. With the ROM, a save with its bytes back to back is spread over those addresses. Without the ROM, or when its header does not describe the save chip, the bytes are kept with a warning. A ROM with an `.smd` copier header or in an archive is not read.
-- The Atari Lynx and Atari 7800 cores read no `.srm`, so they have no conversion.
+- The Atari 2600, Atari 7800, and Atari Lynx cores read no `.srm`. They have no conversion.
 - A wrapper of another system is an error. A raw save does not name its system, so it is not checked.
 
 [Convert saves in the browser](../how-to/convert-game-saves-browser.md) and [from the CLI](../how-to/convert-game-saves-cli.md) give the procedures.

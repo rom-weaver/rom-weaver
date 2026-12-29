@@ -9,7 +9,7 @@ import { useFullscreenIdle } from "./emulator-fullscreen-idle.ts";
 import { downloadBytes, getFileStem } from "./emulator-download.ts";
 import { nextStateSlot, usePlayerStateActions } from "./emulator-player-actions.ts";
 import { EmulatorPad } from "./emulator-pad.tsx";
-import { padSystem } from "./emulator-pad-layouts.ts";
+import { padSystem, VB_RIGHT_DPAD_REMAP } from "./emulator-pad-layouts.ts";
 import { changePadPreferences, padShown, usePadPreferences } from "./emulator-pad-preferences.ts";
 import { BarButton, barButtons, type BarActions, type MenuOpener } from "./emulator-player-buttons.tsx";
 import { type MenuGame, PlayerMenuPanel, usePendingRestart } from "./emulator-player-menu-panel.tsx";
@@ -32,8 +32,12 @@ type FrameMessage = {
 const NO_INPUTS: ReadonlySet<number> = new Set();
 
 /** The keyboard key that player one has for each input. */
-const keyBindings = (data: PlayerMenuData | undefined) =>
-  new Map((data?.controls ?? []).flatMap(({ id, players }) => (players[0]?.key ? [[id, players[0].key]] : [])));
+const keyBindings = (data: PlayerMenuData | undefined, core: string) => {
+  const remap = core === "vb" ? VB_RIGHT_DPAD_REMAP : undefined;
+  return new Map(
+    (data?.controls ?? []).flatMap(({ id, players }) => (players[0]?.key ? [[remap?.[id] ?? id, players[0].key]] : [])),
+  );
+};
 
 const screenshotName = ({ format = "png" }: FrameMessage, fileName: string) => `${getFileStem(fileName)}.${format}`;
 
@@ -263,7 +267,7 @@ const EmulatorPlayerBar = ({
       setLit(NO_INPUTS);
     };
   }, [padVisible, send]);
-  const keys = useMemo(() => keyBindings(menuData), [menuData]);
+  const keys = useMemo(() => keyBindings(menuData, game.core), [game.core, menuData]);
 
   // A recording ends from the bar, the menu, or by itself.
   const recording = player?.recording === true;

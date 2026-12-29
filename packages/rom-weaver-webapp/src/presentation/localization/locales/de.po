@@ -4835,13 +4835,13 @@ msgstr "GameShark-SP-Container"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.saves.convert.system.genesis"
-msgstr "Genesis und Mega Drive"
+msgid "ui.saves.convert.genesisRom"
+msgstr "Genesis-, Mega-Drive- oder 32X-ROM (optional)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.saves.convert.genesisRom"
-msgstr "Genesis-ROM (optional)"
+msgid "ui.saves.convert.system.genesis"
+msgstr "Genesis, Mega Drive und 32X"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6070,6 +6070,11 @@ msgstr "Zuerst wird die CUE benötigt."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.ngp"
+msgstr "Neo Geo Pocket und Color"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.convert.system.nes"
 msgstr "NES"
 
@@ -7157,6 +7162,11 @@ msgstr "Anleitungen zum Patchen"
 #: src/presentation/localization/messages.ts
 msgid "ui.player.pause"
 msgstr "Pause"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.pce"
+msgstr "PC Engine und TurboGrafx-16"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10870,6 +10880,11 @@ msgstr "Quelltext auf GitHub"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.vb"
+msgstr "Virtual Boy"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.convert.layout.vgs"
 msgstr "Virtual-Game-Station-Karte (.mem)"
 
@@ -11137,6 +11152,11 @@ msgstr "Ist der Spielordner in Chrome oder Edge geöffnet, benennt „im Ordner�
 #: src/presentation/localization/messages.ts
 msgid "ui.remoteSave.settingsNote"
 msgstr "Mit WebDAV kannst du einen exportierten Spielstand auch dort speichern."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.ws"
+msgstr "WonderSwan und WonderSwan Color"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

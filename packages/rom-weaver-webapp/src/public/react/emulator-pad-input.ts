@@ -70,8 +70,9 @@ type Press = (input: number, value: number) => void;
 const pressButton = ({ input, analog }: PadButton, press: Press) => press(input, analog ? FULL : 1);
 
 const pressDpad = (control: PadDpad, { x, y }: Pointer, press: Press) => {
+  const inputs = control.inputs ?? DPAD_INPUTS;
   directions(x - control.x, y - control.y, control.size * 0.12).forEach((held, index) => {
-    if (held) press(DPAD_INPUTS[index] ?? DPAD_INPUTS[0], 1);
+    if (held) press(inputs[index] ?? inputs[0], 1);
   });
 };
 

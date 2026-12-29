@@ -4835,13 +4835,13 @@ msgstr "Contenedores de GameShark SP"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.saves.convert.system.genesis"
-msgstr "Genesis y Mega Drive"
+msgid "ui.saves.convert.genesisRom"
+msgstr "ROM de Genesis, Mega Drive o 32X (opcional)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.saves.convert.genesisRom"
-msgstr "ROM de Genesis (opcional)"
+msgid "ui.saves.convert.system.genesis"
+msgstr "Genesis, Mega Drive y 32X"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6070,6 +6070,11 @@ msgstr "Primero se necesita el CUE."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.ngp"
+msgstr "Neo Geo Pocket y Color"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.convert.system.nes"
 msgstr "NES"
 
@@ -7157,6 +7162,11 @@ msgstr "Guías de parches"
 #: src/presentation/localization/messages.ts
 msgid "ui.player.pause"
 msgstr "Pausa"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.pce"
+msgstr "PC Engine y TurboGrafx-16"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10870,6 +10880,11 @@ msgstr "Ver el código en GitHub"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.vb"
+msgstr "Virtual Boy"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.convert.layout.vgs"
 msgstr "Tarjeta de Virtual Game Station (.mem)"
 
@@ -11137,6 +11152,11 @@ msgstr "Con la carpeta del juego abierta en Chrome o Edge, «en la carpeta» ren
 #: src/presentation/localization/messages.ts
 msgid "ui.remoteSave.settingsNote"
 msgstr "Con WebDAV, al exportar una partida también puedes guardarla allí."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.ws"
+msgstr "WonderSwan y WonderSwan Color"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

@@ -3,17 +3,23 @@ EmulatorJS 4.2.3 and selected EmulatorJS core assets are self-hosted by RomWeave
 EmulatorJS runtime license: GPL-3.0. See LICENSE.
 
 Self-hosted cores:
+@emulatorjs/core-beetle_vb (COPYING)
 @emulatorjs/core-fceumm (Copying)
 @emulatorjs/core-gambatte (COPYING)
 @emulatorjs/core-genesis_plus_gx (LICENSE)
 @emulatorjs/core-handy
+@emulatorjs/core-mednafen_ngp (COPYING)
+@emulatorjs/core-mednafen_pce (COPYING)
+@emulatorjs/core-mednafen_wswan (COPYING)
 @emulatorjs/core-melonds (LICENSE)
 @emulatorjs/core-mgba (LICENSE)
 @emulatorjs/core-mupen64plus_next (LICENSE)
 @emulatorjs/core-pcsx_rearmed (COPYING)
+@emulatorjs/core-picodrive (COPYING)
 @emulatorjs/core-prosystem (License.txt)
 @emulatorjs/core-smsplus
 @emulatorjs/core-snes9x (LICENSE)
+@emulatorjs/core-stella2014
 @emulatorjs/core-yabause
 tabstationtoo (GPL-3.0-or-later): PCSX2 compiled to WebAssembly and packed as an
 EmulatorJS core. Source: https://github.com/rom-weaver/TabStationToo/tree/emulatorjs-core-c77b823

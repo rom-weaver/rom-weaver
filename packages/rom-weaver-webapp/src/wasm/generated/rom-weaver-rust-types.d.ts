@@ -904,7 +904,7 @@ export type SaveExportSchemaCommand = { input?: string, game?: string, rom_sha1?
 
 export type SaveLayout = "raw" | "dsv" | "sps" | "gsv" | "gme" | "vgs" | "vmp" | "n64-srm" | "n64-files" | "mcs" | "psv" | "ps2" | "psu" | "gci" | "saturn-32k" | "saturn-64k" | "retroarch";
 
-export type SaveSystem = "nes" | "snes" | "gb" | "gba" | "nds" | "n64" | "psx" | "ps2" | "saturn" | "genesis" | "sms" | "gamecube";
+export type SaveSystem = "nes" | "snes" | "gb" | "gba" | "nds" | "n64" | "psx" | "ps2" | "saturn" | "genesis" | "sms" | "gamecube" | "pce" | "vb" | "ngp" | "ws";
 
 export type SaveConvertCommand = { input: Array<string>, format: SaveLayout, system?: SaveSystem, output?: string, size?: number, fill?: number, truncate?: boolean, swap_words?: boolean, split_paks?: boolean, template?: string, rom?: string, force?: boolean, };
 

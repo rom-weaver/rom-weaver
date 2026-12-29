@@ -2,6 +2,7 @@ import { runInNewContext } from "node:vm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createEmulatorDocument } from "../../src/public/react/components/emulator-document.ts";
 import { createPlayerControlsScript } from "../../src/public/react/components/emulator-player-controls.ts";
+import { VB_RIGHT_DPAD_REMAP } from "../../src/public/react/emulator-pad-layouts.ts";
 import { padShown } from "../../src/public/react/emulator-pad-preferences.ts";
 
 type Message = Record<string, unknown>;
@@ -9,9 +10,16 @@ type Message = Record<string, unknown>;
 /** Runs the frame script against a fake EmulatorJS with a running two-disc game. */
 const startControls = ({
   canStop = true,
+  inputRemap,
   packsStopState = false,
   canvas = { height: 480, width: 640 },
   settings = {} as Record<string, string>,
+}: {
+  canStop?: boolean;
+  inputRemap?: Readonly<Record<number, number>>;
+  packsStopState?: boolean;
+  canvas?: { height: number; width: number };
+  settings?: Record<string, string>;
 } = {}) => {
   const drawImage = vi.fn();
   let drawsFrames = true;
@@ -35,6 +43,7 @@ const startControls = ({
     setCurrentDisk: vi.fn((next: number) => {
       disc = next;
     }),
+    simulateInput: vi.fn(),
     supportsStates: () => true,
     toggleMainLoop: vi.fn(),
     toggleSlowMotion: vi.fn(),
@@ -69,6 +78,7 @@ const startControls = ({
     createPlayerControlsScript({
       gameIdLiteral: '"game"',
       gameLabelLiteral: '"Game"',
+      inputRemap,
       showSaveInterval: false,
       packsStopState,
     }),
@@ -95,6 +105,7 @@ const startControls = ({
     },
   );
   const originalQuickLoad = gameManager.quickLoad;
+  const originalSimulateInput = gameManager.simulateInput;
   (window.__romWeaverStartControls as (player: unknown) => void)(emulator);
   const send = async (data: Message, source: unknown = parent) => {
     await receive?.({ data: { gameId: "game", source: "rom-weaver-emulator", ...data }, source });
@@ -114,7 +125,18 @@ const startControls = ({
   const holdFrames = () => {
     drawsFrames = false;
   };
-  const player = { command, drawImage, emulator, gameManager, holdFrames, move, originalQuickLoad, posted, send };
+  const player = {
+    command,
+    drawImage,
+    emulator,
+    gameManager,
+    holdFrames,
+    move,
+    originalQuickLoad,
+    originalSimulateInput,
+    posted,
+    send,
+  };
   return { ...player, packStopState, stopState };
 };
 
@@ -313,5 +335,28 @@ describe("player controls frame script", () => {
     // EmulatorJS's own pad stays hidden, so there is never a second one.
     const player = createEmulatorDocument("/data/", "blob:game", "game.nes", "nes");
     expect(player).toContain(".ejs_virtualGamepad_parent{display:none!important}");
+  });
+
+  it("remaps Virtual Boy Right D-Pad inputs to Beetle VB's digital inputs and pad lights", async () => {
+    const player = startControls({ inputRemap: VB_RIGHT_DPAD_REMAP });
+    await player.command("pad-watch", true);
+    player.gameManager.simulateInput(0, 19, 32767);
+    player.gameManager.simulateInput(0, 19, 0);
+    player.gameManager.simulateInput(0, 4, 1);
+    expect(player.originalSimulateInput.mock.calls).toEqual([
+      [0, 12, 1],
+      [0, 12, 0],
+      [0, 4, 1],
+    ]);
+    expect(player.posted.filter((message) => message.kind === "pad-lights").map((message) => message.inputs)).toEqual([
+      [12],
+      [],
+      [4],
+    ]);
+    const vbDocument = createEmulatorDocument("/data/", "blob:game", "game.vb", "vb");
+    expect(vbDocument).toContain(JSON.stringify(VB_RIGHT_DPAD_REMAP));
+    expect(createEmulatorDocument("/data/", "blob:game", "game.nes", "nes")).not.toContain(
+      JSON.stringify(VB_RIGHT_DPAD_REMAP),
+    );
   });
 });

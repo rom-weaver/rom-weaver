@@ -188,6 +188,14 @@ node scripts/ensure-gamecube-test-dol.mjs
 node scripts/run-browser-tests.mjs tests/browser/emulator-dolphin.browser.test.js
 ```
 
+`tests/browser/emulator-additional-systems.browser.test.js` boots homebrew ROMs for Atari 2600, PC Engine, and Virtual Boy. It also boots Neo Geo Pocket, WonderSwan, and Sega 32X ROMs. Their pinned URLs and hashes are in `scripts/ci/emulator-fixtures.json`. The ROMs are not committed; the `test:browser` scripts fetch and hash-check them into `packages/rom-weaver-webapp/vendor/test-roms/`. Fetch them before running that file alone:
+
+```bash
+cd packages/rom-weaver-webapp
+node scripts/ensure-emulator-test-roms.mjs
+node scripts/run-browser-tests.mjs tests/browser/emulator-additional-systems.browser.test.js
+```
+
 The fast end-to-end gate is also available separately:
 
 ```bash

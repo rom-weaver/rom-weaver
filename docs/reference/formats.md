@@ -318,13 +318,17 @@ For format specifications and upstream implementations, see [`references.md`](..
 
 The Emulator page supports these platforms:
 
+- Atari 2600
 - Atari 7800
 - Atari Lynx
+- Bandai WonderSwan and WonderSwan Color
+- NEC PC Engine, TurboGrafx-16, and SuperGrafx
 - Nintendo Entertainment System
 - Nintendo Famicom Disk System (runs with the bundled [FreeDiskSysROM](https://github.com/rom-weaver/FreeDiskSysROM) BIOS)
 - Nintendo Game Boy
 - Nintendo Game Boy Color
 - Nintendo Game Boy Advance
+- Nintendo Virtual Boy
 - Nintendo 3DS (beta; Azahar 2127.1.1 core rebuilt for EmulatorJS from [rom-weaver/azahar](https://github.com/rom-weaver/azahar); needs a decrypted ROM). The player reads `.zcci`, `.zcxi`, and `.z3dsx` files compressed. A `.cia` or `.zcia` is an install package and cannot be played.
 - Nintendo GameCube (runs with the self-hosted [Dolphin](https://github.com/rom-weaver/dolphin) core and its bundled system files)
 - Nintendo 64
@@ -333,7 +337,9 @@ The Emulator page supports these platforms:
 - Sega Game Gear
 - Sega Master System
 - Sega Mega Drive or Genesis
+- Sega 32X
 - Sega Saturn (runs with the bundled [SaturnOpenBios](https://github.com/rom-weaver/saturn-open-bios) BIOS)
+- SNK Neo Geo Pocket and Neo Geo Pocket Color
 - Sony PlayStation
 - Sony PlayStation 2 (beta; runs with the bundled [OpenPS2BIOS](https://github.com/rom-weaver/OpenPS2BIOS) BIOS; no save states)
 - Sony PSP
@@ -420,7 +426,7 @@ Two ROMs with different save IDs can be versions of one game. The Emulator page 
 | Game Boy Advance, Nintendo DS, Nintendo 64 | The game code without its region letter, so regions match |
 | Game Boy, Game Boy Color | The header title and, when present, the maker's code without its region letter |
 | Super Nintendo | The header title |
-| Mega Drive or Genesis | The serial number without its revision |
+| Mega Drive, Genesis, 32X | The serial number without its revision |
 | Master System, Game Gear | The product code |
 | PlayStation | The program name in `SYSTEM.CNF`, such as `SLUS_005.94`. Regions have different ones. |
 | Saturn | The product number |
@@ -437,8 +443,6 @@ rom-weaver does not bundle EmulatorJS cores for these platforms:
 
 - Sega CD
 - Sega Dreamcast
-- NEC PC Engine
 - NEC PC Engine CD
-- SNK Neo Geo Pocket
 
 [Load and test a ROM](../how-to/test-roms-in-browser.md) covers the browser controls. Patch and container support do not imply emulator support.

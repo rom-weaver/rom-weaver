@@ -94,7 +94,7 @@ $smoke --runtime-dir PATH_TO_RUNTIME --scratch-dir "$root/smoke"
 
 The smoke script uses isolated configuration, data, cache, save, and state directories. It requires a nonempty PNG with the PNG signature. It checks the baseline FCEUmm path; it does not prove every packaged core or game.
 
-The build loads all core libraries. The CI integration check requires the installed catalog to match the native source lock and contain every browser core. The native catalog also includes Atari 2600, PC Engine, SuperGrafx, Virtual Boy, Neo Geo Pocket, WonderSwan, Pokémon Mini, and Sega 32X cores.
+The build loads all core libraries. The CI integration check requires the installed catalog to match the native source lock. It also requires the catalog to cover every browser core. The four EmulatorJS/native name pairs are `stella2014`/`stella`, `mednafen_pce`/`beetle_pce_fast`, `mednafen_ngp`/`beetle_ngp`, and `mednafen_wswan`/`beetle_wswan`. The native catalog also includes SuperGrafx (`beetle_supergrafx`) and Pokémon Mini (`pokemini`) cores.
 
 CI captures frames from NES, Game Boy, GBA, DS, PSP, and all eight additional cores. The additional core fixtures also check automatic selection against explicit core selection. Downloaded inputs have SHA-256 checks and remain outside distributed archives. Their pinned URLs and hashes are in `scripts/ci/emulator-fixtures.json`; the PSP fixture is pinned in the check script.
 

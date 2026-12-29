@@ -116,7 +116,7 @@ const usePlayerSaves = ({
 
   const exportBytes = useCallback(
     (data: Uint8Array) => {
-      const extension = core === PS2_CORE ? "ps2" : "srm";
+      const extension = core === PS2_CORE ? "ps2" : core === "ngp" ? "flash" : "srm";
       void exportSaveBytes(data, `${getFileStem(fileName)}.${extension}`).catch(onFailed);
     },
     [core, fileName, onFailed],

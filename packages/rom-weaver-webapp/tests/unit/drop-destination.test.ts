@@ -26,6 +26,8 @@ describe("classifyDropEntry", () => {
     expect(classifyDropEntry({ name: "game.sav" })).toBe("save");
     expect(classifyDropEntry({ name: "game.ssm" })).toBe("save");
     expect(classifyDropEntry({ name: "game.brm" })).toBe("save");
+    expect(classifyDropEntry({ name: "game.ngf" })).toBe("save");
+    expect(classifyDropEntry({ name: "game.flash" })).toBe("save");
     expect(classifyDropEntry({ name: "readme.txt" })).toBe("unknown");
   });
 
@@ -47,6 +49,9 @@ describe("classifyDropEntry", () => {
     }
     expect(classifyDropEntry({ name: "a.n64" })).toBe("rom");
     expect(classifyDropEntry({ name: "a.psu" })).toBe("save");
+    for (const name of ["a.a26", "a.wsc", "a.sgx", "a.32x"]) {
+      expect(classifyDropEntry({ name }), name).toBe("rom");
+    }
   });
 
   it("reads Dolphin's own card image as a save, and any other .raw as a disc track", () => {
@@ -209,7 +214,6 @@ describe("isWrongPageDrop", () => {
     ["save-editor", "game.gba"],
     ["save-editor", "hack.ips"],
     ["test", "game.wbfs"],
-    ["test", "game.pce"],
     ["trim", "game.sfc"],
     ["trim", "game.rvz"],
   ])("asks on %s for %s", (view, name) => {
@@ -234,6 +238,7 @@ describe("isWrongPageDrop", () => {
     ["save-editor", "card.gcs"],
     ["save-editor", "card.n64"],
     ["save-editor", "vmu.bin"],
+    ["test", "game.pce"],
     ["test", "game.sfc"],
     ["test", "game.sav"],
     ["test", "game.zip"],

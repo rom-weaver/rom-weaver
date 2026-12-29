@@ -69,7 +69,7 @@ type DropRedirect = {
 
 /** Dumps of cartridges and installed titles: one game, never a disc or an archive. */
 const CARTRIDGE_NAME =
-  /\.(?:nds|dsi|srl|gba|3dsx?|cci|cxi|n64|z64|v64|nes|sfc|smc|gen|md|gbc?|pce|a78|lnx|msx|sms|gg|tg16|vb|vboy|ngp|ngc|mx1|mx2|j64|jag|col|cv|sv|int)$/i;
+  /\.(?:nds|dsi|srl|gba|3dsx?|cci|cxi|n64|z64|v64|nes|sfc|smc|32x|gen|md|gbc?|pce|sgx|a26|a78|lnx|msx|sms|gg|tg16|vb|vboy|ngpc?|ngc|npc|wsc?|pc2|mx1|mx2|j64|jag|col|cv|sv|int)$/i;
 /** Raw discs and executables with nothing packed inside. An ISO may be an Xbox disc, which Extract opens. */
 const UNPACKED_NAME = /\.(?:cue|gdi|gcm|dol)$/i;
 /** Dumps the engine trims by name, plus the containers and generic names that may hold one. */
@@ -82,7 +82,7 @@ const MAY_BE_SAVE_NAME = /\.(?:bin|n64)$/i;
 
 /** Raw saves, and the emulator and cheat device files that the player converts. */
 const SAVE_NAME =
-  /\.(?:brm|dss|dsv|duc|eep|fla|gci|gcp|gcs|gme|gsv|mcd|mcr|mcs|mem|mpk|ps1|psv|psx|sav|sps|sra|srm|ssm|vgs|vmp|xps)$/i;
+  /\.(?:brm|dss|dsv|duc|eep|fla|flash|gci|gcp|gcs|gme|gsv|mcd|mcr|mcs|mem|mpk|ngf|ps1|psv|psx|sav|sps|sra|srm|ssm|vgs|vmp|xps)$/i;
 /**
  * The backups Saves & storage exports; `getCompressedFileName` turns the JSON name into the ZIP one. Browsers
  * download a repeat export as `name (1).zip`, so a counter MAY follow the marker.

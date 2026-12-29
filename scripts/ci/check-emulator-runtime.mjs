@@ -89,10 +89,17 @@ const browserLock = JSON.parse(
 );
 // Cores hosted outside the EmulatorJS CDN have a "sources" entry.
 // The browser-only Dolphin and TabStationToo (PCSX2) builds have no native counterpart.
+// EmulatorJS names some Mednafen/Stella cores differently from the native runtime catalog.
+const NATIVE_CORE_EQUIVALENTS = {
+  mednafen_ngp: "beetle_ngp",
+  mednafen_pce: "beetle_pce_fast",
+  mednafen_wswan: "beetle_wswan",
+  stella2014: "stella",
+};
 const browserCores = Object.keys(browserLock.files).flatMap((filename) => {
   if (filename in (browserLock.sources ?? {})) return [];
   const match = /^cores\/(.+)-thread-wasm\.data$/.exec(filename);
-  return match ? [match[1]] : [];
+  return match ? [NATIVE_CORE_EQUIVALENTS[match[1]] ?? match[1]] : [];
 });
 const nativeCores = new Set(catalog.cores.map((core) => core.id));
 assert.equal(nativeCores.size, catalog.cores.length, "native core IDs are unique");

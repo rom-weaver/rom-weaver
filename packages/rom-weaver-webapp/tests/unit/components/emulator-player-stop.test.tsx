@@ -24,6 +24,11 @@ import {
 } from "../../../src/storage/browser/emulator-saves.ts";
 import { attachPlayer, createMemoryIndexedDb } from "../emulator-player-fixture.ts";
 
+const exportedSave = vi.hoisted(() => vi.fn(async () => undefined));
+vi.mock("../../../src/public/react/emulator-download.ts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../../src/public/react/emulator-download.ts")>()),
+  exportSaveBytes: exportedSave,
+}));
 const failStopWrite = vi.hoisted(() => ({ reason: undefined as Error | undefined }));
 vi.mock("../../../src/public/react/emulator-game-urls.ts", () => ({
   createEmulatorGameUrl: () => "blob:game",
@@ -91,6 +96,7 @@ const play = async (take?: () => unknown, fileName?: string) => {
 };
 
 beforeEach(async () => {
+  exportedSave.mockClear();
   storage = createMemoryIndexedDb();
   vi.stubGlobal("indexedDB", storage.factory);
   vi.stubGlobal("origin", window.location.origin);
@@ -107,6 +113,30 @@ afterEach(() => {
   configureEmulatorSaveStorage(true);
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+});
+
+describe("exports", () => {
+  it.each([
+    ["ngp", "asteroids.ngp", "asteroids.flash"],
+    ["snes", "game.sfc", "game.srm"],
+  ])("names a %s save with the extension its core reads", async (core, fileName, expected) => {
+    const context = {
+      core,
+      fileName,
+      frameRef: { current: null },
+      onFailed: vi.fn(),
+      onRestartWithSave: vi.fn(),
+      resumeWith: vi.fn(),
+      saveId: SHA1,
+      showToast: vi.fn(),
+    };
+    const { result } = renderHook(() => usePlayerSaves(context), {
+      wrapper: ({ children }) => <RomWeaverSettingsProvider settings={{}}>{children}</RomWeaverSettingsProvider>,
+    });
+    const bytes = new Uint8Array([1, 2, 3]);
+    result.current.exportBytes(bytes);
+    expect(exportedSave).toHaveBeenCalledWith(bytes, expected);
+  });
 });
 
 describe("Stop", () => {

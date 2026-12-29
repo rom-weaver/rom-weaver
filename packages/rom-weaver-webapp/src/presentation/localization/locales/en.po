@@ -4835,13 +4835,13 @@ msgstr "GameShark SP wrappers"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.saves.convert.system.genesis"
-msgstr "Genesis and Mega Drive"
+msgid "ui.saves.convert.genesisRom"
+msgstr "Genesis, Mega Drive, or 32X ROM (optional)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.saves.convert.genesisRom"
-msgstr "Genesis ROM (optional)"
+msgid "ui.saves.convert.system.genesis"
+msgstr "Genesis, Mega Drive, and 32X"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6070,6 +6070,11 @@ msgstr "Needs the CUE first."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.ngp"
+msgstr "Neo Geo Pocket and Color"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.convert.system.nes"
 msgstr "NES"
 
@@ -7157,6 +7162,11 @@ msgstr "Patching guides"
 #: src/presentation/localization/messages.ts
 msgid "ui.player.pause"
 msgstr "Pause"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.pce"
+msgstr "PC Engine and TurboGrafx-16"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10870,6 +10880,11 @@ msgstr "View source on GitHub"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.vb"
+msgstr "Virtual Boy"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.convert.layout.vgs"
 msgstr "Virtual Game Station card (.mem)"
 
@@ -11137,6 +11152,11 @@ msgstr "With the game folder open in Chrome or Edge, “in folder” renames the
 #: src/presentation/localization/messages.ts
 msgid "ui.remoteSave.settingsNote"
 msgstr "With WebDAV, exporting a save can write it there too."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.convert.system.ws"
+msgstr "WonderSwan and WonderSwan Color"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
