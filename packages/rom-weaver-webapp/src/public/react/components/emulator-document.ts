@@ -917,7 +917,7 @@ ${SAVE_CHECK_SCRIPT}
           if (button && typeof button.click === "function") button.click();
         };
 ${TAKE_CORE_STATE_SCRIPT}
-        // Asks until the core is ready, or until the game has run for limitMs. A paused core gets no further.
+        // Asks until the core is ready, or until the game has run for limitMs. Paused time does not count.
         const waitForCore = async (isReady, limitMs) => {
           let ranMs = 0;
           while (!isReady()) {

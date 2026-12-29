@@ -1,6 +1,7 @@
 /**
- * Declares `takeCoreState(core)` inside a frame script, for a core whose state is too large to copy whole. It gives the
- * state's place in the core's memory, which the caller MUST free, or null while the core gives none.
+ * Declares `takeCoreState(core)` inside a frame script, for states too large to copy whole.
+ * It returns the state's address and size in the core's memory, or null while the core gives none.
+ * The caller MUST free the address.
  */
 const TAKE_CORE_STATE_SCRIPT = `
         const takeCoreState = (core) => {

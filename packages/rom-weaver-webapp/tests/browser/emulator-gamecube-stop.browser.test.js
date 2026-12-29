@@ -95,7 +95,7 @@ test("Stop on a GameCube game keeps its place, and Resume returns to it", async 
   const state = await unpack(packed);
   expect(new TextDecoder().decode(state.subarray(0, 7))).toBe("RASTATE");
 
-  // A Stop during a load would store the place from before it, over the one that loads.
+  // A Stop during a load would store the old place over the loading one.
   const player = currentPlayer();
   expect(player.__romWeaverCanStop()).toBe(true);
   // The frame's own listener comes first, so the load is under way by then.
