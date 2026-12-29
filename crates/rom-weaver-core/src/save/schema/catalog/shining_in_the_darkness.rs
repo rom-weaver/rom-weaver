@@ -8,7 +8,7 @@
 //! The gold, level, experience, HP, and MP offsets also match the save-state editor
 //! <https://github.com/Fuindin/ShiningEditor/tree/57a87b9ce25e2adabd5783d01cf5a5558642bd45>.
 
-use super::genesis_sram::{Lane, sram_layout};
+use super::genesis_sram::{Lane, sram_layout, sram_profiles};
 use super::*;
 
 const MAGIC: &[u8] = b"Kan & Makiko";
@@ -144,13 +144,11 @@ fn point_stores(slot: usize) -> Vec<rules::Store> {
 
 // A slot with a wrong checksum MUST keep it, so the game still rejects it.
 fn checksum_store(slot: usize) -> rules::Store {
-    byte_store_from_original(CHECKSUMS + slot, None, move |original, bytes| {
-        Ok(i64::from(if is_used(original, slot) {
-            checksum(bytes, slot)
-        } else {
-            bytes[CHECKSUMS + slot]
-        }))
-    })
+    valid_block_checksum_store(
+        scalar(CHECKSUMS + slot, Storage::U8),
+        move |original| is_used(original, slot),
+        move |bytes| checksum(bytes, slot).into(),
+    )
 }
 
 fn definition((size, lane): (usize, Lane)) -> GameDefinition {
@@ -183,19 +181,7 @@ fn definition((size, lane): (usize, Lane)) -> GameDefinition {
 }
 
 pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
-    build(
-        [
-            (8192, Lane::Packed),
-            (16384, Lane::Odd),
-            (32768, Lane::Odd),
-            (65536, Lane::Odd),
-        ]
-        .into_iter()
-        .map(definition)
-        .collect(),
-        BTreeMap::new(),
-        false,
-    )
+    sram_profiles(definition)
 }
 
 #[cfg(test)]
@@ -349,7 +335,7 @@ mod tests {
             .iter()
             .map(|(id, value)| (id.as_str(), value.clone()))
             .collect();
-        assert_eq!(run(&file, &edits).unwrap(), file);
+        assert_current_values_keep_bytes(run, &file, &edits, ("slot_1.party.gold", number(7)));
     }
 
     #[test]

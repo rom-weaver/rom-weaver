@@ -230,13 +230,12 @@ fn definition(id: &str, name: &str, size: usize, runtime: runtime::Runtime) -> G
 }
 
 pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
-    let mut eeprom = definition(
+    let eeprom = definition(
         "perfect-dark",
         "Perfect Dark",
         EEPROM_SIZE,
         runtime("n64_eeprom_2k"),
     );
-    eeprom.fields = (0..SLOTS).flat_map(slot_fields).collect();
     let paks = PAK_RELEASES.iter().map(|(product, suffix, region)| {
         let mut runtime = runtime("n64_controller_pak_32k");
         runtime.controller_pak = Some((*product).into());
@@ -257,14 +256,10 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
             "agent name",
         ),
     )]);
-    let mut handlers = build(std::iter::once(eeprom).chain(paks).collect(), codecs, false);
-    // Every save command builds the whole catalog, so the profiles share one field list.
-    if let Some((first, rest)) = handlers.split_first_mut() {
-        for handler in rest {
-            handler.share_fields_of(first);
-        }
-    }
-    handlers
+    let games = std::iter::once(eeprom).chain(paks).collect();
+    build_shared_fields(games, codecs, false, &|_| {
+        (0..SLOTS).flat_map(slot_fields).collect()
+    })
 }
 
 #[cfg(test)]

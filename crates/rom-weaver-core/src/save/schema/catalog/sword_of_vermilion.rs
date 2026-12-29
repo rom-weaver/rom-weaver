@@ -8,7 +8,7 @@
 //! (`src/sram.asm`, `constants.asm`, `src/items.asm`, `src/script.asm`). Its `sram_format.md`
 //! puts the checksum at 0x2A8. The code puts it at 0x29E.
 
-use super::genesis_sram::{BackedUpSlot, Lane, backed_up_slot_group};
+use super::genesis_sram::{BackedUpSlot, Lane, backed_up_slot_group, sram_profiles};
 use super::*;
 
 const SLOT_STRIDE: usize = 0x540;
@@ -182,19 +182,7 @@ fn definition((size, lane): (usize, Lane)) -> GameDefinition {
 }
 
 pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
-    build(
-        [
-            (8192, Lane::Packed),
-            (16384, Lane::Odd),
-            (32768, Lane::Odd),
-            (65536, Lane::Odd),
-        ]
-        .into_iter()
-        .map(definition)
-        .collect(),
-        BTreeMap::new(),
-        false,
-    )
+    sram_profiles(definition)
 }
 
 #[cfg(test)]
@@ -324,7 +312,7 @@ pub(super) mod tests {
             .iter()
             .map(|(id, value)| (id.as_str(), value.clone()))
             .collect();
-        assert_eq!(run(&file, &edits).unwrap(), file);
+        assert_current_values_keep_bytes(run, &file, &edits, ("slot_1.hero.gold", number(7)));
     }
 
     #[test]

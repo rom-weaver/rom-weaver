@@ -496,13 +496,11 @@ fn equipped_stat_store(record: usize, stat: Stat) -> rules::Store {
 }
 
 fn checksum_store(slot: Slot) -> rules::Store {
-    byte_store_from_original(slot.checksum, None, move |original, bytes| {
-        Ok(i64::from(if slot.is_intact(original) {
-            slot.sum(bytes)
-        } else {
-            bytes[slot.checksum]
-        }))
-    })
+    valid_block_checksum_store(
+        scalar(slot.checksum, Storage::U8),
+        move |original| slot.is_intact(original),
+        move |bytes| slot.sum(bytes).into(),
+    )
 }
 
 fn owned(bytes: &[u8], slot: Slot, item: usize) -> usize {

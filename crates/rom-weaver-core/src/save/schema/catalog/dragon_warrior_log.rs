@@ -78,18 +78,15 @@ impl LogBook {
         slot: usize,
         (group, name): (&str, &str),
         label: &str,
-        (offset, storage): (usize, Storage),
+        place: (usize, Storage),
     ) -> FieldDefinition {
-        let number = slot + 1;
-        let mut field = catalog_field(
-            &format!("slot_{number}.{group}.{name}"),
-            &format!("Slot {number}: {label}"),
-            offset,
-            storage,
-        );
         let is_used = self.is_used;
-        field.behavior.present_when = Some(Condition::new(move |bytes| Ok(is_used(bytes, slot))));
-        field
+        numbered_slot_field(
+            slot + 1,
+            (&format!("{group}.{name}"), label),
+            place,
+            Condition::new(move |bytes| Ok(is_used(bytes, slot))),
+        )
     }
 }
 

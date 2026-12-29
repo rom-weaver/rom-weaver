@@ -70,24 +70,31 @@ fn is_used(bytes: &[u8], slot: usize) -> bool {
         && has_decimal_counters(slot_bytes)
 }
 
-fn health_exceeds_tanks(bytes: &[u8], base: usize) -> bool {
+/// A current value and the most it can be, or `None` for a non-decimal digit.
+type Limit = (Option<u32>, Option<u32>);
+
+fn health_limit(bytes: &[u8], base: usize) -> Limit {
     let capacity = u32::from(bytes[base + TANKS]) * HEALTH_PER_TANK + HEALTH_PER_TANK - 1;
-    decimal(bytes, base + HEALTH, 2).is_some_and(|health| health > capacity)
+    (decimal(bytes, base + HEALTH, 2), Some(capacity))
 }
 
-fn missiles_exceed_capacity(bytes: &[u8], base: usize) -> bool {
-    decimal(bytes, base + MISSILES, 2) > decimal(bytes, base + MAX_MISSILES, 2)
+fn missile_limit(bytes: &[u8], base: usize) -> Limit {
+    (
+        decimal(bytes, base + MISSILES, 2),
+        decimal(bytes, base + MAX_MISSILES, 2),
+    )
 }
 
-/// Refuses an edit that newly breaks a limit. A pair the save already held stays as it is.
+/// Refuses an edit that leaves a value above its limit, unless the save already held that pair.
 fn limit_store(
     base: usize,
-    broken: fn(&[u8], usize) -> bool,
+    limit: fn(&[u8], usize) -> Limit,
     code: &'static str,
     message: &'static str,
 ) -> rules::Store {
     byte_store_from_original(base, None, move |original, bytes| {
-        if broken(bytes, base) && !broken(original, base) {
+        let after = limit(bytes, base);
+        if after.0 > after.1 && after != limit(original, base) {
             return Err(validation(code, message));
         }
         Ok(i64::from(bytes[base]))
@@ -155,13 +162,13 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
             [
                 limit_store(
                     base,
-                    health_exceeds_tanks,
+                    health_limit,
                     "metroid_health",
                     "health is higher than the energy tanks hold",
                 ),
                 limit_store(
                     base,
-                    missiles_exceed_capacity,
+                    missile_limit,
                     "metroid_missiles",
                     "missiles are higher than the missile capacity",
                 ),
@@ -307,6 +314,15 @@ mod tests {
         bytes[0x24] = 0x99;
         let output = set(&bytes, &[("slot_1.time.hours", SaveValue::U32(1))]).unwrap();
         assert_eq!(changed_offsets(&bytes, &output), vec![0x2c]);
+        // A limit that is already broken cannot be broken further.
+        bytes[0x20..0x22].copy_from_slice(&[0x50, 0x03]);
+        for (id, value, code) in [
+            ("slot_1.samus.health", 599, "metroid_health"),
+            ("slot_1.samus.missiles", 999, "metroid_missiles"),
+        ] {
+            let result = set(&bytes, &[(id, SaveValue::U32(value))]);
+            assert_eq!(test_error_code(result), code, "{id}");
+        }
     }
 
     #[test]

@@ -240,6 +240,33 @@ fn le_word_sum(bytes: &[u8]) -> u32 {
     })
 }
 
+/// The field `slot_N.<id>`, labelled `Slot N: <label>` and shown only while `present` holds.
+fn numbered_slot_field(
+    number: usize,
+    (id, label): (&str, &str),
+    (offset, storage): (usize, Storage),
+    present: rules::Condition,
+) -> FieldDefinition {
+    let mut field = catalog_field(
+        &format!("slot_{number}.{id}"),
+        &format!("Slot {number}: {label}"),
+        offset,
+        storage,
+    );
+    field.behavior.present_when = Some(present);
+    field
+}
+
+/// Adds the words, carrying each overflow into the next addition. The last carry is dropped.
+fn carried_word_sum(words: impl Iterator<Item = u16>) -> u16 {
+    let (sum, _) = words.fold((0u16, false), |(sum, carry), word| {
+        let (sum, first) = sum.overflowing_add(word);
+        let (sum, second) = sum.overflowing_add(u16::from(carry));
+        (sum, first || second)
+    });
+    sum
+}
+
 /// Warnings for a save made of `backed_up_group`s. `file` names one; `{slot}` becomes its number.
 fn backed_up_recovery(file: &str) -> runtime::Recovery {
     let warning = |text: &str| {
@@ -361,6 +388,23 @@ fn changed_offsets(before: &[u8], after: &[u8]) -> Vec<usize> {
     (0..before.len())
         .filter(|offset| before[*offset] != after[*offset])
         .collect()
+}
+
+/// Asserts that writing every value of `current` beside `change` writes what `change` alone does.
+/// Without a real change no store runs, so restating current values alone proves nothing.
+#[cfg(test)]
+fn assert_current_values_keep_bytes(
+    run: impl Fn(&[u8], &[(&str, SaveValue)]) -> Result<Vec<u8>>,
+    file: &[u8],
+    current: &[(&str, SaveValue)],
+    change: (&str, SaveValue),
+) {
+    let alone = run(file, std::slice::from_ref(&change)).unwrap();
+    assert_ne!(alone, file, "the change must change the save");
+    let mut all = current.to_vec();
+    all.retain(|(id, _)| *id != change.0);
+    all.push(change);
+    assert_eq!(run(file, &all).unwrap(), alone);
 }
 
 // Single-byte store; `mask` limits the bits the value replaces.

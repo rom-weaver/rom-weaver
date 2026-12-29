@@ -177,8 +177,10 @@ fn slot_stores(slot: usize) -> Vec<Store> {
 fn game() -> GameDefinition {
     GameDefinition {
         fields: (0..SLOTS).flat_map(slot_fields).collect(),
-        description: "Edits the hero's name, gold, and party values in the three adventure logs \
-            of the USA cartridge save and repairs their checksums. Items and spells are not edited."
+        description: "Edits the hero's name, gold, vault gold, casino coins, small medals, and \
+            each character's level, experience, HP, MP, and five stats in the three adventure \
+            logs of the USA cartridge save, and repairs their checksums. Items and spells are \
+            not edited."
             .into(),
         runtime: BOOK.runtime(
             "dragon_warrior_iv_save",
@@ -395,7 +397,7 @@ pub(super) mod tests {
             .map(|(id, value)| (id.as_str(), value.clone()))
             .collect();
         assert_eq!(run(&original, &[]).unwrap(), original);
-        assert_eq!(run(&original, &edits).unwrap(), original);
+        assert_current_values_keep_bytes(run, &original, &edits, ("slot_1.party.gold", number(7)));
     }
 
     #[test]
