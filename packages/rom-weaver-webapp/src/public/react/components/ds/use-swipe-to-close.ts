@@ -18,9 +18,9 @@ type SwipeDrag = {
 };
 
 /**
- * Phone only: drag the page's left edge to the right to close, the way a pushed page goes back. The frame follows the finger, and a
- * release past a quarter of the width, or a light flick, finishes the close so
- * a deliberate swipe does not spring back.
+ * Phone only: drag the page's left edge to the right to close, the way a pushed page goes back. The frame follows the
+ * finger. A release past a quarter of the width, or a light flick, finishes the close. That way, a deliberate swipe
+ * does not spring back.
  */
 const useSwipeToClose = (frameRef: RefObject<HTMLDivElement | null>, onClose: () => void, open: boolean) => {
   useEffect(() => {
@@ -48,7 +48,7 @@ const useSwipeToClose = (frameRef: RefObject<HTMLDivElement | null>, onClose: ()
         y: event.clientY,
       };
     };
-    // False until the finger commits to a sideways move; one that goes further up or down ends the drag.
+    // False until the finger commits to a sideways move. A mostly vertical move ends the drag.
     const startSwipe = (current: SwipeDrag, event: PointerEvent, dx: number) => {
       if (Math.abs(dx) < 8) return false;
       if (Math.abs(event.clientY - current.y) > Math.abs(dx)) {
@@ -77,20 +77,20 @@ const useSwipeToClose = (frameRef: RefObject<HTMLDivElement | null>, onClose: ()
       if (!current?.on) return;
       suppressClick = true;
       const dx = event.clientX - current.x;
-      // A finger that stops sends no more moves, so a hold before release MUST count as no flick.
+      // A finger that stops sends no more moves. So a hold before release MUST count as no flick.
       const velocity = event.timeStamp - current.lastTime > SWIPE_HOLD_MS ? 0 : current.velocity;
       const closing = dx > 0 && (velocity > 0.25 || (velocity > -0.25 && dx > frame.clientWidth / 4));
       logger.trace("console swipe released", { closing, dx, velocity });
-      // The page must return to its place even when a discard prompt holds back the close.
+      // The page MUST return to its place, even when a discard prompt delays the close.
       release();
       if (!closing) return;
-      // The console unmounts before the browser turns a short flick into a tap. That tap would land
-      // on the page underneath. The detached frame still gets the touchend; cancelling it stops the tap.
+      // The console unmounts before a short flick becomes a tap on the page underneath. The detached frame still gets
+      // the touchend; cancelling it stops the tap.
       if (event.pointerType !== "mouse")
         frame.addEventListener("touchend", (end) => end.preventDefault(), { once: true });
       onClose();
     };
-    // A drag that ends over a button must not also press it.
+    // A drag that ends over a button MUST NOT also press it.
     const onClickCapture = (event: MouseEvent) => {
       if (!suppressClick) return;
       suppressClick = false;

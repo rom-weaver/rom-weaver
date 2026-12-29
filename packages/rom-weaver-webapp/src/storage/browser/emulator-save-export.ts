@@ -34,6 +34,8 @@ const logger = createLogger("emulator-save-export");
 type EmulatorSaveExport = {
   blob: Blob;
   fileName: string;
+  /** Games that "Export all" could not put in the backup. */
+  skippedGames?: string[];
 };
 
 const getOutput = (result: PublicOutput | { output: PublicOutput }): PublicOutput =>
@@ -64,6 +66,28 @@ const compressEmulatorSaveExport = async (source: EmulatorSaveExport): Promise<E
 
 const NO_EXPORTABLE_SAVES_ERROR = "There are no emulator saves or settings to export.";
 
+/** One backup file for each save that can be exported, and the games whose save cannot. */
+const serializeSaves = async (saves: EmulatorSaveRecord[]) => {
+  const sources: EmulatorSaveExport[] = [];
+  const skippedGames: string[] = [];
+  let firstFailure = "";
+  // One game at a time, so the state bytes of all games are not read into memory together.
+  for (const save of saves) {
+    try {
+      sources.push({
+        ...createEmulatorSaveExport(await loadEmulatorSaveSlots(save), save.gameId),
+        fileName: `${save.gameId}.rw-emulator-save.json`,
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      firstFailure ||= message;
+      skippedGames.push(save.label);
+      logger.warn("Emulator save left out of the backup", { gameId: save.gameId, message });
+    }
+  }
+  return { firstFailure, skippedGames, sources };
+};
+
 const exportAllEmulatorSaves = async (): Promise<EmulatorSaveExport> => {
   const saves = (await listEmulatorSaves()).filter(hasExportableSave);
   const settingsStore = readEmulatorSettings();
@@ -72,14 +96,11 @@ const exportAllEmulatorSaves = async (): Promise<EmulatorSaveExport> => {
   const settings = includeSettings
     ? createSettingsBackup(settingsStore, EMULATOR_SETTINGS_EXPORT_FILE_NAME)
     : undefined;
-  const sources = await Promise.all(
-    saves.map(async (save) => ({
-      ...createEmulatorSaveExport(await loadEmulatorSaveSlots(save), save.gameId),
-      fileName: `${save.gameId}.rw-emulator-save.json`,
-    })),
-  );
+  const { firstFailure, skippedGames, sources } = await serializeSaves(saves);
   if (settings) sources.push(settings);
-  return compressSaveExports(sources, "rom-weaver-all-saves.zip");
+  if (!sources.length) throw new Error(`Could not export ${skippedGames.join(", ")}. ${firstFailure}`);
+  const backup = await compressSaveExports(sources, "rom-weaver-all-saves.zip");
+  return skippedGames.length ? { ...backup, skippedGames } : backup;
 };
 
 const createSettingsBackup = (store: EmulatorSettingsStore, fileName: string): EmulatorSaveExport => {
@@ -99,12 +120,8 @@ const compressSaveExports = async (sources: EmulatorSaveExport[], outputName: st
   if (!create) throw new Error("The rom-weaver compression runtime is unavailable.");
 
   const result = await create({
-    entries: await Promise.all(
-      sources.map(async (source) => ({
-        arrayBuffer: await source.blob.arrayBuffer(),
-        fileName: source.fileName,
-      })),
-    ),
+    // Files, not bytes: the runtime reads each one as it writes the ZIP.
+    entries: sources.map(({ blob, fileName }) => ({ file: new File([blob], fileName), fileName })),
     format: "zip",
     options: {
       outputName,

@@ -249,7 +249,7 @@ const useImportPreview = (pending: PendingImport | undefined, sha1: string, slot
   return checked?.target === target ? checked?.preview : undefined;
 };
 
-/** Which slot an imported state goes into. Other kinds have none. */
+/** Which slot an imported state goes into; other kinds have none. */
 const ImportSlotField = ({
   kind,
   slot,
@@ -506,7 +506,7 @@ const EmulatorSavesPanel = ({
   const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null);
   const [exportingId, setExportingId] = useState<string | null>(null);
   const [readyExport, setReadyExport] = useState<ReadyEmulatorSaveExport | null>(null);
-  const [allExport, setAllExport] = useState<{ blob: Blob; fileName: string } | null>(null);
+  const [allExport, setAllExport] = useState<Awaited<ReturnType<typeof exportAllEmulatorSaves>> | null>(null);
   // Dropped backups queue here so each one waits for its own Import click.
   const [pendingImports, setPendingImports] = useState<PendingImport[]>([]);
   const pendingImport = pendingImports[0];
@@ -600,6 +600,9 @@ const EmulatorSavesPanel = ({
       if (revision === savesRevisionRef.current) setAllExport(exported);
       await saveExportedFile(exported.blob, exported.fileName);
       setAllExport(null);
+      if (exported.skippedGames) {
+        setError(localizer.message("ui.saves.emulator.exportSkipped", { games: exported.skippedGames.join(", ") }));
+      }
     } catch (reason) {
       reportActionError(reason);
     } finally {

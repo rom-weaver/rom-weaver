@@ -10750,6 +10750,11 @@ msgstr "Estos ajustes vienen del núcleo que ejecuta el juego, con sus propias p
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.emulator.exportSkipped"
+msgstr "Estos juegos no están en la copia de seguridad: {games}. Exporta uno por separado para ver el motivo."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.rom.baseConflict"
 msgstr "Estos parches esperan ROMs distintas: cada tarjeta de parche muestra la que necesita."
 

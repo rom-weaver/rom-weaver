@@ -1142,3 +1142,11 @@ describe("Virtual Boy on-screen pad key labels", () => {
     }
   });
 });
+
+it("hands the keyboard back to the game after a click on the disc button", () => {
+  const bar = startBar({}, { discCount: 2 }, { core: "psx" });
+  press("button", "Disc 1 of 2, switch disc");
+  expect(bar.sent.at(-1)).toMatchObject({ command: "disc", focus: true, value: 1 });
+  press("button", "Disc 1 of 2, switch disc", 0);
+  expect(bar.sent.at(-1)).toMatchObject({ command: "disc", focus: false });
+});

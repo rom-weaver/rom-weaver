@@ -486,7 +486,7 @@
   background: var(--plate-2);
   border-block-start: 1px solid var(--seam);
 }
-/* A press held on rewind must not select text or open the callout. */
+/* A press held on rewind MUST NOT select text or open the callout. */
 .rw-app .emulator-bar-btn {
   display: grid;
   gap: 3px;

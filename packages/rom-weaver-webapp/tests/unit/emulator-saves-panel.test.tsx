@@ -962,3 +962,16 @@ describe("EmulatorSavesPanel stale results", () => {
     expect(confirm.disabled).toBe(false);
   });
 });
+
+it("names the games that Export all left out of the backup", async () => {
+  mocks.exportAllEmulatorSaves.mockResolvedValueOnce({
+    blob: new Blob(["zip"]),
+    fileName: "rom-weaver-all-saves.zip",
+    skippedGames: ["Big Game", "Broken Game"],
+  });
+  render(<EmulatorSavesPanel />);
+  await screen.findByText("Sample Game");
+  fireEvent.click(screen.getByRole("button", { name: "Export all saves" }));
+  expect(await screen.findByText(/not in the backup: Big Game, Broken Game\./u)).toBeTruthy();
+  expect(mocks.triggerBrowserDownload).toHaveBeenCalledOnce();
+});

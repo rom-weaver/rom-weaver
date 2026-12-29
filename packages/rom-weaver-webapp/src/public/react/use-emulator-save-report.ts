@@ -22,7 +22,7 @@ const clearPlacedCardSave = async (placed: PendingTestSave) => {
 };
 
 /** How the player's load of its save ended, when the message is about that. */
-const readSaveLoadStatus = (message: PlayerMessage | undefined): "failed" | "loaded" | undefined => {
+const readSaveLoadStatus = (message: PlayerMessage | undefined): SaveLoadStatus => {
   if (message?.kind === "sram-loaded") return "loaded";
   return message?.kind === "sram-load-failed" ? "failed" : undefined;
 };
@@ -39,7 +39,7 @@ const loadedSaveMessage = (
 /** The save offer reports the restarts it makes, except when the player could not take the save. */
 const isReportedByOffer = (
   isOfferRestart: boolean,
-  { isPreviewOnly, saveLoadStatus }: { isPreviewOnly: boolean; saveLoadStatus: "failed" | "loaded" | undefined },
+  { isPreviewOnly, saveLoadStatus }: { isPreviewOnly: boolean; saveLoadStatus: SaveLoadStatus },
 ) => isOfferRestart && !isPreviewOnly && saveLoadStatus !== "failed";
 
 /** What the player still has to say, or has said, about its load of the save. */

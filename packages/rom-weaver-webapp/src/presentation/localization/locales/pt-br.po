@@ -10654,6 +10654,11 @@ msgstr "Estas opções vêm do core que roda o jogo, nas palavras dele. Outro si
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.emulator.exportSkipped"
+msgstr "Estes jogos não estão no backup: {games}. Exporte um deles separadamente para ver o motivo."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.rom.baseConflict"
 msgstr "Estes patches esperam ROMs diferentes - o cartão de cada patch mostra a de que ele precisa."
 

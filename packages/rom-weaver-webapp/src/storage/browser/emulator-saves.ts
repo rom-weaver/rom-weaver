@@ -9,7 +9,7 @@ import { bytesEqual } from "../../lib/bytes-equal.ts";
 import { createLogger } from "../../lib/logging.ts";
 
 /**
- * The EmulatorJS document bridge sends state and SRAM bytes to this store through save/load callbacks.
+ * The EmulatorJS document bridge sends state and in-game save (SRAM) bytes to this store through save/load callbacks.
  * The store also retains display labels and accepts supported older save exports.
  */
 
@@ -18,7 +18,10 @@ const DATABASE_NAME = "rom-weaver-emulator-saves";
 /** Version 6 adds `recent-saves`. Version 5 databases exist without it, so it needs an upgrade of its own. */
 const DATABASE_VERSION = 6;
 const STORE_NAME = "games";
-/** Save-state bytes and thumbnails. They stay out of the game's record, which every SRAM write rewrites. */
+/**
+ * Slots 2 and up keep their save-state bytes here, and all slots their thumbnails, outside the game's record, which every
+ * SRAM write rewrites.
+ */
 const STATE_STORE_NAME = "state-slots";
 /** The bytes of recent in-game saves and, per record, which of them it lists. */
 const RECENT_STORE_NAME = "recent-saves";
@@ -88,10 +91,10 @@ const stageEmulatorCardFiles = (gameId: string, files: readonly EmulatorCardFile
 /**
  * `gameId` and `gameName` hold the ROM SHA-1. `label` is display metadata only.
  */
-/** What the record keeps about one state slot. `key` names its entry in the state store. */
+/** What the record keeps about one state slot; `key` names its entry in the state store. */
 type EmulatorStateSlotMeta = { slot: number; size: number; savedAt: number; key?: string };
 
-/** A state slot with its bytes, as an export file carries it. Slot 1's bytes are the record's `state`. */
+/** A state slot with its bytes, as an export file carries it; slot 1's bytes are the record's `state`. */
 type EmulatorStateSlotData = { slot: number; savedAt: number; state?: Uint8Array; thumbnail?: Uint8Array };
 
 /** One occupied slot, for the player's slot list. */
@@ -178,7 +181,7 @@ type EmulatorSaveMessage = {
   history?: boolean;
   /** A loaded state brought this save back, so the one it replaces is listed first. */
   replaced?: boolean;
-  /** Set by the app's player controls. EmulatorJS's own callbacks leave it out, which means slot 1. */
+  /** Set by the app's player controls; EmulatorJS's own callbacks omit it, which means slot 1. */
   slot?: number;
   thumbnail?: unknown;
   gameId: string;
@@ -456,14 +459,14 @@ const recentKeys = (record: EmulatorSaveRecord | undefined): string[] => record?
 const slotKey = (record: EmulatorSaveRecord | undefined, slot: number): string[] =>
   record?.slots?.flatMap((meta) => (meta.slot === slot && meta.key ? [meta.key] : [])) ?? [];
 
-/** The slot list after `kind` is written. A state written without a slot drops what slot 1 held about the old one. */
+/** The slot list after writing `kind`; a state written without a slot drops slot 1's old details. */
 const slotsAfterWrite = (previous: EmulatorSaveRecord | undefined, kind: "sram" | "state") => {
   const replacesState = kind === "state";
   const slots = replacesState ? withSlot(previous?.slots ?? [], 1) : (previous?.slots ?? []);
   return { field: slots.length ? { slots } : {}, replacedKeys: replacesState ? slotKey(previous, 1) : [] };
 };
 
-/** The record with a new state in one slot. Slot 1 is the record's `state`. */
+/** The record with a new state in one slot, where slot 1 is the record's `state`. */
 const recordWithStateSlot = (
   previous: EmulatorSaveRecord | undefined,
   { gameId, gameName, label, slot, savedAt = Date.now() }: EmulatorSaveUpdate & { slot: number; savedAt?: number },
@@ -546,7 +549,7 @@ const storeConflict = (
   };
 };
 
-/** The first record's states win. The second fills the slots that the first leaves empty. */
+/** The first record's states win; the second fills the slots the first leaves empty. */
 const mergeSlots = (kept: EmulatorSaveRecord, other: EmulatorSaveRecord): EmulatorStateSlotMeta[] => {
   const occupied = new Set([...(kept.slots ?? []).map((meta) => meta.slot), ...(kept.state ? [1] : [])]);
   return [...(kept.slots ?? []), ...(other.slots ?? []).filter((meta) => !occupied.has(meta.slot))].sort(
@@ -618,7 +621,11 @@ const deleteUnreferenced = (
     const ids = request.result.filter((id) => typeof id === "string" && canName(id));
     let unread = ids.length;
     const deleteUnused = () => {
-      for (const key of keys) if (!used.has(key)) blobs.delete(key);
+      for (const key of keys) {
+        if (used.has(key)) continue;
+        blobs.delete(key);
+        blobs.delete(thumbnailKey(key));
+      }
     };
     if (!unread) deleteUnused();
     for (const id of ids) {
@@ -640,6 +647,15 @@ const releaseStateBlobs = async (gameId: string, keys: readonly string[]): Promi
 
 const createStateKey = (gameId: string, slot: number | string) =>
   `${gameId}/${slot}/${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+
+/** The key of the thumbnail copy of a state, which a list reads instead of the state. */
+const thumbnailKey = (stateKey: string) => `${stateKey}#thumbnail`;
+
+/** IndexedDB reads a value whole, so a blob with state bytes gets a second entry that holds only its thumbnail. */
+const putStateBlob = (states: IDBObjectStore, key: string, blob: StoredStateBlob) => {
+  states.put(blob, key);
+  if (blob.data) states.put(blob.thumbnail ? { thumbnail: blob.thumbnail } : {}, thumbnailKey(key));
+};
 
 /** This page's choice when the browser cannot store it. */
 let unstoredRecentSaveLimit: number | undefined;
@@ -1118,7 +1134,7 @@ const deleteEmulatorSave = async (gameId: string): Promise<void> => {
 const saveEmulatorState = (update: EmulatorSaveUpdate, options?: { suppressSync?: boolean }) =>
   updatePart("state", update, options);
 
-/** Stores one slot with its time and thumbnail. Slot 1 is the record's `state`. */
+/** Stores one slot with its time and thumbnail; slot 1 is the record's `state`. */
 const saveEmulatorStateSlot = async (
   update: EmulatorSaveUpdate & { slot: number; thumbnail?: Uint8Array; savedAt?: number },
   options: { suppressSync?: boolean } = {},
@@ -1136,7 +1152,7 @@ const saveEmulatorStateSlot = async (
       // Slot 1's bytes are the record's own, so its entry in the state store holds only a thumbnail.
       const blob = { ...(slot > 1 ? { data } : {}), ...(thumbnail ? { thumbnail } : {}) };
       const key = slot > 1 || thumbnail ? createStateKey(gameId, slot) : undefined;
-      if (key) states.put(blob, key);
+      if (key) putStateBlob(states, key, blob);
       games.put(copyRecord(recordWithStateSlot(previous, update, data, key)), gameId);
       deleteUnreferenced({ blobs: states, games }, { gameId, keys: slotKey(previous, slot) });
     };
@@ -1147,6 +1163,46 @@ const saveEmulatorStateSlot = async (
 const readStateBlob = async (key: string | undefined): Promise<StoredStateBlob | undefined> =>
   key ? readTransaction<StoredStateBlob>((store) => store.get(key), STATE_STORE_NAME) : undefined;
 
+const readSlotThumbnail = async (
+  gameId: string,
+  { slot, key }: EmulatorStateSlotMeta,
+): Promise<Uint8Array | undefined> => {
+  if (!key) return undefined;
+  // Slot 1's blob holds no state bytes.
+  if (slot === 1) return copyBytes((await readStateBlob(key))?.thumbnail);
+  const copy = await readStateBlob(thumbnailKey(key));
+  if (copy) return copyBytes(copy.thumbnail);
+  // A state stored without a thumbnail copy is read whole this once, to make the copy.
+  const thumbnail = copyBytes((await readStateBlob(key))?.thumbnail);
+  await runStateTransaction(({ games, states }) => {
+    const request = games.get(gameId);
+    request.onsuccess = () => {
+      // The slot can have been written or deleted since it was read.
+      if (!slotKey(normalizeRecord(request.result), slot).includes(key)) return;
+      states.put(thumbnail ? { thumbnail } : {}, thumbnailKey(key));
+    };
+  }).catch((error) => {
+    logger.warn("Save-state thumbnail copy failed", {
+      message: error instanceof Error ? error.message : String(error),
+    });
+  });
+  return thumbnail;
+};
+
+/** One row of the slot list. Slot 1 has no entry when nothing but the record's `state` is stored for it. */
+const readListedSlot = async (
+  gameId: string,
+  { meta, size, slot }: { meta: EmulatorStateSlotMeta | undefined; size: number; slot: number },
+): Promise<EmulatorStateSlot> => {
+  const thumbnail = meta ? await readSlotThumbnail(gameId, meta) : undefined;
+  return {
+    slot,
+    size,
+    ...(meta?.savedAt ? { savedAt: meta.savedAt } : {}),
+    ...(thumbnail ? { thumbnail } : {}),
+  };
+};
+
 /** The occupied slots of a game, in slot order. */
 const listEmulatorStateSlots = async (gameId: string): Promise<EmulatorStateSlot[]> => {
   const record = await readEmulatorSave(gameId);
@@ -1155,13 +1211,8 @@ const listEmulatorStateSlots = async (gameId: string): Promise<EmulatorStateSlot
   for (let slot = 1; slot <= EMULATOR_STATE_SLOTS; slot += 1) {
     const meta = record.slots?.find((entry) => entry.slot === slot);
     if (slot === 1 ? !record.state : !meta) continue;
-    const thumbnail = copyBytes((await readStateBlob(meta?.key))?.thumbnail);
-    slots.push({
-      slot,
-      size: slot === 1 ? (record.state?.byteLength ?? 0) : (meta?.size ?? 0),
-      ...(meta?.savedAt ? { savedAt: meta.savedAt } : {}),
-      ...(thumbnail ? { thumbnail } : {}),
-    });
+    const size = slot === 1 ? record.state?.byteLength : meta?.size;
+    slots.push(await readListedSlot(gameId, { meta, size: size ?? 0, slot }));
   }
   return slots;
 };
@@ -1181,7 +1232,7 @@ const removeEmulatorStateSlot = (record: EmulatorSaveRecord, slot: number): Emul
   return next;
 };
 
-/** Removes one slot. A game left with no save at all leaves the list. */
+/** Removes one slot; a game left with no save at all leaves the list. */
 const deleteEmulatorStateSlot = async (gameId: string, slot: number): Promise<void> => {
   await readEmulatorSave(gameId);
   let deleted = false;
@@ -1203,7 +1254,7 @@ const deleteEmulatorStateSlot = async (gameId: string, slot: number): Promise<vo
   if (deleted) notifySaveSync({ gameId, kind: "state-deleted", slot });
 };
 
-/** Adds the state bytes an export file needs. A record with no state past slot 1 is returned unchanged. */
+/** Adds the state bytes an export file needs; a record with no state past slot 1 is returned unchanged. */
 const loadEmulatorSaveSlots = async (record: EmulatorSaveRecord): Promise<EmulatorSaveRecord> => {
   if (!record.slots?.some((meta) => meta.slot > 1)) return record;
   const slotData: EmulatorStateSlotData[] = [];
@@ -1467,7 +1518,7 @@ const createEmulatorSaveExport = (
   const gameName = gameId === record.gameId ? record.gameName : gameId;
   const safeName = record.label.replace(/[^a-z0-9._-]+/gi, "-").replace(/^-+|-+$/g, "");
   const blob = new Blob([serializeEmulatorSave({ ...record, gameId, gameName })], { type: "application/json" });
-  // An import refuses a larger file, so an export of one would be a backup that cannot be restored.
+  // An import refuses a larger file. An export of one would be a backup that cannot be restored.
   if (record.slotData?.length && blob.size > MAX_IMPORT_BYTES) {
     throw new Error("This game's save states are too large for one backup file. Delete some slots first.");
   }
@@ -1513,7 +1564,7 @@ const notifySlottedSave = ({
   for (const slot of removedSlots) notifySaveSync({ gameId, kind: "state-deleted", slot });
 };
 
-/** Replaces a game's record. A file with no slot list leaves the states in slots 2 and up alone. */
+/** Replaces a game's record; a file with no slot list leaves the states in slots 2 and up alone. */
 const writeEmulatorSave = async (record: EmulatorSaveRecord): Promise<void> => {
   const { slotData } = record;
   if (slotData) {
@@ -1585,7 +1636,7 @@ const writeSlottedSave = async (record: EmulatorSaveRecord, slotData: EmulatorSt
       const current = normalizeRecord(request.result);
       const nextSlots = new Set(occupiedSlotsOf(next));
       removedSlots = occupiedSlotsOf(current).filter((slot) => !nextSlots.has(slot));
-      for (const [key, blob] of blobs) stores.states.put(blob, key);
+      for (const [key, blob] of blobs) putStateBlob(stores.states, key, blob);
       const written = {
         ...next,
         ...(current?.recent ? { recent: current.recent } : {}),
@@ -2056,7 +2107,7 @@ const isMessageFromSession = (
   return isSaveMessage(event.data) && event.data.gameId === session.gameId;
 };
 
-/** What a player asked to load: its SRAM, the state it last stored, or the state in one of the later slots. */
+/** What a player asked to load: SRAM, the last stored state, or a later slot. */
 const readRequestedPart = async (
   kind: "load-sram" | "load-state",
   record: EmulatorSaveRecord | undefined,

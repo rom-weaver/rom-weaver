@@ -2165,7 +2165,7 @@ html.vt-mode .drop:has(#ppf-undo-input-picker),
   padding-inline: 0;
 }
 
-/* Controls: the name, the button that shows and changes what it is bound to, autofire, and clear. The group's
+/* Controls: the name, the button for its binding, autofire, and clear. The group's
    title carries the one heading the switches need. */
 .rw-app .emulator-binds {
   --bind-columns: minmax(0, 1fr) 8rem 3.75rem 44px;

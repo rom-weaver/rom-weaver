@@ -2,7 +2,7 @@ import { EMULATOR_RECENT_SAVE_COUNTS, EMULATOR_SLOT_SIZES } from "./emulator-set
 import type { EmulatorPlayerPreferences } from "./emulator-settings-schema.ts";
 import { readEmulatorSettings, setEmulatorPlayerPreferences } from "./emulator-settings.ts";
 
-/** Slot 1 lives in a save record's `state`; slots 2 and up keep their bytes in the state store. */
+/** Slot 1 is the record's `state`; slots 2 and up live in the state store. */
 const EMULATOR_STATE_SLOTS = 9;
 
 /** How many recent in-game saves a game can keep. The default applies until the player picks another. */

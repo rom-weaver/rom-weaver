@@ -150,7 +150,7 @@ it("exports every save as a separately restorable JSON, with unique SHA-1 filena
   expect(request.options.outputName).toBe("rom-weaver-all-saves.zip");
   expect(request.entries).toHaveLength(2);
   for (const [index, entry] of request.entries.entries()) {
-    const json = JSON.parse(new TextDecoder().decode(entry.arrayBuffer));
+    const json = JSON.parse(await entry.file.text());
     const gameId = String.fromCharCode(97 + index).repeat(40);
     expect(json).toMatchObject({ gameId, sram: "AQI=" });
     expect(entry.fileName).toBe(`${gameId}.rw-emulator-save.json`);
@@ -175,7 +175,7 @@ it("backs up a conflicting copy under its own ID, so restoring the backup never 
   ]);
   await exportAllEmulatorSaves();
   const entry = create.mock.calls[0]?.[0].entries[0];
-  expect(JSON.parse(new TextDecoder().decode(entry.arrayBuffer))).toMatchObject({ gameId });
+  expect(JSON.parse(await entry.file.text())).toMatchObject({ gameId });
 });
 
 describe("emulator settings export", () => {
@@ -211,7 +211,7 @@ describe("emulator settings export", () => {
     const settingsEntry = request.entries.find(
       ({ fileName }: { fileName: string }) => fileName === "rom-weaver-emulator-settings.json",
     );
-    expect(JSON.parse(new TextDecoder().decode(settingsEntry.arrayBuffer))).toMatchObject({
+    expect(JSON.parse(await settingsEntry.file.text())).toMatchObject({
       format: EMULATOR_SETTINGS_EXPORT_FORMAT,
       settings: { global: { options: { shader: "sabr" } } },
     });
@@ -464,4 +464,27 @@ describe("restoring the saves of a backup", () => {
     await expect(exportAllEmulatorSaves()).rejects.toThrow("too large");
     expect(create).not.toHaveBeenCalled();
   });
+});
+
+it("leaves a game whose states cannot be read out of the backup, and names it", async () => {
+  const save = (letter: string, label: string) => ({
+    gameId: letter.repeat(40),
+    gameName: letter.repeat(40),
+    label,
+    sram: new Uint8Array([1]),
+    updatedAt: 1,
+  });
+  const broken = { ...save("a", "Broken Game"), slots: [{ key: "missing", savedAt: 1, size: 1, slot: 2 }] };
+  saveMocks.listEmulatorSaves.mockResolvedValue([broken, save("b", "Good Game")]);
+
+  const result = await exportAllEmulatorSaves();
+
+  expect(result.skippedGames).toEqual(["Broken Game"]);
+  const request = create.mock.calls[0]?.[0];
+  expect(request.entries.map((entry: { fileName: string }) => entry.fileName)).toEqual([
+    `${"b".repeat(40)}.rw-emulator-save.json`,
+  ]);
+
+  saveMocks.listEmulatorSaves.mockResolvedValue([broken]);
+  await expect(exportAllEmulatorSaves()).rejects.toThrow("Could not export Broken Game");
 });

@@ -163,7 +163,7 @@ const downloadScreenshot = (message: FrameMessage, fileName: string) => {
 };
 
 type EmulatorPlayerBarProps = {
-  /** Read when a message arrives or a command goes out, so it follows the mounted frame. */
+  /** Read when a message arrives or a command goes out. It thus follows the mounted frame. */
   frameRef: RefObject<HTMLIFrameElement | null>;
   /** What the menu needs of the loaded game. */
   game: MenuGame;
@@ -175,7 +175,7 @@ type EmulatorPlayerBarProps = {
   /** The element that goes fullscreen. */
   shellRef: RefObject<HTMLElement | null>;
   storageEnabled: boolean;
-  /** The player fills the screen, by the browser's own fullscreen or by the dialog that stands in for it. */
+  /** The player fills the screen, by browser fullscreen or by the stand-in dialog. */
   fullscreen: boolean;
   /** The screen is a touch screen, which gets fewer buttons. */
   touch: boolean;
@@ -185,13 +185,13 @@ type EmulatorPlayerBarProps = {
   onStop: () => void;
   onResume: () => void;
   onToggleFullscreen: () => void;
-  /** Runs on the press that changes rewind, while the browser still counts it as a user action. */
+  /** Runs on the press that changes rewind. The browser still counts it as a user action then. */
   onBeforeRestartPlayer: () => void;
-  /** Mounts a fresh player, which is the only way the core picks up a changed rewind setting. */
+  /** Mounts a fresh player. Only that makes the core pick up a changed rewind setting. */
   onRestartPlayer: () => void;
 };
 
-/** Thumbnails are stored as image bytes; each gets an object URL for as long as the list shows it. */
+/** Thumbnails are stored as image bytes. Each gets an object URL while the list shows it. */
 const useThumbnailUrls = (slots: readonly EmulatorStateSlot[]) => {
   const [urls, setUrls] = useState<Record<number, string>>({});
   useEffect(() => {
@@ -258,7 +258,7 @@ const EmulatorPlayerBar = ({
   const menuTab = menu?.tab;
   const menuOpen = menu !== undefined;
 
-  /** `focus` hands the keyboard back to the game, after a pointer press only, so keyboard users stay on the bar. */
+  /** `focus` hands the keyboard back to the game after a pointer press only. Keyboard users stay on the bar. */
   const send = useCallback(
     (command: EmulatorPlayerCommand, value?: unknown, focus = false) => {
       const frame = frameRef.current;
@@ -425,7 +425,7 @@ const EmulatorPlayerBar = ({
       // Stop's own state has no slot, and the stopped view reports it.
       if (detail.gameId !== saveId || detail.slot === undefined) return;
       stateStored(detail.slot, detail.ok);
-      // A failed save leaves the slots as they were, and the page already reports why it failed.
+      // A failed save leaves the slots as they were. The page already reports why it failed.
       if (detail.ok) refresh();
     };
     window.addEventListener(EMULATOR_STATES_CHANGED_EVENT, changed);
@@ -456,7 +456,7 @@ const EmulatorPlayerBar = ({
     syncedRef.current = resolved;
   }, [reported, resolved, send]);
 
-  // The game waits while its menu is up. The closing menu has let go of the page by the time this hands focus on.
+  // The game waits while its menu is up. The closing menu has released the page before this hands focus on.
   useEffect(() => {
     if (!menuOpen) return undefined;
     focusGameRef.current = false;
@@ -500,7 +500,7 @@ const EmulatorPlayerBar = ({
     [hideMenu],
   );
   const discCount = player?.discCount ?? 1;
-  const nextDisc = () => send("disc", ((player?.disc ?? 0) + 1) % discCount);
+  const nextDisc = (event: MouseEvent) => press(event, "disc", ((player?.disc ?? 0) + 1) % discCount);
   const pending = usePendingRestart({
     onBeforeRestartPlayer,
     onRestartPlayer,
