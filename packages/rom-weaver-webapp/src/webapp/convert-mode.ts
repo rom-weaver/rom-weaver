@@ -22,4 +22,8 @@ const readConvertMode = (files: readonly File[]): ConvertMode | null => {
   return first && rest.every((mode) => mode === first) ? first : null;
 };
 
-export { type ConvertMode, readConvertMode, SAVE_EXTENSIONS };
+/** The converter for files the visitor sent to `view` by choice, whatever the Convert page showed last. */
+const chosenConvertMode = (view: string, files: readonly File[]): ConvertMode | undefined =>
+  view === "convert" ? (readConvertMode(files) ?? undefined) : undefined;
+
+export { type ConvertMode, chosenConvertMode, readConvertMode, SAVE_EXTENSIONS };

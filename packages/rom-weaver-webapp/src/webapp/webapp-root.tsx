@@ -53,7 +53,7 @@ import {
   requestEmulatorStartFromUserAction,
 } from "../public/react/emulator-audio-context.ts";
 import type { PageFileDrop } from "../public/react/public-types.ts";
-import { readConvertMode } from "./convert-mode.ts";
+import { chosenConvertMode } from "./convert-mode.ts";
 // Deliberately NOT the ../public/react/index.tsx barrel: that barrel re-exports
 // every workflow form, so a static import of it pulls all four route chunks
 // back into the entry and defeats the split below.
@@ -1219,10 +1219,7 @@ function WebappRoot({
     (view: WebappView, files: File[], entries?: DropEntry[]) => {
       // Emulate on a weave builds it in Apply first.
       if (view === "test" && countDropEntries(entries ?? files).weaves > 0) playWeave(files);
-      // "Convert the save" names the save converter, whatever the Convert page showed last.
-      else if (view === "convert" && readConvertMode(files) === "saves")
-        void deliverDrop(view, files, { convertMode: "saves" });
-      else void deliverDrop(view, files);
+      else void deliverDrop(view, files, { convertMode: chosenConvertMode(view, files) });
     },
     [deliverDrop, playWeave],
   );
@@ -1258,7 +1255,11 @@ function WebappRoot({
         await preloadWorkflowRoute(view).catch(() => undefined);
         if (generation !== routingGenerationRef.current) return;
         routeVeil({ phase: "opening", view }, DROP_ROUTING_HOLD_MS);
-        await deliverDrop(view, files, { requestedFormat: view === guideDestination ? requestedFormat : undefined });
+        await deliverDrop(
+          view,
+          files,
+          view === guideDestination ? { convertMode: chosenConvertMode(view, files), requestedFormat } : {},
+        );
         return;
       }
       routeVeil(null);
@@ -1775,7 +1776,7 @@ function WebappRoot({
                     {workflowPanel(
                       "extract",
                       <ExtractRouteForm
-                        onUseFilesInConvert={(files) => deliverDrop("convert", files)}
+                        onUseFilesInConvert={(files) => deliverDrop("convert", files, { convertMode: "files" })}
                         pageDrop={pageDropFor("extract")}
                       />,
                     )}

@@ -1225,6 +1225,22 @@ describe("page-level drag and drop", () => {
     expect(container.querySelector("#convert-run")).toBeNull();
   });
 
+  it("opens the ROM converter for a landing-page ROM after the visitor picked Saves", async () => {
+    const { container, rerenderOnView } = await renderRoot({ currentView: "convert" });
+    fireEvent.click(await within(container).findByRole("button", { name: "Saves" }));
+    rerenderOnView("home");
+    act(() => {
+      document.dispatchEvent(fileDragEvent("drop", document.body, [new File(["rom"], "game.iso")]));
+    });
+    fireEvent.click(await within(container).findByRole("button", { name: /^Convert/ }));
+    rerenderOnView("convert");
+    await waitFor(() => {
+      const converter = container.querySelector("#save-converter-input-picker")?.closest(".convert-tool > div");
+      expect(converter?.textContent).not.toContain("game.iso");
+      expect(container.querySelector(".convert-tool")?.textContent).toContain("game.iso");
+    });
+  });
+
   it("asks whether to edit or play a save dropped alone on the landing page", async () => {
     const { called, container } = await renderRoot({ currentView: "home" });
 
