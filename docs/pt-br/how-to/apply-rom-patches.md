@@ -72,7 +72,7 @@ O cartão informa o que o patch **Precisa de** e o que **Você adicionou**. Sele
 
 Se o cartão mostrar **O arquivo de patch está danificado**, baixe o patch de novo.
 
-[Corrigir erros de checksum (em inglês)](../../how-to/fix-checksum-errors.md) trata de cada causa em ordem.
+[Corrigir erros de checksum](fix-checksum-errors.md) trata de cada causa em ordem.
 
 ## Testar o resultado
 

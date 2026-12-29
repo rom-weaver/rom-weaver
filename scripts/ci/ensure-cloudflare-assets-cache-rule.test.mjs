@@ -7,12 +7,13 @@ import {
   cacheRule,
   DISCOVERY_CACHE_RULE_EXPRESSION,
   discoveryCacheRule,
-  pageCacheRule,
+  pageCacheRules,
+  PAGE_CACHE_RULE_DESCRIPTION,
   precacheCacheRule,
   PRECACHE_CACHE_RULE_EXPRESSION,
-  PAGE_CACHE_RULE_EXPRESSION,
   ensureCacheRule,
 } from "./ensure-cloudflare-assets-cache-rule.mjs";
+import { MARKDOWN_ROUTES } from "../../packages/rom-weaver-webapp/functions/markdown-routes.js";
 
 test("does not cache asset errors and replaces the old rule", async () => {
   const oldRule = {
@@ -34,7 +35,12 @@ test("does not cache asset errors and replaces the old rule", async () => {
 
   assert.equal(await ensureCacheRule({ zoneId: "zone", token: "token", fetchImpl }), "installed");
   assert.equal(requests[1].options.method, "PUT");
-  assert.deepEqual(JSON.parse(requests[1].options.body).rules, [cacheRule(), pageCacheRule(), precacheCacheRule(), discoveryCacheRule()]);
+  assert.deepEqual(JSON.parse(requests[1].options.body).rules, [
+    cacheRule(),
+    ...pageCacheRules(),
+    precacheCacheRule(),
+    discoveryCacheRule(),
+  ]);
   assert.deepEqual(cacheRule().action_parameters.edge_ttl.status_code_ttl, [
     { status_code_range: { from: 300, to: 599 }, value: -1 },
   ]);
@@ -46,7 +52,10 @@ test("retries a transient HTML server error before reading the rules", async () 
   const fetchImpl = async () => {
     calls += 1;
     if (calls === 1) return new Response("upstream unavailable", { status: 500 });
-    return Response.json({ success: true, result: { rules: [cacheRule(), pageCacheRule(), precacheCacheRule(), discoveryCacheRule()] } });
+    return Response.json({
+      success: true,
+      result: { rules: [cacheRule(), ...pageCacheRules(), precacheCacheRule(), discoveryCacheRule()] },
+    });
   };
   assert.equal(
     await ensureCacheRule({
@@ -130,24 +139,36 @@ test("retries even when the failed response body has already errored", async () 
       });
       return new Response(body, { status: 503 });
     }
-    return Response.json({ success: true, result: { rules: [cacheRule(), pageCacheRule(), precacheCacheRule(), discoveryCacheRule()] } });
+    return Response.json({
+      success: true,
+      result: { rules: [cacheRule(), ...pageCacheRules(), precacheCacheRule(), discoveryCacheRule()] },
+    });
   };
   assert.equal(await ensureCacheRule({ zoneId: "zone", token: "token", fetchImpl, sleep: async () => {} }), "exists");
   assert.equal(calls, 2);
 });
 
-test("page rule caches only published negotiated pages with raw Accept variants", () => {
-  assert.ok(PAGE_CACHE_RULE_EXPRESSION.includes('"/docs"'));
-  assert.ok(PAGE_CACHE_RULE_EXPRESSION.includes('"/docs/faq"'));
-  assert.ok(!PAGE_CACHE_RULE_EXPRESSION.includes("starts_with"));
-  assert.ok(!PAGE_CACHE_RULE_EXPRESSION.includes("request.method"));
-  assert.deepEqual(pageCacheRule().action_parameters.vary, {
-    default: { action: "bypass" },
-    headers: { accept: { action: "passthrough" }, "accept-encoding": { action: "normalize" } },
-  });
-  assert.equal(pageCacheRule().action_parameters.edge_ttl.mode, "respect_origin");
-  assert.deepEqual(pageCacheRule().action_parameters.browser_ttl, { mode: "respect_origin" });
-  assert.ok(PAGE_CACHE_RULE_EXPRESSION.length <= 4096);
+test("page rules cache only published negotiated pages with raw Accept variants", () => {
+  const rules = pageCacheRules();
+  assert.ok(rules.length >= 2);
+  for (const route of MARKDOWN_ROUTES) {
+    assert.ok(
+      rules.some((rule) => rule.expression.includes(JSON.stringify(route.path))),
+      `page cache rule covers ${route.path}`,
+    );
+  }
+  for (const rule of rules) {
+    assert.ok(!rule.expression.includes("starts_with"));
+    assert.ok(!rule.expression.includes("request.method"));
+    assert.ok(rule.expression.length <= 4096, `${rule.description} length ${rule.expression.length}`);
+    assert.deepEqual(rule.action_parameters.vary, {
+      default: { action: "bypass" },
+      headers: { accept: { action: "passthrough" }, "accept-encoding": { action: "normalize" } },
+    });
+    assert.equal(rule.action_parameters.edge_ttl.mode, "respect_origin");
+    assert.deepEqual(rule.action_parameters.browser_ttl, { mode: "respect_origin" });
+  }
+  assert.equal(new Set(rules.map((rule) => rule.description)).size, rules.length);
 });
 
 test("precache rule caches only header-marked directory pages and keeps origin no-cache for browsers", () => {
@@ -188,6 +209,28 @@ test("discovery rule caches the discovery documents but not the MCP endpoint, an
   assert.deepEqual(params.browser_ttl, { mode: "respect_origin" });
 });
 
+test("removes stale numbered page cache rules when the chunk count changes", async () => {
+  const stale = {
+    ...pageCacheRules()[1],
+    description: `${PAGE_CACHE_RULE_DESCRIPTION} (2 of 3)`,
+  };
+  let installed;
+  const fetchImpl = async (_url, options = {}) => {
+    if (options.method === "PUT") {
+      installed = JSON.parse(options.body).rules;
+      return Response.json({ success: true });
+    }
+    return Response.json({
+      success: true,
+      result: {
+        rules: [cacheRule(), ...pageCacheRules(), stale, precacheCacheRule(), discoveryCacheRule()],
+      },
+    });
+  };
+  assert.equal(await ensureCacheRule({ zoneId: "zone", token: "token", fetchImpl }), "installed");
+  assert.deepEqual(installed, [cacheRule(), ...pageCacheRules(), precacheCacheRule(), discoveryCacheRule()]);
+});
+
 test("reinstalls when the precache rule is missing", async () => {
   const requests = [];
   const result = await ensureCacheRule({
@@ -195,7 +238,7 @@ test("reinstalls when the precache rule is missing", async () => {
     token: "token",
     fetchImpl: async (_url, options = {}) => {
       requests.push(options.method);
-      return Response.json({ success: true, result: { rules: [cacheRule(), pageCacheRule()] } });
+      return Response.json({ success: true, result: { rules: [cacheRule(), ...pageCacheRules()] } });
     },
   });
   assert.equal(result, "installed");
@@ -210,7 +253,13 @@ test("preserves unrelated rules and skips absent zone configuration", async () =
     token: "token",
     fetchImpl: async (_url, options) => {
       if (options.method === "PUT") {
-        assert.deepEqual(JSON.parse(options.body).rules, [unrelated, cacheRule(), pageCacheRule(), precacheCacheRule(), discoveryCacheRule()]);
+        assert.deepEqual(JSON.parse(options.body).rules, [
+          unrelated,
+          cacheRule(),
+          ...pageCacheRules(),
+          precacheCacheRule(),
+          discoveryCacheRule(),
+        ]);
         return Response.json({ success: true });
       }
       return Response.json({ success: true, result: { rules: [unrelated, cacheRule()] } });

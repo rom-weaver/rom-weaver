@@ -19,7 +19,41 @@ export const CACHE_RULE_EXPRESSION =
   `${HOST_CLAUSE} and starts_with(http.request.uri.path, "/assets/")`;
 
 export const PAGE_CACHE_RULE_DESCRIPTION = "rom-weaver: cache negotiated pages (managed by ci.yml)";
-export const PAGE_CACHE_RULE_EXPRESSION = `${HOST_CLAUSE} and ${pathIn(MARKDOWN_ROUTES)}`;
+const MAX_EXPRESSION_LENGTH = 4096;
+const PAGE_CACHE_ACTION_PARAMETERS = {
+  cache: true,
+  edge_ttl: {
+    mode: "respect_origin",
+    status_code_ttl: UNCACHED_ERROR_TTL,
+  },
+  // Browsers MUST revalidate stable page URLs because zone purges cannot clear browser caches.
+  // https://developers.cloudflare.com/cache/how-to/cache-rules/settings/#browser-ttl
+  browser_ttl: { mode: "respect_origin" },
+  // Accept MUST remain unchanged because quality values select the representation.
+  // https://developers.cloudflare.com/cache/concepts/vary/
+  vary: {
+    default: { action: "bypass" },
+    headers: { accept: { action: "passthrough" }, "accept-encoding": { action: "normalize" } },
+  },
+};
+
+// Cloudflare rejects expressions longer than 4,096 characters, so the exact
+// page list is split across enough rules to stay within that limit.
+const PAGE_CACHE_RULE_EXPRESSIONS = (() => {
+  const chunks = [];
+  let chunk = [];
+  for (const route of MARKDOWN_ROUTES) {
+    const candidate = [...chunk, route];
+    if (chunk.length > 0 && `${HOST_CLAUSE} and ${pathIn(candidate)}`.length > MAX_EXPRESSION_LENGTH) {
+      chunks.push(chunk);
+      chunk = [route];
+    } else {
+      chunk = candidate;
+    }
+  }
+  if (chunk.length > 0) chunks.push(chunk);
+  return Object.freeze(chunks.map((routes) => `${HOST_CLAUSE} and ${pathIn(routes)}`));
+})();
 
 export const DISCOVERY_CACHE_RULE_DESCRIPTION = "rom-weaver: cache MCP discovery documents (managed by ci.yml)";
 export const DISCOVERY_CACHE_RULE_EXPRESSION = `${HOST_CLAUSE} and ${pathIn(DISCOVERY_ROUTES)}`;
@@ -59,29 +93,18 @@ export function precacheCacheRule() {
   };
 }
 
-export function pageCacheRule() {
-  return {
-    description: PAGE_CACHE_RULE_DESCRIPTION,
-    expression: PAGE_CACHE_RULE_EXPRESSION,
+const isPageCacheRuleDescription = (description) =>
+  description === PAGE_CACHE_RULE_DESCRIPTION ||
+  (typeof description === "string" && description.startsWith(`${PAGE_CACHE_RULE_DESCRIPTION} (`));
+
+export function pageCacheRules() {
+  return PAGE_CACHE_RULE_EXPRESSIONS.map((expression, index) => ({
+    description: index === 0 ? PAGE_CACHE_RULE_DESCRIPTION : `${PAGE_CACHE_RULE_DESCRIPTION} (${index + 1})`,
+    expression,
     action: "set_cache_settings",
-    action_parameters: {
-      cache: true,
-      edge_ttl: {
-        mode: "respect_origin",
-        status_code_ttl: UNCACHED_ERROR_TTL,
-      },
-      // Browsers MUST revalidate stable page URLs because zone purges cannot clear browser caches.
-      // https://developers.cloudflare.com/cache/how-to/cache-rules/settings/#browser-ttl
-      browser_ttl: { mode: "respect_origin" },
-      // Accept MUST remain unchanged because quality values select the representation.
-      // https://developers.cloudflare.com/cache/concepts/vary/
-      vary: {
-        default: { action: "bypass" },
-        headers: { accept: { action: "passthrough" }, "accept-encoding": { action: "normalize" } },
-      },
-    },
+    action_parameters: PAGE_CACHE_ACTION_PARAMETERS,
     enabled: true,
-  };
+  }));
 }
 
 export function cacheRule() {
@@ -118,7 +141,7 @@ export function discoveryCacheRule() {
   };
 }
 
-const managedRules = () => [cacheRule(), pageCacheRule(), precacheCacheRule(), discoveryCacheRule()];
+const managedRules = () => [cacheRule(), ...pageCacheRules(), precacheCacheRule(), discoveryCacheRule()];
 
 export async function ensureCacheRule({ zoneId, token, fetchImpl = globalThis.fetch, sleep = setTimeout }) {
   if (!zoneId) return "skipped";
@@ -141,8 +164,14 @@ export async function ensureCacheRule({ zoneId, token, fetchImpl = globalThis.fe
   if (!body.success)
     throw new Error(`Cloudflare cache ruleset read was not successful\n${JSON.stringify(body, null, 2)}`);
   const rules = body.result?.rules || [];
+  const managed = managedRules();
+  const managedDescriptions = new Set(managed.map(({ description }) => description));
+  const hasStalePageRule = rules.some(
+    (rule) => isPageCacheRuleDescription(rule.description) && !managedDescriptions.has(rule.description),
+  );
   if (
-    managedRules().every((desired) =>
+    !hasStalePageRule &&
+    managed.every((desired) =>
       rules.some(
         (rule) =>
           rule.description === desired.description &&
@@ -159,8 +188,11 @@ export async function ensureCacheRule({ zoneId, token, fetchImpl = globalThis.fe
 
 async function installRule(api, headers, rules, fetchImpl) {
   const managed = managedRules();
-  const managedDescriptions = managed.map(({ description }) => description);
-  const merged = [...rules.filter((rule) => !managedDescriptions.includes(rule.description)), ...managed];
+  const managedDescriptions = new Set(managed.map(({ description }) => description));
+  const merged = [
+    ...rules.filter((rule) => !managedDescriptions.has(rule.description) && !isPageCacheRuleDescription(rule.description)),
+    ...managed,
+  ];
   const response = await fetchImpl(api, {
     method: "PUT",
     headers: { ...headers, "Content-Type": "application/json" },

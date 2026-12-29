@@ -239,7 +239,7 @@ Do not edit files under `packages/rom-weaver-webapp/src/wasm/generated/` or `doc
 | What | Where | Languages |
 | --- | --- | --- |
 | UI text | English in `packages/rom-weaver-webapp/src/presentation/localization/messages.ts`, translations in the `.po` files under `locales/` beside it | `es`, `de`, and `pt-br` are complete. A missing `pt-br` message shows English. |
-| Guides | `docs/<language>/how-to/` | `es`, `id`, and `pt-br` cover the guides whose `DOC_SOURCES` entries in `packages/rom-weaver-webapp/src/webapp/docs-routing.mjs` have a `locale` |
+| Guides | `docs/<language>/how-to/` | `de`, `es`, `id`, and `pt-br` cover the guides whose `DOC_SOURCES` entries in `packages/rom-weaver-webapp/src/webapp/docs-routing.mjs` have a `locale` |
 
 When you change an English guide or UI string that has translations, update them in the same pull request. If you cannot, list each stale file or message ID in the pull request description. No check finds stale text: the tests only confirm that a translation exists and is linked.
 

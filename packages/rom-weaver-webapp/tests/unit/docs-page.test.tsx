@@ -956,7 +956,7 @@ Fixture description.
   it("updates locale tags and drops stale guide metadata when soft-navigating", async () => {
     document.head.insertAdjacentHTML(
       "beforeend",
-      '<meta property="og:locale" content="en_US" /><meta property="og:locale:alternate" content="pt_BR" /><meta property="og:locale:alternate" content="es_ES" /><meta property="og:locale:alternate" content="id_ID" /><meta property="article:modified_time" content="2026-01-01" />',
+      '<meta property="og:locale" content="en_US" /><meta property="og:locale:alternate" content="pt_BR" /><meta property="og:locale:alternate" content="es_ES" /><meta property="og:locale:alternate" content="id_ID" /><meta property="og:locale:alternate" content="de_DE" /><meta property="article:modified_time" content="2026-01-01" />',
     );
     const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
     if (!canonical) throw new Error("test head has no canonical link");
@@ -969,7 +969,7 @@ Fixture description.
       [...document.querySelectorAll<HTMLMetaElement>('meta[property="og:locale:alternate"]')].map(
         (element) => element.content,
       ),
-    ).toEqual(["pt_BR", "es_ES", "id_ID"]);
+    ).toEqual(["pt_BR", "es_ES", "id_ID", "de_DE"]);
     expect(document.querySelector('meta[property="article:modified_time"]')).not.toBeNull();
 
     rerender(<DocsPage active slug="docs/es/extract-chd" />);
@@ -980,7 +980,7 @@ Fixture description.
       [...document.querySelectorAll<HTMLMetaElement>('meta[property="og:locale:alternate"]')].map(
         (element) => element.content,
       ),
-    ).toEqual(["en_US", "pt_BR", "id_ID"]);
+    ).toEqual(["en_US", "pt_BR", "id_ID", "de_DE"]);
     expect(document.querySelector('meta[property="article:modified_time"]')).toBeNull();
   });
 
@@ -1169,21 +1169,24 @@ Fixture description.
     }
   });
 
-  it.each(["docs/extract-z3ds", "docs/es/extract-z3ds", "docs/pt-br/extract-z3ds", "docs/id/extract-z3ds"])(
-    "explains which 3DS files need conversion before the picker on %s",
-    (slug) => {
-      render(<DocsPage active slug={slug} />);
-      const article = screen.getByRole("article");
-      const intro = article.querySelector("p");
-      if (!intro) throw new Error(`Missing introduction on ${slug}`);
-      const picker = within(article).getByLabelText("Choose a Z3DS file");
-      const fragments = article.querySelectorAll("[data-docs-markdown]");
-      expect(fragments[1]?.hasAttribute("data-docs-standfirst")).toBe(true);
-      expect(fragments[2]?.hasAttribute("data-docs-standfirst")).toBe(false);
-      expect(intro.querySelector('a[href="/docs/convert-cia-to-cci"]')).toBeTruthy();
-      expect(intro.compareDocumentPosition(picker) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    },
-  );
+  it.each([
+    ["docs/extract-z3ds", "/docs/convert-cia-to-cci"],
+    ["docs/es/extract-z3ds", "/docs/es/convert-cia-to-cci"],
+    ["docs/pt-br/extract-z3ds", "/docs/pt-br/convert-cia-to-cci"],
+    ["docs/id/extract-z3ds", "/docs/id/convert-cia-to-cci"],
+    ["docs/de/extract-z3ds", "/docs/de/convert-cia-to-cci"],
+  ])("explains which 3DS files need conversion before the picker on %s", (slug, conversionHref) => {
+    render(<DocsPage active slug={slug} />);
+    const article = screen.getByRole("article");
+    const intro = article.querySelector("p");
+    if (!intro) throw new Error(`Missing introduction on ${slug}`);
+    const picker = within(article).getByLabelText("Choose a Z3DS file");
+    const fragments = article.querySelectorAll("[data-docs-markdown]");
+    expect(fragments[1]?.hasAttribute("data-docs-standfirst")).toBe(true);
+    expect(fragments[2]?.hasAttribute("data-docs-standfirst")).toBe(false);
+    expect(intro.querySelector(`a[href="${conversionHref}"]`)).toBeTruthy();
+    expect(intro.compareDocumentPosition(picker) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
 
   it.each([
     ["has no introduction paragraph", '<h1>Z3DS guide</h1>\n<ul aria-label="Steps">\n<li>Step one</li>\n</ul>'],

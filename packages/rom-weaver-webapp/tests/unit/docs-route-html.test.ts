@@ -71,7 +71,7 @@ describe("createDocsRouteHtml", () => {
   it("emits Open Graph locale tags and localized breadcrumbs for translations", () => {
     const english = createDocsRouteHtml(SHELL, route({ slug: "docs/extract-chd", title: "Extract CHD" }), "prod", "");
     expect(english).toContain('<meta property="og:locale" content="en_US" />');
-    for (const locale of ["pt_BR", "es_ES", "id_ID"]) {
+    for (const locale of ["pt_BR", "es_ES", "id_ID", "de_DE"]) {
       expect(english).toContain(`<meta property="og:locale:alternate" content="${locale}" />`);
     }
     expect(english).not.toContain('content="en_US" />\n  <meta property="og:locale:alternate"');
@@ -126,33 +126,99 @@ describe("createDocsRouteHtml", () => {
       '<link rel="alternate" hreflang="pt-BR" href="https://rom-weaver.com/docs/pt-br/extract-chd" />',
       '<link rel="alternate" hreflang="es" href="https://rom-weaver.com/docs/es/extract-chd" />',
       '<link rel="alternate" hreflang="id" href="https://rom-weaver.com/docs/id/extract-chd" />',
+      '<link rel="alternate" hreflang="de" href="https://rom-weaver.com/docs/de/extract-chd" />',
       '<link rel="alternate" hreflang="x-default" href="https://rom-weaver.com/docs/extract-chd" />',
     ];
-    for (const slug of ["docs/extract-chd", "docs/pt-br/extract-chd", "docs/es/extract-chd", "docs/id/extract-chd"]) {
+    for (const slug of [
+      "docs/extract-chd",
+      "docs/pt-br/extract-chd",
+      "docs/es/extract-chd",
+      "docs/id/extract-chd",
+      "docs/de/extract-chd",
+    ]) {
       const html = createDocsRouteHtml(SHELL, route({ slug }), "prod", "");
       for (const link of expected) expect(html).toContain(link);
     }
     expect(createDocsRouteHtml(SHELL, route(), "prod", "")).not.toContain("hreflang");
   });
 
-  it("publishes each pt-BR guide as its own page with a Portuguese title", () => {
-    const portuguese = DOC_ROUTES.filter((doc) => doc.locale === "pt-BR");
-    expect(portuguese.map((doc) => doc.slug)).toEqual([
-      "docs/pt-br/extract-chd",
-      "docs/pt-br/convert-to-chd",
-      "docs/pt-br/convert-rvz-to-iso",
-      "docs/pt-br/apply-rom-patches",
-      "docs/pt-br/extract-z3ds",
-      "docs/pt-br/convert-to-rvz",
-    ]);
-    expect(portuguese.map((doc) => doc.title)).toEqual([
-      "Converter CHD em ISO, BIN/CUE ou GDI online",
-      "Converter ISO ou BIN/CUE em CHD online",
-      "Converter RVZ em ISO online",
-      "Patch em ROM online: BPS, IPS, UPS e xdelta",
-      "Converter Z3DS ou ZCCI em CCI online",
-      "Converter ISO em RVZ online",
-    ]);
+  const translatedSlugs = [
+    "docs/extract-chd",
+    "docs/convert-to-chd",
+    "docs/convert-rvz-to-iso",
+    "docs/apply-rom-patches",
+    "docs/extract-z3ds",
+    "docs/convert-to-rvz",
+    "docs/convert-to-z3ds",
+    "docs/convert-cia-to-cci",
+    "docs/apply-bps-patch",
+    "docs/apply-ips-patch",
+    "docs/apply-xdelta-patch",
+    "docs/fix-checksum-errors",
+    "docs/pokemon-save-editor",
+    "docs/play-roms",
+  ];
+
+  it("publishes every translated guide under its language path", () => {
+    for (const [locale, prefix] of [
+      ["pt-BR", "pt-br"],
+      ["es", "es"],
+      ["id", "id"],
+      ["de", "de"],
+    ] as const) {
+      expect(DOC_ROUTES.filter((doc) => doc.locale === locale).map((doc) => doc.slug)).toEqual(
+        translatedSlugs.map((slug) => slug.replace("docs/", `docs/${prefix}/`)),
+      );
+    }
+  });
+
+  it.each([
+    [
+      "pt-BR",
+      "pt-br",
+      [
+        "Converter CHD em ISO, BIN/CUE ou GDI online",
+        "Converter ISO ou BIN/CUE em CHD online",
+        "Converter RVZ em ISO online",
+        "Patch em ROM online: BPS, IPS, UPS e xdelta",
+        "Converter Z3DS ou ZCCI em CCI online",
+        "Converter ISO em RVZ online",
+        "Converter 3DS em Z3DS e ZCCI online",
+        "Converter CIA em CCI online",
+        "Aplicar um patch BPS em uma ROM online",
+        "Aplicar um patch IPS em uma ROM online",
+        "Aplicar patch xdelta em ROM ou disco online",
+        "Corrigir erros de checksum de uma ROM",
+        "Editar saves de Pokémon online",
+        "Jogar e testar ROMs no navegador",
+      ],
+    ],
+    [
+      "de",
+      "de",
+      [
+        "CHD in ISO, BIN/CUE oder GDI umwandeln",
+        "ISO oder BIN/CUE in CHD umwandeln",
+        "RVZ in ISO umwandeln",
+        "ROMs patchen: BPS, IPS, UPS und xdelta",
+        "Z3DS oder ZCCI in CCI umwandeln",
+        "ISO in RVZ umwandeln",
+        "3DS zu Z3DS und ZCCI komprimieren",
+        "CIA in CCI umwandeln",
+        "BPS-Patch auf eine ROM anwenden",
+        "IPS-Patch auf eine ROM anwenden",
+        "xdelta-Patch auf ROM oder Disc anwenden",
+        "Prüfsummenfehler einer ROM beheben",
+        "Pokémon-Spielstände online bearbeiten",
+        "ROMs im Browser spielen und testen",
+      ],
+    ],
+  ])("publishes each %s guide with localized titles", (locale, prefix, titles) => {
+    const docs = DOC_ROUTES.filter((doc) => doc.locale === locale);
+    expect(docs.map((doc) => doc.slug)).toEqual(
+      translatedSlugs.map((slug) => slug.replace("docs/", `docs/${prefix}/`)),
+    );
+    expect(docs.map((doc) => doc.title)).toEqual(titles);
   });
 
   it("marks a translated guide's page language and keeps the shell's language apart", () => {
@@ -295,6 +361,22 @@ describe("documentation sample links", () => {
     expect(html).toContain('href="/first-weave.zip"');
     expect(html).toContain('href="/compress-files"');
     expect(html).not.toContain("https://rom-weaver.com");
+  });
+});
+
+describe("translated guide metadata", () => {
+  it("keeps every translated guide's production title at most 60 characters", () => {
+    const tooLong = DOC_ROUTES.filter((doc) => doc.locale)
+      .map((doc) => ({ slug: doc.slug, title: createDocsSeoMetadata(doc).title }))
+      .filter(({ title }) => title.length > 60);
+    expect(tooLong).toEqual([]);
+  });
+
+  it("keeps every translated guide's search description between 100 and 160 characters", () => {
+    const outOfRange = DOC_ROUTES.filter((doc) => doc.locale)
+      .filter((doc) => doc.description.length < 100 || doc.description.length > 160)
+      .map((doc) => ({ slug: doc.slug, length: doc.description.length }));
+    expect(outOfRange).toEqual([]);
   });
 });
 

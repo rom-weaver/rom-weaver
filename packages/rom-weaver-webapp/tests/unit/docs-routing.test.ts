@@ -4,6 +4,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   createDocsSeoMetadata,
+  DOC_LANGUAGE_NAMES,
   DOC_SOURCES,
   docGroupTitle,
   docLanguageAlternates,
@@ -215,7 +216,6 @@ describe("groupDocNavigationRoutes", () => {
 });
 
 describe("translated guides", () => {
-  const translations = DOC_SOURCES.filter((source) => source.locale === "pt-BR");
   const englishGuides = [
     "docs/extract-chd",
     "docs/convert-to-chd",
@@ -223,18 +223,50 @@ describe("translated guides", () => {
     "docs/apply-rom-patches",
     "docs/extract-z3ds",
     "docs/convert-to-rvz",
+    "docs/convert-to-z3ds",
+    "docs/convert-cia-to-cci",
+    "docs/apply-bps-patch",
+    "docs/apply-ips-patch",
+    "docs/apply-xdelta-patch",
+    "docs/fix-checksum-errors",
+    "docs/pokemon-save-editor",
+    "docs/play-roms",
+  ];
+  const languages = [
+    { locale: "pt-BR", prefix: "pt-br" },
+    { locale: "es", prefix: "es" },
+    { locale: "id", prefix: "id" },
+    { locale: "de", prefix: "de" },
   ];
 
-  it("translates the conversion and Apply guides under docs/pt-br/", () => {
+  it("names every translated guide language in its own words", () => {
+    expect(DOC_LANGUAGE_NAMES).toEqual({
+      en: "English",
+      de: "Deutsch",
+      "pt-BR": "Português (Brasil)",
+      es: "Español",
+      id: "Bahasa Indonesia",
+    });
+  });
+
+  it.each(languages)("translates all $locale guides under docs/$prefix/", ({ locale, prefix }) => {
+    const translations = DOC_SOURCES.filter((source) => source.locale === locale);
     expect(translations.map((source) => source.englishSlug)).toEqual(englishGuides);
     expect(translations.map((source) => source.slug)).toEqual(
-      englishGuides.map((slug) => slug.replace("docs/", "docs/pt-br/")),
+      englishGuides.map((slug) => slug.replace("docs/", `docs/${prefix}/`)),
     );
+  });
+
+  it("points every translation at an English guide", () => {
+    for (const source of DOC_SOURCES.filter((source) => source.locale)) {
+      expect(ENGLISH_DOC_SOURCES.some((english) => english.slug === source.englishSlug)).toBe(true);
+    }
   });
 
   it("keeps translations out of the English-only list and resolves them as direct visits", () => {
     expect(ENGLISH_DOC_SOURCES.some((source) => source.locale)).toBe(false);
     expect(readDocsSlugFromPathname("/docs/pt-br/extract-chd")).toBe("docs/pt-br/extract-chd");
+    expect(readDocsSlugFromPathname("/docs/de/extract-chd")).toBe("docs/de/extract-chd");
     expect(readDocsSlugFromPathname("/docs/extract-chd")).toBe("docs/extract-chd");
   });
 
@@ -250,9 +282,10 @@ describe("translated guides", () => {
   it.each(englishGuides)("links all translations of %s to one another", (slug) => {
     const expected = [
       { hreflang: "en", slug },
-      { hreflang: "pt-BR", slug: slug.replace("docs/", "docs/pt-br/") },
-      { hreflang: "es", slug: slug.replace("docs/", "docs/es/") },
-      { hreflang: "id", slug: slug.replace("docs/", "docs/id/") },
+      ...languages.map(({ locale, prefix }) => ({
+        hreflang: locale,
+        slug: slug.replace("docs/", `docs/${prefix}/`),
+      })),
     ];
     for (const page of expected) {
       expect(readDocsSlugFromPathname(`/${page.slug}`)).toBe(page.slug);

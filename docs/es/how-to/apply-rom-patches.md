@@ -72,7 +72,7 @@ La tarjeta indica qué ROM **Necesita** y cuál **Añadiste**. Selecciona **Eleg
 
 Si la tarjeta muestra **El archivo del parche está dañado**, descarga el parche de nuevo.
 
-[Corregir errores de suma de verificación (en inglés)](../../how-to/fix-checksum-errors.md) trata cada causa en orden.
+[Corregir errores de suma de verificación](fix-checksum-errors.md) trata cada causa en orden.
 
 ## Probar el resultado
 

@@ -1,6 +1,6 @@
 # Converter Z3DS ou ZCCI em CCI online
 
-Para cartuchos, troque `.3ds` por `.cci` ou vice-versa. [Converta um `.cia` descriptografado em `.cci`](../../how-to/convert-cia-to-cci-browser.md) (em inglês). Descompacte `.z3ds` ou `.zcci` aqui sem enviar arquivos.
+Para cartuchos, troque `.3ds` por `.cci` ou vice-versa. [Converta um `.cia` descriptografado em `.cci`](convert-cia-to-cci-browser.md). Descompacte `.z3ds` ou `.zcci` aqui sem enviar arquivos.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -39,7 +39,7 @@ O Extrair gera `practice-cartridge.cci`, com 1.048.576 bytes. O SHA-1 dele no [C
 | `.zcia` | `.cia` |
 | `.z3dsx` | `.3dsx` |
 
-Um `.z3ds` pode gerar um `.cci` quando contém uma imagem de cartucho. Renomear `.zcia` para `.z3ds` não converte um CIA em imagem de cartucho. Para isso, siga o guia [Converter CIA em CCI](../../how-to/convert-cia-to-cci-browser.md) (em inglês).
+Um `.z3ds` pode gerar um `.cci` quando contém uma imagem de cartucho. Renomear `.zcia` para `.z3ds` não converte um CIA em imagem de cartucho. Para isso, siga o guia [Converter CIA em CCI](convert-cia-to-cci-browser.md).
 
 ## Se a conversão falhar
 
@@ -58,4 +58,4 @@ Se você guardou o arquivo original sem compactação, compare os dois com o [Ch
 
 Reserve espaço para o arquivo descompactado e para o download. Para aplicar um patch, você não precisa extrair antes: [aplique-o na ROM de 3DS](../../how-to/patch-3ds-roms-browser.md) (em inglês) como ela está.
 
-Para compactar de novo, siga o guia [Compactar 3DS em Z3DS](../../how-to/convert-to-z3ds-browser.md) (em inglês).
+Para compactar de novo, siga o guia [Converter 3DS em Z3DS e ZCCI](convert-to-z3ds-browser.md).
