@@ -30,6 +30,7 @@ import {
   type LocalFolderFileCursor,
   type LocalFolderSyncMeta,
 } from "./local-folder-store.ts";
+import { truncateToUtf8Bytes } from "../shared/file-name-normalization.ts";
 import { isLocalFolderSupported } from "./local-folder-support.ts";
 import { foldName, isNotFound } from "./playlist-folder-write.ts";
 
@@ -114,16 +115,7 @@ const formatConflictStamp = (date = new Date()): string => {
 const truncateStemForSuffix = (stem: string, suffix: string): string => {
   const budget = MAX_FILE_NAME_BYTES - textEncoder.encode(suffix).byteLength;
   if (budget <= 0) return suffix.slice(0, MAX_FILE_NAME_BYTES);
-  if (textEncoder.encode(stem).byteLength <= budget) return stem;
-  let result = "";
-  let used = 0;
-  for (const char of Array.from(stem)) {
-    const bytes = textEncoder.encode(char).byteLength;
-    if (used + bytes > budget) break;
-    result += char;
-    used += bytes;
-  }
-  return result || "save";
+  return truncateToUtf8Bytes(stem, budget) || "save";
 };
 
 const sanitizeSegment = (segment: string): string | null => {
