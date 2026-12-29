@@ -95,6 +95,19 @@ test("Stop on a GameCube game keeps its place, and Resume returns to it", async 
   const state = await unpack(packed);
   expect(new TextDecoder().decode(state.subarray(0, 7))).toBe("RASTATE");
 
+  // A Stop during a load would store the old place over the loading one.
+  const player = currentPlayer();
+  expect(player.__romWeaverCanStop()).toBe(true);
+  // The frame's own listener comes first, so the load is under way by then.
+  const canStopDuringLoad = new Promise((resolve) => {
+    player.addEventListener("message", ({ data: message }) => {
+      if (message.kind === "load-state") resolve(player.__romWeaverCanStop());
+    });
+  });
+  player.postMessage({ data: packed, gameId: gameName, kind: "load-state", source: "rom-weaver-emulator" }, "*");
+  expect(await canStopDuringLoad).toBe(false);
+  await expect.poll(() => player.__romWeaverCanStop(), { timeout: 60_000 }).toBe(true);
+
   fireEvent.click(screen.getByRole("button", { hidden: true, name: "Stop" }));
   await resume();
   // The in-game save and then the place are both back.

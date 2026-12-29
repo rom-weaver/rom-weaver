@@ -33,12 +33,15 @@ const listed = async (gameId = SHA1) => (await listEmulatorRecentSaves(gameId)).
 const play = async ({
   core = "snes",
   takeResumeState = undefined as (() => Uint8Array | undefined) | undefined,
+  /** Runs before the game starts. */
+  prepare = undefined as ((player: ReturnType<typeof attachPlayer>) => void) | undefined,
 } = {}) => {
   const frame = document.createElement("iframe");
   frame.srcdoc = createEmulatorDocument("/emulatorjs/data/", "blob:game", SHA1, core, { saveId: SHA1 });
   document.body.append(frame);
   const player = attachPlayer(frame, BLANK);
   unregister.push(registerEmulatorSaveBridge(frame, SHA1, { takeResumeState }));
+  prepare?.(player);
   player.start();
   await settle();
   const send = async (message: Record<string, unknown>) => {
@@ -249,6 +252,30 @@ describe("the once-a-second save check", () => {
     player.gameManager.saveSaveFiles();
     player.gameManager.saveSaveFiles();
     expect(player.posted("save-sram")).toHaveLength(2);
+  });
+
+  it("waits for a GameCube save path for as long as the game is paused", async () => {
+    await importSave([1, 2]);
+    const player = await play({
+      core: "dolphin",
+      prepare: ({ emulator, gameManager }) => {
+        emulator.paused = true;
+        gameManager.getSaveFilePath = () => "";
+      },
+    });
+    // Far more turns than a running game gets to name its save file.
+    for (let turn = 0; turn < 300; turn += 1) {
+      player.check();
+      await Promise.resolve();
+    }
+    expect(player.posted("request-load-sram")).toEqual([]);
+
+    player.emulator.paused = false;
+    player.gameManager.getSaveFilePath = () => "/data/saves/game.srm";
+    await player.checks();
+    expect(player.posted("sram-load-failed")).toEqual([]);
+    expect(Array.from(player.memory())).toEqual([1, 2]);
+    expect(player.canStop()).toBe(true);
   });
 });
 

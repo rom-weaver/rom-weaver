@@ -170,6 +170,7 @@ export const attachPlayer = (frame: HTMLIFrameElement, blank: number[]) => {
     gameManager,
     on: (_name: string, listener: (data: Uint8Array | null) => void) => saveListeners.push(listener),
     pause: () => undefined,
+    paused: false,
     started: false,
   };
   const parent = {
@@ -219,6 +220,7 @@ export const attachPlayer = (frame: HTMLIFrameElement, blank: number[]) => {
       nextTimeout = undefined;
       callback();
     },
+    emulator,
     gameManager,
     /** The save the running game sees. */
     memory: () => memory,

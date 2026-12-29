@@ -11,6 +11,7 @@ import {
   type EmulatorControlsMap,
 } from "../../../storage/browser/emulator-settings-schema.ts";
 import { N3DS_BUTTON_NAMES, N3DS_INPUT, N3DS_PICTURE_STYLE } from "./emulator-3ds-controls.ts";
+import { TAKE_CORE_STATE_SCRIPT } from "./emulator-core-state.ts";
 import { NGP_FLASH_SCRIPT } from "./emulator-ngp-flash.ts";
 import { HIDE_PLAYER_BUTTONS, PLAYER_CONTROLS_STYLE, createPlayerControlsScript } from "./emulator-player-controls.ts";
 import { TAG_PLAYER_SETTINGS } from "./emulator-player-menu-script.ts";
@@ -767,6 +768,9 @@ ${KEEP_LENT_CONTEXT_OPEN}
 
 /** A resumed state is on screen after the core's frame number rises this many times. */
 const RESUMED_FRAME_ADVANCES = 2;
+const CORE_POLL_MS = 100;
+const SAVE_PATH_WAIT_MS = 10_000;
+const CORE_START_WAIT_MS = 60_000;
 
 type BridgeScriptOptions = {
   cheats?: readonly EmulatorCheatEntry[];
@@ -912,6 +916,17 @@ ${SAVE_CHECK_SCRIPT}
           const button = document.querySelector('.ejs_start_button');
           if (button && typeof button.click === "function") button.click();
         };
+${TAKE_CORE_STATE_SCRIPT}
+        // Asks until the core is ready, or until the game has run for limitMs. Paused time does not count.
+        const waitForCore = async (isReady, limitMs) => {
+          let ranMs = 0;
+          while (!isReady()) {
+            if (ranMs >= limitMs) return false;
+            await new Promise((resolve) => setTimeout(resolve, ${CORE_POLL_MS}));
+            if (!window.EJS_emulator.paused) ranMs += ${CORE_POLL_MS};
+          }
+          return true;
+        };
         window.__romWeaverGameStarted = false;
         EJS_onGameStart = () => {
           window.__romWeaverGameStarted = true;
@@ -925,12 +940,9 @@ ${SAVE_CHECK_SCRIPT}
           if (emulator && emulator.menu && typeof emulator.menu.close === "function") emulator.menu.close();
           if (emulator && window.__romWeaverStartControls) window.__romWeaverStartControls(emulator);
           // The dolphin core names its save file only once it has run a little. A save sent sooner cannot be written.
-          const requestSave = (tries) => {
+          const requestSave = async () => {
             const manager = emulator && emulator.gameManager;
-            if (${core === "dolphin"} && tries > 0 && manager && !manager.getSaveFilePath()) {
-              setTimeout(() => requestSave(tries - 1), 100);
-              return;
-            }
+            if (${core === "dolphin"} && manager) await waitForCore(() => manager.getSaveFilePath(), ${SAVE_PATH_WAIT_MS});
             request("request-load-sram");
           };
           if (preBootSave) {
@@ -943,7 +955,7 @@ ${SAVE_CHECK_SCRIPT}
               if (preBootSave.bytes) request("sram-loaded");
             }
           } else {
-            requestSave(100);
+            requestSave();
           }
           if (emulator && emulator.gameManager && typeof emulator.gameManager.getFrameNum === "function") {
             const waitFrame = setInterval(() => {
@@ -994,8 +1006,10 @@ ${SAVE_CHECK_SCRIPT}
         };
         let isPreview = false;
         let resuming = false;
-        // A state taken now would hold a preview or a blank game. During a Resume, it would hold the wrong place.
-        window.__romWeaverCanStop = () => saveLoaded && !resuming && !isPreview && !window.__romWeaverSavePreview;
+        let unpacking = 0;
+        // A state taken now would hold a preview or a blank game. During a Resume or a load, it would hold the wrong place.
+        window.__romWeaverCanStop = () =>
+          saveLoaded && !resuming && !unpacking && !isPreview && !window.__romWeaverSavePreview;
         // Stop keeps a GameCube or Wii state compressed with gzip, which ends with the unpacked length.
         const isPacked = (bytes) =>
           ${core === "dolphin"} && bytes.length > 4 && bytes[0] === 0x1f && bytes[1] === 0x8b;
@@ -1012,21 +1026,17 @@ ${SAVE_CHECK_SCRIPT}
         };
         // The dolphin core refuses a load while it is still starting, and says nothing the page can hear. It gives a
         // state from the moment it takes one, so ask until it does.
-        const coreTakesStates = async (core) => {
-          for (let tries = 0; tries < 600; tries++) {
-            const [size, address, made] = core.UTF8ToString(core._save_state_info()).split("|").map(Number);
-            if (made === 1 && size > 0) {
-              core._free(address);
-              return;
-            }
-            await new Promise((resolve) => setTimeout(resolve, 100));
-          }
-          throw new Error("The core did not start");
+        const coreTakesStates = (core) => {
+          const state = takeCoreState(core);
+          if (state) core._free(state.address);
+          return !!state;
         };
-        const loadPackedState = async (bytes) => {
+        const loadUnpacked = async (bytes) => {
           const data = await unpack(bytes);
           const manager = window.EJS_emulator.gameManager;
-          await coreTakesStates(manager.Module);
+          if (!(await waitForCore(() => coreTakesStates(manager.Module), ${CORE_START_WAIT_MS}))) {
+            throw new Error("The core did not start");
+          }
           const remove = () => {
             if (manager.FS.analyzePath("/game.state").exists) manager.FS.unlink("/game.state");
           };
@@ -1037,6 +1047,14 @@ ${SAVE_CHECK_SCRIPT}
           manager.functions.loadState("game.state", 0);
           setTimeout(remove, 5000);
           if (saveCheck) saveCheck.stateLoaded();
+        };
+        const loadPackedState = async (bytes) => {
+          unpacking += 1;
+          try {
+            await loadUnpacked(bytes);
+          } finally {
+            unpacking -= 1;
+          }
         };
         const loadState = (bytes) => {
           if (isPacked(bytes)) return loadPackedState(bytes);
@@ -1065,25 +1083,19 @@ ${SAVE_CHECK_SCRIPT}
             return;
           }
           const failed = (error) => {
-            resuming = false;
             console.error("Could not resume the game", error);
             request("resume-failed");
           };
           const wait = () => awaitResumedFrames(window.EJS_emulator.gameManager);
-          let unpacking;
+          let loading;
           try {
-            unpacking = loadState(bytes);
+            loading = loadState(bytes);
           } catch (error) {
             failed(error);
             return;
           }
-          if (!unpacking) {
-            wait();
-            return;
-          }
-          // No Stop while the state is unpacked.
-          resuming = true;
-          unpacking.then(wait, failed);
+          if (loading) loading.then(wait, failed);
+          else wait();
         };
         window.__romWeaverVisibilityPaused = false;
         window.__romWeaverHiddenSaveWritten = false;
