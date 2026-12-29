@@ -376,7 +376,7 @@ fn render_verify(surface: &Surface, event: &ProgressEvent) {
 }
 
 /// The label without the warning, which has its own line, and without the hashes. Both cuts are
-/// at the end, because a path in the label can hold any text.
+/// at the end: a path in the label can hold any text.
 fn verify_verdict(event: &ProgressEvent, verified: bool) -> String {
     let mut verdict = event.label.as_str();
     let warnings = event

@@ -183,8 +183,8 @@ impl HumanReporter {
         }
     }
 
-    /// Whether the lines a terminal shows for this success already say that the command finished,
-    /// so `COMMAND: complete` would only repeat them.
+    /// Whether the terminal lines for this success already say the command finished. If so,
+    /// `COMMAND: complete` would only repeat them.
     fn result_repeats_completion(&self, event: &ProgressEvent) -> bool {
         if !self.progress_is_terminal {
             return false;

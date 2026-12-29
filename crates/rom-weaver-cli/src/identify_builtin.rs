@@ -49,9 +49,9 @@ fn data_dirs() -> Vec<PathBuf> {
 }
 
 /// Every data tree that can hold `catalog.json`, `index.json`, and `packs/`,
-/// in lookup order: the user install, the data compiled into the binary, then
-/// the packaged trees beside the executable. A user install that another
-/// release wrote goes last, so it cannot hide newer data after an upgrade.
+/// in lookup order. The order is the user install, compiled-in data, then
+/// packaged trees beside the executable. A user install from another release
+/// goes last. Otherwise it could hide newer data after an upgrade.
 #[cfg(all(not(target_arch = "wasm32"), feature = "bundled-identify-data"))]
 pub(super) fn data_roots(database_dir: &Path) -> Vec<PathBuf> {
     let user = database_dir.join(USER_FULL_DATA_DIR);
@@ -100,7 +100,7 @@ fn user_copy_is_stale(release: Option<&str>, has_builtin: bool) -> bool {
     release.map_or(has_builtin, |release| release != env!("CARGO_PKG_VERSION"))
 }
 
-/// Whether another release wrote the user install, so `setup` must replace it.
+/// Whether another release wrote the user install, so `setup` MUST replace it.
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) fn user_database_is_outdated(database_dir: &Path) -> bool {
     user_copy_is_stale(installed_release(database_dir).as_deref(), false)

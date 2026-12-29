@@ -414,8 +414,8 @@ impl CliApp {
     }
 
     /// Resolves the payloads to extract, prompting when there are several. `offer_all_files` adds
-    /// a last choice to the single-select prompt that returns no selection, so the caller extracts
-    /// everything, as it does without a prompt.
+    /// a last choice to the single-select prompt. It extracts what a run without a prompt does.
+    /// Choosing it returns an empty selection.
     pub(super) fn choose_listed_payloads(
         &self,
         entries: &[ContainerListEntry],
@@ -500,8 +500,8 @@ impl CliApp {
         }
     }
 
-    /// The choice that extracts every file. Without a filter the prompt also lists the files that
-    /// extraction skips, so the label MUST say when this choice leaves some of them out.
+    /// The choice that extracts every file. Without a filter, the prompt also lists files that
+    /// extraction skips. The label MUST say when this choice leaves some of them out.
     fn all_files_candidate(
         groups: &[DiscSelectionGroup],
         options: SelectionResolutionOptions<'_>,

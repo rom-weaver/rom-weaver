@@ -1,6 +1,6 @@
 # Install the CLI
 
-Every way to install the rom-weaver command-line tool: package managers, verified install scripts, npm, and Docker, with building from source as a fallback.
+Every way to install the rom-weaver CLI: package managers, verified install scripts, npm, and Docker. Building from source is the fallback.
 
 Each method installs the same `rom-weaver` CLI; pick the one that fits your machine and move on to your [first apply](../tutorials/cli-first-weave.md#first-apply).
 
@@ -31,7 +31,9 @@ Every method here installs a binary built for the release: macOS arm64 and x86-6
 
 The macOS builds need macOS 11 or later. The install script, Homebrew, and npm use the static musl builds on Linux, which need no particular C library. The x86-64 GNU archive on the [release page](https://github.com/rom-weaver/rom-weaver/releases) needs glibc 2.39 or later.
 
-Release binaries have the identify and cheat databases built in. Some install methods deliver only the executable, so `rom-weaver man --install` adds the manpages. A source build has no built-in data and needs `rom-weaver setup`. `identify` and cheat baking read that data; other operations can also use it for title lookup and weave checks. Raw cheat codes supplied with `--code` do not need the database.
+Release binaries have the identify and cheat databases built in. Some install methods deliver only the executable, so `rom-weaver man --install` adds the manpages. A source build has no built-in data and needs `rom-weaver setup`.
+
+`identify` and cheat baking read that data; other operations can also use it for title lookup and weave checks. Raw cheat codes supplied with `--code` do not need the database.
 
 | Method | Manpages | Identify and cheat data |
 | --- | --- | --- |
@@ -67,7 +69,9 @@ Scoop stores the generated manpages under the app directory's `docs\man` folder.
 
 Downloads the latest release to `~/.local/bin` and checks its build provenance, refusing a binary that definitely fails the check. If the check cannot run, it warns and continues unless `ROM_WEAVER_REQUIRE_ATTESTATION=1` is set. Set `ROM_WEAVER_INSTALL_DIR` to choose another directory, or `ROM_WEAVER_VERSION` to install a specific release. See [Verify a download](verify-downloads.md) to run that check yourself or change how strict it is.
 
-The script also checks the identify-data and documentation archives before extracting them. If the identify data fails the check, the script skips it and carries on. If the documentation archive fails, the script stops there, with the binary already installed. The binary has the identify and cheat databases built in. For an older release that lacks them, the script downloads them too, which needs `brotli` on `PATH`. It also installs manpages under `~/.local/share/man/man1` and completions under the standard per-user shell directories. To change those places, set `ROM_WEAVER_MAN_DIR`, `ROM_WEAVER_BASH_COMPLETION_DIR`, `ROM_WEAVER_ZSH_COMPLETION_DIR`, `ROM_WEAVER_FISH_COMPLETION_DIR`, or `ROM_WEAVER_ELVISH_COMPLETION_DIR`.
+The script also checks the identify-data and documentation archives before extracting them. If the identify data fails the check, the script skips it and carries on. If the documentation archive fails, the script stops there, with the binary already installed. The binary has the identify and cheat databases built in. For an older release that lacks them, the script downloads them too, which needs `brotli` on `PATH`.
+
+It also installs manpages under `~/.local/share/man/man1` and completions under the standard per-user shell directories. To change those places, set `ROM_WEAVER_MAN_DIR`, `ROM_WEAVER_BASH_COMPLETION_DIR`, `ROM_WEAVER_ZSH_COMPLETION_DIR`, `ROM_WEAVER_FISH_COMPLETION_DIR`, or `ROM_WEAVER_ELVISH_COMPLETION_DIR`.
 
 ```bash
 sh -c 'curl -fsSL \
@@ -214,7 +218,7 @@ rom-weaver setup
 
 ### Install the data without a network
 
-On a machine that cannot reach GitHub, download `rom-weaver-identify-data.tar.br` from the [release page](https://github.com/rom-weaver/rom-weaver/releases) on a machine that can, copy it across, and point `setup` at it:
+For a machine that cannot reach GitHub, download `rom-weaver-identify-data.tar.br` on one that can. Get it from the [release page](https://github.com/rom-weaver/rom-weaver/releases). Copy it across, then point `setup` at it:
 
 ```bash
 rom-weaver setup --from rom-weaver-identify-data.tar.br

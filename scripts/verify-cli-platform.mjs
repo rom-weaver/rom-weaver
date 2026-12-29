@@ -104,7 +104,7 @@ try {
   assert.equal(checksum, sha256(payload));
 
   // A release binary carries the identify data. An empty data directory and no
-  // network call leave the compiled-in copy as the only possible source.
+  // network call leave only the compiled-in copy.
   const builtInOnly = { ...process.env, ROM_WEAVER_DATA_DIR: path.join(temp, "data") };
   const setup = run(["setup", "--json"], builtInOnly);
   assert.equal(JSON.parse(setup.trim()).details.built_in, true, "identify data is built in");

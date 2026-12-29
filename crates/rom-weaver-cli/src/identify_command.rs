@@ -1928,8 +1928,8 @@ fn identify_unknown_condition(
             Some(missing_identify_pack_hint(platform)),
         );
     }
-    // A routed platform is either selected or listed as missing, so nothing to
-    // search here means there is no database at all.
+    // A routed platform is selected or listed as missing. So nothing to search
+    // here means no database exists at all.
     if selected.is_empty() {
         return (
             Some("database_required".to_string()),

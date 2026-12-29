@@ -669,7 +669,7 @@ for (const strict of [false, true]) {
   });
 }
 
-// A binary stand-in that logs its arguments, so a test can see what the
+// A binary stand-in that logs its arguments, so tests can see what the
 // installer ran. `status` is what it exits with.
 const createRecordingBinaryArchive = (directory, status) => {
   const source = join(directory, "recording-source");
