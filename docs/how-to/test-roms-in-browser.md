@@ -62,7 +62,7 @@ If you need a practice file, open [guided ROM Emulator](https://rom-weaver.com/r
 
    The menu has these sections: **Play**, **Save states**, **In-game save**, **Picture**, **Capture**, **Controls**, **Cheats**, and **Core options**. A narrow player picks the section from a list. **Find a setting** searches all of them.
 
-The game pauses, with its sound, when you switch to another app or tab or lock the screen, and continues when you return. On iPhone and iPad, the game keeps its sound in silent mode.
+Switching apps or tabs, or locking the screen, pauses the game and its sound. Both resume when you return, if the game was playing. In Safari, the sound can stay off until your next tap after you return. On iPhone and iPad, the game keeps its sound in silent mode.
 
 You can also add a ZIP or 7z archive. rom-weaver shows the extraction progress, then opens a supported ROM from the archive.
 

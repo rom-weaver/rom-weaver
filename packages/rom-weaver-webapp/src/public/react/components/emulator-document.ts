@@ -900,14 +900,18 @@ ${SAVE_CHECK_SCRIPT}
         EJS_onLoadState = () => request("request-load-state");
         EJS_onSaveSave = (payload) => send("save-sram", payload && payload.save);
         EJS_onLoadSave = () => request("request-load-sram");
+        // Only the player that a file load opens is timed, so this takes the start time away from later players.
+        let startupT0;
+        try {
+          startupT0 = window.parent.__romWeaverStartupT0;
+          delete window.parent.__romWeaverStartupT0;
+        } catch {}
         const startupMark = (phase) => {
           try {
-            const t0 = window.parent && window.parent.__romWeaverStartupT0;
-            const elapsed = typeof t0 === "number" ? Math.round(window.parent.performance.now() - t0) : null;
+            const elapsed = typeof startupT0 === "number" ? Math.round(window.parent.performance.now() - startupT0) : null;
             if (elapsed !== null) window.parent.console.debug("[emulator-startup] core=" + ${toScriptString(core)} + " phase=" + phase + " elapsedMs=" + elapsed);
           } catch {}
         };
-        window.__romWeaverLogStartup = startupMark;
         startupMark("iframe-init");
         EJS_ready = () => {
           startupMark("ejs-ready");
@@ -930,7 +934,7 @@ ${TAKE_CORE_STATE_SCRIPT}
         window.__romWeaverGameStarted = false;
         EJS_onGameStart = () => {
           window.__romWeaverGameStarted = true;
-          window.__romWeaverLogStartup?.("game-start");
+          startupMark("game-start");
           request("game-started");
           const emulator = window.EJS_emulator;
           if (emulator && typeof emulator.on === "function") emulator.on("saveSaveFiles", (data) => onSram(data));
@@ -961,7 +965,7 @@ ${TAKE_CORE_STATE_SCRIPT}
             const waitFrame = setInterval(() => {
               if (emulator.gameManager.getFrameNum() <= 0) return;
               clearInterval(waitFrame);
-              window.__romWeaverLogStartup?.("first-frame");
+              startupMark("first-frame");
             }, 50);
           }
           if (window.__romWeaverViewHidden) pauseWhileHidden(emulator);
@@ -1101,8 +1105,9 @@ ${TAKE_CORE_STATE_SCRIPT}
         window.__romWeaverHiddenSaveWritten = false;
         window.__romWeaverViewHidden = false;
         const warnAudio = (error) => console.warn("Could not change the emulator audio", error);
-        // Pausing stops only the core's main loop. Its audio MUST stop too: the "playback" session that keeps sound on
-        // in silent mode also makes running audio a media session, which WebKit drops once a script suspends it.
+        // Pausing stops only the core's main loop, so its audio MUST stop too.
+        // The "playback" session keeps sound on in silent mode.
+        // It makes running audio a media session, which WebKit drops once a script suspends it.
         const suspendAudio = () => {
           for (const context of window.__romWeaverAudioContexts || []) {
             if (context.state !== "closed" && context.state !== "suspended") context.suspend().catch(warnAudio);
@@ -1110,14 +1115,12 @@ ${TAKE_CORE_STATE_SCRIPT}
         };
         const resumeAudio = () => {
           if (window.__romWeaverViewHidden) return;
+          const bridge = window.parent !== window ? window.parent.__romWeaverEmulatorAudio : null;
+          if (!bridge) return;
           for (const context of window.__romWeaverAudioContexts || []) {
             if (context.state === "closed" || context.state === "running") continue;
-            const resume = () => context.resume().catch(warnAudio);
-            // WebKit MUST suspend an interrupted context before it resumes it.
-            // https://bugs.webkit.org/show_bug.cgi?id=276016
-            if (context.state === "interrupted") context.suspend().catch(warnAudio).then(resume);
-            else resume();
-            // WebKit can refuse a resume that no tap asked for, so the next tap asks again.
+            bridge.resume(context);
+            // WebKit can refuse a resume no tap asked for, so the next tap asks again.
             window.addEventListener("pointerup", resumeAudio, { capture: true, once: true });
           }
         };
