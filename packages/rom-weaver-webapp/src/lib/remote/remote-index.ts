@@ -1,6 +1,6 @@
 /**
- * The list of every file on the visitor's server, which the search boxes read. It is built only when the visitor
- * searches, lives in memory until the page reloads, and is dropped when Settings changes the server.
+ * The list of every file on the visitor's server, built only when the visitor searches and held until the page
+ * reloads or Settings changes the server.
  */
 
 import { createLogger } from "../logging.ts";

@@ -36,7 +36,7 @@ const davListing = (folder: string, files: string[], folders: string[] = []) =>
     ),
   ].join("")}</d:multistatus>`;
 
-/** Answers each request by its path, so folders read side by side get their own listing. */
+/** Answers each request by its path, so folders read in parallel get their own listing. */
 const serve = (pages: Record<string, string | number>) => {
   const fetchMock = vi.fn<typeof fetch>(async (input) => {
     const page = pages[new URL(String(input)).pathname] ?? 404;

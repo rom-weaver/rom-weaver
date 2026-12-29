@@ -37,7 +37,7 @@ type DropRouteRequest = {
   from: WebappView;
   /** Distinguishes requests so each one opens on its first step. */
   id: number;
-  /** `files` stands for one file still on the visitor's server, so only its name is known. */
+  /** `files` is a file still on the visitor's server, known by name only. */
   serverFile?: boolean;
   /** `from` can use none of the files, so its page is the last choice rather than one of the jobs. */
   wrongPage?: boolean;
@@ -175,10 +175,7 @@ const askFromWrongPage = (
   };
 };
 
-/**
- * The question for a server file, which names it: a lone patch can also start a weave, and a file the player can
- * start offers that first.
- */
+/** Asks about a named server file: a weave choice for a lone patch, play first if playable. */
 const askAboutServerFile = (
   question: RouteQuestion,
   { counts: { patches, weaves }, name }: { counts: DropCounts; name: string },

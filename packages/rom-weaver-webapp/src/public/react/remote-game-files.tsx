@@ -1,4 +1,4 @@
-/** The server ROMs and patches named after the game Identify found, each with a button that opens it. */
+/** Server ROMs and patches named after the game Identify found, each with an Open button. */
 
 import { Server } from "lucide-react";
 import { useId, useMemo, useSyncExternalStore } from "react";

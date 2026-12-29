@@ -11,7 +11,7 @@ const logger = createLogger("remote-directory");
 
 /** Stops a server that keeps returning a continuation token. S3 returns up to 1000 keys per page. */
 const MAX_S3_PAGES = 50;
-/** Bounds on a search of the whole server, which reads every folder. A link loop on the server ends at the depth. */
+/** Bounds a whole-server search, which reads every folder; a link loop ends at the depth. */
 const MAX_TREE_S3_PAGES = 100;
 const MAX_TREE_FOLDERS = 5000;
 const MAX_TREE_FILES = 100_000;
@@ -212,8 +212,8 @@ const s3Entry = (root: URL, prefix: string, key: string, folder: boolean, detail
 };
 
 /**
- * `ListObjectsV2` against a bucket that allows the request; requests are not signed. `onPage` gets each page and
- * can end the listing by returning false. Returns false when the listing was cut off before its end.
+ * Lists a bucket's keys with unsigned `ListObjectsV2` requests; `onPage` gets each page and can end the listing by
+ * returning false, and the result is false when the listing was cut off.
  */
 const readS3Pages = async (
   source: RemoteSource,
@@ -342,7 +342,7 @@ type RemoteTreeOptions = {
   onProgress?: (progress: { folders: number; files: number }) => void;
 };
 
-/** A bucket lists every key at once, so it needs no walk. A key that ends in `/` only marks a folder. */
+/** A bucket lists every key at once, so it needs no walk; a key ending in `/` only marks a folder. */
 const listS3Tree = async (
   source: RemoteSource,
   root: URL,
@@ -369,11 +369,11 @@ const listS3Tree = async (
   return { files, folders: folders.size, skipped: 0, truncated: !complete };
 };
 
-/** Ends a search: the visitor cancelled it, or the sign-in that every folder needs was refused. */
+/** Ends a search: the visitor cancelled it, or a sign-in every folder needs was refused. */
 const endsSearch = (error: unknown, signal?: AbortSignal) =>
   signal?.aborted || !(error instanceof RemoteFetchError) || error.status === 401;
 
-/** WebDAV and web folders answer one folder at a time, a few folders side by side. */
+/** WebDAV and web folders list one folder per request, so a few requests run in parallel. */
 const walkFolders = async (
   source: RemoteSource,
   _root: URL,

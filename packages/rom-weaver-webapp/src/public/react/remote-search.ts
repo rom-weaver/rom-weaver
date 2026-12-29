@@ -1,4 +1,4 @@
-/** Which server files answer a search: by the words typed, or by the names a game is released under. */
+/** Server files match a search by typed words or by a game's release names. */
 
 import { discParts } from "../../lib/identify/disc-set.ts";
 import { baseTitle, displayTitle, normalizeTitle } from "../../lib/identify/title-index.mjs";
@@ -67,14 +67,14 @@ type GameNames = {
 };
 
 /**
- * Playable files named after a game. With releases, only a file named after one of them counts, or else a file
- * named after the title alone: a name that carries other tags is another release.
+ * Playable files named after a wanted release or, failing that, the title alone, since other tags mark another
+ * release.
  */
 const matchRemoteGame = (files: readonly RemoteEntry[], { platform, releases, title }: GameNames): RemoteEntry[] => {
   const platformCore = platform ? getEmulatorJsCore(platform) : undefined;
   /**
-   * A disc image or an archive does not say which system it is for, so it counts when the game's system has a core.
-   * For a system with none, a name that picks its own core counts, and so does an archive.
+   * A disc image or archive does not name its system, so it counts when the game's system has a core; for a system
+   * with none, archives and names that pick their own core count.
    */
   const fits = (file: RemoteEntry) => {
     if (!isPlayableFileName(file.name)) return false;
@@ -96,10 +96,7 @@ const matchRemoteGame = (files: readonly RemoteEntry[], { platform, releases, ti
 /** A number after a title names another game in the series. */
 const SEQUEL_NUMBER = /^(?:\d+|ii|iii|iv|vi|vii|viii|ix)$/;
 
-/**
- * Patches whose name or folder holds the game's title. A patch is rarely named after a release, so the title
- * anywhere in the path counts.
- */
+/** Patches whose name or folder holds the game's title, anywhere, since they rarely carry a release name. */
 const matchRemotePatches = (files: readonly RemoteEntry[], { title }: Pick<GameNames, "title">): RemoteEntry[] => {
   const wanted = ` ${normalizeTitle(baseTitle(title))} `;
   if (!wanted.trim()) return [];

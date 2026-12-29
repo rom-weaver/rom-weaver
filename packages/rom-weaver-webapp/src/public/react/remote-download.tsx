@@ -23,13 +23,13 @@ type RemotePlayed = Omit<RemoteSourceFile, "cleanup"> & { dispose: () => Promise
 
 const toPlayed = ({ cleanup, ...source }: RemoteSourceFile): RemotePlayed => ({ ...source, dispose: cleanup });
 
-/** Looks up the kept ROM that holds a server file, if it is still there and the server file is unchanged. */
+/** Finds a server file's kept ROM, if the file is unchanged and the copy remains. */
 const useKeptRemoteFiles = () => {
   const [keptSizes, setKeptSizes] = useState<ReadonlyMap<string, number>>(new Map());
   useEffect(() => {
     let live = true;
     const read = () => {
-      // Listing kept ROMs starts a storage worker, which a visitor who never played a server file does not need.
+      // Listing kept ROMs starts a storage worker. Visitors who never played a server file do not need it.
       if (!hasRemoteKeptRecords()) return;
       listKeptRoms().then(
         (roms) => {
@@ -119,12 +119,12 @@ const useRemoteRequests = (activityKey: string) => {
     entry: RemoteEntry,
     signal: AbortSignal,
   ): Promise<RemoteSourceFile> => {
-    // Read here rather than from the list on screen, which a page that just opened has not loaded yet.
+    // Read here, since a page that just opened has not loaded the on-screen list.
     const gameId = readRemoteKeptGameId(entry);
     if (gameId) {
       // A kept copy that the browser removed or cannot read is downloaded again.
       const copy = await readKeptRom(gameId, signal).catch(() => undefined);
-      // Another file of the same game, such as its archive, can have taken the kept copy's place.
+      // Another file of this game, such as its archive, may have replaced the copy.
       if (copy && copy.file.size === entry.size) return { cleanup: copy.dispose, entry, file: copy.file, kept: true };
       await copy?.dispose().catch(() => undefined);
       signal.throwIfAborted();

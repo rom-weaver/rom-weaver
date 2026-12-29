@@ -31,7 +31,7 @@ type RemoteLibraryProps = {
   disabled?: boolean;
   /** Fires before Settings opens, so a surrounding dialog can close first. */
   onOpenSettings?: () => void;
-  /** Fires before the visitor is asked what to do with a file, so a surrounding dialog can close first. */
+  /** Fires before the file prompt, so a surrounding dialog can close first. */
   onChosen?: () => void;
   /** A page takes files. Without one, a file asks what to do with it. */
   picker?: ServerPicker;
@@ -78,7 +78,7 @@ const RemoteLibrary = ({
     browseOnOpenRef.current?.();
   }, []);
 
-  /** Downloads the files and hands them to the page, which holds them until the next start of the app. */
+  /** Downloads the files for the page, which holds them until the next app start. */
   const add = (target: RemoteServer, pick: ServerPicker["onPick"], entries: RemoteEntry[]) =>
     void run(async (signal) => {
       const sources: RemoteSourceFile[] = [];

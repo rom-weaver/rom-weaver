@@ -1,6 +1,6 @@
 /**
- * Server files asked for from one part of the app and handled in another: a file to ask the visitor about, and a
- * ROM for the Emulator, which takes it when it is on screen.
+ * Passes server files between parts of the app: one to ask the visitor about, or a ROM that the Emulator takes
+ * when it is on screen.
  */
 
 import type { RemoteEntry } from "./remote-directory.ts";
