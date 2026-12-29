@@ -282,12 +282,15 @@ impl CliApp {
             &mut temp_paths,
         )?;
         // `--select` applies to the input and to each patch archive, so one use is enough.
+        let selection = SelectFlag {
+            flag: "--select",
+            select: args.select,
+            no_extract: args.no_extract,
+        };
         if !resolved_patches.used_select
             && let Err(error) = Self::refuse_unused_select(
-                "--select",
-                args.select,
+                &selection,
                 args.input,
-                args.no_extract,
                 resolved_input.extracted_archives,
             )
         {

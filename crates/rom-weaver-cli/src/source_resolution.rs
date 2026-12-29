@@ -12,6 +12,14 @@ pub(super) struct ResolvedChecksumSource {
     pub(super) cleanup_paths: Vec<PathBuf>,
 }
 
+/// A `--select`-style flag as one command line gave it.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct SelectFlag<'a> {
+    pub(super) flag: &'a str,
+    pub(super) select: &'a [String],
+    pub(super) no_extract: bool,
+}
+
 #[derive(Clone, Copy, Debug)]
 pub(super) struct AutoExtractResolutionLabels<'a> {
     pub(super) command: &'a str,
@@ -447,12 +455,15 @@ impl CliApp {
     /// `flag` picks a file inside an archive, so refuse it when nothing opened `source`, instead
     /// of using the whole file as if the pattern had matched it.
     pub(super) fn refuse_unused_select(
-        flag: &str,
-        select: &[String],
+        selection: &SelectFlag<'_>,
         source: &Path,
-        no_extract: bool,
         extracted_archives: usize,
     ) -> Result<()> {
+        let &SelectFlag {
+            flag,
+            select,
+            no_extract,
+        } = selection;
         if select.is_empty() || extracted_archives > 0 {
             return Ok(());
         }
@@ -465,12 +476,15 @@ impl CliApp {
     /// is enough.
     pub(super) fn plan_select(
         &self,
-        flag: &str,
-        select: &[String],
+        selection: &SelectFlag<'_>,
         sources: &[&Path],
-        no_extract: bool,
         stop_on_single_payload_codec: bool,
     ) -> Result<()> {
+        let &SelectFlag {
+            flag,
+            select,
+            no_extract,
+        } = selection;
         let Some(first) = sources.first().filter(|_| !select.is_empty()) else {
             return Ok(());
         };

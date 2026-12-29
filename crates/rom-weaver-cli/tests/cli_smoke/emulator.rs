@@ -341,6 +341,40 @@ fn emulator_install_archive_replaces_a_damaged_runtime() {
     assert_eq!(fs::read(installed.join("notes.txt")).unwrap(), b"mine");
 }
 
+#[test]
+fn emulator_install_keeps_a_directory_without_a_runtime_manifest() {
+    let temp = TempDir::new().unwrap();
+    let source = runtime(&temp, "exit 0");
+    let (archive, digest) = runtime_archive(&temp, &source);
+    let mine = temp.path().join("mine");
+    for (file, bytes) in [("cores/mine.so", "core"), ("system/bios.bin", "bios")] {
+        fs::create_dir_all(mine.join(file).parent().unwrap()).unwrap();
+        fs::write(mine.join(file), bytes).unwrap();
+    }
+    let args = [
+        "--json",
+        "emulator",
+        "install",
+        "--runtime-dir",
+        mine.to_str().unwrap(),
+        "--archive",
+        &archive,
+        "--sha256",
+        &digest,
+    ];
+    for extra in [&[][..], &["--dry-run"]] {
+        let refused = parse_single_json_line(&command_stdout(&[&args[..], extra].concat(), 1));
+        assert!(
+            refused["error"]["message"]
+                .to_string()
+                .contains("no emulator runtime manifest"),
+            "{refused}"
+        );
+    }
+    assert_eq!(fs::read(mine.join("cores/mine.so")).unwrap(), b"core");
+    assert_eq!(fs::read(mine.join("system/bios.bin")).unwrap(), b"bios");
+}
+
 fn add_core(runtime: &Path, id: &str, extensions: &[&str], firmware: &[&str]) {
     let extension = if cfg!(target_os = "macos") {
         "dylib"

@@ -244,9 +244,7 @@ pub(crate) fn resolve(directory: Option<&Path>) -> Result<EmulatorRuntime> {
         )));
     }
     let root = fs::canonicalize(&directory).io_op(IoOp::Inspect, &directory)?;
-    let manifest_path = checked_file(&root, "manifest.json")?;
-    let manifest: Manifest = serde_json::from_slice(&read_bounded(&manifest_path, 1024 * 1024)?)
-        .map_err(|error| invalid(format!("invalid runtime manifest: {error}")))?;
+    let manifest = read_manifest(&root)?;
     if !matches!(manifest.schema_version, 1 | 2)
         || manifest.platform != PLATFORM
         || manifest.cores.is_empty()
@@ -554,8 +552,15 @@ fn published_digest(checksum: &[u8], archive_name: &str) -> Result<String> {
 /// What sits at the top of an installed runtime.
 const RUNTIME_ENTRIES: [&str; 5] = ["bin", "cores", "licenses", "manifest.json", "system"];
 
-/// Refuse to replace a directory that holds anything but a runtime, however damaged.
-fn ensure_replaceable(directory: &Path) -> Result<()> {
+fn read_manifest(root: &Path) -> Result<Manifest> {
+    let path = checked_file(root, "manifest.json")?;
+    serde_json::from_slice(&read_bounded(&path, 1024 * 1024)?)
+        .map_err(|error| invalid(format!("invalid runtime manifest: {error}")))
+}
+
+/// Refuse to replace a directory that holds other top-level entries than a runtime does. Without
+/// `force` it MUST also hold a runtime manifest, since `cores` or `system` can be anyone's folder.
+fn ensure_replaceable(directory: &Path, force: bool) -> Result<()> {
     let mut names = Vec::new();
     for entry in fs::read_dir(directory).io_op(IoOp::Inspect, directory)? {
         let entry = entry.io_op(IoOp::Inspect, directory)?;
@@ -576,6 +581,14 @@ fn ensure_replaceable(directory: &Path) -> Result<()> {
     if !names.is_empty() && !looks_like_runtime {
         return Err(invalid(format!(
             "{} is not an emulator runtime; choose another --runtime-dir",
+            directory.display()
+        )));
+    }
+    let has_manifest =
+        || read_manifest(directory).is_ok_and(|manifest| matches!(manifest.schema_version, 1 | 2));
+    if !force && !has_manifest() {
+        return Err(invalid(format!(
+            "{} has no emulator runtime manifest, so it is not replaced; choose another --runtime-dir, or pass --force to replace a damaged runtime",
             directory.display()
         )));
     }
@@ -613,6 +626,13 @@ fn install(args: &InstallCommand, dry_run: bool) -> Result<Value> {
             "--sha256 requires exactly 64 hexadecimal digits",
         ));
     }
+    // An explicit archive states the intent to install that archive, so it replaces an installed
+    // runtime the way `--force` does.
+    let reinstall = args.force || args.archive.is_some();
+    let installed = directory.try_exists()?;
+    if installed && reinstall {
+        ensure_replaceable(&directory, args.force)?;
+    }
     if dry_run {
         return Ok(
             json!({"message": format!("Would install the emulator runtime in {}", directory.display()),
@@ -620,10 +640,6 @@ fn install(args: &InstallCommand, dry_run: bool) -> Result<Value> {
             "downloads": if args.archive.is_none() { vec![url.clone(), format!("{url}.sha256")] } else { vec![] }}),
         );
     }
-    // An explicit archive states the intent to install that archive, so it replaces an installed
-    // runtime the way `--force` does.
-    let reinstall = args.force || args.archive.is_some();
-    let installed = directory.try_exists()?;
     if installed && !reinstall {
         let runtime = resolve(Some(&directory)).map_err(|error| {
             invalid(format!(
@@ -634,9 +650,6 @@ fn install(args: &InstallCommand, dry_run: bool) -> Result<Value> {
             &runtime,
             "Emulator runtime is already installed",
         ));
-    }
-    if installed {
-        ensure_replaceable(&directory)?;
     }
     let (bytes, digest) = if let Some(path) = &args.archive {
         (

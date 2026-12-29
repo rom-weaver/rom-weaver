@@ -17,7 +17,7 @@ use serde_json::{Value, json};
 use tracing::{debug, trace};
 
 use crate::{
-    CliApp,
+    CliApp, SelectFlag,
     emulator_runtime::{EmulatorCore, EmulatorRuntime},
 };
 
@@ -78,7 +78,12 @@ pub(crate) fn run(command: &TestCommand, dry_run: bool) -> Result<Value> {
         if let Some(output) = command.screenshot.as_deref() {
             ensure_output_absent(output)?;
         }
-        emulator_app().plan_select("--select", command.select.as_slice(), &[input], false, true)?;
+        let selection = SelectFlag {
+            flag: "--select",
+            select: command.select.as_slice(),
+            no_extract: false,
+        };
+        emulator_app().plan_select(&selection, &[input], true)?;
         return Ok(json!({
             "dry_run": true,
             "input": input,
@@ -115,13 +120,12 @@ pub(crate) fn run(command: &TestCommand, dry_run: bool) -> Result<Value> {
         .flat_map(|core| core.extensions.iter().cloned())
         .collect();
     let resolved = app.resolve_emulator_source(input, &selections, &context, &extensions)?;
-    CliApp::refuse_unused_select(
-        "--select",
-        &selections,
-        input,
-        false,
-        resolved.extracted_archives,
-    )?;
+    let selection = SelectFlag {
+        flag: "--select",
+        select: &selections,
+        no_extract: false,
+    };
+    CliApp::refuse_unused_select(&selection, input, resolved.extracted_archives)?;
     let core = select_core(&runtime, &resolved.source, command.core.as_deref())?;
     if core.id == "fceumm" && input::extension(&resolved.source) == "nes" {
         validate_nes(&resolved.source)?;
@@ -207,10 +211,9 @@ fn emulator_app() -> CliApp {
 fn ensure_readable_file(input: &Path) -> Result<()> {
     let metadata = fs::metadata(input).io_op(IoOp::Open, input)?;
     if metadata.is_dir() {
-        return Err(RomWeaverError::Validation(format!(
-            "input `{}` is a directory; pass a ROM or an archive",
-            input.display()
-        )));
+        return Err(RomWeaverError::Validation(
+            crate::path_access::input_is_directory_message(input),
+        ));
     }
     File::open(input).io_op(IoOp::Open, input).map(|_| ())
 }

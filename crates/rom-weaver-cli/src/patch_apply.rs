@@ -460,7 +460,7 @@ impl CliApp {
     /// Refuse a cheat flag that a weave without cheats leaves unused. The argument parser refuses
     /// the runs it can judge without reading a weave, with the same exit code.
     #[cfg(not(target_arch = "wasm32"))]
-    fn refuse_unused_cheat_flag(
+    pub(super) fn refuse_unused_cheat_flag(
         &self,
         args: &PatchApplyCommand,
         weave_resolution: Option<&WeaveApplyResolution>,
@@ -493,22 +493,24 @@ impl CliApp {
     /// Refuse a planned `--select` that neither the ROM nor a patch archive can use.
     pub(super) fn plan_patch_apply_select(&self, args: &PatchApplyCommand) -> Result<()> {
         self.plan_patch_select(
-            &args.select,
+            &SelectFlag {
+                flag: "--select",
+                select: &args.select,
+                no_extract: args.no_extract,
+            },
             &args.input,
             &args.patches,
             &args.patch_select,
-            args.no_extract,
         )
     }
 
     /// [`Self::plan_select`] for a ROM and the patches without a `--patch-select` of their own.
     pub(super) fn plan_patch_select(
         &self,
-        select: &[String],
+        selection: &SelectFlag<'_>,
         input: &Path,
         patches: &[PathBuf],
         patch_select: &[String],
-        no_extract: bool,
     ) -> Result<()> {
         let sources = std::iter::once(input)
             .chain(
@@ -519,7 +521,7 @@ impl CliApp {
                     .map(|(_, patch)| patch.as_path()),
             )
             .collect::<Vec<_>>();
-        self.plan_select("--select", select, &sources, no_extract, false)
+        self.plan_select(selection, &sources, false)
     }
 
     pub(super) fn run_patch_apply(&self, args: PatchApplyCommand) -> AppRunOutcome {
@@ -705,13 +707,12 @@ impl CliApp {
                 !zipped_dcp_temp_paths.is_empty() && args.patch_select.iter().all(String::is_empty);
             let archives = usize::from(used_select);
             let patch = original_patches.first().unwrap_or(&args.input);
-            match Self::refuse_unused_select(
-                "--select",
-                &args.select,
-                patch,
-                args.no_extract,
-                archives,
-            ) {
+            let selection = SelectFlag {
+                flag: "--select",
+                select: &args.select,
+                no_extract: args.no_extract,
+            };
+            match Self::refuse_unused_select(&selection, patch, archives) {
                 Ok(()) => {
                     sources.extend(original_patches);
                     self.run_dcp_apply(args, weave_resolution.as_ref(), &sources)

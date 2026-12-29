@@ -1247,7 +1247,7 @@ fn run_cli(args: Vec<std::ffi::OsString>, mode: OutputMode) -> ExitCode {
     if let Some(message) = missing_argument(&cli).or_else(|| match &cli.command {
         CliCommand::Weave(command)
         | CliCommand::App(Commands::Patch(PatchCommands::Apply(command))) => {
-            command.unused_cheat_flag(command.bundle.is_some() && !command.without_cheats)
+            command.unused_cheat_flag(command.may_bring_weave_cheats())
         }
         _ => None,
     }) {

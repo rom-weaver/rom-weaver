@@ -345,6 +345,33 @@ fn a_weave_without_cheats_leaves_the_game_flag_unused() {
 }
 
 #[test]
+fn a_weave_given_as_the_input_is_read_before_judging_its_flags() {
+    let files = Files::new();
+    files.write(
+        "rom-weaver-weave.json",
+        br#"{"version":1,"rom":{"path":"roms.zip"},"patches":[{"path":"change.ips"}],
+        "cheats":[{"id":"snapshot","code":"SXIOPO","codeKind":"game-genie"}]}"#,
+    );
+    let apply = [
+        "patch",
+        "apply",
+        "rom-weaver-weave.json",
+        "--select",
+        "a.bin",
+        "--cheat-system",
+        "nes",
+        "--dry-run",
+    ];
+    files.run(&apply, 0);
+
+    // With no weave to read, both runs still refuse the flag.
+    let plain = ["patch", "apply", "game.bin", "--cheat-system", "nes"];
+    for extra in [&[][..], &["--dry-run"]] {
+        files.fails(&[&plain[..], extra].concat(), 2, "--cheat-system names");
+    }
+}
+
+#[test]
 fn playlist_force_replaces_every_kind_of_output() {
     let files = Files::new();
     files.write("Game (Disc 1).iso", b"disc one");

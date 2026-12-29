@@ -90,7 +90,7 @@ pub(super) struct WeaveApplyResolution {
     pub cheats: Vec<WeaveCheatEntry>,
 }
 
-enum WeaveApplySource {
+pub(super) enum WeaveApplySource {
     /// `--weave <path>`; the positional input stays the ROM.
     Explicit(PathBuf),
     /// The positional input IS the weave (`rom-weaver-weave.json[.codec]`).
@@ -590,7 +590,7 @@ impl CliApp {
         })
     }
 
-    fn detect_weave_apply_source(
+    pub(super) fn detect_weave_apply_source(
         &self,
         args: &PatchApplyCommand,
     ) -> Result<Option<WeaveApplySource>> {

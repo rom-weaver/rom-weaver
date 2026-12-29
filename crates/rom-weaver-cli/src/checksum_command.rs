@@ -356,13 +356,12 @@ impl CliApp {
                 false,
             )
             .and_then(|resolved| {
-                Self::refuse_unused_select(
-                    "--select",
-                    &select,
-                    &source,
+                let selection = SelectFlag {
+                    flag: "--select",
+                    select: &select,
                     no_extract,
-                    resolved.extracted_archives,
-                )?;
+                };
+                Self::refuse_unused_select(&selection, &source, resolved.extracted_archives)?;
                 Ok(resolved)
             }) {
             Ok(resolved) => resolved,

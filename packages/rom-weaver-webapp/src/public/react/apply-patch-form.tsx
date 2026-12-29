@@ -435,8 +435,7 @@ const forgetFailedStaging = ({
 const undoCancelledSource = (
   request: CandidateSelectionPrompt,
   patches: readonly BinarySource[],
-  stackController: PatcherStackController,
-  uiController: PatcherUiController,
+  { stackController, uiController }: { stackController: PatcherStackController; uiController: PatcherUiController },
 ): void => {
   const normalizedSourceName = request.sourceName.toLowerCase();
   // A drop that waits for the user's choice has added nothing yet.
@@ -2135,7 +2134,10 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
   );
 
   handleSelectionCancelledRef.current = (request) =>
-    undoCancelledSource(request, currentPatchesRef.current, resolvedStackController, resolvedUiController);
+    undoCancelledSource(request, currentPatchesRef.current, {
+      stackController: resolvedStackController,
+      uiController: resolvedUiController,
+    });
 
   const createActionEnabled = combinedReady && !anyJobBusy && !props.disabled;
   useAgentWorkflow(

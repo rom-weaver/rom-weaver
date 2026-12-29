@@ -347,7 +347,7 @@ The system directory accepts regular files and directories only. It rejects symb
 
 The JSON result uses `details.status: "smoke-tested"`. It reports `requested_frames`, `timeout_seconds`, `platform`, `core`, `retroarch_revision`, `core_revision`, `elapsed_ms`, `screenshot`, and `screenshot_sha256`. `screenshot` is `null` when the image was captured only for validation. The result does not claim an observed frame count. Bounded RetroArch stdout and stderr are included for diagnostics.
 
-`rom-weaver emulator install` installs the runtime for the current CLI version. With no archive option, it downloads the runtime archive and `.sha256` file from the matching GitHub release. `--runtime-dir DIR` changes the destination. `--archive FILE --sha256 HEX` performs an offline install and requires both options. A runtime that is already installed is reported and kept. `--force` installs it again, which repairs a damaged runtime, and `--archive` replaces it without `--force`. The old runtime stays until the new one is verified. A directory that holds other files is never replaced. Installation verifies the archive digest, the strict manifest, and each runtime file before it publishes the directory.
+`rom-weaver emulator install` installs the runtime for the current CLI version. With no archive option, it downloads the runtime archive and `.sha256` file from the matching GitHub release. `--runtime-dir DIR` changes the destination. `--archive FILE --sha256 HEX` performs an offline install and requires both options. A runtime that is already installed is reported and kept. `--force` installs it again, which repairs a damaged runtime, and `--archive` replaces it without `--force`. Without `--force`, only a directory with a runtime manifest is replaced. The old runtime stays until the new one is verified. A directory with any other file or folder at its top level is never replaced. Replacing a runtime deletes everything in its directory, including files you added to its folders. Installation verifies the archive digest, the strict manifest, and each runtime file before it publishes the directory.
 
 `rom-weaver emulator info` verifies the installed runtime again. It reports the directory, platform, RetroArch revision, and each core's ID, platform, revision, extensions, and firmware paths. It accepts `--runtime-dir DIR`.
 
@@ -564,7 +564,7 @@ These flags also appear under `Cheats` in `patch apply`, `patch create`, and `we
 | `--game ID` | Use this database game ID instead of matching by checksum or title. |
 | `--allow-cheat-conflicts` | Later cheats win at conflicting offsets. Otherwise, different `rom` cheat values for one byte fail with `cheat_write_conflict`. No effect on `cheat list`. |
 
-`patch apply --cheat` bakes the selected entries into the output ROM, after the patch chain. Selecting an `unsupported` entry fails the run. `--game` or `--cheat-system` without a `--cheat`, or a `--weave` that has cheats, is a usage error with exit code 2.
+`patch apply --cheat` bakes the selected entries into the output ROM, after the patch chain. Selecting an `unsupported` entry fails the run. `--game` or `--cheat-system` without a `--cheat` is a usage error with exit code 2, unless a weave brings cheats of its own.
 
 `patch create --cheat` puts the selected `rom` entries in the patch and names selected entries it cannot bake in `details.skipped_cheats`. Without `--cheat`, it requires `--modified`, `--patch`, or `--code`.
 
@@ -667,7 +667,7 @@ A named producer must be selected and precede its consumer. Member selection app
 - `auto` detects 14-character SNES Gold Finger codes. Eight-digit NES Pro Action Rocky codes need an explicit `--code-kind`, because their shape is ambiguous.
 - GBA defaults to Xploder. Versioned GBA kinds preserve and decode the complete block; raw kinds accept the corresponding decrypted form.
 - Only cartridge-ROM writes can bake. Runtime-memory writes, SRAM Gold Finger codes, conditionals, and unsupported device operations are rejected.
-- On `patch apply`, `--code-system` or `--code-kind` without a `--code` is a usage error with exit code 2.
+- On `patch apply`, `--code-system` without a `--code` is a usage error with exit code 2, and so is `--code-kind` with any value other than the default `auto`.
 - Codes are applied after the last `--patch`. They cannot be combined with `--patch-header strip` or `--n64-byte-order`.
 - `patch create` takes the same three flags in place of `--modified` and writes a patch holding only the codes' byte writes.
 

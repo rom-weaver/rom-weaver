@@ -397,10 +397,12 @@ impl CliApp {
             "--patch-select"
         };
         Self::refuse_unused_select(
-            flag,
-            target.select,
+            &SelectFlag {
+                flag,
+                select: target.select,
+                no_extract: args.no_extract,
+            },
             target.source,
-            args.no_extract,
             resolved.extracted_archives,
         )?;
         temp_paths.extend(resolved.cleanup_paths);

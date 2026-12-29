@@ -508,10 +508,12 @@ impl CliApp {
             true,
         )?;
         Self::refuse_unused_select(
-            "--select",
-            select,
+            &SelectFlag {
+                flag: "--select",
+                select,
+                no_extract,
+            },
             input,
-            no_extract,
             resolved.extracted_archives,
         )?;
         let member = resolved

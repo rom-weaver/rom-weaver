@@ -32,3 +32,17 @@ it("returns the split switch to the files' layout when rewriting them fails", as
   expect(result.current.error).toContain("rewrite failed");
   expect(result.current.split).toBe(false);
 });
+
+it("stops reading as stopping once a reset drops a cancelled run", async () => {
+  const localizer = createLocalizer("en");
+  const { result } = renderHook(() => useExtractSession(localizer));
+  let run: Promise<void> = Promise.resolve();
+  act(() => {
+    run = result.current.extract(new File(["x"], "g.zip"));
+    result.current.cancel();
+    result.current.reset();
+  });
+  await act(() => run);
+
+  expect(result.current.isStopping()).toBe(false);
+});

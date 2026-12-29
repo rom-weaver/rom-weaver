@@ -781,6 +781,15 @@ impl PatchApplyCommand {
 
 #[cfg(not(target_arch = "wasm32"))]
 impl PatchApplyCommand {
+    /// Whether a weave may bring cheats, judged without reading one. With no patches, the input
+    /// itself may be or hold the weave, and the run judges it after reading.
+    pub fn may_bring_weave_cheats(&self) -> bool {
+        !self.without_cheats
+            && (self.bundle.is_some()
+                || self.patches.is_empty()
+                || crate::weave_apply::is_canonical_weave_input(&self.input))
+    }
+
     /// Why a cheat flag of this run has no cheat to work on, if one does. `weave_cheats` says
     /// whether a weave brings cheats of its own, which `--cheat-system` and `--game` also serve.
     pub fn unused_cheat_flag(&self, weave_cheats: bool) -> Option<&'static str> {

@@ -342,9 +342,12 @@ describe("useUnifiedApplyDrop", () => {
       });
     });
 
-    it.each([["new.sfc"], ["headerless dump"], ["Game (Rev 1.1)"]])("still replaces the ROM with %s", async (name) => {
-      expect(await drop([name])).toMatchObject({ rejected: [], roms: [name] });
-    });
+    it.each([["new.sfc"], ["headerless dump"], ["Game (Rev 1.1)"], ["game.unif"], ["game.st"]])(
+      "still replaces the ROM with %s",
+      async (name) => {
+        expect(await drop([name])).toMatchObject({ rejected: [], roms: [name] });
+      },
+    );
 
     it("keeps an NFS set together", async () => {
       const names = ["hif_000000.nfs", "htk.bin", "hif_000001.nfs"];
