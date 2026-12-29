@@ -60,7 +60,9 @@ vi.mock("../../../src/platform/browser/browser-download.ts", async (importOrigin
 }));
 vi.mock("../../../src/webapp/compress-service.ts", () => ({ compressFiles }));
 vi.mock("../../../src/platform/browser/workflow-runtime.ts", () => ({ browserRuntime: {} }));
-vi.mock("../../../src/storage/browser/emulator-saves.ts", () => ({
+vi.mock("../../../src/storage/browser/emulator-saves.ts", async (importOriginal) => ({
+  getSavedGameId: (await importOriginal<typeof import("../../../src/storage/browser/emulator-saves.ts")>())
+    .getSavedGameId,
   listEmulatorSaves,
   readImportBytes: async (file: Blob) => new Uint8Array(await file.arrayBuffer()),
   replaceEmulatorSaveSram,
@@ -1478,6 +1480,16 @@ describe("SaveEditor", () => {
         new Uint8Array([7, 6]),
       ),
     );
+  });
+
+  it("identifies a conflicting copy by its game's ROM checksum", async () => {
+    const sha1 = "a".repeat(40);
+    listEmulatorSaves.mockResolvedValueOnce([
+      { gameId: `${sha1}-conflict-2`, gameName: sha1, label: "Ruby", sram: new Uint8Array([1, 2]), updatedAt: 1 },
+    ]);
+    render(<SaveEditor onSessionChange={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: /Ruby/ }));
+    await waitFor(() => expect(identifySave).toHaveBeenCalledWith(expect.objectContaining({ romSha1: sha1 })));
   });
 
   describe("with pending edits", () => {

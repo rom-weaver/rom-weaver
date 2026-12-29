@@ -1513,10 +1513,13 @@ const parseEmulatorSaveExport = (value: unknown): EmulatorSaveRecord => {
   };
 };
 
+/** The ID of the game a record belongs to, which a conflicting copy's own ID extends. */
+const getSavedGameId = (recordId: string) => recordId.replace(/(\.chd)?-conflict(-\d+)?$/, "");
+
 /** A conflicting copy exports as its game's own save by default, so importing that file puts it to use. */
 const createEmulatorSaveExport = (
   record: EmulatorSaveRecord,
-  gameId = record.gameId.replace(/(\.chd)?-conflict(-\d+)?$/, ""),
+  gameId = getSavedGameId(record.gameId),
 ): { blob: Blob; fileName: string } => {
   const gameName = gameId === record.gameId ? record.gameName : gameId;
   const safeName = record.label.replace(/[^a-z0-9._-]+/gi, "-").replace(/^-+|-+$/g, "");
@@ -2536,6 +2539,7 @@ export {
   deleteEmulatorRecentSave,
   flushEmulatorPlayerSave,
   getRunningSaveId,
+  getSavedGameId,
   isEmulatorSaveStorageEnabled,
   listEmulatorRecentSaves,
   readEmulatorRecentSaveTime,

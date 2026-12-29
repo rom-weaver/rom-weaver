@@ -554,15 +554,22 @@ describe("createEmulatorDocument", () => {
     const source = document.indexOf('const source = "rom-weaver-emulator"');
     const script = document.slice(document.lastIndexOf("(() => {", source), document.indexOf("})();", source) + 5);
     const messages: unknown[] = [];
+    let onMessage: ((event: unknown) => void) | undefined;
+    const parent = { postMessage: (message: unknown) => messages.push(message) };
     const window = {
-      parent: { postMessage: (message: unknown) => messages.push(message) },
-      addEventListener: () => undefined,
+      EJS_emulator: {},
+      parent,
+      addEventListener: (_kind: string, listener: typeof onMessage) => {
+        onMessage = listener;
+      },
     };
     const handlers = runInNewContext(`${script}; [EJS_onSaveSave, EJS_onLoadSave];`, {
       window,
       Uint8Array,
       ArrayBuffer,
     }) as [(payload: unknown) => void, () => void];
+    // The page has no stored save, so the player may send its own.
+    onMessage?.({ data: { gameId: checksum, kind: "load-sram", source: "rom-weaver-emulator" }, source: parent });
     handlers[0]({ save: new Uint8Array([1, 2]) });
     handlers[1]();
     expect(messages).toEqual([

@@ -54,6 +54,26 @@ const saveLoadText = (
   return "Waiting for EmulatorJS to load the save bytes.";
 };
 
+interface SaveLoadResult {
+  gameName: string;
+  revision: number;
+  status: "loaded" | "failed";
+}
+
+/** Forgets a held GameCube save that the player put on the card, or offers it again when the load failed. */
+const settleCardSave = (
+  cardSave: PendingTestSave,
+  status: SaveLoadResult["status"],
+  setPendingSave: (save: PendingTestSave) => void,
+) => {
+  if (status === "loaded") void clearPlacedCardSave(cardSave).catch(() => undefined);
+  else setPendingSave(cardSave);
+};
+
+/** The status of the last save load, unless it was for another game or an earlier player. */
+const currentSaveLoadStatus = (result: SaveLoadResult | undefined, gameName: string | undefined, revision: number) =>
+  result?.gameName === gameName && result?.revision === revision ? result.status : undefined;
+
 /** Follows how the current game's player loads its save, and says what the visitor should know about that save. */
 const useEmulatorSaveReport = ({
   currentGame,
@@ -79,26 +99,25 @@ const useEmulatorSaveReport = ({
   const [previewOnlyGameId, setPreviewOnlyGameId] = useState<string>();
   // What converting the loaded save left out or could not check, in the engine's words.
   const [saveWarnings, setSaveWarnings] = useState<SaveWarnings>();
-  const [saveLoadResult, setSaveLoadResult] = useState<{
-    gameName: string;
-    revision: number;
-    status: "loaded" | "failed";
-  }>();
+  const [saveLoadResult, setSaveLoadResult] = useState<SaveLoadResult>();
   const [dismissedSaveMessage, setDismissedSaveMessage] = useState<string>();
   const [offerRestart, setOfferRestart] = useState<string>();
   useEffect(() => {
     if (!currentIdentity) return undefined;
-    if (!savePreviewRevision) return undefined;
     const handleSaveLoad = (event: MessageEvent<unknown>) => {
       const message = readPlayerMessage(event, iframeRef.current, currentIdentity.saveId);
       const status = readSaveLoadStatus(message);
       if (!status) return;
+      // With no preview or restart to report, only a failed load is news, until a later load succeeds.
+      if (!savePreviewRevision && status === "loaded") {
+        setSaveLoadResult(undefined);
+        return;
+      }
       // Only a GameCube player can tell whether its card already has the save.
       if (message?.preview === true) setPreviewOnlyGameId(currentGameId ?? undefined);
       const cardSave = heldCardSaveRef.current;
       heldCardSaveRef.current = undefined;
-      if (cardSave && status === "loaded") void clearPlacedCardSave(cardSave).catch(() => undefined);
-      else if (cardSave) setPendingSave(cardSave);
+      if (cardSave) settleCardSave(cardSave, status, setPendingSave);
       setSaveLoadResult({ gameName: currentIdentity.gameName, revision: savePreviewRevision, status });
     };
     window.addEventListener("message", handleSaveLoad);
@@ -108,15 +127,12 @@ const useEmulatorSaveReport = ({
     savePreviewRevision && saveWarnings?.gameId === currentGame?.id && saveWarnings?.revision === savePreviewRevision
       ? saveWarnings.list
       : undefined;
-  const saveLoadStatus =
-    saveLoadResult?.gameName === currentIdentity?.gameName && saveLoadResult?.revision === savePreviewRevision
-      ? saveLoadResult.status
-      : undefined;
+  const saveLoadStatus = currentSaveLoadStatus(saveLoadResult, currentIdentity?.gameName, savePreviewRevision);
   // The status is part of the key, so a failure still shows after the visitor dismisses the wait.
   const saveMessageKey = `${currentGame?.id}:${savePreviewRevision}:${saveLoadStatus}`;
   const isPreviewOnly = previewOnlyGameId === currentGame?.id;
   const showSaveMessage =
-    savePreviewRevision > 0 &&
+    (savePreviewRevision > 0 || saveLoadStatus === "failed") &&
     dismissedSaveMessage !== saveMessageKey &&
     !isReportedByOffer(offerRestart === `${currentGame?.id}:${savePreviewRevision}`, { isPreviewOnly, saveLoadStatus });
   return {

@@ -222,6 +222,11 @@ export const attachPlayer = (frame: HTMLIFrameElement, blank: number[]) => {
     },
     emulator,
     gameManager,
+    /** EmulatorJS's "Save File" button: it writes the save file, then hands it to the page's handler. */
+    pressSaveFile: () => {
+      gameManager.functions.saveSaveFiles();
+      (scope.EJS_onSaveSave as (payload: { save: Uint8Array | null }) => void)({ save: gameManager.getSaveFile() });
+    },
     /** The save the running game sees. */
     memory: () => memory,
     /** The messages of one kind that the frame has posted. */

@@ -183,6 +183,7 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
   ApplySettings,
   ApplyWorkflowSnapshot
 > {
+  protected override readonly dropsIdleAbort = true;
   private readonly ownedSourceRefCounts = new Map<unknown, number>();
   private readonly retainUncompressedOutput: ApplyWorkflowOptions["retainUncompressedOutput"];
   private disposing = false;
@@ -1170,9 +1171,9 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
 
   async dispose(): Promise<void> {
     if (this.disposed) return;
-    // The `abort` override ignores a cancel while idle, but work that starts from here on MUST be rejected.
+    // `abort` ignores a cancel while idle, but work that starts from here on MUST be rejected.
     this.disposing = true;
-    super.abort();
+    this.abortController.abort();
     // Abort does not unwind an operation that is already running, and the
     // releases below only cover what this workflow owns right now. Anything an
     // in-flight operation stages after them is left with no owner.
@@ -1215,15 +1216,6 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
           error,
         });
       });
-  }
-
-  /**
-   * A cancel that arrives while no operation is active or queued has nothing to stop; storing it
-   * would reject the next unrelated operation. Disposal still aborts unconditionally.
-   */
-  override abort(reason?: unknown): void {
-    if (!(this.disposed || this.isBusy())) return;
-    super.abort(reason);
   }
 
   private mutate<TValue>(operation: string, callback: () => Promise<TValue>): Promise<TValue> {

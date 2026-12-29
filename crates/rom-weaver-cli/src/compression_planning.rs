@@ -829,7 +829,7 @@ impl CliApp {
             .any(|extension| extension.eq_ignore_ascii_case(".z3ds"))
         {
             Self::z3ds_compressed_extension_for_path(requested_output).or_else(|| {
-                source_extension_hint.and_then(Self::z3ds_compressed_extension_for_path)
+                source_extension_hint.and_then(Self::z3ds_compressed_extension_for_source)
             })
         } else {
             None
@@ -852,6 +852,26 @@ impl CliApp {
         let mut appended_path = requested_output.to_path_buf();
         appended_path.set_file_name(appended_name);
         (appended_path, true)
+    }
+
+    /// Like [`Self::z3ds_compressed_extension_for_path`], but a `.3ds` file whose content is not a
+    /// cartridge image gets `.z3ds`: a `.zcci` name would make it extract as `.cci`.
+    fn z3ds_compressed_extension_for_source(source: &Path) -> Option<String> {
+        let by_name = Self::z3ds_compressed_extension_for_path(source)?;
+        let is_3ds_name = source
+            .extension()
+            .is_some_and(|extension| extension.eq_ignore_ascii_case("3ds"));
+        if !is_3ds_name {
+            return Some(by_name);
+        }
+        match rom_weaver_containers::three_ds_image_extension(source) {
+            Ok(Some(content)) if content != "cci" => Some(".z3ds".to_string()),
+            Ok(_) => Some(by_name),
+            Err(error) => {
+                debug!(source = %source.display(), %error, "cannot read the 3DS header; naming by extension");
+                Some(by_name)
+            }
+        }
     }
 
     pub(super) fn z3ds_compressed_extension_for_path(path: &Path) -> Option<String> {

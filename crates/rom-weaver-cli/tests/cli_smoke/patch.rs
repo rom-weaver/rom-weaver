@@ -2297,6 +2297,61 @@ fn patch_apply_z3ds_compression_uses_matching_container_suffix() {
 }
 
 #[test]
+fn patch_apply_names_a_non_cartridge_3ds_file_z3ds() {
+    let cartridge = |magic: &[u8]| {
+        let mut bytes = vec![0_u8; 0x104];
+        bytes[0x100..].copy_from_slice(magic);
+        bytes
+    };
+    let mut cia = vec![0x20, 0x20, 0, 0];
+    cia.resize(0x104, 0);
+    for (case, head) in [("ncch", cartridge(b"NCCH")), ("cia", cia)] {
+        let temp = setup_temp_dir();
+        let original = temp.child("game.3ds");
+        let modified = temp.child("changed.3ds");
+        let patch = temp.child("update.bps");
+        fs::write(original.path(), [&head[..], b"hello old world"].concat()).expect("fixture");
+        fs::write(modified.path(), [&head[..], b"hello new world"].concat()).expect("fixture");
+        command_stdout(
+            &[
+                "patch",
+                "create",
+                "--original",
+                original.path().to_str().expect("path"),
+                "--modified",
+                modified.path().to_str().expect("path"),
+                "--format",
+                "bps",
+                "--output",
+                patch.path().to_str().expect("path"),
+                "--jsonl",
+            ],
+            0,
+        );
+
+        command_stdout(
+            &[
+                "patch",
+                "apply",
+                "--input",
+                original.path().to_str().expect("path"),
+                "--patch",
+                patch.path().to_str().expect("path"),
+                "--output",
+                temp.child("patched").path().to_str().expect("path"),
+                "--compress-format",
+                "z3ds",
+                "--jsonl",
+            ],
+            0,
+        );
+
+        assert!(temp.child("patched.z3ds").path().exists(), "{case}");
+        assert!(!temp.child("patched.zcci").path().exists(), "{case}");
+    }
+}
+
+#[test]
 fn patch_apply_infers_zip_from_output_extension() {
     let temp = setup_temp_dir();
     let original = temp.child("old.bin");

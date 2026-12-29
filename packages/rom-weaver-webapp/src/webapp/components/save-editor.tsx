@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { setWorkbenchActivity } from "../../lib/activity-store.ts";
 import { getErrorMessage } from "../../lib/errors.ts";
 import {
+  getSavedGameId,
   clearPendingTestSave,
   listEmulatorSaves,
   replaceEmulatorSaveSram,
@@ -707,7 +708,8 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
   const chooseEmulatorSave = (record: EmulatorSaveRecord) => {
     if (!record.sram) return;
     const copy = new Uint8Array(record.sram);
-    const romSha1 = /^[0-9a-f]{40}$/i.test(record.gameId) ? record.gameId : undefined;
+    const gameId = getSavedGameId(record.gameId);
+    const romSha1 = /^[0-9a-f]{40}$/i.test(gameId) ? gameId : undefined;
     selectSource(new File([copy], `${record.label || "emulator"}.sav`, { type: "application/octet-stream" }), romSha1);
     setSelectedSaveId(record.gameId);
     setOriginalSram(copy);

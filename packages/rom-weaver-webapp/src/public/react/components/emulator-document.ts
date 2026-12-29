@@ -897,7 +897,9 @@ ${SAVE_CHECK_SCRIPT}
         let onPreBootSram = null;${preBootScript}
         EJS_onSaveState = (payload) => send("save-state", payload && payload.state);
         EJS_onLoadState = () => request("request-load-state");
-        EJS_onSaveSave = (payload) => send("save-sram", payload && payload.save);
+        EJS_onSaveSave = (payload) => {
+          if (saveLoaded) send("save-sram", payload && payload.save);
+        };
         EJS_onLoadSave = () => request("request-load-sram");
         // Only the player that a file load opens is timed, so this takes the start time away from later players.
         let startupT0;

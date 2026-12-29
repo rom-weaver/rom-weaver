@@ -32,6 +32,7 @@ const openTab = async ({
   core = "snes",
   hideAtStart = false,
   onReadFailed = undefined as (() => void) | undefined,
+  prepare = undefined as ((player: ReturnType<typeof attachPlayer>) => void) | undefined,
   saveId = SHA1,
 } = {}) => {
   vi.resetModules();
@@ -43,6 +44,7 @@ const openTab = async ({
   });
   document.body.append(frame);
   const player = attachPlayer(frame, BLANK);
+  prepare?.(player);
   const stop = storage.registerEmulatorSaveBridge(frame, saveId, { onReadFailed });
   const sendVisibility = (kind: string) =>
     frame.contentWindow?.postMessage({ gameId: saveId, kind, source: "rom-weaver-emulator" }, "*");
@@ -111,6 +113,26 @@ describe("an undone copy of another version's save", () => {
     player.saveInGame([5, 6]);
     await player.hide();
     expect([await stored(), await stored(COPY)]).toEqual([[5, 6], undefined]);
+  });
+});
+
+describe("a stored save that the emulator could not load", () => {
+  it("stays when the visitor presses Save File", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    await importSave([1, 2]);
+    const player = await openTab({
+      prepare: ({ gameManager }) => {
+        gameManager.FS.writeFile = () => {
+          throw new Error("FS error");
+        };
+      },
+    });
+    expect(player.posted("sram-load-failed")).toHaveLength(1);
+    // The blank game has run and holds memory that is not the stored save.
+    player.saveInGame([9, 8]);
+    player.pressSaveFile();
+    await settle();
+    expect([await stored(), await stored(COPY)]).toEqual([[1, 2], undefined]);
   });
 });
 

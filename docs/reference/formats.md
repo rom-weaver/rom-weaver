@@ -207,6 +207,8 @@ The browser's Z3DS output option selects the compressed extension from the sourc
 
 A `.3ds` compresses to `.zcci` because Azahar 2127.1.1 leaves `.z3ds` out of its game list and **Load File** dialog. Earlier rom-weaver releases wrote `.z3ds`; a cartridge image with that name works in Azahar once renamed to `.zcci`.
 
+When `patch apply` names its own output, a `.3ds` source that holds an NCCH, CIA, or 3DSX payload gets `.z3ds`, so it extracts under its own type. The browser app picks the extension from the filename alone.
+
 `.z3ds` files still extract. The payload signature determines the extracted extension: NCSD becomes `.cci`, NCCH becomes `.cxi`, CIA becomes `.cia`, and 3DSX becomes `.3dsx`; an unrecognized payload becomes `.3ds`.
 
 Compression writes the payload type into the Z3DS header as `NCSD`, `NCCH`, `CIA\0`, or `3DSX`, as Azahar does, recognizing NCSD and NCCH at offset `0x100` and a CIA by its `0x2020` header size. A `.z3ds` written by an earlier rom-weaver release stored the payload's first four bytes instead, so only its CIA payloads still extract as `.cia`; NCSD and NCCH payloads extract as `.3ds`.
