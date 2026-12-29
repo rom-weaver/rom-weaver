@@ -47,8 +47,9 @@ const writePagePack = (distDir, pages) => {
 };
 
 /**
- * Writes the HTML of every deferred page to `assets/offline-pages-*.json`: What's new to its own file, the rest to one.
- * Fetching a page by its own URL runs a Pages Function, and those requests are metered; a pack is static.
+ * Writes the HTML of every deferred page to hashed `assets/offline-pages-*.json` packs.
+ * What's new gets its own pack, and the other pages share one.
+ * Fetching each page by its own URL would add over 100 requests to an install.
  */
 const packDeferredPages = (distDir) => (entries) => {
   const assetsDir = path.join(distDir, "assets");
