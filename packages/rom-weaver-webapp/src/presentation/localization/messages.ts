@@ -4666,6 +4666,261 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message:
       "Some weave track checks were skipped because the title database was not available. The weave's own checks still apply.",
   }),
+  "ui.hero.patchGbaGuide": msg({ id: "ui.hero.patchGbaGuide", message: "Patch Game Boy Advance ROMs" }),
+  "ui.hero.patchSnesGuide": msg({ id: "ui.hero.patchSnesGuide", message: "Patch SNES ROMs" }),
+  "ui.hero.patchDsGuide": msg({ id: "ui.hero.patchDsGuide", message: "Patch Nintendo DS ROMs" }),
+  "ui.hero.patchPs1Guide": msg({ id: "ui.hero.patchPs1Guide", message: "Patch PlayStation 1 games" }),
+  "ui.hero.savePokemonGuide": msg({ id: "ui.hero.savePokemonGuide", message: "Edit Pokémon saves" }),
+  "ui.hero.saveZeldaGuide": msg({ id: "ui.hero.saveZeldaGuide", message: "Edit Zelda saves" }),
+  "ui.hero.saveGbaGuide": msg({ id: "ui.hero.saveGbaGuide", message: "Edit GBA saves" }),
+  "ui.hero.saveMarioGuide": msg({ id: "ui.hero.saveMarioGuide", message: "Edit Mario saves" }),
+  "ui.hero.savePs1Guide": msg({ id: "ui.hero.savePs1Guide", message: "Edit PS1 memory card saves" }),
+  "ui.hero.saveGamecubeGuide": msg({ id: "ui.hero.saveGamecubeGuide", message: "Edit GameCube saves" }),
+  "ui.hero.saveDsGuide": msg({ id: "ui.hero.saveDsGuide", message: "Edit Nintendo DS saves" }),
+  "ui.hero.saveN64Guide": msg({ id: "ui.hero.saveN64Guide", message: "Edit Nintendo 64 saves" }),
+  "ui.hero.savePs2Guide": msg({ id: "ui.hero.savePs2Guide", message: "Edit PS2 memory card saves" }),
+  "ui.hero.saveSnesGuide": msg({ id: "ui.hero.saveSnesGuide", message: "Edit Super Nintendo saves" }),
+  "ui.hero.saveSupportGuide": msg({ id: "ui.hero.saveSupportGuide", message: "Save Editor support" }),
+  "ui.hero.convertGameSavesGuide": msg({ id: "ui.hero.convertGameSavesGuide", message: "Convert game saves" }),
+  "ui.hero.convertWbfsGuide": msg({ id: "ui.hero.convertWbfsGuide", message: "WBFS, GCZ, or WIA to ISO" }),
+  "ui.hero.convertEcmGuide": msg({ id: "ui.hero.convertEcmGuide", message: "Decode ECM to BIN" }),
+  "ui.hero.convertCsoGuide": msg({ id: "ui.hero.convertCsoGuide", message: "Decompress CSO to ISO" }),
+  "ui.hero.extractPbpGuide": msg({ id: "ui.hero.extractPbpGuide", message: "Extract PlayStation PBP" }),
+  "ui.hero.mergeBinCueGuide": msg({ id: "ui.hero.mergeBinCueGuide", message: "Merge or split BIN/CUE" }),
+  "ui.hero.editHeadersGuide": msg({ id: "ui.hero.editHeadersGuide", message: "Edit ROM headers" }),
+  "ui.hero.convertPatchFormatGuide": msg({ id: "ui.hero.convertPatchFormatGuide", message: "Convert patch formats" }),
+  "ui.hero.patchFormatsGuide": msg({ id: "ui.hero.patchFormatsGuide", message: "Patch formats" }),
+  "ui.hero.raHashGuide": msg({ id: "ui.hero.raHashGuide", message: "Calculate a RetroAchievements hash" }),
+  "ui.hero.compressionFormatsGuide": msg({ id: "ui.hero.compressionFormatsGuide", message: "Compression formats" }),
+  "ui.home.guideComparisons": msg({ id: "ui.home.guideComparisons", message: "Compare with other tools" }),
+  "ui.home.guidesSaves": msg({ id: "ui.home.guidesSaves", message: "Save editing guides" }),
+  "ui.about.convertChainQuestion": msg({
+    id: "ui.about.convertChainQuestion",
+    message: "Can Convert turn a CHD directly into an RVZ?",
+  }),
+  "ui.about.convertChainAnswer": msg({
+    id: "ui.about.convertChainAnswer",
+    message: "No. Convert does not chain steps: extract the CHD to ISO first, then convert the ISO to RVZ.",
+  }),
+  "ui.about.convertSavesQuestion": msg({
+    id: "ui.about.convertSavesQuestion",
+    message: "Can I convert game saves on the same page?",
+  }),
+  "ui.about.convertSavesAnswer": msg({
+    id: "ui.about.convertSavesAnswer",
+    message: "Yes. Select Saves above the drop zone to change a save's format or size.",
+  }),
+  "ui.about.compressFormatsQuestion": msg({
+    id: "ui.about.compressFormatsQuestion",
+    message: "What formats can Compress write?",
+  }),
+  "ui.about.compressFormatsAnswer": msg({
+    id: "ui.about.compressFormatsAnswer",
+    message:
+      "Compress writes ZIP, 7z, CHD, PBP, RVZ, and Z3DS, depending on the added files. A supported input is not necessarily a supported output.",
+  }),
+  "ui.about.compressUnpackQuestion": msg({
+    id: "ui.about.compressUnpackQuestion",
+    message: "Can Compress turn a CHD or RVZ back into an ISO?",
+  }),
+  "ui.about.compressUnpackAnswer": msg({
+    id: "ui.about.compressUnpackAnswer",
+    message: "No. Use Extract or Convert to unpack a CHD, RVZ, or Z3DS file back to raw files.",
+  }),
+  "ui.about.extractArchivesQuestion": msg({
+    id: "ui.about.extractArchivesQuestion",
+    message: "What can Extract open?",
+  }),
+  "ui.about.extractArchivesAnswer": msg({
+    id: "ui.about.extractArchivesAnswer",
+    message:
+      "Extract opens ZIP, 7z, RAR, and other supported archives, CHD and RVZ disc images, and Z3DS, ZCCI, ZCXI, ZCIA, and Z3DSX files.",
+  }),
+  "ui.about.extractDiscQuestion": msg({ id: "ui.about.extractDiscQuestion", message: "What does a CHD extract to?" }),
+  "ui.about.extractDiscAnswer": msg({
+    id: "ui.about.extractDiscAnswer",
+    message: "A DVD CHD extracts to ISO, a CD CHD to BIN/CUE, and a Dreamcast GD-ROM CHD to GDI with its tracks.",
+  }),
+  "ui.about.saveEditorGamesQuestion": msg({
+    id: "ui.about.saveEditorGamesQuestion",
+    message: "Which games can the Save Editor edit?",
+  }),
+  "ui.about.saveEditorGamesAnswer": msg({
+    id: "ui.about.saveEditorGamesAnswer",
+    message:
+      "It edits supported Pokémon, Zelda, Super Mario, and other game saves. The Save Editor support page lists every game and editable field.",
+  }),
+  "ui.about.saveEditorStatesQuestion": msg({
+    id: "ui.about.saveEditorStatesQuestion",
+    message: "Can the Save Editor edit emulator save states?",
+  }),
+  "ui.about.saveEditorStatesAnswer": msg({
+    id: "ui.about.saveEditorStatesAnswer",
+    message: "No. Add a raw save or a supported memory card or container file. Emulator save states are not supported.",
+  }),
+  "ui.about.testSystemsQuestion": msg({
+    id: "ui.about.testSystemsQuestion",
+    message: "Which systems can I play in the browser?",
+  }),
+  "ui.about.testSystemsAnswer": msg({
+    id: "ui.about.testSystemsAnswer",
+    message:
+      "The Emulator supports NES, SNES, Game Boy, GBA, N64, DS, 3DS, GameCube, Wii, PlayStation, PlayStation 2, PSP, Saturn, and several retro systems.",
+  }),
+  "ui.about.testChecksumQuestion": msg({
+    id: "ui.about.testChecksumQuestion",
+    message: "Does playing a game prove it is the ROM a patch needs?",
+  }),
+  "ui.about.testChecksumAnswer": msg({
+    id: "ui.about.testChecksumAnswer",
+    message:
+      "No. A game that starts is not proof that it is the exact ROM a patch needs; use Checksum or Identify for that.",
+  }),
+  "ui.about.identifyLookupQuestion": msg({
+    id: "ui.about.identifyLookupQuestion",
+    message: "Can Identify tell me which game a file is?",
+  }),
+  "ui.about.identifyLookupAnswer": msg({
+    id: "ui.about.identifyLookupAnswer",
+    message:
+      "Yes. Add a ROM or archive to match it against the local ROM database, or paste a checksum to search by hash.",
+  }),
+  "ui.about.identifyEditQuestion": msg({
+    id: "ui.about.identifyEditQuestion",
+    message: "Does Identify change my ROM or save?",
+  }),
+  "ui.about.identifyEditAnswer": msg({
+    id: "ui.about.identifyEditAnswer",
+    message:
+      "No. Identify reads the file and shows matches, known cheats, and ROM header controls; it does not change your file.",
+  }),
+  "ui.about.checksumAlgorithmsQuestion": msg({
+    id: "ui.about.checksumAlgorithmsQuestion",
+    message: "Which checksums can I calculate?",
+  }),
+  "ui.about.checksumAlgorithmsAnswer": msg({
+    id: "ui.about.checksumAlgorithmsAnswer",
+    message:
+      "CRC32, MD5, SHA-1, SHA-256, and other algorithms are available, including the RetroAchievements (RA) hash for supported consoles.",
+  }),
+  "ui.about.checksumArchiveQuestion": msg({
+    id: "ui.about.checksumArchiveQuestion",
+    message: "Can I checksum a file inside an archive or disc image?",
+  }),
+  "ui.about.checksumArchiveAnswer": msg({
+    id: "ui.about.checksumArchiveAnswer",
+    message:
+      "Yes. Keep Auto extract checked to hash the files inside a ZIP, 7z, CHD, RVZ, or other supported container.",
+  }),
+  "ui.about.createCheatsQuestion": msg({
+    id: "ui.about.createCheatsQuestion",
+    message: "Can Create make a patch from cheat codes?",
+  }),
+  "ui.about.createCheatsAnswer": msg({
+    id: "ui.about.createCheatsAnswer",
+    message:
+      "Yes. Choose Patches & cheats to combine supported cheat codes and other patches into one patch for the original ROM.",
+  }),
+  "ui.about.trimSystemsQuestion": msg({
+    id: "ui.about.trimSystemsQuestion",
+    message: "Which systems can Trim shrink?",
+  }),
+  "ui.about.trimSystemsAnswer": msg({
+    id: "ui.about.trimSystemsAnswer",
+    message:
+      "Trim removes unused padding from Nintendo DS, Game Boy Advance, Nintendo 3DS, and Xbox XISO images, and can pad a trimmed ROM back to full size.",
+  }),
+  "ui.about.trimRestoreQuestion": msg({
+    id: "ui.about.trimRestoreQuestion",
+    message: "Can I restore a trimmed ROM exactly?",
+  }),
+  "ui.about.trimRestoreAnswer": msg({
+    id: "ui.about.trimRestoreAnswer",
+    message:
+      "Browser Trim writes a revert marker for NDS, GBA, and 3DS ROMs, so Restore padding rebuilds them exactly. An Xbox XISO cannot be restored.",
+  }),
+  "ui.about.convertSaveFormatsQuestion": msg({
+    id: "ui.about.convertSaveFormatsQuestion",
+    message: "Which save formats can I convert?",
+  }),
+  "ui.about.convertSaveFormatsAnswer": msg({
+    id: "ui.about.convertSaveFormatsAnswer",
+    message:
+      "You can change a save's format or size for any supported game, including DeSmuME DSV, GameShark SP, PlayStation memory cards, and Nintendo 64 saves.",
+  }),
+  "ui.about.convertSaveEditQuestion": msg({
+    id: "ui.about.convertSaveEditQuestion",
+    message: "Can Convert change what is inside a save?",
+  }),
+  "ui.about.convertSaveEditAnswer": msg({
+    id: "ui.about.convertSaveEditAnswer",
+    message: "No. Convert only changes the file format or size. Use the Save Editor to change a save's contents.",
+  }),
+  "ui.about.applyCheatsEngineQuestion": msg({
+    id: "ui.about.applyCheatsEngineQuestion",
+    message: "Do baked cheats need a cheat engine?",
+  }),
+  "ui.about.applyCheatsEngineAnswer": msg({
+    id: "ui.about.applyCheatsEngineAnswer",
+    message: "No. The output ROM contains the changes, so it works in an emulator without a cheat engine.",
+  }),
+  "ui.about.applyCheatsManualQuestion": msg({
+    id: "ui.about.applyCheatsManualQuestion",
+    message: "Can I enter my own cheat codes?",
+  }),
+  "ui.about.applyCheatsManualAnswer": msg({
+    id: "ui.about.applyCheatsManualAnswer",
+    message:
+      "Yes. Add codes manually and choose the system and code type. Codes that need live game memory cannot be baked into a ROM.",
+  }),
+  "ui.about.createCheatsCombineQuestion": msg({
+    id: "ui.about.createCheatsCombineQuestion",
+    message: "Can I combine patches with cheat codes?",
+  }),
+  "ui.about.createCheatsCombineAnswer": msg({
+    id: "ui.about.createCheatsCombineAnswer",
+    message:
+      "Yes. Add the original ROM, choose cheat codes, and add other patches to the same patch. Apply the finished patch to the clean ROM.",
+  }),
+  "ui.about.createCheatsShareQuestion": msg({
+    id: "ui.about.createCheatsShareQuestion",
+    message: "How is this different from Apply cheat codes?",
+  }),
+  "ui.about.createCheatsShareAnswer": msg({
+    id: "ui.about.createCheatsShareAnswer",
+    message:
+      "Create makes a patch file you can share. Apply writes supported cheat codes straight into your own copy of the ROM.",
+  }),
+  "ui.about.weaveRomQuestion": msg({ id: "ui.about.weaveRomQuestion", message: "Does a weave include the game ROM?" }),
+  "ui.about.weaveRomAnswer": msg({
+    id: "ui.about.weaveRomAnswer",
+    message:
+      "Only if you include it. Leave the ROM out for a patch-only release, or include it when you may redistribute it, such as your own homebrew.",
+  }),
+  "ui.about.weaveChecksQuestion": msg({ id: "ui.about.weaveChecksQuestion", message: "What can a weave verify?" }),
+  "ui.about.weaveChecksAnswer": msg({
+    id: "ui.about.weaveChecksAnswer",
+    message:
+      "Each patch can carry a name, description, version, author, and input or output checks with known CRC32, MD5, SHA-1, or size values.",
+  }),
+  "ui.about.ppfUndoDataQuestion": msg({
+    id: "ui.about.ppfUndoDataQuestion",
+    message: "Which patches can PPF Undo undo?",
+  }),
+  "ui.about.ppfUndoDataAnswer": msg({
+    id: "ui.about.ppfUndoDataAnswer",
+    message:
+      "It needs the patched ROM and the exact PPF3 patch that changed it, and that patch must contain undo data.",
+  }),
+  "ui.about.ppfUndoVerifyQuestion": msg({
+    id: "ui.about.ppfUndoVerifyQuestion",
+    message: "How do I check the restored copy?",
+  }),
+  "ui.about.ppfUndoVerifyAnswer": msg({
+    id: "ui.about.ppfUndoVerifyAnswer",
+    message:
+      "Compare it with a known checksum before you patch it again. PPF Undo cannot undo other patch formats or rebuild bytes the patch did not save.",
+  }),
 };
 
 export { MESSAGES };

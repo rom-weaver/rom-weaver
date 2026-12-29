@@ -1,6 +1,6 @@
 # How to edit Pokémon saves online
 
-Edit a Pokémon save from Generation I to VI with rom-weaver's [Save Editor](https://rom-weaver.com/rom-save-editor). Generations I to V edit trainer details, money, and badges. Generation VI edits money, Battle Points, and Poké Miles only.
+Edit Pokémon saves for Generation I to VI with the [Save Editor](https://rom-weaver.com/rom-save-editor): trainer details, money, and badges on I to V; money, Battle Points, and Poké Miles on VI.
 
 Items and Pokédex flags depend on the generation. Files stay on your device.
 

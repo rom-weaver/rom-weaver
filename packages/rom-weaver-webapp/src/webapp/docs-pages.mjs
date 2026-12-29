@@ -182,6 +182,12 @@ const createDocsRouteHtml = (html, route, channel, channelLabel, dateModified) =
   for (const [attribute, name, content] of metadata) {
     routeHtml = replaceMetaContent(routeHtml, attribute, name, content);
   }
+  routeHtml = setMetaContent(
+    routeHtml,
+    "name",
+    "robots",
+    channel === "prod" ? (route.noindex ? "noindex, follow" : "index, follow") : "noindex, nofollow",
+  );
   routeHtml = setMetaContent(routeHtml, "property", "og:locale", docsOgLocale(route.locale));
   const localeMetaTags = alternateOgLocales(route.slug, route.locale)
     .map((locale) => `  <meta property="og:locale:alternate" content="${escapeHtml(locale)}" />\n`)

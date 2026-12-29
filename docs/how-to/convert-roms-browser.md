@@ -29,8 +29,10 @@ To decompress images, use [CHD to ISO, BIN/CUE, or GDI](extract-chd-browser.md),
 
 <figure class="docs-screenshot">
   <picture>
+    <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/compress-select-files-mobile-dark.avif" width="358" height="386">
+    <source type="image/avif" srcset="../screenshots/compress-select-files-desktop-light.avif" width="1117" height="375">
     <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/compress-select-files-mobile-dark.webp" width="358" height="386">
-    <img src="../screenshots/compress-select-files-desktop-light.webp" alt="File picker for an archive with three entries, two selected, a Keep packed switch, and an Add 2 files button" width="1117" height="375">
+    <img src="../screenshots/compress-select-files-desktop-light.webp" alt="File picker for an archive with three entries, two selected, a Keep packed switch, and an Add 2 files button" width="1117" height="375" loading="lazy" decoding="async">
   </picture>
   <figcaption>Select the files inside an archive that you want to compress.</figcaption>
 </figure>
@@ -48,8 +50,10 @@ ZIP and 7z output rewrite a multi-track CUE or GDI disc to one BIN and a CUE. To
 
 <figure class="docs-screenshot">
   <picture>
+    <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/compress-mobile-dark.avif" width="370" height="639">
+    <source type="image/avif" srcset="../screenshots/compress-desktop-light.avif" width="1133" height="775">
     <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/compress-mobile-dark.webp" width="370" height="639">
-    <img src="../screenshots/compress-desktop-light.webp" alt="Compress with input files, output filename, format, codec, level, and download button" width="1133" height="775">
+    <img src="../screenshots/compress-desktop-light.webp" alt="Compress with input files, output filename, format, codec, level, and download button" width="1133" height="775" loading="lazy" decoding="async">
   </picture>
   <figcaption>Choose a format and compression options, then download the finished file.</figcaption>
 </figure>

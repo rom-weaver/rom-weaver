@@ -1,6 +1,6 @@
 # Add or remove a ROM header online
 
-Remove a ROM's header, add a blank Super Nintendo (SNES) copier header, or fix its checksum. Everything runs in your browser, and nothing is uploaded.
+Remove or add a copier header, fix a ROM header checksum, or convert Nintendo 64 .z64, .v64, and .n64 byte order in your browser; nothing is uploaded.
 
 <!-- START doctoc -->
 ## Table of contents

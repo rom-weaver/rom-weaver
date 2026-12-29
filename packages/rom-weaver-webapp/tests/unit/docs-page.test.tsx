@@ -479,8 +479,8 @@ Fixture description.
       const image = picture.querySelector("img");
       const sources = [...picture.querySelectorAll("source")];
       expect(image?.getAttribute("src")).toMatch(/\.webp$/);
-      expect(image?.getAttribute("loading")).toBeNull();
-      expect(image?.getAttribute("decoding")).toBeNull();
+      expect(image?.getAttribute("loading")).toBe("lazy");
+      expect(image?.getAttribute("decoding")).toBe("async");
       expect(Number(image?.getAttribute("width"))).toBeGreaterThan(0);
       expect(Number(image?.getAttribute("height"))).toBeGreaterThan(0);
       expect(sources.map((source) => source.getAttribute("type"))).toContain("image/avif");
@@ -1108,9 +1108,11 @@ Fixture description.
     const footer = document.querySelector(".docs-footer");
     const strip = footer?.querySelector("nav.related-strip");
     expect(strip).not.toBeNull();
-    const toolButton = strip?.querySelector(".related-row-tool") as HTMLButtonElement;
-    expect(toolButton.textContent).toContain("Trim ROMs");
-    fireEvent.click(toolButton);
+    const toolLink = strip?.querySelector(".related-row-tool") as HTMLAnchorElement;
+    expect(toolLink.tagName).toBe("A");
+    expect(toolLink.getAttribute("href")).toBe("/trim-rom");
+    expect(toolLink.textContent).toContain("Trim ROMs");
+    fireEvent.click(toolLink);
     expect(onSelectTab).toHaveBeenCalledWith("trim");
   });
 

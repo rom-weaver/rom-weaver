@@ -29,7 +29,7 @@ const WORKFLOW_SEO_ROUTES = Object.freeze({
   }),
   checksum: Object.freeze({
     description:
-      "Calculate and compare CRC32, MD5, SHA-1, and SHA-256 checksums locally in your browser. Verify ROMs or archive files against expected hashes.",
+      "Calculate CRC32, MD5, SHA-1, SHA-256, and RetroAchievements (RA) hashes locally in your browser. Verify ROMs or files against expected hashes.",
     slug: "file-checksum",
     title: `CRC32, MD5 & SHA checksum calculator online | ${SITE_NAME}`,
   }),
@@ -96,7 +96,7 @@ const WORKFLOW_SEO_ROUTES = Object.freeze({
   }),
   test: Object.freeze({
     description:
-      "Emulate, play, and test local ROMs and patched games online with EmulatorJS. Supports NES, SNES, Game Boy, GBA, N64, DS, and PlayStation. No uploads.",
+      "Emulate ROMs with EmulatorJS: NES, SNES, GBA, N64, DS, 3DS, GameCube, Wii, PS1, PS2, PSP, Saturn, Atari, PC Engine, Neo Geo Pocket, and more. No uploads.",
     slug: "rom-emulator",
     title: `ROM Emulator Online: Play and Test ROMs | ${SITE_NAME}`,
   }),

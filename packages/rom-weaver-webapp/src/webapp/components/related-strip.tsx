@@ -18,9 +18,11 @@ type RelatedStripProps = {
 };
 
 /**
- * "What's next" strip: up to two tool rows and one guide row. Tool rows switch
- * the app's own tab through `onSelectTab`; task and guide rows are plain links so the
- * document-level soft-navigation listener (see `webapp.ts`) picks them up.
+ * "What's next" strip: up to two tool rows and one guide row. Every row is a
+ * real `<a href>`; plain tool rows also call `onSelectTab` on unmodified clicks
+ * so they can carry a selection into the next tab, while modified clicks open
+ * the link. Entry, mode, and output rows let the document-level soft-navigation
+ * listener (see `webapp.ts`) route them.
  *
  * Alpha rows are marked `data-alpha` and hidden by CSS, so the markup MUST NOT
  * branch on the alpha setting. The prerendered HTML must match every client's
@@ -44,23 +46,31 @@ const RelatedStrip = ({ entryKey, onSelectTab }: RelatedStripProps) => {
               <span className="related-hint">{localizer.message(tool.hintId ?? "ui.related.hintTool")}</span>
             </>
           );
+          const isPlainTool = !(tool.entry || tool.mode || tool.output);
+          const href = isPlainTool
+            ? appPathHref(VIEW_TO_ROUTE_SLUG[tool.view], appBaseUrl)
+            : appendRequestedOutput(
+                appendCreatorMode(appPathHref(tool.entry ?? VIEW_TO_ROUTE_SLUG[tool.view], appBaseUrl), tool.mode),
+                tool.output,
+              );
           return (
             <li data-alpha={ALPHA_WORKFLOW_VIEWS.has(tool.view) ? "true" : undefined} key={tool.view}>
-              {tool.entry || tool.mode || tool.output ? (
-                <a
-                  className="related-row related-row-tool"
-                  href={appendRequestedOutput(
-                    appendCreatorMode(appPathHref(tool.entry ?? VIEW_TO_ROUTE_SLUG[tool.view], appBaseUrl), tool.mode),
-                    tool.output,
-                  )}
-                >
-                  {label}
-                </a>
-              ) : (
-                <button className="related-row related-row-tool" onClick={() => onSelectTab(tool.view)} type="button">
-                  {label}
-                </button>
-              )}
+              <a
+                className="related-row related-row-tool"
+                href={href}
+                onClick={
+                  isPlainTool
+                    ? (event) => {
+                        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+                          return;
+                        event.preventDefault();
+                        onSelectTab(tool.view);
+                      }
+                    : undefined
+                }
+              >
+                {label}
+              </a>
             </li>
           );
         })}

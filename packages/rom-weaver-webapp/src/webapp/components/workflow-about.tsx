@@ -4,9 +4,14 @@ import type { WorkflowGuide } from "../../public/react/components/ds/unified-dro
 import { useRomWeaverAssetBaseUrl, useUiLocalizer } from "../../public/react/settings-context.tsx";
 import {
   APPLY_FORMAT_GUIDES,
+  CHECKSUM_EXTRA_GUIDES,
   COMPRESS_ABOUT_GUIDES,
-  CONVERT_FORMAT_GUIDES,
+  CONVERT_ABOUT_GUIDES,
+  CREATE_EXTRA_GUIDES,
   EXTRACT_FORMAT_GUIDES,
+  IDENTIFY_EXTRA_GUIDES,
+  SAVE_EDITOR_GUIDES,
+  WORKFLOW_GUIDES,
   guideLink,
   localizeGuides,
 } from "../../public/react/workflow-guides.ts";
@@ -34,6 +39,79 @@ const APPLY_QUESTIONS: readonly AboutQuestion[] = [
   { answer: "ui.home.faqArchiveAnswer", question: "ui.home.faqArchiveQuestion" },
   ...DEFAULT_QUESTIONS,
 ];
+const CONVERT_QUESTIONS: readonly AboutQuestion[] = [
+  { answer: "ui.about.convertChainAnswer", question: "ui.about.convertChainQuestion" },
+  { answer: "ui.about.convertSavesAnswer", question: "ui.about.convertSavesQuestion" },
+  UPLOAD_QUESTION,
+];
+const COMPRESS_QUESTIONS: readonly AboutQuestion[] = [
+  { answer: "ui.about.compressFormatsAnswer", question: "ui.about.compressFormatsQuestion" },
+  { answer: "ui.about.compressUnpackAnswer", question: "ui.about.compressUnpackQuestion" },
+  UPLOAD_QUESTION,
+];
+const EXTRACT_QUESTIONS: readonly AboutQuestion[] = [
+  { answer: "ui.about.extractArchivesAnswer", question: "ui.about.extractArchivesQuestion" },
+  { answer: "ui.about.extractDiscAnswer", question: "ui.about.extractDiscQuestion" },
+  UPLOAD_QUESTION,
+];
+const SAVE_EDITOR_QUESTIONS: readonly AboutQuestion[] = [
+  { answer: "ui.about.saveEditorGamesAnswer", question: "ui.about.saveEditorGamesQuestion" },
+  { answer: "ui.about.saveEditorStatesAnswer", question: "ui.about.saveEditorStatesQuestion" },
+  UPLOAD_QUESTION,
+];
+const TEST_QUESTIONS: readonly AboutQuestion[] = [
+  { answer: "ui.about.testSystemsAnswer", question: "ui.about.testSystemsQuestion" },
+  { answer: "ui.about.testChecksumAnswer", question: "ui.about.testChecksumQuestion" },
+  UPLOAD_QUESTION,
+];
+const IDENTIFY_QUESTIONS: readonly AboutQuestion[] = [
+  { answer: "ui.about.identifyLookupAnswer", question: "ui.about.identifyLookupQuestion" },
+  { answer: "ui.about.identifyEditAnswer", question: "ui.about.identifyEditQuestion" },
+  UPLOAD_QUESTION,
+];
+const CHECKSUM_QUESTIONS: readonly AboutQuestion[] = [
+  { answer: "ui.about.checksumAlgorithmsAnswer", question: "ui.about.checksumAlgorithmsQuestion" },
+  { answer: "ui.about.checksumArchiveAnswer", question: "ui.about.checksumArchiveQuestion" },
+  UPLOAD_QUESTION,
+];
+const CREATOR_QUESTIONS: readonly AboutQuestion[] = [
+  { answer: "ui.home.faqCreateAnswer", question: "ui.home.faqCreateQuestion" },
+  { answer: "ui.about.createCheatsAnswer", question: "ui.about.createCheatsQuestion" },
+  UPLOAD_QUESTION,
+];
+const TRIM_QUESTIONS: readonly AboutQuestion[] = [
+  { answer: "ui.about.trimSystemsAnswer", question: "ui.about.trimSystemsQuestion" },
+  { answer: "ui.about.trimRestoreAnswer", question: "ui.about.trimRestoreQuestion" },
+  UPLOAD_QUESTION,
+];
+const CONVERT_SAVE_QUESTIONS: readonly AboutQuestion[] = [
+  { answer: "ui.about.convertSaveFormatsAnswer", question: "ui.about.convertSaveFormatsQuestion" },
+  { answer: "ui.about.convertSaveEditAnswer", question: "ui.about.convertSaveEditQuestion" },
+  UPLOAD_QUESTION,
+];
+const APPLY_CHEATS_QUESTIONS: readonly AboutQuestion[] = [
+  { answer: "ui.about.applyCheatsEngineAnswer", question: "ui.about.applyCheatsEngineQuestion" },
+  { answer: "ui.about.applyCheatsManualAnswer", question: "ui.about.applyCheatsManualQuestion" },
+  UPLOAD_QUESTION,
+];
+const CREATE_CHEATS_QUESTIONS: readonly AboutQuestion[] = [
+  { answer: "ui.about.createCheatsCombineAnswer", question: "ui.about.createCheatsCombineQuestion" },
+  { answer: "ui.about.createCheatsShareAnswer", question: "ui.about.createCheatsShareQuestion" },
+  UPLOAD_QUESTION,
+];
+const WEAVE_QUESTIONS: readonly AboutQuestion[] = [
+  { answer: "ui.about.weaveRomAnswer", question: "ui.about.weaveRomQuestion" },
+  { answer: "ui.about.weaveChecksAnswer", question: "ui.about.weaveChecksQuestion" },
+  UPLOAD_QUESTION,
+];
+const PPF_UNDO_QUESTIONS: readonly AboutQuestion[] = [
+  { answer: "ui.about.ppfUndoDataAnswer", question: "ui.about.ppfUndoDataQuestion" },
+  { answer: "ui.about.ppfUndoVerifyAnswer", question: "ui.about.ppfUndoVerifyQuestion" },
+  UPLOAD_QUESTION,
+];
+const TRIM_ABOUT_GUIDES: readonly WorkflowGuide[] = [
+  { path: "docs/compression-formats", label: "ui.hero.compressionFormatsGuide" },
+];
 
 /** Reads `ui.about.<key>Title` and `ui.about.<key>Body1` through `Body3`. */
 const aboutCopy = (
@@ -51,23 +129,23 @@ const aboutCopy = (
  * route it opened on, so tool pages that share a view's chrome still differ.
  */
 const WORKFLOW_ABOUT: Partial<Record<AboutRouteKey, AboutCopy>> = {
-  "apply-cheats": aboutCopy("applyCheats"),
-  checksum: aboutCopy("checksum"),
-  compress: aboutCopy("compress", { guides: COMPRESS_ABOUT_GUIDES }),
-  convert: aboutCopy("convert", { guides: CONVERT_FORMAT_GUIDES }),
-  "convert-save": aboutCopy("convertSave"),
-  "create-rom-cheat-patch": aboutCopy("createCheats"),
-  creator: aboutCopy("create"),
-  extract: aboutCopy("extract", { guides: EXTRACT_FORMAT_GUIDES }),
-  identify: aboutCopy("identify"),
+  "apply-cheats": aboutCopy("applyCheats", { questions: APPLY_CHEATS_QUESTIONS }),
+  checksum: aboutCopy("checksum", { guides: CHECKSUM_EXTRA_GUIDES, questions: CHECKSUM_QUESTIONS }),
+  compress: aboutCopy("compress", { guides: COMPRESS_ABOUT_GUIDES, questions: COMPRESS_QUESTIONS }),
+  convert: aboutCopy("convert", { guides: CONVERT_ABOUT_GUIDES, questions: CONVERT_QUESTIONS }),
+  "convert-save": aboutCopy("convertSave", { questions: CONVERT_SAVE_QUESTIONS }),
+  "create-rom-cheat-patch": aboutCopy("createCheats", { questions: CREATE_CHEATS_QUESTIONS }),
+  creator: aboutCopy("create", { guides: CREATE_EXTRA_GUIDES, questions: CREATOR_QUESTIONS }),
+  extract: aboutCopy("extract", { guides: EXTRACT_FORMAT_GUIDES, questions: EXTRACT_QUESTIONS }),
+  identify: aboutCopy("identify", { guides: IDENTIFY_EXTRA_GUIDES, questions: IDENTIFY_QUESTIONS }),
   patcher: aboutCopy("apply", { guides: APPLY_FORMAT_GUIDES, questions: APPLY_QUESTIONS }),
   // Renaming a game folder changes the original files, so the overwrite answer does not hold here.
   playlist: aboutCopy("playlist", { questions: [UPLOAD_QUESTION] }),
-  "ppf-undo": aboutCopy("ppfUndo"),
-  "save-editor": aboutCopy("saveEditor"),
-  test: aboutCopy("test"),
-  trim: aboutCopy("trim"),
-  weave: aboutCopy("weave"),
+  "ppf-undo": aboutCopy("ppfUndo", { questions: PPF_UNDO_QUESTIONS }),
+  "save-editor": aboutCopy("saveEditor", { guides: SAVE_EDITOR_GUIDES, questions: SAVE_EDITOR_QUESTIONS }),
+  test: aboutCopy("test", { guides: [WORKFLOW_GUIDES.test], questions: TEST_QUESTIONS }),
+  trim: aboutCopy("trim", { guides: TRIM_ABOUT_GUIDES, questions: TRIM_QUESTIONS }),
+  weave: aboutCopy("weave", { questions: WEAVE_QUESTIONS }),
 };
 
 const WorkflowAbout = ({ routeKey }: { routeKey: AboutRouteKey }) => {

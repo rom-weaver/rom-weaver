@@ -44,6 +44,8 @@ const siteSamplePath = (repositoryPath) => (SITE_SAMPLE_PATHS.includes(repositor
  *   group?: string,
  *   label: string,
  *   locale?: string,
+ *   metaTitle?: string,
+ *   noindex?: true,
  *   slug: string,
  * }} DocSource
  *
@@ -187,6 +189,7 @@ const DOC_SOURCES = Object.freeze([
     audience: "browser",
     file: "how-to/edit-rom-headers-browser.md",
     label: "Edit ROM headers (browser)",
+    metaTitle: "Edit ROM headers & convert N64 byte order",
     slug: "docs/edit-rom-headers",
   }),
   Object.freeze({
@@ -425,7 +428,13 @@ const DOC_SOURCES = Object.freeze([
     label: "Convert game saves (CLI)",
     slug: "docs/convert-game-saves-cli",
   }),
-  Object.freeze({ audience: "cli", file: "how-to/install-cli.md", label: "Install the CLI", slug: "docs/install" }),
+  Object.freeze({
+    audience: "cli",
+    file: "how-to/install-cli.md",
+    label: "Install the CLI",
+    metaTitle: "Install rom-weaver CLI: npm, Docker, script",
+    slug: "docs/install",
+  }),
   Object.freeze({
     audience: "cli",
     file: "how-to/test-roms-cli.md",
@@ -483,7 +492,12 @@ const DOC_SOURCES = Object.freeze([
     label: "Fix permission errors",
     slug: "docs/fix-permission-errors",
   }),
-  Object.freeze({ file: "reference/cli.md", label: "CLI reference", slug: "docs/cli" }),
+  Object.freeze({
+    file: "reference/cli.md",
+    label: "CLI reference",
+    metaTitle: "rom-weaver CLI reference: commands and flags",
+    slug: "docs/cli",
+  }),
   Object.freeze({
     file: "reference/features.md",
     label: "What rom-weaver supports",
@@ -497,6 +511,7 @@ const DOC_SOURCES = Object.freeze([
   Object.freeze({
     file: "reference/formats.md",
     label: "Supported formats",
+    metaTitle: "ROM, disc, and archive format support",
     slug: "docs/supported-formats",
   }),
   Object.freeze({ file: "reference/cheat-database.md", label: "Cheat database", slug: "docs/cheat-database" }),
@@ -509,6 +524,7 @@ const DOC_SOURCES = Object.freeze([
   Object.freeze({
     file: "explanation/rom-cheats.md",
     label: "ROM cheats",
+    metaTitle: "ROM cheats: Game Genie, GameShark & PAR",
     slug: "docs/rom-cheats",
   }),
   Object.freeze({ file: "explanation/local-first.md", label: "Why files stay local", slug: "docs/local-first" }),
@@ -518,8 +534,18 @@ const DOC_SOURCES = Object.freeze([
     label: "Compression formats",
     slug: "docs/compression-formats",
   }),
-  Object.freeze({ file: "explanation/bundles.md", label: "What a weave is", slug: "docs/bundles" }),
-  Object.freeze({ file: "explanation/browser-and-cli.md", label: "Browser and CLI", slug: "docs/browser-and-cli" }),
+  Object.freeze({
+    file: "explanation/bundles.md",
+    label: "What a weave is",
+    metaTitle: "What a weave is: patches in one file",
+    slug: "docs/bundles",
+  }),
+  Object.freeze({
+    file: "explanation/browser-and-cli.md",
+    label: "Browser and CLI",
+    metaTitle: "rom-weaver web app vs command-line tool",
+    slug: "docs/browser-and-cli",
+  }),
   Object.freeze({
     file: "explanation/identify-sources.md",
     label: "Identify data sources",
@@ -549,6 +575,7 @@ const DOC_SOURCES = Object.freeze([
   Object.freeze({
     file: "development/emulator-pbp-verification.md",
     label: "PBP emulator verification",
+    noindex: true,
     slug: "docs/emulator-pbp-verification",
   }),
   Object.freeze({
@@ -559,17 +586,26 @@ const DOC_SOURCES = Object.freeze([
   Object.freeze({
     file: "development/save-editor.md",
     label: "Save Editor development",
+    noindex: true,
     slug: "docs/game-save-development",
   }),
   Object.freeze({
     file: "development/emulator-runtime.md",
     label: "Native emulator runtime",
+    noindex: true,
     slug: "docs/emulator-runtime-development",
   }),
   Object.freeze({ file: "development/references.md", label: "References", slug: "docs/references" }),
   Object.freeze({ file: "legal/about.md", label: "About", slug: "docs/about" }),
   // Generated at build time and not tracked in git, so GitHub has nothing to edit.
-  Object.freeze({ editable: false, file: "wasm/notices.md", group: "Legal", label: "Notices", slug: "docs/notices" }),
+  Object.freeze({
+    editable: false,
+    file: "wasm/notices.md",
+    group: "Legal",
+    label: "Notices",
+    noindex: true,
+    slug: "docs/notices",
+  }),
   Object.freeze({ file: "legal/privacy.md", label: "Privacy", slug: "docs/privacy" }),
   Object.freeze({ file: "legal/support.md", label: "Support the project", slug: "docs/support" }),
   Object.freeze({

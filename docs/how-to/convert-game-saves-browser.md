@@ -1,6 +1,6 @@
 # Convert game saves in the browser
 
-Change a save's file format or size so that another emulator or a flashcart can load it. Conversion works for any game on the supported systems, including games that the Save Editor cannot edit.
+Change a save's format or size for another emulator or flashcart. Works for any game on supported systems, including ones the Save Editor cannot edit.
 
 Use the game's own save, not an emulator save state. Conversion never changes the files you add.
 

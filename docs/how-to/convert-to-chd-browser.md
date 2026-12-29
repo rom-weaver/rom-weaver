@@ -52,13 +52,13 @@ For an image inside ZIP or 7z, add the archive to Compress. Select the ISO or th
     <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/compress-chd-mobile-light.avif" width="1170" height="1382">
     <source type="image/avif" srcset="../screenshots/compress-chd-desktop-light.avif" width="1770" height="1209">
     <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/compress-chd-mobile-light.webp" width="1170" height="1382">
-    <img src="../screenshots/compress-chd-desktop-light.webp" alt="Compress with a cue sheet, its BIN track, and CHD selected in the light theme" width="1770" height="1209">
+    <img src="../screenshots/compress-chd-desktop-light.webp" alt="Compress with a cue sheet, its BIN track, and CHD selected in the light theme" width="1770" height="1209" loading="lazy" decoding="async">
   </picture>
   <picture data-docs-screenshot-theme="dark">
     <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/compress-chd-mobile-dark.avif" width="1170" height="1382">
     <source type="image/avif" srcset="../screenshots/compress-chd-desktop-dark.avif" width="1770" height="1209">
     <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/compress-chd-mobile-dark.webp" width="1170" height="1382">
-    <img src="../screenshots/compress-chd-desktop-dark.webp" alt="Compress with a cue sheet, its BIN track, and CHD selected in the dark theme" width="1770" height="1209">
+    <img src="../screenshots/compress-chd-desktop-dark.webp" alt="Compress with a cue sheet, its BIN track, and CHD selected in the dark theme" width="1770" height="1209" loading="lazy" decoding="async">
   </picture>
   <figcaption>A practice cue sheet and its track, with CHD selected.</figcaption>
 </figure>

@@ -795,6 +795,11 @@ msgstr "A database name is a file name: leave out / and \\."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.extractDiscAnswer"
+msgstr "A DVD CHD extracts to ISO, a CD CHD to BIN/CUE, and a Dreamcast GD-ROM CHD to GDI with its tracks."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.test.tutorial.load.title"
 msgstr "A game is loaded"
 
@@ -1895,6 +1900,11 @@ msgstr "Browser tab"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.trimRestoreAnswer"
+msgstr "Browser Trim writes a revert marker for NDS, GBA, and 3DS ROMs, so Restore padding rebuilds them exactly. An Xbox XISO cannot be restored."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.weaveTutorial.download.title"
 msgstr "Build and download"
 
@@ -1960,6 +1970,11 @@ msgstr "Cached offline files"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.raHashGuide"
+msgstr "Calculate a RetroAchievements hash"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.routeChecksumBody"
 msgstr "Calculate checksums to see if two files match, even when the names differ."
 
@@ -1985,8 +2000,48 @@ msgstr "Calculate the CRC32, MD5, and SHA-1 checksums of a ROM or any other file
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.compressUnpackQuestion"
+msgstr "Can Compress turn a CHD or RVZ back into an ISO?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.convertSaveEditQuestion"
+msgstr "Can Convert change what is inside a save?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.convertChainQuestion"
+msgstr "Can Convert turn a CHD directly into an RVZ?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.createCheatsQuestion"
+msgstr "Can Create make a patch from cheat codes?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.checksumArchiveQuestion"
+msgstr "Can I checksum a file inside an archive or disc image?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.createCheatsCombineQuestion"
+msgstr "Can I combine patches with cheat codes?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.convertSavesQuestion"
+msgstr "Can I convert game saves on the same page?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.faqArchiveQuestion"
 msgstr "Can I drop a ZIP or 7z without extracting it?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.applyCheatsManualQuestion"
+msgstr "Can I enter my own cheat codes?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1995,8 +2050,23 @@ msgstr "Can I make my own ROM patch?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.trimRestoreQuestion"
+msgstr "Can I restore a trimmed ROM exactly?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.identifyLookupQuestion"
+msgstr "Can Identify tell me which game a file is?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.playlist.canRenameHere"
 msgstr "can rename here"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.saveEditorStatesQuestion"
+msgstr "Can the Save Editor edit emulator save states?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2820,6 +2890,11 @@ msgstr "Compare checksums"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.ppfUndoVerifyAnswer"
+msgstr "Compare it with a known checksum before you patch it again. PPF Undo cannot undo other patch formats or rebuild bytes the patch did not save."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.hero.createDescription"
 msgstr "Compare original and modified ROMs, or combine ordered patches and cheats into one patch for your original ROM."
 
@@ -2837,6 +2912,11 @@ msgstr "Compare the ROMs to make a patch."
 #: src/presentation/localization/messages.ts
 msgid "ui.checksum.compareLabel"
 msgstr "Compare with an expected checksum"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.home.guideComparisons"
+msgstr "Compare with other tools"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2920,6 +3000,11 @@ msgstr "Compress to CHD or RVZ"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.compressFormatsAnswer"
+msgstr "Compress writes ZIP, 7z, CHD, PBP, RVZ, and Z3DS, depending on the added files. A supported input is not necessarily a supported output."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.disc.compressed"
 msgstr "compressed"
 
@@ -2942,6 +3027,11 @@ msgstr "Compression defaults come from Settings › Compression and apply to com
 #: src/presentation/localization/messages.ts
 msgid "error.COMPRESSION_FAILED"
 msgstr "Compression failed."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.compressionFormatsGuide"
+msgstr "Compression formats"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3025,6 +3115,11 @@ msgstr "Convert files"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.convertGameSavesGuide"
+msgstr "Convert game saves"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.hero.saveConvertThesis"
 msgstr "Convert game saves between emulators and flashcarts."
 
@@ -3032,6 +3127,11 @@ msgstr "Convert game saves between emulators and flashcarts."
 #: src/presentation/localization/messages.ts
 msgid "ui.about.compressBody2"
 msgstr "Convert GameCube and Wii ISO images to RVZ, the compressed format Dolphin uses, and pack Nintendo 3DS ROMs as Z3DS. ZIP and 7z work for any set of files."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.convertPatchFormatGuide"
+msgstr "Convert patch formats"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3245,6 +3345,11 @@ msgstr "Couldn't save the result. Free up storage, or choose a folder the browse
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.checksumAlgorithmsAnswer"
+msgstr "CRC32, MD5, SHA-1, SHA-256, and other algorithms are available, including the RetroAchievements (RA) hash for supported consoles."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.nav.short.create"
 msgstr "Create"
 
@@ -3322,6 +3427,11 @@ msgstr "Create can write all of these formats."
 #: src/presentation/localization/messages.ts
 msgid "ui.nav.tool.createCheatPatch"
 msgstr "Create cheat patch"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.createCheatsShareAnswer"
+msgstr "Create makes a patch file you can share. Apply writes supported cheat codes straight into your own copy of the ROM."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3445,8 +3555,18 @@ msgstr "DECODE"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.convertEcmGuide"
+msgstr "Decode ECM to BIN"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.about.extractBody1"
 msgstr "Decompress a CHD to ISO for DVD-based games, to BIN/CUE for CDs, or to GDI with its tracks for Dreamcast GD-ROMs. Convert GameCube and Wii RVZ files back to ISO."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.convertCsoGuide"
+msgstr "Decompress CSO to ISO"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3710,8 +3830,23 @@ msgstr "Dismiss"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.applyCheatsEngineQuestion"
+msgstr "Do baked cheats need a cheat engine?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.nav.docs"
 msgstr "Docs"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.weaveRomQuestion"
+msgstr "Does a weave include the game ROM?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.identifyEditQuestion"
+msgstr "Does Identify change my ROM or save?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3722,6 +3857,11 @@ msgstr "Does not match the ROM"
 #: src/presentation/localization/messages.ts
 msgid "ui.checks.mismatchesRom"
 msgstr "Does not match the ROM"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.testChecksumQuestion"
+msgstr "Does playing a game prove it is the ROM a patch needs?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4070,6 +4210,11 @@ msgstr "Each gap stays at the end of the track before it, so the split BINs may 
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.weaveChecksAnswer"
+msgstr "Each patch can carry a name, description, version, author, and input or output checks with known CRC32, MD5, SHA-1, or size values."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.editCheck"
 msgstr "Edit {check} check"
 
@@ -4100,8 +4245,33 @@ msgstr "Edit game saves"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.saveGamecubeGuide"
+msgstr "Edit GameCube saves"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.saveGbaGuide"
+msgstr "Edit GBA saves"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.drop.routeSaveBody"
 msgstr "Edit it, convert it, or play it with its game."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.saveMarioGuide"
+msgstr "Edit Mario saves"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.saveN64Guide"
+msgstr "Edit Nintendo 64 saves"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.saveDsGuide"
+msgstr "Edit Nintendo DS saves"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4110,8 +4280,33 @@ msgstr "Edit patch position, currently {position} of {total}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.savePokemonGuide"
+msgstr "Edit Pokémon saves"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.savePs1Guide"
+msgstr "Edit PS1 memory card saves"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.savePs2Guide"
+msgstr "Edit PS2 memory card saves"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.editHeadersGuide"
+msgstr "Edit ROM headers"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.docs.shelf.saves"
 msgstr "Edit saves"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.saveSnesGuide"
+msgstr "Edit Super Nintendo saves"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4127,6 +4322,11 @@ msgstr "Edit the save"
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.saveThesis"
 msgstr "Edit trainer names, money, badges, hearts, and gear in a game save."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.saveZeldaGuide"
+msgstr "Edit Zelda saves"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4442,6 +4642,16 @@ msgstr "Extract files guide (opens in a new tab)"
 #: src/presentation/localization/messages.ts
 msgid "ui.extract.skipped"
 msgstr "Extract opens one archive per run: only {used} was used; {skipped} {count, plural, one {was} other {were}} skipped."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.extractArchivesAnswer"
+msgstr "Extract opens ZIP, 7z, RAR, and other supported archives, CHD and RVZ disc images, and Z3DS, ZCCI, ZCXI, ZCIA, and Z3DSX files."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.extractPbpGuide"
+msgstr "Extract PlayStation PBP"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4835,13 +5045,13 @@ msgstr "GameShark SP wrappers"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.saves.convert.genesisRom"
-msgstr "Genesis, Mega Drive, or 32X ROM (optional)"
+msgid "ui.saves.convert.system.genesis"
+msgstr "Genesis, Mega Drive, and 32X"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.saves.convert.system.genesis"
-msgstr "Genesis, Mega Drive, and 32X"
+msgid "ui.saves.convert.genesisRom"
+msgstr "Genesis, Mega Drive, or 32X ROM (optional)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4950,6 +5160,11 @@ msgstr "Hosting"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.ppfUndoVerifyQuestion"
+msgstr "How do I check the restored copy?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.faqDiscQuestion"
 msgstr "How do I convert a disc image to CHD or RVZ?"
 
@@ -4962,6 +5177,11 @@ msgstr "How files are opened"
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.inputHandling.title"
 msgstr "How files are opened"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.createCheatsShareQuestion"
+msgstr "How is this different from Apply cheat codes?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5260,6 +5480,11 @@ msgstr "ISO to RVZ guide"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.saveEditorGamesAnswer"
+msgstr "It edits supported Pokémon, Zelda, Super Mario, and other game saves. The Save Editor support page lists every game and editable field."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.aboutAudience"
 msgstr "It is made for people who play translations, fixes, and romhacks, and for anyone who keeps a library of dumps to check, convert, or tidy. The same engine also powers a command-line tool for batch jobs. You may also see the name written as Rom Weaver or RomWeaver."
 
@@ -5272,6 +5497,11 @@ msgstr "It is usually the wrong region or revision, has a header, or is already 
 #: src/presentation/localization/messages.ts
 msgid "ui.wrongRom.needs"
 msgstr "It needs"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.ppfUndoDataAnswer"
+msgstr "It needs the patched ROM and the exact PPF3 patch that changed it, and that patch must contain undo data."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5875,6 +6105,11 @@ msgstr "Menu section"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.mergeBinCueGuide"
+msgstr "Merge or split BIN/CUE"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.disc.chipMerged"
 msgstr "merged"
 
@@ -6295,13 +6530,48 @@ msgstr "No supported profiles match this save size."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.testChecksumAnswer"
+msgstr "No. A game that starts is not proof that it is the exact ROM a patch needs; use Checksum or Identify for that."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.saveEditorStatesAnswer"
+msgstr "No. Add a raw save or a supported memory card or container file. Emulator save states are not supported."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.faqGamesAnswer"
 msgstr "No. Bring your own files. Practice runs use a tiny homebrew NES ROM made for them."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.convertChainAnswer"
+msgstr "No. Convert does not chain steps: extract the CHD to ISO first, then convert the ISO to RVZ."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.convertSaveEditAnswer"
+msgstr "No. Convert only changes the file format or size. Use the Save Editor to change a save's contents."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.faqUploadAnswer"
 msgstr "No. Files are read and written on your device. There is no server that receives them."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.identifyEditAnswer"
+msgstr "No. Identify reads the file and shows matches, known cheats, and ROM header controls; it does not change your file."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.applyCheatsEngineAnswer"
+msgstr "No. The output ROM contains the changes, so it works in an emulator without a cheat engine."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.compressUnpackAnswer"
+msgstr "No. Use Extract or Convert to unpack a CHD, RVZ, or Z3DS file back to raw files."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6532,6 +6802,11 @@ msgstr "Online ROM patcher and toolkit."
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.thesis"
 msgstr "Online ROM patcher."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.weaveRomAnswer"
+msgstr "Only if you include it. Leave the ROM out for a patch-only release, or include it when you may redistribute it, such as your own homebrew."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7020,6 +7295,16 @@ msgstr "Patch format"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.patchFormatsGuide"
+msgstr "Patch formats"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.patchGbaGuide"
+msgstr "Patch Game Boy Advance ROMs"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.hero.patchGcWiiGuide"
 msgstr "Patch GameCube and Wii games"
 
@@ -7040,8 +7325,18 @@ msgstr "Patch Nintendo 3DS ROMs"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.patchDsGuide"
+msgstr "Patch Nintendo DS ROMs"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.find.serverPatchHint"
 msgstr "Patch on your server · {details}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.patchPs1Guide"
+msgstr "Patch PlayStation 1 games"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7057,6 +7352,11 @@ msgstr "Patch PS2 games"
 #: src/presentation/localization/messages.ts
 msgid "ui.patchChecks.embeddedOutput"
 msgstr "Patch result"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.patchSnesGuide"
+msgstr "Patch SNES ROMs"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7165,13 +7465,13 @@ msgstr "Pause"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.saves.convert.system.pce"
-msgstr "PC Engine and TurboGrafx-16"
+msgid "ui.compress.pbpNeedsDisc"
+msgstr "PBP only stores PlayStation 1 CD images, and {name} is not one. Choose another output format."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.compress.pbpNeedsDisc"
-msgstr "PBP only stores PlayStation 1 CD images, and {name} is not one. Choose another output format."
+msgid "ui.saves.convert.system.pce"
+msgstr "PC Engine and TurboGrafx-16"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7250,11 +7550,6 @@ msgstr "Platform candidates"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.localFolder.play"
-msgstr "Play"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.player.play"
 msgstr "Play"
 
@@ -7266,6 +7561,11 @@ msgstr "Play"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.keptRoms.play"
+msgstr "Play"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.localFolder.play"
 msgstr "Play"
 
 #. js-lingui-explicit-id
@@ -7740,12 +8040,12 @@ msgstr "Reading files…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.localFolder.indexing"
+msgid "ui.drop.readingFolder"
 msgstr "Reading folder…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.drop.readingFolder"
+msgid "ui.localFolder.indexing"
 msgstr "Reading folder…"
 
 #. js-lingui-explicit-id
@@ -8520,8 +8820,18 @@ msgstr "Save data is damaged"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.home.guidesSaves"
+msgstr "Save editing guides"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.nav.tool.saveEditor"
 msgstr "Save Editor"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.saveSupportGuide"
+msgstr "Save Editor support"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9805,6 +10115,11 @@ msgstr "The Emulator plays a ROM as it is. Apply the patches first, then play th
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.testSystemsAnswer"
+msgstr "The Emulator supports NES, SNES, Game Boy, GBA, N64, DS, 3DS, GameCube, Wii, PlayStation, PlayStation 2, PSP, Saturn, and several retro systems."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.outputCheckHint"
 msgstr "The expected output is verified only when every patch in the weave is applied."
 
@@ -10525,6 +10840,11 @@ msgstr "Trim it"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.trimSystemsAnswer"
+msgstr "Trim removes unused padding from Nintendo DS, Game Boy Advance, Nintendo 3DS, and Xbox XISO images, and can pad a trimmed ROM back to full size."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.nav.tool.trim"
 msgstr "Trim ROM"
 
@@ -10940,6 +11260,11 @@ msgstr "Was {value}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.convertWbfsGuide"
+msgstr "WBFS, GCZ, or WIA to ISO"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.nav.short.weave"
 msgstr "Weave"
 
@@ -11005,6 +11330,16 @@ msgstr "What a shared weave includes"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.weaveChecksQuestion"
+msgstr "What can a weave verify?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.extractArchivesQuestion"
+msgstr "What can Extract open?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.drop.routeDiscsTitle"
 msgstr "What do you want to do with these discs?"
 
@@ -11035,8 +11370,18 @@ msgstr "What do you want to do with this weave?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.extractDiscQuestion"
+msgstr "What does a CHD extract to?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.playlist.infoTitle"
 msgstr "What each format saves"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.compressFormatsQuestion"
+msgstr "What formats can Compress write?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11100,8 +11445,38 @@ msgstr "Where you stopped"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.checksumAlgorithmsQuestion"
+msgstr "Which checksums can I calculate?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.saveEditorGamesQuestion"
+msgstr "Which games can the Save Editor edit?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.faqFormatsQuestion"
 msgstr "Which patch formats can I apply?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.ppfUndoDataQuestion"
+msgstr "Which patches can PPF Undo undo?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.convertSaveFormatsQuestion"
+msgstr "Which save formats can I convert?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.testSystemsQuestion"
+msgstr "Which systems can I play in the browser?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.trimSystemsQuestion"
+msgstr "Which systems can Trim shrink?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11220,8 +11595,28 @@ msgstr "xdelta guide"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.identifyLookupAnswer"
+msgstr "Yes. Add a ROM or archive to match it against the local ROM database, or paste a checksum to search by hash."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.applyCheatsManualAnswer"
+msgstr "Yes. Add codes manually and choose the system and code type. Codes that need live game memory cannot be baked into a ROM."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.faqCreateAnswer"
 msgstr "Yes. Add the original ROM and your edited ROM, pick a format such as BPS, IPS, UPS, or xdelta, and download a patch you can share without sharing the game."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.createCheatsCombineAnswer"
+msgstr "Yes. Add the original ROM, choose cheat codes, and add other patches to the same patch. Apply the finished patch to the clean ROM."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.createCheatsAnswer"
+msgstr "Yes. Choose Patches & cheats to combine supported cheat codes and other patches into one patch for the original ROM."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11230,8 +11625,18 @@ msgstr "Yes. It is free and open source under AGPL-3.0, and it needs no account.
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.about.checksumArchiveAnswer"
+msgstr "Yes. Keep Auto extract checked to hash the files inside a ZIP, 7z, CHD, RVZ, or other supported container."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.faqArchiveAnswer"
 msgstr "Yes. ROMs and patches inside ZIP, 7z, RAR, and nested archives open in place."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.convertSavesAnswer"
+msgstr "Yes. Select Saves above the drop zone to change a save's format or size."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11257,6 +11662,11 @@ msgstr "You are here"
 #: src/presentation/localization/messages.ts
 msgid "ui.docs.convertPickHint"
 msgstr "You can also drop it on this page. Your file stays on your device."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.about.convertSaveFormatsAnswer"
+msgstr "You can change a save's format or size for any supported game, including DeSmuME DSV, GameShark SP, PlayStation memory cards, and Nintendo 64 saves."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

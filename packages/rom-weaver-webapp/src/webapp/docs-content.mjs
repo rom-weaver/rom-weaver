@@ -18,6 +18,7 @@ const REPOSITORY_URL = "https://github.com/rom-weaver/rom-weaver/blob/main";
  *   html: string,
  *   label: string,
  *   locale?: string,
+ *   noindex?: true,
  *   sections: readonly DocSection[],
  *   slug: string,
  *   source: string,
@@ -202,6 +203,10 @@ const renderMarkdown = (markdown, slug, sourceFile) => {
       html(token) {
         return rewriteRawDocImages(token.text, sourceFile);
       },
+      image(token) {
+        defaultRenderer.parser = this.parser;
+        return defaultRenderer.image(token).replace("<img ", '<img loading="lazy" decoding="async" ');
+      },
       code(token) {
         defaultRenderer.parser = this.parser;
         const code = defaultRenderer.code(token).replace("<pre>", '<pre tabindex="0">');
@@ -266,11 +271,11 @@ const renderMarkdown = (markdown, slug, sourceFile) => {
 };
 
 /**
- * @param {{ editable?: false, englishSlug?: string, file: string, group?: string, label: string, locale?: string, metaTitle?: string, slug: string }} source
+ * @param {{ editable?: false, englishSlug?: string, file: string, group?: string, label: string, locale?: string, metaTitle?: string, noindex?: true, slug: string }} source
  * @param {string} markdown
  * @returns {Readonly<DocRoute>}
  */
-const createDocRoute = ({ editable, englishSlug, file, group, label, locale, metaTitle, slug }, markdown) => {
+const createDocRoute = ({ editable, englishSlug, file, group, label, locale, metaTitle, noindex, slug }, markdown) => {
   const title = markdown.match(/^#\s+(.+)$/m)?.[1];
   if (!title) throw new Error(`${file} must have one level-one heading`);
   const paragraph = Lexer.lex(stripDoctoc(markdown, false)).find((token) => token.type === "paragraph");
@@ -283,6 +288,7 @@ const createDocRoute = ({ editable, englishSlug, file, group, label, locale, met
     ...(englishSlug ? { englishSlug } : {}),
     ...(locale ? { locale } : {}),
     ...(metaTitle ? { metaTitle } : {}),
+    ...(noindex ? { noindex } : {}),
     group: group ?? docGroupTitle(file),
     html,
     label,

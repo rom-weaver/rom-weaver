@@ -212,6 +212,13 @@ test("every indexed workflow meta description fits within 155 characters", () =>
   assert.deepEqual(tooLong, []);
 });
 
+test("every doc meta description fits within 160 characters", () => {
+  const tooLong = DOC_ROUTES.filter((route) => route.description.length > 160).map(
+    (route) => `${route.slug} (${route.description.length})`,
+  );
+  assert.deepEqual(tooLong, []);
+});
+
 test("every indexed meta description is at least 100 characters", () => {
   const tooShort = [
     ...Object.values(WORKFLOW_SEO_ROUTES),
@@ -314,11 +321,12 @@ test("workflow pages take their lastmod from their own view sources without shar
   assert.ok(lastmodAfterGuides("").startsWith("2026-02-01"), lastmodAfterGuides(""));
 });
 
-test("the Notices entry takes the injected generated-page date, and none when it is unknown", () => {
-  const notices = (sitemap) =>
-    sitemap.match(/<loc>https:\/\/rom-weaver.com\/docs\/notices<\/loc><lastmod>([^<]+)<\/lastmod>/)?.[1];
-  assert.equal(notices(createSitemapSource({ generatedLastmod: "2026-01-02" })), "2026-01-02");
-  assert.doesNotMatch(createSitemapSource({ generatedLastmod: null }), /docs\/notices<\/loc><lastmod>/);
+test("noindex docs are omitted from the sitemap", () => {
+  const sitemap = createSitemapSource({ generatedLastmod: "2026-01-02" });
+  for (const route of DOC_ROUTES.filter((entry) => entry.noindex)) {
+    assert.ok(!sitemap.includes(`<loc>https://rom-weaver.com/${route.slug}</loc>`), route.slug);
+  }
+  assert.ok(sitemap.includes("<loc>https://rom-weaver.com/docs/faq</loc>"));
 });
 
 test("the What's new entry takes the newest dated release, and none when no release has a date", (context) => {

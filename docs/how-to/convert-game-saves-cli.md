@@ -1,6 +1,6 @@
 # Convert game saves with the CLI
 
-Use `save convert` to write a save in the file format or size that another emulator or a flashcart expects. It works for any game on the supported systems and never changes the source file.
+Use `save convert` to write a save in the format or size another emulator or flashcart expects. It works for any supported game and never changes the source file.
 
 The [conversion reference](../reference/save-editor.md#save-conversion) lists every format and what each one accepts.
 

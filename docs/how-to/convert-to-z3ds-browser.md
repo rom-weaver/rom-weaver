@@ -1,6 +1,6 @@
 # 3DS to Z3DS and ZCCI: compress 3DS ROMs online
 
-Compress `.3ds`, `.cci`, `.cxi`, `.cia`, `.3dsx`, or `.app` files locally in your browser. Most types keep a matching extension, such as `.cci` to `.zcci`; `.3ds` also becomes `.zcci`, and `.app` becomes `.zcxi`.
+Compress `.3ds`, `.cci`, `.cxi`, `.cia`, `.3dsx`, or `.app` files in your browser. Most types keep a matching extension; `.3ds` becomes `.zcci` and `.app` becomes `.zcxi`.
 
 Files stay on your device.
 
@@ -46,13 +46,13 @@ If Z3DS is unavailable, check the input extension and keep only one file in **In
     <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/compress-z3ds-mobile-light.avif" width="1170" height="1207">
     <source type="image/avif" srcset="../screenshots/compress-z3ds-desktop-light.avif" width="1770" height="1034">
     <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/compress-z3ds-mobile-light.webp" width="1170" height="1207">
-    <img src="../screenshots/compress-z3ds-desktop-light.webp" alt="Compress with a practice CCI and Z3DS selected in the light theme" width="1770" height="1034">
+    <img src="../screenshots/compress-z3ds-desktop-light.webp" alt="Compress with a practice CCI and Z3DS selected in the light theme" width="1770" height="1034" loading="lazy" decoding="async">
   </picture>
   <picture data-docs-screenshot-theme="dark">
     <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/compress-z3ds-mobile-dark.avif" width="1170" height="1207">
     <source type="image/avif" srcset="../screenshots/compress-z3ds-desktop-dark.avif" width="1770" height="1034">
     <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/compress-z3ds-mobile-dark.webp" width="1170" height="1207">
-    <img src="../screenshots/compress-z3ds-desktop-dark.webp" alt="Compress with a practice CCI and Z3DS selected in the dark theme" width="1770" height="1034">
+    <img src="../screenshots/compress-z3ds-desktop-dark.webp" alt="Compress with a practice CCI and Z3DS selected in the dark theme" width="1770" height="1034" loading="lazy" decoding="async">
   </picture>
   <figcaption>A practice cartridge image with Z3DS selected.</figcaption>
 </figure>

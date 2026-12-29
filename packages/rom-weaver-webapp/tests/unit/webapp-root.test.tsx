@@ -304,8 +304,10 @@ describe("the workbench shell", () => {
     const { container } = await renderRoot({ notFound: true });
 
     const hrefs = [...container.querySelectorAll(".not-found-page a")].map((link) => link.getAttribute("href"));
-    expect(hrefs).toEqual(["/apply-rom-patches", "/docs", "/docs/faq"]);
-    expect(container.querySelector(".not-found-page .related-row-tool")?.textContent).toContain("Emulator");
+    expect(hrefs).toEqual(["/apply-rom-patches", "/docs", "/rom-emulator", "/docs/faq"]);
+    const toolLink = container.querySelector(".not-found-page .related-row-tool");
+    expect(toolLink?.textContent).toContain("Emulator");
+    expect(toolLink?.getAttribute("href")).toBe("/rom-emulator");
   });
 
   it("leads with the docs and Find when a docs address is missing", async () => {
@@ -1256,7 +1258,7 @@ describe("page metadata per view", () => {
       });
       expect(about?.querySelectorAll("p:not(:has(a))")).toHaveLength(3);
       const key = page.workflowEntry ?? page.currentView;
-      expect(about?.querySelectorAll("dt"), key).toHaveLength(questionCounts[key] ?? 2);
+      expect(about?.querySelectorAll("dt"), key).toHaveLength(questionCounts[key] ?? 3);
       expect(about?.querySelector("a[href$='docs/supported-formats']"), key).not.toBeNull();
       headings.push(about?.querySelector("h2")?.textContent);
       root.unmount();
