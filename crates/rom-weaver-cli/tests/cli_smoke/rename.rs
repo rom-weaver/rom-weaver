@@ -922,6 +922,12 @@ fn a_name_that_cannot_name_a_file_is_refused_before_anything_changes() {
             assert_eq!(tree(temp.path()), before, "{args:?}");
         }
     }
+    if cfg!(windows) {
+        let playlist = format!("{}/a:b.m3u", temp.path().display());
+        let json = run(&["playlist", "-i", &one, "-o", &playlist], 2);
+        assert!(json.to_string().contains("a:b"), "{json}");
+        assert_eq!(tree(temp.path()), before);
+    }
 }
 
 /// A full stdout pipe holds the run after its last change, so both Ctrl-C arrive late.

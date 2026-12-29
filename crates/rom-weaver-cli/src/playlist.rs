@@ -1111,7 +1111,7 @@ fn resolve_game_name(
                 |stem| stem.to_string_lossy().into_owned(),
             );
             if opens_a_stream(&name) {
-                return Err(RomWeaverError::Validation(format!(
+                return Err(RomWeaverError::usage(format!(
                     "output name `{name}` cannot name a file on Windows; leave out `:`"
                 )));
             }

@@ -1789,8 +1789,8 @@ jobs:
       # workspace run never builds them; they are named explicitly and the
       # features enabled for both passes, so the workspace crates compile once
       # (this leg bypasses mise, so it needs its own copy of the commands).
-      # This leg runs only nightly, so it reports every failure at once rather
-      # than one per night.
+      # Pull requests skip this leg, so it reports every failure at once rather
+      # than one per run.
       - name: Rust tests
         run: >-
           cargo nextest run --workspace --locked --no-fail-fast
