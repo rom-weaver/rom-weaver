@@ -51,7 +51,7 @@ const followsLink = ({ action, kind }: FindEntry) => kind === "guide" || action.
 
 const optionId = (listId: string, index: number) => `${listId}-${index}`;
 
-/** Where an arrow key moves the active option, wrapping at both ends; null for any other key. */
+/** The index an arrow key moves to, wrapping at both ends; null for other keys. */
 const getMovedIndex = (key: string, activeIndex: number, count: number): number | null => {
   if (key === "ArrowDown") return (activeIndex + 1) % count;
   if (key === "ArrowUp") return activeIndex <= 0 ? count - 1 : activeIndex - 1;

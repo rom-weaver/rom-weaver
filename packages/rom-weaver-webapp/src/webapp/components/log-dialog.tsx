@@ -1568,7 +1568,7 @@ const OfflinePreviewControl = ({
   </section>
 );
 
-/** What the offline controls show. A preview stands in for the real copy's state, so it reports no work or errors. */
+/** What the offline controls show. A preview replaces the real copy's state. It reports no work or errors. */
 const getOfflineControls = ({
   downloadUnavailable,
   offlineCopy,
@@ -1651,7 +1651,7 @@ const OfflinePanel = ({
   </div>
 );
 
-/** The head over every section: its title, then the actions that belong to it, then Close. */
+/** The head over every section: its title, its actions, then Close. */
 const ConsoleHead = ({
   advanced,
   copyFeedback,

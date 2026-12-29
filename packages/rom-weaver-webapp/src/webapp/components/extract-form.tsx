@@ -33,6 +33,7 @@ import {
 } from "../extract-service.ts";
 import { useExtractSession } from "../use-extract-session.ts";
 import { CiaNotice, useCiaHandoff } from "./cia-handoff.tsx";
+import { getFormActivityState } from "./compress-form-state.ts";
 
 type ExtractFormProps = {
   /** Hands a CIA package, which is a ROM rather than an archive, to Convert. */
@@ -73,24 +74,7 @@ const toSelectionItem = (output: PublicOutput): SelectionItem => {
   };
 };
 
-const getExtractActivityState = ({
-  busy,
-  error,
-  hasOutputs,
-  hasSource,
-}: {
-  busy: boolean;
-  error: string;
-  hasOutputs: boolean;
-  hasSource: boolean;
-}) => {
-  if (busy) return "running";
-  if (error) return "failed";
-  if (hasOutputs) return "done";
-  return hasSource ? "ready" : "idle";
-};
-
-/** The extracted files: the pick list with its downloads, and the ZIP that a download wrote. */
+/** The extracted files: the pick list with its downloads, and the ZIP a download wrote. */
 const ExtractedFiles = ({
   onDownload,
   onDownloadZip,
@@ -348,7 +332,13 @@ const ExtractForm = ({ onUseFilesInConvert, pageDrop }: ExtractFormProps) => {
   }, [pageDrop, stageFiles]);
 
   useEffect(() => {
-    const state = getExtractActivityState({ busy, error, hasOutputs: outputs.length > 0, hasSource: !!source });
+    const state = getFormActivityState({
+      busy,
+      failed: !!error,
+      hasFiles: !!source,
+      hasOutput: outputs.length > 0,
+      staging: false,
+    });
     setWorkbenchActivity(EXTRACT_ACTIVITY_KEY, { saving: downloadBusy && !busy, state });
   }, [busy, downloadBusy, error, outputs.length, source]);
   useEffect(() => () => setWorkbenchActivity(EXTRACT_ACTIVITY_KEY, { state: "idle" }), []);

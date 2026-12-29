@@ -42,6 +42,7 @@ import {
   SaveChangeSummary,
   SaveSourceTabs,
 } from "./save-editor-parts.tsx";
+import { getFormActivityState } from "./compress-form-state.ts";
 import { EMPTY_BROWSE_FILTER, type BrowseFilter } from "./save-game-browser.tsx";
 import { useSaveEditorAgent } from "./save-editor-agent.ts";
 import { type FieldErrors, groupFields, isReadOnly, SaveFieldsStep, validateSaveField } from "./save-editor-fields.tsx";
@@ -128,7 +129,7 @@ const getPendingChanges = (document: SaveDocument | null, values: SaveValues, or
       original: originalValues[field.id] ?? field.value,
     })) || [];
 
-/** What the buttons wait for: a save to test, and an edit or a fresh save that can be written. */
+/** What the buttons wait for. Test needs a save. Writing needs a writable edit or fresh save. */
 const getActionBlocks = ({
   busy,
   document,
@@ -189,7 +190,7 @@ const sendSaveToTestGame = async ({
   onSent();
 };
 
-/** Opens the save in Test: in the running game when it can play the save, else held until its ROM is loaded. */
+/** Opens the save in Test. A running game that can play it gets it. Otherwise it waits for its ROM. */
 const sendSaveToTest = async ({
   document,
   isCurrent,
@@ -222,7 +223,7 @@ const sendSaveToTest = async ({
   onSent();
 };
 
-/** Whether the game loaded in Test can play the opened save, and the line that says so. */
+/** Whether the game loaded in Test can play the opened save. Also returns the status line. */
 const describeSaveTest = ({
   document,
   hasTestTab,
@@ -240,13 +241,9 @@ const describeSaveTest = ({
     testGame?.core ?? getEmulatorJsCore(testGame?.platform, testGame?.fileName),
     testGame?.platform,
   );
-  const canTest = Boolean(
-    hasTestTab &&
-    testGame?.checksum &&
-    document &&
-    getEmulatorJsCore(document.platform) === testCore &&
-    (!sourceRomSha1 || sourceRomSha1 === testGame.checksum),
-  );
+  const isSameRom = !sourceRomSha1 || sourceRomSha1 === testGame?.checksum;
+  const playsSave = document && getEmulatorJsCore(document.platform) === testCore && isSameRom;
+  const canTest = Boolean(hasTestTab && testGame?.checksum && playsSave);
   const status = { canTest, romMismatch: false, testCore };
   if (!testGame) return { ...status, testStatus: localizer.message("ui.saves.editor.testNone") };
   if (canTest)
@@ -257,23 +254,6 @@ const describeSaveTest = ({
     romMismatch: true,
     testStatus: localizer.message("ui.saves.editor.testMismatch", { file: testGame.fileName }),
   };
-};
-
-const getSaveActivityState = ({
-  busy,
-  error,
-  hasOutput,
-  hasSave,
-}: {
-  busy: boolean;
-  error: string;
-  hasOutput: boolean;
-  hasSave: boolean;
-}) => {
-  if (busy) return "running";
-  if (error) return "failed";
-  if (hasOutput) return "done";
-  return hasSave ? "ready" : "idle";
 };
 
 const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps) => {
@@ -411,7 +391,13 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
     onSessionChange(Boolean(source || document || output || Object.keys(values).length));
   }, [document, onSessionChange, output, source, values]);
   useEffect(() => {
-    const state = getSaveActivityState({ busy, error, hasOutput: !!output, hasSave: !!(source || document) });
+    const state = getFormActivityState({
+      busy,
+      failed: !!error,
+      hasFiles: !!(source || document),
+      hasOutput: !!output,
+      staging: false,
+    });
     setWorkbenchActivity("save-editor", { state });
   }, [busy, document, error, output, source]);
   useEffect(() => () => setWorkbenchActivity("save-editor", { state: "idle" }), []);
@@ -895,7 +881,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
                 openedFromBrowse={openedFromBrowse}
                 onChooseCandidate={(gameId) =>
                   discard.guard(() => {
-                    setRecognition(undefined);
+                    // The recognition stays, so a candidate that fails to open leaves the others to pick.
                     const activeRequest = startRequest();
                     void inspectSelected(source, gameId, sourceRomSha1, activeRequest);
                   })

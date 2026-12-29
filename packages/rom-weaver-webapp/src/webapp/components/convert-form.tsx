@@ -26,7 +26,6 @@ import { buildCompressPanel } from "../../public/react/compress-options.ts";
 import { createOutputOptions } from "../../public/react/output-view-model.ts";
 import type { PageFileDrop } from "../../public/react/public-types.ts";
 import {
-  allowsDefaultCompressionSpecial,
   getDefaultCompressionMode,
   useRomWeaverSettings,
   useUiLocalizer,
@@ -49,8 +48,8 @@ import { useExtractSession } from "../use-extract-session.ts";
 import { useValidatedInputs } from "../use-validated-inputs.ts";
 import {
   getContainerOutputExtensions,
-  getFallbackArchiveFormat,
   getFormActivityState,
+  resolveOutputFormat,
   toRunProgress,
 } from "./compress-form-state.ts";
 import { ConvertPatchNotice } from "./convert-patch-notice.tsx";
@@ -90,28 +89,6 @@ const getDiscFormats = (formats: ConvertFormat[], source: string, discs: Disc<Fi
   if (!/\.chd$/i.test(source)) offered.add("chd");
   if (!/\.pbp$/i.test(source) && discs.length >= 1 && discs.length <= 5 && discs.every(isPbpDisc)) offered.add("pbp");
   return [...offered];
-};
-
-type ResolveConvertFormatInput = {
-  current: ReturnType<typeof useValidatedInputs<ConvertFormat>> | null;
-  activeFormat: string;
-  mode: ReturnType<typeof getDefaultCompressionMode>;
-  hasDisc: boolean;
-  discs: Disc<File>[];
-};
-
-const resolveConvertFormat = ({ current, activeFormat, mode, hasDisc, discs }: ResolveConvertFormatInput) => {
-  const allowed = current?.formats ?? [];
-  const formats = hasDisc ? getDiscFormats(allowed, current?.source?.fileName ?? "", discs) : allowed;
-  const fallback = getFallbackArchiveFormat(mode);
-  const defaultFormat = current?.validated
-    ? getDefaultConvertFormat(current.validated, { allowSpecial: allowsDefaultCompressionSpecial(mode), fallback })
-    : fallback;
-  return {
-    format: formats.find((value) => value === activeFormat) || defaultFormat,
-    formats,
-    source: current?.source ?? null,
-  };
 };
 
 const getRawOutputLabel = (files: File[], localizer: Localizer) =>
@@ -181,12 +158,13 @@ const describeConvertOutput = (
   const { activeFormat, activeSettings, current, disc, files, mode, outputName } = request;
   // A BIN without its CUE is still a disc. `.bin/.cue` is offered and waits for the sheet.
   const hasDisc = disc.discs.length > 0 || !!disc.binWithoutCue;
-  const { format, formats, source } = resolveConvertFormat({
+  const allowed = current?.formats ?? [];
+  const { format, formats, source } = resolveOutputFormat({
     current,
-    activeFormat,
+    formats: hasDisc ? getDiscFormats(allowed, current?.source?.fileName ?? "", disc.discs) : allowed,
+    getDefaultFormat: getDefaultConvertFormat,
     mode,
-    hasDisc,
-    discs: disc.discs,
+    selectedFormat: activeFormat,
   });
   const isRaw = format === RAW_OUTPUT;
   const formatOptions = createOutputOptions(formats, source, {
@@ -239,7 +217,7 @@ const getActiveFormat = (compressRun: CompressRun, runFormat: string, selectedFo
 
 type DownloadMeta = { name: string; size: string };
 
-/** A lone extracted file downloads under its own name; several have none here and download as one ZIP. */
+/** A lone extracted file downloads under its own name. Several have none here and download as one ZIP. */
 const getSingleExtractName = (outputs: ExtractSession["outputs"], typedName: string) => {
   const [single] = outputs;
   return single && outputs.length === 1 ? singleOutputName(typedName, single.fileName) : undefined;
@@ -255,7 +233,7 @@ const describeRawDownload = (
   return { name: getSingleExtractName(outputs, typedName) ?? zipFileName, size };
 };
 
-/** The output and progress of the run that the format uses: a compression, or an extraction for raw files. */
+/** The output and progress of the compression run, used when the format is not raw. */
 const describeCompressRun = ({ output, progress, saveStarted }: CompressRun) => ({
   downloadMeta: output ? { name: output.fileName, size: formatByteSize(output.size) } : undefined,
   hasOutput: !!output,
@@ -270,7 +248,7 @@ const describeExtractRun = (session: ExtractSession, typedName: string, zipFileN
   saveStarted: !!session.savedName,
 });
 
-/** Step 2: the output's name, format and options, with the button that runs and then downloads. */
+/** Step 2: the output's name, format and options. Also holds the run and download button. */
 const ConvertOutputStep = ({
   busy,
   disabled,
