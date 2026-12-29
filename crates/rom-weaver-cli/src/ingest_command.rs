@@ -296,9 +296,10 @@ struct IngestLeavesRequest<'a> {
     context: &'a OperationContext,
 }
 
-/// Refuses to unpack into a directory that holds files. Extraction runs in several passes over
-/// `out_dir`, so a per-file collision check cannot tell this run's files from older ones. The
-/// browser stages every ingest in a directory it owns, so only the native CLI asks for `--force`.
+/// Refuses to unpack into a directory that holds files. Extraction runs several passes over
+/// `out_dir`. So a per-file collision check cannot tell this run's files from older ones. The
+/// browser stages every ingest in a directory it owns. Only the native CLI therefore asks for
+/// `--force`.
 pub(super) fn ensure_ingest_output_free(out_dir: &Path, force: bool) -> Result<()> {
     if force || cfg!(target_arch = "wasm32") {
         return Ok(());
@@ -316,6 +317,16 @@ pub(super) fn ensure_ingest_output_free(out_dir: &Path, force: bool) -> Result<(
 const INGEST_DEFAULT_CHECKSUM_ALGORITHMS: [&str; 3] = ["crc32", "md5", "sha1"];
 
 impl CliApp {
+    /// The handler that unpacks `source` during ingest, or `None` for a file read in place.
+    pub(super) fn ingest_unpack_handler(&self, source: &Path) -> Option<Arc<dyn ContainerHandler>> {
+        // A `.dcp` is ZIP-shaped but is one patch, not an archive of payloads: it is described as a
+        // single patch leaf instead of being unpacked into its `PATH.xdelta` entries.
+        self.containers
+            .probe(source)
+            .filter(|handler| !handler.is_self_contained_rom(source))
+            .filter(|_| !is_dcp_patch_name(&source.to_string_lossy()))
+    }
+
     pub(super) fn run_ingest(&self, args: IngestCommand) -> AppRunOutcome {
         trace!(
             source = %args.input.display(),
@@ -535,17 +546,10 @@ impl CliApp {
             context.single_thread_execution(),
         );
 
-        // A container handler matching means the source is an archive or single-payload codec:
-        // classify its entries and extract. No handler means a bare file (cartridge ROM or loose patch) that
-        // is classified by name and checksummed in place / described directly.
-        // A `.dcp` is ZIP-shaped but is one patch, not an archive of payloads: describe it as a
-        // single patch leaf instead of descending into its `PATH.xdelta` entries.
-        let container = self
-            .containers
-            .probe(source)
-            .filter(|handler| !handler.is_self_contained_rom(source))
-            .filter(|_| !is_dcp_patch_name(&source.to_string_lossy()));
-        if let Some(handler) = container {
+        // A matching handler means the source is an archive or single-payload codec: classify its
+        // entries and extract. No handler means a bare file (cartridge ROM or loose patch) that is
+        // classified by name and checksummed in place / described directly.
+        if let Some(handler) = self.ingest_unpack_handler(source) {
             return self.ingest_container(
                 handler.as_ref(),
                 IngestRequest {

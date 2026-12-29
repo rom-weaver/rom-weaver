@@ -156,7 +156,7 @@ fn decorate_scalar(command: Command) -> Command {
         .group(input_forms())
 }
 
-/// `checksum` takes repeated `-i, --input`, or one or more `FILE`s (as a shell glob expands them).
+/// `checksum` takes repeated `-i, --input`, or `FILE`s as a shell glob expands them.
 fn decorate_checksum(command: Command) -> Command {
     let command = decorate_scalar(command).mut_arg("input", |arg| {
         arg.action(ArgAction::Append)

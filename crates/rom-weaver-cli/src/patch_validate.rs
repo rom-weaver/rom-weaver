@@ -711,8 +711,8 @@ struct PatchValidateSourceArgs<'a> {
 }
 
 /// Resolved inputs and flags for one `patch validate` run.
-/// The input validation reads, the N64 byte order it was put in, and why `--patch-header auto`
-/// stripped the header on evidence short of a checksum.
+/// The file validation reads, its N64 byte-order change, and any header-strip reason. That reason
+/// says why `--patch-header auto` stripped the header on evidence short of a checksum.
 type PreparedValidateInput = (PathBuf, Option<N64ByteOrderTransform>, Option<String>);
 
 struct PatchValidateRun {

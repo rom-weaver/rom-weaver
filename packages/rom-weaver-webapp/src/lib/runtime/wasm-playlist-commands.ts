@@ -31,6 +31,8 @@ type RuntimePlaylistInput = {
   rename?: boolean;
   renameInPlace?: boolean;
   signal?: AbortSignal;
+  /** Guest paths a disc sheet names, each mapped to the staged file it stands for. */
+  stagedPaths?: Record<string, string>;
   /** The Settings thread count; absent leaves the runner's default budget. */
   threads?: RuntimeThreadBudgetInput;
 };
@@ -77,7 +79,7 @@ const runRomWeaverPlaylist = async (input: RuntimePlaylistInput, dryRun: boolean
   const threadArg = toThreadBudget(input.threads);
   const command = createRomWeaverCommand("playlist", {
     input: input.inputs,
-    staged_paths: Object.fromEntries(input.knownPaths.map((path) => [path, path])),
+    staged_paths: { ...Object.fromEntries(input.knownPaths.map((path) => [path, path])), ...input.stagedPaths },
     ...(input.output ? { output: input.output } : {}),
     ...(input.name ? { name: input.name } : {}),
     ...(input.layout ? { layout: input.layout } : {}),

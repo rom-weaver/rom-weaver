@@ -119,7 +119,7 @@ const getSources = async (files: File[], runtime: BrowserRuntime, signal: AbortS
   return [{ source: packed as File | PublicOutput, name: packed.fileName }];
 };
 
-/** Every output created on the way is added to `outputs`, so the caller can dispose it even after a throw. */
+/** Each output joins `outputs`, so the caller can dispose it even after a throw. */
 const collectUndoInputs = async (
   files: File[],
   runtime: BrowserRuntime,
@@ -145,13 +145,14 @@ const collectUndoInputs = async (
   return collected;
 };
 
-const askForOne = async (
-  kind: PreparedUndoInput["kind"],
-  options: PreparedUndoInput[],
-  { notices }: CollectedInputs,
-  files: File[],
-  selectFile: SelectFile,
-) => {
+type InputQuestion = {
+  kind: PreparedUndoInput["kind"];
+  options: PreparedUndoInput[];
+  notices: string[];
+  files: File[];
+};
+
+const askForOne = async ({ kind, options, notices, files }: InputQuestion, selectFile: SelectFile) => {
   const warning = `Choose one ${kind === "rom" ? "patched ROM" : "PPF patch"}; the other inputs will be ignored.`;
   notices.push(warning);
   const choice = await selectFile({
@@ -181,7 +182,10 @@ const chooseUndoInputs = async (
   const chosen: ChosenInputs = {};
   for (const kind of ["rom", "patch"] as const) {
     const options = collected.candidates.filter((candidate) => candidate.kind === kind);
-    const selected = options.length > 1 ? await askForOne(kind, options, collected, files, selectFile) : options[0];
+    const selected =
+      options.length > 1
+        ? await askForOne({ kind, options, files, notices: collected.notices }, selectFile)
+        : options[0];
     if (selected) chosen[kind] = selected;
   }
   return chosen;

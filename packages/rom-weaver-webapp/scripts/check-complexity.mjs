@@ -4,11 +4,11 @@
 // Biome's `noExcessiveCognitiveComplexity` is a warning, and `lint:code:biome`
 // hides warnings. Functions already over the limit are recorded in
 // `complexity-baseline.json`, one list of scores per file. The check fails when a
-// file has more functions over the limit than recorded, or a higher score.
+// file has more functions over the limit than recorded. It also fails on a higher score.
 //
 // Biome reports a position, not a function name, so scores compare per file,
-// highest first. One function can get worse unnoticed if a higher-scoring one in
-// the same file improves by at least as much.
+// highest first. One function can get worse unnoticed. That needs a higher-scoring
+// one in its file to improve at least as much.
 //
 // Record the current scores with `npm run lint:complexity -- --update`.
 import { spawnSync } from "node:child_process";
@@ -58,7 +58,7 @@ export const compareScores = (current, baseline) => {
   return { failures, improved };
 };
 
-/** One line per file, so a change to the baseline reads as a change to that file. */
+/** One line per file, so a baseline change reads as a change to that file. */
 export const formatBaseline = (scores) => {
   const lines = Object.keys(scores)
     .sort()

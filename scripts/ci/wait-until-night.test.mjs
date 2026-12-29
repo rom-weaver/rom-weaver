@@ -44,7 +44,7 @@ test("a late run starts at once", () => {
 
 test("the wait ends at 3 AM, also on a night when the clocks change", async () => {
   assert.equal((await simulate("2027-01-06T04:07:12Z")).end, "2027-01-06T08:00");
-  // Clocks go forward at 2 AM on March 14, so 3 AM comes an hour sooner.
+  // March 14 skips 2 AM, so 3 AM comes an hour sooner.
   assert.equal((await simulate("2027-03-14T05:00:00Z")).end, "2027-03-14T07:00");
   assert.equal((await simulate("2027-11-07T05:00:00Z")).end, "2027-11-07T08:00");
 });

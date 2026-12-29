@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { RomWeaverSettingsProvider } from "../../../src/public/react/settings-context.tsx";
 import { Masthead } from "../../../src/webapp/components/shell.tsx";
 import type { WorkflowTab } from "../../../src/webapp/components/shell.tsx";
@@ -12,6 +12,9 @@ const identifyMocks = vi.hoisted(() => ({
 }));
 
 vi.mock("../../../src/lib/apply/expected-rom-lookup.ts", () => identifyMocks);
+
+// Find imports the guide index on the first search, which under load takes longer than `waitFor` allows.
+beforeAll(() => Promise.all([import("virtual:rom-weaver-docs"), import("virtual:rom-weaver-docs-search")]));
 
 afterEach(() => {
   cleanup();

@@ -42,7 +42,7 @@ import { createPublicSourcesValidator, createPublicSourceValidator } from "../sh
 import { configureBrowserAssetBaseUrl } from "./browser-asset-base.ts";
 import { waitForIdentifyDownload } from "./bounded-identify-wait.ts";
 import { stageHackLinks } from "./stage-hack-links.ts";
-import { prepareDiscEmulatorBundle } from "./emulator-disc-bundle.ts";
+import { type DiscBundleSheet, prepareDiscEmulatorBundle } from "./emulator-disc-bundle.ts";
 import { preparePbpEmulatorBundle } from "./emulator-pbp-bundle.ts";
 import { scheduleBrowserRuntimeWarmupExtraction } from "./browser-runtime-warmup.ts";
 import { createRuntimeOutputFromVfs, readRuntimeOutputRange } from "../../storage/vfs/runtime-output.ts";
@@ -163,17 +163,10 @@ const prepareEmulatorPbp = async (
 };
 
 const prepareEmulatorDisc = (
-  cue: PublicOutput,
-  tracks: readonly PublicOutput[],
+  sheet: DiscBundleSheet,
   name: string,
   options: Pick<BrowserIngestRomOptions, "onProgress" | "signal"> = {},
-) =>
-  prepareDiscEmulatorBundle(
-    cue.path,
-    tracks.map(({ path }) => path),
-    name,
-    options,
-  );
+) => prepareDiscEmulatorBundle(sheet, name, options);
 
 type BrowserProbeRomOptions = Partial<
   Pick<NonNullable<CompressionProbeInput["options"]>, "discId" | "onProgress" | "signal">

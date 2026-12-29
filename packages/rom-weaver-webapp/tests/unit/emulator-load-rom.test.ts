@@ -365,7 +365,7 @@ describe("CHD disc images", () => {
     const disc = (stored: string, size: number, sha1: string) => ({
       checksums: { sha1 },
       dispose: workflowMocks.outputDispose,
-      // As the engine reports them: a split disc's first track loses "(Track 1)" from its name, not from its file.
+      // As the engine reports them: a split disc's first track name drops "(Track 1)", its file keeps it.
       fileName: stored.replace(" (Track 1)", ""),
       path: `/work/${stored}`,
       size,
@@ -396,9 +396,80 @@ describe("CHD disc images", () => {
     expect(loaded.blob).toBe(bundle);
     // The earlier save of this file is still found under its first track file's SHA-1.
     await expect(loaded.saveIds?.()).resolves.toEqual(["1".repeat(40), discId]);
-    expect(workflowMocks.prepareEmulatorDisc).toHaveBeenCalledWith(cue, tracks, discId, expect.anything());
+    expect(workflowMocks.prepareEmulatorDisc).toHaveBeenCalledWith(
+      expect.objectContaining({ fileName: "Game.cue" }),
+      discId,
+      expect.anything(),
+    );
     // The ZIP holds copies, so every extracted file is gone.
     expect(workflowMocks.outputDispose).toHaveBeenCalledTimes(bins.length + 1);
+  });
+
+  const loadSaturn = async (cueSheet: string, paths: readonly string[]) => {
+    const output = (path: string) => ({
+      checksums: { sha1: "1".repeat(40) },
+      dispose: workflowMocks.outputDispose,
+      fileName: path.slice(path.lastIndexOf("/") + 1),
+      path,
+      romType: { platform: "Sega Saturn" },
+      size: 1,
+    });
+    workflowMocks.ingestRom.mockResolvedValueOnce({
+      outputs: paths.map(output),
+      result: { assets: [{ copiedInPlace: false }] },
+    });
+    workflowMocks.getIngestOutputBlob.mockImplementation(async () => new Blob([cueSheet]));
+    workflowMocks.prepareEmulatorDisc.mockResolvedValueOnce({ blob: new Blob(["zip"]) });
+    return loadEmulatorRom(new Blob(["zip"]), "game.zip");
+  };
+  const twoTracks = (first: string, second: string) =>
+    saturnCue([
+      [first, "MODE1/2352"],
+      [second, "AUDIO"],
+    ]);
+
+  it.each([
+    ["a Windows path", "C:\\rips\\Game (Track 1).bin", "/work/disc/Game (Track 1).bin", "Game (Track 1).bin"],
+    ["a parent folder", "..\\other\\Game (Track 1).bin", "/work/disc/Game (Track 1).bin", "Game (Track 1).bin"],
+    ["another folder", "Game (Track 1).bin", "/work/tracks/Game (Track 1).bin", "Game (Track 1).bin"],
+    ["its own subfolder", "data\\Game (Track 1).bin", "/work/disc/data/Game (Track 1).bin", "data/Game (Track 1).bin"],
+  ])("renames the cue reference when it names %s", async (_label, reference, stored, sheetName) => {
+    await loadSaturn(twoTracks(reference, "game (track 2).BIN"), [
+      stored,
+      "/work/disc/Game (Track 2).bin",
+      "/work/disc/Game.cue",
+    ]);
+
+    const [sheet] = workflowMocks.prepareEmulatorDisc.mock.calls[0] ?? [];
+    expect(sheet.trackPaths).toEqual({
+      [sheetName]: stored,
+      "Game (Track 2).bin": "/work/disc/Game (Track 2).bin",
+    });
+    expect(sheet.text).toContain(`FILE "${sheetName}" BINARY\n`);
+    expect(sheet.text).toContain('FILE "Game (Track 2).bin" BINARY\n');
+  });
+
+  it("takes the tracks beside the sheet when another folder holds the same names", async () => {
+    await loadSaturn(twoTracks("1.bin", "2.bin"), [
+      "/work/a/1.bin",
+      "/work/a/2.bin",
+      "/work/a/Game.cue",
+      "/work/b/1.bin",
+      "/work/b/2.bin",
+    ]);
+
+    const [sheet] = workflowMocks.prepareEmulatorDisc.mock.calls[0] ?? [];
+    expect(sheet.trackPaths).toEqual({ "1.bin": "/work/a/1.bin", "2.bin": "/work/a/2.bin" });
+  });
+
+  it.each([
+    ["several files share a base name", "C:\\x\\1.bin", "2.bin", ["/work/a/1.bin", "/work/b/1.bin"]],
+    ["two references share one file", "C:\\x\\1.bin", "C:\\y\\1.bin", ["/work/a/1.bin"]],
+    ["two tracks would share a name", "../a/1.bin", "../b/1.bin", ["/work/a/1.bin", "/work/b/1.bin"]],
+  ])("plays the data BIN when %s", async (_label, first, second, bins) => {
+    await loadSaturn(twoTracks(first, second), [...bins, "/work/disc/2.bin", "/work/disc/Game.cue"]);
+
+    expect(workflowMocks.prepareEmulatorDisc).not.toHaveBeenCalled();
   });
 
   it("reads the game code of a two-track disc from its data track before packing it", async () => {
@@ -463,7 +534,11 @@ describe("CHD disc images", () => {
       fileName: "game.zip",
       platform: "Sony PlayStation",
     });
-    expect(workflowMocks.prepareEmulatorDisc).toHaveBeenCalledWith(cue, tracks, discId, expect.anything());
+    expect(workflowMocks.prepareEmulatorDisc).toHaveBeenCalledWith(
+      expect.objectContaining({ fileName: "Game.cue" }),
+      discId,
+      expect.anything(),
+    );
   });
 
   it("extracts a CHD the probe could not name a platform for", async () => {

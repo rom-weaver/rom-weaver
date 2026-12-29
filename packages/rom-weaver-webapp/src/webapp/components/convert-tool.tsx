@@ -48,6 +48,12 @@ const ConvertTool = ({ entry = "files", onSessionChange, onUseFilesInCreate, pag
     show(entry);
   }, [entry, show]);
 
+  // A page drop that names its converter shows that one.
+  const requestedMode = pageDrop?.convertMode;
+  useEffect(() => {
+    if (pageDrop?.convertMode) show(pageDrop.convertMode);
+  }, [pageDrop, show]);
+
   useEffect(() => onSessionChange?.(filesActive || savesActive), [filesActive, onSessionChange, savesActive]);
 
   /** Takes files that only the other converter reads. Reports whether it took them. */
@@ -69,7 +75,7 @@ const ConvertTool = ({ entry = "files", onSessionChange, onUseFilesInCreate, pag
       return { files: handoff.files, id: handoff.id, onConsumed: () => setHandoff({ ...handoff, consumed: true }) };
     }
     // The page can still hold the drop that was just handed over.
-    if (target !== mode || pageDrop?.files === handoff?.files) return null;
+    if (target !== (requestedMode ?? mode) || pageDrop?.files === handoff?.files) return null;
     return pageDrop;
   };
 

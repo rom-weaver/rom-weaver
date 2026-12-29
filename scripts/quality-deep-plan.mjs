@@ -17,8 +17,8 @@ export const ROTATION_WEEKS = 11;
 const ROTATING_SHARD_COUNTS = { wide: 480, webapp: 64 };
 const WEEK_MS = DAYS * DAY_MS;
 
-// A scheduled run takes every seventh shard and the next day moves on, so each day mixes
-// cheap and slow crates and seven days run them all.
+// A scheduled run takes every seventh shard, starting one shard later each day.
+// Each day mixes cheap and slow crates, and seven days run them all.
 const today = (shards, now) => shards.filter((_, index) => index % DAYS === Math.floor(now / DAY_MS) % DAYS);
 
 function formatShard(index, count, defaultCount = DEFAULT_SHARD_COUNT) {
@@ -76,7 +76,7 @@ export function planDeepMutation({ eventName = "", mutationShard = "", now = Dat
 /**
  * Shards of a rotating lane for `selection`: a week number from 0, or `current`.
  * `daily` keeps only the part of that week that falls on the day of `now`.
- * `sample` keeps that many of them, spread out so a short run still reaches every crate.
+ * `sample` keeps that many, spread out so a short run still reaches every crate.
  */
 export function planRotation(lane, { selection = "current", sample = "", daily = false, now = Date.now() } = {}) {
   const count = ROTATING_SHARD_COUNTS[lane];
