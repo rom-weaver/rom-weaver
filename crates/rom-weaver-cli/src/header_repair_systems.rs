@@ -438,6 +438,18 @@ impl CliApp {
         let old_crc1 = Self::read_n64_word_normalized(file, 0x10, order)?;
         let old_crc2 = Self::read_n64_word_normalized(file, 0x14, order)?;
 
+        let (new_crc1, new_crc2) = Self::n64_6102_checksums(file, order)?;
+        Self::write_n64_word_original_order(file, 0x10, new_crc1, order)?;
+        Self::write_n64_word_original_order(file, 0x14, new_crc2, order)?;
+
+        if old_crc1 == new_crc1 && old_crc2 == new_crc2 {
+            Ok(HeaderRepairStatus::MatchedNoChange)
+        } else {
+            Ok(HeaderRepairStatus::Repaired)
+        }
+    }
+
+    fn n64_6102_checksums(file: &mut File, order: N64ByteOrder) -> Result<(u32, u32)> {
         let seed = 0xF8CA4DDCu32;
         let mut t1 = seed;
         let mut t2 = seed;
@@ -466,16 +478,7 @@ impl CliApp {
             t1 = t1.wrapping_add(t5 ^ d);
         }
 
-        let new_crc1 = t6 ^ t4 ^ t3;
-        let new_crc2 = t5 ^ t2 ^ t1;
-        Self::write_n64_word_original_order(file, 0x10, new_crc1, order)?;
-        Self::write_n64_word_original_order(file, 0x14, new_crc2, order)?;
-
-        if old_crc1 == new_crc1 && old_crc2 == new_crc2 {
-            Ok(HeaderRepairStatus::MatchedNoChange)
-        } else {
-            Ok(HeaderRepairStatus::Repaired)
-        }
+        Ok((t6 ^ t4 ^ t3, t5 ^ t2 ^ t1))
     }
 
     pub(super) fn repair_atari_7800_header_file(

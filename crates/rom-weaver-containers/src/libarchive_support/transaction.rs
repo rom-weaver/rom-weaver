@@ -5,7 +5,12 @@ use std::{
     fs::{self, DirBuilder, File, OpenOptions},
     io::Write,
     path::{Path, PathBuf},
-    sync::atomic::{AtomicU64, Ordering},
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        mpsc::{self, RecvTimeoutError},
+    },
+    thread,
+    time::Duration,
 };
 
 #[cfg(target_family = "wasm")]
@@ -24,6 +29,10 @@ use tracing::trace;
 use super::LibarchiveExtractTask;
 #[cfg(target_family = "wasm")]
 use crate::constants::LIBARCHIVE_EXTRACT_IO_BUFFER_BYTES;
+
+/// Time between two looks at a staging removal. It must stay well under the time a forced exit
+/// waits without progress.
+const STAGING_REMOVAL_POLL_INTERVAL: Duration = Duration::from_millis(100);
 
 #[cfg(windows)]
 fn extract_path_metadata_is_link(metadata: &fs::Metadata) -> bool {
@@ -669,6 +678,7 @@ impl<'a> LibarchiveExtractTransaction<'a> {
         for task in tasks.iter().filter(|task| !task.is_dir) {
             cancel.check()?;
             self.commit_file(task)?;
+            report_output_creation_progress();
         }
         Ok(())
     }
@@ -680,20 +690,17 @@ impl<'a> LibarchiveExtractTransaction<'a> {
         }
         self.staging_removed = true;
         if !self.preserve_staging {
-            remove_files_reporting_progress(&self.staged_outputs_dir);
-            remove_files_reporting_progress(&self.backup_dir);
-        }
-        if !self.preserve_staging
-            && let Err(error) = fs::remove_dir_all(&self.staging_dir)
-        {
-            trace!(
-                format = self.format_name,
-                staging_dir = %self.staging_dir.display(),
-                %error,
-                "archive extract staging removal failed"
-            );
-        }
-        if !self.preserve_staging {
+            if let Err(error) = remove_dir_all_reporting_progress(
+                &self.staging_dir,
+                [&self.staged_outputs_dir, &self.backup_dir],
+            ) {
+                trace!(
+                    format = self.format_name,
+                    staging_dir = %self.staging_dir.display(),
+                    %error,
+                    "archive extract staging removal failed"
+                );
+            }
             unregister_originals_dir(&self.backup_dir);
         }
         unregister_live_temp_dir(&self.staged_outputs_dir);
@@ -702,20 +709,38 @@ impl<'a> LibarchiveExtractTransaction<'a> {
     }
 }
 
-/// Removes the files of a flat staging directory one at a time, so a forced exit can see that the
-/// removal of a large one is still going. What fails here, `remove_dir_all` retries and reports.
-/// The browser has no forced exit.
-fn remove_files_reporting_progress(dir: &Path) {
+/// Removes `dir` with `remove_dir_all`, which never deletes through a link, and reports progress
+/// while `flat_dirs` lose entries, so a forced exit waits for a large removal.
+fn remove_dir_all_reporting_progress(dir: &Path, flat_dirs: [&Path; 2]) -> std::io::Result<()> {
+    // The browser has no forced exit.
     if cfg!(target_family = "wasm") {
-        return;
+        return fs::remove_dir_all(dir);
     }
-    let Ok(entries) = fs::read_dir(dir) else {
-        return;
-    };
-    for entry in entries.flatten() {
-        let _ = fs::remove_file(entry.path());
-        report_output_creation_progress();
-    }
+    let (removal_running, removal_done) = mpsc::channel::<()>();
+    thread::scope(|scope| {
+        let watcher = thread::Builder::new().spawn_scoped(scope, move || {
+            let mut previous = usize::MAX;
+            while removal_done.recv_timeout(STAGING_REMOVAL_POLL_INTERVAL)
+                == Err(RecvTimeoutError::Timeout)
+            {
+                let remaining = flat_dirs
+                    .iter()
+                    .filter_map(|flat_dir| fs::read_dir(flat_dir).ok())
+                    .map(Iterator::count)
+                    .sum();
+                if remaining < previous {
+                    report_output_creation_progress();
+                }
+                previous = remaining;
+            }
+        });
+        if let Err(error) = watcher {
+            trace!(%error, "archive extract staging removal progress is not reported");
+        }
+        let removal = fs::remove_dir_all(dir);
+        drop(removal_running);
+        removal
+    })
 }
 
 impl Drop for LibarchiveExtractTransaction<'_> {

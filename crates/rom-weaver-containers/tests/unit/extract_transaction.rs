@@ -208,6 +208,23 @@ fn an_original_keeps_its_name_until_its_replacement_is_installed() {
     assert_eq!(fs::read(&original).expect("read restored"), b"old");
 }
 
+#[cfg(unix)]
+#[test]
+fn staging_removal_never_deletes_through_a_link() {
+    let root = temp_dir();
+    let outside = temp_dir();
+    fs::write(outside.join("keep.bin"), b"keep").expect("outside file");
+    let transaction =
+        LibarchiveExtractTransaction::new(&root, false, "zip").expect("start transaction");
+    fs::remove_dir(&transaction.staged_outputs_dir).expect("remove staging new");
+    std::os::unix::fs::symlink(&*outside, &transaction.staged_outputs_dir).expect("link");
+
+    drop(transaction);
+
+    assert_eq!(tree(&outside), ["keep.bin"]);
+    assert_eq!(tree(&root), Vec::<String>::new());
+}
+
 /// The cleanup a forced second Ctrl-C runs right before the process ends. It closes the
 /// process-wide registry, so each case runs in its own process.
 mod forced_exit {

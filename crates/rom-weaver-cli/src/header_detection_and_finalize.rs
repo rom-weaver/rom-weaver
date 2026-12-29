@@ -150,26 +150,7 @@ impl CliApp {
         if repair_checksum {
             let repair_outcome =
                 Self::repair_checksum_file_in_place(final_output, repair_hint_path)?;
-            let repair_warning = if let Some(cic) = repair_outcome.unsupported_n64_cic {
-                Some(format!(
-                    "N64 CIC-{} checksum is not supported; output left unchanged",
-                    cic.label()
-                ))
-            } else if repair_outcome.repaired_profiles.is_empty() {
-                if repair_outcome.matched_without_changes.is_empty() {
-                    Some(
-                        "no supported header repair profile matched; output left unchanged"
-                            .to_string(),
-                    )
-                } else {
-                    Some(format!(
-                        "header repair matched profile(s) {} but no writable changes were required",
-                        repair_outcome.matched_without_changes.join(", ")
-                    ))
-                }
-            } else {
-                None
-            };
+            let repair_warning = Self::header_repair_warning(&repair_outcome);
             return Ok(PatchApplyFinalizeResult {
                 repaired_profiles: repair_outcome.repaired_profiles,
                 repair_warning,
@@ -180,6 +161,27 @@ impl CliApp {
             repaired_profiles: Vec::new(),
             repair_warning: None,
         })
+    }
+
+    fn header_repair_warning(outcome: &HeaderRepairOutcome) -> Option<String> {
+        if let Some(cic) = outcome.unsupported_n64_cic {
+            return Some(format!(
+                "N64 CIC-{} checksum is not supported; output left unchanged",
+                cic.label()
+            ));
+        }
+        if !outcome.repaired_profiles.is_empty() {
+            return None;
+        }
+        if outcome.matched_without_changes.is_empty() {
+            return Some(
+                "no supported header repair profile matched; output left unchanged".to_string(),
+            );
+        }
+        Some(format!(
+            "header repair matched profile(s) {} but no writable changes were required",
+            outcome.matched_without_changes.join(", ")
+        ))
     }
 
     pub(super) fn copy_skipping_prefix(

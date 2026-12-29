@@ -57,19 +57,11 @@ impl CliApp {
         let prefix = read_vec_at(file, 0, file_len.min(SYSTEM_PROBE_BYTES))?;
         let is_one_of =
             |list: &[&str]| extension.is_some_and(|extension| list.contains(&extension));
-        let has_smd_id = rom_weaver_checksum::rom_headers::header_declares_smd_interleave(&prefix);
-        let has_ngp_licence = prefix.starts_with(b" LICENSED BY SNK");
         let is_disc = rom_weaver_checksum::detect_rom_identity(&prefix, file_len as u64, None)
             .disc_format
             .is_some();
-        let is_other_system = is_one_of(OTHER_SYSTEM_EXTENSIONS)
-            || OTHER_SYSTEM_SIGNATURES
-                .iter()
-                .any(|header| header.signature_matches(&prefix))
-            || header_has_gba_boot_signature(&prefix)
-            || has_smd_id
-            || has_ngp_licence
-            || is_disc;
+        let is_other_system =
+            is_one_of(OTHER_SYSTEM_EXTENSIONS) || Self::has_other_system_marker(&prefix) || is_disc;
         let is_msx =
             is_one_of(&["msx", "mx1", "mx2"]) || (is_one_of(&["rom"]) && prefix.starts_with(b"AB"));
         debug!(
@@ -82,6 +74,16 @@ impl CliApp {
             msx: !is_other_system && !is_one_of(SNES_EXTENSIONS),
             mega_drive: !is_disc,
         })
+    }
+
+    /// Whether the first bytes carry another system's signature, ID or licence text.
+    fn has_other_system_marker(prefix: &[u8]) -> bool {
+        let has_signature = OTHER_SYSTEM_SIGNATURES
+            .iter()
+            .any(|header| header.signature_matches(prefix));
+        let has_smd_id = rom_weaver_checksum::rom_headers::header_declares_smd_interleave(prefix);
+        let has_ngp_licence = prefix.starts_with(b" LICENSED BY SNK");
+        has_signature || header_has_gba_boot_signature(prefix) || has_smd_id || has_ngp_licence
     }
 
     /// Report which platforms' internal checksums a ROM already satisfies,

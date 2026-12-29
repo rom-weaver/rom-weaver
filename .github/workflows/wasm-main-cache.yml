@@ -15,8 +15,12 @@ on:
       - .cargo/**
       - .config/mise.toml
       - crates/**
-      # The basis leaves test folders out, so a push of only those MUST NOT restart a running build.
-      - "!crates/*/tests/**"
+      # The basis leaves these out, so a push of only those MUST NOT restart a running build.
+      - "!crates/**/test/**"
+      - "!crates/**/tests/**"
+      - "!crates/**/examples/**"
+      - "!crates/**/benches/**"
+      - "!crates/**/src/**/test*.rs"
       - scripts/wasm/**
       - .github/actions/setup-build-env/**
       - .github/actions/wasm-build/**

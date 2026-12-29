@@ -304,6 +304,20 @@ const countTests = (output, outcome) =>
 export const didRetryPass = (initialOutput, { code, output }) =>
   code === 0 && countTests(output, "passed") >= Math.max(1, countTests(initialOutput, "failed"));
 
+// Retry only the failed tests when they can be named, and the whole file otherwise.
+const retryFile = async (file, initialOutput, vitestArgs, runFile) => {
+  const narrowed = narrowedRetryArgs(initialOutput, vitestArgs);
+  if (narrowed) {
+    // A narrowed pass is real evidence; a narrowed failure falls through to
+    // the whole file, so a test that needs its neighbours is never lost.
+    const result = await runFile(file, [...vitestArgs, ...narrowed]);
+    const passed = didRetryPass(initialOutput, result);
+    process.stdout.write(`  ${passed ? "PASS" : "FAIL"} (failed tests only)  ${path.basename(file)}\n`);
+    if (passed) return result;
+  }
+  return runFile(file, vitestArgs);
+};
+
 export const main = async () => {
   const { listOnly, shard, rest } = extractRunnerFlags(process.argv.slice(2));
   const { files: requestedFiles, vitestArgs } = partitionRunnerArgs(rest);
@@ -375,17 +389,7 @@ export const main = async () => {
       process.stdout.write(results.get(file).output.trimEnd());
       process.stdout.write("\n");
       const name = path.basename(file);
-      let result;
-      const narrowed = narrowedRetryArgs(results.get(file).output, vitestArgs);
-      if (narrowed) {
-        // A narrowed pass is real evidence; a narrowed failure falls through to
-        // the whole file, so a test that needs its neighbours is never lost.
-        result = await runFile(file, [...vitestArgs, ...narrowed]);
-        process.stdout.write(
-          `  ${didRetryPass(results.get(file).output, result) ? "PASS" : "FAIL"} (failed tests only)  ${name}\n`,
-        );
-      }
-      if (!(result && didRetryPass(results.get(file).output, result))) result = await runFile(file, vitestArgs);
+      const result = await retryFile(file, results.get(file).output, vitestArgs, runFile);
       results.set(file, result);
       const status = result.code === 0 ? "PASS (recovered)" : "FAIL";
       process.stdout.write(`  ${status}  ${name}  -  ${summarizeOutput(result.output)}\n`);

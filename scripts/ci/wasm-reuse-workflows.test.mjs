@@ -8,6 +8,7 @@ import test from "node:test";
 import { runInNewContext } from "node:vm";
 
 import { makeTempDir } from "../test-temp-dirs.mjs";
+import { STANDALONE_RUST_GLOBS } from "../wasm/wasm-compiler-inputs.mjs";
 import { isReleasePullRequest, RELEASE_PR_BRANCH_PREFIX } from "./release-pr.mjs";
 
 const require = createRequire(import.meta.url);
@@ -392,4 +393,12 @@ test("jobs that read the release pull request flag get it from the classifier", 
   for (const name of ["wasm", "cli-platforms", "cli-release-attest"]) {
     assert.ok([ci.jobs[name].needs].flat().includes("changes"), `${name} needs changes`);
   }
+});
+
+test("main's WASM cache build ignores the sources its cache key ignores", () => {
+  const excluded = mainCache.on.push.paths.filter((path) => path.startsWith("!"));
+  assert.deepEqual(
+    excluded,
+    STANDALONE_RUST_GLOBS.map((glob) => `!${glob}`),
+  );
 });
