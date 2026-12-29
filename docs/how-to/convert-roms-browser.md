@@ -46,7 +46,7 @@ ZIP and 7z accept arbitrary file sets. CHD accepts CD, GD-ROM, and DVD disc imag
 3. Open **Options** to change the codec or compression level.
 4. Select **Compress**. The output downloads when it is ready. For another copy, select **Download again**.
 
-ZIP and 7z output rewrite a multi-track CUE or GDI disc to one BIN and a CUE. To get one BIN per track, turn on **Split BIN by track** in **Options**; a GDI then stays a GDI. CHD and PBP read the disc as it is and have no split switch. A PBP keeps the added disc order for multi-disc games.
+ZIP and 7z output merge a multi-track CUE or GDI disc into one BIN and a CUE. For one BIN per track, turn on **Split BIN by track** in **Options**. See [merge or split BIN/CUE disc images](merge-bin-cue-browser.md). CHD and PBP read the disc as it is and have no split switch. A PBP keeps the added disc order for multi-disc games.
 
 <figure class="docs-screenshot">
   <picture>

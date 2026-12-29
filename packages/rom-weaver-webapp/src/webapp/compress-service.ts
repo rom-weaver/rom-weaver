@@ -795,7 +795,7 @@ const compressFiles = async (
       entries: files.map((file) => ({ file, filename: file.name })),
       options,
       outputName: `${baseName}.${compression}`,
-      // Two discs from one archive can share file names, which only their folders in a ZIP tell apart.
+      // Two discs from one archive can share file names. Only their ZIP folders tell them apart.
       overrides: { preservePaths: true },
       runtime,
     });

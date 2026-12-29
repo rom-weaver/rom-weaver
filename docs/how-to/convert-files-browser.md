@@ -35,7 +35,7 @@ For split Wii Backup File System (WBFS) discs on FAT32, add the `.wbfs` file. In
 
 To change a patch's format, such as IPS to BPS, choose **Open in Create** and [convert the patch](convert-patch-format-browser.md) with its original ROM. Convert itself only packs a patch into ZIP or 7z.
 
-A multi-track disc written as BIN/CUE, ZIP, or 7z has a **Split BIN by track** switch in **Options**. Leave it off for one BIN, or turn it on for one BIN per track. CHD output has no switch.
+For multi-track BIN/CUE, ZIP, or 7z output, **Options** has a **Split BIN by track** switch. See [merge or split BIN/CUE disc images](merge-bin-cue-browser.md).
 
 Convert does not chain steps. To convert CHD to RVZ, extract the ISO first. Then convert the ISO to RVZ.
 

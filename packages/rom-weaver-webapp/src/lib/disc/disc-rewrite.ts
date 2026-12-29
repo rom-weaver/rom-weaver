@@ -11,8 +11,9 @@ type DiscRewrite = Pick<CompressionWorkflowOptions, "onProgress" | "signal"> & {
 };
 
 /**
- * The outputs in the chosen layout. `created` are the new ones, which the caller MUST dispose with its own.
- * `warnings` name the discs kept as stored.
+/**
+ * The outputs in the chosen layout. The caller MUST dispose `created` with its own outputs; `warnings` name the discs
+ * kept as stored.
  */
 type DiscLayoutResult = { created: PublicOutput[]; outputs: PublicOutput[]; warnings: string[] };
 
@@ -114,14 +115,15 @@ const readOutputFiles = (outputs: PublicOutput[]): Promise<File[]> =>
   Promise.all(outputs.map(async (output) => new File([await readOutputFile(output)], outputPath(output))));
 
 /**
- * `files` with their one disc saved under `name`, as `renameDisc` names it. They stay as they are with no disc,
- * with several, or when the disc cannot take the name.
+/**
+ * `files` with their one disc saved under `name`, as `renameDisc` names it. They stay unchanged with no disc, several
+ * discs, or a name the disc cannot take.
  */
 const nameDiscFiles = async (files: File[], name: string): Promise<File[]> => {
   const { discs } = await readDiscSets(files);
   const [disc] = discs;
   if (!disc || discs.length > 1) return files;
-  // A disc in neither layout was kept as stored, so its BINs have no new names to take.
+  // A disc in neither layout stays as stored. Its BINs have no new names.
   const isLaidOut = disc.referenced.length === 1 || disc.referenced.length === disc.tracks.length;
   const renamed = isLaidOut ? renameDisc(disc, name) : undefined;
   if (!renamed) return files;
@@ -142,8 +144,8 @@ const nameDiscFiles = async (files: File[], name: string): Promise<File[]> => {
 };
 
 /**
- * The staged files with every complete disc rewritten to the chosen layout. `warnings` name the discs kept
- * as stored. Callers MUST `dispose` once they are done with `files`.
+ * The staged files with every complete disc rewritten to the chosen layout. Callers MUST `dispose` once done
+ * with `files`; `warnings` name the discs kept as stored.
  */
 const layOutDiscFiles = async (
   files: File[],

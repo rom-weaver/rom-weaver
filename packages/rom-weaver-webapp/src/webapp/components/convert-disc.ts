@@ -19,14 +19,14 @@ type ConvertDiscOptions = {
   validated: ValidatedCompressInput | null;
 };
 
-/** Whether listing the container shows a disc sheet, so it has to be unpacked before it can be shown. */
+/** Whether the container lists a disc sheet. Such a container is unpacked before it is shown. */
 const holdsDisc = async (file: File): Promise<boolean> => {
   const probe = (await loadBrowserRuntime()).compression.probe;
   const listed = await probe?.({ source: file }).catch(() => undefined);
   return !!listed?.entries.some((entry) => isDiscSheetName(entry.filename));
 };
 
-/** The discs the staged files hold: loose sheets, or a container that is unpacked as soon as it is staged. */
+/** The discs the staged files hold: loose sheets, or a container unpacked when staged. */
 const useConvertDisc = ({ extraction, files, validated }: ConvertDiscOptions) => {
   const { busy, discs: extractedDiscs, extract, outputs } = extraction;
   const looseDiscs = useFormDiscs(files);

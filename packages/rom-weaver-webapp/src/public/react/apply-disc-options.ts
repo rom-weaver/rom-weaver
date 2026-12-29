@@ -4,8 +4,9 @@ import type { RomInputGroup } from "./apply-rom-input-rows.tsx";
 import type { RomInputRowState } from "./patcher-ui-state.ts";
 
 /**
- * The disc behind one Apply ROM card, read from the sheet text staging kept and the track rows' sizes. A card
- * with a CUE and a GDI gives one disc for each, GDI first, as the run reads them.
+/**
+ * The disc behind one Apply ROM card, read from staged sheet text and track row sizes. A card with a CUE and a GDI
+ * gives two discs, GDI first, as the run reads them.
  */
 const readApplyCardDiscs = (rows: RomInputRowState[]): Disc[] => {
   const tracks = rows

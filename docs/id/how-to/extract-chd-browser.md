@@ -20,7 +20,7 @@ Antarmuka aplikasi belum tersedia dalam bahasa Indonesia, jadi nama tombol di ba
 1. Buka [Extract](https://rom-weaver.com/extract-files).
 2. Tambahkan satu berkas `.chd` ke bagian **Archive**. Anda juga dapat memilihnya dengan **Choose a CHD or RVZ file** di halaman ini, atau meletakkannya di sini untuk membukanya di Extract.
 3. Tunggu hingga hasil ekstraksi muncul di bagian **Files**. CD atau GD-ROM menghasilkan satu berkas BIN dan satu CUE.
-4. Untuk menyimpan setiap trek secara terpisah, buka **Options** di **Files**, lalu aktifkan **Split BIN by track**. GD-ROM kemudian menghasilkan GDI beserta berkas trek.
+4. Untuk satu BIN per trek, buka **Options** di **Files**, lalu aktifkan **Split BIN by track**. GD-ROM kemudian menghasilkan GDI beserta berkas trek.
 
 Untuk membatalkan ekstraksi, gunakan bilah kemajuan. Pilih **Extract again** untuk memulai kembali.
 

@@ -17,7 +17,7 @@ Entpacke eine CHD-Datei mit diesem CHD-zu-ISO-Konverter direkt im Browser, ohne 
 1. Öffne [Extrahieren](https://rom-weaver.com/extract-files).
 2. Füge eine `.chd`-Datei unter **Archiv** hinzu, wähle sie mit **CHD- oder RVZ-Datei wählen** auf dieser Seite oder lege sie hier ab, um Extrahieren damit zu öffnen.
 3. Warte, bis die extrahierten Dateien unter **Dateien** erscheinen. Eine CD oder GD-ROM ergibt eine BIN-Datei und eine CUE-Datei.
-4. Für eine BIN-Datei pro Track öffne **Optionen** unter **Dateien** und schalte **BIN nach Track aufteilen** ein. Eine GD-ROM ergibt dann eine GDI-Datei mit Track-Dateien.
+4. Für eine BIN-Datei pro Track öffne **Optionen** unter **Dateien**. Schalte **BIN nach Track aufteilen** ein. Eine GD-ROM ergibt dann eine GDI-Datei mit Track-Dateien.
 
 Extrahieren akzeptiert jeweils nur ein Archiv oder ein Disc-Image. Brich über die Fortschrittsleiste ab; mit **Erneut extrahieren** startest du neu.
 

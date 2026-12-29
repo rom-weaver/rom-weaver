@@ -11,7 +11,7 @@ type DiscOrigin = { fileName: string; kind: "archive" | "chd" | "pbp" };
 /** What a disc needs to know about a sheet or track file. A `File` is one. */
 type DiscFile = { name: string; size: number };
 
-/** One disc as its CUE or GDI sheet describes it, with the track files that were supplied for it. */
+/** One disc as its sheet describes it, with its supplied track files. */
 type Disc<F extends DiscFile = DiscFile> = {
   dreamcast: boolean;
   files: F[];
@@ -41,7 +41,7 @@ type DiscWarning = "dreamcastMerge" | "noIndex00";
 type DiscPlan = {
   /** Whether the BIN files have to be rewritten. */
   changed: boolean;
-  /** Files kept as they are appear as the disc's own objects, so a file two discs name is one entry. */
+  /** Kept files appear as the disc's own objects. A file that two discs name is one entry. */
   outputs: { name: string; size: number | null }[];
   warnings: DiscWarning[];
 };
@@ -127,9 +127,10 @@ const readGdiTracks = (text: string) => {
 };
 
 /**
- * The bytes the CUE and GDI writers give each track (`disc_extract.rs`). A GDI track runs from its offset to the
- * end of its file. A CUE track runs to the next track when that one is on the same file. The disc's last track
- * takes the rest of a file it shares with the track before it. Any other track is its whole file.
+/**
+ * Each track's bytes, as `disc_extract.rs` writes them: a GDI track runs from its offset to its file's end, and a CUE
+ * track to the next track in its file. A last track takes the rest of a file it shares; any other track is its whole
+ * file.
  */
 const measureTracks = (tracks: SheetTrack[], files: Map<string, DiscFile>, sheetKind: Disc["sheetKind"]) => {
   // Where the previous track ended, even in another file, as the writer counts it.
@@ -190,7 +191,7 @@ const describeDisc = <F extends DiscFile>(sheet: F, text: string, supplied: F[])
   };
 };
 
-/** Tell each disc what the rest of its set holds: the other discs, and files that belong to none. */
+/** Tell each disc what its set holds: the other discs, and files no disc owns. */
 const relateDiscs = <F extends DiscFile>(discs: Disc<F>[], others: DiscFile[] = []): Disc<F>[] => {
   const ownNames = (disc: Disc<F>) => [disc.sheet.name, ...disc.referenced].map(baseName);
   const setNames = [...discs.flatMap(ownNames), ...others.map((file) => baseName(file.name))];
@@ -239,7 +240,7 @@ const nameRewrite = (disc: Disc, split: boolean): DiscPlan["outputs"] => {
 };
 
 /**
- * What the run does with one disc. A rewrite that would write a shared file twice, or take another file's name,
+ * A rewrite that would write a shared file twice, or take another file's name,
  * leaves the disc as it is. `alwaysWritten` is for a run that writes one disc anew, apart from the rest of the set.
  */
 const planDiscLayout = (disc: Disc, split: boolean, alwaysWritten = false): DiscPlan => {
@@ -259,9 +260,10 @@ const planDiscLayout = (disc: Disc, split: boolean, alwaysWritten = false): Disc
 };
 
 /**
- * `disc` saved under `name`: `name.cue`, then `name.bin` or `name (Track N).bin`. A GDI takes `name.gdi` and keeps
- * its track names, which some Dreamcast loaders require. A set in neither layout keeps its BIN names too, which a
- * rewrite replaces. Undefined when a track is missing or another file has a new name.
+/**
+ * `disc` saved under `name`: `name.cue` with `name.bin` or `name (Track N).bin`; a set in neither layout keeps its BIN
+ * names, which a rewrite replaces. A GDI takes `name.gdi` and keeps its track names for Dreamcast loaders that require
+ * them; undefined when a track is missing or a new name is taken.
  */
 const renameDisc = <F extends DiscFile>(disc: Disc<F>, name: string): Disc | undefined => {
   if (disc.missing.length) return undefined;

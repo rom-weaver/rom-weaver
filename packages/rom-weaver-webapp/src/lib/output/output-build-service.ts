@@ -771,8 +771,9 @@ const readArchiveEntryFile = async ({ entry }: ArchiveOutputEntry, runtime: Work
 };
 
 /**
- * The entries of a disc group in the BIN layout `output.splitBin` asks for. Unset keeps the input's
- * layout. Callers MUST `dispose` once the entries are written.
+/**
+ * The entries of a disc group in the BIN layout `output.splitBin` asks for; unset keeps the input's layout. Callers
+ * MUST `dispose` once the entries are written.
  */
 const layOutDiscEntries = async ({
   discName,

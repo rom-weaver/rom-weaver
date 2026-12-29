@@ -824,8 +824,8 @@ impl PbpContainerHandler {
             .collect()
     }
 
-    /// Extract each planned disc as one BIN into a temporary folder, then split it by track
-    /// with the CUE sheet writer.
+    /// Extract each planned disc as one BIN into a temporary folder. Then split it by track with
+    /// the CUE sheet writer.
     fn extract_split(
         &self,
         request: &ContainerExtractRequest,

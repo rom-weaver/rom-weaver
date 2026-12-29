@@ -116,7 +116,7 @@ const SplitBinReadout = ({ split }: { split: boolean }) => {
   );
 };
 
-/** What the run writes for all the discs, with a file that two of them keep listed once. */
+/** What the run writes for all discs. A file two discs keep is listed once. */
 // Two sheets can name one file, which is written once.
 const listOutputs = (plans: DiscPlan[]): DiscPlan["outputs"] => [
   ...new Map(plans.flatMap((plan) => plan.outputs).map((output) => [output.name, output])).values(),
@@ -125,7 +125,7 @@ const listOutputs = (plans: DiscPlan[]): DiscPlan["outputs"] => [
 const countOutputBins = (plans: DiscPlan[]): number =>
   listOutputs(plans).filter((output) => !isDiscSheetName(output.name)).length;
 
-/** "3 BINs in, 1 BIN out." A CHD or PBP source is named by its format instead of a BIN count. */
+/** "3 BINs in, 1 BIN out." A CHD or PBP source shows its format instead of a BIN count. */
 const describeFlow = (localizer: Localizer, plans: { disc: Disc; plan: DiscPlan }[], origin?: DiscOrigin): string => {
   const outputBins = countOutputBins(plans.map(({ plan }) => plan));
   const supplied = new Set(plans.flatMap(({ disc }) => disc.files));
@@ -250,7 +250,7 @@ type DiscOptionsRequest = {
   unknownSizes?: boolean;
 };
 
-/** The disc parts of the output step: the switch, its header chip, and the files the run writes. */
+/** The output step's disc parts: the switch, its header chip, and the files written. */
 type DiscOptions = { field: ReactNode; readout: ReactNode; rows: YoullGetRow[] };
 
 const getBlocked = ({ binWithoutCue, discs }: DiscOptionsRequest) => {
