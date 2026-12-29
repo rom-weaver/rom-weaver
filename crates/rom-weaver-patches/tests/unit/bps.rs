@@ -3368,3 +3368,28 @@ fn target_copies_report_progress_once_per_copy_chunk() {
         assert_eq!(percents, expected, "case {index}");
     }
 }
+
+#[test]
+fn streaming_source_copy_longer_than_the_buffer_copies_only_the_remainder_last() {
+    let temp = TestDir::new();
+    let output_path = temp.child("long-copy.bin");
+    let context = test_context_with_threads(&temp, 1);
+    let length = super::APPLY_STREAM_BUFFER_SIZE + 10;
+    let source_bytes: Vec<u8> = (0..length).map(|index| (index % 251) as u8).collect();
+    let patch = parsed_patch(
+        length as u64,
+        length as u64,
+        vec![BpsAction::SourceCopy {
+            length: length as u64,
+            relative_offset: 0,
+        }],
+    );
+    let mut source = std::io::Cursor::new(source_bytes.clone());
+    fs::write(&output_path, []).expect("fixture");
+    let mut output = open_output(&output_path);
+
+    apply_patch_actions(&patch, &mut source, &mut output, &context, "BPS")
+        .expect("a copy across two buffers applies");
+
+    assert_eq!(fs::read(output_path).expect("output"), source_bytes);
+}

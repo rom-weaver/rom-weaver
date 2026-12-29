@@ -703,3 +703,33 @@ fn a_ps3_export_becomes_a_card_with_one_save() {
     assert_eq!(card.len(), 128 * KIB);
     assert!(card[8 * KIB..16 * KIB] == psv[0x84..]);
 }
+
+#[test]
+fn a_resize_drops_the_clock_record_that_a_plain_copy_keeps() {
+    let save = pattern(32 * KIB, 41);
+    // Ten 32-bit registers and a timestamp: a Game Boy clock record.
+    let clock = [[59, 0, 0, 0].repeat(10), vec![0x80, 0x25, 0x2d, 0x67]].concat();
+    let file = [save.clone(), clock].concat();
+    let conversion = convert(&[("game.sav", &file)], &sized(32 * KIB)).unwrap();
+    assert!(conversion.outputs[0].bytes == save);
+    assert!(conversion.warnings[0].contains("clock"));
+}
+
+#[test]
+fn a_ps2_export_has_no_raw_form() {
+    let psv = ps2_fixtures::build(
+        ps2_fixtures::Container::Psv,
+        &[(
+            "BASLUS-20370-01",
+            vec![("BASLUS-20370-01", pattern(512, 42))],
+        )],
+    );
+    assert_eq!(
+        unwrap_save_container(&psv).map(|(container, _)| container.kind()),
+        Some(SaveContainerKind::Ps3Psv)
+    );
+    assert_eq!(
+        error_code(convert(&[("game.psv", &psv)], &raw())),
+        "save_convert_source_unsupported"
+    );
+}
