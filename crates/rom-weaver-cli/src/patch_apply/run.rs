@@ -18,6 +18,7 @@ struct PatchApplyRun {
     weave_resolution: Option<WeaveApplyResolution>,
     original_input: PathBuf,
     local_weave: Option<PathBuf>,
+    msu1_sources: Vec<PathBuf>,
     patch_step_metadata: Vec<PatchApplyStepMetadata>,
     weave_step_metadata_selected: bool,
     direct_has_step_selectors: bool,
@@ -83,6 +84,7 @@ impl PatchApplyRun {
         ];
         sources.extend(self.local_weave.iter().cloned());
         sources.extend(self.args.patches.iter().cloned());
+        sources.extend(self.msu1_sources.iter().cloned());
         sources.extend(self.rom_member_inputs.values().cloned());
         for patch in &self.resolved_patches {
             sources.extend([patch.source.clone(), patch.resolved.clone()]);
@@ -193,6 +195,7 @@ impl CliApp {
             weave_resolution,
             original_input,
             local_weave,
+            msu1_sources,
             final_output,
             emit_checks,
             emit_steps,
@@ -207,6 +210,7 @@ impl CliApp {
             Ok(run) => run,
             Err(report) => return *report,
         };
+        run.msu1_sources = msu1_sources;
         run.hash_for_emit = emit_checks.is_some();
         if let Err(report) = self
             .resolve_patch_apply_route(&mut run)
@@ -368,6 +372,7 @@ impl CliApp {
             weave_resolution,
             original_input,
             local_weave,
+            msu1_sources: Vec::new(),
             patch_step_metadata,
             weave_step_metadata_selected,
             direct_has_step_selectors,
@@ -468,6 +473,20 @@ impl CliApp {
                 {
                     patches.push(json!(format!("device code: {}", run.args.codes.join(", "))));
                 }
+            }
+            // The plan's output can differ from `--output`, so check the path it settled on.
+            if let Some(output) = report
+                .details
+                .as_ref()
+                .and_then(|details| details.get("output"))
+                .and_then(Value::as_str)
+                && let Err(error) = Self::ensure_patch_output_preserves_sources(
+                    Path::new(output),
+                    &run.msu1_sources,
+                    None,
+                )
+            {
+                report = *run.fail_error("validate", error);
             }
             return Err(Box::new(report));
         }

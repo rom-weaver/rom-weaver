@@ -441,11 +441,13 @@ impl CliApp {
             return outcome;
         }
         let force = args.force;
+        let msu1_sources = Self::msu1_source_paths(&args.msu1, msu1_pack.as_ref());
         let report = self.run_patch_apply_resolved(RunPatchApplyResolvedInputs {
             args,
             weave_resolution: None,
             original_input,
             local_weave: None,
+            msu1_sources,
             final_output: &mut None,
             emit_checks: None,
             emit_steps: None,
@@ -642,7 +644,10 @@ impl CliApp {
                 .chain(&local_weave)
                 .chain(&original_patches)
         };
-        if let Err(error) = Self::ensure_emit_weave_destination(&args, emit_sources()) {
+        let msu1_sources = Self::msu1_source_paths(&args.msu1, msu1_pack.as_ref());
+        if let Err(error) =
+            Self::ensure_emit_weave_destination(&args, emit_sources(), &msu1_sources)
+        {
             Self::cleanup_temp_paths(&zipped_dcp_temp_paths);
             let report = OperationReport::failed_with_error(
                 OperationFamily::Patch,
@@ -694,6 +699,7 @@ impl CliApp {
         let mut report = if args.patches.iter().any(|patch| Self::is_dcp_patch(patch)) {
             let mut sources = vec![original_input];
             sources.extend(local_weave);
+            sources.extend(msu1_sources);
             // Only the lookup of a `.dcp` inside an archive reads `--select`.
             let used_select =
                 !zipped_dcp_temp_paths.is_empty() && args.patch_select.iter().all(String::is_empty);
@@ -724,6 +730,7 @@ impl CliApp {
                 weave_resolution,
                 original_input,
                 local_weave,
+                msu1_sources,
                 final_output: &mut final_output,
                 emit_checks: emit_bundle.is_some().then_some(&mut emit_checks),
                 emit_steps: emit_inputs.as_mut().map(|inputs| &mut inputs.steps),
@@ -785,6 +792,7 @@ impl CliApp {
     pub(super) fn ensure_emit_weave_destination<'a>(
         args: &PatchApplyCommand,
         sources: impl IntoIterator<Item = &'a PathBuf>,
+        msu1_sources: &[PathBuf],
     ) -> Result<()> {
         let Some(emit_path) = args.emit_bundle.as_deref() else {
             return Ok(());
@@ -815,20 +823,24 @@ impl CliApp {
             rom: Some(args.input.clone()),
             output: emit_path.to_path_buf(),
             output_is_emit_weave: true,
-            msu1: Self::msu1_source_paths(&args.msu1),
+            msu1: msu1_sources.to_vec(),
             ..WeaveCreateCommand::default()
         };
         super::weave_create::ensure_weave_create_sources_preserved(&sources, &patch_specs)?;
         check_output_available(emit_path, args.force)
     }
 
-    /// Each `--msu1` path, plus the files of the ones that are folders.
-    fn msu1_source_paths(inputs: &[PathBuf]) -> Vec<PathBuf> {
-        let folder_files = inputs
-            .iter()
-            .flat_map(|input| fs::read_dir(input).into_iter().flatten().flatten())
-            .map(|entry| entry.path());
-        inputs.iter().cloned().chain(folder_files).collect()
+    /// The files an apply MUST NOT replace for its MSU-1 pack: each `--msu1` path (an archive
+    /// is extracted elsewhere, so only this names it) and the pack's own files.
+    pub(super) fn msu1_source_paths(
+        inputs: &[PathBuf],
+        pack: Option<&super::msu1::Msu1Pack>,
+    ) -> Vec<PathBuf> {
+        let pack_files = pack
+            .into_iter()
+            .flat_map(|pack| pack.materialized_files())
+            .map(|(path, _)| path.to_path_buf());
+        inputs.iter().cloned().chain(pack_files).collect()
     }
 
     /// Write a weave describing a just-completed apply. Reuses
@@ -990,6 +1002,7 @@ impl CliApp {
             weave_resolution: None,
             original_input,
             local_weave: None,
+            msu1_sources: Vec::new(),
             final_output: &mut None,
             emit_checks: None,
             emit_steps: None,
@@ -1003,6 +1016,8 @@ struct RunPatchApplyResolvedInputs<'a> {
     weave_resolution: Option<WeaveApplyResolution>,
     original_input: PathBuf,
     local_weave: Option<PathBuf>,
+    /// From [`CliApp::msu1_source_paths`].
+    msu1_sources: Vec<PathBuf>,
     final_output: &'a mut Option<PathBuf>,
     /// Filled with the checksums an emitted weave records. `None` skips the hashing.
     emit_checks: Option<&'a mut Result<EmitWeaveChecks>>,

@@ -1,6 +1,6 @@
 //! `patch apply --emit-weave`: the recipe it writes, and the runs it refuses.
 
-use super::{shared::*, weave::create_patch_file};
+use super::{msu1::write_zip, shared::*, weave::create_patch_file};
 
 fn text(path: &Path) -> &str {
     path.to_str().expect("path")
@@ -263,4 +263,104 @@ fn the_weave_never_replaces_an_msu1_source() {
         );
         assert_eq!(fs::read(source).expect("track"), track);
     }
+}
+
+#[test]
+fn a_file_beside_the_pack_can_be_the_weave() {
+    let (temp, rom, patch) = fixture();
+    let output = temp.child("out.nes").path().to_path_buf();
+    let folder = temp.child("pack");
+    fs::create_dir_all(folder.path()).expect("pack folder");
+    fs::write(folder.child("game-1.pcm").path(), b"MSU1\0\0\0\0one!").expect("track");
+    let weave = folder.child("weave.json").path().to_path_buf();
+    let args = [
+        "--output",
+        text(&output),
+        "--patch",
+        text(&patch),
+        "--msu1",
+        text(folder.path()),
+        "--emit-weave",
+        text(&weave),
+        "--force",
+    ];
+    // The second run finds the first run's weave inside the pack folder.
+    apply(&rom, &args, 0);
+    apply(&rom, &args, 0);
+    assert!(weave_of(&weave)["patches"].is_array());
+}
+
+#[test]
+fn the_output_never_replaces_an_msu1_source() {
+    let (temp, rom, patch) = fixture();
+    let track: &[u8] = b"MSU1\0\0\0\0one!";
+    let archive = temp.child("hack.zip").path().to_path_buf();
+    write_zip(&archive, &[("game-1.pcm", track)]);
+    let folder = temp.child("pack");
+    fs::create_dir_all(folder.path()).expect("pack folder");
+    let inside = folder.child("game-2.pcm").path().to_path_buf();
+    fs::write(&inside, track).expect("track");
+    let weave = temp.child("weave.json").path().to_path_buf();
+    for (input, source) in [(archive.as_path(), &archive), (folder.path(), &inside)] {
+        let original = fs::read(source).expect("source");
+        // `--emit-weave` takes the other dry-run planner.
+        for emit in [&[][..], &["--emit-weave", text(&weave)][..]] {
+            for dry_run in [&[][..], &["--dry-run"][..]] {
+                let mut args = vec!["--output", text(source), "--force"];
+                args.extend(["--patch", text(&patch), "--msu1", text(input)]);
+                args.extend_from_slice(emit);
+                args.extend_from_slice(dry_run);
+                let report = apply(&rom, &args, 1);
+                let label = report["label"].as_str().expect("label");
+                assert!(label.contains("resolve to the same file"), "{label}");
+                assert_eq!(fs::read(source).expect("source"), original);
+            }
+        }
+    }
+}
+
+#[test]
+fn a_compressed_output_name_never_replaces_an_msu1_source() {
+    let (temp, rom, patch) = fixture();
+    let archive = temp.child("hack.zip").path().to_path_buf();
+    write_zip(&archive, &[("game-1.pcm", b"MSU1\0\0\0\0one!")]);
+    let original = fs::read(&archive).expect("source");
+    // The format appends `.zip` to the name given here.
+    let output = temp.child("hack").path().to_path_buf();
+    for dry_run in [&[][..], &["--dry-run"][..]] {
+        let mut args = vec!["patch", "apply", "--input", text(&rom), "--json", "--force"];
+        args.extend(["--patch", text(&patch), "--msu1", text(&archive)]);
+        args.extend(["--output", text(&output), "--compress-format", "zip"]);
+        args.extend_from_slice(dry_run);
+        let report: Value = serde_json::from_slice(&command_stdout(&args, 1)).expect("report");
+        let label = report["label"].as_str().expect("label");
+        assert!(label.contains("resolve to the same file"), "{label}");
+        assert_eq!(fs::read(&archive).expect("source"), original);
+    }
+}
+
+#[test]
+fn the_output_can_go_into_the_msu1_pack_folder() {
+    let (temp, rom, patch) = fixture();
+    let folder = temp.child("pack");
+    fs::create_dir_all(folder.path()).expect("pack folder");
+    let track = folder.child("game-1.pcm").path().to_path_buf();
+    fs::write(&track, b"MSU1\0\0\0\0one!").expect("track");
+    let output = folder.child("game.nes").path().to_path_buf();
+    let args = [
+        "--output",
+        text(&output),
+        "--patch",
+        text(&patch),
+        "--msu1",
+        text(folder.path()),
+        "--force",
+    ];
+    let report = apply(&rom, &args, 0);
+    assert_eq!(
+        report["warnings"].as_array().map(Vec::len),
+        Some(1),
+        "{report}"
+    );
+    assert_eq!(fs::read(&track).expect("track"), b"MSU1\0\0\0\0one!");
 }
