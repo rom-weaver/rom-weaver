@@ -351,7 +351,7 @@ impl CliApp {
         {
             rom_weaver_containers::wbfs_check_existing_outputs(&run.args.output, run.args.force)?;
         }
-        self.check_convert_selection(handler, run)?;
+        self.check_convert_selection(handler, run.args, run.context)?;
         if !run.target.is_archive() {
             plan.notes.push(format!(
                 "what `{}` holds is checked only when the conversion runs",
@@ -401,27 +401,28 @@ impl CliApp {
     }
 
     /// Fail a plan whose `--select` patterns match nothing in the input, without unpacking it.
-    fn check_convert_selection(
+    pub(super) fn check_convert_selection(
         &self,
         handler: &dyn ContainerHandler,
-        run: &ConvertRun<'_>,
+        args: &ConvertCommand,
+        context: &OperationContext,
     ) -> Result<()> {
-        if run.args.select.is_empty() {
+        if args.select.is_empty() {
             return Ok(());
         }
         handler.validate_extract(
             &ContainerExtractRequest {
-                source: run.args.input.clone(),
-                selections: run.args.select.clone(),
+                source: args.input.clone(),
+                selections: args.select.clone(),
                 kind_filter: ArchiveEntryKindFilter::default(),
-                out_dir: run.context.temp_paths().next_path("convert-plan", None),
+                out_dir: context.temp_paths().next_path("convert-plan", None),
                 split_bin: false,
                 ignore_common_files: false,
                 overwrite: true,
-                parent: run.args.parent.clone(),
+                parent: args.parent.clone(),
                 containing_archive: None,
             },
-            run.context,
+            context,
         )
     }
 

@@ -7,4 +7,12 @@ const closeLentAudioContext = (context: AudioContext): Promise<void> => {
   return lent.romWeaverClose ? lent.romWeaverClose.call(context) : context.close();
 };
 
-export { closeLentAudioContext };
+/** Undo the player's replacement. It is a function of the player's window, which it would keep in memory. */
+const restoreLentAudioContextClose = (context: AudioContext) => {
+  const lent = context as LentAudioContext;
+  if (!lent.romWeaverClose) return;
+  context.close = lent.romWeaverClose;
+  delete lent.romWeaverClose;
+};
+
+export { closeLentAudioContext, restoreLentAudioContextClose };

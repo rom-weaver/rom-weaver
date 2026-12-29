@@ -1,6 +1,6 @@
 import { createLogger } from "../../lib/logging.ts";
 import { isAppleMobileWebKit } from "../../platform/shared/webkit-runtime.ts";
-import { closeLentAudioContext } from "./lent-audio-context.ts";
+import { closeLentAudioContext, restoreLentAudioContextClose } from "./lent-audio-context.ts";
 
 const EMULATOR_AUDIO_SAMPLE_RATE = 48_000;
 const logger = createLogger("emulator-audio-context");
@@ -208,6 +208,7 @@ const releaseEmulatorAudioContext = (gameName: string) => {
   if (!active) return;
   activeContexts.delete(gameName);
   if (active.state === "closed") return;
+  restoreLentAudioContextClose(active);
   // A newer pending context came from a later user action, so it wins.
   if (pendingContext) closeContext(active, gameName);
   else pendingContext = { context: active, gameName };

@@ -348,7 +348,7 @@ A differential CHD input needs `--parent PARENT.chd`, as `extract` does. Any oth
 
 `--codec`, `--level`, and `--rvz-block-size` have the meaning they have on `compress` and apply only to a compressed output. The compressed bytes match `compress` run on the unpacked input. When an archive holds more than one ROM or disc, `convert` needs `--select`, or asks on a terminal.
 
-A `convert` dry run checks a plain input completely. For a container input it checks the target, `--select`, and the output name, and notes that the contents are checked only by the real run.
+A `convert` dry run checks a plain input completely. For a container input it checks the target, `--select`, and the output name, and notes that the contents are checked only by the real run. With `--original`, it also checks the patch format to write and the `--original` file in both cases, but not whether the patch fits the ROM.
 
 Unpacked files go to a private temporary directory in the working directory, so a conversion can need free space for the uncompressed disc as well as the output.
 
