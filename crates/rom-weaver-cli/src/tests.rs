@@ -2432,8 +2432,8 @@ fn ingest_with_prompts(
     (prompt.0.lock().unwrap().clone(), assets, files)
 }
 
-/// `README.md` has a Mega Drive ROM extension, so it is offered as a ROM only with `--no-ignore`, however the ROMs are classified:
-/// by name, from the start of an unnamed entry, or after extraction.
+/// `README.md` has a Mega Drive ROM extension, so only `--no-ignore` offers it as a ROM. This holds
+/// whether ROMs are classified by name, from an unnamed entry's start, or after extraction.
 #[test]
 fn ingest_interactive_offers_common_files_only_with_no_ignore() {
     for (unnamed_patch, prefix_reads) in [(false, true), (true, true), (true, false)] {
@@ -2467,7 +2467,7 @@ fn ingest_interactive_offers_common_files_only_with_no_ignore() {
     }
 }
 
-/// Only a CD with several tracks has a choice between one `.bin` and one per track.
+/// Only a multi-track CD offers a choice: one `.bin` or one per track.
 #[test]
 fn ingest_asks_how_to_split_only_a_chd_with_several_tracks() {
     let one = "  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n";

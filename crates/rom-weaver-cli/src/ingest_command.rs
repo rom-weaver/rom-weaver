@@ -296,9 +296,10 @@ struct IngestLeavesRequest<'a> {
     context: &'a OperationContext,
 }
 
-/// Refuses to unpack into a directory that holds files. Extraction runs in several passes over
-/// `out_dir`, so a per-file collision check cannot tell this run's files from older ones. The
-/// browser stages every ingest in a directory it owns, so only the native CLI asks for `--force`.
+/// Refuses to unpack into a directory that holds files. Extraction runs several passes over
+/// `out_dir`. So a per-file collision check cannot tell this run's files from older ones. The
+/// browser stages every ingest in a directory it owns. Only the native CLI therefore asks for
+/// `--force`.
 pub(super) fn ensure_ingest_output_free(out_dir: &Path, force: bool) -> Result<()> {
     if force || cfg!(target_arch = "wasm32") {
         return Ok(());

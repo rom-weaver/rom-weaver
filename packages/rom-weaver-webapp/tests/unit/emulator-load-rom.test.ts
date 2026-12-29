@@ -365,7 +365,7 @@ describe("CHD disc images", () => {
     const disc = (stored: string, size: number, sha1: string) => ({
       checksums: { sha1 },
       dispose: workflowMocks.outputDispose,
-      // As the engine reports them: a split disc's first track loses "(Track 1)" from its name, not from its file.
+      // As the engine reports them: a split disc's first track name drops "(Track 1)", its file keeps it.
       fileName: stored.replace(" (Track 1)", ""),
       path: `/work/${stored}`,
       size,

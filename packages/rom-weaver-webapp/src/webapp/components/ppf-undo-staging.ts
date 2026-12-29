@@ -119,7 +119,7 @@ const getSources = async (files: File[], runtime: BrowserRuntime, signal: AbortS
   return [{ source: packed as File | PublicOutput, name: packed.fileName }];
 };
 
-/** Every output created on the way is added to `outputs`, so the caller can dispose it even after a throw. */
+/** Each output joins `outputs`, so the caller can dispose it even after a throw. */
 const collectUndoInputs = async (
   files: File[],
   runtime: BrowserRuntime,

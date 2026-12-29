@@ -12,7 +12,7 @@ on:
         default: false
   schedule:
     # Every day, for 3 AM Eastern (scripts/ci/wait-until-night.mjs): one seventh of the
-    # mutation shards (scripts/quality-deep-plan.mjs), and the other lanes on Thursday.
+    # mutation shards (scripts/quality-deep-plan.mjs). The other lanes run on Thursday.
     - cron: "17 0 * * 0-3,5,6"
     - cron: "17 0 * * 4"
 permissions:

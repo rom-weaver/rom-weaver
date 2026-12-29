@@ -20,14 +20,12 @@ type DiscBundleOptions = {
 };
 
 /**
- * Bundles an extracted disc, its cue sheet and every track, into one `.zip` the player opens by the sheet. A lone BIN
- * reaches the core without the sheet, so the core sees one data track and plays no CD audio. The files in the ZIP
- * are renamed after `name`, which names the core's save file, and are stored so that neither side spends time
- * compressing them.
+ * Bundles an extracted disc, its cue sheet and every track, into one `.zip` the player opens by the sheet. Without the
+ * sheet, a core sees one data track and plays no CD audio.
  */
 const prepareDiscEmulatorBundle = async (sheet: DiscBundleSheet, name: string, options: DiscBundleOptions = {}) => {
   const scope = createRomWeaverOutputScope();
-  // On success the bundle stays in the scope until the game closes, so the player reads it from storage.
+  // On success the scope stays until the game closes, so the player reads from storage.
   let keepScope = false;
   try {
     throwIfAborted(options.signal);
@@ -35,6 +33,7 @@ const prepareDiscEmulatorBundle = async (sheet: DiscBundleSheet, name: string, o
     await writeTextToBrowserVfs(sheetPath, sheet.text);
     const output = joinVfsPath(scope.rootPath, `${name}.zip`);
     const tracks = Object.entries(sheet.trackPaths);
+    // Stored, so neither side spends time compressing. Files take `name`, which names the core's save file.
     await invokeRomWeaverPlaylistWrite({
       codec: "store",
       inputs: [sheetPath],

@@ -6,7 +6,7 @@ import test from "node:test";
 import { planDeepMutation, planRotation, ROTATION_WEEKS } from "./quality-deep-plan.mjs";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-// 3 AM in New York on the first Friday of 2027, when a scheduled run stops waiting.
+// 3 AM New York time on 2027's first Friday, when a scheduled run stops waiting.
 const FRIDAY = Date.UTC(2027, 0, 1, 8);
 
 test("case-insensitive all dispatch expands to all 98 shards", () => {

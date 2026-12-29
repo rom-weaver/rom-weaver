@@ -525,8 +525,8 @@ const resolveCueInputAssets = async (
   return assets;
 };
 
-// A picked cue sheet is a File with no neighbours, even when it names an OPFS copy of itself. The grouping
-// path reads the sheet and names every track that was not added with it.
+// A picked cue sheet is a File with no neighbours. This holds even when it names an OPFS copy of itself.
+// The grouping path reads the sheet and names each track not added with it.
 const prepareLoneCueAssets = async (
   source: SourceRef,
   options: ApplyWorkflowOptions | undefined,

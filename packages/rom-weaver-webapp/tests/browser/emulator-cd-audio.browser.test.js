@@ -77,7 +77,7 @@ const toChd = ({ buildData, mode }) =>
 const toZip = (files) =>
   compress({ entries: files.map((file) => ({ file, fileName: file.name })), format: "zip" }, "disc.zip");
 
-/** The names and bytes of a ZIP whose entries are stored, read from its central directory. */
+/** The names and bytes of a stored ZIP, read from its central directory. */
 const readStoredZip = async (blob) => {
   const bytes = new Uint8Array(await blob.arrayBuffer());
   const view = new DataView(bytes.buffer);

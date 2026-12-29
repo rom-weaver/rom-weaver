@@ -77,7 +77,7 @@ fn gameboy_gameshark_little_endian_address() {
     assert_eq!(decoded.address, 0x5634);
 }
 
-/// The type byte has no other reader, so only the digit check can catch a bad one.
+/// Only the digit check can catch a bad type byte, which has no other reader.
 #[test]
 fn gameboy_gameshark_rejects_a_type_byte_that_is_not_hexadecimal() {
     let result = decode("ZZ123456", CheatSystem::GameBoy, CheatKind::ProActionReplay);

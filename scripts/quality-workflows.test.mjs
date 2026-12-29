@@ -148,7 +148,7 @@ test("deep mutation plans shards dynamically, runs 1 worker per runner, and supp
     plan.steps.find((step) => step.id === "plan").env.GITHUB_EVENT_NAME,
     "${{ github.event_name }}",
   );
-  // The other lanes run once a week, after the plan job has waited for the night.
+  // The other lanes run weekly, after the plan job has waited for the night.
   for (const { if: condition } of [deep.jobs.assurance, deep.jobs.browser]) {
     assert.ok(condition.includes("github.event.schedule == '17 0 * * 4'"));
     assert.ok(condition.includes("github.event_name != 'schedule'"));
@@ -181,7 +181,7 @@ test("rotating mutation lanes run every day and leave runners for the other nigh
   const step = plan.steps.find(({ id }) => id === "rotation");
   assert.equal(step.run, "node scripts/quality-deep-plan.mjs rotation");
   assert.equal(step.env.MUTATION_ROTATION, "${{ inputs.rotation || 'current' }}");
-  // The schedule has no inputs, so it must run its whole part of the week.
+  // The schedule has no inputs, so it MUST run its whole part of the week.
   assert.equal(rotation.on.workflow_dispatch.inputs.sample.default, "");
   assert.equal(step.env.MUTATION_SAMPLE, "${{ inputs.sample || '' }}");
   let runners = 0;

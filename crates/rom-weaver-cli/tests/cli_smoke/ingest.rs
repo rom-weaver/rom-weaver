@@ -969,8 +969,8 @@ fn compress_to_zip(inputs: &[&Path], archive: &Path) {
     command_stdout(&args, 0);
 }
 
-/// An extracted ROM reuses the checksums that extraction made: every variant a loose file has, and
-/// no second read.
+/// An extracted ROM reuses the checksums that extraction made. It gets every variant a loose file
+/// has, with no second read.
 #[test]
 fn ingest_archived_rom_keeps_every_checksum_variant_without_another_read() {
     let temp = setup_temp_dir();

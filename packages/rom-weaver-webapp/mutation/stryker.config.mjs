@@ -4,8 +4,8 @@ export default {
   plugins: [import.meta.resolve("@stryker-mutator/vitest-runner")],
   vitest: { configFile: "vitest.unit.config.mjs" },
   coverageAnalysis: "perTest",
-  // Module-level code runs once, while its module loads, so every related test must rerun for its
-  // mutants. With `true`, Stryker tries some of them against a few tests and reports false survivors.
+  // Module-level code runs once, as its module loads. Its mutants need every related test to rerun.
+  // With `true`, Stryker tries some of them against a few tests and reports false survivors.
   ignoreStatic: false,
   // Tests read ../../docs and ../../crates, which a copied sandbox would not have.
   inPlace: true,

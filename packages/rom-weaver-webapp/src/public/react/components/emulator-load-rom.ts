@@ -201,9 +201,9 @@ const cookedBinIsoName = async (
 const CUE_SHEET_CORES: ReadonlySet<string> = new Set(["psx", "segaSaturn"]);
 
 /**
- * The cue sheet and track files of the disc that holds `chosen`, when its core needs them and it has more than one
- * track. Returns `undefined` for another core, a single-track disc, or a sheet whose references do not each match one
- * extracted file.
+ * The cue sheet and track files of the disc holding `chosen`, for a multi-track disc whose core needs them.
+ * Returns `undefined` for another core or a single-track disc. It does the same unless each sheet reference
+ * matches one extracted file.
  */
 const multiTrackDisc = async (
   core: string | undefined,
@@ -236,9 +236,9 @@ type ExtractedRom = {
 };
 
 /**
- * The file the player gets for an extracted ROM. The core takes one file, so a disc with audio tracks reaches it as a
- * ZIP of its cue sheet and track files: a lone BIN has no track list, and the core plays no CD audio from it. `kept`
- * is the output that file reads from, which the caller MUST NOT dispose with the others.
+ * The file the player gets for an extracted ROM. The core takes one file, so a disc with audio tracks arrives as a ZIP.
+ * The ZIP holds its cue sheet and tracks, because a lone BIN has no track list and plays no CD audio.
+ * `kept` is the output that file reads from. The caller MUST NOT dispose it with the others.
  */
 const playableExtract = async (
   api: BrowserApi,
@@ -516,7 +516,7 @@ const loadWithoutIngest = async ({
 
 /** Disposes of an ingest's outputs once, apart from the one that the player reads. */
 const ownIngestOutputs = (outputs: readonly ArchiveOutput[]) => {
-  // The chosen ROM's output stays until the game closes, so the player reads it from storage instead of a copy.
+  // The chosen ROM's output stays until the game closes. The player reads it from storage, not a copy.
   let kept: ArchiveOutput | undefined;
   let released: Promise<unknown> | undefined;
   return {
@@ -573,7 +573,7 @@ const loadExtractedRom = async (
     // Archived discs played as they were for a while, with their saves under the CHD's payload SHA-1.
     options.archivedChd ? chdPayloadSha1(chd) : undefined,
   );
-  // The save ID stays that of the chosen file, also for a disc that plays as a ZIP, so earlier saves are found.
+  // The save ID is the chosen file's, even for a disc played as a ZIP. Earlier saves are still found.
   const playable = await playableExtract(
     api,
     {

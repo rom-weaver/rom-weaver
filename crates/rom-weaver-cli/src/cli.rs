@@ -1184,7 +1184,7 @@ fn checksum_stdin_conflict(cli: &Cli) -> Option<&'static str> {
     (stdin_inputs > 1).then_some("stdin can be used only once; give one input -")
 }
 
-/// Returns the argument a command cannot run without, where clap cannot express the rule: the
+/// Returns the argument a command cannot run without, where clap cannot express the rule. The
 /// global `--dry-run` is invisible to a subcommand, and `identify` also has subcommands.
 #[cfg(not(target_arch = "wasm32"))]
 fn missing_argument(cli: &Cli) -> Option<&'static str> {
