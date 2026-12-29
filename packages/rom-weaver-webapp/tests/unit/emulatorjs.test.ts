@@ -829,7 +829,7 @@ describe("createEmulatorDocument", () => {
     const window: Record<string, unknown> = { AudioContext: class {}, frameElement: { romWeaverAudioContext: lent } };
     runInNewContext(script?.split("</script>")[0] ?? "", { window });
 
-    // EmulatorJS reads the sample rate from a context that it closes at once, then the core makes its own.
+    // EmulatorJS reads the sample rate from a context it closes at once. The core then makes its own.
     const Context = window.AudioContext as new () => typeof lent;
     await new Context().close();
 
@@ -871,7 +871,7 @@ describe("createEmulatorDocument", () => {
     };
     window.EJS_emulator = emulator;
 
-    // A core without an OpenAL context, and one whose audio runs, have nothing to ask for.
+    // Nothing to ask for: a core without an OpenAL context, or one whose audio runs.
     emulator.checkStarted();
     emulator.Module.AL.currentCtx = { audioCtx: audio };
     emulator.checkStarted();

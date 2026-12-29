@@ -361,8 +361,8 @@ const createPrepareEmulatorJs = (colorInk: string) => `
                 return kept.length ? kept.join('\\n') + '\\n' : '';
               };
             }
-            // EmulatorJS asks for a tap until it sees a running OpenAL source, so its prompt can stay over a game that
-            // already plays, and its button does nothing. This one shows only while the audio context is suspended.
+            // EmulatorJS asks for a tap until it sees a running OpenAL source. Its prompt can stay over a game that already
+            // plays, and its button does nothing. This one shows only while the audio context is suspended.
             if (value && typeof value.checkStarted === 'function') value.checkStarted = askForAudioTap;
           },
         });
@@ -755,7 +755,7 @@ ${KEEP_LENT_CONTEXT_OPEN}
         Object.setPrototypeOf(RomWeaverAudioContext, NativeAudioContext);
         window.AudioContext = RomWeaverAudioContext;
         window.webkitAudioContext = RomWeaverAudioContext;
-        // The core creates its audio only after it downloads, which can be long after the tap on the start button.
+        // The core creates its audio only after it downloads. That can be long after the start-button tap.
         // The page creates the context during the tap, and the core takes it later.
         document.addEventListener("click", (event) => {
           const target = event.target;
@@ -1288,8 +1288,8 @@ const HEADLESS_CONFIG = `
       EJS_startOnLoaded = true;`;
 
 /**
- * The page owns a context that it lends to a player. EmulatorJS makes a context only to read its sample rate and
- * closes it, which MUST NOT close the context that a tap unlocked.
+ * The page owns a context that it lends to a player. EmulatorJS makes a context only to read its sample rate,
+ * then closes it. That close MUST NOT close the context that a tap unlocked.
  */
 const KEEP_LENT_CONTEXT_OPEN = `        const keepOpen = (context) => {
           if (!context.romWeaverClose) {

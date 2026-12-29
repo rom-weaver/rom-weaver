@@ -1,4 +1,4 @@
-// A player document replaces `close` on a context that the page lends it, and keeps the real one here.
+// A player document replaces `close` on a borrowed context. It keeps the real one as `romWeaverClose`.
 type LentAudioContext = AudioContext & { romWeaverClose?: () => Promise<void> };
 
 /** Close a context the page owns, including one that a player borrowed. */

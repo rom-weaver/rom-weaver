@@ -981,8 +981,8 @@ function WebappRoot({
   useLayoutEffect(() => {
     document.documentElement.dataset.alphaToolsEnabled = state.settings.alphaToolsEnabled ? "true" : "false";
   }, [state.settings.alphaToolsEnabled]);
-  // Hydration reads the prerendered language from `data-shell-language`, or `lang` without it. `lang` MUST
-  // change only after mount. A translated guide keeps its own language.
+  // Hydration reads the prerendered language from `data-shell-language`, or `lang` without it.
+  // `lang` MUST change only after mount, and a translated guide keeps its own language.
   const guideLocale = translatedGuideLocale(state.currentView, docsSlug);
   useLayoutEffect(() => {
     document.documentElement.lang = guideLocale ?? workflowHtmlLang(state.settings.language);

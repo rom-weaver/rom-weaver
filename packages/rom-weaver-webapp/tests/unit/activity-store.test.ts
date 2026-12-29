@@ -107,7 +107,7 @@ describe("activity store", () => {
     publish("apply", "idle");
     expect(finished).not.toHaveBeenCalled();
 
-    // A save in another workflow is not a run, so it does not hold the report back.
+    // A save in another workflow is not a run. So it does not hold the report back.
     publish("trim", "running", true);
     publish("apply", "running");
     publish("create", "running");

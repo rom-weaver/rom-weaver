@@ -321,8 +321,8 @@ game assets, and the patch tends to get compressed again downstream anyway."
 
 #[cfg(not(target_arch = "wasm32"))]
 impl PatchCreateCommand {
-    /// A `patch create` run that rewrites `patch` in the format of `output`, with every other
-    /// option at its default.
+    /// A `patch create` command that rewrites `patch` in the format of `output`.
+    /// Every other option keeps its default.
     pub(crate) fn from_patch(original: PathBuf, patch: PathBuf, output: PathBuf) -> Self {
         Self {
             original,

@@ -612,7 +612,7 @@ const useUnifiedApplyDrop = (
       // bucket here too so replacement/cancellation policy cannot disagree with the eventual route;
       // keep the name predicate for ROM/container overlaps such as RVZ and CHD that probe as archives.
       const fileKind = getDropKind(files, classification);
-      // A linked ROM gives way to the visitor's, so neither it nor a ROM they drop next cancels the other's route.
+      // A linked ROM gives way to the visitor's. So neither it nor a ROM they drop next cancels the other's route.
       const dropKind = linkedRom && fileKind !== "weave" ? "patch" : fileKind;
       // Dynamic weave promotion must mirror a direct canonical weave submitted at this moment:
       // it supersedes only routes that already existed, never newer user actions added while probing.
@@ -650,7 +650,7 @@ const useUnifiedApplyDrop = (
         }
         activeDropsRef.current.set(dropController, "weave");
       };
-      // A ROM from an earlier drop may only just be reaching the form, so the state alone can't tell.
+      // A ROM from an earlier drop may only just be reaching the form. The state alone can't tell.
       const romsBefore = providedRomsRef.current;
       const acceptsRom = (file: File) => {
         if (file !== linkedRom?.file) return true;

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-/** The whole page: a `?rom=` link that finishes after the visitor added a ROM of their own. */
+/** The whole page: a `?rom=` link finishes after the visitor adds their own ROM. */
 import { act, render, screen } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { createEmptyVitePageUpdateState, getPageUpdateState } from "../../src/webapp/page-update-state.ts";

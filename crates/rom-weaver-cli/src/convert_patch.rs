@@ -1,7 +1,5 @@
-//! `convert --original`: rewrite a patch in another patch format.
-//!
-//! The work is `patch create --patch`, reported as `convert`. This module unpacks an archived
-//! patch and refuses what does not fit a patch.
+//! `convert --original`: rewrite a patch in another format with `patch create --patch`.
+//! It reports as `convert`, unpacks archived patches, and refuses what does not fit a patch.
 
 use rom_weaver_core::paths_refer_to_same_file;
 
@@ -223,7 +221,7 @@ impl CliApp {
         Ok(resolution)
     }
 
-    /// Refuses an input that is not a patch, or is already in the format to write.
+    /// Refuses an input that is not a patch or is already in the output format.
     fn check_convert_patch_payload(
         &self,
         args: &ConvertCommand,
@@ -231,8 +229,8 @@ impl CliApp {
         unpacked: bool,
         format: &str,
     ) -> Result<()> {
-        // `--original` already says the input is a patch, so a signature too weak to prove that
-        // for an unnamed file, such as one from stdin, is enough here.
+        // `--original` already says the input is a patch. So a weak signature is enough
+        // for an unnamed file, such as one from stdin.
         if !self.is_patch_payload(payload) && self.patches.probe_signature(payload).is_none() {
             return Err(validation(format!(
                 "`{}` is not a patch; --original is only for converting a patch, so leave it out",

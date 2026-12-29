@@ -172,8 +172,8 @@ const createDocsRouteHtml = (html, route, channel, channelLabel, dateModified) =
       },
     ],
   };
-  // The guide's language is the page language. The shell is prerendered in English, and hydration MUST
-  // render that language, so `data-shell-language` records it.
+  // The guide's language is the page language. The shell is prerendered in English.
+  // Hydration MUST render that language, which `data-shell-language` records.
   const languageHtml = route.locale
     ? html.replace(/(<html\b[^>]*\s)lang="([^"]*)"/, `$1lang="${route.locale}" data-shell-language="$2"`)
     : html;

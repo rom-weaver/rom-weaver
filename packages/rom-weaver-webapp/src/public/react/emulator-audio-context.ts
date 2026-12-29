@@ -54,7 +54,7 @@ const isAppleMobileRuntime = (windowObject: Window) =>
     userAgent: windowObject.navigator.userAgent,
   });
 
-// WebKit keeps a tap's activation for a few seconds, so a slow ROM read can outlive it.
+// WebKit keeps a tap's activation for a few seconds. A slow ROM read can outlive it.
 // A browser without `userActivation` cannot say, so it is trusted.
 const noteUserAction = (context: AudioContext, windowObject: Window) => {
   if (windowObject.navigator.userActivation?.isActive ?? true) unlockedContexts.add(context);
@@ -173,7 +173,7 @@ const hasPreparedEmulatorAudioContext = (gameName: string): boolean => {
 };
 
 const takePreparedEmulatorAudioContext = (gameName: string, options?: AudioContextOptions): AudioContext | null => {
-  // A player asks more than once: EmulatorJS first makes a context only to read its sample rate, and a core can
+  // A player asks more than once. EmulatorJS first makes a context only to read its sample rate, and a core can
   // restart its audio. A context made then, long after the tap, stays suspended on WebKit.
   const active = activeContexts.get(gameName);
   if (active && active.state !== "closed") {
@@ -202,7 +202,7 @@ const takePreparedEmulatorAudioContext = (gameName: string, options?: AudioConte
   return context;
 };
 
-/** Take the context back from a player that is being removed, so the next player of the same game can use it. */
+/** Take the context back from a player being removed. The next player of that game can use it. */
 const releaseEmulatorAudioContext = (gameName: string) => {
   const active = activeContexts.get(gameName);
   if (!active) return;

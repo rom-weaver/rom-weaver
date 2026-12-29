@@ -364,7 +364,7 @@ impl CliApp {
         self.finish("patch-create", report)
     }
 
-    /// The whole of `patch create` up to its report, so `convert` can finish it under its own name.
+    /// Runs `patch create` up to its report and leaves finishing to the caller.
     pub(super) fn patch_create_report(&self, args: PatchCreateCommand) -> OperationReport {
         let mut solid_options = solid_create_options(&args);
         trace!(
