@@ -28,6 +28,8 @@ type PageFileDrop = {
   requestedFormat?: string;
   /** The drop holds a weave to apply and open in the Emulator. */
   playWeave?: boolean;
+  /** The Convert page's converter the visitor asked for, which wins over the one they last picked. */
+  convertMode?: "files" | "saves";
 };
 type StartupState = {
   status: "loading" | "ready" | "error";

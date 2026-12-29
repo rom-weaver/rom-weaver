@@ -593,11 +593,8 @@ impl CliApp {
                 return outcome;
             }
         }
-        // Only a container is unpacked; a bare file is read in place.
-        if self
-            .containers
-            .probe(&args.input)
-            .is_some_and(|handler| !handler.is_self_contained_rom(&args.input))
+        // Only an unpacked container needs a free output directory.
+        if self.ingest_unpack_handler(&args.input).is_some()
             && let Err(error) =
                 super::ingest_command::ensure_ingest_output_free(&args.output, args.force)
         {

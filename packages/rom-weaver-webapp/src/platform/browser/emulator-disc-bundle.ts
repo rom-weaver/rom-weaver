@@ -1,12 +1,18 @@
-import { RomWeaverError, throwIfAborted } from "../../lib/errors.ts";
+import { throwIfAborted } from "../../lib/errors.ts";
 import { createRomWeaverOutputScope } from "../../lib/runtime/run-output-paths.ts";
 import { relaySimpleProgress } from "../../lib/runtime/wasm-command-shared.ts";
 import type { invokeRomWeaverExtractAllWorker } from "../../lib/runtime/wasm-compression-commands.ts";
 import { invokeRomWeaverPlaylistWrite } from "../../lib/runtime/wasm-playlist-commands.ts";
-import { withBrowserOutputStorageFailureContext } from "../../storage/browser/browser-output-storage-guard.ts";
 import { joinVfsPath } from "../../storage/vfs/path.ts";
-import { readRuntimeOutputFile } from "../../storage/vfs/runtime-output.ts";
-import { browserVfs } from "./workflow-runtime-vfs-cleanup.ts";
+import { readBundleZip, toBundleError } from "./emulator-bundle-output.ts";
+import { writeTextToBrowserVfs } from "./workflow-runtime-vfs-cleanup.ts";
+
+type DiscBundleSheet = {
+  fileName: string;
+  text: string;
+  /** Each name in `text`, and where that track is stored. */
+  trackPaths: Record<string, string>;
+};
 
 type DiscBundleOptions = {
   onProgress?: Parameters<typeof invokeRomWeaverExtractAllWorker>[1];
@@ -19,54 +25,46 @@ type DiscBundleOptions = {
  * are renamed after `name`, which names the core's save file, and are stored so that neither side spends time
  * compressing them.
  */
-const prepareDiscEmulatorBundle = async (
-  cuePath: string,
-  trackPaths: readonly string[],
-  name: string,
-  options: DiscBundleOptions = {},
-) => {
+const prepareDiscEmulatorBundle = async (sheet: DiscBundleSheet, name: string, options: DiscBundleOptions = {}) => {
   const scope = createRomWeaverOutputScope();
   // On success the bundle stays in the scope until the game closes, so the player reads it from storage.
   let keepScope = false;
   try {
     throwIfAborted(options.signal);
+    const sheetPath = joinVfsPath(scope.rootPath, sheet.fileName);
+    await writeTextToBrowserVfs(sheetPath, sheet.text);
     const output = joinVfsPath(scope.rootPath, `${name}.zip`);
+    const tracks = Object.entries(sheet.trackPaths);
     await invokeRomWeaverPlaylistWrite({
       codec: "store",
-      inputs: [cuePath],
-      knownPaths: [cuePath, ...trackPaths],
+      inputs: [sheetPath],
+      knownPaths: [sheetPath, ...tracks.map(([, path]) => path)],
       name,
       onEvent: relaySimpleProgress(options.onProgress),
       output,
       rename: true,
       signal: options.signal,
+      // The engine looks for each track beside the sheet, so point those names at the extracted files.
+      stagedPaths: Object.fromEntries(tracks.map(([track, path]) => [joinVfsPath(scope.rootPath, track), path])),
     });
     throwIfAborted(options.signal);
-    const size = (await browserVfs.stat(output))?.size ?? 0;
-    if (!Number.isSafeInteger(size) || size <= 0) throw new Error("The disc archive is missing or empty.");
-    const blob = await readRuntimeOutputFile(
-      { path: output, size, vfs: browserVfs, mediaType: "application/zip" },
-      options.signal,
-    );
-    throwIfAborted(options.signal);
+    const blob = await readBundleZip(output, "The disc archive is missing or empty.", options.signal);
     keepScope = true;
     const release = async () => {
       await scope.cleanup().catch(() => undefined);
     };
     return { blob, release };
   } catch (error) {
-    const storageError = await withBrowserOutputStorageFailureContext(error, { operationLabel: "Preparing CD tracks" });
-    if (storageError !== error || (error instanceof DOMException && error.name === "QuotaExceededError")) {
-      throw new RomWeaverError(
-        "STORAGE_FULL",
+    throw await toBundleError(error, {
+      operationLabel: "Preparing CD tracks",
+      outOfMemory:
+        "This disc needs more memory to prepare all of its tracks. Close other games or try a browser with more memory.",
+      storageFull:
         "There is not enough browser storage to prepare every track of this disc. Free browser storage and try again.",
-        { cause: error },
-      );
-    }
-    throw error;
+    });
   } finally {
     if (!keepScope) await scope.cleanup().catch(() => undefined);
   }
 };
 
-export { prepareDiscEmulatorBundle };
+export { type DiscBundleSheet, prepareDiscEmulatorBundle };

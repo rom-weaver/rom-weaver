@@ -131,6 +131,27 @@ describe("ConvertTool", () => {
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
   });
 
+  it.each([
+    ["before the save converter has opened", () => pick(FILES_INPUT, file("game.nes"))],
+    [
+      "after the visitor picked the other converter",
+      () => {
+        choose("Saves");
+        choose("ROMs and files");
+        pick(FILES_INPUT, file("game.nes"));
+      },
+    ],
+  ])("takes a drop that names the save converter %s", (_label, arrange) => {
+    const { rerender } = open();
+    arrange();
+    const onConsumed = vi.fn();
+    rerender(tree({ pageDrop: { convertMode: "saves", files: [file("game.sav")], id: 1, onConsumed } }));
+    expect(shown()).toEqual(["Saves"]);
+    expect(cardsIn(SAVES_INPUT)).toEqual(["game.sav"]);
+    expect(cardsIn(FILES_INPUT)).toEqual(["game.nes"]);
+    expect(onConsumed).toHaveBeenCalledTimes(1);
+  });
+
   it("sends page drops to the save converter while it shows", () => {
     render(<Page />);
     choose("Saves");

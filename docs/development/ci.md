@@ -66,7 +66,7 @@ Every workflow in `.github/workflows`, what triggers it, what it gates, and what
 | `merge-conflicts.yml` | PR (open/reopen/sync/base change), branch push | No | Posts the `Merge Conflict Check` commit status for open pull requests |
 | `dependabot-auto-merge.yml` | Dependabot PR open/reopen/sync | No | Arm native squash auto-merge for patch and minor updates after required checks pass |
 | `codeql.yml` | nightly, manual | No | Static analysis into the Security tab |
-| `coverage.yml` | weekly on Sunday night, manual | No | Rust + React coverage reports |
+| `coverage.yml` | weekly at 3 AM Eastern on Sunday, manual | No | Rust + React coverage reports |
 | `parity.yml` | nightly, manual | No | Byte parity against live chdman, dolphin-tool, 7-Zip, and Info-ZIP, with a CLI cached on every build input but the workspace version; then that CLI's command timings against the latest release ([Performance regressions](performance.md#performance-regressions)) |
 | `quality-deep.yml` | nightly, manual | No | Mutation sweep, one seventh each night; on Thursday also long fuzzing, sanitizers, Miri, Kani, property checks, and browser lifecycle/resource checks |
 | `quality-deep-rotation.yml` | nightly, manual | No | Mutation testing of the containers, CLI, save, and webapp code, one eleventh each week |

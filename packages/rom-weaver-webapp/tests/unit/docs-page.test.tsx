@@ -25,6 +25,8 @@ beforeAll(async () => {
   await Promise.all([preloadCatalog("es"), preloadCatalog("de")]);
   await preloadWorkflowRoute("docs");
   await Promise.all(DOC_ROUTES.map((route) => preloadDocsHtml(route.slug)));
+  // Find imports the search text on the first search, which under load takes longer than `waitFor` allows.
+  await import("virtual:rom-weaver-docs-search");
 });
 
 const docsShell = (slug: string, currentTab = "docs", language = "en") => (

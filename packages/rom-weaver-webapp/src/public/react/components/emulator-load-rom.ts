@@ -6,6 +6,7 @@ import { DISC_ID_ALGORITHM } from "../../../lib/disc-id.ts";
 import type { WorkflowProgress } from "../../../platform/browser/browser-api.ts";
 import { isRomFileName } from "../file-classification.ts";
 import { readEmulatorGameCode } from "./emulator-game-key.ts";
+import { baseName, parseCueSheet, resolveCueSheet } from "./emulator-cue-sheet.ts";
 import { resolveEmulatorSaveId } from "./emulator-save-id.ts";
 import {
   coreReadsChd,
@@ -162,8 +163,6 @@ const assertPlayable3ds = async (core: string | undefined, read: ReadRange) => {
   if (core === "3ds" && (await is3dsImageEncrypted(read))) throw new Error(ENCRYPTED_3DS_MESSAGE);
 };
 
-const baseName = (fileName: string) => fileName.replace(/^.*[\\/]/, "").toLowerCase();
-
 const createReleaseOnce = (dispose: () => Promise<void>) => {
   let released: Promise<void> | undefined;
   return () => {
@@ -172,16 +171,9 @@ const createReleaseOnce = (dispose: () => Promise<void>) => {
   };
 };
 
-type CueSheet = { files: string[]; tracks: string[] };
 type ReadOutput = (output: ArchiveOutput) => Promise<Blob>;
 
-const readCueSheet = async (cue: ArchiveOutput, readOutput: ReadOutput): Promise<CueSheet> => {
-  const lines = (await (await readOutput(cue)).text()).split(/\r?\n/).map((line) => line.trim());
-  return {
-    files: lines.flatMap((line) => line.match(/^FILE\s+"?(.+?)"?\s+\S+$/i)?.[1] ?? []).map(baseName),
-    tracks: lines.flatMap((line) => line.match(/^TRACK\s+\d+\s+(\S+)$/i)?.[1] ?? []),
-  };
-};
+const readCueText = async (cue: ArchiveOutput, readOutput: ReadOutput) => (await readOutput(cue)).text();
 
 /**
  * EmulatorJS pairs a lone `.bin` with an invented `MODE1/2352` cue sheet, so a
@@ -197,11 +189,11 @@ const cookedBinIsoName = async (
   if (!/\.bin$/i.test(chosen.fileName)) return undefined;
   const cue = outputs.find((output) => /\.cue$/i.test(output.fileName));
   if (!cue) return undefined;
-  const { files, tracks } = await readCueSheet(cue, readOutput);
+  const { files, tracks } = parseCueSheet(await readCueText(cue, readOutput));
   const [file] = files;
   const [track] = tracks;
   if (files.length !== 1 || tracks.length !== 1 || !file || !track) return undefined;
-  if (file !== baseName(chosen.fileName) || !/^MODE[12]\/2048$/i.test(track)) return undefined;
+  if (baseName(file) !== baseName(chosen.fileName) || !/^MODE[12]\/2048$/i.test(track)) return undefined;
   return chosen.fileName.replace(/\.bin$/i, ".iso");
 };
 
@@ -210,8 +202,8 @@ const CUE_SHEET_CORES: ReadonlySet<string> = new Set(["psx", "segaSaturn"]);
 
 /**
  * The cue sheet and track files of the disc that holds `chosen`, when its core needs them and it has more than one
- * track. Returns `undefined` for another core, a single-track disc, or a sheet that names a file the extract did not
- * produce.
+ * track. Returns `undefined` for another core, a single-track disc, or a sheet whose references do not each match one
+ * extracted file.
  */
 const multiTrackDisc = async (
   core: string | undefined,
@@ -221,13 +213,11 @@ const multiTrackDisc = async (
 ) => {
   if (!(core && CUE_SHEET_CORES.has(core))) return undefined;
   for (const cue of outputs.filter((output) => /\.cue$/i.test(output.fileName))) {
-    const { files, tracks } = await readCueSheet(cue, readOutput);
-    if (tracks.length < 2) continue;
+    const text = await readCueText(cue, readOutput);
+    if (parseCueSheet(text).tracks.length < 2) continue;
     // The sheet names the stored files. `fileName` drops "(Track 1)" from a split disc's first track.
-    if (!files.includes(baseName(chosen.path))) continue;
-    const names = [...new Set(files)];
-    const found = names.flatMap((name) => outputs.find((output) => baseName(output.path) === name) ?? []);
-    return found.length === names.length ? { cue, tracks: found } : undefined;
+    const disc = resolveCueSheet(text, cue.path, outputs);
+    if (disc?.tracks.includes(chosen)) return { cue, ...disc };
   }
   return undefined;
 };
@@ -253,7 +243,7 @@ type ExtractedRom = {
 const playableExtract = async (
   api: BrowserApi,
   extract: ExtractedRom,
-  options: NonNullable<Parameters<BrowserApi["prepareEmulatorDisc"]>[3]>,
+  options: NonNullable<Parameters<BrowserApi["prepareEmulatorDisc"]>[2]>,
 ) => {
   const { chosen, outputs, core, platform, chdPlatform, romFileName, sourceName, saveName } = extract;
   const disc = await multiTrackDisc(core, chosen, outputs, api.getIngestOutputBlob);
@@ -261,7 +251,7 @@ const playableExtract = async (
   if (core && disc && dataTrack) {
     // Read before packing, because a ZIP names no game. The file view reads only the sectors it needs.
     const gameCode = await readEmulatorGameCode(await api.getIngestOutputFile(dataTrack), core);
-    const bundle = await api.prepareEmulatorDisc(disc.cue, disc.tracks, saveName, options);
+    const bundle = await api.prepareEmulatorDisc(disc.sheet, saveName, options);
     return {
       kept: undefined,
       rom: {

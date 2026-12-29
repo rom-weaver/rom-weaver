@@ -133,3 +133,40 @@ describe.each(cases)("a %s disc with an audio track, from %s", (platform, _sourc
     }
   }, 60_000);
 });
+
+const TRACK_NAMES = ["Game (Track 1).bin", "Game (Track 2).bin"];
+const sheetNaming = (prefix) =>
+  `FILE "${prefix}${TRACK_NAMES[0]}" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n` +
+  `FILE "${prefix}${TRACK_NAMES[1]}" BINARY\n  TRACK 02 AUDIO\n    INDEX 01 00:00:00\n`;
+
+describe.each([
+  ["by Windows paths", "C:\\rips\\", "", ""],
+  ["from another folder", "", "sheet/", "tracks/"],
+])("a Saturn disc whose cue sheet names its tracks %s", (_label, prefix, cueFolder, trackFolder) => {
+  it("reaches the player with every track intact under the names in the sheet", async () => {
+    const tracks = [buildDataTrack(), buildAudioTrack()];
+    const file = await toZip([
+      new File([sheetNaming(prefix)], `${cueFolder}disc.cue`),
+      ...tracks.map((bytes, index) => new File([bytes], `${trackFolder}${TRACK_NAMES[index]}`)),
+    ]);
+    const loaded = await loadEmulatorRom(file, file.name);
+    try {
+      expect(loaded.fileName).toBe("disc.zip");
+      const entries = await readStoredZip(loaded.blob);
+      const cue = [...entries.keys()].find((name) => name.endsWith(".cue"));
+      const sheet = new TextDecoder().decode(entries.get(cue));
+      const named = [...sheet.matchAll(/^FILE "(.+)" BINARY$/gm)].map((match) => match[1]);
+      // The other entry is the playlist that lists the sheet.
+      const files = [...entries.keys()].filter((name) => !name.endsWith(".m3u"));
+      expect(new Set(files)).toEqual(new Set([cue, ...named]));
+      expect(named).toHaveLength(tracks.length);
+      for (const [index, name] of named.entries()) {
+        // `toEqual` on arrays this long takes minutes to report a difference.
+        expect(entries.get(name).length).toBe(tracks[index].length);
+        expect(entries.get(name).every((byte, offset) => byte === tracks[index][offset])).toBe(true);
+      }
+    } finally {
+      await loaded.release?.();
+    }
+  }, 60_000);
+});

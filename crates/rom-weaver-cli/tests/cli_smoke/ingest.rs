@@ -2381,6 +2381,28 @@ fn ingest_reports_a_zipped_dcp_as_one_patch_leaf() {
     );
 }
 
+#[test]
+fn ingest_dry_run_accepts_a_dcp_with_an_occupied_output() {
+    let temp = setup_temp_dir();
+    let dcp = write_dcp(&temp, "game.dcp");
+    let occupied = temp.child("occupied");
+    fs::create_dir(occupied.path()).expect("output dir");
+    fs::write(occupied.child("keep.txt").path(), b"keep").expect("existing file");
+    let report = run_single_json_event(
+        &[
+            "ingest",
+            "--input",
+            dcp.to_str().expect("path"),
+            "--output",
+            occupied.path().to_str().expect("path"),
+            "--dry-run",
+            "--json",
+        ],
+        0,
+    );
+    assert_eq!(report["details"]["dry_run"], true);
+}
+
 /// A ROM bundle zip holding a disc plus a `.dcp` ingests its ROM and reports the `.dcp` as a patch
 /// instead of failing the whole ingest while descending into the `.dcp`.
 #[test]

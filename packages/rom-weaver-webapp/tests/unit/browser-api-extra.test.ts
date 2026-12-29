@@ -568,17 +568,12 @@ it("forwards stored PBP preparation to the scoped browser runtime", async () => 
   });
 });
 
-it("bundles an extracted disc from the paths of its cue sheet and tracks", async () => {
+it("bundles an extracted disc from its rewritten cue sheet", async () => {
   const signal = new AbortController().signal;
   const onProgress = vi.fn();
   const prepared = { blob: new Blob(["disc zip"]), release: vi.fn() };
   mocks.prepareDiscEmulatorBundle.mockResolvedValue(prepared);
-  const file = (path: string) => ({ path }) as Parameters<typeof api.prepareEmulatorDisc>[0];
-  await expect(
-    api.prepareEmulatorDisc(file("/work/Game.cue"), [file("/work/Game.bin")], "a".repeat(40), { onProgress, signal }),
-  ).resolves.toBe(prepared);
-  expect(mocks.prepareDiscEmulatorBundle).toHaveBeenCalledWith("/work/Game.cue", ["/work/Game.bin"], "a".repeat(40), {
-    onProgress,
-    signal,
-  });
+  const sheet = { fileName: "Game.cue", text: "cue text", trackPaths: { "Game.bin": "/work/Game.bin" } };
+  await expect(api.prepareEmulatorDisc(sheet, "a".repeat(40), { onProgress, signal })).resolves.toBe(prepared);
+  expect(mocks.prepareDiscEmulatorBundle).toHaveBeenCalledWith(sheet, "a".repeat(40), { onProgress, signal });
 });

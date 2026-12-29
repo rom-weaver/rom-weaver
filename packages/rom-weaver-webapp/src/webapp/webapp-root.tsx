@@ -53,6 +53,7 @@ import {
   requestEmulatorStartFromUserAction,
 } from "../public/react/emulator-audio-context.ts";
 import type { PageFileDrop } from "../public/react/public-types.ts";
+import { readConvertMode } from "./convert-mode.ts";
 // Deliberately NOT the ../public/react/index.tsx barrel: that barrel re-exports
 // every workflow form, so a static import of it pulls all four route chunks
 // back into the entry and defeats the split below.
@@ -1153,7 +1154,11 @@ function WebappRoot({
   );
   // Hands a routed drop to its workflow exactly like a page-level drop on that tab.
   const deliverDrop = useCallback(
-    async (view: WebappView, files: File[], requestedFormat?: string, playWeave?: boolean) => {
+    async (
+      view: WebappView,
+      files: File[],
+      dropOptions: Pick<PageFileDrop, "requestedFormat" | "playWeave" | "convertMode"> = {},
+    ) => {
       setDropRoute(null);
       if (!files.length) return;
       const finishChoice = routeChoiceRef.current;
@@ -1170,7 +1175,7 @@ function WebappRoot({
           if (generation === routingGenerationRef.current) actions.onSelectView(view);
         });
       }
-      await enqueuePageDrop({ view, files, requestedFormat, playWeave });
+      await enqueuePageDrop({ view, files, ...dropOptions });
       finishChoice?.();
     },
     [actions, enqueuePageDrop, notFound],
@@ -1196,7 +1201,7 @@ function WebappRoot({
     (files: File[]) => {
       // Called while the visitor's tap still counts, so WebKit lets the game start with sound.
       prepareEmulatorAudioContext();
-      void deliverDrop("patcher", files, undefined, true);
+      void deliverDrop("patcher", files, { playWeave: true });
     },
     [deliverDrop],
   );
@@ -1214,6 +1219,9 @@ function WebappRoot({
     (view: WebappView, files: File[], entries?: DropEntry[]) => {
       // Emulate on a weave builds it in Apply first.
       if (view === "test" && countDropEntries(entries ?? files).weaves > 0) playWeave(files);
+      // "Convert the save" names the save converter, whatever the Convert page showed last.
+      else if (view === "convert" && readConvertMode(files) === "saves")
+        void deliverDrop(view, files, { convertMode: "saves" });
       else void deliverDrop(view, files);
     },
     [deliverDrop, playWeave],
@@ -1250,7 +1258,7 @@ function WebappRoot({
         await preloadWorkflowRoute(view).catch(() => undefined);
         if (generation !== routingGenerationRef.current) return;
         routeVeil({ phase: "opening", view }, DROP_ROUTING_HOLD_MS);
-        await deliverDrop(view, files, view === guideDestination ? requestedFormat : undefined);
+        await deliverDrop(view, files, { requestedFormat: view === guideDestination ? requestedFormat : undefined });
         return;
       }
       routeVeil(null);
