@@ -127,7 +127,7 @@ const record = async () => (await listEmulatorSaves()).find((save) => save.gameI
 beforeEach(() => {
   reads.length = 0;
   stores.clear();
-  // A database from before state slots: the upgrade adds the new store and keeps this record.
+  // A database from before state slots. The upgrade adds the new store and keeps this record.
   stores.set(
     "games",
     new Map([[gameId, { gameId, gameName: gameId, label: "Game", state: new Uint8Array([1]), updatedAt: 5 }]]),

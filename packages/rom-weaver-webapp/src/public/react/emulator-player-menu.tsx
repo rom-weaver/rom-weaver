@@ -70,7 +70,7 @@ const usePictureBesideMenu = (menuRef: RefObject<HTMLElement | null>) => {
   }, [menuRef]);
 };
 
-/** Takes the focus while the menu is open. Then hands it back to what opened it. */
+/** Holds the focus while the menu is open, then returns it to the opener. */
 const useMenuFocus = (menuRef: RefObject<HTMLElement | null>) => {
   useEffect(() => {
     const opener = document.activeElement;

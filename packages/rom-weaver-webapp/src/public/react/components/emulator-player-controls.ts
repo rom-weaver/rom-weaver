@@ -1,6 +1,6 @@
 /**
- * The frame half of the app's player controls. The page sends `player-command` messages and the frame answers with
- * `player-state`, so EmulatorJS's own hotkeys, gamepads and menus keep the app's bar correct.
+ * The frame half of the app's player controls. The page sends `player-command` messages, and the frame answers with
+ * `player-state`. EmulatorJS's own hotkeys, gamepads and menus then keep the app's bar correct.
  */
 
 import { TAKE_CORE_STATE_SCRIPT } from "./emulator-core-state.ts";
@@ -89,8 +89,8 @@ type EmulatorPlayerCommand =
   | "sync-settings";
 
 /**
- * The app draws every menu and the on-screen pad, so EmulatorJS's own are hidden. The class is set only once a game
- * runs, so a failed start keeps EmulatorJS's recovery menu.
+ * The app draws every menu and the on-screen pad. EmulatorJS's own are therefore hidden. The class is set only once a
+ * game runs. A failed start thus keeps EmulatorJS's recovery menu.
  */
 const PLAYER_CONTROLS_STYLE = `
       html.rw-native-controls #game .ejs_menu_bar,html.rw-native-controls #game .ejs_context_menu{display:none!important}
@@ -167,7 +167,7 @@ const createPlayerControlsScript = ({
         const lit = new Set();
         // The core's own input function. Presses sent through it are not reported back.
         let simulate = null;
-        // Set while the app's menu is open: whether the game was running, and the picture it showed.
+        // Set while the app's menu is open: whether the game ran, and its picture.
         let menuSession = null;
         const serializeControls = () => {
           const controls = {};
@@ -560,7 +560,7 @@ ${TAKE_CORE_STATE_SCRIPT}
             if (message.command === "bind-reset-to") lastControls = serializeControls();
             // A moving stick sends many of these, and they change nothing that is reported.
             if (message.command === "pad-input") return;
-            // EmulatorJS hears keys only on its own element, so a press on the app's bar hands focus back.
+            // EmulatorJS hears keys only on its own element. A press on the app's bar hands focus back.
             if (message.focus) emulator.frontend.elements.parent.focus({ preventScroll: true });
           } catch (error) {
             console.warn("EmulatorJS player command failed: " + message.command, error);
@@ -602,7 +602,7 @@ ${TAKE_CORE_STATE_SCRIPT}
           }
           document.documentElement.classList.add("rw-native-controls");
           window.addEventListener("pointermove", reportActivity, true);
-          // EmulatorJS has no option that turns its right-click menu off, so the press stops before it gets there.
+          // EmulatorJS has no option to turn its right-click menu off. The press stops before reaching it.
           window.addEventListener(
             "contextmenu",
             (event) => {

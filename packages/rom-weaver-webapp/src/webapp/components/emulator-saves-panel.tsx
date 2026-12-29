@@ -249,7 +249,7 @@ const useImportPreview = (pending: PendingImport | undefined, sha1: string, slot
   return checked?.target === target ? checked?.preview : undefined;
 };
 
-/** Which slot an imported state goes into. Other kinds have none. */
+/** Which slot an imported state goes into; other kinds have none. */
 const ImportSlotField = ({
   kind,
   slot,

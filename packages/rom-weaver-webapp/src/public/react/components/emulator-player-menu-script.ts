@@ -1,6 +1,6 @@
 /**
- * The frame half of the app's player menu. EmulatorJS builds its settings, control and cheat menus in the frame and
- * keeps their state there, so this reads them into plain data for the app to draw, and applies the app's choices.
+ * The frame half of the app's player menu. EmulatorJS builds its settings, control and cheat menus, and their state, in
+ * the frame. This script reads them as plain data for the app to draw. It also applies the app's choices.
  */
 
 type PlayerSetting = {
