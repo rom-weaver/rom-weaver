@@ -113,9 +113,10 @@ describe("groupDocNavigationRoutes", () => {
       "Development",
       "Legal",
     ]);
-    expect(
-      shelves.slice(2, 13).every((shelf) => shelf.routes.length <= (shelf.title === "Patching & weaves" ? 13 : 9)),
-    ).toBe(true);
+    const largeShelfLimits: Record<string, number> = { "Patching & weaves": 13, "Edit saves": 12 };
+    expect(shelves.slice(2, 13).every((shelf) => shelf.routes.length <= (largeShelfLimits[shelf.title] ?? 9))).toBe(
+      true,
+    );
     expect(shelves.some((shelf) => shelf.title === "How-to guides")).toBe(false);
   });
 
@@ -142,13 +143,31 @@ describe("groupDocNavigationRoutes", () => {
     expect(new Set(topicSlugs)).toEqual(new Set(howToSlugs));
   });
 
-  it("shelves the console patch guides together and save conversion with saves", () => {
+  it("shelves the console patch and save editor guides together and save conversion with saves", () => {
     const slugsOn = (title: string) =>
       shelves.find((shelf) => shelf.title === title)?.routes.map((route) => route.slug);
     expect(slugsOn("Patch by console")).toEqual([
       "docs/patch-gamecube-wii-games",
       "docs/patch-ps2-games",
       "docs/patch-3ds-roms",
+      "docs/patch-gba-roms",
+      "docs/patch-snes-roms",
+      "docs/patch-ds-roms",
+      "docs/patch-ps1-games",
+    ]);
+    expect(slugsOn("Edit saves")).toEqual([
+      "docs/edit-game-saves",
+      "docs/pokemon-save-editor",
+      "docs/zelda-save-editor",
+      "docs/gba-save-editor",
+      "docs/mario-save-editor",
+      "docs/ps1-save-editor",
+      "docs/gamecube-save-editor",
+      "docs/ds-save-editor",
+      "docs/n64-save-editor",
+      "docs/ps2-save-editor",
+      "docs/snes-save-editor",
+      "docs/cli-save",
     ]);
     expect(slugsOn("Create & convert saves")).toEqual([
       "docs/create-game-saves-browser",

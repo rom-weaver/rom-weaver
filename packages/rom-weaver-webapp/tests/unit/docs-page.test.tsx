@@ -884,7 +884,7 @@ Fixture description.
 
   it.each([
     ["docs/cli-get-started", ["/docs/faq", "/docs/cli-apply"]],
-    ["docs/create-game-saves-browser", ["/docs/ps1-save-editor", "/docs/convert-game-saves-browser"]],
+    ["docs/create-game-saves-browser", ["/docs/snes-save-editor", "/docs/convert-game-saves-browser"]],
   ])("follows the sidebar's order for one audience from %s", (slug, hrefs) => {
     render(<DocsPage active slug={slug} />);
     const steps = [...document.querySelectorAll<HTMLAnchorElement>(".docs-onward .docs-step")];

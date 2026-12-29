@@ -52,6 +52,7 @@ Guided runs in the app: [Apply](https://rom-weaver.com/apply-rom-patches?guide=a
 | --- | --- |
 | Add a translation or other game change | [Apply a patch](how-to/apply-rom-patches.md) |
 | Patch a GameCube, Wii, PS2, or 3DS game | [GameCube or Wii](how-to/patch-gamecube-wii-games-browser.md), [PS2](how-to/patch-ps2-games-browser.md), or [3DS](how-to/patch-3ds-roms-browser.md) |
+| Patch a GBA, SNES, DS, or PlayStation 1 game | [GBA](how-to/patch-gba-roms-browser.md), [SNES](how-to/patch-snes-roms-browser.md), [DS](how-to/patch-ds-roms-browser.md), or [PlayStation 1](how-to/patch-ps1-games-browser.md) |
 | Fix a checksum mismatch or "needs a different ROM" error | [Fix a source ROM checksum mismatch](how-to/fix-checksum-errors.md) |
 | Change a patch's format, such as BPS to IPS | [Convert a patch](how-to/convert-patch-format-browser.md) |
 | Remove a PPF patch from a game | [Undo a PPF patch](how-to/undo-ppf-browser.md) |
@@ -83,6 +84,7 @@ Guided runs in the app: [Apply](https://rom-weaver.com/apply-rom-patches?guide=a
 | Use cheat codes | [Add cheats](how-to/use-browser-cheats.md) |
 | Play a game or back up progress | [Play and test a ROM](how-to/test-roms-in-browser.md) |
 | Change saved progress | [Edit a save](how-to/edit-game-saves.md) or [create a fresh save](how-to/create-game-saves-browser.md) |
+| Edit console saves | [GameCube](how-to/edit-gamecube-saves-browser.md), [Nintendo DS](how-to/edit-ds-saves-browser.md), [Nintendo 64](how-to/edit-n64-saves-browser.md), [PS2](how-to/edit-ps2-saves-browser.md), or [Super Nintendo](how-to/edit-snes-saves-browser.md) |
 | Use a save in another emulator or flashcart | [Convert a save](how-to/convert-game-saves-browser.md) |
 | Work without an internet connection | [Set up offline use](how-to/browser-settings.md#prepare-for-offline-use) |
 | Connect an AI agent | [Use MCP and browser agents](how-to/use-mcp.md) |
@@ -113,6 +115,10 @@ Procedures for specific tasks.
 - [Patch a GameCube or Wii game](how-to/patch-gamecube-wii-games-browser.md)
 - [Patch a PS2 game](how-to/patch-ps2-games-browser.md)
 - [Patch a 3DS ROM](how-to/patch-3ds-roms-browser.md)
+- [Patch a GBA ROM](how-to/patch-gba-roms-browser.md)
+- [Patch a SNES ROM](how-to/patch-snes-roms-browser.md)
+- [Patch a Nintendo DS ROM](how-to/patch-ds-roms-browser.md)
+- [Patch a PlayStation 1 game](how-to/patch-ps1-games-browser.md)
 - [Fix a source ROM checksum mismatch](how-to/fix-checksum-errors.md)
 - [Undo a PPF patch](how-to/undo-ppf-browser.md)
 
@@ -161,6 +167,11 @@ Procedures for specific tasks.
 - [Edit GBA saves](how-to/edit-gba-saves-browser.md)
 - [Edit Mario saves](how-to/edit-mario-saves-browser.md)
 - [Edit PS1 memory card saves](how-to/edit-ps1-saves-browser.md)
+- [Edit GameCube saves](how-to/edit-gamecube-saves-browser.md)
+- [Edit Nintendo DS saves](how-to/edit-ds-saves-browser.md)
+- [Edit Nintendo 64 saves](how-to/edit-n64-saves-browser.md)
+- [Edit PS2 memory card saves](how-to/edit-ps2-saves-browser.md)
+- [Edit Super Nintendo saves](how-to/edit-snes-saves-browser.md)
 - [Create game saves in the browser](how-to/create-game-saves-browser.md)
 - [Convert game saves in the browser](how-to/convert-game-saves-browser.md)
 

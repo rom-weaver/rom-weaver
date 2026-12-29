@@ -33,7 +33,7 @@ Ainda não tem arquivos? Abra a [prática guiada](https://rom-weaver.com/apply-r
 
 Um ZIP, 7z ou RAR com qualquer um dos dois funciona sem descompactar antes.
 
-Se o jogo for de GameCube, Wii, PS2 ou 3DS, veja o guia do seu console (em inglês): [GameCube e Wii](../../how-to/patch-gamecube-wii-games-browser.md), [PS2](../../how-to/patch-ps2-games-browser.md) ou [3DS](../../how-to/patch-3ds-roms-browser.md). Um dump criptografado de 3DS e um descriptografado são arquivos diferentes: um patch feito para um não funciona no outro.
+Se o jogo for de GameCube, Wii, PS2, 3DS, Game Boy Advance, Super Nintendo, Nintendo DS ou PlayStation 1, veja o guia do seu console (em inglês): [GameCube e Wii](../../how-to/patch-gamecube-wii-games-browser.md), [PS2](../../how-to/patch-ps2-games-browser.md), [3DS](../../how-to/patch-3ds-roms-browser.md), [Game Boy Advance](../../how-to/patch-gba-roms-browser.md), [Super Nintendo](../../how-to/patch-snes-roms-browser.md), [Nintendo DS](../../how-to/patch-ds-roms-browser.md) ou [PlayStation 1](../../how-to/patch-ps1-games-browser.md). Um dump criptografado de 3DS e um descriptografado são arquivos diferentes: um patch feito para um não funciona no outro.
 
 Confira nas notas do autor a região, a revisão, o checksum e se a ROM deve ter cabeçalho. Compare o checksum, não o nome do arquivo.
 

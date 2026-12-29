@@ -57,6 +57,18 @@ const RELATED_LINKS: Record<string, RelatedEntry> = {
   "docs/patch-3ds-roms": {
     tools: [{ labelId: "ui.docs.toolApply", view: "patcher" }],
   },
+  "docs/patch-gba-roms": {
+    tools: [{ labelId: "ui.docs.toolApply", view: "patcher" }],
+  },
+  "docs/patch-snes-roms": {
+    tools: [{ labelId: "ui.docs.toolApply", view: "patcher" }],
+  },
+  "docs/patch-ds-roms": {
+    tools: [{ labelId: "ui.docs.toolApply", view: "patcher" }],
+  },
+  "docs/patch-ps1-games": {
+    tools: [{ labelId: "ui.docs.toolApply", view: "patcher" }],
+  },
   "docs/apply-rom-patches": {
     tools: [
       {
@@ -145,6 +157,21 @@ const RELATED_LINKS: Record<string, RelatedEntry> = {
     tools: [{ labelId: "ui.docs.toolSave", view: "save-editor" }],
   },
   "docs/ps1-save-editor": {
+    tools: [{ labelId: "ui.docs.toolSave", view: "save-editor" }],
+  },
+  "docs/gamecube-save-editor": {
+    tools: [{ labelId: "ui.docs.toolSave", view: "save-editor" }],
+  },
+  "docs/ds-save-editor": {
+    tools: [{ labelId: "ui.docs.toolSave", view: "save-editor" }],
+  },
+  "docs/n64-save-editor": {
+    tools: [{ labelId: "ui.docs.toolSave", view: "save-editor" }],
+  },
+  "docs/ps2-save-editor": {
+    tools: [{ labelId: "ui.docs.toolSave", view: "save-editor" }],
+  },
+  "docs/snes-save-editor": {
     tools: [{ labelId: "ui.docs.toolSave", view: "save-editor" }],
   },
   "docs/extract-chd": {

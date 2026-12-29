@@ -64,6 +64,10 @@ The homepage and published tool pages have Markdown alternatives at `/index.md` 
 - [Patch a GameCube or Wii game](https://rom-weaver.com/docs/patch-gamecube-wii-games): Browser steps to patch an ISO or RVZ, saved as RVZ or ISO.
 - [Patch a PS2 game](https://rom-weaver.com/docs/patch-ps2-games): Browser steps to patch an ISO, BIN/CUE, or CHD, saved as CHD or ISO.
 - [Patch a 3DS ROM](https://rom-weaver.com/docs/patch-3ds-roms): Browser steps for a `.3ds`, `.cci`, `.z3ds`, or `.zcci` ROM. Covers encrypted and decrypted ROMs.
+- [Patch a GBA ROM](https://rom-weaver.com/docs/patch-gba-roms): Browser steps to patch a `.gba` ROM with UPS, BPS, IPS, or xdelta, including archives, trimming, header notes, and checksums.
+- [Patch a SNES ROM](https://rom-weaver.com/docs/patch-snes-roms): Browser steps to patch `.sfc` and `.smc` ROMs with BPS or IPS, copier headers, MSU-1 pack renaming, and Emulator testing.
+- [Patch a Nintendo DS ROM](https://rom-weaver.com/docs/patch-ds-roms): Browser steps to patch a `.nds` ROM with xdelta, BPS, or IPS, restore trimmed padding, and test the result.
+- [Patch a PlayStation 1 game](https://rom-weaver.com/docs/patch-ps1-games): Browser steps to patch BIN/CUE, CHD, or PBP discs with PPF, xdelta, or BPS and undo PPF3 patches.
 - [Apply Dreamcast DCP patches](https://rom-weaver.com/docs/apply-rom-patches#apply-a-dreamcast-dcp-patch): Rebuild a Dreamcast disc in the browser from one DCP patch and its GDI or CUE with tracks, a GD-ROM CHD, or an archive of them. DCP must run alone.
 - [Use cheats guide](https://rom-weaver.com/docs/use-cheats): Bake ROM cheats into a ROM from the browser Apply workflow.
 - [Convert BPS to IPS and other ROM patch formats](https://rom-weaver.com/docs/convert-patch-format): Rebuild a BPS, IPS, UPS, or xdelta patch in another format from the clean ROM it was made for.
@@ -77,6 +81,11 @@ The homepage and published tool pages have Markdown alternatives at `/index.md` 
 - [Edit GBA saves](https://rom-weaver.com/docs/gba-save-editor): Browser steps to edit a supported Game Boy Advance save, and what an unsupported result means.
 - [Edit Mario saves](https://rom-weaver.com/docs/mario-save-editor): Browser steps for Super Mario World, Super Mario 64, Mario Kart, Paper Mario, Mario Party, and Super Mario RPG saves.
 - [Edit PS1 memory card saves](https://rom-weaver.com/docs/ps1-save-editor): Browser steps to edit a game save inside a PlayStation memory card, including Final Fantasy VII to IX and Resident Evil.
+- [Edit GameCube saves](https://rom-weaver.com/docs/gamecube-save-editor): Browser steps for `.gci`, `.gcs`, MaxDrive `.sav`, and memory card GameCube saves, including splitting cards and checksum repair.
+- [Edit Nintendo DS saves](https://rom-weaver.com/docs/ds-save-editor): Browser steps for raw `.sav`, DeSmuME `.dsv`, and Action Replay `.duc` or `.dss` Nintendo DS saves.
+- [Edit Nintendo 64 saves](https://rom-weaver.com/docs/n64-save-editor): Browser steps for `.eep`, `.sra`, `.fla`, Controller Pak `.mpk`, DexDrive `.n64`, and combined `.srm` Nintendo 64 saves.
+- [Edit PS2 memory card saves](https://rom-weaver.com/docs/ps2-save-editor): Browser steps for `.ps2` cards, `.psu`, `.psv`, and PS2 cheat-device save exports.
+- [Edit Super Nintendo saves](https://rom-weaver.com/docs/snes-save-editor): Browser steps for raw `.srm` and `.sav` Super Nintendo saves, including fresh Super Mario World and A Link to the Past saves.
 - [Create game saves in the browser](https://rom-weaver.com/docs/create-game-saves-browser): Generate fresh Super Mario World or Zelda saves and edit their properties before download.
 - [Convert game saves in the browser](https://rom-weaver.com/docs/convert-game-saves-browser): Browser steps to convert a DeSmuME .dsv, GameShark SP, PlayStation card, or Nintendo 64 save to another emulator's or flashcart's format or size.
 
