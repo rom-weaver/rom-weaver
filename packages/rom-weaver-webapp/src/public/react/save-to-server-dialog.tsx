@@ -20,10 +20,10 @@ import {
 } from "../../lib/remote/remote-server.ts";
 import type { SaveExport } from "../../lib/remote/save-export.ts";
 import { triggerBrowserDownload } from "../../platform/browser/browser-download.ts";
-import type { Localizer } from "../../presentation/localization/index.ts";
 import { formatByteSize } from "../../presentation/workflow-presentation.ts";
 import { Modal } from "./components/ds/modal.tsx";
 import { CompactBar } from "./remote-browser-chrome.tsx";
+import { type RemoteErrorMessages, useDescribeRemoteError, useLatestRequest } from "./remote-download.tsx";
 import type { Listing } from "./remote-folder-view.tsx";
 import { useUiLocalizer } from "./settings-context.tsx";
 
@@ -33,11 +33,14 @@ const sourceOf = (server: RemoteServer) => ({
   rootUrl: server.rootUrl,
 });
 
-const STATUS_MESSAGES: Readonly<Record<number, Parameters<Localizer["message"]>[0]>> = {
-  401: "ui.remoteLibrary.error.denied",
-  403: "ui.remoteLibrary.error.denied",
-  405: "ui.remoteSave.error.readOnly",
-  507: "ui.remoteSave.error.full",
+const WRITE_ERRORS: RemoteErrorMessages = {
+  blocked: "ui.remoteSave.error.blocked",
+  byStatus: {
+    401: "ui.remoteLibrary.error.denied",
+    403: "ui.remoteLibrary.error.denied",
+    405: "ui.remoteSave.error.readOnly",
+    507: "ui.remoteSave.error.full",
+  },
 };
 
 const holds = (listing: Listing | null, name: string) =>
@@ -86,13 +89,6 @@ const Entries = ({
   );
 };
 
-const describeError = (localizer: Localizer, reason: unknown) => {
-  if (!(reason instanceof RemoteFetchError)) return reason instanceof Error ? reason.message : String(reason);
-  if (reason.kind === "blocked") return localizer.message("ui.remoteSave.error.blocked");
-  const byStatus = reason.status === null ? undefined : STATUS_MESSAGES[reason.status];
-  return byStatus ? localizer.message(byStatus) : reason.message;
-};
-
 const list = async (server: RemoteServer, path: string, signal: AbortSignal): Promise<Listing> => ({
   entries: await listRemoteFolder(sourceOf(server), path, signal),
   path,
@@ -109,63 +105,43 @@ const listRemembered = (server: RemoteServer, signal: AbortSignal) => {
 
 /** The open folder on the server, and the write into it. */
 const useSaveFolder = (server: RemoteServer | null, name: string, data: Blob) => {
-  const localizer = useUiLocalizer();
+  const describeError = useDescribeRemoteError(WRITE_ERRORS);
   const [listing, setListing] = useState<Listing | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
   const [savedTo, setSavedTo] = useState<string | null>(null);
-  const abortRef = useRef<AbortController | null>(null);
+  const { busy, cancel, error, run, setError } = useLatestRequest(describeError);
 
-  /** Runs one request at a time; a newer one replaces it. */
-  const run = async (action: (target: RemoteServer, signal: AbortSignal) => Promise<void>) => {
+  const show = (load: (target: RemoteServer, signal: AbortSignal) => Promise<Listing>) => {
     if (!server) return;
-    abortRef.current?.abort();
-    const controller = new AbortController();
-    abortRef.current = controller;
-    setBusy(true);
-    setError("");
-    try {
-      await action(server, controller.signal);
-    } catch (reason) {
-      if (!controller.signal.aborted) setError(describeError(localizer, reason));
-    } finally {
-      if (abortRef.current === controller) {
-        abortRef.current = null;
-        setBusy(false);
-      }
-    }
-  };
-
-  const show = (load: (target: RemoteServer, signal: AbortSignal) => Promise<Listing>) =>
-    void run(async (target, signal) => {
-      const next = await load(target, signal);
+    void run(async (signal) => {
+      const next = await load(server, signal);
       if (!signal.aborted) setListing(next);
     });
+  };
 
   const openRef = useRef(() => show(listRemembered));
   useEffect(() => {
     openRef.current();
-    return () => abortRef.current?.abort();
   }, []);
 
   const save = () => {
-    if (!listing) return;
-    void run(async (target, signal) => {
+    if (!(server && listing)) return;
+    void run(async (signal) => {
       // A file that appeared since the folder was listed is shown before it can be replaced.
-      const fresh = await list(target, listing.path, signal);
+      const fresh = await list(server, listing.path, signal);
       if (signal.aborted) return;
       setListing(fresh);
       if (!holds(listing, name) && holds(fresh, name)) return;
-      await writeRemoteFile(sourceOf(target), fresh.path, name, data, signal);
+      await writeRemoteFile(sourceOf(server), { data, name, path: fresh.path }, signal);
       // A file list read for search before this write does not hold the new file.
       resetRemoteIndex();
-      rememberRemoteSaveFolder(target, fresh.path);
+      rememberRemoteSaveFolder(server, fresh.path);
       if (!signal.aborted) setSavedTo(fresh.path);
     });
   };
 
   return {
-    abort: () => abortRef.current?.abort(),
+    abort: cancel,
+    describeError,
     busy,
     error,
     listing,
@@ -237,7 +213,7 @@ const SaveToServerDialog = ({ request }: { request: SaveExport }) => {
   const download = () => {
     void triggerBrowserDownload(request.blob, request.fileName, { interactive: true })
       .then(() => request.settle(true))
-      .catch((reason: unknown) => folder.setError(describeError(localizer, reason)));
+      .catch((reason: unknown) => folder.setError(folder.describeError(reason)));
   };
 
   const close = () => {

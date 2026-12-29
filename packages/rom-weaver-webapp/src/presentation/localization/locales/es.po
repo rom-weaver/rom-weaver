@@ -950,6 +950,11 @@ msgstr "Un weave de rom-weaver es una receta para aplicar una cadena de parches 
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.weaveSavesSkipped"
+msgstr "Las partidas guardadas no se cargan con un weave. Vuelve a añadir {fileNames} cuando el juego esté en marcha."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "error.INVALID_SETTINGS"
 msgstr "Un ajuste tiene un valor que rom-weaver no puede usar. Revisa los Ajustes o pulsa Restablecer."
 

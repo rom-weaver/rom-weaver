@@ -84,7 +84,7 @@ describe("writeRemoteFile", () => {
     const fetchMock = vi.fn<typeof fetch>(async () => new Response(null, { status: 201 }));
     vi.stubGlobal("fetch", fetchMock);
 
-    await writeRemoteFile(source, "saves/", "../A #1.srm", new Blob(["x"]));
+    await writeRemoteFile(source, { data: new Blob(["x"]), name: "../A #1.srm", path: "saves/" });
 
     expect(String(fetchMock.mock.calls[0]?.[0])).toBe("https://host.example/dav/saves/..-A%20%231.srm");
     expect(fetchMock.mock.calls[0]?.[1]?.method).toBe("PUT");
@@ -94,8 +94,12 @@ describe("writeRemoteFile", () => {
     const fetchMock = vi.fn<typeof fetch>();
     vi.stubGlobal("fetch", fetchMock);
 
-    await expect(writeRemoteFile({ ...source, kind: "s3" }, "", "a.srm", new Blob())).rejects.toThrow("WebDAV");
-    await expect(writeRemoteFile(source, "../", "a.srm", new Blob())).rejects.toThrow("Invalid folder path.");
+    await expect(
+      writeRemoteFile({ ...source, kind: "s3" }, { data: new Blob(), name: "a.srm", path: "" }),
+    ).rejects.toThrow("WebDAV");
+    await expect(writeRemoteFile(source, { data: new Blob(), name: "a.srm", path: "../" })).rejects.toThrow(
+      "Invalid folder path.",
+    );
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });

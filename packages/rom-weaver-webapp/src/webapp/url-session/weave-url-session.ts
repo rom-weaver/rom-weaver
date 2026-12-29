@@ -78,6 +78,51 @@ const acquireWeaveFiles = async (
   return { acquiredPatchFiles, entries, remoteSourceFetches, romFile };
 };
 
+/** Parses the downloaded weave and frees the download, whether or not parsing works. */
+const parseFetchedWeave = async (
+  weaveFetch: Awaited<ReturnType<typeof fetchRemoteFiles>>[number],
+  signal?: AbortSignal,
+) => {
+  const { browserRuntime } = await import("../../platform/browser/workflow-runtime.ts");
+  const parse = browserRuntime.weave?.parse;
+  try {
+    if (!parse) throw new Error("Weave parsing is not available in this runtime");
+    return await parse({ fileName: weaveFetch.file.name, signal, source: weaveFetch.file });
+  } finally {
+    await weaveFetch.cleanup();
+  }
+};
+
+const toWeaveApplySession = (
+  plan: ReturnType<typeof buildWeaveApplySessionPlan>,
+  entries: WeaveApplySessionEntry[],
+  romFile: File | null | undefined,
+): WeaveApplySession => ({
+  chainEndpointChecks: plan.chainEndpointChecks,
+  entries,
+  key: plan.key,
+  patchBasis: plan.patchBasis,
+  ...(plan.romChecks ? { romChecks: plan.romChecks } : {}),
+  ...(plan.romMember ? { romMember: plan.romMember } : {}),
+  ...(plan.recordsCheats ? { recordsCheats: true } : {}),
+  ...(plan.name ? { name: plan.name } : {}),
+  outputDefaults: plan.outputDefaults,
+  ...(romFile ? { romFileName: romFile.name } : {}),
+  ...(!romFile && plan.romExpectation ? { romExpectation: plan.romExpectation } : {}),
+  warnings: plan.warnings,
+});
+
+const readMsu1Files = (
+  sources: NonNullable<Awaited<ReturnType<typeof parseFetchedWeave>>["result"]["msu1Sources"]>,
+  extractedFiles: Awaited<ReturnType<typeof parseFetchedWeave>>["extractedFiles"],
+) =>
+  sources.map((source) => {
+    if (source.kind !== "extracted") throw new Error("Include the MSU-1 files in the weave archive.");
+    const file = extractedFiles.get(source.extractedPath);
+    if (!file) throw new Error(`Missing MSU-1 file: ${source.extractedPath}`);
+    return file;
+  });
+
 const loadWeaveUrlSession = async (
   weaveUrl: string,
   hooks: LoadWeaveUrlSessionHooks = {},
@@ -95,23 +140,7 @@ const loadWeaveUrlSession = async (
     signal,
   );
   if (!weaveFetch) throw new Error(`Weave download returned no file: ${weaveUrl}`);
-  const { browserRuntime } = await import("../../platform/browser/workflow-runtime.ts");
-  const parse = browserRuntime.weave?.parse;
-  if (!parse) {
-    await weaveFetch.cleanup();
-    throw new Error("Weave parsing is not available in this runtime");
-  }
-  const parsed = await (async () => {
-    try {
-      return await parse({
-        fileName: weaveFetch.file.name,
-        signal,
-        source: weaveFetch.file,
-      });
-    } finally {
-      await weaveFetch.cleanup();
-    }
-  })();
+  const parsed = await parseFetchedWeave(weaveFetch, signal);
   const { result, extractedFiles } = parsed;
   let remoteSourceFetches: Awaited<ReturnType<typeof fetchRemoteFiles>> = [];
   const cleanup = createCleanupOnce(async () => {
@@ -124,30 +153,9 @@ const loadWeaveUrlSession = async (
     for (const warning of plan.warnings) logger.warn(`weave warning: ${warning}`);
     const acquisition = await acquireWeaveFiles(plan, extractedFiles, onProgress, signal);
     remoteSourceFetches = acquisition.remoteSourceFetches;
-    const { acquiredPatchFiles, entries } = acquisition;
-    const acquiredRomFile = acquisition.romFile;
-    const session: WeaveApplySession = {
-      chainEndpointChecks: plan.chainEndpointChecks,
-      entries,
-      key: plan.key,
-      patchBasis: plan.patchBasis,
-      ...(plan.romChecks ? { romChecks: plan.romChecks } : {}),
-      ...(plan.romMember ? { romMember: plan.romMember } : {}),
-      ...(plan.recordsCheats ? { recordsCheats: true } : {}),
-      ...(plan.name ? { name: plan.name } : {}),
-      outputDefaults: plan.outputDefaults,
-      ...(acquiredRomFile ? { romFileName: acquiredRomFile.name } : {}),
-      ...(!acquiredRomFile && plan.romExpectation ? { romExpectation: plan.romExpectation } : {}),
-      warnings: plan.warnings,
-    };
-    if (result.msu1Sources?.length) {
-      session.msu1Files = result.msu1Sources.map((source) => {
-        if (source.kind !== "extracted") throw new Error("Include the MSU-1 files in the weave archive.");
-        const file = extractedFiles.get(source.extractedPath);
-        if (!file) throw new Error(`Missing MSU-1 file: ${source.extractedPath}`);
-        return file;
-      });
-    }
+    const { acquiredPatchFiles, entries, romFile: acquiredRomFile } = acquisition;
+    const session = toWeaveApplySession(plan, entries, acquiredRomFile);
+    if (result.msu1Sources?.length) session.msu1Files = readMsu1Files(result.msu1Sources, extractedFiles);
     const files = [...(acquiredRomFile ? [acquiredRomFile] : []), ...acquiredPatchFiles];
     logger.info(`weave session loaded (${files.length} file(s), ${entries.length} patch(es))`);
     return { cleanup, files, session };

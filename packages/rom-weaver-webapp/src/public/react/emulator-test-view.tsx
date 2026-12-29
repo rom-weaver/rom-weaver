@@ -519,6 +519,9 @@ type EmulatorTestViewProps = {
   pageDrop?: PageFileDrop | null;
   /** Takes a weave, which Apply has to build before there is a game to play. */
   onPlayWeave?: (files: File[]) => void;
+  /** Names of saves that were dropped with a weave and so were not loaded. */
+  skippedSaves?: string[];
+  onDismissSkippedSaves?: () => void;
 };
 
 /** Only these names can hold a weave, so any other pick loads without a listing. */
@@ -545,6 +548,7 @@ const hasTestNotices = ({
   ignoredSaves,
   invalidFds,
   shownSaveNotice,
+  skippedSaves,
 }: {
   closedGameName: string | null;
   currentGame: EmulatorSessionEntry | null;
@@ -552,7 +556,11 @@ const hasTestNotices = ({
   ignoredSaves: object | undefined;
   invalidFds: boolean;
   shownSaveNotice: object | undefined;
-}) => Boolean(error || invalidFds || ignoredSaves || shownSaveNotice || (!currentGame && closedGameName));
+  skippedSaves: string[] | undefined;
+}) => {
+  const hasSaveNotice = Boolean(ignoredSaves || shownSaveNotice || skippedSaves?.length);
+  return Boolean(error || invalidFds || hasSaveNotice || (!currentGame && closedGameName));
+};
 
 const PracticeStart = ({
   assetBaseUrl,
@@ -642,7 +650,13 @@ const useMsu1Pack = ({
   }, [currentGameId, localizer, pendingMsu1Files, saveId, setError]);
 };
 
-const EmulatorTestView = ({ active = true, onPlayWeave, pageDrop }: EmulatorTestViewProps) => {
+const EmulatorTestView = ({
+  active = true,
+  onDismissSkippedSaves,
+  onPlayWeave,
+  pageDrop,
+  skippedSaves,
+}: EmulatorTestViewProps) => {
   const { currentGame, currentGameId, currentIdentity, loadedGameRef } = useCurrentGame();
   const closedGameName = useClosedGameName();
   const assetBaseUrl = useRomWeaverAssetBaseUrl();
@@ -1175,7 +1189,7 @@ const EmulatorTestView = ({ active = true, onPlayWeave, pageDrop }: EmulatorTest
     (files: File[]): void | Promise<void> => {
       if (!(onPlayWeave && files.some(mayHoldWeave))) return loadDroppedFiles(files);
       return holdsWeave(files).then((weave) => {
-        if (weave) onPlayWeave(files.filter((file) => !isSaveFileName(file.name)));
+        if (weave) onPlayWeave(files);
         else loadDroppedFiles(files);
       });
     },
@@ -1250,7 +1264,15 @@ const EmulatorTestView = ({ active = true, onPlayWeave, pageDrop }: EmulatorTest
 
   const workflowEmpty = !(currentGame || busy);
   const shownSaveNotice = saveNoticeFor(currentGame, saveId, saveNotice);
-  const hasNotices = hasTestNotices({ closedGameName, currentGame, error, ignoredSaves, invalidFds, shownSaveNotice });
+  const hasNotices = hasTestNotices({
+    closedGameName,
+    currentGame,
+    error,
+    ignoredSaves,
+    invalidFds,
+    shownSaveNotice,
+    skippedSaves,
+  });
   const sampleTutorialReady = !sampleLoading && currentGame?.fileName === TEST_SAMPLE_ASSET;
 
   const scrolledGameRef = useRef<string | null>(null);
@@ -1482,6 +1504,8 @@ const EmulatorTestView = ({ active = true, onPlayWeave, pageDrop }: EmulatorTest
               invalidFds={invalidFds}
               onDismissError={() => setError(null)}
               onDismissIgnoredSaves={() => setIgnoredSaves(undefined)}
+              skippedSaves={skippedSaves}
+              onDismissSkippedSaves={onDismissSkippedSaves}
               onDismissSaveNotice={() => setSaveNotice(undefined)}
               onRetry={() => {
                 const localEntry = lastPickedLocalRef.current;

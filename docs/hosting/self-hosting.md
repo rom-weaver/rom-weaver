@@ -169,6 +169,10 @@ docker run --detach --name rom-weaver-webapp \
 
 **Add a password.** Without one, anyone who can reach the server can read `/data` and overwrite or add saves. Set `ROM_WEAVER_STORAGE_PASSWORD`, in `rom-weaver.env` with Compose, to require it. The user name is `rom-weaver` unless you set `ROM_WEAVER_STORAGE_USERNAME`. Visitors type the password in Settings; the browser forgets it when the tab closes. The app itself stays open to everyone. Use HTTPS, or the password travels in the clear.
 
+Saves are kept only when `/data` or `/data/saves` is a mount. With only another folder mounted, such as `/data/roms`, the container refuses saves, so none are lost when it is recreated. With `ROM_WEAVER_STORAGE=on` it accepts them without a mount and logs that they are not kept.
+
+Anyone who can upload can put any file there, so the server sends everything under `storage/` as a sandboxed download: a browser saves such a file instead of running it on the app's address.
+
 Storage is on only when something is mounted at or under `/data`. Set `ROM_WEAVER_STORAGE=off` to keep it off, or `on` to serve `/data` without a mount.
 
 ### Seed default settings

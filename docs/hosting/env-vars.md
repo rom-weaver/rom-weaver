@@ -48,7 +48,7 @@ The browser OPFS runner likewise has no constructor-level `program`, `argv0`, or
 | `HTTPS_PORT` | `docker-compose.yml` and the container | unset | Any value makes the container serve HTTPS on its port 8080. Compose also uses the value as the host port. |
 | `HTTPS_CERT_DIR` | `docker-compose.yml` | `./certs` | Host directory mounted read-only at `/certs`. |
 | `HTTPS_CERT`, `HTTPS_KEY` | the container | `/certs/fullchain.pem`, `/certs/privkey.pem` | Certificate and key paths inside the container. Set both or neither. |
-| `BASE_PATH` | the container | `/` | Path prefix that a reverse proxy strips. It changes only the 404 page. |
+| `BASE_PATH` | the container | `/` | Path prefix that a reverse proxy strips. It changes the 404 page and the built-in storage address. |
 | `PUID`, `PGID` | the container | `1000` | User and group the server runs as. Ignored with `docker run --user`. |
 | `TZ` | the container | UTC | Time zone of the container's logs. |
 | `DATA_DIR` | `docker-compose.yml` | `./rom-weaver-data` | Host folder mounted at `/data`. |

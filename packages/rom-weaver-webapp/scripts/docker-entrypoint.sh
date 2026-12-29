@@ -25,14 +25,19 @@ fi
 template_dir=${ROM_WEAVER_TEST_TEMPLATE_DIR:-/etc/rom-weaver}
 data_dir=${ROM_WEAVER_TEST_DATA_DIR:-/data}
 
+# Whether something is mounted at $1, or below it.
+is_mounted() {
+  awk -v dir="$1" '$5 == dir || index($5, dir "/") == 1 { found = 1 } END { exit !found }' \
+    "${ROM_WEAVER_TEST_MOUNTINFO:-/proc/self/mountinfo}" 2>/dev/null
+}
+
 # Storage is on when something is mounted at or under /data, so a copy that mounts nothing never
 # accepts uploads. ROM_WEAVER_STORAGE=on or off overrides that.
 case ${ROM_WEAVER_STORAGE:-auto} in
   on) storage=1 ;;
   off) storage= ;;
   auto)
-    if awk -v dir="$data_dir" '$5 == dir || index($5, dir "/") == 1 { found = 1 } END { exit !found }' \
-      "${ROM_WEAVER_TEST_MOUNTINFO:-/proc/self/mountinfo}" 2>/dev/null; then
+    if is_mounted "$data_dir"; then
       storage=1
     else
       storage=
@@ -357,9 +362,23 @@ elif [ -n "$storage_user" ]; then
   exit 64
 fi
 storage_root=
+saves_writable=
 if [ -n "$storage" ]; then
   storage_root=${base_path}storage/
-  if probe=$(mktemp "$data_dir/saves/.write-test.XXXXXX" 2>/dev/null); then
+  # A save written outside a mount is lost when the container is recreated. Only the saves folder itself
+  # or the whole of /data keeps it; a mount of another folder under /data does not.
+  if awk -v data="$data_dir" '$5 == data || $5 == data "/saves" { found = 1 } END { exit !found }' \
+    "${ROM_WEAVER_TEST_MOUNTINFO:-/proc/self/mountinfo}" 2>/dev/null; then
+    saves_writable=1
+  elif [ "${ROM_WEAVER_STORAGE:-auto}" = on ]; then
+    saves_writable=1
+    echo "Saves are lost when the container is recreated: nothing is mounted at $data_dir or $data_dir/saves" >&2
+  else
+    echo "Saves are refused: nothing is mounted at $data_dir or $data_dir/saves, so they would be lost when the container is recreated. Mount a folder there" >&2
+  fi
+  if [ -z "$saves_writable" ]; then
+    :
+  elif probe=$(mktemp "$data_dir/saves/.write-test.XXXXXX" 2>/dev/null); then
     rm -f "$probe"
   else
     echo "Saves cannot be written: $data_dir/saves is not writable by uid $(id -u). Set PUID and PGID to its owner" >&2
@@ -367,7 +386,7 @@ if [ -n "$storage" ]; then
   if [ -s "$runtime_dir/htpasswd" ]; then
     echo "Storage: $data_dir is served at $storage_root and needs the password" >&2
   else
-    echo "Storage: $data_dir is served at $storage_root. Anyone who reaches this server can read it and overwrite saves; set ROM_WEAVER_STORAGE_PASSWORD to require a password" >&2
+    echo "Storage: $data_dir is served at $storage_root. Anyone who reaches this server can read it${saves_writable:+ and overwrite saves}; set ROM_WEAVER_STORAGE_PASSWORD to require a password" >&2
   fi
 elif [ -n "${ROM_WEAVER_STORAGE_PASSWORD:-}" ]; then
   echo "Storage is off, so ROM_WEAVER_STORAGE_PASSWORD is unused: mount a folder under $data_dir or set ROM_WEAVER_STORAGE=on" >&2
@@ -507,10 +526,12 @@ storage_location() {
   if [ -n "$storage" ]; then
     printf '%s\n' 'location = /storage {' '  return 301 /storage/;' '}'
     storage_location /storage/ "$data_dir/"
-    storage_location /storage/saves/ "$data_dir/saves/" \
-      'dav_methods PUT;' \
-      'dav_access user:rw group:rw all:r;' \
-      'client_max_body_size 128m;'
+    if [ -n "$saves_writable" ]; then
+      storage_location /storage/saves/ "$data_dir/saves/" \
+        'dav_methods PUT;' \
+        'dav_access user:rw group:rw all:r;' \
+        'client_max_body_size 128m;'
+    fi
   fi
 } >"$runtime_dir/site.conf"
 

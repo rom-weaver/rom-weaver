@@ -59,6 +59,21 @@ http {
     "~^(200|206|304):/assets/" "max-age=86400";
   }
 
+  # Anyone who can reach the server may write a file under /storage/, and it shares the app's origin. A
+  # browser MUST NOT run it there: it downloads it, sandboxed, under the type the server names.
+  map $uri $rom_weaver_storage_nosniff {
+    default "";
+    "~^/storage/" nosniff;
+  }
+  map $uri $rom_weaver_storage_csp {
+    default "";
+    "~^/storage/" "sandbox; default-src 'none'";
+  }
+  map $uri $rom_weaver_storage_disposition {
+    default "";
+    "~^/storage/" attachment;
+  }
+
   map $uri $rom_weaver_link {
     default "";
     /index.html '</.well-known/api-catalog>; rel="api-catalog", </openapi.json>; rel="service-desc"; type="application/json", </docs/webapp-integration#url-sessions>; rel="service-doc"; type="text/html", </llms.txt>; rel="describedby"; type="text/plain", </index.md>; rel="alternate"; type="text/markdown"';
@@ -78,6 +93,10 @@ http {
     add_header Cross-Origin-Resource-Policy same-origin always;
     add_header Cache-Control $rom_weaver_cache_control always;
     add_header Link $rom_weaver_link;
+    # nginx leaves out a header whose value is empty, so these appear on storage responses only.
+    add_header X-Content-Type-Options $rom_weaver_storage_nosniff always;
+    add_header Content-Security-Policy $rom_weaver_storage_csp always;
+    add_header Content-Disposition $rom_weaver_storage_disposition always;
 
     if ($rom_weaver_moved) {
       return 301 $rom_weaver_moved$is_args$args;

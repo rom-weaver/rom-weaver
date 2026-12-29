@@ -854,6 +854,11 @@ msgstr "Um weave do rom-weaver é uma receita para aplicar uma sequência de pat
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.weaveSavesSkipped"
+msgstr "Um save não é carregado com um weave. Adicione {fileNames} novamente quando o jogo estiver rodando."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "error.INVALID_SETTINGS"
 msgstr "Uma configuração tem um valor que o rom-weaver não pode usar. Confira as Configurações ou pressione Redefinir."
 

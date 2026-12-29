@@ -45,8 +45,8 @@ const writeIfSmaller = (filePath, compressed, source) => {
   else fs.rmSync(filePath, { force: true });
 };
 
-// Build Brotli sidecars once; static-web-server can compress on demand for
-// clients that need another encoding. Compression runs on libuv's thread pool, so
+// Build Brotli sidecars once; nginx gzips on demand for clients that need
+// another encoding. Compression runs on libuv's thread pool, so
 // files compress in parallel; the bytes match the synchronous call (same input and
 // parameters), only the wall time changes.
 const brotliCompress = promisify(zlib.brotliCompress);

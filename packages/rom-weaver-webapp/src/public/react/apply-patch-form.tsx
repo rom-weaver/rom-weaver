@@ -2071,6 +2071,7 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
   );
   const weaveBench = useWeavePlayBench(weavePlay, {
     active,
+    onScreen: props.onScreen,
     busy: anyJobBusy,
     chainStatus: weaveChainStatus,
     defaultsPending: weaveDefaultsPending,

@@ -313,7 +313,7 @@ test("a pull request builds arm64 only for image definition changes", () => {
     // Other compile inputs use amd64 coverage on ordinary pull requests.
     ["Cargo.lock", "false", "false"],
     ["Cargo.toml", "false", "false"],
-    ["packages/rom-weaver-webapp/sws.toml", "false", "false"],
+    ["packages/rom-weaver-webapp/nginx/rom-weaver.conf.template", "false", "false"],
     ["packages/rom-weaver-webapp/scripts/compress-static-assets.mjs", "false", "false"],
     ["packages/rom-weaver-webapp/scripts/docker-entrypoint.sh", "false", "false"],
   ]) {
