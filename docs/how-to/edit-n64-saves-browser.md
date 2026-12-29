@@ -56,7 +56,7 @@ The editor edits only the game's own window in a combined save or its own note i
 
 ## Edit the save
 
-To open a save from the built-in Emulator, or to pick the game before you add the file, see [Other ways to open a save](edit-game-saves.md#other-ways-to-open-a-save).
+To open an Emulator save or pick the game first, see [Other ways to open a save](edit-game-saves.md#other-ways-to-open-a-save).
 
 1. Open [Save Editor](https://rom-weaver.com/rom-save-editor).
 2. Add the save file. Majora's Mask, Blast Corps, Castlevania, Gex 64, Kirby 64, Ogre Battle 64, Perfect Dark, Rayman 2, and several other titles open automatically. Super Mario 64, Paper Mario, Ocarina of Time, Banjo-Kazooie, Banjo-Tooie, GoldenEye 007, Donkey Kong 64, Mario Kart 64, and others ask you to choose a profile.
@@ -65,7 +65,7 @@ To open a save from the built-in Emulator, or to pick the game before you add th
 5. Use **Find a property** to find a field, change it, then select **Preview changes**.
 6. Select **Write edited copy**. If the file did not save, select **Download edited copy**.
 
-Where a game stores a checksum, the editor verifies it on load and repairs it in the edited copy. Your original save stays unchanged.
+The editor checks stored checksums on load and repairs them in the copy.
 
 ## Create a fresh save
 
@@ -75,11 +75,13 @@ Where a game stores a checksum, the editor verifies it on load and repairs it in
 - Mario Kart 64
 - GoldenEye 007 (File 1)
 
-Every other Nintendo 64 profile needs a save made by the game as its template. In [Save Editor](https://rom-weaver.com/rom-save-editor), open **Find & browse** and select the game card or its **File 1** button, edit the values, and download the result.
+Every other Nintendo 64 profile needs a save made by the game. In [Save Editor](https://rom-weaver.com/rom-save-editor), open **Find & browse**. Select the game card or **File 1** button, edit values, and download.
 
 ## Byte order and combined saves
 
-Nintendo 64 EEPROM and Controller Pak saves open only in the console's big-endian byte order. The editor reads some 32 KiB SRAM files and Majora's Mask's 128 KiB FlashRAM in either 32-bit word order, and an edit keeps the file's order. Ocarina of Time needs canonical big-endian 32 KiB SRAM. Super Mario 64, Paper Mario, and both Mario Party games reject byte-swapped files.
+Nintendo 64 EEPROM and Controller Pak saves open only in the console's big-endian byte order. Some 32 KiB SRAM files and Majora's Mask's FlashRAM open in either word order. An edit keeps that order. Ocarina of Time needs canonical big-endian 32 KiB SRAM.
+
+Super Mario 64, Paper Mario, and both Mario Party games reject byte-swapped files.
 
 A combined Mupen64Plus `.srm` stores its SRAM and FlashRAM in either byte order. If a game does not find its save after conversion, change the byte order or split the combined file with [Convert save](https://rom-weaver.com/convert-save):
 

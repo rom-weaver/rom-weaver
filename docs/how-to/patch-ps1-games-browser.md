@@ -37,7 +37,7 @@ An M3U playlist only lists discs for an emulator; Apply needs the disc image its
 6. Open **Options** for compression, **Split BIN by track**, or testing after the run.
 7. Choose **Apply & download** and save the result.
 
-Your original disc stays unchanged. Check that your emulator reads CHD before you keep only the CHD.
+Check that your emulator reads CHD before you keep only the CHD.
 
 ## Multi-track discs and CHD output
 
@@ -52,7 +52,9 @@ When saving raw files, Apply packages a `.bin/.cue` disc as an uncompressed ZIP.
 
 ## Check the disc and patch
 
-Compare the author's checksum with the disc image or track, never with a CHD, ZIP, or 7z around it. For a BIN/CUE disc, compare the track or merged BIN in the same layout the author describes: a merged BIN checksum differs from separate track checksums. [Checksum file](https://rom-weaver.com/file-checksum) can hash a file or an extracted payload.
+Compare the author's checksum with the disc image or track. Never compare it with a CHD, ZIP, or 7z.
+
+For a BIN/CUE disc, compare the track or merged BIN in the author's layout. A merged BIN checksum differs from separate track checksums. [Checksum file](https://rom-weaver.com/file-checksum) can hash a file or an extracted payload.
 
 - A BPS patch stores CRC32 checksums of the source, output, and patch, and Apply compares them.
 - An xdelta patch may use a BLAKE3 source digest or window checksums. A patch with neither can apply to a wrong source without a warning, so add the author's checksum as an input check when published.
@@ -76,7 +78,11 @@ PPF Undo only works when the patch contains undo data. The tool cannot undo arbi
 
 After Apply finishes, select **Play it** to test the result in the browser Emulator. Set **Open the Emulator after patching** under **Options** to **With a button** or **Automatically**. PlayStation is supported by the browser emulator.
 
-The Emulator reads a `.chd` directly, and a multi-track BIN/CUE disc may arrive as a ZIP of its cue sheet and tracks so the core can find the audio. A single-disc `.pbp` shares its save ID with the disc's BIN and CHD; a multi-disc `.pbp` saves under the SHA-1 of the complete PBP, so saves from earlier first-disc sessions need manual export or import. Use [Make an M3U playlist](make-playlist-browser.md) for a multi-disc game in a desktop emulator. **Verify boot after Apply** under **Options** or in Settings reports **Boots**, **Blank or crashed**, or **Timed out**; [Test an Apply result](test-roms-in-browser.md#test-an-apply-result) explains what it proves.
+The Emulator reads a `.chd` directly. A multi-track BIN/CUE disc may arrive as a ZIP of its cue sheet and tracks. The core needs that layout for CD audio.
+
+A single-disc `.pbp` shares its save ID with the disc's BIN and CHD. A multi-disc `.pbp` saves under the full PBP's SHA-1. Saves from earlier first-disc sessions need manual export or import.
+
+Use [Make an M3U playlist](make-playlist-browser.md) for a multi-disc game in a desktop emulator. Under **Options** or in Settings, **Verify boot after Apply** checks for a picture. It reports **Boots**, **Blank or crashed**, or **Timed out**. [Test an Apply result](test-roms-in-browser.md#test-an-apply-result) explains what it proves.
 
 ## Troubleshooting
 

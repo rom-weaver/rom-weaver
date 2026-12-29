@@ -35,7 +35,7 @@ A save file or save state is not a patch. Apply needs the game ROM itself.
 5. In **Apply**, keep the `.nds` output format and name. Open **Options** for compression or testing after the run.
 6. Choose **Apply & download** and save the patched ROM.
 
-Your original ROM stays unchanged. [Choose the output and apply](apply-rom-patches.md#choose-the-output-and-apply) explains the filename, archive output, and other options.
+[Choose the output and apply](apply-rom-patches.md#choose-the-output-and-apply) explains the filename, archive output, and other options.
 
 ## Check trimmed and full dumps
 
@@ -48,7 +48,9 @@ If a patch fails its source check on a trimmed ROM, restore the padding with [Tr
 3. Select **Restore & download** and read the warning dialog. Select **Got it** to continue.
 4. Save the restored ROM and add it to Apply again.
 
-Restoring is byte-exact only for a ROM trimmed with a 12-byte revert marker, which browser Trim always writes for Nintendo DS ROMs. Without a marker, restoring fills `0xFF` and grows the file to the next power-of-two size, which may not match the original. [Restore padding](trim-roms-browser.md#restore-padding) lists the exact limits. You can also patch a full dump first and then trim the patched result with [Trim a ROM](trim-roms-browser.md#save-a-trimmed-copy).
+Restoring is byte-exact only for a ROM trimmed with a 12-byte revert marker. Browser Trim always writes that marker for Nintendo DS ROMs. Without a marker, restoring fills `0xFF` and grows the file to the next power of two. The size may not match the original.
+
+[Restore padding](trim-roms-browser.md#restore-padding) lists the exact limits. You can patch a full dump first and then trim the result with [Trim a ROM](trim-roms-browser.md#save-a-trimmed-copy).
 
 ## Check the ROM and patch
 
@@ -56,13 +58,17 @@ Restoring is byte-exact only for a ROM trimmed with a 12-byte revert marker, whi
 - An xdelta patch may store a BLAKE3 source digest (the armor option) or window checksums. A patch with neither applies to a wrong source without a warning, so add the author's checksum as an input check when one is published.
 - An IPS patch stores no checksums. The patch card shows **Ready, not checked** for any ROM. Open **Checks**, then **Input** → **Add**, and paste the author's CRC32, MD5, or SHA-1 to make Apply compare it.
 
-When Apply says **This patch needs a different ROM**, check the region and revision, whether one side is trimmed, and whether the file was already patched. [Fix a source ROM checksum mismatch](fix-checksum-errors.md) covers each cause, including the wrong file inside an archive. Apply recognizes the Nintendo DS header. **Repair the header checksum** in Settings (off by default) corrects the checksum stored inside the patched game for supported systems. Do not bypass a mismatch to repair it.
+When Apply says **This patch needs a different ROM**, check the region and revision. Also check the trim state and earlier patches. [Fix a source ROM checksum mismatch](fix-checksum-errors.md) covers each cause, including the wrong file inside an archive.
+
+Apply recognizes the Nintendo DS header. **Repair the header checksum** in Settings (off by default) corrects the stored game checksum. Do not bypass a mismatch to repair it.
 
 ## Test the patched ROM
 
 After Apply finishes, select **Play it** to test the result in the browser Emulator. Set **Open the Emulator after patching** under **Options** to **With a button** or **Automatically** to choose when the button appears. Nintendo DS is supported by the browser emulator.
 
-If the original game already has a save in the Emulator and the patched ROM has none, it offers **Copy save** when the ROMs name the same game, using the game code without the region letter. [Start a hack with the original game's save](test-roms-in-browser.md#start-a-hack-with-the-original-games-save) explains the offer and its undo. **Verify boot after Apply** under **Options** or in Settings reports **Boots**, **Blank or crashed**, or **Timed out**; [Test an Apply result](test-roms-in-browser.md#test-an-apply-result) explains what it proves.
+When the original game has an Emulator save and the patched ROM has none, it offers **Copy save**. The offer matches ROMs by game code without the region letter. [Start a hack with the original game's save](test-roms-in-browser.md#start-a-hack-with-the-original-games-save) explains the offer and its undo.
+
+Under **Options** or in Settings, **Verify boot after Apply** checks for a picture. It reports **Boots**, **Blank or crashed**, or **Timed out**. [Test an Apply result](test-roms-in-browser.md#test-an-apply-result) explains what it proves.
 
 ## Troubleshooting
 

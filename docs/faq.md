@@ -16,7 +16,7 @@ Find rom-weaver guides for ROM patching, checksum errors, supported files, priva
   - [Can I share the result?](#can-i-share-the-result)
 - [Applying a patch](#applying-a-patch)
   - [Which page should I use?](#which-page-should-i-use)
-  - [Can I patch a GBA, SNES, DS, or PlayStation 1 game?](#can-i-patch-a-gba-snes-ds-or-playstation-1-game)
+  - [Can I patch a Game Boy Advance, Super Nintendo, Nintendo DS, or PlayStation 1 game?](#can-i-patch-a-game-boy-advance-super-nintendo-nintendo-ds-or-playstation-1-game)
   - [How do I apply a BPS, IPS, UPS, or xdelta patch?](#how-do-i-apply-a-bps-ips-ups-or-xdelta-patch)
   - [Which patch format should I choose?](#which-patch-format-should-i-choose)
   - [Can I drop a ZIP or 7z without extracting it?](#can-i-drop-a-zip-or-7z-without-extracting-it)
@@ -100,9 +100,9 @@ Open [Save Editor](https://rom-weaver.com/rom-save-editor) from the app navigati
 
 [How to patch a ROM](how-to/apply-rom-patches.md), or [practise with supplied files](tutorials/first-patch.md).
 
-### Can I patch a GBA, SNES, DS, or PlayStation 1 game?
+### Can I patch a Game Boy Advance, Super Nintendo, Nintendo DS, or PlayStation 1 game?
 
-[Patch a GBA ROM](how-to/patch-gba-roms-browser.md), [patch a SNES ROM](how-to/patch-snes-roms-browser.md), [patch a Nintendo DS ROM](how-to/patch-ds-roms-browser.md), or [patch a PlayStation 1 game](how-to/patch-ps1-games-browser.md).
+Patch a [Game Boy Advance](how-to/patch-gba-roms-browser.md), [Super Nintendo](how-to/patch-snes-roms-browser.md), [Nintendo DS](how-to/patch-ds-roms-browser.md), or [PlayStation 1](how-to/patch-ps1-games-browser.md) game.
 
 ### How do I apply a BPS, IPS, UPS, or xdelta patch?
 
@@ -223,7 +223,7 @@ For terminal workflows, use [CLI archive commands](how-to/work-with-archives.md)
 
 ### Where are the console save editor guides?
 
-[GameCube](how-to/edit-gamecube-saves-browser.md), [Nintendo DS](how-to/edit-ds-saves-browser.md), [Nintendo 64](how-to/edit-n64-saves-browser.md), [PS2](how-to/edit-ps2-saves-browser.md), and [Super Nintendo](how-to/edit-snes-saves-browser.md) saves each have a step-by-step guide.
+[GameCube](how-to/edit-gamecube-saves-browser.md), [Nintendo DS](how-to/edit-ds-saves-browser.md), [Nintendo 64](how-to/edit-n64-saves-browser.md), [PlayStation 2](how-to/edit-ps2-saves-browser.md), and [Super Nintendo](how-to/edit-snes-saves-browser.md) saves each have a step-by-step guide.
 
 ### How do I back up my progress?
 

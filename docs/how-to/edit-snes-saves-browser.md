@@ -44,7 +44,7 @@ Every other SNES title needs manual profile selection with **Choose game profile
 
 ## Edit the save
 
-To open a save from the built-in Emulator, or to pick the game before you add the file, see [Other ways to open a save](edit-game-saves.md#other-ways-to-open-a-save).
+To open an Emulator save or pick the game first, see [Other ways to open a save](edit-game-saves.md#other-ways-to-open-a-save).
 
 1. Open [Save Editor](https://rom-weaver.com/rom-save-editor).
 2. Add the `.srm` or `.sav` file. Super Mario World, A Link to the Past, and the other automatically recognized games open without a game choice; if a save holds several used files, pick the one to edit.
@@ -53,25 +53,29 @@ To open a save from the built-in Emulator, or to pick the game before you add th
 5. Use **Find a property** to find a field, change it, then select **Preview changes**.
 6. Select **Write edited copy**. If the file did not save, select **Download edited copy**.
 
-Your original file stays unchanged. The editor writes a separate copy with the checksums repaired and unedited data preserved.
+The edited copy preserves unedited data.
 
 ## Create a fresh Super Mario World or Zelda save
 
-[Create game saves in the browser](create-game-saves-browser.md) generates fresh saves for Super Mario World and The Legend of Zelda: A Link to the Past without a template:
+Use [Create game saves in the browser](create-game-saves-browser.md) for fresh Super Mario World and A Link to the Past saves. They need no template:
 
 1. Open [Save Editor](https://rom-weaver.com/rom-save-editor) and choose the **Find & browse** tab.
 2. Select the game card or its **File 1** button. Super Mario World opens one file at Yoshi's House with the original initial movement flags, a matching backup, and two empty slots.
 3. A new Zelda: A Link to the Past save has one file named `LINK`, three hearts, no acquired equipment, a valid backup, and two empty slots.
 
-The game card and **File 1** button write the same bytes for Super Mario World. For Zelda they write the same two profiles too, but the game card shows named equipment, inventory, and progress choices while **File 1** shows raw numeric codes and raw name glyphs. Every other SNES game, and the other files of these two games, need a game-made template.
+The game card and **File 1** button write the same bytes for Super Mario World. For Zelda, both write the same bytes. The game card shows named choices; **File 1** shows raw codes and glyphs.
+
+Every other SNES game needs a game-made template. The other files of these two games also need one.
 
 ## Integrity and backups
 
 Super Mario World checks the file checksum and its backup. An edit rewrites both copies of each edited file and preserves unedited files; one valid copy can repair its damaged twin.
 
-A Link to the Past checks three primary files and their duplicate copies. The profiles require a valid primary file. They accept a stale backup and replace it from the repaired primary after an edit, but they do not recover a damaged primary from its backup.
+A Link to the Past checks three primary files and their duplicate copies. The game card uses the primary copy when both are valid. Otherwise it recovers from the valid copy. An edit repairs both copies of its target file.
 
-Each game validates the checksums and copies it covers. A damaged or invalid slot blocks editing. Editable fields and omissions are listed in the [schema catalog](../../data/save-schemas/README.md).
+The per-file profiles require a valid primary copy and replace a stale backup after an edit.
+
+Each game validates its checksums and copies. A file with no valid copy blocks editing. Editable fields and omissions are listed in the [schema catalog](../../data/save-schemas/README.md).
 
 ## Troubleshooting
 
@@ -79,7 +83,7 @@ Each game validates the checksums and copies it covers. A damaged or invalid slo
 | --- | --- |
 | **The game could not be identified.** | Select **Choose game profile** and pick the title and slot if it is listed. An unsupported game or a hack save stays unsupported. |
 | The game is listed, but its profile will not open | Check that the save is the game's own save, has the expected size, and comes from the supported region. A profile for another slot or game rejects the file. |
-| Integrity checks fail | Restore a known-good backup. The editor does not repair damaged sections; for A Link to the Past, a damaged primary file cannot be recovered from its backup here. |
+| Integrity checks fail | Restore a known-good backup. The editor does not repair damaged sections. |
 | A Super Mario World or Zelda edit refuses a value | Some values must stay within the game's stored limits. Read the message and use an allowed value. |
 | A fresh save is not offered for the game | Among Super Nintendo games, fresh generation exists only for Super Mario World and A Link to the Past. Use a save made by the game as your starting file in the Save Editor; [Create game saves in the browser](create-game-saves-browser.md) lists all fresh saves. |
 | A ROM hack save does not open | The editor lists retail games only. A hack save opens only if it passes the retail game's checks, and passing them does not prove the hack uses the same data locations. |

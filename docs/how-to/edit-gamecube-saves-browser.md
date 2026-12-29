@@ -37,7 +37,7 @@ The editor opens 34 GameCube titles, including:
 - The Legend of Zelda: Four Swords Adventures, Majora's Mask, Ocarina of Time, Ocarina of Time Master Quest, The Wind Waker, and Twilight Princess
 - 007: Agent Under Fire, Phantasy Star Online Episode I & II, TimeSplitters 2, and Wave Race: Blue Storm
 
-[Games by platform](../reference/save-editor.md#nintendo-gamecube) lists every supported title and its profile count. Each game exposes only the fields in the [schema catalog](../../data/save-schemas/README.md); support for a save file does not imply support for every game.
+[Games by platform](../reference/save-editor.md#nintendo-gamecube) lists every supported title and its profile count. Each game exposes only its [schema catalog](../../data/save-schemas/README.md) fields. File support does not imply game support.
 
 ## What do you need?
 
@@ -47,7 +47,7 @@ The editor opens 34 GameCube titles, including:
 
 ## Edit the save
 
-To open a save from the built-in Emulator, or to pick the game before you add the file, see [Other ways to open a save](edit-game-saves.md#other-ways-to-open-a-save).
+To open an Emulator save or pick the game first, see [Other ways to open a save](edit-game-saves.md#other-ways-to-open-a-save).
 
 1. Open [Save Editor](https://rom-weaver.com/rom-save-editor).
 2. Add the GameCube save or memory card file.
@@ -57,7 +57,7 @@ To open a save from the built-in Emulator, or to pick the game before you add th
 6. Use **Find a property** to find a field, change it, then select **Preview changes**.
 7. Select **Write edited copy**. If the file did not save, select **Download edited copy**.
 
-Only that game's file changes on a memory card. Every other save on the card stays as it was. GameCube saves are recognized automatically by their game and maker code, so most files open without a game choice.
+Only that game's file changes on a memory card. GameCube saves are recognized by game and maker code, so most open without a game choice.
 
 ## Split a memory card into .gci files
 
@@ -81,7 +81,7 @@ These GameCube games accept only some regions:
 
 GameCube Ocarina of Time covers the disc it shares with Master Quest and the Collector's Edition. GameCube Majora's Mask covers the Collector's Edition. The original The Legend of Zelda and Zelda II from the Collector's Edition are not supported.
 
-Where a game stores a checksum, the editor verifies it before editing and repairs it in the downloaded copy. Some games keep older copies of a save. When the newest copy is damaged, the editor opens the newest valid one without a warning. In Pikmin and Pikmin 2, a file with no valid copy is not shown.
+The editor verifies stored checksums and repairs them in the copy. Some games keep older copies of a save. When the newest copy is damaged, the editor opens the newest valid one without a warning. In Pikmin and Pikmin 2, a file with no valid copy is not shown.
 
 ## Troubleshooting
 

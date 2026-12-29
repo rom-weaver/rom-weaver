@@ -36,7 +36,11 @@ The editor opens 36 Nintendo DS titles, including:
 
 [Games by platform](../reference/save-editor.md#nintendo-ds) lists all 36 titles and the fields each one exposes. The [schema catalog](../../data/save-schemas/README.md) lists every profile and omission.
 
-Animal Crossing: Wild World and Blue Rescue Team cover the USA and Europe versions. Japanese Final Fantasy IV and Animal Crossing: Wild World saves use other layouts and are not recognized. Dragon Quest IV has one profile for USA and Europe and one for Japan. Dragon Quest Monsters: Joker also has two profiles, told apart by monster names; when the names fit both, both are offered. Dragon Quest Monsters: Joker 2 Professional and Tomodachi Collection were sold only in Japan. The Japanese versions of the other games are untested, except Dragon Quest V.
+Animal Crossing: Wild World and Blue Rescue Team cover the USA and Europe versions. Japanese Final Fantasy IV and Animal Crossing: Wild World saves use other layouts and are not recognized.
+
+Dragon Quest IV has one profile for USA and Europe and one for Japan. Dragon Quest Monsters: Joker has two profiles, told apart by monster names. Both are offered when both match.
+
+Dragon Quest Monsters: Joker 2 Professional and Tomodachi Collection were sold only in Japan. The Japanese versions of the other games are untested, except Dragon Quest V.
 
 ## Save sizes and containers
 
@@ -65,7 +69,7 @@ Pokémon Diamond, Pearl, Platinum, HeartGold, SoulSilver, Black, White, Black 2,
 
 ## Edit the save
 
-To open a save from the built-in Emulator, or to pick the game before you add the file, see [Other ways to open a save](edit-game-saves.md#other-ways-to-open-a-save).
+To open an Emulator save or pick the game first, see [Other ways to open a save](edit-game-saves.md#other-ways-to-open-a-save).
 
 1. Open [Save Editor](https://rom-weaver.com/rom-save-editor).
 2. Add the save file. Most DS games open without a game choice. Castlevania: Dawn of Sorrow, Portrait of Ruin, Order of Ecclesia, Solatorobo, and Sonic Rush need a game choice.
@@ -74,7 +78,7 @@ To open a save from the built-in Emulator, or to pick the game before you add th
 5. Use **Find a property** to find a field, change it, then select **Preview changes**.
 6. Select **Write edited copy**. If the file did not save, select **Download edited copy**.
 
-Your original file stays unchanged. The editor recalculates the checksums of the data you change.
+The editor recalculates the checksums of the data you change.
 
 ## Convert and test saves
 
@@ -86,7 +90,7 @@ To move a save between DeSmuME and a flashcart or emulator, use [Convert save](h
 
 [Convert game saves](convert-game-saves-browser.md#move-a-ds-save-between-desmume-and-a-flashcart) covers the remaining options and size rules.
 
-After editing, select **Choose ROM and test** to test the copy in the browser Emulator, or import it in your own emulator. [Test the edited copy](edit-game-saves.md#test-the-edited-copy) covers both.
+After editing, test the copy with **Choose ROM and test** or your own emulator. [Test the edited copy](edit-game-saves.md#test-the-edited-copy) covers both.
 
 ## Troubleshooting
 

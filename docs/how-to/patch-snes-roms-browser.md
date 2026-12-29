@@ -34,7 +34,7 @@ The ROM and patch stay on your device, and the original ROM is never changed.
 5. In **Apply**, check the output format and name. Open **Options** for compression, **Output Header**, or testing after the run.
 6. Choose **Apply & download** and save the patched ROM.
 
-Your original ROM stays unchanged. [Choose the output and apply](apply-rom-patches.md#choose-the-output-and-apply) explains the filename, archive output, and other options.
+[Choose the output and apply](apply-rom-patches.md#choose-the-output-and-apply) explains the filename, archive output, and other options.
 
 ## Check the ROM and patch
 
@@ -47,9 +47,15 @@ When Apply reports **This patch needs a different ROM**, check the region and re
 
 SNES dumps come with or without a 512-byte copier header. An `.smc` file often has one and an `.sfc` file often does not, but the extension alone is not proof.
 
-Apply checks the headered and headerless forms when the patch evidence permits, so keep the automatic choice unless the author says otherwise. The patch card may have its own header control, and **Output Header** under **Apply** → **Options** sets whether the downloaded ROM carries a copier header. **Automatic** keeps headers emulators require and drops redundant copier headers; you can also choose **keep** or **strip**. A headered output uses `.smc`, while a headerless output uses `.sfc`. Input handling and the downloaded output's header are separate choices.
+Apply checks the headered and headerless forms when the patch evidence permits. Keep the automatic choice unless the author says otherwise.
 
-To change a ROM's header outside Apply, open [Identify](https://rom-weaver.com/identify-rom), add the ROM, and open **ROM header**. You can select **Remove 512-byte header**, **Add a blank copier header**, or **Fix the checksum** there. [Edit ROM headers](edit-rom-headers-browser.md) covers each control. Setting **Repair the header checksum** in Settings (off by default) also corrects the checksum stored inside the patched game for supported systems. Fixing a header checksum does not turn one region or revision into another.
+The patch card may have its own header control. **Output Header** under **Apply** → **Options** sets the downloaded ROM's copier header.
+
+**auto (keep)** or **auto (strip)** keeps required headers and drops redundant copier headers. You can also choose **keep** or **strip**. A headered output uses `.smc`; a headerless output uses `.sfc`. Input and output header choices are separate.
+
+To change a ROM's header outside Apply, open [Identify](https://rom-weaver.com/identify-rom), add the ROM, and open **ROM header**. You can select **Remove 512-byte header**, **Add a blank copier header**, or **Fix the checksum** there. [Edit ROM headers](edit-rom-headers-browser.md) covers each control.
+
+Setting **Repair the header checksum** in Settings also corrects the stored game checksum. It is off by default and only applies to supported systems. Fixing a header checksum does not change the release.
 
 ## Rename an MSU-1 audio pack
 
@@ -64,9 +70,11 @@ The [Apply guide](apply-rom-patches.md#rename-an-msu-1-audio-pack) describes the
 
 ## Test the patched ROM
 
-After Apply finishes, select **Play it** to test the result in the browser Emulator. Set **Open the Emulator after patching** under **Options** to **With a button** or **Automatically** to choose when the button appears. For a SNES ROM, the Emulator also accepts an MSU-1 pack under **Play** → **Add MSU-1 pack**: add the `.msu` data file and `.pcm` tracks together, or one ZIP or `.msu1` archive. Wait for **MSU-1 pack attached**, then play to a scene that uses a track from the pack.
+After Apply finishes, select **Play it** to test the result in the browser Emulator. Set **Open the Emulator after patching** under **Options** to **With a button** or **Automatically**.
 
-**Verify boot after Apply** under **Options** or in Settings checks only that the game draws a picture and reports **Boots**, **Blank or crashed**, or **Timed out**. [Test an Apply result](test-roms-in-browser.md#test-an-apply-result) explains what the test does and does not prove.
+For a SNES ROM, the Emulator accepts an MSU-1 pack under **Play** → **Add MSU-1 pack**. Add the `.msu` file and `.pcm` tracks together, or one ZIP or `.msu1` archive. Wait for **MSU-1 pack attached**, then play a scene with its music.
+
+**Verify boot after Apply** under **Options** or in Settings checks for a picture. It reports **Boots**, **Blank or crashed**, or **Timed out**. [Test an Apply result](test-roms-in-browser.md#test-an-apply-result) explains what the test proves.
 
 ## Troubleshooting
 
@@ -75,7 +83,7 @@ After Apply finishes, select **Play it** to test the result in the browser Emula
 | **This patch needs a different ROM.** | Check that the ROM has the region, revision, and header state the author names. Try the other header form only when the author allows it; see [Fix a source ROM checksum mismatch](fix-checksum-errors.md#cartridge-header-differences). |
 | **Ready, not checked** on an IPS patch | The patch carries no checksum. Add the author's CRC32, MD5, or SHA-1 under **Checks** → **Input** → **Add**, or confirm the region and revision yourself. |
 | **Patch file is damaged.** | Download the patch again, then use **Patch actions** → **Replace patch**. |
-| The output extension is not the one you expected | **Output Header** controls the copier header and its extension. Choose **keep** or **strip** under **Apply** → **Options**, or set **Automatic** to let Apply decide. |
+| The output extension is not the one you expected | **Output Header** controls the copier header and its extension. Choose **keep** or **strip** under **Apply** → **Options**. **auto (keep)** or **auto (strip)** lets Apply decide. |
 | The MSU-1 pack is silent or the Emulator warns about it | Check that the `.msu` file is present, that the pack was renamed to the output ROM's name, and that the listed tracks have the `MSU1` signature and valid audio. |
 | **Apply & download** is disabled | Wait for checksumming to finish and resolve the warning beside the button. Fix the source ROM or replace the patch first. |
 | The game does not start after patching | Try **Verify boot after Apply**, check the output header, and compare the result checksum with the author's value. Use a clean source ROM for another try. |

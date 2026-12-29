@@ -1,6 +1,6 @@
 # How to edit PS2 memory card saves online
 
-Edit a PlayStation 2 save inside a memory card or save export with rom-weaver's [Save Editor](https://rom-weaver.com/rom-save-editor). Download an edited copy with a valid card.
+Edit a PlayStation 2 (PS2) save inside a memory card or save export with rom-weaver's [Save Editor](https://rom-weaver.com/rom-save-editor). Download an edited copy with a valid card.
 
 The editor runs locally in your browser and leaves your original file unchanged.
 
@@ -32,7 +32,9 @@ The editor opens 25 PlayStation 2 titles, including:
 - .hack//Infection, .hack//Mutation, .hack//Outbreak, and .hack//Quarantine
 - 007: Agent Under Fire, Dead or Alive 2, Dragon Ball Z: Budokai Tenkaichi 2, Grandia II, Shin Megami Tensei: Lucifer's Call, SoulCalibur II, The Bouncer, and TimeSplitters 2
 
-[Games by platform](../reference/save-editor.md#playstation-2) lists all 25 titles, their 43 profiles, and what each one edits. For .hack, a profile joins the system file with the twelve slot files. Persona games leave names, personas, skills, items, social links, and the date unchanged. Jak edits only the newer bank. Ratchet & Clank leaves unlock flags and gadgets unchanged.
+[Games by platform](../reference/save-editor.md#playstation-2) lists all 25 titles, their 43 profiles, and what each one edits.
+
+For .hack, a profile joins the system file with the twelve slot files. Persona games leave names, personas, skills, items, social links, and the date unchanged. Jak edits only the newer bank. Ratchet & Clank leaves unlock flags and gadgets unchanged.
 
 Regions differ by game:
 
@@ -49,7 +51,7 @@ Regions differ by game:
 
 ## Edit the save
 
-To open a save from the built-in Emulator, or to pick the game before you add the file, see [Other ways to open a save](edit-game-saves.md#other-ways-to-open-a-save).
+To open an Emulator save or pick the game first, see [Other ways to open a save](edit-game-saves.md#other-ways-to-open-a-save).
 
 1. Open [Save Editor](https://rom-weaver.com/rom-save-editor).
 2. Add the card, `.psu`, `.psv`, or export file. An unselected card lists every supported game that has a complete save in it. A single match opens without a choice.
@@ -59,11 +61,13 @@ To open a save from the built-in Emulator, or to pick the game before you add th
 6. Use **Find a property** to find a field, change it, then select **Preview changes**.
 7. Select **Write edited copy**. If the file did not save, select **Download edited copy**.
 
-The editor changes only the selected save. Other saves on the card stay as they were.
+The editor changes only the selected save.
 
 ## Convert PS2 exports and cards
 
-The editor reads Action Replay MAX `.max`, CodeBreaker `.cbs`, and SharkPort/X-Port `.sps` and `.xps` exports. A warning explains that these formats are read-only, so the edited copy is written as a `.psu`. To turn an export into a memory card first, or to put a single save onto an existing card, use [Convert save](https://rom-weaver.com/convert-save):
+The editor reads Action Replay MAX `.max`, CodeBreaker `.cbs`, and SharkPort/X-Port `.sps` and `.xps` exports. A warning explains that these formats are read-only, so the edited copy is written as a `.psu`.
+
+Use [Convert save](https://rom-weaver.com/convert-save) to make a card or add a save to an existing card:
 
 1. Open [Convert save](https://rom-weaver.com/convert-save). It is the Convert page with **Saves** selected.
 2. Add the `.max`, `.cbs`, `.sps`, `.xps`, `.psu`, `.psv`, or `.ps2` file.
@@ -94,7 +98,11 @@ The editor reads Action Replay MAX `.max`, CodeBreaker `.cbs`, and SharkPort/X-P
 
 ## Test the edited save
 
-Select **Choose ROM and test** to test in the browser Emulator, or use your own emulator. [Test the edited copy](edit-game-saves.md#test-the-edited-copy) covers both. The browser's PlayStation 2 support is beta, runs with the bundled OpenPS2BIOS, and shares one memory card across every PS2 game; it has no save states. A dropped `.psu`, `.max`, or `.cbs` is added to a copy of the shared card, and a `.ps2` card replaces it for the session. Import the card in **Saves & storage** to keep it. [Load a save from another emulator](test-roms-in-browser.md#load-a-save-from-another-emulator) explains those choices.
+Select **Choose ROM and test** to test in the browser Emulator, or use your own emulator. [Test the edited copy](edit-game-saves.md#test-the-edited-copy) covers both.
+
+The browser's PlayStation 2 support is beta and uses bundled OpenPS2BIOS. All games share one memory card; save states are unavailable. A dropped `.psu`, `.max`, or `.cbs` is added to a copy of the shared card.
+
+A `.ps2` card replaces it for the session. Import the card in **Saves & storage** to keep it. [Load a save from another emulator](test-roms-in-browser.md#load-a-save-from-another-emulator) explains those choices.
 
 ## Related
 
