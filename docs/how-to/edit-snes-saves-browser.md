@@ -81,7 +81,7 @@ Each game validates the checksums and copies it covers. A damaged or invalid slo
 | The game is listed, but its profile will not open | Check that the save is the game's own save, has the expected size, and comes from the supported region. A profile for another slot or game rejects the file. |
 | Integrity checks fail | Restore a known-good backup. The editor does not repair damaged sections; for A Link to the Past, a damaged primary file cannot be recovered from its backup here. |
 | A Super Mario World or Zelda edit refuses a value | Some values must stay within the game's stored limits. Read the message and use an allowed value. |
-| A fresh save is not offered for the game | Fresh generation exists only for Super Mario World and A Link to the Past. Use a save made by the game as your starting file in the Save Editor; [Create game saves in the browser](create-game-saves-browser.md) lists the only fresh saves. |
+| A fresh save is not offered for the game | Among Super Nintendo games, fresh generation exists only for Super Mario World and A Link to the Past. Use a save made by the game as your starting file in the Save Editor; [Create game saves in the browser](create-game-saves-browser.md) lists all fresh saves. |
 | A ROM hack save does not open | The editor lists retail games only. A hack save opens only if it passes the retail game's checks, and passing them does not prove the hack uses the same data locations. |
 
 ## Test the edited save

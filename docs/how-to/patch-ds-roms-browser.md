@@ -62,7 +62,7 @@ When Apply says **This patch needs a different ROM**, check the region and revis
 
 After Apply finishes, select **Play it** to test the result in the browser Emulator. Set **Open the Emulator after patching** under **Options** to **With a button** or **Automatically** to choose when the button appears. Nintendo DS is supported by the browser emulator.
 
-If the original game already has a save in the Emulator, it offers **Copy save** when the ROMs name the same game, using the game code without the region letter. [Start a hack with the original game's save](test-roms-in-browser.md#start-a-hack-with-the-original-games-save) explains the offer and its undo. **Verify boot after Apply** under **Options** or in Settings reports **Boots**, **Blank or crashed**, or **Timed out**; [Test an Apply result](test-roms-in-browser.md#test-an-apply-result) explains what it proves.
+If the original game already has a save in the Emulator and the patched ROM has none, it offers **Copy save** when the ROMs name the same game, using the game code without the region letter. [Start a hack with the original game's save](test-roms-in-browser.md#start-a-hack-with-the-original-games-save) explains the offer and its undo. **Verify boot after Apply** under **Options** or in Settings reports **Boots**, **Blank or crashed**, or **Timed out**; [Test an Apply result](test-roms-in-browser.md#test-an-apply-result) explains what it proves.
 
 ## Troubleshooting
 

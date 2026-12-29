@@ -40,7 +40,7 @@ Your original ROM stays unchanged. [Choose the output and apply](apply-rom-patch
 
 The checks depend on the patch format:
 
-- A BPS or UPS patch stores CRC32 checksums of the source ROM, the patched ROM, and the patch itself. Apply compares them and blocks **Apply & download** on the wrong ROM.
+- A BPS patch stores CRC32 checksums of the source ROM, the patched ROM, and the patch itself; Apply blocks **Apply & download** on the wrong ROM. A UPS patch stores the same checksums, but an already patched ROM also matches: applying it then returns the original ROM, so compare **Patch result** with the author's checksum.
 - An IPS patch stores no checksums at all. The patch card shows **Ready, not checked** for any ROM. Open **Checks**, then **Input** → **Add**, and paste the author's CRC32, MD5, or SHA-1 so Apply can compare it. If the author gives no checksum, check the region and revision yourself.
 - An xdelta patch may be armored with a BLAKE3 source digest or carry window checksums. A patch with neither applies to a wrong source without a warning, so add the author's checksum as an input check when one is published.
 

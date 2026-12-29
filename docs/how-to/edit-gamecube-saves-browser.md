@@ -88,9 +88,8 @@ Where a game stores a checksum, the editor verifies it before editing and repair
 | What you see | What to do |
 | --- | --- |
 | **The game could not be identified.** | The save is from an unsupported game or region, or the file is not a GameCube save. Check the [supported regions](#region-and-checksum-notes), or select **Choose game profile** and pick a listed profile. |
-| **This memory card holds N saves. Choose one.** | The card holds several games' saves. Pick the save you want from the candidate buttons. |
+| **Choose the game format** | The card holds several games' saves. Pick the save you want from the candidate buttons. |
 | A warning about several saves of one game | The card holds more than one file of that game. The editor opens the first. Split the card into `.gci` files with [Convert save](#split-a-memory-card-into-gci-files). |
-| **This memory card holds N saves of this game. Choose one.** | Pick the slot or directory you want to edit. |
 | Integrity checks fail | The save is damaged or incomplete. Restore a known-good backup; the editor does not repair damaged sections. |
 | A `.gcs` or MaxDrive `.sav` edited copy keeps its extension | The editor preserves the wrapper and its metadata. Use that copy with the tool that reads that wrapper. |
 | Pikmin or Pikmin 2 shows no file | The save has no valid copy. Restore a backup made by the game. |

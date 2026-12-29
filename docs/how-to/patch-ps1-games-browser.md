@@ -85,7 +85,7 @@ The Emulator reads a `.chd` directly, and a multi-track BIN/CUE disc may arrive 
 | **No CUE** or **Add the CUE that goes with this BIN.** | Add the `.cue` sheet with its `.bin` track. Keep the sheet's `FILE` names matching the track files. |
 | A missing track warning or disabled Apply | Add every track the `.cue` names, restore renamed tracks, or remove extra files the sheet does not name. |
 | **This patch needs a different ROM.** | Use the exact region and revision and the same track layout. Compare checksums in the matching merged or split layout. See [Fix a source ROM checksum mismatch](fix-checksum-errors.md). |
-| **CHD** is missing from the output formats | For a CD, check the CUE sheet and every track. A single BIN needs its cue sheet for CHD output. |
+| **CHD** is missing from the output formats | For a CD, check the CUE sheet and every track. A single BIN whose contents show a CD image gets CHD output; otherwise add its cue sheet. |
 | **PBP** is missing from the output formats | PBP needs one to five matching PlayStation 1 MODE2/2352 CUE discs; MODE1/2352 CUEs, `.gdi` discs, and Dreamcast discs are not offered PBP. |
 | A multi-track disc saved as a ZIP | Raw `.bin/.cue` output is packaged as an uncompressed ZIP. Choose **.chd** for one file, or turn on **Split BIN by track** for one BIN per track inside the ZIP. |
 | PPF Undo says it cannot restore the file | The `.ppf` patch lacks undo data, or the wrong patch was added. Use the exact PPF3 patch with undo data or your clean backup. |
