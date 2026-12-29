@@ -9,6 +9,7 @@ import {
 } from "../../storage/browser/emulator-saves.ts";
 import { EMULATOR_STATE_SLOTS } from "../../storage/browser/emulator-state-slots.ts";
 import type { EmulatorPlayerCommand } from "./components/emulator-player-controls.ts";
+import { savesToServer } from "../../lib/remote/save-export.ts";
 import { exportSaveBytes, getFileStem } from "./emulator-download.ts";
 import { takePlayerState } from "./emulator-stopped-game.ts";
 import { useUiLocalizer } from "./settings-context.tsx";
@@ -131,10 +132,16 @@ const usePlayerStateActions = ({
   /** The frame answered a Save that goes to a file. */
   const downloadTaken = useCallback(
     (data: Uint8Array) => {
-      download(data, `${baseName}.state`);
-      showToast(localizer.message("ui.player.stateDownloaded", { fileName: `${baseName}.state` }));
+      const stateName = `${baseName}.state`;
+      // The server dialog reports its own outcome, and the visitor can close it without saving.
+      if (savesToServer()) return download(data, stateName);
+      void exportSaveBytes(data, stateName)
+        .then((saved) => {
+          if (saved) showToast(localizer.message("ui.player.stateDownloaded", { fileName: stateName }));
+        })
+        .catch(onFailed);
     },
-    [baseName, download, localizer, showToast],
+    [baseName, download, localizer, onFailed, showToast],
   );
 
   /** The frame stored the state, or could not. */

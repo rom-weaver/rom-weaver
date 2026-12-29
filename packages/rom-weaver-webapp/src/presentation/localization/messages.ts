@@ -1511,6 +1511,10 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message:
       "Another action started, or more than 1 GiB of files was added, while it was paused. Its in-game save is kept, so load it again to continue.",
   }),
+  "ui.test.weaveSavesSkipped": msg({
+    id: "ui.test.weaveSavesSkipped",
+    message: "A save does not load with a weave. Add {fileNames} again once the game is running.",
+  }),
   "ui.test.saveOffer.summary": msg({
     id: "ui.test.saveOffer.summary",
     message: "Copy this save?",

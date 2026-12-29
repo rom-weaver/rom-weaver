@@ -70,6 +70,7 @@ import {
   isWrongPageDrop,
   planDropRedirect,
   planRoutedDrop,
+  isSaveFileName,
 } from "../public/react/drop-destination.ts";
 import { clearRemoteChoice } from "../lib/remote/remote-play-request.ts";
 import { scheduleBrowserRuntimePreload } from "./browser-runtime-preload.ts";
@@ -1187,14 +1188,26 @@ function WebappRoot({
     },
     [actions, handleSelectTab, notFound],
   );
+  // Saves dropped with a weave: Apply would take them for ROMs, so the Emulator names them instead.
+  const [skippedSaves, setSkippedSaves] = useState<string[]>([]);
+  const clearSkippedSaves = useCallback(() => setSkippedSaves([]), []);
   // A weave is played by Apply, which builds it and then opens the Emulator.
-  const playWeave = useCallback(
+  const startWeavePlay = useCallback(
     (files: File[]) => {
       // Called while the visitor's tap still counts, so WebKit lets the game start with sound.
       prepareEmulatorAudioContext();
       void deliverDrop("patcher", files, undefined, true);
     },
     [deliverDrop],
+  );
+  /** Plays a weave the visitor just brought, and names the saves left out of it. */
+  const playWeave = useCallback(
+    (files: File[]) => {
+      const saves = files.filter((file) => isSaveFileName(file.name));
+      setSkippedSaves(saves.map((file) => file.name));
+      startWeavePlay(files.filter((file) => !saves.includes(file)));
+    },
+    [startWeavePlay],
   );
   // Takes files to the page the visitor chose for them.
   const openChosenFiles = useCallback(
@@ -1681,6 +1694,7 @@ function WebappRoot({
                       "patcher",
                       <ApplyPatchRoute
                         cheatsPage={workflowEntry === "apply-cheats"}
+                        onScreen={state.currentView === "patcher"}
                         weaveSession={weaveSession}
                         onAlwaysPatchAnyway={actions.onAlwaysPatchAnyway}
                         onWeavePackageChange={actions.onPatcherWeavePackageChange}
@@ -1690,7 +1704,7 @@ function WebappRoot({
                         onSelectView={() => handleSelectTab("test")}
                         onReplaceWeaveToPlay={(files) => {
                           handleStartOverView("patcher");
-                          playWeave(files);
+                          startWeavePlay(files);
                         }}
                         onSettingsChange={actions.onPatcherSettingsChange}
                         pageDrop={pageDropFor("patcher")}
@@ -1791,6 +1805,8 @@ function WebappRoot({
                       <EmulatorTestRoute
                         active={state.currentView === "test"}
                         onPlayWeave={playWeave}
+                        skippedSaves={skippedSaves}
+                        onDismissSkippedSaves={clearSkippedSaves}
                         pageDrop={pageDropFor("test")}
                       />,
                     )}

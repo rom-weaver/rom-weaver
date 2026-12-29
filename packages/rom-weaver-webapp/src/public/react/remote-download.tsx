@@ -6,6 +6,7 @@ import type { RemoteEntry } from "../../lib/remote/remote-directory.ts";
 import { fetchRemoteFile, RemoteFetchError, type RemoteFile } from "../../lib/remote/remote-file-fetch.ts";
 import { hasRemoteKeptRecords, readRemoteKeptGameId, readRemoteKeptLookup } from "../../lib/remote/remote-kept.ts";
 import { remoteAuthorization, type RemoteServer } from "../../lib/remote/remote-server.ts";
+import type { Localizer } from "../../presentation/localization/index.ts";
 import { formatByteSize } from "../../presentation/workflow-presentation.ts";
 import { listKeptRoms, readKeptRom } from "../../storage/browser/kept-roms.ts";
 import { useUiLocalizer } from "./settings-context.tsx";
@@ -50,27 +51,34 @@ const useKeptRemoteFiles = () => {
   return useMemo(() => readRemoteKeptLookup(keptSizes), [keptSizes]);
 };
 
-const useDescribeRemoteError = () => {
+type MessageId = Parameters<Localizer["message"]>[0];
+
+/** The words for a failed request, which differ between reading from a server and writing to it. */
+type RemoteErrorMessages = { blocked: MessageId; byStatus: Readonly<Record<number, MessageId>> };
+
+const READ_ERRORS: RemoteErrorMessages = {
+  blocked: "ui.remoteLibrary.error.blocked",
+  byStatus: { 401: "ui.remoteLibrary.error.denied", 403: "ui.remoteLibrary.error.denied" },
+};
+
+const useDescribeRemoteError = (messages: RemoteErrorMessages = READ_ERRORS) => {
   const localizer = useUiLocalizer();
   return useCallback(
     (reason: unknown) => {
-      if (!(reason instanceof RemoteFetchError)) return String(reason);
-      if (reason.kind === "blocked") return localizer.message("ui.remoteLibrary.error.blocked");
-      if (reason.status === 401 || reason.status === 403) return localizer.message("ui.remoteLibrary.error.denied");
-      return reason.message;
+      if (!(reason instanceof RemoteFetchError)) return reason instanceof Error ? reason.message : String(reason);
+      if (reason.kind === "blocked") return localizer.message(messages.blocked);
+      const byStatus = reason.status === null ? undefined : messages.byStatus[reason.status];
+      return byStatus ? localizer.message(byStatus) : reason.message;
     },
-    [localizer],
+    [localizer, messages],
   );
 };
 
 /** The saved server and the password for it. */
 type RemoteSignIn = { server: RemoteServer; password: string };
 
-/** One request at a time, with the progress of the file being downloaded. A newer request replaces it. */
-const useRemoteRequests = (activityKey: string) => {
-  const describeError = useDescribeRemoteError();
-  const keptGameId = useKeptRemoteFiles();
-  const [download, setDownload] = useState<Download | null>(null);
+/** One request at a time: a newer one replaces it, and unmounting ends it. `onSettled` follows the last one. */
+const useLatestRequest = (describeError: (reason: unknown) => string, onSettled?: () => void) => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const abortRef = useRef<AbortController | null>(null);
@@ -83,12 +91,6 @@ const useRemoteRequests = (activityKey: string) => {
       abortRef.current?.abort();
     };
   }, []);
-  // An app update reloads an idle hidden page, which would end a download.
-  const downloading = download !== null;
-  useEffect(() => {
-    setWorkbenchActivity(activityKey, { state: downloading ? "staging" : "idle" });
-    return () => setWorkbenchActivity(activityKey, { state: "idle" });
-  }, [activityKey, downloading]);
 
   const cancel = useCallback(() => abortRef.current?.abort(), []);
 
@@ -108,10 +110,27 @@ const useRemoteRequests = (activityKey: string) => {
       if (abortRef.current === controller && mountedRef.current) {
         abortRef.current = null;
         setBusy(false);
-        setDownload(null);
+        onSettled?.();
       }
     }
   };
+
+  return { busy, cancel, error, run, setError };
+};
+
+/** One request at a time, with the progress of the file being downloaded. A newer request replaces it. */
+const useRemoteRequests = (activityKey: string) => {
+  const describeError = useDescribeRemoteError();
+  const keptGameId = useKeptRemoteFiles();
+  const [download, setDownload] = useState<Download | null>(null);
+  const clearDownload = useCallback(() => setDownload(null), []);
+  const { busy, cancel, error, run, setError } = useLatestRequest(describeError, clearDownload);
+  // An app update reloads an idle hidden page, which would end a download.
+  const downloading = download !== null;
+  useEffect(() => {
+    setWorkbenchActivity(activityKey, { state: downloading ? "staging" : "idle" });
+    return () => setWorkbenchActivity(activityKey, { state: "idle" });
+  }, [activityKey, downloading]);
 
   /** The kept copy when there is one, else a download. */
   const fetchEntry = async (
@@ -143,8 +162,7 @@ const useRemoteRequests = (activityKey: string) => {
     return { cleanup: source.cleanup, entry, file: source.file, kept: false };
   };
 
-  const clearDownload = useCallback(() => setDownload(null), []);
-  const clearError = useCallback(() => setError(""), []);
+  const clearError = useCallback(() => setError(""), [setError]);
 
   return { busy, cancel, clearDownload, clearError, download, error, fetchEntry, keptGameId, run };
 };
@@ -191,6 +209,8 @@ export {
   RemoteStatus,
   toPlayed,
   useDescribeRemoteError,
+  type RemoteErrorMessages,
   useKeptRemoteFiles,
+  useLatestRequest,
   useRemoteRequests,
 };

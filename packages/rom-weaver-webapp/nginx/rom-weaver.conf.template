@@ -26,7 +26,8 @@ http {
   sendfile on;
   tcp_nopush on;
 
-  # The server does not run as root, so every temporary file lives in the runtime directory.
+  # Unless PUID is 0, the server does not run as root. Every temporary file therefore lives in the runtime
+  # directory.
   client_body_temp_path @RUNTIME@/body;
   proxy_temp_path @RUNTIME@/proxy;
   fastcgi_temp_path @RUNTIME@/fastcgi;
@@ -59,6 +60,21 @@ http {
     "~^(200|206|304):/assets/" "max-age=86400";
   }
 
+  # Anyone who can reach the server may write a file under /storage/, and it shares the app's origin. A
+  # browser MUST NOT run it there: it downloads it, sandboxed, under the type the server names.
+  map $uri $rom_weaver_storage_nosniff {
+    default "";
+    "~^/storage/" nosniff;
+  }
+  map $uri $rom_weaver_storage_csp {
+    default "";
+    "~^/storage/" "sandbox; default-src 'none'";
+  }
+  map $uri $rom_weaver_storage_disposition {
+    default "";
+    "~^/storage/" attachment;
+  }
+
   map $uri $rom_weaver_link {
     default "";
     /index.html '</.well-known/api-catalog>; rel="api-catalog", </openapi.json>; rel="service-desc"; type="application/json", </docs/webapp-integration#url-sessions>; rel="service-doc"; type="text/html", </llms.txt>; rel="describedby"; type="text/plain", </index.md>; rel="alternate"; type="text/markdown"';
@@ -78,12 +94,16 @@ http {
     add_header Cross-Origin-Resource-Policy same-origin always;
     add_header Cache-Control $rom_weaver_cache_control always;
     add_header Link $rom_weaver_link;
+    # nginx leaves out a header whose value is empty, so these appear on storage responses only.
+    add_header X-Content-Type-Options $rom_weaver_storage_nosniff always;
+    add_header Content-Security-Policy $rom_weaver_storage_csp always;
+    add_header Content-Disposition $rom_weaver_storage_disposition always;
 
     if ($rom_weaver_moved) {
       return 301 $rom_weaver_moved$is_args$args;
     }
 
-    # There is no page fallback: every route is a prerendered file, so a path with none is a real 404.
+    # There is no page fallback. Every route is a prerendered file, so a path without one is a real 404.
     error_page 404 /404.html;
     error_page 418 = @without_brotli;
     recursive_error_pages on;

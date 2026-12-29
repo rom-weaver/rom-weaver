@@ -274,8 +274,10 @@ const legacyWeaveTargetView = (url: URL, currentView: WebappView | null): Webapp
   const onPatcher = currentView === "patcher";
   const hasLegacyGuide = onPatcher && ["weave", "bundle"].includes(params.get("guide") || "");
   const hasLegacyHash = onPatcher && ["#weave", "#bundle"].includes(url.hash.toLowerCase());
-  if (hasWeaveSession || hasLegacyGuide || hasLegacyHash) return "weave";
-  return !hasWeaveSession && (params.has("rom") || params.has("patch")) ? "patcher" : null;
+  // A weave link on the Emulator page asks to play it.
+  if (hasWeaveSession) return currentView === "test" ? null : "weave";
+  if (hasLegacyGuide || hasLegacyHash) return "weave";
+  return params.has("rom") || params.has("patch") ? "patcher" : null;
 };
 
 const replaceLegacyWeaveRoute = (): boolean => {
@@ -916,8 +918,11 @@ const initializeWebapp = () => {
   webappController.setStartupState("loading");
   renderWebappRoot();
 
-  // Weave sessions open the weave workflow. Direct ROM/patch sessions use Apply.
-  const initialMode = urlSessionParse.request?.kind === "weave" ? "weave" : matchAppRoute() || "patcher";
+  // Weave sessions open the weave workflow, except on the Emulator page, which plays them. Direct
+  // ROM/patch sessions use Apply.
+  const routeView = matchAppRoute();
+  const opensWeave = urlSessionParse.request?.kind === "weave" && routeView !== "test";
+  const initialMode = opensWeave ? "weave" : routeView || "patcher";
   webappController.setStartupState("ready");
   webappController.activateInitialView(initialMode, {
     fallbackOnError: true,

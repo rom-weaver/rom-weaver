@@ -950,6 +950,11 @@ msgstr "Ein rom-weaver-Weave ist ein Rezept zum Anwenden einer Patch-Kette auf e
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.test.weaveSavesSkipped"
+msgstr "Ein Spielstand wird nicht mit einem Weave geladen. Füge {fileNames} erneut hinzu, sobald das Spiel läuft."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "error.INVALID_SETTINGS"
 msgstr "Eine Einstellung hat einen Wert, den rom-weaver nicht verwenden kann. Prüfe die Einstellungen oder drücke Zurücksetzen."
 

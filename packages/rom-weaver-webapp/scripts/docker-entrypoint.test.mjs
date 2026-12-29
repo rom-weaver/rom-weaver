@@ -279,7 +279,7 @@ test("a server preset the app cannot use stops the container", () => {
 });
 
 test("a mounted folder turns storage on, with only saves writable", () => {
-  for (const mounts of [[""], ["roms"], ["saves"]]) {
+  for (const mounts of [[""], ["saves"]]) {
     const result = runEntrypoint({}, { mounts });
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.conf.site, /location \/storage\/ \{\n {2}alias [^\n]*\/data\/;/);
@@ -303,6 +303,22 @@ test("a mounted folder turns storage on, with only saves writable", () => {
     assert.equal(presetServer(result.settings), null);
   }
   assert.match(runEntrypoint({ ROM_WEAVER_STORAGE: "on" }).conf.site, /location \/storage\//);
+});
+
+test("saves are refused when nothing keeps them past the container", () => {
+  // A save written outside a mount is lost when the container is recreated, which the visitor never sees.
+  for (const mounts of [["roms"], ["saves/per-game"]]) {
+    const result = runEntrypoint({}, { mounts });
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.conf.site, /location \/storage\/ \{/);
+    assert.doesNotMatch(result.conf.site, /dav_methods/, mounts.join());
+    assert.match(result.stderr, /Saves are refused: nothing is mounted at/);
+    assert.doesNotMatch(result.stderr, /overwrite saves/);
+  }
+  // Asking for storage without a mount keeps it writable, and says what that costs.
+  const forced = runEntrypoint({ ROM_WEAVER_STORAGE: "on" });
+  assert.match(forced.conf.site, /dav_methods PUT;/);
+  assert.match(forced.stderr, /Saves are lost when the container is recreated/);
 });
 
 test("a password protects both storage locations and never leaves the server", () => {

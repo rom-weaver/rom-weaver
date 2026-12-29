@@ -332,6 +332,8 @@ type PostApplyActionsOptions = {
   isCurrent?: () => boolean;
   /** False once the visitor asked for another game after the Apply click. That game stays. */
   isNewestGame?: () => boolean;
+  /** Read after the output loads. False leaves the loaded game unopened. */
+  isTestStillWanted?: () => boolean;
   loadRom?: typeof loadEmulatorRom;
   onAutomaticActionFailed?: (action: "download" | "test") => void;
   onSelectTestView?: () => void;
@@ -357,6 +359,8 @@ type PostApplyActionsResult = {
 
 /** A weave waiting to be played: its run opens the Emulator. */
 type PlayRequest = {
+  /** The visitor left Apply during the run, so it only offers the output. */
+  abandoned?: boolean;
   /** The visitor runs Apply themselves, so their download setting still counts. */
   keepDownload: boolean;
   msu1Files?: File[];
@@ -436,6 +440,7 @@ const runPostApplyActions = async ({
   focusDownload,
   isCurrent = () => true,
   isNewestGame = () => true,
+  isTestStillWanted = () => true,
   loadRom = loadEmulatorRom,
   onAutomaticActionFailed,
   onSelectTestView,
@@ -456,7 +461,8 @@ const runPostApplyActions = async ({
   if (!core) return { downloaded, tested: false };
 
   let entry = retainedEntry || null;
-  const isNewest = startOpenRequest();
+  const isNewestOpen = startOpenRequest();
+  const isNewest = () => isNewestOpen() && isTestStillWanted();
   if (!entry) {
     try {
       const playableOutput = output.output as EmulatorPlayableOutput;
@@ -496,8 +502,12 @@ const runPostApplyActions = async ({
   return { downloaded, tested: true };
 };
 
-/** A weave waiting to be played opens the Emulator, and a run that starts by itself downloads nothing. */
-const runPostApplyFor = async (play: PlayRequest | null | undefined, options: PostApplyActionsOptions) => {
+/** A weave waiting to be played opens the Emulator. A run that starts by itself downloads nothing. */
+const runPostApplyFor = async (
+  playRef: MutableRefObject<PlayRequest | null> | undefined,
+  options: PostApplyActionsOptions,
+) => {
+  const play = playRef?.current;
   if (!play) return runPostApplyActions(options);
   const result = await runPostApplyActions({
     ...options,
@@ -506,7 +516,12 @@ const runPostApplyFor = async (play: PlayRequest | null | undefined, options: Po
       if (options.core === "snes" && play.msu1Files?.length) setMsu1Files(id, play.msu1Files);
       options.setCurrentGame(id);
     },
-    testBehavior: "auto-show",
+    testBehavior: play.abandoned ? "show" : "auto-show",
+    // The visitor can still leave while the output loads.
+    isTestStillWanted: () => {
+      const latest = playRef.current;
+      return !!latest && !latest.abandoned;
+    },
   });
   if (result.tested) play.onPlayed();
   return result;
@@ -918,7 +933,7 @@ const useApplyDownloadOrchestration = (context: ApplyDownloadOrchestrationContex
               result,
               initialDownloadFileName,
             );
-            await runPostApplyFor(lifecycle.playRequestRef?.current, {
+            await runPostApplyFor(lifecycle.playRequestRef, {
               addSessionEntry: addEntry,
               core,
               download: () => downloadOutput(result, initialDownloadFileName, { interactive: false }),

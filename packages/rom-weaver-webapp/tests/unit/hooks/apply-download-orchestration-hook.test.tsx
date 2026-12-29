@@ -176,6 +176,42 @@ describe("useApplyDownloadOrchestration hook", () => {
     expect(session.setProgress).toHaveBeenCalled();
   });
 
+  it("neither downloads nor opens the Emulator for a weave play the visitor left mid-run", async () => {
+    const { context, lifecycle, result: outputResult, workflow } = makeContext();
+    // A SNES output: a run that may open the Emulator reads its bytes.
+    const getBlob = vi.fn().mockResolvedValue(undefined);
+    Object.assign(outputResult.output, { fileName: "patched.sfc", getBlob });
+    Object.assign(lifecycle, {
+      playRequestRef: { current: { abandoned: true, keepDownload: false, onPlayed: vi.fn() } },
+    });
+    const { result } = renderHook(() => useApplyDownloadOrchestration(context), { wrapper });
+
+    await act(async () => result.current.runPrimaryAction());
+
+    expect(workflow.onApplyComplete).toHaveBeenCalledWith(outputResult);
+    expect(workflow.downloadOutput).not.toHaveBeenCalled();
+    expect(getBlob).not.toHaveBeenCalled();
+    expect(lifecycle.selectTestView).not.toHaveBeenCalled();
+  });
+
+  it("does not open the Emulator when the visitor leaves while the weave's output loads", async () => {
+    const { context, lifecycle, result: outputResult } = makeContext();
+    const playRequestRef = { current: { abandoned: false, keepDownload: false, onPlayed: vi.fn() } };
+    const getBlob = vi.fn(async () => {
+      playRequestRef.current = { ...playRequestRef.current, abandoned: true };
+      return new Blob(["rom"]);
+    });
+    Object.assign(outputResult.output, { fileName: "patched.sfc", getBlob });
+    Object.assign(lifecycle, { playRequestRef });
+    const { result } = renderHook(() => useApplyDownloadOrchestration(context), { wrapper });
+
+    await act(async () => result.current.runPrimaryAction());
+
+    expect(getBlob).toHaveBeenCalledOnce();
+    expect(lifecycle.selectTestView).not.toHaveBeenCalled();
+    expect(getEmulatorSessionState().entries).toEqual([]);
+  });
+
   it("releases a paused disc-sized Test game before the Apply run starts", async () => {
     addEntry({
       blob: new Blob(["disc"]),

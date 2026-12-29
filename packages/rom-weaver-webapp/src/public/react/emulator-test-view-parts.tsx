@@ -61,6 +61,44 @@ const TestErrorNotice = ({
   </Notice>
 );
 
+/** Which dropped or stored saves the game did not get. */
+const SaveNotices = ({
+  ignoredSaves,
+  onDismissIgnoredSaves,
+  onDismissSaveNotice,
+  onDismissSkippedSaves,
+  saveNotice,
+  skippedSaves,
+}: {
+  ignoredSaves: { names: string[]; used: string } | undefined;
+  onDismissIgnoredSaves: () => void;
+  onDismissSaveNotice: () => void;
+  onDismissSkippedSaves?: () => void;
+  saveNotice: { detail: MessageId; summary: MessageId } | undefined;
+  skippedSaves?: string[];
+}) => {
+  const localizer = useUiLocalizer();
+  return (
+    <>
+      {ignoredSaves ? (
+        <Notice id="emulator-test-ignored-saves" level="warn" onDismiss={onDismissIgnoredSaves}>
+          <b>Only one save loads at a time.</b> Used {ignoredSaves.used}; ignored {ignoredSaves.names.join(", ")}.
+        </Notice>
+      ) : null}
+      {skippedSaves?.length ? (
+        <Notice id="emulator-test-weave-saves" level="warn" onDismiss={onDismissSkippedSaves}>
+          {localizer.message("ui.test.weaveSavesSkipped", { fileNames: localizer.formatList(skippedSaves) })}
+        </Notice>
+      ) : null}
+      {saveNotice ? (
+        <Notice id="emulator-test-save-unread" level="warn" onDismiss={onDismissSaveNotice}>
+          <b>{localizer.message(saveNotice.summary)}</b> {localizer.message(saveNotice.detail)}
+        </Notice>
+      ) : null}
+    </>
+  );
+};
+
 /** What the Test view has to say above its drop zone. */
 const TestNotices = ({
   closedGameName,
@@ -70,6 +108,8 @@ const TestNotices = ({
   invalidFds,
   onDismissError,
   onDismissIgnoredSaves,
+  skippedSaves,
+  onDismissSkippedSaves,
   onDismissSaveNotice,
   onRetry,
   canRetry,
@@ -82,6 +122,8 @@ const TestNotices = ({
   invalidFds: boolean;
   onDismissError: () => void;
   onDismissIgnoredSaves: () => void;
+  skippedSaves?: string[];
+  onDismissSkippedSaves?: () => void;
   onDismissSaveNotice: () => void;
   onRetry: () => void;
   canRetry: boolean;
@@ -96,16 +138,14 @@ const TestNotices = ({
           {localizer.message("ui.test.closedGame.detail")}
         </Notice>
       ) : null}
-      {ignoredSaves ? (
-        <Notice id="emulator-test-ignored-saves" level="warn" onDismiss={onDismissIgnoredSaves}>
-          <b>Only one save loads at a time.</b> Used {ignoredSaves.used}; ignored {ignoredSaves.names.join(", ")}.
-        </Notice>
-      ) : null}
-      {saveNotice ? (
-        <Notice id="emulator-test-save-unread" level="warn" onDismiss={onDismissSaveNotice}>
-          <b>{localizer.message(saveNotice.summary)}</b> {localizer.message(saveNotice.detail)}
-        </Notice>
-      ) : null}
+      <SaveNotices
+        ignoredSaves={ignoredSaves}
+        onDismissIgnoredSaves={onDismissIgnoredSaves}
+        onDismissSaveNotice={onDismissSaveNotice}
+        onDismissSkippedSaves={onDismissSkippedSaves}
+        saveNotice={saveNotice}
+        skippedSaves={skippedSaves}
+      />
       {invalidFds && currentGame ? (
         <Notice id="emulator-test-invalid-fds" level="error">
           <b>Cannot play {currentGame.fileName}.</b> The file does not contain a Famicom Disk System disk signature.

@@ -123,7 +123,9 @@ type ApplyPatchFormProps = {
   onInputsChange?: (inputs: BinarySource[]) => void;
   onPatchesChange?: (patches: BinarySource[]) => void;
   onSelectView?: (view: "test") => void;
-  /** A weave to play would land on top of another weave, so the shell starts Apply over and delivers it again. */
+  /** False while another page is shown, which drops a requested weave play. */
+  onScreen?: boolean;
+  /** A weave to play would land on another weave. The shell then starts Apply over and delivers it again. */
   onReplaceWeaveToPlay?: (files: File[]) => void;
   /** The nav's own tab-switch handler, threaded down for the result's related-links strip. */
   onSelectTab?: (id: string) => void;

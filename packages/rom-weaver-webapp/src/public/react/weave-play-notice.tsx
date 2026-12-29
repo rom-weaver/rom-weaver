@@ -18,7 +18,7 @@ const WeavePlayNotice = ({ status }: { status: WeavePlayStatus }) => {
   return <Notice level={status === "waiting" ? "info" : "warn"}>{localizer.message(MESSAGES[status])}</Notice>;
 };
 
-/** What step 1 shows above its drop zone: the play notice while there is one, else the given controls. */
+/** Step 1 shows the play notice above its drop zone while there is one. Otherwise it shows the given controls. */
 const withWeavePlayNotice = (status: WeavePlayStatus | null, controls: ReactNode): ReactNode =>
   status ? <WeavePlayNotice status={status} /> : controls;
 

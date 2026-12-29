@@ -989,6 +989,62 @@ describe("page-level drag and drop", () => {
     expect(container.querySelector("#column")?.className).toContain("rw-page-dragging");
   });
 
+  const dropWeave = (files: File[] = []) =>
+    act(() => {
+      const weave = new File(["{}"], "rom-weaver-weave.json");
+      document.dispatchEvent(fileDragEvent("drop", document.body, [weave, ...files]));
+    });
+
+  it("names a save dropped with a weave on the Emulator", async () => {
+    const { called, container } = await renderRoot({ currentView: "test" });
+    await waitFor(() => expect(container.querySelector("#panel-test h1")).toBeTruthy(), { timeout: 5000 });
+
+    dropWeave([new File(["save"], "release.srm")]);
+
+    await waitFor(() => expect(called("onSelectView")).toHaveBeenCalledWith("patcher"));
+    await waitFor(() =>
+      expect(container.querySelector("#emulator-test-weave-saves")?.textContent).toContain("release.srm"),
+    );
+  });
+
+  it.each([
+    { next: "another weave", drop: () => dropWeave() },
+    {
+      next: "the save on its own",
+      drop: (container: HTMLElement) =>
+        fireEvent.change(container.querySelector("#emulator-test-file-input") as HTMLInputElement, {
+          target: { files: [new File(["save"], "release.srm")] },
+        }),
+    },
+  ])("clears the skipped save notice after $next", async ({ drop }) => {
+    const { container } = await renderRoot({ currentView: "test" });
+    await waitFor(() => expect(container.querySelector("#panel-test h1")).toBeTruthy(), { timeout: 5000 });
+    dropWeave([new File(["save"], "release.srm")]);
+    await waitFor(() => expect(container.querySelector("#emulator-test-weave-saves")).toBeTruthy());
+
+    drop(container);
+
+    await waitFor(() => expect(container.querySelector("#emulator-test-weave-saves")).toBeNull());
+  });
+
+  it("drops a requested weave play once the visitor leaves Apply", async () => {
+    const { called, container, rerenderOnView } = await renderRoot({ currentView: "test" });
+    await preloadWorkflowRoute("patcher");
+    await waitFor(() => expect(container.querySelector("#panel-test h1")).toBeTruthy(), { timeout: 5000 });
+    const notice = "The game starts once the weave is applied.";
+
+    dropWeave();
+    await waitFor(() => expect(called("onSelectView")).toHaveBeenCalledWith("patcher"));
+    rerenderOnView("patcher");
+    await waitFor(() => expect(container.querySelector("#panel-patcher")?.textContent).toContain(notice), {
+      timeout: 5000,
+    });
+    rerenderOnView("test");
+
+    // Checked at once: a weave that fails to read would drop the notice later on its own.
+    expect(container.querySelector("#panel-patcher")?.textContent).not.toContain(notice);
+  });
+
   it("ignores a drag that carries no files", async () => {
     const { container } = await renderRoot();
     const event = new Event("dragover", { bubbles: true, cancelable: true });

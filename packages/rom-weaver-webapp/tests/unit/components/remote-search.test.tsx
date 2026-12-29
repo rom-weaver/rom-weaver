@@ -167,7 +167,7 @@ describe("Identify's server files", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "Read the folders again" }));
 
-    expect((await screen.findByText("Error: offline")).getAttribute("role")).toBe("status");
+    expect((await screen.findByText("offline")).getAttribute("role")).toBe("status");
     expect(screen.getByRole("button", { name: "Open Metal Gear Solid (USA) (Disc 1).chd" })).toBeTruthy();
   });
 

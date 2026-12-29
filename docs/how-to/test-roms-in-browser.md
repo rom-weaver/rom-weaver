@@ -446,13 +446,13 @@ In the Emulator, ROM files, patches, and archives are listed. A disc made of sev
 
 ## Keep saves on your own server
 
-Saving to a server is an alpha feature and is off by default. To try it, open **Settings** and turn on **Enable alpha tools**. Then, with a WebDAV server set up, you can write an exported save straight to a folder on it, and load it back from there. A web folder listing and an S3 bucket can only be read, so exports download as usual.
+Saving to a server is an alpha feature and is off by default. To try it, open **Settings** and turn on **Enable alpha tools**. After you set up a WebDAV server, write exported saves to a folder on it. You can also load one back from there. A web folder listing and an S3 bucket can only be read, so exports download as usual.
 
 1. Set up a WebDAV server as described under [Play ROMs from your own server](#play-roms-from-your-own-server).
-2. Export a save or save state from the player's menu or **Saves & storage**, or write one in the Save editor.
+2. Export a save or save state from the player's menu or **Saves & storage**. You can also write one in the Save editor.
 3. Under **Save to your server**, open the folder to use and select **Save here**. If a file of that name is there, the button reads **Replace**. **Download to this device** downloads the file instead.
 
-The next export opens in the same folder. To load a save, use **Import** in the player's menu, **Import save** in **Saves & storage**, or **Add files**, then pick the file from your server.
+The next export opens in the same folder. To load a save, use **Import** in the player's menu. In **Saves & storage**, use **Import save**. You can also use **Add files**, then pick the file from your server.
 
 Saving needs the server to allow the `PUT` method with CORS, in addition to the methods and headers above. Create the folder on the server first; rom-weaver does not make folders.
 

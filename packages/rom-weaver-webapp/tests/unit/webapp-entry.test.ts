@@ -494,6 +494,14 @@ describe("boot", () => {
     },
   );
 
+  it.each(["/rom-emulator", "/es/rom-emulator"])("keeps a weave link on %s, which plays it", async (route) => {
+    await loadWebapp({ url: `${route}?weave=https://example.com/release.zip` });
+
+    expect(window.location.pathname).toBe(route);
+    expect(latest().state.currentView).toBe("test");
+    expect(latest().urlSession?.request).toEqual({ kind: "weave", weaveUrl: "https://example.com/release.zip" });
+  });
+
   it.each(["/apply-patch", "/apply-rom-patches"])("moves weave sessions from %s to the Weave route", async (route) => {
     await loadWebapp({ url: `${route}?weave=/weaves/first-weave.zip` });
 

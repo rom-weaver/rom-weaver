@@ -42,6 +42,8 @@ type WorkflowRouteProps = {
     active?: boolean;
     pageDrop?: import("../public/react/public-types.ts").PageFileDrop | null;
     onPlayWeave?: (files: File[]) => void;
+    skippedSaves?: string[];
+    onDismissSkippedSaves?: () => void;
   };
   "ppf-undo": PpfUndoFormProps;
   playlist: PlaylistFormProps;

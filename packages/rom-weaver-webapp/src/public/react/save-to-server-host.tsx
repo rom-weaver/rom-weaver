@@ -5,7 +5,7 @@ import { createLazySource, LazyDialog } from "../../webapp/components/lazy-part.
 /** Loaded when a visitor with a WebDAV server first exports a save. */
 const SAVE_DIALOG = createLazySource(() => import("./save-to-server-dialog.tsx"));
 
-/** One place for every export, so the choice outlives the menu or panel that started it. */
+/** One place for every export. The choice outlives the menu or panel that started it. */
 const SaveToServerHost = () => {
   const request = useSyncExternalStore(subscribeSaveExport, readSaveExport, readSaveExport);
   if (!request) return null;

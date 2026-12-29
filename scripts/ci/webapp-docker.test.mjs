@@ -95,8 +95,8 @@ const workflow = readFileSync(new URL("../../.github/workflows/ci.yml", import.m
 function assertRuntimeSmoke(action) {
   assert.match(action, /name: Load image for runtime smoke[\s\S]*?load: true/u);
   assert.match(action, /tags: rom-weaver-smoke:\$\{\{ inputs.image \}\}-\$\{\{ inputs.arch \}\}/u);
-  // The smoke load reuses the build's cache ref; without it the webapp image
-  // compiled static-web-server a second time.
+  // The smoke load reuses the build's cache ref; without it the image
+  // builds its layers a second time.
   const load = action.slice(action.indexOf("name: Load image for runtime smoke"));
   assert.match(
     load.slice(0, load.indexOf("- name: Check image runtime")),
@@ -152,59 +152,21 @@ test("CI smokes source and prebuilt images and checks clean identify source impo
   }
 });
 
-// The cache policy is the generated dist/_headers: everything revalidates except /assets/*.
-// sws sends a header rule's value on a 404 too, so the image leaves the long /assets/* lifetime to
-// its built-in policy, and the no-cache rules MUST cover every path outside /assets/.
-test("sws.toml sends the documented Cache-Control policy without caching a 404", () => {
-  const sws = readFileSync(
-    new URL("../../packages/rom-weaver-webapp/sws.toml", import.meta.url),
+// The cache policy is the generated dist/_headers: everything revalidates except /assets/*. nginx
+// sends an `always` header on a 404 too, so the long lifetimes MUST be tied to a successful status.
+test("the nginx template sends the documented Cache-Control policy without caching a 404", () => {
+  const nginx = readFileSync(
+    new URL("../../packages/rom-weaver-webapp/nginx/rom-weaver.conf.template", import.meta.url),
     "utf8",
   );
-  assert.match(sws, /^cache-control-headers = true$/mu);
-  assert.doesNotMatch(sws, /^page-fallback\b/mu, "a page fallback answers a missing file with 200");
-  assert.doesNotMatch(sws, /^Cache-Control = ".*(?:max-age|immutable)/mu);
-  const rules = new Map(
-    [
-      ...sws.matchAll(
-        /\[\[advanced\.headers\]\][^[]*?source = "([^"]+)"\s*\n\s*\[advanced\.headers\.headers\]\n((?:[^[\n][^\n]*\n|\n|#[^\n]*\n)*)/gu,
-      ),
-    ].map((match) => [match[1], match[2]]),
-  );
-  const noCache = [...rules].filter(([, body]) => /^Cache-Control = "no-cache"$/mu.test(body));
-  assert.deepEqual(
-    noCache.map(([source]) => source).filter((source) => !source.startsWith("/assets/")),
-    ["/{,[!a]*,a,a[!s]*,as,as[!s]*,ass,ass[!e]*,asse,asse[!t]*,asset,asset[!s]*,assets[!/]*}"],
-  );
-  // sws globs let `*` cross `/`; translate the one rule that needs it to a regular expression.
-  const [source] = noCache.map(([name]) => name).filter((name) => !name.startsWith("/assets/"));
-  const pattern = new RegExp(
-    `^${source
-      .replaceAll(/[.+?^$()|\\]/gu, "\\$&")
-      .replaceAll("[!", "[^")
-      .replaceAll("*", ".*")
-      .replaceAll("{", "(?:")
-      .replaceAll("}", ")")
-      .replaceAll(",", "|")}$`,
-    "u",
-  );
-  // sws serves `/` through the /index.html rule below, so the leading empty `{,` alternative never matches.
-  for (const path of [
-    "/index.html",
-    "/rom-weaver-service-worker.js",
-    "/docs/faq/",
-    "/a",
-    "/as/x",
-    "/assetsx/y",
-    "/b/assets/x.js",
-  ])
-    assert.match(path, pattern, `${path} must revalidate`);
-  for (const path of ["/assets/index-aBcD1234.js", "/assets/nested/x.wasm", "/assets/"])
-    assert.doesNotMatch(path, pattern, `${path} must keep the asset policy`);
-  const assetTypes = rules.get("/assets/**/*.{wasm,json,bin}") ?? "";
-  assert.match(assetTypes, /^Cache-Control = "no-cache"$/mu);
-  assert.equal(
-    [...sws.matchAll(/^Cache-Control = .*$/gmu)].length,
-    2,
-    "only the two no-cache rules set Cache-Control",
-  );
+  const map = /map "\$status:\$uri" \$rom_weaver_cache_control \{\n([\s\S]*?)\n\s*\}/u.exec(nginx)?.[1];
+  assert.ok(map, "the Cache-Control map");
+  assert.match(map, /^\s*default "no-cache";$/mu);
+  const longRules = map.split("\n").filter((line) => line.includes("max-age"));
+  assert.ok(longRules.length > 0);
+  for (const rule of longRules) assert.match(rule, /^\s*"~\^\(200\|206\|304\):\/assets\//u, rule);
+  assert.match(map, /"~\^\(200\|206\|304\):\/assets\/\.\*\\\.\(wasm\|json\|bin\)\$" "no-cache";/u);
+  assert.match(nginx, /^\s*add_header Cache-Control \$rom_weaver_cache_control always;$/mu);
+  for (const tryFiles of nginx.match(/^\s*try_files .*$/gmu))
+    assert.match(tryFiles, /=404;$/u, "a page fallback answers a missing file with 200");
 });

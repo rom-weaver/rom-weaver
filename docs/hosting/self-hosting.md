@@ -60,7 +60,7 @@ Place `fullchain.pem` and `privkey.pem` in `./certs`, make them [readable by the
 
 #### Make certificates readable
 
-The container starts as root, copies the certificate and key for the server, and then runs the server as `PUID`:`PGID` (1000:1000 by default). A `privkey.pem` that only root can read therefore works as it is. After each renewal, restart the container.
+The container starts as root and copies the certificate and key for the server. It then runs the server as `PUID`:`PGID` (1000:1000 by default). A `privkey.pem` that only root can read therefore works as it is. After each renewal, restart the container.
 
 With `docker run --user`, or rootless Docker and user namespace remapping, the container cannot do that. Give the user it runs as its own copy instead of making the key readable by everyone:
 
@@ -165,9 +165,19 @@ docker run --detach --name rom-weaver-webapp \
   ghcr.io/rom-weaver/rom-weaver-webapp:latest
 ```
 
-**Set who owns the files.** The server runs as `PUID`:`PGID`, 1000:1000 by default. Set both to the user that owns your folders (`id -u` and `id -g`) so it can read the ROMs and write the saves. A folder that Docker creates for you is given to that user. With Compose, set these in the shell or a `.env` file, as for `PORT`. A container that drops all capabilities cannot switch users, so give it `--user` instead. `TZ` sets the time zone of the container's logs.
+**Set who owns the files.** The server runs as `PUID`:`PGID`, 1000:1000 by default. Set both to the user that owns your folders (`id -u` and `id -g`) so it can read the ROMs and write the saves. A folder that Docker creates for you is given to that user.
 
-**Add a password.** Without one, anyone who can reach the server can read `/data` and overwrite or add saves. Set `ROM_WEAVER_STORAGE_PASSWORD`, in `rom-weaver.env` with Compose, to require it. The user name is `rom-weaver` unless you set `ROM_WEAVER_STORAGE_USERNAME`. Visitors type the password in Settings; the browser forgets it when the tab closes. The app itself stays open to everyone. Use HTTPS, or the password travels in the clear.
+With Compose, set these in the shell or a `.env` file, as for `PORT`. A container that drops all capabilities cannot switch users, so give it `--user` instead.
+
+`TZ` sets the time zone of the container's logs.
+
+**Add a password.** Without one, anyone who can reach the server can read `/data` and overwrite or add saves. Set `ROM_WEAVER_STORAGE_PASSWORD`, in `rom-weaver.env` with Compose, to require it. The user name is `rom-weaver` unless you set `ROM_WEAVER_STORAGE_USERNAME`.
+
+Visitors type the password in Settings; the browser forgets it when the tab closes. The app itself stays open to everyone. Use HTTPS, or the password travels in the clear.
+
+Saves are kept only when `/data` or `/data/saves` is a mount. With only another folder mounted, such as `/data/roms`, the container refuses saves, so none are lost when it is recreated. With `ROM_WEAVER_STORAGE=on` it accepts them without a mount and logs that they are not kept.
+
+Anyone who can upload can put any file there, so the server sends everything under `storage/` as a sandboxed download: a browser saves such a file instead of running it on the app's address.
 
 Storage is on only when something is mounted at or under `/data`. Set `ROM_WEAVER_STORAGE=off` to keep it off, or `on` to serve `/data` without a mount.
 
@@ -230,11 +240,11 @@ docker run --detach --name rom-weaver-webapp \
   ghcr.io/rom-weaver/rom-weaver-webapp:latest
 ```
 
-With Compose, put the same lines in `rom-weaver.env`. `ROM_WEAVER_SERVER_KIND` is `webdav` (the default), `http-index` for a web server folder listing, or `s3` for a public S3 bucket.
+With Compose, put the same lines in `rom-weaver.env`. `ROM_WEAVER_SERVER_KIND` is `webdav` (the default), `http-index` for a web server folder listing, or `s3` for a public bucket with the Amazon S3 (Simple Storage Service) API.
 
-The visitor's browser connects to that address itself, not through the container. The address must be reachable from their device, use HTTPS when the app does, and allow this site with CORS. See [Play ROMs from your own server](../how-to/test-roms-in-browser.md#play-roms-from-your-own-server) for what the server has to allow.
+The visitor's browser connects to that address itself, not through the container. The address must be reachable from their device, use HTTPS when the app does, and allow this site with CORS (cross-origin resource sharing). See [Play ROMs from your own server](../how-to/test-roms-in-browser.md#play-roms-from-your-own-server) for what the server has to allow.
 
-Everyone who opens the app can read the address and user name, so the container does not accept a password: each visitor types it. A visitor who enters their own server, or presses **Forget server**, keeps that choice in their browser.
+Everyone who opens the app can read the address and user name. So the container accepts no password: each visitor types it. A visitor who enters their own server, or presses **Forget server**, keeps that choice in their browser.
 
 The container writes this to the same `/srv/host-config/settings.js` as the defaults, so `--read-only` needs the same `--tmpfs`. On a static host, add `globalThis.ROM_WEAVER_HOST_SERVER = {"kind":"webdav","rootUrl":"https://files.example.com/dav/roms/","username":""};` to that file.
 
@@ -297,7 +307,11 @@ Cloudflare-compatible hosts read the generated `_headers` file. On other hosts, 
 
 Earlier releases served the service worker as `cache-service-worker.js`. If your host config still names that path, change it to `rom-weaver-service-worker.js`.
 
-The Docker image gives `/assets/*` scripts and styles a one-year `max-age` without `immutable`, and revalidates WASM, JSON, and `.bin` files there. Other types, such as the identify packs, get one day. A missing file is never cached long, so a browser or CDN cannot keep a 404 for a hashed URL that a newer deploy adds. Only `/assets/*` uses long caching, because those URLs are content-addressed: build output, including the two identify manifests, carries a hash in the filename, and the identify packs, cheat shards, checksum router, and title index are requested with a `?sha256=` query that changes whenever their bytes do. Do not apply the immutable policy to HTML, the manifest, `robots.txt`, `sitemap.xml`, or other stable filenames.
+The Docker image gives `/assets/*` scripts and styles a one-year `max-age` without `immutable`, and revalidates WASM, JSON, and `.bin` files there. Other types, such as the identify packs, get one day. A missing file is never cached long, so a browser or CDN (content delivery network) cannot keep a 404 for a hashed URL that a newer deploy adds.
+
+Only `/assets/*` uses long caching, because those URLs are content-addressed. Build output, including the two identify manifests, carries a hash in the filename. The identify packs, cheat shards, checksum router, and title index are requested with a `?sha256=` query. That query changes whenever their bytes do.
+
+Do not apply the immutable policy to HTML, the manifest, `robots.txt`, `sitemap.xml`, or other stable filenames.
 
 ## Cross-origin isolation
 

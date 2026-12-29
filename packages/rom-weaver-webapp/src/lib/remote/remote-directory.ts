@@ -1,7 +1,6 @@
 /**
  * Folder listing for a remote ROM library, and writing a save to it over WebDAV. The browser
- * talks to the user's server directly, so the host must allow CORS. Entries stay under the configured root.
- * A listing cannot point later authorized requests at another host or folder.
+ * talks to the user's server directly, so the host MUST allow cross-origin resource sharing (CORS).
  */
 
 import { createLogger } from "../logging.ts";
@@ -66,7 +65,10 @@ const decodeSegment = (segment: string): string | null => {
   }
 };
 
-/** Decoded segments of `url` below `root`, or null when it is not below it. */
+/**
+ * Decoded segments of `url` below `root`, or null when it is not below it. Entries stay under the root,
+ * so a listing cannot point later authorized requests at another host or folder.
+ */
 const segmentsBelow = (root: URL, url: URL): string[] | null => {
   if (url.origin !== root.origin) return null;
   const rootSegments = root.pathname.split("/").filter(Boolean).map(decodeSegment);
@@ -124,8 +126,7 @@ const request = async (
   source: RemoteSource,
   url: URL,
   init: RequestInit,
-  signal?: AbortSignal,
-  action: "listing" | "upload" = "listing",
+  { signal, action = "listing" }: { signal?: AbortSignal; action?: "listing" | "upload" } = {},
 ) => {
   const headers = new Headers(init.headers);
   if (source.authorization) headers.set("Authorization", source.authorization);
@@ -175,7 +176,7 @@ const listWebDav = async (source: RemoteSource, root: URL, folder: URL, signal?:
     source,
     folder,
     { body: PROPFIND_BODY, headers: { "Content-Type": "application/xml", Depth: "1" }, method: "PROPFIND" },
-    signal,
+    { signal },
   );
   const document = parseXml(response.text, folder, "multistatus");
   return davElements(document, "response").map((element) => {
@@ -194,7 +195,7 @@ const listWebDav = async (source: RemoteSource, root: URL, folder: URL, signal?:
 };
 
 const listHttpIndex = async (source: RemoteSource, root: URL, folder: URL, signal?: AbortSignal) => {
-  const response = await request(source, folder, { headers: { Accept: "text/html" } }, signal);
+  const response = await request(source, folder, { headers: { Accept: "text/html" } }, { signal });
   const document = new DOMParser().parseFromString(response.text, "text/html");
   return Array.from(document.querySelectorAll("a[href]"), (anchor) => {
     const href = anchor.getAttribute("href") ?? "";
@@ -245,7 +246,7 @@ const readS3Pages = async (
     if (delimiter) url.searchParams.set("delimiter", delimiter);
     if (prefix) url.searchParams.set("prefix", prefix);
     if (token) url.searchParams.set("continuation-token", token);
-    const response = await request(source, url, {}, signal);
+    const response = await request(source, url, {}, { signal });
     const document = parseXml(response.text, url, "ListBucketResult");
     const wanted = onPage(document);
     if (xmlText(document, "IsTruncated") !== "true") return true;
@@ -295,7 +296,7 @@ const folderLocation = (rootUrl: string, path: string) => {
   return { folder: new URL(entryUrl(root, prefix)), prefix, root };
 };
 
-/** A name the server stores as one file in the folder, so it can never climb out of it. */
+/** A name the server stores as one file in the folder. It can never climb out of that folder. */
 const toRemoteFileName = (name: string): string => {
   const cleaned = name.replace(/[/\\]/g, "-").trim();
   return cleaned === "" || cleaned === "." || cleaned === ".." ? "save.bin" : cleaned;
@@ -304,9 +305,7 @@ const toRemoteFileName = (name: string): string => {
 /** Writes one file into a WebDAV folder, replacing a file of the same name. */
 const writeRemoteFile = async (
   source: RemoteSource,
-  path: string,
-  name: string,
-  data: Blob,
+  { path, name, data }: { path: string; name: string; data: Blob },
   signal?: AbortSignal,
 ): Promise<void> => {
   if (source.kind !== "webdav") throw new Error("Only a WebDAV server can be written to.");
@@ -317,8 +316,7 @@ const writeRemoteFile = async (
     source,
     url,
     { body: data, headers: { "Content-Type": "application/octet-stream" }, method: "PUT" },
-    signal,
-    "upload",
+    { action: "upload", signal },
   );
 };
 

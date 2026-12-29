@@ -528,8 +528,8 @@ function hashedAsset(html) {
 }
 
 // The documented policy (the build's _headers, docs/hosting/self-hosting.md): everything
-// revalidates except the content-addressed /assets/*. The image takes sws's own one-year
-// max-age for those, without `immutable`, because a header rule would also tag a 404.
+// revalidates except the content-addressed /assets/*. The image gives those a one-year
+// max-age, without `immutable`, and only on a successful response.
 async function checkCachePolicy(origin, prefix) {
   const get = fetchPath(origin, prefix);
   const asset = hashedAsset((await get("/")).text);
@@ -614,6 +614,45 @@ async function checkNotFound(origin, prefix) {
     );
   }
   console.log(`PASS missing paths answer 404 without long caching: ${origin}${prefix}`);
+}
+
+// The built-in storage (docs/hosting/self-hosting.md#store-roms-and-saves-on-the-server): anyone who
+// reaches it may write a file that then shares the app's origin, so a browser MUST NOT run it.
+async function checkStorage(origin, romsOnlyOrigin) {
+  const request = (url, init = {}) => fetch(url, { ...init, signal: AbortSignal.timeout(10_000) });
+  for (const [name, type] of [
+    ["page.html", "text/html"],
+    ["image.svg", "image/svg+xml"],
+  ]) {
+    const url = `${origin}/storage/saves/${name}`;
+    const body = "<script>alert(1)</script>";
+    const put = await request(url, { method: "PUT", body });
+    assert.equal(put.status, 201, `PUT ${url}`);
+    const got = await request(url);
+    assert.equal(got.status, 200, url);
+    assert.match(got.headers.get("content-type") ?? "", new RegExp(`^${type.replace("+", "\\+")}`));
+    assert.equal(got.headers.get("x-content-type-options"), "nosniff", url);
+    assert.equal(got.headers.get("content-security-policy"), "sandbox; default-src 'none'", url);
+    assert.equal(got.headers.get("content-disposition"), "attachment", url);
+    // A location that set its own headers would lose these.
+    assert.equal(got.headers.get("cross-origin-embedder-policy"), "require-corp", url);
+    assert.equal(got.headers.get("cache-control"), "no-store", url);
+    assert.equal(await got.text(), body);
+    assert.equal((await request(url, { method: "PUT", body })).status, 204, `replace ${url}`);
+  }
+  const listing = await request(`${origin}/storage/saves/`, { method: "PROPFIND", headers: { Depth: "1" } });
+  assert.equal(listing.status, 207);
+  assert.match(await listing.text(), /page\.html/);
+  const page = await request(`${origin}/`);
+  await page.body?.cancel();
+  for (const header of ["x-content-type-options", "content-security-policy", "content-disposition"])
+    assert.equal(page.headers.get(header), null, `the app must not be sent with ${header}`);
+  // Past nginx's default 1 MiB body limit, which would answer 413 ahead of the refusal.
+  for (const body of ["save", new Uint8Array(2 * 1024 * 1024)]) {
+    const refused = await request(`${romsOnlyOrigin}/storage/saves/lost.srm`, { method: "PUT", body });
+    assert.equal(refused.status, 405, "a save that would not outlive the container is refused");
+  }
+  console.log("PASS built-in storage saves, lists, and never runs an uploaded file");
 }
 
 // ROM_WEAVER_DEFAULT_* (docs/hosting/self-hosting.md#seed-default-settings): the entrypoint writes
@@ -735,33 +774,30 @@ async function checkWebapp() {
     "--env",
     "ROM_WEAVER_DEFAULT_ZIP_CODEC=zstd:3",
   ]);
+  const storage = await start("storage", values.image, ["--env", "ROM_WEAVER_STORAGE=on"]);
+  const roms = join(scratch, "roms");
+  await mkdir(roms);
+  await chmod(roms, 0o755);
+  const romsOnly = await start("roms-only", values.image, [
+    "--mount",
+    `type=bind,source=${roms},target=/data/roms,readonly`,
+  ]);
   // Started together so their health waits overlap instead of adding up.
   const mounted = await startMountedCertificates();
   await Promise.all(
-    [web, sub, bare, tls, seeded, seededFile, seededReadOnly, mounted.pair, mounted.named].map(({ container }) =>
-      healthy(container),
+    [web, sub, bare, tls, seeded, seededFile, seededReadOnly, storage, romsOnly, mounted.pair, mounted.named].map(
+      ({ container }) => healthy(container),
     ),
   );
+  await checkStorage(storage.origin, romsOnly.origin);
   await checkSeededSettings({ plain: web, seeded, seededFile, seededReadOnly });
   await checkContentEncoding(web.origin);
   const barePage = await fetch(`${bare.origin}/no-such-route/`);
   assert.equal(barePage.status, 404);
   assert.ok((await barePage.text()).includes('<base href="/rom-weaver/" />'), "BASE_PATH=rom-weaver is normalized");
-  // The entrypoint starts as root and hands the server to PUID, so read the server process itself
-  // rather than the user `docker exec` runs as.
+  // The entrypoint starts as root and hands the server to PUID. Read the server process itself,
+  // not the user `docker exec` runs as.
   assert.match(docker("exec", web.container, "cat", "/proc/1/status"), /^Uid:\t1000\t1000\t/mu);
-  // sws ignores unknown sws.toml keys with only this warning, so a misspelled
-  // option silently falls back to its default.
-  for (const container of [web.container, sub.container, bare.container, tls.container]) {
-    const logs = spawnSync("docker", ["logs", container], { encoding: "utf8" });
-    // Unreadable logs (a log driver without read support) would pass the check below.
-    assert.equal(logs.status, 0, `docker logs ${container} failed: ${logs.stderr}`);
-    assert.doesNotMatch(
-      logs.stdout + logs.stderr,
-      /unused configuration manifest key/,
-      "sws.toml has a key static-web-server does not recognize",
-    );
-  }
   await checkMountedCertificates(mounted);
   for (const [vars, code] of [
     [["HTTPS_CERT=/missing"], 64],
