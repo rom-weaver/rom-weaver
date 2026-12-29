@@ -1,3 +1,5 @@
+use rom_weaver_checksum::platform_detection::platform;
+
 use super::*;
 
 pub(super) struct OutputFormatResolutionMessages<'a> {
@@ -31,7 +33,35 @@ pub(crate) fn fixed_block_codec(format_name: &str) -> Option<&'static str> {
     }
 }
 
+pub(super) fn is_gamecube_or_wii(path: &Path) -> bool {
+    let identity = rom_weaver_checksum::rom_identity::detect_rom_identity_for_path(path);
+    matches!(identity.platform, Some(platform::GAMECUBE | platform::WII))
+}
+
 impl CliApp {
+    pub(super) fn is_iso_block_image_format(format_name: &str) -> bool {
+        matches!(
+            format_name.trim().to_ascii_lowercase().as_str(),
+            "cso" | "ciso" | "zso" | "ziso"
+        )
+    }
+
+    pub(super) fn no_block_image_form(format_name: &str, input: &Path) -> RomWeaverError {
+        RomWeaverError::Validation(format!(
+            "`{}` is not a PlayStation CD or DVD image, so it has no useful {format_name} form",
+            playlist::file_name_of(input)
+        ))
+    }
+
+    /// Refuses a CSO or ZSO output for a GameCube or Wii disc, which no software of those
+    /// consoles reads.
+    pub(super) fn refuse_gamecube_wii_block_image(format_name: &str, input: &Path) -> Result<()> {
+        if Self::is_iso_block_image_format(format_name) && is_gamecube_or_wii(input) {
+            return Err(Self::no_block_image_form(format_name, input));
+        }
+        Ok(())
+    }
+
     pub(super) fn emit_running(
         &self,
         op: OperationLabel,
