@@ -1,4 +1,9 @@
-import { WORKFLOW_ENTRY_ROUTES, readWorkflowEntryFromPathname } from "./workflow-seo.mjs";
+import {
+  localizedWorkflowSlug,
+  readWorkflowEntryFromPathname,
+  readWorkflowLocaleFromPathname,
+  WORKFLOW_ENTRY_ROUTES,
+} from "./workflow-seo.mjs";
 import { applyAccent } from "./accent.ts";
 import {
   copySettings,
@@ -72,6 +77,13 @@ const normalizeWorkflowViewForSettings = (view: WebappView, settings: SettingsSt
 
 type RouteHistoryMode = "none" | "push" | "replace";
 
+const readRouteLocale = (pathname: string): string => readWorkflowLocaleFromPathname(pathname, APP_BASE_PATH) ?? "en";
+
+const viewRouteSlug = (view: WebappView, locale: string): string =>
+  view === "docs" || view === "whats-new"
+    ? VIEW_TO_ROUTE_SLUG[view]
+    : localizedWorkflowSlug(VIEW_TO_ROUTE_SLUG[view], locale);
+
 const writeWorkflowViewToPath = (view: WebappView, historyMode: RouteHistoryMode, leaveEntryPage = false): void => {
   if (typeof window === "undefined") return;
   if (historyMode === "none") return;
@@ -79,7 +91,8 @@ const writeWorkflowViewToPath = (view: WebappView, historyMode: RouteHistoryMode
   const entry = readWorkflowEntryFromPathname(window.location.pathname, APP_BASE_PATH);
   const onEntryPageOfView = entry !== null && WORKFLOW_ENTRY_ROUTES[entry].view === view;
   if (onEntryPageOfView && !leaveEntryPage) return;
-  const nextUrl = new URL(VIEW_TO_ROUTE_SLUG[view], readAppBaseUrl());
+  const locale = readRouteLocale(window.location.pathname);
+  const nextUrl = new URL(viewRouteSlug(view, locale), readAppBaseUrl());
   nextUrl.search = window.location.search;
   const currentUrl = new URL(window.location.href);
   // Console deep links MUST survive canonicalizing aliases of the same workflow.
@@ -88,6 +101,27 @@ const writeWorkflowViewToPath = (view: WebappView, historyMode: RouteHistoryMode
   }
   if (nextUrl.href === currentUrl.href) return;
   window.history[historyMode === "push" ? "pushState" : "replaceState"](window.history.state, "", nextUrl);
+};
+
+/** Updates the localized workflow URL to match the UI language chosen in Settings. */
+const writeLanguageRouteToPath = (
+  view: WebappView,
+  language: string,
+  entry: keyof typeof WORKFLOW_ENTRY_ROUTES | null,
+): void => {
+  if (typeof window === "undefined" || view === "docs" || view === "whats-new") return;
+  if (matchAppRoute(window.location.pathname) === null) return;
+  if (document.documentElement.dataset.page === "not-found") return;
+  const slug =
+    entry !== null && WORKFLOW_ENTRY_ROUTES[entry].view === view
+      ? WORKFLOW_ENTRY_ROUTES[entry].slug
+      : VIEW_TO_ROUTE_SLUG[view];
+  const nextUrl = new URL(localizedWorkflowSlug(slug, language), readAppBaseUrl());
+  nextUrl.search = window.location.search;
+  const currentUrl = new URL(window.location.href);
+  if (currentUrl.hash.startsWith("#console-")) nextUrl.hash = currentUrl.hash;
+  if (nextUrl.href === currentUrl.href) return;
+  window.history.replaceState(window.history.state, "", nextUrl);
 };
 
 type WebappState = {
@@ -180,8 +214,20 @@ const mergeDraftSettings = (
   return mergedDraft;
 };
 
+const settingsForRoute = (settings: SettingsState, pathname: string | undefined): SettingsState => {
+  const routeLocale = pathname ? readWorkflowLocaleFromPathname(pathname, APP_BASE_PATH) : null;
+  return routeLocale ? { ...copySettings(settings), language: routeLocale } : copySettings(settings);
+};
+
 const createWebappRootController = (options: ControllerOptions) => {
-  const settings = loadSettings(options.storage);
+  const loadedSettings = loadSettings(options.storage);
+  // A localized route renders in its own language when it loads. Loading it
+  // leaves the saved language preference unchanged.
+  let preferredLanguage = loadedSettings.language;
+  const settings = settingsForRoute(
+    loadedSettings,
+    typeof window === "undefined" ? undefined : window.location.pathname,
+  );
   // Before the React tree renders, so the accent tokens resolve on first paint.
   applyAccent(settings.accent);
   // A direct route MUST keep its requested view through the first render. The
@@ -215,7 +261,9 @@ const createWebappRootController = (options: ControllerOptions) => {
 
   const persistSettings = (settingsToPersist: SettingsState = store.getState().settings) => {
     if (options.storage) {
-      const serializedSettings = serializeSettingsForStorage(settingsToPersist);
+      // A localized route's forced language MUST NOT overwrite the saved preference.
+      const persistedSettings = { ...copySettings(settingsToPersist), language: preferredLanguage };
+      const serializedSettings = serializeSettingsForStorage(persistedSettings);
       if (serializedSettings && typeof options.storage.setItem === "function")
         options.storage.setItem(LOCAL_STORAGE_SETTINGS_ID, serializedSettings);
       else if (!serializedSettings && typeof options.storage.removeItem === "function")
@@ -232,11 +280,41 @@ const createWebappRootController = (options: ControllerOptions) => {
     return validation.messages.length ? validation : emptyValidation();
   };
 
+  const syncLanguageRoute = (view: WebappView, language: string) => {
+    if (typeof window === "undefined") return;
+    writeLanguageRouteToPath(view, language, readWorkflowEntryFromPathname(window.location.pathname, APP_BASE_PATH));
+  };
+
+  const committedState = (
+    nextSettings: SettingsState,
+    {
+      currentView,
+      draftSettings,
+      nextCurrentView,
+      syncDraftSettings,
+      validation,
+    }: {
+      currentView: WebappView;
+      draftSettings?: SettingsDraftState;
+      nextCurrentView: WebappView;
+      syncDraftSettings?: boolean;
+      validation?: ValidationState;
+    },
+  ): Partial<WebappState> => {
+    const nextState: Partial<WebappState> = { settings: copySettings(nextSettings) };
+    if (nextCurrentView !== currentView) nextState.currentView = nextCurrentView;
+    if (draftSettings) nextState.draftSettings = draftSettings;
+    if (syncDraftSettings) nextState.draftSettings = copySettings(nextSettings);
+    if (validation) nextState.validation = validation;
+    return nextState;
+  };
+
   const applyCommittedSettings = (
     nextSettings: SettingsState,
     optionsForApply?: {
       draftSettings?: SettingsDraftState;
       syncDraftSettings?: boolean;
+      syncLanguageRoute?: boolean;
       validation?: ValidationState;
     },
   ) => {
@@ -248,19 +326,12 @@ const createWebappRootController = (options: ControllerOptions) => {
     const nextCurrentView = alphaToolsDisabled
       ? normalizeWorkflowViewForSettings(currentView, nextSettings)
       : currentView;
-    const nextState: Partial<WebappState> = {
-      settings: copySettings(nextSettings),
-    };
-    if (nextCurrentView !== currentView) nextState.currentView = nextCurrentView;
-    if (optionsForApply?.draftSettings) nextState.draftSettings = optionsForApply.draftSettings;
-    if (optionsForApply?.syncDraftSettings) nextState.draftSettings = copySettings(nextSettings);
-    if (optionsForApply?.validation) nextState.validation = optionsForApply.validation;
     // Set before the state change: its render reads the attribute to tell whether PS2 games can play.
     document.documentElement.dataset.alphaToolsEnabled = nextSettings.alphaToolsEnabled ? "true" : "false";
-    setState(nextState);
-    if (nextCurrentView !== currentView) {
-      writeWorkflowViewToPath(nextCurrentView, "replace");
-    }
+    if (optionsForApply?.syncLanguageRoute && previousSettings.language !== nextSettings.language)
+      syncLanguageRoute(nextCurrentView, nextSettings.language);
+    setState(committedState(nextSettings, { ...optionsForApply, currentView, nextCurrentView }));
+    if (nextCurrentView !== currentView) writeWorkflowViewToPath(nextCurrentView, "replace");
     emitCommittedSettings();
     applyAccent(nextSettings.accent);
     options.onLocalizationChange(nextSettings.language);
@@ -345,7 +416,12 @@ const createWebappRootController = (options: ControllerOptions) => {
     reloadPersistedSettings() {
       const state = store.getState();
       const previousSettings = copySettings(state.settings);
-      const nextSettings = loadSettings(options.storage);
+      const loadedSettings = loadSettings(options.storage);
+      preferredLanguage = loadedSettings.language;
+      const nextSettings = settingsForRoute(
+        loadedSettings,
+        typeof window === "undefined" ? undefined : window.location.pathname,
+      );
       const hasUnsavedDraftChanges = !areSettingsEqual(state.draftSettings, previousSettings);
       const settingsChanged = !areSettingsEqual(previousSettings, nextSettings);
       if (!settingsChanged) return state.settings;
@@ -355,6 +431,7 @@ const createWebappRootController = (options: ControllerOptions) => {
       const nextValidation = buildDraftValidation(nextDraftSettings, nextSettings);
       applyCommittedSettings(nextSettings, {
         draftSettings: nextDraftSettings,
+        syncLanguageRoute: true,
         validation: nextValidation,
       });
       return store.getState().settings;
@@ -429,9 +506,12 @@ const createWebappRootController = (options: ControllerOptions) => {
         if (validation.invalidFields[0]) options.onFocusField(validation.invalidFields[0]);
         return false;
       }
+      const languageChanged = validation.settings.language !== state.settings.language;
+      if (languageChanged) preferredLanguage = validation.settings.language;
       persistSettings(validation.settings);
       applyCommittedSettings(validation.settings, {
         syncDraftSettings: true,
+        syncLanguageRoute: languageChanged,
         validation: emptyValidation(),
       });
       setState({ settingsDialogOpen: false });
@@ -496,13 +576,17 @@ const createWebappRootController = (options: ControllerOptions) => {
     },
     setLanguage(language: string) {
       const state = store.getState();
-      if (state.settings.language === language) return;
       const validLanguages = new Set((SETTINGS_FIELD_METADATA.language.options || []).map((option) => option.value));
       if (!validLanguages.has(language)) return;
+      if (preferredLanguage !== language) {
+        preferredLanguage = language;
+        persistSettings({ ...copySettings(state.settings), language });
+      }
+      if (state.settings.language === language) return;
       const nextSettings = { ...copySettings(state.settings), language };
-      persistSettings(nextSettings);
       applyCommittedSettings(nextSettings, {
         draftSettings: { ...state.draftSettings, language },
+        syncLanguageRoute: true,
       });
     },
     setLogLevel(level: string) {
@@ -612,6 +696,22 @@ const createWebappRootController = (options: ControllerOptions) => {
     },
     setTrimSourceState(file: unknown) {
       updateTrimSession({ sourceFilePresent: !!file });
+    },
+    /** Adopts the active URL's localized tool language after popstate or soft navigation. */
+    syncRouteLanguage() {
+      if (typeof window === "undefined") return;
+      const language = readWorkflowLocaleFromPathname(window.location.pathname, APP_BASE_PATH) ?? preferredLanguage;
+      const state = store.getState();
+      if (state.settings.language === language) return;
+      const draftSettings =
+        state.draftSettings.language === state.settings.language
+          ? { ...state.draftSettings, language }
+          : state.draftSettings;
+      setState({
+        draftSettings,
+        settings: { ...copySettings(state.settings), language },
+      });
+      options.onLocalizationChange(language);
     },
     subscribe(listener: () => void) {
       return store.subscribe(listener);

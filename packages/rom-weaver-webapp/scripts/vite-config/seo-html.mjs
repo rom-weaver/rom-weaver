@@ -9,15 +9,19 @@ import { replaceBetween, replaceMetaContent } from "../../src/webapp/escape-html
 import { ROOT_BASE_TAG } from "../../src/webapp/pwa/document-base.mjs";
 import { DOC_SOURCES, docLanguageAlternates } from "../../src/webapp/docs-routing.mjs";
 import {
-  createOrganizationNode,
   createSocialImageMetadata,
-  ORGANIZATION_ID,
-  routeSocialImageUrl,
-  SITE_ALTERNATE_NAMES,
+  createWhatsNewStructuredData,
+  createWorkflowStructuredData,
+  DEFAULT_WORKFLOW_LOCALE,
+  localizedWorkflowSlug,
+  readWorkflowLocale,
   SITE_NAME,
   WHATS_NEW_ROUTE,
+  WORKFLOW_LOCALES,
   WORKFLOW_SEO_ROUTES,
   WORKFLOW_ENTRY_ROUTES,
+  workflowLanguageAlternates,
+  workflowOgLocales,
   withChannelBadge,
 } from "../../src/webapp/workflow-seo.mjs";
 import { injectChangelogData } from "./changelog.mjs";
@@ -50,85 +54,52 @@ export const createPageRouteHtml = (html, route, channel, channelLabel) => {
   return routeHtml;
 };
 
-export const createWorkflowRouteHtml = (html, route, channel, channelLabel) =>
-  createPageRouteHtml(html, route, channel, channelLabel).replace(
-    "</head>",
-    `  <link rel="alternate" type="text/markdown" href="/${route.slug || "index"}.md" />\n</head>`,
-  );
-
-const routePageName = (route) => route.title.replace(` | ${SITE_NAME}`, "");
-
-const createBreadcrumbNode = (canonicalUrl, pageName) => ({
-  "@type": "BreadcrumbList",
-  itemListElement: [
-    { "@type": "ListItem", item: "https://rom-weaver.com/", name: SITE_NAME, position: 1 },
-    { "@type": "ListItem", item: canonicalUrl, name: pageName, position: 2 },
-  ],
-});
-
-// Describe both the site name and free browser tool in one graph.
-// Only the home entities carry alternateName, which keeps legacy spellings discoverable.
-const createStructuredDataLdJson = (route, includeWebsite) => {
-  const canonicalUrl = `https://rom-weaver.com/${route.slug}`;
-  const applicationName = route.slug ? routePageName(route) : SITE_NAME;
-  const graph = [createOrganizationNode()];
-  if (includeWebsite) {
-    graph.push({
-      "@type": "WebSite",
-      alternateName: SITE_ALTERNATE_NAMES,
-      name: SITE_NAME,
-      publisher: { "@id": ORGANIZATION_ID },
-      url: "https://rom-weaver.com/",
-    });
-  }
-  graph.push({
-    "@type": "SoftwareApplication",
-    ...(route.slug ? {} : { alternateName: SITE_ALTERNATE_NAMES }),
-    applicationCategory: "UtilitiesApplication",
-    author: { "@id": ORGANIZATION_ID },
-    browserRequirements: "Requires JavaScript and WebAssembly.",
-    description: route.description,
-    image: routeSocialImageUrl(route.slug),
-    isAccessibleForFree: true,
-    name: applicationName,
-    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
-    operatingSystem: "Web browser",
-    publisher: { "@id": ORGANIZATION_ID },
-    url: canonicalUrl,
-  });
-  if (route.slug) {
-    graph.push(createBreadcrumbNode(canonicalUrl, applicationName));
-  }
-  const data = {
-    "@context": "https://schema.org",
-    "@graph": graph,
-  };
-  return `<script type="application/ld+json">${JSON.stringify(data)}</script>`;
+const isLocalizedWorkflowRoute = (route) => {
+  const code = route.locale?.code ?? "en";
+  return code !== "en";
 };
+
+const createLanguageAlternateLinks = (route) => {
+  const baseSlug = route.baseSlug ?? route.slug;
+  return workflowLanguageAlternates(baseSlug)
+    .map(
+      ({ hreflang, slug }) =>
+        `  <link rel="alternate" hreflang="${hreflang}" href="https://rom-weaver.com/${slug}" />\n`,
+    )
+    .join("");
+};
+
+export const createWorkflowRouteHtml = (html, route, channel, channelLabel) => {
+  const baseSlug = route.baseSlug ?? route.slug;
+  const localeCode = route.locale?.code ?? "en";
+  const ogLocales = workflowOgLocales(localeCode);
+  const routeHtml = replaceMetaContent(
+    createPageRouteHtml(html, route, channel, channelLabel),
+    "property",
+    "og:locale",
+    ogLocales.current,
+  );
+  const localeMetaTags = ogLocales.alternates
+    .map((locale) => `  <meta property="og:locale:alternate" content="${locale}" />\n`)
+    .join("");
+  // Localized pages have no Markdown twin (localized guides stay in docs).
+  const markdownLink = isLocalizedWorkflowRoute(route)
+    ? ""
+    : `  <link rel="alternate" type="text/markdown" href="/${baseSlug || "index"}.md" />\n`;
+  return routeHtml.replace(
+    "</head>",
+    () => `${createLanguageAlternateLinks(route)}${localeMetaTags}${markdownLink}</head>`,
+  );
+};
+
+const createStructuredDataLdJson = (route, includeWebsite) =>
+  `<script type="application/ld+json">${JSON.stringify(createWorkflowStructuredData(route, includeWebsite))}</script>`;
 
 export const injectLdJson = (html, route, includeWebsite = false) =>
   html.replace("</head>", `  ${createStructuredDataLdJson(route, includeWebsite)}\n  </head>`);
 
-const createWhatsNewStructuredDataLdJson = (route) => {
-  const canonicalUrl = `https://rom-weaver.com/${route.slug}`;
-  const pageName = routePageName(route);
-  const data = {
-    "@context": "https://schema.org",
-    "@graph": [
-      createOrganizationNode(),
-      {
-        "@type": "CollectionPage",
-        description: route.description,
-        inLanguage: "en",
-        name: pageName,
-        publisher: { "@id": ORGANIZATION_ID },
-        url: canonicalUrl,
-      },
-      createBreadcrumbNode(canonicalUrl, pageName),
-    ],
-  };
-  return `<script type="application/ld+json">${serializeInlineJson(data)}</script>`;
-};
+const createWhatsNewStructuredDataLdJson = (route) =>
+  `<script type="application/ld+json">${serializeInlineJson(createWhatsNewStructuredData(route))}</script>`;
 
 export const createWhatsNewRouteHtml = ({ html, route, channel, channelLabel, changelog }) =>
   injectChangelogData(
@@ -154,6 +125,16 @@ export const makeNoindexRoute = (html, route, channel = "prod", channelLabel = "
   ])
     titledHtml = replaceMetaContent(titledHtml, attribute, name, title);
   return titledHtml;
+};
+
+/** Marks a localized tool document with its BCP-47 page language and UI shell locale. */
+export const applyWorkflowLocaleHtml = (html, localeCode) => {
+  const locale = readWorkflowLocale(localeCode);
+  if (!locale || locale.code === DEFAULT_WORKFLOW_LOCALE.code) return html;
+  return html.replace(
+    /<html\b[^>]*>/u,
+    (tag) => `${tag.replace(/\slang="[^"]*"/u, ` lang="${locale.htmlLang}" data-shell-language="${locale.code}"`)}`,
+  );
 };
 
 export const createNotFoundHtml = (html, channel, channelLabel) => {
@@ -340,11 +321,18 @@ export const createSitemapSource = ({
   releaseLastmod = readLatestReleaseDate(path.join(repo, "CHANGELOG.md")),
 } = {}) => {
   const workflowSourceLastmods = readFileLastmods(ALL_WORKFLOW_LASTMOD_SOURCES, root);
+  const workflowEntries = [...Object.values(WORKFLOW_SEO_ROUTES), ...Object.values(WORKFLOW_ENTRY_ROUTES)].flatMap(
+    (route) => {
+      const lastmod = readWorkflowLastmod(route, workflowSourceLastmods);
+      const alternates = workflowLanguageAlternates(route.slug);
+      return [route.slug, ...WORKFLOW_LOCALES.map((locale) => localizedWorkflowSlug(route.slug, locale.code))].map(
+        (slug) => sitemapEntry(slug, lastmod, alternates),
+      );
+    },
+  );
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
-${[...Object.values(WORKFLOW_SEO_ROUTES), ...Object.values(WORKFLOW_ENTRY_ROUTES)]
-  .map((route) => sitemapEntry(route.slug, readWorkflowLastmod(route, workflowSourceLastmods)))
-  .join("\n")}
+${workflowEntries.join("\n")}
 ${sitemapEntry(WHATS_NEW_ROUTE.slug, releaseLastmod)}
 ${DOC_SOURCES.filter((source) => !source.noindex)
   .map((source) => sitemapEntry(source.slug, docLastmods.get(source.slug), sitemapLanguageAlternates(source.slug)))

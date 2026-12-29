@@ -307,11 +307,16 @@
           update: "lucide-monitor-up",
         };
         const serviceWorkerEnabled = document.documentElement.dataset.serviceWorkerEnabled === "true";
-        // The wording above is the English source. In another locale React owns
-        // the strings, so only the glyph and the state attribute are resolved
-        // early - both are locale-independent.
-        const english =
-          (document.documentElement.dataset.shellLanguage || document.documentElement.lang || "en").indexOf("en") === 0;
+        // The wording above is the English source. Prerendered shells also carry
+        // localized wording on each status slot. That lets a localized page show
+        // the resolved state before hydration without a mismatch.
+        const slotWording = (slot, datasetKey, fallback, state) => {
+          try {
+            const parsed = JSON.parse(slot.dataset[datasetKey] || "null");
+            if (parsed && typeof parsed === "object" && typeof parsed[state] === "string") return parsed[state];
+          } catch {}
+          return fallback[state];
+        };
         const setRuntimeStatus = (state) => {
           // Hydration MUST render this state. Another tab can finish the offline copy, or a worker can take
           // control, before React loads, so React reads the state here instead of resolving it again.
@@ -329,12 +334,13 @@
             const icon = slot.querySelector("svg");
             icon.setAttribute("class", `lucide ${iconClasses[state]}`);
             icon.innerHTML = glyphs[state];
-            if (!english) continue;
-            slot.setAttribute("aria-label", wording[state]);
-            slot.setAttribute("title", wording[state]);
+            const fullLabel = slotWording(slot, "runtimeWording", wording, state);
+            const shortLabel = slotWording(slot, "runtimeShortWording", shortWording, state);
+            slot.setAttribute("aria-label", fullLabel);
+            slot.setAttribute("title", fullLabel);
             slot.querySelector(".sub-status-text").textContent = slot.closest(".title-build-row")
-              ? shortWording[state]
-              : wording[state];
+              ? shortLabel
+              : fullLabel;
           }
         };
 

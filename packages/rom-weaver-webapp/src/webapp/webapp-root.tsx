@@ -75,7 +75,14 @@ import { clearRemoteChoice } from "../lib/remote/remote-play-request.ts";
 import { scheduleBrowserRuntimePreload } from "./browser-runtime-preload.ts";
 import { CHANNEL_BADGE } from "./build-channel.ts";
 import { observePanelHeadFit } from "./panel-head-fit.ts";
-import { appPathHref, ALPHA_WORKFLOW_VIEWS, BETA_WORKFLOW_VIEWS, DOCS_PAGE_TITLE_ID } from "./app-routes.ts";
+import {
+  appHomeHref,
+  appPathHref,
+  ALPHA_WORKFLOW_VIEWS,
+  BETA_WORKFLOW_VIEWS,
+  DOCS_PAGE_TITLE_ID,
+  readActiveToolLocale,
+} from "./app-routes.ts";
 import { guideConversionFor, guideFilesFor } from "./guide-conversion.ts";
 import { useAppBaseUrl } from "./use-app-base-url.ts";
 import { releaseLargeEntriesOnLargeInput } from "./large-input-release.ts";
@@ -141,8 +148,14 @@ import {
 } from "./workflow-routes.tsx";
 import {
   activeWorkflowEntry,
+  createLocalizedWorkflowRoute,
   createSocialImageMetadata,
+  createWhatsNewStructuredData,
+  createWorkflowStructuredData,
   WHATS_NEW_ROUTE,
+  workflowHtmlLang,
+  workflowLanguageAlternates,
+  workflowOgLocales,
   WORKFLOW_ENTRY_ROUTES,
   WORKFLOW_SEO_ROUTES,
   withChannelBadge,
@@ -313,8 +326,8 @@ const ENTRY_LINKS: WorkflowEntryLink[] = [
     labelId: "ui.nav.tool.convertSave",
   },
 ];
-const resolveEntryLinks = (baseUrl: string) =>
-  ENTRY_LINKS.map((link) => ({ ...link, href: appPathHref(link.href, baseUrl) }));
+const resolveEntryLinks = (baseUrl: string, locale: string) =>
+  ENTRY_LINKS.map((link) => ({ ...link, href: appPathHref(link.href, baseUrl, locale) }));
 
 // Alpha tabs come from ALPHA_WORKFLOW_VIEWS, the set selectView gates on. Beta tabs are open to everyone and only show a chip.
 const WORKFLOW_TABS: WorkflowTab[] = WORKFLOW_TAB_ITEMS.map((tab) => ({
@@ -347,41 +360,115 @@ const preloadBrowserRuntime = (options: Parameters<BrowserApiModule["preloadBrow
 
 const logger = createLogger("webapp-root");
 
-const syncWorkflowSeoMetadata = (view: WebappView, workflowEntry: WebappRootProps["workflowEntry"]) => {
+type WorkflowSeoMetadataRoute = {
+  baseSlug?: string;
+  description: string;
+  locale?: { code: string };
+  slug: string;
+  title: string;
+};
+
+const updateWorkflowHeadMetadata = (route: WorkflowSeoMetadataRoute, localeCode: string) => {
+  const title = withChannelBadge(route.title, CHANNEL_BADGE);
+  const canonicalUrl = `https://rom-weaver.com/${route.slug}`;
+  document.title = title;
+  document
+    .querySelector<HTMLMetaElement>('meta[property="og:locale"]')
+    ?.setAttribute("content", workflowOgLocales(localeCode).current);
+  const metadata: Array<[string, string, string]> = [
+    ["name", "description", route.description],
+    ["property", "og:title", title],
+    ["property", "og:description", route.description],
+    ["property", "og:type", "website"],
+    ["property", "og:url", canonicalUrl],
+    ["name", "twitter:title", title],
+    ["name", "twitter:description", route.description],
+    ...createSocialImageMetadata(route.slug, title),
+  ];
+  for (const [attribute, name, content] of metadata) {
+    document.querySelector<HTMLMetaElement>(`meta[${attribute}="${name}"]`)?.setAttribute("content", content);
+  }
+  document.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.setAttribute("href", canonicalUrl);
+};
+
+const syncOpenGraphAlternates = (localeCode: string, includeAlternates: boolean) => {
+  for (const element of document.querySelectorAll('meta[property="og:locale:alternate"]')) element.remove();
+  if (!includeAlternates) return;
+  for (const locale of workflowOgLocales(localeCode).alternates) {
+    const element = document.createElement("meta");
+    element.setAttribute("property", "og:locale:alternate");
+    element.setAttribute("content", locale);
+    document.head.append(element);
+  }
+};
+
+const syncWorkflowAlternateLinks = (
+  route: WorkflowSeoMetadataRoute,
+  localeCode: string,
+  includeWorkflowLinks: boolean,
+) => {
+  for (const element of document.querySelectorAll('link[rel="alternate"]')) element.remove();
+  if (!includeWorkflowLinks) return;
+  const baseSlug = route.baseSlug ?? route.slug;
+  for (const alternate of workflowLanguageAlternates(baseSlug)) {
+    const link = document.createElement("link");
+    link.setAttribute("rel", "alternate");
+    link.setAttribute("hreflang", alternate.hreflang);
+    link.setAttribute("href", `https://rom-weaver.com/${alternate.slug}`);
+    document.head.append(link);
+  }
+  // Localized tool pages have no Markdown twin (localized guides stay in docs).
+  if (localeCode !== "en") return;
+  const markdown = document.createElement("link");
+  markdown.setAttribute("rel", "alternate");
+  markdown.setAttribute("type", "text/markdown");
+  markdown.setAttribute("href", `/${baseSlug || "index"}.md`);
+  document.head.append(markdown);
+};
+
+const syncWorkflowStructuredData = (data: object) => {
+  const [existing, ...extras] = Array.from(
+    document.querySelectorAll<HTMLScriptElement>('script[type="application/ld+json"]'),
+  );
+  for (const element of extras) element.remove();
+  const script = existing ?? document.createElement("script");
+  script.type = "application/ld+json";
+  script.textContent = JSON.stringify(data);
+  if (!existing) document.head.append(script);
+};
+
+const syncWorkflowSeoMetadata = (
+  view: WebappView,
+  workflowEntry: WebappRootProps["workflowEntry"],
+  activeToolLocale = readActiveToolLocale(),
+) => {
   if (view === "docs") return;
   for (const element of document.querySelectorAll(
     'meta[property="og:locale:alternate"], meta[property="article:modified_time"]',
   )) {
     element.remove();
   }
-  document.querySelector<HTMLMetaElement>('meta[property="og:locale"]')?.setAttribute("content", "en_US");
-  let route: { title: string; description: string; slug: string } | undefined =
-    view === "whats-new" ? WHATS_NEW_ROUTE : WORKFLOW_SEO_ROUTES[view as keyof typeof WORKFLOW_SEO_ROUTES];
+  if (view === "whats-new") {
+    updateWorkflowHeadMetadata(WHATS_NEW_ROUTE, "en");
+    syncWorkflowAlternateLinks(WHATS_NEW_ROUTE, "en", false);
+    syncWorkflowStructuredData(createWhatsNewStructuredData(WHATS_NEW_ROUTE));
+    return;
+  }
+  const localeCode = activeToolLocale;
+  let baseRoute: { title: string; description: string; slug: string } | undefined =
+    WORKFLOW_SEO_ROUTES[view as keyof typeof WORKFLOW_SEO_ROUTES];
   const entry = activeWorkflowEntry(view, workflowEntry);
-  if (entry) route = WORKFLOW_ENTRY_ROUTES[entry];
-  if (!route) {
+  if (entry) baseRoute = WORKFLOW_ENTRY_ROUTES[entry];
+  if (!baseRoute) {
     const tab = WORKFLOW_TABS.find((entry) => entry.id === view);
     document.title = withChannelBadge(tab ? `${tab.label} | rom-weaver` : "rom-weaver", CHANNEL_BADGE);
     return;
   }
-  const title = withChannelBadge(route.title, CHANNEL_BADGE);
-  const canonicalUrl = `https://rom-weaver.com/${route.slug}`;
-  document.title = title;
-  document.querySelector<HTMLMetaElement>('meta[name="description"]')?.setAttribute("content", route.description);
-  document.querySelector<HTMLMetaElement>('meta[property="og:title"]')?.setAttribute("content", title);
-  document
-    .querySelector<HTMLMetaElement>('meta[property="og:description"]')
-    ?.setAttribute("content", route.description);
-  document.querySelector<HTMLMetaElement>('meta[property="og:type"]')?.setAttribute("content", "website");
-  document.querySelector<HTMLMetaElement>('meta[property="og:url"]')?.setAttribute("content", canonicalUrl);
-  document.querySelector<HTMLMetaElement>('meta[name="twitter:title"]')?.setAttribute("content", title);
-  document
-    .querySelector<HTMLMetaElement>('meta[name="twitter:description"]')
-    ?.setAttribute("content", route.description);
-  for (const [attribute, name, content] of createSocialImageMetadata(route.slug, title)) {
-    document.querySelector<HTMLMetaElement>(`meta[${attribute}="${name}"]`)?.setAttribute("content", content);
-  }
-  document.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.setAttribute("href", canonicalUrl);
+  const route = createLocalizedWorkflowRoute(baseRoute, localeCode);
+  updateWorkflowHeadMetadata(route, localeCode);
+  syncOpenGraphAlternates(localeCode, true);
+  syncWorkflowAlternateLinks(route, localeCode, true);
+  syncWorkflowStructuredData(createWorkflowStructuredData(route, (route.baseSlug ?? route.slug) === ""));
 };
 
 type WebappRootPageDrop = {
@@ -751,11 +838,12 @@ function WebappRoot({
   const [recoveredDrop, setRecoveredDrop] = useState(false);
   const notFound = initiallyNotFound && !recoveredDrop;
   const resolvedAssetBaseUrl = useAppBaseUrl();
+  const activeToolLocale = readActiveToolLocale();
   useEntryAnimationLock();
   useEffect(() => {
     if (notFound) return;
-    syncWorkflowSeoMetadata(state.currentView, workflowEntry);
-  }, [notFound, state.currentView, workflowEntry]);
+    syncWorkflowSeoMetadata(state.currentView, workflowEntry, activeToolLocale);
+  }, [activeToolLocale, notFound, state.currentView, workflowEntry]);
   const {
     changePreviewRuntimeState,
     previewOfflineProgress,
@@ -849,7 +937,19 @@ function WebappRoot({
     };
   }, [cancelFileRouting]);
   const enqueuePageDrop = useCallback(
-    (view: WebappView, files: File[], requestedFormat?: string, linkedRom?: LinkedRom, playWeave?: boolean) =>
+    ({
+      files,
+      linkedRom,
+      playWeave,
+      requestedFormat,
+      view,
+    }: {
+      files: File[];
+      linkedRom?: LinkedRom;
+      playWeave?: boolean;
+      requestedFormat?: string;
+      view: WebappView;
+    }) =>
       new Promise<void>((resolve) => {
         pageDropIdRef.current += 1;
         const id = pageDropIdRef.current;
@@ -895,7 +995,7 @@ function WebappRoot({
   // change only after mount. A translated guide keeps its own language.
   const guideLocale = translatedGuideLocale(state.currentView, docsSlug);
   useLayoutEffect(() => {
-    document.documentElement.lang = guideLocale ?? state.settings.language;
+    document.documentElement.lang = guideLocale ?? workflowHtmlLang(state.settings.language);
   }, [guideLocale, state.settings.language]);
   useLayoutEffect(() => {
     document.documentElement.dataset.onboardingEnabled = state.settings.onboardingEnabled ? "true" : "false";
@@ -971,11 +1071,14 @@ function WebappRoot({
   }, [actions, cancelFileRouting]);
   // One identity per base, so Find's index is not rebuilt on every render.
   const mastheadTabs = useMemo(
-    () => WORKFLOW_TABS.map((tab) => ({ ...tab, href: appPathHref(tab.href, resolvedAssetBaseUrl) })),
-    [resolvedAssetBaseUrl],
+    () => WORKFLOW_TABS.map((tab) => ({ ...tab, href: appPathHref(tab.href, resolvedAssetBaseUrl, activeToolLocale) })),
+    [activeToolLocale, resolvedAssetBaseUrl],
   );
 
-  const mastheadEntryLinks = useMemo(() => resolveEntryLinks(resolvedAssetBaseUrl), [resolvedAssetBaseUrl]);
+  const mastheadEntryLinks = useMemo(
+    () => resolveEntryLinks(resolvedAssetBaseUrl, activeToolLocale),
+    [activeToolLocale, resolvedAssetBaseUrl],
+  );
 
   // The settings console draws its own copy of the phone dock: a modal makes the real one inert.
   const dockTabs = useMemo(() => mastheadTabs.filter((tab) => tab.dock && !tab.alpha), [mastheadTabs]);
@@ -988,7 +1091,7 @@ function WebappRoot({
       cancelFileRouting();
       if (notFound) {
         if (id === "home") {
-          window.location.assign(resolvedAssetBaseUrl);
+          window.location.assign(appHomeHref(resolvedAssetBaseUrl));
           return;
         }
         // The nav can also reach a view with no WorkflowTab entry (What's
@@ -1031,7 +1134,7 @@ function WebappRoot({
       const sessionView = isWeave && !play ? "weave" : "patcher";
       actions.onSelectView(sessionView);
       cancelFileRouting();
-      void enqueuePageDrop(sessionView, files, undefined, undefined, play);
+      void enqueuePageDrop({ files, playWeave: play, view: sessionView });
     },
     [actions, cancelFileRouting, enqueuePageDrop, urlSession?.request?.kind],
   );
@@ -1054,7 +1157,7 @@ function WebappRoot({
       const [rom] = files;
       const linkedRom =
         request.romUrl && rom ? { file: rom, onLeftOut: () => leaveOutLinkedRomRef.current() } : undefined;
-      await enqueuePageDrop("patcher", files, undefined, linkedRom);
+      await enqueuePageDrop({ files, linkedRom, view: "patcher" });
     },
     [actions, cancelFileRouting, deliverUrlSessionFiles, enqueuePageDrop, urlSession?.request],
   );
@@ -1077,7 +1180,7 @@ function WebappRoot({
           if (generation === routingGenerationRef.current) actions.onSelectView(view);
         });
       }
-      await enqueuePageDrop(view, files, requestedFormat, undefined, playWeave);
+      await enqueuePageDrop({ files, playWeave, requestedFormat, view });
       finishChoice?.();
     },
     [actions, enqueuePageDrop, notFound],
@@ -1177,7 +1280,7 @@ function WebappRoot({
         }
         if (directView) {
           routeVeil(null);
-          await enqueuePageDrop(directView, files);
+          await enqueuePageDrop({ files, view: directView });
           return;
         }
         await routeDroppedFiles({
@@ -1494,13 +1597,17 @@ function WebappRoot({
   const pageHasPendingChanges = hasPendingChanges(state);
   return (
     <RomWeaverSettingsProvider assetBaseUrl={resolvedAssetBaseUrl} settings={state.settings}>
-      <div className={appClassName(pageDragging, dropRouting)} id="column" lang={state.settings.language}>
+      <div
+        className={appClassName(pageDragging, dropRouting)}
+        id="column"
+        lang={workflowHtmlLang(state.settings.language)}
+      >
         <div aria-hidden="true" className="status-bar-tint" />
         {/* The last resort for what the boundaries of the panels and the lazy dialogs do not cover. */}
         <LoadErrorBoundary area="app" fullPage onReload={reloadAfterLoadFailure}>
           <div className="app">
             <Masthead
-              homeHref={resolvedAssetBaseUrl}
+              homeHref={appHomeHref(resolvedAssetBaseUrl)}
               channelBadge={CHANNEL_BADGE}
               confirmExternalNavigation={actions.onConfirmExternalNavigation}
               currentEntry={activeWorkflowEntry(state.currentView, workflowEntry)}

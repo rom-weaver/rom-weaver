@@ -661,6 +661,7 @@ const Masthead = ({
     <StatusChip
       iconOnly
       label={runtimeLabel}
+      localizer={localizer}
       onOpenStatus={() => {
         closeMenu();
         onOpenStatus();
@@ -677,6 +678,7 @@ const Masthead = ({
         <span className="build-runtime">
           <StatusChip
             label={headerRuntimeLabel}
+            localizer={localizer}
             onOpenStatus={() => {
               closeMenu();
               onOpenStatus();
@@ -825,6 +827,7 @@ const Masthead = ({
         <span className="phone-overlay-runtime" data-sw={runtimeState} hidden={menuOpen || findOpen}>
           <StatusChip
             label={runtimeLabel}
+            localizer={localizer}
             onOpenStatus={() => {
               closeMenu();
               onOpenStatus();

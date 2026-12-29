@@ -25,6 +25,18 @@ test("accepts same-origin app routes and leaves ordinary links alone", () => {
   expect(getSoftNavigationUrl(click(newTabLink), newTabLink, currentUrl)).toBeNull();
 });
 
+test("accepts localized workflow links and unlocalized docs links from a localized route", () => {
+  const localized = new URL("http://localhost/es/apply-rom-patches");
+  const workflow = document.createElement("a");
+  workflow.href = "http://localhost/es/create-rom-patch";
+  document.body.append(workflow);
+  expect(getSoftNavigationUrl(click(workflow), workflow, localized)?.pathname).toBe("/es/create-rom-patch");
+  const docs = document.createElement("a");
+  docs.href = "http://localhost/docs/faq";
+  document.body.append(docs);
+  expect(getSoftNavigationUrl(click(docs), docs, localized)?.pathname).toBe("/docs/faq");
+});
+
 test("keeps fragment-only links on the current route despite the app base URL", () => {
   const base = document.createElement("base");
   base.href = `${window.location.origin}/`;
