@@ -62,11 +62,13 @@ const compressEmulatorSaveExport = async (source: EmulatorSaveExport): Promise<E
   return compressSaveExports([source], getCompressedFileName(source.fileName));
 };
 
+const NO_EXPORTABLE_SAVES_ERROR = "There are no emulator saves or settings to export.";
+
 const exportAllEmulatorSaves = async (): Promise<EmulatorSaveExport> => {
   const saves = (await listEmulatorSaves()).filter(hasExportableSave);
   const settingsStore = readEmulatorSettings();
   const includeSettings = hasCustomEmulatorSettings(settingsStore);
-  if (!(saves.length || includeSettings)) throw new Error("There are no emulator saves or settings to export.");
+  if (!(saves.length || includeSettings)) throw new Error(NO_EXPORTABLE_SAVES_ERROR);
   const settings = includeSettings
     ? createSettingsBackup(settingsStore, EMULATOR_SETTINGS_EXPORT_FILE_NAME)
     : undefined;
@@ -204,6 +206,7 @@ export {
   extractEmulatorSaveExports,
   getCompressedFileName,
   importEmulatorSaveBackups,
+  NO_EXPORTABLE_SAVES_ERROR,
   parseEmulatorSaveBackup,
   type EmulatorSaveBackup,
 };

@@ -33,6 +33,7 @@ import {
   exportEmulatorSettingsFile,
   extractEmulatorSaveExports,
   importEmulatorSaveBackups,
+  NO_EXPORTABLE_SAVES_ERROR,
   parseEmulatorSaveBackup,
   type EmulatorSaveBackup,
 } from "../../storage/browser/emulator-save-export.ts";
@@ -89,9 +90,12 @@ const STATE_SLOTS = Array.from({ length: EMULATOR_STATE_SLOTS }, (_, index) => i
 /** Slot 1 shows as the save's `state`, so only the later slots are listed. */
 const extraSlots = (save: EmulatorSaveRecord) => save.slots?.filter((meta) => meta.slot > 1) ?? [];
 
-/** Export needs the bytes of the later slots, which the list does not read. */
-const readForExport = async (save: EmulatorSaveRecord) =>
-  extraSlots(save).length ? loadEmulatorSaveSlots(save) : save;
+/** Reads the save as stored now, which may be newer than the listed one, with the bytes of its later slots. */
+const readForExport = async (gameId: string) => {
+  const save = await readEmulatorSave(gameId);
+  if (!(save && hasExportableSave(save))) throw new Error(NO_EXPORTABLE_SAVES_ERROR);
+  return extraSlots(save).length ? loadEmulatorSaveSlots(save) : save;
+};
 
 /** Raw SRAM and save states belong to one ROM, named by its SHA-1. */
 const needsRomSha1 = (kind: ImportKind) => kind === "sram" || kind === "state";
@@ -572,7 +576,7 @@ const EmulatorSavesPanel = ({
     const revision = savesRevisionRef.current;
     try {
       const exported =
-        cached || (await compressEmulatorSaveExport(createEmulatorSaveExport(await readForExport(save))));
+        cached || (await compressEmulatorSaveExport(createEmulatorSaveExport(await readForExport(save.gameId))));
       try {
         await saveExportedFile(exported.blob, exported.fileName);
         setReadyExport(null);
