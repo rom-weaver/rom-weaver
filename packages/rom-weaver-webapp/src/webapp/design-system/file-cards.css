@@ -382,8 +382,8 @@
   padding-inline-end: 14px;
   border-bottom: 1px dashed color-mix(in oklab, currentcolor 45%, transparent);
 }
-/* A patch card's menus sit under their names, in a box that reads as a field.
-   They share the row evenly, and wrap only where one would be too narrow to read. */
+/* Patch card menus sit under their names, in a box that reads as a field.
+   They share the row evenly. They wrap only where one would be too narrow to read. */
 .rw-app .labeled-grp {
   flex: 1 1 7.25rem;
   flex-direction: column;

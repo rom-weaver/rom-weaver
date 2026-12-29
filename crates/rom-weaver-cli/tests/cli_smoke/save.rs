@@ -1884,7 +1884,7 @@ fn save_field(save: &Path, field: &str) -> String {
 fn save_set_writes_the_yes_no_and_choice_values_it_was_given() {
     let temp = setup_temp_dir();
     let mut source = write_new_zelda_save(&temp, "start.srm");
-    // Each step edits the last step's file, so every value has to flip a stored one.
+    // Each step edits the previous file, so every value has to flip a stored one.
     for (step, (assignment, expected)) in [
         ("slot_1.inventory.hookshot=YES", "true"),
         ("slot_1.inventory.hookshot=no", "false"),

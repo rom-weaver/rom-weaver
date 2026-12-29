@@ -537,7 +537,7 @@ const PanelViewToggle = ({ detailed, onChange }: { detailed: boolean; onChange: 
   const localizer = useUiLocalizer();
   const simpleLabel = localizer.message("ui.view.simple");
   const detailedLabel = localizer.message("ui.view.detailed");
-  // A label click flips its switch, so a press on the word that is already on is stopped here.
+  // A label click flips its switch, so stop a press on the word already on.
   const keepCurrentSide = (event: React.MouseEvent<HTMLLabelElement>) => {
     // A scripted click, such as one replayed after hydration, has no position to read.
     if (event.detail === 0 || event.target instanceof HTMLInputElement) return;
@@ -1429,7 +1429,7 @@ function WebappRoot({
     },
     [playWeave, routeFiles],
   );
-  // Files picked with a button, the only way in on a phone, get the same treatment as dropped ones.
+  // Files picked with a button get the same treatment as dropped ones. On a phone, that is the only way in.
   const claimFiles = useCallback<ClaimFiles>(
     (files) => {
       const claim = files.length ? planOpenViewClaim(files.map((file) => ({ name: file.name }))) : null;

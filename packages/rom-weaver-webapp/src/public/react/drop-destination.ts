@@ -239,9 +239,9 @@ const mayHoldTrimDump = (name: string) =>
   !NEVER_TRIMS_NAME.test(name) && (hasKnownExtension(name, MAY_TRIM) || isArchiveFileName(name));
 
 /**
- * Pages that turn some files away, and how to tell by name. A rule MUST be certain, because a match
- * interrupts the visitor: a name that may still work is left to the page. Pages that take any file
- * (Checksum, Compress, Convert, Create) have no rule.
+ * Pages that turn some files away, and how to tell by name. A rule MUST be certain, since a match
+ * interrupts the visitor. Unsure names go to the page. Pages that take any file (Checksum, Compress,
+ * Convert, Create) have no rule.
  */
 const TURNS_AWAY: Record<string, (name: string, kind: DropFileKind) => boolean> = {
   extract: (name, kind) =>
@@ -256,7 +256,7 @@ const TURNS_AWAY: Record<string, (name: string, kind: DropFileKind) => boolean> 
   weave: (_name, kind) => kind === "save",
 };
 
-/** Whether `view` can use none of the files, so the visitor is asked where they go instead. */
+/** Whether `view` can use none of the files. If so, the visitor is asked where they go. */
 const isWrongPageDrop = (view: string, entries: readonly DropEntry[]): boolean => {
   const turnsAway = TURNS_AWAY[view];
   if (!(turnsAway && entries.length)) return false;
@@ -268,8 +268,10 @@ const isWrongPageDrop = (view: string, entries: readonly DropEntry[]): boolean =
 };
 
 /**
- * How the shell takes files off the open workflow: `ask` offers every job for them, `redirect` offers
- * the one that suits, and `backup` imports the save backups and leaves the rest there.
+ * How the shell takes files off the open workflow:
+ * - `ask` offers every job for them.
+ * - `redirect` offers the one that suits.
+ * - `backup` imports the save backups and leaves the rest there.
  */
 const planFileClaim = (view: string, entries: readonly DropEntry[]): "ask" | "backup" | "redirect" | null => {
   const redirect = planDropRedirect(view, countDropEntries(entries));

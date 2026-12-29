@@ -3061,7 +3061,7 @@ fn extract_bytes(temp: &TempDir, archive: &[u8], expected_code: i32) -> Value {
     report
 }
 
-/// A damaged inner archive MUST fail the run: skipping it would report success with a ROM missing.
+/// A damaged inner archive MUST fail the run. Skipping it would report success with a ROM missing.
 #[test]
 fn extract_fails_when_a_nested_archive_is_damaged() {
     let temp = setup_temp_dir();

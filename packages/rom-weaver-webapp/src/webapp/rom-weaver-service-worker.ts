@@ -1208,7 +1208,7 @@ const removeOutgoingBuildFilesWithoutTabs = async (newPageClientId: string | und
 // Download copies the player does not use. `EmulatorJS-Cache` never expires while the player keeps that cache off.
 // `EmulatorJS-states` holds the user's save states and MUST NOT be listed here.
 const EMULATORJS_DOWNLOAD_DATABASES = ["EmulatorJS-core", "EmulatorJS-bios", "EmulatorJS-roms", "EmulatorJS-Cache"];
-// Change this URL when the list changes, so browsers that already ran the cleanup run it again.
+// Change this URL when the list changes, so browsers rerun the cleanup.
 const EMULATORJS_DATABASES_DELETED_URL = new URL(
   "/__rom-weaver-emulatorjs-databases-deleted-2__",
   self.registration.scope,

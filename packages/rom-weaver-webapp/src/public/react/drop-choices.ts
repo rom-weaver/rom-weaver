@@ -53,8 +53,8 @@ const isDiscSet = (names: readonly string[]): boolean => {
 };
 
 /**
- * The jobs for one ROM. `convertsAsDisc` marks a set the disc planner already accepted, such as a
- * cue sheet with its tracks, which one name cannot show. A set of files skips the jobs that take one.
+ * The jobs for one ROM. `convertsAsDisc` marks a set the disc planner accepted, such as a cue
+ * sheet with its tracks. One name cannot show that. A set of files skips the jobs that take one.
  */
 const planRomChoices = (names: readonly string[], convertsAsDisc = false): RomChoice[] => {
   const name = names.length === 1 ? (names[0] ?? "") : "";

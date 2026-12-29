@@ -635,8 +635,7 @@ mod tests {
         }
     }
 
-    /// An IPS32 record at "EEOF" would read back as the end of the patch and drop every
-    /// later write.
+    /// An IPS32 record at "EEOF" would read back as the patch end. Later writes would be lost.
     #[test]
     fn serialize_refuses_the_reserved_ips32_offset() {
         let write = |offset| CheatWrite {
