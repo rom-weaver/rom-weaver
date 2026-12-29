@@ -116,6 +116,9 @@ test("injectPrecacheManifest: a new changelog leaves the shared page pack unchan
 
   assert.ok(before["docs/index.html"].pack);
   assert.equal(after["docs/index.html"].pack, before["docs/index.html"].pack);
-  assert.equal(after["whats-new/index.html"].pack, undefined);
-  assert.notEqual(after["whats-new/index.html"].revision, before["whats-new/index.html"].revision);
+  const changelogPack = after["whats-new/index.html"].pack;
+  assert.notEqual(changelogPack, before["whats-new/index.html"].pack);
+  assert.deepEqual(JSON.parse(readFileSync(path.join(distDir, changelogPack), "utf8")), {
+    "whats-new/index.html": "<p>the next release</p>",
+  });
 });

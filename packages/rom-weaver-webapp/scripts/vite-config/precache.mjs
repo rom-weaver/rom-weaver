@@ -25,23 +25,12 @@ const writePrecacheSizes = (distDir) => (manifestEntries) => {
 
 const PAGE_PACK_PATTERN = /^offline-pages-[0-9a-f]{16}\.json$/;
 
-// This page holds the changelog, so each release changes it. In the pack, it would make every install download all pages again.
-const UNPACKED_PAGE = `${WHATS_NEW_ROUTE.slug}/index.html`;
+// Each release changes the changelog on this page. In the shared pack, it would make every install download all pages again.
+const CHANGELOG_PAGE = `${WHATS_NEW_ROUTE.slug}/index.html`;
 
-/**
- * Writes the HTML of every deferred page but `UNPACKED_PAGE` to one hashed `assets/offline-pages-*.json`, keyed by entry URL.
- * Fetching a page by its own URL runs a Pages Function, and those requests are metered; the pack is static.
- */
-const packDeferredPages = (distDir) => (entries) => {
-  const assetsDir = path.join(distDir, "assets");
-  // A restamp rewrites the pages, so the pack of the previous stamp is stale.
-  for (const name of fs.readdirSync(assetsDir)) {
-    if (PAGE_PACK_PATTERN.test(name)) fs.rmSync(path.join(assetsDir, name));
-  }
-  const pages = entries.filter(
-    (entry) => !entry.install && entry.url.endsWith("/index.html") && entry.url !== UNPACKED_PAGE,
-  );
-  if (!pages.length) return { manifest: entries };
+/** Writes the HTML of `pages` to one hashed file, keyed by entry URL. Returns the entries that name it. */
+const writePagePack = (distDir, pages) => {
+  if (!pages.length) return [];
   const json = JSON.stringify(
     Object.fromEntries(pages.map(({ url }) => [url, fs.readFileSync(path.join(distDir, url), "utf8")])),
   );
@@ -50,12 +39,31 @@ const packDeferredPages = (distDir) => (entries) => {
   fs.writeFileSync(packPath, json);
   // Each page's download size is its share of the compressed pack.
   const transferShare = expectedTransferBytes(packPath) / pages.reduce((sum, { sizeBytes }) => sum + sizeBytes, 0);
-  const packed = new Set(pages);
-  return {
-    manifest: entries.map((entry) =>
-      packed.has(entry) ? { ...entry, pack, transferSizeBytes: Math.round(entry.sizeBytes * transferShare) } : entry,
-    ),
-  };
+  return pages.map((page) => ({
+    ...page,
+    pack,
+    transferSizeBytes: Math.round(page.sizeBytes * transferShare),
+  }));
+};
+
+/**
+ * Writes the HTML of every deferred page to `assets/offline-pages-*.json`: What's new to its own file, the rest to one.
+ * Fetching a page by its own URL runs a Pages Function, and those requests are metered; a pack is static.
+ */
+const packDeferredPages = (distDir) => (entries) => {
+  const assetsDir = path.join(distDir, "assets");
+  // A restamp rewrites the pages, so the packs of the previous stamp are stale.
+  for (const name of fs.readdirSync(assetsDir)) {
+    if (PAGE_PACK_PATTERN.test(name)) fs.rmSync(path.join(assetsDir, name));
+  }
+  const pages = entries.filter((entry) => !entry.install && entry.url.endsWith("/index.html"));
+  const isChangelog = ({ url }) => url === CHANGELOG_PAGE;
+  const packed = new Map(
+    [pages.filter((page) => !isChangelog(page)), pages.filter(isChangelog)]
+      .flatMap((group) => writePagePack(distDir, group))
+      .map((entry) => [entry.url, entry]),
+  );
+  return { manifest: entries.map((entry) => packed.get(entry.url) ?? entry) };
 };
 
 const preparePrecacheEntries = (distDir) => (entries) => {

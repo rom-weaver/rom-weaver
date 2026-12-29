@@ -405,7 +405,7 @@ Quality 11 on the wasm costs ~15s, which every build would otherwise repay for a
 
 Cost model: the routes in `_routes.json` invoke a Pages Function, everything else stays on the unmetered static path, and repeat visits are covered by the immutable browser/service-worker cache. The Cloudflare Free plan allows 100,000 Function requests a day across the account.
 
-The offline copy does not fetch its pages by their own URLs, which would add over 100 requests to every install and every update. The build writes the pages to one static `assets/offline-pages-<hash>.json`, and the service worker unpacks it. The root page, `404.html`, and What's new still come from their own URLs. What's new holds the changelog, so a release changes it. Outside the pack, that change downloads one page, not all of them. Service workers from releases before the pack still fetch each page with the `X-Rom-Weaver-Precache` header.
+The offline copy does not fetch its pages by their own URLs, which would add over 100 requests to every install and every update. The build writes the pages to one static `assets/offline-pages-<hash>.json`, and the service worker unpacks it. The root page and `404.html` still come from their own URLs. What's new has a pack of its own. It holds the changelog, so a release changes it, and that change downloads one page, not all of them. Service workers from releases before the pack still fetch each page with the `X-Rom-Weaver-Precache` header.
 
 #### Markdown for page URLs
 
