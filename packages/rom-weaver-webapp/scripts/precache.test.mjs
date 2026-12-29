@@ -89,3 +89,36 @@ test("injectPrecacheManifest: deferred pages share one pack, and a restamp repla
   assert.equal(injected.split(`assets/${packs[0]}`).length - 1, 2);
   assert.ok(!injected.includes(firstPack));
 });
+
+test("injectPrecacheManifest: a new changelog leaves the shared page pack unchanged", async () => {
+  const distDir = makeTempDir("precache-whats-new-");
+  for (const dir of [".vite", "assets", "docs", "whats-new"]) mkdirSync(path.join(distDir, dir), { recursive: true });
+  writeFileSync(
+    path.join(distDir, ".vite", "manifest.json"),
+    JSON.stringify({ "index.html": { file: "assets/index.js" } }),
+  );
+  writeFileSync(path.join(distDir, "assets", "index.js"), "");
+  for (const page of ["index.html", "docs/index.html", "whats-new/index.html"]) {
+    writeFileSync(path.join(distDir, page), `<p>${page}</p>`);
+  }
+  const swSrc = path.join(distDir, "sw-template.js");
+  writeFileSync(swSrc, "self.__WB_MANIFEST;\n");
+  const swDest = path.join(distDir, "sw.js");
+  const inject = async () => {
+    await injectPrecacheManifest({ distDir, swDest, swSrc });
+    const entries = JSON.parse(readFileSync(swDest, "utf8").replace(/;\s*$/u, ""));
+    return Object.fromEntries(entries.map((entry) => [entry.url, entry]));
+  };
+
+  const before = await inject();
+  writeFileSync(path.join(distDir, "whats-new", "index.html"), "<p>the next release</p>");
+  const after = await inject();
+
+  assert.ok(before["docs/index.html"].pack);
+  assert.equal(after["docs/index.html"].pack, before["docs/index.html"].pack);
+  const changelogPack = after["whats-new/index.html"].pack;
+  assert.notEqual(changelogPack, before["whats-new/index.html"].pack);
+  assert.deepEqual(JSON.parse(readFileSync(path.join(distDir, changelogPack), "utf8")), {
+    "whats-new/index.html": "<p>the next release</p>",
+  });
+});
