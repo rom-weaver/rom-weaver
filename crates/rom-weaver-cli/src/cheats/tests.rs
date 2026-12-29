@@ -1184,7 +1184,7 @@ fn xploder_split_finds_a_rom_patch_line_after_other_codes() {
 
 #[test]
 fn xploder_split_joins_four_words_only_for_a_whole_rom_patch_line() {
-    // The last word is not zero, the value word is short, and the second word is not a patch.
+    // Each input breaks one check: the last word, the value length, or the patch word.
     assert_eq!(
         split_xploder_codes("00000000 18000004 0000ABCD 00000001"),
         vec!["0000000018000004", "0000ABCD00000001"]
@@ -1255,7 +1255,7 @@ fn the_kind_follows_the_shape_of_the_code() {
 #[test]
 fn snes_addresses_are_classified_by_bank_and_offset() {
     let mut rom = vec![0u8; 0x10000];
-    // A valid HiROM header, so the LoROM lower-half rule does not apply.
+    // A valid High ROM header, so the Low ROM lower-half rule does not apply.
     rom[0xFFDC..0xFFE0].copy_from_slice(&[0x34, 0x12, 0xCB, 0xED]);
     let layout = RomLayout::detect(&rom, CheatSystem::Snes);
     assert_eq!(layout.mapping, Mapping::SnesHiRom);

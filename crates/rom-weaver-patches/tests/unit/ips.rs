@@ -2882,8 +2882,8 @@ fn streaming_create_finishes_for_a_single_chunk() {
 
 #[test]
 fn large_literal_windows_are_written_as_one_record_each() {
-    // A length rule that advances one byte at a time makes each window quadratic, so the
-    // deadline ends the run here instead of leaving it to the mutation timeout.
+    // A length rule that advances one byte at a time makes each window quadratic. The
+    // deadline then ends the run here, before the mutation timeout.
     let bytes: Vec<u8> = (0..MAX_IPS_RECORD_LEN)
         .map(|index| (index % 251) as u8)
         .collect();
