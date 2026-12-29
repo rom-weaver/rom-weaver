@@ -31,8 +31,8 @@ const docsChecksum = readFileSync(
 if (!docsChecksum) throw new Error(`invalid checksum for ${docsAsset}`);
 
 // Scoop extracts the binary tar.gz itself (fetching 7-Zip on demand). The
-// identify data is built into the binary. The documentation zip is expanded into
-// the app's private docs directory because Windows has no standard manpath.
+// identify data is built into the binary. Windows has no standard manpath.
+// So the documentation zip goes into the app's private docs directory.
 const manifest = {
   version,
   description: "Local-first offline toolkit for ROMs and ROM hack patches",

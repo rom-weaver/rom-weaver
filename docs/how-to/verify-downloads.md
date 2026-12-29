@@ -94,7 +94,7 @@ The install scripts run the digest query against the file they just downloaded. 
 | Nothing attested them - empty response or HTTP 404 | **refuses** |
 | The check could not run - offline, rate-limited, 5xx | warns, installs |
 
-The documentation archive gets the same query, after the script installs the binary. So does the identify data, which the script downloads only for an older release whose binary lacks it:
+The documentation archive gets the same query, after the script installs the binary. The identify data gets the same query when the script downloads it. That happens only for an older release whose binary lacks it:
 
 - A definite negative for the identify data skips it and keeps the install going. Run `rom-weaver setup` to install it.
 - A definite negative for the documentation archive stops the script, with the binary already installed.

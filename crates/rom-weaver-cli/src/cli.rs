@@ -462,7 +462,7 @@ fn group_root_help(mut command: clap::Command) -> clap::Command {
     ))
 }
 
-/// clap prints a value parser's error as it is, so `--threads` words its own without the kind
+/// clap prints a value parser's error as is. So `--threads` words its own error, without the kind
 /// prefix that `RomWeaverError` displays.
 #[cfg(not(target_arch = "wasm32"))]
 fn with_plain_thread_errors(command: clap::Command) -> clap::Command {
@@ -1036,8 +1036,8 @@ fn matched_subcommand_mut<'a>(
     command
 }
 
-/// The command that rejected arguments name, as reports spell it (`patch-apply`), or `None`
-/// when they name none.
+/// The command named by rejected arguments, as reports spell it (`patch-apply`). `None` when
+/// they name none.
 #[cfg(not(target_arch = "wasm32"))]
 fn named_command(args: &[std::ffi::OsString]) -> Option<String> {
     let matches = cli_command()

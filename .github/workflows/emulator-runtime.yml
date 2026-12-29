@@ -309,7 +309,6 @@ jobs:
             --pattern "rom-weaver-emulator-$PLATFORM.tar.gz.sha256" \
             --pattern "rom-weaver-emulator-sources.tar.gz"
           cd target/emulator-artifacts
-          # The upload below names the archive after its platform, as a build does.
           mv rom-weaver-emulator-sources.tar.gz "rom-weaver-emulator-sources-$PLATFORM.tar.gz"
           # macOS runners have shasum but no sha256sum.
           if command -v sha256sum >/dev/null; then

@@ -452,7 +452,7 @@ fn without_hidden_subcommands(mut error: clap::Error) -> clap::Error {
     error
 }
 
-/// A clap usage error as an event: its first sentence is the message, and the parts clap prints
+/// A clap usage error as an event. Its first sentence is the message. The parts clap prints
 /// below it have fields of their own.
 fn argument_error_event(error: &clap::Error, command: &str, exit_code: u8) -> ProgressEvent {
     use clap::error::{ContextKind, ContextValue};

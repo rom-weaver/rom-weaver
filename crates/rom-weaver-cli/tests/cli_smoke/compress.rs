@@ -2293,9 +2293,9 @@ fn compress_rvz_block_size_dry_run_matches_created_size() {
     }
 }
 
-/// `compress --dry-run` runs the codec, level, and input-medium checks the real run runs, so a
-/// request the real run rejects fails the same way (same label and exit code) instead of reporting
-/// "would write".
+/// `compress --dry-run` runs the codec, level, and input-medium checks the real run runs.
+/// A rejected request fails as the real run does, with the same label and exit code. It does not
+/// report "would write".
 #[test]
 fn compress_dry_run_fails_exactly_where_the_real_run_fails() {
     let temp = setup_temp_dir();

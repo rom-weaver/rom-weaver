@@ -116,7 +116,7 @@ The CLI rejects extra manifest fields, unsafe or duplicate paths, symbolic links
 
 ## Release flow
 
-CI builds and smoke-tests all four runtimes on their native runners from the pinned source lock. The release fan-out attaches each runtime archive, its SHA-256 sidecar, and the shared source archive while the GitHub release is still a draft. Draft publication waits for every platform's artifacts and checks to succeed.
+CI builds and smoke-tests all four runtimes on their native runners from the pinned source lock. The release fan-out attaches each runtime archive, its SHA-256 sidecar, and the shared source archive. It does this while the GitHub release is still a draft. Draft publication waits for every platform's artifacts and checks to succeed.
 
 The runtime checksum is the deliberate exception to the project's general rule against release checksum sidecars. `rom-weaver emulator install` needs the public sidecar before it downloads and installs the optional runtime.
 

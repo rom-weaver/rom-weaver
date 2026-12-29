@@ -932,7 +932,7 @@ impl CliApp {
     }
 
     /// Every `--select` pattern MUST pick a ROM inside an archive. A lone input that yields
-    /// nothing is refused here as it would be without the flag.
+    /// nothing is refused, as it is without the flag.
     fn require_select_reached(
         select: &[String],
         inputs: &[PathBuf],

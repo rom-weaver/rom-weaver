@@ -1,5 +1,5 @@
-//! The wording of every human error line. JSON keeps the raw text, which holds the error kind
-//! prefix, the `[code]` tag, and the tag's `(key=value, ...)` fields.
+//! The wording of every human error line. JSON keeps the raw text. That text holds the
+//! kind prefix, the `[code]` tag, and its `(key=value, ...)` fields.
 
 use rom_weaver_core::{ProgressEvent, RomWeaverErrorKind, ValidationCodeError};
 use serde_json::{Map, Value};
@@ -20,8 +20,8 @@ pub(crate) fn human_event_error(event: &ProgressEvent) -> String {
     )
 }
 
-/// What to do about a failure whose own text cannot say it, because the engine also runs
-/// where these flags do not exist. Human output prints it as `hint:`, JSON as `error.hint`.
+/// What to do about a failure whose text cannot say it. The engine also runs where these
+/// flags do not exist. Human output prints it as `hint:`, JSON as `error.hint`.
 pub(crate) fn next_step(event: &ProgressEvent) -> Option<&'static str> {
     let code = event.error_code.as_deref()?;
     let applies_patches = matches!(event.command.as_str(), "patch-apply" | "patch-validate");
@@ -98,7 +98,7 @@ fn split_own_tag<'a>(label: &'a str, code: &str) -> Option<&'a str> {
         .map(|(index, _)| &label[..index])
 }
 
-/// Drops the kind prefixes, which only repeat the `error:` label, from the start of the text
+/// Drops kind prefixes, which repeat the `error:` label. It drops them at the start of the text
 /// and after each `: ` where an error wraps another one.
 fn without_kind_prefixes(text: &str) -> String {
     let mut text = text.to_owned();

@@ -29,9 +29,10 @@ pub fn checksum_validation_suffix(validate_checksums: bool) -> &'static str {
     }
 }
 
-/// A file that fails a checksum its patch declares. Every patch format reports it in these
-/// words. `side` is `input` or `output`, and `algorithm` can also say which bytes were hashed,
-/// such as `crc16 at offset 74`. Pass digests with their leading zeros.
+/// A file that fails a checksum its patch declares, in the words every patch format uses.
+///
+/// `side` is `input` or `output`. `algorithm` can also say which bytes were hashed, such as
+/// `crc16 at offset 74`. Callers MUST pass digests with their leading zeros.
 pub fn patch_checksum_mismatch(
     side: &str,
     algorithm: impl fmt::Display,
@@ -44,7 +45,7 @@ pub fn patch_checksum_mismatch(
     )
 }
 
-/// A file whose size is not the one its patch declares; `side` is `input` or `output`.
+/// A file whose size is not the one its patch declares. `side` is `input` or `output`.
 pub fn patch_size_mismatch(side: &str, expected: u64, actual: u64) -> RomWeaverError {
     RomWeaverError::coded(
         ERROR_CODE_PATCH_SIZE_MISMATCH,

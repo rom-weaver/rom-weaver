@@ -165,9 +165,8 @@ case "$asset" in
 esac
 echo "Installed rom-weaver to $install_dir/rom-weaver"
 
-# Release binaries have the identify data built in. Older releases, which
-# ROM_WEAVER_VERSION can still install, need the separate download. A dry run
-# reads and writes nothing.
+# Older releases, which `ROM_WEAVER_VERSION` can still install, lack built-in identify data and
+# need a separate download. A dry run reads and writes nothing.
 built_in_data=0
 if "$install_dir/rom-weaver" setup --dry-run --json 2>/dev/null </dev/null |
   grep -q 'identify database is built in'; then

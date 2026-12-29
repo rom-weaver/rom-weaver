@@ -1,5 +1,4 @@
-//! What every failing command has in common: its exit code, its stable JSON code, and the text a
-//! person reads.
+//! Every failing command has an exit code, a stable JSON code, and readable text.
 use super::shared::*;
 
 /// Run without the JSON flags; returns stderr.
@@ -26,8 +25,8 @@ fn path(temp: &TempDir, name: &str) -> String {
     temp.child(name).path().to_str().expect("path").to_owned()
 }
 
-/// Exit 2 means the command line is wrong or asks for something rom-weaver cannot do; a problem
-/// with the files themselves exits 1.
+/// Exit 2 means the command line is wrong, or asks for something rom-weaver cannot do. A problem
+/// with the files exits 1.
 #[test]
 fn usage_mistakes_and_unsupported_operations_exit_2_and_other_failures_exit_1() {
     let temp = setup_temp_dir();
@@ -188,15 +187,15 @@ fn an_existing_output_has_one_code_in_every_command() {
     }
 }
 
-/// Every format that knows its ROM names both files, the checksum, both values at full width, and
-/// what to do next.
+/// Every format that knows its ROM names both files. It also gives the checksum, both values at
+/// full width, and what to do next.
 #[test]
 fn a_wrong_rom_reads_the_same_for_every_patch_format() {
     let temp = setup_temp_dir();
     let original = pseudo_random_bytes(4096, 11);
     let mut modified = original.clone();
     modified[100..110].fill(0xA5);
-    // The search leaves each reported CRC32 with a leading zero, which must be printed.
+    // The search leaves each reported CRC32 with a leading zero, which MUST be printed.
     let wrong = (0_u32..)
         .map(|seed| {
             let mut bytes = original.clone();

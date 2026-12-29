@@ -766,7 +766,7 @@ impl CliApp {
         Ok(format!("{scope} checksum(s) verified ({rendered})"))
     }
 
-    /// Name the ROM, and the patch that rejects it, in a failed checksum or size comparison. The
+    /// Name the ROM and the rejecting patch in a failed checksum or size comparison. The
     /// handlers read extracted and converted copies, so only the caller knows the user's paths.
     pub(super) fn name_mismatched_files(
         mut report: OperationReport,
@@ -796,7 +796,7 @@ impl CliApp {
         };
         let rom = rom.display();
         let subject = match patches {
-            // A report without a format is about an expectation from the command line or a weave.
+            // A report without a format concerns an expectation from the command line or a weave.
             [patch] if report.format.is_some() => {
                 let patch = super::weave_apply::weave_display_path(patch).display();
                 if message.starts_with("output ") {
