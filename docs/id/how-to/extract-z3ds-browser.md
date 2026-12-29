@@ -1,6 +1,6 @@
 # Ubah Z3DS atau ZCCI ke CCI online
 
-Untuk dump kartrid, ganti `.3ds` ke `.cci` atau sebaliknya. [Ubah `.cia` yang sudah didekripsi ke `.cci`](../../how-to/convert-cia-to-cci-browser.md) (bahasa Inggris). Ekstrak `.z3ds` atau `.zcci` tanpa unggahan.
+Untuk dump kartrid, ganti `.3ds` ke `.cci` atau sebaliknya. [Ubah `.cia` yang sudah didekripsi ke `.cci`](convert-cia-to-cci-browser.md). Ekstrak `.z3ds` atau `.zcci` tanpa unggahan.
 
 Antarmuka aplikasi belum tersedia dalam bahasa Indonesia, jadi nama tombol di bawah ini ditulis dalam bahasa Inggris seperti yang tampil di layar.
 
@@ -41,7 +41,7 @@ Extract menghasilkan `practice-cartridge.cci` berukuran 1.048.576 bita. SHA-1 be
 | `.zcia` | `.cia` |
 | `.z3dsx` | `.3dsx` |
 
-Berkas `.z3ds` dapat menghasilkan `.cci` jika isinya citra kartrid. Mengganti ekstensi `.zcia` menjadi `.z3ds` tidak mengubah CIA menjadi citra kartrid. Untuk itu, ikuti [panduan mengubah CIA ke CCI](../../how-to/convert-cia-to-cci-browser.md) (bahasa Inggris).
+Berkas `.z3ds` dapat menghasilkan `.cci` jika isinya citra kartrid. Mengganti ekstensi `.zcia` menjadi `.z3ds` tidak mengubah CIA menjadi citra kartrid. Untuk itu, ikuti [panduan mengubah CIA ke CCI](convert-cia-to-cci-browser.md).
 
 ## Jika konversi gagal
 
@@ -58,4 +58,4 @@ Ekstraksi hanya menghapus kompresi dan tidak mendekripsi ROM. Periksa apakah emu
 
 Jika Anda masih menyimpan berkas asli tanpa kompresi, bandingkan keduanya di [Checksum](https://rom-weaver.com/file-checksum). Simpan salinan terkompresi sampai hasilnya selesai diuji.
 
-Sediakan ruang untuk berkas hasil ekstraksi dan unduhannya. Untuk menerapkan patch, Anda tidak perlu mengekstrak dulu: [terapkan patch pada ROM 3DS](../../how-to/patch-3ds-roms-browser.md) (bahasa Inggris) apa adanya. Untuk mengompresnya kembali, ikuti [panduan mengubah 3DS ke Z3DS](../../how-to/convert-to-z3ds-browser.md) (bahasa Inggris).
+Sediakan ruang untuk berkas hasil ekstraksi dan unduhannya. Untuk menerapkan patch, Anda tidak perlu mengekstrak dulu: [terapkan patch pada ROM 3DS](../../how-to/patch-3ds-roms-browser.md) (bahasa Inggris) apa adanya. Untuk mengompresnya kembali, ikuti [panduan mengubah 3DS ke Z3DS dan ZCCI](convert-to-z3ds-browser.md).

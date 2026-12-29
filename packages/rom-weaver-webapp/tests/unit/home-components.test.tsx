@@ -283,7 +283,11 @@ describe("HomePage", () => {
       false,
     );
     expect(container.querySelector('.home-guides a[href="/docs/extract-chd"]')).toBeNull();
-    expect(container.querySelector('.home-guides a[href="/docs/apply-bps-patch"]')?.getAttribute("hreflang")).toBe(
+    expect(container.querySelector('.home-guides a[href="/docs/es/apply-bps-patch"]')?.hasAttribute("hreflang")).toBe(
+      false,
+    );
+    expect(container.querySelector('.home-guides a[href="/docs/apply-bps-patch"]')).toBeNull();
+    expect(container.querySelector('.home-guides a[href="/docs/apply-ups-patch"]')?.getAttribute("hreflang")).toBe(
       "en",
     );
   });

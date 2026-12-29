@@ -72,7 +72,7 @@ Kartu patch menampilkan **This patch needs a different ROM** beserta nama ROM ya
 
 Pilih **Choose another ROM** untuk mengganti ROM-nya. **Patch it anyway** hanya melewati pemeriksaan dan tidak memperbaiki ROM. Gim mungkin tidak dapat dimulai atau rusak di tengah permainan. Pengaturan **Only patch ROMs whose checksum matches** di **Settings** aktif secara bawaan; jika dimatikan, patch diterapkan tanpa berhenti. Jika kartu menampilkan **Patch file is damaged**, unduh ulang patch tersebut.
 
-[Memperbaiki galat checksum (bahasa Inggris)](../../how-to/fix-checksum-errors.md) membahas setiap penyebab secara berurutan.
+[Memperbaiki galat checksum](fix-checksum-errors.md) membahas setiap penyebab secara berurutan.
 
 ## Uji hasilnya
 

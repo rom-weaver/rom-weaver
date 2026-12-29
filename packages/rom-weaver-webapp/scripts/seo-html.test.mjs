@@ -366,6 +366,7 @@ test("the sitemap declares xhtml and links every translation with x-default", ()
     ["pt-BR", "docs/pt-br/extract-chd"],
     ["es", "docs/es/extract-chd"],
     ["id", "docs/id/extract-chd"],
+    ["de", "docs/de/extract-chd"],
     ["x-default", "docs/extract-chd"],
   ]) {
     assert.ok(
@@ -373,6 +374,23 @@ test("the sitemap declares xhtml and links every translation with x-default", ()
         `<xhtml:link rel="alternate" hreflang="${hreflang}" href="https://rom-weaver.com/${slug}" />`,
       ),
       hreflang,
+    );
+  }
+  const expandedEntry =
+    /<url><loc>https:\/\/rom-weaver\.com\/docs\/play-roms<\/loc>[\s\S]*?<\/url>/.exec(sitemap)?.[0] ?? "";
+  for (const [hreflang, slug] of [
+    ["en", "docs/play-roms"],
+    ["pt-BR", "docs/pt-br/play-roms"],
+    ["es", "docs/es/play-roms"],
+    ["id", "docs/id/play-roms"],
+    ["de", "docs/de/play-roms"],
+    ["x-default", "docs/play-roms"],
+  ]) {
+    assert.ok(
+      expandedEntry.includes(
+        `<xhtml:link rel="alternate" hreflang="${hreflang}" href="https://rom-weaver.com/${slug}" />`,
+      ),
+      `play-roms ${hreflang}`,
     );
   }
   const untranslatedEntry =

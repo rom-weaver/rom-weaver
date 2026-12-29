@@ -1,6 +1,6 @@
 # Convertir Z3DS o ZCCI a CCI online
 
-En imágenes de cartucho, cambia `.3ds` por `.cci` o viceversa. [Convierte un `.cia` descifrado a `.cci`](../../how-to/convert-cia-to-cci-browser.md) (en inglés). Descomprime `.z3ds` o `.zcci` aquí sin subir archivos.
+En imágenes de cartucho, cambia `.3ds` por `.cci` o viceversa. [Convierte un `.cia` descifrado a `.cci`](convert-cia-to-cci-browser.md). Descomprime `.z3ds` o `.zcci` aquí sin subir archivos.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -38,7 +38,7 @@ Extraer crea `practice-cartridge.cci`, de 1048576 bytes. Su SHA-1 en [Sumas de v
 | `.zcia` | `.cia` |
 | `.z3dsx` | `.3dsx` |
 
-Un `.z3ds` puede producir un `.cci` cuando contiene una imagen de cartucho. Cambiar la extensión de `.zcia` a `.z3ds` no convierte un CIA en una imagen de cartucho. Para eso, sigue [Convertir CIA a CCI (en inglés)](../../how-to/convert-cia-to-cci-browser.md).
+Un `.z3ds` puede producir un `.cci` cuando contiene una imagen de cartucho. Cambiar la extensión de `.zcia` a `.z3ds` no convierte un CIA en una imagen de cartucho. Para eso, sigue [Convertir CIA a CCI](convert-cia-to-cci-browser.md).
 
 <a id="si-el-emulador-no-abre-el-archivo"></a>
 
@@ -58,4 +58,4 @@ Reserva espacio para el archivo descomprimido y para la descarga.
 
 Para aplicar un parche no necesitas extraer antes: [parchea la ROM de 3DS (en inglés)](../../how-to/patch-3ds-roms-browser.md) tal como está.
 
-Para volver a comprimirlo, sigue [Comprimir 3DS a Z3DS (en inglés)](../../how-to/convert-to-z3ds-browser.md).
+Para volver a comprimirlo, sigue [Convertir 3DS a Z3DS y ZCCI](convert-to-z3ds-browser.md).
