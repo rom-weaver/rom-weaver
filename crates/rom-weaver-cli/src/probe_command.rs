@@ -12,6 +12,14 @@ struct ProbeContainerOptions {
     parent: Option<PathBuf>,
 }
 
+/// What the user passed to `probe`, beside the file it was resolved to.
+struct ProbedInput<'a> {
+    source: &'a Path,
+    from_stdin: bool,
+    probe_source: &'a Path,
+    extracted_archives: usize,
+}
+
 impl CliApp {
     pub(super) fn run_probe(&self, mut args: ProbeCommand) -> AppRunOutcome {
         let from_stdin = args.input == Path::new("-");
@@ -189,32 +197,15 @@ impl CliApp {
             };
             Self::attach_rom_info(&mut report, rom, &context, &mut cleanup_paths);
         }
-        if report.status == OperationStatus::Failed && (from_stdin || probe_source != source) {
-            // Name what the user passed, not the private staging path it was resolved to.
-            let shown = if from_stdin {
-                "<stdin>".to_string()
-            } else {
-                source.display().to_string()
-            };
-            report.label = report
-                .label
-                .replace(&probe_source.display().to_string(), &shown);
-            if !from_stdin && extracted_archives > 0 {
-                let prefix = format!("no registered handler matched `{shown}`");
-                if report.label.contains(&prefix) {
-                    let member = probe_source
-                        .file_name()
-                        .map(|name| name.to_string_lossy().into_owned())
-                        .unwrap_or_default();
-                    report.label = report.label.replace(
-                        &prefix,
-                        &format!(
-                            "selected archive member `{member}` of `{shown}` is not a recognised container, patch, or disc image; use `checksum -s` to hash it"
-                        ),
-                    );
-                }
-            }
-        }
+        Self::name_user_input_in_failure(
+            &mut report,
+            ProbedInput {
+                source: &source,
+                from_stdin,
+                probe_source: &probe_source,
+                extracted_archives,
+            },
+        );
         self.finish_probe(
             report,
             &probe_source,
@@ -222,6 +213,43 @@ impl CliApp {
             cleanup_paths,
             probe_recommendation.as_ref(),
         )
+    }
+
+    /// Name what the user passed in a failure, not the private staging path it was resolved to.
+    fn name_user_input_in_failure(report: &mut OperationReport, input: ProbedInput<'_>) {
+        let ProbedInput {
+            source,
+            from_stdin,
+            probe_source,
+            extracted_archives,
+        } = input;
+        if report.status != OperationStatus::Failed || (!from_stdin && probe_source == source) {
+            return;
+        }
+        let shown = if from_stdin {
+            "<stdin>".to_string()
+        } else {
+            source.display().to_string()
+        };
+        report.label = report
+            .label
+            .replace(&probe_source.display().to_string(), &shown);
+        if from_stdin || extracted_archives == 0 {
+            return;
+        }
+        let prefix = format!("no registered handler matched `{shown}`");
+        if report.label.contains(&prefix) {
+            let member = probe_source
+                .file_name()
+                .map(|name| name.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            report.label = report.label.replace(
+                &prefix,
+                &format!(
+                    "selected archive member `{member}` of `{shown}` is not a recognised container, patch, or disc image; use `checksum -s` to hash it"
+                ),
+            );
+        }
     }
 
     fn resolve_probe_source(

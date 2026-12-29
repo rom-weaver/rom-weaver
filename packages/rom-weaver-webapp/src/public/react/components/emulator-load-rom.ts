@@ -653,14 +653,9 @@ const loadDirectCartridgeRom = async (
   return { blob, checksum, fileName, ...(platform ? { platform } : {}) };
 };
 
-const readEmulatorRom = async (
-  blob: Blob,
-  fileName: string,
-  options: LoadEmulatorRomOptions,
-): Promise<LoadedEmulatorRom> => {
-  const api = await import("../../../platform/browser/browser-api.ts");
+const ingestProgressReporter = (options: LoadEmulatorRomOptions): ReportRomProgress => {
   let sequence = 0;
-  const onProgress = (progress: { label?: string; message?: string; percent?: number | null; stage?: string }) =>
+  return (progress) =>
     options.onProgress?.({
       id: "emulator-ingest",
       label: progress.label || progress.message || "Reading ROM...",
@@ -670,6 +665,87 @@ const readEmulatorRom = async (
       stage: (progress.stage as WorkflowProgress["stage"]) || "checksum",
       workflow: "apply",
     });
+};
+
+/** Plays the compressed file itself when its only payload can run that way. Others give `undefined`. */
+const loadCompressedPlayRom = async (
+  api: BrowserApi,
+  extract: {
+    blob: Blob;
+    fileName: string;
+    chosen: ArchiveOutput;
+    checksum: string;
+    outputs: readonly ArchiveOutput[];
+  },
+): Promise<LoadedEmulatorRom | undefined> => {
+  const { blob, fileName, chosen, checksum, outputs } = extract;
+  const platform = chosen.romType?.platform;
+  // Saves stay keyed by the payload's SHA-1, so a compressed game shares them with its uncompressed copy.
+  const playName = outputs.length === 1 ? compressedPlayName(fileName, chosen.fileName, platform) : undefined;
+  if (!playName) return undefined;
+  // The payload's header is still in the ingest output; read only that, not the whole game.
+  await assertPlayable3ds("3ds", (offset, length) => api.readIngestOutputRange(chosen, offset, length));
+  return { blob, checksum, fileName: playName, ...(platform ? { platform } : {}) };
+};
+
+/** Loads an extracted PBP, or a CHD that came out of another file, through its own path. Others give `undefined`. */
+const loadNestedDiscImage = async (
+  api: BrowserApi,
+  extract: { chosen: ArchiveOutput; fileName: string; ownedOutputs: ReturnType<typeof ownIngestOutputs> },
+  options: LoadEmulatorRomOptions,
+): Promise<LoadedEmulatorRom | undefined> => {
+  const { chosen, fileName, ownedOutputs } = extract;
+  if (isPbpFileName(chosen.fileName)) {
+    // The extracted Blob outlives its output; release the ingest copy before the bundle stages another.
+    const extracted = await api.getIngestOutputBlob(chosen);
+    await ownedOutputs.release();
+    return await readEmulatorRom(extracted, chosen.fileName, options);
+  }
+  if (isChdFileName(chosen.fileName) && !isChdFileName(fileName)) {
+    const archived = await api.getIngestOutputFile(chosen);
+    ownedOutputs.keep(chosen);
+    return await loadArchivedChd(chosen, archived, options);
+  }
+  return undefined;
+};
+
+/** Loads the ROM from what ingest wrote. An output that the loaded ROM reads from is kept in `ownedOutputs`. */
+const loadIngestedRom = async (
+  ingest: {
+    api: BrowserApi;
+    blob: Blob;
+    fileName: string;
+    chd: RomProbe | undefined;
+    sampledId: SampledId | undefined;
+    outputs: readonly ArchiveOutput[];
+    result: RomIngestResult;
+    ownedOutputs: ReturnType<typeof ownIngestOutputs>;
+  },
+  options: LoadEmulatorRomOptions,
+  onProgress: ReportRomProgress,
+): Promise<LoadedEmulatorRom> => {
+  const { api, blob, fileName, chd, sampledId, outputs, result, ownedOutputs } = ingest;
+  const bare = result.assets.find((asset) => asset.copiedInPlace);
+  if (bare) return await loadCopiedInPlaceRom(bare, { blob, fileName, sampledId });
+  const chosen = pickEmulatorRomOutput(outputs);
+  const checksum = normalizedSha1(chosen.checksums?.sha1);
+  if (!checksum) throw new Error("rom-weaver did not return the extracted ROM SHA-1 checksum.");
+  const compressed = await loadCompressedPlayRom(api, { blob, fileName, chosen, checksum, outputs });
+  if (compressed) return compressed;
+  const nested = await loadNestedDiscImage(api, { chosen, fileName, ownedOutputs }, options);
+  if (nested) return nested;
+  const playable = await loadExtractedRom(api, { chd, checksum, chosen, fileName, outputs }, options, onProgress);
+  ownedOutputs.keep(playable.kept);
+  return playable.loaded;
+};
+
+const readEmulatorRom = async (
+  blob: Blob,
+  fileName: string,
+  options: LoadEmulatorRomOptions,
+): Promise<LoadedEmulatorRom> => {
+  const api = await import("../../../platform/browser/browser-api.ts");
+  const onProgress = ingestProgressReporter(options);
   const { chd, loaded, sampledId } = await loadWithoutIngest({ api, blob, fileName, onProgress, options });
   if (loaded) return loaded;
   const { outputs, result } = await api.ingestRom(blob, fileName, {
@@ -684,33 +760,8 @@ const readEmulatorRom = async (
   });
   const ownedOutputs = ownIngestOutputs(outputs);
   try {
-    const bare = result.assets.find((asset) => asset.copiedInPlace);
-    if (bare) return await loadCopiedInPlaceRom(bare, { blob, fileName, sampledId });
-    const chosen = pickEmulatorRomOutput(outputs);
-    const checksum = normalizedSha1(chosen.checksums?.sha1);
-    if (!checksum) throw new Error("rom-weaver did not return the extracted ROM SHA-1 checksum.");
-    const platform = chosen.romType?.platform;
-    // Saves stay keyed by the payload's SHA-1, so a compressed game shares them with its uncompressed copy.
-    const playName = outputs.length === 1 ? compressedPlayName(fileName, chosen.fileName, platform) : undefined;
-    if (playName) {
-      // The payload's header is still in the ingest output; read only that, not the whole game.
-      await assertPlayable3ds("3ds", (offset, length) => api.readIngestOutputRange(chosen, offset, length));
-      return { blob, checksum, fileName: playName, ...(platform ? { platform } : {}) };
-    }
-    if (isPbpFileName(chosen.fileName)) {
-      // The extracted Blob outlives its output; release the ingest copy before the bundle stages another.
-      const extracted = await api.getIngestOutputBlob(chosen);
-      await ownedOutputs.release();
-      return await readEmulatorRom(extracted, chosen.fileName, options);
-    }
-    if (isChdFileName(chosen.fileName) && !isChdFileName(fileName)) {
-      const archived = await api.getIngestOutputFile(chosen);
-      ownedOutputs.keep(chosen);
-      return await loadArchivedChd(chosen, archived, options);
-    }
-    const playable = await loadExtractedRom(api, { chd, checksum, chosen, fileName, outputs }, options, onProgress);
-    ownedOutputs.keep(playable.kept);
-    return playable.loaded;
+    const ingest = { api, blob, fileName, chd, sampledId, outputs, result, ownedOutputs };
+    return await loadIngestedRom(ingest, options, onProgress);
   } finally {
     await ownedOutputs.release();
   }
