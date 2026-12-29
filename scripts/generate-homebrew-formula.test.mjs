@@ -5,20 +5,27 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
+// The platforms the release workflow writes checksums for.
+const workflow = readFileSync(".github/workflows/release.yml", "utf8");
+const homebrewJob = workflow.slice(workflow.indexOf("\n  publish-homebrew:"));
+const workflowPlatforms = homebrewJob.match(/for platform in ([^;]+); do/)[1].split(" ");
+
 test("generates a formula from release checksums", () => {
   const directory = mkdtempSync(join(tmpdir(), "rom-weaver-homebrew-"));
   try {
     const checksums = join(directory, "checksums");
     mkdirSync(checksums);
-    for (const [platform, digit] of [
+    const digits = new Map([
       ["darwin-arm64", "a"],
       ["darwin-x64", "b"],
       ["linux-arm64-musl", "c"],
       ["linux-x64-musl", "d"],
-    ]) {
+    ]);
+    assert.deepEqual(workflowPlatforms.toSorted(), [...digits.keys()]);
+    for (const platform of workflowPlatforms) {
       writeFileSync(
         join(checksums, `rom-weaver-${platform}.tar.gz.sha256`),
-        `${digit.repeat(64)}  rom-weaver-${platform}.tar.gz\n`,
+        `${digits.get(platform).repeat(64)}  rom-weaver-${platform}.tar.gz\n`,
       );
     }
     writeFileSync(

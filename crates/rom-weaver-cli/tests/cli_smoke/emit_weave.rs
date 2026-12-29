@@ -34,7 +34,7 @@ fn weave_of(path: &Path) -> Value {
 }
 
 /// Assert that the run and its dry run fail with `needle` and write no ROM.
-fn refused(code: i32, rom: &Path, output: &Path, extra: &[&str], needle: &str) {
+fn refused(rom: &Path, output: &Path, extra: &[&str], (code, needle): (i32, &str)) {
     for dry_run in [false, true] {
         let mut args = vec!["--output", text(output)];
         args.extend_from_slice(extra);
@@ -120,7 +120,7 @@ fn an_unusable_weave_path_is_refused_before_patching() {
     let run = |code: i32, emit: &Path, extra: &[&str], needle: &str| {
         let mut args = vec!["--patch", text(&patch), "--emit-weave", text(emit)];
         args.extend_from_slice(extra);
-        refused(code, &rom, output.path(), &args, needle);
+        refused(&rom, output.path(), &args, (code, needle));
     };
     run(
         1,
@@ -165,7 +165,6 @@ fn the_weave_never_replaces_its_own_source_weave_or_an_inferred_output() {
     );
     let original = fs::read(weave.path()).expect("weave");
     refused(
-        1,
         &rom,
         output.path(),
         &[
@@ -175,7 +174,7 @@ fn the_weave_never_replaces_its_own_source_weave_or_an_inferred_output() {
             text(weave.path()),
             "--force",
         ],
-        "--emit-weave must not overwrite source",
+        (1, "--emit-weave must not overwrite source"),
     );
     assert_eq!(fs::read(weave.path()).expect("weave"), original);
 
@@ -247,7 +246,6 @@ fn the_weave_never_replaces_an_msu1_source() {
     for (input, source) in [(loose.as_path(), &loose), (folder.path(), &inside)] {
         fs::write(source, track).expect("track");
         refused(
-            1,
             &rom,
             &output,
             &[
@@ -259,7 +257,7 @@ fn the_weave_never_replaces_an_msu1_source() {
                 text(source),
                 "--force",
             ],
-            "--emit-weave must not overwrite source",
+            (1, "--emit-weave must not overwrite source"),
         );
         assert_eq!(fs::read(source).expect("track"), track);
     }

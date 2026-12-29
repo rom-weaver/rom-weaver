@@ -636,9 +636,10 @@ impl CliApp {
                     OperationFamily::Patch,
                     None,
                     "validate",
-                    "patch create --plan requires --modified".to_string(),
+                    PLAN_REQUIRES_MODIFIED.to_string(),
                     probe_threads,
-                );
+                )
+                .with_error_code(rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS);
             }
         };
         if let Some(report) = self.require_readable_file(
@@ -740,13 +741,16 @@ impl CliApp {
         let output = match args.output.clone() {
             Some(output) => output,
             None => {
-                return Err(Box::new(OperationReport::failed(
+                let report = OperationReport::failed(
                     OperationFamily::Patch,
                     args.format.clone(),
                     "validate",
                     "patch create requires --output unless --plan is used".to_string(),
                     probe_threads.clone(),
-                )));
+                );
+                return Err(Box::new(
+                    report.with_error_code(rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS),
+                ));
             }
         };
         let fail = |format: Option<String>, stage: &str, message: String| {
@@ -1066,6 +1070,10 @@ impl CliApp {
                 context.single_thread_execution(),
             ))
         };
+        let fail_usage = |message: &str| {
+            let report = fail("validate", message.to_string());
+            Box::new(report.with_error_code(rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS))
+        };
         #[cfg(not(target_arch = "wasm32"))]
         if !args.patches.is_empty() {
             if let Some(message) = patch_source_conflict(args) {
@@ -1094,10 +1102,7 @@ impl CliApp {
         }
         if !args.codes.is_empty() {
             if args.modified.is_some() {
-                return Err(fail(
-                    "validate",
-                    "--modified cannot be combined with --code".to_string(),
-                ));
+                return Err(fail_usage("--modified cannot be combined with --code"));
             }
             let dest = context
                 .temp_paths()
@@ -1117,16 +1122,34 @@ impl CliApp {
                 ..PatchCreateModifiedSource::default()
             });
         }
-        let modified_path = args.modified.clone().ok_or_else(|| {
-            fail(
-                "validate",
-                "patch create requires --modified, --patch, --code, or --cheat".to_string(),
-            )
-        })?;
+        let modified_path = args
+            .modified
+            .clone()
+            .ok_or_else(|| fail_usage(MISSING_MODIFIED_SOURCE))?;
         Ok(PatchCreateModifiedSource {
             modified_path,
             ..PatchCreateModifiedSource::default()
         })
+    }
+}
+
+pub(super) const PLAN_REQUIRES_MODIFIED: &str = "patch create --plan requires --modified";
+pub(super) const MISSING_MODIFIED_SOURCE: &str =
+    "patch create requires --modified, --patch, --code, or --cheat";
+
+/// The refusal for a run with nothing to supply the changed ROM.
+pub(super) fn missing_modified_source(args: &PatchCreateCommand) -> Option<&'static str> {
+    if args.modified.is_some() {
+        None
+    } else if args.plan {
+        Some(PLAN_REQUIRES_MODIFIED)
+    } else if args.patches.is_empty()
+        && args.codes.is_empty()
+        && args.cheat_selection.cheats.is_empty()
+    {
+        Some(MISSING_MODIFIED_SOURCE)
+    } else {
+        None
     }
 }
 

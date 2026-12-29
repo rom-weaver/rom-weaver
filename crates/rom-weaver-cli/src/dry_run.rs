@@ -630,6 +630,9 @@ impl CliApp {
                 "patch create requires --output unless --plan is used",
             );
         }
+        if let Some(message) = patch_create::missing_modified_source(args) {
+            return self.plan_usage_failed(command, OperationFamily::Patch, message);
+        }
         // --checksum-name renames the output after hashing the original, so only a name the
         // run writes as given is checked.
         if !args.plan

@@ -665,3 +665,13 @@ fn path_failures_carry_a_code_without_changing_their_text() {
     // A folder missing on the output side is not a missing input.
     assert_eq!(fail(io::ErrorKind::NotFound, IoOp::Create).code(), None);
 }
+
+#[test]
+fn parse_display_tag_ignores_a_trailing_version_in_brackets() {
+    for text in [
+        "requested selections were not found: Hack [v1.1]",
+        "requested selections were not found: Hack [1.0]",
+    ] {
+        assert_eq!(ValidationCodeError::parse_display_tag(text), None, "{text}");
+    }
+}

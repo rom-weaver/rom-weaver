@@ -34,7 +34,8 @@ pub(crate) fn next_step(event: &ProgressEvent) -> Option<&'static str> {
         rom_weaver_core::ERROR_CODE_PATCH_CHECKSUM_MISMATCH
         | rom_weaver_core::ERROR_CODE_PATCH_SIZE_MISMATCH
         | "DPS_SOURCE_SIZE_MISMATCH"
-        | "HDIFF_SOURCE_SIZE_MISMATCH" => Some(
+        | "HDIFF_SOURCE_SIZE_MISMATCH"
+        | "SOLID_SOURCE_MD5_MISMATCH" => Some(
             "use the exact ROM the patch was made for (region, revision, and header can differ)",
         ),
         rom_weaver_core::ERROR_CODE_OPERATION_UNSUPPORTED if event.stage == "recognize" => Some(

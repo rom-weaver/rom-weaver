@@ -783,6 +783,7 @@ impl CliApp {
                         | rom_weaver_core::ERROR_CODE_PATCH_SIZE_MISMATCH
                         | "DPS_SOURCE_SIZE_MISMATCH"
                         | "HDIFF_SOURCE_SIZE_MISMATCH"
+                        | "SOLID_SOURCE_MD5_MISMATCH"
                 )
             )
         {
@@ -797,7 +798,7 @@ impl CliApp {
         let subject = match patches {
             // A report without a format is about an expectation from the command line or a weave.
             [patch] if report.format.is_some() => {
-                let patch = patch.display();
+                let patch = super::weave_apply::weave_display_path(patch).display();
                 if message.starts_with("output ") {
                     format!("`{rom}` patched with `{patch}`")
                 } else {

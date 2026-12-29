@@ -350,16 +350,28 @@ fn write_error_line(message: &str) {
     ));
 }
 
+/// Where a typed error happened and how to print it.
+pub(crate) struct TypedErrorContext<'a> {
+    pub(crate) mode: OutputMode,
+    pub(crate) command: &'a str,
+    pub(crate) stage: &'a str,
+    pub(crate) fallback_code: &'a str,
+    pub(crate) verbose: bool,
+}
+
 /// [`print_error`] for a typed error. Its own code, or `fallback_code`, reaches JSON, and it
 /// decides the exit code.
 pub(crate) fn print_typed_error(
-    mode: OutputMode,
-    command: &str,
-    stage: &str,
-    fallback_code: &str,
+    context: TypedErrorContext<'_>,
     error: &RomWeaverError,
-    verbose: bool,
 ) -> ExitCode {
+    let TypedErrorContext {
+        mode,
+        command,
+        stage,
+        fallback_code,
+        verbose,
+    } = context;
     let status = error.exit_code();
     let code = match error {
         RomWeaverError::Cancelled => "operation.cancelled",

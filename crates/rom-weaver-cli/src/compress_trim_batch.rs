@@ -214,13 +214,16 @@ impl CliApp {
         };
         let trimmed = value.trim();
         if trimmed.is_empty() {
-            return Err(Box::new(OperationReport::failed(
-                OperationFamily::Container,
-                None,
-                "validate",
-                "--format cannot be empty",
-                None,
-            )));
+            return Err(Box::new(
+                OperationReport::failed(
+                    OperationFamily::Container,
+                    None,
+                    "validate",
+                    "--format cannot be empty",
+                    None,
+                )
+                .with_error_code(rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS),
+            ));
         }
         Ok(Some(trimmed.to_string()))
     }

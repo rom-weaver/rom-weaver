@@ -664,6 +664,10 @@ fn apply_rejects_re_patch_when_blockcheck_does_not_match() {
             .to_string()
             .contains("binblock/patchvalidation failed")
     );
+    assert!(
+        error.to_string().contains("[patch.checksum_mismatch]"),
+        "{error}"
+    );
 }
 
 #[test]

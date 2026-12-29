@@ -174,11 +174,12 @@ impl ValidationCodeError {
     }
 }
 
-/// An engine code: dotted lowercase segments such as `patch.checksum_mismatch`.
+/// An engine code: dotted lowercase segments such as `patch.checksum_mismatch`. Each segment
+/// starts with a letter, so a ROM name's `[v1.1]` or `[1.0]` is not one.
 fn is_display_code(code: &str) -> bool {
     let mut segments = 0;
     for segment in code.split('.') {
-        let valid = !segment.is_empty()
+        let valid = segment.starts_with(|c: char| c.is_ascii_lowercase())
             && segment
                 .chars()
                 .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_');

@@ -1690,18 +1690,22 @@ fn validate_blockcheck(input_path: &Path, blockcheck: &PpfBlockcheck) -> Result<
     let mut actual = vec![0; blockcheck.expected.len()];
     input.read_exact(&mut actual).map_err(|error| {
         if error.kind() == std::io::ErrorKind::UnexpectedEof {
-            RomWeaverError::Validation(format!(
-                "PPF validation block read exceeded input length at offset {}",
-                blockcheck.input_offset
-            ))
+            RomWeaverError::coded(
+                rom_weaver_core::ERROR_CODE_PATCH_SIZE_MISMATCH,
+                format!(
+                    "input size mismatch: PPF validation block read exceeded input length at offset {}",
+                    blockcheck.input_offset
+                ),
+            )
         } else {
             error.into()
         }
     })?;
 
     if actual.as_slice() != blockcheck.expected.as_slice() {
-        return Err(RomWeaverError::Validation(
-            "PPF binblock/patchvalidation failed".into(),
+        return Err(RomWeaverError::coded(
+            rom_weaver_core::ERROR_CODE_PATCH_CHECKSUM_MISMATCH,
+            "input checksum mismatch: PPF binblock/patchvalidation failed",
         ));
     }
 

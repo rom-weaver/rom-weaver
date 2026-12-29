@@ -432,3 +432,139 @@ fn json_argument_errors_name_the_command_the_argument_and_the_choices() {
         "{json}"
     );
 }
+
+/// Mistakes in `patch create` and `compress` that hold whatever the files say exit 2, and a dry
+/// run refuses them the same way.
+#[test]
+fn command_line_mistakes_exit_2_with_and_without_dry_run() {
+    let temp = setup_temp_dir();
+    let rom = write(&temp, "game.sfc", &pseudo_random_bytes(4096, 3));
+    let other = write(&temp, "other.sfc", &pseudo_random_bytes(4096, 5));
+    let out = path(&temp, "out.bps");
+    let zip = path(&temp, "out.zip");
+    let create = ["patch", "create", "--original", &rom];
+    let cases: [&[&str]; 4] = [
+        &["--modified", &other],
+        &["--modified", &other, "--code", "7E0000:01", "-o", &out],
+        &["-o", &out],
+        &["--plan"],
+    ];
+    let compress = ["compress", &rom, "-o", &zip, "--format", " "];
+    let commands = cases
+        .iter()
+        .map(|case| [&create[..], case].concat())
+        .chain([compress.to_vec()]);
+    for command in commands {
+        for dry_run in [false, true] {
+            let mut args = command.clone();
+            if dry_run {
+                args.push("--dry-run");
+            }
+            let json = json_failure(&args, 2);
+            assert_eq!(json["error"]["code"], "cli.invalid_arguments", "{args:?}");
+        }
+    }
+}
+
+/// A weave archive's patch is named as the archive names it, and a ROM it holds by the archive
+/// the user passed, not by their extracted copies.
+#[test]
+fn a_wrong_rom_for_a_weave_archive_names_no_extracted_copy() {
+    let temp = setup_temp_dir();
+    let rom = write(&temp, "right.sfc", &pseudo_random_bytes(4096, 3));
+    let target = write(&temp, "target.sfc", &pseudo_random_bytes(4096, 4));
+    let wrong = pseudo_random_bytes(4096, 5);
+    let wrong_rom = write(&temp, "wrong.sfc", &wrong);
+    let patch = path(&temp, "mod.bps");
+    command_stdout(
+        &[
+            "patch",
+            "create",
+            "--original",
+            &rom,
+            "--modified",
+            &target,
+            "-o",
+            &patch,
+        ],
+        0,
+    );
+    let patch = fs::read(&patch).expect("patch");
+    let weave = path(&temp, "weave.zip");
+    let output = path(&temp, "out.sfc");
+    let manifest = br#"{ "version": 1, "patches": [ { "path": "mod.bps" } ] }"#;
+    super::msu1::write_zip(
+        Path::new(&weave),
+        &[("rom-weaver-weave.json", manifest), ("mod.bps", &patch)],
+    );
+    let separate = json_failure(
+        &[
+            "patch", "apply", &wrong_rom, "--weave", &weave, "-o", &output,
+        ],
+        1,
+    );
+    let label = separate["label"].as_str().expect("label");
+    assert!(label.contains("does not match `mod.bps`"), "{label}");
+
+    let manifest =
+        br#"{ "version": 1, "rom": { "path": "game.sfc" }, "patches": [ { "path": "mod.bps" } ] }"#;
+    super::msu1::write_zip(
+        Path::new(&weave),
+        &[
+            ("rom-weaver-weave.json", manifest),
+            ("game.sfc", &wrong),
+            ("mod.bps", &patch),
+        ],
+    );
+    let bundled = json_failure(&["patch", "apply", &weave, "-o", &output], 1);
+    let label = bundled["label"].as_str().expect("label");
+    assert!(
+        label.contains("weave.zip` does not match `mod.bps`"),
+        "{label}"
+    );
+}
+
+#[test]
+fn a_bad_weave_checksum_detail_carries_no_internal_tag() {
+    let temp = setup_temp_dir();
+    let weave = write(
+        &temp,
+        "bad.json",
+        br#"{ "version": 1, "patches": [ { "path": "a.bps", "inputChecks": { "checksums": { "crc32": "zz" } } } ] }"#,
+    );
+    let json = json_failure(&["weave", "parse", &weave], 1);
+    assert_eq!(json["error"]["code"], "bundle.checks.invalid", "{json}");
+    let label = json["label"].as_str().expect("label");
+    assert!(!label.contains("cli.invalid_arguments"), "{label}");
+}
+
+#[test]
+fn a_wrong_rom_for_a_solid_patch_names_both_files_and_says_what_to_do() {
+    let temp = setup_temp_dir();
+    let rom = write(&temp, "right.sfc", &pseudo_random_bytes(4096, 3));
+    let target = write(&temp, "target.sfc", &pseudo_random_bytes(4096, 4));
+    let wrong = write(&temp, "wrong.sfc", &pseudo_random_bytes(4096, 5));
+    let patch = path(&temp, "mod.solid");
+    command_stdout(
+        &[
+            "patch",
+            "create",
+            "--original",
+            &rom,
+            "--modified",
+            &target,
+            "-o",
+            &patch,
+        ],
+        0,
+    );
+    let output = path(&temp, "out.sfc");
+    let json = json_failure(
+        &["patch", "apply", &wrong, "--patch", &patch, "-o", &output],
+        1,
+    );
+    let label = json["label"].as_str().expect("label");
+    assert!(label.contains("wrong.sfc` does not match `"), "{label}");
+    let hint = json["error"]["hint"].as_str().unwrap_or_default();
+    assert!(hint.contains("exact ROM"), "{json}");
+}

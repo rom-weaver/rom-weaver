@@ -879,12 +879,14 @@ fn print_native_command_outcome(
     match result {
         Ok(details) => print_native_command_result(details, mode, command, cli.dry_run),
         Err(error) => native_output::print_typed_error(
-            mode,
-            command,
-            "execute",
-            "cli.emulator",
+            native_output::TypedErrorContext {
+                mode,
+                command,
+                stage: "execute",
+                fallback_code: "cli.emulator",
+                verbose: cli.verbose > 0 && !cli.quiet,
+            },
             &error,
-            cli.verbose > 0 && !cli.quiet,
         ),
     }
 }
