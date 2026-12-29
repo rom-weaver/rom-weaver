@@ -194,6 +194,24 @@ describe("useApplyDownloadOrchestration hook", () => {
     expect(lifecycle.selectTestView).not.toHaveBeenCalled();
   });
 
+  it("does not open the Emulator when the visitor leaves while the weave's output loads", async () => {
+    const { context, lifecycle, result: outputResult } = makeContext();
+    const playRequestRef = { current: { abandoned: false, keepDownload: false, onPlayed: vi.fn() } };
+    const getBlob = vi.fn(async () => {
+      playRequestRef.current = { ...playRequestRef.current, abandoned: true };
+      return new Blob(["rom"]);
+    });
+    Object.assign(outputResult.output, { fileName: "patched.sfc", getBlob });
+    Object.assign(lifecycle, { playRequestRef });
+    const { result } = renderHook(() => useApplyDownloadOrchestration(context), { wrapper });
+
+    await act(async () => result.current.runPrimaryAction());
+
+    expect(getBlob).toHaveBeenCalledOnce();
+    expect(lifecycle.selectTestView).not.toHaveBeenCalled();
+    expect(getEmulatorSessionState().entries).toEqual([]);
+  });
+
   it("releases a paused disc-sized Test game before the Apply run starts", async () => {
     addEntry({
       blob: new Blob(["disc"]),

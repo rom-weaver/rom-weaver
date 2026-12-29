@@ -1136,6 +1136,8 @@ const EmulatorTestView = ({
   const stageOrApplyDroppedSave = useCallback(
     (saves: readonly File[], msu1Files: File[]) => {
       // The pack goes on with the save, so the game restarts once and the engine reads one of them at a time.
+      // The visitor added a save, so the reminder to add one is done.
+      onDismissSkippedSaves?.();
       let packWaits = msu1Files.length > 0;
       const attachPack = () => {
         if (packWaits) attachDroppedMsu1(msu1Files);
@@ -1156,7 +1158,7 @@ const EmulatorTestView = ({
         }
       })();
     },
-    [applySaveToCurrentGame, attachDroppedMsu1],
+    [applySaveToCurrentGame, attachDroppedMsu1, onDismissSkippedSaves],
   );
   const loadDroppedFiles = useCallback(
     (files: File[]) => {

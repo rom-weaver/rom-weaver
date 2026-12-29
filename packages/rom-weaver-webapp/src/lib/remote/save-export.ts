@@ -43,7 +43,7 @@ const saveExportedFile = (
   fileName: string,
   options: { interactive?: boolean } = { interactive: true },
 ): Promise<boolean> => {
-  if (!savesToServer()) return triggerBrowserDownload(blob, fileName, options).then(() => true);
+  if (!savesToServer()) return triggerBrowserDownload(blob, fileName, options);
   pending?.settle(false);
   lastId += 1;
   const id = lastId;

@@ -100,6 +100,7 @@ const extractHtml = read("extract-files.html");
 const identifyHtml = read("identify-rom.html");
 const testHtml = read("rom-emulator.html");
 const headers = read("_headers");
+const nginxTemplate = fs.readFileSync(path.join(packageDir, "nginx", "rom-weaver.conf.template"), "utf8");
 const nginxRedirects = fs.readFileSync(path.join(packageDir, "nginx", "redirects.conf"), "utf8");
 const installScript = read("install.sh");
 const redirects = read("_redirects");
@@ -351,11 +352,7 @@ assertIncludes(headers, "/install.sh\n  Content-Type: text/plain; charset=utf-8"
 assertIncludes(headers, `${API_CATALOG_PATH}\n  Content-Type: ${API_CATALOG_CONTENT_TYPE}`, "API catalog content type");
 assertIncludes(headers, `Link: <${API_CATALOG_PATH}>; rel="api-catalog"`, "API catalog HEAD link relation");
 const homepageLinks = matchPagesHeaders(parsePagesHeaders(headers), "/").Link?.join(", ") ?? "";
-assertIncludes(
-  swsConfig,
-  `source = "/index.html"\n\n[advanced.headers.headers]\nLink = '${homepageLinks}'`,
-  "Docker homepage discovery links",
-);
+assertIncludes(nginxTemplate, `/index.html '${homepageLinks}';`, "Docker homepage discovery links");
 for (const [target, relation] of [
   [API_CATALOG_PATH, "api-catalog"],
   [OPENAPI_PATH, "service-desc"],
@@ -364,8 +361,12 @@ for (const [target, relation] of [
 ]) {
   assertIncludes(homepageLinks, `<${target}>; rel="${relation}"`, "homepage discovery link");
 }
-assertIncludes(swsConfig, `Content-Type = '${API_CATALOG_CONTENT_TYPE}'`, "Docker API catalog content type");
-assertIncludes(swsConfig, `Link = '<${API_CATALOG_PATH}>; rel="api-catalog"'`, "Docker API catalog HEAD link relation");
+assertIncludes(nginxTemplate, `default_type '${API_CATALOG_CONTENT_TYPE}';`, "Docker API catalog content type");
+assertIncludes(
+  nginxTemplate,
+  `${API_CATALOG_PATH} '<${API_CATALOG_PATH}>; rel="api-catalog"';`,
+  "Docker API catalog HEAD link relation",
+);
 const catalog = JSON.parse(read(API_CATALOG_PATH));
 if (!Array.isArray(catalog.linkset) || catalog.linkset.length === 0) {
   throw new Error("API catalog must contain a non-empty linkset array");
@@ -528,11 +529,7 @@ assertIncludes(redirects, "/create-patch.md /create-rom-patch.md 301", "renamed 
 for (const [legacy, canonical] of Object.entries(LEGACY_WORKFLOW_ROUTES)) {
   if (!fs.existsSync(path.join(distDir, `${canonical}.md`))) continue;
   assertIncludes(redirects, `/${legacy}.md /${canonical}.md 301`, `${legacy}.md Pages redirect`);
-  assertIncludes(
-    swsConfig,
-    `source = "/${legacy}.md"\ndestination = "/${canonical}.md"\nkind = 301`,
-    `${legacy}.md Docker redirect`,
-  );
+  assertIncludes(nginxRedirects, `  /${legacy}.md /${canonical}.md;`, `${legacy}.md Docker redirect`);
 }
 for (const source of ["/apply-patch", "/apply-patch/", "/apply-patch.html", "/apply-patch/index.html"]) {
   assertIncludes(redirects, `${source} /apply-rom-patches 301`, `${source} renamed Apply Patches redirect`);
@@ -557,8 +554,8 @@ for (const [legacy, canonical] of [
     const destination = `/${canonical}${suffix === ".md" ? ".md" : ""}`;
     assertIncludes(redirects, `/${legacy}${suffix} ${destination} 301`, `${legacy}${suffix} migration redirect`);
     assertIncludes(
-      swsConfig,
-      `source = "/${legacy}${suffix}"\ndestination = "${destination}"\nkind = 301`,
+      nginxRedirects,
+      `  /${legacy}${suffix} ${destination};`,
       `${legacy}${suffix} Docker migration redirect`,
     );
   }

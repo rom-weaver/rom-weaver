@@ -136,7 +136,9 @@ const usePlayerStateActions = ({
       // The server dialog reports its own outcome, and the visitor can close it without saving.
       if (savesToServer()) return download(data, stateName);
       void exportSaveBytes(data, stateName)
-        .then(() => showToast(localizer.message("ui.player.stateDownloaded", { fileName: stateName })))
+        .then((saved) => {
+          if (saved) showToast(localizer.message("ui.player.stateDownloaded", { fileName: stateName }));
+        })
         .catch(onFailed);
     },
     [baseName, download, localizer, onFailed, showToast],

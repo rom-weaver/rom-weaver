@@ -495,12 +495,14 @@ else
 fi
 
 # One WebDAV location; $1 is the URL prefix, $2 its folder, and the other lines are added to it.
+# A read-only one takes the upload limit too, or nginx answers a large refused save with 413, not 405.
 storage_location() {
   printf '%s\n' \
     "location $1 {" \
     "  alias $2;" \
     '  brotli_static off;' \
     '  gzip off;' \
+    '  client_max_body_size 128m;' \
     '  dav_ext_methods PROPFIND OPTIONS;'
   if [ -s "$runtime_dir/htpasswd" ]; then
     printf '%s\n' \
@@ -529,8 +531,7 @@ storage_location() {
     if [ -n "$saves_writable" ]; then
       storage_location /storage/saves/ "$data_dir/saves/" \
         'dav_methods PUT;' \
-        'dav_access user:rw group:rw all:r;' \
-        'client_max_body_size 128m;'
+        'dav_access user:rw group:rw all:r;'
     fi
   fi
 } >"$runtime_dir/site.conf"

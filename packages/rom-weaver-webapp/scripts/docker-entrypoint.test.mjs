@@ -321,19 +321,6 @@ test("saves are refused when nothing keeps them past the container", () => {
   assert.match(forced.stderr, /Saves are lost when the container is recreated/);
 });
 
-test("storage responses download instead of running on the app's origin", () => {
-  const template = fs.readFileSync(path.join(templateDir, "rom-weaver.conf.template"), "utf8");
-  for (const [header, value] of [
-    ["X-Content-Type-Options", "nosniff"],
-    ["Content-Security-Policy", `"sandbox; default-src 'none'"`],
-    ["Content-Disposition", "attachment"],
-  ]) {
-    const variable = new RegExp(`add_header ${header} (\\$\\w+) always;`).exec(template)?.[1];
-    assert.ok(variable, header);
-    assert.ok(template.includes(`map $uri ${variable} {\n    default "";\n    "~^/storage/" ${value};`), header);
-  }
-});
-
 test("a password protects both storage locations and never leaves the server", () => {
   const result = runEntrypoint({ ROM_WEAVER_STORAGE_PASSWORD: "hunter2" }, { mounts: ["saves"] });
   assert.equal(result.status, 0, result.stderr);

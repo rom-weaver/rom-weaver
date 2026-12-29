@@ -645,10 +645,13 @@ async function checkStorage(origin, romsOnlyOrigin) {
   assert.match(await listing.text(), /page\.html/);
   const page = await request(`${origin}/`);
   await page.body?.cancel();
-  for (const header of ["content-security-policy", "content-disposition"])
+  for (const header of ["x-content-type-options", "content-security-policy", "content-disposition"])
     assert.equal(page.headers.get(header), null, `the app must not be sent with ${header}`);
-  const refused = await request(`${romsOnlyOrigin}/storage/saves/lost.srm`, { method: "PUT", body: "save" });
-  assert.equal(refused.status, 405, "a save that would not outlive the container is refused");
+  // Past nginx's default 1 MiB body limit, which would answer 413 ahead of the refusal.
+  for (const body of ["save", new Uint8Array(2 * 1024 * 1024)]) {
+    const refused = await request(`${romsOnlyOrigin}/storage/saves/lost.srm`, { method: "PUT", body });
+    assert.equal(refused.status, 405, "a save that would not outlive the container is refused");
+  }
   console.log("PASS built-in storage saves, lists, and never runs an uploaded file");
 }
 

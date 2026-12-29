@@ -69,8 +69,8 @@ const usePlaylistSaves = ({
     if (!plan) return;
     void runAction("download", async () => {
       const playlist = new Blob([plan.text], { type: "audio/x-mpegurl" });
-      await triggerBrowserDownload(playlist, plan.file_name, { interactive: true });
-      setDone(localizer.message("ui.playlist.doneDownloaded", { fileName: plan.file_name }));
+      const saved = await triggerBrowserDownload(playlist, plan.file_name, { interactive: true });
+      if (saved) setDone(localizer.message("ui.playlist.doneDownloaded", { fileName: plan.file_name }));
     });
   };
 

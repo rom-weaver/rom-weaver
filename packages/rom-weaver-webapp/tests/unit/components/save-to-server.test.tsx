@@ -13,7 +13,7 @@ import { RomWeaverSettingsProvider } from "../../../src/public/react/settings-co
 import type { PublicOutput } from "../../../src/types/workflow-runtime-types.ts";
 import { useSaveDownload } from "../../../src/webapp/use-save-download.ts";
 
-const triggerBrowserDownload = vi.hoisted(() => vi.fn(async () => undefined));
+const triggerBrowserDownload = vi.hoisted(() => vi.fn(async () => true));
 vi.mock("../../../src/platform/browser/browser-download.ts", () => ({ triggerBrowserDownload }));
 
 const ROOT = "https://host.example/dav/";

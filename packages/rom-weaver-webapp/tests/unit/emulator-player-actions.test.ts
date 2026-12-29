@@ -41,6 +41,26 @@ describe("downloadTaken", () => {
     expect(showToast).toHaveBeenCalledTimes(1);
   });
 
+  it("does not say Downloaded when the visitor dismisses the iOS share sheet", async () => {
+    const actual = await vi.importActual<typeof import("../../src/lib/remote/save-export.ts")>(
+      "../../src/lib/remote/save-export.ts",
+    );
+    exports.saveExportedFile.mockImplementation(actual.saveExportedFile);
+    const share = vi.fn().mockRejectedValue(new DOMException("cancelled", "AbortError"));
+    vi.stubGlobal("navigator", {
+      platform: "iPhone",
+      standalone: true,
+      userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148",
+      share,
+    });
+    const { result, showToast } = renderActions();
+    await act(async () => result.current.downloadTaken(new Uint8Array([1])));
+    await vi.waitFor(() => expect(share).toHaveBeenCalledTimes(1));
+    await act(async () => undefined);
+    expect(showToast).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
   it("leaves the outcome to the server dialog, which the visitor can close without saving", async () => {
     exports.savesToServer.mockReturnValue(true);
     exports.saveExportedFile.mockResolvedValue(false);

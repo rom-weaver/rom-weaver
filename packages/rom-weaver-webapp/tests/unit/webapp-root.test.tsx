@@ -1007,6 +1007,26 @@ describe("page-level drag and drop", () => {
     );
   });
 
+  it.each([
+    { next: "another weave", drop: () => dropWeave() },
+    {
+      next: "the save on its own",
+      drop: (container: HTMLElement) =>
+        fireEvent.change(container.querySelector("#emulator-test-file-input") as HTMLInputElement, {
+          target: { files: [new File(["save"], "release.srm")] },
+        }),
+    },
+  ])("clears the skipped save notice after $next", async ({ drop }) => {
+    const { container } = await renderRoot({ currentView: "test" });
+    await waitFor(() => expect(container.querySelector("#panel-test h1")).toBeTruthy(), { timeout: 5000 });
+    dropWeave([new File(["save"], "release.srm")]);
+    await waitFor(() => expect(container.querySelector("#emulator-test-weave-saves")).toBeTruthy());
+
+    drop(container);
+
+    await waitFor(() => expect(container.querySelector("#emulator-test-weave-saves")).toBeNull());
+  });
+
   it("drops a requested weave play once the visitor leaves Apply", async () => {
     const { called, container, rerenderOnView } = await renderRoot({ currentView: "test" });
     await preloadWorkflowRoute("patcher");

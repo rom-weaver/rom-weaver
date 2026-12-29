@@ -1192,20 +1192,22 @@ function WebappRoot({
   const [skippedSaves, setSkippedSaves] = useState<string[]>([]);
   const clearSkippedSaves = useCallback(() => setSkippedSaves([]), []);
   // A weave is played by Apply, which builds it and then opens the Emulator.
-  const playWeave = useCallback(
+  const startWeavePlay = useCallback(
     (files: File[]) => {
       // Called while the visitor's tap still counts, so WebKit lets the game start with sound.
       prepareEmulatorAudioContext();
-      const saves = files.filter((file) => isSaveFileName(file.name));
-      if (saves.length) setSkippedSaves(saves.map((file) => file.name));
-      void deliverDrop(
-        "patcher",
-        files.filter((file) => !saves.includes(file)),
-        undefined,
-        true,
-      );
+      void deliverDrop("patcher", files, undefined, true);
     },
     [deliverDrop],
+  );
+  /** Plays a weave the visitor just brought, and names the saves left out of it. */
+  const playWeave = useCallback(
+    (files: File[]) => {
+      const saves = files.filter((file) => isSaveFileName(file.name));
+      setSkippedSaves(saves.map((file) => file.name));
+      startWeavePlay(files.filter((file) => !saves.includes(file)));
+    },
+    [startWeavePlay],
   );
   // Takes files to the page the visitor chose for them.
   const openChosenFiles = useCallback(
@@ -1702,7 +1704,7 @@ function WebappRoot({
                         onSelectView={() => handleSelectTab("test")}
                         onReplaceWeaveToPlay={(files) => {
                           handleStartOverView("patcher");
-                          playWeave(files);
+                          startWeavePlay(files);
                         }}
                         onSettingsChange={actions.onPatcherSettingsChange}
                         pageDrop={pageDropFor("patcher")}
