@@ -791,7 +791,7 @@ impl CliApp {
         if !compression.is_some_and(|plan| plan.format.eq_ignore_ascii_case("wbfs")) {
             return Ok(());
         }
-        rom_weaver_containers::wbfs_check_continuation_parts(output, &[], force)?;
+        rom_weaver_containers::wbfs_check_existing_outputs(output, force)?;
         Ok(())
     }
 

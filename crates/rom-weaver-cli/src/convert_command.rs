@@ -353,11 +353,7 @@ impl CliApp {
         if let Some(compress) = compress
             && compress.resolved_format.eq_ignore_ascii_case("wbfs")
         {
-            rom_weaver_containers::wbfs_check_continuation_parts(
-                &run.args.output,
-                &[],
-                run.args.force,
-            )?;
+            rom_weaver_containers::wbfs_check_existing_outputs(&run.args.output, run.args.force)?;
         }
         self.check_convert_selection(handler, run)?;
         if !run.target.is_archive() {
@@ -405,11 +401,6 @@ impl CliApp {
             estimated,
             rom_weaver_containers::wbfs_split_size(),
         );
-        rom_weaver_containers::wbfs_check_continuation_parts(
-            &run.args.output,
-            &plan.writes,
-            run.args.force,
-        )?;
         Ok(())
     }
 

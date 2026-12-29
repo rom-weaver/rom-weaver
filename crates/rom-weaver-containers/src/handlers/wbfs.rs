@@ -310,27 +310,15 @@ fn ensure_wbfs_part_available(path: &Path, overwrite: bool) -> Result<()> {
     ensure_output_available(path, overwrite)
 }
 
-/// Runs the continuation-part refusals of a real create over the parts already on disk, for a
-/// dry run. `planned_parts` is empty when the output size is not known yet.
-pub fn wbfs_check_continuation_parts(
-    first_part: &Path,
-    planned_parts: &[PathBuf],
-    overwrite: bool,
-) -> Result<()> {
-    let existing_parts = wbfs_existing_continuation_parts(first_part)?;
-    for part in &existing_parts {
-        ensure_wbfs_part_available(part, overwrite)?;
+/// Runs a real create's refusals over the output names already on disk, for a dry run that
+/// does not know the output size. Whether the new set replaces an existing part depends on
+/// that size, so the undeclared-part refusal is left to the run.
+pub fn wbfs_check_existing_outputs(first_part: &Path, overwrite: bool) -> Result<()> {
+    ensure_wbfs_part_available(first_part, overwrite)?;
+    for part in wbfs_existing_continuation_parts(first_part)? {
+        ensure_wbfs_part_available(&part, overwrite)?;
     }
-    if !overwrite {
-        return Ok(());
-    }
-    let declared_parts = wbfs_declared_continuation_parts(first_part);
-    wbfs_ensure_existing_parts_accounted(
-        first_part,
-        planned_parts,
-        &existing_parts,
-        &declared_parts,
-    )
+    Ok(())
 }
 
 pub fn wbfs_ensure_existing_parts_accounted(

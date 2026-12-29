@@ -276,7 +276,7 @@ fn xiso_compress_refuses_what_it_cannot_rebuild_and_writes_nothing() {
 }
 
 #[test]
-fn compress_takes_a_level_under_a_format_alias() {
+fn compress_accepts_a_level_under_a_format_alias() {
     let temp = setup_temp_dir();
     let input = temp.child("payload.bin");
     fs::write(input.path(), vec![0x42_u8; 4096]).expect("payload");

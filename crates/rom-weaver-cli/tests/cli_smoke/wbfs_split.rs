@@ -1587,7 +1587,8 @@ fn convert_archive_to_wbfs_dry_run_rejects_codec_and_existing_continuation_part(
         b"keep existing part"
     );
 
-    let forced_report = parse_single_json_line(&command_stdout(
+    // The output size is unknown here, so only the run can tell whether it replaces the part.
+    command_stdout(
         &[
             "convert",
             path_str(zip.path()),
@@ -1597,14 +1598,7 @@ fn convert_archive_to_wbfs_dry_run_rejects_codec_and_existing_continuation_part(
             "--dry-run",
             "--json",
         ],
-        1,
-    ));
-    assert!(
-        forced_report["label"]
-            .as_str()
-            .expect("label")
-            .contains("not declared by the replaced WBFS header"),
-        "{forced_report}"
+        0,
     );
 
     #[cfg(unix)]

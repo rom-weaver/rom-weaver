@@ -202,7 +202,7 @@ impl CliApp {
         for part in rom_weaver_containers::wbfs_existing_continuation_parts(planned_output_path)? {
             Self::ensure_patch_output_preserves_sources(&part, sources, format)?;
         }
-        rom_weaver_containers::wbfs_check_continuation_parts(planned_output_path, &[], force)?;
+        rom_weaver_containers::wbfs_check_existing_outputs(planned_output_path, force)?;
         Ok(())
     }
 

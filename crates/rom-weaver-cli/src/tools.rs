@@ -72,9 +72,14 @@ impl CliApp {
             return Self::copy_to_new_output_file(source, destination);
         }
         trace!(output = %destination.display(), "replacing existing tool output");
+        Self::stage_tool_replacement(source, destination)?.commit()
+    }
+
+    /// Copies `source` beside the existing `destination`, ready to replace it.
+    fn stage_tool_replacement(source: &Path, destination: &Path) -> Result<StagedOutput> {
         let staged = StagedOutput::new(destination)?;
         rom_weaver_core::copy_file_naming_paths(source, staged.path())?;
-        staged.commit()
+        Ok(staged)
     }
 
     pub(super) fn run_tools(&self, command: ToolsCommands) -> AppRunOutcome {
@@ -691,8 +696,8 @@ impl CliApp {
         Ok(())
     }
 
-    /// Publishes every part or leaves the old set: a forced run stages all parts
-    /// before it replaces any, and an unforced run removes what it published.
+    /// Publishes split parts. New names are written and existing parts staged before any part
+    /// is replaced, and a failure removes the new ones.
     fn publish_staged_parts(
         staged_parts: &[PathBuf],
         outputs: &[PathBuf],
@@ -704,25 +709,23 @@ impl CliApp {
             .zip(outputs)
             .skip(1)
             .chain(staged_parts.iter().zip(outputs).take(1));
-        if force {
-            let replacements = parts
-                .map(|(source, destination)| {
-                    rom_weaver_core::ensure_output_not_dangling(destination, force)?;
-                    let staged = StagedOutput::new(destination)?;
-                    rom_weaver_core::copy_file_naming_paths(source, staged.path())?;
-                    Ok(staged)
-                })
-                .collect::<Result<Vec<_>>>()?;
-            return replacements.into_iter().try_for_each(StagedOutput::commit);
-        }
-        let mut published = Vec::new();
-        for (source, destination) in parts {
-            if let Err(error) = Self::publish_tool_output(source, destination, force) {
-                Self::remove_published_files(&published);
-                return Err(error);
+        let mut created = Vec::new();
+        let published = (|| {
+            let mut replacements = Vec::new();
+            for (source, destination) in parts {
+                rom_weaver_core::ensure_output_not_dangling(destination, force)?;
+                if force && fs::symlink_metadata(destination).is_ok() {
+                    replacements.push(Self::stage_tool_replacement(source, destination)?);
+                } else {
+                    Self::copy_to_new_output_file(source, destination)?;
+                    created.push(destination.clone());
+                }
             }
-            published.push(destination.clone());
+            replacements.into_iter().try_for_each(StagedOutput::commit)
+        })();
+        if published.is_err() {
+            Self::remove_published_files(&created);
         }
-        Ok(())
+        published
     }
 }

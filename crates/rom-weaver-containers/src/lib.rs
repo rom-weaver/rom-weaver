@@ -271,7 +271,7 @@ pub(crate) use nfs::NfsContainerHandler;
 mod wbfs;
 pub(crate) use wbfs::WbfsContainerHandler;
 pub use wbfs::{
-    WBFS_FAT32_SPLIT_SIZE, is_split_disc_collision, wbfs_check_continuation_parts,
+    WBFS_FAT32_SPLIT_SIZE, is_split_disc_collision, wbfs_check_existing_outputs,
     wbfs_declared_continuation_parts, wbfs_ensure_existing_parts_accounted,
     wbfs_existing_continuation_parts, wbfs_planned_part_paths, wbfs_split_part_path,
     wbfs_split_size,
