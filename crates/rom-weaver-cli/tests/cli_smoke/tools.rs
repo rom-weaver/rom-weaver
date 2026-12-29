@@ -1399,7 +1399,7 @@ fn ppf_undo_flag_is_rejected_outside_ppf_create() {
         "--solid-game",
         "g",
     ]);
-    let failed = run_single_json_event(&solid, 1);
+    let failed = run_single_json_event(&solid, 2);
     assert!(
         failed["label"]
             .as_str()
@@ -1410,7 +1410,7 @@ fn ppf_undo_flag_is_rejected_outside_ppf_create() {
 
     let mut plan = base.to_vec();
     plan.push("--plan");
-    let failed = run_single_json_event(&plan, 1);
+    let failed = run_single_json_event(&plan, 2);
     assert!(
         failed["label"]
             .as_str()

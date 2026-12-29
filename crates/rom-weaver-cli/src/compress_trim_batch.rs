@@ -186,15 +186,16 @@ impl CliApp {
                 || plan.handler.descriptor().matches_name("7z"))
                 || entry_names.len() != input.len())
         {
+            let report = OperationReport::failed(
+                OperationFamily::Container,
+                Some(plan.resolved_format.clone()),
+                "validate",
+                "--entry-name requires ZIP or 7z format and one name per input",
+                probe_threads,
+            );
             return self.finish(
                 "compress",
-                OperationReport::failed(
-                    OperationFamily::Container,
-                    Some(plan.resolved_format.clone()),
-                    "validate",
-                    "--entry-name requires ZIP or 7z format and one name per input",
-                    probe_threads,
-                ),
+                report.with_error_code(rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS),
             );
         }
         plan.archive_names = (!entry_names.is_empty()).then_some(entry_names);
@@ -305,6 +306,7 @@ impl CliApp {
                     ),
                     probe_threads,
                 )
+                .with_error_code(rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS)
             })
         })
     }

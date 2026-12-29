@@ -391,12 +391,7 @@ impl CliApp {
             context,
             requested_format,
             format_warning,
-        } = match self.prepare_patch_create(
-            &args,
-            solid_options.is_some(),
-            base_context,
-            &probe_threads,
-        ) {
+        } = match self.prepare_patch_create(&args, base_context, &probe_threads) {
             Ok(setup) => setup,
             Err(report) => return *report,
         };
@@ -701,7 +696,6 @@ impl CliApp {
     fn prepare_patch_create(
         &self,
         args: &PatchCreateCommand,
-        has_solid_options: bool,
         base_context: OperationContext,
         probe_threads: &Option<ThreadExecution>,
     ) -> std::result::Result<PatchCreateSetup, Box<OperationReport>> {
@@ -753,30 +747,10 @@ impl CliApp {
             })?;
         let requested_format = resolution.format;
         let format_warning = resolution.warning;
-        if has_solid_options && !requested_format.eq_ignore_ascii_case("solid") {
-            return Err(fail(
-                Some(requested_format),
-                "validate",
-                "SOLID metadata options require --format solid or a .solid output".to_string(),
-            ));
-        }
-        if xdelta_secondary_mode != XdeltaSecondaryMode::None
-            && !requested_format.eq_ignore_ascii_case("xdelta")
-        {
-            return Err(fail(
-                Some(requested_format),
-                "validate",
-                format!(
-                    "--xdelta-secondary {} requires --format xdelta or a .xdelta output",
-                    args.xdelta_secondary
-                ),
-            ));
-        }
-        if args.ppf_undo && !requested_format.eq_ignore_ascii_case("ppf") {
-            return Err(fail(
-                Some(requested_format),
-                "validate",
-                "--ppf-undo requires --format ppf or a .ppf output".to_string(),
+        if let Some(message) = options_for_other_format(args, &requested_format) {
+            let report = fail(Some(requested_format), "validate", message);
+            return Err(Box::new(
+                report.with_error_code(rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS),
             ));
         }
         if let Some(warning) = format_warning.as_deref() {
@@ -1044,7 +1018,7 @@ impl CliApp {
         #[cfg(not(target_arch = "wasm32"))]
         if !args.patches.is_empty() {
             if let Some(message) = patch_source_conflict(args) {
-                return Err(fail("validate", message.to_string()));
+                return Err(fail_usage(message));
             }
             return self.apply_patch_create_patches(args, context, format);
         }
@@ -1109,13 +1083,14 @@ pub(super) fn plan_modified_path(
     probe_threads: Option<ThreadExecution>,
 ) -> std::result::Result<&Path, Box<OperationReport>> {
     let refuse = |format: Option<String>, message: &str| {
-        Box::new(OperationReport::failed(
+        let report = OperationReport::failed(
             OperationFamily::Patch,
             format,
             "validate",
             message.to_string(),
             probe_threads.clone(),
-        ))
+        );
+        Box::new(report.with_error_code(rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS))
     };
     if solid_create_options(args).is_some() {
         return Err(refuse(
@@ -1129,10 +1104,29 @@ pub(super) fn plan_modified_path(
             "--ppf-undo cannot be combined with --plan",
         ));
     }
-    args.modified.as_deref().ok_or_else(|| {
-        let report = refuse(None, "patch create --plan requires --modified");
-        Box::new(report.with_error_code(rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS))
-    })
+    args.modified
+        .as_deref()
+        .ok_or_else(|| refuse(None, "patch create --plan requires --modified"))
+}
+
+/// Why a format-specific option cannot apply to a patch written as `format`, if one cannot.
+pub(super) fn options_for_other_format(args: &PatchCreateCommand, format: &str) -> Option<String> {
+    let compresses_xdelta = args
+        .xdelta_secondary
+        .parse::<XdeltaSecondaryMode>()
+        .is_ok_and(|mode| mode != XdeltaSecondaryMode::None);
+    if solid_create_options(args).is_some() && !format.eq_ignore_ascii_case("solid") {
+        Some("SOLID metadata options require --format solid or a .solid output".to_string())
+    } else if compresses_xdelta && !format.eq_ignore_ascii_case("xdelta") {
+        Some(format!(
+            "--xdelta-secondary {} requires --format xdelta or a .xdelta output",
+            args.xdelta_secondary
+        ))
+    } else if args.ppf_undo && !format.eq_ignore_ascii_case("ppf") {
+        Some("--ppf-undo requires --format ppf or a .ppf output".to_string())
+    } else {
+        None
+    }
 }
 
 /// The refusal for a run with nothing to supply the changed ROM.

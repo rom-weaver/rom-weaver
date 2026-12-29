@@ -598,9 +598,6 @@ impl CliApp {
     /// The refusals that apply only to a run that writes a patch, not to `--plan`.
     fn plan_patch_create_write_refusal(&self, args: &PatchCreateCommand) -> Option<AppRunOutcome> {
         let command = "patch-create";
-        if let Some(message) = patch_create::patch_source_conflict(args) {
-            return Some(self.plan_failed(command, OperationFamily::Patch, message));
-        }
         if let Err(error) = patch_create::refuse_cheat_with_other_source(args) {
             return Some(self.finish(
                 command,
@@ -645,6 +642,16 @@ impl CliApp {
         None
     }
 
+    /// Refuses a format-specific option that the output format cannot take.
+    fn plan_patch_create_format_refusal(&self, args: &PatchCreateCommand) -> Option<AppRunOutcome> {
+        // An unresolvable format is not validated by a dry run.
+        let resolution = self
+            .resolve_patch_create_format(args.format.as_deref(), args.output.as_ref()?)
+            .ok()?;
+        let message = patch_create::options_for_other_format(args, &resolution.format)?;
+        Some(self.plan_usage_failed("patch-create", OperationFamily::Patch, &message))
+    }
+
     fn plan_patch_create_dry_run(&self, args: &PatchCreateCommand) -> AppRunOutcome {
         let command = "patch-create";
         if args.plan
@@ -652,10 +659,21 @@ impl CliApp {
         {
             return self.finish(command, *report);
         }
+        if !args.plan
+            && let Some(outcome) = self.plan_patch_create_format_refusal(args)
+        {
+            return outcome;
+        }
         if let Some(outcome) =
             self.plan_readable_file(command, OperationFamily::Patch, &args.original)
         {
             return outcome;
+        }
+        // Ahead of the other inputs, as the real run refuses this before reading them.
+        if !args.plan
+            && let Some(message) = patch_create::patch_source_conflict(args)
+        {
+            return self.plan_usage_failed(command, OperationFamily::Patch, message);
         }
         if let Some(modified) = &args.modified
             && let Some(outcome) =

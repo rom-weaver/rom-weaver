@@ -3769,7 +3769,7 @@ fn chd_parent_flag_requires_chd_input_and_output() {
             path_str(&parent),
             "--jsonl",
         ],
-        1,
+        2,
     );
     let json = parse_json_lines(&zip_output).pop().expect("terminal event");
     assert_eq!(json["status"], "failed");

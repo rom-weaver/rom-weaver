@@ -2035,7 +2035,8 @@ fn compress_named_inputs_reject_invalid_names_and_formats() {
     let source = temp.child("source.bin");
     source.write_str("payload").expect("fixture");
     for format in ["zip", "7z"] {
-        for names in [vec!["../escape.bin"], vec!["one.bin", "two.bin"]] {
+        // A name count that differs from the input count is a command-line mistake.
+        for (names, exit_code) in [(vec!["../escape.bin"], 1), (vec!["one.bin", "two.bin"], 2)] {
             let archive = temp.child(format!("invalid.{format}"));
             let mut args = vec![
                 "compress",
@@ -2050,7 +2051,7 @@ fn compress_named_inputs_reject_invalid_names_and_formats() {
             for name in names {
                 args.extend(["--entry-name", name]);
             }
-            isolated_json_event(&temp, &args, 1);
+            isolated_json_event(&temp, &args, exit_code);
             assert!(!archive.path().exists());
         }
     }
@@ -2069,7 +2070,7 @@ fn compress_named_inputs_reject_invalid_names_and_formats() {
             "-o",
             archive.path().to_str().expect("archive path"),
         ],
-        1,
+        2,
     );
     assert!(
         terminal["label"]
