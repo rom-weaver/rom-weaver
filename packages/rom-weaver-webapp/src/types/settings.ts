@@ -90,7 +90,7 @@ type OutputSettings = {
   /** ROM copier-header handling on the patched output: auto (re-add emulator-required
    * headers, drop junk copier headers), keep, or strip (headerless output). */
   header?: "auto" | "keep" | "strip";
-  /** Save a disc's BIN as one file per track (`true`) or one file (`false`); unset keeps the input's layout. */
+  /** Save a disc's BIN as one file per track (`true`) or one file (`false`). Unset keeps the input layout. */
   splitBin?: boolean;
   weavePackage?: WeavePackage;
   bundlePackage?: WeavePackage;

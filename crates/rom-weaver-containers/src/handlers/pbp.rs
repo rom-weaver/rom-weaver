@@ -824,8 +824,8 @@ impl PbpContainerHandler {
             .collect()
     }
 
-    /// Extract each planned disc as one BIN into a temporary folder, then split it by track
-    /// with the CUE sheet writer.
+    /// Extract each planned disc as one BIN into a temporary folder. Then split it by track with
+    /// the CUE sheet writer.
     fn extract_split(
         &self,
         request: &ContainerExtractRequest,
@@ -962,6 +962,34 @@ impl PbpContainerHandler {
     }
 }
 
+/// Whether `request` writes the CUE of `output`, and which of its BINs.
+fn select_disc_files(
+    request: &ContainerExtractRequest,
+    selections: &mut SelectionMatcher,
+    output: &PbpDiscOutput,
+) -> (bool, Vec<String>) {
+    let selection_requested = !request.selections.is_empty();
+    let cue_selected = selections.matches(&output.cue_name);
+    let write_cue = (!selection_requested || cue_selected)
+        && request.kind_filter.matches_payload_name(&output.cue_name);
+    let mut bin_names = Vec::new();
+    for name in &output.bin_names {
+        let selected = selections.matches(name);
+        if (!selection_requested || selected) && request.kind_filter.matches_payload_name(name) {
+            bin_names.push(name.clone());
+        }
+    }
+    if selection_requested && cue_selected && bin_names.is_empty() {
+        bin_names = output
+            .bin_names
+            .iter()
+            .filter(|name| request.kind_filter.matches_payload_name(name))
+            .cloned()
+            .collect();
+    }
+    (write_cue, bin_names)
+}
+
 /// The discs `request` writes, each with whether its CUE and its BIN are written. A selected
 /// CUE brings its BIN along.
 fn plan_disc_extract(
@@ -972,25 +1000,7 @@ fn plan_disc_extract(
     let mut selections = SelectionMatcher::new(&request.selections);
     let mut extract_plan = Vec::new();
     for (disc_index, output) in outputs.iter().enumerate() {
-        let cue_selected = selections.matches(&output.cue_name);
-        let write_cue = (!selection_requested || cue_selected)
-            && request.kind_filter.matches_payload_name(&output.cue_name);
-        let mut bin_names = Vec::new();
-        for name in &output.bin_names {
-            let selected = selections.matches(name);
-            if (!selection_requested || selected) && request.kind_filter.matches_payload_name(name)
-            {
-                bin_names.push(name.clone());
-            }
-        }
-        if selection_requested && cue_selected && bin_names.is_empty() {
-            bin_names = output
-                .bin_names
-                .iter()
-                .filter(|name| request.kind_filter.matches_payload_name(name))
-                .cloned()
-                .collect();
-        }
+        let (write_cue, bin_names) = select_disc_files(request, &mut selections, output);
         if write_cue || !bin_names.is_empty() {
             extract_plan.push(PbpDiscPlan {
                 disc_index,

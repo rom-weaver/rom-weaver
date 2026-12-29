@@ -160,7 +160,7 @@ For a CD, this matches Extract in the browser with **Split BIN by track** off. T
 rom-weaver extract --input disc.chd --split-bin --output disc-tracks
 ```
 
-This writes `disc.cue`, `disc (Track 1).bin`, `disc (Track 2).bin`, and so on. On a DVD or GD-ROM CHD, `--split-bin` makes extraction fail.
+This writes `disc.cue`, `disc (Track 1).bin`, `disc (Track 2).bin`, and so on. `--split-bin` works only on CD CHDs; see the [CLI reference](../reference/cli.md#reaching-inside-archives).
 
 Keep the CUE or GDI sheet in the same folder as its BIN files, and open the sheet in your emulator.
 
@@ -182,7 +182,7 @@ rom-weaver extract --input disc.cue --split-bin --output tracks
 
 The files take the sheet's name, and your source files stay as they are. A `.gdi` input gives a CUE when merged and stays a GDI when split. Some Dreamcast emulators may only load a GDI with one file per track.
 
-A CUE that keeps several tracks in one BIN needs `INDEX 00` lines to mark the gaps before audio tracks. Without them, each gap stays at the end of the track before it, so the split files may not match Redump checksums.
+A CUE with several tracks in one BIN needs `INDEX 00` lines for audio-track gaps. Without them, each gap stays at the end of the previous track. The split files may then not match Redump checksums.
 
 ### Extract a PlayStation PBP
 
@@ -192,7 +192,7 @@ A PS1 `.pbp` extracts to a CUE and one BIN:
 rom-weaver extract --input game.pbp --output game-disc
 ```
 
-Add `--split-bin` to get one BIN per track, named `game (Track 1).bin` and so on. A PBP with several discs gives one set per disc, named `game.disc01`, `game.disc02`, and so on.
+Add `--split-bin` to get one BIN per track, named `game (Track 1).bin` and so on. A PBP with several discs gives one set per disc: `game.disc01`, `game.disc02`, and so on.
 
 ### Create a PlayStation PBP
 

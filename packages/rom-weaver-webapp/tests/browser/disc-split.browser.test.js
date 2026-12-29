@@ -140,7 +140,7 @@ test("Compress lists the files a ZIP of the disc holds", async () => {
 });
 
 test("Convert merges a PBP's tracks into one BIN, or writes one per track with the switch on", async () => {
-  // Track 2 is audio with its INDEX 00 at sector 50, 150 sectors before INDEX 01.
+  // Track 2 is audio. Its INDEX 00 is at sector 50, 150 sectors before INDEX 01.
   const disc = { audioStartSector: 200, discId: "SLUS00001", iso: buildPbpDiscBytes(320, 3) };
   const root = mount(createElement(ConvertForm));
   try {
@@ -225,7 +225,7 @@ test("A BIN without its CUE is offered as .bin/.cue, which waits for the CUE", a
   }
 });
 
-// Track names that share nothing with the sheet's, so a name taken from the wrong file shows.
+// Track names share nothing with the sheet's, so a name from the wrong file shows.
 const twoBinDisc = () => [
   new File(
     [
@@ -285,7 +285,7 @@ for (const [label, files, split] of [
       await expect.poll(() => listed().length).toBeGreaterThan(1);
       const rows = listed();
       expect(rows.map(([, size]) => size).join("")).toBe("");
-      // A one-BIN set keeps its file card; a set of several files has a disc card named after its sheet.
+      // A one-BIN set keeps its file card. A set of several files has a disc card named after its sheet.
       const cardName = document.querySelector("#app .card-name")?.textContent ?? "";
       expect(cardName.startsWith(files().length > 2 ? "disc" : "track01")).toBe(true);
       run().click();

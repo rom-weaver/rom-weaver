@@ -15,6 +15,7 @@ import { useBusyDropNotice } from "../../public/react/use-busy-drop-notice.tsx";
 import { EXTRACT_FORMAT_GUIDES, localizeGuides, WORKFLOW_GUIDES } from "../../public/react/workflow-guides.ts";
 import type { PageFileDrop } from "../../public/react/public-types.ts";
 import { useStagedFiles } from "../../public/react/staged-files.ts";
+import { getBaseFileName } from "../../lib/input/path-utils.ts";
 import { canTestOriginal, testOriginal } from "../../public/react/test-original.ts";
 import type { PublicOutput } from "../../types/workflow-runtime-types.ts";
 import { setWorkbenchActivity } from "../../lib/activity-store.ts";
@@ -40,6 +41,25 @@ type ExtractFormProps = {
 };
 
 const EXTRACT_ACTIVITY_KEY = "extract";
+
+/**
+ * The files to open for `added`. When it holds a track that the waiting sheet names, it joins the sheet and its
+ * earlier tracks, replacing those with the same name.
+ */
+const joinWaitingSheet = (request: {
+  added: File[];
+  companions: File[];
+  discs: ReturnType<typeof useExtractSession>["discs"];
+  source: File | null;
+}): File[] => {
+  const { added, companions, discs, source } = request;
+  if (!source || added.some(isDiscSheet) || !discs.some((disc) => disc.missing.length)) return added;
+  const trackName = (name: string) => getBaseFileName(name).toLowerCase();
+  const referenced = new Set(discs.flatMap((disc) => disc.referenced.map(trackName)));
+  if (!added.some((file) => referenced.has(trackName(file.name)))) return added;
+  const addedNames = new Set(added.map((file) => trackName(file.name)));
+  return [source, ...companions.filter((file) => !addedNames.has(trackName(file.name))), ...added];
+};
 
 // The browser-storage path is the id because two archive entries can share one relative path.
 const toSelectionItem = (output: PublicOutput): SelectionItem => {
@@ -133,6 +153,66 @@ const ExtractedFiles = ({
   );
 };
 
+const FileTotals = ({ outputs }: { outputs: PublicOutput[] }) => {
+  const localizer = useUiLocalizer();
+  const totalBytes = outputs.reduce((sum, output) => sum + output.size, 0);
+  return (
+    <>
+      <span className="rb mono">{localizer.messageCount("ui.extract.fileCount", outputs.length)}</span>
+      <span className="rb mono">{formatByteSize(totalBytes)}</span>
+    </>
+  );
+};
+
+/** Offered when a run left no files, unless the disc still misses a track. */
+const RetryExtraction = ({
+  onRetry,
+  session,
+}: {
+  onRetry: () => void;
+  session: ReturnType<typeof useExtractSession>;
+}) => {
+  const localizer = useUiLocalizer();
+  const { busy, discs, outputs } = session;
+  if (busy || outputs.length || discs.some((disc) => disc.missing.length)) return null;
+  return (
+    <RunButton icon={<RotateCcw aria-hidden="true" />} onClick={onRetry}>
+      {localizer.message("ui.extract.again")}
+    </RunButton>
+  );
+};
+
+/** The BIN layout switch of the extracted discs, blocked while one misses a track. */
+const SplitBinDrawer = ({
+  origin,
+  session,
+}: {
+  origin: ReturnType<typeof getDiscOrigin>;
+  session: ReturnType<typeof useExtractSession>;
+}) => {
+  const localizer = useUiLocalizer();
+  const { busy, discs, downloadBusy, split } = session;
+  const missing = discs.some((disc) => disc.missing.length);
+  return (
+    <Drawer
+      bodyClassName="optsbody"
+      className="optsblock outopts"
+      integrated
+      label={localizer.message("ui.output.options")}
+      readouts={<SplitBinReadout split={split && !missing} />}
+    >
+      <SplitBinField
+        blocked={missing ? "tracks" : undefined}
+        disabled={busy || downloadBusy}
+        discs={discs}
+        onChange={(next) => void session.setSplit(next)}
+        origin={origin}
+        split={split && !missing}
+      />
+    </Drawer>
+  );
+};
+
 /** Step 2: the running extraction, then its files and what can be done with them. */
 const ExtractFilesStep = ({
   onDownload,
@@ -148,21 +228,11 @@ const ExtractFilesStep = ({
   source: File;
 }) => {
   const localizer = useUiLocalizer();
-  const { busy, discs, downloadBusy, outputs, progress, split } = session;
-  const missing = discs.some((disc) => disc.missing.length);
-  const canRetry = !(busy || outputs.length || missing);
+  const { discs, downloadBusy, outputs, progress } = session;
   const origin = getDiscOrigin(source.name);
-  const totalBytes = outputs.reduce((sum, output) => sum + output.size, 0);
   return (
     <StepSection
-      meta={
-        outputs.length ? (
-          <>
-            <span className="rb mono">{localizer.messageCount("ui.extract.fileCount", outputs.length)}</span>
-            <span className="rb mono">{formatByteSize(totalBytes)}</span>
-          </>
-        ) : undefined
-      }
+      meta={outputs.length ? <FileTotals outputs={outputs} /> : undefined}
       num="2"
       title={localizer.message("ui.file.files")}
       woven={outputs.length > 0}
@@ -175,36 +245,47 @@ const ExtractFilesStep = ({
           onCancel={session.cancelRun}
         />
       ) : null}
-      {hasSplitChoice(discs) ? (
-        <Drawer
-          bodyClassName="optsbody"
-          className="optsblock outopts"
-          integrated
-          label={localizer.message("ui.output.options")}
-          readouts={<SplitBinReadout split={split && !missing} />}
-        >
-          <SplitBinField
-            blocked={missing ? "tracks" : undefined}
-            disabled={busy || downloadBusy}
-            discs={discs}
-            onChange={(next) => void session.setSplit(next)}
-            origin={origin}
-            split={split && !missing}
-          />
-        </Drawer>
-      ) : null}
+      {hasSplitChoice(discs) ? <SplitBinDrawer origin={origin} session={session} /> : null}
       {outputs.length ? (
         <ExtractedFiles onDownload={onDownload} onDownloadZip={onDownloadZip} session={session} source={source} />
       ) : null}
-      {canRetry ? (
-        <RunButton icon={<RotateCcw aria-hidden="true" />} onClick={onRetry}>
-          {localizer.message("ui.extract.again")}
-        </RunButton>
-      ) : null}
+      <RetryExtraction onRetry={onRetry} session={session} />
       <StartOverButton disabled={downloadBusy || !!progress} show={outputs.length > 0 && !progress} />
     </StepSection>
   );
 };
+
+const SkippedFilesNotice = ({
+  file,
+  onDismiss,
+  skipped,
+}: {
+  file: File | null | undefined;
+  onDismiss: () => void;
+  skipped: string[];
+}) => {
+  const localizer = useUiLocalizer();
+  if (!(file && skipped.length)) return null;
+  return (
+    <Notice level="warn" onDismiss={onDismiss}>
+      {skippedNotice(localizer, file, skipped)}
+    </Notice>
+  );
+};
+
+const ExtractDiscCards = ({
+  discs,
+  source,
+}: {
+  discs: ReturnType<typeof useExtractSession>["discs"];
+  source: File;
+}) => (
+  <div className="cards">
+    {discs.map((disc) => (
+      <DiscCard disc={disc} key={`${disc.name}-${disc.sheet.name}`} origin={getDiscOrigin(source.name)} />
+    ))}
+  </div>
+);
 
 const ExtractForm = ({ onUseFilesInConvert, pageDrop }: ExtractFormProps) => {
   const localizer = useUiLocalizer();
@@ -221,10 +302,7 @@ const ExtractForm = ({ onUseFilesInConvert, pageDrop }: ExtractFormProps) => {
 
   const stageFiles = useCallback(
     (added: File[]) => {
-      // Track files added after their sheet join it.
-      const waiting = source && discs.some((disc) => disc.missing.length);
-      const files = waiting && !added.some(isDiscSheet) ? [source, ...companionFiles, ...added] : added;
-      const selection = selectExtractSource(files);
+      const selection = selectExtractSource(joinWaitingSheet({ added, companions: companionFiles, discs, source }));
       if (!selection) return;
       if (downloadBusy) {
         setError(localizer.message("ui.extract.waitForDownload"));
@@ -343,13 +421,7 @@ const ExtractForm = ({ onUseFilesInConvert, pageDrop }: ExtractFormProps) => {
         onFiles={stageFiles}
         title={localizer.message("ui.extract.archive")}
       />
-      {discs.length && source ? (
-        <div className="cards">
-          {discs.map((disc) => (
-            <DiscCard disc={disc} key={`${disc.name}-${disc.sheet.name}`} origin={getDiscOrigin(source.name)} />
-          ))}
-        </div>
-      ) : null}
+      {discs.length && source ? <ExtractDiscCards discs={discs} source={source} /> : null}
       {source ? (
         <ExtractFilesStep
           onDownload={(ids) => void download(ids)}
@@ -363,11 +435,7 @@ const ExtractForm = ({ onUseFilesInConvert, pageDrop }: ExtractFormProps) => {
       )}
       <CiaNotice handoff={cia} />
       {busyDropNotice}
-      {usedFile && skipped.length ? (
-        <Notice level="warn" onDismiss={() => setSkipped([])}>
-          {skippedNotice(localizer, usedFile, skipped)}
-        </Notice>
-      ) : null}
+      <SkippedFilesNotice file={usedFile} onDismiss={() => setSkipped([])} skipped={skipped} />
       {session.warnings.map((warning) => (
         <Notice key={warning} level="warn">
           {warning}

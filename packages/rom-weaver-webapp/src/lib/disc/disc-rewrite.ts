@@ -4,11 +4,16 @@ import { getBaseFileName } from "../input/path-utils.ts";
 import { type Disc, isDiscSheetName, planDiscLayout, readDiscSets, renameDisc } from "./disc-model.ts";
 import { decodeBytes, rewriteSheetReferences } from "./sheet-references.ts";
 
-type RewriteOptions = Pick<CompressionWorkflowOptions, "onProgress" | "signal">;
+/** The layout to write, one BIN or with `split` one per track, and the engine that writes it. */
+type DiscRewrite = Pick<CompressionWorkflowOptions, "onProgress" | "signal"> & {
+  compression: WorkflowRuntime["compression"];
+  split: boolean;
+};
 
 /**
- * The outputs in the chosen layout. `created` are the new ones, which the caller MUST dispose with its own.
- * `warnings` name the discs kept as stored.
+/**
+ * The outputs in the chosen layout. The caller MUST dispose `created` with its own outputs; `warnings` name the discs
+ * kept as stored.
  */
 type DiscLayoutResult = { created: PublicOutput[]; outputs: PublicOutput[]; warnings: string[] };
 
@@ -38,12 +43,8 @@ const readFolderDiscs = async (outputs: PublicOutput[]) => {
 const discsToRewrite = (discs: Disc<File>[], split: boolean): Set<Disc<File>> =>
   new Set(discs.filter((disc) => !disc.missing.length && planDiscLayout(disc, split).changed));
 
-const extractDisc = async (
-  disc: Disc<File>,
-  split: boolean,
-  compression: WorkflowRuntime["compression"],
-  options: RewriteOptions,
-): Promise<DiscExtraction> => {
+const extractDisc = async (disc: Disc<File>, rewrite: DiscRewrite): Promise<DiscExtraction> => {
+  const { compression, split, ...options } = rewrite;
   const extract = compression.extract;
   if (!extract) throw new Error("Extraction is not available in this browser.");
   try {
@@ -72,36 +73,35 @@ const readOutputDiscs = async (outputs: PublicOutput[]): Promise<Disc<File>[]> =
   return perFolder.flatMap(({ discs }, index) => discs.map((disc) => ({ ...disc, folder: folders[index] })));
 };
 
+/** The discs among `outputs` that are not in the chosen layout, one folder at a time. */
+const readDiscsToRewrite = async (outputs: PublicOutput[], split: boolean) => {
+  const pending: { byFile: Map<File, PublicOutput>; disc: Disc<File>; folder: string }[] = [];
+  for (const folder of new Set(outputs.map(folderOf))) {
+    const { discs, byFile } = await readFolderDiscs(outputs.filter((output) => folderOf(output) === folder));
+    for (const disc of discsToRewrite(discs, split)) pending.push({ byFile, disc, folder });
+  }
+  return pending;
+};
+
 /**
- * Rewrite every complete disc among `outputs` to one BIN, or with `split` to one BIN per track.
- * Discs already in that layout, and files that are no disc, stay as they are.
+ * Rewrite every complete disc among `outputs` to the chosen layout. Discs already in that layout, and files that
+ * are no disc, stay as they are.
  */
-const applyDiscLayout = async (
-  outputs: PublicOutput[],
-  split: boolean,
-  compression: WorkflowRuntime["compression"],
-  options: RewriteOptions = {},
-): Promise<DiscLayoutResult> => {
+const applyDiscLayout = async (outputs: PublicOutput[], rewrite: DiscRewrite): Promise<DiscLayoutResult> => {
   const created: PublicOutput[] = [];
-  const replaced = new Set<PublicOutput>();
+  const replaced = new Set<PublicOutput | undefined>();
   const rewritten: PublicOutput[] = [];
   const warnings: string[] = [];
   try {
-    for (const folder of new Set(outputs.map(folderOf))) {
-      const { discs, byFile } = await readFolderDiscs(outputs.filter((output) => folderOf(output) === folder));
-      for (const disc of discsToRewrite(discs, split)) {
-        const { outputs: extracted, warning } = await extractDisc(disc, split, compression, options);
-        if (warning) {
-          warnings.push(warning);
-          continue;
-        }
-        created.push(...extracted);
-        rewritten.push(...extracted.map((output) => ({ ...output, relativePath: `${folder}${output.fileName}` })));
-        for (const file of [disc.sheet, ...disc.files]) {
-          const output = byFile.get(file);
-          if (output) replaced.add(output);
-        }
+    for (const { byFile, disc, folder } of await readDiscsToRewrite(outputs, rewrite.split)) {
+      const { outputs: extracted, warning } = await extractDisc(disc, rewrite);
+      if (warning) {
+        warnings.push(warning);
+        continue;
       }
+      created.push(...extracted);
+      rewritten.push(...extracted.map((output) => ({ ...output, relativePath: `${folder}${output.fileName}` })));
+      for (const file of [disc.sheet, ...disc.files]) replaced.add(byFile.get(file));
     }
   } catch (error) {
     await Promise.all(created.map((output) => output.dispose().catch(() => undefined)));
@@ -115,14 +115,15 @@ const readOutputFiles = (outputs: PublicOutput[]): Promise<File[]> =>
   Promise.all(outputs.map(async (output) => new File([await readOutputFile(output)], outputPath(output))));
 
 /**
- * `files` with their one disc saved under `name`, as `renameDisc` names it. They stay as they are with no disc,
- * with several, or when the disc cannot take the name.
+/**
+ * `files` with their one disc saved under `name`, as `renameDisc` names it. They stay unchanged with no disc, several
+ * discs, or a name the disc cannot take.
  */
 const nameDiscFiles = async (files: File[], name: string): Promise<File[]> => {
   const { discs } = await readDiscSets(files);
   const [disc] = discs;
   if (!disc || discs.length > 1) return files;
-  // A disc in neither layout was kept as stored, so its BINs have no new names to take.
+  // A disc in neither layout stays as stored. Its BINs have no new names.
   const isLaidOut = disc.referenced.length === 1 || disc.referenced.length === disc.tracks.length;
   const renamed = isLaidOut ? renameDisc(disc, name) : undefined;
   if (!renamed) return files;
@@ -143,14 +144,12 @@ const nameDiscFiles = async (files: File[], name: string): Promise<File[]> => {
 };
 
 /**
- * The staged files with every complete disc rewritten to the chosen layout. `warnings` name the discs kept
- * as stored. Callers MUST `dispose` once they are done with `files`.
+ * The staged files with every complete disc rewritten to the chosen layout. Callers MUST `dispose` once done
+ * with `files`; `warnings` name the discs kept as stored.
  */
 const layOutDiscFiles = async (
   files: File[],
-  split: boolean,
-  compression: WorkflowRuntime["compression"],
-  options: RewriteOptions = {},
+  rewrite: DiscRewrite,
 ): Promise<{ dispose: () => Promise<void>; files: File[]; warnings: string[] }> => {
   const { discs, others } = await readDiscSets(files);
   const created: PublicOutput[] = [];
@@ -159,10 +158,10 @@ const layOutDiscFiles = async (
   };
   const laidOut = [...others];
   const warnings: string[] = [];
-  const rewrite = discsToRewrite(discs, split);
+  const pending = discsToRewrite(discs, rewrite.split);
   try {
     for (const disc of discs) {
-      const extraction = rewrite.has(disc) ? await extractDisc(disc, split, compression, options) : undefined;
+      const extraction = pending.has(disc) ? await extractDisc(disc, rewrite) : undefined;
       if (extraction?.warning) warnings.push(extraction.warning);
       if (!extraction || extraction.warning) {
         laidOut.push(disc.sheet, ...disc.files);

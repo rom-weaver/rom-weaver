@@ -223,6 +223,14 @@ const stageArchiveInputs = async (workerIo: RuntimeWorkerIo, input: CompressionP
   };
 };
 
+/** With `preservePaths`, a ZIP keeps folders. A 7z keeps them only when entries would otherwise share a name. */
+const getArchiveEntryNames = (names: string[], format: string, preservePaths: boolean | undefined): string[] => {
+  const relativePaths = names.map((name) => normalizeArchiveRelativePath(name));
+  const baseNames = relativePaths.map((path) => getPathBaseName(path));
+  const keepsFolders = preservePaths && (format === "zip" || new Set(baseNames).size < baseNames.length);
+  return keepsFolders ? relativePaths : baseNames;
+};
+
 const createBrowserArchiveRuntime = (workerIo: RuntimeWorkerIo): Partial<WorkflowRuntime["compression"]> => ({
   create: async (workflowInput) => {
     if (!("entries" in workflowInput)) throw new Error("archive runtime received non-archive create input");
@@ -230,11 +238,7 @@ const createBrowserArchiveRuntime = (workerIo: RuntimeWorkerIo): Partial<Workflo
     const format = workflowInput.format || workflowInput.options?.compression || "7z";
     const staged = await stageBrowserCompressionEntries(workflowInput.entries, workerIo);
     try {
-      const entryNames = staged.entryNames.map((name) => {
-        const relativePath = normalizeArchiveRelativePath(name);
-        if (format === "zip" && workflowInput.options?.preservePaths) return relativePath;
-        return getPathBaseName(relativePath);
-      });
+      const entryNames = getArchiveEntryNames(staged.entryNames, format, workflowInput.options?.preservePaths);
       const codec = format === "zip" ? workflowInput.options?.zipCodec : workflowInput.options?.sevenZipCodec;
       const level = format === "zip" ? workflowInput.options?.zipLevel : workflowInput.options?.sevenZipLevel;
       const levelProfile = toLevelProfile(level);

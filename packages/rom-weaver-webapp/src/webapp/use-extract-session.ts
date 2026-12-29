@@ -58,7 +58,7 @@ const isActiveRun = (signal: AbortSignal, runId: number, runIdRef: { current: nu
 
 const disposeAll = (outputs: PublicOutput[]) => Promise.all(outputs.map((output) => output.dispose()));
 
-/** The extracted files, the discs among them, and the same files in the chosen BIN layout. */
+/** The extracted files, their discs, and the same files in the chosen BIN layout. */
 type ExtractedSet = {
   base: PublicOutput[];
   created: PublicOutput[];
@@ -79,7 +79,7 @@ const layOutExtractedSet = async (
 ): Promise<ExtractedSet> => {
   const discs = await readOutputDiscs(base);
   if (!discs.length) return { ...EMPTY_SET, base, outputs: base, split };
-  const layout = await applyDiscLayout(base, split, await loadCompressionRuntime(), options);
+  const layout = await applyDiscLayout(base, { ...options, compression: await loadCompressionRuntime(), split });
   return { base, created: layout.created, discs, layoutWarnings: layout.warnings, outputs: layout.outputs, split };
 };
 
@@ -253,7 +253,7 @@ const useExtractSession = (localizer: Localizer) => {
       const current = setRef.current;
       if (!current.discs.length) return;
       const source = sourceRef.current;
-      // A sheet source is written again from its own files, so a GDI stays a GDI.
+      // A sheet source is written again from its files, so a GDI stays a GDI.
       if (source && isDiscSheetName(source.file.name)) {
         await extract(source.file, source.companions);
         return;
@@ -272,7 +272,7 @@ const useExtractSession = (localizer: Localizer) => {
       });
       const runId = runIdRef.current;
       await rewrite;
-      // A cancelled or failed rewrite leaves the old files, so the switch goes back to their layout.
+      // A cancelled or failed rewrite keeps the old files. The switch then returns to their layout.
       if (runId !== runIdRef.current || setRef.current !== current) return;
       splitRef.current = current.split;
       setSplitState(current.split);

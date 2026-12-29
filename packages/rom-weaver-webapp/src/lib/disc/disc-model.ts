@@ -11,10 +11,12 @@ type DiscOrigin = { fileName: string; kind: "archive" | "chd" | "pbp" };
 /** What a disc needs to know about a sheet or track file. A `File` is one. */
 type DiscFile = { name: string; size: number };
 
-/** One disc as its CUE or GDI sheet describes it, with the track files that were supplied for it. */
+/** One disc as its sheet describes it, with its supplied track files. */
 type Disc<F extends DiscFile = DiscFile> = {
   dreamcast: boolean;
   files: F[];
+  /** Zeros a merged BIN holds between the tracks, on top of the track bytes. */
+  gapBytes: number;
   /** Where the disc sits among extracted files, as `a/`. Unset at the top level. */
   folder?: string;
   hasIndex00: boolean;
@@ -39,7 +41,7 @@ type DiscWarning = "dreamcastMerge" | "noIndex00";
 type DiscPlan = {
   /** Whether the BIN files have to be rewritten. */
   changed: boolean;
-  /** Files kept as they are appear as the disc's own objects, so a file two discs name is one entry. */
+  /** Kept files appear as the disc's own objects. A file that two discs name is one entry. */
   outputs: { name: string; size: number | null }[];
   warnings: DiscWarning[];
 };
@@ -48,6 +50,8 @@ type DiscPlan = {
 type SheetTrack = {
   audio: boolean;
   file: string;
+  /** The disc address a GDI gives the track. A CUE gives none. */
+  lba?: number;
   mode: string;
   number: number;
   sectorBytes: number;
@@ -58,9 +62,10 @@ const SHEET_NAME_PATTERN = /\.(cue|gdi)$/i;
 const CUE_HIGH_DENSITY_PATTERN = /^\s*REM\s+HIGH-DENSITY AREA\b/im;
 const CUE_INDEX_PATTERN = /^\s*INDEX\s+0[01]\s+(\d+):(\d+):(\d+)/i;
 const CUE_TRACK_PATTERN = /^\s*TRACK\s+\d+/i;
-const GDI_LINE_PATTERN = /^\s*(\d+)\s+\d+\s+(\d+)\s+(\d+)\s+(?:"([^"]*)"|(\S+))\s+(\d+)/;
+const GDI_LINE_PATTERN = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(?:"([^"]*)"|(\S+))\s+(\d+)/;
 const FRAMES_PER_SECOND = 75;
 const RAW_SECTOR_BYTES = 2352;
+const GD_HIGH_DENSITY_START_LBA = 45_000;
 
 const isDiscSheetName = (name: string): boolean => SHEET_NAME_PATTERN.test(name);
 
@@ -104,10 +109,11 @@ const readGdiTracks = (text: string) => {
   for (const line of text.split("\n").slice(1)) {
     const match = GDI_LINE_PATTERN.exec(line);
     if (!match) continue;
-    const [, number, type, sectorBytes, quoted, bare, offset] = match;
+    const [, number, lba, type, sectorBytes, quoted, bare, offset] = match;
     tracks.push({
       audio: type === "0",
       file: quoted ?? bare ?? "",
+      lba: Number(lba),
       mode: type === "0" ? "AUDIO" : "GDI_DATA",
       number: Number(number),
       sectorBytes: Number(sectorBytes),
@@ -115,13 +121,16 @@ const readGdiTracks = (text: string) => {
       startFrames: Number(offset) / Number(sectorBytes),
     });
   }
+  // The writer takes the tracks in number order, whatever order the lines are in.
+  tracks.sort((left, right) => left.number - right.number);
   return { dreamcast: true, hasIndex00: false, tracks };
 };
 
 /**
- * The bytes the CUE and GDI writers give each track (`disc_extract.rs`). A GDI track runs from its offset to the
- * end of its file. A CUE track runs to the next track when that one is on the same file. The disc's last track
- * takes the rest of a file it shares with the track before it. Any other track is its whole file.
+/**
+ * Each track's bytes, as `disc_extract.rs` writes them: a GDI track runs from its offset to its file's end, and a CUE
+ * track to the next track in its file. A last track takes the rest of a file it shares; any other track is its whole
+ * file.
  */
 const measureTracks = (tracks: SheetTrack[], files: Map<string, DiscFile>, sheetKind: Disc["sheetKind"]) => {
   // Where the previous track ended, even in another file, as the writer counts it.
@@ -145,14 +154,31 @@ const measureTracks = (tracks: SheetTrack[], files: Map<string, DiscFile>, sheet
   });
 };
 
+/**
+ * The gap bytes `merged_bin_layout` (`disc_extract.rs`) writes: each gap between GDI tracks, in sectors of the track
+ * before it, except the gap before the high-density area.
+ */
+const measureGapBytes = (sheetTracks: SheetTrack[], tracks: DiscTrack[]): number => {
+  const firstLba = sheetTracks[0]?.lba ?? 0;
+  const highDensity = sheetTracks.find((track) => (track.lba ?? 0) - firstLba >= GD_HIGH_DENSITY_START_LBA);
+  return sheetTracks.reduce((total, track, index) => {
+    const next = sheetTracks[index + 1];
+    const size = tracks[index]?.size ?? null;
+    if (track.lba === undefined || next?.lba === undefined || next === highDensity || size === null) return total;
+    return total + (next.lba - track.lba) * track.sectorBytes - size;
+  }, 0);
+};
+
 const describeDisc = <F extends DiscFile>(sheet: F, text: string, supplied: F[]): Disc<F> => {
   const sheetKind = /\.gdi$/i.test(sheet.name) ? "gdi" : "cue";
   const parsed = sheetKind === "gdi" ? readGdiTracks(text) : readCueTracks(text);
   const byName = new Map(supplied.map((file) => [baseName(file.name), file]));
   const referenced = [...new Set(parsed.tracks.map((track) => track.file))];
+  const tracks = measureTracks(parsed.tracks, byName, sheetKind);
   return {
     dreamcast: parsed.dreamcast,
     files: referenced.flatMap((name) => byName.get(baseName(name)) ?? []),
+    gapBytes: measureGapBytes(parsed.tracks, tracks),
     hasIndex00: parsed.hasIndex00,
     missing: referenced.filter((name) => !byName.has(baseName(name))),
     name: getFileNameWithoutExtension(sheet.name),
@@ -161,11 +187,11 @@ const describeDisc = <F extends DiscFile>(sheet: F, text: string, supplied: F[])
     sheet,
     sheetKind,
     takenNames: new Set(),
-    tracks: measureTracks(parsed.tracks, byName, sheetKind),
+    tracks,
   };
 };
 
-/** Tell each disc what the rest of its set holds: the other discs, and files that belong to none. */
+/** Tell each disc what its set holds: the other discs, and files no disc owns. */
 const relateDiscs = <F extends DiscFile>(discs: Disc<F>[], others: DiscFile[] = []): Disc<F>[] => {
   const ownNames = (disc: Disc<F>) => [disc.sheet.name, ...disc.referenced].map(baseName);
   const setNames = [...discs.flatMap(ownNames), ...others.map((file) => baseName(file.name))];
@@ -209,12 +235,12 @@ const nameRewrite = (disc: Disc, split: boolean): DiscPlan["outputs"] => {
   const stem = disc.trackStem ?? disc.name;
   const bins = split
     ? disc.tracks.map((track) => ({ name: `${stem} (Track ${track.number}).bin`, size: track.size }))
-    : [{ name: `${disc.name}.bin`, size: discSize(disc) }];
+    : [{ name: `${disc.name}.bin`, size: discSize(disc) + disc.gapBytes }];
   return [{ name: `${disc.name}.${sheetExtension}`, size: null }, ...bins];
 };
 
 /**
- * What the run does with one disc. A rewrite that would write a shared file twice, or take another file's name,
+ * A rewrite that would write a shared file twice, or take another file's name,
  * leaves the disc as it is. `alwaysWritten` is for a run that writes one disc anew, apart from the rest of the set.
  */
 const planDiscLayout = (disc: Disc, split: boolean, alwaysWritten = false): DiscPlan => {
@@ -234,9 +260,10 @@ const planDiscLayout = (disc: Disc, split: boolean, alwaysWritten = false): Disc
 };
 
 /**
- * `disc` saved under `name`: `name.cue`, then `name.bin` or `name (Track N).bin`. A GDI takes `name.gdi` and keeps
- * its track names, which some Dreamcast loaders require. A set in neither layout keeps its BIN names too, which a
- * rewrite replaces. Undefined when a track is missing or another file has a new name.
+/**
+ * `disc` saved under `name`: `name.cue` with `name.bin` or `name (Track N).bin`; a set in neither layout keeps its BIN
+ * names, which a rewrite replaces. A GDI takes `name.gdi` and keeps its track names for Dreamcast loaders that require
+ * them; undefined when a track is missing or a new name is taken.
  */
 const renameDisc = <F extends DiscFile>(disc: Disc<F>, name: string): Disc | undefined => {
   if (disc.missing.length) return undefined;

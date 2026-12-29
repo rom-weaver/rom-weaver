@@ -1,6 +1,6 @@
 //! `extract` for `.cue` and `.gdi` sheets: rewrite a disc's tracks as one BIN, or one file per
-//! track. The sheet is read into the same [`DiscLayout`] CHD create uses and written through the
-//! CHD extract writers, so a merged BIN matches the one extracted from a CHD of the disc.
+//! track. The sheet is read into the same [`DiscLayout`] that CHD create uses. The CHD extract
+//! writers write it. A merged BIN then matches one extracted from a CHD of the disc.
 
 use super::*;
 use rom_weaver_core::{
@@ -50,7 +50,7 @@ pub(crate) fn split_cue_disc(
 }
 
 /// The handler that extracts `source`, when it is a disc sheet. Sheets are not in the container
-/// registry: probing, ingest, and create MUST keep treating them as plain files.
+/// registry. Probing, ingest, and create MUST keep treating them as plain files.
 pub fn disc_sheet_extract_handler(source: &Path) -> Option<Arc<dyn ContainerHandler>> {
     let kind = detect_disc_sheet(source)?;
     let descriptor = match kind {
@@ -84,7 +84,7 @@ struct DiscSheetHandler {
 /// A parsed sheet and what the writers need to know about it beyond its layout.
 struct SheetDisc {
     layout: DiscLayout,
-    /// The first track of a GD-ROM high-density area, kept as a `REM` line in a written cue.
+    /// The GD-ROM high-density area's first track, kept as a `REM` line in a written cue.
     high_density_first: Option<u32>,
     /// Distinct track files the sheet names.
     track_files: Vec<PathBuf>,
@@ -338,9 +338,10 @@ impl ContainerHandlerOperations for DiscSheetHandler {
                 size: Some(track_bytes(track)),
             }));
         } else {
+            let merged = merged_bin_layout(&disc.layout, disc.high_density_first)?;
             entries.push(ContainerListEntry {
                 path: format!("{stem}.bin"),
-                size: Some(disc.layout.tracks.iter().map(track_bytes).sum()),
+                size: Some(merged.tracks.iter().map(track_bytes).sum()),
             });
         }
         Ok(entries)

@@ -1,8 +1,8 @@
 import { MAX_SHEET_BYTES, replaceCueFileReferences } from "../../workers/protocol/cue-file-utils.ts";
 import { replaceGdiFileReferences } from "../../workers/protocol/gdi-file-utils.ts";
 
-// CUE text is decoded one byte per character so every byte the rewrite does not touch round-trips
-// exactly, whatever code page the sheet was written in. Replacement names outside Latin-1 are UTF-8.
+// CUE text is decoded one byte per character. Untouched bytes then round-trip exactly, whatever the sheet's code page.
+// Replacement names outside Latin-1 are UTF-8.
 const decodeBytes = (bytes: Uint8Array): string => Array.from(bytes, (byte) => String.fromCharCode(byte)).join("");
 const encodeBytes = (text: string): Uint8Array<ArrayBuffer> => {
   const bytes: number[] = [];
@@ -15,8 +15,9 @@ const encodeBytes = (text: string): Uint8Array<ArrayBuffer> => {
 };
 
 /**
- * `sheet` with each track file reference `resolveName` names anew. It gets the references one byte per character,
- * and a sheet with nothing to change is returned as it is.
+/**
+ * `sheet` with each track file reference `resolveName` names anew. It gets the references one byte per character. A
+ * sheet with nothing to change comes back as it is.
  */
 const rewriteSheetReferences = async (
   sheet: File,

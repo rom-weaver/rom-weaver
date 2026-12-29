@@ -550,4 +550,47 @@ describe("ExtractForm", () => {
     expect(await screen.findByText(firstOutput)).toBeTruthy();
     expect(screen.queryByText(/This CHD contains a CD/)).toBeNull();
   });
+
+  const waitingCue = () =>
+    new File(
+      [
+        'FILE "one.bin" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\nFILE "two.bin" BINARY\n  TRACK 02 AUDIO\n    INDEX 01 00:00:00\n',
+      ],
+      "disc.cue",
+    );
+  const stageWaitingSheet = async () => {
+    fireEvent.change(screen.getByLabelText("Drop an archive or disc image to extract it"), {
+      target: { files: [waitingCue(), new File(["1"], "one.bin")] },
+    });
+    await screen.findAllByText(/two\.bin/);
+  };
+
+  it("opens another file instead of adding it to a sheet that waits for tracks", async () => {
+    runtime.extract.mockResolvedValue({ outputs: [output("game.iso")] });
+    render(<ExtractForm />);
+    await stageWaitingSheet();
+
+    fireEvent.change(document.getElementById("extract-input-picker") as HTMLElement, {
+      target: { files: [new File(["zip"], "other.zip")] },
+    });
+
+    await waitFor(() => expect(runtime.extract).toHaveBeenCalledOnce());
+    expect(runtime.extract.mock.calls[0]?.[0].source.name).toBe("other.zip");
+  });
+
+  it("joins tracks that are added again, once each, to the waiting sheet", async () => {
+    runtime.extract.mockResolvedValue({ outputs: [output("disc.cue"), output("disc.bin")] });
+    render(<ExtractForm />);
+    await stageWaitingSheet();
+
+    fireEvent.change(document.getElementById("extract-input-picker") as HTMLElement, {
+      target: { files: [new File(["1"], "one.bin"), new File(["2"], "two.bin")] },
+    });
+
+    await waitFor(() => expect(runtime.extract).toHaveBeenCalledOnce());
+    expect(runtime.extract.mock.calls[0]?.[0].companionFiles.map((file: File) => file.name)).toEqual([
+      "one.bin",
+      "two.bin",
+    ]);
+  });
 });

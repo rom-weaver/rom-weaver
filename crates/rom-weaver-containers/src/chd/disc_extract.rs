@@ -112,6 +112,46 @@ impl<'a> DiscFrameRouter<'a> {
     }
 }
 
+/// The most frames a GD-ROM holds, which bounds the gaps a merged BIN writes.
+const GD_ROM_MAX_FRAMES: u32 = 549_150;
+
+/// `layout` as one BIN holds it: each gap between tracks becomes data of the track before it, so
+/// later tracks keep their addresses. The gap before the high-density area stays out, because
+/// `REM HIGH-DENSITY AREA` marks it.
+fn merged_bin_layout(layout: &DiscLayout, high_density_first: Option<u32>) -> Result<DiscLayout> {
+    let mut merged = layout.clone();
+    let mut gap_frames = 0_u32;
+    let next_numbers = layout.tracks.iter().skip(1).map(|track| Some(track.number));
+    // `zip` stops before the last track, which no gap follows.
+    for (track, next_number) in merged.tracks.iter_mut().zip(next_numbers) {
+        if high_density_first.is_some() && next_number == high_density_first {
+            continue;
+        }
+        gap_frames = gap_frames.saturating_add(track.pad_frames - track.align_pad_frames);
+        track.pad_frames = track.align_pad_frames;
+    }
+    if gap_frames > GD_ROM_MAX_FRAMES {
+        return Err(RomWeaverError::Validation(format!(
+            "the gaps between tracks hold {gap_frames} frames, more than a GD-ROM; use --split-bin"
+        )));
+    }
+    Ok(merged)
+}
+
+/// The layout of the merged BIN that `frames` writes. A CHD extracts as chdman does, without the
+/// gaps between tracks.
+fn single_bin_layout<'a>(
+    frames: &DiscFrames<'_>,
+    layout: &'a DiscLayout,
+) -> Result<Cow<'a, DiscLayout>> {
+    Ok(match frames {
+        DiscFrames::Chd(_) => Cow::Borrowed(layout),
+        DiscFrames::Sheet { high_density_first } => {
+            Cow::Owned(merged_bin_layout(layout, *high_density_first)?)
+        }
+    })
+}
+
 /// Resolved CD extract plan: which of the cue / single-bin / per-track outputs to
 /// write, computed once up front so [`ChdContainerHandler::extract_cd`] reads as a
 /// clear sequence of steps. `write_split_tracks` and `split_track_names` are
@@ -1641,6 +1681,7 @@ impl ChdContainerHandler {
         } = *inputs;
         let single_bin_name = &plan.single_bin_name;
         let write_single_bin = plan.write_single_bin;
+        let merged = single_bin_layout(&frames, layout)?;
         let bin_path = request.out_dir.join(single_bin_name);
         let mut bin_writer = if write_single_bin {
             let writer = sink.cleanup.create_output(&bin_path, request.overwrite)?;
@@ -1664,14 +1705,22 @@ impl ChdContainerHandler {
         );
         if let Some(writer) = sink.cue_writer.as_mut() {
             let marker = frames.high_density_first();
-            self.write_single_bin_cue(writer, layout, single_bin_name, marker)?;
+            self.write_single_bin_cue(writer, &merged, single_bin_name, marker)?;
         }
 
-        let expected_frames = DiscFrameRouter::expected_frames(&layout.tracks);
-        let mut router = DiscFrameRouter::new(&layout.tracks);
+        let expected_frames = DiscFrameRouter::expected_frames(&merged.tracks);
+        let mut router = DiscFrameRouter::new(&merged.tracks);
         let omitted_subcode = &mut *sink.omitted_subcode;
+        // A track's checksum covers its own frames, not the gap written after them.
+        let (mut hashed_track, mut hashed_frames) = (0, 0_u32);
         self.stream_disc_frames(inputs, split.decode_threads, |frame| {
-            router.route_frame(frame, |_track_index, track, data| {
+            router.route_frame(frame, |track_index, track, data| {
+                if track_index != hashed_track {
+                    (hashed_track, hashed_frames) = (track_index, 0);
+                }
+                let source = &layout.tracks[track_index];
+                let is_gap = hashed_frames >= source.frames.saturating_sub(source.pad_frames);
+                hashed_frames = hashed_frames.saturating_add(1);
                 if write_single_bin && track.has_subcode {
                     *omitted_subcode = true;
                 }
@@ -1681,7 +1730,9 @@ impl ChdContainerHandler {
                     if let Some(checksum) = single_bin_checksum.as_mut() {
                         checksum.update(data.as_ref())?;
                     }
-                    track_checksums.update(context, track.number, data.as_ref())?;
+                    if !is_gap {
+                        track_checksums.update(context, track.number, data.as_ref())?;
+                    }
                 }
                 Ok(())
             })

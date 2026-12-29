@@ -45,7 +45,9 @@ describe("compression resolver output options", () => {
       info: { fileName: "track01.bin" },
       kind: "track",
     });
-    expect(labelsFor(extracted).none).toBe(".gdi");
+    expect(labelsFor(extracted, undefined, { output: { splitBin: true } } as ApplyPatchFormSettings).none).toBe(".gdi");
+    // With the split off, the run merges the tracks and saves a CUE instead.
+    expect(labelsFor(extracted).none).toBe(".bin/.cue");
   });
 
   describe("RVZ output", () => {
