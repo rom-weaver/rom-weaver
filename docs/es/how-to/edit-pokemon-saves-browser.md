@@ -1,6 +1,6 @@
 # Editar partidas de Pokémon online
 
-Edita partidas de Pokémon de las generaciones I a VI en el navegador. Las generaciones I a V cambian entrenadores, dinero y medallas; la VI, dinero y puntos.
+Edita partidas de Pokémon (generaciones I a VI). Las generaciones I a V cambian entrenadores, dinero y medallas; la VI, dinero, puntos de batalla y Poké Millas.
 
 <!-- START doctoc -->
 ## Table of contents

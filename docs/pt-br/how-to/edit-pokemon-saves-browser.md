@@ -1,6 +1,6 @@
 # Editar saves de Pokémon online
 
-Edite saves de Pokémon das gerações I a VI no navegador. As gerações I a V alteram treinador, dinheiro e insígnias; a VI, dinheiro e pontos de batalha.
+Edite saves de Pokémon (gerações I a VI). As gerações I a V alteram treinador, dinheiro e insígnias; a VI, dinheiro, pontos de batalha e Poké Miles.
 
 <!-- START doctoc -->
 ## Table of contents

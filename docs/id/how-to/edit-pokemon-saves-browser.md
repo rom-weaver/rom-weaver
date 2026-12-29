@@ -1,6 +1,6 @@
 # Cara mengedit save Pokémon online
 
-Edit save Pokémon Generasi I hingga VI di browser. Generasi I hingga V mengubah pelatih, uang, dan lencana; Generasi VI mengubah uang dan poin pertarungan.
+Edit save Pokémon (Generasi I hingga VI). Generasi I hingga V mengubah pelatih, uang, dan lencana; Generasi VI mengubah uang, poin pertarungan, dan Poké Miles.
 
 Antarmuka aplikasi belum tersedia dalam bahasa Indonesia, jadi nama tombol di bawah ini ditulis dalam bahasa Inggris seperti yang tampil di layar.
 

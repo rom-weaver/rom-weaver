@@ -27,7 +27,7 @@ Antarmuka aplikasi belum tersedia dalam bahasa Indonesia, jadi nama tombol di ba
 1. Buka [Apply](https://rom-weaver.com/apply-rom-patches).
 2. Letakkan ROM atau citra cakram dan patch di **Inputs**, atau pilih **Add files**.
 3. Tunggu sampai **Checksumming** selesai. Jika diminta, pilih entri yang disebut pembuatnya.
-4. [Periksa berkas sumber](apply-ips-patch-browser.md#periksa-rom-sendiri). Baris **Checks** di kartu patch menampilkan lingkaran centang atau **Ready, not checked**. Di tampilan **Simple**, kartu juga menampilkan **XDELTA** atau **VCDIFF**.
+4. [Periksa berkas sumber](#periksa-berkas-sumber). Baris **Checks** di kartu patch menampilkan lingkaran centang atau **Ready, not checked**. Di tampilan **Simple**, kartu juga menampilkan **XDELTA** atau **VCDIFF**.
 5. Pilih **Apply & download**, lalu simpan hasilnya.
 
 Hasil unduhan diberi nama menurut berkas sumber dan patch, misalnya `game [hack].bin`. Berkas asli Anda tidak berubah.

@@ -1,6 +1,6 @@
 # Pokémon-Spielstände online bearbeiten
 
-Bearbeite Pokémon-Spielstände der Generationen I bis VI im Browser. Generationen I bis V bieten Trainer, Geld und Orden, Generation VI Geld und Kampfpunkte.
+Bearbeite Pokémon-Spielstände der Generationen I bis VI. Generationen I bis V: Trainer, Geld, Orden; Generation VI: Geld, Kampfpunkte, Poké-Meilen.
 
 <!-- START doctoc -->
 ## Table of contents

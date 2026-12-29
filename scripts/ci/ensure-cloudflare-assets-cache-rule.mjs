@@ -37,8 +37,8 @@ const PAGE_CACHE_ACTION_PARAMETERS = {
   },
 };
 
-// Cloudflare rejects a rule expression longer than 4,096 characters, so the exact
-// published-page list is split across as many rules as fit within that limit.
+// Cloudflare rejects expressions longer than 4,096 characters, so the exact
+// page list is split across enough rules to stay within that limit.
 const PAGE_CACHE_RULE_EXPRESSIONS = (() => {
   const chunks = [];
   let chunk = [];
