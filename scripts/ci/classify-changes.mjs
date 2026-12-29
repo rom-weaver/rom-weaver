@@ -351,6 +351,14 @@ export function changedPathsBetween(base, head, cwd) {
     .filter(Boolean);
 }
 
+const RUST_ONLY_INPUTS = new Set([
+  "Cross.toml",
+  "docs/reference/cli.md",
+  "packages/rom-weaver-alias/package.json",
+  "scripts/ci/cli-platform-matrix.mjs",
+  "scripts/install-jwasm.sh",
+]);
+
 // Only ordinary pull requests narrow checks; missing event names and release pull requests preserve the full selected matrix.
 // The event default MUST agree with scripts/ci/cli-platform-matrix.mjs.
 export function classifyChanges(paths, all = false, eventName = undefined, headRef = undefined) {
@@ -431,14 +439,10 @@ export function classifyChanges(paths, all = false, eventName = undefined, headR
       result.webapp = true;
     }
 
-    if (
-      path === "scripts/ci/cli-platform-matrix.mjs" ||
-      path === "packages/rom-weaver-alias/package.json" ||
-      // Rust tests read these: patches vcdiff and cli_smoke trim fixtures, and
-      // the CLI reference paragraph cli_smoke compares with `extract --help`.
-      path.startsWith("tests/fixtures/") ||
-      path === "docs/reference/cli.md"
-    )
+    // The cross-built CLI targets read Cross.toml and install-jwasm.sh. Rust tests read
+    // the rest: patches vcdiff and cli_smoke trim fixtures, and the CLI reference
+    // paragraph cli_smoke compares with `extract --help`.
+    if (RUST_ONLY_INPUTS.has(path) || path.startsWith("tests/fixtures/"))
       result.rust = true;
     if (path.startsWith("fuzz/")) {
       result.rust_lint = true;

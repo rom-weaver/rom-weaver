@@ -55,10 +55,20 @@ const describeOptions = (control: Control) =>
       }))
     : undefined;
 
+const describeFiles = (control: Control) =>
+  control instanceof HTMLInputElement && control.type === "file"
+    ? Array.from(control.files ?? []).map(({ name, size }) => ({ name, size }))
+    : undefined;
+
+const isEditable = (control: Control) =>
+  !(
+    (control instanceof HTMLInputElement && control.type === "file") ||
+    control.matches(":disabled") ||
+    ("readOnly" in control && control.readOnly)
+  );
+
 const describeField = (control: Control, index: number) => {
   const checkbox = control instanceof HTMLInputElement && ["checkbox", "radio"].includes(control.type);
-  const file = control instanceof HTMLInputElement && control.type === "file";
-  const options = describeOptions(control);
   return {
     element: control,
     key: `field-${index}`,
@@ -66,13 +76,13 @@ const describeField = (control: Control, index: number) => {
     type: checkbox ? "boolean" : "string",
     inputType: control instanceof HTMLInputElement ? control.type : control.tagName.toLowerCase(),
     value: checkbox ? control.checked : control.value,
-    editable: !(file || control.matches(":disabled") || ("readOnly" in control && control.readOnly)),
-    options,
+    editable: isEditable(control),
+    options: describeOptions(control),
     min: control.getAttribute("min"),
     max: control.getAttribute("max"),
     step: control.getAttribute("step"),
     maxLength: "maxLength" in control && control.maxLength >= 0 ? control.maxLength : undefined,
-    files: file ? Array.from(control.files ?? []).map(({ name, size }) => ({ name, size })) : undefined,
+    files: describeFiles(control),
   };
 };
 

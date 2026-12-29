@@ -167,17 +167,17 @@ const rejectRpcMessage = (message) => {
 
 // Each method handler returns the JSON-RPC result, or a Response carrying the error.
 
+/** @param {any} value */
+const isRecord = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** @param {any} info */
+const isClientInfo = (info) => typeof info?.name === "string" && typeof info?.version === "string";
+
 /** @param {string | number} id @param {any} params */
 const initialize = (id, params) => {
-  if (
-    !params ||
-    typeof params.protocolVersion !== "string" ||
-    typeof params.capabilities !== "object" ||
-    params.capabilities === null ||
-    Array.isArray(params.capabilities) ||
-    typeof params.clientInfo?.name !== "string" ||
-    typeof params.clientInfo?.version !== "string"
-  ) {
+  const valid =
+    typeof params?.protocolVersion === "string" && isRecord(params.capabilities) && isClientInfo(params.clientInfo);
+  if (!valid) {
     return rpcError(id, -32602, "Expected protocolVersion, capabilities, and clientInfo with name and version");
   }
   return {

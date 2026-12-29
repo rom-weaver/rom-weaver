@@ -1085,3 +1085,9 @@ test("the emulator runtime workflow selects its own job and repo lint, not every
     assert.equal(result[key], "false", key);
   }
 });
+
+test("files only the CLI platform builds read select those builds", () => {
+  for (const path of ["Cross.toml", "scripts/install-jwasm.sh"]) {
+    assert.equal(classifyFor("pull_request", path).rust, "true", path);
+  }
+});

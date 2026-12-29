@@ -9,6 +9,7 @@ import {
   type getCompressFormats,
   type ValidatedCompressInput,
 } from "./compress-service.ts";
+import { getErrorMessage } from "../lib/errors.ts";
 
 type CompressProgress = { label: string; percent: number | null };
 type CompressRunRequest = {
@@ -25,8 +26,6 @@ const logger = createLogger("compress-run");
 const disposeOutput = (output: PublicOutput | null) => {
   void output?.dispose().catch((cause: unknown) => logger.warn("Output cleanup failed", { cause }));
 };
-
-const errorText = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
 
 /** New runs, clearOutput and unmount release the previous output. Late results are discarded. */
 const useCompressRun = (localizer: Localizer) => {
@@ -133,7 +132,7 @@ const useCompressRun = (localizer: Localizer) => {
       await output.saveAs({ fileName: output.fileName, interactive: true });
       if (outputRef.current === output) setSaveStarted(true);
     } catch (cause) {
-      if (runId === runIdRef.current) setError(errorText(cause));
+      if (runId === runIdRef.current) setError(getErrorMessage(cause));
     } finally {
       if (runId === runIdRef.current) setDownloadBusy(false);
     }

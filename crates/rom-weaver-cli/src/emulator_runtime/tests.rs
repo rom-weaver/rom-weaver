@@ -461,3 +461,58 @@ fn replaceable_license_files_match_the_runtime_pack_sources() {
         );
     }
 }
+
+#[test]
+fn glibc_version_is_read_from_the_libc_banner() {
+    for (banner, version) in [
+        (
+            "GNU C Library (Debian GLIBC 2.31-13+deb11u11) stable release version 2.31.\n",
+            Some((2, 31)),
+        ),
+        (
+            "GNU C Library (GNU libc) development release version 2.39.9000.\n",
+            Some((2, 39)),
+        ),
+        ("release version 2", None),
+        ("release version unknown", None),
+        ("not a C library", None),
+    ] {
+        assert_eq!(glibc_version(banner.as_bytes()), version, "{banner}");
+    }
+}
+
+#[test]
+fn hosts_with_an_older_glibc_than_the_runtime_are_unsupported() {
+    let root = assert_fs::TempDir::new().unwrap();
+    let loader = root.path().join("ld-linux-x86-64.so.2");
+    assert!(unusable_glibc(&loader, true));
+    assert!(!unusable_glibc(&loader, false));
+
+    fs::write(&loader, "loader").unwrap();
+    assert!(!unusable_glibc(&loader, true), "unreadable version");
+    for (version, unusable) in [
+        ("2.9", true),
+        ("2.34", true),
+        ("2.35", false),
+        ("3.0", false),
+    ] {
+        fs::write(
+            root.path().join("libc.so.6"),
+            format!("stable release version {version}.\n"),
+        )
+        .unwrap();
+        assert_eq!(unusable_glibc(&loader, true), unusable, "{version}");
+    }
+}
+
+#[test]
+fn runtime_glibc_matches_the_limit_the_build_enforces() {
+    let verifier = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../scripts/emulator-runtime/verify-dependencies.mjs");
+    let (major, minor) = LINUX_RUNTIME_GLIBC;
+    assert!(
+        fs::read_to_string(verifier)
+            .unwrap()
+            .contains(&format!("GLIBC: \"{major}.{minor}\""))
+    );
+}

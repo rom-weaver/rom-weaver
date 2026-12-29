@@ -5,14 +5,13 @@ import { useRomWeaverSettings } from "../public/react/settings-context.tsx";
 import { readRuntimeOutputBlob } from "../storage/vfs/runtime-output.ts";
 import { packSaveFiles } from "./pack-save-files.ts";
 import { convertedExtension } from "./save-convert-options.ts";
+import { getErrorMessage } from "../lib/errors.ts";
 
 type SaveConvertResult = { file: File; warnings: string[] };
 type SaveConvertRun = Omit<BrowserSaveConvertInput, "signal"> & {
   /** The download's extension. Several converted files go into a ZIP instead. */
   extension: string;
 };
-
-const errorText = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
 
 /** The only converted file, or undefined when the files MUST go into a ZIP. */
 const singleConvertedFile = (files: File[], format: SaveConvertRun["format"]): File | undefined =>
@@ -62,7 +61,7 @@ export function useSaveConvert() {
       // Not interactive: this tap is too old for an iOS share sheet. The download tap opens one (#1893).
       await triggerBrowserDownload(file, fileName);
     } catch (cause) {
-      if (!controller.signal.aborted) setError(errorText(cause));
+      if (!controller.signal.aborted) setError(getErrorMessage(cause));
     } finally {
       if (abortRef.current === controller) setBusy(false);
     }
@@ -73,7 +72,7 @@ export function useSaveConvert() {
     try {
       await triggerBrowserDownload(result.file, result.file.name, { interactive: true });
     } catch (cause) {
-      setError(errorText(cause));
+      setError(getErrorMessage(cause));
     }
   };
 

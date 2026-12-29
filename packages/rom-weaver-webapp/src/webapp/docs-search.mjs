@@ -449,10 +449,11 @@ const entrySearchFields = (route, entry, headingLabels) =>
 
 /**
  * The entry's score once an exact match of the literal in its text is counted.
- * @param {number} score the token score @param {SearchRoute} route @param {SearchEntry} entry
- * @param {string} headingLabels @param {SearchLiteral} literal
+ * @param {number} score the token score
+ * @param {{ route: SearchRoute, entry: SearchEntry, headingLabels: string }} match
+ * @param {SearchLiteral} literal
  */
-const scoreExactLiteral = (score, route, entry, headingLabels, literal) => {
+const scoreExactLiteral = (score, { route, entry, headingLabels }, literal) => {
   const inLabel = [entry.label, headingLabels].some(
     (label) => locateLiteral(normalizeLiteral(label).text, literal)?.exact,
   );
@@ -488,7 +489,7 @@ const searchDocs = (routes, query, limit = 8) => {
       let score = scoreEntry(queryTokens, entrySearchFields(route, entry, headingLabels), required);
       if (score === 0) return;
       const literalMatch = literal ? locateLiteral(literalText(entry), literal) : null;
-      if (literalMatch?.exact && literal) score = scoreExactLiteral(score, route, entry, headingLabels, literal);
+      if (literalMatch?.exact && literal) score = scoreExactLiteral(score, { route, entry, headingLabels }, literal);
       else if (literalMatch) score += LITERAL_PREFIX_BONUS;
       matches.push({ entry, literalMatch, route, routeIndex, entryIndex, score });
     });
