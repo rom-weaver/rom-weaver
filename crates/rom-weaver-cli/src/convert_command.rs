@@ -7,13 +7,12 @@
 use rom_weaver_checksum::platform_detection::platform;
 use rom_weaver_containers::chd::ChdContainerHandler;
 use rom_weaver_containers::{
-    ensure_split_wbfs_inputs_complete, supported_create_formats_text, three_ds_image_extension,
-    z3ds_subtype_metadata,
+    cue_is_pbp_compatible, ensure_split_wbfs_inputs_complete, supported_create_formats_text,
+    three_ds_image_extension, z3ds_subtype_metadata,
 };
 use rom_weaver_core::{N64ByteOrder, copy_cancelable, paths_refer_to_same_file};
 
 use super::compress_trim_batch::{CompressPlan, ensure_compress_preserves_inputs, is_xdvdfs_image};
-use super::compression_planning::fixed_block_codec;
 use super::convert_iso::{IsoTrack, iso_track, write_iso};
 use super::extract_command::{missing_dirs_to_create, remove_created_empty_dirs};
 use super::playlist::disc_files;
@@ -557,9 +556,9 @@ impl CliApp {
                 playlist::file_name_of(input)
             )));
         }
-        // `compress` packs any file of whole sectors. PSP and PS2 software reads these formats, so
+        // `compress` packs any file of whole sectors. PSP and PS2 software reads CSO and ZSO, so
         // only a disc of that kind is useful in one.
-        if fixed_block_codec(&plan.resolved_format).is_some()
+        if Self::is_iso_block_image_format(&plan.resolved_format)
             && (!matches!(
                 ChdContainerHandler.infer_create_mode_label(input),
                 Some("cd" | "dvd")
@@ -602,16 +601,23 @@ impl CliApp {
                 .is_ok()
     }
 
+    fn is_iso_block_image_format(format_name: &str) -> bool {
+        matches!(
+            format_name.trim().to_ascii_lowercase().as_str(),
+            "cso" | "ciso" | "zso" | "ziso"
+        )
+    }
+
     /// The data track a CSO or ZSO takes as an `.iso`. Neither format holds raw CD sectors or a
     /// track list.
     fn track_for_block_image(plan: &CompressPlan, input: &Path) -> Result<Option<IsoTrack>> {
-        if fixed_block_codec(plan.handler.descriptor().name).is_none() {
+        if !Self::is_iso_block_image_format(plan.handler.descriptor().name) {
             return Ok(None);
         }
         iso_track(input)
     }
 
-    /// CHD, RVZ, Z3DS, CSO, and ZSO each hold one disc or ROM.
+    /// CHD, RVZ, Z3DS, CSO, and ZSO hold one disc or ROM. PBP holds one to five discs.
     fn convert_to_rom_container(&self, run: &ConvertRun<'_>) -> Result<OperationReport> {
         let plan = self.plan_convert_container(run)?;
         let source = &run.args.input;
@@ -933,46 +939,58 @@ impl CliApp {
         ))
     }
 
+    fn add_three_ds_outputs(kind: &str, outputs: &mut Vec<String>) {
+        let names: &[&str] = match kind {
+            "cia" => &["cia", "cci", "3ds", "zcia", "zcci"],
+            "cci" => &["cci", "3ds", "zcci"],
+            "cxi" => &["cxi", "app", "zcxi"],
+            _ => &["3dsx", "z3dsx"],
+        };
+        outputs.extend(names.iter().map(|name| (*name).to_string()));
+    }
+
+    fn add_disc_outputs(path: &Path, own: Option<&str>, outputs: &mut Vec<String>) {
+        let one_data_track = matches!(iso_track(path), Ok(Some(_)));
+        if one_data_track {
+            outputs.push("iso".to_string());
+        }
+        let gamecube_or_wii = is_gamecube_or_wii(path);
+        let compressed: &[&str] = if gamecube_or_wii {
+            &["iso", "gcm", "rvz"]
+        } else {
+            &["chd"]
+        };
+        outputs.extend(compressed.iter().map(|name| (*name).to_string()));
+        if !gamecube_or_wii && (one_data_track || own == Some("iso")) {
+            outputs.extend(["cso", "zso"].map(String::from));
+        }
+        if !gamecube_or_wii && cue_is_pbp_compatible(path) {
+            outputs.push("pbp".to_string());
+        }
+        if own == Some("iso") && Self::is_cd_iso(path).unwrap_or(false) {
+            outputs.push("cue".to_string());
+        }
+    }
+
     /// Every output `convert` can write from `payload`, for a refusal.
     fn possible_outputs(payload: &Payload) -> Vec<String> {
         let path = &payload.path;
         let own = extension_of(path);
         let mut outputs: Vec<String> = Vec::new();
-        let mut add = |names: &[&str]| outputs.extend(names.iter().map(|name| name.to_string()));
         let n64 = matches!(Self::detect_n64_byte_order_path(path), Ok(Some(_)));
         let three_ds = three_ds_image_extension(path).ok().flatten();
         if n64 {
-            add(&["z64", "v64", "n64"]);
+            outputs.extend(["z64", "v64", "n64"].map(String::from));
         } else if is_xdvdfs_image(path) {
-            add(&["iso", "xiso"]);
+            outputs.extend(["iso", "xiso"].map(String::from));
         } else if let Some(kind) = three_ds {
-            match kind {
-                "cia" => add(&["cia", "cci", "3ds", "zcia", "zcci"]),
-                "cci" => add(&["cci", "3ds", "zcci"]),
-                "cxi" => add(&["cxi", "app", "zcxi"]),
-                _ => add(&["3dsx", "z3dsx"]),
-            }
+            Self::add_three_ds_outputs(kind, &mut outputs);
         } else if detect_disc_sheet(path).is_some() || own.as_deref() == Some("iso") {
-            let gamecube_or_wii = is_gamecube_or_wii(path);
-            let one_data_track = matches!(iso_track(path), Ok(Some(_)));
-            if one_data_track {
-                add(&["iso"]);
-            }
-            add(if gamecube_or_wii {
-                &["iso", "gcm", "rvz"]
-            } else {
-                &["chd"]
-            });
-            if !gamecube_or_wii && (one_data_track || own.as_deref() == Some("iso")) {
-                add(&["cso", "zso"]);
-            }
-            if own.as_deref() == Some("iso") && Self::is_cd_iso(path).unwrap_or(false) {
-                add(&["cue"]);
-            }
+            Self::add_disc_outputs(path, own.as_deref(), &mut outputs);
         }
         if let Some(own) = own {
             if payload.unpacked {
-                add(&[own.as_str()]);
+                outputs.push(own);
             } else {
                 outputs.retain(|output| *output != own);
             }

@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
     patch: { createPatchCandidates: vi.fn() },
     preload: { preloadCapability: vi.fn() },
     publicOutput: { getBlob: vi.fn() },
+    vfs: { normalizePath: (path: string) => path, createOutputRef: vi.fn() },
     workerIo: { createWorkerOutput: vi.fn(), stageSources: vi.fn() },
   },
 }));
@@ -375,6 +376,60 @@ describe("browser runtime helpers", () => {
       }),
     );
     expect(cleanup).toHaveBeenCalledTimes(2);
+  });
+
+  it("passes every restored non-sheet track into PPF Undo PBP output", async () => {
+    const vfs = {
+      normalizePath: (path: string) => path,
+      createOutputRef: vi.fn(async (filePath: string, fileName: string, options?: { size?: number }) => ({
+        dispose: vi.fn().mockResolvedValue(undefined),
+        fileName,
+        path: filePath,
+        size: options?.size ?? 0,
+        vfs,
+      })),
+    };
+    mocks.runtime.vfs = vfs;
+    const cleanup = vi.fn().mockResolvedValue(undefined);
+    const files = [
+      { fileName: "restored.cue", path: "/out/restored.cue", sizeBytes: 128 },
+      { fileName: "track.img", path: "/out/track.img", sizeBytes: 2352 },
+      { fileName: "track02.wav", path: "/out/track02.wav", sizeBytes: 2352 },
+    ];
+    const raw = {
+      dispose: vi.fn().mockResolvedValue(undefined),
+      fileName: "restored.cue",
+      path: "/out/restored.cue",
+      size: 128,
+      vfs,
+    };
+    const compressed = {
+      dispose: vi.fn().mockResolvedValue(undefined),
+      fileName: "restored.pbp",
+      path: "/out/restored.pbp",
+      size: 4096,
+      vfs,
+    };
+    mocks.runtime.workerIo.stageSources.mockResolvedValue([
+      { cleanup: vi.fn().mockResolvedValue(undefined), filePath: "/work/disc.cue" },
+      { cleanup: vi.fn().mockResolvedValue(undefined), filePath: "/work/undo.ppf" },
+    ]);
+    mocks.invokeRomWeaverPpfUndoWorker.mockResolvedValue({ cleanup, filePath: raw.path, files });
+    mocks.runtime.workerIo.createWorkerOutput.mockResolvedValue(raw);
+    mocks.runtime.compression.create.mockResolvedValue({ output: compressed });
+    mocks.runtime.output.createSource.mockResolvedValue(compressed);
+    await api.undoPpf({
+      compression: "pbp",
+      metadata: { cueText: 'FILE "track.img" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n' },
+      outputName: "restored.cue",
+      patch: blob("undo.ppf"),
+      rom: blob("disc.cue"),
+    });
+    const request = mocks.runtime.compression.create.mock.calls.at(-1)?.[0];
+    expect(request?.format).toBe("pbp");
+    expect(
+      request?.romSpecific?.pbp?.discs?.[0]?.imageFiles.map((file: { fileName: string }) => file.fileName),
+    ).toEqual(["track.img", "track02.wav"]);
   });
 
   it("cleans restored and staged inputs when archive compression fails", async () => {

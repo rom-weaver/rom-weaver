@@ -1295,10 +1295,10 @@ export const ROM_WEAVER_CONTAINER_FORMATS = [
   {
     "aliases": [],
     "capabilities": {
-      "create": false,
+      "create": true,
       "createThreads": {
-        "maxThreads": 1,
-        "parallel": false
+        "maxThreads": null,
+        "parallel": true
       },
       "extract": true,
       "extractThreads": {
@@ -1307,7 +1307,21 @@ export const ROM_WEAVER_CONTAINER_FORMATS = [
       },
       "probeDetails": true
     },
-    "defaultOutput": null,
+    "defaultOutput": {
+      "automaticParentKinds": [],
+      "automaticSourceExtensions": [],
+      "compressionInputExtensions": [
+        "bin",
+        "cue"
+      ],
+      "decompressionInputExtensions": [
+        "pbp"
+      ],
+      "format": "pbp",
+      "label": "PBP",
+      "outputExtension": "pbp",
+      "outputExtensionStrategy": "replace"
+    },
     "extensions": [
       ".pbp"
     ],
@@ -1702,6 +1716,7 @@ export const ROM_WEAVER_CONTAINER_FORMAT_ALIASES = {
 export const ROM_WEAVER_CREATE_CONTAINER_FORMATS = [
   "zip",
   "7z",
+  "pbp",
   "chd",
   "rvz",
   "z3ds"
@@ -2812,6 +2827,7 @@ export const ROM_WEAVER_ERROR_CODES = {
   "cia.unsupported_title": "UNSUPPORTED_FORMAT",
   "container.not_3ds": "UNSUPPORTED_FORMAT",
   "disc.not_gamecube_wii": "UNSUPPORTED_FORMAT",
+  "disc.not_ps1": "UNSUPPORTED_FORMAT",
   "extract.all_entries_ignored": "COMPRESSION_FAILED",
   "extract.max_depth_exceeded": "ARCHIVE_DEPTH_EXCEEDED",
   "extract.no_container": "UNSUPPORTED_FORMAT",

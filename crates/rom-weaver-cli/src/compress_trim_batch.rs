@@ -2016,7 +2016,7 @@ pub(super) fn ensure_compress_preserves_inputs(
         return Ok(());
     }
     let mut pending = inputs.to_vec();
-    if format == "chd" {
+    if matches!(format, "chd" | "pbp") {
         for input in inputs
             .iter()
             .filter(|input| detect_disc_sheet(input).is_some())

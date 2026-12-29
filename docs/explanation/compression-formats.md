@@ -1,6 +1,6 @@
-# ROM compression formats: CHD, RVZ, Z3DS, ZIP/7z
+# ROM compression formats: CHD, PBP, RVZ, Z3DS, ZIP/7z
 
-Compare ROM compression formats. CHD and RVZ suit disc images. Z3DS suits Nintendo 3DS files, and ZIP or 7z suits general archives.
+Compare ROM compression formats. CHD, PBP, and RVZ suit disc images. Z3DS suits Nintendo 3DS files, and ZIP or 7z suits general archives.
 
 They differ in their inputs, emulator compatibility, and extraction requirements. [Compress](https://rom-weaver.com/compress-files) creates each of them in the browser.
 
@@ -9,7 +9,7 @@ They differ in their inputs, emulator compatibility, and extraction requirements
 
 - [Which format should I choose?](#which-format-should-i-choose)
 - [Two kinds of compression](#two-kinds-of-compression)
-- [Compressed disc images: CHD, RVZ, CSO, and ZSO](#compressed-disc-images-chd-rvz-cso-and-zso)
+- [Compressed disc images: CHD, PBP, RVZ, CSO, and ZSO](#compressed-disc-images-chd-pbp-rvz-cso-and-zso)
 - [3DS ROM compression: Z3DS](#3ds-rom-compression-z3ds)
 - [General archives: ZIP and 7z](#general-archives-zip-and-7z)
 - [Trim, compress, or both](#trim-compress-or-both)
@@ -39,6 +39,7 @@ The formats differ in what they accept:
 | Format | Intended input | Playback and extraction |
 | --- | --- | --- |
 | [CHD](../how-to/convert-to-chd-browser.md) | Supported CD/DVD disc images (`.cue`/`.gdi`/`.iso`/`.bin`) | Compatible emulators read CHD directly; others need an extracted image. |
+| [PBP](../how-to/work-with-archives.md#create-a-playstation-pbp) | One to five raw MODE2/2352 PlayStation 1 discs (`.cue`/`.bin`) | PlayStation 1 emulators and PSP EBOOT readers that accept PBP read it directly. Other tools need an extracted CUE/BIN set. |
 | [RVZ](../how-to/convert-to-rvz-browser.md) | GameCube and Wii disc images | Dolphin reads RVZ directly; tools requiring ISO need extraction. |
 | [Z3DS](../how-to/convert-to-z3ds-browser.md) | Supported Nintendo 3DS payloads | Azahar 2123 and later support Z3DS; other tools may require the extracted payload. |
 | [CSO and ZSO](../reference/formats.md#cso-and-zso-output) | One disc image with 2048-byte sectors, such as a PSP or PlayStation 2 `.iso` | PSP and PlayStation 2 players read them directly; neither holds audio tracks. |
@@ -61,11 +62,13 @@ A general archive such as ZIP or 7z wraps any file. To play the game, the bytes 
 
 A compressed disc image such as CHD or RVZ is a purpose-built container for one disc. Compatible emulators read it directly, without a separate extracted copy. That compatibility depends on the emulator and platform.
 
-## Compressed disc images: CHD, RVZ, CSO, and ZSO
+## Compressed disc images: CHD, PBP, RVZ, CSO, and ZSO
 
 **CHD** is a purpose-built container for media images. The official [chdman documentation](https://docs.mamedev.org/tools/chdman.html) covers raw, hard-disk, CD, and DVD images. rom-weaver creates CHD from `.cue`, `.gdi`, `.iso`, and `.bin` disc images, and from raw and hard-disk images. A/V CHD creation needs the CLI. The [formats reference](../reference/formats.md) lists the input rules. Use the [browser CHD guide](../how-to/convert-to-chd-browser.md) or the [CLI archive guide](../how-to/work-with-archives.md#compress-a-rom-or-disc-image-instead).
 
 Browser extraction: [Decompress CHD to ISO, BIN/CUE, or GDI](../how-to/extract-chd-browser.md).
+
+**PBP** holds a PlayStation 1 EBOOT disc image. It stores one to five raw MODE2/2352 PlayStation 1 discs with audio in one file. PlayStation 1 emulators and PSP/POPS tools that support PBP can read it directly. Other tools must extract the CUE/BIN files first. The CLI and browser create PBP from PS1 `.cue`/`.bin` sets and reject non-PS1 discs. [Create a PlayStation PBP](../how-to/work-with-archives.md#create-a-playstation-pbp) has the CLI recipe.
 
 **RVZ** is Dolphin's format for GameCube and Wii discs. It understands disc padding, and [Dolphin](https://dolphin-emu.org/docs/faq/) plays it directly.
 

@@ -18,6 +18,7 @@ For the browser, use [Extract files](extract-files-browser.md) or [Compress](con
   - [Extract a CHD](#extract-a-chd)
   - [Merge or split a CUE or GDI disc](#merge-or-split-a-cue-or-gdi-disc)
   - [Extract a PlayStation PBP](#extract-a-playstation-pbp)
+  - [Create a PlayStation PBP](#create-a-playstation-pbp)
   - [Check a CHD](#check-a-chd)
   - [Extract an ISO from RVZ](#extract-an-iso-from-rvz)
   - [Convert a 3DS CIA to CCI](#convert-a-3ds-cia-to-cci)
@@ -192,6 +193,22 @@ rom-weaver extract --input game.pbp --output game-disc
 ```
 
 Add `--split-bin` to get one BIN per track, named `game (Track 1).bin` and so on. A PBP with several discs gives one set per disc, named `game.disc01`, `game.disc02`, and so on.
+
+### Create a PlayStation PBP
+
+Compress one PlayStation 1 CUE/BIN disc to a PBP:
+
+```sh
+rom-weaver compress --input disc.cue --format pbp --output game.pbp
+```
+
+For a multi-disc game, pass each disc's CUE sheet in disc order:
+
+```sh
+rom-weaver compress --input disc1.cue --input disc2.cue --format pbp --output game.pbp
+```
+
+Each input must be a raw MODE2/2352 PlayStation 1 disc. A `.cue` needs a MODE2/2352 track 1 and only AUDIO tracks after it. A `.cue` also needs every referenced track file. A raw `.bin` must also be identified as PlayStation 1. PBP holds one to five discs.
 
 ### Check a CHD
 

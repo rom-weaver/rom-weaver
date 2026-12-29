@@ -255,6 +255,17 @@ const ZIP_DEFAULT_OUTPUT: ContainerDefaultOutputMetadata = ContainerDefaultOutpu
     decompression_input_extensions: &["zip", "zipx"],
 };
 
+const PBP_DEFAULT_OUTPUT: ContainerDefaultOutputMetadata = ContainerDefaultOutputMetadata {
+    format: "pbp",
+    label: "PBP",
+    output_extension: "pbp",
+    output_extension_strategy: ContainerOutputExtensionStrategy::Replace,
+    automatic_parent_kinds: &[],
+    automatic_source_extensions: &[],
+    compression_input_extensions: &["bin", "cue"],
+    decompression_input_extensions: &["pbp"],
+};
+
 const CHD_DEFAULT_OUTPUT: ContainerDefaultOutputMetadata = ContainerDefaultOutputMetadata {
     format: "chd",
     label: "CHD",
@@ -601,8 +612,8 @@ static CONTAINER_FORMAT_REGISTRY: &[ContainerFormatRegistration] = &[
     },
     ContainerFormatRegistration {
         descriptor: &PBP,
-        capabilities: EXTRACT_ONLY_PARALLEL,
-        default_output: None,
+        capabilities: CREATE_AND_EXTRACT_PARALLEL,
+        default_output: Some(PBP_DEFAULT_OUTPUT),
         handler: ContainerHandlerKind::Pbp,
     },
     ContainerFormatRegistration {

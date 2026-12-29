@@ -297,7 +297,7 @@ const runCompression = async (
   request: Parameters<ReturnType<typeof useDiscRun>["run"]>[0],
 ) => {
   const { discs, files, inputInfo, split } = inputs;
-  if (!discs.length || request.format === "chd") {
+  if (!discs.length || request.format === "chd" || request.format === "pbp") {
     // No disc is rewritten, so an earlier run's warnings do not apply.
     runs.discRun.cancel();
     await runs.compressRun.run({ ...request, files, validated: inputInfo?.validated ?? undefined });

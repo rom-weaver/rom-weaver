@@ -860,6 +860,11 @@ msgstr "Ein Patch funktioniert nur mit genau der ROM, die sein Autor verwendet h
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.disc.noSwitchPbp"
+msgstr "Eine PBP hat keine separaten BIN-Dateien, daher gibt es keinen Aufteilen-Schalter."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.playlist.dropInfo"
 msgstr "Eine Playlist führt jede Disc eines Spiels mit mehreren Discs auf, damit ein Emulator die Disc wechseln kann."
 
@@ -7152,6 +7157,11 @@ msgstr "Anleitungen zum Patchen"
 #: src/presentation/localization/messages.ts
 msgid "ui.player.pause"
 msgstr "Pause"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.compress.pbpNeedsDisc"
+msgstr "PBP speichert nur CD-Images von PlayStation 1, und {name} ist keines. Wähle ein anderes Ausgabeformat."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

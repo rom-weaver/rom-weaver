@@ -209,7 +209,7 @@ impl ChdContainerHandler {
     /// first track that falls inside a GD-ROM high-density area (when the sheet
     /// carries `REM HIGH-DENSITY AREA` markers). Callers frame the result as a CD
     /// (with implicit 4-frame padding) or synthesize a GD-ROM layout from it.
-    fn resolve_cue_tracks(&self, path: &Path) -> Result<(Vec<DiscTrack>, Option<u32>)> {
+    pub(crate) fn resolve_cue_tracks(&self, path: &Path) -> Result<(Vec<DiscTrack>, Option<u32>)> {
         let (tracks, high_density_first) = self.parse_cue_pending_tracks(path)?;
         if tracks.is_empty() {
             return Err(RomWeaverError::Validation(format!(

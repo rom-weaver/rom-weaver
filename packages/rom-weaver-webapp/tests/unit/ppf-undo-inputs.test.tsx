@@ -108,12 +108,13 @@ describe("PPF Undo ingestion", () => {
     "retains disc companions and selects the track relative to $sheetPath",
     async ({ sheetPath, trackPath, target }) => {
       const sheet = output(sheetPath, `FILE ${target} BINARY`);
+      const cueText = `FILE "${target}" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n`;
       const track = output(trackPath, "track");
       const audio = output("/disc/audio.bin", "audio");
       mocks.ingest.mockResolvedValue({
         result: {
           assets: [
-            { ...asset(sheet.path), kind: "cue", discGroupId: "disc" },
+            { ...asset(sheet.path), kind: "cue", discGroupId: "disc", cueText },
             { ...asset(track.path), kind: "bin", discGroupId: "disc" },
             { ...asset(audio.path), kind: "bin", discGroupId: "disc" },
           ],
@@ -133,6 +134,7 @@ describe("PPF Undo ingestion", () => {
       ).toEqual(["track.bin", "audio.bin"]);
       expect(result.current.getPrepared(rom)?.output).toBe(sheet);
       expect(result.current.getPrepared(rom)?.target).toBe(target);
+      expect(result.current.getPrepared(rom)?.metadata?.cueText).toBe(cueText);
       expect(result.current.getPrepared(rom)?.companions).toEqual([track, audio]);
       expect(audio.dispose).not.toHaveBeenCalled();
       act(() => result.current.release(rom));

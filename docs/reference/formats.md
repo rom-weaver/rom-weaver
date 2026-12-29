@@ -111,7 +111,7 @@ For everyday extract, convert, and compress steps, see [Extract, convert, and co
 | ECM | none | `.ecm` | ✅ | ✅ ⁶ | ❌ |
 | CSO | `ciso` | `.cso`, `.ciso` | ✅ | ✅ ³ | ✅ ⁸ |
 | ZSO | `ziso` | `.zso` | ✅ | ✅ | ✅ ⁸ |
-| PBP | none | `.pbp` | ✅ | ✅ | ❌ |
+| PBP | none | `.pbp` | ✅ | ✅ | ✅ |
 | CHD | `chd-cd`, `chd-gd`, `chd-dvd`, `chd-raw`, `chd-hd`, `chd-av`, `chd-ld` | `.chd` | ✅ | ✅ ² | ✅ ² |
 | GameCube CISO | `gc-ciso` | `.ciso` | ✅ | ✅ ⁵ | ❌ |
 | GCZ | none | `.gcz` | ✅ | ✅ | ❌ |
@@ -241,6 +241,7 @@ Browser procedure: [convert CIA to CCI](../how-to/convert-cia-to-cci-browser.md)
 | Z3DS | `zstd` |
 | CSO | `deflate` |
 | ZSO | `lz4` |
+| PBP | `deflate` |
 | CHD | `store`, `zlib`, `zstd`, `lzma`, `huff`, `flac`, `cdlz`, `cdzl`, `cdzs`, `cdfl`, `avhuff` |
 
 `huffman` aliases `huff`; `avhu` aliases `avhuff`. CHD accepts repeated codec options for MAME-style codec lists.
@@ -365,7 +366,9 @@ Audio beyond the ISO volume is retained when the TOC describes audio, its first 
 
 The populated index count must cover the block count required by the selected disc extent; missing blocks are rejected. Surplus blocks past the extent are ignored with a warning. Each decoded block must cover its own extent; the final block may be short or padded.
 
-`checksum` and `identify` hash one extracted file, so they need `--select <name>.bin`, or `--select <name>.discNN.bin` for a multi-disc PBP. A CHD holds a single disc, so CHD conversion takes one disc's cue sheet per run; with several discs selected, the Compress page offers only ZIP and 7z, which keep every selected cue and bin file in one archive. The CLI `compress` command does not open a PBP: it stores the `.pbp` file as is.
+`checksum` and `identify` hash one extracted file, so they need `--select <name>.bin`, or `--select <name>.discNN.bin` for a multi-disc PBP. A CHD holds a single disc, so CHD conversion takes one disc's cue sheet per run. Multiple discs can be packed into one PBP, up to five discs. A ZIP or 7z archive holds every selected cue and bin file.
+
+`compress --format pbp`, browser Compress, and browser Convert create PlayStation 1 PBP files. They take one to five MODE2/2352 `.cue` disc sets. One raw `.bin` needs MODE2/2352 and PlayStation 1 identification. Each CUE needs a MODE2/2352 track 1 followed only by AUDIO tracks. Every referenced track is required, with no extra files. Multi-disc inputs keep their added order. Creation writes `PARAM.SFO` and stores audio tracks. Other disc formats fail with `disc.not_ps1`. For one complete MODE2/2352 `.cue` disc, Compress offers PBP beside CHD. A bare PlayStation 1 `.bin` with a Mode 2/2352 first sector also gets PBP. For two to five discs, Compress offers PBP beside ZIP and 7z. Convert offers PBP for loose or unpacked CUE disc sets too. Apply and PPF Undo offer PBP for matching PS1 CUE disc sets. MODE1/2352 `.cue` discs, `.gdi`, and Dreamcast high-density CUE sheets are not offered PBP. The CLI `compress` command does not open an existing PBP as a disc. When archiving, it stores the `.pbp` file as is.
 
 For a selected PS1 `.pbp`, including one inside nested archives, the Emulator page validates every disc. The Emulator page extracts every cue and bin file from every validated PS1 PBP, regardless of compression or index layout, then prepares a ZIP with an M3U playlist through the existing playlist command. The bundle retains every extracted disc and track, within the sizing rules above.
 

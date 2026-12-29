@@ -37,11 +37,11 @@ type CompressionParentKindEntry = {
 };
 
 type ContainerCompressionFormat = Exclude<CompressionFormat, "none">;
-type RomSpecificCompressionFormat = Extract<ContainerCompressionFormat, "chd" | "rvz" | "z3ds">;
+type RomSpecificCompressionFormat = Extract<ContainerCompressionFormat, "chd" | "pbp" | "rvz" | "z3ds">;
 type ArchiveCompressionFormat = Exclude<ContainerCompressionFormat, RomSpecificCompressionFormat>;
-type RomSpecificRuntimeCreateMethod = "createChd" | "createRvz" | "createZ3ds";
-type RomSpecificRuntimeExtractMethod = "extractChd" | "extractRvz" | "extractZ3ds";
-type RomSpecificRuntimeScope = Extract<RuntimeWorkerSourceScope, "chd" | "rvz" | "z3ds">;
+type RomSpecificRuntimeCreateMethod = "createChd" | "createPbp" | "createRvz" | "createZ3ds";
+type RomSpecificRuntimeExtractMethod = "extractChd" | "extractPbp" | "extractRvz" | "extractZ3ds";
+type RomSpecificRuntimeScope = Extract<RuntimeWorkerSourceScope, "chd" | "pbp" | "rvz" | "z3ds">;
 type GeneratedContainerDefaultOutput = NonNullable<(typeof ROM_WEAVER_CONTAINER_FORMATS)[number]["defaultOutput"]>;
 
 type CompressionFormatRegistrationBase<TFormat extends CompressionFormat> = {
@@ -119,6 +119,9 @@ const getZ3dsOutputExtension = ({ inputFileName }: CompressionOutputExtensionCon
 const getChdExtractedFileName = (source: ByteProbeableSource): string =>
   replaceFileExtension(source.fileName || "input.chd", chdModeFromMetadata(source.metadata) === "cd" ? "bin" : "iso");
 
+const getPbpExtractedFileName = (source: ByteProbeableSource): string =>
+  replaceFileExtension(source.fileName || "input.pbp", "bin");
+
 const getRvzExtractedFileName = (source: ByteProbeableSource): string =>
   replaceFileExtension(source.fileName || "input.rvz", "iso");
 
@@ -195,6 +198,18 @@ const ROM_SPECIFIC_RUNTIME_REGISTRY = {
       sidecar: "chd-track",
     },
     scope: "chd",
+  },
+  pbp: {
+    create: "createPbp",
+    extract: "extractPbp",
+    extractedFileName: getPbpExtractedFileName,
+    fallbackFileName: "input.pbp",
+    pathPrefix: {
+      create: "pbp-image",
+      extract: "pbp-input",
+      sidecar: "pbp-track",
+    },
+    scope: "pbp",
   },
   rvz: {
     create: "createRvz",

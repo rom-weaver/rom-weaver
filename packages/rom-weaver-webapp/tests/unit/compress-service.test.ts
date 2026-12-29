@@ -13,7 +13,7 @@ import {
 } from "../../src/webapp/compress-service.ts";
 
 const file = (name: string, contents: string | Uint8Array = "rom") => new File([contents], name);
-const options = (compression: "zip" | "7z" | "chd" | "rvz" | "z3ds"): ApplyWorkflowOptions => ({
+const options = (compression: "zip" | "7z" | "chd" | "pbp" | "rvz" | "z3ds"): ApplyWorkflowOptions => ({
   output: { compression, container: { profile: "low", zipCodec: "deflate" }, outputName: "release" },
   signal: new AbortController().signal,
   workers: { threads: 3 },
@@ -646,6 +646,279 @@ it("offers and creates CHD only for a complete GDI group", async () => {
       },
     }),
   );
+});
+
+describe("PlayStation 1 PBP inputs", () => {
+  const mode2Cue = (track: string) => `FILE "${track}" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n`;
+  const audioCue = (data: string, audio: string) =>
+    `FILE "${data}" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n` +
+    `FILE "${audio}" BINARY\n  TRACK 02 AUDIO\n    INDEX 01 00:00:00\n`;
+  const discFiles = (name: string, extraAudio = false): File[] => {
+    const data = file(`${name}.bin`, new Uint8Array(2352));
+    if (!extraAudio) return [file(`${name}.cue`, mode2Cue(`${name}.bin`)), data];
+    const audio = file(`${name}-audio.bin`, new Uint8Array(2352));
+    return [file(`${name}.cue`, audioCue(`${name}.bin`, `${name}-audio.bin`)), data, audio];
+  };
+
+  it("offers PBP beside CHD for one complete MODE2/2352 CUE disc and keeps CHD as the default", async () => {
+    const files = discFiles("disc1");
+    const validated = await validateCompressInputs(files);
+    expect(getCompressFormats(validated)).toEqual(["zip", "7z", "chd", "pbp"]);
+    expect(getDefaultCompressFormat(validated, { allowSpecial: true, fallback: "zip" })).toBe("chd");
+  });
+
+  it("offers PBP without CHD for two to five complete MODE2/2352 CUE discs and keeps the archive fallback", async () => {
+    for (const count of [2, 5]) {
+      const files = Array.from({ length: count }, (_, index) => discFiles(`disc${index + 1}`)).flat();
+      const validated = await validateCompressInputs(files);
+      expect(getCompressFormats(validated)).toEqual(["zip", "7z", "pbp"]);
+      expect(getDefaultCompressFormat(validated, { allowSpecial: true, fallback: "7z" })).toBe("7z");
+      expect(validated.sheetProblem).toBeTruthy();
+    }
+  });
+
+  it.each([
+    { label: "six discs", build: () => Array.from({ length: 6 }, (_, index) => discFiles(`disc${index + 1}`)).flat() },
+    {
+      label: "a missing track",
+      build: () => [
+        file("disc1.cue", mode2Cue("missing.bin")),
+        file("disc2.cue", mode2Cue("disc2.bin")),
+        file("disc2.bin", new Uint8Array(2352)),
+      ],
+    },
+    {
+      label: "a MODE1/2352 disc",
+      build: () => [
+        ...discFiles("disc1"),
+        file("disc2.cue", 'FILE "disc2.bin" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n'),
+        file("disc2.bin", new Uint8Array(2352)),
+      ],
+    },
+    {
+      label: "a GDI disc",
+      build: () => [
+        ...discFiles("disc1"),
+        file("disc2.gdi", '1\n1 0 4 2352 "disc2.bin" 0\n'),
+        file("disc2.bin", new Uint8Array(2352)),
+      ],
+    },
+    {
+      label: "a Dreamcast high-density CUE disc",
+      build: () => [
+        ...discFiles("disc1"),
+        file(
+          "disc2.cue",
+          'REM HIGH-DENSITY AREA\nFILE "disc2.bin" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n',
+        ),
+        file("disc2.bin", new Uint8Array(2352)),
+      ],
+    },
+    {
+      label: "an unreferenced extra track",
+      build: () => [...discFiles("disc1"), ...discFiles("disc2"), file("extra.bin", new Uint8Array(2352))],
+    },
+  ])("does not offer PBP for $label", async ({ build }) => {
+    expect(await formatsOf(build())).not.toContain("pbp");
+  });
+
+  it("does not offer PBP for a second data track", async () => {
+    const files = [
+      file(
+        "disc1.cue",
+        'FILE "disc1.bin" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n' +
+          'FILE "disc1-2.bin" BINARY\n  TRACK 02 MODE2/2352\n    INDEX 01 00:00:00\n',
+      ),
+      file("disc1.bin", new Uint8Array(2352)),
+      file("disc1-2.bin", new Uint8Array(2352)),
+    ];
+    expect(await formatsOf(files)).not.toContain("pbp");
+  });
+
+  it("offers PBP beside CHD for a bare PlayStation 1 .bin of whole 2352-byte sectors", async () => {
+    const mode2Header = () => {
+      const sector = new Uint8Array(2352 * 4);
+      sector[0] = 0x00;
+      sector.fill(0xff, 1, 11);
+      sector[11] = 0x00;
+      sector[15] = 0x02;
+      return sector;
+    };
+    const runtimeWith = (probe: Record<string, string>) => async () =>
+      ({ compression: { probe: async () => ({ entries: [], ...probe }) } }) as unknown as WorkflowRuntime;
+    const source = file("game.bin", mode2Header());
+    const validated = await validateCompressInputs([source], runtimeWith({ platform: "Sony PlayStation" }));
+    expect(getCompressFormats(validated)).toEqual(["zip", "7z", "chd", "pbp"]);
+    expect(getDefaultCompressFormat(validated, { allowSpecial: true, fallback: "zip" })).toBe("chd");
+    expect(
+      await formatsOf([file("odd.bin", new Uint8Array(2353))], runtimeWith({ platform: "Sony PlayStation" })),
+    ).toEqual(["zip", "7z"]);
+    expect(
+      await formatsOf([file("game.bin", new Uint8Array(2352 * 4))], runtimeWith({ platform: "Sony PlayStation" })),
+    ).toEqual(["zip", "7z", "chd"]);
+    expect(await formatsOf([file("game.bin", mode2Header())], runtimeWith({ platform: "Sony PlayStation 2" }))).toEqual(
+      ["zip", "7z"],
+    );
+  });
+
+  it("names the CUE the engine rejects with disc.not_ps1", async () => {
+    for (const files of [discFiles("disc1"), [...discFiles("disc1"), ...discFiles("disc2")]]) {
+      const { create, runtime } = makeRuntime();
+      create.mockRejectedValue(
+        Object.assign(new Error("`disc1.cue` is not a PlayStation 1 disc [disc.not_ps1]"), {
+          code: "UNSUPPORTED_FORMAT",
+          details: { engineCode: "disc.not_ps1" },
+        }),
+      );
+      const failure = await compressFiles(files, options("pbp"), runtime).catch((error: unknown) => error);
+      expect(failure).toBeInstanceOf(ContainerInputRejectedError);
+      expect((failure as ContainerInputRejectedError).format).toBe("pbp");
+      expect((failure as ContainerInputRejectedError).fileName).toBe("disc1.cue");
+    }
+    const { create, runtime } = makeRuntime();
+    create.mockRejectedValue(
+      Object.assign(new Error("`disc2.cue` is not a PlayStation 1 disc [disc.not_ps1]"), {
+        code: "UNSUPPORTED_FORMAT",
+        details: { engineCode: "disc.not_ps1" },
+      }),
+    );
+    const failure = await compressFiles([...discFiles("disc1"), ...discFiles("disc2")], options("pbp"), runtime).catch(
+      (error: unknown) => error,
+    );
+    expect(failure).toBeInstanceOf(ContainerInputRejectedError);
+    expect((failure as ContainerInputRejectedError).fileName).toBe("disc2.cue");
+  });
+
+  it("matches staged folder and suffix names when naming the rejected CUE", async () => {
+    const folderFiles = [
+      file("disc1/game.cue", mode2Cue("track.bin")),
+      file("disc1/track.bin", new Uint8Array(2352)),
+      file("disc2/game.cue", mode2Cue("track.bin")),
+      file("disc2/track.bin", new Uint8Array(2352)),
+    ];
+    const folderRun = makeRuntime();
+    folderRun.create.mockRejectedValue(
+      Object.assign(new Error("`/input/disc-2/disc2_game.cue` is not a PlayStation 1 disc [disc.not_ps1]"), {
+        code: "UNSUPPORTED_FORMAT",
+        details: { engineCode: "disc.not_ps1" },
+      }),
+    );
+    const folderFailure = await compressFiles(folderFiles, options("pbp"), folderRun.runtime).catch(
+      (error: unknown) => error,
+    );
+    expect(folderFailure).toBeInstanceOf(ContainerInputRejectedError);
+    expect((folderFailure as ContainerInputRejectedError).fileName).toBe("disc2/game.cue");
+
+    const suffixFiles = [
+      file("disc.cue", mode2Cue("track1.bin")),
+      file("track1.bin", new Uint8Array(2352)),
+      file("Bonus disc.cue", mode2Cue("track2.bin")),
+      file("track2.bin", new Uint8Array(2352)),
+    ];
+    const suffixRun = makeRuntime();
+    suffixRun.create.mockRejectedValue(
+      Object.assign(new Error("`Bonus disc.cue` is not a PlayStation 1 disc [disc.not_ps1]"), {
+        code: "UNSUPPORTED_FORMAT",
+        details: { engineCode: "disc.not_ps1" },
+      }),
+    );
+    const suffixFailure = await compressFiles(suffixFiles, options("pbp"), suffixRun.runtime).catch(
+      (error: unknown) => error,
+    );
+    expect(suffixFailure).toBeInstanceOf(ContainerInputRejectedError);
+    expect((suffixFailure as ContainerInputRejectedError).fileName).toBe("Bonus disc.cue");
+
+    const collisionFiles = [
+      file("disc_1/game.cue", mode2Cue("track.bin")),
+      file("disc_1/track.bin", new Uint8Array(2352)),
+      file("disc?1/game.cue", mode2Cue("track.bin")),
+      file("disc?1/track.bin", new Uint8Array(2352)),
+    ];
+    const collisionRun = makeRuntime();
+    collisionRun.create.mockRejectedValue(
+      Object.assign(new Error("`/input/disc_1_game-2.cue` is not a PlayStation 1 disc [disc.not_ps1]"), {
+        code: "UNSUPPORTED_FORMAT",
+        details: { engineCode: "disc.not_ps1" },
+      }),
+    );
+    const collisionFailure = await compressFiles(collisionFiles, options("pbp"), collisionRun.runtime).catch(
+      (error: unknown) => error,
+    );
+    expect(collisionFailure).toBeInstanceOf(ContainerInputRejectedError);
+    expect((collisionFailure as ContainerInputRejectedError).fileName).toBe("disc?1/game.cue");
+
+    const controlAfterValid = [
+      file("disc_1/game.cue", mode2Cue("track.bin")),
+      file("disc_1/track.bin", new Uint8Array(2352)),
+      file("disc\t1/game.cue", mode2Cue("track.bin")),
+      file("disc\t1/track.bin", new Uint8Array(2352)),
+    ];
+    const controlRun = makeRuntime();
+    controlRun.create.mockRejectedValue(
+      Object.assign(new Error("`/input/disc_1_game-2.cue` is not a PlayStation 1 disc [disc.not_ps1]"), {
+        code: "UNSUPPORTED_FORMAT",
+        details: { engineCode: "disc.not_ps1" },
+      }),
+    );
+    const controlFailure = await compressFiles(controlAfterValid, options("pbp"), controlRun.runtime).catch(
+      (error: unknown) => error,
+    );
+    expect(controlFailure).toBeInstanceOf(ContainerInputRejectedError);
+    expect((controlFailure as ContainerInputRejectedError).fileName).toBe("disc\t1/game.cue");
+  });
+
+  it("groups folder-disambiguated discs and a shared track file into separate PBP disc assets", async () => {
+    const folderFiles = [
+      file("disc1/game.cue", mode2Cue("track.bin")),
+      file("disc1/track.bin", new Uint8Array(2352)),
+      file("disc2/game.cue", mode2Cue("track.bin")),
+      file("disc2/track.bin", new Uint8Array(2352)),
+    ];
+    expect(await formatsOf(folderFiles)).toEqual(["zip", "7z", "pbp"]);
+    const folderRun = makeRuntime();
+    await compressFiles(folderFiles, options("pbp"), folderRun.runtime);
+    const folderRequest = folderRun.create.mock.calls[0]?.[0] as {
+      romSpecific?: { pbp?: { discs?: Array<{ fileName: string; imageFiles: Array<{ fileName: string }> }> } };
+    };
+    expect(folderRequest.romSpecific?.pbp?.discs?.map((entry) => entry.fileName)).toEqual([
+      "disc1/game.cue",
+      "disc2/game.cue",
+    ]);
+    expect(
+      folderRequest.romSpecific?.pbp?.discs?.map((entry) => entry.imageFiles.map((file) => file.fileName)),
+    ).toEqual([["disc1/track.bin"], ["disc2/track.bin"]]);
+
+    const shared = file("track.bin", new Uint8Array(2352));
+    const sharedFiles = [file("disc1.cue", mode2Cue("track.bin")), shared, file("disc2.cue", mode2Cue("track.bin"))];
+    expect(await formatsOf(sharedFiles)).toEqual(["zip", "7z", "pbp"]);
+    const sharedRun = makeRuntime();
+    await compressFiles(sharedFiles, options("pbp"), sharedRun.runtime);
+    const sharedRequest = sharedRun.create.mock.calls[0]?.[0] as {
+      romSpecific?: { pbp?: { discs?: Array<{ fileName: string; imageFiles: Array<{ fileName: string }> }> } };
+    };
+    expect(sharedRequest.romSpecific?.pbp?.discs?.map((entry) => entry.fileName)).toEqual(["disc1.cue", "disc2.cue"]);
+    expect(
+      sharedRequest.romSpecific?.pbp?.discs?.map((entry) => entry.imageFiles.map((file) => file.fileName)),
+    ).toEqual([["track.bin"], ["track.bin"]]);
+  });
+
+  it("passes every disc in staged order to the PBP runtime", async () => {
+    // Keep disc2's cue and tracks first in staged order.
+    const staged = [...discFiles("disc2", true), ...discFiles("disc1")];
+    const { create, runtime } = makeRuntime();
+    await compressFiles(staged, options("pbp"), runtime);
+    const request = create.mock.calls[0]?.[0] as {
+      format: string;
+      romSpecific?: { pbp?: { discs?: Array<{ fileName: string; imageFiles: Array<{ fileName: string }> }> } };
+    };
+    expect(request.format).toBe("pbp");
+    expect(request.romSpecific?.pbp?.discs?.map((entry) => entry.fileName)).toEqual(["disc2.cue", "disc1.cue"]);
+    expect(request.romSpecific?.pbp?.discs?.[0]?.imageFiles.map((entry) => entry.fileName)).toEqual([
+      "disc2.bin",
+      "disc2-audio.bin",
+    ]);
+    expect(request.romSpecific?.pbp?.discs?.[1]?.imageFiles.map((entry) => entry.fileName)).toEqual(["disc1.bin"]);
+  });
 });
 
 describe("getDefaultCompressFormat", () => {

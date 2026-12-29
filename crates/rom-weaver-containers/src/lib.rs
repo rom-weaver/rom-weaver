@@ -232,6 +232,10 @@ pub(crate) use rar::RarContainerHandler;
 mod pbp;
 pub(crate) use pbp::PbpContainerHandler;
 
+#[path = "handlers/pbp_create.rs"]
+mod pbp_create;
+pub use pbp_create::cue_is_pbp_compatible;
+
 #[path = "handlers/xiso.rs"]
 mod xiso;
 pub use xiso::XISO_REBUILD_WARNING;

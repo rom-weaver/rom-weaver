@@ -232,13 +232,21 @@ const createRuntimeSourceFromPatchFile = (file: PatchFileInstance, fallbackFileN
   return new Blob([toBlobPart(bytes)], { type: "application/octet-stream" });
 };
 
-const createRuntimeRomSpecificOutputFiles = async (
-  compression: string,
-  patchedRom: PatchFileInstance,
-  outputPlan: PatchedOutputPlan,
-  options: OutputWorkflowOptions | undefined,
-  runtime?: WorkflowRuntime,
-): Promise<PatchFileInstance[] | null> => {
+const createRuntimeRomSpecificOutputFiles = async ({
+  compression,
+  patchedRom,
+  outputPlan,
+  options,
+  pbpImageFiles,
+  runtime,
+}: {
+  compression: string;
+  patchedRom: PatchFileInstance;
+  outputPlan: PatchedOutputPlan;
+  options: OutputWorkflowOptions | undefined;
+  pbpImageFiles?: Array<{ fileName: string; file: PatchFileInstance }>;
+  runtime?: WorkflowRuntime;
+}): Promise<PatchFileInstance[] | null> => {
   type RuntimeCompressionCreateRequest = Parameters<NonNullable<WorkflowRuntime["compression"]["create"]>>[0];
 
   if (!runtime?.compression.create) return null;
@@ -279,6 +287,33 @@ const createRuntimeRomSpecificOutputFiles = async (
           cueFilePath: outputPlan.chdCuePath,
           mode: outputPlan.chdCreateMode,
           sourceMode: outputPlan.chdSourceMode,
+        },
+      },
+      source,
+    };
+  } else if (compression === "pbp") {
+    const discs = pbpImageFiles?.length
+      ? [
+          {
+            fileName: inputFileName,
+            imageFiles: pbpImageFiles.map((entry) => ({
+              fileName: entry.fileName,
+              source: createRuntimeSourceFromPatchFile(entry.file, entry.fileName),
+            })),
+            sheet: source,
+          },
+        ]
+      : undefined;
+    request = {
+      fileName: inputFileName,
+      format: "pbp",
+      options: runtimeOptions,
+      outputName: outputPlan.finalOutputFileName,
+      romSpecific: {
+        pbp: {
+          compressionProfile: getCompressionProfile(options),
+          ...(discs ? { discs } : {}),
+          sourceFileName: outputPlan.pbpSourceFileName,
         },
       },
       source,
@@ -325,11 +360,13 @@ const createSingleFileRomSpecificOutput = async ({
   compression,
   outputFile,
   options,
+  pbpImageFiles,
   runtime,
 }: {
   compression: RomSpecificCompressionFormat;
   outputFile: PatchFileInstance;
   options: OutputWorkflowOptions | undefined;
+  pbpImageFiles?: Array<{ fileName: string; file: PatchFileInstance }>;
   runtime?: WorkflowRuntime;
 }): Promise<PatchFileInstance | null> => {
   const outputPlan = await createOutputPlan({
@@ -339,7 +376,14 @@ const createSingleFileRomSpecificOutput = async ({
     romFile: outputFile,
     runtime,
   });
-  const outputs = await createRuntimeRomSpecificOutputFiles(compression, outputFile, outputPlan, options, runtime);
+  const outputs = await createRuntimeRomSpecificOutputFiles({
+    compression,
+    patchedRom: outputFile,
+    outputPlan,
+    options,
+    pbpImageFiles,
+    runtime,
+  });
   if (!outputs?.[0]) return null;
   await Promise.resolve(getPatchFileCleanup(outputFile)?.()).catch(() => undefined);
   return outputs[0];
@@ -392,13 +436,13 @@ const buildOutputFiles = async (
     await Promise.resolve(patchedCleanup?.()).catch(() => undefined);
     return [compressed];
   }
-  const runtimeRomSpecificOutputs = await createRuntimeRomSpecificOutputFiles(
+  const runtimeRomSpecificOutputs = await createRuntimeRomSpecificOutputFiles({
     compression,
     patchedRom,
     outputPlan,
     options,
     runtime,
-  );
+  });
   if (runtimeRomSpecificOutputs) {
     await Promise.resolve(patchedCleanup?.()).catch(() => undefined);
     return runtimeRomSpecificOutputs;
@@ -576,6 +620,78 @@ const buildDiscGroupArchiveOutput = async (
   };
 };
 
+const buildDiscGroupPbpOutput = async ({
+  baseName,
+  options,
+  outputAssetCleanups,
+  outputAssets,
+  rawOutputSize,
+  runtime,
+}: DiscGroupOutput): Promise<SessionOutputFiles> => {
+  const pbpFileName = appendFileNameExtension(removeKnownOutputExtension(baseName) || baseName, "pbp");
+  const cueOutputs = outputAssets.filter(({ asset }) => asset.kind === "cue");
+  if (cueOutputs.length < 1) throw new Error("PBP output requires one or more CUE disc groups");
+  if (!runtime?.compression.create) throw new Error("Runtime PBP compression capability is unavailable");
+
+  const discs = cueOutputs.map((cueOutput) => {
+    const groupId = cueOutput.asset.groupId;
+    const tracks = outputAssets.filter(
+      ({ asset }) => asset.kind === "track" && (groupId ? asset.groupId === groupId : true),
+    );
+    const cueFile = clonePatchFile(cueOutput.file, cueOutput.asset.fileName);
+    return {
+      fileName: cueOutput.asset.fileName,
+      imageFiles: tracks.map(({ asset, file }) => {
+        const imageFile = clonePatchFile(file, asset.fileName);
+        return {
+          fileName: asset.fileName,
+          source: createRuntimeSourceFromPatchFile(imageFile, asset.fileName),
+        };
+      }),
+      sheet: createRuntimeSourceFromPatchFile(cueFile, cueOutput.asset.fileName),
+    };
+  });
+  const firstDisc = discs[0];
+  if (!firstDisc) throw new Error("PBP output requires one or more CUE disc groups");
+  const result = await runtime.compression.create({
+    fileName: firstDisc.fileName,
+    format: "pbp",
+    options: {
+      logLevel: getLogLevel(options),
+      onLog: options?.onLog,
+      onProgress: (progress: SharedProgressEvent) =>
+        reportProgress(options, {
+          details: progress as RuntimeValue as JsonValue,
+          label: createCompressionProgressLabel({
+            formatLabel: "PBP",
+            label: `Compressing ${firstDisc.fileName} to PBP`,
+            threads: getProgressEventThreadCount(progress),
+          }),
+          percent: getProgressEventPercent(progress),
+          stage: "output",
+        }),
+      signal: options?.signal,
+      threads: getThreads(options),
+    },
+    outputName: pbpFileName,
+    romSpecific: {
+      pbp: {
+        compressionProfile: getCompressionProfile(options),
+        discs,
+      },
+    },
+    source: firstDisc.sheet,
+  });
+  const output = "output" in result ? result.output : result;
+  const file = await createPatchFileFromRuntimeOutput(output, pbpFileName);
+  await runPatchFileCleanups(outputAssetCleanups);
+  return {
+    compressionTimeMs: getPatchFileRuntimeTimingMs(file),
+    files: [file],
+    rawOutputSize,
+  };
+};
+
 const buildDiscGroupChdOutput = async ({
   baseName,
   options,
@@ -689,54 +805,91 @@ const layOutDiscEntries = async ({
   };
 };
 
-const buildSessionOutputFiles = async (
+const prepareSessionOutputAssets = (
   assets: InputAsset[],
   patchedById: Map<string, PatchFileInstance>,
-  options: ApplyWorkflowOptions | undefined,
-  runtime?: WorkflowRuntime,
-): Promise<SessionOutputFiles> => {
-  const outputAssets = assets.map((asset) => {
+): SessionOutputAsset[] =>
+  assets.map((asset) => {
     const patched = patchedById.get(asset.id);
     const file = patched ? patched : clonePatchFile(asset.file);
     if (!file.fileName) file.fileName = asset.fileName;
     return { asset, file };
   });
+
+const resolveSessionOutputCompression = (outputAssets: SessionOutputAsset[], options?: ApplyWorkflowOptions) => {
   const compressionSource =
     outputAssets.find(({ asset }) => asset.patchable)?.asset.file || outputAssets[0]?.asset.file;
-  const compression = OutputCompressionManager.resolveOutputCompression(compressionSource, {
+  return OutputCompressionManager.resolveOutputCompression(compressionSource, {
     compressionFormat: getOutputCompression(options, compressionSource),
   });
-  const requestedOutputName = getRequestedOutputName(options);
-  const outputAssetCleanups = collectPatchFileCleanups(outputAssets.map(({ file }) => file));
-  if (outputAssets.length === 1) {
-    const onlyOutput = outputAssets[0];
-    if (!onlyOutput) throw new Error("No output file was produced");
-    return buildSingleSessionOutput(onlyOutput, compression, options, runtime);
-  }
+};
 
+type SessionDiscGroupLayout = {
+  dispose?: () => Promise<void>;
+  entries: ArchiveOutputEntry[];
+  warnings?: string[];
+};
+
+const layoutDiscGroupEntries = async ({
+  baseName,
+  compression,
+  entries,
+  options,
+  runtime,
+}: {
+  baseName: string;
+  compression: string;
+  entries: ArchiveOutputEntry[];
+  options: ApplyWorkflowOptions | undefined;
+  runtime?: WorkflowRuntime;
+}): Promise<SessionDiscGroupLayout> => {
+  // CHD and PBP hold no separate BIN files, so discs are read as they are.
+  if (compression === "chd" || compression === "pbp") return { entries };
+  return layOutDiscEntries({
+    discName: toDiscOutputBaseName(baseName),
+    entries,
+    options,
+    runtime,
+  });
+};
+
+const buildMultiFileSessionOutput = async ({
+  assets,
+  compression,
+  options,
+  outputAssetCleanups,
+  outputAssets,
+  requestedOutputName,
+  runtime,
+}: {
+  assets: InputAsset[];
+  compression: string;
+  options: ApplyWorkflowOptions | undefined;
+  outputAssetCleanups: Array<() => Promise<void> | void>;
+  outputAssets: SessionOutputAsset[];
+  requestedOutputName: string | undefined;
+  runtime?: WorkflowRuntime;
+}): Promise<SessionOutputFiles> => {
   const baseName = requestedOutputName || getOutputBaseName(assets);
   const namedEntries = createArchiveEntriesFromOutputAssets(outputAssets, baseName);
-  // A CHD has no BIN files, so its disc is written as it was read.
   const {
     dispose: disposeLayout,
     entries,
     warnings,
-  } = compression === "chd"
-    ? { entries: namedEntries, dispose: undefined, warnings: undefined }
-    : await layOutDiscEntries({
-        discName: toDiscOutputBaseName(baseName),
-        entries: namedEntries,
-        options,
-        runtime,
-      });
+  } = await layoutDiscGroupEntries({
+    baseName,
+    compression,
+    entries: namedEntries,
+    options,
+    runtime,
+  });
   const rawOutputSize = entries.reduce((total, entry) => total + entry.size, 0);
-
   const archiveCompression = compression === "none" ? "zip" : compression;
   const archiveOverrides: ArchiveCompressionOverrides | undefined =
     compression === "none" ? { zipCodec: "store" } : undefined;
-  if (archiveCompression === "rvz") throw new Error("RVZ output is not supported for CD disc groups");
-  if (archiveCompression === "z3ds") throw new Error("Z3DS output is not supported for CD disc groups");
-
+  if (archiveCompression === "rvz" || archiveCompression === "z3ds") {
+    throw new Error(`${archiveCompression.toUpperCase()} output is not supported for CD disc groups`);
+  }
   const discGroup: DiscGroupOutput = {
     baseName,
     options,
@@ -752,7 +905,32 @@ const buildSessionOutputFiles = async (
     return { ...built, warnings };
   }
   if (archiveCompression === "chd") return buildDiscGroupChdOutput(discGroup);
+  if (archiveCompression === "pbp") return buildDiscGroupPbpOutput(discGroup);
   throw new Error(`Unsupported multi-file output compression: ${String(archiveCompression)}`);
+};
+
+const buildSessionOutputFiles = async (
+  assets: InputAsset[],
+  patchedById: Map<string, PatchFileInstance>,
+  options: ApplyWorkflowOptions | undefined,
+  runtime?: WorkflowRuntime,
+): Promise<SessionOutputFiles> => {
+  const outputAssets = prepareSessionOutputAssets(assets, patchedById);
+  const compression = resolveSessionOutputCompression(outputAssets, options);
+  if (outputAssets.length === 1) {
+    const onlyOutput = outputAssets[0];
+    if (!onlyOutput) throw new Error("No output file was produced");
+    return buildSingleSessionOutput(onlyOutput, compression, options, runtime);
+  }
+  return buildMultiFileSessionOutput({
+    assets,
+    compression,
+    options,
+    outputAssetCleanups: collectPatchFileCleanups(outputAssets.map(({ file }) => file)),
+    outputAssets,
+    requestedOutputName: getRequestedOutputName(options),
+    runtime,
+  });
 };
 
 export { buildSessionOutputFiles, createSingleFileRomSpecificOutput };

@@ -37,7 +37,7 @@ mod tests {
     use rom_weaver_core::codecs::encode_xz_preset;
     use rom_weaver_core::{
         CancellationToken, ContainerHandlerOperations, NoopProgressSink, OperationContext,
-        RomWeaverError, ThreadBudget, ThreadCapability, ThreadExecution, UnsupportedOp,
+        RomWeaverError, ThreadBudget, ThreadCapability, ThreadExecution,
     };
 
     const TEST_CSO_BLOCK_BYTES: usize = 2 * 1024;
@@ -459,7 +459,13 @@ mod tests {
             )
             .expect_err("extract-only create should be rejected");
         assert!(
-            error.to_string().contains("extract-only"),
+            matches!(
+                &error,
+                RomWeaverError::Unsupported(rom_weaver_core::UnsupportedOp::ExtractOnlyCreate {
+                    format: actual,
+                    ..
+                }) if actual == format
+            ),
             "unexpected error for {format}: {error}"
         );
 
@@ -1049,20 +1055,20 @@ mod tests {
     }
 
     #[test]
-    fn pbp_capabilities_report_parallel_extract_threads() {
+    fn pbp_capabilities_report_parallel_extract_and_create_threads() {
         let registry = ContainerRegistry::new();
         let handler = registry.find_by_name("pbp").expect("pbp handler");
         let capabilities = handler.capabilities();
         assert!(capabilities.probe_details);
         assert!(capabilities.extract);
-        assert!(!capabilities.create);
+        assert!(capabilities.create);
         assert_eq!(
             capabilities.extract_threads,
             expected_parallel_or_single_for_wasm_threads()
         );
         assert_eq!(
             capabilities.create_threads,
-            ThreadCapability::single_threaded()
+            expected_parallel_or_single_for_wasm_threads()
         );
     }
 
@@ -1995,7 +2001,6 @@ mod tests {
             ("bz2", "bz2"),
             ("xz", "xz"),
             ("zst", "zst"),
-            ("pbp", "pbp"),
             ("nfs", "nfs"),
             ("wia", "wia"),
             ("tgc", "tgc"),
@@ -6655,7 +6660,7 @@ mod tests {
     }
 
     #[test]
-    fn pbp_create_is_rejected_with_extract_only_variant() {
+    fn pbp_create_rejects_non_ps1_payload_with_disc_not_ps1_code() {
         let temp_dir = temp_dir_path("pbp-create-variant");
         fs::create_dir_all(&temp_dir).expect("temp dir");
         let input_path = temp_dir.join("payload.bin");
@@ -6677,13 +6682,10 @@ mod tests {
                 },
                 &test_context(&temp_dir, 1),
             )
-            .expect_err("pbp create should be rejected");
-        assert!(
-            matches!(
-                error,
-                RomWeaverError::Unsupported(UnsupportedOp::ExtractOnlyCreate { ref format, .. })
-                    if format == "pbp"
-            ),
+            .expect_err("non-PS1 pbp create should be rejected");
+        assert_eq!(
+            error.code(),
+            Some(rom_weaver_core::ERROR_CODE_DISC_NOT_PS1),
             "unexpected error: {error:?}"
         );
 
@@ -6965,7 +6967,26 @@ mod tests {
         fs::write(&sectors, vec![7; 4096]).expect("sector image");
         let partial_sector = temp_dir.join("partial.iso");
         fs::write(&partial_sector, vec![7; 4097]).expect("partial sector image");
-        let rejected: [Rejected<'_>; 19] = [
+        let ps1_disc = temp_dir.join("ps1.bin");
+        let mut ps1_bytes = vec![0u8; 32 * 0x930];
+        for lba in 0..32usize {
+            let sector = &mut ps1_bytes[lba * 0x930..(lba + 1) * 0x930];
+            sector[..12].copy_from_slice(&[
+                0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00,
+            ]);
+            sector[15] = 0x02;
+            if lba == 16 {
+                let pvd = &mut sector[24..];
+                pvd[0] = 0x01;
+                pvd[1..6].copy_from_slice(b"CD001");
+                pvd[6] = 0x01;
+                pvd[8..19].copy_from_slice(b"PLAYSTATION");
+                pvd[80..84].copy_from_slice(&32u32.to_le_bytes());
+                pvd[84..88].copy_from_slice(&32u32.to_be_bytes());
+            }
+        }
+        fs::write(&ps1_disc, ps1_bytes).expect("ps1 disc fixture");
+        let rejected: [Rejected<'_>; 22] = [
             (
                 "zip",
                 &payload,
@@ -7093,6 +7114,27 @@ mod tests {
                 None,
                 "takes no codec or level",
             ),
+            (
+                "pbp",
+                &ps1_disc,
+                Some("lz4"),
+                None,
+                "unsupported pbp codec `lz4`",
+            ),
+            (
+                "pbp",
+                &ps1_disc,
+                None,
+                Some(10),
+                "pbp level `10` is out of range",
+            ),
+            (
+                "pbp",
+                &payload,
+                None,
+                None,
+                "pbp create only supports PlayStation 1",
+            ),
         ];
         for (format, input, codec, level, expected) in rejected {
             let error = validate(format, input, codec, level)
@@ -7111,6 +7153,8 @@ mod tests {
             ("cso", &sectors, None, Some(9)),
             ("zso", &sectors, Some("lz4"), Some(1)),
             ("zso", &sectors, None, Some(12)),
+            ("pbp", &ps1_disc, Some("deflate"), Some(9)),
+            ("pbp", &ps1_disc, None, None),
         ] {
             validate(format, input, codec, level)
                 .unwrap_or_else(|error| panic!("{format} {codec:?} {level:?}: {error}"));
@@ -7153,7 +7197,9 @@ mod tests {
         creatable.sort_unstable();
         assert_eq!(
             creatable,
-            ["7z", "chd", "cso", "rvz", "xiso", "z3ds", "zip", "zso"]
+            [
+                "7z", "chd", "cso", "pbp", "rvz", "xiso", "z3ds", "zip", "zso"
+            ]
         );
     }
 

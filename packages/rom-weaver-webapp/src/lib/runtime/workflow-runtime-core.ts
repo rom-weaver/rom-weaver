@@ -12,6 +12,7 @@ import type {
   RuntimePatchValidateWorkerInput,
   RuntimePatchWorkerProgress,
   RuntimeRomSpecificCreateChdInput,
+  RuntimeRomSpecificCreatePbpInput,
   RuntimeRomSpecificCreateRvzInput,
   RuntimeRomSpecificCreateZ3dsInput,
   RuntimeRomSpecificExtractChdInput,
@@ -113,6 +114,9 @@ const assertNoLegacyRomSpecificCreateFields = (request: object) => {
 type RomSpecificRuntimeAdapter = {
   createChd?: (
     input: RuntimeRomSpecificCreateChdInput,
+  ) => Promise<Awaited<ReturnType<RuntimeWorkerIo["createWorkerOutput"]>>>;
+  createPbp?: (
+    input: RuntimeRomSpecificCreatePbpInput,
   ) => Promise<Awaited<ReturnType<RuntimeWorkerIo["createWorkerOutput"]>>>;
   createRvz?: (
     input: RuntimeRomSpecificCreateRvzInput,
@@ -601,6 +605,7 @@ const createSharedCompressionRuntime = (
   type RomSpecificExtractRequest = Parameters<NonNullable<WorkflowRuntime["compression"]["extract"]>>[0];
   type RomSpecificCreateInput =
     | RuntimeRomSpecificCreateChdInput
+    | RuntimeRomSpecificCreatePbpInput
     | RuntimeRomSpecificCreateRvzInput
     | RuntimeRomSpecificCreateZ3dsInput;
   type RomSpecificExtractInput =
@@ -627,6 +632,24 @@ const createSharedCompressionRuntime = (
       signal: request.options?.signal,
       source: request.source,
       sourceMode: request.romSpecific?.chd?.sourceMode,
+      threads: request.options?.threads,
+    }),
+    pbp: (request: RomSpecificCreateRequest): RuntimeRomSpecificCreatePbpInput => ({
+      compressionProfile: request.romSpecific?.pbp?.compressionProfile,
+      discs: request.romSpecific?.pbp?.discs,
+      fileName: request.fileName,
+      imageFiles: request.romSpecific?.pbp?.imageFiles,
+      logLevel: request.options?.logLevel,
+      onLog: request.options?.onLog,
+      onProgress: forwardRomSpecificProgress(
+        "output",
+        request.options?.onProgress,
+        `Compressing ${request.fileName} to PBP`,
+      ),
+      outputName: request.outputName,
+      signal: request.options?.signal,
+      source: request.source,
+      sourceFileName: request.romSpecific?.pbp?.sourceFileName,
       threads: request.options?.threads,
     }),
     rvz: (request: RomSpecificCreateRequest): RuntimeRomSpecificCreateRvzInput => ({
@@ -683,7 +706,11 @@ const createSharedCompressionRuntime = (
     registration: RomSpecificCompressionFormatRegistration,
     input: RomSpecificExtractInput,
   ) => {
-    const extract = romSpecificRuntime[registration.extract] as
+    const extractMethod = registration.extract as Exclude<
+      RomSpecificCompressionFormatRegistration["extract"],
+      "extractPbp"
+    >;
+    const extract = romSpecificRuntime[extractMethod] as
       | ((input: RomSpecificExtractInput) => Promise<CompressionExtractResult | RomSpecificCreateOutput>)
       | undefined;
     return extract?.(input);
@@ -742,6 +769,10 @@ const createSharedCompressionRuntime = (
   const extractRomSpecificHandlers = {
     chd: (_registration: RomSpecificCompressionFormatRegistration, request: RomSpecificExtractRequest) =>
       extractChd(request),
+    pbp: (_registration: RomSpecificCompressionFormatRegistration, request: RomSpecificExtractRequest) => {
+      if (!archiveRuntime.extract) throw new Error("Archive compression extraction is unavailable");
+      return archiveRuntime.extract(request);
+    },
     rvz: (registration: RomSpecificCompressionFormatRegistration, request: RomSpecificExtractRequest) =>
       extractSingleOutputRomSpecific(registration, request),
     z3ds: (registration: RomSpecificCompressionFormatRegistration, request: RomSpecificExtractRequest) =>

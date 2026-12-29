@@ -536,4 +536,10 @@ const createBrowserChdRuntime = (
   },
 });
 
-export { createBrowserChdRuntime, stripPrimaryChdTrackSuffix };
+export {
+  createBrowserChdRuntime,
+  hydrateCueSidecars,
+  isolateStagedCue,
+  pointSheetAtStagedTracks,
+  stripPrimaryChdTrackSuffix,
+};

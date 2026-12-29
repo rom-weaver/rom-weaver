@@ -127,6 +127,9 @@ pub const ERROR_CODE_TRIM_UNSUPPORTED_INPUT: &str = "trim.unsupported_input";
 /// A GameCube/Wii (nod) create input is not a GameCube or Wii disc image.
 pub const ERROR_CODE_DISC_NOT_GAMECUBE_WII: &str = "disc.not_gamecube_wii";
 
+/// A PBP create input is not a PlayStation 1 CD disc image.
+pub const ERROR_CODE_DISC_NOT_PS1: &str = "disc.not_ps1";
+
 /// A z3ds create input is not 3DS content (NCSD, NCCH, CIA, or 3DSX).
 pub const ERROR_CODE_CONTAINER_NOT_3DS: &str = "container.not_3ds";
 
@@ -244,6 +247,10 @@ pub const ERROR_CODE_WORKFLOW_CODES: &[(&str, WorkflowErrorCode)] = &[
     ),
     (
         ERROR_CODE_DISC_NOT_GAMECUBE_WII,
+        WorkflowErrorCode::UnsupportedFormat,
+    ),
+    (
+        ERROR_CODE_DISC_NOT_PS1,
         WorkflowErrorCode::UnsupportedFormat,
     ),
     (

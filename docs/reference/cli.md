@@ -117,6 +117,8 @@ Native `extract`, `compress`, and `convert` also accept input `-`. Their [binary
 
 `compress --rvz-block-size BYTES` sets the RVZ block size. Values must be powers of two, from 32768 to 1073741824 bytes. The default is 131072 bytes. Other output formats reject this option.
 
+`compress --format pbp` writes one PBP from one to five MODE2/2352 PlayStation 1 discs. Each disc is a `.cue` CUE/BIN set or one raw MODE2/2352 `.bin` identified as PlayStation 1. A `.cue` needs a MODE2/2352 track 1 followed only by AUDIO tracks. Pass each disc with its own `--input`, in disc order. Missing track files, redundant track inputs, and more than five discs fail validation. Other disc formats fail with `disc.not_ps1`. Examples include MODE1/2352 CUEs, `.gdi`, and Dreamcast high-density CUEs. `--level min` (level 0) stores every block without deflate.
+
 `patch apply` and `patch validate` reject a pipe or other non-regular file as `--input` because patches seek within the ROM.
 
 See [Read from a pipeline](../how-to/identify-and-hash-files.md#read-from-a-pipeline) for examples.
@@ -174,7 +176,7 @@ List-valued flags (`--algo`, `--checksum`, `--checksum-rom`, `--filter`, `--code
 
 A dry run refuses an existing output as the real run does, and `--force` lifts the refusal. A `trim` of a folder keeps existing outputs instead of refusing them, in both kinds of run. This covers `compress`, `convert`, `extract`, `trim`, `patch apply`, `patch create`, `weave create`, and `patch undo`. `patch create --checksum-name` is the exception: the final file name depends on a checksum, so its dry run does not check it. An `extract` dry run also reads the archive listing. It fails when no container matches the input, a `--select` pattern matches no entry, or the filters leave nothing to extract. It checks only the files that the first level of extraction would write, not the contents of nested archives.
 
-Compression, trimming, and explicit patch application retain their detailed plans. A `compress` dry run runs the same codec, level, entry-name, and input checks as the real run for every output format (ZIP, 7z, CHD, RVZ, Z3DS, CSO, ZSO, XISO), so a request that would fail, such as `--codec bogus`, `--codec zstd:99`, or a non-GameCube/Wii input to RVZ or a non-3DS input to Z3DS, fails the same way with the same error and exit code. A `patch apply` or `patch undo` dry run with a Z3DS output applies the same 3DS check to a plain input file. Explicit patch application needs `--output` for its dry-run plan. For a plain ROM, the matching output extension selects raw bytes during planning as it does during application; an explicit compression option overrides that selection. For archive members and disc payloads whose raw extension is not yet known, the plan reports an unresolved format instead of rejecting the requested extension.
+Compression, trimming, and explicit patch application retain their detailed plans. A `compress` dry run runs the same codec, level, entry-name, and input checks as the real run for every output format (ZIP, 7z, CHD, PBP, RVZ, Z3DS, CSO, ZSO, XISO), so a request that would fail, such as `--codec bogus`, `--codec zstd:99`, or a non-GameCube/Wii input to RVZ or a non-3DS input to Z3DS, fails the same way with the same error and exit code. A `patch apply` or `patch undo` dry run with a Z3DS output applies the same 3DS check to a plain input file. Explicit patch application needs `--output` for its dry-run plan. For a plain ROM, the matching output extension selects raw bytes during planning as it does during application; an explicit compression option overrides that selection. For archive members and disc payloads whose raw extension is not yet known, the plan reports an unresolved format instead of rejecting the requested extension.
 
 `playlist`, `save set`, and `save create` dry runs also refuse an existing output without `--force`. An `extract` dry run also refuses `--parent` for an input that is not a CHD.
 
@@ -282,6 +284,7 @@ Joined archives extract normally, including complete archives with volume-like n
 | --- | --- |
 | `.zip`, `.7z` | Any file. An archive keeps every member, including nested archives and the files other commands ignore. A stream wrapper such as `.gz` is unwrapped first. Any other container, such as a CHD, is packed as the ROM or disc inside it. A CUE or GDI is packed with its tracks. |
 | `.chd` | A CUE or GDI sheet, a CD or DVD image, a hard disk image, or a container that holds one. Data that is none of these needs `--format chd-raw`. |
+| `.pbp` | A PlayStation 1 MODE2/2352 CUE or raw `.bin` image, or a container that holds one. Other disc formats fail with `disc.not_ps1`. |
 | `.rvz` | A GameCube or Wii disc in any [format rom-weaver reads](formats.md#container-and-compression-formats). |
 | `.cso`, `.zso` | A CD or DVD image that is not a GameCube, Wii, or Xbox disc; a CUE or BIN with one data track; or a container that holds one of these. |
 | `.z3ds`, `.zcci`, `.zcxi`, `.zcia`, `.z3dsx` | A Nintendo 3DS image. Every extension except `.z3ds` accepts only its own kind of image. `.zcci` also accepts a CIA, converted to a CCI first. |

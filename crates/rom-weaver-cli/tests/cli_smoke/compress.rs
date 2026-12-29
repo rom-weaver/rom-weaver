@@ -382,8 +382,27 @@ fn cso_and_zso_compress_probe_and_extract_round_trip() {
 }
 
 #[test]
-fn compress_pbp_rejects_extract_only_output() {
-    assert_compress_extract_only_rejection("pbp", "out.pbp");
+fn compress_pbp_rejects_non_ps1_input() {
+    let temp = setup_temp_dir();
+    let input = temp.child("plain.bin");
+    fs::write(input.path(), vec![0x5Au8; 8192]).expect("plain input");
+    let output = temp.child("out.pbp");
+    let stdout = command_stdout(
+        &[
+            "compress",
+            "--input",
+            input.path().to_str().expect("input path"),
+            "--format",
+            "pbp",
+            "--output",
+            output.path().to_str().expect("output path"),
+            "--jsonl",
+        ],
+        1,
+    );
+    let terminal = parse_json_lines(&stdout).pop().expect("terminal event");
+    assert_eq!(terminal["error_code"], "disc.not_ps1");
+    assert!(!output.path().exists());
 }
 
 #[test]

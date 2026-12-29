@@ -764,6 +764,11 @@ msgstr "Um patch só funciona na ROM exata que o autor usou. Patches BPS registr
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.disc.noSwitchPbp"
+msgstr "Um PBP não tem arquivos BIN separados, então não há botão de divisão."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.playlist.dropInfo"
 msgstr "Uma playlist lista cada disco de um jogo com vários discos, para que o emulador possa trocar de disco."
 
@@ -7056,6 +7061,11 @@ msgstr "Guias de patches"
 #: src/presentation/localization/messages.ts
 msgid "ui.player.pause"
 msgstr "Pausar"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.compress.pbpNeedsDisc"
+msgstr "O PBP só guarda imagens de CD do PlayStation 1, e {name} não é uma. Escolha outro formato de saída."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

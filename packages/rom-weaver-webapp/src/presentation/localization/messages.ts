@@ -43,6 +43,10 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
       "A lone .bin is one track of a disc. Add its .cue sheet and every track it names. {format} is selected once they are all in.",
   }),
   "ui.compress.running": msg({ id: "ui.compress.running", message: "Compressing files…" }),
+  "ui.compress.pbpNeedsDisc": msg({
+    id: "ui.compress.pbpNeedsDisc",
+    message: "PBP only stores PlayStation 1 CD images, and {name} is not one. Choose another output format.",
+  }),
   "ui.compress.rvzNeedsDisc": msg({
     id: "ui.compress.rvzNeedsDisc",
     message: "RVZ only stores GameCube and Wii disc images, and {name} is not one. Choose another output format.",
@@ -271,6 +275,10 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.disc.noSwitchChd": msg({
     id: "ui.disc.noSwitchChd",
     message: "A CHD has no BIN files, so there is no split switch.",
+  }),
+  "ui.disc.noSwitchPbp": msg({
+    id: "ui.disc.noSwitchPbp",
+    message: "A PBP has no separate BIN files, so there is no split switch.",
   }),
   "ui.disc.compressed": msg({ id: "ui.disc.compressed", message: "compressed" }),
   "ui.drop.inputHandling": msg({ id: "ui.drop.inputHandling", message: "How files are opened" }),

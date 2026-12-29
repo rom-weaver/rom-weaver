@@ -860,6 +860,11 @@ msgstr "A patch only works on the exact ROM its author used. BPS patches record 
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.disc.noSwitchPbp"
+msgstr "A PBP has no separate BIN files, so there is no split switch."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.playlist.dropInfo"
 msgstr "A playlist lists each disc of a multi-disc game, so an emulator can change discs."
 
@@ -7152,6 +7157,11 @@ msgstr "Patching guides"
 #: src/presentation/localization/messages.ts
 msgid "ui.player.pause"
 msgstr "Pause"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.compress.pbpNeedsDisc"
+msgstr "PBP only stores PlayStation 1 CD images, and {name} is not one. Choose another output format."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

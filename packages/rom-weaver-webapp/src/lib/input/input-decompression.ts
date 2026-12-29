@@ -234,6 +234,7 @@ const getInputDecompressionStartLabel = (file: PatchFileInstance, options: Input
   const fileName = stripFileNameQuery(file.fileName || "");
   if (fileName) return `Extracting ${fileName}...`;
   if (classification.compressionFormat === "chd") return "Preparing CHD extraction...";
+  if (classification.compressionFormat === "pbp") return "Preparing PBP extraction...";
   if (classification.compressionFormat === "rvz") return "Preparing RVZ extraction...";
   if (classification.compressionFormat === "z3ds") return "Preparing Z3DS extraction...";
   return "Extracting archive entry...";

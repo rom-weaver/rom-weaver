@@ -55,9 +55,8 @@ const useConvertDisc = ({ extract, extractedDiscs, files, validated }: ConvertDi
 };
 
 /**
- * The files a compression of a disc reads. ZIP and 7z hold the chosen BIN layout; CHD has no BIN files, so it
- * reads the disc as it is: a container's `source` files, before any layout rewrite. Callers MUST `dispose`
- * once the run ends.
+ * Returns the disc compression files. CHD and PBP use pre-layout `source` files.
+ * ZIP and 7z use the selected BIN layout. Callers MUST `dispose` when done.
  */
 const readDiscRunFiles = async (request: {
   extracted: { outputs: PublicOutput[]; source: PublicOutput[] };
@@ -68,11 +67,16 @@ const readDiscRunFiles = async (request: {
   split: boolean;
 }): ReturnType<typeof layOutDiscFiles> => {
   const { extracted, files, format, isContainer, signal, split } = request;
-  // A CHD holds one disc with no folders; an archive keeps them, so two discs can share file names.
+  // CHD has no folders; PBP keeps folder names so same-named tracks fit.
   const unpacked =
-    format === "chd" ? extracted.source.map((output) => ({ ...output, relativePath: undefined })) : extracted.outputs;
+    format === "chd"
+      ? extracted.source.map((output) => ({ ...output, relativePath: undefined }))
+      : format === "pbp"
+        ? extracted.source
+        : extracted.outputs;
   const staged = isContainer ? await readOutputFiles(unpacked) : files;
-  if (isContainer || format === "chd") return { dispose: async () => undefined, files: staged, warnings: [] };
+  if (isContainer || format === "chd" || format === "pbp")
+    return { dispose: async () => undefined, files: staged, warnings: [] };
   const { compression } = await loadBrowserRuntime();
   return layOutDiscFiles(staged, split, compression, { signal });
 };

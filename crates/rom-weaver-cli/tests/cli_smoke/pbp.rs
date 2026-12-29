@@ -708,3 +708,396 @@ fn extract_and_convert_split_a_data_and_audio_pbp_at_the_audio_pregap() {
         assert!(cue.contains("TRACK 02 AUDIO\n    INDEX 00 00:00:00\n    INDEX 01 00:02:00"));
     }
 }
+
+fn build_ps1_mode2_track(sectors: usize, serial: Option<&str>, seed: u8) -> Vec<u8> {
+    const SECTOR_BYTES: usize = 2352;
+    const SYNC: [u8; 12] = [
+        0, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0,
+    ];
+    let bcd = |value: u32| (((value / 10) << 4) | (value % 10)) as u8;
+    let cnf_text = serial.map(|code| format!("BOOT = cdrom:\\{code};1\r\n"));
+    let mut pvd = [0u8; 2048];
+    pvd[0] = 0x01;
+    pvd[1..6].copy_from_slice(b"CD001");
+    pvd[6] = 0x01;
+    pvd[8..19].copy_from_slice(b"PLAYSTATION");
+    pvd[80..84].copy_from_slice(&(sectors as u32).to_le_bytes());
+    pvd[84..88].copy_from_slice(&(sectors as u32).to_be_bytes());
+    pvd[128..130].copy_from_slice(&2048u16.to_le_bytes());
+    pvd[156] = 34;
+    pvd[156 + 2..156 + 6].copy_from_slice(&18u32.to_le_bytes());
+    pvd[156 + 10..156 + 14].copy_from_slice(&2048u32.to_le_bytes());
+    pvd[156 + 25] = 0x02;
+    pvd[156 + 32] = 1;
+
+    let mut root_dir = [0u8; 2048];
+    if let Some(ref cnf) = cnf_text {
+        let name = b"SYSTEM.CNF;1";
+        let rec_len = (33 + name.len()).next_multiple_of(2);
+        root_dir[0] = rec_len as u8;
+        root_dir[2..6].copy_from_slice(&19u32.to_le_bytes());
+        root_dir[10..14].copy_from_slice(&(cnf.len() as u32).to_le_bytes());
+        root_dir[32] = name.len() as u8;
+        root_dir[33..33 + name.len()].copy_from_slice(name);
+    }
+
+    let mut out = Vec::with_capacity(sectors * SECTOR_BYTES);
+    for lba in 0..sectors {
+        let mut sector = [0u8; SECTOR_BYTES];
+        sector[..12].copy_from_slice(&SYNC);
+        let abs = (lba as u32) + 150;
+        sector[12] = bcd(abs / 4500);
+        sector[13] = bcd((abs / 75) % 60);
+        sector[14] = bcd(abs % 75);
+        sector[15] = 0x02;
+        match lba {
+            16 => sector[24..24 + 2048].copy_from_slice(&pvd),
+            18 => sector[24..24 + 2048].copy_from_slice(&root_dir),
+            19 if cnf_text.is_some() => {
+                let bytes = cnf_text.as_deref().unwrap_or("").as_bytes();
+                sector[24..24 + bytes.len()].copy_from_slice(bytes);
+            }
+            _ => {
+                for (offset, byte) in sector[24..24 + 2048].iter_mut().enumerate() {
+                    *byte = seed.wrapping_add((lba.wrapping_mul(29) ^ offset) as u8);
+                }
+            }
+        }
+        out.extend_from_slice(&sector);
+    }
+    out
+}
+
+fn build_audio_sectors(sectors: usize, seed: u8) -> Vec<u8> {
+    (0..sectors * 2352)
+        .map(|idx| seed.wrapping_add((idx.wrapping_mul(13) ^ (idx >> 4)) as u8))
+        .collect()
+}
+
+#[test]
+fn pbp_compress_probe_and_extract_round_trip() {
+    let temp = setup_temp_dir();
+    let d1_data = build_ps1_mode2_track(32, Some("SLUS_012.34"), 0x11);
+    let d1_cue = temp.child("disc1.cue").path().to_path_buf();
+    let d1_bin = temp.child("disc1.bin").path().to_path_buf();
+    fs::write(&d1_bin, &d1_data).expect("d1 bin");
+    fs::write(
+        &d1_cue,
+        "FILE \"disc1.bin\" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n",
+    )
+    .expect("d1 cue");
+
+    // Single-disc dry-run validates without writing
+    let dry_pbp = temp.child("dry.pbp").path().to_path_buf();
+    command_stdout(
+        &[
+            "compress",
+            "--input",
+            path_str(&d1_cue),
+            "--format",
+            "pbp",
+            "--output",
+            path_str(&dry_pbp),
+            "--dry-run",
+            "--jsonl",
+        ],
+        0,
+    );
+    assert!(!dry_pbp.exists(), "dry-run must not write output");
+
+    // Single-disc compress -> probe -> extract
+    let single_pbp = temp.child("single.pbp").path().to_path_buf();
+    command_stdout(
+        &[
+            "compress",
+            "--input",
+            path_str(&d1_cue),
+            "--output",
+            path_str(&single_pbp),
+            "--jsonl",
+        ],
+        0,
+    );
+    let probe = parse_single_json_line(&command_stdout(
+        &[
+            "probe",
+            "--input",
+            path_str(&single_pbp),
+            "--no-extract",
+            "--json",
+        ],
+        0,
+    ));
+    assert_eq!(probe["details"]["pbp"]["disc_count"], 1);
+    assert_eq!(probe["details"]["pbp"]["has_index_end_offsets"], true);
+    let single_out = temp.child("single-out").path().to_path_buf();
+    extract_all(&single_pbp, &single_out);
+    assert_eq!(
+        fs::read(single_out.join("single.bin")).expect("single bin"),
+        d1_data
+    );
+
+    // Multi-disc test: split BIN with INDEX 00/01 on disc 2, plus --level min.
+    let d2_t1 = build_ps1_mode2_track(40, Some("SLUS_012.35"), 0x22);
+    let d2_t2 = build_audio_sectors(160, 0x77);
+    fs::write(temp.child("d2_t1.bin").path(), &d2_t1).expect("d2 t1");
+    fs::write(temp.child("d2_t2.bin").path(), &d2_t2).expect("d2 t2");
+    let d2_cue = temp.child("disc2.cue").path().to_path_buf();
+    fs::write(
+        &d2_cue,
+        "FILE \"d2_t1.bin\" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n\
+         FILE \"d2_t2.bin\" BINARY\n  TRACK 02 AUDIO\n    INDEX 00 00:00:00\n    INDEX 01 00:02:00\n",
+    )
+    .expect("d2 cue");
+
+    let multi_pbp = temp.child("multi-created.pbp").path().to_path_buf();
+    command_stdout(
+        &[
+            "compress",
+            "--input",
+            path_str(&d1_cue),
+            "--input",
+            path_str(&d2_cue),
+            "--format",
+            "pbp",
+            "--level",
+            "min",
+            "--output",
+            path_str(&multi_pbp),
+            "--jsonl",
+        ],
+        0,
+    );
+    let multi_probe = parse_single_json_line(&command_stdout(
+        &[
+            "probe",
+            "--input",
+            path_str(&multi_pbp),
+            "--no-extract",
+            "--json",
+        ],
+        0,
+    ));
+    assert_eq!(multi_probe["details"]["pbp"]["disc_count"], 2);
+    assert_eq!(multi_probe["details"]["pbp"]["has_index_end_offsets"], true);
+    assert!(
+        multi_probe["details"]["pbp"]["stored_block_count"]
+            .as_u64()
+            .unwrap_or(0)
+            > 0,
+        "--level min should store raw blocks"
+    );
+
+    let multi_out = temp.child("multi-out").path().to_path_buf();
+    extract_all(&multi_pbp, &multi_out);
+    assert_eq!(
+        fs::read(multi_out.join("multi-created.disc01.bin")).expect("disc1"),
+        d1_data
+    );
+    let mut expected_d2 = d2_t1.clone();
+    expected_d2.extend_from_slice(&d2_t2);
+    assert_eq!(
+        fs::read(multi_out.join("multi-created.disc02.bin")).expect("disc2"),
+        expected_d2
+    );
+
+    let split_out = temp.child("multi-split").path().to_path_buf();
+    extract_split(&multi_pbp, &split_out, &[]);
+    assert_eq!(
+        fs::read(split_out.join("multi-created.disc02 (Track 1).bin")).expect("d2 track 1"),
+        d2_t1
+    );
+    assert_eq!(
+        fs::read(split_out.join("multi-created.disc02 (Track 2).bin")).expect("d2 track 2"),
+        d2_t2
+    );
+
+    // Overwriting a CUE-referenced track must be refused even with --force.
+    let overwrite_err = command_stdout(
+        &[
+            "compress",
+            "--input",
+            path_str(&d1_cue),
+            "--format",
+            "pbp",
+            "--force",
+            "--output",
+            path_str(&d1_bin),
+            "--jsonl",
+        ],
+        1,
+    );
+    let overwrite_err = String::from_utf8_lossy(&overwrite_err);
+    assert!(
+        overwrite_err.contains("refers to input"),
+        "expected input-overwrite protection: {overwrite_err}"
+    );
+}
+
+#[test]
+fn convert_ps1_chd_to_pbp_round_trips() {
+    let temp = setup_temp_dir();
+    let data = build_ps1_mode2_track(48, Some("SCUS_941.63"), 0x33);
+    let cue = temp.child("game.cue").path().to_path_buf();
+    fs::write(temp.child("game.bin").path(), &data).expect("bin");
+    fs::write(
+        &cue,
+        "FILE \"game.bin\" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n",
+    )
+    .expect("cue");
+
+    let chd = temp.child("game.chd").path().to_path_buf();
+    command_stdout(
+        &[
+            "compress",
+            "--input",
+            path_str(&cue),
+            "--output",
+            path_str(&chd),
+            "--jsonl",
+        ],
+        0,
+    );
+    let pbp = temp.child("game.pbp").path().to_path_buf();
+    command_stdout(
+        &[
+            "convert",
+            "--input",
+            path_str(&chd),
+            "--output",
+            path_str(&pbp),
+            "--jsonl",
+        ],
+        0,
+    );
+    let out_dir = temp.child("from-pbp").path().to_path_buf();
+    extract_all(&pbp, &out_dir);
+    assert_eq!(
+        fs::read(out_dir.join("game.bin")).expect("extracted bin"),
+        data
+    );
+}
+
+#[test]
+fn top_level_help_lists_pbp_as_a_writable_format() {
+    for command in ["compress", "convert"] {
+        let help = String::from_utf8(command_stdout(&[command, "--help"], 0)).expect("utf-8");
+        assert!(
+            help.contains("chd, pbp, rvz"),
+            "{command} --help omits pbp: {help}"
+        );
+    }
+}
+
+#[test]
+fn patch_apply_disc_to_pbp_writes_the_patched_track() {
+    let temp = setup_temp_dir();
+    let original = build_ps1_mode2_track(32, Some("SLUS_012.34"), 0x11);
+    let patch_offset = 25 * 2352 + 100;
+    let mut patched = original.clone();
+    let replacement = vec![0xC3; 8];
+    patched[patch_offset..patch_offset + replacement.len()].copy_from_slice(&replacement);
+    fs::write(temp.child("disc.bin").path(), &original).expect("disc bin");
+    let cue = temp.child("disc.cue").path().to_path_buf();
+    fs::write(
+        &cue,
+        "FILE \"disc.bin\" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n",
+    )
+    .expect("cue");
+    let patch = build_ips_patch(
+        vec![TestIpsRecord::Literal {
+            offset: patch_offset as u32,
+            data: replacement,
+        }],
+        None,
+    );
+    let patch_path = temp.child("update.ips").path().to_path_buf();
+    fs::write(&patch_path, &patch).expect("ips");
+
+    let pbp = temp.child("patched.pbp").path().to_path_buf();
+    command_stdout(
+        &[
+            "patch",
+            "apply",
+            "--input",
+            path_str(&cue),
+            "--target",
+            "*disc.bin*",
+            "--patch",
+            path_str(&patch_path),
+            "--compress-format",
+            "pbp",
+            "--threads",
+            "1",
+            "--output",
+            path_str(&pbp),
+            "--json",
+        ],
+        0,
+    );
+    let out_dir = temp.child("patched-out").path().to_path_buf();
+    extract_all(&pbp, &out_dir);
+    assert_eq!(
+        fs::read(out_dir.join("patched.bin")).expect("extracted patched bin"),
+        patched
+    );
+}
+
+#[test]
+fn convert_refusal_omits_pbp_for_a_mode1_cue() {
+    let temp = setup_temp_dir();
+    let data = build_ps1_mode2_track(32, Some("SLUS_012.34"), 0x11);
+    fs::write(temp.child("mode1.bin").path(), &data).expect("bin");
+    let cue = temp.child("mode1.cue").path().to_path_buf();
+    fs::write(
+        &cue,
+        "FILE \"mode1.bin\" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n",
+    )
+    .expect("cue");
+    let output = temp.child("out.gcm").path().to_path_buf();
+    let stdout = command_stdout(
+        &[
+            "convert",
+            "--input",
+            path_str(&cue),
+            "--output",
+            path_str(&output),
+            "--jsonl",
+        ],
+        1,
+    );
+    let text = String::from_utf8_lossy(&stdout);
+    assert!(text.contains(".chd"), "{text}");
+    assert!(!text.contains(".pbp"), "{text}");
+}
+
+#[test]
+fn compress_pbp_rejects_a_second_data_track() {
+    let temp = setup_temp_dir();
+    let data = build_ps1_mode2_track(32, Some("SLUS_012.34"), 0x11);
+    fs::write(temp.child("two.bin").path(), &data).expect("bin");
+    let cue = temp.child("two.cue").path().to_path_buf();
+    fs::write(
+        &cue,
+        "FILE \"two.bin\" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n\
+         FILE \"two.bin\" BINARY\n  TRACK 02 MODE2/2352\n    INDEX 01 00:00:32\n",
+    )
+    .expect("cue");
+    let output = temp.child("two.pbp").path().to_path_buf();
+    let stdout = command_stdout(
+        &[
+            "compress",
+            "--input",
+            path_str(&cue),
+            "--format",
+            "pbp",
+            "--output",
+            path_str(&output),
+            "--jsonl",
+        ],
+        1,
+    );
+    let terminal = parse_json_lines(&stdout).pop().expect("terminal event");
+    assert_eq!(terminal["error_code"], "disc.not_ps1");
+    assert!(!output.exists());
+}

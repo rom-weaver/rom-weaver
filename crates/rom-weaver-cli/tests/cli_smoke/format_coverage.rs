@@ -460,6 +460,7 @@ const CONTAINER_CREATE: &[(&str, &str)] = &[
     ("z3ds", "z3ds_compress_probe_and_extract_round_trip"),
     ("cso", "cso_and_zso_compress_probe_and_extract_round_trip"),
     ("zso", "cso_and_zso_compress_probe_and_extract_round_trip"),
+    ("pbp", "pbp_compress_probe_and_extract_round_trip"),
     ("xiso", "xiso_compress_keeps_the_file_tree_through_extract"),
 ];
 

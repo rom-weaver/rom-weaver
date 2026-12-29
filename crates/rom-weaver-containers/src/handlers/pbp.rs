@@ -1,5 +1,6 @@
 use super::*;
 use crate::chd::ChdContainerHandler;
+use rom_weaver_core::CreateInputOverride;
 use tracing::{debug, trace, warn};
 
 #[derive(Clone, Debug)]
@@ -77,22 +78,23 @@ struct PbpDiscDecodedChunk {
 pub(crate) struct PbpContainerHandler;
 
 impl PbpContainerHandler {
-    const PBP_HEADER_SIZE: usize = 0x28;
-    const PSAR_GAME_ID_OFFSET: u64 = 0x400;
-    const PSAR_TOC_OFFSET: u64 = 0x800;
-    const PSAR_INDEX_OFFSET: u64 = 0x4000;
-    const PSAR_ISO_OFFSET: u64 = 0x100000;
-    const PSAR_INDEX_ENTRY_SIZE: usize = 0x20;
-    const ISO_SECTOR_BYTES: usize = 0x930;
-    const ISO_BLOCK_SECTORS: usize = 16;
-    const ISO_BLOCK_BYTES: usize = Self::ISO_SECTOR_BYTES * Self::ISO_BLOCK_SECTORS;
+    pub(super) const PBP_HEADER_SIZE: usize = 0x28;
+    pub(super) const PSAR_GAME_ID_OFFSET: u64 = 0x400;
+    pub(super) const PSAR_TOC_OFFSET: u64 = 0x800;
+    pub(super) const PSAR_INDEX_OFFSET: u64 = 0x4000;
+    pub(super) const PSAR_ISO_OFFSET: u64 = 0x100000;
+    pub(super) const PSAR_INDEX_ENTRY_SIZE: usize = 0x20;
+    pub(super) const ISO_SECTOR_BYTES: usize = 0x930;
+    pub(super) const ISO_BLOCK_SECTORS: usize = 16;
+    pub(super) const ISO_BLOCK_BYTES: usize = Self::ISO_SECTOR_BYTES * Self::ISO_BLOCK_SECTORS;
     /// Decoded blocks per extract task (2.3 MiB). Twice as many decoded tasks as threads are in
     /// flight, so this sets peak memory.
     const PBP_EXTRACT_TASK_BLOCKS: usize = 64;
-    const MULTI_DISC_SLOT_COUNT: usize = 5;
-    const MULTI_DISC_MAGIC: [u8; 16] = *b"PSTITLEIMG000000";
-    const SINGLE_DISC_MAGIC: [u8; 12] = *b"PSISOIMG0000";
-    const MULTI_DISC_HEADER_KEYS: [u32; 4] = [0x2CC9_C5BC, 0x33B5_A90F, 0x06F6_B4B3, 0xB259_45BA];
+    pub(super) const MULTI_DISC_SLOT_COUNT: usize = 5;
+    pub(super) const MULTI_DISC_MAGIC: [u8; 16] = *b"PSTITLEIMG000000";
+    pub(super) const SINGLE_DISC_MAGIC: [u8; 12] = *b"PSISOIMG0000";
+    pub(super) const MULTI_DISC_HEADER_KEYS: [u32; 4] =
+        [0x2CC9_C5BC, 0x33B5_A90F, 0x06F6_B4B3, 0xB259_45BA];
 
     fn parse_archive(&self, source: &Path) -> Result<PbpArchive> {
         let mut file = File::open(source).map_err(|error| {
@@ -1429,12 +1431,29 @@ impl ContainerHandlerOperations for PbpContainerHandler {
         Ok(attach_emitted_file_paths(report, &produced_outputs))
     }
 
+    fn validate_create(
+        &self,
+        request: &ContainerCreateRequest,
+        _context: &OperationContext,
+    ) -> Result<()> {
+        self.plan_create(request).map(|_| ())
+    }
+
     fn create(
         &self,
-        _request: &ContainerCreateRequest,
-        _context: &OperationContext,
+        request: &ContainerCreateRequest,
+        context: &OperationContext,
     ) -> Result<OperationReport> {
-        Err(extract_only_create_error(PBP.name))
+        self.write_image(request, context)
+    }
+
+    fn create_with_input_overrides(
+        &self,
+        request: &ContainerCreateRequest,
+        overrides: &[CreateInputOverride],
+        context: &OperationContext,
+    ) -> Result<OperationReport> {
+        self.write_image_with_overrides(request, overrides, context)
     }
 }
 

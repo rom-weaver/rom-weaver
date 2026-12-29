@@ -380,6 +380,7 @@ describe("runBrowserFullFormatMatrix", () => {
       let failureLabel: string | undefined;
       if (commandName === "compress" && containerFailures.has(format)) {
         const specialFailures: Record<string, string> = {
+          pbp: "PlayStation 1 Mode 2/2352 CD images",
           rvz: "not a GameCube or Wii disc image",
           xiso: "not an Xbox XDVDFS image",
         };

@@ -860,6 +860,11 @@ msgstr "Un parche solo funciona con la ROM exacta que usó su autor. Los parches
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.disc.noSwitchPbp"
+msgstr "Un PBP no tiene archivos BIN separados, así que no hay interruptor de división."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.playlist.dropInfo"
 msgstr "Una lista enumera cada disco de un juego multidisco para que el emulador pueda cambiar de disco."
 
@@ -7152,6 +7157,11 @@ msgstr "Guías de parches"
 #: src/presentation/localization/messages.ts
 msgid "ui.player.pause"
 msgstr "Pausa"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.compress.pbpNeedsDisc"
+msgstr "PBP solo almacena imágenes de CD de PlayStation 1, y {name} no es una. Elige otro formato de salida."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

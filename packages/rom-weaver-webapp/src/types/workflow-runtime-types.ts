@@ -319,8 +319,22 @@ type CompressionCreateZ3dsOptions = {
   underlyingMagic?: string | null;
 };
 
+type CompressionCreatePbpDiscInput = {
+  fileName: string;
+  imageFiles: CompressionCreateImageFileInput[];
+  sheet: SourceRef;
+};
+
+type CompressionCreatePbpOptions = {
+  compressionProfile?: CompressionProfile;
+  discs?: CompressionCreatePbpDiscInput[];
+  imageFiles?: CompressionCreateImageFileInput[];
+  sourceFileName?: string | null;
+};
+
 type CompressionCreateRomSpecificOptions = {
   chd?: CompressionCreateChdOptions;
+  pbp?: CompressionCreatePbpOptions;
   rvz?: CompressionCreateRvzOptions;
   z3ds?: CompressionCreateZ3dsOptions;
 };

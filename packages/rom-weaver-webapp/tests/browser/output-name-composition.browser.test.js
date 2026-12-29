@@ -294,6 +294,7 @@ test("create format policy steers defaults by size", () => {
 test("trim output options keep raw source extension alongside archive choices", () => {
   expect(createTrimOutputOptions("nds")).toEqual([
     { label: ".nds", value: "nds" },
+    { label: ".pbp", value: "pbp" },
     { label: ".chd", value: "chd" },
     { label: ".rvz", value: "rvz" },
     { label: ".z3ds", value: "z3ds" },

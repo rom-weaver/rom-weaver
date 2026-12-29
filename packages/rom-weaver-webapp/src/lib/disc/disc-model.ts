@@ -3,7 +3,7 @@ import { getBaseFileName, getFileNameWithoutExtension } from "../input/path-util
 import { getFileNameExtension } from "../path-utils.ts";
 
 /** `size` is null while the file that holds the track is missing. */
-type DiscTrack = { audio: boolean; number: number; size: number | null };
+type DiscTrack = { audio: boolean; mode: string; number: number; size: number | null };
 
 /** The file a disc was unpacked from. Absent for a loose CUE or GDI set. */
 type DiscOrigin = { fileName: string; kind: "archive" | "chd" | "pbp" };
@@ -45,7 +45,14 @@ type DiscPlan = {
 };
 
 /** A sheet entry before its size is known. */
-type SheetTrack = { audio: boolean; file: string; number: number; sectorBytes: number; startFrames: number };
+type SheetTrack = {
+  audio: boolean;
+  file: string;
+  mode: string;
+  number: number;
+  sectorBytes: number;
+  startFrames: number;
+};
 
 const SHEET_NAME_PATTERN = /\.(cue|gdi)$/i;
 const CUE_HIGH_DENSITY_PATTERN = /^\s*REM\s+HIGH-DENSITY AREA\b/im;
@@ -84,6 +91,7 @@ const readCueTracks = (text: string) => {
   const tracks: SheetTrack[] = parsed.tracks.map((track, index) => ({
     audio: track.mode === "AUDIO",
     file: track.file?.name ?? "",
+    mode: track.mode,
     number: track.number,
     sectorBytes: Number(/\/(\d+)$/.exec(track.mode)?.[1] ?? RAW_SECTOR_BYTES),
     startFrames: startFrames[index] ?? 0,
@@ -100,6 +108,7 @@ const readGdiTracks = (text: string) => {
     tracks.push({
       audio: type === "0",
       file: quoted ?? bare ?? "",
+      mode: type === "0" ? "AUDIO" : "GDI_DATA",
       number: Number(number),
       sectorBytes: Number(sectorBytes),
       // A GDI names each track's byte offset in its file.
@@ -132,7 +141,7 @@ const measureTracks = (tracks: SheetTrack[], files: Map<string, DiscFile>, sheet
       size = file.size - start;
     }
     previousEnd = start + (size ?? 0);
-    return { audio: track.audio, number: track.number, size };
+    return { audio: track.audio, mode: track.mode, number: track.number, size };
   });
 };
 
