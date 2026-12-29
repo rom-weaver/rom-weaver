@@ -1110,13 +1110,9 @@ impl CliApp {
         )
     }
 
-    /// Split off the scanned files that are the output of another source, so a second run over a
-    /// folder does not trim what the first one wrote. A file the user named is always kept, and so
-    /// is an archive holding several ROMs, since trim packs one ROM per archive.
-    ///
-    /// A source that would write over itself (`game.xiso` under `--extension xiso`) has a name that
-    /// does not mark it as a trim output. It is split off only when nothing is overwritten, so
-    /// `--force` still reports the clash instead of replacing what may be an original.
+    /// Splits off scanned outputs of other sources, so a rerun does not trim them. Keeps
+    /// user-named files, multi-ROM archives (trim packs one ROM per archive) and, under `--force`,
+    /// self-overwriting sources, so that clash is still reported.
     fn split_trim_outputs(
         sources: Vec<TrimSource>,
         named: &BTreeSet<PathBuf>,
