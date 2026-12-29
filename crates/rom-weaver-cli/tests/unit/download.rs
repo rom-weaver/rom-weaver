@@ -33,9 +33,11 @@ fn run(url: &str, stall: Duration, cancel: &CancellationToken) -> Result<Vec<u8>
     let mut bytes = Vec::new();
     download_with(
         agent,
-        url,
-        1 << 20,
-        cancel,
+        DownloadRequest {
+            url,
+            max_bytes: 1 << 20,
+            cancel,
+        },
         |reason| RomWeaverError::Validation(format!("cannot get the file: {reason}")),
         |data, _| {
             bytes.extend_from_slice(data);

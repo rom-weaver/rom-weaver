@@ -1874,23 +1874,31 @@ pub(super) fn write_file_output(
     force: bool,
     write: impl FnOnce(&Path) -> Result<()>,
 ) -> Result<()> {
-    let token = rom_weaver_core::process_cancellation_token();
     if fs::symlink_metadata(output).is_ok() {
         // Checked again, because the file can appear after the plan.
         CliApp::check_tool_output_available(output, force)?;
-        let staged = StagedOutput::new(output)?;
-        debug!(output = %output.display(), staged = staged.is_staged(), "replacing playlist output");
-        write(staged.path())?;
-        token.check()?;
-        return staged.commit();
     }
-    rom_weaver_core::register_in_progress_output(output);
-    write(output)?;
-    // A Ctrl-C after the last write ends the run, and the registry removes the output. So a
-    // cancelled run never keeps it.
-    token.check()?;
+    write_staged_output(output, write)?;
     rom_weaver_core::complete_in_progress_output(output);
     Ok(())
+}
+
+/// Write `output` through `write`, keeping an existing file until the new one is complete. A new
+/// file stays registered for cancel cleanup, so the caller decides when it is finished.
+pub(super) fn write_staged_output(
+    output: &Path,
+    write: impl FnOnce(&Path) -> Result<()>,
+) -> Result<()> {
+    let staged = StagedOutput::new(output)?;
+    if fs::symlink_metadata(output).is_err() {
+        rom_weaver_core::register_in_progress_output(output);
+    }
+    debug!(output = %output.display(), staged = staged.is_staged(), "writing output");
+    write(staged.path())?;
+    // A Ctrl-C after the last write ends the run, and the registry removes a new output. So a
+    // cancelled run never keeps it.
+    rom_weaver_core::process_cancellation_token().check()?;
+    staged.commit()
 }
 
 pub(super) fn playlist_failure(error: RomWeaverError) -> OperationReport {

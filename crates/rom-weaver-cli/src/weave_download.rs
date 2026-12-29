@@ -45,9 +45,11 @@ impl CliApp {
         let mut downloaded: u64 = 0;
         let mut last_emitted: u64 = 0;
         crate::download::download(
-            url,
-            DOWNLOAD_MAX_BYTES,
-            context.cancel(),
+            crate::download::DownloadRequest {
+                url,
+                max_bytes: DOWNLOAD_MAX_BYTES,
+                cancel: context.cancel(),
+            },
             |reason| {
                 RomWeaverError::Validation(format!("weave download failed for `{url}`: {reason}"))
             },

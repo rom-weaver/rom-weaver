@@ -1495,18 +1495,13 @@ fn output_path_identity(path: &Path) -> Option<PathBuf> {
     }
 }
 
-/// Create or replace `output` through `write`. A failed write keeps an existing file and
-/// leaves no new one. Unlike `write_file_output`, a dangling link is written through.
+/// Like [`write_staged_output`](super::playlist::write_staged_output), and a failed write removes
+/// the new file. A dangling link is written through, and a failed write can leave a partial file
+/// at its target.
 fn write_weave_output(output: &Path, write: impl FnOnce(&Path) -> Result<()>) -> Result<()> {
-    let staged = StagedOutput::new(output)?;
-    if fs::symlink_metadata(output).is_err() {
-        rom_weaver_core::register_in_progress_output(output);
-    }
-    write(staged.path()).inspect_err(|_| discard_in_progress_output(output))?;
-    process_cancellation_token().check()?;
-    staged.commit()?;
-    rom_weaver_core::complete_in_progress_output(output);
-    Ok(())
+    super::playlist::write_staged_output(output, |path| {
+        write(path).inspect_err(|_| discard_in_progress_output(output))
+    })
 }
 
 /// Write weave bytes honoring the output name's codec extension: plain

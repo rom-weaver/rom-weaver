@@ -82,30 +82,43 @@ describe("SelectionCheckList", () => {
       name: `file-${index}`,
       selectable: true,
     }));
-    let searches = 0;
     let idReads = 0;
-    // Count element reads on every derived id list, so a hand-written scan shows up too.
-    const countReads = (ids: unknown[]) =>
-      new Proxy(ids, {
-        get: (target, key, receiver) => {
-          if (typeof key === "string" && /^\d+$/.test(key)) idReads += 1;
-          return Reflect.get(target, key, receiver);
-        },
-      });
-    const derivations = (["map", "filter"] as const).map((method) => {
-      const original = Array.prototype[method] as (...args: unknown[]) => unknown[];
-      return vi.spyOn(Array.prototype, method).mockImplementation(function (this: unknown[], ...args: unknown[]) {
-        const derived = original.apply(this, args);
-        return (derived[0] === "file-0" ? countReads(derived) : derived) as never;
-      });
-    });
-    const spies = (["includes", "indexOf"] as const).map((method) => {
-      const original = Array.prototype[method] as (...args: unknown[]) => unknown;
-      return vi.spyOn(Array.prototype, method).mockImplementation(function (this: unknown[], ...args: unknown[]) {
-        if (this[0] === "file-0") searches += 1;
-        return original.apply(this, args) as never;
-      });
-    });
+    // Count element reads on every derived id list, so a built-in search and a hand-written scan both show.
+    // The elements are redefined in place, which also covers a list that a loop fills with `push`.
+    const counted = new WeakSet<unknown[]>();
+    const countReads = (ids: unknown[], added: number) => {
+      const isCounted = counted.has(ids);
+      if (!isCounted && Object.getOwnPropertyDescriptor(ids, 0)?.value !== "file-0") return;
+      counted.add(ids);
+      for (let index = isCounted ? ids.length - added : 0; index < ids.length; index += 1) {
+        const id = ids[index];
+        Object.defineProperty(ids, index, {
+          configurable: true,
+          enumerable: true,
+          get: () => {
+            idReads += 1;
+            return id;
+          },
+        });
+      }
+    };
+    // Plain replacements, because a `vi.spyOn` spy on `push` calls `push` itself.
+    const { filter, map, push } = Array.prototype;
+    const { from } = Array;
+    const counting = <TResult,>(build: (...args: never[]) => TResult) =>
+      function (this: unknown, ...args: never[]) {
+        const built = build.apply(this, args);
+        countReads(built as unknown[], (built as unknown[]).length);
+        return built;
+      };
+    Array.prototype.filter = counting(filter) as typeof filter;
+    Array.prototype.map = counting(map) as typeof map;
+    Array.from = counting(from) as typeof from;
+    Array.prototype.push = function (this: unknown[], ...args: unknown[]) {
+      const length = push.apply(this, args);
+      countReads(this, args.length);
+      return length;
+    };
     try {
       const { getAllByRole, getByRole } = render(
         <SelectionCheckList items={many} onSubmit={vi.fn()} submitLabel={submitLabel} />,
@@ -115,9 +128,9 @@ describe("SelectionCheckList", () => {
       expect(countChecked(getAllByRole("checkbox"))).toBe(499);
       expect(getByRole("button", { name: "Select all" })).toBeTruthy();
     } finally {
-      for (const spy of [...spies, ...derivations]) spy.mockRestore();
+      Object.assign(Array.prototype, { filter, map, push });
+      Array.from = from;
     }
-    expect(searches).toBe(0);
     // A few passes over the ids for each render; one scan per row would be over 100 passes.
     expect(idReads).toBeGreaterThan(0);
     expect(idReads).toBeLessThan(many.length * 20);

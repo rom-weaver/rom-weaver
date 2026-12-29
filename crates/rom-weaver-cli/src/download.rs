@@ -24,17 +24,22 @@ enum Event {
     Done(std::result::Result<(), String>),
 }
 
+/// What to download, and when to give up on it.
+pub(crate) struct DownloadRequest<'a> {
+    pub(crate) url: &'a str,
+    pub(crate) max_bytes: u64,
+    pub(crate) cancel: &'a CancellationToken,
+}
+
 /// Downloads `url` and passes its body to `on_data` piece by piece, with the announced length.
 /// `failed` turns the reason of a failed download into the caller's error.
 pub(crate) fn download(
-    url: &str,
-    max_bytes: u64,
-    cancel: &CancellationToken,
+    request: DownloadRequest<'_>,
     failed: impl Fn(&str) -> RomWeaverError,
     on_data: impl FnMut(&[u8], Option<u64>) -> Result<()>,
 ) -> Result<()> {
     let agent = agent_config(STALL_TIMEOUT).build().into();
-    download_with(agent, url, max_bytes, cancel, failed, on_data)
+    download_with(agent, request, failed, on_data)
 }
 
 /// [`download`] into memory.
@@ -45,7 +50,12 @@ pub(crate) fn download_bytes(
     failed: impl Fn(&str) -> RomWeaverError,
 ) -> Result<Vec<u8>> {
     let mut bytes = Vec::new();
-    download(url, max_bytes, cancel, failed, |data, _| {
+    let request = DownloadRequest {
+        url,
+        max_bytes,
+        cancel,
+    };
+    download(request, failed, |data, _| {
         bytes.extend_from_slice(data);
         Ok(())
     })?;
@@ -66,13 +76,16 @@ fn agent_config(stall: Duration) -> ureq::config::ConfigBuilder<ureq::typestate:
 /// the process, or when the server sends more or stalls.
 fn download_with(
     agent: ureq::Agent,
-    url: &str,
-    max_bytes: u64,
-    cancel: &CancellationToken,
+    request: DownloadRequest<'_>,
     failed: impl Fn(&str) -> RomWeaverError,
     mut on_data: impl FnMut(&[u8], Option<u64>) -> Result<()>,
 ) -> Result<()> {
     let (events, received) = mpsc::sync_channel(QUEUED_CHUNKS);
+    let DownloadRequest {
+        url,
+        max_bytes,
+        cancel,
+    } = request;
     let request_url = url.to_string();
     std::thread::Builder::new()
         .name("rom-weaver-download".to_string())
