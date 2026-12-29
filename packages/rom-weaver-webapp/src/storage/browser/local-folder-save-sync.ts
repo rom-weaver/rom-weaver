@@ -236,10 +236,7 @@ const fileExists = async (directory: FileSystemDirectoryHandle, fileName: string
   }
 };
 
-/**
- * Writes `bytes` atomically without invoking `requestPermission`.
- * Removes the file on failure only if it did not exist before this write.
- */
+/** Writes `bytes` atomically without `requestPermission`, deleting a new file on failure. */
 const writeDiskFilePromptFree = async (
   directory: FileSystemDirectoryHandle,
   fileName: string,
@@ -745,8 +742,8 @@ const buildSyncMeta = (
 };
 
 /**
- * Reads the sync record of a game, and creates it for a launched game that has none. A launch without saves folder
- * access creates none, and changing the saves folder clears them.
+ * Reads a game's sync record, creating one for a launched game that lacks it (a launch without saves folder access
+ * creates none, and changing the saves folder clears them).
  */
 const ensureSyncMeta = async (saveId: string): Promise<LocalFolderSyncMeta | null> => {
   const existing = await readLocalFolderSyncMeta(saveId);
@@ -782,6 +779,7 @@ const performDiskWrite = async (saveId: string, target: SavePartTarget, bytes: U
   const meta = await ensureSyncMeta(saveId);
   if (!meta) return;
   if (target.part === "sram" && !(meta.syncSram && isValidPartBytes(meta, bytes, target))) return;
+  // Only the shared PS2 memory card syncs; PS2 save states stay in browser storage.
   if (target.part === "state" && saveId === PS2_MEMORY_CARD_ID) return;
   const { baseName, folders } = splitSaveBasePath(meta.saveBasePath);
   const fileName = formatSaveFileName(baseName, target);
@@ -909,6 +907,7 @@ const handleSaveSyncEvent = (event: EmulatorSaveSyncEvent) => {
     adoptSave(event.fromGameId, event.toGameId);
     return;
   }
+  // Skip events from this game's own pull, so pulled bytes are not written back to disk.
   if (isPullingGame(event.gameId)) return;
   if (event.kind === "sram-conflict") {
     void enqueueForSaveId(event.gameId, () => reportSramConflict(event.gameId)).catch((error) => {
@@ -955,6 +954,7 @@ const reconcileAllSlots = async ({
 }): Promise<{ conflictFiles: string[]; pulledSlots: number[] }> => {
   const pulledSlots: number[] = [];
   const conflictFiles: string[] = [];
+  // Only the shared PS2 memory card syncs, so there are no save-state slots to reconcile.
   if (initialMeta.saveId === PS2_MEMORY_CARD_ID) return { conflictFiles, pulledSlots };
   let meta = initialMeta;
   for (let slot = 1; slot <= EMULATOR_STATE_SLOTS; slot += 1) {
@@ -1017,8 +1017,8 @@ const reconcileMetaWithDisk = async (
   enqueueReturnForSaveId(initialMeta.saveId, () => runReconcileMetaWithDisk(initialMeta, savesHandle, label));
 
 /**
- * Reconciles IndexedDB and disk saves before mounting the emulator iframe for a local-folder ROM.
- * Never prompts for permission and never overwrites an untracked or diverged disk file that holds save data.
+ * Reconciles IndexedDB and disk saves before mounting the emulator iframe for a local-folder ROM, never prompting for
+ * permission or overwriting an untracked or diverged disk file that holds save data.
  */
 const reconcileLocalFolderSavesOnLaunch = async (
   input: LocalFolderLaunchSyncInput,

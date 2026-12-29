@@ -871,7 +871,7 @@ const LocalFolderPanelInner = ({
 const subscribeNever = () => () => undefined;
 const getServerSupported = () => false;
 
-/** Chromium-only local folder panel. Renders nothing, and opens nothing, on Safari and Firefox. */
+/** Chromium-only local folder panel; renders and opens nothing on Safari and Firefox. */
 const LocalFolderPanel = (props: LocalFolderPanelProps) => {
   const supported = useSyncExternalStore(subscribeNever, isLocalFolderSupported, getServerSupported);
   if (!supported) return null;

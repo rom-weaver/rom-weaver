@@ -867,7 +867,7 @@ const PSX_CARD_FIRST_BLOCK_DELETED = 0xa1;
 
 const isPsxCard = (sram: Uint8Array) => sram.byteLength === PSX_CARD_BYTES && sram[0] === 0x4d && sram[1] === 0x43;
 
-/** The first block is a directory with one frame for each block after it. Each frame starts with the block's state. */
+/** The first block is a directory with one frame per block after it, and each frame starts with the block's state. */
 const psxBlockStates = (sram: Uint8Array) =>
   Array.from({ length: PSX_CARD_BLOCKS }, (_, block) => sram[(block + 1) * PSX_CARD_FRAME_BYTES] ?? 0);
 
@@ -877,7 +877,7 @@ const isEmptySram = (sram: Uint8Array): boolean => {
   return isPsxCard(sram) && !psxBlockStates(sram).includes(PSX_CARD_FIRST_BLOCK_USED);
 };
 
-/** A PlayStation memory card that holds no save, but marks a deleted one. A new card has no such mark. */
+/** A PlayStation memory card that holds no save but marks a deleted one, unlike a new card. */
 const isErasedPsxCard = (sram: Uint8Array): boolean =>
   isPsxCard(sram) && isEmptySram(sram) && psxBlockStates(sram).includes(PSX_CARD_FIRST_BLOCK_DELETED);
 
@@ -2457,7 +2457,7 @@ const configureEmulatorSaveStorage = (enabled: boolean) => {
 
 const isEmulatorSaveStorageEnabled = (): boolean => saveStorageEnabled;
 
-/** Waits for in-flight player writes and the unmount final save to settle. Callers reconcile against disk afterward. */
+/** Waits for in-flight player writes and the unmount final save to settle; callers reconcile against disk afterward. */
 const waitForPendingEmulatorSave = async (): Promise<void> => {
   const pending: Promise<unknown>[] = [...players.values()].flatMap((session) =>
     session.write ? [session.write] : [],
