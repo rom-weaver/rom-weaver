@@ -69,9 +69,9 @@ Scoop stores the generated manpages under the app directory's `docs\man` folder.
 
 Downloads the latest release to `~/.local/bin` and checks its build provenance, refusing a binary that definitely fails the check. If the check cannot run, it warns and continues unless `ROM_WEAVER_REQUIRE_ATTESTATION=1` is set. Set `ROM_WEAVER_INSTALL_DIR` to choose another directory, or `ROM_WEAVER_VERSION` to install a specific release. See [Verify a download](verify-downloads.md) to run that check yourself or change how strict it is.
 
-The script also checks the identify-data and documentation archives before extracting them. If the identify data fails the check, the script skips it and carries on. If the documentation archive fails, the script stops there, with the binary already installed. The binary has the identify and cheat databases built in. For an older release that lacks them, the script downloads them too, which needs `brotli` on `PATH`.
+The script also checks the identify-data and documentation archives before extracting them. If the identify data fails the check, the script skips it and carries on. If the documentation archive fails, the script stops there, with the binary already installed. The binary has the identify and cheat databases built in. For an older release that lacks them, the script also downloads them. That download needs `brotli` on `PATH`.
 
-It also installs manpages under `~/.local/share/man/man1` and completions under the standard per-user shell directories. To change those places, set `ROM_WEAVER_MAN_DIR`, `ROM_WEAVER_BASH_COMPLETION_DIR`, `ROM_WEAVER_ZSH_COMPLETION_DIR`, `ROM_WEAVER_FISH_COMPLETION_DIR`, or `ROM_WEAVER_ELVISH_COMPLETION_DIR`.
+The script also installs manpages under `~/.local/share/man/man1` and completions under the standard per-user shell directories. To change those places, set `ROM_WEAVER_MAN_DIR`, `ROM_WEAVER_BASH_COMPLETION_DIR`, `ROM_WEAVER_ZSH_COMPLETION_DIR`, `ROM_WEAVER_FISH_COMPLETION_DIR`, or `ROM_WEAVER_ELVISH_COMPLETION_DIR`.
 
 ```bash
 sh -c 'curl -fsSL \
@@ -99,7 +99,7 @@ sh -c 'curl -fsSL \
 
 ## Install script (Windows)
 
-The PowerShell equivalent, installing to `%LOCALAPPDATA%\rom-weaver\bin`. It reads `ROM_WEAVER_VERSION`, `ROM_WEAVER_INSTALL_DIR`, `ROM_WEAVER_SKIP_ATTESTATION`, and `ROM_WEAVER_REQUIRE_ATTESTATION`, and runs the same checks. The binary has the identify and cheat databases built in; for an older release that lacks them, the script downloads them too, which needs `brotli` on `PATH`. Set `$env:ROM_WEAVER_WITH_EMULATOR = '1'` to install the [emulator runtime](test-roms-cli.md) too. Manpages go under `docs\man` (Windows has no standard manpath), and PowerShell completion goes under `completions`.
+The PowerShell equivalent, installing to `%LOCALAPPDATA%\rom-weaver\bin`. It reads `ROM_WEAVER_VERSION`, `ROM_WEAVER_INSTALL_DIR`, `ROM_WEAVER_SKIP_ATTESTATION`, and `ROM_WEAVER_REQUIRE_ATTESTATION`, and runs the same checks. The binary has the identify and cheat databases built in. For an older release that lacks them, the script downloads them. That needs `brotli` on `PATH`. Set `$env:ROM_WEAVER_WITH_EMULATOR = '1'` to install the [emulator runtime](test-roms-cli.md) too. Manpages go under `docs\man` (Windows has no standard manpath), and PowerShell completion goes under `completions`.
 
 ```powershell
 irm https://raw.githubusercontent.com/rom-weaver/rom-weaver/main/install.ps1 | iex

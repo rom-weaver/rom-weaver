@@ -260,7 +260,7 @@ Interactive `ingest` prompts for the ROM before extracting any ROM it offers: it
 
 The ignore rules recognize these documentation file names, case-insensitively, in any folder, bare or with a `.md` extension (`README`, `LICENSE.md`): `README`, `LICENSE`, `LICENCE`, `COPYING`, `NOTICE`, `AUTHORS`, `CREDITS`, `CHANGELOG`, `CHANGES`, `TODO`, `INSTALL`, `HISTORY`, `CONTRIBUTORS`, and `CONTRIBUTING`. They are skipped like `.txt` files, so they neither make a patch-only archive a ROM source nor make ROM selection ambiguous, and `--no-ignore` stops skipping them (`--filter rom` and `--filter patch` still reject these names). `.md` is also the Mega Drive ROM extension, so it is ignored only behind these names; `sonic.md` stays a ROM. Other Markdown extensions (`.markdown`) are always ignored. Only the whole file name matches: `README.1ST` and `README Hack v1.1` are not recognized, and neither are unignored extension-less tools such as `xdelta3`. Those remain ROM candidates without a reliable patch signature, so they can cause ROM ambiguity or classify an otherwise patch-only archive as a ROM source.
 
-Not every command takes all five. `extract` has no `--no-extract`, since unpacking is the whole job. `weave parse` takes `--select`, `--filter`, and `--no-extract`, which there reports the weave's contents without unpacking them. `convert` takes only `--select` and `--no-ignore`. `trim` always looks for ROMs, adds `--no-filter` to consider every file in an archive, and omits `--no-ignore`. Its `--select` picks among the ROMs inside the archives it opens: files named or found outside an archive are trimmed as usual, and a pattern that picks no ROM is an error. With `--in-place`, it picks the one ROM to trim and the archive keeps the others. It still accepts `--filter rom` for older scripts, but the flag changes nothing and help does not list it; `--filter patch` alone is an error. `rom-weaver <command> --help` is authoritative.
+Not every command takes all five. `extract` has no `--no-extract`, since unpacking is the whole job. `weave parse` takes `--select`, `--filter`, and `--no-extract`, which there reports the weave's contents without unpacking them. `convert` takes only `--select` and `--no-ignore`. `trim` always looks for ROMs, adds `--no-filter` to consider every file in an archive, and omits `--no-ignore`. Its `--select` picks among the ROMs inside the archives it opens. Files named or found outside an archive are trimmed as usual. A pattern that picks no ROM is an error. With `--in-place`, it picks the one ROM to trim and the archive keeps the others. It still accepts `--filter rom` for older scripts, but the flag changes nothing and help does not list it; `--filter patch` alone is an error. `rom-weaver <command> --help` is authoritative.
 
 `extract` also unpacks archives found inside the input, up to eight levels deep; `--no-nested-extract` stops after the first layer. If any output file already exists, extraction stops before writing anything, unless `--force` is given. While extracting it can hash what it writes (`--checksum ALGO`, or `--checksum-rom ALGO` for the ROMs only) and report each file's format and platform (`--probe`). Hashing covers the files extracted from the input, including the `.bin` tracks of a CHD or PBP. A `.cue` or `.gdi` sheet that extraction generates for a disc is text rom-weaver writes, not a file taken from the input, so it is never hashed.
 
@@ -1012,14 +1012,14 @@ rom-weaver --json probe --input game.sfc | jq
 | --- | --- |
 | `0` | The command succeeded. |
 | `1` | The operation failed: a missing or unreadable input, an existing output, a file of the wrong kind, a checksum mismatch, or damaged data. |
-| `2` | The command line is wrong whatever the files hold (an unknown value, options that exclude each other, a missing option), or it asks for something rom-weaver does not support, such as writing a format it can only read. |
+| `2` | The command line is wrong whatever the files hold, or asks for something rom-weaver does not support. The first covers an unknown value, a missing option, and options that exclude each other. The second covers requests such as writing a read-only format. |
 | `130` | The run was cancelled. |
 
 A file nothing recognizes gives a code that depends on the command:
 
 - `identify` returns `0`. "No match" is an answer, and `details` holds it.
 - `save identify`, `inspect`, `get`, `set`, and `export-schema` return `2` for a save no editor supports. A save that several games fit returns `1` until `--game` picks one.
-- `trim` returns `1` for a single file or archive with nothing it can trim, with the error code `trim.unsupported_input`, or `trim.unsupported_disc` for a GameCube or Wii disc, and writes nothing. A folder or multi-input run with nothing to trim returns `0`.
+- `trim` returns `1` for a single file or archive with nothing it can trim, and writes nothing. The error code is `trim.unsupported_input`, or `trim.unsupported_disc` for a GameCube or Wii disc. A folder or multi-input run with nothing to trim returns `0`.
 - Other commands return `1`.
 
 ### Error object
@@ -1033,7 +1033,7 @@ A failure's `error` object holds:
 | `exit_code` | The process exit code. |
 | `hint` | What to do next. Present only for failures that have a hint. |
 
-An error found while reading the arguments also has `arguments` (the options or arguments at fault), `valid_values` (the accepted values or subcommands), `usage` (the usage line, or `null`), and `tips` (suggested corrections). Its `command` is the command that was named, or `cli` when none was recognized.
+An argument error also has `arguments`, `valid_values`, `usage`, and `tips`. `arguments` lists the options or arguments at fault. `valid_values` lists the accepted values or subcommands. `usage` is the usage line, or `null`. `tips` holds suggested corrections. Its `command` is the command that was named, or `cli` when none was recognized.
 
 These codes mean the same in every command:
 

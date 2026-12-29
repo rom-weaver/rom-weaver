@@ -530,6 +530,155 @@ fn assert_dry_run_fails_like_the_real_run(args: &[&str], expected: &str) {
     }
 }
 
+#[test]
+fn patch_create_dry_run_exits_and_refuses_like_the_real_run() {
+    let temp = setup_temp_dir();
+    let original = temp.child("old.bin");
+    let modified = temp.child("new.bin");
+    let output = temp.child("change.bps");
+    fs::write(original.path(), b"original").expect("original fixture");
+    fs::write(modified.path(), b"modified").expect("modified fixture");
+    let original = original.path().to_str().expect("path");
+    let modified = modified.path().to_str().expect("path");
+    let output = output.path().to_str().expect("path");
+    let cheat_conflict = Some("--cheat cannot be combined with --modified or --code");
+    for (extra, exit_code, refusal) in [
+        (
+            &["--modified", modified, "--cheat", "X", "-o", output][..],
+            2,
+            cheat_conflict,
+        ),
+        (
+            &["--code", "7E0000:01", "--cheat", "X", "-o", output],
+            2,
+            cheat_conflict,
+        ),
+        (
+            &["--modified", "missing.bin", "--cheat", "X", "-o", output],
+            2,
+            cheat_conflict,
+        ),
+        (
+            &[
+                "--modified",
+                "missing.bin",
+                "--code",
+                "7E0000:01",
+                "-o",
+                output,
+            ],
+            2,
+            Some("--modified cannot be combined with --code"),
+        ),
+        (
+            &["--plan", "--modified", modified, "--code", "7E0000:01"],
+            0,
+            None,
+        ),
+        (
+            &["--plan", "--ppf-undo"],
+            2,
+            Some("--ppf-undo cannot be combined with --plan"),
+        ),
+        (
+            &["--plan", "--modified", modified, "--ppf-undo"],
+            2,
+            Some("--ppf-undo cannot be combined with --plan"),
+        ),
+        (
+            &["--plan", "--modified", modified, "--solid-author", "a"],
+            2,
+            Some("SOLID metadata options cannot be combined with --plan"),
+        ),
+        (
+            &["--modified", modified, "--ppf-undo", "-o", output],
+            2,
+            Some("--ppf-undo requires --format ppf"),
+        ),
+        (
+            &["--modified", modified, "--solid-game", "g", "-o", output],
+            2,
+            Some("SOLID metadata options require --format solid"),
+        ),
+        (
+            &[
+                "--modified",
+                modified,
+                "--xdelta-secondary",
+                "lzma",
+                "-o",
+                output,
+            ],
+            2,
+            Some("--xdelta-secondary lzma requires --format xdelta"),
+        ),
+        (
+            &["--modified", "missing.bin", "--ppf-undo", "-o", output],
+            2,
+            Some("--ppf-undo requires --format ppf"),
+        ),
+        (
+            &[
+                "--patch",
+                "missing.ips",
+                "--modified",
+                modified,
+                "-o",
+                output,
+            ],
+            2,
+            Some("--patch cannot be combined with --modified"),
+        ),
+    ] {
+        let args = [&["patch", "create", "--original", original], extra].concat();
+        let [dry, real] = [&["--dry-run"][..], &[]].map(|mode| {
+            let args = [&args[..], mode, &["--json"]].concat();
+            run_json_events(&args, exit_code)
+                .pop()
+                .expect("terminal event")
+        });
+        if let Some(refusal) = refusal {
+            let label = dry["label"].as_str().expect("label");
+            assert!(label.contains(refusal), "args={args:?}: {label}");
+            for key in ["label", "stage", "error_kind", "error_code"] {
+                assert_eq!(dry[key], real[key], "{key} differs, args={args:?}");
+            }
+        } else {
+            assert_eq!(dry["status"], "succeeded", "args={args:?}");
+        }
+    }
+}
+
+#[test]
+fn compress_dry_run_refuses_parent_and_entry_name_like_the_real_run() {
+    let temp = setup_temp_dir();
+    let input = temp.child("input.bin");
+    let output = temp.child("out.zip");
+    fs::write(input.path(), b"input").expect("input fixture");
+    let input = input.path().to_str().expect("path");
+    let output = output.path().to_str().expect("path");
+    let base = [
+        "compress", "--input", input, "--format", "zip", "--output", output, "--json",
+    ];
+    for (extra, refusal) in [
+        (&["--parent", input][..], "needs CHD output"),
+        (
+            &["--entry-name", "a", "--entry-name", "b"],
+            "--entry-name requires",
+        ),
+    ] {
+        let [dry, real] = [&["--dry-run"][..], &[]].map(|mode| {
+            let args = [&base[..], extra, mode].concat();
+            run_json_events(&args, 2).pop().expect("terminal event")
+        });
+        let label = dry["label"].as_str().expect("label");
+        assert!(label.contains(refusal), "extra={extra:?}: {label}");
+        for key in ["label", "stage", "error_kind", "error_code"] {
+            assert_eq!(dry[key], real[key], "{key} differs, extra={extra:?}");
+        }
+    }
+}
+
 fn assert_dry_run_succeeds(args: &[&str]) {
     let args = [args, &["--dry-run", "--json"]].concat();
     let events = run_json_events(&args, 0);

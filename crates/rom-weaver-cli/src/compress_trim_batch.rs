@@ -186,15 +186,16 @@ impl CliApp {
                 || plan.handler.descriptor().matches_name("7z"))
                 || entry_names.len() != input.len())
         {
+            let report = OperationReport::failed(
+                OperationFamily::Container,
+                Some(plan.resolved_format.clone()),
+                "validate",
+                "--entry-name requires ZIP or 7z format and one name per input",
+                probe_threads,
+            );
             return self.finish(
                 "compress",
-                OperationReport::failed(
-                    OperationFamily::Container,
-                    Some(plan.resolved_format.clone()),
-                    "validate",
-                    "--entry-name requires ZIP or 7z format and one name per input",
-                    probe_threads,
-                ),
+                report.with_error_code(rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS),
             );
         }
         plan.archive_names = (!entry_names.is_empty()).then_some(entry_names);
@@ -214,13 +215,16 @@ impl CliApp {
         };
         let trimmed = value.trim();
         if trimmed.is_empty() {
-            return Err(Box::new(OperationReport::failed(
-                OperationFamily::Container,
-                None,
-                "validate",
-                "--format cannot be empty",
-                None,
-            )));
+            return Err(Box::new(
+                OperationReport::failed(
+                    OperationFamily::Container,
+                    None,
+                    "validate",
+                    "--format cannot be empty",
+                    None,
+                )
+                .with_error_code(rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS),
+            ));
         }
         Ok(Some(trimmed.to_string()))
     }
@@ -302,6 +306,7 @@ impl CliApp {
                     ),
                     probe_threads,
                 )
+                .with_error_code(rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS)
             })
         })
     }
@@ -929,7 +934,7 @@ impl CliApp {
     }
 
     /// Every `--select` pattern MUST pick a ROM inside an archive. A lone input that yields
-    /// nothing is refused here as it would be without the flag.
+    /// nothing is refused, as it is without the flag.
     fn require_select_reached(
         select: &[String],
         inputs: &[PathBuf],

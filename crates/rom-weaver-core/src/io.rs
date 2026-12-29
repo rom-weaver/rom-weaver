@@ -164,6 +164,13 @@ pub fn ensure_output_not_dangling(output_path: &Path, overwrite: bool) -> Result
         output_path.display()
     )))
 }
+/// The failure for an input path that does not exist.
+pub fn input_not_found(path: &Path) -> RomWeaverError {
+    RomWeaverError::coded(
+        crate::ERROR_CODE_INPUT_NOT_FOUND,
+        format!("input path does not exist: `{}`", path.display()),
+    )
+}
 
 /// The refusal for an output that exists and was not forced, for callers whose own
 /// occupancy check sees what [`ensure_output_available`] does not (a dangling link).

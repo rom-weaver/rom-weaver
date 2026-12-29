@@ -1582,6 +1582,79 @@ fn md5_hex(bytes: &[u8]) -> String {
 }
 
 #[test]
+fn a_wrong_rom_names_a_downloaded_patch_without_its_temp_path_or_url_secrets() {
+    let temp = setup_temp_dir();
+    let rom = write_weave_rom(&temp, "game.bin");
+    let target = temp.child("target.bin");
+    fs::write(target.path(), b"a different ending entirely").expect("target fixture");
+    let wrong = temp.child("wrong.bin");
+    fs::write(wrong.path(), b"not the rom the patch needs").expect("wrong fixture");
+    let patch = temp.child("made.bps");
+    command_stdout(
+        &[
+            "patch",
+            "create",
+            "--original",
+            rom.to_str().expect("path"),
+            "--modified",
+            target.path().to_str().expect("path"),
+            "-o",
+            patch.path().to_str().expect("path"),
+        ],
+        0,
+    );
+    let patch = fs::read(patch.path()).expect("patch");
+    let base_url = serve_files(
+        vec![("/mod.bps?token=s3cret", patch.clone()), ("/", patch)],
+        3,
+    );
+    // An address with credentials and no path has no file name to take.
+    let credentials_url = format!("{}/", base_url.replace("://", "://user:hunter2@"));
+    for (entry, expected) in [
+        (
+            format!(r#"{{ "url": "{base_url}/mod.bps?token=s3cret" }}"#),
+            "does not match `mod.bps`",
+        ),
+        (
+            format!(r#"{{ "url": "{base_url}/mod.bps?token=s3cret", "name": "Big Hack v1.2" }}"#),
+            "does not match `Big Hack v1.2`",
+        ),
+        (
+            format!(r#"{{ "url": "{credentials_url}" }}"#),
+            "does not match `weave-download.bin`",
+        ),
+    ] {
+        let weave = temp.child("rom-weaver-weave.json");
+        fs::write(
+            weave.path(),
+            format!(r#"{{ "version": 1, "patches": [ {entry} ] }}"#),
+        )
+        .expect("weave fixture");
+        let events = run_json_events(
+            &[
+                "patch",
+                "apply",
+                wrong.path().to_str().expect("path"),
+                "--weave",
+                weave.path().to_str().expect("path"),
+                "-o",
+                temp.child("out.bin").path().to_str().expect("path"),
+                "--no-compress",
+                "--json",
+            ],
+            1,
+        );
+        let label = events.last().expect("terminal")["label"]
+            .as_str()
+            .expect("label");
+        assert!(label.contains(expected), "{entry}: {label}");
+        for secret in ["s3cret", "hunter2"] {
+            assert!(!label.contains(secret), "{entry}: {label}");
+        }
+    }
+}
+
+#[test]
 fn weave_apply_url_patch_downloads_and_applies() {
     let temp = setup_temp_dir();
     write_weave_rom(&temp, "game.bin");

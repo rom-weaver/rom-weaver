@@ -595,10 +595,95 @@ impl CliApp {
         )
     }
 
+    /// Refuses sources that exclude each other.
+    fn plan_patch_create_source_conflict(
+        &self,
+        args: &PatchCreateCommand,
+    ) -> Option<AppRunOutcome> {
+        let command = "patch-create";
+        if let Some(message) = patch_create::patch_source_conflict(args) {
+            return Some(self.plan_usage_failed(command, OperationFamily::Patch, message));
+        }
+        if let Err(error) = patch_create::refuse_cheat_with_other_source(args) {
+            return Some(self.finish(
+                command,
+                OperationReport::failed_with_error(
+                    OperationFamily::Patch,
+                    None,
+                    "prepare",
+                    error,
+                    None,
+                ),
+            ));
+        }
+        if args.modified.is_some() && !args.codes.is_empty() {
+            return Some(self.plan_usage_failed(
+                command,
+                OperationFamily::Patch,
+                "--modified cannot be combined with --code",
+            ));
+        }
+        None
+    }
+
+    /// The refusals that apply only to a run that writes a patch, not to `--plan`.
+    fn plan_patch_create_write_refusal(&self, args: &PatchCreateCommand) -> Option<AppRunOutcome> {
+        let command = "patch-create";
+        if args.output.is_none() {
+            return Some(self.plan_usage_failed(
+                command,
+                OperationFamily::Patch,
+                "patch create requires --output unless --plan is used",
+            ));
+        }
+        if let Some(message) = patch_create::missing_modified_source(args) {
+            return Some(self.plan_usage_failed(command, OperationFamily::Patch, message));
+        }
+        // --checksum-name renames the output after hashing the original, so only a name the
+        // run writes as given is checked.
+        if !args.checksum_name
+            && let Some(outcome) = self.plan_available_outputs(
+                command,
+                OperationFamily::Patch,
+                &args.output,
+                args.force,
+            )
+        {
+            return Some(outcome);
+        }
+        None
+    }
+
+    /// Refuses a format-specific option that the output format cannot take.
+    fn plan_patch_create_format_refusal(&self, args: &PatchCreateCommand) -> Option<AppRunOutcome> {
+        // An unresolvable format is not validated by a dry run.
+        let resolution = self
+            .resolve_patch_create_format(args.format.as_deref(), args.output.as_ref()?)
+            .ok()?;
+        let message = patch_create::options_for_other_format(args, &resolution.format)?;
+        Some(self.plan_usage_failed("patch-create", OperationFamily::Patch, &message))
+    }
+
     fn plan_patch_create_dry_run(&self, args: &PatchCreateCommand) -> AppRunOutcome {
         let command = "patch-create";
+        if args.plan
+            && let Err(report) = patch_create::plan_modified_path(args, None)
+        {
+            return self.finish(command, *report);
+        }
+        if !args.plan
+            && let Some(outcome) = self.plan_patch_create_format_refusal(args)
+        {
+            return outcome;
+        }
         if let Some(outcome) =
             self.plan_readable_file(command, OperationFamily::Patch, &args.original)
+        {
+            return outcome;
+        }
+        // Ahead of the other inputs, as the real run refuses this before reading them.
+        if !args.plan
+            && let Some(outcome) = self.plan_patch_create_source_conflict(args)
         {
             return outcome;
         }
@@ -613,33 +698,8 @@ impl CliApp {
                 return outcome;
             }
         }
-        if let Some(message) = patch_create::patch_source_conflict(args) {
-            return self.plan_failed(command, OperationFamily::Patch, message);
-        }
-        if args.modified.is_some() && !args.codes.is_empty() {
-            return self.plan_usage_failed(
-                command,
-                OperationFamily::Patch,
-                "--modified cannot be combined with --code",
-            );
-        }
-        if !args.plan && args.output.is_none() {
-            return self.plan_usage_failed(
-                command,
-                OperationFamily::Patch,
-                "patch create requires --output unless --plan is used",
-            );
-        }
-        // --checksum-name renames the output after hashing the original, so only a name the
-        // run writes as given is checked.
         if !args.plan
-            && !args.checksum_name
-            && let Some(outcome) = self.plan_available_outputs(
-                command,
-                OperationFamily::Patch,
-                &args.output,
-                args.force,
-            )
+            && let Some(outcome) = self.plan_patch_create_write_refusal(args)
         {
             return outcome;
         }

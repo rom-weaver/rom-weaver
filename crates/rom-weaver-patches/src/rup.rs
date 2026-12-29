@@ -717,7 +717,7 @@ fn select_matching_file_for_input<'a>(
     }
 }
 
-/// The inputs a RUP patch accepts: the original of each of its variants, or a patched file to undo.
+/// A RUP patch takes the original of each variant, or a patched file to undo.
 fn expected_rup_inputs(patch: &ParsedRupPatch) -> String {
     let list = |undo| {
         patch

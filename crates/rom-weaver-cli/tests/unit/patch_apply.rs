@@ -1765,6 +1765,7 @@ fn weave_resolution(
         expected_rom_name: None,
         output_checks,
         steps: Vec::new(),
+        downloaded_patch_names: Default::default(),
         msu1: None,
         rom_member: None,
     }

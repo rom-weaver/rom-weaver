@@ -85,8 +85,9 @@ pub use io::{
     check_output_available, copy_cancelable, copy_file_naming_paths,
     copy_file_retrying_interrupted, copy_retrying_interrupted, create_extract_output_file,
     ensure_output_available, ensure_output_not_dangling, file_starts_with, files_equal,
-    files_equal_cancelable, native_file_identity_matches, ordered_streaming_compress,
-    overwrite_refusal, paths_refer_to_same_file, read_full, read_up_to, retry_interrupted,
+    files_equal_cancelable, input_not_found, native_file_identity_matches,
+    ordered_streaming_compress, overwrite_refusal, paths_refer_to_same_file, read_full, read_up_to,
+    retry_interrupted,
 };
 pub use media_topology::{
     ComponentId, ComponentRole, DetectionConfidence, DetectionEvidence, MediaComponent, MediaKind,

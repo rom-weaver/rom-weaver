@@ -3,6 +3,8 @@
 //! shape - an explicit CLI value (`Some`/non-empty) always wins over the
 //! weave, which wins over built-in defaults.
 
+use std::{collections::HashMap, ffi::OsStr};
+
 use rom_weaver_core::ValidationCodeError;
 
 use super::identify_command::{IdentifyDatabaseSet, IdentifyStatus};
@@ -21,6 +23,31 @@ pub(super) fn is_canonical_weave_input(input: &Path) -> bool {
         .unwrap_or_default();
     weave_file_name_codec(input_name)
         .is_some_and(|codec| codec.is_none_or(is_stream_codec_format_name))
+}
+
+/// Temp directory that holds everything extracted from one weave archive.
+const WEAVE_EXTRACT_PREFIX: &str = "patch-apply-weave";
+/// Private directory under it for one read of one archive member.
+const WEAVE_MEMBER_PREFIX: &str = "weave-member";
+
+/// The name to show a user for `path`: the member path inside the weave archive for an
+/// extracted copy, otherwise `path` itself.
+pub(super) fn weave_display_path(path: &Path) -> &Path {
+    let is_temp = |name: &std::ffi::OsStr, prefix: &str| {
+        name.to_str()
+            .and_then(|name| name.strip_prefix(prefix))
+            .is_some_and(|rest| rest.starts_with('-'))
+    };
+    let mut components = path.components();
+    let mut in_extract_root = false;
+    while let Some(component) = components.next() {
+        let name = component.as_os_str();
+        if in_extract_root && is_temp(name, WEAVE_MEMBER_PREFIX) {
+            return components.as_path();
+        }
+        in_extract_root = is_temp(name, WEAVE_EXTRACT_PREFIX);
+    }
+    path
 }
 
 /// What a weave contributed beyond the merged command fields: expected
@@ -51,6 +78,9 @@ pub(super) struct WeaveApplyResolution {
     pub output_checks: Option<(String, FilenameRequirements)>,
     /// Per selected patch declarations and concrete execution selectors.
     pub steps: Vec<patch_apply::PatchApplyStepMetadata>,
+    /// The name to show a user for each patch downloaded from a weave `url`, keyed by its
+    /// temporary path.
+    pub downloaded_patch_names: HashMap<PathBuf, PathBuf>,
     /// Weave-authored ROM member selector. It applies only while resolving
     /// the ROM source; patch archives keep the caller's selections.
     pub rom_member: Option<String>,
@@ -121,6 +151,7 @@ struct WeaveApplyAccumulators<'a> {
     extract_root: &'a mut Option<PathBuf>,
     checks: &'a mut Vec<NamedCheck>,
     warnings: &'a mut Vec<String>,
+    downloaded_patch_names: &'a mut HashMap<PathBuf, PathBuf>,
 }
 
 impl CliApp {
@@ -182,6 +213,7 @@ impl CliApp {
         // caller-owned temp namespace.
         let mut extract_root: Option<PathBuf> = None;
         let mut checks: Vec<NamedCheck> = Vec::new();
+        let mut downloaded_patch_names = HashMap::new();
 
         let rom_checks =
             self.merge_weave_apply_rom(args, &weave, &source, &mut extract_root, context)?;
@@ -199,6 +231,7 @@ impl CliApp {
                     extract_root: &mut extract_root,
                     checks: &mut checks,
                     warnings: &mut warnings,
+                    downloaded_patch_names: &mut downloaded_patch_names,
                 },
                 context,
             )?;
@@ -243,6 +276,7 @@ impl CliApp {
             expected_rom_name,
             output_checks,
             steps,
+            downloaded_patch_names,
             rom_member,
             msu1,
             // `--without-cheats` runs the patch chain alone.
@@ -354,6 +388,7 @@ impl CliApp {
                 is_chain_prefix,
                 "selected weave patch"
             );
+            record_downloaded_patch_name(entry, &resolved, acc.downloaded_patch_names);
             args.patches.push(resolved);
         }
         fill_member_lane_checks(weave, &mut steps)?;
@@ -532,10 +567,7 @@ impl CliApp {
             }
             WeaveApplySource::InputIsWeave => {
                 if !args.input.exists() {
-                    return Err(RomWeaverError::coded(
-                        rom_weaver_core::ERROR_CODE_INPUT_NOT_FOUND,
-                        format!("input path does not exist: `{}`", args.input.display()),
-                    ));
+                    return Err(rom_weaver_core::input_not_found(&args.input));
                 }
                 let dir = parent_dir(&args.input);
                 (
@@ -673,7 +705,7 @@ impl CliApp {
             let root = match extract_root {
                 Some(root) => root.clone(),
                 None => {
-                    let root = context.temp_paths().next_path("patch-apply-weave", None);
+                    let root = context.temp_paths().next_path(WEAVE_EXTRACT_PREFIX, None);
                     fs::create_dir_all(&root).io_op(IoOp::CreateDir, &root)?;
                     *extract_root = Some(root.clone());
                     root
@@ -681,7 +713,7 @@ impl CliApp {
             };
             // The same archive member can occur more than once in a patch chain.
             // Give every read its own private directory rather than overwriting.
-            let member_path = context.temp_paths().next_path("weave-member", None);
+            let member_path = context.temp_paths().next_path(WEAVE_MEMBER_PREFIX, None);
             let member_root = root.join(member_path.file_name().expect("allocated file name"));
             let target = Self::extract_weave_archive_member(
                 archive_source,
@@ -1055,6 +1087,28 @@ fn weave_url_unsupported(entry_label: &str, url: &str) -> RomWeaverError {
             .with_field("entry", entry_label.to_owned())
             .with_field("url", url.to_owned()),
     )
+}
+
+/// Records the name to show for a patch that `entry` downloads. Without a `name`, it is the
+/// downloaded file's, which is the URL's without its query or credentials.
+fn record_downloaded_patch_name(
+    entry: &WeavePatchEntry,
+    download: &Path,
+    names: &mut HashMap<PathBuf, PathBuf>,
+) {
+    if entry.url.is_none() {
+        return;
+    }
+    let name = entry
+        .name
+        .as_deref()
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+        .map(OsStr::new)
+        .or_else(|| download.file_name());
+    if let Some(name) = name {
+        names.insert(download.to_path_buf(), PathBuf::from(name));
+    }
 }
 
 fn weave_entry_display_name(entry: &WeavePatchEntry) -> &str {

@@ -2,8 +2,8 @@
 # Replaces the per-platform emulator source archives in a directory with one shared archive.
 #
 # Every platform packages the same pinned upstream sources, so a release needs one copy. That copy
-# is the corresponding source for all four runtimes, so this fails when any platform's files differ.
-# The archives' bytes can differ between runners' tar and gzip, so the files inside are compared.
+# is all four runtimes' corresponding source, so differing files fail. Runners' tar and gzip can
+# produce different bytes, so it compares the files inside.
 #
 # Usage: merge-emulator-sources.sh <directory>
 set -euo pipefail

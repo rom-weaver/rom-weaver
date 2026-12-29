@@ -174,11 +174,12 @@ impl ValidationCodeError {
     }
 }
 
-/// An engine code: dotted lowercase segments such as `patch.checksum_mismatch`.
+/// An engine code: dotted lowercase segments such as `patch.checksum_mismatch`. Each segment
+/// starts with a letter, so a ROM name's `[v1.1]` or `[1.0]` is not one.
 fn is_display_code(code: &str) -> bool {
     let mut segments = 0;
     for segment in code.split('.') {
-        let valid = !segment.is_empty()
+        let valid = segment.starts_with(|c: char| c.is_ascii_lowercase())
             && segment
                 .chars()
                 .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_');
@@ -380,8 +381,8 @@ pub fn io_error_code(source: &io::Error) -> Option<&'static str> {
     }
 }
 
-/// The stable code of an i/o failure about a path the user can fix. Unlike [`io_error_code`]
-/// it is not part of the message and does not outrank the code of a failure that wraps it.
+/// The stable code of an i/o failure about a path the user can fix. Unlike [`io_error_code`],
+/// it is not part of the message. It does not outrank the code of a failure that wraps it.
 fn path_error_code(source: &io::Error, op: Option<IoOp>) -> Option<&'static str> {
     match (source.kind(), op) {
         (io::ErrorKind::PermissionDenied, _) => Some(ERROR_CODE_IO_PERMISSION_DENIED),
@@ -480,7 +481,7 @@ impl RomWeaverError {
         Self::ValidationCode(ValidationCodeError::new(code).with_message(message))
     }
 
-    /// A command line that is wrong whatever the files hold; the process exits 2 for it.
+    /// A command line that is wrong whatever the files hold. The process exits 2 for it.
     pub fn usage(message: impl Into<Cow<'static, str>>) -> Self {
         Self::coded(ERROR_CODE_INVALID_ARGUMENTS, message)
     }

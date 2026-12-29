@@ -4,8 +4,8 @@
 //! Failed progress events carry it as `error_code` (with `error_fields`), and
 //! typegen emits [`ERROR_CODE_WORKFLOW_CODES`] so the webapp maps a code to its
 //! [`WorkflowErrorCode`] without reading message text. Add a code here when the
-//! webapp needs to distinguish a failure or every command shares it (the CLI
-//! reference lists those); other codes may stay local string literals.
+//! webapp needs to tell a failure apart, or every command shares it. The CLI
+//! reference lists those. Other codes may stay local string literals.
 
 use serde::{Deserialize, Serialize};
 #[cfg(feature = "typescript-types")]
@@ -155,8 +155,8 @@ pub const ERROR_CODE_RESOURCE_OUT_OF_MEMORY: &str = "resource.out_of_memory";
 /// A patch expects a source or target of another size.
 pub const ERROR_CODE_PATCH_SIZE_MISMATCH: &str = "patch.size_mismatch";
 
-/// The command line is wrong whatever the files hold: a bad option value, options that
-/// exclude each other, or a missing option.
+/// The command line is wrong whatever the files hold, such as a bad option value. Options that
+/// exclude each other and a missing option count too.
 pub const ERROR_CODE_INVALID_ARGUMENTS: &str = "cli.invalid_arguments";
 
 /// rom-weaver cannot do what was asked, such as writing a format it can only read.
@@ -172,8 +172,8 @@ pub const ERROR_CODE_OUTPUT_EXISTS: &str = "output.exists";
 pub const ERROR_CODE_IO_PERMISSION_DENIED: &str = "io.permission_denied";
 
 /// Codes of failures that the command line causes on its own, so the process exits 2 for
-/// them (see [`failure_exit_code`]). Values that only a save's own rules reject, such as HP
-/// above the maximum, depend on the file and are left out.
+/// them (see [`failure_exit_code`]). Values only a save's rules reject depend on the file, so
+/// they are left out, such as hit points (HP) above the maximum.
 const USAGE_ERROR_CODES: &[&str] = &[
     ERROR_CODE_INVALID_ARGUMENTS,
     "cheat_bad_code",
@@ -195,8 +195,8 @@ const USAGE_ERROR_CODES: &[&str] = &[
     "save_value_type_invalid",
 ];
 
-/// The process exit code of a failure. It is 2 for a usage mistake or an unsupported
-/// operation and 1 for any other failure. Every command takes its exit code from here.
+/// A failure's process exit code is 2 for a usage mistake or an unsupported operation, and 1
+/// otherwise. Every command takes its exit code from here.
 pub fn failure_exit_code(kind: Option<RomWeaverErrorKind>, code: Option<&str>) -> u8 {
     let usage_or_unsupported = kind == Some(RomWeaverErrorKind::Unsupported)
         || code.is_some_and(|code| {

@@ -1007,7 +1007,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir checksums
-          for platform in darwin-arm64 darwin-x64 linux-arm64-musl linux-x64-gnu; do
+          for platform in darwin-arm64 darwin-x64 linux-arm64-musl linux-x64-musl; do
             asset="rom-weaver-$platform.tar.gz"
             curl --fail --location --retry 5 --retry-delay 2 --output "$asset" \
               "https://github.com/$GITHUB_REPOSITORY/releases/download/v${{ needs.release.outputs.version }}/$asset"

@@ -262,8 +262,8 @@ impl CliApp {
         }
     }
 
-    /// A save that no handler reads exits 2 from every `save` command, as `save identify` does,
-    /// even when the message blames a failed integrity check. An ambiguous one exits 1.
+    /// A save that no handler reads exits 2 from every `save` command, as `save identify` does.
+    /// This holds even when the message blames a failed integrity check. An ambiguous one exits 1.
     fn unrecognized_save_report(recognition: SaveRecognition, message: String) -> OperationReport {
         let unsupported = matches!(
             recognition.outcome,
@@ -697,8 +697,8 @@ fn unknown_field_error(document: &SaveDocument, requested: &str) -> RomWeaverErr
     )
 }
 
-/// What a number field takes, such as `a whole number from 0 to 255`, and whether `error` is
-/// about the size of the number.
+/// What a number field takes, such as `a whole number from 0 to 255`. Also returns whether
+/// `error` is about the size of the number.
 fn number_field_needs(field: &SaveField, signed: bool, error: &ParseIntError) -> String {
     let (lowest, highest) = if signed {
         (i64::from(i32::MIN), i64::from(i32::MAX))

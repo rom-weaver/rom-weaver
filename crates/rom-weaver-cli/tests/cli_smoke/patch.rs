@@ -951,7 +951,7 @@ fn patch_create_rejects_solid_metadata_when_it_cannot_be_used() {
             "NDS",
             "--jsonl",
         ],
-        1,
+        2,
     );
     assert!(
         non_solid["label"]
@@ -973,7 +973,7 @@ fn patch_create_rejects_solid_metadata_when_it_cannot_be_used() {
             "rom-weaver",
             "--jsonl",
         ],
-        1,
+        2,
     );
     assert!(
         plan["label"]
@@ -1046,7 +1046,7 @@ fn patch_create_rejects_xdelta_secondary_for_formats_that_cannot_use_it() {
         if let Some(format) = format {
             args.extend(["--format", format]);
         }
-        let json = run_single_json_event(&args, 1);
+        let json = run_single_json_event(&args, 2);
         assert_eq!(json["status"], "failed", "{format:?} {name}: {json}");
         assert_eq!(json["stage"], "validate", "{format:?} {name}");
         assert!(

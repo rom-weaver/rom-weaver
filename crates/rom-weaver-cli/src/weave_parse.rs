@@ -427,7 +427,10 @@ fn normalize_checksum_map(checksums: &mut BTreeMap<String, String>, entry: &str)
     let normalized =
         CliApp::parse_patch_apply_checksum_values(&values, "weave checksum").map_err(|error| {
             let detail = match error {
-                RomWeaverError::Validation(message) => message,
+                // The message alone: the tag of this error belongs to the outer one.
+                RomWeaverError::ValidationCode(cause) => cause
+                    .message()
+                    .map_or_else(|| cause.to_string(), str::to_owned),
                 other => other.to_string(),
             };
             RomWeaverError::ValidationCode(

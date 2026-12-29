@@ -290,7 +290,7 @@ fn patch_conflicts_with_the_other_sources_in_real_and_dry_runs() {
             if dry_run {
                 args.push("--dry-run");
             }
-            let event = run(&args, 1);
+            let event = run(&args, 2);
             assert!(
                 label(&event).contains(&format!("--patch cannot be combined with {reason}")),
                 "{event}"

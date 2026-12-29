@@ -32,8 +32,8 @@ COPY target/identify-release/share /share
 # hadolint ignore=DL3006
 FROM identify-data-${IDENTIFY_DATA} AS identify-data
 
-# A source-built binary reads the data tree from disk. A prebuilt release binary
-# has it built in, so its image takes only the data's license.
+# A source-built binary reads the data tree from disk. Prebuilt release binaries
+# have the data built in, so the image takes only its license.
 FROM identify-data AS runtime-data-source
 
 FROM debian:trixie-slim AS runtime-data-prebuilt

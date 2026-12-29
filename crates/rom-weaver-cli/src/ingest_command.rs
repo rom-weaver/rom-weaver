@@ -521,10 +521,7 @@ impl CliApp {
             context,
         } = request;
         if !source.exists() {
-            return Err(RomWeaverError::coded(
-                rom_weaver_core::ERROR_CODE_INPUT_NOT_FOUND,
-                format!("input path does not exist: `{}`", source.display()),
-            ));
+            return Err(rom_weaver_core::input_not_found(source));
         }
         self.emit_running(
             OperationLabel {

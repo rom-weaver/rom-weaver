@@ -40,7 +40,7 @@ fn converted(input: &Path, output: &Path) -> Vec<u8> {
 }
 
 /// Assert a refusal that names `needle`, writes nothing, and reads the same in a dry run.
-fn refused(code: i32, input: &Path, output: &Path, extra: &[&str], needle: &str) {
+fn refused(input: &Path, output: &Path, extra: &[&str], (code, needle): (i32, &str)) {
     for dry_run in [false, true] {
         let mut args = extra.to_vec();
         if dry_run {
@@ -188,11 +188,10 @@ fn one_track_discs_become_cso_and_zso_and_come_back() {
         // The user data alone would lose the audio track.
         let (two_tracks, _) = write_two_track_cue(&temp, &format!("two-{format}"));
         refused(
-            1,
             &two_tracks,
             temp.child(format!("two.{format}")).path(),
             &[],
-            "this disc has 2 tracks",
+            (1, "this disc has 2 tracks"),
         );
     }
 }
@@ -241,13 +240,12 @@ fn a_disc_sheet_keeps_its_tracks_in_every_output() {
             fs::remove_dir_all(out_dir.path()).expect("clean");
         }
     }
-    refused(1, &cue, temp.child("disc.iso").path(), &[], "2 tracks");
+    refused(&cue, temp.child("disc.iso").path(), &[], (1, "2 tracks"));
     refused(
-        1,
         &cue,
         temp.child("again.cue").path(),
         &[],
-        "already a .cue",
+        (1, "already a .cue"),
     );
 }
 
@@ -333,13 +331,17 @@ fn a_gdi_becomes_a_chd_and_back() {
         fs::read(temp.child("out/game (Track 2).bin").path()).expect("track"),
         vec![0x22; 2048 * 4]
     );
-    refused(1, gdi.path(), temp.child("disc.iso").path(), &[], "GD-ROM");
     refused(
-        1,
+        gdi.path(),
+        temp.child("disc.iso").path(),
+        &[],
+        (1, "GD-ROM"),
+    );
+    refused(
         gdi.path(),
         temp.child("other.cue").path(),
         &[],
-        "cannot be converted to .cue",
+        (1, "cannot be converted to .cue"),
     );
 }
 
@@ -388,26 +390,23 @@ fn an_xbox_image_is_rebuilt_both_ways_and_refused_as_chd() {
         fs::read(iso.path()).expect("iso")
     );
     refused(
-        1,
         iso.path(),
         temp.child("game.chd").path(),
         &[],
-        "Xbox XISO",
+        (1, "Xbox XISO"),
     );
     refused(
-        1,
         iso.path(),
         temp.child("game.cso").path(),
         &[],
-        "no useful cso form",
+        (1, "no useful cso form"),
     );
     fs::write(temp.child("cd.iso").path(), cd_iso(20)).expect("iso");
     refused(
-        1,
         temp.child("cd.iso").path(),
         temp.child("cd.xiso").path(),
         &[],
-        "it can be written as .chd, .cso, .zso, .cue, .zip, .7z",
+        (1, "it can be written as .chd, .cso, .zso, .cue, .zip, .7z"),
     );
 }
 
@@ -449,18 +448,16 @@ fn a_cia_becomes_a_cartridge_image_or_keeps_its_type() {
         );
     }
     refused(
-        1,
         source.path(),
         temp.child("game.zcxi").path(),
         &[],
-        ".cia image",
+        (1, ".cia image"),
     );
     refused(
-        1,
         temp.child("game.cci").path(),
         temp.child("x.cia").path(),
         &[],
-        ".zcci",
+        (1, ".zcci"),
     );
 
     let mut encrypted = game();
@@ -468,18 +465,16 @@ fn a_cia_becomes_a_cartridge_image_or_keeps_its_type() {
     let locked = temp.child("locked.cia");
     fs::write(locked.path(), encrypted.bytes()).expect("cia");
     refused(
-        1,
         locked.path(),
         temp.child("locked.cci").path(),
         &[],
-        "encrypted",
+        (1, "encrypted"),
     );
     refused(
-        1,
         locked.path(),
         temp.child("locked.zcci").path(),
         &[],
-        "encrypted",
+        (1, "encrypted"),
     );
 }
 
@@ -528,11 +523,10 @@ fn an_n64_rom_takes_the_byte_order_its_extension_names() {
         z64
     );
     refused(
-        1,
         source.path(),
         temp.child("same.z64").path(),
         &[],
-        "already a .z64",
+        (1, "already a .z64"),
     );
 }
 
@@ -591,18 +585,16 @@ fn an_archive_converted_to_an_archive_keeps_every_member() {
         "{ambiguous}"
     );
     refused(
-        1,
         source.path(),
         temp.child("none.zip").path(),
         &["--select", "missing.sfc"],
-        "missing.sfc",
+        (1, "missing.sfc"),
     );
     refused(
-        1,
         temp.child("game.sfc").path(),
         temp.child("game.zip").path(),
         &["--select", "game.sfc"],
-        "is not one",
+        (1, "is not one"),
     );
 }
 
@@ -685,7 +677,12 @@ fn conversions_that_make_no_sense_say_what_is_possible() {
         ),
         (1, &patch, "hack.bps", &[], "pass that ROM with --original"),
     ] {
-        refused(code, input.path(), temp.child(output).path(), extra, needle);
+        refused(
+            input.path(),
+            temp.child(output).path(),
+            extra,
+            (code, needle),
+        );
     }
     let raw = temp.child("raw.chd");
     convert(rom.path(), raw.path(), &["--format", "chd-raw"], 0);
@@ -960,14 +957,13 @@ fn a_patch_conversion_refuses_what_does_not_fit_a_patch() {
         (1, &rom, "hack.bps", &[], "is not a patch"),
     ] {
         let args = [&original[..], extra].concat();
-        refused(code, input, temp.child(output).path(), &args, needle);
+        refused(input, temp.child(output).path(), &args, (code, needle));
     }
     refused(
-        1,
         &patch,
         temp.child("hack.bps").path(),
         &["--original", text(missing.path())],
-        "does not exist",
+        (1, "does not exist"),
     );
 
     // Neither input can be replaced, even with --force.
@@ -1013,11 +1009,10 @@ fn a_sheet_output_named_like_its_track_is_refused_before_anything_is_written() {
     let needle = "would hold both the disc sheet and a track";
     for name in ["game.bin", "GAME.BIN"] {
         refused(
-            1,
             iso.path(),
             temp.child(name).path(),
             &["--format", "cue"],
-            needle,
+            (1, needle),
         );
     }
 

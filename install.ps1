@@ -183,9 +183,8 @@ try {
     Move-Item -Path $downloadPath -Destination $target -Force
   }
   Write-Host "Installed rom-weaver to $target"
-  # Release binaries have the identify data built in. Older releases, which
-  # ROM_WEAVER_VERSION can still install, need the separate download. A dry run
-  # reads and writes nothing.
+  # Older releases, which `ROM_WEAVER_VERSION` can still install, lack built-in identify data and
+  # need a separate download. A dry run reads and writes nothing.
   $builtInData = $false
   # A pre-archive release never has it, so its binary is not asked.
   if ($asset.EndsWith('.tar.gz')) {
