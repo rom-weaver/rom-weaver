@@ -22,4 +22,4 @@ const readConvertMode = (files: readonly File[]): ConvertMode | null => {
   return first && rest.every((mode) => mode === first) ? first : null;
 };
 
-export { type ConvertMode, readConvertMode };
+export { type ConvertMode, readConvertMode, SAVE_EXTENSIONS };

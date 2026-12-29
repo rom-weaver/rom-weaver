@@ -101,6 +101,7 @@ const useSaveEditorAgent = ({
   undoAvailable,
   values,
 }: SaveEditorAgentInput) => {
+  const hasSramBackup = !!selectedSaveId && !!originalSram;
   useAgentWorkflow("save-editor", {
     getState: () => ({
       source: describeAgentSource(source),
@@ -220,7 +221,7 @@ const useSaveEditorAgent = ({
       },
       replaceSram: {
         description: "Confirm replacement of the selected emulator SRAM.",
-        enabled: !!selectedSaveId && !!output && !!originalSram && pendingReplacement && !busy,
+        enabled: hasSramBackup && !!output && pendingReplacement && !busy,
         execute: actions.replaceSram,
       },
       cancelSramReplacement: {
@@ -230,7 +231,7 @@ const useSaveEditorAgent = ({
       },
       undoSramReplacement: {
         description: "Undo the last emulator SRAM replacement.",
-        enabled: !!selectedSaveId && !!originalSram && !!replacementSram && undoAvailable && !busy,
+        enabled: hasSramBackup && !!replacementSram && undoAvailable && !busy,
         execute: actions.undoSramReplacement,
       },
       resetEditor: {

@@ -507,6 +507,29 @@ describe("SaveEditor", () => {
     expect(screen.queryByText("PLAYSTATION")).toBeNull();
   });
 
+  it("keeps the candidates listed when the picked one fails to open", async () => {
+    identifySave.mockResolvedValueOnce({
+      recognition: {
+        candidates: [
+          { identity: { family: "gen3", id: "pokemon-ruby", name: "Ruby" }, platform: "gba" },
+          { identity: { family: "gen3", id: "pokemon-sapphire", name: "Sapphire" }, platform: "gba" },
+        ],
+        outcome: { ambiguous: {} },
+      },
+    });
+    inspectSave.mockRejectedValueOnce(new Error("The selected slot is empty."));
+    render(<SaveEditor onSessionChange={vi.fn()} />);
+    const input = document.querySelector("input[type=file]");
+    if (!(input instanceof HTMLInputElement)) throw new Error("save input missing");
+    fireEvent.change(input, { target: { files: [new File(["save"], "game.sav")] } });
+    fireEvent.click(await screen.findByRole("button", { name: /Ruby/ }));
+    expect(await screen.findByText("The selected slot is empty.")).toBeTruthy();
+    const sapphire = screen.getByRole("button", { name: /Sapphire/ }) as HTMLButtonElement;
+    await waitFor(() => expect(sapphire.disabled).toBe(false));
+    fireEvent.click(sapphire);
+    await waitFor(() => expect(screen.getByLabelText("Name")).toBeTruthy());
+    expect(inspectSave).toHaveBeenLastCalledWith(expect.objectContaining({ game: "pokemon-sapphire" }));
+  });
   it("shows the inspect error when a browsed profile's drop is rejected", async () => {
     render(<SaveEditor onSessionChange={vi.fn()} />);
     await openBrowse();

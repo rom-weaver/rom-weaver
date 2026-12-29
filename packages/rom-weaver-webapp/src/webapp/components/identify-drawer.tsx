@@ -214,17 +214,17 @@ const IdentifyEvidence = ({
   const componentEvidence = getComponentEvidence(evidence);
   // A finished lookup that matched nothing still opens the drawer, on the
   // localizer.message("ui.identifyDrawer.unidentified") readout alone - no localizer.message("ui.identifyDrawer.evidence") head over no rows.
-  const hasEvidence = !!(
-    matches.length ||
-    quality ||
-    sourceParts.length ||
-    platformCandidates?.length ||
-    componentEvidence ||
-    evidence?.missing?.length ||
-    evidence?.unexpected?.length ||
-    memberPath ||
-    status === "ambiguous"
-  );
+  const hasEvidence = [
+    matches.length,
+    quality,
+    sourceParts.length,
+    platformCandidates?.length,
+    componentEvidence,
+    evidence?.missing?.length,
+    evidence?.unexpected?.length,
+    memberPath,
+    status === "ambiguous",
+  ].some(Boolean);
   if (!hasEvidence) return null;
   return (
     <div className="ck-group identify-drawer-group">

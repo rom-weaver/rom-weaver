@@ -313,8 +313,32 @@ const SaveFieldReset = ({ changed, editing, field, idle }: SaveFieldProps & { ch
   );
 };
 
-const SaveFieldRow = ({ editing, field }: SaveFieldProps) => {
+const SaveFieldValue = ({ editing, field }: SaveFieldProps) => {
   const localizer = useUiLocalizer();
+  const controlId = `save-field-${field.id}`;
+  if (isReadOnly(field)) {
+    return (
+      <span className="save-editor-readonly">
+        <output className="mono" id={controlId}>
+          {saveValueToText(field.value)}
+        </output>
+        <span className="save-editor-tag">{localizer.message("ui.saves.editor.readOnly")}</span>
+      </span>
+    );
+  }
+  return (
+    <SaveFieldControl
+      disabled={editing.busy}
+      error={editing.errors[field.id]}
+      field={field}
+      localizer={localizer}
+      onChange={(value) => editing.onChange(field, value)}
+      value={editing.values[field.id] || field.value}
+    />
+  );
+};
+
+const SaveFieldRow = ({ editing, field }: SaveFieldProps) => {
   const errorText = editing.errors[field.id];
   const changed = editing.isChanged(field);
   const readOnly = isReadOnly(field);
@@ -332,23 +356,7 @@ const SaveFieldRow = ({ editing, field }: SaveFieldProps) => {
           <SaveFieldReset changed={changed} editing={editing} field={field} idle={!(changed || errorText)} />
         )}
       </div>
-      {readOnly ? (
-        <span className="save-editor-readonly">
-          <output className="mono" id={controlId}>
-            {saveValueToText(field.value)}
-          </output>
-          <span className="save-editor-tag">{localizer.message("ui.saves.editor.readOnly")}</span>
-        </span>
-      ) : (
-        <SaveFieldControl
-          disabled={editing.busy}
-          error={errorText}
-          field={field}
-          localizer={localizer}
-          onChange={(value) => editing.onChange(field, value)}
-          value={editing.values[field.id] || field.value}
-        />
-      )}
+      <SaveFieldValue editing={editing} field={field} />
       {field.warnings.length ? <span className="save-editor-warning">{field.warnings.join(" ")}</span> : null}
       {errorText ? (
         <span className="save-editor-field-error" id={`save-field-error-${field.id}`} role="alert">
@@ -467,6 +475,53 @@ const SaveSlotTabs = ({
   );
 };
 
+/** The search box, the slot tabs, and the groups of the slot that match the search. */
+const SaveFieldList = ({
+  activeSlot,
+  editing,
+  fieldQuery,
+  onFieldQueryChange,
+  onSelectSlot,
+  slots,
+}: {
+  activeSlot: FieldSlot;
+  editing: SaveFieldEditing;
+  fieldQuery: string;
+  onFieldQueryChange: (query: string) => void;
+  onSelectSlot: (id: string) => void;
+  slots: FieldSlot[];
+}) => {
+  const localizer = useUiLocalizer();
+  const visibleGroups = filterGroups(activeSlot, fieldQuery, localizer);
+  return (
+    <div className="save-editor-fields">
+      <div className="save-editor-toolbar">
+        {slots.length > 1 ? (
+          <SaveSlotTabs activeSlot={activeSlot} editing={editing} onSelectSlot={onSelectSlot} slots={slots} />
+        ) : null}
+        <label className="save-editor-search">
+          <Search aria-hidden="true" />
+          <input
+            aria-label={localizer.message("ui.saves.editor.findProperty")}
+            className="input"
+            onChange={(event) => onFieldQueryChange(event.currentTarget.value)}
+            placeholder={localizer.message("ui.saves.editor.findProperty")}
+            type="search"
+            value={fieldQuery}
+          />
+        </label>
+      </div>
+      {visibleGroups.length ? (
+        visibleGroups.map((group) => <SaveFieldGroup editing={editing} group={group} key={group.id} />)
+      ) : (
+        <p className="save-editor-empty" role="status">
+          {localizer.message("ui.saves.editor.noMatch")}
+        </p>
+      )}
+    </div>
+  );
+};
+
 /** Step 2: the open slot's fields, by group, with a search over them. */
 const SaveFieldsStep = ({
   activeSlot,
@@ -492,7 +547,6 @@ const SaveFieldsStep = ({
   slots: FieldSlot[];
 }) => {
   const localizer = useUiLocalizer();
-  const visibleGroups = activeSlot ? filterGroups(activeSlot, fieldQuery, localizer) : [];
   return (
     <StepSection
       fault={!!error}
@@ -502,31 +556,14 @@ const SaveFieldsStep = ({
       woven={pendingCount > 0}
     >
       {activeSlot ? (
-        <div className="save-editor-fields">
-          <div className="save-editor-toolbar">
-            {slots.length > 1 ? (
-              <SaveSlotTabs activeSlot={activeSlot} editing={editing} onSelectSlot={onSelectSlot} slots={slots} />
-            ) : null}
-            <label className="save-editor-search">
-              <Search aria-hidden="true" />
-              <input
-                aria-label={localizer.message("ui.saves.editor.findProperty")}
-                className="input"
-                onChange={(event) => onFieldQueryChange(event.currentTarget.value)}
-                placeholder={localizer.message("ui.saves.editor.findProperty")}
-                type="search"
-                value={fieldQuery}
-              />
-            </label>
-          </div>
-          {visibleGroups.length ? (
-            visibleGroups.map((group) => <SaveFieldGroup editing={editing} group={group} key={group.id} />)
-          ) : (
-            <p className="save-editor-empty" role="status">
-              {localizer.message("ui.saves.editor.noMatch")}
-            </p>
-          )}
-        </div>
+        <SaveFieldList
+          activeSlot={activeSlot}
+          editing={editing}
+          fieldQuery={fieldQuery}
+          onFieldQueryChange={onFieldQueryChange}
+          onSelectSlot={onSelectSlot}
+          slots={slots}
+        />
       ) : (
         <p className="save-editor-empty">
           {busy ? localizer.message("ui.saves.editor.reading") : localizer.message("ui.saves.editor.chooseSupported")}

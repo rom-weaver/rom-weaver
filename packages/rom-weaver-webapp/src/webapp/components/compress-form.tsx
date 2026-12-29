@@ -23,7 +23,6 @@ import { buildCompressPanel } from "../../public/react/compress-options.ts";
 import { createOutputOptions } from "../../public/react/output-view-model.ts";
 import type { PageFileDrop } from "../../public/react/public-types.ts";
 import {
-  allowsDefaultCompressionSpecial,
   getDefaultCompressionMode,
   useRomWeaverSettings,
   useUiLocalizer,
@@ -41,8 +40,8 @@ import { useValidatedInputs } from "../use-validated-inputs.ts";
 import { useCompressArchiveInputs } from "./compress-archive-inputs.tsx";
 import {
   getContainerOutputExtensions,
-  getFallbackArchiveFormat,
   getFormActivityState,
+  resolveOutputFormat,
   toRunProgress,
 } from "./compress-form-state.ts";
 import { TrimToXisoNotice } from "./compress-trim-notice.tsx";
@@ -65,25 +64,6 @@ const isMissingSheet = (files: File[]) =>
   files.some((file) => BIN_NAME.test(file.name)) && !files.some((file) => SHEET_NAME.test(file.name));
 
 type StagedCompressFile = { file: File; id: number; sourceName?: string };
-
-// The formats the staged files allow, with the chosen one or the preferred default. The preferred format
-// needs the validated files; until they are read, the fallback archive stands.
-const resolveCompressFormat = (
-  current: ReturnType<typeof useValidatedInputs<CompressionFormat>> | null,
-  selectedFormat: string,
-  mode: ReturnType<typeof getDefaultCompressionMode>,
-) => {
-  const formats = current?.formats ?? [];
-  const fallback = getFallbackArchiveFormat(mode);
-  const defaultFormat = current?.validated
-    ? getDefaultCompressFormat(current.validated, { allowSpecial: allowsDefaultCompressionSpecial(mode), fallback })
-    : fallback;
-  return {
-    format: formats.find((value) => value === selectedFormat) || defaultFormat,
-    formats,
-    source: current?.source ?? null,
-  };
-};
 
 const isOnDiscCard = (disc: Disc<File>, file: File) => disc.sheet === file || disc.files.includes(file);
 
@@ -351,11 +331,12 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim, requestedFo
   const canRun = !(disabled || staging) && files.length > 0;
   const activeSettings = { ...settings, ...overrides };
   const current = inputInfo?.files === files ? inputInfo : null;
-  const { format, formats, source } = resolveCompressFormat(
+  const { format, formats, source } = resolveOutputFormat({
     current,
+    getDefaultFormat: getDefaultCompressFormat,
+    mode: getDefaultCompressionMode(settings),
     selectedFormat,
-    getDefaultCompressionMode(settings),
-  );
+  });
   const formatOptions = createOutputOptions(formats, source);
   const panel = buildCompressPanel(format, activeSettings, source);
   // Entries from an opened archive are named after the archive rather than whichever entry came first.

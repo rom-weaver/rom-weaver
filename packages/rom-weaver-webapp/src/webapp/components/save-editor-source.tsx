@@ -173,6 +173,32 @@ const SaveProfilePicker = ({
   );
 };
 
+const SaveFileMeta = ({
+  containerName,
+  document,
+  fromEmulator,
+  size,
+}: {
+  containerName: string | undefined;
+  document: SaveDocument | null;
+  fromEmulator: boolean;
+  size: number;
+}) => {
+  const localizer = useUiLocalizer();
+  const integrity = document ? INTEGRITY_STATE[document.integrity.state] : undefined;
+  return (
+    <>
+      <span className="fsize mono">{formatByteSize(size)}</span>
+      {document ? <span className="meta-fmt mono">{document.save_format_name}</span> : null}
+      {containerName ? <span className="meta-fmt mono">{containerName}</span> : null}
+      {integrity ? (
+        <span className={join("save-editor-pill", integrity.state)}>{localizer.message(integrity.labelId)}</span>
+      ) : null}
+      {fromEmulator ? <span className="meta-fmt mono">{localizer.message("ui.saves.editor.emulatorSram")}</span> : null}
+    </>
+  );
+};
+
 /** The opened save: what it is, how healthy it is, and which game reads it. */
 const SaveSourceCard = ({
   busy,
@@ -219,17 +245,12 @@ const SaveSourceCard = ({
       {openedFromBrowse ? <BackToResultsButton onClick={onBackToResults} /> : null}
       <FileCard
         meta={
-          <>
-            <span className="fsize mono">{formatByteSize(source.size)}</span>
-            {document ? <span className="meta-fmt mono">{document.save_format_name}</span> : null}
-            {container.name ? <span className="meta-fmt mono">{container.name}</span> : null}
-            {integrity ? (
-              <span className={join("save-editor-pill", integrity.state)}>{localizer.message(integrity.labelId)}</span>
-            ) : null}
-            {fromEmulator ? (
-              <span className="meta-fmt mono">{localizer.message("ui.saves.editor.emulatorSram")}</span>
-            ) : null}
-          </>
+          <SaveFileMeta
+            containerName={container.name}
+            document={document}
+            fromEmulator={fromEmulator}
+            size={source.size}
+          />
         }
         name={<span className="nm mono">{source.name}</span>}
         onRemove={onRemove}

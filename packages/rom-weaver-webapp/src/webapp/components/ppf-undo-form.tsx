@@ -1,6 +1,7 @@
 import { Download, RotateCcw } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { setWorkbenchActivity } from "../../lib/activity-store.ts";
+import { getErrorMessage } from "../../lib/errors.ts";
 import { getLocalizedEngineErrorMessage } from "../../presentation/errors.ts";
 import { formatByteSize } from "../../presentation/workflow-presentation.ts";
 import { Notice } from "../../public/react/components/ds/feedback.tsx";
@@ -128,8 +129,6 @@ const getRestoreFormats = (source: RestoredSource) => [
       OutputCompressionManager.supportsOutputCompression(source, format) && (format !== "chd" || isDiscSource(source)),
   ),
 ];
-
-const getCauseMessage = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
 
 const isPpfUndoLocked = (busy: boolean, opening: boolean) => busy || opening;
 
@@ -297,7 +296,8 @@ const PpfUndoForm = ({ onSessionChange, pageDrop }: PpfUndoFormProps) => {
     pageDrop.onConsumed?.();
   }, [pageDrop, stageFiles]);
 
-  const canRun = !!(rom && patch && outputName.trim()) && !locked && !output;
+  const hasInputs = !!(rom && patch && outputName.trim());
+  const canRun = hasInputs && !locked && !output;
   const restore = async () => {
     if (!(canRun && rom && patch)) return;
     clearOutput();
@@ -338,7 +338,7 @@ const PpfUndoForm = ({ onSessionChange, pageDrop }: PpfUndoFormProps) => {
       await restored.saveAs();
       if (outputRef.current === restored) setSaveStarted(true);
     } catch (cause) {
-      if (!abort.signal.aborted) setError(getLocalizedEngineErrorMessage(cause, localizer) ?? getCauseMessage(cause));
+      if (!abort.signal.aborted) setError(getLocalizedEngineErrorMessage(cause, localizer) ?? getErrorMessage(cause));
     } finally {
       abortRef.current = null;
       runRef.current = null;
@@ -356,7 +356,7 @@ const PpfUndoForm = ({ onSessionChange, pageDrop }: PpfUndoFormProps) => {
       await output.saveAs({ fileName: output.fileName, interactive: true });
       if (outputRef.current === output) setSaveStarted(true);
     } catch (cause) {
-      setError(getCauseMessage(cause));
+      setError(getErrorMessage(cause));
     }
   };
 

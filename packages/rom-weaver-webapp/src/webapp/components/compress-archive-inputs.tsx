@@ -50,6 +50,35 @@ type ArchiveOpenJob = {
   unstaged: OpenedCompressEntry[];
 };
 
+/**
+ * The chosen entries, taken from a listing that already extracted them or extracted now. The rest stay in
+ * `job.unstaged`. Returns nothing when the job was stopped during extraction.
+ */
+const takeChosenEntries = async (
+  job: ArchiveOpenJob,
+  {
+    browserRuntime,
+    chosen,
+    listing,
+  }: {
+    browserRuntime: Parameters<typeof extractCompressEntries>[2];
+    chosen: string[];
+    listing: Awaited<ReturnType<typeof listCompressInput>>;
+  },
+): Promise<OpenedCompressEntry[] | undefined> => {
+  if (listing.extracted) {
+    const { picked, unpicked } = partitionEntries(job.unstaged, chosen);
+    job.unstaged = unpicked;
+    return picked;
+  }
+  job.onExtracting();
+  job.unstaged = await extractCompressEntries(job.file, chosen, browserRuntime, job.progress);
+  if (job.isStopped()) return undefined;
+  const picked = job.unstaged;
+  job.unstaged = [];
+  return picked;
+};
+
 /** Lists one archive, asks which entries to add and hands over the picked ones, extracting them if needed. */
 const openArchiveJob = async (job: ArchiveOpenJob) => {
   const { file, progress } = job;
@@ -67,18 +96,8 @@ const openArchiveJob = async (job: ArchiveOpenJob) => {
     job.onKept();
     return;
   }
-  let picked: OpenedCompressEntry[];
-  if (listing.extracted) {
-    const parts = partitionEntries(job.unstaged, chosen);
-    picked = parts.picked;
-    job.unstaged = parts.unpicked;
-  } else {
-    job.onExtracting();
-    job.unstaged = await extractCompressEntries(file, chosen, browserRuntime, progress);
-    if (job.isStopped()) return;
-    picked = job.unstaged;
-    job.unstaged = [];
-  }
+  const picked = await takeChosenEntries(job, { browserRuntime, chosen, listing });
+  if (!picked) return;
   job.onPicked(picked, listing.entries.length);
 };
 
