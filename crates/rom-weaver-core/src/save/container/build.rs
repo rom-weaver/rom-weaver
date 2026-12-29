@@ -1,4 +1,4 @@
-//! Builds a new wrapper around a raw save, for a conversion with no file to copy one from.
+//! Builds a new wrapper around a raw save, for a conversion with no template.
 
 use sha1::{Digest, Sha1};
 use tracing::trace;

@@ -16,7 +16,7 @@ const readFileMode = (file: File): ConvertMode | null => {
   return SAVE_EXTENSIONS.has(getLocalFileExtension(file.name)) ? "saves" : null;
 };
 
-/** The converter every file in the set belongs to, or `null` when their names don't agree on one. */
+/** The one converter for all the files, or `null` when their names disagree. */
 const readConvertMode = (files: readonly File[]): ConvertMode | null => {
   const [first, ...rest] = files.map(readFileMode);
   return first && rest.every((mode) => mode === first) ? first : null;

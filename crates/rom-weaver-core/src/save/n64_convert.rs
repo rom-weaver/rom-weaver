@@ -249,7 +249,7 @@ fn write_part<'a>(combined: &'a mut [u8], part: N64Part, pak: usize, bytes: &[u8
     region
 }
 
-/// One file per device that differs from a blank one, so [`combine`] rebuilds the same bytes.
+/// One file per non-blank device, so [`combine`] rebuilds the same bytes.
 pub(super) fn split(combined: &[u8], split_paks: bool) -> Result<Vec<N64File>> {
     let mut files = Vec::new();
     let mut push = |suffix: String, bytes: &[u8], blank: &[u8]| {

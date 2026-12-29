@@ -1,7 +1,7 @@
 //! Converts a persistent save from one emulator or flashcart layout to another.
 //!
-//! Every conversion goes through the raw save bytes. A new wrapper is built from public layouts, or
-//! copied from a template file, so converting back with the original as template returns its bytes.
+//! Every conversion goes through the raw save bytes. A new wrapper is built from public layouts or
+//! copied from a template file. Converting back with the original as template returns its bytes.
 
 use serde::{Deserialize, Serialize};
 use tracing::{debug, trace};
@@ -683,7 +683,7 @@ pub(super) fn check_ps1_card(raw: &[u8]) -> Result<()> {
     ))
 }
 
-/// VBA-M imports `.sps` saves of 64 KiB and up, and writes 32 KiB SRAM as 64 KiB itself.
+/// VBA-M imports `.sps` saves of 64 KiB and up. It writes 32 KiB SRAM as 64 KiB itself.
 fn fit_gba_flash(raw: &mut Vec<u8>, warnings: &mut Vec<String>) -> Result<()> {
     match raw.len() {
         GBA_FLASH_64K | GBA_FLASH_128K => Ok(()),

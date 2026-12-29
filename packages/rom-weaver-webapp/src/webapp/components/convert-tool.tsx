@@ -26,7 +26,7 @@ const MODES: readonly { labelId: MessageId; mode: ConvertMode }[] = [
 const ConvertTool = ({ entry = "files", onSessionChange, onUseFilesInCreate, pageDrop }: ConvertToolProps) => {
   const localizer = useUiLocalizer();
   const [mode, setMode] = useState<ConvertMode>(entry);
-  // Each converter mounts when it first shows, then keeps its files while the other one shows.
+  // Each converter mounts when first shown, and keeps its files while hidden.
   const [opened, setOpened] = useState<readonly ConvertMode[]>([entry]);
   const [filesActive, setFilesActive] = useState(false);
   const [savesActive, setSavesActive] = useState(false);

@@ -30,7 +30,7 @@ impl OutputSelection {
             Commands::Bundle(WeaveCommands::Create(args)) => Some(args.output.clone()),
             Commands::Save(SaveCommands::Create(args)) => args.output.clone(),
             Commands::Save(SaveCommands::Set(args)) => args.output.clone(),
-            // `n64-files` takes a folder, so every file it writes is news to the caller.
+            // For `n64-files` or several card saves, `-o` is a folder, so every file is listed.
             Commands::Save(SaveCommands::Convert(args)) => args.output.clone(),
             Commands::Patch(PatchCommands::Undo(args)) => Some(args.output.clone()),
             Commands::Header(HeaderCommands::Remove(args)) => Some(args.output.clone()),

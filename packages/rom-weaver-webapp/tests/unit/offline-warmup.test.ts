@@ -586,7 +586,8 @@ describe("offline warm-up (service worker side)", () => {
   });
 
   it("moves the percentage while a large file downloads past 90%", async () => {
-    // big.js is still arriving when the install crosses 90% of its weight, with both files left to cache.
+    // big.js is still arriving as the install crosses 90% of its weight.
+    // Both files are left to cache.
     const body = {
       version: EMULATORJS_VERSION,
       files: [

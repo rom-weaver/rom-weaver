@@ -19,7 +19,7 @@ const tree = (props: ConvertToolProps) => (
   </RomWeaverSettingsProvider>
 );
 const open = (props: ConvertToolProps = {}) => render(tree(props));
-/** Holds a page drop the way the app does: it goes away once a form takes it. */
+/** Holds a page drop the way the app does. It goes away once a form takes it. */
 const Page = () => {
   const [pageDrop, setPageDrop] = useState<PageFileDrop | null>(null);
   dropOnPage = (...files) =>
