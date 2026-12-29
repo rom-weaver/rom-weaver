@@ -41,6 +41,20 @@ export const buildGenesisRom = () =>
 /** `di`, then `jr` to itself. */
 export const buildMasterSystemRom = () => bytesAt(0x8000, [0, [0xf3, 0x18, 0xfe]], [0x7ff0, ascii("TMR SEGA")]);
 
+export const PAUSE_MARKER = "PAUSE WAS PUSHED";
+
+/** Loops in place. The console's Pause button jumps to `$66`, which copies the marker into memory at `$c000`. */
+export const buildMasterSystemPauseRom = () =>
+  bytesAt(
+    0x8000,
+    // `di`, `ld sp, $dff0`, then `jr` to itself.
+    [0, [0xf3, 0x31, 0xf0, 0xdf, 0x18, 0xfe]],
+    // `ld hl, $80`, `ld de, $c000`, `ld bc, length`, `ldir`, `retn`
+    [0x66, [0x21, 0x80, 0x00, 0x11, 0x00, 0xc0, 0x01, PAUSE_MARKER.length, 0x00, 0xed, 0xb0, 0xed, 0x45]],
+    [0x80, ascii(PAUSE_MARKER)],
+    [0x7ff0, ascii("TMR SEGA")],
+  );
+
 export const buildAtari7800Rom = () => {
   const header = 128;
   const size = 0x8000;

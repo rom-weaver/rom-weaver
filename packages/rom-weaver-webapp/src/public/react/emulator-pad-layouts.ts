@@ -296,7 +296,7 @@ const PADS: Record<PadSystem, (analog: boolean) => SystemPad> = {
   sega32x: sixButtonSega,
   segaGG: () => twoButtons([key(3, "Start")], [0, "1"], [8, "2"]),
   segaMD: sixButtonSega,
-  segaMS: () => twoButtons([key(2, "Pause")], [0, "1"], [8, "2"]),
+  segaMS: () => twoButtons([key(3, "Pause")], [0, "1"], [8, "2"]),
   segaSaturn: () => ({
     face: six([9, 10, 11, 1, 0, 8]),
     middle: [key(3, "Start")],
