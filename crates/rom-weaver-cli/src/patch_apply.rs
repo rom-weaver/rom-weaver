@@ -815,10 +815,20 @@ impl CliApp {
             rom: Some(args.input.clone()),
             output: emit_path.to_path_buf(),
             output_is_emit_weave: true,
+            msu1: Self::msu1_source_paths(&args.msu1),
             ..WeaveCreateCommand::default()
         };
         super::weave_create::ensure_weave_create_sources_preserved(&sources, &patch_specs)?;
         check_output_available(emit_path, args.force)
+    }
+
+    /// Each `--msu1` path, plus the files of the ones that are folders.
+    fn msu1_source_paths(inputs: &[PathBuf]) -> Vec<PathBuf> {
+        let folder_files = inputs
+            .iter()
+            .flat_map(|input| fs::read_dir(input).into_iter().flatten().flatten())
+            .map(|entry| entry.path());
+        inputs.iter().cloned().chain(folder_files).collect()
     }
 
     /// Write a weave describing a just-completed apply. Reuses

@@ -1461,6 +1461,21 @@ impl CliApp {
         Ok(())
     }
 
+    /// A rerun over a folder finishes what is missing. An output the user named, or one whose
+    /// source they named, is refused by the overwrite guard instead.
+    fn keeps_existing_trim_output(
+        trim_source: &TrimSource,
+        config: &TrimBatchConfig<'_>,
+        output_path: &Path,
+    ) -> bool {
+        !config.force
+            && config.explicit_output.is_none()
+            && output_path.is_file()
+            && !config
+                .named
+                .contains(&Self::trim_path_key(Self::trim_source_file(trim_source)))
+    }
+
     fn process_trim_source(
         &self,
         trim_source: &TrimSource,
@@ -1497,16 +1512,7 @@ impl CliApp {
         } else {
             TrimOutputPlan::Direct
         };
-        // A rerun over a folder finishes what is missing. An output the user named, or one whose
-        // source they named, is refused below instead.
-        if writes_new_file
-            && !config.force
-            && config.explicit_output.is_none()
-            && output_path.is_file()
-            && !config
-                .named
-                .contains(&Self::trim_path_key(Self::trim_source_file(trim_source)))
-        {
+        if writes_new_file && Self::keeps_existing_trim_output(trim_source, config, &output_path) {
             debug!(
                 path = %trim_source.path.display(),
                 output = %output_path.display(),
@@ -1634,7 +1640,11 @@ impl CliApp {
                 }
                 Self::record_trim_outcome(outcome, config, state);
             }
-            Err(error) => Self::record_trim_error(state, trim_source, &error),
+            Err(error) => {
+                // A rerun counts any file at the output path as already trimmed.
+                discard_in_progress_output(&output_path);
+                Self::record_trim_error(state, trim_source, &error);
+            }
         }
     }
 

@@ -580,7 +580,7 @@ impl CliApp {
             create_format,
         } = plan
         else {
-            return self.trim_file(source, destination, request);
+            return self.trim_file_into_new_or_staged(source, destination, request);
         };
         if request.dry_run {
             return self.trim_file(source, destination, request);
@@ -606,6 +606,26 @@ impl CliApp {
             debug!(scratch = %scratch.display(), %error, "trim pack scratch cleanup failed");
         }
         result
+    }
+
+    /// [`Self::trim_file`], staged when it replaces an existing file so a failed run keeps that
+    /// file. A failed new output is the caller's to discard.
+    fn trim_file_into_new_or_staged(
+        &self,
+        source: &Path,
+        destination: &Path,
+        request: TrimRequest,
+    ) -> Result<NdsTrimOutcome> {
+        if request.in_place || request.dry_run {
+            return self.trim_file(source, destination, request);
+        }
+        // The staged sibling never matches the source, so check the real destination.
+        Self::validate_trim_destination(source, destination, false)?;
+        let staged = StagedOutput::new(destination)?;
+        let mut outcome = self.trim_file(source, staged.path(), request)?;
+        staged.commit()?;
+        outcome.output_path = destination.to_path_buf();
+        Ok(outcome)
     }
 
     /// Pack `trimmed` into `destination` with `handler`, keeping an existing file at the

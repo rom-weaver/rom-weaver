@@ -4282,3 +4282,47 @@ fn trim_select_that_picks_nothing_writes_nothing() {
         assert!(!temp.child(output).path().exists(), "{output}");
     }
 }
+
+/// A trim that runs out of disk leaves no output for a rerun to count as done, and `--force`
+/// keeps the file it was going to replace.
+#[cfg(unix)]
+#[test]
+fn a_full_disk_leaves_no_partial_trim_output() {
+    const LIMIT: u64 = 4096;
+    for name in ["game.nds", "game.xiso"] {
+        let temp = setup_temp_dir();
+        let folder = temp.child("roms");
+        fs::create_dir_all(folder.path()).expect("folder");
+        let source = folder.child(name).path().to_path_buf();
+        if name == "game.nds" {
+            let rom = build_test_nds_rom(0x00, 0x3000, 0x3000, 0x5000, false);
+            fs::write(&source, rom).expect("fixture");
+        } else {
+            let tree = temp.child("tree");
+            fs::create_dir_all(tree.path()).expect("tree");
+            write_xiso_fixture_from_directory(tree.path(), &source);
+        }
+        let folder = folder.path().to_str().expect("path");
+        let output = source.with_file_name(name.replace('.', ".trim."));
+
+        let failed = output_with_file_size_limit(&["trim", "--input", folder], LIMIT);
+        assert_eq!(failed.status.code(), Some(1), "{name}: {failed:?}");
+        assert!(!output.exists(), "{name}: a partial output was left");
+        command_stdout(&["trim", "--input", folder, "--json"], 0);
+        let trimmed = fs::metadata(&output).expect("rerun output").len();
+        assert!(trimmed > LIMIT, "{name}: {trimmed}");
+
+        fs::write(&output, b"original").expect("existing output");
+        let args = [
+            "trim",
+            "--input",
+            source.to_str().expect("path"),
+            "--output",
+            output.to_str().expect("path"),
+            "--force",
+        ];
+        let failed = output_with_file_size_limit(&args, LIMIT);
+        assert_eq!(failed.status.code(), Some(1), "{name}: {failed:?}");
+        assert_eq!(fs::read(&output).expect("kept"), b"original", "{name}");
+    }
+}

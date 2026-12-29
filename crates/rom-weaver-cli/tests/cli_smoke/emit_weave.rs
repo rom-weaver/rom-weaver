@@ -234,3 +234,33 @@ fn the_output_header_choice_is_recorded_and_replayed() {
     let weave = assert_replays(&temp, rom.path(), &["--patch", text(patch.path())]);
     assert!(weave["output"].get("header").is_none());
 }
+
+#[test]
+fn the_weave_never_replaces_an_msu1_source() {
+    let (temp, rom, patch) = fixture();
+    let output = temp.child("out.nes").path().to_path_buf();
+    let loose = temp.child("game-1.pcm").path().to_path_buf();
+    let folder = temp.child("pack");
+    fs::create_dir_all(folder.path()).expect("pack folder");
+    let inside = folder.child("game-2.pcm").path().to_path_buf();
+    let track = b"MSU1\0\0\0\0one!";
+    for (input, source) in [(loose.as_path(), &loose), (folder.path(), &inside)] {
+        fs::write(source, track).expect("track");
+        refused(
+            1,
+            &rom,
+            &output,
+            &[
+                "--patch",
+                text(&patch),
+                "--msu1",
+                text(input),
+                "--emit-weave",
+                text(source),
+                "--force",
+            ],
+            "--emit-weave must not overwrite source",
+        );
+        assert_eq!(fs::read(source).expect("track"), track);
+    }
+}

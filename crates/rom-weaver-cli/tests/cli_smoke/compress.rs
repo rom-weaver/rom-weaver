@@ -2464,33 +2464,6 @@ fn compress_create_failure_names_the_output_path_for_every_create_format() {
     }
 }
 
-/// Runs the CLI with every file capped at `limit` bytes, so a longer write fails the way it
-/// does on a full disk.
-#[cfg(target_os = "linux")]
-fn output_with_file_size_limit(args: &[&str], limit: u64) -> std::process::Output {
-    use std::os::unix::process::CommandExt;
-
-    let mut command = std::process::Command::new(assert_cmd::cargo::cargo_bin!("rom-weaver"));
-    command.args(args);
-    // SAFETY: the closure runs in the forked child before exec and only calls signal and
-    // setrlimit, which are async-signal-safe.
-    unsafe {
-        command.pre_exec(move || {
-            libc::signal(libc::SIGXFSZ, libc::SIG_IGN);
-            let limit = libc::rlimit {
-                rlim_cur: limit,
-                rlim_max: limit,
-            };
-            if libc::setrlimit(libc::RLIMIT_FSIZE, &limit) == 0 {
-                Ok(())
-            } else {
-                Err(std::io::Error::last_os_error())
-            }
-        });
-    }
-    command.output().expect("run rom-weaver")
-}
-
 /// A create that runs out of disk leaves no broken file under the final name, and `--force`
 /// keeps the file it was going to replace.
 #[cfg(target_os = "linux")]

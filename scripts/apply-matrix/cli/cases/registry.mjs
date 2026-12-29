@@ -110,11 +110,13 @@ export const register = (env) => {
           chd: ctx.fx("exh/cd/data.cue"),
           rvz: ctx.fx("reference/gc/disc.iso"),
           z3ds: ctx.fx("exh/ctr/game.3ds"),
+          xiso: ctx.fx("disc/xiso.xiso"),
         };
         ctx.fx("exh/cd/data.bin");
         const input = container.name === "wbfs" ? ctx.write("wii.iso", wiiIso()) : inputs[container.name];
         const out = ctx.tmp("o.out");
-        const levelArgs = container.name === "wbfs" ? [] : ["--level", "min"];
+        // WBFS and XISO are not compressed, so they refuse --level.
+        const levelArgs = ["wbfs", "xiso"].includes(container.name) ? [] : ["--level", "min"];
         const result = ctx.run(["compress", "--input", input, "--output", out, "-f", alias, ...levelArgs]);
         if (result.code !== 0) {
           ctx.failed(result, { what: `compress -f ${alias}` });
