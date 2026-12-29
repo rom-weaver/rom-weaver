@@ -123,11 +123,11 @@ describe("a failed server play", () => {
     const request = (gameId?: string) =>
       view(<RemotePlayRequest gameId={gameId} onPlay={onPlay} onPlayStart={start} />);
     const { rerender } = render(request());
-    expect(await screen.findByText("Error: offline")).toBeTruthy();
+    expect(await screen.findByText("offline")).toBeTruthy();
 
     rerender(request("local-game"));
 
-    expect(screen.queryByText("Error: offline")).toBeNull();
+    expect(screen.queryByText("offline")).toBeNull();
   });
 });
 
