@@ -924,7 +924,7 @@ impl HasherState {
         }
     }
 
-    /// The digest, or `None` when the bytes have none, such as the disc ID of a cartridge ROM.
+    /// The digest, or `None` when the bytes have none. For example, a cartridge ROM's disc ID.
     pub(super) fn finalize(self) -> Option<String> {
         Some(match self {
             Self::Crc32(state) => format!("{:08x}", state.finalize()),

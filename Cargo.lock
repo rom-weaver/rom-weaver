@@ -1790,6 +1790,7 @@ version = "0.30.0"
 dependencies = [
  "adler2",
  "blake3",
+ "crc",
  "crc16",
  "crc32c",
  "crc32fast",

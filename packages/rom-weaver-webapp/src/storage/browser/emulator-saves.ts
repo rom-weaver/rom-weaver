@@ -818,37 +818,44 @@ const listEmulatorSaveSha1s = async (): Promise<string[]> => {
 };
 
 /**
- * Moves a disc's earlier save from an ID of its own to the ID that every format of the disc shares, and returns
- * the ID to use. `ownIds` MUST be IDs that have a save. With several, or when another format already has a save
- * under `sharedId`, nothing moves and the first own ID stays in use, so no save replaces another.
+ * Moves a disc's earlier save from its own ID to the shared ID. Returns the ID to use.
+ * `ownIds` MUST be IDs that have a save. Nothing moves with several, or when `sharedId` already has a save.
+ * The first own ID then stays in use, so no save replaces another.
  */
 const adoptEmulatorSave = async (sharedId: string, ownIds: readonly string[]): Promise<string> => {
   const [ownId] = ownIds;
   if (!ownId) return sharedId;
   if (ownIds.length > 1) return ownId;
-  // Also brings an even older `.chd` record to this ID.
+  // Also moves a `.chd` record to this ID.
   if (!(await readEmulatorSave(ownId))) return sharedId;
   let moved = false;
+  let saveId = ownId;
   await runTransaction("readwrite", (store) => {
-    const shared = store.getKey(sharedId);
-    shared.onsuccess = () => {
-      if (shared.result !== undefined) return;
-      const own = store.get(ownId);
-      own.onsuccess = () => {
-        const record = normalizeRecord(own.result);
-        if (!record) return;
+    const own = store.get(ownId);
+    own.onsuccess = () => {
+      const record = normalizeRecord(own.result);
+      // Another load of this disc can move the save between the read above and this transaction.
+      if (!record) {
+        saveId = sharedId;
+        return;
+      }
+      const shared = store.getKey(sharedId);
+      shared.onsuccess = () => {
+        if (shared.result !== undefined) return;
         store.put(copyRecord({ ...record, gameId: sharedId, gameName: sharedId }), sharedId);
         store.delete(ownId);
         moved = true;
+        saveId = sharedId;
       };
     };
   });
   if (moved) notifySaveSync({ fromGameId: ownId, kind: "adopted", toGameId: sharedId });
-  logger.debug(moved ? "moved an emulator save to its shared ID" : "kept a separate emulator save", {
+  logger.debug(moved ? "moved an emulator save to its shared ID" : "did not move an emulator save", {
     ownId,
+    saveId,
     sharedId,
   });
-  return moved ? sharedId : ownId;
+  return saveId;
 };
 
 /** The keys of the games that this page loaded, by save ID. A save stored for one of them gets its key. */

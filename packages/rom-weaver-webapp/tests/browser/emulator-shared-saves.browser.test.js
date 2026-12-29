@@ -13,7 +13,7 @@ import {
 } from "../../src/storage/browser/emulator-saves.ts";
 import { buildPbp } from "../wasm/pbp-fixture.mjs";
 
-// Made-up discs, compressed here with the real engine, prove that every format of a disc finds one save.
+// Made-up discs, compressed here with the real engine, prove that every format finds one save.
 const RAW_SECTOR_BYTES = 2352;
 const SECTORS = 192;
 

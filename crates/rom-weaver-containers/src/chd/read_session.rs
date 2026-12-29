@@ -169,7 +169,6 @@ impl ChdReadSession {
         reader_metadata.stored_hunk_crc16s(count)
     }
 
-    /// Decodes one hunk.
     pub(super) fn read_hunk(&self, hunk_index: u32) -> Result<Vec<u8>> {
         let ChdReadBackend::Rust {
             reader_metadata, ..

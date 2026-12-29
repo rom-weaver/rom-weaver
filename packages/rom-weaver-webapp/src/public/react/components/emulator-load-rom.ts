@@ -37,7 +37,7 @@ const normalizedSha1 = (value: string | undefined): string | undefined => {
 /** The IDs of a loaded disc's save. `checksum` names the save; see `LoadedEmulatorRom.saveIds` for the rest. */
 type SaveIdentity = Pick<LoadedEmulatorRom, "checksum" | "saveIds">;
 
-/** `ownIds` are the IDs that only this file has, which named its saves before formats shared one. */
+/** `ownIds` are the IDs that only this file has. Earlier saves of the file are under them. */
 const discSaveIdentity = (discId: string, ownIds: () => Promise<string[]>): SaveIdentity => {
   let ids: Promise<string[]> | undefined;
   return {
@@ -49,7 +49,7 @@ const discSaveIdentity = (discId: string, ownIds: () => Promise<string[]>): Save
   };
 };
 
-/** A disc's save is shared by its formats when the core plays more than one and the engine named the disc. */
+/** Formats share a disc's save when the core plays several and the engine named the disc. */
 const sharedSaveIdentity = (
   core: string | undefined,
   discId: string | undefined,
@@ -271,15 +271,13 @@ const playableExtract = async (
 };
 
 /**
- * A CHD goes to EmulatorJS as-is when its core reads CHD: a decompressed
- * multi-track disc would be several files the player cannot take as one blob.
- * The metadata-only probe supplies the platform, decoded from the disc data,
- * and the IDs that name the save. `playableChd` returns `undefined` when the
- * disc belongs to a core that cannot read a CHD (ppsspp) or the probe named no
- * platform at all, leaving the caller to extract the disc as it did before.
+ * A CHD goes to EmulatorJS as-is when its core reads CHD. A decompressed multi-track disc is several files,
+ * which the player cannot take as one blob. The metadata-only probe reads the platform from the disc data,
+ * and the IDs that name the save. `playableChd` returns `undefined` for a core that cannot read a CHD (ppsspp),
+ * or when the probe named no platform. The caller then extracts the disc.
  *
- * An archived CHD plays as-is only on PlayStation 2. Other archived discs have saves from before formats shared
- * one, under the extracted disc's SHA-1. They MUST still be extracted, or those saves are not found.
+ * An archived CHD plays as-is only on PlayStation 2. Other archived discs MUST still be extracted.
+ * Some have saves under the extracted disc's SHA-1, which are not found otherwise.
  */
 const probeEmulatorChd = async (blob: Blob, fileName: string, probeRom: ProbeRom, options: LoadEmulatorRomOptions) => {
   let sequence = 0;
@@ -328,8 +326,8 @@ const DISC_IDENTITY_PIECE_BYTES = 64 * 1024;
 
 /**
  * SHA-1 of the game ID, the file size, the first 8 MiB and 64 evenly spaced 64 KiB pieces after it. It differs
- * between an ISO and an RVZ of one disc. It named every GameCube save before the formats shared one, and PSP and
- * PlayStation 2 disc images for a while, so the result MUST NOT change, or those saves are not found.
+ * between an ISO and an RVZ of one disc. The result MUST NOT change, or stored saves are not found.
+ * GameCube, PSP and PlayStation 2 disc images have saves under it.
  */
 const directDiscChecksum = async (blob: Blob, gameId: string): Promise<string> => {
   const parts: BlobPart[] = [`${gameId}:${blob.size}:`, blob.slice(0, DISC_IDENTITY_HEAD_BYTES)];
@@ -412,8 +410,8 @@ type LoadedEmulatorRom = {
   /** Names the game's save: the ROM's SHA-1, or for a disc the ID that its formats share. */
   checksum: string;
   /**
-   * Set for a disc whose formats share a save: every ID that a save of this file can have. The first one belongs
-   * to this file alone. Reads part of the disc on the first call.
+   * Set for a disc whose formats share a save. It lists every ID that a save of this file can have.
+   * The first one belongs to this file alone. Reads part of the disc on the first call.
    */
   saveIds?: () => Promise<string[]>;
   fileName: string;
@@ -570,7 +568,7 @@ const loadExtractedRom = async (
     core,
     chd ? chd.discId : chosen.checksums?.[DISC_ID_ALGORITHM],
     checksum,
-    // Archived discs played as they were for a while, with their saves under the CHD's payload SHA-1.
+    // An archived disc can also have a save under the CHD's payload SHA-1.
     options.archivedChd ? chdPayloadSha1(chd) : undefined,
   );
   // The save ID is the chosen file's, even for a disc played as a ZIP. Earlier saves are still found.
@@ -653,14 +651,9 @@ const loadDirectCartridgeRom = async (
   return { blob, checksum, fileName, ...(platform ? { platform } : {}) };
 };
 
-const readEmulatorRom = async (
-  blob: Blob,
-  fileName: string,
-  options: LoadEmulatorRomOptions,
-): Promise<LoadedEmulatorRom> => {
-  const api = await import("../../../platform/browser/browser-api.ts");
+const ingestProgressReporter = (options: LoadEmulatorRomOptions): ReportRomProgress => {
   let sequence = 0;
-  const onProgress = (progress: { label?: string; message?: string; percent?: number | null; stage?: string }) =>
+  return (progress) =>
     options.onProgress?.({
       id: "emulator-ingest",
       label: progress.label || progress.message || "Reading ROM...",
@@ -670,6 +663,87 @@ const readEmulatorRom = async (
       stage: (progress.stage as WorkflowProgress["stage"]) || "checksum",
       workflow: "apply",
     });
+};
+
+/** Plays the compressed file itself when its only payload can run that way. Others give `undefined`. */
+const loadCompressedPlayRom = async (
+  api: BrowserApi,
+  extract: {
+    blob: Blob;
+    fileName: string;
+    chosen: ArchiveOutput;
+    checksum: string;
+    outputs: readonly ArchiveOutput[];
+  },
+): Promise<LoadedEmulatorRom | undefined> => {
+  const { blob, fileName, chosen, checksum, outputs } = extract;
+  const platform = chosen.romType?.platform;
+  // Saves stay keyed by the payload's SHA-1, so a compressed game shares them with its uncompressed copy.
+  const playName = outputs.length === 1 ? compressedPlayName(fileName, chosen.fileName, platform) : undefined;
+  if (!playName) return undefined;
+  // The payload's header is still in the ingest output; read only that, not the whole game.
+  await assertPlayable3ds("3ds", (offset, length) => api.readIngestOutputRange(chosen, offset, length));
+  return { blob, checksum, fileName: playName, ...(platform ? { platform } : {}) };
+};
+
+/** Loads an extracted PBP, or a CHD that came out of another file, through its own path. Others give `undefined`. */
+const loadNestedDiscImage = async (
+  api: BrowserApi,
+  extract: { chosen: ArchiveOutput; fileName: string; ownedOutputs: ReturnType<typeof ownIngestOutputs> },
+  options: LoadEmulatorRomOptions,
+): Promise<LoadedEmulatorRom | undefined> => {
+  const { chosen, fileName, ownedOutputs } = extract;
+  if (isPbpFileName(chosen.fileName)) {
+    // The extracted Blob outlives its output; release the ingest copy before the bundle stages another.
+    const extracted = await api.getIngestOutputBlob(chosen);
+    await ownedOutputs.release();
+    return await readEmulatorRom(extracted, chosen.fileName, options);
+  }
+  if (isChdFileName(chosen.fileName) && !isChdFileName(fileName)) {
+    const archived = await api.getIngestOutputFile(chosen);
+    ownedOutputs.keep(chosen);
+    return await loadArchivedChd(chosen, archived, options);
+  }
+  return undefined;
+};
+
+/** Loads the ROM from what ingest wrote. An output that the loaded ROM reads from is kept in `ownedOutputs`. */
+const loadIngestedRom = async (
+  ingest: {
+    api: BrowserApi;
+    blob: Blob;
+    fileName: string;
+    chd: RomProbe | undefined;
+    sampledId: SampledId | undefined;
+    outputs: readonly ArchiveOutput[];
+    result: RomIngestResult;
+    ownedOutputs: ReturnType<typeof ownIngestOutputs>;
+  },
+  options: LoadEmulatorRomOptions,
+  onProgress: ReportRomProgress,
+): Promise<LoadedEmulatorRom> => {
+  const { api, blob, fileName, chd, sampledId, outputs, result, ownedOutputs } = ingest;
+  const bare = result.assets.find((asset) => asset.copiedInPlace);
+  if (bare) return await loadCopiedInPlaceRom(bare, { blob, fileName, sampledId });
+  const chosen = pickEmulatorRomOutput(outputs);
+  const checksum = normalizedSha1(chosen.checksums?.sha1);
+  if (!checksum) throw new Error("rom-weaver did not return the extracted ROM SHA-1 checksum.");
+  const compressed = await loadCompressedPlayRom(api, { blob, fileName, chosen, checksum, outputs });
+  if (compressed) return compressed;
+  const nested = await loadNestedDiscImage(api, { chosen, fileName, ownedOutputs }, options);
+  if (nested) return nested;
+  const playable = await loadExtractedRom(api, { chd, checksum, chosen, fileName, outputs }, options, onProgress);
+  ownedOutputs.keep(playable.kept);
+  return playable.loaded;
+};
+
+const readEmulatorRom = async (
+  blob: Blob,
+  fileName: string,
+  options: LoadEmulatorRomOptions,
+): Promise<LoadedEmulatorRom> => {
+  const api = await import("../../../platform/browser/browser-api.ts");
+  const onProgress = ingestProgressReporter(options);
   const { chd, loaded, sampledId } = await loadWithoutIngest({ api, blob, fileName, onProgress, options });
   if (loaded) return loaded;
   const { outputs, result } = await api.ingestRom(blob, fileName, {
@@ -684,33 +758,8 @@ const readEmulatorRom = async (
   });
   const ownedOutputs = ownIngestOutputs(outputs);
   try {
-    const bare = result.assets.find((asset) => asset.copiedInPlace);
-    if (bare) return await loadCopiedInPlaceRom(bare, { blob, fileName, sampledId });
-    const chosen = pickEmulatorRomOutput(outputs);
-    const checksum = normalizedSha1(chosen.checksums?.sha1);
-    if (!checksum) throw new Error("rom-weaver did not return the extracted ROM SHA-1 checksum.");
-    const platform = chosen.romType?.platform;
-    // Saves stay keyed by the payload's SHA-1, so a compressed game shares them with its uncompressed copy.
-    const playName = outputs.length === 1 ? compressedPlayName(fileName, chosen.fileName, platform) : undefined;
-    if (playName) {
-      // The payload's header is still in the ingest output; read only that, not the whole game.
-      await assertPlayable3ds("3ds", (offset, length) => api.readIngestOutputRange(chosen, offset, length));
-      return { blob, checksum, fileName: playName, ...(platform ? { platform } : {}) };
-    }
-    if (isPbpFileName(chosen.fileName)) {
-      // The extracted Blob outlives its output; release the ingest copy before the bundle stages another.
-      const extracted = await api.getIngestOutputBlob(chosen);
-      await ownedOutputs.release();
-      return await readEmulatorRom(extracted, chosen.fileName, options);
-    }
-    if (isChdFileName(chosen.fileName) && !isChdFileName(fileName)) {
-      const archived = await api.getIngestOutputFile(chosen);
-      ownedOutputs.keep(chosen);
-      return await loadArchivedChd(chosen, archived, options);
-    }
-    const playable = await loadExtractedRom(api, { chd, checksum, chosen, fileName, outputs }, options, onProgress);
-    ownedOutputs.keep(playable.kept);
-    return playable.loaded;
+    const ingest = { api, blob, fileName, chd, sampledId, outputs, result, ownedOutputs };
+    return await loadIngestedRom(ingest, options, onProgress);
   } finally {
     await ownedOutputs.release();
   }

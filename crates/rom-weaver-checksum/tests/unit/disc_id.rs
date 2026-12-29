@@ -47,7 +47,7 @@ fn hunk_crc_matches_the_reference_at_every_length() {
         .collect::<Vec<_>>();
     for len in [0, 1, 15, 16, 17, 31, 32, 96, 699, 700] {
         assert_eq!(
-            HunkCrc::update(HunkCrc::INIT, &bytes[..len]),
+            HUNK_CRC.checksum(&bytes[..len]),
             State::<CCITT_FALSE>::calculate(&bytes[..len]),
             "{len} bytes"
         );
@@ -133,7 +133,7 @@ fn covered_hunks_stop_at_the_volume_or_the_track() {
     assert_eq!(disc_id_hunks(100, Some(50)), Some(6));
     assert_eq!(disc_id_hunks(50, Some(100)), Some(6));
     assert_eq!(disc_id_hunks(50, None), Some(6));
-    // A volume too small to hold its own descriptor is not believed.
+    // A volume shorter than 24 sectors ends before a whole hunk follows its descriptor.
     assert_eq!(disc_id_hunks(50, Some(23)), Some(6));
     assert_eq!(disc_id_hunks(24, Some(24)), Some(3));
     assert_eq!(disc_id_hunks(23, None), None);

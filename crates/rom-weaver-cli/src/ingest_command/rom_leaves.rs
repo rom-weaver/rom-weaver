@@ -295,7 +295,7 @@ impl CliApp {
         Ok((assets, signature_patches))
     }
 
-    /// A GameCube disc ID covers samples across the disc, so the streaming hashers cannot give it.
+    /// A GameCube disc ID samples across the disc, so streaming hashers cannot give it.
     fn fill_gamecube_disc_id(asset: &mut IngestRomAsset, path: &Path, algorithms: &[String]) {
         if asset.platform.as_deref()
             != Some(rom_weaver_checksum::platform_detection::platform::GAMECUBE)

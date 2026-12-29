@@ -23,7 +23,7 @@ const report = (...statuses) => ({
   files: { "src/lib/a.ts": { mutants: statuses.map(mutant) } },
 });
 
-/** A repository root with two source files, and a runner that writes `statuses` as its report. */
+/** A repository root with two source files. A runner writes `statuses` as its report. */
 function fixture(context, statuses, result = { status: 0 }) {
   const scratch = path.resolve(".agent/quality-mutation-webapp-tests");
   fs.mkdirSync(scratch, { recursive: true });
