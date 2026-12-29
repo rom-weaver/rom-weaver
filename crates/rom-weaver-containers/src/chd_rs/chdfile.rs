@@ -243,8 +243,8 @@ impl<'a, F: Read + Seek> Hunk<'a, F> {
 
     /// Follow a copy-from-self reference to the hunk that stores the data.
     ///
-    /// The references are followed here, and not by reading each hunk in turn, so that
-    /// references that loop return an error instead of overflowing the stack.
+    /// The references are followed here, not by reading each hunk in turn.
+    /// So references that loop return an error instead of overflowing the stack.
     fn self_reference(&mut self, block_off: u64) -> Result<Hunk<'_, F>> {
         let mut hunk_num = block_off as u32;
         for _ in 0..self.inner.header.hunk_count() {

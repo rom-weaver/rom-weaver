@@ -226,7 +226,7 @@ const PpfUndoForm = ({ onSessionChange, pageDrop }: PpfUndoFormProps) => {
     if (runRef.current) void runRef.current.then(task);
     else task();
   }, []);
-  // Every input change comes through here, so a run for the previous inputs stops with it.
+  // Every input change comes through here. So a run for the previous inputs stops with it.
   const clearOutput = useCallback(() => {
     abortRef.current?.abort();
     const previous = outputRef.current;

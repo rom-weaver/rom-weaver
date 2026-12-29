@@ -1,6 +1,6 @@
 //! Corrupt CHD input must return an error, never panic.
 //!
-//! In the browser a panic is a WebAssembly trap, which leaves the whole job without an answer.
+//! In the browser, a panic is a WebAssembly trap. The whole job then gets no answer.
 
 use std::io::{Cursor, Write};
 
@@ -42,7 +42,8 @@ fn pack_bits(values: impl IntoIterator<Item = (u32, u32)>) -> Vec<u8> {
         .collect()
 }
 
-/// An RLE Huffman tree for 16-bit codes where only codes 0 and 1 are used, one bit each.
+/// A run-length (RLE) Huffman tree for 16-bit codes.
+/// Only codes 0 and 1 are used, one bit each.
 fn two_code_tree(num_codes: u32) -> Vec<u8> {
     let mut values = vec![1, 1, 1, 1];
     let mut unused = num_codes - 2;
@@ -107,7 +108,7 @@ fn cd_hunks_shorter_than_their_header_lengths_are_errors() {
         codec.decompress(&compressed, &mut output).unwrap();
         assert!(output == hunk, "{name}: a valid hunk still decodes");
 
-        // The sector data length follows the ECC flags, in 3 bytes for hunks of 64 KiB and up.
+        // The sector data length follows the ECC flags. It takes 3 bytes for hunks of 64 KiB and up.
         let ecc_bytes = frames.div_ceil(8) as usize;
         let len_bytes = if hunk_bytes < 65536 { 2 } else { 3 };
         for len in 0..=ecc_bytes + len_bytes {
@@ -206,7 +207,7 @@ fn invalid_huffman_trees_are_errors() {
         );
     }
 
-    // The same excess of one-bit codes in the small tree that encodes a hunk's own tree.
+    // The same excess of one-bit codes in the small tree that encodes a hunk's tree.
     let small_tree = pack_bits([(1, 3), (0, 3)].into_iter().chain([(1, 3); 23]));
     assert!(matches!(
         HuffmanCodec::new(64)
@@ -423,7 +424,7 @@ fn self_references_that_loop_are_errors() {
     let reference =
         |target| RawMapEntryV5::new(CompressionTypeV5::CompressionSelf as u8, 0, target, 0);
     let header = v5_header(CodecType::ZLibV5, 4096, 512, 4);
-    // Hunk 0 copies itself, hunks 1 and 2 copy each other, and hunk 3 leads into that loop.
+    // Hunk 0 copies itself. Hunks 1 and 2 copy each other. Hunk 3 leads into that loop.
     let chd = chd_with_map(&header, [0, 2, 1, 1].map(reference).to_vec());
     let mut chd = open(chd).unwrap();
     for hunk_num in 0..4 {

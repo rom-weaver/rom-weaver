@@ -141,7 +141,7 @@ const startRun = async (container: HTMLElement) => {
 describe("cancelling Apply while it prepares its files", () => {
   beforeEach(() => saveOutput.mockClear());
 
-  /** Switch the second patch off and press Apply, which stages the first one again; leave that load open. */
+  /** Switch the second patch off and press Apply. That stages the first one again. Leave that load open. */
   const startPreparing = async (container: HTMLElement) => {
     await drop(container, [file("rom.sfc"), file("one.ips"), file("two.ips")]);
     await vi.waitFor(() => expect(applyButton(container)?.disabled).toBe(false));

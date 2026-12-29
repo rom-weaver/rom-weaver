@@ -268,7 +268,7 @@ pub struct PlaylistCommand {
     #[serde(flatten)]
     #[cfg_attr(feature = "typescript-types", ts(flatten))]
     pub lpl: LplOptions,
-    /// The command was spelled `tools lpl`, so it writes a `.lpl` playlist and nothing else.
+    /// Set for the hidden `tools lpl` spelling. Such a run writes only a `.lpl` playlist.
     #[cfg_attr(not(target_arch = "wasm32"), arg(skip))]
     #[serde(skip)]
     #[cfg_attr(feature = "typescript-types", ts(skip))]

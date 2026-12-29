@@ -19,7 +19,7 @@ afterEach(async () => {
   ownedScopes.clear();
 });
 
-/** Gives each new runner an engine whose threads trap as they start, like a panic in the browser build. */
+/** Gives each new runner an engine whose threads trap as they start. A panic in the browser build traps too. */
 const useCrashingEngine = async () => {
   const bytes = new Uint8Array(await (await fetch(wasmUrl)).arrayBuffer());
   const module = await WebAssembly.compile(trapFunction(bytes, "wasi_thread_start"));

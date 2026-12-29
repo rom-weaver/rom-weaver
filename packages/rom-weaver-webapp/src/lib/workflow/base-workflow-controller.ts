@@ -131,8 +131,8 @@ abstract class BaseWorkflowController<
   }
 
   /**
-   * Set by a workflow where a cancel with no operation active or queued has nothing to stop, and storing it would
-   * reject the next unrelated operation. Disposal still aborts unconditionally.
+   * Set where a cancel with no operation active or queued has nothing to stop.
+   * Storing it would reject the next unrelated operation. Disposal still aborts unconditionally.
    */
   protected readonly dropsIdleAbort: boolean = false;
 

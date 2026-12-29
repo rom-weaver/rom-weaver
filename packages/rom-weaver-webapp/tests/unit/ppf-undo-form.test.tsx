@@ -391,7 +391,7 @@ describe("PPF Undo input changes during a restore", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     extracted.clear();
-    // Every input is an archive, so its ROM or patch is a file in browser storage that the restore reads.
+    // Every input is an archive. So its ROM or patch is a file in browser storage that the restore reads.
     mocks.ingest.mockImplementation(async ({ fileName }: { fileName: string }) => {
       const name = fileName.replace(".zip", "");
       const output = makeOutput(name);
@@ -413,7 +413,7 @@ describe("PPF Undo input changes during a restore", () => {
     });
   });
 
-  /** Load a.bin and fix.ppf, press Restore, and leave the restore open until the test settles it. */
+  /** Load a.bin and fix.ppf, and press Restore. The restore stays open until the test settles it. */
   const startRestore = async () => {
     let finish!: (output: Output) => void;
     let fail!: (error: Error) => void;

@@ -386,7 +386,7 @@ const readCurrentPatchList = (
 const useInputStaging = (context: InputStagingContext) => {
   const contextRef = useLatestRef(context);
   const validationRunRef = useRef(0);
-  /** The stage generation of the running pass that ends the patches' loading state, if there is one. */
+  /** The stage generation of the running pass that ends the patches' loading state, if any. */
   const loadingPatchPassRef = useRef<number | null>(null);
   return useMemo(() => {
     const failVerifyingPatches = (snapshot: ApplyWorkflowStageSnapshot, error: Error) => {
@@ -909,7 +909,7 @@ const useInputStaging = (context: InputStagingContext) => {
         });
     };
 
-    /** Ends the loading state of a patch that was removed before a pass started for it. */
+    /** Ends the loading state of a patch removed before a pass started for it. */
     const settleIdlePatchStaging = () => {
       const { machines, session } = contextRef.current;
       if (loadingPatchPassRef.current === machines.patchStageMachine.currentStageGeneration()) return;

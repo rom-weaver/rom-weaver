@@ -288,7 +288,7 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
   }
 
   /** Each staged archive that one picked patch replaced, with that patch's source. A host that adds its
-   * patches again MUST add the picked source, or the archive asks for the pick again. */
+   * patches again MUST add the picked source. Otherwise the archive asks for the pick again. */
   getPickedPatchSources(): Map<TSource, TSource> {
     return new Map(this.patches.flatMap(({ pickedFrom, source }) => (pickedFrom ? [[pickedFrom, source]] : [])));
   }
@@ -1171,7 +1171,7 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
 
   async dispose(): Promise<void> {
     if (this.disposed) return;
-    // `abort` ignores a cancel while idle, but work that starts from here on MUST be rejected.
+    // `abort` ignores a cancel while idle. Work that starts from here on MUST still be rejected.
     this.disposing = true;
     this.abortController.abort();
     // Abort does not unwind an operation that is already running, and the

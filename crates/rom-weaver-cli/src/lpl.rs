@@ -1,4 +1,4 @@
-//! `playlist -o X.lpl` writes a RetroArch playlist (`.lpl`) that lists each game under its Identify title.
+//! `playlist -o X.lpl` writes a RetroArch playlist that lists each game under its Identify title.
 //! The format is RetroArch's `playlist_write_file`, version 1.5:
 //! <https://github.com/libretro/RetroArch/blob/master/playlist.c>.
 

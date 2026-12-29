@@ -27,7 +27,7 @@ const stored = async (gameId = SHA1) => {
   return sram && Array.from(sram.subarray(0, 2));
 };
 
-/** The game running in its own browser tab: a second copy of the storage module over the same database. */
+/** The game running in its own browser tab. A second copy of the storage module over one database stands for it. */
 const openTab = async ({
   core = "snes",
   hideAtStart = false,

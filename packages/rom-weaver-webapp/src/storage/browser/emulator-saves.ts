@@ -531,7 +531,7 @@ const normalizeRecord = (value: unknown): EmulatorSaveRecord | undefined => {
 
 type OnStored = (gameId: string) => void;
 
-/** Puts a record that another one displaced under the first free `-conflict` key, so both stay available. */
+/** Puts a record that another one displaced under the first free `-conflict` key. Both stay available. */
 const storeConflict = (
   store: IDBObjectStore,
   baseId: string,
@@ -1520,7 +1520,7 @@ const parseEmulatorSaveExport = (value: unknown): EmulatorSaveRecord => {
 /** The ID of the game a record belongs to, which a conflicting copy's own ID extends. */
 const getSavedGameId = (recordId: string) => recordId.replace(/(\.chd)?-conflict(-\d+)?$/, "");
 
-/** A conflicting copy exports as its game's own save by default, so importing that file puts it to use. */
+/** A conflicting copy exports as its game's own save by default. Importing that file then puts it to use. */
 const createEmulatorSaveExport = (
   record: EmulatorSaveRecord,
   gameId = getSavedGameId(record.gameId),
@@ -2372,7 +2372,7 @@ const storePlayerSave = async (message: EmulatorSaveMessage, session: EmulatorSa
   const data = copyBytes(message.data);
   if (!(saveStorageEnabled && data)) return false;
   const { gameId } = message;
-  // A preview is a test of a save, so the game's writes MUST NOT replace the stored one.
+  // A preview is a test of a save. The game's writes MUST NOT replace the stored one.
   const isPreview = savePreviews.has(gameId);
   // Each write compares the stored save with the one before it.
   await Promise.allSettled([session.write]);

@@ -595,7 +595,7 @@ fn playlist_refuses_flags_of_the_other_output() {
     // A trailing `/` names a folder too, before it exists.
     let new_folder = PathBuf::from(format!("{}/", games.output("new.lpl").display()));
 
-    // Each flag is spelled at its default where it has one: giving it at all is the error.
+    // Each flag that has a default is given that default. Passing the flag at all is the error.
     let disc_flags: [&[&str]; 8] = [
         &["--name", "Game"],
         &["--layout", "flat"],
