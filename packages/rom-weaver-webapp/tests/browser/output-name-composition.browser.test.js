@@ -180,8 +180,8 @@ test("apply output options preserve configured compression order and labels", ()
 });
 
 test("apply output options label uncompressed output by its extracted contents, not the input container", () => {
-  const labels = (source, options = ["none", "zip", "chd"]) =>
-    Object.fromEntries(createApplyOutputOptions(options, source).map(({ label, value }) => [value, label]));
+  const labels = (source, options = ["none", "zip", "chd"], splitBin = true) =>
+    Object.fromEntries(createApplyOutputOptions(options, source, splitBin).map(({ label, value }) => [value, label]));
   expect(labels({ fileName: "game.chd", metadata: { format: "CD", mode: "cd" } })).toEqual({
     chd: ".chd",
     none: ".bin/.cue",
@@ -193,6 +193,9 @@ test("apply output options label uncompressed output by its extracted contents, 
   expect(labels({ fileName: "game.chd", metadata: { format: "GD-ROM" } }).none).toBe(".gdi");
   expect(labels({ fileName: "game.cue" }).none).toBe(".bin/.cue");
   expect(labels({ fileName: "game.gdi" }).none).toBe(".gdi");
+  // With "Split BIN by track" off, a GDI is saved as one BIN and a CUE.
+  expect(labels({ fileName: "game.gdi" }, ["none"], false).none).toBe(".bin/.cue");
+  expect(labels({ fileName: "game.chd", metadata: { format: "GD-ROM" } }, ["none"], false).none).toBe(".bin/.cue");
   expect(labels({ fileName: "game.bin", metadata: { cueText: 'FILE "game.bin" BINARY' } }).none).toBe(".bin/.cue");
   expect(labels({ fileName: "game.iso", metadata: { cueText: 'FILE "game.iso" BINARY' } }).none).toBe(".iso/.cue");
   expect(labels({ fileName: "game.bin", metadata: { gdiText: "1" } }).none).toBe(".gdi");
