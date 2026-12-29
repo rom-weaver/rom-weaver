@@ -1034,6 +1034,10 @@ const notifyCommittedPart = ({
   else notifySaveSync({ data, gameId: update.gameId, kind: "state", slot: 1 });
 };
 
+/** Whether a stored part wins over dropped data. A new PlayStation card holds no save, so data with one replaces it. */
+const keepsStoredPart = (stored: Uint8Array | undefined, data: Uint8Array): boolean =>
+  !!stored && !(isNewPsxCard(stored) && !isEmptySram(data));
+
 /** `keepExisting` leaves a part that is already stored alone, decided inside the writing transaction. */
 const updatePartResult = async (
   kind: EmulatorSavePart,
@@ -1054,7 +1058,7 @@ const updatePartResult = async (
     request.onsuccess = () => {
       try {
         const previous = normalizeRecord(request.result);
-        if (keepExisting && previous?.[kind]) {
+        if (keepExisting && keepsStoredPart(previous?.[kind], update.data)) {
           next = previous;
           return;
         }
