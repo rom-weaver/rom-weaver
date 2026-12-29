@@ -109,7 +109,7 @@ impl PatchApplyRun {
         for step in steps {
             sources.extend([step.patch.source.clone(), step.patch.resolved.clone()]);
         }
-        CliApp::ensure_patch_output_preserves_sources(&self.output, &sources)
+        CliApp::ensure_patch_output_preserves_sources(&self.output, &sources, None)
             .and_then(|()| ensure_output_available(&self.output, self.args.force))
             .map_err(|error| self.fail_error("validate", error))
     }
@@ -1746,12 +1746,13 @@ impl CliApp {
         plan: &PatchApplyCompressionPlan,
         sources: &[PathBuf],
     ) -> Result<()> {
-        Self::ensure_patch_output_preserves_sources(&plan.output_path, sources)?;
+        let format = Some(plan.format.as_str());
+        Self::ensure_patch_output_preserves_sources(&plan.output_path, sources, format)?;
         if !plan.format.eq_ignore_ascii_case("wbfs") {
             return Ok(());
         }
         for part in rom_weaver_containers::wbfs_existing_continuation_parts(&plan.output_path)? {
-            Self::ensure_patch_output_preserves_sources(&part, sources)?;
+            Self::ensure_patch_output_preserves_sources(&part, sources, format)?;
         }
         Ok(())
     }

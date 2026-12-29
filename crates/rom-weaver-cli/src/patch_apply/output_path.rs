@@ -83,6 +83,7 @@ impl CliApp {
     pub(crate) fn ensure_patch_output_preserves_sources(
         output: &Path,
         sources: &[PathBuf],
+        output_format: Option<&str>,
     ) -> Result<()> {
         if let Some(source) = sources
             .iter()
@@ -95,8 +96,7 @@ impl CliApp {
             )));
         }
         if let Some(source) = sources.iter().find(|source| {
-            rom_weaver_containers::is_split_sibling_path(output, source)
-                || rom_weaver_containers::is_split_sibling_path(source, output)
+            rom_weaver_containers::is_split_disc_collision(source, output, output_format)
         }) {
             return Err(RomWeaverError::Validation(format!(
                 "patch apply output `{}` is a split sibling of source `{}`; choose a different --output path",

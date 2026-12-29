@@ -226,10 +226,67 @@ fn same_split_parent(candidate: &Path, input: &Path) -> bool {
     candidate_parent == input_parent || paths_refer_to_same_file(candidate_parent, input_parent)
 }
 
+fn is_wbfs_source_file(path: &Path) -> bool {
+    if path
+        .extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("wbfs"))
+    {
+        return true;
+    }
+    let Ok(mut file) = File::open(path) else {
+        return false;
+    };
+    let mut magic = [0u8; 4];
+    file.read_exact(&mut magic).is_ok() && &magic == b"WBFS"
+}
+
+fn is_nod_disc_source_file(path: &Path) -> bool {
+    let Ok(mut file) = File::open(path) else {
+        return false;
+    };
+    let mut header = [0u8; 32];
+    let Ok(read) = file.read(&mut header) else {
+        return false;
+    };
+    let bytes = &header[..read];
+    let has_container_magic = bytes.starts_with(b"RVZ\x01")
+        || bytes.starts_with(b"WIA\x01")
+        || bytes.starts_with(&[0x01, 0xC0, 0x0B, 0xB1]);
+    if has_container_magic {
+        return true;
+    }
+    if bytes.len() >= 8 && bytes.starts_with(b"CISO") {
+        let block_size = u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]);
+        return block_size > 0 && block_size.is_multiple_of(32 * 1024);
+    }
+    bytes.len() >= 32
+        && (bytes[0x18..0x1C] == [0x5D, 0x1C, 0x9E, 0xA3]
+            || bytes[0x1C..0x20] == [0xC2, 0x33, 0x9F, 0x3D])
+}
+
+/// Whether `source` and `destination` would collide through WBFS split output or `nod` split-disc
+/// sibling reads.
+pub fn is_split_disc_collision(
+    source: &Path,
+    destination: &Path,
+    output_format: Option<&str>,
+) -> bool {
+    if output_format.is_some_and(|format| format.eq_ignore_ascii_case("wbfs")) {
+        return is_split_sibling_path(destination, source)
+            || is_split_sibling_path(source, destination);
+    }
+    if is_wbfs_source_file(source) {
+        return is_split_sibling_path(destination, source);
+    }
+    is_nod_disc_source_file(source)
+        && destination.exists()
+        && is_split_sibling_path(destination, source)
+}
+
 /// Whether `candidate` names a split continuation sibling of `input` under any naming
 /// convention `SplitFileReader` recognizes (`.ext.N`, `.partN.ext`, or replacing the last
 /// character with a number).
-pub fn is_split_sibling_path(candidate: &Path, input: &Path) -> bool {
+fn is_split_sibling_path(candidate: &Path, input: &Path) -> bool {
     if !same_split_parent(candidate, input) {
         return false;
     }
@@ -517,9 +574,7 @@ impl WbfsContainerHandler {
                 "wbfs is not compressed, so it takes no codec or level".to_string(),
             ));
         }
-        if is_split_sibling_path(&request.output, input)
-            || is_split_sibling_path(input, &request.output)
-        {
+        if is_split_disc_collision(input, &request.output, Some("wbfs")) {
             return Err(RomWeaverError::Validation(format!(
                 "compression output `{}` refers to input `{}`; choose a separate output file",
                 request.output.display(),

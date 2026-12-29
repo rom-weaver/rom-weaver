@@ -297,7 +297,11 @@ impl CliApp {
         {
             return Ok(failed);
         }
-        Self::validate_ppf_undo_outputs_disjoint(&sources, &draft.outputs)?;
+        Self::validate_ppf_undo_outputs_disjoint(
+            &sources,
+            &draft.outputs,
+            compression_plan.as_ref().map(|plan| plan.format.as_str()),
+        )?;
         if let Some(disc) = &inputs.disc {
             Self::append_report_warnings(&mut draft.report, disc.warnings.clone());
             if !compression_options.enabled {
@@ -466,7 +470,11 @@ impl CliApp {
                 outputs = Self::disc_output_paths(disc, &output);
             }
         }
-        Self::validate_ppf_undo_outputs_disjoint(&sources, &outputs)?;
+        Self::validate_ppf_undo_outputs_disjoint(
+            &sources,
+            &outputs,
+            compression_plan.as_ref().map(|plan| plan.format.as_str()),
+        )?;
         Ok(PpfUndoOutputs {
             compression_options,
             compression_plan,
@@ -476,7 +484,11 @@ impl CliApp {
         })
     }
 
-    fn validate_ppf_undo_outputs_disjoint(sources: &[PathBuf], outputs: &[PathBuf]) -> Result<()> {
+    fn validate_ppf_undo_outputs_disjoint(
+        sources: &[PathBuf],
+        outputs: &[PathBuf],
+        output_format: Option<&str>,
+    ) -> Result<()> {
         for destination in outputs {
             for source in sources {
                 if rom_weaver_core::paths_refer_to_same_file(source, destination) {
@@ -485,9 +497,11 @@ impl CliApp {
                         source.display()
                     )));
                 }
-                if rom_weaver_containers::is_split_sibling_path(destination, source)
-                    || rom_weaver_containers::is_split_sibling_path(source, destination)
-                {
+                if rom_weaver_containers::is_split_disc_collision(
+                    source,
+                    destination,
+                    output_format,
+                ) {
                     return Err(RomWeaverError::Validation(format!(
                         "patch undo output `{}` is a split sibling of source `{}`; choose a different --output path",
                         destination.display(),
@@ -581,16 +595,8 @@ impl CliApp {
     }
 
     fn publish_ppf_undo_draft(build: &PpfUndoBuild<'_>, draft: &mut PpfUndoDraft) -> Result<()> {
-        let superseded_parts = if draft.manages_wbfs_parts {
-            Self::ppf_undo_superseded_continuation_parts(
-                build.output,
-                &draft.outputs,
-                build.sources,
-            )?
-        } else {
-            Vec::new()
-        };
         Self::require_tool_outputs_available(&draft.outputs, build.args.force)?;
+        let superseded_parts = Self::ppf_undo_prepare_wbfs_continuations(build, draft)?;
         if let Some(parent) = build
             .output
             .parent()
@@ -615,6 +621,21 @@ impl CliApp {
             }
         }
         Ok(())
+    }
+
+    fn ppf_undo_prepare_wbfs_continuations(
+        build: &PpfUndoBuild<'_>,
+        draft: &PpfUndoDraft,
+    ) -> Result<Vec<PathBuf>> {
+        if !draft.manages_wbfs_parts {
+            return Ok(Vec::new());
+        }
+        if !build.args.force {
+            let existing = rom_weaver_containers::wbfs_existing_continuation_parts(build.output)?;
+            Self::require_tool_outputs_available(&existing, false)?;
+            return Ok(Vec::new());
+        }
+        Self::ppf_undo_superseded_continuation_parts(build.output, &draft.outputs, build.sources)
     }
 
     fn ppf_undo_superseded_continuation_parts(

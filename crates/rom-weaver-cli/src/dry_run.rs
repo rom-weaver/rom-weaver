@@ -771,6 +771,7 @@ impl CliApp {
         compression: Option<&PatchApplyCompressionPlan>,
         sources: &[PathBuf],
     ) -> Result<()> {
+        let output_format = compression.map(|plan| plan.format.as_str());
         for source in sources {
             if rom_weaver_core::paths_refer_to_same_file(source, output) {
                 return Err(RomWeaverError::Validation(
@@ -778,9 +779,7 @@ impl CliApp {
                         .to_string(),
                 ));
             }
-            if rom_weaver_containers::is_split_sibling_path(output, source)
-                || rom_weaver_containers::is_split_sibling_path(source, output)
-            {
+            if rom_weaver_containers::is_split_disc_collision(source, output, output_format) {
                 return Err(RomWeaverError::Validation(format!(
                     "patch undo output `{}` is a split sibling of source `{}`; choose a different --output path",
                     output.display(),

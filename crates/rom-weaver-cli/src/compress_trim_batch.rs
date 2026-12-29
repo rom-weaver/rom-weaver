@@ -2122,8 +2122,7 @@ pub(super) fn ensure_compress_preserves_inputs(
     while let Some(input) = pending.pop() {
         if let Some(target) = targets.iter().find(|target| {
             paths_refer_to_same_file(&input, target)
-                || rom_weaver_containers::is_split_sibling_path(target, &input)
-                || rom_weaver_containers::is_split_sibling_path(&input, target)
+                || rom_weaver_containers::is_split_disc_collision(&input, target, Some(format))
         }) {
             return Err(RomWeaverError::Validation(format!(
                 "compression output `{}` refers to input `{}`; choose a separate output file",

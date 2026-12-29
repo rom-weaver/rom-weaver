@@ -1799,3 +1799,64 @@ fn tools_ppf_undo_force_refuses_dangling_output_symlink() {
         );
     }
 }
+
+#[test]
+fn tools_ppf_undo_wbfs_without_force_refuses_existing_continuation_as_output_exists() {
+    let temp = setup_temp_dir();
+    let original = build_test_wii_iso(1);
+    let mut patched = original.clone();
+    let replacement = b"WII_ORPHAN_UNDO";
+    let undo = original[0x100..0x100 + replacement.len()].to_vec();
+    patched[0x100..0x100 + replacement.len()].copy_from_slice(replacement);
+
+    let input = temp.child("patched.iso");
+    fs::write(input.path(), &patched).expect("patched iso");
+    let patch = temp.child("undo.ppf");
+    fs::write(
+        patch.path(),
+        build_ppf3_undo_patch(&[(0x100, replacement.to_vec(), undo)]),
+    )
+    .expect("undo ppf");
+
+    let output = temp.child("orphan.wbfs");
+    let part1 = temp.child("orphan.wbf1");
+    fs::write(part1.path(), b"keep orphan continuation").expect("orphan part1");
+
+    for extra in [&["--dry-run"][..], &[][..]] {
+        let mut args = vec![
+            "patch",
+            "undo",
+            "--input",
+            input.path().to_str().expect("input path"),
+            "--patch",
+            patch.path().to_str().expect("patch path"),
+            "--output",
+            output.path().to_str().expect("output path"),
+            "--compress-format",
+            "wbfs",
+            "--threads",
+            "1",
+            "--json",
+        ];
+        args.extend_from_slice(extra);
+        let report = parse_single_json_line(&command_stdout(&args, 1));
+        assert_eq!(
+            report["error_code"],
+            rom_weaver_core::ERROR_CODE_OUTPUT_EXISTS,
+            "{extra:?}: {report}"
+        );
+        assert!(
+            report["label"]
+                .as_str()
+                .expect("label")
+                .contains("refusing to overwrite existing output"),
+            "{extra:?}: {report}"
+        );
+        assert!(!output.path().exists(), "{extra:?}");
+        assert_eq!(
+            fs::read(part1.path()).expect("preserved orphan"),
+            b"keep orphan continuation",
+            "{extra:?}"
+        );
+    }
+}

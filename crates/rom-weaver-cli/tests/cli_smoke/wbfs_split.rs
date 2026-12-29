@@ -1368,3 +1368,222 @@ fn compress_force_refuses_directory_as_undeclared_continuation_part() {
     assert!(!output.path().exists());
     assert!(part1.path().is_dir());
 }
+
+#[test]
+fn non_wbfs_commands_allow_part_and_numeric_suffix_output_names() {
+    let temp = setup_temp_dir();
+    let base_rom = b"0123456789abcdef".to_vec();
+    let mut patched_rom = base_rom.clone();
+    patched_rom[0..4].copy_from_slice(b"MOD!");
+    let ips_patch = temp.child("mod.ips");
+    let mut ips = b"PATCH".to_vec();
+    ips.extend_from_slice(&[0x00, 0x00, 0x00, 0x00, 0x04]);
+    ips.extend_from_slice(b"MOD!");
+    ips.extend_from_slice(b"EOF");
+    fs::write(ips_patch.path(), &ips).expect("ips patch");
+
+    // 1. patch apply with `.part1.sfc` -> `.part2.sfc` (dry-run and real run)
+    let part1_sfc = temp.child("rom.part1.sfc");
+    let part2_sfc = temp.child("rom.part2.sfc");
+    fs::write(part1_sfc.path(), &base_rom).expect("part1 sfc");
+    for extra in [&["--dry-run"][..], &[][..]] {
+        let mut args = vec![
+            "patch",
+            "apply",
+            "--input",
+            path_str(part1_sfc.path()),
+            "--patch",
+            path_str(ips_patch.path()),
+            "--output",
+            path_str(part2_sfc.path()),
+            "--no-compress",
+            if extra.is_empty() {
+                "--jsonl"
+            } else {
+                "--json"
+            },
+        ];
+        args.extend_from_slice(extra);
+        let output = command_stdout(&args, 0);
+        let report = if extra.is_empty() {
+            parse_single_json_line(&output)
+        } else {
+            parse_json_lines(&output).pop().expect("dry-run terminal")
+        };
+        assert_eq!(report["status"], "succeeded", "{extra:?}: {report}");
+    }
+    assert_eq!(fs::read(part2_sfc.path()).expect("part2 sfc"), patched_rom);
+
+    // 2. patch apply with numeric suffix `rom.1` -> `rom.2`
+    let num1 = temp.child("rom.1");
+    let num2 = temp.child("rom.2");
+    fs::write(num1.path(), &base_rom).expect("rom.1");
+    let report = parse_single_json_line(&command_stdout(
+        &[
+            "patch",
+            "apply",
+            "--input",
+            path_str(num1.path()),
+            "--patch",
+            path_str(ips_patch.path()),
+            "--output",
+            path_str(num2.path()),
+            "--no-compress",
+            "--jsonl",
+        ],
+        0,
+    ));
+    assert_eq!(report["status"], "succeeded", "{report}");
+    assert_eq!(fs::read(num2.path()).expect("rom.2"), patched_rom);
+
+    // 3. patch undo with `.part1.bin` -> `.part2.bin` (dry-run and real run)
+    let mut undo_src = vec![0x22_u8; 0x200];
+    let mut undo_dst = undo_src.clone();
+    undo_src[0x100..0x104].copy_from_slice(b"NEW!");
+    undo_dst[0x100..0x104].copy_from_slice(b"OLD!");
+    let part1_bin = temp.child("game.part1.bin");
+    let part2_bin = temp.child("game.part2.bin");
+    fs::write(part1_bin.path(), &undo_src).expect("part1 bin");
+    let ppf_patch = temp.child("undo.ppf");
+    let mut ppf = b"PPF30\x02".to_vec();
+    ppf.extend_from_slice(&[b' '; 50]);
+    ppf.extend_from_slice(&[0x00, 0x00, 0x01, 0x00]); // imagetype=0, blockcheck=0, undo=1, dummy=0
+    ppf.extend_from_slice(&(0x100_u64).to_le_bytes());
+    ppf.push(4);
+    ppf.extend_from_slice(b"NEW!");
+    ppf.extend_from_slice(b"OLD!");
+    fs::write(ppf_patch.path(), &ppf).expect("ppf patch");
+    for extra in [&["--dry-run"][..], &[][..]] {
+        let mut args = vec![
+            "patch",
+            "undo",
+            "--input",
+            path_str(part1_bin.path()),
+            "--patch",
+            path_str(ppf_patch.path()),
+            "--output",
+            path_str(part2_bin.path()),
+            "--no-compress",
+            "--json",
+        ];
+        args.extend_from_slice(extra);
+        let output = command_stdout(&args, 0);
+        let report = if extra.is_empty() {
+            parse_single_json_line(&output)
+        } else {
+            parse_json_lines(&output).pop().expect("dry-run terminal")
+        };
+        assert_eq!(report["status"], "succeeded", "{extra:?}: {report}");
+    }
+    assert_eq!(fs::read(part2_bin.path()).expect("part2 bin"), undo_dst);
+
+    // 4. compress with `.part1.zip` -> existing `.part2.zip` under `--force`
+    let part1_zip = temp.child("game.part1.zip");
+    let part2_zip = temp.child("game.part2.zip");
+    command_stdout(
+        &[
+            "compress",
+            "--input",
+            path_str(part1_sfc.path()),
+            "--format",
+            "zip",
+            "--output",
+            path_str(part1_zip.path()),
+            "--json",
+        ],
+        0,
+    );
+    fs::write(part2_zip.path(), b"stale zip").expect("existing part2 zip");
+    let events = parse_json_lines(&command_stdout(
+        &[
+            "compress",
+            "--input",
+            path_str(part1_zip.path()),
+            "--format",
+            "zip",
+            "--output",
+            path_str(part2_zip.path()),
+            "--force",
+            "--jsonl",
+        ],
+        0,
+    ));
+    let terminal = events.last().expect("compress terminal");
+    assert_eq!(terminal["status"], "succeeded", "{terminal}");
+}
+
+#[test]
+fn convert_archive_to_wbfs_dry_run_rejects_codec_and_existing_continuation_part() {
+    let temp = setup_temp_dir();
+    let iso = temp.child("wii.iso");
+    fs::write(iso.path(), build_test_wii_iso(1)).expect("wii iso");
+    let zip = temp.child("wii.zip");
+    command_stdout(
+        &[
+            "compress",
+            "--input",
+            path_str(iso.path()),
+            "--format",
+            "zip",
+            "--output",
+            path_str(zip.path()),
+            "--json",
+        ],
+        0,
+    );
+
+    let codec_out = temp.child("codec.wbfs");
+    let codec_report = parse_single_json_line(&command_stdout(
+        &[
+            "convert",
+            path_str(zip.path()),
+            "--output",
+            path_str(codec_out.path()),
+            "--codec",
+            "zstd",
+            "--dry-run",
+            "--json",
+        ],
+        1,
+    ));
+    assert!(
+        codec_report["label"]
+            .as_str()
+            .expect("label")
+            .contains("wbfs is not compressed"),
+        "{codec_report}"
+    );
+    assert!(!codec_out.path().exists());
+
+    let orphan_out = temp.child("orphan.wbfs");
+    let orphan_part1 = temp.child("orphan.wbf1");
+    fs::write(orphan_part1.path(), b"keep existing part").expect("existing part1");
+    let orphan_report = parse_single_json_line(&command_stdout(
+        &[
+            "convert",
+            path_str(zip.path()),
+            "--output",
+            path_str(orphan_out.path()),
+            "--dry-run",
+            "--json",
+        ],
+        1,
+    ));
+    assert_eq!(
+        orphan_report["error_code"],
+        rom_weaver_core::ERROR_CODE_OUTPUT_EXISTS,
+        "{orphan_report}"
+    );
+    assert!(
+        orphan_report["label"]
+            .as_str()
+            .expect("label")
+            .contains("refusing to overwrite existing output"),
+        "{orphan_report}"
+    );
+    assert!(!orphan_out.path().exists());
+    assert_eq!(
+        fs::read(orphan_part1.path()).expect("preserved part1"),
+        b"keep existing part"
+    );
+}
