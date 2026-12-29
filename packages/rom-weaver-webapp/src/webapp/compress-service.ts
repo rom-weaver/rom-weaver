@@ -16,6 +16,7 @@ import { createArchiveOutput } from "../lib/output/archive-output-service.ts";
 import { getBaseFileName, getFileNameWithoutExtension } from "../lib/input/path-utils.ts";
 import { sanitizeTypedOutputName } from "../lib/path-utils.ts";
 import { isAmbiguousDiscImageExtension, isLikelyDiscImageSize } from "../lib/compression/disc-image-policy.ts";
+import { createVisibleCollisionFileName, normalizeVirtualFileName } from "../storage/shared/file-name-normalization.ts";
 import { hasMode2RawFirstSector, isPbpCueText, PBP_SECTOR_BYTES } from "../lib/compression/pbp-input.ts";
 import { ROM_SPECIFIC_DECOMPRESSION_INPUT_EXTENSIONS } from "../lib/compression/rom-specific-format-support.ts";
 import { createLogger } from "../lib/logging.ts";
@@ -712,17 +713,51 @@ const createCompressOutputFile = async (
   return result.files[0];
 };
 
+const containsNameToken = (message: string, token: string): boolean => {
+  if (!token) return false;
+  let offset = message.indexOf(token);
+  while (offset !== -1) {
+    const before = offset === 0 ? "" : (message[offset - 1] ?? "");
+    const after = message[offset + token.length] ?? "";
+    const beforeIsName = /[\w.-]/.test(before);
+    const afterIsName = /[\w.-]/.test(after);
+    if (!(beforeIsName || afterIsName)) return true;
+    offset = message.indexOf(token, offset + 1);
+  }
+  return false;
+};
+
 const rejectedFileName = (error: unknown, assets: InputAsset[], files: File[]): string | undefined => {
   const message = error instanceof Error ? error.message : String(error);
   const sheets = assets.filter((asset) => asset.kind === "cue" || asset.kind === "gdi");
-  const candidates = [...sheets, ...assets, ...files];
-  const match = candidates.find((candidate) => {
+  const seenNames = new Set<string>();
+  const names: string[] = [];
+  for (const candidate of [...sheets, ...assets, ...files]) {
     const name = "fileName" in candidate ? candidate.fileName : candidate.name;
-    const baseName = getBaseFileName(name || "");
-    return !!baseName && (message.includes(name) || message.includes(baseName));
+    if (!name || seenNames.has(name)) continue;
+    seenNames.add(name);
+    names.push(name);
+  }
+  const normalizedCounts = new Map<string, number>();
+  const candidates = names.map((name) => {
+    const normalized = normalizeVirtualFileName(name, "");
+    const rank = (normalizedCounts.get(normalized) ?? 0) + 1;
+    normalizedCounts.set(normalized, rank);
+    return { fileName: name, baseName: getBaseFileName(name), normalized, rank };
   });
-  if (!match) return undefined;
-  return "fileName" in match ? match.fileName : match.name;
+  const baseCounts = new Map<string, number>();
+  for (const { baseName } of candidates) {
+    if (baseName) baseCounts.set(baseName, (baseCounts.get(baseName) ?? 0) + 1);
+  }
+  const tokens = candidates
+    .flatMap(({ fileName, baseName, normalized, rank }, index) => {
+      const names = [fileName, createVisibleCollisionFileName(normalized, rank)];
+      if (baseCounts.get(baseName) === 1) names.push(baseName);
+      return names.map((token) => ({ index, token }));
+    })
+    .sort((left, right) => right.token.length - left.token.length);
+  const match = tokens.find(({ token }) => containsNameToken(message, token));
+  return match ? candidates[match.index]?.fileName : undefined;
 };
 
 /** Names the file a content-only container refused; any other failure is passed through unchanged. */

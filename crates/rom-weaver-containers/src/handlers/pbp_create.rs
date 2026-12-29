@@ -917,30 +917,42 @@ fn ensure_no_redundant_track_inputs(inputs: &[PathBuf], discs: &[PbpDiscPlan]) -
     Ok(())
 }
 
-fn unstaged_output_stem(stem: &str) -> Option<&str> {
-    if let Some(rest) = stem.strip_prefix(".rw-partial-") {
-        let stripped = rest
-            .split_once('-')
-            .and_then(|(index, name)| {
-                (!index.is_empty() && index.bytes().all(|byte| byte.is_ascii_digit()))
-                    .then_some(name)
-            })
-            .unwrap_or(rest);
-        return Some(stripped);
-    }
-    (!stem.starts_with("patch-apply-output-compressed-")).then_some(stem)
+fn is_generated_output_stem(stem: &str) -> bool {
+    stem.starts_with("patch-apply-output-compressed-") || stem.starts_with("ppf-undo-compressed-")
+}
+
+fn unstaged_output_stem(output: &Path) -> Option<String> {
+    let file_name = output.file_name()?.to_str()?;
+    let stem_of = |name: &str| {
+        Path::new(name)
+            .file_stem()
+            .and_then(|stem| stem.to_str())
+            .map(str::to_string)
+    };
+    let Some(rest) = file_name.strip_prefix(".rw-partial-") else {
+        let stem = output.file_stem()?.to_str()?;
+        return (!is_generated_output_stem(stem)).then(|| stem.to_string());
+    };
+    let original = rest
+        .split_once('-')
+        .and_then(|(index, name)| {
+            (!index.is_empty() && index.bytes().all(|byte| byte.is_ascii_digit())).then_some(name)
+        })
+        .unwrap_or(rest);
+    stem_of(original).filter(|stem| !is_generated_output_stem(stem))
 }
 
 fn derive_pbp_title(output: &Path, first_disc: &Path) -> String {
-    output
-        .file_stem()
-        .and_then(|stem| stem.to_str())
-        .and_then(unstaged_output_stem)
+    unstaged_output_stem(output)
         .filter(|stem| !stem.is_empty())
-        .or_else(|| first_disc.file_stem().and_then(|stem| stem.to_str()))
-        .filter(|stem| !stem.is_empty())
-        .unwrap_or("PlayStation")
-        .to_string()
+        .or_else(|| {
+            first_disc
+                .file_stem()
+                .and_then(|stem| stem.to_str())
+                .filter(|stem| !stem.is_empty())
+                .map(str::to_string)
+        })
+        .unwrap_or_else(|| "PlayStation".to_string())
 }
 
 /// Heap a threaded create allocates while its workers run, so it MUST be reserved on the

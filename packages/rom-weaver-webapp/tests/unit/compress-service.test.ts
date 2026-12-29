@@ -789,6 +789,84 @@ describe("PlayStation 1 PBP inputs", () => {
     expect((failure as ContainerInputRejectedError).fileName).toBe("disc2.cue");
   });
 
+  it("matches staged folder and suffix names when naming the rejected CUE", async () => {
+    const folderFiles = [
+      file("disc1/game.cue", mode2Cue("track.bin")),
+      file("disc1/track.bin", new Uint8Array(2352)),
+      file("disc2/game.cue", mode2Cue("track.bin")),
+      file("disc2/track.bin", new Uint8Array(2352)),
+    ];
+    const folderRun = makeRuntime();
+    folderRun.create.mockRejectedValue(
+      Object.assign(new Error("`/input/disc-2/disc2_game.cue` is not a PlayStation 1 disc [disc.not_ps1]"), {
+        code: "UNSUPPORTED_FORMAT",
+        details: { engineCode: "disc.not_ps1" },
+      }),
+    );
+    const folderFailure = await compressFiles(folderFiles, options("pbp"), folderRun.runtime).catch(
+      (error: unknown) => error,
+    );
+    expect(folderFailure).toBeInstanceOf(ContainerInputRejectedError);
+    expect((folderFailure as ContainerInputRejectedError).fileName).toBe("disc2/game.cue");
+
+    const suffixFiles = [
+      file("disc.cue", mode2Cue("track1.bin")),
+      file("track1.bin", new Uint8Array(2352)),
+      file("Bonus disc.cue", mode2Cue("track2.bin")),
+      file("track2.bin", new Uint8Array(2352)),
+    ];
+    const suffixRun = makeRuntime();
+    suffixRun.create.mockRejectedValue(
+      Object.assign(new Error("`Bonus disc.cue` is not a PlayStation 1 disc [disc.not_ps1]"), {
+        code: "UNSUPPORTED_FORMAT",
+        details: { engineCode: "disc.not_ps1" },
+      }),
+    );
+    const suffixFailure = await compressFiles(suffixFiles, options("pbp"), suffixRun.runtime).catch(
+      (error: unknown) => error,
+    );
+    expect(suffixFailure).toBeInstanceOf(ContainerInputRejectedError);
+    expect((suffixFailure as ContainerInputRejectedError).fileName).toBe("Bonus disc.cue");
+
+    const collisionFiles = [
+      file("disc_1/game.cue", mode2Cue("track.bin")),
+      file("disc_1/track.bin", new Uint8Array(2352)),
+      file("disc?1/game.cue", mode2Cue("track.bin")),
+      file("disc?1/track.bin", new Uint8Array(2352)),
+    ];
+    const collisionRun = makeRuntime();
+    collisionRun.create.mockRejectedValue(
+      Object.assign(new Error("`/input/disc_1_game-2.cue` is not a PlayStation 1 disc [disc.not_ps1]"), {
+        code: "UNSUPPORTED_FORMAT",
+        details: { engineCode: "disc.not_ps1" },
+      }),
+    );
+    const collisionFailure = await compressFiles(collisionFiles, options("pbp"), collisionRun.runtime).catch(
+      (error: unknown) => error,
+    );
+    expect(collisionFailure).toBeInstanceOf(ContainerInputRejectedError);
+    expect((collisionFailure as ContainerInputRejectedError).fileName).toBe("disc?1/game.cue");
+
+    const controlAfterValid = [
+      file("disc_1/game.cue", mode2Cue("track.bin")),
+      file("disc_1/track.bin", new Uint8Array(2352)),
+      file("disc\t1/game.cue", mode2Cue("track.bin")),
+      file("disc\t1/track.bin", new Uint8Array(2352)),
+    ];
+    const controlRun = makeRuntime();
+    controlRun.create.mockRejectedValue(
+      Object.assign(new Error("`/input/disc_1_game-2.cue` is not a PlayStation 1 disc [disc.not_ps1]"), {
+        code: "UNSUPPORTED_FORMAT",
+        details: { engineCode: "disc.not_ps1" },
+      }),
+    );
+    const controlFailure = await compressFiles(controlAfterValid, options("pbp"), controlRun.runtime).catch(
+      (error: unknown) => error,
+    );
+    expect(controlFailure).toBeInstanceOf(ContainerInputRejectedError);
+    expect((controlFailure as ContainerInputRejectedError).fileName).toBe("disc\t1/game.cue");
+  });
+
   it("groups folder-disambiguated discs and a shared track file into separate PBP disc assets", async () => {
     const folderFiles = [
       file("disc1/game.cue", mode2Cue("track.bin")),

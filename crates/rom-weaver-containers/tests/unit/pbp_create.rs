@@ -544,9 +544,27 @@ fn staged_output_paths_do_not_leak_into_the_pbp_title() {
     .unwrap();
 
     for (output_name, expected_title) in [
-        (".rw-partial-My Game.pbp", b"My Game\0".as_slice()),
+        (".rw-partial-0-My Game.pbp", b"My Game\0".as_slice()),
         (".rw-partial-1-My Game.pbp", b"My Game\0".as_slice()),
+        (
+            ".rw-partial-0-2024-01-01 game.pbp",
+            b"2024-01-01 game\0".as_slice(),
+        ),
+        (
+            ".rw-partial-1-1-2024-01-01 game.pbp",
+            b"1-2024-01-01 game\0".as_slice(),
+        ),
+        (".rw-partial-1-Foo.pbp", b"Foo\0".as_slice()),
         ("patch-apply-output-compressed-0.pbp", b"game\0".as_slice()),
+        (
+            ".rw-partial-0-patch-apply-output-compressed-0.pbp",
+            b"game\0".as_slice(),
+        ),
+        ("ppf-undo-compressed-00000000.pbp", b"game\0".as_slice()),
+        (
+            ".rw-partial-0-ppf-undo-compressed-00000000.pbp",
+            b"game\0".as_slice(),
+        ),
     ] {
         let pbp = temp.join(output_name);
         PbpContainerHandler

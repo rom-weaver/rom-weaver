@@ -251,11 +251,7 @@ impl StagedOutput {
     /// output there.
     fn claim_sibling(parent: &Path, name: &str) -> Option<PathBuf> {
         for index in 0usize.. {
-            let staged = if index == 0 {
-                parent.join(format!(".rw-partial-{name}"))
-            } else {
-                parent.join(format!(".rw-partial-{index}-{name}"))
-            };
+            let staged = parent.join(format!(".rw-partial-{index}-{name}"));
             match OpenOptions::new()
                 .write(true)
                 .create_new(true)
