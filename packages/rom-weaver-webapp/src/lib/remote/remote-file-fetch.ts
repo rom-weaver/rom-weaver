@@ -15,6 +15,7 @@ import { createLogger } from "../logging.ts";
 
 const logger = createLogger("remote-fetch");
 
+const DEFAULT_FILE_NAME = "download.bin";
 /** Hard guard against unbounded remote storage consumption. */
 const DEFAULT_MAX_BYTES = 4 * 1024 * 1024 * 1024;
 const OPFS_WRITE_CHUNK_SIZE = 8 * 1024 * 1024;
@@ -94,12 +95,14 @@ function fileNameFromUrl(url: string): string | null {
 
 function sanitizeFileName(name: string): string {
   const sanitized = name.replace(/[/\\]/g, "-").trim();
-  return sanitized || "download.bin";
+  return sanitized || DEFAULT_FILE_NAME;
 }
 
 /** The on-disk name for a download. The engine reads the format and the output names from it. */
 function toStoredFileName(fileName: string): string {
-  const safeName = normalizeVirtualFileName(fileName, "download.bin");
+  const normalizedName = normalizeVirtualFileName(fileName, DEFAULT_FILE_NAME);
+  // Trimming can leave a dot segment, such as `..` from `_..`, which is not a file name.
+  const safeName = /^\.+$/.test(normalizedName) ? DEFAULT_FILE_NAME : normalizedName;
   const textEncoder = new TextEncoder();
   if (textEncoder.encode(safeName).byteLength <= STORED_NAME_MAX_BYTES) return safeName;
   const extension = STORED_NAME_EXTENSION_REGEX.exec(safeName)?.[0] ?? "";

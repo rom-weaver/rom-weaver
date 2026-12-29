@@ -238,6 +238,7 @@ describe("stored download path", () => {
     ["path separators", "../../etc\\evil.tar", "-..-etc-evil.tar"],
     ["control and reserved characters", "a\u0000b\nc?.rvz", "a_b_c_.rvz"],
     ["a dot segment", "..", "download.bin"],
+    ["a name that trims to a dot segment", "_..", "download.bin"],
     ["nothing usable", " . ", "download.bin"],
     ["an over-long name", `${"a".repeat(300)}.chd`, `${"a".repeat(196)}.chd`],
     ["an over-long multibyte tar.gz name", `${"é".repeat(150)}.tar.gz`, `${"é".repeat(96)}.tar.gz`],
