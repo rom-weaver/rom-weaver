@@ -90,6 +90,7 @@ fn options(
     AutoExtractResolutionOptions {
         labels: labels(),
         select: &[],
+        select_top_level_only: false,
         group_disc_payloads: false,
         no_extract: false,
         no_ignore: false,

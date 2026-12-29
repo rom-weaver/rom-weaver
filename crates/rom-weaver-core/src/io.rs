@@ -543,6 +543,47 @@ fn copy_file_retrying_with(
     })
 }
 
+/// Compress queued tasks until the queue closes, a task fails, or the collector goes away.
+fn run_ordered_compress_worker<TWork, TOutput, TWorkerState>(
+    work_rx: &Mutex<mpsc::Receiver<(usize, TWork)>>,
+    result_tx: mpsc::SyncSender<Result<(usize, TOutput)>>,
+    make_worker_state: &impl Fn() -> TWorkerState,
+    compress_task: &impl Fn(&mut TWorkerState, usize, TWork) -> Result<TOutput>,
+) {
+    let mut worker_state =
+        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(make_worker_state)) {
+            Ok(worker_state) => worker_state,
+            Err(_) => {
+                let _ = result_tx.send(Err(RomWeaverError::Validation(
+                    "ordered compression worker panicked while initializing".to_string(),
+                )));
+                return;
+            }
+        };
+    loop {
+        let received = {
+            let guard = work_rx.lock().unwrap_or_else(|err| err.into_inner());
+            guard.recv()
+        };
+        let Ok((index, work)) = received else {
+            break;
+        };
+        let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            compress_task(&mut worker_state, index, work)
+        }))
+        .unwrap_or_else(|_| {
+            Err(RomWeaverError::Validation(format!(
+                "ordered compression worker panicked while processing task {index}"
+            )))
+        })
+        .map(|output| (index, output));
+        let failed = outcome.is_err();
+        if result_tx.send(outcome).is_err() || failed {
+            break;
+        }
+    }
+}
+
 pub fn ordered_streaming_compress<
     Tasks,
     TTask,
@@ -600,40 +641,7 @@ where
             let make_worker_state = &make_worker_state;
             let compress_task = &compress_task;
             let worker = move || {
-                let mut worker_state =
-                    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(make_worker_state))
-                    {
-                        Ok(worker_state) => worker_state,
-                        Err(_) => {
-                            let _ = result_tx.send(Err(RomWeaverError::Validation(
-                                "ordered compression worker panicked while initializing"
-                                    .to_string(),
-                            )));
-                            return;
-                        }
-                    };
-                loop {
-                    let received = {
-                        let guard = work_rx.lock().unwrap_or_else(|err| err.into_inner());
-                        guard.recv()
-                    };
-                    let Ok((index, work)) = received else {
-                        break;
-                    };
-                    let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                        compress_task(&mut worker_state, index, work)
-                    }))
-                    .unwrap_or_else(|_| {
-                        Err(RomWeaverError::Validation(format!(
-                            "ordered compression worker panicked while processing task {index}"
-                        )))
-                    })
-                    .map(|output| (index, output));
-                    let failed = outcome.is_err();
-                    if result_tx.send(outcome).is_err() || failed {
-                        break;
-                    }
-                }
+                run_ordered_compress_worker(work_rx, result_tx, make_worker_state, compress_task)
             };
             if let Err(error) =
                 worker_builder(index).and_then(|builder| builder.spawn_scoped(scope, worker))

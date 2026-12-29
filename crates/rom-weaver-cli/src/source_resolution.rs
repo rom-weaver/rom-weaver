@@ -58,6 +58,8 @@ pub(super) struct PatchResolveLabels<'a> {
 struct AutoExtractResolutionOptions<'a> {
     labels: AutoExtractResolutionLabels<'a>,
     select: &'a [String],
+    /// Apply `select` to the top-level source only, not to archives found inside it.
+    select_top_level_only: bool,
     group_disc_payloads: bool,
     no_extract: bool,
     no_ignore: bool,
@@ -68,6 +70,19 @@ struct AutoExtractResolutionOptions<'a> {
     split_bin: bool,
     /// Parent of a differential CHD. It belongs to the top-level source only.
     parent: Option<&'a Path>,
+}
+
+impl AutoExtractResolutionOptions<'_> {
+    /// The options for the archive found `depth` layers inside the source.
+    fn for_layer(mut self, depth: usize) -> Self {
+        if depth > 0 {
+            self.parent = None;
+            if self.select_top_level_only {
+                self.select = &[];
+            }
+        }
+        self
+    }
 }
 
 /// How [`CliApp::resolve_convert_payload`] unpacks a `convert` input.
@@ -240,6 +255,7 @@ impl CliApp {
                         source_label: "ROM",
                         temp_prefix: "test-extract",
                     },
+                    select_top_level_only: false,
                     group_disc_payloads: false,
                     no_extract: false,
                     no_ignore: false,
@@ -322,6 +338,7 @@ impl CliApp {
                         AutoExtractResolutionOptions {
                             select: &[],
                             labels,
+                            select_top_level_only: false,
                             group_disc_payloads: false,
                             no_extract: false,
                             no_ignore: true,
@@ -440,6 +457,7 @@ impl CliApp {
             AutoExtractResolutionOptions {
                 select,
                 labels,
+                select_top_level_only: false,
                 group_disc_payloads,
                 no_extract: flags.no_extract,
                 no_ignore: flags.no_ignore,
@@ -505,6 +523,7 @@ impl CliApp {
                 source_label: "input",
                 temp_prefix: "plan-extract",
             },
+            select_top_level_only: false,
             group_disc_payloads: false,
             no_extract,
             no_ignore: false,
@@ -537,6 +556,7 @@ impl CliApp {
                 source_label: "convert input",
                 temp_prefix: "convert-extract",
             },
+            select_top_level_only: true,
             group_disc_payloads: true,
             no_extract: false,
             no_ignore: options.no_ignore,
@@ -668,10 +688,7 @@ impl CliApp {
                 handler.as_ref(),
                 &current_source,
                 context,
-                AutoExtractResolutionOptions {
-                    parent: options.parent.filter(|_| depth == 0),
-                    ..options
-                },
+                options.for_layer(depth),
             )?;
             cleanup_paths.push(out_dir.clone());
             extracted_archives = extracted_archives.saturating_add(1);

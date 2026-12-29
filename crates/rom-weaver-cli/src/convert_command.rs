@@ -10,13 +10,18 @@ use rom_weaver_containers::{
     cue_is_pbp_compatible, ensure_split_wbfs_inputs_complete, supported_create_formats_text,
     three_ds_image_extension, z3ds_subtype_metadata,
 };
-use rom_weaver_core::{N64ByteOrder, copy_cancelable, paths_refer_to_same_file};
+use rom_weaver_core::{
+    N64ByteOrder, copy_cancelable, enumerate_disc_sheet_file_names, paths_refer_to_same_file,
+};
 
-use super::compress_trim_batch::{CompressPlan, ensure_compress_preserves_inputs, is_xdvdfs_image};
+use super::compress_trim_batch::{
+    CompressPlan, ensure_compress_preserves_inputs, ensure_output_is_not_a_sheet_file,
+    is_xdvdfs_image, source_track_is_output,
+};
 use super::compression_planning::is_gamecube_or_wii;
 use super::convert_iso::{IsoTrack, iso_track, write_iso};
 use super::extract_command::{missing_dirs_to_create, remove_created_empty_dirs};
-use super::playlist::disc_files;
+use super::playlist::{disc_files, refuse_reference_outside_folder};
 use super::selection_resolution::SelectionExtract;
 use super::source_resolution::ConvertPayloadOptions;
 use super::weave_load::is_stream_codec_format_name;
@@ -93,13 +98,17 @@ struct ConvertRun<'a> {
     target: ConvertTarget,
     /// The `--format` and output extension mismatch, for an uncompressed output.
     warning: Option<String>,
+    /// The `--select` patterns, plus the files a selected disc sheet needs.
+    select: Vec<String>,
+    /// Says which files `select` gained.
+    select_note: Option<String>,
     context: &'a OperationContext,
 }
 
 impl ConvertRun<'_> {
     fn payload_options(&self) -> ConvertPayloadOptions<'_> {
         ConvertPayloadOptions {
-            select: &self.args.select,
+            select: &self.select,
             no_ignore: self.args.no_ignore,
             split_bin: self.args.split_bin,
             one_layer: false,
@@ -137,6 +146,20 @@ fn z3ds_payload_of_extension(output: &Path) -> Option<&'static str> {
             subtype.underlying_magic.is_some() && subtype.compressed_extension == extension
         })
         .map(|subtype| subtype.underlying_extension)
+}
+
+/// The `.cci` (and the like) that `--format` and the output name promise inside a Z3DS file.
+fn promised_z3ds_payloads(args: &ConvertCommand) -> impl Iterator<Item = &'static str> {
+    let requested = args.format.as_deref().and_then(z3ds_payload_of_format);
+    requested
+        .into_iter()
+        .chain(z3ds_payload_of_extension(&args.output))
+}
+
+/// Like [`z3ds_payload_of_extension`], for `--format zcci` and the like.
+fn z3ds_payload_of_format(format: &str) -> Option<&'static str> {
+    let extension = format.trim().trim_start_matches('.');
+    z3ds_payload_of_extension(Path::new(&format!("output.{extension}")))
 }
 
 fn is_wii_disc(path: &Path) -> bool {
@@ -195,6 +218,14 @@ impl CliApp {
         }
         let report = ensure_output_available(&args.output, args.force)
             .and_then(|()| self.convert_input(&run))
+            .map(|mut report| {
+                if let Some(note) = &run.select_note
+                    && report.status == OperationStatus::Succeeded
+                {
+                    report.label = format!("{}; {note}", report.label);
+                }
+                report
+            })
             .unwrap_or_else(|error| {
                 debug!(source = %args.input.display(), target = run.target.name(), %error, "convert failed");
                 OperationReport::failed_with_error(
@@ -241,6 +272,7 @@ impl CliApp {
             notes: vec!["destination write access is not validated during dry run".to_string()],
             warnings: run.warning.clone().into_iter().collect(),
         };
+        plan.notes.extend(run.select_note.clone());
         let compress = match &run.target {
             ConvertTarget::Container(_) => {
                 let compress = self.plan_convert_container(run)?;
@@ -291,10 +323,10 @@ impl CliApp {
                 ensure_compress_preserves_inputs(&inputs, &args.output, &compress.resolved_format)?;
             }
             Some(compress) => {
-                if Self::needs_cci(&payload.path, z3ds_payload_of_extension(&args.output))? {
+                if Self::needs_cci(&payload.path, args)? {
                     self.validate_cia(&payload.path, run.context)?;
                 } else if Self::track_for_block_image(compress, &payload.path)?.is_none() {
-                    Self::check_z3ds_output_type(&payload.path, &args.output)?;
+                    Self::check_z3ds_output_type(&payload.path, args)?;
                     self.validate_convert_create(compress, &payload.path, run)?;
                 }
             }
@@ -316,17 +348,19 @@ impl CliApp {
         if step == RawStep::Cci {
             self.validate_cia(&payload.path, run.context)?;
         }
-        let tracks = match &step {
+        let tracks: Vec<(PathBuf, PathBuf)> = match &step {
             RawStep::Sheet(sheet) => disc_files(sheet, Some(&Self::output_stem(&args.output)?))?
                 .companions
                 .into_iter()
-                .map(|(_, name)| args.output.with_file_name(name))
+                .map(|(source, name)| (source, args.output.with_file_name(name)))
                 .collect(),
-            RawStep::CueForIso => vec![args.output.with_extension("bin")],
+            RawStep::CueForIso => {
+                vec![(payload.path.clone(), args.output.with_extension("bin"))]
+            }
             _ => Vec::new(),
         };
-        for track in tracks {
-            Self::refuse_track_over_sheet(&track, &args.output)?;
+        Self::refuse_disc_set_clashes(&tracks, &args.output)?;
+        for (_, track) in tracks {
             check_output_available(&track, args.force)?;
             plan.writes.push(track);
         }
@@ -351,7 +385,8 @@ impl CliApp {
         {
             rom_weaver_containers::wbfs_check_existing_outputs(&run.args.output, run.args.force)?;
         }
-        self.check_convert_selection(handler, run.args, run.context)?;
+        self.check_convert_selection(handler, run.args, &run.select, run.context)?;
+        self.plan_lone_track_clash(handler, run)?;
         if !run.target.is_archive() {
             plan.notes.push(format!(
                 "what `{}` holds is checked only when the conversion runs",
@@ -359,6 +394,53 @@ impl CliApp {
             ));
         }
         Ok(())
+    }
+
+    /// Refuse, from the listing alone, a sheet output whose name its one track would take.
+    fn plan_lone_track_clash(
+        &self,
+        handler: &dyn ContainerHandler,
+        run: &ConvertRun<'_>,
+    ) -> Result<()> {
+        let ConvertTarget::Raw(target) = &run.target else {
+            return Ok(());
+        };
+        if !matches!(target.as_str(), "cue" | "gdi") {
+            return Ok(());
+        }
+        let args = run.args;
+        let entries = handler.list_entries(
+            &ContainerProbeRequest {
+                source: args.input.clone(),
+                split_bin: args.split_bin,
+                parent: args.parent.clone(),
+            },
+            run.context,
+        )?;
+        let mut matcher = SelectionMatcher::new(&run.select);
+        let entries: Vec<PathBuf> = entries
+            .iter()
+            .filter(|entry| matcher.matches(entry))
+            .map(PathBuf::from)
+            .collect();
+        let has_sheet = entries
+            .iter()
+            .any(|entry| detect_disc_sheet(entry).is_some());
+        let tracks: Vec<String> = entries
+            .iter()
+            .filter_map(|entry| extension_of(entry))
+            .filter(|extension| matches!(extension.as_str(), "bin" | "img" | "iso"))
+            .collect();
+        match tracks.as_slice() {
+            // An `.iso` becomes the `.bin` track of a new sheet.
+            [extension] if extension == "iso" => {
+                Self::refuse_track_over_sheet(&args.output.with_extension("bin"), &args.output)
+            }
+            [extension] if has_sheet => {
+                Self::refuse_track_over_sheet(&args.output.with_extension(extension), &args.output)
+            }
+            _ => Ok(()),
+        }
     }
 
     /// Lists every split WBFS output part a dry run will write for direct-decoding input.
@@ -405,15 +487,16 @@ impl CliApp {
         &self,
         handler: &dyn ContainerHandler,
         args: &ConvertCommand,
+        select: &[String],
         context: &OperationContext,
     ) -> Result<()> {
-        if args.select.is_empty() {
+        if select.is_empty() {
             return Ok(());
         }
         handler.validate_extract(
             &ContainerExtractRequest {
                 source: args.input.clone(),
-                selections: args.select.clone(),
+                selections: select.to_vec(),
                 kind_filter: ArchiveEntryKindFilter::default(),
                 out_dir: context.temp_paths().next_path("convert-plan", None),
                 split_bin: false,
@@ -502,11 +585,18 @@ impl CliApp {
                 )),
             ));
         }
-        check_output_available(&args.output, args.force).map_err(|error| fail(format, error))?;
+        ensure_output_is_not_a_sheet_file(&args.input, &args.output)
+            .and_then(|()| check_output_available(&args.output, args.force))
+            .map_err(|error| fail(format.clone(), error))?;
+        let selection = self
+            .select_sheet_files(args, context)
+            .map_err(|error| fail(format, error))?;
         Ok(ConvertRun {
             args,
             target,
             warning,
+            select: selection.patterns,
+            select_note: selection.note,
             context,
         })
     }
@@ -526,6 +616,9 @@ impl CliApp {
         let handler = match &requested {
             // `compress` reads `3ds` as another name for Z3DS. A .3ds file is uncompressed.
             Some(format) if format == "3ds" || format == "cia" => None,
+            Some(format) if z3ds_payload_of_format(format).is_some() => {
+                self.containers.find_by_name("z3ds")
+            }
             Some(format) => self.containers.find_by_name(format),
             None => self.containers.find_by_output_extension(&args.output),
         };
@@ -596,10 +689,26 @@ impl CliApp {
         if resolved.extracted_archives == 0 {
             Self::refuse_select_without_archive(run.args)?;
         }
+        if resolved.extracted_archives > 0 {
+            Self::refuse_unpacked_sheet_escapes(&resolved.source)?;
+        }
         Ok(Payload {
             path: resolved.source,
             unpacked: resolved.extracted_archives > 0,
         })
+    }
+
+    /// A sheet out of an archive MUST NOT name files outside the folder it was unpacked to.
+    fn refuse_unpacked_sheet_escapes(payload: &Path) -> Result<()> {
+        if detect_disc_sheet(payload).is_none() {
+            return Ok(());
+        }
+        for sheet in std::iter::once(payload.to_path_buf()).chain(sibling_gdi_path(payload)) {
+            for reference in enumerate_disc_sheet_file_names(&sheet)? {
+                refuse_reference_outside_folder(&sheet, &reference)?;
+            }
+        }
+        Ok(())
     }
 
     pub(super) fn refuse_select_without_archive(args: &ConvertCommand) -> Result<()> {
@@ -615,11 +724,16 @@ impl CliApp {
 
     fn plan_convert_container(&self, run: &ConvertRun<'_>) -> Result<CompressPlan> {
         let args = run.args;
+        let requested = args.format.as_deref().map(|format| {
+            if z3ds_payload_of_format(format).is_some() {
+                "z3ds".to_string()
+            } else {
+                format.trim().trim_start_matches('.').to_string()
+            }
+        });
         let mut plan = self
             .plan_compress(
-                args.format
-                    .as_deref()
-                    .map(|format| format.trim().trim_start_matches('.').to_string()),
+                requested,
                 &args.output,
                 args.codec.clone(),
                 args.level.unwrap_or_default(),
@@ -711,7 +825,9 @@ impl CliApp {
         input: &Path,
         run: &ConvertRun<'_>,
     ) -> bool {
-        self.targets_nod_container(plan)
+        // Reading the input directly would drop `--select`.
+        run.args.select.is_empty()
+            && self.targets_nod_container(plan)
             && self
                 .validate_convert_create(plan, input, run)
                 .inspect_err(|error| {
@@ -751,8 +867,7 @@ impl CliApp {
             }
             self.unpack_convert_input(run)?
         };
-        let input = if Self::needs_cci(&payload.path, z3ds_payload_of_extension(&run.args.output))?
-        {
+        let input = if Self::needs_cci(&payload.path, run.args)? {
             self.convert_cia(&payload.path, run.context)?
         } else if let Some(track) = Self::track_for_block_image(&plan, &payload.path)? {
             let dir = run.context.temp_paths().next_path("convert-iso", None);
@@ -761,7 +876,7 @@ impl CliApp {
             write_iso(&track, &iso, run.context)?;
             iso
         } else {
-            Self::check_z3ds_output_type(&payload.path, &run.args.output)?;
+            Self::check_z3ds_output_type(&payload.path, run.args)?;
             payload.path
         };
         ensure_split_wbfs_inputs_complete(std::slice::from_ref(&input), &plan.resolved_format)?;
@@ -856,7 +971,7 @@ impl CliApp {
             source,
             SelectionExtract {
                 out_dir: &out_dir,
-                selections: &run.args.select,
+                selections: &run.select,
                 kind_filter: ArchiveEntryKindFilter::default(),
                 split_bin: false,
                 ignore_common_files: false,
@@ -881,22 +996,24 @@ impl CliApp {
     }
 
     /// Whether a CIA must become a CCI first because the output promises a cartridge image.
-    fn needs_cci(payload: &Path, wanted: Option<&str>) -> Result<bool> {
-        Ok(wanted == Some("cci") && three_ds_image_extension(payload)? == Some("cia"))
+    fn needs_cci(payload: &Path, args: &ConvertCommand) -> Result<bool> {
+        Ok(promised_z3ds_payloads(args).any(|wanted| wanted == "cci")
+            && three_ds_image_extension(payload)? == Some("cia"))
     }
 
     /// Refuse a `.zcxi` (and the like) that would hold another kind of Nintendo 3DS image.
-    fn check_z3ds_output_type(payload: &Path, output: &Path) -> Result<()> {
-        let Some(wanted) = z3ds_payload_of_extension(output) else {
-            return Ok(());
-        };
-        match three_ds_image_extension(payload)? {
-            Some(actual) if actual != wanted => Err(validation(format!(
-                "`{}` is a .{actual} image, which a .z{wanted} file cannot hold; use .z{actual} or .z3ds",
-                playlist::file_name_of(payload)
-            ))),
-            _ => Ok(()),
+    fn check_z3ds_output_type(payload: &Path, args: &ConvertCommand) -> Result<()> {
+        for wanted in promised_z3ds_payloads(args) {
+            if let Some(actual) = three_ds_image_extension(payload)?
+                && actual != wanted
+            {
+                return Err(validation(format!(
+                    "`{}` is a .{actual} image, which a .z{wanted} file cannot hold; use .z{actual} or .z3ds",
+                    playlist::file_name_of(payload)
+                )));
+            }
         }
+        Ok(())
     }
 
     fn cia_extract_request(&self, cia: &Path, out_dir: PathBuf) -> ContainerExtractRequest {
@@ -961,57 +1078,79 @@ impl CliApp {
             }
             return Self::copy_step(payload, target, own == Some(target));
         }
-        if let Some(sheet) = detect_disc_sheet(path) {
-            let other = match (sheet, target) {
-                (DiscSheetKind::Cue, "cue") | (DiscSheetKind::Gdi, "gdi") => {
-                    return if payload.unpacked {
-                        Ok(RawStep::Sheet(path.clone()))
-                    } else {
-                        Err(Self::same_format(path, target))
-                    };
-                }
-                (DiscSheetKind::Cue, "gdi") | (DiscSheetKind::Gdi, "cue") => {
-                    Some(path.with_extension(target))
-                }
-                _ => None,
-            };
-            if let Some(other) = other.filter(|other| other.is_file()) {
-                return Ok(RawStep::Sheet(other));
-            }
+        if let Some(sheet) = detect_disc_sheet(path)
+            && let Some(step) = Self::plan_sheet_step(payload, sheet, target)?
+        {
+            return Ok(step);
         }
-        match (own, target) {
-            (Some("cue" | "gdi" | "bin" | "img"), "iso") => {
-                if let Some(track) = iso_track(path)? {
-                    return Ok(RawStep::Iso(track));
-                }
-            }
-            (Some("iso"), "cue") if Self::is_cd_iso(path)? => return Ok(RawStep::CueForIso),
-            (Some("xiso"), "iso") if is_xdvdfs_image(path) => return Ok(RawStep::Xiso),
-            (Some("iso"), "gcm") | (Some("gcm"), "iso") if is_gamecube_or_wii(path) => {
-                return Ok(RawStep::Copy);
-            }
-            (_, "cci" | "3ds" | "cxi" | "app" | "cia" | "3dsx") => {
-                let wanted = match target {
-                    "3ds" => "cci",
-                    "app" => "cxi",
-                    other => other,
-                };
-                match three_ds_image_extension(path)? {
-                    Some("cia") if wanted == "cci" => return Ok(RawStep::Cci),
-                    Some(actual) if actual == wanted => {
-                        return Self::copy_step(payload, target, own == Some(target));
-                    }
-                    Some(_) => return Err(self.refuse_conversion(payload, target)),
-                    None => {}
-                }
-            }
-            _ => {}
+        if let Some(step) = self.plan_image_step(payload, target)? {
+            return Ok(step);
         }
         match own {
             Some(own) if own == target => Self::copy_step(payload, target, true),
             // A stream such as `game.gz` can hold a name with no extension.
             None if payload.unpacked => Ok(RawStep::Copy),
             _ => Err(self.refuse_conversion(payload, target)),
+        }
+    }
+
+    /// A conversion chosen by the input and target extensions. `None` when neither picks one.
+    fn plan_image_step(&self, payload: &Payload, target: &str) -> Result<Option<RawStep>> {
+        let path = &payload.path;
+        let own = extension_of(path);
+        let step = match (own.as_deref(), target) {
+            (Some("cue" | "gdi" | "bin" | "img"), "iso") => iso_track(path)?.map(RawStep::Iso),
+            (Some("iso"), "cue") if Self::is_cd_iso(path)? => Some(RawStep::CueForIso),
+            (Some("xiso"), "iso") if is_xdvdfs_image(path) => Some(RawStep::Xiso),
+            (Some("iso"), "gcm") | (Some("gcm"), "iso") if is_gamecube_or_wii(path) => {
+                Some(RawStep::Copy)
+            }
+            (_, "cci" | "3ds" | "cxi" | "app" | "cia" | "3dsx") => {
+                return self.plan_three_ds_step(payload, target);
+            }
+            _ => None,
+        };
+        Ok(step)
+    }
+
+    /// A `.cue` or `.gdi` output of a disc sheet. `None` leaves the other targets to the caller.
+    fn plan_sheet_step(
+        payload: &Payload,
+        sheet: DiscSheetKind,
+        target: &str,
+    ) -> Result<Option<RawStep>> {
+        let path = &payload.path;
+        match (sheet, target) {
+            (DiscSheetKind::Cue, "cue") | (DiscSheetKind::Gdi, "gdi") => {
+                if payload.unpacked {
+                    Ok(Some(RawStep::Sheet(path.clone())))
+                } else {
+                    Err(Self::same_format(path, target))
+                }
+            }
+            (DiscSheetKind::Cue, "gdi") | (DiscSheetKind::Gdi, "cue") => {
+                let other = path.with_extension(target);
+                Ok(other.is_file().then_some(RawStep::Sheet(other)))
+            }
+            _ => Ok(None),
+        }
+    }
+
+    /// An uncompressed Nintendo 3DS output. `None` when the payload is not a 3DS image.
+    fn plan_three_ds_step(&self, payload: &Payload, target: &str) -> Result<Option<RawStep>> {
+        let wanted = match target {
+            "3ds" => "cci",
+            "app" => "cxi",
+            other => other,
+        };
+        let own = extension_of(&payload.path);
+        match three_ds_image_extension(&payload.path)? {
+            Some("cia") if wanted == "cci" => Ok(Some(RawStep::Cci)),
+            Some(actual) if actual == wanted => {
+                Self::copy_step(payload, target, own.as_deref() == Some(target)).map(Some)
+            }
+            Some(_) => Err(self.refuse_conversion(payload, target)),
+            None => Ok(None),
         }
     }
 
@@ -1213,6 +1352,28 @@ impl CliApp {
         )))
     }
 
+    /// Refuse a disc set where a written file (a track or the sheet) is also a source track, or
+    /// where a track takes the sheet's name.
+    fn refuse_disc_set_clashes(tracks: &[(PathBuf, PathBuf)], sheet: &Path) -> Result<()> {
+        for (_, track) in tracks {
+            Self::refuse_track_over_sheet(track, sheet)?;
+        }
+        let written = tracks
+            .iter()
+            .map(|(_, track)| track.as_path())
+            .chain([sheet])
+            .filter(|path| path.exists());
+        for path in written {
+            if tracks
+                .iter()
+                .any(|(source, _)| paths_refer_to_same_file(source, path))
+            {
+                return Err(source_track_is_output(path));
+            }
+        }
+        Ok(())
+    }
+
     /// Write `tracks` (source, destination) and then the sheet that names them.
     fn write_disc_set(
         text: &str,
@@ -1221,14 +1382,8 @@ impl CliApp {
         run: &ConvertRun<'_>,
     ) -> Result<Vec<PathBuf>> {
         let output = &run.args.output;
-        for (source, track) in &tracks {
-            Self::refuse_track_over_sheet(track, output)?;
-            if track.exists() && paths_refer_to_same_file(source, track) {
-                return Err(validation(format!(
-                    "`{}` is both a source track and an output; choose a different --output",
-                    track.display()
-                )));
-            }
+        Self::refuse_disc_set_clashes(&tracks, output)?;
+        for (_, track) in &tracks {
             ensure_output_available(track, run.args.force)?;
         }
         let mut written = Vec::with_capacity(tracks.len() + 1);

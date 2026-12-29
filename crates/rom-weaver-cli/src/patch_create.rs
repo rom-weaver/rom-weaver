@@ -948,6 +948,11 @@ impl CliApp {
             )));
         }
 
+        for input in [&args.original, modified] {
+            super::compress_trim_batch::ensure_output_is_not_a_sheet_file(input, &create_output)
+                .map_err(fail_error)?;
+        }
+
         // Guarded after --checksum-name has settled the final file name, so the
         // path checked is the path written.
         ensure_output_available(&create_output, args.force).map_err(fail_error)?;
