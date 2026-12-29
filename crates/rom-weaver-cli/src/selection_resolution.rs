@@ -59,6 +59,16 @@ pub(super) enum SoleArchiveRom {
     Cartridge,
     /// A disc sheet with its tracks, which has no cartridge header.
     Disc,
+    /// The archive's only file, which is neither a patch nor named like a ROM.
+    Unlisted,
+}
+
+/// The flags that decide which file of an archive input is read.
+#[derive(Clone, Copy)]
+pub(super) struct RomSelectionFlags<'a> {
+    pub(super) select: &'a [String],
+    pub(super) no_extract: bool,
+    pub(super) no_ignore: bool,
 }
 
 impl CliApp {
@@ -667,23 +677,23 @@ impl CliApp {
     }
 
     /// Fails for an archive that holds several ROMs when nothing can choose one, from its listing
-    /// and so before anything is extracted, and otherwise says what its one ROM is. Returns `None`
-    /// when the listing is not read or names no ROM. A listing that fails is left to extraction to
-    /// report.
+    /// and so before anything is extracted, and otherwise says what its one ROM is. Also fails for
+    /// several files none of which is named like a ROM or an archive. Returns `None` when the
+    /// listing is not read or does not settle the question. A listing that fails is left to
+    /// extraction to report.
     pub(super) fn require_one_rom_for_header(
         &self,
         source: &Path,
-        select: &[String],
-        no_extract: bool,
-        no_ignore: bool,
+        flags: RomSelectionFlags<'_>,
         context: &OperationContext,
     ) -> Result<Option<SoleArchiveRom>> {
+        let RomSelectionFlags {
+            select,
+            no_extract,
+            no_ignore,
+        } = flags;
         // A `.dcp` is a ZIP-shaped patch, not an archive of ROMs.
-        if no_extract
-            || !select.is_empty()
-            || self.interactive_selection_enabled
-            || is_dcp_patch_name(&source.to_string_lossy())
-        {
+        if no_extract || !select.is_empty() || is_dcp_patch_name(&source.to_string_lossy()) {
             return Ok(None);
         }
         let Some(handler) = self
@@ -715,8 +725,11 @@ impl CliApp {
                 })
                 .map(|group| group.label)
                 .collect();
+        // A person at the prompt chooses among several files.
+        let can_prompt = self.interactive_selection_enabled;
         match roms.as_slice() {
-            [] => Ok(None),
+            [] => self.judge_unlisted_files(source, &entries, !no_ignore),
+            _ if can_prompt => Ok(None),
             [rom] if rom_weaver_core::detect_disc_sheet(Path::new(rom)).is_some() => {
                 Ok(Some(SoleArchiveRom::Disc))
             }
@@ -729,6 +742,55 @@ impl CliApp {
                     &choices.join(", "),
                 ))
             }
+        }
+    }
+
+    /// [`CliApp::require_one_rom_for_header`] for a listing that names no ROM.
+    fn judge_unlisted_files(
+        &self,
+        source: &Path,
+        entries: &[ContainerListEntry],
+        ignore_common_files: bool,
+    ) -> Result<Option<SoleArchiveRom>> {
+        let rom_filter = Self::archive_entry_kind_filter(true, false);
+        // A disabled kind filter keeps the common files, so they are dropped here.
+        let listed: Vec<ContainerListEntry> = entries
+            .iter()
+            .filter(|entry| {
+                !(ignore_common_files && should_ignore_common_container_file(&entry.path))
+            })
+            .cloned()
+            .collect();
+        let files: Vec<String> = Self::build_logical_payload_groups(
+            &listed,
+            ArchiveEntryKindFilter::default(),
+            ignore_common_files,
+        )
+        .into_iter()
+        .map(|group| group.label)
+        .collect();
+        // A nested archive or an extensionless name can still hold the ROM.
+        let may_hold_rom = |name: &String| {
+            self.is_archive_name(Path::new(name))
+                || rom_filter.classify_name(name) != KindFilterNameMatch::Rejected
+        };
+        if files.iter().any(may_hold_rom) {
+            return Ok(None);
+        }
+        match files.as_slice() {
+            [] => Ok(None),
+            [file] => {
+                Ok((!is_patch_filter_candidate_name(file)).then_some(SoleArchiveRom::Unlisted))
+            }
+            _ if self.interactive_selection_enabled => Ok(None),
+            _ => Err(RomWeaverError::no_matching_extract_entries(
+                source,
+                &rom_filter.flag_label(),
+                &format!(
+                    "; candidates: {}. Pass --select <pattern> to choose one",
+                    files.join(", ")
+                ),
+            )),
         }
     }
 

@@ -10,8 +10,8 @@
 
 use super::header_repair::SNES_EXTENSIONS;
 use super::header_repair_systems::{
-    SNES_HEADER_BYTES, nes_header_has_text_from_byte_7, snes_copier_offset,
-    snes_exhirom_header_offset, snes_header_is_plausible, snes_header_offset,
+    SNES_EXTENDED_HEADER_BYTES, SNES_HEADER_BYTES, nes_header_has_text_from_byte_7,
+    snes_copier_offset, snes_exhirom_header_offset, snes_header_is_plausible, snes_header_offset,
 };
 use super::*;
 
@@ -40,7 +40,8 @@ pub(super) struct RomHeaderSource<'a> {
     pub extension: Option<&'a str>,
     /// Index into [`GBA_SAVE_MARKERS`] of the save library found in the file, if any.
     pub gba_save_marker: Option<usize>,
-    /// The bytes where an ExHiROM image keeps its header, past `prefix`, for a file that long.
+    /// The bytes where an ExHiROM image keeps its extended header and header, past `prefix`, for a
+    /// file that long.
     pub snes_exhirom_header: Option<&'a [u8]>,
 }
 
@@ -86,7 +87,7 @@ pub struct RomHeaderField {
 pub struct RomHeaderInfo {
     /// Stable system id: `nes`, `fds`, `snes`, `game-boy`, `game-boy-color`, `gba`, `n64`, `nds`,
     /// `mega-drive`, `master-system`, `game-gear`, `atari-7800`, `atari-lynx`,
-    /// `neo-geo-pocket`, `neo-geo-pocket-color` or `virtual-boy`.
+    /// `neo-geo-pocket`, `neo-geo-pocket-color`, `pc-engine` or `virtual-boy`.
     pub system: String,
     pub system_name: String,
     /// Where the internal header starts in the file.
@@ -1093,20 +1094,27 @@ fn parse_snes(
     if removable.is_some_and(|header| header.kind == "pce-copier") {
         return None;
     }
-    let header_bytes = |offset: usize| {
+    // The extended header, then the header at `offset`.
+    let header_block = |offset: usize| {
         if offset == snes_exhirom_header_offset(source.len) {
             source.snes_exhirom_header
         } else {
-            slice(prefix, offset, SNES_HEADER_BYTES)
+            slice(
+                prefix,
+                offset.checked_sub(SNES_EXTENDED_HEADER_BYTES)?,
+                SNES_EXTENDED_HEADER_BYTES + SNES_HEADER_BYTES,
+            )
         }
     };
+    let header_bytes = |offset: usize| header_block(offset)?.get(SNES_EXTENDED_HEADER_BYTES..);
     let header_offset =
         snes_header_offset(
             copier,
             |offset| Ok(header_bytes(offset).map(<[u8]>::to_vec)),
         )
         .ok()??;
-    let header = header_bytes(header_offset)?;
+    let (extended, header) =
+        header_block(header_offset)?.split_at_checked(SNES_EXTENDED_HEADER_BYTES)?;
     let map_mode = header[0x15];
     let rom_size = header[0x17];
     // A printable run alone is weak evidence in a non-SNES file, so require an SNES extension or
@@ -1143,14 +1151,11 @@ fn parse_snes(
         0x4 => "S-DD1",
         0x5 => "S-RTC",
         0xE => "Other",
-        0xF => match header_offset
-            .checked_sub(1)
-            .and_then(|offset| byte(prefix, offset))
-        {
-            Some(0x00) => "SPC7110",
-            Some(0x01) => "ST010/ST011",
-            Some(0x02) => "ST018",
-            Some(0x10) => "CX4",
+        0xF => match extended[SNES_EXTENDED_HEADER_BYTES - 1] {
+            0x00 => "SPC7110",
+            0x01 => "ST010/ST011",
+            0x02 => "ST018",
+            0x10 => "CX4",
             _ => "Custom",
         },
         _ => "Unknown",
@@ -1182,11 +1187,7 @@ fn parse_snes(
         info.save_type = Some("Battery-backed".to_string());
     }
     info.region = snes_destination(header[0x19]).map(str::to_string);
-    if header[0x1A] == 0x33
-        && let Some(extended) = header_offset
-            .checked_sub(0x10)
-            .and_then(|offset| slice(prefix, offset, 6))
-    {
+    if header[0x1A] == 0x33 {
         info.maker = header_text(&extended[..2]);
         info.game_code = header_text(&extended[2..6]);
     } else {

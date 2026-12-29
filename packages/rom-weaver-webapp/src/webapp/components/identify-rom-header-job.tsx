@@ -42,10 +42,17 @@ const checksumText = (checksum: NonNullable<RomHeaderInfo["checksum"]>, localize
   });
 };
 
-const readErrorText = (error: unknown, localizer: Localizer) =>
-  getEngineError(error)?.code === "extract.ambiguous_entries"
-    ? localizer.message("ui.romHeader.severalRoms")
-    : getErrorMessage(error);
+const readErrorText = (error: unknown, fileName: string, localizer: Localizer) => {
+  switch (getEngineError(error)?.code) {
+    case "extract.ambiguous_entries":
+      return localizer.message("ui.romHeader.severalRoms");
+    // An archive of several files, none of them a ROM.
+    case "extract.no_matching_entries":
+      return localizer.message("ui.romHeader.noHeader", { fileName });
+    default:
+      return getErrorMessage(error);
+  }
+};
 
 /** The header's fields in reading order, each as a label and its value. Missing fields are left out. */
 const headerRows = (info: RomHeaderInfo, localizer: Localizer): { label: string; value: string }[] => {
@@ -205,7 +212,9 @@ const HeaderReport = ({ entryId, file, showName, state }: HeaderReportProps) => 
       ) : null}
       {state.status === "reading" ? <p role="status">{localizer.message("ui.romHeader.reading")}</p> : null}
       {state.status === "none" ? <p>{localizer.message("ui.romHeader.noHeader", { fileName: file.name })}</p> : null}
-      {state.status === "error" ? <Notice level="warn">{readErrorText(state.error, localizer)}</Notice> : null}
+      {state.status === "error" ? (
+        <Notice level="warn">{readErrorText(state.error, file.name, localizer)}</Notice>
+      ) : null}
       {state.status === "ready" ? (
         <>
           {headerRows(state.info, localizer).map((row) => (

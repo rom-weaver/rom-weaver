@@ -794,7 +794,7 @@ export type RomHeaderInfo = {
 /**
  * Stable system id: `nes`, `fds`, `snes`, `game-boy`, `game-boy-color`, `gba`, `n64`, `nds`,
  * `mega-drive`, `master-system`, `game-gear`, `atari-7800`, `atari-lynx`,
- * `neo-geo-pocket`, `neo-geo-pocket-color` or `virtual-boy`.
+ * `neo-geo-pocket`, `neo-geo-pocket-color`, `pc-engine` or `virtual-boy`.
  */
 system: string, system_name: string,
 /**

@@ -10,6 +10,8 @@ use super::*;
 
 /// The bytes of an SNES internal header, from the title to the vectors the repair checks for.
 pub(super) const SNES_HEADER_BYTES: usize = 0x30;
+/// The bytes before an SNES internal header that hold its extended fields.
+pub(super) const SNES_EXTENDED_HEADER_BYTES: usize = 0x10;
 
 /// Where a LoROM, a HiROM, and an ExHiROM image keep the internal header, and the low nibbles of
 /// the map mode byte that each mapping uses.
@@ -61,8 +63,8 @@ struct SnesHeaderCandidate {
 }
 
 impl SnesHeaderCandidate {
-    /// `None` unless the title is printable, or the map mode and ROM size byte fit a
-    /// title in Japanese characters.
+    /// `None` unless the title is printable, all three checks pass, or the map mode and ROM size
+    /// byte fit a title in Japanese characters.
     fn new(offset: usize, mapping_nibbles: &[u8], header: &[u8]) -> Option<Self> {
         let map_mode = header[0x15];
         let complement = u16::from_le_bytes([header[0x1C], header[0x1D]]);

@@ -28,7 +28,7 @@ impl CliApp {
         Ok(Self::detect_known_rom_header_from_prefix(path, &prefix))
     }
 
-    fn header_extension(path: &Path) -> Option<String> {
+    pub(super) fn header_extension(path: &Path) -> Option<String> {
         path.extension()
             .and_then(|value| value.to_str())
             .map(|value| format!(".{value}"))
