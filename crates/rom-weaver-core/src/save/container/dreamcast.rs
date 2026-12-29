@@ -49,6 +49,43 @@ fn is_listed(names: &[&[u8; NAME_LENGTH]], name: &[u8]) -> bool {
     names.iter().any(|known| known.as_slice() == name)
 }
 
+/// Where a VMU root block says its file allocation table and directory are.
+struct VmuRoot {
+    fat_block: usize,
+    directory_block: usize,
+    directory_blocks: usize,
+}
+
+/// The root block of a VMU image: the last block, opened by 16 `0x55` bytes.
+fn vmu_root(bytes: &[u8]) -> Option<VmuRoot> {
+    if bytes.len() != VMU_SIZE {
+        return None;
+    }
+    let root = &bytes[ROOT_BLOCK * BLOCK_SIZE..][..BLOCK_SIZE];
+    if root[..ROOT_MAGIC_LENGTH]
+        .iter()
+        .any(|byte| *byte != ROOT_MAGIC)
+    {
+        return None;
+    }
+    let fat_block = u16_at(root, 0x46)?;
+    let directory_block = u16_at(root, 0x4a)?;
+    let directory_blocks = u16_at(root, 0x4c)?;
+    if fat_block >= 0x100 || directory_block >= 0x100 || directory_blocks > directory_block + 1 {
+        return None;
+    }
+    Some(VmuRoot {
+        fat_block,
+        directory_block,
+        directory_blocks,
+    })
+}
+
+/// Whether `bytes` are a formatted VMU image, whatever games it holds.
+pub(in crate::save) fn is_vmu_image(bytes: &[u8]) -> bool {
+    vmu_root(bytes).is_some()
+}
+
 impl DreamcastFile {
     pub(super) fn parse(bytes: &[u8]) -> Option<Self> {
         let parsed = if bytes.len() == VMU_SIZE {
@@ -86,20 +123,11 @@ impl DreamcastFile {
     }
 
     fn parse_vmu(bytes: &[u8]) -> Option<Self> {
-        let root = &bytes[ROOT_BLOCK * BLOCK_SIZE..][..BLOCK_SIZE];
-        if root[..ROOT_MAGIC_LENGTH]
-            .iter()
-            .any(|byte| *byte != ROOT_MAGIC)
-        {
-            return None;
-        }
-        let fat_block = u16_at(root, 0x46)?;
-        let directory_block = u16_at(root, 0x4a)?;
-        let directory_blocks = u16_at(root, 0x4c)?;
-        if fat_block >= 0x100 || directory_block >= 0x100 || directory_blocks > directory_block + 1
-        {
-            return None;
-        }
+        let VmuRoot {
+            fat_block,
+            directory_block,
+            directory_blocks,
+        } = vmu_root(bytes)?;
         let entries: Vec<&[u8]> = (directory_block + 1 - directory_blocks..=directory_block)
             .rev()
             .flat_map(|block| {

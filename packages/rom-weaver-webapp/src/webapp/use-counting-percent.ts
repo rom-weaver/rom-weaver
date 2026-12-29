@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
 
-/** Delay between two one-point steps: fast enough that a large arrival catches up within seconds. */
+/** Milliseconds between two one-point steps of the count. */
 const COUNT_STEP_MS = 50;
 
 type Count = { install: string; percent: number | null };
 
 /**
- * `target` shown as a number that counts up one point at a time and does not fall.
- * A failed or retried download drops the bytes it had received, so the shown number holds until
- * the target passes it again. A new `install` key, or a null target, starts over at the target.
+ * Shows `target` counting up one point at a time, never down.
+ * A failed or retried download drops its bytes, so the number holds until `target` passes it.
+ * A new `install` key or a null `target` restarts the count at `target`.
  */
 const useCountingPercent = (target: number | null, install: string): number | null => {
   const [count, setCount] = useState<Count>({ install, percent: target });

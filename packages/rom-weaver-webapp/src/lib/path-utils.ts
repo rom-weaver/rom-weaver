@@ -93,6 +93,9 @@ const getFileNameParts = (fileName: FileNameValue, fallback = "input.bin"): { ex
   };
 };
 
+/** The lowercase extension, without its dot, of a file that is not a URL: `#` and `?` do not end it. */
+const getLocalFileExtension = (fileName: string): string => getFileNameParts(fileName).extension.slice(1).toLowerCase();
+
 const replaceFileNameExtension = (fileName: string, extension: FileNameValue): string => {
   const normalizedExtension = stripLeadingExtensionDot(extension || "bin");
   if (!normalizedExtension) return fileName;
@@ -141,6 +144,7 @@ export {
   getFileNameExtension,
   getFileNameParts,
   getFileNameWithoutExtension,
+  getLocalFileExtension,
   getPathBaseName,
   hasConventionalFileNameExtension,
   hasFileNameExtension,

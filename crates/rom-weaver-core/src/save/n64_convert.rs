@@ -110,14 +110,7 @@ pub(super) fn combine(
     let mut paks = [false; PAK_COUNT];
     let mut filled = Vec::new();
     for (input, part, slot) in parts {
-        let place = match part {
-            N64Part::Paks(count) => (0..=PAK_COUNT - count).find(|start| {
-                slot.is_none_or(|slot| slot == *start)
-                    && !paks[*start..start + count].contains(&true)
-            }),
-            _ => (!filled.contains(&part)).then_some(0),
-        };
-        let Some(place) = place else {
+        let Some(place) = free_place(part, slot, &paks, &filled) else {
             return Err(RomWeaverError::ValidationCode(
                 ValidationCodeError::new("save_convert_input_duplicate")
                     .with_message("two files hold the same Nintendo 64 device")
@@ -128,10 +121,28 @@ pub(super) fn combine(
             paks[place..place + count].fill(true);
         }
         filled.push(part);
-        write_part(&mut combined, part, place, input.bytes, swap);
+        let region = write_part(&mut combined, part, place, input.bytes);
+        if swap && matches!(part, N64Part::Sram | N64Part::Flash) {
+            swap_words(region);
+        }
     }
     names.dedup();
     Ok((format!("Nintendo 64 {}", names.join(", ")), combined))
+}
+
+/// The first pak slot that holds `part`, or 0 for another device. `None` when it is taken.
+fn free_place(
+    part: N64Part,
+    slot: Option<usize>,
+    paks: &[bool; PAK_COUNT],
+    filled: &[N64Part],
+) -> Option<usize> {
+    match part {
+        N64Part::Paks(count) => (0..=PAK_COUNT - count).find(|start| {
+            slot.is_none_or(|slot| slot == *start) && !paks[*start..start + count].contains(&true)
+        }),
+        _ => (!filled.contains(&part)).then_some(0),
+    }
 }
 
 /// The combined save that separate files are put into: the template, or one with every device blank.
@@ -224,7 +235,8 @@ fn classify(input: &SaveConvertInput<'_>) -> Result<N64Part> {
     })
 }
 
-fn write_part(combined: &mut [u8], part: N64Part, pak: usize, bytes: &[u8], swap: bool) {
+/// Puts one file's bytes in its device's region and returns that region.
+fn write_part<'a>(combined: &'a mut [u8], part: N64Part, pak: usize, bytes: &[u8]) -> &'a mut [u8] {
     let (offset, region) = match part {
         N64Part::Eeprom => (0, EEPROM_REGION),
         N64Part::Sram => (SRAM_OFFSET, SRAM_SIZE),
@@ -234,12 +246,10 @@ fn write_part(combined: &mut [u8], part: N64Part, pak: usize, bytes: &[u8], swap
     let region = &mut combined[offset..offset + region];
     region.fill(BLANK);
     region[..bytes.len()].copy_from_slice(bytes);
-    if swap && matches!(part, N64Part::Sram | N64Part::Flash) {
-        swap_words(region);
-    }
+    region
 }
 
-/// One file per device that differs from a blank one, so [`combine`] rebuilds the same bytes.
+/// One file per non-blank device, so [`combine`] rebuilds the same bytes.
 pub(super) fn split(combined: &[u8], split_paks: bool) -> Result<Vec<N64File>> {
     let mut files = Vec::new();
     let mut push = |suffix: String, bytes: &[u8], blank: &[u8]| {

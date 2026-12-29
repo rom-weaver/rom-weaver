@@ -1,5 +1,5 @@
 import type { MessageId } from "../presentation/localization/catalog.ts";
-import { getFileNameExtension, getFileNameParts } from "../lib/path-utils.ts";
+import { getFileNameParts, getLocalFileExtension } from "../lib/path-utils.ts";
 import type { SaveConvertCommand, SaveLayout, SaveSystem } from "../wasm/generated/rom-weaver-rust-types.d.ts";
 import { ROM_WEAVER_SAVE_FILE_EXTENSIONS } from "../wasm/generated/rom-weaver-format-metadata.ts";
 import { canonicalPlatform, N64_COMBINED_SAVE_BYTES } from "./components/save-platform.ts";
@@ -161,13 +161,13 @@ const MEMORY_CARD_EXTENSIONS = ["gme", "mcs", "mem", "ps1", "psv", "psx", "vgs",
 const getSaveLayout = (id: string): SaveLayoutOption =>
   SAVE_LAYOUTS.find((layout) => layout.id === id) ?? (SAVE_LAYOUTS[0] as SaveLayoutOption);
 
-const isN64Part = (file: File) => N64_EXTENSIONS.includes(getFileNameExtension(file.name));
+const isN64Part = (file: File) => N64_EXTENSIONS.includes(getLocalFileExtension(file.name));
 
 /** The likeliest target: split a combined N64 save, join its parts, put a PlayStation 2 export on a card, split a
  * PlayStation 2 card, or unwrap anything else. */
 const suggestSaveLayout = (files: readonly File[]): SaveLayout => {
   if (files.length > 1 || files.some(isN64Part)) return "n64-srm";
-  const extension = getFileNameExtension(files[0]?.name ?? "");
+  const extension = getLocalFileExtension(files[0]?.name ?? "");
   if (PS2_EXTENSIONS.includes(extension)) return "ps2";
   if (extension === "ps2") return "psu";
   if (["gcp", "gcs", "raw"].includes(extension)) return "gci";
@@ -176,7 +176,7 @@ const suggestSaveLayout = (files: readonly File[]): SaveLayout => {
 
 /** A raw save keeps its own extension. One taken out of a wrapper gets its system's usual one. */
 const rawExtension = (fileName: string): string => {
-  const extension = getFileNameExtension(fileName);
+  const extension = getLocalFileExtension(fileName);
   if (ROM_WEAVER_SAVE_FILE_EXTENSIONS.raw.some((raw) => raw === extension)) return extension;
   if (extension === "n64") return "mpk";
   if (extension === "gcs") return "gci";
@@ -185,7 +185,7 @@ const rawExtension = (fileName: string): string => {
 
 /** The converter names a raw save by what it found in the file, which the source's own name may not say. */
 const convertedExtension = (file: File, format: SaveLayout, extension: string): string =>
-  format === "raw" ? getFileNameExtension(file.name) || extension : extension;
+  format === "raw" ? getLocalFileExtension(file.name) || extension : extension;
 
 /** The extension the output name shows before a run. A card with several saves becomes a ZIP instead. */
 const layoutExtension = (layout: SaveLayoutOption, fileName: string, system: SaveSystem | null): string =>

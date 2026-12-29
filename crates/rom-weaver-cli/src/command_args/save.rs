@@ -238,7 +238,7 @@ pub struct SaveConvertCommand {
         arg(
             value_name = "SAVE",
             required = true,
-            help = "Save file to convert. For a Nintendo 64 format, list every separate save of the game"
+            help = "Save file to convert. For a Nintendo 64 format, list every separate save of the game. A Controller Pak named -1.mpk to -4.mpk goes to that port, others fill the free ports in order, and two files for one port are refused"
         )
     )]
     pub input: Vec<PathBuf>,

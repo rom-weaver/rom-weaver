@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { readConvertMode } from "../../src/webapp/convert-mode.ts";
 import {
   convertedExtension,
   editedSaveLayouts,
@@ -51,6 +52,16 @@ describe("save layouts", () => {
     // A MaxDrive `.sav` holds a GameCube save.
     expect(convertedExtension(new File([], "melee.gci"), raw.id, "sav")).toBe("gci");
     expect(convertedExtension(new File([], "game.dsv"), dsv.id, "dsv")).toBe("dsv");
+  });
+
+  it("reads the extension of a save name that holds # or ?", () => {
+    const raw = getSaveLayout("raw");
+    for (const name of ["Mario #2.srm", "Why?.srm", "v1.2#3.SRM"]) {
+      expect(layoutExtension(raw, name, null)).toBe("srm");
+      expect(convertedExtension(new File([], name), raw.id, "sav")).toBe("srm");
+    }
+    expect(suggestSaveLayout([new File([], "Mario #2.eep")])).toBe("n64-srm");
+    expect(readConvertMode([new File([], "Mario #2.srm")])).toBe("saves");
   });
 
   it("sends only what the layout and its system take", () => {

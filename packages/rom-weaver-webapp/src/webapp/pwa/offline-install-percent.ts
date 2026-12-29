@@ -5,7 +5,7 @@ type OfflineInstallCounts = {
   cachedBytes: number;
   cachedFiles?: number;
   fileTail?: OfflineInstallTail;
-  /** Files' worth of downloads not yet in `cachedFiles`, such as 0.5 for one file half downloaded. */
+  /** Files' worth of downloads not yet in `cachedFiles`, such as 0.5 for a half-downloaded file. */
   partialFiles?: number;
   totalBytes: number;
   totalFiles?: number;
@@ -29,8 +29,8 @@ const FILE_PACED_TAIL_START = 0.9;
 /**
  * Whole percent of an incomplete install, capped at 99; null when no total is known.
  * Paced by `installFraction` until `fileTail` is set.
- * Then paced by files cached since the tail began, plus `partialFiles` so one large download still moves it,
- * never ahead of `installFraction`.
+ * Then paced by files cached since the tail began, never ahead of `installFraction`.
+ * `partialFiles` counts too, so one large download still moves it.
  * Entry counts are the fallback without a byte total.
  */
 const offlineInstallPercent = (counts: OfflineInstallCounts) => {

@@ -119,7 +119,7 @@ pub(super) fn checksum_command_algorithm_parser() -> clap::builder::PossibleValu
     )
 }
 
-/// Accepts the ids of [`SaveLayout`] and lists them, each with its name, in help and completions.
+/// Accepts the ids of [`SaveLayout`]. Help and completions list each id with its name.
 pub(super) fn save_layout_parser() -> impl clap::builder::TypedValueParser<Value = SaveLayout> {
     use clap::builder::{PossibleValue, PossibleValuesParser, TypedValueParser as _};
     PossibleValuesParser::new(
