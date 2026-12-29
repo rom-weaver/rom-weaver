@@ -10,7 +10,7 @@ use sha1::{Digest, Sha1};
 use tracing::{debug, trace};
 use zerocopy::{FromZeros, IntoBytes};
 
-use crate::chd::{CHD_SIGNATURE, ChdContainerHandler};
+use crate::chd::{CHD_SIGNATURE, ChdContainerHandler, hex_sha1};
 use crate::nod::disc::{BI2_SIZE, BOOT_SIZE, DiscHeader, MINI_DVD_SIZE, SECTOR_SIZE, fst::Fst};
 use crate::nod::io::block::{self, Block, BlockReader};
 use crate::nod::read::DiscStream;
@@ -227,11 +227,7 @@ fn gamecube_disc_id(disc: &mut GameCubeDisc) -> io::Result<String> {
     for (offset, len) in pieces {
         digest.update(disc.read(offset, len)?);
     }
-    Ok(digest
-        .finalize()
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect())
+    Ok(hex_sha1(digest.finalize().into()))
 }
 
 /// Evenly spaced `(offset, length)` pieces of the file data that `fst` lists, in disc order.

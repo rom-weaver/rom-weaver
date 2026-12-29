@@ -7,6 +7,7 @@
 //! The ID covers whole hunks of the first data track, up to the end of its ISO 9660 volume. That
 //! part is the same in a track file, a merged BIN, a CHD, and a disc extracted from a PBP.
 
+use crc::{CRC_16_IBM_3740, Crc, Table};
 use sha1::{Digest, Sha1};
 
 use crate::engine::hex_encode;
@@ -59,62 +60,8 @@ pub fn disc_id_from_hunk_crcs(crcs: impl IntoIterator<Item = u16>) -> String {
     hex_encode(&digest.finalize())
 }
 
-/// CRC-16/IBM-3740, the hunk checksum of a CHD, read 16 bytes at a time.
-struct HunkCrc;
-
-const CRC_SLICES: usize = 16;
-
-const fn crc_tables() -> [[u16; 256]; CRC_SLICES] {
-    let mut tables = [[0_u16; 256]; CRC_SLICES];
-    let mut value = 0;
-    while value < 256 {
-        let mut crc = (value as u16) << 8;
-        let mut bit = 0;
-        while bit < 8 {
-            crc = if crc & 0x8000 == 0 {
-                crc << 1
-            } else {
-                (crc << 1) ^ 0x1021
-            };
-            bit += 1;
-        }
-        tables[0][value] = crc;
-        value += 1;
-    }
-    let mut slice = 1;
-    while slice < CRC_SLICES {
-        let mut value = 0;
-        while value < 256 {
-            let previous = tables[slice - 1][value];
-            tables[slice][value] = (previous << 8) ^ tables[0][(previous >> 8) as usize];
-            value += 1;
-        }
-        slice += 1;
-    }
-    tables
-}
-
-static CRC_TABLES: [[u16; 256]; CRC_SLICES] = crc_tables();
-
-impl HunkCrc {
-    const INIT: u16 = 0xffff;
-
-    fn update(mut crc: u16, bytes: &[u8]) -> u16 {
-        let (chunks, tail) = bytes.as_chunks::<CRC_SLICES>();
-        for chunk in chunks {
-            let mut next = CRC_TABLES[CRC_SLICES - 1][usize::from(chunk[0] ^ (crc >> 8) as u8)]
-                ^ CRC_TABLES[CRC_SLICES - 2][usize::from(chunk[1] ^ crc as u8)];
-            for (index, byte) in chunk.iter().enumerate().skip(2) {
-                next ^= CRC_TABLES[CRC_SLICES - 1 - index][usize::from(*byte)];
-            }
-            crc = next;
-        }
-        for byte in tail {
-            crc = (crc << 8) ^ CRC_TABLES[0][usize::from((crc >> 8) as u8 ^ byte)];
-        }
-        crc
-    }
-}
+/// The hunk checksum of a CHD, read 16 bytes at a time.
+static HUNK_CRC: Crc<u16, Table<16>> = Crc::<u16, Table<16>>::new(&CRC_16_IBM_3740);
 
 /// Folds a raw CD image into its disc ID, one chunk at a time.
 #[derive(Clone, Debug)]
@@ -141,7 +88,7 @@ impl DiscIdHasher {
             partial: Vec::new(),
             sectors: 0,
             volume_sectors: None,
-            hunk_crc: HunkCrc::INIT,
+            hunk_crc: HUNK_CRC.algorithm.init,
             crcs: Vec::new(),
             done: false,
         }
@@ -187,12 +134,14 @@ impl DiscIdHasher {
         if self.sectors == DISC_ID_VOLUME_SECTOR {
             self.volume_sectors = raw_volume_sectors(sector);
         }
-        self.hunk_crc = HunkCrc::update(self.hunk_crc, sector);
-        self.hunk_crc = HunkCrc::update(self.hunk_crc, &[0; SUBCODE_BYTES]);
+        let mut digest = HUNK_CRC.digest_with_initial(self.hunk_crc);
+        digest.update(sector);
+        digest.update(&[0; SUBCODE_BYTES]);
+        self.hunk_crc = digest.finalize();
         self.sectors += 1;
         if self.sectors.is_multiple_of(DISC_ID_HUNK_SECTORS) {
             self.crcs.push(self.hunk_crc);
-            self.hunk_crc = HunkCrc::INIT;
+            self.hunk_crc = HUNK_CRC.algorithm.init;
         }
         self.done = self
             .volume_sectors

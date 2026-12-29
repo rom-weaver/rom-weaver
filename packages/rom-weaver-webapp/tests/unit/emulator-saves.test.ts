@@ -54,6 +54,9 @@ type FakeTransaction = {
   abort: () => void;
   aborted: boolean;
   pendingRequests: number;
+  /** Set on a serialized transaction: its requests wait for `ready`, and completing calls `settle`. */
+  ready?: Promise<void>;
+  settle?: () => void;
   error: Error | null;
   onabort: (() => void) | null;
   oncomplete: (() => void) | null;
@@ -132,12 +135,17 @@ class FakeObjectStore {
       result: undefined,
     };
     this.transaction.pendingRequests += 1;
-    queueMicrotask(() => {
+    const run = () => {
       request.result = result();
       request.onsuccess?.();
       this.transaction.pendingRequests -= 1;
-      if (!this.transaction.aborted && this.transaction.pendingRequests === 0) this.transaction.oncomplete?.();
-    });
+      if (!this.transaction.aborted && this.transaction.pendingRequests === 0) {
+        this.transaction.oncomplete?.();
+        this.transaction.settle?.();
+      }
+    };
+    if (this.transaction.ready) void this.transaction.ready.then(run);
+    else queueMicrotask(run);
     return request;
   }
 }
@@ -190,6 +198,21 @@ class FakeDatabase {
 
   close() {
     // The fake database has no resources to release.
+  }
+}
+
+/** Runs `readwrite` transactions one at a time in the order they were opened, as IndexedDB does for one store. */
+class SerialFakeDatabase extends FakeDatabase {
+  private lastWrite = Promise.resolve();
+
+  override transaction(name: string | string[] = "games", mode: IDBTransactionMode = "readonly") {
+    const transaction = super.transaction(name, mode);
+    if (mode !== "readwrite") return transaction;
+    transaction.ready = this.lastWrite;
+    this.lastWrite = new Promise((resolve) => {
+      transaction.settle = resolve;
+    });
+    return transaction;
   }
 }
 
@@ -1045,6 +1068,18 @@ describe("saves that the formats of a disc share", () => {
     const database = seed(saveOf(own, [1, 2]));
     await expect(adoptEmulatorSave(shared, [own])).resolves.toBe(shared);
     expect(database.stored(shared)).toEqual({ ...saveOf(shared, [1, 2]) });
+    expect(database.stored(own)).toBeUndefined();
+  });
+
+  it("gives two loads of one disc at once the ID that the save moved to", async () => {
+    const database = new SerialFakeDatabase();
+    database.seed(own, saveOf(own, [1, 2]));
+    vi.stubGlobal("indexedDB", createFakeIndexedDb(database, { upgrade: false }));
+    await expect(Promise.all([adoptEmulatorSave(shared, [own]), adoptEmulatorSave(shared, [own])])).resolves.toEqual([
+      shared,
+      shared,
+    ]);
+    expect(database.stored(shared)).toEqual(saveOf(shared, [1, 2]));
     expect(database.stored(own)).toBeUndefined();
   });
 

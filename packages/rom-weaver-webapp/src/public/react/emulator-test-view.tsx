@@ -278,7 +278,8 @@ const readHeldSaveIds = async (
 ): Promise<string[]> => {
   const checksum = loaded.checksum.toLowerCase();
   const namesOther = held.some(({ romSha1 }) => romSha1 && romSha1.toLowerCase() !== checksum);
-  return [checksum, ...((namesOther && (await loaded.saveIds?.())) || [])];
+  const ownIds = namesOther ? await loaded.saveIds?.() : undefined;
+  return [checksum, ...(ownIds ?? [])];
 };
 
 /** Clears the held save that went into the game, unless `heldDrop` has already replaced it in the same slot. */

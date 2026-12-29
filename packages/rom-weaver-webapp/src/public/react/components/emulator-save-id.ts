@@ -1,3 +1,4 @@
+import { getErrorMessage } from "../../../lib/errors.ts";
 import { createLogger } from "../../../lib/logging.ts";
 import { adoptEmulatorSave, listEmulatorSaveSha1s } from "../../../storage/browser/emulator-saves.ts";
 import { hashString } from "./emulator-document.ts";
@@ -13,8 +14,6 @@ const listSettings = () =>
     return match ? [{ core: match[1], extension: match[3] ?? "", id: match[2], key }] : [];
   });
 
-const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
-
 const copySettings = (previousIds: readonly string[], sharedId: string) => {
   for (const { core, extension, id, key } of listSettings()) {
     if (!(id && previousIds.includes(id))) continue;
@@ -28,7 +27,7 @@ const hasSettingsOfOtherGames = (sharedId: string): boolean => {
   try {
     return listSettings().some(({ id }) => id !== sharedId);
   } catch (error) {
-    logger.debug("EmulatorJS settings cannot be read", { message: errorMessage(error) });
+    logger.debug("EmulatorJS settings cannot be read", { message: getErrorMessage(error) });
     return false;
   }
 };
@@ -58,13 +57,13 @@ const resolveEmulatorSaveId = async (
     saveId = saved[0] ?? sharedId;
     saveId = await adoptEmulatorSave(sharedId, saved);
   } catch (error) {
-    logger.warn("could not look up an earlier save of this disc", { message: errorMessage(error), sharedId });
+    logger.warn("could not look up an earlier save of this disc", { message: getErrorMessage(error), sharedId });
   }
   if (saveId !== sharedId) return saveId;
   try {
     copySettings(ownIds, sharedId);
   } catch (error) {
-    logger.warn("could not copy the EmulatorJS settings", { message: errorMessage(error), sharedId });
+    logger.warn("could not copy the EmulatorJS settings", { message: getErrorMessage(error), sharedId });
   }
   return sharedId;
 };

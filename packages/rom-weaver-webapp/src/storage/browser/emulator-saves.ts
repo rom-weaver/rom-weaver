@@ -829,26 +829,33 @@ const adoptEmulatorSave = async (sharedId: string, ownIds: readonly string[]): P
   // Also brings an even older `.chd` record to this ID.
   if (!(await readEmulatorSave(ownId))) return sharedId;
   let moved = false;
+  let saveId = ownId;
   await runTransaction("readwrite", (store) => {
-    const shared = store.getKey(sharedId);
-    shared.onsuccess = () => {
-      if (shared.result !== undefined) return;
-      const own = store.get(ownId);
-      own.onsuccess = () => {
-        const record = normalizeRecord(own.result);
-        if (!record) return;
+    const own = store.get(ownId);
+    own.onsuccess = () => {
+      const record = normalizeRecord(own.result);
+      // Another load of this disc can move the save between the read above and this transaction.
+      if (!record) {
+        saveId = sharedId;
+        return;
+      }
+      const shared = store.getKey(sharedId);
+      shared.onsuccess = () => {
+        if (shared.result !== undefined) return;
         store.put(copyRecord({ ...record, gameId: sharedId, gameName: sharedId }), sharedId);
         store.delete(ownId);
         moved = true;
+        saveId = sharedId;
       };
     };
   });
   if (moved) notifySaveSync({ fromGameId: ownId, kind: "adopted", toGameId: sharedId });
-  logger.debug(moved ? "moved an emulator save to its shared ID" : "kept a separate emulator save", {
+  logger.debug(moved ? "moved an emulator save to its shared ID" : "did not move an emulator save", {
     ownId,
+    saveId,
     sharedId,
   });
-  return moved ? sharedId : ownId;
+  return saveId;
 };
 
 /** The keys of the games that this page loaded, by save ID. A save stored for one of them gets its key. */

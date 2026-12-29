@@ -16,6 +16,7 @@ version.workspace = true
 [dependencies]
 adler2.workspace = true
 blake3 = { workspace = true, features = ["rayon"] }
+crc.workspace = true
 crc16.workspace = true
 crc32c.workspace = true
 crc32fast.workspace = true
