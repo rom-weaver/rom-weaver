@@ -294,16 +294,31 @@ test("the recorded browser-test durations are positive seconds", () => {
   }
 });
 
-test("planFileOrder: the smallest file warms up alone and every other file is pooled", () => {
+test("planFileOrder: the quickest recorded file warms up alone and every other file is pooled", () => {
   const files = discoverTestFiles([]);
   const { warmupFile, pooledFiles } = planFileOrder(files);
-  const smallest = Math.min(...files.map((file) => fs.statSync(file).size));
-  assert.equal(fs.statSync(warmupFile).size, smallest);
+  const quickest = Math.min(...files.flatMap((file) => durations[path.basename(file)] ?? []));
+  assert.equal(durations[path.basename(warmupFile)], quickest);
   assert.equal(pooledFiles.length, files.length - 1);
   assert.deepEqual(
     [warmupFile, ...pooledFiles].sort((left, right) => left.localeCompare(right)),
     files.slice().sort((left, right) => left.localeCompare(right)),
   );
+});
+
+test("planFileOrder: a small file that is slow or unrecorded does not warm up", () => {
+  const sizes = { "slow-tiny.js": 10, "new-tiny.js": 5, "quick-large.js": 5000, "mid.js": 100 };
+  const recorded = { "slow-tiny.js": 40, "quick-large.js": 2, "mid.js": 9 };
+  const sizeOf = (file) => sizes[path.basename(file)];
+  const files = Object.keys(sizes).map((name) => `/t/${name}`);
+  assert.equal(planFileOrder(files, recorded, sizeOf).warmupFile, "/t/quick-large.js");
+});
+
+test("planFileOrder: with nothing recorded, the smallest file warms up", () => {
+  const sizes = { "/t/large.js": 300, "/t/small.js": 10, "/t/mid.js": 100 };
+  const { warmupFile, pooledFiles } = planFileOrder(Object.keys(sizes), {}, (file) => sizes[file]);
+  assert.equal(warmupFile, "/t/small.js");
+  assert.deepEqual(pooledFiles, ["/t/large.js", "/t/mid.js"]);
 });
 
 test("narrowedRetryArgs: reruns only the failed tests, matching the full name Vitest prints", () => {
