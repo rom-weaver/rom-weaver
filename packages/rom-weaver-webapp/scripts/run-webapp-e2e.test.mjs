@@ -392,6 +392,7 @@ describe("sha256", () => {
   it("is deterministic for the same input", () => {
     const bytes = Uint8Array.from([1, 2, 3, 4]);
     assert.equal(sha256(bytes), sha256(bytes));
+    assert.equal(sha256(bytes), "9f64a747e1b97f131fabb6b447296c9b6f0201e79fb3c5356e6c77e89b6a806a");
   });
 });
 

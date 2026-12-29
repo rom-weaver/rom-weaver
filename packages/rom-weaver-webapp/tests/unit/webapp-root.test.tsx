@@ -13,6 +13,8 @@ import { act, cleanup, fireEvent, render, waitFor, within } from "@testing-libra
 import { renderToString } from "react-dom/server";
 import { DOC_PAGE_LOADERS } from "virtual:rom-weaver-docs";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { configureLogger } from "../../src/lib/logging.ts";
+import type { LogRecord } from "../../src/types/logging.ts";
 import { preloadCatalog } from "../../src/presentation/localization/index.ts";
 import { useStagedFiles } from "../../src/public/react/staged-files.ts";
 import { createEmptyVitePageUpdateState, getPageUpdateState } from "../../src/webapp/page-update-state.ts";
@@ -55,6 +57,18 @@ vi.mock("../../src/webapp/pwa/offline-warmup-client.ts", async (importOriginal) 
     ...actual,
     queryOfflineReadyState: mocks.queryOfflineReadyState,
     scheduleOfflineWarmup: mocks.scheduleOfflineWarmup,
+  };
+});
+
+// Records each ROM runtime preload a view schedules, and still schedules it.
+const runtimePreload = vi.hoisted(() => ({ scheduled: vi.fn() }));
+vi.mock("../../src/webapp/browser-runtime-preload.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../src/webapp/browser-runtime-preload.ts")>();
+  return {
+    scheduleBrowserRuntimePreload: (preload: () => void) => {
+      runtimePreload.scheduled();
+      return actual.scheduleBrowserRuntimePreload(preload);
+    },
   };
 });
 
@@ -1525,9 +1539,11 @@ describe("idle preloading", () => {
   it("warms the dialogs without the ROM runtime on a guide page", async () => {
     const idle = vi.fn();
     vi.stubGlobal("requestIdleCallback", idle);
+    runtimePreload.scheduled.mockClear();
 
     await renderRoot({ currentView: "docs" });
 
+    expect(runtimePreload.scheduled).not.toHaveBeenCalled();
     expect(idle).toHaveBeenCalledTimes(1);
     expect(idle.mock.calls[0]?.[1]).toEqual({ timeout: 2000 });
     const scheduled = idle.mock.calls[0]?.[0];
@@ -1536,6 +1552,10 @@ describe("idle preloading", () => {
       (scheduled as () => void)();
     });
     vi.unstubAllGlobals();
+
+    cleanup();
+    await renderRoot({ currentView: "patcher" });
+    expect(runtimePreload.scheduled).toHaveBeenCalled();
   });
 
   it("falls back to a timeout when the browser has no idle callback", async () => {
@@ -1553,8 +1573,14 @@ describe("host ingest", () => {
   it("logs a path it cannot resolve instead of throwing", async () => {
     const { ingest } = await import("../../src/webapp/host-ingest.ts");
     await renderRoot();
+    const records: LogRecord[] = [];
+    configureLogger({ sink: (record) => records.push(record) });
+    onTestFinished(() => configureLogger({ sink: null }));
 
     expect(() => ingest(["/work/rom-weaver-imports/missing.sfc"])).not.toThrow();
+    await waitFor(() =>
+      expect(records).toContainEqual(expect.objectContaining({ level: "error", message: "host OPFS ingest failed" })),
+    );
   });
 });
 

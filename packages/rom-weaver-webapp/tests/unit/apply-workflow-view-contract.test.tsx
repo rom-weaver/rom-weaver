@@ -296,8 +296,16 @@ describe("checksum mismatch recovery", () => {
   });
 
   it("does not offer a mismatch override or recovery when checks pass", () => {
-    const { container } = renderView({ ui: createEmptyPatcherUiState() });
+    const ui = createEmptyPatcherUiState();
+    ui.romInputs = [romRow("game.bin")];
+    const { container } = renderView({
+      patches: [{ ...patchItem("fix.bps"), sourceChecksumState: "valid" }],
+      ui,
+    });
+    expect(container.querySelector("#rom-weaver-list-patch-stack .file")).toBeTruthy();
     expect(container.querySelector("a[href='/docs/fix-checksum-errors']")).toBeNull();
+    expect(container.querySelector("#rom-weaver-checkbox-checksum-override")).toBeNull();
+    expect(container.querySelector("#rom-weaver-button-patch-anyway")).toBeNull();
   });
 });
 
@@ -1772,6 +1780,7 @@ describe("apply workflow view - output options notice", () => {
     const { container } = renderView({ ui: { ...createEmptyPatcherUiState(), romInputs: [romRow("game.nes")] } });
     expect(container.querySelector(".outopts .optsnote")).toBeNull();
     expect(container.querySelector(".outopts .optsgrid")).toBeTruthy();
+    expect(container.querySelector(".outopts .optsgrid")?.previousElementSibling).toBeNull();
   });
 });
 

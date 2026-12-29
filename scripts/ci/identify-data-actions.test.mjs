@@ -170,7 +170,7 @@ test("identify producer runs for every selected consumer and skips fork document
   assert.ok(condition, "identify producer has no condition");
   const selected = ({
     eventName,
-    rust = "false",
+    rustLint = "false",
     webapp = "false",
     docker = "[]",
     deploy = "",
@@ -188,7 +188,7 @@ test("identify producer runs for every selected consumer and skips fork document
         },
       },
       steps: {
-        classify: { outputs: { rust, webapp } },
+        classify: { outputs: { rust_lint: rustLint, webapp } },
         "docker-matrix": { outputs: { matrix: docker } },
         plan: { outputs: { targets: deploy } },
       },
@@ -210,4 +210,9 @@ test("identify producer runs for every selected consumer and skips fork document
     false,
     "fork documentation runs do not build data",
   );
+  // Each consumer selects the producer on its own.
+  assert.equal(selected({ eventName: "push" }), false, "a push with no consumer builds nothing");
+  assert.equal(selected({ eventName: "push", rustLint: "true" }), true, "Rust jobs need data");
+  assert.equal(selected({ eventName: "push", docker: '[{"arch":"amd64"}]' }), true, "Docker builds need data");
+  assert.equal(selected({ eventName: "push", deploy: '[{"channel":"prod"}]' }), true, "deploys need data");
 });

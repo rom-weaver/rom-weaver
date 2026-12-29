@@ -141,10 +141,14 @@ describe("DocsPage", () => {
     expect(document.querySelector('link[rel="canonical"]')?.getAttribute("href")).toBe("https://rom-weaver.com/docs");
   });
 
-  it("does not render the guided sample CTA", () => {
+  it("does not render the guided sample CTA", async () => {
     render(<DocsPage active slug="docs" />);
+    await vi.waitFor(() => expect(document.querySelector(".docs-article h1")).toBeTruthy());
 
     expect(document.querySelector(".docs-cta")).toBeNull();
+    // The removed call to action was a "Try rom-weaver" block of guided-run buttons.
+    expect(screen.queryByRole("heading", { name: "Try rom-weaver" })).toBeNull();
+    expect(document.querySelector('a.btn[href*="guide="]')).toBeNull();
     expect(screen.queryByRole("link", { name: "Guided Apply" })).toBeNull();
   });
 

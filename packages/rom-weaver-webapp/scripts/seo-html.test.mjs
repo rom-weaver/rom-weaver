@@ -248,7 +248,9 @@ test("public workflow descriptions advertise standard cheat capabilities", () =>
 
 test("sitemap lastmod values are ISO dates or absent, and never on a Markdown URL", () => {
   const sitemap = createSitemapSource();
-  for (const [, location, lastmod] of sitemap.matchAll(/<loc>(.*?)<\/loc>(?:<lastmod>(.*?)<\/lastmod>)?/g)) {
+  const entries = [...sitemap.matchAll(/<loc>(.*?)<\/loc>(?:<lastmod>(.*?)<\/lastmod>)?/g)];
+  assert.ok(entries.length > 0, "the sitemap lists pages");
+  for (const [, location, lastmod] of entries) {
     assert.ok(!location.endsWith(".md"), location);
     if (lastmod) assert.match(lastmod, /^\d{4}-\d{2}-\d{2}(?:T[\d:.]+Z)?$/, location);
   }
