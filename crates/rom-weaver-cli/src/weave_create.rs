@@ -331,6 +331,7 @@ impl CliApp {
         &self,
         args: &WeaveCreateCommand,
         context: &OperationContext,
+        warnings: &mut Vec<String>,
     ) -> Result<Vec<WeaveCheatEntry>> {
         let mut cheats = args.cheats.clone();
         let selection = &args.cheat_selection;
@@ -349,6 +350,22 @@ impl CliApp {
                 entry.record.description
             )));
         }
+        let writes = resolved
+            .selected
+            .iter()
+            .filter_map(|entry| match &entry.resolution {
+                CheatResolution::RomBakeable { writes } => {
+                    Some((entry.record.id.clone(), entry.record.system, writes.clone()))
+                }
+                CheatResolution::Unsupported { .. } => None,
+            })
+            .collect::<Vec<_>>();
+        if !crate::cheats::detect_write_conflicts(&writes).is_empty() {
+            warnings.push(crate::patch_apply::unrecorded_weave_warning(
+                &args.output,
+                &["--allow-cheat-conflicts"],
+            ));
+        }
         cheats.extend(resolved.weave_cheat_entries(&selection.cheats));
         trace!(
             cheats = cheats.len(),
@@ -362,6 +379,7 @@ impl CliApp {
         &self,
         args: &WeaveCreateCommand,
         _context: &OperationContext,
+        _warnings: &mut Vec<String>,
     ) -> Result<Vec<WeaveCheatEntry>> {
         Ok(args.cheats.clone())
     }
@@ -419,14 +437,14 @@ impl CliApp {
         context: &OperationContext,
     ) -> Result<WeaveCreateResult> {
         let patch_basis = args.default_patch_basis.unwrap_or(PatchBasisMode::Auto);
-        let cheats = self.weave_create_cheat_entries(args, context)?;
+        let mut warnings = Vec::new();
+        let cheats = self.weave_create_cheat_entries(args, context, &mut warnings)?;
         if specs.is_empty() && cheats.is_empty() {
             return Err(RomWeaverError::usage(
                 "weave create requires at least one --patch or --cheat",
             ));
         }
         let algorithms = weave_create_algorithms(args)?;
-        let mut warnings = Vec::new();
         let mut rom = self.weave_create_rom_entry(args, &algorithms, context, &mut warnings)?;
 
         let output_checks = weave_entry_checks(&args.output_check, "--expect-out")?;

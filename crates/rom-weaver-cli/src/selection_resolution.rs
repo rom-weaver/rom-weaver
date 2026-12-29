@@ -38,7 +38,7 @@ pub(super) struct ExtractSelectionRequest<'a> {
 
 /// One selectable unit in a fallback prompt: a single entry, or a loose multi-track disc
 /// (its sheet + tracks) collapsed under one display label that expands to every member.
-struct DiscSelectionGroup {
+pub(super) struct DiscSelectionGroup {
     label: String,
     key: String,
     members: Vec<String>,
@@ -531,7 +531,7 @@ impl CliApp {
     /// also retain their parts and key. Detect sheets from the FULL entry list (a sheet that the kind
     /// filter drops from the payload must still anchor its disc) and keep listing order so prompts
     /// match the listing.
-    fn build_logical_payload_groups(
+    pub(super) fn build_logical_payload_groups(
         entries: &[ContainerListEntry],
         kind_filter: ArchiveEntryKindFilter,
         ignore_common_files: bool,

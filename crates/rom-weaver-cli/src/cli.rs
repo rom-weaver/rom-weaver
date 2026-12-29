@@ -1735,7 +1735,10 @@ fn run_apply_tui(
         return ExitCode::from(apply_outcome.exit_code);
     }
     match rom_checks.get() {
-        Some(Ok(checks)) => weave_command.assume_in = checks.clone(),
+        Some(Ok(rom)) => {
+            weave_command.assume_in = rom.checks.clone();
+            weave_command.rom_member = rom.member.clone();
+        }
         Some(Err(message)) => {
             crate::render::write_stderr(format_args!(
                 "patch apply succeeded, but TUI recipe creation failed; the patched output was kept: {}\n",
@@ -1743,7 +1746,7 @@ fn run_apply_tui(
             ));
             return ExitCode::from(1);
         }
-        // A `.dcp` apply does not report these.
+        // A successful apply always fills this; a `.dcp` apply fills it with no checks.
         None => {}
     }
     let create_outcome = run_command_outcome(

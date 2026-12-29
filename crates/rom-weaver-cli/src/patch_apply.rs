@@ -370,12 +370,21 @@ struct EmitWeaveInputs {
 /// them with.
 #[derive(Default)]
 struct EmitWeaveChecks {
-    /// `algo=hex` and `size=N` tokens of the ROM inside an archive or disc input. Empty
-    /// for a plain ROM, whose own file is hashed when the weave is written.
-    rom: Vec<String>,
+    /// The ROM inside an archive or disc input. A plain ROM has no checks here, since its
+    /// own file is hashed when the weave is written.
+    rom: RecipeRom,
     /// `algo=hex` tokens of the patched ROM before compression. Empty for a disc, which
     /// has no single result file to check.
     output: Vec<String>,
+}
+
+/// The warning for options a replay of the weave at `path` needs but the weave cannot hold.
+pub(crate) fn unrecorded_weave_warning(path: &Path, options: &[&str]) -> String {
+    format!(
+        "the weave `{}` does not record {}; anyone who applies it must pass the same option(s) to get this result",
+        path.display(),
+        options.join(", ")
+    )
 }
 
 impl CliApp {
@@ -779,11 +788,7 @@ impl CliApp {
                 if !unrecorded.is_empty() {
                     Self::append_report_warnings(
                         &mut report,
-                        [format!(
-                            "the weave `{}` does not record {}; anyone who applies it must pass the same option(s) to get this result",
-                            emit_path.display(),
-                            unrecorded.join(", ")
-                        )],
+                        [unrecorded_weave_warning(&emit_path, &unrecorded)],
                     );
                 }
                 let mut paths = Self::emitted_file_detail_paths(report.details.as_ref());
@@ -918,7 +923,8 @@ impl CliApp {
             output: emit_path.to_path_buf(),
             output_name,
             output_header: inputs.output_header,
-            assume_in: checks.rom,
+            assume_in: checks.rom.checks,
+            rom_member: checks.rom.member,
             output_check: checks.output,
             force: inputs.force,
             threading: ThreadArgs {

@@ -91,10 +91,18 @@ pub fn shorten_patch_apply_help(command: clap::Command) -> clap::Command {
     })
 }
 
-/// Filled by the apply with the `--assume-in` tokens of the ROM inside an archive or disc
-/// input (empty for a plain ROM), for the weave that `--tui` writes afterward.
+/// What a weave records about the ROM inside an archive or disc input.
+#[derive(Clone, Debug, Default)]
+pub struct RecipeRom {
+    /// `--assume-in` tokens; empty for a plain ROM.
+    pub checks: Vec<String>,
+    /// The archive member picked at a selection prompt.
+    pub member: Option<String>,
+}
+
+/// Filled by the apply for the weave that `--tui` writes afterward.
 pub type RecipeRomChecks =
-    std::sync::Arc<std::sync::OnceLock<std::result::Result<Vec<String>, String>>>;
+    std::sync::Arc<std::sync::OnceLock<std::result::Result<RecipeRom, String>>>;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[cfg_attr(not(target_arch = "wasm32"), derive(Args))]

@@ -794,6 +794,40 @@ fn emit_weave_warns_that_a_replay_needs_the_cheat_conflict_flag() {
 }
 
 #[test]
+fn weave_create_warns_that_a_replay_needs_the_cheat_conflict_flag() {
+    let temp = setup_temp_dir();
+    let rom = nes_rom();
+    let database = write_cheat_database(&temp, &rom);
+    let path = |child: &str| temp.child(child).path().to_str().expect("path").to_owned();
+    let input = path("game.nes");
+    fs::write(&input, &rom).expect("fixture");
+    let create = |cheats: &[&str], weave: &str| {
+        let weave = path(weave);
+        let mut args = vec![
+            "weave",
+            "create",
+            "--input",
+            &input,
+            "--output",
+            &weave,
+            "--cheat-database",
+            &database,
+            "--json",
+        ];
+        for cheat in cheats {
+            args.extend(["--cheat", cheat]);
+        }
+        let report: Value = serde_json::from_slice(&command_stdout(&args, 0)).expect("JSON report");
+        report["warnings"]
+            .to_string()
+            .contains("does not record --allow-cheat-conflicts")
+    };
+
+    assert!(create(&["Conflict one", "Conflict two"], "conflict.json"));
+    assert!(!create(&["Conflict one"], "single.json"));
+}
+
+#[test]
 fn cheat_list_shows_only_the_selected_cheats() {
     let temp = setup_temp_dir();
     let rom = nes_rom();
