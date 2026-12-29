@@ -10,12 +10,14 @@ use ts_rs::TS;
 
 use super::container::{
     SaveContainer, SaveContainerKind, build_desmume_dsv, build_dexdrive_card, build_psp_vmp,
-    build_shark_port_save, build_vgs_card, is_damaged_container, unwrap_save_container,
+    build_shark_port_save, build_vgs_card, is_damaged_container, is_vmu_image,
+    unwrap_save_container,
 };
 use super::convert_cards::{
     gamecube_saves, ps2_card, ps2_directories, ps2_exports, saturn_backup_ram, source_damaged,
     source_unsupported, split_ps1_card,
 };
+use super::formats::MEMORY_CARD_MAGIC as PS2_CARD_MAGIC;
 use super::n64_convert::{self, N64File};
 use super::player::{self, SaveSystem};
 use crate::{Result, RomWeaverError, ValidationCodeError};
@@ -440,6 +442,19 @@ fn convert_single(
     })
 }
 
+/// Refuses a console memory card that no wrapper reader opened, which is not a save chip's bytes.
+fn refuse_whole_card(bytes: &[u8]) -> Result<()> {
+    // Matched by format, because PlayStation 2 cards come in several sizes.
+    let message = if bytes.starts_with(PS2_CARD_MAGIC) {
+        "a PlayStation 2 memory card holds the files of many games, so it has no raw form"
+    } else if is_vmu_image(bytes) {
+        "a Dreamcast VMU image holds the files of many games, so it has no raw form"
+    } else {
+        return Ok(());
+    };
+    Err(convert_error("save_convert_source_unsupported", message))
+}
+
 /// The save chip's bytes from one source file.
 pub(super) struct RawSource {
     pub(super) name: String,
@@ -468,6 +483,7 @@ impl RawSource {
                     "a PlayStation 2 save is a folder of files, so it has no raw form; choose ps2, psu, or retroarch",
                 ));
             }
+            refuse_whole_card(input.bytes)?;
             return Ok(Self {
                 name: SaveLayout::Raw.display_name().into(),
                 kind: None,
@@ -673,9 +689,7 @@ fn fit_gba_flash(raw: &mut Vec<u8>, warnings: &mut Vec<String>) -> Result<()> {
         GBA_FLASH_64K | GBA_FLASH_128K => Ok(()),
         GBA_SRAM_32K => {
             raw.resize(GBA_FLASH_64K, DEFAULT_SAVE_FILL);
-            warnings.push(
-                "the 32 KiB save was padded to 64 KiB, the smallest size a .sps holds".into(),
-            );
+            warnings.push("the 32 KiB save was padded to 64 KiB for the .sps".into());
             Ok(())
         }
         size => Err(RomWeaverError::ValidationCode(

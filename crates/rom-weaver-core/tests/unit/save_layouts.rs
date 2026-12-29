@@ -395,6 +395,45 @@ fn a_cut_wrapper_is_an_error_and_not_a_raw_save() {
 }
 
 #[test]
+fn a_whole_console_card_has_no_raw_form() {
+    const PS2_MAGIC: &[u8] = b"Sony PS2 Memory Card Format ";
+    // A sound blank 8 MiB card, then magic-only cards: 8 MiB, 16 MiB, and 16 MiB with spare bytes.
+    let mut cards = vec![ps2_fixtures::build(Container::CardEcc, &[])];
+    for size in [8192 * KIB, 16384 * KIB, 16896 * KIB] {
+        let mut card = vec![0u8; size];
+        card[..PS2_MAGIC.len()].copy_from_slice(PS2_MAGIC);
+        cards.push(card);
+    }
+    // A formatted VMU: 16 0x55 bytes open the last block, then the FAT and directory places.
+    let mut vmu = vec![0u8; 128 * KIB];
+    let root = 255 * 512;
+    vmu[root..root + 16].fill(0x55);
+    for (offset, block) in [(0x46, 254u16), (0x48, 1), (0x4a, 253), (0x4c, 13)] {
+        vmu[root + offset..root + offset + 2].copy_from_slice(&block.to_le_bytes());
+    }
+    cards.push(vmu);
+    for card in &cards {
+        let code = error_code(convert("a.bin", card, &to(SaveLayout::Raw)));
+        // An 8 MiB card without spare bytes is read as a PlayStation 2 card, and this one is blank.
+        let expected = if card.len() == 8192 * KIB {
+            "save_convert_source_damaged"
+        } else {
+            "save_convert_source_unsupported"
+        };
+        assert_eq!(code, expected, "{} bytes", card.len());
+    }
+}
+
+#[test]
+fn a_gba_flash_save_of_vmu_size_still_converts() {
+    // The second one is a flash test pattern, whose 0x55 bytes cover the VMU root magic.
+    for flash in [pattern(128 * KIB, 71), vec![0x55; 128 * KIB]] {
+        let converted = convert("a.sav", &flash, &to(SaveLayout::Raw)).unwrap();
+        assert_eq!(converted.outputs[0].bytes, flash);
+    }
+}
+
+#[test]
 fn an_eeprom_snapshot_converts_to_the_games_byte_order_and_back() {
     let save = pattern(512, 7);
     let mut gsv = vec![0u8; 0x430];

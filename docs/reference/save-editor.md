@@ -790,7 +790,7 @@ The options change the result. The browser has no fill byte option.
 - A smaller size removes a tail of `00` or `ff` bytes. Any other tail is an error unless cutting data is allowed.
 - A round trip returns the raw save's bytes. A wrapper's own header or footer comes back byte for byte only from a template.
 - A new `.dsv` names one of DeSmuME's save chip types. DeSmuME has no 128 KiB type.
-- An `.sps` holds at least 64 KiB, so a 32 KiB save is padded and reported with a warning.
+- A new `.sps` holds at least 64 KiB, so a 32 KiB save is padded and reported with a warning. A template `.sps` sets the size instead.
 - A `.psv`, `.mcs`, or `.psx` source becomes a card that holds only that save.
 - A target that writes one file for each save writes a single file when the source holds one save. Otherwise the CLI writes them into a folder, and the browser packs them into a ZIP.
 - `-1.mpk` to `-4.mpk` at the end of a 32 KiB pak file's name put it in that slot. Paks without a number fill the free slots in order. Two files with the same number are refused.

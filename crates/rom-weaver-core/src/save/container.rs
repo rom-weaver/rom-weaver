@@ -11,7 +11,7 @@ use crate::{Result, RomWeaverError, ValidationCodeError};
 
 mod dreamcast;
 use dreamcast::DreamcastFile;
-pub(super) use dreamcast::{VMS_CRC_OFFSET, vms_crc};
+pub(super) use dreamcast::{VMS_CRC_OFFSET, is_vmu_image, vms_crc};
 mod build;
 pub(super) use build::{
     build_desmume_dsv, build_dexdrive_card, build_ps3_psv, build_psp_vmp, build_shark_port_save,
