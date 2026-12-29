@@ -20,9 +20,26 @@ const gameManager = () =>
 /** Whether the console's memory holds the marker that the test program writes when Pause is pressed. */
 const sawPause = () => new TextDecoder("latin1").decode(gameManager().getState()).includes(PAUSE_MARKER);
 
-test(
-  "the Master System pad's Pause button pauses the console",
-  async () => {
+const pauseButton = () => document.querySelector('.emulator-pad-host button[aria-label="Pause"]');
+
+const PRESSES = {
+  "the pad's button": () => userEvent.click(pauseButton(), { delay: 300 }),
+  "the key shown under it": async () => {
+    await expect.poll(() => pauseButton().textContent, { timeout: 10_000 }).toBe("PauseV");
+    const { document: frame, KeyboardEvent } = document.querySelector("#emulator-test-player iframe").contentWindow;
+    const send = (type) =>
+      frame.activeElement.dispatchEvent(
+        new KeyboardEvent(type, { bubbles: true, code: "KeyV", key: "v", keyCode: 86 }),
+      );
+    send("keydown");
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    send("keyup");
+  },
+};
+
+test.each(Object.keys(PRESSES))(
+  "%s pauses the Master System",
+  async (press) => {
     await page.viewport(1280, 900);
     localStorage.setItem(PAD_PREFERENCES_KEY, JSON.stringify({ mode: "on" }));
     onTestFinished(async () => {
@@ -47,9 +64,8 @@ test(
     await expect.poll(() => gameManager()?.getFrameNum?.() ?? 0, { timeout: BOOT_TIMEOUT_MS }).toBeGreaterThan(30);
     expect(sawPause()).toBe(false);
 
-    const pause = () => document.querySelector('.emulator-pad-host button[aria-label="Pause"]');
-    await expect.poll(pause, { timeout: 10_000 }).not.toBeNull();
-    await userEvent.click(pause(), { delay: 300 });
+    await expect.poll(pauseButton, { timeout: 10_000 }).not.toBeNull();
+    await PRESSES[press]();
 
     await expect.poll(sawPause, { timeout: 10_000 }).toBe(true);
   },

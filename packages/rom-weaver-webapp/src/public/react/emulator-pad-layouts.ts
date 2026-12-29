@@ -398,6 +398,13 @@ const rightCluster = ({ face, faceDpad, faceStick }: SystemPad) => {
 /** EmulatorJS's `vb` scheme binds Right D-Pad keys to 16..19; `beetle_vb` reads L2/L3/R2/R3 (12/14/13/15). */
 const VB_RIGHT_DPAD_REMAP: Readonly<Record<number, number>> = { 16: 15, 17: 13, 18: 14, 19: 12 };
 
+/** What a core reads for an input that EmulatorJS's scheme for it numbers differently. */
+const INPUT_REMAPS: Readonly<Partial<Record<string, Readonly<Record<number, number>>>>> = {
+  // EmulatorJS binds Pause to Select, but the Master System cores pause on Start.
+  segaMS: { 2: 3 },
+  vb: VB_RIGHT_DPAD_REMAP,
+};
+
 const padSpec = (
   system: PadSystem,
   { direction = defaultDirection(system), analog = true }: { direction?: PadDirection; analog?: boolean } = {},
@@ -417,6 +424,7 @@ export {
   defaultDirection,
   DPAD_INPUTS,
   hasStickClicks,
+  INPUT_REMAPS,
   L3,
   padSpec,
   padSystem,
