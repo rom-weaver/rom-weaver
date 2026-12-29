@@ -9210,11 +9210,6 @@ msgstr "Manche Spiele laufen möglicherweise langsam oder gar nicht."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.player.betaNotice.detail"
-msgstr "Manche Spiele laufen möglicherweise langsam oder gar nicht."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.apply.weaveTrackChecksSkipped"
 msgstr "Einige Track-Prüfungen des Weaves wurden übersprungen, weil die Titeldatenbank nicht verfügbar war. Die eigenen Prüfungen des Weaves gelten weiterhin."
 

@@ -156,22 +156,24 @@ describe("getEmulatorJsCore", () => {
     expect(getEmulatorJsCore(platform)).toBe(core);
   });
 
-  it.each([
-    ["a26", "atari2600"],
-    ["sgx", "pce"],
-    ["pce", "pce"],
-    ["tg16", "pce"],
-    ["ngp", "ngp"],
-    ["ngc", "ngp"],
-    ["ngpc", "ngp"],
-    ["npc", "ngp"],
-    ["vb", "vb"],
-    ["vboy", "vb"],
-    ["ws", "ws"],
-    ["wsc", "ws"],
-    ["pc2", "ws"],
-    ["32x", "sega32x"],
-  ])("maps the .%s extension to %s", (extension, core) => {
+  it.each(
+    Object.entries({
+      "32x": "sega32x",
+      a26: "atari2600",
+      ngc: "ngp",
+      ngp: "ngp",
+      ngpc: "ngp",
+      npc: "ngp",
+      pc2: "ws",
+      pce: "pce",
+      sgx: "pce",
+      tg16: "pce",
+      vb: "vb",
+      vboy: "vb",
+      ws: "ws",
+      wsc: "ws",
+    }),
+  )("maps the .%s extension to %s", (extension, core) => {
     expect(getEmulatorJsCore(undefined, `game.${extension}`)).toBe(core);
   });
 
@@ -1809,12 +1811,15 @@ describe("pre-boot save staging", () => {
     expect(kinds()).toEqual(["request-load-sram", "game-started", "sram-loaded"]);
   });
 
-  it("rejects an invalid Neo Geo Pocket flash before start and reports sram-load-failed", () => {
+  it("rejects an invalid Neo Geo Pocket flash before start and keeps saveLoaded false", () => {
     const path = "/data/saves/Beetle NeoPop/asteroids.flash";
-    const { calls, emulator, files, gameStart, kinds, send, startGame } = runBridge("ngp", {
-      existingFiles: [path],
-      fileName: "asteroids.ngp",
-    });
+    const { calls, emulator, files, gameStart, kinds, messages, send, setState, startGame, takeSave } = runBridge(
+      "ngp",
+      {
+        existingFiles: [path],
+        fileName: "asteroids.ngp",
+      },
+    );
     startGame();
     send("load-sram", new Uint8Array([0, 0, 0, 0, 0, 0, 0, 0]));
     expect(calls).toEqual([`mkdir:/data/saves/Beetle NeoPop`, `unlink:${path}`, "startGame"]);
@@ -1822,12 +1827,17 @@ describe("pre-boot save staging", () => {
     expect(files.has(path)).toBe(false);
     gameStart();
     expect(kinds()).toEqual(["request-load-sram", "game-started", "sram-load-failed"]);
+    // A newly initialized flash header must not overwrite the stored save after a failed load.
+    setState(mednafenState([{ name: "FLSH", fields: [["flashdata", ngpFlash([[9]])]] }]));
+    expect(takeSave()).toBeNull();
+    send("visibility-pause");
+    expect(messages.filter((message) => message.kind === "save-sram")).toEqual([]);
   });
 
-  it("reports a pre-boot save that cannot be staged as failed and does not mark it loaded", () => {
+  it("reports a pre-boot save that cannot be staged as failed and does not overwrite the stored save", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
     onTestFinished(() => error.mockRestore());
-    const { calls, emulator, gameStart, kinds, send, startGame } = runBridge("sega32x", {
+    const { calls, emulator, gameStart, kinds, messages, send, startGame, takeSave } = runBridge("sega32x", {
       fileName: "240pSuite_32X_1.0.32x",
       writeError: new Error("disk full"),
     });
@@ -1837,6 +1847,9 @@ describe("pre-boot save staging", () => {
     expect(emulator.startGameCalls).toBe(1);
     gameStart();
     expect(kinds()).toEqual(["request-load-sram", "game-started", "sram-load-failed"]);
+    expect(takeSave()).toBeNull();
+    send("visibility-pause");
+    expect(messages.filter((message) => message.kind === "save-sram")).toEqual([]);
   });
 
   it("posts live Neo Geo Pocket flash changes when the view hides", () => {

@@ -395,6 +395,9 @@ const rightCluster = ({ face, faceDpad, faceStick }: SystemPad) => {
   return { controls, height: TWO_ROW_HEIGHT };
 };
 
+/** EmulatorJS's `vb` scheme binds Right D-Pad keys to 16..19; `beetle_vb` reads L2/L3/R2/R3 (12/14/13/15). */
+const VB_RIGHT_DPAD_REMAP: Readonly<Record<number, number>> = { 16: 15, 17: 13, 18: 14, 19: 12 };
+
 const padSpec = (
   system: PadSystem,
   { direction = defaultDirection(system), analog = true }: { direction?: PadDirection; analog?: boolean } = {},
@@ -409,4 +412,14 @@ const padSpec = (
 };
 
 export type { PadButton, PadControl, PadDirection, PadDpad, PadKey, PadShape, PadSpec, PadStick, PadSystem };
-export { CLUSTER_WIDTH, defaultDirection, DPAD_INPUTS, hasStickClicks, L3, padSpec, padSystem, R3 };
+export {
+  CLUSTER_WIDTH,
+  defaultDirection,
+  DPAD_INPUTS,
+  hasStickClicks,
+  L3,
+  padSpec,
+  padSystem,
+  R3,
+  VB_RIGHT_DPAD_REMAP,
+};

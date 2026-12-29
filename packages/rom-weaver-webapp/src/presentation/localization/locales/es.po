@@ -9210,11 +9210,6 @@ msgstr "Puede que algunos juegos vayan lentos o no funcionen."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.player.betaNotice.detail"
-msgstr "Puede que algunos juegos vayan lentos o no funcionen."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.apply.weaveTrackChecksSkipped"
 msgstr "Se omitieron algunas comprobaciones de pistas del weave porque la base de datos de títulos no estaba disponible. Las comprobaciones propias del weave siguen aplicándose."
 

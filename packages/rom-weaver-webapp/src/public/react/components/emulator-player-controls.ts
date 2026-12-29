@@ -115,17 +115,21 @@ const createPlayerControlsScript = ({
   gameLabelLiteral,
   showSaveInterval,
   packsStopState = false,
+  inputRemap,
 }: {
   gameIdLiteral: string;
   gameLabelLiteral: string;
   showSaveInterval: boolean;
   /** The state is too large to keep as it is, so only Stop takes one, compressed. */
   packsStopState?: boolean;
+  /** RetroPad inputs translated before reaching the core and pad-lights, for cores whose scheme differs. */
+  inputRemap?: Readonly<Record<number, number>>;
 }) => `
       (() => {
         const channel = "rom-weaver-emulator";
         const gameId = ${gameIdLiteral};
         const gameLabel = ${gameLabelLiteral};
+        const inputRemap = ${inputRemap ? JSON.stringify(inputRemap) : "null"};
         const post = (kind, extra) => window.parent.postMessage({ source: channel, kind, gameId, ...extra }, "*");
         let emulator = null;
         let lastState = "";
@@ -459,13 +463,15 @@ ${PLAYER_MENU_SCRIPT}
           if (simulateInput) {
             simulate = simulateInput.bind(manager);
             manager.simulateInput = function (port, index, value) {
+              const remapped = inputRemap && Object.hasOwn(inputRemap, index) ? inputRemap[index] : index;
+              const sentValue = remapped !== index ? (value ? 1 : 0) : value;
               // Inputs from 24 up are EmulatorJS's own, such as rewind.
-              if (watchPad && port === 0 && index < 24 && lit.has(index) !== !!value) {
-                if (value) lit.add(index);
-                else lit.delete(index);
+              if (watchPad && port === 0 && remapped < 24 && lit.has(remapped) !== !!sentValue) {
+                if (sentValue) lit.add(remapped);
+                else lit.delete(remapped);
                 post("pad-lights", { inputs: [...lit] });
               }
-              return simulateInput.apply(this, arguments);
+              return simulateInput.call(this, port, remapped, sentValue);
             };
           }
           setInterval(() => {

@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { createRef, type ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EmulatorPlayerState } from "../../../src/public/react/components/emulator-player-controls.ts";
+import { changePadPreferences } from "../../../src/public/react/emulator-pad-preferences.ts";
 import { EmulatorPlayerBar } from "../../../src/public/react/emulator-player-bar.tsx";
 import { PlayerToastView, usePlayerToast } from "../../../src/public/react/emulator-player-toast.tsx";
 import { usePlayerMenu } from "../../../src/public/react/use-player-menu.ts";
@@ -868,5 +869,55 @@ describe("save states before the game has started", () => {
     await waitFor(() => expect(bar.game.resumeWith).toHaveBeenCalledWith(new Uint8Array([8])));
     expect(bar.commands()).not.toContain("load-state");
     expect(screen.queryByText(/Loaded/)).toBeNull();
+  });
+});
+
+describe("Virtual Boy on-screen pad key labels", () => {
+  it("maps EmulatorJS's Right D-Pad bindings onto Beetle VB's Right D-Pad", () => {
+    changePadPreferences({ mode: "on" });
+    const padHost = document.createElement("div");
+    Object.defineProperty(padHost, "clientWidth", { value: 800 });
+    Object.defineProperty(padHost, "clientHeight", { value: 480 });
+    document.body.append(padHost);
+    try {
+      const bar = startBar({ padHost }, {}, { core: "vb" });
+      bar.receive({
+        kind: "menu-data",
+        menu: {
+          cheats: [],
+          controls: [
+            { canAutofire: false, id: 19, label: "RIGHT D-PAD UP", players: [{ autofire: false, key: "t", pad: "" }] },
+            {
+              canAutofire: false,
+              id: 18,
+              label: "RIGHT D-PAD DOWN",
+              players: [{ autofire: false, key: "g", pad: "" }],
+            },
+            {
+              canAutofire: false,
+              id: 17,
+              label: "RIGHT D-PAD LEFT",
+              players: [{ autofire: false, key: "f", pad: "" }],
+            },
+            {
+              canAutofire: false,
+              id: 16,
+              label: "RIGHT D-PAD RIGHT",
+              players: [{ autofire: false, key: "h", pad: "" }],
+            },
+          ],
+          gamepads: [],
+          sections: [],
+          selectedGamepads: [],
+        },
+      });
+      const labels = [...padHost.querySelectorAll(".emulator-pad-dpad .emulator-pad-key")].map(
+        (node) => node.textContent,
+      );
+      expect(labels).toContain("T G F H");
+    } finally {
+      padHost.remove();
+      changePadPreferences({ mode: "auto" });
+    }
   });
 });
