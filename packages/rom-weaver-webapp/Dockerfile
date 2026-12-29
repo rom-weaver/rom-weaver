@@ -226,9 +226,9 @@ COPY packages/rom-weaver-webapp/nginx/ /etc/rom-weaver/
 # for 0755 and lossy for anything setuid or sticky.
 COPY --chmod=0755 packages/rom-weaver-webapp/scripts/docker-entrypoint.sh /usr/local/bin/rom-weaver-docker-entrypoint
 COPY --from=compressed /dist /srv
-# The entrypoint rewrites host-config/settings.js as the server user, whose ID is only known at startup, so
-# that one directory is writable; the rest of /srv stays read-only to it. A brotli sidecar there would keep
-# serving the image's copy, so none may exist.
+# The entrypoint rewrites host-config/settings.js as the server user, whose ID is known only at startup.
+# So only that directory is writable to it; the rest of /srv stays read-only. A brotli sidecar there
+# would keep serving the image's copy, so there MUST NOT be one.
 RUN nginx -v \
     && { grep -qF '<base href="/" />' /srv/404.html || { echo '/srv/404.html has no <base href="/" /> for the entrypoint to re-root' >&2; exit 1; }; } \
     && grep -qF 'globalThis.ROM_WEAVER_HOST_SETTINGS = {};' /srv/host-config/settings.js \

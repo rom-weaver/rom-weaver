@@ -502,7 +502,7 @@ const runPostApplyActions = async ({
   return { downloaded, tested: true };
 };
 
-/** A weave waiting to be played opens the Emulator, and a run that starts by itself downloads nothing. */
+/** A weave waiting to be played opens the Emulator. A run that starts by itself downloads nothing. */
 const runPostApplyFor = async (
   playRef: MutableRefObject<PlayRequest | null> | undefined,
   options: PostApplyActionsOptions,

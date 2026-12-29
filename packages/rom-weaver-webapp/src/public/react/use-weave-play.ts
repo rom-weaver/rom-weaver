@@ -44,7 +44,7 @@ const getStatus = (state: WeavePlayState): WeavePlayStatus => {
 };
 
 /**
- * Plays a weave without further clicks: once its files are staged it runs Apply, and the run opens the
+ * Plays a weave with no more clicks. Once its files are staged, it runs Apply, and that run opens the
  * Emulator. A weave with a choice to make waits for the visitor's own run, which then opens it.
  */
 const useWeavePlay = () => {
@@ -124,7 +124,7 @@ const useWeavePlayRun = (
     logger.debug("weave ready, running Apply to play it", { key: sessionKey });
     void runRef.current();
   }, [canRun, sessionKey, status]);
-  // A second request for the same weave must run it again.
+  // A second request for the same weave MUST run it again.
   useEffect(() => {
     if (!requested) startedKeyRef.current = null;
   }, [requested]);

@@ -31,7 +31,7 @@ is_mounted() {
     "${ROM_WEAVER_TEST_MOUNTINFO:-/proc/self/mountinfo}" 2>/dev/null
 }
 
-# Storage is on when something is mounted at or under /data, so a copy that mounts nothing never
+# Storage is on when something is mounted at or under /data. A copy that mounts nothing never
 # accepts uploads. ROM_WEAVER_STORAGE=on or off overrides that.
 case ${ROM_WEAVER_STORAGE:-auto} in
   on) storage=1 ;;
@@ -73,8 +73,8 @@ find_certificate() {
   fi
 }
 
-# Started as root, the container hands the server to PUID:PGID, as Linux server images do. It first does
-# what only root can: read a root-only certificate key and give new storage folders to that user.
+# Started as root, the container first does what only root can: read a root-only certificate key and give
+# new storage folders to PUID:PGID. It then hands the server to that user, as Linux server images do;
 # `docker run --user` skips all of this.
 if [ "$(id -u)" = 0 ] && [ -z "${ROM_WEAVER_TEST_HOST_CONFIG_DIR:-}" ]; then
   puid=${PUID:-1000}
@@ -494,7 +494,7 @@ else
   echo 'listen 8080;' >"$runtime_dir/listen.conf"
 fi
 
-# One WebDAV location; $1 is the URL prefix, $2 its folder, and the other lines are added to it.
+# One WebDAV location. $1 is the URL prefix and $2 its folder. The other lines are added to it.
 # A read-only one takes the upload limit too, or nginx answers a large refused save with 413, not 405.
 storage_location() {
   printf '%s\n' \

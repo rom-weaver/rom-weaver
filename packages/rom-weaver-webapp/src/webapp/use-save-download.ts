@@ -33,7 +33,7 @@ const fileOutput = (file: File, onDelivery: Delivery): KeptOutput => ({
   size: file.size,
 });
 
-/** A written output that goes to the server when one is set up, and downloads as usual otherwise. */
+/** A written output goes to the server when one is set up. Otherwise it downloads as usual. */
 const routedOutput = (output: KeptOutput | PublicOutput, onDelivery: Delivery): KeptOutput => ({
   dispose: () => output.dispose(),
   fileName: output.fileName,

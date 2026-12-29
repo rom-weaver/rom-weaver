@@ -26,7 +26,8 @@ http {
   sendfile on;
   tcp_nopush on;
 
-  # The server does not run as root, so every temporary file lives in the runtime directory.
+  # Unless PUID is 0, the server does not run as root. Every temporary file therefore lives in the runtime
+  # directory.
   client_body_temp_path @RUNTIME@/body;
   proxy_temp_path @RUNTIME@/proxy;
   fastcgi_temp_path @RUNTIME@/fastcgi;
@@ -102,7 +103,7 @@ http {
       return 301 $rom_weaver_moved$is_args$args;
     }
 
-    # There is no page fallback: every route is a prerendered file, so a path with none is a real 404.
+    # There is no page fallback. Every route is a prerendered file, so a path without one is a real 404.
     error_page 404 /404.html;
     error_page 418 = @without_brotli;
     recursive_error_pages on;

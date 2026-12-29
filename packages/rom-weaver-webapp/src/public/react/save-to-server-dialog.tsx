@@ -94,7 +94,7 @@ const list = async (server: RemoteServer, path: string, signal: AbortSignal): Pr
   path,
 });
 
-/** The folder of the last save, or the server's own folder when that one is gone. */
+/** The folder of the last save. If that folder is gone, the server's own folder. */
 const listRemembered = (server: RemoteServer, signal: AbortSignal) => {
   const remembered = readRemoteSaveFolder(server);
   return list(server, remembered, signal).catch((reason: unknown) => {
@@ -126,7 +126,7 @@ const useSaveFolder = (server: RemoteServer | null, name: string, data: Blob) =>
   const save = () => {
     if (!(server && listing)) return;
     void run(async (signal) => {
-      // A file that appeared since the folder was listed is shown before it can be replaced.
+      // A file that appeared after the listing is shown before it can be replaced.
       const fresh = await list(server, listing.path, signal);
       if (signal.aborted) return;
       setListing(fresh);

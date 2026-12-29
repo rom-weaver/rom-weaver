@@ -1,7 +1,6 @@
 /**
  * Folder listing for a remote ROM library, and writing a save to it over WebDAV. The browser
- * talks to the user's server directly, so the host must allow CORS. Entries stay under the configured root.
- * A listing cannot point later authorized requests at another host or folder.
+ * talks to the user's server directly, so the host MUST allow cross-origin resource sharing (CORS).
  */
 
 import { createLogger } from "../logging.ts";
@@ -66,7 +65,10 @@ const decodeSegment = (segment: string): string | null => {
   }
 };
 
-/** Decoded segments of `url` below `root`, or null when it is not below it. */
+/**
+ * Decoded segments of `url` below `root`, or null when it is not below it. Entries stay under the root,
+ * so a listing cannot point later authorized requests at another host or folder.
+ */
 const segmentsBelow = (root: URL, url: URL): string[] | null => {
   if (url.origin !== root.origin) return null;
   const rootSegments = root.pathname.split("/").filter(Boolean).map(decodeSegment);
@@ -294,7 +296,7 @@ const folderLocation = (rootUrl: string, path: string) => {
   return { folder: new URL(entryUrl(root, prefix)), prefix, root };
 };
 
-/** A name the server stores as one file in the folder, so it can never climb out of it. */
+/** A name the server stores as one file in the folder. It can never climb out of that folder. */
 const toRemoteFileName = (name: string): string => {
   const cleaned = name.replace(/[/\\]/g, "-").trim();
   return cleaned === "" || cleaned === "." || cleaned === ".." ? "save.bin" : cleaned;

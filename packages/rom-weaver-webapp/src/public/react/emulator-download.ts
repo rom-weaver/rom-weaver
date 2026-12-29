@@ -8,7 +8,7 @@ const getFileStem = (fileName: string) => fileName.replace(/\.[^.]*$/, "");
 const downloadBytes = (data: Uint8Array, fileName: string, type = "application/octet-stream") =>
   triggerBrowserDownload(new Blob([new Uint8Array(data)], { type }), fileName, { interactive: true });
 
-/** A save or save state the person exports: onto their server when they have one set up, else a download. */
+/** Exports a save or save state to the person's server, if one is set up. Otherwise it downloads. */
 const exportSaveBytes = (data: Uint8Array, fileName: string) =>
   saveExportedFile(new Blob([new Uint8Array(data)], { type: "application/octet-stream" }), fileName);
 

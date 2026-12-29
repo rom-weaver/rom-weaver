@@ -1,6 +1,6 @@
 /**
- * Where an exported save goes. With alpha tools on and a WebDAV server set up, the visitor chooses a
- * folder on it, or this device. Otherwise the save downloads as before.
+ * With alpha tools on and a WebDAV server set up, the visitor picks a folder or this device.
+ * Otherwise the save downloads to this device.
  */
 
 import { triggerBrowserDownload } from "../../platform/browser/browser-download.ts";
@@ -35,8 +35,8 @@ const show = (next: SaveExport | null) => {
 const savesToServer = () => areAlphaToolsEnabled() && canSaveToRemoteServer(readRemoteServer());
 
 /**
- * Resolves to whether the save reached the server or the device. A download that no server stands
- * in front of MUST stay the caller's first await, so an iOS share sheet still has its tap.
+ * Resolves to whether the save reached the server or the device. A download with no server in front
+ * MUST stay the caller's first await. That keeps the tap an iOS share sheet needs.
  */
 const saveExportedFile = (
   blob: Blob,

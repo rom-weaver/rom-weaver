@@ -112,7 +112,7 @@ const saveRemoteServer = (server: RemoteServer | null, password = ""): void => {
 /** Only WebDAV takes writes with the sign-in this app has. */
 const canSaveToRemoteServer = (server: RemoteServer | null): boolean => server?.kind === "webdav";
 
-/** The folder the last save went to on this server, or else the one the host takes saves in, or "". */
+/** The folder of the last save on this server. Without one, the host's save folder, or "". */
 const readRemoteSaveFolder = (server: RemoteServer): string => {
   try {
     const stored: unknown = JSON.parse(localStorage.getItem(SAVE_FOLDER_STORAGE_KEY) ?? "null");

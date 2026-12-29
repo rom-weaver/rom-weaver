@@ -795,8 +795,8 @@ async function checkWebapp() {
   const barePage = await fetch(`${bare.origin}/no-such-route/`);
   assert.equal(barePage.status, 404);
   assert.ok((await barePage.text()).includes('<base href="/rom-weaver/" />'), "BASE_PATH=rom-weaver is normalized");
-  // The entrypoint starts as root and hands the server to PUID, so read the server process itself
-  // rather than the user `docker exec` runs as.
+  // The entrypoint starts as root and hands the server to PUID. Read the server process itself,
+  // not the user `docker exec` runs as.
   assert.match(docker("exec", web.container, "cat", "/proc/1/status"), /^Uid:\t1000\t1000\t/mu);
   await checkMountedCertificates(mounted);
   for (const [vars, code] of [
