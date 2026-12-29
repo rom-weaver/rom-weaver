@@ -1533,7 +1533,7 @@ pub(super) fn plan_rename_command(
     mode: TransferMode,
 ) -> Result<PlaylistJob> {
     let game = checked_game_name(game).ok_or_else(|| {
-        RomWeaverError::Validation(format!(
+        RomWeaverError::usage(format!(
             "`{game}` cannot name a file; leave out `/`, `\\`, `\"`, and on Windows `:`"
         ))
     })?;
