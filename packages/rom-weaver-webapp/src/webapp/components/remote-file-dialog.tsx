@@ -47,7 +47,7 @@ const RemoteFileDownload = ({
       return;
     }
     void run(async (signal) => {
-      const source = await fetchEntry(server, readRemotePassword(), entry, signal);
+      const source = await fetchEntry({ password: readRemotePassword(), server }, entry, signal);
       if (signal.aborted) {
         await source.cleanup().catch(() => undefined);
         return;

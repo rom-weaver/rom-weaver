@@ -405,14 +405,14 @@ A file marked **On this device** plays from that copy, without downloading again
 2. The first search reads every folder on the server. A large library takes a while; select **Cancel** to stop.
 3. Select a match to choose what to do with it, or tick matches on a page that adds files.
 
-Later searches use the same list until you reload the page or change the server. Select **Refresh** to read the folders again. A search reads at most 5,000 folders and 100,000 files, and says when it left files out.
+Later searches use the same list until you reload the page or change the server. Select **Refresh** to read the folders again. A WebDAV or web-folder search reads at most 5,000 folders and 100,000 files. An S3 search reads up to 100 pages of keys, about 100,000 files. A search says when it left files out.
 
 The same list serves two more places:
 
 - **Find**, the search box at the top of every page, lists up to six matching server ROMs and patches. Before the first search, Find offers a **Search your server** row instead.
 - [**Identify**](search-rom-checksums-browser.md#search-by-game-name) lists the ROMs named after the game you looked up, and the patches that hold its title in their name or folder. Each has an **Open** button.
 
-Both match by file name. A game found by its ID, such as `SLUS-00594`, shows a ROM only when the file is named after the game, as No-Intro and Redump sets are.
+Find and Identify match ROMs by file name. Find also matches folder names, and Identify matches patches by name or folder. A game found by its ID, such as `SLUS-00594`, shows a ROM only when the file is named after the game, as No-Intro and Redump sets are.
 
 ### Choose what to do with a file
 

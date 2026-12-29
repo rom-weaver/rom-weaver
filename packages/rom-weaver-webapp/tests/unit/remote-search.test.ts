@@ -165,11 +165,13 @@ describe("kept server files", () => {
   it("points at the kept ROM only while the file and the copy are unchanged", () => {
     rememberRemoteKept(entry, gameId);
 
-    const kept = readRemoteKeptLookup(new Set([gameId]));
+    const kept = readRemoteKeptLookup(new Map([[gameId, 3]]));
     expect(kept(entry)).toBe(gameId);
     expect(kept({ ...entry, etag: '"2"' })).toBeUndefined();
     expect(kept({ ...entry, size: 4 })).toBeUndefined();
-    expect(readRemoteKeptLookup(new Set())(entry)).toBeUndefined();
+    expect(readRemoteKeptLookup(new Map())(entry)).toBeUndefined();
+    // Another file of the same game, such as its archive, took the copy's place.
+    expect(readRemoteKeptLookup(new Map([[gameId, 5]]))(entry)).toBeUndefined();
   });
 
   it("forgets every address with the server", () => {
@@ -188,6 +190,22 @@ describe("kept server files", () => {
 });
 
 describe("patches on a server", () => {
+  it("matches a trailing article in file and folder names, as No-Intro writes it", () => {
+    const title = "The Legend of Zelda - A Link to the Past";
+    const patches = [
+      file("patches/Legend of Zelda, The - A Link to the Past - Redux.ips"),
+      file("patches/Legend of Zelda, The - A Link to the Past.ips.zip"),
+      file("Legend of Zelda, The - A Link to the Past/redux.bps"),
+    ];
+    expect(matchRemotePatches(patches, { title })).toEqual(patches);
+    expect(
+      matchRemotePatches([file("patches/Legend of Zelda, The.ips.zip")], { title: "Legend of Zelda, The" }),
+    ).toHaveLength(1);
+    const rom = file("snes/Legend of Zelda, The - A Link to the Past.sfc");
+    const release = "Legend of Zelda, The - A Link to the Past (USA)";
+    expect(matchRemoteGame([rom], { releases: [release], title: release })).toEqual([rom]);
+  });
+
   it("lists ROMs and patches, but no file that needs companions", () => {
     const listed = ["a.nes", "a.bps", "a.bps.zip", "a.rar", "disc.cue", "notes.txt"].filter(isServerFileName);
 

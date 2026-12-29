@@ -179,7 +179,7 @@ const FindPalette = ({
   // An empty embedded box lists nothing: the sheet's own nav stands in, so the
   // combobox MUST NOT announce or point at options that are not on screen.
   const showResults = hasQuery || !embedded;
-  const serverEntries = useServerFindEntries(open, identifyEntries, localizer, query);
+  const serverEntries = useServerFindEntries({ identified: identifyEntries, localizer, open, query });
   const results: FindResult[] = useMemo(
     () =>
       showResults

@@ -1,6 +1,6 @@
 /** Getting a server file onto the device, for every surface that plays or adds one. */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { setWorkbenchActivity } from "../../lib/activity-store.ts";
 import type { RemoteEntry } from "../../lib/remote/remote-directory.ts";
 import { fetchRemoteFile, RemoteFetchError, type RemoteFile } from "../../lib/remote/remote-file-fetch.ts";
@@ -25,7 +25,7 @@ const toPlayed = ({ cleanup, ...source }: RemoteSourceFile): RemotePlayed => ({ 
 
 /** Looks up the kept ROM that holds a server file, if it is still there and the server file is unchanged. */
 const useKeptRemoteFiles = () => {
-  const [ids, setIds] = useState<ReadonlySet<string>>(new Set());
+  const [keptSizes, setKeptSizes] = useState<ReadonlyMap<string, number>>(new Map());
   useEffect(() => {
     let live = true;
     const read = () => {
@@ -33,7 +33,8 @@ const useKeptRemoteFiles = () => {
       if (!hasRemoteKeptRecords()) return;
       listKeptRoms().then(
         (roms) => {
-          if (live) setIds(new Set(roms.filter((rom) => rom.status === "ready").map((rom) => rom.gameId)));
+          if (live)
+            setKeptSizes(new Map(roms.filter((rom) => rom.status === "ready").map((rom) => [rom.gameId, rom.size])));
         },
         // Without the list, every file downloads again.
         () => undefined,
@@ -46,7 +47,7 @@ const useKeptRemoteFiles = () => {
       window.removeEventListener(KEPT_CHANGED_EVENT, read);
     };
   }, []);
-  return useCallback((entry: RemoteEntry) => readRemoteKeptLookup(ids)(entry), [ids]);
+  return useMemo(() => readRemoteKeptLookup(keptSizes), [keptSizes]);
 };
 
 const useDescribeRemoteError = () => {
@@ -61,6 +62,9 @@ const useDescribeRemoteError = () => {
     [localizer],
   );
 };
+
+/** The saved server and the password for it. */
+type RemoteSignIn = { server: RemoteServer; password: string };
 
 /** One request at a time, with the progress of the file being downloaded. A newer request replaces it. */
 const useRemoteRequests = (activityKey: string) => {
@@ -94,11 +98,12 @@ const useRemoteRequests = (activityKey: string) => {
     abortRef.current = controller;
     setBusy(true);
     setError("");
+    const signal = parentSignal ? AbortSignal.any([controller.signal, parentSignal]) : controller.signal;
     try {
-      await action(parentSignal ? AbortSignal.any([controller.signal, parentSignal]) : controller.signal);
+      await action(signal);
     } catch (reason) {
-      const aborted = reason instanceof RemoteFetchError && reason.kind === "aborted";
-      if (mountedRef.current && !aborted) setError(describeError(reason));
+      // A cancelled request has nothing to report, whatever it threw.
+      if (mountedRef.current && !signal.aborted) setError(describeError(reason));
     } finally {
       if (abortRef.current === controller && mountedRef.current) {
         abortRef.current = null;
@@ -110,8 +115,7 @@ const useRemoteRequests = (activityKey: string) => {
 
   /** The kept copy when there is one, else a download. */
   const fetchEntry = async (
-    server: RemoteServer,
-    password: string,
+    { password, server }: RemoteSignIn,
     entry: RemoteEntry,
     signal: AbortSignal,
   ): Promise<RemoteSourceFile> => {
@@ -138,8 +142,9 @@ const useRemoteRequests = (activityKey: string) => {
   };
 
   const clearDownload = useCallback(() => setDownload(null), []);
+  const clearError = useCallback(() => setError(""), []);
 
-  return { busy, cancel, clearDownload, download, error, fetchEntry, keptGameId, run };
+  return { busy, cancel, clearDownload, clearError, download, error, fetchEntry, keptGameId, run };
 };
 
 /** The failure or the running download, above the list that started it. */

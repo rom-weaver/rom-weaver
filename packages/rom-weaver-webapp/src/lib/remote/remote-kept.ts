@@ -48,12 +48,15 @@ const matchRecord = (records: Record<string, RemoteKeptRecord>, entry: RemoteEnt
 
 const readRemoteKeptGameId = (entry: RemoteEntry) => matchRecord(readRecords(), entry);
 
-/** A lookup from a server file to its kept ROM, among those still there. The records are read once for a list. */
-const readRemoteKeptLookup = (keptGameIds: ReadonlySet<string>) => {
+/**
+ * A lookup from a server file to its kept ROM, given the size of each kept ROM still there. Another file of the same
+ * game can have taken the copy's place, so the sizes MUST match. The records are read once for each lookup made.
+ */
+const readRemoteKeptLookup = (keptSizes: ReadonlyMap<string, number>) => {
   const records = readRecords();
   return (entry: RemoteEntry): string | undefined => {
     const gameId = matchRecord(records, entry);
-    return gameId && keptGameIds.has(gameId) ? gameId : undefined;
+    return gameId && keptSizes.get(gameId) === entry.size ? gameId : undefined;
   };
 };
 

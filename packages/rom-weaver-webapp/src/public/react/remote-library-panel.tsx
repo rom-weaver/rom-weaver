@@ -85,7 +85,7 @@ const RemoteLibrary = ({
       let accepted = false;
       try {
         for (const entry of entries) {
-          sources.push(await fetchEntry(target, password, entry, signal));
+          sources.push(await fetchEntry({ password, server: target }, entry, signal));
           if (signal.aborted) return;
         }
         clearDownload();
@@ -119,7 +119,11 @@ const RemoteLibrary = ({
     openServerSettings();
   };
 
-  const openPath = (path: string) => void open(server, path);
+  const openPath = (path: string) => {
+    // Going to a folder leaves the search, whose results would otherwise stay over it.
+    setQuery("");
+    void open(server, path);
+  };
   const searching = query.trim().length > 0;
   const ticked = [...selected.values()];
   const bar = { busy, onOpen: openPath, path: listing?.path ?? null };

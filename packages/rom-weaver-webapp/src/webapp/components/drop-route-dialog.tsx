@@ -181,8 +181,7 @@ const askFromWrongPage = (
  */
 const askAboutServerFile = (
   question: RouteQuestion,
-  { patches, weaves }: DropCounts,
-  name: string,
+  { counts: { patches, weaves }, name }: { counts: DropCounts; name: string },
   build: QuestionBuilders,
 ): RouteQuestion => {
   if (patches && !weaves) {
@@ -234,7 +233,7 @@ const DropRouteDialog = ({ iconFor, labelFor, onCancel, onDeliver, request }: Dr
       request.conversion,
       build,
     );
-    if (request.serverFile) return askAboutServerFile(question, counts, entries[0]?.name ?? "", build);
+    if (request.serverFile) return askAboutServerFile(question, { counts, name: entries[0]?.name ?? "" }, build);
     if (!request.wrongPage) return question;
     const subtitle = localizer.messageCount("ui.drop.wrongPageBody", entries.length);
     return askFromWrongPage(question, request.from, subtitle, build);

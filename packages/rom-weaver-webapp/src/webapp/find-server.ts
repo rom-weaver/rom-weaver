@@ -109,12 +109,17 @@ const serverFindEntries = ({
 };
 
 /** The server rows for an open Find box, redrawn as a read of the folders goes on. */
-const useServerFindEntries = (
-  open: boolean,
-  identified: readonly FindEntry[],
-  localizer: Localizer,
-  query: string,
-): FindEntry[] => {
+const useServerFindEntries = ({
+  identified,
+  localizer,
+  open,
+  query,
+}: {
+  identified: readonly FindEntry[];
+  localizer: Localizer;
+  open: boolean;
+  query: string;
+}): FindEntry[] => {
   const index = useSyncExternalStore(subscribeRemoteIndex, readRemoteIndex, readRemoteIndex);
   const hasServer = open && readRemoteServer() !== null;
   return useMemo(
