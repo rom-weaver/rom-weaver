@@ -43,7 +43,7 @@ export const buildMasterSystemRom = () => bytesAt(0x8000, [0, [0xf3, 0x18, 0xfe]
 
 export const PAUSE_MARKER = "PAUSE WAS PUSHED";
 
-/** Loops in place. The console's Pause button jumps to `$66`, which copies the marker into memory at `$c000`. */
+/** The console's Pause button jumps to `$66`, which copies the marker into memory at `$c000`. */
 export const buildMasterSystemPauseRom = () =>
   bytesAt(
     0x8000,
