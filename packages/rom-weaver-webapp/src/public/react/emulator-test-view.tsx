@@ -979,7 +979,6 @@ const EmulatorTestView = ({ active = true, onPlayWeave, pageDrop }: EmulatorTest
       let loadedRom: LoadedEmulatorRom | undefined;
       try {
         const startupT0 = performance.now();
-        (window as Window & { __romWeaverStartupT0?: number }).__romWeaverStartupT0 = startupT0;
         releaseLargeEntriesFor(file);
         prefetchEmulatorAssets(getEmulatorJsCore(undefined, file.name), {
           fdsBios: isFdsGame({ fileName: file.name }),
@@ -1052,6 +1051,8 @@ const EmulatorTestView = ({ active = true, onPlayWeave, pageDrop }: EmulatorTest
         stopIfCancelled();
         heldCardSaveRef.current = cardSave;
         if (prepareAudio) prepareEmulatorAudioContext(gameName);
+        // Set only for a load that opens a player, which reads it for its startup log.
+        (window as Window & { __romWeaverStartupT0?: number }).__romWeaverStartupT0 = startupT0;
         // The session entry frees the ROM from here on.
         loadedRom = undefined;
         showLoadedGame(

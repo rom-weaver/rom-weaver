@@ -13,6 +13,7 @@ type PreparedAudioContext = {
 type EmulatorAudioBridge = {
   hasPrepared: (gameName: string) => boolean;
   prepare: (gameName: string) => boolean;
+  resume: (context: AudioContext) => void;
   takePrepared: (gameName: string, options?: AudioContextOptions) => AudioContext | null;
 };
 type EmulatorAudioWindow = Window &
@@ -192,6 +193,8 @@ const takePreparedEmulatorAudioContext = (gameName: string, options?: AudioConte
 
   pendingContext = null;
   activeContexts.set(gameName, context);
+  // The last player of this game can have suspended it while hidden, and a restart needs no tap.
+  resumeContext(context, gameName);
   logger.trace("EmulatorJS claimed the parent-owned audio context", {
     gameName,
     sampleRate: context.sampleRate,
@@ -239,6 +242,7 @@ if (typeof window !== "undefined") {
   audioWindow.__romWeaverEmulatorAudio = {
     hasPrepared: hasPreparedEmulatorAudioContext,
     prepare: prepareEmulatorAudioContext,
+    resume: resumeContext,
     takePrepared: takePreparedEmulatorAudioContext,
   };
   window.addEventListener("pagehide", disposeAllEmulatorAudioContexts, { once: true });

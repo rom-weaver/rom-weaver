@@ -757,6 +757,24 @@ describe("createEmulatorDocument", () => {
     expect(prepare).toHaveBeenCalledWith("game.nes");
   });
 
+  it("keeps every audio context the player makes, so it can be suspended", () => {
+    const document = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game.nes", "nes");
+    const script = document.split("<script>").find((part) => part.includes("bridge.takePrepared"));
+    const lent = { sampleRate: 48_000 };
+    const prepared = [lent, null];
+    const window: Record<string, unknown> = {
+      AudioContext: class {},
+      parent: { __romWeaverEmulatorAudio: { prepare: vi.fn(), takePrepared: () => prepared.shift() } },
+    };
+    runInNewContext(script?.split("</script>")[0] ?? "", { document: { addEventListener: () => undefined }, window });
+
+    const Context = window.AudioContext as new () => object;
+    const borrowed = new Context();
+    const own = new Context();
+
+    expect([...(window.__romWeaverAudioContexts as Set<object>)]).toEqual([borrowed, own]);
+  });
+
   it("keeps the borrowed audio context open when the player closes it", async () => {
     const document = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game.nes", "nes");
     const script = document.split("<script>").find((part) => part.includes("bridge.takePrepared"));
@@ -911,6 +929,21 @@ describe("createEmulatorDocument", () => {
     expect(requests).toEqual(["game-started", "request-load-sram"]);
   });
 
+  it("times only the player that a file load opens", () => {
+    const document = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game.nes", "nes");
+    const script = document.slice(
+      document.indexOf("let preBootSave = null;"),
+      document.indexOf("window.__romWeaverVisibilityPaused"),
+    );
+    const debug = vi.fn();
+    const parent = { __romWeaverStartupT0: 0, console: { debug }, performance: { now: () => 12 } };
+
+    runInNewContext(script, { window: { parent } });
+    runInNewContext(script, { window: { parent } });
+
+    expect(debug.mock.calls).toEqual([["[emulator-startup] core=nes phase=iframe-init elapsedMs=12"]]);
+  });
+
   it("restarts the game after importing SRAM before reporting success", () => {
     const document = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game.gba", "gba");
     const source = document.indexOf('const source = "rom-weaver-emulator"');
@@ -1038,7 +1071,17 @@ describe("createEmulatorDocument", () => {
     const script = document.slice(document.lastIndexOf("(() => {", source), document.indexOf("})();", source) + 5);
     let onMessage: ((event: { source: unknown; data: unknown }) => void) | undefined;
     let onTap: (() => void) | undefined;
-    const parent = { postMessage: () => undefined };
+    // The page's own resume logic, which it registers on its window.
+    const page: { __romWeaverEmulatorAudio?: unknown; addEventListener: () => void } = {
+      addEventListener: () => undefined,
+    };
+    vi.stubGlobal("window", page);
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    vi.resetModules();
+    await import("../../src/public/react/emulator-audio-context.ts");
+    const parent = { __romWeaverEmulatorAudio: page.__romWeaverEmulatorAudio, postMessage: () => undefined };
     const createAudio = () => {
       const audio = {
         resume: vi.fn(async () => undefined),

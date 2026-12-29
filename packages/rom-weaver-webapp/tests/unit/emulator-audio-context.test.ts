@@ -12,6 +12,7 @@ import {
 type TestAudioBridge = {
   hasPrepared: (gameName: string) => boolean;
   prepare: (gameName: string) => boolean;
+  resume: (context: AudioContext) => void;
   takePrepared: (gameName: string, options?: AudioContextOptions) => AudioContext | null;
 };
 
@@ -149,6 +150,20 @@ describe("emulator audio context", () => {
     expect(bridge().hasPrepared("game-a")).toBe(true);
     expect(bridge().takePrepared("game-a")).toBe(contexts[0]);
     expect(contexts[0].close).not.toHaveBeenCalled();
+  });
+
+  it("resumes audio that the last player suspended while hidden", () => {
+    prepareEmulatorAudioContext("game-a");
+    bridge().takePrepared("game-a");
+    contexts[0].state = "suspended";
+    contexts[0].resume.mockClear();
+
+    // A restart from the Save editor replaces the player with no tap.
+    releaseEmulatorAudioContext("game-a");
+    bridge().takePrepared("game-a");
+
+    expect(contexts[0].resume).toHaveBeenCalledOnce();
+    expect(contexts[0].state).toBe("running");
   });
 
   it("closes the released audio when a newer context is waiting", () => {
