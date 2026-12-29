@@ -1503,10 +1503,10 @@ export const ROM_WEAVER_CONTAINER_FORMATS = [
   {
     "aliases": [],
     "capabilities": {
-      "create": false,
+      "create": true,
       "createThreads": {
-        "maxThreads": 1,
-        "parallel": false
+        "maxThreads": null,
+        "parallel": true
       },
       "extract": true,
       "extractThreads": {

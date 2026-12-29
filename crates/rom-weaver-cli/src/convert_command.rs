@@ -143,6 +143,18 @@ fn is_gamecube_or_wii(path: &Path) -> bool {
     matches!(identity.platform, Some(platform::GAMECUBE | platform::WII))
 }
 
+fn is_wii_disc(path: &Path) -> bool {
+    let identity = rom_weaver_checksum::rom_identity::detect_rom_identity_for_path(path);
+    identity.platform == Some(platform::WII)
+}
+
+fn is_nod_disc_container(handler: &dyn ContainerHandler) -> bool {
+    matches!(
+        handler.descriptor().name,
+        "rvz" | "wia" | "gcz" | "wbfs" | "gc-ciso" | "tgc" | "nfs"
+    )
+}
+
 pub(super) fn validation(message: impl Into<String>) -> RomWeaverError {
     RomWeaverError::Validation(message.into())
 }
@@ -241,67 +253,150 @@ impl CliApp {
             }
             _ => None,
         };
+        if let Some(compress) = &compress {
+            ensure_compress_preserves_inputs(
+                std::slice::from_ref(&args.input),
+                &args.output,
+                &compress.resolved_format,
+            )?;
+        }
         let Some(handler) = self.convertible_container(&args.input, run.context)? else {
-            Self::refuse_select_without_archive(args)?;
-            let payload = Payload {
-                path: args.input.clone(),
-                unpacked: false,
-            };
-            match &compress {
-                Some(compress) if run.target.is_archive() => {
-                    let (inputs, _) = Self::archive_inputs(&payload.path)?;
-                    ensure_compress_preserves_inputs(
-                        &inputs,
-                        &args.output,
-                        &compress.resolved_format,
-                    )?;
-                }
-                Some(compress) => {
-                    if Self::needs_cci(&payload.path, z3ds_payload_of_extension(&args.output))? {
-                        self.validate_cia(&payload.path, run.context)?;
-                    } else if Self::track_for_block_image(compress, &payload.path)?.is_none() {
-                        Self::check_z3ds_output_type(&payload.path, &args.output)?;
-                        self.validate_convert_create(compress, &payload.path, run)?;
-                    }
-                }
-                None => {
-                    let step = self.plan_raw_step(&payload, run)?;
-                    if step == RawStep::Cci {
-                        self.validate_cia(&payload.path, run.context)?;
-                    }
-                    let tracks = match &step {
-                        RawStep::Sheet(sheet) => {
-                            disc_files(sheet, Some(&Self::output_stem(&args.output)?))?
-                                .companions
-                                .into_iter()
-                                .map(|(_, name)| args.output.with_file_name(name))
-                                .collect()
-                        }
-                        RawStep::CueForIso => vec![args.output.with_extension("bin")],
-                        _ => Vec::new(),
-                    };
-                    for track in tracks {
-                        Self::refuse_track_over_sheet(&track, &args.output)?;
-                        check_output_available(&track, args.force)?;
-                        plan.writes.push(track);
-                    }
-                }
-            }
+            self.plan_convert_unpacked(&mut plan, run, compress.as_ref())?;
+            self.plan_split_wbfs_writes(&mut plan, run, compress.as_ref())?;
             return Ok(plan);
         };
         let decodes_directly = compress
             .as_ref()
             .is_some_and(|compress| self.reads_input_directly(compress, &args.input, run));
-        if !decodes_directly {
-            self.check_convert_selection(handler.as_ref(), run)?;
-            if !run.target.is_archive() {
-                plan.notes.push(format!(
-                    "what `{}` holds is checked only when the conversion runs",
-                    args.input.display()
-                ));
-            }
+        if decodes_directly {
+            self.plan_split_wbfs_writes(&mut plan, run, compress.as_ref())?;
+        } else {
+            self.plan_convert_indirect(&mut plan, run, compress.as_ref(), handler.as_ref())?;
         }
         Ok(plan)
+    }
+
+    /// Dry run for an input that is the payload itself, with no container.
+    fn plan_convert_unpacked(
+        &self,
+        plan: &mut ConvertPlan,
+        run: &ConvertRun<'_>,
+        compress: Option<&CompressPlan>,
+    ) -> Result<()> {
+        let args = run.args;
+        Self::refuse_select_without_archive(args)?;
+        let payload = Payload {
+            path: args.input.clone(),
+            unpacked: false,
+        };
+        match compress {
+            Some(compress) if run.target.is_archive() => {
+                let (inputs, _) = Self::archive_inputs(&payload.path)?;
+                ensure_compress_preserves_inputs(&inputs, &args.output, &compress.resolved_format)?;
+            }
+            Some(compress) => {
+                if Self::needs_cci(&payload.path, z3ds_payload_of_extension(&args.output))? {
+                    self.validate_cia(&payload.path, run.context)?;
+                } else if Self::track_for_block_image(compress, &payload.path)?.is_none() {
+                    Self::check_z3ds_output_type(&payload.path, &args.output)?;
+                    self.validate_convert_create(compress, &payload.path, run)?;
+                }
+            }
+            None => {
+                self.plan_unpacked_raw(plan, &payload, run)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn plan_unpacked_raw(
+        &self,
+        plan: &mut ConvertPlan,
+        payload: &Payload,
+        run: &ConvertRun<'_>,
+    ) -> Result<()> {
+        let args = run.args;
+        let step = self.plan_raw_step(payload, run)?;
+        if step == RawStep::Cci {
+            self.validate_cia(&payload.path, run.context)?;
+        }
+        let tracks = match &step {
+            RawStep::Sheet(sheet) => disc_files(sheet, Some(&Self::output_stem(&args.output)?))?
+                .companions
+                .into_iter()
+                .map(|(_, name)| args.output.with_file_name(name))
+                .collect(),
+            RawStep::CueForIso => vec![args.output.with_extension("bin")],
+            _ => Vec::new(),
+        };
+        for track in tracks {
+            Self::refuse_track_over_sheet(&track, &args.output)?;
+            check_output_available(&track, args.force)?;
+            plan.writes.push(track);
+        }
+        Ok(())
+    }
+
+    fn plan_convert_indirect(
+        &self,
+        plan: &mut ConvertPlan,
+        run: &ConvertRun<'_>,
+        compress: Option<&CompressPlan>,
+        handler: &dyn ContainerHandler,
+    ) -> Result<()> {
+        if let Some(compress) = compress
+            && self.targets_nod_container(compress)
+            && is_nod_disc_container(handler)
+        {
+            self.validate_convert_create(compress, &run.args.input, run)?;
+        }
+        self.check_convert_selection(handler, run)?;
+        if !run.target.is_archive() {
+            plan.notes.push(format!(
+                "what `{}` holds is checked only when the conversion runs",
+                run.args.input.display()
+            ));
+        }
+        Ok(())
+    }
+
+    /// Lists every split WBFS output part a dry run will write for direct-decoding input.
+    fn plan_split_wbfs_writes(
+        &self,
+        plan: &mut ConvertPlan,
+        run: &ConvertRun<'_>,
+        compress: Option<&CompressPlan>,
+    ) -> Result<()> {
+        let Some(compress) = compress else {
+            return Ok(());
+        };
+        if !compress.resolved_format.eq_ignore_ascii_case("wbfs")
+            || self
+                .validate_convert_create(compress, &run.args.input, run)
+                .is_err()
+        {
+            return Ok(());
+        }
+        let request = ContainerCreateRequest {
+            rvz_block_size: None,
+            archive_names: None,
+            inputs: vec![run.args.input.clone()],
+            output: run.args.output.clone(),
+            format: compress.resolved_format.clone(),
+            codec: compress.codec.clone(),
+            level: compress.level,
+            parent: None,
+            overwrite: compress.force,
+        };
+        let estimated = compress
+            .handler
+            .create_dry_run_size(&request, run.context)?;
+        plan.writes = rom_weaver_containers::wbfs_planned_part_paths(
+            &run.args.output,
+            estimated,
+            rom_weaver_containers::wbfs_split_size(),
+        );
+        Ok(())
     }
 
     /// Fail a plan whose `--select` patterns match nothing in the input, without unpacking it.
@@ -534,8 +629,15 @@ impl CliApp {
             &plan.resolved_format,
             args.rvz_block_size,
         )?;
+        if args.level.is_some() && plan.level.is_none() && plan.codec.is_none() {
+            return Err(RomWeaverError::usage(format!(
+                "{} is not compressed, so it takes no --level",
+                plan.resolved_format
+            )));
+        }
         plan.command = COMMAND;
         plan.rvz_block_size = args.rvz_block_size;
+        plan.force = args.force;
         Ok(plan)
     }
 
@@ -581,23 +683,34 @@ impl CliApp {
                 level: plan.level,
                 rvz_block_size: plan.rvz_block_size,
                 parent: None,
+                overwrite: run.args.force,
             },
             run.context,
         )
     }
 
-    /// RVZ creation decodes every GameCube and Wii container itself, so those need no
-    /// intermediate ISO.
+    fn targets_nod_container(&self, plan: &CompressPlan) -> bool {
+        plan.handler.descriptor().matches_name("rvz")
+            || plan.handler.descriptor().matches_name("wbfs")
+    }
+
+    /// RVZ and WBFS creation decode containers themselves, so they need no intermediate ISO.
     fn reads_input_directly(
         &self,
         plan: &CompressPlan,
         input: &Path,
         run: &ConvertRun<'_>,
     ) -> bool {
-        plan.handler.descriptor().matches_name("rvz")
+        self.targets_nod_container(plan)
             && self
                 .validate_convert_create(plan, input, run)
-                .inspect_err(|error| trace!(%error, "convert: input needs unpacking before rvz"))
+                .inspect_err(|error| {
+                    trace!(
+                        %error,
+                        format = plan.handler.descriptor().name,
+                        "convert: input needs unpacking before container create"
+                    )
+                })
                 .is_ok()
     }
 
@@ -617,7 +730,7 @@ impl CliApp {
         iso_track(input)
     }
 
-    /// CHD, RVZ, Z3DS, CSO, and ZSO hold one disc or ROM. PBP holds one to five discs.
+    /// CHD, RVZ, WBFS, Z3DS, CSO, and ZSO hold one disc or ROM. PBP holds one to five discs.
     fn convert_to_rom_container(&self, run: &ConvertRun<'_>) -> Result<OperationReport> {
         let plan = self.plan_convert_container(run)?;
         let source = &run.args.input;
@@ -627,6 +740,12 @@ impl CliApp {
                 unpacked: false,
             }
         } else {
+            if self.targets_nod_container(&plan)
+                && let Some(handler) = self.convertible_container(source, run.context)?
+                && is_nod_disc_container(handler.as_ref())
+            {
+                self.validate_convert_create(&plan, source, run)?;
+            }
             self.unpack_convert_input(run)?
         };
         let input = if Self::needs_cci(&payload.path, z3ds_payload_of_extension(&run.args.output))?
@@ -643,11 +762,8 @@ impl CliApp {
             payload.path
         };
         ensure_split_wbfs_inputs_complete(std::slice::from_ref(&input), &plan.resolved_format)?;
-        ensure_compress_preserves_inputs(
-            std::slice::from_ref(&input),
-            &run.args.output,
-            &plan.resolved_format,
-        )?;
+        let guarded_inputs = vec![input.clone(), run.args.input.clone()];
+        ensure_compress_preserves_inputs(&guarded_inputs, &run.args.output, &plan.resolved_format)?;
         // Refuse a payload the format cannot hold before anything is written.
         self.validate_convert_create(&plan, &input, run)?;
         Ok(self.compress_create(plan, vec![input], run.args.output.clone(), run.context))
@@ -955,7 +1071,9 @@ impl CliApp {
             outputs.push("iso".to_string());
         }
         let gamecube_or_wii = is_gamecube_or_wii(path);
-        let compressed: &[&str] = if gamecube_or_wii {
+        let compressed: &[&str] = if is_wii_disc(path) {
+            &["iso", "gcm", "rvz", "wbfs"]
+        } else if gamecube_or_wii {
             &["iso", "gcm", "rvz"]
         } else {
             &["chd"]

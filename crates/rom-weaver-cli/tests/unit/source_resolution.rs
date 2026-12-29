@@ -123,6 +123,7 @@ fn make_zip(app: &CliApp, output: &Path, inputs: &[PathBuf], context: &Operation
                 codec: None,
                 level: None,
                 parent: None,
+                overwrite: false,
             },
             context,
         )

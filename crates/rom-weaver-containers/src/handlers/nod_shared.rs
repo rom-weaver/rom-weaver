@@ -102,9 +102,17 @@ fn write_header_text_details(
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct NodCreateThreadPlan {
-    preloader_threads: usize,
-    processor_threads: usize,
+pub(crate) struct NodCreateThreadPlan {
+    pub(crate) preloader_threads: usize,
+    pub(crate) processor_threads: usize,
+}
+
+/// Progress counters for one `maybe_emit_create_progress` update.
+pub(crate) struct CreateProgress<'a> {
+    pub(crate) total_units: u64,
+    pub(crate) processed_units: u64,
+    pub(crate) last_emitted_percent: &'a mut u8,
+    pub(crate) execution: &'a ThreadExecution,
 }
 
 #[cfg(target_family = "wasm")]
@@ -204,7 +212,7 @@ impl NodHandlerCore {
         self.negotiated_threads(execution)
     }
 
-    fn create_thread_plan(&self, execution: &ThreadExecution) -> NodCreateThreadPlan {
+    pub(crate) fn create_thread_plan(&self, execution: &ThreadExecution) -> NodCreateThreadPlan {
         let total_threads = self.negotiated_threads(execution);
         if total_threads == 0 {
             return NodCreateThreadPlan {
@@ -240,7 +248,7 @@ impl NodHandlerCore {
         (plan.preloader_threads, plan.processor_threads)
     }
 
-    fn read_options(&self, preloader_threads: usize) -> NodDiscOptions {
+    pub(crate) fn read_options(&self, preloader_threads: usize) -> NodDiscOptions {
         NodDiscOptions {
             preloader_threads,
             ..Default::default()
@@ -286,7 +294,7 @@ impl NodHandlerCore {
         })
     }
 
-    fn open_disc_from_path_or_stream(
+    pub(crate) fn open_disc_from_path_or_stream(
         &self,
         source: &Path,
         options: &NodDiscOptions,
@@ -748,6 +756,41 @@ impl NodHandlerCore {
             .map_err(|error| self.create_open_error(input, &error))
     }
 
+    pub(crate) fn maybe_emit_create_progress(
+        &self,
+        context: &OperationContext,
+        progress: CreateProgress<'_>,
+    ) {
+        let CreateProgress {
+            total_units,
+            processed_units,
+            last_emitted_percent,
+            execution,
+        } = progress;
+        if total_units == 0 || processed_units == 0 {
+            return;
+        }
+        let percent_bucket = (((processed_units.min(total_units) as u128) * 100)
+            / total_units as u128)
+            .min(100) as u8;
+        if percent_bucket == 0 || percent_bucket >= 100 || percent_bucket <= *last_emitted_percent {
+            return;
+        }
+        let start_bucket = last_emitted_percent.saturating_add(1);
+        for bucket in start_bucket..=percent_bucket {
+            emit_container_running_progress(
+                context,
+                "compress",
+                self.format_name(),
+                "create",
+                format!("creating {} ({bucket}%)", self.format_name()),
+                bucket as f32,
+                Some(execution),
+            );
+        }
+        *last_emitted_percent = percent_bucket;
+    }
+
     pub(crate) fn process_create_with_progress<F>(
         &self,
         input: &Path,
@@ -867,7 +910,7 @@ impl NodHandlerCore {
 }
 
 /// Generate an extract-only NOD container handler that forwards every operation to a shared
-/// [`NodHandlerCore`]. The five GameCube/Wii compressed formats (GCZ/WBFS/TGC/NFS/WIA) decode
+/// [`NodHandlerCore`]. The four GameCube/Wii extract-only formats (GCZ/TGC/NFS/WIA) decode
 /// identically; only the descriptor and [`NodFormat`] variant differ. `create` is rejected with
 /// the standard "extract-only" message.
 macro_rules! nod_extract_only_handler {
@@ -924,7 +967,7 @@ macro_rules! nod_extract_only_handler {
 pub(crate) use nod_extract_only_handler;
 
 /// The error of a failed nod create: a storage-full or out-of-memory write is coded, anything else is validation.
-fn nod_create_error(format_name: &str, error: &crate::nod::Error) -> RomWeaverError {
+pub(crate) fn nod_create_error(format_name: &str, error: &crate::nod::Error) -> RomWeaverError {
     let message = format!("{format_name} create failed: {error}");
     let code = match error {
         crate::nod::Error::Io(_, source) => rom_weaver_core::io_error_code(source),
@@ -939,7 +982,7 @@ fn nod_create_error(format_name: &str, error: &crate::nod::Error) -> RomWeaverEr
 
 /// Fails nod's per-block write callback once `cancel` trips, which stops its reader and
 /// compressor threads; the caller reports the error as `Cancelled`.
-fn cancel_nod_write(cancel: &CancellationToken) -> std::io::Result<()> {
+pub(crate) fn cancel_nod_write(cancel: &CancellationToken) -> std::io::Result<()> {
     if cancel.is_cancelled() {
         return Err(std::io::Error::other("operation cancelled"));
     }
@@ -947,7 +990,7 @@ fn cancel_nod_write(cancel: &CancellationToken) -> std::io::Result<()> {
 }
 
 /// File name only, so errors do not leak internal staging directories (e.g. `/work` in the browser).
-fn display_input_name(input: &Path) -> String {
+pub(crate) fn display_input_name(input: &Path) -> String {
     input.file_name().map_or_else(
         || input.display().to_string(),
         |name| name.to_string_lossy().into_owned(),

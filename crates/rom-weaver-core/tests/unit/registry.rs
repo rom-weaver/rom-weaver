@@ -313,6 +313,7 @@ fn guard_create_request() -> ContainerCreateRequest {
         codec: None,
         level: None,
         parent: None,
+        overwrite: false,
     }
 }
 

@@ -332,3 +332,1039 @@ fn split_wbfs_identifies_by_the_extracted_iso_hash() {
     assert_eq!(identify["status"], "matched", "{json}");
     assert_eq!(identify["matches"][0]["name"], "RW Test Disc");
 }
+
+const WBFS_SPLIT_4MIB_MINUS_32KIB: &str = "4161536";
+
+fn convert_wbfs(input: &Path, output: &Path, extra: &[&str], expected_code: i32) -> Value {
+    let mut args = vec![
+        "convert",
+        path_str(input),
+        "--output",
+        path_str(output),
+        "--json",
+    ];
+    args.extend_from_slice(extra);
+    parse_single_json_line(&command_stdout(&args, expected_code))
+}
+
+#[test]
+fn compress_wii_iso_to_split_wbfs_and_extracts_byte_exact() {
+    let temp = setup_temp_dir();
+    let iso_bytes = build_test_wii_iso(4);
+    let iso = temp.child("wii.iso");
+    fs::write(iso.path(), &iso_bytes).expect("wii iso");
+    let output = temp.child("game.wbfs");
+    let part1 = temp.child("game.wbf1");
+    let events = run_json_events_with_env(
+        &[
+            "compress",
+            "--input",
+            path_str(iso.path()),
+            "--format",
+            "wbfs",
+            "--output",
+            path_str(output.path()),
+            "--jsonl",
+        ],
+        &[(
+            "ROM_WEAVER_TEST_WBFS_SPLIT_BYTES",
+            WBFS_SPLIT_4MIB_MINUS_32KIB,
+        )],
+        0,
+    );
+    assert_running_percent_event(&events, "compress", "wbfs");
+    let terminal = events.last().expect("compress terminal event");
+    assert_eq!(terminal["status"], "succeeded", "{terminal}");
+    assert_eq!(terminal["format"], "wbfs");
+
+    let split_size = 4 * 1024 * 1024 - 32 * 1024;
+    let total_bytes = 3 * TEST_WII_BLOCK_SIZE as u64;
+    assert_eq!(
+        fs::metadata(output.path()).expect("part0").len(),
+        split_size
+    );
+    assert_eq!(
+        fs::metadata(part1.path()).expect("part1").len(),
+        total_bytes - split_size
+    );
+    assert!(!temp.child("game.wbf2").path().exists());
+    assert_eq!(
+        terminal["details"]["emitted_files"]
+            .as_array()
+            .expect("emitted_files")
+            .len(),
+        2
+    );
+    assert_emitted_file(terminal, output.path(), Some("archive"));
+    assert_emitted_file(terminal, part1.path(), Some("archive"));
+
+    let out = extract_to(&temp, output.path(), "extract");
+    assert_eq!(
+        fs::read(out.join("game.iso")).expect("extracted iso"),
+        iso_bytes
+    );
+}
+
+#[test]
+fn compress_split_wbfs_dry_run_reports_parts_without_writing() {
+    let temp = setup_temp_dir();
+    let iso = temp.child("wii.iso");
+    fs::write(iso.path(), build_test_wii_iso(4)).expect("wii iso");
+    let output = temp.child("dry.wbfs");
+    let part1 = temp.child("dry.wbf1");
+    let events = run_json_events_with_env(
+        &[
+            "compress",
+            "--input",
+            path_str(iso.path()),
+            "--format",
+            "wbfs",
+            "--output",
+            path_str(output.path()),
+            "--dry-run",
+            "--jsonl",
+        ],
+        &[(
+            "ROM_WEAVER_TEST_WBFS_SPLIT_BYTES",
+            WBFS_SPLIT_4MIB_MINUS_32KIB,
+        )],
+        0,
+    );
+    let terminal = events.last().expect("dry run event");
+    assert_eq!(terminal["details"]["dry_run"], true, "{terminal}");
+    assert_eq!(
+        terminal["details"]["estimated_output_bytes"],
+        3 * TEST_WII_BLOCK_SIZE as u64,
+        "{terminal}"
+    );
+    let writes: Vec<&str> = terminal["details"]["writes"]
+        .as_array()
+        .expect("writes")
+        .iter()
+        .map(|value| value.as_str().expect("write path"))
+        .collect();
+    assert_eq!(writes, [path_str(output.path()), path_str(part1.path())]);
+    assert!(!output.path().exists());
+    assert!(!part1.path().exists());
+}
+
+#[test]
+fn compress_force_replaces_split_wbfs_and_refuses_without_force() {
+    let temp = setup_temp_dir();
+    let big_iso = temp.child("big.iso");
+    fs::write(big_iso.path(), build_test_wii_iso(4)).expect("big iso");
+    let small_bytes = build_test_wii_iso(1);
+    let small_iso = temp.child("small.iso");
+    fs::write(small_iso.path(), &small_bytes).expect("small iso");
+    let output = temp.child("game.wbfs");
+    let part1 = temp.child("game.wbf1");
+
+    run_json_events_with_env(
+        &[
+            "compress",
+            "--input",
+            path_str(big_iso.path()),
+            "--format",
+            "wbfs",
+            "--output",
+            path_str(output.path()),
+            "--jsonl",
+        ],
+        &[(
+            "ROM_WEAVER_TEST_WBFS_SPLIT_BYTES",
+            WBFS_SPLIT_4MIB_MINUS_32KIB,
+        )],
+        0,
+    );
+    assert!(output.path().is_file() && part1.path().is_file());
+    let original = fs::read(output.path()).expect("original part0");
+
+    let refused_events = run_json_events_with_env(
+        &[
+            "compress",
+            "--input",
+            path_str(big_iso.path()),
+            "--format",
+            "wbfs",
+            "--output",
+            path_str(output.path()),
+            "--jsonl",
+        ],
+        &[(
+            "ROM_WEAVER_TEST_WBFS_SPLIT_BYTES",
+            WBFS_SPLIT_4MIB_MINUS_32KIB,
+        )],
+        1,
+    );
+    let refused = refused_events.last().expect("refusal event");
+    assert_eq!(refused["status"], "failed", "{refused}");
+    assert!(
+        refused["label"]
+            .as_str()
+            .expect("label")
+            .contains("overwrite"),
+        "{refused}"
+    );
+    assert_eq!(fs::read(output.path()).expect("preserved part0"), original);
+    assert!(part1.path().is_file());
+
+    let events = run_json_events_with_env(
+        &[
+            "compress",
+            "--input",
+            path_str(small_iso.path()),
+            "--format",
+            "wbfs",
+            "--output",
+            path_str(output.path()),
+            "--force",
+            "--jsonl",
+        ],
+        &[("ROM_WEAVER_TEST_WBFS_SPLIT_BYTES", "4194304")],
+        0,
+    );
+    let terminal = events.last().expect("overwrite event");
+    assert_eq!(terminal["status"], "succeeded", "{terminal}");
+    assert_eq!(
+        terminal["details"]["emitted_files"]
+            .as_array()
+            .expect("emitted_files")
+            .len(),
+        1
+    );
+    assert!(output.path().is_file());
+    assert!(!part1.path().exists(), "superseded .wbf1 must be removed");
+    let out = extract_to(&temp, output.path(), "extract-small");
+    assert_eq!(
+        fs::read(out.join("game.iso")).expect("extracted small iso"),
+        small_bytes
+    );
+}
+
+#[test]
+fn convert_wii_images_to_wbfs_and_refuse_non_wii_or_invalid_options() {
+    let temp = setup_temp_dir();
+    let iso_bytes = build_test_wii_iso(4);
+    let iso = temp.child("wii.iso");
+    fs::write(iso.path(), &iso_bytes).expect("wii iso");
+
+    let from_iso = temp.child("from-iso.wbfs");
+    let report = convert_wbfs(iso.path(), from_iso.path(), &[], 0);
+    assert_eq!(report["status"], "succeeded", "{report}");
+    assert_eq!(report["format"], "wbfs");
+    assert_emitted_file(&report, from_iso.path(), Some("archive"));
+    let out = extract_to(&temp, from_iso.path(), "from-iso");
+    assert_eq!(
+        fs::read(out.join("from-iso.iso")).expect("extracted iso"),
+        iso_bytes
+    );
+    let expected_wbfs = fs::read(from_iso.path()).expect("wbfs bytes");
+
+    let rvz = temp.child("wii.rvz");
+    command_stdout(
+        &[
+            "compress",
+            "--input",
+            path_str(iso.path()),
+            "--format",
+            "rvz",
+            "--output",
+            path_str(rvz.path()),
+            "--threads",
+            "1",
+            "--jsonl",
+        ],
+        0,
+    );
+    let from_rvz = temp.child("from-rvz.wbfs");
+    convert_wbfs(rvz.path(), from_rvz.path(), &[], 0);
+    assert_eq!(fs::read(from_rvz.path()).expect("rvz wbfs"), expected_wbfs);
+
+    let zip = temp.child("wii.zip");
+    command_stdout(
+        &[
+            "compress",
+            "--input",
+            path_str(iso.path()),
+            "--format",
+            "zip",
+            "--output",
+            path_str(zip.path()),
+            "--jsonl",
+        ],
+        0,
+    );
+    let from_zip = temp.child("from-zip.wbfs");
+    convert_wbfs(zip.path(), from_zip.path(), &[], 0);
+    assert_eq!(fs::read(from_zip.path()).expect("zip wbfs"), expected_wbfs);
+
+    let split = temp.child("split.wbfs");
+    run_json_events_with_env(
+        &[
+            "compress",
+            "--input",
+            path_str(iso.path()),
+            "--format",
+            "wbfs",
+            "--output",
+            path_str(split.path()),
+            "--jsonl",
+        ],
+        &[(
+            "ROM_WEAVER_TEST_WBFS_SPLIT_BYTES",
+            WBFS_SPLIT_4MIB_MINUS_32KIB,
+        )],
+        0,
+    );
+    assert!(split.path().is_file() && temp.child("split.wbf1").path().is_file());
+    let whole = temp.child("whole.wbfs");
+    convert_wbfs(split.path(), whole.path(), &[], 0);
+    assert_eq!(fs::read(whole.path()).expect("whole wbfs"), expected_wbfs);
+
+    let dry = temp.child("dry.wbfs");
+    let dry_report = run_json_events_with_env(
+        &[
+            "convert",
+            path_str(iso.path()),
+            "--output",
+            path_str(dry.path()),
+            "--dry-run",
+            "--json",
+        ],
+        &[(
+            "ROM_WEAVER_TEST_WBFS_SPLIT_BYTES",
+            WBFS_SPLIT_4MIB_MINUS_32KIB,
+        )],
+        0,
+    )
+    .pop()
+    .expect("convert dry run report");
+    let writes: Vec<&str> = dry_report["details"]["writes"]
+        .as_array()
+        .expect("writes")
+        .iter()
+        .map(|value| value.as_str().expect("write path"))
+        .collect();
+    assert_eq!(
+        writes,
+        [
+            path_str(dry.path()),
+            path_str(temp.child("dry.wbf1").path())
+        ],
+        "{dry_report}"
+    );
+    assert!(!dry.path().exists());
+    assert!(!temp.child("dry.wbf1").path().exists());
+
+    let gc_bytes = build_test_gamecube_iso(0x20000);
+    let gcm = temp.child("game.gcm");
+    fs::write(gcm.path(), &gc_bytes).expect("gc iso");
+    let gc_wbfs = temp.child("gc.wbfs");
+    let report = convert_wbfs(gcm.path(), gc_wbfs.path(), &[], 1);
+    assert!(
+        report["label"]
+            .as_str()
+            .expect("label")
+            .contains("GameCube disc image, not a Wii disc image"),
+        "{report}"
+    );
+    assert!(!gc_wbfs.path().exists());
+    let gc_rvz = temp.child("game.rvz");
+    command_stdout(
+        &[
+            "compress",
+            "--input",
+            path_str(gcm.path()),
+            "--format",
+            "rvz",
+            "--output",
+            path_str(gc_rvz.path()),
+            "--threads",
+            "1",
+            "--jsonl",
+        ],
+        0,
+    );
+    let gc_rvz_wbfs = temp.child("gc-rvz.wbfs");
+    let report = convert_wbfs(gc_rvz.path(), gc_rvz_wbfs.path(), &[], 1);
+    assert!(
+        report["label"]
+            .as_str()
+            .expect("label")
+            .contains("GameCube disc image, not a Wii disc image"),
+        "{report}"
+    );
+    assert!(!gc_rvz_wbfs.path().exists());
+
+    let invalid = temp.child("invalid.wbfs");
+    for (extra, code) in [(&["--level", "max"][..], 2), (&["--codec", "zstd"][..], 1)] {
+        let report = convert_wbfs(iso.path(), invalid.path(), extra, code);
+        assert!(
+            report["label"]
+                .as_str()
+                .expect("label")
+                .contains("wbfs is not compressed"),
+            "{report}"
+        );
+        assert!(!invalid.path().exists());
+    }
+
+    let wii_refusal = convert_wbfs(iso.path(), temp.child("wii.xiso").path(), &[], 1);
+    assert!(
+        wii_refusal["label"]
+            .as_str()
+            .expect("label")
+            .contains(".wbfs"),
+        "{wii_refusal}"
+    );
+    let gc_refusal = convert_wbfs(gcm.path(), temp.child("gc.xiso").path(), &[], 1);
+    assert!(
+        !gc_refusal["label"]
+            .as_str()
+            .expect("label")
+            .contains(".wbfs"),
+        "{gc_refusal}"
+    );
+}
+
+#[test]
+fn patch_apply_writes_split_wbfs_for_explicit_and_inferred_outputs() {
+    let temp = setup_temp_dir();
+    let iso_bytes = build_test_wii_iso(4);
+    let iso = temp.child("wii.iso");
+    fs::write(iso.path(), &iso_bytes).expect("wii iso");
+    let patch = temp.child("mod.ips");
+    let patch_bytes = build_ips_patch(
+        vec![TestIpsRecord::Literal {
+            offset: 0x100,
+            data: vec![0x99, 0xA5, 0x5A],
+        }],
+        None,
+    );
+    fs::write(patch.path(), &patch_bytes).expect("ips patch");
+    let mut patched = iso_bytes.clone();
+    patched[0x100..0x103].copy_from_slice(&[0x99, 0xA5, 0x5A]);
+    let envs = [(
+        "ROM_WEAVER_TEST_WBFS_SPLIT_BYTES",
+        WBFS_SPLIT_4MIB_MINUS_32KIB,
+    )];
+
+    let explicit = temp.child("explicit.wbfs");
+    let explicit_part1 = temp.child("explicit.wbf1");
+    let events = parse_json_lines(&command_stdout_with_env(
+        &[
+            "patch",
+            "apply",
+            "--input",
+            path_str(iso.path()),
+            "--patch",
+            path_str(patch.path()),
+            "--output",
+            path_str(explicit.path()),
+            "--threads",
+            "1",
+            "--jsonl",
+        ],
+        &envs,
+        0,
+    ));
+    let report = events.last().expect("explicit patch report").clone();
+    assert_patch_apply_running_progress(&events, &report);
+    assert_eq!(report["status"], "succeeded", "{report}");
+    assert!(explicit.path().is_file() && explicit_part1.path().is_file());
+    assert_eq!(
+        report["details"]["emitted_files"]
+            .as_array()
+            .expect("emitted_files")
+            .len(),
+        2
+    );
+    let out = extract_to(&temp, explicit.path(), "explicit-extract");
+    assert_eq!(
+        fs::read(out.join("explicit.iso")).expect("explicit iso"),
+        patched
+    );
+
+    let inferred = temp.child("wii-patched.wbfs");
+    let inferred_part1 = temp.child("wii-patched.wbf1");
+    let events = parse_json_lines(&command_stdout_with_env(
+        &[
+            "patch",
+            "apply",
+            "--input",
+            path_str(iso.path()),
+            "--patch",
+            path_str(patch.path()),
+            "--compress-format",
+            "wbfs",
+            "--threads",
+            "1",
+            "--jsonl",
+        ],
+        &envs,
+        0,
+    ));
+    let report = events.last().expect("inferred patch report").clone();
+    assert_patch_apply_running_progress(&events, &report);
+    assert_eq!(report["status"], "succeeded", "{report}");
+    assert!(inferred.path().is_file() && inferred_part1.path().is_file());
+    assert_eq!(
+        report["details"]["emitted_files"]
+            .as_array()
+            .expect("emitted_files")
+            .len(),
+        2
+    );
+    let out = extract_to(&temp, inferred.path(), "inferred-extract");
+    assert_eq!(
+        fs::read(out.join("wii-patched.iso")).expect("inferred iso"),
+        patched
+    );
+}
+
+#[test]
+fn formats_json_reports_wbfs_create_and_extract_capabilities() {
+    let report = parse_single_json_line(&command_stdout(&["formats", "--json"], 0));
+    let wbfs = report["containers"]
+        .as_array()
+        .expect("containers")
+        .iter()
+        .find(|format| format["name"] == "wbfs")
+        .expect("wbfs is registered");
+    assert_eq!(wbfs["create"], true);
+    assert_eq!(wbfs["extract"], true);
+    assert_eq!(wbfs["codecs"], serde_json::json!([]));
+}
+
+#[test]
+fn compress_wbfs_rejects_explicit_level_profile() {
+    let temp = setup_temp_dir();
+    let iso = temp.child("wii.iso");
+    fs::write(iso.path(), build_test_wii_iso(1)).expect("wii iso");
+    let output = temp.child("out.wbfs");
+    for (extra, code) in [
+        (&["--level", "max"][..], 2),
+        (&["--level", "low"][..], 2),
+        (&["--codec", "zstd"][..], 1),
+    ] {
+        for dry_run in [false, true] {
+            let mut args = vec![
+                "compress",
+                "--input",
+                path_str(iso.path()),
+                "--format",
+                "wbfs",
+                "--output",
+                path_str(output.path()),
+                "--jsonl",
+            ];
+            args.extend_from_slice(extra);
+            if dry_run {
+                args.push("--dry-run");
+            }
+            let events = run_json_events(&args, code);
+            let terminal = events.last().expect("reject event");
+            assert!(
+                terminal["label"]
+                    .as_str()
+                    .expect("label")
+                    .contains("wbfs is not compressed"),
+                "{terminal}"
+            );
+            assert!(!output.path().exists());
+        }
+    }
+}
+
+#[test]
+fn patch_apply_inferred_wbfs_skips_an_existing_continuation_part() {
+    let temp = setup_temp_dir();
+    let iso_bytes = build_test_wii_iso(4);
+    let iso = temp.child("wii.iso");
+    fs::write(iso.path(), &iso_bytes).expect("wii iso");
+    let patch = temp.child("mod.ips");
+    let patch_bytes = build_ips_patch(
+        vec![TestIpsRecord::Literal {
+            offset: 0x100,
+            data: vec![0x99, 0xA5, 0x5A],
+        }],
+        None,
+    );
+    fs::write(patch.path(), &patch_bytes).expect("ips patch");
+    let mut patched = iso_bytes;
+    patched[0x100..0x103].copy_from_slice(&[0x99, 0xA5, 0x5A]);
+    let decoy = temp.child("wii-patched.wbf1");
+    fs::write(decoy.path(), b"decoy").expect("decoy part1");
+
+    let events = run_json_events_with_env(
+        &[
+            "patch",
+            "apply",
+            "--input",
+            path_str(iso.path()),
+            "--patch",
+            path_str(patch.path()),
+            "--compress-format",
+            "wbfs",
+            "--threads",
+            "1",
+            "--jsonl",
+        ],
+        &[(
+            "ROM_WEAVER_TEST_WBFS_SPLIT_BYTES",
+            WBFS_SPLIT_4MIB_MINUS_32KIB,
+        )],
+        0,
+    );
+    let report = events.last().expect("inferred patch report").clone();
+    assert_eq!(report["status"], "succeeded", "{report}");
+    let chosen = temp.child("wii-patched-1.wbfs");
+    assert!(chosen.path().is_file());
+    assert!(temp.child("wii-patched-1.wbf1").path().is_file());
+    assert_eq!(fs::read(decoy.path()).expect("decoy preserved"), b"decoy");
+    let out = extract_to(&temp, chosen.path(), "inferred-suffix-extract");
+    assert_eq!(
+        fs::read(out.join("wii-patched-1.iso")).expect("extracted iso"),
+        patched
+    );
+}
+
+#[test]
+fn patch_apply_refuses_split_wbfs_continuation_colliding_with_sources() {
+    let temp = setup_temp_dir();
+    let iso_bytes = build_test_wii_iso(4);
+    let patch = temp.child("mod.ips");
+    let patch_bytes = build_ips_patch(
+        vec![TestIpsRecord::Literal {
+            offset: 0x100,
+            data: vec![0x99, 0xA5, 0x5A],
+        }],
+        None,
+    );
+    fs::write(patch.path(), &patch_bytes).expect("ips patch");
+    let envs = [(
+        "ROM_WEAVER_TEST_WBFS_SPLIT_BYTES",
+        WBFS_SPLIT_4MIB_MINUS_32KIB,
+    )];
+
+    // Input named like the output's continuation part.
+    let colliding_input = temp.child("coll.wbf1");
+    fs::write(colliding_input.path(), &iso_bytes).expect("colliding input");
+    let output = temp.child("coll.wbfs");
+    let events = run_json_events_with_env(
+        &[
+            "patch",
+            "apply",
+            "--input",
+            path_str(colliding_input.path()),
+            "--patch",
+            path_str(patch.path()),
+            "--output",
+            path_str(output.path()),
+            "--force",
+            "--threads",
+            "1",
+            "--jsonl",
+        ],
+        &envs,
+        1,
+    );
+    let report = events.last().expect("collision report");
+    assert!(
+        report["label"]
+            .as_str()
+            .expect("label")
+            .contains("split sibling"),
+        "{report}"
+    );
+    assert_eq!(
+        fs::read(colliding_input.path()).expect("input preserved"),
+        iso_bytes
+    );
+    assert!(!output.path().exists());
+
+    // Patch file named like the output's continuation part.
+    let input = temp.child("wii.iso");
+    fs::write(input.path(), &iso_bytes).expect("wii iso");
+    let colliding_patch = temp.child("coll2.wbf1");
+    fs::write(colliding_patch.path(), &patch_bytes).expect("colliding patch");
+    let output2 = temp.child("coll2.wbfs");
+    let events = run_json_events_with_env(
+        &[
+            "patch",
+            "apply",
+            "--input",
+            path_str(input.path()),
+            "--patch",
+            path_str(colliding_patch.path()),
+            "--output",
+            path_str(output2.path()),
+            "--force",
+            "--threads",
+            "1",
+            "--jsonl",
+        ],
+        &envs,
+        1,
+    );
+    let report = events.last().expect("patch collision report");
+    assert!(
+        report["label"]
+            .as_str()
+            .expect("label")
+            .contains("split sibling"),
+        "{report}"
+    );
+    assert_eq!(
+        fs::read(colliding_patch.path()).expect("patch preserved"),
+        patch_bytes
+    );
+    assert!(!output2.path().exists());
+}
+
+#[test]
+fn compress_dry_run_refuses_undeclared_orphan_continuation_with_force() {
+    let temp = setup_temp_dir();
+    let iso = temp.child("wii.iso");
+    fs::write(iso.path(), build_test_wii_iso(1)).expect("wii iso");
+    let output = temp.child("orphan.wbfs");
+    let part1 = temp.child("orphan.wbf1");
+    fs::write(part1.path(), b"orphan").expect("orphan part1");
+    for dry_run in [true, false] {
+        let mut args = vec![
+            "compress",
+            "--input",
+            path_str(iso.path()),
+            "--format",
+            "wbfs",
+            "--output",
+            path_str(output.path()),
+            "--force",
+            "--jsonl",
+        ];
+        if dry_run {
+            args.push("--dry-run");
+        }
+        let events =
+            run_json_events_with_env(&args, &[("ROM_WEAVER_TEST_WBFS_SPLIT_BYTES", "8388608")], 1);
+        let terminal = events.last().expect("orphan refusal");
+        assert!(
+            terminal["label"]
+                .as_str()
+                .expect("label")
+                .contains("not declared by the replaced WBFS header"),
+            "{terminal}"
+        );
+        assert!(!output.path().exists());
+        assert_eq!(fs::read(part1.path()).expect("orphan preserved"), b"orphan");
+    }
+}
+
+#[test]
+fn convert_refuses_archive_input_named_as_split_continuation() {
+    let temp = setup_temp_dir();
+    let wii_bytes = build_test_wii_iso(4);
+    let iso = temp.child("wii.iso");
+    fs::write(iso.path(), &wii_bytes).expect("wii iso");
+    let zip = temp.child("wii.zip");
+    command_stdout(
+        &[
+            "compress",
+            "--input",
+            path_str(iso.path()),
+            "--format",
+            "zip",
+            "--output",
+            path_str(zip.path()),
+            "--jsonl",
+        ],
+        0,
+    );
+    let zip_bytes = fs::read(zip.path()).expect("zip bytes");
+
+    let output = temp.child("old.wbfs");
+    let part1 = temp.child("old.wbf1");
+    let envs = [(
+        "ROM_WEAVER_TEST_WBFS_SPLIT_BYTES",
+        WBFS_SPLIT_4MIB_MINUS_32KIB,
+    )];
+    run_json_events_with_env(
+        &[
+            "compress",
+            "--input",
+            path_str(iso.path()),
+            "--format",
+            "wbfs",
+            "--output",
+            path_str(output.path()),
+            "--jsonl",
+        ],
+        &envs,
+        0,
+    );
+    assert!(output.path().is_file() && part1.path().is_file());
+    fs::write(part1.path(), &zip_bytes).expect("archive at continuation path");
+    let old_base = fs::read(output.path()).expect("old base");
+
+    for dry_run in [false, true] {
+        let mut args = vec![
+            "convert",
+            path_str(part1.path()),
+            "--output",
+            path_str(output.path()),
+            "--force",
+            "--json",
+        ];
+        if dry_run {
+            args.push("--dry-run");
+        }
+        let report = parse_single_json_line(&command_stdout_with_env(&args, &envs, 1));
+        assert!(
+            report["label"]
+                .as_str()
+                .expect("label")
+                .contains("refers to input"),
+            "{report}"
+        );
+        assert_eq!(fs::read(output.path()).expect("base preserved"), old_base);
+        assert_eq!(
+            fs::read(part1.path()).expect("archive preserved"),
+            zip_bytes
+        );
+    }
+}
+
+#[test]
+fn compress_dry_run_refuses_input_named_as_continuation_part() {
+    let temp = setup_temp_dir();
+    let output = temp.child("game.wbfs");
+    let part1 = temp.child("game.wbf1");
+    let envs = [(
+        "ROM_WEAVER_TEST_WBFS_SPLIT_BYTES",
+        WBFS_SPLIT_4MIB_MINUS_32KIB,
+    )];
+    let iso = temp.child("old.iso");
+    fs::write(iso.path(), build_test_wii_iso(4)).expect("old iso");
+    run_json_events_with_env(
+        &[
+            "compress",
+            "--input",
+            path_str(iso.path()),
+            "--format",
+            "wbfs",
+            "--output",
+            path_str(output.path()),
+            "--jsonl",
+        ],
+        &envs,
+        0,
+    );
+    let input_bytes = build_test_wii_iso(1);
+    fs::write(part1.path(), &input_bytes).expect("input at continuation path");
+    let old_base = fs::read(output.path()).expect("old base");
+    for dry_run in [false, true] {
+        let mut args = vec![
+            "compress",
+            "--input",
+            path_str(part1.path()),
+            "--format",
+            "wbfs",
+            "--output",
+            path_str(output.path()),
+            "--force",
+            "--jsonl",
+        ];
+        if dry_run {
+            args.push("--dry-run");
+        }
+        let events = run_json_events_with_env(&args, &envs, 1);
+        let terminal = events.last().expect("refusal event");
+        assert!(
+            terminal["label"]
+                .as_str()
+                .expect("label")
+                .contains("refers to input"),
+            "{terminal}"
+        );
+        assert_eq!(fs::read(output.path()).expect("base preserved"), old_base);
+        assert_eq!(
+            fs::read(part1.path()).expect("input preserved"),
+            input_bytes
+        );
+    }
+}
+
+#[test]
+fn patch_apply_inferred_wbfs_skips_an_existing_continuation_directory() {
+    let temp = setup_temp_dir();
+    let iso_bytes = build_test_wii_iso(4);
+    let iso = temp.child("wii.iso");
+    fs::write(iso.path(), &iso_bytes).expect("wii iso");
+    let patch = temp.child("mod.ips");
+    let patch_bytes = build_ips_patch(
+        vec![TestIpsRecord::Literal {
+            offset: 0x100,
+            data: vec![0x99, 0xA5, 0x5A],
+        }],
+        None,
+    );
+    fs::write(patch.path(), &patch_bytes).expect("ips patch");
+    let mut patched = iso_bytes;
+    patched[0x100..0x103].copy_from_slice(&[0x99, 0xA5, 0x5A]);
+    let decoy_dir = temp.child("wii-patched.wbf1");
+    fs::create_dir(decoy_dir.path()).expect("decoy directory");
+
+    let events = run_json_events_with_env(
+        &[
+            "patch",
+            "apply",
+            "--input",
+            path_str(iso.path()),
+            "--patch",
+            path_str(patch.path()),
+            "--compress-format",
+            "wbfs",
+            "--threads",
+            "1",
+            "--jsonl",
+        ],
+        &[(
+            "ROM_WEAVER_TEST_WBFS_SPLIT_BYTES",
+            WBFS_SPLIT_4MIB_MINUS_32KIB,
+        )],
+        0,
+    );
+    let report = events.last().expect("inferred patch report").clone();
+    assert_eq!(report["status"], "succeeded", "{report}");
+    let chosen = temp.child("wii-patched-1.wbfs");
+    assert!(chosen.path().is_file());
+    assert!(temp.child("wii-patched-1.wbf1").path().is_file());
+    assert!(decoy_dir.path().is_dir());
+    let out = extract_to(&temp, chosen.path(), "inferred-dir-extract");
+    assert_eq!(
+        fs::read(out.join("wii-patched-1.iso")).expect("extracted iso"),
+        patched
+    );
+}
+
+#[test]
+fn compress_and_convert_refuse_output_named_as_split_input_sibling() {
+    let temp = setup_temp_dir();
+    let iso = temp.child("wii.iso");
+    let iso_bytes = build_test_wii_iso(4);
+    fs::write(iso.path(), &iso_bytes).expect("wii iso");
+    let source = temp.child("source.wbfs");
+    let envs = [(
+        "ROM_WEAVER_TEST_WBFS_SPLIT_BYTES",
+        WBFS_SPLIT_4MIB_MINUS_32KIB,
+    )];
+    run_json_events_with_env(
+        &[
+            "compress",
+            "--input",
+            path_str(iso.path()),
+            "--format",
+            "wbfs",
+            "--output",
+            path_str(source.path()),
+            "--jsonl",
+        ],
+        &envs,
+        0,
+    );
+    let sibling = temp.child("source.wbf1");
+    let sibling_before = fs::read(sibling.path()).expect("source sibling");
+
+    for tool in ["compress", "convert"] {
+        let output = if tool == "compress" {
+            command_stdout_with_env(
+                &[
+                    "compress",
+                    "--input",
+                    path_str(source.path()),
+                    "--format",
+                    "wbfs",
+                    "--output",
+                    path_str(sibling.path()),
+                    "--force",
+                    "--jsonl",
+                ],
+                &envs,
+                1,
+            )
+        } else {
+            command_stdout_with_env(
+                &[
+                    "convert",
+                    "--input",
+                    path_str(source.path()),
+                    "--format",
+                    "wbfs",
+                    "--output",
+                    path_str(sibling.path()),
+                    "--force",
+                    "--json",
+                ],
+                &envs,
+                1,
+            )
+        };
+        let report = if tool == "compress" {
+            parse_json_lines(&output).pop().expect("compress refusal")
+        } else {
+            parse_single_json_line(&output)
+        };
+        assert!(
+            report["label"]
+                .as_str()
+                .expect("label")
+                .contains("refers to input"),
+            "{tool}: {report}"
+        );
+        assert_eq!(
+            fs::read(sibling.path()).expect("sibling preserved"),
+            sibling_before,
+            "{tool}"
+        );
+    }
+    let out = extract_to(&temp, source.path(), "source-extract");
+    assert_eq!(
+        fs::read(out.join("source.iso")).expect("source extracted"),
+        iso_bytes
+    );
+}
+
+#[test]
+fn compress_force_refuses_directory_as_undeclared_continuation_part() {
+    let temp = setup_temp_dir();
+    let iso = temp.child("wii.iso");
+    fs::write(iso.path(), build_test_wii_iso(1)).expect("wii iso");
+    let output = temp.child("orphan.wbfs");
+    let part1 = temp.child("orphan.wbf1");
+    fs::create_dir(part1.path()).expect("directory continuation");
+    let events = run_json_events_with_env(
+        &[
+            "compress",
+            "--input",
+            path_str(iso.path()),
+            "--format",
+            "wbfs",
+            "--output",
+            path_str(output.path()),
+            "--force",
+            "--jsonl",
+        ],
+        &[("ROM_WEAVER_TEST_WBFS_SPLIT_BYTES", "8388608")],
+        1,
+    );
+    let terminal = events.last().expect("directory refusal");
+    assert!(
+        terminal["label"]
+            .as_str()
+            .expect("label")
+            .contains("not declared by the replaced WBFS header"),
+        "{terminal}"
+    );
+    assert!(!output.path().exists());
+    assert!(part1.path().is_dir());
+}

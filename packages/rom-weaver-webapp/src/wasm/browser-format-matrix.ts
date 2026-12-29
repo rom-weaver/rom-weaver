@@ -129,6 +129,7 @@ const PATCH_CREATE_FORMAT_ALIASES = ROM_WEAVER_CREATE_PATCH_FORMAT_POLICY.aliase
 const CONTAINER_CREATE_SPECIAL_FAILURE_EXPECTATIONS = new Map<string, RegExp>([
   ["pbp", /PlayStation 1 Mode 2\/2352 CD images/i],
   ["rvz", /not a GameCube or Wii disc image/i],
+  ["wbfs", /not a Wii disc image/i],
   ["xiso", /not an Xbox XDVDFS image/i],
 ]);
 const BROWSER_FORMAT_MATRIX_CONTAINER_ROUND_TRIP_FORMATS = ROM_WEAVER_CONTAINER_FORMATS.filter(

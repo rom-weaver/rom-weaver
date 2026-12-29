@@ -654,6 +654,7 @@ impl CliApp {
                 codec: None,
                 level,
                 parent: None,
+                overwrite: true,
             },
             context,
         )?;

@@ -70,6 +70,7 @@ pub(super) struct CompressPlan {
     pub(super) rvz_block_size: Option<u32>,
     /// Parent CHD for a differential CHD (`compress --parent`).
     pub(super) parent: Option<PathBuf>,
+    pub(super) force: bool,
     create_threads: Option<ThreadExecution>,
 }
 
@@ -106,60 +107,28 @@ impl CliApp {
             format,
             output,
             codec,
-            level: level_profile,
+            level,
             parent,
             force,
             dry_run,
             threading: ThreadArgs { threads },
         } = args;
-        let requested_format = match format {
-            Some(value) => {
-                let trimmed = value.trim();
-                if trimmed.is_empty() {
-                    return self.finish(
-                        "compress",
-                        OperationReport::failed(
-                            OperationFamily::Container,
-                            None,
-                            "validate",
-                            "--format cannot be empty",
-                            None,
-                        ),
-                    );
-                }
-                Some(trimmed.to_string())
-            }
-            None => None,
+        let level_explicit = level.is_some();
+        let level_profile = level.unwrap_or_default();
+        let requested_format = match Self::normalize_compress_format(format) {
+            Ok(format) => format,
+            Err(report) => return self.finish("compress", *report),
         };
 
         let context = self.context(threads);
         let probe_threads = context.single_thread_execution();
-        if rvz_block_size.is_some() {
-            let validation = self
-                .resolve_container_output_format(
-                    requested_format.as_deref(),
-                    &output,
-                    "--format",
-                    "",
-                )
-                .and_then(|resolution| {
-                    ContainerCreateRequest::validate_rvz_block_size(
-                        &resolution.format,
-                        rvz_block_size,
-                    )
-                });
-            if let Err(error) = validation {
-                return self.finish(
-                    "compress",
-                    OperationReport::failed_with_error(
-                        OperationFamily::Container,
-                        requested_format.clone(),
-                        "validate",
-                        error,
-                        probe_threads,
-                    ),
-                );
-            }
+        if let Some(report) = self.compress_rvz_block_size_report(
+            requested_format.as_deref(),
+            &output,
+            rvz_block_size,
+            probe_threads.clone(),
+        ) {
+            return self.finish("compress", report);
         }
         if let Some(report) = self.validate_compress_paths(
             &input,
@@ -182,31 +151,18 @@ impl CliApp {
             Ok(plan) => plan,
             Err(report) => return self.finish("compress", *report),
         };
+        if let Some(report) =
+            Self::compress_explicit_level_report(&plan, level_explicit, probe_threads.clone())
+        {
+            return self.finish("compress", report);
+        }
         let mut plan = plan;
         plan.rvz_block_size = rvz_block_size;
+        plan.force = force;
         if let Some(parent) = parent {
-            let refusal = self
-                .require_readable_file(
-                    OperationFamily::Container,
-                    Some(plan.resolved_format.clone()),
-                    &parent,
-                    probe_threads.clone(),
-                )
-                .or_else(|| {
-                    (!plan.handler.descriptor().matches_name("chd")).then(|| {
-                        OperationReport::failed(
-                            OperationFamily::Container,
-                            Some(plan.resolved_format.clone()),
-                            "validate",
-                            format!(
-                                "--parent writes a differential CHD, so it needs CHD output; the output format is {}",
-                                plan.resolved_format
-                            ),
-                            probe_threads.clone(),
-                        )
-                    })
-                });
-            if let Some(report) = refusal {
+            if let Some(report) =
+                self.compress_parent_refusal(&plan, &parent, probe_threads.clone())
+            {
                 return self.finish("compress", report);
             }
             plan.parent = Some(parent);
@@ -248,6 +204,97 @@ impl CliApp {
             self.compress_create(plan, input, output, &context)
         };
         self.finish("compress", report)
+    }
+
+    fn normalize_compress_format(
+        format: Option<String>,
+    ) -> std::result::Result<Option<String>, Box<OperationReport>> {
+        let Some(value) = format else {
+            return Ok(None);
+        };
+        let trimmed = value.trim();
+        if trimmed.is_empty() {
+            return Err(Box::new(OperationReport::failed(
+                OperationFamily::Container,
+                None,
+                "validate",
+                "--format cannot be empty",
+                None,
+            )));
+        }
+        Ok(Some(trimmed.to_string()))
+    }
+
+    fn compress_rvz_block_size_report(
+        &self,
+        requested_format: Option<&str>,
+        output: &Path,
+        rvz_block_size: Option<u32>,
+        probe_threads: Option<ThreadExecution>,
+    ) -> Option<OperationReport> {
+        rvz_block_size?;
+        let validation = self
+            .resolve_container_output_format(requested_format, output, "--format", "")
+            .and_then(|resolution| {
+                ContainerCreateRequest::validate_rvz_block_size(&resolution.format, rvz_block_size)
+            });
+        validation.err().map(|error| {
+            OperationReport::failed_with_error(
+                OperationFamily::Container,
+                requested_format.map(str::to_string),
+                "validate",
+                error,
+                probe_threads,
+            )
+        })
+    }
+
+    fn compress_explicit_level_report(
+        plan: &CompressPlan,
+        level_explicit: bool,
+        probe_threads: Option<ThreadExecution>,
+    ) -> Option<OperationReport> {
+        if !level_explicit || plan.level.is_some() || plan.codec.is_some() {
+            return None;
+        }
+        Some(OperationReport::failed_with_error(
+            OperationFamily::Container,
+            Some(plan.resolved_format.clone()),
+            "validate",
+            RomWeaverError::usage(format!(
+                "{} is not compressed, so it takes no --level",
+                plan.resolved_format
+            )),
+            probe_threads,
+        ))
+    }
+
+    fn compress_parent_refusal(
+        &self,
+        plan: &CompressPlan,
+        parent: &Path,
+        probe_threads: Option<ThreadExecution>,
+    ) -> Option<OperationReport> {
+        self.require_readable_file(
+            OperationFamily::Container,
+            Some(plan.resolved_format.clone()),
+            parent,
+            probe_threads.clone(),
+        )
+        .or_else(|| {
+            (!plan.handler.descriptor().matches_name("chd")).then(|| {
+                OperationReport::failed(
+                    OperationFamily::Container,
+                    Some(plan.resolved_format.clone()),
+                    "validate",
+                    format!(
+                        "--parent writes a differential CHD, so it needs CHD output; the output format is {}",
+                        plan.resolved_format
+                    ),
+                    probe_threads,
+                )
+            })
+        })
     }
 
     /// The overwrite guard for a named output. A dry run gets the same refusal but does not
@@ -396,6 +443,7 @@ impl CliApp {
             level,
             rvz_block_size: None,
             parent: None,
+            force: false,
             create_threads,
         })
     }
@@ -416,6 +464,7 @@ impl CliApp {
             codec: plan.codec.clone(),
             level: plan.level,
             parent: plan.parent.clone(),
+            overwrite: plan.force,
         };
         // The real run's create fails on a bad codec, level, entry name, or input medium; a
         // dry run must fail the same way instead of promising a write that cannot happen.
@@ -489,35 +538,10 @@ impl CliApp {
             codec,
             level,
             parent,
+            force,
             create_threads,
         } = plan;
-        self.emit_running(
-            OperationLabel {
-                command,
-                family: OperationFamily::Container,
-                format: Some(handler.descriptor().name),
-            },
-            "create",
-            format!(
-                "creating {} archive from {} input(s)",
-                handler.descriptor().name,
-                input.len()
-            ),
-            None,
-            create_threads.clone(),
-        );
-        self.emit_running(
-            OperationLabel {
-                command,
-                family: OperationFamily::Container,
-                format: Some(handler.descriptor().name),
-            },
-            "create",
-            format!("preparing {} archive build", handler.descriptor().name),
-            None,
-            create_threads.clone(),
-        );
-
+        self.emit_compress_create_start(command, handler.as_ref(), input.len(), create_threads);
         let create_failed = |error| {
             OperationReport::failed_with_error(
                 OperationFamily::Container,
@@ -527,69 +551,109 @@ impl CliApp {
                 context.single_thread_execution(),
             )
         };
-        // `--force` over an existing file builds a sibling first, so a failed or
-        // cancelled run keeps the original.
-        let staged_output = match StagedOutput::new(&output) {
-            Ok(staged_output) => staged_output,
-            Err(error) => return create_failed(error),
+        // WBFS stages every split part internally; single-file formats use one outer sibling stage.
+        let staged_output = if handler.descriptor().matches_name("wbfs") {
+            None
+        } else {
+            match StagedOutput::new(&output) {
+                Ok(staged_output) => Some(staged_output),
+                Err(error) => return create_failed(error),
+            }
         };
-        let expected_output = output;
+        let request_output = staged_output
+            .as_ref()
+            .map_or_else(|| output.clone(), |staged| staged.path().to_path_buf());
         let request = ContainerCreateRequest {
             rvz_block_size,
             archive_names: archive_names.clone(),
             inputs: input,
-            output: staged_output.path().to_path_buf(),
+            output: request_output.clone(),
             format: resolved_format.clone(),
             codec,
             level,
             parent,
+            overwrite: force,
         };
-        let mut report = handler
+        let report = handler
             .create(&request, context)
             .unwrap_or_else(create_failed);
-        if staged_output.is_staged() {
-            if report.status == OperationStatus::Succeeded {
-                // A cancel that lands after the create still keeps the original.
-                report = match context
-                    .cancel()
-                    .check()
-                    .and_then(|()| staged_output.commit())
-                {
-                    Ok(()) => report,
-                    Err(error) => create_failed(error),
-                };
+        let report = match staged_output {
+            Some(staged_output) => {
+                match commit_staged_output(context, staged_output, report, &output) {
+                    Ok(report) => report,
+                    Err(error) => return create_failed(error),
+                }
             }
-            report = rename_reported_path(report, &request.output, &expected_output);
-        } else if report.status != OperationStatus::Succeeded {
-            discard_in_progress_output(&expected_output);
+            None => report,
+        };
+        if report.status != OperationStatus::Succeeded {
+            return report;
         }
-        if report.status == OperationStatus::Succeeded
-            && let Some(warning) = format_warning.as_deref()
-        {
+        let mut report = report;
+        if let Some(warning) = format_warning.as_deref() {
             report.label = format!("{}; warning: {warning}", report.label);
             Self::append_report_warnings(&mut report, [warning.to_string()]);
         }
-        if report.status == OperationStatus::Succeeded {
-            let finalizing_percent = if handler.descriptor().name == "rvz" {
-                Some(99.0)
-            } else {
-                None
-            };
-            self.emit_running(
-                OperationLabel {
-                    command,
-                    family: OperationFamily::Container,
-                    format: Some(handler.descriptor().name),
-                },
-                "create",
-                format!("finalizing `{}` archive", handler.descriptor().name),
-                finalizing_percent,
-                report.thread_execution.clone(),
-            );
-            report =
-                Self::attach_emitted_files_details(report, vec![expected_output], Some("archive"));
-        }
-        report
+        self.finalize_compress_create_report(command, handler.as_ref(), &output, report)
+    }
+
+    fn emit_compress_create_start(
+        &self,
+        command: &'static str,
+        handler: &dyn ContainerHandler,
+        input_count: usize,
+        create_threads: Option<ThreadExecution>,
+    ) {
+        let label = OperationLabel {
+            command,
+            family: OperationFamily::Container,
+            format: Some(handler.descriptor().name),
+        };
+        self.emit_running(
+            label,
+            "create",
+            format!(
+                "creating {} archive from {input_count} input(s)",
+                handler.descriptor().name
+            ),
+            None,
+            create_threads.clone(),
+        );
+        self.emit_running(
+            label,
+            "create",
+            format!("preparing {} archive build", handler.descriptor().name),
+            None,
+            create_threads,
+        );
+    }
+
+    fn finalize_compress_create_report(
+        &self,
+        command: &'static str,
+        handler: &dyn ContainerHandler,
+        expected_output: &Path,
+        report: OperationReport,
+    ) -> OperationReport {
+        let finalizing_percent = (handler.descriptor().name == "rvz").then_some(99.0);
+        self.emit_running(
+            OperationLabel {
+                command,
+                family: OperationFamily::Container,
+                format: Some(handler.descriptor().name),
+            },
+            "create",
+            format!("finalizing `{}` archive", handler.descriptor().name),
+            finalizing_percent,
+            report.thread_execution.clone(),
+        );
+        let emitted_paths = Self::emitted_file_detail_paths(report.details.as_ref());
+        let emitted_paths = if emitted_paths.is_empty() {
+            vec![expected_output.to_path_buf()]
+        } else {
+            emitted_paths
+        };
+        Self::attach_emitted_files_details(report, emitted_paths, Some("archive"))
     }
 
     /// The `--dry-run` answer for `compress`: everything that was resolved, and
@@ -606,7 +670,19 @@ impl CliApp {
         let mut details = Map::new();
         details.insert("dry_run".to_string(), json!(true));
         details.insert("command".to_string(), json!("compress"));
-        details.insert("writes".to_string(), json!([output.display().to_string()]));
+        let writes: Vec<String> =
+            match (format.eq_ignore_ascii_case("wbfs"), estimated_output_bytes) {
+                (true, Some(bytes)) => rom_weaver_containers::wbfs_planned_part_paths(
+                    output,
+                    bytes,
+                    rom_weaver_containers::wbfs_split_size(),
+                )
+                .into_iter()
+                .map(|path| path.display().to_string())
+                .collect(),
+                _ => vec![output.display().to_string()],
+            };
+        details.insert("writes".to_string(), json!(writes));
         details.insert("downloads".to_string(), json!([]));
         details.insert("read_only".to_string(), json!(false));
         details.insert(
@@ -1909,6 +1985,7 @@ impl CliApp {
             codec: None,
             level: None,
             parent: None,
+            overwrite: true,
         };
         let report = match handler.create(&request, context) {
             Ok(report) => report,
@@ -1981,6 +2058,28 @@ pub(super) fn trim_failure_summary(details: &Value) -> Option<String> {
     ))
 }
 
+/// Commits a staged create output, keeping the original when a late cancel or commit fails.
+pub(super) fn commit_staged_output(
+    context: &OperationContext,
+    staged_output: StagedOutput,
+    mut report: OperationReport,
+    destination: &Path,
+) -> Result<OperationReport> {
+    let staged_path = staged_output.path().to_path_buf();
+    if staged_output.is_staged() {
+        if report.status == OperationStatus::Succeeded {
+            context
+                .cancel()
+                .check()
+                .and_then(|()| staged_output.commit())?;
+        }
+        report = rename_reported_path(report, &staged_path, destination);
+    } else if report.status != OperationStatus::Succeeded {
+        discard_in_progress_output(destination);
+    }
+    Ok(report)
+}
+
 /// A staged create reports the sibling it wrote; name the output the user asked for.
 pub(super) fn rename_reported_path(
     mut report: OperationReport,
@@ -2012,47 +2111,82 @@ pub(super) fn ensure_compress_preserves_inputs(
     output: &Path,
     format: &str,
 ) -> Result<()> {
-    if !output.exists() {
+    let targets = compress_preserved_target_paths(output, format)?;
+    if targets.is_empty() {
         return Ok(());
     }
     let mut pending = inputs.to_vec();
-    if matches!(format, "chd" | "pbp") {
-        for input in inputs
-            .iter()
-            .filter(|input| detect_disc_sheet(input).is_some())
-        {
-            let mut sheets = vec![input.clone()];
-            if let Some(gdi) = sibling_gdi_path(input) {
-                pending.push(gdi.clone());
-                sheets.push(gdi);
-            }
-            for sheet in sheets {
-                let parent = sheet.parent().unwrap_or_else(|| Path::new("."));
-                pending.extend(
-                    enumerate_disc_sheet_refs(&sheet)?
-                        .referenced_files
-                        .into_iter()
-                        .map(|name| parent.join(name)),
-                );
-            }
-        }
+    if format.eq_ignore_ascii_case("chd") || format.eq_ignore_ascii_case("pbp") {
+        push_chd_sheet_references(inputs, &mut pending)?;
     }
     while let Some(input) = pending.pop() {
-        if paths_refer_to_same_file(&input, output) {
+        if let Some(target) = targets.iter().find(|target| {
+            paths_refer_to_same_file(&input, target)
+                || rom_weaver_containers::is_split_sibling_path(target, &input)
+                || rom_weaver_containers::is_split_sibling_path(&input, target)
+        }) {
             return Err(RomWeaverError::Validation(format!(
                 "compression output `{}` refers to input `{}`; choose a separate output file",
-                output.display(),
+                target.display(),
                 input.display()
             )));
         }
         if input.is_dir() {
-            for entry in fs::read_dir(&input)? {
-                let entry = entry?;
-                let kind = entry.file_type()?;
-                if kind.is_file() || kind.is_dir() {
-                    pending.push(entry.path());
-                }
-            }
+            push_directory_inputs(&input, &mut pending)?;
+        }
+    }
+    Ok(())
+}
+
+fn compress_preserved_target_paths(output: &Path, format: &str) -> Result<Vec<PathBuf>> {
+    if !format.eq_ignore_ascii_case("wbfs") {
+        return Ok(if output.exists() {
+            vec![output.to_path_buf()]
+        } else {
+            Vec::new()
+        });
+    }
+    let mut targets = vec![output.to_path_buf()];
+    for part in rom_weaver_containers::wbfs_existing_continuation_parts(output)? {
+        if !targets
+            .iter()
+            .any(|target| paths_refer_to_same_file(target, &part))
+        {
+            targets.push(part);
+        }
+    }
+    Ok(targets)
+}
+
+fn push_chd_sheet_references(inputs: &[PathBuf], pending: &mut Vec<PathBuf>) -> Result<()> {
+    for input in inputs
+        .iter()
+        .filter(|input| detect_disc_sheet(input).is_some())
+    {
+        let mut sheets = vec![input.clone()];
+        if let Some(gdi) = sibling_gdi_path(input) {
+            pending.push(gdi.clone());
+            sheets.push(gdi);
+        }
+        for sheet in sheets {
+            let parent = sheet.parent().unwrap_or_else(|| Path::new("."));
+            pending.extend(
+                enumerate_disc_sheet_refs(&sheet)?
+                    .referenced_files
+                    .into_iter()
+                    .map(|name| parent.join(name)),
+            );
+        }
+    }
+    Ok(())
+}
+
+fn push_directory_inputs(input: &Path, pending: &mut Vec<PathBuf>) -> Result<()> {
+    for entry in fs::read_dir(input)? {
+        let entry = entry?;
+        let kind = entry.file_type()?;
+        if kind.is_file() || kind.is_dir() {
+            pending.push(entry.path());
         }
     }
     Ok(())

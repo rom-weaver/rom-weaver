@@ -1529,6 +1529,7 @@ fn a_failed_in_place_repack_keeps_the_original_archive() {
                 codec: None,
                 level: None,
                 parent: None,
+                overwrite: false,
             },
             &context,
         )

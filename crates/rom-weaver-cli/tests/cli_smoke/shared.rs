@@ -334,6 +334,46 @@ pub(crate) fn build_test_gamecube_iso(payload_len: usize) -> Vec<u8> {
     bytes
 }
 
+pub(crate) const TEST_WII_BLOCK_SIZE: usize = 2 * 1024 * 1024;
+
+/// Synthetic Wii ISO with `blocks` 2 MiB blocks. Block 0 holds the Wii header and payload with
+/// the partition-group table (`0x40000..0x50000`) zeroed. When `blocks >= 4`, block 1 is all
+/// zero and block 2 is Wii LFG junk. WBFS omits both.
+pub(crate) fn build_test_wii_iso(blocks: usize) -> Vec<u8> {
+    let block_size = TEST_WII_BLOCK_SIZE;
+    let mut iso = vec![0u8; blocks * block_size];
+    iso[..6].copy_from_slice(b"RWII01");
+    iso[0x18..0x1C].copy_from_slice(&[0x5D, 0x1C, 0x9E, 0xA3]);
+    let title = b"rom-weaver-wii-test\0";
+    iso[0x20..0x20 + title.len()].copy_from_slice(title);
+    iso[0x60] = 1; // no partition hashes
+    iso[0x61] = 1; // no partition encryption
+    for block in 0..blocks {
+        let start = block * block_size;
+        if blocks >= 4 && block == 1 {
+            continue;
+        }
+        if blocks >= 4 && block == 2 {
+            let mut lfg = rom_weaver_containers::nod::util::lfg::LaggedFibonacci::default();
+            lfg.fill_sector_chunked(
+                &mut iso[start..start + block_size],
+                *b"RWII",
+                0,
+                start as u64,
+            );
+            continue;
+        }
+        let body_start = if block == 0 { 0x440 } else { start };
+        for (offset, byte) in iso[body_start..start + block_size].iter_mut().enumerate() {
+            let position = body_start + offset;
+            if !(0x40000..0x50000).contains(&position) {
+                *byte = ((block * 37 + offset) % 251) as u8;
+            }
+        }
+    }
+    iso
+}
+
 pub(crate) fn write_tar_gz_fixture(entries: &[(&Path, &str)], tar_gz_path: &Path) {
     let output = File::create(tar_gz_path).expect("create tar.gz fixture");
     let encoder = GzEncoder::new(output, DeflateCompression::default());

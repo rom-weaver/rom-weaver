@@ -662,7 +662,7 @@ fn conversions_that_make_no_sense_say_what_is_possible() {
         (1, &rom, "game.chd", &[], "--format chd-raw"),
         (1, &rom, "game.rvz", &[], "not a GameCube or Wii disc"),
         (1, &rom, "game.z3ds", &[], "not a 3DS image"),
-        (2, &rom, "game.wbfs", &[], "can read wbfs but not write it"),
+        (1, &rom, "game.wbfs", &[], "not a Wii disc image"),
         (1, &rom, "game.cso", &[], "no useful cso form"),
         (1, &rom, "game.zso", &[], "no useful zso form"),
         (2, &rom, "game.rar", &[], "can read rar but not write it"),

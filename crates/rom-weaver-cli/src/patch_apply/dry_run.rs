@@ -163,6 +163,22 @@ impl CliApp {
                 thread_execution,
             );
         }
+        let mut sources = vec![input.to_path_buf()];
+        sources.extend(patches.iter().cloned());
+        if let Err(error) = Self::validate_patch_apply_dry_run_wbfs(
+            &planned_output_path,
+            planned_output.as_ref(),
+            args.force,
+            &sources,
+        ) {
+            return OperationReport::failed_with_error(
+                OperationFamily::Patch,
+                None,
+                "validate",
+                error,
+                thread_execution,
+            );
+        }
         Self::patch_apply_dry_run_report(
             input,
             patches,
@@ -170,6 +186,23 @@ impl CliApp {
             planned_output.as_ref(),
             thread_execution,
         )
+    }
+
+    fn validate_patch_apply_dry_run_wbfs(
+        planned_output_path: &Path,
+        planned_output: Option<&PatchApplyCompressionPlan>,
+        force: bool,
+        sources: &[PathBuf],
+    ) -> Result<()> {
+        Self::ensure_patch_output_preserves_sources(planned_output_path, sources)?;
+        if !planned_output.is_some_and(|plan| plan.format.eq_ignore_ascii_case("wbfs")) {
+            return Ok(());
+        }
+        for part in rom_weaver_containers::wbfs_existing_continuation_parts(planned_output_path)? {
+            Self::check_tool_output_available(&part, force)?;
+            Self::ensure_patch_output_preserves_sources(&part, sources)?;
+        }
+        Ok(())
     }
 
     /// The `--dry-run` answer for `patch apply`: the resolved inputs, patch

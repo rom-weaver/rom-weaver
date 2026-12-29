@@ -167,6 +167,13 @@ struct PatchApplyOutputPaths {
     disc_track_overrides: Vec<CreateInputOverride>,
 }
 
+/// Destination and staged sources for publishing an inferred patch output.
+struct PatchApplyInferredPublish<'a> {
+    destination: &'a mut PathBuf,
+    source: &'a Path,
+    compressed_parts: Option<&'a [PathBuf]>,
+}
+
 impl CliApp {
     /// The body of `patch apply` after weave resolution: `args` is a plain,
     /// fully-merged command.
@@ -1624,13 +1631,8 @@ impl CliApp {
             return *error_report;
         }
 
-        if report.status == OperationStatus::Succeeded
-            && !run.output_was_inferred
-            && !run.compression_options.enabled
-            && !run.is_disc()
-            && raw_ready_output != run.output
-            && let Err(error) =
-                Self::copy_with_optional_header(&raw_ready_output, &run.output, None)
+        if let Err(error) =
+            Self::publish_direct_patch_apply_raw_output(report.status, run, &raw_ready_output)
         {
             return *run.fail_error("publish", error);
         }
@@ -1639,39 +1641,16 @@ impl CliApp {
             run.emit_checks = Some(Self::emit_weave_checks(run, &raw_ready_output));
         }
 
-        if report.status == OperationStatus::Succeeded && run.compression_options.enabled {
-            let plan = match self.resolve_guarded_patch_apply_compression_plan(
-                &run.output,
-                &run.resolved_input,
-                &run.compression_options,
-                run.args.force,
-                report.format.clone(),
-                &run.context,
-            ) {
-                Ok(plan) => plan,
-                Err(error_report) => return *error_report,
-            };
-            // Explicit compression writes directly to its extension-adjusted
-            // destination. Inferred outputs instead use private staging and
-            // no-clobber publication with suffix retry.
-            if !run.output_was_inferred {
-                let mut sources = run.source_paths();
-                // Chain planning has already consumed run.resolved_patches.
-                for step in &chain.patch_steps {
-                    sources.extend([step.patch.source.clone(), step.patch.resolved.clone()]);
-                }
-                if let Err(error) =
-                    Self::ensure_patch_output_preserves_sources(&plan.output_path, &sources)
-                {
-                    return *run.fail_error("compress", error);
-                }
-            }
+        if let Err(error_report) = self.preflight_patch_apply_compression(run, chain, &report) {
+            return *error_report;
         }
+        let mut compressed_output_paths: Option<Vec<PathBuf>> = None;
         if let Some(error_report) = self.compress_patch_apply_output(PatchApplyCompressionInputs {
             report: &mut report,
             compression_options: &run.compression_options,
             output: &run.output,
             output_was_inferred: run.output_was_inferred,
+            force: run.args.force,
             resolved_input: &run.resolved_input,
             is_disc: run.is_disc(),
             raw_ready_output: &raw_ready_output,
@@ -1680,45 +1659,175 @@ impl CliApp {
             temp_paths: &mut run.temp_paths,
             terminal_output_path: &mut terminal_output_path,
             terminal_output_source: &mut terminal_output_source,
+            compressed_output_paths: &mut compressed_output_paths,
         }) {
             return error_report;
         }
 
-        if let Err(error) = Self::publish_inferred_patch_apply_output_if_needed(
-            run.output_was_inferred,
-            report.status,
-            &terminal_output_source,
-            &mut terminal_output_path,
-            &run.args.input,
+        let published_parts = match Self::publish_inferred_patch_apply_outputs(
+            run,
+            &report,
+            PatchApplyInferredPublish {
+                destination: &mut terminal_output_path,
+                source: &terminal_output_source,
+                compressed_parts: compressed_output_paths.as_deref(),
+            },
         ) {
-            return OperationReport::failed_with_error(
+            Ok(parts) => parts,
+            Err(error_report) => return *error_report,
+        };
+        run.terminal_output =
+            (report.status == OperationStatus::Succeeded).then(|| terminal_output_path.clone());
+
+        let kind_hint = run.compression_options.enabled.then_some("archive");
+        let emitted_paths = Self::patch_apply_emitted_paths(
+            run,
+            &terminal_output_path,
+            published_parts,
+            compressed_output_paths.as_deref(),
+        );
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            report = Self::protect_patch_apply_recipe_paths(run, chain, report, &emitted_paths);
+        }
+        Self::attach_emitted_files_details(report, emitted_paths, kind_hint)
+    }
+
+    fn publish_direct_patch_apply_raw_output(
+        status: OperationStatus,
+        run: &PatchApplyRun,
+        raw_ready_output: &Path,
+    ) -> Result<()> {
+        if status != OperationStatus::Succeeded {
+            return Ok(());
+        }
+        if run.output_was_inferred
+            || run.compression_options.enabled
+            || run.is_disc()
+            || raw_ready_output == run.output
+        {
+            return Ok(());
+        }
+        Self::copy_with_optional_header(raw_ready_output, &run.output, None)
+    }
+
+    fn preflight_patch_apply_compression(
+        &self,
+        run: &PatchApplyRun,
+        chain: &PatchApplyChain,
+        report: &OperationReport,
+    ) -> std::result::Result<(), Box<OperationReport>> {
+        if report.status != OperationStatus::Succeeded || !run.compression_options.enabled {
+            return Ok(());
+        }
+        let plan = self.resolve_guarded_patch_apply_compression_plan(
+            &run.output,
+            &run.resolved_input,
+            &run.compression_options,
+            run.args.force,
+            report.format.clone(),
+            &run.context,
+        )?;
+        // Explicit compression writes directly to its extension-adjusted destination. Inferred
+        // outputs instead use private staging and no-clobber publication with suffix retry.
+        if run.output_was_inferred {
+            return Ok(());
+        }
+        let mut sources = run.source_paths();
+        // Chain planning has already consumed run.resolved_patches.
+        for step in &chain.patch_steps {
+            sources.extend([step.patch.source.clone(), step.patch.resolved.clone()]);
+        }
+        Self::ensure_patch_apply_compression_output_preserves_sources(&plan, &sources)
+            .map_err(|error| run.fail_error("compress", error))
+    }
+
+    fn ensure_patch_apply_compression_output_preserves_sources(
+        plan: &PatchApplyCompressionPlan,
+        sources: &[PathBuf],
+    ) -> Result<()> {
+        Self::ensure_patch_output_preserves_sources(&plan.output_path, sources)?;
+        if !plan.format.eq_ignore_ascii_case("wbfs") {
+            return Ok(());
+        }
+        for part in rom_weaver_containers::wbfs_existing_continuation_parts(&plan.output_path)? {
+            Self::ensure_patch_output_preserves_sources(&part, sources)?;
+        }
+        Ok(())
+    }
+
+    fn publish_inferred_patch_apply_outputs(
+        run: &PatchApplyRun,
+        report: &OperationReport,
+        publish: PatchApplyInferredPublish<'_>,
+    ) -> std::result::Result<Option<Vec<PathBuf>>, Box<OperationReport>> {
+        let PatchApplyInferredPublish {
+            destination,
+            source,
+            compressed_parts,
+        } = publish;
+        if !run.output_was_inferred || report.status != OperationStatus::Succeeded {
+            return Ok(None);
+        }
+        let publish_error = |error: RomWeaverError| {
+            Box::new(OperationReport::failed_with_error(
                 OperationFamily::Patch,
                 report.format.clone(),
                 "publish",
                 error,
                 run.context.single_thread_execution(),
-            );
-        }
-        run.terminal_output =
-            (report.status == OperationStatus::Succeeded).then(|| terminal_output_path.clone());
-
-        let kind_hint = run.compression_options.enabled.then_some("archive");
-        let emitted_paths = match run.disc_context.as_ref() {
-            Some(disc) if !run.compression_options.enabled => {
-                Self::disc_output_paths(disc, &terminal_output_path)
-            }
-            _ => vec![terminal_output_path],
+            ))
         };
-        #[cfg(not(target_arch = "wasm32"))]
-        if run.args.tui {
-            let mut protected_paths = run.source_paths();
-            for step in &chain.patch_steps {
-                protected_paths.extend([step.patch.source.clone(), step.patch.resolved.clone()]);
-            }
-            protected_paths.extend(emitted_paths.iter().cloned());
-            report = crate::interactive::protect_recipe_paths(report, &protected_paths);
+        if let Some(parts) = compressed_parts.filter(|parts| parts.len() > 1) {
+            return Self::publish_inferred_patch_apply_output_parts(
+                parts,
+                destination,
+                &run.args.input,
+            )
+            .map(Some)
+            .map_err(publish_error);
         }
-        Self::attach_emitted_files_details(report, emitted_paths, kind_hint)
+        Self::publish_inferred_patch_apply_output(source, destination, &run.args.input)
+            .map_err(publish_error)?;
+        Ok(None)
+    }
+
+    fn patch_apply_emitted_paths(
+        run: &PatchApplyRun,
+        terminal_output_path: &Path,
+        published_parts: Option<Vec<PathBuf>>,
+        compressed_output_paths: Option<&[PathBuf]>,
+    ) -> Vec<PathBuf> {
+        if let Some(parts) = published_parts {
+            return parts;
+        }
+        if let Some(parts) = compressed_output_paths.filter(|_| !run.output_was_inferred) {
+            return parts.to_vec();
+        }
+        if !run.compression_options.enabled
+            && let Some(disc) = run.disc_context.as_ref()
+        {
+            return Self::disc_output_paths(disc, terminal_output_path);
+        }
+        vec![terminal_output_path.to_path_buf()]
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn protect_patch_apply_recipe_paths(
+        run: &PatchApplyRun,
+        chain: &PatchApplyChain,
+        report: OperationReport,
+        emitted_paths: &[PathBuf],
+    ) -> OperationReport {
+        if !run.args.tui {
+            return report;
+        }
+        let mut protected_paths = run.source_paths();
+        for step in &chain.patch_steps {
+            protected_paths.extend([step.patch.source.clone(), step.patch.resolved.clone()]);
+        }
+        protected_paths.extend(emitted_paths.iter().cloned());
+        crate::interactive::protect_recipe_paths(report, &protected_paths)
     }
 
     /// Hash the files that a replay of the emitted weave checks: the ROM an archive or

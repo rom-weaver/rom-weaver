@@ -587,7 +587,7 @@ fn compress_fixture(app: &CliApp, inputs: &[PathBuf], output: &Path, format: &st
         format: Some(format.to_string()),
         output: output.to_path_buf(),
         codec: Vec::new(),
-        level: CompressionLevelProfile::Max,
+        level: None,
         parent: None,
         force: false,
         dry_run: false,

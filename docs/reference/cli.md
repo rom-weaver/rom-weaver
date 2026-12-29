@@ -286,6 +286,7 @@ Joined archives extract normally, including complete archives with volume-like n
 | `.chd` | A CUE or GDI sheet, a CD or DVD image, a hard disk image, or a container that holds one. Data that is none of these needs `--format chd-raw`. |
 | `.pbp` | A PlayStation 1 MODE2/2352 CUE or raw `.bin` image, or a container that holds one. Other disc formats fail with `disc.not_ps1`. |
 | `.rvz` | A GameCube or Wii disc in any [format rom-weaver reads](formats.md#container-and-compression-formats). |
+| `.wbfs` | A Wii disc in any [format rom-weaver reads](formats.md#container-and-compression-formats), or a container holding one. Splits automatically at 4 GiB minus 32 KiB into `.wbfs`, `.wbf1`, ... for FAT32. |
 | `.cso`, `.zso` | A CD or DVD image that is not a GameCube, Wii, or Xbox disc; a CUE or BIN with one data track; or a container that holds one of these. |
 | `.z3ds`, `.zcci`, `.zcxi`, `.zcia`, `.z3dsx` | A Nintendo 3DS image. Every extension except `.z3ds` accepts only its own kind of image. `.zcci` also accepts a CIA, converted to a CCI first. |
 | `.cue` | A CD-format CHD, a PBP disc, or an ISO that fits a CD. The tracks take the output's name, so an output that a track would overwrite, such as `game.bin`, is refused. `--split-bin` writes one BIN per track of a CHD or PBP. |
@@ -302,7 +303,7 @@ A single-track CUE or BIN converts to `.iso`, `.cso`, or `.zso` when every secto
 These conversions are refused, with the formats the input can become:
 
 - Between unrelated systems or media, such as a cartridge ROM to `.iso`.
-- To a format rom-weaver reads but cannot write, such as WBFS, GCZ, WIA, RAR, or TAR.
+- To a format rom-weaver reads but cannot write, such as GCZ, WIA, RAR, or TAR.
 - From one patch format to another without `--original`, because that needs the ROM.
 - To the format the file already has. Containers are the exception: `game.chd` to another `.chd` packs it again, for example with a different `--codec`.
 

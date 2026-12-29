@@ -458,6 +458,7 @@ const CONTAINER_CREATE: &[(&str, &str)] = &[
     ("chd", "chd_compress_and_extract_raw_round_trip"),
     ("rvz", "rvz_compress_and_extract_round_trips"),
     ("z3ds", "z3ds_compress_probe_and_extract_round_trip"),
+    ("wbfs", "wbfs_compress_and_extract_round_trips"),
     ("cso", "cso_and_zso_compress_probe_and_extract_round_trip"),
     ("zso", "cso_and_zso_compress_probe_and_extract_round_trip"),
     ("pbp", "pbp_compress_probe_and_extract_round_trip"),

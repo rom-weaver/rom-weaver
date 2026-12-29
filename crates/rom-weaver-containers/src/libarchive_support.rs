@@ -2896,6 +2896,7 @@ mod tests {
             codec: Some("store".to_string()),
             level: None,
             parent: None,
+            overwrite: false,
         };
         let context = test_operation_context(dir, 1);
         let execution = context.plan_threads(ThreadCapability::single_threaded());

@@ -109,6 +109,7 @@ fn verify_archives(payloads: Vec<Vec<u8>>) -> Result<(), TestCaseError> {
                         codec: Some(if format == "zip" { "store" } else { "lzma2" }.into()),
                         level: if format == "zip" { None } else { Some(0) },
                         parent: None,
+                        overwrite: false,
                     },
                     &scratch.context(threads),
                 )
@@ -151,6 +152,7 @@ fn verify_archives(payloads: Vec<Vec<u8>>) -> Result<(), TestCaseError> {
                     codec: None,
                     level: None,
                     parent: None,
+                    overwrite: false,
                 },
                 &scratch.context(1),
             );

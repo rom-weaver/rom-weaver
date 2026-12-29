@@ -378,6 +378,18 @@
       "tests": [
         "RUSTDOCFLAGS='-D warnings' cargo doc -p rom-weaver-containers --no-deps --document-private-items"
       ]
+    },
+    {
+      "file": "0031-preserve-partition-used-blocks.patch",
+      "stage": "source",
+      "reason": "Preserve WBFS/CISO blocks overlapping partition system data or FST files even when their decrypted bytes are zeroed or match junk, preventing Wii hash-tree corruption on real consoles.",
+      "upstream": {
+        "status": "related-open",
+        "url": "https://github.com/wiidev/nod/commit/433016cf3"
+      },
+      "tests": [
+        "cargo test -p rom-weaver-containers --lib nod::disc::writer::tests::check_block_keeps_zeroed_sector_overlapping_used_fst_file -- --exact"
+      ]
     }
   ],
   "materialized": true,

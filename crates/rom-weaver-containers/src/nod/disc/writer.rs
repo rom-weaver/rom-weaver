@@ -1,6 +1,7 @@
 use std::{
     io,
     io::{BufRead, Read},
+    ops::Range,
 };
 
 use bytes::{Bytes, BytesMut};
@@ -203,17 +204,81 @@ fn process_serially<P: BlockProcessor>(
 }
 
 /// The determined block type.
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub enum CheckBlockResult {
     Normal,
     Zeroed,
     Junk,
 }
 
+/// Byte ranges within a partition's data area that contain real disc content, derived from the
+/// partition structure and FST so blocks overlapping real files are never dropped even if their
+/// bytes are zeroed or match the junk pattern.
+pub(crate) struct PartitionUsage {
+    ranges: Option<Vec<Range<u64>>>,
+}
+
+impl PartitionUsage {
+    pub(crate) fn new(partition: &PartitionInfo) -> Self {
+        let Some(fst) = partition.fst() else {
+            return Self { ranges: None };
+        };
+        let is_wii = partition.disc_header().is_wii();
+        let boot_header = partition.boot_header();
+
+        let mut ranges = Vec::new();
+        let system_end = boot_header
+            .fst_offset(is_wii)
+            .saturating_add(boot_header.fst_size(is_wii));
+        if system_end > 0 {
+            ranges.push(0..system_end);
+        }
+
+        for &node in fst.nodes {
+            if !node.is_file() || node.length() == 0 {
+                continue;
+            }
+            let start = node.offset(is_wii);
+            let end = start.saturating_add(u64::from(node.length()));
+            ranges.push(start..end);
+        }
+
+        ranges.sort_unstable_by_key(|range| range.start);
+        let mut merged: Vec<Range<u64>> = Vec::with_capacity(ranges.len());
+        for range in ranges {
+            match merged.last_mut() {
+                Some(last) if range.start <= last.end => last.end = last.end.max(range.end),
+                _ => merged.push(range),
+            }
+        }
+        Self {
+            ranges: Some(merged),
+        }
+    }
+
+    fn overlaps_used(&self, start: u64, end: u64) -> bool {
+        let Some(ranges) = &self.ranges else {
+            return false;
+        };
+        let index = ranges.partition_point(|range| range.end <= start);
+        ranges.get(index).is_some_and(|range| range.start < end)
+    }
+}
+
 #[derive(Clone, Copy)]
-pub(crate) struct CheckBlockOptions {
+pub(crate) struct CheckBlockOptions<'a> {
     pub disc_id: [u8; 4],
     pub disc_num: u8,
     pub scrub_update_partition: bool,
+    pub partition_usage: &'a [PartitionUsage],
+}
+
+struct PartitionBlockInput<'a> {
+    buf: &'a [u8],
+    decrypted_block: &'a mut [u8],
+    input_position: u64,
+    partition_idx: usize,
+    partition: &'a PartitionInfo,
 }
 
 /// Check if a block is zeroed or junk data.
@@ -223,73 +288,137 @@ pub(crate) fn check_block(
     input_position: u64,
     partition_info: &[PartitionInfo],
     lfg: &mut LaggedFibonacci,
-    options: CheckBlockOptions,
+    options: CheckBlockOptions<'_>,
 ) -> io::Result<CheckBlockResult> {
     let start_sector = (input_position / SECTOR_SIZE as u64) as u32;
     let end_sector = ((input_position + buf.len() as u64) / SECTOR_SIZE as u64) as u32;
-    if let Some(partition) = partition_info.iter().find(|p| {
+    let partition = partition_info.iter().enumerate().find(|(_, p)| {
         p.has_hashes && start_sector >= p.data_start_sector && end_sector < p.data_end_sector
-    }) {
-        // Ignore update partition data
-        if options.scrub_update_partition && partition.kind == PartitionKind::Update {
-            return Ok(CheckBlockResult::Zeroed);
-        }
+    });
+    match partition {
+        Some((partition_idx, partition)) => check_partition_block(
+            PartitionBlockInput {
+                buf,
+                decrypted_block,
+                input_position,
+                partition_idx,
+                partition,
+            },
+            lfg,
+            options,
+        ),
+        None => Ok(check_outer_block(buf, input_position, lfg, options)),
+    }
+}
 
-        if input_position % SECTOR_SIZE as u64 != 0 {
-            return Err(io::Error::other(
-                "Partition block not aligned to sector boundary",
-            ));
-        }
-        if buf.len() % SECTOR_SIZE != 0 {
-            return Err(io::Error::other(
-                "Partition block not a multiple of sector size",
-            ));
-        }
-        let block = if partition.has_encryption {
-            if decrypted_block.len() < buf.len() {
-                return Err(io::Error::other("Decrypted block buffer too small"));
-            }
-            for i in 0..buf.len() / SECTOR_SIZE {
-                decrypt_sector_b2b(
-                    array_ref![buf, SECTOR_SIZE * i, SECTOR_SIZE],
-                    array_ref_mut![decrypted_block, SECTOR_SIZE * i, SECTOR_SIZE],
-                    &partition.key,
-                );
-            }
-            &decrypted_block[..buf.len()]
-        } else {
-            buf
-        };
-        if sector_data_iter(block).all(|sector_data| sector_data.iter().all(|&b| b == 0)) {
-            return Ok(CheckBlockResult::Zeroed);
-        }
-        let partition_start = partition.data_start_sector as u64 * SECTOR_SIZE as u64;
-        let partition_offset =
-            ((input_position - partition_start) / SECTOR_SIZE as u64) * SECTOR_DATA_SIZE as u64;
-        // Junk data within a partition is seeded from the partition's own disc header, which is
-        // also what junk regeneration uses at read time. It usually matches the outer disc
-        // header, but nothing guarantees that.
-        let partition_header = partition.disc_header();
-        let disc_id = *array_ref![partition_header.game_id, 0, 4];
-        let disc_num = partition_header.disc_num;
-        if sector_data_iter(block).enumerate().all(|(i, sector_data)| {
-            let sector_offset = partition_offset + i as u64 * SECTOR_DATA_SIZE as u64;
-            lfg.check_sector_chunked(sector_data, disc_id, disc_num, sector_offset)
-                == sector_data.len()
-        }) {
-            return Ok(CheckBlockResult::Junk);
-        }
-    } else {
-        if buf.iter().all(|&b| b == 0) {
-            return Ok(CheckBlockResult::Zeroed);
-        }
-        if lfg.check_sector_chunked(buf, options.disc_id, options.disc_num, input_position)
-            == buf.len()
-        {
-            return Ok(CheckBlockResult::Junk);
-        }
+fn check_partition_block(
+    input: PartitionBlockInput<'_>,
+    lfg: &mut LaggedFibonacci,
+    options: CheckBlockOptions<'_>,
+) -> io::Result<CheckBlockResult> {
+    let PartitionBlockInput {
+        buf,
+        decrypted_block,
+        input_position,
+        partition_idx,
+        partition,
+    } = input;
+    // Ignore update partition data
+    if options.scrub_update_partition && partition.kind == PartitionKind::Update {
+        return Ok(CheckBlockResult::Zeroed);
+    }
+    let block = decrypt_partition_block(buf, decrypted_block, input_position, partition)?;
+    let partition_start = partition.data_start_sector as u64 * SECTOR_SIZE as u64;
+    let partition_offset =
+        ((input_position - partition_start) / SECTOR_SIZE as u64) * SECTOR_DATA_SIZE as u64;
+    let num_sectors = block.len() as u64 / SECTOR_SIZE as u64;
+    let block_end = partition_offset + num_sectors * SECTOR_DATA_SIZE as u64;
+    // Real file or system data that happens to be zeroed or match LFG junk MUST stay stored
+    // so Wii hash-tree verification remains valid.
+    if options
+        .partition_usage
+        .get(partition_idx)
+        .is_some_and(|usage| usage.overlaps_used(partition_offset, block_end))
+    {
+        return Ok(CheckBlockResult::Normal);
+    }
+    if partition_data_is_zero(block) {
+        return Ok(CheckBlockResult::Zeroed);
+    }
+    if partition_data_is_junk(block, partition, lfg, partition_offset) {
+        return Ok(CheckBlockResult::Junk);
     }
     Ok(CheckBlockResult::Normal)
+}
+
+fn decrypt_partition_block<'a>(
+    buf: &'a [u8],
+    decrypted_block: &'a mut [u8],
+    input_position: u64,
+    partition: &PartitionInfo,
+) -> io::Result<&'a [u8]> {
+    if input_position % SECTOR_SIZE as u64 != 0 {
+        return Err(io::Error::other(
+            "Partition block not aligned to sector boundary",
+        ));
+    }
+    if buf.len() % SECTOR_SIZE != 0 {
+        return Err(io::Error::other(
+            "Partition block not a multiple of sector size",
+        ));
+    }
+    if !partition.has_encryption {
+        return Ok(buf);
+    }
+    if decrypted_block.len() < buf.len() {
+        return Err(io::Error::other("Decrypted block buffer too small"));
+    }
+    for i in 0..buf.len() / SECTOR_SIZE {
+        decrypt_sector_b2b(
+            array_ref![buf, SECTOR_SIZE * i, SECTOR_SIZE],
+            array_ref_mut![decrypted_block, SECTOR_SIZE * i, SECTOR_SIZE],
+            &partition.key,
+        );
+    }
+    Ok(&decrypted_block[..buf.len()])
+}
+
+fn partition_data_is_zero(block: &[u8]) -> bool {
+    sector_data_iter(block).all(|sector_data| sector_data.iter().all(|&b| b == 0))
+}
+
+fn partition_data_is_junk(
+    block: &[u8],
+    partition: &PartitionInfo,
+    lfg: &mut LaggedFibonacci,
+    partition_offset: u64,
+) -> bool {
+    // Junk data within a partition is seeded from the partition's own disc header, which is
+    // also what junk regeneration uses at read time. It usually matches the outer disc
+    // header, but nothing guarantees that.
+    let partition_header = partition.disc_header();
+    let disc_id = *array_ref![partition_header.game_id, 0, 4];
+    let disc_num = partition_header.disc_num;
+    sector_data_iter(block).enumerate().all(|(i, sector_data)| {
+        let sector_offset = partition_offset + i as u64 * SECTOR_DATA_SIZE as u64;
+        lfg.check_sector_chunked(sector_data, disc_id, disc_num, sector_offset) == sector_data.len()
+    })
+}
+
+fn check_outer_block(
+    buf: &[u8],
+    input_position: u64,
+    lfg: &mut LaggedFibonacci,
+    options: CheckBlockOptions<'_>,
+) -> CheckBlockResult {
+    if buf.iter().all(|&b| b == 0) {
+        return CheckBlockResult::Zeroed;
+    }
+    if lfg.check_sector_chunked(buf, options.disc_id, options.disc_num, input_position) == buf.len()
+    {
+        return CheckBlockResult::Junk;
+    }
+    CheckBlockResult::Normal
 }
 
 #[inline]
@@ -342,6 +471,7 @@ mod tests {
 
     fn run_check_block(buf: &[u8], partition: &PartitionInfo) -> CheckBlockResult {
         let mut decrypted = vec![0u8; buf.len()];
+        let partition_usage = [PartitionUsage::new(partition)];
         check_block(
             buf,
             &mut decrypted,
@@ -352,9 +482,28 @@ mod tests {
                 disc_id: OUTER_ID,
                 disc_num: 0,
                 scrub_update_partition: false,
+                partition_usage: &partition_usage,
             },
         )
         .unwrap()
+    }
+
+    #[test]
+    fn check_block_keeps_zeroed_sector_overlapping_used_fst_file() {
+        use crate::nod::disc::{WII_MAGIC, fst::FstBuilder};
+
+        let mut partition = partition_info();
+        let mut raw_boot = *partition.raw_boot;
+        raw_boot[0x18..0x1C].copy_from_slice(&WII_MAGIC);
+        let mut fst = FstBuilder::new(true);
+        fst.add_file("zero.bin", 0, SECTOR_DATA_SIZE as u32);
+        let raw_fst = fst.finalize();
+        partition.raw_boot = Arc::new(raw_boot);
+        partition.raw_fst = Some(Arc::from(raw_fst));
+
+        let zero_sector = vec![0u8; SECTOR_SIZE];
+        let result = run_check_block(&zero_sector, &partition);
+        assert!(matches!(result, CheckBlockResult::Normal));
     }
 
     /// Junk inside a partition is seeded from the partition's own disc header, which may differ

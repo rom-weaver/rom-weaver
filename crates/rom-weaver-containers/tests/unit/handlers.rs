@@ -454,6 +454,7 @@ mod tests {
                     codec: None,
                     level: None,
                     parent: None,
+                    overwrite: false,
                 },
                 &test_context(&temp_dir, 1),
             )
@@ -782,6 +783,7 @@ mod tests {
             codec: None,
             level: None,
             parent: None,
+            overwrite: false,
         };
         (request, temp_dir)
     }
@@ -963,20 +965,20 @@ mod tests {
     }
 
     #[test]
-    fn wbfs_capabilities_are_extract_only() {
+    fn wbfs_capabilities_support_parallel_create_and_extract() {
         let registry = ContainerRegistry::new();
         let handler = registry.find_by_name("wbfs").expect("wbfs handler");
         let capabilities = handler.capabilities();
         assert!(capabilities.probe_details);
         assert!(capabilities.extract);
-        assert!(!capabilities.create);
+        assert!(capabilities.create);
         assert_eq!(
             capabilities.extract_threads,
             ThreadCapability::parallel(None)
         );
         assert_eq!(
             capabilities.create_threads,
-            ThreadCapability::single_threaded()
+            ThreadCapability::parallel(None)
         );
     }
 
@@ -1128,6 +1130,7 @@ mod tests {
                     codec: None,
                     level: None,
                     parent: None,
+                    overwrite: false,
                 },
                 &test_context(&temp_dir, 6),
             )
@@ -1252,6 +1255,7 @@ mod tests {
                     codec: codec.map(str::to_string),
                     level,
                     parent: None,
+                    overwrite: false,
                 };
                 match format {
                     "tar" | "tar.xz" => {
@@ -1395,6 +1399,7 @@ mod tests {
                         codec: Some("zstd".to_string()),
                         level: Some(level),
                         parent: None,
+                        overwrite: false,
                     },
                     &test_context(&temp_dir, 4),
                 )
@@ -1449,6 +1454,7 @@ mod tests {
                     codec: Some("zstd".to_string()),
                     level: Some(19),
                     parent: None,
+                    overwrite: false,
                 },
                 &test_context(&temp_dir, 8),
             )
@@ -1487,6 +1493,7 @@ mod tests {
                         codec: Some(codec.to_string()),
                         level: Some(6),
                         parent: None,
+                        overwrite: false,
                     },
                     &test_context(&temp_dir, 8),
                 )
@@ -2004,7 +2011,6 @@ mod tests {
             ("nfs", "nfs"),
             ("wia", "wia"),
             ("tgc", "tgc"),
-            ("wbfs", "wbfs"),
             ("gc-ciso", "gc-ciso"),
         ] {
             assert_extract_only_create_rejected(format, output_extension);
@@ -2045,6 +2051,7 @@ mod tests {
                         codec: None,
                         level: None,
                         parent: None,
+                        overwrite: false,
                     },
                     &test_context(&temp_dir, 8),
                 )
@@ -2123,6 +2130,7 @@ mod tests {
                         codec: None,
                         level: None,
                         parent: None,
+                        overwrite: false,
                     },
                     &test_context(&temp_dir, 8),
                 )
@@ -3244,6 +3252,7 @@ mod tests {
                 codec: None,
                 level: None,
                 parent: None,
+                overwrite: false,
             };
             let context = test_context(&temp_dir, 1);
             for result in [
@@ -3283,6 +3292,7 @@ mod tests {
                 codec: codec.clone(),
                 level: None,
                 parent: None,
+                overwrite: false,
             };
 
             let error = ChdContainerHandler
@@ -3330,6 +3340,7 @@ mod tests {
             codec: None,
             level: None,
             parent: None,
+            overwrite: false,
         };
 
         let error = RvzContainerHandler
@@ -3372,6 +3383,7 @@ mod tests {
                     codec: None,
                     level: None,
                     parent: None,
+                    overwrite: false,
                 },
                 &test_context(&temp_dir, 8),
             )
@@ -3486,6 +3498,7 @@ mod tests {
                     codec: None,
                     level: None,
                     parent: None,
+                    overwrite: false,
                 },
                 &test_context(&temp_dir, 8),
             )
@@ -3526,6 +3539,7 @@ mod tests {
                     codec: Some("zstd".to_string()),
                     level: Some(-7),
                     parent: None,
+                    overwrite: false,
                 },
                 &test_context(&temp_dir, 8),
             )
@@ -3578,6 +3592,7 @@ mod tests {
                     codec: None,
                     level: None,
                     parent: None,
+                    overwrite: false,
                 },
                 &test_context(&temp_dir, 8),
             )
@@ -3647,6 +3662,7 @@ mod tests {
                         codec: Some("lzma2".to_string()),
                         level: Some(6),
                         parent: None,
+                        overwrite: false,
                     },
                     &test_context(&temp_dir, 8),
                 )
@@ -3725,6 +3741,7 @@ mod tests {
                         codec: Some("lzma2".to_string()),
                         level: Some(6),
                         parent: None,
+                        overwrite: false,
                     },
                     &test_context(&temp_dir, 8),
                 )
@@ -3788,6 +3805,7 @@ mod tests {
                             codec: Some("lzma2".to_string()),
                             level: Some(6),
                             parent: None,
+                            overwrite: false,
                         },
                         &test_context(&temp_dir, 8),
                     )
@@ -3859,6 +3877,7 @@ mod tests {
                         codec: Some("lzma2".to_string()),
                         level: Some(6),
                         parent: None,
+                        overwrite: false,
                     },
                     &test_context(&temp_dir, 8),
                 )
@@ -4111,6 +4130,7 @@ mod tests {
                             codec: codec.map(str::to_string),
                             level,
                             parent: None,
+                            overwrite: false,
                         },
                         &test_context(&temp_dir, 8),
                     )
@@ -4230,6 +4250,7 @@ mod tests {
                         codec: Some(codec.to_string()),
                         level: Some(6),
                         parent: None,
+                        overwrite: false,
                     },
                     &test_context(&temp_dir, 8),
                 )
@@ -4265,6 +4286,7 @@ mod tests {
                         codec: Some("lzma2".to_string()),
                         level: None,
                         parent: None,
+                        overwrite: false,
                     },
                     &test_context(&temp_dir, 2),
                 )
@@ -4405,6 +4427,7 @@ mod tests {
             codec: None,
             level: None,
             parent: None,
+            overwrite: false,
         };
 
         let expected = format!(
@@ -5084,6 +5107,7 @@ mod tests {
                     codec: Some("zstd,huffman".to_string()),
                     level: None,
                     parent: None,
+                    overwrite: false,
                 },
                 &test_context(&temp_dir, 6),
             )
@@ -5139,6 +5163,7 @@ mod tests {
                     codec: None,
                     level: None,
                     parent: None,
+                    overwrite: false,
                 },
                 &test_context(&temp_dir, 6),
             )
@@ -5255,6 +5280,7 @@ mod tests {
                     codec: None,
                     level: None,
                     parent: None,
+                    overwrite: false,
                 },
                 &test_context(&temp_dir, 4),
             )
@@ -5313,6 +5339,7 @@ mod tests {
                     codec: Some("zstd".to_string()),
                     level: None,
                     parent: None,
+                    overwrite: false,
                 },
                 &test_context(&temp_dir, 6),
             )
@@ -5328,6 +5355,7 @@ mod tests {
                     codec: Some("zstd".to_string()),
                     level: None,
                     parent: Some(parent_chd.clone()),
+                    overwrite: false,
                 },
                 &test_context(&temp_dir, 6),
             )
@@ -5603,6 +5631,7 @@ mod tests {
                     codec: Some("zstd,zlib".to_string()),
                     level: None,
                     parent: None,
+                    overwrite: false,
                 },
                 &test_context(&temp_dir, 6),
             )
@@ -5654,6 +5683,7 @@ mod tests {
                     codec: Some("avhuff".to_string()),
                     level: None,
                     parent: None,
+                    overwrite: false,
                 },
                 &test_context(&temp_dir, 6),
             )
@@ -5718,6 +5748,7 @@ mod tests {
                         codec: Some(codec.to_string()),
                         level: None,
                         parent: None,
+                        overwrite: false,
                     },
                     &test_context(&temp_dir, 6),
                 )
@@ -5784,6 +5815,7 @@ mod tests {
                     codec: Some("store".to_string()),
                     level: None,
                     parent: None,
+                    overwrite: false,
                 },
                 &test_context(&temp_dir, 6),
             )
@@ -5852,6 +5884,7 @@ mod tests {
                         codec: Some(codec.to_string()),
                         level: None,
                         parent: None,
+                        overwrite: false,
                     },
                     &test_context(&temp_dir, 6),
                 )
@@ -5906,6 +5939,7 @@ mod tests {
                     codec: None,
                     level: None,
                     parent: None,
+                    overwrite: false,
                 },
                 &test_context(&temp_dir, 6),
             )
@@ -5958,6 +5992,7 @@ mod tests {
                     codec: None,
                     level: None,
                     parent: None,
+                    overwrite: false,
                 },
                 &test_context(&temp_dir, 6),
             )
@@ -6019,6 +6054,7 @@ mod tests {
                     codec: None,
                     level: None,
                     parent: None,
+                    overwrite: false,
                 },
                 &test_context(&temp_dir, 6),
             )
@@ -6078,6 +6114,7 @@ mod tests {
                     codec: Some("cdzs,cdzl".to_string()),
                     level: None,
                     parent: None,
+                    overwrite: false,
                 },
                 &test_context(&temp_dir, 6),
             )
@@ -6138,6 +6175,7 @@ mod tests {
                         codec: Some(codec.to_string()),
                         level: None,
                         parent: None,
+                        overwrite: false,
                     },
                     &test_context(&temp_dir, 6),
                 )
@@ -6556,6 +6594,7 @@ mod tests {
                     codec: None,
                     level: Some(1000),
                     parent: None,
+                    overwrite: false,
                 },
                 &test_context(&temp_dir, 1),
             )
@@ -6591,6 +6630,7 @@ mod tests {
                     codec: Some("lzma2".to_string()),
                     level: None,
                     parent: None,
+                    overwrite: false,
                 },
                 &test_context(&temp_dir, 1),
             )
@@ -6626,6 +6666,7 @@ mod tests {
                     codec: None,
                     level: None,
                     parent: None,
+                    overwrite: false,
                 },
                 &test_context(&temp_dir, 1),
             )
@@ -6679,6 +6720,7 @@ mod tests {
                     codec: None,
                     level: None,
                     parent: None,
+                    overwrite: false,
                 },
                 &test_context(&temp_dir, 1),
             )
@@ -6897,6 +6939,7 @@ mod tests {
             codec: None,
             level: None,
             parent: None,
+            overwrite: false,
         };
         let error = core
             .ensure_single_create_input(&request)
@@ -6941,6 +6984,13 @@ mod tests {
         write_three_ds_fixture(&three_ds, 8192, 0x0BAD_CAFE);
         let gamecube = temp_dir.join("disc.iso");
         fs::write(&gamecube, build_test_gamecube_iso(0x4000)).expect("gamecube fixture");
+        let wii = temp_dir.join("wii.iso");
+        let mut wii_bytes = vec![0_u8; 2 * 1024 * 1024];
+        wii_bytes[..6].copy_from_slice(b"RWII01");
+        wii_bytes[0x18..0x1C].copy_from_slice(&crate::nod::disc::WII_MAGIC);
+        wii_bytes[0x60] = 1;
+        wii_bytes[0x61] = 1;
+        fs::write(&wii, &wii_bytes).expect("wii fixture");
         let registry = ContainerRegistry::new();
         let context = test_context(&temp_dir, 1);
         let request = |format: &str, input: &Path, codec: Option<&str>, level: Option<i32>| {
@@ -6953,6 +7003,7 @@ mod tests {
                 codec: codec.map(str::to_string),
                 level,
                 parent: None,
+                overwrite: false,
             }
         };
         let validate = |format: &str, input: &Path, codec: Option<&str>, level: Option<i32>| {
@@ -6986,7 +7037,7 @@ mod tests {
             }
         }
         fs::write(&ps1_disc, ps1_bytes).expect("ps1 disc fixture");
-        let rejected: [Rejected<'_>; 22] = [
+        let rejected: [Rejected<'_>; 26] = [
             (
                 "zip",
                 &payload,
@@ -7135,6 +7186,16 @@ mod tests {
                 None,
                 "pbp create only supports PlayStation 1",
             ),
+            ("wbfs", &payload, None, None, "not a Wii disc image"),
+            (
+                "wbfs",
+                &gamecube,
+                None,
+                None,
+                "GameCube disc image, not a Wii disc image",
+            ),
+            ("wbfs", &wii, Some("zstd"), None, "takes no codec or level"),
+            ("wbfs", &wii, None, Some(5), "takes no codec or level"),
         ];
         for (format, input, codec, level, expected) in rejected {
             let error = validate(format, input, codec, level)
@@ -7155,6 +7216,7 @@ mod tests {
             ("zso", &sectors, None, Some(12)),
             ("pbp", &ps1_disc, Some("deflate"), Some(9)),
             ("pbp", &ps1_disc, None, None),
+            ("wbfs", &wii, None, None),
         ] {
             validate(format, input, codec, level)
                 .unwrap_or_else(|error| panic!("{format} {codec:?} {level:?}: {error}"));
@@ -7198,7 +7260,7 @@ mod tests {
         assert_eq!(
             creatable,
             [
-                "7z", "chd", "cso", "pbp", "rvz", "xiso", "z3ds", "zip", "zso"
+                "7z", "chd", "cso", "pbp", "rvz", "wbfs", "xiso", "z3ds", "zip", "zso"
             ]
         );
     }
@@ -7363,6 +7425,7 @@ mod tests {
             codec: None,
             level: None,
             parent: None,
+            overwrite: false,
         }
     }
 

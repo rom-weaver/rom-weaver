@@ -133,7 +133,7 @@ The CLI and browser share one Rust engine. Browser workers and storage add costs
 
 - **Apply and create patches.** IPS, BPS, UPS, PPF, RUP, xdelta, and more. Chain compatible patches in order: a weave.
 - **Open archives directly.** Read ROMs and patches inside ZIP, 7z, RAR, and nested archives. Extract many formats through libarchive; create ZIP and 7z.
-- **Convert game images.** Extract RVZ, CHD, Z3DS, CSO, and ZSO. Create RVZ, CHD, PBP, and Z3DS; the CLI also creates CSO and ZSO. Read PBP, GCZ, WIA, and more. See [format limits](docs/reference/formats.md#container-and-compression-formats) and [benchmarks](#performance).
+- **Convert game images.** Extract RVZ, CHD, Z3DS, WBFS, CSO, and ZSO. Create RVZ, CHD, PBP, and Z3DS; the CLI also creates WBFS, CSO, and ZSO. Read PBP, GCZ, WIA, and more. See [format limits](docs/reference/formats.md#container-and-compression-formats) and [benchmarks](#performance).
 - **Identify and verify ROMs.** Match checksums to known games, regions, and revisions. Compare fingerprints and check patch requirements.
 - **Handle dump differences.** Resolve supported copier headers and N64 byte orders. Optionally repair supported ROM compatibility fields.
 - **Bake in cheats.** Apply supported ROM-writing codes, or turn them into patches. Live-memory codes cannot be baked.

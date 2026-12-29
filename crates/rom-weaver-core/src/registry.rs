@@ -366,6 +366,7 @@ pub struct ContainerCreateRequest {
     pub codec: Option<String>,
     pub level: Option<i32>,
     pub parent: Option<PathBuf>,
+    pub overwrite: bool,
 }
 
 impl ContainerCreateRequest {

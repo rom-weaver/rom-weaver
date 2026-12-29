@@ -571,6 +571,8 @@ impl CliApp {
         {
             return fail_error("compress", error);
         }
+        let mut plan = plan;
+        plan.overwrite = force;
         let running_label = format!(
             "compressing rebuilt disc as {} (codec={})",
             plan.format,

@@ -200,15 +200,46 @@ fn compress_gcz_rejects_extract_only_output() {
 }
 
 #[test]
-fn compress_wbfs_rejects_create_but_extract_round_trips() {
+fn wbfs_compress_and_extract_round_trips() {
     let temp = setup_temp_dir();
-    let iso_bytes = build_test_gamecube_iso(0x7000);
-    let iso_path = temp.child("disc.iso");
-    fs::write(iso_path.path(), &iso_bytes).expect("iso fixture");
-    let wbfs_path = temp.child("disc.wbfs");
+    let wii_bytes = build_test_wii_iso(4);
+    let wii_path = temp.child("wii.iso");
+    fs::write(wii_path.path(), &wii_bytes).expect("wii iso fixture");
+    let wbfs_path = temp.child("wii.wbfs");
 
-    assert_compress_extract_only_rejection("wbfs", "out.wbfs");
-    write_wbfs_fixture_from_iso(iso_path.path(), wbfs_path.path());
+    let compress_output = command_stdout(
+        &[
+            "compress",
+            "--input",
+            wii_path.path().to_str().expect("path"),
+            "--format",
+            "wbfs",
+            "--output",
+            wbfs_path.path().to_str().expect("path"),
+            "--threads",
+            "8",
+            "--jsonl",
+        ],
+        0,
+    );
+    let compress_events = parse_json_lines(&compress_output);
+    assert_running_percent_event(&compress_events, "compress", "wbfs");
+    let compress_json = compress_events.last().expect("compress terminal event");
+    assert_eq!(compress_json["command"], "compress");
+    assert_eq!(compress_json["family"], "container");
+    assert_eq!(compress_json["format"], "wbfs");
+    assert_eq!(compress_json["status"], "succeeded");
+    assert_emitted_file(compress_json, wbfs_path.path(), Some("archive"));
+    let emitted = compress_json["details"]["emitted_files"]
+        .as_array()
+        .expect("emitted_files array");
+    assert_eq!(emitted.len(), 1);
+    let wbfs_len = fs::metadata(wbfs_path.path()).expect("wbfs metadata").len();
+    assert!(
+        wbfs_len < wii_bytes.len() as u64,
+        "expected compressed WBFS ({wbfs_len}) smaller than the Wii ISO ({})",
+        wii_bytes.len()
+    );
 
     let out_dir = temp.child("extract");
     let extract_output = command_stdout(
@@ -224,7 +255,6 @@ fn compress_wbfs_rejects_create_but_extract_round_trips() {
         ],
         0,
     );
-
     let extract_events = parse_json_lines(&extract_output);
     assert_running_percent_event(&extract_events, "extract", "wbfs");
     let extract_json = extract_events.last().expect("extract terminal event");
@@ -236,9 +266,61 @@ fn compress_wbfs_rejects_create_but_extract_round_trips() {
     assert_eq!(extract_json["used_parallelism"], true);
     assert_eq!(extract_json["status"], "succeeded");
     assert_eq!(
-        fs::read(out_dir.child("disc.iso").path()).expect("extracted iso"),
-        iso_bytes
+        fs::read(out_dir.child("wii.iso").path()).expect("extracted iso"),
+        wii_bytes
     );
+
+    // GameCube WBFS images extract byte for byte.
+    let gc_bytes = build_test_gamecube_iso(0x7000);
+    let gc_iso = temp.child("disc.iso");
+    fs::write(gc_iso.path(), &gc_bytes).expect("gc iso fixture");
+    let gc_wbfs = temp.child("disc.wbfs");
+    write_wbfs_fixture_from_iso(gc_iso.path(), gc_wbfs.path());
+    let gc_out = temp.child("gc-extract");
+    let gc_extract = command_stdout(
+        &[
+            "extract",
+            "--input",
+            gc_wbfs.path().to_str().expect("path"),
+            "--output",
+            gc_out.path().to_str().expect("path"),
+            "--jsonl",
+        ],
+        0,
+    );
+    let gc_json = parse_single_json_line(&gc_extract);
+    assert_eq!(gc_json["format"], "wbfs");
+    assert_eq!(gc_json["status"], "succeeded");
+    assert_eq!(
+        fs::read(gc_out.child("disc.iso").path()).expect("extracted gc iso"),
+        gc_bytes
+    );
+
+    // GameCube ISO images are not written as WBFS.
+    let refused_wbfs = temp.child("refused.wbfs");
+    let refused_output = command_stdout(
+        &[
+            "compress",
+            "--input",
+            gc_iso.path().to_str().expect("path"),
+            "--format",
+            "wbfs",
+            "--output",
+            refused_wbfs.path().to_str().expect("path"),
+            "--jsonl",
+        ],
+        1,
+    );
+    let refused_json = parse_single_json_line(&refused_output);
+    assert_eq!(refused_json["status"], "failed");
+    assert!(
+        refused_json["label"]
+            .as_str()
+            .expect("label")
+            .contains("GameCube disc image, not a Wii disc image"),
+        "{refused_json}"
+    );
+    assert!(!refused_wbfs.path().exists());
 }
 
 #[test]

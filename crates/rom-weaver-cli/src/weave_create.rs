@@ -865,6 +865,7 @@ impl CliApp {
             codec: None,
             level: None,
             parent: None,
+            overwrite: true,
         };
         handler
             .create(&request, context)
