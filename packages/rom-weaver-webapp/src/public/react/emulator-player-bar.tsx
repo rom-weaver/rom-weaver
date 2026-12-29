@@ -37,7 +37,7 @@ import { downloadBytes, getFileStem } from "./emulator-download.ts";
 import type { MenuScope } from "./emulator-menu-features.ts";
 import { nextStateSlot, usePlayerStateActions } from "./emulator-player-actions.ts";
 import { EmulatorPad } from "./emulator-pad.tsx";
-import { padSystem, VB_RIGHT_DPAD_REMAP, type PadSystem } from "./emulator-pad-layouts.ts";
+import { INPUT_REMAPS, padSystem, type PadSystem } from "./emulator-pad-layouts.ts";
 import { changePadPreferences, padShown, usePadPreferences } from "./emulator-pad-preferences.ts";
 import { BarButton, barButtons, type BarActions, type MenuOpener } from "./emulator-player-buttons.tsx";
 import { type MenuGame, PlayerMenuPanel, usePendingRestart } from "./emulator-player-menu-panel.tsx";
@@ -148,7 +148,7 @@ const NO_INPUTS: ReadonlySet<number> = new Set();
 
 /** The keyboard key that player one has for each input. */
 const keyBindings = (data: PlayerMenuData | undefined, core: string) => {
-  const remap = core === "vb" ? VB_RIGHT_DPAD_REMAP : undefined;
+  const remap = INPUT_REMAPS[core];
   return new Map(
     (data?.controls ?? []).flatMap(({ id, players }) => (players[0]?.key ? [[remap?.[id] ?? id, players[0].key]] : [])),
   );

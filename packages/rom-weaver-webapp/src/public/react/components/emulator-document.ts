@@ -1,6 +1,6 @@
 import { EMULATOR_7Z_WORKER_SOURCE } from "../../../wasm/generated/emulator-7z-worker.ts";
 import { PS2_MEMORY_CARD_ID } from "../../../storage/browser/emulator-saves.ts";
-import { VB_RIGHT_DPAD_REMAP } from "../emulator-pad-layouts.ts";
+import { INPUT_REMAPS } from "../emulator-pad-layouts.ts";
 import {
   EMULATOR_UI_OPTION_KEYS,
   SHIPPED_CORES,
@@ -1494,7 +1494,7 @@ const playerControlsScript = (gameName: string, core: string, options: EmulatorD
     // Only the PS2 core depends on EmulatorJS's own save interval.
     showSaveInterval: core === PS2_CORE,
     packsStopState: core === "dolphin",
-    ...(core === "vb" ? { inputRemap: VB_RIGHT_DPAD_REMAP } : {}),
+    inputRemap: INPUT_REMAPS[core],
   });
 
 /** A Wii disc keeps its saves in the console's own storage, so only a GameCube game gets the memory card. */

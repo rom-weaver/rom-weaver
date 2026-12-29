@@ -296,7 +296,7 @@ const PADS: Record<PadSystem, (analog: boolean) => SystemPad> = {
   sega32x: sixButtonSega,
   segaGG: () => twoButtons([key(3, "Start")], [0, "1"], [8, "2"]),
   segaMD: sixButtonSega,
-  segaMS: () => twoButtons([key(2, "Pause")], [0, "1"], [8, "2"]),
+  segaMS: () => twoButtons([key(3, "Pause")], [0, "1"], [8, "2"]),
   segaSaturn: () => ({
     face: six([9, 10, 11, 1, 0, 8]),
     middle: [key(3, "Start")],
@@ -398,6 +398,13 @@ const rightCluster = ({ face, faceDpad, faceStick }: SystemPad) => {
 /** EmulatorJS's `vb` scheme binds Right D-Pad keys to 16..19; `beetle_vb` reads L2/L3/R2/R3 (12/14/13/15). */
 const VB_RIGHT_DPAD_REMAP: Readonly<Record<number, number>> = { 16: 15, 17: 13, 18: 14, 19: 12 };
 
+/** Maps EmulatorJS's input numbers to the ones a core reads, for each core where they differ. */
+const INPUT_REMAPS: Readonly<Partial<Record<string, Readonly<Record<number, number>>>>> = {
+  // EmulatorJS binds Pause to Select, but the Master System cores pause on Start.
+  segaMS: { 2: 3 },
+  vb: VB_RIGHT_DPAD_REMAP,
+};
+
 const padSpec = (
   system: PadSystem,
   { direction = defaultDirection(system), analog = true }: { direction?: PadDirection; analog?: boolean } = {},
@@ -417,6 +424,7 @@ export {
   defaultDirection,
   DPAD_INPUTS,
   hasStickClicks,
+  INPUT_REMAPS,
   L3,
   padSpec,
   padSystem,
