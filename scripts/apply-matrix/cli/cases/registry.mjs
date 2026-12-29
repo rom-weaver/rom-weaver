@@ -111,6 +111,8 @@ export const register = (env) => {
           rvz: ctx.fx("reference/gc/disc.iso"),
           z3ds: ctx.fx("exh/ctr/game.3ds"),
           xiso: ctx.fx("disc/xiso.xiso"),
+          cso: ctx.fx("exh/dvd/dvd.iso"),
+          zso: ctx.fx("exh/dvd/dvd.iso"),
         };
         ctx.fx("exh/cd/data.bin");
         const input = container.name === "wbfs" ? ctx.write("wii.iso", wiiIso()) : inputs[container.name];
