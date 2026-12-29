@@ -1,7 +1,4 @@
-/**
- * Remembers which kept ROM came from which server file, so playing that file again uses the copy on this device.
- * A record counts only while the server still reports the same size, and the same date or tag.
- */
+/** Records each server file's kept ROM, reused while the server reports the same size, date, and tag. */
 
 import { createLogger } from "../logging.ts";
 import type { RemoteEntry } from "./remote-directory.ts";
@@ -25,7 +22,7 @@ const readRecords = (): Record<string, RemoteKeptRecord> => {
 
 const rememberRemoteKept = (entry: RemoteEntry, gameId: string): void => {
   const { etag, modifiedAt, size, url } = entry;
-  // With neither a date nor a tag, a changed file of the same size would look unchanged.
+  // Without a date or tag, a changed file of the same size looks unchanged.
   if (size === null || (modifiedAt === null && etag === null)) return;
   const records = readRecords();
   delete records[url];
@@ -38,7 +35,7 @@ const rememberRemoteKept = (entry: RemoteEntry, gameId: string): void => {
   }
 };
 
-/** The ID a server file was last kept under, while the server still reports the same file. */
+/** The ID a server file was last kept under, while it is unchanged. */
 const matchRecord = (records: Record<string, RemoteKeptRecord>, entry: RemoteEntry): string | undefined => {
   const record = records[entry.url];
   if (!record) return undefined;
@@ -48,12 +45,15 @@ const matchRecord = (records: Record<string, RemoteKeptRecord>, entry: RemoteEnt
 
 const readRemoteKeptGameId = (entry: RemoteEntry) => matchRecord(readRecords(), entry);
 
-/** A lookup from a server file to its kept ROM, among those still there. The records are read once for a list. */
-const readRemoteKeptLookup = (keptGameIds: ReadonlySet<string>) => {
+/**
+ * A lookup from a server file to its kept ROM, given the size of each kept ROM still there. Another file of the same
+ * game can have taken the copy's place, so the sizes MUST match. The records are read once for each lookup made.
+ */
+const readRemoteKeptLookup = (keptSizes: ReadonlyMap<string, number>) => {
   const records = readRecords();
   return (entry: RemoteEntry): string | undefined => {
     const gameId = matchRecord(records, entry);
-    return gameId && keptGameIds.has(gameId) ? gameId : undefined;
+    return gameId && keptSizes.get(gameId) === entry.size ? gameId : undefined;
   };
 };
 

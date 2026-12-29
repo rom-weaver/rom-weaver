@@ -19,7 +19,7 @@ type FindKind = "tool" | "app" | "setting" | "guide" | "server";
 type FindAction =
   | { type: "view"; view: string }
   | { type: "identify"; selection: RomLookupSelection }
-  /** Plays a file from the visitor's server in the Emulator. */
+  /** Asks what to do with a file from the visitor's server. */
   | { type: "server-file"; entry: RemoteEntry }
   /** Reads the server's folders; Find stays open to show what matches. */
   | { type: "server-search" }

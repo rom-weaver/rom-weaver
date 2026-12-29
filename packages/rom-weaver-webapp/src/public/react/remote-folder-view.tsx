@@ -89,6 +89,27 @@ const fileActionLabel = (picker?: ServerPicker) => {
   return picker ? "ui.remoteLibrary.pickNamed" : "ui.remoteLibrary.openNamed";
 };
 
+/** A file's folder in search results, else its date where there is room, and its size. */
+const RowDetails = ({
+  entry,
+  folder,
+  id,
+  wide,
+}: {
+  entry: RemoteEntry;
+  folder?: string;
+  id: string;
+  wide: boolean;
+}) => {
+  const date = wide ? <ModifiedDate modifiedAt={entry.modifiedAt} /> : null;
+  return (
+    <span className="rfb-details" id={id}>
+      {folder === undefined ? date : <span className="rfb-folder mono">{folder || "/"}</span>}
+      <span className="rfb-size mono">{entry.size === null ? "" : formatByteSize(entry.size)}</span>
+    </span>
+  );
+};
+
 /** The whole row ticks a file, adds it, or asks what to do with it. */
 const FileRow = ({
   busy,
@@ -126,16 +147,7 @@ const FileRow = ({
         {entry.name}
         {isKept(entry) ? <span className="rfb-kept">{localizer.message("ui.remoteLibrary.onDevice")}</span> : null}
       </span>
-      <span className="rfb-details" id={detailsId}>
-        {folder === undefined ? (
-          wide ? (
-            <ModifiedDate modifiedAt={entry.modifiedAt} />
-          ) : null
-        ) : (
-          <span className="rfb-folder mono">{folder || "/"}</span>
-        )}
-        <span className="rfb-size mono">{entry.size === null ? "" : formatByteSize(entry.size)}</span>
-      </span>
+      <RowDetails entry={entry} folder={folder} id={detailsId} wide={wide} />
       {wide ? null : action}
     </button>
   );

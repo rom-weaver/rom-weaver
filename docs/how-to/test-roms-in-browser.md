@@ -383,7 +383,13 @@ Deleting a game's save in **Saves & storage** leaves its disk files untouched. D
 
 ## Play ROMs from your own server
 
-The Emulator can list a folder on a WebDAV server, a web server that lists its folders, or a public S3 bucket, and play ROMs from it or open its patches. Your browser connects to the server directly.
+The Emulator can list a folder on any of these:
+
+- A WebDAV server
+- A web server that lists its folders
+- A public S3 bucket
+
+It can play ROMs from that folder or open patches from it. Your browser connects to the server directly.
 
 1. Open **Settings** and find **Your server**.
 2. Choose the server type and enter the folder's address. For S3, enter the bucket's address.
@@ -391,37 +397,39 @@ The Emulator can list a folder on a WebDAV server, a web server that lists its f
 4. Close **Settings**. The fields save as you type.
 5. On the Emulator page, under **Load a game**, select **Browse**, then open a folder or select a ROM to play it.
 
-Once a server is set up, its folder shows under **Load a game** on the Emulator page. **Add files** on every page lists it too, as do the Home page, the guide pages, and the buttons that replace a patch or add MSU-1 files. To open a local file instead, select **Choose from this device** (on a wide screen, **This device**). On the Emulator page, selecting a file asks what to do with it, as below. On other pages, tick the files you want and select **Add**, or tap a file on a page that takes one. These downloads stay in browser storage until you next open the app.
+Once a server is set up, its folder shows under **Load a game** on the Emulator page. **Add files** on every page lists it too, as do the Home page, the guide pages, and the buttons that replace a patch or add MSU-1 files. To open a local file instead, select **Choose from this device** (on a wide screen, **This device**).
+
+On pages other than the Emulator, tick the files you want and select **Add**. On a page that takes one file, tap it. These downloads stay in browser storage until you next open the app.
 
 To edit or remove the server, select **Change server**, then edit the fields or select **Forget server**. Without a server, no server list shows anywhere.
 
 Each ROM you play from the server is also saved under **Kept ROMs**, so you can play it again offline from there. **Delete** under **Kept ROMs** removes only the copy in your browser.
 
-A file marked **On this device** plays from that copy, without downloading again. The mark goes away when the server reports a different size, date, or version for the file. A web folder listing reports none of these, so its files download every time.
+A file marked **On this device** plays from that copy, without downloading again. The mark clears when the server's size, date, or version for the file changes. A web folder listing reports none of these, so its files download every time.
 
 ### Search your server
 
 1. Type a name in **Search all folders**, above the server's file list.
 2. The first search reads every folder on the server. A large library takes a while; select **Cancel** to stop.
-3. Select a match to choose what to do with it, or tick matches on a page that adds files.
+3. Select a match to choose what to do with it. On a page that adds files, tick matches instead.
 
-Later searches use the same list until you reload the page or change the server. Select **Refresh** to read the folders again. A search reads at most 5,000 folders and 100,000 files, and says when it left files out.
+Later searches use the same list until you reload the page or change the server. Select **Refresh** to read the folders again. A WebDAV or web-folder search reads at most 5,000 folders and 100,000 files. An S3 search reads up to 100 pages of keys, about 100,000 files. A search says when it left files out.
 
 The same list serves two more places:
 
-- **Find**, the search box at the top of every page, lists up to six matching server ROMs and patches. Before the first search, Find offers a **Search your server** row instead.
-- [**Identify**](search-rom-checksums-browser.md#search-by-game-name) lists the ROMs named after the game you looked up, and the patches that hold its title in their name or folder. Each has an **Open** button.
+- **Find** lists up to six matching server ROMs and patches. It is the search box at the top of every page. Before the first search, Find offers a **Search your server** row instead.
+- [**Identify**](search-rom-checksums-browser.md#search-by-game-name) lists the ROMs named after the game you looked up. It also lists the patches that hold the game's title in their name or folder. Each has an **Open** button.
 
-Both match by file name. A game found by its ID, such as `SLUS-00594`, shows a ROM only when the file is named after the game, as No-Intro and Redump sets are.
+Find and Identify match ROMs by file name. Find also matches folder names, and Identify matches patches by name or folder. A game can be found by its ID, such as `SLUS-00594`. It then shows a ROM only if the file is named after the game. No-Intro and Redump sets name files that way.
 
 ### Choose what to do with a file
 
-Selecting a server file in the Emulator, Find, or Identify asks what to do with it. The file downloads after you choose.
+Selecting a server file asks what to do with it. The Emulator, Find, and Identify all ask this. The file downloads after you choose.
 
-- A ROM or archive offers the same jobs as a file you drop on the Home page, such as **Emulate**, **Patch it**, and **Identify it**.
+- A ROM or archive offers the jobs of a file dropped on the Home page. They include **Emulate**, **Patch it**, and **Identify it**.
 - A patch offers **Apply Patches** and **Weave Patches**.
 
-The choices go by the file's name, so a `.zip` that holds a patch counts as a patch only when its name says so, as `hack.bps.zip` does.
+The choices use the file's name. A `.zip` counts as a patch only when its name says so, as `hack.bps.zip` does.
 
 The server must allow requests from the rom-weaver site with [CORS](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS):
 
@@ -432,7 +440,7 @@ The server must allow requests from the rom-weaver site with [CORS](https://deve
 
 Nextcloud does not send these headers by default, so it needs server configuration first.
 
-In the Emulator, ROM files, patches, and archives are listed. A disc made of several files, such as a `.cue` with its `.bin` tracks, plays only from an archive. Other pages list the file types they accept. Saves are not synchronized with the server.
+In the Emulator, ROM files, patches, and archives are listed. A disc made of several files plays only from an archive. A `.cue` with its `.bin` tracks is one. Other pages list the file types they accept. Saves are not synchronized with the server.
 
 ## Keep saves on your own server
 

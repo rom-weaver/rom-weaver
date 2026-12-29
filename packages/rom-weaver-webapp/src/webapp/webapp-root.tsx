@@ -471,6 +471,10 @@ const syncWorkflowSeoMetadata = (
   syncWorkflowStructuredData(createWorkflowStructuredData(route, (route.baseSlug ?? route.slug) === ""));
 };
 
+// On a 404 page no view is on screen, so the Emulator MUST still be opened when it is chosen.
+const remoteFileOrigin = (currentView: WebappRootProps["state"]["currentView"], notFound: boolean | undefined) =>
+  notFound ? "home" : currentView;
+
 type WebappRootPageDrop = {
   drop: PageFileDrop;
   view: WebappRootProps["state"]["currentView"];
@@ -1169,6 +1173,19 @@ function WebappRoot({
       finishChoice?.();
     },
     [actions, enqueuePageDrop, notFound],
+  );
+  // A 404 page's tab switch loads a new page, which would drop the server game asked for.
+  const selectRemoteFileTab = useCallback(
+    (view: WebappView) => {
+      if (!notFound) {
+        handleSelectTab(view);
+        return;
+      }
+      if (view === "test") requestEmulatorStartFromUserAction();
+      setRecoveredDrop(true);
+      actions.onSelectView(view);
+    },
+    [actions, handleSelectTab, notFound],
   );
   // A weave is played by Apply, which builds it and then opens the Emulator.
   const playWeave = useCallback(
@@ -1908,12 +1925,12 @@ function WebappRoot({
             </LazyDialog>
           ) : null}
           <RemoteFileHost
-            from={state.currentView}
+            from={remoteFileOrigin(state.currentView, notFound)}
             iconFor={workflowIcon}
             labelFor={workflowLabel}
             onOpenFiles={openChosenFiles}
             onReload={reloadAfterLoadFailure}
-            onSelectTab={handleSelectTab}
+            onSelectTab={selectRemoteFileTab}
           />
         </LoadErrorBoundary>
         {/* Outside the boundary: the notice's Reload asks here before it drops staged work. */}

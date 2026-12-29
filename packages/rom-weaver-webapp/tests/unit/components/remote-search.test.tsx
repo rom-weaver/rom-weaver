@@ -138,6 +138,39 @@ describe("Identify's server files", () => {
     expect(screen.queryByText("Contra (USA).nes")).toBeNull();
   });
 
+  it("leaves the matches alone while another read reports progress", async () => {
+    const files = [...tree.files];
+    const filter = vi.spyOn(files, "filter");
+    directory.listRemoteFiles.mockResolvedValueOnce({ ...tree, files, folders: 2 });
+    let report: (progress: { files: number; folders: number }) => void = () => undefined;
+    directory.listRemoteFiles.mockImplementationOnce((_source, options) => {
+      report = options.onProgress;
+      return new Promise(() => undefined);
+    });
+    render(withSettings(<RemoteGameFiles lookup={lookup} />));
+    fireEvent.click(screen.getByRole("button", { name: "Search your server" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Read the folders again" }));
+    const matched = filter.mock.calls.length;
+
+    act(() => report({ files: 1, folders: 1 }));
+    act(() => report({ files: 2, folders: 2 }));
+
+    expect(matched).toBeGreaterThan(0);
+    expect(filter.mock.calls.length).toBe(matched);
+  });
+
+  it("says when reading the folders again fails", async () => {
+    directory.listRemoteFiles.mockResolvedValueOnce({ ...tree, folders: 2 });
+    directory.listRemoteFiles.mockRejectedValueOnce(new Error("offline"));
+    render(withSettings(<RemoteGameFiles lookup={lookup} />));
+    fireEvent.click(screen.getByRole("button", { name: "Search your server" }));
+
+    fireEvent.click(await screen.findByRole("button", { name: "Read the folders again" }));
+
+    expect((await screen.findByText("Error: offline")).getAttribute("role")).toBe("status");
+    expect(screen.getByRole("button", { name: "Open Metal Gear Solid (USA) (Disc 1).chd" })).toBeTruthy();
+  });
+
   it("shows nothing without a server", () => {
     saveRemoteServer(null);
 

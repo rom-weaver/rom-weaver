@@ -11,7 +11,7 @@ const logger = createLogger("remote-directory");
 
 /** Stops a server that keeps returning a continuation token. S3 returns up to 1000 keys per page. */
 const MAX_S3_PAGES = 50;
-/** Bounds on a search of the whole server, which reads every folder. A link loop on the server ends at the depth. */
+/** Bounds a whole-server search, which reads every folder; a link loop ends at the depth. */
 const MAX_TREE_S3_PAGES = 100;
 const MAX_TREE_FOLDERS = 5000;
 const MAX_TREE_FILES = 100_000;
@@ -212,22 +212,32 @@ const s3Entry = (root: URL, prefix: string, key: string, folder: boolean, detail
 };
 
 /**
- * `ListObjectsV2` against a bucket that allows the request; requests are not signed. `onPage` gets each page and
- * can end the listing by returning false. Returns false when the listing was cut off before its end.
+ * Lists a bucket's keys with unsigned `ListObjectsV2` requests; `onPage` gets each page and can end the listing by
+ * returning false, and the result is false when the listing was cut off.
  */
 const readS3Pages = async (
   source: RemoteSource,
   root: URL,
-  query: { prefix: string; delimiter?: string; maxPages: number },
-  onPage: (document: Document) => boolean,
-  signal?: AbortSignal,
+  {
+    delimiter,
+    maxPages,
+    onPage,
+    prefix,
+    signal,
+  }: {
+    prefix: string;
+    delimiter?: string;
+    maxPages: number;
+    onPage: (document: Document) => boolean;
+    signal?: AbortSignal;
+  },
 ): Promise<boolean> => {
   let token: string | null = null;
-  for (let page = 0; page < query.maxPages; page += 1) {
+  for (let page = 0; page < maxPages; page += 1) {
     const url = new URL(root);
     url.searchParams.set("list-type", "2");
-    if (query.delimiter) url.searchParams.set("delimiter", query.delimiter);
-    if (query.prefix) url.searchParams.set("prefix", query.prefix);
+    if (delimiter) url.searchParams.set("delimiter", delimiter);
+    if (prefix) url.searchParams.set("prefix", prefix);
     if (token) url.searchParams.set("continuation-token", token);
     const response = await request(source, url, {}, signal);
     const document = parseXml(response.text, url, "ListBucketResult");
@@ -247,11 +257,10 @@ const s3Details = (element: Element): EntryDetails => ({
 
 const listS3 = async (source: RemoteSource, root: URL, prefix: string, signal?: AbortSignal) => {
   const entries: (RemoteEntry | null)[] = [];
-  const complete = await readS3Pages(
-    source,
-    root,
-    { delimiter: "/", maxPages: MAX_S3_PAGES, prefix },
-    (document) => {
+  const complete = await readS3Pages(source, root, {
+    delimiter: "/",
+    maxPages: MAX_S3_PAGES,
+    onPage: (document) => {
       for (const element of Array.from(document.getElementsByTagName("CommonPrefixes"))) {
         entries.push(s3Entry(root, prefix, xmlText(element, "Prefix") ?? "", true, NO_DETAILS));
       }
@@ -260,8 +269,9 @@ const listS3 = async (source: RemoteSource, root: URL, prefix: string, signal?: 
       }
       return true;
     },
+    prefix,
     signal,
-  );
+  });
   if (complete) return entries;
   throw new RemoteFetchError("http", root.href, "the folder listing did not end");
 };
@@ -319,8 +329,9 @@ const listRemoteFolder = async (source: RemoteSource, path = "", signal?: AbortS
 
 type RemoteTree = {
   files: RemoteEntry[];
-  /** Folders that were read, and folders that the server would not list. */
+  /** Folders that were read. */
   folders: number;
+  /** Folders the server would not list, left out of the search. */
   skipped: number;
   /** A bound above stopped the search, so files are missing. */
   truncated: boolean;
@@ -331,7 +342,7 @@ type RemoteTreeOptions = {
   onProgress?: (progress: { folders: number; files: number }) => void;
 };
 
-/** A bucket lists every key at once, so it needs no walk. A key that ends in `/` only marks a folder. */
+/** A bucket lists every key at once, so it needs no walk; a key ending in `/` only marks a folder. */
 const listS3Tree = async (
   source: RemoteSource,
   root: URL,
@@ -345,25 +356,24 @@ const listS3Tree = async (
     files.push(createEntry(root, segments, false, s3Details(element)));
     if (segments.length > 1) folders.add(segments.slice(0, -1).join("/"));
   };
-  const complete = await readS3Pages(
-    source,
-    root,
-    { maxPages: MAX_TREE_S3_PAGES, prefix: "" },
-    (document) => {
+  const complete = await readS3Pages(source, root, {
+    maxPages: MAX_TREE_S3_PAGES,
+    onPage: (document) => {
       for (const element of Array.from(document.getElementsByTagName("Contents"))) addKey(element);
       onProgress?.({ files: files.length, folders: folders.size });
       return files.length < MAX_TREE_FILES;
     },
+    prefix: "",
     signal,
-  );
+  });
   return { files, folders: folders.size, skipped: 0, truncated: !complete };
 };
 
-/** Ends a search: the visitor cancelled it, or the sign-in that every folder needs was refused. */
+/** Ends a search: the visitor cancelled it, or a sign-in every folder needs was refused. */
 const endsSearch = (error: unknown, signal?: AbortSignal) =>
   signal?.aborted || !(error instanceof RemoteFetchError) || error.status === 401;
 
-/** WebDAV and web folders answer one folder at a time, a few folders side by side. */
+/** WebDAV and web folders list one folder per request, so a few requests run in parallel. */
 const walkFolders = async (
   source: RemoteSource,
   _root: URL,
@@ -391,7 +401,8 @@ const walkFolders = async (
         else tree.truncated = true;
       }
     } catch (error) {
-      // The first folder has to answer. A later one that does not leaves the rest searchable.
+      // The first folder has to answer. A later one that does not leaves the rest searchable, unless the sign-in is
+      // refused (401), which ends the search.
       if (!path || endsSearch(error, signal)) throw error;
       logger.debug("folder left out of the search", { error: String(error), path });
       tree.skipped += 1;

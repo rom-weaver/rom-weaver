@@ -22,7 +22,7 @@ const SCAN_DELAY_MS = 300;
 /** The index every search box shares, read once this one holds a query. */
 const useRemoteSearch = (query: string) => {
   const index = useSyncExternalStore(subscribeRemoteIndex, readRemoteIndex, readRemoteIndex);
-  // Keyed on the box filling up and not on the index, so a cancelled read does not start again by itself.
+  // Keyed on whether the box has text, not on the index, so a cancelled read stays stopped.
   const searching = query.trim().length > 0;
   useEffect(() => {
     if (!searching) return;

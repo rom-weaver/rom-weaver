@@ -1,7 +1,4 @@
-/**
- * Asks what to do with a file on the visitor's server, from its name, and downloads it only once they have said.
- * The choices are the ones a dropped file gets.
- */
+/** Asks what to do with a server file, by name, offering a dropped file's choices, then downloads it once chosen. */
 
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { RemoteEntry } from "../../lib/remote/remote-directory.ts";
@@ -47,7 +44,7 @@ const RemoteFileDownload = ({
       return;
     }
     void run(async (signal) => {
-      const source = await fetchEntry(server, readRemotePassword(), entry, signal);
+      const source = await fetchEntry({ password: readRemotePassword(), server }, entry, signal);
       if (signal.aborted) {
         await source.cleanup().catch(() => undefined);
         return;
@@ -105,9 +102,9 @@ const RemoteFileDialog = ({
       labelFor={labelFor}
       onCancel={onClose}
       onDeliver={(view) => {
-        // The game starts after a download, so the audio is unlocked while this is still the visitor's click.
+        // Unlock audio on this click, since the game starts after the download.
         if (view === "test") prepareEmulatorAudioContext();
-        // A weave is built in Apply before it plays, so it goes the way of any other file.
+        // A weave builds in Apply before it plays, so treat it like any other file.
         if (view !== "test" || isWeaveFileName(entry.name)) {
           setChosen(view);
           return;

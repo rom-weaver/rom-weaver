@@ -1,7 +1,7 @@
-/** The server ROMs and patches named after the game Identify found, each with a button that opens it. */
+/** Server ROMs and patches named after the game Identify found, each with an Open button. */
 
 import { Server } from "lucide-react";
-import { useId, useSyncExternalStore } from "react";
+import { useId, useMemo, useSyncExternalStore } from "react";
 import type { RemoteEntry } from "../../lib/remote/remote-directory.ts";
 import {
   cancelRemoteIndexScan,
@@ -95,6 +95,11 @@ const GameFilesBody = ({
   }
   return (
     <>
+      {index.status === "error" ? (
+        <p className="rfb-note is-error" role="status">
+          {describeError(index.error)}
+        </p>
+      ) : null}
       {files.length || patches.length ? (
         <>
           {files.length ? <FileRows files={files} /> : null}
@@ -124,10 +129,14 @@ const RemoteGameFiles = ({ lookup }: { lookup: RomLookupResult }) => {
   useSyncExternalStore(subscribeRemoteServer, readRemoteServerRevision, readRemoteServerRevision);
   const index = useSyncExternalStore(subscribeRemoteIndex, readRemoteIndex, readRemoteIndex);
   const headingId = useId();
-  const game = gameOf(lookup);
+  const game = useMemo(() => gameOf(lookup), [lookup]);
+  // Matching goes through the whole server list, which a running read's progress leaves as it was.
+  const files = useMemo(() => (game && index.files ? matchRemoteGame(index.files, game) : []), [game, index.files]);
+  const patches = useMemo(
+    () => (game && index.files ? matchRemotePatches(index.files, game) : []),
+    [game, index.files],
+  );
   if (!(game && readRemoteServer())) return null;
-  const files = index.files ? matchRemoteGame(index.files, game) : [];
-  const patches = index.files ? matchRemotePatches(index.files, game) : [];
 
   return (
     <section aria-labelledby={headingId} className="rfb rfb-game">

@@ -1134,7 +1134,7 @@
   color: var(--ink-3);
 }
 
-/* Search over every folder: the box, the folder each match is in, and the mark on a file this device keeps. */
+/* Search over every folder: the box, match locations, and the kept-file mark. */
 .rw-app .rfb-search-row {
   display: flex;
   gap: var(--sp-s);

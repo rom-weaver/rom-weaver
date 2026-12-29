@@ -15,6 +15,7 @@ import { renderToString } from "react-dom/server";
 import { DOC_PAGE_LOADERS } from "virtual:rom-weaver-docs";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { configureLogger } from "../../src/lib/logging.ts";
+import { readRemotePlay, requestRemoteChoice, takeRemotePlay } from "../../src/lib/remote/remote-play-request.ts";
 import type { LogRecord } from "../../src/types/logging.ts";
 import { preloadCatalog } from "../../src/presentation/localization/index.ts";
 import { useStagedFiles } from "../../src/public/react/staged-files.ts";
@@ -318,6 +319,29 @@ describe("the workbench shell", () => {
     expect(container.querySelector(".not-found-home")?.getAttribute("href")).toBe("/apply-rom-patches");
     expect(container.querySelector("#panel-patcher")).toBeNull();
     expect(container.querySelector(".workbench")?.className).toContain("is-not-found");
+  });
+
+  it("opens the Emulator for a server game chosen on the not-found page", async () => {
+    const { called } = await renderRoot({ notFound: true });
+    const entry = {
+      etag: null,
+      kind: "file" as const,
+      modifiedAt: null,
+      name: "a.nes",
+      path: "a.nes",
+      size: 3,
+      url: "https://host.example/roms/a.nes",
+    };
+    onTestFinished(() => {
+      takeRemotePlay();
+    });
+
+    act(() => requestRemoteChoice(entry));
+    fireEvent.click(await within(document.body).findByRole("button", { name: /Emulate/ }));
+
+    // A new page load would drop the request, so the view changes in this one.
+    expect(called("onSelectView")).toHaveBeenCalledWith("test");
+    expect(readRemotePlay()).toEqual(entry);
   });
 
   it("links each place once on the not-found page", async () => {

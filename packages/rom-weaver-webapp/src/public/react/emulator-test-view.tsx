@@ -1339,7 +1339,8 @@ const EmulatorTestView = ({ active = true, onPlayWeave, pageDrop }: EmulatorTest
   const beginLibraryPlayback = () => {
     // Reading the ROM can outlast this tap, so the audio is unlocked now.
     prepareEmulatorAudioContext();
-    loadAbortControllerRef.current?.abort();
+    // The load this replaces no longer ends itself, so its busy state and progress end here.
+    stopLoading();
     const controller = new AbortController();
     loadAbortControllerRef.current = controller;
     return controller.signal;
@@ -1450,7 +1451,7 @@ const EmulatorTestView = ({ active = true, onPlayWeave, pageDrop }: EmulatorTest
           <>
             <PendingSaveTray onDiscard={() => void discardPendingSave()} save={pendingSave} />
             <RomLoadProgress progress={loadProgress} />
-            <RemotePlayRequest onPlay={playRemote} onPlayStart={beginLibraryPlayback} />
+            <RemotePlayRequest gameId={currentGameId} onPlay={playRemote} onPlayStart={beginLibraryPlayback} />
             {/* With a game up, the player takes this spot and Add files still reaches the server. */}
             {currentGame ? null : <RemoteLibraryPanel active={active} disabled={loadingGame} />}
           </>

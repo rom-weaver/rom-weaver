@@ -1,7 +1,7 @@
-/** Which server files answer a search: by the words typed, or by the names a game is released under. */
+/** Server files match a search by typed words or by a game's release names. */
 
 import { discParts } from "../../lib/identify/disc-set.ts";
-import { baseTitle, normalizeTitle } from "../../lib/identify/title-index.mjs";
+import { baseTitle, displayTitle, normalizeTitle } from "../../lib/identify/title-index.mjs";
 import type { RemoteEntry } from "../../lib/remote/remote-directory.ts";
 import { getEmulatorJsCore } from "./components/emulatorjs.ts";
 import { canPlay } from "./drop-choices.ts";
@@ -32,6 +32,16 @@ const fileStem = (name: string) => {
   return isArchiveFileName(name) && isRomFileName(stem) ? stem.replace(/\.[^.]+$/, "") : stem;
 };
 
+/** A file name as a title is compared, with a trailing article moved to the front as game titles have it. */
+const fileTitleKey = (name: string) => normalizeTitle(displayTitle(fileStem(name)));
+
+/** A patch's path as title words. A zipped patch keeps the patch extension in its stem, which also comes off. */
+const patchPathKey = (file: RemoteEntry) => {
+  const stem = fileStem(file.name);
+  const parts = [...folderOf(file).split("/"), isPatchName(stem) ? fileStem(stem) : stem];
+  return normalizeTitle(parts.map(displayTitle).join(" "));
+};
+
 /** Files whose path holds every word typed, the ones with all of them in the file name first. */
 const searchRemoteFiles = (files: readonly RemoteEntry[], query: string): RemoteEntry[] => {
   const words = normalizeTitle(query).split(" ").filter(Boolean);
@@ -57,14 +67,14 @@ type GameNames = {
 };
 
 /**
- * Playable files named after a game. With releases, only a file named after one of them counts, or else a file
- * named after the title alone: a name that carries other tags is another release.
+ * Playable files named after a wanted release or, failing that, the title alone, since other tags mark another
+ * release.
  */
 const matchRemoteGame = (files: readonly RemoteEntry[], { platform, releases, title }: GameNames): RemoteEntry[] => {
   const platformCore = platform ? getEmulatorJsCore(platform) : undefined;
   /**
-   * A disc image or an archive does not say which system it is for, so it counts when the game's system has a core.
-   * For a system with none, only a name that picks its own core does.
+   * A disc image or archive does not name its system, so it counts when the game's system has a core; for a system
+   * with none, archives and names that pick their own core count.
    */
   const fits = (file: RemoteEntry) => {
     if (!isPlayableFileName(file.name)) return false;
@@ -80,22 +90,19 @@ const matchRemoteGame = (files: readonly RemoteEntry[], { platform, releases, ti
   const wanted = new Set(releases.map(normalizeTitle));
   const exact = files.filter((file) => fits(file) && wanted.has(normalizeTitle(fileStem(file.name))));
   if (exact.length) return exact.sort((a, b) => a.name.localeCompare(b.name));
-  return files.filter((file) => fits(file) && normalizeTitle(fileStem(file.name)) === wantedTitle);
+  return files.filter((file) => fits(file) && fileTitleKey(file.name) === wantedTitle);
 };
 
 /** A number after a title names another game in the series. */
 const SEQUEL_NUMBER = /^(?:\d+|ii|iii|iv|vi|vii|viii|ix)$/;
 
-/**
- * Patches whose name or folder holds the game's title. A patch is rarely named after a release, so the title
- * anywhere in the path counts.
- */
+/** Patches whose name or folder holds the game's title, anywhere, since they rarely carry a release name. */
 const matchRemotePatches = (files: readonly RemoteEntry[], { title }: Pick<GameNames, "title">): RemoteEntry[] => {
   const wanted = ` ${normalizeTitle(baseTitle(title))} `;
   if (!wanted.trim()) return [];
   return files.filter((file) => {
     if (!isPatchName(file.name)) return false;
-    const path = ` ${normalizeTitle(file.path)} `;
+    const path = ` ${patchPathKey(file)} `;
     const at = path.indexOf(wanted);
     return at >= 0 && !SEQUEL_NUMBER.test(path.slice(at + wanted.length).split(" ")[0] ?? "");
   });

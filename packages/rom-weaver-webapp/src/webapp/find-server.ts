@@ -1,4 +1,4 @@
-/** Find's rows for the visitor's server: the files that match, or the row that reads the folders first. */
+/** Find's rows for the visitor's server: matching files, or the row that reads folders first. */
 
 import { useMemo, useSyncExternalStore } from "react";
 import { readRemoteIndex, type RemoteIndex, subscribeRemoteIndex } from "../lib/remote/remote-index.ts";
@@ -18,7 +18,7 @@ import type { FindEntry } from "./find-index.ts";
 
 const MIN_QUERY_LENGTH = 2;
 const RESULT_LIMIT = 6;
-/** Rows kept for patches, so a long run of ROMs does not push every one of them out. */
+/** Patches get reserved rows, so a long run of ROMs cannot push them all out. */
 const PATCH_ROWS = 3;
 
 /** The game a Find row from the identification data stands for. */
@@ -76,7 +76,7 @@ const serverFindEntries = ({
     ];
   }
   const files = index.files;
-  // Files named after a game that the query found come first: a game ID is in no file name.
+  // Files named after a found game come first, since a game ID is in no file name.
   const byGame = identified.flatMap((entry) => {
     const game = gameOf(entry);
     return game ? [...matchRemoteGame(files, game), ...matchRemotePatches(files, game)] : [];
@@ -108,13 +108,18 @@ const serverFindEntries = ({
   }));
 };
 
-/** The server rows for an open Find box, redrawn as a read of the folders goes on. */
-const useServerFindEntries = (
-  open: boolean,
-  identified: readonly FindEntry[],
-  localizer: Localizer,
-  query: string,
-): FindEntry[] => {
+/** The server rows for an open Find box, redrawn as folders are read. */
+const useServerFindEntries = ({
+  identified,
+  localizer,
+  open,
+  query,
+}: {
+  identified: readonly FindEntry[];
+  localizer: Localizer;
+  open: boolean;
+  query: string;
+}): FindEntry[] => {
   const index = useSyncExternalStore(subscribeRemoteIndex, readRemoteIndex, readRemoteIndex);
   const hasServer = open && readRemoteServer() !== null;
   return useMemo(
