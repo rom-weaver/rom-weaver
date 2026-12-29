@@ -53,7 +53,7 @@ export const describePatchRows = (
   weaveMetaById: ReadonlyMap<string, WeavePatchMeta> | undefined,
 ) => {
   const patchIds = patchEnablement ? patchEnablement.getPatchIds() : [];
-  // Per-index disabled flags for the loom On/Off switches.
+  // Per-index disabled flags for the patch On/Off switches.
   const disabledPatchFlags = patches.map((_, index) => {
     const id = patchIds[index];
     return !!patchEnablement && id !== undefined && patchEnablement.disabledIds.has(id);
@@ -125,8 +125,8 @@ export const describeApplyStatus = (
 
 /**
  * The expected-ROM group describes THE base ROM, so it only renders for an
- * unambiguous single-ROM bench. Plan base-basis verdicts feed it; without plan
- * evidence the weave expectation, then the chain-input patch's checks, stand in.
+ * unambiguous single-ROM bench. Plan base-basis verdicts feed it. Without plan
+ * evidence, the weave expectation, then the chain-input patch's checks, stand in.
  */
 export const resolveExpectedRom = ({
   disabledPatchFlags,
@@ -181,8 +181,8 @@ export const getSampleAsset = (guide: SampleGuide | null) =>
   guide === "apply-cheats" ? "hello-world.nes" : FIRST_WEAVE_ASSET;
 
 /**
- * While the practice files download, the bench shows them as a pending card -
- * the same loading state a real drop shows - instead of sitting empty.
+ * While the practice files download, the bench shows a pending card, as for a real drop,
+ * so it does not sit empty.
  */
 export const withPracticeDrop = (
   stagedDrops: PendingDrop[],

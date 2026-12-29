@@ -418,7 +418,7 @@ const useGuidedSampleLoader = (input: {
 const holdsApplyFiles = (staging: boolean, romInputs: readonly unknown[], patches: readonly unknown[]) =>
   staging || romInputs.length > 0 || patches.length > 0;
 
-/** The selvage status strip mirrors the apply job's lifecycle, newest state first. */
+/** The status strip mirrors the apply job's lifecycle, newest state first. */
 const resolveApplyActivity = (input: {
   applyDone: boolean;
   applyFailed: boolean;
@@ -478,10 +478,9 @@ const useErrorNotice = (noticeController: NoticeController | undefined) =>
   );
 
 /**
- * The search-by-checksum-or-name path only exists to fill the gap the
- * derived checks leave: nothing here says which ROM the run needs. A weave
- * or patch that already declares one answers the question, so the search
- * stays out of the way and its own result is dropped.
+ * The checksum-or-name search only fills the gap the derived checks leave, when nothing here says
+ * which ROM the run needs. When a weave or patch already declares one, the search stays out of the
+ * way and its own result is dropped.
  */
 const useManualRomLookup = (canSearchRom: boolean, romLookupRequest: RomLookupResultRequest | undefined) => {
   const localizer = useUiLocalizer();
@@ -501,7 +500,7 @@ const useManualRomLookup = (canSearchRom: boolean, romLookupRequest: RomLookupRe
   return { clearManualRomLookup, manualRomLookup: canSearchRom ? romLookup.result : undefined, romLookup };
 };
 
-/** The ROM that the run needs while the bench has none: from the declared checks, else from the reader's search. */
+/** The ROM the run needs while the bench has none. Declared checks come first, then the reader's search. */
 const resolveRomExpectation = ({
   awaitsDeclaredRom,
   expectedRomChecks,
@@ -705,9 +704,9 @@ function ApplyWorkflowFormView({
     ),
   });
   const settings = useRomWeaverSettings();
-  // Staging is surfaced only on the selvage status strip.
+  // Staging shows only on the status strip.
   const inputsStaging = areInputsStaging(uiState, patches);
-  // The selvage status strip mirrors the apply job's lifecycle.
+  // The status strip mirrors the apply job's lifecycle.
   const applyProgress = outputState.applyButton.progress;
   const { applyDone, applyFailed, applyStage, doneStage, running } = describeApplyStatus(
     outputState,

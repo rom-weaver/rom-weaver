@@ -398,7 +398,7 @@ const chooseSave = async (
 /** The Save editor's copy stays a preview: it is a test of an edit, not a replacement. */
 const isSaveEdit = ({ matched }: ChosenSave) => Boolean(matched?.platform);
 
-/** Stores a save that the visitor dropped, which is theirs to keep, and lets go of the held save it came from. */
+/** Stores a dropped save, which is the visitor's to keep, and releases the held save it came from. */
 const storeChosenSave = async (
   chosen: ChosenSave,
   game: { fileName: string; saveId: string },
@@ -416,7 +416,7 @@ const storeChosenSave = async (
   return { cardSave, outcome };
 };
 
-/** Hands the player the save that it reads as the game starts, when that is not the stored one. */
+/** Hands the player the save it reads at game start, when that is not the stored one. */
 const stageChosenSave = (chosen: ChosenSave, saveId: string, outcome: "preview" | "stored" | undefined) => {
   const { save } = chosen;
   if (save?.bytes && outcome !== "stored") setEmulatorSavePreview(saveId, save.bytes);
@@ -446,7 +446,7 @@ const heldSaveMismatch = (
 const previewOnlyGame = (outcome: "preview" | "stored" | undefined, gameId: string) =>
   outcome === "preview" ? gameId : undefined;
 
-/** Makes a loaded ROM the current game, and shows which save it plays, which one still waits, and what went wrong. */
+/** Makes a loaded ROM the current game. Shows which save it plays, which one still waits, and what went wrong. */
 const showLoadedGame = (
   entry: EmulatorSessionEntry,
   saves: {

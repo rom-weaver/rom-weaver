@@ -117,7 +117,7 @@ const initialImportKind = (file: File): ImportKind => {
   return "sram";
 };
 
-/** Says what an import does to the stored save: an exported PS2 save is added to the card, any other replaces it. */
+/** Says what an import does: it adds an exported PS2 save to the card, and any other replaces the stored save. */
 const replacedSaveMessage = (
   { file, kind }: PendingImport,
   [replaced, ...others]: readonly EmulatorSaveRecord[],

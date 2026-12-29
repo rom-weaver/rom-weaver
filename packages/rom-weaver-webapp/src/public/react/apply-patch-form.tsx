@@ -151,11 +151,11 @@ const buildEagerPatchStageInfo = (
 };
 
 /**
- * A patch finished its eager parse while the ROM is still staging (the controller emits an
- * "awaiting input" event the moment the patch is read, before its queued addPatch mutation).
- * Reveal the parsed info now so the card leaves "Reading…" independent of the ROM, and DON'T
- * route the event as progress - that would keep the card busy. The deferred dry-run flips the card to
- * "Verifying…" once the ROM lands.
+ * A patch can finish its eager parse while the ROM is still staging. The controller emits an
+ * "awaiting input" event when the patch is read, before its queued addPatch mutation.
+ * Reveal the parsed info now, so the card leaves "Reading…" without waiting for the ROM.
+ * Do NOT route the event as progress, which would keep the card busy.
+ * The deferred dry-run flips the card to "Verifying…" once the ROM lands.
  *
  * Null for any other event, and while the patch isn't parsed yet: that event routes as normal patch
  * progress and the card keeps "Reading…".
@@ -255,7 +255,7 @@ const clearOutputChecksum = async (stack: PatcherStackController | null, checksu
   }
 };
 
-/** Puts the weave's expected output on its last patch while the full chain is enabled, and takes it off otherwise. */
+/** Puts the weave's expected output on its last patch while the full chain is enabled. Otherwise takes it off. */
 const syncWeaveOutputChecksum = async ({
   getStack,
   seededChecksumRef,

@@ -21,7 +21,7 @@ import type { useCombinedPatch } from "./use-combined-patch.tsx";
 
 type OutputState = ReturnType<PatcherOutputController["getState"]>;
 
-/** The output card's settings, shared by the Apply step and the ROM download job on the other pages. */
+/** The output card's settings. */
 export const buildApplyOutputProps = ({
   action,
   controller,
@@ -144,7 +144,7 @@ type OutputJobs = {
   weaveJob: ReturnType<typeof describeWeaveJob>;
 };
 
-/** Apply as a side job of the Weave and Create pages. */
+/** Renders the ROM download as a side job. */
 const RomDownloadJob = ({ label, notice, outputProps }: OutputJobs & { label?: string }) => (
   <ApplySecondaryJob label={label}>
     <OutputCard {...outputProps} className="apply-output" />
@@ -157,7 +157,7 @@ const CombinedPatchRomNotice = () => {
   return <Notice level="warn">{localizer.message("ui.combinedPatch.needsRom")}</Notice>;
 };
 
-/** The combined patch as a side job of the Apply and Weave pages. */
+/** Renders the combined patch as a side job. */
 const CombinedPatchJob = ({ combinedPatch, combinedPatchNeedsRom }: OutputJobs) => {
   const localizer = useUiLocalizer();
   if (!combinedPatch) return null;

@@ -2041,7 +2041,7 @@ const readCurrentPs2MemoryCard = async (): Promise<Uint8Array | undefined> => {
   }
 };
 
-/** Drops what the session holds as stored when the save it is about to load is not the stored one. */
+/** Drops the session's stored copy when the save it is about to load is not the stored one. */
 const resetUnstoredSession = (session: EmulatorSaveSession) => {
   if (savePreviews.has(session.gameId)) session.stored = undefined;
   // Save storage can be turned on while the game runs, and the game does not hold the save stored before that.
