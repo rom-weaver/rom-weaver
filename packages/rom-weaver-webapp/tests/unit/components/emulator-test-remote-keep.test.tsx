@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-/** A game from the visitor's server is cached for offline play, even with ROM keeping off. */
+/** A game from the visitor's server is cached for offline play. That holds even with ROM keeping off. */
 import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { readRemoteKeptGameId } from "../../../src/lib/remote/remote-kept.ts";

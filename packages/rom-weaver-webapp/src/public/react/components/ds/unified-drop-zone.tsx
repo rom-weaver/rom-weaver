@@ -73,7 +73,7 @@ type UnifiedDropZoneProps = {
   afterDropZone?: ReactNode;
   /** Status content rendered inside the step 1 body, above the drop target. */
   beforeDropZone?: ReactNode;
-  /** Replaces the server list in Add files, for a page that does more than take files. */
+  /** Replaces the server list in Add files. */
   renderServerFiles?: (close: () => void) => ReactNode;
 };
 

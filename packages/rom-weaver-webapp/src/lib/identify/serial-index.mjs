@@ -1,12 +1,14 @@
 /**
- * Cross-platform game ID index: the disc serials and cartridge game codes the
- * databases record, each pointing at the releases that carry it. A name search
+ * The cross-platform game ID index maps the databases' disc serials and cartridge
+ * game codes to the releases that carry them. A name search
  * reads it so `SLUS-00594` or `BPEE` finds a game without a ROM or a platform.
  *
  * Shared by the data builder (`scripts/build-identify-index.mjs`) and the
  * browser (`platform/browser/identify-packs.ts`). It MUST stay free of Node
  * and DOM APIs.
  */
+
+import { compareStrings } from "./title-index.mjs";
 
 const SERIAL_INDEX_FORMAT = "rom-weaver-identify-serial-index-v1";
 
@@ -67,7 +69,7 @@ const queryKeys = (query) => {
 };
 
 /**
- * True for text that could be a game ID: one with a digit or a Nintendo prefix, or a single four-character code.
+ * True for text that could be a game ID. That is text with a digit, a Nintendo prefix, or one four-character code.
  *
  * @param {string} query
  * @returns {boolean}
@@ -80,12 +82,6 @@ const looksLikeSerial = (query) => {
   if (/^[A-Za-z0-9]{4}$/u.test(text) || NINTENDO_CODE.test(text.toUpperCase())) return true;
   return /\d/u.test(full) && /^[A-Za-z0-9 ._()-]+$/u.test(text);
 };
-
-/**
- * @param {string} left
- * @param {string} right
- */
-const compare = (left, right) => (left < right ? -1 : left > right ? 1 : 0);
 
 /**
  * The serials of each release name, without the values no query could match.
@@ -109,7 +105,7 @@ const serialsByName = (releases) => {
 
 /**
  * Serialize one entry per pack: `[slug, [[releaseName, serial, ...], ...]]`.
- * Sorted by code point so a rebuild of the same data is byte-identical.
+ * Sorted in code-unit order so a rebuild of the same data is byte-identical.
  *
  * @param {Iterable<{ slug: string; releases: Array<{ name: string; serials: string[] }> }>} packs
  * @returns {string}
@@ -117,8 +113,8 @@ const serialsByName = (releases) => {
 const encodeSerialIndex = (packs) => {
   /** @type {Array<[string, string[][]]>} */
   const encoded = [];
-  for (const { slug, releases } of [...packs].sort((left, right) => compare(left.slug, right.slug))) {
-    const byName = [...serialsByName(releases)].sort(([left], [right]) => compare(left, right));
+  for (const { slug, releases } of [...packs].sort((left, right) => compareStrings(left.slug, right.slug))) {
+    const byName = [...serialsByName(releases)].sort(([left], [right]) => compareStrings(left, right));
     if (byName.length) encoded.push([slug, byName.map(([name, serials]) => [name, ...[...serials].sort()])]);
   }
   return `${JSON.stringify({ format: SERIAL_INDEX_FORMAT, packs: encoded })}\n`;
@@ -139,7 +135,7 @@ const addHit = (releases, hit) => {
 };
 
 /**
- * Parse the file into a lookup map from normalized ID to the releases that carry it.
+ * Parse the file into a lookup map from normalized ID to releases.
  *
  * @param {string} text
  * @returns {SerialIndex}

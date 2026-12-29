@@ -419,4 +419,12 @@ const parseTitleIndex = (text) => {
   return { packs, titles };
 };
 
-export { baseTitle, displayTitle, encodeTitleIndex, normalizeTitle, parseTitleIndex, TITLE_INDEX_FORMAT };
+export {
+  baseTitle,
+  compareStrings,
+  displayTitle,
+  encodeTitleIndex,
+  normalizeTitle,
+  parseTitleIndex,
+  TITLE_INDEX_FORMAT,
+};

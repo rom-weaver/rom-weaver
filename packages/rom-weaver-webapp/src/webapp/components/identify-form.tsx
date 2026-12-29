@@ -198,7 +198,7 @@ const describeExpectation = (
 ): { expectation?: RomExpectation; expectationCheatIdentity?: CheatRomIdentity } => {
   if (!lookup) return {};
   const match = lookup.identification.matches[0];
-  // A search that named the game, not one disc, is satisfied by any of its discs.
+  // A search for the whole game is satisfied by any of its discs.
   const discs = lookup.discs ?? [];
   const alternates = matchedDiscs(discs, lookup.matchedReleases).size
     ? []

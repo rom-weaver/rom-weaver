@@ -26,7 +26,7 @@ const openServerSettings = () => {
 
 type RemoteLibraryProps = {
   active?: boolean;
-  /** Lists the root folder right away, for a view the visitor opened to pick a file. */
+  /** Lists the root folder on open. */
   browseOnOpen?: boolean;
   disabled?: boolean;
   /** Fires before Settings opens, so a surrounding dialog can close first. */

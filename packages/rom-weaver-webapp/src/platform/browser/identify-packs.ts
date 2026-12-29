@@ -594,7 +594,7 @@ const loadSerialIndex = async (): Promise<ReturnType<typeof parseSerialIndex> | 
 
 const getSerialIndex = () => shareDownload("serial-index", loadSerialIndex);
 
-/** A title found by game ID: the ID as the database writes it, and the releases that carry it. */
+/** A title found by game ID. Holds the ID as the database writes it, and its releases. */
 type IdentifySerialHit = IdentifyTitleHit & { serial: string; releases: string[] };
 
 /** One row per game and platform for a typed ID. Text that cannot be an ID loads nothing. */

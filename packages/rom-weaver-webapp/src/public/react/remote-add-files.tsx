@@ -38,20 +38,21 @@ const ServerFilesDialog = ({ chooseFromDevice, children, close, picker }: Server
       title={localizer.message("ui.drop.addFiles")}
       variant={wide ? "server-files-modal is-wide" : "server-files-modal"}
     >
-      {wide ? (
-        <RemoteDialogContext.Provider value={{ cancel: close, chooseFromDevice }}>{files}</RemoteDialogContext.Provider>
-      ) : (
-        <div className="rfb-stack">
-          <div className="rfb">
-            <button className="rfb-row is-folder" type="button" onClick={chooseFromDevice}>
-              <MonitorSmartphone aria-hidden="true" />
-              <span className="rfb-name">{localizer.message("ui.remoteLibrary.fromDevice")}</span>
-              <ChevronRight aria-hidden="true" />
-            </button>
-          </div>
+      {/* One tree for both layouts: a remount of the files would cancel a download when the screen turns. */}
+      <RemoteDialogContext.Provider value={wide ? { cancel: close, chooseFromDevice } : null}>
+        <div className={wide ? "rfb-contents" : "rfb-stack"}>
+          {wide ? null : (
+            <div className="rfb">
+              <button className="rfb-row is-folder" type="button" onClick={chooseFromDevice}>
+                <MonitorSmartphone aria-hidden="true" />
+                <span className="rfb-name">{localizer.message("ui.remoteLibrary.fromDevice")}</span>
+                <ChevronRight aria-hidden="true" />
+              </button>
+            </div>
+          )}
           {files}
         </div>
-      )}
+      </RemoteDialogContext.Provider>
     </Modal>
   );
 };

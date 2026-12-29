@@ -95,7 +95,7 @@ html:has(.rw-modal) {
 .rw-modal.select-modal .modal-body {
   padding-block-start: var(--sp-s);
 }
-/* Add files with a server on a wide screen: a sidebar, a table and a footer that stay put. */
+/* Wide-screen Add files with a server. The sidebar, table, and footer stay put. */
 .rw-modal.server-files-modal.is-wide .rw-modal-card {
   width: min(880px, 100%);
   height: min(82dvh, 560px);

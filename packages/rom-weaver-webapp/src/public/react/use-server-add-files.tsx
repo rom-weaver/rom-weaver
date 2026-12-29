@@ -3,8 +3,8 @@ import { flushSync } from "react-dom";
 import { type ServerPicker, ServerFilesContext } from "./components/ds/server-files-context.tsx";
 
 /**
- * Turns an add-files input into a choice between the visitor's server and this device once a
- * server is set up. Without one, the file picker opens as before.
+ * Once a server is set up, an add-files input offers that server or this device.
+ * Without one, the file picker opens as before.
  * `onClick` goes on the file input, and `dialog` anywhere in the same component.
  */
 const useServerAddFiles = (

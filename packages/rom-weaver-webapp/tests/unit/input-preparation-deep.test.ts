@@ -4,7 +4,12 @@ import {
   attachIngestPatchRequirements,
   inheritIngestPatchRequirements,
 } from "../../src/lib/apply/patch-apply-service.ts";
-import { getPatchFileBlob, getPatchFileBytes, getPatchFileHandle } from "../../src/lib/input/binary-service.ts";
+import {
+  createLazyPatchFile,
+  getPatchFileBlob,
+  getPatchFileBytes,
+  getPatchFileHandle,
+} from "../../src/lib/input/binary-service.ts";
 import { shouldIdentifySource, skipSourceIdentification } from "../../src/lib/input/input-identification-policy.ts";
 import {
   prepareInput,
@@ -584,5 +589,38 @@ describe("prepareInputFile", () => {
     expect(result).toMatchObject({ parentCompressions: [], sourceSize: 5, wasDecompressed: false });
     const [asset] = await prepareInputAssets(file("game.sfc"), RAW, 7, runtime);
     expect(asset?.id).toBe("input-7-game.sfc");
+  });
+});
+
+// A server download is a File that also names the OPFS copy holding its bytes.
+describe("a picked file that carries a file path", () => {
+  const serverFile = (name: string, contents = "bytes") =>
+    Object.defineProperty(file(name, contents), "filePath", { value: `/work/remote-fetch/${name}.bin` });
+
+  it("builds a lazy patch file that stays backed by the File", async () => {
+    const source = serverFile("hack.zip");
+    const read = vi.spyOn(source, "slice");
+    const patchFile = await createLazyPatchFile(source, "archive.bin");
+
+    expect(read).not.toHaveBeenCalled();
+
+    expect(patchFile.fileName).toBe("hack.zip");
+    expect(patchFile.fileSize).toBe(5);
+    expect(getPatchFileBlob(patchFile)).toBe(source);
+  });
+
+  it("groups a disc sheet with the tracks picked alongside it", async () => {
+    const cue = serverFile("Game.cue", cueSheet(["Game.bin"]));
+    const assets = await prepareMultipleDirectInputAssets([cue, serverFile("Game.bin")], undefined, runtime);
+
+    expect(names(assets)).toEqual(["cue:Game.cue", "track:Game.bin"]);
+  });
+
+  it("treats a cue sheet picked alone like one from this device", async () => {
+    const cue = serverFile("Game.cue", cueSheet(["Game.bin"]));
+
+    await expect(prepareInputAssets(cue, undefined, 0, runtime)).rejects.toThrow(
+      "CUE file references missing file(s): Game.bin",
+    );
   });
 });

@@ -257,7 +257,7 @@ const createBinarySourceReader = async (
   const fileName = getNamedSourceFileName(source as Parameters<typeof getNamedSource>[0], { fallback: fallbackName });
 
   const sourcePath = getNamedSourcePath(source as Parameters<typeof getNamedSource>[0]);
-  if (sourcePath) throw new Error("Path binary source support is not configured");
+  if (sourcePath && !isBinaryObjectLike(directSource)) throw new Error("Path binary source support is not configured");
   if (directSource instanceof ArrayBuffer) return createByteReader(toArrayBufferViewUint8Array(directSource), fileName);
   if (typeof SharedArrayBuffer === "function" && directSource instanceof SharedArrayBuffer)
     return createByteReader(toArrayBufferViewUint8Array(directSource), fileName);
@@ -341,7 +341,10 @@ const createPatchFileFromSource = async (
   }
 
   const fileName = getNamedSourceFileName(source as Parameters<typeof getNamedSource>[0], options);
-  const sourcePath = getNamedSourcePath(source as Parameters<typeof getNamedSource>[0]);
+  // A File can name an OPFS copy of itself; its bytes are read from the File.
+  const sourcePath = isBinaryObjectLike(directSource)
+    ? ""
+    : getNamedSourcePath(source as Parameters<typeof getNamedSource>[0]);
   const binFile = sourcePath
     ? new PatchFileClass(sourcePath)
     : new PatchFileClass(

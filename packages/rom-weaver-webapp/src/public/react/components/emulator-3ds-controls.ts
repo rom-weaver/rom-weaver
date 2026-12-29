@@ -16,8 +16,8 @@ const N3DS_PICTURE_STYLE = `
 const N3DS_INPUT = `
       (() => {
         const isPicture = (target) => !!target && !!target.classList && target.classList.contains("ejs_canvas");
-        // RetroArch reads every finger on the page and takes the first one as the touch screen's, so a held button
-        // hides a tap on the picture. Its listeners on the picture get only the picture's own fingers.
+        // RetroArch reads every finger on the page and makes the first finger it reads
+        // the touch screen's. A held button then hides a tap on the picture. Its listeners on the picture get only the picture's own fingers.
         const ownFingers = (event) => {
           if (!isPicture(event.target)) return;
           Object.defineProperty(event, "touches", { configurable: true, value: event.targetTouches });
@@ -38,8 +38,8 @@ const N3DS_INPUT = `
           picture.dispatchEvent(new MouseEvent("mouseup", { button: 0, clientX: event.clientX, clientY: event.clientY }));
         }, true);
         // EmulatorJS follows two hints in the core's build report that take controls away here. It locks the mouse on
-        // a click, and a locked mouse has no place on the touch screen. It sends keys to the core as a keyboard instead
-        // of as buttons, and a 3DS has no keyboard. Neither setting is offered, and a stored choice does not count.
+        // a click. A locked mouse has no place on the touch screen. It sends keys to the core as a keyboard, not as
+        // buttons. A 3DS has no keyboard. Neither setting is offered, and a stored choice does not count.
         window.EJS_hideSettings = [...(window.EJS_hideSettings || []), "lockMouse", "keyboardInput"];
         let emulator;
         const previous = Object.getOwnPropertyDescriptor(window, "EJS_emulator");

@@ -1,6 +1,6 @@
 /**
- * A multi-disc game is one game: the databases record each disc as its own release,
- * named `Game (USA) (Disc 1)`, so the discs are put back together by name.
+ * A multi-disc game is one game. The databases record each disc as its own release,
+ * such as `Game (USA) (Disc 1)`. This module puts the discs back together by name.
  */
 import type { ParsedIdentifyTitleMatch } from "../../types/identify.ts";
 
@@ -26,11 +26,11 @@ const discParts = (name: string) => {
 
 const withoutDiscMarker = (name: string) => name.replace(DISC_MARKER, "");
 
-const byDisc = (left: RomDisc, right: RomDisc) => left.disc.localeCompare(right.disc, undefined, { numeric: true });
+const compareDiscs = (left: string, right: string) => left.localeCompare(right, undefined, { numeric: true });
 
 /**
  * Every disc of the game that `chosen` is one disc of, in disc order. Each other disc takes the
- * release with the chosen one's tags (its revision), else the untagged one, else the first.
+ * release with the same tags, such as its revision. Failing that, it takes the untagged release, then the first.
  * Empty when `chosen` names no disc, or no other disc is known.
  */
 const discSetOf = (chosen: ParsedIdentifyTitleMatch, releases: readonly ParsedIdentifyTitleMatch[]): RomDisc[] => {
@@ -47,11 +47,13 @@ const discSetOf = (chosen: ParsedIdentifyTitleMatch, releases: readonly ParsedId
     if (!held || rank(parts.tags) > held.rank) discs.set(parts.disc, { match, rank: rank(parts.tags) });
   }
   if (discs.size < 2) return [];
-  return [...discs].map(([disc, { match }]) => ({ disc, match })).sort(byDisc);
+  return [...discs]
+    .map(([disc, { match }]) => ({ disc, match }))
+    .sort((left, right) => compareDiscs(left.disc, right.disc));
 };
 
 /**
- * One row for each release list entry, with the discs of one release of a game in one row.
+ * Each row is one release of a game, with all its discs.
  * Releases that differ in anything but the disc number stay apart.
  */
 const groupDiscReleases = (releases: readonly ParsedIdentifyTitleMatch[]): ParsedIdentifyTitleMatch[][] => {
@@ -75,11 +77,7 @@ const groupDiscReleases = (releases: readonly ParsedIdentifyTitleMatch[]): Parse
     groups.push(started.releases);
   }
   for (const group of groups) {
-    group.sort((left, right) =>
-      (discParts(left.name)?.disc ?? "").localeCompare(discParts(right.name)?.disc ?? "", undefined, {
-        numeric: true,
-      }),
-    );
+    group.sort((left, right) => compareDiscs(discParts(left.name)?.disc ?? "", discParts(right.name)?.disc ?? ""));
   }
   return groups;
 };
