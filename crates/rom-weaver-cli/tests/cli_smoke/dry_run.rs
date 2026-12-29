@@ -530,6 +530,64 @@ fn assert_dry_run_fails_like_the_real_run(args: &[&str], expected: &str) {
     }
 }
 
+#[test]
+fn patch_create_dry_run_exits_and_refuses_like_the_real_run() {
+    let temp = setup_temp_dir();
+    let original = temp.child("old.bin");
+    let modified = temp.child("new.bin");
+    let output = temp.child("change.bps");
+    fs::write(original.path(), b"original").expect("original fixture");
+    fs::write(modified.path(), b"modified").expect("modified fixture");
+    let original = original.path().to_str().expect("path");
+    let modified = modified.path().to_str().expect("path");
+    let output = output.path().to_str().expect("path");
+    let cheat_conflict = Some("--cheat cannot be combined with --modified or --code");
+    for (extra, exit_code, refusal) in [
+        (
+            &["--modified", modified, "--cheat", "X", "-o", output][..],
+            2,
+            cheat_conflict,
+        ),
+        (
+            &["--code", "7E0000:01", "--cheat", "X", "-o", output],
+            2,
+            cheat_conflict,
+        ),
+        (
+            &["--plan", "--modified", modified, "--code", "7E0000:01"],
+            0,
+            None,
+        ),
+        (
+            &["--plan", "--ppf-undo"],
+            1,
+            Some("--ppf-undo cannot be combined with --plan"),
+        ),
+        (
+            &["--plan", "--modified", modified, "--ppf-undo"],
+            1,
+            Some("--ppf-undo cannot be combined with --plan"),
+        ),
+    ] {
+        let args = [&["patch", "create", "--original", original], extra].concat();
+        let [dry, real] = [&["--dry-run"][..], &[]].map(|mode| {
+            let args = [&args[..], mode, &["--json"]].concat();
+            run_json_events(&args, exit_code)
+                .pop()
+                .expect("terminal event")
+        });
+        if let Some(refusal) = refusal {
+            let label = dry["label"].as_str().expect("label");
+            assert!(label.contains(refusal), "args={args:?}: {label}");
+            for key in ["label", "stage", "error_kind", "error_code"] {
+                assert_eq!(dry[key], real[key], "{key} differs, args={args:?}");
+            }
+        } else {
+            assert_eq!(dry["status"], "succeeded", "args={args:?}");
+        }
+    }
+}
+
 fn assert_dry_run_succeeds(args: &[&str]) {
     let args = [args, &["--dry-run", "--json"]].concat();
     let events = run_json_events(&args, 0);

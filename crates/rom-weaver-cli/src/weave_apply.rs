@@ -3,6 +3,8 @@
 //! shape - an explicit CLI value (`Some`/non-empty) always wins over the
 //! weave, which wins over built-in defaults.
 
+use std::{collections::HashMap, ffi::OsStr};
+
 use rom_weaver_core::ValidationCodeError;
 
 use super::identify_command::{IdentifyDatabaseSet, IdentifyStatus};
@@ -76,6 +78,9 @@ pub(super) struct WeaveApplyResolution {
     pub output_checks: Option<(String, FilenameRequirements)>,
     /// Per selected patch declarations and concrete execution selectors.
     pub steps: Vec<patch_apply::PatchApplyStepMetadata>,
+    /// The name to show a user for each patch downloaded from a weave `url`, keyed by its
+    /// temporary path.
+    pub downloaded_patch_names: HashMap<PathBuf, PathBuf>,
     /// Weave-authored ROM member selector. It applies only while resolving
     /// the ROM source; patch archives keep the caller's selections.
     pub rom_member: Option<String>,
@@ -146,6 +151,7 @@ struct WeaveApplyAccumulators<'a> {
     extract_root: &'a mut Option<PathBuf>,
     checks: &'a mut Vec<NamedCheck>,
     warnings: &'a mut Vec<String>,
+    downloaded_patch_names: &'a mut HashMap<PathBuf, PathBuf>,
 }
 
 impl CliApp {
@@ -207,6 +213,7 @@ impl CliApp {
         // caller-owned temp namespace.
         let mut extract_root: Option<PathBuf> = None;
         let mut checks: Vec<NamedCheck> = Vec::new();
+        let mut downloaded_patch_names = HashMap::new();
 
         let rom_checks =
             self.merge_weave_apply_rom(args, &weave, &source, &mut extract_root, context)?;
@@ -224,6 +231,7 @@ impl CliApp {
                     extract_root: &mut extract_root,
                     checks: &mut checks,
                     warnings: &mut warnings,
+                    downloaded_patch_names: &mut downloaded_patch_names,
                 },
                 context,
             )?;
@@ -268,6 +276,7 @@ impl CliApp {
             expected_rom_name,
             output_checks,
             steps,
+            downloaded_patch_names,
             rom_member,
             msu1,
             // `--without-cheats` runs the patch chain alone.
@@ -379,6 +388,7 @@ impl CliApp {
                 is_chain_prefix,
                 "selected weave patch"
             );
+            record_downloaded_patch_name(entry, &resolved, acc.downloaded_patch_names);
             args.patches.push(resolved);
         }
         fill_member_lane_checks(weave, &mut steps)?;
@@ -1077,6 +1087,28 @@ fn weave_url_unsupported(entry_label: &str, url: &str) -> RomWeaverError {
             .with_field("entry", entry_label.to_owned())
             .with_field("url", url.to_owned()),
     )
+}
+
+/// Records the name to show for a patch that `entry` downloads. Without a `name`, it is the
+/// downloaded file's, which is the URL's without its query or credentials.
+fn record_downloaded_patch_name(
+    entry: &WeavePatchEntry,
+    download: &Path,
+    names: &mut HashMap<PathBuf, PathBuf>,
+) {
+    if entry.url.is_none() {
+        return;
+    }
+    let name = entry
+        .name
+        .as_deref()
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+        .map(OsStr::new)
+        .or_else(|| download.file_name());
+    if let Some(name) = name {
+        names.insert(download.to_path_buf(), PathBuf::from(name));
+    }
 }
 
 fn weave_entry_display_name(entry: &WeavePatchEntry) -> &str {

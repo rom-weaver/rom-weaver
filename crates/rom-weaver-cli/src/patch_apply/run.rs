@@ -184,7 +184,21 @@ impl CliApp {
         inputs: RunPatchApplyResolvedInputs<'_>,
     ) -> OperationReport {
         let rom = inputs.original_input.clone();
-        let patches = inputs.args.patches.clone();
+        let downloaded_names = inputs
+            .weave_resolution
+            .as_ref()
+            .map(|resolution| &resolution.downloaded_patch_names);
+        let patches: Vec<PathBuf> = inputs
+            .args
+            .patches
+            .iter()
+            .map(|patch| {
+                downloaded_names
+                    .and_then(|names| names.get(patch))
+                    .unwrap_or(patch)
+                    .clone()
+            })
+            .collect();
         let report = self.run_resolved_chain(inputs);
         Self::name_mismatched_files(report, &rom, &patches)
     }
