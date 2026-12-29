@@ -372,6 +372,65 @@ fn a_weave_given_as_the_input_is_read_before_judging_its_flags() {
 }
 
 #[test]
+fn a_dry_run_refuses_the_flags_a_run_without_a_weave_refuses() {
+    let files = Files::new();
+    files.write("game.nes", b"rom");
+    files.write("change.ips", b"PATCHEOF");
+    let code = ["--code", "SXIOPO"];
+    let patch = ["--patch", "change.ips"];
+    for (flags, message) in [
+        (
+            [&code[..], &["--cheat-system", "nes"]].concat(),
+            "--cheat-system names",
+        ),
+        ([&code[..], &["--game", "x"]].concat(), "--game picks"),
+        (vec!["--without-cheats"], "only applies to a weave"),
+        (vec!["--with", "x"], "only applies to a weave"),
+        (
+            [&patch[..], &["--without", "x"]].concat(),
+            "only applies to a weave",
+        ),
+        (
+            [&patch[..], &["--without-cheats"]].concat(),
+            "only applies to a weave",
+        ),
+    ] {
+        let apply = [&["patch", "apply", "game.nes", "-o", "out.nes"][..], &flags].concat();
+        for extra in [&[][..], &["--dry-run"]] {
+            files.fails(&[&apply[..], extra].concat(), 2, message);
+        }
+    }
+}
+
+#[test]
+fn a_dry_run_reads_a_weave_given_as_the_input_beside_a_code() {
+    let files = Files::new();
+    let mut rom = b"NES\x1a\x02".to_vec();
+    rom.resize(16 + 32 * 1024, 0);
+    files.write("game.nes", &rom);
+    files.run(&["compress", "game.nes", "-o", "nes.zip"], 0);
+    files.write("change.ips", b"PATCH\x00\x00\x20\x00\x01\xaaEOF");
+    files.write(
+        "rom-weaver-weave.json",
+        br#"{"version":1,"rom":{"path":"nes.zip"},"patches":[{"path":"change.ips"}]}"#,
+    );
+    let apply = [
+        "patch",
+        "apply",
+        "rom-weaver-weave.json",
+        "--code",
+        "SXIOPO",
+        "--select",
+        "*.nes",
+        "--no-compress",
+        "-o",
+        "out.nes",
+    ];
+    files.run(&[&apply[..], &["--dry-run"]].concat(), 0);
+    files.run(&apply, 0);
+}
+
+#[test]
 fn playlist_force_replaces_every_kind_of_output() {
     let files = Files::new();
     files.write("Game (Disc 1).iso", b"disc one");

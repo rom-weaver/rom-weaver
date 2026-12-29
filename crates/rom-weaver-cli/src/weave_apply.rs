@@ -166,11 +166,7 @@ impl CliApp {
         context: &OperationContext,
     ) -> Result<Option<WeaveApplyResolution>> {
         let Some(source) = self.detect_weave_apply_source(args)? else {
-            if let Some(flag) = weave_only_flag(args) {
-                return Err(RomWeaverError::usage(format!(
-                    "{flag} only applies to a weave; pass a rom-weaver-weave.json (or an archive containing one) as --input or --weave"
-                )));
-            }
+            ensure_no_weave_only_flag(args)?;
             return Ok(None);
         };
         let source = self.load_weave_apply_source(source, args, context)?;
@@ -1157,17 +1153,20 @@ fn weave_entry_prompt_label(entry: &WeavePatchEntry) -> String {
     label
 }
 
-/// The first weave-only flag set on a command that is not driven by a weave.
-fn weave_only_flag(args: &PatchApplyCommand) -> Option<&'static str> {
-    if !args.with_patches.is_empty() {
-        Some("--with")
+/// Refuse a weave-only flag on a command that is not driven by a weave.
+pub(super) fn ensure_no_weave_only_flag(args: &PatchApplyCommand) -> Result<()> {
+    let flag = if !args.with_patches.is_empty() {
+        "--with"
     } else if !args.without_patches.is_empty() {
-        Some("--without")
+        "--without"
     } else if args.without_cheats {
-        Some("--without-cheats")
+        "--without-cheats"
     } else {
-        None
-    }
+        return Ok(());
+    };
+    Err(RomWeaverError::usage(format!(
+        "{flag} only applies to a weave; pass a rom-weaver-weave.json (or an archive containing one) as --input or --weave"
+    )))
 }
 
 fn matches_weave_entry(matcher: &mut Option<SelectionMatcher>, entry: &WeavePatchEntry) -> bool {

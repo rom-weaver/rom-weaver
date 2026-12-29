@@ -62,7 +62,9 @@ The offline form works before publication when you have a locally built runtime 
 rom-weaver emulator install --force
 ```
 
-The offline form always replaces the installed runtime.
+The offline form replaces the installed runtime without `--force`.
+
+Neither form deletes files of yours. If the directory holds a file that is not part of the runtime, the command names it and stops. Move that file, or choose another `--runtime-dir`. If `manifest.json` is missing or damaged, delete or move the directory and install again.
 
 Check the installed runtime:
 

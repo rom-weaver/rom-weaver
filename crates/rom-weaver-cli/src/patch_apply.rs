@@ -422,17 +422,8 @@ impl CliApp {
         if let Some(outcome) = self.plan_dry_run(&command) {
             return outcome;
         }
-        if let Err(error) = self.plan_patch_apply_select(&args) {
-            return self.finish(
-                "patch-apply",
-                OperationReport::failed_with_error(
-                    OperationFamily::Patch,
-                    None,
-                    "prepare",
-                    error,
-                    None,
-                ),
-            );
+        if let Some(outcome) = self.refuse_unwoven_apply_flags(&args) {
+            return outcome;
         }
         let original_input = args.input.clone();
         if let Some(outcome) =

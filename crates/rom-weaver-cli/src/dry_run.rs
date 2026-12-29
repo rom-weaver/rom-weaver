@@ -28,7 +28,7 @@ impl CliApp {
             Commands::Compress(_)
             | Commands::Trim(_)
             | Commands::Save(SaveCommands::Set(_) | SaveCommands::Create(_)) => None,
-            Commands::Patch(PatchCommands::Apply(args)) if Self::plain_patch_plan(args) => None,
+            Commands::Patch(PatchCommands::Apply(args)) if self.plain_patch_plan(args) => None,
             Commands::Patch(PatchCommands::Apply(args)) => {
                 Some(self.plan_patch_apply_dry_run(args))
             }
@@ -166,7 +166,7 @@ impl CliApp {
     /// A plain apply already resolves its complete output/compression plan
     /// without network or persistent writes. More indirect forms are planned
     /// here before weave loading can download or extract a member.
-    fn plain_patch_plan(args: &PatchApplyCommand) -> bool {
+    fn plain_patch_plan(&self, args: &PatchApplyCommand) -> bool {
         args.bundle.is_none()
             && (!args.patches.is_empty() || !args.codes.is_empty())
             && args.emit_bundle.is_none()
@@ -175,24 +175,45 @@ impl CliApp {
                 path.extension()
                     .is_some_and(|ext| ext.eq_ignore_ascii_case("dcp"))
             })
+            && matches!(self.detect_weave_apply_source(args), Ok(None))
     }
 
-    /// Refuse the flags a run without a weave leaves unused. A weave can add patches and cheats
-    /// this plan does not read, so what depends on them stays unchecked.
+    /// Check what depends on there being no weave. A weave can add patches and cheats this plan
+    /// does not read, so what depends on them stays unchecked.
     fn plan_unwoven_apply_flags(&self, args: &PatchApplyCommand) -> Option<AppRunOutcome> {
-        let command = "patch-apply";
-        let error = match self.detect_weave_apply_source(args) {
-            Ok(Some(_)) => return None,
-            Ok(None) => {
-                #[cfg(not(target_arch = "wasm32"))]
-                if let Some(outcome) = self.refuse_unused_cheat_flag(args, None) {
-                    return Some(outcome);
-                }
-                self.plan_patch_apply_select(args).err()?
-            }
-            Err(error) => error,
-        };
-        Some(self.plan_failed(command, OperationFamily::Patch, &error.to_string()))
+        match self.detect_weave_apply_source(args) {
+            Ok(Some(_)) => None,
+            Ok(None) => self.refuse_unwoven_apply_flags(args),
+            Err(error) => Some(self.plan_patch_apply_error(error)),
+        }
+    }
+
+    /// Refuse the flags a run without a weave refuses or leaves unused.
+    pub(super) fn refuse_unwoven_apply_flags(
+        &self,
+        args: &PatchApplyCommand,
+    ) -> Option<AppRunOutcome> {
+        if let Err(error) = super::weave_apply::ensure_no_weave_only_flag(args) {
+            return Some(self.plan_patch_apply_error(error));
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(outcome) = self.refuse_unused_cheat_flag(args, None) {
+            return Some(outcome);
+        }
+        let error = self.plan_patch_apply_select(args).err()?;
+        Some(self.plan_patch_apply_error(error))
+    }
+
+    /// Fail a `patch apply` plan with the exit code the error gives the real run.
+    fn plan_patch_apply_error(&self, error: RomWeaverError) -> AppRunOutcome {
+        let report = OperationReport::failed_with_error(
+            OperationFamily::Patch,
+            None,
+            "validate",
+            error,
+            None,
+        );
+        self.finish("patch-apply", report)
     }
 
     pub(super) fn plan_patch_apply_dry_run(&self, args: &PatchApplyCommand) -> AppRunOutcome {
