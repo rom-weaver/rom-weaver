@@ -135,7 +135,7 @@ const replacedSaveMessage = (
 const readSaveBackups = async (file: File): Promise<EmulatorSaveBackup[]> =>
   isZipFile(file) ? extractEmulatorSaveExports(file) : [{ blob: file, name: file.name }];
 
-/** `imported` counts the saves of a rom-weaver export, and `failed` names the files in it that could not be stored. */
+/** `imported` counts saves in a rom-weaver export. `failed` names files that could not be stored. */
 type ImportResult = { failed?: string[]; imported?: number; importedSettings?: boolean; warnings: string[] };
 
 const NO_IMPORT_RESULT: ImportResult = { warnings: [] };
@@ -221,7 +221,7 @@ const findReplacedPart = async ({ kind }: PendingImport, sha1: string, slot: num
   return existing?.[kind === "state" ? "state" : "sram"] ? existing : undefined;
 };
 
-/** The stored saves an import would overwrite, so the form can say what is lost before it happens. */
+/** The stored saves that an import would overwrite. */
 const findReplacedSaves = async (pending: PendingImport, sha1: string, slot: number): Promise<SaveImportPreview> => {
   if (pending.kind === "settings") return { includesSettings: true, replacedSaves: [] };
   if (pending.kind === "combined") return findBackedUpSaves(pending.file);
@@ -328,10 +328,9 @@ const ExportSaveButton = ({
   );
 };
 
-/** What a delete waits to be confirmed for: one slot, or without one the game's whole save. */
+/** A delete awaiting confirmation: one slot, or without one the game's whole save. */
 type PendingDelete = { save: EmulatorSaveRecord; slot?: number };
 
-/** Also offers to export the save first, so it can be kept before it is deleted. */
 /** What a delete removes: one slot, only the place from Stop, or everything stored for the game. */
 const deleteText = ({ save, slot }: PendingDelete, localizer: Localizer) => {
   const { label } = save;
@@ -345,6 +344,7 @@ const deleteText = ({ save, slot }: PendingDelete, localizer: Localizer) => {
   return hasEarlierSaves ? `${text} ${localizer.message("ui.saves.emulator.deleteRecent")}` : text;
 };
 
+/** Offers to export the save before it is deleted. */
 const DeleteSaveDialog = ({
   target,
   error,

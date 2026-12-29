@@ -345,7 +345,7 @@ const SaveWarningsNotice = ({ warnings }: { warnings: readonly string[] | undefi
   return <Notice level="warn">{localizer.message("ui.test.save.warnings", { warnings: warnings.join("; ") })}</Notice>;
 };
 
-/** With save storage off the game saves as usual, so nothing in it shows that the save is lost. */
+/** With save storage off the game saves as usual. Nothing in it shows the save is lost. */
 const SaveStorageOffNotice = ({ storageEnabled }: { storageEnabled: boolean }) => {
   const localizer = useUiLocalizer();
   if (storageEnabled) return null;

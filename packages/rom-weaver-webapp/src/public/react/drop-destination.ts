@@ -255,7 +255,7 @@ const isUsableDropFile = (view: string, name: string, archiveBucket?: DropEntry[
 
 type ListArchiveNames = (archive: File) => Promise<string[]>;
 
-/** The app shell routes drops, so the archive reader MUST stay out of its static imports. */
+/** The app shell routes drops, so this file MUST NOT statically import the archive reader. */
 const listArchiveNamesOnDemand: ListArchiveNames = async (archive) => {
   const { listDroppedArchiveEntryNames } = await import("../../lib/input/input-preparation-archive.ts");
   return listDroppedArchiveEntryNames(archive);

@@ -173,7 +173,7 @@ const extractEmulatorSaveExports = async (source: Blob): Promise<EmulatorSaveBac
 
 type EmulatorSaveImportResult = { failed: string[]; imported: number; importedSettings: boolean };
 
-/** Stores each backup. One that cannot be stored does not stop the rest, but it is an error when none can. */
+/** Stores each backup. A failed one does not stop the rest. It is an error only when none is stored. */
 const importEmulatorSaveBackups = async (backups: readonly EmulatorSaveBackup[]): Promise<EmulatorSaveImportResult> => {
   const failed: string[] = [];
   let imported = 0;

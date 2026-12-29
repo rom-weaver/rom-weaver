@@ -1,21 +1,13 @@
-// The app shell resets these, so they MUST stay apart from the Apply orchestration and its static imports.
+// The app shell resets these, so this file MUST NOT statically import the Apply orchestration.
 import {
   normalizePostApplyDownloadBehavior,
   normalizePostApplyTestBehavior,
 } from "../../lib/apply/post-apply-behavior.ts";
 
 /**
- * Session-local override for a setting the Apply step's output options repeat:
- * the public form has no write path back into the host app's persisted
- * settings (`settings-context` is read-only), so a choice made there overrides
- * the setting for this session only, without touching the stored value. Null
- * means "follow the setting". Module-level (not React state) so the setter is
- * reachable from any renderer of the Apply view without threading a prop
- * through the session hooks that don't otherwise need it.
- *
- * `syncSetting` clears the override when the stored value changes: without it,
- * saving in Settings would stay dead for the rest of the session once the
- * output control had been touched.
+ * Session-local override for an Apply output setting; null means the saved setting applies.
+ * It never writes the saved value, and `syncSetting` clears it when that value changes.
+ * Module-level, not React state, so any renderer of the Apply view can set it.
  */
 const createSettingSessionOverride = <T>(normalize: (value: unknown) => T) => {
   let override: T | null = null;

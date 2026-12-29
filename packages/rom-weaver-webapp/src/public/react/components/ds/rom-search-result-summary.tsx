@@ -1,4 +1,4 @@
-// Find's results use this row, and Find is part of the app shell, so this file MUST NOT import the ROM card modules.
+// Find's results use this row. The app shell includes Find, so this file MUST NOT import the ROM card modules.
 import { identifyDumpTagLabel } from "../../../../presentation/identify-status.ts";
 import type { ExpectedRomTitle } from "../../../../lib/apply/expected-rom-lookup.ts";
 import { withoutDiscMarker } from "../../../../lib/identify/disc-set.ts";

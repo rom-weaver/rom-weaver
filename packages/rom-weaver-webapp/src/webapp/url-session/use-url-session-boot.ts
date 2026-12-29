@@ -81,7 +81,7 @@ function useUrlSessionBoot(
     };
 
     setState({ ...IDLE_STATE, phase: "fetching" });
-    // Only an address that names files needs the fetcher, so it stays out of the app shell's static imports.
+    // Only addresses that name files need the fetcher. Keep it out of the app shell's static imports.
     let remoteFetchError: typeof RemoteFetchError | undefined;
     const loadRemoteFetch = () =>
       import("../../lib/remote/remote-file-fetch.ts").then((module) => {
