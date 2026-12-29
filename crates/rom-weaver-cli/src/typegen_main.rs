@@ -870,7 +870,7 @@ fn threaded_commands_value() -> Value {
             paths.push(name);
         } else if let Some((_, subtypes)) = nested.iter().find(|(family, _)| *family == name) {
             for subtype in subtypes {
-                // Webapp plumbing with no clap subcommand; it takes `threads` as its siblings do.
+                // No clap subcommand, so add its path here. It takes `threads` as its siblings do.
                 if name == "header" && subtype == "n64-byte-order" {
                     paths.push(format!("{name}/{subtype}"));
                     continue;

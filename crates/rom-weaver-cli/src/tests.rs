@@ -2603,7 +2603,7 @@ fn markdown_documentation_beside_a_rom_is_a_common_file() {
     assert_eq!(kinds, ["rom", "common", "common"]);
 }
 
-/// The webapp has no `convert`, so it sends this command, which the command line does not offer.
+/// The webapp has no `convert`. It sends this command, which the command line does not offer.
 #[test]
 fn header_n64_byte_order_runs_from_a_json_command() {
     let temp = assert_fs::TempDir::new().unwrap();

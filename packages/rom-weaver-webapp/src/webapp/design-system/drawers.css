@@ -784,8 +784,8 @@
   white-space: normal;
 }
 /* Identify drawer names and evidence, and ROM header fields, keep their original
-   casing and wrap; placed after .ck .ck-v so same-specificity rules override
-   uppercase/nowrap. */
+   casing and wrap. This comes after .ck .ck-v, so these same-specificity rules
+   override uppercase/nowrap. */
 .rw-app .identify-drawer-names .ck-v,
 .rw-app .identify-drawer-evidence .ck-v,
 .rw-app .rom-header-fields .ck-v {

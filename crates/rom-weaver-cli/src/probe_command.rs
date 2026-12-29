@@ -1,5 +1,5 @@
 use super::rom_header_tools::{RomInfoSource, archive_member_path};
-use super::selection_resolution::SoleArchiveRom;
+use super::selection_resolution::{RomSelectionFlags, SoleArchiveRom};
 use super::*;
 use rom_weaver_checksum::platform_detection::platform;
 
@@ -84,9 +84,11 @@ impl CliApp {
         } = match self
             .require_one_rom_for_header(
                 &source,
-                &select,
-                no_extract || !reads_listing,
-                no_ignore,
+                RomSelectionFlags {
+                    select: &select,
+                    no_extract: no_extract || !reads_listing,
+                    no_ignore,
+                },
                 &context,
             )
             .and_then(|found| {

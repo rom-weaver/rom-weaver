@@ -842,7 +842,7 @@ An existing file in the `--output` directory stops the command before it writes.
 | --- | --- | --- |
 | NES | `nes` | iNES or NES 2.0 header |
 | Famicom Disk System | `fds` | Disk info block, with or without the fwNES header |
-| SNES | `snes` | Internal header at LoROM or HiROM offsets, after any copier header |
+| SNES | `snes` | Internal header at LoROM, HiROM, or ExHiROM (past 4 MiB) offsets, after any copier header |
 | PC Engine / TurboGrafx-16 | `pc-engine` | Copier header only |
 | N64 | `n64` | Cartridge header, in any byte order |
 | Game Boy and Game Boy Color | `game-boy`, `game-boy-color` | Cartridge header |
@@ -873,7 +873,7 @@ A Sega CD image is not read as a Mega Drive cartridge.
 | `save_type`, `save_size_bytes` | The save hardware the header declares. |
 | `rom_size_bytes` | The ROM size the header declares. |
 | `byte_order` | N64 only: `big-endian` (`.z64`), `byte-swapped` (`.v64`), or `little-endian` (`.n64`). |
-| `checksum` | The header checksum `header repair` can repair: `stored`, `valid`, and `expected` when it is wrong. Absent for systems that have none. |
+| `checksum` | The header checksum `header repair` can repair: `stored`, `valid`, and `expected`, the value the ROM's bytes give. `expected` equals `stored` when the checksum is valid, and is left out when it could not be computed. Absent for systems that have none. |
 | `fields` | Further header fields as `name` and `value` pairs, such as SNES map mode or N64 CIC-6102 checksum words. |
 
 N64 checksums are checked for CIC-6101, 6102, and 7102 only. For other boot chips, `fields` holds a `Checksum (not checked)` entry instead of `checksum`.

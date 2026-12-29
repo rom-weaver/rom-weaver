@@ -384,7 +384,7 @@ export type PatchValidationPlan = { plan: boolean, per_patch: Array<PatchPlanVer
 export type ProbeCommand = { input: string, split_bin?: boolean, trim_members?: boolean, disc_id?: boolean,
 /**
  * Read a cartridge ROM's internal header into `details.rom_info`. The command line always
- * does. Hosts ask for it, because checking the header's checksum reads the whole ROM.
+ * does. It is opt-in elsewhere, because checking the header's checksum reads the whole ROM.
  */
 rom_info?: boolean, parent?: string, select?: Array<string>, filter?: Array<FilterKind>, no_extract?: boolean, no_ignore?: boolean, };
 
@@ -794,7 +794,7 @@ export type RomHeaderInfo = {
 /**
  * Stable system id: `nes`, `fds`, `snes`, `game-boy`, `game-boy-color`, `gba`, `n64`, `nds`,
  * `mega-drive`, `master-system`, `game-gear`, `atari-7800`, `atari-lynx`,
- * `neo-geo-pocket`, `neo-geo-pocket-color` or `virtual-boy`.
+ * `neo-geo-pocket`, `neo-geo-pocket-color`, `pc-engine` or `virtual-boy`.
  */
 system: string, system_name: string,
 /**
