@@ -20,10 +20,9 @@ type RelatedStripProps = {
 
 /**
  * "What's next" strip: up to two tool rows and one guide row. Every row is a
- * real `<a href>`; plain tool rows also call `onSelectTab` on unmodified clicks
- * so they can carry a selection into the next tab, while modified clicks open
- * the link. Entry, mode, and output rows let the document-level soft-navigation
- * listener (see `webapp.ts`) route them.
+ * real `<a href>`. Plain tool rows call `onSelectTab` on unmodified clicks,
+ * carrying the selection into the next tab. Modified clicks open the link.
+ * Entry, mode, and output rows let the soft-navigation listener route them.
  *
  * Alpha rows are marked `data-alpha` and hidden by CSS, so the markup MUST NOT
  * branch on the alpha setting. The prerendered HTML must match every client's

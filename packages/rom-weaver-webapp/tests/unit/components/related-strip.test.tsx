@@ -9,10 +9,10 @@ import { RelatedStrip } from "../../../src/webapp/components/related-strip.tsx";
 /**
  * RelatedStrip contract: up to two tool rows plus one guide row, each kind
  * styled distinctly ("Tool" filled/thread-colored, "Guide" outlined). Every
- * row is a real `<a href>`; plain tool rows also call the caller's own
- * `onSelectTab` on unmodified clicks so they can carry a selection forward.
- * An alpha tool row is always in the markup, marked `data-alpha` for the CSS
- * gate. The prerendered document cannot branch on a per-user setting.
+ * row is a real `<a href>`. Plain tool rows call the caller's own `onSelectTab`
+ * on unmodified clicks, carrying the selection forward. An alpha tool row is
+ * always in the markup, marked `data-alpha` for the CSS gate. The prerendered
+ * document cannot branch on a per-user setting.
  */
 
 afterEach(cleanup);
