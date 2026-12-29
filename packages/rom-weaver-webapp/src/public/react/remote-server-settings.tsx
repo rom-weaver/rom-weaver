@@ -19,7 +19,7 @@ const readFields = (): Fields => ({
 });
 
 /**
- * The Emulator's server. It saves as you type, apart from the settings draft, so the
+ * The Emulator's server. It saves as you type. The settings draft is the exception, so the
  * password never enters the stored settings. An unfinished address keeps the last saved one.
  */
 const RemoteServerSettings = () => {

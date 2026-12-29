@@ -1666,9 +1666,9 @@ function WebappRoot({
                 ) : (
                   <>
                     {isViewMounted("home") ? (
-                      // `panel` is what puts this in the workbench's shared grid cell
-                      // (banners.css); without it the drop veil takes row 1 and the
-                      // landing page starts a veil's height down the page.
+                      // `panel` puts this in the workbench's shared grid cell (banners.css).
+                      // Without it, the drop veil takes row 1. The landing page then
+                      // starts a veil's height down the page.
                       <div className="panel" hidden={state.currentView !== "home"}>
                         <LoadErrorBoundary area="home" onReload={reloadAfterLoadFailure}>
                           <Suspense fallback={null}>
@@ -1724,7 +1724,7 @@ function WebappRoot({
                         onSelectTab={handleSelectTab}
                         onSettingsChange={actions.onCreatorSettingsChange}
                         onTryPatch={
-                          // Apply adds to the files it holds, so a patch is only tried on an empty bench.
+                          // Apply adds to the files it holds. A patch is therefore only tried on an empty bench.
                           isApplyBenchEmpty(state) ? (files) => void deliverDrop("patcher", files) : undefined
                         }
                         pageDrop={pageDropFor("creator")}

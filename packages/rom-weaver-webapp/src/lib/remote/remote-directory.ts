@@ -1,7 +1,7 @@
 /**
  * Folder listing for a remote ROM library, and writing a save to it over WebDAV. The browser
- * talks to the user's server directly, so the host must allow CORS. Entries stay under the configured root,
- * so a listing cannot point later authorized requests at another host or folder.
+ * talks to the user's server directly, so the host must allow CORS. Entries stay under the configured root.
+ * A listing cannot point later authorized requests at another host or folder.
  */
 
 import { createLogger } from "../logging.ts";

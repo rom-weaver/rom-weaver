@@ -87,7 +87,7 @@ export const injectPrecacheManifest = async ({ distDir, swDest, swSrc }) => {
     dontCacheBustURLsMatching: /^assets\//,
     globDirectory: distDir,
     // The checksum router, title and game ID indexes, and ROM hack links are warm-up
-    // data, like the packs. Their raw files and Brotli sidecars stay out of the precache.
+    // data. Like the packs, their raw files and Brotli sidecars stay out of the precache.
     globIgnores: [
       "**/*.map",
       "assets/identify-*.pack.br",

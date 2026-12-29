@@ -1,6 +1,6 @@
 /**
- * Cross-platform game ID index: the disc serials and cartridge game codes the
- * databases record, each pointing at the releases that carry it. A name search
+ * The cross-platform game ID index maps the databases' disc serials and cartridge
+ * game codes to the releases that carry them. A name search
  * reads it so `SLUS-00594` or `BPEE` finds a game without a ROM or a platform.
  *
  * Shared by the data builder (`scripts/build-identify-index.mjs`) and the
@@ -69,7 +69,7 @@ const queryKeys = (query) => {
 };
 
 /**
- * True for text that could be a game ID: one with a digit or a Nintendo prefix, or a single four-character code.
+ * True for text that could be a game ID. That is text with a digit, a Nintendo prefix, or one four-character code.
  *
  * @param {string} query
  * @returns {boolean}
@@ -135,7 +135,7 @@ const addHit = (releases, hit) => {
 };
 
 /**
- * Parse the file into a lookup map from normalized ID to the releases that carry it.
+ * Parse the file into a lookup map from normalized ID to releases.
  *
  * @param {string} text
  * @returns {SerialIndex}

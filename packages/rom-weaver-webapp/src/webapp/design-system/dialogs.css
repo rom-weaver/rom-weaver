@@ -997,7 +997,7 @@
 .rw-app .unified-drop-step .rfb {
   margin-block-start: var(--sp-m);
 }
-/* The wide dialog: places to add from, the open folder as a table, and its actions. */
+/* The wide dialog: places to add from, the open folder as a table, and actions. */
 .rw-app .rfb-wide {
   flex: 1 1 auto;
   min-height: 0;

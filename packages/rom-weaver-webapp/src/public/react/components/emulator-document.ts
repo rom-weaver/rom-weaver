@@ -548,7 +548,7 @@ const gameFileScript = (gameName: string, core: string) =>
  * puts on `window.EJS_emulator` is the only hook. The script MUST run before
  * the game file script, which chains to this setter, and before `loader.js`.
  *
- * The core's "[azahar-perf]" speed lines are repeated on the parent page's console, which the app log records.
+ * The core's "[azahar-perf]" speed lines repeat on the parent page's console. The app log records that console.
  */
 const createReportCoreErrors = (gameId: string) => `
       (() => {
@@ -714,7 +714,7 @@ ${HOOK_PLAYER}
  * The PS2 core reads the disc from the app's Blob in pieces, so EmulatorJS gets a small placeholder instead of the
  * whole game. A DVD held in memory would crash the tab.
  *
- * The core's "[tabstationtoo-perf]" speed lines are repeated on the parent page's console, which the app log records.
+ * The core's "[tabstationtoo-perf]" speed lines repeat on the parent page's console. The app log records that console.
  */
 const createPs2DiscScript = (waitForCard: boolean) => `
       (() => {

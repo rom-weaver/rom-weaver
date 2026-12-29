@@ -141,7 +141,7 @@ const ExpectedComponentCheckGroups = ({
   );
 };
 
-/* One group for each disc of a multi-disc game, so the card shows the whole game. The disc that
+/* One group per disc of a multi-disc game. The card then shows the whole game. The disc that
    the checksum or game ID named is marked. */
 const ExpectedDiscCheckGroups = ({
   chosenName,
@@ -288,7 +288,7 @@ const compareChecks = (
   return compared ? "ok" : undefined;
 };
 
-/** The expected checks a file is held against: those of the disc it is, else the named ones. */
+/** The expected checks for a file: those of its disc, or else the named ones. */
 const expectedChecksFor = (
   expectation: RomExpectation | undefined,
   actual: { checksums?: Record<string, string>; size?: number } | undefined,

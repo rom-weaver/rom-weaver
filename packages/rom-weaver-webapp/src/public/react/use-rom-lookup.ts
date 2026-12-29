@@ -30,7 +30,7 @@ const VERSIONS_LIMIT = 200;
 
 /**
  * Records of exactly the chosen title; the pack search also returns every superstring. A title
- * found by game ID keeps only the releases that carry the ID, when the pack still names them.
+ * found by game ID keeps only the releases that carry the ID. If the pack names none, it keeps all.
  */
 const releasesOf = (title: ExpectedRomTitle, matches: ParsedIdentifyTitleMatch[]) => {
   const wanted = normalizeTitle(title.name);
@@ -55,7 +55,7 @@ type RomLookupResult = {
   /** Which route answered; the card's meta line names it. */
   foundBy: "checksum" | "name";
   identification: ParsedIdentifyResolution;
-  /** The releases that the checksum or game ID named; absent when a name found the game. */
+  /** The releases that the checksum or game ID named. Absent when a name found the game. */
   matchedReleases?: string[];
   /** Every disc of a multi-disc game, filled in after the choice; empty for one disc. */
   discs?: RomDisc[];

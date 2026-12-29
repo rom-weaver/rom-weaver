@@ -1,6 +1,6 @@
 /**
  * The server a visitor set up in Settings for the remote library and saves. The address and user
- * name stay in local storage; the password stays in session storage, so it ends with the tab.
+ * name stay in local storage. The password stays in session storage and ends with the tab.
  */
 
 import { createLogger } from "../logging.ts";
@@ -15,12 +15,12 @@ const REMOTE_SOURCE_KINDS: readonly RemoteSourceKind[] = ["webdav", "http-index"
 
 type RemoteServer = { kind: RemoteSourceKind; rootUrl: string; username: string };
 
-/** The settings row the Emulator opens Settings on. */
+/** DOM id of the server-type field in Settings. */
 const REMOTE_SERVER_FIELD_ID = "remote-server-kind";
-/** Fired by the Emulator; the app shell answers by opening Settings on the server. */
+/** Asks the app shell to open Settings. The event detail is the DOM id of the field to show. */
 const OPEN_SETTINGS_EVENT = "rom-weaver-open-settings";
 
-/** Lets the Emulator reread the server after Settings changes it. */
+/** Listeners run each time the saved server changes. */
 const listeners = new Set<() => void>();
 let revision = 0;
 const subscribeRemoteServer = (listener: () => void) => {
@@ -89,7 +89,7 @@ const readRemotePassword = (): string => {
   }
 };
 
-/** Storage can be blocked, which costs only the remembering. */
+/** If the browser blocks storage, only saving fails. */
 const saveRemoteServer = (server: RemoteServer | null, password = ""): void => {
   const preset = readHostServer();
   const isPreset =

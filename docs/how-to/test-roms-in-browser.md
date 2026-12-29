@@ -76,7 +76,7 @@ A GameCube game runs on the Dolphin core. Add its disc image or DOL file; [Brows
 
 Wii, Nintendo 3DS, and PlayStation 2 support is in beta. Some games may run slowly or not work. For each of their games, the player shows a notice over the picture until you dismiss it. No Wii game has been tested yet, and Wii saves cannot be loaded or imported.
 
-On a touch screen, a Nintendo 3DS game has a circle pad above the D-pad, a C-stick under A, B, X, and Y, and L, ZL, R, ZR, **Select**, and **Start**. Tap or click the lower picture to use the 3DS touch screen. On a keyboard:
+On a touch screen, a Nintendo 3DS game has a circle pad above the D-pad. A C-stick sits under A, B, X, and Y. It also has L, ZL, R, ZR, **Select**, and **Start**. Tap or click the lower picture to use the 3DS touch screen. On a keyboard:
 
 | 3DS control | Keys |
 | --- | --- |
@@ -389,7 +389,7 @@ The Emulator can list a folder on any of these:
 
 - A WebDAV server
 - A web server that lists its folders
-- A public S3 bucket
+- A public Simple Storage Service (S3) bucket
 
 It can play ROMs from that folder or open patches from it. Your browser connects to the server directly.
 
@@ -433,7 +433,7 @@ Selecting a server file asks what to do with it. The Emulator, Find, and Identif
 
 The choices use the file's name. A `.zip` counts as a patch only when its name says so, as `hack.bps.zip` does.
 
-The server must allow requests from the rom-weaver site with [CORS](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS):
+The server must allow requests from the rom-weaver site with cross-origin resource sharing ([CORS](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS)):
 
 - Allow the site's origin, the `GET` and `PROPFIND` methods, and the `Authorization`, `Content-Type`, and `Depth` request headers.
 - Answer the `OPTIONS` preflight request without asking for a sign-in.
