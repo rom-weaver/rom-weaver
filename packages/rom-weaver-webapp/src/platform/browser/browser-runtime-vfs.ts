@@ -180,8 +180,8 @@ const cacheStagedSource = (
 /** The source's own VFS file when it already lives on this VFS, so staging can use it in place. */
 const resolveDirectVfsSource = (source: unknown, vfs: LargeFileVfs): VfsFileRef | null => {
   const directSource = getNamedSource(source as Parameters<typeof getNamedSource>[0]);
-  const directVfsSource = isVfsFileRef(directSource) ? directSource : isVfsFileRef(source) ? source : null;
-  return directVfsSource && directVfsSource.vfs === vfs ? directVfsSource : null;
+  if (isVfsFileRef(directSource)) return directSource.vfs === vfs ? directSource : null;
+  return isVfsFileRef(source) && source.vfs === vfs ? source : null;
 };
 
 type WorkerOutput = Parameters<RuntimeWorkerIo["createWorkerOutput"]>[0];

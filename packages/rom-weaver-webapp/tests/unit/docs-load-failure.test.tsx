@@ -54,6 +54,14 @@ describe("a guide that fails to load", () => {
     expect(reload).not.toHaveBeenCalled();
   });
 
+  it("marks the failure notice with the interface language inside a translated guide", async () => {
+    const { container } = await openMissingGuide("docs/es/extract-chd", () => true);
+
+    const notice = await screen.findByRole("alert");
+    expect(container.querySelector(".docs-article")?.getAttribute("lang")).toBe("es");
+    expect(notice.closest("[lang]")?.getAttribute("lang")).toBe("en-us");
+  });
+
   it("reloads to recover from a replaced build when nothing is staged", async () => {
     await openMissingGuide("docs/trim-roms-browser", () => false);
 

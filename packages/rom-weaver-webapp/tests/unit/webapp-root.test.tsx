@@ -1137,6 +1137,20 @@ describe("page-level drag and drop", () => {
     await waitFor(() => expect(called("onSelectView")).toHaveBeenCalledWith("extract"), { timeout: 5000 });
   });
 
+  it("opens Compress for an ISO chosen with a translated Convert to CHD guide picker", async () => {
+    const { called, container } = await renderRoot({ currentView: "docs", docsSlug: "docs/es/convert-to-chd" });
+    const input = await waitFor(() => {
+      const found = container.querySelector<HTMLInputElement>(".docs-convert-pick input[type=file]");
+      if (!found) throw new Error("The guide rendered no picker");
+      return found;
+    });
+    await preloadWorkflowRoute("compress");
+
+    fireEvent.change(input, { target: { files: [new File(["disc"], "game.iso")] } });
+
+    await waitFor(() => expect(called("onSelectView")).toHaveBeenCalledWith("compress"), { timeout: 5000 });
+  });
+
   it("leaves a drop inside a workflow drop zone to that zone", async () => {
     const { container } = await renderRoot();
     const zone = container.querySelector(".rw-app .drop");

@@ -1,6 +1,6 @@
 # IPS-Patch auf eine ROM anwenden
 
-Wende einen IPS-Patch mit dem [IPS-Patcher](https://rom-weaver.com/apply-rom-patches) von rom-weaver online auf eine ROM an. Da IPS keine ROM-Erkennung hat, prüfe die ROM vorher.
+Wende einen IPS-Patch mit der [Anwenden](https://rom-weaver.com/apply-rom-patches)-Seite von rom-weaver online auf eine ROM an. Da IPS keine ROM-Erkennung hat, prüfe die ROM vorher.
 
 <!-- START doctoc -->
 ## Table of contents

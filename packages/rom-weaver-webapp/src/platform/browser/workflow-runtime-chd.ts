@@ -334,9 +334,15 @@ const selectChdOutputs = (assets: ExtractedFileEntry[], names: ChdOutputNames) =
 
 const createChdOutput = async (
   workerIo: RuntimeWorkerIo,
-  entry: ExtractedFileEntry,
-  primaryFile: ExtractedFileEntry | undefined,
-  cleanup: (() => Promise<void>) | undefined,
+  {
+    cleanup,
+    entry,
+    primaryFile,
+  }: {
+    cleanup: (() => Promise<void>) | undefined;
+    entry: ExtractedFileEntry;
+    primaryFile: ExtractedFileEntry | undefined;
+  },
   { directOutputFileName, fileName, outputName, shouldSplitBin, stagedSourceFileName }: ChdOutputNames,
 ) => {
   const isCue = isChdCueOutput(entry);
@@ -379,7 +385,7 @@ const createChdOutputs = async (
   const outputs = [];
   try {
     for (const [index, entry] of outputFiles.entries()) {
-      const output = await createChdOutput(workerIo, entry, primaryFile, outputCleanups[index], names);
+      const output = await createChdOutput(workerIo, { cleanup: outputCleanups[index], entry, primaryFile }, names);
       outputs.push(output);
       if (!isChdCueOutput(entry)) attachRomSpecificOutputMetadata(output, { chdCuePath: cueFile?.path });
     }

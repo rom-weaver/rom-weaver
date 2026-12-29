@@ -1077,6 +1077,15 @@ const DOC_LANGUAGE_NAMES = Object.freeze({
  */
 const docLocale = (slug) => DOC_SOURCES.find((source) => source.slug === slug)?.locale;
 
+const ENGLISH_SLUG_BY_SLUG = new Map(DOC_SOURCES.map((source) => [source.slug, source.englishSlug]));
+
+/**
+ * The slug of the English guide that `slug` translates; any other slug comes back unchanged.
+ *
+ * @param {string} slug
+ */
+const englishSlugFor = (slug) => ENGLISH_SLUG_BY_SLUG.get(slug) ?? slug;
+
 /**
  * Every page that is the same guide as `slug` (itself, its English original, and its
  * translations), as `hreflang` pairs. Empty for a guide with no translation.
@@ -1085,8 +1094,7 @@ const docLocale = (slug) => DOC_SOURCES.find((source) => source.slug === slug)?.
  * @returns {readonly { hreflang: string, slug: string }[]}
  */
 const docLanguageAlternates = (slug) => {
-  const current = DOC_SOURCES.find((source) => source.slug === slug);
-  const englishSlug = current?.englishSlug ?? slug;
+  const englishSlug = englishSlugFor(slug);
   const translations = DOC_SOURCES.filter((source) => source.englishSlug === englishSlug);
   if (translations.length === 0) return [];
   return Object.freeze([
@@ -1336,6 +1344,7 @@ export {
   DOC_LANGUAGE_NAMES,
   docsRobotsContent,
   ENGLISH_DOC_SOURCES,
+  englishSlugFor,
   groupDocNavigationRoutes,
   groupDocRoutes,
   isLegalDocRoute,

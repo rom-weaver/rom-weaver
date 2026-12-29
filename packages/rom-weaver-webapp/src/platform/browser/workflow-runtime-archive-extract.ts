@@ -2,6 +2,7 @@ import { isRomSpecificCompressionFormat } from "../../lib/compression/container-
 import { getPathBaseName } from "../../lib/path-utils.ts";
 import { createRomWeaverOutputScope } from "../../lib/runtime/run-output-paths.ts";
 import { romTypeFromEmittedFile } from "../../lib/runtime/run-result-parsing.ts";
+import { toTrimmedList } from "../../lib/runtime/wasm-command-shared.ts";
 import {
   invokeRomWeaverExtractAllWorker,
   invokeRomWeaverExtractWorker,
@@ -80,20 +81,9 @@ const isDescendCdChd = async (
   return !!probed?.entries?.some((entry) => /\.cue$/i.test(String(entry.filename || entry.fileName || "")));
 };
 
-const getSelectedEntries = (workflowInput: CompressionExtractInput): string[] =>
-  Array.isArray(workflowInput.entries)
-    ? workflowInput.entries.map((entryName) => String(entryName || "").trim()).filter((entryName) => !!entryName)
-    : [];
-
 const getExtractChecksumAlgorithms = (workflowInput: CompressionExtractInput): string[] =>
   Array.isArray(workflowInput.options?.extractChecksumAlgorithms)
-    ? workflowInput.options.extractChecksumAlgorithms
-        .map((algorithm) =>
-          String(algorithm || "")
-            .trim()
-            .toLowerCase(),
-        )
-        .filter((algorithm) => !!algorithm)
+    ? toTrimmedList(workflowInput.options.extractChecksumAlgorithms).map((algorithm) => algorithm.toLowerCase())
     : [...EXTRACT_CHECKSUM_ALGORITHMS];
 
 /** Extract the whole archive, or only the entries the caller picked, in one pass. */
@@ -101,7 +91,7 @@ const extractAllFiles = async (
   { archive, knownInputPaths, workerIo, workflowInput }: ArchiveExtractRun,
   extractSelected: boolean,
 ): Promise<CompressionExtractResult> => {
-  const selectedEntries = extractSelected ? getSelectedEntries(workflowInput) : [];
+  const selectedEntries = extractSelected ? toTrimmedList(workflowInput.entries) : [];
   if (extractSelected && !selectedEntries.length) {
     throw new Error("Selected archive extraction requires at least one selected entry.");
   }
@@ -158,7 +148,7 @@ const extractDirectEntry = async ({
   workerIo,
   workflowInput,
 }: ArchiveExtractRun): Promise<CompressionExtractResult> => {
-  const selectedEntries = getSelectedEntries(workflowInput);
+  const selectedEntries = toTrimmedList(workflowInput.entries);
   if (selectedEntries.length !== 1) {
     throw new Error("Direct archive extraction requires exactly one selected entry.");
   }
@@ -301,7 +291,7 @@ const extractSinglePayload = async (run: ArchiveExtractRun): Promise<Compression
   const { archive, knownInputPaths, workflowInput } = run;
   const outputScope = createRomWeaverOutputScope();
   const outDirPath = outputScope.rootPath;
-  const selectedEntries = getSelectedEntries(workflowInput);
+  const selectedEntries = toTrimmedList(workflowInput.entries);
   const cleanupFailure = async (error: unknown): Promise<never> => {
     await outputScope.cleanup().catch(() => undefined);
     throw error;

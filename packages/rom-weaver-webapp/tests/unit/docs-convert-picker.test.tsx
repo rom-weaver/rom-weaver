@@ -13,6 +13,11 @@ const renderPicker = (slug: string, onFiles?: (files: File[]) => Promise<void>) 
   );
 
 describe("DocsConvertPicker", () => {
+  it("marks its interface text with the interface language inside a translated guide", () => {
+    const { container } = renderPicker("docs/es/convert-to-rvz");
+    expect(container.querySelector(".docs-convert-pick")?.getAttribute("lang")).toBe("en");
+  });
+
   it.each([
     ["docs/extract-chd", ".chd,.rvz", "Choose a CHD or RVZ file"],
     ["docs/convert-rvz-to-iso", ".chd,.rvz", "Choose a CHD or RVZ file"],

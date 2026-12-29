@@ -1,6 +1,6 @@
 # Aplicar un parche IPS a una ROM online
 
-Aplica un parche IPS a una ROM con el [parcheador IPS](https://rom-weaver.com/apply-rom-patches) de rom-weaver. Como un parche IPS no puede saber qué ROM espera, comprueba la ROM primero.
+Aplica un parche IPS a una ROM con la página [Aplicar](https://rom-weaver.com/apply-rom-patches) de rom-weaver. Como un parche IPS no puede saber qué ROM espera, comprueba la ROM primero.
 
 <!-- START doctoc -->
 ## Table of contents

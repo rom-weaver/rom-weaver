@@ -1,6 +1,6 @@
 # Cara menerapkan patch IPS ke ROM online
 
-Terapkan patch IPS ke ROM online dengan [pematch IPS](https://rom-weaver.com/apply-rom-patches) rom-weaver. Karena IPS tidak mengenali ROM yang diharapkan, periksa ROM terlebih dahulu.
+Terapkan patch IPS ke ROM online dengan halaman [Apply](https://rom-weaver.com/apply-rom-patches) rom-weaver. Karena IPS tidak mengenali ROM yang diharapkan, periksa ROM terlebih dahulu.
 
 Antarmuka aplikasi belum tersedia dalam bahasa Indonesia. Karena itu, nama tombol di bawah ini ditulis dalam bahasa Inggris seperti yang tampil di layar.
 

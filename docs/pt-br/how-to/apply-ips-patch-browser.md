@@ -1,6 +1,6 @@
 # Aplicar um patch IPS em uma ROM online
 
-Aplique um patch IPS a uma ROM online com o [aplicador IPS](https://rom-weaver.com/apply-rom-patches) do rom-weaver. Como o IPS não identifica a ROM esperada, confira a ROM primeiro.
+Aplique um patch IPS a uma ROM online com a página [Aplicar](https://rom-weaver.com/apply-rom-patches) do rom-weaver. Como o IPS não identifica a ROM esperada, confira a ROM primeiro.
 
 <!-- START doctoc -->
 ## Table of contents

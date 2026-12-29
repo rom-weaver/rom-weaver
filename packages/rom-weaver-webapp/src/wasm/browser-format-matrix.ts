@@ -575,13 +575,8 @@ const assertXdeltaApplyProgress = (events: readonly RomWeaverRunJsonEvent[]) => 
   for (const event of events) {
     const format = String(event?.format || "").toLowerCase();
     const percent = typeof event?.percent === "number" ? event.percent : null;
-    if (
-      event.command === "patch-apply" &&
-      event.status === "running" &&
-      event.stage === "apply" &&
-      format === "xdelta" &&
-      percent !== null
-    )
+    const isXdeltaApplyStage = event.command === "patch-apply" && event.stage === "apply" && format === "xdelta";
+    if (isXdeltaApplyStage && event.status === "running" && percent !== null)
       assert(
         percent >= 0 && percent < 100,
         `xdelta patch-apply running apply progress should stay below completion, got ${percent}`,
