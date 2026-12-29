@@ -9,14 +9,12 @@ import { replaceBetween, replaceMetaContent } from "../../src/webapp/escape-html
 import { ROOT_BASE_TAG } from "../../src/webapp/pwa/document-base.mjs";
 import { DOC_SOURCES, docLanguageAlternates } from "../../src/webapp/docs-routing.mjs";
 import {
-  createOrganizationNode,
   createSocialImageMetadata,
+  createWhatsNewStructuredData,
+  createWorkflowStructuredData,
   DEFAULT_WORKFLOW_LOCALE,
   localizedWorkflowSlug,
-  ORGANIZATION_ID,
   readWorkflowLocale,
-  routeSocialImageUrl,
-  SITE_ALTERNATE_NAMES,
   SITE_NAME,
   WHATS_NEW_ROUTE,
   WORKFLOW_LOCALES,
@@ -94,86 +92,14 @@ export const createWorkflowRouteHtml = (html, route, channel, channelLabel) => {
   );
 };
 
-const routeBaseSlug = (route) => route.baseSlug ?? route.slug;
-const routeIsHome = (route) => routeBaseSlug(route) === "";
-const routePageName = (route) => route.title.replace(` | ${SITE_NAME}`, "");
-
-const createBreadcrumbNode = (canonicalUrl, pageName) => ({
-  "@type": "BreadcrumbList",
-  itemListElement: [
-    { "@type": "ListItem", item: "https://rom-weaver.com/", name: SITE_NAME, position: 1 },
-    { "@type": "ListItem", item: canonicalUrl, name: pageName, position: 2 },
-  ],
-});
-
-// Describe both the site name and free browser tool in one graph.
-// Only the home entities carry alternateName, which keeps legacy spellings discoverable.
-const createStructuredDataLdJson = (route, includeWebsite) => {
-  const canonicalUrl = `https://rom-weaver.com/${route.slug}`;
-  const home = routeIsHome(route);
-  const applicationName = home ? SITE_NAME : routePageName(route);
-  const locale = route.locale ?? DEFAULT_WORKFLOW_LOCALE;
-  const inLanguage = locale.hreflang;
-  const graph = [createOrganizationNode()];
-  if (includeWebsite) {
-    graph.push({
-      "@type": "WebSite",
-      alternateName: SITE_ALTERNATE_NAMES,
-      inLanguage,
-      name: SITE_NAME,
-      publisher: { "@id": ORGANIZATION_ID },
-      url: home ? canonicalUrl : "https://rom-weaver.com/",
-    });
-  }
-  graph.push({
-    "@type": "SoftwareApplication",
-    ...(home ? { alternateName: SITE_ALTERNATE_NAMES } : {}),
-    applicationCategory: "UtilitiesApplication",
-    author: { "@id": ORGANIZATION_ID },
-    browserRequirements: "Requires JavaScript and WebAssembly.",
-    description: route.description,
-    image: routeSocialImageUrl(route.slug),
-    inLanguage,
-    isAccessibleForFree: true,
-    name: applicationName,
-    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
-    operatingSystem: "Web browser",
-    publisher: { "@id": ORGANIZATION_ID },
-    url: canonicalUrl,
-  });
-  if (!home) {
-    graph.push(createBreadcrumbNode(canonicalUrl, applicationName));
-  }
-  const data = {
-    "@context": "https://schema.org",
-    "@graph": graph,
-  };
-  return `<script type="application/ld+json">${JSON.stringify(data)}</script>`;
-};
+const createStructuredDataLdJson = (route, includeWebsite) =>
+  `<script type="application/ld+json">${JSON.stringify(createWorkflowStructuredData(route, includeWebsite))}</script>`;
 
 export const injectLdJson = (html, route, includeWebsite = false) =>
   html.replace("</head>", `  ${createStructuredDataLdJson(route, includeWebsite)}\n  </head>`);
 
-const createWhatsNewStructuredDataLdJson = (route) => {
-  const canonicalUrl = `https://rom-weaver.com/${route.slug}`;
-  const pageName = routePageName(route);
-  const data = {
-    "@context": "https://schema.org",
-    "@graph": [
-      createOrganizationNode(),
-      {
-        "@type": "CollectionPage",
-        description: route.description,
-        inLanguage: "en",
-        name: pageName,
-        publisher: { "@id": ORGANIZATION_ID },
-        url: canonicalUrl,
-      },
-      createBreadcrumbNode(canonicalUrl, pageName),
-    ],
-  };
-  return `<script type="application/ld+json">${serializeInlineJson(data)}</script>`;
-};
+const createWhatsNewStructuredDataLdJson = (route) =>
+  `<script type="application/ld+json">${serializeInlineJson(createWhatsNewStructuredData(route))}</script>`;
 
 export const createWhatsNewRouteHtml = ({ html, route, channel, channelLabel, changelog }) =>
   injectChangelogData(

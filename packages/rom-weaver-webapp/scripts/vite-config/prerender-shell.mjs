@@ -105,8 +105,7 @@ export const renderPrerenderedShells = async ({ buildInfo, channel, channelLabel
   globalThis.__ROM_WEAVER_CHANGELOG__ = prerenderChangelog(channel, buildInfo, changelog);
   try {
     await prerender.withPrerenderServer(async (server) => {
-      const render = (view, notFound, docsSlug, workflowEntry, localeCode) =>
-        prerender.renderLandingShellWithServer(server, view, notFound, docsSlug, workflowEntry, localeCode);
+      const render = (options) => prerender.renderLandingShellWithServer(server, options);
       for (const view of [
         "home",
         "patcher",
@@ -124,14 +123,14 @@ export const renderPrerenderedShells = async ({ buildInfo, channel, channelLabel
         "test",
         "whats-new",
       ]) {
-        shells.set(view, await render(view));
+        shells.set(view, await render({ view }));
       }
-      shells.set("notFound", await render("patcher", true));
+      shells.set("notFound", await render({ notFound: true, view: "patcher" }));
       for (const route of Object.values(WORKFLOW_ENTRY_ROUTES)) {
-        shells.set(route.slug, await render(route.view, false, "docs", route.slug));
+        shells.set(route.slug, await render({ view: route.view, workflowEntry: route.slug }));
       }
       for (const route of DOC_ROUTES) {
-        shells.set(route.slug, await render("docs", false, route.slug));
+        shells.set(route.slug, await render({ docsSlug: route.slug, view: "docs" }));
       }
       const workflowRoutes = [
         ...Object.entries(WORKFLOW_SEO_ROUTES).map(([view, route]) => ({
@@ -149,7 +148,7 @@ export const renderPrerenderedShells = async ({ buildInfo, channel, channelLabel
         for (const route of workflowRoutes) {
           shells.set(
             localizedShellKey(locale.code, route.slug),
-            await render(route.view, false, "docs", route.workflowEntry, locale.code),
+            await render({ localeCode: locale.code, view: route.view, workflowEntry: route.workflowEntry }),
           );
         }
       }
@@ -185,14 +184,12 @@ export const prerenderWebappShell = ({ buildInfo, channel, channelLabel }) => ({
         globalThis.__ROM_WEAVER_BUILD_INFO__ = buildInfo;
         globalThis.__ROM_WEAVER_CHANGELOG__ = changelog;
         const route = devPrerenderRoute(ctx.originalUrl ?? ctx.path);
-        const shell = await prerender.renderLandingShellWithServer(
-          ctx.server,
-          route.view,
-          false,
-          route.docsSlug,
-          route.workflowEntry,
-          route.localeCode,
-        );
+        const shell = await prerender.renderLandingShellWithServer(ctx.server, {
+          docsSlug: route.docsSlug,
+          localeCode: route.localeCode,
+          view: route.view,
+          workflowEntry: route.workflowEntry,
+        });
         let routeHtml = applyWorkflowLocaleHtml(html, route.localeCode);
         if (route.view === "docs") routeHtml = routeHtml.replace("<head>", '<head>\n    <base href="/" />');
         else if (route.view === "whats-new") routeHtml = injectChangelogData(routeHtml, changelog);

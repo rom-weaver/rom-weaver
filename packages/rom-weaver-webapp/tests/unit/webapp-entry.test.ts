@@ -353,6 +353,43 @@ describe("boot", () => {
     expect(latest().state.settings.language).toBe("de");
   });
 
+  it("migrates localized legacy routes without doubling the locale prefix", async () => {
+    await loadWebapp({ url: "/es/apply-patches?guide=apply" });
+    expect(window.location.pathname).toBe("/es/apply-rom-patches");
+    expect(window.location.search).toBe("?guide=apply");
+    expect(latest().state.currentView).toBe("patcher");
+
+    await loadWebapp({ url: "/es/weave" });
+    expect(window.location.pathname).toBe("/es/weave-rom-patches");
+    expect(latest().state.currentView).toBe("weave");
+  });
+
+  it("adopts the URL language on popstate without overwriting the saved preference", async () => {
+    const stored = serializeSettingsForStorage({ ...getDefaultSettings(), language: "de" });
+    if (!stored) throw new Error("the saved language must produce settings to persist");
+    localStorage.setItem(LOCAL_STORAGE_SETTINGS_ID, stored);
+    await loadWebapp({ prerendered: true, url: "/es/apply-rom-patches" });
+    expect(latest().state.settings.language).toBe("es");
+
+    window.history.pushState({}, "", "/docs/faq");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    await flush();
+    expect(latest().state.currentView).toBe("docs");
+    expect(latest().state.settings.language).toBe("de");
+
+    latest().actions.onLanguageChange("pt-br");
+    await flush();
+    expect(window.location.pathname).toBe("/docs/faq");
+    expect(latest().state.settings.language).toBe("pt-br");
+
+    window.history.pushState({}, "", "/es/apply-rom-patches");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    await flush();
+    expect(latest().state.currentView).toBe("patcher");
+    expect(latest().state.settings.language).toBe("es");
+    expect(JSON.parse(localStorage.getItem(LOCAL_STORAGE_SETTINGS_ID) ?? "{}").common?.language).toBe("pt-br");
+  });
+
   it("flushes a render that was queued while hydration was still open", async () => {
     mocks.renderDuringHydration = true;
 

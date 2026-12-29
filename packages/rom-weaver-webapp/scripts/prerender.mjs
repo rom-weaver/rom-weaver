@@ -29,17 +29,13 @@ const ensureIdentifyData = () => {
 // standing up a second Vite server per index.html request.
 const renderLandingShellWithServer = async (
   server,
-  view = "patcher",
-  notFound = false,
-  docsSlug = "docs",
-  workflowEntry = null,
-  localeCode = "en",
+  { docsSlug = "docs", localeCode = "en", notFound = false, view = "patcher", workflowEntry = null } = {},
 ) => {
   forceDeterministicNavigator();
   const entry = await server.ssrLoadModule("/src/webapp/prerender-entry.tsx");
   // renderLandingShellHtml resolves the requested tab's lazy route chunk before
   // rendering, so it is async - renderToString cannot suspend.
-  return await entry.renderLandingShellHtml(view, notFound, docsSlug, workflowEntry, localeCode);
+  return await entry.renderLandingShellHtml({ docsSlug, localeCode, notFound, view, workflowEntry });
 };
 
 // One throwaway SSR server renders every shell, since starting one costs seconds.
@@ -62,8 +58,8 @@ const withPrerenderServer = async (render) => {
 // Renders the landing shell (src/webapp/prerender-entry.tsx) through Vite's
 // SSR pipeline so the real config (defines, react/lingui babel plugin) applies.
 // Standalone usage prints the HTML for inspection: node scripts/prerender.mjs
-const renderLandingShell = async (view = "patcher", notFound = false, docsSlug = "docs") =>
-  await withPrerenderServer((server) => renderLandingShellWithServer(server, view, notFound, docsSlug));
+const renderLandingShell = async (options = {}) =>
+  await withPrerenderServer((server) => renderLandingShellWithServer(server, options));
 
 const isDirectRun = process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href;
 if (isDirectRun) {

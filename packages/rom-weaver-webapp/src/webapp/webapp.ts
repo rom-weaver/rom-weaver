@@ -62,6 +62,7 @@ import { readUrlSessionRequest } from "./url-session/url-session-request.ts";
 import { createWebappRootController } from "./webapp-controller.ts";
 import { readPwaState } from "./components/shell.tsx";
 import { getSoftNavigationUrl } from "./soft-navigation.ts";
+import { consumePendingConsoleRouteRebase } from "./use-unified-dialog.ts";
 import { resolveThreads, selectViewWithTransition, WebappRoot } from "./webapp-root.tsx";
 import { preloadDocsRouteHtml, preloadWorkflowRoute } from "./workflow-routes.tsx";
 import {
@@ -262,16 +263,10 @@ let isNotFoundPage = document.documentElement.dataset.page === "not-found" || ma
 // Old weave links used the Apply route's query/hash state. Keep guided
 // samples and URL sessions shareable, but replace their route before React
 // chooses a workflow. Direct ROM/patch sessions remain on Apply.
-const legacyWorkflowPath = (pathname: string, locale: string): string =>
+const legacyWorkflowPath = (pathname: string): string =>
   pathname
-    .replace(
-      /\/(?:apply-patches|apply-patch)(?:\.html|\/index\.html|\/)?$/iu,
-      `/${localizedWorkflowSlug("apply-rom-patches", locale)}`,
-    )
-    .replace(
-      /\/(?:weave-patches|bundle-patches|bundle|weave)(?:\.html|\/index\.html|\/)?$/iu,
-      `/${localizedWorkflowSlug("weave-rom-patches", locale)}`,
-    );
+    .replace(/\/(?:apply-patches|apply-patch)(?:\.html|\/index\.html|\/)?$/iu, "/apply-rom-patches")
+    .replace(/\/(?:weave-patches|bundle-patches|bundle|weave)(?:\.html|\/index\.html|\/)?$/iu, "/weave-rom-patches");
 
 const legacyWeaveTargetView = (url: URL, currentView: WebappView | null): WebappView | null => {
   const params = url.searchParams;
@@ -287,7 +282,7 @@ const replaceLegacyWeaveRoute = (): boolean => {
   if (isNotFoundPage) return false;
   let currentUrl = new URL(window.location.href);
   const locale = readWorkflowLocaleFromPathname(currentUrl.pathname, APP_BASE_PATH) ?? "en";
-  const renamedPath = legacyWorkflowPath(currentUrl.pathname, locale);
+  const renamedPath = legacyWorkflowPath(currentUrl.pathname);
   const routeWasRenamed = renamedPath !== currentUrl.pathname;
   if (routeWasRenamed) {
     currentUrl.pathname = renamedPath;
@@ -849,6 +844,7 @@ if (typeof window !== "undefined" && typeof window.addEventListener === "functio
     replaceLegacyWeaveRoute();
     const view = matchAppRoute();
     if (!view) return;
+    webappController.syncRouteLanguage();
     const guide = readGuidedSampleFromSearch(window.location.search);
     const applyRoute = () => {
       const selectedView = webappController.selectView(view, { historyMode: "none" });
@@ -881,7 +877,11 @@ if (typeof window !== "undefined" && typeof window.addEventListener === "functio
 
   // Back/forward carries the browser's own scroll restoration; only a click
   // decides where the reader lands.
-  window.addEventListener("popstate", () => syncRouteFromUrl());
+  window.addEventListener("popstate", () => {
+    const rebasedUrl = consumePendingConsoleRouteRebase();
+    if (rebasedUrl) window.history.replaceState(window.history.state, "", rebasedUrl);
+    syncRouteFromUrl();
+  });
   document.addEventListener("click", (event) => {
     if (isNotFoundPage) return;
     if (!(event.target instanceof Element)) return;

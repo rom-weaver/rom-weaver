@@ -95,18 +95,6 @@ const readWorkflowLocale = (localeCode = "en") =>
 const isWorkflowLocalePrefix = (segment) => WORKFLOW_LOCALE_BY_PREFIX.has(segment);
 
 /**
- * The locale code a localized pathname belongs to, or `null` for an English route.
- * @param {string | undefined} pathname
- * @param {string} [basePath]
- */
-const readWorkflowLocaleFromPathname = (pathname, basePath = "/") => {
-  const route = readExtensionlessRoutePath(pathname, basePath);
-  if (route === null) return null;
-  const head = route.split("/")[0] ?? "";
-  return WORKFLOW_LOCALE_BY_PREFIX.get(head)?.code ?? null;
-};
-
-/**
  * The URL slug of `routeSlug` in `localeCode` (`""` for home; English stays unprefixed).
  * @param {string} routeSlug
  * @param {string} [localeCode]
@@ -409,10 +397,125 @@ const LEGACY_WORKFLOW_ROUTES = {
   tools: "ppf-undo",
 };
 
+/** Every slug served below a localized tool prefix: workflows, entries, and legacy aliases. */
+const LOCALIZED_TOOL_SLUGS = new Set([
+  ...Object.values(WORKFLOW_SEO_ROUTES)
+    .map((route) => route.slug)
+    .filter(Boolean),
+  ...Object.keys(WORKFLOW_ENTRY_ROUTES),
+  ...Object.keys(LEGACY_WORKFLOW_ROUTES),
+]);
+
+/**
+ * The locale code a localized pathname belongs to, or `null` for an English or unknown route.
+ * @param {string | undefined} pathname
+ * @param {string} [basePath]
+ */
+const readWorkflowLocaleFromPathname = (pathname, basePath = "/") => {
+  const route = readExtensionlessRoutePath(pathname, basePath);
+  if (route === null) return null;
+  const [head = "", ...rest] = route.split("/");
+  const code = WORKFLOW_LOCALE_BY_PREFIX.get(head)?.code;
+  if (!code) return null;
+  if (rest.length === 0) return code;
+  if (rest.length !== 1) return null;
+  return LOCALIZED_TOOL_SLUGS.has(rest[0] ?? "") ? code : null;
+};
+
+/** @param {{ title: string }} route */
+const routePageName = (route) => route.title.replace(` | ${SITE_NAME}`, "");
+
+/**
+ * @param {string} canonicalUrl
+ * @param {string} pageName
+ */
+const createBreadcrumbNode = (canonicalUrl, pageName) => ({
+  "@type": "BreadcrumbList",
+  itemListElement: [
+    { "@type": "ListItem", item: "https://rom-weaver.com/", name: SITE_NAME, position: 1 },
+    { "@type": "ListItem", item: canonicalUrl, name: pageName, position: 2 },
+  ],
+});
+
+/**
+ * The schema.org graph shared by workflow, entry, and localized tool pages.
+ * Only the home entities carry alternateName, which keeps legacy spellings discoverable.
+ * @param {{ title: string, description: string, slug: string, baseSlug?: string, locale?: WorkflowLocale }} route
+ * @param {boolean} includeWebsite
+ */
+const createWorkflowStructuredData = (route, includeWebsite) => {
+  const canonicalUrl = `https://rom-weaver.com/${route.slug}`;
+  const home = (route.baseSlug ?? route.slug) === "";
+  const applicationName = home ? SITE_NAME : routePageName(route);
+  const locale = route.locale ?? DEFAULT_WORKFLOW_LOCALE;
+  const inLanguage = locale.hreflang;
+  /** @type {Array<Record<string, unknown>>} */
+  const graph = [createOrganizationNode()];
+  if (includeWebsite) {
+    graph.push({
+      "@type": "WebSite",
+      alternateName: SITE_ALTERNATE_NAMES,
+      inLanguage,
+      name: SITE_NAME,
+      publisher: { "@id": ORGANIZATION_ID },
+      url: home ? canonicalUrl : "https://rom-weaver.com/",
+    });
+  }
+  graph.push({
+    "@type": "SoftwareApplication",
+    ...(home ? { alternateName: SITE_ALTERNATE_NAMES } : {}),
+    applicationCategory: "UtilitiesApplication",
+    author: { "@id": ORGANIZATION_ID },
+    browserRequirements: "Requires JavaScript and WebAssembly.",
+    description: route.description,
+    image: routeSocialImageUrl(route.slug),
+    inLanguage,
+    isAccessibleForFree: true,
+    name: applicationName,
+    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+    operatingSystem: "Web browser",
+    publisher: { "@id": ORGANIZATION_ID },
+    url: canonicalUrl,
+  });
+  if (!home) {
+    graph.push(createBreadcrumbNode(canonicalUrl, applicationName));
+  }
+  return {
+    "@context": "https://schema.org",
+    "@graph": graph,
+  };
+};
+
+/**
+ * The schema.org graph for the What's new release-notes page.
+ * @param {{ title: string, description: string, slug: string }} route
+ */
+const createWhatsNewStructuredData = (route) => {
+  const canonicalUrl = `https://rom-weaver.com/${route.slug}`;
+  const pageName = routePageName(route);
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      createOrganizationNode(),
+      {
+        "@type": "CollectionPage",
+        description: route.description,
+        inLanguage: "en",
+        name: pageName,
+        publisher: { "@id": ORGANIZATION_ID },
+        url: canonicalUrl,
+      },
+      createBreadcrumbNode(canonicalUrl, pageName),
+    ],
+  };
+};
+
 export {
   createLocalizedWorkflowRoute,
   createOrganizationNode,
   createSocialImageMetadata,
+  createWhatsNewStructuredData,
+  createWorkflowStructuredData,
   CHANGELOG_DATA_SCRIPT_ID,
   DEFAULT_WORKFLOW_LOCALE,
   hasRouteSocialCard,

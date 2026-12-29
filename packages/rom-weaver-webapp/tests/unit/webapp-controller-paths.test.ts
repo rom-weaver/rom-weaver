@@ -48,15 +48,18 @@ const persistExternalSettings = (storage: Storage, changes: Partial<SettingsStat
 };
 
 const createController = ({
+  initialHistoryMode,
   onConfirmViewLeave,
   onCreatorViewRequested = vi.fn(() => true),
   storage = createStorage(),
 }: {
+  initialHistoryMode?: "none" | "push" | "replace";
   onConfirmViewLeave?: (context: { currentView: string; nextView: string }) => boolean;
   onCreatorViewRequested?: () => boolean;
   storage?: Storage;
 } = {}) =>
   createWebappRootController({
+    initialHistoryMode,
     onApplySettings: vi.fn(),
     onConfirmViewLeave,
     onCreatorViewRequested,
@@ -423,6 +426,68 @@ describe("localized tool routes", () => {
       other.setLanguage("es");
       expect(window.location.pathname).toBe(path);
     }
+  });
+
+  it("keeps the saved language preference when other settings save on a localized route", () => {
+    const storage = createStorage();
+    persistExternalSettings(storage, { language: "de" });
+    window.history.replaceState({}, "", "/es/apply-rom-patches");
+    const controller = createController({ storage });
+
+    controller.setAccent("woad");
+    expect(controller.getState().settings).toMatchObject({ accent: "woad", language: "es" });
+    expect(JSON.parse(storage.getItem(LOCAL_STORAGE_SETTINGS_ID) ?? "{}").common?.language).toBe("de");
+
+    controller.setDetailedViewEnabled(true);
+    expect(JSON.parse(storage.getItem(LOCAL_STORAGE_SETTINGS_ID) ?? "{}").common?.language).toBe("de");
+
+    controller.openSettings();
+    controller.updateDraftSetting("weavePackage", "rom");
+    expect(controller.saveDraftSettings()).toBe(true);
+    expect(controller.getState().settings).toMatchObject({ language: "es", weavePackage: "rom" });
+    expect(JSON.parse(storage.getItem(LOCAL_STORAGE_SETTINGS_ID) ?? "{}").common?.language).toBe("de");
+  });
+
+  it("persists and routes a Settings language change on a localized route", () => {
+    const storage = createStorage();
+    persistExternalSettings(storage, { language: "de" });
+    window.history.replaceState({}, "", "/es/apply-rom-patches");
+    const controller = createController({ storage });
+
+    controller.openSettings();
+    controller.updateDraftSetting("language", "pt-br");
+    expect(controller.saveDraftSettings()).toBe(true);
+
+    expect(window.location.pathname).toBe("/pt-br/apply-rom-patches");
+    expect(controller.getState().settings.language).toBe("pt-br");
+    expect(JSON.parse(storage.getItem(LOCAL_STORAGE_SETTINGS_ID) ?? "{}").common?.language).toBe("pt-br");
+  });
+
+  it("adopts the route language on navigation without persisting it", () => {
+    const storage = createStorage();
+    persistExternalSettings(storage, { language: "de" });
+    window.history.replaceState({}, "", "/es/apply-rom-patches");
+    const controller = createController({ storage });
+
+    window.history.replaceState({}, "", "/docs/faq");
+    controller.syncRouteLanguage();
+    expect(controller.getState().settings.language).toBe("de");
+    expect(controller.getState().draftSettings.language).toBe("de");
+
+    window.history.replaceState({}, "", "/es/apply-rom-patches");
+    controller.syncRouteLanguage();
+    expect(controller.getState().settings.language).toBe("es");
+    expect(JSON.parse(storage.getItem(LOCAL_STORAGE_SETTINGS_ID) ?? "{}").common?.language).toBe("de");
+  });
+
+  it("leaves an unmatched path alone when the UI language changes", () => {
+    window.history.replaceState({}, "", "/missing");
+    const controller = createController({ initialHistoryMode: "none" });
+
+    controller.setLanguage("de");
+
+    expect(controller.getState().settings.language).toBe("de");
+    expect(window.location.pathname).toBe("/missing");
   });
 
   it("localizes workflow links and home while leaving docs and What's new on their English routes", () => {

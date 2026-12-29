@@ -64,13 +64,21 @@ const createPrerenderActions = (): WebappRootProps["actions"] => ({
   onTrimSourceChange: noop,
 });
 
-const renderLandingShellHtml = async (
-  currentView: WebappRootProps["state"]["currentView"] = "home",
-  notFound = false,
+type LandingShellOptions = {
+  docsSlug?: string;
+  localeCode?: string;
+  notFound?: boolean;
+  view?: WebappRootProps["state"]["currentView"];
+  workflowEntry?: WebappRootProps["workflowEntry"];
+};
+
+const renderLandingShellHtml = async ({
   docsSlug = "docs",
-  workflowEntry: WebappRootProps["workflowEntry"] = null,
   localeCode = DEFAULT_WORKFLOW_LOCALE.code,
-): Promise<string> => {
+  notFound = false,
+  view: currentView = "home",
+  workflowEntry = null,
+}: LandingShellOptions = {}): Promise<string> => {
   if (!notFound) {
     await preloadWorkflowRoute(currentView);
     // The docs article is its own per-guide chunk; renderToString cannot

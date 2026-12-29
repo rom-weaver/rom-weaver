@@ -1419,6 +1419,110 @@ describe("page metadata per view", () => {
     }
   });
 
+  it("rewrites hreflang links, Markdown discovery, and JSON-LD for a localized route", async () => {
+    const route = createLocalizedWorkflowRoute(WORKFLOW_SEO_ROUTES.patcher, "es");
+    const canonical = document.createElement("link");
+    canonical.rel = "canonical";
+    const oldAlternate = document.createElement("link");
+    oldAlternate.rel = "alternate";
+    oldAlternate.hreflang = "es";
+    oldAlternate.href = "https://rom-weaver.com/es/apply-rom-patches";
+    const oldMarkdown = document.createElement("link");
+    oldMarkdown.rel = "alternate";
+    oldMarkdown.type = "text/markdown";
+    oldMarkdown.href = "/apply-rom-patches.md";
+    const oldStructuredData = document.createElement("script");
+    oldStructuredData.type = "application/ld+json";
+    oldStructuredData.textContent = "{}";
+    document.head.append(canonical, oldAlternate, oldMarkdown, oldStructuredData);
+    window.history.replaceState({}, "", "/es/apply-rom-patches");
+    try {
+      await renderRoot({ currentView: "patcher" });
+      await waitFor(() => expect(document.title).toBe(withChannelBadge(route.title, CHANNEL_BADGE)));
+
+      expect(
+        [...document.querySelectorAll('link[rel="alternate"][hreflang]')].map((link) => [
+          link.getAttribute("hreflang"),
+          link.getAttribute("href"),
+        ]),
+      ).toEqual([
+        ["en", "https://rom-weaver.com/apply-rom-patches"],
+        ["es", "https://rom-weaver.com/es/apply-rom-patches"],
+        ["de", "https://rom-weaver.com/de/apply-rom-patches"],
+        ["pt-BR", "https://rom-weaver.com/pt-br/apply-rom-patches"],
+        ["x-default", "https://rom-weaver.com/apply-rom-patches"],
+      ]);
+      expect(document.querySelector('link[rel="alternate"][type="text/markdown"]')).toBeNull();
+      const graph = JSON.parse(document.querySelector('script[type="application/ld+json"]')?.textContent ?? "null")[
+        "@graph"
+      ];
+      const application = graph.find((entry: { "@type": string }) => entry["@type"] === "SoftwareApplication");
+      expect(application).toMatchObject({
+        description: route.description,
+        inLanguage: "es",
+        url: "https://rom-weaver.com/es/apply-rom-patches",
+      });
+      expect(canonical.href).toBe("https://rom-weaver.com/es/apply-rom-patches");
+    } finally {
+      window.history.replaceState({}, "", "/");
+      canonical.remove();
+      for (const link of document.querySelectorAll('link[rel="alternate"]')) link.remove();
+      for (const script of document.querySelectorAll('script[type="application/ld+json"]')) script.remove();
+    }
+  });
+
+  it("updates hreflang, JSON-LD, and masthead links when localized routes or locales change", async () => {
+    const patcherRoute = createLocalizedWorkflowRoute(WORKFLOW_SEO_ROUTES.patcher, "es");
+    const creatorRoute = createLocalizedWorkflowRoute(WORKFLOW_SEO_ROUTES.creator, "es");
+    const germanCreatorRoute = createLocalizedWorkflowRoute(WORKFLOW_SEO_ROUTES.creator, "de");
+    const canonical = document.createElement("link");
+    canonical.rel = "canonical";
+    document.head.append(canonical);
+    const readApplication = () => {
+      const graph = JSON.parse(document.querySelector('script[type="application/ld+json"]')?.textContent ?? "null")[
+        "@graph"
+      ];
+      return graph.find((entry: { "@type": string }) => entry["@type"] === "SoftwareApplication");
+    };
+    window.history.replaceState({}, "", "/es/apply-rom-patches");
+    try {
+      const { container, rerenderOnView } = await renderRoot({ currentView: "patcher" });
+      await waitFor(() => expect(document.title).toBe(withChannelBadge(patcherRoute.title, CHANNEL_BADGE)));
+
+      window.history.replaceState({}, "", "/es/create-rom-patch");
+      rerenderOnView("creator");
+      await waitFor(() => expect(document.title).toBe(withChannelBadge(creatorRoute.title, CHANNEL_BADGE)));
+      expect(
+        [...document.querySelectorAll('link[rel="alternate"][hreflang]')].map((link) => [
+          link.getAttribute("hreflang"),
+          link.getAttribute("href"),
+        ]),
+      ).toContainEqual(["es", "https://rom-weaver.com/es/create-rom-patch"]);
+      expect(readApplication()).toMatchObject({
+        description: creatorRoute.description,
+        inLanguage: "es",
+        url: "https://rom-weaver.com/es/create-rom-patch",
+      });
+      expect(container.querySelector('a[href="/es/apply-cheats"]')).not.toBeNull();
+
+      window.history.replaceState({}, "", "/de/create-rom-patch");
+      rerenderOnView("creator");
+      await waitFor(() => expect(document.title).toBe(withChannelBadge(germanCreatorRoute.title, CHANNEL_BADGE)));
+      expect(readApplication()).toMatchObject({
+        description: germanCreatorRoute.description,
+        inLanguage: "de",
+        url: "https://rom-weaver.com/de/create-rom-patch",
+      });
+      expect(canonical.href).toBe("https://rom-weaver.com/de/create-rom-patch");
+      expect(container.querySelector('a[href="/de/apply-cheats"]')).not.toBeNull();
+    } finally {
+      window.history.replaceState({}, "", "/");
+      canonical.remove();
+      for (const link of document.querySelectorAll('link[rel="alternate"]')) link.remove();
+      for (const script of document.querySelectorAll('script[type="application/ld+json"]')) script.remove();
+    }
+  });
+
   it("titles the Save Editor from its indexed SEO route", async () => {
     await renderRoot({ currentView: "save-editor" });
 

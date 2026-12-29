@@ -275,6 +275,47 @@ const openSettingsPanel = async (page) => {
   await page.getByRole("dialog").waitFor({ state: "visible" });
 };
 
+const hydrationRuntimeProblems = (result, testCase) => {
+  const problems = [];
+  if (!result.threadRetained) problems.push("thread node was replaced");
+  if (result.resolverCalls !== 2) problems.push(`shell resolver ran ${result.resolverCalls} times`);
+  if (!result.runtimeRetained) problems.push("runtime node was replaced");
+  // The chip's label is localized, so this audit owns the count and the
+  // word, never their capitalization.
+  const expectThreads = testCase.expectThreads !== false;
+  const threadPattern = testCase.threadTextPattern ?? /3\s*threads/i;
+  if (expectThreads && (result.threadTexts.length !== 1 || !threadPattern.test(result.threadTexts[0] ?? "")))
+    problems.push(`thread text changed: ${JSON.stringify(result.threadTexts)}`);
+  if (!expectThreads && result.threadTexts.length !== 0)
+    problems.push(`unexpected thread text: ${JSON.stringify(result.threadTexts)}`);
+  if (result.runtimeTexts.length !== 1) problems.push(`runtime text changed: ${JSON.stringify(result.runtimeTexts)}`);
+  if (result.initialTheme !== "light" || result.finalTheme !== "light")
+    problems.push(`theme changed: ${result.initialTheme} -> ${result.finalTheme}`);
+  return problems;
+};
+
+const hydrationNavigationProblems = (result, testCase) => {
+  const problems = [];
+  if (result.initialView !== testCase.initialView || result.finalView !== testCase.finalView)
+    problems.push(`view changed unexpectedly: ${result.initialView} -> ${result.finalView}`);
+  if (testCase.replayClick && !result.detailedViewEnabled)
+    problems.push("prerendered view toggle click was not replayed after hydration");
+  if (testCase.replayClick && !result.shellHandoffStable) problems.push("prerendered shell moved during hydration");
+  if ((testCase.replayClick || testCase.settledPanel) && (!result.shellSettled || result.panelAnimation !== "none"))
+    problems.push(`prerendered panel was not settled: ${JSON.stringify(result)}`);
+  return problems;
+};
+
+const assertHydrationResult = (testCase, result, failures) => {
+  const problems = [...hydrationRuntimeProblems(result, testCase), ...hydrationNavigationProblems(result, testCase)];
+  if (failures.length) problems.push(`browser errors: ${failures.join(" | ")}`);
+  if (problems.length)
+    throw new Error(
+      `${testCase.path} hydration audit failed:\n${problems.map((problem) => `- ${problem}`).join("\n")}`,
+    );
+  process.stdout.write(`PASS hydration ${testCase.path} (${result.initialView} -> ${result.finalView})\n`);
+};
+
 const runHydrationAudit = async (createContext, baseUrl) => {
   const context = await createContext({ ignoreHTTPSErrors: true });
   await context.addInitScript((settings) => {
@@ -476,39 +517,7 @@ const runHydrationAudit = async (createContext, baseUrl) => {
             panelAnimation: workflowStyle ? getComputedStyle(workflowStyle).animationName : "",
           };
         }, initialShellLayout);
-        const problems = [];
-        if (!result.threadRetained) problems.push("thread node was replaced");
-        if (result.resolverCalls !== 2) problems.push(`shell resolver ran ${result.resolverCalls} times`);
-        if (!result.runtimeRetained) problems.push("runtime node was replaced");
-        // The chip's label is localized, so this audit owns the count and the
-        // word, never their capitalization.
-        const expectThreads = testCase.expectThreads !== false;
-        const threadPattern = testCase.threadTextPattern ?? /3\s*threads/i;
-        if (expectThreads && (result.threadTexts.length !== 1 || !threadPattern.test(result.threadTexts[0] ?? "")))
-          problems.push(`thread text changed: ${JSON.stringify(result.threadTexts)}`);
-        if (!expectThreads && result.threadTexts.length !== 0)
-          problems.push(`unexpected thread text: ${JSON.stringify(result.threadTexts)}`);
-        if (result.runtimeTexts.length !== 1)
-          problems.push(`runtime text changed: ${JSON.stringify(result.runtimeTexts)}`);
-        if (result.initialTheme !== "light" || result.finalTheme !== "light")
-          problems.push(`theme changed: ${result.initialTheme} -> ${result.finalTheme}`);
-        if (result.initialView !== testCase.initialView || result.finalView !== testCase.finalView)
-          problems.push(`view changed unexpectedly: ${result.initialView} -> ${result.finalView}`);
-        if (testCase.replayClick && !result.detailedViewEnabled)
-          problems.push("prerendered view toggle click was not replayed after hydration");
-        if (testCase.replayClick && !result.shellHandoffStable)
-          problems.push("prerendered shell moved during hydration");
-        if (
-          (testCase.replayClick || testCase.settledPanel) &&
-          (!result.shellSettled || result.panelAnimation !== "none")
-        )
-          problems.push(`prerendered panel was not settled: ${JSON.stringify(result)}`);
-        if (failures.length) problems.push(`browser errors: ${failures.join(" | ")}`);
-        if (problems.length)
-          throw new Error(
-            `${testCase.path} hydration audit failed:\n${problems.map((problem) => `- ${problem}`).join("\n")}`,
-          );
-        process.stdout.write(`PASS hydration ${testCase.path} (${result.initialView} -> ${result.finalView})\n`);
+        assertHydrationResult(testCase, result, failures);
       } catch (error) {
         // Any failure of the case, not only the final checks, prints the page's recent console log.
         if (error instanceof Error) {

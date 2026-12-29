@@ -102,6 +102,9 @@ describe("localized tool routes", () => {
     expect(readWorkflowLocaleFromPathname("/de/apply-rom-patches.html")).toBe("de");
     expect(readWorkflowLocaleFromPathname("/rom-weaver/pt-br/apply-cheats", "/rom-weaver/")).toBe("pt-br");
     expect(readWorkflowLocaleFromPathname("/apply-rom-patches")).toBeNull();
+    expect(readWorkflowLocaleFromPathname("/es/apply-patches")).toBe("es");
+    expect(readWorkflowLocaleFromPathname("/es/missing")).toBeNull();
+    expect(readWorkflowLocaleFromPathname("/de/docs/faq")).toBeNull();
     expect(readWorkflowEntryFromPathname("/es/apply-cheats")).toBe("apply-cheats");
     expect(readWorkflowEntryFromPathname("/pt-br/apply-cheats/index.html")).toBe("apply-cheats");
     expect(readWorkflowEntryFromPathname("/rom-weaver/de/convert-save.html", "/rom-weaver/")).toBe("convert-save");

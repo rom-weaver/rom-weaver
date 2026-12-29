@@ -139,10 +139,10 @@ const localizeToolHref = (routePath: string, locale: string): string =>
  * doubled slash would be a protocol-relative URL. On a localized tool page,
  * workflow and entry links keep the locale prefix; docs and What's new stay English.
  */
-const appPathHref = (href: string, appBaseUrl: string): string => {
+const appPathHref = (href: string, appBaseUrl: string, locale = readActiveToolLocale()): string => {
   const parsedHref = new URL(href.replace(/^\/+/, ""), "https://app.invalid");
   const routePath = parsedHref.pathname.replace(/^\/+/, "");
-  const localizedPath = localizeToolHref(routePath, readActiveToolLocale());
+  const localizedPath = localizeToolHref(routePath, locale);
   // The server render has no window, so its base is the bare "/"; the throwaway origin only lets that parse.
   const url = new URL(
     `${localizedPath}${parsedHref.search}${parsedHref.hash}`,

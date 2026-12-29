@@ -34,7 +34,8 @@ const resolveGuidedSampleHref = (assetBaseUrl: string | undefined, guide: Guided
   const authoredHref = GUIDED_SAMPLE_HREFS[guide];
   if (!base) return authoredHref;
   try {
-    new URL(base);
+    // The server render has no origin and passes a rooted base such as "/".
+    new URL(base, "https://app.invalid");
     return appPathHref(authoredHref, base);
   } catch {
     return authoredHref;

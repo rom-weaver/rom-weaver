@@ -265,6 +265,13 @@ for (const route of localizedRoutes) {
     ];
     if (!Array.isArray(graph)) throw new Error(`${label} is missing its JSON-LD graph`);
     const isHome = route.baseSlug === "";
+    if (isHome) {
+      assertIncludes(
+        html,
+        `href="/${locale.prefix}/apply-rom-patches?guide=apply"`,
+        `${label} localized guided sample link`,
+      );
+    }
     const application = graph.find((entry) => entry?.["@type"] === "SoftwareApplication");
     if (!application) throw new Error(`${label} is missing SoftwareApplication JSON-LD`);
     if (application.inLanguage !== locale.hreflang)

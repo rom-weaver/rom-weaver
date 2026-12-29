@@ -110,6 +110,7 @@ const writeLanguageRouteToPath = (
   entry: keyof typeof WORKFLOW_ENTRY_ROUTES | null,
 ): void => {
   if (typeof window === "undefined" || view === "docs" || view === "whats-new") return;
+  if (matchAppRoute(window.location.pathname) === null) return;
   const slug =
     entry !== null && WORKFLOW_ENTRY_ROUTES[entry].view === view
       ? WORKFLOW_ENTRY_ROUTES[entry].slug
@@ -212,13 +213,20 @@ const mergeDraftSettings = (
   return mergedDraft;
 };
 
+const settingsForRoute = (settings: SettingsState, pathname: string | undefined): SettingsState => {
+  const routeLocale = pathname ? readWorkflowLocaleFromPathname(pathname, APP_BASE_PATH) : null;
+  return routeLocale ? { ...copySettings(settings), language: routeLocale } : copySettings(settings);
+};
+
 const createWebappRootController = (options: ControllerOptions) => {
-  const routeLocale =
-    typeof window === "undefined" ? null : readWorkflowLocaleFromPathname(window.location.pathname, APP_BASE_PATH);
   const loadedSettings = loadSettings(options.storage);
-  // A localized route renders in its own language; keep the saved preference untouched
-  // until the visitor commits a language change in Settings.
-  const settings = routeLocale ? { ...copySettings(loadedSettings), language: routeLocale } : loadedSettings;
+  // A localized route renders in its own language when it loads; loading it leaves
+  // the saved language preference unchanged.
+  let preferredLanguage = loadedSettings.language;
+  const settings = settingsForRoute(
+    loadedSettings,
+    typeof window === "undefined" ? undefined : window.location.pathname,
+  );
   // Before the React tree renders, so the accent tokens resolve on first paint.
   applyAccent(settings.accent);
   // A direct route MUST keep its requested view through the first render. The
@@ -252,7 +260,9 @@ const createWebappRootController = (options: ControllerOptions) => {
 
   const persistSettings = (settingsToPersist: SettingsState = store.getState().settings) => {
     if (options.storage) {
-      const serializedSettings = serializeSettingsForStorage(settingsToPersist);
+      // A localized route's forced language MUST NOT overwrite the saved preference.
+      const persistedSettings = { ...copySettings(settingsToPersist), language: preferredLanguage };
+      const serializedSettings = serializeSettingsForStorage(persistedSettings);
       if (serializedSettings && typeof options.storage.setItem === "function")
         options.storage.setItem(LOCAL_STORAGE_SETTINGS_ID, serializedSettings);
       else if (!serializedSettings && typeof options.storage.removeItem === "function")
@@ -276,19 +286,25 @@ const createWebappRootController = (options: ControllerOptions) => {
 
   const committedState = (
     nextSettings: SettingsState,
-    nextCurrentView: WebappView,
-    currentView: WebappView,
-    optionsForApply?: {
+    {
+      currentView,
+      draftSettings,
+      nextCurrentView,
+      syncDraftSettings,
+      validation,
+    }: {
+      currentView: WebappView;
       draftSettings?: SettingsDraftState;
+      nextCurrentView: WebappView;
       syncDraftSettings?: boolean;
       validation?: ValidationState;
     },
   ): Partial<WebappState> => {
     const nextState: Partial<WebappState> = { settings: copySettings(nextSettings) };
     if (nextCurrentView !== currentView) nextState.currentView = nextCurrentView;
-    if (optionsForApply?.draftSettings) nextState.draftSettings = optionsForApply.draftSettings;
-    if (optionsForApply?.syncDraftSettings) nextState.draftSettings = copySettings(nextSettings);
-    if (optionsForApply?.validation) nextState.validation = optionsForApply.validation;
+    if (draftSettings) nextState.draftSettings = draftSettings;
+    if (syncDraftSettings) nextState.draftSettings = copySettings(nextSettings);
+    if (validation) nextState.validation = validation;
     return nextState;
   };
 
@@ -297,6 +313,7 @@ const createWebappRootController = (options: ControllerOptions) => {
     optionsForApply?: {
       draftSettings?: SettingsDraftState;
       syncDraftSettings?: boolean;
+      syncLanguageRoute?: boolean;
       validation?: ValidationState;
     },
   ) => {
@@ -310,8 +327,9 @@ const createWebappRootController = (options: ControllerOptions) => {
       : currentView;
     // Set before the state change: its render reads the attribute to tell whether PS2 games can play.
     document.documentElement.dataset.alphaToolsEnabled = nextSettings.alphaToolsEnabled ? "true" : "false";
-    if (previousSettings.language !== nextSettings.language) syncLanguageRoute(nextCurrentView, nextSettings.language);
-    setState(committedState(nextSettings, nextCurrentView, currentView, optionsForApply));
+    if (optionsForApply?.syncLanguageRoute && previousSettings.language !== nextSettings.language)
+      syncLanguageRoute(nextCurrentView, nextSettings.language);
+    setState(committedState(nextSettings, { ...optionsForApply, currentView, nextCurrentView }));
     if (nextCurrentView !== currentView) writeWorkflowViewToPath(nextCurrentView, "replace");
     emitCommittedSettings();
     applyAccent(nextSettings.accent);
@@ -397,7 +415,12 @@ const createWebappRootController = (options: ControllerOptions) => {
     reloadPersistedSettings() {
       const state = store.getState();
       const previousSettings = copySettings(state.settings);
-      const nextSettings = loadSettings(options.storage);
+      const loadedSettings = loadSettings(options.storage);
+      preferredLanguage = loadedSettings.language;
+      const nextSettings = settingsForRoute(
+        loadedSettings,
+        typeof window === "undefined" ? undefined : window.location.pathname,
+      );
       const hasUnsavedDraftChanges = !areSettingsEqual(state.draftSettings, previousSettings);
       const settingsChanged = !areSettingsEqual(previousSettings, nextSettings);
       if (!settingsChanged) return state.settings;
@@ -481,9 +504,12 @@ const createWebappRootController = (options: ControllerOptions) => {
         if (validation.invalidFields[0]) options.onFocusField(validation.invalidFields[0]);
         return false;
       }
+      const languageChanged = validation.settings.language !== state.settings.language;
+      if (languageChanged) preferredLanguage = validation.settings.language;
       persistSettings(validation.settings);
       applyCommittedSettings(validation.settings, {
         syncDraftSettings: true,
+        syncLanguageRoute: languageChanged,
         validation: emptyValidation(),
       });
       setState({ settingsDialogOpen: false });
@@ -548,13 +574,17 @@ const createWebappRootController = (options: ControllerOptions) => {
     },
     setLanguage(language: string) {
       const state = store.getState();
-      if (state.settings.language === language) return;
       const validLanguages = new Set((SETTINGS_FIELD_METADATA.language.options || []).map((option) => option.value));
       if (!validLanguages.has(language)) return;
+      if (preferredLanguage !== language) {
+        preferredLanguage = language;
+        persistSettings({ ...copySettings(state.settings), language });
+      }
+      if (state.settings.language === language) return;
       const nextSettings = { ...copySettings(state.settings), language };
-      persistSettings(nextSettings);
       applyCommittedSettings(nextSettings, {
         draftSettings: { ...state.draftSettings, language },
+        syncLanguageRoute: true,
       });
     },
     setLogLevel(level: string) {
@@ -664,6 +694,22 @@ const createWebappRootController = (options: ControllerOptions) => {
     },
     setTrimSourceState(file: unknown) {
       updateTrimSession({ sourceFilePresent: !!file });
+    },
+    /** Adopts the active URL's localized tool language after popstate or soft navigation. */
+    syncRouteLanguage() {
+      if (typeof window === "undefined") return;
+      const language = readWorkflowLocaleFromPathname(window.location.pathname, APP_BASE_PATH) ?? preferredLanguage;
+      const state = store.getState();
+      if (state.settings.language === language) return;
+      const draftSettings =
+        state.draftSettings.language === state.settings.language
+          ? { ...state.draftSettings, language }
+          : state.draftSettings;
+      setState({
+        draftSettings,
+        settings: { ...copySettings(state.settings), language },
+      });
+      options.onLocalizationChange(language);
     },
     subscribe(listener: () => void) {
       return store.subscribe(listener);
