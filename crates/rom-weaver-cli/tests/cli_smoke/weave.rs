@@ -7414,3 +7414,102 @@ fn weave_create_resolves_the_merged_bin_member_of_a_pbp() {
         .assert()
         .code(0);
 }
+
+/// Bytes an archive cannot shrink (xorshift32).
+#[cfg(unix)]
+fn incompressible_bytes(len: usize) -> Vec<u8> {
+    let mut state = 0x2545_f491_u32;
+    std::iter::repeat_with(|| {
+        state ^= state << 13;
+        state ^= state >> 17;
+        state ^= state << 5;
+        state as u8
+    })
+    .take(len)
+    .collect()
+}
+
+/// A weave create that runs out of disk leaves no partial output, and `--force` keeps the
+/// files it was going to replace.
+#[cfg(unix)]
+#[test]
+fn a_full_disk_keeps_the_weave_create_outputs() {
+    // Above the JSON's size and below the archive's, so only the named output fails.
+    const ARCHIVE_LIMIT: u64 = 16 * 1024;
+    for (failing, limit) in [
+        ("rom-weaver-weave.json", 16),
+        ("rom-weaver-weave.json.gz", 16),
+        ("rom-weaver-weave.json.zst", 16),
+        ("bundle.zip", ARCHIVE_LIMIT),
+    ] {
+        let temp = setup_temp_dir();
+        let patch = write_min_ips(&temp, "change.ips");
+        fs::write(
+            temp.child("game.bin").path(),
+            incompressible_bytes(64 * 1024),
+        )
+        .expect("rom");
+        let archive = failing.ends_with(".zip");
+        let json = temp
+            .child(if archive { "out.json" } else { failing })
+            .path()
+            .to_path_buf();
+        let destination = temp.child(failing).path().to_path_buf();
+        let mut args = vec![
+            "weave".to_string(),
+            "create".to_string(),
+            "--input".to_string(),
+            temp.child("game.bin").path().display().to_string(),
+            "--patch".to_string(),
+            patch.display().to_string(),
+            "--output".to_string(),
+            json.display().to_string(),
+        ];
+        if archive {
+            args.push("--bundle".to_string());
+            args.push(destination.display().to_string());
+        }
+
+        for force in [false, true] {
+            if force {
+                fs::write(&destination, b"original").expect("existing output");
+                args.push("--force".to_string());
+            }
+            let args: Vec<&str> = args.iter().map(String::as_str).collect();
+            let failed = output_with_file_size_limit(&args, limit);
+            assert_eq!(failed.status.code(), Some(1), "{failing}: {failed:?}");
+            if force {
+                assert_eq!(
+                    fs::read(&destination).expect("kept"),
+                    b"original",
+                    "{failing}"
+                );
+            } else {
+                assert!(
+                    !destination.exists(),
+                    "{failing}: a partial output was left"
+                );
+            }
+            let partial = fs::read_dir(temp.path())
+                .expect("directory")
+                .map(|entry| entry.expect("entry").file_name())
+                .find(|name| name.to_string_lossy().starts_with(".rw-partial-"));
+            assert_eq!(partial, None, "{failing}");
+        }
+    }
+}
+
+/// Installing a man page over an existing one keeps it when the disk fills.
+#[cfg(unix)]
+#[test]
+fn a_full_disk_keeps_the_installed_man_page() {
+    let temp = setup_temp_dir();
+    let man_dir = temp.path().to_str().expect("path");
+    let args = ["man", "weave", "--install", "--man-dir", man_dir];
+    command_stdout(&args, 0);
+    let page = temp.child("rom-weaver-weave.1").path().to_path_buf();
+    fs::write(&page, b"original").expect("existing page");
+    let failed = output_with_file_size_limit(&args, 16);
+    assert_eq!(failed.status.code(), Some(1), "{failed:?}");
+    assert_eq!(fs::read(&page).expect("kept"), b"original");
+}

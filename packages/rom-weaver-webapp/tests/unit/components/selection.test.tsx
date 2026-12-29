@@ -76,13 +76,29 @@ describe("SelectionCheckList", () => {
   });
 
   it("does not search the list of selected files once per row", () => {
-    const many = Array.from({ length: 50 }, (_, index) => ({
+    const many = Array.from({ length: 500 }, (_, index) => ({
       defaultSelected: true,
       id: `file-${index}`,
       name: `file-${index}`,
       selectable: true,
     }));
     let searches = 0;
+    let idReads = 0;
+    // Count element reads on every derived id list, so a hand-written scan shows up too.
+    const countReads = (ids: unknown[]) =>
+      new Proxy(ids, {
+        get: (target, key, receiver) => {
+          if (typeof key === "string" && /^\d+$/.test(key)) idReads += 1;
+          return Reflect.get(target, key, receiver);
+        },
+      });
+    const derivations = (["map", "filter"] as const).map((method) => {
+      const original = Array.prototype[method] as (...args: unknown[]) => unknown[];
+      return vi.spyOn(Array.prototype, method).mockImplementation(function (this: unknown[], ...args: unknown[]) {
+        const derived = original.apply(this, args);
+        return (derived[0] === "file-0" ? countReads(derived) : derived) as never;
+      });
+    });
     const spies = (["includes", "indexOf"] as const).map((method) => {
       const original = Array.prototype[method] as (...args: unknown[]) => unknown;
       return vi.spyOn(Array.prototype, method).mockImplementation(function (this: unknown[], ...args: unknown[]) {
@@ -94,14 +110,17 @@ describe("SelectionCheckList", () => {
       const { getAllByRole, getByRole } = render(
         <SelectionCheckList items={many} onSubmit={vi.fn()} submitLabel={submitLabel} />,
       );
-      expect(countChecked(getAllByRole("checkbox"))).toBe(50);
+      expect(countChecked(getAllByRole("checkbox"))).toBe(500);
       fireEvent.click(getAllByRole("checkbox")[7] as HTMLElement);
-      expect(countChecked(getAllByRole("checkbox"))).toBe(49);
+      expect(countChecked(getAllByRole("checkbox"))).toBe(499);
       expect(getByRole("button", { name: "Select all" })).toBeTruthy();
     } finally {
-      for (const spy of spies) spy.mockRestore();
+      for (const spy of [...spies, ...derivations]) spy.mockRestore();
     }
     expect(searches).toBe(0);
+    // A few passes over the ids for each render; one scan per row would be over 100 passes.
+    expect(idReads).toBeGreaterThan(0);
+    expect(idReads).toBeLessThan(many.length * 20);
   });
 
   it("keeps an explicit default selection", () => {

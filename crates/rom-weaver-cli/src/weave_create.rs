@@ -874,7 +874,7 @@ impl CliApp {
             files = file_count,
             "creating weave archive"
         );
-        let request = ContainerCreateRequest {
+        let mut request = ContainerCreateRequest {
             rvz_block_size: None,
             archive_names: None,
             inputs,
@@ -885,9 +885,10 @@ impl CliApp {
             parent: None,
             overwrite: true,
         };
-        handler
-            .create(&request, context)
-            .inspect_err(|_| discard_in_progress_output(weave))?;
+        write_weave_output(weave, |path| {
+            request.output = path.to_path_buf();
+            handler.create(&request, context).map(|_| ())
+        })?;
         Ok(weave.to_path_buf())
     }
 }
@@ -1494,6 +1495,20 @@ fn output_path_identity(path: &Path) -> Option<PathBuf> {
     }
 }
 
+/// Create or replace `output` through `write`. A failed write keeps an existing file and
+/// leaves no new one. Unlike `write_file_output`, a dangling link is written through.
+fn write_weave_output(output: &Path, write: impl FnOnce(&Path) -> Result<()>) -> Result<()> {
+    let staged = StagedOutput::new(output)?;
+    if fs::symlink_metadata(output).is_err() {
+        rom_weaver_core::register_in_progress_output(output);
+    }
+    write(staged.path()).inspect_err(|_| discard_in_progress_output(output))?;
+    process_cancellation_token().check()?;
+    staged.commit()?;
+    rom_weaver_core::complete_in_progress_output(output);
+    Ok(())
+}
+
 /// Write weave bytes honoring the output name's codec extension: plain
 /// JSON, `.gz`, or `.zst` (parse additionally reads `.bz2`/`.xz`, but create
 /// keeps to the two codecs with in-tree encoders).
@@ -1512,16 +1527,16 @@ fn write_weave_bytes(output: &Path, bytes: &[u8]) -> Result<()> {
         // A non-rom-weaver-weave.json name still honors a trailing codec extension.
         base_name.rsplit_once('.').map(|(_, extension)| extension)
     });
-    match codec {
+    write_weave_output(output, |path| match codec {
         Some(extension) if extension.eq_ignore_ascii_case("gz") => {
-            let file = File::create(output).io_op(IoOp::Create, output)?;
+            let file = File::create(path).io_op(IoOp::Create, output)?;
             let mut encoder = GzEncoder::new(file, GzCompression::best());
             encoder.write_all(bytes).io_op(IoOp::Write, output)?;
             encoder.finish().io_op(IoOp::Write, output)?;
             Ok(())
         }
         Some(extension) if extension.eq_ignore_ascii_case("zst") => {
-            let file = File::create(output).io_op(IoOp::Create, output)?;
+            let file = File::create(path).io_op(IoOp::Create, output)?;
             zstd::stream::copy_encode(bytes, file, 19).map_err(|error| {
                 RomWeaverError::Validation(format!("zstd weave encoding failed: {error}"))
             })?;
@@ -1537,10 +1552,10 @@ fn write_weave_bytes(output: &Path, bytes: &[u8]) -> Result<()> {
             )))
         }
         _ => {
-            fs::write(output, bytes).io_op(IoOp::Create, output)?;
+            fs::write(path, bytes).io_op(IoOp::Create, output)?;
             Ok(())
         }
-    }
+    })
 }
 
 #[cfg(test)]
