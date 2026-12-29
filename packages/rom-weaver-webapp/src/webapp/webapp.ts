@@ -591,8 +591,8 @@ const prepareAppRoot = (): { appRootElement: HTMLElement | null; shouldHydrate: 
   const appRootElement = document.getElementById("webapp-root");
   if (!appRootElement) return { appRootElement, shouldHydrate: false };
   hadPrerenderedShell = appRootElement.childElementCount > 0;
-  // Without a prerendered shell nothing is on screen to keep settled, so the
-  // busy-phase CSS must not postpone panel-in until aria-busy releases.
+  // Without a prerendered shell nothing is on screen to keep settled.
+  // So the busy-phase CSS MUST NOT postpone panel-in until aria-busy releases.
   if (!hadPrerenderedShell) appRootElement.dataset.shellAbsent = "true";
   // Always drained, shell or not, so the inline capture listener stops here.
   captureShellClicks();
@@ -609,7 +609,7 @@ const createHydrationState = (state: WebappRootProps["state"]): WebappRootProps[
     ...getBuiltInDefaultSettings(),
     alphaToolsEnabled: readHydrationAlphaToolsEnabled(),
     language: document.documentElement.dataset.shellLanguage || document.documentElement.lang || "en",
-    // index.html also paints the runtime chip from this flag, so the first client render must agree.
+    // index.html also paints the runtime chip from this flag, so the first client render MUST agree.
     offlineCopyEnabled: document.documentElement.dataset.offlineCopyEnabled !== "false",
     // index.html paints the thread count from saved settings alone, before host-config/settings.js runs.
     threads: loadSettings(settingsStorage, getBuiltInDefaultSettings()).threads,
@@ -623,7 +623,7 @@ const createHydrationState = (state: WebappRootProps["state"]): WebappRootProps[
   };
 };
 
-/** Forgets the URL's one-time view requests once another view is open, and takes them out of the address bar. */
+/** Forgets the URL's one-time view requests once another view is open. Also takes them out of the address bar. */
 const dropServedUrlRequests = (currentView: WebappView, shouldHydrate: boolean) => {
   if (currentView !== "creator") pendingCreatorMode = null;
   if (!shouldHydrate) dropCreatorModeFromUrl();
@@ -645,7 +645,7 @@ const renderWebappRoot = (): undefined => {
   const state = webappController.getState();
   dropServedUrlRequests(state.currentView, shouldHydrate);
   const rootState: WebappRootProps["state"] = shouldHydrate ? createHydrationState(state) : state;
-  // The prerendered shell cannot know the query, and a reset page MUST NOT load it again.
+  // The prerendered shell cannot know the query. A reset page MUST NOT load it again.
   const isUrlSpent = shouldHydrate || pageResetKey > 0;
   const webappRoot = createElement(WebappClientRoot, {
     actions: {

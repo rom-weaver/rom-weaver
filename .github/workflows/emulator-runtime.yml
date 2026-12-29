@@ -228,7 +228,7 @@ jobs:
           # could not use, and darwin-arm64 rebuilt about 30 dependencies on
           # a "full match" restore.
           # A target/ built on a newer Ubuntu holds C objects that do not link on
-          # an older one, so the Linux leg's cache is named after its runner.
+          # an older one. So the Linux leg's cache is named after its runner.
           cargo-cache-key: ${{ runner.os == 'Linux' && format('{0}-{1}', matrix.platform, matrix.runner) || matrix.platform }}
 
       - name: Install Rosetta

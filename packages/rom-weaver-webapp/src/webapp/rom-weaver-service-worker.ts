@@ -1718,7 +1718,7 @@ const updateOfflineCopyEnabled = (event: ExtendableMessageEvent, { settleReply }
 
 const startPump = (event: ExtendableMessageEvent, { replyTo, settleReply }: MessageReplies) => {
   // Interim byte-level events stream over the same reply port while the
-  // unit downloads; the final "offline-warmup-progress" message ends the pump.
+  // unit downloads. The final "offline-warmup-progress" message ends the pump.
   const identifyGroupIds = Array.isArray(event.data.identifyGroupIds)
     ? event.data.identifyGroupIds.filter((id: unknown): id is string => typeof id === "string")
     : undefined;
@@ -1731,8 +1731,8 @@ const startPump = (event: ExtendableMessageEvent, { replyTo, settleReply }: Mess
   settleReply(pump);
 };
 
-// A page subscribes to the worker's log after the worker may already have
-// written lines nobody could take, so it asks for the backlog on connect.
+// The worker may have written log lines before a page subscribes. Nobody could
+// take them, so the page asks for the backlog on connect.
 const flushLogsToPage = (event: ExtendableMessageEvent) => {
   if (event.source && "id" in event.source) sendLaunchTiming(event.source as Client);
   event.waitUntil(flushServiceWorkerLogs());
@@ -1767,8 +1767,8 @@ const replyWithReadyState = ({ settleReply }: MessageReplies) => {
 };
 
 const replyWithCachedFiles = (event: ExtendableMessageEvent, { replyTo }: MessageReplies) => {
-  // Measuring sizes reads every cached body, which can outlive the client's
-  // reply deadline on a full offline set; throttled interim heartbeats reset
+  // Measuring sizes reads every cached body. That can outlive the client's
+  // reply deadline on a full offline set. Throttled interim heartbeats reset
   // that deadline the same way warm-up download progress does.
   let lastHeartbeat = 0;
   const query = offlineWarmup

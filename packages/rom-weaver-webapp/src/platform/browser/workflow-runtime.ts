@@ -441,7 +441,7 @@ const toIngestWorkerOutput = (
 const getIdentifySelection = (identifyAll: boolean | undefined, select: string[] | undefined, entryNames: string[]) =>
   identifyAll && !select?.length ? entryNames : [];
 
-/** The identify packs to read and the input's name, each left out when there is none. */
+/** The identify packs to read and the input's name. Each is left out when there is none. */
 const toIngestNameOptions = (packs: Array<{ filePath: string }>, fileName: string | undefined) => ({
   ...(packs.length ? { databasePaths: packs.map((entry) => entry.filePath) } : {}),
   // The caller's name, not `stagedSource.fileName`: staging rewrites `:` to `_`.

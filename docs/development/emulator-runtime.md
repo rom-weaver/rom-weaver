@@ -42,7 +42,7 @@ Each component retains its upstream license. Snes9x, Genesis Plus GX, and PicoDr
 
 Use separate empty build and output directories. The build needs `cc`, `c++`, `cmake`, `curl`, `gzip`, `make`, `nasm`, `node`, `python3`, `sha256sum`, and `tar`. It also needs OpenGL and zlib development libraries (`libgl-dev` and `zlib1g-dev` on Ubuntu).
 
-On Linux, build on Ubuntu 22.04, as CI does, or on another host with GNU libc 2.35 or earlier. The build ends with `verify-dependencies.mjs`, which rejects a binary that needs symbols newer than GLIBC 2.35, GLIBCXX 3.4.30, or CXXABI 1.3.13. A newer host such as Ubuntu 24.04 links newer symbols, so build in an Ubuntu 22.04 container there.
+On Linux, build with GNU libc 2.35 or earlier. CI uses Ubuntu 22.04. The build ends with `verify-dependencies.mjs`. It rejects a binary that needs symbols newer than GLIBC 2.35, GLIBCXX 3.4.30, or CXXABI 1.3.13. A newer host such as Ubuntu 24.04 links newer symbols. Build in an Ubuntu 22.04 container there.
 
 On macOS, use Xcode command-line tools and Homebrew's `cmake`, `make`, `gnu-tar`, `coreutils`, and `nasm`. Put the GNU tools' `libexec/gnubin` directories on `PATH`.
 

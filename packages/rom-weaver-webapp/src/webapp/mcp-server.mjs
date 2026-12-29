@@ -151,7 +151,7 @@ const readRpcMessage = async (request) => {
   }
 };
 
-/** The refusal for a body that is not a JSON-RPC request with an id, or null. @param {any} message */
+/** The refusal for a body that is not a JSON-RPC request with an id. Null for a valid one. @param {any} message */
 const rejectRpcMessage = (message) => {
   if (!message || Array.isArray(message) || message.jsonrpc !== "2.0" || typeof message.method !== "string") {
     return rpcError(null, -32600, "Invalid request", 400);

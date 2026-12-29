@@ -1332,7 +1332,7 @@ function WebappRoot({
             routeVeil(null);
             return;
           }
-          // Saves & storage imports the backups once the rest of the drop is routed, so two dialogs never open
+          // Saves & storage imports the backups once the rest of the drop is routed. Two dialogs then never open
           // at once.
           const { backups, files } = splitSaveBackups(dropped);
           try {
