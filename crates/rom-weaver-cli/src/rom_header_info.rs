@@ -1,12 +1,12 @@
 //! Read-only ROM header parsing shared by `probe` and the `header` commands.
 //!
-//! [`parse_rom_header`] turns the bytes a header lives in into a [`RomHeaderInfo`]: the system,
-//! any removable copier or format header, and the internal fields (title, region, cartridge or
-//! mapper type, save type, sizes). It covers the systems whose headers `header_repair_systems`
+//! [`parse_rom_header`] turns the bytes a header lives in into a [`RomHeaderInfo`]. It holds the
+//! system and any removable copier or format header. It also holds the internal fields (title,
+//! region, cartridge or mapper type, save type, sizes). The parser covers the systems whose headers `header_repair_systems`
 //! already recognises and keeps to the same detection rules, so the checksum status
 //! `CliApp::validate_checksum_file` reports for a profile describes the header parsed here.
-//! Detection reads a [`RomHeaderSource`]: the first [`ROM_HEADER_SCAN_BYTES`], the last
-//! [`ROM_TAIL_BYTES`] and, for the GBA, the save-library marker found in the whole file.
+//! Detection reads the first [`ROM_HEADER_SCAN_BYTES`] and last [`ROM_TAIL_BYTES`] of a
+//! [`RomHeaderSource`]. For the GBA, it also takes the save-library marker found in the whole file.
 
 use super::header_repair::SNES_EXTENSIONS;
 use super::header_repair_systems::{

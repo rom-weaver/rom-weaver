@@ -125,8 +125,8 @@ const HeaderActions = ({ entryId, file, headingId, info }: HeaderActionsProps) =
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
-  // Writing the copy takes a moment, so the tap's user activation is gone by then: the first save
-  // is automatic, and the Download button saves it again from a fresh tap (an iOS share sheet needs one).
+  // Writing the copy takes a moment, so the tap's user activation is gone by then. The first save
+  // is automatic. The Download button saves it again from a fresh tap (an iOS share sheet needs one).
   const run = async (action: RomHeaderAction) => {
     const abort = new AbortController();
     abortRef.current = abort;

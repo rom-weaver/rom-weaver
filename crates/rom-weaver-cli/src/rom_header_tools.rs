@@ -184,7 +184,7 @@ impl CliApp {
         report.details = Some(Value::Object(details));
     }
 
-    /// Reads the header of the ROM at `path` and checks its stored checksum, or returns `None`
+    /// Reads the header of the ROM at `path` and checks its stored checksum. Returns `None`
     /// when no supported system's header is there. `path`'s extension guides detection, as it
     /// does for `patch apply`.
     fn inspect_rom_header(

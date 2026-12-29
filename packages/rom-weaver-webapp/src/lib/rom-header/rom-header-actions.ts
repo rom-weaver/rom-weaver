@@ -16,7 +16,7 @@ const suffixed = (fileName: string, suffix: string) => {
   return `${stem} (${suffix})${extension}`;
 };
 
-/** A new name in another extension, or the same extension with a suffix when that would be the input's own name. */
+/** A name with the new extension. An input that already has it gets a suffix instead. */
 const renamed = (fileName: string, extension: string, suffix: string) => {
   const parts = getFileNameParts(fileName, "rom");
   return parts.extension.toLowerCase() === `.${extension}` ? suffixed(fileName, suffix) : `${parts.stem}.${extension}`;

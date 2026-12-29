@@ -384,7 +384,7 @@ export type PatchValidationPlan = { plan: boolean, per_patch: Array<PatchPlanVer
 export type ProbeCommand = { input: string, split_bin?: boolean, trim_members?: boolean, disc_id?: boolean,
 /**
  * Read a cartridge ROM's internal header into `details.rom_info`. The command line always
- * does. Hosts ask for it, because checking the header's checksum reads the whole ROM.
+ * does. It is opt-in elsewhere, because checking the header's checksum reads the whole ROM.
  */
 rom_info?: boolean, parent?: string, select?: Array<string>, filter?: Array<FilterKind>, no_extract?: boolean, no_ignore?: boolean, };
 

@@ -44,8 +44,8 @@ pub(super) fn snes_header_is_plausible(header: &[u8]) -> bool {
     (0x20..=0x3F).contains(&header[0x15]) && (0x07..=0x0D).contains(&header[0x17])
 }
 
-/// Whether an iNES header has text such as "DiskDude!" over all of bytes 7 to 15, which leaves no
-/// upper mapper number. Shorter stamps start later and keep the one in byte 7.
+/// Whether an iNES header has text such as "DiskDude!" over all of bytes 7 to 15. Such a header
+/// has no upper mapper number. Shorter stamps start later and keep the one in byte 7.
 pub(super) fn nes_header_has_text_from_byte_7(header: &[u8]) -> bool {
     header[7..16]
         .iter()
@@ -99,8 +99,8 @@ impl SnesHeaderCandidate {
     }
 }
 
-/// The file offset of an SNES image's internal header: the HiROM place unless the LoROM or ExHiROM
-/// place has better evidence, or `None` when none holds a header. `read` returns the
+/// The file offset of an SNES image's internal header. The HiROM place wins unless the LoROM
+/// or ExHiROM place has better evidence. Returns `None` when no place holds a header. `read` returns the
 /// [`SNES_HEADER_BYTES`] at an offset, or `None` past the end of the file.
 pub(super) fn snes_header_offset(
     copier_offset: usize,
