@@ -74,7 +74,17 @@ Keep one clean original somewhere safe. rom-weaver writes a separate result, but
 2. Drop the ROM and patch into **Inputs**, or choose **Add files**. A folder or [supported archive](../reference/formats.md#container-and-compression-formats) also works; nested archives, CHD, and RVZ are unpacked.
 3. Wait for **Reading** and **Checksumming**. If asked, choose the entry the author named.
 
-For the files and formats of one console, see how to patch a [GameCube or Wii](patch-gamecube-wii-games-browser.md), [PS2](patch-ps2-games-browser.md), or [3DS](patch-3ds-roms-browser.md) game. An encrypted 3DS dump and a decrypted one are different files, so a patch made for one does not work on the other.
+See the patch guide for one console:
+
+- [GameCube or Wii](patch-gamecube-wii-games-browser.md)
+- [PlayStation 2](patch-ps2-games-browser.md)
+- [3DS](patch-3ds-roms-browser.md)
+- [Game Boy Advance](patch-gba-roms-browser.md)
+- [Super Nintendo](patch-snes-roms-browser.md)
+- [Nintendo DS](patch-ds-roms-browser.md)
+- [PlayStation 1](patch-ps1-games-browser.md)
+
+An encrypted 3DS dump and a decrypted one are different files. A patch for one does not work on the other.
 
 Files dropped on Home, Docs, or What's New offer matching workflows.
 

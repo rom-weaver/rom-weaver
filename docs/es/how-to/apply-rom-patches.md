@@ -33,7 +33,7 @@ Tu ROM original no cambia. Un archivo `.bps`, `.ips` o `.ups` es un parche, no u
 
 Un ZIP, 7z o RAR con cualquiera de los dos funciona sin descomprimirlo antes.
 
-Si el juego es de GameCube, Wii, PS2 o 3DS, consulta la guía de tu consola (en inglés): [GameCube y Wii](../../how-to/patch-gamecube-wii-games-browser.md), [PS2](../../how-to/patch-ps2-games-browser.md) o [3DS](../../how-to/patch-3ds-roms-browser.md). Un volcado cifrado de 3DS y uno descifrado son archivos distintos: un parche hecho para uno no sirve para el otro.
+Si el juego es de GameCube, Wii, PS2, 3DS, Game Boy Advance, Super Nintendo, Nintendo DS o PlayStation 1, consulta la guía de tu consola (en inglés): [GameCube y Wii](../../how-to/patch-gamecube-wii-games-browser.md), [PS2](../../how-to/patch-ps2-games-browser.md), [3DS](../../how-to/patch-3ds-roms-browser.md), [Game Boy Advance](../../how-to/patch-gba-roms-browser.md), [Super Nintendo](../../how-to/patch-snes-roms-browser.md), [Nintendo DS](../../how-to/patch-ds-roms-browser.md) o [PlayStation 1](../../how-to/patch-ps1-games-browser.md). Un volcado cifrado de 3DS y uno descifrado son archivos distintos: un parche hecho para uno no sirve para el otro.
 
 Consulta en las notas del autor la región, la revisión y la suma de verificación. Mira también si la ROM debe tener cabecera. Compara la suma de verificación, no el nombre del archivo.
 
