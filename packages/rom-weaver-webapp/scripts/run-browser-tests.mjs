@@ -149,10 +149,16 @@ export const orderSlowestFirst = (files, recorded = durations, sizeOf = fileSize
     .map(({ file }) => file);
 };
 
-// The smallest file runs alone first; the rest start slowest first.
-export const planFileOrder = (files) => {
-  const warmupFile = files.reduce((smallest, file) => (fileSize(file) < fileSize(smallest) ? file : smallest));
-  return { warmupFile, pooledFiles: orderSlowestFirst(files.filter((file) => file !== warmupFile)) };
+// One file runs alone first while the pool waits, so it is the one with the shortest
+// recorded duration. A small file can still be slow. With nothing recorded, the
+// smallest file runs. The rest start slowest first.
+export const planFileOrder = (files, recorded = durations, sizeOf = fileSize) => {
+  const timed = files.filter((file) => recorded[path.basename(file)] !== undefined);
+  const costOf = timed.length ? (file) => recorded[path.basename(file)] : sizeOf;
+  const candidates = timed.length ? timed : files;
+  const warmupFile = candidates.reduce((best, file) => (costOf(file) < costOf(best) ? file : best));
+  const rest = files.filter((file) => file !== warmupFile);
+  return { warmupFile, pooledFiles: orderSlowestFirst(rest, recorded, sizeOf) };
 };
 
 // Splits the pool into the files each Vitest process runs. Storage-free files
@@ -330,9 +336,9 @@ export const main = async () => {
     process.stdout.write(`  ${status}  ${names}  -  ${summarizeOutput(result.output)}\n`);
   };
 
-  // Run the smallest file alone so the optimizer cache is warm before the pool
+  // Run a quick file alone so the optimizer cache is warm before the pool
   // starts concurrent Vitest processes against it. The optimizer scans every
-  // test file whichever one runs, so a small file warms it just as well.
+  // test file whichever one runs, so a quick file warms it just as well.
   const { warmupFile, pooledFiles } = planFileOrder(files);
   const warmup = await runVitest([warmupFile], vitestArgs);
   recordResult([warmupFile], warmup);
