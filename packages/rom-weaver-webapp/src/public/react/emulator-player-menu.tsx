@@ -8,7 +8,14 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
 import { DropdownSelect } from "./components/ds/dropdown-select.tsx";
-import { MENU_TABS, type MenuRow, type MenuTab, searchMenuRows, TAB_MESSAGES } from "./emulator-menu-features.ts";
+import {
+  MENU_TABS,
+  type MenuRow,
+  type MenuScope,
+  type MenuTab,
+  searchMenuRows,
+  TAB_MESSAGES,
+} from "./emulator-menu-features.ts";
 import { MenuRows } from "./emulator-menu-row.tsx";
 import { useUiLocalizer } from "./settings-context.tsx";
 
@@ -27,6 +34,11 @@ type EmulatorPlayerMenuProps = {
   /** A changed setting waits for the core to start again. */
   restartNeeded: boolean;
   onRestartPlayer: () => void;
+  scope?: {
+    systemLabel: string;
+    value: MenuScope;
+    onChange: (value: MenuScope) => void;
+  };
 };
 
 /** Moves the selection the way the settings console's tabs do; undefined for a key that moves nothing. */
@@ -149,6 +161,140 @@ const SearchResults = ({
   });
 };
 
+type MenuScopeProps = NonNullable<EmulatorPlayerMenuProps["scope"]>;
+
+const MenuTop = ({
+  onClose,
+  onTabChange,
+  query,
+  setQuery,
+  stopped,
+  tab,
+  tabs,
+}: {
+  onClose: (focusGame?: boolean) => void;
+  onTabChange: (tab: MenuTab) => void;
+  query: string;
+  setQuery: (query: string) => void;
+  stopped: boolean;
+  tab: MenuTab;
+  tabs: readonly MenuTab[];
+}) => {
+  const localizer = useUiLocalizer();
+  return (
+    <div className="emulator-menu-top">
+      <DropdownSelect
+        aria-label={localizer.message("ui.player.section")}
+        className="select emulator-menu-section"
+        onChange={(event) => onTabChange(event.currentTarget.value as MenuTab)}
+        value={tab}
+      >
+        {tabs.map((name) => (
+          <option key={name} value={name}>
+            {localizer.message(TAB_MESSAGES[name])}
+          </option>
+        ))}
+      </DropdownSelect>
+      <input
+        aria-label={localizer.message("ui.player.search")}
+        className="input"
+        onChange={(event) => setQuery(event.currentTarget.value)}
+        placeholder={localizer.message("ui.player.search")}
+        type="search"
+        value={query}
+      />
+      <button className="btn slim emulator-menu-close" onClick={(event) => onClose(event.detail > 0)} type="button">
+        {localizer.message(stopped ? "ui.common.close" : "ui.player.resume")}
+      </button>
+    </div>
+  );
+};
+
+const MenuScopeSection = ({ scope }: { scope: MenuScopeProps }) => {
+  const localizer = useUiLocalizer();
+  const choices: { label: string; value: MenuScope }[] = [
+    { label: localizer.message("ui.player.scope.global"), value: "global" },
+    { label: localizer.message("ui.player.scope.system", { system: scope.systemLabel }), value: "system" },
+    { label: localizer.message("ui.player.scope.game"), value: "game" },
+  ];
+  return (
+    <div className="emulator-menu-scope" title={localizer.message("ui.player.scope.hint")}>
+      <span className="emulator-menu-scope-label">{localizer.message("ui.player.scope.label")}</span>
+      <fieldset className="seg">
+        <legend className="sr-only">{localizer.message("ui.player.scope.label")}</legend>
+        {choices.map((choice) => (
+          <button
+            aria-pressed={scope.value === choice.value}
+            className="seg-btn"
+            key={choice.value}
+            onClick={() => scope.onChange(choice.value)}
+            type="button"
+          >
+            {choice.label}
+          </button>
+        ))}
+      </fieldset>
+      <p className="emulator-menu-scope-hint">{localizer.message("ui.player.scope.hint")}</p>
+    </div>
+  );
+};
+
+const MenuBody = ({
+  id,
+  onOpenTab,
+  own,
+  query,
+  rows,
+  searching,
+  sections,
+  stopped,
+  tab,
+}: {
+  id: string;
+  onOpenTab: (tab: MenuTab) => void;
+  own: readonly MenuRow[];
+  query: string;
+  rows: readonly MenuRow[];
+  searching: boolean;
+  sections: Partial<Record<MenuTab, ReactNode>>;
+  stopped: boolean;
+  tab: MenuTab;
+}) => {
+  const localizer = useUiLocalizer();
+  const needsGame = !searching && stopped && own.some((row) => row.needsGame);
+  return (
+    <div
+      aria-label={localizer.message(TAB_MESSAGES[tab])}
+      className="emulator-menu-body"
+      id={`${id}-panel`}
+      key={searching ? "search" : tab}
+      role="tabpanel"
+    >
+      {needsGame ? <p>{localizer.message("ui.player.needsGame")}</p> : null}
+      {searching ? (
+        <SearchResults matches={searchMenuRows(rows, query)} onOpenTab={onOpenTab} query={query} stopped={stopped} />
+      ) : (
+        <>
+          {sections[tab]}
+          <MenuRows onOpenTab={onOpenTab} rows={own} stopped={stopped} />
+        </>
+      )}
+    </div>
+  );
+};
+
+const RestartNotice = ({ onRestartPlayer }: { onRestartPlayer: () => void }) => {
+  const localizer = useUiLocalizer();
+  return (
+    <div className="emulator-menu-restart" role="status">
+      <span>{localizer.message("ui.player.restartNeeded")}</span>
+      <button className="btn slim" onClick={onRestartPlayer} type="button">
+        {localizer.message("ui.player.restartToApply")}
+      </button>
+    </div>
+  );
+};
+
 /**
  * The game's menu, docked beside the game inside the player. Sections are a list beside the open one, or a dropdown in
  * a narrow player. A search covers every setting.
@@ -163,6 +309,7 @@ const EmulatorPlayerMenu = ({
   stopped,
   restartNeeded,
   onRestartPlayer,
+  scope,
 }: EmulatorPlayerMenuProps) => {
   const localizer = useUiLocalizer();
   const id = useId();
@@ -188,60 +335,30 @@ const EmulatorPlayerMenu = ({
       ref={menuRef}
       tabIndex={-1}
     >
-      <div className="emulator-menu-top">
-        <DropdownSelect
-          aria-label={localizer.message("ui.player.section")}
-          className="select emulator-menu-section"
-          onChange={(event) => openTab(event.currentTarget.value as MenuTab)}
-          value={tab}
-        >
-          {tabs.map((name) => (
-            <option key={name} value={name}>
-              {localizer.message(TAB_MESSAGES[name])}
-            </option>
-          ))}
-        </DropdownSelect>
-        <input
-          aria-label={localizer.message("ui.player.search")}
-          className="input"
-          onChange={(event) => setQuery(event.currentTarget.value)}
-          placeholder={localizer.message("ui.player.search")}
-          type="search"
-          value={query}
-        />
-        <button className="btn slim emulator-menu-close" onClick={(event) => onClose(event.detail > 0)} type="button">
-          {localizer.message(stopped ? "ui.common.close" : "ui.player.resume")}
-        </button>
-      </div>
+      <MenuTop
+        onClose={onClose}
+        onTabChange={openTab}
+        query={query}
+        setQuery={setQuery}
+        stopped={stopped}
+        tab={tab}
+        tabs={tabs}
+      />
+      {scope ? <MenuScopeSection scope={scope} /> : null}
       <MenuTabs id={id} onTabChange={openTab} selected={searching ? undefined : tab} tabs={tabs} />
       {/* The key starts each section at its top. */}
-      <div
-        aria-label={localizer.message(TAB_MESSAGES[tab])}
-        className="emulator-menu-body"
-        id={`${id}-panel`}
-        key={searching ? "search" : tab}
-        role="tabpanel"
-      >
-        {stopped && own.some((row) => row.needsGame) && !searching ? (
-          <p>{localizer.message("ui.player.needsGame")}</p>
-        ) : null}
-        {searching ? (
-          <SearchResults matches={searchMenuRows(rows, query)} onOpenTab={openTab} query={query} stopped={stopped} />
-        ) : (
-          <>
-            {sections[tab]}
-            <MenuRows onOpenTab={openTab} rows={own} stopped={stopped} />
-          </>
-        )}
-      </div>
-      {restartNeeded ? (
-        <div className="emulator-menu-restart" role="status">
-          <span>{localizer.message("ui.player.restartNeeded")}</span>
-          <button className="btn slim" onClick={onRestartPlayer} type="button">
-            {localizer.message("ui.player.restartToApply")}
-          </button>
-        </div>
-      ) : null}
+      <MenuBody
+        id={id}
+        onOpenTab={openTab}
+        own={own}
+        query={query}
+        rows={rows}
+        searching={searching}
+        sections={sections}
+        stopped={stopped}
+        tab={tab}
+      />
+      {restartNeeded ? <RestartNotice onRestartPlayer={onRestartPlayer} /> : null}
     </section>
   );
 };

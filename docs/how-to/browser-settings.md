@@ -36,6 +36,9 @@ Select the information button beside a setting to read what it does.
 | Compression | **Download format**, **Compression level**, **Threads** |
 | Codecs and RVZ | ZIP, 7z, RVZ, CD, and DVD codecs, and the RVZ block size |
 | Behavior | **What a shared weave includes**, **Download after patching**, **Open the Emulator after patching**, **Verify boot after Apply**, **Store emulator saves on this device**, **Keep tested ROMs on this device**, **Repair the header checksum**, **Name outputs after the identified title**, **Only patch ROMs whose checksum matches** |
+| Emulator | **All games**, **System**, and **Game** scopes; **Video & speed**, **Audio**, **Controls & on-screen pad**, and **Core options** |
+
+**Emulator** in **Settings** saves immediately, like **Theme**, **Accent**, and **Your server**. **All games** holds defaults, **System** overrides one system, and **Game** overrides one ROM by SHA-1. It covers **Video & speed**, **Audio**, **Controls & on-screen pad**, and **Core options**. See [Test ROMs in the browser](test-roms-in-browser.md) for the in-player menu.
 
 The ones most likely to change a result:
 
@@ -54,7 +57,9 @@ Apart from **Enable alpha tools**, no setting hides or unlocks a feature. The Sa
 
 On phones, leave Settings with bottom-right **Close**, a right swipe from the left edge, or the browser's back gesture.
 
-Navigation’s separate **Theme** (light, dark, or system) and **Accent** (highlight color) controls apply immediately, as do the Theme and Accent choices inside the Settings dialog. **Optional ROM databases** download or delete immediately. Toggling **Advanced** persists immediately, while edits to the fields it reveals wait for **Save**. Every other setting waits for **Save**.
+Navigation’s separate **Theme** (light, dark, or system) and **Accent** (highlight color) controls apply immediately, as do the Theme and Accent choices inside the Settings dialog. **Optional ROM databases** download or delete immediately. Toggling **Advanced** persists immediately, while edits to the fields it reveals wait for **Save**.
+
+**Emulator** settings save immediately too. Live changes to shaders, speed, controls, and volume apply to a running game. **Rewind** and **Aspect ratio** apply after restarting the game. Other settings in **Webapp**, **Compression**, **Codecs and RVZ**, and **Behavior** wait for **Save**.
 
 ## Prepare for offline use
 
@@ -72,7 +77,7 @@ Remote weaves need network access unless their files are local. Browser storage 
 
 ## Back up saves and manage storage
 
-Before clearing site data, [export emulator saves](test-roms-in-browser.md#export-and-restore-a-save).
+Before clearing site data, [export emulator saves](test-roms-in-browser.md#export-and-restore-a-save). **Export saves & settings** backs up saves and emulator settings together.
 
 Inspect saves in **Saves & storage** (on a phone, **Menu** → **Storage**); enable **Advanced** to include working files. Clear an **Optional ROM databases** selection in Settings to remove that group's cached data.
 

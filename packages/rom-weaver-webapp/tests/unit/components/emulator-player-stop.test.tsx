@@ -22,6 +22,7 @@ import {
   readEmulatorStopState,
   saveEmulatorStopState,
 } from "../../../src/storage/browser/emulator-saves.ts";
+import { setEmulatorOption } from "../../../src/storage/browser/emulator-settings.ts";
 import { attachPlayer, createMemoryIndexedDb } from "../emulator-player-fixture.ts";
 
 const exportedSave = vi.hoisted(() => vi.fn(async () => undefined));
@@ -111,6 +112,7 @@ afterEach(() => {
   cleanup();
   for (const { id } of getEmulatorSessionState().entries) disposeEntry(id);
   configureEmulatorSaveStorage(true);
+  localStorage.clear();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -220,6 +222,21 @@ describe("Stop", () => {
     expect(document.querySelector("iframe")).toBeNull();
     fireEvent.click(screen.getByRole("button", { hidden: true, name: "Start from the beginning" }));
     expect(await findFrame()).toBeTruthy();
+  });
+
+  it("applies restart-only settings on Start from the beginning after Stop", async () => {
+    openView();
+    const { frame } = await play();
+    expect(frame.srcdoc).not.toContain('"rewindEnabled":"enabled"');
+
+    pressStop();
+    const startOver = await findStartOver();
+    act(() => {
+      setEmulatorOption({ kind: "global" }, { name: "rewindEnabled", value: "enabled" });
+    });
+    fireEvent.click(startOver);
+
+    expect((await findFrame()).srcdoc).toContain('"rewindEnabled":"enabled"');
   });
 
   it("keeps a running player when save storage is turned on in Settings", async () => {

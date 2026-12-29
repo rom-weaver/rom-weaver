@@ -48,23 +48,60 @@ const startControls = ({
     toggleMainLoop: vi.fn(),
     toggleSlowMotion: vi.fn(),
   };
+  const changeSettingOption = vi.fn();
   const emulator = {
+    Module: undefined as
+      | { AL?: { currentCtx?: { sources?: Record<string, { gain?: { gain?: { value: number } } }> } } }
+      | undefined,
     capture: { photo: { format: "png", source: "canvas", upscale: 1 } },
+    cheatChanged: vi.fn(),
+    cheats: [] as Record<string, unknown>[],
+    controls: { 0: { 8: { value: 90, value2: "BUTTON_1" } } } as Record<
+      number,
+      Record<number, { autofire?: boolean; value?: number | string; value2?: string }>
+    >,
+    defaultControllers: {
+      0: {
+        8: { value: 90, value2: "BUTTON_1" },
+        9: { value: 67, value2: "BUTTON_3" },
+      },
+    },
     frontend: {
       canvas,
+      changeSettingOption,
+      checkGamepadInputs: vi.fn(),
+      clearRemapTarget: vi.fn(),
       elements: {
         menu: { classList: { add: vi.fn(), contains: () => false, remove: vi.fn() } },
         parent: { focus: vi.fn() },
       },
+      gamepadLabels: [] as unknown[],
+      gamepadSelection: ["", "", "", ""],
+      isRemapping: () => false,
       menu: { close: vi.fn(), open: vi.fn() },
       settingsMenuOpen: false,
+      updateCheatUI: vi.fn(),
+      updateGamepadLabels: vi.fn(),
     },
     gameManager,
     getSettingValue: (name: string) => settings[name] ?? null,
+    muted: false,
     pause: vi.fn(),
+    saveSettings: vi.fn(),
+    setVolume: vi.fn((value: number) => {
+      emulator.muted = value === 0;
+    }),
+    setupKeys: vi.fn(),
+    started: true,
     takeScreenshot: () => Promise.resolve({ format: "png", screenshot: new Uint8Array([9]) }),
     volume: 0.5,
   };
+  emulator.setupKeys.mockImplementation(() => {
+    for (const player of [0, 1, 2, 3]) {
+      expect(emulator.controls[player]).toBeTypeOf("object");
+      expect(emulator.controls[player]).not.toBeNull();
+    }
+  });
   const parent = { postMessage: (message: Message) => posted.push(message) };
   const window: Record<string, unknown> = {
     addEventListener: (kind: string, listener: typeof receive) => {
@@ -137,7 +174,11 @@ const startControls = ({
     posted,
     send,
   };
-  return { ...player, packStopState, stopState };
+  const settingsChanges = () =>
+    posted
+      .filter((message) => message.kind === "settings-changed")
+      .map((message) => message.change as Record<string, unknown>);
+  return { ...player, packStopState, changeSettingOption, settingsChanges, stopState, window };
 };
 
 afterEach(() => vi.useRealTimers());
@@ -358,5 +399,164 @@ describe("player controls frame script", () => {
     expect(createEmulatorDocument("/data/", "blob:game", "game.nes", "nes")).not.toContain(
       JSON.stringify(VB_RIGHT_DPAD_REMAP),
     );
+  });
+  it("posts option changes after start, ignoring defaults and repeated values", async () => {
+    const player = startControls();
+    player.emulator.frontend.changeSettingOption("fps", "show", true);
+    player.emulator.frontend.changeSettingOption("fps", "hide");
+    player.emulator.frontend.changeSettingOption("fps", "hide");
+    player.emulator.frontend.changeSettingOption("shader", "crt-beam");
+    expect(player.settingsChanges()).toEqual([
+      { kind: "option", name: "fps", value: "hide" },
+      { kind: "option", name: "shader", value: "crt-beam" },
+    ]);
+  });
+
+  it("posts audio changes after setVolume and keeps the unmuted volume", async () => {
+    const player = startControls();
+    await player.command("volume", 0);
+    await player.command("volume", 0.4);
+    await player.command("mute", true);
+    expect(player.settingsChanges()).toEqual([
+      { kind: "audio", muted: true, volume: 0 },
+      { kind: "audio", muted: false, volume: 0.4 },
+      { kind: "audio", muted: true, volume: 0.4 },
+    ]);
+  });
+
+  it("posts normalized control changes, and resets from the built-in defaults", async () => {
+    const player = startControls();
+    await player.command("bind-clear", { id: 8, player: 0 });
+    await player.command("autofire", { id: 8, player: 0, value: true });
+    expect(player.settingsChanges()).toEqual([
+      {
+        controls: { 0: { 8: { keyCode: 0 } } },
+        kind: "controls",
+        previousControls: { 0: { 8: { gamepad: "BUTTON_1", keyCode: 90 } } },
+      },
+      {
+        controls: { 0: { 8: { autofire: true, keyCode: 0 } } },
+        kind: "controls",
+        previousControls: { 0: { 8: { keyCode: 0 } } },
+      },
+    ]);
+    Object.assign(player.emulator, {
+      __romWeaverBuiltinControls: {
+        0: { 8: { value: 65, value2: "BUTTON_2" } },
+      },
+    });
+    await player.command("bind-reset");
+    expect(player.emulator.controls[0]?.[8]).toEqual({ value: 65, value2: "BUTTON_2" });
+    expect(player.settingsChanges().at(-1)).toEqual({
+      controls: { 0: { 8: { gamepad: "BUTTON_2", keyCode: 65 } } },
+      kind: "controls",
+      reset: true,
+    });
+  });
+
+  it("applies bind-reset-to without echoing and syncs live settings silently", async () => {
+    const player = startControls();
+    const before = player.settingsChanges().length;
+    await player.command("bind-reset-to", { 0: { 8: { gamepad: "BUTTON_2", keyCode: 65 } } });
+    expect(player.emulator.controls[0]?.[8]).toEqual({ value: 65, value2: "BUTTON_2" });
+    await player.command("sync-settings", {
+      controls: { 0: { 8: { gamepad: "BUTTON_1", keyCode: 66 } } },
+      muted: false,
+      options: { fps: "hide", shader: "crt-beam" },
+      volume: 0.2,
+    });
+    expect(player.changeSettingOption).toHaveBeenCalledWith("fps", "hide", true);
+    expect(player.changeSettingOption).toHaveBeenCalledWith("shader", "crt-beam", true);
+    expect(player.emulator.volume).toBe(0.2);
+    expect(player.emulator.muted).toBe(false);
+    expect(player.emulator.controls[0]?.[8]).toEqual({ value: 66, value2: "BUTTON_1" });
+    expect(player.settingsChanges()).toHaveLength(before);
+  });
+
+  it("merges sparse controls onto four-player defaults for reset, reset-to and sync", async () => {
+    const player = startControls();
+    (player.window as Record<string, unknown>).__romWeaverInheritedControls = {
+      0: { 8: { value: 90, value2: "BUTTON_1" } },
+    };
+    await player.command("bind-reset");
+    expect(player.emulator.setupKeys).toHaveBeenCalled();
+    expect(player.emulator.controls[0]?.[8]).toEqual({ value: 90, value2: "BUTTON_1" });
+    expect(player.emulator.controls[0]?.[9]).toEqual({ value: 67, value2: "BUTTON_3" });
+    expect(player.emulator.controls[1]).toEqual({});
+    expect(player.emulator.controls[2]).toEqual({});
+    expect(player.emulator.controls[3]).toEqual({});
+    expect(player.settingsChanges().at(-1)).toMatchObject({ kind: "controls", reset: true });
+
+    await player.command("bind-reset-to", { 0: { 8: { keyCode: 81 } } });
+    expect(player.emulator.controls[0]?.[8]).toEqual({ value: 81, value2: "" });
+    expect(player.emulator.controls[0]?.[9]).toEqual({ value: 67, value2: "BUTTON_3" });
+    expect(player.emulator.controls[1]).toEqual({});
+    expect(player.emulator.controls[2]).toEqual({});
+    expect(player.emulator.controls[3]).toEqual({});
+
+    await player.command("sync-settings", { controls: { 0: { 8: { keyCode: 82 } } } });
+    expect(player.emulator.controls[0]?.[8]).toEqual({ value: 82, value2: "" });
+    expect(player.emulator.controls[0]?.[9]).toEqual({ value: 67, value2: "BUTTON_3" });
+    expect(player.emulator.controls[1]).toEqual({});
+    expect(player.emulator.controls[2]).toEqual({});
+    expect(player.emulator.controls[3]).toEqual({});
+
+    await player.command("bind-clear-all");
+    expect(player.emulator.controls[0]?.[8]).toEqual({ value: 0, value2: "" });
+    for (const index of [0, 1, 2, 3]) expect(player.emulator.controls[index]).toBeTypeOf("object");
+  });
+
+  it("clears a player override that the launch-time built-in snapshot does not hold", async () => {
+    const player = startControls();
+    Object.assign(player.emulator, {
+      __romWeaverBuiltinControls: {
+        0: { 8: { value: 90, value2: "BUTTON_1" } },
+        1: {},
+        2: {},
+        3: {},
+      },
+      defaultControllers: {
+        1: { 8: { value: 88, value2: "BUTTON_2" } },
+      },
+    });
+    await player.command("bind-reset-to", { 0: { 8: { keyCode: 81 } } });
+    expect(player.emulator.controls[1]?.[8]).toBeUndefined();
+    for (const index of [0, 1, 2, 3]) expect(player.emulator.controls[index]).toBeTypeOf("object");
+  });
+
+  it("re-posts options changed back after they were synced", async () => {
+    const player = startControls();
+    player.emulator.frontend.changeSettingOption("shader", "crt-beam");
+    await player.command("sync-settings", { options: { shader: "sabr" } });
+    player.emulator.frontend.changeSettingOption("shader", "crt-beam");
+    expect(player.settingsChanges()).toEqual([
+      { kind: "option", name: "shader", value: "crt-beam" },
+      { kind: "option", name: "shader", value: "crt-beam" },
+    ]);
+  });
+
+  it("re-posts audio changed back after it was synced", async () => {
+    const player = startControls();
+    await player.command("volume", 0.4);
+    await player.command("sync-settings", { muted: false, volume: 0.8 });
+    await player.command("volume", 0.4);
+    expect(player.settingsChanges()).toEqual([
+      { kind: "audio", muted: false, volume: 0.4 },
+      { kind: "audio", muted: false, volume: 0.4 },
+    ]);
+  });
+
+  it("posts user cheats after add, toggle and remove, excluding permanent cheats", async () => {
+    const player = startControls();
+    player.emulator.cheats = [{ checked: false, code: "AAAA", desc: "Built in", is_permanent: true }];
+    await player.command("cheat-add", { code: "BBBB", name: "Lives" });
+    await player.command("cheat-toggle", { index: 1, value: false });
+    await player.command("cheat-remove", 1);
+    expect(player.settingsChanges()).toEqual([
+      { cheats: [{ checked: true, code: "BBBB", desc: "Lives" }], kind: "cheats" },
+      { cheats: [{ checked: false, code: "BBBB", desc: "Lives" }], kind: "cheats" },
+      { cheats: [], kind: "cheats" },
+    ]);
+    expect(player.emulator.cheats).toEqual([{ checked: false, code: "AAAA", desc: "Built in", is_permanent: true }]);
   });
 });

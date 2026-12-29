@@ -1,3 +1,4 @@
+import { isRecord } from "./emulator-settings-schema.ts";
 import {
   EMULATOR_SAVES_CHANGED_EVENT,
   EMULATOR_STATE_SLOTS,
@@ -1415,21 +1416,22 @@ const parseSerializedSlots = (value: unknown): EmulatorStateSlotData[] | undefin
   });
 };
 
-const parseSerializedEmulatorSave = (serialized: string): EmulatorSaveRecord => {
-  let value: Partial<SerializedEmulatorSave>;
+const parseEmulatorSaveJson = (serialized: string): unknown => {
   try {
-    value = JSON.parse(serialized) as Partial<SerializedEmulatorSave>;
+    return JSON.parse(serialized);
   } catch (error) {
     throw new Error("The selected file is not valid JSON.", { cause: error });
   }
-  if (
-    value.format !== SAVE_FORMAT ||
-    typeof value.version !== "number" ||
-    !SUPPORTED_SAVE_FORMAT_VERSIONS.includes(value.version) ||
-    typeof value.gameId !== "string" ||
-    !value.gameId ||
-    typeof value.gameName !== "string"
-  ) {
+};
+
+const isSaveHeader = (value: unknown): value is Record<string, unknown> =>
+  isRecord(value) &&
+  value.format === SAVE_FORMAT &&
+  typeof value.version === "number" &&
+  SUPPORTED_SAVE_FORMAT_VERSIONS.includes(value.version);
+
+const parseEmulatorSaveExport = (value: unknown): EmulatorSaveRecord => {
+  if (!isSaveHeader(value) || typeof value.gameId !== "string" || !value.gameId || typeof value.gameName !== "string") {
     throw new Error("The selected file is not a rom-weaver EmulatorJS save.");
   }
   const state = value.state === undefined ? undefined : base64ToBytes(value.state, "save-state");
@@ -1468,9 +1470,12 @@ const createEmulatorSaveExport = (
   };
 };
 
-const parseEmulatorSaveFile = async (file: Blob): Promise<EmulatorSaveRecord> => {
+const parseSerializedEmulatorSave = (serialized: string): EmulatorSaveRecord =>
+  parseEmulatorSaveExport(parseEmulatorSaveJson(serialized));
+
+const readEmulatorSaveJson = async (file: Blob): Promise<unknown> => {
   if (file.size > MAX_IMPORT_BYTES) throw new Error("The EmulatorJS save file is too large.");
-  return parseSerializedEmulatorSave(await file.text());
+  return parseEmulatorSaveJson(await file.text());
 };
 
 const occupiedSlotsOf = (record: EmulatorSaveRecord | undefined): number[] => {
@@ -1593,12 +1598,14 @@ const writeSlottedSave = async (record: EmulatorSaveRecord, slotData: EmulatorSt
   notifySlottedSave({ gameId, next, removedSlots, slotData });
 };
 
-const importEmulatorSave = async (file: Blob): Promise<EmulatorSaveRecord> => {
-  const record = await parseEmulatorSaveFile(file);
+const storeImportedEmulatorSave = async (record: EmulatorSaveRecord): Promise<EmulatorSaveRecord> => {
   if (record.gameId === PS2_MEMORY_CARD_ID && record.sram) assertPs2MemoryCard(record.sram);
   await writeEmulatorSave(record);
   return record;
 };
+
+const importEmulatorSave = async (file: Blob): Promise<EmulatorSaveRecord> =>
+  storeImportedEmulatorSave(parseEmulatorSaveExport(await readEmulatorSaveJson(file)));
 
 const normalizeSha1 = (value: unknown): string => {
   if (typeof value !== "string") throw new Error("The emulator save import requires a SHA-1 checksum.");
@@ -2506,7 +2513,9 @@ export {
   listEmulatorSaveSha1s,
   listEmulatorSaves,
   loadDroppedSram,
-  parseEmulatorSaveFile,
+  parseEmulatorSaveExport,
+  readEmulatorSaveJson,
+  storeImportedEmulatorSave,
   parseSerializedEmulatorSave,
   readImportBytes,
   readEmulatorSave,

@@ -46,6 +46,7 @@
   display: grid;
   grid-template:
     "top top" auto
+    "scope scope" auto
     "tabs body" minmax(0, 1fr)
     "restart restart" auto
     / minmax(0, 9.5rem) minmax(0, 1fr);
@@ -58,6 +59,31 @@
   pointer-events: auto;
   background: var(--plate);
   border-inline-start: 1px solid var(--seam);
+}
+.rw-app .emulator-menu-scope {
+  display: grid;
+  grid-area: scope;
+  gap: var(--sp-2xs);
+  padding: var(--sp-xs) var(--sp-s);
+  border-block-end: 1px solid var(--seam);
+}
+.rw-app .emulator-menu-scope-label {
+  font-size: 0.78rem;
+  color: var(--ink-3);
+}
+.rw-app .emulator-menu .emulator-menu-scope .seg {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.rw-app .emulator-menu .emulator-menu-scope .seg .seg-btn {
+  min-inline-size: 0;
+  padding-inline: 2px;
+  white-space: normal;
+}
+.rw-app .emulator-menu-scope-hint {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.35;
+  color: var(--ink-3);
 }
 .rw-app .emulator-menu-top {
   display: flex;
@@ -408,6 +434,7 @@ button.emulator-tile-name {
   .rw-app .emulator-menu {
     grid-template:
       "top" auto
+      "scope" auto
       "body" minmax(0, 1fr)
       "restart" auto
       / minmax(0, 1fr);

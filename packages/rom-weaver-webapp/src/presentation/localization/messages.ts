@@ -4920,6 +4920,98 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message:
       "Compare it with a known checksum before you patch it again. PPF Undo cannot undo other patch formats or rebuild bytes the patch did not save.",
   }),
+  "ui.player.setting.aspectRatio": msg({ id: "ui.player.setting.aspectRatio", message: "Aspect ratio" }),
+  "ui.player.aspect.auto": msg({ id: "ui.player.aspect.auto", message: "Automatic (core default)" }),
+  "ui.player.aspect.4x3": msg({ id: "ui.player.aspect.4x3", message: "4:3" }),
+  "ui.player.aspect.16x9": msg({ id: "ui.player.aspect.16x9", message: "16:9" }),
+  "ui.player.aspect.1x1": msg({ id: "ui.player.aspect.1x1", message: "1:1 (square pixels)" }),
+  "ui.player.aspect.stretch": msg({ id: "ui.player.aspect.stretch", message: "Stretch to fill" }),
+  "ui.player.scope.label": msg({ id: "ui.player.scope.label", message: "Save changes for" }),
+  "ui.player.scope.global": msg({ id: "ui.player.scope.global", message: "All games" }),
+  "ui.player.scope.system": msg({ id: "ui.player.scope.system", message: "{system}" }),
+  "ui.player.scope.game": msg({ id: "ui.player.scope.game", message: "This game" }),
+  "ui.player.scope.hint": msg({
+    id: "ui.player.scope.hint",
+    message: "Volume saves for all games. Core options and cheats save for this game.",
+  }),
+  "ui.settings.section.emulator": msg({ id: "ui.settings.section.emulator", message: "Emulator" }),
+  "ui.settings.emulator.description": msg({
+    id: "ui.settings.emulator.description",
+    message: "Preferences apply to the browser Emulator and save immediately.",
+  }),
+  "ui.settings.emulator.scope": msg({ id: "ui.settings.emulator.scope", message: "Scope" }),
+  "ui.settings.emulator.scopeGlobal": msg({ id: "ui.settings.emulator.scopeGlobal", message: "All games" }),
+  "ui.settings.emulator.scopeSystem": msg({ id: "ui.settings.emulator.scopeSystem", message: "System" }),
+  "ui.settings.emulator.scopeGame": msg({ id: "ui.settings.emulator.scopeGame", message: "Game" }),
+  "ui.settings.emulator.selectSystem": msg({ id: "ui.settings.emulator.selectSystem", message: "System" }),
+  "ui.settings.emulator.selectGame": msg({ id: "ui.settings.emulator.selectGame", message: "Game" }),
+  "ui.settings.emulator.noGames": msg({
+    id: "ui.settings.emulator.noGames",
+    message: "Play a game and save a per-game setting to manage it here.",
+  }),
+  "ui.settings.emulator.inherit": msg({ id: "ui.settings.emulator.inherit", message: "Inherited ({value})" }),
+  "ui.settings.emulator.groupVideoSpeed": msg({ id: "ui.settings.emulator.groupVideoSpeed", message: "Video & speed" }),
+  "ui.settings.emulator.groupAudio": msg({ id: "ui.settings.emulator.groupAudio", message: "Audio" }),
+  "ui.settings.emulator.groupControls": msg({
+    id: "ui.settings.emulator.groupControls",
+    message: "Controls & on-screen pad",
+  }),
+  "ui.settings.emulator.groupCoreOptions": msg({
+    id: "ui.settings.emulator.groupCoreOptions",
+    message: "Core options",
+  }),
+  "ui.settings.emulator.audioGlobalNote": msg({
+    id: "ui.settings.emulator.audioGlobalNote",
+    message: "Volume and mute apply to all games.",
+  }),
+  "ui.settings.emulator.noCoreOptions": msg({
+    id: "ui.settings.emulator.noCoreOptions",
+    message: "Play a game for this system once to discover its core options here.",
+  }),
+  "ui.settings.emulator.savedCoreOptions": msg({
+    id: "ui.settings.emulator.savedCoreOptions",
+    message: "Saved core options",
+  }),
+  "ui.settings.emulator.removeOption": msg({ id: "ui.settings.emulator.removeOption", message: "Clear override" }),
+  "ui.settings.emulator.resetScope": msg({ id: "ui.settings.emulator.resetScope", message: "Reset {scope}" }),
+  "ui.settings.emulator.resetConfirmTitle": msg({
+    id: "ui.settings.emulator.resetConfirmTitle",
+    message: "Reset emulator settings?",
+  }),
+  "ui.settings.emulator.resetConfirmBody": msg({
+    id: "ui.settings.emulator.resetConfirmBody",
+    message: "This clears your emulator preferences for {scope} and restores defaults.",
+  }),
+  "ui.settings.emulator.resetConfirm": msg({ id: "ui.settings.emulator.resetConfirm", message: "Reset" }),
+  "ui.settings.emulator.cheatsCount": msg({
+    id: "ui.settings.emulator.cheatsCount",
+    message: "{count, plural, one {# saved cheat} other {# saved cheats}}",
+  }),
+  "ui.settings.emulator.controlsTitle": msg({
+    id: "ui.settings.emulator.controlsTitle",
+    message: "Keyboard & gamepad bindings",
+  }),
+  "ui.settings.emulator.padTitle": msg({ id: "ui.settings.emulator.padTitle", message: "On-screen pad" }),
+  "ui.settings.emulator.pressKey": msg({ id: "ui.settings.emulator.pressKey", message: "Press a key..." }),
+  "ui.saves.emulator.exportSettings": msg({ id: "ui.saves.emulator.exportSettings", message: "Export settings" }),
+  "ui.saves.emulator.kindSettings": msg({ id: "ui.saves.emulator.kindSettings", message: "Emulator settings" }),
+  "ui.saves.emulator.importedSettings": msg({
+    id: "ui.saves.emulator.importedSettings",
+    message: "Emulator settings imported.",
+  }),
+  "ui.saves.emulator.importedSavesAndSettings": msg({
+    id: "ui.saves.emulator.importedSavesAndSettings",
+    message:
+      "{count, plural, one {# save and emulator settings imported.} other {# saves and emulator settings imported.}}",
+  }),
+  "ui.saves.emulator.importIncludesSettings": msg({
+    id: "ui.saves.emulator.importIncludesSettings",
+    message: "Includes emulator settings. Existing per-system and per-game overrides for other games are kept.",
+  }),
+  "ui.saves.emulator.exportAllWithSettings": msg({
+    id: "ui.saves.emulator.exportAllWithSettings",
+    message: "Export saves & settings",
+  }),
 };
 
 export { MESSAGES };
