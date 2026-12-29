@@ -15,7 +15,7 @@ test("injectPrecacheManifest: an asset over the size limit fails instead of drop
   );
   writeFileSync(path.join(distDir, "index.html"), "<!doctype html>");
   writeFileSync(path.join(distDir, "assets", "index.js"), "");
-  writeFileSync(path.join(distDir, "assets", "module.wasm"), Buffer.alloc(17 * 1024 * 1024));
+  writeFileSync(path.join(distDir, "assets", "module.wasm"), Buffer.alloc(17 * 1024 * 1024 + 1));
   const swSrc = path.join(distDir, "sw-template.js");
   writeFileSync(swSrc, "self.__WB_MANIFEST;\n");
 
