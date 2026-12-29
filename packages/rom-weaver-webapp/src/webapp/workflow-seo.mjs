@@ -397,13 +397,12 @@ const LEGACY_WORKFLOW_ROUTES = {
   tools: "ppf-undo",
 };
 
-/** Every slug served below a localized tool prefix: workflows, entries, and legacy aliases. */
+/** Every slug the localized build serves below a locale prefix: workflow and entry pages. */
 const LOCALIZED_TOOL_SLUGS = new Set([
   ...Object.values(WORKFLOW_SEO_ROUTES)
     .map((route) => route.slug)
     .filter(Boolean),
   ...Object.keys(WORKFLOW_ENTRY_ROUTES),
-  ...Object.keys(LEGACY_WORKFLOW_ROUTES),
 ]);
 
 /**

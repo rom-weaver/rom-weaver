@@ -114,9 +114,11 @@ describe("matchAppRoute", () => {
   });
 
   test("does not localize links on an unknown path under a locale prefix", () => {
-    window.history.replaceState({}, "", "/es/missing");
-    expect(readActiveToolLocale()).toBe("en");
-    expect(appPathHref("create-rom-patch", "/")).toBe("/create-rom-patch");
+    for (const path of ["/es/missing", "/es/apply-patch", "/es/apply-patches"]) {
+      window.history.replaceState({}, "", path);
+      expect(readActiveToolLocale()).toBe("en");
+      expect(appPathHref("create-rom-patch", "/")).toBe("/create-rom-patch");
+    }
 
     window.history.replaceState({}, "", "/es/apply-rom-patches");
     expect(readActiveToolLocale()).toBe("es");

@@ -364,6 +364,18 @@ describe("boot", () => {
     expect(latest().state.currentView).toBe("weave");
   });
 
+  it("leaves a served not-found URL alone when the UI language changes", async () => {
+    await loadWebapp({ notFound: true, url: "/playlist?x=1" });
+
+    latest().actions.onLanguageChange("de");
+    await flush();
+
+    expect(window.location.pathname).toBe("/playlist");
+    expect(window.location.search).toBe("?x=1");
+    expect(latest().state.settings.language).toBe("de");
+    expect(latest().notFound).toBe(true);
+  });
+
   it("adopts the URL language on popstate without overwriting the saved preference", async () => {
     const stored = serializeSettingsForStorage({ ...getDefaultSettings(), language: "de" });
     if (!stored) throw new Error("the saved language must produce settings to persist");

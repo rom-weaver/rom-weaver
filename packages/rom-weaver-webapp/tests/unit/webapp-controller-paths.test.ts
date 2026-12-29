@@ -504,4 +504,30 @@ describe("localized tool routes", () => {
     expect(appPathHref("create-rom-patch", "/")).toBe("/create-rom-patch");
     expect(appHomeHref("/")).toBe("/");
   });
+  it("syncs the route when persisted settings change the language externally", () => {
+    const storage = createStorage();
+    window.history.replaceState({}, "", "/apply-rom-patches");
+    const controller = createController({ storage });
+    persistExternalSettings(storage, { language: "de" });
+
+    controller.reloadPersistedSettings();
+
+    expect(controller.getState().settings.language).toBe("de");
+    expect(window.location.pathname).toBe("/de/apply-rom-patches");
+  });
+
+  it.each(["/playlist", "/es/apply-patches"])(
+    "leaves a served not-found document URL alone when the UI language changes at %s",
+    (path) => {
+      document.documentElement.dataset.page = "not-found";
+      window.history.replaceState({}, "", path);
+      const controller = createController({ initialHistoryMode: "none" });
+
+      controller.setLanguage("de");
+
+      expect(controller.getState().settings.language).toBe("de");
+      expect(window.location.pathname).toBe(path);
+      delete document.documentElement.dataset.page;
+    },
+  );
 });

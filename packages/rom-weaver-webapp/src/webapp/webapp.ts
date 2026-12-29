@@ -281,7 +281,6 @@ const legacyWeaveTargetView = (url: URL, currentView: WebappView | null): Webapp
 const replaceLegacyWeaveRoute = (): boolean => {
   if (isNotFoundPage) return false;
   let currentUrl = new URL(window.location.href);
-  const locale = readWorkflowLocaleFromPathname(currentUrl.pathname, APP_BASE_PATH) ?? "en";
   const renamedPath = legacyWorkflowPath(currentUrl.pathname);
   const routeWasRenamed = renamedPath !== currentUrl.pathname;
   if (routeWasRenamed) {
@@ -289,6 +288,7 @@ const replaceLegacyWeaveRoute = (): boolean => {
     window.history.replaceState(window.history.state, "", currentUrl);
     currentUrl = new URL(window.location.href);
   }
+  const locale = readWorkflowLocaleFromPathname(currentUrl.pathname, APP_BASE_PATH) ?? "en";
   const currentView = matchAppRoute(currentUrl.pathname);
   const targetView = legacyWeaveTargetView(currentUrl, currentView);
   if (!targetView || currentView === targetView) return routeWasRenamed;
@@ -737,6 +737,7 @@ const renderWebappRoot = (): undefined => {
       onSelectView: (view, options) => {
         // A routed drop can recover the missing-page document without losing its files.
         isNotFoundPage = false;
+        if (document.documentElement.dataset.page === "not-found") document.documentElement.dataset.page = "app";
         webappController.selectView(view, options);
       },
       onStartGuide: (guide) => {

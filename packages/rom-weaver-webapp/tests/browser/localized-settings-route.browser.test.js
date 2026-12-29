@@ -28,11 +28,11 @@ test("saving a Settings language change on a localized route keeps the new local
     await expect.poll(() => document.querySelector(".topbar-tools .settings-tool")).toBeTruthy();
     await page.elementLocator(document.querySelector(".topbar-tools .settings-tool")).click();
     await expect.poll(() => document.querySelector(".log-dlg .settings-body")).toBeTruthy();
+    await expect.poll(() => document.querySelector("#settings-language")?.value).toBe("es");
     const language = document.querySelector("#settings-language");
-    await expect.poll(() => language?.value).toBe("es");
     language.value = "pt-br";
     language.dispatchEvent(new Event("change", { bubbles: true }));
-    await expect.poll(() => language.value).toBe("pt-br");
+    await expect.poll(() => document.querySelector("#settings-language")?.value).toBe("pt-br");
 
     await page.elementLocator(document.querySelector(".settings-save")).click();
     await expect.poll(() => location.pathname).toBe("/pt-br/apply-rom-patches");

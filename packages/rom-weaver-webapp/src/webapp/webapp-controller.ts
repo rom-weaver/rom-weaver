@@ -111,6 +111,7 @@ const writeLanguageRouteToPath = (
 ): void => {
   if (typeof window === "undefined" || view === "docs" || view === "whats-new") return;
   if (matchAppRoute(window.location.pathname) === null) return;
+  if (document.documentElement.dataset.page === "not-found") return;
   const slug =
     entry !== null && WORKFLOW_ENTRY_ROUTES[entry].view === view
       ? WORKFLOW_ENTRY_ROUTES[entry].slug
@@ -430,6 +431,7 @@ const createWebappRootController = (options: ControllerOptions) => {
       const nextValidation = buildDraftValidation(nextDraftSettings, nextSettings);
       applyCommittedSettings(nextSettings, {
         draftSettings: nextDraftSettings,
+        syncLanguageRoute: true,
         validation: nextValidation,
       });
       return store.getState().settings;
