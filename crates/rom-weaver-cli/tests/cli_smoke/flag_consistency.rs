@@ -403,6 +403,38 @@ fn a_dry_run_refuses_the_flags_a_run_without_a_weave_refuses() {
 }
 
 #[test]
+fn a_dry_run_refuses_a_patch_selection_that_explicit_patches_replace() {
+    let files = Files::new();
+    files.write("game.nes", b"rom");
+    files.write("change.ips", b"PATCHEOF");
+    files.write(
+        "w.json",
+        br#"{"version":1,"patches":[{"path":"change.ips"}]}"#,
+    );
+    let apply = [
+        "patch",
+        "apply",
+        "game.nes",
+        "--weave",
+        "w.json",
+        "--patch",
+        "change.ips",
+        "-o",
+        "out.nes",
+    ];
+    for flag in ["--with", "--without"] {
+        for extra in [&[][..], &["--dry-run"]] {
+            files.fails(
+                &[&apply[..], &[flag, "x"], extra].concat(),
+                2,
+                "selects patches from the weave",
+            );
+        }
+    }
+    files.run(&[&apply[..], &["--dry-run"]].concat(), 0);
+}
+
+#[test]
 fn a_dry_run_reads_a_weave_given_as_the_input_beside_a_code() {
     let files = Files::new();
     let mut rom = b"NES\x1a\x02".to_vec();

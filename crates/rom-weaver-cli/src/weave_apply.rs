@@ -232,16 +232,7 @@ impl CliApp {
                 context,
             )?;
         } else {
-            if !args.with_patches.is_empty() || !args.without_patches.is_empty() {
-                let flag = if args.with_patches.is_empty() {
-                    "--without"
-                } else {
-                    "--with"
-                };
-                return Err(RomWeaverError::usage(format!(
-                    "{flag} selects patches from the weave, but explicit --patch flags replace the weave's patch list; drop one of them"
-                )));
-            }
+            ensure_weave_patches_not_replaced(args)?;
             trace!(
                 explicit_patches = args.patches.len(),
                 "explicit --patch flags replace the weave patch list"
@@ -1154,6 +1145,21 @@ fn weave_entry_prompt_label(entry: &WeavePatchEntry) -> String {
 }
 
 /// Refuse a weave-only flag on a command that is not driven by a weave.
+pub(super) fn ensure_weave_patches_not_replaced(args: &PatchApplyCommand) -> Result<()> {
+    if args.patches.is_empty() || (args.with_patches.is_empty() && args.without_patches.is_empty())
+    {
+        return Ok(());
+    }
+    let flag = if args.with_patches.is_empty() {
+        "--without"
+    } else {
+        "--with"
+    };
+    Err(RomWeaverError::usage(format!(
+        "{flag} selects patches from the weave, but explicit --patch flags replace the weave's patch list; drop one of them"
+    )))
+}
+
 pub(super) fn ensure_no_weave_only_flag(args: &PatchApplyCommand) -> Result<()> {
     let flag = if !args.with_patches.is_empty() {
         "--with"

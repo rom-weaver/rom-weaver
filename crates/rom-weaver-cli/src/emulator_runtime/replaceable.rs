@@ -86,19 +86,27 @@ pub(super) const CORE_LICENSES: &[(&str, &[&str])] = &[
     ("azahar", &["LICENSE.txt"]),
 ];
 
-/// Refuse to replace a directory that holds a file which is not part of its own runtime. Without
-/// a readable manifest no file can be shown to be part of one.
+/// Refuse to replace a directory that [`replacement_refusal`] gives a reason to keep.
 pub(super) fn ensure_replaceable(directory: &Path) -> Result<()> {
+    match replacement_refusal(directory)? {
+        Some(refusal) => Err(invalid(refusal)),
+        None => Ok(()),
+    }
+}
+
+/// Why `directory` is not replaced: it holds a file which is not part of its own runtime. Without
+/// a readable manifest no file can be shown to be part of one.
+pub(super) fn replacement_refusal(directory: &Path) -> Result<Option<String>> {
     let manifest = read_manifest(directory)
         .ok()
         .filter(|manifest| matches!(manifest.schema_version, 1 | 2));
     let owned = manifest.as_ref().map(runtime_files).unwrap_or_default();
-    let Some(foreign) = first_foreign_file(directory, &owned)? else {
-        return Ok(());
+    let Some(foreign) = first_foreign_file(directory, &owned, manifest.is_some())? else {
+        return Ok(None);
     };
     let directory = directory.display();
     let foreign = foreign.display();
-    Err(invalid(if manifest.is_some() {
+    Ok(Some(if manifest.is_some() {
         format!(
             "{directory} holds `{foreign}`, which is not part of its emulator runtime, so it is not replaced; move the file or choose another --runtime-dir"
         )
@@ -107,6 +115,16 @@ pub(super) fn ensure_replaceable(directory: &Path) -> Result<()> {
             "{directory} holds `{foreign}` and has no emulator runtime manifest that can be read, so it is not replaced; delete or move the directory, or choose another --runtime-dir"
         )
     }))
+}
+
+/// Whether `path` is `bin/config/<core>/<core>.opt`. On Windows, `test` in releases up to v0.30.0
+/// let RetroArch save each core's options there, beside its executable, so these files in a
+/// runtime are RetroArch's own and do not stop a reinstall.
+fn is_retroarch_core_options(path: &Path) -> bool {
+    let core_directory = path.parent();
+    core_directory.and_then(Path::parent) == Some(Path::new("bin/config"))
+        && path.extension().is_some_and(|extension| extension == "opt")
+        && path.file_stem() == core_directory.and_then(Path::file_name)
 }
 
 /// The paths, relative to the runtime directory, of the files a pack with this manifest holds.
@@ -132,9 +150,13 @@ fn runtime_files(manifest: &Manifest) -> HashSet<PathBuf> {
     files
 }
 
-/// The first file or symlink under `directory`, in name order, that is not in `owned`. Symlinks
-/// are not followed.
-fn first_foreign_file(directory: &Path, owned: &HashSet<PathBuf>) -> Result<Option<PathBuf>> {
+/// The first file or symlink under `directory`, in name order, that is not in `owned`. A runtime
+/// also keeps its RetroArch core options files. Symlinks are not followed.
+fn first_foreign_file(
+    directory: &Path,
+    owned: &HashSet<PathBuf>,
+    is_runtime: bool,
+) -> Result<Option<PathBuf>> {
     let mut pending = vec![PathBuf::new()];
     while let Some(relative) = pending.pop() {
         let path = directory.join(&relative);
@@ -144,9 +166,14 @@ fn first_foreign_file(directory: &Path, owned: &HashSet<PathBuf>) -> Result<Opti
         entries.sort_by_key(fs::DirEntry::file_name);
         for entry in entries {
             let child = relative.join(entry.file_name());
-            if entry.file_type()?.is_dir() {
+            let file_type = entry.file_type()?;
+            if file_type.is_dir() {
                 pending.push(child);
-            } else if !owned.contains(&child) {
+                continue;
+            }
+            let is_retroarch_output =
+                is_runtime && file_type.is_file() && is_retroarch_core_options(&child);
+            if !owned.contains(&child) && !is_retroarch_output {
                 return Ok(Some(child));
             }
         }

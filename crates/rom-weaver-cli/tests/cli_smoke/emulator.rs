@@ -124,6 +124,48 @@ printf 'ran fake runtime\n'"#,
 }
 
 #[test]
+fn test_keeps_retroarch_directories_in_the_workspace() {
+    let temp = TempDir::new().unwrap();
+    let seen = temp.path().join("seen.cfg");
+    let root = runtime(&temp, &format!("cp \"$3\" '{}'\nexit 1", seen.display()));
+    run(&root, &nes(&temp), &[], 1);
+    let config = fs::read_to_string(&seen).unwrap();
+    for key in [
+        "assets_directory",
+        "audio_filter_dir",
+        "cheat_database_path",
+        "content_database_path",
+        "core_assets_directory",
+        "dynamic_wallpapers_directory",
+        "input_remapping_directory",
+        "joypad_autoconfig_dir",
+        "libretro_directory",
+        "libretro_info_path",
+        "log_dir",
+        "osk_overlay_directory",
+        "overlay_directory",
+        "playlist_directory",
+        "recording_config_directory",
+        "recording_output_directory",
+        "rgui_config_directory",
+        "savefile_directory",
+        "savestate_directory",
+        "screenshot_directory",
+        "system_directory",
+        "thumbnails_directory",
+        "video_filter_dir",
+        "video_shader_dir",
+    ] {
+        // Relative paths resolve in the workspace, which is RetroArch's current directory.
+        let inside = format!("{key} = \"./");
+        assert!(
+            config.lines().any(|line| line.starts_with(&inside)),
+            "{key}: {config}"
+        );
+    }
+}
+
+#[test]
 fn test_rejects_non_nes_content_before_spawn() {
     let temp = TempDir::new().expect("temp");
     let marker = temp.child("spawned");
@@ -452,6 +494,13 @@ fn emulator_install_keeps_files_that_are_not_part_of_the_runtime() {
     install(&from_archive, 0);
     install(&forced, 0);
 
+    // RetroArch's own core options files, which earlier `test` runs left on Windows.
+    let options = installed.join("bin/config/FCEUmm/FCEUmm.opt");
+    fs::create_dir_all(options.parent().unwrap()).unwrap();
+    fs::write(&options, b"fceumm_region = \"Auto\"").unwrap();
+    install(&forced, 0);
+    assert!(!options.exists());
+
     // A real run of `--force` alone downloads, so only its dry run is used here.
     let refused_runs = [
         &from_archive[..],
@@ -466,7 +515,17 @@ fn emulator_install_keeps_files_that_are_not_part_of_the_runtime() {
             assert!(message.contains(named), "{extra:?}: {refused}");
         }
     };
-    for foreign in ["cores/mine.so", "system/bios/own.bin", "licenses/notes.txt"] {
+    for foreign in [
+        "cores/mine.so",
+        "system/bios/own.bin",
+        "licenses/notes.txt",
+        "bin/mine.dll",
+        "bin/config/notes.txt",
+        "bin/config/FCEUmm.opt",
+        "bin/config/FCEUmm/notes.txt",
+        "bin/config/FCEUmm/mine.opt",
+        "bin/config/FCEUmm/saved/saved.opt",
+    ] {
         let path = installed.join(foreign);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(&path, b"mine").unwrap();
@@ -492,6 +551,32 @@ fn emulator_install_keeps_files_that_are_not_part_of_the_runtime() {
     .unwrap();
     install(&forced, 0);
     assert_eq!(fs::read(&retroarch).unwrap(), good);
+
+    // A refusal for a damaged runtime states its reason once.
+    fs::write(&retroarch, b"damaged").unwrap();
+    fs::write(installed.join("bin/mine.dll"), b"mine").unwrap();
+    let message = install(&[], 1)["error"]["message"].to_string();
+    assert_eq!(
+        message.matches("validation failed:").count(),
+        1,
+        "{message}"
+    );
+    assert!(message.contains("checksum mismatch"), "{message}");
+    assert!(message.contains("bin/mine.dll"), "{message}");
+    let human = Command::cargo_bin("rom-weaver")
+        .expect("binary")
+        .args(["emulator", "install", "--runtime-dir"])
+        .arg(&installed)
+        .assert()
+        .code(1)
+        .get_output()
+        .stderr
+        .clone();
+    let human = String::from_utf8(human).unwrap();
+    assert!(human.contains("bin/mine.dll"), "{human}");
+    assert!(!human.contains("validation failed"), "{human}");
+    fs::remove_file(installed.join("bin/mine.dll")).unwrap();
+    fs::write(&retroarch, &good).unwrap();
 
     // Without the manifest nothing shows that a file came from a runtime.
     fs::remove_file(installed.join("manifest.json")).unwrap();

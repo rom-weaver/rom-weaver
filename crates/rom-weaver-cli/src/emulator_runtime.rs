@@ -14,7 +14,7 @@ use sha2::{Digest, Sha256};
 
 mod replaceable;
 
-use replaceable::ensure_replaceable;
+use replaceable::{ensure_replaceable, replacement_refusal};
 
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 const PLATFORM: &str = "linux-x64-gnu";
@@ -576,6 +576,23 @@ fn replace_runtime(staging: &Path, directory: &Path, temporary: &TempPathAllocat
     Ok(())
 }
 
+/// The error for a runtime that is installed and does not verify, with the way to replace it.
+fn unusable_runtime_error(error: RomWeaverError, directory: &Path) -> RomWeaverError {
+    // The new error adds the kind prefix, so the reason goes in without its own.
+    let reason = match error {
+        RomWeaverError::Validation(reason) => reason,
+        other => other.to_string(),
+    };
+    // `--force` is only a way on for a directory that it replaces.
+    match replacement_refusal(directory) {
+        Ok(None) => invalid(format!(
+            "{reason}; run `rom-weaver emulator install --force` to install the runtime again"
+        )),
+        Ok(Some(refusal)) => invalid(format!("{reason}; {refusal}")),
+        Err(error) => invalid(format!("{reason}; {error}")),
+    }
+}
+
 fn install(args: &InstallCommand, dry_run: bool) -> Result<Value> {
     supported_host()?;
     let directory = runtime_directory(args.runtime_dir.as_deref())?;
@@ -599,15 +616,8 @@ fn install(args: &InstallCommand, dry_run: bool) -> Result<Value> {
         ensure_replaceable(&directory)?;
     }
     if installed && !reinstall {
-        let runtime = resolve(Some(&directory)).map_err(|error| {
-            // `--force` is only a way on for a directory that it replaces.
-            invalid(match ensure_replaceable(&directory) {
-                Ok(()) => format!(
-                    "{error}; run `rom-weaver emulator install --force` to install the runtime again"
-                ),
-                Err(refusal) => format!("{error}; {refusal}"),
-            })
-        })?;
+        let runtime =
+            resolve(Some(&directory)).map_err(|error| unusable_runtime_error(error, &directory))?;
         let mut report = runtime_report(&runtime, "Emulator runtime is already installed");
         if dry_run {
             report["dry_run"] = json!(true);

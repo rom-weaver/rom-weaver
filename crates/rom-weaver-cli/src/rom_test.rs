@@ -473,6 +473,8 @@ fn validate_png(path: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Write the RetroArch config for one test run. It MUST name each directory that RetroArch would
+/// otherwise put beside its executable on Windows, which is inside the installed runtime.
 fn write_config(path: &Path) -> Result<()> {
     File::create(path)
         .io_op(IoOp::Create, path)?
@@ -487,6 +489,27 @@ core_options_path = "./core-options.cfg"
 system_directory = "./system"
 savefile_directory = "./saves"
 savestate_directory = "./states"
+assets_directory = "./frontend"
+audio_filter_dir = "./frontend"
+cheat_database_path = "./frontend"
+content_database_path = "./frontend"
+core_assets_directory = "./frontend"
+dynamic_wallpapers_directory = "./frontend"
+input_remapping_directory = "./frontend"
+joypad_autoconfig_dir = "./frontend"
+libretro_directory = "./frontend"
+libretro_info_path = "./frontend"
+log_dir = "./frontend"
+osk_overlay_directory = "./frontend"
+overlay_directory = "./frontend"
+playlist_directory = "./frontend"
+recording_config_directory = "./frontend"
+recording_output_directory = "./frontend"
+rgui_config_directory = "./frontend"
+screenshot_directory = "./frontend"
+thumbnails_directory = "./frontend"
+video_filter_dir = "./frontend"
+video_shader_dir = "./frontend"
 video_vsync = "false"
 audio_enable = "false"
 history_list_enable = "false"

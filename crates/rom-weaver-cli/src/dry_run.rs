@@ -178,11 +178,13 @@ impl CliApp {
             && matches!(self.detect_weave_apply_source(args), Ok(None))
     }
 
-    /// Check what depends on there being no weave. A weave can add patches and cheats this plan
-    /// does not read, so what depends on them stays unchecked.
-    fn plan_unwoven_apply_flags(&self, args: &PatchApplyCommand) -> Option<AppRunOutcome> {
+    /// Check the flags that depend on whether there is a weave. A weave can add patches and cheats
+    /// this plan does not read, so what depends on them stays unchecked.
+    fn plan_weave_dependent_flags(&self, args: &PatchApplyCommand) -> Option<AppRunOutcome> {
         match self.detect_weave_apply_source(args) {
-            Ok(Some(_)) => None,
+            Ok(Some(_)) => super::weave_apply::ensure_weave_patches_not_replaced(args)
+                .err()
+                .map(|error| self.plan_patch_apply_error(error)),
             Ok(None) => self.refuse_unwoven_apply_flags(args),
             Err(error) => Some(self.plan_patch_apply_error(error)),
         }
@@ -227,7 +229,7 @@ impl CliApp {
                 return outcome;
             }
         }
-        if let Some(outcome) = self.plan_unwoven_apply_flags(args) {
+        if let Some(outcome) = self.plan_weave_dependent_flags(args) {
             return outcome;
         }
         let mut downloads = Vec::new();

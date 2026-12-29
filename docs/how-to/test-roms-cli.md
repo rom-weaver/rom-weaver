@@ -64,7 +64,7 @@ rom-weaver emulator install --force
 
 The offline form replaces the installed runtime without `--force`.
 
-Neither form deletes files of yours. If the directory holds a file that is not part of the runtime, the command names it and stops. Move that file, or choose another `--runtime-dir`. If `manifest.json` is missing or damaged, delete or move the directory and install again.
+Neither form deletes files of yours. The one file kind they delete beyond the runtime itself is a RetroArch core options file, `bin/config/<core>/<core>.opt`, which `test` in releases up to v0.30.0 wrote on Windows. If the directory holds a file that is not part of the runtime, the command names it and stops. Move that file, or choose another `--runtime-dir`. If `manifest.json` is missing or damaged, delete or move the directory and install again.
 
 Check the installed runtime:
 
