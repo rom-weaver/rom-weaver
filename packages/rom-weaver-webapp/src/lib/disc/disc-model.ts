@@ -15,6 +15,8 @@ type DiscFile = { name: string; size: number };
 type Disc<F extends DiscFile = DiscFile> = {
   dreamcast: boolean;
   files: F[];
+  /** Zeros a merged BIN holds between the tracks, on top of the track bytes. */
+  gapBytes: number;
   /** Where the disc sits among extracted files, as `a/`. Unset at the top level. */
   folder?: string;
   hasIndex00: boolean;
@@ -48,6 +50,8 @@ type DiscPlan = {
 type SheetTrack = {
   audio: boolean;
   file: string;
+  /** The disc address a GDI gives the track. A CUE gives none. */
+  lba?: number;
   mode: string;
   number: number;
   sectorBytes: number;
@@ -58,9 +62,10 @@ const SHEET_NAME_PATTERN = /\.(cue|gdi)$/i;
 const CUE_HIGH_DENSITY_PATTERN = /^\s*REM\s+HIGH-DENSITY AREA\b/im;
 const CUE_INDEX_PATTERN = /^\s*INDEX\s+0[01]\s+(\d+):(\d+):(\d+)/i;
 const CUE_TRACK_PATTERN = /^\s*TRACK\s+\d+/i;
-const GDI_LINE_PATTERN = /^\s*(\d+)\s+\d+\s+(\d+)\s+(\d+)\s+(?:"([^"]*)"|(\S+))\s+(\d+)/;
+const GDI_LINE_PATTERN = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(?:"([^"]*)"|(\S+))\s+(\d+)/;
 const FRAMES_PER_SECOND = 75;
 const RAW_SECTOR_BYTES = 2352;
+const GD_HIGH_DENSITY_START_LBA = 45_000;
 
 const isDiscSheetName = (name: string): boolean => SHEET_NAME_PATTERN.test(name);
 
@@ -104,10 +109,11 @@ const readGdiTracks = (text: string) => {
   for (const line of text.split("\n").slice(1)) {
     const match = GDI_LINE_PATTERN.exec(line);
     if (!match) continue;
-    const [, number, type, sectorBytes, quoted, bare, offset] = match;
+    const [, number, lba, type, sectorBytes, quoted, bare, offset] = match;
     tracks.push({
       audio: type === "0",
       file: quoted ?? bare ?? "",
+      lba: Number(lba),
       mode: type === "0" ? "AUDIO" : "GDI_DATA",
       number: Number(number),
       sectorBytes: Number(sectorBytes),
@@ -115,6 +121,8 @@ const readGdiTracks = (text: string) => {
       startFrames: Number(offset) / Number(sectorBytes),
     });
   }
+  // The writer takes the tracks in number order, whatever order the lines are in.
+  tracks.sort((left, right) => left.number - right.number);
   return { dreamcast: true, hasIndex00: false, tracks };
 };
 
@@ -145,14 +153,31 @@ const measureTracks = (tracks: SheetTrack[], files: Map<string, DiscFile>, sheet
   });
 };
 
+/**
+ * The gap bytes `merged_bin_layout` (`disc_extract.rs`) writes: each gap between GDI tracks, in sectors of the track
+ * before it, except the gap before the high-density area.
+ */
+const measureGapBytes = (sheetTracks: SheetTrack[], tracks: DiscTrack[]): number => {
+  const firstLba = sheetTracks[0]?.lba ?? 0;
+  const highDensity = sheetTracks.find((track) => (track.lba ?? 0) - firstLba >= GD_HIGH_DENSITY_START_LBA);
+  return sheetTracks.reduce((total, track, index) => {
+    const next = sheetTracks[index + 1];
+    const size = tracks[index]?.size ?? null;
+    if (track.lba === undefined || next?.lba === undefined || next === highDensity || size === null) return total;
+    return total + (next.lba - track.lba) * track.sectorBytes - size;
+  }, 0);
+};
+
 const describeDisc = <F extends DiscFile>(sheet: F, text: string, supplied: F[]): Disc<F> => {
   const sheetKind = /\.gdi$/i.test(sheet.name) ? "gdi" : "cue";
   const parsed = sheetKind === "gdi" ? readGdiTracks(text) : readCueTracks(text);
   const byName = new Map(supplied.map((file) => [baseName(file.name), file]));
   const referenced = [...new Set(parsed.tracks.map((track) => track.file))];
+  const tracks = measureTracks(parsed.tracks, byName, sheetKind);
   return {
     dreamcast: parsed.dreamcast,
     files: referenced.flatMap((name) => byName.get(baseName(name)) ?? []),
+    gapBytes: measureGapBytes(parsed.tracks, tracks),
     hasIndex00: parsed.hasIndex00,
     missing: referenced.filter((name) => !byName.has(baseName(name))),
     name: getFileNameWithoutExtension(sheet.name),
@@ -161,7 +186,7 @@ const describeDisc = <F extends DiscFile>(sheet: F, text: string, supplied: F[])
     sheet,
     sheetKind,
     takenNames: new Set(),
-    tracks: measureTracks(parsed.tracks, byName, sheetKind),
+    tracks,
   };
 };
 
@@ -209,7 +234,7 @@ const nameRewrite = (disc: Disc, split: boolean): DiscPlan["outputs"] => {
   const stem = disc.trackStem ?? disc.name;
   const bins = split
     ? disc.tracks.map((track) => ({ name: `${stem} (Track ${track.number}).bin`, size: track.size }))
-    : [{ name: `${disc.name}.bin`, size: discSize(disc) }];
+    : [{ name: `${disc.name}.bin`, size: discSize(disc) + disc.gapBytes }];
   return [{ name: `${disc.name}.${sheetExtension}`, size: null }, ...bins];
 };
 

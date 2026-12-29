@@ -256,17 +256,29 @@ describe("ConvertForm", () => {
   });
 
   it.each([
-    ["fails", () => runtime.extract.mockRejectedValueOnce(new Error("broken disc"))],
+    ["fails", () => runtime.extract.mockRejectedValueOnce(new Error("broken disc")), async () => undefined],
     [
       "is cancelled",
-      () => runtime.extract.mockRejectedValueOnce(new DOMException("Extraction cancelled", "AbortError")),
+      () =>
+        runtime.extract.mockImplementationOnce(
+          ({ options }: { options: { signal: AbortSignal } }) =>
+            new Promise((_resolve, reject) =>
+              options.signal.addEventListener("abort", () =>
+                reject(new DOMException("Extraction cancelled", "AbortError")),
+              ),
+            ),
+        ),
+      async () => {
+        fireEvent.click(await screen.findByRole("button", { name: /cancel/i }));
+      },
     ],
-  ])("shows a disc container again, and Run retries it, when its unpack %s", async (_name, arrange) => {
+  ])("shows a disc container again, and Run retries it, when its unpack %s", async (_name, arrange, interrupt) => {
     runtime.probe.mockImplementationOnce(async () => ({ entries: [{ filename: "game.cue" }] }) as never);
     arrange();
     const { unmount } = render(<ConvertForm />);
     addFiles([new File(["zip"], "game.zip")]);
     await waitFor(() => expect(runtime.extract).toHaveBeenCalledOnce());
+    await interrupt();
 
     expect(await screen.findByRole("button", { name: "Remove game.zip" })).toBeTruthy();
     chooseFormat("raw");

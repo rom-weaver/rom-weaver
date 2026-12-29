@@ -65,6 +65,27 @@ describe("disc sets", () => {
     expect(shared.discs[0]?.tracks.map((track) => track.size)).toEqual([3 * SECTOR, 2 * SECTOR]);
   });
 
+  // The writer keeps the gap after track 1, and leaves the one before the high-density area to a REM line.
+  it.each([
+    { sectorBytes: SECTOR, order: [0, 1, 2] },
+    { sectorBytes: 2048, order: [2, 0, 1] },
+  ])("lists a merged GDI BIN with its gaps ($sectorBytes-byte track 1)", async ({ sectorBytes, order }) => {
+    const lines = [`1 0 4 ${sectorBytes} t1.bin 0`, "2 450 0 2352 t2.bin 0", "3 45000 4 2352 t3.bin 0"];
+    const { discs } = await readDiscSets([
+      file("g.gdi", ["3", ...order.map((index) => lines[index])].join("\n")),
+      new File([new Uint8Array(8 * sectorBytes)], "t1.bin"),
+      file("t2.bin", 12),
+      file("t3.bin", 16),
+    ]);
+    const [disc] = discs;
+    if (!disc) throw new Error("no disc");
+
+    const sizes = (split: boolean) => planDiscLayout(disc, split, true).outputs.map((output) => output.size);
+    // 450 sectors up to track 2, then 12 and 16.
+    expect(sizes(false)).toEqual([null, 450 * sectorBytes + 28 * SECTOR]);
+    expect(sizes(true)).toEqual([null, 8 * sectorBytes, 12 * SECTOR, 16 * SECTOR]);
+  });
+
   // Sizes are what the Rust writer writes: only neighbouring tracks share a file.
   it.each([
     { files: ["a", "b", "a"], sizes: [5, 2, 5] },

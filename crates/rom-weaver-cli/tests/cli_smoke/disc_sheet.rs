@@ -107,18 +107,49 @@ fn split_bin_writes_one_file_per_track_and_warns_only_without_index_00() {
     assert!(unmarked.contains("no INDEX 00"), "{unmarked}");
 }
 
-#[test]
-fn gdi_merges_to_a_warned_cue_and_splits_to_a_gdi() {
-    let temp = setup_temp_dir();
+/// A GD-ROM with a 442-frame gap after track 1 and the gap before the high-density area.
+fn write_gapped_gdi(temp: &TempDir) -> [Vec<u8>; 3] {
     let tracks = [track_bytes(1, 8), track_bytes(2, 12), track_bytes(3, 16)];
     for (index, bytes) in tracks.iter().enumerate() {
-        write(&temp, &format!("t{}.bin", index + 1), bytes);
+        write(temp, &format!("t{}.bin", index + 1), bytes);
     }
     write(
-        &temp,
+        temp,
         "disc.gdi",
         b"3\n1 0 4 2352 t1.bin 0\n2 450 0 2352 t2.bin 0\n3 45000 4 2352 t3.bin 0\n",
     );
+    tracks
+}
+
+#[test]
+fn merged_gdi_track_checksums_leave_out_the_gaps() {
+    let temp = setup_temp_dir();
+    write_gapped_gdi(&temp);
+    let checksummed = |output: &str, extra: &[&str]| {
+        let input = path_of(&temp, "disc.gdi");
+        let output = path_of(&temp, output);
+        let mut args = vec!["extract", "--input", &input, "--output", &output];
+        args.extend_from_slice(&["--checksum", "crc32", "--json"]);
+        args.extend_from_slice(extra);
+        run_single_json_event(&args, 0)
+    };
+
+    let merged = checksummed("merged", &[]);
+    let split = checksummed("split", &["--split-bin"]);
+    let merged_tracks = &emitted_file_entry(&merged, "disc.bin")["track_checksums"];
+    for number in 1..=3 {
+        let own = emitted_file_entry(&split, &format!("disc (Track {number}).bin"));
+        let row = &merged_tracks[number - 1];
+        assert_eq!(row["track_number"], number);
+        assert_eq!(row["size_bytes"], own["size_bytes"], "track {number}");
+        assert_eq!(row["checksums"], own["checksums"], "track {number}");
+    }
+}
+
+#[test]
+fn gdi_merges_to_a_warned_cue_and_splits_to_a_gdi() {
+    let temp = setup_temp_dir();
+    let tracks = write_gapped_gdi(&temp);
 
     let merged = extract(&temp, "disc.gdi", "merged", &[]);
     assert!(merged.contains("Dreamcast"), "{merged}");
