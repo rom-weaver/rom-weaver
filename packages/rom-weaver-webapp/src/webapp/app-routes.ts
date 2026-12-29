@@ -137,7 +137,7 @@ const localizeToolHref = (routePath: string, locale: string): string =>
  * Re-roots an in-app path (`/docs/faq#a`, `apply-rom-patches`) on the app base so
  * a sub-path deployment keeps its prefix. Leading slashes are dropped first: a
  * doubled slash would be a protocol-relative URL. On a localized tool page,
- * workflow and entry links keep the locale prefix; docs and What's new stay English.
+ * workflow and entry links keep the locale prefix. Docs and What's new stay English.
  */
 const appPathHref = (href: string, appBaseUrl: string, locale = readActiveToolLocale()): string => {
   const parsedHref = new URL(href.replace(/^\/+/, ""), "https://app.invalid");

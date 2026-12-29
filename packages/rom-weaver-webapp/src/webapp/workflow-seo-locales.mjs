@@ -1,8 +1,8 @@
 /**
  * Localized SEO title and description for every indexed tool and landing route.
- * Each locale lists one title line then one description line per slug, in this shared order.
- * Every localized title is at most 60 characters and every description is 100-155
- * characters; scripts/seo-html.test.mjs enforces both limits.
+ * Each locale holds a title then a description per indexed route slug, in
+ * `WORKFLOW_SEO_ROUTE_SLUGS` order. `scripts/seo-html.test.mjs` enforces
+ * 60-character titles and 100-155-character descriptions.
  */
 const WORKFLOW_SEO_ROUTE_SLUGS = Object.freeze([
   "",

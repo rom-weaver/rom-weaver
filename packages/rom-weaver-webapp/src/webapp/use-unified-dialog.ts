@@ -20,7 +20,7 @@ const CONSOLE_HASH_PREFIX = "#console-";
 const CONSOLE_TABS: readonly LogDialogTab[] = ["settings", "offline", "storage", "logs", "about"];
 /** How many console entries sit on top of the page the console opened over. */
 const CONSOLE_DEPTH_KEY = "romWeaverConsoleDepth";
-/** The page URL the console opened over, so a locale route change can rebase that entry. */
+/** History state key for the page URL the console opened over. A locale route change rebases that entry from it. */
 const CONSOLE_OPENER_URL_KEY = "romWeaverConsoleOpenerUrl";
 let pendingConsoleRouteRebase: string | null = null;
 
@@ -80,8 +80,8 @@ const leaveConsoleHistory = () => {
     const routeChanged =
       openerUrl !== null && (openerUrl.pathname !== currentUrl.pathname || openerUrl.search !== currentUrl.search);
     if (routeChanged && openerUrl) {
-      // The language setting replaced the current entry's URL; rebase the opener
-      // entry as the history walk lands on it, rather than restoring the old locale.
+      // A language change replaced the current entry's URL. Rebase the opener
+      // entry on the next popstate, so it keeps the new locale.
       const rebasedUrl = new URL(currentUrl.href);
       rebasedUrl.hash = openerUrl.hash;
       pendingConsoleRouteRebase = `${rebasedUrl.pathname}${rebasedUrl.search}${rebasedUrl.hash}`;

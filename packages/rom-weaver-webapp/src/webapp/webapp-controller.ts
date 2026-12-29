@@ -103,7 +103,7 @@ const writeWorkflowViewToPath = (view: WebappView, historyMode: RouteHistoryMode
   window.history[historyMode === "push" ? "pushState" : "replaceState"](window.history.state, "", nextUrl);
 };
 
-/** Keeps a localized workflow URL in step with the UI language chosen in Settings. */
+/** Updates the localized workflow URL to match the UI language chosen in Settings. */
 const writeLanguageRouteToPath = (
   view: WebappView,
   language: string,
@@ -221,8 +221,8 @@ const settingsForRoute = (settings: SettingsState, pathname: string | undefined)
 
 const createWebappRootController = (options: ControllerOptions) => {
   const loadedSettings = loadSettings(options.storage);
-  // A localized route renders in its own language when it loads; loading it leaves
-  // the saved language preference unchanged.
+  // A localized route renders in its own language when it loads. Loading it
+  // leaves the saved language preference unchanged.
   let preferredLanguage = loadedSettings.language;
   const settings = settingsForRoute(
     loadedSettings,

@@ -308,8 +308,8 @@
         };
         const serviceWorkerEnabled = document.documentElement.dataset.serviceWorkerEnabled === "true";
         // The wording above is the English source. Prerendered shells also carry
-        // their localized wording on each status slot so a localized page updates
-        // its text to the resolved state before hydration without a mismatch.
+        // localized wording on each status slot. That lets a localized page show
+        // the resolved state before hydration without a mismatch.
         const slotWording = (slot, datasetKey, fallback, state) => {
           try {
             const parsed = JSON.parse(slot.dataset[datasetKey] || "null");

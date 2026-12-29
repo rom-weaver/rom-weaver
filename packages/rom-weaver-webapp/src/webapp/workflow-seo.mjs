@@ -27,9 +27,8 @@ const createOrganizationNode = () => ({
  */
 
 /**
- * Localized tool routes: the shipped UI locales other than English. `code` is
- * the UI locale code (Lingui/settings), `hreflang`/`htmlLang` the BCP-47 tag,
- * `prefix` the URL segment, and `ogLocale` the Open Graph locale.
+ * Localized tool routes for the shipped non-English UI locales. The fields hold
+ * the URL prefix, UI code (Lingui/settings), BCP-47 tag, and Open Graph locale.
  * @type {readonly WorkflowLocale[]}
  */
 const WORKFLOW_LOCALES = Object.freeze([
@@ -78,7 +77,7 @@ const WORKFLOW_LOCALE_BY_PREFIX = new Map(WORKFLOW_LOCALES.map((locale) => [loca
 const WORKFLOW_SEO_LOCALES_BY_CODE = WORKFLOW_SEO_LOCALES;
 
 /**
- * The locale object for a UI locale code (`en`, `es`, `de`, `pt-br`).
+ * The locale object for a UI locale code, or `null` for an unknown code.
  * @param {string} [localeCode]
  */
 const readWorkflowLocale = (localeCode = "en") =>
@@ -89,7 +88,7 @@ const readWorkflowLocale = (localeCode = "en") =>
   ) ?? null;
 
 /**
- * True for a URL segment such as `es`, `de`, or `pt-br` that names a localized tool route.
+ * True for a localized tool URL segment such as `es`, `de`, or `pt-br`.
  * @param {string} segment
  */
 const isWorkflowLocalePrefix = (segment) => WORKFLOW_LOCALE_BY_PREFIX.has(segment);
@@ -138,8 +137,8 @@ const workflowOgLocales = (localeCode = "en") => {
 const workflowHtmlLang = (localeCode = "en") => (readWorkflowLocale(localeCode) ?? DEFAULT_WORKFLOW_LOCALE).htmlLang;
 
 /**
- * A route object with its localized title, description, URL slug and locale.
- * English returns a clone with the same metadata.
+ * A localized route object with its title, description, URL slug and locale.
+ * English returns a clone with the same metadata; a missing locale entry throws.
  * @template {{ slug: string, title: string, description: string, baseSlug?: string }} Route
  * @param {Route} route
  * @param {string} [localeCode]
@@ -406,7 +405,7 @@ const LOCALIZED_TOOL_SLUGS = new Set([
 ]);
 
 /**
- * The locale code a localized pathname belongs to, or `null` for an English or unknown route.
+ * The locale code for a localized pathname, or `null` for English or unknown routes.
  * @param {string | undefined} pathname
  * @param {string} [basePath]
  */
