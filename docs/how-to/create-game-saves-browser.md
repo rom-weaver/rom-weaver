@@ -22,7 +22,7 @@ The editor can make a new save for five games:
 - Mario Kart 64
 - GoldenEye 007 (File 1)
 
-**Find & browse** also lists every other supported game. For those, and for the other files of the games above, the editor asks you to drop your own save.
+**Find & browse** also lists every other supported game. The editor asks you to drop your own save for those games. It does the same for other files of the games above.
 
 1. Open [Save Editor](https://rom-weaver.com/rom-save-editor).
 2. Select the **Find & browse** tab above the drop zone. Type in **Search games** or pick a system to narrow the list.

@@ -46,7 +46,7 @@ The Save Editor changes persistent game save files across supported platforms an
 
 ## Games by platform
 
-Every title in the default registry, as reported by `save list-games`. A profile is one fixed slot, region, player, or storage variant. **Automatic recognition** says whether a save opens without a game selection. A paired layout, such as Red and Blue, asks which of its two games the save is from. A title marked **No** needs **Choose game profile**. The [catalog](../../data/save-schemas/README.md) lists what each game lets you edit.
+Every title in the default registry, as reported by `save list-games`. A profile is one fixed slot, region, player, or storage variant. **Automatic recognition** says whether a save opens without a game selection. A paired layout, such as Red and Blue, covers two games. It asks which one the save is from. A title marked **No** needs **Choose game profile**. The [catalog](../../data/save-schemas/README.md) lists what each game lets you edit.
 
 ### Nintendo Entertainment System
 
@@ -478,7 +478,7 @@ An unselected container lists every catalog game that has a complete save in it.
 | The Bouncer | 1 | Yes |
 | TimeSplitters 2 | 1 | Yes |
 
-A save file taken out of its container needs a game selection, except for the Jak, Persona, and Ratchet & Clank games.
+A save file taken out of its container needs a game selection. The Jak, Persona, and Ratchet & Clank games are exceptions.
 
 Jak and Ratchet & Clank cover Europe and USA. Persona 3 and Persona 3 FES cover Europe, USA, Japan, and Korea. Persona 4 covers USA.
 
@@ -677,11 +677,18 @@ Procedures: [Create saves in the browser](../how-to/create-game-saves-browser.md
 
 The application includes every supported game definition in its default registry. The catalog contains 2035 profiles. They are the original Pokémon, Super Mario World, and A Link to the Past definitions and 2013 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. The catalog and its profile counts are in [`data/save-schemas/README.md`](../../data/save-schemas/README.md).
 
-The **Automatic recognition** columns in [Games by platform](#games-by-platform) show which games open without a game selection. The editor recognizes them by their Controller Pak note serial, Saturn backup RAM file name, FlashRAM signature and checksum, save signature, save checksums, or PS1 card block.
+The **Automatic recognition** columns in [Games by platform](#games-by-platform) show which games open without a game selection. The editor recognizes them by one of these:
+
+- Controller Pak note serial
+- Saturn backup RAM file name
+- FlashRAM signature and checksum
+- save signature
+- save checksums
+- PS1 card block
 
 GameCube games are recognized by game and maker code. Wii, PSP, and Dreamcast games are recognized by signature and checksums. A PlayStation 2 card, `.psu`, or `.psv` is recognized by the save files it holds. A game with no signature or checksum to check needs a game selection.
 
-A file can hold several slots of one game, such as two filled Shining the Holy Ark files, both Majora's Mask files, or two GameCube Ocarina of Time files. Such a file is ambiguous between those slot profiles.
+A file can hold several slots of one game. Examples are two filled Shining the Holy Ark files, both Majora's Mask files, or two GameCube Ocarina of Time files. Such a file is ambiguous between those slot profiles.
 
 A profile represents one fixed slot, player, region, or storage variant. Profile count is not title count. The browser shows one card per title; a title with several regions or card blocks lists them in a **Region and card block** select beside an **Open** button. A compatible physical format or save size does not make an unrecognized game editable.
 

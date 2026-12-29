@@ -15,7 +15,7 @@ Extraia uma imagem de disco RVZ de GameCube ou Wii para ISO localmente no navega
 ## Extrair a ISO
 
 1. Abra o [Extrair](https://rom-weaver.com/extract-files).
-2. Adicione um arquivo `.rvz` em **Arquivo**, escolha-o com **Escolher um arquivo CHD ou RVZ** nesta página ou solte-o aqui para abrir o Extrair com ele.
+2. Adicione um arquivo `.rvz` em **Arquivo**. Você também pode escolhê-lo com **Escolher um arquivo CHD ou RVZ** nesta página. Ou solte-o aqui para abrir o Extrair com ele.
 3. Aguarde até que **Arquivos** mostre `game.iso`, usando o nome do seu RVZ como base.
 4. Mantenha a ISO selecionada.
 5. Selecione **Baixar 1 arquivo**.
@@ -43,10 +43,10 @@ O RVZ guarda os dados de discos de GameCube e Wii de forma eficiente. A ISO é c
 
 Considere o espaço da ISO descompactada, do armazenamento de trabalho do navegador e do download salvo, e não só o tamanho do RVZ. Memória, cota do navegador e espaço livre em disco variam; não há tamanho máximo de arquivo garantido. Mantenha a aba aberta até o download terminar.
 
-Por exemplo, `meu-disco.rvz` gera `meu-disco.iso`. Se você guardou a ISO original, compare o checksum dela com o da ISO extraída usando o [Checksum de arquivo](https://rom-weaver.com/file-checksum), e não com o hash do RVZ. Mantenha o RVZ até testar a ISO.
+Por exemplo, `meu-disco.rvz` gera `meu-disco.iso`. Se você guardou a ISO original, compare o checksum dela com o da ISO extraída. Use o [Checksum de arquivo](https://rom-weaver.com/file-checksum). Não compare com o hash do RVZ. Mantenha o RVZ até testar a ISO.
 
 Para outros arquivos, use o guia [Extrair arquivos](../../how-to/extract-files-browser.md) (em inglês). Todo o processamento acontece no seu dispositivo; nenhum arquivo é enviado.
 
-Para aplicar um patch, você não precisa extrair a ISO antes: [aplique-o no disco de GameCube ou Wii](../../how-to/patch-gamecube-wii-games-browser.md) (em inglês) em RVZ.
+Para aplicar um patch, você não precisa extrair a ISO antes. [Aplique-o no disco de GameCube ou Wii](../../how-to/patch-gamecube-wii-games-browser.md) (em inglês) em RVZ.
 
 Para compactar a ISO de novo, siga o guia [Converter ISO em RVZ](convert-to-rvz-browser.md).

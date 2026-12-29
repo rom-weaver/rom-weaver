@@ -161,7 +161,13 @@ Patch cards show format, position, and input/output checks. The three-dot **Patc
 
 ## Apply multiple patches in order
 
-Patches run top to bottom. Set **Applies to** on each patch to choose what it changes: keep **Automatic** for checksum inference, **Original ROM** for the clean source, or **Previous patch's result** for the preceding result. Once checks run, **Automatic** shows what they detected, such as **Original ROM (detected)**.
+Patches run top to bottom. Set **Applies to** on each patch to choose what it changes:
+
+- Keep **Automatic** for checksum inference.
+- Choose **Original ROM** for the clean source.
+- Choose **Previous patch's result** for the preceding result.
+
+Once checks run, **Automatic** shows what they detected, such as **Original ROM (detected)**.
 
 Drag a numbered handle to reorder; keyboard users can focus it and follow its announced controls. Switch optional patches **On** or **Off** only in tested combinations. Skipping a required base can break dependent patches.
 
@@ -220,8 +226,8 @@ A weave ZIP dropped on Home, Docs, or What's New opens in **Apply Patches** or *
 
 Add the [weave recipe](../explanation/bundles.md) to **Inputs**, or open the author's link. The page you land on decides where the download is:
 
-- **A weave file added to Apply:** supply the matching ROM for a patch-only weave, review the optional switches, and choose **Apply & download**.
-- **A link that opens the weave:** it opens the **Weave** page. Add your matching ROM, review the optional switches, expand **Download this ROM**, and choose **Apply & download**. **Share weave** downloads the weave again, not the patched ROM.
+- **A weave file added to Apply:** supply the matching ROM for a patch-only weave. Review the optional switches, and choose **Apply & download**.
+- **A link that opens the weave:** it opens the **Weave** page. Add your matching ROM and review the optional switches. Then expand **Download this ROM**, and choose **Apply & download**. **Share weave** downloads the weave again, not the patched ROM.
 
 To publish one, follow [Create a weave](create-bundles.md).
 

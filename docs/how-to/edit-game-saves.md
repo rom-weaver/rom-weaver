@@ -79,7 +79,7 @@ If you played the game in rom-weaver's Emulator, you do not need to export its s
 To pick the game before you add its save:
 
 1. Select the **Find & browse** tab above the drop zone. Type in **Search games** or pick a system.
-2. Select the game's card, or its file button. For a game with several regions or card blocks, pick one from the list on the card, then select **Open**.
+2. Select the game's card, or its file button. For a game with several regions or card blocks, pick one from the list on the card. Then select **Open**.
 3. Drop your save when the page asks for it. It opens with the game you picked.
 
 A few games open a [new save](create-game-saves-browser.md) instead of asking for yours. For those, use the **Drop a save** tab.

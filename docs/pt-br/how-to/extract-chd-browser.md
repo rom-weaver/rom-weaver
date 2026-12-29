@@ -17,7 +17,7 @@ DVDs geram ISO, CDs geram BIN/CUE e GD-ROMs do Dreamcast geram GDI com as trilha
 ## Extrair o disco
 
 1. Abra o [Extrair](https://rom-weaver.com/extract-files).
-2. Adicione um arquivo `.chd` em **Arquivo**, escolha-o com **Escolher um arquivo CHD ou RVZ** nesta página ou solte-o aqui para abrir o Extrair com ele.
+2. Adicione um arquivo `.chd` em **Arquivo**. Você também pode escolhê-lo com **Escolher um arquivo CHD ou RVZ** nesta página. Ou solte-o aqui para abrir o Extrair com ele.
 3. Para um CD com várias trilhas, escolha **Um arquivo BIN** ou **Um arquivo BIN por trilha**.
 4. Aguarde até que os arquivos extraídos apareçam em **Arquivos**.
 
@@ -50,6 +50,6 @@ O [tutorial do disco sintético](../../tutorials/patch-compressed-disc.md) ofere
 
 Para o seu disco, confirme que todas as trilhas estão presentes e teste no emulador antes de apagar o CHD. Um CD que gera BIN/CUE em vez de ISO é o comportamento esperado.
 
-Para aplicar um patch em um disco de PS2, você não precisa extraí-lo antes: [aplique-o no jogo de PS2](../../how-to/patch-ps2-games-browser.md) (em inglês) em CHD.
+Para aplicar um patch em um disco de PS2, você não precisa extraí-lo antes. [Aplique-o no jogo de PS2](../../how-to/patch-ps2-games-browser.md) (em inglês) em CHD.
 
-Para compactar o disco de novo, siga [Converter ISO ou BIN/CUE em CHD](convert-to-chd-browser.md) ou vá direto para [Converter um disco BIN/CUE em CHD](convert-to-chd-browser.md#converter-um-disco-bincue-em-chd). Para outros arquivos, use o guia [Extrair arquivos](../../how-to/extract-files-browser.md) (em inglês). Todo o processamento acontece no seu dispositivo; nenhum arquivo é enviado.
+Para compactar o disco de novo, siga [Converter ISO ou BIN/CUE em CHD](convert-to-chd-browser.md). Ou vá direto para [Converter um disco BIN/CUE em CHD](convert-to-chd-browser.md#converter-um-disco-bincue-em-chd). Para outros arquivos, use o guia [Extrair arquivos](../../how-to/extract-files-browser.md) (em inglês). Todo o processamento acontece no seu dispositivo. Nenhum arquivo é enviado.

@@ -65,6 +65,6 @@ For example, `my-disc.rvz` yields `my-disc.iso`. If you retained the original IS
 
 For other inputs, use [Extract files](extract-files-browser.md). [Choosing a compression format](../explanation/compression-formats.md) compares RVZ with other containers.
 
-To apply a patch, you do not need the ISO first: [patch the GameCube or Wii disc](patch-gamecube-wii-games-browser.md) as RVZ.
+You do not need the ISO to apply a patch. [Patch the GameCube or Wii disc](patch-gamecube-wii-games-browser.md) as RVZ.
 
 To compress the ISO again, follow [Convert ISO to RVZ](convert-to-rvz-browser.md).

@@ -2,7 +2,7 @@
 
 Galat checksum berarti ROM Anda bukan berkas yang diharapkan patch: biasanya wilayah atau revisi salah, header, atau salinan yang sudah dipatch.
 
-Antarmuka aplikasi belum tersedia dalam bahasa Indonesia, jadi nama tombol di bawah ini ditulis dalam bahasa Inggris seperti yang tampil di layar.
+Antarmuka aplikasi belum tersedia dalam bahasa Indonesia. Karena itu, nama tombol di bawah ini ditulis dalam bahasa Inggris seperti yang tampil di layar.
 
 <!-- START doctoc -->
 ## Table of contents

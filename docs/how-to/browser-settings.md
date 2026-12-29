@@ -26,7 +26,7 @@ Open **Settings** from navigation, or **Menu** → **Settings** at the bottom-ri
 
 <a id="open-a-section-on-a-phone"></a>
 
-On a computer, the other sections, such as **Offline app** and **Saves & storage**, are listed beside the settings. On a phone, each section has its own entry in **Menu**: **Offline** opens **Offline app**, and **Storage** opens **Saves & storage**. **Find** is in the top bar on a computer and at the bottom of **Menu** on a phone.
+On a computer, the other sections, such as **Offline app** and **Saves & storage**, are listed beside the settings. On a phone, each section has its own entry in **Menu**. **Offline** opens **Offline app**, and **Storage** opens **Saves & storage**. On a computer, **Find** is in the top bar. On a phone, it is at the bottom of **Menu**.
 
 Select the information button beside a setting to read what it does.
 
@@ -63,7 +63,7 @@ Navigation’s separate **Theme** (light, dark, or system) and **Accent** (highl
 
 ## Prepare for offline use
 
-1. While online, confirm **Keep an offline copy** is on in **Settings** (it starts on). If you turned it off, enable it and select **Save**. If browser data saver is on, open **Offline app** (on a phone, **Menu** → **Offline**) and select **Download offline copy**.
+1. While online, confirm **Keep an offline copy** is on in **Settings** (it starts on). If you turned it off, enable it and select **Save**. If browser data saver is on, open **Offline app**. On a phone, use **Menu** → **Offline**. Then select **Download offline copy**.
 2. Wait for the app's offline download to finish.
 3. Reopen **Settings** and select the **Optional ROM databases** you need. These choices download immediately.
 
@@ -79,7 +79,7 @@ Remote weaves need network access unless their files are local. Browser storage 
 
 Before clearing site data, [export emulator saves](test-roms-in-browser.md#export-and-restore-a-save). **Export saves & settings** backs up saves and emulator settings together.
 
-Inspect saves in **Saves & storage** (on a phone, **Menu** → **Storage**); enable **Advanced** to include working files. Clear an **Optional ROM databases** selection in Settings to remove that group's cached data.
+Inspect saves in **Saves & storage** (on a phone, **Menu** → **Storage**). Enable **Advanced** to include working files. Clear an **Optional ROM databases** selection in Settings to remove that group's cached data.
 
 Remove only unneeded data: browser site-data controls can erase the entire app cache.
 
@@ -115,7 +115,7 @@ If the error keeps coming back for the same file, use the [native CLI](../tutori
 rom-weaver finds a save by the ROM's SHA-1 checksum, not its file name. A patched, trimmed, or differently dumped ROM has another SHA-1, so it does not find the original ROM's save. PlayStation, Saturn, and GameCube discs use a save ID instead, which [most formats of a disc share](../reference/formats.md#browser-save-ids).
 
 1. Load the ROM in the Emulator. The panel above the player shows its file name and SHA-1, or its save ID for a disc.
-2. Open **Settings**, then **Saves & storage** (on a phone, **Menu** → **Storage**), and compare that value with each save's ROM fingerprint.
+2. Open **Settings**, then **Saves & storage** (on a phone, **Menu** → **Storage**). Compare that value with each save's ROM fingerprint.
 3. If no fingerprint matches, load the exact ROM you played before, or [import the save](test-roms-in-browser.md#export-and-restore-a-save) with the value shown for the ROM you load now.
 
 New saves are not stored while **Store emulator saves on this device** is off. A save dropped without its ROM waits in the Emulator until you add a ROM for the same system.
@@ -129,4 +129,4 @@ The job's error reads "This archive is damaged or unsupported. Choose another ar
 3. Download the archive again. An incomplete download can cause this error. If the source lists a checksum, [compare it](checksum-roms-browser.md).
 4. If it still fails, extract the archive on your device and add the file inside.
 
-rom-weaver opens archives inside other archives, up to 8 levels deep. If a job stops because they are nested deeper, extract the outer archive on your device, then add the file inside or the inner archive.
+rom-weaver opens archives inside other archives, up to 8 levels deep. A job stops if they are nested deeper. If so, extract the outer archive on your device. Then add the file inside or the inner archive.

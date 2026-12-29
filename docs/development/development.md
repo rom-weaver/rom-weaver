@@ -241,7 +241,7 @@ Do not edit files under `packages/rom-weaver-webapp/src/wasm/generated/` or `doc
 | UI text | English in `packages/rom-weaver-webapp/src/presentation/localization/messages.ts`, translations in the `.po` files under `locales/` beside it | `es`, `de`, and `pt-br` are complete. A missing `pt-br` message shows English. |
 | Guides | `docs/<language>/how-to/` | `de`, `es`, `id`, and `pt-br` cover the guides whose `DOC_SOURCES` entries in `packages/rom-weaver-webapp/src/webapp/docs-routing.mjs` have a `locale` |
 
-When you change an English guide or UI string that has translations, update them in the same pull request. If you cannot, list each stale file or message ID in the pull request description. No check finds stale text: the tests only confirm that a translation exists and is linked.
+Some English guides and UI strings have translations. When you change one, update them in the same pull request. If you cannot, list each stale file or message ID in the pull request description. No check finds stale text: the tests only confirm that a translation exists and is linked.
 
 For UI text, edit `messages.ts`, then update every `.po` file:
 
@@ -250,7 +250,7 @@ npm --prefix packages/rom-weaver-webapp run i18n:extract
 npm --prefix packages/rom-weaver-webapp run lint:i18n
 ```
 
-Extraction rewrites `en.po`. In the other files it adds new messages without text and keeps the old translation of a reworded one. `lint:i18n` fails on a missing `es` or `de` translation. In guides and help text, name controls as that language's interface shows them; a guide in a language the app does not have uses the English labels.
+Extraction rewrites `en.po`. In the other files it adds new messages without text. A reworded message keeps its old translation. `lint:i18n` fails on a missing `es` or `de` translation. In guides and help text, name controls as that language's interface shows them. A guide in a language the app does not have uses the English labels.
 
 To add a UI language:
 
@@ -259,7 +259,7 @@ To add a UI language:
 3. Run `i18n:extract`, then translate the new `.po` file.
 4. Add the compiled `.ts` path beside the other locales in `scripts/ci/classify-changes.mjs`, and the code to `ROM_WEAVER_DEFAULT_LANGUAGE` in [Environment variables](../hosting/env-vars.md#webapp-container-defaults).
 
-To add a translated guide, put it at the English guide's path under `docs/<language>/`. Add a `DOC_SOURCES` entry with `locale` and `englishSlug`, link it from `docs/README.md`, and extend the translated-guide cases in `packages/rom-weaver-webapp/tests/unit/docs-routing.test.ts`.
+To add a translated guide, put it at the English guide's path under `docs/<language>/`. Add a `DOC_SOURCES` entry with `locale` and `englishSlug`. Link it from `docs/README.md`, and extend the translated-guide cases in `packages/rom-weaver-webapp/tests/unit/docs-routing.test.ts`.
 
 ## Dependencies
 

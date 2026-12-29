@@ -2,7 +2,7 @@
 
 Terapkan patch xdelta ke ROM atau citra cakram dengan halaman [Apply](https://rom-weaver.com/apply-rom-patches) rom-weaver. Anda tidak perlu memasang xdelta; berkas tetap di perangkat Anda.
 
-Antarmuka aplikasi belum tersedia dalam bahasa Indonesia, jadi nama tombol di bawah ini ditulis dalam bahasa Inggris seperti yang tampil di layar.
+Antarmuka aplikasi belum tersedia dalam bahasa Indonesia. Karena itu, nama tombol di bawah ini ditulis dalam bahasa Inggris seperti yang tampil di layar.
 
 <!-- START doctoc -->
 ## Table of contents

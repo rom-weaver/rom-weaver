@@ -65,7 +65,7 @@ Your browser downloads a new ROM. The sample ROM you started from is untouched.
 
 1. Keep the downloaded ROM, then open [Checksum file](https://rom-weaver.com/file-checksum).
 2. Add the downloaded ROM and wait for **Checksums** to show the results.
-3. Paste the SHA-1 below into **Compare with an expected checksum** and read the result under the field.
+3. Paste the SHA-1 below into **Compare with an expected checksum**. Read the result under the field.
 
 The finished sample displays `ROM WEAVER`. Its SHA-1 is:
 

@@ -80,7 +80,7 @@ sh -c 'curl -fsSL \
 
 The outer `sh -c` runs the command with POSIX shell syntax.
 
-Put any variable directly before the second `sh`. Before `curl` it never reaches the script, which then installs the latest release without a message. To install one release into another folder:
+Put any variable directly before the second `sh`. Before `curl`, the variable never reaches the script. The script then installs the latest release without a message. To install one release into another folder:
 
 ```bash
 sh -c 'curl -fsSL \
@@ -228,7 +228,7 @@ One archive serves as many machines as you like. Use the archive built for the v
 
 ## Install shell completions
 
-The Homebrew and script installers already place completion files; on Windows and for zsh you also load them, as below. The `@rom-weaver/cli` npm package ships them under `docs/completions`. For the other install methods, print the script for your shell and save it where that shell looks for one, then start a new shell:
+The Homebrew and script installers already place completion files. On Windows and for zsh you also load them, as below. The `@rom-weaver/cli` npm package ships them under `docs/completions`. For the other install methods, print the script for your shell and save it where that shell looks for one. Then start a new shell:
 
 ```bash
 # bash
@@ -248,13 +248,13 @@ rom-weaver completions fish > ~/.config/fish/completions/rom-weaver.fish
 
 Zsh reads `~/.zfunc` only when it is on `fpath`. Add `fpath=(~/.zfunc $fpath)` to `~/.zshrc`, above the `compinit` line. This also applies to the completion file the install script writes there.
 
-The Windows install script saves the PowerShell completion but does not load it. Add this line to the file `$PROFILE` names, with your own folder if you set `ROM_WEAVER_INSTALL_DIR`:
+The Windows install script saves the PowerShell completion but does not load it. Add this line to your PowerShell profile, the file `$PROFILE` names. Use your own folder if you set `ROM_WEAVER_INSTALL_DIR`:
 
 ```powershell
 . "$env:LOCALAPPDATA\rom-weaver\bin\completions\rom-weaver.ps1"
 ```
 
-With another install method on PowerShell, save the script yourself, then add the line `. "$HOME\rom-weaver.ps1"` to the file `$PROFILE` names:
+With another install method on PowerShell, save the script yourself. Then add the line `. "$HOME\rom-weaver.ps1"` to the file `$PROFILE` names:
 
 ```powershell
 rom-weaver completions powershell > "$HOME\rom-weaver.ps1"
@@ -286,7 +286,7 @@ The macOS and Linux install script writes these files. If you set one of its `RO
 - `~/.config/fish/completions/rom-weaver.fish`
 - `~/.config/elvish/lib/rom-weaver.elv`
 
-The Windows script keeps everything in `%LOCALAPPDATA%\rom-weaver\bin`. Delete that folder, then remove it from your user `Path` and remove the completion line from `$PROFILE`.
+The Windows script keeps everything in `%LOCALAPPDATA%\rom-weaver\bin`. Delete that folder and remove it from your user `Path`. Also remove the completion line from `$PROFILE`.
 
 `rom-weaver setup`, `database`, and `emulator install` also save per-user data that no package manager removes. Delete that folder as well:
 

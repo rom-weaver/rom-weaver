@@ -75,7 +75,7 @@ A copier header, often 512 bytes, changes offsets and checksums. Keep automatic 
 
 ## Wrong patch order
 
-If the first patch passes but the next fails, check **Applies to** and **Checks** on each patch. A dependent patch must follow the result it expects; **Original ROM** reads the clean source. Restore the author's order and required switches. Use only tested optional combinations.
+The first patch may pass while the next fails. Then check **Applies to** and **Checks** on each patch. A dependent patch must follow the result it expects; **Original ROM** reads the clean source. Restore the author's order and required switches. Use only tested optional combinations.
 
 ## Already modified files
 

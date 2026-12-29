@@ -69,7 +69,7 @@ The game's message changes from `HELLO WORLD` to `ROM WORLD`. The patched ROM is
 
 ## Patch a disc image
 
-For one console's files and output formats, see how to patch a [GameCube or Wii](patch-gamecube-wii-games-browser.md) or [PS2](patch-ps2-games-browser.md) game. For a 3DS cartridge image, see [Patch a 3DS ROM](patch-3ds-roms-browser.md).
+Files and output formats differ by console. See how to patch a [GameCube or Wii](patch-gamecube-wii-games-browser.md) or [PS2](patch-ps2-games-browser.md) game. For a 3DS cartridge image, see [Patch a 3DS ROM](patch-3ds-roms-browser.md).
 
 A disc patch fits one exact image layout. Add the files the author names:
 

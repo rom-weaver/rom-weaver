@@ -2,7 +2,7 @@
 
 Ubah RVZ GameCube atau Wii menjadi ISO langsung di browser. Berkas tetap di perangkat Anda selama proses ekstraksi.
 
-Antarmuka aplikasi belum tersedia dalam bahasa Indonesia, jadi nama tombol di bawah ini ditulis dalam bahasa Inggris seperti yang tampil di layar.
+Antarmuka aplikasi belum tersedia dalam bahasa Indonesia. Karena itu, nama tombol di bawah ini ditulis dalam bahasa Inggris seperti yang tampil di layar.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -18,7 +18,7 @@ Antarmuka aplikasi belum tersedia dalam bahasa Indonesia, jadi nama tombol di ba
 ## Ekstrak dan unduh ISO
 
 1. Buka [Extract](https://rom-weaver.com/extract-files).
-2. Tambahkan satu berkas `.rvz` ke bagian **Archive**. Anda juga dapat memilihnya dengan **Choose a CHD or RVZ file** di halaman ini, atau meletakkannya di sini untuk membukanya di Extract.
+2. Tambahkan satu berkas `.rvz` ke bagian **Archive**. Anda juga dapat memilihnya dengan **Choose a CHD or RVZ file** di halaman ini. Atau letakkan di sini untuk membukanya di Extract.
 3. Tunggu hingga berkas ISO muncul di bagian **Files**. Misalnya, `gim.rvz` akan menghasilkan `gim.iso`.
 4. Pastikan berkas ISO tetap terpilih, lalu pilih **Download 1 file**.
 5. Simpan berkas `.iso` dan biarkan tab tetap terbuka sampai unduhan selesai.
@@ -43,7 +43,7 @@ Extract menghasilkan `practice-disc.iso` berukuran 1.048.576 bita. SHA-1 berkas 
 
 Jika Anda masih menyimpan ISO asli, buka [Checksum](https://rom-weaver.com/file-checksum). Bandingkan nilai checksum ISO asli dan ISO hasil ekstraksi dengan algoritme yang sama.
 
-Uji ISO di emulator sebelum menghapus RVZ. Untuk menerapkan patch, Anda tidak memerlukan ISO: [terapkan patch pada cakram GameCube atau Wii](../../how-to/patch-gamecube-wii-games-browser.md) (bahasa Inggris) langsung dalam format RVZ. Untuk mengompresnya kembali, ikuti [panduan mengubah ISO ke RVZ](convert-to-rvz-browser.md).
+Uji ISO di emulator sebelum menghapus RVZ. Untuk menerapkan patch, Anda tidak memerlukan ISO. [Terapkan patch pada cakram GameCube atau Wii](../../how-to/patch-gamecube-wii-games-browser.md) (bahasa Inggris) langsung dalam format RVZ. Untuk mengompresnya kembali, ikuti [panduan mengubah ISO ke RVZ](convert-to-rvz-browser.md).
 
 ## Jika ruang penyimpanan tidak cukup
 

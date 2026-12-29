@@ -2,7 +2,7 @@
 
 Ubah paket Nintendo 3DS `.cia` yang sudah didekripsi menjadi citra kartrid `.cci` di browser. Tidak ada unggahan, dan partisi gim disalin tanpa perubahan.
 
-Antarmuka aplikasi belum tersedia dalam bahasa Indonesia, jadi nama tombol di bawah ini ditulis dalam bahasa Inggris seperti yang tampil di layar.
+Antarmuka aplikasi belum tersedia dalam bahasa Indonesia. Karena itu, nama tombol di bawah ini ditulis dalam bahasa Inggris seperti yang tampil di layar.
 
 <!-- START doctoc -->
 ## Table of contents

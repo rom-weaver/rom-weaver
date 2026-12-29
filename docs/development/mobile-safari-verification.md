@@ -103,7 +103,7 @@ Tap **Run fast matrix** for format coverage, **Run exhaustive matrix** for every
 
 Three more buttons run diagnostics:
 
-- **Run thread sweep (1-16)** repeats compression and extraction round trips at each thread count from 1 to 16.
+- **Run thread sweep (1-16)** repeats compression and extraction round trips. It covers each thread count from 1 to 16.
 - **Run shared-memory probe** reports the largest shared WASM memory the browser lets the page reserve. It does not fill that memory.
 - **Run memory growth probe** grows and writes shared memory in steps up to 2 GiB. The browser may reload the tab; reopen the page to see the last completed step.
 

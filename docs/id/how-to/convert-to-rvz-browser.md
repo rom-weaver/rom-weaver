@@ -2,7 +2,7 @@
 
 Kompres ISO GameCube atau Wii menjadi RVZ langsung di browser. Konverter ISO ke RVZ ini tidak mengunggah cakram Anda dan tidak memerlukan akun.
 
-Antarmuka aplikasi belum tersedia dalam bahasa Indonesia, jadi nama tombol di bawah ini ditulis dalam bahasa Inggris seperti yang tampil di layar.
+Antarmuka aplikasi belum tersedia dalam bahasa Indonesia. Karena itu, nama tombol di bawah ini ditulis dalam bahasa Inggris seperti yang tampil di layar.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -18,7 +18,7 @@ Antarmuka aplikasi belum tersedia dalam bahasa Indonesia, jadi nama tombol di ba
 ## Tambahkan ISO
 
 1. Buka [Compress](https://rom-weaver.com/compress-files).
-2. Tambahkan satu berkas `.iso`, `.gcm`, atau `.wbfs` GameCube atau Wii ke bagian **Inputs**. Anda juga dapat memilihnya dengan **Choose an ISO file** di halaman ini, atau meletakkannya di sini untuk membukanya di Compress.
+2. Tambahkan satu berkas `.iso`, `.gcm`, atau `.wbfs` GameCube atau Wii ke bagian **Inputs**. Anda juga dapat memilihnya dengan **Choose an ISO file** di halaman ini. Atau letakkan di sini untuk membukanya di Compress.
 3. Hapus berkas lain sebelum memilih format.
 
 Citra harus berasal dari GameCube atau Wii. Mengganti ekstensi citra lain menjadi `.iso` tidak membuatnya cocok untuk RVZ.

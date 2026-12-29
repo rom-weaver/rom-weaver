@@ -2,7 +2,7 @@
 
 Ekstrak CHD di browser tanpa mengunggah berkas. DVD menghasilkan ISO. CD dan GD-ROM Dreamcast menghasilkan BIN/CUE.
 
-Antarmuka aplikasi belum tersedia dalam bahasa Indonesia, jadi nama tombol di bawah ini ditulis dalam bahasa Inggris seperti yang tampil di layar.
+Antarmuka aplikasi belum tersedia dalam bahasa Indonesia. Karena itu, nama tombol di bawah ini ditulis dalam bahasa Inggris seperti yang tampil di layar.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -18,7 +18,7 @@ Antarmuka aplikasi belum tersedia dalam bahasa Indonesia, jadi nama tombol di ba
 ## Ekstrak isi CHD
 
 1. Buka [Extract](https://rom-weaver.com/extract-files).
-2. Tambahkan satu berkas `.chd` ke bagian **Archive**. Anda juga dapat memilihnya dengan **Choose a CHD or RVZ file** di halaman ini, atau meletakkannya di sini untuk membukanya di Extract.
+2. Tambahkan satu berkas `.chd` ke bagian **Archive**. Anda juga dapat memilihnya dengan **Choose a CHD or RVZ file** di halaman ini. Atau letakkan di sini untuk membukanya di Extract.
 3. Tunggu hingga hasil ekstraksi muncul di bagian **Files**. CD atau GD-ROM menghasilkan satu berkas BIN dan satu CUE.
 4. Untuk satu BIN per trek, buka **Options** di **Files**, lalu aktifkan **Split BIN by track**. GD-ROM kemudian menghasilkan GDI beserta berkas trek.
 
@@ -48,7 +48,7 @@ Untuk CD, gunakan BIN dan CUE yang dihasilkan. Mengganti ekstensi BIN menjadi IS
 
 Dalam [latihan dengan cakram contoh](../../tutorials/patch-compressed-disc.md) (bahasa Inggris), terapkan kedua patch terlebih dahulu. Dengan **Split BIN by track** nonaktif, ukuran BIN hasil ekstraksi adalah 32.768 bita. Buka [Checksum](https://rom-weaver.com/file-checksum) dan periksa SHA-1 berkas BIN. Nilainya harus sama dengan `ebce631d802abe7c450e3f6cb658f9679701fdd6`.
 
-Pastikan semua trek tersedia dan uji gim di emulator sebelum menghapus CHD asli. Untuk menerapkan patch pada cakram PS2, Anda tidak perlu mengekstraknya dulu: [terapkan patch pada gim PS2](../../how-to/patch-ps2-games-browser.md) (bahasa Inggris) langsung dalam format CHD. Untuk membuat CHD kembali, ikuti [cara mengubah ISO atau BIN/CUE ke CHD](convert-to-chd-browser.md).
+Pastikan semua trek tersedia dan uji gim di emulator sebelum menghapus CHD asli. Untuk menerapkan patch pada cakram PS2, Anda tidak perlu mengekstraknya dulu. [Terapkan patch pada gim PS2](../../how-to/patch-ps2-games-browser.md) (bahasa Inggris) langsung dalam format CHD. Untuk membuat CHD kembali, ikuti [cara mengubah ISO atau BIN/CUE ke CHD](convert-to-chd-browser.md).
 
 ## Jika ruang penyimpanan tidak cukup
 
