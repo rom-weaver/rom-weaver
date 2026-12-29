@@ -26,6 +26,16 @@ pub(super) struct SelectionResolutionOptions<'a> {
     pub(super) source_label: &'a str,
 }
 
+/// The container and pinned entries to turn into the selections an extract uses.
+pub(super) struct ExtractSelectionRequest<'a> {
+    pub(super) handler: &'a dyn ContainerHandler,
+    pub(super) source: &'a Path,
+    pub(super) raw_selections: Vec<String>,
+    pub(super) options: SelectionResolutionOptions<'a>,
+    /// Adds a last choice that extracts what a run without a prompt does.
+    pub(super) offer_all_files: bool,
+}
+
 /// One selectable unit in a fallback prompt: a single entry, or a loose multi-track disc
 /// (its sheet + tracks) collapsed under one display label that expands to every member.
 struct DiscSelectionGroup {
@@ -404,8 +414,8 @@ impl CliApp {
     }
 
     /// Resolves the payloads to extract, prompting when there are several. `offer_all_files` adds
-    /// a last choice to the single-select prompt that returns no selection, so the caller extracts
-    /// everything, as it does without a prompt.
+    /// a last choice to the single-select prompt. It extracts what a run without a prompt does.
+    /// Choosing it returns an empty selection.
     pub(super) fn choose_listed_payloads(
         &self,
         entries: &[ContainerListEntry],
@@ -490,8 +500,8 @@ impl CliApp {
         }
     }
 
-    /// The choice that extracts every file. Without a filter the prompt also lists the files that
-    /// extraction skips, so the label MUST say when this choice leaves some of them out.
+    /// The choice that extracts every file. Without a filter, the prompt also lists files that
+    /// extraction skips. The label MUST say when this choice leaves some of them out.
     fn all_files_candidate(
         groups: &[DiscSelectionGroup],
         options: SelectionResolutionOptions<'_>,

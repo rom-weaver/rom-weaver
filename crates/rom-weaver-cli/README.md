@@ -82,7 +82,7 @@ rom-weaver setup
 
 A source build has no built-in data. `rom-weaver setup` downloads this version's identify and cheat databases into the per-user data directory. `identify`, cheat baking, and `playlist` with a `.lpl` output need that data. Other commands work without it.
 
-A source build links native C libraries and needs **Rust 1.95+**, **CMake**, **Clang**, and a native compiler toolchain. The default `bundled-identify-data` feature lets the binary find identify and cheat data packaged beside it. The other Cargo features (`typescript-types`, `wasm-app`, `fuzzing`) serve this project's own type generation, WASM builds, and fuzz tests; they are not meant for external use.
+A source build needs **Rust 1.95+**. It links native C libraries, so it also needs **CMake**, **Clang**, and a native compiler toolchain. The default `bundled-identify-data` feature lets the binary find identify and cheat data packaged beside it. The other Cargo features are `typescript-types`, `wasm-app`, and `fuzzing`. They serve this project's own type generation, WebAssembly builds, and fuzz tests. They are not meant for external use.
 
 ## Usage
 

@@ -2215,11 +2215,6 @@ msgstr "Capture"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.cliFoot"
-msgstr "Cargo, cargo-binstall, and mise install the executable alone, so they need rom-weaver setup to download the identify and cheat databases. Every install method, with checksums and shell completions, is in the install guide."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.romHeader.cartridge"
 msgstr "Cartridge"
 
@@ -8382,6 +8377,11 @@ msgstr "Region and card block"
 #: src/presentation/localization/messages.ts
 msgid "ui.related.heading"
 msgstr "Related"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.home.cliFoot"
+msgstr "Release binaries have the identify and cheat databases built in, including those from cargo-binstall and mise. A cargo install source build needs rom-weaver setup to download them. Every install method, with checksums and shell completions, is in the install guide."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

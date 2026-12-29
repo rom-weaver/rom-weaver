@@ -1928,8 +1928,8 @@ fn identify_unknown_condition(
             Some(missing_identify_pack_hint(platform)),
         );
     }
-    // A routed platform is either selected or listed as missing, so nothing to
-    // search here means there is no database at all.
+    // A routed platform is selected or listed as missing. So nothing to search
+    // here means no database exists at all.
     if selected.is_empty() {
         return (
             Some("database_required".to_string()),
@@ -1958,6 +1958,29 @@ fn identify_unknown_condition(
         );
     }
     (None, None)
+}
+
+/// The one-line label of an `identify` report.
+fn identify_label(
+    status: IdentifyStatus,
+    matches: &[IdentifyTitleMatch],
+    condition: Option<&str>,
+    missing_platforms: &[String],
+) -> String {
+    match status {
+        IdentifyStatus::Matched => format!("identified {}", matches[0].name),
+        IdentifyStatus::Ambiguous => format!("found {} possible titles", matches.len()),
+        IdentifyStatus::Unknown => match condition {
+            Some("database_required") => match missing_platforms.first() {
+                Some(platform) => format!("no identify pack installed for {platform}"),
+                None => NO_IDENTIFY_DATABASE_LABEL.to_string(),
+            },
+            Some("unsupported_media_profile") => {
+                "this input's media profile is not supported yet".to_string()
+            }
+            _ => "no title matched the supplied database".to_string(),
+        },
+    }
 }
 
 fn identify_input_report(
@@ -2004,20 +2027,7 @@ fn identify_input_report(
         (None, None)
     };
 
-    let label = match status {
-        IdentifyStatus::Matched => format!("identified {}", matches[0].name),
-        IdentifyStatus::Ambiguous => format!("found {} possible titles", matches.len()),
-        IdentifyStatus::Unknown => match condition.as_deref() {
-            Some("database_required") => match missing_platforms.first() {
-                Some(platform) => format!("no identify pack installed for {platform}"),
-                None => NO_IDENTIFY_DATABASE_LABEL.to_string(),
-            },
-            Some("unsupported_media_profile") => {
-                "this input's media profile is not supported yet".to_string()
-            }
-            _ => "no title matched the supplied database".to_string(),
-        },
-    };
+    let label = identify_label(status, &matches, condition.as_deref(), &missing_platforms);
 
     let components = match raw_size {
         Some(size) => vec![IdentifyComponent {

@@ -160,7 +160,7 @@ Native human stdout contains only requested results. An explicit file output is 
 
 When rom-weaver infers an output name or writes additional files, it prints those names.
 
-On an interactive stderr, a line that already states the result, such as `patch apply: wrote PATH`, replaces the `COMMAND: complete` line. Each of these lines names the command as you type it.
+On an interactive stderr, a line that already states the result, such as `patch apply: wrote PATH`, replaces the `COMMAND: complete` line. Each of these lines spells a command group and its subcommand with a space, as in `patch apply`. An alias prints its canonical name, such as `weave create` for `bundle create`.
 
 `--help` wraps to the terminal width, up to 100 columns. When stdout is not a terminal, help keeps its source line breaks.
 
@@ -188,7 +188,7 @@ In human output, a dry run shows the plan and a no-write notice. JSON plans carr
 
 rom-weaver only asks interactive questions when stdin and stderr are both terminals and neither JSON mode is active. Otherwise, it decides on its own or fails.
 
-When `extract` asks which ROM of an archive to keep, the last choice is `all files`. It extracts what the same command extracts without a prompt. When the list shows files that the ignore rules skip, the choice says that it leaves them out.
+When `extract` asks which ROM of an archive to keep, the last choice is `all files`. It extracts what the same command extracts without a prompt. If the list shows ignored files, the choice says it leaves them out.
 
 `rom-weaver formats` prints the [Supported formats](formats.md) tables for the build you are running, except DCP, which uses its own Dreamcast workflow. Add `--json` for a machine-readable copy. Its JSON stays a top-level catalog object for compatibility, rather than a result document.
 
@@ -386,7 +386,7 @@ PC Engine CD inputs use `syscard3.pce` with the packaged Beetle defaults. The Su
 
 `identify` computes CRC32, MD5, and SHA-1. It searches the raw ROM and common checksum variants.
 
-Release binaries have every pack group built in: the Libretro packs plus OpenGood legacy fallbacks, and the Libretro cheat shards for the platforms in the [cheat database reference](cheat-database.md). Source builds have none until `setup`. Each pack uses Brotli, and optional groups also ship as separate Brotli-compressed tar archives. The default `bundled-identify-data` feature enables built-in and packaged lookup.
+Release binaries have every pack group built in. These are the Libretro packs and OpenGood legacy fallbacks. They also have Libretro cheat shards for the platforms in the [cheat database reference](cheat-database.md). Source builds have none until `setup`. Each pack uses Brotli, and optional groups also ship as separate Brotli-compressed tar archives. The default `bundled-identify-data` feature enables built-in and packaged lookup.
 
 Native identify performs no network access.
 
@@ -410,7 +410,9 @@ Installed packs live in one directory. The default is the per-user data director
 
 ### `setup`
 
-`rom-weaver setup` installs the identify packs and the cheat shards into the directory above, downloading them from this version's GitHub release. It is for source builds such as `cargo install`. Release binaries have this data built in, so there `setup` downloads nothing unless you pass `--force` or `--from`. A per-user copy that another release installed is replaced, not reported as current. `setup` checks the user-installed `full-v1/` database; data beside the executable does not satisfy that check.
+`rom-weaver setup` installs the identify packs and the cheat shards into the directory above, downloading them from this version's GitHub release. It is for source builds such as `cargo install`. Release binaries have this data built in, so there `setup` downloads nothing unless you pass `--force` or `--from`.
+
+A per-user copy that another release installed is replaced, not reported as current. `setup` checks the user-installed `full-v1/` database; data beside the executable does not satisfy that check.
 
 - `--database-dir DIR` installs somewhere other than the per-user data directory.
 - `--from ARCHIVE` installs a local `rom-weaver-identify-data.tar.br` and makes no network request. Its packs are verified against the index it carries. This check does not establish that the archive came from the same release as the CLI.
@@ -438,7 +440,7 @@ Native builds only; the browser build reports them as unsupported. Every subcomm
 
 `status` includes raw packs in the database directory and compressed packs under `full-v1/packs/`. Size and SHA-256 describe the stored file bytes, including compression. When both copies exist for one slug, the raw pack takes precedence. `remove` deletes both copies and their cheat shards; it does not delete data packaged beside the executable.
 
-The subcommands that change the database (`install-all`, `install-group`, `import-redump`, `install`, `update`, and `remove`) print one line on stderr that says what they did. `-q` hides it. An import that leaves out games over the size limits of a pack also warns with their count, which JSON reports in `details.skipped_over_caps`.
+These subcommands change the database: `install-all`, `install-group`, `import-redump`, `install`, `update`, and `remove`. Each prints one line on stderr that says what it did. `-q` hides it. An import that leaves out games over the size limits of a pack also warns with their count, which JSON reports in `details.skipped_over_caps`.
 
 `<SYSTEM>` is a canonical platform name or alias. Platforms that OpenGood covers stay built in and do not install from Redump.
 

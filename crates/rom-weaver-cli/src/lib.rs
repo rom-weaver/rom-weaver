@@ -197,16 +197,14 @@ detected platform pick the pack. Nothing is uploaded."
 Install the identify database this build's `identify` command searches, plus
 the cheat shards that `cheat` and weave cheat steps read.
 
-Run it once after installing rom-weaver by a method that ships only the
-executable, such as `cargo binstall` or `cargo install`. The Homebrew, scoop,
-npm, and Docker packages already carry the database and need no setup. The
-install scripts add it only when `brotli` is on PATH; without it, run setup.
-Running setup always installs a separate per-user copy.
+Release binaries have this data built in, so `setup` reports it and downloads
+nothing. Run it once after building rom-weaver from source, such as with
+`cargo install`.
 
-The download comes from this version's GitHub release and lands in the per-user
-data directory. Repeating setup reports the existing per-user copy; --force
-installs it again. `database install-all` is the same command, and
-`database install-group` adds the optional packs."
+A build without the data downloads it from this version's GitHub release into
+the per-user data directory, and repeating setup reports that copy. --force
+installs a per-user copy on any build. `database install-all` is the same
+command, and `database install-group` adds the optional packs."
         )
     )]
     // Database installation uses native data directories; the browser stages packs separately.

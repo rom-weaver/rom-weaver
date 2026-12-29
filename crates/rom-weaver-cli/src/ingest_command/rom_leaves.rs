@@ -388,19 +388,19 @@ impl CliApp {
         // patch leaf rather than resolving/prompting a payload choice. The ROM pass keeps interactive
         // resolution (keep-one disambiguation).
         let selections = if interactive {
-            self.resolved_extract_selections(
+            let request = ExtractSelectionRequest {
                 handler,
                 source,
-                raw_selections.to_vec(),
-                SelectionResolutionOptions {
+                raw_selections: raw_selections.to_vec(),
+                options: SelectionResolutionOptions {
                     kind_filter,
                     split_bin,
                     ignore_common_files: !no_ignore,
                     source_label,
                 },
-                false,
-                context,
-            )?
+                offer_all_files: false,
+            };
+            self.resolved_extract_selections(request, context)?
         } else {
             raw_selections.to_vec()
         };

@@ -1,6 +1,6 @@
-//! The identify and cheat data compiled into this binary, addressed as files
-//! under a virtual root, so the disk readers serve it without a second code
-//! path. A path outside that root reads from disk. See `build.rs`.
+//! The identify and cheat data compiled into this binary. Its files sit under
+//! a virtual root. Disk readers can then serve it without a second code path.
+//! A path outside that root reads from disk. See `build.rs`.
 
 use std::{
     borrow::Cow,

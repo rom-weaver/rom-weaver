@@ -2,8 +2,9 @@
 //!
 //! `ROM_WEAVER_BUILTIN_IDENTIFY_DIR` names a data tree (`index.json`,
 //! `catalog.json`, `packs/`, `cheats/`), absolute or relative to the workspace
-//! root. When it is unset, the table is empty and the binary reads this data
-//! from disk only, which keeps the published crate small.
+//! root. When `ROM_WEAVER_BUILTIN_IDENTIFY_DIR` is unset, the table is empty.
+//! The binary then reads this data from disk only, which keeps the published
+//! crate small.
 
 use std::{
     env,

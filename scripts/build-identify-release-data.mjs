@@ -294,8 +294,8 @@ export const buildIdentifyReleaseData = (options) => {
         join(out, `optional-${group.id}`),
       ),
     );
-  // Release binaries compile this tree in (crates/rom-weaver-cli/build.rs), so
-  // it holds every system, the optional groups included.
+  // Release binaries compile this tree in (crates/rom-weaver-cli/build.rs). It
+  // holds every system, including the optional groups.
   const builtin = buildArchive(
     { ...defaultGroup, systems: allSystems.map(({ slug }) => slug) },
     null,

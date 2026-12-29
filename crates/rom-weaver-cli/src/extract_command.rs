@@ -1,4 +1,6 @@
-use super::selection_resolution::{SelectionExtract, SelectionResolutionOptions};
+use super::selection_resolution::{
+    ExtractSelectionRequest, SelectionExtract, SelectionResolutionOptions,
+};
 use super::*;
 use rom_weaver_core::{VALIDATION_CODE_EXTRACT_NO_CONTAINER, ValidationCodeError};
 
@@ -305,20 +307,20 @@ impl CliApp {
         // payload paths instead of every entry: keep unambiguous payloads whole, otherwise prompt the
         // host (the same resolution is applied per nested level during the descent below). This is
         // what lets the browser "just extract" with no separate `list` command.
-        let selections = match self.resolved_extract_selections(
+        let request = ExtractSelectionRequest {
             handler,
-            run.source,
-            selections,
-            SelectionResolutionOptions {
+            source: run.source,
+            raw_selections: selections,
+            options: SelectionResolutionOptions {
                 kind_filter: run.kind_filter,
                 split_bin: run.split_bin,
                 ignore_common_files: run.ignore_common_files,
                 source_label: "extract input",
             },
             // The browser's selection dialog has no such choice.
-            cfg!(not(target_arch = "wasm32")),
-            run.context,
-        ) {
+            offer_all_files: cfg!(not(target_arch = "wasm32")),
+        };
+        let selections = match self.resolved_extract_selections(request, run.context) {
             Ok(selections) => selections,
             Err(error) => {
                 return OperationReport::failed_with_error(
@@ -438,16 +440,18 @@ impl CliApp {
     /// "keep one ROM" / multi-patch dialog). Returns the caller's selections verbatim when
     /// interactive selection is off or the caller already pinned entries. Shared by `extract` and
     /// `ingest` so the browser gets identical "just extract the right payload" behavior.
-    /// `offer_all_files` adds a last choice that extracts what a run without a prompt does.
     pub(super) fn resolved_extract_selections(
         &self,
-        handler: &dyn ContainerHandler,
-        source: &Path,
-        raw_selections: Vec<String>,
-        options: SelectionResolutionOptions<'_>,
-        offer_all_files: bool,
+        request: ExtractSelectionRequest<'_>,
         context: &OperationContext,
     ) -> Result<Vec<String>> {
+        let ExtractSelectionRequest {
+            handler,
+            source,
+            raw_selections,
+            options,
+            offer_all_files,
+        } = request;
         if !(self.interactive_selection_enabled && raw_selections.is_empty()) {
             return Ok(raw_selections);
         }
