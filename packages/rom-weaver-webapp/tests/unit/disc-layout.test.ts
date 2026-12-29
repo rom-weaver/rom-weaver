@@ -113,7 +113,7 @@ describe("disc sets", () => {
 describe("disc rewrite", () => {
   it("merges extracted tracks and keeps other outputs", async () => {
     const extra = publicOutput(file("notes.txt", "x"));
-    const result = await applyDiscLayout([...splitSet().map(publicOutput), extra], false, compression);
+    const result = await applyDiscLayout([...splitSet().map(publicOutput), extra], { compression, split: false });
 
     expect(extract).toHaveBeenCalledWith(expect.objectContaining({ options: { chdSplitBin: false } }));
     expect(result.outputs.map((output) => output.fileName)).toEqual(["notes.txt", "g.cue", "g.bin"]);
@@ -121,17 +121,17 @@ describe("disc rewrite", () => {
   });
 
   it("leaves a disc that is already in the layout or has missing tracks", async () => {
-    await applyDiscLayout(splitSet().map(publicOutput), true, compression);
-    await layOutDiscFiles(splitSet().slice(0, 2), false, compression);
+    await applyDiscLayout(splitSet().map(publicOutput), { compression, split: true });
+    await layOutDiscFiles(splitSet().slice(0, 2), { compression, split: false });
     expect(extract).not.toHaveBeenCalled();
   });
 
   it("keeps two sheets that share files as they are, each file once", async () => {
     const files = [...splitSet(), file("other.cue", twoFileCue)];
-    const laid = await layOutDiscFiles(files, false, compression);
+    const laid = await layOutDiscFiles(files, { compression, split: false });
     expect(laid.files.map((entry) => entry.name).sort()).toEqual(files.map((entry) => entry.name).sort());
     const outputs = files.map(publicOutput);
-    expect((await applyDiscLayout(outputs, false, compression)).outputs).toEqual(outputs);
+    expect((await applyDiscLayout(outputs, { compression, split: false })).outputs).toEqual(outputs);
     expect(extract).not.toHaveBeenCalled();
   });
 
@@ -158,14 +158,14 @@ describe("disc rewrite", () => {
     { case: "a BIN that belongs to no sheet", extra: [file("G.BIN", 5)] },
   ])("keeps a disc whose merged name would take $case", async ({ extra }) => {
     const files = [...splitSet(), ...extra];
-    const laid = await layOutDiscFiles(files, false, compression);
+    const laid = await layOutDiscFiles(files, { compression, split: false });
     expect(extract).not.toHaveBeenCalled();
     expect(laid.files.map((entry) => entry.name).sort()).toEqual(files.map((entry) => entry.name).sort());
   });
 
   it("keeps a disc whose sheet the engine rejects, and says so", async () => {
     extract.mockRejectedValue(Object.assign(new Error("unsupported directive `CDTEXTFILE`"), { kind: "validation" }));
-    const laid = await layOutDiscFiles(splitSet(), false, compression);
+    const laid = await layOutDiscFiles(splitSet(), { compression, split: false });
     expect(laid.files.map((entry) => entry.name).sort()).toEqual(
       splitSet()
         .map((entry) => entry.name)
@@ -173,7 +173,7 @@ describe("disc rewrite", () => {
     );
     expect(laid.warnings).toEqual(["Kept g.cue as stored: unsupported directive `CDTEXTFILE`"]);
     const outputs = splitSet().map(publicOutput);
-    expect((await applyDiscLayout(outputs, false, compression)).outputs).toEqual(outputs);
+    expect((await applyDiscLayout(outputs, { compression, split: false })).outputs).toEqual(outputs);
   });
 
   it("gives CHD output the container's disc as stored, and other outputs the chosen layout", async () => {
@@ -235,7 +235,7 @@ describe("disc rewrite", () => {
       file("h (Track 2).bin", 1),
     ];
 
-    await expect(layOutDiscFiles([...splitSet(), ...second], false, compression)).rejects.toThrow("boom");
+    await expect(layOutDiscFiles([...splitSet(), ...second], { compression, split: false })).rejects.toThrow("boom");
     for (const output of written) expect(output.dispose).toHaveBeenCalledOnce();
   });
 });

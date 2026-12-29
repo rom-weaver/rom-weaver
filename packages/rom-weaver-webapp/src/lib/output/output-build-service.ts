@@ -792,7 +792,7 @@ const layOutDiscEntries = async ({
   const { discs } = await readDiscSets(files);
   const isRewrite = discs.some((disc) => !disc.missing.length && planDiscLayout(disc, split).changed);
   const laidOut = isRewrite
-    ? await layOutDiscFiles(files, split, runtime.compression, { signal: options?.signal })
+    ? await layOutDiscFiles(files, { compression: runtime.compression, signal: options?.signal, split })
     : { dispose: undefined, files, warnings: [] };
   const named = await nameDiscFiles(laidOut.files, discName).catch(async (error: unknown) => {
     await laidOut.dispose?.().catch(() => undefined);

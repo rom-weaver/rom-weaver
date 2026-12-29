@@ -5,7 +5,7 @@ import { createLocalizer } from "../../src/presentation/localization/index.ts";
 import { useExtractSession } from "../../src/webapp/use-extract-session.ts";
 
 const rewrite = vi.hoisted(() => ({
-  applyDiscLayout: vi.fn(async (outputs: unknown[], split: boolean) => {
+  applyDiscLayout: vi.fn(async (outputs: unknown[], { split }: { split: boolean }) => {
     if (split) throw new Error("rewrite failed");
     return { created: [], outputs, warnings: [] };
   }),

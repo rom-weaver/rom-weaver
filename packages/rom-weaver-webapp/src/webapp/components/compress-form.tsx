@@ -305,7 +305,7 @@ const runCompression = async (
   }
   await runs.discRun.run(request, async (signal) => {
     const { compression } = await loadBrowserRuntime();
-    return layOutDiscFiles(files, split, compression, { signal });
+    return layOutDiscFiles(files, { compression, signal, split });
   });
 };
 

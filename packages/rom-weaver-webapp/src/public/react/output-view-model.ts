@@ -205,7 +205,17 @@ const createOutputOptions = (
     value: option,
   }));
 
-const createApplyOutputOptions = createOutputOptions;
+/** With `splitBin` off a run merges a GDI into one BIN and a CUE, so it names those files. */
+const createApplyOutputOptions = (
+  compressionOptions: readonly string[],
+  source: GeneratedOutputSource | undefined,
+  splitBin: boolean,
+): OutputOption[] =>
+  createOutputOptions(compressionOptions, source).map((option) =>
+    !splitBin && option.label === GDI_DISC_LABEL
+      ? { ...option, label: `${CUE_TRACK_LABEL}/${CUE_SHEET_LABEL}` }
+      : option,
+  );
 
 /**
  * Compression-type options for the output "Options" panel. The uncompressed

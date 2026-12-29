@@ -45,7 +45,7 @@ describe("CompressForm", () => {
     let signal: AbortSignal | undefined;
     let stopWriting: () => void = () => undefined;
     discRewrite.layOutDiscFiles.mockImplementation(
-      (_files, _split, _compression, options: { signal: AbortSignal }) =>
+      (_files, options: { signal: AbortSignal }) =>
         new Promise((_resolve, reject) => {
           signal = options.signal;
           stopWriting = () => reject(new Error("aborted"));

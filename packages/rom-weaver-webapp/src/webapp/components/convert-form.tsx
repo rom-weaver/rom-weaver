@@ -490,8 +490,7 @@ const ConvertForm = ({
   const activeFormat = getActiveFormat(compressRun, runFormat, selectedFormat);
   const { extract, split } = extractSession;
   const disc = useConvertDisc({
-    extract,
-    extractedDiscs: extractSession.discs,
+    extraction: extractSession,
     files,
     validated: current?.validated ?? null,
   });
@@ -521,7 +520,8 @@ const ConvertForm = ({
   const { isStopping: isExtractStopping, reset: resetExtract, setError: setExtractError } = extractSession;
   const { cancel: cancelDisc, isStopping: isDiscStopping } = discRun;
 
-  const canRun = !(disabled || staging || disc.missingTracks || needsCue) && files.length > 0;
+  const isRunBlocked = disabled || staging || disc.missingTracks || needsCue;
+  const canRun = !isRunBlocked && files.length > 0;
 
   const autoSavedRef = useRef<typeof extractOutputs | null>(null);
 

@@ -122,9 +122,22 @@ fn gdi_merges_to_a_warned_cue_and_splits_to_a_gdi() {
 
     let merged = extract(&temp, "disc.gdi", "merged", &[]);
     assert!(merged.contains("Dreamcast"), "{merged}");
-    assert_eq!(read(&temp, "merged/disc.bin"), tracks.concat());
+    // The 442-frame gap after track 1 keeps track 2 at its address. The gap before the
+    // high-density area is left to the `REM` line.
+    let mut expected = tracks[0].clone();
+    expected.resize(450 * SECTOR, 0);
+    expected.extend([tracks[1].as_slice(), &tracks[2]].concat());
+    assert_eq!(read(&temp, "merged/disc.bin"), expected);
     let cue = String::from_utf8(read(&temp, "merged/disc.cue")).expect("cue");
     assert!(cue.contains("REM HIGH-DENSITY AREA\n  TRACK 03"), "{cue}");
+    assert!(
+        cue.contains("TRACK 02 AUDIO\n    INDEX 01 00:06:00"),
+        "{cue}"
+    );
+    assert!(
+        cue.contains("TRACK 03 MODE1/2352\n    INDEX 01 00:06:12"),
+        "{cue}"
+    );
 
     let split = extract(&temp, "disc.gdi", "split", &["--split-bin"]);
     assert!(!split.contains("warning"), "{split}");
@@ -219,4 +232,31 @@ fn disc_sheet_extract_protects_case_variant_track_names() {
     );
     assert!(refused.contains("over a track"), "{refused}");
     assert_eq!(read(&temp, "TRACK.bin"), track);
+}
+
+#[test]
+fn merged_gdi_refuses_gaps_larger_than_a_gd_rom() {
+    let temp = setup_temp_dir();
+    for name in ["t1.bin", "t2.bin", "t3.bin"] {
+        write(&temp, name, &track_bytes(1, 4));
+    }
+    write(
+        &temp,
+        "disc.gdi",
+        b"3\n1 0 4 2352 t1.bin 0\n2 45000 4 2352 t2.bin 0\n3 4000000 4 2352 t3.bin 0\n",
+    );
+
+    let refused = run(
+        &[
+            "extract",
+            "--input",
+            &path_of(&temp, "disc.gdi"),
+            "--output",
+            &path_of(&temp, "out"),
+        ],
+        1,
+    );
+    assert!(refused.contains("more than a GD-ROM"), "{refused}");
+    assert!(!temp.child("out/disc.bin").path().exists());
+    assert!(!temp.child("out/disc.cue").path().exists());
 }

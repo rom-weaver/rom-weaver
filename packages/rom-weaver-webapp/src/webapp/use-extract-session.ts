@@ -79,7 +79,7 @@ const layOutExtractedSet = async (
 ): Promise<ExtractedSet> => {
   const discs = await readOutputDiscs(base);
   if (!discs.length) return { ...EMPTY_SET, base, outputs: base, split };
-  const layout = await applyDiscLayout(base, split, await loadCompressionRuntime(), options);
+  const layout = await applyDiscLayout(base, { ...options, compression: await loadCompressionRuntime(), split });
   return { base, created: layout.created, discs, layoutWarnings: layout.warnings, outputs: layout.outputs, split };
 };
 

@@ -338,9 +338,10 @@ impl ContainerHandlerOperations for DiscSheetHandler {
                 size: Some(track_bytes(track)),
             }));
         } else {
+            let merged = merged_bin_layout(&disc.layout, disc.high_density_first)?;
             entries.push(ContainerListEntry {
                 path: format!("{stem}.bin"),
-                size: Some(disc.layout.tracks.iter().map(track_bytes).sum()),
+                size: Some(merged.tracks.iter().map(track_bytes).sum()),
             });
         }
         Ok(entries)

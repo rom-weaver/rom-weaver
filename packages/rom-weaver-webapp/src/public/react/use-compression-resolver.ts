@@ -17,7 +17,7 @@ import {
 } from "../../lib/compression/rom-specific-format-support.ts";
 import type { CompressionFormat } from "../../types/settings.ts";
 import { getBinarySourceFileName, getBinarySourceSize } from "./input-session-helpers.ts";
-import { createOutputOptions } from "./output-view-model.ts";
+import { createApplyOutputOptions } from "./output-view-model.ts";
 import type { ApplyPatchFormSettings, BinarySource } from "./patcher-form.ts";
 import type { RomInputRowState } from "./patcher-ui-state.ts";
 import {
@@ -247,9 +247,10 @@ const useCompressionResolver = ({
       romInputs,
       z3dsLabelSource,
     });
+  const splitBin = !!activeSettings.output?.splitBin;
   const outputOptions = useMemo(
-    () => createOutputOptions(supportedCompressionOptions, z3dsLabelSource),
-    [supportedCompressionOptions, z3dsLabelSource],
+    () => createApplyOutputOptions(supportedCompressionOptions, z3dsLabelSource, splitBin),
+    [splitBin, supportedCompressionOptions, z3dsLabelSource],
   );
   const selectedOutputOptionLabel = useMemo(
     () => outputOptions.find((option) => option.value === displayedCompression)?.label,
