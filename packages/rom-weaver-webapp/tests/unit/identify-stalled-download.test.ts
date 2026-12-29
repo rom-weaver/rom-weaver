@@ -28,7 +28,7 @@ const INDEX = {
 };
 const CATALOG = { format: "rom-weaver-identify-catalog-v1", platforms: [] };
 
-/** Answers every request but those for `stalled` files, which stay open until the test answers them. */
+/** Answers every request except for `stalled` files. Those stay open until the test answers them. */
 const stubNetwork = (...stalled: string[]) => {
   const requests: string[] = [];
   const waiting: { fail: () => void; answer: () => void }[] = [];
@@ -175,7 +175,7 @@ it("a stalled catalog that fails does not answer for the request that replaced i
 it("a retry does not wait for a younger download that waits for the stalled one", async () => {
   const network = stubNetwork("index");
   await cancelAfter(3000, byName, () => expect(network.sent()).toBe(1));
-  // The title index has no request of its own yet: it waits for the index requested before.
+  // The title index has no request of its own yet. It waits on the earlier index request.
   await cancelAfter(3000, byTitle, () => expect(network.sent()).toBe(1));
   network.recover();
   expect(await byTitle()).toHaveProperty("status");

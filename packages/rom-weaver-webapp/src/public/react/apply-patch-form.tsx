@@ -599,7 +599,7 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
   const prepareHandlersRef = useRef<ApplyWorkflowPrepareHandlers | null>(null);
   /** The staging passes that have not started yet. */
   const queuedStagePassesRef = useRef(new Set<ApplyWorkflowSessionInput>());
-  /** Set while a pass waits for its ROM: reads the patches of the passes queued behind it. */
+  /** Set while a pass waits for its ROM. It reads the patches of the passes queued behind it. */
   const stageQueuedPatchesRef = useRef<(() => void) | null>(null);
   const { onSettingsChange } = props;
   const handleSettingsChange = useCallback(

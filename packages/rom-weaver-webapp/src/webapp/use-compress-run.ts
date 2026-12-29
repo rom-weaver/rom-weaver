@@ -61,7 +61,7 @@ const useCompressRun = (localizer: Localizer) => {
   const isStopping = useCallback(() => !!abortRef.current?.signal.aborted, []);
 
   const saveAutomatically = async (result: PublicOutput, runId: number) => {
-    // The forms MUST NOT release the output while it is being saved, by the run or by a download tap.
+    // The forms MUST NOT release the output while a run or a download tap saves it.
     setDownloadBusy(true);
     try {
       // Not interactive: the run's tap is too old for a share sheet. The download tap opens one.

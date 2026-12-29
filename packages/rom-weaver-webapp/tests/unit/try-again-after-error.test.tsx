@@ -36,7 +36,7 @@ const readySource = (file: File) => ({
   warnings: [],
 });
 
-/** A create or trim workflow that loads every ROM once `mocks.loading` ends and runs through `mocks.run`. */
+/** A fake create or trim workflow. ROMs load when `mocks.loading` ends, and runs use `mocks.run`. */
 class FakeWorkflow {
   id = "fake-workflow";
   private readonly sources = new Map<string, ReturnType<typeof readySource>>();

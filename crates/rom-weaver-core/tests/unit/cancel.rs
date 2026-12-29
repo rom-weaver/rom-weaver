@@ -441,7 +441,7 @@ fn a_failed_output_is_discarded_only_when_the_run_created_it() {
 
     assert_eq!(fs::read(&existing).expect("kept output"), b"original");
     assert!(!partial.exists());
-    // The name is free again, so a later cleanup must not touch a file that appears there.
+    // The name is free again. A later cleanup MUST NOT touch a file that appears there.
     fs::write(&partial, b"other").expect("write unrelated file");
     remove_in_progress_outputs();
     assert!(partial.exists());
@@ -479,7 +479,7 @@ impl tracing::Subscriber for RegistryFreeOnEvent {
     fn exit(&self, _: &tracing::span::Id) {}
 }
 
-/// A log write can block on a reader that stopped, and a second Ctrl-C needs the registry.
+/// A log write can block on a stopped reader. A second Ctrl-C then needs the registry.
 #[test]
 fn discarding_an_output_logs_without_holding_the_registry() {
     let _registry = REGISTRY_LOCK

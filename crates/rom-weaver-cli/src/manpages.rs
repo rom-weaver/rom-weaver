@@ -5,6 +5,7 @@ use std::{
 };
 
 use clap::Command;
+use rom_weaver_core::StagedOutput;
 
 fn assert_documented(command: &Command, path: &[String]) {
     let invocation = path.join(" ");
@@ -141,7 +142,10 @@ pub fn write_man_pages(
     });
     let mut count = 0;
     for (name, contents) in entries {
-        fs::write(output_dir.join(name), contents)?;
+        // Staged, so a failed write keeps the page already installed.
+        let staged = StagedOutput::new(&output_dir.join(name)).map_err(io::Error::other)?;
+        fs::write(staged.path(), contents)?;
+        staged.commit().map_err(io::Error::other)?;
         count += 1;
     }
     Ok(count)

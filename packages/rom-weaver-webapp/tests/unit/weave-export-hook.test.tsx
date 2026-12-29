@@ -409,7 +409,7 @@ describe("useWeaveExport", () => {
     await exportWith(new Set(), "after the edit");
     expect(result.current.downloadable).toBe(true);
 
-    // A patch switched off after the press is not in the weave, which read the switches as it was pressed.
+    // A patch switched off after the press does not reach the weave. Switches are read at the press.
     rerender({ disabled: new Set(), revision: "next" });
     await exportWith(new Set(["one"]), "switched off");
     expect(saveAs).toHaveBeenCalledTimes(2);
@@ -472,7 +472,7 @@ describe("useWeaveExport", () => {
   });
 
   describe("when the patch list changes after the press", () => {
-    /** Like the form: the files come from the render, while the patch IDs and cards are read live. */
+    /** Like the form, the files come from the render. Patch IDs and cards are read live. */
     const renderPatchList = (names: string[], overrides: Record<string, unknown> = {}) => {
       let live = names;
       const view = renderHook(

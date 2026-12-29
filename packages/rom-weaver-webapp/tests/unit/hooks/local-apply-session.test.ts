@@ -563,7 +563,7 @@ describe("useLocalApplyPatchFormSession apply flow", () => {
   });
 
   describe("the automatic open after a run", () => {
-    /** A run whose result the Emulator already holds, so opening it only takes a switch to it. */
+    /** The Emulator already holds this run's result, so opening it only takes a switch. */
     const renderRun = (overrides: Partial<LocalApplyPatchFormSessionOptions> = {}) => {
       let finishApply: () => void = () => undefined;
       const applyPatches = vi.fn(

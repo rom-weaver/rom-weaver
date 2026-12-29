@@ -64,8 +64,8 @@ fn fill_solid_comment_with_codes(
     }
 }
 
-/// SOLID and DPS patches store the name of their own file. One that is written under a
-/// temporary name first must still store the name of `output`.
+/// SOLID and DPS patches store their own file name. One written under a temporary name first
+/// MUST still store the name of `output`.
 fn keep_stored_patch_name(
     options: &mut Option<PatchCreateFormatOptions>,
     format_name: &str,
@@ -447,8 +447,8 @@ impl CliApp {
                 context.single_thread_execution(),
             )
         };
-        // `--force` over an existing file builds a sibling first, so a failed or
-        // cancelled run keeps the original.
+        // `--force` over an existing file builds a sibling first.
+        // So a failed or cancelled run keeps the original.
         let staged_output = match StagedOutput::new(&create_output) {
             Ok(staged_output) => staged_output,
             Err(error) => return create_failed(error),

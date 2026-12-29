@@ -464,8 +464,8 @@ const readSettledSession = async ({
     return { packedRevision, patchIds, sources };
   };
   let session: Awaited<ReturnType<typeof readSources>>;
-  // The files and patch IDs are matched by position, so files that changed during the read are read again.
-  // An edit made just before the press can also arrive during the read. It MUST NOT count as a later change.
+  // The files and patch IDs match by position, so changed files are read again.
+  // An edit made just before the press can arrive during the read. It MUST NOT count as a later change.
   do session = await readSources();
   while (session.packedRevision !== getRevision() || !isSameKeyList(session.patchIds, getPatchIds()));
   return session;
@@ -500,7 +500,7 @@ const useWeaveExport = ({
   const [progress, setProgress] = useState<WeaveExportProgress | null>(null);
   const [downloadableOutput, setDownloadableOutput] = useState<PublicOutput | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
-  // `busy` reaches the button only after a render, so a second click needs its own lock.
+  // A second click can land before `busy` renders, so it needs its own lock.
   const runningRef = useRef(false);
   // Counts the choices that an export reads as it is pressed. An export that a later choice overtook is saved
   // but not kept on offer.
@@ -513,7 +513,7 @@ const useWeaveExport = ({
   const sourcesRevisionRef = useRef(sourcesRevision);
   const disabledPatchIdsRef = useRef(disabledPatchIds);
   disabledPatchIdsRef.current = disabledPatchIds;
-  // The patch list can change while a pressed export waits, so it reads the files of the latest render.
+  // A pressed export can outlast a patch list change, so it reads the latest render's files.
   const getSessionSourcesRef = useRef(getSessionSources);
   getSessionSourcesRef.current = getSessionSources;
   // The sources captured when the export ran, so the run stays aligned even if

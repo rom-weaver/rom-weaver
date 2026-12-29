@@ -76,32 +76,64 @@ describe("SelectionCheckList", () => {
   });
 
   it("does not search the list of selected files once per row", () => {
-    const many = Array.from({ length: 50 }, (_, index) => ({
+    const many = Array.from({ length: 500 }, (_, index) => ({
       defaultSelected: true,
       id: `file-${index}`,
       name: `file-${index}`,
       selectable: true,
     }));
-    let searches = 0;
-    const spies = (["includes", "indexOf"] as const).map((method) => {
-      const original = Array.prototype[method] as (...args: unknown[]) => unknown;
-      return vi.spyOn(Array.prototype, method).mockImplementation(function (this: unknown[], ...args: unknown[]) {
-        if (this[0] === "file-0") searches += 1;
-        return original.apply(this, args) as never;
-      });
-    });
+    let idReads = 0;
+    // Count element reads on every derived id list, so a built-in search and a hand-written scan both show.
+    // The elements are redefined in place, which also covers a list that a loop fills with `push`.
+    const counted = new WeakSet<unknown[]>();
+    const countReads = (ids: unknown[], added: number) => {
+      const isCounted = counted.has(ids);
+      if (!isCounted && Object.getOwnPropertyDescriptor(ids, 0)?.value !== "file-0") return;
+      counted.add(ids);
+      for (let index = isCounted ? ids.length - added : 0; index < ids.length; index += 1) {
+        const id = ids[index];
+        Object.defineProperty(ids, index, {
+          configurable: true,
+          enumerable: true,
+          get: () => {
+            idReads += 1;
+            return id;
+          },
+        });
+      }
+    };
+    // Plain replacements, because a `vi.spyOn` spy on `push` calls `push` itself.
+    const { filter, map, push } = Array.prototype;
+    const { from } = Array;
+    const counting = <TResult,>(build: (...args: never[]) => TResult) =>
+      function (this: unknown, ...args: never[]) {
+        const built = build.apply(this, args);
+        countReads(built as unknown[], (built as unknown[]).length);
+        return built;
+      };
+    Array.prototype.filter = counting(filter) as typeof filter;
+    Array.prototype.map = counting(map) as typeof map;
+    Array.from = counting(from) as typeof from;
+    Array.prototype.push = function (this: unknown[], ...args: unknown[]) {
+      const length = push.apply(this, args);
+      countReads(this, args.length);
+      return length;
+    };
     try {
       const { getAllByRole, getByRole } = render(
         <SelectionCheckList items={many} onSubmit={vi.fn()} submitLabel={submitLabel} />,
       );
-      expect(countChecked(getAllByRole("checkbox"))).toBe(50);
+      expect(countChecked(getAllByRole("checkbox"))).toBe(500);
       fireEvent.click(getAllByRole("checkbox")[7] as HTMLElement);
-      expect(countChecked(getAllByRole("checkbox"))).toBe(49);
+      expect(countChecked(getAllByRole("checkbox"))).toBe(499);
       expect(getByRole("button", { name: "Select all" })).toBeTruthy();
     } finally {
-      for (const spy of spies) spy.mockRestore();
+      Object.assign(Array.prototype, { filter, map, push });
+      Array.from = from;
     }
-    expect(searches).toBe(0);
+    // A few passes over the ids for each render; one scan per row would be over 100 passes.
+    expect(idReads).toBeGreaterThan(0);
+    expect(idReads).toBeLessThan(many.length * 20);
   });
 
   it("keeps an explicit default selection", () => {

@@ -2465,8 +2465,8 @@ fn compress_create_failure_names_the_output_path_for_every_create_format() {
     }
 }
 
-/// A create that runs out of disk leaves no broken file under the final name, and `--force`
-/// keeps the file it was going to replace.
+/// A create that runs out of disk leaves no broken file under the final name.
+/// `--force` keeps the file it was going to replace.
 #[cfg(target_os = "linux")]
 #[test]
 fn a_full_disk_leaves_no_broken_output_under_the_final_name() {
@@ -2568,8 +2568,8 @@ fn a_full_disk_leaves_no_broken_output_under_the_final_name() {
     );
 }
 
-/// SOLID and DPS patches store their own file name, so building a replacement elsewhere first must
-/// not change what is stored.
+/// SOLID and DPS patches store their own file name.
+/// Building a replacement elsewhere first MUST NOT change it.
 #[test]
 fn a_forced_patch_create_stores_the_name_of_the_final_file() {
     let temp = setup_temp_dir();
@@ -2613,8 +2613,8 @@ fn a_forced_patch_create_stores_the_name_of_the_final_file() {
     }
 }
 
-/// A forced `patch create` over a file that a rename would change writes it in place: the hard
-/// link, its mode, and the name that SOLID and DPS store all stay.
+/// A forced `patch create` writes in place when a rename would change the file.
+/// The hard link, the mode, and the name that SOLID and DPS store all stay.
 #[cfg(unix)]
 #[test]
 fn a_forced_patch_create_keeps_the_links_and_mode_of_the_old_patch() {

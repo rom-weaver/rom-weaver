@@ -7276,7 +7276,7 @@ fn weave_create_msu1_dry_run_checks_the_pack_and_leaves_outputs_absent() {
     }
 }
 
-/// The first Ctrl-C ends a run that waits for a server which sent half a file and then nothing.
+/// One Ctrl-C ends a run whose server sent half a file and then nothing.
 #[cfg(unix)]
 #[test]
 fn one_ctrl_c_ends_a_weave_download_that_stalled() {
@@ -7413,4 +7413,163 @@ fn weave_create_resolves_the_merged_bin_member_of_a_pbp() {
         ])
         .assert()
         .code(0);
+}
+
+/// An IPS patch of about `len` bytes that an archive cannot shrink.
+#[cfg(unix)]
+fn write_incompressible_ips(temp: &assert_fs::TempDir, name: &str, len: usize) -> PathBuf {
+    let record_len = u16::try_from(len).expect("one IPS record");
+    let mut bytes = b"PATCH\0\0\0".to_vec();
+    bytes.extend_from_slice(&record_len.to_be_bytes());
+    bytes.extend(pseudo_random_bytes(len, 2));
+    bytes.extend_from_slice(b"EOF");
+    let path = temp.child(name).path().to_path_buf();
+    fs::write(&path, bytes).expect("patch");
+    path
+}
+
+/// Ctrl-C while the archive is packed removes the weave JSON the run already wrote.
+#[cfg(unix)]
+#[test]
+fn ctrl_c_while_weave_create_packs_leaves_no_output() {
+    use std::os::unix::process::CommandExt;
+    use std::time::{Duration, Instant};
+
+    let temp = setup_temp_dir();
+    write_min_ips(&temp, "change.ips");
+    // Large enough that the packing is still running when the signal arrives.
+    fs::write(
+        temp.child("game.bin").path(),
+        pseudo_random_bytes(64 * 1024 * 1024, 1),
+    )
+    .expect("rom");
+    let mut command = std::process::Command::new(assert_cmd::cargo::cargo_bin!("rom-weaver"));
+    command
+        .args(["weave", "create", "--input", "game.bin", "--patch"])
+        .args(["change.ips", "--output", "out.json", "--bundle", "out.zip"])
+        // The CLI resolves its temp parent from PWD, which a child does not update itself.
+        .env("PWD", temp.path())
+        .current_dir(temp.path())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::piped());
+    // The runner can start tests with SIGINT ignored.
+    // SAFETY: only async-signal-safe signal() runs between fork and exec.
+    unsafe {
+        command.pre_exec(|| {
+            libc::signal(libc::SIGINT, libc::SIG_DFL);
+            Ok(())
+        });
+    }
+    let mut child = command.spawn().expect("spawn weave create");
+    let archive = temp.child("out.zip").path().to_path_buf();
+    let deadline = Instant::now() + Duration::from_secs(120);
+    while !archive.exists() {
+        assert!(
+            child.try_wait().expect("status").is_none() && Instant::now() < deadline,
+            "the run never started to pack"
+        );
+        std::thread::sleep(Duration::from_millis(1));
+    }
+
+    // SAFETY: the child is not reaped yet and SIGINT is a valid signal.
+    unsafe { libc::kill(child.id() as i32, libc::SIGINT) };
+
+    let output = child.wait_with_output().expect("output");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(130), "{stderr}");
+    let mut left = fs::read_dir(temp.path())
+        .expect("list")
+        .map(|entry| entry.expect("entry").file_name())
+        .collect::<Vec<_>>();
+    left.sort();
+    assert_eq!(left, ["change.ips", "game.bin"]);
+}
+
+/// A weave create that runs out of disk leaves no partial output, and `--force` keeps the
+/// files it was going to replace.
+#[cfg(unix)]
+#[test]
+fn a_full_disk_keeps_the_weave_create_outputs() {
+    // Above the size of each file the archive stages and below the archive's, so only the
+    // archive write fails.
+    const ARCHIVE_LIMIT: u64 = 16 * 1024;
+    const MEMBER_BYTES: usize = 12 * 1024;
+    for (failing, limit, error) in [
+        ("rom-weaver-weave.json", 16, "File too large"),
+        ("rom-weaver-weave.json.gz", 16, "File too large"),
+        ("rom-weaver-weave.json.zst", 16, "File too large"),
+        ("bundle.zip", ARCHIVE_LIMIT, "zip create failed"),
+    ] {
+        let temp = setup_temp_dir();
+        let patch = write_incompressible_ips(&temp, "change.ips", MEMBER_BYTES);
+        fs::write(
+            temp.child("game.bin").path(),
+            pseudo_random_bytes(MEMBER_BYTES, 1),
+        )
+        .expect("rom");
+        let archive = failing.ends_with(".zip");
+        let json = temp
+            .child(if archive { "out.json" } else { failing })
+            .path()
+            .to_path_buf();
+        let destination = temp.child(failing).path().to_path_buf();
+        let mut args = vec![
+            "weave".to_string(),
+            "create".to_string(),
+            "--input".to_string(),
+            temp.child("game.bin").path().display().to_string(),
+            "--patch".to_string(),
+            patch.display().to_string(),
+            "--output".to_string(),
+            json.display().to_string(),
+        ];
+        if archive {
+            args.push("--bundle".to_string());
+            args.push(destination.display().to_string());
+        }
+
+        for force in [false, true] {
+            if force {
+                fs::write(&destination, b"original").expect("existing output");
+                args.push("--force".to_string());
+            }
+            let args: Vec<&str> = args.iter().map(String::as_str).collect();
+            let failed = output_with_file_size_limit(&args, limit);
+            assert_eq!(failed.status.code(), Some(1), "{failing}: {failed:?}");
+            let stderr = String::from_utf8_lossy(&failed.stderr);
+            assert!(stderr.contains(error), "{failing}: {failed:?}");
+            if force {
+                assert_eq!(
+                    fs::read(&destination).expect("kept"),
+                    b"original",
+                    "{failing}"
+                );
+            } else {
+                assert!(
+                    !destination.exists(),
+                    "{failing}: a partial output was left"
+                );
+            }
+            let partial = fs::read_dir(temp.path())
+                .expect("directory")
+                .map(|entry| entry.expect("entry").file_name())
+                .find(|name| name.to_string_lossy().starts_with(".rw-partial-"));
+            assert_eq!(partial, None, "{failing}");
+        }
+    }
+}
+
+/// Installing a man page over an existing one keeps it when the disk fills.
+#[cfg(unix)]
+#[test]
+fn a_full_disk_keeps_the_installed_man_page() {
+    let temp = setup_temp_dir();
+    let man_dir = temp.path().to_str().expect("path");
+    let args = ["man", "weave", "--install", "--man-dir", man_dir];
+    command_stdout(&args, 0);
+    let page = temp.child("rom-weaver-weave.1").path().to_path_buf();
+    fs::write(&page, b"original").expect("existing page");
+    let failed = output_with_file_size_limit(&args, 16);
+    assert_eq!(failed.status.code(), Some(1), "{failed:?}");
+    assert_eq!(fs::read(&page).expect("kept"), b"original");
 }

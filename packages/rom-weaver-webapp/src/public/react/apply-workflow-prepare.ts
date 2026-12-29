@@ -436,8 +436,8 @@ const stageWorkflowFiles = async ({
   const inputPromise = inputStaging.promise;
   const patchAdditions = startPatchStaging(workflow, handlers, diff);
 
-  // A patch dropped while the ROM loads gets a pass of its own, which starts only after this one. Read
-  // it now, so an archive asks for its pick right away instead of when the ROM is done.
+  // A patch dropped while the ROM loads gets its own pass, which waits for this one.
+  // Read it now, so an archive asks for its pick before the ROM is done.
   if (inputPromise && handlers.selection?.promptPatchSelection !== false) {
     stageQueuedPatchesRef.current = readQueuedPatches;
     stageQueuedPatchesRef.current();

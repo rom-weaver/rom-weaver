@@ -100,7 +100,7 @@ const useWorkflowRunLifecycle = ({
         cleanup = nextCleanup;
       };
       const handleRunFailure = (error: unknown) => {
-        // The form let go of this run when its ROM was replaced, so the message and progress belong to the new ROM.
+        // A replaced ROM made the form drop this run. The message and progress now belong to the new ROM.
         if (activeAbortControllerRef.current !== abortController) return;
         const normalizedError = error instanceof Error ? error : new Error(String(error));
         const code = getErrorCode(normalizedError);

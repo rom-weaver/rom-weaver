@@ -505,12 +505,11 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
     });
   }
 
-  /** Read `patches` now, and ask which entries of an archive to use, without adding them to the list.
-   * A host calls this for patches whose own pass waits for the ROM; that pass then adds them with
-   * {@link addPatch} or {@link replacePatchAt}. Patches that never get added MUST be given to
-   * {@link discardPatchesStagedAhead}. */
+  /** Read `patches` now and ask which archive entries to use, without adding them.
+   * {@link addPatch} or {@link replacePatchAt} then adds them without reading them again.
+   * Patches that never get added MUST be given to {@link discardPatchesStagedAhead}. */
   stagePatchesAhead(patches: TSource[]): void {
-    // This only saves time, so a cancelled or disposed workflow leaves the work to the pass.
+    // This is only a head start, so a cancelled or disposed workflow leaves it to the pass.
     if (this.disposed || this.disposing || this.abortController.signal.aborted) return;
     for (const [offset, patch] of patches.entries()) {
       if (this.patchesStagedAhead.has(patch)) continue;

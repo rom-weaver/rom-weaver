@@ -780,7 +780,7 @@ const EmulatorTestView = ({
           // The player tries again every second. That MUST NOT hide why Stop left the game running.
           setError((current) => (current?.failedSave === STOP_FAILURE ? current : report));
         },
-        // By kind, because hiding the game writes its in-game save, which does not make up for a lost save state.
+        // By kind: hiding the game writes its in-game save. That does not restore a lost save state.
         onWriteStored: (kind) =>
           setError((current) => {
             const isSolved = current?.failedSave === `${saveId} ${kind}`;
@@ -932,7 +932,7 @@ const EmulatorTestView = ({
       });
     return () => {
       cancelled = true;
-      // The entry changes as it gets its bytes, which ends this effect before the lines above run.
+      // The entry changes as it gets its bytes. That ends this effect before the lines above run.
       setPreparing(false);
     };
   }, [currentGame]);
@@ -973,7 +973,7 @@ const EmulatorTestView = ({
       loadAbortControllerRef.current?.abort();
       const abortController = new AbortController();
       loadAbortControllerRef.current = abortController;
-      // A game opened from Apply can overtake this load, which MUST NOT keep the page busy until it ends.
+      // A game opened from Apply can overtake this load. It MUST NOT then stay busy until this load ends.
       const isNewest = startOpenRequest(() => {
         if (loadAbortControllerRef.current === abortController) stopLoading();
       });

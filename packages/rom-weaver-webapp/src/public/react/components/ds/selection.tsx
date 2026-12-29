@@ -108,7 +108,7 @@ const SelectionCheckList = ({
   // effect) so a genuinely new candidate set never paints one frame with the old selection.
   if (selection.key !== candidateKey) setSelection({ ids: initialSelectedIds, key: candidateKey });
   const selectedIds = selection.key === candidateKey ? selection.ids : initialSelectedIds;
-  // An archive can list tens of thousands of files, so a row MUST NOT search the id list itself.
+  // An archive can list tens of thousands of files. A row MUST NOT scan the id list itself.
   const selected = new Set(selectedIds);
   const allSelected = selectableIds.length > 0 && selectableIds.every((id) => selected.has(id));
   const setSelectedIds = (ids: string[]) => {

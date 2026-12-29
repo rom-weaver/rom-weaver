@@ -328,7 +328,7 @@ type PostApplyActionsOptions = {
   downloadBehavior: PostApplyActionBehavior;
   fileName: string;
   focusDownload: () => void;
-  /** False once the output was discarded, such as by a patch change while its download waits for the user. */
+  /** False once the output is discarded, such as by a patch change before the user downloads it. */
   isCurrent?: () => boolean;
   /** False once the visitor asked for another game after the Apply click. That game stays. */
   isNewestGame?: () => boolean;

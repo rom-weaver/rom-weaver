@@ -64,8 +64,8 @@ const disposeMsu1Pack = (pack: BrowserMsu1Plan | undefined) => {
 };
 
 const disposeEntryResources = (entry: EmulatorSessionEntry, { currentGameId }: EmulatorSessionState) => {
-  // An entry that waits beside the current game MUST leave that game's preview alone, or the preview's saves
-  // would be stored over the real one.
+  // An entry waiting beside the current game MUST leave that game's preview alone.
+  // Otherwise the preview's saves would be stored over the real one.
   if (entry.id === currentGameId) {
     if (entry.core === PS2_CORE) clearEmulatorSavePreview(PS2_MEMORY_CARD_ID);
     else if (entry.checksum) clearEmulatorSavePreview(entry.checksum);
@@ -127,8 +127,8 @@ const addEntry = (entry: EmulatorSessionEntry) => {
 let offerCounter = 0;
 
 /**
- * Keep a finished Apply result ready for Test. It becomes the current game only when no other game is open, so a
- * run that finishes never closes the game being played.
+ * Keep a finished Apply result ready for Test. It becomes the current game only if none is open.
+ * So a finished run never closes the game being played.
  */
 const offerApplyEntry = (entry: Omit<EmulatorSessionEntry, "id" | "offered" | "source">) => {
   offerCounter += 1;
