@@ -74,7 +74,7 @@ const toSelectionItem = (output: PublicOutput): SelectionItem => {
   };
 };
 
-/** The extracted files: the pick list with its downloads, and the ZIP that a download wrote. */
+/** The extracted files: the pick list with its downloads, and the ZIP a download wrote. */
 const ExtractedFiles = ({
   onDownload,
   onDownloadZip,

@@ -129,7 +129,7 @@ const getPendingChanges = (document: SaveDocument | null, values: SaveValues, or
       original: originalValues[field.id] ?? field.value,
     })) || [];
 
-/** What the buttons wait for: a save to test, and an edit or a fresh save that can be written. */
+/** What the buttons wait for. Test needs a save. Writing needs a writable edit or fresh save. */
 const getActionBlocks = ({
   busy,
   document,
@@ -190,7 +190,7 @@ const sendSaveToTestGame = async ({
   onSent();
 };
 
-/** Opens the save in Test: in the running game when it can play the save, else held until its ROM is loaded. */
+/** Opens the save in Test. A running game that can play it gets it. Otherwise it waits for its ROM. */
 const sendSaveToTest = async ({
   document,
   isCurrent,
@@ -223,7 +223,7 @@ const sendSaveToTest = async ({
   onSent();
 };
 
-/** Whether the game loaded in Test can play the opened save, and the line that says so. */
+/** Whether the game loaded in Test can play the opened save. Also returns the status line. */
 const describeSaveTest = ({
   document,
   hasTestTab,

@@ -322,7 +322,7 @@ type OutputStepInput = {
   source: PlaylistSource | null;
 };
 
-/** The output step opens for a plan, or to ask for the game name that the plan is missing. */
+/** The output step opens for a plan with a preview. With no plan, it opens only to ask for a missing game name. */
 const showsOutputStep = ({ hasPreview, plan, planError, source }: OutputStepInput) =>
   plan ? hasPreview : !!source && planError.includes(GAME_NAME_NEEDED);
 

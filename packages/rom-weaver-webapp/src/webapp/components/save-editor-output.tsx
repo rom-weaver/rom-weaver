@@ -24,7 +24,7 @@ const stripSaveExtension = (name: string, chosenExtension: string): string => {
 };
 const defaultSaveBase = (name: string) => `${name.replace(/\.[^.]+$/, "")}-edited`;
 
-/** The names and formats the edited save can take: its own extension, or a layout it is converted to. */
+/** The edited save's names and formats: its own extension, or a layout it converts to. */
 const resolveSaveNaming = ({
   containerKind,
   outputBase,
@@ -66,7 +66,7 @@ const resolveSaveNaming = ({
   };
 };
 
-/** Step 3: the save's name and format, with the buttons that write, test and download it. */
+/** Step 3: the save's name and format, plus the write, test and download buttons. */
 const SaveOutputStep = ({
   busy,
   children,

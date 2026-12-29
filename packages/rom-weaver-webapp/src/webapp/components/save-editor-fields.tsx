@@ -258,7 +258,7 @@ const slotName = (slot: FieldSlot, title = slot.title) => {
   return text ? `${title} · ${text}` : title;
 };
 
-/** The slot's groups with only the fields that match the search text; a group without a match is left out. */
+/** The slot's groups, keeping only fields that match the search. Groups with no match are left out. */
 const filterGroups = (slot: FieldSlot, fieldQuery: string, localizer: Localizer): FieldGroup[] => {
   const query = fieldQuery.trim().toLowerCase();
   return slot.groups

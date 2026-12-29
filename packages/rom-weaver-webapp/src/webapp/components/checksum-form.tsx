@@ -559,7 +559,7 @@ const ChecksumSourceEntry = ({
 // Progress on one file re-renders the form. The other files' cards stay as they are.
 const MemoChecksumSourceEntry = memo(ChecksumSourceEntry);
 
-// An algorithm counts as missing until every source reported a value (or a failure) for it.
+// An algorithm stays missing until every source reports a value or a failure.
 const getMissingAlgorithms = (algorithms: string[], sources: ChecksumSource[], entries: ChecksumEntrySnapshot[]) =>
   algorithms.filter(
     (algorithm) =>

@@ -217,7 +217,7 @@ const getActiveFormat = (compressRun: CompressRun, runFormat: string, selectedFo
 
 type DownloadMeta = { name: string; size: string };
 
-/** A lone extracted file downloads under its own name; several have none here and download as one ZIP. */
+/** A lone extracted file downloads under its own name. Several have none here and download as one ZIP. */
 const getSingleExtractName = (outputs: ExtractSession["outputs"], typedName: string) => {
   const [single] = outputs;
   return single && outputs.length === 1 ? singleOutputName(typedName, single.fileName) : undefined;
@@ -248,7 +248,7 @@ const describeExtractRun = (session: ExtractSession, typedName: string, zipFileN
   saveStarted: !!session.savedName,
 });
 
-/** Step 2: the output's name, format and options, with the button that runs and then downloads. */
+/** Step 2: the output's name, format and options. Also holds the run and download button. */
 const ConvertOutputStep = ({
   busy,
   disabled,

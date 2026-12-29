@@ -137,7 +137,7 @@ const CompressFileCards = ({
   );
 };
 
-/** Step 2: the output's name, format and options, with the button that runs and then downloads. */
+/** Step 2: the output's name, format and options. Also holds the run and download button. */
 const CompressOutputStep = ({
   compressRun,
   discRun,

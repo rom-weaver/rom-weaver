@@ -79,13 +79,13 @@ const takeChosenEntries = async (
   return picked;
 };
 
-/** Lists one archive, asks which entries to add and hands over the picked ones, extracting them if needed. */
+/** Lists one archive and asks which entries to add. Hands over the picked ones, extracting if needed. */
 const openArchiveJob = async (job: ArchiveOpenJob) => {
   const { file, progress } = job;
   const { browserRuntime } = await import("../../platform/browser/workflow-runtime.ts");
   const listing = await listCompressInput(file, browserRuntime, progress);
-  // A listing that fell back to full extraction already holds its files; the caller disposes
-  // whatever is not staged.
+  // A listing that fell back to full extraction already holds its files.
+  // The caller disposes whatever is not staged.
   job.unstaged = listing.extracted ?? [];
   if (job.unstaged.length) job.onHeld(job.unstaged.map((entry) => entry.output));
   if (job.isStopped()) return;
