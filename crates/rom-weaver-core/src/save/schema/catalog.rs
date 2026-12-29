@@ -399,6 +399,15 @@ fn within_maximum(
 
 /// Writes an edited value to its copy too. An unedited value leaves the copy as it is.
 fn copied_when_changed(source: rules::Scalar, copy: rules::Scalar) -> rules::Store {
+    follow(source, copy, |_, value| Ok(value))
+}
+
+/// Like [`copied_when_changed`], but `update` derives the copy from the edited value.
+fn follow(
+    source: rules::Scalar,
+    copy: rules::Scalar,
+    update: impl Fn(&[u8], i64) -> Result<i64> + Send + Sync + 'static,
+) -> rules::Store {
     rules::Store {
         when: None,
         destination: copy.clone(),
@@ -407,7 +416,7 @@ fn copied_when_changed(source: rules::Scalar, copy: rules::Scalar) -> rules::Sto
             if value == source.read(original)? {
                 copy.read(bytes)
             } else {
-                Ok(value)
+                update(bytes, value)
             }
         }),
     }

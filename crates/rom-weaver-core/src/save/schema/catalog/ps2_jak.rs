@@ -1,4 +1,4 @@
-use super::ps2_slots::{checksum_store, slot_field, slot_group, u32_at};
+use super::ps2_slots::{checksum_store, slot_field, slot_group};
 use super::*;
 use rules::{ReadValue, Store};
 
@@ -138,7 +138,7 @@ fn checksum(parts: &[&[u8]]) -> u32 {
         .flat_map(|part| part.chunks_exact(4))
         .fold(0u32, |sum, word| {
             let carry = if sum & 0x8000_0000 == 0 { 0 } else { u32::MAX };
-            (sum << 1) ^ carry ^ u32_at(word, 0) ^ MAGIC
+            (sum << 1) ^ carry ^ layout::read_u32(word, 0) ^ MAGIC
         })
         ^ CHECKSUM_XOR
 }
@@ -146,7 +146,11 @@ fn checksum(parts: &[&[u8]]) -> u32 {
 /// The tag's type, element count, and element size.
 fn tag_header(data: &[u8], tag: usize) -> (u16, u32, u16) {
     let half = |offset: usize| u16::from_le_bytes([data[offset], data[offset + 1]]);
-    (half(tag + 14), u32_at(data, tag + 8), half(tag + 12))
+    (
+        half(tag + 14),
+        layout::read_u32(data, tag + 8),
+        half(tag + 12),
+    )
 }
 
 /// Rows of the continue point name beyond its first. The tags up to it MUST be in place.
@@ -154,11 +158,9 @@ fn extra_rows(data: &[u8], game: &Game) -> Option<usize> {
     let (name_type, name_length, _) = tag_header(data, NAME_TAG);
     let (kind, length, size) = tag_header(data, game.continue_tag);
     let rows = (length as usize).div_ceil(TAG);
-    let fits = name_type == NAME_TYPE
-        && (1..=TAG as u32).contains(&name_length)
-        && kind == CONTINUE_TYPE
-        && size == 1
-        && (1..=CONTINUE_ROWS).contains(&rows);
+    let name_fits = name_type == NAME_TYPE && (1..=TAG as u32).contains(&name_length);
+    let fits =
+        name_fits && kind == CONTINUE_TYPE && size == 1 && (1..=CONTINUE_ROWS).contains(&rows);
     fits.then(|| rows - 1)
 }
 
@@ -166,20 +168,24 @@ fn extra_rows(data: &[u8], game: &Game) -> Option<usize> {
 fn bank_valid(bank: &[u8], game: &Game, extra: usize) -> bool {
     let footer = HEADER + game.data_size;
     let data = &bank[HEADER..footer];
-    let count = u32_at(bank, 0);
+    let count = layout::read_u32(bank, 0);
     let copies = [SAVE_COUNT_COPY, footer, footer + SAVE_COUNT_COPY];
-    u32_at(bank, MAGIC_AT) == MAGIC
-        && u32_at(bank, footer + MAGIC_AT) == MAGIC
-        && copies.iter().all(|offset| u32_at(bank, *offset) == count)
-        && u32_at(data, 4) == game.version
-        && u32_at(data, 8) as usize == game.data_size
+    let headers_match = layout::read_u32(bank, MAGIC_AT) == MAGIC
+        && layout::read_u32(bank, footer + MAGIC_AT) == MAGIC
+        && copies
+            .iter()
+            .all(|offset| layout::read_u32(bank, *offset) == count);
+    let layout_matches = layout::read_u32(data, 4) == game.version
+        && layout::read_u32(data, 8) as usize == game.data_size
         && extra_rows(data, game) == Some(extra)
         && game
             .values
             .iter()
-            .all(|value| tag_header(data, value.tag.1 + extra * TAG).0 == value.tag.0)
-        && u32_at(bank, CHECKSUM) == u32_at(bank, footer + CHECKSUM)
-        && u32_at(bank, CHECKSUM) == checksum(&[data])
+            .all(|value| tag_header(data, value.tag.1 + extra * TAG).0 == value.tag.0);
+    headers_match
+        && layout_matches
+        && layout::read_u32(bank, CHECKSUM) == layout::read_u32(bank, footer + CHECKSUM)
+        && layout::read_u32(bank, CHECKSUM) == checksum(&[data])
 }
 
 /// The logical end of the continue point name's first row. Later rows move behind the data.
@@ -287,7 +293,9 @@ fn definition(game: &'static Game) -> GameDefinition {
     let used = rules::Check::new(
         "jak_slot",
         "the memory card has no used save file of this game with a valid checksum",
-        move |bytes| (0..SLOTS).any(|slot| u32_at(bytes, slot * size + MAGIC_AT) == MAGIC),
+        move |bytes| {
+            (0..SLOTS).any(|slot| layout::read_u32(bytes, slot * size + MAGIC_AT) == MAGIC)
+        },
     );
     let mut runtime = recognized_runtime(used);
     runtime.logical_size = Some(SLOTS * size);
@@ -339,6 +347,9 @@ mod tests {
 
     const FILE: usize = 0x11800;
     const FOOTER: usize = 0x10400;
+    const JAK_II_FILE: usize = 0x21800;
+    /// The footer copy of the header starts this far before the end of a bank file.
+    const FOOTER_FROM_END: usize = FILE - FOOTER;
     /// Jak and Daxter's `(type, tag offset)` values with a short continue point name.
     const TAGS: [(u16, usize); 4] = [(202, 0x110), (203, 0x120), (206, 0xf0), (205, 0xe0)];
 
@@ -353,8 +364,9 @@ mod tests {
     }
 
     fn seal(bank: &mut [u8]) {
+        let footer = bank.len() - FOOTER_FROM_END;
         let mut sum = 0u32;
-        for word in bank[0x400..FOOTER].chunks_exact(4) {
+        for word in bank[0x400..footer].chunks_exact(4) {
             let rotated = sum.rotate_left(1);
             // A rotate keeps the top bit. The game's shift and sign fill flip it into all bits.
             let carry = if sum >> 31 == 1 { 0xffff_fffe } else { 0 };
@@ -362,7 +374,7 @@ mod tests {
         }
         let sum = sum ^ 0xedd1_e666;
         put(bank, 4, sum);
-        put(bank, FOOTER + 4, sum);
+        put(bank, footer + 4, sum);
     }
 
     /// A bank whose continue point name is `name_length` bytes long.
@@ -419,12 +431,13 @@ mod tests {
     /// `bytes` with `value` as a float at the value offset and its load screen copies.
     fn expected(bytes: &[u8], bank: usize, offsets: (usize, Option<usize>), value: u32) -> Vec<u8> {
         let mut bytes = bytes.to_vec();
-        let file = &mut bytes[bank * FILE..(bank + 1) * FILE];
+        let size = bytes.len() / 8;
+        let file = &mut bytes[bank * size..(bank + 1) * size];
         let (offset, preview) = offsets;
         let bits = (value as f32).to_bits();
         put(file, offset, bits);
         if let Some(index) = preview {
-            for copy in [0x410, 0x0c, FOOTER + 0x0c] {
+            for copy in [0x410, 0x0c, size - FOOTER_FROM_END + 0x0c] {
                 put(file, copy + index * 4, bits);
             }
         }
@@ -453,6 +466,63 @@ mod tests {
                     );
                     assert!(run(&bytes, &[(id.as_str(), value + 1)]).is_err());
                 }
+            }
+        }
+    }
+
+    /// A Jak II save whose first slot has one bank. The layout is the one `game-save.gc`
+    /// documents, with the bank size inferred from Jak and Daxter.
+    fn jak_ii_save(name_length: u32) -> Vec<u8> {
+        let footer = JAK_II_FILE - FOOTER_FROM_END;
+        let mut bank = vec![0; JAK_II_FILE];
+        for header in [0, footer] {
+            put(&mut bank, header, 1);
+            put(&mut bank, header + 8, 0x1234_5678);
+            put(&mut bank, header + 0x3fc, 1);
+        }
+        let data = &mut bank[0x400..footer];
+        put(data, 4, 3);
+        put(data, 8, 0x20000);
+        put_tag(data, 0x50, 100, (5, 1));
+        put_tag(data, 0x170, 200, (name_length, 1));
+        let shift = (name_length as usize).div_ceil(16) * 16 - 16;
+        for (kind, tag) in [(208, 0x210), (218, 0x230), (211, 0x260), (216, 0x2d0)] {
+            put_tag(data, tag + shift, kind, (0, 0));
+        }
+        seal(&mut bank);
+        let mut bytes = vec![0; 8 * JAK_II_FILE];
+        bytes[..JAK_II_FILE].copy_from_slice(&bank);
+        bytes
+    }
+
+    #[test]
+    fn jak_ii_values_and_load_screen_copies_are_written_at_their_offsets() {
+        for (name_length, shift) in [(5, 0), (17, 0x10)] {
+            let bytes = jak_ii_save(name_length);
+            for (field, offset, preview, maximum) in [
+                ("precursor_orbs", 0x610, Some(2), 9999),
+                ("skull_gems", 0x630, Some(1), 9999),
+                ("dark_eco", 0x660, None, 100),
+                ("yellow_ammo", 0x6e0, None, 200),
+                ("red_ammo", 0x6e4, None, 100),
+                ("blue_ammo", 0x6e8, None, 200),
+                ("dark_ammo", 0x6ec, None, 10),
+            ] {
+                let id = format!("slot_1.{field}");
+                let run = |value| {
+                    let input = SaveDetectionInput {
+                        bytes: bytes.clone(),
+                        selected_game: None,
+                        rom_sha1: None,
+                    };
+                    test_run(schemas, 1, &input, &[(id.as_str(), SaveValue::U32(value))])
+                };
+                assert_eq!(
+                    run(maximum).unwrap(),
+                    expected(&bytes, 0, (offset + shift, preview), maximum),
+                    "{name_length} {id}"
+                );
+                assert!(run(maximum + 1).is_err(), "{name_length} {id}");
             }
         }
     }

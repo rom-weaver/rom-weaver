@@ -66,8 +66,8 @@ const BOF4: Game = Game {
 };
 const AP_MAX: i64 = 999;
 
-/// Fields of the character record at `base`, and the writes that keep its values consistent.
-fn character(game: &Game, base: usize, name: &str) -> (Vec<FieldDefinition>, Vec<rules::Store>) {
+/// Fields of the character record at `base`.
+fn character_fields(game: &Game, base: usize, name: &str) -> Vec<FieldDefinition> {
     let prefix = name.to_ascii_lowercase().replace('-', "_");
     let field = |id: &str, label: &str, offset: usize, storage: Storage| {
         catalog_field(
@@ -78,7 +78,7 @@ fn character(game: &Game, base: usize, name: &str) -> (Vec<FieldDefinition>, Vec
         )
         .min(0)
     };
-    let [hp, ap, current_max_hp, current_max_ap, max_hp, max_ap] = game.gauges;
+    let [hp, ap, _, _, max_hp, max_ap] = game.gauges;
     let storage = game.gauge_storage;
     let mut fields = vec![
         field("level", "level", game.level, Storage::U8)
@@ -86,10 +86,9 @@ fn character(game: &Game, base: usize, name: &str) -> (Vec<FieldDefinition>, Vec
             .max(99),
         field("experience", "experience", game.experience, Storage::U32Le).max(9_999_999),
     ];
-    let mut stores = Vec::new();
-    for (id, label, current, current_max, base_max, limit) in [
-        ("hp", "HP", hp, current_max_hp, max_hp, game.hp_max),
-        ("ap", "AP", ap, current_max_ap, max_ap, AP_MAX),
+    for (id, label, current, base_max, limit) in [
+        ("hp", "HP", hp, max_hp, game.hp_max),
+        ("ap", "AP", ap, max_ap, AP_MAX),
     ] {
         fields.push(field(id, label, current, storage).max(limit));
         fields.push(
@@ -101,35 +100,60 @@ fn character(game: &Game, base: usize, name: &str) -> (Vec<FieldDefinition>, Vec
             )
             .max(limit),
         );
-        let at = |offset: usize| scalar(base + offset, storage);
-        stores.push(copied_when_changed(at(base_max), at(current_max)));
-        stores.push(within_maximum(
-            at(current),
-            at(current_max),
-            "breath_of_fire_capacity",
-            "current HP and AP cannot exceed their maximum",
-        ));
     }
-    (fields, stores)
+    fields
 }
 
-fn definition(game: &Game, block: usize, release: (&str, &'static str)) -> GameDefinition {
-    let base = block * BLOCK_SIZE;
-    let mut fields: Vec<FieldDefinition> = game
-        .money
-        .iter()
-        .map(|&(id, label, offset)| {
-            catalog_field(id, label, base + offset, Storage::U32Le)
-                .min(0)
-                .max(9_999_999)
+/// The writes that keep the values of the character record at `base` consistent.
+fn character_stores(game: &Game, base: usize) -> Vec<rules::Store> {
+    let [hp, ap, current_max_hp, current_max_ap, max_hp, max_ap] = game.gauges;
+    let at = |offset: usize| scalar(base + offset, game.gauge_storage);
+    [(hp, current_max_hp, max_hp), (ap, current_max_ap, max_ap)]
+        .into_iter()
+        .flat_map(|(current, current_max, base_max)| {
+            [
+                copied_when_changed(at(base_max), at(current_max)),
+                within_maximum(
+                    at(current),
+                    at(current_max),
+                    "breath_of_fire_capacity",
+                    "current HP and AP cannot exceed their maximum",
+                ),
+            ]
         })
-        .collect();
-    let mut stores = Vec::new();
-    for (index, name) in game.characters.iter().enumerate() {
+        .collect()
+}
+
+/// The fields that every release of `game` shares for the save in `block`.
+fn fields(game: &Game, block: usize) -> Vec<FieldDefinition> {
+    let base = block * BLOCK_SIZE;
+    let money = game.money.iter().map(|&(id, label, offset)| {
+        catalog_field(id, label, base + offset, Storage::U32Le)
+            .min(0)
+            .max(9_999_999)
+    });
+    let characters = game
+        .characters
+        .iter()
+        .enumerate()
+        .flat_map(|(index, name)| {
+            let record = base + game.first_character + index * game.stride;
+            character_fields(game, record, name)
+        });
+    money.chain(characters).collect()
+}
+
+/// The profile of one release, without fields.
+fn profile(game: &Game, block: usize, release: (&str, &'static str)) -> GameDefinition {
+    let base = block * BLOCK_SIZE;
+    let (region, product) = release;
+    let mut definition =
+        playstation_card::definition(game.id, game.title, region, product, block, 1, Vec::new());
+    // The linked writes MUST run before the checksum is computed.
+    let stores = &mut definition.runtime.after_edit;
+    for index in 0..game.characters.len() {
         let record = base + game.first_character + index * game.stride;
-        let (mut added, mut writes) = character(game, record, name);
-        fields.append(&mut added);
-        stores.append(&mut writes);
+        stores.extend(character_stores(game, record));
     }
     if let Some((level, experience)) = game.summary {
         let record = base + game.first_character;
@@ -142,11 +166,6 @@ fn definition(game: &Game, block: usize, release: (&str, &'static str)) -> GameD
             scalar(base + experience, Storage::U32Le),
         ));
     }
-    let (region, product) = release;
-    let mut definition =
-        playstation_card::definition(game.id, game.title, region, product, block, 1, fields);
-    // The linked writes MUST run before the checksum is computed.
-    definition.runtime.after_edit.extend(stores);
     definition
 }
 
@@ -189,20 +208,30 @@ fn bof4_integrity(game: &mut GameDefinition, base: usize) {
 }
 
 pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
-    let mut games = Vec::new();
+    let mut handlers = Vec::new();
     for block in 1..=playstation_card::BLOCKS {
         for (game, integrity) in [
             (&BOF3, bof3_integrity as fn(&mut GameDefinition, usize)),
             (&BOF4, bof4_integrity),
         ] {
-            for &release in game.releases {
-                let mut definition = definition(game, block, release);
-                integrity(&mut definition, block * BLOCK_SIZE);
-                games.push(definition);
-            }
+            let profiles = game
+                .releases
+                .iter()
+                .map(|&release| {
+                    let mut definition = profile(game, block, release);
+                    integrity(&mut definition, block * BLOCK_SIZE);
+                    definition
+                })
+                .collect();
+            handlers.extend(build_shared_fields(
+                profiles,
+                BTreeMap::new(),
+                false,
+                &|_| fields(game, block),
+            ));
         }
     }
-    build(games, BTreeMap::new(), false)
+    handlers
 }
 
 #[cfg(test)]
@@ -269,33 +298,34 @@ mod tests {
 
     #[test]
     fn every_field_accepts_its_limits_and_rejects_the_next_value() {
-        for game in [&BOF3, &BOF4] {
-            for &(region, product) in game.releases {
-                let card = sealed(game, product);
-                let id = id(game, region);
-                let handler = schemas()
-                    .into_iter()
-                    .find(|handler| handler.definitions()[0].identity.id == id)
-                    .unwrap();
-                for field in handler.game.fields.iter() {
-                    let name = field.id.rsplit('.').next().unwrap();
-                    let max = maximum(game, name);
-                    let prefix = field.id.strip_suffix(name).unwrap();
-                    let mut edits = Vec::new();
-                    if matches!(name, "hp" | "ap") {
-                        edits.push(edit(&format!("{prefix}max_{name}"), max));
-                    }
-                    edits.push(edit(&field.id, max));
-                    let output = apply(schemas, &id, &card, &edits).unwrap();
-                    let mut resealed = output.clone();
-                    seal(game, &mut resealed);
-                    assert_eq!(output, resealed, "{id} {}", field.id);
-                    edits.pop();
-                    edits.push(edit(&field.id, max + 1));
-                    assert!(apply(schemas, &id, &card, &edits).is_err(), "{}", field.id);
+        let releases = [&BOF3, &BOF4]
+            .into_iter()
+            .flat_map(|game| game.releases.iter().map(move |&release| (game, release)));
+        for (game, (region, product)) in releases {
+            let card = sealed(game, product);
+            let id = id(game, region);
+            let handler = schemas()
+                .into_iter()
+                .find(|handler| handler.definitions()[0].identity.id == id)
+                .unwrap();
+            for field in handler.game.fields.iter() {
+                let name = field.id.rsplit('.').next().unwrap();
+                let max = maximum(game, name);
+                let prefix = field.id.strip_suffix(name).unwrap();
+                let mut edits = Vec::new();
+                if matches!(name, "hp" | "ap") {
+                    edits.push(edit(&format!("{prefix}max_{name}"), max));
                 }
-                assert_eq!(apply(schemas, &id, &card, &[]).unwrap(), card);
+                edits.push(edit(&field.id, max));
+                let output = apply(schemas, &id, &card, &edits).unwrap();
+                let mut resealed = output.clone();
+                seal(game, &mut resealed);
+                assert_eq!(output, resealed, "{id} {}", field.id);
+                edits.pop();
+                edits.push(edit(&field.id, max + 1));
+                assert!(apply(schemas, &id, &card, &edits).is_err(), "{}", field.id);
             }
+            assert_eq!(apply(schemas, &id, &card, &[]).unwrap(), card);
         }
     }
 
