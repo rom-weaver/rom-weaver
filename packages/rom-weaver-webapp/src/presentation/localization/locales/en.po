@@ -525,6 +525,11 @@ msgstr "{count, plural, one {Renamed # file and saved {fileName} in {folder}} ot
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.localFolder.sync.synced"
+msgstr "{count, plural, one {Synced saves for # game.} other {Synced saves for # games.}}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.drop.wrongPageBody"
 msgstr "{count, plural, one {This page can't use this file.} other {This page can't use these files.}}"
 
@@ -732,11 +737,6 @@ msgstr "{stored}, correct"
 #: src/presentation/localization/messages.ts
 msgid "ui.romHeader.checksumInvalid"
 msgstr "{stored}, should be {expected}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.player.betaNotice.summary"
-msgstr "{system} support is in beta"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1437,6 +1437,11 @@ msgstr "and nested archives"
 #: src/presentation/localization/messages.ts
 msgid "ui.test.closedGame.detail"
 msgstr "Another action started, or more than 1 GiB of files was added, while it was paused. Its in-game save is kept, so load it again to continue."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.localFolder.sync.otherTabConflict"
+msgstr "Another tab or import changed this game's save; this session's copy was kept in browser storage."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2825,13 +2830,13 @@ msgstr "Clear everything?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.localFolder.searchClear"
-msgstr "Clear search"
+msgid "ui.settings.emulator.removeOption"
+msgstr "Clear override"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.settings.emulator.removeOption"
-msgstr "Clear override"
+msgid "ui.localFolder.searchClear"
+msgstr "Clear search"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3365,8 +3370,18 @@ msgstr "Could not copy the save."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.localFolder.sync.allFailed"
+msgstr "Could not finish syncing your saves folder."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.emulator.prepareFailed"
 msgstr "Could not prepare the output for EmulatorJS."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.localFolder.sync.readFailed"
+msgstr "Could not read your saves folder. Playing with browser saves."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3377,6 +3392,11 @@ msgstr "Could not remove the offline copy. Try again."
 #: src/presentation/localization/messages.ts
 msgid "ui.player.resumeFailed"
 msgstr "Could not resume. The game started from your in-game save."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.localFolder.sync.writeFailed"
+msgstr "Could not sync {fileName} to your saves folder."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4592,6 +4612,11 @@ msgstr "Exact match"
 #: src/presentation/localization/messages.ts
 msgid "ui.find.exactMatch"
 msgstr "Exact match"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.localFolder.sync.writeConflict"
+msgstr "Existing disk save {fileName} changed outside rom-weaver; saved your copy as {conflictFileName}."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7610,6 +7635,16 @@ msgstr "PDS patches and HDIFF19 directory patches are not supported."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.localFolder.sync.permissionDenied"
+msgstr "Permission to access your saves folder was denied. Reconnect it to sync saves."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.localFolder.sync.permissionRevoked"
+msgstr "Permission to write to the saves folder was revoked. Reconnect it to sync saves."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.localFolder.permissionDenied"
 msgstr "Permission was not granted. Select Reconnect and try again."
 
@@ -8277,6 +8312,16 @@ msgstr "Reconnect folder"
 #: src/presentation/localization/messages.ts
 msgid "ui.localFolder.reconnectSaves"
 msgstr "Reconnect saves folder"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.localFolder.sync.reconnectToResume"
+msgstr "Reconnect your saves folder to resume syncing saves to disk."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.localFolder.sync.reconnectToSync"
+msgstr "Reconnect your saves folder to sync SRAM and save states with disk."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9200,6 +9245,11 @@ msgstr "Saves a state by itself"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.localFolder.sync.ready"
+msgstr "Saves folder is connected and ready."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.localFolder.savesFolder"
 msgstr "Saves folder: {name}"
 
@@ -9645,6 +9695,11 @@ msgstr "Skip to main content"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.localFolder.sync.allDiverged"
+msgstr "Skipped overwriting diverged disk saves: {fileNames}."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.slotLabel"
 msgstr "Slot"
 
@@ -9692,11 +9747,6 @@ msgstr "Small"
 #: src/presentation/localization/messages.ts
 msgid "ui.disc.dreamcastWarning"
 msgstr "Some Dreamcast emulators may only load a GDI with one file per track. Turn Split on for that."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.player.betaNotice.detail"
-msgstr "Some games may run slowly or not work."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11942,6 +11992,11 @@ msgstr "You're in Detailed view: Files and Identify drawers on every file, plus 
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.view.simpleBody"
 msgstr "You're in Simple view: one Checks drawer per file."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.localFolder.sync.launchConflict"
+msgstr "Your browser and saves folder both have different saves for {fileNames}. Loaded browser save without overwriting disk."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

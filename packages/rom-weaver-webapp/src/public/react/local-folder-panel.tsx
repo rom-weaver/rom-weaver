@@ -53,10 +53,11 @@ const isPermissionError = (reason: unknown) =>
 const errorMessageOf = (reason: unknown): string =>
   reason instanceof Error && reason.message ? reason.message : String(reason);
 
-const playErrorMessage = (reason: unknown, localizer: Localizer): string => {
+/** The message for a ROM that can no longer be read from its folder, or none for any other error. */
+const localFolderReadError = (reason: unknown, localizer: Localizer): string | undefined => {
   if (isMissingFileError(reason)) return localizer.message("ui.localFolder.missingFile");
   if (isPermissionError(reason)) return localizer.message("ui.localFolder.permissionExpired");
-  return errorMessageOf(reason);
+  return undefined;
 };
 
 const sameMountedRecord = (previous: LocalFolderMountRecord, next: LocalFolderMountRecord): boolean => {
@@ -263,7 +264,7 @@ const SyncNoticeBanner = ({
   const level = notice.kind === "error" ? "error" : notice.kind === "synced" ? "info" : "warn";
   return (
     <Notice level={level} onDismiss={onDismiss}>
-      {notice.message}
+      {localizer.message(notice.messageId, notice.values)}
       {notice.kind === "permission-needed" ? (
         <>
           {" "}
@@ -798,12 +799,11 @@ const LocalFolderPanelInner = ({
       onResetQuery: () => updateQuery(""),
       run,
     });
-  const changeSaves = chooseSaves;
 
   const playEntry = (entry: LocalFolderRomEntry) =>
     void run(
       () => playLocalFolderEntry({ entry, onPlay, onPlayStart, playbackAbortRef }),
-      (reason) => playErrorMessage(reason, localizer),
+      (reason) => localFolderReadError(reason, localizer) ?? errorMessageOf(reason),
     );
 
   const locked = busy || disabled;
@@ -845,7 +845,7 @@ const LocalFolderPanelInner = ({
         mount={mount}
         savesPermission={savesPermission}
         onChoose={chooseSaves}
-        onChange={changeSaves}
+        onChange={chooseSaves}
         onDisconnect={disconnectSaves}
         onReconnect={reconnectSaves}
         onSyncNow={syncNow}
@@ -879,4 +879,4 @@ const LocalFolderPanel = (props: LocalFolderPanelProps) => {
 };
 
 export type { LocalFolderPlaySource };
-export { LocalFolderPanel };
+export { LocalFolderPanel, localFolderReadError };

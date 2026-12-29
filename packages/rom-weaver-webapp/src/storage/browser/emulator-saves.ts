@@ -863,16 +863,23 @@ const PSX_CARD_BYTES = 128 * 1024;
 const PSX_CARD_FRAME_BYTES = 128;
 const PSX_CARD_BLOCKS = 15;
 const PSX_CARD_FIRST_BLOCK_USED = 0x51;
+const PSX_CARD_FIRST_BLOCK_DELETED = 0xa1;
+
+const isPsxCard = (sram: Uint8Array) => sram.byteLength === PSX_CARD_BYTES && sram[0] === 0x4d && sram[1] === 0x43;
+
+/** The first block is a directory with one frame for each block after it. Each frame starts with the block's state. */
+const psxBlockStates = (sram: Uint8Array) =>
+  Array.from({ length: PSX_CARD_BLOCKS }, (_, block) => sram[(block + 1) * PSX_CARD_FRAME_BYTES] ?? 0);
 
 /** SRAM that no game has saved to: blank memory, or a PlayStation memory card that holds no save. */
 const isEmptySram = (sram: Uint8Array): boolean => {
   if (isBlankSram(sram)) return true;
-  if (sram.byteLength !== PSX_CARD_BYTES || sram[0] !== 0x4d || sram[1] !== 0x43) return false;
-  // The first block is a directory with one frame for each block after it.
-  return Array.from({ length: PSX_CARD_BLOCKS }, (_, block) => sram[(block + 1) * PSX_CARD_FRAME_BYTES]).every(
-    (state) => state !== PSX_CARD_FIRST_BLOCK_USED,
-  );
+  return isPsxCard(sram) && !psxBlockStates(sram).includes(PSX_CARD_FIRST_BLOCK_USED);
 };
+
+/** A PlayStation memory card that holds no save, but marks a deleted one. A new card has no such mark. */
+const isErasedPsxCard = (sram: Uint8Array): boolean =>
+  isPsxCard(sram) && isEmptySram(sram) && psxBlockStates(sram).includes(PSX_CARD_FIRST_BLOCK_DELETED);
 
 type EmulatorSaveSource = Pick<EmulatorSaveRecord, "gameId" | "label" | "updatedAt">;
 
@@ -2450,7 +2457,7 @@ const configureEmulatorSaveStorage = (enabled: boolean) => {
 
 const isEmulatorSaveStorageEnabled = (): boolean => saveStorageEnabled;
 
-/** Waits for in-flight player writes and the unmount final save to settle. Then it reconciles against disk. */
+/** Waits for in-flight player writes and the unmount final save to settle. Callers reconcile against disk afterward. */
 const waitForPendingEmulatorSave = async (): Promise<void> => {
   const pending: Promise<unknown>[] = [...players.values()].flatMap((session) =>
     session.write ? [session.write] : [],
@@ -2510,6 +2517,7 @@ export {
   importEmulatorSavePart,
   importPs2MemoryCard,
   isEmptySram,
+  isErasedPsxCard,
   listEmulatorSaveSha1s,
   listEmulatorSaves,
   loadDroppedSram,

@@ -429,6 +429,11 @@ msgstr "{count, plural, one {# arquivo renomeado e {fileName} salvo em {folder}}
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.localFolder.sync.synced"
+msgstr "{count, plural, one {Saves de # jogo sincronizados.} other {Saves de # jogos sincronizados.}}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.drop.wrongPageBody"
 msgstr "{count, plural, one {Esta página não pode usar este arquivo.} other {Esta página não pode usar estes arquivos.}}"
 
@@ -636,11 +641,6 @@ msgstr "{stored}, correto"
 #: src/presentation/localization/messages.ts
 msgid "ui.romHeader.checksumInvalid"
 msgstr "{stored}, deveria ser {expected}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.player.betaNotice.summary"
-msgstr "O suporte a {system} está em beta"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1341,6 +1341,11 @@ msgstr "e arquivos compactados aninhados"
 #: src/presentation/localization/messages.ts
 msgid "ui.test.closedGame.detail"
 msgstr "Outra ação começou, ou mais de 1 GiB de arquivos foi adicionado, enquanto ele estava pausado. O save feito no jogo foi mantido, então carregue-o de novo para continuar."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.localFolder.sync.otherTabConflict"
+msgstr "Outra aba ou uma importação alterou o save deste jogo; a cópia desta sessão foi mantida no armazenamento do navegador."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2729,13 +2734,13 @@ msgstr "Limpar tudo?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.localFolder.searchClear"
-msgstr "Limpar pesquisa"
+msgid "ui.settings.emulator.removeOption"
+msgstr "Limpar valor próprio"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.settings.emulator.removeOption"
-msgstr "Limpar valor próprio"
+msgid "ui.localFolder.searchClear"
+msgstr "Limpar pesquisa"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3269,8 +3274,18 @@ msgstr "Não foi possível copiar o save."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.localFolder.sync.allFailed"
+msgstr "Não foi possível concluir a sincronização da pasta de saves."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.emulator.prepareFailed"
 msgstr "Não foi possível preparar a saída para o EmulatorJS."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.localFolder.sync.readFailed"
+msgstr "Não foi possível ler a pasta de saves. Jogando com os saves do navegador."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3281,6 +3296,11 @@ msgstr "Não foi possível remover a cópia offline. Tente de novo."
 #: src/presentation/localization/messages.ts
 msgid "ui.player.resumeFailed"
 msgstr "Não foi possível continuar. O jogo começou pelo seu save do jogo."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.localFolder.sync.writeFailed"
+msgstr "Não foi possível sincronizar {fileName} com a pasta de saves."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4496,6 +4516,11 @@ msgstr "Correspondência exata"
 #: src/presentation/localization/messages.ts
 msgid "ui.find.exactMatch"
 msgstr "Correspondência exata"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.localFolder.sync.writeConflict"
+msgstr "O save {fileName} no disco foi alterado fora do rom-weaver; sua cópia foi salva como {conflictFileName}."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7514,6 +7539,16 @@ msgstr "Patches PDS e patches de diretório HDIFF19 não são compatíveis."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.localFolder.sync.permissionDenied"
+msgstr "A permissão para acessar a pasta de saves foi negada. Reconecte-a para sincronizar os saves."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.localFolder.sync.permissionRevoked"
+msgstr "A permissão para gravar na pasta de saves foi revogada. Reconecte-a para sincronizar os saves."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.localFolder.permissionDenied"
 msgstr "A permissão não foi concedida. Reconecte a pasta e tente novamente."
 
@@ -8181,6 +8216,16 @@ msgstr "Reconectar pasta"
 #: src/presentation/localization/messages.ts
 msgid "ui.localFolder.reconnectSaves"
 msgstr "Reconectar pasta de saves"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.localFolder.sync.reconnectToResume"
+msgstr "Reconecte a pasta de saves para retomar a sincronização dos saves no disco."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.localFolder.sync.reconnectToSync"
+msgstr "Reconecte a pasta de saves para sincronizar a SRAM e os save states com o disco."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9104,6 +9149,11 @@ msgstr "Salva um estado sozinho"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.localFolder.sync.ready"
+msgstr "A pasta de saves está conectada e pronta."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.localFolder.savesFolder"
 msgstr "Pasta de saves: {name}"
 
@@ -9549,6 +9599,11 @@ msgstr "Ir para o conteúdo principal"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.localFolder.sync.allDiverged"
+msgstr "Os saves divergentes no disco não foram sobrescritos: {fileNames}."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.slotLabel"
 msgstr "Slot"
 
@@ -9596,11 +9651,6 @@ msgstr "Pequeno"
 #: src/presentation/localization/messages.ts
 msgid "ui.disc.dreamcastWarning"
 msgstr "Alguns emuladores de Dreamcast podem carregar apenas um GDI com um arquivo por faixa. Ative a divisão para isso."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.player.betaNotice.detail"
-msgstr "Alguns jogos podem ficar lentos ou não funcionar."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11846,6 +11896,11 @@ msgstr "Você está na visualização Detalhada: painéis Arquivos e Identificar
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.view.simpleBody"
 msgstr "Você está na visualização Simples: um painel Verificações por arquivo."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.localFolder.sync.launchConflict"
+msgstr "O navegador e a pasta de saves têm saves diferentes para {fileNames}. O save do navegador foi carregado sem sobrescrever o disco."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

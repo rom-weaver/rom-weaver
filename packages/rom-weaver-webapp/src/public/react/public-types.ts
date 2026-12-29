@@ -12,7 +12,6 @@ import type { PostApplyActionBehavior } from "../../types/settings.ts";
 import type {
   BinarySource,
   ApplyPatchFormProps as BaseApplyPatchFormProps,
-  LinkedRom,
   PageFileDrop,
   StartupState,
 } from "./patcher-form.ts";
@@ -118,7 +117,6 @@ export type {
   CreatePatchFormProps,
   CreatePatchFormSettings,
   CreateWorkflowSettings,
-  LinkedRom,
   PageFileDrop,
   RomWeaverReactSettings,
   RomWeaverSettingsProviderProps,

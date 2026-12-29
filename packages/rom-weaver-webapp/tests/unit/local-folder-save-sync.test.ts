@@ -35,6 +35,7 @@ import {
   readLocalFolderSyncMeta,
   saveRomsDirectoryHandle,
   saveSavesDirectoryHandle,
+  setLocalFolderSavesSyncEnabled,
   writeLocalFolderSyncMeta,
   type LocalFolderFileCursor,
   type LocalFolderSyncMeta,
@@ -487,6 +488,148 @@ describe("save naming", () => {
         stemCollision: true,
       }),
     ).toBe("A/game.gb");
+  });
+});
+
+const psxCard = (blockState: number) => {
+  const bytes = new Uint8Array(128 * 1024);
+  bytes.set(textEncoder.encode("MC"));
+  for (let block = 1; block <= 15; block += 1) bytes[block * 128] = 0xa0;
+  bytes[128] = blockState;
+  return bytes;
+};
+
+const saveSram = (saveId: string, data: Uint8Array) =>
+  saveEmulatorSram({ data, gameId: saveId, gameName: saveId, label: "Game" });
+
+const saveState = (saveId: string, data: Uint8Array, slot: number) =>
+  saveEmulatorStateSlot({ data, gameId: saveId, gameName: saveId, label: "Game", slot });
+
+describe("sync regressions", () => {
+  it("keeps the saves of a ROM that another ROM replaced at the same path", async () => {
+    const first = newSaveId();
+    const second = newSaveId();
+    ensureLocalFolderSaveSyncStarted();
+    await launch(first);
+    await saveSram(first, text("first-sram"));
+    await saveState(first, text("first-state"), 1);
+    await flushLocalFolderSyncQueue(first);
+
+    const replaced = await launch(second);
+    expect(replaced).toMatchObject({ pulledSlots: [], pulledSram: false, status: "synced" });
+    await saveSram(second, text("second-sram"));
+    await saveState(second, text("second-state"), 1);
+    await flushLocalFolderSyncQueue(second);
+    await syncAllMappedLocalFolderSaves();
+
+    expect(textOf(saves.readFile("game.srm"))).toBe("first-sram");
+    expect(textOf(saves.readFile("game.slot1.state"))).toBe("first-state");
+    expect(textOf((await readEmulatorSave(first))?.sram)).toBe("first-sram");
+    expect(textOf(await readEmulatorStateSlot(first, 1))).toBe("first-state");
+    expect(textOf(saves.readFile("game.gb.srm"))).toBe("second-sram");
+  });
+
+  it("writes the saves of a game launched before the saves folder was reconnected", async () => {
+    const saveId = newSaveId();
+    ensureLocalFolderSaveSyncStarted();
+    saves.queryPermission.mockResolvedValue("prompt");
+    expect(await launch(saveId)).toEqual({ status: "permission-needed" });
+    saves.queryPermission.mockResolvedValue("granted");
+
+    await saveSram(saveId, text("after-reconnect"));
+    await flushLocalFolderSyncQueue(saveId);
+
+    expect(textOf(saves.readFile("game.srm"))).toBe("after-reconnect");
+  });
+
+  it("copies the saves of the running game to a newly chosen saves folder", async () => {
+    const saveId = newSaveId();
+    ensureLocalFolderSaveSyncStarted();
+    await launch(saveId);
+    await saveSram(saveId, text("running-save"));
+    await flushLocalFolderSyncQueue(saveId);
+    const otherSaves = createFakeDirectory("other-saves");
+    await saveSavesDirectoryHandle(otherSaves.handle);
+
+    expect(await syncAllMappedLocalFolderSaves()).toMatchObject({ status: "synced", syncedCount: 1 });
+
+    expect(textOf(otherSaves.readFile("game.srm"))).toBe("running-save");
+  });
+
+  it.each(["permission lapsed", "sync off"])("does not bring back a state deleted while %s", async (reason) => {
+    const saveId = newSaveId();
+    ensureLocalFolderSaveSyncStarted();
+    await launch(saveId);
+    await saveState(saveId, text("state-2"), 2);
+    await flushLocalFolderSyncQueue(saveId);
+    if (reason === "sync off") await setLocalFolderSavesSyncEnabled(false);
+    else saves.queryPermission.mockResolvedValue("prompt");
+
+    await deleteEmulatorStateSlot(saveId, 2);
+    await flushLocalFolderSyncQueue(saveId);
+    if (reason === "sync off") await setLocalFolderSavesSyncEnabled(true);
+    else saves.queryPermission.mockResolvedValue("granted");
+
+    expect(await launch(saveId)).toMatchObject({ pulledSlots: [], status: "synced" });
+    expect(await readEmulatorStateSlot(saveId, 2)).toBeUndefined();
+    expect(saves.getFileNode("game.slot2.state")).toBeUndefined();
+  });
+
+  it.each(["written as it happens", "written at the next launch"])(
+    "keeps a PlayStation save erased, %s",
+    async (timing) => {
+      const saveId = newSaveId();
+      ensureLocalFolderSaveSyncStarted();
+      await saveSram(saveId, psxCard(0x51));
+      await launch(saveId, { core: "psx" });
+      if (timing === "written at the next launch") saves.queryPermission.mockResolvedValue("prompt");
+      await saveSram(saveId, psxCard(0xa1));
+      await flushLocalFolderSyncQueue(saveId);
+      saves.queryPermission.mockResolvedValue("granted");
+
+      expect(await launch(saveId, { core: "psx" })).toMatchObject({ pulledSram: false, status: "synced" });
+      expect(saves.readFile("game.srm")?.[128]).toBe(0xa1);
+      expect((await readEmulatorSave(saveId))?.sram?.[128]).toBe(0xa1);
+    },
+  );
+
+  it("does not write a new PlayStation card over a synced save", async () => {
+    const saveId = newSaveId();
+    ensureLocalFolderSaveSyncStarted();
+    await saveSram(saveId, psxCard(0x51));
+    await launch(saveId, { core: "psx" });
+
+    await saveSram(saveId, psxCard(0xa0));
+    await flushLocalFolderSyncQueue(saveId);
+    expect(saves.readFile("game.srm")?.[128]).toBe(0x51);
+
+    expect(await launch(saveId, { core: "psx" })).toMatchObject({ pulledSram: true });
+  });
+
+  it("pulls a disk save over a PlayStation card erased before the first sync", async () => {
+    const saveId = newSaveId();
+    saves.addFile("game.srm", psxCard(0x51));
+    await saveSram(saveId, psxCard(0xa1));
+
+    expect(await launch(saveId, { core: "psx" })).toMatchObject({ pulledSram: true, status: "synced" });
+  });
+
+  it("reports no conflict with another tab when saves are not synced", async () => {
+    const saveId = newSaveId();
+    await setLocalFolderSavesSyncEnabled(false);
+    await saveSram(saveId, text("loaded-save"));
+    const session = registerBridgeSession(saveId);
+    await loadSessionSave(session);
+    await saveSram(saveId, text("changed-elsewhere"));
+    ensureLocalFolderSaveSyncStarted();
+
+    session.send({ kind: "save-sram", data: text("conflicting-save") });
+    await vi.waitFor(async () => expect((await listEmulatorSaves()).length).toBe(2));
+    await waitForPendingEmulatorSave();
+    await flushLocalFolderSyncQueue(saveId);
+
+    expect(readLocalFolderSyncNotice()).toBeNull();
+    session.unregister();
   });
 });
 

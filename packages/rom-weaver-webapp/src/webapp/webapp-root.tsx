@@ -52,7 +52,7 @@ import {
   prepareEmulatorAudioContext,
   requestEmulatorStartFromUserAction,
 } from "../public/react/emulator-audio-context.ts";
-import type { LinkedRom, PageFileDrop } from "../public/react/public-types.ts";
+import type { PageFileDrop } from "../public/react/public-types.ts";
 // Deliberately NOT the ../public/react/index.tsx barrel: that barrel re-exports
 // every workflow form, so a static import of it pulls all four route chunks
 // back into the entry and defeats the split below.
@@ -937,19 +937,7 @@ function WebappRoot({
     };
   }, [cancelFileRouting]);
   const enqueuePageDrop = useCallback(
-    ({
-      files,
-      linkedRom,
-      playWeave,
-      requestedFormat,
-      view,
-    }: {
-      files: File[];
-      linkedRom?: LinkedRom;
-      playWeave?: boolean;
-      requestedFormat?: string;
-      view: WebappView;
-    }) =>
+    ({ view, ...drop }: { view: WebappView } & Omit<PageFileDrop, "id" | "onConsumed">) =>
       new Promise<void>((resolve) => {
         pageDropIdRef.current += 1;
         const id = pageDropIdRef.current;
@@ -959,10 +947,7 @@ function WebappRoot({
           setPageDrops((previous) => previous.filter((entry) => entry.drop.id !== id));
           resolve();
         };
-        setPageDrops((previous) => [
-          ...previous,
-          { view, drop: { files, id, linkedRom, onConsumed, playWeave, requestedFormat } },
-        ]);
+        setPageDrops((previous) => [...previous, { view, drop: { ...drop, id, onConsumed } }]);
       }),
     [],
   );
@@ -1134,7 +1119,7 @@ function WebappRoot({
       const sessionView = isWeave && !play ? "weave" : "patcher";
       actions.onSelectView(sessionView);
       cancelFileRouting();
-      void enqueuePageDrop({ files, playWeave: play, view: sessionView });
+      void enqueuePageDrop({ view: sessionView, files, playWeave: play });
     },
     [actions, cancelFileRouting, enqueuePageDrop, urlSession?.request?.kind],
   );
@@ -1157,7 +1142,7 @@ function WebappRoot({
       const [rom] = files;
       const linkedRom =
         request.romUrl && rom ? { file: rom, onLeftOut: () => leaveOutLinkedRomRef.current() } : undefined;
-      await enqueuePageDrop({ files, linkedRom, view: "patcher" });
+      await enqueuePageDrop({ view: "patcher", files, linkedRom });
     },
     [actions, cancelFileRouting, deliverUrlSessionFiles, enqueuePageDrop, urlSession?.request],
   );
@@ -1180,7 +1165,7 @@ function WebappRoot({
           if (generation === routingGenerationRef.current) actions.onSelectView(view);
         });
       }
-      await enqueuePageDrop({ files, playWeave, requestedFormat, view });
+      await enqueuePageDrop({ view, files, requestedFormat, playWeave });
       finishChoice?.();
     },
     [actions, enqueuePageDrop, notFound],
@@ -1280,7 +1265,7 @@ function WebappRoot({
         }
         if (directView) {
           routeVeil(null);
-          await enqueuePageDrop({ files, view: directView });
+          await enqueuePageDrop({ view: directView, files });
           return;
         }
         await routeDroppedFiles({

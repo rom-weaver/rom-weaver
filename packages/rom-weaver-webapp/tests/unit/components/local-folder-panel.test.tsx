@@ -33,7 +33,8 @@ const noticeState = vi.hoisted(() => {
     at: number;
     fileName?: string;
     kind: "conflict" | "error" | "permission-needed" | "synced";
-    message: string;
+    messageId: string;
+    values?: Record<string, unknown>;
     saveId?: string;
   } | null = null;
   const listeners = new Set<() => void>();
@@ -277,7 +278,7 @@ describe("LocalFolderPanel", () => {
     );
 
     saveSyncMock.syncAllMappedLocalFolderSaves.mockImplementation(async () => {
-      noticeState.set({ at: 1, kind: "synced", message: "Synced saves for 1 game." });
+      noticeState.set({ at: 1, kind: "synced", messageId: "ui.localFolder.sync.synced", values: { count: 1 } });
       return { conflictFiles: [], status: "synced", syncedCount: 1 };
     });
     fireEvent.click(screen.getByRole("button", { name: "Sync now" }));
@@ -411,7 +412,7 @@ describe("LocalFolderPanel", () => {
     noticeState.set({
       at: 1,
       kind: "permission-needed",
-      message: "Reconnect your saves folder to resume syncing saves to disk.",
+      messageId: "ui.localFolder.sync.reconnectToResume",
     });
     render(<LocalFolderPanel compact onPlay={vi.fn()} />);
 
@@ -446,7 +447,7 @@ describe("LocalFolderPanel", () => {
     noticeState.set({
       at: 1,
       kind: "permission-needed",
-      message: "Reconnect your saves folder to resume syncing saves to disk.",
+      messageId: "ui.localFolder.sync.reconnectToResume",
     });
     render(<LocalFolderPanel compact />);
 
@@ -461,12 +462,13 @@ describe("LocalFolderPanel", () => {
     noticeState.set({
       at: 2,
       kind: "conflict",
-      message: "Your browser and saves folder both have different saves.",
+      messageId: "ui.localFolder.sync.allDiverged",
+      values: { fileNames: "game.srm" },
     });
-    expect(await screen.findByText("Your browser and saves folder both have different saves.")).toBeTruthy();
+    expect(await screen.findByText("Skipped overwriting diverged disk saves: game.srm.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Reconnect saves folder" }));
     await waitFor(() => expect(storeMock.reconnectLocalSavesFolder).toHaveBeenCalledTimes(2));
-    expect(screen.getByText("Your browser and saves folder both have different saves.")).toBeTruthy();
+    expect(screen.getByText("Skipped overwriting diverged disk saves: game.srm.")).toBeTruthy();
   });
 
   it("shows unreadable records with a Forget action", async () => {

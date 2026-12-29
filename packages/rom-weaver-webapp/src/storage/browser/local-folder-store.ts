@@ -46,6 +46,8 @@ type LocalFolderFileCursor = {
   syncedAt: number;
   conflictFileName?: string;
   conflictSha256?: string;
+  /** The browser slot was deleted, and the disk file has not been removed yet. */
+  deletedInBrowser?: boolean;
 };
 
 type LocalFolderSyncMeta = {
