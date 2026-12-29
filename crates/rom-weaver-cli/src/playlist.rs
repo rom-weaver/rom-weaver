@@ -1111,7 +1111,7 @@ fn resolve_game_name(
                 |stem| stem.to_string_lossy().into_owned(),
             );
             if opens_a_stream(&name) {
-                return Err(RomWeaverError::Validation(format!(
+                return Err(RomWeaverError::usage(format!(
                     "output name `{name}` cannot name a file on Windows; leave out `:`"
                 )));
             }
@@ -1533,7 +1533,7 @@ pub(super) fn plan_rename_command(
     mode: TransferMode,
 ) -> Result<PlaylistJob> {
     let game = checked_game_name(game).ok_or_else(|| {
-        RomWeaverError::Validation(format!(
+        RomWeaverError::usage(format!(
             "`{game}` cannot name a file; leave out `/`, `\\`, `\"`, and on Windows `:`"
         ))
     })?;

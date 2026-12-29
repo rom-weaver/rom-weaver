@@ -893,9 +893,8 @@ fn a_move_dry_run_creates_no_file() {
     }
 }
 
-#[cfg(windows)]
 #[test]
-fn a_name_with_a_colon_is_refused_before_anything_changes() {
+fn a_name_that_cannot_name_a_file_is_refused_before_anything_changes() {
     let temp = setup_temp_dir();
     let dir = temp.path().join("discs");
     let one = write_disc(&dir, "d1");
@@ -906,15 +905,28 @@ fn a_name_with_a_colon_is_refused_before_anything_changes() {
     let pack = pack.to_str().expect("utf-8");
     let out = format!("{}/out/", temp.path().display());
     let before = tree(temp.path());
-    for args in [
-        ["rename", "-i", &one, "--name", "a:b"].to_vec(),
-        ["rename", "-i", pack, "--name", "a:b"].to_vec(),
-        ["playlist", "-i", &one, "-o", &out, "--name", "a:b"].to_vec(),
-    ] {
-        let json = run(&args, 1);
+    let names: &[&str] = if cfg!(windows) {
+        &["a/b", "a:b"]
+    } else {
+        &["a/b"]
+    };
+    for name in names {
+        for args in [
+            ["rename", "-i", &one, "--name", name].to_vec(),
+            ["rename", "-i", pack, "--name", name].to_vec(),
+            ["playlist", "-i", &one, "-o", &out, "--name", name].to_vec(),
+        ] {
+            let json = run(&args, 2);
 
+            assert!(json.to_string().contains(name), "{json}");
+            assert_eq!(tree(temp.path()), before, "{args:?}");
+        }
+    }
+    if cfg!(windows) {
+        let playlist = format!("{}/a:b.m3u", temp.path().display());
+        let json = run(&["playlist", "-i", &one, "-o", &playlist], 2);
         assert!(json.to_string().contains("a:b"), "{json}");
-        assert_eq!(tree(temp.path()), before, "{args:?}");
+        assert_eq!(tree(temp.path()), before);
     }
 }
 

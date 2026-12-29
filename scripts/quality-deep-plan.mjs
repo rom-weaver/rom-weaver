@@ -11,9 +11,10 @@ const DAYS = 7;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 // The rotating lanes are too large for one week on a 20-runner pool, so each
-// week takes every ROTATION_WEEKS-th shard and the next week moves on.
+// week takes every ROTATION_WEEKS-th shard and the next week moves on. A wide shard
+// that starts at 3 AM MUST end before 6 AM.
 export const ROTATION_WEEKS = 11;
-const ROTATING_SHARD_COUNTS = { wide: 240, webapp: 64 };
+const ROTATING_SHARD_COUNTS = { wide: 480, webapp: 64 };
 const WEEK_MS = DAYS * DAY_MS;
 
 // A scheduled run takes every seventh shard and the next day moves on, so each day mixes

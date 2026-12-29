@@ -1789,9 +1789,11 @@ jobs:
       # workspace run never builds them; they are named explicitly and the
       # features enabled for both passes, so the workspace crates compile once
       # (this leg bypasses mise, so it needs its own copy of the commands).
+      # This leg skips ordinary pull requests and runs rarely. One run therefore
+      # reports every failure.
       - name: Rust tests
         run: >-
-          cargo nextest run --workspace --locked
+          cargo nextest run --workspace --locked --no-fail-fast
           --features rom-weaver-cli/typescript-types,rom-weaver-cli/wasm-app
           --lib --bins --tests --example rom-weaver-typegen --example rom-weaver-app
 

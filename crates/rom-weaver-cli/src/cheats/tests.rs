@@ -1173,3 +1173,112 @@ fn x_placeholders_in_hex_codes_stay_parameterized() {
         );
     }
 }
+
+#[test]
+fn xploder_split_finds_a_rom_patch_line_after_other_codes() {
+    assert_eq!(
+        split_xploder_codes("30010000 00FF 00000000 18000004 0000ABCD 00000000"),
+        vec!["3001000000FF", "00000000180000040000ABCD00000000"]
+    );
+}
+
+#[test]
+fn xploder_split_joins_four_words_only_for_a_whole_rom_patch_line() {
+    // Each input breaks one check: the last word, the value length, or the patch word.
+    assert_eq!(
+        split_xploder_codes("00000000 18000004 0000ABCD 00000001"),
+        vec!["0000000018000004", "0000ABCD00000001"]
+    );
+    assert_eq!(
+        split_xploder_codes("00000000 18000004 ABCD 00000000"),
+        vec!["0000000018000004", "ABCD", "00000000"]
+    );
+    assert_eq!(
+        split_xploder_codes("00000000 12345678 0000ABCD 00000000"),
+        vec!["0000000012345678", "0000ABCD00000000"]
+    );
+    assert_eq!(split_xploder_codes("12345678"), vec!["12345678"]);
+}
+
+#[test]
+fn a_named_kind_or_another_system_does_not_get_the_xploder_split() {
+    let raw = "80000000 0001";
+    for (system, kind) in [
+        (CheatSystem::PlayStation, Some(CheatKind::GameGenie)),
+        (CheatSystem::Nes, None),
+    ] {
+        assert_eq!(
+            split_for_kind(raw, system, kind),
+            vec!["80000000", "0001"],
+            "{system:?} {kind:?}"
+        );
+    }
+}
+
+#[test]
+fn one_gba_rom_patch_code_decodes_on_its_own() {
+    let decoded = decode(
+        "60000010 00001234",
+        CheatSystem::GameBoyAdvance,
+        CheatKind::GameSharkV1Raw,
+    )
+    .unwrap();
+    assert_eq!(decoded.value, 0x1234);
+}
+
+#[test]
+fn the_kind_follows_the_shape_of_the_code() {
+    use CheatKind::{GameGenie, ProActionReplay};
+    let infer = |raw: &str, system| infer_kind(raw, &normalize(raw), system);
+
+    for system in [CheatSystem::Genesis, CheatSystem::Sega32x] {
+        for (code, kind) in [
+            ("0000ABCD", GameGenie),
+            ("0000ABCD12", ProActionReplay),
+            ("ABCDEFGHJK", GameGenie),
+            ("ABCD:EFGH", ProActionReplay),
+        ] {
+            assert_eq!(infer(code, system), kind, "{system:?} {code}");
+        }
+    }
+    // Eight characters that are not hexadecimal are no GameShark code.
+    assert_eq!(infer("ABCDEFGH", CheatSystem::GameBoy), GameGenie);
+    assert_eq!(infer("01ABCDEF", CheatSystem::GameBoy), ProActionReplay);
+    // Opening with `00` is not enough on its own.
+    assert_eq!(infer("001234", CheatSystem::MasterSystem), GameGenie);
+    assert_eq!(
+        infer("001234FF", CheatSystem::MasterSystem),
+        ProActionReplay
+    );
+}
+
+#[test]
+fn snes_addresses_are_classified_by_bank_and_offset() {
+    let mut rom = vec![0u8; 0x10000];
+    // A valid High ROM header, so the Low ROM lower-half rule does not apply.
+    rom[0xFFDC..0xFFE0].copy_from_slice(&[0x34, 0x12, 0xCB, 0xED]);
+    let layout = RomLayout::detect(&rom, CheatSystem::Snes);
+    assert_eq!(layout.mapping, Mapping::SnesHiRom);
+
+    let target = |address| {
+        classify_decoded_code(
+            &layout,
+            &DecodedCode {
+                system: CheatSystem::Snes,
+                kind: CheatKind::GameGenie,
+                address,
+                value: 0,
+                compare: None,
+                width: 1,
+            },
+        )
+    };
+    for address in [
+        0x00_0000, 0x00_1FFF, 0x3F_1000, 0x7E_5000, 0x7F_5000, 0x80_1000, 0xBF_1000,
+    ] {
+        assert_eq!(target(address), CheatTarget::RuntimeMemory, "{address:06X}");
+    }
+    for address in [0x00_2000, 0x40_1000, 0xC0_1000] {
+        assert_eq!(target(address), CheatTarget::CartridgeRom, "{address:06X}");
+    }
+}

@@ -416,11 +416,13 @@ fn json_argument_errors_name_the_command_the_argument_and_the_choices() {
     let error = &json["error"];
     assert_eq!(error["message"], "unexpected argument '--bogus' found");
     assert_eq!(error["arguments"], serde_json::json!(["--bogus"]));
+    // Clap names the command as the executable is named, so Windows adds `.exe`.
+    let command = format!("rom-weaver{} patch apply", std::env::consts::EXE_SUFFIX);
     assert!(
         error["usage"]
             .as_str()
             .expect("usage")
-            .starts_with("rom-weaver patch apply"),
+            .starts_with(&command),
         "{json}"
     );
 

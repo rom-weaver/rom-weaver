@@ -2879,3 +2879,21 @@ fn streaming_create_finishes_for_a_single_chunk() {
     });
     assert_eq!(patch, build_ips_patch(vec![literal(7, b"X")], None));
 }
+
+#[test]
+fn large_literal_windows_are_written_as_one_record_each() {
+    // A length rule that advances one byte at a time makes each window quadratic. The
+    // deadline then ends the run here, before the mutation timeout.
+    let bytes: Vec<u8> = (0..MAX_IPS_RECORD_LEN)
+        .map(|index| (index % 251) as u8)
+        .collect();
+    finishes_within_deadline(move || {
+        for _ in 0..32 {
+            let mut body = Vec::new();
+            let mut created = IpsCreateResult::default();
+            write_optimized_record_window(&mut body, 0, &bytes, &mut created, IpsFlavor::Ips)
+                .expect("window");
+            assert_eq!(body.len(), 5 + bytes.len());
+        }
+    });
+}
