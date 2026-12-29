@@ -137,11 +137,11 @@ A PlayStation game starts with a digital pad, so the pad has no sticks. To get t
 
 ## Change emulator settings
 
-The player uses your rom-weaver **Theme**, **Accent**, **Language**, and **Emulator** settings automatically. To edit settings without starting a game, open **Settings**, then **Emulator**, as described in [Change preferences](browser-settings.md#change-preferences). **All games** and **System** settings are available there; **Game** overrides appear after you save a per-game setting in a game.
+The player uses your **Theme**, **Accent**, **Language**, and **Emulator** settings automatically. To edit settings without a game, open **Settings**, then **Emulator**. **All games** and **System** are always available there. **Game** overrides appear after you save a per-game setting, as described in [Change preferences](browser-settings.md#change-preferences).
 
-In a game, open **Menu** to change settings. **Save changes for** chooses the scope: **All games**, the current system, or **This game**. General settings, such as **Screen filter**, **Aspect ratio**, **Rewind**, fast-forward, and controls, default to **All games**. **Core options** and **Cheats** default to **This game**, keyed by the ROM's SHA-1; **Volume** and **Mute** apply to all games.
+In a game, open **Menu** to change settings. **Save changes for** picks **All games**, the system, or **This game**. **Screen filter**, **Aspect ratio**, **Rewind**, **Fast forward speed**, and controls default to **All games**. **Core options** and **Cheats** default to **This game** by SHA-1; **Volume** and **Mute** are global.
 
-Under **Picture**, set **Aspect ratio** to **Automatic (core default)**, **4:3**, **16:9**, **1:1 (square pixels)**, or **Stretch to fill**. A new aspect ratio takes effect after you select **Restart to apply** in the notice that appears. The same notice appears when you change **Rewind** under **Play**.
+Under **Picture**, open **Aspect ratio**. Choices are **Automatic (core default)**, **4:3**, **16:9**, **1:1 (square pixels)**, and **Stretch to fill**. Changing it shows **Restart to apply**. Changing **Rewind** under **Play** shows the same notice.
 
 ## Test an Apply result
 
@@ -313,9 +313,9 @@ Restore the save in a browser that has the same ROM:
 
 **Saves & storage** also accepts the older uncompressed JSON export.
 
-To back up every game, select **Export saves & settings** (or **Export all saves** when there are no custom emulator settings) in **Saves & storage**. Keep the downloaded ZIP separately from browser data. It contains one JSON backup per game, and includes your custom emulator settings, controls, per-system and per-game overrides, and cheats. Import the ZIP to restore every save and setting in it; the page says how many were imported.
+To back up every game, select **Export saves & settings** in **Saves & storage**. With no custom emulator settings, the button reads **Export all saves**. The ZIP holds one JSON backup per game plus custom settings, controls, overrides, and cheats. Importing it restores them and reports the count.
 
-**Export settings** becomes available once you have changed an emulator setting and exports your emulator settings on their own as a `.rw-emulator-settings.json` file. You can import it with **Import save**, or drop it onto any page.
+**Export settings** unlocks once you change an emulator setting. It downloads a `.rw-emulator-settings.json` file that you can import or drop on any page.
 
 A game that holds only the place from **Stop** shows as **Where you stopped**. It has no backup.
 

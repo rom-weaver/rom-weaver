@@ -193,7 +193,7 @@ const lookupBackedUpEntry = async (backup: EmulatorSaveBackup): Promise<BackedUp
   return { includesSettings: false, save: await readEmulatorSave(record.gameId) };
 };
 
-/** The stored saves that the backups in a file belong to, and whether the file also carries settings. One that cannot be read is reported on Import. */
+/** The stored saves a file's backups match, and whether it carries settings. Import reports unreadable backups. */
 const findBackedUpSaves = async (file: File): Promise<SaveImportPreview> => {
   const backups = await readSaveBackups(file);
   const found = await Promise.allSettled(backups.map(lookupBackedUpEntry));
@@ -383,7 +383,7 @@ const EmulatorSavesActions = ({
 }) => {
   const localizer = useUiLocalizer();
   const inputRef = useRef<HTMLInputElement>(null);
-  // No `accept`: a raw save has any of many extensions, so the server view lists every file.
+  // No `accept`: raw saves have many extensions, so the server view lists every file.
   const server = useServerAddFiles(inputRef, {
     multiple: false,
     onPick: ([file]) => {

@@ -170,7 +170,7 @@ const ASPECT_RATIO_INDEX: Readonly<Record<Exclude<EmulatorAspectRatio, "auto">, 
 
 /**
  * The windowed frame's CSS aspect ratio and whether it stretches. Square-pixel 1:1
- * uses the core's display ratio, matching RetroArch's 1:1 PAR handling.
+ * uses the core's display ratio, matching RetroArch's 1:1 pixel aspect ratio handling.
  */
 const resolveEmulatorAspectCss = (
   core: string | undefined,

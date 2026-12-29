@@ -38,7 +38,7 @@ Select the information button beside a setting to read what it does.
 | Behavior | **What a shared weave includes**, **Download after patching**, **Open the Emulator after patching**, **Verify boot after Apply**, **Store emulator saves on this device**, **Keep tested ROMs on this device**, **Repair the header checksum**, **Name outputs after the identified title**, **Only patch ROMs whose checksum matches** |
 | Emulator | **All games**, **System**, and **Game** scopes; **Video & speed**, **Audio**, **Controls & on-screen pad**, and **Core options** |
 
-**Emulator** in **Settings** saves immediately, like **Theme**, **Accent**, and **Your server**, without waiting for **Save**. It sets defaults for **All games**, overrides for one **System**, and overrides for one **Game**, keyed by the ROM's SHA-1. It covers **Video & speed** (such as **Aspect ratio**, **Screen filter**, **Rewind**, and **Fast forward speed**), **Audio** (**Volume** and **Mute** apply to all games), **Controls & on-screen pad** bindings and pad options, and **Core options**. For playing a game and the in-player menu, see [Test ROMs in the browser](test-roms-in-browser.md).
+**Emulator** in **Settings** saves immediately, like **Theme**, **Accent**, and **Your server**. **All games** holds defaults, **System** overrides one system, and **Game** overrides one ROM by SHA-1. It covers **Video & speed**, **Audio**, **Controls & on-screen pad**, and **Core options**. See [Test ROMs in the browser](test-roms-in-browser.md) for the in-player menu.
 
 The ones most likely to change a result:
 
@@ -77,7 +77,7 @@ Remote weaves need network access unless their files are local. Browser storage 
 
 ## Back up saves and manage storage
 
-Before clearing site data, [export emulator saves](test-roms-in-browser.md#export-and-restore-a-save). **Export saves & settings** in **Saves & storage**, under **Emulator saves**, also backs up your emulator settings, controls, per-system and per-game overrides, and cheats, and importing that backup restores them. **Export settings** becomes available after you change an emulator setting and saves your emulator settings on their own.
+Before clearing site data, [export emulator saves](test-roms-in-browser.md#export-and-restore-a-save). **Export saves & settings** backs up saves and emulator settings together.
 
 Inspect saves in **Saves & storage** (on a phone, **Menu** → **Storage**); enable **Advanced** to include working files. Clear an **Optional ROM databases** selection in Settings to remove that group's cached data.
 
