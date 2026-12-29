@@ -24,8 +24,10 @@ The picker includes **Make the greeting start with M** (`80970D`) and **Change t
 
 <figure class="docs-screenshot">
   <picture>
-    <source media="(max-width: 520px)" srcset="../screenshots/cheat-apply-cheats-mobile-light.webp" width="390" height="844">
-    <img src="../screenshots/cheat-apply-cheats-desktop-dark.webp" alt="Shared cheat picker with two practice codes and manual entry" width="1164" height="900">
+    <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/cheat-apply-cheats-mobile-light.avif" width="390" height="844">
+    <source type="image/avif" srcset="../screenshots/cheat-apply-cheats-desktop-dark.avif" width="1164" height="900">
+    <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/cheat-apply-cheats-mobile-light.webp" width="390" height="844">
+    <img src="../screenshots/cheat-apply-cheats-desktop-dark.webp" alt="Shared cheat picker with two practice codes and manual entry" width="1164" height="900" loading="lazy" decoding="async">
   </picture>
   <figcaption>The shared picker lists practice codes for the supplied ROM.</figcaption>
 </figure>
@@ -49,13 +51,13 @@ Use each card's inclusion control to leave a step out without removing it. Patch
     <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/cheat-step-mobile-light.avif" width="1170" height="1862">
     <source type="image/avif" srcset="../screenshots/cheat-step-desktop-light.avif" width="1770" height="1067">
     <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/cheat-step-mobile-light.webp" width="1170" height="1862">
-    <img src="../screenshots/cheat-step-desktop-light.webp" alt="Two sample patches followed by a manual ROM cheat in the same ordered list in the light theme" width="1770" height="1067">
+    <img src="../screenshots/cheat-step-desktop-light.webp" alt="Two sample patches followed by a manual ROM cheat in the same ordered list in the light theme" width="1770" height="1067" loading="lazy" decoding="async">
   </picture>
   <picture data-docs-screenshot-theme="dark">
     <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/cheat-step-mobile-dark.avif" width="1170" height="1862">
     <source type="image/avif" srcset="../screenshots/cheat-step-desktop-dark.avif" width="1770" height="1067">
     <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/cheat-step-mobile-dark.webp" width="1170" height="1862">
-    <img src="../screenshots/cheat-step-desktop-dark.webp" alt="Two sample patches followed by a manual ROM cheat in the same ordered list in the dark theme" width="1770" height="1067">
+    <img src="../screenshots/cheat-step-desktop-dark.webp" alt="Two sample patches followed by a manual ROM cheat in the same ordered list in the dark theme" width="1770" height="1067" loading="lazy" decoding="async">
   </picture>
   <figcaption>Cheats occupy numbered steps beside patches. This homebrew example demonstrates the controls, not a recommended gameplay code.</figcaption>
 </figure>
@@ -96,7 +98,7 @@ Open [Create a patch from cheat codes](https://rom-weaver.com/create-rom-cheat-p
 Identify shows inspection data only. It can list checksum-only and archive candidates without claiming that a code is compatible with the selected bytes. Use [Apply cheat codes](https://rom-weaver.com/apply-cheats) or [Create a patch from cheat codes](https://rom-weaver.com/create-rom-cheat-patch) to classify and use a code.
 
 <figure class="docs-screenshot">
-  <img src="../screenshots/cheat-identify-mobile-dark.webp" alt="Identify showing original cheat database fields without add controls" width="390" height="844">
+  <img src="../screenshots/cheat-identify-mobile-dark.webp" alt="Identify showing original cheat database fields without add controls" width="390" height="844" loading="lazy" decoding="async">
   <figcaption>Identify shows database evidence without changing a ROM.</figcaption>
 </figure>
 

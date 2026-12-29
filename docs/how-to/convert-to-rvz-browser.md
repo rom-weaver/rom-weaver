@@ -46,13 +46,13 @@ Keep the page open until compression and download finish. To stop compression, u
     <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/compress-rvz-mobile-light.avif" width="1170" height="1207">
     <source type="image/avif" srcset="../screenshots/compress-rvz-desktop-light.avif" width="1770" height="1034">
     <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/compress-rvz-mobile-light.webp" width="1170" height="1207">
-    <img src="../screenshots/compress-rvz-desktop-light.webp" alt="Compress with a practice GameCube ISO and RVZ selected in the light theme" width="1770" height="1034">
+    <img src="../screenshots/compress-rvz-desktop-light.webp" alt="Compress with a practice GameCube ISO and RVZ selected in the light theme" width="1770" height="1034" loading="lazy" decoding="async">
   </picture>
   <picture data-docs-screenshot-theme="dark">
     <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/compress-rvz-mobile-dark.avif" width="1170" height="1207">
     <source type="image/avif" srcset="../screenshots/compress-rvz-desktop-dark.avif" width="1770" height="1034">
     <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/compress-rvz-mobile-dark.webp" width="1170" height="1207">
-    <img src="../screenshots/compress-rvz-desktop-dark.webp" alt="Compress with a practice GameCube ISO and RVZ selected in the dark theme" width="1770" height="1034">
+    <img src="../screenshots/compress-rvz-desktop-dark.webp" alt="Compress with a practice GameCube ISO and RVZ selected in the dark theme" width="1770" height="1034" loading="lazy" decoding="async">
   </picture>
   <figcaption>A practice GameCube ISO with RVZ selected.</figcaption>
 </figure>

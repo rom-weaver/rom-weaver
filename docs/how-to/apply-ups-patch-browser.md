@@ -37,13 +37,13 @@ The download is named after the ROM and the patch, such as `game [hack].gba`. Yo
     <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/patch-ups-mobile-light.avif" width="1170" height="861">
     <source type="image/avif" srcset="../screenshots/patch-ups-desktop-light.avif" width="1770" height="704">
     <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/patch-ups-mobile-light.webp" width="1170" height="861">
-    <img src="../screenshots/patch-ups-desktop-light.webp" alt="Apply patch card for a UPS patch whose checks match the ROM in the light theme" width="1770" height="704">
+    <img src="../screenshots/patch-ups-desktop-light.webp" alt="Apply patch card for a UPS patch whose checks match the ROM in the light theme" width="1770" height="704" loading="lazy" decoding="async">
   </picture>
   <picture data-docs-screenshot-theme="dark">
     <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/patch-ups-mobile-dark.avif" width="1170" height="1036">
     <source type="image/avif" srcset="../screenshots/patch-ups-desktop-dark.avif" width="1770" height="704">
     <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/patch-ups-mobile-dark.webp" width="1170" height="1036">
-    <img src="../screenshots/patch-ups-desktop-dark.webp" alt="Apply patch card for a UPS patch whose checks match the ROM in the dark theme" width="1770" height="704">
+    <img src="../screenshots/patch-ups-desktop-dark.webp" alt="Apply patch card for a UPS patch whose checks match the ROM in the dark theme" width="1770" height="704" loading="lazy" decoding="async">
   </picture>
   <figcaption>A UPS patch with matching checks, ready to apply.</figcaption>
 </figure>

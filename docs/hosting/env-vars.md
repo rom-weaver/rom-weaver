@@ -1,6 +1,6 @@
 # Environment variables
 
-This page lists the supported runtime variables, the webapp container's variables, and the main developer overrides. Each entry gives its type, default, and source.
+Lists the supported runtime variables, webapp container variables, and main developer overrides. Each entry gives its type, default, and source.
 
 Most runtime unsigned integers are parsed by `rom_weaver_core::env`; the table notes exceptions.
 

@@ -35,13 +35,13 @@ The download is named after the source file and the patch, such as `game [hack].
     <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/patch-xdelta-mobile-light.avif" width="1170" height="1036">
     <source type="image/avif" srcset="../screenshots/patch-xdelta-desktop-light.avif" width="1770" height="704">
     <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/patch-xdelta-mobile-light.webp" width="1170" height="1036">
-    <img src="../screenshots/patch-xdelta-desktop-light.webp" alt="Apply patch card for an xdelta patch in the light theme" width="1770" height="704">
+    <img src="../screenshots/patch-xdelta-desktop-light.webp" alt="Apply patch card for an xdelta patch in the light theme" width="1770" height="704" loading="lazy" decoding="async">
   </picture>
   <picture data-docs-screenshot-theme="dark">
     <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/patch-xdelta-mobile-dark.avif" width="1170" height="861">
     <source type="image/avif" srcset="../screenshots/patch-xdelta-desktop-dark.avif" width="1770" height="839">
     <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/patch-xdelta-mobile-dark.webp" width="1170" height="861">
-    <img src="../screenshots/patch-xdelta-desktop-dark.webp" alt="Apply patch card for an xdelta patch in the dark theme" width="1770" height="839">
+    <img src="../screenshots/patch-xdelta-desktop-dark.webp" alt="Apply patch card for an xdelta patch in the dark theme" width="1770" height="839" loading="lazy" decoding="async">
   </picture>
   <figcaption>An xdelta patch card after its checks finish.</figcaption>
 </figure>

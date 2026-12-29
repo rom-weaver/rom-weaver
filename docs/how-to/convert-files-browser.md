@@ -1,8 +1,8 @@
 # Convert ROMs and disc images in the browser
 
-Convert compatible ROMs and disc images to Compressed Hunks of Data (CHD), Dolphin disc format (RVZ), or Z3DS.
+Convert ISO, BIN/CUE, CHD, RVZ, Z3DS, and WBFS files. Turn CIA into CCI, or convert game saves. Everything runs locally in your browser without uploads.
 
-Extract those formats and archives into raw files. Each conversion runs locally in your browser without uploads.
+It also extracts those formats and archives into raw files.
 
 The same page converts game saves: select **Saves** above the drop zone, then follow [Convert game saves](convert-game-saves-browser.md).
 
