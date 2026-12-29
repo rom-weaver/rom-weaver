@@ -432,9 +432,11 @@ describe("player controls frame script", () => {
       { controls: { 0: { 8: { keyCode: 0 } } }, kind: "controls" },
       { controls: { 0: { 8: { autofire: true, keyCode: 0 } } }, kind: "controls" },
     ]);
-    (player.window as Record<string, unknown>).__romWeaverBuiltinControls = {
-      0: { 8: { value: 65, value2: "BUTTON_2" } },
-    };
+    Object.assign(player.emulator, {
+      __romWeaverBuiltinControls: {
+        0: { 8: { value: 65, value2: "BUTTON_2" } },
+      },
+    });
     await player.command("bind-reset");
     expect(player.emulator.controls[0]?.[8]).toEqual({ value: 65, value2: "BUTTON_2" });
     expect(player.settingsChanges().at(-1)).toEqual({
@@ -493,6 +495,24 @@ describe("player controls frame script", () => {
 
     await player.command("bind-clear-all");
     expect(player.emulator.controls[0]?.[8]).toEqual({ value: 0, value2: "" });
+    for (const index of [0, 1, 2, 3]) expect(player.emulator.controls[index]).toBeTypeOf("object");
+  });
+
+  it("clears a player override that the launch-time built-in snapshot does not hold", async () => {
+    const player = startControls();
+    Object.assign(player.emulator, {
+      __romWeaverBuiltinControls: {
+        0: { 8: { value: 90, value2: "BUTTON_1" } },
+        1: {},
+        2: {},
+        3: {},
+      },
+      defaultControllers: {
+        1: { 8: { value: 88, value2: "BUTTON_2" } },
+      },
+    });
+    await player.command("bind-reset-to", { 0: { 8: { keyCode: 81 } } });
+    expect(player.emulator.controls[1]?.[8]).toBeUndefined();
     for (const index of [0, 1, 2, 3]) expect(player.emulator.controls[index]).toBeTypeOf("object");
   });
 

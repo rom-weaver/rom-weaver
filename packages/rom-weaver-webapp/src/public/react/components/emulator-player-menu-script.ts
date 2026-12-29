@@ -269,7 +269,8 @@ const PLAYER_MENU_SCRIPT = `
           const builtinControls = () => {
             const emulator = getEmulator();
             const host = typeof window === "undefined" ? {} : window;
-            const source = host.__romWeaverBuiltinControls || emulator.defaultControllers || {};
+            const source =
+              emulator.__romWeaverBuiltinControls || host.__romWeaverBuiltinControls || emulator.defaultControllers || {};
             const controls = JSON.parse(JSON.stringify(source));
             for (let player = 0; player < PLAYERS; player += 1) {
               if (!controls[player] || typeof controls[player] !== "object" || Array.isArray(controls[player])) {

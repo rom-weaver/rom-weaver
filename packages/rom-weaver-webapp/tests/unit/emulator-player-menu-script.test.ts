@@ -219,10 +219,12 @@ describe("player menu frame script", () => {
   it("resets controls from inherited or built-in defaults and marks the reset", () => {
     const onControlsChanged = vi.fn();
     const window = {
-      __romWeaverBuiltinControls: { 0: { 8: { value: 90, value2: "BUTTON_1" } } },
       __romWeaverInheritedControls: { 0: { 8: { value: 65, value2: "BUTTON_2" } } },
     };
     const { emulator, menu } = startMenu({ onControlsChanged, window });
+    Object.assign(emulator, {
+      __romWeaverBuiltinControls: { 0: { 8: { value: 90, value2: "BUTTON_1" } } },
+    });
     menu.commands["bind-reset"]?.();
     expect(emulator.controls).toMatchObject({ 0: { 8: { value: 65, value2: "BUTTON_2" } } });
     expect(onControlsChanged).toHaveBeenLastCalledWith(true);
@@ -234,15 +236,17 @@ describe("player menu frame script", () => {
   it("resets sparse inherited controls onto four-player built-in defaults", () => {
     const onControlsChanged = vi.fn();
     const window = {
+      __romWeaverInheritedControls: { 0: { 8: { value: 90, value2: "BUTTON_1" } } },
+    };
+    const { emulator, menu } = startMenu({ onControlsChanged, window });
+    Object.assign(emulator, {
       __romWeaverBuiltinControls: {
         0: {
           8: { value: 90, value2: "BUTTON_1" },
           9: { value: 67, value2: "BUTTON_3" },
         },
       },
-      __romWeaverInheritedControls: { 0: { 8: { value: 90, value2: "BUTTON_1" } } },
-    };
-    const { emulator, menu } = startMenu({ onControlsChanged, window });
+    });
     expect(() => menu.commands["bind-reset"]?.()).not.toThrow();
     expect(emulator.setupKeys).toHaveBeenCalled();
     expect(emulator.controls[0]?.[8]).toEqual({ value: 90, value2: "BUTTON_1" });
@@ -251,6 +255,24 @@ describe("player menu frame script", () => {
     expect(emulator.controls[2]).toEqual({});
     expect(emulator.controls[3]).toEqual({});
     expect(onControlsChanged).toHaveBeenLastCalledWith(true);
+  });
+
+  it("clears a player override that the launch-time built-in snapshot does not hold", () => {
+    const { emulator, menu } = startMenu();
+    Object.assign(emulator, {
+      __romWeaverBuiltinControls: {
+        0: { 8: { value: 90, value2: "BUTTON_1" } },
+        1: {},
+        2: {},
+        3: {},
+      },
+      defaultControllers: {
+        1: { 8: { value: 88, value2: "BUTTON_2" } },
+      },
+    });
+    menu.commands["bind-reset-to"]?.({ 0: { 8: { keyCode: 81 } } });
+    expect(emulator.controls[1]?.[8]).toBeUndefined();
+    for (const player of [0, 1, 2, 3]) expect(emulator.controls[player]).toBeTypeOf("object");
   });
 
   it("merges sparse reset-to and clear-all maps into four players", () => {
