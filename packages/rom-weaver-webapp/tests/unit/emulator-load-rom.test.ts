@@ -138,12 +138,30 @@ it("hashes a plain cartridge ROM directly without calling ingestRom", async () =
 });
 
 it.each([
-  ["game.sfc", "Nintendo Super Nintendo Entertainment System"],
-  ["game.md", "Sega Mega Drive _ Genesis"],
-  ["game.gbc", "Nintendo Game Boy Color"],
-  ["game.gg", "Sega Game Gear"],
-])("names the system of %s without ingest", async (fileName, platform) => {
-  await expect(loadEmulatorRom(new Blob(["game"]), fileName)).resolves.toMatchObject({ platform });
+  ["game.a26", "Atari 2600", "atari2600"],
+  ["game.a78", "Atari 7800", "atari7800"],
+  ["game.fds", "Nintendo Famicom Disk System", "nes"],
+  ["game.gb", "Nintendo Game Boy", "gb"],
+  ["game.gba", "Nintendo Game Boy Advance", "gba"],
+  ["game.gbc", "Nintendo Game Boy Color", "gb"],
+  ["game.gg", "Sega Game Gear", "segaGG"],
+  ["game.lnx", "Atari Lynx", "lynx"],
+  ["game.md", "Sega Mega Drive _ Genesis", "segaMD"],
+  ["game.n64", "Nintendo 64", "n64"],
+  ["game.nds", "Nintendo DS", "nds"],
+  ["game.nes", "Nintendo Entertainment System", "nes"],
+  ["game.ngc", "Neo Geo Pocket Color", "ngp"],
+  ["game.ngp", "Neo Geo Pocket", "ngp"],
+  ["game.pce", "TurboGrafx-16_PC Engine", "pce"],
+  ["game.sfc", "Nintendo Super Nintendo Entertainment System", "snes"],
+  ["game.sms", "Sega Master System", "segaMS"],
+  ["game.vb", "Nintendo Virtual Boy", "vb"],
+  ["game.ws", "WonderSwan", "ws"],
+  ["game.wsc", "WonderSwan Color", "ws"],
+])("names the system of %s without ingest and keeps its core", async (fileName, platform, core) => {
+  const loaded = await loadEmulatorRom(new Blob(["game"]), fileName);
+  expect(loaded.platform).toBe(platform);
+  expect(getEmulatorJsCore(loaded.platform, loaded.fileName)).toBe(core);
   expect(workflowMocks.ingestRom).not.toHaveBeenCalled();
 });
 

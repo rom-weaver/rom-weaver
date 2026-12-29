@@ -64,6 +64,7 @@ const PLATFORM_CORES: Readonly<Record<string, string>> = {
   "Nintendo Famicom Disk System": "nes",
   "Nintendo Game Boy": "gb",
   "Nintendo Game Boy Advance": "gba",
+  "Nintendo Game Boy Color": "gb",
   "Nintendo GameCube": "dolphin",
   "Nintendo Super Nintendo Entertainment System": "snes",
   "Nintendo Virtual Boy": "vb",
