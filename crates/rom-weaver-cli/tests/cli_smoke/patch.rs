@@ -2830,8 +2830,8 @@ fn patch_apply_emit_weave_records_appended_output_extension() {
     assert!(temp.child("custom-output.zip").path().is_file());
 }
 
-/// A weave's checks describe raw ROMs, so a compressed input or output MUST NOT put the
-/// container's own checksum in the emitted weave.
+/// A weave's checks describe raw ROMs. A compressed input or output MUST NOT add its
+/// container checksum to the emitted weave.
 #[test]
 fn patch_apply_emit_weave_replays_when_the_input_or_output_is_an_archive() {
     let temp = setup_temp_dir();
@@ -14427,7 +14427,7 @@ fn a_patch_without_its_own_basis_keeps_the_shared_rule_in_apply_and_validate() {
     let first = first.to_str().expect("path");
     let second = second.to_str().expect("path");
     let out = output.path().to_str().expect("path");
-    // As above: base ROM 758d6336 passes and the intermediate fab84ea3 fails only
+    // As above: base ROM 758d6336 passes. The intermediate fab84ea3 fails only
     // while the second patch keeps the shared base rule.
     for (check, code) in [("crc32=758d6336", 0), ("crc32=fab84ea3", 1)] {
         let chain = [

@@ -356,7 +356,7 @@ describe("the workbench shell", () => {
 
   it("leads with the docs and Find when a docs address is missing", async () => {
     window.history.replaceState({}, "", "/docs/nope-page");
-    // The state helper canonicalizes the address to a workflow; a real 404 boot leaves it alone.
+    // The state helper canonicalizes the address to a workflow. A real 404 boot leaves it alone.
     vi.spyOn(window.history, "replaceState").mockImplementation(() => undefined);
     const { container } = await renderRoot({ notFound: true });
 

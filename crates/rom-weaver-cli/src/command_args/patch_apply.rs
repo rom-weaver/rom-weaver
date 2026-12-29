@@ -764,8 +764,8 @@ impl PatchApplyCommand {
         }
     }
 
-    /// The flags of this run that change the result but have no place in a weave, so
-    /// a replay needs them again.
+    /// This run's flags that change the result but cannot go in a weave.
+    /// A replay needs them again.
     pub(crate) fn unrecorded_weave_options(&self) -> Vec<&'static str> {
         [
             ("--repair-checksum", self.repair_checksum),

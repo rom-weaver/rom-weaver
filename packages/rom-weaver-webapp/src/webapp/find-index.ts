@@ -133,7 +133,7 @@ const loadIdentifyFindEntries = async (
 
 const KIND_ORDER: Record<FindKind, number> = { server: 0, tool: 0, app: 1, setting: 1, guide: 2 };
 const KIND_LIMIT: Record<FindKind, number> = { server: 4, tool: 4, app: 4, setting: 4, guide: 5 };
-// A guide can match once per language, so enough matches are read to fill the list after the others drop.
+// A guide can match once per language. Read enough matches to fill the list after the others drop.
 const GUIDE_SEARCH_LIMIT = KIND_LIMIT.guide * Object.keys(DOC_LANGUAGE_NAMES).length;
 
 // These terms mirror the browser workflows and the CLI spellings. Keep a CLI-

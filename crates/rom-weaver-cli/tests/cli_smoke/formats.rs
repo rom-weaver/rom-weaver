@@ -847,7 +847,7 @@ fn trim_output_help_keeps_the_single_input_note() {
     );
 }
 
-/// The stdin and stdout notes are added to each flag's own help and MUST NOT replace it.
+/// The stdin and stdout notes are appended to each flag's help. They MUST NOT replace it.
 #[test]
 fn stream_notes_keep_the_flag_help_they_follow() {
     for (args, expected) in [

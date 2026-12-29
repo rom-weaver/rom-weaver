@@ -74,7 +74,7 @@ const findDocNavRoute = (slug: string) => DOC_NAV_ROUTE_BY_SLUG.get(englishSlugF
 const docShelfFor = (slug: string) => DOC_SHELF_BY_SLUG.get(englishSlugFor(slug));
 const routesForAudience = (shelf: DocShelf, audience: DocsAudience) =>
   shelf.routes.filter((route) => !route.audience || route.audience === audience);
-/** The pages before and after a guide, in the order the sidebar lists them for one audience. */
+/** The pages before and after a guide, in sidebar order for one audience. */
 const docsNeighbours = (slug: string, audience: DocsAudience) => {
   const order = DOC_SHELVES.flatMap((shelf) => routesForAudience(shelf, audience));
   const index = order.findIndex((route) => route.slug === slug);

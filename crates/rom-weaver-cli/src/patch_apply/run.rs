@@ -1871,8 +1871,8 @@ impl CliApp {
         crate::interactive::protect_recipe_paths(report, &protected_paths)
     }
 
-    /// Hash the files that a replay of the emitted weave checks: the ROM an archive or
-    /// disc input resolved to, and the patched ROM before any compression.
+    /// Hash the files a replay of the emitted weave checks. One is the ROM an archive
+    /// or disc input resolved to. The other is the patched ROM before any compression.
     fn emit_weave_checks(&self, run: &PatchApplyRun, raw_output: &Path) -> Result<EmitWeaveChecks> {
         let hash = |path: &Path| -> Result<Vec<String>> {
             trace!(path = %path.display(), "hashing a file for the emitted weave");
