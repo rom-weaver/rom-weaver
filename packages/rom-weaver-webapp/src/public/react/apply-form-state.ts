@@ -221,17 +221,12 @@ export const describeBench = ({
   sampleTutorial: SampleGuide | null;
 }) => {
   const holdsInputs = romInputs.length > 0 || patches.length > 0 || inputsStaging;
+  const romsStaged = romInputs.length > 0 && pendingDrops.length === 0 && !inputsStaging;
+  const rowsIdle = [...romInputs, ...patches].every((row) => !row.progress);
   return {
     formReady: pendingDrops.length === 0 && holdsInputs,
-    readyToReview:
-      romInputs.length > 0 && pendingDrops.length === 0 && !inputsStaging && applyRunnable && !sampleTutorial,
-    sampleTutorialReady:
-      romInputs.length > 0 &&
-      (sampleTutorial === "apply-cheats" || patches.length > 0) &&
-      pendingDrops.length === 0 &&
-      !inputsStaging &&
-      romInputs.every((input) => !input.progress) &&
-      patches.every((patch) => !patch.progress),
+    readyToReview: romsStaged && applyRunnable && !sampleTutorial,
+    sampleTutorialReady: romsStaged && (sampleTutorial === "apply-cheats" || patches.length > 0) && rowsIdle,
     workflowHasContent: holdsInputs || pendingDrops.length > 0,
   };
 };

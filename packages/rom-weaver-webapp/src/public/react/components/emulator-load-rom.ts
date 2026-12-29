@@ -489,13 +489,19 @@ type ReportRomProgress = (progress: {
 }) => void;
 
 /** Tries the formats that play without an ingest. `chd` is the probe of a CHD that still needs one. */
-const loadWithoutIngest = async (
-  blob: Blob,
-  fileName: string,
-  api: BrowserApi,
-  options: LoadEmulatorRomOptions,
-  onProgress: ReportRomProgress,
-): Promise<{ chd?: RomProbe; loaded?: LoadedEmulatorRom; sampledId?: SampledId }> => {
+const loadWithoutIngest = async ({
+  api,
+  blob,
+  fileName,
+  onProgress,
+  options,
+}: {
+  api: BrowserApi;
+  blob: Blob;
+  fileName: string;
+  onProgress: ReportRomProgress;
+  options: LoadEmulatorRomOptions;
+}): Promise<{ chd?: RomProbe; loaded?: LoadedEmulatorRom; sampledId?: SampledId }> => {
   if (isPbpFileName(fileName)) {
     const loaded = await loadEmulatorPbp(blob, fileName, api, { onProgress, signal: options.signal });
     if (loaded) return { loaded };
@@ -669,7 +675,7 @@ const readEmulatorRom = async (
       stage: (progress.stage as WorkflowProgress["stage"]) || "checksum",
       workflow: "apply",
     });
-  const { chd, loaded, sampledId } = await loadWithoutIngest(blob, fileName, api, options, onProgress);
+  const { chd, loaded, sampledId } = await loadWithoutIngest({ api, blob, fileName, onProgress, options });
   if (loaded) return loaded;
   const { outputs, result } = await api.ingestRom(blob, fileName, {
     // The CHD's own probe already has its disc ID.

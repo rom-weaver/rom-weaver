@@ -131,7 +131,7 @@ const createAgentActions = ({
   createEnabled: boolean;
   outputController: PatcherOutputController;
   outputState: OutputState;
-  /** The bench holds a patch or a cheat that is on. */
+  /** True when the bench has no patch or cheat, or holds one that is on. */
   selectionEnabled: boolean;
   weaveExport: WeaveExport;
 }): AgentWorkflow["actions"] => {

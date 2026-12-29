@@ -20,6 +20,17 @@ import { createWorkflowFormError } from "./workflow-adapters.ts";
 
 type BaseSettings = ReturnType<typeof createBaseApplyWorkflowSettings>;
 
+/** A change that rules out keeping any patch that the workflow already staged. */
+const invalidatesStagedPatches = ({
+  forcePatchWorkflowRefresh,
+  inputsChanged,
+  preparationSettingsChanged,
+}: {
+  forcePatchWorkflowRefresh: boolean;
+  inputsChanged: boolean;
+  preparationSettingsChanged: boolean;
+}) => forcePatchWorkflowRefresh || preparationSettingsChanged || inputsChanged;
+
 const getSinglePatchReplaceIndex = ({
   forcePatchWorkflowRefresh,
   inputsChanged,
@@ -37,16 +48,9 @@ const getSinglePatchReplaceIndex = ({
   previousPatches: BinarySource[];
   snapshotPatches: BinarySource[];
 }) => {
-  if (
-    !patchesChanged ||
-    patchesAppended ||
-    forcePatchWorkflowRefresh ||
-    preparationSettingsChanged ||
-    inputsChanged ||
-    !snapshotPatches.length ||
-    snapshotPatches.length !== previousPatches.length
-  )
-    return -1;
+  if (!patchesChanged || patchesAppended) return -1;
+  if (invalidatesStagedPatches({ forcePatchWorkflowRefresh, inputsChanged, preparationSettingsChanged })) return -1;
+  if (!snapshotPatches.length || snapshotPatches.length !== previousPatches.length) return -1;
   const previousIds = getBinarySourceListStableIds(previousPatches);
   const nextIds = getBinarySourceListStableIds(snapshotPatches);
   let replaceIndex = -1;
@@ -74,9 +78,7 @@ const arePatchesAppended = ({
   snapshotPatches: BinarySource[];
 }) =>
   patchesChanged &&
-  !forcePatchWorkflowRefresh &&
-  !preparationSettingsChanged &&
-  !inputsChanged &&
+  !invalidatesStagedPatches({ forcePatchWorkflowRefresh, inputsChanged, preparationSettingsChanged }) &&
   snapshotPatches.length > previousPatches.length &&
   sameBinarySourceLists(previousPatches, snapshotPatches.slice(0, previousPatches.length));
 

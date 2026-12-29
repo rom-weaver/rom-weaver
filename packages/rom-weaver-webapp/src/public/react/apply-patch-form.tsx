@@ -32,6 +32,7 @@ import type {
   UncompressedOutputRetentionRequest,
 } from "../../types/workflow-runtime-types.ts";
 import { waitForPatchStackReady } from "./wait-for-patch-stack-ready.ts";
+import type { ApplyFormMode } from "./apply-form-state.ts";
 import type { StagedInputInfo } from "./apply-session-types.ts";
 import { ApplyWorkflowFormView } from "./apply-workflow-form-view.tsx";
 import { CheatDatabaseSection } from "./components/cheat-database-section.tsx";
@@ -331,12 +332,10 @@ const useMsu1Pack = (rom: BinarySource | undefined, session: WeaveApplySession |
   };
 };
 
-type FormMode = "apply" | "weave" | "create";
-
 /** Each mode's tab: it matches webapp-root's `currentView`. */
 const FORM_VIEWS = { create: "creator", weave: "weave", apply: "patcher" } as const;
 
-const resolveFormMode = (mode: ApplyPatchFormProps["mode"]): FormMode =>
+const resolveFormMode = (mode: ApplyPatchFormProps["mode"]): ApplyFormMode =>
   mode === "bundle" ? "weave" : (mode ?? "apply");
 
 /** A hidden form stages nothing. */

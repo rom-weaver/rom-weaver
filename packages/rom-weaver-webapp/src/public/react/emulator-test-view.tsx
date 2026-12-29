@@ -59,6 +59,7 @@ import { UnifiedDropZone } from "./components/ds/unified-drop-zone.tsx";
 import { EmulatorBetaNotice } from "./components/emulator-beta-notice.tsx";
 import { EmulatorSaveOffer } from "./components/emulator-save-offer.tsx";
 import { type LoadedEmulatorRom, loadEmulatorRom, releaseLoadedEmulatorRom } from "./components/emulator-load-rom.ts";
+import { loadedRomStorageFields } from "./components/loaded-rom-entry.ts";
 import {
   getEmulatorJsCore,
   getSaveFileCore,
@@ -339,6 +340,15 @@ const msu1SnesRequired = (localizer: ReturnType<typeof useUiLocalizer>): Emulato
   summary: localizer.message("ui.test.msu1.failed"),
 });
 
+/** Attaches the MSU-1 pack on the first call, and only when the drop carried one. */
+const createPackAttacher = (msu1Files: File[], attach: (files: File[]) => void) => {
+  let packWaits = msu1Files.length > 0;
+  return () => {
+    if (packWaits) attach(msu1Files);
+    packWaits = false;
+  };
+};
+
 /** The fields that only some session entries have. `disposers` close the kept ROMs that play again. */
 const optionalEntryFields = (
   loaded: LoadedEmulatorRom,
@@ -350,8 +360,7 @@ const optionalEntryFields = (
   }: { core: string; disposers: WeakMap<File, () => Promise<void>>; file: File; msu1Files: File[] | undefined },
 ) => ({
   ...(core === "snes" && msu1Files?.length ? { pendingMsu1Files: msu1Files } : {}),
-  ...(loaded.release ? { releaseRom: loaded.release } : {}),
-  ...(loaded.expandedSizeBytes === undefined ? {} : { expandedSizeBytes: loaded.expandedSizeBytes }),
+  ...loadedRomStorageFields(loaded),
   ...(disposers.has(file)
     ? { artifact: { dispose: async () => disposers.get(file)?.(), getBlob: async () => loaded.blob } }
     : {}),
@@ -941,10 +950,12 @@ const EmulatorTestView = ({
   const handleFiles = useCallback(
     async (
       files: File[],
-      prepareAudio = true,
-      saves: readonly File[] = [],
-      keepHeldSave = false,
-      msu1Files?: File[],
+      {
+        prepareAudio = true,
+        saves = [],
+        keepHeldSave = false,
+        msu1Files,
+      }: { prepareAudio?: boolean; saves?: readonly File[]; keepHeldSave?: boolean; msu1Files?: File[] } = {},
     ): Promise<boolean> => {
       const file = files[0];
       if (!file) return false;
@@ -1038,7 +1049,6 @@ const EmulatorTestView = ({
           fileName: loaded.fileName,
           id: createLocalEntryId(loaded.fileName),
           platform: loaded.platform,
-          sizeBytes: loaded.blob.size,
           source: "local" as const,
           originalFile: file,
           ...optionalEntryFields(loaded, { core, disposers: playbackDisposersRef.current, file, msu1Files }),
@@ -1138,11 +1148,7 @@ const EmulatorTestView = ({
       // The pack goes on with the save, so the game restarts once and the engine reads one of them at a time.
       // The visitor added a save, so the reminder to add one is done.
       onDismissSkippedSaves?.();
-      let packWaits = msu1Files.length > 0;
-      const attachPack = () => {
-        if (packWaits) attachDroppedMsu1(msu1Files);
-        packWaits = false;
-      };
+      const attachPack = createPackAttacher(msu1Files, attachDroppedMsu1);
       void (async () => {
         try {
           const applied = await applySaveToCurrentGame(saves, attachPack);
@@ -1183,7 +1189,7 @@ const EmulatorTestView = ({
         sampleAbortControllerRef.current.abort();
         setSampleTutorialActive(false);
       }
-      void handleFiles(roms, true, used, false, msu1Files);
+      void handleFiles(roms, { msu1Files, saves: used });
     },
     [attachDroppedMsu1, handleFiles, stageOrApplyDroppedSave],
   );
@@ -1221,7 +1227,7 @@ const EmulatorTestView = ({
         const url = resolveAssetUrl(assetBaseUrl, TEST_SAMPLE_ASSET);
         const file = await fetchSampleRom(url, abortController.signal, superseded);
         if (!file || superseded()) return;
-        const playable = await handleFiles([file], prepareAudio, [], true);
+        const playable = await handleFiles([file], { keepHeldSave: true, prepareAudio });
         if (abortController.signal.aborted) return;
         if (!playable) setSampleTutorialActive(false);
       } catch {
