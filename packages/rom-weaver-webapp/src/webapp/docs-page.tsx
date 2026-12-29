@@ -248,7 +248,9 @@ const DocsLoadFailed = ({
   return (
     <article className="docs-article" lang={route.locale}>
       <h1>{route.label}</h1>
-      <LoadRetryNotice message={localizer.message("ui.loadFailed.guide")} onReload={onReload} onRetry={onRetry} />
+      <div lang={localizer.locale}>
+        <LoadRetryNotice message={localizer.message("ui.loadFailed.guide")} onReload={onReload} onRetry={onRetry} />
+      </div>
     </article>
   );
 };

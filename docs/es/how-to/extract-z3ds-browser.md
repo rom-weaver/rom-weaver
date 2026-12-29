@@ -38,7 +38,7 @@ Extraer crea `practice-cartridge.cci`, de 1048576 bytes. Su SHA-1 en [Sumas de v
 | `.zcia` | `.cia` |
 | `.z3dsx` | `.3dsx` |
 
-Un `.z3ds` puede producir un `.cci` cuando contiene una imagen de cartucho. Cambiar la extensión de `.zcia` a `.z3ds` no convierte un CIA en una imagen de cartucho. Para eso, sigue [Convertir CIA a CCI](convert-cia-to-cci-browser.md).
+Un `.z3ds` puede producir un `.cci` cuando contiene una imagen de cartucho. Renombrar `.zcia` a `.z3ds` no convierte un CIA en una imagen de cartucho. Para eso, sigue [Convertir CIA a CCI](convert-cia-to-cci-browser.md).
 
 <a id="si-el-emulador-no-abre-el-archivo"></a>
 
@@ -52,7 +52,7 @@ Un `.z3ds` puede producir un `.cci` cuando contiene una imagen de cartucho. Camb
 
 ## Comprobar el resultado y el espacio
 
-Si guardaste el archivo original sin comprimir, compara ambos en [Sumas de verificación](https://rom-weaver.com/file-checksum). Conserva la copia comprimida hasta probar el resultado.
+Si guardaste el original sin comprimir, compara ambos en [Sumas de verificación](https://rom-weaver.com/file-checksum). Conserva la copia comprimida hasta probar el resultado.
 
 Reserva espacio para el archivo descomprimido y para la descarga.
 

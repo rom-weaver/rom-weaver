@@ -83,7 +83,7 @@ const stripSourceStemPrefix = (leafName: string, sourceStem: string): string => 
   return leafName;
 };
 
-// Rename a leaf that carries the staged file's name so it carries the source file's name instead.
+// Swap the staged file's name in a leaf for the source file's name.
 const rebaseLeafName = (
   leafName: string,
   {

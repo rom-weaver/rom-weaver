@@ -1,6 +1,6 @@
 # Converter ISO em RVZ online
 
-Compacte uma ISO de GameCube ou Wii em RVZ no navegador. Use este conversor de ISO para RVZ sem enviar o seu disco e sem criar conta.
+Compacte uma ISO de GameCube ou Wii em RVZ no navegador. Use este conversor de ISO para RVZ sem enviar o disco nem criar conta.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -45,7 +45,7 @@ Extraia o novo RVZ e confira a ISO de novo. O SHA-1 dela é `cdb3b5b9a22d56bb139
 
 ## Se o RVZ não aparecer
 
-Deixe apenas um `.iso`, `.gcm` ou `.wbfs` em **Entradas**. Com vários arquivos, a saída é um arquivo compactado. O RVZ só aparece quando o rom-weaver reconhece um disco de GameCube ou Wii. Para um CD ou DVD de outro console, siga o guia [Converter ISO ou BIN/CUE em CHD](convert-to-chd-browser.md).
+Deixe apenas um `.iso`, `.gcm` ou `.wbfs` em **Entradas**. Com vários arquivos, a saída é um arquivo compactado. O RVZ só aparece quando o rom-weaver reconhece um disco de GameCube ou Wii. Para CD ou DVD de outro console, use [Converter ISO ou BIN/CUE em CHD](convert-to-chd-browser.md).
 
 Se faltar memória ou espaço, feche outras abas e libere espaço em disco. Você também pode usar a [compactação nativa](../../how-to/work-with-archives.md#compress-a-rom-or-disc-image-instead) (em inglês).
 
@@ -53,6 +53,6 @@ Se faltar memória ou espaço, feche outras abas e libere espaço em disco. Voc�
 
 Abra o RVZ em um emulador compatível. Mantenha a ISO original até testá-lo.
 
-O RVZ não perde dados. Para confirmar, [converta o RVZ em ISO](convert-rvz-to-iso-browser.md) e compare as duas ISOs com o [Checksum de arquivo](https://rom-weaver.com/file-checksum).
+O RVZ não perde dados. Para confirmar, [converta o RVZ em ISO](convert-rvz-to-iso-browser.md). Compare as duas ISOs com o [Checksum de arquivo](https://rom-weaver.com/file-checksum).
 
 Para modificar antes o jogo, [aplique o patch no disco de GameCube ou Wii](../../how-to/patch-gamecube-wii-games-browser.md) (em inglês). O Aplicar pode salvá-lo como RVZ.

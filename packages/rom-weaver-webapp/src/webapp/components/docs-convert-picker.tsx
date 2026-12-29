@@ -26,7 +26,7 @@ const DocsConvertPicker = ({ onFiles, slug }: DocsConvertPickerProps) => {
   });
   if (!conversion) return null;
   return (
-    <div className="docs-convert-pick">
+    <div className="docs-convert-pick" lang={localizer.locale}>
       <label className="btn primary docs-convert-btn">
         {localizer.message(conversion.labelId)}
         <input

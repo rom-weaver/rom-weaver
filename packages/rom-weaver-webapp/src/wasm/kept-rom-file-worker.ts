@@ -84,6 +84,20 @@ const copyToSnapshot = async (
   return snapshot.getFile();
 };
 
+/** The kept-ROM folder, or null when it is missing and `list` or `remove` therefore has nothing to do. */
+const openRomDirectory = async (
+  root: FileSystemDirectoryHandle,
+  action: KeptRomFileRequest["action"],
+): Promise<FileSystemDirectoryHandle | null> => {
+  try {
+    return await root.getDirectoryHandle(DIRECTORY_NAME, { create: action === "write" });
+  } catch (error) {
+    if ((error as { name?: string }).name !== "NotFoundError") throw error;
+    if (action === "list" || action === "remove") return null;
+    throw error;
+  }
+};
+
 const runKeptRomFileAction = async (
   request: KeptRomFileRequest,
   root: FileSystemDirectoryHandle,
@@ -93,15 +107,8 @@ const runKeptRomFileAction = async (
     await releaseSnapshot(root, request);
     return result;
   }
-  let directory: FileSystemDirectoryHandle;
-  try {
-    directory = await root.getDirectoryHandle(DIRECTORY_NAME, { create: request.action === "write" });
-  } catch (error) {
-    if ((error as { name?: string }).name !== "NotFoundError") throw error;
-    if (request.action === "list") return { ...result, names: [] };
-    if (request.action === "remove") return result;
-    throw error;
-  }
+  const directory = await openRomDirectory(root, request.action);
+  if (!directory) return request.action === "list" ? { ...result, names: [] } : result;
   if (request.action === "list") {
     return { ...result, names: await listRomNames(directory) };
   }

@@ -479,7 +479,7 @@ export function monotonicNowMs(): number {
   return Date.now();
 }
 
-/** Read at `offset`, or at the fd's own position when it is null, and count the call. */
+/** Read at `offset`, or at the fd's own position when it is null. Count the call. */
 function timedDirectRead(
   fdObj: DirectIoReadableFd,
   target: Uint8Array,
@@ -493,7 +493,7 @@ function timedDirectRead(
   return result;
 }
 
-/** Write at `offset`, or at the fd's own position when it is null, and count the call. */
+/** Write at `offset`, or at the fd's own position when it is null. Count the call. */
 function timedDirectWrite(
   fdObj: DirectIoWritableFd,
   source: Uint8Array,

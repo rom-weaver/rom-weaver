@@ -22,7 +22,7 @@ Para cartuchos, troque `.3ds` por `.cci` ou vice-versa. [Converta um `.cia` desc
 4. Mantenha esse arquivo selecionado e selecione **Baixar 1 arquivo**.
 5. Salve o download antes de adicionar outro arquivo.
 
-Mantenha a aba aberta até o download terminar. Se o arquivo estiver dentro de um ZIP ou 7z, você pode adicionar esse arquivo compactado.
+Mantenha a aba aberta até o download terminar. Se o arquivo estiver em um ZIP ou 7z, adicione esse arquivo compactado.
 
 ## Testar com um cartucho de prática
 
@@ -54,7 +54,7 @@ A extração remove a compactação, mas não descriptografa a ROM. Verifique se
 
 ## Conferir o resultado e o armazenamento
 
-Se você guardou o arquivo original sem compactação, compare os dois com o [Checksum de arquivo](https://rom-weaver.com/file-checksum). Mantenha a cópia compactada até testar o resultado.
+Se guardou o original sem compactação, compare os dois com o [Checksum de arquivo](https://rom-weaver.com/file-checksum). Mantenha a cópia compactada até testar o resultado.
 
 Reserve espaço para o arquivo descompactado e para o download. Para aplicar um patch, você não precisa extrair antes. [Aplique-o na ROM de 3DS](../../how-to/patch-3ds-roms-browser.md) (em inglês) como ela está.
 

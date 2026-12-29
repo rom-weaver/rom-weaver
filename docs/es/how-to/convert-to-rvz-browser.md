@@ -53,6 +53,6 @@ Si falta memoria o espacio, cierra otras pestañas y libera espacio en el disco.
 
 Abre el RVZ en un emulador compatible. Conserva la ISO original hasta probarlo.
 
-RVZ no pierde datos. Para comprobarlo, [convierte el RVZ a ISO](convert-rvz-to-iso-browser.md) y compara las dos ISO en [Sumas de verificación](https://rom-weaver.com/file-checksum).
+RVZ no pierde datos. Para comprobarlo, [convierte el RVZ a ISO](convert-rvz-to-iso-browser.md). Compara ambas ISO en [Sumas de verificación](https://rom-weaver.com/file-checksum).
 
 Para cambiar antes el juego, [parchea el disco de GameCube o Wii (en inglés)](../../how-to/patch-gamecube-wii-games-browser.md). Aplicar puede guardarlo como RVZ.

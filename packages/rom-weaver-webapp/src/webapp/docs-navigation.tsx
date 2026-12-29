@@ -4,7 +4,7 @@ import type { MessageId } from "../presentation/localization/catalog.ts";
 import type { Localizer } from "../presentation/localization/index.ts";
 import { useUiLocalizer } from "../public/react/settings-context.tsx";
 import { appPathHref } from "./app-routes.ts";
-import { DOC_SOURCES, ENGLISH_DOC_SOURCES, docGroupTitle, groupDocNavigationRoutes } from "./docs-routing.mjs";
+import { ENGLISH_DOC_SOURCES, docGroupTitle, englishSlugFor, groupDocNavigationRoutes } from "./docs-routing.mjs";
 import { preloadDocsRouteHtml } from "./workflow-routes.tsx";
 import { useAppBaseUrl } from "./use-app-base-url.ts";
 import { useDocShelfState, type DocShelfState } from "./use-doc-shelf-state.ts";
@@ -62,14 +62,12 @@ const warmDocsHtml = (slug: string) => {
   void preloadDocsRouteHtml(slug).catch(() => undefined);
 };
 
-const ENGLISH_SLUG_BY_SLUG = new Map(DOC_SOURCES.map((source) => [source.slug, source.englishSlug]));
 const DOC_NAV_ROUTE_BY_SLUG = new Map(DOC_SHELVES.flatMap((shelf) => shelf.routes.map((route) => [route.slug, route])));
 const DOC_SHELF_BY_SLUG = new Map(
   DOC_SHELVES.flatMap((shelf) => shelf.routes.map((route) => [route.slug, shelf] as const)),
 );
 
-/** A translation is shelved, and audience-switched, with the English guide it translates. */
-const englishSlugFor = (slug: string) => ENGLISH_SLUG_BY_SLUG.get(slug) ?? slug;
+// A translation is shelved, and audience-switched, with the English guide it translates.
 const findDocNavRoute = (slug: string) => DOC_NAV_ROUTE_BY_SLUG.get(englishSlugFor(slug));
 const docShelfFor = (slug: string) => DOC_SHELF_BY_SLUG.get(englishSlugFor(slug));
 const routesForAudience = (shelf: DocShelf, audience: DocsAudience) =>
