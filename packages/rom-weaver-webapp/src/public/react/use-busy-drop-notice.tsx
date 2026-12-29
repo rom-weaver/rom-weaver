@@ -3,8 +3,8 @@ import { Notice } from "./components/ds/feedback.tsx";
 import { useUiLocalizer } from "./settings-context.tsx";
 
 /**
- * A page drop reaches a form even while its own drop zone is disabled. A form that is busy refuses the
- * files and shows this notice, which goes away once the job ends.
+ * A page drop reaches a form even while its own drop zone is disabled. A busy form refuses the files
+ * and shows this notice until the job ends.
  */
 const useBusyDropNotice = (busy: boolean) => {
   const localizer = useUiLocalizer();

@@ -452,8 +452,8 @@ impl CliApp {
         )
     }
 
-    /// `flag` picks a file inside an archive, so refuse it when nothing opened `source`, instead
-    /// of using the whole file as if the pattern had matched it.
+    /// `flag` picks a file inside an archive. Refuse it when nothing opened `source`, so the whole
+    /// file never counts as a match.
     pub(super) fn refuse_unused_select(
         selection: &SelectFlag<'_>,
         source: &Path,

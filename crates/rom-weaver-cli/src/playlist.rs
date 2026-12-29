@@ -1886,7 +1886,7 @@ pub(super) fn write_file_output(
     }
     rom_weaver_core::register_in_progress_output(output);
     write(output)?;
-    // A Ctrl-C after the last write ends the run here, and the registry removes the output, so a
+    // A Ctrl-C after the last write ends the run, and the registry removes the output. So a
     // cancelled run never keeps it.
     token.check()?;
     rom_weaver_core::complete_in_progress_output(output);

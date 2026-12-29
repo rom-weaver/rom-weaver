@@ -2,7 +2,7 @@ import { useEffect } from "react";
 
 /**
  * Which mounted tools hold files the visitor added. The unload guard asks only
- * about some tools; a reload the visitor did not ask for MUST check them all.
+ * about some tools. A reload the visitor did not ask for MUST check them all.
  */
 const holders = new Set<symbol>();
 

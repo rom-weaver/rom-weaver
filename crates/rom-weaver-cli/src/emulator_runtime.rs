@@ -560,8 +560,8 @@ fn read_manifest(root: &Path) -> Result<Manifest> {
         .map_err(|error| invalid(format!("invalid runtime manifest: {error}")))
 }
 
-/// Put the verified runtime in `staging` in place of the one in `directory`, which comes back if
-/// that fails.
+/// Put the verified runtime from `staging` in place of the one in `directory`. The old one comes
+/// back if that fails.
 fn replace_runtime(staging: &Path, directory: &Path, temporary: &TempPathAllocator) -> Result<()> {
     let replaced = temporary.next_path("emulator-runtime-replaced", None);
     fs::rename(directory, &replaced).io_op(IoOp::Write, directory)?;
@@ -608,8 +608,8 @@ fn install(args: &InstallCommand, dry_run: bool) -> Result<Value> {
             "--sha256 requires exactly 64 hexadecimal digits",
         ));
     }
-    // An explicit archive states the intent to install that archive, so it replaces an installed
-    // runtime the way `--force` does.
+    // An explicit archive is an install request, so it replaces an installed runtime, like
+    // `--force`.
     let reinstall = args.force || args.archive.is_some();
     let installed = directory.try_exists()?;
     if installed && reinstall {

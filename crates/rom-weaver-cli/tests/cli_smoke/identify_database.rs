@@ -713,7 +713,7 @@ fn setup_reports_an_installed_database_without_downloading() {
     );
 }
 
-/// `database install-all` is `setup` under another name: it keeps an installed database, and
+/// `database install-all` is `setup` under another name. It keeps an installed database and
 /// takes the same `--from` and `--force`.
 #[test]
 fn install_all_and_setup_behave_the_same() {

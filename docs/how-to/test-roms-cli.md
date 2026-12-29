@@ -120,7 +120,7 @@ For automation, add `--json`. A successful result reports `status: "smoke-tested
 rom-weaver --json test game.nes --frames 600 --screenshot frame.png
 ```
 
-Use `--dry-run` to show the input, requested runtime directory, and planned screenshot without downloading, writing, or starting the emulator. It fails when the input is missing or the screenshot already exists. It does not check the runtime. Add `--json` to see the whole plan, including the requested runtime directory, core, and frame count.
+`--dry-run` shows the input, requested runtime directory, and planned screenshot. It downloads and writes nothing, and starts no emulator. It fails when the input is missing or the screenshot already exists. It does not check the runtime. Add `--json` to see the whole plan, including the requested runtime directory, core, and frame count.
 
 See the [`test` and `emulator` reference](../reference/cli.md#native-rom-testing) for every option and result field.
 

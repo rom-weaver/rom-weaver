@@ -897,7 +897,7 @@ const CheatStackMessages = ({
   );
 };
 
-/** Asks before a choice of game or system removes cheats that were added from the current game. */
+/** Asks before a game or system choice removes cheats added from the current game. */
 const useCheatGameChange = (removesCheats: boolean) => {
   const localizer = useUiLocalizer();
   const [pending, setPending] = useState<{ apply: () => void; keep?: () => void }>();
@@ -1006,7 +1006,7 @@ export const CheatDatabaseSection = ({
     selectionCallback.current?.([]);
   }, [identityKey, setManualEntrySlug, setManualGameId]);
 
-  // Typed codes belong to the ROM, not to the game picked in the database, so they outlast a change of game.
+  // Typed codes belong to the ROM, not to a game picked from the database. They outlast a change of game.
   const keepTypedCodes = useLatestRef(() => {
     const typed = new Map(manualRecords.map((entry) => [entry.record.id, entry]));
     const kept = [...addedIds].filter((id) => typed.has(id));

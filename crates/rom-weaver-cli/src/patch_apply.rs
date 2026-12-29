@@ -449,7 +449,7 @@ impl CliApp {
     }
 
     /// Refuse a cheat flag that a weave without cheats leaves unused. The argument parser refuses
-    /// the runs it can judge without reading a weave, with the same exit code.
+    /// runs it can judge without reading a weave. Its exit code is the same.
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn refuse_unused_cheat_flag(
         &self,

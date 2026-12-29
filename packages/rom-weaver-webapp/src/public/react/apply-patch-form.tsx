@@ -423,14 +423,14 @@ const forgetFailedStaging = ({
   workflow: Parameters<typeof restageOnNextRun>[0];
 }): void => {
   if (aborted) restageOnNextRun(workflow, refs);
-  // The workflow now holds the ROM that failed, so going back to the last one MUST load it again.
+  // The workflow holds the ROM that failed. Going back to the last one MUST load it again.
   else if (!sameBinarySourceLists(sync.inputs, snapshot.inputs)) refs.forceInputWorkflowRefreshRef.current = true;
 };
 
 /**
- * Takes the archive whose file pick was cancelled off the bench, and puts back what it had replaced.
- * Files that are already loaded MUST stay: some pickers open for files that are not on the bench at all,
- * such as several ROMs dropped at once or the patches found beside a ROM.
+ * Takes the archive off the bench when its file pick was cancelled. Puts back what it had replaced.
+ * Files already loaded MUST stay. Some pickers open for files off the bench, such as patches found
+ * beside a ROM. Several ROMs dropped at once are another case.
  */
 const undoCancelledSource = (
   request: CandidateSelectionPrompt,
@@ -446,7 +446,7 @@ const undoCancelledSource = (
     return;
   }
   if (request.role !== "input") return;
-  // The engine can name a file inside the ROM's archive, so any ROM that is still loading is the one asked about.
+  // The engine can name a file inside the ROM's archive. Any ROM still loading is the one asked about.
   if (uiController.getState().romInputs.some(isRomInputLoading)) uiController.undoRomInput?.();
 };
 

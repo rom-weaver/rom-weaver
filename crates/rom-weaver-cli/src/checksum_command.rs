@@ -69,9 +69,8 @@ impl CliApp {
 
     /// `checksum FILE FILE...`: hashes each file in input order with the same options and
     /// reports them together under `details.files`, each entry carrying the single-file
-    /// details plus its `path` and `label`. A file that fails has an `error` in place of the
-    /// details, and the files after it are still hashed. One failed file fails the run, whose
-    /// message names each of them.
+    /// details plus its `path` and `label`. A failed file has an `error` instead of
+    /// details, and later files are still hashed. Any failure fails the run, naming each failed file.
     fn checksum_files_report(&self, args: ChecksumCommand) -> OperationReport {
         let inputs: Vec<PathBuf> = std::iter::once(args.input.clone())
             .chain(args.more_inputs.iter().cloned())
@@ -146,8 +145,8 @@ impl CliApp {
         report
     }
 
-    /// The failed report for a multi-file run in which `failures` of `total` files failed, or
-    /// `None` without one. It carries the first failure's stage and error, and names every file.
+    /// The failed report for a multi-file run where `failures` of `total` files failed.
+    /// `None` when none did. It carries the first failure's stage and error, and names every file.
     fn checksum_files_outcome(
         failures: Vec<OperationReport>,
         total: usize,

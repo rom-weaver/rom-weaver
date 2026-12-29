@@ -1,5 +1,5 @@
-//! Flags that used to be accepted and ignored, that the sibling commands spell differently, or
-//! that only the real run refused.
+//! Flag consistency: no flag is silently ignored, and sibling commands spell flags alike. A dry
+//! run refuses what the real run refuses.
 
 use super::msu1::write_zip;
 use super::shared::*;
