@@ -29,8 +29,10 @@ const trimmedOrUndefined = (value: string | undefined): string | undefined => va
 
 /** Write the options that MUST be stored before the patch's refs resolve; true when verification must re-run. */
 const writePatchIdentityOptions = (state: InternalSourceState, option: PatchOption): boolean => {
-  const checksChanged =
-    "inputChecks" in option && writeField(state, "inputChecks", trimmedOrUndefined(option.inputChecks));
+  let checksChanged = false;
+  if ("inputChecks" in option) {
+    checksChanged = writeField(state, "inputChecks", trimmedOrUndefined(option.inputChecks));
+  }
   if (!("id" in option)) return checksChanged;
   const idChanged = state.patchId !== option.id?.trim();
   state.patchId = trimmedOrUndefined(option.id);

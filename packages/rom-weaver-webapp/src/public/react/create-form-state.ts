@@ -40,7 +40,7 @@ const getCreateReadiness = ({
   progressStage: string | undefined;
   stagingRole: "modified" | "original" | null;
 }) => {
-  // Only a failure to load a ROM blocks a run. After a failed run, the next one is the retry.
+  // A ROM that failed to load or has a warning blocks a run. After a failed run, the next one is the retry.
   const sourceFailed = messagePlacement !== "output" && !!message;
   const canQueueCreate = !!(original && modified);
   const createSourcesReady = canQueueCreate && originalState?.status === "ready" && modifiedState?.status === "ready";

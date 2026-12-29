@@ -49,12 +49,12 @@ const isSpecialOutputCompression = (compression: CompressionFormat | string | nu
 // A `.bin` is a disc only on header evidence, which the engine reports while the ROM row is still
 // staging (before its checksums land). Until then the default is unknown, so the picker waits instead of showing one value and
 // flipping to another.
-const isDiscEvidencePending = (firstRom: RomInputRowState | undefined, sourceSize: number | null | undefined) =>
-  !!firstRom &&
-  isAwaitingChecksums(firstRom) &&
-  isAmbiguousDiscImageExtension(getFileNameExtension(String(firstRom.info?.fileName || ""))) &&
-  isLikelyDiscImageSize(sourceSize) &&
-  !hasDiscImageEvidence(firstRom.info?.romType?.recommendedFormat, firstRom.chdMode);
+const isDiscEvidencePending = (firstRom: RomInputRowState | undefined, sourceSize: number | null | undefined) => {
+  if (!(firstRom && isAwaitingChecksums(firstRom))) return false;
+  const extension = getFileNameExtension(String(firstRom.info?.fileName || ""));
+  const mayBeDisc = isAmbiguousDiscImageExtension(extension) && isLikelyDiscImageSize(sourceSize);
+  return mayBeDisc && !hasDiscImageEvidence(firstRom.info?.romType?.recommendedFormat, firstRom.chdMode);
+};
 
 const doesDiscEvidenceDecideDefault = (mode: ReturnType<typeof getBareDefaultCompressionMode>) =>
   allowsDefaultCompressionSpecial(mode) || mode === "auto";

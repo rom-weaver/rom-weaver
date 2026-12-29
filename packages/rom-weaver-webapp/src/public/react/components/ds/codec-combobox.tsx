@@ -187,13 +187,12 @@ const layOutDropdown = (
 
 const isInVisibleViewport = (rect: DOMRect | undefined): boolean => {
   const viewport = getVisibleViewport();
-  return (
-    !!rect &&
-    rect.top >= viewport.top + DROPDOWN_MARGIN &&
-    rect.bottom <= viewport.top + viewport.height - DROPDOWN_MARGIN &&
-    rect.left >= viewport.left + DROPDOWN_MARGIN &&
-    rect.right <= viewport.left + viewport.width - DROPDOWN_MARGIN
-  );
+  if (!rect) return false;
+  const fitsVertically =
+    rect.top >= viewport.top + DROPDOWN_MARGIN && rect.bottom <= viewport.top + viewport.height - DROPDOWN_MARGIN;
+  const fitsHorizontally =
+    rect.left >= viewport.left + DROPDOWN_MARGIN && rect.right <= viewport.left + viewport.width - DROPDOWN_MARGIN;
+  return fitsVertically && fitsHorizontally;
 };
 
 const getDropdownStyle = (frame: DropdownFrame | null): CSSProperties | undefined =>

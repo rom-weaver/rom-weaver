@@ -470,7 +470,10 @@ const holdBackUnusableFiles = (
   return usable;
 };
 
-/** Abort the routes a new drop replaces. True when none is left, so the new route has no earlier one to wait for. */
+/**
+ * Abort the routes a new weave or ROM drop replaces. True when none is left, so the new route has no earlier one
+ * to wait for. Other drops return false.
+ */
 const supersedeActiveDrops = (activeDrops: Map<AbortController, ActiveDropKind>, dropKind: ActiveDropKind): boolean => {
   if (dropKind === "weave") {
     for (const activeController of activeDrops.keys()) activeController.abort();

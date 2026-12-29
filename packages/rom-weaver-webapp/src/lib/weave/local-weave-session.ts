@@ -78,13 +78,19 @@ const listAcquiredCleanups = (
   entries.flatMap((entry) => (entry.status === "fulfilled" && entry.value?.cleanup ? [entry.value.cleanup] : []));
 
 /** Load the MSU-1 files one by one, registering each cleanup as soon as its file is acquired. */
-const loadMsu1Files = async (
-  sources: ParsedWeaveSourceRef[],
-  droppedFiles: File[],
-  extractedFiles: Parameters<typeof loadSource>[2],
-  signal: AbortSignal,
-  acquiredCleanups: Array<() => Promise<void>>,
-): Promise<File[]> => {
+const loadMsu1Files = async ({
+  acquiredCleanups,
+  droppedFiles,
+  extractedFiles,
+  signal,
+  sources,
+}: {
+  acquiredCleanups: Array<() => Promise<void>>;
+  droppedFiles: File[];
+  extractedFiles: Parameters<typeof loadSource>[2];
+  signal: AbortSignal;
+  sources: ParsedWeaveSourceRef[];
+}): Promise<File[]> => {
   const files: File[] = [];
   for (const source of sources) {
     const acquired = await loadSource(source, droppedFiles, extractedFiles, "MSU-1", signal);
@@ -276,13 +282,13 @@ async function loadLocalWeaveSession(
     markExtractedPatchProvenance(patchFiles, result.patchSources, weaveFile.name, parseElapsedMs);
     const session = buildWeaveApplySession(result, weaveFile, patchFiles, romFile);
     if (result.msu1Sources?.length) {
-      session.msu1Files = await loadMsu1Files(
-        result.msu1Sources,
+      session.msu1Files = await loadMsu1Files({
+        acquiredCleanups,
         droppedFiles,
         extractedFiles,
-        group.signal,
-        acquiredCleanups,
-      );
+        signal: group.signal,
+        sources: result.msu1Sources,
+      });
     }
     return { cleanup, patchFiles, romFile, session };
   } catch (error) {

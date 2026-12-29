@@ -261,6 +261,9 @@ const DatabaseCheckRows = ({ checksums }: { checksums?: Record<string, string> }
   );
 };
 
+const wholeByteValue = (bytes: number | undefined): string =>
+  typeof bytes === "number" && Number.isFinite(bytes) ? String(Math.floor(bytes)) : "";
+
 /* The weave's expected-ROM rows inside the same Checks drawer, each carrying a
    per-row match/mismatch mark against the computed checksums - so the
    expectation survives the ghost card once the real ROM is staged. */
@@ -280,7 +283,7 @@ const ExpectedChecksGroup = ({
   const expectedChecksums = expected?.checksums || {};
   const expectedSize = typeof expected?.size === "number" ? String(expected.size) : "";
   if (!(Object.keys(expectedChecksums).length || expectedSize)) return null;
-  const computedBytes = typeof bytes === "number" && Number.isFinite(bytes) ? String(Math.floor(bytes)) : "";
+  const computedBytes = wholeByteValue(bytes);
   // CRC32 then BYTES first so the two short ck-half rows pair on one grid row.
   const orderedAlgorithms = ["crc32", "md5", "sha1", ...Object.keys(expectedChecksums).sort()].filter(
     (algorithm, index, all) => expectedChecksums[algorithm] && all.indexOf(algorithm) === index,
@@ -414,9 +417,6 @@ const FilledCheckRow = ({
     />
   );
 };
-
-const wholeByteValue = (bytes: number | undefined): string =>
-  typeof bytes === "number" && Number.isFinite(bytes) ? String(Math.floor(bytes)) : "";
 
 const databaseByteValue = (database?: DatabaseFill): string => wholeByteValue(database?.size);
 
@@ -692,7 +692,8 @@ const SourceInfoList = ({
     );
   }
   const byteValue = wholeByteValue(bytes);
-  if (!(byteValue || checksums || database || assertedChecks || lead || progress || trim?.detected)) return null;
+  const content = [byteValue, checksums, database, assertedChecks, lead, progress, trim?.detected];
+  if (!content.some(Boolean)) return null;
   // When transform variants (headerless, auto-trimmed…) are present - or the
   // weave contributes an "Expected" group - the base checksums become one of
   // several groups, so they get their own labeled head ("Unchanged"/"Computed")

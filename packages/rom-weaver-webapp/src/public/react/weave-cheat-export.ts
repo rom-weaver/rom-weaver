@@ -62,7 +62,7 @@ const applyPrefixPatches = async ({
 type CheatPatchIds = { cheatCount: number; taken: Set<string> };
 
 /** Turn a classified cheat into a weave patch, under the next number and an id that no other patch has. */
-const createCheatPatch = ({
+const takeNextCheatPatch = ({
   ids,
   record,
   snapshot,
@@ -94,7 +94,7 @@ const createCheatPatch = ({
 };
 
 /** Append the cheats of one position to the stack, resolved against the output of the patches before it. */
-const expandCheatGroup = async ({
+const appendCheatGroup = async ({
   classify,
   expanded,
   ids,
@@ -135,7 +135,7 @@ const expandCheatGroup = async ({
     for (const [index, snapshot] of result.patches.entries()) {
       const record = records[index];
       if (!record) throw new Error("Cheat patch snapshot has no matching record");
-      expanded.push(createCheatPatch({ ids, record, snapshot, target }));
+      expanded.push(takeNextCheatPatch({ ids, record, snapshot, target }));
     }
   } finally {
     await prefixOutput?.dispose();
@@ -176,7 +176,7 @@ const prepareWeaveCheatPatches = async ({
     signal.throwIfAborted();
     const records = groups.get(position);
     if (records) {
-      await expandCheatGroup({
+      await appendCheatGroup({
         classify,
         expanded,
         ids,

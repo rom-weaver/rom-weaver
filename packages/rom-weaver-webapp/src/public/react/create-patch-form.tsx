@@ -1025,9 +1025,9 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
     if (props.active === false) return;
     let disposed = false;
     let cleanup: (() => void) | undefined;
-    const clearChangedStates = (originalChanged: boolean, modifiedChanged: boolean) => {
-      if (originalChanged) setOriginalState(null);
-      if (modifiedChanged) setModifiedState(null);
+    const clearChangedStates = (changed: { originalChanged: boolean; modifiedChanged: boolean }) => {
+      if (changed.originalChanged) setOriginalState(null);
+      if (changed.modifiedChanged) setModifiedState(null);
     };
     const createStagingWorkflow = (WorkflowConstructor: typeof CreateWorkflow | null, generation: number) =>
       WorkflowConstructor
@@ -1071,7 +1071,7 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
         workflowRef: stagedCreateWorkflowRef,
       });
       const { generation, modifiedGeneration, originalGeneration } = claimed;
-      clearChangedStates(originalChanged, modifiedChanged);
+      clearChangedStates({ originalChanged, modifiedChanged });
       if (!hasSource) {
         setStagingRole(null);
         setProgress((current) => (current?.stage === "input" ? null : current));

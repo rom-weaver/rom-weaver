@@ -10,6 +10,7 @@ import { identifiedOutputBaseName } from "../../presentation/identify-title.ts";
 import { createBrowserLocalizer } from "../../presentation/localization/index.ts";
 import type { CompressionFormat } from "../../types/settings.ts";
 import type { ApplyWorkflowResult } from "../../types/workflow-runtime-types.ts";
+import { isSameKeyList } from "./key-list.ts";
 import { inertOutputController, inertStackController, useLiveStoreController } from "./apply-session-controllers.ts";
 import {
   createRomInputRow,
@@ -246,9 +247,6 @@ const mergeRomInputRow = (
   return sortRomInputs([...remaining, nextRow]);
 };
 
-const sameKeyList = (left: readonly string[], right: readonly string[]) =>
-  left.length === right.length && left.every((key, index) => key === right[index]);
-
 type StageSync = { inputs: BinarySource[]; keys: string[]; settingsKey: string };
 type PatchStagePlan =
   | { kind: "unchanged" }
@@ -263,7 +261,7 @@ type PatchStagePlan =
 
 const planPatchStage = (previous: StageSync, current: StageSync): PatchStagePlan => {
   const inputsChanged = !sameBinarySourceLists(previous.inputs, current.inputs);
-  const patchesChanged = !sameKeyList(previous.keys, current.keys);
+  const patchesChanged = !isSameKeyList(previous.keys, current.keys);
   const settingsChanged = previous.settingsKey !== current.settingsKey;
   const stageAll: PatchStagePlan = { freshFromIndex: 0, kind: "stage" };
   if (settingsChanged) return stageAll;
@@ -1268,7 +1266,7 @@ const useLocalApplyPatchFormSession = ({
     if (
       stageInput &&
       effectiveInputs.length > 0 &&
-      (!sameKeyList(inputStageSyncRef.current.keys, currentInputKeys) ||
+      (!isSameKeyList(inputStageSyncRef.current.keys, currentInputKeys) ||
         inputStageSyncRef.current.settingsKey !== stageSettingsKey)
     ) {
       setInputStaging(true);
@@ -1299,7 +1297,7 @@ const useLocalApplyPatchFormSession = ({
     };
     const syncInputStage = () => {
       const previousSync = inputStageSyncRef.current;
-      const inputsChanged = !sameKeyList(previousSync.keys, currentInputKeys);
+      const inputsChanged = !isSameKeyList(previousSync.keys, currentInputKeys);
       const settingsChanged = previousSync.settingsKey !== stageSettingsKey;
       if (!effectiveInputs.length) {
         const shouldClearStagedInput = previousSync.inputs.length > 0;

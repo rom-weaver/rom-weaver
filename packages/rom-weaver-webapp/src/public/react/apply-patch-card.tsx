@@ -83,6 +83,19 @@ type PatchCardProps = {
   wrongRomAllowance?: WrongRomAllowance;
 };
 
+// A member lane names its track so the shared-check heading is unambiguous; the
+// whole-source lanes carry no member, so they read as the plain source name.
+const getMemberSuffix = (selectedInput: NonNullable<PatchCardProps["meta"]>["input"]) =>
+  selectedInput?.member ? ` / ${selectedInput.member}` : "";
+
+const findSelectedPredecessor = (
+  selectedInput: NonNullable<PatchCardProps["meta"]>["input"],
+  predecessors: PatchCardProps["predecessors"],
+) => {
+  if (!(selectedInput && "patch" in selectedInput)) return undefined;
+  return predecessors.find((predecessor) => predecessor.id === selectedInput.patch);
+};
+
 /** What the patch's selected source declares about itself, when it is a state another card also describes. */
 const resolveSharedInput = ({
   item,
@@ -94,13 +107,8 @@ const resolveSharedInput = ({
   localizer: Localizer;
 }): { sharedInputChecks?: ParsedWeaveChecks; sharedInputLabel?: string } => {
   const selectedInput = meta?.input;
-  // A member lane names its track so the shared-check heading is unambiguous; the
-  // whole-source lanes carry no member, so they read as the plain source name.
-  const memberSuffix = selectedInput?.member ? ` / ${selectedInput.member}` : "";
-  const sharedPredecessor =
-    selectedInput && "patch" in selectedInput
-      ? predecessors.find((predecessor) => predecessor.id === selectedInput.patch)
-      : undefined;
+  const memberSuffix = getMemberSuffix(selectedInput);
+  const sharedPredecessor = findSelectedPredecessor(selectedInput, predecessors);
   const selectsRom = !!selectedInput && "rom" in selectedInput;
   const usesRootRom = selectsRom || item.chainVerdict?.matched.kind === "base";
   const rootChecks = usesRootRom ? sharedRomChecks : undefined;
@@ -250,6 +258,35 @@ const isPatchMetaPending = (
   weaveSessionMatches: boolean | undefined,
 ) => !meta && ((staging && !patchExtracting) || !!weaveSessionMatches);
 
+/** The choices for how one patch runs: its ROM track, header handling, and byte order. */
+const PatchRunOptions = ({
+  index,
+  item,
+  meta,
+  onMetaChange,
+  patchStack,
+  stripDisabled,
+}: Pick<PatchCardProps, "index" | "item" | "meta" | "onMetaChange" | "patchStack" | "stripDisabled">) => {
+  // Tracks belong to the original ROM, so a patch-output source has none to pick.
+  const showTrack = !(meta?.input && "patch" in meta.input);
+  return (
+    <>
+      {showTrack ? (
+        <PatchTrackSelect
+          disabled={!!item.optionsDisabled}
+          index={index}
+          item={item}
+          meta={meta}
+          onMetaChange={onMetaChange}
+          patchStack={patchStack}
+        />
+      ) : null}
+      <PatchHeaderModeSelect index={index} item={item} patchStack={patchStack} stripDisabled={stripDisabled} />
+      <PatchN64ByteOrderSelect index={index} item={item} patchStack={patchStack} />
+    </>
+  );
+};
+
 /** The card's meta line: the On switch, authored metadata, and the selects for how the patch runs. */
 const PatchCardControls = ({
   basisChoice,
@@ -287,8 +324,6 @@ const PatchCardControls = ({
 > & { inert: boolean; status: ReturnType<typeof resolvePatchCardStatus> }) => {
   const localizer = useUiLocalizer();
   const showRunOptions = !(staging || isDisabled || item.dcp);
-  // Tracks belong to the original ROM, so a patch-output source has none to pick.
-  const showTrack = showRunOptions && !(meta?.input && "patch" in meta.input);
   return (
     <span className="patch-card-meta-controls" inert={inert}>
       {onTogglePatch ? (
@@ -312,21 +347,15 @@ const PatchCardControls = ({
           previousBasisAvailable={previousBasisAvailable}
         />
       )}
-      {showTrack ? (
-        <PatchTrackSelect
-          disabled={!!item.optionsDisabled}
+      {showRunOptions ? (
+        <PatchRunOptions
           index={index}
           item={item}
           meta={meta}
           onMetaChange={onMetaChange}
           patchStack={patchStack}
+          stripDisabled={stripDisabled}
         />
-      ) : null}
-      {showRunOptions ? (
-        <>
-          <PatchHeaderModeSelect index={index} item={item} patchStack={patchStack} stripDisabled={stripDisabled} />
-          <PatchN64ByteOrderSelect index={index} item={item} patchStack={patchStack} />
-        </>
       ) : null}
       {staging ? (
         <StageStatus

@@ -16,6 +16,7 @@ import { createVfsFileRef } from "../../storage/vfs/source-ref.ts";
 import type { ApplyWorkflowWeaveSources } from "../../types/apply-workflow.ts";
 import type { WeaveHeaderMode, ParsedWeaveCreateResult, ParsedWeavePatchInput } from "../../types/weave.ts";
 import type { PublicOutput } from "../../types/workflow-runtime-types.ts";
+import { isSameKeyList } from "./key-list.ts";
 import type { BinarySource } from "./patcher-form.ts";
 import type { PatchStackItemState } from "./patcher-presentation.ts";
 import type { WeavePatchMeta } from "./use-weave-apply-session.ts";
@@ -89,9 +90,6 @@ const CHECK_ALGORITHMS = ["crc32", "md5", "sha1"] as const;
 
 const hasSameIds = (left: ReadonlySet<string>, right: ReadonlySet<string>) =>
   left.size === right.size && [...left].every((id) => right.has(id));
-
-const hasSameOrder = (left: readonly string[], right: readonly string[]) =>
-  left.length === right.length && left.every((id, index) => id === right[index]);
 
 const disposeWeaveOutput = (output: PublicOutput | null | undefined) => {
   if (output) void output.dispose().catch(() => undefined);
@@ -470,7 +468,7 @@ const readSettledSession = async ({
   // The files and the patch IDs are matched by position, so files that changed during the read are read again.
   // An edit made just before the press can also arrive during the read. It MUST NOT count as a later change.
   do session = await readSources();
-  while (session.packedRevision !== getRevision() || !hasSameOrder(session.patchIds, getPatchIds()));
+  while (session.packedRevision !== getRevision() || !isSameKeyList(session.patchIds, getPatchIds()));
   return session;
 };
 

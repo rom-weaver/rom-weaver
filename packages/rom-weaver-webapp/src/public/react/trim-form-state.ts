@@ -88,8 +88,8 @@ const getTrimSourceStaging = ({
   sourceState: TrimWorkflowSourceState | null;
   waitingProgressProps: ReturnType<typeof toWorkflowFileProgressProps>;
 }) => {
-  const showInputProgress =
-    sourceStaging || (busy && !!progressProps && progress?.stage === "input" && progress.role === "input");
+  const isRunReadingInput = progress?.stage === "input" && progress.role === "input";
+  const showInputProgress = sourceStaging || (busy && !!progressProps && isRunReadingInput);
   const checksumProgress = progress?.stage === "checksum" ? progress : null;
   const checksumProps = toWorkflowChecksumProgressProps(checksumProgress);
   const inputProgressProps = showInputProgress ? progressProps || waitingProgressProps : null;
