@@ -104,7 +104,7 @@ const getArchiveSheet = (names: readonly string[]): PendingDrop["sheet"] => {
   return names.some((name) => /\.gdi$/i.test(name)) ? "GDI" : undefined;
 };
 
-/** What an archive's listing adds to its pending row; a lone patch inside is shown by its own name. */
+/** What an archive's listing adds to its pending row. A lone patch inside shows by its own name. */
 const describeListedArchive = (names: string[], bucket: "patch" | "rom" | undefined): PendingDropUpdate => {
   const patchNames = names.filter(isPatchFileName);
   const patchName =
@@ -132,9 +132,8 @@ const getDropKind = (files: File[], classification: ReturnType<typeof classifyDr
 
 type LoadedWeave = NonNullable<Awaited<ReturnType<typeof loadLocalWeaveSession>>>;
 
-// Deliver a loaded weave into the form: seed the session, then hand its ROM
-// (bundled, or a companion dropped alongside a checks-only weave) and its
-// patches to the input pipeline.
+// Deliver a loaded weave into the form. Seed the session, then hand its ROM and patches to the input
+// pipeline. The ROM is bundled, or a companion dropped alongside a checks-only weave.
 const deliverLoadedWeave = async ({
   companionRoms,
   controller,
@@ -470,7 +469,10 @@ const holdBackUnusableFiles = (
   return usable;
 };
 
-/** Abort the routes a new drop replaces. True when none is left, so the new route has no earlier one to wait for. */
+/**
+ * Abort the routes a new weave or ROM drop replaces. True when none is left, so the new route has no earlier one
+ * to wait for. Other drops return false.
+ */
 const supersedeActiveDrops = (activeDrops: Map<AbortController, ActiveDropKind>, dropKind: ActiveDropKind): boolean => {
   if (dropKind === "weave") {
     for (const activeController of activeDrops.keys()) activeController.abort();

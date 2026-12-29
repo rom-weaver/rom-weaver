@@ -48,7 +48,7 @@ const resolveExportTargets = <TSource>(
   return { error, targets };
 };
 
-/** A member target exports the whole source with the member's name; otherwise the prepared ROM file itself. */
+/** A member target exports the whole source under the member's name. Otherwise it exports the prepared ROM file. */
 const createExportRom = <TSource>(
   inputStage: StagedSource<TSource>,
   primaryAsset: InputAsset,
@@ -92,6 +92,7 @@ const createExportPatch = <TSource>(
   };
 };
 
+/** Build the weave export sources. `rom` is null without a primary input asset. `error` names the last patch a weave cannot record. */
 const createWeaveExportSources = <TSource>(
   inputStage: StagedSource<TSource> | undefined,
   stages: StagedSource<TSource>[],

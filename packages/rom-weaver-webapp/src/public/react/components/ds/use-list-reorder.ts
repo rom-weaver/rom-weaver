@@ -101,7 +101,7 @@ const getLinearReorderTarget = (row: RowSnapshot, snapshot: RowSnapshot[], from:
   return target;
 };
 
-/** The slot a row that is not being dragged slides to while the grabbed row hovers over `to`. */
+/** The slot a non-dragged row slides to while the grabbed row hovers over `to`. */
 const getShiftedIndex = (index: number, { from, to }: Pick<DragState, "from" | "to">): number => {
   if (index > from && index <= to) return index - 1;
   if (index >= to && index < from) return index + 1;
@@ -116,7 +116,7 @@ const isMultiColumnGrid = (container: HTMLElement): boolean => {
   return display === "grid" && gridTemplateColumns.split(" ").length > 1;
 };
 
-/** Every row's box at drag start, or null when a row is not in the DOM yet. */
+/** Every row's box at drag start. Null when a row is not in the DOM yet. */
 const snapshotRows = (
   rows: ReadonlyMap<number, HTMLElement>,
   count: number,
@@ -160,7 +160,7 @@ const capturePointer = (event: ReactPointerEvent<HTMLElement>): boolean => {
   return false;
 };
 
-/** Follows a drag whose pointer could not be captured, and returns the call that stops following it. */
+/** Follows a drag whose pointer could not be captured. Returns a call that stops following. */
 const listenOnDocument = (
   pointerId: number,
   updateDrag: (clientX: number, clientY: number) => void,

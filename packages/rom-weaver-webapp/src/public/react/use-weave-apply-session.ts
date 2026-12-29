@@ -369,8 +369,8 @@ const useWeaveApplySession = ({
       memberLaneChecksRef.current = new Map();
       const isCurrent = () => seedGenerationRef.current === generation;
       const trackLateLaneChecks = (late: MemberLaneResolution["late"]) => {
-        // The lookup finished after the bound: seed the lanes once it lands, unless the seed was
-        // replaced or the user already started Apply with the checks the weave declared.
+        // The lookup finished after the bound, so seed the lanes once it lands. Skip that if the seed was
+        // replaced, or the user already started Apply with the checks the weave declared.
         void late
           ?.then(async (lateChecks) => {
             if (!(isCurrent() && lateChecks) || applyStartedRef?.current) return;
@@ -389,9 +389,9 @@ const useWeaveApplySession = ({
           .catch((error: unknown) => logger.warn("weave late member lane checks failed", { error }));
       };
       const seedEntryOptions = async (memberLaneChecks: MemberLaneResolution["fills"]) => {
-        // Seed header modes through normal options. The weave's ROM checksum
-        // belongs only to the chain input; reactive sync owns the chain output
-        // because it applies only while the full weave chain remains intact.
+        // Seed header modes through normal options. The weave's ROM checksum belongs only to the chain
+        // input. Reactive sync owns the chain output, since it applies only while the full weave chain is
+        // intact.
         for (const [index, entry] of session.entries.entries()) {
           if (!isCurrent()) return;
           await Promise.resolve(
@@ -409,9 +409,9 @@ const useWeaveApplySession = ({
       };
       const seedOutputDefaults = async () => {
         if (!isCurrent()) return;
-        // Output defaults emulate user edits so later real edits win. Each setter merges into the
-        // settings snapshot captured at ITS render, so consecutive same-tick calls would clobber one
-        // another - yield a task between calls so each reads the committed result of the previous.
+        // Output defaults emulate user edits, so later real edits win. Each setter merges into the settings
+        // snapshot captured at ITS render, so consecutive same-tick calls would clobber one another. Yield a
+        // task between calls, so each reads the committed result of the previous one.
         const defaults = session.outputDefaults;
         if (defaults.name) {
           controllersRef.current.output?.setDisplayFileName(stripOutputNameExtension(defaults.name));

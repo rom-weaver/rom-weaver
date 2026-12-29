@@ -321,7 +321,7 @@ const getExpectationTitle = (
     : localizer.message("ui.sourceInfo.expectedRom");
 };
 
-/** The components to list one by one, when the release has more than one to check. */
+/** Components to list one by one, when the release has more than one to check. */
 const getComponentGroups = (
   identification: ParsedIdentifyResolution | undefined,
 ): ParsedIdentifyExpectedComponent[] => {
@@ -332,7 +332,7 @@ const getComponentGroups = (
   return expectedComponents.length > 1 ? expectedComponents : [];
 };
 
-/** The expected checksums and size, as one group for each component or one for the whole ROM. */
+/** The expected checksums and size, one group per component or one for the whole ROM. */
 const ExpectedChecks = ({ discs, expectation, identification, matchedReleases }: ExpectationIdentityProps) => {
   const localizer = useUiLocalizer();
   const identified = identification?.status === "matched" ? identification.matches[0] : undefined;

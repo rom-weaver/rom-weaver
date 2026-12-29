@@ -26,7 +26,7 @@ const inputStateChip = (
   return { text: localizer.message("ui.patchChecks.unknown") };
 };
 
-/** The chip for an input that matched a known state: only a deferred check still needs one. */
+/** The chip for an input that matched a known state. Only a deferred check still needs one. */
 const matchedStateChip = (
   validationState: PatchStackItemState["validationState"],
   input: string,

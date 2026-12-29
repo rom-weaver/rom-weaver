@@ -272,8 +272,8 @@ export const expandCheatShard = async (shard, sha256Hex) => {
 };
 
 /**
- * The raw source fields the file stores: those {@link expandRawFields} cannot
- * restore from the rest of the record.
+ * The raw source fields the file stores. {@link expandRawFields} cannot restore these from the rest
+ * of the record.
  * @param {RawFields} fields
  * @returns {RawFields}
  */

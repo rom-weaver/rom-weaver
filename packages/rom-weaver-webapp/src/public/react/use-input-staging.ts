@@ -9,6 +9,7 @@ import {
   sortRomInputs,
 } from "./apply-session-inputs.ts";
 import { getEngineError } from "../../lib/errors.ts";
+import { isSameKeyList } from "./key-list.ts";
 import { getTraceSourceSummaries, logUiError } from "./apply-session-logging.ts";
 import type { StageGenerationMachine } from "./apply-session-staging-state-machine.ts";
 import type { useLocalPatcherSessionState } from "./apply-session-state.ts";
@@ -36,7 +37,7 @@ const isArchiveReclassifiedToPatchError = (error: unknown): boolean =>
 type SessionState = ReturnType<typeof useLocalPatcherSessionState>;
 type RomInputPatch = Omit<Partial<RomInputRowState>, "info"> & { info?: Partial<RomInputRowState["info"]> };
 
-/** The first file of a pass shows its own progress; the ones queued behind it show that they wait. */
+/** The first file of a pass shows its own progress. Files queued behind it show that they wait. */
 const createQueuedProgress = (
   isQueued: boolean,
   initialProgress: ReturnType<typeof createWaitingWorkflowProgress>,
@@ -274,12 +275,9 @@ const getProgressPatchIndex = (event: ProgressEvent) => {
   return typeof order === "number" && order >= 0 ? order : 0;
 };
 
-const hasPatchListChanged = (currentKeys: readonly string[], stagedKeys: readonly string[]) =>
-  currentKeys.length !== stagedKeys.length || currentKeys.some((key, index) => key !== stagedKeys[index]);
-
 /**
- * Sidecars are only discovered by the first pass, so after a mid-staging reorder or removal
- * the user's list MUST win and newly discovered sidecars MUST be appended after it.
+ * Only the first pass discovers sidecars. After a mid-staging reorder or removal, the user's list MUST win.
+ * Newly discovered sidecars MUST be appended after it.
  */
 const appendSidecarPatches = ({
   currentPatches,
@@ -303,7 +301,7 @@ const appendSidecarPatches = ({
   };
 };
 
-/** Info for every listed patch: what this pass found, else what its card already had, else its file name. */
+/** Info for every listed patch: this pass's result, else its card's info, else its file name. */
 const buildPatchInfoByKey = ({
   getPatchKey,
   infos,
@@ -370,6 +368,17 @@ interface InputStagingContext {
     validatePatches?: LocalApplyPatchFormSessionOptions["validatePatches"];
   };
 }
+
+/** The patch list as it stands now, and whether it still matches the one a staging run started from. */
+const readCurrentPatchList = (
+  { rows, stage }: InputStagingContext,
+  stagedSnapshot: ApplyWorkflowStageSnapshot,
+  stagedKeys: readonly string[],
+) => {
+  const currentSnapshot = stage.getCurrentSnapshot?.() ?? stagedSnapshot;
+  const currentKeys = currentSnapshot.patches.map((patch) => rows.getPatchKey(patch, currentSnapshot.patches));
+  return { changed: !isSameKeyList(currentKeys, stagedKeys), currentKeys, currentSnapshot };
+};
 
 // Owns the imperative input/patch staging routines that populate ROM rows and patch info from the
 // staging workflow, including the stage-generation guarding that drops results from superseded runs.
@@ -474,12 +483,7 @@ const useInputStaging = (context: InputStagingContext) => {
       validationRunRef.current += 1;
       session.setPatchValidationPending?.(false);
       const stagedPatchKeys = snapshot.patches.map((patch) => getPatchKey(patch, snapshot.patches));
-      const getCurrentPatchList = () => {
-        const currentSnapshot = contextRef.current.stage.getCurrentSnapshot?.() ?? snapshot;
-        const getCurrentKey = contextRef.current.rows.getPatchKey;
-        const currentKeys = currentSnapshot.patches.map((patch) => getCurrentKey(patch, currentSnapshot.patches));
-        return { changed: hasPatchListChanged(currentKeys, stagedPatchKeys), currentKeys, currentSnapshot };
-      };
+      const getCurrentPatchList = () => readCurrentPatchList(contextRef.current, snapshot, stagedPatchKeys);
       const restartForChangedPatchList = (reason: string): boolean => {
         const { changed, currentSnapshot } = getCurrentPatchList();
         if (!changed) return false;
@@ -690,10 +694,11 @@ const useInputStaging = (context: InputStagingContext) => {
         discoveredInfos: Array<StagedInputInfo | null | undefined> = [],
       ) => {
         if (!discoveredPatches.length) return;
-        const currentSnapshot = contextRef.current.stage.getCurrentSnapshot?.() ?? snapshot;
-        const getCurrentKey = contextRef.current.rows.getPatchKey;
-        const currentKeys = currentSnapshot.patches.map((patch) => getCurrentKey(patch, currentSnapshot.patches));
-        const isListChanged = hasPatchListChanged(currentKeys, stagedPatchKeys);
+        const { changed: isListChanged, currentSnapshot } = readCurrentPatchList(
+          contextRef.current,
+          snapshot,
+          stagedPatchKeys,
+        );
         let patches = discoveredPatches;
         let infos: Array<StagedInputInfo | null | undefined> = discoveredInfos;
         if (isListChanged) {

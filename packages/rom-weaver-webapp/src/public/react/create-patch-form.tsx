@@ -394,7 +394,7 @@ const selectCreateDropAssignments = async (
   return assignment;
 };
 
-/** The dropped files behind each selected source, for a disc that came as a sheet with its tracks. */
+/** The dropped files behind each selected source, for a disc dropped as a sheet with tracks. */
 const mergeSourceGroups = (
   current: ReadonlyMap<BinarySource, File[]>,
   sources: readonly (BinarySource | null | undefined)[],
@@ -439,11 +439,11 @@ const createCandidateKey = (
 const getDisplayFileName = (source: CreateDisplaySourceState | null, fallback: string) =>
   getDisplaySourceInfo(source, fallback)?.fileName || fallback;
 
-/** Whether the finished patch can go to Apply: its bytes and its ROM are at hand, and it fits in memory. */
+/** Whether the finished patch can go to Apply. Its bytes and ROM are at hand, and it fits in memory. */
 const canHandToApply = (completedOutput: CompletedCreateOutput | null, original: BinarySource | null) =>
   !!completedOutput?.getBlob && original instanceof File && (completedOutput.size ?? 0) <= MAX_TRY_PATCH_BYTES;
 
-/** What the drop zone says about the files it was given, or null when there is nothing to say. */
+/** The drop zone's message about the files it was given, or null when there is none. */
 const renderDropFeedback = ({
   identicalSources,
   localizer,
@@ -1025,9 +1025,9 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
     if (props.active === false) return;
     let disposed = false;
     let cleanup: (() => void) | undefined;
-    const clearChangedStates = (originalChanged: boolean, modifiedChanged: boolean) => {
-      if (originalChanged) setOriginalState(null);
-      if (modifiedChanged) setModifiedState(null);
+    const clearChangedStates = (changed: { originalChanged: boolean; modifiedChanged: boolean }) => {
+      if (changed.originalChanged) setOriginalState(null);
+      if (changed.modifiedChanged) setModifiedState(null);
     };
     const createStagingWorkflow = (WorkflowConstructor: typeof CreateWorkflow | null, generation: number) =>
       WorkflowConstructor
@@ -1071,7 +1071,7 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
         workflowRef: stagedCreateWorkflowRef,
       });
       const { generation, modifiedGeneration, originalGeneration } = claimed;
-      clearChangedStates(originalChanged, modifiedChanged);
+      clearChangedStates({ originalChanged, modifiedChanged });
       if (!hasSource) {
         setStagingRole(null);
         setProgress((current) => (current?.stage === "input" ? null : current));

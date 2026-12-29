@@ -251,7 +251,10 @@ const captureBootFrame = async (
   return { frames, reason: "blank-frame", samples, status: "blank" };
 };
 
-/** Whether the player or its core has reported that the game cannot start, with the core's detail if it gave one. */
+/**
+ * Whether the player or its core reports that the game cannot start. The core's detail comes back only when the
+ * player did not set `failedToStart`.
+ */
 const readStartFailure = (
   emulator: EmulatorInstance | undefined,
   bootFailureOf: SampleOptions["bootFailureOf"],

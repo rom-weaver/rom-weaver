@@ -413,7 +413,8 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
           status: this.inputSession.view.state.status,
         });
       } catch (error) {
-        await (replacementSessionCreated ? this.releaseInputSession() : this.releaseOwnedSources(retainedInputs));
+        if (replacementSessionCreated) await this.releaseInputSession();
+        else await this.releaseOwnedSources(retainedInputs);
         this.inputs = [];
         this.trace("input.set.fail", {
           error,
@@ -769,7 +770,7 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
     }
   }
 
-  /** Add the sidecar patches found in one input's archive, asking which to use when there are several. */
+  /** Add the sidecar patches found in one input's archive. Ask which to use when there are several. */
   private async addStageSidecarPatches(
     stage: StagedSource<TSource>,
     sidecarPatches: PreparedSidecarPatch[],
@@ -969,7 +970,7 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
     else clearApplyPatchTarget(stage);
   }
 
-  /** Target the one asset that `member` names; an unknown or ambiguous member leaves the patch without a target. */
+  /** Target the one asset that `member` names. An unknown or ambiguous member leaves the patch without a target. */
   private assignMemberTarget(stage: StagedSource<TSource>, member: string): void {
     const matches = findMemberAssets(member, this.getPatchableInputAssets(), this.getBareMemberRule());
     if (matches.length === 1) assignApplyPatchTarget(stage, matches[0] as InputAsset);
@@ -1989,7 +1990,7 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
       const firstEnabledMoved = await this.updateDisabledPatches(options?.disabledIndexes, bareMemberRuleBefore);
       const { pending, skippedDisabled } = await this.collectPlanEntries(options, firstEnabledMoved);
       const chainsByTarget = groupPlanEntriesByTarget(pending);
-      const unresolvedLayout = await this.fingerprintChains(chainsByTarget, options, weaveRomVerdict);
+      const unresolvedLayout = await this.resolveAndFingerprintChains(chainsByTarget, options, weaveRomVerdict);
       // Plans for targets with no live chain are stale (target removed / patches retargeted);
       // targets whose chain is fully cached keep their still-valid plan (the group call skips).
       deleteTargetsWithoutChain(this.latestChainPlans, chainsByTarget);
@@ -2082,9 +2083,9 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
     return { pending, skippedDisabled };
   }
 
-  /** Stamp every chain with its fingerprint. Returns the patches whose chain layout could not be
-   * resolved; those keep their probe verdict and are not validated in this pass. */
-  private async fingerprintChains(
+  /** Resolve each chain's layout, which can re-run its preflights, then stamp it with its fingerprint. Returns the
+   * patches whose layout could not be resolved. Those keep their probe verdict and are not validated. */
+  private async resolveAndFingerprintChains(
     chainsByTarget: ReadonlyMap<string, PatchPlanEntry<TSource>[]>,
     options: ValidatePatchesOptions | undefined,
     weaveRomVerdict: WeaveRomRunCheck | undefined,

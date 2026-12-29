@@ -651,24 +651,23 @@ const findSiblingGdi = (
   return undefined;
 };
 
-/** Group one cue or gdi sheet with its tracks (and a cue's sibling gdi), marking each grouped file as used. */
-const buildSheetGroup = (
-  sheetFile: PatchFileInstance,
-  sheetIndex: number,
-  files: PatchFileInstance[],
-  fileByName: Map<string, PatchFileInstance>,
-  used: Set<PatchFileInstance>,
-  options: ApplyWorkflowOptions | undefined,
-): { gdiFile: PatchFileInstance | undefined; groupAssets: InputAsset[] } => {
-  const isCue = isCueEntryFileName(sheetFile.fileName);
-  const sheetText = decodeUtf8(getPatchFileBytes(sheetFile));
-  const cueText = isCue ? sheetText : undefined;
-  const references: SheetTrackReference[] = isCue
-    ? parseCueFileReferences(sheetText)
-    : parseGdiFileReferences(sheetText).map((fileName) => ({ fileName, patchable: true }));
-  const groupId = makeInputId(sheetIndex, sheetFile.fileName, normalizeArchiveEntryName, "-group");
-  const siblingGdi = isCue ? findSiblingGdi(files, used, references) : undefined;
-  const gdiText = isCue ? siblingGdi?.text : sheetText;
+/** One asset for each file the sheet names, marking it as used, plus the names no file has. */
+const buildSheetTrackAssets = (
+  references: SheetTrackReference[],
+  {
+    fileByName,
+    groupId,
+    sheetIndex,
+    sheetTexts,
+    used,
+  }: {
+    fileByName: Map<string, PatchFileInstance>;
+    groupId: string;
+    sheetIndex: number;
+    sheetTexts: Parameters<typeof makeTrackAsset>[5];
+    used: Set<PatchFileInstance>;
+  },
+) => {
   const missingReferences: string[] = [];
   const trackAssets: InputAsset[] = [];
   for (const reference of references) {
@@ -685,10 +684,45 @@ const buildSheetGroup = (
         trackFile,
         groupId,
         { ...reference, member: reference.fileName },
-        { cueText, gdiText },
+        sheetTexts,
       ),
     );
   }
+  return { missingReferences, trackAssets };
+};
+
+/** Group one cue or gdi sheet with its tracks, plus a cue's sibling gdi. Mark each grouped file as used. */
+const buildSheetGroup = (
+  sheetFile: PatchFileInstance,
+  sheetIndex: number,
+  {
+    fileByName,
+    files,
+    options,
+    used,
+  }: {
+    fileByName: Map<string, PatchFileInstance>;
+    files: PatchFileInstance[];
+    options: ApplyWorkflowOptions | undefined;
+    used: Set<PatchFileInstance>;
+  },
+): { gdiFile: PatchFileInstance | undefined; groupAssets: InputAsset[] } => {
+  const isCue = isCueEntryFileName(sheetFile.fileName);
+  const sheetText = decodeUtf8(getPatchFileBytes(sheetFile));
+  const cueText = isCue ? sheetText : undefined;
+  const references: SheetTrackReference[] = isCue
+    ? parseCueFileReferences(sheetText)
+    : parseGdiFileReferences(sheetText).map((fileName) => ({ fileName, patchable: true }));
+  const groupId = makeInputId(sheetIndex, sheetFile.fileName, normalizeArchiveEntryName, "-group");
+  const siblingGdi = isCue ? findSiblingGdi(files, used, references) : undefined;
+  const gdiText = isCue ? siblingGdi?.text : sheetText;
+  const { missingReferences, trackAssets } = buildSheetTrackAssets(references, {
+    fileByName,
+    groupId,
+    sheetIndex,
+    sheetTexts: { cueText, gdiText },
+    used,
+  });
   const sheetAsset = isCue
     ? makeCueAsset(`${groupId}-cue`, sheetFile.fileName, sheetFile, groupId, sheetText)
     : makeGdiAsset(`${groupId}-gdi`, sheetFile.fileName, sheetFile, groupId, sheetText);
@@ -728,6 +762,25 @@ const readDirectSourceFile = async (
   const access = createSourceAccessFromSource(source, file.fileName);
   const blob = access.getBlob() || (await access.getFileHandle()?.getFile());
   return blob ? new File([blob], file.fileName) : undefined;
+};
+
+/** The group's assets as ingest reads them from the source files, or as grouped when the runtime has no ingest. */
+const ingestSheetGroup = async (
+  {
+    groupAssets,
+    sheetFile,
+    sourceByFile,
+  }: { groupAssets: InputAsset[]; sheetFile: PatchFileInstance; sourceByFile: DirectSourcesByFile },
+  options: ApplyWorkflowOptions | undefined,
+  runtime: InputPreparationRuntime,
+): Promise<InputAsset[]> => {
+  if (!runtime.ingest?.run) return groupAssets;
+  const groupFiles = [...new Set([sheetFile, ...groupAssets.map((asset) => asset.file)])];
+  const ingestFiles = await Promise.all(groupFiles.map((file) => readDirectSourceFile(file, sourceByFile)));
+  const [sheetSource, ...trackSources] = ingestFiles;
+  const companions = trackSources.filter((source): source is File => !!source);
+  if (!sheetSource) throw new Error("Disc sheet source is unavailable");
+  return ingestDiscInputAssets(groupAssets, sheetSource, companions, options, runtime);
 };
 
 const prepareMultipleDirectInputAssets = async (
@@ -771,17 +824,10 @@ const prepareMultipleDirectInputAssets = async (
   for (const sheetFile of sheets) {
     if (used.has(sheetFile)) continue;
     const sheetIndex = sourceByFile.get(sheetFile)?.index ?? 0;
-    const { gdiFile, groupAssets } = buildSheetGroup(sheetFile, sheetIndex, files, fileByName, used, options);
-    if (!runtime.ingest?.run) {
-      assets.push(...groupAssets);
-      continue;
-    }
-    const groupFiles = [...new Set([gdiFile || sheetFile, ...groupAssets.map((asset) => asset.file)])];
-    const ingestFiles = await Promise.all(groupFiles.map((file) => readDirectSourceFile(file, sourceByFile)));
-    const [sheetSource, ...trackSources] = ingestFiles;
-    const companions = trackSources.filter((source): source is File => !!source);
-    if (!sheetSource) throw new Error("Disc sheet source is unavailable");
-    assets.push(...(await ingestDiscInputAssets(groupAssets, sheetSource, companions, options, runtime)));
+    const { gdiFile, groupAssets } = buildSheetGroup(sheetFile, sheetIndex, { fileByName, files, options, used });
+    assets.push(
+      ...(await ingestSheetGroup({ groupAssets, sheetFile: gdiFile || sheetFile, sourceByFile }, options, runtime)),
+    );
   }
   files.forEach((file, index) => {
     if (!used.has(file)) assets.push(makeRomAsset(makeInputId(index, file.fileName, normalizeArchiveEntryName), file));

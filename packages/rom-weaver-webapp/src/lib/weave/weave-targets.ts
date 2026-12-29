@@ -129,7 +129,7 @@ type WeaveRomVerdict = {
 
 type SuppliedRomChecks = { checksums?: Readonly<Record<string, string | undefined>>; size?: number };
 
-/** The `[key, value]` pairs of a token list, normalized; tokens without a key or value are dropped. */
+/** The `[key, value]` pairs of a token list, normalized. Tokens without a key or value are dropped. */
 const parseWeaveRomTokens = (tokens: string): Array<[string, string]> =>
   tokens
     .split(",")
@@ -139,7 +139,7 @@ const parseWeaveRomTokens = (tokens: string): Array<[string, string]> =>
     })
     .filter(([key, value]) => !!(key && value));
 
-/** What the supplied ROM has for a token's key, in the token's own spelling; empty when it is not known. */
+/** What the supplied ROM has for a token's key, in the token's own spelling. Undefined when not known. */
 const readSuppliedCheck = (key: string, actual: SuppliedRomChecks): string | undefined => {
   if (key === "size") return actual.size === undefined ? undefined : String(actual.size);
   return actual.checksums?.[key]?.trim().toLowerCase().replace(/^0x/, "");

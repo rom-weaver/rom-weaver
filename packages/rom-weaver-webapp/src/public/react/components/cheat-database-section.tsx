@@ -843,6 +843,42 @@ const getPickerStatus = (database: CheatDatabaseProgress, localizer: Localizer):
   return text ? { text } : undefined;
 };
 
+const CheatStackNotices = ({
+  classificationError,
+  loadErrorMessage,
+  onDismissPatchError,
+  patchError,
+  validationMessage,
+}: Pick<CheatDatabaseSectionProps, "validationMessage"> & {
+  classificationError: string;
+  loadErrorMessage: string;
+  onDismissPatchError: () => void;
+  patchError: string;
+}) => (
+  <>
+    {patchError ? (
+      <Notice id="rom-weaver-cheat-patch-error" level="error" onDismiss={onDismissPatchError}>
+        {patchError}
+      </Notice>
+    ) : null}
+    {classificationError ? (
+      <Notice id="rom-weaver-cheat-classify-error" level="error">
+        {classificationError}
+      </Notice>
+    ) : null}
+    {validationMessage ? (
+      <Notice id="rom-weaver-cheat-notice-message" level="warn">
+        {validationMessage}
+      </Notice>
+    ) : null}
+    {loadErrorMessage ? (
+      <Notice id="rom-weaver-cheat-load-error" level="error">
+        {loadErrorMessage}
+      </Notice>
+    ) : null}
+  </>
+);
+
 /** The status line, notices, and output summary under the add-cheats button. */
 const CheatStackMessages = ({
   classificationError,
@@ -867,26 +903,13 @@ const CheatStackMessages = ({
           {status}
         </p>
       ) : null}
-      {patchError ? (
-        <Notice id="rom-weaver-cheat-patch-error" level="error" onDismiss={onDismissPatchError}>
-          {patchError}
-        </Notice>
-      ) : null}
-      {classificationError ? (
-        <Notice id="rom-weaver-cheat-classify-error" level="error">
-          {classificationError}
-        </Notice>
-      ) : null}
-      {validationMessage ? (
-        <Notice id="rom-weaver-cheat-notice-message" level="warn">
-          {validationMessage}
-        </Notice>
-      ) : null}
-      {loadErrorMessage ? (
-        <Notice id="rom-weaver-cheat-load-error" level="error">
-          {loadErrorMessage}
-        </Notice>
-      ) : null}
+      <CheatStackNotices
+        classificationError={classificationError}
+        loadErrorMessage={loadErrorMessage}
+        onDismissPatchError={onDismissPatchError}
+        patchError={patchError}
+        validationMessage={validationMessage}
+      />
 
       {outputSummary?.rom ? (
         <div className="cheat-output-summary" role="status">

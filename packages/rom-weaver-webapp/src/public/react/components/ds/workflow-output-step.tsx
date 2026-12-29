@@ -29,6 +29,32 @@ type WorkflowOutputStepProps = OutputCardProps & {
 /** A button that carries the finished file into the next job. */
 type NextAction = { icon: ReactNode; id: string; label: string; onClick: () => void };
 
+/** The progress bar that stands in for the run button. Reading the input shows on the input card instead. */
+const getOutputRunProgress = ({
+  busy,
+  cancelLabel,
+  isReadingInput,
+  onCancel,
+  progressProps,
+  queued,
+  queuedCancelLabel,
+  waitingProgressProps,
+}: {
+  busy: boolean;
+  cancelLabel: string;
+  isReadingInput: boolean;
+  onCancel: () => void;
+  progressProps: FileProgressProps | null;
+  queued: boolean;
+  queuedCancelLabel: string;
+  waitingProgressProps: FileProgressProps | null;
+}): FileProgressProps | null => {
+  if (queued) {
+    return waitingProgressProps ? { ...waitingProgressProps, cancelLabel: queuedCancelLabel, onCancel } : null;
+  }
+  return busy && progressProps && !isReadingInput ? { ...progressProps, cancelLabel, onCancel } : null;
+};
+
 type OutputRunActionProps = {
   children: ReactNode;
   disabled?: boolean;
@@ -126,4 +152,4 @@ const OutputRunAction = ({
   );
 };
 
-export { OutputRunAction, WorkflowOutputStep };
+export { getOutputRunProgress, OutputRunAction, WorkflowOutputStep };

@@ -1,38 +1,15 @@
 import { Download, GitCompare, Stamp } from "lucide-react";
 import type { FileProgressProps } from "./components/ds/feedback.tsx";
-import { OutputRunAction } from "./components/ds/workflow-output-step.tsx";
+import { getOutputRunProgress, OutputRunAction } from "./components/ds/workflow-output-step.tsx";
 import { type CompletedCreateOutput, getCompletedDownloadMeta } from "./create-patch-output-model.ts";
 import { useUiLocalizer } from "./settings-context.tsx";
 
-const getRunIcon = (busy: boolean, completed: boolean) => {
+const getRunIcon = ({ busy, completed }: { busy: boolean; completed: boolean }) => {
   if (completed) return <Download aria-hidden="true" />;
   return busy ? undefined : <GitCompare aria-hidden="true" />;
 };
 
-const getRunProgress = ({
-  busy,
-  onCancel,
-  progressProps,
-  progressRole,
-  queued,
-  waitingProgressProps,
-}: {
-  busy: boolean;
-  onCancel: () => void;
-  progressProps: FileProgressProps | null;
-  progressRole?: string;
-  queued: boolean;
-  waitingProgressProps: FileProgressProps | null;
-}): FileProgressProps | null => {
-  if (queued) {
-    return waitingProgressProps ? { ...waitingProgressProps, cancelLabel: "Cancel queued create", onCancel } : null;
-  }
-  return busy && progressProps && progressRole !== "input"
-    ? { ...progressProps, cancelLabel: "Cancel patch creation", onCancel }
-    : null;
-};
-
-/** The Create output step's run button: create, then download the patch or try it in Apply. */
+/** The Create output step's run button. It creates the patch, then downloads it or tries it in Apply. */
 const CreateOutputAction = ({
   busy,
   canTryPatch,
@@ -77,15 +54,17 @@ const CreateOutputAction = ({
           ? { fileName: completedOutput.fileName, next, saveStarted: completedOutput.saveStarted }
           : undefined
       }
-      icon={getRunIcon(busy, !!completedOutput)}
+      icon={getRunIcon({ busy, completed: !!completedOutput })}
       id="patch-builder-button-create"
       onClick={onRun}
-      progress={getRunProgress({
+      progress={getOutputRunProgress({
         busy,
+        cancelLabel: "Cancel patch creation",
+        isReadingInput: progressRole === "input",
         onCancel: onCancelProgress,
         progressProps,
-        progressRole,
         queued,
+        queuedCancelLabel: "Cancel queued create",
         waitingProgressProps,
       })}
     >

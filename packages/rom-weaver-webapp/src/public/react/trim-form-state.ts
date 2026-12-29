@@ -22,7 +22,7 @@ const resolveTrimMode = (
   return sourceState.paddingTrimmed ? "restore" : "trim";
 };
 
-/** The format the caller or the user asked for, or "" to leave the choice to the settings. */
+/** The format the caller or user asked for. An empty string leaves the choice to the settings. */
 const getRequestedOutputFormat = ({
   configuredFormat,
   isEdited,
@@ -69,9 +69,8 @@ const getTrimReadiness = ({
 };
 
 /**
- * Staging treatment shared with the apply form: the resolved card stays mounted
- * and a slim determinate bar on its top edge + a status on the meta line carry
- * progress, rather than swapping the whole card for a bordered progress panel.
+ * Staging treatment shared with the apply form: the resolved card stays mounted. A slim determinate bar on its
+ * top edge and a meta-line status carry progress, instead of swapping the card for a bordered progress panel.
  */
 const getTrimSourceStaging = ({
   busy,
@@ -88,8 +87,8 @@ const getTrimSourceStaging = ({
   sourceState: TrimWorkflowSourceState | null;
   waitingProgressProps: ReturnType<typeof toWorkflowFileProgressProps>;
 }) => {
-  const showInputProgress =
-    sourceStaging || (busy && !!progressProps && progress?.stage === "input" && progress.role === "input");
+  const isRunReadingInput = progress?.stage === "input" && progress.role === "input";
+  const showInputProgress = sourceStaging || (busy && !!progressProps && isRunReadingInput);
   const checksumProgress = progress?.stage === "checksum" ? progress : null;
   const checksumProps = toWorkflowChecksumProgressProps(checksumProgress);
   const inputProgressProps = showInputProgress ? progressProps || waitingProgressProps : null;

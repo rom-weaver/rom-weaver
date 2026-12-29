@@ -11,7 +11,7 @@ import { getBareDefaultCompressionMode, getDefaultCompressionArchive } from "./s
 import { getDefaultCreateOutputName } from "./workflow-adapters.ts";
 import { hasSourceQueueWarning } from "./workflow-form-utils.ts";
 
-/** Pure projections of the Create form's state: what may run, and the patch's format, name and archive. */
+/** Pure projections of the Create form's state: what may run, plus the patch's format, name and archive. */
 
 const getCreateReadiness = ({
   busy,
@@ -40,7 +40,7 @@ const getCreateReadiness = ({
   progressStage: string | undefined;
   stagingRole: "modified" | "original" | null;
 }) => {
-  // Only a failure to load a ROM blocks a run. After a failed run, the next one is the retry.
+  // A ROM that failed to load or has a warning blocks a run. After a failed run, the next one is the retry.
   const sourceFailed = messagePlacement !== "output" && !!message;
   const canQueueCreate = !!(original && modified);
   const createSourcesReady = canQueueCreate && originalState?.status === "ready" && modifiedState?.status === "ready";
@@ -56,7 +56,7 @@ const getCreateReadiness = ({
   };
 };
 
-/** The patch type to create, chosen from the candidates that were resolved for the current pair of ROMs. */
+/** The patch type to create, chosen from the candidates resolved for the current ROM pair. */
 const resolvePatchType = ({
   candidateKey,
   candidates,

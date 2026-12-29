@@ -126,7 +126,7 @@ const InfoPopover = ({ title, children }: { title?: string; children: ReactNode 
 
 type FormatEntry = { format: string; key: string };
 
-/** The format pills as reed lanes: a short list repeats to fill one lane, a longer one splits over two. */
+/** The format pills in rows. A short list repeats to fill one row; a longer one splits over two. */
 const getFormatRows = (formats: readonly string[]): FormatEntry[][] => {
   if (formats.length < 4) {
     const row: FormatEntry[] = [];

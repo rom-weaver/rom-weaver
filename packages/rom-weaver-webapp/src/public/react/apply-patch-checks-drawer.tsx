@@ -31,7 +31,7 @@ import { EditableCheckRow } from "./apply-patch-check-row.tsx";
 
 type VerificationRows = readonly { label: string; value: string }[];
 
-/** Short values on both sides (a CRC32 and a size at most) let the two groups sit in columns. */
+/** Short values on both sides (at most a CRC32 and a size) let the groups sit in columns. */
 const fitsTwoColumns = (inputRows: VerificationRows, outputRows: VerificationRows) =>
   inputRows.length > 0 &&
   outputRows.length > 0 &&
