@@ -421,11 +421,6 @@ impl CliApp {
         inputs: &PpfUndoInputs,
         compression_options: PatchApplyCompressionOptions,
     ) -> Result<PpfUndoOutputs> {
-        let input = inputs
-            .disc
-            .as_ref()
-            .map(|disc| &disc.target_file)
-            .unwrap_or(&inputs.resolved_rom);
         let compression_options = self.resolve_patch_apply_output_options(
             compression_options,
             &args.output,
@@ -434,7 +429,7 @@ impl CliApp {
         let compressed_input = inputs
             .disc
             .as_ref()
-            .map_or(input.as_path(), DiscContext::sheet_path);
+            .map_or(inputs.resolved_rom.as_path(), DiscContext::sheet_path);
         let compression_plan = self.plan_patch_apply_compression(
             &args.output,
             &inputs.resolved_rom,
@@ -529,10 +524,7 @@ impl CliApp {
         let (compression_input, overrides) = if let Some(disc) = build.disc {
             let replacement =
                 self.disc_target_track_override(disc, &draft.ready_output, build.temp_paths)?;
-            (
-                self.primary_disc_sheet(disc).to_path_buf(),
-                vec![replacement],
-            )
+            (disc.sheet_path().to_path_buf(), vec![replacement])
         } else {
             (draft.ready_output.clone(), Vec::new())
         };

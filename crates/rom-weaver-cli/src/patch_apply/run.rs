@@ -1612,7 +1612,7 @@ impl CliApp {
             paths.disc_track_overrides = self
                 .disc_track_overrides(disc, &chain.disc_track_replacements)
                 .map_err(|error| failed(report.format.clone(), "prepare", error))?;
-            paths.raw_ready_output = self.primary_disc_sheet(disc).to_path_buf();
+            paths.raw_ready_output = disc.sheet_path().to_path_buf();
             return Ok(());
         }
         let staged_sheet = self

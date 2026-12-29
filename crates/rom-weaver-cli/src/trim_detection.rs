@@ -49,7 +49,10 @@ fn ensure_repack_keeps_format(
 ) -> Result<()> {
     let holds_xiso = roms.iter().any(|(_, kind)| *kind == TrimInputKind::Xiso);
     if holds_xiso && CliApp::is_iso_block_image_format(format) {
-        return Err(in_place_repack_refusal(archive, format));
+        return Err(RomWeaverError::Validation(format!(
+            "--in-place is not supported for `{}`: a `{format}` repack would not keep the file's version, codec or split parts; omit --in-place to write a trimmed copy",
+            archive.display()
+        )));
     }
     Ok(())
 }

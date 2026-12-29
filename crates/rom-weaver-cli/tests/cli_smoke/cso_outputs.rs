@@ -90,7 +90,17 @@ fn patch_apply_refuses_a_cso_output_for_a_disc_sheet_or_raw_track_before_patchin
     )
     .expect("cue");
 
-    for input in [cue.path(), bin.path()] {
+    // A `.dcp` is refused before it is read, so its bytes do not matter.
+    let dcp = temp.child("hack.dcp");
+    fs::write(dcp.path(), b"not a zip").expect("dcp");
+    let gdi = temp.child("game.gdi");
+    fs::write(gdi.path(), "1\n3 45000 4 2352 game.bin 0\n").expect("gdi");
+
+    for (input, patch) in [
+        (cue.path(), patch.path()),
+        (bin.path(), patch.path()),
+        (gdi.path(), dcp.path()),
+    ] {
         for name in ["hack.cso", "hack.zso"] {
             let output = temp.child(name);
             refused(
@@ -100,7 +110,7 @@ fn patch_apply_refuses_a_cso_output_for_a_disc_sheet_or_raw_track_before_patchin
                     "--input",
                     text(input),
                     "--patch",
-                    text(patch.path()),
+                    text(patch),
                     "--output",
                     text(output.path()),
                 ],
@@ -140,7 +150,9 @@ fn trim_in_place_leaves_an_xbox_cso_alone() {
             args.push("--json");
             let stdout = String::from_utf8(command_stdout(&args, 1)).expect("utf8");
             assert!(
-                stdout.contains("the `cso` format cannot be recreated"),
+                stdout.contains(
+                    "a `cso` repack would not keep the file's version, codec or split parts"
+                ),
                 "{stdout}"
             );
         }
