@@ -1547,7 +1547,7 @@ fn print_native_dry_run_plan(command: &str, writes: Vec<String>, mode: OutputMod
 }
 
 /// How long the signal handler waits for its message to be written. A reader that stopped reading
-/// blocks every write, and the run may hold the output lock while it is blocked itself.
+/// blocks every write. The run may itself hold the output lock while blocked.
 #[cfg(not(target_arch = "wasm32"))]
 const SIGNAL_OUTPUT_WAIT: std::time::Duration = std::time::Duration::from_secs(1);
 
@@ -1659,8 +1659,8 @@ fn install_cancel_handler(mode: OutputMode) {
     }
 }
 
-/// The message of a forced exit. It names the folders with originals that a run was replacing and
-/// did not put back in time.
+/// The message of a forced exit. It names folders with originals a run was replacing and did not
+/// restore in time.
 #[cfg(not(target_arch = "wasm32"))]
 fn cancelled_message(kept_originals: &[std::path::PathBuf]) -> String {
     if kept_originals.is_empty() {

@@ -376,7 +376,7 @@ describe("leaving Apply while a load is queued", () => {
         roms.push(input.name);
         options.signal?.throwIfAborted();
         if (input.name !== "slow.zip") return load?.(input, options, ...rest);
-        // The engine takes a moment to stop, so the next files are still queued when the form goes away.
+        // The engine takes a moment to stop. The next files are still queued when the form goes away.
         return untilAborted(options.signal).catch(async (error) => {
           await stopped;
           throw error;

@@ -218,7 +218,7 @@ fn wait_or_kill(
     }
 }
 
-/// A second Ctrl-C ends a run whose reader stopped reading, also when stderr goes to that reader.
+/// A second Ctrl-C ends a run whose reader stopped reading. This holds when stderr goes there too.
 #[cfg(target_os = "linux")]
 #[test]
 fn a_second_ctrl_c_ends_a_run_whose_reader_stopped_reading() {

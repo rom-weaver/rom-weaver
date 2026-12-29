@@ -1382,9 +1382,8 @@ jobs:
       - name: Rust tests
         run: mise run test-rust
 
-      # Both checks run here because the profile and features match the nextest
-      # command in .config/mise.toml (`test-rust`), so cargo reuses its workspace
-      # build. In rust-lint they rebuilt the workspace, about 80 seconds.
+      # Both checks run here so cargo reuses the workspace build. Their profile and
+      # features match the nextest command in .config/mise.toml (`test-rust`).
       - name: Build the generated-file checks
         id: generated-checks
         if: ${{ !cancelled() }}

@@ -255,15 +255,15 @@ const openDatabase = (): Promise<IDBDatabase> => {
 };
 
 /**
- * RetroArch's own save folder. The file system behind it names its database after the folder and each key after the
- * file's whole path. A game started without an app save loads its file here, named after the game's SHA-1.
+ * RetroArch's own save folder: its database takes the folder's name, and each key the file's whole path.
+ * A game started without an app save loads its file here, named after the game's SHA-1.
  */
 const RETROARCH_SAVE_FOLDER = "/data/saves";
 
 const isBuiltinRecord = (databaseName: string, key: IDBValidKey, { gameId, gameName }: EmulatorSaveRecord): boolean => {
   if (databaseName === "EmulatorJS-states") return key === `${gameName}.state`;
   if (typeof key !== "string") return false;
-  // This folder holds every game's save, so only a file with this game's exact name may go.
+  // This folder holds every game's save. Only a file with this game's exact name may go.
   if (databaseName === RETROARCH_SAVE_FOLDER) return key.slice(key.lastIndexOf("/") + 1).startsWith(`${gameId}.`);
   return key.includes(gameName);
 };

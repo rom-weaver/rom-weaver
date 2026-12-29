@@ -13,7 +13,7 @@ export function registerRomWeaverShutdown(shutdown: Promise<void>): void {
   );
 }
 
-// Rejects when a runner failed to close a file, but only after every other runner has closed its own.
+// Rejects when a runner failed to close a file. It does so only after every other runner closed its own.
 export async function waitForRomWeaverShutdown(): Promise<void> {
   while (pendingShutdowns.size > 0) {
     const results = await Promise.allSettled(pendingShutdowns);

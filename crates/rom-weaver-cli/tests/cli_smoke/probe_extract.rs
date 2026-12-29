@@ -3191,8 +3191,8 @@ fn ingest_leaves_no_empty_folder_for_a_nested_archive_with_nothing_to_use() {
     assert!(!out.child("manual").path().exists());
 }
 
-/// Ctrl-C while a forced extract replaces files puts every original back, and a second one does
-/// not end the run with a file missing or its hidden folder left behind.
+/// Ctrl-C while a forced extract replaces files puts every original back. A second Ctrl-C leaves
+/// no file missing and no hidden folder behind.
 #[cfg(unix)]
 #[test]
 fn ctrl_c_while_replacing_files_keeps_every_original() {

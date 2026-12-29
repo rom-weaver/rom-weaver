@@ -175,7 +175,7 @@ describe("sampleBootFrames", () => {
   });
 
   describe("while the page is hidden", () => {
-    /** A page with a core that, as in a browser, draws no frames and takes no screenshot while it is hidden. */
+    /** A page whose core, like a browser's, draws no frames and takes no screenshot while hidden. */
     const openPage = ({ drawsFrames = true } = {}) => {
       vi.useFakeTimers();
       const page = Object.assign(new EventTarget(), { hidden: false });

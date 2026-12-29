@@ -86,11 +86,11 @@ describe("log store buffer", () => {
   });
 });
 
-/** The session log in localStorage, which a page that crashed is inspected by after the reload. */
+/** The session log in localStorage. After a reload, it shows what a crashed page did. */
 describe("log store persistence", () => {
   const QUOTA = 5 * 1024 * 1024;
 
-  /** A page that draws a frame every 16 ms, with a storage whose writes take `writeMs` and that is full at 5 MB. */
+  /** A page that draws a frame every 16 ms. Its storage takes `writeMs` per write and is full at 5 MB. */
   const openStore = async ({ otherChars = 0, writeMs = 0 } = {}) => {
     vi.resetModules();
     vi.useFakeTimers();

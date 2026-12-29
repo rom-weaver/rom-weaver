@@ -232,7 +232,7 @@ impl CliApp {
     }
 }
 
-/// The repair note for a run whose only change dropped a PC Engine copier header, which is no
+/// The repair note for a run whose only change dropped a PC Engine copier header. That is no
 /// checksum fix.
 pub(super) fn pce_header_removal_note(repaired_profiles: &[&str]) -> Option<String> {
     (repaired_profiles == ["pce-tg16"])

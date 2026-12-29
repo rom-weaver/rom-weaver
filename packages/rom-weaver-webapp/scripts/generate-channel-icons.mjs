@@ -123,7 +123,7 @@ const renderInputsDigest = (browserVersion, onlyChannel) => {
   }
   // The card titles, not the guides they come from: editing a guide's body MUST NOT re-render the cards.
   hash.update(JSON.stringify([ROUTE_SOCIAL_CARD_SIZE, readRouteSocialCards()]));
-  // A one-channel stamp lists only that channel's files, so it MUST NOT pass for a full render.
+  // A one-channel stamp lists only that channel's files. It MUST NOT pass for a full render.
   if (onlyChannel) hash.update(`channel ${onlyChannel}`);
   return hash.digest("hex");
 };

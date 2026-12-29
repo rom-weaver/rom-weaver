@@ -894,7 +894,7 @@ const EmulatorTestView = ({
     savePreviewRevision,
   });
 
-  // The frame is black until EmulatorJS has loaded, so the page says why when that fails or takes long.
+  // The frame is black until EmulatorJS has loaded. The page says why when that fails or takes long.
   const [playerLoad, setPlayerLoad] = useState<"failed" | "slow">();
   useEffect(() => {
     if (!(gameUrl && saveId)) return undefined;

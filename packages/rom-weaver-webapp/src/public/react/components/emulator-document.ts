@@ -591,13 +591,13 @@ const createReportCoreErrors = (gameId: string) => `
 const coreErrorsScript = (gameName: string, options: EmulatorDocumentOptions) => `
     <script>${createReportCoreErrors(options.saveId || gameName)}</script>`;
 
-/** A slow connection MUST NOT end a load, so past this the page only says that it takes long. */
+/** A slow connection MUST NOT end a load. Past this limit, the page only says that it takes long. */
 const PLAYER_LOAD_SLOW_SECONDS = 120;
 
 /**
- * Until `loader.js` has put a player on `window.EJS_emulator` the frame is black, and EmulatorJS reports a file it
- * could not load only on the console. This tells the page about that, and about a load in which no file has arrived
- * for a long time. The player shows its own errors from then on. The script MUST run before `loader.js`.
+ * Until `loader.js` has put a player on `window.EJS_emulator`, the frame is black. EmulatorJS reports a file it
+ * could not load only on the console. This tells the page about that. It also reports a load in which no file has
+ * arrived for a long time. The player shows its own errors from then on. The script MUST run before `loader.js`.
  */
 const createReportPlayerLoad = (gameId: string) => `
       (() => {
@@ -614,7 +614,7 @@ const createReportPlayerLoad = (gameId: string) => `
           if (/^EmulatorJS failed to load/.test(arguments[0])) fail();
           return logError.apply(this, arguments);
         };
-        // A script that did not arrive is the event's target; one that could not run is its file name.
+        // A script that did not arrive is the event's target. One that could not run is its file name.
         window.addEventListener('error', (event) => {
           if (/\\/loader\\.js$/.test((event.target && event.target.src) || event.filename || '')) fail();
         }, true);

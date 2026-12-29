@@ -6111,7 +6111,7 @@ fn patch_apply_repair_checksum_writes_no_snes_checksum_into_another_system() {
             rom_with_snes_titles(0x2_0000, &[(0x8000, b"\x01CD001\x01")]),
         ),
     ];
-    // The same ROMs with an extension that names no system, so only the header can stop the write.
+    // The same ROMs with an extension that names no system. Only the header can stop the write.
     let headers_only = roms
         .iter()
         .filter(|(name, _)| {

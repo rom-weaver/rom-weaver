@@ -8,11 +8,11 @@
 
 use super::*;
 
-/// Bytes read to tell which system a ROM is: enough for every header signature and for the
-/// ISO 9660 descriptor at sector 16.
+/// Bytes read to identify a ROM's system. They cover every header signature and the ISO 9660
+/// descriptor at sector 16.
 const SYSTEM_PROBE_BYTES: usize = 0x1_0000;
 
-/// Extensions that name a ROM or disc image of a system other than SNES and MSX.
+/// Extensions of ROM and disc image formats for systems other than SNES and MSX.
 const OTHER_SYSTEM_EXTENSIONS: &[&str] = &[
     "32x", "3ds", "3dsx", "a26", "a52", "a78", "agb", "app", "cci", "ccd", "chd", "cia", "ciso",
     "col", "cso", "cue", "cv", "cxi", "dol", "dsi", "ecm", "fds", "gb", "gba", "gbc", "gcm", "gcz",
@@ -25,7 +25,7 @@ const OTHER_SYSTEM_EXTENSIONS: &[&str] = &[
 pub(super) const SNES_EXTENSIONS: &[&str] = &["bs", "fig", "gd3", "gd7", "sfc", "smc", "swc"];
 
 /// Header signatures that positively name another system. GBA is checked by its whole boot
-/// logo instead, and MSX's two bytes are too weak to count.
+/// logo instead. MSX's two bytes are too weak to count.
 const OTHER_SYSTEM_SIGNATURES: &[KnownRomHeader] = &[
     KnownRomHeader::A78,
     KnownRomHeader::Lnx,
@@ -39,9 +39,9 @@ const OTHER_SYSTEM_SIGNATURES: &[KnownRomHeader] = &[
     KnownRomHeader::NeoGeoPocket,
 ];
 
-/// Which of the weakly detected platforms' repairs may write into a ROM. SNES matches on
-/// printable title text and MSX on a leading `AB`, both of which other systems' ROMs carry.
-/// Mega Drive matches on header text that Sega CD disc images carry too.
+/// Which weakly detected platforms' repairs may write into a ROM. Other systems' ROMs also carry
+/// what SNES (printable title text) and MSX (a leading `AB`) match on. Sega CD disc images carry
+/// the header text that Mega Drive matches on.
 struct WeakRepairGate {
     snes: bool,
     msx: bool,

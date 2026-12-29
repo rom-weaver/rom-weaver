@@ -1930,7 +1930,7 @@ struct PatchApplyFinalizeResult {
 struct HeaderRepairOutcome {
     repaired_profiles: Vec<&'static str>,
     matched_without_changes: Vec<&'static str>,
-    /// Set when the ROM is an N64 one whose boot chip the checksum repair cannot compute.
+    /// Set for an N64 ROM whose boot chip the checksum repair cannot compute.
     unsupported_n64_cic: Option<N64Cic>,
 }
 

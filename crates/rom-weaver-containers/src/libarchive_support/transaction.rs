@@ -285,7 +285,7 @@ fn install_staged_no_overwrite(staged_path: &Path, destination_path: &Path) -> s
     move_extract_file_create_new(staged_path, destination_path)
 }
 
-/// The original keeps its name until its replacement is renamed over it, so even a killed run
+/// The original keeps its name until its replacement is renamed over it. Even a killed run
 /// leaves a file there. A filesystem without hard links moves it away instead.
 #[cfg(unix)]
 fn backup_extract_output(source: &Path, backup: &Path) -> std::io::Result<()> {
@@ -380,9 +380,9 @@ impl<'a> LibarchiveExtractTransaction<'a> {
         })
     }
 
-    /// Creates the private staging directory with its `new` and `old` directories, and tracks
-    /// them for a forced second Ctrl-C, which skips `Drop`. Only `new` may go with its content.
-    /// `old` holds the user's originals, so it and the staging directory go only when empty.
+    /// Creates the private staging directory with its `new` and `old` directories, tracked for a
+    /// forced second Ctrl-C, which skips `Drop`. Only `new` may go with its content. `old` holds
+    /// the user's originals, so it and the staging directory go only when empty.
     fn create_staging_dirs(
         root_path: &Path,
         format_name: &str,
@@ -632,8 +632,8 @@ impl<'a> LibarchiveExtractTransaction<'a> {
     }
 
     /// Installs every decoded file, or puts back what was there. A forced second Ctrl-C waits for
-    /// this while it keeps reporting progress, so it does not end the process with some originals
-    /// moved away.
+    /// this while it keeps reporting progress. That stops the process from ending with some
+    /// originals moved away.
     pub(super) fn commit(&mut self, tasks: &[LibarchiveExtractTask]) -> Result<()> {
         let cancel = process_cancellation_token();
         with_output_creation(&cancel, || {

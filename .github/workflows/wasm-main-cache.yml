@@ -1,10 +1,9 @@
 name: Main WASM cache
 
 # A pull request can restore a finished WASM module only from main's caches.
-# main's CI runs one push at a time, so the module for new sources could reach
-# the cache more than 40 minutes after the merge, and every pull request opened
-# in between rebuilt the same module. This builds and saves it right after the
-# merge. main's CI then restores it too, unless it is already building it.
+# main's CI runs one push at a time, so it can cache a new module late. Every
+# pull request opened in between would rebuild it. This builds and saves it right
+# after the merge. main's CI then restores it, unless it is already building it.
 on:
   push:
     branches: [main]
@@ -36,8 +35,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # The compiler cache keys contain the job id, so this MUST stay `wasm` to
-  # share them with the `wasm` job in ci.yml.
+  # The compiler cache keys contain the job id. This MUST stay `wasm` to share
+  # them with the `wasm` job in ci.yml.
   wasm:
     name: Build and save WASM module
     runs-on: ubuntu-24.04

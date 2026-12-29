@@ -176,8 +176,8 @@ export const planProcesses = (files, storageFree = storageFreeFiles, recorded = 
     .map(({ group }) => group);
 };
 
-// WebKit runs one file at a time on its own profile, and coverage writes one
-// report directory per file, so neither shares a process.
+// WebKit runs one file at a time on its own profile. Coverage writes one report
+// directory per file. Neither shares a process.
 export const canShareProcess = (environment = process.env) =>
   (environment.ROM_WEAVER_BROWSER || "chromium").trim().toLowerCase() === "chromium" &&
   environment.ROM_WEAVER_COVERAGE !== "1";
@@ -357,7 +357,7 @@ export const main = async () => {
   const warmup = await runVitest([warmupFile], vitestArgs);
   recordResult([warmupFile], warmup);
   // The first process also compiled the locale catalogs. Compiling them again in
-  // every process costs a Node start each and rewrites files the others read.
+  // every process costs a Node start each. It also rewrites files the others read.
   const env = warmup.code === 0 ? { ROM_WEAVER_LINGUI_CATALOGS_COMPILED: "1" } : {};
   const runFile = (file, args) => runVitest([file], args, { env });
   const runProcess = async (runFiles) => {
