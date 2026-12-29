@@ -33,6 +33,27 @@ enum TrimMemberScope {
     Every,
 }
 
+fn in_place_repack_refusal(archive: &Path, format: &str) -> RomWeaverError {
+    RomWeaverError::Validation(format!(
+        "--in-place is not supported for `{}`: the `{format}` format cannot be recreated; omit --in-place to write the trimmed ROM beside the archive",
+        archive.display()
+    ))
+}
+
+/// A CSO repack writes one version 1 deflate file. An Xbox CSO may be LZ4, version 2, or a split
+/// set whose later parts would be left stale.
+fn ensure_repack_keeps_format(
+    archive: &Path,
+    format: &str,
+    roms: &[(PathBuf, TrimInputKind)],
+) -> Result<()> {
+    let holds_xiso = roms.iter().any(|(_, kind)| *kind == TrimInputKind::Xiso);
+    if holds_xiso && CliApp::is_iso_block_image_format(format) {
+        return Err(in_place_repack_refusal(archive, format));
+    }
+    Ok(())
+}
+
 /// Archives a nested read can stream front to back; 7z needs seeking, so it is extracted. Each
 /// MUST pass the default ROM filter (`CONTAINER_FILTER_FILE_EXTENSIONS`), since one that cannot be
 /// streamed is extracted with it.
@@ -795,12 +816,9 @@ impl CliApp {
             return Ok(Vec::new());
         }
         options.selection.borrow_mut().opened_archive = true;
+        let format = handler.descriptor().name;
         if !handler.capabilities().create {
-            return Err(RomWeaverError::Validation(format!(
-                "--in-place is not supported for `{}`: the `{}` format cannot be recreated; omit --in-place to write the trimmed ROM beside the archive",
-                archive.display(),
-                handler.descriptor().name
-            )));
+            return Err(in_place_repack_refusal(archive, format));
         }
         // The repack keeps every member, so the plan only decides whether to extract at all. Discs
         // are counted here only when nothing is extracted; otherwise the loop below counts them.
@@ -876,6 +894,8 @@ impl CliApp {
                 skips.skip_gamecube_wii();
             }
         }
+
+        ensure_repack_keeps_format(archive, format, &roms)?;
 
         if roms.len() > 1 {
             return Err(RomWeaverError::Validation(format!(

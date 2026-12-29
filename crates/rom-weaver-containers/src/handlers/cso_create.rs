@@ -1,5 +1,6 @@
-//! Writes CSO v1 and ZSO images. The layout follows maxcso: the same header fields, block sizes,
-//! index alignment, and raw-block rule, so only the compressed bytes of a block can differ.
+//! Writes CSO v1 and ZSO images. The CSO layout follows maxcso: the same header fields, block
+//! sizes, index alignment, and raw-block rule, so only the compressed bytes of a block can differ.
+//! ZSO keeps 2048-byte blocks at every size.
 
 use super::cso::{CSO_INDEX_FLAG, CsoContainerHandler, CsoKind};
 use super::*;
@@ -32,6 +33,13 @@ pub(crate) struct CsoCreatePlan {
     codec: &'static str,
     level: i32,
     pub(crate) geometry: CsoGeometry,
+}
+
+impl CsoCreatePlan {
+    /// The number of `TASK_BYTES` reads that the image is compressed in.
+    fn task_count(&self) -> usize {
+        self.image_bytes.div_ceil(TASK_BYTES as u64) as usize
+    }
 }
 
 /// Block and index layout of one image.
@@ -308,7 +316,7 @@ impl CsoContainerHandler {
     ) -> Result<OperationReport> {
         let name = self.descriptor.name;
         let plan = self.plan_create(request)?;
-        let task_count = plan.image_bytes.div_ceil(TASK_BYTES as u64) as usize;
+        let task_count = plan.task_count();
         let execution = context.plan_threads(ThreadCapability::parallel(Some(task_count)));
         debug!(
             format = name,
@@ -322,7 +330,7 @@ impl CsoContainerHandler {
             "cso create start"
         );
         let raw_blocks = self
-            .write_blocks(&plan, task_count, &request.output, context, &execution)
+            .write_blocks(&plan, &request.output, context, &execution)
             .inspect_err(|_| {
                 let _ = fs::remove_file(&request.output);
             })?;
@@ -362,11 +370,11 @@ impl CsoContainerHandler {
     fn write_blocks(
         &self,
         plan: &CsoCreatePlan,
-        task_count: usize,
         output: &Path,
         context: &OperationContext,
         execution: &ThreadExecution,
     ) -> Result<usize> {
+        let task_count = plan.task_count();
         let label = format!("creating `{}`", self.descriptor.name);
         let progress_bucket = AtomicU8::new(0);
         let workers = execution.effective_threads;

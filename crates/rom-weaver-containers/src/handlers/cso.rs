@@ -1047,7 +1047,7 @@ mod reader_regressions {
     fn zso_rejects_bad_headers_and_damaged_blocks() {
         let data = v1_payload(2048 * 2);
         let good = zso_image(&data, 2048, 0);
-        for (offset, value) in [(20, 2), (4, 0), (0, b'X')] {
+        for (offset, value) in [(20, 2), (4, 0), (0, 0x58)] {
             let mut bytes = good.clone();
             bytes[offset] = value;
             assert!(
@@ -1429,26 +1429,29 @@ mod reader_regressions {
             .collect()
     }
 
+    fn assert_maxcso_v2_reads(len: usize, alignment: u8, only_lz4: bool) {
+        let data = maxcso_payload(len);
+        let bytes = maxcso_image(&data, 4096, alignment, only_lz4);
+        let mut reader = CsoReader::new(std::io::Cursor::new(bytes)).expect("maxcso v2 image");
+        let mut output = vec![0; len];
+        reader.read_offset(0, &mut output).expect("full v2 read");
+        assert_eq!(
+            output, data,
+            "lz4 {only_lz4} alignment {alignment} len {len}"
+        );
+        if len > 4000 {
+            let mut window = [0; 3000];
+            reader.read_offset(1000, &mut window).expect("window");
+            assert_eq!(window, data[1000..4000]);
+        }
+    }
+
     #[test]
     fn cso_maxcso_v2_reads_deflate_lz4_and_raw_blocks() {
         for only_lz4 in [false, true] {
             for alignment in [0_u8, 2, 5] {
                 for len in [4096 * 5, 4096 * 5 + 2048, 2048] {
-                    let data = maxcso_payload(len);
-                    let bytes = maxcso_image(&data, 4096, alignment, only_lz4);
-                    let mut reader =
-                        CsoReader::new(std::io::Cursor::new(bytes)).expect("maxcso v2 image");
-                    let mut output = vec![0; len];
-                    reader.read_offset(0, &mut output).expect("full v2 read");
-                    assert_eq!(
-                        output, data,
-                        "lz4 {only_lz4} alignment {alignment} len {len}"
-                    );
-                    if len > 4000 {
-                        let mut window = [0; 3000];
-                        reader.read_offset(1000, &mut window).expect("window");
-                        assert_eq!(window, data[1000..4000]);
-                    }
+                    assert_maxcso_v2_reads(len, alignment, only_lz4);
                 }
             }
         }

@@ -5,6 +5,7 @@ import {
 import { DISC_ID_ALGORITHM } from "../../../lib/disc-id.ts";
 import type { WorkflowProgress } from "../../../platform/browser/browser-api.ts";
 import { isRomFileName } from "../file-classification.ts";
+import { readEmulatorGameCode } from "./emulator-game-key.ts";
 import { resolveEmulatorSaveId } from "./emulator-save-id.ts";
 import {
   coreReadsChd,
@@ -256,12 +257,16 @@ const playableExtract = async (
 ) => {
   const { chosen, outputs, core, platform, chdPlatform, romFileName, sourceName, saveName } = extract;
   const disc = await multiTrackDisc(core, chosen, outputs, api.getIngestOutputBlob);
-  if (disc) {
+  const [dataTrack] = disc?.tracks ?? [];
+  if (core && disc && dataTrack) {
+    // Read before packing, because a ZIP names no game. The file view reads only the sectors it needs.
+    const gameCode = await readEmulatorGameCode(await api.getIngestOutputFile(dataTrack), core);
     const bundle = await api.prepareEmulatorDisc(disc.cue, disc.tracks, saveName, options);
     return {
       kept: undefined,
       rom: {
         ...bundle,
+        ...(gameCode ? { gameCode } : {}),
         // A stored disc bundle MUST report its unpacked size, or the player keeps the file it was made from.
         expandedSizeBytes: [disc.cue, ...disc.tracks].reduce((total, { size }) => total + size, 0),
         fileName: `${sourceName.trim().replace(/\.[^./]+$/, "")}.zip`,

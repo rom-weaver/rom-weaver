@@ -299,7 +299,7 @@ fn aligned_and_large_block_images_round_trip() {
             let context = context(&dir, 1);
             let execution = context.plan_threads(ThreadCapability::single_threaded());
             let raw_blocks = handler(kind)
-                .write_blocks(&plan, 1, &output, &context, &execution)
+                .write_blocks(&plan, &output, &context, &execution)
                 .expect("write");
 
             let case = format!("{kind:?} block={block_bytes} alignment={alignment}");

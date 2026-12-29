@@ -44,7 +44,8 @@ const useEmulatorSaveOffer = (game: SaveOfferGame | null, saveId: string | undef
   useEffect(() => {
     setOffer(undefined);
     // Every PS2 game already shares one memory card.
-    if (!(blob && core && id && saveId) || core === PS2_CORE) return undefined;
+    if (core === PS2_CORE) return undefined;
+    if (!(blob && core && id && saveId)) return undefined;
     let current = true;
     const findOffer = async () => {
       const gameKey = await readEmulatorGameKey({ blob, core, gameCode });

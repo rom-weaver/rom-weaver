@@ -10,6 +10,9 @@ mod probe_extract;
 #[path = "cli_smoke/checksum.rs"]
 mod checksum;
 
+#[path = "cli_smoke/cso_outputs.rs"]
+mod cso_outputs;
+
 #[path = "cli_smoke/checksum_output.rs"]
 mod checksum_output;
 

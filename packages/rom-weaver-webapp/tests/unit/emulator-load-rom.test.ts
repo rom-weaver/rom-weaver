@@ -401,6 +401,41 @@ describe("CHD disc images", () => {
     expect(workflowMocks.outputDispose).toHaveBeenCalledTimes(bins.length + 1);
   });
 
+  it("reads the game code of a two-track disc from its data track before packing it", async () => {
+    const data = new Uint8Array(2352);
+    data.set([0, ...Array<number>(10).fill(0xff), 0, 0, 2, 0, 1]);
+    data.set(new TextEncoder().encode("SEGA SEGASATURN SEGA ENTERPRISESMK-81009  V1.000"), 16);
+    const disc = (fileName: string, size: number) => ({
+      checksums: { sha1: "1".repeat(40), [DISC_ID_ALGORITHM]: "d".repeat(40) },
+      dispose: workflowMocks.outputDispose,
+      fileName,
+      path: `/work/${fileName}`,
+      romType: { platform: "Sega Saturn" },
+      size,
+    });
+    const tracks = [disc("Game (Track 1).bin", 2352), disc("Game (Track 2).bin", 2352)];
+    const cue = disc("Game.cue", 100);
+    workflowMocks.ingestRom.mockResolvedValueOnce({
+      outputs: [...tracks, cue],
+      result: { assets: [{ copiedInPlace: false }] },
+    });
+    const cueSheet = tracks
+      .map(
+        ({ fileName }, index) => `FILE "${fileName}" BINARY\n  TRACK 0${index + 1} ${index ? "AUDIO" : "MODE1/2352"}\n`,
+      )
+      .join("");
+    workflowMocks.getIngestOutputBlob
+      .mockResolvedValueOnce(new Blob([cueSheet]))
+      .mockResolvedValueOnce(new Blob([cueSheet]));
+    workflowMocks.getIngestOutputFile.mockResolvedValueOnce(new File([data], "Game (Track 1).bin"));
+    workflowMocks.prepareEmulatorDisc.mockResolvedValueOnce({ blob: new Blob(["zip"]) });
+
+    const loaded = await loadEmulatorRom(new Blob(["chd"]), "game.chd");
+
+    expect(loaded.gameCode).toBe("MK-81009");
+    expect(workflowMocks.getIngestOutputFile).toHaveBeenCalledWith(tracks[0]);
+  });
+
   it("plays a zipped PlayStation disc with audio tracks as a ZIP of its cue sheet and tracks", async () => {
     const discId = "d".repeat(40);
     const disc = (fileName: string, size: number, sha1: string) => ({

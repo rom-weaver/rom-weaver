@@ -913,15 +913,11 @@ const findSavesOfOtherVersions = async (game: {
   if (!(await listEmulatorSaveSha1s()).some((id) => id !== gameId)) return [];
   const own = await readEmulatorSave(gameId);
   if (own?.sram && !isEmptySram(own.sram)) return [];
+  const isVersionOfGame = (record: { gameId: string; gameKey?: string }) =>
+    record.gameId === sourceId || (gameKey !== undefined && record.gameKey === gameKey);
   return (await listEmulatorSaves())
-    .filter(
-      (record) =>
-        record.gameId !== gameId &&
-        /^[a-f0-9]{40}$/.test(record.gameId) &&
-        (record.gameId === sourceId || (gameKey !== undefined && record.gameKey === gameKey)) &&
-        record.sram &&
-        !isEmptySram(record.sram),
-    )
+    .filter((record) => record.gameId !== gameId && /^[a-f0-9]{40}$/.test(record.gameId) && isVersionOfGame(record))
+    .filter((record) => record.sram && !isEmptySram(record.sram))
     .map((record) => ({ gameId: record.gameId, label: record.label, updatedAt: record.updatedAt }));
 };
 

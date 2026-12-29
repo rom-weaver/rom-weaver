@@ -1285,7 +1285,8 @@ const EmulatorTestView = ({
 
   const scrolledGameRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!(active && canPlay && currentGame && isCoarsePointer())) return undefined;
+    if (!(active && canPlay && currentGame)) return undefined;
+    if (!isCoarsePointer()) return undefined;
     if (scrolledGameRef.current === currentGame.id) return undefined;
     scrolledGameRef.current = currentGame.id;
     const frame = requestAnimationFrame(() => {

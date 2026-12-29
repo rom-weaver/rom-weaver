@@ -38,6 +38,11 @@ pub(super) struct DiscContext {
 }
 
 impl DiscContext {
+    /// The sheet the run was given, which stands for the disc when it is compressed.
+    pub(super) fn sheet_path(&self) -> &Path {
+        &self.sheet_paths[0]
+    }
+
     /// Output name of the target track when staged sheets must declare it raw MODE1/2352.
     fn raw_target_output_name(&self) -> Option<&str> {
         self.rebuilds_target_raw

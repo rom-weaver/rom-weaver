@@ -431,11 +431,15 @@ impl CliApp {
             &args.output,
             &inputs.resolved_rom,
         )?;
+        let compressed_input = inputs
+            .disc
+            .as_ref()
+            .map_or(input.as_path(), DiscContext::sheet_path);
         let compression_plan = self.plan_patch_apply_compression(
             &args.output,
             &inputs.resolved_rom,
             &compression_options,
-            inputs.disc.is_none().then_some(input),
+            Some(compressed_input),
         )?;
         let output = compression_plan
             .as_ref()
