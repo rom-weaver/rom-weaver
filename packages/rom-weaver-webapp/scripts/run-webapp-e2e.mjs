@@ -298,15 +298,15 @@ const runHydrationAudit = async (createContext, baseUrl) => {
       if (!audit.identityResolved) return;
       const threads = document.querySelector(".panel-threads-btn");
       const runtime = document.querySelector(".sub-status");
-      if (!(threads && runtime)) return;
-      if (!audit.threads) {
+      if (!runtime) return;
+      if (!audit.runtime) {
         audit.threads = threads;
         audit.runtime = runtime;
         audit.initialTheme = document.documentElement.dataset.theme || "";
       }
-      const threadText = threads.textContent || "";
+      const threadText = threads?.textContent || "";
       const runtimeText = runtime.textContent || "";
-      if (audit.threadTexts.at(-1) !== threadText) audit.threadTexts.push(threadText);
+      if (threads && audit.threadTexts.at(-1) !== threadText) audit.threadTexts.push(threadText);
       if (audit.runtimeTexts.at(-1) !== runtimeText) audit.runtimeTexts.push(runtimeText);
     };
     let resolveShellIdentity;
@@ -337,6 +337,15 @@ const runHydrationAudit = async (createContext, baseUrl) => {
       { finalView: "creator", initialView: "creator", path: "create/" },
       { finalView: "trim", initialView: "trim", path: "trim/" },
       { finalView: "weave", initialView: "weave", path: "weave-rom-patches?guide=weave" },
+      { finalView: "home", initialView: "home", path: "es/", expectThreads: false },
+      { finalView: "home", initialView: "home", path: "de/", expectThreads: false },
+      { finalView: "home", initialView: "home", path: "pt-br/", expectThreads: false },
+      {
+        finalView: "patcher",
+        initialView: "patcher",
+        path: "es/apply-rom-patches/",
+        threadTextPattern: /3\s*hilos/i,
+      },
     ]) {
       const page = await context.newPage();
       const failures = [];
@@ -473,8 +482,12 @@ const runHydrationAudit = async (createContext, baseUrl) => {
         if (!result.runtimeRetained) problems.push("runtime node was replaced");
         // The chip's label is localized, so this audit owns the count and the
         // word, never their capitalization.
-        if (result.threadTexts.length !== 1 || !/3\s*threads/i.test(result.threadTexts[0] ?? ""))
+        const expectThreads = testCase.expectThreads !== false;
+        const threadPattern = testCase.threadTextPattern ?? /3\s*threads/i;
+        if (expectThreads && (result.threadTexts.length !== 1 || !threadPattern.test(result.threadTexts[0] ?? "")))
           problems.push(`thread text changed: ${JSON.stringify(result.threadTexts)}`);
+        if (!expectThreads && result.threadTexts.length !== 0)
+          problems.push(`unexpected thread text: ${JSON.stringify(result.threadTexts)}`);
         if (result.runtimeTexts.length !== 1)
           problems.push(`runtime text changed: ${JSON.stringify(result.runtimeTexts)}`);
         if (result.initialTheme !== "light" || result.finalTheme !== "light")

@@ -1,4 +1,9 @@
-import { WORKFLOW_ENTRY_ROUTES, readWorkflowEntryFromPathname } from "./workflow-seo.mjs";
+import {
+  localizedWorkflowSlug,
+  readWorkflowEntryFromPathname,
+  readWorkflowLocaleFromPathname,
+  WORKFLOW_ENTRY_ROUTES,
+} from "./workflow-seo.mjs";
 import { applyAccent } from "./accent.ts";
 import {
   copySettings,
@@ -72,6 +77,13 @@ const normalizeWorkflowViewForSettings = (view: WebappView, settings: SettingsSt
 
 type RouteHistoryMode = "none" | "push" | "replace";
 
+const readRouteLocale = (pathname: string): string => readWorkflowLocaleFromPathname(pathname, APP_BASE_PATH) ?? "en";
+
+const viewRouteSlug = (view: WebappView, locale: string): string =>
+  view === "docs" || view === "whats-new"
+    ? VIEW_TO_ROUTE_SLUG[view]
+    : localizedWorkflowSlug(VIEW_TO_ROUTE_SLUG[view], locale);
+
 const writeWorkflowViewToPath = (view: WebappView, historyMode: RouteHistoryMode, leaveEntryPage = false): void => {
   if (typeof window === "undefined") return;
   if (historyMode === "none") return;
@@ -79,7 +91,8 @@ const writeWorkflowViewToPath = (view: WebappView, historyMode: RouteHistoryMode
   const entry = readWorkflowEntryFromPathname(window.location.pathname, APP_BASE_PATH);
   const onEntryPageOfView = entry !== null && WORKFLOW_ENTRY_ROUTES[entry].view === view;
   if (onEntryPageOfView && !leaveEntryPage) return;
-  const nextUrl = new URL(VIEW_TO_ROUTE_SLUG[view], readAppBaseUrl());
+  const locale = readRouteLocale(window.location.pathname);
+  const nextUrl = new URL(viewRouteSlug(view, locale), readAppBaseUrl());
   nextUrl.search = window.location.search;
   const currentUrl = new URL(window.location.href);
   // Console deep links MUST survive canonicalizing aliases of the same workflow.
@@ -88,6 +101,25 @@ const writeWorkflowViewToPath = (view: WebappView, historyMode: RouteHistoryMode
   }
   if (nextUrl.href === currentUrl.href) return;
   window.history[historyMode === "push" ? "pushState" : "replaceState"](window.history.state, "", nextUrl);
+};
+
+/** Keeps a localized workflow URL in step with the UI language chosen in Settings. */
+const writeLanguageRouteToPath = (
+  view: WebappView,
+  language: string,
+  entry: keyof typeof WORKFLOW_ENTRY_ROUTES | null,
+): void => {
+  if (typeof window === "undefined" || view === "docs" || view === "whats-new") return;
+  const slug =
+    entry !== null && WORKFLOW_ENTRY_ROUTES[entry].view === view
+      ? WORKFLOW_ENTRY_ROUTES[entry].slug
+      : VIEW_TO_ROUTE_SLUG[view];
+  const nextUrl = new URL(localizedWorkflowSlug(slug, language), readAppBaseUrl());
+  nextUrl.search = window.location.search;
+  const currentUrl = new URL(window.location.href);
+  if (currentUrl.hash.startsWith("#console-")) nextUrl.hash = currentUrl.hash;
+  if (nextUrl.href === currentUrl.href) return;
+  window.history.replaceState(window.history.state, "", nextUrl);
 };
 
 type WebappState = {
@@ -181,7 +213,12 @@ const mergeDraftSettings = (
 };
 
 const createWebappRootController = (options: ControllerOptions) => {
-  const settings = loadSettings(options.storage);
+  const routeLocale =
+    typeof window === "undefined" ? null : readWorkflowLocaleFromPathname(window.location.pathname, APP_BASE_PATH);
+  const loadedSettings = loadSettings(options.storage);
+  // A localized route renders in its own language; keep the saved preference untouched
+  // until the visitor commits a language change in Settings.
+  const settings = routeLocale ? { ...copySettings(loadedSettings), language: routeLocale } : loadedSettings;
   // Before the React tree renders, so the accent tokens resolve on first paint.
   applyAccent(settings.accent);
   // A direct route MUST keep its requested view through the first render. The
@@ -232,6 +269,29 @@ const createWebappRootController = (options: ControllerOptions) => {
     return validation.messages.length ? validation : emptyValidation();
   };
 
+  const syncLanguageRoute = (view: WebappView, language: string) => {
+    if (typeof window === "undefined") return;
+    writeLanguageRouteToPath(view, language, readWorkflowEntryFromPathname(window.location.pathname, APP_BASE_PATH));
+  };
+
+  const committedState = (
+    nextSettings: SettingsState,
+    nextCurrentView: WebappView,
+    currentView: WebappView,
+    optionsForApply?: {
+      draftSettings?: SettingsDraftState;
+      syncDraftSettings?: boolean;
+      validation?: ValidationState;
+    },
+  ): Partial<WebappState> => {
+    const nextState: Partial<WebappState> = { settings: copySettings(nextSettings) };
+    if (nextCurrentView !== currentView) nextState.currentView = nextCurrentView;
+    if (optionsForApply?.draftSettings) nextState.draftSettings = optionsForApply.draftSettings;
+    if (optionsForApply?.syncDraftSettings) nextState.draftSettings = copySettings(nextSettings);
+    if (optionsForApply?.validation) nextState.validation = optionsForApply.validation;
+    return nextState;
+  };
+
   const applyCommittedSettings = (
     nextSettings: SettingsState,
     optionsForApply?: {
@@ -248,19 +308,11 @@ const createWebappRootController = (options: ControllerOptions) => {
     const nextCurrentView = alphaToolsDisabled
       ? normalizeWorkflowViewForSettings(currentView, nextSettings)
       : currentView;
-    const nextState: Partial<WebappState> = {
-      settings: copySettings(nextSettings),
-    };
-    if (nextCurrentView !== currentView) nextState.currentView = nextCurrentView;
-    if (optionsForApply?.draftSettings) nextState.draftSettings = optionsForApply.draftSettings;
-    if (optionsForApply?.syncDraftSettings) nextState.draftSettings = copySettings(nextSettings);
-    if (optionsForApply?.validation) nextState.validation = optionsForApply.validation;
     // Set before the state change: its render reads the attribute to tell whether PS2 games can play.
     document.documentElement.dataset.alphaToolsEnabled = nextSettings.alphaToolsEnabled ? "true" : "false";
-    setState(nextState);
-    if (nextCurrentView !== currentView) {
-      writeWorkflowViewToPath(nextCurrentView, "replace");
-    }
+    if (previousSettings.language !== nextSettings.language) syncLanguageRoute(nextCurrentView, nextSettings.language);
+    setState(committedState(nextSettings, nextCurrentView, currentView, optionsForApply));
+    if (nextCurrentView !== currentView) writeWorkflowViewToPath(nextCurrentView, "replace");
     emitCommittedSettings();
     applyAccent(nextSettings.accent);
     options.onLocalizationChange(nextSettings.language);

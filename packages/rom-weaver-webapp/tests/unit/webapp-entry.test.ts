@@ -325,6 +325,34 @@ describe("boot", () => {
     }
   });
 
+  it("hydrates a localized route in the shell language from the document", async () => {
+    const root = document.documentElement;
+    const servedLang = root.lang;
+    root.lang = "pt-BR";
+    root.dataset.shellLanguage = "pt-br";
+    try {
+      await loadWebapp({ prerendered: true, url: "/pt-br/apply-rom-patches" });
+      await vi.waitFor(() => expect(mocks.renders.length).toBeGreaterThan(0));
+
+      expect(mocks.renders[0]?.state.currentView).toBe("patcher");
+      expect(mocks.renders[0]?.state.settings.language).toBe("pt-br");
+      expect(latest().state.settings.language).toBe("pt-br");
+    } finally {
+      root.lang = servedLang;
+      delete root.dataset.shellLanguage;
+    }
+  });
+
+  it("updates a localized workflow URL when the UI language changes", async () => {
+    await loadWebapp({ prerendered: true, url: "/es/apply-rom-patches" });
+
+    latest().actions.onLanguageChange("de");
+    await flush();
+
+    expect(window.location.pathname).toBe("/de/apply-rom-patches");
+    expect(latest().state.settings.language).toBe("de");
+  });
+
   it("flushes a render that was queued while hydration was still open", async () => {
     mocks.renderDuringHydration = true;
 

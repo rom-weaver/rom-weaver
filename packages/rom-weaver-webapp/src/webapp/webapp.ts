@@ -31,7 +31,11 @@ import {
   type RequestedOutput,
   removeCreatorModeFromSearch,
 } from "./app-routes.ts";
-import { readWorkflowEntryFromPathname } from "./workflow-seo.mjs";
+import {
+  localizedWorkflowSlug,
+  readWorkflowEntryFromPathname,
+  readWorkflowLocaleFromPathname,
+} from "./workflow-seo.mjs";
 import { readDocsSlugFromPathname } from "./docs-routing.mjs";
 import { recordFirstVisit } from "./last-seen-version.ts";
 import { installLogStore } from "./log-store.ts";
@@ -258,28 +262,45 @@ let isNotFoundPage = document.documentElement.dataset.page === "not-found" || ma
 // Old weave links used the Apply route's query/hash state. Keep guided
 // samples and URL sessions shareable, but replace their route before React
 // chooses a workflow. Direct ROM/patch sessions remain on Apply.
+const legacyWorkflowPath = (pathname: string, locale: string): string =>
+  pathname
+    .replace(
+      /\/(?:apply-patches|apply-patch)(?:\.html|\/index\.html|\/)?$/iu,
+      `/${localizedWorkflowSlug("apply-rom-patches", locale)}`,
+    )
+    .replace(
+      /\/(?:weave-patches|bundle-patches|bundle|weave)(?:\.html|\/index\.html|\/)?$/iu,
+      `/${localizedWorkflowSlug("weave-rom-patches", locale)}`,
+    );
+
+const legacyWeaveTargetView = (url: URL, currentView: WebappView | null): WebappView | null => {
+  const params = url.searchParams;
+  const hasWeaveSession = params.has("weave") || params.has("bundle");
+  const onPatcher = currentView === "patcher";
+  const hasLegacyGuide = onPatcher && ["weave", "bundle"].includes(params.get("guide") || "");
+  const hasLegacyHash = onPatcher && ["#weave", "#bundle"].includes(url.hash.toLowerCase());
+  if (hasWeaveSession || hasLegacyGuide || hasLegacyHash) return "weave";
+  return !hasWeaveSession && (params.has("rom") || params.has("patch")) ? "patcher" : null;
+};
+
 const replaceLegacyWeaveRoute = (): boolean => {
   if (isNotFoundPage) return false;
   let currentUrl = new URL(window.location.href);
-  const renamedPath = currentUrl.pathname
-    .replace(/\/(?:apply-patches|apply-patch)(?:\.html|\/index\.html|\/)?$/iu, "/apply-rom-patches")
-    .replace(/\/(?:weave-patches|bundle-patches|bundle|weave)(?:\.html|\/index\.html|\/)?$/iu, "/weave-rom-patches");
+  const locale = readWorkflowLocaleFromPathname(currentUrl.pathname, APP_BASE_PATH) ?? "en";
+  const renamedPath = legacyWorkflowPath(currentUrl.pathname, locale);
   const routeWasRenamed = renamedPath !== currentUrl.pathname;
   if (routeWasRenamed) {
     currentUrl.pathname = renamedPath;
     window.history.replaceState(window.history.state, "", currentUrl);
     currentUrl = new URL(window.location.href);
   }
-  const params = currentUrl.searchParams;
   const currentView = matchAppRoute(currentUrl.pathname);
-  const hasWeaveSession = params.has("weave") || params.has("bundle");
-  const hasDirectSession = !hasWeaveSession && (params.has("rom") || params.has("patch"));
-  const hasLegacyWeaveGuide = currentView === "patcher" && ["weave", "bundle"].includes(params.get("guide") || "");
-  const hasLegacyWeaveHash = currentView === "patcher" && ["#weave", "#bundle"].includes(currentUrl.hash.toLowerCase());
-  const targetView =
-    hasWeaveSession || hasLegacyWeaveGuide || hasLegacyWeaveHash ? "weave" : hasDirectSession ? "patcher" : null;
+  const targetView = legacyWeaveTargetView(currentUrl, currentView);
   if (!targetView || currentView === targetView) return routeWasRenamed;
-  const nextUrl = new URL(targetView === "weave" ? "weave-rom-patches" : "apply-rom-patches", readAppBaseUrl());
+  const nextUrl = new URL(
+    localizedWorkflowSlug(targetView === "weave" ? "weave-rom-patches" : "apply-rom-patches", locale),
+    readAppBaseUrl(),
+  );
   nextUrl.search = currentUrl.search;
   window.history.replaceState(window.history.state, "", nextUrl);
   return true;

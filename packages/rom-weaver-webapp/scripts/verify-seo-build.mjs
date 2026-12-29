@@ -27,13 +27,20 @@ import { isAppWasm } from "./vite-config/transfer-size.mjs";
 import {
   ALPHA_WORKFLOW_ROUTES,
   CHANGELOG_DATA_SCRIPT_ID,
+  createLocalizedWorkflowRoute,
   LEGACY_WORKFLOW_ROUTES,
+  localizedWorkflowSlug,
   ORGANIZATION_ID,
+  routeSocialImageUrl,
   SITE_ALTERNATE_NAMES,
   SITE_NAME,
   WHATS_NEW_ROUTE,
   WORKFLOW_ENTRY_ROUTES,
+  WORKFLOW_LOCALES,
   WORKFLOW_SEO_ROUTES,
+  workflowLanguageAlternates,
+  workflowOgLocales,
+  withChannelBadge,
 } from "../src/webapp/workflow-seo.mjs";
 import {
   DOCS_SCREENSHOT_CASES,
@@ -49,6 +56,7 @@ const identifyDataIndex = JSON.parse(
   fs.readFileSync(path.resolve(packageDir, "../../crates/rom-weaver-cli/data/identify/v1/index.json"), "utf8"),
 );
 const channel = resolveAppChannel(process.env.ROM_WEAVER_CHANNEL);
+const channelLabel = process.env.ROM_WEAVER_CHANNEL_LABEL || channel;
 const production = channel === "prod";
 // Discovery endpoints name the deployment that serves them; canonicals name production (SITE_ORIGIN).
 const siteOrigin = resolveSiteOrigin(process.env.ROM_WEAVER_SITE_ORIGIN);
@@ -68,6 +76,13 @@ const assertExcludes = (source, unexpected, label) => {
 const assertHasClass = (source, className, label) => {
   const present = [...source.matchAll(/class="([^"]*)"/g)].some((match) => match[1].split(/\s+/).includes(className));
   if (!present) throw new Error(`${label} is missing the ${JSON.stringify(className)} class`);
+};
+const metaContent = (html, attribute, name) => {
+  const node = [...documentNodes(parseDocument(html))].find(
+    (candidate) =>
+      candidate.tagName === "meta" && candidate.attrs?.some((attr) => attr.name === attribute && attr.value === name),
+  );
+  return node?.attrs?.find((attr) => attr.name === "content")?.value;
 };
 const assertCount = (source, expected, count, label) => {
   const actual = source.split(expected).length - 1;
@@ -176,6 +191,103 @@ for (const route of Object.values(WORKFLOW_SEO_ROUTES)) {
     `${route.slug || "home"} Markdown description`,
   );
 }
+const workflowRoutes = [...Object.values(WORKFLOW_SEO_ROUTES), ...Object.values(WORKFLOW_ENTRY_ROUTES)];
+const localizedRoutes = WORKFLOW_LOCALES.flatMap((locale) =>
+  workflowRoutes.map((route) => createLocalizedWorkflowRoute(route, locale.code)),
+);
+const assertLanguageLinks = (html, baseSlug, label) => {
+  for (const alternate of workflowLanguageAlternates(baseSlug)) {
+    assertIncludes(
+      html,
+      `<link rel="alternate" hreflang="${alternate.hreflang}" href="https://rom-weaver.com/${alternate.slug}" />`,
+      `${label} ${alternate.hreflang} alternate`,
+    );
+  }
+};
+for (const route of workflowRoutes) {
+  const html = read(`${route.slug || "index"}.html`);
+  assertLanguageLinks(html, route.slug, route.slug || "home");
+  const ogLocales = workflowOgLocales("en");
+  assertIncludes(html, `property="og:locale" content="${ogLocales.current}"`, `${route.slug || "home"} og:locale`);
+  for (const locale of ogLocales.alternates) {
+    assertIncludes(
+      html,
+      `<meta property="og:locale:alternate" content="${locale}" />`,
+      `${route.slug || "home"} og:locale:alternate ${locale}`,
+    );
+  }
+}
+for (const route of localizedRoutes) {
+  const locale = route.locale;
+  const extFile = `${route.slug}.html`;
+  const dirFile = `${route.slug}/index.html`;
+  const extHtml = read(extFile);
+  const dirHtml = read(dirFile);
+  const label = `${locale.code}/${route.baseSlug || "home"}`;
+  const segments = route.slug.split("/").length;
+  const extensionlessBase = segments === 1 ? "./" : "../".repeat(segments - 1);
+  const directoryBase = "../".repeat(segments);
+  assertIncludes(extHtml, `<base href="${extensionlessBase}" />`, `${label} extensionless base`);
+  assertIncludes(dirHtml, `<base href="${directoryBase}" />`, `${label} directory base`);
+  for (const html of [extHtml, dirHtml]) {
+    assertIncludes(html, `lang="${locale.htmlLang}" data-shell-language="${locale.code}"`, `${label} page language`);
+    if (!hasDescriptiveHeading(html, SITE_NAME)) {
+      throw new Error(`${label} must have one descriptive workflow heading`);
+    }
+    const title = channel === "prod" ? route.title : withChannelBadge(route.title, channelLabel);
+    const canonicalUrl = `https://rom-weaver.com/${route.slug}`;
+    if (metaContent(html, "name", "description") !== route.description) throw new Error(`${label} description`);
+    if (metaContent(html, "property", "og:title") !== title) throw new Error(`${label} og:title`);
+    if (metaContent(html, "property", "og:description") !== route.description)
+      throw new Error(`${label} og:description`);
+    if (metaContent(html, "property", "og:url") !== canonicalUrl) throw new Error(`${label} og:url`);
+    if (metaContent(html, "name", "twitter:title") !== title) throw new Error(`${label} twitter:title`);
+    if (metaContent(html, "name", "twitter:description") !== route.description)
+      throw new Error(`${label} twitter:description`);
+    assertIncludes(html, `<title>${escapeHtml(title)}</title>`, `${label} title`);
+    assertIncludes(html, `rel="canonical" href="${canonicalUrl}"`, `${label} canonical`);
+    assertLanguageLinks(html, route.baseSlug, label);
+    const ogLocales = workflowOgLocales(locale.code);
+    if (metaContent(html, "property", "og:locale") !== ogLocales.current) throw new Error(`${label} og:locale`);
+    for (const alternate of ogLocales.alternates) {
+      assertIncludes(
+        html,
+        `<meta property="og:locale:alternate" content="${alternate}" />`,
+        `${label} og:locale:alternate ${alternate}`,
+      );
+    }
+    const socialImage = routeSocialImageUrl(route.slug);
+    if (metaContent(html, "property", "og:image") !== socialImage) throw new Error(`${label} og:image`);
+    if (metaContent(html, "name", "twitter:image") !== socialImage) throw new Error(`${label} twitter:image`);
+    assertExcludes(html, 'type="text/markdown"', `${label} Markdown discovery`);
+    const graph = JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/)?.[1] ?? "null")?.[
+      "@graph"
+    ];
+    if (!Array.isArray(graph)) throw new Error(`${label} is missing its JSON-LD graph`);
+    const isHome = route.baseSlug === "";
+    const application = graph.find((entry) => entry?.["@type"] === "SoftwareApplication");
+    if (!application) throw new Error(`${label} is missing SoftwareApplication JSON-LD`);
+    if (application.inLanguage !== locale.hreflang)
+      throw new Error(`${label} JSON-LD inLanguage is ${application.inLanguage}`);
+    if (application.description !== route.description) throw new Error(`${label} JSON-LD description`);
+    if (application.url !== canonicalUrl) throw new Error(`${label} JSON-LD url`);
+    if (application.image !== socialImage) throw new Error(`${label} JSON-LD image`);
+    if (application.name !== (isHome ? SITE_NAME : route.title.replace(` | ${SITE_NAME}`, "")))
+      throw new Error(`${label} JSON-LD name`);
+    const breadcrumb = graph.find((entry) => entry?.["@type"] === "BreadcrumbList");
+    if (isHome) {
+      if (breadcrumb) throw new Error(`${label} home must not carry a BreadcrumbList`);
+      if (!graph.some((entry) => entry?.["@type"] === "WebSite")) throw new Error(`${label} home WebSite JSON-LD`);
+    } else {
+      if (!breadcrumb) throw new Error(`${label} BreadcrumbList JSON-LD`);
+      assertIncludes(
+        JSON.stringify(breadcrumb),
+        `"item":"${canonicalUrl}","name":${JSON.stringify(route.title.replace(` | ${SITE_NAME}`, ""))}`,
+        `${label} breadcrumb item`,
+      );
+    }
+  }
+}
 
 for (const route of DOC_ROUTES) {
   assertIncludes(read(`${route.slug}.md`), `Canonical: https://rom-weaver.com/${route.slug}`, "Markdown canonical");
@@ -226,6 +338,8 @@ for (const [index, line] of headerLines.entries()) {
 }
 // Cloudflare Pages ignores every _headers rule after the 100th.
 if (parsePagesHeaders(headers).length > 100) throw new Error("_headers exceeds the 100-rule limit");
+if (parsePagesHeaders(headers).length > 60)
+  throw new Error("_headers exceeds the localized SEO rule budget of 60 rules");
 assertIncludes(installScript, "#!/bin/sh", "curl installer");
 assertIncludes(headers, "/install.sh\n  Content-Type: text/plain; charset=utf-8", "curl installer content type");
 assertIncludes(headers, `${API_CATALOG_PATH}\n  Content-Type: ${API_CATALOG_CONTENT_TYPE}`, "API catalog content type");
@@ -341,6 +455,13 @@ assertIncludes(
   `\n/${WHATS_NEW_ROUTE.slug}/ /${WHATS_NEW_ROUTE.slug} 301\n`,
   "What's new trailing-slash redirect",
 );
+for (const route of localizedRoutes) {
+  assertIncludes(
+    redirects,
+    `\n/${route.slug}/ /${route.slug} 301\n`,
+    `${route.slug}/ localized trailing-slash redirect`,
+  );
+}
 // Without a Function route these fall through to the static 404 page.
 for (const discoveryPath of [
   "/.well-known/ard.json",
@@ -916,6 +1037,7 @@ const socialImages = new Set();
 for (const { slug } of [
   ...Object.values(WORKFLOW_SEO_ROUTES),
   ...Object.values(WORKFLOW_ENTRY_ROUTES),
+  ...localizedRoutes.map((route) => ({ slug: route.slug })),
   WHATS_NEW_ROUTE,
   ...DOC_SOURCES,
 ]) {
@@ -1085,7 +1207,6 @@ assertIncludes(
 
 // The bundle reads its channel from <html> and its build info from build-info.js. A page
 // stamped for another channel shows that one's badge.
-const channelLabel = process.env.ROM_WEAVER_CHANNEL_LABEL || channel;
 const expectedChannelAttributes = channelAttributes(channel, channelLabel);
 // The stamping job's git sets the build info, so this reads it from the built build-info.js.
 // Another checkout, such as Lighthouse's shallow one, would compute different values.
@@ -1123,6 +1244,28 @@ if (production) {
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">',
     "sitemap xhtml namespace",
   );
+  const sitemapWorkflowPages = workflowRoutes.flatMap((route) => [
+    { baseSlug: route.slug, slug: route.slug },
+    ...WORKFLOW_LOCALES.map((locale) => ({
+      baseSlug: route.slug,
+      slug: localizedWorkflowSlug(route.slug, locale.code),
+    })),
+  ]);
+  const sitemapXml = read("sitemap.xml");
+  for (const { baseSlug, slug } of sitemapWorkflowPages) {
+    const marker = `<url><loc>https://rom-weaver.com/${slug}</loc>`;
+    const start = sitemapXml.indexOf(marker);
+    const end = start >= 0 ? sitemapXml.indexOf("</url>", start) : -1;
+    if (start < 0 || end < 0) throw new Error(`${slug || "home"} is missing from sitemap.xml`);
+    const entry = sitemapXml.slice(start + marker.length, end);
+    for (const alternate of workflowLanguageAlternates(baseSlug)) {
+      assertIncludes(
+        entry,
+        `<xhtml:link rel="alternate" hreflang="${alternate.hreflang}" href="https://rom-weaver.com/${alternate.slug}" />`,
+        `${slug || "home"} sitemap ${alternate.hreflang} alternate`,
+      );
+    }
+  }
   for (const route of DOC_ROUTES) {
     if (route.noindex) {
       assertExcludes(
@@ -1225,6 +1368,9 @@ for (const slug of [
   "whats-new",
 ]) {
   assertIncludes(precacheManifest, `"${slug}/index.html"`, `${slug} precache entry`);
+}
+for (const route of localizedRoutes) {
+  assertIncludes(precacheManifest, `"${route.slug}/index.html"`, `${route.slug} localized precache entry`);
 }
 
 // A crawler may ignore <base href>, so every built link must resolve against its own page URL.

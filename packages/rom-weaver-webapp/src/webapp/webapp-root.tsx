@@ -75,7 +75,14 @@ import { clearRemoteChoice } from "../lib/remote/remote-play-request.ts";
 import { scheduleBrowserRuntimePreload } from "./browser-runtime-preload.ts";
 import { CHANNEL_BADGE } from "./build-channel.ts";
 import { observePanelHeadFit } from "./panel-head-fit.ts";
-import { appPathHref, ALPHA_WORKFLOW_VIEWS, BETA_WORKFLOW_VIEWS, DOCS_PAGE_TITLE_ID } from "./app-routes.ts";
+import {
+  appHomeHref,
+  appPathHref,
+  ALPHA_WORKFLOW_VIEWS,
+  BETA_WORKFLOW_VIEWS,
+  DOCS_PAGE_TITLE_ID,
+  readActiveToolLocale,
+} from "./app-routes.ts";
 import { guideConversionFor, guideFilesFor } from "./guide-conversion.ts";
 import { useAppBaseUrl } from "./use-app-base-url.ts";
 import { releaseLargeEntriesOnLargeInput } from "./large-input-release.ts";
@@ -141,8 +148,11 @@ import {
 } from "./workflow-routes.tsx";
 import {
   activeWorkflowEntry,
+  createLocalizedWorkflowRoute,
   createSocialImageMetadata,
   WHATS_NEW_ROUTE,
+  workflowHtmlLang,
+  workflowOgLocales,
   WORKFLOW_ENTRY_ROUTES,
   WORKFLOW_SEO_ROUTES,
   withChannelBadge,
@@ -347,23 +357,30 @@ const preloadBrowserRuntime = (options: Parameters<BrowserApiModule["preloadBrow
 
 const logger = createLogger("webapp-root");
 
-const syncWorkflowSeoMetadata = (view: WebappView, workflowEntry: WebappRootProps["workflowEntry"]) => {
+const syncWorkflowSeoMetadata = (
+  view: WebappView,
+  workflowEntry: WebappRootProps["workflowEntry"],
+  activeToolLocale = readActiveToolLocale(),
+) => {
   if (view === "docs") return;
   for (const element of document.querySelectorAll(
     'meta[property="og:locale:alternate"], meta[property="article:modified_time"]',
   )) {
     element.remove();
   }
-  document.querySelector<HTMLMetaElement>('meta[property="og:locale"]')?.setAttribute("content", "en_US");
-  let route: { title: string; description: string; slug: string } | undefined =
+  const localeCode = view === "whats-new" ? "en" : activeToolLocale;
+  const ogLocales = workflowOgLocales(localeCode);
+  document.querySelector<HTMLMetaElement>('meta[property="og:locale"]')?.setAttribute("content", ogLocales.current);
+  let baseRoute: { title: string; description: string; slug: string } | undefined =
     view === "whats-new" ? WHATS_NEW_ROUTE : WORKFLOW_SEO_ROUTES[view as keyof typeof WORKFLOW_SEO_ROUTES];
   const entry = activeWorkflowEntry(view, workflowEntry);
-  if (entry) route = WORKFLOW_ENTRY_ROUTES[entry];
-  if (!route) {
+  if (entry) baseRoute = WORKFLOW_ENTRY_ROUTES[entry];
+  if (!baseRoute) {
     const tab = WORKFLOW_TABS.find((entry) => entry.id === view);
     document.title = withChannelBadge(tab ? `${tab.label} | rom-weaver` : "rom-weaver", CHANNEL_BADGE);
     return;
   }
+  const route = view === "whats-new" ? baseRoute : createLocalizedWorkflowRoute(baseRoute, localeCode);
   const title = withChannelBadge(route.title, CHANNEL_BADGE);
   const canonicalUrl = `https://rom-weaver.com/${route.slug}`;
   document.title = title;
@@ -382,6 +399,14 @@ const syncWorkflowSeoMetadata = (view: WebappView, workflowEntry: WebappRootProp
     document.querySelector<HTMLMetaElement>(`meta[${attribute}="${name}"]`)?.setAttribute("content", content);
   }
   document.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.setAttribute("href", canonicalUrl);
+  if (view !== "whats-new") {
+    for (const locale of ogLocales.alternates) {
+      const element = document.createElement("meta");
+      element.setAttribute("property", "og:locale:alternate");
+      element.setAttribute("content", locale);
+      document.head.append(element);
+    }
+  }
 };
 
 type WebappRootPageDrop = {
@@ -751,11 +776,12 @@ function WebappRoot({
   const [recoveredDrop, setRecoveredDrop] = useState(false);
   const notFound = initiallyNotFound && !recoveredDrop;
   const resolvedAssetBaseUrl = useAppBaseUrl();
+  const activeToolLocale = readActiveToolLocale();
   useEntryAnimationLock();
   useEffect(() => {
     if (notFound) return;
-    syncWorkflowSeoMetadata(state.currentView, workflowEntry);
-  }, [notFound, state.currentView, workflowEntry]);
+    syncWorkflowSeoMetadata(state.currentView, workflowEntry, activeToolLocale);
+  }, [activeToolLocale, notFound, state.currentView, workflowEntry]);
   const {
     changePreviewRuntimeState,
     previewOfflineProgress,
@@ -895,7 +921,7 @@ function WebappRoot({
   // change only after mount. A translated guide keeps its own language.
   const guideLocale = translatedGuideLocale(state.currentView, docsSlug);
   useLayoutEffect(() => {
-    document.documentElement.lang = guideLocale ?? state.settings.language;
+    document.documentElement.lang = guideLocale ?? workflowHtmlLang(state.settings.language);
   }, [guideLocale, state.settings.language]);
   useLayoutEffect(() => {
     document.documentElement.dataset.onboardingEnabled = state.settings.onboardingEnabled ? "true" : "false";
@@ -988,7 +1014,7 @@ function WebappRoot({
       cancelFileRouting();
       if (notFound) {
         if (id === "home") {
-          window.location.assign(resolvedAssetBaseUrl);
+          window.location.assign(appHomeHref(resolvedAssetBaseUrl));
           return;
         }
         // The nav can also reach a view with no WorkflowTab entry (What's
@@ -1494,13 +1520,17 @@ function WebappRoot({
   const pageHasPendingChanges = hasPendingChanges(state);
   return (
     <RomWeaverSettingsProvider assetBaseUrl={resolvedAssetBaseUrl} settings={state.settings}>
-      <div className={appClassName(pageDragging, dropRouting)} id="column" lang={state.settings.language}>
+      <div
+        className={appClassName(pageDragging, dropRouting)}
+        id="column"
+        lang={workflowHtmlLang(state.settings.language)}
+      >
         <div aria-hidden="true" className="status-bar-tint" />
         {/* The last resort for what the boundaries of the panels and the lazy dialogs do not cover. */}
         <LoadErrorBoundary area="app" fullPage onReload={reloadAfterLoadFailure}>
           <div className="app">
             <Masthead
-              homeHref={resolvedAssetBaseUrl}
+              homeHref={appHomeHref(resolvedAssetBaseUrl)}
               channelBadge={CHANNEL_BADGE}
               confirmExternalNavigation={actions.onConfirmExternalNavigation}
               currentEntry={activeWorkflowEntry(state.currentView, workflowEntry)}

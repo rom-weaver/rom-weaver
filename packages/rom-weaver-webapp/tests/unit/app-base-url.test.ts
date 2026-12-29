@@ -70,6 +70,22 @@ describe("matchAppRoute", () => {
     expect(unresolved).toEqual([]);
   });
 
+  test("resolves localized home, workflow, and entry routes below every tool locale prefix", () => {
+    for (const locale of ["es", "de", "pt-br"]) {
+      for (const suffix of ["", "/", ".html", "/index.html"]) {
+        expect(matchAppRoute(`/${locale}${suffix}`)).toBe("home");
+        expect(matchAppRoute(`/${locale}/apply-rom-patches${suffix}`)).toBe("patcher");
+        expect(matchAppRoute(`/${locale}/apply-cheats${suffix}`)).toBe("patcher");
+        expect(matchAppRoute(`/${locale}/rom-save-editor${suffix}`)).toBe("save-editor");
+      }
+      expect(matchAppRoute(`/rom-weaver/${locale}/identify-rom`, "/rom-weaver/")).toBe("identify");
+      expect(matchAppRoute(`/${locale}/unknown`)).toBeNull();
+      expect(matchAppRoute(`/${locale}/docs`)).toBeNull();
+      expect(matchAppRoute(`/${locale}/apply-rom-patches/extra`)).toBeNull();
+      expect(matchAppRoute(`/${locale.toUpperCase()}/CREATE-ROM-PATCH`)).toBe("creator");
+    }
+  });
+
   test("resolves a path whose leading slashes a host merged", () => {
     expect(matchAppRoute("//rom-weaver/", "/rom-weaver/")).toBe("home");
     expect(matchAppRoute("//rom-weaver/apply-rom-patches", "/rom-weaver/")).toBe("patcher");

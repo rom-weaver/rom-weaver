@@ -1,3 +1,5 @@
+import { appPathHref } from "../../webapp/app-routes.ts";
+
 const GUIDED_SAMPLE_VIEWS = {
   apply: "patcher",
   "apply-cheats": "patcher",
@@ -32,8 +34,8 @@ const resolveGuidedSampleHref = (assetBaseUrl: string | undefined, guide: Guided
   const authoredHref = GUIDED_SAMPLE_HREFS[guide];
   if (!base) return authoredHref;
   try {
-    const resolved = new URL(authoredHref.slice(1), base);
-    return `${resolved.pathname}${resolved.search}${resolved.hash}`;
+    new URL(base);
+    return appPathHref(authoredHref, base);
   } catch {
     return authoredHref;
   }

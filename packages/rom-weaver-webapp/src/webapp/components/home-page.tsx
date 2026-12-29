@@ -1,4 +1,5 @@
 import { trackSelectionDelivery } from "../../lib/input/selection-delivery.ts";
+import { appPathHref } from "../app-routes.ts";
 import { useRef, useState, useSyncExternalStore } from "react";
 import { Check, Copy, Download, Server, Terminal, Upload } from "lucide-react";
 import { useClipboardCopy } from "../../public/react/components/ds/use-clipboard-copy.ts";
@@ -79,7 +80,7 @@ const detectInstallMethod = (): InstallMethod["id"] => {
 
 const resolveHomeRoute = (baseUrl: string, slug: string): string => {
   try {
-    return new URL(slug, baseUrl).pathname;
+    return appPathHref(slug, baseUrl);
   } catch {
     return `/${slug}`;
   }

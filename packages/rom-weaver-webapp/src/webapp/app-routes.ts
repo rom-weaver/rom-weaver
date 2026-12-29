@@ -1,7 +1,12 @@
 import { APP_BASE_PATH } from "./app-base.ts";
 import { readRoutePath } from "./app-route-path.mjs";
 import { readDocsSlugFromPathname } from "./docs-routing.mjs";
-import { ALPHA_WORKFLOW_ROUTES } from "./workflow-seo.mjs";
+import {
+  ALPHA_WORKFLOW_ROUTES,
+  isWorkflowLocalePrefix,
+  localizedWorkflowSlug,
+  readWorkflowLocaleFromPathname,
+} from "./workflow-seo.mjs";
 import type { WebappView } from "./webapp-state-types.ts";
 
 const VIEW_TO_ROUTE_SLUG: Record<WebappView, string> = {
@@ -74,6 +79,20 @@ const ROUTE_SLUG_TO_VIEW: Record<string, WebappView> = {
  * The view a pathname addresses below the app base, or `null` for a path the app does not serve.
  * The base itself is the landing page.
  */
+const matchWorkflowSlug = (slug: string): WebappView | null =>
+  slug === "docs" || slug.startsWith("docs/")
+    ? null
+    : Object.hasOwn(ROUTE_SLUG_TO_VIEW, slug)
+      ? (ROUTE_SLUG_TO_VIEW[slug] ?? null)
+      : null;
+
+const matchRouteSlug = (slug: string): WebappView | null => {
+  const [head, ...rest] = slug.split("/");
+  if (!isWorkflowLocalePrefix(head ?? "")) return matchWorkflowSlug(slug);
+  if (rest.length === 0) return "home";
+  return rest.length === 1 ? matchWorkflowSlug(rest[0] ?? "") : null;
+};
+
 const matchAppRoute = (pathname?: string, basePath = APP_BASE_PATH): WebappView | null => {
   const path = pathname ?? (typeof window === "undefined" ? "" : window.location.pathname);
   const route = readRoutePath(path, basePath);
@@ -81,7 +100,7 @@ const matchAppRoute = (pathname?: string, basePath = APP_BASE_PATH): WebappView 
   if (route === "") return "home";
   const slug = route.replace(/\.html$/u, "");
   if (slug === "docs" || slug.startsWith("docs/")) return readDocsSlugFromPathname(path, basePath) ? "docs" : null;
-  return Object.hasOwn(ROUTE_SLUG_TO_VIEW, slug) ? (ROUTE_SLUG_TO_VIEW[slug] ?? null) : null;
+  return matchRouteSlug(slug);
 };
 
 /**
@@ -92,14 +111,51 @@ const matchAppRoute = (pathname?: string, basePath = APP_BASE_PATH): WebappView 
 const readAppBaseUrl = (): string =>
   typeof window === "undefined" ? "/" : new URL(APP_BASE_PATH, window.location.origin).href;
 
+/** The locale a build-time server render is producing; browser renders read the URL instead. */
+let prerenderToolLocale: string | null = null;
+const setPrerenderToolLocale = (locale: string | null): void => {
+  prerenderToolLocale = locale;
+};
+
+const readActiveToolLocale = (): string => {
+  if (typeof window === "undefined") return prerenderToolLocale ?? "en";
+  return readWorkflowLocaleFromPathname(window.location.pathname, APP_BASE_PATH) ?? "en";
+};
+
+const isLocalizedToolHref = (routePath: string): boolean => {
+  if (!routePath) return false;
+  const head = routePath.split("/")[0] ?? "";
+  if (head === "docs" || head === "whats-new" || isWorkflowLocalePrefix(head)) return false;
+  // `docs` is the only nested English route outside the localized workflow/entry pages.
+  return !routePath.includes("/");
+};
+
+const localizeToolHref = (routePath: string, locale: string): string =>
+  locale !== "en" && isLocalizedToolHref(routePath) ? localizedWorkflowSlug(routePath, locale) : routePath;
+
 /**
  * Re-roots an in-app path (`/docs/faq#a`, `apply-rom-patches`) on the app base so
  * a sub-path deployment keeps its prefix. Leading slashes are dropped first: a
- * doubled slash would be a protocol-relative URL.
+ * doubled slash would be a protocol-relative URL. On a localized tool page,
+ * workflow and entry links keep the locale prefix; docs and What's new stay English.
  */
 const appPathHref = (href: string, appBaseUrl: string): string => {
+  const parsedHref = new URL(href.replace(/^\/+/, ""), "https://app.invalid");
+  const routePath = parsedHref.pathname.replace(/^\/+/, "");
+  const localizedPath = localizeToolHref(routePath, readActiveToolLocale());
   // The server render has no window, so its base is the bare "/"; the throwaway origin only lets that parse.
-  const url = new URL(href.replace(/^\/+/, ""), new URL(appBaseUrl, "https://app.invalid"));
+  const url = new URL(
+    `${localizedPath}${parsedHref.search}${parsedHref.hash}`,
+    new URL(appBaseUrl, "https://app.invalid"),
+  );
+  return `${url.pathname}${url.search}${url.hash}`;
+};
+
+/** The landing-page link for the current locale, leaving the root path unchanged in English. */
+const appHomeHref = (appBaseUrl: string): string => {
+  const locale = readActiveToolLocale();
+  if (locale === "en") return appBaseUrl;
+  const url = new URL(localizedWorkflowSlug("", locale), new URL(appBaseUrl, "https://app.invalid"));
   return `${url.pathname}${url.search}${url.hash}`;
 };
 
@@ -152,12 +208,15 @@ export {
   type RequestedOutput,
   ALPHA_WORKFLOW_VIEWS,
   BETA_WORKFLOW_VIEWS,
+  appHomeHref,
   appPathHref,
   type CreatorMode,
   DOCS_PAGE_TITLE_ID,
   matchAppRoute,
+  readActiveToolLocale,
   readAppBaseUrl,
   readCreatorModeFromSearch,
   removeCreatorModeFromSearch,
+  setPrerenderToolLocale,
   VIEW_TO_ROUTE_SLUG,
 };

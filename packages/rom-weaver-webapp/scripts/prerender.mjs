@@ -33,12 +33,13 @@ const renderLandingShellWithServer = async (
   notFound = false,
   docsSlug = "docs",
   workflowEntry = null,
+  localeCode = "en",
 ) => {
   forceDeterministicNavigator();
   const entry = await server.ssrLoadModule("/src/webapp/prerender-entry.tsx");
   // renderLandingShellHtml resolves the requested tab's lazy route chunk before
   // rendering, so it is async - renderToString cannot suspend.
-  return await entry.renderLandingShellHtml(view, notFound, docsSlug, workflowEntry);
+  return await entry.renderLandingShellHtml(view, notFound, docsSlug, workflowEntry, localeCode);
 };
 
 // One throwaway SSR server renders every shell, since starting one costs seconds.

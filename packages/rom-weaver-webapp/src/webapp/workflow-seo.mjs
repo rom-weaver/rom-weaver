@@ -1,4 +1,5 @@
 import { readExtensionlessRoutePath } from "./app-route-path.mjs";
+import { WORKFLOW_SEO_LOCALES } from "./workflow-seo-locales.mjs";
 
 const SITE_NAME = "rom-weaver";
 const SITE_ALTERNATE_NAMES = Object.freeze(["RomWeaver", "Rom Weaver", "rom weaver"]);
@@ -13,6 +14,165 @@ const createOrganizationNode = () => ({
   sameAs: ["https://github.com/rom-weaver/rom-weaver", "https://www.npmjs.com/package/rom-weaver"],
   url: "https://rom-weaver.com/",
 });
+
+/**
+ * @typedef {{
+ *   badge: string,
+ *   code: string,
+ *   hreflang: string,
+ *   htmlLang: string,
+ *   ogLocale: string,
+ *   prefix: string,
+ * }} WorkflowLocale
+ */
+
+/**
+ * Localized tool routes: the shipped UI locales other than English. `code` is
+ * the UI locale code (Lingui/settings), `hreflang`/`htmlLang` the BCP-47 tag,
+ * `prefix` the URL segment, and `ogLocale` the Open Graph locale.
+ * @type {readonly WorkflowLocale[]}
+ */
+const WORKFLOW_LOCALES = Object.freeze([
+  Object.freeze({
+    badge: "Herramienta gratis en línea",
+    code: "es",
+    hreflang: "es",
+    htmlLang: "es",
+    ogLocale: "es_ES",
+    prefix: "es",
+  }),
+  Object.freeze({
+    badge: "Kostenloses Online-Tool",
+    code: "de",
+    hreflang: "de",
+    htmlLang: "de",
+    ogLocale: "de_DE",
+    prefix: "de",
+  }),
+  Object.freeze({
+    badge: "Ferramenta grátis online",
+    code: "pt-br",
+    hreflang: "pt-BR",
+    htmlLang: "pt-BR",
+    ogLocale: "pt_BR",
+    prefix: "pt-br",
+  }),
+]);
+
+/** @type {WorkflowLocale} */
+const DEFAULT_WORKFLOW_LOCALE = Object.freeze({
+  badge: "Free online tool",
+  code: "en",
+  hreflang: "en",
+  htmlLang: "en",
+  ogLocale: "en_US",
+  prefix: "",
+});
+/** @type {readonly WorkflowLocale[]} */
+const ALL_WORKFLOW_LOCALES = Object.freeze([DEFAULT_WORKFLOW_LOCALE, ...WORKFLOW_LOCALES]);
+/** @type {ReadonlyMap<string, WorkflowLocale>} */
+const WORKFLOW_LOCALE_BY_CODE = new Map(ALL_WORKFLOW_LOCALES.map((locale) => [locale.code, locale]));
+/** @type {ReadonlyMap<string, WorkflowLocale>} */
+const WORKFLOW_LOCALE_BY_PREFIX = new Map(WORKFLOW_LOCALES.map((locale) => [locale.prefix, locale]));
+/** @type {Record<string, Record<string, { description: string, title: string }>>} */
+const WORKFLOW_SEO_LOCALES_BY_CODE = WORKFLOW_SEO_LOCALES;
+
+/**
+ * The locale object for a UI locale code (`en`, `es`, `de`, `pt-br`).
+ * @param {string} [localeCode]
+ */
+const readWorkflowLocale = (localeCode = "en") =>
+  WORKFLOW_LOCALE_BY_CODE.get(
+    String(localeCode || "en")
+      .trim()
+      .toLowerCase(),
+  ) ?? null;
+
+/**
+ * True for a URL segment such as `es`, `de`, or `pt-br` that names a localized tool route.
+ * @param {string} segment
+ */
+const isWorkflowLocalePrefix = (segment) => WORKFLOW_LOCALE_BY_PREFIX.has(segment);
+
+/**
+ * The locale code a localized pathname belongs to, or `null` for an English route.
+ * @param {string | undefined} pathname
+ * @param {string} [basePath]
+ */
+const readWorkflowLocaleFromPathname = (pathname, basePath = "/") => {
+  const route = readExtensionlessRoutePath(pathname, basePath);
+  if (route === null) return null;
+  const head = route.split("/")[0] ?? "";
+  return WORKFLOW_LOCALE_BY_PREFIX.get(head)?.code ?? null;
+};
+
+/**
+ * The URL slug of `routeSlug` in `localeCode` (`""` for home; English stays unprefixed).
+ * @param {string} routeSlug
+ * @param {string} [localeCode]
+ */
+const localizedWorkflowSlug = (routeSlug, localeCode = "en") => {
+  const locale = readWorkflowLocale(localeCode) ?? DEFAULT_WORKFLOW_LOCALE;
+  if (!locale.prefix) return routeSlug;
+  return routeSlug ? `${locale.prefix}/${routeSlug}` : locale.prefix;
+};
+
+/**
+ * Every language version of a workflow route, including `x-default` for English.
+ * @param {string} routeSlug
+ */
+const workflowLanguageAlternates = (routeSlug) =>
+  Object.freeze([
+    { hreflang: DEFAULT_WORKFLOW_LOCALE.hreflang, slug: routeSlug },
+    ...WORKFLOW_LOCALES.map((locale) => ({
+      hreflang: locale.hreflang,
+      slug: localizedWorkflowSlug(routeSlug, locale.code),
+    })),
+    { hreflang: "x-default", slug: routeSlug },
+  ]);
+
+/**
+ * The Open Graph locale of `localeCode` and the locales of its alternates.
+ * @param {string} [localeCode]
+ */
+const workflowOgLocales = (localeCode = "en") => {
+  const current = readWorkflowLocale(localeCode) ?? DEFAULT_WORKFLOW_LOCALE;
+  return {
+    alternates: ALL_WORKFLOW_LOCALES.filter((locale) => locale.code !== current.code).map((locale) => locale.ogLocale),
+    current: current.ogLocale,
+  };
+};
+
+/**
+ * The BCP-47 `lang` value for a UI locale code.
+ * @param {string} [localeCode]
+ */
+const workflowHtmlLang = (localeCode = "en") => (readWorkflowLocale(localeCode) ?? DEFAULT_WORKFLOW_LOCALE).htmlLang;
+
+/**
+ * A route object with its localized title, description, URL slug and locale.
+ * English returns a clone with the same metadata.
+ * @template {{ slug: string, title: string, description: string, baseSlug?: string }} Route
+ * @param {Route} route
+ * @param {string} [localeCode]
+ */
+const createLocalizedWorkflowRoute = (route, localeCode = "en") => {
+  const locale = readWorkflowLocale(localeCode) ?? DEFAULT_WORKFLOW_LOCALE;
+  const baseSlug = route.baseSlug ?? route.slug;
+  if (locale.code === DEFAULT_WORKFLOW_LOCALE.code)
+    return { ...route, baseSlug, locale: DEFAULT_WORKFLOW_LOCALE, slug: baseSlug };
+  const localized = WORKFLOW_SEO_LOCALES_BY_CODE[locale.code]?.[baseSlug];
+  if (!localized)
+    throw new Error(`Missing SEO metadata for workflow route ${baseSlug || "home"} in locale ${locale.code}`);
+  return {
+    ...route,
+    baseSlug,
+    description: localized.description,
+    locale,
+    slug: localizedWorkflowSlug(baseSlug, locale.code),
+    title: localized.title,
+  };
+};
 
 const WORKFLOW_SEO_ROUTES = Object.freeze({
   weave: Object.freeze({
@@ -133,7 +293,7 @@ const ROUTE_SOCIAL_CARD_SIZE = Object.freeze({ height: 630, width: 1200 });
  *
  * @param {string} slug
  */
-const hasRouteSocialCard = (slug) => slug !== "" && slug !== "docs/notices";
+const hasRouteSocialCard = (slug) => slug !== "" && slug !== "docs/notices" && !WORKFLOW_LOCALE_BY_PREFIX.has(slug);
 
 /** @param {string} slug */
 const routeSocialCardPath = (slug) => `social/${slug.replaceAll("/", "-")}.png`;
@@ -174,7 +334,16 @@ const createSocialImageMetadata = (slug, title) => {
  * @returns {keyof typeof WORKFLOW_ENTRY_ROUTES | null}
  */
 const readWorkflowEntryFromPathname = (pathname, basePath = "/") => {
-  const slug = readExtensionlessRoutePath(pathname, basePath);
+  const route = readExtensionlessRoutePath(pathname, basePath);
+  if (route === null) return null;
+  const [head = "", ...rest] = route.split("/");
+  const slug = WORKFLOW_LOCALE_BY_PREFIX.has(head)
+    ? rest.length === 1
+      ? (rest[0] ?? null)
+      : null
+    : route.includes("/")
+      ? null
+      : route;
   return slug !== null && Object.hasOwn(WORKFLOW_ENTRY_ROUTES, slug)
     ? /** @type {keyof typeof WORKFLOW_ENTRY_ROUTES} */ (slug)
     : null;
@@ -241,18 +410,28 @@ const LEGACY_WORKFLOW_ROUTES = {
 };
 
 export {
+  createLocalizedWorkflowRoute,
   createOrganizationNode,
   createSocialImageMetadata,
   CHANGELOG_DATA_SCRIPT_ID,
+  DEFAULT_WORKFLOW_LOCALE,
   hasRouteSocialCard,
+  isWorkflowLocalePrefix,
+  localizedWorkflowSlug,
   ORGANIZATION_ID,
+  readWorkflowEntryFromPathname,
+  readWorkflowLocale,
+  readWorkflowLocaleFromPathname,
   ROUTE_SOCIAL_CARD_SIZE,
   routeSocialCardPath,
   routeSocialImageUrl,
   LEGACY_WORKFLOW_ROUTES,
   activeWorkflowEntry,
   WORKFLOW_ENTRY_ROUTES,
-  readWorkflowEntryFromPathname,
+  WORKFLOW_LOCALES,
+  workflowHtmlLang,
+  workflowLanguageAlternates,
+  workflowOgLocales,
   ALPHA_WORKFLOW_ROUTES,
   WHATS_NEW_ROUTE,
   withChannelBadge,

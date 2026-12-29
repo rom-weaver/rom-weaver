@@ -61,6 +61,30 @@ test("accepts root links, directory indexes, and bare slugs on root pages", () =
   );
 });
 
+test("accepts localized workflow pages and flags their missing localized targets", () => {
+  withDist(
+    {
+      "es.html": page(["/es/apply-rom-patches", "/docs/faq"]),
+      "es/index.html": page(["/es/apply-cheats"]),
+      "es/apply-cheats/index.html": page(["/es/apply-rom-patches"]),
+      "es/apply-rom-patches.html": page(["/es/apply-cheats"]),
+      "docs/faq/index.html": page(["/es"]),
+    },
+    (dist) => assert.deepEqual(findCrawlerBrokenLinks(dist), []),
+  );
+  withDist(
+    {
+      "es/apply-rom-patches/index.html": page(["/es/missing", "/es/apply-cheats"]),
+      "es/apply-cheats.html": page([]),
+    },
+    (dist) =>
+      assert.deepEqual(
+        findCrawlerBrokenLinks(dist).map((link) => link.pathname),
+        ["/es/missing"],
+      ),
+  );
+});
+
 test("allowed paths are served by functions, not files", () => {
   withDist({ "index.html": page(["/docs/x.md"]) }, (dist) => {
     assert.equal(findCrawlerBrokenLinks(dist).length, 1);

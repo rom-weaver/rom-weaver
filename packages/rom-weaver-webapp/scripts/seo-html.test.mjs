@@ -7,21 +7,29 @@ import { test } from "node:test";
 import { MARKDOWN_ROUTES } from "../functions/markdown-routes.js";
 import { DOC_ROUTES } from "../src/webapp/docs-pages.mjs";
 import { DOC_SOURCES } from "../src/webapp/docs-routing.mjs";
+import { escapeHtml } from "../src/webapp/escape-html.mjs";
 import {
   ALPHA_WORKFLOW_ROUTES,
   CHANGELOG_DATA_SCRIPT_ID,
+  createLocalizedWorkflowRoute,
   LEGACY_WORKFLOW_ROUTES,
+  localizedWorkflowSlug,
   ORGANIZATION_ID,
   WHATS_NEW_ROUTE,
   WORKFLOW_ENTRY_ROUTES,
+  WORKFLOW_LOCALES,
   readWorkflowEntryFromPathname,
   WORKFLOW_SEO_ROUTES,
+  workflowLanguageAlternates,
+  workflowOgLocales,
 } from "../src/webapp/workflow-seo.mjs";
+import { readRouteSocialCards } from "./route-social-cards.mjs";
 import { documentNodes, parseDocument } from "./html-document.mjs";
 import { applyChannelIdentity } from "./vite-config/channel.mjs";
 import { rootDir } from "./vite-config/paths.mjs";
 import { redirectSourcePaths } from "./vite-config/root-static-assets.mjs";
 import {
+  applyWorkflowLocaleHtml,
   createNotFoundHtml,
   createPageRouteHtml,
   createRobotsSource,
@@ -98,6 +106,26 @@ test("redirectSourcePaths includes trailing-slash canonical routes but not root"
     "/tools.md",
   ]) {
     assert.ok(paths.has(expected), expected);
+  }
+});
+
+test("redirectSourcePaths includes localized trailing-slash routes but not their canonical pages", () => {
+  const paths = new Set(redirectSourcePaths());
+  for (const expected of [
+    "/es/",
+    "/de/",
+    "/pt-br/",
+    "/es/apply-rom-patches/",
+    "/es/apply-cheats/",
+    "/de/weave-rom-patches/",
+    "/de/rom-save-editor/",
+    "/pt-br/rom-emulator/",
+    "/pt-br/convert-save/",
+  ]) {
+    assert.ok(paths.has(expected), expected);
+  }
+  for (const canonical of ["/es", "/de", "/pt-br", "/es/apply-rom-patches", "/pt-br/apply-cheats"]) {
+    assert.ok(!paths.has(canonical), canonical);
   }
 });
 
@@ -586,5 +614,184 @@ test("renamed workflows emit only descriptive canonical URLs", () => {
     assert.ok(html.includes(`rel="canonical" href="https://rom-weaver.com/${slug}"`), view);
     assert.ok(!createSitemapSource().includes(`<loc>https://rom-weaver.com/${legacy}</loc>`), legacy);
     assert.ok(createWorkflowMarkdown(route).startsWith(`Canonical: https://rom-weaver.com/${slug}\n`), view);
+  }
+});
+
+test("localized workflow metadata stays within SEO title and description limits", () => {
+  const routes = [...Object.values(WORKFLOW_SEO_ROUTES), ...Object.values(WORKFLOW_ENTRY_ROUTES)];
+  for (const locale of WORKFLOW_LOCALES) {
+    const titles = new Set();
+    const descriptions = new Set();
+    for (const route of routes) {
+      const localized = createLocalizedWorkflowRoute(route, locale.code);
+      const name = `${locale.code}/${route.slug || "home"}`;
+      assert.ok(localized.title.length <= 60, `${name} title is ${localized.title.length} characters`);
+      assert.ok(
+        localized.description.length >= 100 && localized.description.length <= 155,
+        `${name} description is ${localized.description.length} characters`,
+      );
+      assert.ok(localized.title.includes("rom-weaver"), `${name} title names the brand`);
+      titles.add(localized.title);
+      descriptions.add(localized.description);
+    }
+    assert.equal(titles.size, routes.length, `${locale.code} titles are unique`);
+    assert.equal(descriptions.size, routes.length, `${locale.code} descriptions are unique`);
+  }
+});
+
+test("localized workflow pages carry hreflang, localized Open Graph, structured data, and social cards", () => {
+  const shell = routeShell.replace("</head>", '<meta property="og:locale" content="en_US">\n</head>');
+  for (const locale of WORKFLOW_LOCALES) {
+    for (const baseRoute of [...Object.values(WORKFLOW_SEO_ROUTES), ...Object.values(WORKFLOW_ENTRY_ROUTES)]) {
+      const route = createLocalizedWorkflowRoute(baseRoute, locale.code);
+      const html = injectLdJson(createWorkflowRouteHtml(shell, route, "prod", ""), route, baseRoute.slug === "");
+      const name = `${locale.code}/${baseRoute.slug || "home"}`;
+      const canonical = `https://rom-weaver.com/${route.slug}`;
+
+      assert.ok(html.includes(`<title>${escapeHtml(route.title)}</title>`), `${name} title`);
+      assert.ok(html.includes(`<link rel="canonical" href="${canonical}">`), `${name} canonical`);
+      assert.ok(
+        html.includes(`<meta name="description" content="${escapeHtml(route.description)}">`),
+        `${name} description`,
+      );
+      assert.ok(html.includes(`property="og:locale" content="${locale.ogLocale}"`), `${name} og:locale`);
+      for (const alternate of workflowOgLocales(locale.code).alternates) {
+        assert.ok(
+          html.includes(`<meta property="og:locale:alternate" content="${alternate}" />`),
+          `${name} og:locale:alternate ${alternate}`,
+        );
+      }
+      for (const alternate of workflowLanguageAlternates(baseRoute.slug)) {
+        assert.ok(
+          html.includes(
+            `<link rel="alternate" hreflang="${alternate.hreflang}" href="https://rom-weaver.com/${alternate.slug}" />`,
+          ),
+          `${name} ${alternate.hreflang} alternate`,
+        );
+      }
+      assert.ok(!html.includes('type="text/markdown"'), `${name} omits a missing localized Markdown twin`);
+
+      const graph = JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/)?.[1])["@graph"];
+      const application = graph.find((entry) => entry["@type"] === "SoftwareApplication");
+      assert.equal(application.inLanguage, locale.hreflang, `${name} inLanguage`);
+      assert.equal(application.description, route.description, `${name} JSON-LD description`);
+      assert.equal(application.url, canonical, `${name} JSON-LD URL`);
+      assert.equal(
+        application.name,
+        baseRoute.slug === "" ? "rom-weaver" : route.title.replace(" | rom-weaver", ""),
+        `${name} JSON-LD name`,
+      );
+      assert.equal(
+        application.image,
+        `https://rom-weaver.com/${baseRoute.slug ? `social/${locale.code}-${baseRoute.slug}.png` : "social-preview.png"}`,
+        `${name} JSON-LD image`,
+      );
+      const breadcrumb = graph.find((entry) => entry["@type"] === "BreadcrumbList");
+      if (baseRoute.slug === "") {
+        assert.equal(breadcrumb, undefined, `${name} home breadcrumb`);
+        assert.ok(
+          graph.some((entry) => entry["@type"] === "WebSite"),
+          `${name} home WebSite`,
+        );
+      } else {
+        assert.deepEqual(breadcrumb.itemListElement[1], {
+          "@type": "ListItem",
+          item: canonical,
+          name: route.title.replace(" | rom-weaver", ""),
+          position: 2,
+        });
+      }
+    }
+  }
+});
+
+test("English workflow pages link every localized version and keep their Markdown twin", () => {
+  for (const route of [...Object.values(WORKFLOW_SEO_ROUTES), ...Object.values(WORKFLOW_ENTRY_ROUTES)]) {
+    const html = createWorkflowRouteHtml(routeShell, route, "prod", "");
+    const name = route.slug || "home";
+    for (const alternate of workflowLanguageAlternates(route.slug)) {
+      assert.ok(
+        html.includes(
+          `<link rel="alternate" hreflang="${alternate.hreflang}" href="https://rom-weaver.com/${alternate.slug}" />`,
+        ),
+        `${name} ${alternate.hreflang} alternate`,
+      );
+    }
+    for (const alternate of ["es_ES", "de_DE", "pt_BR"]) {
+      assert.ok(html.includes(`property="og:locale:alternate" content="${alternate}"`), `${name} ${alternate}`);
+    }
+    assert.ok(html.includes(`type="text/markdown" href="/${route.slug || "index"}.md"`), `${name} Markdown link`);
+  }
+});
+
+test("the sitemap lists every localized workflow page with full alternates", () => {
+  const sitemap = createSitemapSource();
+  for (const route of [...Object.values(WORKFLOW_SEO_ROUTES), ...Object.values(WORKFLOW_ENTRY_ROUTES)]) {
+    const alternates = workflowLanguageAlternates(route.slug);
+    for (const slug of [
+      route.slug,
+      ...WORKFLOW_LOCALES.map((locale) => localizedWorkflowSlug(route.slug, locale.code)),
+    ]) {
+      const entry = new RegExp(
+        `<url><loc>https://rom-weaver\\.com/${slug}</loc>(?:<lastmod>[^<]+</lastmod>)?([\\s\\S]*?)</url>`,
+      ).exec(sitemap)?.[1];
+      assert.ok(entry, `${slug || "home"} sitemap entry`);
+      for (const alternate of alternates) {
+        assert.ok(
+          entry.includes(
+            `<xhtml:link rel="alternate" hreflang="${alternate.hreflang}" href="https://rom-weaver.com/${alternate.slug}" />`,
+          ),
+          `${slug || "home"} sitemap ${alternate.hreflang} alternate`,
+        );
+      }
+    }
+  }
+  const locations = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map((match) => match[1]);
+  assert.equal(locations.length, new Set(locations).size);
+});
+
+test("localized route social cards ship with localized labels and titles", () => {
+  const cards = readRouteSocialCards();
+  const card = (path) => cards.find((entry) => entry.path === path);
+  assert.deepEqual(card("social/es-apply-rom-patches.png"), {
+    label: "Herramienta gratis en línea",
+    lang: "es",
+    path: "social/es-apply-rom-patches.png",
+    title: "Parcheador de ROM online: BPS, IPS, UPS y PPF",
+  });
+  assert.deepEqual(card("social/de-rom-save-editor.png"), {
+    label: "Kostenloses Online-Tool",
+    lang: "de",
+    path: "social/de-rom-save-editor.png",
+    title: "Savegame-Editor online: Pokémon, Zelda & mehr",
+  });
+  assert.equal(card("social/pt-br-apply-cheats.png")?.lang, "pt-BR");
+  assert.equal(card("social/es.png"), undefined);
+  assert.equal(new Set(cards.map((entry) => entry.path)).size, cards.length);
+});
+
+test("localized documents get BCP-47 page language and the UI shell language", () => {
+  const shell = '<html data-channel="prod" lang="en" translate="no"></html>';
+  assert.equal(
+    applyWorkflowLocaleHtml(shell, "pt-br"),
+    '<html data-channel="prod" lang="pt-BR" data-shell-language="pt-br" translate="no"></html>',
+  );
+  assert.equal(applyWorkflowLocaleHtml(shell, "en"), shell);
+});
+
+test("localized entry routes resolve static-host variants under the locale prefix", () => {
+  for (const slug of Object.keys(WORKFLOW_ENTRY_ROUTES)) {
+    for (const locale of ["es", "de", "pt-br"]) {
+      for (const pathname of [
+        `/${locale}/${slug}`,
+        `/${locale}/${slug}/`,
+        `/${locale}/${slug}.html`,
+        `/${locale}/${slug}/index.html`,
+      ]) {
+        assert.equal(readWorkflowEntryFromPathname(pathname), slug, pathname);
+        assert.equal(readWorkflowEntryFromPathname(`/rom-weaver${pathname}`, "/rom-weaver/"), slug, pathname);
+        assert.equal(readWorkflowEntryFromPathname(pathname, "/rom-weaver/"), null, pathname);
+      }
+    }
   }
 });

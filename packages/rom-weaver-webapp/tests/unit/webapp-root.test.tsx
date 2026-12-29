@@ -3,6 +3,7 @@ import http from "node:http";
 import { CHANNEL_BADGE } from "../../src/webapp/build-channel.ts";
 import { APP_VERSION } from "../../src/webapp/build-version.ts";
 import {
+  createLocalizedWorkflowRoute,
   createSocialImageMetadata,
   WHATS_NEW_ROUTE,
   WORKFLOW_ENTRY_ROUTES,
@@ -281,11 +282,16 @@ describe("the workbench shell", () => {
     expect(document.documentElement.dataset.alphaToolsEnabled).toBeDefined();
   });
 
-  it.each(["de", "es", "en"])("marks the document language as %s once the locale is active", async (language) => {
+  it.each([
+    ["de", "de"],
+    ["es", "es"],
+    ["en", "en"],
+    ["pt-br", "pt-BR"],
+  ])("marks the document language as %s once the locale is active", async (language, expected) => {
     document.documentElement.lang = "en";
     await renderRoot({ language });
 
-    expect(document.documentElement.lang).toBe(language);
+    expect(document.documentElement.lang).toBe(expected);
   });
 
   it("keeps a translated guide's language on the page and the interface language on the app", async () => {
@@ -1336,7 +1342,11 @@ describe("page metadata per view", () => {
       const root = await renderRoot({ currentView: "patcher" });
       expect(canonical.href).toBe("https://rom-weaver.com/apply-rom-patches");
       expect(metaElements.get("property:og:locale")?.content).toBe("en_US");
-      expect(document.querySelector('meta[property="og:locale:alternate"]')).toBeNull();
+      expect(
+        [...document.querySelectorAll('meta[property="og:locale:alternate"]')].map((meta) =>
+          meta.getAttribute("content"),
+        ),
+      ).toEqual(["es_ES", "de_DE", "pt_BR"]);
       expect(document.querySelector('meta[property="article:modified_time"]')).toBeNull();
       root.rerenderOnView("whats-new");
       await waitFor(() => expect(document.title).toBe(title));
@@ -1359,6 +1369,53 @@ describe("page metadata per view", () => {
     } finally {
       canonical.remove();
       for (const meta of metaElements.values()) meta.remove();
+    }
+  });
+
+  it("syncs localized metadata, alternates, and the localized social card on a localized route", async () => {
+    const route = createLocalizedWorkflowRoute(WORKFLOW_SEO_ROUTES.patcher, "es");
+    const title = withChannelBadge(route.title, CHANNEL_BADGE);
+    const canonical = document.createElement("link");
+    canonical.rel = "canonical";
+    const metaElements = new Map<string, HTMLMetaElement>();
+    const addMeta = (attribute: string, name: string) => {
+      const meta = document.createElement("meta");
+      meta.setAttribute(attribute, name);
+      document.head.append(meta);
+      metaElements.set(`${attribute}:${name}`, meta);
+      return meta;
+    };
+    for (const name of ["description", "twitter:title", "twitter:description"]) addMeta("name", name);
+    for (const name of ["og:title", "og:description", "og:type", "og:url"]) addMeta("property", name);
+    const localeMeta = addMeta("property", "og:locale");
+    localeMeta.content = "en_US";
+    for (const [attribute, name] of createSocialImageMetadata(route.slug, title)) addMeta(attribute, name);
+    document.head.append(canonical);
+    window.history.replaceState({}, "", "/es/apply-rom-patches");
+    try {
+      await renderRoot({ currentView: "patcher" });
+      await waitFor(() => expect(document.title).toBe(title));
+
+      expect(metaElements.get("property:og:locale")?.content).toBe("es_ES");
+      expect(
+        [...document.querySelectorAll('meta[property="og:locale:alternate"]')].map((meta) =>
+          meta.getAttribute("content"),
+        ),
+      ).toEqual(["en_US", "de_DE", "pt_BR"]);
+      expect(metaElements.get("name:description")?.content).toBe(route.description);
+      expect(metaElements.get("property:og:url")?.content).toBe("https://rom-weaver.com/es/apply-rom-patches");
+      expect(canonical.href).toBe("https://rom-weaver.com/es/apply-rom-patches");
+      expect(metaElements.get("property:og:image")?.content).toBe(
+        "https://rom-weaver.com/social/es-apply-rom-patches.png",
+      );
+      expect(metaElements.get("name:twitter:image")?.content).toBe(
+        "https://rom-weaver.com/social/es-apply-rom-patches.png",
+      );
+    } finally {
+      window.history.replaceState({}, "", "/");
+      canonical.remove();
+      for (const meta of metaElements.values()) meta.remove();
+      for (const alternate of document.querySelectorAll('meta[property="og:locale:alternate"]')) alternate.remove();
     }
   });
 
