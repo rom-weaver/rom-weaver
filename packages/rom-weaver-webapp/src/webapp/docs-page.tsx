@@ -4,7 +4,7 @@ import { type ComponentProps, useEffect, useMemo, useReducer, useRef, useState }
 import { DOC_PAGE_LOADERS, DOC_ROUTES } from "virtual:rom-weaver-docs";
 import { copyToClipboard } from "../lib/clipboard.ts";
 import { createLogger } from "../lib/logging.ts";
-import { CHANNEL_BADGE } from "./build-channel.ts";
+import { CHANNEL_BADGE, IS_PRODUCTION_CHANNEL } from "./build-channel.ts";
 import { LoadRetryNotice } from "./components/load-retry-notice.tsx";
 import { RelatedStrip } from "./components/related-strip.tsx";
 import { DocsToolLinks } from "./components/docs-tool-links.tsx";
@@ -16,6 +16,7 @@ import {
   createDocsSeoMetadata,
   DOC_LANGUAGE_NAMES,
   docLanguageAlternates,
+  docsRobotsContent,
   groupDocRoutes,
   readDocsSlugFromPathname,
 } from "./docs-routing.mjs";
@@ -71,6 +72,7 @@ const syncDocsSeoMetadata = (route: DocRoute) => {
   }
   document.querySelector<HTMLMetaElement>('meta[property="og:type"]')?.setAttribute("content", "article");
   canonical?.setAttribute("href", canonicalUrl);
+  setDocumentMeta("name", "robots", docsRobotsContent(route.noindex === true, IS_PRODUCTION_CHANNEL ? "prod" : "dev"));
   setDocumentMeta("property", "og:locale", route.ogLocale);
   for (const element of document.querySelectorAll('meta[property="og:locale:alternate"]')) element.remove();
   for (const locale of route.ogLocaleAlternates) {
@@ -713,7 +715,10 @@ const DocsPage = ({
     };
   }, [active, html, localizer]);
   useEffect(() => {
-    if (!active) return;
+    if (!active) {
+      setDocumentMeta("name", "robots", IS_PRODUCTION_CHANNEL ? "index, follow" : "noindex, nofollow");
+      return;
+    }
     syncDocsSeoMetadata(route);
   }, [active, route]);
   useEffect(() => setSampleBase(assetBaseUrl || AUTHORED_SAMPLE_BASE), [assetBaseUrl]);

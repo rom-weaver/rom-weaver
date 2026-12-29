@@ -10,6 +10,8 @@ type PlayerSetting = {
   label: string;
   info: string;
   value: string;
+  /** The core option's default value, when EmulatorJS exposes it. */
+  defaultValue?: string;
   /** The core reads it only when it starts. */
   restart: boolean;
   choices: { value: string; label: string }[];
@@ -43,10 +45,6 @@ type PlayerMenuData = {
   binding: { player: number; id: number } | null;
   cheats: PlayerCheat[];
 };
-
-/** EmulatorJS downloads a state by default; the app keeps its states in the browser. */
-const PLAYER_DEFAULT_SETTINGS = `
-      EJS_defaultOptions = { ...(typeof EJS_defaultOptions === "object" ? EJS_defaultOptions : {}), "save-state-location": "browser" };`;
 
 /**
  * EmulatorJS's rows carry no name. It asks `hideSettings` about each name just before it creates that row. Both calls
@@ -102,16 +100,28 @@ const TAG_PLAYER_SETTINGS = `
 
 /** Declares `createPlayerMenu(getEmulator)` inside the player controls script. */
 const PLAYER_MENU_SCRIPT = `
-        const createPlayerMenu = (getEmulator, { showSaveInterval }) => {
+        const createPlayerMenu = (getEmulator, { showSaveInterval = false, onControlsChanged, onCheatsChanged } = {}) => {
           const PLAYERS = 4;
           const all = (root, selector) => (root ? [...root.querySelectorAll(selector)] : []);
           const text = (node) => (node && node.textContent ? node.textContent.trim() : "");
 
           // The settings menu is pages of rows. A page is found by its title and by what its rows are.
           const readPages = () => {
-            const root = getEmulator().frontend.settingsMenu;
+            const emulator = getEmulator();
+            const root = emulator.frontend.settingsMenu;
             const nested = root && root.querySelector(".ejs_settings_transition");
             if (!nested) return [];
+            const coreDefaults = new Map();
+            try {
+              const json = emulator.gameManager && emulator.gameManager.getCoreOptionsJSON
+                ? emulator.gameManager.getCoreOptionsJSON()
+                : null;
+              if (json && Array.isArray(json.options)) {
+                for (const option of json.options) coreDefaults.set(option.key, option.default);
+              }
+            } catch (error) {
+              console.warn("Could not read the core option defaults", error);
+            }
             const [home, ...pages] = [...nested.children];
             const titled = pages.map((page) => ({
               title: text(page.querySelector(".ejs_back_button .ejs_menu_text_a")),
@@ -133,16 +143,19 @@ const PLAYER_MENU_SCRIPT = `
               if (!page) return;
               const buttons = all(page.list, ":scope > .ejs_option_row");
               const selected = buttons.find((button) => button.classList.contains("ejs_option_row_selected"));
-              section.settings.push({
+              const name = row.dataset.ejsSetting || "";
+              const setting = {
                 id: sectionTitle + "/" + label,
-                name: row.dataset.ejsSetting || "",
+                name,
                 label,
                 info: row.title || "",
                 value: selected ? selected.getAttribute("ejs_value") : "",
                 restart: /restart/i.test(sectionTitle + " " + label),
                 choices: buttons.map((button) => ({ value: button.getAttribute("ejs_value"), label: text(button) })),
                 buttons,
-              });
+              };
+              if (coreDefaults.has(name)) setting.defaultValue = coreDefaults.get(name);
+              section.settings.push(setting);
             };
             for (const row of all(home, ":scope > .ejs_settings_main_bar")) {
               if (row.querySelector(".ejs_settings_main_bar_selected")) {
@@ -214,20 +227,67 @@ const PLAYER_MENU_SCRIPT = `
             if (!controls[player][id]) controls[player][id] = {};
             return controls[player][id];
           };
-          const controlsChanged = () => {
-            getEmulator().frontend.checkGamepadInputs();
-            getEmulator().saveSettings();
-          };
-          const replaceControls = (controls) => {
+          const applyControls = (controls) => {
             const emulator = getEmulator();
             if (emulator.stopAllAutofire) emulator.stopAllAutofire();
             emulator.controls = controls;
-            emulator.setupKeys();
-            controlsChanged();
+            if (typeof emulator.setupKeys === "function") emulator.setupKeys();
+            emulator.frontend.checkGamepadInputs();
+            emulator.saveSettings();
+          };
+          const controlsChanged = () => {
+            const emulator = getEmulator();
+            emulator.frontend.checkGamepadInputs();
+            emulator.saveSettings();
+            onControlsChanged?.();
+          };
+          const runtimeControls = (map) => {
+            const controls = {};
+            for (const player of Object.keys(map || {})) {
+              const buttons = map[player] || {};
+              const runtime = {};
+              for (const id of Object.keys(buttons)) {
+                const binding = buttons[id] || {};
+                const rawValue = binding.keyCode !== undefined ? binding.keyCode : binding.value;
+                const value = typeof rawValue === "number" ? rawValue : Number(rawValue) || 0;
+                const rawGamepad = binding.gamepad !== undefined ? binding.gamepad : binding.value2;
+                const runtimeBinding = {
+                  value,
+                  value2: rawGamepad === undefined || rawGamepad === null ? "" : String(rawGamepad),
+                };
+                if (binding.autofire === true) runtimeBinding.autofire = true;
+                runtime[id] = runtimeBinding;
+              }
+              controls[player] = runtime;
+            }
+            return controls;
+          };
+          const builtinControls = () => {
+            const emulator = getEmulator();
+            const host = typeof window === "undefined" ? {} : window;
+            const source =
+              emulator.__romWeaverBuiltinControls || host.__romWeaverBuiltinControls || emulator.defaultControllers || {};
+            const controls = JSON.parse(JSON.stringify(source));
+            for (let player = 0; player < PLAYERS; player += 1) {
+              if (!controls[player] || typeof controls[player] !== "object" || Array.isArray(controls[player])) {
+                controls[player] = {};
+              }
+            }
+            return controls;
+          };
+          const mergeRuntimeControls = (overrides) => {
+            const controls = builtinControls();
+            const overlay = runtimeControls(overrides);
+            for (const player of Object.keys(overlay)) {
+              if (!controls[player] || typeof controls[player] !== "object") controls[player] = {};
+              for (const id of Object.keys(overlay[player])) controls[player][id] = overlay[player][id];
+            }
+            return controls;
           };
           const cheatsChanged = () => {
             getEmulator().frontend.updateCheatUI();
             getEmulator().saveSettings();
+            onCheatsChanged?.();
           };
           const cancelBinding = () => {
             const frontend = getEmulator().frontend;
@@ -263,8 +323,26 @@ const PLAYER_MENU_SCRIPT = `
               control.value2 = "";
               controlsChanged();
             },
-            "bind-reset": () => replaceControls(JSON.parse(JSON.stringify(getEmulator().defaultControllers))),
-            "bind-clear-all": () => replaceControls({ 0: {}, 1: {}, 2: {}, 3: {} }),
+            "bind-reset": () => {
+              const host = typeof window === "undefined" ? {} : window;
+              applyControls(mergeRuntimeControls(host.__romWeaverInheritedControls || {}));
+              onControlsChanged?.("reset");
+            },
+            "bind-reset-to": (controls) => applyControls(mergeRuntimeControls(controls)),
+            "bind-clear-all": () => {
+              const emulator = getEmulator();
+              const source = emulator.defaultControllers || {};
+              const cleared = {};
+              for (const player of Object.keys(source)) {
+                cleared[player] = {};
+                for (const id of Object.keys(source[player] || {})) cleared[player][id] = { value: 0, value2: "" };
+              }
+              for (let player = 0; player < PLAYERS; player += 1) {
+                if (!cleared[player] || typeof cleared[player] !== "object") cleared[player] = {};
+              }
+              applyControls(cleared);
+              onControlsChanged?.("clear-all");
+            },
             autofire: ({ player, id, value }) => {
               controlOf({ player, id }).autofire = !!value;
               if (!value && getEmulator().stopAutofire) getEmulator().stopAutofire(player, id);
@@ -290,6 +368,7 @@ const PLAYER_MENU_SCRIPT = `
               cheat.checked = !!value;
               emulator.cheatChanged(cheat.checked, cheat.code, index);
               emulator.saveSettings();
+              onCheatsChanged?.();
             },
             "cheat-remove": (index) => {
               const emulator = getEmulator();
@@ -303,5 +382,5 @@ const PLAYER_MENU_SCRIPT = `
           return { read, commands, cancelBinding };
         };`;
 
-export type { PlayerControl, PlayerMenuData, PlayerSetting };
-export { PLAYER_DEFAULT_SETTINGS, PLAYER_MENU_SCRIPT, TAG_PLAYER_SETTINGS };
+export type { PlayerMenuData, PlayerSetting };
+export { PLAYER_MENU_SCRIPT, TAG_PLAYER_SETTINGS };

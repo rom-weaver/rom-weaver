@@ -1,6 +1,6 @@
 # Calculate and compare ROM checksums online
 
-Calculate CRC32, MD5, SHA-1, and other file checksums in your browser, then compare them with an expected value. Your file stays on your device.
+Calculate CRC32, MD5, SHA-1, and other file checksums, including RetroAchievements (RA) hashes, in your browser. Your file stays on your device.
 
 To identify your file, use [Identify a ROM by checksum](identify-roms-browser.md). Already have a hash? Use [ROM checksum search](search-rom-checksums-browser.md) to find database records. For terminal procedures, see [Hash a file](identify-and-hash-files.md#hash-a-file).
 
@@ -24,7 +24,7 @@ To identify your file, use [Identify a ROM by checksum](identify-roms-browser.md
 Each added file gets its own result card, and a new drop replaces the earlier files. You can add a text file, patch, ROM, archive, or any other file. Select a checksum row to copy its value.
 
 <figure class="docs-screenshot">
-  <img src="../screenshots/checksum-initial-light.webp" alt="The checksum page shows 0x01 Input and 0x02 Options, with algorithm choices and Auto extract checked" width="1280" height="960">
+  <img src="../screenshots/checksum-initial-light.webp" alt="The checksum page shows 0x01 Input and 0x02 Options, with algorithm choices and Auto extract checked" width="1280" height="960" loading="lazy" decoding="async">
   <figcaption>Choose algorithms and extraction in Options before adding a file.</figcaption>
 </figure>
 
@@ -48,8 +48,10 @@ The [checksum support table](../reference/formats.md#checksum-support) lists eve
 
 <figure class="docs-screenshot">
   <picture>
+    <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/checksum-mobile-dark.avif" width="390" height="1200">
+    <source type="image/avif" srcset="../screenshots/checksum-desktop-light.avif" width="1280" height="960">
     <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/checksum-mobile-dark.webp" width="390" height="1200">
-    <img src="../screenshots/checksum-desktop-light.webp" alt="File checksum choices, Auto extract, and a matching SHA-256" width="1280" height="960">
+    <img src="../screenshots/checksum-desktop-light.webp" alt="File checksum choices, Auto extract, and a matching SHA-256" width="1280" height="960" loading="lazy" decoding="async">
   </picture>
   <figcaption>A pasted SHA-256 matches the calculated value.</figcaption>
 </figure>

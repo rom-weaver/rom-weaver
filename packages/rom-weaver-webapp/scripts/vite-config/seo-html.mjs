@@ -346,9 +346,9 @@ ${[...Object.values(WORKFLOW_SEO_ROUTES), ...Object.values(WORKFLOW_ENTRY_ROUTES
   .map((route) => sitemapEntry(route.slug, readWorkflowLastmod(route, workflowSourceLastmods)))
   .join("\n")}
 ${sitemapEntry(WHATS_NEW_ROUTE.slug, releaseLastmod)}
-${DOC_SOURCES.map((source) =>
-  sitemapEntry(source.slug, docLastmods.get(source.slug), sitemapLanguageAlternates(source.slug)),
-).join("\n")}
+${DOC_SOURCES.filter((source) => !source.noindex)
+  .map((source) => sitemapEntry(source.slug, docLastmods.get(source.slug), sitemapLanguageAlternates(source.slug)))
+  .join("\n")}
 </urlset>
 `;
 };

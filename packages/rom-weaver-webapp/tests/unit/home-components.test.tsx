@@ -61,6 +61,23 @@ describe("HomePage", () => {
     expect(guides?.querySelector("a[href='/tools/docs/extract-z3ds']")?.textContent).toBe("Z3DS to 3DS guide");
     expect(guides?.querySelector("a[href='/tools/docs/convert-to-z3ds']")?.textContent).toBe("3DS to Z3DS guide");
     expect(guides?.querySelector("a[href='/tools/docs/convert-cia-to-cci']")?.textContent).toBe("CIA to CCI guide");
+    expect(guides?.querySelector("a[href='/tools/docs/patch-ps2-games']")?.textContent).toBe("Patch PS2 games");
+    expect(guides?.querySelector("a[href='/tools/docs/patch-gamecube-wii-games']")?.textContent).toBe(
+      "Patch GameCube and Wii games",
+    );
+    expect(guides?.querySelector("a[href='/tools/docs/patch-3ds-roms']")?.textContent).toBe("Patch Nintendo 3DS ROMs");
+    expect(guides?.querySelector("a[href='/tools/docs/comparisons']")?.textContent).toBe("Compare with other tools");
+    expect(guides?.querySelector("a[href='/tools/docs/edit-rom-headers']")?.textContent).toBe("Edit ROM headers");
+    expect(guides?.querySelector("a[href='/tools/docs/pokemon-save-editor']")?.textContent).toBe("Edit Pokémon saves");
+    expect(guides?.querySelector("a[href='/tools/docs/convert-game-saves-browser']")?.textContent).toBe(
+      "Convert game saves",
+    );
+    expect(Array.from(guides?.querySelectorAll("h3") ?? [], (heading) => heading.textContent)).toEqual([
+      "Patching guides",
+      "Converting guides",
+      "Checksum guides",
+      "Save editing guides",
+    ]);
     const offline = container.querySelector("a[href='/tools/docs/browser-settings#prepare-for-offline-use']");
     expect(offline?.textContent).toBe("Prepare for offline use");
     expect(offline?.parentElement?.textContent).toContain("separate downloads");

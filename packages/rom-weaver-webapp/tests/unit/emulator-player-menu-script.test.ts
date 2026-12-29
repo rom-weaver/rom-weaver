@@ -19,7 +19,13 @@ const option = (value: string, label: string, selected = false) =>
   `<button class="ejs_option_row${selected ? " ejs_option_row_selected" : ""}" ejs_value="${value}">${label}</button>`;
 
 /** The parts of EmulatorJS's menus the script reads, shaped as EmulatorJS builds them. */
-const startMenu = ({ showSaveInterval = false, settingName = "" } = {}) => {
+const startMenu = ({
+  showSaveInterval = false,
+  settingName = "",
+  onControlsChanged = undefined as ((action?: string) => void) | undefined,
+  onCheatsChanged = undefined as (() => void) | undefined,
+  window = {} as Record<string, unknown>,
+} = {}) => {
   const settingsMenu = document.createElement("div");
   settingsMenu.innerHTML = `<div class="ejs_settings_transition"><div class="ejs_setting_menu">${row("Virtual Gamepad")}</div>${page(
     "Virtual Gamepad",
@@ -40,6 +46,12 @@ const startMenu = ({ showSaveInterval = false, settingName = "" } = {}) => {
     cheatChanged: vi.fn(),
     cheats: [{ checked: false, code: "AAAA", desc: "Built in", is_permanent: true }] as Record<string, unknown>[],
     controls: { 0: {} } as Record<number, Record<number, Record<string, unknown>>>,
+    defaultControllers: {
+      0: {
+        8: { value: 90, value2: "BUTTON_1" },
+        9: { value: 67, value2: "BUTTON_3" },
+      },
+    } as Record<number, Record<number, Record<string, unknown>>>,
     frontend: {
       checkGamepadInputs: vi.fn(),
       clearRemapTarget: () => {
@@ -54,16 +66,30 @@ const startMenu = ({ showSaveInterval = false, settingName = "" } = {}) => {
     },
     keyMap: { 65: "a" },
     saveSettings: vi.fn(),
+    setupKeys: vi.fn(),
   };
+  emulator.setupKeys.mockImplementation(() => {
+    for (const player of [0, 1, 2, 3]) {
+      expect(emulator.controls[player]).toBeTypeOf("object");
+      expect(emulator.controls[player]).not.toBeNull();
+    }
+  });
   const menu = runInNewContext(
-    `${PLAYER_MENU_SCRIPT}; createPlayerMenu(() => emulator, { showSaveInterval: ${showSaveInterval} });`,
+    `${PLAYER_MENU_SCRIPT}; createPlayerMenu(() => emulator, {
+      showSaveInterval: ${showSaveInterval},
+      onControlsChanged: onControlsChanged,
+      onCheatsChanged: onCheatsChanged,
+    });`,
     {
       emulator,
       Event,
       MouseEvent,
+      onCheatsChanged,
+      onControlsChanged,
+      window,
     },
   ) as { read: () => PlayerMenuData; commands: Commands };
-  return { emulator, menu, settingsMenu };
+  return { emulator, menu, settingsMenu, window };
 };
 
 afterEach(() => vi.restoreAllMocks());
@@ -160,5 +186,107 @@ describe("player menu frame script", () => {
     menu.commands["cheat-remove"]?.(1);
     expect(menu.read().cheats.map((cheat) => cheat.name)).toEqual(["Built in"]);
     expect(emulator.cheatChanged).toHaveBeenCalledWith(false, "BBBB", 1);
+  });
+
+  it("reads core option defaults for the settings catalog", () => {
+    const callbacks = startMenu({ settingName: "fps" });
+    callbacks.emulator.gameManager = {
+      getCoreOptionsJSON: () => ({ options: [{ default: "hide", key: "fps" }] }),
+    };
+    expect(callbacks.menu.read().sections[0]?.settings[0]?.defaultValue).toBe("hide");
+  });
+
+  it("reports control and cheat edits, and applies explicit reset targets silently", () => {
+    const onControlsChanged = vi.fn();
+    const onCheatsChanged = vi.fn();
+    const { emulator, menu } = startMenu({ onCheatsChanged, onControlsChanged });
+    menu.commands["bind-start"]?.({ id: 8, player: 0 });
+    menu.commands["bind-key"]?.(65);
+    expect(onControlsChanged).toHaveBeenLastCalledWith();
+    menu.commands["bind-clear"]?.({ id: 8, player: 0 });
+    expect(onControlsChanged).toHaveBeenCalledTimes(2);
+    menu.commands["bind-clear-all"]?.();
+    expect(onControlsChanged).toHaveBeenLastCalledWith("clear-all");
+    menu.commands["cheat-add"]?.({ code: "BBBB", name: "Lives" });
+    expect(onCheatsChanged).toHaveBeenCalledOnce();
+
+    onControlsChanged.mockClear();
+    menu.commands["bind-reset-to"]?.({ 0: { 8: { gamepad: "BUTTON_2", keyCode: 65 } } });
+    expect(emulator.controls).toMatchObject({ 0: { 8: { value: 65, value2: "BUTTON_2" } } });
+    expect(onControlsChanged).not.toHaveBeenCalled();
+  });
+
+  it("resets controls from inherited or built-in defaults and marks the reset", () => {
+    const onControlsChanged = vi.fn();
+    const window = {
+      __romWeaverInheritedControls: { 0: { 8: { value: 65, value2: "BUTTON_2" } } },
+    };
+    const { emulator, menu } = startMenu({ onControlsChanged, window });
+    Object.assign(emulator, {
+      __romWeaverBuiltinControls: { 0: { 8: { value: 90, value2: "BUTTON_1" } } },
+    });
+    menu.commands["bind-reset"]?.();
+    expect(emulator.controls).toMatchObject({ 0: { 8: { value: 65, value2: "BUTTON_2" } } });
+    expect(onControlsChanged).toHaveBeenLastCalledWith("reset");
+    delete window.__romWeaverInheritedControls;
+    menu.commands["bind-reset"]?.();
+    expect(emulator.controls).toMatchObject({ 0: { 8: { value: 90, value2: "BUTTON_1" } } });
+  });
+
+  it("resets sparse inherited controls onto four-player built-in defaults", () => {
+    const onControlsChanged = vi.fn();
+    const window = {
+      __romWeaverInheritedControls: { 0: { 8: { value: 90, value2: "BUTTON_1" } } },
+    };
+    const { emulator, menu } = startMenu({ onControlsChanged, window });
+    Object.assign(emulator, {
+      __romWeaverBuiltinControls: {
+        0: {
+          8: { value: 90, value2: "BUTTON_1" },
+          9: { value: 67, value2: "BUTTON_3" },
+        },
+      },
+    });
+    expect(() => menu.commands["bind-reset"]?.()).not.toThrow();
+    expect(emulator.setupKeys).toHaveBeenCalled();
+    expect(emulator.controls[0]?.[8]).toEqual({ value: 90, value2: "BUTTON_1" });
+    expect(emulator.controls[0]?.[9]).toEqual({ value: 67, value2: "BUTTON_3" });
+    expect(emulator.controls[1]).toEqual({});
+    expect(emulator.controls[2]).toEqual({});
+    expect(emulator.controls[3]).toEqual({});
+    expect(onControlsChanged).toHaveBeenLastCalledWith("reset");
+  });
+
+  it("clears a player override that the launch-time built-in snapshot does not hold", () => {
+    const { emulator, menu } = startMenu();
+    Object.assign(emulator, {
+      __romWeaverBuiltinControls: {
+        0: { 8: { value: 90, value2: "BUTTON_1" } },
+        1: {},
+        2: {},
+        3: {},
+      },
+      defaultControllers: {
+        1: { 8: { value: 88, value2: "BUTTON_2" } },
+      },
+    });
+    menu.commands["bind-reset-to"]?.({ 0: { 8: { keyCode: 81 } } });
+    expect(emulator.controls[1]?.[8]).toBeUndefined();
+    for (const player of [0, 1, 2, 3]) expect(emulator.controls[player]).toBeTypeOf("object");
+  });
+
+  it("merges sparse reset-to and clear-all maps into four players", () => {
+    const onControlsChanged = vi.fn();
+    const { emulator, menu } = startMenu({ onControlsChanged });
+    expect(() => menu.commands["bind-reset-to"]?.({ 0: { 8: { keyCode: 81 } } })).not.toThrow();
+    expect(emulator.controls[0]?.[8]).toEqual({ value: 81, value2: "" });
+    expect(emulator.controls[0]?.[9]).toEqual({ value: 67, value2: "BUTTON_3" });
+    expect(emulator.controls[1]).toEqual({});
+    expect(emulator.controls[2]).toEqual({});
+    expect(emulator.controls[3]).toEqual({});
+    expect(onControlsChanged).not.toHaveBeenCalled();
+    expect(() => menu.commands["bind-clear-all"]?.()).not.toThrow();
+    expect(emulator.controls[0]?.[8]).toEqual({ value: 0, value2: "" });
+    for (const player of [0, 1, 2, 3]) expect(emulator.controls[player]).toBeTypeOf("object");
   });
 });

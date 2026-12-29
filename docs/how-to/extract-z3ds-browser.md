@@ -34,13 +34,13 @@ If your compressed file is inside ZIP or 7z, you can add that archive instead. E
     <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/extract-z3ds-mobile-light.avif" width="1170" height="1223">
     <source type="image/avif" srcset="../screenshots/extract-z3ds-desktop-light.avif" width="1770" height="924">
     <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/extract-z3ds-mobile-light.webp" width="1170" height="1223">
-    <img src="../screenshots/extract-z3ds-desktop-light.webp" alt="Extract with a practice ZCCI and the CCI it contains in the light theme" width="1770" height="924">
+    <img src="../screenshots/extract-z3ds-desktop-light.webp" alt="Extract with a practice ZCCI and the CCI it contains in the light theme" width="1770" height="924" loading="lazy" decoding="async">
   </picture>
   <picture data-docs-screenshot-theme="dark">
     <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/extract-z3ds-mobile-dark.avif" width="1170" height="1223">
     <source type="image/avif" srcset="../screenshots/extract-z3ds-desktop-dark.avif" width="1770" height="924">
     <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/extract-z3ds-mobile-dark.webp" width="1170" height="1223">
-    <img src="../screenshots/extract-z3ds-desktop-dark.webp" alt="Extract with a practice ZCCI and the CCI it contains in the dark theme" width="1770" height="924">
+    <img src="../screenshots/extract-z3ds-desktop-dark.webp" alt="Extract with a practice ZCCI and the CCI it contains in the dark theme" width="1770" height="924" loading="lazy" decoding="async">
   </picture>
   <figcaption>The practice ZCCI and its extracted CCI.</figcaption>
 </figure>

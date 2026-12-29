@@ -39,6 +39,7 @@ vi.mock("../../../src/storage/browser/emulator-saves.ts", async (importOriginal)
 vi.mock("../../../src/public/react/components/emulator-document.ts", () => ({
   createEmulatorDocument: () => "<!doctype html><html><body></body></html>",
   createEmulatorGameIdentity: ({ checksum }: { checksum: string }) => ({
+    checksum,
     gameId: 1,
     gameName: checksum,
     saveId: checksum,

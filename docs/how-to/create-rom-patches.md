@@ -45,13 +45,13 @@ Each card shows the selected file, size, detected system, and checksums. Open **
     <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/create-inputs-mobile-light.avif" width="1170" height="869">
     <source type="image/avif" srcset="../screenshots/create-inputs-desktop-light.avif" width="1770" height="785">
     <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/create-inputs-mobile-light.webp" width="1170" height="869">
-    <img src="../screenshots/create-inputs-desktop-light.webp" alt="Cropped Create workflow showing the Original and Modified homebrew sample cards in the light theme" width="1770" height="785">
+    <img src="../screenshots/create-inputs-desktop-light.webp" alt="Cropped Create workflow showing the Original and Modified homebrew sample cards in the light theme" width="1770" height="785" loading="lazy" decoding="async">
   </picture>
   <picture data-docs-screenshot-theme="dark">
     <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/create-inputs-mobile-dark.avif" width="1170" height="869">
     <source type="image/avif" srcset="../screenshots/create-inputs-desktop-dark.avif" width="1770" height="785">
     <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/create-inputs-mobile-dark.webp" width="1170" height="869">
-    <img src="../screenshots/create-inputs-desktop-dark.webp" alt="Cropped Create workflow showing the Original and Modified homebrew sample cards in the dark theme" width="1770" height="785">
+    <img src="../screenshots/create-inputs-desktop-dark.webp" alt="Cropped Create workflow showing the Original and Modified homebrew sample cards in the dark theme" width="1770" height="785" loading="lazy" decoding="async">
   </picture>
   <figcaption>Original is the clean starting file. Modified is the result your patch must rebuild.</figcaption>
 </figure>
@@ -108,13 +108,13 @@ To change an existing patch's format, [convert it](convert-patch-format-browser.
     <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/create-output-mobile-light.avif" width="1170" height="666">
     <source type="image/avif" srcset="../screenshots/create-output-desktop-light.avif" width="1770" height="568">
     <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/create-output-mobile-light.webp" width="1170" height="666">
-    <img src="../screenshots/create-output-desktop-light.webp" alt="Cropped Create output card with patch name, BPS format, options, and CREATE &amp; DOWNLOAD PATCH button in the light theme" width="1770" height="568">
+    <img src="../screenshots/create-output-desktop-light.webp" alt="Cropped Create output card with patch name, BPS format, options, and CREATE &amp; DOWNLOAD PATCH button in the light theme" width="1770" height="568" loading="lazy" decoding="async">
   </picture>
   <picture data-docs-screenshot-theme="dark">
     <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/create-output-mobile-dark.avif" width="1170" height="666">
     <source type="image/avif" srcset="../screenshots/create-output-desktop-dark.avif" width="1770" height="568">
     <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/create-output-mobile-dark.webp" width="1170" height="666">
-    <img src="../screenshots/create-output-desktop-dark.webp" alt="Cropped Create output card with patch name, BPS format, options, and CREATE &amp; DOWNLOAD PATCH button in the dark theme" width="1770" height="568">
+    <img src="../screenshots/create-output-desktop-dark.webp" alt="Cropped Create output card with patch name, BPS format, options, and CREATE &amp; DOWNLOAD PATCH button in the dark theme" width="1770" height="568" loading="lazy" decoding="async">
   </picture>
   <figcaption>The output controls set the patch name, format, and archive type.</figcaption>
 </figure>

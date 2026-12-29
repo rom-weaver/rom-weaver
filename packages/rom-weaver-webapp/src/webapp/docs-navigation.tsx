@@ -62,12 +62,16 @@ const warmDocsHtml = (slug: string) => {
   void preloadDocsRouteHtml(slug).catch(() => undefined);
 };
 
+const ENGLISH_SLUG_BY_SLUG = new Map(DOC_SOURCES.map((source) => [source.slug, source.englishSlug]));
+const DOC_NAV_ROUTE_BY_SLUG = new Map(DOC_SHELVES.flatMap((shelf) => shelf.routes.map((route) => [route.slug, route])));
+const DOC_SHELF_BY_SLUG = new Map(
+  DOC_SHELVES.flatMap((shelf) => shelf.routes.map((route) => [route.slug, shelf] as const)),
+);
+
 /** A translation is shelved, and audience-switched, with the English guide it translates. */
-const englishSlugFor = (slug: string) => DOC_SOURCES.find((source) => source.slug === slug)?.englishSlug ?? slug;
-const findDocNavRoute = (slug: string) =>
-  DOC_SHELVES.flatMap((shelf) => shelf.routes).find((r) => r.slug === englishSlugFor(slug));
-const docShelfFor = (slug: string) =>
-  DOC_SHELVES.find((shelf) => shelf.routes.some((route) => route.slug === englishSlugFor(slug)));
+const englishSlugFor = (slug: string) => ENGLISH_SLUG_BY_SLUG.get(slug) ?? slug;
+const findDocNavRoute = (slug: string) => DOC_NAV_ROUTE_BY_SLUG.get(englishSlugFor(slug));
+const docShelfFor = (slug: string) => DOC_SHELF_BY_SLUG.get(englishSlugFor(slug));
 const routesForAudience = (shelf: DocShelf, audience: DocsAudience) =>
   shelf.routes.filter((route) => !route.audience || route.audience === audience);
 /** The pages before and after a guide, in the order the sidebar lists them for one audience. */

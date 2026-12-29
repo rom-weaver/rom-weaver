@@ -11,11 +11,15 @@
       },
       {
         "name": "Apply",
-        "path": "/apply-rom-patches/"
+        "path": "/apply-rom-patches"
       },
       {
         "name": "Create",
-        "path": "/create-rom-patch/"
+        "path": "/create-rom-patch"
+      },
+      {
+        "name": "DocsGuide",
+        "path": "/docs/extract-chd"
       }
     ],
     "scores": {

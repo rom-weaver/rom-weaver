@@ -13,7 +13,7 @@ const SHELL = [
   "</head><body></body></html>",
 ].join("\n");
 
-const route = (overrides: Record<string, string> = {}) => ({
+const route = (overrides: Record<string, string | true> = {}) => ({
   description: "How to apply a patch.",
   slug: "docs/faq",
   title: "FAQ",
@@ -97,6 +97,16 @@ describe("createDocsRouteHtml", () => {
         position: 2,
       });
     }
+  });
+
+  it("marks noindex guides noindex, follow in production and keeps other guides indexable", () => {
+    const indexed = createDocsRouteHtml(SHELL, route(), "prod", "");
+    expect(indexed).toContain('<meta name="robots" content="index, follow" />');
+    const noindex = createDocsRouteHtml(SHELL, route({ noindex: true }), "prod", "");
+    expect(noindex).toContain('<meta name="robots" content="noindex, follow" />');
+    expect(createDocsRouteHtml(SHELL, route({ noindex: true }), "beta", "Beta")).toContain(
+      '<meta name="robots" content="noindex, nofollow" />',
+    );
   });
 
   it("publishes the modification time in article metadata when known", () => {
@@ -230,9 +240,9 @@ describe("documentation image paths", () => {
     expect(html).toContain('<img src="/docs/screenshots/patch-form.png">');
   });
 
-  it("keeps Markdown image rewriting unchanged", () => {
+  it("lazy-loads Markdown images after rewriting their paths", () => {
     expect(render("![Patch form](../screenshots/patch-form.png)")).toContain(
-      '<img src="/docs/screenshots/patch-form.png" alt="Patch form">',
+      '<img loading="lazy" decoding="async" src="/docs/screenshots/patch-form.png" alt="Patch form">',
     );
   });
 
