@@ -638,6 +638,7 @@ impl CliApp {
             .unwrap_or(args.default_patch_basis.unwrap_or(PatchBasisMode::Auto));
         args.inherit_shared_patch_basis(shared_patch_basis);
         let emit_bundle = args.emit_bundle.clone();
+        let recipe_rom_checks = args.recipe_rom_checks.clone();
         let force = args.force;
         let emit_sources = || {
             std::iter::once(&original_input)
@@ -732,7 +733,8 @@ impl CliApp {
                 local_weave,
                 msu1_sources,
                 final_output: &mut final_output,
-                emit_checks: emit_bundle.is_some().then_some(&mut emit_checks),
+                emit_checks: (emit_bundle.is_some() || recipe_rom_checks.is_some())
+                    .then_some(&mut emit_checks),
                 emit_steps: emit_inputs.as_mut().map(|inputs| &mut inputs.steps),
                 applied_cheats: &mut applied_cheats,
             })
@@ -743,48 +745,67 @@ impl CliApp {
         // before the terminal result is emitted.
         report =
             self.copy_msu1_pack_beside_output(report, msu1_pack, final_output.as_deref(), force);
-        if let (Some(emit_path), Some(mut inputs)) = (emit_bundle, emit_inputs)
-            && report.status == OperationStatus::Succeeded
-        {
-            inputs.output = final_output.or(inputs.output);
-            inputs.checks = emit_checks;
-            inputs.cheats = applied_cheats;
-            let unrecorded = std::mem::take(&mut inputs.unrecorded);
-            let written = Self::emitted_file_detail_paths(report.details.as_ref());
-            match self.emit_apply_weave(&emit_path, &written, inputs) {
-                Ok(result) => {
-                    Self::append_report_warnings(&mut report, result.warnings);
-                    if !unrecorded.is_empty() {
-                        Self::append_report_warnings(
-                            &mut report,
-                            [format!(
-                                "the weave `{}` does not record {}; anyone who applies it must pass the same option(s) to get this result",
-                                emit_path.display(),
-                                unrecorded.join(", ")
-                            )],
-                        );
-                    }
-                    let mut paths = Self::emitted_file_detail_paths(report.details.as_ref());
-                    paths.push(emit_path);
-                    report = Self::attach_emitted_files_details(report, paths, None);
-                }
-                Err(error) => {
-                    tracing::debug!(
-                        %error,
-                        weave = %emit_path.display(),
-                        "apply succeeded but --emit-weave failed",
-                    );
-                    Self::append_report_warnings(
-                        &mut report,
-                        [format!(
-                            "apply succeeded but --emit-weave `{}` failed: {error}",
-                            emit_path.display()
-                        )],
-                    );
-                }
+        if report.status == OperationStatus::Succeeded {
+            if let (Some(emit_path), Some(mut inputs)) = (emit_bundle, emit_inputs) {
+                inputs.output = final_output.or(inputs.output);
+                inputs.checks = emit_checks;
+                inputs.cheats = applied_cheats;
+                report = self.append_emitted_weave(report, emit_path, inputs);
+            } else if let Some(slot) = recipe_rom_checks {
+                // The slot is new for each TUI run and only this line fills it.
+                let _ = slot.set(
+                    emit_checks
+                        .map(|checks| checks.rom)
+                        .map_err(|error| error.to_string()),
+                );
             }
         }
         self.finish("patch-apply", report)
+    }
+
+    /// Writes the `--emit-weave` file of a finished apply and reports it. A failure keeps
+    /// the ROM and adds a warning.
+    fn append_emitted_weave(
+        &self,
+        mut report: OperationReport,
+        emit_path: PathBuf,
+        mut inputs: EmitWeaveInputs,
+    ) -> OperationReport {
+        let unrecorded = std::mem::take(&mut inputs.unrecorded);
+        let written = Self::emitted_file_detail_paths(report.details.as_ref());
+        match self.emit_apply_weave(&emit_path, &written, inputs) {
+            Ok(result) => {
+                Self::append_report_warnings(&mut report, result.warnings);
+                if !unrecorded.is_empty() {
+                    Self::append_report_warnings(
+                        &mut report,
+                        [format!(
+                            "the weave `{}` does not record {}; anyone who applies it must pass the same option(s) to get this result",
+                            emit_path.display(),
+                            unrecorded.join(", ")
+                        )],
+                    );
+                }
+                let mut paths = Self::emitted_file_detail_paths(report.details.as_ref());
+                paths.push(emit_path);
+                report = Self::attach_emitted_files_details(report, paths, None);
+            }
+            Err(error) => {
+                tracing::debug!(
+                    %error,
+                    weave = %emit_path.display(),
+                    "apply succeeded but --emit-weave failed",
+                );
+                Self::append_report_warnings(
+                    &mut report,
+                    [format!(
+                        "apply succeeded but --emit-weave `{}` failed: {error}",
+                        emit_path.display()
+                    )],
+                );
+            }
+        }
+        report
     }
 
     /// Check the `--emit-weave` path before any patching: it MUST NOT name a source or the

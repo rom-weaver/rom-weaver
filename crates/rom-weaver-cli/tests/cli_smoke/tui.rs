@@ -211,6 +211,61 @@ fn assert_replay(temp: &TempDir) -> Vec<u8> {
 }
 
 #[test]
+fn tui_recipe_replays_an_archive_input() {
+    let temp = fixture();
+    let zip = isolated_command(&temp)
+        .args([
+            "compress", "--input", "game.nes", "--format", "zip", "--output", "game.zip",
+        ])
+        .output()
+        .expect("create ZIP");
+    assert!(zip.status.success(), "{zip:?}");
+    let (status, transcript) =
+        run_tui_paths(&temp, "game.zip", "main.ips", Some("out.nes"), true, &[]);
+    assert!(status.success(), "{transcript}");
+    assert_replay(&temp);
+}
+
+#[test]
+fn tui_recipe_replays_a_disc_sheet_input() {
+    let temp = fixture();
+    let track = (0..(8 * 2352)).map(|i| (i % 211) as u8).collect::<Vec<_>>();
+    fs::write(temp.child("track01.bin").path(), track).expect("track");
+    fs::write(
+        temp.child("disc.cue").path(),
+        "FILE \"track01.bin\" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n",
+    )
+    .expect("sheet");
+    let (status, transcript) = run_tui_paths(
+        &temp,
+        "disc.cue",
+        "main.ips",
+        Some("out/disc.cue"),
+        true,
+        &[],
+    );
+    assert!(status.success(), "{transcript}");
+    let replay = isolated_command(&temp)
+        .args([
+            "patch",
+            "apply",
+            "--input",
+            "rom-weaver-weave.json",
+            "--output",
+            "replay/disc.cue",
+            "--no-compress",
+            "--json",
+        ])
+        .stdin(Stdio::null())
+        .output()
+        .expect("replay CLI");
+    assert!(replay.status.success(), "{replay:?}");
+    let original = fs::read(temp.child("out/track01.bin").path()).expect("TUI output");
+    let replayed = fs::read(temp.child("replay/track01.bin").path()).expect("replay output");
+    assert!(original == replayed, "TUI replay bytes differ");
+}
+
+#[test]
 fn tui_recipe_replays_output_header_strip() {
     for patch_mode in [None, Some("keep"), Some("strip")] {
         for (mode, length) in [("strip", 32_768), ("keep", 32_784), ("auto", 32_784)] {
