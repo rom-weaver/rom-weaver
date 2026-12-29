@@ -61,7 +61,7 @@ beforeEach(() => {
 });
 
 describe("emulator settings schema", () => {
-  it("lists the built-in shaders and 18 real systems with their cores and schemes", () => {
+  it("lists the built-in shaders and 24 real systems with their cores and schemes", () => {
     expect(EMULATOR_SHADERS.map((shader) => shader.value)).toEqual([
       "disabled",
       "2xScaleHQ.glslp",
@@ -79,7 +79,7 @@ describe("emulator settings schema", () => {
       "bicubic",
       "mix-frames",
     ]);
-    expect(EMULATOR_SYSTEMS).toHaveLength(18);
+    expect(EMULATOR_SYSTEMS).toHaveLength(24);
     const bySystem = Object.fromEntries(EMULATOR_SYSTEMS.map((entry) => [entry.system, entry]));
     expect(bySystem.gc?.core).toBe("dolphin");
     expect(bySystem.wii?.core).toBe("dolphin");
