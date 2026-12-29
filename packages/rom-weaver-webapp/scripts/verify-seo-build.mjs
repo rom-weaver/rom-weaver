@@ -1174,7 +1174,11 @@ for (const [, revision, url] of precacheManifest.matchAll(
 assertIncludes(precacheManifest, '"404.html"', "404 precache entry");
 const pagePackPath = /"pack":"(assets\/offline-pages-[0-9a-f]{16}\.json)"/u.exec(precacheManifest)?.[1];
 if (!pagePackPath) throw new Error("the precache manifest names no offline page pack");
-for (const [url, html] of Object.entries(JSON.parse(read(pagePackPath)))) {
+const packedPages = JSON.parse(read(pagePackPath));
+if ("whats-new/index.html" in packedPages) {
+  throw new Error("the offline page pack holds What's new, so every changelog change would download all pages again");
+}
+for (const [url, html] of Object.entries(packedPages)) {
   if (html !== read(url)) throw new Error(`offline page pack copy of ${url} does not match the file on disk`);
 }
 // The index is precached because pack selection needs it before any pack. No

@@ -74,7 +74,7 @@ export const channelAttributes = (channel, channelLabel) =>
 export const BUILD_INFO_GLOBAL = "globalThis.__ROM_WEAVER_BUILD_INFO__";
 export const BUILD_INFO_SCRIPT_NAME = "build-info.js";
 
-// Pages load this script, so a version-only release leaves precached pages unchanged. The
+// Pages load this script, so a version-only release leaves every precached page but What's new unchanged. The
 // script also sets the build tag text that CSS shows until the page hydrates.
 /** The source of build-info.js for a `channel` build. */
 export const buildInfoScript = ({ buildInfo, channel, channelLabel }) => {

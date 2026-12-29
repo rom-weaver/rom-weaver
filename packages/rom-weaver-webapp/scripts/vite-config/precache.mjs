@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { injectManifest } from "workbox-build";
+import { WHATS_NEW_ROUTE } from "../../src/webapp/workflow-seo.mjs";
 import { initialPrecacheUrls } from "../offline-downloads.mjs";
 import { revisionUnhashedAssets } from "../precache-revisions.mjs";
 import { expectedTransferBytes } from "./transfer-size.mjs";
@@ -24,8 +25,11 @@ const writePrecacheSizes = (distDir) => (manifestEntries) => {
 
 const PAGE_PACK_PATTERN = /^offline-pages-[0-9a-f]{16}\.json$/;
 
+// This page holds the changelog, so each release changes it. In the pack, it would make every install download all pages again.
+const UNPACKED_PAGE = `${WHATS_NEW_ROUTE.slug}/index.html`;
+
 /**
- * Writes the HTML of every deferred page to one hashed `assets/offline-pages-*.json`, keyed by entry URL.
+ * Writes the HTML of every deferred page but `UNPACKED_PAGE` to one hashed `assets/offline-pages-*.json`, keyed by entry URL.
  * Fetching a page by its own URL runs a Pages Function, and those requests are metered; the pack is static.
  */
 const packDeferredPages = (distDir) => (entries) => {
@@ -34,7 +38,9 @@ const packDeferredPages = (distDir) => (entries) => {
   for (const name of fs.readdirSync(assetsDir)) {
     if (PAGE_PACK_PATTERN.test(name)) fs.rmSync(path.join(assetsDir, name));
   }
-  const pages = entries.filter((entry) => !entry.install && entry.url.endsWith("/index.html"));
+  const pages = entries.filter(
+    (entry) => !entry.install && entry.url.endsWith("/index.html") && entry.url !== UNPACKED_PAGE,
+  );
   if (!pages.length) return { manifest: entries };
   const json = JSON.stringify(
     Object.fromEntries(pages.map(({ url }) => [url, fs.readFileSync(path.join(distDir, url), "utf8")])),
