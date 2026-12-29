@@ -609,6 +609,39 @@ const useCurrentGame = () => {
   return { currentGame, currentGameId, currentIdentity, loadedGameRef };
 };
 
+/** Builds the MSU-1 pack for the running game once its audio tracks are waiting. */
+const useMsu1Pack = ({
+  currentGameId,
+  pendingMsu1Files,
+  saveId,
+  setError,
+}: {
+  currentGameId: ReturnType<typeof useCurrentGame>["currentGameId"];
+  pendingMsu1Files: EmulatorSessionEntry["pendingMsu1Files"];
+  saveId: string | undefined;
+  setError: (error: EmulatorError) => void;
+}) => {
+  const localizer = useUiLocalizer();
+  useEffect(() => {
+    if (!(currentGameId && pendingMsu1Files && saveId)) return;
+    const abort = new AbortController();
+    void (async () => {
+      try {
+        const { planBrowserMsu1Pack } = await import("../../platform/browser/browser-msu1-api.ts");
+        const pack = await planBrowserMsu1Pack({ files: pendingMsu1Files, name: saveId, signal: abort.signal });
+        if (abort.signal.aborted || !finishMsu1Pack(currentGameId, pendingMsu1Files, pack)) await pack.dispose();
+      } catch (reason) {
+        if (abort.signal.aborted || !finishMsu1Pack(currentGameId, pendingMsu1Files)) return;
+        setError({
+          ...errorFields(reason, localizer.message("ui.test.msu1.readFailed")),
+          summary: localizer.message("ui.test.msu1.failed"),
+        });
+      }
+    })();
+    return () => abort.abort();
+  }, [currentGameId, localizer, pendingMsu1Files, saveId, setError]);
+};
+
 const EmulatorTestView = ({ active = true, onPlayWeave, pageDrop }: EmulatorTestViewProps) => {
   const { currentGame, currentGameId, currentIdentity, loadedGameRef } = useCurrentGame();
   const closedGameName = useClosedGameName();
@@ -653,24 +686,7 @@ const EmulatorTestView = ({ active = true, onPlayWeave, pageDrop }: EmulatorTest
   const currentGameName = currentIdentity?.gameName;
   const pendingMsu1Files = currentGame?.pendingMsu1Files;
   const msu1Pack = currentGame?.msu1Pack;
-  useEffect(() => {
-    if (!(currentGameId && pendingMsu1Files && saveId)) return;
-    const abort = new AbortController();
-    void (async () => {
-      try {
-        const { planBrowserMsu1Pack } = await import("../../platform/browser/browser-msu1-api.ts");
-        const pack = await planBrowserMsu1Pack({ files: pendingMsu1Files, name: saveId, signal: abort.signal });
-        if (abort.signal.aborted || !finishMsu1Pack(currentGameId, pendingMsu1Files, pack)) await pack.dispose();
-      } catch (reason) {
-        if (abort.signal.aborted || !finishMsu1Pack(currentGameId, pendingMsu1Files)) return;
-        setError({
-          ...errorFields(reason, localizer.message("ui.test.msu1.readFailed")),
-          summary: localizer.message("ui.test.msu1.failed"),
-        });
-      }
-    })();
-    return () => abort.abort();
-  }, [currentGameId, localizer, pendingMsu1Files, saveId]);
+  useMsu1Pack({ currentGameId, pendingMsu1Files, saveId, setError });
   useEffect(() => {
     setKeepNotice("");
     if (!currentGame?.originalFile || currentGame.source !== "local" || !(saveId && romSha1)) return;

@@ -8,6 +8,8 @@
  * and DOM APIs.
  */
 
+import { compareStrings } from "./title-index.mjs";
+
 const SERIAL_INDEX_FORMAT = "rom-weaver-identify-serial-index-v1";
 
 /** Shorter text matches too many codes by accident; real IDs start at 4 characters. */
@@ -82,12 +84,6 @@ const looksLikeSerial = (query) => {
 };
 
 /**
- * @param {string} left
- * @param {string} right
- */
-const compare = (left, right) => (left < right ? -1 : left > right ? 1 : 0);
-
-/**
  * The serials of each release name, without the values no query could match.
  *
  * @param {Array<{ name: string; serials: string[] }>} releases
@@ -109,7 +105,7 @@ const serialsByName = (releases) => {
 
 /**
  * Serialize one entry per pack: `[slug, [[releaseName, serial, ...], ...]]`.
- * Sorted by code point so a rebuild of the same data is byte-identical.
+ * Sorted in code-unit order so a rebuild of the same data is byte-identical.
  *
  * @param {Iterable<{ slug: string; releases: Array<{ name: string; serials: string[] }> }>} packs
  * @returns {string}
@@ -117,8 +113,8 @@ const serialsByName = (releases) => {
 const encodeSerialIndex = (packs) => {
   /** @type {Array<[string, string[][]]>} */
   const encoded = [];
-  for (const { slug, releases } of [...packs].sort((left, right) => compare(left.slug, right.slug))) {
-    const byName = [...serialsByName(releases)].sort(([left], [right]) => compare(left, right));
+  for (const { slug, releases } of [...packs].sort((left, right) => compareStrings(left.slug, right.slug))) {
+    const byName = [...serialsByName(releases)].sort(([left], [right]) => compareStrings(left, right));
     if (byName.length) encoded.push([slug, byName.map(([name, serials]) => [name, ...[...serials].sort()])]);
   }
   return `${JSON.stringify({ format: SERIAL_INDEX_FORMAT, packs: encoded })}\n`;

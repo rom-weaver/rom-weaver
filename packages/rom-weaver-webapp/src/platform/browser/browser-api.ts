@@ -514,12 +514,17 @@ const searchTitlesById = async (name: string, signal?: AbortSignal): Promise<Bro
 };
 
 /** Names still answer without the ID index; only an empty answer has to say the IDs were never searched. */
-const titleSearchAnswer = (
-  name: string,
-  byId: BrowserIdentifyIdSearch,
-  byName: BrowserIdentifyTitle[],
-  limit: number | undefined,
-): BrowserIdentifyTitleSearch => {
+const titleSearchAnswer = ({
+  byId,
+  byName,
+  limit,
+  name,
+}: {
+  byId: BrowserIdentifyIdSearch;
+  byName: BrowserIdentifyTitle[];
+  limit: number | undefined;
+  name: string;
+}): BrowserIdentifyTitleSearch => {
   const titles = mergeTitleHits(name, byId.titles, byName);
   if (!titles.length && byId.unavailableReason) {
     return { status: "unavailable", titles: [], unavailableReason: byId.unavailableReason };
@@ -566,7 +571,8 @@ const identifyTitles = async (
       },
       options.onProgress,
     );
-    return titleSearchAnswer(name, byId, await mapIdentifyTitleSearchMatches(result.matches), options.limit);
+    const byName = await mapIdentifyTitleSearchMatches(result.matches);
+    return titleSearchAnswer({ byId, byName, limit: options.limit, name });
   } catch (error) {
     if (!(error instanceof IdentifyDataUnavailableError)) throw error;
     return { status: "unavailable", titles: [], unavailableReason: error.message };

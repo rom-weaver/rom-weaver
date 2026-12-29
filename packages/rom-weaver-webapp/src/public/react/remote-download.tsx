@@ -133,6 +133,8 @@ const useRemoteRequests = (activityKey: string) => {
     const source = await fetchRemoteFile(entry.url, {
       authorization: remoteAuthorization(server, password),
       fallbackFileName: entry.name,
+      // The visitor picked a file of a listed size; a disc image can pass the limit for link downloads.
+      maxBytes: Number.POSITIVE_INFINITY,
       onProgress: ({ loadedBytes, totalBytes }) => {
         if (!signal.aborted) setDownload({ loadedBytes, name: entry.name, path: entry.path, totalBytes });
       },

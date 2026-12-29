@@ -1,9 +1,11 @@
 import { normalizeVirtualFileName } from "../../workers/protocol/browser-opfs-source-ref.ts";
 import {
+  getNamedSource,
   getNamedSourceSize as getBinarySourceSize,
   getNamedSourceFileName,
   getNamedSourcePath,
 } from "../../storage/shared/binary/source-file-utils.ts";
+import { isBinaryObjectLike } from "../../storage/shared/binary/source-shared.ts";
 import type { RomTypeTag } from "../../types/checksum.ts";
 import type { ParsedIngestRomAsset } from "../../types/ingest.ts";
 import type { CandidateSelectionRequest, SelectionFileCandidate } from "../../types/selection.ts";
@@ -523,16 +525,18 @@ const resolveCueInputAssets = async (
   return assets;
 };
 
-// A picked cue sheet has no path, so its tracks cannot be looked up next to it. The grouping path
-// reads the sheet and names every track that was not added with it.
+// A picked cue sheet is a File with no neighbours, even when it names an OPFS copy of itself. The grouping
+// path reads the sheet and names every track that was not added with it.
 const prepareLoneCueAssets = async (
   source: SourceRef,
   options: ApplyWorkflowOptions | undefined,
   runtime: InputPreparationRuntime,
 ): Promise<InputAsset[] | null> => {
   const fileName = getNamedSourceFileName(source);
-  if (!isCueEntryFileName(fileName) || getNamedSourcePath(source as Parameters<typeof getNamedSourcePath>[0]))
-    return null;
+  const isPathSource =
+    !isBinaryObjectLike(getNamedSource(source as Parameters<typeof getNamedSource>[0])) &&
+    !!getNamedSourcePath(source as Parameters<typeof getNamedSourcePath>[0]);
+  if (!isCueEntryFileName(fileName) || isPathSource) return null;
   const assets = await prepareMultipleDirectInputAssets([source], options, runtime);
   if (!assets?.some((asset) => asset.kind === "track")) throw new Error(`${fileName} does not list any track files`);
   return assets;

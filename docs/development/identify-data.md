@@ -92,7 +92,7 @@ The native CLI can read an explicit title-index file through the same command. P
 
 ## Game ID index
 
-`serial-index.json` maps the disc serials and cartridge game codes that the Libretro DATs record to the releases that carry them, so `SLUS-00594` or `BPEE` finds a game without a ROM or a platform. Only platforms and records with a `serial` field are listed. The file is JSON: `[slug, [[releaseName, serial, ...], ...]]` for each pack, sorted so a rebuild over the same records is byte-identical. The shared builder and reader live in `packages/rom-weaver-webapp/src/lib/identify/serial-index.mjs`, and `index.json` records the file under `serialIndex`.
+`serial-index.json` maps the disc serials and cartridge game codes that the Libretro DATs record to the releases that carry them, so `SLUS-00594` or `BPEE` finds a game without a ROM or a platform. Only platforms and records with a `serial` field are listed. The file is JSON: `{"format": "rom-weaver-identify-serial-index-v1", "packs": [[slug, [[releaseName, serial, ...], ...]], ...]}`, with one entry per pack, sorted so a rebuild over the same records is byte-identical. The shared builder and reader live in `packages/rom-weaver-webapp/src/lib/identify/serial-index.mjs`, and `index.json` records the file under `serialIndex`.
 
 A lookup ignores case and punctuation. It also accepts the four-character code inside a Nintendo serial (`GALE` or `GALE01` for `DL-DOL-GALE-USA`) and a PlayStation serial without its disc suffix. The browser reads the file only for text that could be an ID: text with a digit, a Nintendo prefix, or a single four-character word. A match lists the game first, then only the releases that carry the ID.
 

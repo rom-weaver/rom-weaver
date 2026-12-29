@@ -26,7 +26,7 @@ const discParts = (name: string) => {
 
 const withoutDiscMarker = (name: string) => name.replace(DISC_MARKER, "");
 
-const byDisc = (left: RomDisc, right: RomDisc) => left.disc.localeCompare(right.disc, undefined, { numeric: true });
+const compareDiscs = (left: string, right: string) => left.localeCompare(right, undefined, { numeric: true });
 
 /**
  * Every disc of the game that `chosen` is one disc of, in disc order. Each other disc takes the
@@ -47,7 +47,9 @@ const discSetOf = (chosen: ParsedIdentifyTitleMatch, releases: readonly ParsedId
     if (!held || rank(parts.tags) > held.rank) discs.set(parts.disc, { match, rank: rank(parts.tags) });
   }
   if (discs.size < 2) return [];
-  return [...discs].map(([disc, { match }]) => ({ disc, match })).sort(byDisc);
+  return [...discs]
+    .map(([disc, { match }]) => ({ disc, match }))
+    .sort((left, right) => compareDiscs(left.disc, right.disc));
 };
 
 /**
@@ -75,11 +77,7 @@ const groupDiscReleases = (releases: readonly ParsedIdentifyTitleMatch[]): Parse
     groups.push(started.releases);
   }
   for (const group of groups) {
-    group.sort((left, right) =>
-      (discParts(left.name)?.disc ?? "").localeCompare(discParts(right.name)?.disc ?? "", undefined, {
-        numeric: true,
-      }),
-    );
+    group.sort((left, right) => compareDiscs(discParts(left.name)?.disc ?? "", discParts(right.name)?.disc ?? ""));
   }
   return groups;
 };

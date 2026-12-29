@@ -95,9 +95,7 @@ const createEntry = (root: URL, segments: string[], folder: boolean, details: En
 const childEntry = (
   root: URL,
   folder: URL,
-  href: string,
-  isFolder: boolean,
-  details: EntryDetails,
+  { details, href, isFolder }: { details: EntryDetails; href: string; isFolder: boolean },
 ): RemoteEntry | null => {
   let url: URL;
   try {
@@ -183,10 +181,14 @@ const listWebDav = async (source: RemoteSource, root: URL, folder: URL, signal?:
   return davElements(document, "response").map((element) => {
     const href = davText(element, "href");
     if (!href) return null;
-    return childEntry(root, folder, href, davElements(element, "collection").length > 0, {
-      etag: davText(element, "getetag"),
-      modifiedAt: readDate(davText(element, "getlastmodified")),
-      size: readNumber(davText(element, "getcontentlength")),
+    return childEntry(root, folder, {
+      details: {
+        etag: davText(element, "getetag"),
+        modifiedAt: readDate(davText(element, "getlastmodified")),
+        size: readNumber(davText(element, "getcontentlength")),
+      },
+      href,
+      isFolder: davElements(element, "collection").length > 0,
     });
   });
 };
@@ -196,14 +198,18 @@ const listHttpIndex = async (source: RemoteSource, root: URL, folder: URL, signa
   const document = new DOMParser().parseFromString(response.text, "text/html");
   return Array.from(document.querySelectorAll("a[href]"), (anchor) => {
     const href = anchor.getAttribute("href") ?? "";
-    return childEntry(root, folder, href, href.endsWith("/"), NO_DETAILS);
+    return childEntry(root, folder, { details: NO_DETAILS, href, isFolder: href.endsWith("/") });
   });
 };
 
 const xmlText = (element: Element | Document, name: string): string | null =>
   element.getElementsByTagName(name)[0]?.textContent || null;
 
-const s3Entry = (root: URL, prefix: string, key: string, folder: boolean, details: EntryDetails) => {
+const s3Entry = (
+  root: URL,
+  prefix: string,
+  { details, folder, key }: { details: EntryDetails; folder: boolean; key: string },
+) => {
   if (!key.startsWith(prefix)) return null;
   const rest = key.slice(prefix.length);
   const name = folder ? rest.replace(/\/$/, "") : rest;
@@ -262,10 +268,14 @@ const listS3 = async (source: RemoteSource, root: URL, prefix: string, signal?: 
     maxPages: MAX_S3_PAGES,
     onPage: (document) => {
       for (const element of Array.from(document.getElementsByTagName("CommonPrefixes"))) {
-        entries.push(s3Entry(root, prefix, xmlText(element, "Prefix") ?? "", true, NO_DETAILS));
+        entries.push(
+          s3Entry(root, prefix, { details: NO_DETAILS, folder: true, key: xmlText(element, "Prefix") ?? "" }),
+        );
       }
       for (const element of Array.from(document.getElementsByTagName("Contents"))) {
-        entries.push(s3Entry(root, prefix, xmlText(element, "Key") ?? "", false, s3Details(element)));
+        entries.push(
+          s3Entry(root, prefix, { details: s3Details(element), folder: false, key: xmlText(element, "Key") ?? "" }),
+        );
       }
       return true;
     },

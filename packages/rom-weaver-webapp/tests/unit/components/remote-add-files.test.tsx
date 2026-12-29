@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, createEvent, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, createEvent, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { saveRemoteServer } from "../../../src/lib/remote/remote-server.ts";
 import { ServerFilesContext } from "../../../src/public/react/components/ds/server-files-context.tsx";
@@ -165,5 +165,40 @@ describe("Add files with a server", () => {
     expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
     expect(screen.getByRole("button", { name: "Add 1 file" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Choose from this device" })).toBeTruthy();
+  });
+
+  it("keeps a download going when the dialog turns into the phone layout", async () => {
+    useServer();
+    let phone = false;
+    const listeners = new Set<() => void>();
+    vi.stubGlobal("matchMedia", () => ({
+      addEventListener: (_type: string, listener: () => void) => listeners.add(listener),
+      get matches() {
+        return phone;
+      },
+      removeEventListener: (_type: string, listener: () => void) => listeners.delete(listener),
+    }));
+    let finish = () => undefined as void;
+    let signal: AbortSignal | undefined;
+    fetchRemoteFile.mockImplementation(
+      (_url: string, options: { signal: AbortSignal }) =>
+        new Promise((resolve) => {
+          signal = options.signal;
+          finish = () => resolve({ cleanup: dispose, file: new File(["ROM"], "a.nes") });
+        }),
+    );
+    opensPicker(renderDropZone({ multiple: false }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add a.nes" }));
+
+    act(() => {
+      phone = true;
+      for (const listener of listeners) listener();
+    });
+
+    expect(screen.getByRole("button", { name: "Choose from this device" })).toBeTruthy();
+    expect(signal?.aborted).toBe(false);
+    await act(async () => finish());
+    await waitFor(() => expect(onFiles).toHaveBeenCalledOnce());
+    expect(listRemoteFolder).toHaveBeenCalledOnce();
   });
 });
