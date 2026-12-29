@@ -904,6 +904,9 @@ const isEmptySram = (sram: Uint8Array): boolean => {
 const isErasedPsxCard = (sram: Uint8Array): boolean =>
   isPsxCard(sram) && isEmptySram(sram) && psxBlockStates(sram).includes(PSX_CARD_FIRST_BLOCK_DELETED);
 
+/** A formatted PlayStation memory card that no game has saved to. */
+const isNewPsxCard = (sram: Uint8Array): boolean => isPsxCard(sram) && isEmptySram(sram) && !isErasedPsxCard(sram);
+
 type EmulatorSaveSource = Pick<EmulatorSaveRecord, "gameId" | "label" | "updatedAt">;
 
 /**
@@ -2200,6 +2203,8 @@ const choosePlayerSramTarget = (
   const hasProgress = !isSameSram(data, loaded);
   // Blank memory MUST NOT replace a save. An old state brings back the save memory of its own time.
   if (current && isBlankSram(data) && !isBlankSram(current)) return "refused";
+  // Nor is a new PlayStation card a save. One with a deleted save is the player's change, so it is stored.
+  if (!(current || loaded) && isNewPsxCard(data)) return "refused";
   const canStore = current ? isBlankSram(current) || isSameSram(current, loaded) : hasProgress;
   if (canStore && !isUndone) return "save";
   // Without progress of its own, this player has nothing to keep.

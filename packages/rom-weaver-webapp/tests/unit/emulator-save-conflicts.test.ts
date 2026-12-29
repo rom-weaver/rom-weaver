@@ -314,8 +314,10 @@ describe("a stored save that only its own game changes", () => {
   it("takes the first real save after another tab stored blank memory", async () => {
     const idle = await openTab();
     const player = await openTab();
+    // Only memory that a game changed is stored, so this one erases it to another value.
+    idle.saveInGame([0, 0]);
     await idle.hide();
-    expect(await stored()).toEqual(BLANK);
+    expect(await stored()).toEqual([0, 0]);
     player.saveInGame([3, 4]);
     await player.hide();
     await idle.hide();

@@ -214,16 +214,7 @@ impl StagedOutput {
         if cfg!(target_arch = "wasm32") || OpenOptions::new().write(true).open(output).is_err() {
             return Ok(in_place());
         }
-        // Replace the file a symlink points at, as writing through the link did.
-        let is_symlink = fs::symlink_metadata(output)
-            .io_op(IoOp::Inspect, output)?
-            .file_type()
-            .is_symlink();
-        let target = if is_symlink {
-            fs::canonicalize(output).io_op(IoOp::Inspect, output)?
-        } else {
-            output.to_path_buf()
-        };
+        let target = Self::replaced_file(output)?;
         let parent = target.parent().unwrap_or_else(|| Path::new(""));
         let name = target
             .file_name()
@@ -265,6 +256,19 @@ impl StagedOutput {
             target,
             staged: Some(staged),
         })
+    }
+
+    /// The file to replace: the one a symlink points at, as writing through the link would.
+    fn replaced_file(output: &Path) -> Result<PathBuf> {
+        let is_symlink = fs::symlink_metadata(output)
+            .io_op(IoOp::Inspect, output)?
+            .file_type()
+            .is_symlink();
+        if is_symlink {
+            fs::canonicalize(output).io_op(IoOp::Inspect, output)
+        } else {
+            Ok(output.to_path_buf())
+        }
     }
 
     /// Claims a free sibling name by creating an empty file there, which also proves the

@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createEmulatorDocument } from "../../src/public/react/components/emulator-document.ts";
 import {
+  clearEmulatorSavePreview,
   deleteEmulatorSave,
   flushEmulatorPlayerSave,
   importEmulatorSavePart,
@@ -35,14 +36,20 @@ const play = async ({
   takeResumeState = undefined as (() => Uint8Array | undefined) | undefined,
   /** Runs before the game starts. */
   prepare = undefined as ((player: ReturnType<typeof attachPlayer>) => void) | undefined,
+  /** Runs as the game starts, before the player has its stored save. */
+  onStart = undefined as ((player: ReturnType<typeof attachPlayer>) => void) | undefined,
+  /** The save memory the core makes itself. */
+  blank = BLANK,
+  browserStorage = new Map<string, string>(),
 } = {}) => {
   const frame = document.createElement("iframe");
   frame.srcdoc = createEmulatorDocument("/emulatorjs/data/", "blob:game", SHA1, core, { saveId: SHA1 });
   document.body.append(frame);
-  const player = attachPlayer(frame, BLANK);
+  const player = attachPlayer(frame, blank, browserStorage);
   unregister.push(registerEmulatorSaveBridge(frame, SHA1, { takeResumeState }));
   prepare?.(player);
   player.start();
+  onStart?.(player);
   await settle();
   const send = async (message: Record<string, unknown>) => {
     frame.contentWindow?.postMessage({ gameId: SHA1, source: "rom-weaver-emulator", ...message }, "*");
@@ -68,6 +75,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   for (const stop of unregister.splice(0)) stop();
+  clearEmulatorSavePreview(SHA1);
   await settle();
   document.body.replaceChildren();
   vi.unstubAllGlobals();
@@ -305,5 +313,91 @@ describe("a Resume", () => {
     setEmulatorSavePreview(SHA1, new Uint8Array([5, 5]));
     const previewed = await play();
     expect(previewed.canStop()).toBe(false);
+  });
+});
+
+/** Save memory that a core formats before any game saves, as an N64 core does. */
+const FORMATTED = [7, 0];
+
+/** A 128 KiB PlayStation memory card whose first block has this state. */
+const psxCard = (firstBlockState: number) => {
+  const card = new Uint8Array(128 * 1024);
+  card.set([0x4d, 0x43]);
+  for (let block = 1; block <= 15; block += 1) card[block * 128] = 0xa0;
+  card[128] = firstBlockState;
+  return card;
+};
+
+describe("save memory that no game has changed", () => {
+  type Player = Awaited<ReturnType<typeof play>>;
+  const writes = {
+    "the Stop": () => flushEmulatorPlayerSave(SHA1),
+    "the periodic write": async (player: Player) => {
+      player.gameManager.saveSaveFiles();
+      await settle();
+    },
+    "hiding the tab": (player: Player) => player.send({ kind: "visibility-pause" }),
+  };
+
+  it.each(Object.entries(writes))("is not stored by %s", async (_name, write) => {
+    for (const blank of [FORMATTED, BLANK]) {
+      const player = await play({ blank });
+      await player.checks();
+      await write(player);
+      await settle();
+      expect(await stored()).toBeUndefined();
+    }
+  });
+
+  it("is not stored by a later run, which finds it in EmulatorJS's copy of the save", async () => {
+    const browserStorage = new Map<string, string>();
+    await play({ blank: FORMATTED, browserStorage });
+    const player = await play({
+      blank: FORMATTED,
+      browserStorage,
+      prepare: ({ gameManager }) => gameManager.FS.writeFile(gameManager.getSaveFilePath(), new Uint8Array(FORMATTED)),
+    });
+    await flushEmulatorPlayerSave(SHA1);
+    await player.send({ kind: "visibility-pause" });
+    expect(await stored()).toBeUndefined();
+  });
+
+  it("is stored when EmulatorJS's copy holds it from a run that did not make it", async () => {
+    await play({
+      prepare: ({ gameManager }) => gameManager.FS.writeFile(gameManager.getSaveFilePath(), new Uint8Array(FORMATTED)),
+      blank: FORMATTED,
+    });
+    await flushEmulatorPlayerSave(SHA1);
+    expect(await stored()).toEqual(FORMATTED);
+  });
+
+  it("does not hold back a save made before the player has its stored save", async () => {
+    const player = await play({ blank: FORMATTED, onStart: ({ saveInGame }) => saveInGame([3, 4]) });
+    await player.checks();
+    expect(await stored()).toEqual([3, 4]);
+  });
+
+  it("is stored once a game has changed it and then changed it back", async () => {
+    const player = await play({ blank: FORMATTED });
+    player.saveInGame([3, 4]);
+    await player.checks();
+    player.saveInGame(FORMATTED);
+    await player.checks();
+    expect(await stored()).toEqual(FORMATTED);
+  });
+
+  it("stores no new PlayStation card that the core wrote after it started", async () => {
+    const player = await play({ core: "psx" });
+    player.saveInGame(psxCard(0xa0));
+    await player.send({ kind: "visibility-pause" });
+    await flushEmulatorPlayerSave(SHA1);
+    expect(await stored()).toBeUndefined();
+  });
+
+  it("stores a PlayStation card whose save the player deleted", async () => {
+    const player = await play({ core: "psx" });
+    player.saveInGame(psxCard(0xa1));
+    await flushEmulatorPlayerSave(SHA1);
+    expect((await stored())?.[128]).toBe(0xa1);
   });
 });
