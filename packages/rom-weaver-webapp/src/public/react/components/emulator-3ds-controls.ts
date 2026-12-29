@@ -1,6 +1,6 @@
 /**
- * Nintendo 3DS controls. The app's own pad draws the buttons (`emulator-pad-layouts.ts`). These are the controls menu's
- * names and the input fixes for the touch screen.
+ * Nintendo 3DS controls: the controls menu names and the touch-screen input fixes. The app's own pad draws the buttons
+ * (`emulator-pad-layouts.ts`).
  */
 
 /** Names for the controls menu, keyed by RetroPad input. A, B, X, Y, Select and Start already have the right ones. */

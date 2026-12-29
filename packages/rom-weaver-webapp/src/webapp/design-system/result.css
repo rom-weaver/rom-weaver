@@ -403,7 +403,7 @@
     padding-block-end: var(--emulator-controls-band, 240px);
   }
 }
-/* PlayStation 2 and Nintendo 3DS touch controls have two sticks, so they need a taller band before the game starts. */
+/* Two-stick touch controls (PlayStation 2, Nintendo 3DS) need a taller band before play. */
 @media (pointer: coarse) and (orientation: portrait) {
   .rw-app .emulator-player-frame.has-two-sticks {
     --emulator-controls-band: 300px;

@@ -25,6 +25,7 @@ import {
   isFdsGame,
   isWiiPlatform,
   mapLocaleToEmulatorJsLanguage,
+  prefetchEmulatorAssets,
   resolveEmulatorAspectCss,
 } from "../../src/public/react/components/emulatorjs.ts";
 import { EMULATOR_DEFAULT_CONTROLS } from "../../src/storage/browser/emulator-settings-schema.ts";
@@ -421,6 +422,27 @@ describe("emulatorBiosUrl", () => {
   });
 });
 
+describe("prefetchEmulatorAssets", () => {
+  it("asks for a core under the URL that EmulatorJS uses", async () => {
+    const fetched = vi.fn(async (_url: string) => ({
+      json: async () => ({ buildStart: "2026-07-25T16:39:55+00:00" }),
+    }));
+    vi.stubGlobal("fetch", fetched);
+    vi.stubGlobal("document", { baseURI: "https://app.test/" });
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+
+    prefetchEmulatorAssets("nes");
+
+    await vi.waitFor(() =>
+      expect(fetched.mock.calls.map(([url]) => url)).toContain(
+        "https://app.test/emulatorjs/data/cores/fceumm-thread-wasm.data?v=2026-07-25T16%3A39%3A55%2B00%3A00",
+      ),
+    );
+  });
+});
+
 describe("dolphin support", () => {
   it.each(["a.rvz", "A.WIA", "a.gcz", "a.ciso", "a.iso", "A.GCM"])("passes %s to the core unextracted", (name) => {
     expect(isDolphinDirectDiscName(name)).toBe(true);
@@ -497,6 +519,10 @@ describe("createEmulatorDocument", () => {
 
     expect(config.EJS_threads).toBe(false);
     expect(config.EJS_defaultOptions.ejs_threads).toBe("disabled");
+  });
+
+  it("leaves PlayStation CD turbo off, because it breaks games that depend on CD timing", () => {
+    expect(readEmulatorConfig("psx").EJS_defaultOptions).not.toHaveProperty("pcsx_rearmed_cd_turbo");
   });
 
   it("defaults Saturn to the 4 MB RAM expansion cartridge", () => {

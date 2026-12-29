@@ -10,7 +10,7 @@ import {
 
 const frames: HTMLElement[] = [];
 
-/** A frame 390 wide with the pad's host in it, as the player lays them out. */
+/** A 390-wide frame holding the pad's host, as the player lays them out. */
 const createHost = () => {
   const frame = document.createElement("div");
   const host = document.createElement("div");

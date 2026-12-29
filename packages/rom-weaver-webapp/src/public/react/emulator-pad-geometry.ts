@@ -1,6 +1,6 @@
 /**
- * Places a pad's controls in the player, in CSS pixels. `below` puts the whole pad in a band under the picture, for a
- * screen held upright. `sides` puts half of it each side of the picture.
+ * Places a pad's controls in CSS pixels. `below` puts the pad under the picture, for upright screens; `sides` puts half
+ * on each side of it.
  */
 
 import { CLUSTER_WIDTH, L3, R3, type PadControl, type PadKey, type PadSpec } from "./emulator-pad-layouts.ts";
@@ -37,7 +37,9 @@ const STACKED_WIDTH = 62;
 /** The narrowest pad, two clusters and their margins, before it is drawn smaller. */
 const BELOW_MIN_WIDTH = 2 * CLUSTER_WIDTH + 2 * EDGE;
 
-const keyButton = ({ input, name, text }: PadKey, x: number, y: number, width: number, height: number): PadControl => ({
+type Box = { x: number; y: number; width: number; height: number };
+
+const keyButton = ({ input, name, text }: PadKey, { x, y, width, height }: Box): PadControl => ({
   height,
   input,
   kind: "button",
@@ -49,18 +51,14 @@ const keyButton = ({ input, name, text }: PadKey, x: number, y: number, width: n
 });
 
 /** A row of keys centred on `centre`. */
-const keyRow = (
-  keys: readonly PadKey[],
-  centre: number,
-  y: number,
-  height: number,
-  widthOf: (key: PadKey) => number,
-) => {
+type Row = { centre: number; y: number; height: number; widthOf: (key: PadKey) => number };
+
+const keyRow = (keys: readonly PadKey[], { centre, y, height, widthOf }: Row) => {
   const total = keys.reduce((sum, key) => sum + widthOf(key), 0) + SHOULDER_GAP * Math.max(0, keys.length - 1);
   let left = centre - total / 2;
   return keys.map((key) => {
     const width = widthOf(key);
-    const placed = keyButton(key, left + width / 2, y, width, height);
+    const placed = keyButton(key, { height, width, x: left + width / 2, y });
     left += width + SHOULDER_GAP;
     return placed;
   });
@@ -71,7 +69,7 @@ const shoulderRow = (keys: readonly PadKey[], column: number, side: "left" | "ri
   const widthOf = (key: PadKey) => key.width ?? (keys.length > 1 ? 80 : 100);
   const total = keys.reduce((sum, key) => sum + widthOf(key), 0) + SHOULDER_GAP * Math.max(0, keys.length - 1);
   const centre = side === "left" ? column + EDGE + total / 2 : column + CLUSTER_WIDTH - EDGE - total / 2;
-  return keyRow(keys, centre, SHOULDER_HEIGHT / 2, SHOULDER_HEIGHT, widthOf);
+  return keyRow(keys, { centre, height: SHOULDER_HEIGHT, widthOf, y: SHOULDER_HEIGHT / 2 });
 };
 
 const move = (control: PadControl, x: number, y: number): PadControl => ({
@@ -124,14 +122,16 @@ const placeBelow = (spec: PadSpec, { width, size = 1, leftHanded = false }: PadA
     // Between the two lower controls, one above the other.
     spec.middle.forEach((key, index) => {
       const y = lower + (index - (spec.middle.length - 1) / 2) * 38;
-      controls.push(keyButton(key, span / 2, y, STACKED_WIDTH, MIDDLE_HEIGHT));
+      controls.push(keyButton(key, { height: MIDDLE_HEIGHT, width: STACKED_WIDTH, x: span / 2, y }));
     });
   } else if (tall(first) || tall(second)) {
     // Under the shorter cluster.
     const column = tall(first) ? rightColumn : EDGE;
-    controls.push(...keyRow(spec.middle, column + CLUSTER_WIDTH / 2, lower, MIDDLE_HEIGHT, () => 52));
+    const centre = column + CLUSTER_WIDTH / 2;
+    controls.push(...keyRow(spec.middle, { centre, height: MIDDLE_HEIGHT, widthOf: () => 52, y: lower }));
   } else {
-    controls.push(...keyRow(spec.middle, span / 2, used + MIDDLE_HEIGHT / 2, MIDDLE_HEIGHT, () => MIDDLE_WIDTH));
+    const y = used + MIDDLE_HEIGHT / 2;
+    controls.push(...keyRow(spec.middle, { centre: span / 2, height: MIDDLE_HEIGHT, widthOf: () => MIDDLE_WIDTH, y }));
     used += MIDDLE_ROW;
   }
   return {
@@ -155,7 +155,7 @@ const placeSides = (spec: PadSpec, { width, height, size = 1, leftHanded = false
   const half = Math.ceil(spec.middle.length / 2);
   const middleY = top + clusters + MIDDLE_HEIGHT / 2;
   const under = (keys: readonly PadKey[]) =>
-    keyRow(keys, CLUSTER_WIDTH / 2, middleY, MIDDLE_HEIGHT, () => MIDDLE_WIDTH);
+    keyRow(keys, { centre: CLUSTER_WIDTH / 2, height: MIDDLE_HEIGHT, widthOf: () => MIDDLE_WIDTH, y: middleY });
   const firstColumn = [
     ...shoulderRow(spec.shoulders.left, 0, "left"),
     ...first.controls.map((control) => move(control, 0, top)),

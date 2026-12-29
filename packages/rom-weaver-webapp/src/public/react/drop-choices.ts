@@ -20,6 +20,8 @@ const CIA = /\.cia$/i;
 const TRIMMABLE = /\.(?:nds|dsi|srl|gba|3ds|cci|cxi|zcci|zcxi|xiso)$/i;
 /** Names that belong to a system no bundled core plays. */
 const NO_CORE = /\.(?:cia|zcia|wbfs|nfs|msx|mx1|mx2|j64|jag|col|cv|sv|int)$/i;
+/** Images outside the ROM list whose contents still name a core. */
+const CONTENT_DETECTED = /\.(?:mdf|sgb)$/i;
 /** Cartridge dumps, whose cheat codes Apply can write into the ROM. */
 const TAKES_CHEATS = /\.(?:gba?|gbc|nes|sfc|smc|gen|md|gg|sms)$/i;
 
@@ -27,10 +29,13 @@ const DISC_MARKER = /(?<![a-z0-9])dis[ck][ _-]*(\d+)/i;
 /** A `CD` marker. `CD32` and `CD 32X` name a platform, not a disc. */
 const CD_MARKER = /(?<![a-z0-9])cd[ _-]*(?!32(?!\d))(\d+)/i;
 
-/** Only a ROM or non-RAR archive that does not rule every core out can play in the emulator. */
-const canPlay = (name: string) =>
-  !!getEmulatorJsCore(undefined, name) ||
-  ((isRomFileName(name) || (isArchiveFileName(name) && !/\.rar$/i.test(name))) && !NO_CORE.test(name));
+/** Only a ROM or non-RAR archive whose name leaves a core possible can play. */
+const canPlay = (name: string) => {
+  if (getEmulatorJsCore(undefined, name)) return true;
+  if (NO_CORE.test(name)) return false;
+  if (CONTENT_DETECTED.test(name) || isRomFileName(name)) return true;
+  return isArchiveFileName(name) && !/\.rar$/i.test(name);
+};
 
 /** Whether the names are the numbered discs of one game: `Game (Disc 1).chd` and `Game (Disc 2).chd`. */
 const isDiscSet = (names: readonly string[]): boolean => {

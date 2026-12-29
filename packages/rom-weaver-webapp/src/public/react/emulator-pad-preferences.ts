@@ -1,4 +1,4 @@
-/** The player's choices for the on-screen pad, kept in this browser and shared by the bar, the menu and the pad. */
+/** The player's pad choices, kept in this browser and shared by the bar, menu, and pad. */
 
 import { useSyncExternalStore } from "react";
 import {

@@ -70,34 +70,47 @@ const overlap = (first: PadControl, second: PadControl) => {
 };
 
 describe("pad layouts", () => {
+  const VARIANTS = (["dpad", "stick"] as PadDirection[]).flatMap((direction) =>
+    [true, false].map((analog) => ({ analog, direction })),
+  );
+  const PLACEMENTS = AREAS.flatMap((area) => [false, true].map((leftHanded) => ({ ...area, leftHanded })));
+
+  type Placed = ReturnType<typeof placePad>;
+
+  const expectInside = (control: PadControl, placed: Placed, area: (typeof PLACEMENTS)[number], where: string) => {
+    const { width, height } = sizeOf(control);
+    expect(control.x - width / 2, where).toBeGreaterThanOrEqual(-0.5);
+    expect(control.x + width / 2, where).toBeLessThanOrEqual(area.width + 0.5);
+    expect(control.y - height / 2, where).toBeGreaterThanOrEqual(-0.5);
+    expect(control.y + height / 2, where).toBeLessThanOrEqual(
+      (area.mode === "below" ? placed.band : area.height) + 0.5,
+    );
+    if (area.mode === "sides") {
+      // Beside the picture, never over it.
+      const inLeft = control.x + width / 2 <= placed.gutter + 0.5;
+      const inRight = control.x - width / 2 >= area.width - placed.gutter - 0.5;
+      expect(inLeft || inRight, where).toBe(true);
+    }
+  };
+
+  const expectApart = (controls: readonly PadControl[], where: string) => {
+    controls.forEach((control, index) => {
+      for (const other of controls.slice(index + 1)) {
+        expect(overlap(control, other), `${where} ${index}`).toBeLessThanOrEqual(1);
+      }
+    });
+  };
+
   it.each(SYSTEMS)("keeps every control of the %s pad apart and inside its room", (system) => {
-    for (const direction of ["dpad", "stick"] as PadDirection[]) {
-      for (const analog of [true, false]) {
-        for (const area of AREAS) {
-          for (const leftHanded of [false, true]) {
-            const spec = padSpec(system, { analog, direction });
-            const { controls, band, gutter } = placePad(spec, { ...area, leftHanded });
-            const where = `${system} ${direction} ${area.mode} ${area.width} left=${leftHanded}`;
-            controls.forEach((control, index) => {
-              const { width, height } = sizeOf(control);
-              expect(control.x - width / 2, where).toBeGreaterThanOrEqual(-0.5);
-              expect(control.x + width / 2, where).toBeLessThanOrEqual(area.width + 0.5);
-              expect(control.y - height / 2, where).toBeGreaterThanOrEqual(-0.5);
-              expect(control.y + height / 2, where).toBeLessThanOrEqual(
-                (area.mode === "below" ? band : area.height) + 0.5,
-              );
-              if (area.mode === "sides") {
-                // Beside the picture, never over it.
-                const inLeft = control.x + width / 2 <= gutter + 0.5;
-                const inRight = control.x - width / 2 >= area.width - gutter - 0.5;
-                expect(inLeft || inRight, `${where} control ${index}`).toBe(true);
-              }
-              for (const other of controls.slice(index + 1)) {
-                expect(overlap(control, other), `${where} ${index}`).toBeLessThanOrEqual(1);
-              }
-            });
-          }
-        }
+    for (const { analog, direction } of VARIANTS) {
+      const spec = padSpec(system, { analog, direction });
+      for (const area of PLACEMENTS) {
+        const placed = placePad(spec, area);
+        const where = `${system} ${direction} ${area.mode} ${area.width} left=${area.leftHanded}`;
+        placed.controls.forEach((control, index) => {
+          expectInside(control, placed, area, `${where} control ${index}`);
+        });
+        expectApart(placed.controls, where);
       }
     }
   });
@@ -208,6 +221,17 @@ describe("pad input", () => {
     expect(send.mock.calls).toEqual([[0, 1]]);
     input.releaseAll();
     expect(send).toHaveBeenLastCalledWith(0, 0);
+  });
+
+  it("presses a stick in only after a short tap, not after steering", () => {
+    const { input } = startInput(true);
+    input.down(1, 80, 250, 0);
+    input.up(1, 5000);
+    input.down(1, 80, 250, 5100);
+    expect(input.held().has(14)).toBe(false);
+    input.up(1, 5200);
+    input.down(1, 80, 250, 5300);
+    expect(input.held().has(14)).toBe(true);
   });
 
   it("steers the D-pad in eight directions, also from outside it", () => {

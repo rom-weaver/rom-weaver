@@ -165,10 +165,10 @@ const createPlayerControlsScript = ({
         const lastOptions = {};
         let quickLoadFromMemory = null;
         let recorder = null;
-        // Whether the app's pad wants to hear what the keyboard and a gamepad press, and what they hold.
+        // Whether the pad hears keyboard and gamepad presses, and what they hold.
         let watchPad = false;
         const lit = new Set();
-        // The core's own input function, which the pad's presses use so they are not reported back.
+        // The core's own input function. Presses sent through it are not reported back.
         let simulate = null;
         // Set while the app's menu is open: whether the game was running, and the picture it showed.
         let menuSession = null;

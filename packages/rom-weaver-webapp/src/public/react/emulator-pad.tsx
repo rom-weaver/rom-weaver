@@ -78,11 +78,12 @@ const useArea = (host: HTMLElement, touch: boolean) => {
   return area;
 };
 
-/** Tells the player's frame how much room the pad takes, so the picture stays clear of it. */
-const useReservedRoom = (host: HTMLElement, mode: PadPlace | "off", band: number, gutter: number) => {
+/** Tells the frame how much room the pad takes, so the picture stays clear. */
+const useReservedRoom = (host: HTMLElement, mode: PadPlace | "off" | undefined, band: number, gutter: number) => {
   useLayoutEffect(() => {
     const frame = host.parentElement;
-    if (!frame) return undefined;
+    // Without a mode the stylesheet's own room stays.
+    if (!(frame && mode)) return undefined;
     frame.setAttribute("data-pad", mode);
     frame.style.setProperty("--emulator-pad-band", `${band}px`);
     frame.style.setProperty("--emulator-pad-gutter", `${gutter}px`);
@@ -217,6 +218,8 @@ type EmulatorPadProps = {
   analog: boolean;
   preferences: PadPreferences;
   shown: boolean;
+  /** The pad shows once the game starts, so the frame keeps the room it has until then. */
+  pending?: boolean;
   touch: boolean;
   /** The key bound to each input, for the labels. */
   keys: ReadonlyMap<number, string>;
@@ -227,7 +230,18 @@ type EmulatorPadProps = {
 
 const NO_KEYS: ReadonlyMap<number, string> = new Map();
 
-const EmulatorPad = ({ host, system, analog, preferences, shown, touch, keys, lit, send }: EmulatorPadProps) => {
+const EmulatorPad = ({
+  host,
+  system,
+  analog,
+  preferences,
+  shown,
+  pending,
+  touch,
+  keys,
+  lit,
+  send,
+}: EmulatorPadProps) => {
   const localizer = useUiLocalizer();
   const area = useArea(host, touch);
   const direction = preferences.directions[system];
@@ -235,14 +249,14 @@ const EmulatorPad = ({ host, system, analog, preferences, shown, touch, keys, li
   const size = PAD_SIZE_FACTORS[preferences.size];
   const mode = shown ? area?.mode : undefined;
   const width = area?.width ?? 0;
-  // Only a pad beside the picture depends on the height, which the band under a picture changes.
+  // Only a side pad depends on the height. A band under the picture changes that height.
   const height = mode === "sides" ? (area?.height ?? 0) : 0;
   const placed = useMemo(() => {
     if (!mode) return { band: 0, controls: [], gutter: 0 };
     const spec = padSpec(system, { analog, ...(direction ? { direction } : {}) });
     return placePad(spec, { height, leftHanded, mode, size, width });
   }, [mode, width, height, system, analog, direction, leftHanded, size]);
-  useReservedRoom(host, mode ?? "off", placed.band, placed.gutter);
+  useReservedRoom(host, mode ?? (pending ? undefined : "off"), placed.band, placed.gutter);
   const input = useMemo(
     () => createPadInput(placed.controls, { doubleTapClick, send }),
     [placed.controls, doubleTapClick, send],

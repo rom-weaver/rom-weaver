@@ -43,14 +43,21 @@ const padRows = ({ system, analog, preferences, change }: PadMenu, localizer: Lo
     label: text(label),
     tab: "controls",
   });
-  const select = <Value extends string>(
-    key: string,
-    label: MessageId,
-    value: Value,
-    choices: readonly Value[],
-    name: (choice: Value) => string,
-    onChange: (choice: Value) => void,
-  ) =>
+  const select = <Value extends string>({
+    key,
+    label,
+    value,
+    choices,
+    name,
+    onChange,
+  }: {
+    key: string;
+    label: MessageId;
+    value: Value;
+    choices: readonly Value[];
+    name: (choice: Value) => string;
+    onChange: (choice: Value) => void;
+  }) =>
     row(key, label, {
       kind: "select",
       onChange: (next) => onChange(next as Value),
@@ -60,22 +67,22 @@ const padRows = ({ system, analog, preferences, change }: PadMenu, localizer: Lo
   const toggle = (key: string, label: MessageId, checked: boolean, onChange: (on: boolean) => void) =>
     row(key, label, { checked, kind: "toggle", onChange });
   return [
-    select(
-      "padMode",
-      "ui.player.setting.padMode",
-      preferences.mode,
-      PAD_MODES,
-      (mode) => text(MODE_MESSAGES[mode]),
-      (mode) => change({ mode }),
-    ),
-    select(
-      "padDirection",
-      "ui.player.setting.padDirection",
-      preferences.directions[system] ?? defaultDirection(system),
-      ["dpad", "stick"] as const,
-      (direction) => text(direction === "dpad" ? "ui.player.pad.dpad" : "ui.player.pad.stick"),
-      (direction) => change({ directions: { ...preferences.directions, [system]: direction } }),
-    ),
+    select({
+      choices: PAD_MODES,
+      key: "padMode",
+      label: "ui.player.setting.padMode",
+      name: (mode) => text(MODE_MESSAGES[mode]),
+      onChange: (mode) => change({ mode }),
+      value: preferences.mode,
+    }),
+    select({
+      choices: ["dpad", "stick"] as const,
+      key: "padDirection",
+      label: "ui.player.setting.padDirection",
+      name: (direction) => text(direction === "dpad" ? "ui.player.pad.dpad" : "ui.player.pad.stick"),
+      onChange: (direction) => change({ directions: { ...preferences.directions, [system]: direction } }),
+      value: preferences.directions[system] ?? defaultDirection(system),
+    }),
     ...(hasStickClicks(system, analog)
       ? [
           toggle("padDoubleTap", "ui.player.setting.padDoubleTap", preferences.doubleTapClick, (doubleTapClick) =>
@@ -83,22 +90,22 @@ const padRows = ({ system, analog, preferences, change }: PadMenu, localizer: Lo
           ),
         ]
       : []),
-    select(
-      "padSize",
-      "ui.player.setting.padSize",
-      preferences.size,
-      PAD_SIZES,
-      (size) => text(SIZE_MESSAGES[size]),
-      (size) => change({ size }),
-    ),
-    select(
-      "padOpacity",
-      "ui.player.setting.padOpacity",
-      preferences.opacity,
-      PAD_OPACITIES,
-      (opacity) => `${opacity}%`,
-      (opacity) => change({ opacity }),
-    ),
+    select({
+      choices: PAD_SIZES,
+      key: "padSize",
+      label: "ui.player.setting.padSize",
+      name: (size) => text(SIZE_MESSAGES[size]),
+      onChange: (size) => change({ size }),
+      value: preferences.size,
+    }),
+    select({
+      choices: PAD_OPACITIES,
+      key: "padOpacity",
+      label: "ui.player.setting.padOpacity",
+      name: (opacity) => `${opacity}%`,
+      onChange: (opacity) => change({ opacity }),
+      value: preferences.opacity,
+    }),
     toggle("padKeys", "ui.player.setting.padKeys", preferences.keyLabels, (keyLabels) => change({ keyLabels })),
     toggle("padLeftHanded", "ui.player.setting.leftHanded", preferences.leftHanded, (leftHanded) =>
       change({ leftHanded }),

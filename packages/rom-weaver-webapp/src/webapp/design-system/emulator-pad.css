@@ -109,7 +109,7 @@
   text-shadow: 0 0 3px #000;
   pointer-events: none;
 }
-/* The frame makes room for the pad: a band under the picture, or a gutter each side of it. */
+/* The frame reserves a band under the picture, or a gutter on each side. */
 .rw-app .emulator-player-frame[data-pad="below"] {
   --emulator-controls-band: var(--emulator-pad-band);
   width: 100%;

@@ -233,7 +233,7 @@
 .rw-app .support-prompt-slot {
   display: contents;
 }
-/* Inline it is part of the output card, not a card inside it: a stitch sets it off. */
+/* Inline, the prompt is part of the output card: only a dashed line sets it off. */
 .rw-app .support-prompt.is-inline {
   --support-prompt-from: -8px;
   position: relative;

@@ -132,7 +132,36 @@ it("hashes a plain cartridge ROM directly without calling ingestRom", async () =
     blob,
     checksum: expected,
     fileName: "game.nes",
+    platform: "Nintendo Entertainment System",
   });
+  expect(workflowMocks.ingestRom).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["game.a26", "Atari 2600", "atari2600"],
+  ["game.a78", "Atari 7800", "atari7800"],
+  ["game.fds", "Nintendo Famicom Disk System", "nes"],
+  ["game.gb", "Nintendo Game Boy", "gb"],
+  ["game.gba", "Nintendo Game Boy Advance", "gba"],
+  ["game.gbc", "Nintendo Game Boy Color", "gb"],
+  ["game.gg", "Sega Game Gear", "segaGG"],
+  ["game.lnx", "Atari Lynx", "lynx"],
+  ["game.md", "Sega Mega Drive _ Genesis", "segaMD"],
+  ["game.n64", "Nintendo 64", "n64"],
+  ["game.nds", "Nintendo DS", "nds"],
+  ["game.nes", "Nintendo Entertainment System", "nes"],
+  ["game.ngc", "Neo Geo Pocket Color", "ngp"],
+  ["game.ngp", "Neo Geo Pocket", "ngp"],
+  ["game.pce", "TurboGrafx-16_PC Engine", "pce"],
+  ["game.sfc", "Nintendo Super Nintendo Entertainment System", "snes"],
+  ["game.sms", "Sega Master System", "segaMS"],
+  ["game.vb", "Nintendo Virtual Boy", "vb"],
+  ["game.ws", "WonderSwan", "ws"],
+  ["game.wsc", "WonderSwan Color", "ws"],
+])("names the system of %s without ingest and keeps its core", async (fileName, platform, core) => {
+  const loaded = await loadEmulatorRom(new Blob(["game"]), fileName);
+  expect(loaded.platform).toBe(platform);
+  expect(getEmulatorJsCore(loaded.platform, loaded.fileName)).toBe(core);
   expect(workflowMocks.ingestRom).not.toHaveBeenCalled();
 });
 
@@ -173,7 +202,7 @@ describe("Sega 32X cartridge detection", () => {
   it("keeps a Mega Drive ROM named .md on the Mega Drive core", async () => {
     const loaded = await loadEmulatorRom(new Blob([consoleHeader("SEGA GENESIS")]), "game.md");
 
-    expect(loaded.platform).toBeUndefined();
+    expect(loaded.platform).toBe("Sega Mega Drive _ Genesis");
     expect(getEmulatorJsCore(loaded.platform, loaded.fileName)).toBe("segaMD");
   });
 });
@@ -954,17 +983,32 @@ describe("GameCube and Wii discs", () => {
     expect(workflowMocks.ingestRom).not.toHaveBeenCalled();
   });
 
-  it("skips full-disc ingest for a PlayStation 2 ISO when alpha tools are on", async () => {
-    vi.stubGlobal("document", { documentElement: { dataset: { alphaToolsEnabled: "true" } } });
-    onTestFinished(() => vi.unstubAllGlobals());
-    workflowMocks.probeRom.mockResolvedValue({ entries: [], gameId: "SLUS-20062", platform: "Sony PlayStation 2" });
-    await expect(loadEmulatorRom(new Blob(["ps2-disc"]), "ps2.iso")).resolves.toMatchObject({
-      checksum: expect.stringMatching(/^[a-f0-9]{40}$/),
-      fileName: "ps2.iso",
-      gameCode: "SLUS-20062",
-      platform: "Sony PlayStation 2",
+  it.each([
+    ["Sony Playstation Portable", "ULUS10000"],
+    ["Sony PlayStation 2", "SLUS-20062"],
+  ])("keeps the full SHA-1 as the save ID of a %s ISO", async (platform, gameId) => {
+    const sha1 = "b".repeat(40);
+    const blob = new Blob(["disc"]);
+    workflowMocks.probeRom.mockResolvedValue({ entries: [], gameId, platform });
+    workflowMocks.ingestRom.mockResolvedValueOnce({
+      outputs: [],
+      result: { assets: [{ checksums: { sha1 }, copiedInPlace: true, platform }] },
     });
-    expect(workflowMocks.ingestRom).not.toHaveBeenCalled();
+
+    const loaded = await loadEmulatorRom(blob, "game.iso");
+
+    expect(loaded).toMatchObject({ blob, checksum: sha1, fileName: "game.iso", platform });
+    expect(loaded.saveIds).toBeUndefined();
+    // A save from the build that named these images by samples is still looked up.
+    expect(resolveSaveId).toHaveBeenCalledExactlyOnceWith(sha1, expect.any(Function), { keepShared: true });
+    const sampled = await crypto.subtle.digest(
+      "SHA-1",
+      await new Blob([`${gameId}:${blob.size}:`, blob]).arrayBuffer(),
+    );
+    const readIds = resolveSaveId.mock.calls[0]?.[1] as () => Promise<string[]>;
+    await expect(readIds()).resolves.toEqual([
+      Array.from(new Uint8Array(sampled), (byte) => byte.toString(16).padStart(2, "0")).join(""),
+    ]);
   });
 
   it("loads an ISO the usual way when the probe cannot read it", async () => {

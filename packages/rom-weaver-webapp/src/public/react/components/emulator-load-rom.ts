@@ -321,6 +321,11 @@ const playableChd = (probe: RomProbe, blob: Blob, fileName: string, archived: bo
   };
 };
 
+const sha1Hex = async (buffer: ArrayBuffer): Promise<string> => {
+  const digest = await crypto.subtle.digest("SHA-1", buffer);
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+};
+
 /** The start of the file: the disc header and apploader, or a container's header and block tables. */
 const DISC_IDENTITY_HEAD_BYTES = 8 * 1024 * 1024;
 const DISC_IDENTITY_PIECES = 64;
@@ -328,8 +333,8 @@ const DISC_IDENTITY_PIECE_BYTES = 64 * 1024;
 
 /**
  * SHA-1 of the game ID, the file size, the first 8 MiB and 64 evenly spaced 64 KiB pieces after it. It differs
- * between an ISO and an RVZ of one disc. It named every GameCube save before the formats shared one, so the
- * result MUST NOT change, or those saves are not found.
+ * between an ISO and an RVZ of one disc. It named every GameCube save before the formats shared one, and PSP and
+ * PlayStation 2 disc images for a while, so the result MUST NOT change, or those saves are not found.
  */
 const directDiscChecksum = async (blob: Blob, gameId: string): Promise<string> => {
   const parts: BlobPart[] = [`${gameId}:${blob.size}:`, blob.slice(0, DISC_IDENTITY_HEAD_BYTES)];
@@ -338,8 +343,7 @@ const directDiscChecksum = async (blob: Blob, gameId: string): Promise<string> =
     const start = DISC_IDENTITY_HEAD_BYTES + Math.floor((piece * tailBytes) / DISC_IDENTITY_PIECES);
     parts.push(blob.slice(start, start + DISC_IDENTITY_PIECE_BYTES));
   }
-  const digest = await crypto.subtle.digest("SHA-1", await new Blob(parts).arrayBuffer());
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return sha1Hex(await new Blob(parts).arrayBuffer());
 };
 
 /** Direct disc images that can be probed and checksummed without running full-file ingest. */
@@ -348,43 +352,64 @@ const isDirectDiscName = (fileName: string) =>
   isDolphinDirectDiscName(fileName) || DIRECT_DISC_EXTRA_PATTERN.test(fileName.trim());
 
 /** Disc cores that can play a raw or container disc image directly with a sampled checksum. */
-const DIRECT_DISC_CORES: ReadonlySet<string> = new Set(["dolphin", PS2_CORE, "psx", "segaSaturn", "psp"]);
+const DIRECT_DISC_CORES: ReadonlySet<string> = new Set(["dolphin", "psx", "segaSaturn"]);
+
+/** Disc cores whose saves go by the whole file's SHA-1, but that named disc images by the sampled ID for a while. */
+const SAMPLED_ID_CORES: ReadonlySet<string> = new Set([PS2_CORE, "psp"]);
+
+type SampledId = () => Promise<string>;
+
+type ProbeAccess = { probeRom: ProbeRom; signal: AbortSignal | undefined };
+
+/** Probes a disc image for its platform. A file that is no readable disc gives `undefined`. */
+const probeDirectDisc = async (blob: Blob, fileName: string, { probeRom, signal }: ProbeAccess) => {
+  try {
+    return await probeRom(blob, fileName, { discId: true, signal });
+  } catch (error) {
+    // Other systems' ISOs and BINs reach this probe too. One it cannot read still loads the usual way.
+    if (signal?.aborted) throw error;
+    return undefined;
+  }
+};
 
 /**
- * A disc image (ISO, BIN, IMG, GCM, or a compressed Dolphin container) goes to
- * its core as-is without extracting or hashing the entire disc. The engine
- * names the save from `discId` when the core shares disc saves, falling back to
- * a fast sampled checksum (`directDiscChecksum`). Returns `undefined` for other
- * files (such as a cartridge `.bin` or unreadable image), which take `ingestRom`.
+ * The save identity of a disc image that plays without ingest, or `undefined` for one that must take it. The engine
+ * names the save from `discId` when the core shares disc saves, falling back to a fast sampled checksum.
+ */
+const directDiscIdentity = async (
+  blob: Blob,
+  core: string | undefined,
+  { gameId, platform, discId: probed }: { gameId?: string; platform: string; discId?: string },
+): Promise<SaveIdentity | undefined> => {
+  if (!(core && DIRECT_DISC_CORES.has(core))) return undefined;
+  if (core === "dolphin" && !gameId) return undefined;
+  const discId = coreSharesDiscSaves(core) ? normalizedSha1(probed) : undefined;
+  // Shared-save CD cores (psx, segaSaturn) need `discId`, so a plain BIN/ISO shares saves with its CHD.
+  if (coreSharesDiscSaves(core) && core !== "dolphin" && !discId) return undefined;
+  const sampleKey = gameId ?? platform;
+  return discId
+    ? discSaveIdentity(discId, async () => [await directDiscChecksum(blob, sampleKey)])
+    : { checksum: await directDiscChecksum(blob, sampleKey) };
+};
+
+/**
+ * A disc image (ISO, BIN, IMG, GCM, or compressed Dolphin) goes to its core as-is, without a full hash. A file that
+ * gets `undefined` or a `sampledId` (PSP, PS2) takes `ingestRom`; `sampledId` finds a save under the sampled ID.
  */
 const loadEmulatorDirectDisc = async (
   blob: Blob,
   fileName: string,
   probeRom: ProbeRom,
   options: LoadEmulatorRomOptions,
-) => {
-  let probe: Awaited<ReturnType<ProbeRom>> | undefined;
-  try {
-    probe = await probeRom(blob, fileName, { discId: true, signal: options.signal });
-  } catch (error) {
-    // Other systems' ISOs/BINs reach this probe too; one it cannot read still loads the usual way.
-    if (options.signal?.aborted) throw error;
-    return undefined;
-  }
+): Promise<{ loaded?: LoadedEmulatorRom; sampledId?: SampledId } | undefined> => {
+  const probe = await probeDirectDisc(blob, fileName, { probeRom, signal: options.signal });
   if (!probe?.platform) return undefined;
-  const { gameId, platform } = probe;
+  const { gameId, platform, discId } = probe;
   const core = getEmulatorJsCore(platform);
-  const isDolphinOrWii = core === "dolphin";
-  if (isDolphinOrWii && !gameId) return undefined;
-  if (!(isDolphinOrWii || (core && DIRECT_DISC_CORES.has(core)))) return undefined;
-  const discId = coreSharesDiscSaves(core) ? normalizedSha1(probe.discId) : undefined;
-  // Shared-save CD cores (psx, segaSaturn) need `discId` so a plain BIN/ISO shares saves with its CHD.
-  if (coreSharesDiscSaves(core) && core !== "dolphin" && !discId) return undefined;
-  const sampleKey = gameId ?? platform;
-  const identity = discId
-    ? discSaveIdentity(discId, async () => [await directDiscChecksum(blob, sampleKey)])
-    : { checksum: await directDiscChecksum(blob, sampleKey) };
-  return { blob, ...identity, fileName, ...(gameId ? { gameCode: gameId } : {}), platform };
+  if (core && SAMPLED_ID_CORES.has(core)) return { sampledId: () => directDiscChecksum(blob, gameId ?? platform) };
+  const identity = await directDiscIdentity(blob, core, { discId, gameId, platform });
+  if (!identity) return undefined;
+  return { loaded: { blob, ...identity, fileName, ...(gameId ? { gameCode: gameId } : {}), platform } };
 };
 
 type LoadedEmulatorRom = {
@@ -470,7 +495,7 @@ const loadWithoutIngest = async (
   api: BrowserApi,
   options: LoadEmulatorRomOptions,
   onProgress: ReportRomProgress,
-): Promise<{ chd?: RomProbe; loaded?: LoadedEmulatorRom }> => {
+): Promise<{ chd?: RomProbe; loaded?: LoadedEmulatorRom; sampledId?: SampledId }> => {
   if (isPbpFileName(fileName)) {
     const loaded = await loadEmulatorPbp(blob, fileName, api, { onProgress, signal: options.signal });
     if (loaded) return { loaded };
@@ -481,8 +506,9 @@ const loadWithoutIngest = async (
     if (loaded) return { loaded };
   }
   if (isDirectDiscName(fileName)) {
-    const loaded = await loadEmulatorDirectDisc(blob, fileName, api.probeRom, options);
-    if (loaded) return { loaded };
+    const direct = await loadEmulatorDirectDisc(blob, fileName, api.probeRom, options);
+    if (direct?.loaded) return { loaded: direct.loaded };
+    return { chd, sampledId: direct?.sampledId };
   }
   return { chd };
 };
@@ -510,14 +536,16 @@ type RomIngestResult = Awaited<ReturnType<BrowserApi["ingestRom"]>>["result"];
 /** A plain ROM file, which plays from the file the visitor gave. */
 const loadCopiedInPlaceRom = async (
   bare: RomIngestResult["assets"][number],
-  blob: Blob,
-  fileName: string,
+  { blob, fileName, sampledId }: { blob: Blob; fileName: string; sampledId: SampledId | undefined },
 ): Promise<LoadedEmulatorRom> => {
   const checksum = normalizedSha1(bare.checksums?.sha1);
   if (!checksum) throw new Error("rom-weaver did not return the ROM SHA-1 checksum.");
   const core = getEmulatorJsCore(bare.platform, fileName);
   await assertPlayable3ds(core, readBlobRange(blob));
-  const identity = sharedSaveIdentity(core, bare.checksums?.[DISC_ID_ALGORITHM], checksum);
+  const identity = sampledId
+    ? // A save under the sampled ID moves to the SHA-1, unless the SHA-1 already has one.
+      { checksum: await resolveEmulatorSaveId(checksum, async () => [await sampledId()], { keepShared: true }) }
+    : sharedSaveIdentity(core, bare.checksums?.[DISC_ID_ALGORITHM], checksum);
   return { blob, ...identity, fileName, ...(bare.platform ? { platform: bare.platform } : {}) };
 };
 
@@ -565,15 +593,45 @@ const loadExtractedRom = async (
 /** Maximum size for hashing a bare cartridge ROM in JS without streaming through the WASM worker. */
 const DIRECT_CARTRIDGE_MAX_BYTES = 64 * 1024 * 1024;
 
-const sha1Hex = async (buffer: ArrayBuffer): Promise<string> => {
-  const digest = await crypto.subtle.digest("SHA-1", buffer);
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+/** The platform that ingest names for a cartridge of this core. */
+const CARTRIDGE_PLATFORMS: Readonly<Record<string, string>> = {
+  "3ds": "Nintendo 3DS",
+  atari2600: "Atari 2600",
+  atari7800: "Atari 7800",
+  gb: "Nintendo Game Boy",
+  gba: "Nintendo Game Boy Advance",
+  lynx: "Atari Lynx",
+  n64: "Nintendo 64",
+  nds: "Nintendo DS",
+  nes: "Nintendo Entertainment System",
+  ngp: "Neo Geo Pocket",
+  pce: "TurboGrafx-16_PC Engine",
+  sega32x: "Sega 32X",
+  segaGG: "Sega Game Gear",
+  segaMD: "Sega Mega Drive _ Genesis",
+  segaMS: "Sega Master System",
+  snes: "Nintendo Super Nintendo Entertainment System",
+  vb: "Nintendo Virtual Boy",
+  ws: "WonderSwan",
+};
+
+/** Extensions that name another platform than their core's usual one. */
+const EXTENSION_PLATFORMS: Readonly<Record<string, string>> = {
+  fds: "Nintendo Famicom Disk System",
+  gbc: "Nintendo Game Boy Color",
+  ngc: "Neo Geo Pocket Color",
+  ngpc: "Neo Geo Pocket Color",
+  wsc: "WonderSwan Color",
+};
+
+const cartridgePlatform = async (core: string, blob: Blob, fileName: string): Promise<string | undefined> => {
+  if (core === "segaMD" && (await isSega32xRom(blob))) return CARTRIDGE_PLATFORMS.sega32x;
+  return EXTENSION_PLATFORMS[extensionOf(fileName)] ?? CARTRIDGE_PLATFORMS[core];
 };
 
 /**
- * Hash an uncompressed cartridge ROM directly with Web Crypto so it does not
- * have to boot the Rust WASM worker just for a SHA-1 checksum. Compressed Z3DS
- * files, disc cores, and oversized images stay on the ingest path.
+ * Hash an uncompressed cartridge ROM with Web Crypto, skipping the WASM worker for SHA-1. Compressed Z3DS files,
+ * disc cores, and oversized images stay on the ingest path.
  */
 const loadDirectCartridgeRom = async (
   blob: Blob,
@@ -590,8 +648,8 @@ const loadDirectCartridgeRom = async (
   options.signal?.throwIfAborted();
   const checksum = await sha1Hex(await blob.arrayBuffer());
   options.signal?.throwIfAborted();
-  const is32x = core === "segaMD" && (await isSega32xRom(blob));
-  return { blob, checksum, fileName, ...(is32x ? { platform: "Sega 32X" } : {}) };
+  const platform = await cartridgePlatform(core, blob, fileName);
+  return { blob, checksum, fileName, ...(platform ? { platform } : {}) };
 };
 
 const readEmulatorRom = async (
@@ -611,7 +669,7 @@ const readEmulatorRom = async (
       stage: (progress.stage as WorkflowProgress["stage"]) || "checksum",
       workflow: "apply",
     });
-  const { chd, loaded } = await loadWithoutIngest(blob, fileName, api, options, onProgress);
+  const { chd, loaded, sampledId } = await loadWithoutIngest(blob, fileName, api, options, onProgress);
   if (loaded) return loaded;
   const { outputs, result } = await api.ingestRom(blob, fileName, {
     // The CHD's own probe already has its disc ID.
@@ -626,7 +684,7 @@ const readEmulatorRom = async (
   const ownedOutputs = ownIngestOutputs(outputs);
   try {
     const bare = result.assets.find((asset) => asset.copiedInPlace);
-    if (bare) return await loadCopiedInPlaceRom(bare, blob, fileName);
+    if (bare) return await loadCopiedInPlaceRom(bare, { blob, fileName, sampledId });
     const chosen = pickEmulatorRomOutput(outputs);
     const checksum = normalizedSha1(chosen.checksums?.sha1);
     if (!checksum) throw new Error("rom-weaver did not return the extracted ROM SHA-1 checksum.");

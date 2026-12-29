@@ -1,6 +1,6 @@
 /**
- * Turns the fingers and the mouse on the pad into RetroPad inputs. A finger on a button can slide to the next one. A
- * finger on the D-pad or a stick keeps steering it until it lifts.
+ * Turns touch and mouse input on the pad into RetroPad inputs. A finger can slide between buttons, and keeps steering a
+ * D-pad or stick until it lifts.
  */
 
 import { DPAD_INPUTS, type PadButton, type PadControl, type PadDpad, type PadStick } from "./emulator-pad-layouts.ts";
@@ -9,12 +9,12 @@ import { DPAD_INPUTS, type PadButton, type PadControl, type PadDpad, type PadSti
 const FULL = 32767;
 /** How far outside a button a press still counts. */
 const SLOP = 6;
-/** A second press within this long of a release, on the same stick, presses the stick in. */
+/** A second press on the same stick within 300 ms of a tap presses it in. A tap also lasts at most 300 ms. */
 const DOUBLE_TAP_MS = 300;
 /** tan(22.5°), which splits a turn into eight equal directions. */
 const DIAGONAL = 0.414;
 
-type Pointer = { control: number; x: number; y: number; click: boolean };
+type Pointer = { control: number; x: number; y: number; click: boolean; since: number };
 
 type PadInputOptions = {
   send: (input: number, value: number) => void;
@@ -43,7 +43,7 @@ const controlAt = (controls: readonly PadControl[], x: number, y: number, button
   return -1;
 };
 
-/** Up, down, left and right of a point from a middle, of which two at once make a diagonal. */
+/** Up, down, left, and right from a middle; two at once make a diagonal. */
 const directions = (dx: number, dy: number, dead: number) => {
   if (Math.hypot(dx, dy) < dead) return [false, false, false, false] as const;
   const x = Math.abs(dx);
@@ -131,7 +131,7 @@ const createPadInput = (controls: readonly PadControl[], { send, doubleTapClick 
       if (!control) return false;
       const last = released.get(index);
       const click = doubleTapClick && control.kind === "stick" && last !== undefined && time - last <= DOUBLE_TAP_MS;
-      pointers.set(id, { click, control: index, x, y });
+      pointers.set(id, { click, control: index, since: time, x, y });
       update();
       return true;
     },
@@ -148,7 +148,11 @@ const createPadInput = (controls: readonly PadControl[], { send, doubleTapClick 
     up: (id: number, time: number) => {
       const pointer = pointers.get(id);
       if (!pointer) return;
-      if (controls[pointer.control]?.kind === "stick") released.set(pointer.control, time);
+      if (controls[pointer.control]?.kind === "stick") {
+        // A long press was steering, so taking the stick again soon after MUST NOT press it in.
+        if (time - pointer.since <= DOUBLE_TAP_MS) released.set(pointer.control, time);
+        else released.delete(pointer.control);
+      }
       pointers.delete(id);
       update();
     },
