@@ -17,6 +17,7 @@ import {
   readEmulatorSettings,
   replaceEmulatorControls,
   setEmulatorAspectRatio,
+  setEmulatorControlBinding,
   setEmulatorOption,
 } from "../../../src/storage/browser/emulator-settings.ts";
 import { EMULATOR_DEFAULT_CONTROLS } from "../../../src/storage/browser/emulator-settings-schema.ts";
@@ -903,6 +904,10 @@ describe("player settings bridge", () => {
     fireEvent.click(scope().getByRole("button", { name: "All games" }));
     bar.receive({ change: { kind: "option", name: "shader", value: "crt-beam" }, kind: "settings-changed" });
     expect(readEmulatorSettings().global.options.shader).toBe("crt-beam");
+    expect(bar.sent.at(-1)).toMatchObject({
+      command: "sync-settings",
+      value: { options: { shader: "bicubic" } },
+    });
   });
 
   it("adds an aspect ratio row to Picture that writes the selected scope and asks for a restart", () => {
@@ -943,10 +948,15 @@ describe("player settings bridge", () => {
   it("saves control edits and clears the scope before restoring inherited controls on reset", () => {
     const bar = startBar();
     bar.receive({
-      change: { controls: { 0: { 8: { keyCode: 65 } } }, kind: "controls" },
+      change: {
+        controls: { 0: { 8: { keyCode: 65 } } },
+        kind: "controls",
+        previousControls: EMULATOR_DEFAULT_CONTROLS,
+      },
       kind: "settings-changed",
     });
     expect(readEmulatorSettings().global.controls).toEqual({ 0: { 8: { keyCode: 65 } } });
+    expect(bar.commands()).not.toContain("bind-reset-to");
     bar.receive({
       change: { controls: {}, kind: "controls", reset: true },
       kind: "settings-changed",
@@ -955,6 +965,33 @@ describe("player settings bridge", () => {
     const last = bar.sent.at(-1);
     expect(last).toMatchObject({ command: "bind-reset-to" });
     expect(last?.value).toEqual(EMULATOR_DEFAULT_CONTROLS);
+  });
+
+  it("saves only the changed binding and restores the running game's system binding when shadowed", () => {
+    replaceEmulatorControls({ kind: "global" }, { 0: { 8: { keyCode: 75 }, 9: { keyCode: 76 } } });
+    replaceEmulatorControls({ kind: "system", system: "nes" }, { 0: { 8: { keyCode: 81 }, 9: { keyCode: 82 } } });
+    setEmulatorControlBinding(
+      { kind: "global" },
+      { binding: { gamepad: "BUTTON_2", keyCode: 88 }, buttonId: 0, player: 0 },
+    );
+    const bar = startBar();
+    bar.receive({
+      change: {
+        controls: { 0: { 8: { keyCode: 81 }, 9: { keyCode: 83 } } },
+        kind: "controls",
+        previousControls: { 0: { 8: { keyCode: 81 }, 9: { keyCode: 82 } } },
+      },
+      kind: "settings-changed",
+    });
+    const store = readEmulatorSettings();
+    expect(store.global.controls).toEqual({
+      0: { 0: { gamepad: "BUTTON_2", keyCode: 88 }, 8: { keyCode: 75 }, 9: { keyCode: 83 } },
+    });
+    expect(store.systems.nes?.controls).toEqual({ 0: { 8: { keyCode: 81 }, 9: { keyCode: 82 } } });
+    expect(bar.sent.at(-1)).toMatchObject({
+      command: "bind-reset-to",
+      value: { 0: { 8: { keyCode: 81 }, 9: { keyCode: 82 } } },
+    });
   });
 
   it("keeps a system controls override when resetting the global controls of the running game", () => {

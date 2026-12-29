@@ -17,10 +17,10 @@ import {
 } from "../../src/storage/browser/emulator-settings-schema.ts";
 import { readEmulatorSettings, setEmulatorOption } from "../../src/storage/browser/emulator-settings.ts";
 
-const saveMocks = vi.hoisted(() => ({ importEmulatorSave: vi.fn(), listEmulatorSaves: vi.fn() }));
+const saveMocks = vi.hoisted(() => ({ storeImportedEmulatorSave: vi.fn(), listEmulatorSaves: vi.fn() }));
 vi.mock("../../src/storage/browser/emulator-saves.ts", async (original) => ({
   ...(await original<typeof import("../../src/storage/browser/emulator-saves.ts")>()),
-  importEmulatorSave: saveMocks.importEmulatorSave,
+  storeImportedEmulatorSave: saveMocks.storeImportedEmulatorSave,
   listEmulatorSaves: saveMocks.listEmulatorSaves,
 }));
 
@@ -245,16 +245,21 @@ describe("emulator settings export", () => {
 });
 
 describe("restoring the saves of a backup", () => {
-  const backups = ["a.json", "b.json", "c.json"].map((name) => ({ blob: new Blob([name]), name }));
+  const savePayload = (gameId: string) =>
+    JSON.stringify({ format: "rom-weaver-emulator-save", gameId, gameName: gameId, sram: "AQI=", version: 1 });
+  const backups = ["a", "b", "c"].map((id) => ({
+    blob: new Blob([savePayload(id)]),
+    name: `${id}.json`,
+  }));
 
   it("stores every save and counts them", async () => {
-    saveMocks.importEmulatorSave.mockResolvedValue({});
+    saveMocks.storeImportedEmulatorSave.mockResolvedValue({});
     expect(await importEmulatorSaveBackups(backups)).toEqual({ failed: [], imported: 3, importedSettings: false });
-    expect(saveMocks.importEmulatorSave.mock.calls.map(([blob]) => blob)).toEqual(backups.map(({ blob }) => blob));
+    expect(saveMocks.storeImportedEmulatorSave.mock.calls.map(([save]) => save.gameId)).toEqual(["a", "b", "c"]);
   });
 
   it("goes on past a save it cannot store, and names it", async () => {
-    saveMocks.importEmulatorSave.mockResolvedValue({}).mockRejectedValueOnce(new Error("not a save"));
+    saveMocks.storeImportedEmulatorSave.mockResolvedValue({}).mockRejectedValueOnce(new Error("not a save"));
     expect(await importEmulatorSaveBackups(backups)).toEqual({
       failed: ["a.json"],
       imported: 2,
@@ -263,8 +268,10 @@ describe("restoring the saves of a backup", () => {
   });
 
   it("reports the first reason when it can store none", async () => {
-    saveMocks.importEmulatorSave.mockReset();
-    saveMocks.importEmulatorSave.mockRejectedValueOnce(new Error("not a save")).mockRejectedValue(new Error("other"));
+    saveMocks.storeImportedEmulatorSave.mockReset();
+    saveMocks.storeImportedEmulatorSave
+      .mockRejectedValueOnce(new Error("not a save"))
+      .mockRejectedValue(new Error("other"));
     await expect(importEmulatorSaveBackups(backups)).rejects.toThrow("not a save");
   });
 
@@ -286,7 +293,7 @@ describe("restoring the saves of a backup", () => {
     incoming.games["b".repeat(40)] = { options: { yabause_addon_cartridge: "4M_ram" }, updatedAt: 1 };
     const localSha = "c".repeat(40);
     setEmulatorOption({ kind: "game", sha1: localSha }, { name: "shader", value: "crt-geom" });
-    saveMocks.importEmulatorSave.mockResolvedValue({});
+    saveMocks.storeImportedEmulatorSave.mockResolvedValue({});
 
     const result = await importEmulatorSaveBackups([
       { blob: saveBlob, name: `${gameId}.rw-emulator-save.json` },
@@ -297,8 +304,8 @@ describe("restoring the saves of a backup", () => {
     ]);
 
     expect(result).toEqual({ failed: [], imported: 1, importedSettings: true });
-    expect(saveMocks.importEmulatorSave).toHaveBeenCalledTimes(1);
-    expect(saveMocks.importEmulatorSave).toHaveBeenCalledWith(saveBlob);
+    expect(saveMocks.storeImportedEmulatorSave).toHaveBeenCalledTimes(1);
+    expect(saveMocks.storeImportedEmulatorSave).toHaveBeenCalledWith(expect.objectContaining({ gameId }));
     const stored = readEmulatorSettings();
     expect(stored.global.options).toEqual({ shader: "sabr" });
     expect(stored.systems.nes?.options).toEqual({ shader: "crt-beam" });
@@ -315,7 +322,7 @@ describe("restoring the saves of a backup", () => {
     ]);
 
     expect(result).toEqual({ failed: [], imported: 0, importedSettings: true });
-    expect(saveMocks.importEmulatorSave).not.toHaveBeenCalled();
+    expect(saveMocks.storeImportedEmulatorSave).not.toHaveBeenCalled();
     expect(readEmulatorSettings().global.aspectRatio).toBe("16:9");
   });
 
@@ -330,20 +337,20 @@ describe("restoring the saves of a backup", () => {
         version: 1,
       }),
     ]);
-    saveMocks.importEmulatorSave.mockResolvedValue({});
+    saveMocks.storeImportedEmulatorSave.mockResolvedValue({});
 
     const result = await importEmulatorSaveBackups([{ blob, name: `${gameId}.rw-emulator-save.json` }]);
 
     expect(result).toEqual({ failed: [], imported: 1, importedSettings: false });
-    expect(saveMocks.importEmulatorSave).toHaveBeenCalledWith(blob);
+    expect(saveMocks.storeImportedEmulatorSave).toHaveBeenCalledWith(expect.objectContaining({ gameId }));
   });
 
   it("reports a malformed settings backup without stopping save imports", async () => {
-    saveMocks.importEmulatorSave.mockResolvedValue({});
+    saveMocks.storeImportedEmulatorSave.mockResolvedValue({});
 
     const result = await importEmulatorSaveBackups([
       { blob: new Blob(["not json"]), name: "rom-weaver-emulator-settings.json" },
-      { blob: new Blob(["save"]), name: "a.rw-emulator-save.json" },
+      { blob: new Blob([savePayload("a")]), name: "a.rw-emulator-save.json" },
     ]);
 
     expect(result).toEqual({
@@ -351,7 +358,7 @@ describe("restoring the saves of a backup", () => {
       imported: 1,
       importedSettings: false,
     });
-    expect(saveMocks.importEmulatorSave).toHaveBeenCalledTimes(1);
+    expect(saveMocks.storeImportedEmulatorSave).toHaveBeenCalledTimes(1);
   });
 
   it("rejects invalid settings JSON instead of importing it as a save", async () => {
@@ -366,7 +373,7 @@ describe("restoring the saves of a backup", () => {
     await expect(importEmulatorSaveBackups([{ blob, name: "settings.json" }])).rejects.toThrow(
       "Invalid emulator settings",
     );
-    expect(saveMocks.importEmulatorSave).not.toHaveBeenCalled();
+    expect(saveMocks.storeImportedEmulatorSave).not.toHaveBeenCalled();
   });
 
   it("rejects oversized settings JSON", async () => {
@@ -377,6 +384,76 @@ describe("restoring the saves of a backup", () => {
     await expect(importEmulatorSaveBackups([{ blob, name: "rom-weaver-emulator-settings.json" }])).rejects.toThrow(
       "too large",
     );
-    expect(saveMocks.importEmulatorSave).not.toHaveBeenCalled();
+    expect(saveMocks.storeImportedEmulatorSave).not.toHaveBeenCalled();
+  });
+  it("rejects an oversized generic backup before reading its JSON", async () => {
+    const blob = new Blob();
+    Object.defineProperty(blob, "size", { value: 128 * 1024 * 1024 + 1 });
+    const read = vi.spyOn(blob, "text");
+
+    await expect(importEmulatorSaveBackups([{ blob, name: "generic.json" }])).rejects.toThrow("too large");
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it("still reads one save backup above the settings size limit", async () => {
+    const blob = new Blob([savePayload("a"), " ".repeat(MAX_EMULATOR_SETTINGS_IMPORT_BYTES)]);
+    const read = vi.spyOn(blob, "text");
+    saveMocks.storeImportedEmulatorSave.mockResolvedValue({});
+
+    await expect(importEmulatorSaveBackups([{ blob, name: "generic.json" }])).resolves.toMatchObject({
+      imported: 1,
+      importedSettings: false,
+    });
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads a renamed settings backup once", async () => {
+    const blob = new Blob([serializeEmulatorSettingsExport(customSettingsStore())]);
+    const read = vi.spyOn(blob, "text");
+
+    await expect(importEmulatorSaveBackups([{ blob, name: "generic.json" }])).resolves.toMatchObject({
+      importedSettings: true,
+    });
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports a settings storage failure and preserves current settings", async () => {
+    setEmulatorOption({ kind: "global" }, { name: "shader", value: "crt-geom" });
+    const storage = localStorage;
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => storage.getItem(key),
+      setItem: () => {
+        throw new DOMException("Storage quota exceeded", "QuotaExceededError");
+      },
+    });
+    const blob = new Blob([serializeEmulatorSettingsExport(customSettingsStore())]);
+
+    try {
+      await expect(importEmulatorSaveBackups([{ blob, name: "generic.json" }])).rejects.toThrow(
+        "Storage quota exceeded",
+      );
+      saveMocks.storeImportedEmulatorSave.mockResolvedValue({});
+      await expect(importEmulatorSaveBackups([{ blob, name: "generic.json" }, ...backups])).resolves.toEqual({
+        failed: ["generic.json"],
+        imported: 3,
+        importedSettings: false,
+      });
+      expect(readEmulatorSettings().global.options).toEqual({ shader: "crt-geom" });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("refuses to export settings past the restore limit from either entry point", async () => {
+    const store = customSettingsStore();
+    for (let index = 0; index < 1500; index += 1) {
+      store.games[index.toString(16).padStart(40, "0")] = { label: "é".repeat(400), updatedAt: 1 };
+    }
+    localStorage.setItem("rom-weaver-emulator-settings", JSON.stringify(store));
+    saveMocks.listEmulatorSaves.mockResolvedValue([]);
+
+    expect(() => exportEmulatorSettingsFile()).toThrow("too large");
+    await expect(exportAllEmulatorSaves()).rejects.toThrow("too large");
+    expect(create).not.toHaveBeenCalled();
   });
 });

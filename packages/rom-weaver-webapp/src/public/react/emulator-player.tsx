@@ -143,9 +143,12 @@ const createLaunchSnapshot = (input: LaunchInput): LaunchSnapshot => {
   };
 };
 
-const useLaunchSnapshot = (input: LaunchInput) => {
-  const ref = useRef<LaunchSnapshot | null>(null);
-  if (ref.current?.playerKey !== input.playerKey) ref.current = createLaunchSnapshot(input);
+const useLaunchSnapshot = (input: LaunchInput, mounted: boolean) => {
+  const ref = useRef<(LaunchSnapshot & { mounted: boolean }) | null>(null);
+  if (ref.current?.playerKey !== input.playerKey || (mounted && !ref.current.mounted)) {
+    ref.current = { ...createLaunchSnapshot(input), mounted };
+  }
+  ref.current.mounted = mounted;
   return ref.current;
 };
 
@@ -256,24 +259,27 @@ const EmulatorPlayer = ({
     system: padSystem(core, wii),
   });
   const language = emulatorLanguage(uiSettings);
-  const launch = useLaunchSnapshot({
-    checksum,
-    core,
-    fdsBios,
-    fileName: game.fileName,
-    gameId: identity.gameId,
-    gameName: identity.gameName,
-    gameUrl,
-    language,
-    msu1Files,
-    playerKey,
-    resolved: resolvedSettings,
-    saveId: identity.saveId,
-    settingsStore: emulatorSettings,
-    wii,
-  });
   // No player while the game is stopped, or while its stop state is looked up.
   const mounted = !(stoppedGame.checking || stoppedGame.stopped);
+  const launch = useLaunchSnapshot(
+    {
+      checksum,
+      core,
+      fdsBios,
+      fileName: game.fileName,
+      gameId: identity.gameId,
+      gameName: identity.gameName,
+      gameUrl,
+      language,
+      msu1Files,
+      playerKey,
+      resolved: resolvedSettings,
+      saveId: identity.saveId,
+      settingsStore: emulatorSettings,
+      wii,
+    },
+    mounted,
+  );
   const menuState = usePlayerMenu(playerKey, identity.saveId);
   const [menuHost, setMenuHost] = useState<HTMLDivElement | null>(null);
   const [padHost, setPadHost] = useState<HTMLDivElement | null>(null);

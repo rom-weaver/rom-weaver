@@ -3,11 +3,14 @@ import { createPortal } from "react-dom";
 import { listEmulatorStateSlots, type EmulatorStateSlot } from "../../storage/browser/emulator-saves.ts";
 import { EMULATOR_STATES_CHANGED_EVENT } from "../../storage/browser/emulator-state-slots.ts";
 import {
+  diffControlsFromBase,
   emulatorSettingsScopeFor,
   isEmulatorUiOptionKey,
   resolveEmulatorSettings,
+  resolveInheritedControls,
   type CachedCoreOption,
   type EmulatorSettingsScope,
+  type EmulatorControlsMap,
   type ResolvedEmulatorSettings,
 } from "../../storage/browser/emulator-settings-schema.ts";
 import {
@@ -15,9 +18,11 @@ import {
   replaceEmulatorControls,
   saveCoreOptionsCatalog,
   setEmulatorAudio,
+  setEmulatorControlBinding,
   setEmulatorGameCheats,
   setEmulatorOption,
   useEmulatorSettings,
+  type EmulatorGameMeta,
 } from "../../storage/browser/emulator-settings.ts";
 import type {
   EmulatorPlayerCommand,
@@ -80,6 +85,42 @@ const optionScopeFor = (
   const selected = resolveScope(preference, optionFallbackScope(name));
   const routed = name === "save-save-interval" && selected === "global" && system === "ps2" ? "system" : selected;
   return emulatorSettingsScopeFor(routed, system, checksum);
+};
+
+const saveControlEdits = (scope: EmulatorSettingsScope, edits: EmulatorControlsMap, meta: EmulatorGameMeta) => {
+  let store = readEmulatorSettings();
+  const inherited = resolveInheritedControls(store, scope, meta.system);
+  const overrides = diffControlsFromBase(edits, inherited);
+  for (const [playerKey, buttons] of Object.entries(edits)) {
+    const player = Number(playerKey);
+    for (const buttonKey of Object.keys(buttons ?? {})) {
+      const buttonId = Number(buttonKey);
+      store = setEmulatorControlBinding(scope, { binding: overrides[player]?.[buttonId], buttonId, meta, player });
+    }
+  }
+  return store;
+};
+
+type ControlChange = Extract<EmulatorSettingsChange, { kind: "controls" }>;
+
+const applyControlChange = ({
+  change,
+  meta,
+  scope,
+  target,
+}: {
+  change: ControlChange;
+  meta: EmulatorGameMeta;
+  scope: EmulatorSettingsScope;
+  target: Parameters<typeof resolveEmulatorSettings>[1];
+}) => {
+  const edits = change.previousControls ? diffControlsFromBase(change.controls, change.previousControls) : undefined;
+  const store = edits
+    ? saveControlEdits(scope, edits, meta)
+    : replaceEmulatorControls(scope, change.reset ? undefined : change.controls, meta);
+  const controls = resolveEmulatorSettings(store, target).controls;
+  const needsSync = !edits || Object.keys(diffControlsFromBase(edits, controls)).length > 0;
+  return { controls, needsSync };
 };
 
 const buildSyncPatch = (
@@ -202,9 +243,6 @@ const EmulatorPlayerBar = ({
     scopeRef.current = next;
     setScopeState(next);
   }, []);
-  const rememberResolved = useCallback(() => {
-    syncedRef.current = resolveEmulatorSettings(readEmulatorSettings(), target);
-  }, [target]);
   const [player, setPlayer] = useState<EmulatorPlayerState>();
   const [slots, setSlots] = useState<EmulatorStateSlot[]>([]);
   // A player reports only once its game has started. Each new player has a bar of its own.
@@ -241,31 +279,31 @@ const EmulatorPlayerBar = ({
   const applyChange = useCallback(
     (change: EmulatorSettingsChange) => {
       if (change.kind === "audio") {
-        setEmulatorAudio({ muted: change.muted, volume: change.volume });
-        rememberResolved();
+        const { global } = setEmulatorAudio({ muted: change.muted, volume: change.volume });
+        syncedRef.current = { ...syncedRef.current, muted: global.muted, volume: global.volume };
         return;
       }
       if (change.kind === "cheats") {
         setEmulatorGameCheats(checksum, change.cheats, meta);
-        rememberResolved();
         return;
       }
       if (change.kind === "option") {
         const scope = optionScopeFor(change.name, { checksum, preference: scopeRef.current, system });
-        setEmulatorOption(scope, { name: change.name, value: change.value }, meta);
-        rememberResolved();
+        const store = setEmulatorOption(scope, { name: change.name, value: change.value }, meta);
+        const effective =
+          resolveEmulatorSettings(store, target).options[change.name] ?? LIVE_OPTION_DEFAULTS[change.name];
+        if (effective === undefined) return;
+        if (effective !== change.value) send("sync-settings", { options: { [change.name]: effective } });
+        const synced = syncedRef.current;
+        syncedRef.current = { ...synced, options: { ...synced.options, [change.name]: effective } };
         return;
       }
       const scope = emulatorSettingsScopeFor(resolveScope(scopeRef.current, "global"), system, checksum);
-      if (change.reset) {
-        const nextStore = replaceEmulatorControls(scope, undefined, meta);
-        send("bind-reset-to", resolveEmulatorSettings(nextStore, target).controls);
-      } else {
-        replaceEmulatorControls(scope, change.controls, meta);
-      }
-      rememberResolved();
+      const { controls, needsSync } = applyControlChange({ change, meta, scope, target });
+      if (needsSync) send("bind-reset-to", controls);
+      syncedRef.current = { ...syncedRef.current, controls };
     },
-    [checksum, meta, rememberResolved, send, system, target],
+    [checksum, meta, send, system, target],
   );
   const cacheCoreOptions = useCallback(
     (data: PlayerMenuData) => {

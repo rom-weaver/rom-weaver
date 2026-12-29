@@ -750,15 +750,15 @@ const resolveControlsFor = (
     game?.controls,
   );
 
-const resolveInheritedControls = (store: EmulatorSettingsStore, scope: EmulatorSettingsScope): EmulatorControlsMap => {
+const resolveInheritedControls = (
+  store: EmulatorSettingsStore,
+  scope: EmulatorSettingsScope,
+  systemHint?: PadSystem,
+): EmulatorControlsMap => {
   if (scope.kind === "global") return mergeControlsMaps(EMULATOR_DEFAULT_CONTROLS);
   if (scope.kind === "system") return mergeControlsMaps(EMULATOR_DEFAULT_CONTROLS, store.global.controls);
-  const game = store.games[scope.sha1.toLowerCase()];
-  return mergeControlsMaps(
-    EMULATOR_DEFAULT_CONTROLS,
-    store.global.controls,
-    game?.system ? store.systems[game.system]?.controls : undefined,
-  );
+  const system = systemHint ?? store.games[scope.sha1.trim().toLowerCase()]?.system;
+  return resolveControlsFor(store, system, undefined);
 };
 
 const mergeOptionMaps = (maps: readonly (EmulatorOptionMap | undefined)[], system?: PadSystem): EmulatorOptionMap => {
@@ -1092,6 +1092,10 @@ const parseEmulatorSettingsExport = (serialized: string): EmulatorSettingsStore 
   } catch (error) {
     throw new Error(`Invalid emulator settings JSON: ${error instanceof Error ? error.message : String(error)}`);
   }
+  return validateEmulatorSettingsExport(parsed);
+};
+
+const validateEmulatorSettingsExport = (parsed: unknown): EmulatorSettingsStore => {
   if (!isRecord(parsed)) throw new Error("The emulator settings file is not a JSON object.");
   if (parsed.format !== EMULATOR_SETTINGS_EXPORT_FORMAT) {
     throw new Error("The file is not a rom-weaver emulator settings export.");
@@ -1168,4 +1172,5 @@ export {
   resolveInheritedControls,
   serializeEmulatorSettingsExport,
   systemForCore,
+  validateEmulatorSettingsExport,
 };

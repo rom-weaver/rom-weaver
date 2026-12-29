@@ -429,8 +429,16 @@ describe("player controls frame script", () => {
     await player.command("bind-clear", { id: 8, player: 0 });
     await player.command("autofire", { id: 8, player: 0, value: true });
     expect(player.settingsChanges()).toEqual([
-      { controls: { 0: { 8: { keyCode: 0 } } }, kind: "controls" },
-      { controls: { 0: { 8: { autofire: true, keyCode: 0 } } }, kind: "controls" },
+      {
+        controls: { 0: { 8: { keyCode: 0 } } },
+        kind: "controls",
+        previousControls: { 0: { 8: { gamepad: "BUTTON_1", keyCode: 90 } } },
+      },
+      {
+        controls: { 0: { 8: { autofire: true, keyCode: 0 } } },
+        kind: "controls",
+        previousControls: { 0: { 8: { keyCode: 0 } } },
+      },
     ]);
     Object.assign(player.emulator, {
       __romWeaverBuiltinControls: {

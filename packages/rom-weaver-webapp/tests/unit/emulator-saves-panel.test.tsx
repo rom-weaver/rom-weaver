@@ -5,7 +5,11 @@ import { preloadCatalog } from "../../src/presentation/localization/index.ts";
 import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
 import { EmulatorSavesPanel } from "../../src/webapp/components/emulator-saves-panel.tsx";
 import type { EmulatorSaveRecord } from "../../src/storage/browser/emulator-saves.ts";
-import { createEmulatorSettingsExport, setEmulatorOption } from "../../src/storage/browser/emulator-settings.ts";
+import {
+  createEmulatorSettingsExport,
+  readEmulatorSettings,
+  setEmulatorOption,
+} from "../../src/storage/browser/emulator-settings.ts";
 
 const mocks = vi.hoisted(() => ({
   convertPlayerSave: vi.fn(),
@@ -20,17 +24,14 @@ const mocks = vi.hoisted(() => ({
   importEmulatorSaveBackups: vi.fn(),
   importEmulatorSavePart: vi.fn(),
   importPs2MemoryCard: vi.fn(),
-  isEmulatorSettingsBackup: vi.fn(),
   readStoredPs2MemoryCard: vi.fn(),
   listEmulatorSaves: vi.fn(),
-  parseEmulatorSaveFile: vi.fn(),
   readEmulatorSave: vi.fn(),
   triggerBrowserDownload: vi.fn(),
 }));
 
 vi.mock("../../src/storage/browser/emulator-saves.ts", async (importOriginal) => ({
-  hasExportableSave: (await importOriginal<typeof import("../../src/storage/browser/emulator-saves.ts")>())
-    .hasExportableSave,
+  ...(await importOriginal<typeof import("../../src/storage/browser/emulator-saves.ts")>()),
   createEmulatorSaveExport: mocks.createEmulatorSaveExport,
   deleteEmulatorSave: mocks.deleteEmulatorSave,
   deleteEmulatorStateSlot: mocks.deleteEmulatorStateSlot,
@@ -39,17 +40,16 @@ vi.mock("../../src/storage/browser/emulator-saves.ts", async (importOriginal) =>
   readStoredPs2MemoryCard: mocks.readStoredPs2MemoryCard,
   listEmulatorSaves: mocks.listEmulatorSaves,
   PS2_MEMORY_CARD_ID: "ps2-memory-card",
-  parseEmulatorSaveFile: mocks.parseEmulatorSaveFile,
   readEmulatorSave: mocks.readEmulatorSave,
 }));
 
-vi.mock("../../src/storage/browser/emulator-save-export.ts", () => ({
+vi.mock("../../src/storage/browser/emulator-save-export.ts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../src/storage/browser/emulator-save-export.ts")>()),
   compressEmulatorSaveExport: mocks.compressEmulatorSaveExport,
   exportAllEmulatorSaves: mocks.exportAllEmulatorSaves,
   exportEmulatorSettingsFile: mocks.exportEmulatorSettingsFile,
   extractEmulatorSaveExports: mocks.extractEmulatorSaveExports,
   importEmulatorSaveBackups: mocks.importEmulatorSaveBackups,
-  isEmulatorSettingsBackup: mocks.isEmulatorSettingsBackup,
 }));
 
 vi.mock("../../src/public/react/emulator-player-save.ts", () => ({
@@ -70,6 +70,9 @@ const SAVE: EmulatorSaveRecord = {
   state: new Uint8Array(4000),
   updatedAt: 1,
 };
+
+const saveJson = (gameId: string): string =>
+  JSON.stringify({ format: "rom-weaver-emulator-save", gameId, gameName: gameId, sram: "AQI=", version: 1 });
 
 const EXPORT_BLOB = { blob: new Blob(["export"]), fileName: "sample-game.rwsave.zip" };
 const SETTINGS_EXPORT_BLOB = {
@@ -95,9 +98,6 @@ beforeEach(() => {
   mocks.compressEmulatorSaveExport.mockResolvedValue(EXPORT_BLOB);
   mocks.exportAllEmulatorSaves.mockResolvedValue(EXPORT_BLOB);
   mocks.exportEmulatorSettingsFile.mockReturnValue(SETTINGS_EXPORT_BLOB);
-  mocks.isEmulatorSettingsBackup.mockImplementation(async ({ name }: { name: string }) =>
-    /(?:^|[\\/])rom-weaver-emulator-settings\.json$|\.rw-emulator-settings(?: ?\(\d+\))?\.json$/i.test(name),
-  );
   mocks.triggerBrowserDownload.mockResolvedValue(undefined);
   mocks.deleteEmulatorSave.mockResolvedValue(undefined);
   mocks.deleteEmulatorStateSlot.mockResolvedValue(undefined);
@@ -107,7 +107,6 @@ beforeEach(() => {
     importedSettings: false,
   }));
   mocks.importEmulatorSavePart.mockResolvedValue(SAVE);
-  mocks.parseEmulatorSaveFile.mockResolvedValue(SAVE);
   mocks.readEmulatorSave.mockResolvedValue(undefined);
 });
 
@@ -359,7 +358,7 @@ describe("EmulatorSavesPanel dropped backups", () => {
     const extracted = [{ blob: new Blob(["json"]), name: "a.json" }];
     mocks.extractEmulatorSaveExports.mockResolvedValue(extracted);
     const zip = new File(["zip"], "a.rw-emulator-save.zip");
-    const json = new File(["{}"], "b.rw-emulator-save.json");
+    const json = new File([saveJson(SAVE.gameId)], "b.rw-emulator-save.json");
     const request = { files: [zip, json], id: 1 };
     const onImportStarted = vi.fn();
     const view = render(<EmulatorSavesPanel importRequest={request} onImportStarted={onImportStarted} />);
@@ -408,21 +407,19 @@ describe("EmulatorSavesPanel dropped backups", () => {
 
   it("names the stored save a dropped backup would replace", async () => {
     mocks.readEmulatorSave.mockResolvedValue({ ...SAVE, label: "Stored Game" });
-    const json = new File(["{}"], "b.rw-emulator-save.json");
+    const json = new File([saveJson(SAVE.gameId)], "b.rw-emulator-save.json");
     render(<EmulatorSavesPanel importRequest={{ files: [json], id: 1 }} />);
 
     expect(await screen.findByText(/replaces the stored save for Stored Game/)).toBeTruthy();
-    expect(mocks.parseEmulatorSaveFile).toHaveBeenCalledWith(json);
     expect(mocks.readEmulatorSave).toHaveBeenCalledWith(SAVE.gameId);
   });
 
   it("shows no replace warning for a new game or an unreadable backup", async () => {
-    mocks.parseEmulatorSaveFile.mockRejectedValue(new Error("Invalid save export"));
     render(<EmulatorSavesPanel importRequest={{ files: [new File(["x"], "bad.rw-emulator-save.json")], id: 1 }} />);
     await screen.findByText("Import bad.rw-emulator-save.json");
-    await waitFor(() => expect(mocks.parseEmulatorSaveFile).toHaveBeenCalled());
 
     expect(screen.queryByText(/replaces the stored save/)).toBeNull();
+    expect(mocks.readEmulatorSave).not.toHaveBeenCalled();
     mocks.importEmulatorSaveBackups.mockRejectedValue(new Error("Invalid save export"));
     submitImportForm();
     expect((await screen.findByRole("alert")).textContent).toBe("Invalid save export");
@@ -430,7 +427,7 @@ describe("EmulatorSavesPanel dropped backups", () => {
 
   it("shows that a dropped backup includes emulator settings without parsing it as a save", async () => {
     const settingsBlob = new Blob([createEmulatorSettingsExport()], { type: "application/json" });
-    const saveBlob = new Blob(["{}"], { type: "application/json" });
+    const saveBlob = new Blob([saveJson(SAVE.gameId)], { type: "application/json" });
     mocks.extractEmulatorSaveExports.mockResolvedValue([
       { blob: settingsBlob, name: "rom-weaver-emulator-settings.json" },
       { blob: saveBlob, name: `${SAVE.gameId}.rw-emulator-save.json` },
@@ -438,8 +435,8 @@ describe("EmulatorSavesPanel dropped backups", () => {
     render(<EmulatorSavesPanel importRequest={{ files: [new File(["zip"], "rom-weaver-all-saves.zip")], id: 1 }} />);
 
     expect(await screen.findByText(/Includes emulator settings/)).toBeTruthy();
-    expect(mocks.parseEmulatorSaveFile).toHaveBeenCalledWith(saveBlob);
-    expect(mocks.parseEmulatorSaveFile).not.toHaveBeenCalledWith(settingsBlob);
+    expect(mocks.readEmulatorSave).toHaveBeenCalledTimes(1);
+    expect(mocks.readEmulatorSave).toHaveBeenCalledWith(SAVE.gameId);
   });
 });
 
@@ -474,7 +471,7 @@ describe("EmulatorSavesPanel import", () => {
   });
 
   it("restores every save of an Export all saves ZIP and says how many", async () => {
-    const backups = ["a", "b", "c"].map((name) => ({ blob: new Blob([name]), name: `${name}.json` }));
+    const backups = ["a", "b", "c"].map((name) => ({ blob: new Blob([saveJson(name)]), name: `${name}.json` }));
     mocks.extractEmulatorSaveExports.mockResolvedValue(backups);
     mocks.readEmulatorSave.mockResolvedValueOnce(SAVE).mockResolvedValueOnce(undefined).mockResolvedValueOnce(SAVE);
     render(<EmulatorSavesPanel />);
@@ -708,11 +705,36 @@ describe("EmulatorSavesPanel import", () => {
 
     expect(((await screen.findByLabelText("File type")) as HTMLSelectElement).value).toBe("settings");
     expect(await screen.findByText(/Includes emulator settings/)).toBeTruthy();
-    expect(mocks.parseEmulatorSaveFile).not.toHaveBeenCalled();
+    expect(mocks.readEmulatorSave).not.toHaveBeenCalled();
     submitImportForm();
 
     expect(await screen.findByText("Emulator settings imported.")).toBeTruthy();
     expect(mocks.importEmulatorSaveBackups).not.toHaveBeenCalled();
+  });
+
+  it("reports a standalone settings write failure without changing the current settings", async () => {
+    setEmulatorOption({ kind: "global" }, { name: "shader", value: "sabr" });
+    const file = new File([createEmulatorSettingsExport()], "custom.rw-emulator-settings.json");
+    setEmulatorOption({ kind: "global" }, { name: "shader", value: "crt-geom" });
+    render(<EmulatorSavesPanel />);
+    selectFile(file);
+    await screen.findByText(/Includes emulator settings/);
+
+    const storage = localStorage;
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => storage.getItem(key),
+      setItem: () => {
+        throw new DOMException("Storage quota exceeded", "QuotaExceededError");
+      },
+    });
+    try {
+      submitImportForm();
+      expect((await screen.findByRole("alert")).textContent).toBe("Storage quota exceeded");
+      expect(screen.queryByText("Emulator settings imported.")).toBeNull();
+      expect(readEmulatorSettings().global.options.shader).toBe("crt-geom");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("auto-selects the settings kind for a dropped settings export", async () => {

@@ -1,3 +1,4 @@
+import { isStandaloneEmulatorSettingsFileName } from "../shared/emulator-backup-file-name.ts";
 import type { PublicOutput } from "../../types/workflow-runtime-types.ts";
 import {
   EMULATOR_SETTINGS_EXPORT_FILE_NAME,
@@ -7,9 +8,11 @@ import {
   isRecord,
   MAX_EMULATOR_SETTINGS_IMPORT_BYTES,
   serializeEmulatorSettingsExport,
+  validateEmulatorSettingsExport,
+  type EmulatorSettingsStore,
 } from "./emulator-settings-schema.ts";
 import {
-  createEmulatorSettingsExport,
+  assertEmulatorSettingsFileSize,
   importEmulatorSettings,
   parseEmulatorSettingsBlob,
   readEmulatorSettings,
@@ -17,7 +20,10 @@ import {
 import {
   createEmulatorSaveExport,
   hasExportableSave,
-  importEmulatorSave,
+  parseEmulatorSaveExport,
+  readEmulatorSaveJson,
+  storeImportedEmulatorSave,
+  type EmulatorSaveRecord,
   listEmulatorSaves,
   loadEmulatorSaveSlots,
 } from "./emulator-saves.ts";
@@ -58,25 +64,29 @@ const exportAllEmulatorSaves = async (): Promise<EmulatorSaveExport> => {
   const settingsStore = readEmulatorSettings();
   const includeSettings = hasCustomEmulatorSettings(settingsStore);
   if (!(saves.length || includeSettings)) throw new Error("There are no emulator saves or settings to export.");
+  const settings = includeSettings
+    ? createSettingsBackup(settingsStore, EMULATOR_SETTINGS_EXPORT_FILE_NAME)
+    : undefined;
   const sources = await Promise.all(
     saves.map(async (save) => ({
       ...createEmulatorSaveExport(await loadEmulatorSaveSlots(save), save.gameId),
       fileName: `${save.gameId}.rw-emulator-save.json`,
     })),
   );
-  if (includeSettings) {
-    sources.push({
-      blob: new Blob([serializeEmulatorSettingsExport(settingsStore)], { type: "application/json" }),
-      fileName: EMULATOR_SETTINGS_EXPORT_FILE_NAME,
-    });
-  }
+  if (settings) sources.push(settings);
   return compressSaveExports(sources, "rom-weaver-all-saves.zip");
 };
 
-const exportEmulatorSettingsFile = (): EmulatorSaveExport => ({
-  blob: new Blob([createEmulatorSettingsExport()], { type: "application/json" }),
-  fileName: EMULATOR_SETTINGS_STANDALONE_FILE_NAME,
-});
+const createSettingsBackup = (store: EmulatorSettingsStore, fileName: string): EmulatorSaveExport => {
+  const blob = new Blob([serializeEmulatorSettingsExport(store)], { type: "application/json" });
+  if (blob.size > MAX_EMULATOR_SETTINGS_IMPORT_BYTES) {
+    throw new Error("The emulator settings are too large for one backup file.");
+  }
+  return { blob, fileName };
+};
+
+const exportEmulatorSettingsFile = (): EmulatorSaveExport =>
+  createSettingsBackup(readEmulatorSettings(), EMULATOR_SETTINGS_STANDALONE_FILE_NAME);
 
 const compressSaveExports = async (sources: EmulatorSaveExport[], outputName: string): Promise<EmulatorSaveExport> => {
   const { browserRuntime } = await import("../../platform/browser/workflow-runtime.ts");
@@ -105,34 +115,22 @@ const compressSaveExports = async (sources: EmulatorSaveExport[], outputName: st
 type EmulatorSaveBackup = { blob: Blob; name: string };
 
 const SETTINGS_BACKUP_NAME = /(?:^|[\\/])rom-weaver-emulator-settings\.json$/i;
-const SETTINGS_STANDALONE_NAME = /\.rw-emulator-settings(?: ?\(\d+\))?\.json$/i;
+type ParsedEmulatorSaveBackup =
+  | { kind: "settings"; settings: EmulatorSettingsStore }
+  | { kind: "save"; save: EmulatorSaveRecord };
 
-const isEmulatorSettingsFileName = (name: string): boolean => {
+const parseEmulatorSaveBackup = async ({ blob, name }: EmulatorSaveBackup): Promise<ParsedEmulatorSaveBackup> => {
   const trimmed = name.trim();
-  return SETTINGS_BACKUP_NAME.test(trimmed) || SETTINGS_STANDALONE_NAME.test(trimmed);
-};
-
-const readBackupFormat = async (blob: Blob): Promise<unknown> => {
-  try {
-    const parsed: unknown = JSON.parse(await blob.text());
-    return isRecord(parsed) ? parsed.format : undefined;
-  } catch {
-    return undefined;
+  if (SETTINGS_BACKUP_NAME.test(trimmed) || isStandaloneEmulatorSettingsFileName(trimmed)) {
+    return { kind: "settings", settings: await parseEmulatorSettingsBlob(blob) };
   }
-};
-
-/** Whether a JSON backup is an emulator settings export, judged by its `format` field. */
-const isEmulatorSettingsBackupBlob = async (blob: Blob): Promise<boolean> => {
-  if ((await readBackupFormat(blob)) !== EMULATOR_SETTINGS_EXPORT_FORMAT) return false;
-  if (blob.size > MAX_EMULATOR_SETTINGS_IMPORT_BYTES) {
-    throw new Error("The emulator settings file is too large.");
+  const parsed = await readEmulatorSaveJson(blob);
+  if (isRecord(parsed) && parsed.format === EMULATOR_SETTINGS_EXPORT_FORMAT) {
+    assertEmulatorSettingsFileSize(blob);
+    return { kind: "settings", settings: validateEmulatorSettingsExport(parsed) };
   }
-  return true;
+  return { kind: "save", save: parseEmulatorSaveExport(parsed) };
 };
-
-/** Whether a backup holds emulator settings, by its file name or its JSON `format` field. */
-const isEmulatorSettingsBackup = async ({ blob, name }: EmulatorSaveBackup): Promise<boolean> =>
-  isEmulatorSettingsFileName(name) || isEmulatorSettingsBackupBlob(blob);
 
 /** A `._` file in a macOS ZIP is a metadata twin, not a backup. */
 const isBackupJsonName = (name: string) => /\.json$/i.test(name) && !/(^|\/)\._[^/]*$/.test(name);
@@ -178,12 +176,12 @@ const importEmulatorSaveBackups = async (backups: readonly EmulatorSaveBackup[])
   let firstError: unknown;
   for (const backup of backups) {
     try {
-      if (await isEmulatorSettingsBackup(backup)) {
-        const settings = await parseEmulatorSettingsBlob(backup.blob);
-        importEmulatorSettings(settings);
+      const parsed = await parseEmulatorSaveBackup(backup);
+      if (parsed.kind === "settings") {
+        importEmulatorSettings(parsed.settings);
         importedSettings = true;
       } else {
-        await importEmulatorSave(backup.blob);
+        await storeImportedEmulatorSave(parsed.save);
         imported += 1;
       }
     } catch (error) {
@@ -202,6 +200,6 @@ export {
   extractEmulatorSaveExports,
   getCompressedFileName,
   importEmulatorSaveBackups,
-  isEmulatorSettingsBackup,
+  parseEmulatorSaveBackup,
   type EmulatorSaveBackup,
 };

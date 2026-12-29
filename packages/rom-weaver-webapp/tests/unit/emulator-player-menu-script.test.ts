@@ -22,7 +22,7 @@ const option = (value: string, label: string, selected = false) =>
 const startMenu = ({
   showSaveInterval = false,
   settingName = "",
-  onControlsChanged = undefined as ((reset?: boolean) => void) | undefined,
+  onControlsChanged = undefined as ((action?: string) => void) | undefined,
   onCheatsChanged = undefined as (() => void) | undefined,
   window = {} as Record<string, unknown>,
 } = {}) => {
@@ -202,11 +202,11 @@ describe("player menu frame script", () => {
     const { emulator, menu } = startMenu({ onCheatsChanged, onControlsChanged });
     menu.commands["bind-start"]?.({ id: 8, player: 0 });
     menu.commands["bind-key"]?.(65);
-    expect(onControlsChanged).toHaveBeenLastCalledWith(false);
+    expect(onControlsChanged).toHaveBeenLastCalledWith();
     menu.commands["bind-clear"]?.({ id: 8, player: 0 });
     expect(onControlsChanged).toHaveBeenCalledTimes(2);
     menu.commands["bind-clear-all"]?.();
-    expect(onControlsChanged).toHaveBeenLastCalledWith(false);
+    expect(onControlsChanged).toHaveBeenLastCalledWith("clear-all");
     menu.commands["cheat-add"]?.({ code: "BBBB", name: "Lives" });
     expect(onCheatsChanged).toHaveBeenCalledOnce();
 
@@ -227,7 +227,7 @@ describe("player menu frame script", () => {
     });
     menu.commands["bind-reset"]?.();
     expect(emulator.controls).toMatchObject({ 0: { 8: { value: 65, value2: "BUTTON_2" } } });
-    expect(onControlsChanged).toHaveBeenLastCalledWith(true);
+    expect(onControlsChanged).toHaveBeenLastCalledWith("reset");
     delete window.__romWeaverInheritedControls;
     menu.commands["bind-reset"]?.();
     expect(emulator.controls).toMatchObject({ 0: { 8: { value: 90, value2: "BUTTON_1" } } });
@@ -254,7 +254,7 @@ describe("player menu frame script", () => {
     expect(emulator.controls[1]).toEqual({});
     expect(emulator.controls[2]).toEqual({});
     expect(emulator.controls[3]).toEqual({});
-    expect(onControlsChanged).toHaveBeenLastCalledWith(true);
+    expect(onControlsChanged).toHaveBeenLastCalledWith("reset");
   });
 
   it("clears a player override that the launch-time built-in snapshot does not hold", () => {

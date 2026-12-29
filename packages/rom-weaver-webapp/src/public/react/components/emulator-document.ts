@@ -1220,15 +1220,28 @@ ${SAVE_CHECK_SCRIPT}
               loadSettings.apply(this, arguments);
               this.settingsLoaded = true;
               if (!Array.isArray(this.cheats)) this.cheats = [];
-              for (const saved of savedCheats) {
-                const existing = this.cheats.find((cheat) => cheat.desc === saved.desc && cheat.code === saved.code);
-                if (existing) existing.checked = saved.checked === true;
-                else this.cheats.push({ desc: String(saved.desc), code: String(saved.code), checked: saved.checked === true });
+              const cheatKey = (cheat) => JSON.stringify([cheat.desc, cheat.code]);
+              const existingIndices = new Map();
+              // Match each saved occurrence once, in the order the cheats appear in the player.
+              for (let index = this.cheats.length - 1; index >= 0; index--) {
+                const cheat = this.cheats[index];
+                if (cheat.is_permanent) continue;
+                const key = cheatKey(cheat);
+                const indices = existingIndices.get(key) ?? [];
+                indices.push(index);
+                existingIndices.set(key, indices);
               }
+              const checkedIndices = [];
               for (const saved of savedCheats) {
-                if (!saved.checked) continue;
-                const index = this.cheats.findIndex((cheat) => cheat.desc === saved.desc && cheat.code === saved.code);
-                if (index >= 0 && typeof this.cheatChanged === "function") this.cheatChanged(true, saved.code, index);
+                const index = existingIndices.get(cheatKey(saved))?.pop() ?? this.cheats.length;
+                const checked = saved.checked === true;
+                const existing = this.cheats[index];
+                if (existing) existing.checked = checked;
+                else this.cheats.push({ desc: saved.desc, code: saved.code, checked });
+                if (checked) checkedIndices.push(index);
+              }
+              if (typeof this.cheatChanged === "function") {
+                for (const index of checkedIndices) this.cheatChanged(true, this.cheats[index].code, index);
               }
               if (startMuted) {
                 this.muted = true;

@@ -653,9 +653,13 @@ describe("createEmulatorDocument", () => {
     expect(document).not.toContain('"fps":"show"');
   });
 
-  it("restores cheats and mute in the interactive loadSettings hook", () => {
+  it("restores duplicate cheats independently and applies mute in the interactive loadSettings hook", () => {
     const document = createEmulatorDocument("/data/", "blob:game", "game.nes", "nes", {
-      cheats: [{ checked: true, code: "BBBB", desc: "Lives" }],
+      cheats: [
+        { checked: true, code: "BBBB", desc: "Lives" },
+        { checked: false, code: "BBBB", desc: "Lives" },
+        { checked: true, code: "BBBB", desc: "Lives" },
+      ],
       muted: true,
     });
     const script = pageScripts(document).find((part) => part.includes("savedCheats"));
@@ -684,8 +688,13 @@ describe("createEmulatorDocument", () => {
     expect(emulator.cheats).toEqual([
       { checked: false, code: "AAAA", desc: "Built in", is_permanent: true },
       { checked: true, code: "BBBB", desc: "Lives" },
+      { checked: false, code: "BBBB", desc: "Lives" },
+      { checked: true, code: "BBBB", desc: "Lives" },
     ]);
-    expect(cheatChanged).toHaveBeenCalledWith(true, "BBBB", 1);
+    expect(cheatChanged.mock.calls).toEqual([
+      [true, "BBBB", 1],
+      [true, "BBBB", 3],
+    ]);
   });
 
   it.each([

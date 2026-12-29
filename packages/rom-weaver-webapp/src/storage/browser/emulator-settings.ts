@@ -28,6 +28,7 @@ import {
   normalizeEmulatorPlayerPreferences,
   normalizeEmulatorSettingsStore,
   parseEmulatorSettingsExport,
+  resolveInheritedControls,
   serializeEmulatorSettingsExport,
   systemForCore,
 } from "./emulator-settings-schema.ts";
@@ -450,12 +451,12 @@ const updateSettings = (
   if (mutate(next) === false) return current;
   const serialized = JSON.stringify(next);
   const writeResult = writeText(storage, EMULATOR_SETTINGS_STORAGE_KEY, serialized);
+  if (!writeResult.ok && options.throwOnStorageError) {
+    throw writeResult.error ?? new Error("Browser storage is unavailable for emulator settings.");
+  }
   cacheSettings(storage, serialized, next);
   if (writeResult.ok) clearMemory(storage);
-  else {
-    setMemory(storage, next);
-    if (options.throwOnStorageError && writeResult.error) throw writeResult.error;
-  }
+  else setMemory(storage, next);
   for (const listener of listeners) listener();
   return next;
 };
@@ -744,21 +745,6 @@ const setEmulatorControlBinding = (scope: EmulatorSettingsScope, target: Binding
   return updateSettings((store) => applyBindingInScope(store, scope, { binding: normalized, buttonId, meta, player }));
 };
 
-const inheritedBaseControls = (
-  store: EmulatorSettingsStore,
-  scope: EmulatorSettingsScope,
-  meta?: EmulatorGameMeta,
-): EmulatorControlsMap => {
-  if (scope.kind === "global") return mergeControlsMaps(EMULATOR_DEFAULT_CONTROLS);
-  if (scope.kind === "system") return mergeControlsMaps(EMULATOR_DEFAULT_CONTROLS, store.global.controls);
-  const system = scopeSystem(store, scope, meta);
-  return mergeControlsMaps(
-    EMULATOR_DEFAULT_CONTROLS,
-    store.global.controls,
-    system ? store.systems[system]?.controls : undefined,
-  );
-};
-
 const replaceControlsInScope = (
   store: EmulatorSettingsStore,
   scope: EmulatorSettingsScope,
@@ -768,7 +754,10 @@ const replaceControlsInScope = (
   const differences =
     controls === undefined
       ? {}
-      : diffControlsFromBase(normalizeEmulatorControlsMap(controls), inheritedBaseControls(store, scope, meta));
+      : diffControlsFromBase(
+          normalizeEmulatorControlsMap(controls),
+          resolveInheritedControls(store, scope, scopeSystem(store, scope, meta)),
+        );
   const hasDifferences = Object.keys(differences).length > 0;
   if (scope.kind === "global") {
     store.global.controls = differences;
@@ -880,21 +869,27 @@ const resetEmulatorScope = (scope: EmulatorSettingsScope): EmulatorSettingsStore
   });
 
 const importEmulatorSettings = (incoming: EmulatorSettingsStore): EmulatorSettingsStore =>
-  updateSettings((store) => {
-    const merged = mergeImportedEmulatorSettings(store, incoming);
-    store.global = merged.global;
-    store.systems = merged.systems;
-    store.games = merged.games;
-    store.migratedLegacyKeys = merged.migratedLegacyKeys;
-    return true;
-  });
+  updateSettings(
+    (store) => {
+      const merged = mergeImportedEmulatorSettings(store, incoming);
+      store.global = merged.global;
+      store.systems = merged.systems;
+      store.games = merged.games;
+      store.migratedLegacyKeys = merged.migratedLegacyKeys;
+    },
+    { throwOnStorageError: true },
+  );
 
 const createEmulatorSettingsExport = (): string => serializeEmulatorSettingsExport(readEmulatorSettings());
 
-const parseEmulatorSettingsBlob = async (blob: Blob): Promise<EmulatorSettingsStore> => {
+const assertEmulatorSettingsFileSize = (blob: Blob): void => {
   if (blob.size > MAX_EMULATOR_SETTINGS_IMPORT_BYTES) {
     throw new Error("The emulator settings file is too large.");
   }
+};
+
+const parseEmulatorSettingsBlob = async (blob: Blob): Promise<EmulatorSettingsStore> => {
+  assertEmulatorSettingsFileSize(blob);
   return parseEmulatorSettingsExport(await blob.text());
 };
 
@@ -1055,6 +1050,7 @@ const useCoreOptionsCatalog = (): EmulatorCoreOptionsCatalog =>
 
 export type { EmulatorGameMeta };
 export {
+  assertEmulatorSettingsFileSize,
   createEmulatorSettingsExport,
   importEmulatorSettings,
   migrateLegacyEmulatorStorage,

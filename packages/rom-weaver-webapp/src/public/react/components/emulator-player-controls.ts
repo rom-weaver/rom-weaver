@@ -8,7 +8,12 @@ import { PLAYER_MENU_SCRIPT } from "./emulator-player-menu-script.ts";
 
 type EmulatorSettingsOptionChange = { kind: "option"; name: string; value: string };
 type EmulatorSettingsAudioChange = { kind: "audio"; volume: number; muted: boolean };
-type EmulatorSettingsControlsChange = { kind: "controls"; controls: EmulatorControlsMap; reset?: boolean };
+type EmulatorSettingsControlsChange = {
+  kind: "controls";
+  controls: EmulatorControlsMap;
+  previousControls?: EmulatorControlsMap;
+  reset?: boolean;
+};
 type EmulatorSettingsCheatsChange = { kind: "cheats"; cheats: EmulatorCheatEntry[] };
 type EmulatorSettingsChange =
   | EmulatorSettingsOptionChange
@@ -153,7 +158,7 @@ const createPlayerControlsScript = ({
         let emulator = null;
         let lastState = "";
         let lastMenu = "";
-        let lastControls = "";
+        let lastControls = {};
         let lastAudio = "";
         let suppressSettings = false;
         const lastOptions = {};
@@ -222,13 +227,15 @@ const createPlayerControlsScript = ({
           lastAudio = serialized;
           postSettings(change);
         };
-        const postControls = (reset) => {
+        const postControls = (action) => {
           if (!emulator || emulator.started !== true) return;
           const controls = serializeControls();
-          const serialized = JSON.stringify(controls);
-          if (!reset && serialized === lastControls) return;
-          lastControls = serialized;
-          postSettings(reset ? { kind: "controls", controls, reset: true } : { kind: "controls", controls });
+          const previousControls = lastControls;
+          if (!action && JSON.stringify(controls) === JSON.stringify(previousControls)) return;
+          lastControls = controls;
+          if (action === "reset") postSettings({ kind: "controls", controls, reset: true });
+          else if (action === "clear-all") postSettings({ kind: "controls", controls });
+          else postSettings({ kind: "controls", controls, previousControls });
         };
         const postCheats = () => postSettings({ kind: "cheats", cheats: serializeCheats() });
         const keepMuted = () => {
@@ -244,7 +251,7 @@ const createPlayerControlsScript = ({
 ${PLAYER_MENU_SCRIPT}
         const menu = createPlayerMenu(() => emulator, {
           showSaveInterval: ${showSaveInterval},
-          onControlsChanged: (reset) => postControls(!!reset),
+          onControlsChanged: postControls,
           onCheatsChanged: () => postCheats(),
         });
         const reportMenu = (force) => {
@@ -529,7 +536,7 @@ ${PLAYER_MENU_SCRIPT}
             }
             if (patch.controls && menu.commands["bind-reset-to"]) {
               menu.commands["bind-reset-to"](patch.controls);
-              lastControls = JSON.stringify(serializeControls());
+              lastControls = serializeControls();
             }
           },
           ...menu.commands,
@@ -553,7 +560,7 @@ ${PLAYER_MENU_SCRIPT}
             } finally {
               if (silent) suppressSettings = false;
             }
-            if (message.command === "bind-reset-to") lastControls = JSON.stringify(serializeControls());
+            if (message.command === "bind-reset-to") lastControls = serializeControls();
             // A moving stick sends many of these, and they change nothing that is reported.
             if (message.command === "pad-input") return;
             // EmulatorJS hears keys only on its own element, so a press on the app's bar hands focus back.
@@ -568,7 +575,7 @@ ${PLAYER_MENU_SCRIPT}
           const manager = player && player.gameManager;
           if (!manager || typeof manager.getDiskCount !== "function") return;
           emulator = player;
-          lastControls = JSON.stringify(serializeControls());
+          lastControls = serializeControls();
           const frontend = player.frontend;
           if (frontend && typeof frontend.changeSettingOption === "function") {
             const changeSettingOption = frontend.changeSettingOption;
@@ -583,7 +590,7 @@ ${PLAYER_MENU_SCRIPT}
             frontend.clearRemapTarget = function () {
               const wasRemapping = typeof frontend.isRemapping === "function" && frontend.isRemapping();
               const result = clearRemapTarget.apply(this, arguments);
-              if (wasRemapping && !suppressSettings) postControls(false);
+              if (wasRemapping && !suppressSettings) postControls();
               return result;
             };
           }

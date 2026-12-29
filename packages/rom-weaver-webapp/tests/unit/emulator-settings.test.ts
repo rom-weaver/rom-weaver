@@ -529,6 +529,29 @@ describe("emulator settings storage", () => {
     unsubscribe();
   });
 
+  it("uses the supplied system when removing inherited game controls", () => {
+    const game = { kind: "game", sha1: SHA_A } as const;
+    setEmulatorAspectRatio(game, "16:9", { system: "nes" });
+    setEmulatorControlBinding({ kind: "system", system: "snes" }, { binding: { keyCode: 66 }, buttonId: 0, player: 0 });
+
+    replaceEmulatorControls(game, { 0: { 0: { keyCode: 66 } } }, { system: "snes" });
+
+    expect(readEmulatorSettings().games[SHA_A]).toMatchObject({ aspectRatio: "16:9" });
+    expect(readEmulatorSettings().games[SHA_A]?.controls).toBeUndefined();
+  });
+
+  it("rejects importing settings when browser storage cannot write", () => {
+    vi.stubGlobal("localStorage", { getItem: () => null });
+    const incoming = createDefaultEmulatorSettingsStore();
+    incoming.global.volume = 0.2;
+    try {
+      expect(() => importEmulatorSettings(incoming)).toThrow("Browser storage is unavailable");
+      expect(readEmulatorSettings().global.volume).toBe(createDefaultEmulatorSettingsStore().global.volume);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("falls back to memory when localStorage refuses writes", () => {
     const failing = {
       getItem: () => null,

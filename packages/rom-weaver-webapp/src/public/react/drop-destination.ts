@@ -1,3 +1,4 @@
+import { isStandaloneEmulatorSettingsFileName } from "../../storage/shared/emulator-backup-file-name.ts";
 import { createLogger } from "../../lib/logging.ts";
 import { MAX_SHEET_BYTES, parseCueFile } from "../../workers/protocol/cue-file-utils.ts";
 import {
@@ -88,7 +89,7 @@ const SAVE_NAME =
  * download a repeat export as `name (1).zip`, so a counter MAY follow the marker.
  */
 const EMULATOR_SAVE_EXPORT_NAME =
-  /(?:\.rw-emulator-save(?: ?\(\d+\))?\.(?:json|zip)|\.rw-emulator-settings(?: ?\(\d+\))?\.json|(?:^|[\\/])rom-weaver-all-saves(?: ?\(\d+\))?\.zip)$/i;
+  /(?:\.rw-emulator-save(?: ?\(\d+\))?\.(?:json|zip)|(?:^|[\\/])rom-weaver-all-saves(?: ?\(\d+\))?\.zip)$/i;
 const SHEET_NAME = /\.(?:cue|gdi)$/i;
 const TRACK_NAME = /\.(?:bin|raw)$/i;
 
@@ -99,7 +100,8 @@ const isPatchArchiveName = (name: string) => isPatchFileName(baseName(name).repl
 
 const isSaveFileName = (name: string) => SAVE_NAME.test(name) || isGameCubeCardName(name) || isPs2SaveName(name);
 
-const isEmulatorSaveExportName = (name: string) => EMULATOR_SAVE_EXPORT_NAME.test(name);
+const isEmulatorSaveExportName = (name: string) =>
+  EMULATOR_SAVE_EXPORT_NAME.test(name) || isStandaloneEmulatorSettingsFileName(name);
 
 const classifyDropEntry = (entry: DropEntry): DropFileKind => {
   if (isEmulatorSaveExportName(entry.name)) return "backup";

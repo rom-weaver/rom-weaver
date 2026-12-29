@@ -8,13 +8,12 @@ const EMULATOR_STATE_SLOTS = 9;
 /** How many recent in-game saves a game can keep. The default applies until the player picks another. */
 const SLOT_SIZES = EMULATOR_SLOT_SIZES;
 type SlotSize = (typeof SLOT_SIZES)[number];
-type PlayerPreferences = EmulatorPlayerPreferences;
 
 /** The player's choices as this browser stores them. The limit has a default when none is stored. */
-const readPlayerPreferences = (): PlayerPreferences => ({ ...readEmulatorSettings().global.player });
+const readPlayerPreferences = (): EmulatorPlayerPreferences => ({ ...readEmulatorSettings().global.player });
 
 /** Throws when this browser refuses the write. */
-const writePlayerPreferences = (preferences: PlayerPreferences) => {
+const writePlayerPreferences = (preferences: EmulatorPlayerPreferences) => {
   setEmulatorPlayerPreferences(preferences, { throwOnStorageError: true });
 };
 
@@ -32,4 +31,4 @@ export {
   SLOT_SIZES,
   writePlayerPreferences,
 };
-export type { PlayerPreferences, SlotSize };
+export type { SlotSize };

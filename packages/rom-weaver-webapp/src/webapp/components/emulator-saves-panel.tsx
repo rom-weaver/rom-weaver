@@ -1,3 +1,4 @@
+import { isStandaloneEmulatorSettingsFileName } from "../../storage/shared/emulator-backup-file-name.ts";
 import { Download, RefreshCw, Trash2, Upload } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Localizer } from "../../presentation/localization/index.ts";
@@ -20,7 +21,6 @@ import {
   importPs2MemoryCard,
   listEmulatorSaves,
   loadEmulatorSaveSlots,
-  parseEmulatorSaveFile,
   PS2_MEMORY_CARD_ID,
   readEmulatorSave,
   readStoredPs2MemoryCard,
@@ -32,7 +32,7 @@ import {
   exportEmulatorSettingsFile,
   extractEmulatorSaveExports,
   importEmulatorSaveBackups,
-  isEmulatorSettingsBackup,
+  parseEmulatorSaveBackup,
   type EmulatorSaveBackup,
 } from "../../storage/browser/emulator-save-export.ts";
 import { hasCustomEmulatorSettings } from "../../storage/browser/emulator-settings-schema.ts";
@@ -105,7 +105,7 @@ type PendingImport = {
 const isZipFile = (file: File) => /\.zip$/i.test(file.name) || file.type === "application/zip";
 
 const initialImportKind = (file: File): ImportKind => {
-  if (/\.rw-emulator-settings(?: ?\(\d+\))?\.json$/i.test(file.name)) return "settings";
+  if (isStandaloneEmulatorSettingsFileName(file.name)) return "settings";
   if (isZipFile(file) || /\.json$/i.test(file.name)) return "combined";
   if (getSaveFileCore(file.name) === PS2_CORE) return "ps2Card";
   if (/\.(state|ss\d*|savestate)$/i.test(file.name)) return "state";
@@ -188,9 +188,9 @@ type SaveImportPreview = { includesSettings: boolean; replacedSaves: EmulatorSav
 type BackedUpEntryLookup = { includesSettings: boolean; save?: EmulatorSaveRecord };
 
 const lookupBackedUpEntry = async (backup: EmulatorSaveBackup): Promise<BackedUpEntryLookup> => {
-  if (await isEmulatorSettingsBackup(backup)) return { includesSettings: true };
-  const record = await parseEmulatorSaveFile(backup.blob);
-  return { includesSettings: false, save: await readEmulatorSave(record.gameId) };
+  const parsed = await parseEmulatorSaveBackup(backup);
+  if (parsed.kind === "settings") return { includesSettings: true };
+  return { includesSettings: false, save: await readEmulatorSave(parsed.save.gameId) };
 };
 
 /** The stored saves a file's backups match, and whether it carries settings. Import reports unreadable backups. */

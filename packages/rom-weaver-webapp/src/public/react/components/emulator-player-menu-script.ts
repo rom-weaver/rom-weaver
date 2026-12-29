@@ -235,15 +235,11 @@ const PLAYER_MENU_SCRIPT = `
             emulator.frontend.checkGamepadInputs();
             emulator.saveSettings();
           };
-          const controlsChanged = (reset = false) => {
+          const controlsChanged = () => {
             const emulator = getEmulator();
             emulator.frontend.checkGamepadInputs();
             emulator.saveSettings();
-            onControlsChanged?.(reset);
-          };
-          const replaceControls = (controls, reset = false, notify = true) => {
-            applyControls(controls);
-            if (notify) onControlsChanged?.(reset);
+            onControlsChanged?.();
           };
           const runtimeControls = (map) => {
             const controls = {};
@@ -329,9 +325,10 @@ const PLAYER_MENU_SCRIPT = `
             },
             "bind-reset": () => {
               const host = typeof window === "undefined" ? {} : window;
-              replaceControls(mergeRuntimeControls(host.__romWeaverInheritedControls || {}), true);
+              applyControls(mergeRuntimeControls(host.__romWeaverInheritedControls || {}));
+              onControlsChanged?.("reset");
             },
-            "bind-reset-to": (controls) => replaceControls(mergeRuntimeControls(controls), false, false),
+            "bind-reset-to": (controls) => applyControls(mergeRuntimeControls(controls)),
             "bind-clear-all": () => {
               const emulator = getEmulator();
               const source = emulator.defaultControllers || {};
@@ -343,7 +340,8 @@ const PLAYER_MENU_SCRIPT = `
               for (let player = 0; player < PLAYERS; player += 1) {
                 if (!cleared[player] || typeof cleared[player] !== "object") cleared[player] = {};
               }
-              replaceControls(cleared);
+              applyControls(cleared);
+              onControlsChanged?.("clear-all");
             },
             autofire: ({ player, id, value }) => {
               controlOf({ player, id }).autofire = !!value;
