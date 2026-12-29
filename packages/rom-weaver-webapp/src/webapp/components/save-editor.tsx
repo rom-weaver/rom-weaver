@@ -13,7 +13,6 @@ import {
 import { readRuntimeOutputBlob } from "../../storage/vfs/runtime-output.ts";
 import type { PublicOutput } from "../../types/workflow-runtime-types.ts";
 import type { SaveGameDefinition } from "../../wasm/generated/rom-weaver-rust-types.d.ts";
-import { ROM_WEAVER_SAVE_FILE_EXTENSIONS } from "../../wasm/generated/rom-weaver-format-metadata.ts";
 import {
   saveValueFromText,
   saveValueToText,
@@ -33,6 +32,7 @@ import { WORKFLOW_GUIDES } from "../../public/react/workflow-guides.ts";
 import { createEmulatorGameIdentity } from "../../public/react/components/emulator-document.ts";
 import { getEmulatorJsCore, getSaveTargetCore } from "../../public/react/components/emulatorjs.ts";
 import { restartCurrentGameWithSave, useEmulatorSession } from "../../public/react/emulator-session-store.ts";
+import { SAVE_EDITOR_EXTENSIONS, SAVE_SUPPORTED_FILES } from "../../public/react/page-supported-files.ts";
 import type { PageFileDrop } from "../../public/react/public-types.ts";
 import {
   DiscardEditsDialog,
@@ -71,22 +71,7 @@ type SaveEditorProps = {
   pageDrop?: PageFileDrop | null;
 };
 
-// Raw and wrapper extensions come from Rust (`RAW_SAVE_FILE_EXTENSIONS`, `SaveContainerKind::file_extensions`).
-const SAVE_CONTAINERS = ROM_WEAVER_SAVE_FILE_EXTENSIONS.containers;
-const saveContainerExtensions = (isGroup: (id: SaveContainerId) => boolean): string[] =>
-  SAVE_CONTAINERS.filter((container) => isGroup(container.id)).flatMap((container) => [...container.extensions]);
-type SaveContainerId = (typeof SAVE_CONTAINERS)[number]["id"];
-const isGameSharkSpContainer = (id: SaveContainerId): boolean =>
-  id === "shark_port_save" || id === "gameshark_sp_snapshot";
-const SAVE_SUPPORTED_FILES = [
-  { extensions: ROM_WEAVER_SAVE_FILE_EXTENSIONS.raw, labelId: "ui.saves.editor.supported.raw" },
-  { extensions: saveContainerExtensions(isGameSharkSpContainer), labelId: "ui.saves.editor.supported.gamesharkSp" },
-  {
-    extensions: saveContainerExtensions((id) => !isGameSharkSpContainer(id)),
-    labelId: "ui.saves.editor.supported.wrappers",
-  },
-] as const;
-const SAVE_ACCEPT = `${SAVE_SUPPORTED_FILES.flatMap((group) => group.extensions.map((extension) => `.${extension}`)).join(",")},application/octet-stream`;
+const SAVE_ACCEPT = `${SAVE_EDITOR_EXTENSIONS.map((extension) => `.${extension}`).join(",")},application/octet-stream`;
 const GHOST_STEPS = [
   { num: "2", titleId: "ui.saves.editor.step.fields" },
   { num: "3", titleId: "ui.cheats.write" },

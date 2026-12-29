@@ -392,8 +392,8 @@
 .rw-app .view-switch span[data-current] {
   color: var(--thread-text);
 }
-/* Both view words show, with the current one filled in. Without the room for
-   two words the control is the plain switch beside the current word. */
+/* Both view words show, with the current one filled in. Without room for
+   two words, the control is the plain switch beside the current word. */
 .rw-app .workflow-panel-head:is([data-fit="3"], [data-fit="4"]) .view-switch span:not([data-current]) {
   display: none;
 }
@@ -415,6 +415,14 @@
   .rw-app .view-switch:has(input:focus-visible) {
     outline: 2px solid var(--thread-text);
     outline-offset: 2px;
+  }
+}
+/* Forced colors replace the fill and text color that mark the current word. */
+@media (min-width: 360px) and (forced-colors: active) {
+  .rw-app .workflow-panel-head:not([data-fit="3"], [data-fit="4"]) .view-switch span[data-current] {
+    color: SelectedItemText;
+    forced-color-adjust: none;
+    background: SelectedItem;
   }
 }
 /* Reset keeps its aria-label, so its text goes first when the heading runs out
@@ -458,8 +466,8 @@
 .rw-app .workflow-panel-head:is([data-fit="2"], [data-fit="3"], [data-fit="4"]) .panel-threads-icon {
   display: block;
 }
-/* the word goes only from sight: it still names the button, so the
-   accessible name keeps matching the visible count */
+/* Hide the word from sight only. It still names the button, so the
+   accessible name matches the visible count. */
 .rw-app .workflow-panel-head:is([data-fit="2"], [data-fit="3"], [data-fit="4"]) .panel-threads-word {
   position: absolute;
   width: 1px;

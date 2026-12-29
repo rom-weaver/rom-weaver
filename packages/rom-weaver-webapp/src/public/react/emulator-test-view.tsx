@@ -73,7 +73,8 @@ import {
   PS2_CORE,
 } from "./components/emulatorjs.ts";
 import { countDropEntries, isSaveFileName, readDropEntries } from "./drop-destination.ts";
-import { isArchiveFileName, isRomFileName, isWeaveFileName, ROM_FILE_EXTENSIONS } from "./file-classification.ts";
+import { isArchiveFileName, isRomFileName, isWeaveFileName } from "./file-classification.ts";
+import { TEST_COMPANION_EXTENSIONS, TEST_SUPPORTED_FILES } from "./page-supported-files.ts";
 import { getFileInputAcceptAttributes } from "./file-input-accept.ts";
 import {
   disposeEmulatorAudioContext,
@@ -116,6 +117,8 @@ import { useFullscreenDialog, usePlayerFullscreen } from "./use-player-fullscree
 import type { PageFileDrop } from "./public-types.ts";
 import { usePageDropForwarder } from "./workflow-form-effects.ts";
 import { guideLink, WORKFLOW_GUIDES } from "./workflow-guides.ts";
+
+const TEST_COMPANION_ACCEPT = TEST_COMPANION_EXTENSIONS.map((extension) => `.${extension}`).join(",");
 
 const WEBGL2_ERROR = "EmulatorJS testing requires a browser with WebGL 2.";
 const TEST_SAMPLE_ASSET = "hello-world.nes";
@@ -1493,7 +1496,7 @@ const EmulatorTestView = ({
         />
       ) : null}
       <UnifiedDropZone
-        accept={`${getFileInputAcceptAttributes().unifiedRom},.msu,.pcm,.msu1,.json`}
+        accept={`${getFileInputAcceptAttributes().unifiedRom},${TEST_COMPANION_ACCEPT}`}
         addLabel="Choose another ROM"
         afterDropZone={
           <>
@@ -1558,10 +1561,7 @@ const EmulatorTestView = ({
         renderServerFiles={(close) => (
           <RemoteLibraryPanel browseOnOpen disabled={loadingGame} onChosen={close} onOpenSettings={close} />
         )}
-        supported={[
-          { extensions: ROM_FILE_EXTENSIONS, label: "ROMs" },
-          { extensions: ["zip", "7z"], label: "Archives" },
-        ]}
+        supported={TEST_SUPPORTED_FILES}
         title="Load a game"
       />
 

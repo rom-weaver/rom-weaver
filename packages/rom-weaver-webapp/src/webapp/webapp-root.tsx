@@ -62,14 +62,13 @@ import { setActiveSelectionForm } from "../public/react/input-selection-handler.
 import type { RomLookupResult, RomLookupResultRequest, RomLookupSelection } from "../public/react/use-rom-lookup.ts";
 import { useUiLocalizer } from "../public/react/settings-context.tsx";
 import {
-  classifyDropEntry,
   type DropEntry,
   type GuideDestination,
   type GuideFiles,
   countDropEntries,
   isEmulatorSaveExportName,
   isWrongPageDrop,
-  planDropRedirect,
+  planFileClaim,
   planRoutedDrop,
   isSaveFileName,
 } from "../public/react/drop-destination.ts";
@@ -538,7 +537,7 @@ const PanelViewToggle = ({ detailed, onChange }: { detailed: boolean; onChange: 
   const localizer = useUiLocalizer();
   const simpleLabel = localizer.message("ui.view.simple");
   const detailedLabel = localizer.message("ui.view.detailed");
-  // A label click flips its switch, so a press on the word that is already on is stopped here.
+  // A label click flips its switch, so stop a press on the word already on.
   const keepCurrentSide = (event: React.MouseEvent<HTMLLabelElement>) => {
     // A scripted click, such as one replayed after hydration, has no position to read.
     if (event.detail === 0 || event.target instanceof HTMLInputElement) return;
@@ -546,7 +545,8 @@ const PanelViewToggle = ({ detailed, onChange }: { detailed: boolean; onChange: 
     // The compact switch hides one word, and then a press anywhere flips it.
     const simpleSide = event.currentTarget.querySelector("span")?.getBoundingClientRect();
     if (!(simpleSide?.width && detailedSide?.width)) return;
-    if (event.clientX >= detailedSide.left === detailed) event.preventDefault();
+    const pressedDetailed = event.clientX >= detailedSide.left;
+    if (pressedDetailed === detailed) event.preventDefault();
   };
   // The switch keeps one accessible name; its checked state carries on/off.
   return (
@@ -1411,22 +1411,8 @@ function WebappRoot({
     setApplyRomLookupRequest({ id: applyRomLookupIdRef.current, result });
   }, []);
 
-  // How the shell takes files off the current workflow: `ask` offers every job for them, `redirect`
-  // offers the one that suits, and `backup` imports the save backups and leaves the rest here.
-  const planFileClaim = useCallback(
-    (names: readonly { name: string }[]): "ask" | "backup" | "redirect" | null => {
-      const view = state.currentView;
-      if (notFound) return null;
-      const redirect = planDropRedirect(view, countDropEntries(names));
-      const kinds = names.map(classifyDropEntry);
-      const hasBackup = kinds.includes("backup");
-      const needsDestination =
-        isWrongPageDrop(view, names) ||
-        (view === "save-editor" && kinds.some((kind) => kind === "rom" || kind === "patch"));
-      if (needsDestination || (hasBackup && redirect)) return "ask";
-      if (hasBackup) return "backup";
-      return redirect ? "redirect" : null;
-    },
+  const planOpenViewClaim = useCallback(
+    (names: readonly { name: string }[]) => (notFound ? null : planFileClaim(state.currentView, names)),
     [notFound, state.currentView],
   );
   const runFileClaim = useCallback(
@@ -1443,14 +1429,14 @@ function WebappRoot({
     },
     [playWeave, routeFiles],
   );
-  // Files picked with a button, the only way in on a phone, get the same treatment as dropped ones.
+  // Files picked with a button get the same treatment as dropped ones. On a phone, that is the only way in.
   const claimFiles = useCallback<ClaimFiles>(
     (files) => {
-      const claim = files.length ? planFileClaim(files.map((file) => ({ name: file.name }))) : null;
+      const claim = files.length ? planOpenViewClaim(files.map((file) => ({ name: file.name }))) : null;
       if (claim) runFileClaim(claim, files, state.currentView);
       return !!claim;
     },
-    [planFileClaim, runFileClaim, state.currentView],
+    [planOpenViewClaim, runFileClaim, state.currentView],
   );
   const pageDragging = usePageDragging();
   // Page-level drag: dropping a file anywhere on the page (outside a dropzone
@@ -1501,7 +1487,7 @@ function WebappRoot({
       if (notFound) return;
       if (!(event.dataTransfer && isFileDragTransfer(event.dataTransfer))) return;
       if (logOpen || state.settingsDialogOpen || confirmationDialog.open || agentApprovalDialog?.state.open) return;
-      const claim = planFileClaim(Array.from(event.dataTransfer.files, (file) => ({ name: file.name })));
+      const claim = planOpenViewClaim(Array.from(event.dataTransfer.files, (file) => ({ name: file.name })));
       if (!claim) return;
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -1524,7 +1510,7 @@ function WebappRoot({
     docsSlug,
     logOpen,
     notFound,
-    planFileClaim,
+    planOpenViewClaim,
     routeFiles,
     runFileClaim,
     state.currentView,

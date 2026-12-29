@@ -1,4 +1,4 @@
-use super::shared::*;
+use super::{msu1::sorted_names, shared::*};
 
 #[allow(dead_code)] // quality-reason: the shared builder also serves tests that read real saves
 #[path = "../../../rom-weaver-core/tests/unit/ps2_fixtures.rs"]
@@ -1880,20 +1880,11 @@ fn save_field(save: &Path, field: &str) -> String {
         .to_string()
 }
 
-fn files_in(directory: &Path) -> Vec<String> {
-    let mut names = fs::read_dir(directory)
-        .unwrap()
-        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
-        .collect::<Vec<_>>();
-    names.sort();
-    names
-}
-
 #[test]
 fn save_set_writes_the_yes_no_and_choice_values_it_was_given() {
     let temp = setup_temp_dir();
     let mut source = write_new_zelda_save(&temp, "start.srm");
-    // Each step edits the last step's file, so every value has to flip a stored one.
+    // Each step edits the previous file, so every value has to flip a stored one.
     for (step, (assignment, expected)) in [
         ("slot_1.inventory.hookshot=YES", "true"),
         ("slot_1.inventory.hookshot=no", "false"),
@@ -1953,7 +1944,7 @@ fn save_set_refuses_an_unclear_value_and_writes_nothing() {
             report["details"]["save_editor"]["error"]["code"], code,
             "{assignment}: {report}"
         );
-        assert_eq!(files_in(temp.path()), ["start.srm"], "{assignment}");
+        assert_eq!(sorted_names(temp.path()), ["start.srm"], "{assignment}");
         assert_eq!(fs::read(&source).unwrap(), original);
     }
 }
@@ -1989,7 +1980,7 @@ fn save_set_names_each_new_edit_without_replacing_an_earlier_one() {
         "11"
     );
     assert_eq!(
-        files_in(temp.path()),
+        sorted_names(temp.path()),
         [
             "start-edited-1.srm",
             "start-edited-2.srm",
@@ -2040,7 +2031,7 @@ fn save_set_refuses_a_save_it_cannot_read_and_writes_nothing() {
         assert_eq!(report["status"], "failed", "{name}");
         assert_eq!(report["stage"], "recognize", "{name}");
         assert!(label.contains(reason), "{name}: {label}");
-        assert_eq!(files_in(temp.path()), ["damaged.srm", "unknown.sav"]);
+        assert_eq!(sorted_names(temp.path()), ["damaged.srm", "unknown.sav"]);
         assert_eq!(&fs::read(&save).unwrap(), contents);
     }
 }
@@ -2066,8 +2057,8 @@ fn save_set_refuses_a_folder_as_its_output_and_keeps_what_is_inside() {
         1,
     );
     assert_eq!(report["status"], "failed");
-    assert_eq!(files_in(temp.path()), ["saves", "start.srm"]);
-    assert_eq!(files_in(&folder), ["other.srm"]);
+    assert_eq!(sorted_names(temp.path()), ["saves", "start.srm"]);
+    assert_eq!(sorted_names(&folder), ["other.srm"]);
     assert_eq!(fs::read(folder.join("other.srm")).unwrap(), b"another save");
 }
 
@@ -2090,7 +2081,7 @@ fn save_set_leaves_only_the_finished_file_beside_the_source() {
         args.extend(force);
         run_single_json_event(&args, 0);
         assert_eq!(save_field(&output, "slot_1.resources.rupees"), rupees);
-        assert_eq!(files_in(temp.path()), ["done.srm", "start.srm"]);
+        assert_eq!(sorted_names(temp.path()), ["done.srm", "start.srm"]);
     }
 }
 

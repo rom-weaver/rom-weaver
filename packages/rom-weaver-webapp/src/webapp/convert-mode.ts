@@ -1,14 +1,11 @@
 import { getLocalFileExtension } from "../lib/path-utils.ts";
 import { classifyFileName } from "../public/react/file-classification.ts";
-import { ROM_WEAVER_SAVE_FILE_EXTENSIONS } from "../wasm/generated/rom-weaver-format-metadata.ts";
+import { SAVE_EDITOR_EXTENSIONS } from "../public/react/page-supported-files.ts";
 
 /** The two converters on the Convert page. */
 type ConvertMode = "files" | "saves";
 
-const SAVE_EXTENSIONS: ReadonlySet<string> = new Set([
-  ...ROM_WEAVER_SAVE_FILE_EXTENSIONS.raw,
-  ...ROM_WEAVER_SAVE_FILE_EXTENSIONS.containers.flatMap((container) => container.extensions),
-]);
+const SAVE_EXTENSIONS: ReadonlySet<string> = new Set(SAVE_EDITOR_EXTENSIONS);
 
 const readFileMode = (file: File): ConvertMode | null => {
   const kind = classifyFileName(file.name);

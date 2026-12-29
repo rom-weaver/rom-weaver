@@ -28,7 +28,7 @@ const logger = createLogger("drop-route-dialog");
 
 type DropRouteRequest = {
   chooseDestination?: boolean;
-  /** Set when the files are one disc that converts, such as a cue sheet with its tracks. */
+  /** Set for files forming one convertible disc, such as a cue sheet with tracks. */
   conversion?: ConversionDestination;
   /** Listed names for `files`, index for index; without them each file is judged by name. */
   entries?: DropEntry[];
@@ -39,7 +39,7 @@ type DropRouteRequest = {
   id: number;
   /** `files` is a file still on the visitor's server, known by name only. */
   serverFile?: boolean;
-  /** `from` can use none of the files, so its page is the last choice rather than one of the jobs. */
+  /** `from` can use none of the files. Its page is the last choice, not one of the jobs. */
   wrongPage?: boolean;
 };
 
@@ -75,7 +75,7 @@ const PAGE_NAMES: Partial<Record<WebappView, MessageId>> = {
   weave: "ui.find.weavesApplyPatch",
 };
 
-// One ROM: every job that works for it, each naming what the file ends up as.
+// One ROM: every job that works for it, each naming what the file becomes.
 const askAboutRom = (names: string[], conversion: ConversionDestination | undefined, build: QuestionBuilders) => {
   const isDisc = !!conversion;
   return build.ask(

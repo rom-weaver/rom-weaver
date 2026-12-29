@@ -1412,7 +1412,7 @@ fn a_3ds_trim_keeps_every_partition() {
     let dir = scratch_dir("3ds-partitions");
     let app = test_app();
     let mut cart = ncsd_cart();
-    // The last table entry ends furthest into the image, and its data ends in 0xFF like padding.
+    // The last table entry ends furthest into the image. Its data ends in 0xFF, like padding.
     write_ncsd_partition(&mut cart, 7, 0x48, 0x08);
     cart[0x9800..0xA000].fill(0xFF);
     let source = write_fixture(&dir, "cart.3ds", &cart);

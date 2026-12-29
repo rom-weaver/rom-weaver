@@ -69,8 +69,8 @@
 .rw-app .drawer-action .is-apply-only .info-btn:active {
   color: var(--ink-4);
 }
-/* The uncompared mark carries words, so it takes a grid column beside the head
-   instead of the fixed space an icon gets. */
+/* The uncompared mark has words. It takes a grid column beside the head,
+   not an icon's fixed space. */
 .rw-app .cks:has(> .drawer-action > .is-apply-only) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
