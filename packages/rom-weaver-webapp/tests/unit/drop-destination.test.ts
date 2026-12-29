@@ -9,9 +9,26 @@ import {
   planDropDestinations,
   planConversionDestination,
   planDropRedirect,
+  planFileClaim,
   planRoutedDrop,
   readDropEntries,
 } from "../../src/public/react/drop-destination.ts";
+import { planRomChoices } from "../../src/public/react/drop-choices.ts";
+import {
+  ARCHIVE_FILE_EXTENSIONS,
+  PATCH_FILE_EXTENSION_VARIANTS,
+  ROM_FILE_EXTENSIONS,
+} from "../../src/public/react/file-classification.ts";
+import {
+  IDENTIFY_SUPPORTED_FILES,
+  PLAYLIST_DISC_EXTENSIONS,
+  PPF_UNDO_SUPPORTED_FILES,
+  SAVE_EDITOR_EXTENSIONS,
+  TEST_COMPANION_EXTENSIONS,
+  TEST_SUPPORTED_FILES,
+} from "../../src/public/react/page-supported-files.ts";
+import { TRIM_SUPPORTED_FILES } from "../../src/public/react/trim-supported-files.ts";
+import { ROM_WEAVER_TRIM_INPUT_EXTENSIONS } from "../../src/wasm/generated/rom-weaver-format-metadata.ts";
 import { readConvertMode } from "../../src/webapp/convert-mode.ts";
 import { GUIDE_CONVERSIONS, guideFilesFor } from "../../src/webapp/guide-conversion.ts";
 
@@ -273,6 +290,82 @@ describe("isWrongPageDrop", () => {
   it("judges a disc by its sheet, not by its tracks", () => {
     expect(wrong("extract", "game.cue", "game.bin")).toBe(true);
     expect(wrong("playlist", "game.cue", "game.bin")).toBe(false);
+  });
+});
+
+describe("a cue sheet with tracks other than .bin", () => {
+  it.each([
+    ["game.cue", "game.img"],
+    ["game.cue", "game.iso", "game.wav"],
+    ["game.cue", "game.bin", "game.mp3"],
+  ])("is one ROM: %s with %s", (...names) => {
+    expect(plan(...names).destinations).toEqual(["patcher", "test"]);
+    expect(
+      planFileClaim(
+        "patcher",
+        names.map((name) => ({ name })),
+      ),
+    ).toBeNull();
+  });
+});
+
+describe("planFileClaim on the Save Editor", () => {
+  const claim = (...names: string[]) =>
+    planFileClaim(
+      "save-editor",
+      names.map((name) => ({ name })),
+    );
+
+  it("leaves a save the page opens, whatever its name reads as", () => {
+    for (const name of ["vmu.bin", "save.dat", "card.n64"]) expect(claim(name), name).toBeNull();
+  });
+
+  it("asks when any file is not a save", () => {
+    expect(claim("game.sfc")).toBe("ask");
+    expect(claim("game.sav", "game.gba")).toBe("ask");
+    expect(claim("game.sav", "hack.ips")).toBe("ask");
+  });
+});
+
+describe("each page's picker", () => {
+  const extensionsOf = (groups: readonly { extensions: readonly string[] }[]) =>
+    groups.flatMap((group) => [...group.extensions]);
+  const refused = (view: string, extensions: readonly string[]) =>
+    extensions.filter((extension) => isWrongPageDrop(view, [{ name: `game.${extension}` }]));
+
+  it.each([
+    ["identify", extensionsOf(IDENTIFY_SUPPORTED_FILES)],
+    ["patcher", [...ROM_FILE_EXTENSIONS, ...PATCH_FILE_EXTENSION_VARIANTS, ...ARCHIVE_FILE_EXTENSIONS]],
+    ["weave", [...ROM_FILE_EXTENSIONS, ...PATCH_FILE_EXTENSION_VARIANTS, ...ARCHIVE_FILE_EXTENSIONS]],
+    ["playlist", PLAYLIST_DISC_EXTENSIONS],
+    ["ppf-undo", extensionsOf(PPF_UNDO_SUPPORTED_FILES)],
+    ["save-editor", SAVE_EDITOR_EXTENSIONS],
+  ])("%s accepts every file it advertises", (view, extensions) => {
+    expect(refused(view, extensions)).toEqual([]);
+  });
+
+  // The Test and Trim pickers list whole families, and some members can never work there.
+  it("test refuses only the systems no bundled core plays", () => {
+    expect(refused("test", [...extensionsOf(TEST_SUPPORTED_FILES), ...TEST_COMPANION_EXTENSIONS])).toEqual(
+      "cia msx mx1 mx2 j64 jag col cv sv int wbfs nfs zcia".split(" "),
+    );
+  });
+
+  it("trim refuses only the disc containers that hold no dump it takes", () => {
+    expect(refused("trim", extensionsOf(TRIM_SUPPORTED_FILES))).toEqual(
+      "pbp gcz wbfs wia tgc nfs rvz zcia z3dsx".split(" "),
+    );
+  });
+
+  it.each(["hack.ips.zip", "translation.bps.7z"])("extract unpacks %s", (name) => {
+    expect(isWrongPageDrop("extract", [{ name }])).toBe(false);
+  });
+
+  it("offers Trim for every extension the engine trims, except a bare ISO", () => {
+    expect(refused("trim", ROM_WEAVER_TRIM_INPUT_EXTENSIONS)).toEqual([]);
+    const offersTrim = (extension: string) =>
+      planRomChoices([`game.${extension}`]).some((choice) => choice.view === "trim");
+    expect(ROM_WEAVER_TRIM_INPUT_EXTENSIONS.filter((extension) => !offersTrim(extension))).toEqual(["iso"]);
   });
 });
 

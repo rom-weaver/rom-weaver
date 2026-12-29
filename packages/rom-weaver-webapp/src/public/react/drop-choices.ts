@@ -1,6 +1,7 @@
 import type { MessageId } from "../../presentation/localization/catalog.ts";
 import { getEmulatorJsCore } from "./components/emulatorjs.ts";
-import { isArchiveFileName, isRomFileName } from "./file-classification.ts";
+import { hasKnownExtension, isArchiveFileName, isRomFileName } from "./file-classification.ts";
+import { TRIM_DUMP_EXTENSIONS } from "./trim-supported-files.ts";
 
 /**
  * What the drop chooser offers for one ROM, by name alone: every job that works for the file, the
@@ -17,7 +18,7 @@ const COMPRESSIBLE = /\.(?:3ds|cci|cxi|gcm|iso)$/i;
 /** Install packages, which Convert unwraps to a raw ROM like a container. */
 const CIA = /\.cia$/i;
 /** Padded dumps Trim can shorten. An ISO is left out: Trim takes only Xbox discs, and most are not. */
-const TRIMMABLE = /\.(?:nds|dsi|srl|gba|3ds|cci|cxi|zcci|zcxi|xiso)$/i;
+const TRIMMABLE = TRIM_DUMP_EXTENSIONS.filter((extension) => extension !== "iso");
 /** Names that belong to a system no bundled core plays. */
 const NO_CORE = /\.(?:cia|zcia|wbfs|nfs|msx|mx1|mx2|j64|jag|col|cv|sv|int)$/i;
 /** Images outside the ROM list whose contents still name a core. */
@@ -78,7 +79,8 @@ const planRomChoices = (names: readonly string[], convertsAsDisc = false): RomCh
   }
   if (isPlainArchive) choices.push({ label: "ui.drop.choiceUnpack", note: "ui.drop.noteUnpack", view: "extract" });
   if (name) choices.push({ label: "ui.drop.choiceIdentify", note: "ui.drop.noteIdentify", view: "identify" });
-  if (TRIMMABLE.test(name)) choices.push({ label: "ui.drop.choiceTrim", note: "ui.drop.noteTrim", view: "trim" });
+  if (hasKnownExtension(name, TRIMMABLE))
+    choices.push({ label: "ui.drop.choiceTrim", note: "ui.drop.noteTrim", view: "trim" });
   return choices;
 };
 

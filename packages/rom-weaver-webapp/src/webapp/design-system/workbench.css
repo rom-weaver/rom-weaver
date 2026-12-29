@@ -417,6 +417,14 @@
     outline-offset: 2px;
   }
 }
+/* Forced colors replace the fill and text color that mark the current word. */
+@media (min-width: 360px) and (forced-colors: active) {
+  .rw-app .workflow-panel-head:not([data-fit="3"], [data-fit="4"]) .view-switch span[data-current] {
+    color: SelectedItemText;
+    forced-color-adjust: none;
+    background: SelectedItem;
+  }
+}
 /* Reset keeps its aria-label, so its text goes first when the heading runs out
    of room; the switch keeps one too. These widths are the first-paint floor;
    panel-head-fit.ts then measures the room beside the step title, which varies

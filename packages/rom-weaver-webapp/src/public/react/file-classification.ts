@@ -125,6 +125,7 @@ const classifyDroppedFiles = (files: File[]): DroppedFileClassification => {
 };
 
 export {
+  hasKnownExtension,
   ARCHIVE_FILE_EXTENSIONS,
   classifyArchiveBucket,
   classifyDroppedFiles,

@@ -18,7 +18,7 @@ fn path_str(path: &Path) -> &str {
     path.to_str().expect("utf-8 path")
 }
 
-fn sorted_names(dir: &Path) -> Vec<String> {
+pub(super) fn sorted_names(dir: &Path) -> Vec<String> {
     let mut names: Vec<String> = fs::read_dir(dir)
         .expect("list folder")
         .map(|entry| {

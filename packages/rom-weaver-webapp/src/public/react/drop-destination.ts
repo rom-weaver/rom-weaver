@@ -3,6 +3,7 @@ import { createLogger } from "../../lib/logging.ts";
 import { MAX_SHEET_BYTES, parseCueFile } from "../../workers/protocol/cue-file-utils.ts";
 import {
   classifyArchiveBucket,
+  hasKnownExtension,
   isArchiveFileName,
   isPatchFileName,
   isRomFileName,
@@ -10,6 +11,8 @@ import {
 } from "./file-classification.ts";
 import { isGameCubeCardName, isPs2SaveName } from "./components/emulatorjs.ts";
 import { canPlay, isDiscSet } from "./drop-choices.ts";
+import { SAVE_EDITOR_EXTENSIONS } from "./page-supported-files.ts";
+import { TRIM_DUMP_EXTENSIONS } from "./trim-supported-files.ts";
 
 /**
  * Pure routing for drops that pick a workflow: the landing page sends files to
@@ -73,13 +76,16 @@ const CARTRIDGE_NAME =
   /\.(?:nds|dsi|srl|gba|3dsx?|cci|cxi|n64|z64|v64|nes|sfc|smc|32x|gen|md|gbc?|pce|sgx|a26|a78|lnx|msx|sms|gg|tg16|vb|vboy|ngpc?|ngc|npc|wsc?|pc2|mx1|mx2|j64|jag|col|cv|sv|int)$/i;
 /** Raw discs and executables with nothing packed inside. An ISO may be an Xbox disc, which Extract opens. */
 const UNPACKED_NAME = /\.(?:cue|gdi|gcm|dol)$/i;
-/** Dumps the engine trims by name, plus the containers and generic names that may hold one. */
-const MAY_TRIM_NAME = /\.(?:nds|dsi|srl|gba|3ds|cci|cxi|zcci|zcxi|z3ds|iso|xiso|chd|cso|ciso|ecm|bin|img|rom|app)$/i;
+/** Dumps Trim takes, plus the containers and generic names that may hold one. */
+const MAY_TRIM = [...TRIM_DUMP_EXTENSIONS, "z3ds", "chd", "cso", "ciso", "ecm", "bin", "img", "rom", "app"];
 /** Disc containers that never hold a dump Trim takes. */
 const NEVER_TRIMS_NAME = /\.(?:gcz|rvz|tgc|wbfs|wia|nfs|pbp|zcia|z3dsx)$/i;
 const PPF_NAME = /\.ppf$/i;
-/** ROM extensions that a save file also uses: a Dreamcast VMU image and a Nintendo 64 DexDrive file. */
-const MAY_BE_SAVE_NAME = /\.(?:bin|n64)$/i;
+/**
+ * Names the Save Editor may open, though routing reads some as a ROM or patch (`vmu.bin`, `save.dat`).
+ * A Nintendo 64 DexDrive file is `.n64`.
+ */
+const MAY_BE_SAVE = [...SAVE_EDITOR_EXTENSIONS, "n64"];
 
 /** Raw saves, and the emulator and cheat device files that the player converts. */
 const SAVE_NAME =
@@ -91,7 +97,8 @@ const SAVE_NAME =
 const EMULATOR_SAVE_EXPORT_NAME =
   /(?:\.rw-emulator-save(?: ?\(\d+\))?\.(?:json|zip)|(?:^|[\\/])rom-weaver-all-saves(?: ?\(\d+\))?\.zip)$/i;
 const SHEET_NAME = /\.(?:cue|gdi)$/i;
-const TRACK_NAME = /\.(?:bin|raw)$/i;
+/** Data and audio tracks a cue or gdi sheet names. */
+const TRACK_NAME = /\.(?:bin|raw|img|iso|wav|mp3|aiff?|flac|ogg)$/i;
 
 const baseName = (name: string) => name.split(/[\\/]/).pop() || name;
 
@@ -124,7 +131,7 @@ const NON_ROM_COUNT_FIELDS = {
 
 /**
  * Count a drop by kind. A disc dropped as a cue/gdi sheet with its track files
- * is one ROM, so `.bin`/`.raw` tracks stop counting once a sheet is present.
+ * is one ROM, so track files stop counting once a sheet is present.
  */
 const countDropEntries = (entries: readonly DropEntry[]): DropCounts => {
   const counts: DropCounts = {
@@ -139,16 +146,15 @@ const countDropEntries = (entries: readonly DropEntry[]): DropCounts => {
   };
   const romNames: string[] = [];
   const hasSheet = entries.some((entry) => SHEET_NAME.test(entry.name));
-  for (const entry of entries) {
+  const counted = hasSheet ? entries.filter((entry) => !TRACK_NAME.test(entry.name)) : entries;
+  for (const entry of counted) {
     if (entry.weave || isWeaveFileName(entry.name)) counts.weaves += 1;
     const kind = classifyDropEntry(entry);
     if (kind !== "rom") {
       counts[NON_ROM_COUNT_FIELDS[kind]] += 1;
       continue;
     }
-    const isArchive = isArchiveFileName(entry.name);
-    if (isArchive && !entry.archiveBucket) counts.unlistedArchives += 1;
-    if (hasSheet && TRACK_NAME.test(entry.name) && !isArchive) continue;
+    if (isArchiveFileName(entry.name) && !entry.archiveBucket) counts.unlistedArchives += 1;
     counts.roms += 1;
     romNames.push(baseName(entry.name));
   }
@@ -202,22 +208,27 @@ const planDropRedirect = (view: string, { patches, roms, unlistedArchives }: Dro
   return redirect;
 };
 
+/** A patch on its own, not packed in an archive that a page can open. */
+const isBarePatch = (name: string, kind: DropFileKind) => kind === "patch" && !isArchiveFileName(name);
+
+const mayHoldTrimDump = (name: string) =>
+  !NEVER_TRIMS_NAME.test(name) && (hasKnownExtension(name, MAY_TRIM) || isArchiveFileName(name));
+
 /**
  * Pages that turn some files away, and how to tell by name. A rule MUST be certain, because a match
  * interrupts the visitor: a name that may still work is left to the page. Pages that take any file
  * (Checksum, Compress, Convert, Create) have no rule.
  */
 const TURNS_AWAY: Record<string, (name: string, kind: DropFileKind) => boolean> = {
-  extract: (name, kind) => kind === "patch" || kind === "save" || CARTRIDGE_NAME.test(name) || UNPACKED_NAME.test(name),
+  extract: (name, kind) =>
+    isBarePatch(name, kind) || kind === "save" || CARTRIDGE_NAME.test(name) || UNPACKED_NAME.test(name),
   identify: (_name, kind) => kind === "patch" || kind === "save",
   patcher: (_name, kind) => kind === "save",
   playlist: (name, kind) => kind === "patch" || kind === "save" || CARTRIDGE_NAME.test(name),
-  "ppf-undo": (name, kind) => kind === "save" || (kind === "patch" && !PPF_NAME.test(name) && !isArchiveFileName(name)),
-  "save-editor": (name, kind) => kind === "patch" || (kind === "rom" && !MAY_BE_SAVE_NAME.test(name)),
+  "ppf-undo": (name, kind) => kind === "save" || (isBarePatch(name, kind) && !PPF_NAME.test(name)),
+  "save-editor": (name, kind) => (kind === "patch" || kind === "rom") && !hasKnownExtension(name, MAY_BE_SAVE),
   test: (name, kind) => kind === "rom" && !canPlay(name),
-  trim: (name, kind) =>
-    kind === "save" ||
-    (kind === "rom" && (NEVER_TRIMS_NAME.test(name) || !(MAY_TRIM_NAME.test(name) || isArchiveFileName(name)))),
+  trim: (name, kind) => kind === "save" || (kind === "rom" && !mayHoldTrimDump(name)),
   weave: (_name, kind) => kind === "save",
 };
 
@@ -232,6 +243,22 @@ const isWrongPageDrop = (view: string, entries: readonly DropEntry[]): boolean =
   );
   if (wrong) logger.debug("page can use none of the files", { from: view, names: entries.map((entry) => entry.name) });
   return wrong;
+};
+
+/**
+ * How the shell takes files off the open workflow: `ask` offers every job for them, `redirect` offers
+ * the one that suits, and `backup` imports the save backups and leaves the rest there.
+ */
+const planFileClaim = (view: string, entries: readonly DropEntry[]): "ask" | "backup" | "redirect" | null => {
+  const redirect = planDropRedirect(view, countDropEntries(entries));
+  const hasBackup = entries.some((entry) => classifyDropEntry(entry) === "backup");
+  // The Save Editor also asks when only some of the files are foreign to it.
+  const needsDestination =
+    isWrongPageDrop(view, entries) ||
+    (view === "save-editor" && entries.some((entry) => TURNS_AWAY[view]?.(entry.name, classifyDropEntry(entry))));
+  if (needsDestination || (hasBackup && redirect)) return "ask";
+  if (hasBackup) return "backup";
+  return redirect ? "redirect" : null;
 };
 
 const USABLE_KINDS: Record<string, readonly DropFileKind[]> = {
@@ -400,6 +427,7 @@ export {
   isWrongPageDrop,
   planDropDestinations,
   planDropRedirect,
+  planFileClaim,
   readDropEntries,
   type DropCounts,
   type DropEntry,

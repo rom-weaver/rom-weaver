@@ -132,7 +132,7 @@ fn an_original_that_cannot_go_back_stays_in_the_backup_folder() {
     fs::write(&destination, b"the only copy").expect("existing file");
     let mut transaction =
         LibarchiveExtractTransaction::new(&root, true, "zip").expect("transaction");
-    let backup = transaction.backup_dir.join("0");
+    let backup_dir = transaction.backup_dir.clone();
     let staged = stage(&transaction, &["a.bin"], &[]);
     transaction
         .commit_file(&staged[0])
@@ -145,6 +145,9 @@ fn an_original_that_cannot_go_back_stays_in_the_backup_folder() {
     let error = transaction.rollback().expect_err("the original is blocked");
     drop(transaction);
 
+    let kept = tree(&backup_dir);
+    assert_eq!(kept.len(), 1, "only the original is kept: {kept:?}");
+    let backup = backup_dir.join(&kept[0]);
     assert!(
         error.contains("restore") && error.contains(&backup.display().to_string()),
         "the error must say where the original is: {error}"

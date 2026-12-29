@@ -10,6 +10,7 @@ import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 import { WORKFLOW_GUIDES } from "../../public/react/workflow-guides.ts";
 import type { PlaylistTree } from "../playlist-trees.ts";
 import { IdentifyDrawer } from "./identify-drawer.tsx";
+import { PLAYLIST_DISC_EXTENSIONS } from "../../public/react/page-supported-files.ts";
 
 type PlaylistFile = { path: string; bytes: number };
 
@@ -216,7 +217,7 @@ const PlaylistInputsStep = ({
         onFiles={onFiles}
         supported={[
           {
-            extensions: ["cue", "gdi", "ccd", "mds", "chd", "iso", "cso", "pbp", "rvz"],
+            extensions: PLAYLIST_DISC_EXTENSIONS,
             label: localizer.message("ui.playlist.discFiles"),
           },
         ]}

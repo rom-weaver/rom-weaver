@@ -32,7 +32,7 @@ import {
   type WorkflowRomInputStepItem,
 } from "../../public/react/components/ds/workflow-rom-input-step.tsx";
 import { isUsableDropFile } from "../../public/react/drop-destination.ts";
-import { ARCHIVE_FILE_EXTENSIONS, ROM_FILE_EXTENSIONS } from "../../public/react/file-classification.ts";
+import { IDENTIFY_SUPPORTED_FILES } from "../../public/react/page-supported-files.ts";
 import type { PageFileDrop } from "../../public/react/public-types.ts";
 import { resolveAssetUrl } from "../../public/react/asset-url.ts";
 import { useRomWeaverAssetBaseUrl, useUiLocalizer } from "../../public/react/settings-context.tsx";
@@ -64,13 +64,6 @@ type IdentifyEntry = {
 const IDENTIFY_ACTIVITY_KEY = "identify";
 
 const logger = createLogger("identify-form");
-
-/* Derived from the real ingest filters, so a format rom-weaver can actually
-   read is never missing from the ticker and never blocked by an accept rule. */
-const IDENTIFY_SUPPORTED_FILES = [
-  { extensions: ROM_FILE_EXTENSIONS, label: "ROMs" },
-  { extensions: ARCHIVE_FILE_EXTENSIONS, label: "Archives & containers" },
-] as const;
 
 const canStartOverIdentify = (busy: boolean, expectation: unknown, entries: readonly { result?: unknown }[]) =>
   !busy && (!!expectation || entries.some((entry) => !!entry.result));

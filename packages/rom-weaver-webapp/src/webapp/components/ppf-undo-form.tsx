@@ -12,7 +12,7 @@ import { NeedsInput, StepSection } from "../../public/react/components/ds/layout
 import { UnifiedDropZone } from "../../public/react/components/ds/unified-drop-zone.tsx";
 import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 import { useBusyDropNotice } from "../../public/react/use-busy-drop-notice.tsx";
-import { ARCHIVE_FILE_EXTENSIONS, ROM_FILE_EXTENSIONS } from "../../public/react/file-classification.ts";
+import { PPF_UNDO_SUPPORTED_FILES } from "../../public/react/page-supported-files.ts";
 import { WORKFLOW_GUIDES } from "../../public/react/workflow-guides.ts";
 import type { PageFileDrop } from "../../public/react/public-types.ts";
 import type { PublicOutput } from "../../types/workflow-runtime-types.ts";
@@ -405,11 +405,7 @@ const PpfUndoForm = ({ onSessionChange, pageDrop }: PpfUndoFormProps) => {
         inputId="ppf-undo-input-picker"
         lead={{ line1: "ui.hero.toolsThesis", description: "ui.hero.toolsDescription" }}
         onFiles={stageFiles}
-        supported={[
-          { extensions: ROM_FILE_EXTENSIONS, label: "Patched ROMs" },
-          { extensions: ["ppf"], label: "PPF3 patches" },
-          { extensions: ARCHIVE_FILE_EXTENSIONS, label: "Archives & containers" },
-        ]}
+        supported={PPF_UNDO_SUPPORTED_FILES}
       />
       {busyDropNotice}
       {opening ? <p role="status">Opening ROM and patch inputs…</p> : null}
