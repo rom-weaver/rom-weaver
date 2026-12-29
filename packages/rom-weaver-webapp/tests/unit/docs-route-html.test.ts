@@ -142,23 +142,24 @@ describe("createDocsRouteHtml", () => {
     expect(createDocsRouteHtml(SHELL, route(), "prod", "")).not.toContain("hreflang");
   });
 
+  const translatedSlugs = [
+    "docs/extract-chd",
+    "docs/convert-to-chd",
+    "docs/convert-rvz-to-iso",
+    "docs/apply-rom-patches",
+    "docs/extract-z3ds",
+    "docs/convert-to-rvz",
+    "docs/convert-to-z3ds",
+    "docs/convert-cia-to-cci",
+    "docs/apply-bps-patch",
+    "docs/apply-ips-patch",
+    "docs/apply-xdelta-patch",
+    "docs/fix-checksum-errors",
+    "docs/pokemon-save-editor",
+    "docs/play-roms",
+  ];
+
   it("publishes every translated guide under its language path", () => {
-    const translatedSlugs = [
-      "docs/extract-chd",
-      "docs/convert-to-chd",
-      "docs/convert-rvz-to-iso",
-      "docs/apply-rom-patches",
-      "docs/extract-z3ds",
-      "docs/convert-to-rvz",
-      "docs/convert-to-z3ds",
-      "docs/convert-cia-to-cci",
-      "docs/apply-bps-patch",
-      "docs/apply-ips-patch",
-      "docs/apply-xdelta-patch",
-      "docs/fix-checksum-errors",
-      "docs/pokemon-save-editor",
-      "docs/play-roms",
-    ];
     for (const [locale, prefix] of [
       ["pt-BR", "pt-br"],
       ["es", "es"],
@@ -171,76 +172,53 @@ describe("createDocsRouteHtml", () => {
     }
   });
 
-  it("publishes each pt-BR guide as its own page with a Portuguese title", () => {
-    const portuguese = DOC_ROUTES.filter((doc) => doc.locale === "pt-BR");
-    expect(portuguese.map((doc) => doc.slug)).toEqual([
-      "docs/pt-br/extract-chd",
-      "docs/pt-br/convert-to-chd",
-      "docs/pt-br/convert-rvz-to-iso",
-      "docs/pt-br/apply-rom-patches",
-      "docs/pt-br/extract-z3ds",
-      "docs/pt-br/convert-to-rvz",
-      "docs/pt-br/convert-to-z3ds",
-      "docs/pt-br/convert-cia-to-cci",
-      "docs/pt-br/apply-bps-patch",
-      "docs/pt-br/apply-ips-patch",
-      "docs/pt-br/apply-xdelta-patch",
-      "docs/pt-br/fix-checksum-errors",
-      "docs/pt-br/pokemon-save-editor",
-      "docs/pt-br/play-roms",
-    ]);
-    expect(portuguese.map((doc) => doc.title)).toEqual([
-      "Converter CHD em ISO, BIN/CUE ou GDI online",
-      "Converter ISO ou BIN/CUE em CHD online",
-      "Converter RVZ em ISO online",
-      "Patch em ROM online: BPS, IPS, UPS e xdelta",
-      "Converter Z3DS ou ZCCI em CCI online",
-      "Converter ISO em RVZ online",
-      "Converter 3DS em Z3DS e ZCCI online",
-      "Converter CIA em CCI online",
-      "Aplicar um patch BPS em uma ROM online",
-      "Aplicar um patch IPS em uma ROM online",
-      "Aplicar patch xdelta em ROM ou disco online",
-      "Corrigir erros de checksum de uma ROM",
-      "Editar saves de Pokémon online",
-      "Jogar e testar ROMs no navegador",
-    ]);
-  });
-
-  it("publishes each German guide as its own page with a German title", () => {
-    const german = DOC_ROUTES.filter((doc) => doc.locale === "de");
-    expect(german.map((doc) => doc.slug)).toEqual([
-      "docs/de/extract-chd",
-      "docs/de/convert-to-chd",
-      "docs/de/convert-rvz-to-iso",
-      "docs/de/apply-rom-patches",
-      "docs/de/extract-z3ds",
-      "docs/de/convert-to-rvz",
-      "docs/de/convert-to-z3ds",
-      "docs/de/convert-cia-to-cci",
-      "docs/de/apply-bps-patch",
-      "docs/de/apply-ips-patch",
-      "docs/de/apply-xdelta-patch",
-      "docs/de/fix-checksum-errors",
-      "docs/de/pokemon-save-editor",
-      "docs/de/play-roms",
-    ]);
-    expect(german.map((doc) => doc.title)).toEqual([
-      "CHD in ISO, BIN/CUE oder GDI umwandeln",
-      "ISO oder BIN/CUE in CHD umwandeln",
-      "RVZ in ISO umwandeln",
-      "ROMs patchen: BPS, IPS, UPS und xdelta",
-      "Z3DS oder ZCCI in CCI umwandeln",
-      "ISO in RVZ umwandeln",
-      "3DS zu Z3DS und ZCCI komprimieren",
-      "CIA in CCI umwandeln",
-      "BPS-Patch auf eine ROM anwenden",
-      "IPS-Patch auf eine ROM anwenden",
-      "xdelta-Patch auf ROM oder Disc anwenden",
-      "Prüfsummenfehler einer ROM beheben",
-      "Pokémon-Spielstände online bearbeiten",
-      "ROMs im Browser spielen und testen",
-    ]);
+  it.each([
+    [
+      "pt-BR",
+      "pt-br",
+      [
+        "Converter CHD em ISO, BIN/CUE ou GDI online",
+        "Converter ISO ou BIN/CUE em CHD online",
+        "Converter RVZ em ISO online",
+        "Patch em ROM online: BPS, IPS, UPS e xdelta",
+        "Converter Z3DS ou ZCCI em CCI online",
+        "Converter ISO em RVZ online",
+        "Converter 3DS em Z3DS e ZCCI online",
+        "Converter CIA em CCI online",
+        "Aplicar um patch BPS em uma ROM online",
+        "Aplicar um patch IPS em uma ROM online",
+        "Aplicar patch xdelta em ROM ou disco online",
+        "Corrigir erros de checksum de uma ROM",
+        "Editar saves de Pokémon online",
+        "Jogar e testar ROMs no navegador",
+      ],
+    ],
+    [
+      "de",
+      "de",
+      [
+        "CHD in ISO, BIN/CUE oder GDI umwandeln",
+        "ISO oder BIN/CUE in CHD umwandeln",
+        "RVZ in ISO umwandeln",
+        "ROMs patchen: BPS, IPS, UPS und xdelta",
+        "Z3DS oder ZCCI in CCI umwandeln",
+        "ISO in RVZ umwandeln",
+        "3DS zu Z3DS und ZCCI komprimieren",
+        "CIA in CCI umwandeln",
+        "BPS-Patch auf eine ROM anwenden",
+        "IPS-Patch auf eine ROM anwenden",
+        "xdelta-Patch auf ROM oder Disc anwenden",
+        "Prüfsummenfehler einer ROM beheben",
+        "Pokémon-Spielstände online bearbeiten",
+        "ROMs im Browser spielen und testen",
+      ],
+    ],
+  ])("publishes each %s guide with localized titles", (locale, prefix, titles) => {
+    const docs = DOC_ROUTES.filter((doc) => doc.locale === locale);
+    expect(docs.map((doc) => doc.slug)).toEqual(
+      translatedSlugs.map((slug) => slug.replace("docs/", `docs/${prefix}/`)),
+    );
+    expect(docs.map((doc) => doc.title)).toEqual(titles);
   });
 
   it("marks a translated guide's page language and keeps the shell's language apart", () => {

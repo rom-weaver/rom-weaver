@@ -8,6 +8,7 @@ import {
   DISCOVERY_CACHE_RULE_EXPRESSION,
   discoveryCacheRule,
   pageCacheRules,
+  PAGE_CACHE_RULE_DESCRIPTION,
   precacheCacheRule,
   PRECACHE_CACHE_RULE_EXPRESSION,
   ensureCacheRule,
@@ -206,6 +207,28 @@ test("discovery rule caches the discovery documents but not the MCP endpoint, an
     status_code_ttl: [{ status_code_range: { from: 300, to: 599 }, value: -1 }],
   });
   assert.deepEqual(params.browser_ttl, { mode: "respect_origin" });
+});
+
+test("removes stale numbered page cache rules when the chunk count changes", async () => {
+  const stale = {
+    ...pageCacheRules()[1],
+    description: `${PAGE_CACHE_RULE_DESCRIPTION} (2 of 3)`,
+  };
+  let installed;
+  const fetchImpl = async (_url, options = {}) => {
+    if (options.method === "PUT") {
+      installed = JSON.parse(options.body).rules;
+      return Response.json({ success: true });
+    }
+    return Response.json({
+      success: true,
+      result: {
+        rules: [cacheRule(), ...pageCacheRules(), stale, precacheCacheRule(), discoveryCacheRule()],
+      },
+    });
+  };
+  assert.equal(await ensureCacheRule({ zoneId: "zone", token: "token", fetchImpl }), "installed");
+  assert.deepEqual(installed, [cacheRule(), ...pageCacheRules(), precacheCacheRule(), discoveryCacheRule()]);
 });
 
 test("reinstalls when the precache rule is missing", async () => {

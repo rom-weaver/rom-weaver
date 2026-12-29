@@ -39,7 +39,7 @@ const PAGE_CACHE_ACTION_PARAMETERS = {
 
 // Cloudflare rejects a rule expression longer than 4,096 characters, so the exact
 // published-page list is split across as many rules as fit within that limit.
-export const PAGE_CACHE_RULE_EXPRESSIONS = (() => {
+const PAGE_CACHE_RULE_EXPRESSIONS = (() => {
   const chunks = [];
   let chunk = [];
   for (const route of MARKDOWN_ROUTES) {
@@ -93,12 +93,13 @@ export function precacheCacheRule() {
   };
 }
 
+const isPageCacheRuleDescription = (description) =>
+  description === PAGE_CACHE_RULE_DESCRIPTION ||
+  (typeof description === "string" && description.startsWith(`${PAGE_CACHE_RULE_DESCRIPTION} (`));
+
 export function pageCacheRules() {
   return PAGE_CACHE_RULE_EXPRESSIONS.map((expression, index) => ({
-    description:
-      index === 0
-        ? PAGE_CACHE_RULE_DESCRIPTION
-        : `${PAGE_CACHE_RULE_DESCRIPTION} (${index + 1} of ${PAGE_CACHE_RULE_EXPRESSIONS.length})`,
+    description: index === 0 ? PAGE_CACHE_RULE_DESCRIPTION : `${PAGE_CACHE_RULE_DESCRIPTION} (${index + 1})`,
     expression,
     action: "set_cache_settings",
     action_parameters: PAGE_CACHE_ACTION_PARAMETERS,
@@ -163,8 +164,14 @@ export async function ensureCacheRule({ zoneId, token, fetchImpl = globalThis.fe
   if (!body.success)
     throw new Error(`Cloudflare cache ruleset read was not successful\n${JSON.stringify(body, null, 2)}`);
   const rules = body.result?.rules || [];
+  const managed = managedRules();
+  const managedDescriptions = new Set(managed.map(({ description }) => description));
+  const hasStalePageRule = rules.some(
+    (rule) => isPageCacheRuleDescription(rule.description) && !managedDescriptions.has(rule.description),
+  );
   if (
-    managedRules().every((desired) =>
+    !hasStalePageRule &&
+    managed.every((desired) =>
       rules.some(
         (rule) =>
           rule.description === desired.description &&
@@ -181,8 +188,11 @@ export async function ensureCacheRule({ zoneId, token, fetchImpl = globalThis.fe
 
 async function installRule(api, headers, rules, fetchImpl) {
   const managed = managedRules();
-  const managedDescriptions = managed.map(({ description }) => description);
-  const merged = [...rules.filter((rule) => !managedDescriptions.includes(rule.description)), ...managed];
+  const managedDescriptions = new Set(managed.map(({ description }) => description));
+  const merged = [
+    ...rules.filter((rule) => !managedDescriptions.has(rule.description) && !isPageCacheRuleDescription(rule.description)),
+    ...managed,
+  ];
   const response = await fetchImpl(api, {
     method: "PUT",
     headers: { ...headers, "Content-Type": "application/json" },
