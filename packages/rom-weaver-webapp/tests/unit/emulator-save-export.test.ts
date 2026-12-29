@@ -150,7 +150,7 @@ it("exports every save as a separately restorable JSON, with unique SHA-1 filena
   expect(request.options.outputName).toBe("rom-weaver-all-saves.zip");
   expect(request.entries).toHaveLength(2);
   for (const [index, entry] of request.entries.entries()) {
-    const json = JSON.parse(new TextDecoder().decode(entry.arrayBuffer));
+    const json = JSON.parse(await entry.file.text());
     const gameId = String.fromCharCode(97 + index).repeat(40);
     expect(json).toMatchObject({ gameId, sram: "AQI=" });
     expect(entry.fileName).toBe(`${gameId}.rw-emulator-save.json`);
@@ -175,7 +175,7 @@ it("backs up a conflicting copy under its own ID, so restoring the backup never 
   ]);
   await exportAllEmulatorSaves();
   const entry = create.mock.calls[0]?.[0].entries[0];
-  expect(JSON.parse(new TextDecoder().decode(entry.arrayBuffer))).toMatchObject({ gameId });
+  expect(JSON.parse(await entry.file.text())).toMatchObject({ gameId });
 });
 
 describe("emulator settings export", () => {
@@ -211,7 +211,7 @@ describe("emulator settings export", () => {
     const settingsEntry = request.entries.find(
       ({ fileName }: { fileName: string }) => fileName === "rom-weaver-emulator-settings.json",
     );
-    expect(JSON.parse(new TextDecoder().decode(settingsEntry.arrayBuffer))).toMatchObject({
+    expect(JSON.parse(await settingsEntry.file.text())).toMatchObject({
       format: EMULATOR_SETTINGS_EXPORT_FORMAT,
       settings: { global: { options: { shader: "sabr" } } },
     });

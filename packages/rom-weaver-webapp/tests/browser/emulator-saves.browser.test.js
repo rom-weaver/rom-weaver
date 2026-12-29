@@ -4,7 +4,7 @@ import { page } from "vitest/browser";
 import { afterEach, expect, it, vi } from "vitest";
 import { triggerBrowserDownload } from "../../src/platform/browser/browser-download.ts";
 import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
-import { extractEmulatorSaveExports } from "../../src/storage/browser/emulator-save-export.ts";
+import { exportAllEmulatorSaves, extractEmulatorSaveExports } from "../../src/storage/browser/emulator-save-export.ts";
 import {
   deleteEmulatorSave,
   clearEmulatorSavePreview,
@@ -235,5 +235,26 @@ it.each(["row", "delete question"])("exports the newest stored save from the %s 
   } finally {
     root.unmount();
     container.remove();
+  }
+});
+
+it("exports every game into one ZIP that can be read back", async () => {
+  const ids = [sha1, `${sha1.slice(0, -1)}8`];
+  try {
+    for (const [index, gameId] of ids.entries()) {
+      await writeEmulatorSave({
+        ...original,
+        gameId,
+        gameName: gameId,
+        sram: new Uint8Array([index + 20]),
+        updatedAt: 1,
+      });
+    }
+    const backups = await extractEmulatorSaveExports((await exportAllEmulatorSaves()).blob);
+    const saves = await Promise.all(backups.map(async ({ blob }) => JSON.parse(await blob.text())));
+    expect(new Set(saves.map(({ gameId }) => gameId))).toEqual(new Set(ids));
+    expect(new Set(saves.map(({ sram }) => JSON.stringify(sram))).size).toBe(2);
+  } finally {
+    await deleteEmulatorSave(ids[1]);
   }
 });

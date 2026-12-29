@@ -120,12 +120,8 @@ const compressSaveExports = async (sources: EmulatorSaveExport[], outputName: st
   if (!create) throw new Error("The rom-weaver compression runtime is unavailable.");
 
   const result = await create({
-    entries: await Promise.all(
-      sources.map(async (source) => ({
-        arrayBuffer: await source.blob.arrayBuffer(),
-        fileName: source.fileName,
-      })),
-    ),
+    // Files, not bytes: the runtime reads each one as it writes the ZIP.
+    entries: sources.map(({ blob, fileName }) => ({ file: new File([blob], fileName), fileName })),
     format: "zip",
     options: {
       outputName,
