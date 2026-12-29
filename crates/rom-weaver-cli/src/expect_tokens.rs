@@ -154,35 +154,29 @@ fn fold_tokens(
                     spec.checksums.insert(algo, hex);
                 }
             },
-            ExpectToken::Size(size) => {
-                if !allow_size {
-                    return Err(RomWeaverError::usage(format!(
-                        "{flag_name} does not accept a size; expected {syntax}"
-                    )));
-                }
-                if spec.size.is_some_and(|existing| existing != size) {
-                    return Err(RomWeaverError::usage(format!(
-                        "{flag_name} provides conflicting size expectations"
-                    )));
-                }
-                spec.size = Some(size);
+            ExpectToken::Size(_) | ExpectToken::MinSize(_) if !allow_size => {
+                return Err(RomWeaverError::usage(format!(
+                    "{flag_name} does not accept a size; expected {syntax}"
+                )));
             }
+            ExpectToken::Size(size) => set_size(&mut spec.size, size, flag_name, "size")?,
             ExpectToken::MinSize(min_size) => {
-                if !allow_size {
-                    return Err(RomWeaverError::usage(format!(
-                        "{flag_name} does not accept a size; expected {syntax}"
-                    )));
-                }
-                if spec.min_size.is_some_and(|existing| existing != min_size) {
-                    return Err(RomWeaverError::usage(format!(
-                        "{flag_name} provides conflicting minimum-size expectations"
-                    )));
-                }
-                spec.min_size = Some(min_size);
+                set_size(&mut spec.min_size, min_size, flag_name, "minimum-size")?;
             }
         }
     }
     Ok(spec)
+}
+
+/// Record a size expectation; a repeat MUST match the first value.
+fn set_size(slot: &mut Option<u64>, size: u64, flag_name: &str, kind: &str) -> Result<()> {
+    if slot.is_some_and(|existing| existing != size) {
+        return Err(RomWeaverError::usage(format!(
+            "{flag_name} provides conflicting {kind} expectations"
+        )));
+    }
+    *slot = Some(size);
+    Ok(())
 }
 
 /// Parse one `--patch-input-check` / `--patch-output-check` value: a
