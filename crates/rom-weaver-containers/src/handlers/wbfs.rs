@@ -8,9 +8,7 @@ use tracing::{debug, trace};
 
 const WBFS_NOD_CORE: NodHandlerCore = NodHandlerCore::new(&WBFS, NodFormat::Wbfs);
 
-/// FAT32-safe WBFS split boundary: 4 GiB minus 32 KiB (`0xFFFF_8000` bytes).
-/// It matches `wbfs_file`, `wit`, Wii Backup Manager, TinyWiiBackupManager, and USB Loader GX.
-/// It stays below FAT32's file size limit and aligned to 32 KiB Wii sectors.
+/// WBFS split boundary for FAT32 drives: 4 GiB minus 32 KiB (`0xFFFF_8000` bytes).
 pub const WBFS_FAT32_SPLIT_SIZE: u64 = (4 * 1024 * 1024 * 1024) - (32 * 1024);
 
 /// Maximum logical disc size a 2 MiB-block WBFS container can map (`143432 * 2` Wii sectors).
@@ -22,9 +20,8 @@ const WBFS_WII_SECTOR_SIZE: u64 = 32 * 1024;
 #[cfg(debug_assertions)]
 const WBFS_TEST_MIN_SPLIT_SIZE: u64 = 128 * 1024;
 
-/// Active split threshold for WBFS creation. Debug builds honor `ROM_WEAVER_TEST_WBFS_SPLIT_BYTES`
-/// (a multiple of 32 KiB, at least 128 KiB) so tests exercise real FAT32 split geometry without
-/// writing multi-gigabyte fixtures.
+/// Active split threshold for WBFS creation. Debug builds read `ROM_WEAVER_TEST_WBFS_SPLIT_BYTES`.
+/// It MUST be a multiple of 32 KiB and at least 128 KiB.
 pub fn wbfs_split_size() -> u64 {
     #[cfg(debug_assertions)]
     if let Some(value) = std::env::var("ROM_WEAVER_TEST_WBFS_SPLIT_BYTES")
@@ -283,9 +280,8 @@ pub fn is_split_disc_collision(
         && is_split_sibling_path(destination, source)
 }
 
-/// Whether `candidate` names a split continuation sibling of `input` under any naming
-/// convention `SplitFileReader` recognizes (`.ext.N`, `.partN.ext`, or replacing the last
-/// character with a number).
+/// Whether `candidate` is a split continuation of `input`. Accepted names follow
+/// `SplitFileReader`: `.ext.N`, `.partN.ext`, or a last character replaced by a number.
 fn is_split_sibling_path(candidate: &Path, input: &Path) -> bool {
     if !same_split_parent(candidate, input) {
         return false;
@@ -310,9 +306,8 @@ fn ensure_wbfs_part_available(path: &Path, overwrite: bool) -> Result<()> {
     ensure_output_available(path, overwrite)
 }
 
-/// Runs a real create's refusals over the output names already on disk, for a dry run that
-/// does not know the output size. Whether the new set replaces an existing part depends on
-/// that size, so the undeclared-part refusal is left to the run.
+/// Runs a real create's refusals over the output names on disk, for a dry run of unknown size.
+/// The run, not this check, refuses undeclared parts.
 pub fn wbfs_check_existing_outputs(first_part: &Path, overwrite: bool) -> Result<()> {
     ensure_wbfs_part_available(first_part, overwrite)?;
     for part in wbfs_existing_continuation_parts(first_part)? {

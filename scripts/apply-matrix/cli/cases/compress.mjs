@@ -1,5 +1,5 @@
-// `rom-weaver compress`: every writable format (zip, 7z, chd, rvz, wbfs, z3ds, cso, zso, pbp), codec/level cases for compressed formats, WBFS Wii ISO round trip, invalid combinations,
-// threads, JSON documents, stdin/stdout, overwrite policy, odd inputs, and verification with the reference tools.
+// `rom-weaver compress` cases: every writable format, its codecs and levels, WBFS round trips.
+// Also invalid combinations, threads, JSON documents, stdin/stdout, overwrite policy, odd inputs, and reference-tool checks.
 import fs from "node:fs";
 import path from "node:path";
 import { wiiIso } from "../lib/fixture-defs.mjs";

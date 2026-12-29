@@ -71,7 +71,7 @@ fn create_request(
 }
 
 /// Synthetic unencrypted Wii ISO with `blocks` 2 MiB blocks. With `include_omittable_blocks` set,
-/// block 1 is all zero and block 2 is Wii LFG junk; WBFS omits both.
+/// block 1 is zero and block 2 is Wii LFG junk. WBFS omits both.
 fn build_synthetic_wii_iso(blocks: usize, include_omittable_blocks: bool) -> Vec<u8> {
     let block_size = WBFS_BLOCK_SIZE as usize;
     let total = blocks * block_size;
@@ -675,7 +675,7 @@ fn wbfs_overwrite_refuses_undeclared_continuation_parts() {
     assert_eq!(fs::read(&part1_path).expect("preserved orphan"), b"orphan");
     fs::remove_file(&part1_path).expect("remove orphan before next case");
 
-    // A stray part beyond the old header's declared size is also refused and preserves both files.
+    // A stray part past the old header's declared size is refused; both files stay.
     WbfsContainerHandler
         .create_with_split_size(
             &create_request(vec![small_path.clone()], out_path.clone(), false),

@@ -336,9 +336,8 @@ pub(crate) fn build_test_gamecube_iso(payload_len: usize) -> Vec<u8> {
 
 pub(crate) const TEST_WII_BLOCK_SIZE: usize = 2 * 1024 * 1024;
 
-/// Synthetic Wii ISO with `blocks` 2 MiB blocks. Block 0 holds the Wii header and payload with
-/// the partition-group table (`0x40000..0x50000`) zeroed. When `blocks >= 4`, block 1 is all
-/// zero and block 2 is Wii LFG junk. WBFS omits both.
+/// Synthetic Wii ISO of `blocks` 2 MiB blocks, with block 0's partition-group table zeroed.
+/// When `blocks >= 4`, block 1 is zero and block 2 is LFG junk.
 pub(crate) fn build_test_wii_iso(blocks: usize) -> Vec<u8> {
     let block_size = TEST_WII_BLOCK_SIZE;
     let mut iso = vec![0u8; blocks * block_size];

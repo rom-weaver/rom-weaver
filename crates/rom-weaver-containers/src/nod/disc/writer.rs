@@ -211,9 +211,8 @@ pub enum CheckBlockResult {
     Junk,
 }
 
-/// Byte ranges within a partition's data area that contain real disc content, derived from the
-/// partition structure and FST so blocks overlapping real files are never dropped even if their
-/// bytes are zeroed or match the junk pattern.
+/// Byte ranges of real disc content, taken from the partition structure and FST. Blocks
+/// overlapping them are never dropped, even when zeroed or matching the junk pattern.
 pub(crate) struct PartitionUsage {
     ranges: Option<Vec<Range<u64>>>,
 }
@@ -333,8 +332,8 @@ fn check_partition_block(
         ((input_position - partition_start) / SECTOR_SIZE as u64) * SECTOR_DATA_SIZE as u64;
     let num_sectors = block.len() as u64 / SECTOR_SIZE as u64;
     let block_end = partition_offset + num_sectors * SECTOR_DATA_SIZE as u64;
-    // Real file or system data that happens to be zeroed or match LFG junk MUST stay stored
-    // so Wii hash-tree verification remains valid.
+    // Real file or system data MUST stay stored, even if zeroed or matching LFG junk.
+    // Wii hash-tree verification depends on it.
     if options
         .partition_usage
         .get(partition_idx)
@@ -393,9 +392,8 @@ fn partition_data_is_junk(
     lfg: &mut LaggedFibonacci,
     partition_offset: u64,
 ) -> bool {
-    // Junk data within a partition is seeded from the partition's own disc header, which is
-    // also what junk regeneration uses at read time. It usually matches the outer disc
-    // header, but nothing guarantees that.
+    // Junk data is seeded from the partition's own disc header, as read-time regeneration is.
+    // The outer disc header often matches, but nothing guarantees it.
     let partition_header = partition.disc_header();
     let disc_id = *array_ref![partition_header.game_id, 0, 4];
     let disc_num = partition_header.disc_num;

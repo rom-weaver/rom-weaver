@@ -249,7 +249,7 @@ impl CliApp {
         })
     }
 
-    /// Asks the handler's own name, so an alias such as `7zip` or `chd-cd` counts as its format.
+    /// Matches the handler's own name. Aliases such as `7zip` or `chd-cd` count as its format.
     pub(super) fn takes_level(plan: &CompressPlan) -> bool {
         Self::default_profile_codec_kind_for_format(plan.handler.descriptor().name).is_some()
     }

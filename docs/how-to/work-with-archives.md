@@ -111,7 +111,10 @@ A conversion that makes no sense stops and lists the formats the file can become
 
 ## Compress a ROM or disc image instead
 
-An archive is not the same thing as a compressed disc image. If your goal is a smaller file your emulator or console loader still boots directly, you probably want CHD, RVZ, WBFS, Z3DS, CSO, ZSO, or a trim rather than a ZIP:
+An archive is not the same thing as a compressed disc image. For a smaller file that an emulator or console loader boots, use one of these instead of a ZIP:
+
+- CHD, RVZ, WBFS, Z3DS, CSO, or ZSO
+- A trim
 
 ### Create a CHD from a CUE/BIN set
 

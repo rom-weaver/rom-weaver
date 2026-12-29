@@ -944,8 +944,8 @@ fn split_wbfs_parts(path: &Path) -> Vec<PathBuf> {
 }
 
 /// Rejects a split WBFS set whose parts are not all among `inputs` when the `format` output stores
-/// input files as-is. RVZ and WBFS decode the set through nod, which joins the parts itself; any
-/// other format would silently keep just the parts it was given.
+/// input files as-is. RVZ and WBFS decode the set through nod, which joins the parts itself. Other
+/// formats would silently keep just the parts given.
 pub fn ensure_split_wbfs_inputs_complete(inputs: &[PathBuf], format: &str) -> Result<()> {
     if RVZ.matches_name(format) || WBFS.matches_name(format) {
         return Ok(());

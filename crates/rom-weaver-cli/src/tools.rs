@@ -696,8 +696,8 @@ impl CliApp {
         Ok(())
     }
 
-    /// Publishes split parts. New names are written and existing parts staged before any part
-    /// is replaced, and a failure removes the new ones.
+    /// Publishes split parts. New names are written, and existing parts staged, before any part
+    /// is replaced. A failure removes the new ones.
     fn publish_staged_parts(
         staged_parts: &[PathBuf],
         outputs: &[PathBuf],

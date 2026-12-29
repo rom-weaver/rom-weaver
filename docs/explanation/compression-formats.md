@@ -41,7 +41,7 @@ The formats differ in what they accept:
 | [CHD](../how-to/convert-to-chd-browser.md) | Supported CD/DVD disc images (`.cue`/`.gdi`/`.iso`/`.bin`) | Compatible emulators read CHD directly; others need an extracted image. |
 | [PBP](../how-to/work-with-archives.md#create-a-playstation-pbp) | One to five raw MODE2/2352 PlayStation 1 discs (`.cue`/`.bin`) | PlayStation 1 emulators and PSP EBOOT readers that accept PBP read it directly. Other tools need an extracted CUE/BIN set. |
 | [RVZ](../how-to/convert-to-rvz-browser.md) | GameCube and Wii disc images | Dolphin reads RVZ directly; tools requiring ISO need extraction. |
-| [WBFS](../reference/formats.md#container-and-compression-formats) | Wii disc images | Wii USB loaders such as USB Loader GX read WBFS directly. Files above 4 GiB minus 32 KiB split for FAT32. |
+| [WBFS](../reference/formats.md#container-and-compression-formats) | Wii disc images | Wii USB loaders such as USB Loader GX read WBFS directly. |
 | [Z3DS](../how-to/convert-to-z3ds-browser.md) | Supported Nintendo 3DS payloads | Azahar 2123 and later support Z3DS; other tools may require the extracted payload. |
 | [CSO and ZSO](../reference/formats.md#cso-and-zso-output) | One disc image with 2048-byte sectors, such as a PSP or PlayStation 2 `.iso` | PSP and PlayStation 2 players read them directly; neither holds audio tracks. |
 | ZIP | Any file, including cartridge ROMs | Some emulators load ROMs from ZIP; others need the member extracted first. |
