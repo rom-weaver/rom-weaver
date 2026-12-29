@@ -306,19 +306,34 @@ fn ensure_wbfs_part_available(path: &Path, overwrite: bool) -> Result<()> {
     if fs::symlink_metadata(path).is_err() {
         return Ok(());
     }
-    if !path.exists() {
-        if overwrite {
-            return Err(RomWeaverError::Validation(format!(
-                "cannot overwrite dangling symlink `{}`; remove it or choose a different output path",
-                path.display()
-            )));
-        }
-        return Err(rom_weaver_core::overwrite_refusal(path));
-    }
+    rom_weaver_core::ensure_output_not_dangling(path, overwrite)?;
     ensure_output_available(path, overwrite)
 }
 
-fn ensure_existing_parts_accounted(
+/// Runs the continuation-part refusals of a real create over the parts already on disk, for a
+/// dry run. `planned_parts` is empty when the output size is not known yet.
+pub fn wbfs_check_continuation_parts(
+    first_part: &Path,
+    planned_parts: &[PathBuf],
+    overwrite: bool,
+) -> Result<()> {
+    let existing_parts = wbfs_existing_continuation_parts(first_part)?;
+    for part in &existing_parts {
+        ensure_wbfs_part_available(part, overwrite)?;
+    }
+    if !overwrite {
+        return Ok(());
+    }
+    let declared_parts = wbfs_declared_continuation_parts(first_part);
+    wbfs_ensure_existing_parts_accounted(
+        first_part,
+        planned_parts,
+        &existing_parts,
+        &declared_parts,
+    )
+}
+
+pub fn wbfs_ensure_existing_parts_accounted(
     first_part: &Path,
     planned_parts: &[PathBuf],
     existing_parts: &[PathBuf],
@@ -739,7 +754,7 @@ impl WbfsContainerHandler {
             (None, Ok(finalization)) => finalization,
         };
         let planned_parts = split_writer.target_paths();
-        if let Err(error) = ensure_existing_parts_accounted(
+        if let Err(error) = wbfs_ensure_existing_parts_accounted(
             &request.output,
             &planned_parts,
             &existing_parts,
@@ -900,7 +915,7 @@ impl ContainerHandlerOperations for WbfsContainerHandler {
         if request.overwrite {
             let existing_parts = wbfs_existing_continuation_parts(&request.output)?;
             let declared_parts = wbfs_declared_continuation_parts(&request.output);
-            ensure_existing_parts_accounted(
+            wbfs_ensure_existing_parts_accounted(
                 &request.output,
                 &planned_parts,
                 &existing_parts,

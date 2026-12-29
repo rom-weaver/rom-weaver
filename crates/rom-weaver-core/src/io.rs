@@ -151,6 +151,20 @@ pub fn check_output_available(output_path: &Path, overwrite: bool) -> Result<()>
     Err(overwrite_refusal(output_path))
 }
 
+/// Refuses a dangling link: it occupies the name, and `--force` must not write through it.
+pub fn ensure_output_not_dangling(output_path: &Path, overwrite: bool) -> Result<()> {
+    if output_path.exists() || fs::symlink_metadata(output_path).is_err() {
+        return Ok(());
+    }
+    if !overwrite {
+        return Err(overwrite_refusal(output_path));
+    }
+    Err(RomWeaverError::Validation(format!(
+        "cannot overwrite dangling symlink `{}`; remove it or choose a different output path",
+        output_path.display()
+    )))
+}
+
 /// The refusal for an output that exists and was not forced, for callers whose own
 /// occupancy check sees what [`ensure_output_available`] does not (a dangling link).
 pub fn overwrite_refusal(output_path: &Path) -> RomWeaverError {

@@ -1,4 +1,4 @@
-// `rom-weaver compress`: every writable format (zip, 7z, chd, rvz, wbfs, z3ds, cso, zso), codec/level cases for compressed formats, WBFS Wii ISO round trip, invalid combinations,
+// `rom-weaver compress`: every writable format (zip, 7z, chd, rvz, wbfs, z3ds, cso, zso, pbp), codec/level cases for compressed formats, WBFS Wii ISO round trip, invalid combinations,
 // threads, JSON documents, stdin/stdout, overwrite policy, odd inputs, and verification with the reference tools.
 import fs from "node:fs";
 import path from "node:path";

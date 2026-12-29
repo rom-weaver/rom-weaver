@@ -1586,4 +1586,54 @@ fn convert_archive_to_wbfs_dry_run_rejects_codec_and_existing_continuation_part(
         fs::read(orphan_part1.path()).expect("preserved part1"),
         b"keep existing part"
     );
+
+    let forced_report = parse_single_json_line(&command_stdout(
+        &[
+            "convert",
+            path_str(zip.path()),
+            "--output",
+            path_str(orphan_out.path()),
+            "--force",
+            "--dry-run",
+            "--json",
+        ],
+        1,
+    ));
+    assert!(
+        forced_report["label"]
+            .as_str()
+            .expect("label")
+            .contains("not declared by the replaced WBFS header"),
+        "{forced_report}"
+    );
+
+    #[cfg(unix)]
+    {
+        let dangling_out = temp.child("dangling.wbfs");
+        let dangling_part1 = temp.child("dangling.wbf1");
+        let missing_target = temp.child("missing-target.wbf1");
+        std::os::unix::fs::symlink(missing_target.path(), dangling_part1.path())
+            .expect("dangling continuation symlink");
+        let dangling_report = parse_single_json_line(&command_stdout(
+            &[
+                "convert",
+                path_str(zip.path()),
+                "--output",
+                path_str(dangling_out.path()),
+                "--dry-run",
+                "--json",
+            ],
+            1,
+        ));
+        assert_eq!(
+            dangling_report["error_code"],
+            rom_weaver_core::ERROR_CODE_OUTPUT_EXISTS,
+            "{dangling_report}"
+        );
+        assert!(!dangling_out.path().exists());
+        assert_eq!(
+            fs::read_link(dangling_part1.path()).expect("preserved dangling symlink"),
+            missing_target.path()
+        );
+    }
 }

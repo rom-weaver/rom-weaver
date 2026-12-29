@@ -276,6 +276,29 @@ fn xiso_compress_refuses_what_it_cannot_rebuild_and_writes_nothing() {
 }
 
 #[test]
+fn compress_takes_a_level_under_a_format_alias() {
+    let temp = setup_temp_dir();
+    let input = temp.child("payload.bin");
+    fs::write(input.path(), vec![0x42_u8; 4096]).expect("payload");
+    let output = temp.child("out.7z");
+    command_stdout(
+        &[
+            "compress",
+            "--input",
+            input.path().to_str().expect("path"),
+            "--format",
+            "7zip",
+            "--level",
+            "max",
+            "--output",
+            output.path().to_str().expect("path"),
+            "--json",
+        ],
+        0,
+    );
+}
+
+#[test]
 fn patch_apply_writes_the_patched_files_to_an_xiso_output() {
     let temp = setup_temp_dir();
     let game = temp.child("game.xiso");

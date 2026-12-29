@@ -353,9 +353,11 @@ impl CliApp {
         if let Some(compress) = compress
             && compress.resolved_format.eq_ignore_ascii_case("wbfs")
         {
-            for part in rom_weaver_containers::wbfs_existing_continuation_parts(&run.args.output)? {
-                check_output_available(&part, run.args.force)?;
-            }
+            rom_weaver_containers::wbfs_check_continuation_parts(
+                &run.args.output,
+                &[],
+                run.args.force,
+            )?;
         }
         self.check_convert_selection(handler, run)?;
         if !run.target.is_archive() {
@@ -403,6 +405,11 @@ impl CliApp {
             estimated,
             rom_weaver_containers::wbfs_split_size(),
         );
+        rom_weaver_containers::wbfs_check_continuation_parts(
+            &run.args.output,
+            &plan.writes,
+            run.args.force,
+        )?;
         Ok(())
     }
 
@@ -636,7 +643,7 @@ impl CliApp {
             &plan.resolved_format,
             args.rvz_block_size,
         )?;
-        if formats_command::codecs_for_format(&plan.resolved_format).is_empty()
+        if formats_command::codecs_for_format(plan.handler.descriptor().name).is_empty()
             && plan.codec.is_some()
         {
             return Err(validation(format!(
@@ -644,7 +651,11 @@ impl CliApp {
                 plan.resolved_format
             )));
         }
-        if args.level.is_some() && plan.level.is_none() && plan.codec.is_none() {
+        if args.level.is_some()
+            && plan.level.is_none()
+            && plan.codec.is_none()
+            && !Self::takes_level(&plan)
+        {
             return Err(RomWeaverError::usage(format!(
                 "{} is not compressed, so it takes no --level",
                 plan.resolved_format

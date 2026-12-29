@@ -50,26 +50,12 @@ impl CliApp {
         Ok(())
     }
 
-    fn ensure_tool_output_not_dangling(output: &Path, force: bool) -> Result<()> {
-        let dangling = !output.exists() && fs::symlink_metadata(output).is_ok();
-        if !dangling {
-            return Ok(());
-        }
-        if !force {
-            return Err(overwrite_refusal(output));
-        }
-        Err(RomWeaverError::Validation(format!(
-            "cannot overwrite dangling symlink `{}`; remove it or choose a different output path",
-            output.display()
-        )))
-    }
-
     /// Refuses an occupied output without claiming the name, for a dry run too.
     pub(super) fn check_tool_output_available(output: &Path, force: bool) -> Result<()> {
         trace!(output = %output.display(), force, "checking output availability");
         // `check_output_available` follows links and passes a dangling one, which
         // still occupies the name.
-        Self::ensure_tool_output_not_dangling(output, force)?;
+        rom_weaver_core::ensure_output_not_dangling(output, force)?;
         check_output_available(output, force)
     }
 
@@ -81,7 +67,7 @@ impl CliApp {
         destination: &Path,
         force: bool,
     ) -> Result<()> {
-        Self::ensure_tool_output_not_dangling(destination, force)?;
+        rom_weaver_core::ensure_output_not_dangling(destination, force)?;
         if !force || fs::symlink_metadata(destination).is_err() {
             return Self::copy_to_new_output_file(source, destination);
         }
@@ -648,11 +634,10 @@ impl CliApp {
             return Ok(Vec::new());
         }
         let declared = rom_weaver_containers::wbfs_declared_continuation_parts(output);
-        let mut superseded = Vec::new();
-        for part in existing {
+        for part in &existing {
             if let Some(source) = sources
                 .iter()
-                .find(|source| rom_weaver_core::paths_refer_to_same_file(source, &part))
+                .find(|source| rom_weaver_core::paths_refer_to_same_file(source, part))
             {
                 return Err(RomWeaverError::Validation(format!(
                     "patch undo output continuation `{}` and source `{}` resolve to the same file; choose a different --output path",
@@ -660,25 +645,21 @@ impl CliApp {
                     source.display()
                 )));
             }
-            if new_outputs
-                .iter()
-                .any(|candidate| rom_weaver_core::paths_refer_to_same_file(candidate, &part))
-            {
-                continue;
-            }
-            if !declared
-                .iter()
-                .any(|candidate| rom_weaver_core::paths_refer_to_same_file(candidate, &part))
-            {
-                return Err(RomWeaverError::Validation(format!(
-                    "cannot safely overwrite `{}` because `{}` is a continuation part not declared by the replaced WBFS header; remove it or choose a different output path",
-                    output.display(),
-                    part.display()
-                )));
-            }
-            superseded.push(part);
         }
-        Ok(superseded)
+        rom_weaver_containers::wbfs_ensure_existing_parts_accounted(
+            output,
+            new_outputs,
+            &existing,
+            &declared,
+        )?;
+        Ok(existing
+            .into_iter()
+            .filter(|part| {
+                !new_outputs
+                    .iter()
+                    .any(|candidate| rom_weaver_core::paths_refer_to_same_file(candidate, part))
+            })
+            .collect())
     }
 
     fn publish_ppf_undo_disc(
@@ -710,18 +691,37 @@ impl CliApp {
         Ok(())
     }
 
+    /// Publishes every part or leaves the old set: a forced run stages all parts
+    /// before it replaces any, and an unforced run removes what it published.
     fn publish_staged_parts(
         staged_parts: &[PathBuf],
         outputs: &[PathBuf],
         force: bool,
     ) -> Result<()> {
-        for (source, destination) in staged_parts
+        // The primary part goes last.
+        let parts = staged_parts
             .iter()
             .zip(outputs)
             .skip(1)
-            .chain(staged_parts.iter().zip(outputs).take(1))
-        {
-            Self::publish_tool_output(source, destination, force)?;
+            .chain(staged_parts.iter().zip(outputs).take(1));
+        if force {
+            let replacements = parts
+                .map(|(source, destination)| {
+                    rom_weaver_core::ensure_output_not_dangling(destination, force)?;
+                    let staged = StagedOutput::new(destination)?;
+                    rom_weaver_core::copy_file_naming_paths(source, staged.path())?;
+                    Ok(staged)
+                })
+                .collect::<Result<Vec<_>>>()?;
+            return replacements.into_iter().try_for_each(StagedOutput::commit);
+        }
+        let mut published = Vec::new();
+        for (source, destination) in parts {
+            if let Err(error) = Self::publish_tool_output(source, destination, force) {
+                Self::remove_published_files(&published);
+                return Err(error);
+            }
+            published.push(destination.clone());
         }
         Ok(())
     }

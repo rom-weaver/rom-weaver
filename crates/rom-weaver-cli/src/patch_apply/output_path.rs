@@ -363,7 +363,7 @@ impl CliApp {
         }
     }
 
-    fn remove_published_files(paths: &[PathBuf]) {
+    pub(crate) fn remove_published_files(paths: &[PathBuf]) {
         for path in paths {
             let _ = fs::remove_file(path);
         }

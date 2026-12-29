@@ -200,9 +200,9 @@ impl CliApp {
             return Ok(());
         }
         for part in rom_weaver_containers::wbfs_existing_continuation_parts(planned_output_path)? {
-            Self::check_tool_output_available(&part, force)?;
             Self::ensure_patch_output_preserves_sources(&part, sources, format)?;
         }
+        rom_weaver_containers::wbfs_check_continuation_parts(planned_output_path, &[], force)?;
         Ok(())
     }
 
