@@ -1085,8 +1085,8 @@ fn full_database_report(
     let database_dir = provider.database_dir().to_path_buf();
     let installed = super::identify_builtin::user_database_packs(&database_dir);
 
-    // An explicit `--from` states the intent to install that archive, so it
-    // replaces an existing database the way `--force` does.
+    // An explicit `--from` is an install request, so it replaces an existing
+    // database, like `--force`.
     let reinstall = force || from.is_some();
     let builtin = super::identify_builtin::builtin_packs().filter(|_| !reinstall);
     // A copy that another release wrote is replaced, not reported as current.

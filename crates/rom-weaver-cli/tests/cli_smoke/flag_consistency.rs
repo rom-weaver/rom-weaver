@@ -1,5 +1,5 @@
-//! Flags that used to be accepted and ignored, that the sibling commands spell differently, or
-//! that only the real run refused.
+//! Flag consistency: no flag is silently ignored, and sibling commands spell flags alike. A dry
+//! run refuses what the real run refuses.
 
 use super::msu1::write_zip;
 use super::shared::*;
@@ -341,6 +341,137 @@ fn a_weave_without_cheats_leaves_the_game_flag_unused() {
     assert_eq!(report["error"]["code"], "cli.invalid_arguments");
     assert_eq!(report["error"]["exit_code"], 2);
     assert!(!files.path("out.bin").exists());
+    files.run(&apply, 0);
+}
+
+#[test]
+fn a_weave_given_as_the_input_is_read_before_judging_its_flags() {
+    let files = Files::new();
+    files.write(
+        "rom-weaver-weave.json",
+        br#"{"version":1,"rom":{"path":"roms.zip"},"patches":[{"path":"change.ips"}],
+        "cheats":[{"id":"snapshot","code":"SXIOPO","codeKind":"game-genie"}]}"#,
+    );
+    let apply = [
+        "patch",
+        "apply",
+        "rom-weaver-weave.json",
+        "--select",
+        "a.bin",
+        "--cheat-system",
+        "nes",
+        "--dry-run",
+    ];
+    files.run(&apply, 0);
+
+    // Without extraction no archive opens, so both runs refuse the pick.
+    files.write("plain.sfc", b"rom");
+    files.write("change.ips", b"PATCH\x00\x00\x00\x00\x01\xaaEOF");
+    files.write(
+        "plain.json",
+        br#"{"version":1,"rom":{"path":"plain.sfc"},"patches":[{"path":"change.ips"}]}"#,
+    );
+    let select = ["patch", "apply", "--weave", "plain.json", "plain.sfc"];
+    let flags = ["--no-extract", "--select", "*.sfc", "-o", "out.sfc"];
+    for extra in [&[][..], &["--dry-run"]] {
+        files.fails(&[&select[..], &flags, extra].concat(), 2, "--select");
+    }
+
+    // With no weave to read, both runs still refuse the flag.
+    let plain = ["patch", "apply", "game.bin", "--cheat-system", "nes"];
+    for extra in [&[][..], &["--dry-run"]] {
+        files.fails(&[&plain[..], extra].concat(), 2, "--cheat-system names");
+    }
+}
+
+#[test]
+fn a_dry_run_refuses_the_flags_a_run_without_a_weave_refuses() {
+    let files = Files::new();
+    files.write("game.nes", b"rom");
+    files.write("change.ips", b"PATCHEOF");
+    let code = ["--code", "SXIOPO"];
+    let patch = ["--patch", "change.ips"];
+    for (flags, message) in [
+        (
+            [&code[..], &["--cheat-system", "nes"]].concat(),
+            "--cheat-system names",
+        ),
+        ([&code[..], &["--game", "x"]].concat(), "--game picks"),
+        (vec!["--without-cheats"], "only applies to a weave"),
+        (vec!["--with", "x"], "only applies to a weave"),
+        (
+            [&patch[..], &["--without", "x"]].concat(),
+            "only applies to a weave",
+        ),
+        (
+            [&patch[..], &["--without-cheats"]].concat(),
+            "only applies to a weave",
+        ),
+    ] {
+        let apply = [&["patch", "apply", "game.nes", "-o", "out.nes"][..], &flags].concat();
+        for extra in [&[][..], &["--dry-run"]] {
+            files.fails(&[&apply[..], extra].concat(), 2, message);
+        }
+    }
+}
+
+#[test]
+fn a_dry_run_refuses_a_patch_selection_that_explicit_patches_replace() {
+    let files = Files::new();
+    files.write("game.nes", b"rom");
+    files.write("change.ips", b"PATCHEOF");
+    files.write(
+        "w.json",
+        br#"{"version":1,"patches":[{"path":"change.ips"}]}"#,
+    );
+    let apply = [
+        "patch",
+        "apply",
+        "game.nes",
+        "--weave",
+        "w.json",
+        "--patch",
+        "change.ips",
+        "-o",
+        "out.nes",
+    ];
+    for flag in ["--with", "--without"] {
+        for extra in [&[][..], &["--dry-run"]] {
+            files.fails(
+                &[&apply[..], &[flag, "x"], extra].concat(),
+                2,
+                "selects patches from the weave",
+            );
+        }
+    }
+    files.run(&[&apply[..], &["--dry-run"]].concat(), 0);
+}
+
+#[test]
+fn a_dry_run_reads_a_weave_given_as_the_input_beside_a_code() {
+    let files = Files::new();
+    let mut rom = b"NES\x1a\x02".to_vec();
+    rom.resize(16 + 32 * 1024, 0);
+    files.write("game.nes", &rom);
+    files.run(&["compress", "game.nes", "-o", "nes.zip"], 0);
+    files.write("change.ips", b"PATCH\x00\x00\x20\x00\x01\xaaEOF");
+    files.write(
+        "rom-weaver-weave.json",
+        br#"{"version":1,"rom":{"path":"nes.zip"},"patches":[{"path":"change.ips"}]}"#,
+    );
+    let apply = [
+        "patch",
+        "apply",
+        "rom-weaver-weave.json",
+        "--code",
+        "SXIOPO",
+        "--select",
+        "*.nes",
+        "--no-compress",
+        "-o",
+        "out.nes",
+    ];
+    files.run(&[&apply[..], &["--dry-run"]].concat(), 0);
     files.run(&apply, 0);
 }
 

@@ -12,6 +12,10 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
+mod replaceable;
+
+use replaceable::{ensure_replaceable, replacement_refusal};
+
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 const PLATFORM: &str = "linux-x64-gnu";
 #[cfg(all(target_os = "macos", target_arch = "x86_64"))]
@@ -62,7 +66,8 @@ struct InstallCommand {
     /// Install in this directory instead of the versioned user data directory.
     #[arg(long, value_name = "DIR")]
     runtime_dir: Option<PathBuf>,
-    /// Install again over a runtime that is already installed, such as a damaged one.
+    /// Install again over a runtime that is already installed, such as a damaged one. A directory
+    /// that holds other files is not replaced.
     #[arg(long)]
     force: bool,
 }
@@ -244,9 +249,7 @@ pub(crate) fn resolve(directory: Option<&Path>) -> Result<EmulatorRuntime> {
         )));
     }
     let root = fs::canonicalize(&directory).io_op(IoOp::Inspect, &directory)?;
-    let manifest_path = checked_file(&root, "manifest.json")?;
-    let manifest: Manifest = serde_json::from_slice(&read_bounded(&manifest_path, 1024 * 1024)?)
-        .map_err(|error| invalid(format!("invalid runtime manifest: {error}")))?;
+    let manifest = read_manifest(&root)?;
     if !matches!(manifest.schema_version, 1 | 2)
         || manifest.platform != PLATFORM
         || manifest.cores.is_empty()
@@ -551,39 +554,14 @@ fn published_digest(checksum: &[u8], archive_name: &str) -> Result<String> {
     Ok(digest.to_owned())
 }
 
-/// What sits at the top of an installed runtime.
-const RUNTIME_ENTRIES: [&str; 5] = ["bin", "cores", "licenses", "manifest.json", "system"];
-
-/// Refuse to replace a directory that holds anything but a runtime, however damaged.
-fn ensure_replaceable(directory: &Path) -> Result<()> {
-    let mut names = Vec::new();
-    for entry in fs::read_dir(directory).io_op(IoOp::Inspect, directory)? {
-        let entry = entry.io_op(IoOp::Inspect, directory)?;
-        names.push(entry.file_name().to_string_lossy().into_owned());
-    }
-    if let Some(other) = names
-        .iter()
-        .find(|name| !RUNTIME_ENTRIES.contains(&name.as_str()))
-    {
-        return Err(invalid(format!(
-            "{} holds `{other}`, which is not part of an emulator runtime; move it away or choose another --runtime-dir",
-            directory.display()
-        )));
-    }
-    let looks_like_runtime = names
-        .iter()
-        .any(|name| name == "manifest.json" || name == "cores");
-    if !names.is_empty() && !looks_like_runtime {
-        return Err(invalid(format!(
-            "{} is not an emulator runtime; choose another --runtime-dir",
-            directory.display()
-        )));
-    }
-    Ok(())
+fn read_manifest(root: &Path) -> Result<Manifest> {
+    let path = checked_file(root, "manifest.json")?;
+    serde_json::from_slice(&read_bounded(&path, 1024 * 1024)?)
+        .map_err(|error| invalid(format!("invalid runtime manifest: {error}")))
 }
 
-/// Put the verified runtime in `staging` in place of the one in `directory`, which comes back if
-/// that fails.
+/// Put the verified runtime from `staging` in place of the one in `directory`. The old one comes
+/// back if that fails.
 fn replace_runtime(staging: &Path, directory: &Path, temporary: &TempPathAllocator) -> Result<()> {
     let replaced = temporary.next_path("emulator-runtime-replaced", None);
     fs::rename(directory, &replaced).io_op(IoOp::Write, directory)?;
@@ -596,6 +574,23 @@ fn replace_runtime(staging: &Path, directory: &Path, temporary: &TempPathAllocat
         tracing::warn!(path = %replaced.display(), %error, "failed to remove the replaced emulator runtime");
     }
     Ok(())
+}
+
+/// The error for a runtime that is installed and does not verify, with the way to replace it.
+fn unusable_runtime_error(error: RomWeaverError, directory: &Path) -> RomWeaverError {
+    // The new error adds the kind prefix, so the reason goes in without its own.
+    let reason = match error {
+        RomWeaverError::Validation(reason) => reason,
+        other => other.to_string(),
+    };
+    // `--force` is only a way on for a directory that it replaces.
+    match replacement_refusal(directory) {
+        Ok(None) => invalid(format!(
+            "{reason}; run `rom-weaver emulator install --force` to install the runtime again"
+        )),
+        Ok(Some(refusal)) => invalid(format!("{reason}; {refusal}")),
+        Err(error) => invalid(format!("{reason}; {error}")),
+    }
 }
 
 fn install(args: &InstallCommand, dry_run: bool) -> Result<Value> {
@@ -613,30 +608,29 @@ fn install(args: &InstallCommand, dry_run: bool) -> Result<Value> {
             "--sha256 requires exactly 64 hexadecimal digits",
         ));
     }
+    // An explicit archive is an install request, so it replaces an installed runtime, like
+    // `--force`.
+    let reinstall = args.force || args.archive.is_some();
+    let installed = directory.try_exists()?;
+    if installed && reinstall {
+        ensure_replaceable(&directory)?;
+    }
+    if installed && !reinstall {
+        let runtime =
+            resolve(Some(&directory)).map_err(|error| unusable_runtime_error(error, &directory))?;
+        let mut report = runtime_report(&runtime, "Emulator runtime is already installed");
+        if dry_run {
+            report["dry_run"] = json!(true);
+            report["writes"] = json!([]);
+        }
+        return Ok(report);
+    }
     if dry_run {
         return Ok(
             json!({"message": format!("Would install the emulator runtime in {}", directory.display()),
             "dry_run": true, "runtime_dir": directory, "writes": [directory],
             "downloads": if args.archive.is_none() { vec![url.clone(), format!("{url}.sha256")] } else { vec![] }}),
         );
-    }
-    // An explicit archive states the intent to install that archive, so it replaces an installed
-    // runtime the way `--force` does.
-    let reinstall = args.force || args.archive.is_some();
-    let installed = directory.try_exists()?;
-    if installed && !reinstall {
-        let runtime = resolve(Some(&directory)).map_err(|error| {
-            invalid(format!(
-                "{error}; run `rom-weaver emulator install --force` to install the runtime again"
-            ))
-        })?;
-        return Ok(runtime_report(
-            &runtime,
-            "Emulator runtime is already installed",
-        ));
-    }
-    if installed {
-        ensure_replaceable(&directory)?;
     }
     let (bytes, digest) = if let Some(path) = &args.archive {
         (

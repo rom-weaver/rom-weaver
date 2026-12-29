@@ -225,8 +225,8 @@ impl CliApp {
         self.probe_extract_container(source, probe_threads)
     }
 
-    /// The failure for a `--parent` that is missing or that the input is not a CHD for. A dry run
-    /// checks it too.
+    /// The failure for a missing `--parent`, or for an input that is not a CHD that `--parent`
+    /// applies to. A dry run checks it too.
     pub(super) fn extract_parent_failure(
         &self,
         source: &Path,

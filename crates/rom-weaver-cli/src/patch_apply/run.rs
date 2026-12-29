@@ -1067,10 +1067,12 @@ impl CliApp {
         };
         if !used_select
             && let Err(error) = Self::refuse_unused_select(
-                "--select",
-                &run.args.select,
+                &SelectFlag {
+                    flag: "--select",
+                    select: &run.args.select,
+                    no_extract: run.args.no_extract,
+                },
                 &run.args.input,
-                run.args.no_extract,
                 input_archives,
             )
         {

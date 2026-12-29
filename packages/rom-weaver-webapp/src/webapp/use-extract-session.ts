@@ -287,6 +287,8 @@ const useExtractSession = (localizer: Localizer) => {
   const reset = useCallback(() => {
     runIdRef.current += 1;
     abortRef.current?.abort();
+    // The stale run no longer clears this, and a kept one reads as stopping during a later run.
+    abortRef.current = null;
     clearOutputs();
     setBusy(false);
     setError("");

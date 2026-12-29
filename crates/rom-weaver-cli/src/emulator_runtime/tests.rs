@@ -430,3 +430,34 @@ fn the_info_command_reports_the_verified_runtime() {
             .starts_with("Verified the emulator runtime")
     );
 }
+
+/// A license the table misses would stop a reinstall over a runtime a release pack installed.
+#[test]
+fn replaceable_license_files_match_the_runtime_pack_sources() {
+    let scripts = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts/emulator-runtime");
+    let sources: Value =
+        serde_json::from_slice(&fs::read(scripts.join("sources.json")).unwrap()).unwrap();
+    let packed = sources["cores"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|core| {
+            let names = core["licenses"].as_array()?;
+            let names = names.iter().map(|name| name.as_str().unwrap()).collect();
+            Some((core["id"].as_str().unwrap(), names))
+        })
+        .collect::<Vec<(&str, Vec<&str>)>>();
+    let listed = replaceable::CORE_LICENSES
+        .iter()
+        .map(|(id, names)| (*id, names.to_vec()))
+        .collect::<Vec<_>>();
+    assert_eq!(listed, packed);
+
+    let build = fs::read_to_string(scripts.join("build.sh")).unwrap();
+    for name in replaceable::FRONTEND_LICENSES {
+        assert!(
+            build.contains(&format!("runtime/licenses/{name}")),
+            "{name}"
+        );
+    }
+}

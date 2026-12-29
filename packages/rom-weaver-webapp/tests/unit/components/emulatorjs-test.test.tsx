@@ -1716,7 +1716,7 @@ describe("fallback fullscreen game validation", () => {
     const previousOverflow = document.body.style.overflow;
     await openFullscreenGame();
 
-    // A picked image leaves the running game alone, but a session entry from another tool can still replace it.
+    // A picked image leaves the running game alone. A session entry from another tool can still replace it.
     act(() =>
       addEntry(entry({ blob: new File(["not a disk"], "malformed.fds"), fileName: "malformed.fds", id: "fds" })),
     );

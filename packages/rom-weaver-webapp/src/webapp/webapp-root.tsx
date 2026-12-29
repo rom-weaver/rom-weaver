@@ -1527,7 +1527,7 @@ function WebappRoot({
   // A chunk usually fails to load because a deploy replaced it.
   // After a takeover, the reload asks first only when the page has unsaved work.
   const reloadAfterLoadFailure = () => (pageUpdate.ready ? actions.onReloadUpdate() : window.location.reload());
-  // Wider than the unload guard, which leaves some tools out so that closing the tab does not ask.
+  // Wider than the unload guard. That guard leaves some tools out, so closing the tab does not ask.
   const holdsWork = () =>
     hasPendingChanges(state) ||
     hasStagedFiles() ||
@@ -1618,7 +1618,7 @@ function WebappRoot({
         lang={workflowHtmlLang(state.settings.language)}
       >
         <div aria-hidden="true" className="status-bar-tint" />
-        {/* The last resort for what the boundaries of the panels and the lazy dialogs do not cover. */}
+        {/* The last resort: it catches what the panel and lazy dialog boundaries miss. */}
         <LoadErrorBoundary area="app" fullPage onReload={reloadAfterLoadFailure}>
           <div className="app">
             <Masthead

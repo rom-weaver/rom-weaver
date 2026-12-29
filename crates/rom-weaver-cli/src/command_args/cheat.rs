@@ -78,7 +78,7 @@ pub struct CheatListArgs {
     pub selection: CheatSelectionArgs,
 }
 
-/// Words the shared cheat flags for `cheat list`: `--cheat` narrows the list, and
+/// Help for the shared cheat flags of `cheat list`: `--cheat` narrows the list.
 /// `--allow-cheat-conflicts` stays accepted for old scripts but does nothing, so it is hidden.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn decorate_cheat_list(command: clap::Command) -> clap::Command {

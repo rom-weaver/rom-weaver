@@ -27,14 +27,14 @@ export const useRequestedProfile = () => {
 };
 
 /**
- * The edits a download just saved. An installed iOS app saves only from a share sheet that can be dismissed, so
- * nothing there counts as saved.
+ * The edits a download just saved. An installed iOS app saves only from a share sheet. The user can dismiss
+ * it, so nothing there counts as saved.
  */
 export const savedByDownload = (edits: string) => (savesWithoutTap() ? edits : "");
 
 /**
  * Holds back an action that throws away edits until the user confirms it. `edits` names the pending edits and
- * `savedEdits` the ones last saved, which can be left behind without asking.
+ * `savedEdits` the last saved ones. Saved edits can be left behind without asking.
  */
 export const useDiscardGuard = (edits: string, savedEdits: string, hasErrors: boolean) => {
   const [pending, setPending] = useState<{ run: () => void } | null>(null);

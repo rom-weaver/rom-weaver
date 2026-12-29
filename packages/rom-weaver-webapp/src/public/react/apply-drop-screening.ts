@@ -34,12 +34,12 @@ const separateSplitWbfs = (files: File[]): { rejection: DropRejection | null; re
   };
 };
 
-/** A bare name whose extension matches no ROM, patch, archive, or weave; JSON is left for the weave probe. */
+/** A bare name whose extension matches no ROM, patch, archive, or weave. JSON is left for the weave probe. */
 const isUnrelatedFileName = (name: string) => hasExtension(name) && !isRecognisedEntryName(name);
 
 /**
- * Hold back the unrelated files of a drop on a form that already has a ROM: they would replace it. A drop that
- * brings a disc sheet keeps every file, since a sheet can name its tracks anything.
+ * Hold back unrelated files in a drop when the form already has a ROM. They would replace it. A drop with a
+ * disc sheet keeps every file, since a sheet can name tracks anything.
  */
 const separateUnrelatedFiles = (files: File[]): { rejection: DropRejection | null; remaining: File[] } => {
   const unrelated = files.filter((file) => isUnrelatedFileName(file.name));

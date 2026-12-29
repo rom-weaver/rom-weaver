@@ -114,10 +114,12 @@ impl CliApp {
                     source.as_path()
                 };
                 Self::refuse_unused_select(
-                    "--select",
-                    &select,
+                    &SelectFlag {
+                        flag: "--select",
+                        select: &select,
+                        no_extract,
+                    },
                     shown,
-                    no_extract,
                     resolved.extracted_archives,
                 )?;
                 Ok(resolved)

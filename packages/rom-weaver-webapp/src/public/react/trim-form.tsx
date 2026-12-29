@@ -610,7 +610,7 @@ function TrimPatchForm(props: TrimPatchFormProps) {
   const handledPageDropIdRef = useRef<number | null>(null);
   const { busyDropNotice, refuseDrop } = useBusyDropNotice(busy);
   const handleUnifiedDrop = (files: File[]) => {
-    // Clearing the ROM or cancelling already stopped the run, so a new ROM need not wait for it to end.
+    // Clearing the ROM or cancelling already stopped the run. So a new ROM need not wait for it.
     if (busy && source && !activeAbortControllerRef.current?.signal.aborted) {
       refuseDrop();
       return;

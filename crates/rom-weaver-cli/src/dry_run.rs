@@ -28,15 +28,18 @@ impl CliApp {
             Commands::Compress(_)
             | Commands::Trim(_)
             | Commands::Save(SaveCommands::Set(_) | SaveCommands::Create(_)) => None,
-            Commands::Patch(PatchCommands::Apply(args)) if Self::plain_patch_plan(args) => None,
+            Commands::Patch(PatchCommands::Apply(args)) if self.plain_patch_plan(args) => None,
             Commands::Patch(PatchCommands::Apply(args)) => {
                 Some(self.plan_patch_apply_dry_run(args))
             }
             Commands::Probe(args) => Some(self.plan_selecting_input(
                 "probe",
                 &args.input,
-                &args.selection.select,
-                args.selection.no_extract,
+                &SelectFlag {
+                    flag: "--select",
+                    select: &args.selection.select,
+                    no_extract: args.selection.no_extract,
+                },
                 true,
             )),
             #[cfg(not(target_arch = "wasm32"))]
@@ -57,8 +60,11 @@ impl CliApp {
                                 self.plan_unused_select(
                                     "checksum",
                                     input,
-                                    &args.select,
-                                    args.no_extract,
+                                    &SelectFlag {
+                                        flag: "--select",
+                                        select: &args.select,
+                                        no_extract: args.no_extract,
+                                    },
                                     false,
                                 )
                             })
@@ -133,19 +139,12 @@ impl CliApp {
         &self,
         command: &str,
         input: &Path,
-        select: &[String],
-        no_extract: bool,
+        selection: &SelectFlag<'_>,
         stop_on_single_payload_codec: bool,
     ) -> AppRunOutcome {
         self.plan_readable_file(command, OperationFamily::Command, input)
             .or_else(|| {
-                self.plan_unused_select(
-                    command,
-                    input,
-                    select,
-                    no_extract,
-                    stop_on_single_payload_codec,
-                )
+                self.plan_unused_select(command, input, selection, stop_on_single_payload_codec)
             })
             .unwrap_or_else(|| self.read_only_dry_run(command))
     }
@@ -155,18 +154,11 @@ impl CliApp {
         &self,
         command: &str,
         input: &Path,
-        select: &[String],
-        no_extract: bool,
+        selection: &SelectFlag<'_>,
         stop_on_single_payload_codec: bool,
     ) -> Option<AppRunOutcome> {
         let error = self
-            .plan_select(
-                "--select",
-                select,
-                &[input],
-                no_extract,
-                stop_on_single_payload_codec,
-            )
+            .plan_select(selection, &[input], stop_on_single_payload_codec)
             .err()?;
         Some(self.plan_failed(command, OperationFamily::Command, &error.to_string()))
     }
@@ -174,7 +166,7 @@ impl CliApp {
     /// A plain apply already resolves its complete output/compression plan
     /// without network or persistent writes. More indirect forms are planned
     /// here before weave loading can download or extract a member.
-    fn plain_patch_plan(args: &PatchApplyCommand) -> bool {
+    fn plain_patch_plan(&self, args: &PatchApplyCommand) -> bool {
         args.bundle.is_none()
             && (!args.patches.is_empty() || !args.codes.is_empty())
             && args.emit_bundle.is_none()
@@ -183,6 +175,54 @@ impl CliApp {
                 path.extension()
                     .is_some_and(|ext| ext.eq_ignore_ascii_case("dcp"))
             })
+            && matches!(self.detect_weave_apply_source(args), Ok(None))
+    }
+
+    /// Check the flags that depend on whether there is a weave. A weave can add patches and cheats
+    /// this plan does not read, so what depends on them stays unchecked.
+    fn plan_weave_dependent_flags(&self, args: &PatchApplyCommand) -> Option<AppRunOutcome> {
+        match self.detect_weave_apply_source(args) {
+            Ok(Some(_)) => super::weave_apply::ensure_weave_patches_not_replaced(args)
+                .and_then(|()| {
+                    // Without extraction no archive opens, so nothing in the weave can use it.
+                    if args.no_extract {
+                        self.plan_patch_apply_select(args)?;
+                    }
+                    Ok(())
+                })
+                .err()
+                .map(|error| self.plan_patch_apply_error(error)),
+            Ok(None) => self.refuse_unwoven_apply_flags(args),
+            Err(error) => Some(self.plan_patch_apply_error(error)),
+        }
+    }
+
+    /// Refuse the flags a run without a weave refuses or leaves unused.
+    pub(super) fn refuse_unwoven_apply_flags(
+        &self,
+        args: &PatchApplyCommand,
+    ) -> Option<AppRunOutcome> {
+        if let Err(error) = super::weave_apply::ensure_no_weave_only_flag(args) {
+            return Some(self.plan_patch_apply_error(error));
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(outcome) = self.refuse_unused_cheat_flag(args, None) {
+            return Some(outcome);
+        }
+        let error = self.plan_patch_apply_select(args).err()?;
+        Some(self.plan_patch_apply_error(error))
+    }
+
+    /// Fail a `patch apply` plan with the exit code the error gives the real run.
+    fn plan_patch_apply_error(&self, error: RomWeaverError) -> AppRunOutcome {
+        let report = OperationReport::failed_with_error(
+            OperationFamily::Patch,
+            None,
+            "validate",
+            error,
+            None,
+        );
+        self.finish("patch-apply", report)
     }
 
     pub(super) fn plan_patch_apply_dry_run(&self, args: &PatchApplyCommand) -> AppRunOutcome {
@@ -196,11 +236,8 @@ impl CliApp {
                 return outcome;
             }
         }
-        // A weave can add patches this plan does not read, so its `--select` stays unchecked.
-        if args.bundle.is_none()
-            && let Err(error) = self.plan_patch_apply_select(args)
-        {
-            return self.plan_failed(command, OperationFamily::Patch, &error.to_string());
+        if let Some(outcome) = self.plan_weave_dependent_flags(args) {
+            return outcome;
         }
         let mut downloads = Vec::new();
         if let Some(weave) = &args.bundle {
@@ -220,14 +257,7 @@ impl CliApp {
         let msu1_pack = match Self::read_apply_msu1_pack(&args.msu1) {
             Ok(pack) => pack,
             Err(error) => {
-                let report = OperationReport::failed_with_error(
-                    OperationFamily::Patch,
-                    None,
-                    "validate",
-                    error,
-                    None,
-                );
-                return self.finish(command, report);
+                return self.plan_patch_apply_error(error);
             }
         };
         let msu1_sources = Self::msu1_source_paths(&args.msu1, msu1_pack.as_ref());
@@ -240,14 +270,7 @@ impl CliApp {
         if let Err(error) = output_check
             .and_then(|()| Self::ensure_emit_weave_destination(args, sources, &msu1_sources))
         {
-            let report = OperationReport::failed_with_error(
-                OperationFamily::Patch,
-                None,
-                "validate",
-                error,
-                None,
-            );
-            return self.finish(command, report);
+            return self.plan_patch_apply_error(error);
         }
         let mut writes = args
             .output
@@ -875,9 +898,12 @@ impl CliApp {
             ("--select", &args.rom, &args.select),
             ("--patch-select", &args.patch, &args.patch_select),
         ] {
-            if let Err(error) =
-                self.plan_select(flag, select, &[source.as_path()], args.no_extract, false)
-            {
+            let selection = SelectFlag {
+                flag,
+                select,
+                no_extract: args.no_extract,
+            };
+            if let Err(error) = self.plan_select(&selection, &[source.as_path()], false) {
                 return self.plan_failed(command, OperationFamily::Patch, &error.to_string());
             }
         }
@@ -984,8 +1010,11 @@ impl CliApp {
                     self.plan_selecting_input(
                         "identify",
                         input,
-                        &args.selection.select,
-                        args.selection.no_extract,
+                        &SelectFlag {
+                            flag: "--select",
+                            select: &args.selection.select,
+                            no_extract: args.selection.no_extract,
+                        },
                         false,
                     )
                 })
@@ -1132,7 +1161,16 @@ impl CliApp {
         if let Err(error) = Self::check_tool_output_available(output, force) {
             return self.plan_failed(command, OperationFamily::Command, &error.to_string());
         }
-        if let Some(outcome) = self.plan_unused_select(command, input, select, no_extract, false) {
+        if let Some(outcome) = self.plan_unused_select(
+            command,
+            input,
+            &SelectFlag {
+                flag: "--select",
+                select,
+                no_extract,
+            },
+            false,
+        ) {
             return outcome;
         }
         if reads_input {
@@ -1201,13 +1239,14 @@ impl CliApp {
                 return outcome;
             }
         }
-        if let Err(error) = self.plan_patch_select(
-            &args.select,
-            &args.input,
-            &args.patches,
-            &args.patch_select,
-            args.no_extract,
-        ) {
+        let selection = SelectFlag {
+            flag: "--select",
+            select: &args.select,
+            no_extract: args.no_extract,
+        };
+        if let Err(error) =
+            self.plan_patch_select(&selection, &args.input, &args.patches, &args.patch_select)
+        {
             return self.plan_failed(command, OperationFamily::Patch, &error.to_string());
         }
         // A dry run only checks that the files can be read. Say so outright, so a

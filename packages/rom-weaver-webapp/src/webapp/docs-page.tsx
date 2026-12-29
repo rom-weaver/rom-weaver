@@ -234,7 +234,7 @@ const useDocsHtml = (slug: string, active: boolean, holdsWork: () => boolean) =>
   return { failed: cached === undefined && failedSlug === slug, html: cached, retry };
 };
 
-/** Stands in for an article whose HTML did not load, under the title of the guide the reader asked for. */
+/** Stands in for an article whose HTML did not load. It shows the requested guide's title. */
 const DocsLoadFailed = ({
   onReload,
   onRetry,
@@ -613,9 +613,9 @@ const highlightDocsTerm = (article: HTMLElement, query: string, sectionId: strin
 };
 
 const useShownRoute = (targetRoute: DocRoute, ready: boolean, failed: boolean): DocRoute => {
-  // The reader stays on the guide they can see: a navigation to a page whose
-  // HTML chunk is still downloading keeps the current article (and its rails,
-  // outline, and metadata) until the new one is ready to paint whole.
+  // A navigation keeps the current article, rails, outline, and metadata while
+  // the new HTML chunk downloads. The reader stays on that guide until the new
+  // one can paint whole.
   const lastReadyRoute = useRef(targetRoute);
   if (ready) lastReadyRoute.current = targetRoute;
   // Without its article a guide has no sections to outline or jump to.

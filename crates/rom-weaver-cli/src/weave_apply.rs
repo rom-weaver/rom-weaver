@@ -90,7 +90,7 @@ pub(super) struct WeaveApplyResolution {
     pub cheats: Vec<WeaveCheatEntry>,
 }
 
-enum WeaveApplySource {
+pub(super) enum WeaveApplySource {
     /// `--weave <path>`; the positional input stays the ROM.
     Explicit(PathBuf),
     /// The positional input IS the weave (`rom-weaver-weave.json[.codec]`).
@@ -166,11 +166,7 @@ impl CliApp {
         context: &OperationContext,
     ) -> Result<Option<WeaveApplyResolution>> {
         let Some(source) = self.detect_weave_apply_source(args)? else {
-            if let Some(flag) = weave_only_flag(args) {
-                return Err(RomWeaverError::usage(format!(
-                    "{flag} only applies to a weave; pass a rom-weaver-weave.json (or an archive containing one) as --input or --weave"
-                )));
-            }
+            ensure_no_weave_only_flag(args)?;
             return Ok(None);
         };
         let source = self.load_weave_apply_source(source, args, context)?;
@@ -236,16 +232,7 @@ impl CliApp {
                 context,
             )?;
         } else {
-            if !args.with_patches.is_empty() || !args.without_patches.is_empty() {
-                let flag = if args.with_patches.is_empty() {
-                    "--without"
-                } else {
-                    "--with"
-                };
-                return Err(RomWeaverError::usage(format!(
-                    "{flag} selects patches from the weave, but explicit --patch flags replace the weave's patch list; drop one of them"
-                )));
-            }
+            ensure_weave_patches_not_replaced(args)?;
             trace!(
                 explicit_patches = args.patches.len(),
                 "explicit --patch flags replace the weave patch list"
@@ -590,7 +577,7 @@ impl CliApp {
         })
     }
 
-    fn detect_weave_apply_source(
+    pub(super) fn detect_weave_apply_source(
         &self,
         args: &PatchApplyCommand,
     ) -> Result<Option<WeaveApplySource>> {
@@ -1157,17 +1144,36 @@ fn weave_entry_prompt_label(entry: &WeavePatchEntry) -> String {
     label
 }
 
-/// The first weave-only flag set on a command that is not driven by a weave.
-fn weave_only_flag(args: &PatchApplyCommand) -> Option<&'static str> {
-    if !args.with_patches.is_empty() {
-        Some("--with")
-    } else if !args.without_patches.is_empty() {
-        Some("--without")
-    } else if args.without_cheats {
-        Some("--without-cheats")
-    } else {
-        None
+/// Refuse a flag that picks from the weave's patches when explicit patches replace them.
+pub(super) fn ensure_weave_patches_not_replaced(args: &PatchApplyCommand) -> Result<()> {
+    if args.patches.is_empty() || (args.with_patches.is_empty() && args.without_patches.is_empty())
+    {
+        return Ok(());
     }
+    let flag = if args.with_patches.is_empty() {
+        "--without"
+    } else {
+        "--with"
+    };
+    Err(RomWeaverError::usage(format!(
+        "{flag} selects patches from the weave, but explicit --patch flags replace the weave's patch list; drop one of them"
+    )))
+}
+
+/// Refuse a weave-only flag on a command that is not driven by a weave.
+pub(super) fn ensure_no_weave_only_flag(args: &PatchApplyCommand) -> Result<()> {
+    let flag = if !args.with_patches.is_empty() {
+        "--with"
+    } else if !args.without_patches.is_empty() {
+        "--without"
+    } else if args.without_cheats {
+        "--without-cheats"
+    } else {
+        return Ok(());
+    };
+    Err(RomWeaverError::usage(format!(
+        "{flag} only applies to a weave; pass a rom-weaver-weave.json (or an archive containing one) as --input or --weave"
+    )))
 }
 
 fn matches_weave_entry(matcher: &mut Option<SelectionMatcher>, entry: &WeavePatchEntry) -> bool {

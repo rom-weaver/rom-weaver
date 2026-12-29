@@ -453,8 +453,8 @@ const leaveOutSupersededRom = (files: File[], linkedRom: LinkedRom | undefined, 
 };
 
 /**
- * Report the files that the form cannot use and return the rest. This runs before routing, so an unrelated
- * file neither stops a drop in progress nor retires the finished output.
+ * Report the files that the form cannot use and return the rest. Running before routing means an unrelated
+ * file stops no active drop. It also retires no finished output.
  */
 const holdBackUnusableFiles = (
   files: File[],

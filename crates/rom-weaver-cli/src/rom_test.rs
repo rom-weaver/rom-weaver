@@ -17,7 +17,7 @@ use serde_json::{Value, json};
 use tracing::{debug, trace};
 
 use crate::{
-    CliApp,
+    CliApp, SelectFlag,
     emulator_runtime::{EmulatorCore, EmulatorRuntime},
 };
 
@@ -78,7 +78,12 @@ pub(crate) fn run(command: &TestCommand, dry_run: bool) -> Result<Value> {
         if let Some(output) = command.screenshot.as_deref() {
             ensure_output_absent(output)?;
         }
-        emulator_app().plan_select("--select", command.select.as_slice(), &[input], false, true)?;
+        let selection = SelectFlag {
+            flag: "--select",
+            select: command.select.as_slice(),
+            no_extract: false,
+        };
+        emulator_app().plan_select(&selection, &[input], true)?;
         return Ok(json!({
             "dry_run": true,
             "input": input,
@@ -115,13 +120,12 @@ pub(crate) fn run(command: &TestCommand, dry_run: bool) -> Result<Value> {
         .flat_map(|core| core.extensions.iter().cloned())
         .collect();
     let resolved = app.resolve_emulator_source(input, &selections, &context, &extensions)?;
-    CliApp::refuse_unused_select(
-        "--select",
-        &selections,
-        input,
-        false,
-        resolved.extracted_archives,
-    )?;
+    let selection = SelectFlag {
+        flag: "--select",
+        select: &selections,
+        no_extract: false,
+    };
+    CliApp::refuse_unused_select(&selection, input, resolved.extracted_archives)?;
     let core = select_core(&runtime, &resolved.source, command.core.as_deref())?;
     if core.id == "fceumm" && input::extension(&resolved.source) == "nes" {
         validate_nes(&resolved.source)?;
@@ -207,10 +211,9 @@ fn emulator_app() -> CliApp {
 fn ensure_readable_file(input: &Path) -> Result<()> {
     let metadata = fs::metadata(input).io_op(IoOp::Open, input)?;
     if metadata.is_dir() {
-        return Err(RomWeaverError::Validation(format!(
-            "input `{}` is a directory; pass a ROM or an archive",
-            input.display()
-        )));
+        return Err(RomWeaverError::Validation(
+            crate::path_access::input_is_directory_message(input),
+        ));
     }
     File::open(input).io_op(IoOp::Open, input).map(|_| ())
 }
@@ -470,6 +473,8 @@ fn validate_png(path: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Write the RetroArch config for one test run. It MUST name each directory that RetroArch would
+/// otherwise put beside its executable on Windows, which is inside the installed runtime.
 fn write_config(path: &Path) -> Result<()> {
     File::create(path)
         .io_op(IoOp::Create, path)?
@@ -484,6 +489,27 @@ core_options_path = "./core-options.cfg"
 system_directory = "./system"
 savefile_directory = "./saves"
 savestate_directory = "./states"
+assets_directory = "./frontend"
+audio_filter_dir = "./frontend"
+cheat_database_path = "./frontend"
+content_database_path = "./frontend"
+core_assets_directory = "./frontend"
+dynamic_wallpapers_directory = "./frontend"
+input_remapping_directory = "./frontend"
+joypad_autoconfig_dir = "./frontend"
+libretro_directory = "./frontend"
+libretro_info_path = "./frontend"
+log_dir = "./frontend"
+osk_overlay_directory = "./frontend"
+overlay_directory = "./frontend"
+playlist_directory = "./frontend"
+recording_config_directory = "./frontend"
+recording_output_directory = "./frontend"
+rgui_config_directory = "./frontend"
+screenshot_directory = "./frontend"
+thumbnails_directory = "./frontend"
+video_filter_dir = "./frontend"
+video_shader_dir = "./frontend"
 video_vsync = "false"
 audio_enable = "false"
 history_list_enable = "false"

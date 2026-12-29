@@ -25,7 +25,7 @@ type LazyPartProps<Props> = {
   source: LazySource<Props>;
 };
 
-/** Renders a lazy part, and on a failure shows its own replacement, so the page and its staged files stay. */
+/** Renders a lazy part. On failure it shows its own replacement, so the page and its staged files stay. */
 class LazyPart<Props> extends Component<LazyPartProps<Props>, { failed: boolean }> {
   override state = { failed: false };
 

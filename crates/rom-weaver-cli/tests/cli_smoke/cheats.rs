@@ -780,7 +780,7 @@ fn cheat_list_shows_only_the_selected_cheats() {
         "{unknown}"
     );
 
-    // Old scripts can still pass the conflict flag, which help no longer lists.
+    // Old scripts can still pass the conflict flag, though help omits it.
     assert_eq!(names(&list(&["--allow-cheat-conflicts"], 0)).len(), 4);
     let help = |args: &[&str]| String::from_utf8(command_stdout(args, 0)).expect("UTF-8 help");
     let list_help = help(&["cheat", "list", "--help"]);

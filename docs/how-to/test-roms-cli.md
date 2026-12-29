@@ -62,7 +62,9 @@ The offline form works before publication when you have a locally built runtime 
 rom-weaver emulator install --force
 ```
 
-The offline form always replaces the installed runtime.
+The offline form replaces the installed runtime without `--force`.
+
+Neither form deletes files of yours. The one file kind they delete beyond the runtime itself is a RetroArch core options file, `bin/config/<core>/<core>.opt`, which `test` in releases up to v0.30.0 wrote on Windows. If the directory holds a file that is not part of the runtime, the command names it and stops. Move that file, or choose another `--runtime-dir`. If `manifest.json` is missing or damaged, delete or move the directory and install again.
 
 Check the installed runtime:
 
@@ -118,7 +120,7 @@ For automation, add `--json`. A successful result reports `status: "smoke-tested
 rom-weaver --json test game.nes --frames 600 --screenshot frame.png
 ```
 
-Use `--dry-run` to show the input, requested runtime directory, and planned screenshot without downloading, writing, or starting the emulator. It fails when the input is missing or the screenshot already exists. It does not check the runtime. Add `--json` to see the whole plan, including the requested runtime directory, core, and frame count.
+`--dry-run` shows the input, requested runtime directory, and planned screenshot. It downloads and writes nothing, and starts no emulator. It fails when the input is missing or the screenshot already exists. It does not check the runtime. Add `--json` to see the whole plan, including the requested runtime directory, core, and frame count.
 
 See the [`test` and `emulator` reference](../reference/cli.md#native-rom-testing) for every option and result field.
 
