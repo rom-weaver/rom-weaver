@@ -85,7 +85,7 @@ fn decorate_output(command: clap::Command) -> clap::Command {
     })
 }
 
-/// Adds the stream note after the command's own help, which says what the path is for.
+/// Adds the stream note after the command's help, which says what the path is for.
 fn append_help(arg: clap::Arg, note: &str) -> clap::Arg {
     let help = arg.get_help().map(ToString::to_string).unwrap_or_default();
     arg.help(format!("{help}. {note}"))

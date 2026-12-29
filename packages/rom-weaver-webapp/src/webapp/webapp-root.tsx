@@ -699,7 +699,7 @@ const subscribeNever = () => () => undefined;
 const NotFoundPage = ({ onSelectTab }: { onSelectTab: (id: string) => void }) => {
   const localizer = useUiLocalizer();
   const appBaseUrl = useAppBaseUrl();
-  // One 404 document serves every address, so hydration reads the general page and the docs version follows it.
+  // One 404 document serves every address. Hydration reads the general page, and the docs version follows it.
   const missingGuide = useSyncExternalStore(
     subscribeNever,
     () => window.location.pathname.startsWith(`${appPathHref("docs", appBaseUrl)}/`),

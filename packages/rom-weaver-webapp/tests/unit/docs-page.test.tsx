@@ -572,7 +572,7 @@ Fixture description.
     const nav = document.querySelector(".guide-nav") as HTMLElement;
     const terminal = screen.getByRole("button", { name: "CLI" });
     const browser = screen.getByRole("button", { name: "Browser" });
-    // Opening a CLI guide moves the switch to it, so the current page is always listed.
+    // Opening a CLI guide moves the switch to it. The current page stays listed.
     await vi.waitFor(() => expect(terminal.getAttribute("aria-pressed")).toBe("true"));
     const hrefs = () =>
       [...nav.querySelectorAll(".guide-nav-list a")].map((link) => link.getAttribute("href") ?? "").sort();
@@ -878,7 +878,7 @@ Fixture description.
 
     const onward = document.querySelector(".docs-onward");
     const steps = Array.from(onward?.querySelectorAll<HTMLAnchorElement>(".docs-step") ?? []);
-    // The guide before it in route order is a CLI tutorial, which the browser sidebar does not list.
+    // The guide before it in route order is a CLI tutorial. The browser sidebar does not list it.
     expect(steps.map((step) => step.getAttribute("href"))).toEqual([
       "/docs/patch-compressed-disc",
       "/docs/apply-bps-patch",

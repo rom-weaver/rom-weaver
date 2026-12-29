@@ -1,3 +1,4 @@
+use super::msu1::write_zip;
 use super::shared::*;
 use std::{
     io::Read,
@@ -187,7 +188,8 @@ fn read_terminal(terminal: &mut File, transcript: &mut String) -> bool {
     }
 }
 
-fn assert_replay(temp: &TempDir) -> Vec<u8> {
+/// Replays the weave to `output`, then compares the `tui` file with the `replayed` file.
+fn assert_replay(temp: &TempDir, output: &str, tui: &str, replayed: &str) -> Vec<u8> {
     let replay = isolated_command(temp)
         .args([
             "patch",
@@ -195,7 +197,7 @@ fn assert_replay(temp: &TempDir) -> Vec<u8> {
             "--input",
             "rom-weaver-weave.json",
             "--output",
-            "replay.nes",
+            output,
             "--no-compress",
             "--json",
         ])
@@ -203,11 +205,96 @@ fn assert_replay(temp: &TempDir) -> Vec<u8> {
         .output()
         .expect("replay CLI");
     assert!(replay.status.success(), "{replay:?}");
-    let original = fs::read(temp.child("out.nes").path()).expect("TUI output");
-    let replay = fs::read(temp.child("replay.nes").path()).expect("replay output");
+    let original = fs::read(temp.child(tui).path()).expect("TUI output");
+    let replay = fs::read(temp.child(replayed).path()).expect("replay output");
     assert_eq!(original.len(), replay.len(), "TUI replay length differs");
     assert!(original == replay, "TUI replay bytes differ");
     original
+}
+
+#[test]
+fn tui_recipe_replays_an_archive_input() {
+    let temp = fixture();
+    let zip = isolated_command(&temp)
+        .args([
+            "compress", "--input", "game.nes", "--format", "zip", "--output", "game.zip",
+        ])
+        .output()
+        .expect("create ZIP");
+    assert!(zip.status.success(), "{zip:?}");
+    let (status, transcript) =
+        run_tui_paths(&temp, "game.zip", "main.ips", Some("out.nes"), true, &[]);
+    assert!(status.success(), "{transcript}");
+    let weave = fs::read_to_string(temp.child("rom-weaver-weave.json").path()).expect("weave");
+    // A ZIP with one ROM offers no choice to record.
+    assert!(!weave.contains("\"member\""), "{weave}");
+    assert_replay(&temp, "replay.nes", "out.nes", "replay.nes");
+}
+
+#[test]
+fn tui_recipe_replays_the_rom_picked_from_an_archive() {
+    let temp = fixture();
+    let rom = fs::read(temp.child("game.nes").path()).expect("ROM");
+    let mut other = rom.clone();
+    *other.last_mut().expect("ROM byte") ^= 0xff;
+    write_zip(
+        &temp.child("games.zip"),
+        &[("first.nes", &rom), ("second.nes", &other)],
+    );
+    let mut command = isolated_command(&temp);
+    command.args([
+        "patch",
+        "apply",
+        "--input",
+        "games.zip",
+        "--patch",
+        "main.ips",
+        "--tui",
+        "--output",
+        "out.nes",
+        "--no-compress",
+    ]);
+    let (status, transcript) = run_on_terminal(
+        command,
+        &[
+            ("  name", b"\n"),
+            ("  version", b"\n"),
+            ("  author", b"\n"),
+            ("optional (starts deselected)?", b"\n"),
+            ("Output file name", b"\n"),
+            ("selection> ", b"2\n"),
+        ],
+    );
+    assert!(status.success(), "{transcript}");
+    let replayed = assert_replay(&temp, "replay.nes", "out.nes", "replay.nes");
+    assert_eq!(replayed.last(), other.last(), "{transcript}");
+}
+
+#[test]
+fn tui_recipe_replays_a_disc_sheet_input() {
+    let temp = fixture();
+    let track = (0..(8 * 2352)).map(|i| (i % 211) as u8).collect::<Vec<_>>();
+    fs::write(temp.child("track01.bin").path(), track).expect("track");
+    fs::write(
+        temp.child("disc.cue").path(),
+        "FILE \"track01.bin\" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n",
+    )
+    .expect("sheet");
+    let (status, transcript) = run_tui_paths(
+        &temp,
+        "disc.cue",
+        "main.ips",
+        Some("out/disc.cue"),
+        true,
+        &[],
+    );
+    assert!(status.success(), "{transcript}");
+    assert_replay(
+        &temp,
+        "replay/disc.cue",
+        "out/track01.bin",
+        "replay/track01.bin",
+    );
 }
 
 #[test]
@@ -221,7 +308,10 @@ fn tui_recipe_replays_output_header_strip() {
             }
             let (status, transcript) = run_tui(&temp, &flags);
             assert!(status.success(), "{transcript}");
-            assert_eq!(assert_replay(&temp).len(), length);
+            assert_eq!(
+                assert_replay(&temp, "replay.nes", "out.nes", "replay.nes").len(),
+                length
+            );
         }
     }
 }
@@ -384,7 +474,7 @@ fn tui_recipe_records_basis_and_checks() {
         recipe.contains(output_check.trim_start_matches("crc32=")),
         "{recipe}"
     );
-    assert_replay(&temp);
+    assert_replay(&temp, "replay.nes", "out.nes", "replay.nes");
 }
 
 #[test]
@@ -427,7 +517,7 @@ fn tui_force_replaces_rom_and_recipe_on_repeat() {
             fs::write(temp.child("out.nes").path(), b"stale ROM").expect("stale ROM");
         }
     }
-    assert_replay(&temp);
+    assert_replay(&temp, "replay.nes", "out.nes", "replay.nes");
 }
 
 #[test]
@@ -908,7 +998,7 @@ fn tui_recipe_replays_aligned_per_patch_header_modes() {
         flags.extend(["--output-header", "strip"]);
         let (status, transcript) = run_tui(&temp, &flags);
         assert!(status.success(), "{transcript}");
-        assert_replay(&temp);
+        assert_replay(&temp, "replay.nes", "out.nes", "replay.nes");
         let recipe: Value = serde_json::from_slice(
             &fs::read(temp.child("rom-weaver-weave.json").path()).expect("recipe"),
         )

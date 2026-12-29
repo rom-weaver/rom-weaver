@@ -13,8 +13,8 @@ use clap::{ArgAction, CommandFactory, FromArgMatches, Parser, Subcommand};
 use rom_weaver_app::{
     Commands, LogLevel, PATCH_APPLY_AFTER_HELP, PATCH_APPLY_AFTER_LONG_HELP,
     PATCH_APPLY_HELP_TEMPLATE, PATCH_APPLY_LONG_ABOUT, PatchApplyCommand, PatchCommands,
-    RomWeaverRunOutputOptions, RunCommandOptions, SaveCommands, WeaveCommands, run_command,
-    run_command_outcome,
+    RecipeRomChecks, RomWeaverRunOutputOptions, RunCommandOptions, SaveCommands, WeaveCommands,
+    run_command, run_command_outcome,
 };
 #[cfg(not(target_arch = "wasm32"))]
 use rom_weaver_core::{
@@ -1708,10 +1708,10 @@ fn run_apply_tui(
     reporter: Arc<dyn ProgressSink>,
     prompter: Arc<dyn SelectionPrompter>,
 ) -> ExitCode {
-    let Commands::Patch(PatchCommands::Apply(apply)) = command else {
+    let Commands::Patch(PatchCommands::Apply(mut apply)) = command else {
         unreachable!("run_apply_tui is only called for apply commands");
     };
-    let weave_command = match crate::interactive::run_weave_tui(&apply) {
+    let mut weave_command = match crate::interactive::run_weave_tui(&apply) {
         Ok(command) => command,
         Err(message) => {
             crate::render::write_stderr(format_args!(
@@ -1721,6 +1721,9 @@ fn run_apply_tui(
             return ExitCode::from(2);
         }
     };
+    // The weave records the ROM inside an archive or disc input, which only the apply resolves.
+    let rom_checks = RecipeRomChecks::default();
+    apply.recipe_rom_checks = Some(Arc::clone(&rom_checks));
     // Keep the native TUI flag so apply can guard its resolved output paths.
     let apply_outcome = run_command_outcome(
         Commands::Patch(PatchCommands::Apply(apply)),
@@ -1730,6 +1733,21 @@ fn run_apply_tui(
     );
     if apply_outcome.exit_code != 0 {
         return ExitCode::from(apply_outcome.exit_code);
+    }
+    match rom_checks.get() {
+        Some(Ok(rom)) => {
+            weave_command.assume_in = rom.checks.clone();
+            weave_command.rom_member = rom.member.clone();
+        }
+        Some(Err(message)) => {
+            crate::render::write_stderr(format_args!(
+                "patch apply succeeded, but TUI recipe creation failed; the patched output was kept: {}\n",
+                crate::render::display_text(message)
+            ));
+            return ExitCode::from(1);
+        }
+        // A successful apply always fills this; a `.dcp` apply fills it with no checks.
+        None => {}
     }
     let create_outcome = run_command_outcome(
         Commands::Bundle(WeaveCommands::Create(Box::new(weave_command))),

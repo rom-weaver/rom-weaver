@@ -99,7 +99,23 @@ Installation is covered in [Install the CLI](../how-to/install-cli.md), and the 
 
 `-h` prints a one-line summary of each option; `--help` prints the full explanation, including the extra detail on flags like `--patch-header`. `patch apply -h` shows its example first. It lists only the common options. `--help` lists every option.
 
-`probe`, `identify`, `verify`, `test`, `extract`, `convert`, `ingest`, `patch apply`, `patch validate`, `patch undo`, `weave parse`, `cheat list`, and the `header` commands accept one positional `FILE` instead of `-i`/`--input`. Patches stay on `--patch`. Supplying both forms is an error. `compress`, `trim`, `rename`, and `playlist` with a `.lpl` output accept multiple positional files and repeated `--input` values; mixed forms retain their command-line order. `checksum` also accepts several of either form, but not a mix of the two. The `save` commands take only a positional `SAVE`. `--` ends option parsing for filenames that start with `-`. The native aliases do not change the JSON/WASM command schema.
+These commands accept one positional `FILE` instead of `-i`/`--input`:
+
+- `probe`
+- `identify`
+- `verify`
+- `test`
+- `extract`
+- `convert`
+- `ingest`
+- `patch apply`
+- `patch validate`
+- `patch undo`
+- `weave parse`
+- `cheat list`
+- the `header` commands
+
+Patches stay on `--patch`. Supplying both forms is an error. `compress`, `trim`, `rename`, and `playlist` with a `.lpl` output accept multiple positional files and repeated `--input` values; mixed forms retain their command-line order. `checksum` also accepts several of either form, but not a mix of the two. The `save` commands take only a positional `SAVE`. `--` ends option parsing for filenames that start with `-`. The native aliases do not change the JSON/WASM command schema.
 
 `trim` searches folder inputs recursively; `--no-recursive` limits it to each folder's top level.
 
@@ -113,7 +129,22 @@ Files named directly on the command line are always inputs, and their existing o
 
 `trim -e`/`--extension` saves each copy beside its original, replacing the extension. `{ext}` stands for the original extension, so `--extension trim.{ext}` turns `game.nds` into `game.trim.nds`.
 
-Output flags remain `-o`/`--output` on commands that accept them. `patch create` takes `--original` with `--modified`, `--patch`, `--code`, or `--cheat`. The other short flags are `-j` threads, `-f` format, `-s` select, `-a` checksum algorithm (`--algo` or `--checksum`), `-d` database, `-e` extension, `-n` dry run, `-v` verbose, `-q` quiet, and `-y` yes. `rom-weaver <command> --help` lists each command's flags.
+Output flags remain `-o`/`--output` on commands that accept them. `patch create` takes `--original` with `--modified`, `--patch`, `--code`, or `--cheat`.
+
+The other short flags are:
+
+- `-j` threads
+- `-f` format
+- `-s` select
+- `-a` checksum algorithm (`--algo` or `--checksum`)
+- `-d` database
+- `-e` extension
+- `-n` dry run
+- `-v` verbose
+- `-q` quiet
+- `-y` yes
+
+`rom-weaver <command> --help` lists each command's flags.
 
 `identify`, `probe`, and `checksum` accept `-` as either the positional file or the `--input` value to read from stdin.
 
@@ -176,7 +207,7 @@ Most commands also accept `-j`/`--threads auto|N`. `auto` uses the available cor
 
 List-valued flags (`--algo`, `--checksum`, `--checksum-rom`, `--filter`, `--codec`, `--expect-in`, `--expect-out`, `--assume-in`, `--patch-input-check`, `--patch-output-check`, and the compression codec flags) accept comma-separated values and can be repeated: `--algo crc32,sha1` and `--algo crc32 --algo sha1` do the same thing. On `patch apply`, `patch validate`, and `weave create`, repeated `--patch-input-check` and `--patch-output-check` flags accumulate for the preceding `--patch` (earlier versions of `patch apply` and `patch validate` replaced the earlier value; scripts that relied on replacement should pass only the final check).
 
-`-n`/`--dry-run` is available on every command, before or after the command name. It reports planned changes without writing destination files, changing installed databases, or downloading inputs. Read-only commands report a read-only plan instead of running the operation, and a dry run rejects a missing, unreadable, or directory input as the real run does. A `test` dry run checks the ROM and the screenshot path, but not the runtime. Dry runs do not ask interactive questions.
+`-n`/`--dry-run` is available on every command, before or after the command name. It reports planned changes without writing destination files, changing installed databases, or downloading inputs. Read-only commands report a plan instead of running the operation. A dry run rejects a missing, unreadable, or directory input, as the real run does. A `test` dry run checks the ROM and the screenshot path, but not the runtime. Dry runs do not ask interactive questions.
 
 A dry run refuses an existing output as the real run does, and `--force` lifts the refusal. This covers `compress`, `convert`, `extract`, `trim`, `patch apply`, `patch create`, `weave create`, and `patch undo`. `patch create --checksum-name` is the exception: the final file name depends on a checksum, so its dry run does not check it. An `extract` dry run also reads the archive listing. It fails when no container matches the input, a `--select` pattern matches no entry, or the filters leave nothing to extract. It checks only the files that the first level of extraction would write, not the contents of nested archives.
 
@@ -274,11 +305,11 @@ Joined archives extract normally, including complete archives with volume-like n
 
 `extract` also reads a `.cue` or `.gdi` disc sheet. It writes the tracks as a CUE plus one merged BIN. CCD and MDS sheets are not read.
 
-`extract --split-bin` writes one Redump-style `<name> (Track N).bin` per track instead of one merged BIN. It applies to a CD-format CHD, a PBP disc, or a CUE disc, and writes a CUE with the tracks. A GDI input gives a GDI plus per-track files. Other input ignores the flag, with a warning. A DVD or GD-ROM CHD fails with it. `convert --split-bin` behaves the same way. `probe --split-bin` lists the per-track BIN files of a CD-format CHD or a PBP. `probe --trim-members` implies `--no-extract` and, for a container input, adds `trim_members` to the JSON details, decided without extracting anything: `extract` is empty when a `trim` of the input would extract nothing, and otherwise names the first member it would extract, where the check stops; `gamecube_wii_discs` counts the GameCube/Wii discs it recognized, which is every disc only when `extract` is empty. It is `null` when the container cannot list its members, and absent for inputs that are not containers.
+`extract --split-bin` writes one Redump-style `<name> (Track N).bin` per track instead of one merged BIN. It applies to a CD-format CHD, a PBP disc, or a CUE disc, and writes a CUE with the tracks. A GDI input gives a GDI plus per-track files. Other input ignores the flag, with a warning. A DVD or GD-ROM CHD fails with it. `convert --split-bin` behaves the same way. `probe --split-bin` lists the per-track BIN files of a CD-format CHD or a PBP. `probe --trim-members` implies `--no-extract`. For a container input, it adds `trim_members` to the JSON details. Nothing is extracted to decide them. `extract` is empty when a `trim` of the input would extract nothing. Otherwise, it names the first member `trim` would extract. The check stops at that member. `gamecube_wii_discs` counts the recognized GameCube/Wii discs. That is every disc only when `extract` is empty. `trim_members` is `null` when the container cannot list its members, and absent for inputs that are not containers.
 
 `extract` rejects an output that refers to its source file, even with `--force`. This includes symbolic links and native hard links.
 
-`--parent CHD` names the parent of a differential CHD, which stores only the hunks that differ from its parent. `probe`, `extract`, `convert`, and `verify` take it to read a differential CHD; `probe` then reports the parent's SHA-1 as `details.chd.parent_sha1`. `compress --format chd --parent CHD` writes a differential CHD against that parent; it needs CHD output and is refused for any other format. The parent's SHA-1 must match the one the child records. A wrong parent, a parent passed for a CHD that has none, or `--parent` with a non-CHD input is an error. Without `--parent`, `probe` still reports a differential CHD's header and parent SHA-1, but `extract` fails and names the missing parent. Differential CHDs written by rom-weaver are read by `chdman extractraw`/`extractcd -ip` and the reverse; a parent that is itself a differential CHD is not supported.
+`--parent CHD` names the parent of a differential CHD, which stores only the hunks that differ from its parent. `probe`, `extract`, `convert`, and `verify` take it to read a differential CHD; `probe` then reports the parent's SHA-1 as `details.chd.parent_sha1`. `compress --format chd --parent CHD` writes a differential CHD against that parent; it needs CHD output and is refused for any other format. The parent's SHA-1 must match the one the child records. A wrong parent, a parent passed for a CHD that has none, or `--parent` with a non-CHD input is an error. Without `--parent`, `probe` still reports a differential CHD's header and parent SHA-1, but `extract` fails and names the missing parent. Differential CHDs written by rom-weaver are read by `chdman extractraw`/`extractcd -ip` and the reverse. A parent that is itself a differential CHD is not supported.
 
 ## Convert
 
@@ -588,7 +619,7 @@ Under `Basic`, `patch apply --help` puts the common `--input`, `--patch`, and `-
 
 Repeat `--patch` to run several patches in order on one accumulated result. The shared input basis defaults to `auto`, which infers the authored input from checksums. `--default-patch-basis base` declares original-ROM patches. `previous` declares a dependent chain. `--patch-basis` overrides the shared basis for the `--patch` before it; a patch without its own `--patch-basis` keeps the shared one.
 
-`--patch-basis auto` means different things on two commands. On `patch apply` and `patch validate`, it ignores the shared basis and infers that patch's input from checksums. On `weave create`, it keeps the shared `--default-patch-basis`, because a weave cannot record a per-patch `auto`.
+`--patch-basis auto` means different things on two commands. On `patch apply` and `patch validate`, it ignores the shared basis. It infers that patch's input from checksums. On `weave create`, it keeps the shared `--default-patch-basis`, because a weave cannot record a per-patch `auto`.
 
 Leave `--patch` out entirely and rom-weaver looks for RetroArch-style patches sitting next to the ROM inside the input archive. A `rom-weaver-weave.json` can supply the ROM, patch order, input rule, checks, and output name.
 
@@ -658,11 +689,11 @@ A named producer must be selected and precede its consumer. Member selection app
 ### Extras
 
 - `--code` bakes a supported device code into the ROM, as if it were a patch. [Device codes](#device-codes) lists its companion flags and limits.
-- `--emit-weave PATH` also writes a `rom-weaver-weave.json` recording the run: the ROM's checksums, the patches in order, database cheats, the output name, the `--output-header` choice, and the result's checksums. Both sets of checksums describe raw ROMs: for an archive input they are those of the ROM inside it, and for a compressed output they are those of the patched ROM before compression. A disc result gets no checksums. For a plain ROM the file is byte-identical to the equivalent `weave create` call. A weave has no place for `--repair-checksum`, `--n64-byte-order`, `--code`, `--ignore-checksum-validation`, `--msu1`, `--no-extract`, `--no-ignore`, or the picks made with `--filter`, `--select`, `--patch-select`, and `--target`. When the run used one of them, the command warns and names it; a replay needs the same option. It carries no per-patch names or authors; for those use `weave create`, `weave create --from`, or `--tui`.
+- `--emit-weave PATH` also writes a `rom-weaver-weave.json` recording the run: the ROM's checksums, the patches in order, database cheats, the output name, the `--output-header` choice, and the result's checksums. Both sets of checksums describe raw ROMs. For an archive input, they are those of the ROM inside it. For a compressed output, they are those of the patched ROM before compression. A disc result gets no checksums. When you pick a ROM inside an archive at the selection prompt, the weave records it as `rom.member`. The exceptions are a nested archive and a name that also matches other entries. For a plain ROM the file is byte-identical to the equivalent `weave create` call. A weave has no place for `--repair-checksum`, `--n64-byte-order`, `--code`, `--allow-cheat-conflicts`, `--ignore-checksum-validation`, `--msu1`, `--no-extract`, `--no-ignore`, or the picks made with `--filter`, `--select`, `--patch-select`, and `--target`. When the run used one of them, the command warns and names it; a replay needs the same option. It carries no per-patch names or authors; for those use `weave create`, `weave create --from`, or `--tui`.
 
   `PATH` must not exist unless `--force` is present, and must not name the ROM, a patch, a source weave, an `--msu1` path or one of its pack files, or the output. These checks run before patching, and in a dry run. A weave that cannot be written after patching keeps the ROM and reports a warning.
 - `--msu1 PACK` also copies an MSU-1 audio pack beside the output, renamed to match it, as [`rename`](#rename) does for a pack. `PACK` is a folder, a `.zip` or `.msu1` archive, or `.msu` and `.pcm` files. Repeat the flag for each file. A pack that `rename` would refuse stops the command before patching. The output must not be an `--msu1` path or one of its pack files, even with `--force`. A copy that fails after the ROM is written keeps the ROM and reports a warning. `--force` also replaces existing pack files. A dry run adds the planned copies to its plan. Without an `-o` file, a `--weave` dry run only notes them, since it does not resolve the output name. `--msu1` cannot be used with `-o -`.
-- `--tui` collects each patch's name, version, author, and optional state. It also collects an output name, applies patches, and writes the weave to `rom-weaver-weave.json` in the current folder. The suggested output name is the `--output` file name, or `<input-stem>-patched.<extension>` without `--output`. It records `--output-header`, `--default-patch-basis`, `--expect-out`, and each patch’s `--patch-header`, `--patch-basis`, `--patch-input-check`, and `--patch-output-check`. It warns about `--ignore-checksum-validation`, `--msu1`, `--select`, `--patch-select`, and `--target`, which the recipe does not hold. It needs a terminal and explicit `--patch` files. Re-opening a weave (`--weave` or a canonical weave input filename) is rejected before patching. `--emit-weave` is rejected too, because the recipe path is fixed. Cheat settings (`--code` and `--cheat`), `--repair-checksum`, a non-`auto` `--n64-byte-order`, and `--patch-basis auto` beside another shared basis are rejected before patching because the recipe cannot record them; these runs require omitting `--tui`. `--force` permits replacing both the patched ROM and recipe. The recipe destination must differ from the input and every patch. It must also differ from the patched output, including inferred filenames and appended compression extensions. If recipe creation fails after patching succeeds, the command fails and reports the kept output.
+- `--tui` collects each patch's name, version, author, and optional state. It also collects an output name, applies patches, and writes the weave to `rom-weaver-weave.json` in the current folder. The suggested output name is the `--output` file name, or `<input-stem>-patched.<extension>` without `--output`. It records a ROM picked at the selection prompt as `--emit-weave` does. It records `--output-header`, `--default-patch-basis`, `--expect-out`, and each patch’s `--patch-header`, `--patch-basis`, `--patch-input-check`, and `--patch-output-check`. It warns about `--ignore-checksum-validation`, `--msu1`, `--select`, `--patch-select`, and `--target`, which the recipe does not hold. It needs a terminal and explicit `--patch` files. Re-opening a weave (`--weave` or a canonical weave input filename) is rejected before patching. `--emit-weave` is rejected too, because the recipe path is fixed. Cheat settings (`--code` and `--cheat`), `--repair-checksum`, a non-`auto` `--n64-byte-order`, and `--patch-basis auto` beside another shared basis are rejected before patching because the recipe cannot record them. These runs require omitting `--tui`. `--force` permits replacing both the patched ROM and recipe. The recipe destination must differ from the input and every patch. It must also differ from the patched output, including inferred filenames and appended compression extensions. If recipe creation fails after patching succeeds, the command fails and reports the kept output.
 
 ### Device codes
 
@@ -774,7 +805,7 @@ Version 2 weaves can record an MSU-1 pack in the optional top-level `msu1` array
 
 ### Weave cheats
 
-The optional top-level `cheats` array records the cheat selection that produced a build, in selection order. `weave create --cheat` and `patch apply --emit-weave` write it. A weave needs at least one `patches` entry or one `cheats` entry.
+The optional top-level `cheats` array records the cheat selection that produced a build, in selection order. `weave create --cheat` and `patch apply --emit-weave` write it. A weave needs at least one `patches` entry or one `cheats` entry. `weave create` warns when its `--cheat` selections write different values to one byte. Applying that weave needs `--allow-cheat-conflicts`. It does not check entries that a `--from` spec supplies.
 
 | Field | Meaning |
 | --- | --- |

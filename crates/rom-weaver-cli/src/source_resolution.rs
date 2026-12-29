@@ -776,21 +776,24 @@ impl CliApp {
         self.select_auto_extract_candidate(current_source, candidates, labels.source_label)
     }
 
+    /// The handler that reads `source` as an archive or disc container.
+    pub(super) fn container_handler(&self, source: &Path) -> Option<Arc<dyn ContainerHandler>> {
+        self.containers
+            .probe(source)
+            .or_else(|| {
+                is_split_7z_volume(source)
+                    .then(|| self.containers.find_by_name("7z"))
+                    .flatten()
+            })
+            .filter(|handler| !handler.is_self_contained_rom(source))
+    }
+
     fn auto_extract_handler(
         &self,
         current_source: &Path,
         options: AutoExtractResolutionOptions<'_>,
     ) -> Option<Arc<dyn ContainerHandler>> {
-        let Some(handler) = self
-            .containers
-            .probe(current_source)
-            .or_else(|| {
-                is_split_7z_volume(current_source)
-                    .then(|| self.containers.find_by_name("7z"))
-                    .flatten()
-            })
-            .filter(|handler| !handler.is_self_contained_rom(current_source))
-        else {
+        let Some(handler) = self.container_handler(current_source) else {
             trace!(
                 current_source = %current_source.display(),
                 "auto-extract stopped: no extractable container handler matched source"

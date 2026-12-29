@@ -66,6 +66,8 @@ struct PatchApplyRun {
     skipped_weave_cheats: Vec<SkippedWeaveCheat>,
     cheat_summary: Option<CheatApplySummary>,
     hash_for_emit: bool,
+    // Set when the input resolved through exactly one archive.
+    input_extract_dir: Option<PathBuf>,
     // Set by `publish_patch_apply_output` when the run succeeds.
     terminal_output: Option<PathBuf>,
     emit_checks: Option<Result<EmitWeaveChecks>>,
@@ -428,6 +430,7 @@ impl CliApp {
             skipped_weave_cheats: Vec::new(),
             cheat_summary: None,
             hash_for_emit: false,
+            input_extract_dir: None,
             terminal_output: None,
             emit_checks: None,
         })
@@ -829,6 +832,10 @@ impl CliApp {
             run.context
                 .seed_checksums(&run.resolved_input, &run.cached_input_checksums);
         }
+        run.input_extract_dir = input_cleanup_paths
+            .first()
+            .filter(|_| extracted_archives == 1)
+            .cloned();
         run.temp_paths = input_cleanup_paths;
         // Hashing the ROM waits until the cheap output and access checks pass.
         (run.weave_rom_check_labels, run.weave_rom_form) = Self::verify_weave_rom_checks(run)
@@ -1673,7 +1680,7 @@ impl CliApp {
         }
 
         if report.status == OperationStatus::Succeeded && run.hash_for_emit {
-            run.emit_checks = Some(Self::emit_weave_checks(run, &raw_ready_output));
+            run.emit_checks = Some(self.emit_weave_checks(run, &raw_ready_output));
         }
 
         if let Err(error_report) = self.preflight_patch_apply_compression(run, chain, &report) {
@@ -1866,9 +1873,9 @@ impl CliApp {
         crate::interactive::protect_recipe_paths(report, &protected_paths)
     }
 
-    /// Hash the files that a replay of the emitted weave checks: the ROM an archive or
-    /// disc input resolved to, and the patched ROM before any compression.
-    fn emit_weave_checks(run: &PatchApplyRun, raw_output: &Path) -> Result<EmitWeaveChecks> {
+    /// Hash the files a replay of the emitted weave checks. One is the ROM an archive
+    /// or disc input resolved to. The other is the patched ROM before any compression.
+    fn emit_weave_checks(&self, run: &PatchApplyRun, raw_output: &Path) -> Result<EmitWeaveChecks> {
         let hash = |path: &Path| -> Result<Vec<String>> {
             trace!(path = %path.display(), "hashing a file for the emitted weave");
             let values = checksum_file_values(path, &["crc32", "md5", "sha1"], &run.context)?;
@@ -1879,14 +1886,48 @@ impl CliApp {
         };
         let mut checks = EmitWeaveChecks::default();
         if !paths_refer_to_same_file(&run.args.input, &run.resolved_input) {
-            checks.rom = hash(&run.resolved_input)?;
+            checks.rom.checks = hash(&run.resolved_input)?;
             let size = fs::metadata(&run.resolved_input)?.len();
-            checks.rom.push(format!("size={size}"));
+            checks.rom.checks.push(format!("size={size}"));
         }
-        if !run.is_disc() {
+        checks.rom.member = self.picked_rom_member(run)?;
+        // Only `--emit-weave` records the output's checksums.
+        if !run.is_disc() && run.args.emit_bundle.is_some() {
             checks.output = hash(raw_output)?;
         }
         Ok(checks)
+    }
+
+    /// The archive member picked at the ROM selection prompt, which a replay cannot show.
+    /// `None` when there was no choice, or when the name alone would not select it again.
+    fn picked_rom_member(&self, run: &PatchApplyRun) -> Result<Option<String>> {
+        let prompted = self.interactive_selection_enabled && run.args.select.is_empty();
+        let Some(extract_dir) = run.input_extract_dir.as_deref().filter(|_| prompted) else {
+            return Ok(None);
+        };
+        let (Some(handler), Ok(relative)) = (
+            self.container_handler(&run.args.input),
+            run.resolved_input.strip_prefix(extract_dir),
+        ) else {
+            return Ok(None);
+        };
+        let entries =
+            Self::list_selection_entries(handler.as_ref(), &run.args.input, false, &run.context)?;
+        let groups = Self::build_logical_payload_groups(
+            &entries,
+            run.input_kind_filter,
+            !run.args.no_ignore,
+        );
+        if groups.len() < 2 {
+            return Ok(None);
+        }
+        let member = normalize_archive_name(&relative.to_string_lossy());
+        let mut matcher = SelectionMatcher::new(std::slice::from_ref(&member));
+        let matches = entries
+            .iter()
+            .filter(|entry| matcher.matches(&entry.path))
+            .count();
+        Ok((matches == 1).then_some(member))
     }
 
     /// Add the run-wide warnings and cheat notes to the report, hand the

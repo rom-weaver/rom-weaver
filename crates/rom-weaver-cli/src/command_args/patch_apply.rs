@@ -91,6 +91,19 @@ pub fn shorten_patch_apply_help(command: clap::Command) -> clap::Command {
     })
 }
 
+/// What a weave records about the ROM inside an archive or disc input.
+#[derive(Clone, Debug, Default)]
+pub struct RecipeRom {
+    /// `--assume-in` tokens; empty for a plain ROM.
+    pub checks: Vec<String>,
+    /// The archive member picked at a selection prompt.
+    pub member: Option<String>,
+}
+
+/// Filled by the apply for the weave that `--tui` writes afterward.
+pub type RecipeRomChecks =
+    std::sync::Arc<std::sync::OnceLock<std::result::Result<RecipeRom, String>>>;
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[cfg_attr(not(target_arch = "wasm32"), derive(Args))]
 #[cfg_attr(feature = "typescript-types", derive(TS))]
@@ -672,14 +685,19 @@ repeat it. It records the ROM, the patches in order, database cheats, the output
 name and header choice, and the checksums of the patched ROM before compression.
 
 A weave has no place for --repair-checksum, --n64-byte-order, --code,
---ignore-checksum-validation, --msu1, --no-extract, --no-ignore, or the
-choices made with --filter, --select, --patch-select, and --target. When one of them was used, a warning names it, and
-the replay needs the same option."
+--allow-cheat-conflicts, --ignore-checksum-validation, --msu1, --no-extract,
+--no-ignore, or the choices made with --filter, --select, --patch-select, and
+--target. When one of them was used, a warning names it, and the replay needs
+the same option."
         )
     )]
     #[serde(skip)]
     #[cfg_attr(feature = "typescript-types", ts(skip))]
     pub emit_bundle: Option<PathBuf>,
+    #[cfg_attr(not(target_arch = "wasm32"), arg(skip))]
+    #[serde(skip)]
+    #[cfg_attr(feature = "typescript-types", ts(skip))]
+    pub recipe_rom_checks: Option<RecipeRomChecks>,
     #[cfg_attr(
         not(target_arch = "wasm32"),
         arg(
@@ -746,8 +764,8 @@ impl PatchApplyCommand {
         }
     }
 
-    /// The flags of this run that change the result but have no place in a weave, so
-    /// a replay needs them again.
+    /// This run's flags that change the result but cannot go in a weave.
+    /// A replay needs them again.
     pub(crate) fn unrecorded_weave_options(&self) -> Vec<&'static str> {
         [
             ("--repair-checksum", self.repair_checksum),
@@ -758,6 +776,10 @@ impl PatchApplyCommand {
                     .any(|mode| *mode != PatchN64ByteOrderMode::Auto),
             ),
             ("--code", !self.codes.is_empty()),
+            (
+                "--allow-cheat-conflicts",
+                self.cheat_selection.allow_cheat_conflicts,
+            ),
             (
                 "--ignore-checksum-validation",
                 self.ignore_checksum_validation,
@@ -858,6 +880,7 @@ impl PatchApplyCommand {
             cheat_positions: Vec::new(),
             cheat_selection: CheatSelectionArgs::default(),
             emit_bundle: None,
+            recipe_rom_checks: None,
             msu1: Vec::new(),
             tui: false,
             threads: ThreadBudget::default(),
