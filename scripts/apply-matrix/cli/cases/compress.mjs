@@ -1,4 +1,4 @@
-// `rom-weaver compress` cases: every writable format, its codecs and levels, WBFS round trips.
+// `rom-weaver compress` cases: every writable format, codecs and levels where they apply, WBFS round trips.
 // Also invalid combinations, threads, JSON documents, stdin/stdout, overwrite policy, odd inputs, and reference-tool checks.
 import fs from "node:fs";
 import path from "node:path";

@@ -211,8 +211,9 @@ pub enum CheckBlockResult {
     Junk,
 }
 
-/// Byte ranges of real disc content, taken from the partition structure and FST. Blocks
-/// overlapping them are never dropped, even when zeroed or matching the junk pattern.
+/// Byte ranges of real disc content, taken from the partition structure and FST.
+/// Blocks overlapping them are never dropped, even when zeroed or matching the
+/// junk pattern.
 pub(crate) struct PartitionUsage {
     ranges: Option<Vec<Range<u64>>>,
 }
@@ -392,8 +393,9 @@ fn partition_data_is_junk(
     lfg: &mut LaggedFibonacci,
     partition_offset: u64,
 ) -> bool {
-    // Junk data is seeded from the partition's own disc header, as read-time regeneration is.
-    // The outer disc header often matches, but nothing guarantees it.
+    // Junk data is seeded from the partition's own disc header, as read-time
+    // regeneration is. The outer disc header often matches, but nothing guarantees
+    // it.
     let partition_header = partition.disc_header();
     let disc_id = *array_ref![partition_header.game_id, 0, 4];
     let disc_num = partition_header.disc_num;
