@@ -1,15 +1,30 @@
 import { EMULATOR_7Z_WORKER_SOURCE } from "../../../wasm/generated/emulator-7z-worker.ts";
 import { PS2_MEMORY_CARD_ID } from "../../../storage/browser/emulator-saves.ts";
 import { VB_RIGHT_DPAD_REMAP } from "../emulator-pad-layouts.ts";
+import {
+  EMULATOR_UI_OPTION_KEYS,
+  SHIPPED_CORES,
+  isAllowedEmulatorOption,
+  systemForCore,
+  type EmulatorAspectRatio,
+  type EmulatorCheatEntry,
+  type EmulatorControlsMap,
+} from "../../../storage/browser/emulator-settings-schema.ts";
 import { N3DS_BUTTON_NAMES, N3DS_INPUT, N3DS_PICTURE_STYLE } from "./emulator-3ds-controls.ts";
 import { TAKE_CORE_STATE_SCRIPT } from "./emulator-core-state.ts";
 import { NGP_FLASH_SCRIPT } from "./emulator-ngp-flash.ts";
 import { HIDE_PLAYER_BUTTONS, PLAYER_CONTROLS_STYLE, createPlayerControlsScript } from "./emulator-player-controls.ts";
-import { PLAYER_DEFAULT_SETTINGS, TAG_PLAYER_SETTINGS } from "./emulator-player-menu-script.ts";
+import { TAG_PLAYER_SETTINGS } from "./emulator-player-menu-script.ts";
 import { SAVE_CHECK_SCRIPT } from "./emulator-save-check.ts";
-import { coreKeepsSaveList, PS2_CORE } from "./emulatorjs.ts";
+import {
+  coreKeepsSaveList,
+  getEmulatorAspectRatioIndex,
+  mapLocaleToEmulatorJsLanguage,
+  PS2_CORE,
+} from "./emulatorjs.ts";
 
 const toScriptString = (value: string) => JSON.stringify(value).replace(/</g, "\\u003c");
+const toScriptJson = (value: unknown) => JSON.stringify(value).replace(/</g, "\\u003c");
 
 type EmulatorDocumentOptions = {
   /** BIOS the core needs; EmulatorJS saves it under the last path segment, so that must be the file name the core expects. */
@@ -23,6 +38,32 @@ type EmulatorDocumentOptions = {
   systemZipUrl?: string;
   /** The dolphin core runs a Wii disc: Wii Remote controls, and no GameCube card. */
   wii?: boolean;
+  /** User options for EmulatorJS's default options; ignored by the headless boot check. */
+  defaultOptions?: Readonly<Record<string, string>>;
+  /** Resolved keyboard and gamepad bindings for EmulatorJS's `EJS_defaultControls`. */
+  defaultControls?: EmulatorControlsMap;
+  /** Control scheme rows EmulatorJS should render; left unset for cores with renamed controls. */
+  controlScheme?: string;
+  /** Starting volume, from 0 to 1. */
+  volume?: number;
+  /** Start with the core muted. */
+  muted?: boolean;
+  /** Accent swatch for EmulatorJS's `--ejs-primary-color`. */
+  color?: string;
+  /** Text color on accent surfaces. */
+  colorInk?: string;
+  /** Pre-start background color. */
+  backgroundColor?: string;
+  /** Text color on the pre-start background. */
+  backgroundInk?: string;
+  /** EmulatorJS language code. */
+  language?: string;
+  /** Aspect ratio for RetroArch's `EJS_retroarchOpts`. */
+  aspectRatio?: EmulatorAspectRatio;
+  /** Per-game cheats restored before EmulatorJS draws its first frame. */
+  cheats?: readonly EmulatorCheatEntry[];
+  /** Controls restored by a scoped reset before the parent provides a scope-specific set. */
+  inheritedControls?: EmulatorControlsMap;
   /**
    * Build a silent player for an unattended boot check. It starts at once,
    * never takes focus, and leaves out the save and audio bridges, so it
@@ -144,6 +185,89 @@ const createEmulatorGameIdentity = ({ checksum, core, fileName }: EmulatorGameId
   };
 };
 
+type EmulatorJsControlBinding = { value: number; value2: string; autofire?: boolean };
+type EmulatorJsControls = Record<string, Record<string, EmulatorJsControlBinding>>;
+
+/** Convert rom-weaver's normalized controls to EmulatorJS's `defaultControllers` shape. */
+const toEmulatorJsControls = (controls: EmulatorControlsMap | undefined): EmulatorJsControls | undefined => {
+  if (!controls) return undefined;
+  const converted: EmulatorJsControls = {};
+  for (const [player, buttons] of Object.entries(controls)) {
+    if (!buttons) continue;
+    const convertedPlayer: Record<string, EmulatorJsControlBinding> = {};
+    for (const [button, binding] of Object.entries(buttons)) {
+      if (!binding) continue;
+      convertedPlayer[button] = {
+        value: binding.keyCode,
+        value2: binding.gamepad ?? "",
+        ...(binding.autofire === true ? { autofire: true } : {}),
+      };
+    }
+    if (Object.keys(convertedPlayer).length) converted[player] = convertedPlayer;
+  }
+  return converted;
+};
+
+const resolveDefaultOptions = (
+  core: string,
+  threads: boolean,
+  userOptions?: Readonly<Record<string, string>>,
+): Record<string, string> => {
+  const defaults: Record<string, string> = {
+    "save-state-location": "browser",
+    ...CORE_DEFAULT_OPTIONS[core],
+  };
+  if (userOptions) {
+    const system = systemForCore(core);
+    for (const [name, value] of Object.entries(userOptions)) {
+      if (name === "__proto__" || typeof value !== "string") continue;
+      if (isAllowedEmulatorOption(name, value, system)) defaults[name] = value;
+    }
+  }
+  defaults.webgl2Enabled = "enabled";
+  defaults.ejs_threads = threads ? "enabled" : "disabled";
+  return defaults;
+};
+
+const resolveHeadlessDefaultOptions = (core: string, threads: boolean): Record<string, string> => ({
+  ...CORE_DEFAULT_OPTIONS[core],
+  ejs_threads: threads ? "enabled" : "disabled",
+  webgl2Enabled: "enabled",
+});
+
+const cssValue = (value: string) => value.replace(/[<>]/g, (character) => (character === "<" ? "\\3c " : "\\3e "));
+
+const createPlayerThemeStyle = (options: EmulatorDocumentOptions): string => {
+  if (options.headless) return "";
+  const rules: string[] = [];
+  if (options.colorInk) rules.push(`#game .ejs_start_button{color:${cssValue(options.colorInk)}!important}`);
+  if (options.backgroundInk) {
+    rules.push(`#game,#game .ejs_loading_text{color:${cssValue(options.backgroundInk)}}`);
+  }
+  return rules.join("");
+};
+
+const createInteractiveSettingsGlobals = (core: string, options: EmulatorDocumentOptions): string => {
+  const lines: string[] = [];
+  const controls = toEmulatorJsControls(options.defaultControls);
+  if (controls) lines.push(`      EJS_defaultControls = ${toScriptJson(controls)};`);
+  if (options.controlScheme) lines.push(`      EJS_controlScheme = ${toScriptString(options.controlScheme)};`);
+  if (typeof options.volume === "number" && Number.isFinite(options.volume)) {
+    lines.push(`      EJS_volume = ${options.volume};`);
+  }
+  if (options.color) lines.push(`      EJS_color = ${toScriptString(options.color)};`);
+  if (options.backgroundColor) lines.push(`      EJS_backgroundColor = ${toScriptString(options.backgroundColor)};`);
+  const language = options.language ? mapLocaleToEmulatorJsLanguage(options.language) : undefined;
+  if (language) lines.push(`      EJS_language = ${toScriptString(language)};`);
+  const aspectIndex = options.aspectRatio ? getEmulatorAspectRatioIndex(options.aspectRatio) : undefined;
+  if (aspectIndex !== undefined && core !== PS2_CORE) {
+    lines.push(`      EJS_retroarchOpts = { aspect_ratio_index: ${aspectIndex} };`);
+  }
+  const inherited = toEmulatorJsControls(options.inheritedControls);
+  if (inherited) lines.push(`      window.__romWeaverInheritedControls = ${toScriptJson(inherited)};`);
+  return lines.length ? `${lines.join("\n")}\n` : "";
+};
+
 const DOLPHIN_SYSTEM_DIR = "/home/web_user/retroarch/system/";
 
 /**
@@ -153,32 +277,6 @@ const DOLPHIN_SYSTEM_DIR = "/home/web_user/retroarch/system/";
  * start once that thread yields, so the page hangs.
  */
 const SINGLE_THREADED_CORES: ReadonlySet<string> = new Set(["segaSaturn"]);
-
-/** The cores that `vendor/emulatorjs.lock.json` pins. */
-const SHIPPED_CORES: readonly string[] = [
-  "azahar",
-  "beetle_vb",
-  "dolphin",
-  "fceumm",
-  "gambatte",
-  "genesis_plus_gx",
-  "handy",
-  "mednafen_ngp",
-  "mednafen_pce",
-  "mednafen_wswan",
-  "melonds",
-  "mgba",
-  "mupen64plus_next",
-  "pcsx_rearmed",
-  "picodrive",
-  "ppsspp",
-  "prosystem",
-  "smsplus",
-  "snes9x",
-  "stella2014",
-  "tabstationtoo",
-  "yabause",
-];
 
 /**
  * Core options applied by default for one core only. The yabause core emulates
@@ -190,67 +288,6 @@ const CORE_DEFAULT_OPTIONS: Readonly<Record<string, Readonly<Record<string, stri
   psx: { pcsx_rearmed_cd_turbo: "enabled" },
   segaSaturn: { yabause_addon_cartridge: "4M_ram" },
 };
-
-/**
- * Drop a previously saved "Disabled" choice for either hidden setting. Also
- * drop a saved unshipped core, which the Core row would show as "undefined".
- * EmulatorJS stores per game settings under `ejs-<id>-settings` and a stored
- * value beats `EJS_defaultOptions`, so hiding a row does not undo a choice
- * already made in it. Safe to delete once no such saved setting can be in the
- * wild.
- */
-const CLEAR_HIDDEN_SETTINGS = `
-      (() => {
-        const hidden = ['ejs_threads', 'webgl2Enabled'];
-        const shipped = ${JSON.stringify(SHIPPED_CORES)};
-        // One try per key: a single unparseable or hand-edited entry must not
-        // stop the other games from being cleaned up.
-        for (let index = 0; index < localStorage.length; index += 1) {
-          const key = localStorage.key(index);
-          if (!key || !/^ejs-.+-settings$/.test(key)) continue;
-          try {
-            const stored = JSON.parse(localStorage.getItem(key));
-            if (!stored || !(stored.settings instanceof Object)) continue;
-            const stale = hidden.filter((name) => name in stored.settings);
-            const core = stored.settings.retroarch_core;
-            if (core && !shipped.includes(core)) stale.push('retroarch_core');
-            if (!stale.length) continue;
-            for (const name of stale) delete stored.settings[name];
-            localStorage.setItem(key, JSON.stringify(stored));
-          } catch (error) {
-            console.warn('Could not clear the hidden EmulatorJS settings for ' + key, error);
-          }
-        }
-      })();`;
-
-/**
- * A disc image's game name gained its extension after settings were already
- * saved under the bare checksum, and EmulatorJS keys settings on the name
- * (`ejs-<gameID>-<core>-<gameName>-settings`) with no separate option. Copy
- * the old entry to the new key once so remaps, settings, and cheats survive.
- * Safe to delete once no such saved setting can be in the wild.
- */
-const createMigrateBareSettings = (gameId: number, saveId: string, gameName: string, core: string) => `
-      (() => {
-        const bare = ${toScriptString(saveId)};
-        const named = ${toScriptString(gameName)};
-        if (named === bare) return;
-        const prefix = 'ejs-' + ${gameId} + '-';
-        const names = ${(core === "psx" || core === "segaSaturn") && gameName === `${saveId}.zip` ? "[bare + '.bin', bare]" : "[bare]"};
-        try {
-          for (const name of names) {
-            const oldTail = '-' + name + '-settings';
-            for (let index = 0; index < localStorage.length; index += 1) {
-              const key = localStorage.key(index);
-              if (!key || !key.startsWith(prefix) || !key.endsWith(oldTail)) continue;
-              const next = key.slice(0, key.length - oldTail.length) + '-' + named + '-settings';
-              if (localStorage.getItem(next) === null) localStorage.setItem(next, localStorage.getItem(key));
-            }
-          }
-        } catch (error) {
-          console.warn('Could not migrate the EmulatorJS settings for ' + bare, error);
-        }
-      })();`;
 
 /**
  * EmulatorJS requests a screen wake lock without handling a refusal, which
@@ -277,7 +314,7 @@ const TOLERATE_WAKE_LOCK_DENIAL = `{const w=navigator.wakeLock,r=w?.request?.bin
  * settings. Yabause reads its add-on cartridge from that file as it loads a
  * game, so a first launch MUST get the defaults before the core starts.
  */
-const PREPARE_EMULATORJS = `
+const createPrepareEmulatorJs = (colorInk: string) => `
       (() => {
         const nativeFetch = window.fetch;
         window.fetch = function (input) {
@@ -285,6 +322,15 @@ const PREPARE_EMULATORJS = `
           return /^https:\\/\\/cdn\\.emulatorjs\\.org\\/.*version\\.json/.test(url)
             ? Promise.resolve({ ok: false })
             : nativeFetch.apply(window, arguments);
+        };
+        const skippedCoreSettings = new Set(${toScriptJson([...EMULATOR_UI_OPTION_KEYS])});
+        const isCoreSetting = (line) => {
+          const separator = line.indexOf(' = ');
+          if (separator < 0) return false;
+          const name = line.slice(0, separator);
+          const value = line.slice(separator + 3).trim();
+          if (skippedCoreSettings.has(name) || name.startsWith('controller-port-device-p')) return false;
+          return value !== '' && value !== '""';
         };
         let emulator;
         Object.defineProperty(window, 'EJS_emulator', {
@@ -304,10 +350,16 @@ const PREPARE_EMULATORJS = `
               value.getCoreSettings = function () {
                 const settings = readCoreSettings.apply(this, arguments);
                 const defaults = this.config && this.config.defaultOptions;
-                if (settings || !defaults) return settings;
-                return Object.keys(defaults)
-                  .map((key) => key + ' = ' + (isNaN(defaults[key]) ? '"' + defaults[key] + '"' : defaults[key]) + '\\n')
-                  .join('');
+                const text = settings || (defaults
+                  ? Object.keys(defaults)
+                    .map((key) => key + ' = ' + (isNaN(defaults[key]) ? '"' + defaults[key] + '"' : defaults[key]) + '\\n')
+                    .join('')
+                  : '');
+                const kept = [];
+                for (const line of text.split('\\n')) {
+                  if (isCoreSetting(line)) kept.push(line);
+                }
+                return kept.length ? kept.join('\\n') + '\\n' : '';
               };
             }
             // EmulatorJS asks for a tap until it sees a running OpenAL source, so its prompt can stay over a game that
@@ -316,6 +368,7 @@ const PREPARE_EMULATORJS = `
           },
         });
         function askForAudioTap() {
+          const tapColor = ${toScriptString(colorInk)};
           const audio = () => {
             const al = this.Module && this.Module.AL;
             return al && al.currentCtx && al.currentCtx.audioCtx;
@@ -329,7 +382,7 @@ const PREPARE_EMULATORJS = `
           button.type = 'button';
           button.textContent = (this.frontend || this).localization('Click to resume Emulator');
           button.style.cssText = 'position:absolute;inset:0;margin:auto;width:70%;height:64px;z-index:10000;' +
-            'border:0;border-radius:8px;background:#1aafff;color:#000;font:600 18px sans-serif';
+            'border:0;border-radius:8px;background:rgba(var(--ejs-primary-color), 1);color:' + tapColor + ';font:600 18px sans-serif';
           button.addEventListener('click', () => {
             const context = audio();
             if (context) context.resume().catch((error) => console.warn('Could not resume the emulator audio', error));
@@ -719,7 +772,13 @@ const CORE_POLL_MS = 100;
 const SAVE_PATH_WAIT_MS = 10_000;
 const CORE_START_WAIT_MS = 60_000;
 
-type BridgeScriptOptions = { core: string; gameLabel: string; saveId: string };
+type BridgeScriptOptions = {
+  cheats?: readonly EmulatorCheatEntry[];
+  core: string;
+  gameLabel: string;
+  muted?: boolean;
+  saveId: string;
+};
 
 /** EmulatorJS cores that need their save in the save folder before `retro_load_game`, by core id. */
 const PRE_BOOT_SAVES: Readonly<Record<string, { folder: string; extension: string }>> = {
@@ -794,7 +853,10 @@ const createPreBootSaveScript = (gameName: string, isNgp: boolean) => `
           });
         }`;
 
-const createEmulatorBridgeScript = (gameName: string, { core, gameLabel, saveId }: BridgeScriptOptions) => {
+const createEmulatorBridgeScript = (
+  gameName: string,
+  { cheats, core, gameLabel, muted, saveId }: BridgeScriptOptions,
+) => {
   const isNgp = core === "ngp";
   const preBootScript = PRE_BOOT_SAVE_SYSTEMS.has(core) ? createPreBootSaveScript(gameName, isNgp) : "";
   return `
@@ -1141,17 +1203,79 @@ ${TAKE_CORE_STATE_SCRIPT}
             }
           }
         });
+        const savedCheats = ${toScriptJson(cheats ?? [])};
+        const startMuted = ${muted === true ? "true" : "false"};
+        window.__romWeaverMuted = startMuted;
+        const NativeAudioContext = window.AudioContext || window.webkitAudioContext;
+        if (NativeAudioContext && typeof NativeAudioContext.prototype.createGain === "function" &&
+            !NativeAudioContext.prototype.__romWeaverMuteHooked) {
+          const createGain = NativeAudioContext.prototype.createGain;
+          NativeAudioContext.prototype.createGain = function () {
+            const gain = createGain.apply(this, arguments);
+            if (window.__romWeaverMuted && gain && gain.gain) gain.gain.value = 0;
+            return gain;
+          };
+          NativeAudioContext.prototype.__romWeaverMuteHooked = true;
+        }
+        let hookedEmulator = window.EJS_emulator;
+        const previousEmulator = Object.getOwnPropertyDescriptor(window, "EJS_emulator");
+        Object.defineProperty(window, "EJS_emulator", {
+          configurable: true,
+          get: () => hookedEmulator,
+          set: (value) => {
+            hookedEmulator = value;
+            if (previousEmulator && previousEmulator.set) previousEmulator.set(value);
+            if (!value || typeof value.loadSettings !== "function" || value.__romWeaverSettingsHooked) return;
+            value.__romWeaverSettingsHooked = true;
+            const loadSettings = value.loadSettings;
+            value.loadSettings = function () {
+              loadSettings.apply(this, arguments);
+              this.settingsLoaded = true;
+              if (!Array.isArray(this.cheats)) this.cheats = [];
+              const cheatKey = (cheat) => JSON.stringify([cheat.desc, cheat.code]);
+              const existingIndices = new Map();
+              // Match each saved occurrence once, in the order the cheats appear in the player.
+              for (let index = this.cheats.length - 1; index >= 0; index--) {
+                const cheat = this.cheats[index];
+                if (cheat.is_permanent) continue;
+                const key = cheatKey(cheat);
+                const indices = existingIndices.get(key) ?? [];
+                indices.push(index);
+                existingIndices.set(key, indices);
+              }
+              const checkedIndices = [];
+              for (const saved of savedCheats) {
+                const index = existingIndices.get(cheatKey(saved))?.pop() ?? this.cheats.length;
+                const checked = saved.checked === true;
+                const existing = this.cheats[index];
+                if (existing) existing.checked = checked;
+                else this.cheats.push({ desc: saved.desc, code: saved.code, checked });
+                if (checked) checkedIndices.push(index);
+              }
+              if (typeof this.cheatChanged === "function") {
+                for (const index of checkedIndices) this.cheatChanged(true, this.cheats[index].code, index);
+              }
+              if (startMuted) {
+                this.muted = true;
+                window.__romWeaverMuted = true;
+                if (typeof this.setVolume === "function") this.setVolume(0);
+              } else {
+                window.__romWeaverMuted = false;
+              }
+            };
+          },
+        });
       })();`;
 };
 
 /** The EmulatorJS globals that differ between the Test player and a boot check. */
 const playerConfigScript = (gameName: string) => `
-      EJS_disableLocalStorage = false;
+      EJS_disableLocalStorage = true;
       // WebKit MUST receive the context created by the parent user action.
       // EmulatorJS creates its own context after the activation has expired.
       const romWeaverAudioBridge = window.parent !== window ? window.parent.__romWeaverEmulatorAudio : null;
       const romWeaverHasPreparedAudio = !!romWeaverAudioBridge && romWeaverAudioBridge.hasPrepared(${toScriptString(gameName)});
-      EJS_startOnLoaded = !(navigator.maxTouchPoints > 0) || romWeaverHasPreparedAudio;${HIDE_PLAYER_BUTTONS}${PLAYER_DEFAULT_SETTINGS}`;
+      EJS_startOnLoaded = !(navigator.maxTouchPoints > 0) || romWeaverHasPreparedAudio;${HIDE_PLAYER_BUTTONS}`;
 
 const HEADLESS_CONFIG = `
       // A boot check MUST NOT touch the saved EmulatorJS settings, take focus
@@ -1363,6 +1487,14 @@ const createShippedCoresScript = (dataUrl: string) => `
           EmulatorJS.prototype.preGetSetting = function (name) {
             return name === 'webgl2Enabled' ? 'enabled' : preGetSetting.call(this, name);
           };
+          const initControlVars = EmulatorJS.prototype.initControlVars;
+          if (typeof initControlVars === 'function') {
+            EmulatorJS.prototype.initControlVars = function () {
+              const result = initControlVars.apply(this, arguments);
+              this.__romWeaverBuiltinControls = JSON.parse(JSON.stringify(this.defaultControllers));
+              return result;
+            };
+          }
           export default EmulatorJS;\`;
         window.EJS_paths = { 'emulator.min.js': URL.createObjectURL(new Blob([wrapper], { type: 'text/javascript' })) };
       })();`;
@@ -1396,7 +1528,7 @@ const n3dsPlayerScripts = ({ headless }: EmulatorDocumentOptions) =>
 
 const playerBridgeScripts = (dataUrl: string, gameName: string, core: string, options: EmulatorDocumentOptions) => `
     <script>${options.headless ? HEADLESS_AUDIO_CONTEXT_SCRIPT : createEmulatorAudioContextBridgeScript(gameName)}</script>
-    <script>${PREPARE_EMULATORJS}</script>
+    <script>${createPrepareEmulatorJs(options.headless ? "#000" : (options.colorInk ?? "#000"))}</script>
     <script>${createShippedCoresScript(dataUrl)}</script>${core === "3ds" ? coreErrorsScript(gameName, options) : ""}
     <script>${createFast7zScript()}</script>
     <script>${core === PS2_CORE ? createPs2DiscScript(!options.headless) : gameFileScript(gameName, core)}</script>${
@@ -1417,9 +1549,13 @@ const playerBridgeScripts = (dataUrl: string, gameName: string, core: string, op
       options.headless
         ? ""
         : `
-    <script>${createMigrateBareSettings(options.gameId ?? hashString(gameName), options.saveId || gameName, gameName, core)}</script>
-    <script>${CLEAR_HIDDEN_SETTINGS}</script>
-    <script>${createEmulatorBridgeScript(gameName, { core, gameLabel: options.gameLabel || gameName, saveId: options.saveId || gameName })}</script>
+    <script>${createEmulatorBridgeScript(gameName, {
+      cheats: options.cheats,
+      core,
+      gameLabel: options.gameLabel || gameName,
+      muted: options.muted,
+      saveId: options.saveId || gameName,
+    })}</script>
     <script>${TAG_PLAYER_SETTINGS}</script>
     <script>${playerControlsScript(gameName, core, options)}</script>`
     }`;
@@ -1524,9 +1660,13 @@ const createEmulatorDocument = (
   // next to that file and a disc core reads its type from the extension, so the fragment carries
   // the game name. Fetching a blob URL ignores the fragment.
   const emulatorGameUrl = gameUrl.startsWith("blob:") ? `${gameUrl.split("#")[0]}#/${gameName}` : gameUrl;
-  const coreDefaults = Object.entries(CORE_DEFAULT_OPTIONS[core] ?? {})
-    .map(([key, value]) => `, ${key}: ${toScriptString(value)}`)
-    .join("");
+  const interactive = !options.headless;
+  const defaultOptions = interactive
+    ? resolveDefaultOptions(core, threads, options.defaultOptions)
+    : resolveHeadlessDefaultOptions(core, threads);
+  const language = interactive && options.language ? mapLocaleToEmulatorJsLanguage(options.language) : undefined;
+  const settingsGlobals = interactive ? createInteractiveSettingsGlobals(core, options) : "";
+  const themeStyle = createPlayerThemeStyle(options);
   // The EmulatorJS nightly loader writes `data.files[0].bytes` of each external file, which its
   // downloader only builds for URLs. A Blob value takes another path and leaves nothing to write.
   const externalFiles =
@@ -1543,10 +1683,10 @@ const createEmulatorDocument = (
   // EmulatorJS hides its menu bar below the player. `overflow: clip` keeps that overflow from scrolling the
   // player up, which pushed the top touch buttons off screen.
   return `<!doctype html>
-<html lang="en">
+<html lang="${language ?? "en"}">
   <head>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <style>html,body,#game{width:100%;height:100%;margin:0;background:#000;overflow:hidden}#game{display:block;overflow:clip}${core === "3ds" && !options.headless ? N3DS_PICTURE_STYLE : ""}${options.headless ? "" : PLAYER_CONTROLS_STYLE}</style>
+    <style>html,body,#game{width:100%;height:100%;margin:0;background:#000;overflow:hidden}#game{display:block;overflow:clip}${themeStyle}${core === "3ds" && !options.headless ? N3DS_PICTURE_STYLE : ""}${options.headless ? "" : PLAYER_CONTROLS_STYLE}</style>
   </head>
   <body>
     <div id="game"></div>
@@ -1558,7 +1698,7 @@ const createEmulatorDocument = (
       }
       EJS_DEBUG_XX = false;
       EJS_threads = ${threads};
-      EJS_defaultOptions = { webgl2Enabled: 'enabled', ejs_threads: '${threads ? "enabled" : "disabled"}'${coreDefaults} };
+      EJS_defaultOptions = ${toScriptJson(defaultOptions)};
       // Only one WebGL 2 build of each core is vendored, so both in-emulator
       // toggles that rename the core have to go: flipping either asks for a
       // <core>-wasm.data, <core>-thread-wasm.data, or <core>-legacy-wasm.data
@@ -1578,10 +1718,11 @@ const createEmulatorDocument = (
       EJS_gameName = ${toScriptString(gameName)};
       EJS_gameUrl = ${toScriptString(emulatorGameUrl)};
       EJS_pathtodata = ${toScriptString(dataUrl)};
-${options.biosUrl ? `      EJS_biosUrl = ${toScriptString(options.biosUrl)};\n` : ""}${externalFiles}${systemFiles}    </script>${playerBridgeScripts(dataUrl, gameName, core, options)}
+${settingsGlobals}${options.biosUrl ? `      EJS_biosUrl = ${toScriptString(options.biosUrl)};\n` : ""}${externalFiles}${systemFiles}    </script>${playerBridgeScripts(dataUrl, gameName, core, options)}
     <script src="${dataUrl}loader.js"></script>
   </body>
 </html>`;
 };
 
+export type { EmulatorDocumentOptions };
 export { createEmulatorDocument, createEmulatorGameIdentity, hashString, SHIPPED_CORES };

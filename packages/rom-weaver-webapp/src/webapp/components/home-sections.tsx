@@ -82,6 +82,10 @@ const HOME_GUIDE_GROUPS: readonly { guides: readonly WorkflowGuide[]; title: Mes
       { label: "ui.home.guideIps", path: "docs/apply-ips-patch" },
       { label: "ui.home.guideUps", path: "docs/apply-ups-patch" },
       { label: "ui.home.guideXdelta", path: "docs/apply-xdelta-patch" },
+      { label: "ui.hero.patchPs2Guide", path: "docs/patch-ps2-games" },
+      { label: "ui.hero.patchGcWiiGuide", path: "docs/patch-gamecube-wii-games" },
+      { label: "ui.hero.patch3dsGuide", path: "docs/patch-3ds-roms" },
+      { label: "ui.home.guideComparisons", path: "docs/comparisons" },
     ],
     title: "ui.home.guidesPatching",
   },
@@ -91,8 +95,20 @@ const HOME_GUIDE_GROUPS: readonly { guides: readonly WorkflowGuide[]; title: Mes
       { label: "ui.home.guideChecksum", path: "docs/checksum-roms-browser" },
       { label: "ui.home.guideSearchChecksum", path: "docs/search-rom-checksums" },
       { label: "ui.home.guideFixChecksum", path: "docs/fix-checksum-errors" },
+      { label: "ui.hero.editHeadersGuide", path: "docs/edit-rom-headers" },
     ],
     title: "ui.home.guidesChecksums",
+  },
+  {
+    guides: [
+      { label: "ui.hero.savePokemonGuide", path: "docs/pokemon-save-editor" },
+      { label: "ui.hero.saveZeldaGuide", path: "docs/zelda-save-editor" },
+      { label: "ui.hero.saveGbaGuide", path: "docs/gba-save-editor" },
+      { label: "ui.hero.saveMarioGuide", path: "docs/mario-save-editor" },
+      { label: "ui.hero.savePs1Guide", path: "docs/ps1-save-editor" },
+      { label: "ui.hero.convertGameSavesGuide", path: "docs/convert-game-saves-browser" },
+    ],
+    title: "ui.home.guidesSaves",
   },
 ];
 

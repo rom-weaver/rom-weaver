@@ -7,7 +7,7 @@ import type { WorkflowTab } from "./components/shell.tsx";
 import type { WorkflowEntryLink } from "./components/shell-nav.tsx";
 import { DOC_LANGUAGE_NAMES } from "./docs-routing.mjs";
 import { isFlagQuery, searchDocs } from "./docs-search.mjs";
-import { SETTINGS_FIELD_METADATA, SETTINGS_PANEL_SECTIONS } from "./settings/settings-metadata.ts";
+import { SETTINGS_FIELD_METADATA, SETTINGS_PANEL_SECTIONS, settingsGroupId } from "./settings/settings-metadata.ts";
 import { identifyHashAlgorithm } from "../types/identify.ts";
 import type { RemoteEntry } from "../lib/remote/remote-directory.ts";
 import type { RomLookupSelection } from "../public/react/use-rom-lookup.ts";
@@ -246,6 +246,45 @@ const CLI_GUIDES: readonly CliGuide[] = [
   },
 ];
 
+const createEmulatorSettingsEntries = (message: (id: MessageId) => string): FindEntry[] => {
+  const section = message("ui.settings.section.emulator");
+  const hint = `${message("ui.settings.title")} · ${section}`;
+  const entry = (id: string, fieldId: string, label: string, keywords: string): FindEntry => ({
+    action: { fieldId, type: "settings" },
+    hint,
+    id: `setting:${id}`,
+    keywords,
+    kind: "setting",
+    label,
+  });
+  return [
+    entry(
+      "emulator",
+      settingsGroupId("Emulator"),
+      `${section} ${message("ui.settings.title").toLowerCase()}`,
+      "emulator settings preferences shaders aspect ratio rewind fast forward slow motion fps vsync rotation audio volume mute controls gamepad keyboard on-screen pad core options cheats",
+    ),
+    entry(
+      "emulator-video",
+      "settings-emulator-video",
+      `${section} · ${message("ui.settings.emulator.groupVideoSpeed")}`,
+      "emulator shaders shader aspect ratio rewind fast forward slow motion fps frame rate vsync rotation ps2 save interval video speed",
+    ),
+    entry(
+      "emulator-controls",
+      "settings-emulator-controls",
+      `${section} · ${message("ui.settings.emulator.groupControls")}`,
+      "emulator controls bindings keyboard gamepad on-screen pad touch saves kept picture size player",
+    ),
+    entry(
+      "emulator-core-options",
+      "settings-emulator-core-options",
+      `${section} · ${message("ui.settings.emulator.groupCoreOptions")}`,
+      "emulator core options per-core cheats",
+    ),
+  ];
+};
+
 const createStaticEntries = ({
   baseHref,
   entryLinks = [],
@@ -364,7 +403,7 @@ const createStaticEntries = ({
       label: getSettingsLabel(key, localizer),
     })),
   );
-  return [...tools, ...app, ...settings, ...cliGuides];
+  return [...tools, ...app, ...settings, ...createEmulatorSettingsEntries(message), ...cliGuides];
 };
 
 /** Static entries as pseudo-routes, so one scorer ranks tools, settings and guides alike. */

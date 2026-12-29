@@ -745,7 +745,9 @@ for (const route of DOC_ROUTES) {
   const docsHtml = read(`${route.slug}.html`);
   const directoryHtml = read(`${route.slug}/index.html`);
   const canonical = `href="https://rom-weaver.com/${route.slug}"`;
-  const robotsDirective = `name="robots" content="${production ? "index, follow" : "noindex, nofollow"}"`;
+  const robotsDirective = `name="robots" content="${
+    production ? (route.noindex ? "noindex, follow" : "index, follow") : "noindex, nofollow"
+  }"`;
   assertIncludes(docsHtml, canonical, `${route.slug} canonical`);
   assertIncludes(directoryHtml, canonical, `${route.slug} directory canonical`);
   assertIncludes(docsHtml, route.description, `${route.slug} description`);
@@ -845,13 +847,15 @@ for (const route of DOC_ROUTES) {
   assertContainerHasNoHeadings(docsHtml, "guide-nav", route.slug);
   assertContainerHasNoHeadings(docsHtml, "docs-rail-head", route.slug);
   // The page MUST report the same modification date as its sitemap entry, including none.
-  if (production) {
+  if (production && !route.noindex) {
     const lastmod = sitemapSource.match(
       new RegExp(`<loc>https://rom-weaver.com/${route.slug}</loc>(?:<lastmod>([^<]+)</lastmod>)?`),
     )?.[1];
     if (dateModified !== lastmod)
       throw new Error(`${route.slug} dateModified ${dateModified} must equal its sitemap lastmod ${lastmod}`);
   }
+  if (production && route.noindex && sitemapSource.includes(`<loc>https://rom-weaver.com/${route.slug}</loc>`))
+    throw new Error(`${route.slug} is noindex and must be omitted from sitemap.xml`);
   // The guided-sample offer is the hub's, not every page's: the guides all
   // closing on the same three buttons made it furniture. Each guide still reaches
   // the samples through the prose links its own author wrote.
@@ -1120,6 +1124,14 @@ if (production) {
     "sitemap xhtml namespace",
   );
   for (const route of DOC_ROUTES) {
+    if (route.noindex) {
+      assertExcludes(
+        read("sitemap.xml"),
+        `<loc>https://rom-weaver.com/${route.slug}</loc>`,
+        `${route.slug} noindex sitemap entry`,
+      );
+      continue;
+    }
     assertIncludes(read("sitemap.xml"), `https://rom-weaver.com/${route.slug}`, `${route.slug} sitemap entry`);
     const entry = new RegExp(
       `<url><loc>https://rom-weaver\\.com/${route.slug}</loc>(?:<lastmod>[^<]+</lastmod>)?([\\s\\S]*?)</url>`,

@@ -44,20 +44,58 @@ const CONVERT_FORMAT_GUIDES = [
   { path: "docs/convert-cia-to-cci", label: "ui.hero.convertCiaGuide" },
 ] as const satisfies readonly WorkflowGuide[];
 
+/** Convert's About guides for format and save conversions. */
+const CONVERT_ABOUT_GUIDES = [
+  { path: "docs/convert-to-chd", label: "ui.hero.compressChdGuide" },
+  { path: "docs/convert-to-rvz", label: "ui.hero.compressRvzGuide" },
+  { path: "docs/convert-to-z3ds", label: "ui.hero.compressZ3dsGuide" },
+  { path: "docs/convert-cia-to-cci", label: "ui.hero.convertCiaGuide" },
+  { path: "docs/convert-wbfs-to-iso", label: "ui.hero.convertWbfsGuide" },
+  { path: "docs/convert-ecm-to-bin", label: "ui.hero.convertEcmGuide" },
+  { path: "docs/convert-cso-to-iso", label: "ui.hero.convertCsoGuide" },
+  { path: "docs/extract-pbp", label: "ui.hero.extractPbpGuide" },
+  { path: "docs/merge-bin-cue", label: "ui.hero.mergeBinCueGuide" },
+  { path: "docs/convert-game-saves-browser", label: "ui.hero.convertGameSavesGuide" },
+] as const satisfies readonly WorkflowGuide[];
+
+/** Save Editor how-tos for the supported games and save conversion. */
+const SAVE_EDITOR_GUIDES = [
+  { path: "docs/pokemon-save-editor", label: "ui.hero.savePokemonGuide" },
+  { path: "docs/zelda-save-editor", label: "ui.hero.saveZeldaGuide" },
+  { path: "docs/gba-save-editor", label: "ui.hero.saveGbaGuide" },
+  { path: "docs/mario-save-editor", label: "ui.hero.saveMarioGuide" },
+  { path: "docs/ps1-save-editor", label: "ui.hero.savePs1Guide" },
+  { path: "docs/gamecube-save-editor", label: "ui.hero.saveGamecubeGuide" },
+  { path: "docs/ds-save-editor", label: "ui.hero.saveDsGuide" },
+  { path: "docs/n64-save-editor", label: "ui.hero.saveN64Guide" },
+  { path: "docs/ps2-save-editor", label: "ui.hero.savePs2Guide" },
+  { path: "docs/snes-save-editor", label: "ui.hero.saveSnesGuide" },
+  { path: "docs/game-save-support", label: "ui.hero.saveSupportGuide" },
+  { path: "docs/convert-game-saves-browser", label: "ui.hero.convertGameSavesGuide" },
+] as const satisfies readonly WorkflowGuide[];
+
+/** Create's format and patch-format conversion guides. */
+const CREATE_EXTRA_GUIDES = [
+  { path: "docs/convert-patch-format", label: "ui.hero.convertPatchFormatGuide" },
+  { path: "docs/patch-formats", label: "ui.hero.patchFormatsGuide" },
+] as const satisfies readonly WorkflowGuide[];
+
 /** Compress's About list: the format guides, led by the BIN/CUE steps inside the CHD guide. */
 const COMPRESS_ABOUT_GUIDES = [
   { path: "docs/convert-to-chd#convert-a-bincue-disc-to-chd", label: "ui.hero.compressBinCueGuide" },
   ...COMPRESS_FORMAT_GUIDES,
 ] as const satisfies readonly WorkflowGuide[];
 
-/** Checksum troubleshooting and lookup guides. */
+/** Checksum troubleshooting, lookup, and RetroAchievements guides. */
 const CHECKSUM_EXTRA_GUIDES = [
   { path: "docs/fix-checksum-errors", label: "ui.hero.fixChecksumGuide" },
   { path: "docs/search-rom-checksums", label: "ui.hero.searchChecksumGuide" },
+  { path: "docs/retroachievements-hash", label: "ui.hero.raHashGuide" },
 ] as const satisfies readonly WorkflowGuide[];
 
-/** Checksum-search guide. */
+/** ROM header and checksum-search guides. */
 const IDENTIFY_EXTRA_GUIDES = [
+  { path: "docs/edit-rom-headers", label: "ui.hero.editHeadersGuide" },
   { path: "docs/search-rom-checksums", label: "ui.hero.searchChecksumGuide" },
 ] as const satisfies readonly WorkflowGuide[];
 
@@ -70,6 +108,10 @@ const APPLY_FORMAT_GUIDES = [
   { path: "docs/patch-gamecube-wii-games", label: "ui.hero.patchGcWiiGuide" },
   { path: "docs/patch-ps2-games", label: "ui.hero.patchPs2Guide" },
   { path: "docs/patch-3ds-roms", label: "ui.hero.patch3dsGuide" },
+  { path: "docs/patch-gba-roms", label: "ui.hero.patchGbaGuide" },
+  { path: "docs/patch-snes-roms", label: "ui.hero.patchSnesGuide" },
+  { path: "docs/patch-ds-roms", label: "ui.hero.patchDsGuide" },
+  { path: "docs/patch-ps1-games", label: "ui.hero.patchPs1Guide" },
   { path: "docs/fix-checksum-errors", label: "ui.hero.fixChecksumGuide" },
 ] as const satisfies readonly WorkflowGuide[];
 
@@ -100,8 +142,11 @@ export {
   CHECKSUM_EXTRA_GUIDES,
   COMPRESS_ABOUT_GUIDES,
   COMPRESS_FORMAT_GUIDES,
+  CONVERT_ABOUT_GUIDES,
   CONVERT_FORMAT_GUIDES,
+  CREATE_EXTRA_GUIDES,
   EXTRACT_FORMAT_GUIDES,
   IDENTIFY_EXTRA_GUIDES,
+  SAVE_EDITOR_GUIDES,
   WORKFLOW_GUIDES,
 };

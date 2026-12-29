@@ -75,14 +75,28 @@ describe("isEmulatorSaveExportName", () => {
     expect(isEmulatorSaveExportName("Zelda.rw-emulator-save(12).json")).toBe(true);
     expect(isEmulatorSaveExportName("game.zip")).toBe(false);
     expect(isEmulatorSaveExportName("rom-weaver-weave.json")).toBe(false);
+    expect(isEmulatorSaveExportName("rom-weaver-all-saves.zip")).toBe(true);
+    expect(isEmulatorSaveExportName("rom-weaver-all-saves (1).zip")).toBe(true);
+    expect(isEmulatorSaveExportName("rom-weaver-emulator-settings.rw-emulator-settings.json")).toBe(true);
+    expect(isEmulatorSaveExportName("rom-weaver-emulator-settings.rw-emulator-settings (2).json")).toBe(true);
+    expect(isEmulatorSaveExportName("rom-weaver-all-saves.json")).toBe(false);
+    expect(isEmulatorSaveExportName("rom-weaver-emulator-settings.zip")).toBe(false);
   });
 });
 
 describe("save backups", () => {
   it("classify as backups, which count toward no workflow", () => {
     expect(classifyDropEntry({ name: "Zelda.rw-emulator-save.zip" })).toBe("backup");
+    expect(classifyDropEntry({ name: "rom-weaver-all-saves.zip" })).toBe("backup");
+    expect(classifyDropEntry({ name: "rom-weaver-emulator-settings.rw-emulator-settings.json" })).toBe("backup");
     expect(counts("Zelda.rw-emulator-save.zip", "game.nes")).toMatchObject({ backups: 1, roms: 1, unknown: 0 });
+    expect(counts("rom-weaver-all-saves (1).zip")).toMatchObject({ backups: 1, roms: 0, unknown: 0 });
     expect(plan("Zelda.rw-emulator-save.json")).toEqual({ destinations: [], mixed: false });
+    expect(plan("rom-weaver-all-saves.zip")).toEqual({ destinations: [], mixed: false });
+    expect(plan("rom-weaver-emulator-settings.rw-emulator-settings.json")).toEqual({
+      destinations: [],
+      mixed: false,
+    });
   });
 });
 
@@ -304,6 +318,20 @@ describe("readDropEntries", () => {
     );
     expect(planDropDestinations(countDropEntries(entries)).destinations).toEqual(["creator"]);
   });
+
+  it.each(["rom-weaver-all-saves.zip", "rom-weaver-all-saves (1).zip"])(
+    "does not list the save backup archive %s",
+    async (name) => {
+      const listed: string[] = [];
+      const entries = await readDropEntries([new File(["zip"], name)], async (archive) => {
+        listed.push(archive.name);
+        return ["a.rw-emulator-save.json"];
+      });
+      expect(listed).toEqual([]);
+      expect(entries).toEqual([{ name }]);
+      expect(countDropEntries(entries)).toMatchObject({ backups: 1, roms: 0, unknown: 0 });
+    },
+  );
 });
 
 const file = (name: string, content = "x") => new File([content], name);

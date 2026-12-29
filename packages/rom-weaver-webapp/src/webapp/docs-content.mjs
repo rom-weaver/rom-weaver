@@ -18,6 +18,7 @@ const REPOSITORY_URL = "https://github.com/rom-weaver/rom-weaver/blob/main";
  *   html: string,
  *   label: string,
  *   locale?: string,
+ *   noindex?: true,
  *   sections: readonly DocSection[],
  *   slug: string,
  *   source: string,
@@ -202,6 +203,10 @@ const renderMarkdown = (markdown, slug, sourceFile) => {
       html(token) {
         return rewriteRawDocImages(token.text, sourceFile);
       },
+      image(token) {
+        defaultRenderer.parser = this.parser;
+        return defaultRenderer.image(token).replace("<img ", '<img loading="lazy" decoding="async" ');
+      },
       code(token) {
         defaultRenderer.parser = this.parser;
         const code = defaultRenderer.code(token).replace("<pre>", '<pre tabindex="0">');
@@ -265,31 +270,48 @@ const renderMarkdown = (markdown, slug, sourceFile) => {
   return { html: parser.parse(stripDoctoc(markdown, slug === "docs/faq"), { async: false }), sections };
 };
 
-/**
- * @param {{ editable?: false, englishSlug?: string, file: string, group?: string, label: string, locale?: string, metaTitle?: string, slug: string }} source
- * @param {string} markdown
- * @returns {Readonly<DocRoute>}
- */
-const createDocRoute = ({ editable, englishSlug, file, group, label, locale, metaTitle, slug }, markdown) => {
+/** @param {string} markdown @param {string} file */
+const readDocTitle = (markdown, file) => {
   const title = markdown.match(/^#\s+(.+)$/m)?.[1];
   if (!title) throw new Error(`${file} must have one level-one heading`);
+  return title;
+};
+
+/** @param {string} markdown @param {string} file */
+const readDocDescription = (markdown, file) => {
   const paragraph = Lexer.lex(stripDoctoc(markdown, false)).find((token) => token.type === "paragraph");
   const description = paragraph && "tokens" in paragraph && paragraph.tokens ? plainHeading(paragraph.tokens) : "";
   if (!description) throw new Error(`${file} must start with a descriptive paragraph`);
+  return description;
+};
+
+/** @param {{ editable?: false, englishSlug?: string, locale?: string, metaTitle?: string, noindex?: true }} source */
+const optionalDocRouteFields = ({ editable, englishSlug, locale, metaTitle, noindex }) => ({
+  ...(editable === false ? { editable } : {}),
+  ...(englishSlug ? { englishSlug } : {}),
+  ...(locale ? { locale } : {}),
+  ...(metaTitle ? { metaTitle } : {}),
+  ...(noindex ? { noindex } : {}),
+});
+
+/**
+ * @param {{ editable?: false, englishSlug?: string, file: string, group?: string, label: string, locale?: string, metaTitle?: string, noindex?: true, slug: string }} source
+ * @param {string} markdown
+ * @returns {Readonly<DocRoute>}
+ */
+const createDocRoute = (source, markdown) => {
+  const { file, group, label, slug } = source;
   const { html, sections } = renderMarkdown(markdown, slug, file);
   return Object.freeze({
-    description,
-    ...(editable === false ? { editable } : {}),
-    ...(englishSlug ? { englishSlug } : {}),
-    ...(locale ? { locale } : {}),
-    ...(metaTitle ? { metaTitle } : {}),
+    description: readDocDescription(markdown, file),
+    ...optionalDocRouteFields(source),
     group: group ?? docGroupTitle(file),
     html,
     label,
     sections: Object.freeze(sections),
     slug,
     source: `docs/${file}`,
-    title: stripMarkdown(title),
+    title: stripMarkdown(readDocTitle(markdown, file)),
   });
 };
 

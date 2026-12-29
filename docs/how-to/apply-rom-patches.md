@@ -1,6 +1,6 @@
 # How to patch a ROM: BPS, IPS, UPS, or xdelta
 
-Add a translation, ROM hack or other patch to a ROM in four steps with the free [online ROM patcher](https://rom-weaver.com/apply-rom-patches). Try sample files first if you have none. Nothing gets uploaded.
+Add a translation, ROM hack, or other patch to a ROM in four steps with the free [online ROM patcher](https://rom-weaver.com/apply-rom-patches). Try sample files first if you have none. No uploads.
 
 <a id="how-to-apply-bps-ips-ups-and-xdelta-patches"></a>
 
@@ -146,13 +146,13 @@ Patch cards show format, position, and input/output checks. The three-dot **Patc
     <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/apply-patches-mobile-light.avif" width="1170" height="1537">
     <source type="image/avif" srcset="../screenshots/apply-patches-desktop-light.avif" width="1770" height="783">
     <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/apply-patches-mobile-light.webp" width="1170" height="1537">
-    <img src="../screenshots/apply-patches-desktop-light.webp" alt="Cropped Apply patch stack with two ordered practice patches in the light theme" width="1770" height="783">
+    <img src="../screenshots/apply-patches-desktop-light.webp" alt="Cropped Apply patch stack with two ordered practice patches in the light theme" width="1770" height="783" loading="lazy" decoding="async">
   </picture>
   <picture data-docs-screenshot-theme="dark">
     <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/apply-patches-mobile-dark.avif" width="1170" height="1537">
     <source type="image/avif" srcset="../screenshots/apply-patches-desktop-dark.avif" width="1770" height="783">
     <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/apply-patches-mobile-dark.webp" width="1170" height="1537">
-    <img src="../screenshots/apply-patches-desktop-dark.webp" alt="Cropped Apply patch stack with two ordered practice patches in the dark theme" width="1770" height="783">
+    <img src="../screenshots/apply-patches-desktop-dark.webp" alt="Cropped Apply patch stack with two ordered practice patches in the dark theme" width="1770" height="783" loading="lazy" decoding="async">
   </picture>
   <figcaption>Patches run from top to bottom. Each card shows the checks for that step.</figcaption>
 </figure>
@@ -189,13 +189,13 @@ If **Apply & download** is disabled, wait for checksumming and resolve the nearb
     <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/apply-output-mobile-light.avif" width="1170" height="912">
     <source type="image/avif" srcset="../screenshots/apply-output-desktop-light.avif" width="1770" height="784">
     <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/apply-output-mobile-light.webp" width="1170" height="912">
-    <img src="../screenshots/apply-output-desktop-light.webp" alt="Cropped Apply output card with filename, format, options, and APPLY &amp; DOWNLOAD button in the light theme" width="1770" height="784">
+    <img src="../screenshots/apply-output-desktop-light.webp" alt="Cropped Apply output card with filename, format, options, and APPLY &amp; DOWNLOAD button in the light theme" width="1770" height="784" loading="lazy" decoding="async">
   </picture>
   <picture data-docs-screenshot-theme="dark">
     <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/apply-output-mobile-dark.avif" width="1170" height="912">
     <source type="image/avif" srcset="../screenshots/apply-output-desktop-dark.avif" width="1770" height="784">
     <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/apply-output-mobile-dark.webp" width="1170" height="912">
-    <img src="../screenshots/apply-output-desktop-dark.webp" alt="Cropped Apply output card with filename, format, options, and APPLY &amp; DOWNLOAD button in the dark theme" width="1770" height="784">
+    <img src="../screenshots/apply-output-desktop-dark.webp" alt="Cropped Apply output card with filename, format, options, and APPLY &amp; DOWNLOAD button in the dark theme" width="1770" height="784" loading="lazy" decoding="async">
   </picture>
   <figcaption>Choose the output name and format before applying.</figcaption>
 </figure>

@@ -10,6 +10,7 @@ import { COMPRESSION_PROFILE_FIELD_INFO } from "../public/react/compress-options
 import { ACCENTS } from "./accent.ts";
 import { useAdvancedSettings } from "./advanced-settings.ts";
 import { runAppearanceTransition } from "./appearance-transition.ts";
+import { EmulatorSettingsSection } from "./components/emulator-settings.tsx";
 import { InfoToggle } from "./components/info-toggle.tsx";
 import { THEME_CHOICES } from "./components/menu-tools.tsx";
 import { useUiLocalizer } from "../public/react/settings-context.tsx";
@@ -539,6 +540,7 @@ function SettingsPanel({ draftSettings, uiState, validation, onDraftChange }: Se
       {SETTINGS_PANEL_SECTIONS.map((section) => (
         <SettingsGroup key={section.title} section={section} {...shared} />
       ))}
+      <EmulatorSettingsSection />
       <RemoteServerSettings />
       <IdentifyPackSettings />
       {validation.messages.length ? (

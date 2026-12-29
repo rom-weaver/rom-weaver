@@ -30,13 +30,13 @@ Extract accepts one archive or disc image. Cancel from the progress bar; select 
     <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/extract-chd-mobile-light.avif" width="1170" height="1790">
     <source type="image/avif" srcset="../screenshots/extract-chd-desktop-light.avif" width="1770" height="1176">
     <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/extract-chd-mobile-light.webp" width="1170" height="1790">
-    <img src="../screenshots/extract-chd-desktop-light.webp" alt="Extract with a practice CHD and its disc files in the light theme" width="1770" height="1176">
+    <img src="../screenshots/extract-chd-desktop-light.webp" alt="Extract with a practice CHD and its disc files in the light theme" width="1770" height="1176" loading="lazy" decoding="async">
   </picture>
   <picture data-docs-screenshot-theme="dark">
     <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/extract-chd-mobile-dark.avif" width="1170" height="1790">
     <source type="image/avif" srcset="../screenshots/extract-chd-desktop-dark.avif" width="1770" height="1176">
     <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/extract-chd-mobile-dark.webp" width="1170" height="1790">
-    <img src="../screenshots/extract-chd-desktop-dark.webp" alt="Extract with a practice CHD and its disc files in the dark theme" width="1770" height="1176">
+    <img src="../screenshots/extract-chd-desktop-dark.webp" alt="Extract with a practice CHD and its disc files in the dark theme" width="1770" height="1176" loading="lazy" decoding="async">
   </picture>
   <figcaption>The practice CHD and the files Extract wrote from it.</figcaption>
 </figure>

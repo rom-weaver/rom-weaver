@@ -7,6 +7,7 @@ import {
   DOC_SOURCES,
   docGroupTitle,
   docLanguageAlternates,
+  docsRobotsContent,
   ENGLISH_DOC_SOURCES,
   groupDocNavigationRoutes,
   groupDocRoutes,
@@ -269,6 +270,17 @@ describe("translated guides", () => {
     expect(createDocsSeoMetadata({ ...route, slug: "docs/extract-chd" }).canonicalUrl).toBe(
       `${SITE_ORIGIN}/docs/extract-chd`,
     );
+  });
+});
+
+describe("docsRobotsContent", () => {
+  it("marks indexed and noindex docs for production while keeping other channels noindex", () => {
+    expect(docsRobotsContent(false, "prod")).toBe("index, follow");
+    expect(docsRobotsContent(true, "prod")).toBe("noindex, follow");
+    for (const channel of ["beta", "nightly", "preview", "dev"]) {
+      expect(docsRobotsContent(false, channel)).toBe("noindex, nofollow");
+      expect(docsRobotsContent(true, channel)).toBe("noindex, nofollow");
+    }
   });
 });
 

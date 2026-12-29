@@ -12,6 +12,15 @@ import {
   readEmulatorSavePreview,
   setEmulatorSavePreview,
 } from "../../../src/storage/browser/emulator-saves.ts";
+import {
+  readCoreOptionsCatalog,
+  readEmulatorSettings,
+  replaceEmulatorControls,
+  setEmulatorAspectRatio,
+  setEmulatorControlBinding,
+  setEmulatorOption,
+} from "../../../src/storage/browser/emulator-settings.ts";
+import { EMULATOR_DEFAULT_CONTROLS } from "../../../src/storage/browser/emulator-settings-schema.ts";
 
 const listEmulatorStateSlots = vi.hoisted(() => vi.fn());
 const deleteEmulatorStateSlot = vi.hoisted(() => vi.fn(async () => undefined));
@@ -84,10 +93,12 @@ const startBar = (
     onToggleFullscreen: vi.fn(),
   };
   const game = {
+    checksum: "a".repeat(40),
     core,
     fileName: "game.sfc",
     frameRef,
     heldPlace,
+    launchedAspectRatio: "auto" as const,
     onCopySlot: vi.fn(),
     onImportSave: vi.fn(),
     onRestartWithSave: vi.fn(),
@@ -731,7 +742,9 @@ describe("player menu in-game saves", () => {
   it("keeps as many saves as picked, from then on", async () => {
     await openSaves();
     fireEvent.change(screen.getByRole("combobox", { name: /Saves to keep/ }), { target: { value: "3" } });
-    expect(JSON.parse(localStorage.getItem("rom-weaver-emulator-player") ?? "{}")).toMatchObject({ savesKept: 3 });
+    expect(JSON.parse(localStorage.getItem("rom-weaver-emulator-settings") ?? "{}")).toMatchObject({
+      global: { player: { savesKept: 3 } },
+    });
     // The save in use is listed again. That drops the oldest over the new limit at once.
     expect(saved.add).toHaveBeenLastCalledWith("game", expect.objectContaining({ key: "new" }), { onlyInUse: true });
   });
@@ -843,6 +856,214 @@ describe("player menu controls and cheats", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "Code" }), { target: { value: "CCCC" } });
     press("button", "Add cheat");
     expect(bar.sent.at(-1)).toMatchObject({ command: "cheat-add", value: { code: "CCCC", name: "Speed" } });
+  });
+});
+
+describe("player settings bridge", () => {
+  const checksum = "a".repeat(40);
+
+  it("saves UI options globally and core options to the game by default", () => {
+    const bar = startBar();
+    press("button", "Menu");
+    const scope = () => within(document.querySelector<HTMLElement>(".emulator-menu-scope") as HTMLElement);
+    expect(scope().getByRole("button", { name: "All games" }).getAttribute("aria-pressed")).toBe("true");
+    bar.receive({ change: { kind: "option", name: "fps", value: "hide" }, kind: "settings-changed" });
+    expect(readEmulatorSettings().global.options.fps).toBe("hide");
+    press("tab", "Core options");
+    expect(scope().getByRole("button", { name: "This game" }).getAttribute("aria-pressed")).toBe("true");
+    bar.receive({
+      change: { kind: "option", name: "fceumm_ramstate", value: "fill $00" },
+      kind: "settings-changed",
+    });
+    expect(readEmulatorSettings().games[checksum]?.options?.fceumm_ramstate).toBe("fill $00");
+    press("tab", "Cheats");
+    expect(scope().getByRole("button", { name: "This game" }).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("saves the PS2 save interval to the ps2 system from the default global scope", () => {
+    const bar = startBar({}, {}, { core: "tabstationtoo" });
+    press("button", "Menu");
+    bar.receive({
+      change: { kind: "option", name: "save-save-interval", value: "30" },
+      kind: "settings-changed",
+    });
+    expect(readEmulatorSettings().systems.ps2?.options?.["save-save-interval"]).toBe("30");
+    expect(readEmulatorSettings().global.options).not.toHaveProperty("save-save-interval");
+  });
+
+  it("uses the scope picker for system and game overrides", () => {
+    const bar = startBar();
+    press("button", "Menu");
+    const scope = () => within(document.querySelector<HTMLElement>(".emulator-menu-scope") as HTMLElement);
+    fireEvent.click(scope().getByRole("button", { name: "This game" }));
+    bar.receive({ change: { kind: "option", name: "fps", value: "0" }, kind: "settings-changed" });
+    expect(readEmulatorSettings().games[checksum]?.options?.fps).toBe("0");
+    fireEvent.click(scope().getByRole("button", { name: "Nintendo Entertainment System" }));
+    bar.receive({ change: { kind: "option", name: "shader", value: "bicubic" }, kind: "settings-changed" });
+    expect(readEmulatorSettings().systems.nes?.options?.shader).toBe("bicubic");
+    fireEvent.click(scope().getByRole("button", { name: "All games" }));
+    bar.receive({ change: { kind: "option", name: "shader", value: "crt-beam" }, kind: "settings-changed" });
+    expect(readEmulatorSettings().global.options.shader).toBe("crt-beam");
+    expect(bar.sent.at(-1)).toMatchObject({
+      command: "sync-settings",
+      value: { options: { shader: "bicubic" } },
+    });
+  });
+
+  it("adds an aspect ratio row to Picture that writes the selected scope and asks for a restart", () => {
+    startBar();
+    press("button", "Menu");
+    press("tab", "Picture");
+    const select = screen.getByRole<HTMLSelectElement>("combobox", { name: "Aspect ratio" });
+    expect(select.value).toBe("auto");
+    fireEvent.change(select, { target: { value: "16:9" } });
+    expect(readEmulatorSettings().global.aspectRatio).toBe("16:9");
+    expect(screen.getByRole("button", { name: "Restart to apply" })).toBeTruthy();
+    fireEvent.change(select, { target: { value: "auto" } });
+    expect(screen.queryByRole("button", { name: "Restart to apply" })).toBeNull();
+  });
+
+  it("saves audio globally, preserving unmuted volume when dragged to zero, and cheats per game", () => {
+    const bar = startBar();
+    bar.receive({ change: { kind: "audio", muted: false, volume: 0.3 }, kind: "settings-changed" });
+    expect(readEmulatorSettings().global).toMatchObject({ muted: false, volume: 0.3 });
+    bar.receive({ change: { kind: "audio", muted: true, volume: 0 }, kind: "settings-changed" });
+    expect(readEmulatorSettings().global).toMatchObject({ muted: true, volume: 0.3 });
+    bar.receive({
+      change: {
+        cheats: [
+          { checked: true, code: "AAAA", desc: "Lives" },
+          { checked: false, code: "BBBB", desc: "Speed" },
+        ],
+        kind: "cheats",
+      },
+      kind: "settings-changed",
+    });
+    expect(readEmulatorSettings().games[checksum]?.cheats).toEqual([
+      { checked: true, code: "AAAA", desc: "Lives" },
+      { checked: false, code: "BBBB", desc: "Speed" },
+    ]);
+  });
+
+  it("saves control edits and clears the scope before restoring inherited controls on reset", () => {
+    const bar = startBar();
+    bar.receive({
+      change: {
+        controls: { 0: { 8: { keyCode: 65 } } },
+        kind: "controls",
+        previousControls: EMULATOR_DEFAULT_CONTROLS,
+      },
+      kind: "settings-changed",
+    });
+    expect(readEmulatorSettings().global.controls).toEqual({ 0: { 8: { keyCode: 65 } } });
+    expect(bar.commands()).not.toContain("bind-reset-to");
+    bar.receive({
+      change: { controls: {}, kind: "controls", reset: true },
+      kind: "settings-changed",
+    });
+    expect(readEmulatorSettings().global.controls).toEqual({});
+    const last = bar.sent.at(-1);
+    expect(last).toMatchObject({ command: "bind-reset-to" });
+    expect(last?.value).toEqual(EMULATOR_DEFAULT_CONTROLS);
+  });
+
+  it("saves only the changed binding and restores the running game's system binding when shadowed", () => {
+    replaceEmulatorControls({ kind: "global" }, { 0: { 8: { keyCode: 75 }, 9: { keyCode: 76 } } });
+    replaceEmulatorControls({ kind: "system", system: "nes" }, { 0: { 8: { keyCode: 81 }, 9: { keyCode: 82 } } });
+    setEmulatorControlBinding(
+      { kind: "global" },
+      { binding: { gamepad: "BUTTON_2", keyCode: 88 }, buttonId: 0, player: 0 },
+    );
+    const bar = startBar();
+    bar.receive({
+      change: {
+        controls: { 0: { 8: { keyCode: 81 }, 9: { keyCode: 83 } } },
+        kind: "controls",
+        previousControls: { 0: { 8: { keyCode: 81 }, 9: { keyCode: 82 } } },
+      },
+      kind: "settings-changed",
+    });
+    const store = readEmulatorSettings();
+    expect(store.global.controls).toEqual({
+      0: { 0: { gamepad: "BUTTON_2", keyCode: 88 }, 8: { keyCode: 75 }, 9: { keyCode: 83 } },
+    });
+    expect(store.systems.nes?.controls).toEqual({ 0: { 8: { keyCode: 81 }, 9: { keyCode: 82 } } });
+    expect(bar.sent.at(-1)).toMatchObject({
+      command: "bind-reset-to",
+      value: { 0: { 8: { keyCode: 81 }, 9: { keyCode: 82 } } },
+    });
+  });
+
+  it("keeps a system controls override when resetting the global controls of the running game", () => {
+    replaceEmulatorControls({ kind: "global" }, { 0: { 8: { keyCode: 75 } } });
+    replaceEmulatorControls({ kind: "system", system: "nes" }, { 0: { 8: { keyCode: 81 } } });
+    const bar = startBar();
+    bar.receive({
+      change: { controls: {}, kind: "controls", reset: true },
+      kind: "settings-changed",
+    });
+    const store = readEmulatorSettings();
+    expect(store.global.controls).toEqual({});
+    expect(store.systems.nes?.controls?.[0]?.[8]?.keyCode).toBe(81);
+    expect(bar.sent.at(-1)).toMatchObject({
+      command: "bind-reset-to",
+      value: { 0: { 8: { keyCode: 81 } } },
+    });
+  });
+
+  it("caches discovered core options from menu data", () => {
+    const bar = startBar();
+    bar.receive({
+      kind: "menu-data",
+      menu: {
+        ...menu,
+        sections: [
+          {
+            settings: [
+              setting("fceumm_chip", "Chip", ON_OFF, "enabled"),
+              setting("shader", "Screen filter", ON_OFF, "enabled"),
+              setting("", "Unnamed", ON_OFF, "enabled"),
+            ],
+            title: "Core Options",
+          },
+        ],
+      },
+    });
+    expect(readCoreOptionsCatalog().nes).toMatchObject({
+      locale: expect.any(String),
+      options: [
+        {
+          choices: [
+            { label: "Enabled", value: "enabled" },
+            { label: "Disabled", value: "disabled" },
+          ],
+          defaultValue: "enabled",
+          key: "fceumm_chip",
+          label: "Chip",
+          restart: false,
+        },
+      ],
+    });
+  });
+
+  it("pushes live setting deltas from external changes and marks aspect or rewind restarts", () => {
+    const bar = startBar();
+    act(() => {
+      setEmulatorOption({ kind: "global" }, { name: "shader", value: "crt-beam" });
+    });
+    expect(bar.sent.some((message) => message.command === "sync-settings")).toBe(true);
+    const sync = bar.sent.filter((message) => message.command === "sync-settings").at(-1);
+    expect(sync?.value).toEqual({ options: { shader: "crt-beam" } });
+    press("button", "Menu");
+    act(() => {
+      setEmulatorOption({ kind: "global" }, { name: "rewindEnabled", value: "enabled" });
+    });
+    expect(screen.getByRole("button", { name: "Restart to apply" })).toBeTruthy();
+    act(() => {
+      setEmulatorOption({ kind: "global" }, { name: "rewindEnabled", value: "disabled" });
+      setEmulatorAspectRatio({ kind: "global" }, "4:3");
+    });
+    expect(screen.getByRole("button", { name: "Restart to apply" })).toBeTruthy();
   });
 });
 
