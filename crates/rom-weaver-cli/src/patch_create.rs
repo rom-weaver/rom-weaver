@@ -364,7 +364,7 @@ impl CliApp {
         self.finish("patch-create", report)
     }
 
-    /// The whole of `patch create` up to its report, so `convert` can finish it under its own name.
+    /// Runs `patch create` up to its report and leaves finishing to the caller.
     pub(super) fn patch_create_report(&self, args: PatchCreateCommand) -> OperationReport {
         let mut solid_options = solid_create_options(&args);
         trace!(
@@ -809,23 +809,12 @@ impl CliApp {
         })
     }
 
-    /// Checks the modified input, finds the create handler, and enforces its size limits.
-    fn resolve_patch_create_handler(
+    /// The handler registered for `requested_format`, or the report that refuses the name.
+    pub(super) fn find_patch_create_handler(
         &self,
-        original: &Path,
-        modified_path: &Path,
         requested_format: String,
         probe_threads: &Option<ThreadExecution>,
     ) -> std::result::Result<Arc<dyn PatchHandler>, Box<OperationReport>> {
-        if let Some(report) = self.require_readable_file(
-            OperationFamily::Patch,
-            Some(requested_format.clone()),
-            modified_path,
-            probe_threads.clone(),
-        ) {
-            return Err(Box::new(report));
-        }
-
         let Some(handler) = self.patches.find_by_name(&requested_format) else {
             let (label, code) = match explicitly_unsupported_patch_reason_for_name(
                 &requested_format,
@@ -853,6 +842,27 @@ impl CliApp {
                 .with_error_code(code),
             ));
         };
+        Ok(handler)
+    }
+
+    /// Checks the modified input, finds the create handler, and enforces its size limits.
+    fn resolve_patch_create_handler(
+        &self,
+        original: &Path,
+        modified_path: &Path,
+        requested_format: String,
+        probe_threads: &Option<ThreadExecution>,
+    ) -> std::result::Result<Arc<dyn PatchHandler>, Box<OperationReport>> {
+        if let Some(report) = self.require_readable_file(
+            OperationFamily::Patch,
+            Some(requested_format.clone()),
+            modified_path,
+            probe_threads.clone(),
+        ) {
+            return Err(Box::new(report));
+        }
+
+        let handler = self.find_patch_create_handler(requested_format, probe_threads)?;
         let sizes = self.inspect_patch_create_input_sizes(
             "patch-create",
             Some(handler.descriptor().name.to_string()),
@@ -1221,7 +1231,26 @@ impl CliApp {
         args: &PatchCreateCommand,
         context: &OperationContext,
     ) -> Result<()> {
-        let original = &args.original;
+        self.check_patch_create_original(&args.original, context)?;
+        if let Some(patch) = args.patches.iter().find(|patch| {
+            patch
+                .extension()
+                .is_some_and(|extension| extension.eq_ignore_ascii_case("dcp"))
+        }) {
+            return Err(RomWeaverError::Validation(format!(
+                "`{}` is a DCP patch, which rebuilds a whole Dreamcast disc and cannot be converted to another patch format",
+                patch.display()
+            )));
+        }
+        Ok(())
+    }
+
+    /// The part of [`Self::check_patch_create_patch_inputs`] that needs no patch file.
+    pub(super) fn check_patch_create_original(
+        &self,
+        original: &Path,
+        context: &OperationContext,
+    ) -> Result<()> {
         if Self::is_disc_sheet_file_name(&original.to_string_lossy()) {
             return Err(RomWeaverError::Validation(format!(
                 "`{}` is a disc sheet; pass the track file the patch changes as --original",
@@ -1232,16 +1261,6 @@ impl CliApp {
             return Err(RomWeaverError::Validation(format!(
                 "`{}` is compressed or an archive; extract the ROM first, then pass it as --original",
                 original.display()
-            )));
-        }
-        if let Some(patch) = args.patches.iter().find(|patch| {
-            patch
-                .extension()
-                .is_some_and(|extension| extension.eq_ignore_ascii_case("dcp"))
-        }) {
-            return Err(RomWeaverError::Validation(format!(
-                "`{}` is a DCP patch, which rebuilds a whole Dreamcast disc and cannot be converted to another patch format",
-                patch.display()
             )));
         }
         Ok(())

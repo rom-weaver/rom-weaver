@@ -201,6 +201,24 @@ describe("emulator audio context", () => {
     expect(contexts[0].close).not.toHaveBeenCalled();
   });
 
+  it("drops a removed player's close before the next player takes the context", () => {
+    prepareEmulatorAudioContext("game-a");
+    const lent = bridge().takePrepared("game-a") as AudioContext & { romWeaverClose?: () => Promise<void> };
+    const ownClose = vi.fn(async () => undefined);
+    lent.romWeaverClose = ownClose;
+    lent.close = () => Promise.resolve();
+
+    releaseEmulatorAudioContext("game-a");
+
+    expect(lent.romWeaverClose).toBeUndefined();
+    // The player's replacement is gone, so this reaches the context's own close.
+    void lent.close();
+    expect(ownClose).toHaveBeenCalledOnce();
+    expect(bridge().takePrepared("game-a")).toBe(lent);
+    disposeEmulatorAudioContext("game-a");
+    expect(ownClose).toHaveBeenCalledTimes(2);
+  });
+
   it("routes a Test gesture to the mounted emulator", () => {
     const handler = vi.fn(() => true);
     const unregister = registerEmulatorStartRequestHandler(handler);

@@ -981,6 +981,58 @@ fn a_patch_conversion_refuses_what_does_not_fit_a_patch() {
         assert_eq!(fs::read(input).expect("input"), before);
     }
 
+    // The same refusals apply to an archived patch and to a compressed original.
+    let pack = temp.child("pack.zip");
+    let zipped_rom = temp.child("game.zip");
+    for (packed, archive) in [(&patch, &pack), (&rom, &zipped_rom)] {
+        let args = ["compress", text(packed), "--output", text(archive.path())];
+        command_stdout(&args, 0);
+    }
+    let packed_patch = pack.path().to_path_buf();
+    // A `.dcp` is a ZIP-shaped patch, so it is checked as a patch and not as an archive.
+    let dcp = temp.child("hack.dcp").path().to_path_buf();
+    fs::copy(pack.path(), &dcp).expect("dcp");
+    for (code, input, output, extra, needle) in [
+        (
+            1,
+            &packed_patch,
+            "hack.bps",
+            &["--original", text(&rom), "--select", "nope.ips"][..],
+            "nope.ips",
+        ),
+        (
+            1,
+            &packed_patch,
+            "hack.bps",
+            &["--original", text(zipped_rom.path())],
+            "compressed or an archive",
+        ),
+        (
+            2,
+            &patch,
+            "hack.bps",
+            &["--original", text(&rom), "--format", "foo"],
+            "not registered",
+        ),
+        (2, &patch, "hack.bsp", &["--original", text(&rom)], "BSP"),
+        (
+            2,
+            &patch,
+            "hack.bps",
+            &["--original", text(&rom), "--format", "hdiffpatch"],
+            "disabled",
+        ),
+        (
+            1,
+            &dcp,
+            "hack.bps",
+            &["--original", text(&rom)],
+            "DCP patch",
+        ),
+    ] {
+        refused(input, temp.child(output).path(), extra, (code, needle));
+    }
+
     // A failed run leaves no new folder, and a dry run makes none.
     let nested = temp.child("new/hack.bps");
     let truncated = temp.child("truncated.ips");

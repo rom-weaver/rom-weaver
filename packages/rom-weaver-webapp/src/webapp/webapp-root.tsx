@@ -982,8 +982,8 @@ function WebappRoot({
   useLayoutEffect(() => {
     document.documentElement.dataset.alphaToolsEnabled = state.settings.alphaToolsEnabled ? "true" : "false";
   }, [state.settings.alphaToolsEnabled]);
-  // Hydration reads the prerendered language from `data-shell-language`, or `lang` without it. `lang` MUST
-  // change only after mount. A translated guide keeps its own language.
+  // Hydration reads the prerendered language from `data-shell-language`, or `lang` without it.
+  // `lang` MUST change only after mount, and a translated guide keeps its own language.
   const guideLocale = translatedGuideLocale(state.currentView, docsSlug);
   useLayoutEffect(() => {
     document.documentElement.lang = guideLocale ?? workflowHtmlLang(state.settings.language);
@@ -1118,14 +1118,14 @@ function WebappRoot({
   // URL-session sources land in the matching workflow's drop pipeline exactly
   // like a page-level drop (classification and routing stay Rust-driven).
   const deliverUrlSessionFiles = useCallback(
-    (files: File[]) => {
+    (files: File[], linkedRom?: PageFileDrop["linkedRom"]) => {
       const isWeave = urlSession?.request?.kind === "weave";
       // A weave link opened on the Emulator page asks to play it.
       const play = isWeave && openedViewRef.current === "test";
       const sessionView = isWeave && !play ? "weave" : "patcher";
       actions.onSelectView(sessionView);
       cancelFileRouting();
-      void enqueuePageDrop({ view: sessionView, files, playWeave: play });
+      return enqueuePageDrop({ view: sessionView, files, playWeave: play, linkedRom });
     },
     [actions, cancelFileRouting, enqueuePageDrop, urlSession?.request?.kind],
   );
@@ -1135,7 +1135,7 @@ function WebappRoot({
     async (files: File[]) => {
       const request = urlSession?.request;
       if (request?.kind !== "direct") {
-        deliverUrlSessionFiles(files);
+        void deliverUrlSessionFiles(files);
         return;
       }
       let earlier: Promise<void> | undefined;
@@ -1143,14 +1143,12 @@ function WebappRoot({
         earlier = routingQueueRef.current;
         await earlier.catch(() => undefined);
       }
-      actions.onSelectView("patcher");
-      cancelFileRouting();
       const [rom] = files;
       const linkedRom =
         request.romUrl && rom ? { file: rom, onLeftOut: () => leaveOutLinkedRomRef.current() } : undefined;
-      await enqueuePageDrop({ view: "patcher", files, linkedRom });
+      await deliverUrlSessionFiles(files, linkedRom);
     },
-    [actions, cancelFileRouting, deliverUrlSessionFiles, enqueuePageDrop, urlSession?.request],
+    [deliverUrlSessionFiles, urlSession?.request],
   );
   // Hands a routed drop to its workflow exactly like a page-level drop on that tab.
   const deliverDrop = useCallback(

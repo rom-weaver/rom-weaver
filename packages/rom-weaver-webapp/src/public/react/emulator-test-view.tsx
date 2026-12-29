@@ -793,7 +793,7 @@ const EmulatorTestView = ({
       return () => {
         unregister();
         iframeRef.current = null;
-        // A restart or reload of this game replaces the player, and the new one takes the same audio.
+        // A restart or reload of this game replaces the player. The new one takes the same audio.
         if (currentGameName) releaseEmulatorAudioContext(currentGameName);
       };
     },

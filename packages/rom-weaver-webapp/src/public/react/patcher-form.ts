@@ -12,7 +12,7 @@ import type { NoticeState, PatcherSectionNoticeKey, PatcherUiState, StoreControl
 type ApplyPatchFormSettings = ApplySettings;
 type ApplyPatchFormMode = "apply" | "weave" | "bundle" | "create";
 type BinarySource = File | FileSystemFileHandle;
-/** A ROM from a link can arrive long after the page opened, so it MUST NOT replace one the visitor added since. */
+/** A link's ROM can arrive long after the page opens. It MUST NOT replace a ROM the visitor added since. */
 type LinkedRom = {
   file: File;
   /** The form keeps the visitor's ROM and does not use this one. */

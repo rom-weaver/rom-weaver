@@ -19,7 +19,7 @@ type UrlSessionBootState = {
   weaveName: string;
   errorKind: RemoteFetchErrorKind | null;
   errorDetail: string;
-  /** The visitor added a ROM of their own meanwhile, so the link's ROM was not used. */
+  /** The visitor added their own ROM meanwhile, so the link's ROM was not used. */
   romLeftOut?: boolean;
 };
 
