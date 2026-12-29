@@ -256,8 +256,8 @@ fn read_file(source: &dyn DiscSectorSource, lba: u64, len: u32) -> Option<Vec<u8
     Some(data)
 }
 
-/// The product code of a PlayStation or PlayStation 2 disc, such as `SLUS-00594`, from the name of
-/// the program that `SYSTEM.CNF` starts. `None` when that name holds no code.
+/// The product code of a PlayStation or PlayStation 2 disc, such as `SLUS-00594`. It comes from the
+/// name of the program that `SYSTEM.CNF` starts. `None` when that name holds no code.
 pub fn playstation_disc_code(source: &dyn DiscSectorSource) -> Option<String> {
     let entries = read_root_directory(source)?;
     let config = entries

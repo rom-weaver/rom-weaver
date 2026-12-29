@@ -900,7 +900,7 @@ const isErasedPsxCard = (sram: Uint8Array): boolean =>
 type EmulatorSaveSource = Pick<EmulatorSaveRecord, "gameId" | "label" | "updatedAt">;
 
 /**
- * The in-game saves of other versions of a game, newest first, or none when the game has a save of its own.
+ * The in-game saves of other versions of a game, newest first. None when the game has a save of its own.
  * `sourceId` is the ID of the ROM that a patched ROM was made from, which counts as a version without a key.
  */
 const findSavesOfOtherVersions = async (game: {
@@ -2015,7 +2015,7 @@ const reportFailedRead = (session: EmulatorSaveSession, error: unknown) => {
 };
 
 /**
- * Moves a stored card of the wrong size off the shared card's key, so it stays for export and the next card can be
+ * Moves a stored card of the wrong size off the shared card's key. It stays for export, and the next card can be
  * stored there. One transaction, so a card that another tab has since replaced stays where it is.
  */
 const setAsidePs2MemoryCard = async (): Promise<void> => {

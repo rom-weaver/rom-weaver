@@ -188,8 +188,8 @@ pub fn detect_rom_identity(prefix: &[u8], total_len: u64, extension: Option<&str
     RomIdentity::default()
 }
 
-/// The game's product code in `prefix` (the first bytes of a decoded disc image), for the systems
-/// whose discs name one: PlayStation and PlayStation 2.
+/// The game's product code in `prefix`, the first bytes of a decoded disc image. Only
+/// PlayStation and PlayStation 2 discs name one.
 pub fn detect_disc_game_code(prefix: &[u8]) -> Option<String> {
     let SectorFraming {
         frame, data_offset, ..

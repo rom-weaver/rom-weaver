@@ -374,7 +374,7 @@ impl<R: ciso::read::Read<ReadError = io::Error>> CsoReader<R> {
         Ok(decoded)
     }
 
-    /// Decodes a compressed ZSO block. Padding can take its span past the longest LZ4 block, so only
+    /// Decodes a compressed ZSO block. Padding can push its span past the longest LZ4 block. So only
     /// the bytes that can hold LZ4 data are read.
     fn read_zso_lz4_block(
         &mut self,
@@ -1023,7 +1023,7 @@ mod reader_regressions {
 
     #[test]
     fn zso_reads_lz4_and_raw_blocks_with_alignment() {
-        // `ziso.py` pads after it decides to keep a block compressed, so at alignment 12 every
+        // `ziso.py` pads a block after deciding to keep it compressed. So at alignment 12, every
         // compressed span is longer than the block.
         for alignment in [0_u8, 2, 6, 12] {
             for len in [2048 * 4, 2048 * 4 + 100] {

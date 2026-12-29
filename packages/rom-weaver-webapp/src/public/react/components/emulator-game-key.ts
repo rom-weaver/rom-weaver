@@ -172,9 +172,9 @@ const readEmulatorGameCode = async (blob: Blob, core: string): Promise<string | 
 };
 
 /**
- * Names the game that a ROM is a version of, from the code or title inside the ROM. A hack, a revision and usually
+ * Names the game a ROM is a version of, from its code or title. A hack, a revision and usually
  * another region of one game give one key. `gameCode` is the code that was already read from a disc whose `blob`
- * is compressed or zipped. Returns `undefined` for a system or a ROM that names no game, such as an NES ROM.
+ * is compressed or zipped. A system or ROM that names no game, such as NES, gives `undefined`.
  *
  * It reads at most about 130 KiB of a disc: the root directory and SYSTEM.CNF, each capped at 64 KiB.
  */

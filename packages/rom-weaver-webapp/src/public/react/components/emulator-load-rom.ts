@@ -427,7 +427,7 @@ type LoadedEmulatorRom = {
    */
   saveIds?: () => Promise<string[]>;
   fileName: string;
-  /** The product code that the engine read from a disc the player cannot read directly, such as a CHD. */
+  /** The engine's product code for a disc the player cannot read directly, such as CHD. */
   gameCode?: string;
   platform?: string;
   expandedSizeBytes?: number;

@@ -1,5 +1,6 @@
-//! Writes CSO v1 and ZSO images. The CSO layout follows maxcso: the same header fields, block
-//! sizes, index alignment, and raw-block rule, so only the compressed bytes of a block can differ.
+//! Writes CSO v1 and ZSO images. The CSO layout follows the maxcso compressor. It uses the same
+//! header fields, block sizes, index alignment, and raw-block rule. So only the compressed bytes
+//! of a block can differ.
 //! ZSO keeps 2048-byte blocks at every size.
 
 use super::cso::{CSO_INDEX_FLAG, CsoContainerHandler, CsoKind};
@@ -21,7 +22,7 @@ const MAX_IMAGE_BYTES: u64 = 2 << 40;
 /// The sync pattern of a raw 2352-byte CD sector, which an `.iso` never starts with.
 const RAW_SECTOR_SYNC: [u8; 12] = crate::cd_sector::SYNC_PATTERN;
 
-/// Heap of one worker's deflate or LZ4 HC state, both under 300 KiB, and its block buffer.
+/// Heap of one worker's deflate or LZ4 HC state and its block buffer.
 const WORKER_STATE_BYTES: usize = 512 * 1024;
 const THREAD_STACK_BYTES: usize = 2 * 1024 * 1024;
 
@@ -240,9 +241,9 @@ impl CsoImageWriter {
     }
 }
 
-/// Heap a threaded create allocates while its workers run, so it MUST be reserved on the
-/// coordinating thread first: a buffer per task in flight, raw or compressed, plus the one each
-/// worker is filling, and each worker's stack and codec state.
+/// Heap a threaded create allocates while its workers run. It MUST be reserved on the
+/// coordinating thread first. It holds one buffer per task in flight, raw or compressed. It also
+/// holds the buffer each worker is filling, and each worker's stack and codec state.
 fn create_heap_reserve(workers: usize) -> usize {
     bounded_items_for_threads(workers)
         .saturating_add(workers)
@@ -283,8 +284,8 @@ impl CsoContainerHandler {
         })
     }
 
-    /// The size of `input`, once it is known to be an image of 2048-byte sectors: the readers of
-    /// these formats address nothing smaller, so any other file would lose its tail there.
+    /// The size of `input`, once it is known to be an image of 2048-byte sectors. The readers of
+    /// these formats address nothing smaller. So any other file would lose its tail there.
     fn require_sector_image(name: &str, input: &Path) -> Result<u64> {
         let reason = |reason: &str| {
             RomWeaverError::Validation(format!(

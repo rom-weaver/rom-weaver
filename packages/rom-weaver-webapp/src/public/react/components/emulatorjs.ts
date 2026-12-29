@@ -232,8 +232,8 @@ const getBetaSystem = (core: string | null | undefined, platform?: string): stri
 };
 
 /**
- * The core a game takes save files for. A Wii game runs on the dolphin core but keeps each save as a folder in the
- * console's own storage, so it takes neither a GameCube card save nor any other save file.
+ * The core a game takes save files for. A Wii game runs on the dolphin core. But it keeps each save as a folder in
+ * the console's own storage. So it takes no save file, GameCube card saves included.
  */
 const getSaveTargetCore = <Core extends string | undefined>(core: Core, platform?: string): Core | "wii" =>
   isWiiPlatform(platform) ? "wii" : core;

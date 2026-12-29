@@ -76,8 +76,8 @@ struct StoredBlock {
     stored: usize,
 }
 
-/// Decodes one compressed block to exactly `block_bytes`. LZ4 has no end mark, so as in Open PS2
-/// Loader's `ziso.py` the zero padding is dropped until the block decodes.
+/// Decodes one compressed block to exactly `block_bytes`. LZ4 has no end mark. So, as in Open
+/// PS2 Loader's `ziso.py`, zero padding is dropped until the block decodes.
 fn decode_block(kind: CsoKind, stored: &[u8], block_bytes: usize) -> Vec<u8> {
     if kind == CsoKind::Cso {
         let mut inflate = flate2::Decompress::new(false);
@@ -416,8 +416,7 @@ fn a_failed_write_removes_the_partial_image() {
 #[test]
 fn create_heap_reserve_covers_queued_tasks_and_workers() {
     const MIB: usize = 1024 * 1024;
-    // 16 workers: 48 task buffers of 1 MiB, 2.5 MiB of stack and codec state each, and the shared
-    // 32 MiB margin.
+    // 16 workers, in MiB: 48 task buffers, 40 of stacks and codec state, 32 margin.
     assert_eq!(create_heap_reserve(16), (48 + 40 + 32) * MIB);
     assert_eq!(create_heap_reserve(usize::MAX), usize::MAX);
 }
