@@ -217,10 +217,29 @@ impl CliApp {
         {
             return outcome;
         }
+        let msu1_pack = match Self::read_apply_msu1_pack(&args.msu1) {
+            Ok(pack) => pack,
+            Err(error) => {
+                let report = OperationReport::failed_with_error(
+                    OperationFamily::Patch,
+                    None,
+                    "validate",
+                    error,
+                    None,
+                );
+                return self.finish(command, report);
+            }
+        };
+        let msu1_sources = Self::msu1_source_paths(&args.msu1, msu1_pack.as_ref());
+        let output_check = args.output.as_deref().map_or(Ok(()), |output| {
+            Self::ensure_patch_output_preserves_sources(output, &msu1_sources, None)
+        });
         let sources = std::iter::once(&args.input)
             .chain(&args.patches)
             .chain(args.bundle.iter().filter(|path| path.exists()));
-        if let Err(error) = Self::ensure_emit_weave_destination(args, sources) {
+        if let Err(error) = output_check
+            .and_then(|()| Self::ensure_emit_weave_destination(args, sources, &msu1_sources))
+        {
             let report = OperationReport::failed_with_error(
                 OperationFamily::Patch,
                 None,
@@ -247,15 +266,8 @@ impl CliApp {
             ],
             ..PlanReportOptions::default()
         };
-        if let Err(error) = Self::plan_apply_msu1_dry_run(args, &mut options) {
-            let report = OperationReport::failed_with_error(
-                OperationFamily::Patch,
-                None,
-                "validate",
-                error,
-                None,
-            );
-            return self.finish(command, report);
+        if let Some(pack) = msu1_pack {
+            Self::plan_apply_msu1_dry_run(args, &pack, &mut options);
         }
         self.plan_report(
             command,
@@ -265,24 +277,22 @@ impl CliApp {
         )
     }
 
-    /// Add the `--msu1` copies to an apply plan. A pack that cannot be read fails the plan, as
-    /// it fails the apply; one that cannot be copied is a warning. Without an `-o` file, the
-    /// output name is not resolved here, so the plan only notes the copy.
+    /// Add the `--msu1` copies to an apply plan. A pack that cannot be copied is a warning.
+    /// Without an `-o` file, the output name is not resolved here, so the plan only notes the
+    /// copy.
     fn plan_apply_msu1_dry_run(
         args: &PatchApplyCommand,
+        pack: &super::msu1::Msu1Pack,
         options: &mut PlanReportOptions,
-    ) -> Result<()> {
-        let Some(pack) = Self::read_apply_msu1_pack(&args.msu1)? else {
-            return Ok(());
-        };
+    ) {
         let Some(rom) = args.output.as_deref().filter(|path| !path.is_dir()) else {
             options.notes.push(
                 "--msu1 copies the pack beside the output file, which dry run does not resolve without an -o file"
                     .to_string(),
             );
-            return Ok(());
+            return;
         };
-        match super::msu1::plan_apply_msu1_copy(&pack, Some(rom), args.force) {
+        match super::msu1::plan_apply_msu1_copy(pack, Some(rom), args.force) {
             Ok(plan) => {
                 options.writes.extend(
                     plan.target_paths()
@@ -294,7 +304,6 @@ impl CliApp {
             }
             Err(warning) => options.warnings.push(warning),
         }
-        Ok(())
     }
 
     fn plan_extract_dry_run(&self, args: &ExtractCommand) -> AppRunOutcome {

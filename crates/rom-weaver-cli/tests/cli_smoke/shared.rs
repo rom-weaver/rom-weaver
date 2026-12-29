@@ -1328,3 +1328,30 @@ pub(crate) fn terminal_progress_percent_uses_100_scale_for_core_commands() {
     assert_eq!(patch_apply_terminal["status"], "succeeded");
     assert_eq!(patch_apply_terminal["percent"], 100.0);
 }
+
+/// Runs the CLI with every file capped at `limit` bytes, so a longer write fails the way it
+/// does on a full disk.
+#[cfg(unix)]
+pub(crate) fn output_with_file_size_limit(args: &[&str], limit: u64) -> std::process::Output {
+    use std::os::unix::process::CommandExt;
+
+    let mut command = std::process::Command::new(assert_cmd::cargo::cargo_bin!("rom-weaver"));
+    command.args(args);
+    // SAFETY: the closure runs in the forked child before exec and only calls signal and
+    // setrlimit, which are async-signal-safe.
+    unsafe {
+        command.pre_exec(move || {
+            libc::signal(libc::SIGXFSZ, libc::SIG_IGN);
+            let limit = libc::rlimit {
+                rlim_cur: limit,
+                rlim_max: limit,
+            };
+            if libc::setrlimit(libc::RLIMIT_FSIZE, &limit) == 0 {
+                Ok(())
+            } else {
+                Err(std::io::Error::last_os_error())
+            }
+        });
+    }
+    command.output().expect("run rom-weaver")
+}

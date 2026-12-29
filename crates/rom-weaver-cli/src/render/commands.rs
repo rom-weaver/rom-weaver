@@ -892,7 +892,7 @@ pub(super) fn trim_failure_lines(event: &ProgressEvent) -> Option<Vec<String>> {
 
 fn render_no_write(surface: &Surface, event: &ProgressEvent) {
     let command = command_spelling(&event.command);
-    // The warning already names every output that was kept.
+    // The warning already names the first five kept outputs.
     let kept_outputs = event
         .details
         .as_ref()
