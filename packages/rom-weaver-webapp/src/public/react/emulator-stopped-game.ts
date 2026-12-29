@@ -266,9 +266,9 @@ const useStoppedGame = ({
       onStopFailed(reason);
       return;
     }
-    unstoredRef.current = undefined;
     // Another game can have replaced this one while its place was stored.
     if (frameRef.current !== frame) return;
+    unstoredRef.current = undefined;
     setCheckedId(game.entryId);
     const left = takeLeft();
     // A player that is still on its way to its place has none to give.

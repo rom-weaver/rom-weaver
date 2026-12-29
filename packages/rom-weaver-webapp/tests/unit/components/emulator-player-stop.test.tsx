@@ -213,25 +213,47 @@ describe("Stop", () => {
     await waitFor(() => expect(frame.isConnected).toBe(false));
   });
 
-  it("stops the next game while the one it replaced still compresses its place", async () => {
-    openView();
-    const { frame } = await play(() => null);
-    Object.assign(frame.contentWindow as Window, {
-      // The frame goes away before it answers.
-      __romWeaverPackStopState: () => ({
-        data: new Promise(() => undefined),
-        gameLabel: "game.sfc",
-        gameName: SHA1,
-        thumbnail: Promise.resolve(undefined),
-      }),
+  describe("when another game replaces one that still compresses its place", () => {
+    /** Leaves the first game's Stop waiting, and plays the next game. */
+    const replaceStoppingGame = async () => {
+      let failPlace: (reason: Error) => void = () => undefined;
+      const place = new Promise((_, reject) => (failPlace = reject));
+      openView();
+      const { frame } = await play(() => null);
+      Object.assign(frame.contentWindow as Window, {
+        __romWeaverPackStopState: () => ({
+          data: place,
+          gameLabel: "game.sfc",
+          gameName: SHA1,
+          thumbnail: Promise.resolve(undefined),
+        }),
+      });
+      pressStop();
+      await settle();
+      act(() => addEntry(entry({ checksum: "b".repeat(40), fileName: "next.sfc", id: "next" })));
+      const next = await play(undefined, "next.sfc");
+      return { endFirstStop: () => act(async () => failPlace(new Error("The player is gone."))), next };
+    };
+
+    it("stops the next game at once", async () => {
+      const { next } = await replaceStoppingGame();
+      pressStop();
+      expect(await findResume()).toBeTruthy();
+      expect(next.frame.isConnected).toBe(false);
     });
-    pressStop();
-    await settle();
-    act(() => addEntry(entry({ checksum: "b".repeat(40), fileName: "next.sfc", id: "next" })));
-    const next = await play(undefined, "next.sfc");
-    pressStop();
-    expect(await findResume()).toBeTruthy();
-    expect(next.frame.isConnected).toBe(false);
+
+    it("still stops the next game on the second press after its in-game save could not be stored", async () => {
+      const { endFirstStop, next } = await replaceStoppingGame();
+      next.player.saveInGame([2, 3]);
+      storage.failOpens(1);
+      pressStop();
+      expect(await screen.findByText("The game is still running.")).toBeTruthy();
+      await endFirstStop();
+      await settle();
+      storage.failOpens(1);
+      pressStop();
+      await waitFor(() => expect(next.frame.isConnected).toBe(false));
+    });
   });
 
   it("offers Resume when the same ROM is added again, before the game starts", async () => {
