@@ -425,17 +425,17 @@ describe("retainUncompressedWorkerOutputs", () => {
   it("skips retention when disabled, uncompressed, or output is not path-backed", async () => {
     const input = asset();
     const retain = vi.fn();
-    const output = { fileName: "out.bin", size: 1 };
-    await retainUncompressedWorkerOutputs({
-      inputAssets: [input],
-      options: { output: { compression: "none" }, retainUncompressedOutput: retain } as never,
-      workerOutputsById: new Map([[input.id, output as never]]),
-    });
-    await retainUncompressedWorkerOutputs({
-      inputAssets: [input],
-      options: { output: { compression: "zip" } } as never,
-      workerOutputsById: new Map([[input.id, output as never]]),
-    });
+    const pathBacked = { fileName: "out.bin", path: "/work/out", size: 1, vfs: {} };
+    const run = (options: Record<string, unknown>, output: Record<string, unknown>) =>
+      retainUncompressedWorkerOutputs({
+        inputAssets: [input],
+        options: options as never,
+        workerOutputsById: new Map([[input.id, output as never]]),
+      });
+
+    await run({ output: { compression: "none" }, retainUncompressedOutput: retain }, pathBacked);
+    await expect(run({ output: { compression: "zip" } }, pathBacked)).resolves.toBeUndefined();
+    await run({ output: { compression: "zip" }, retainUncompressedOutput: retain }, { fileName: "out.bin", size: 1 });
     expect(retain).not.toHaveBeenCalled();
   });
 });

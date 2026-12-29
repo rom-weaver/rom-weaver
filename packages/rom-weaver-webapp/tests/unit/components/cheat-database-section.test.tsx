@@ -178,6 +178,11 @@ describe("CheatDatabaseSection", () => {
     const dialog = view.getByRole("dialog");
     expect(dialog.querySelector(".cheat-notices")).toBeNull();
     expect(dialog.textContent).not.toContain("Community cheat data can contain errors");
+    // The removed notices were an aside naming the database, its revision, and its license.
+    expect(dialog.querySelector(".cheat-pick-foot")).toBeTruthy();
+    expect(dialog.querySelector("aside")).toBeNull();
+    expect(dialog.textContent).not.toContain(index.sourceRevision);
+    expect(dialog.textContent).not.toContain(index.license);
   });
 
   it("shows the conflict message and the baked ROM cheat summary", async () => {

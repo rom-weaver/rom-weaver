@@ -3884,12 +3884,15 @@ fn apply_patch_bytes_accepts_an_lzma_header_without_compressed_sections() {
 
 #[test]
 fn create_progress_emit_band_treats_zero_total_as_complete() {
-    let context = test_context();
+    let (context, sink) = recording_context(1);
     let progress = CreateProgress::new(&context, "xdelta");
     progress.emit_band(0.0, CREATE_ENCODE_BAND_END, 0, 0);
     // A second emission at the same percent is deduplicated, so the band end is
     // the highest percent this progress can report.
     progress.emit_band(0.0, CREATE_ENCODE_BAND_END, 1, 1);
+
+    let percents: Vec<_> = sink.snapshot().iter().map(|event| event.percent).collect();
+    assert_eq!(percents, vec![Some(CREATE_ENCODE_BAND_END as f32)]);
 }
 
 #[test]

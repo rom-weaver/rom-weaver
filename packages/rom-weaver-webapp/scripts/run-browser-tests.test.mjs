@@ -237,6 +237,7 @@ test("discoverTestFiles: real discovery matches what --list would print", () => 
   // path.basename(file) for each discovered file, sorted.
   const discovered = discoverTestFiles([]);
   const names = discovered.map((file) => path.basename(file));
+  assert.ok(names.includes("webapp.browser.test.js"), "discovery finds the suite");
   assert.deepEqual(names, names.slice().sort(), "discovery is sorted");
   for (const name of names) {
     assert.ok(name.endsWith(".browser.test.js"), `${name} should match the browser test suffix`);
@@ -245,7 +246,7 @@ test("discoverTestFiles: real discovery matches what --list would print", () => 
 
 test("--list output matches selectShard applied to real discovery", () => {
   const files = discoverTestFiles([]);
-  if (files.length < 2) return; // nothing meaningful to shard in a near-empty checkout
+  assert.ok(files.length >= 2, "discovery finds enough files to shard");
   const shard = { index: 1, total: 2 };
   const shardOne = selectShard(files, shard);
   const shardTwo = selectShard(files, { index: 2, total: 2 });
@@ -284,6 +285,7 @@ test("orderSlowestFirst: ties and an empty table fall back to a stable name orde
 
 test("orderSlowestFirst: real discovery keeps every file exactly once", () => {
   const files = discoverTestFiles([]);
+  assert.ok(files.length > 0, "discovery finds files to order");
   const ordered = orderSlowestFirst(files);
   assert.deepEqual(ordered.slice().sort(), files.slice().sort());
 });
