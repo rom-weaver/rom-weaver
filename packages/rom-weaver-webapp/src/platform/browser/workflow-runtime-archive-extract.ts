@@ -452,7 +452,7 @@ const extractNamedEntry = async (
   return createOutput(matched, cleanup);
 };
 
-/** Extract each named entry in its own pass and classify it as a ROM or a patch. */
+/** Extract each named entry in its own pass. Classify each as a ROM or a patch. */
 const extractNamedEntries = async (run: ArchiveExtractRun): Promise<CompressionExtractResult> => {
   const outputs: Awaited<ReturnType<RuntimeWorkerIo["createWorkerOutput"]>>[] = [];
   for (const entryName of run.workflowInput.entries) {
@@ -468,6 +468,7 @@ const extractNamedEntries = async (run: ArchiveExtractRun): Promise<CompressionE
   return createCompressionExtractResult(outputs);
 };
 
+/** Extract one archive run in the mode its workflow input selects. */
 const extractArchive = async (run: ArchiveExtractRun): Promise<CompressionExtractResult> => {
   const { workflowInput } = run;
   // Extract-selected shares the extract-all output mapping: one pass writes every chosen entry, so a

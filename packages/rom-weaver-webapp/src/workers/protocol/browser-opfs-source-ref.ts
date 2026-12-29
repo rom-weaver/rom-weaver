@@ -171,7 +171,7 @@ const getSourceFilePath = (directSource: unknown, source: unknown): string =>
   getStringRecordValue(directSource, "filePath") ||
   getStringRecordValue(source, "filePath");
 
-/** Turn a file handle or Blob into the File to register, or null when the source has neither. */
+/** Turn a file handle or Blob into the File to register. Return null when the source has neither. */
 const resolveVirtualSource = async ({
   blob,
   fallbackFileName,

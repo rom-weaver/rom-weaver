@@ -126,7 +126,7 @@ const GUIDE_CONVERSIONS: Record<string, GuideConversion> = {
   "docs/trim-roms-browser": anyFile({ destination: "trim", labelId: "ui.docs.chooseRomToTrim" }),
 };
 
-/** A guide's picker; a translation uses the one of the English guide it translates. */
+/** A guide's picker. A translation uses its English guide's picker. */
 const guideConversionFor = (slug: string): GuideConversion | undefined => {
   return GUIDE_CONVERSIONS[englishSlugFor(slug)];
 };

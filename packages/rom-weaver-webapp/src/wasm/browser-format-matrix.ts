@@ -489,7 +489,7 @@ type PatchFormatCaseContext = {
   threads: 1 | 2 | "auto";
 };
 
-/** Create a patch in one format and apply it, or check that the format fails the way it is expected to. */
+/** Create and apply a patch in one format, or check that it fails as expected. */
 const runPatchFormatCase = async (context: PatchFormatCaseContext) => {
   const { dir, expectations, format, inputs, runCommand, threads } = context;
   const { modified, modifiedPath, original, originalPath } = inputs;

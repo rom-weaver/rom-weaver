@@ -177,7 +177,7 @@ const cacheStagedSource = (
   return wrapCachedStagedSource(cacheKey, entry);
 };
 
-/** The source's own VFS file when it already lives on this VFS, so staging can use it in place. */
+/** The source's own file, when it is already on this virtual file system (VFS). */
 const resolveDirectVfsSource = (source: unknown, vfs: LargeFileVfs): VfsFileRef | null => {
   const directSource = getNamedSource(source as Parameters<typeof getNamedSource>[0]);
   if (isVfsFileRef(directSource)) return directSource.vfs === vfs ? directSource : null;
@@ -379,7 +379,8 @@ const createBrowserRuntimeVfsIo = ({
     if (cached) return reuseCachedStagedSource(cacheKey, cached, run);
     // Coalesce in-flight preparation so one source does not receive duplicate guest paths.
     // Recheck after failures because another waiter may already have published a replacement stage.
-    // No await may sit between the end of this loop and the publish below, or two waiters could both stage.
+    // Code MUST NOT await between this loop's end and the publish below.
+    // Otherwise two waiters could both stage.
     let inFlight = pendingStages.get(cacheKey);
     while (inFlight) {
       emitBrowserRuntimeVfsTrace(trace, "stageSource awaiting in-flight stage of same source", { scope });

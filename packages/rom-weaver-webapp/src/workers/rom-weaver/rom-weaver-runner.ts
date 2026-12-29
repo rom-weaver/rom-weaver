@@ -584,7 +584,7 @@ const removeRunScratch = async (lease: RomWeaverRunnerLease, scratchPath: string
   }
 };
 
-/** Return a runner after its run, or end it, by what the device can keep warm. */
+/** Return a runner after its run. End it if the device should not keep it warm. */
 const releaseRunnerLease = (
   lease: RomWeaverRunnerLease,
   {
