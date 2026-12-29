@@ -56,6 +56,8 @@ docs/*
 !docs/es/**
 !docs/id
 !docs/id/**
+!docs/de
+!docs/de/**
 !docs/explanation
 !docs/explanation/**
 !docs/hosting

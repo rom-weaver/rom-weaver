@@ -103,13 +103,15 @@ const MANY_ENTRY_SIZE = 4096;
 const E2E_ATTEMPTS = 2;
 const A11Y_APP_PHASES = ["navigation", "accessibility", "hydration"];
 const JOURNEY_PHASES = ["raw-journeys", "archive-journeys"];
-// Each shard names the phases it runs. `a11y-app` and `docs-journeys` split what an unsharded
-// WebKit run executes into two legs that together run every phase once; see docs/development/ci.md.
+// Each shard names the phases it runs. An unsharded run splits into two legs that together run every
+// phase once: `a11y-app` and `docs-journeys` on WebKit, `a11y` and `links-journeys` on Chromium, whose
+// CSS coverage budget needs the app and docs audits in one leg. See docs/development/ci.md.
 const E2E_SHARD_PHASES = {
   a11y: [...A11Y_APP_PHASES, "docs"],
   "a11y-app": A11Y_APP_PHASES,
   "docs-journeys": ["docs", ...JOURNEY_PHASES],
   links: ["links"],
+  "links-journeys": ["links", ...JOURNEY_PHASES],
   journeys: JOURNEY_PHASES,
   "journeys-raw": ["raw-journeys"],
   "journeys-archive": ["archive-journeys"],
