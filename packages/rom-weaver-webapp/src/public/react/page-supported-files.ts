@@ -27,17 +27,31 @@ const TEST_SUPPORTED_FILES = [
 /** Files the Test picker also takes beside a game, such as MSU-1 audio. */
 const TEST_COMPANION_EXTENSIONS = ["msu", "pcm", "msu1", "json"] as const;
 
+// Raw and wrapper extensions come from Rust (`RAW_SAVE_FILE_EXTENSIONS`, `SaveContainerKind::file_extensions`).
+const SAVE_CONTAINERS = ROM_WEAVER_SAVE_FILE_EXTENSIONS.containers;
+type SaveContainerId = (typeof SAVE_CONTAINERS)[number]["id"];
+const saveContainerExtensions = (isGroup: (id: SaveContainerId) => boolean): string[] =>
+  SAVE_CONTAINERS.filter((container) => isGroup(container.id)).flatMap((container) => [...container.extensions]);
+const isGameSharkSpContainer = (id: SaveContainerId): boolean =>
+  id === "shark_port_save" || id === "gameshark_sp_snapshot";
+const SAVE_SUPPORTED_FILES = [
+  { extensions: ROM_WEAVER_SAVE_FILE_EXTENSIONS.raw, labelId: "ui.saves.editor.supported.raw" },
+  { extensions: saveContainerExtensions(isGameSharkSpContainer), labelId: "ui.saves.editor.supported.gamesharkSp" },
+  {
+    extensions: saveContainerExtensions((id) => !isGameSharkSpContainer(id)),
+    labelId: "ui.saves.editor.supported.wrappers",
+  },
+] as const;
+
 /** Every raw save and save wrapper the Save Editor opens. */
-const SAVE_EDITOR_EXTENSIONS: readonly string[] = [
-  ...ROM_WEAVER_SAVE_FILE_EXTENSIONS.raw,
-  ...ROM_WEAVER_SAVE_FILE_EXTENSIONS.containers.flatMap((container) => [...container.extensions]),
-];
+const SAVE_EDITOR_EXTENSIONS: readonly string[] = SAVE_SUPPORTED_FILES.flatMap((group) => [...group.extensions]);
 
 export {
   IDENTIFY_SUPPORTED_FILES,
   PLAYLIST_DISC_EXTENSIONS,
   PPF_UNDO_SUPPORTED_FILES,
   SAVE_EDITOR_EXTENSIONS,
+  SAVE_SUPPORTED_FILES,
   TEST_COMPANION_EXTENSIONS,
   TEST_SUPPORTED_FILES,
 };

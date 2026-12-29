@@ -97,13 +97,37 @@ const SAVE_NAME =
 const EMULATOR_SAVE_EXPORT_NAME =
   /(?:\.rw-emulator-save(?: ?\(\d+\))?\.(?:json|zip)|(?:^|[\\/])rom-weaver-all-saves(?: ?\(\d+\))?\.zip)$/i;
 const SHEET_NAME = /\.(?:cue|gdi)$/i;
-/** Data and audio tracks a cue or gdi sheet names. */
-const TRACK_NAME = /\.(?:bin|raw|img|iso|wav|mp3|aiff?|flac|ogg)$/i;
+/** Audio and raw tracks: beside a sheet, nothing else uses these names. */
+const TRACK_NAME = /\.(?:bin|raw|wav|mp3|aiff?|flac|ogg)$/i;
+/** Disc images, which are a sheet's tracks only when named after it. */
+const IMAGE_TRACK_NAME = /\.(?:img|iso)$/i;
+/** The end of `Game (Track 02)` or `Game_track2`, and the whole of `track02`. */
+const TRACK_SUFFIX = /[ _.-]*\(?track[ _.-]*\d+\)?$/i;
 
 const baseName = (name: string) => name.split(/[\\/]/).pop() || name;
 
 /** `translation.bps.zip` → true: the archive's own name says what it carries. */
 const isPatchArchiveName = (name: string) => isPatchFileName(baseName(name).replace(/\.[^.]+$/, ""));
+
+const readStem = (name: string) =>
+  baseName(name)
+    .replace(/\.[^.]+$/, "")
+    .toLowerCase();
+
+/** Tells which of `entries` are tracks of a cue or gdi sheet among them, judged by name alone. */
+const findSheetTracks = (entries: readonly DropEntry[]) => {
+  const sheetStems = new Set(
+    entries.filter((entry) => SHEET_NAME.test(entry.name)).map((entry) => readStem(entry.name)),
+  );
+  return ({ name }: DropEntry): boolean => {
+    if (!sheetStems.size) return false;
+    if (TRACK_NAME.test(name)) return true;
+    if (!IMAGE_TRACK_NAME.test(name)) return false;
+    const stem = readStem(name);
+    const untracked = stem.replace(TRACK_SUFFIX, "");
+    return sheetStems.has(stem) || (untracked !== stem && (!untracked || sheetStems.has(untracked)));
+  };
+};
 
 const isSaveFileName = (name: string) => SAVE_NAME.test(name) || isGameCubeCardName(name) || isPs2SaveName(name);
 
@@ -145,9 +169,9 @@ const countDropEntries = (entries: readonly DropEntry[]): DropCounts => {
     weaves: 0,
   };
   const romNames: string[] = [];
-  const hasSheet = entries.some((entry) => SHEET_NAME.test(entry.name));
-  const counted = hasSheet ? entries.filter((entry) => !TRACK_NAME.test(entry.name)) : entries;
-  for (const entry of counted) {
+  const isSheetTrack = findSheetTracks(entries);
+  for (const entry of entries) {
+    if (isSheetTrack(entry)) continue;
     if (entry.weave || isWeaveFileName(entry.name)) counts.weaves += 1;
     const kind = classifyDropEntry(entry);
     if (kind !== "rom") {
@@ -237,10 +261,8 @@ const isWrongPageDrop = (view: string, entries: readonly DropEntry[]): boolean =
   const turnsAway = TURNS_AWAY[view];
   if (!(turnsAway && entries.length)) return false;
   // A sheet speaks for its tracks, whose names alone could be anything.
-  const hasSheet = entries.some((entry) => SHEET_NAME.test(entry.name));
-  const wrong = entries.every(
-    (entry) => (hasSheet && TRACK_NAME.test(entry.name)) || turnsAway(entry.name, classifyDropEntry(entry)),
-  );
+  const isSheetTrack = findSheetTracks(entries);
+  const wrong = entries.every((entry) => isSheetTrack(entry) || turnsAway(entry.name, classifyDropEntry(entry)));
   if (wrong) logger.debug("page can use none of the files", { from: view, names: entries.map((entry) => entry.name) });
   return wrong;
 };
@@ -251,11 +273,15 @@ const isWrongPageDrop = (view: string, entries: readonly DropEntry[]): boolean =
  */
 const planFileClaim = (view: string, entries: readonly DropEntry[]): "ask" | "backup" | "redirect" | null => {
   const redirect = planDropRedirect(view, countDropEntries(entries));
-  const hasBackup = entries.some((entry) => classifyDropEntry(entry) === "backup");
-  // The Save Editor also asks when only some of the files are foreign to it.
+  const kinds = entries.map(classifyDropEntry);
+  const hasBackup = kinds.includes("backup");
+  // The Save Editor also asks when only some of the files are foreign to it, or when a save comes with a
+  // name that may be its ROM (`Sonic.bin` with `Sonic.srm`).
+  const hasRomWithSave = kinds.includes("save") && kinds.some((kind) => kind === "rom" || kind === "patch");
   const needsDestination =
     isWrongPageDrop(view, entries) ||
-    (view === "save-editor" && entries.some((entry) => TURNS_AWAY[view]?.(entry.name, classifyDropEntry(entry))));
+    (view === "save-editor" &&
+      (hasRomWithSave || entries.some((entry) => TURNS_AWAY[view]?.(entry.name, classifyDropEntry(entry)))));
   if (needsDestination || (hasBackup && redirect)) return "ask";
   if (hasBackup) return "backup";
   return redirect ? "redirect" : null;

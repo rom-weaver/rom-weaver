@@ -309,6 +309,34 @@ describe("a cue sheet with tracks other than .bin", () => {
   });
 });
 
+describe("an image that is not one of the sheet's tracks", () => {
+  it.each([
+    ["Game (Disc 1).cue", "Game (Disc 1).bin", "Game (Disc 2).iso"],
+    ["hack.cue", "hack.bin", "original.iso"],
+  ])("is a second ROM: %s with %s and %s", (...names) => {
+    expect(countDropEntries(names.map((name) => ({ name }))).roms).toBe(2);
+  });
+
+  it("offers a disc set, or a patch on Apply", () => {
+    expect(plan("Game (Disc 1).cue", "Game (Disc 1).bin", "Game (Disc 2).iso").destinations).toEqual([
+      "playlist",
+      "creator",
+    ]);
+    const entries = ["hack.cue", "hack.bin", "original.iso"].map((name) => ({ name }));
+    expect(planFileClaim("patcher", entries)).toBe("redirect");
+  });
+
+  it.each([
+    ["Game.cue", "Game (Track 02).wav"],
+    ["Game.cue", "track02.mp3"],
+    ["Game.cue", "Game.img"],
+    ["Game.gdi", "track03.iso"],
+    ["Game.cue", "game (Track 1).iso"],
+  ])("still folds the track into one ROM: %s with %s", (...names) => {
+    expect(countDropEntries(names.map((name) => ({ name }))).roms).toBe(1);
+  });
+});
+
 describe("planFileClaim on the Save Editor", () => {
   const claim = (...names: string[]) =>
     planFileClaim(
@@ -318,6 +346,12 @@ describe("planFileClaim on the Save Editor", () => {
 
   it("leaves a save the page opens, whatever its name reads as", () => {
     for (const name of ["vmu.bin", "save.dat", "card.n64"]) expect(claim(name), name).toBeNull();
+  });
+
+  it("routes a ROM that arrives with its save", () => {
+    expect(claim("Sonic.bin", "Sonic.srm")).toBe("ask");
+    expect(claim("Sonic.srm", "Sonic.bin")).toBe("ask");
+    expect(claim("Mario.n64", "Mario.sra")).toBe("ask");
   });
 
   it("asks when any file is not a save", () => {
@@ -346,14 +380,14 @@ describe("each page's picker", () => {
 
   // The Test and Trim pickers list whole families, and some members can never work there.
   it("test refuses only the systems no bundled core plays", () => {
-    expect(refused("test", [...extensionsOf(TEST_SUPPORTED_FILES), ...TEST_COMPANION_EXTENSIONS])).toEqual(
-      "cia msx mx1 mx2 j64 jag col cv sv int wbfs nfs zcia".split(" "),
+    expect(refused("test", [...extensionsOf(TEST_SUPPORTED_FILES), ...TEST_COMPANION_EXTENSIONS]).sort()).toEqual(
+      "cia msx mx1 mx2 j64 jag col cv sv int wbfs nfs zcia".split(" ").sort(),
     );
   });
 
   it("trim refuses only the disc containers that hold no dump it takes", () => {
-    expect(refused("trim", extensionsOf(TRIM_SUPPORTED_FILES))).toEqual(
-      "pbp gcz wbfs wia tgc nfs rvz zcia z3dsx".split(" "),
+    expect(refused("trim", extensionsOf(TRIM_SUPPORTED_FILES)).sort()).toEqual(
+      "pbp gcz wbfs wia tgc nfs rvz zcia z3dsx".split(" ").sort(),
     );
   });
 
