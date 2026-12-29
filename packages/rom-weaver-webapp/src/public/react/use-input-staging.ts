@@ -37,7 +37,7 @@ const isArchiveReclassifiedToPatchError = (error: unknown): boolean =>
 type SessionState = ReturnType<typeof useLocalPatcherSessionState>;
 type RomInputPatch = Omit<Partial<RomInputRowState>, "info"> & { info?: Partial<RomInputRowState["info"]> };
 
-/** The first file of a pass shows its own progress; the ones queued behind it show that they wait. */
+/** The first file of a pass shows its own progress. Files queued behind it show that they wait. */
 const createQueuedProgress = (
   isQueued: boolean,
   initialProgress: ReturnType<typeof createWaitingWorkflowProgress>,
@@ -276,8 +276,8 @@ const getProgressPatchIndex = (event: ProgressEvent) => {
 };
 
 /**
- * Sidecars are only discovered by the first pass, so after a mid-staging reorder or removal
- * the user's list MUST win and newly discovered sidecars MUST be appended after it.
+ * Only the first pass discovers sidecars. After a mid-staging reorder or removal, the user's list MUST win.
+ * Newly discovered sidecars MUST be appended after it.
  */
 const appendSidecarPatches = ({
   currentPatches,
@@ -301,7 +301,7 @@ const appendSidecarPatches = ({
   };
 };
 
-/** Info for every listed patch: what this pass found, else what its card already had, else its file name. */
+/** Info for every listed patch: this pass's result, else its card's info, else its file name. */
 const buildPatchInfoByKey = ({
   getPatchKey,
   infos,

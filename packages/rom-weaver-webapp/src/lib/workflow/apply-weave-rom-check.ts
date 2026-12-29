@@ -80,7 +80,7 @@ const variantSize = (variant: ChecksumVariant, rawSize: number): number | undefi
   return typeof stripped === "number" && Number.isFinite(stripped) ? rawSize - stripped : undefined;
 };
 
-/** The id of the staged variant whose bytes pass every declared check, hashing missing algorithms once. */
+/** The id of the staged variant whose bytes pass every declared check. It hashes missing algorithms once. */
 const matchTransformVariant = async (
   expectation: WeaveRomExpectation,
   asset: InputAsset,

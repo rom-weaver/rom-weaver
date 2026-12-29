@@ -146,8 +146,8 @@ const getExtensionLabel = (fileName: string) => {
   return extension ? `.${extension}` : "";
 };
 
-// A CD-mode CHD is a CD or a GD-ROM, so until its disc format is known, and while its
-// mode is not known, the label gets no extension, not a guess.
+// A CD-mode CHD is a CD or a GD-ROM. While its disc format or mode is unknown, the label gets no
+// extension rather than a guess.
 const getUncompressedChdLabel = (rawFileName: string, metadata: SourceMetadata | undefined) => {
   const chdMode = chdModeFromMetadata(metadata);
   if (chdMode !== "cd") return chdMode ? getExtensionLabel(rawFileName) : "";

@@ -296,7 +296,7 @@ const resolveChdPanelMode = (settings: SettingsLike, source?: unknown): "cd" | "
   return resolvedMode === "cd" ? "cd" : "dvd";
 };
 
-/** The panel of a format with one codec: its codec field, the format's own fields, then the level. */
+/** The panel of a one-codec format: its codec field, the format's own fields, then the level. */
 const buildSingleCodecPanel = (
   key: "rvzCodec" | "sevenZipCodec" | "zipCodec",
   settings: SettingsLike,
@@ -324,8 +324,8 @@ const buildSingleCodecPanel = (
 };
 
 /**
- * GD-ROM media reuses the CD codec set; surface the engine-detected disc type
- * so the output reflects the GD-vs-CD media the create will actually produce.
+ * GD-ROM media reuses the CD codec set. Show the engine-detected disc type, so the output
+ * reflects the GD or CD media that Create will produce.
  * The verdict comes from the Rust ingest/checksum identity pass (`metadata.format`),
  * not a TS regex over the cue text / file name.
  */

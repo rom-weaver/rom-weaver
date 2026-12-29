@@ -9,7 +9,7 @@ const getRunIcon = ({ busy, completed }: { busy: boolean; completed: boolean }) 
   return busy ? undefined : <GitCompare aria-hidden="true" />;
 };
 
-/** The Create output step's run button: create, then download the patch or try it in Apply. */
+/** The Create output step's run button. It creates the patch, then downloads it or tries it in Apply. */
 const CreateOutputAction = ({
   busy,
   canTryPatch,

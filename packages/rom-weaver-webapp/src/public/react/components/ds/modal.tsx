@@ -24,7 +24,7 @@ const getFocusableElements = (root: HTMLElement): HTMLElement[] =>
     return style.display !== "none" && style.visibility !== "hidden";
   });
 
-/** Where Tab has to go instead of its default, or null when the default stays inside the dialog. */
+/** Where Tab goes instead of its default. Null when the default stays inside the dialog. */
 const getTabWrapTarget = (dialog: HTMLElement, focusable: HTMLElement[], backward: boolean): HTMLElement | null => {
   const active = document.activeElement;
   const first = focusable[0];
@@ -36,7 +36,7 @@ const getTabWrapTarget = (dialog: HTMLElement, focusable: HTMLElement[], backwar
   return active === edge || active === dialog ? wrapped : null;
 };
 
-/** Makes everything beside the dialog inert, and returns the call that puts each back as it was. */
+/** Makes the dialog's siblings inert. Returns a call that restores each one's previous state. */
 const inertSiblings = (dialog: HTMLElement): (() => void) => {
   const previousInert = new Map<HTMLElement, boolean>();
   for (const sibling of Array.from(dialog.parentElement?.children ?? [])) {

@@ -202,9 +202,8 @@ const addHashesToSlots = ({ size, reverseOrder, t2count, t2hash }, { segmentLeng
 };
 
 /**
- * Peel slots that hold a single hash until none is left, recording the order in
- * `reverseOrder` and `reverseH`. Returns how many hashes were peeled; the
- * construction succeeded only when that is all of them.
+ * Peel slots that hold one hash until none is left, recording `reverseOrder` and `reverseH`. Returns
+ * the number of hashes peeled. Construction succeeded only if that is all of them.
  * @param {ConstructionState} state @param {FilterGeometry} geometry
  */
 const peelSlots = (
@@ -239,8 +238,8 @@ const peelSlots = (
 };
 
 /**
- * Set the fingerprints in reverse peeling order, so each key's own slot is
- * written after the two slots it depends on.
+ * Set the fingerprints in reverse peeling order.
+ * Each key's own slot is then written after the two slots it depends on.
  * @param {ConstructionState} state @param {FilterGeometry} geometry @param {Uint8Array} fingerprints
  */
 const assignFingerprints = ({ size, reverseOrder, reverseH }, { segmentLength, segmentCountLength }, fingerprints) => {

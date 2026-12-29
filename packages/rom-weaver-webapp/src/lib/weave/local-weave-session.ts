@@ -77,7 +77,7 @@ const listAcquiredCleanups = (
 ): Array<() => Promise<void>> =>
   entries.flatMap((entry) => (entry.status === "fulfilled" && entry.value?.cleanup ? [entry.value.cleanup] : []));
 
-/** Load the MSU-1 files one by one, registering each cleanup as soon as its file is acquired. */
+/** Load the MSU-1 files one by one. Register each cleanup as soon as its file is acquired. */
 const loadMsu1Files = async ({
   acquiredCleanups,
   droppedFiles,

@@ -38,17 +38,16 @@ const toSelectionItem = (
   isPatchRole: boolean,
 ): SelectionItem => {
   const primaryLabel = candidate.type === "file" ? candidate.fileName : candidate.label;
-  // breadcrumbs are [archive, …folders/nested-archives, ] - the first segment is the
-  // source archive (shown as a sub-heading), the rest is the folder path within it
-  // (folded into the name so the entry reads "folder › patch").
+  // The first breadcrumb is the source archive, shown as a sub-heading. The rest is the folder path,
+  // joined into the name so the entry reads "folder › patch".
   const breadcrumbs = stripOperationScopeChain(
     (candidate.breadcrumbs || []).map((segment) => segment.trim()).filter(Boolean),
     (segment) => segment,
   );
   const [archiveLabel, ...folderSegments] = breadcrumbs;
   const nameWithFolder = folderSegments.length ? `${folderSegments.join(" › ")} › ${primaryLabel}` : primaryLabel;
-  // The same-named "replace from archive" default: pre-checked in the picker and tagged so the eye
-  // lands on it, while every candidate stays selectable.
+  // The same-named "replace from archive" default is pre-checked and tagged so the eye lands on it.
+  // Every candidate stays selectable.
   const defaultSelected = candidate.type === "file" && candidate.defaultSelected;
   return {
     defaultSelected: defaultSelected || undefined,

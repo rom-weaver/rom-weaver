@@ -24,7 +24,7 @@ const groupCheatsByPosition = (cheats: readonly WeaveCheatSelection[], patchCoun
   return groups;
 };
 
-/** Compare codes MUST resolve against the bytes at their chosen position, so the patches before it run first. */
+/** Compare codes MUST resolve against the bytes at their position, so earlier patches run first. */
 const applyPrefixPatches = async ({
   patchBasis,
   prefix,
@@ -58,10 +58,10 @@ const applyPrefixPatches = async ({
   });
 };
 
-/** The ids in use across the exported stack, and how many cheat patches have been numbered so far. */
+/** The ids in use across the exported stack, and the count of numbered cheat patches. */
 type CheatPatchIds = { cheatCount: number; taken: Set<string> };
 
-/** Turn a classified cheat into a weave patch, under the next number and an id that no other patch has. */
+/** Turn a classified cheat into a weave patch, with the next number and an unused id. */
 const takeNextCheatPatch = ({
   ids,
   record,
@@ -93,7 +93,7 @@ const takeNextCheatPatch = ({
   };
 };
 
-/** Append the cheats of one position to the stack, resolved against the output of the patches before it. */
+/** Append one position's cheats to the stack, resolved against the earlier patches' output. */
 const appendCheatGroup = async ({
   classify,
   expanded,

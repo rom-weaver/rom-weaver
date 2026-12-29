@@ -109,9 +109,8 @@ const getSectionNotices = ({
 type ManualNameNote = { manual: boolean; result: ApplyWorkflowResult };
 
 /**
- * Whether the pending result was run under a manual name. Noted when a result is first seen, before
- * the name can be cleared. A manually named run's resolved/result name must not leak back in as the
- * automatic name afterwards.
+ * Whether the pending result ran under a manual name. Noted when first seen, before the name can be cleared.
+ * A manually named run's resolved/result name MUST NOT leak back in as the automatic name afterwards.
  */
 const noteManuallyNamedResult = (
   noteRef: MutableRefObject<ManualNameNote | null>,
@@ -147,7 +146,7 @@ const getPatchVerdicts = (infos: StagedInputInfo[], strictInputChecksumValidatio
     checksumOverrideNamesDamagedPatch:
       hasStrictInputChecksumMismatch &&
       mismatches.every((info) => isPatchFileChecksumFailure(info.validationErrorCode)),
-    // A DCP fault has no "Apply anyway" override, so the blocked reason must not offer one.
+    // A DCP fault has no "Apply anyway" override, so the blocked reason MUST NOT offer one.
     dcpPatchBlocked: infos.some((info) => info.dcp && info.validationState === "invalid"),
     hasStrictInputChecksumMismatch,
     patchValidationBlocked: infos.some(
@@ -206,7 +205,7 @@ const findRomInputRow = (rows: RomInputRowState[], rowId: string, order: number 
   rows.find((entry) => entry.id === rowId) ||
   (typeof order === "number" ? rows.find((entry) => entry.order === order) : undefined);
 
-/** Fold a staging update into its row, or add the row when the list has none for it yet. */
+/** Fold a staging update into its row. Add the row when the list has none for it yet. */
 const mergeRomInputRow = (
   current: RomInputRowState[],
   rowId: string,
@@ -226,9 +225,9 @@ const mergeRomInputRow = (
   const nextRow = createRomInputRow({
     ...existing,
     ...patch,
-    // Detail-less ticks (`probe-identity`, `probe-variant-plan`) parse to an empty array, not
-    // undefined, so `??` would blank a resolved archive path for a frame. Only a non-empty
-    // parse replaces it - matching how `archiveName` falls through on "".
+    // Detail-less ticks (`probe-identity`, `probe-variant-plan`) parse to an empty array, not undefined.
+    // So `??` would blank a resolved archive path for a frame. Only a non-empty parse replaces it,
+    // matching how `archiveName` falls through on "".
     archivePathEntries: info.parentCompressions?.length
       ? info.parentCompressions
       : ((patch as Partial<RomInputRowState>).archivePathEntries ?? existing.archivePathEntries),
@@ -268,13 +267,13 @@ const planPatchStage = (previous: StageSync, current: StageSync): PatchStagePlan
   if (inputsChanged) return patchesChanged ? stageAll : { kind: "input-only" };
   if (!patchesChanged) return { kind: "unchanged" };
 
-  // Reordering and removing patches only rearrange/drop files already staged in OPFS;
-  // as long as no current patch is new, there is nothing to (re-)stage - just record order.
+  // Reordering and removing patches only rearrange or drop files already staged in the Origin Private
+  // File System (OPFS). With no new patch, nothing needs staging, so only the order is recorded.
   const previousPatchKeys = new Set(previous.keys);
   if (current.keys.every((key) => previousPatchKeys.has(key))) return { kind: "rearranged" };
-  // A single in-place replace (same length, exactly one slot swapped): re-stage just that
-  // slot so the untouched cards keep their resolved state + verdicts. Multi-slot swaps fall
-  // back to the full re-stage (matching the controller's clear-and-re-add).
+  // A single in-place replace (same length, one slot swapped) re-stages only that slot. The untouched
+  // cards keep their resolved state and verdicts. Multi-slot swaps re-stage everything, matching the
+  // controller's clear-and-re-add.
   if (current.keys.length === previous.keys.length) {
     const replaced = current.keys.flatMap((key, index) => (key === previous.keys[index] ? [] : [index]));
     const [index] = replaced;

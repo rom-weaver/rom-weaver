@@ -252,7 +252,7 @@ const captureBootFrame = async (
 };
 
 /**
- * Whether the player or its core has reported that the game cannot start. The core's detail comes back only when the
+ * Whether the player or its core reports that the game cannot start. The core's detail comes back only when the
  * player did not set `failedToStart`.
  */
 const readStartFailure = (

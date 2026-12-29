@@ -691,7 +691,7 @@ const buildSheetTrackAssets = (
   return { missingReferences, trackAssets };
 };
 
-/** Group one cue or gdi sheet with its tracks (and a cue's sibling gdi), marking each grouped file as used. */
+/** Group one cue or gdi sheet with its tracks, plus a cue's sibling gdi. Mark each grouped file as used. */
 const buildSheetGroup = (
   sheetFile: PatchFileInstance,
   sheetIndex: number,

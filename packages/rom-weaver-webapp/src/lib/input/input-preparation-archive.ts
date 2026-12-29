@@ -596,7 +596,7 @@ type IngestOutputs = Pick<
   "result" | "outputs" | "patchOutputs" | "identifyRetry" | "identifyUnavailable"
 >;
 
-/** Fail an ingest that extracted no ROM payload, telling the host when the archive holds only patches. */
+/** Fail an ingest that extracted no ROM payload. Tell the host when the archive holds only patches. */
 const rejectIngestWithoutRomPayload = (
   archiveFile: PatchFileInstance,
   options: InputPreparationOptions,
@@ -670,7 +670,7 @@ const createIngestLeafFile = async ({
   return file;
 };
 
-/** Group a disc's tracks under the cue and/or gdi sheet that describes them; at least one sheet is present. */
+/** Group a disc's tracks under the cue and/or gdi sheet that describes them. At least one sheet is present. */
 const buildDiscGroupAssets = ({
   compressionFormat,
   cueFile,

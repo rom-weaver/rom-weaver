@@ -37,7 +37,7 @@ const getCheatOrder = (entries: MixedEntry[], disabledFlags?: readonly boolean[]
 
 type CheatPosition = { id: string; position: number };
 
-/** Places each cheat card before the patch it was dragged to; an unplaced one follows the patches. */
+/** Places each cheat card before the patch it was dragged to. An unplaced one follows the patches. */
 const mixListEntries = (
   cheatIds: readonly string[],
   cheatOrder: readonly CheatPosition[],
@@ -98,8 +98,8 @@ const PatchCountMeta = ({
 };
 
 /**
- * One list-level order warning: the first enabled patch whose input matches a patch it
- * does not follow. Fixing one link re-plans the chain; any remaining break surfaces next.
+ * One list-level order warning, for the first enabled patch whose input matches a patch it does not
+ * follow. Fixing one link re-plans the chain, and any remaining break shows next.
  */
 const PatchOrderNote = ({
   disabledFlags,

@@ -504,7 +504,7 @@ const VariantGroups = ({
 const hasExpectedChecks = (expected: SourceInfoExpectedChecks | undefined): boolean =>
   !!(Object.keys(expected?.checksums || {}).length || typeof expected?.size === "number");
 
-/** The computed set the expectation describes: the file's own checks, else the first variant that fits. */
+/** The computed set the expectation describes. That is the file's own checks, else the first fitting variant. */
 const findExpectedMatch = (
   expected: SourceInfoExpectedChecks,
   base: ComputedCheckSet,
@@ -540,7 +540,7 @@ const BaseCheckRows = ({
   </>
 );
 
-/** Every computed group plus the expected one, for a file that does not satisfy an expectation. */
+/** Every computed group plus the expected one, for a file that fails an expectation. */
 const UnmatchedCheckGroups = ({
   baseGroupLabel,
   baseRows,

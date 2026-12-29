@@ -15,7 +15,7 @@ import {
 
 type CalculatedChecksums = Awaited<ReturnType<typeof calculateStandardInputChecksumsForFile>>;
 
-/** Store the checksums that staging already computed; false when the file has none and must be hashed. */
+/** Store the checksums that staging already computed. Returns false when the file has none and must be hashed. */
 const storePrecomputedChecksums = (
   asset: InputAsset,
   checksumTimeMs: number,
@@ -33,7 +33,7 @@ const storePrecomputedChecksums = (
   return true;
 };
 
-/** Store a finished checksum run. The caller stores `romProbe`, which only some workflows keep. */
+/** Store a finished checksum run, except `romProbe`, which only some workflows keep. */
 const storeCalculatedChecksums = (asset: InputAsset, result: CalculatedChecksums, startedAt: number): void => {
   asset.checksums = result.checksums;
   asset.checksumVariants = result.variants;

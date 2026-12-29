@@ -122,7 +122,7 @@ const resumeActiveContext = (gameName: string): boolean => {
   return false;
 };
 
-/** Reuse the prepared context when it is for this game, or when either side names no game. */
+/** Reuse the prepared context for this game, or when either side names no game. */
 const reusePendingContext = (gameName: string | undefined): boolean => {
   if (!pendingContext) return false;
   const isForAnotherGame = !!gameName && !!pendingContext.gameName && pendingContext.gameName !== gameName;

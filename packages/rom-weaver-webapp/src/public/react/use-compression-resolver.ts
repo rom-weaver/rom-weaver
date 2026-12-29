@@ -47,8 +47,8 @@ const isSpecialOutputCompression = (compression: CompressionFormat | string | nu
   isRomSpecificCompressionFormat(compression);
 
 // A `.bin` is a disc only on header evidence, which the engine reports while the ROM row is still
-// staging (before its checksums land). Until then the default is unknown, so the picker waits instead of showing one value and
-// flipping to another.
+// staging, before its checksums. Until then the default is unknown, so the picker waits instead of
+// showing one value and flipping to another.
 const isDiscEvidencePending = (firstRom: RomInputRowState | undefined, sourceSize: number | null | undefined) => {
   if (!(firstRom && isAwaitingChecksums(firstRom))) return false;
   const extension = getFileNameExtension(String(firstRom.info?.fileName || ""));
@@ -173,16 +173,16 @@ const createLabelSourceMetadata = (firstRom: RomInputRowState | undefined) => {
     mode: firstRom?.chdCodecMode === "dvd" ? undefined : firstRom?.chdMode,
     // A staged disc track carries its sheet, which makes the uncompressed output several files.
     cueText: firstRom?.cueText,
-    // Engine-derived optical medium ("CD"/"GD-ROM"/"DVD") from the ingest/checksum
-    // identity pass; the CHD output panel reads it for the disc label instead of
-    // re-deriving GD-vs-CD from the cue text / file name in TS.
+    // The engine's ingest/checksum identity pass reports the optical medium ("CD", "GD-ROM" or "DVD").
+    // The CHD output panel reads it for the disc label, instead of re-deriving GD-vs-CD in TS from the
+    // cue text or file name.
     format: romType?.discFormat,
     gdiText: firstRom?.gdiText,
     // Engine platform verdict; "Microsoft Xbox" keeps CHD out of the format list for an XISO.
     platform: romType?.platform,
-    // Engine-recommended rom-specific container (chd/rvz/z3ds) from the ingest identity
-    // pass. Content-detected (works on a bare .iso), so it drives the auto output format
-    // ahead of the extension heuristics - a GameCube .iso picks RVZ, not 7z/CHD.
+    // Engine-recommended ROM-specific container (chd/rvz/z3ds) from the ingest identity pass. It is
+    // content-detected, even on a bare .iso, so it drives the auto output format ahead of extension
+    // heuristics. A GameCube .iso picks RVZ, not 7z/CHD.
     recommendedFormat: romType?.recommendedFormat,
   };
   const known = Object.entries(metadata).filter(([, value]) => !!value);
@@ -197,8 +197,8 @@ const createCompressionLabelSource = (
   if (!selectedInputFileName) return baseSource;
   if (baseSource && typeof baseSource === "object") {
     const metadata = createLabelSourceMetadata(firstRom);
-    // Spreading a File drops its prototype getters (size included), so the
-    // byte size is carried over explicitly for disc-image heuristics.
+    // Spreading a File drops its prototype getters, including size. Carry the byte size over for
+    // disc-image heuristics.
     const baseSize = firstRom?.size ?? getBinarySourceSize(baseSource);
     return {
       ...(baseSource as unknown as Record<string, unknown>),

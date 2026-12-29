@@ -770,7 +770,7 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
     }
   }
 
-  /** Add the sidecar patches found in one input's archive, asking which to use when there are several. */
+  /** Add the sidecar patches found in one input's archive. Ask which to use when there are several. */
   private async addStageSidecarPatches(
     stage: StagedSource<TSource>,
     sidecarPatches: PreparedSidecarPatch[],
@@ -970,7 +970,7 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
     else clearApplyPatchTarget(stage);
   }
 
-  /** Target the one asset that `member` names; an unknown or ambiguous member leaves the patch without a target. */
+  /** Target the one asset that `member` names. An unknown or ambiguous member leaves the patch without a target. */
   private assignMemberTarget(stage: StagedSource<TSource>, member: string): void {
     const matches = findMemberAssets(member, this.getPatchableInputAssets(), this.getBareMemberRule());
     if (matches.length === 1) assignApplyPatchTarget(stage, matches[0] as InputAsset);
@@ -2083,8 +2083,8 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
     return { pending, skippedDisabled };
   }
 
-  /** Resolve each chain's layout, which can re-run its preflights, then stamp it with its fingerprint. Returns
-   * the patches whose layout could not be resolved; those keep their probe verdict and are not validated. */
+  /** Resolve each chain's layout, which can re-run its preflights, then stamp it with its fingerprint. Returns the
+   * patches whose layout could not be resolved. Those keep their probe verdict and are not validated. */
   private async resolveAndFingerprintChains(
     chainsByTarget: ReadonlyMap<string, PatchPlanEntry<TSource>[]>,
     options: ValidatePatchesOptions | undefined,

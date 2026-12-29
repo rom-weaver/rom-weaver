@@ -108,7 +108,7 @@ const getCodeCardState = (writeCount: number, blockedReason: unknown): { state?:
   return blockedReason ? { state: "warn" } : {};
 };
 
-/** One code from the textarea, with the ROM writes it resolved to or why it has none. */
+/** One code from the textarea, with its resolved ROM writes or why it has none. */
 const CheatCodeCard = ({
   disabled,
   entry,

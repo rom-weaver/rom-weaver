@@ -27,7 +27,7 @@ const groupPlanEntriesByTarget = <TSource>(
   return chainsByTarget;
 };
 
-/** Drop what is stored for targets that no longer have a live chain. */
+/** Drop stored entries for targets without a live chain. */
 const deleteTargetsWithoutChain = (stored: Map<string, unknown>, chainsByTarget: ReadonlyMap<string, unknown>) => {
   for (const targetId of stored.keys()) {
     if (!chainsByTarget.has(targetId)) stored.delete(targetId);
@@ -35,8 +35,8 @@ const deleteTargetsWithoutChain = (stored: Map<string, unknown>, chainsByTarget:
 };
 
 /**
- * The chain's target when its layout has to be probed: the ROM has a header or byte-order variant, and
- * a patch after the first leaves its basis to the engine.
+ * The chain's target when its layout must be probed. That needs a header or byte-order variant on the
+ * ROM, and a later patch that leaves its basis to the engine.
  */
 const getLayoutProbeTarget = <TSource>(
   chain: PatchPlanEntry<TSource>[],
@@ -95,7 +95,7 @@ const createChainFingerprint = <TSource>(
     weaveRom,
   });
 
-/** The chain on isolated states that keep the original bytes, so a probe leaves the real rows alone. */
+/** The chain on isolated states that keep the original bytes. Probes then leave the real rows alone. */
 const createLayoutProbes = <TSource>(chain: PatchPlanEntry<TSource>[]): PatchPlanEntry<TSource>[] =>
   chain.map((entry) => ({
     ...entry,
@@ -111,7 +111,7 @@ const createLayoutProbes = <TSource>(chain: PatchPlanEntry<TSource>[]): PatchPla
     },
   }));
 
-/** Show each probe's message on its real row, as a retryable "unknown" rather than a verdict. */
+/** Show each probe's message on its real row. It is a retryable "unknown", not a verdict. */
 const keepProbeVerdicts = <TSource>(chain: PatchPlanEntry<TSource>[], probes: PatchPlanEntry<TSource>[]): void => {
   for (const [index, entry] of chain.entries()) {
     const verdict = probes[index]?.stage.state.patchValidation;

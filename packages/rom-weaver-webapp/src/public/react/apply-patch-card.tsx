@@ -83,8 +83,8 @@ type PatchCardProps = {
   wrongRomAllowance?: WrongRomAllowance;
 };
 
-// A member lane names its track so the shared-check heading is unambiguous; the
-// whole-source lanes carry no member, so they read as the plain source name.
+// A member lane names its track, so the shared-check heading is unambiguous. Whole-source lanes have
+// no member and show the plain source name.
 const getMemberSuffix = (selectedInput: NonNullable<PatchCardProps["meta"]>["input"]) =>
   selectedInput?.member ? ` / ${selectedInput.member}` : "";
 
@@ -133,9 +133,8 @@ const renderPatchDescription = (index: number, description: string | undefined) 
   ) : undefined;
 
 /**
- * The first archive-path entry is the source archive itself (shown in the Files
- * drawer / picker); the rest is the folder path within it, surfaced inline on the
- * name. A custom display name replaces the whole title, folder prefix included.
+ * The first archive-path entry is the source archive, shown in the Files drawer and picker. The rest is
+ * the folder path, shown inline on the name. A custom display name replaces the whole title, folders included.
  */
 const patchFolderPath = (item: PatchStackItemState, meta: WeavePatchMeta | undefined): string | undefined => {
   if (meta?.name) return undefined;
@@ -237,16 +236,14 @@ const resolvePatchCardStatus = (
   return {
     cardState: staging ? undefined : settledState,
     needsAnotherRom,
-    // A patch pulled from a container archive extracts before it is parsed; the
-    // runtime labels that stage "extracting …". (Patch rows have no validationPhase,
-    // so the label is the available signal here - unlike ROM inputs.)
+    // A patch from a container archive is extracted before it is parsed. The runtime labels that stage
+    // "extracting …". Patch rows have no validationPhase, unlike ROM inputs, so the label is the signal.
     patchExtracting: /extract/i.test(String(stagingProps?.label ?? "")),
     percent: stagePercent(stagingProps),
     staging,
     verdict,
-    // Verification is the second phase: once the ROM is ready, the deferred dry-run runs while
-    // the card already shows its full body (Extract + Checks). A top-edge bar carries
-    // that async work - a later phase following the "Reading…" staging bar.
+    // Verification runs once the ROM is ready, as a deferred dry run on the full card body (Extract +
+    // Checks). A top-edge bar shows that work, after the "Reading…" staging bar.
     verifying: !(staging || isDisabled) && item.validationState === "verifying",
   };
 };

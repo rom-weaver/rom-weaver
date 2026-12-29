@@ -392,9 +392,8 @@ const assertPatchDependencies = (rows: WeaveExportRow[]) => {
 };
 
 /**
- * The exported rom.checks are the staged ROM's computed values; a
- * different expected base ROM is expressed as the first patch's input
- * checks (which the weave schema prefers over rom.checks).
+ * The exported rom.checks are the staged ROM's computed values. A different expected base ROM goes in
+ * the first patch's input checks, which the weave schema prefers over rom.checks.
  */
 const getRomCheckFields = (rom: NonNullable<WeaveExportSources["rom"]>) => {
   const romChecksums = { ...rom.checksums };
@@ -426,8 +425,8 @@ const getWeaveCreateOptions = ({
   ...getRomCheckFields(rom),
   ...(outputHeader === "keep" || outputHeader === "strip" ? { outputHeader } : {}),
   ...(rom.member ? { romMember: rom.member } : {}),
-  // The ROM is never distributed unless explicitly bundled: its weave
-  // entry keeps checks only and the applying user supplies the file.
+  // The ROM is never distributed unless explicitly bundled. Its weave entry keeps checks only, and the
+  // applying user supplies the file.
   ...(weaveRom ? {} : { noWeaveRom: true }),
 });
 
@@ -436,7 +435,7 @@ const disposeUnretainedOutputs = (outputs: PublicOutput[], retained: ReadonlySet
     outputs.filter((output) => !retained.has(output)).map((output) => output.dispose().catch(() => undefined)),
   );
 
-/** Read the session once the work that is on its way into it has settled, with the revision it was read at. */
+/** Read the session after pending work on it settles, with the revision it was read at. */
 const readSettledSession = async ({
   getPatchIds,
   getRevision,
@@ -465,7 +464,7 @@ const readSettledSession = async ({
     return { packedRevision, patchIds, sources };
   };
   let session: Awaited<ReturnType<typeof readSources>>;
-  // The files and the patch IDs are matched by position, so files that changed during the read are read again.
+  // The files and patch IDs are matched by position, so files that changed during the read are read again.
   // An edit made just before the press can also arrive during the read. It MUST NOT count as a later change.
   do session = await readSources();
   while (session.packedRevision !== getRevision() || !isSameKeyList(session.patchIds, getPatchIds()));
@@ -564,7 +563,7 @@ const useWeaveExport = ({
     abortControllerRef.current = abortController;
     disposeWeaveOutput(overtakenOutputRef.current);
     overtakenOutputRef.current = null;
-    // An overtaken export is saved but no longer matches the choices on screen, so it is not kept on offer.
+    // An overtaken export is saved but no longer matches the screen, so it is not kept on offer.
     const keepOutput = (output: PublicOutput, overtaken: boolean) => {
       if (overtaken) {
         overtakenOutputRef.current = output;

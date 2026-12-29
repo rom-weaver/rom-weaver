@@ -557,13 +557,9 @@ const scrollDeltaForAnchored = (
 };
 
 /**
- * The page cannot scroll past either end, and a card placed for a scroll
- * that falls short would miss its row by the difference. A page that
- * reports no scrollable height is left to the scroll start check. A phone
- * card hangs below its row, so placing it lengthens the page down to its
- * spacer (see dropzone.css): the scroll that clears the dock is reachable
- * even when the page as measured now ends above it. `hangingBottom` is that
- * card's bottom edge.
+ * Caps the scroll at the page end, so a card is never placed for a scroll that falls short. A phone card
+ * hangs below its row and lengthens the page down to its spacer (see dropzone.css). `hangingBottom` is that
+ * card's bottom edge. A page that reports no scrollable height is left to the scroll start check.
  */
 const getReachableDelta = (top: number, hangingBottom: number | null) => {
   const pageEnd = hangingBottom === null ? 0 : window.scrollY + hangingBottom + dockHeight() + GUIDE_MARGIN;
@@ -601,7 +597,7 @@ const unionRect = (rect: GuideRect, other: GuideRect | undefined): GuideRect => 
   return { bottom, height: bottom - top, left, top, width };
 };
 
-/** How far the page has to scroll for a step's row and card to be in view, or 0 to stay put. */
+/** How far the page scrolls to bring a step's row and card into view, or 0 to stay put. */
 const getRevealShift = (
   target: HTMLElement,
   dialog: HTMLElement,
@@ -844,7 +840,7 @@ const SampleTutorialStart = ({
   );
 };
 
-const getPipState = (index: number, stepIndex: number) => {
+const getPipState = ({ index, stepIndex }: { index: number; stepIndex: number }) => {
   if (index < stepIndex) return "done";
   return index === stepIndex ? "current" : undefined;
 };
@@ -852,7 +848,7 @@ const getPipState = (index: number, stepIndex: number) => {
 const TutorialPips = ({ stepIndex, steps }: { stepIndex: number; steps: readonly SampleTutorialStep[] }) => (
   <span aria-hidden="true" className="sample-tutorial-pips">
     {steps.map((candidate, index) => (
-      <i data-state={getPipState(index, stepIndex)} key={candidate.title} />
+      <i data-state={getPipState({ index, stepIndex })} key={candidate.title} />
     ))}
   </span>
 );
