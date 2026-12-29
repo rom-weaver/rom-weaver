@@ -2,7 +2,9 @@ use rom_weaver_checksum::artifact_match::{ArtifactFingerprint, FingerprintCompon
 use rom_weaver_core::ComponentRole;
 
 use super::identify_command::{IdentifyDatabaseSet, IdentifyStatus};
-use super::selection_resolution::{SelectionExtract, SelectionResolutionOptions};
+use super::selection_resolution::{
+    ExtractSelectionRequest, SelectionExtract, SelectionResolutionOptions,
+};
 use super::*;
 
 #[path = "ingest_command/bare_source.rs"]

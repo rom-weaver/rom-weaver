@@ -148,7 +148,8 @@ pub(super) fn render_success(
     }
 }
 
-/// The command as it is typed. Events join a command group and its subcommand with `-`.
+/// The canonical command, with a space between a command group and its subcommand, as in
+/// `patch apply`. Events join a group and its subcommand with `-`.
 pub(super) fn command_spelling(command: &str) -> String {
     for group in ["patch", "weave", "save", "header"] {
         if let Some(subcommand) = command
@@ -174,11 +175,11 @@ pub(super) fn changes_database(event: &ProgressEvent) -> bool {
 
 /// Whether `render_success` puts this event's result on stderr.
 pub(super) fn states_result_on_stderr(event: &ProgressEvent) -> bool {
-    changes_database(event)
-        || (matches!(event.command.as_str(), "trim" | "save-set" | "save-create")
-            && !has_emitted_files(event)
-            && !is_dry_run(event)
-            && !is_save_preview(event))
+    let reports_change_without_files =
+        matches!(event.command.as_str(), "trim" | "save-set" | "save-create")
+            && !has_emitted_files(event);
+    let is_preview = is_dry_run(event) || is_save_preview(event);
+    changes_database(event) || (reports_change_without_files && !is_preview)
 }
 
 /// One `wrote PATH (size, codec)` diagnostic per emitted file accepted by `include`.

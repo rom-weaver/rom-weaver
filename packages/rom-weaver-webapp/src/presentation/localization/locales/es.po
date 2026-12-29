@@ -2215,11 +2215,6 @@ msgstr "Captura"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.cliFoot"
-msgstr "Cargo, cargo-binstall y mise instalan solo el ejecutable, por lo que necesitan rom-weaver setup para descargar las bases de datos de identify y de cheats. Todos los métodos de instalación, con sumas de verificación y completado de shell, están en la guía de instalación."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.romHeader.cartridge"
 msgstr "Cartucho"
 
@@ -8382,6 +8377,11 @@ msgstr "Región y bloque de la tarjeta"
 #: src/presentation/localization/messages.ts
 msgid "ui.related.heading"
 msgstr "Relacionado"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.home.cliFoot"
+msgstr "Los binarios publicados llevan integradas las bases de datos de identify y de cheats, incluidos los de cargo-binstall y mise. Una compilación desde el código fuente con cargo install necesita rom-weaver setup para descargarlas. Todos los métodos de instalación, con sumas de verificación y completado de shell, están en la guía de instalación."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

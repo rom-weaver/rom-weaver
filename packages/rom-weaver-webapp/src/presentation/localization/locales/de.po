@@ -2215,11 +2215,6 @@ msgstr "Aufnahme"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.cliFoot"
-msgstr "Cargo, cargo-binstall und mise installieren nur die ausführbare Datei, daher benötigen sie rom-weaver setup, um die Identify- und Cheat-Datenbanken herunterzuladen. Alle Installationsmethoden, mit Prüfsummen und Shell-Vervollständigungen, stehen in der Installationsanleitung."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.romHeader.cartridge"
 msgstr "Modul"
 
@@ -8382,6 +8377,11 @@ msgstr "Region und Speicherblock"
 #: src/presentation/localization/messages.ts
 msgid "ui.related.heading"
 msgstr "Verwandt"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.home.cliFoot"
+msgstr "Release-Binärdateien enthalten die Identify- und Cheat-Datenbanken bereits, auch die von cargo-binstall und mise. Ein mit cargo install aus dem Quellcode erstellter Build benötigt rom-weaver setup, um sie herunterzuladen. Alle Installationsmethoden, mit Prüfsummen und Shell-Vervollständigungen, stehen in der Installationsanleitung."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

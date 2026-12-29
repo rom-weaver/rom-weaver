@@ -109,9 +109,6 @@ pub(super) fn user_database_is_outdated(database_dir: &Path) -> bool {
 /// How many packs are compiled into this binary; `None` when it has no data.
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) fn builtin_packs() -> Option<usize> {
-    if !cfg!(feature = "bundled-identify-data") {
-        return None;
-    }
     let packs = crate::builtin_data::root()?.join("packs");
     crate::builtin_data::entry_names(&packs)
         .ok()

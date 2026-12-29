@@ -105,13 +105,14 @@ try {
 
   // A release binary carries the identify data. An empty data directory and no
   // network call leave the compiled-in copy as the only possible source.
-  const setup = run(["setup", "--json"], {
-    ...process.env,
-    ROM_WEAVER_DATA_DIR: path.join(temp, "data"),
-  });
+  const builtInOnly = { ...process.env, ROM_WEAVER_DATA_DIR: path.join(temp, "data") };
+  const setup = run(["setup", "--json"], builtInOnly);
   assert.equal(JSON.parse(setup.trim()).details.built_in, true, "identify data is built in");
   // The install scripts skip the data download when a dry run says this.
   assert.match(run(["setup", "--dry-run", "--json"]), /identify database is built in/u);
+  // A lookup reads a compressed pack out of the compiled-in data, which `setup` does not.
+  // The checksum is Super Mario Bros. (World) without its iNES header.
+  assert.match(run(["identify", "--hash", "3337ec46", "--json"], builtInOnly), /Super Mario Bros/u);
 
   for (const format of ["zip", "7z"]) {
     const archive = path.join(temp, `archive.${format}`);

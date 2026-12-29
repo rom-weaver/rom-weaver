@@ -1646,7 +1646,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.home.cliFoot": msg({
     id: "ui.home.cliFoot",
     message:
-      "Cargo, cargo-binstall, and mise install the executable alone, so they need rom-weaver setup to download the identify and cheat databases. Every install method, with checksums and shell completions, is in the install guide.",
+      "Release binaries have the identify and cheat databases built in, including those from cargo-binstall and mise. A cargo install source build needs rom-weaver setup to download them. Every install method, with checksums and shell completions, is in the install guide.",
   }),
   "ui.home.cliItem2": msg({
     id: "ui.home.cliItem2",

@@ -186,11 +186,15 @@ impl HumanReporter {
     /// Whether the lines a terminal shows for this success already say that the command finished,
     /// so `COMMAND: complete` would only repeat them.
     fn result_repeats_completion(&self, event: &ProgressEvent) -> bool {
-        self.progress_is_terminal
-            && (self.verbose
-                || commands::states_result_on_stderr(event)
-                || (event.command == "verify" && std::io::stdout().is_terminal())
-                || !self.output_confirmation_lines(event).is_empty())
+        if !self.progress_is_terminal {
+            return false;
+        }
+        let states_verdict_on_stdout = event.command == "verify" && std::io::stdout().is_terminal();
+        if self.verbose || states_verdict_on_stdout {
+            return true;
+        }
+        commands::states_result_on_stderr(event)
+            || !self.output_confirmation_lines(event).is_empty()
     }
 
     /// Multi-line unsupported labels: only the first line carries the `unsupported:` prefix.

@@ -26,6 +26,16 @@ pub(super) struct SelectionResolutionOptions<'a> {
     pub(super) source_label: &'a str,
 }
 
+/// The container and pinned entries to turn into the selections an extract uses.
+pub(super) struct ExtractSelectionRequest<'a> {
+    pub(super) handler: &'a dyn ContainerHandler,
+    pub(super) source: &'a Path,
+    pub(super) raw_selections: Vec<String>,
+    pub(super) options: SelectionResolutionOptions<'a>,
+    /// Adds a last choice that extracts what a run without a prompt does.
+    pub(super) offer_all_files: bool,
+}
+
 /// One selectable unit in a fallback prompt: a single entry, or a loose multi-track disc
 /// (its sheet + tracks) collapsed under one display label that expands to every member.
 struct DiscSelectionGroup {
