@@ -1963,8 +1963,8 @@ type EmulatorSaveSession = {
   active: boolean;
   events: EmulatorSaveBridgeEvents;
   /**
-   * The stored SRAM as this player last read or wrote it. Unset while it plays a save that is not stored, and
-   * empty when the stored save was not read, which keeps this player's saves off it.
+   * The stored SRAM as this player last read or wrote it. Unset while it plays an unstored save.
+   * Empty when the stored save was not read, which keeps this player's saves off it.
    */
   stored?: { sram?: Uint8Array };
   /** This player changed the stored SRAM and has not put it on the recent list. */
@@ -1988,7 +1988,7 @@ const postToSession = (session: EmulatorSaveSession, message: unknown) => {
   session.source.postMessage(message, session.origin === "null" ? "*" : session.origin);
 };
 
-/** WebKit can lose its database connection, and only the next open makes a new one, so a failed read is retried. */
+/** WebKit can lose its database connection, and only the next open makes a new one. So retry a failed read. */
 const PLAYER_READ_RETRY_DELAYS_MS = [100, 500];
 
 const readPlayerSave = async (gameId: string): Promise<EmulatorSaveRecord | undefined> => {
@@ -2091,7 +2091,7 @@ const readCurrentPs2MemoryCard = async (): Promise<Uint8Array | undefined> => {
 /** Drops the session's stored copy when the save it is about to load is not the stored one. */
 const resetUnstoredSession = (session: EmulatorSaveSession) => {
   if (savePreviews.has(session.gameId)) session.stored = undefined;
-  // Save storage can be turned on while the game runs, and the game does not hold the save stored before that.
+  // Save storage can be turned on mid-game. The game does not hold the save stored before that.
   else if (!saveStorageEnabled) session.stored = {};
 };
 

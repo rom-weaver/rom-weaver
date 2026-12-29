@@ -10,8 +10,8 @@ import { TrimPatchForm } from "../../src/public/react/trim-form.tsx";
 
 vi.mock("../../src/public/react/apply-patch-form.tsx", () => ({ ApplyPatchForm: () => null }));
 
-// The real forms over the real controllers. Only the engine calls are fakes: staging answers at once, and
-// each run stays open until the test finishes it or its signal aborts. With `slowStop`, an aborted run goes on
+// The real forms over the real controllers, with fake engine calls. Staging answers at once. A run
+// stays open until the test finishes it or its signal aborts. With `slowStop`, an aborted run goes on
 // until the test fails it. A ROM named "bad" never loads.
 type EngineProgress = (progress: { label: string; percent: number }) => void;
 type EngineRun = {

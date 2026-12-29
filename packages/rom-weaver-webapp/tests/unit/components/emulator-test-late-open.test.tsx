@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-/** Two games asked for at once: the newest one plays, whatever order they finish loading in. */
+/** Two games asked for at once: the newest plays, whatever order they load in. */
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { flushSync } from "react-dom";
@@ -36,7 +36,7 @@ const withSettings = (children: ReactNode) => (
 const drop = (name: string, id: number) => ({ files: [new File(["ROM"], name)], id });
 const pause = () => new Promise((resolve) => setTimeout(resolve, 30));
 
-/** Each load waits until its test finishes it, by the name of the file it reads. */
+/** Each load waits for its test to finish it. Loads are keyed by file name. */
 type Load = { finish: () => Promise<void>; release: ReturnType<typeof vi.fn>; signal?: AbortSignal };
 const loads = new Map<string, Load>();
 

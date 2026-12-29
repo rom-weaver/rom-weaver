@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-/** A run finishing on Apply while a game plays in Test: both real views, with a fake engine. */
+/** A run finishes on Apply while a game plays in Test. Both real views, with a fake engine. */
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { UncompressedOutputRetentionRequest } from "../../src/types/workflow-runtime-types.ts";
@@ -82,7 +82,7 @@ const { addEntry, disposeEntry, getEmulatorSessionState } =
 
 const PLAYING = "EmulatorJS test for mine.nes";
 const RESULT = "EmulatorJS test for patched.sfc";
-/** The first run also loads the modules it needs, which can take longer than the default 1 s. */
+/** The first run also loads its modules, which can exceed the default 1 s. */
 const WAIT = { timeout: 10_000 };
 const applyButton = () => document.querySelector("#rom-weaver-button-apply") as HTMLButtonElement;
 

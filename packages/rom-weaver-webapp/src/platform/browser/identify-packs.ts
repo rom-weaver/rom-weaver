@@ -247,9 +247,9 @@ const preferFirst = <T>(stalled: Promise<T>, fresh: Promise<T>, usable: (value: 
   });
 
 /**
- * Run `load` once per `key` and share its result with every lookup. A download that fails, or whose
- * result `keep` rejects, is dropped so that a later lookup requests it again. One that looks stalled
- * is requested again beside the old request, and the first to answer wins.
+ * Run `load` once per `key` and share its result with every lookup. A download that fails, or
+ * whose result `keep` rejects, is dropped for a later retry. A stalled one is requested again
+ * beside it, and the first answer wins.
  */
 const shareDownload = <T>(key: string, load: () => Promise<T>, keep: (value: T) => boolean = () => true) => {
   const shared = downloads.get(key);
@@ -278,10 +278,10 @@ const shareDownload = <T>(key: string, load: () => Promise<T>, keep: (value: T) 
 const resetIdentifyPackCache = () => downloads.clear();
 
 /**
- * Make the next lookup request the running downloads again if one of them looks stalled. All of them,
- * because a younger one may be waiting for the stalled one. The old requests keep running: one that
- * was only slow can still answer first. A marked download no longer counts here, so that a lookup
- * cancelled on every keystroke requests a file again at most once per `STALLED_DOWNLOAD_MS`.
+ * Make the next lookup request all running downloads again if one looks stalled. A younger one
+ * may be waiting for it. The old requests keep running, since a slow one can still answer first.
+ * Marked downloads do not count here. So cancels on every keystroke request a file again at most
+ * once per `STALLED_DOWNLOAD_MS`.
  */
 const abandonStalledIdentifyDownloads = () => {
   const now = performance.now();
@@ -379,7 +379,7 @@ const loadIdentifyIndexAndCatalog = async (): Promise<{
 
 const getIndex = (): Promise<IdentifyIndex> => shareDownload("index", loadIndex);
 
-// A catalog that resolves unavailable (HTTP or parse failure) must not stay cached; a later lookup retries.
+// A catalog that resolves unavailable (HTTP or parse failure) MUST NOT stay cached. A later lookup retries.
 const getCatalog = (): Promise<IdentifyCatalog | undefined> => shareDownload("catalog", loadCatalog, Boolean);
 
 const identifyPackGroups = (index: IdentifyIndex): IdentifyPackGroup[] => {

@@ -192,7 +192,7 @@ describe("switching a patch on and off", () => {
     const checked: number[] = [];
     let release!: () => void;
     let released = Promise.resolve();
-    // An IPS patch has no checksum of its ROM, so its check ends without a verdict and is never reused.
+    // An IPS patch has no ROM checksum. Its check gets no verdict and is never reused.
     validatePatch.mockImplementation(async ({ patches }) => {
       checked.push(patches.length);
       await released;

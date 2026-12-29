@@ -71,9 +71,8 @@ fn agent_config(stall: Duration) -> ureq::config::ConfigBuilder<ureq::typestate:
         .max_redirects(MAX_REDIRECTS)
 }
 
-/// The request blocks in the kernel, where a cancel cannot reach it. It runs on its own thread, and
-/// this one waits for it in short steps. A cancelled run leaves that thread behind; it ends with
-/// the process, or when the server sends more or stalls.
+/// The request blocks in the kernel, out of reach of a cancel, so it runs on its own thread.
+/// A cancel abandons that thread until the process ends or the server sends more or stalls.
 fn download_with(
     agent: ureq::Agent,
     request: DownloadRequest<'_>,

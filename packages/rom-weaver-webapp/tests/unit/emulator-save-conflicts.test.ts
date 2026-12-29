@@ -324,7 +324,7 @@ describe("a stored save that only its own game changes", () => {
 });
 
 describe("a stored save that could not be read as its game started", () => {
-  /** Storage fails for as long as the page keeps trying to read the save, then works again. */
+  /** Storage fails through every read retry, then works again. */
   const openUnread = async (options: Parameters<typeof openTab>[0] = {}) => {
     const onReadFailed = vi.fn();
     database.failOpens(Number.POSITIVE_INFINITY);

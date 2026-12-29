@@ -7276,7 +7276,7 @@ fn weave_create_msu1_dry_run_checks_the_pack_and_leaves_outputs_absent() {
     }
 }
 
-/// The first Ctrl-C ends a run that waits for a server which sent half a file and then nothing.
+/// One Ctrl-C ends a run whose server sent half a file and then nothing.
 #[cfg(unix)]
 #[test]
 fn one_ctrl_c_ends_a_weave_download_that_stalled() {

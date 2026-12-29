@@ -92,8 +92,8 @@ pub fn complete_in_progress_output(path: &std::path::Path) {
     }
 }
 
-/// Delete one registered output after its writer failed, so no broken file keeps the final
-/// name. A path that is not registered existed before the run, so it stays.
+/// Delete one registered output whose writer failed, so no broken file keeps its name.
+/// A path that is not registered existed before the run, so it stays.
 pub fn discard_in_progress_output(path: &std::path::Path) {
     let result = {
         let Ok(mut paths) = in_progress_outputs().lock() else {

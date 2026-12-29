@@ -8,8 +8,8 @@ use rom_weaver_core::RomWeaverErrorKind;
 
 use super::*;
 
-/// Serves one connection with `respond`, which gets the stream once the request arrived, and keeps
-/// the connection open for as long as the test runs.
+/// Serves one connection and keeps it open while the test runs.
+/// `respond` gets the stream once the request arrived.
 fn serve(respond: impl FnOnce(&mut TcpStream) + Send + 'static) -> String {
     let listener = TcpListener::bind("127.0.0.1:0").expect("bind test server");
     let address = listener.local_addr().expect("server address");

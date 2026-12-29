@@ -725,8 +725,8 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
     setWorkflowOutputError: setOutputWorkflowMessage,
   });
   const latestStagingSettingsKey = createSettingsDependencyKey({ input: settings.input, language: settingsLanguage });
-  // Each run sends its own threads and log level, so they never restage the ROMs. A change to a setting
-  // that does waits until the active run ends, because restaging stops the run.
+  // Each run sends its own threads and log level, so they never restage the ROMs. A restaging
+  // setting applies only after the active run ends. Restaging would stop that run.
   const stagingSettingsKeyRef = useRef(latestStagingSettingsKey);
   if (!busy) stagingSettingsKeyRef.current = latestStagingSettingsKey;
   const stagingSettingsKey = stagingSettingsKeyRef.current;
