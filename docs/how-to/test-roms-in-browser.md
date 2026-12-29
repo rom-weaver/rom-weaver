@@ -360,24 +360,26 @@ Use **Protect saves and ROMs from automatic removal** in **Saves & storage** to 
 
 ## Play ROMs from a local folder
 
-In Chromium-based browsers, the Emulator can play ROMs straight from a folder on your device. It does not copy them into browser storage. Safari and Firefox do not support the folder picker this needs. They show no **Local folder** section. Use **Load a game** or [Keep tested ROMs across visits](#keep-tested-roms-across-visits) there instead.
+In Chromium-based browsers, the Emulator plays ROMs straight from a folder on your device. It does not copy them into browser storage. Safari and Firefox lack the folder picker, so they show no **Local folder** section. There, use **Load a game** or [Keep tested ROMs across visits](#keep-tested-roms-across-visits) instead.
 
 1. Open [ROM Emulator](https://rom-weaver.com/rom-emulator).
 2. Under **Load a game**, find **Local folder** and select **Choose ROMs folder**.
 3. Choose the folder that holds your games and allow read access. rom-weaver never asks for write access to your ROMs folder.
-4. Search or scroll the listed ROMs, then select **Play**. The game reads from the file in your folder. It does not copy the ROM into browser storage.
+4. Search or scroll the listed ROMs, then select **Play**. The game reads from the file in your folder.
 5. On a later visit, select **Reconnect folder** if the page asks for access again.
 
 To play from a different folder, select **Change folder**. **Forget folder** removes rom-weaver's stored access to the folder. It leaves the files in it untouched.
 
 To also sync saves, select **Choose saves folder** and pick a subfolder or another folder. Do not pick the ROMs folder itself or a folder above it. Then:
 
-- Keep **Sync saves with this folder** checked to sync saves to that folder. For most games, it writes in-game saves as `<game>.srm` and save-state slots 1–9 as `<game>.slot<N>.state`. They go in the same subfolders as the ROM. PlayStation 2 games sync only their shared `ps2-memory-card.ps2` at the saves folder's root.
+- Keep **Sync saves with this folder** checked to sync saves to that folder. For most games, it writes in-game saves as `<game>.srm` and save-state slots 1–9 as `<game>.slot<N>.state`. They go in the same subfolders as the ROM. If another ROM already synced under `<game>`, the new one uses a longer name, so it does not overwrite those saves. PlayStation 2 games sync only their shared `ps2-memory-card.ps2` at the saves folder's root.
 - Select **Sync now** to reconcile the saves folder with browser saves. Use it after reconnecting or changing saves outside rom-weaver.
 - Select **Reconnect saves folder** if the browser asks for access again.
 - **Disconnect saves folder** stops syncing and removes stored access and sync metadata for that folder. It leaves the files on disk.
 
-If a save changed on disk and in the browser, rom-weaver keeps your browser save. It leaves the disk file alone. A browser save then writes `<game>.conflict-YYYYMMDD-HHmmss.srm` instead of overwriting the disk file. For a save state, the file is `<game>.slot<N>.conflict-YYYYMMDD-HHmmss.state`. For PlayStation 2, it is `ps2-memory-card.conflict-YYYYMMDD-HHmmss.ps2`. Deleting a game's save in **Saves & storage** leaves its disk files untouched. Deleting a save-state slot deletes its disk file only when it matches the last sync.
+If a save changed on disk and in the browser, rom-weaver keeps your browser save. It leaves the disk file alone. A browser save then writes `<game>.conflict-YYYYMMDD-HHmmss.srm` instead of overwriting the disk file. A save state uses `<game>.slot<N>.conflict-YYYYMMDD-HHmmss.state`, and PlayStation 2 uses `ps2-memory-card.conflict-YYYYMMDD-HHmmss.ps2`.
+
+Deleting a game's save in **Saves & storage** leaves its disk files untouched. Deleting a save-state slot deletes its disk file only when it matches the last sync.
 
 ## Play ROMs from your own server
 

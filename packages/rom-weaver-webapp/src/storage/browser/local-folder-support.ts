@@ -18,8 +18,7 @@ type DirectoryPickerWindow = Window & {
 };
 
 /**
- * Whether this browser can pick a local folder and store its handle in IndexedDB.
- * It also checks support for cross-tab locks. Safari and Firefox return false here.
+ * Whether this browser supports the folder picker, IndexedDB, and cross-tab locks. Safari and Firefox return false.
  */
 const isLocalFolderSupported = (): boolean =>
   typeof window !== "undefined" &&

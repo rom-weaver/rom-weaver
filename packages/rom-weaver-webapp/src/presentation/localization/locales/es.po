@@ -525,6 +525,11 @@ msgstr "{count, plural, one {# archivo renombrado y {fileName} guardado en {fold
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.localFolder.sync.synced"
+msgstr "{count, plural, one {Partidas de # juego sincronizadas.} other {Partidas de # juegos sincronizadas.}}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.drop.wrongPageBody"
 msgstr "{count, plural, one {Esta página no puede usar este archivo.} other {Esta página no puede usar estos archivos.}}"
 
@@ -732,11 +737,6 @@ msgstr "{stored}, correcta"
 #: src/presentation/localization/messages.ts
 msgid "ui.romHeader.checksumInvalid"
 msgstr "{stored}, debería ser {expected}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.player.betaNotice.summary"
-msgstr "La compatibilidad con {system} está en beta"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1437,6 +1437,11 @@ msgstr "y archivos comprimidos anidados"
 #: src/presentation/localization/messages.ts
 msgid "ui.test.closedGame.detail"
 msgstr "Mientras estaba en pausa, se inició otra acción o se añadieron más de 1 GiB de archivos. Su partida guardada se conserva; cárgalo de nuevo para continuar."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.localFolder.sync.otherTabConflict"
+msgstr "Otra pestaña o una importación cambió la partida de este juego; la copia de esta sesión se conservó en el almacenamiento del navegador."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2825,13 +2830,13 @@ msgstr "¿Borrar todo?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.localFolder.searchClear"
-msgstr "Borrar la búsqueda"
+msgid "ui.settings.emulator.removeOption"
+msgstr "Quitar sobrescritura"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.settings.emulator.removeOption"
-msgstr "Quitar sobrescritura"
+msgid "ui.localFolder.searchClear"
+msgstr "Borrar la búsqueda"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3365,8 +3370,18 @@ msgstr "No se pudo copiar la partida."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.localFolder.sync.allFailed"
+msgstr "No se pudo terminar de sincronizar la carpeta de partidas."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.emulator.prepareFailed"
 msgstr "No se pudo preparar la salida para EmulatorJS."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.localFolder.sync.readFailed"
+msgstr "No se pudo leer la carpeta de partidas. Se juega con las partidas del navegador."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3377,6 +3392,11 @@ msgstr "No se pudo eliminar la copia sin conexión. Inténtalo de nuevo."
 #: src/presentation/localization/messages.ts
 msgid "ui.player.resumeFailed"
 msgstr "No se pudo continuar. El juego empezó desde tu partida guardada."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.localFolder.sync.writeFailed"
+msgstr "No se pudo sincronizar {fileName} con la carpeta de partidas."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4592,6 +4612,11 @@ msgstr "Coincidencia exacta"
 #: src/presentation/localization/messages.ts
 msgid "ui.find.exactMatch"
 msgstr "Coincidencia exacta"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.localFolder.sync.writeConflict"
+msgstr "La partida {fileName} del disco cambió fuera de rom-weaver; tu copia se guardó como {conflictFileName}."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7610,6 +7635,16 @@ msgstr "Los parches PDS y los parches de directorio HDIFF19 no son compatibles."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.localFolder.sync.permissionDenied"
+msgstr "Se denegó el permiso para acceder a la carpeta de partidas. Vuelve a conectarla para sincronizar las partidas."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.localFolder.sync.permissionRevoked"
+msgstr "Se revocó el permiso para escribir en la carpeta de partidas. Vuelve a conectarla para sincronizar las partidas."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.localFolder.permissionDenied"
 msgstr "No se concedió el permiso. Vuelve a conectar la carpeta e inténtalo de nuevo."
 
@@ -8277,6 +8312,16 @@ msgstr "Volver a conectar carpeta"
 #: src/presentation/localization/messages.ts
 msgid "ui.localFolder.reconnectSaves"
 msgstr "Volver a conectar carpeta de partidas"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.localFolder.sync.reconnectToResume"
+msgstr "Vuelve a conectar la carpeta de partidas para reanudar la sincronización de partidas en el disco."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.localFolder.sync.reconnectToSync"
+msgstr "Vuelve a conectar la carpeta de partidas para sincronizar la SRAM y los estados guardados con el disco."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9200,6 +9245,11 @@ msgstr "Guarda un estado por sí solo"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.localFolder.sync.ready"
+msgstr "La carpeta de partidas está conectada y lista."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.localFolder.savesFolder"
 msgstr "Carpeta de partidas: {name}"
 
@@ -9645,6 +9695,11 @@ msgstr "Saltar al contenido principal"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.localFolder.sync.allDiverged"
+msgstr "No se sobrescribieron las partidas del disco que difieren: {fileNames}."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.slotLabel"
 msgstr "Ranura"
 
@@ -9692,11 +9747,6 @@ msgstr "Pequeño"
 #: src/presentation/localization/messages.ts
 msgid "ui.disc.dreamcastWarning"
 msgstr "Algunos emuladores de Dreamcast quizá solo carguen un GDI con un archivo por pista. Activa la división para eso."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.player.betaNotice.detail"
-msgstr "Puede que algunos juegos vayan lentos o no funcionen."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11942,6 +11992,11 @@ msgstr "Estás en la vista Detallada: cajones de Archivos e Identificar en cada 
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.view.simpleBody"
 msgstr "Estás en la vista Simple: un cajón de Comprobaciones por archivo."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.localFolder.sync.launchConflict"
+msgstr "El navegador y la carpeta de partidas tienen partidas distintas para {fileNames}. Se cargó la partida del navegador sin sobrescribir el disco."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

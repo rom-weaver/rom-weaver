@@ -253,4 +253,4 @@ const renamePlaylistFolder = async (request: RenamePlaylistFolderRequest) => {
   });
 };
 
-export { foldName, renamePlaylistFolder, requestPlaylistFolderAccess, savePlaylistToFolder };
+export { foldName, isNotFound, renamePlaylistFolder, requestPlaylistFolderAccess, savePlaylistToFolder };

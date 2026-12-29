@@ -2386,6 +2386,59 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.localFolder.syncStorageOff",
     message: "Turn on Store emulator saves on this device to sync saves.",
   }),
+  "ui.localFolder.sync.reconnectToResume": msg({
+    id: "ui.localFolder.sync.reconnectToResume",
+    message: "Reconnect your saves folder to resume syncing saves to disk.",
+  }),
+  "ui.localFolder.sync.reconnectToSync": msg({
+    id: "ui.localFolder.sync.reconnectToSync",
+    message: "Reconnect your saves folder to sync SRAM and save states with disk.",
+  }),
+  "ui.localFolder.sync.permissionRevoked": msg({
+    id: "ui.localFolder.sync.permissionRevoked",
+    message: "Permission to write to the saves folder was revoked. Reconnect it to sync saves.",
+  }),
+  "ui.localFolder.sync.permissionDenied": msg({
+    id: "ui.localFolder.sync.permissionDenied",
+    message: "Permission to access your saves folder was denied. Reconnect it to sync saves.",
+  }),
+  "ui.localFolder.sync.writeConflict": msg({
+    id: "ui.localFolder.sync.writeConflict",
+    message: "Existing disk save {fileName} changed outside rom-weaver; saved your copy as {conflictFileName}.",
+  }),
+  "ui.localFolder.sync.writeFailed": msg({
+    id: "ui.localFolder.sync.writeFailed",
+    message: "Could not sync {fileName} to your saves folder.",
+  }),
+  "ui.localFolder.sync.otherTabConflict": msg({
+    id: "ui.localFolder.sync.otherTabConflict",
+    message: "Another tab or import changed this game's save; this session's copy was kept in browser storage.",
+  }),
+  "ui.localFolder.sync.launchConflict": msg({
+    id: "ui.localFolder.sync.launchConflict",
+    message:
+      "Your browser and saves folder both have different saves for {fileNames}. Loaded browser save without overwriting disk.",
+  }),
+  "ui.localFolder.sync.readFailed": msg({
+    id: "ui.localFolder.sync.readFailed",
+    message: "Could not read your saves folder. Playing with browser saves.",
+  }),
+  "ui.localFolder.sync.allFailed": msg({
+    id: "ui.localFolder.sync.allFailed",
+    message: "Could not finish syncing your saves folder.",
+  }),
+  "ui.localFolder.sync.allDiverged": msg({
+    id: "ui.localFolder.sync.allDiverged",
+    message: "Skipped overwriting diverged disk saves: {fileNames}.",
+  }),
+  "ui.localFolder.sync.synced": msg({
+    id: "ui.localFolder.sync.synced",
+    message: "{count, plural, one {Synced saves for # game.} other {Synced saves for # games.}}",
+  }),
+  "ui.localFolder.sync.ready": msg({
+    id: "ui.localFolder.sync.ready",
+    message: "Saves folder is connected and ready.",
+  }),
   "ui.localFolder.search": msg({ id: "ui.localFolder.search", message: "Search this folder" }),
   "ui.localFolder.searchClear": msg({ id: "ui.localFolder.searchClear", message: "Clear search" }),
   "ui.localFolder.indexing": msg({ id: "ui.localFolder.indexing", message: "Reading folder…" }),

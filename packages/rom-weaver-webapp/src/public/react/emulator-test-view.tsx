@@ -103,7 +103,7 @@ import { keepTestRom } from "../../storage/browser/kept-roms.ts";
 import type { LocalFolderRomEntry } from "../../storage/browser/local-folder-index.ts";
 import { reconcileLocalFolderSavesOnLaunch } from "../../storage/browser/local-folder-save-sync.ts";
 import { KeptRomsPanel } from "./kept-roms-panel.tsx";
-import { LocalFolderPanel, type LocalFolderPlaySource } from "./local-folder-panel.tsx";
+import { LocalFolderPanel, type LocalFolderPlaySource, localFolderReadError } from "./local-folder-panel.tsx";
 import type { RemotePlayed } from "./remote-download.tsx";
 import { RemoteLibraryPanel } from "./remote-library-panel.tsx";
 import { RemotePlayRequest } from "./remote-play-request-view.tsx";
@@ -157,16 +157,6 @@ const errorFields = (reason: unknown, fallback: string) => ({
   code: getErrorCode(reason),
   detail: reason instanceof Error && reason.message.trim() ? reason.message : fallback,
 });
-
-const localFolderLaunchError = (reason: unknown, localizer: ReturnType<typeof useUiLocalizer>): string => {
-  if (reason instanceof DOMException && reason.name === "NotFoundError") {
-    return localizer.message("ui.localFolder.missingFile");
-  }
-  if (reason instanceof DOMException && (reason.name === "NotAllowedError" || reason.name === "SecurityError")) {
-    return localizer.message("ui.localFolder.permissionExpired");
-  }
-  return errorFields(reason, "The ROM could not be prepared for the emulator.").detail;
-};
 
 const hasRetryTarget = (file: File | undefined, localEntry: LocalFolderRomEntry | undefined): boolean =>
   Boolean(file || localEntry);
@@ -1355,11 +1345,7 @@ const EmulatorTestView = ({ active = true, onPlayWeave, pageDrop }: EmulatorTest
     return controller.signal;
   };
 
-  const playRemote = ({ file, dispose, entry, kept }: RemotePlayed) => {
-    // Playing the kept copy MUST NOT replace it.
-    if (kept) keptFilesRef.current.add(file);
-    else remoteFilesRef.current.set(file, entry);
-    playbackDisposersRef.current.set(file, dispose);
+  const weaveOrPlay = (file: File) => {
     if (!(onPlayWeave && mayHoldWeave(file))) return handleFiles([file]);
     return holdsWeave([file]).then((weave) => {
       if (!weave) return handleFiles([file]);
@@ -1368,16 +1354,19 @@ const EmulatorTestView = ({ active = true, onPlayWeave, pageDrop }: EmulatorTest
     });
   };
 
+  const playRemote = ({ file, dispose, entry, kept }: RemotePlayed) => {
+    // Playing the kept copy MUST NOT replace it.
+    if (kept) keptFilesRef.current.add(file);
+    else remoteFilesRef.current.set(file, entry);
+    playbackDisposersRef.current.set(file, dispose);
+    return weaveOrPlay(file);
+  };
+
   const playLocalFolderRom = ({ entry, file }: LocalFolderPlaySource) => {
     // A local-folder ROM plays from disk and MUST NOT be copied into kept ROMs.
     keptFilesRef.current.add(file);
     localFolderFilesRef.current.set(file, entry);
-    if (!(onPlayWeave && mayHoldWeave(file))) return handleFiles([file]);
-    return holdsWeave([file]).then((weave) => {
-      if (!weave) return handleFiles([file]);
-      onPlayWeave([file]);
-      return true;
-    });
+    return weaveOrPlay(file);
   };
 
   const retryLocalFolderEntry = (entry: LocalFolderRomEntry) => {
@@ -1386,7 +1375,9 @@ const EmulatorTestView = ({ active = true, onPlayWeave, pageDrop }: EmulatorTest
       .getFile()
       .then((file) => playLocalFolderRom({ entry, file }))
       .catch((reason: unknown) => {
-        const detail = localFolderLaunchError(reason, localizer);
+        const detail =
+          localFolderReadError(reason, localizer) ??
+          errorFields(reason, "The ROM could not be prepared for the emulator.").detail;
         setError({ ...errorFields(reason, detail), detail, summary: `Could not load ${entry.name}.` });
       });
   };

@@ -46,6 +46,8 @@ type LocalFolderFileCursor = {
   syncedAt: number;
   conflictFileName?: string;
   conflictSha256?: string;
+  /** The browser slot was deleted, and the disk file has not been removed yet. */
+  deletedInBrowser?: boolean;
 };
 
 type LocalFolderSyncMeta = {
@@ -213,7 +215,7 @@ const isDirectoryInside = async (
   }
 };
 
-/** Checks handle permission without prompting. Safe to call outside user gestures. */
+/** Checks handle permission without prompting, so it is safe to call outside user gestures. */
 const queryHandlePermission = async (
   handle: FileSystemDirectoryHandle,
   mode: LocalFolderPermissionMode,
@@ -228,7 +230,7 @@ const queryHandlePermission = async (
   }
 };
 
-/** Prompts for handle permission. Callers MUST invoke this from a user gesture. */
+/** Prompts for handle permission; callers MUST invoke this from a user gesture. */
 const requestHandlePermission = async (
   handle: FileSystemDirectoryHandle,
   mode: LocalFolderPermissionMode,
@@ -399,7 +401,7 @@ const pickLocalRomsDirectory = async (): Promise<LocalFolderMountRecord | null> 
   return handle ? saveRomsDirectoryHandle(handle) : null;
 };
 
-/** Opens the Chromium directory picker (readwrite) starting inside the ROMs folder. It persists the saves handle. */
+/** Opens the Chromium directory picker (readwrite) starting inside the ROMs folder and persists the saves handle. */
 const pickLocalSavesDirectory = async (
   romsHandle: FileSystemDirectoryHandle,
 ): Promise<LocalFolderMountRecord | null> => {
@@ -407,7 +409,7 @@ const pickLocalSavesDirectory = async (
   return handle ? saveSavesDirectoryHandle(handle) : null;
 };
 
-/** Requests ROMs folder read permission. It may also request saves readwrite permission while user activation is active. */
+/** Requests ROMs folder read permission and, while user activation is active, may also request saves write access. */
 const reconnectLocalFolder = async (
   options: { includeSaves?: boolean } = {},
 ): Promise<{ romsPermission: LocalFolderPermissionState; savesPermission: LocalFolderPermissionState | null }> => {
@@ -434,7 +436,7 @@ const reconnectLocalFolder = async (
   return { romsPermission, savesPermission };
 };
 
-/** Prompts for readwrite permission on the saves subfolder. Callers MUST invoke this from a user gesture. */
+/** Prompts for readwrite permission on the saves subfolder; callers MUST invoke this from a user gesture. */
 const reconnectLocalSavesFolder = async (): Promise<LocalFolderPermissionState> => {
   const mount = await readLocalFolderMount();
   if (!mount?.savesHandle) throw new Error("No local saves subfolder is configured.");

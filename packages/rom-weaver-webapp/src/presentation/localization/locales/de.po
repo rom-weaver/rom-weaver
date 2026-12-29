@@ -525,6 +525,11 @@ msgstr "{count, plural, one {# Datei umbenannt und {fileName} in {folder} gespei
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.localFolder.sync.synced"
+msgstr "{count, plural, one {Spielstände für # Spiel synchronisiert.} other {Spielstände für # Spiele synchronisiert.}}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.drop.wrongPageBody"
 msgstr "{count, plural, one {Diese Seite kann diese Datei nicht verwenden.} other {Diese Seite kann diese Dateien nicht verwenden.}}"
 
@@ -732,11 +737,6 @@ msgstr "{stored}, korrekt"
 #: src/presentation/localization/messages.ts
 msgid "ui.romHeader.checksumInvalid"
 msgstr "{stored}, sollte {expected} sein"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.player.betaNotice.summary"
-msgstr "Die Unterstützung für {system} ist in der Beta"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1437,6 +1437,11 @@ msgstr "und verschachtelte Archive"
 #: src/presentation/localization/messages.ts
 msgid "ui.test.closedGame.detail"
 msgstr "Während es pausiert war, wurde eine andere Aktion gestartet oder mehr als 1 GiB an Dateien hinzugefügt. Sein Spielstand bleibt erhalten; lade es erneut, um weiterzuspielen."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.localFolder.sync.otherTabConflict"
+msgstr "Ein anderer Tab oder ein Import hat den Spielstand dieses Spiels geändert; die Kopie dieser Sitzung wurde im Browserspeicher behalten."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2825,13 +2830,13 @@ msgstr "Alles leeren?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.localFolder.searchClear"
-msgstr "Suche löschen"
+msgid "ui.settings.emulator.removeOption"
+msgstr "Überschreibung entfernen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.settings.emulator.removeOption"
-msgstr "Überschreibung entfernen"
+msgid "ui.localFolder.searchClear"
+msgstr "Suche löschen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3365,8 +3370,18 @@ msgstr "Der Spielstand konnte nicht kopiert werden."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.localFolder.sync.allFailed"
+msgstr "Die Synchronisierung des Speicherordners konnte nicht abgeschlossen werden."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.emulator.prepareFailed"
 msgstr "Die Ausgabe konnte nicht für EmulatorJS vorbereitet werden."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.localFolder.sync.readFailed"
+msgstr "Der Speicherordner konnte nicht gelesen werden. Es wird mit den Spielständen aus dem Browser gespielt."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3377,6 +3392,11 @@ msgstr "Die Offline-Kopie konnte nicht entfernt werden. Versuche es erneut."
 #: src/presentation/localization/messages.ts
 msgid "ui.player.resumeFailed"
 msgstr "Fortsetzen nicht möglich. Das Spiel startete mit deinem Spielstand aus dem Spiel."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.localFolder.sync.writeFailed"
+msgstr "{fileName} konnte nicht in den Speicherordner synchronisiert werden."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4592,6 +4612,11 @@ msgstr "Exakte Übereinstimmung"
 #: src/presentation/localization/messages.ts
 msgid "ui.find.exactMatch"
 msgstr "Exakter Treffer"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.localFolder.sync.writeConflict"
+msgstr "Der vorhandene Spielstand {fileName} auf der Festplatte wurde außerhalb von rom-weaver geändert; deine Kopie wurde als {conflictFileName} gespeichert."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7610,6 +7635,16 @@ msgstr "PDS-Patches und HDIFF19-Verzeichnis-Patches werden nicht unterstützt."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.localFolder.sync.permissionDenied"
+msgstr "Der Zugriff auf den Speicherordner wurde verweigert. Verbinde ihn erneut, um Spielstände zu synchronisieren."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.localFolder.sync.permissionRevoked"
+msgstr "Die Schreibberechtigung für den Speicherordner wurde widerrufen. Verbinde ihn erneut, um Spielstände zu synchronisieren."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.localFolder.permissionDenied"
 msgstr "Die Berechtigung wurde nicht erteilt. Verbinde den Ordner erneut und versuche es noch einmal."
 
@@ -8277,6 +8312,16 @@ msgstr "Ordner erneut verbinden"
 #: src/presentation/localization/messages.ts
 msgid "ui.localFolder.reconnectSaves"
 msgstr "Speicherordner erneut verbinden"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.localFolder.sync.reconnectToResume"
+msgstr "Verbinde den Speicherordner erneut, um Spielstände wieder auf die Festplatte zu synchronisieren."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.localFolder.sync.reconnectToSync"
+msgstr "Verbinde den Speicherordner erneut, um SRAM und Save-States mit der Festplatte zu synchronisieren."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9200,6 +9245,11 @@ msgstr "Speichert selbst einen Stand"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.localFolder.sync.ready"
+msgstr "Der Speicherordner ist verbunden und bereit."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.localFolder.savesFolder"
 msgstr "Speicherordner: {name}"
 
@@ -9645,6 +9695,11 @@ msgstr "Zum Hauptinhalt springen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.localFolder.sync.allDiverged"
+msgstr "Abweichende Spielstände auf der Festplatte wurden nicht überschrieben: {fileNames}."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.slotLabel"
 msgstr "Slot"
 
@@ -9692,11 +9747,6 @@ msgstr "Klein"
 #: src/presentation/localization/messages.ts
 msgid "ui.disc.dreamcastWarning"
 msgstr "Manche Dreamcast-Emulatoren laden möglicherweise nur ein GDI mit einer Datei pro Track. Schalte dafür das Aufteilen ein."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.player.betaNotice.detail"
-msgstr "Manche Spiele laufen möglicherweise langsam oder gar nicht."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11942,6 +11992,11 @@ msgstr "Du bist in der detaillierten Ansicht: Schubladen für Dateien und Identi
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.view.simpleBody"
 msgstr "Du bist in der einfachen Ansicht: eine Prüfungen-Schublade pro Datei."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.localFolder.sync.launchConflict"
+msgstr "Browser und Speicherordner enthalten unterschiedliche Spielstände für {fileNames}. Der Spielstand aus dem Browser wurde geladen, ohne die Festplatte zu überschreiben."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
