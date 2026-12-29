@@ -401,7 +401,7 @@ Native identify performs no network access.
 - `--system NAME` searches only one system's pack. It takes a canonical platform name or a common alias (`snes`, `nes`). The names available depend on the installed identify index (for example `psx` resolves only once the index is installed). An unknown name is an error.
 - `--database-dir DIR` names the directory of installed packs (`*.pack` plus an optional `catalog.json`, or the `full-v1/` tree installed by `setup`).
 - `--exhaustive-database-search` searches every installed pack instead of only the packs the detected platform routes to.
-- `--offline` is accepted for compatibility and changes nothing. Identify never uses the network.
+- `--offline` is accepted for compatibility and only adds a debug log line. Identify never uses the network.
 
 ### Identify database directory
 

@@ -200,7 +200,7 @@ the ROM inside the input archive."
             long,
             value_name = "PATH",
             help_heading = "Basic",
-            help = "Where to write the patched ROM. Defaults to the name a weave gives, or else to `<name>-patched.<ext>` beside the ROM, with a number added if that is taken"
+            help = "Where to write the patched ROM. Required for a DCP patch, or a weave that gives no name. A weave that gives one uses it. Any other run defaults to `<name>-patched.<ext>` beside the ROM, with a number added if that is taken"
         )
     )]
     #[serde(default)]
