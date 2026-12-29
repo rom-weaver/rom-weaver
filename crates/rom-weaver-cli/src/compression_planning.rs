@@ -854,8 +854,8 @@ impl CliApp {
         (appended_path, true)
     }
 
-    /// Like [`Self::z3ds_compressed_extension_for_path`], but a `.3ds` file whose content is not a
-    /// cartridge image gets `.z3ds`: a `.zcci` name would make it extract as `.cci`.
+    /// Like [`Self::z3ds_compressed_extension_for_path`], but a `.3ds` file is named by its content,
+    /// so that it extracts under its own type.
     fn z3ds_compressed_extension_for_source(source: &Path) -> Option<String> {
         let by_name = Self::z3ds_compressed_extension_for_path(source)?;
         let is_3ds_name = source
@@ -864,14 +864,14 @@ impl CliApp {
         if !is_3ds_name {
             return Some(by_name);
         }
-        match rom_weaver_containers::three_ds_image_extension(source) {
-            Ok(Some(content)) if content != "cci" => Some(".z3ds".to_string()),
-            Ok(_) => Some(by_name),
-            Err(error) => {
-                debug!(source = %source.display(), %error, "cannot read the 3DS header; naming by extension");
-                Some(by_name)
-            }
-        }
+        // z3ds create refuses a source that it cannot read or that holds no 3DS image.
+        let Ok(Some(content)) = rom_weaver_containers::three_ds_image_extension(source) else {
+            return Some(by_name);
+        };
+        rom_weaver_containers::z3ds_subtype_metadata()
+            .iter()
+            .find(|subtype| subtype.underlying_extension == content)
+            .map(|subtype| format!(".{}", subtype.compressed_extension))
     }
 
     pub(super) fn z3ds_compressed_extension_for_path(path: &Path) -> Option<String> {

@@ -2297,7 +2297,7 @@ fn patch_apply_z3ds_compression_uses_matching_container_suffix() {
 }
 
 #[test]
-fn patch_apply_names_a_non_cartridge_3ds_file_z3ds() {
+fn patch_apply_names_a_compressed_3ds_file_by_its_content() {
     let cartridge = |magic: &[u8]| {
         let mut bytes = vec![0_u8; 0x104];
         bytes[0x100..].copy_from_slice(magic);
@@ -2305,7 +2305,14 @@ fn patch_apply_names_a_non_cartridge_3ds_file_z3ds() {
     };
     let mut cia = vec![0x20, 0x20, 0, 0];
     cia.resize(0x104, 0);
-    for (case, head) in [("ncch", cartridge(b"NCCH")), ("cia", cia)] {
+    let mut homebrew = b"3DSX".to_vec();
+    homebrew.resize(0x104, 0);
+    for (head, compressed, extracted) in [
+        (cartridge(b"NCSD"), "patched.zcci", "patched.cci"),
+        (cartridge(b"NCCH"), "patched.zcxi", "patched.cxi"),
+        (cia, "patched.zcia", "patched.cia"),
+        (homebrew, "patched.z3dsx", "patched.3dsx"),
+    ] {
         let temp = setup_temp_dir();
         let original = temp.child("game.3ds");
         let modified = temp.child("changed.3ds");
@@ -2346,8 +2353,22 @@ fn patch_apply_names_a_non_cartridge_3ds_file_z3ds() {
             0,
         );
 
-        assert!(temp.child("patched.z3ds").path().exists(), "{case}");
-        assert!(!temp.child("patched.zcci").path().exists(), "{case}");
+        let out_dir = temp.child("extracted");
+        command_stdout(
+            &[
+                "extract",
+                "--input",
+                temp.child(compressed).path().to_str().expect("path"),
+                "--output",
+                out_dir.path().to_str().expect("path"),
+                "--jsonl",
+            ],
+            0,
+        );
+        assert_eq!(
+            fs::read(out_dir.child(extracted).path()).expect(extracted),
+            fs::read(modified.path()).expect("modified"),
+        );
     }
 }
 

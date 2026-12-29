@@ -714,6 +714,18 @@ const EmulatorTestView = ({
   const pendingMsu1Files = currentGame?.pendingMsu1Files;
   const msu1Pack = currentGame?.msu1Pack;
   useMsu1Pack({ currentGameId, pendingMsu1Files, saveId, setError });
+  const savePreviewRevision = currentGame?.savePreviewRevision ?? 0;
+  const saveReport = useEmulatorSaveReport({
+    currentGame,
+    currentGameId,
+    currentIdentity,
+    heldCardSaveRef,
+    iframeRef,
+    localizer,
+    savePreviewRevision,
+    setPendingSave,
+  });
+  const { forgetSaveLoadFailure, setPreviewOnlyGameId, setSaveWarnings } = saveReport;
   useEffect(() => {
     setKeepNotice("");
     if (!currentGame?.originalFile || currentGame.source !== "local" || !(saveId && romSha1)) return;
@@ -772,6 +784,7 @@ const EmulatorTestView = ({
       iframeRef.current = frame;
       if (!(frame && saveId)) return undefined;
       setSaveNotice(undefined);
+      forgetSaveLoadFailure();
       const unregister = registerEmulatorSaveBridge(frame, saveId, {
         onReadFailed: () => setSaveNotice({ kind: "unread", saveId }),
         onCardSetAside: () => setSaveNotice({ kind: "cardSetAside", saveId }),
@@ -801,7 +814,7 @@ const EmulatorTestView = ({
         if (currentGameName) releaseEmulatorAudioContext(currentGameName);
       };
     },
-    [currentGameId, currentGameName, localizerRef, saveId],
+    [currentGameId, currentGameName, forgetSaveLoadFailure, localizerRef, saveId],
   );
 
   useEffect(() => {
@@ -878,18 +891,6 @@ const EmulatorTestView = ({
   }, [currentGame]);
 
   const currentBlob = currentGame?.blob || null;
-  const savePreviewRevision = currentGame?.savePreviewRevision ?? 0;
-  const saveReport = useEmulatorSaveReport({
-    currentGame,
-    currentGameId,
-    currentIdentity,
-    heldCardSaveRef,
-    iframeRef,
-    localizer,
-    savePreviewRevision,
-    setPendingSave,
-  });
-  const { setPreviewOnlyGameId, setSaveWarnings } = saveReport;
   const storageEnabled = settings.emulatorSaveStorageEnabled !== false;
   const { gameUrl, msu1Files, restartPlayer } = useEmulatorGameUrl({
     currentBlob,

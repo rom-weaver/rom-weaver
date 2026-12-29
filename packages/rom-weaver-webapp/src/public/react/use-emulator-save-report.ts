@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useState } from "react";
+import { type RefObject, useCallback, useEffect, useState } from "react";
 import {
   clearPendingTestSave,
   type PendingTestSave,
@@ -123,6 +123,11 @@ const useEmulatorSaveReport = ({
     window.addEventListener("message", handleSaveLoad);
     return () => window.removeEventListener("message", handleSaveLoad);
   }, [currentGameId, currentIdentity, heldCardSaveRef, iframeRef, savePreviewRevision, setPendingSave]);
+  /** A failure belongs to the player that reported it, so a new player starts without one, dismissed or not. */
+  const forgetSaveLoadFailure = useCallback(() => {
+    setSaveLoadResult((result) => (result?.status === "failed" ? undefined : result));
+    setDismissedSaveMessage((key) => (key?.endsWith(":failed") ? undefined : key));
+  }, []);
   const shownSaveWarnings =
     savePreviewRevision && saveWarnings?.gameId === currentGame?.id && saveWarnings?.revision === savePreviewRevision
       ? saveWarnings.list
@@ -141,6 +146,7 @@ const useEmulatorSaveReport = ({
       setPreviewOnlyGameId(undefined);
       setOfferRestart(`${entryId}:${savePreviewRevision + 1}`);
     },
+    forgetSaveLoadFailure,
     saveLoadStatus,
     saveMessage: showSaveMessage
       ? {

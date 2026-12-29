@@ -529,24 +529,28 @@ const normalizeRecord = (value: unknown): EmulatorSaveRecord | undefined => {
   };
 };
 
+type OnStored = (gameId: string) => void;
+
 /** Puts a record that another one displaced under the first free `-conflict` key, so both stay available. */
 const storeConflict = (
   store: IDBObjectStore,
   baseId: string,
   record: EmulatorSaveRecord,
-  onStored?: (gameId: string) => void,
-  index = 0,
+  onStored?: OnStored,
 ): void => {
-  const gameId = `${baseId}-conflict${index ? `-${index}` : ""}`;
-  const request = store.get(gameId);
-  request.onsuccess = () => {
-    if (request.result !== undefined) {
-      storeConflict(store, baseId, record, onStored, index + 1);
-      return;
-    }
-    store.put(copyRecord({ ...record, gameId }), gameId);
-    onStored?.(gameId);
+  const storeAt = (index: number) => {
+    const gameId = `${baseId}-conflict${index ? `-${index}` : ""}`;
+    const request = store.get(gameId);
+    request.onsuccess = () => {
+      if (request.result !== undefined) {
+        storeAt(index + 1);
+        return;
+      }
+      store.put(copyRecord({ ...record, gameId }), gameId);
+      onStored?.(gameId);
+    };
   };
+  storeAt(0);
 };
 
 /** The first record's states win; the second fills the slots the first leaves empty. */
@@ -2137,22 +2141,34 @@ const startSession = async (session: EmulatorSaveSession, record: EmulatorSaveRe
   await addEmulatorRecentSave(session.gameId, { data: record.sram, savedAt: record.updatedAt }).catch(warnListing);
 };
 
+/** Reports a failed read to a player that holds no save yet. A player that already holds one keeps it. */
+const acceptFailedRead = (session: EmulatorSaveSession, kind: "load-sram" | "load-state", error: unknown) => {
+  if (kind === "load-state" || session.stored) throw error;
+  reportFailedRead(session, error);
+  session.stored = {};
+};
+
+const replyToPlayer = (
+  session: EmulatorSaveSession,
+  { data, kind, slot }: { data: Uint8Array | null; kind: "load-sram" | "load-state"; slot?: number },
+) =>
+  postToSession(session, {
+    data,
+    gameId: session.gameId,
+    kind,
+    source: MESSAGE_SOURCE,
+    ...(slot ? { slot } : {}),
+    // The player takes no stop state while it plays a save that is not stored.
+    ...(kind === "load-sram" && savePreviews.has(session.gameId) ? { preview: true } : {}),
+  });
+
 const answerSaveRequest = async (
   session: EmulatorSaveSession,
   kind: "load-sram" | "load-state",
   { slot, history }: { slot?: number; history?: boolean } = {},
 ) => {
   const { gameId } = session;
-  const reply = (data: Uint8Array | null) =>
-    postToSession(session, {
-      data,
-      gameId,
-      kind,
-      source: MESSAGE_SOURCE,
-      ...(slot ? { slot } : {}),
-      // The player takes no stop state while it plays a save that is not stored.
-      ...(kind === "load-sram" && savePreviews.has(gameId) ? { preview: true } : {}),
-    });
+  const reply = (data: Uint8Array | null) => replyToPlayer(session, { data, kind, slot });
   if (kind === "load-sram") {
     resetUnstoredSession(session);
     if (gameId === PS2_MEMORY_CARD_ID) {
@@ -2175,10 +2191,7 @@ const answerSaveRequest = async (
   try {
     record = await readPlayerSave(gameId);
   } catch (error) {
-    // A player that already holds a save keeps it.
-    if (kind === "load-state" || session.stored) throw error;
-    reportFailedRead(session, error);
-    session.stored = {};
+    acceptFailedRead(session, kind, error);
     reply(null);
     return;
   }
