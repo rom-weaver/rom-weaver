@@ -190,7 +190,7 @@ rom-weaver patch validate \
   --patch fixes.ups
 ```
 
-Patches default to automatic checksum inference. Pass `--default-patch-basis base` for patches made from the original ROM, or `previous` for a dependent chain. To treat one patch differently, add `--patch-basis` after its `--patch`; the others keep the shared rule.
+Patches default to automatic checksum inference. Pass `--default-patch-basis base` for patches made from the original ROM, or `previous` for a dependent chain. To treat one patch differently, add `--patch-basis` after its `--patch`. The others keep the shared rule.
 
 Pass `--independent` to check each patch separately and report every verdict. The command exits `1` if any patch fails. Use `--expect-in ALGO=HEX` to check the ROM itself.
 
@@ -237,4 +237,8 @@ The [`patch undo` reference](../reference/cli.md#undo-a-ppf3-patch) lists the in
 
 - A checksum mismatch is almost always a wrong starting file; see [Fix a checksum error](fix-checksum-errors.md).
 - Record a finished run as a shareable recipe with [Weaves from the CLI](cli-bundles.md).
-- Bake cheat codes into a ROM (`--code`), write a weave alongside the patched ROM (`--emit-weave`, `--tui`; the command warns when the run used an option a weave cannot record), or patch straight from a `rom-weaver-weave.json`: the [patching flags](../reference/cli.md#patching) cover every option, and `rom-weaver patch apply --help` is authoritative.
+- Bake cheat codes into a ROM with `--code`.
+- Write a weave alongside the patched ROM with `--emit-weave` or `--tui`. The command warns when the run used an option a weave cannot record.
+- Patch straight from a `rom-weaver-weave.json`.
+
+The [patching flags](../reference/cli.md#patching) cover every option. `rom-weaver patch apply --help` is authoritative.

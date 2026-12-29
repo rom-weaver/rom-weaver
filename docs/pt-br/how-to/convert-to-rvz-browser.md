@@ -16,7 +16,7 @@ Compacte uma ISO de GameCube ou Wii em RVZ no navegador. Use este conversor de I
 ## Adicionar a ISO
 
 1. Abra o [Compactar](https://rom-weaver.com/compress-files).
-2. Adicione um arquivo `.iso`, `.gcm` ou `.wbfs` de GameCube ou Wii em **Entradas**, escolha-o com **Escolher um arquivo ISO** nesta página ou solte-o aqui para abrir o Compactar com ele.
+2. Adicione um arquivo `.iso`, `.gcm` ou `.wbfs` de GameCube ou Wii em **Entradas**. Você também pode escolhê-lo com **Escolher um arquivo ISO** nesta página. Ou solte-o aqui para abrir o Compactar com ele.
 3. Remova os outros arquivos antes de escolher o formato.
 
 A imagem precisa ser de GameCube ou Wii. Renomear outra imagem para `.iso` não a torna compatível com RVZ.
@@ -55,4 +55,4 @@ Abra o RVZ em um emulador compatível. Mantenha a ISO original até testá-lo.
 
 O RVZ não perde dados. Para confirmar, [converta o RVZ em ISO](convert-rvz-to-iso-browser.md) e compare as duas ISOs com o [Checksum de arquivo](https://rom-weaver.com/file-checksum).
 
-Para modificar antes o jogo, [aplique o patch no disco de GameCube ou Wii](../../how-to/patch-gamecube-wii-games-browser.md) (em inglês); o Aplicar pode salvá-lo como RVZ.
+Para modificar antes o jogo, [aplique o patch no disco de GameCube ou Wii](../../how-to/patch-gamecube-wii-games-browser.md) (em inglês). O Aplicar pode salvá-lo como RVZ.

@@ -2,7 +2,7 @@
 
 Kompres ISO atau BIN/CUE menjadi CHD langsung di browser. Anda tidak perlu membuat akun atau mengunggah berkas.
 
-Antarmuka aplikasi belum tersedia dalam bahasa Indonesia, jadi nama tombol di bawah ini ditulis dalam bahasa Inggris seperti yang tampil di layar.
+Antarmuka aplikasi belum tersedia dalam bahasa Indonesia. Karena itu, nama tombol di bawah ini ditulis dalam bahasa Inggris seperti yang tampil di layar.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -18,7 +18,7 @@ Antarmuka aplikasi belum tersedia dalam bahasa Indonesia, jadi nama tombol di ba
 ## Tambahkan satu cakram
 
 1. Buka [Compress](https://rom-weaver.com/compress-files?output=chd).
-2. Untuk DVD, tambahkan berkas `.iso` saja. Untuk CD atau GD-ROM, tambahkan berkas `.cue` atau `.gdi` beserta semua treknya. Anda juga dapat memilih berkas dengan **Choose an ISO or CUE/BIN disc** di halaman ini, atau meletakkannya di sini untuk membukanya di Compress.
+2. Untuk DVD, tambahkan berkas `.iso` saja. Untuk CD atau GD-ROM, tambahkan berkas `.cue` atau `.gdi` beserta semua treknya. Anda juga dapat memilih berkas dengan **Choose an ISO or CUE/BIN disc** di halaman ini. Atau letakkan di sini untuk membukanya di Compress.
 3. Pastikan bagian **Inputs** hanya berisi berkas dari satu cakram.
 
 Jika Anda membuka Compress dari halaman ini, **CHD** terpilih otomatis setelah berkasnya memenuhi syarat. Pilihan **Output** lain yang Anda buat tetap dipertahankan.

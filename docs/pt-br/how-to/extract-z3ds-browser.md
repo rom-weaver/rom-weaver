@@ -17,7 +17,7 @@ Para cartuchos, troque `.3ds` por `.cci` ou vice-versa. [Converta um `.cia` desc
 ## Descompactar o arquivo de 3DS
 
 1. Abra o [Extrair](https://rom-weaver.com/extract-files).
-2. Adicione um arquivo `.z3ds`, `.zcci`, `.zcxi`, `.zcia` ou `.z3dsx` em **Arquivo**, escolha-o com **Escolher um arquivo Z3DS** nesta página ou solte-o aqui para abrir o Extrair com ele.
+2. Adicione um arquivo `.z3ds`, `.zcci`, `.zcxi`, `.zcia` ou `.z3dsx` em **Arquivo**. Você também pode escolhê-lo com **Escolher um arquivo Z3DS** nesta página. Ou solte-o aqui para abrir o Extrair com ele.
 3. Aguarde até que **Arquivos** mostre o arquivo descompactado.
 4. Mantenha esse arquivo selecionado e selecione **Baixar 1 arquivo**.
 5. Salve o download antes de adicionar outro arquivo.
@@ -56,6 +56,6 @@ A extração remove a compactação, mas não descriptografa a ROM. Verifique se
 
 Se você guardou o arquivo original sem compactação, compare os dois com o [Checksum de arquivo](https://rom-weaver.com/file-checksum). Mantenha a cópia compactada até testar o resultado.
 
-Reserve espaço para o arquivo descompactado e para o download. Para aplicar um patch, você não precisa extrair antes: [aplique-o na ROM de 3DS](../../how-to/patch-3ds-roms-browser.md) (em inglês) como ela está.
+Reserve espaço para o arquivo descompactado e para o download. Para aplicar um patch, você não precisa extrair antes. [Aplique-o na ROM de 3DS](../../how-to/patch-3ds-roms-browser.md) (em inglês) como ela está.
 
 Para compactar de novo, siga o guia [Converter 3DS em Z3DS e ZCCI](convert-to-z3ds-browser.md).

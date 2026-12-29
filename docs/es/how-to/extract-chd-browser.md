@@ -17,7 +17,7 @@ Los DVD generan una ISO. Los CD generan BIN/CUE. Los GD-ROM de Dreamcast generan
 ## Extraer el disco
 
 1. Abre [Extraer](https://rom-weaver.com/extract-files).
-2. Añade un archivo `.chd` en **Archivo comprimido**, elígelo con **Elegir un archivo CHD o RVZ** en esta página o suéltalo aquí para abrir Extraer con él.
+2. Añade un archivo `.chd` en **Archivo comprimido**. También puedes elegirlo con **Elegir un archivo CHD o RVZ** en esta página. O suéltalo aquí para abrir Extraer con él.
 3. Para un CD con varias pistas, elige **Un archivo BIN** o **Un archivo BIN por pista**.
 4. Espera a que los archivos extraídos aparezcan en **Archivos**.
 
@@ -50,6 +50,6 @@ Para practicar sin riesgo, sigue el [tutorial del disco sintético (en inglés)]
 
 Confirma que están todas las pistas de tu disco. Pruébalo en el emulador antes de borrar el CHD. Es normal que un CD genere BIN/CUE en lugar de ISO.
 
-Para aplicar un parche a un disco de PS2 no necesitas extraerlo antes: [parchea el juego de PS2 (en inglés)](../../how-to/patch-ps2-games-browser.md) en CHD.
+Para aplicar un parche a un disco de PS2 no necesitas extraerlo antes. [Parchea el juego de PS2 (en inglés)](../../how-to/patch-ps2-games-browser.md) en CHD.
 
 Para volver a comprimir el disco, sigue [Convertir ISO o BIN/CUE a CHD](convert-to-chd-browser.md). Para otros archivos, usa la guía [Extraer archivos (en inglés)](../../how-to/extract-files-browser.md).

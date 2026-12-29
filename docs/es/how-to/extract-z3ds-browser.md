@@ -16,7 +16,7 @@ En imágenes de cartucho, cambia `.3ds` por `.cci` o viceversa. [Convierte un `.
 ## Descomprimir el archivo de 3DS
 
 1. Abre [Extraer](https://rom-weaver.com/extract-files).
-2. Añade un archivo `.z3ds`, `.zcci`, `.zcxi`, `.zcia` o `.z3dsx` en **Archivo comprimido**, elígelo con **Elegir un archivo Z3DS** en esta página o suéltalo aquí para abrir Extraer con él.
+2. Añade un archivo `.z3ds`, `.zcci`, `.zcxi`, `.zcia` o `.z3dsx` en **Archivo comprimido**. También puedes elegirlo con **Elegir un archivo Z3DS** en esta página. O suéltalo aquí para abrir Extraer con él.
 3. Espera a que **Archivos** muestre el archivo descomprimido.
 4. Mantén ese archivo seleccionado y elige **Descargar 1 archivo**.
 5. Guarda la descarga antes de añadir otro archivo.
@@ -56,6 +56,6 @@ Si guardaste el archivo original sin comprimir, compara ambos en [Sumas de verif
 
 Reserva espacio para el archivo descomprimido y para la descarga.
 
-Para aplicar un parche no necesitas extraer antes: [parchea la ROM de 3DS (en inglés)](../../how-to/patch-3ds-roms-browser.md) tal como está.
+Para aplicar un parche no necesitas extraer antes. [Parchea la ROM de 3DS (en inglés)](../../how-to/patch-3ds-roms-browser.md) tal como está.
 
 Para volver a comprimirlo, sigue [Convertir 3DS a Z3DS y ZCCI](convert-to-z3ds-browser.md).

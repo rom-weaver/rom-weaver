@@ -26,10 +26,10 @@ The [reference](../reference/save-editor.md#supported-games) lists the supported
 Keep each profile's boundary narrow:
 
 - Support one checked layout per profile: a fixed region, version, slot, player, or storage variant. A regional layout is unsupported until it has its own checked definition and fixtures.
-- Recognize a game only from evidence in the save, such as a signature, version marker, or checksum layout. When layouts cannot be told apart, require ROM identity or a manual choice. Emerald identifies itself from its checksum layout; Ruby/Sapphire and FireRed/LeafGreen need the choice.
+- Recognize a game only from save evidence, such as a signature, version marker, or checksum layout. When layouts cannot be told apart, require ROM identity or a manual choice. Emerald identifies itself from its checksum layout; Ruby/Sapphire and FireRed/LeafGreen need the choice.
 - Do not treat a matching size as game recognition.
 - Accept raw persistent game saves only, after the container layer removes a supported wrapper. A save state is not a game save.
-- Expose only fields with a checked write path. In Pokémon Generations I to V, party and boxed Pokémon have none, so they stay read-only or hidden.
+- Expose only fields with a checked write path. In Pokémon Generations I to V, party and boxed Pokémon have none. They stay read-only or hidden.
 
 The Generation III handler treats one valid slot plus one empty slot as valid with a warning. It preserves the empty slot.
 
@@ -90,7 +90,7 @@ Keep the slot counter and rotation rules in the handler. A caller must not choos
 
 1. **Set the boundary.** Confirm the game, region, save size, editable fields, and recognition outcome before you add a definition.
 2. **Read the architecture.** Check `docs/development/ARCHITECTURE.md`, the core registry traits, the WASM worker path, and the one-error-type rule.
-3. **Add the game definition.** Add a typed Rust definition under `save/schema/catalog` and register its constructor in `catalog::all`. Reuse shared constructors and preserve unknown bytes. Record the source revision and license in both source READMEs listed under [Related](#related), and add a LICENSE file beside the modules when the source's license requires one.
+3. **Add the game definition.** Add a typed Rust definition under `save/schema/catalog` and register its constructor in `catalog::all`. Reuse shared constructors and preserve unknown bytes. Record the source revision and license in both source READMEs listed under [Related](#related). Add a LICENSE file beside the modules when the source's license requires one.
 4. **Add recognition fixtures.** Test valid two-slot saves, one valid slot, empty slots, bad checksums, wrong section IDs, counter wrap, and unsupported layouts.
 5. **Add field tests.** Test each editable field, read-only field, boundary value, invalid value, checksum update, and byte preservation case.
 6. **Exercise both front ends.** The registry supplies the CLI and browser through the shared WASM command path. Test the new definition in both workflows.

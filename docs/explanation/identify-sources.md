@@ -44,7 +44,7 @@ Release packages include the default pack groups. Optional groups ship as separa
 
 The webapp downloads default packs during background preparation. Optional groups can be installed together. A lookup can also download a missing pack and cache it after an integrity check.
 
-The pack is an application asset; the checksum comparison happens locally. The request identifies the pack, not the ROM checksum or filename. Offline identification needs the relevant pack to be cached; [Prepare for offline use](../how-to/browser-settings.md#prepare-for-offline-use) covers the optional packs.
+The pack is an application asset; the checksum comparison happens locally. The request identifies the pack, not the ROM checksum or filename. Offline identification needs the relevant pack cached. [Prepare for offline use](../how-to/browser-settings.md#prepare-for-offline-use) covers the optional packs.
 
 A checksum with no file behind it - the expected ROM a weave or a patch declares - is looked up the same local way. rom-weaver still sends nothing.
 

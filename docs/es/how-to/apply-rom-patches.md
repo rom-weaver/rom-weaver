@@ -33,7 +33,7 @@ Tu ROM original no cambia. Un archivo `.bps`, `.ips` o `.ups` es un parche, no u
 
 Un ZIP, 7z o RAR con cualquiera de los dos funciona sin descomprimirlo antes.
 
-Si el juego es de GameCube, Wii, PS2, 3DS, Game Boy Advance, Super Nintendo, Nintendo DS o PlayStation 1, consulta la guía de tu consola (en inglés): [GameCube y Wii](../../how-to/patch-gamecube-wii-games-browser.md), [PS2](../../how-to/patch-ps2-games-browser.md), [3DS](../../how-to/patch-3ds-roms-browser.md), [Game Boy Advance](../../how-to/patch-gba-roms-browser.md), [Super Nintendo](../../how-to/patch-snes-roms-browser.md), [Nintendo DS](../../how-to/patch-ds-roms-browser.md) o [PlayStation 1](../../how-to/patch-ps1-games-browser.md). Un volcado cifrado de 3DS y uno descifrado son archivos distintos: un parche hecho para uno no sirve para el otro.
+Si el juego es de GameCube, Wii, PS2, 3DS, Game Boy Advance, Super Nintendo, Nintendo DS o PlayStation 1, consulta la guía de tu consola (en inglés): [GameCube y Wii](../../how-to/patch-gamecube-wii-games-browser.md), [PS2](../../how-to/patch-ps2-games-browser.md), [3DS](../../how-to/patch-3ds-roms-browser.md), [Game Boy Advance](../../how-to/patch-gba-roms-browser.md), [Super Nintendo](../../how-to/patch-snes-roms-browser.md), [Nintendo DS](../../how-to/patch-ds-roms-browser.md) o [PlayStation 1](../../how-to/patch-ps1-games-browser.md). Un volcado cifrado de 3DS y uno descifrado son archivos distintos. Un parche hecho para uno no sirve para el otro.
 
 Consulta en las notas del autor la región, la revisión y la suma de verificación. Mira también si la ROM debe tener cabecera. Compara la suma de verificación, no el nombre del archivo.
 
@@ -68,7 +68,7 @@ La tarjeta muestra **Este parche necesita otra ROM** y la aplicación queda bloq
 - una cabecera de copiadora que sobra o falta en una ROM de Super Nintendo;
 - parches en el orden equivocado.
 
-La tarjeta indica qué ROM **Necesita** y cuál **Añadiste**. Selecciona **Elegir otra ROM** para cambiarla. **Parchear de todos modos** omite la comprobación, pero no arregla la ROM: puede que el juego no arranque o que falle más adelante. El ajuste **Parchear solo las ROM cuya suma de verificación coincida**, en **Ajustes**, está activado de forma predeterminada; si lo desactivas, rom-weaver parchea sin detenerse.
+La tarjeta indica qué ROM **Necesita** y cuál **Añadiste**. Selecciona **Elegir otra ROM** para cambiarla. **Parchear de todos modos** omite la comprobación, pero no arregla la ROM. Puede que el juego no arranque o que falle más adelante. El ajuste **Parchear solo las ROM cuya suma de verificación coincida**, en **Ajustes**, está activado de forma predeterminada. Si lo desactivas, rom-weaver parchea sin detenerse.
 
 Si la tarjeta muestra **El archivo del parche está dañado**, descarga el parche de nuevo.
 

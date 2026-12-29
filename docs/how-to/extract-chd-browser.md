@@ -68,6 +68,6 @@ The [synthetic disc tutorial](../tutorials/patch-compressed-disc.md) supplies a 
 
 For your disc, confirm all tracks are present and test the emulator before removing the CHD. A CD yielding BIN/CUE rather than ISO is expected.
 
-To apply a patch to a PS2 disc, you do not need to extract it first: [patch the PS2 game](patch-ps2-games-browser.md) as CHD.
+You do not need to extract a PS2 disc to apply a patch. [Patch the PS2 game](patch-ps2-games-browser.md) as CHD.
 
 To compress the disc again, use the [CHD converter](convert-to-chd-browser.md) or follow [Convert BIN/CUE to CHD](convert-to-chd-browser.md#convert-a-bincue-disc-to-chd). For other inputs, follow [Extract files](extract-files-browser.md).

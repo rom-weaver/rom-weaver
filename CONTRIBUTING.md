@@ -21,7 +21,7 @@ Report suspected vulnerabilities privately as described in [SECURITY.md](.github
 
 ## Propose a change
 
-For substantial behavior or format changes, open an issue with the [proposal form](https://github.com/rom-weaver/rom-weaver/issues/new?template=proposal.yaml) first so the scope can be agreed before implementation. Keep pull requests focused and update the relevant documentation when behavior changes. When you change an English guide or UI string, also update its [translations](./docs/development/development.md#translations).
+Open an issue with the [proposal form](https://github.com/rom-weaver/rom-weaver/issues/new?template=proposal.yaml) first for substantial behavior or format changes. That lets the scope be agreed before implementation. Keep pull requests focused and update the relevant documentation when behavior changes. When you change an English guide or UI string, also update its [translations](./docs/development/development.md#translations).
 
 The [development guide](./docs/development/development.md) covers cloning and bootstrap, toolchains, builds, tests, generated files, and linked worktrees.
 

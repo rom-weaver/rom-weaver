@@ -2,7 +2,7 @@
 
 Terapkan patch terjemahan atau ROM hack langsung di browser dengan [penerap patch ROM online](https://rom-weaver.com/apply-rom-patches) ini. Gratis, tanpa akun, dan berkas Anda tidak diunggah.
 
-Antarmuka aplikasi belum tersedia dalam bahasa Indonesia, jadi nama tombol di bawah ini ditulis dalam bahasa Inggris seperti yang tampil di layar.
+Antarmuka aplikasi belum tersedia dalam bahasa Indonesia. Karena itu, nama tombol di bawah ini ditulis dalam bahasa Inggris seperti yang tampil di layar.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -37,7 +37,7 @@ ZIP, 7z, atau RAR yang berisi salah satunya dapat langsung dipakai tanpa diekstr
 
 Baca catatan pembuat patch untuk mengetahui wilayah, revisi, checksum, dan apakah ROM harus memiliki header. Bandingkan checksum, bukan nama berkas.
 
-Untuk berkas dan format konsol tertentu, lihat cara patch gim [GameCube atau Wii](../../how-to/patch-gamecube-wii-games-browser.md), [PS2](../../how-to/patch-ps2-games-browser.md), [3DS](../../how-to/patch-3ds-roms-browser.md), [Game Boy Advance](../../how-to/patch-gba-roms-browser.md), [Super Nintendo](../../how-to/patch-snes-roms-browser.md), [Nintendo DS](../../how-to/patch-ds-roms-browser.md), atau [PlayStation 1](../../how-to/patch-ps1-games-browser.md) (semuanya bahasa Inggris). Dump 3DS yang terenkripsi dan yang sudah didekripsi adalah berkas berbeda, jadi patch untuk yang satu tidak berfungsi pada yang lain.
+Untuk berkas dan format konsol tertentu, lihat cara patch gim [GameCube atau Wii](../../how-to/patch-gamecube-wii-games-browser.md), [PS2](../../how-to/patch-ps2-games-browser.md), [3DS](../../how-to/patch-3ds-roms-browser.md), [Game Boy Advance](../../how-to/patch-gba-roms-browser.md), [Super Nintendo](../../how-to/patch-snes-roms-browser.md), [Nintendo DS](../../how-to/patch-ds-roms-browser.md), atau [PlayStation 1](../../how-to/patch-ps1-games-browser.md) (semuanya bahasa Inggris). Dump 3DS yang terenkripsi dan yang sudah didekripsi adalah berkas berbeda. Jadi, patch untuk yang satu tidak berfungsi pada yang lain.
 
 ## Yang diperiksa setiap format
 
@@ -70,7 +70,7 @@ Kartu patch menampilkan **This patch needs a different ROM** beserta nama ROM ya
 - header copier berlebih atau hilang pada ROM Super Nintendo;
 - urutan patch salah.
 
-Pilih **Choose another ROM** untuk mengganti ROM-nya. **Patch it anyway** hanya melewati pemeriksaan dan tidak memperbaiki ROM. Gim mungkin tidak dapat dimulai atau rusak di tengah permainan. Pengaturan **Only patch ROMs whose checksum matches** di **Settings** aktif secara bawaan; jika dimatikan, patch diterapkan tanpa berhenti. Jika kartu menampilkan **Patch file is damaged**, unduh ulang patch tersebut.
+Pilih **Choose another ROM** untuk mengganti ROM-nya. **Patch it anyway** hanya melewati pemeriksaan dan tidak memperbaiki ROM. Gim mungkin tidak dapat dimulai atau rusak di tengah permainan. Pengaturan **Only patch ROMs whose checksum matches** di **Settings** aktif secara bawaan. Jika dimatikan, patch diterapkan tanpa berhenti. Jika kartu menampilkan **Patch file is damaged**, unduh ulang patch tersebut.
 
 [Memperbaiki galat checksum](fix-checksum-errors.md) membahas setiap penyebab secara berurutan.
 

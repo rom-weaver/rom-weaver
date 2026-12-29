@@ -2,7 +2,7 @@
 
 Mainkan ROM lokal dan gim yang sudah dipatch di browser dengan emulator rom-weaver, tanpa unggahan atau akun. Save tetap di browser Anda.
 
-Antarmuka aplikasi belum tersedia dalam bahasa Indonesia, jadi nama tombol di bawah ini ditulis dalam bahasa Inggris seperti yang tampil di layar.
+Antarmuka aplikasi belum tersedia dalam bahasa Indonesia. Karena itu, nama tombol di bawah ini ditulis dalam bahasa Inggris seperti yang tampil di layar.
 
 <!-- START doctoc -->
 ## Table of contents

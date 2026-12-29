@@ -49,7 +49,7 @@ The Oracle games do not expose item slots, seed counts, names, or location. [Sav
 
 ## Edit the save
 
-To open a save from the built-in Emulator, or to pick the game before you add the file, see [Other ways to open a save](edit-game-saves.md#other-ways-to-open-a-save).
+To open a save from the built-in Emulator, see [Other ways to open a save](edit-game-saves.md#other-ways-to-open-a-save). It also covers picking the game before you add the file.
 
 1. Open [Save Editor](https://rom-weaver.com/rom-save-editor).
 2. Add the save file. These games open without a game choice:

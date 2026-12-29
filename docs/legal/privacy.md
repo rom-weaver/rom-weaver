@@ -27,10 +27,10 @@ Files stay in browser memory or browser storage while you work, and are gone onc
 
 The app keeps a few things locally so it works across reloads and can handle files too big to hold in memory:
 
-- **Local storage**: your preferences, such as theme and settings, plus update state and the logs of the current and previous session. A log can include file names. If you connect your own server, its address and your user name. For each server file kept in your browser, also its address, size, and date.
+- **Local storage**: your preferences, such as theme and settings. It also holds update state, and current and previous session logs. A log can include file names. If you connect your own server, its address and your user name. For each server file kept in your browser, also its address, size, and date.
 - **Session storage**: your server's password, if you entered one, until the tab closes. It also coordinates service-worker, update, and security-mode reloads. It holds the docs shelf state for the current tab. It counts an update's reloads of a hidden tab, at most three per tab session.
 - **Cache storage**: the app's own files, so it loads fast and works offline.
-- **IndexedDB**: emulator save states, SRAM, and the kept-ROM index. Saves and kept ROMs use the game's [save ID](../reference/formats.md#browser-save-ids), which is the ROM's SHA-1 for most systems. All PlayStation 2 games share one memory card, so exporting or deleting that save affects every one of them. A save can also record the game code or title from the ROM. File names are display labels. The app does not store a play history.
+- **IndexedDB**: emulator save states, SRAM, and the kept-ROM index. Saves and kept ROMs use the game's [save ID](../reference/formats.md#browser-save-ids). For most systems, that is the ROM's SHA-1. All PlayStation 2 games share one memory card. Exporting or deleting that save therefore affects every one of them. A save can also record the game code or title from the ROM. File names are display labels. The app does not store a play history.
 - **Origin Private File System**: temporary working files and outputs, plus ROMs explicitly kept from the Emulator.
 - **Local folder** (Chromium-based browsers): IndexedDB stores the chosen local folder's handle and name, and any saves subfolder's handle and name. Sync metadata includes mapped file names, sizes, and SHA-256 hashes.
 
@@ -62,7 +62,7 @@ A browser agent that uses WebMCP can read the open workflow's state. Depending o
 
 - The names and sizes of the files you added, checksums, identification results, and results of the work.
 - The values of the visible form fields, such as an output name or pasted cheat codes. Password fields are left out.
-- In the Save Editor, every value decoded from the open save, such as player names, trainer IDs, money, and inventory. It also includes the names and sizes of the Emulator saves that the page lists.
+- In the Save Editor, every value decoded from the open save. Examples are player names, trainer IDs, money, and inventory. It also includes the names and sizes of the Emulator saves that the page lists.
 
 The agent can change visible form fields. Other actions, such as a run or a download, wait for your approval in a dialog. The agent cannot read a file's raw bytes or choose files for you. What the agent's provider does with the information depends on the provider's terms.
 

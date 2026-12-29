@@ -77,6 +77,6 @@ If you have the original uncompressed file, compare its checksum with the downlo
 
 Make sure the browser and download destination have enough free storage for the uncompressed file. Keep the compressed copy until you check the download.
 
-To apply a patch, you do not need to extract first: [patch the 3DS ROM](patch-3ds-roms-browser.md) as it is.
+You do not need to extract first to apply a patch. [Patch the 3DS ROM](patch-3ds-roms-browser.md) as it is.
 
 To reverse this workflow, [compress a Nintendo 3DS ROM to Z3DS](convert-to-z3ds-browser.md). For other containers, use [Extract files](extract-files-browser.md).

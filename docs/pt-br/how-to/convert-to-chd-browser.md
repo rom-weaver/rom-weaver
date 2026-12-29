@@ -16,7 +16,7 @@ Compacte imagens de disco ISO ou BIN/CUE em CHD localmente no navegador. Use est
 ## Adicionar o disco
 
 1. Abra o [Compactar](https://rom-weaver.com/compress-files?output=chd).
-2. Adicione o arquivo `.iso` ou a folha `.cue` ou `.gdi` junto com todos os arquivos de trilha que ela cita. Você também pode escolher os arquivos com **Escolher um disco ISO ou CUE/BIN** nesta página ou soltá-los aqui para abrir o Compactar com eles.
+2. Adicione o arquivo `.iso` ou a folha `.cue` ou `.gdi`. Inclua também todos os arquivos de trilha que a folha cita. Você também pode escolher os arquivos com **Escolher um disco ISO ou CUE/BIN** nesta página. Ou solte-os aqui para abrir o Compactar com eles.
 3. Mantenha em **Entradas** apenas os arquivos desse disco.
 
 O Compactar seleciona **CHD** quando os arquivos permitem criar um. Se você escolher outra **Saída**, a sua escolha é mantida. Um único `.bin` também abre o Compactar, que pede a folha `.cue` e todas as outras trilhas.
@@ -75,6 +75,6 @@ Reserve espaço para a origem, as trilhas temporárias, a saída e o download. C
 
 Antes de apagar as origens, extraia o CHD e teste no emulador. Compare checksums de ISO de DVD com o [Checksum de arquivo](https://rom-weaver.com/file-checksum). Compare trilhas de CD somente quando os dois dumps dividem as trilhas do mesmo jeito. O processamento acontece no seu dispositivo; nenhum arquivo é enviado.
 
-Para modificar antes um jogo de PS2, [aplique o patch no disco](../../how-to/patch-ps2-games-browser.md) (em inglês); o Aplicar pode salvá-lo como CHD.
+Para modificar antes um jogo de PS2, [aplique o patch no disco](../../how-to/patch-ps2-games-browser.md) (em inglês). O Aplicar pode salvá-lo como CHD.
 
 Para fazer o caminho inverso, siga [Converter CHD em ISO, BIN/CUE ou GDI](extract-chd-browser.md).

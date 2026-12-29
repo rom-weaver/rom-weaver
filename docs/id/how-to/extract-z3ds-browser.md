@@ -2,7 +2,7 @@
 
 Untuk dump kartrid, ganti `.3ds` ke `.cci` atau sebaliknya. [Ubah `.cia` yang sudah didekripsi ke `.cci`](convert-cia-to-cci-browser.md). Ekstrak `.z3ds` atau `.zcci` tanpa unggahan.
 
-Antarmuka aplikasi belum tersedia dalam bahasa Indonesia, jadi nama tombol di bawah ini ditulis dalam bahasa Inggris seperti yang tampil di layar.
+Antarmuka aplikasi belum tersedia dalam bahasa Indonesia. Karena itu, nama tombol di bawah ini ditulis dalam bahasa Inggris seperti yang tampil di layar.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -19,7 +19,7 @@ Antarmuka aplikasi belum tersedia dalam bahasa Indonesia, jadi nama tombol di ba
 ## Ekstrak berkas 3DS
 
 1. Buka [Extract](https://rom-weaver.com/extract-files).
-2. Tambahkan satu berkas `.z3ds`, `.zcci`, `.zcxi`, `.zcia`, atau `.z3dsx` ke bagian **Archive**. Anda juga dapat memilihnya dengan **Choose a Z3DS file** di halaman ini, atau meletakkannya di sini untuk membukanya di Extract.
+2. Tambahkan satu berkas `.z3ds`, `.zcci`, `.zcxi`, `.zcia`, atau `.z3dsx` ke bagian **Archive**. Anda juga dapat memilihnya dengan **Choose a Z3DS file** di halaman ini. Atau letakkan di sini untuk membukanya di Extract.
 3. Tunggu hingga berkas hasil ekstraksi muncul di bagian **Files**.
 4. Pastikan berkas itu tetap terpilih, lalu pilih **Download 1 file**.
 5. Simpan hasil unduhan sebelum menambahkan berkas lain.
@@ -58,4 +58,4 @@ Ekstraksi hanya menghapus kompresi dan tidak mendekripsi ROM. Periksa apakah emu
 
 Jika Anda masih menyimpan berkas asli tanpa kompresi, bandingkan keduanya di [Checksum](https://rom-weaver.com/file-checksum). Simpan salinan terkompresi sampai hasilnya selesai diuji.
 
-Sediakan ruang untuk berkas hasil ekstraksi dan unduhannya. Untuk menerapkan patch, Anda tidak perlu mengekstrak dulu: [terapkan patch pada ROM 3DS](../../how-to/patch-3ds-roms-browser.md) (bahasa Inggris) apa adanya. Untuk mengompresnya kembali, ikuti [panduan mengubah 3DS ke Z3DS dan ZCCI](convert-to-z3ds-browser.md).
+Sediakan ruang untuk berkas hasil ekstraksi dan unduhannya. Untuk menerapkan patch, Anda tidak perlu mengekstrak dulu. [Terapkan patch pada ROM 3DS](../../how-to/patch-3ds-roms-browser.md) (bahasa Inggris) apa adanya. Untuk mengompresnya kembali, ikuti [panduan mengubah 3DS ke Z3DS dan ZCCI](convert-to-z3ds-browser.md).

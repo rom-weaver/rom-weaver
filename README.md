@@ -17,7 +17,7 @@ An open-source ROM, cheat, patch, and save toolkit for desktop browsers, support
 
 Drop in a compressed ROM and your patches, apply them in order, and recompress the result. One workflow, without unpacking each file by hand.
 
-Files stay on your device. No uploads, accounts, or telemetry. Works offline once the browser's offline copy finishes downloading (app and emulator cores, plus any selected databases), or after setting up the CLI.
+Files stay on your device. No uploads, accounts, or telemetry. Works offline once the browser's offline copy finishes downloading. The copy holds the app, emulator cores, and any selected databases. The CLI also works offline after you set it up.
 
 <p>
   <a href="https://rom-weaver.com/apply-rom-patches"><img alt="Open the webapp" src="https://img.shields.io/badge/Open_the_webapp-d9690f?logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0xNCAzaDd2N00yMSAzIDEwIDE0Ii8%2BPHBhdGggZD0iTTEwIDNINWEyIDIgMCAwIDAtMiAydjE0YTIgMiAwIDAgMCAyIDJoMTRhMiAyIDAgMCAwIDItMnYtNSIvPjwvc3ZnPg%3D%3D"></a>
@@ -105,11 +105,11 @@ npm install --global rom-weaver
 ```
 
 
-The install script covers macOS and Linux: it downloads the latest release to `~/.local/bin` and checks its build provenance, refusing a definite verification failure. If the check cannot run, it warns and continues unless strict verification is enabled; see [Verify a download](docs/how-to/verify-downloads.md). Put install variables before `sh`, not before `curl`: `curl -fsSL https://rom-weaver.com/install.sh | ROM_WEAVER_VERSION=X.Y.Z sh`. Homebrew covers macOS arm64/Intel and Linux arm64/x86-64. npm is the only channel covering every supported target at once, and needs Node.js 22+.
+The install script covers macOS and Linux. It downloads the latest release to `~/.local/bin` and checks its build provenance. It refuses a definite verification failure. If the check cannot run, the script warns and continues. Strict verification changes that; see [Verify a download](docs/how-to/verify-downloads.md). Put install variables before `sh`, not before `curl`: `curl -fsSL https://rom-weaver.com/install.sh | ROM_WEAVER_VERSION=X.Y.Z sh`. Homebrew covers macOS arm64/Intel and Linux arm64/x86-64. npm is the only channel covering every supported target at once, and needs Node.js 22+.
 
 <a name="build-from-source"></a>
 
-Windows, Scoop, PowerShell, cargo-binstall, mise, Docker, shell completions, updating, removing, and building from source are all in [Install the CLI](./docs/how-to/install-cli.md).
+[Install the CLI](./docs/how-to/install-cli.md) covers Windows, Scoop, PowerShell, cargo-binstall, mise, and Docker. It also covers shell completions, updating, removing, and building from source.
 
 Release binaries have the identify and cheat databases built in, which `identify` and cheat baking read.
 

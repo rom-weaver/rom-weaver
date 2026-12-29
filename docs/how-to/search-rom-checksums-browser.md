@@ -37,7 +37,7 @@ For SHA-256 and other hashes, use [Checksum](checksum-roms-browser.md). This loo
 
 The lookup treats every 32-character value as an MD5. A RetroAchievements (RA) hash has the same length but covers different bytes, so it does not find the game. Paste the MD5 instead. [Checksum a file](checksum-roms-browser.md) calculates both.
 
-You can also paste a hash into the **Find games (by name/checksum), tools, docs, or settings...** search. It is in the top bar on a computer and at the bottom of **Menu** on a phone. Select a game to open its details in Identify.
+You can also paste a hash into the **Find games (by name/checksum), tools, docs, or settings...** search. On a computer, it is in the top bar. On a phone, it is at the bottom of **Menu**. Select a game to open its details in Identify.
 
 ## Search by game name
 

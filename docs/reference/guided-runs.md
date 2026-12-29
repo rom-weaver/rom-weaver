@@ -36,9 +36,12 @@ A step that needs a control the page does not show, such as the **Simple/Detaile
 ## Where a run starts
 
 - A link with `?guide=`, as in the table above. It works even when the sample link is hidden.
-- The sample link below an empty drop zone, named for its page: **Patch a practice ROM** offers Apply, Apply cheats, and **Try with sample files**, **Make a patch from practice ROMs** offers Create and Create cheats, and **Share practice patches as a weave** and **Play a practice ROM** offer their own run.
+- The sample link below an empty drop zone, named for its page:
+  - **Patch a practice ROM** offers Apply, Apply cheats, and **Try with sample files**.
+  - **Make a patch from practice ROMs** offers Create and Create cheats.
+  - **Share practice patches as a weave** and **Play a practice ROM** offer their own run.
 
-**Try with sample files** is not a guided run. It adds the practice files to an empty Apply page without a guide card and applies nothing. When files are already added, it keeps them and opens guided Apply with a message instead. [Its link](https://rom-weaver.com/apply-rom-patches?guide=apply-sample) uses `?guide=apply-sample`.
+**Try with sample files** is not a guided run. It adds the practice files to an empty Apply page without a guide card. It applies nothing. When files are already added, it keeps them and opens guided Apply with a message instead. [Its link](https://rom-weaver.com/apply-rom-patches?guide=apply-sample) uses `?guide=apply-sample`.
 
 **Hide practice-run links** in that menu removes the sample link; the **Show practice-run links** [setting](../how-to/browser-settings.md) brings it back.
 
