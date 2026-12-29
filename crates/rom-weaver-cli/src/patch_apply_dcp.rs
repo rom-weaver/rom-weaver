@@ -201,14 +201,17 @@ impl CliApp {
                 Err(error) => return fail_error("validate", error),
             };
             sources.extend(Self::disc_source_paths(&disc));
-            if let Err(error) =
-                Self::ensure_patch_output_preserves_sources(&plan.output_path, &sources)
-            {
+            if let Err(error) = Self::ensure_patch_output_preserves_sources(
+                &plan.output_path,
+                &sources,
+                Some(plan.format.as_str()),
+            ) {
                 return fail_error("validate", error);
             }
         } else if dcp_writes_track_only(output, &compression_options) {
             sources.extend(Self::disc_source_paths(&disc));
-            if let Err(error) = Self::ensure_patch_output_preserves_sources(output, &sources) {
+            if let Err(error) = Self::ensure_patch_output_preserves_sources(output, &sources, None)
+            {
                 return fail_error("validate", error);
             }
         } else if let Err(error) =
@@ -571,6 +574,8 @@ impl CliApp {
         {
             return fail_error("compress", error);
         }
+        let mut plan = plan;
+        plan.overwrite = force;
         let running_label = format!(
             "compressing rebuilt disc as {} (codec={})",
             plan.format,

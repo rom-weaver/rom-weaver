@@ -2029,6 +2029,7 @@ impl CliApp {
             level: None,
             rvz_block_size: None,
             parent: None,
+            overwrite: false,
         };
         handler.validate_create(&request, &self.context(ThreadBudget::default()))
     }
@@ -2101,6 +2102,7 @@ impl CliApp {
             level,
             rvz_block_size: None,
             parent: None,
+            overwrite: true,
         }
     }
 
@@ -2185,6 +2187,7 @@ impl CliApp {
                 level: None,
                 rvz_block_size: None,
                 parent: None,
+                overwrite: true,
             };
             handler.create(&request, &context).map(|_| ())
         })();

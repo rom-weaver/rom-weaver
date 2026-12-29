@@ -19,7 +19,7 @@ const FORMAT_CODEC_FIELDS: &[(&str, &[&str])] = &[
     ("zip", &["zipCodec"]),
 ];
 
-fn codecs_for_format(format: &str) -> Vec<&'static str> {
+pub(super) fn codecs_for_format(format: &str) -> Vec<&'static str> {
     let metadata = compression_metadata();
     // Z3DS has one fixed codec and so carries no codec field of its own.
     if format.eq_ignore_ascii_case("z3ds") {

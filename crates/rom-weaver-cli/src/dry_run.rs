@@ -765,6 +765,36 @@ impl CliApp {
         Ok((output, plan, false))
     }
 
+    fn validate_ppf_undo_dry_run_output(
+        output: &Path,
+        force: bool,
+        compression: Option<&PatchApplyCompressionPlan>,
+        sources: &[PathBuf],
+    ) -> Result<()> {
+        let output_format = compression.map(|plan| plan.format.as_str());
+        for source in sources {
+            if rom_weaver_core::paths_refer_to_same_file(source, output) {
+                return Err(RomWeaverError::Validation(
+                    "patch undo output and source resolve to the same file; choose a different --output path"
+                        .to_string(),
+                ));
+            }
+            if rom_weaver_containers::is_split_disc_collision(source, output, output_format) {
+                return Err(RomWeaverError::Validation(format!(
+                    "patch undo output `{}` is a split sibling of source `{}`; choose a different --output path",
+                    output.display(),
+                    source.display()
+                )));
+            }
+        }
+        Self::check_tool_output_available(output, force)?;
+        if !compression.is_some_and(|plan| plan.format.eq_ignore_ascii_case("wbfs")) {
+            return Ok(());
+        }
+        rom_weaver_containers::wbfs_check_existing_outputs(output, force)?;
+        Ok(())
+    }
+
     fn plan_ppf_undo_dry_run(&self, args: &PpfUndoCommand) -> AppRunOutcome {
         let command = "patch-undo";
         for path in [&args.rom, &args.patch] {
@@ -789,13 +819,12 @@ impl CliApp {
                 return self.plan_failed(command, OperationFamily::Patch, &error.to_string());
             }
         };
-        for source in [&args.rom, &args.patch] {
-            if rom_weaver_core::paths_refer_to_same_file(source, &output) {
-                return self.plan_failed(command, OperationFamily::Patch,
-                    "patch undo output and source resolve to the same file; choose a different --output path");
-            }
-        }
-        if let Err(error) = Self::check_tool_output_available(&output, args.force) {
+        if let Err(error) = Self::validate_ppf_undo_dry_run_output(
+            &output,
+            args.force,
+            compression.as_ref(),
+            &[args.rom.clone(), args.patch.clone()],
+        ) {
             return self.plan_failed(command, OperationFamily::Patch, &error.to_string());
         }
         let mut report = OperationReport::succeeded(

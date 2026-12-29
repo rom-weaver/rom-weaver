@@ -43,6 +43,7 @@ fn request(inputs: &[&Path], output: &Path) -> ContainerCreateRequest {
         codec: None,
         level: None,
         parent: None,
+        overwrite: false,
     }
 }
 

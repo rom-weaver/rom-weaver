@@ -356,17 +356,18 @@ patch from it with `patch create --cheat`. Both take the ID printed here.",
 Pack files into an archive, disc image, or ROM-specific compressed format.
 
 The format comes from the --output extension, so `--output game.chd` writes a
-CHD. Formats that can be written: zip, 7z, chd, pbp, rvz, z3ds, cso, zso, and xiso.
+CHD. Formats that can be written: zip, 7z, chd, pbp, rvz, wbfs, z3ds, cso, zso,
+and xiso.
 
 Repeat --input to put several files in one archive. Single-payload formats take
 one input instead: point --input at the .cue or .gdi for a disc image, at a
-single 3DS ROM for Z3DS, at a PSP or PS2 .iso for CSO or ZSO, or at an Xbox disc
-image for XISO.
+Wii disc image for WBFS, at a single 3DS ROM for Z3DS, at a PSP or PS2 .iso for
+CSO or ZSO, or at an Xbox disc image for XISO.
 
   rom-weaver compress --input game.cue --output game.chd
 
-Each format picks a suitable codec on its own; --codec and --level are there
-for when you want to override that."
+Each compressed format picks a suitable codec on its own; --codec and --level
+override that where supported. WBFS and XISO are uncompressed and take neither."
         )
     )]
     Compress(CompressCommand),
@@ -389,7 +390,7 @@ A compressed or archived input is unpacked first, up to eight levels deep, so a
 disc inside a .zip converts straight to .chd. Pass --select when an archive
 holds more than one ROM. An archive converted to .zip or .7z keeps every file.
 
-Formats that can be written: zip, 7z, chd, pbp, rvz, z3ds, cso, zso, and the
+Formats that can be written: zip, 7z, chd, pbp, rvz, wbfs, z3ds, cso, zso, and the
 uncompressed form of what is inside, such as .iso, .gcm, .cue, .gdi, .cci, .z64,
 or .xiso. A conversion that makes no sense, such as a cartridge ROM to .chd or
 .iso, stops with the formats that file can become.
@@ -1907,6 +1908,7 @@ struct PatchApplyCompressionPlan {
     level: Option<i32>,
     output_path: PathBuf,
     extension_appended: bool,
+    overwrite: bool,
     note: String,
     warning: Option<String>,
 }

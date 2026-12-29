@@ -1491,6 +1491,7 @@ fn create_request(input: &Path, output: &Path) -> ContainerCreateRequest {
         codec: None,
         level: None,
         parent: None,
+        overwrite: false,
     }
 }
 
@@ -1829,6 +1830,7 @@ fn extract_cd_rejects_a_chd_whose_units_are_not_cd_frames() {
                 codec: None,
                 level: None,
                 parent: None,
+                overwrite: false,
             },
             &test_context(&dir),
         )

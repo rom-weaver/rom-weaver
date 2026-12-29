@@ -178,8 +178,7 @@ impl CliApp {
 mod tests {
     use super::{ExtractBatchOptions, run_extract_batch};
     use crate::{
-        AppRunOptions, Commands, CompressCommand, CompressionLevelProfile, ExtractCommand,
-        RomWeaverApp, ThreadArgs,
+        AppRunOptions, Commands, CompressCommand, ExtractCommand, RomWeaverApp, ThreadArgs,
     };
     use rom_weaver_core::{
         NoninteractivePrompter, NoopProgressSink, OperationStatus, ProgressSink, SelectionPrompter,
@@ -237,7 +236,7 @@ mod tests {
                 format: Some("zip".to_string()),
                 output: archive.clone(),
                 codec: Vec::new(),
-                level: CompressionLevelProfile::default(),
+                level: None,
                 parent: None,
                 force: false,
                 dry_run: false,

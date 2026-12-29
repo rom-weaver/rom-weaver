@@ -1,5 +1,5 @@
 use super::cheats_apply::CheatApplySummary;
-use super::compress_trim_batch::rename_reported_path;
+use super::compress_trim_batch::commit_staged_output;
 use super::*;
 
 use rom_weaver_core::{PatchHandler, format_human_bytes};
@@ -478,24 +478,13 @@ impl CliApp {
             output: staged_output.path().to_path_buf(),
             format: handler.descriptor().name.to_string(),
         };
-        let mut report =
+        let report =
             self.create_patch_with_handler(handler.as_ref(), &request, format_options, &context);
-        if staged_output.is_staged() {
-            if report.status == OperationStatus::Succeeded {
-                // A cancel that lands after the create still keeps the original.
-                report = match context
-                    .cancel()
-                    .check()
-                    .and_then(|()| staged_output.commit())
-                {
-                    Ok(()) => report,
-                    Err(error) => create_failed(error),
-                };
-            }
-            report = rename_reported_path(report, &request.output, &create_output);
-        } else if report.status != OperationStatus::Succeeded {
-            discard_in_progress_output(&create_output);
-        }
+        let mut report = match commit_staged_output(&context, staged_output, report, &create_output)
+        {
+            Ok(report) => report,
+            Err(error) => return create_failed(error),
+        };
         if report.status == OperationStatus::Succeeded {
             self.warn_patch_create_container_inputs(
                 &mut report,

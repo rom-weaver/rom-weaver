@@ -654,7 +654,7 @@ static CONTAINER_FORMAT_REGISTRY: &[ContainerFormatRegistration] = &[
     },
     ContainerFormatRegistration {
         descriptor: &WBFS,
-        capabilities: EXTRACT_ONLY_PARALLEL,
+        capabilities: CREATE_AND_EXTRACT_PARALLEL,
         default_output: None,
         handler: ContainerHandlerKind::Wbfs,
     },
@@ -944,10 +944,10 @@ fn split_wbfs_parts(path: &Path) -> Vec<PathBuf> {
 }
 
 /// Rejects a split WBFS set whose parts are not all among `inputs` when the `format` output stores
-/// input files as-is. Only RVZ decodes the set through nod, which joins the parts itself; any other
-/// format would silently keep just the parts it was given.
+/// input files as-is. RVZ and WBFS decode the set through nod, which joins the parts itself. Other
+/// formats would silently keep just the parts given.
 pub fn ensure_split_wbfs_inputs_complete(inputs: &[PathBuf], format: &str) -> Result<()> {
-    if RVZ.matches_name(format) {
+    if RVZ.matches_name(format) || WBFS.matches_name(format) {
         return Ok(());
     }
     // Inputs may spell the same file differently (`./disc.wbf1`, an absolute path), so compare

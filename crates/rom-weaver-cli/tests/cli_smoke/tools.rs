@@ -1564,3 +1564,299 @@ fn patch_undo_to_stdout_keeps_the_wrong_rom_warning_on_stderr() {
         assert_eq!(stderr.matches("warning: ").count(), warnings, "{stderr}");
     }
 }
+
+#[test]
+fn tools_ppf_undo_wbfs_overwrite_removes_superseded_part() {
+    let temp = setup_temp_dir();
+    let original = build_test_wii_iso(4);
+    let mut patched = original.clone();
+    let replacement = [0x99, 0xA5, 0x5A];
+    let undo = original[0x100..0x103].to_vec();
+    patched[0x100..0x103].copy_from_slice(&replacement);
+    let rom = temp.child("patched.iso");
+    let patch = temp.child("undo.ppf");
+    fs::write(rom.path(), &patched).expect("patched wii iso");
+    fs::write(
+        patch.path(),
+        build_ppf3_undo_patch(&[(0x100, replacement.to_vec(), undo)]),
+    )
+    .expect("undo ppf");
+    let output = temp.child("restored.wbfs");
+    let part1 = temp.child("restored.wbf1");
+
+    let first = parse_single_json_line(&command_stdout_with_env(
+        &[
+            "patch",
+            "undo",
+            "--input",
+            rom.path().to_str().expect("rom path"),
+            "--patch",
+            patch.path().to_str().expect("patch path"),
+            "--output",
+            output.path().to_str().expect("output path"),
+            "--compress-format",
+            "wbfs",
+            "--threads",
+            "1",
+            "--json",
+        ],
+        &[("ROM_WEAVER_TEST_WBFS_SPLIT_BYTES", "4161536")],
+        0,
+    ));
+    assert_eq!(first["status"], "succeeded", "{first}");
+    assert!(output.path().is_file() && part1.path().is_file());
+    assert_eq!(
+        first["details"]["emitted_files"]
+            .as_array()
+            .expect("emitted_files")
+            .len(),
+        2
+    );
+
+    let second = parse_single_json_line(&command_stdout_with_env(
+        &[
+            "patch",
+            "undo",
+            "--input",
+            rom.path().to_str().expect("rom path"),
+            "--patch",
+            patch.path().to_str().expect("patch path"),
+            "--output",
+            output.path().to_str().expect("output path"),
+            "--compress-format",
+            "wbfs",
+            "--force",
+            "--threads",
+            "1",
+            "--json",
+        ],
+        &[("ROM_WEAVER_TEST_WBFS_SPLIT_BYTES", "8388608")],
+        0,
+    ));
+    assert_eq!(second["status"], "succeeded", "{second}");
+    assert!(output.path().is_file());
+    assert!(!part1.path().exists(), "superseded .wbf1 must be removed");
+    assert_eq!(
+        second["details"]["emitted_files"]
+            .as_array()
+            .expect("emitted_files")
+            .len(),
+        1
+    );
+    let out_dir = temp.child("extract");
+    command_stdout(
+        &[
+            "extract",
+            "--input",
+            output.path().to_str().expect("output path"),
+            "--output",
+            out_dir.path().to_str().expect("out dir"),
+        ],
+        0,
+    );
+    assert_eq!(
+        fs::read(out_dir.child("restored.iso").path()).expect("extracted iso"),
+        original
+    );
+
+    let orphan = temp.child("orphan.wbfs");
+    let orphan_part1 = temp.child("orphan.wbf1");
+    fs::write(orphan_part1.path(), b"orphan").expect("orphan part1");
+    let refused = parse_single_json_line(&command_stdout_with_env(
+        &[
+            "patch",
+            "undo",
+            "--input",
+            rom.path().to_str().expect("rom path"),
+            "--patch",
+            patch.path().to_str().expect("patch path"),
+            "--output",
+            orphan.path().to_str().expect("orphan path"),
+            "--compress-format",
+            "wbfs",
+            "--force",
+            "--threads",
+            "1",
+            "--json",
+        ],
+        &[("ROM_WEAVER_TEST_WBFS_SPLIT_BYTES", "8388608")],
+        1,
+    ));
+    assert!(
+        refused["label"]
+            .as_str()
+            .expect("label")
+            .contains("not declared by the replaced WBFS header"),
+        "{refused}"
+    );
+    assert!(!orphan.path().exists());
+    assert_eq!(
+        fs::read(orphan_part1.path()).expect("preserved orphan"),
+        b"orphan"
+    );
+}
+
+#[test]
+fn tools_ppf_undo_wbfs_refuses_superseded_part_that_is_a_source() {
+    let temp = setup_temp_dir();
+    let original = build_test_wii_iso(4);
+    let mut patched = original.clone();
+    let replacement = [0x99, 0xA5, 0x5A];
+    let undo = original[0x100..0x103].to_vec();
+    patched[0x100..0x103].copy_from_slice(&replacement);
+    let initial_input = temp.child("patched.iso");
+    let patch = temp.child("undo.ppf");
+    fs::write(initial_input.path(), &patched).expect("patched wii iso");
+    fs::write(
+        patch.path(),
+        build_ppf3_undo_patch(&[(0x100, replacement.to_vec(), undo)]),
+    )
+    .expect("undo ppf");
+    let output = temp.child("restored.wbfs");
+    let part1 = temp.child("restored.wbf1");
+    let first = parse_single_json_line(&command_stdout_with_env(
+        &[
+            "patch",
+            "undo",
+            "--input",
+            initial_input.path().to_str().expect("input path"),
+            "--patch",
+            patch.path().to_str().expect("patch path"),
+            "--output",
+            output.path().to_str().expect("output path"),
+            "--compress-format",
+            "wbfs",
+            "--threads",
+            "1",
+            "--json",
+        ],
+        &[("ROM_WEAVER_TEST_WBFS_SPLIT_BYTES", "4161536")],
+        0,
+    ));
+    assert_eq!(first["status"], "succeeded", "{first}");
+    assert!(output.path().is_file() && part1.path().is_file());
+
+    // Reuse the old continuation part path as the restored input ROM.
+    fs::write(part1.path(), &patched).expect("patched iso at continuation path");
+    let old_base = fs::read(output.path()).expect("old base");
+    let refused = parse_single_json_line(&command_stdout_with_env(
+        &[
+            "patch",
+            "undo",
+            "--input",
+            part1.path().to_str().expect("input path"),
+            "--patch",
+            patch.path().to_str().expect("patch path"),
+            "--output",
+            output.path().to_str().expect("output path"),
+            "--compress-format",
+            "wbfs",
+            "--force",
+            "--threads",
+            "1",
+            "--json",
+        ],
+        &[("ROM_WEAVER_TEST_WBFS_SPLIT_BYTES", "8388608")],
+        1,
+    ));
+    assert!(
+        refused["label"]
+            .as_str()
+            .expect("label")
+            .contains("split sibling"),
+        "{refused}"
+    );
+    assert_eq!(fs::read(output.path()).expect("base preserved"), old_base);
+    assert_eq!(fs::read(part1.path()).expect("source preserved"), patched);
+}
+
+#[cfg(unix)]
+#[test]
+fn tools_ppf_undo_force_refuses_dangling_output_symlink() {
+    let temp = setup_temp_dir();
+    let (rom, patch, _, _) = undo_fixture(&temp);
+    for options in [
+        vec!["--no-compress", "--force"],
+        vec!["--compress-format", "zip", "--force"],
+    ] {
+        let target = temp.child("target_should_not_exist");
+        let output = temp.child("out.bin");
+        let _ = fs::remove_file(output.path());
+        fs::remove_file(target.path()).ok();
+        std::os::unix::fs::symlink(target.path(), output.path()).expect("dangling output symlink");
+        let report = undo_report(&rom, &patch, output.path(), &options, 1);
+        assert!(
+            report["label"]
+                .as_str()
+                .expect("label")
+                .contains("dangling symlink"),
+            "{report}"
+        );
+        assert!(!target.path().exists());
+        assert_eq!(
+            fs::read_link(output.path()).expect("preserved symlink"),
+            target.path()
+        );
+    }
+}
+
+#[test]
+fn tools_ppf_undo_wbfs_without_force_refuses_existing_continuation_as_output_exists() {
+    let temp = setup_temp_dir();
+    let original = build_test_wii_iso(1);
+    let mut patched = original.clone();
+    let replacement = b"WII_ORPHAN_UNDO";
+    let undo = original[0x100..0x100 + replacement.len()].to_vec();
+    patched[0x100..0x100 + replacement.len()].copy_from_slice(replacement);
+
+    let input = temp.child("patched.iso");
+    fs::write(input.path(), &patched).expect("patched iso");
+    let patch = temp.child("undo.ppf");
+    fs::write(
+        patch.path(),
+        build_ppf3_undo_patch(&[(0x100, replacement.to_vec(), undo)]),
+    )
+    .expect("undo ppf");
+
+    let output = temp.child("orphan.wbfs");
+    let part1 = temp.child("orphan.wbf1");
+    fs::write(part1.path(), b"keep orphan continuation").expect("orphan part1");
+
+    for extra in [&["--dry-run"][..], &[][..]] {
+        let mut args = vec![
+            "patch",
+            "undo",
+            "--input",
+            input.path().to_str().expect("input path"),
+            "--patch",
+            patch.path().to_str().expect("patch path"),
+            "--output",
+            output.path().to_str().expect("output path"),
+            "--compress-format",
+            "wbfs",
+            "--threads",
+            "1",
+            "--json",
+        ];
+        args.extend_from_slice(extra);
+        let report = parse_single_json_line(&command_stdout(&args, 1));
+        assert_eq!(
+            report["error_code"],
+            rom_weaver_core::ERROR_CODE_OUTPUT_EXISTS,
+            "{extra:?}: {report}"
+        );
+        assert!(
+            report["label"]
+                .as_str()
+                .expect("label")
+                .contains("refusing to overwrite existing output"),
+            "{extra:?}: {report}"
+        );
+        assert!(!output.path().exists(), "{extra:?}");
+        assert_eq!(
+            fs::read(part1.path()).expect("preserved orphan"),
+            b"keep orphan continuation",
+            "{extra:?}"
+        );
+    }
+}

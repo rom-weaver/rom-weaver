@@ -382,6 +382,7 @@ describe("runBrowserFullFormatMatrix", () => {
         const specialFailures: Record<string, string> = {
           pbp: "PlayStation 1 Mode 2/2352 CD images",
           rvz: "not a GameCube or Wii disc image",
+          wbfs: "not a Wii disc image",
           xiso: "not an Xbox XDVDFS image",
         };
         failureLabel = specialFailures[format] ?? "extract-only format";

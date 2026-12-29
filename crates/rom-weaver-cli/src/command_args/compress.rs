@@ -58,15 +58,17 @@ pub struct CompressCommand {
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
     pub codec: Vec<String>,
-    #[cfg_attr(not(target_arch = "wasm32"), arg(
-        long,
-        value_enum,
-        default_value_t = CompressionLevelProfile::Max,
-        help = "How hard to compress: min, very-low, low, medium, high, very-high, or max"
-    ))]
-    #[serde(default = "default_max_compression_level")]
-    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
-    pub level: CompressionLevelProfile,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            long,
+            value_enum,
+            help = "How hard to compress: min, very-low, low, medium, high, very-high, or max [default: max]"
+        )
+    )]
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript-types", ts(optional))]
+    pub level: Option<CompressionLevelProfile>,
     #[cfg_attr(
         not(target_arch = "wasm32"),
         arg(
@@ -103,8 +105,4 @@ pub struct CompressCommand {
     #[serde(flatten)]
     #[cfg_attr(feature = "typescript-types", ts(flatten))]
     pub threading: ThreadArgs,
-}
-
-const fn default_max_compression_level() -> CompressionLevelProfile {
-    CompressionLevelProfile::Max
 }

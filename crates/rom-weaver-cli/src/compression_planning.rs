@@ -636,6 +636,7 @@ impl CliApp {
             level,
             output_path,
             extension_appended,
+            overwrite: false,
             note: resolution.note,
             warning: resolution.warning,
         })
@@ -679,6 +680,7 @@ impl CliApp {
             codec: plan.codec.clone(),
             level: plan.level,
             parent: None,
+            overwrite: plan.overwrite,
         };
         handler.validate_create(&request, &self.context(ThreadBudget::default()))
     }

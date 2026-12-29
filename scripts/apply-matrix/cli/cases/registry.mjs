@@ -2,6 +2,7 @@
 // creatable patch format, every writable container alias, and per-codec level bounds.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
+import { wiiIso } from "../lib/fixture-defs.mjs";
 import { add, check, fail } from "../lib/harness.mjs";
 import { filesUnder, needTool, toolIn, toolMust } from "../lib/reference-tools.mjs";
 
@@ -111,9 +112,10 @@ export const register = (env) => {
           z3ds: ctx.fx("exh/ctr/game.3ds"),
         };
         ctx.fx("exh/cd/data.bin");
-        const input = inputs[container.name];
+        const input = container.name === "wbfs" ? ctx.write("wii.iso", wiiIso()) : inputs[container.name];
         const out = ctx.tmp("o.out");
-        const result = ctx.run(["compress", "--input", input, "--output", out, "-f", alias, "--level", "min"]);
+        const levelArgs = container.name === "wbfs" ? [] : ["--level", "min"];
+        const result = ctx.run(["compress", "--input", input, "--output", out, "-f", alias, ...levelArgs]);
         if (result.code !== 0) {
           ctx.failed(result, { what: `compress -f ${alias}` });
           check(!ctx.exists(out), "failed run left output");

@@ -10,6 +10,20 @@ pub(super) fn path_is_occupied(path: &Path) -> Result<bool> {
     }
 }
 
+fn inferred_path_is_occupied(path: &Path) -> Result<bool> {
+    if path_is_occupied(path)? {
+        return Ok(true);
+    }
+    let is_wbfs = path
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("wbfs"));
+    if !is_wbfs {
+        return Ok(false);
+    }
+    Ok(!rom_weaver_containers::wbfs_existing_continuation_parts(path)?.is_empty())
+}
+
 static INFERRED_PUBLISH_COUNTER: std::sync::atomic::AtomicU64 =
     std::sync::atomic::AtomicU64::new(0);
 
@@ -69,6 +83,7 @@ impl CliApp {
     pub(crate) fn ensure_patch_output_preserves_sources(
         output: &Path,
         sources: &[PathBuf],
+        output_format: Option<&str>,
     ) -> Result<()> {
         if let Some(source) = sources
             .iter()
@@ -76,6 +91,15 @@ impl CliApp {
         {
             return Err(RomWeaverError::Validation(format!(
                 "patch apply output `{}` and source `{}` resolve to the same file; choose a different --output path",
+                output.display(),
+                source.display()
+            )));
+        }
+        if let Some(source) = sources.iter().find(|source| {
+            rom_weaver_containers::is_split_disc_collision(source, output, output_format)
+        }) {
+            return Err(RomWeaverError::Validation(format!(
+                "patch apply output `{}` is a split sibling of source `{}`; choose a different --output path",
                 output.display(),
                 source.display()
             )));
@@ -194,7 +218,7 @@ impl CliApp {
             .unwrap_or("rom");
         let base_name = format!("{stem}-patched.{extension}");
         let candidate = parent.join(&base_name);
-        if !path_is_occupied(&candidate)? {
+        if !inferred_path_is_occupied(&candidate)? {
             trace!(output = %candidate.display(), "inferred patch apply output path");
             return Ok(candidate);
         }
@@ -202,7 +226,7 @@ impl CliApp {
         let mut suffix = 1u64;
         loop {
             let candidate = parent.join(format!("{stem}-patched-{suffix}.{extension}"));
-            if !path_is_occupied(&candidate)? {
+            if !inferred_path_is_occupied(&candidate)? {
                 trace!(output = %candidate.display(), suffix, "inferred collision-safe patch apply output path");
                 return Ok(candidate);
             }
@@ -249,7 +273,7 @@ impl CliApp {
         if !output_was_inferred {
             return Ok(());
         }
-        if !path_is_occupied(output)? {
+        if !inferred_path_is_occupied(output)? {
             return Ok(());
         }
         let extension = output
@@ -285,12 +309,8 @@ impl CliApp {
             })
     }
 
-    pub(crate) fn publish_inferred_patch_apply_output(
-        source: &Path,
-        destination: &mut PathBuf,
-        input: &Path,
-    ) -> Result<()> {
-        let extension = destination
+    fn inferred_output_extension(destination: &Path) -> Result<String> {
+        destination
             .extension()
             .and_then(|value| value.to_str())
             .filter(|value| !value.is_empty())
@@ -299,7 +319,15 @@ impl CliApp {
                 RomWeaverError::Validation(
                     "inferred patch output path has no file extension".to_string(),
                 )
-            })?;
+            })
+    }
+
+    pub(crate) fn publish_inferred_patch_apply_output(
+        source: &Path,
+        destination: &mut PathBuf,
+        input: &Path,
+    ) -> Result<()> {
+        let extension = Self::inferred_output_extension(destination)?;
         loop {
             match Self::copy_to_new_output_file(source, destination) {
                 Ok(()) => return Ok(()),
@@ -312,17 +340,59 @@ impl CliApp {
         }
     }
 
-    pub(super) fn publish_inferred_patch_apply_output_if_needed(
-        output_was_inferred: bool,
-        status: OperationStatus,
-        source: &Path,
+    /// Publishes all parts of an inferred split WBFS output under one shared stem. When any planned
+    /// part path is occupied, it retries with a fresh suffix.
+    pub(super) fn publish_inferred_patch_apply_output_parts(
+        sources: &[PathBuf],
         destination: &mut PathBuf,
         input: &Path,
-    ) -> Result<()> {
-        if !output_was_inferred || status != OperationStatus::Succeeded {
-            return Ok(());
+    ) -> Result<Vec<PathBuf>> {
+        if sources.len() <= 1 {
+            let source = sources
+                .first()
+                .ok_or_else(|| RomWeaverError::Validation("missing patch output source".into()))?;
+            Self::publish_inferred_patch_apply_output(source, destination, input)?;
+            return Ok(vec![destination.clone()]);
         }
-        Self::publish_inferred_patch_apply_output(source, destination, input)
+        let extension = Self::inferred_output_extension(destination)?;
+        loop {
+            if let Some(published) = Self::try_publish_inferred_parts(sources, destination)? {
+                return Ok(published);
+            }
+            *destination = Self::default_patch_apply_output_path_for_extension(input, &extension)?;
+        }
+    }
+
+    pub(crate) fn remove_published_files(paths: &[PathBuf]) {
+        for path in paths {
+            let _ = fs::remove_file(path);
+        }
+    }
+
+    /// Publishes all parts or none; returns `None` when any target already exists.
+    fn try_publish_inferred_parts(
+        sources: &[PathBuf],
+        destination: &Path,
+    ) -> Result<Option<Vec<PathBuf>>> {
+        let mut published = Vec::with_capacity(sources.len());
+        for (index, source) in sources.iter().enumerate() {
+            let target = rom_weaver_containers::wbfs_split_part_path(
+                destination,
+                u32::try_from(index).unwrap_or(u32::MAX),
+            );
+            match Self::copy_to_new_output_file(source, &target) {
+                Ok(()) => published.push(target),
+                Err(RomWeaverError::Io(error)) if error.kind() == io::ErrorKind::AlreadyExists => {
+                    Self::remove_published_files(&published);
+                    return Ok(None);
+                }
+                Err(error) => {
+                    Self::remove_published_files(&published);
+                    return Err(error);
+                }
+            }
+        }
+        Ok(Some(published))
     }
 
     pub(super) fn copy_file_create_new(source: &Path, destination: &Path) -> io::Result<()> {

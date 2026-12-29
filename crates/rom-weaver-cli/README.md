@@ -39,7 +39,7 @@ This crate ships the `rom-weaver` binary and the shared `rom_weaver_app` command
 
 - **Apply and create patches.** Supported formats include IPS, BPS, UPS, xdelta/VCDIFF, PPF, RUP, BDF/BSDIFF40, APS, and DCP (Dreamcast), with ordered multi-patch chains, strict checksum validation, and cheat-code baking. Three formats (DCP, BSP, and HDiffPatch) can only be applied, not created.
 - **Inspect and extract archives, disc images, and compressed ROMs.** ZIP, 7z, RAR, tar, CHD, RVZ, Z3DS, CSO, ZSO, PBP, GCZ, WIA, WBFS, and more, including nested archives.
-- **Create compressed output.** ZIP, 7z, CHD, PBP, RVZ, Z3DS, CSO, and ZSO. CHD and RVZ output is validated against `chdman` and `dolphin-tool`, respectively.
+- **Create output containers.** ZIP, 7z, CHD, PBP, RVZ, WBFS, Z3DS, CSO, and ZSO. CHD and RVZ output is validated against `chdman` and `dolphin-tool`, respectively.
 - **Checksum and verify.** CRC-32, CRC-32C, CRC-16, Adler-32, MD5, SHA-1, SHA-256, and BLAKE3, with copier-header detection and header-aware checksum variants. `verify` checks a CHD against its stored checksums.
 - **Trim and restore.** Trimming for NDS, GBA, 3DS, and XISO. GameCube/Wii discs are not trimmed; `compress` converts them to RVZ. NDS, GBA, and 3DS support padding restoration. An opt-in footer stores the original size and a fill byte; it does not store removed data.
 - **Convert.** `convert` turns a ROM, disc image, archive, or patch into another format.

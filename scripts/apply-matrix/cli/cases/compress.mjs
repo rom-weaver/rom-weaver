@@ -1,7 +1,8 @@
-// `rom-weaver compress`: every writable format (zip, 7z, chd, rvz, z3ds, cso, zso) x codec x level, invalid combinations,
-// threads, JSON documents, stdin/stdout, overwrite policy, odd inputs, and verification with the reference tools.
+// `rom-weaver compress` cases: every writable format, codecs and levels where they apply, WBFS round trips.
+// Also invalid combinations, threads, JSON documents, stdin/stdout, overwrite policy, odd inputs, and reference-tool checks.
 import fs from "node:fs";
 import path from "node:path";
+import { wiiIso } from "../lib/fixture-defs.mjs";
 import { add, check, fail, skip } from "../lib/harness.mjs";
 import { filesUnder, needTool, prngBytes, toolIn, toolMust } from "../lib/reference-tools.mjs";
 
@@ -817,9 +818,16 @@ export const register = () => {
   }
 
   // ================================================================== generic / cross format
+  add("compress.wbfs.wii-iso-round-trip", ["compress", "wbfs", "disc"], (ctx) => {
+    const input = ctx.write("wii.iso", wiiIso());
+    const out = ctx.tmp("o.wbfs");
+    ctx.ok(compressTo(ctx, input, out), "compress wbfs");
+    const back = extractPayload(ctx, out, "wbfs-back");
+    check(fs.readFileSync(back).equals(fs.readFileSync(input)), "wbfs round trip differs");
+  });
   add("compress.format.unwritable-formats-rejected", ["compress", "negative"], (ctx) => {
     const input = ctx.write("game.bin", textLike(2000));
-    for (const ext of ["tar", "tar.gz", "gz", "xz", "zst", "rar", "wia", "gcz", "nfs", "xiso", "pbp", "bz2", "lz4", "tgc", "wbfs", "foo", ""]) {
+    for (const ext of ["tar", "tar.gz", "gz", "xz", "zst", "rar", "wia", "gcz", "nfs", "xiso", "pbp", "bz2", "lz4", "tgc", "foo", ""]) {
       const out = ctx.tmp(`unwritable${ext ? `.${ext}` : ""}`);
       const result = compressTo(ctx, input, out);
       ctx.failed(result, { what: `compress to .${ext}` });

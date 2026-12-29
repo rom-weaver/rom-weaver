@@ -246,7 +246,7 @@ mod nod_shared;
 #[cfg(test)]
 pub(crate) use nod_shared::write_disc_header_details;
 pub use nod_shared::write_raw_disc_header_details;
-pub(crate) use nod_shared::{NodHandlerCore, attach_integrity_warnings};
+pub(crate) use nod_shared::{CreateProgress, NodHandlerCore, attach_integrity_warnings};
 
 #[path = "handlers/gc_ciso.rs"]
 mod gc_ciso;
@@ -270,6 +270,12 @@ pub(crate) use nfs::NfsContainerHandler;
 #[path = "handlers/wbfs.rs"]
 mod wbfs;
 pub(crate) use wbfs::WbfsContainerHandler;
+pub use wbfs::{
+    WBFS_FAT32_SPLIT_SIZE, is_split_disc_collision, wbfs_check_existing_outputs,
+    wbfs_declared_continuation_parts, wbfs_ensure_existing_parts_accounted,
+    wbfs_existing_continuation_parts, wbfs_planned_part_paths, wbfs_split_part_path,
+    wbfs_split_size,
+};
 
 #[path = "handlers/rvz.rs"]
 mod rvz;

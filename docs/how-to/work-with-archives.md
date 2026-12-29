@@ -15,6 +15,7 @@ For the browser, use [Extract files](extract-files-browser.md) or [Compress](con
 - [Compress a ROM or disc image instead](#compress-a-rom-or-disc-image-instead)
   - [Create a CHD from a CUE/BIN set](#create-a-chd-from-a-cuebin-set)
   - [Create a CSO or ZSO from an ISO](#create-a-cso-or-zso-from-an-iso)
+  - [Create a WBFS from a Wii disc](#create-a-wbfs-from-a-wii-disc)
   - [Extract a CHD](#extract-a-chd)
   - [Merge or split a CUE or GDI disc](#merge-or-split-a-cue-or-gdi-disc)
   - [Extract a PlayStation PBP](#extract-a-playstation-pbp)
@@ -95,6 +96,7 @@ The input can be compressed, or inside an archive. rom-weaver unpacks it to a te
 
 ```sh
 rom-weaver convert game.wbfs --output game.rvz
+rom-weaver convert game.rvz --output game.wbfs
 rom-weaver convert game.chd --output game.cue
 rom-weaver convert game.v64 --output game.z64
 ```
@@ -109,7 +111,10 @@ A conversion that makes no sense stops and lists the formats the file can become
 
 ## Compress a ROM or disc image instead
 
-An archive is not the same thing as a compressed disc image. If your goal is a smaller file your emulator still boots directly, you probably want CHD, RVZ, Z3DS, CSO, ZSO, or a trim rather than a ZIP:
+An archive is not the same thing as a compressed disc image. For a smaller file that an emulator or console loader boots, use one of these instead of a ZIP:
+
+- CHD, RVZ, WBFS, Z3DS, CSO, or ZSO
+- A trim
 
 ### Create a CHD from a CUE/BIN set
 
@@ -137,6 +142,26 @@ rom-weaver extract --input psp-game.cso --output psp-files
 ```
 
 [CSO and ZSO output](../reference/formats.md#cso-and-zso-output) lists the block sizes, levels, and limits.
+
+### Create a WBFS from a Wii disc
+
+Write a `.wbfs` file for Wii USB loaders such as USB Loader GX:
+
+```sh
+rom-weaver compress --input wii-game.iso --output RSBE01.wbfs
+```
+
+To convert directly from an RVZ, WIA, GCZ, or zipped Wii disc instead, use `convert`:
+
+```sh
+rom-weaver convert wii-game.rvz --output RSBE01.wbfs
+```
+
+Outputs larger than 4 GiB minus 32 KiB split into `.wbfs`, `.wbf1`, ... for FAT32. Keep all parts together in the same folder. To get the ISO back, extract the `.wbfs`:
+
+```sh
+rom-weaver extract --input RSBE01.wbfs --output wii-files
+```
 
 ### Extract a CHD
 
