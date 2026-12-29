@@ -714,7 +714,7 @@ const compressPpfUndoOutput = async ({
       compression === "pbp"
         ? await Promise.all(
             files
-              .filter((file) => file.path !== sheetFile && /\.bin$/i.test(file.fileName))
+              .filter((file) => file.path !== sheetFile && !/\.(cue|gdi)$/i.test(file.fileName))
               .map(async (file) => ({ fileName: file.fileName, file: await patchFileFromPpfUndoFile(file) })),
           )
         : undefined;
