@@ -982,8 +982,8 @@ fn a_second_ctrl_c_after_the_changes_still_lists_the_files() {
     // The command also holds the write end, which would keep the pipe from ending.
     drop(command);
     let deadline = Instant::now() + Duration::from_secs(60);
-    // The run keeps the replaced file under another name until its changes are final, so a folder
-    // with only the new file means that a Ctrl-C can no longer undo them. The move alone does not.
+    // The run keeps the replaced file under another name until its changes are final. So a folder
+    // with only the new file means Ctrl-C can no longer undo them. The move alone does not.
     let names = || -> Vec<_> {
         let entries = fs::read_dir(&dir).expect("list");
         entries

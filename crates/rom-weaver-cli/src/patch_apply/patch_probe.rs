@@ -93,7 +93,7 @@ impl CliApp {
             })
     }
 
-    pub(super) fn is_dcp_patch(path: &Path) -> bool {
+    pub(crate) fn is_dcp_patch(path: &Path) -> bool {
         path.extension()
             .and_then(|extension| extension.to_str())
             .is_some_and(|extension| extension.eq_ignore_ascii_case("dcp"))

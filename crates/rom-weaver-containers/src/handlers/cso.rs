@@ -374,7 +374,7 @@ impl<R: ciso::read::Read<ReadError = io::Error>> CsoReader<R> {
         Ok(decoded)
     }
 
-    /// Decodes a compressed ZSO block. Padding can take its span past the longest LZ4 block, so only
+    /// Decodes a compressed ZSO block. Padding can push its span past the longest LZ4 block. So only
     /// the bytes that can hold LZ4 data are read.
     fn read_zso_lz4_block(
         &mut self,
@@ -1023,7 +1023,7 @@ mod reader_regressions {
 
     #[test]
     fn zso_reads_lz4_and_raw_blocks_with_alignment() {
-        // `ziso.py` pads after it decides to keep a block compressed, so at alignment 12 every
+        // `ziso.py` pads a block after deciding to keep it compressed. So at alignment 12, every
         // compressed span is longer than the block.
         for alignment in [0_u8, 2, 6, 12] {
             for len in [2048 * 4, 2048 * 4 + 100] {
@@ -1047,7 +1047,7 @@ mod reader_regressions {
     fn zso_rejects_bad_headers_and_damaged_blocks() {
         let data = v1_payload(2048 * 2);
         let good = zso_image(&data, 2048, 0);
-        for (offset, value) in [(20, 2), (4, 0), (0, b'X')] {
+        for (offset, value) in [(20, 2), (4, 0), (0, 0x58)] {
             let mut bytes = good.clone();
             bytes[offset] = value;
             assert!(
@@ -1429,26 +1429,29 @@ mod reader_regressions {
             .collect()
     }
 
+    fn assert_maxcso_v2_reads(len: usize, alignment: u8, only_lz4: bool) {
+        let data = maxcso_payload(len);
+        let bytes = maxcso_image(&data, 4096, alignment, only_lz4);
+        let mut reader = CsoReader::new(std::io::Cursor::new(bytes)).expect("maxcso v2 image");
+        let mut output = vec![0; len];
+        reader.read_offset(0, &mut output).expect("full v2 read");
+        assert_eq!(
+            output, data,
+            "lz4 {only_lz4} alignment {alignment} len {len}"
+        );
+        if len > 4000 {
+            let mut window = [0; 3000];
+            reader.read_offset(1000, &mut window).expect("window");
+            assert_eq!(window, data[1000..4000]);
+        }
+    }
+
     #[test]
     fn cso_maxcso_v2_reads_deflate_lz4_and_raw_blocks() {
         for only_lz4 in [false, true] {
             for alignment in [0_u8, 2, 5] {
                 for len in [4096 * 5, 4096 * 5 + 2048, 2048] {
-                    let data = maxcso_payload(len);
-                    let bytes = maxcso_image(&data, 4096, alignment, only_lz4);
-                    let mut reader =
-                        CsoReader::new(std::io::Cursor::new(bytes)).expect("maxcso v2 image");
-                    let mut output = vec![0; len];
-                    reader.read_offset(0, &mut output).expect("full v2 read");
-                    assert_eq!(
-                        output, data,
-                        "lz4 {only_lz4} alignment {alignment} len {len}"
-                    );
-                    if len > 4000 {
-                        let mut window = [0; 3000];
-                        reader.read_offset(1000, &mut window).expect("window");
-                        assert_eq!(window, data[1000..4000]);
-                    }
+                    assert_maxcso_v2_reads(len, alignment, only_lz4);
                 }
             }
         }

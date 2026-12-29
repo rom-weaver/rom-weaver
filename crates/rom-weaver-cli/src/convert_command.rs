@@ -13,6 +13,7 @@ use rom_weaver_containers::{
 use rom_weaver_core::{N64ByteOrder, copy_cancelable, paths_refer_to_same_file};
 
 use super::compress_trim_batch::{CompressPlan, ensure_compress_preserves_inputs, is_xdvdfs_image};
+use super::compression_planning::is_gamecube_or_wii;
 use super::convert_iso::{IsoTrack, iso_track, write_iso};
 use super::extract_command::{missing_dirs_to_create, remove_created_empty_dirs};
 use super::playlist::disc_files;
@@ -136,11 +137,6 @@ fn z3ds_payload_of_extension(output: &Path) -> Option<&'static str> {
             subtype.underlying_magic.is_some() && subtype.compressed_extension == extension
         })
         .map(|subtype| subtype.underlying_extension)
-}
-
-fn is_gamecube_or_wii(path: &Path) -> bool {
-    let identity = rom_weaver_checksum::rom_identity::detect_rom_identity_for_path(path);
-    matches!(identity.platform, Some(platform::GAMECUBE | platform::WII))
 }
 
 fn is_wii_disc(path: &Path) -> bool {
@@ -684,11 +680,7 @@ impl CliApp {
             ) || is_xdvdfs_image(input)
                 || is_gamecube_or_wii(input))
         {
-            return Err(validation(format!(
-                "`{}` is not a PlayStation CD or DVD image, so it has no useful {} form",
-                playlist::file_name_of(input),
-                plan.resolved_format
-            )));
+            return Err(Self::no_block_image_form(&plan.resolved_format, input));
         }
         plan.handler.validate_create(
             &ContainerCreateRequest {
@@ -729,13 +721,6 @@ impl CliApp {
                     )
                 })
                 .is_ok()
-    }
-
-    fn is_iso_block_image_format(format_name: &str) -> bool {
-        matches!(
-            format_name.trim().to_ascii_lowercase().as_str(),
-            "cso" | "ciso" | "zso" | "ziso"
-        )
     }
 
     /// The data track a CSO or ZSO takes as an `.iso`. Neither format holds raw CD sectors or a
@@ -1087,23 +1072,29 @@ impl CliApp {
         if one_data_track {
             outputs.push("iso".to_string());
         }
-        let gamecube_or_wii = is_gamecube_or_wii(path);
-        let compressed: &[&str] = if is_wii_disc(path) {
-            &["iso", "gcm", "rvz", "wbfs"]
-        } else if gamecube_or_wii {
-            &["iso", "gcm", "rvz"]
+        if is_gamecube_or_wii(path) {
+            let wbfs = is_wii_disc(path).then_some("wbfs");
+            outputs.extend(
+                ["iso", "gcm", "rvz"]
+                    .into_iter()
+                    .chain(wbfs)
+                    .map(String::from),
+            );
         } else {
-            &["chd"]
-        };
-        outputs.extend(compressed.iter().map(|name| (*name).to_string()));
-        if !gamecube_or_wii && (one_data_track || own == Some("iso")) {
-            outputs.extend(["cso", "zso"].map(String::from));
-        }
-        if !gamecube_or_wii && cue_is_pbp_compatible(path) {
-            outputs.push("pbp".to_string());
+            Self::add_cd_dvd_outputs(path, one_data_track || own == Some("iso"), outputs);
         }
         if own == Some("iso") && Self::is_cd_iso(path).unwrap_or(false) {
             outputs.push("cue".to_string());
+        }
+    }
+
+    fn add_cd_dvd_outputs(path: &Path, has_one_data_track: bool, outputs: &mut Vec<String>) {
+        outputs.push("chd".to_string());
+        if has_one_data_track {
+            outputs.extend(["cso", "zso"].map(String::from));
+        }
+        if cue_is_pbp_compatible(path) {
+            outputs.push("pbp".to_string());
         }
     }
 

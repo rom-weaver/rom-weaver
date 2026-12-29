@@ -968,8 +968,8 @@ fn container_format_aliases_value() -> Value {
     Value::Object(out)
 }
 
-/// The formats the web UI offers as outputs. It builds each one from its output defaults, so a format
-/// without them (CSO and ZSO) can be created by the engine and the CLI only.
+/// The formats the web UI offers as outputs. It builds each one from its output defaults.
+/// CSO and ZSO have none, so only the engine and the CLI can create them.
 fn create_container_formats_value() -> Value {
     Value::Array(
         container_format_metadata()

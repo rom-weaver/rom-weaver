@@ -1359,8 +1359,8 @@ const FORWARD_DOLPHIN_PERF_LINES = `
       })();`;
 
 /**
- * EmulatorJS has no GameCube, Wii or 3DS control scheme, so its menu would use generic names. This script names each
- * row after the button the core reads it as. It also lets the core save states.
+ * EmulatorJS has no GameCube, Wii or 3DS control scheme. Its menu would therefore use generic names. This script
+ * names each row after the button the core reads it as. It also lets the core save states.
  */
 const createNamedPlayer = (buttonNames: string) => `
       (() => {
@@ -1509,7 +1509,7 @@ const playerControlsScript = (gameName: string, core: string, options: EmulatorD
     inputRemap: INPUT_REMAPS[core],
   });
 
-/** A Wii disc keeps its saves in the console's own storage, so only a GameCube game gets the memory card. */
+/** A Wii disc keeps its saves in the console's own storage. So only a GameCube game gets the memory card. */
 const dolphinPlayerScripts = (gameName: string, { headless, saveId, wii }: EmulatorDocumentOptions) => `
     <script>${FORWARD_DOLPHIN_PERF_LINES}</script>
     <script>${wii ? WII_PLAYER : GAMECUBE_PLAYER}</script>${

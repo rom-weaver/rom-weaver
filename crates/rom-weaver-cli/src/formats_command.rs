@@ -32,22 +32,28 @@ pub(super) fn codecs_for_format(format: &str) -> Vec<&'static str> {
     if format.eq_ignore_ascii_case("chd") {
         return CHD_CREATE_CODECS.to_vec();
     }
+    webapp_field_codecs(format)
+}
+
+/// The codecs that the webapp's codec fields of `format` offer, each once.
+fn webapp_field_codecs(format: &str) -> Vec<&'static str> {
+    let metadata = compression_metadata();
+    let fields = FORMAT_CODEC_FIELDS
+        .iter()
+        .filter(|(name, _)| name.eq_ignore_ascii_case(format))
+        .flat_map(|(_, fields)| fields.iter());
     let mut codecs = Vec::new();
-    for (name, fields) in FORMAT_CODEC_FIELDS {
-        if !name.eq_ignore_ascii_case(format) {
+    for field in fields {
+        let Some(entry) = metadata
+            .codec_fields
+            .iter()
+            .find(|candidate| candidate.name == *field)
+        else {
             continue;
-        }
-        for field in *fields {
-            if let Some(entry) = metadata
-                .codec_fields
-                .iter()
-                .find(|candidate| candidate.name == *field)
-            {
-                for codec in entry.codecs {
-                    if !codecs.contains(codec) {
-                        codecs.push(*codec);
-                    }
-                }
+        };
+        for codec in entry.codecs {
+            if !codecs.contains(codec) {
+                codecs.push(*codec);
             }
         }
     }

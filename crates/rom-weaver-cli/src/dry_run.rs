@@ -254,6 +254,9 @@ impl CliApp {
         {
             return outcome;
         }
+        if let Err(error) = self.plan_dcp_compression_input(args) {
+            return self.plan_patch_apply_error(error);
+        }
         let msu1_pack = match Self::read_apply_msu1_pack(&args.msu1) {
             Ok(pack) => pack,
             Err(error) => {

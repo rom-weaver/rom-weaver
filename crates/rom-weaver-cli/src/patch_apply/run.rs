@@ -234,7 +234,7 @@ impl CliApp {
             .and_then(|()| self.resolve_patch_apply_rom_members(&mut run))
             .and_then(|()| self.resolve_patch_apply_patches(&mut run, applied_cheats))
             .and_then(|()| Self::validate_patch_apply_disc_destinations(&run))
-            .and_then(|()| self.validate_patch_apply_z3ds_input(&run))
+            .and_then(|()| self.validate_patch_apply_compression_input(&run))
         {
             return *report;
         }
@@ -266,20 +266,21 @@ impl CliApp {
         .map_err(|error| run.fail_error("validate", error))
     }
 
-    /// Reject a z3ds output for a non-3DS input before any patch work, as `compress` and the dry
-    /// run do. A disc run compresses a sheet, which z3ds never accepts.
-    fn validate_patch_apply_z3ds_input(
+    /// Rejects a z3ds, CSO, or ZSO output that cannot store the input before any patch work, as
+    /// `compress` and the dry run do. A disc run compresses its sheet, which none of them accepts.
+    fn validate_patch_apply_compression_input(
         &self,
         run: &PatchApplyRun,
     ) -> std::result::Result<(), Box<OperationReport>> {
-        if run.is_disc() {
-            return Ok(());
-        }
+        let compressed_input = run
+            .disc_context
+            .as_ref()
+            .map_or(run.resolved_input.as_path(), DiscContext::sheet_path);
         self.plan_patch_apply_compression(
             &run.output,
             &run.resolved_input,
             &run.compression_options,
-            Some(&run.resolved_input),
+            Some(compressed_input),
         )
         .map(|_plan| ())
         .map_err(|error| run.fail_error("compress", error))
@@ -1611,7 +1612,7 @@ impl CliApp {
             paths.disc_track_overrides = self
                 .disc_track_overrides(disc, &chain.disc_track_replacements)
                 .map_err(|error| failed(report.format.clone(), "prepare", error))?;
-            paths.raw_ready_output = self.primary_disc_sheet(disc).to_path_buf();
+            paths.raw_ready_output = disc.sheet_path().to_path_buf();
             return Ok(());
         }
         let staged_sheet = self

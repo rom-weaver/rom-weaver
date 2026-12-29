@@ -167,7 +167,12 @@ impl CliApp {
             }
             plan.parent = Some(parent);
         }
-        if let Err(error) = ensure_split_wbfs_inputs_complete(&input, &plan.resolved_format)
+        if let Err(error) = input
+            .iter()
+            .try_for_each(|source| {
+                Self::refuse_gamecube_wii_block_image(&plan.resolved_format, source)
+            })
+            .and_then(|()| ensure_split_wbfs_inputs_complete(&input, &plan.resolved_format))
             .and_then(|()| ensure_compress_preserves_inputs(&input, &output, &plan.resolved_format))
         {
             return self.finish(

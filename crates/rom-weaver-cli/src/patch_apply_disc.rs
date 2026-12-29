@@ -38,6 +38,13 @@ pub(super) struct DiscContext {
 }
 
 impl DiscContext {
+    /// The sheet the run was given, which stands for the disc when it is compressed. Its directory
+    /// holds every untouched track, so the create handler reads them where they sit and only the
+    /// patched track is redirected by an input override.
+    pub(super) fn sheet_path(&self) -> &Path {
+        &self.sheet_paths[0]
+    }
+
     /// Output name of the target track when staged sheets must declare it raw MODE1/2352.
     fn raw_target_output_name(&self) -> Option<&str> {
         self.rebuilds_target_raw
@@ -506,14 +513,6 @@ impl CliApp {
                 loose.join(", ")
             )])
         }
-    }
-
-    /// The original disc sheet to feed the compressor when reassembling in
-    /// place: its directory still holds every untouched track (and any sibling
-    /// `.gdi`), so the create handler resolves and reads them where they sit -
-    /// only the patched/rebuilt track is redirected via a create input override.
-    pub(super) fn primary_disc_sheet<'a>(&self, disc: &'a DiscContext) -> &'a Path {
-        &disc.sheet_paths[0]
     }
 
     pub(super) fn disc_target_path(

@@ -1,7 +1,7 @@
 //! The libc names `lz4-sys` renames to on WASM.
 //!
-//! Its build script compiles the bundled C against shim headers on every `wasm32` target, but
-//! the crate only defines the shim functions for targets without WASI. On WASI they MUST be
+//! Its build script compiles the bundled C against shim headers on every `wasm32` target. But
+//! the crate defines the shim functions only for targets without WASI. On WASI they MUST be
 //! defined here, or the link fails once LZ4 compression is used. WASI has a libc, so each one
 //! forwards to it.
 

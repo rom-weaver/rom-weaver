@@ -1,3 +1,5 @@
+use rom_weaver_checksum::platform_detection::platform;
+
 use super::*;
 
 pub(super) struct OutputFormatResolutionMessages<'a> {
@@ -31,7 +33,35 @@ pub(crate) fn fixed_block_codec(format_name: &str) -> Option<&'static str> {
     }
 }
 
+pub(super) fn is_gamecube_or_wii(path: &Path) -> bool {
+    let identity = rom_weaver_checksum::rom_identity::detect_rom_identity_for_path(path);
+    matches!(identity.platform, Some(platform::GAMECUBE | platform::WII))
+}
+
 impl CliApp {
+    pub(super) fn is_iso_block_image_format(format_name: &str) -> bool {
+        matches!(
+            format_name.trim().to_ascii_lowercase().as_str(),
+            "cso" | "ciso" | "zso" | "ziso"
+        )
+    }
+
+    pub(super) fn no_block_image_form(format_name: &str, input: &Path) -> RomWeaverError {
+        RomWeaverError::Validation(format!(
+            "`{}` is not a PlayStation CD or DVD image, so it has no useful {format_name} form",
+            playlist::file_name_of(input)
+        ))
+    }
+
+    /// Refuses a CSO or ZSO output for a GameCube or Wii disc, which no software of those
+    /// consoles reads.
+    pub(super) fn refuse_gamecube_wii_block_image(format_name: &str, input: &Path) -> Result<()> {
+        if Self::is_iso_block_image_format(format_name) && is_gamecube_or_wii(input) {
+            return Err(Self::no_block_image_form(format_name, input));
+        }
+        Ok(())
+    }
+
     pub(super) fn emit_running(
         &self,
         op: OperationLabel,
@@ -656,20 +686,19 @@ impl CliApp {
         }
         let plan = self.resolve_patch_apply_compression_plan(output, extension_source, options)?;
         if let Some(input) = checked_input {
-            self.validate_z3ds_plan_input(&plan, input)?;
+            self.validate_plan_input(&plan, input)?;
         }
         Ok(Some(plan))
     }
 
-    /// Fails a z3ds plan whose `input` is not 3DS content, using the z3ds handler's create validation.
-    pub(super) fn validate_z3ds_plan_input(
-        &self,
-        plan: &PatchApplyCompressionPlan,
-        input: &Path,
-    ) -> Result<()> {
-        if !plan.format.eq_ignore_ascii_case("z3ds") {
+    /// Fails a z3ds, CSO, or ZSO plan that cannot store `input`, using the handler's create
+    /// validation and, for CSO and ZSO, `convert`'s GameCube and Wii refusal.
+    fn validate_plan_input(&self, plan: &PatchApplyCompressionPlan, input: &Path) -> Result<()> {
+        let is_block_image = Self::is_iso_block_image_format(&plan.format);
+        if !is_block_image && !plan.format.eq_ignore_ascii_case("z3ds") {
             return Ok(());
         }
+        Self::refuse_gamecube_wii_block_image(&plan.format, input)?;
         let handler = self.containers.find_creatable_by_name(&plan.format)?;
         let request = ContainerCreateRequest {
             rvz_block_size: None,
@@ -739,30 +768,7 @@ impl CliApp {
             canonical_codecs.push(codec_metadata.name);
         }
         if format.eq_ignore_ascii_case("chd") {
-            if canonical_codecs.len() > 4 {
-                return Err(RomWeaverError::usage(format!(
-                    "chd supports at most 4 codecs; received {}",
-                    canonical_codecs.len()
-                )));
-            }
-            if canonical_codecs
-                .first()
-                .is_some_and(|codec| *codec == "store")
-                && canonical_codecs.len() > 1
-            {
-                return Err(RomWeaverError::usage(
-                    "chd codec `store` cannot be combined with additional codecs",
-                ));
-            }
-            if canonical_codecs
-                .iter()
-                .skip(1)
-                .any(|codec| *codec == "avhuff")
-            {
-                return Err(RomWeaverError::usage(
-                    "chd codec `avhuff` must be the first codec when multiple codecs are provided",
-                ));
-            }
+            Self::validate_chd_codec_combination(&canonical_codecs)?;
         }
         if let (Some(level), Some(codec_metadata)) = (level, primary_metadata) {
             let Some(range) = codec_metadata.level else {
@@ -777,6 +783,34 @@ impl CliApp {
                     codec_metadata.name, range.min, range.max
                 )));
             }
+        }
+        Ok(())
+    }
+
+    fn validate_chd_codec_combination(canonical_codecs: &[&str]) -> Result<()> {
+        if canonical_codecs.len() > 4 {
+            return Err(RomWeaverError::usage(format!(
+                "chd supports at most 4 codecs; received {}",
+                canonical_codecs.len()
+            )));
+        }
+        if canonical_codecs
+            .first()
+            .is_some_and(|codec| *codec == "store")
+            && canonical_codecs.len() > 1
+        {
+            return Err(RomWeaverError::usage(
+                "chd codec `store` cannot be combined with additional codecs",
+            ));
+        }
+        if canonical_codecs
+            .iter()
+            .skip(1)
+            .any(|codec| *codec == "avhuff")
+        {
+            return Err(RomWeaverError::usage(
+                "chd codec `avhuff` must be the first codec when multiple codecs are provided",
+            ));
         }
         Ok(())
     }

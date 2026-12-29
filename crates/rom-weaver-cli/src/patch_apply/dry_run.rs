@@ -132,12 +132,14 @@ impl CliApp {
                 );
             }
         };
-        // An archive or disc sheet is resolved to its payload only during the run.
+        // An archive is resolved to its payload only during the run. A disc sheet is compressed as
+        // itself, so it is checked here.
+        let is_disc_sheet = detect_disc_sheet(input).is_some();
         let planned_output = match self.plan_patch_apply_compression(
             output,
             &extension_source,
             &compression_options,
-            (args.no_extract || !unresolved_source).then_some(input),
+            (args.no_extract || !unresolved_source || is_disc_sheet).then_some(input),
         ) {
             Ok(plan) => plan,
             Err(error) => {

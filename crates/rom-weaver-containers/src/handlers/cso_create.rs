@@ -1,5 +1,7 @@
-//! Writes CSO v1 and ZSO images. The layout follows maxcso: the same header fields, block sizes,
-//! index alignment, and raw-block rule, so only the compressed bytes of a block can differ.
+//! Writes CSO v1 and ZSO images. The CSO layout follows the maxcso compressor. It uses the same
+//! header fields, block sizes, index alignment, and raw-block rule. So only the compressed bytes
+//! of a block can differ.
+//! ZSO keeps 2048-byte blocks at every size.
 
 use super::cso::{CSO_INDEX_FLAG, CsoContainerHandler, CsoKind};
 use super::*;
@@ -20,7 +22,7 @@ const MAX_IMAGE_BYTES: u64 = 2 << 40;
 /// The sync pattern of a raw 2352-byte CD sector, which an `.iso` never starts with.
 const RAW_SECTOR_SYNC: [u8; 12] = crate::cd_sector::SYNC_PATTERN;
 
-/// Heap of one worker's deflate or LZ4 HC state, both under 300 KiB, and its block buffer.
+/// Heap of one worker's deflate or LZ4 HC state and its block buffer.
 const WORKER_STATE_BYTES: usize = 512 * 1024;
 const THREAD_STACK_BYTES: usize = 2 * 1024 * 1024;
 
@@ -32,6 +34,13 @@ pub(crate) struct CsoCreatePlan {
     codec: &'static str,
     level: i32,
     pub(crate) geometry: CsoGeometry,
+}
+
+impl CsoCreatePlan {
+    /// The number of `TASK_BYTES` reads that the image is compressed in.
+    fn task_count(&self) -> usize {
+        self.image_bytes.div_ceil(TASK_BYTES as u64) as usize
+    }
 }
 
 /// Block and index layout of one image.
@@ -232,9 +241,9 @@ impl CsoImageWriter {
     }
 }
 
-/// Heap a threaded create allocates while its workers run, so it MUST be reserved on the
-/// coordinating thread first: a buffer per task in flight, raw or compressed, plus the one each
-/// worker is filling, and each worker's stack and codec state.
+/// Heap a threaded create allocates while its workers run. It MUST be reserved on the
+/// coordinating thread first. It holds one buffer per task in flight, raw or compressed. It also
+/// holds the buffer each worker is filling, and each worker's stack and codec state.
 fn create_heap_reserve(workers: usize) -> usize {
     bounded_items_for_threads(workers)
         .saturating_add(workers)
@@ -275,8 +284,8 @@ impl CsoContainerHandler {
         })
     }
 
-    /// The size of `input`, once it is known to be an image of 2048-byte sectors: the readers of
-    /// these formats address nothing smaller, so any other file would lose its tail there.
+    /// The size of `input`, once it is known to be an image of 2048-byte sectors. The readers of
+    /// these formats address nothing smaller. So any other file would lose its tail there.
     fn require_sector_image(name: &str, input: &Path) -> Result<u64> {
         let reason = |reason: &str| {
             RomWeaverError::Validation(format!(
@@ -308,7 +317,7 @@ impl CsoContainerHandler {
     ) -> Result<OperationReport> {
         let name = self.descriptor.name;
         let plan = self.plan_create(request)?;
-        let task_count = plan.image_bytes.div_ceil(TASK_BYTES as u64) as usize;
+        let task_count = plan.task_count();
         let execution = context.plan_threads(ThreadCapability::parallel(Some(task_count)));
         debug!(
             format = name,
@@ -322,7 +331,7 @@ impl CsoContainerHandler {
             "cso create start"
         );
         let raw_blocks = self
-            .write_blocks(&plan, task_count, &request.output, context, &execution)
+            .write_blocks(&plan, &request.output, context, &execution)
             .inspect_err(|_| {
                 let _ = fs::remove_file(&request.output);
             })?;
@@ -362,11 +371,11 @@ impl CsoContainerHandler {
     fn write_blocks(
         &self,
         plan: &CsoCreatePlan,
-        task_count: usize,
         output: &Path,
         context: &OperationContext,
         execution: &ThreadExecution,
     ) -> Result<usize> {
+        let task_count = plan.task_count();
         let label = format!("creating `{}`", self.descriptor.name);
         let progress_bucket = AtomicU8::new(0);
         let workers = execution.effective_threads;

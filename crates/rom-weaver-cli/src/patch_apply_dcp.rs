@@ -37,6 +37,25 @@ fn dcp_writes_track_only(
 }
 
 impl CliApp {
+    /// Fails a `.dcp` apply whose output format cannot store its disc sheet, for the run and the dry run.
+    pub(super) fn plan_dcp_compression_input(&self, args: &PatchApplyCommand) -> Result<()> {
+        let is_dcp = args.patches.iter().any(|patch| Self::is_dcp_patch(patch));
+        let Some(output) = args.output.as_deref() else {
+            return Ok(());
+        };
+        if !is_dcp || detect_disc_sheet(&args.input).is_none() {
+            return Ok(());
+        }
+        let options = Self::parse_patch_apply_compression_options(
+            args.no_compress,
+            args.compress_format.clone(),
+            args.compress_codec.clone(),
+            args.compress_level,
+        )?;
+        self.plan_patch_apply_compression(output, &args.input, &options, Some(&args.input))
+            .map(|_plan| ())
+    }
+
     /// Run `patch apply` for a `.dcp` patch. Invoked from
     /// [`Self::run_patch_apply`] when the patch list is a single `.dcp`.
     pub(super) fn run_dcp_apply(
@@ -165,13 +184,17 @@ impl CliApp {
             Ok(options) => options,
             Err(error) => return fail_error("validate", error),
         };
-        if let Err(error) = self.validate_patch_apply_compression_plan(
-            args.output
-                .as_deref()
-                .expect("output validated by run_patch_apply"),
-            &args.input,
-            &compression_options,
-        ) {
+        // Both run before the disc is read, so the dry run and the run refuse alike.
+        if let Err(error) = self
+            .validate_patch_apply_compression_plan(
+                args.output
+                    .as_deref()
+                    .expect("output validated by run_patch_apply"),
+                &args.input,
+                &compression_options,
+            )
+            .and_then(|()| self.plan_dcp_compression_input(&args))
+        {
             return fail_error("validate", error);
         }
 
@@ -428,10 +451,7 @@ impl CliApp {
                     if in_place {
                         let track_override =
                             self.disc_target_track_override(disc, &rebuilt_path, &mut temp_paths)?;
-                        Ok((
-                            self.primary_disc_sheet(disc).to_path_buf(),
-                            vec![track_override],
-                        ))
+                        Ok((disc.sheet_path().to_path_buf(), vec![track_override]))
                     } else {
                         let staged_sheet = self.stage_disc_directory(
                             disc,
