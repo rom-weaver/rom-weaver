@@ -1,61 +1,62 @@
-# Ubah Z3DS atau ZCCI ke CCI online
+# Z3DS/ZCCI ke CCI: dekompres ROM 3DS
 
-Untuk dump kartrid, ganti `.3ds` ke `.cci` atau sebaliknya. [Ubah `.cia` yang sudah didekripsi ke `.cci`](convert-cia-to-cci-browser.md). Ekstrak `.z3ds` atau `.zcci` tanpa unggahan.
+Dekompres berkas Z3DS (`.z3ds`, `.zcci`) ke berkas 3DS biasa di browser, atau [ubah `.cia` yang sudah didekripsi ke `.cci`](convert-cia-to-cci-browser.md). Berkas tetap di perangkat.
 
-Antarmuka aplikasi belum tersedia dalam bahasa Indonesia. Karena itu, nama tombol di bawah ini ditulis dalam bahasa Inggris seperti yang tampil di layar.
+Mendukung `.z3ds`, `.zcci`, `.zcxi`, `.zcia`, dan `.z3dsx`. Tips: untuk gim kartrid, `.3ds` dan `.cci` adalah format yang sama, sehingga Anda dapat mengganti nama yang satu ke yang lain.
 
 <!-- START doctoc -->
 ## Table of contents
 
-- [Ekstrak berkas 3DS](#ekstrak-berkas-3ds)
+- [Dekompres berkas Nintendo 3DS](#dekompres-berkas-nintendo-3ds)
 - [Coba dengan kartrid latihan](#coba-dengan-kartrid-latihan)
-- [Periksa nama berkas](#periksa-nama-berkas)
+- [Periksa nama berkas hasil ekstraksi](#periksa-nama-berkas-hasil-ekstraksi)
 - [Jika konversi gagal](#jika-konversi-gagal)
-- [Jika emulator menolak berkas](#jika-emulator-menolak-berkas)
-- [Periksa hasil dan ruang penyimpanan](#periksa-hasil-dan-ruang-penyimpanan)
+- [Periksa hasil dan penyimpanan](#periksa-hasil-dan-penyimpanan)
 
 <!-- END doctoc -->
 
-## Ekstrak berkas 3DS
+## Dekompres berkas Nintendo 3DS
 
-1. Buka [Extract](https://rom-weaver.com/extract-files).
-2. Tambahkan satu berkas `.z3ds`, `.zcci`, `.zcxi`, `.zcia`, atau `.z3dsx` ke bagian **Archive**. Anda juga dapat memilihnya dengan **Choose a Z3DS file** di halaman ini. Atau letakkan di sini untuk membukanya di Extract.
-3. Tunggu hingga berkas hasil ekstraksi muncul di bagian **Files**.
-4. Pastikan berkas itu tetap terpilih, lalu pilih **Download 1 file**.
-5. Simpan hasil unduhan sebelum menambahkan berkas lain.
+1. Buka [Ekstrak](https://rom-weaver.com/extract-files).
+2. Tambahkan satu berkas `.z3ds`, `.zcci`, `.zcxi`, `.zcia`, atau `.z3dsx` ke bagian **Arsip**. Anda juga dapat memakai **Pilih berkas Z3DS** di halaman ini, atau meletakkannya di sini untuk membukanya di **Ekstrak**.
+3. Tunggu hingga berkas tanpa kompresi muncul di bagian **Files**.
+4. Pastikan berkas itu tetap dicentang, lalu pilih **Unduh 1 berkas**.
+5. Simpan hasil unduhan sebelum menambahkan berkas terkompresi lain.
 
-Biarkan tab tetap terbuka sampai unduhan selesai. Jika berkas masih dalam ZIP atau 7z, Anda dapat menambahkan arsip tersebut.
+Biarkan halaman tetap terbuka sampai ekstraksi dan unduhan selesai. Untuk menghentikan ekstraksi, pilih tombol batal (**×**) pada bilah kemajuan.
+
+Jika berkas terkompresi Anda ada di dalam arsip `.zip` atau `.7z`, Anda dapat menambahkan arsip itu saja. **Ekstrak** juga membuka berkas terkompresi yang didukung di dalamnya.
 
 ## Coba dengan kartrid latihan
 
-Simpan [practice-cartridge.zcci](../../samples/practice-discs/practice-cartridge.zcci), lalu tambahkan ke Extract. Berkas berukuran 484 bita ini adalah citra kartrid buatan, bukan gim. Emulator tidak dapat menjalankannya.
+Simpan [practice-cartridge.zcci](../../samples/practice-discs/practice-cartridge.zcci), lalu tambahkan ke **Ekstrak**. Berkas berukuran 484 bita ini adalah berkas uji citra kartrid kecil, bukan gim asli, sehingga emulator tidak dapat menjalankannya.
 
-Extract menghasilkan `practice-cartridge.cci` berukuran 1.048.576 bita. SHA-1 berkas itu di [Checksum](https://rom-weaver.com/file-checksum) adalah `71a452b2343241da261b0efb08603f1a9b1e3c1c`.
+**Ekstrak** menghasilkan `practice-cartridge.cci` berukuran 1.048.576 bita. Checksum SHA-1 (sidik jari digital) berkas itu di [Checksum berkas](https://rom-weaver.com/file-checksum) adalah `71a452b2343241da261b0efb08603f1a9b1e3c1c`.
 
-## Periksa nama berkas
+## Periksa nama berkas hasil ekstraksi
 
-| Berkas terkompresi | Hasil |
-| --- | --- |
-| `.zcci` | `.cci` |
-| `.zcxi` | `.cxi` |
-| `.zcia` | `.cia` |
-| `.z3dsx` | `.3dsx` |
+Gunakan nama berkas yang tampil di **Files**. `.zcia` menghasilkan `.cia`, `.zcci` menghasilkan `.cci`, `.zcxi` menghasilkan `.cxi`, dan `.z3dsx` menghasilkan `.3dsx`.
 
-Berkas `.z3ds` dapat menghasilkan `.cci` jika isinya citra kartrid. Mengganti ekstensi `.zcia` menjadi `.z3ds` tidak mengubah CIA menjadi citra kartrid. Untuk itu, ikuti [panduan mengubah CIA ke CCI](convert-cia-to-cci-browser.md).
+Berkas `.z3ds` menghasilkan `.cci` jika isinya berupa citra kartrid, bukan selalu berakhiran `.3ds`. `.zcci` adalah citra kartrid `.cci` yang dikompresi, jadi mengekstraknya menghasilkan kembali `.cci`.
+
+Periksa [referensi nama berkas Z3DS](../../reference/formats.md#z3ds-filename-variants) (bahasa Inggris) untuk daftar lengkapnya. Mengganti ekstensi `.zcia` menjadi `.z3ds` tidak mengubah paket CIA menjadi citra kartrid; untuk itu, [ubah CIA ke CCI](convert-cia-to-cci-browser.md).
 
 ## Jika konversi gagal
 
 | Yang Anda lihat | Yang perlu dilakukan |
 | --- | --- |
-| **is not an archive or disc image that Extract can open** | Isi berkas bukan Z3DS, apa pun nama berkasnya. Dapatkan kembali berkas terkompresi yang asli. |
+| **bukan arsip atau citra cakram yang dapat dibuka Ekstrak** | Isi berkas bukan data Z3DS, apa pun namanya. Dapatkan kembali berkas terkompresi yang asli. |
 | Ekstraksi berhenti karena galat | Berkas tidak lengkap atau rusak. Bandingkan ukuran atau checksum dengan sumbernya, lalu salin atau unduh ulang. |
+| Emulator menolak berkas hasil ekstraksi | Dekompresi hanya membuka kompresi Z3DS. Jika gim didump dalam keadaan terenkripsi dari 3DS tanpa didekripsi terlebih dahulu, sebagian besar emulator tetap tidak akan menjalankannya. |
 
-## Jika emulator menolak berkas
+## Periksa hasil dan penyimpanan
 
-Ekstraksi hanya menghapus kompresi dan tidak mendekripsi ROM. Periksa apakah emulator Anda memerlukan salinan yang sudah didekripsi.
+Buka berkas hasil ekstraksi di emulator atau alat yang kompatibel. Dekompresi hanya menghapus kompresi Z3DS; ini tidak mendekripsi ROM yang terenkripsi atau mengubah format gimnya.
 
-## Periksa hasil dan ruang penyimpanan
+Jika Anda memiliki checksum berkas asli tanpa kompresi, periksa unduhan Anda di [Checksum berkas](https://rom-weaver.com/file-checksum) dan tempel nilai yang diharapkan ke **Compare with an expected checksum**.
 
-Jika Anda masih menyimpan berkas asli tanpa kompresi, bandingkan keduanya di [Checksum](https://rom-weaver.com/file-checksum). Simpan salinan terkompresi sampai hasilnya selesai diuji.
+Pastikan browser dan folder unduhan Anda memiliki ruang kosong yang cukup untuk berkas tanpa kompresi. Simpan salinan terkompresi sampai Anda memeriksa hasil unduhannya.
 
-Sediakan ruang untuk berkas hasil ekstraksi dan unduhannya. Untuk menerapkan patch, Anda tidak perlu mengekstrak dulu. [Terapkan patch pada ROM 3DS](../../how-to/patch-3ds-roms-browser.md) (bahasa Inggris) apa adanya. Untuk mengompresnya kembali, ikuti [panduan mengubah 3DS ke Z3DS dan ZCCI](convert-to-z3ds-browser.md).
+Anda tidak perlu mendekompres berkas sebelum mematchnya. [Terapkan patch pada ROM 3DS](../../how-to/patch-3ds-roms-browser.md) (bahasa Inggris) apa adanya.
+
+Untuk membalikkan alur kerja ini, [kompres ROM Nintendo 3DS ke Z3DS](convert-to-z3ds-browser.md). Untuk kontainer lain, gunakan [Ekstrak berkas](../../how-to/extract-files-browser.md) (bahasa Inggris).
