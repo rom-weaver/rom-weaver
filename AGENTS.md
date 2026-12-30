@@ -96,11 +96,7 @@ they prove whole-workspace correctness.
 - Before changing CSS, design-system styles, or CSS tooling, read and follow
   [the CSS rules](.agents/references/css.md).
 - Relative imports only in TypeScript (no path aliases).
-- **Never add pull request screenshots or recordings to `main`** (under
-  `.github/` or anywhere else). Attach them to the PR description or a comment.
-  If your tooling can't upload, push them to a separate branch that is never
-  merged and link them by commit SHA. Images that the README or docs pages
-  show still belong in `docs/screenshots/`.
+- Never add screenshots to a branch just for a PR description.
 
 ## Documentation
 
