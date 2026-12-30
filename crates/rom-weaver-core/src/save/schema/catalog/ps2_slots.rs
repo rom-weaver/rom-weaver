@@ -55,8 +55,3 @@ pub(super) fn checksum_store(
         }),
     }
 }
-
-/// The little-endian u32 at `offset`.
-pub(super) fn u32_at(bytes: &[u8], offset: usize) -> u32 {
-    le_word_sum(&bytes[offset..offset + 4])
-}
