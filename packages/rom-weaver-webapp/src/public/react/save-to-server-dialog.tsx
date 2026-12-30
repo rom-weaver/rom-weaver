@@ -212,7 +212,9 @@ const SaveToServerDialog = ({ request }: { request: SaveExport }) => {
 
   const download = () => {
     void triggerBrowserDownload(request.blob, request.fileName, { interactive: true })
-      .then(() => request.settle(true))
+      .then((saved) => {
+        if (saved) request.settle(true);
+      })
       .catch((reason: unknown) => folder.setError(folder.describeError(reason)));
   };
 

@@ -384,16 +384,10 @@ const useLocalApplyPatchFormSession = ({
   const [applyQueued, setApplyQueued] = useState(false);
   const [patchValidationPending, setPatchValidationPending] = useState(false);
   const [patchChangePending, setPatchChangePending] = useState(false);
-  const ownsApplyOutputRef = useRef(false);
-  const { disposeActiveCleanup: disposeActiveOutputCleanup, rememberActiveCleanup: rawRememberActiveOutputCleanup } =
+  // A run can keep its ROM for Test and then stop or fail, so the form owns the Test entry from the first run on.
+  const hasRunApplyRef = useRef(false);
+  const { disposeActiveCleanup: disposeActiveOutputCleanup, rememberActiveCleanup: rememberActiveOutputCleanup } =
     useDisposableCleanup();
-  const rememberActiveOutputCleanup = useCallback(
-    (cleanup: (() => void | Promise<void>) | null | undefined) => {
-      ownsApplyOutputRef.current = Boolean(cleanup);
-      rawRememberActiveOutputCleanup(cleanup);
-    },
-    [rawRememberActiveOutputCleanup],
-  );
   const { abortActiveOperation, activeAbortControllerRef, rememberAbortController } = useActiveAbortController();
   const pendingDownloadFileNameRef = useRef<string | null>(null);
   const pendingDownloadResultRef = useRef<ApplyWorkflowResult | null>(null);
@@ -669,10 +663,7 @@ const useLocalApplyPatchFormSession = ({
   const disposeActiveOutput = useCallback(() => {
     clearPendingDownload();
     disposeActiveOutputCleanup();
-    if (ownsApplyOutputRef.current) {
-      ownsApplyOutputRef.current = false;
-      clearApplyEntries();
-    }
+    if (hasRunApplyRef.current) clearApplyEntries();
   }, [clearPendingDownload, disposeActiveOutputCleanup]);
 
   const clearActiveApplyProgress = useCallback(() => {
@@ -1467,14 +1458,21 @@ const useLocalApplyPatchFormSession = ({
     }),
     [patchStackActions, localStackStoreController],
   );
-  // Every save of the pending output - the automatic one after Apply and each later tap - marks it
-  // saved, so the button can say "Download again" instead of looking like the first download.
+  // Each save of the pending output marks it saved, so the button can say "Download again".
+  // That includes the automatic save after Apply and each later tap.
   const downloadOutputAndMarkSaved = useCallback<typeof downloadOutput>(
     async (result, fileName, options) => {
-      await downloadOutput(result, fileName, options);
-      if (pendingDownloadResultRef.current === result) setPendingDownloadSaved(true);
+      const saved = await downloadOutput(result, fileName, options);
+      if (saved !== false && pendingDownloadResultRef.current === result) setPendingDownloadSaved(true);
     },
     [downloadOutput, setPendingDownloadSaved],
+  );
+  const applyPatchesAndClaimOutput = useCallback<typeof applyPatches>(
+    (input) => {
+      hasRunApplyRef.current = true;
+      return applyPatches(input);
+    },
+    [applyPatches],
   );
   const applyDownloadOrchestration = useApplyDownloadOrchestration({
     lifecycle: {
@@ -1524,7 +1522,13 @@ const useLocalApplyPatchFormSession = ({
       resolvedThreads,
     },
     session,
-    workflow: { applyPatches, downloadOutput: downloadOutputAndMarkSaved, onApplyComplete, onError, onProgress },
+    workflow: {
+      applyPatches: applyPatchesAndClaimOutput,
+      downloadOutput: downloadOutputAndMarkSaved,
+      onApplyComplete,
+      onError,
+      onProgress,
+    },
   });
   const localOutputController = useMemo(
     () => ({

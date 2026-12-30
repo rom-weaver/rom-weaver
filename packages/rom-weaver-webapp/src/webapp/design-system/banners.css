@@ -229,7 +229,7 @@
     border-color: color-mix(in oklab, var(--thread) 60%, var(--seam));
   }
 }
-/* The slot adds no box of its own, so the card takes the output card's gap. */
+/* The slot adds no box, so the card takes the output card's gap. */
 .rw-app .support-prompt-slot {
   display: contents;
 }

@@ -56,12 +56,12 @@ const tryWebKitShare = async (
   blob: Blob,
   fileName?: string,
   options?: BrowserDownloadOptions,
-): Promise<"anchor" | "shared" | "dismissed"> => {
+): Promise<"anchor" | "shared" | "unsaved"> => {
   if (!isIosStandalonePwa()) return "anchor";
   if (typeof navigator.share !== "function") {
     throwInteractiveShareError("This iOS installation cannot open a share sheet to save the file.", options);
     logger.warn("iOS standalone PWA cannot save because navigator.share is unavailable");
-    return "shared";
+    return "unsaved";
   }
   const file = new File([blob], fileName || "download", { type: blob.type || "application/octet-stream" });
   if (typeof navigator.canShare === "function" && !navigator.canShare({ files: [file] })) {
@@ -71,7 +71,7 @@ const tryWebKitShare = async (
       size: file.size,
       type: file.type,
     });
-    return "shared";
+    return "unsaved";
   }
   logger.debug("opening iOS share sheet for output", {
     fileName: file.name,
@@ -86,7 +86,7 @@ const tryWebKitShare = async (
     // error. On iOS the anchor fallback only previews, never saves, so there is
     // nothing better to do - the armed "Download output" button remains for a real tap.
     logShareFailure(error, file.name, options);
-    if (isShareCancellation(error)) return "dismissed";
+    return "unsaved";
   }
   return "shared";
 };
@@ -112,7 +112,7 @@ const triggerAnchorDownload = (blob: Blob, resolvedFileName: string | undefined)
   }, REVOKE_OBJECT_URL_DELAY_MS);
 };
 
-/** Resolves to false when the visitor dismissed the share sheet, so nothing was saved. */
+/** Resolves to false when nothing was saved: the share sheet was dismissed, refused, or unavailable. */
 const triggerBrowserDownload = async (
   data: BlobPart,
   fileName?: string,
@@ -121,7 +121,7 @@ const triggerBrowserDownload = async (
   const blob = data instanceof Blob ? data : new Blob([data], { type: "application/octet-stream" });
   const outcome = await tryWebKitShare(blob, fileName, options);
   if (outcome === "anchor") triggerAnchorDownload(blob, fileName);
-  return outcome !== "dismissed";
+  return outcome !== "unsaved";
 };
 
 export { savesWithoutTap, triggerBrowserDownload };

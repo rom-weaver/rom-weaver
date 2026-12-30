@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { wrapPublicOutput } from "../../src/lib/output/index.ts";
 
 const state = vi.hoisted(() => {
   const browserVfs = {
@@ -269,6 +270,12 @@ describe("browser workflow runtime construction and outputs", () => {
     expect(state.download).toHaveBeenCalledWith(expect.any(Blob), "result.bin");
     expect(browserRuntime.publicOutput.getSize(output as never)).toBe(7);
     expect(browserRuntime.publicOutput.getStorage(output as never)).toBe("opfs");
+  });
+
+  it("reports a public output save that saved nothing", async () => {
+    const output = { fileName: "result.bin", saveAs: vi.fn(async () => false) };
+    await expect(browserRuntime.publicOutput.saveAs(output as never, { interactive: true })).resolves.toBe(false);
+    await expect(wrapPublicOutput(output as never, browserRuntime).saveAs({ interactive: true })).resolves.toBe(false);
   });
 });
 

@@ -141,7 +141,7 @@ type RuntimePublicOutputAdapter = {
   getFile?: (output: PublicOutput) => Promise<Blob>;
   getSize: (output: PublicOutput) => number | undefined;
   getStorage: (output: PublicOutput) => OutputStorageKind;
-  saveAs: (output: PublicOutput, destination?: unknown) => Promise<void>;
+  saveAs: (output: PublicOutput, destination?: unknown) => Promise<unknown>;
 };
 
 type RuntimeArchiveCreateInput = Extract<CompressionCreateInput, { entries: unknown }>;

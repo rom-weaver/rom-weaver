@@ -324,7 +324,7 @@ const usePostApplyTestBehaviorValue = (settingValue: unknown): PostApplyActionBe
 type PostApplyActionsOptions = {
   addSessionEntry: (entry: EmulatorSessionEntry) => void;
   core?: string;
-  download: () => void | Promise<void>;
+  download: () => unknown;
   downloadBehavior: PostApplyActionBehavior;
   fileName: string;
   focusDownload: () => void;

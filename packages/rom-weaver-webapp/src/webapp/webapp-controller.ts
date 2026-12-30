@@ -338,7 +338,18 @@ const createWebappRootController = (options: ControllerOptions) => {
   };
 
   /** Saves settings changed outside the Settings dialog, without committing its other draft edits. */
-  const saveSettingNow = (changed: Partial<Pick<SettingsState, "requireInputChecksumMatch" | "weavePackage">>) => {
+  const saveSettingNow = (
+    changed: Partial<
+      Pick<
+        SettingsState,
+        | "detailedViewEnabled"
+        | "onboardingEnabled"
+        | "requireInputChecksumMatch"
+        | "supportPromptEnabled"
+        | "weavePackage"
+      >
+    >,
+  ) => {
     const { draftSettings, settings } = store.getState();
     const nextSettings = { ...copySettings(settings), ...changed };
     persistSettings(nextSettings);
@@ -601,31 +612,16 @@ const createWebappRootController = (options: ControllerOptions) => {
       });
     },
     setOnboardingEnabled(enabled: boolean) {
-      const state = store.getState();
-      if (state.settings.onboardingEnabled === enabled) return;
-      const nextSettings = { ...copySettings(state.settings), onboardingEnabled: enabled };
-      persistSettings(nextSettings);
-      applyCommittedSettings(nextSettings, {
-        draftSettings: { ...state.draftSettings, onboardingEnabled: enabled },
-      });
+      if (store.getState().settings.onboardingEnabled === enabled) return;
+      saveSettingNow({ onboardingEnabled: enabled });
     },
     setSupportPromptEnabled(enabled: boolean) {
-      const state = store.getState();
-      if (state.settings.supportPromptEnabled === enabled) return;
-      const nextSettings = { ...copySettings(state.settings), supportPromptEnabled: enabled };
-      persistSettings(nextSettings);
-      applyCommittedSettings(nextSettings, {
-        draftSettings: { ...state.draftSettings, supportPromptEnabled: enabled },
-      });
+      if (store.getState().settings.supportPromptEnabled === enabled) return;
+      saveSettingNow({ supportPromptEnabled: enabled });
     },
     setDetailedViewEnabled(enabled: boolean) {
-      const state = store.getState();
-      if (state.settings.detailedViewEnabled === enabled) return;
-      const nextSettings = { ...copySettings(state.settings), detailedViewEnabled: enabled };
-      persistSettings(nextSettings);
-      applyCommittedSettings(nextSettings, {
-        draftSettings: { ...state.draftSettings, detailedViewEnabled: enabled },
-      });
+      if (store.getState().settings.detailedViewEnabled === enabled) return;
+      saveSettingNow({ detailedViewEnabled: enabled });
     },
     setOfflineCopyEnabled(enabled: boolean) {
       const state = store.getState();

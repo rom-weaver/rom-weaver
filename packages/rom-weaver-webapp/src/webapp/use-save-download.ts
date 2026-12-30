@@ -41,8 +41,7 @@ const routedOutput = (output: KeptOutput | PublicOutput, onDelivery: Delivery): 
   saveAs: async (options) => {
     // Read the server before any await: an iOS download MUST keep its tap.
     if (!savesToServer()) {
-      await (options ? output.saveAs(options) : output.saveAs());
-      onDelivery(true);
+      onDelivery((await (options ? output.saveAs(options) : output.saveAs())) !== false);
       return;
     }
     const blob = await readRuntimeOutputBlob(output as PublicOutput);

@@ -11,7 +11,7 @@ type PublicOutput<TDestination> = {
   getBlob?: () => Promise<Blob>;
   getFile?: () => Promise<Blob>;
   prepareDownload?: () => Promise<void>;
-  saveAs: (destination?: TDestination) => Promise<void>;
+  saveAs: (destination?: TDestination) => Promise<unknown>;
   dispose: () => Promise<void>;
 };
 
@@ -101,13 +101,14 @@ const wrapPublicOutput = <TDestination>(
         storage: publicOutput.storage,
       });
       try {
-        await runtime.publicOutput.saveAs(output, destination);
+        const saved = await runtime.publicOutput.saveAs(output, destination);
         traceOutputStage(traceOptions, "stage.finish", "output.saveAs", {
           destinationKind: getDestinationKind(destination),
           durationMs: Date.now() - startedAt,
           outputName: publicOutput.fileName,
           storage: publicOutput.storage,
         });
+        return saved;
       } catch (error) {
         traceOutputStage(traceOptions, "stage.fail", "output.saveAs", {
           destinationKind: getDestinationKind(destination),

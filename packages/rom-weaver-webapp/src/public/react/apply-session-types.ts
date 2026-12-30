@@ -190,11 +190,7 @@ type LocalApplyPatchFormSessionOptions = Pick<
       onProgress: (event: ProgressEvent) => void;
     };
   }) => Promise<ApplyWorkflowResult>;
-  downloadOutput: (
-    result: ApplyWorkflowResult,
-    fileName?: string,
-    options?: { interactive?: boolean },
-  ) => void | Promise<void>;
+  downloadOutput: (result: ApplyWorkflowResult, fileName?: string, options?: { interactive?: boolean }) => unknown;
   applyReady?: boolean;
   applyDisabled?: boolean;
   /** Set while a weave waits to be played; see `useWeavePlay`. */

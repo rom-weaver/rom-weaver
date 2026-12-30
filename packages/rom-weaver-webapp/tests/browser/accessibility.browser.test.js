@@ -1311,6 +1311,9 @@ describe("webapp responsive navigation", () => {
         input.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "ArrowUp" }));
         await expectVisibleSelection(index);
       }
+      // Narrowing the window moves an open Find into Menu, so close it before the next width.
+      input.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Escape" }));
+      await vi.waitFor(() => expect(host.querySelector(".find-input")).toBeNull());
     }
   });
 

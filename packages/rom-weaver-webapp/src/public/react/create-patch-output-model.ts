@@ -90,7 +90,7 @@ type CompletedCreateOutput = {
   rawSize?: number;
   /** A save has started, so the patch is in the downloads where the browser allows it. */
   saveStarted?: boolean;
-  saveAs: (destination?: BrowserSaveDestination) => Promise<void>;
+  saveAs: (destination?: BrowserSaveDestination) => Promise<unknown>;
   size?: number;
   warnings?: string[];
 };

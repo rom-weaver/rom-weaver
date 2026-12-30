@@ -68,6 +68,16 @@ test("the default source build prepares identify data before WASM attribution", 
   assert.ok(!instructions.some((line) => line.startsWith("COPY target/identify-data/v1 ")));
 });
 
+test("the source build compiles WASM C and C++ with the flags mise uses", () => {
+  const mise = readFileSync(new URL("../../.config/mise.toml", import.meta.url), "utf8");
+  const assignments = (text, pattern) =>
+    new Set([...text.matchAll(pattern)].map((match) => `${match[1]}=${match[2]}`));
+  assert.deepEqual(
+    assignments(dockerfile, /(C(?:XX)?FLAGS_wasm32_wasip1(?:_threads)?)="([^"]*)"/g),
+    assignments(mise, /^env\.(C(?:XX)?FLAGS_wasm32_wasip1(?:_threads)?) = "([^"]*-O3[^"]*)"/gm),
+  );
+});
+
 test("source builds install the pinned icon renderer before building the webapp", () => {
   for (const wasm of ["source", "prebuilt"]) {
     const instructions = inheritedInstructions("app", { WASM: wasm, IDENTIFY_DATA: "source" });

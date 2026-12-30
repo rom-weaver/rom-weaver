@@ -10,13 +10,13 @@ import { PROMPT_OPTIONS, type SupportOptionId } from "./support-options.ts";
 
 const logger = createLogger("support-prompt");
 
-// Set once the reader picks "Don't ask" or follows either link; it never returns after that,
-// until the Settings switch is turned back on.
+// Set once the reader picks "Don't ask" or follows either link. The prompt then stays
+// hidden until the Settings switch is turned back on.
 const SUPPORT_PROMPT_DONE_STORAGE_KEY = "rom-weaver-support-prompt-done";
 
 /**
- * "Don't ask" also turns off the supportPromptEnabled setting (webapp.ts listens), so the
- * Settings switch shows it as off and can bring it back.
+ * "Don't ask" also turns off supportPromptEnabled (webapp.ts listens). The Settings
+ * switch then shows it as off and can bring it back.
  */
 const SUPPORT_PROMPT_OFF_EVENT = "rom-weaver:support-prompt-off";
 
@@ -60,9 +60,9 @@ const writeSupportPromptDone = (reason: SupportPromptDoneReason) => {
 };
 
 /**
- * The slot under the download the finished run offers (output-card.tsx), so the prompt lands
- * where the reader is already looking. A card that offers a download wins; a workflow with no
- * visible output card gets none, and the prompt floats instead.
+ * The slot under the finished run's download (output-card.tsx), where the reader already
+ * looks. A card that offers a download wins. A workflow with no visible output card
+ * gets none, and the prompt floats instead.
  */
 const findInlineSlot = (): HTMLElement | null => {
   if (typeof document === "undefined") return null;

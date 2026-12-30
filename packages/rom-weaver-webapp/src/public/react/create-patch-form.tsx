@@ -1177,8 +1177,13 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
     [],
   );
 
-  const markSaveStarted = (saveAs: CompletedCreateOutput["saveAs"]) =>
+  const saveAndMarkStarted = async (
+    saveAs: CompletedCreateOutput["saveAs"],
+    destination?: Parameters<CompletedCreateOutput["saveAs"]>[0],
+  ) => {
+    if ((await saveAs(destination)) === false) return;
     setCompletedOutput((current) => (current?.saveAs === saveAs ? { ...current, saveStarted: true } : current));
+  };
 
   // Apply gets a copy: this form frees its own output as soon as an input or option changes.
   const tryPatch = async () => {
@@ -1196,8 +1201,7 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
     setCreateQueued(false);
     clearWorkflowMessage();
     try {
-      await output.saveAs({ interactive: true });
-      markSaveStarted(output.saveAs);
+      await saveAndMarkStarted(output.saveAs, { interactive: true });
     } catch (error) {
       const normalizedError = error instanceof Error ? error : new Error(String(error));
       setOutputWorkflowMessage(normalizedError);
@@ -1291,8 +1295,7 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
       });
       setProgress(null);
       if (typeof window !== "undefined") {
-        await result.output.saveAs();
-        markSaveStarted(result.output.saveAs);
+        await saveAndMarkStarted(result.output.saveAs);
       }
       props.onCreateComplete?.(result);
     });

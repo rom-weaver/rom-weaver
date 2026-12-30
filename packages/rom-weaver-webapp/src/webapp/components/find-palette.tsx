@@ -25,7 +25,7 @@ const KIND_MESSAGE: Record<
 /** The key shown beside Find. `/` is the web's search key; ⌘K / Ctrl+K stays a silent alias. */
 const FIND_SHORTCUT_HINT = "/";
 
-/** Text with the part that matched the query highlighted, so a reader sees why the result is here. */
+/** Text with the query match highlighted, so a reader sees why the result is here. */
 const MarkedText = ({ className, query, text }: { className: string; query: string; text: string }) => {
   const match = findSearchToken(text, query);
   return (

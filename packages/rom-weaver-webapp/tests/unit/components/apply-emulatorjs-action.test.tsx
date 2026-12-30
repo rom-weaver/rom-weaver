@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadEmulatorRom } from "../../../src/public/react/components/emulator-load-rom.ts";
 import { EmulatorJsAction } from "../../../src/public/react/apply-emulatorjs-action.tsx";
@@ -18,6 +18,7 @@ vi.mock("../../../src/public/react/components/emulator-load-rom.ts", async (impo
 
 afterEach(() => {
   cleanup();
+  vi.mocked(loadEmulatorRom).mockClear();
   while (getEmulatorSessionState().entries.length) disposeEntry(getEmulatorSessionState().entries[0].id);
 });
 
@@ -100,5 +101,36 @@ describe("EmulatorJsAction", () => {
     expect(gamesDuringRead).toBe(0);
     expect(getEmulatorSessionState().currentGameId).toBe("patched");
     expect(getEmulatorSessionState().entries[0]).toMatchObject({ sizeBytes: prepared.size, expandedSizeBytes });
+  });
+
+  it("drops a pending load when its output is replaced, and releases the loaded ROM", async () => {
+    let finishLoad: () => void = () => undefined;
+    const release = vi.fn(async () => undefined);
+    vi.mocked(loadEmulatorRom).mockImplementationOnce(
+      (blob, fileName) =>
+        new Promise((resolve) => {
+          finishLoad = () => resolve({ blob, checksum: "b".repeat(40), fileName, release });
+        }),
+    );
+    const output = { fileName: "game.sfc", getBlob: async () => new Blob(["patched"]), id: "patched", size: 7 };
+    const onSelectView = vi.fn();
+    const action = (current: typeof output | null) => (
+      <RomWeaverSettingsProvider settings={{}}>
+        <EmulatorJsAction core="snes" onSelectView={onSelectView} output={current as never} shown />
+      </RomWeaverSettingsProvider>
+    );
+    const { rerender } = render(action(output));
+    fireEvent.click(screen.getByRole("button"));
+    await waitFor(() => expect(loadEmulatorRom).toHaveBeenCalled());
+
+    // A patch change or a new Apply takes the output away, then a new one can arrive.
+    rerender(action(null));
+    rerender(action({ ...output }));
+    expect(screen.getByRole<HTMLButtonElement>("button").disabled).toBe(false);
+    await act(async () => finishLoad());
+
+    expect(getEmulatorSessionState().entries).toHaveLength(0);
+    expect(onSelectView).not.toHaveBeenCalled();
+    expect(release).toHaveBeenCalledTimes(1);
   });
 });

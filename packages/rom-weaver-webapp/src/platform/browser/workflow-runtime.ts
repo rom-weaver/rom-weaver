@@ -157,13 +157,12 @@ const createBrowserPublicOutputAdapter = (): RuntimePublicOutputAdapter => ({
     const fileName = getBrowserDestinationFileName(destination);
     const interactive = getBrowserDestinationInteractive(destination);
     if (fileHandle || fileName || interactive || destination == null) {
-      await output.saveAs(
+      return output.saveAs(
         fileHandle || (fileName || interactive ? { fileName: fileName || undefined, interactive } : undefined),
       );
-      return;
     }
     const blob = await readRuntimeOutputBlob(output);
-    await triggerBrowserDownload(blob, output.fileName);
+    return triggerBrowserDownload(blob, output.fileName);
   },
 });
 

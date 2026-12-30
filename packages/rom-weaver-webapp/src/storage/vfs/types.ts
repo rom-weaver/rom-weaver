@@ -17,7 +17,7 @@ type VfsOutputRef = {
   /** Pre-resolves whatever `saveAs` needs (e.g. the OPFS File snapshot) so a later
    * user-gesture download reaches `navigator.share` before the tap's activation expires. */
   prepareDownload?: () => Promise<void>;
-  saveAs: (destination?: unknown) => Promise<void>;
+  saveAs: (destination?: unknown) => Promise<unknown>;
   size: number;
   timing?: RuntimeTiming | null;
   vfs: LargeFileVfs;
@@ -63,7 +63,7 @@ type LargeFileVfs = {
     },
   ) => Promise<number>;
   remove: (path: string) => Promise<void>;
-  saveAs: (path: string, destination?: unknown, fileName?: string) => Promise<void>;
+  saveAs: (path: string, destination?: unknown, fileName?: string) => Promise<unknown>;
   stat: (path: string) => Promise<VfsStat | null>;
   truncate: (path: string, size: number) => Promise<void>;
   write: (

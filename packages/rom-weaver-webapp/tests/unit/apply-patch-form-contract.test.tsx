@@ -758,7 +758,7 @@ describe("ApplyPatchForm - staging a dropped ROM", () => {
     const applyButton = container.querySelector("#rom-weaver-button-apply") as HTMLButtonElement;
     await vi.waitFor(() => expect(applyButton.disabled).toBe(false));
     await act(async () => fireEvent.click(applyButton));
-    // "With a button" leaves the first save to the user, so the face is a plain download.
+    // "With a button" leaves the first save to the user. The face is a plain download.
     await vi.waitFor(() => expect(container.textContent).toContain("Download Patched"));
     const download = () => container.querySelector("#rom-weaver-button-apply") as HTMLButtonElement;
     expect(download().getAttribute("aria-label")).not.toMatch(/again$/);
