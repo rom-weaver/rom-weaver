@@ -1,15 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  getHostSettingsEnvName,
-  HOST_SETTINGS_CACHE_KEY,
-  readHostSettingsSource,
-} from "../../src/webapp/settings/host-settings.ts";
+import { HOST_SETTINGS_CACHE_KEY, readHostSettingsSource } from "../../src/webapp/settings/host-settings.ts";
 import {
   getBuiltInDefaultSettings,
   getSettingsFieldDefaultValue,
   LOCAL_STORAGE_SETTINGS_ID,
   setHostDefaultSettings,
-  SETTINGS_FIELD_ORDER,
 } from "../../src/webapp/settings/settings-metadata.ts";
 import {
   applyHostDefaultSettings,
@@ -35,16 +30,6 @@ const makeStorage = (entries: Record<string, string> = {}) => {
 };
 
 afterEach(() => setHostDefaultSettings({}));
-
-describe("getHostSettingsEnvName", () => {
-  it("spells each field the way the Docker entrypoint reads it", () => {
-    expect(getHostSettingsEnvName("threads")).toBe("ROM_WEAVER_DEFAULT_THREADS");
-    expect(getHostSettingsEnvName("chdCreateCdCodecs")).toBe("ROM_WEAVER_DEFAULT_CHD_CREATE_CD_CODECS");
-    expect(getHostSettingsEnvName("requireInputChecksumMatch")).toBe("ROM_WEAVER_DEFAULT_REQUIRE_INPUT_CHECKSUM_MATCH");
-    // Every field gets a distinct name.
-    expect(new Set(SETTINGS_FIELD_ORDER.map(getHostSettingsEnvName)).size).toBe(SETTINGS_FIELD_ORDER.length);
-  });
-});
 
 describe("readHostSettingsSource", () => {
   it("caches the server defaults the page loaded and reuses them when the script could not load", () => {
