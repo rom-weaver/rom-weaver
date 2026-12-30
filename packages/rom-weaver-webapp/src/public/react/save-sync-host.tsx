@@ -14,7 +14,7 @@ const logger = createLogger("save-sync-host");
 /** Loaded when this device and the server first hold different copies. */
 const CONFLICT_DIALOG = createLazySource(() => import("./save-sync-dialog.tsx"));
 
-/** Watches for changes while sync is on, and asks which copy to keep wherever the sync started. */
+/** Watches for changes while sync is on. Asks which copy to keep wherever sync started. */
 const SaveSyncHost = () => {
   const revision = useSyncExternalStore(subscribeSaveSyncEnabled, readSaveSyncRevision, readSaveSyncRevision);
   const question = useSyncExternalStore(subscribeSaveSyncQuestion, readSaveSyncQuestion, readSaveSyncQuestion);

@@ -880,7 +880,7 @@ const importEmulatorSettings = (incoming: EmulatorSettingsStore): EmulatorSettin
     { throwOnStorageError: true },
   );
 
-/** Takes `incoming` as the whole of the settings, so a setting reset on another device is reset here too. */
+/** Takes `incoming` as all the settings, so a reset on another device applies here. */
 const replaceEmulatorSettings = (incoming: EmulatorSettingsStore): EmulatorSettingsStore =>
   updateSettings(
     (store) => {

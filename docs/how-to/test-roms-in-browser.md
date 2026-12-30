@@ -461,22 +461,22 @@ Saving needs the server to allow the `PUT` method with CORS, in addition to the 
 
 ### Sync saves and settings
 
-Sync is part of the same alpha feature, needs a WebDAV server, and is off until you turn it on.
+Sync is part of the same alpha feature. It needs a WebDAV server and starts off.
 
 1. Open **Settings** and find **Your server**.
 2. Select **Sync saves and emulator settings**.
 
-The browser then copies in-game saves, save states, and emulator settings to a `rom-weaver-sync` folder on the server. Each game has its own folder there, named with the SHA-1 of the ROM. PS2 games share one folder, `ps2-memory-card`. On a preset server with a save folder, `rom-weaver-sync` is inside that folder.
+Sync copies in-game saves, save states, and emulator settings to `rom-weaver-sync` on the server. Each game has its own folder there, named with the SHA-1 of the ROM. PlayStation 2 games share one folder, `ps2-memory-card`. On a preset server with a save folder, `rom-weaver-sync` is inside that folder.
 
 - Starting a game first brings its saves and your settings up to date. If the server does not answer, the game starts with the saves on this device.
 - A save made here is sent as it is stored. A settings change is sent three seconds after the last change.
-- **Sync now** covers your settings and every game with a save on this device. A game you have not played on this device gets its saves when you first start it.
+- **Sync now** covers your settings and every game with a save on this device. A game you have not played here gets its saves when you first start it.
 - If both this device and the server changed, nothing is written until you choose. You are asked when you start a game or select **Sync now**. The other one stays on the server, in a file with `conflict` in its name.
-- Deleting one save state here keeps the server's copy, and it stays deleted here. Deleting all of a game's saves here brings the server's copies back the next time you start the game.
+- Deleting one save state here keeps the server's copy, and it stays deleted here. Deleting all of a game's saves here restores the server's copies on its next start.
 
-Do the same on each device. Turn sync on after the password is entered, because a new tab asks for it again.
+Do the same on each device. Turn sync on after entering the password, because a new tab asks for it again.
 
-Besides the methods above, the server must allow `GET` and `PUT` with CORS. Sync also sends `MKCOL` to make folders. A server that refuses it must create missing folders on `PUT`, as the built-in storage does.
+Besides the methods above, the server must allow `GET` and `PUT` with CORS. Sync also sends `MKCOL` to make folders. A server that refuses it must create missing folders on `PUT`, as built-in storage does.
 
 ## Disable save storage
 

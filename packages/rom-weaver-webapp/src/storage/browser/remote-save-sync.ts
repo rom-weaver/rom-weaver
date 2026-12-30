@@ -1,10 +1,6 @@
 /**
- * Keeps in-game saves, save states, and emulator settings the same here and on the visitor's WebDAV server.
- *
- * Every file has a cursor: the SHA-256 of its contents when both copies last agreed. Only the side that changed since
- * then overwrites the other. When both changed, nothing is written until the visitor picks a copy, and the other one
- * stays on the server under a conflict name. Each folder is listed once per sync run, so a change another device
- * makes after that listing is not seen before this device writes.
+ * Keeps in-game saves, save states, and settings the same here and on the WebDAV server.
+ * Every file has a cursor: the SHA-256 of its contents when both copies last agreed.
  */
 
 import { createLogger } from "../../lib/logging.ts";
@@ -178,7 +174,7 @@ const sramItem = (saveId: string, name: string | undefined): SyncItem => {
     readLocal: async (cursor) => {
       const sram = (await readEmulatorSave(saveId))?.sram;
       if (!sram) return undefined;
-      // A card erased in-game counts only after a sync, so a new blank card never takes the place of a save.
+      // A card erased in-game counts only after a sync. A new blank card never replaces a save.
       if (cursor && isErasedPsxCard(sram)) return sram;
       // A card this app cannot import is still returned, so that nothing is pulled over it.
       return inspectSram(saveId, sram) === "blank" ? undefined : sram;
@@ -219,7 +215,7 @@ const gameItems = (saveId: string, { name, sram }: { name?: string; sram: boolea
   return items;
 };
 
-/** Without `deadline`, each request gets its own time limit, so a large library does not run out of one. */
+/** Without `deadline`, each request has its own time limit. A large library would use up a shared one. */
 const openConnection = (deadline?: AbortSignal) => {
   const server = readSyncServer();
   if (!(server && isSaveSyncEnabled())) return null;
@@ -243,6 +239,7 @@ type Connection = NonNullable<ReturnType<typeof openConnection>>;
 
 type Listing = { missing: boolean; files: Map<string, RemoteEntry> };
 
+// Listed once per run, so a change another device makes later is not seen before this one writes.
 const listSyncFolder = async (connection: Connection, folder: string): Promise<Listing> => {
   try {
     const entries = await listRemoteFolder(connection.source, `${connection.root}${folder}`, connection.signal);
@@ -331,7 +328,10 @@ const takeServer = async (task: ItemTask, server: ServerCopy): Promise<ItemResul
   return { status: "pulled" };
 };
 
-/** Both copies changed. The one that `keep` drops goes to the server under a conflict name before it is replaced. */
+/**
+ * Both copies changed, so nothing is written until the visitor picks one.
+ * The dropped copy goes to the server under a conflict name.
+ */
 const settleConflict = async (
   task: ItemTask,
   { keep, local, server }: { keep?: "device" | "server"; local: LocalCopy; server: ServerCopy },
@@ -589,7 +589,7 @@ const syncRemoteSavesOnLaunch = async ({
   try {
     await waitForPendingEmulatorSave();
     const saves = isEmulatorSaveStorageEnabled() ? gameItems(saveId, { name, sram: coreSyncsSram(core) }) : [];
-    // Settings and the in-game save go first, so a slow server runs out of time on save states rather than them.
+    // Settings and the in-game save go first. A slow server then runs out of time on save states, not them.
     const summary = await syncAndAsk([settingsItem(), ...saves], { launch: true });
     if (summary) reportSummary(summary, saveId);
   } catch (error) {

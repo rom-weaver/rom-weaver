@@ -130,7 +130,7 @@ const TEST_SAMPLE_ASSET = "hello-world.nes";
 const TEST_ACTIVITY_KEY = "test";
 /** `failedSave` of the report that Stop left the game running. */
 const STOP_FAILURE = "stop";
-/** How old a sync failure may be and still be told to a player that mounts. */
+/** Longest age at which a sync failure is still shown to a mounting player. */
 const SYNC_NOTICE_FRESH_MS = 30_000;
 const isMsu1Sidecar = (file: File) => /\.(msu|pcm|msu1)$/i.test(file.name);
 

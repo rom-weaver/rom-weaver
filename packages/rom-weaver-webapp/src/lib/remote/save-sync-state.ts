@@ -1,6 +1,6 @@
 /**
- * Whether saves and settings sync with the WebDAV server, what was last synced, and what the sync has to tell the
- * visitor. Kept apart from the sync engine, so the app shell and Settings do not load it until it is needed.
+ * Sync state: whether saves and settings sync, what was last synced, and visitor notices.
+ * Kept apart from the sync engine, which the app shell and Settings skip until needed.
  */
 
 import type { MessageId } from "../../presentation/localization/catalog.ts";

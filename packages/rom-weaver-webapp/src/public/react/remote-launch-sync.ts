@@ -15,9 +15,8 @@ const reconcileRemoteLaunch = async ({ core, fileName, saveId }: LaunchTarget): 
 };
 
 /**
- * Brings a game's saves up to date before its player mounts, whatever made it current. `syncing` is true until then,
- * and the player MUST NOT start before it is false. A game that has started is not synced again, as its player holds
- * the save in memory.
+ * Brings a game's saves up to date before its player mounts, whatever made it current.
+ * `syncing` is true until then, and the player MUST NOT start before it is false.
  */
 const useRemoteLaunchSync = ({
   entryId,
@@ -51,8 +50,8 @@ const useRemoteLaunchSync = ({
   }, [syncing, entryId, core, fileName, saveId]);
   /** Holds the player on `check` and on the sync alike. */
   const gate = <T extends { checking: boolean }>(check: T): T => ({ ...check, checking: check.checking || syncing });
-  /** `markSynced` is for a load that already synced, before it made its entry current. */
-  /** `syncedSaveId` waits too, for what reads the stored save beside the player. */
+  /** `markSynced` marks an entry as synced, so no sync runs for it. */
+  /** `syncedSaveId` is undefined until the sync finishes. */
   return { gate, markSynced: setMarkedId, syncedSaveId: syncing ? undefined : saveId, syncing };
 };
 
