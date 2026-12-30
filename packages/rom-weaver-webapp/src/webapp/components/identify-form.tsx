@@ -1,5 +1,5 @@
 import { RotateCcw } from "lucide-react";
-import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { memo, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { setWorkbenchActivity } from "../../lib/activity-store.ts";
 import { createLogger } from "../../lib/logging.ts";
 import {
@@ -405,6 +405,7 @@ const IdentifyRomStep = ({
   onRetry,
   onRunEntry,
   only,
+  related,
   unavailable,
   verdict,
 }: RomStepItemContext & {
@@ -414,6 +415,8 @@ const IdentifyRomStep = ({
   onDismissError: (id: number) => void;
   onRetry: () => void;
   onRunEntry: (entry: IdentifyEntry) => void;
+  /** Where the result can go next. It sits right under the cards, above the optional jobs. */
+  related: ReactNode;
   unavailable: boolean;
 }) => {
   const localizer = useUiLocalizer();
@@ -431,6 +434,7 @@ const IdentifyRomStep = ({
             </RunButton>
           ) : null}
           <EmptyInputNotices entries={entries} />
+          {related}
           <IdentifyRomHeaderJob files={entries} />
           <IdentifyLplJob files={entries} />
           <div className="support-prompt-slot" />
@@ -455,12 +459,14 @@ const ExpectedRomStep = ({
   containerId,
   expectation,
   lookup,
+  related,
   searchKey,
 }: {
   cheatIdentity: CheatRomIdentity | undefined;
   containerId: string;
   expectation: RomExpectation;
   lookup: ReturnType<typeof useRomLookup>;
+  related: ReactNode;
   searchKey: number | undefined;
 }) => {
   const localizer = useUiLocalizer();
@@ -482,6 +488,7 @@ const ExpectedRomStep = ({
           {lookup.result ? <RemoteGameFiles lookup={lookup.result} /> : null}
           {cheatIdentity ? <IdentifyCheatInspection identity={cheatIdentity} /> : null}
           <RomSearch key={searchKey} idPrefix={containerId} localizer={localizer} lookup={lookup} variant="compact" />
+          {related}
         </>
       }
       items={[]}
@@ -708,6 +715,25 @@ const IdentifyForm = ({
     },
   });
 
+  const related =
+    !busy &&
+    isIdentifyAnswered(expectation, result, unavailable) &&
+    (!hasFiles || entries.some((entry) => isUsableDropFile("patcher", entry.file.name))) &&
+    onSelectTab ? (
+      <RelatedStrip
+        entryKey="identify"
+        onSelectTab={(view) => {
+          if (view === "patcher" && hasFiles && onUseFilesInApply) {
+            onUseFilesInApply(
+              entries.filter((entry) => isUsableDropFile("patcher", entry.file.name)).map((entry) => entry.file),
+            );
+            return;
+          }
+          onSelectTab(view);
+        }}
+      />
+    ) : null;
+
   return (
     <section className="panel identify-panel" id={containerId}>
       <UnifiedDropZone
@@ -750,6 +776,7 @@ const IdentifyForm = ({
           onRetry={retry}
           onRunEntry={(entry) => void runEntry(entry.id, entry.file)}
           only={only}
+          related={related}
           unavailable={unavailable}
           verdict={expectationVerdict}
         />
@@ -759,29 +786,13 @@ const IdentifyForm = ({
           containerId={containerId}
           expectation={expectation}
           lookup={romLookup}
+          related={related}
           searchKey={lookupRequest?.id}
         />
       ) : (
         <GhostSteps steps={[{ num: "2", title: localizer.message("ui.step.rom") }]} />
       )}
       <StartOverButton disabled={busy} show={canStartOverIdentify(busy, expectation, entries)} />
-      {!busy &&
-      isIdentifyAnswered(expectation, result, unavailable) &&
-      (!hasFiles || entries.some((entry) => isUsableDropFile("patcher", entry.file.name))) &&
-      onSelectTab ? (
-        <RelatedStrip
-          entryKey="identify"
-          onSelectTab={(view) => {
-            if (view === "patcher" && hasFiles && onUseFilesInApply) {
-              onUseFilesInApply(
-                entries.filter((entry) => isUsableDropFile("patcher", entry.file.name)).map((entry) => entry.file),
-              );
-              return;
-            }
-            onSelectTab(view);
-          }}
-        />
-      ) : null}
     </section>
   );
 };

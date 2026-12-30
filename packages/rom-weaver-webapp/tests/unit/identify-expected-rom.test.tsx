@@ -57,6 +57,19 @@ const stageRom = async (container: HTMLElement) => {
   await waitFor(() => expect(container.querySelector(".card")).not.toBeNull());
 };
 
+/** The shortcut follows the result card and leads everything else, in document and tab order. */
+const expectShortcutBefore = (container: HTMLElement, ...selectors: string[]) => {
+  const shortcut = container.querySelector(".related-strip");
+  const card = container.querySelector(".card");
+  if (!(shortcut && card)) throw new Error("the result card or its shortcut is missing");
+  expect(card.compareDocumentPosition(shortcut) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  for (const selector of selectors) {
+    const later = container.querySelector(selector);
+    if (!later) throw new Error(`${selector} is missing`);
+    expect(shortcut.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  }
+};
+
 it("offers the optional ROM drop zone beside a checksum match", async () => {
   const { container } = render(<IdentifyForm />);
 
@@ -92,6 +105,7 @@ it("accepts the exact Find record and exposes it for Apply", async () => {
   expect(container.textContent).toContain("Metroid Fusion (USA)");
   expect(container.querySelector(".related-row-tool")?.textContent).toContain("Use this ROM in Apply");
   expect(container.querySelector(".related-row-tool")?.textContent).toContain("Keeps this selection");
+  expectShortcutBefore(container, ".support-prompt-slot");
   expect(onLookupResultChange).toHaveBeenLastCalledWith(
     expect.objectContaining({
       checks: { checksums: { crc32: "abcd1234" } },
@@ -165,6 +179,7 @@ it.each(["matched", "unknown"])("carries uploaded %s ROM bytes to Apply", async 
   const { container } = render(<IdentifyForm onSelectTab={onSelectTab} onUseFilesInApply={onUseFilesInApply} />);
   await stageRom(container);
   await waitFor(() => expect(container.querySelector(".related-row-tool")).not.toBeNull());
+  expectShortcutBefore(container, "#rom-weaver-lpl-job", ".support-prompt-slot");
   fireEvent.click(container.querySelector(".related-row-tool") as HTMLButtonElement);
   expect(onUseFilesInApply).toHaveBeenCalledWith([expect.objectContaining({ name: "game.gba", size: 4 })]);
   expect(onSelectTab).not.toHaveBeenCalled();
