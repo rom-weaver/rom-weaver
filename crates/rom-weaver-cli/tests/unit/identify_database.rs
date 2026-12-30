@@ -1058,6 +1058,54 @@ fn importing_only_one_platform_skips_the_others_and_reports_a_miss() {
 }
 
 #[test]
+fn a_redump_import_replaces_the_installed_group_pack_of_the_same_platform() {
+    for (installed, slug, header) in [
+        ("Sharp - X68000", "sharp-x68000", "Sharp X68000"),
+        ("Sega - Naomi", "sega-naomi", "Sega Naomi"),
+        ("Sega - Naomi 2", "sega-naomi-2", "Sega Naomi 2"),
+        (
+            "Microsoft - Xbox 360",
+            "microsoft-xbox-360",
+            "Microsoft Xbox 360",
+        ),
+        ("Philips - CD-i", "philips-cd-i", "Philips CD-i"),
+    ] {
+        let temp = assert_fs::TempDir::new().expect("temporary directory");
+        let database = temp.path().join("db");
+        fs::create_dir_all(&database).expect("database dir");
+        fs::write(
+            database.join("catalog.json"),
+            catalog_bytes(&[
+                (installed, slug, None),
+                ("Commodore - Amiga", "commodore-amiga", None),
+            ]),
+        )
+        .expect("catalog fixture");
+        let dump = dat_zip(
+            temp.path(),
+            "redump.zip",
+            header,
+            &[("Game A", vec![("a.bin", 16, "aabbccdd")])],
+        );
+
+        let (imported, _, _) =
+            import_redump_dat(&dump, &database, Some(header)).expect("import over the group");
+
+        let catalog =
+            IdentifyCatalog::parse(&fs::read(database.join("catalog.json")).expect("catalog"))
+                .expect("parsed catalog");
+        assert_eq!(catalog.entries().len(), 2, "{header}");
+        let entry = catalog.resolve_platform(header).expect("imported platform");
+        assert_eq!(entry.pack_slug, slug);
+        assert_eq!(
+            entry.pack_sha256.as_deref(),
+            Some(imported[0].sha256.as_str())
+        );
+        assert!(catalog.resolve_platform("Commodore - Amiga").is_some());
+    }
+}
+
+#[test]
 fn merged_catalog_writing_keeps_untouched_platforms() {
     let temp = assert_fs::TempDir::new().expect("temporary directory");
     let database = temp.path().join("db");

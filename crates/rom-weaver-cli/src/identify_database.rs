@@ -798,10 +798,12 @@ fn write_merged_catalog(
     } else {
         Vec::new()
     };
+    // The slug names the pack file this import replaced. An installed group can spell the
+    // same platform differently ("Sharp - X68000" against "Sharp X68000").
     entries.retain(|entry| {
-        !imported
-            .iter()
-            .any(|system| system.platform == entry.canonical_platform)
+        !imported.iter().any(|system| {
+            system.platform == entry.canonical_platform || system.slug == entry.pack_slug
+        })
     });
     for system in imported {
         let mut aliases: Vec<String> = vec![normalize_platform_name(&system.platform)];
