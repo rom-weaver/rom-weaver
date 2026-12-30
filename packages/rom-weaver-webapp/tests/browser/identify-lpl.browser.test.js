@@ -80,7 +80,7 @@ const mountWithFiles = async (fileNames) => {
 
 const openPlaylistJob = async () => {
   const toggle = [...host.querySelectorAll("button")].find((button) =>
-    button.textContent.includes("Make a RetroArch playlist"),
+    button.textContent.includes("RetroArch playlist"),
   );
   toggle.click();
   await waitFor(() => host.querySelector("#rom-weaver-lpl-db-name"));

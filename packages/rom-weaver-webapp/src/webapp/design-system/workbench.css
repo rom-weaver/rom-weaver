@@ -1347,17 +1347,6 @@
   border: 1px solid color-mix(in oklab, var(--verified) 35%, var(--seam));
   border-radius: var(--r-s);
 }
-/* Testing is the second way to finish, so it sits beside the download at the same height. */
-.rw-app .save-editor-run-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--sp-s);
-  margin-block-start: var(--sp-m);
-}
-/* `.btn` sits in a later layer and owns height and padding; min-height is the one size it leaves free. */
-.rw-app .save-editor-test {
-  min-height: 46px;
-}
 .rw-app .save-status {
   display: inline-flex;
   flex: 1 1 16rem;
@@ -1414,9 +1403,6 @@
   border-radius: var(--r-s);
 }
 @media (max-width: 720px) {
-  .rw-app .save-editor-run-row {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .rw-app .save-editor-field {
     grid-template-columns: minmax(0, 1fr) auto;
   }

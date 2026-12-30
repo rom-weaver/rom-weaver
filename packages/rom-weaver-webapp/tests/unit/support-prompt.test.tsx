@@ -29,7 +29,7 @@ const mountOutputCards = () => {
   hiddenTool.innerHTML = `<div class="card outcard"><div class="support-prompt-slot"></div></div>`;
   const card = document.body.appendChild(document.createElement("div"));
   card.className = "card outcard";
-  card.innerHTML = `<button class="download-btn" type="button">Patched .nes</button><div class="support-prompt-slot"></div>`;
+  card.innerHTML = `<div class="result-actions"><button class="download-btn" type="button">Patched .nes</button></div><div class="support-prompt-slot"></div>`;
   vi.spyOn(card, "getClientRects").mockReturnValue([new DOMRect(0, 0, 360, 120)] as unknown as DOMRectList);
   return {
     remove: () => {
@@ -73,7 +73,7 @@ describe("SupportPrompt", () => {
     publish("done");
     expect(prompt().hidden).toBe(false);
     const star = screen.getByRole("link", { name: "Star on GitHub" });
-    const coffee = screen.getByRole("link", { name: "Buy me a coffee" });
+    const coffee = screen.getByRole("link", { name: /^Buy me a coffee/ });
     expect(screen.getAllByRole("link")).toEqual([star, coffee]);
     expect(star.classList.contains("primary")).toBe(true);
     expect(coffee.classList.contains("primary")).toBe(false);
@@ -135,7 +135,7 @@ describe("SupportPrompt", () => {
 
   it.each([
     ["a window refocus keeps it", "Dismiss", true],
-    ["entering from the page body drops it", "Buy me a coffee", false],
+    ["entering from the page body drops it", /^Buy me a coffee/, false],
   ])("tracks where focus came from: %s", (_, reentry, returns) => {
     const origin = document.body.appendChild(document.createElement("button"));
     renderPrompt();
@@ -167,7 +167,7 @@ describe("SupportPrompt", () => {
 
   it.each([
     ["Don’t ask", () => screen.getByRole("button", { name: "Don’t ask" })],
-    ["following the coffee link", () => screen.getByRole("link", { name: "Buy me a coffee" })],
+    ["following the coffee link", () => screen.getByRole("link", { name: /^Buy me a coffee/ })],
     ["following the star link", () => screen.getByRole("link", { name: "Star on GitHub" })],
   ])("never returns after %s, including after a reload", async (_, control) => {
     renderPrompt();

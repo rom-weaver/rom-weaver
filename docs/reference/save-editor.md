@@ -437,7 +437,9 @@ The editor finds Sonic CD and Shining Force CD saves in the backup RAM directory
 | Marvel vs. Capcom 2: New Age of Heroes | 1 | Yes |
 | Sonic Adventure | 1 | Yes |
 
-A memory card image that holds both games opens Marvel vs. Capcom 2.
+A card with both games reports both, and the web editor asks which one to open. On the command line, `--game` picks one; without it, Marvel vs. Capcom 2 opens. If the Marvel file is unreadable or appears twice, only Sonic Adventure is reported.
+
+Sonic Adventure supports both `SONICADV_INT` and the Japanese `SONICADV_SYS` save. On a card with both, the international save opens.
 
 ### PC Engine CD
 
@@ -608,7 +610,7 @@ Zelda dungeon fields cover all 14 dungeon entries. Progression includes the game
 
 ## Recognition
 
-Recognition returns `recognized`, `ambiguous`, or `unsupported`. An ambiguous result needs an explicit game choice.
+Recognition returns `recognized`, `ambiguous`, or `unsupported`. An ambiguous result needs an explicit game choice. For a Dreamcast memory card with several games, the command line opens the first one unless you pass `--game`.
 
 Red and Blue remain ambiguous without a selected game. The same rule applies to Gold/Silver, Ruby/Sapphire, and FireRed/LeafGreen.
 

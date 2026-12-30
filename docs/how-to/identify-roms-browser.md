@@ -71,7 +71,7 @@ Open **ROM header** below the results to read a ROM's own header. To change one,
 ## Make a RetroArch playlist
 
 1. Add the ROMs for one system and wait for Identify to finish.
-2. Open **Make a RetroArch playlist** below the results.
+2. Open **RetroArch playlist** below the results.
 3. Enter the **Database name**: RetroArch's name for the system, such as `Nintendo - Super Nintendo Entertainment System`. The playlist file takes this name.
 4. Enter the **Folder on the device**: the folder these files are in on the device that runs RetroArch, such as `/storage/roms/snes`.
 5. Select **Download `<database name>.lpl`**, then copy the `.lpl` file into RetroArch's playlists folder.

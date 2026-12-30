@@ -44,8 +44,10 @@ describe("a finished run", () => {
       ["next", false],
     ]);
     const again = screen.getByRole("button", { name: "Download hack.bps again" });
-    expect(again.textContent).toBe("Download againPatch .bps64 B");
-    fireEvent.click(screen.getByRole("button", { name: "Try the patch" }));
+    expect(again.querySelector(".dl-fmt")?.textContent).toBe("Download again");
+    expect(again.querySelector(".dl-name")?.textContent).toBe("Patch .bps");
+    expect(again.querySelector(".dl-size, .dl-total")?.textContent).toBe("64 B");
+    fireEvent.click(screen.getByRole("button", { name: /^Try the patch/ }));
     expect(onNext).toHaveBeenCalledOnce();
   });
 

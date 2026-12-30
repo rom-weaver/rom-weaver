@@ -179,9 +179,9 @@ const SaveOutputStep = ({
             </div>
           ) : null}
           {children}
-          <StartOverButton disabled={busy} show={!!output} />
         </>
       }
+      startOver={<StartOverButton disabled={busy} show={!!output} />}
       title={localizer.message("ui.cheats.write")}
       woven={!!output}
     />

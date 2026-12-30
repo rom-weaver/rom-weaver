@@ -9,6 +9,8 @@ import { sanitizeTypedOutputName } from "../../lib/path-utils.ts";
 import type { Localizer } from "../../presentation/localization/index.ts";
 import { savesWithoutTap } from "../../platform/browser/browser-download.ts";
 import { formatByteSize } from "../../presentation/workflow-presentation.ts";
+import { UseInApplyButton } from "../../public/react/send-files-button.tsx";
+import type { PublicOutput } from "../../types/workflow-runtime-types.ts";
 import { buildOutputCompressionPanel } from "../../public/react/components/ds/compress-panel.tsx";
 import {
   buildDiscOptions,
@@ -181,6 +183,20 @@ const describeConvertOutput = (
 
 type CompressRun = ReturnType<typeof useCompressRun>;
 
+/** A disc is unpacked as soon as it is added, so its tracks count only once they are the result. */
+const getFinishedOutputs = ({
+  compressRun,
+  extractOutputs,
+  hasOutput,
+}: {
+  compressRun: CompressRun;
+  extractOutputs: PublicOutput[];
+  hasOutput: boolean;
+}): PublicOutput[] => {
+  if (compressRun.output) return [compressRun.output];
+  return hasOutput ? extractOutputs : [];
+};
+
 const describeConvertRun = (request: {
   compressRun: CompressRun;
   container: ReturnType<typeof useConvertDisc>["container"];
@@ -266,6 +282,7 @@ const ConvertOutputStep = ({
   onFileNameChange,
   onFormatChange,
   onRun,
+  outputs,
   panel,
   progress,
   runBlocked,
@@ -288,6 +305,7 @@ const ConvertOutputStep = ({
   onFileNameChange: (value: string) => void;
   onFormatChange: (value: string) => void;
   onRun: () => void;
+  outputs: readonly PublicOutput[];
   panel: ReturnType<typeof buildCompressPanel> | null;
   progress: Parameters<typeof toRunProgress>[0];
   /** The chosen format cannot run yet, while the other settings stay editable. */
@@ -336,7 +354,8 @@ const ConvertOutputStep = ({
       onFileNameChange={onFileNameChange}
       onFormatChange={onFormatChange}
       outputExtensions={format === RAW_OUTPUT ? null : getContainerOutputExtensions(files, format)}
-      secondary={<StartOverButton disabled={disabled || staging} show={hasOutput} />}
+      next={<UseInApplyButton disabled={disabled || staging} files={outputs} />}
+      startOver={<StartOverButton disabled={disabled || staging} show={hasOutput} />}
       title={localizer.message("ui.apply.outputOptions.output")}
       woven={hasOutput}
     />
@@ -741,6 +760,7 @@ const ConvertForm = ({
               setSelectedFormat(value);
             }}
             onRun={() => void run()}
+            outputs={getFinishedOutputs({ compressRun, extractOutputs, hasOutput })}
             runBlocked={needsCue}
             panel={panel}
             progress={progress}

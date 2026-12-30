@@ -1,3 +1,4 @@
+import { UseInApplyButton } from "../../public/react/send-files-button.tsx";
 import { canTestOriginal, testOriginal } from "../../public/react/test-original.ts";
 import { Download, FileArchive } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -217,7 +218,8 @@ const CompressOutputStep = ({
       num="2"
       onFileNameChange={onFileNameChange}
       onFormatChange={onFormatChange}
-      secondary={<StartOverButton disabled={disabled} show={!!output} />}
+      next={<UseInApplyButton disabled={disabled} files={[output]} />}
+      startOver={<StartOverButton disabled={disabled} show={!!output} />}
       title={localizer.message("ui.apply.outputOptions.output")}
       woven={!!output}
     />

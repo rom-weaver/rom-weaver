@@ -1,6 +1,7 @@
+import { useLatestRef } from "./use-latest-ref.ts";
 import { WorkflowErrorMessage } from "./workflow-error-message.tsx";
 import { Spool, TriangleAlert } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import {
   postApplyDownloadBehaviorOption,
   postApplyTestBehaviorOption,
@@ -14,11 +15,15 @@ import type { RomCheckActuals } from "./apply-patch-input-checks.ts";
 import { getRomDisplayName } from "./apply-wrong-rom.ts";
 import { DropdownSelect } from "./components/ds/dropdown-select.tsx";
 import { FieldInfoToggle } from "./components/ds/compress-panel.tsx";
-import { Drawer, DrawerReadout } from "./components/ds/drawer.tsx";
+import { Drawer } from "./components/ds/drawer.tsx";
 import { Notice } from "./components/ds/feedback.tsx";
 import { FinishedNote } from "./components/ds/finished-note.tsx";
 import { OutputField } from "./components/ds/output-card.tsx";
 import { WorkflowOutputStep } from "./components/ds/workflow-output-step.tsx";
+import { FitLabel, type FitText } from "./components/ds/fit-label.tsx";
+import { useOpenJob } from "./components/ds/result-actions.tsx";
+import { SendFilesButton } from "./send-files-button.tsx";
+import type { PublicOutput } from "../../types/workflow-runtime-types.ts";
 import { PatcherPrimaryAction } from "./components/patcher-output-controls.tsx";
 import { ProgressActionButton } from "./components/progress-action-button.tsx";
 import type { NoticeController, PatcherOutputController, PatcherUiController } from "./patcher-form.ts";
@@ -61,6 +66,8 @@ export type WeaveExportState = {
   cancelExport: () => void;
   downloadable: boolean;
   error: string;
+  /** The finished weave, once there is one to download. */
+  output?: PublicOutput | null;
   format: string;
   progress: ProgressViewModel | null;
   ready: boolean;
@@ -236,7 +243,10 @@ const WeaveExportAction = ({
       type="button"
     >
       <Spool aria-hidden="true" />
-      {weaveActionLabel}
+      <FitLabel
+        full={weaveActionLabel}
+        short={weaveExport.downloadable ? localizer.message("ui.common.download") : undefined}
+      />
     </button>
   );
 };
@@ -532,8 +542,10 @@ export const WeaveOutputStep = ({
   headerField,
   onFileNameChange,
   onFormatChange,
-  secondary,
   combinedCheats,
+  jobs,
+  originals,
+  startOver,
 }: {
   weaveActionLabel: string;
   weaveExport: WeaveExportState;
@@ -543,8 +555,11 @@ export const WeaveOutputStep = ({
   headerField?: ReactNode;
   onFileNameChange: (value: string) => void;
   onFormatChange: (value: string) => void;
-  secondary?: ReactNode;
   combinedCheats?: boolean;
+  jobs: ReactNode;
+  /** The ROM files the weave was made for, handed on with a weave that does not hold them. */
+  originals: readonly File[];
+  startOver: ReactNode;
 }) => {
   const localizer = useUiLocalizer();
   return (
@@ -582,7 +597,19 @@ export const WeaveOutputStep = ({
       num="4"
       onFileNameChange={onFileNameChange}
       onFormatChange={onFormatChange}
-      secondary={secondary}
+      jobs={jobs}
+      next={
+        weaveExport.output && !weaveExport.busy ? (
+          <SendFilesButton
+            disabled={disabled}
+            files={[...(weaveExport.weaveRom ? [] : originals), weaveExport.output]}
+            label={{ full: localizer.message("ui.result.tryWeave") }}
+            needsFreeApply
+            view="patcher"
+          />
+        ) : null
+      }
+      startOver={startOver}
       title={localizer.message("ui.step.weave")}
     />
   );
@@ -594,16 +621,20 @@ export const SecondaryOutputJob = ({
   id,
   label,
   onOpen,
+  title,
 }: {
   children: ReactNode;
   hash?: string;
   id: string;
-  label: string;
+  /** The button's text. */
+  label: FitText;
   /** Called when the drawer opens, so a job can start its work then. */
   onOpen?: () => void;
+  /** The job's full name, over its fields. */
+  title: string;
 }) => {
-  const localizer = useUiLocalizer();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useOpenJob(id);
+  const setOpenRef = useLatestRef(setOpen);
   useEffect(() => {
     if (open) onOpen?.();
   }, [onOpen, open]);
@@ -613,7 +644,7 @@ export const SecondaryOutputJob = ({
     let frameId: number | undefined;
     const revealJob = () => {
       if (window.location.hash.toLowerCase() !== hash) return;
-      setOpen(true);
+      setOpenRef.current(true);
       frameId = window.requestAnimationFrame(() => {
         frameId = undefined;
         headingRef.current?.scrollIntoView({ block: "start" });
@@ -626,18 +657,18 @@ export const SecondaryOutputJob = ({
       window.removeEventListener("hashchange", revealJob);
       if (frameId !== undefined) window.cancelAnimationFrame(frameId);
     };
-  }, [hash]);
+  }, [hash, setOpenRef]);
   return (
     <div id={id}>
       <Drawer
         bodyClassName="weave-job-content"
         className="weave-job"
         headingRef={headingRef}
-        label={label}
+        label={<FitLabel {...label} />}
         onToggle={setOpen}
         open={open}
-        readouts={<DrawerReadout muted>{localizer.message("ui.weaveExport.optional")}</DrawerReadout>}
       >
+        <h3 className="result-job-title">{title}</h3>
         {children}
       </Drawer>
     </div>
@@ -660,7 +691,12 @@ export const WeaveSecondaryJob = ({
 }) => {
   const localizer = useUiLocalizer();
   return (
-    <SecondaryOutputJob hash="#weave" id="rom-weaver-weave-job" label={localizer.message("ui.secondary.downloadWeave")}>
+    <SecondaryOutputJob
+      hash="#weave"
+      id="rom-weaver-weave-job"
+      label={{ full: localizer.message("ui.result.weaveFile") }}
+      title={localizer.message("ui.secondary.downloadWeave")}
+    >
       {combinedCheats ? <p className="patch-off-note">{localizer.message("ui.weaveExport.cheatSteps")}</p> : null}
       <WeaveOutputFields weaveExport={weaveExport} weaveTools={weaveTools} />
       {weaveExport.error || weaveExport.blockedReason ? (
@@ -675,7 +711,11 @@ export const WeaveSecondaryJob = ({
 export const ApplySecondaryJob = ({ children, label }: { children: ReactNode; label?: string }) => {
   const localizer = useUiLocalizer();
   return (
-    <SecondaryOutputJob id="rom-weaver-apply-job" label={label || localizer.message("ui.secondary.downloadThisRom")}>
+    <SecondaryOutputJob
+      id="rom-weaver-apply-job"
+      label={{ full: localizer.message("ui.result.patchedRom") }}
+      title={label || localizer.message("ui.secondary.downloadThisRom")}
+    >
       {children}
     </SecondaryOutputJob>
   );
