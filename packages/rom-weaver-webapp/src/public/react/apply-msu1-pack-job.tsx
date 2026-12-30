@@ -1,6 +1,8 @@
 import { Download, FolderOpen, Music } from "lucide-react";
 import { type ChangeEvent, useEffect, useRef, useState } from "react";
+import { getErrorMessage } from "../../lib/errors.ts";
 import { removeKnownOutputExtension } from "../../lib/output/output-name-validation.ts";
+import { getPathBaseName } from "../../lib/path-utils.ts";
 import type { BrowserMsu1Plan } from "../../platform/browser/browser-msu1-api.ts";
 import { useKeptZip } from "../../webapp/use-kept-zip.ts";
 import { SecondaryOutputJob } from "./apply-output-fields.tsx";
@@ -32,8 +34,6 @@ type PlanState =
 export const getMsu1PackName = (outputFileName: string | null | undefined) =>
   removeKnownOutputExtension(removeKnownOutputExtension((outputFileName || "").trim()));
 
-const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
-
 /** Plans the picked pack again whenever the files or the ROM name change; a stale answer is dropped. */
 const useMsu1Plan = (files: File[], romName: string): PlanState => {
   const [state, setState] = useState<PlanState>({ status: "empty" });
@@ -55,7 +55,7 @@ const useMsu1Plan = (files: File[], romName: string): PlanState => {
           setState({ status: "ready", result });
         }
       } catch (error) {
-        if (!abort.signal.aborted) setState({ status: "failed", message: errorMessage(error) });
+        if (!abort.signal.aborted) setState({ status: "failed", message: getErrorMessage(error) });
       }
     })();
     return () => {
@@ -75,6 +75,11 @@ const PackProblems = ({ result }: { result: BrowserMsu1Plan }) => {
       ? localizer.message("ui.msu1.missingTracks", { tracks: plan.missing_tracks.join(", ") })
       : null,
     plan.bad_tracks.length ? localizer.message("ui.msu1.badTracks", { tracks: plan.bad_tracks.join(", ") }) : null,
+    plan.skipped.length
+      ? localizer.messageCount("ui.drop.unusedInputs", 0, {
+          names: plan.skipped.map((path) => getPathBaseName(path)).join(", "),
+        })
+      : null,
   ].filter((problem): problem is string => problem !== null);
   if (!problems.length) return null;
   return (
@@ -99,6 +104,14 @@ const PackPickers = ({ disabled, onFiles }: { disabled: boolean; onFiles: (files
   const onChange = (event: ChangeEvent<HTMLInputElement>) => {
     const list = event.currentTarget.files;
     if (list?.length) onFiles([...list]);
+    event.currentTarget.value = "";
+  };
+  // A folder pick lists subfolders too. Like the CLI, take the folder's own files. A folder that
+  // holds only subfolders keeps their files, so the pick is never dropped without a message.
+  const onFolderChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const list = [...(event.currentTarget.files ?? [])];
+    const topLevel = list.filter((file) => file.webkitRelativePath.split("/").length <= 2);
+    if (list.length) onFiles(topLevel.length ? topLevel : list);
     event.currentTarget.value = "";
   };
   return (
@@ -143,7 +156,7 @@ const PackPickers = ({ disabled, onFiles }: { disabled: boolean; onFiles: (files
         className="sr-only"
         hidden
         multiple
-        onChange={onChange}
+        onChange={onFolderChange}
         ref={(input) => {
           folderInputRef.current = input;
           input?.setAttribute("webkitdirectory", "");
@@ -214,13 +227,13 @@ const Msu1PackJob = ({ romName, disabled, files, onFiles }: Msu1PackJobProps) =>
         return writeBrowserMsu1PackZip({ plan, signal });
       },
     })
-      .catch((error: unknown) => setZipError(errorMessage(error)))
+      .catch((error: unknown) => setZipError(getErrorMessage(error)))
       .finally(() => setWriting(false));
   };
 
   // The download tap MUST be its own tap (#1893): the write's tap is too old for an iOS share sheet.
   const downloadZip = () => {
-    if (writtenZip) void saveKeptZip(writtenZip).catch((error: unknown) => setZipError(errorMessage(error)));
+    if (writtenZip) void saveKeptZip(writtenZip).catch((error: unknown) => setZipError(getErrorMessage(error)));
   };
 
   const busy = disabled || writing || planState.status === "reading";

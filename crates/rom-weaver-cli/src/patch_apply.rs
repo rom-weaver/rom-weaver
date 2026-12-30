@@ -744,6 +744,7 @@ impl CliApp {
         Self::append_report_warnings(&mut report, weave_warnings);
         // A failed sidecar MUST preserve the completed ROM and report its warning
         // before the terminal result is emitted.
+        Self::keep_finished_outputs(&report, final_output.as_deref());
         report =
             self.copy_msu1_pack_beside_output(report, msu1_pack, products.output.as_deref(), force);
         if report.status == OperationStatus::Succeeded {
@@ -762,6 +763,18 @@ impl CliApp {
             }
         }
         self.finish("patch-apply", report)
+    }
+
+    /// Takes the outputs of a successful apply off the Ctrl-C cleanup list, so a cancel in a
+    /// later step keeps them.
+    fn keep_finished_outputs(report: &OperationReport, final_output: Option<&Path>) {
+        if report.status != OperationStatus::Succeeded {
+            return;
+        }
+        let emitted = Self::emitted_file_detail_paths(report.details.as_ref());
+        for path in emitted.iter().map(PathBuf::as_path).chain(final_output) {
+            rom_weaver_core::complete_in_progress_output(path);
+        }
     }
 
     /// Writes the `--emit-weave` file of a finished apply and reports it. A failure keeps

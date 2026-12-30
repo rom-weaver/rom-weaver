@@ -641,7 +641,11 @@ bad_tracks: Array<number>,
 /**
  * Input files that are not part of the pack.
  */
-ignored: Array<string>, };
+ignored: Array<string>,
+/**
+ * The `ignored` files that look like pack files, which the user is told about.
+ */
+skipped: Array<string>, };
 
 export type LplCommand = { input: Array<string>, output: string, force?: boolean, db_name?: string, path_prefix?: string, allow_unidentified?: boolean, database?: Array<string>, system?: string, database_dir?: string, threads?: ThreadBudget, };
 

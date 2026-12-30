@@ -48,6 +48,7 @@ const planned = (files: Array<{ name: string; source: string }>, plan: Record<st
           missing_tracks: [],
           name: "Game",
           pack_name: "Game",
+          skipped: [],
           ...plan,
         },
       },
@@ -102,6 +103,7 @@ describe("MSU-1 packs in the browser", () => {
   it.each([
     { bad_tracks: ["1"] },
     { missing_tracks: undefined },
+    { skipped: undefined },
     { has_data_file: "yes" },
     { name: undefined },
     { files: [{ name: "Game-1.pcm" }] },

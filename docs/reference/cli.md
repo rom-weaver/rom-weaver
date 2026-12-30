@@ -916,7 +916,7 @@ To change the byte order of an N64 ROM, use [`convert`](#convert) with a `.z64`,
 | Flag | Meaning |
 | --- | --- |
 | `-i`, `--input PATH` | A disc file, or an MSU-1 folder, ZIP, `.msu1` archive, `.msu` file, or `.pcm` track. Repeat for each. |
-| `--rom ROM` | Name the files after this ROM, without its extension. For a ROM in a `.zip`, `.zipx`, or `.7z` file, both extensions are dropped, so `Game (Hack).sfc.zip` gives `Game (Hack)`. |
+| `--rom ROM` | Name the files after this ROM, without its ROM or disc image extension. Any other dot stays, so `Hack v1.2` keeps its name. For a ROM in a `.zip`, `.zipx`, or `.7z` file, both extensions are dropped, so `Game (Hack).sfc.zip` gives `Game (Hack)`. |
 | `--name NAME` | The new name. Overrides the `--rom` name. On Windows it cannot contain `:`. |
 | `-o`, `--output DIR` | The folder the files go in. Without it, each file stays in its own folder. |
 | `--mode MODE` | `move` (default), `copy`, or `hardlink`. |
