@@ -58,7 +58,7 @@ import {
 import { ConvertPatchNotice } from "./convert-patch-notice.tsx";
 import {
   addReplacedFiles,
-  describeReplacedCue,
+  describeReplacedCues,
   readDiscRunFiles,
   selectConvertDisc,
   useConvertDisc,
@@ -792,7 +792,7 @@ const ConvertForm = ({
           onDismissSkipped={() => setSkippedDismissed(true)}
           onRetry={() => void run()}
           selection={skippedDismissed ? null : extractSelection}
-          warnings={[...describeReplacedCue(localizer, replaced), ...extractSession.warnings, ...discRun.warnings]}
+          warnings={[...describeReplacedCues(localizer, replaced), ...extractSession.warnings, ...discRun.warnings]}
         />
       </div>
     </>

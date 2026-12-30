@@ -84,8 +84,9 @@ const layOutExtractedSet = async (
 };
 
 type SelectDisc = (
+  localizer: Localizer,
   outputs: PublicOutput[],
-) => Promise<{ cue: string; gdi: string; outputs: PublicOutput[] } | undefined>;
+) => Promise<{ outputs: PublicOutput[]; warnings: string[] } | undefined>;
 
 type WrittenSet = { set: ExtractedSet; warnings: string[] };
 
@@ -111,13 +112,12 @@ const writeExtractedSet = async (
   const warnings = [...(result.warnings ?? [])];
   let next: ExtractedSet;
   try {
-    const selected = sheetDiscs ? undefined : await selectDisc?.(result.outputs);
+    const selected = sheetDiscs ? undefined : await selectDisc?.(localizer, result.outputs);
     if (selected) {
-      const { cue, gdi, outputs } = selected;
-      warnings.push(localizer.message("ui.convert.usedGdi", { cue, gdi }));
-      const kept = new Set(outputs);
+      warnings.push(...selected.warnings);
+      const kept = new Set(selected.outputs);
       const skipped = result.outputs.filter((output) => !kept.has(output));
-      result.outputs = outputs;
+      result.outputs = selected.outputs;
       await disposeAll(skipped);
     }
     next = await layOutExtractedSet(result.outputs, splitBin, { onProgress, signal });

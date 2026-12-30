@@ -505,3 +505,21 @@ test("Convert keeps a loose CUE when the GDI beside it misses a track", async ()
     root.unmount();
   }
 });
+
+test("Convert still skips the replaced CUE after another disc is added", async () => {
+  const root = mount(createElement(ConvertForm));
+  const other = new File(['FILE "Day.bin" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n'], "Day.cue");
+  try {
+    await stage("#convert-input-picker", [cue(), track(1, 3), track(2, 2), ...gdiSet()]);
+    await expect.poll(() => document.querySelector(".disc-card button")?.disabled).toBe(false);
+    selectFileInputs(document.querySelector("#convert-input-picker"), [
+      other,
+      new File([new Uint8Array(3 * SECTOR)], "Day.bin"),
+    ]);
+    await expect.poll(() => document.body.textContent).toContain("Day.cue");
+    await expect.poll(() => document.querySelectorAll(".disc-card").length).toBe(2);
+    expect(document.body.textContent).toContain("Used Night.gdi instead of Night.cue");
+  } finally {
+    root.unmount();
+  }
+});

@@ -160,7 +160,7 @@ describe("disc rewrite", () => {
 
   it("keeps shared tracks when Convert selects a differently named GDI", async () => {
     const outputs = [...splitSet(), file("other.gdi", gdi)].map(publicOutput);
-    const selected = await selectConvertDisc(outputs);
+    const selected = await selectConvertDisc(createLocalizer("en"), outputs);
     expect(selected?.outputs).toEqual(outputs.slice(1));
   });
 
@@ -171,20 +171,45 @@ describe("disc rewrite", () => {
     });
     const disc = [...splitSet(), file("g.gdi", gdi)].map(inFolder("Game"));
     const twins = [file("._g.cue", 4), file("._g.gdi", 4)].map(inFolder("__MACOSX"));
-    const selected = await selectConvertDisc([...disc, ...twins]);
+    const selected = await selectConvertDisc(createLocalizer("en"), [...disc, ...twins]);
     expect(selected?.outputs).toEqual([...disc.slice(1), ...twins]);
   });
 
   it("keeps the CUE when the GDI beside it misses a track", async () => {
     const outputs = [...splitSet(), file("g.gdi", "1\n1 0 4 2352 absent.bin 0\n")].map(publicOutput);
-    expect(await selectConvertDisc(outputs)).toBeUndefined();
+    expect(await selectConvertDisc(createLocalizer("en"), outputs)).toBeUndefined();
+  });
+
+  it("replaces each CUE that a GDI of the same disc covers and keeps the other discs", async () => {
+    const oneTrack = (track: string) => `1\n1 0 4 2352 ${track} 0\n`;
+    const outputs = [
+      ...splitSet(),
+      file("g.gdi", gdi),
+      file("other.cue", oneFileCue.replace("g.bin", "o.bin")),
+      file("o.bin", 5),
+      file("other.gdi", oneTrack("gd.bin")),
+      file("gd.bin", 4),
+      file("alone.cue", oneFileCue.replace("g.bin", "alone.bin")),
+      file("alone.bin", 5),
+    ].map(publicOutput);
+    const selected = await selectConvertDisc(createLocalizer("en"), outputs);
+    expect(selected?.outputs.map((output) => output.fileName)).toEqual([
+      "g (Track 1).bin",
+      "g (Track 2).bin",
+      "g.gdi",
+      "other.gdi",
+      "gd.bin",
+      "alone.cue",
+      "alone.bin",
+    ]);
+    expect(selected?.warnings).toHaveLength(2);
   });
 
   it("keeps two distinct discs in Convert", async () => {
     const outputs = [...splitSet(), file("other.gdi", "1\n1 0 4 2352 other.bin 0\n"), file("other.bin", 3)].map(
       publicOutput,
     );
-    expect(await selectConvertDisc(outputs)).toBeUndefined();
+    expect(await selectConvertDisc(createLocalizer("en"), outputs)).toBeUndefined();
   });
 
   it("shows two sheets that share files as unchanged, each file once", async () => {
