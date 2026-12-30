@@ -1469,8 +1469,6 @@ const useLocalApplyPatchFormSession = ({
   );
   const applyPatchesAndClaimOutput = useCallback<typeof applyPatches>(
     (input) => {
-      // An output that arrived after its run was stopped MUST NOT stay testable under the new run.
-      if (hasRunApplyRef.current) clearApplyEntries();
       hasRunApplyRef.current = true;
       return applyPatches(input);
     },

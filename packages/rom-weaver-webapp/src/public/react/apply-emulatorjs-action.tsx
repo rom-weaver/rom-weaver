@@ -1,5 +1,5 @@
 import { Gamepad } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { BrowserApplyResult } from "../../platform/browser/browser-api.ts";
 import {
   addEntry,
@@ -26,6 +26,39 @@ const requireOutputBlob = (blob: Blob | undefined, localizer: ReturnType<typeof 
 const getPrepareErrorMessage = (reason: unknown, localizer: ReturnType<typeof useUiLocalizer>) =>
   reason instanceof Error ? reason.message : localizer.message("ui.apply.emulator.prepareFailed");
 
+/** The loading and error state of a Test click. A load for an output that is gone MUST NOT add its game or switch to Test. */
+const useOutputOpenRequest = (output: BrowserApplyResult["output"] | null | undefined) => {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const pendingRef = useRef<{ output: typeof output; isNewest: () => boolean } | null>(null);
+  useEffect(() => {
+    const pending = pendingRef.current;
+    if (!pending || pending.output === output) return;
+    pendingRef.current = null;
+    // Leave a newer request alone: it has already overtaken this one.
+    if (pending.isNewest()) startOpenRequest();
+    setLoading(false);
+  }, [output]);
+  const beginOpen = () => {
+    const pending = { output, isNewest: startOpenRequest() };
+    pendingRef.current = pending;
+    setLoading(true);
+    setError("");
+    return {
+      isNewest: pending.isNewest,
+      fail: (message: string) => {
+        if (pendingRef.current === pending) setError(message);
+      },
+      finish: () => {
+        if (pendingRef.current !== pending) return;
+        pendingRef.current = null;
+        setLoading(false);
+      },
+    };
+  };
+  return [loading, error, beginOpen] as const;
+};
+
 /** Reuse the completed output for Test without requiring another file selection. */
 export const EmulatorJsAction = ({
   core,
@@ -48,8 +81,7 @@ export const EmulatorJsAction = ({
   sourceSha1?: string;
 }) => {
   const localizer = useUiLocalizer();
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [loading, error, beginOpen] = useOutputOpenRequest(output);
   if (!(output && shown)) return null;
   if (!core) {
     const unavailableLabel = platform?.trim()
@@ -80,9 +112,7 @@ export const EmulatorJsAction = ({
     onSelectView?.("test");
   };
   const openInEmulator = async () => {
-    setLoading(true);
-    setError("");
-    const isNewest = startOpenRequest();
+    const request = beginOpen();
     try {
       const retained = findRetainedEntry(fileName);
       if (retained?.checksum) {
@@ -93,14 +123,14 @@ export const EmulatorJsAction = ({
         prepareEmulatorAudioContext();
         releaseLargeEntries();
         await prepareEntry(retained.id);
-        if (isNewest()) startRetainedEntry(findRetainedEntry(fileName));
+        if (request.isNewest()) startRetainedEntry(findRetainedEntry(fileName));
         return;
       }
       prepareEmulatorAudioContext();
       releaseLargeEntries();
       const blob = requireOutputBlob(await output.getBlob?.(), localizer);
       const loaded = await loadEmulatorRom(blob, output.fileName);
-      if (!isNewest()) {
+      if (!request.isNewest()) {
         releaseLoadedEmulatorRom(loaded);
         return;
       }
@@ -125,9 +155,9 @@ export const EmulatorJsAction = ({
       requestEmulatorStartFromUserAction(gameName);
       onSelectView?.("test");
     } catch (reason) {
-      setError(getPrepareErrorMessage(reason, localizer));
+      request.fail(getPrepareErrorMessage(reason, localizer));
     } finally {
-      setLoading(false);
+      request.finish();
     }
   };
   return (
