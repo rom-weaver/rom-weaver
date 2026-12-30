@@ -85,6 +85,27 @@ test("accepts localized workflow pages and flags their missing localized targets
   );
 });
 
+test("accepts localized guide links to localized tool routes and flags missing ones", () => {
+  withDist(
+    {
+      "docs/es/apply-rom-patches/index.html": page(["/es/apply-rom-patches", "/docs/faq"]),
+      "docs/faq/index.html": page([]),
+      "es/apply-rom-patches.html": page([]),
+    },
+    (dist) => assert.deepEqual(findCrawlerBrokenLinks(dist), []),
+  );
+  withDist(
+    {
+      "docs/pt-br/extract-z3ds/index.html": page(["/pt-br/extract-files"]),
+    },
+    (dist) =>
+      assert.deepEqual(
+        findCrawlerBrokenLinks(dist).map((link) => link.pathname),
+        ["/pt-br/extract-files"],
+      ),
+  );
+});
+
 test("allowed paths are served by functions, not files", () => {
   withDist({ "index.html": page(["/docs/x.md"]) }, (dist) => {
     assert.equal(findCrawlerBrokenLinks(dist).length, 1);

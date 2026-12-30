@@ -1,6 +1,6 @@
 # CIA in CCI umwandeln
 
-Wandle ein entschlüsseltes Nintendo-3DS-Paket `.cia` im Browser in ein `.cci`-Kartuschen-Image um. Nichts wird hochgeladen, und die Partitionen bleiben unverändert.
+Wandle ein entschlüsseltes Nintendo-3DS-Paket `.cia` im Browser in ein `.cci`-Image um. Nur CIA zu CCI, nicht CCI zu CIA. Ohne Upload.
 
 <!-- START doctoc -->
 ## Table of contents

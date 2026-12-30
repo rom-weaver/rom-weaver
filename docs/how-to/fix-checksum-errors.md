@@ -1,6 +1,6 @@
 # Fix a source ROM checksum mismatch
 
-A source ROM checksum mismatch means your ROM is not the file the patch expects: usually the wrong region or revision, a header, or an already patched copy.
+Fix `Source ROM checksum mismatch` (RomPatcher.js) or `target window checksum mismatch` (xdelta): check the expected CRC32 (FireRed v1.0/v1.1) or header mismatch.
 
 Find the cause, then fix the input. **Patch it anyway** skips the check; it does not repair the ROM.
 

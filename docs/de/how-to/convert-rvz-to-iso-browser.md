@@ -1,6 +1,6 @@
 # RVZ in ISO umwandeln
 
-Extrahiere ein GameCube- oder Wii-Disc-Image im RVZ-Format mit diesem RVZ-zu-ISO-Konverter lokal im Browser, ohne deine Disc hochzuladen.
+Wandle ein GameCube- oder Wii-Disc-Image im RVZ-Format lokal im Browser in ISO um, ohne Dolphin zu installieren. Lade deine Disc nicht hoch.
 
 <!-- START doctoc -->
 ## Table of contents

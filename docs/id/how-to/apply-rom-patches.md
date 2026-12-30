@@ -46,6 +46,7 @@ Untuk berkas dan format konsol tertentu, lihat cara patch gim [GameCube atau Wii
 | BPS dan UPS | Patch menyimpan CRC32 ROM yang benar, dan Apply membandingkannya untuk Anda |
 | xdelta dan VCDIFF | Tergantung cara patch dibuat; bandingkan juga checksum dari pembuatnya |
 | IPS dan IPS32 | Tidak ada; bandingkan checksum dari pembuatnya di [Checksum](https://rom-weaver.com/file-checksum) |
+| PPF | Ukuran atau blok sampel sesuai versi; lihat [panduan PPF](../../how-to/apply-ppf-patch-browser.md) (bahasa Inggris) untuk pematch PPF online |
 
 Dengan IPS, proses dapat selesai tanpa galat meskipun ROM-nya salah.
 

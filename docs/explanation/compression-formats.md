@@ -81,6 +81,8 @@ rom-weaver's parity suite checks that chdman and dolphin-tool can extract its CH
 
 **WBFS** stores one Wii disc without unused zero and junk blocks. USB loaders such as USB Loader GX run it from a USB drive or SD card. WBFS is not compressed. Outputs larger than 4 GiB minus 32 KiB split into `.wbfs`, `.wbf1`, ... for FAT32. Use RVZ instead for Dolphin or GameCube discs. The CLI creates WBFS; the browser only reads it.
 
+**CISO** and **NKit ISO** are other GameCube and Wii containers. GameCube CISO stores a disc in fixed blocks and is read-only here. NKit ISO shrinks a disc for the NKit ecosystem and needs NKit to rebuild the original image; RVZ and WIA can also carry NKit integrity digests. **WBFS** removes unused Wii blocks without compressing them and is created only by the CLI. **RVZ** is Dolphin's own lossless format for both GameCube and Wii discs, and the browser creates it from an ISO.
+
 rom-weaver reads GCZ and WIA but does not create them. [Extract, convert, and compress archives](../how-to/work-with-archives.md) covers conversion to a format the emulator supports.
 
 ## 3DS ROM compression: Z3DS

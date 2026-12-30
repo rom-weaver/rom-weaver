@@ -1,6 +1,6 @@
 # Cara mengubah CIA ke CCI online
 
-Ubah paket Nintendo 3DS `.cia` yang sudah didekripsi menjadi citra kartrid `.cci` di browser. Tidak ada unggahan, dan partisi gim disalin tanpa perubahan.
+Ubah paket Nintendo 3DS `.cia` yang sudah didekripsi menjadi citra `.cci` di browser. Hanya CIA ke CCI, bukan CCI ke CIA. Tanpa unggahan.
 
 Antarmuka aplikasi belum tersedia dalam bahasa Indonesia. Karena itu, nama tombol di bawah ini ditulis dalam bahasa Inggris seperti yang tampil di layar.
 

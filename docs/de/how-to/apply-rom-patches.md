@@ -44,6 +44,7 @@ Prüfe in den Notizen des Autors Region, Revision und Prüfsumme. Achte auch dar
 | BPS und UPS | Der Patch speichert die CRC32 der richtigen ROM, und Anwenden vergleicht sie für dich |
 | xdelta und VCDIFF | Hängt davon ab, wie der Patch erstellt wurde; vergleiche zusätzlich die vom Autor veröffentlichte Prüfsumme |
 | IPS und IPS32 | Keine; vergleiche die vom Autor veröffentlichte Prüfsumme mit [Prüfsumme berechnen](https://rom-weaver.com/file-checksum) |
+| PPF | Größe oder Beispielblock je nach Version; siehe die [PPF-Anleitung](../../how-to/apply-ppf-patch-browser.md) (auf Englisch) zum Online-PPF-Patcher |
 
 Bei IPS kann das Anwenden fehlerfrei enden, auch wenn die ROM falsch ist.
 

@@ -362,6 +362,26 @@ describe("documentation sample links", () => {
     expect(html).toContain('href="/compress-files"');
     expect(html).not.toContain("https://rom-weaver.com");
   });
+
+  it("points translated guides at localized tool routes and keeps docs and sample links unchanged", () => {
+    const markdown =
+      "# Example\n\nIntro.\n\n[tool](https://rom-weaver.com/apply-rom-patches?x=1#top)\n[home](https://rom-weaver.com/)\n[docs](https://rom-weaver.com/docs/faq)\n[sample](https://rom-weaver.com/hello-world.nes)\n[archive](https://rom-weaver.com/first-weave.zip)\n";
+    for (const [locale, prefix] of [
+      ["es", "es"],
+      ["de", "de"],
+      ["pt-BR", "pt-br"],
+      ["id", "id"],
+    ]) {
+      const { html } = createDocRoute({ ...source, locale, slug: `docs/${prefix}/example` }, markdown);
+      const toolPrefix = locale === "id" ? "" : `/${prefix}`;
+      const homeHref = locale === "id" ? "/" : `/${prefix}`;
+      expect(html).toContain(`href="${toolPrefix}/apply-rom-patches?x=1#top"`);
+      expect(html).toContain(`href="${homeHref}"`);
+      expect(html).toContain('href="/docs/faq"');
+      expect(html).toContain('href="/hello-world.nes"');
+      expect(html).toContain('href="/first-weave.zip"');
+    }
+  });
 });
 
 describe("translated guide metadata", () => {
@@ -385,5 +405,14 @@ describe("published doc titles", () => {
   it("keeps every production page title under 70 characters", () => {
     const tooLong = DOC_ROUTES.map((doc) => createDocsSeoMetadata(doc).title).filter((title) => title.length >= 70);
     expect(tooLong).toEqual([]);
+  });
+
+  it("includes .3ds and .cci in the Z3DS extract title", () => {
+    const doc = DOC_ROUTES.find((route) => route.slug === "docs/extract-z3ds");
+    if (!doc) throw new Error("docs/extract-z3ds is missing");
+    const title = createDocsSeoMetadata(doc).title;
+    expect(title).toContain(".3ds");
+    expect(title).toContain(".cci");
+    expect(title.length).toBeLessThanOrEqual(60);
   });
 });

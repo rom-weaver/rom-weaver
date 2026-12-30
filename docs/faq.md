@@ -18,6 +18,7 @@ Find rom-weaver guides for ROM patching, checksum errors, supported files, priva
   - [Which page should I use?](#which-page-should-i-use)
   - [Can I patch a Game Boy Advance, Super Nintendo, Nintendo DS, or PlayStation 1 game?](#can-i-patch-a-game-boy-advance-super-nintendo-nintendo-ds-or-playstation-1-game)
   - [How do I apply a BPS, IPS, UPS, or xdelta patch?](#how-do-i-apply-a-bps-ips-ups-or-xdelta-patch)
+  - [How do I apply a PPF patch?](#how-do-i-apply-a-ppf-patch)
   - [Which patch format should I choose?](#which-patch-format-should-i-choose)
   - [Can I drop a ZIP or 7z without extracting it?](#can-i-drop-a-zip-or-7z-without-extracting-it)
   - [Why does the expected filename not match?](#why-does-the-expected-filename-not-match)
@@ -107,6 +108,10 @@ Patch a [Game Boy Advance](how-to/patch-gba-roms-browser.md), [Super Nintendo](h
 ### How do I apply a BPS, IPS, UPS, or xdelta patch?
 
 [Apply a BPS patch](how-to/apply-bps-patch-browser.md), [an IPS patch](how-to/apply-ips-patch-browser.md), [a UPS patch](how-to/apply-ups-patch-browser.md), or [an xdelta patch](how-to/apply-xdelta-patch-browser.md).
+
+### How do I apply a PPF patch?
+
+[Apply a PPF patch](how-to/apply-ppf-patch-browser.md) to a PS1 or PS2 ISO or BIN/CUE disc.
 
 ### Which patch format should I choose?
 

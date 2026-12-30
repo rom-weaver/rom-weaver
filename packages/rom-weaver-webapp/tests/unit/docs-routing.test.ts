@@ -115,7 +115,7 @@ describe("groupDocNavigationRoutes", () => {
       "Development",
       "Legal",
     ]);
-    const largeShelfLimits: Record<string, number> = { "Patching & weaves": 13, "Edit saves": 12 };
+    const largeShelfLimits: Record<string, number> = { "Patching & weaves": 14, "Edit saves": 12 };
     expect(shelves.slice(2, 13).every((shelf) => shelf.routes.length <= (largeShelfLimits[shelf.title] ?? 9))).toBe(
       true,
     );
