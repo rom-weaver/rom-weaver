@@ -302,16 +302,15 @@ const TOLERATE_WAKE_LOCK_DENIAL = `{const w=navigator.wakeLock,r=w?.request?.bin
  * a module and never sets `window.EmulatorJS`. These hook the finished player
  * on `window.EJS_emulator` instead.
  *
- * Its constructor asks `cdn.emulatorjs.org` for the latest version when the
- * hostname is `localhost`/`127.0.0.1`, a third-party request that this app
- * promises never to make. There is no config flag for it and it runs before the
- * player exists, so `fetch` answers that one address itself.
+ * Its constructor asks `cdn.emulatorjs.org` for the latest version on `localhost` or `127.0.0.1`.
+ * This app promises never to make a third-party request.
+ * No config flag stops it, and it runs before the player exists. So `fetch` answers that address itself.
  *
  * Building the disc menu selects the disc that is already in the drive.
  *
- * Default core options reach the core's option file only once a game has saved
- * settings. Yabause reads its add-on cartridge from that file as it loads a
- * game, so a first launch MUST get the defaults before the core starts.
+ * Default core options reach the core's option file only once a game has saved settings.
+ * Yabause reads its add-on cartridge from that file on load.
+ * So a first launch MUST get the defaults before the core starts.
  */
 const createPrepareEmulatorJs = (colorInk: string) => `
       (() => {
@@ -552,14 +551,13 @@ const gameFileScript = (gameName: string, core: string) =>
     : OWN_GAME_BUFFER;
 
 /**
- * Azahar keeps drawing black frames after it fails to load a game and says why
- * only in RetroArch's log, which EmulatorJS prints only in debug mode. Debug
- * goes on as the core starts (EmulatorJS reads it live and adds RetroArch's
- * `-v` in `startGame`), RetroArch's per-frame screen-size line is dropped, and
- * the core's first load error is kept on `window.__romWeaverCoreError` and
- * sent to the page. The loader imports EmulatorJS as a module, so the player it
- * puts on `window.EJS_emulator` is the only hook. The script MUST run before
- * the game file script, which chains to this setter, and before `loader.js`.
+ * Azahar keeps drawing black frames after a failed load.
+ * It says why only in RetroArch's log, which EmulatorJS prints only in debug mode.
+ * Debug goes on as the core starts: EmulatorJS reads it live and adds RetroArch's `-v` in `startGame`.
+ * RetroArch's per-frame screen-size line is dropped.
+ * The core's first load error is kept on `window.__romWeaverCoreError` and sent to the page.
+ * The loader imports EmulatorJS as a module, so the player on `window.EJS_emulator` is the only hook.
+ * The script MUST run before `loader.js` and the game file script, which chains to this setter.
  *
  * The core's "[azahar-perf]" speed lines repeat on the parent page's console. The app log records that console.
  */
@@ -752,8 +750,8 @@ ${KEEP_LENT_CONTEXT_OPEN}
         Object.setPrototypeOf(RomWeaverAudioContext, NativeAudioContext);
         window.AudioContext = RomWeaverAudioContext;
         window.webkitAudioContext = RomWeaverAudioContext;
-        // The core creates its audio only after it downloads. That can be long after the start-button tap.
-        // The page creates the context during the tap, and the core takes it later.
+        // The core creates its audio only after it downloads, which can be long after the start-button tap.
+        // So the page creates the context during the tap, and the core takes it later.
         document.addEventListener("click", (event) => {
           const target = event.target;
           if (target && typeof target.closest === "function" && target.closest(".ejs_start_button")) {
@@ -1548,12 +1546,11 @@ const playerBridgeScripts = (dataUrl: string, gameName: string, core: string, op
 
 /**
  * Unpack 7z cores with the WebAssembly decoder; EmulatorJS's asm.js one is several times slower.
- * The nightly loads as a module, so its extractor cannot be patched. It fetches
- * `compression/extract7z.js` through the player's `downloadFile` and starts it as a
- * worker with no error handling. The player answers that fetch with the decoder,
- * and the next worker it starts is wrapped so that a decoder that fails hands the
- * archive to the stock extractor. The script MUST run after `PREPARE_EMULATORJS`
- * and before `loader.js`.
+ * The nightly loads as a module, so its extractor cannot be patched.
+ * It fetches `compression/extract7z.js` through the player's `downloadFile`.
+ * It starts that file as a worker with no error handling. The player answers the fetch with the decoder.
+ * The next worker it starts is wrapped, so a failed decoder hands the archive to the stock extractor.
+ * The script MUST run after `PREPARE_EMULATORJS` and before `loader.js`.
  */
 const createFast7zScript = () => `
       (() => {
@@ -1668,10 +1665,10 @@ const createEmulatorDocument = (
   options: EmulatorDocumentOptions = {},
 ) => {
   const threads = !SINGLE_THREADED_CORES.has(core);
-  // The EmulatorJS nightly names the file it writes into the core after the last `/` segment of a
-  // non-http game URL, which for a bare `blob:` URL is its random id. Snes9x looks for MSU-1 files
-  // next to that file and a disc core reads its type from the extension, so the fragment carries
-  // the game name. Fetching a blob URL ignores the fragment.
+  // The EmulatorJS nightly names the game file after the last `/` of a non-http URL.
+  // For a bare `blob:` URL, that is a random id.
+  // Snes9x looks for MSU-1 files next to that file, and a disc core reads its type from the extension.
+  // So the fragment carries the game name. Fetching a blob URL ignores the fragment.
   const emulatorGameUrl = gameUrl.startsWith("blob:") ? `${gameUrl.split("#")[0]}#/${gameName}` : gameUrl;
   const interactive = !options.headless;
   const defaultOptions = interactive

@@ -96,11 +96,10 @@ const extensionOf = (fileName: string) =>
     .match(/\.([^./]+)$/)?.[1] ?? "";
 
 /**
- * The name a Z3DS source plays under when its core reads it compressed: the
- * source's stem with the compressed extension of the payload that came out,
- * so a generic `.z3ds` holding a cartridge image plays as `.zcci`. Returns
- * `undefined` for any other source, or a payload the core cannot read
- * compressed, such as a CIA.
+ * The name a Z3DS source plays under when its core reads it compressed.
+ * It is the source's stem plus the compressed extension of the payload that came out.
+ * So a generic `.z3ds` holding a cartridge image plays as `.zcci`.
+ * Returns `undefined` for any other source, or a payload the core cannot read compressed, such as a CIA.
  */
 const compressedPlayName = (sourceName: string, payloadName: string, platform: string | undefined) => {
   if (!isZ3dsCompressedExtension(extensionOf(sourceName))) return undefined;
@@ -138,9 +137,9 @@ const isSega32xRom = async (blob: Blob) => {
 
 /**
  * Whether a 3DS cartridge image (NCSD) or executable (NCCH) is still encrypted.
- * Azahar refuses an NCCH without the no-crypto flag, and EmulatorJS then shows
- * only a black screen, because the core's message reaches the console in debug
- * mode alone. Anything that is neither, such as a 3DSX, reads as not encrypted.
+ * Azahar refuses an NCCH without the no-crypto flag. EmulatorJS then shows only a black screen,
+ * because the core's message reaches the console only in debug mode.
+ * Anything else, such as a 3DSX, reads as not encrypted.
  */
 const is3dsImageEncrypted = async (read: ReadRange): Promise<boolean> => {
   const head = await read(0, MEDIA_UNIT_SIZE);
@@ -678,7 +677,7 @@ const loadCompressedPlayRom = async (
 ): Promise<LoadedEmulatorRom | undefined> => {
   const { blob, fileName, chosen, checksum, outputs } = extract;
   const platform = chosen.romType?.platform;
-  // Saves stay keyed by the payload's SHA-1, so a compressed game shares them with its uncompressed copy.
+  // Saves stay keyed by the payload's SHA-1. A compressed game shares them with its uncompressed copy.
   const playName = outputs.length === 1 ? compressedPlayName(fileName, chosen.fileName, platform) : undefined;
   if (!playName) return undefined;
   // The payload's header is still in the ingest output; read only that, not the whole game.

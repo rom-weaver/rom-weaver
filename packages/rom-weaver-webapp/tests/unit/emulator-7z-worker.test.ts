@@ -222,7 +222,7 @@ describe("emulator 7z hook", () => {
 
   const stockBytes = new TextEncoder().encode("stock extractor");
 
-  /** Run the hook with a fake player, then start a worker the way EmulatorJS's extractor does. */
+  /** Run the hook with a fake player, then start a worker like EmulatorJS's extractor does. */
   const install = () => {
     FakeWorker.created = [];
     const blobs: unknown[] = [];

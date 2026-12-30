@@ -1,7 +1,7 @@
 /**
- * Minimal unencrypted 3DS programs for the Azahar boot tests. Each one loads at
- * 0x00100000 and spins on `b .`, so a running core keeps drawing (blank) frames
- * while a core that refuses the file never starts.
+ * Minimal unencrypted 3DS programs for the Azahar boot tests.
+ * Each one loads at 0x00100000 and spins on `b .`.
+ * So a running core keeps drawing blank frames, while a core that refuses the file never starts.
  */
 
 const SPIN = 0xeafffffe; // ARM `b .`
@@ -31,9 +31,9 @@ export const build3dsxTestProgram = () => {
 };
 
 /**
- * A CCI cartridge image: an NCSD header whose first partition, at 0x4000, is
- * an NCCH with the no-crypto flag, an extended header and an ExeFS holding one
- * `.code` section of one page each for text, rodata and data.
+ * A 3DS cartridge image (CCI). Its NCSD header puts the first partition at 0x4000.
+ * That NCCH partition has the no-crypto flag and an extended header.
+ * Its file system (ExeFS) holds one `.code` section: one page each of text, rodata and data.
  */
 export const build3dsCciTestProgram = () => {
   const ncchOffset = 0x4000;

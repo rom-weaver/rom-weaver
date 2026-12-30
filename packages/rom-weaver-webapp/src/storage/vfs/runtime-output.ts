@@ -169,8 +169,8 @@ const readRuntimeOutputBytes = async (
 };
 
 /**
- * Up to `length` bytes of an output from `offset`, read straight from storage, so a caller that needs one
- * header does not copy the whole file. The result is shorter when the output ends first.
+ * Up to `length` bytes of an output from `offset`, read straight from storage.
+ * The result is shorter when the output ends first.
  */
 const readRuntimeOutputRange = async (
   output: Pick<PublicOutput, "path" | "size" | "vfs">,
