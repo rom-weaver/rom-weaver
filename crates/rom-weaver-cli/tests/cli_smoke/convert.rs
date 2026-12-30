@@ -1495,3 +1495,31 @@ fn an_ambiguous_inner_archive_does_not_suggest_select() {
     let top = label(pack.path());
     assert!(top.contains("Pass --select"), "{top}");
 }
+
+#[test]
+fn converting_an_archived_gd_cue_adds_the_opening_marker_once() {
+    let temp = setup_temp_dir();
+    let sheet = "FILE \"disc.bin\" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n\
+                 REM HIGH-DENSITY AREA\n  TRACK 02 MODE1/2352\n    INDEX 01 00:00:08\n";
+    let header = "REM SINGLE-DENSITY AREA\n";
+    for (name, prefix) in [
+        ("legacy", ""),
+        ("marked", header),
+        ("offset", "REM note\nREM SINGLE-DENSITY AREA\n"),
+    ] {
+        let zip = temp.child(format!("{name}.zip"));
+        let input = format!("{prefix}{sheet}");
+        write_zip(
+            zip.path(),
+            &[
+                ("disc.cue", input.as_bytes()),
+                ("disc.bin", &[0; 16 * 2352]),
+            ],
+        );
+        let output = temp.child(format!("{name}/disc.cue"));
+        convert(zip.path(), output.path(), &["--select", "disc.cue"], 0);
+        let cue = fs::read_to_string(output.path()).expect("cue");
+        assert!(cue.starts_with(header), "missing GD header: {cue}");
+        assert_eq!(cue.matches(header).count(), 1);
+    }
+}

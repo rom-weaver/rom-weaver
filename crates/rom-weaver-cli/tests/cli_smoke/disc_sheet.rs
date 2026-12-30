@@ -147,6 +147,22 @@ fn merged_gdi_track_checksums_leave_out_the_gaps() {
 }
 
 #[test]
+fn split_gd_cue_adds_the_single_density_header_to_legacy_input() {
+    let temp = setup_temp_dir();
+    write(&temp, "disc.bin", &track_bytes(1, 16));
+    write(
+        &temp,
+        "disc.cue",
+        b"FILE \"disc.bin\" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n\
+          REM HIGH-DENSITY AREA\n  TRACK 02 MODE1/2352\n    INDEX 01 00:00:08\n",
+    );
+    extract(&temp, "disc.cue", "split", &["--split-bin"]);
+    let cue = String::from_utf8(read(&temp, "split/disc.cue")).expect("cue");
+    assert!(cue.starts_with("REM SINGLE-DENSITY AREA\n"), "{cue}");
+    assert!(cue.contains("REM HIGH-DENSITY AREA\nFILE"), "{cue}");
+}
+
+#[test]
 fn gdi_merges_to_a_warned_cue_and_splits_to_a_gdi() {
     let temp = setup_temp_dir();
     let tracks = write_gapped_gdi(&temp);
@@ -160,6 +176,7 @@ fn gdi_merges_to_a_warned_cue_and_splits_to_a_gdi() {
     expected.extend([tracks[1].as_slice(), &tracks[2]].concat());
     assert_eq!(read(&temp, "merged/disc.bin"), expected);
     let cue = String::from_utf8(read(&temp, "merged/disc.cue")).expect("cue");
+    assert!(cue.starts_with("REM SINGLE-DENSITY AREA\n"), "{cue}");
     assert!(cue.contains("REM HIGH-DENSITY AREA\n  TRACK 03"), "{cue}");
     assert!(
         cue.contains("TRACK 02 AUDIO\n    INDEX 01 00:06:00"),

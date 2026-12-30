@@ -244,7 +244,8 @@ fn sheet_kind(source: &Path) -> Result<DiscSheetKind> {
 }
 
 /// The text of the sheet at `source` with each file reference replaced by `rename(reference)`
-/// and every other byte kept. A new name with whitespace gains quotes when the reference had none.
+/// and the opening marker restored on legacy GD-ROM cues. A new name with whitespace
+/// gains quotes when the reference had none.
 pub(crate) fn rewrite_sheet(
     source: &Path,
     mut rename: impl FnMut(&str) -> Result<String>,
@@ -254,9 +255,20 @@ pub(crate) fn rewrite_sheet(
     let (byte_order_mark, lines) = rom_weaver_core::split_byte_order_mark(&text);
     let mut output = String::with_capacity(text.len());
     output.push_str(byte_order_mark);
+    let gd_cue = kind == DiscSheetKind::Cue
+        && lines
+            .lines()
+            .any(|line| line.trim().eq_ignore_ascii_case("REM HIGH-DENSITY AREA"));
+    if gd_cue {
+        output.push_str("REM SINGLE-DENSITY AREA");
+        output.push_str(if lines.contains("\r\n") { "\r\n" } else { "\n" });
+    }
     let mut written = Vec::new();
     let mut saw_gdi_header = false;
     for line in lines.split_inclusive('\n') {
+        if gd_cue && line.trim().eq_ignore_ascii_case("REM SINGLE-DENSITY AREA") {
+            continue;
+        }
         let Some(range) = reference_range(kind, line, &mut saw_gdi_header) else {
             output.push_str(line);
             continue;

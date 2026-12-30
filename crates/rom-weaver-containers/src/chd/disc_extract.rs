@@ -1630,7 +1630,12 @@ impl ChdContainerHandler {
         let mut cue_writer = if plan.write_cue {
             let writer = cleanup.create_output(cue_path, inputs.request.overwrite)?;
             produced_outputs.push(cue_path.to_path_buf());
-            Some(BufWriter::new(writer))
+            let mut writer = BufWriter::new(writer);
+            // chdman needs the opening marker to honor the high-density boundary.
+            if inputs.frames.high_density_first().is_some() {
+                writer.write_all(b"REM SINGLE-DENSITY AREA\n")?;
+            }
+            Some(writer)
         } else {
             None
         };
