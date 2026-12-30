@@ -780,6 +780,7 @@ fn import_redump_dat(
 
 /// Merge the imported platforms into the database dir's catalog.json,
 /// keeping entries for platforms this import did not touch.
+/// Removes the packs that the import replaces.
 #[cfg(not(target_arch = "wasm32"))]
 fn write_merged_catalog(
     database_dir: &Path,
@@ -798,11 +799,7 @@ fn write_merged_catalog(
     } else {
         Vec::new()
     };
-    entries.retain(|entry| {
-        !imported
-            .iter()
-            .any(|system| system.platform == entry.canonical_platform)
-    });
+    let mut added = Vec::with_capacity(imported.len());
     for system in imported {
         let mut aliases: Vec<String> = vec![normalize_platform_name(&system.platform)];
         for alias in curated_aliases(&system.platform) {
@@ -812,7 +809,7 @@ fn write_merged_catalog(
             }
         }
         aliases.sort();
-        entries.push(IdentifyPlatformCatalogEntry {
+        added.push(IdentifyPlatformCatalogEntry {
             canonical_platform: system.platform.clone(),
             aliases,
             source: IdentifySource::Redump,
@@ -823,6 +820,9 @@ fn write_merged_catalog(
             canonicalization_version: 1,
         });
     }
+    let replaced_packs = replaced_pack_slugs(&entries, &added);
+    entries.retain(|entry| !added.iter().any(|new| new.is_same_platform(entry)));
+    entries.append(&mut added);
     entries.sort_by(|a, b| a.canonical_platform.cmp(&b.canonical_platform));
     let bytes = serde_json::to_vec_pretty(&json!({
         "format": CATALOG_FORMAT,
@@ -834,7 +834,43 @@ fn write_merged_catalog(
     })?;
     // Self-check the merged catalog before it replaces the previous one.
     IdentifyCatalog::parse(&bytes)?;
+    // The catalog goes last, so a rerun still finds a pack that could not be removed.
+    remove_replaced_packs(database_dir, &replaced_packs)?;
     super::path_access::write_atomic(&catalog_path, &bytes)
+}
+
+/// The slugs of installed platforms that `added` replaces under another slug. A slug that
+/// `added` also has is left out, because its file is the new pack.
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn replaced_pack_slugs(
+    installed: &[IdentifyPlatformCatalogEntry],
+    added: &[IdentifyPlatformCatalogEntry],
+) -> Vec<String> {
+    installed
+        .iter()
+        .filter(|entry| added.iter().any(|new| new.is_same_platform(entry)))
+        .map(|entry| entry.pack_slug.clone())
+        .filter(|slug| added.iter().all(|new| new.pack_slug != *slug))
+        .collect()
+}
+
+/// Removes replaced packs, because every pack in the directory is searched.
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn remove_replaced_packs(database_dir: &Path, slugs: &[String]) -> Result<()> {
+    for slug in slugs {
+        let path = database_dir.join(format!("{slug}.pack"));
+        if !path.is_file() {
+            continue;
+        }
+        fs::remove_file(&path).map_err(|error| {
+            RomWeaverError::Validation(format!(
+                "failed to remove replaced identify pack `{}`: {error}",
+                path.display()
+            ))
+        })?;
+        debug!(path = %path.display(), "removed replaced identify pack");
+    }
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------

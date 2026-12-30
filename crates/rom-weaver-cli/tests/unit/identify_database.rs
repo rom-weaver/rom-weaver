@@ -1058,6 +1058,71 @@ fn importing_only_one_platform_skips_the_others_and_reports_a_miss() {
 }
 
 #[test]
+fn a_redump_import_replaces_the_installed_group_pack_of_the_same_platform() {
+    // Same slug under another spelling, and another slug that shares the curated aliases.
+    for (installed, slug, header) in [
+        ("Sharp - X68000", "sharp-x68000", "Sharp X68000"),
+        (
+            "Atari - Jaguar CD",
+            "atari-jaguar-cd",
+            "Atari Jaguar CD Interactive Multimedia System",
+        ),
+    ] {
+        let temp = assert_fs::TempDir::new().expect("temporary directory");
+        let database = temp.path().join("db");
+        fs::create_dir_all(&database).expect("database dir");
+        let mut catalog: Value = serde_json::from_slice(&catalog_bytes(&[
+            (installed, slug, None),
+            ("Commodore - Amiga", "commodore-amiga", None),
+        ]))
+        .expect("catalog fixture");
+        catalog["platforms"][0]["aliases"] = json!(platform_aliases(header));
+        fs::write(
+            database.join("catalog.json"),
+            serde_json::to_vec(&catalog).expect("catalog JSON"),
+        )
+        .expect("catalog fixture");
+        for slug in [slug, "commodore-amiga"] {
+            fs::write(database.join(format!("{slug}.pack")), b"group pack").expect("group pack");
+        }
+        let dump = dat_zip(
+            temp.path(),
+            "redump.zip",
+            header,
+            &[("Game A", vec![("a.bin", 16, "aabbccdd")])],
+        );
+
+        let (imported, _, _) =
+            import_redump_dat(&dump, &database, Some(header)).expect("import over the group");
+
+        let catalog =
+            IdentifyCatalog::parse(&fs::read(database.join("catalog.json")).expect("catalog"))
+                .expect("parsed catalog");
+        assert_eq!(catalog.entries().len(), 2, "{header}");
+        let entry = catalog.resolve_platform(header).expect("imported platform");
+        assert_eq!(
+            entry.pack_sha256.as_deref(),
+            Some(imported[0].sha256.as_str())
+        );
+        let mut packs: Vec<String> = fs::read_dir(&database)
+            .expect("database")
+            .map(|entry| {
+                entry
+                    .expect("entry")
+                    .file_name()
+                    .into_string()
+                    .expect("UTF-8")
+            })
+            .filter(|name| name.ends_with(".pack"))
+            .collect();
+        packs.sort();
+        let mut expected = vec!["commodore-amiga.pack".to_string(), imported[0].file.clone()];
+        expected.sort();
+        assert_eq!(packs, expected);
+    }
+}
+
+#[test]
 fn merged_catalog_writing_keeps_untouched_platforms() {
     let temp = assert_fs::TempDir::new().expect("temporary directory");
     let database = temp.path().join("db");

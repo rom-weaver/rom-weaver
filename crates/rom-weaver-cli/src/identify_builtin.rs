@@ -861,6 +861,34 @@ fn group_archive_entries(stage: &Path, group: &str) -> Result<GroupArchiveEntrie
     })
 }
 
+/// The merged catalog without installed platforms the group replaces under another slug, and
+/// those slugs.
+#[cfg(not(target_arch = "wasm32"))]
+fn without_replaced_platforms(
+    catalog: &[u8],
+    group: &GroupArchiveEntries,
+) -> Result<(Vec<u8>, Vec<String>)> {
+    use rom_weaver_checksum::identify_catalog::{IdentifyCatalog, IdentifyPlatformCatalogEntry};
+    let invalid = |error| RomWeaverError::Validation(format!("invalid identify catalog: {error}"));
+    let mut catalog: serde_json::Value = serde_json::from_slice(catalog).map_err(invalid)?;
+    let platforms: Vec<IdentifyPlatformCatalogEntry> =
+        serde_json::from_value(catalog["platforms"].clone()).map_err(invalid)?;
+    let (added, installed): (Vec<_>, Vec<_>) = platforms
+        .into_iter()
+        .partition(|entry| group.packs.iter().any(|pack| pack.slug == entry.pack_slug));
+    let replaced = super::identify_database::replaced_pack_slugs(&installed, &added);
+    if let Some(records) = catalog["platforms"].as_array_mut() {
+        records.retain(|record| {
+            !replaced
+                .iter()
+                .any(|slug| record["packSlug"].as_str() == Some(slug))
+        });
+    }
+    let bytes = serde_json::to_vec_pretty(&catalog).map_err(invalid)?;
+    IdentifyCatalog::parse(&bytes)?;
+    Ok((bytes, replaced))
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 fn install_group_archive(database_dir: &Path, group: &str, archive: &[u8]) -> Result<usize> {
     validate_group_id(group)?;
@@ -909,7 +937,14 @@ fn install_group_archive(database_dir: &Path, group: &str, archive: &[u8]) -> Re
             return Err(error);
         }
     };
-    rom_weaver_checksum::identify_catalog::IdentifyCatalog::parse(&catalog_bytes)?;
+    let (catalog_bytes, replaced_packs) = match without_replaced_platforms(&catalog_bytes, &entries)
+    {
+        Ok(merged) => merged,
+        Err(error) => {
+            let _ = fs::remove_dir_all(&stage);
+            return Err(error);
+        }
+    };
 
     let packs = entries
         .packs
@@ -946,6 +981,7 @@ fn install_group_archive(database_dir: &Path, group: &str, archive: &[u8]) -> Re
         } else {
             fs::create_dir_all(&install)?;
         }
+        super::identify_database::remove_replaced_packs(&install, &replaced_packs)?;
         for (slug, pack) in &packs {
             super::path_access::write_atomic(&install.join(format!("{slug}.pack")), pack)?;
         }
@@ -1492,6 +1528,40 @@ mod tests {
         let error = check_archive_entry_size(MAX_PACK_BYTES + 1, &mut total)
             .expect_err("oversized entry rejected");
         assert!(error.to_string().contains("archive entry size"));
+    }
+
+    #[test]
+    fn a_group_install_replaces_an_imported_pack_with_another_slug() {
+        let temp = assert_fs::TempDir::new().expect("temporary directory");
+        let database = temp.path().join("identify");
+        install_group_archive(&database, "optional", &builder_style_archive(true))
+            .expect("first install");
+        let catalog_path = database.join("catalog.json");
+        let mut catalog: serde_json::Value =
+            serde_json::from_slice(&fs::read(&catalog_path).expect("catalog"))
+                .expect("catalog JSON");
+        // An import names the platform and its pack differently but shares an alias.
+        catalog["platforms"][0]["canonicalPlatform"] = "Imported Long Name".into();
+        catalog["platforms"][0]["packSlug"] = "imported".into();
+        fs::write(
+            &catalog_path,
+            serde_json::to_vec(&catalog).expect("catalog JSON"),
+        )
+        .expect("imported catalog");
+        fs::rename(database.join("test.pack"), database.join("imported.pack"))
+            .expect("imported pack");
+
+        install_group_archive(&database, "optional", &builder_style_archive(true))
+            .expect("install over the import");
+
+        let catalog = rom_weaver_checksum::identify_catalog::IdentifyCatalog::parse(
+            &fs::read(&catalog_path).expect("catalog"),
+        )
+        .expect("parsed catalog");
+        assert_eq!(catalog.entries().len(), 1);
+        assert_eq!(catalog.entries()[0].pack_slug, "test");
+        assert!(database.join("test.pack").is_file());
+        assert!(!database.join("imported.pack").exists());
     }
 
     #[test]
