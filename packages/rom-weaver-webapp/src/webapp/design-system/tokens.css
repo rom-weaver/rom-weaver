@@ -86,8 +86,8 @@
   --ink-4: #686d76;
   --warp-a: #8f8c83;
   --warp-b: #b3b0a6;
-  /* Middle weft band keeps the old slate base so softening the warp does not
-     pull it toward band 1. */
+  /* Keep the middle weft band slate, so softening the warp does not pull it
+     toward band 1. */
   --loom-weft-2-base: #6b7684;
   /* Light-theme status text must clear 4.5:1 on tinted surfaces. */
   --thread-text: #954600;

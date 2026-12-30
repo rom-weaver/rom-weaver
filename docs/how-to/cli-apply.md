@@ -196,7 +196,7 @@ Pass `--independent` to check each patch separately and report every verdict. Th
 
 ## Bring an MSU-1 audio pack along
 
-An MSU-1 pack plays only when its files follow the ROM's name. Pass the pack folder with `--msu1`, and the pack is copied beside the patched ROM as `Game (Hack).msu`, `Game (Hack)-1.pcm`, and so on:
+An MSU-1 pack plays only when its files follow the ROM's name. Pass the pack folder with `--msu1`. The copies go beside the patched ROM as `Game (Hack).msu`, `Game (Hack)-1.pcm`, and so on:
 
 ```sh
 rom-weaver patch apply -i "Game.sfc" --patch hack.bps -o "Game (Hack).sfc" --msu1 "Game MSU-1 pack/"

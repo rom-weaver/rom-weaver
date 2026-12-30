@@ -944,7 +944,7 @@ To change the byte order of an N64 ROM, use [`convert`](#convert) with a `.z64`,
 | Flag | Meaning |
 | --- | --- |
 | `-i`, `--input PATH` | A disc file, or an MSU-1 folder, ZIP, `.msu1` archive, `.msu` file, or `.pcm` track. Repeat for each. |
-| `--rom ROM` | Name the files after this ROM, without its extension. For a ROM in a `.zip`, `.zipx`, or `.7z` file, both extensions are dropped, so `Game (Hack).sfc.zip` gives `Game (Hack)`. |
+| `--rom ROM` | Name the files after this ROM, without its ROM or disc image extension. Any other dot stays, so `Hack v1.2` keeps its name. For a ROM in a `.zip`, `.zipx`, or `.7z` file, both extensions are dropped, so `Game (Hack).sfc.zip` gives `Game (Hack)`. |
 | `--name NAME` | The new name. Overrides the `--rom` name. On Windows it cannot contain `:`. |
 | `-o`, `--output DIR` | The folder the files go in. Without it, each file stays in its own folder. |
 | `--mode MODE` | `move` (default), `copy`, or `hardlink`. |
@@ -963,12 +963,12 @@ An MSU-1 pack renamed without `--output` stays in its folder. If `--rom` is in a
 For an MSU-1 pack, the command warns about these and still renames:
 
 - No `.msu` data file. Most emulators turn MSU-1 on only when it exists.
-- Missing tracks: numbers from 1 to the highest track with no file.
+- Missing tracks: the numbers below the highest track that have no file.
 - A track with a bad header: shorter than 8 bytes or missing the `MSU1` signature.
 - A track with no audio samples, a partial stereo frame, or an out-of-range loop point.
 - A `.msu` or `.pcm` file that does not belong to the pack.
 
-`details.rename` lists each old and new name as `from` and `to`. `details.msu1` holds `name`, `pack_name`, `output`, `files`, `has_data_file`, `missing_tracks`, `bad_tracks`, and `ignored`. Each `files` entry has `source` and `name`, plus `track` and any `problem` for tracks. A `problem` is `truncated`, `no_signature`, `no_samples`, `partial_frame`, or `invalid_loop_point`.
+`details.rename` lists each old and new name as `from` and `to`. `details.msu1` holds `name`, `pack_name`, `output`, `files`, `has_data_file`, `missing_tracks`, `bad_tracks`, `ignored`, and `skipped`. `skipped` lists the ignored files that look like pack files. Each `files` entry has `source` and `name`, plus `track` and any `problem` for tracks. A `problem` is `truncated`, `no_signature`, `no_samples`, `partial_frame`, or `invalid_loop_point`.
 
 ## Playlist
 

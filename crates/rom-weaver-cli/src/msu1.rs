@@ -95,6 +95,8 @@ pub struct Msu1PackPlan {
     pub bad_tracks: Vec<u32>,
     /// Input files that are not part of the pack.
     pub ignored: Vec<String>,
+    /// The `ignored` files that look like pack files, which the user is told about.
+    pub skipped: Vec<String>,
 }
 
 impl Msu1PackPlan {
@@ -125,13 +127,9 @@ impl Msu1PackPlan {
                 ));
             }
         }
-        for ignored in self
-            .ignored
-            .iter()
-            .filter(|path| looks_like_pack_file(path))
-        {
+        for skipped in &self.skipped {
             warnings.push(format!(
-                "skipped `{ignored}`: it is not `{pack}.msu` or a numbered `{pack}-N.pcm` track",
+                "skipped `{skipped}`: it is not `{pack}.msu` or a numbered `{pack}-N.pcm` track",
                 pack = self.pack_name
             ));
         }
@@ -154,25 +152,22 @@ pub(super) struct Msu1Target {
 }
 
 impl Msu1Target {
-    /// Follow `rom`: its file name without the extension, in its folder. A
-    /// `.zip`, `.zipx`, or `.7z` output is named after the ROM entry inside it.
+    /// Follow `rom`: its file name without a known ROM or disc image extension, in its folder.
+    /// A `.zip`, `.zipx`, or `.7z` output drops that extension first, so `Game.sfc.zip` gives `Game`.
     pub(super) fn beside_rom(rom: &Path) -> Result<Self> {
         let file_name = rom
             .file_name()
             .map(|name| CliApp::strip_archive_extension(&name.to_string_lossy()))
             .unwrap_or_default();
-        let name = Path::new(&file_name)
-            .file_stem()
-            .map(|stem| stem.to_string_lossy().into_owned())
-            .filter(|stem| !stem.is_empty())
-            .ok_or_else(|| {
-                RomWeaverError::Validation(format!(
-                    "`{}` has no file name to name an MSU-1 pack after",
-                    rom.display()
-                ))
-            })?;
+        let name = strip_rom_extension(&file_name);
+        if name.is_empty() {
+            return Err(RomWeaverError::Validation(format!(
+                "`{}` has no file name to name an MSU-1 pack after",
+                rom.display()
+            )));
+        }
         Ok(Self {
-            name,
+            name: name.to_string(),
             output: weave_apply::parent_dir(rom),
         })
     }
@@ -198,6 +193,21 @@ impl Msu1Target {
         };
         Ok(Self { name, output })
     }
+}
+
+/// `file_name` without a known ROM, disc image, or playlist extension. Any other dot, as in
+/// `Hack v1.2`, is part of the name.
+fn strip_rom_extension(file_name: &str) -> &str {
+    let lower = file_name.to_ascii_lowercase();
+    // Disc images such as `.chd` are in the container list.
+    rom_weaver_core::CONTAINER_FILTER_FILE_EXTENSIONS
+        .iter()
+        .chain(rom_weaver_core::ROM_FILTER_FILE_EXTENSIONS)
+        .chain(&[".m3u", ".ccd", ".mds", ".mdf", ".cdi", ".ufo", ".mgd"])
+        .find(|extension| lower.len() > extension.len() && lower.ends_with(*extension))
+        .map_or(file_name, |extension| {
+            &file_name[..file_name.len() - extension.len()]
+        })
 }
 
 /// The stem of `<stem>.<extension>`, matching the extension in any case.
@@ -391,7 +401,12 @@ pub(super) fn read_pack(inputs: &[PathBuf]) -> Result<Msu1Pack> {
     let mut ignored = Vec::new();
     let mut temporary = None;
     for file in expand_inputs(inputs, &mut temporary)? {
-        if let Some(pack) = stem_with_extension(&file.name, DATA_EXTENSION).map(str::to_owned) {
+        // Such as the `._Game.msu` that macOS writes on an exFAT card.
+        if rom_weaver_core::should_ignore_common_container_file(&file.name) {
+            ignored.push(file);
+        } else if let Some(pack) =
+            stem_with_extension(&file.name, DATA_EXTENSION).map(str::to_owned)
+        {
             data_files.push((file, pack));
         } else if let Some((pack, number)) = parse_track_name(&file.name) {
             let pack = pack.to_owned();
@@ -498,6 +513,14 @@ fn plan_pack(pack: &Msu1Pack, target: &Msu1Target) -> Result<Msu1PackPlan> {
             .collect(),
         bad_tracks,
         ignored: ignored.iter().map(|file| file.source.clone()).collect(),
+        skipped: ignored
+            .iter()
+            .filter(|file| {
+                looks_like_pack_file(&file.source)
+                    && !rom_weaver_core::should_ignore_common_container_file(&file.name)
+            })
+            .map(|file| file.source.clone())
+            .collect(),
     };
     debug!(
         name = %plan.name,
@@ -555,8 +578,8 @@ fn apply_msu1_warning(error: &RomWeaverError) -> String {
     format!("apply succeeded but --msu1 failed: {error}")
 }
 
-/// Plan the copy `patch apply --dry-run --msu1` makes beside `rom`, or the warning that
-/// replaces it when the pack cannot go there.
+/// Plan the copy `patch apply --dry-run --msu1` makes beside `rom`. If the pack cannot
+/// go there, return its warning instead.
 pub(super) fn plan_apply_msu1_copy(
     pack: &Msu1Pack,
     rom: Option<&Path>,
@@ -576,8 +599,8 @@ fn record_msu1_plan(report: &mut OperationReport, plan: &Msu1PackPlan) {
 }
 
 impl CliApp {
-    /// Read the pack `patch apply --msu1` names before the apply writes anything, so a missing
-    /// or mixed-up pack stops the run instead of surfacing after the ROM is written.
+    /// Read the pack `patch apply --msu1` names first, so a bad pack stops the run before the ROM
+    /// is written.
     pub(super) fn read_apply_msu1_pack(inputs: &[PathBuf]) -> Result<Option<Msu1Pack>> {
         if inputs.is_empty() {
             return Ok(None);

@@ -312,8 +312,8 @@ fn write_headered(path: &PathBuf, header: &[u8], header_len: usize, body_len: us
     std::fs::write(path, image).expect("write cartridge");
 }
 
-/// Like [write_raw], but each frame header carries its BCD minute:second:frame address, as on a
-/// real disc. rcheevos locates sectors by that address; this crate ignores it.
+/// Like [write_raw], but frame headers carry binary-coded decimal minute:second:frame addresses,
+/// as on a real disc. rcheevos locates sectors by that address; this crate ignores it.
 fn write_raw_addressed(path: &PathBuf, sectors: &[(usize, Vec<u8>)], mode: u8) {
     const LEAD_IN_FRAMES: usize = 150;
     let bcd = |value: usize| (((value / 10) << 4) | (value % 10)) as u8;

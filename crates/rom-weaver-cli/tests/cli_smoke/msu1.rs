@@ -1,4 +1,5 @@
 use super::shared::*;
+use assert_cmd::cargo::cargo_bin_cmd;
 
 /// An MSU-1 header with a zero loop point followed by `samples`.
 fn track(samples: &[u8]) -> Vec<u8> {
@@ -700,4 +701,134 @@ fn patch_apply_msu1_copies_the_pack_beside_the_output() {
         !out.join("Other.sfc").exists(),
         "a bad pack stops the apply first"
     );
+}
+
+#[test]
+fn rom_names_keep_the_dots_that_are_not_an_extension() {
+    let temp = setup_temp_dir();
+    let pack = temp.path().join("Pack");
+    write_files(
+        &pack,
+        &[("Old.msu", b"data".to_vec()), ("Old-1.pcm", track(b"one!"))],
+    );
+    for (rom, name) in [
+        ("Game (v1.1)-patched.zip", "Game (v1.1)-patched"),
+        ("Zelda Hack v1.2.zip", "Zelda Hack v1.2"),
+        ("Zelda Hack v1.2", "Zelda Hack v1.2"),
+        ("Zelda Hack v1.2.SFC", "Zelda Hack v1.2"),
+        ("Disc v1.2.chd", "Disc v1.2"),
+        ("Disc v1.2.ccd", "Disc v1.2"),
+        ("Disc v1.2.mds", "Disc v1.2"),
+    ] {
+        let out = temp.path().join(name).join(rom);
+        cargo_bin_cmd!("rom-weaver")
+            .args(["tools", "msu1", "--input", path_str(&pack), "--rom", rom])
+            .args(["--output", path_str(&out)])
+            .assert()
+            .success();
+        assert_eq!(
+            sorted_names(&out),
+            [format!("{name}-1.pcm"), format!("{name}.msu")],
+            "{rom}"
+        );
+    }
+}
+
+#[test]
+fn macos_junk_files_are_not_part_of_the_pack() {
+    let temp = setup_temp_dir();
+    let pack = temp.path().join("Pack");
+    write_files(
+        &pack,
+        &[
+            ("Old.msu", b"data".to_vec()),
+            ("._Old.msu", b"junk".to_vec()),
+            ("Old-1.pcm", track(b"one!")),
+            ("._Old-1.pcm", b"junk".to_vec()),
+        ],
+    );
+    let out = temp.path().join("out");
+    let output = cargo_bin_cmd!("rom-weaver")
+        .args([
+            "tools",
+            "msu1",
+            "--input",
+            path_str(&pack),
+            "--name",
+            "Hack",
+        ])
+        .args(["--output", path_str(&out)])
+        .assert()
+        .success();
+    assert!(!String::from_utf8_lossy(&output.get_output().stderr).contains("skipped"));
+    assert_eq!(sorted_names(&out), ["Hack-1.pcm", "Hack.msu"]);
+}
+
+#[cfg(unix)]
+#[test]
+fn ctrl_c_during_the_pack_copy_keeps_the_patched_rom() {
+    use std::os::unix::process::CommandExt as _;
+    use std::time::{Duration, Instant};
+
+    let temp = setup_temp_dir();
+    let pack = temp.path().join("Pack");
+    fs::create_dir_all(&pack).expect("pack folder");
+    // Sparse, and large enough that the copy is still running when the signal arrives.
+    let big = pack.join("Old-1.pcm");
+    fs::write(&big, track(b"")).expect("track header");
+    fs::File::options()
+        .write(true)
+        .open(&big)
+        .and_then(|file| file.set_len(2 * 1024 * 1024 * 1024))
+        .expect("grow track");
+    fs::write(temp.path().join("game.sfc"), b"abcdefgh").expect("rom");
+    fs::write(
+        temp.path().join("change.ips"),
+        b"PATCH\x00\x00\x00\x00\x01ZEOF",
+    )
+    .expect("patch");
+    let mut command = std::process::Command::new(assert_cmd::cargo::cargo_bin!("rom-weaver"));
+    command
+        .args([
+            "patch",
+            "apply",
+            "--input",
+            "game.sfc",
+            "--patch",
+            "change.ips",
+        ])
+        .args(["--output", "Hack.sfc", "--no-compress", "--msu1", "Pack"])
+        .current_dir(temp.path())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::piped());
+    // The runner can start tests with SIGINT ignored.
+    // SAFETY: only async-signal-safe signal() runs between fork and exec.
+    unsafe {
+        command.pre_exec(|| {
+            libc::signal(libc::SIGINT, libc::SIG_DFL);
+            Ok(())
+        });
+    }
+    let mut child = command.spawn().expect("spawn patch apply");
+    let copy = temp.path().join("Hack-1.pcm");
+    let deadline = Instant::now() + Duration::from_secs(120);
+    while !copy.exists() {
+        assert!(
+            child.try_wait().expect("status").is_none() && Instant::now() < deadline,
+            "the run never started to copy the pack"
+        );
+        std::thread::sleep(Duration::from_millis(1));
+    }
+
+    // SAFETY: the child is not reaped yet and SIGINT is a valid signal.
+    unsafe { libc::kill(child.id() as i32, libc::SIGINT) };
+
+    let output = child.wait_with_output().expect("output");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(130), "{stderr}");
+    assert_eq!(
+        fs::read(temp.path().join("Hack.sfc")).expect("patched ROM"),
+        b"Zbcdefgh"
+    );
+    assert!(!copy.exists(), "{stderr}");
 }
