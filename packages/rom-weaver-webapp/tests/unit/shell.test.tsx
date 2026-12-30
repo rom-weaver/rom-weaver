@@ -192,12 +192,8 @@ describe("the navigation both layouts share", () => {
     fireEvent.click(container.querySelector(".title-build-row .sub-status") as HTMLButtonElement);
     for (const scope of Object.values(navs(container))) {
       onSelectTab.mockClear();
-      // Saves & storage and Logs stay in the sidebar; Offline app lives in the top bar on desktop.
-      if (scope.classList.contains("side-nav")) {
-        fireEvent.click(rowNamed(scope, "Logs"));
-      } else {
-        fireEvent.click(rowNamed(scope, "Offline app"));
-      }
+      fireEvent.click(rowNamed(scope, "Logs"));
+      fireEvent.click(rowNamed(scope, "Offline app"));
       fireEvent.click(rowNamed(scope, "What\u2019s new"));
       expect(onSelectTab).toHaveBeenCalledWith("whats-new");
       fireEvent.click(rowNamed(scope, "Trim"));
@@ -207,8 +203,8 @@ describe("the navigation both layouts share", () => {
       fireEvent.click(rowNamed(scope, "Weaves"));
       expect(onSelectTab).toHaveBeenCalledWith("weave");
     }
-    expect(onOpenStatus).toHaveBeenCalledTimes(2);
-    expect(onOpenLog).toHaveBeenCalledTimes(1);
+    expect(onOpenStatus).toHaveBeenCalledTimes(3);
+    expect(onOpenLog).toHaveBeenCalledTimes(2);
   });
 
   it("rolls the docs navigation back to the tools and over again without leaving the guide", () => {
@@ -259,17 +255,17 @@ describe("the navigation both layouts share", () => {
     expect(onOpenLog).toHaveBeenCalledTimes(1);
   });
 
-  it("omits desktop top-bar duplicates from the sidebar while keeping Storage and Logs", () => {
+  it("omits desktop top-bar duplicates from the sidebar while keeping the app's own controls", () => {
     const onOpenSettings = vi.fn();
     const { container } = render(
       withSettings(<Masthead {...mastheadProps} onOpenSettings={onOpenSettings} supportHref="/docs/support" />),
     );
     const { sheet, side } = navs(container);
     // Each is a button, not a link: a dialog is not a URL.
-    for (const name of ["Saves & storage", "Logs"]) {
+    for (const name of ["Offline app", "Saves & storage", "Logs", "Theme", "Accent"]) {
       expect(rowNamed(side, name).tagName).toBe("BUTTON");
     }
-    for (const duplicate of ["GitHub", "Support the project", "Offline app", "Settings", "Theme", "Accent"]) {
+    for (const duplicate of ["GitHub", "Support the project", "Settings"]) {
       expect(within(side).queryByText(duplicate)).toBeNull();
     }
     for (const phoneRow of ["GitHub", "Support the project", "Offline app", "Settings"]) {
@@ -282,7 +278,7 @@ describe("the navigation both layouts share", () => {
 
 describe("dismissing an open picker", () => {
   const openAccent = (container: HTMLElement) => {
-    const tool = container.querySelector(".topbar-tools .accent-tool") as HTMLButtonElement;
+    const tool = container.querySelector(".side-nav .accent-tool") as HTMLButtonElement;
     fireEvent.click(tool);
     return tool;
   };
@@ -301,7 +297,7 @@ describe("dismissing an open picker", () => {
     const { container } = render(withSettings(<Masthead {...mastheadProps} />));
     const tool = openAccent(container);
 
-    fireEvent.pointerDown(container.querySelector(".topbar-tools .accent-tray") as HTMLElement);
+    fireEvent.pointerDown(container.querySelector(".side-nav .accent-tray") as HTMLElement);
 
     expect(tool.getAttribute("aria-expanded")).toBe("true");
   });
@@ -674,11 +670,11 @@ describe("the pull request build tag", () => {
 describe("the theme control", () => {
   it("names the choice that is on, and changes it when another is picked", () => {
     const { container } = render(withSettings(<Masthead {...mastheadProps} />));
-    const themeTool = container.querySelector('.topbar-tools .tool[aria-label^="Theme"]') as HTMLButtonElement;
+    const themeTool = container.querySelector('.side-nav .tool[aria-label^="Theme"]') as HTMLButtonElement;
     expect(themeTool.getAttribute("aria-label")).toBe("Theme: Match system");
 
     fireEvent.click(themeTool);
-    fireEvent.click(container.querySelectorAll('.topbar-tools [role="menuitemradio"]')[1] as HTMLButtonElement);
+    fireEvent.click(container.querySelectorAll('.side-nav [role="menuitemradio"]')[1] as HTMLButtonElement);
 
     expect(themeTool.getAttribute("aria-label")).toBe("Theme: Dark");
   });

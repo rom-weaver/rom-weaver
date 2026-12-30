@@ -262,12 +262,18 @@ const requestStatus = (url, { headers = {}, maxRedirects = 5 } = {}) =>
 // The settings console repeats the phone dock, so the page's own Menu is the one that controls the sheet.
 const PAGE_DOCK_MENU = '.dock-menu[aria-controls="menu-sheet"]';
 
-/** Picks a theme from the header tool the viewport shows. */
+/** Picks a theme from the sidebar row, or from the phone Menu, which it closes again. */
 async function chooseTheme(page, theme) {
   if ((await page.locator("html").getAttribute("data-theme")) === theme) return;
+  const throughMenu = !(await page.locator(".theme-tool:visible").count());
+  if (throughMenu) await page.locator(PAGE_DOCK_MENU).click();
   await page.locator(".theme-tool:visible").first().click();
   await page.locator(`[role="menuitemradio"][data-theme-choice="${theme}"]:visible`).first().click();
   await page.waitForFunction((expected) => document.documentElement.dataset.theme === expected, theme);
+  if (throughMenu) {
+    await page.locator(PAGE_DOCK_MENU).click();
+    await page.locator("#menu-sheet").waitFor({ state: "hidden" });
+  }
 }
 
 const openSettingsPanel = async (page) => {

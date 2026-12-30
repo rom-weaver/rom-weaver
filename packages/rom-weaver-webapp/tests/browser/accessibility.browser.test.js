@@ -1416,15 +1416,7 @@ describe("webapp responsive navigation", () => {
 
     const sortLabels = (items) => items.sort((left, right) => left.localeCompare(right));
     expect(sortLabels(labels(".menu-sheet"))).toEqual(
-      sortLabels([
-        ...labels(".side-nav"),
-        "GitHub",
-        "Support the project",
-        "Settings",
-        "Offline app",
-        "Theme",
-        "Accent",
-      ]),
+      sortLabels([...labels(".side-nav"), "GitHub", "Support the project", "Settings"]),
     );
     expect(host.querySelector(".dock-app")).toBeNull();
     expect(host.querySelector(".dock .dock-tab:last-child")?.classList.contains("dock-menu")).toBe(true);

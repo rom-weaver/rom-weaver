@@ -36,14 +36,13 @@ const THEME_CHOICES: ReadonlyArray<{
 /** Nav panels MUST enter the top layer so the scroll boxes cannot clip them. */
 const useNavToolPopover = (
   open: boolean,
-  navRow: boolean,
   buttonRef: RefObject<HTMLButtonElement | null>,
   panelRef: RefObject<HTMLDivElement | null>,
 ) => {
   useLayoutEffect(() => {
     const button = buttonRef.current;
     const panel = panelRef.current;
-    if (!(open && navRow && button && panel)) return undefined;
+    if (!(open && button && panel)) return undefined;
 
     if (typeof panel.showPopover === "function") panel.showPopover();
     else panel.removeAttribute("popover");
@@ -74,7 +73,7 @@ const useNavToolPopover = (
       window.removeEventListener("scroll", position, true);
       if (typeof panel.hidePopover === "function" && panel.matches(":popover-open")) panel.hidePopover();
     };
-  }, [open, navRow, buttonRef, panelRef]);
+  }, [open, buttonRef, panelRef]);
 };
 
 /**
@@ -84,12 +83,10 @@ const useNavToolPopover = (
  */
 const ThemeTile = ({
   localizer,
-  navRow = false,
   onToggle,
   open,
 }: {
   localizer: Localizer;
-  navRow?: boolean;
   onToggle: (button: HTMLButtonElement | null) => void;
   open: boolean;
 }) => {
@@ -99,16 +96,16 @@ const ThemeTile = ({
   // Touch browsers can synthesize a click with detail=0, so capture the
   // pointer before the click and keep keyboard activation centered.
   const themePointerRef = useRef<{ x: number; y: number } | null>(null);
-  useNavToolPopover(open, navRow, buttonRef, panelRef);
+  useNavToolPopover(open, buttonRef, panelRef);
   const label = localizer.message("ui.tools.theme");
   const current = THEME_CHOICES.find((choice) => choice.value === preference);
   const currentName = localizer.message(current?.label ?? "ui.theme.matchSystem");
   return (
-    <span className={navRow ? "tool-anchor nav-tool-anchor" : "tool-anchor"}>
+    <span className="tool-anchor nav-tool-anchor">
       <button
         aria-expanded={open}
         aria-label={`${label}: ${currentName}`}
-        className={navRow ? "tool theme-tool nav-row nav-tool" : "tool theme-tool"}
+        className="tool theme-tool nav-row nav-tool"
         onClick={() => onToggle(buttonRef.current)}
         ref={buttonRef}
         type="button"
@@ -120,21 +117,10 @@ const ThemeTile = ({
           <SunMedium className="ico-sun" />
           <span className="theme-auto-badge" data-badge={localizer.message("ui.theme.autoBadge")} />
         </span>
-        {navRow ? (
-          <span className="nav-row-label">{label}</span>
-        ) : (
-          <span aria-hidden="true" className="tip">
-            {label}
-          </span>
-        )}
+        <span className="nav-row-label">{label}</span>
       </button>
       {open ? (
-        <div
-          className={navRow ? "tool-pop nav-tool-pop" : "tool-pop"}
-          popover={navRow ? "manual" : undefined}
-          ref={panelRef}
-          role="menu"
-        >
+        <div className="tool-pop nav-tool-pop" popover="manual" ref={panelRef} role="menu">
           <p className="tool-pop-head">{label}</p>
           {THEME_CHOICES.map((choice) => (
             <button
@@ -192,7 +178,6 @@ const ThemeTile = ({
 const AccentTile = ({
   localizer,
   name,
-  navRow = false,
   onChange,
   onToggle,
   open,
@@ -200,7 +185,6 @@ const AccentTile = ({
   localizer: Localizer;
   /** Radio group name. Two pickers share the page, and one name would join them. */
   name: string;
-  navRow?: boolean;
   onChange: (accent: string) => void;
   onToggle: (button: HTMLButtonElement | null) => void;
   open: boolean;
@@ -208,7 +192,7 @@ const AccentTile = ({
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const trayRef = useRef<HTMLDivElement | null>(null);
-  useNavToolPopover(open, navRow, buttonRef, panelRef);
+  useNavToolPopover(open, buttonRef, panelRef);
   const accent = useAccent();
   const label = localizer.message("ui.tools.accent");
   const currentLabel = ACCENTS.find((entry) => entry.value === accent)?.label ?? "";
@@ -221,31 +205,21 @@ const AccentTile = ({
   }, [open]);
 
   return (
-    <span className={navRow ? "tool-anchor nav-tool-anchor" : "tool-anchor"}>
+    <span className="tool-anchor nav-tool-anchor">
       <button
         aria-expanded={open}
         aria-label={`${label}: ${currentLabel}`}
-        className={navRow ? "tool accent-tool nav-row nav-tool" : "tool accent-tool"}
+        className="tool accent-tool nav-row nav-tool"
         onClick={() => onToggle(buttonRef.current)}
         ref={buttonRef}
         type="button"
       >
         <Paintbrush aria-hidden="true" />
         <span aria-hidden="true" className="accent-tool-dot" />
-        {navRow ? (
-          <span className="nav-row-label">{label}</span>
-        ) : (
-          <span aria-hidden="true" className="tip">
-            {label}
-          </span>
-        )}
+        <span className="nav-row-label">{label}</span>
       </button>
       {open ? (
-        <div
-          className={navRow ? "tool-pop accent-pop nav-tool-pop" : "tool-pop accent-pop"}
-          popover={navRow ? "manual" : undefined}
-          ref={panelRef}
-        >
+        <div className="tool-pop accent-pop nav-tool-pop" popover="manual" ref={panelRef}>
           <p className="tool-pop-head">{`${label}: ${currentLabel}`}</p>
           <div aria-label={label} className="accent-tray" ref={trayRef} role="radiogroup">
             {ACCENTS.map((entry) => (

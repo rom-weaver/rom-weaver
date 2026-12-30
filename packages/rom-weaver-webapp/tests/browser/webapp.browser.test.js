@@ -889,12 +889,12 @@ test("enabled PPF undo and Identify are named in the nav on desktop and phone", 
     expect(document.querySelector(`.dock-tab[data-mode="identify"]`)).toBeTruthy();
     expect(document.querySelector(`.dock-tab[data-mode="ppf-undo"]`)).toBeNull();
     expect(getComputedStyle(document.querySelector(".panel-view-toggle")).display).not.toBe("none");
-    // Desktop top bar owns Support, Settings, and Offline app; phone Menu carries all of them.
+    // Desktop top bar owns Support and Settings; phone Menu carries all of them.
     if (width < 1000) await openMenuSheet();
     const expectedRows =
       width < 1000
         ? ["Docs", "Support the project", "Settings", "Offline app", "Saves & storage", "Logs"]
-        : ["Docs", "Saves & storage", "Logs"];
+        : ["Docs", "Offline app", "Saves & storage", "Logs", "Theme", "Accent"];
     for (const name of expectedRows) {
       expect(navRow(name, scope)).toBeTruthy();
     }
@@ -999,9 +999,25 @@ test("the hero help links wrap instead of overflowing in a long locale", async (
   await page.viewport(1280, 900);
 });
 
-test("the wordmark keeps its version while persistent status sits beside navigation", async () => {
+test("the header shows the offline status only while an update is ready", async () => {
+  for (const [width, slot] of [
+    [1280, ".desktop-runtime"],
+    [390, ".phone-runtime"],
+  ]) {
+    await page.viewport(width, 844);
+    mountWebappRoot();
+    await expect.poll(() => document.querySelector(`${slot} .sub-status`)).toBeTruthy();
+    expect(getComputedStyle(document.querySelector(slot)).display).toBe("none");
+    mountWebappRoot({ updateReady: true });
+    await expect.poll(() => document.querySelector(`${slot} .sub-status`)?.dataset.sw).toBe("update");
+    expect(document.querySelector(`${slot} .sub-status`).getBoundingClientRect().height).toBeGreaterThan(0);
+  }
   await page.viewport(1280, 900);
-  mountWebappRoot({ settings: { ...getDefaultSettings(), threads: 10 } });
+});
+
+test("the wordmark keeps its version while the update status sits beside navigation", async () => {
+  await page.viewport(1280, 900);
+  mountWebappRoot({ settings: { ...getDefaultSettings(), threads: 10 }, updateReady: true });
   await expect
     .poll(() => document.querySelector(".desktop-runtime .sub-status")?.getAttribute("aria-label") || "")
     .not.toBe("");
@@ -1506,11 +1522,11 @@ test("WebappRoot resolves an auto thread count the same way the Threads setting 
 });
 
 test("WebappRoot names diagnostics in the nav - the settings console owns them", async () => {
-  // Saves & storage and Logs are sidebar rows and Offline app sits in the top bar;
+  // Offline app, Saves & storage, and Logs are sidebar rows;
   // the console they open is still the one place the detail lives.
   mountWebappRoot();
   await expect.poll(() => navRow("Logs")).toBeTruthy();
-  expect(document.querySelector(".desktop-runtime .sub-status")).toBeTruthy();
+  expect(navRow("Offline app")).toBeTruthy();
   expect(navRow("Saves & storage")).toBeTruthy();
   await expect.element(page.getByRole("button", { name: "Copy console logs" })).not.toBeInTheDocument();
   await expect.element(page.getByRole("button", { name: "Mobile dev tools" })).not.toBeInTheDocument();
@@ -1855,8 +1871,6 @@ test("the phone header carries the desktop tools", async () => {
     "View source on GitHub",
     "Support the project",
     document.querySelector(".desktop-runtime .sub-status").getAttribute("aria-label"),
-    "Theme: Match system",
-    "Accent: Madder",
     "Settings",
   ]);
   for (const tile of tiles) expect(getComputedStyle(tile).display).not.toBe("none");
@@ -1947,13 +1961,14 @@ test("the Menu sheet stays on screen and scrolls on a short screen", async () =>
   await page.viewport(1280, 900);
 });
 
-test("Theme and Accent float above the phone menu without moving its rows", async () => {
-  // Desktop keeps Theme and Accent in the top bar; the phone menu sheet carries them as rows.
-  for (const [width, height] of [[390, 844]]) {
+test("Theme and Accent float above the sidebar and the phone menu without moving their rows", async () => {
+  for (const [width, height, scope] of [
+    [390, 844, ".menu-sheet"],
+    [1280, 900, ".side-nav"],
+  ]) {
     await page.viewport(width, height);
     mountWebappRoot();
-    const scope = ".menu-sheet";
-    await openMenuSheet();
+    if (scope === ".menu-sheet") await openMenuSheet();
     await expect.poll(() => document.querySelector(`${scope} .nav-group`)).toBeTruthy();
     const nav = document.querySelector(scope);
     const project = navRow("Home", scope).closest(".nav-group");

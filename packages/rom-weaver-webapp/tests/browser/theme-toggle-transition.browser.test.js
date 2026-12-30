@@ -90,7 +90,7 @@ const renderMasthead = async () => {
       }),
     ),
   );
-  const find = () => host.querySelector('.topbar-tools .tool[aria-label^="Theme"]');
+  const find = () => host.querySelector('.side-nav .tool[aria-label^="Theme"]');
   let toggle = find();
   for (let attempt = 0; !toggle && attempt < 50; attempt += 1) {
     await new Promise((resolve) => setTimeout(resolve, 20));
@@ -198,9 +198,9 @@ describe("theme toggle view-transition gate", () => {
   test("dissolves an accent change without a circular wipe", async () => {
     pretendIosWebKit();
     await renderMasthead();
-    const toggle = host.querySelector(".topbar-tools .accent-tool");
+    const toggle = host.querySelector(".side-nav .accent-tool");
     toggle.click();
-    const findChoice = () => host.querySelector('.topbar-tools .accent-chip:has(input[value="woad"])');
+    const findChoice = () => host.querySelector('.side-nav .accent-chip:has(input[value="woad"])');
     let choice = findChoice();
     for (let attempt = 0; !choice && attempt < 50; attempt += 1) {
       await new Promise((resolve) => setTimeout(resolve, 10));
@@ -233,12 +233,12 @@ describe("theme toggle view-transition gate", () => {
   test("uses the same accent dissolve after keyboard navigation", async () => {
     pretendIosWebKit();
     await renderMasthead();
-    const toggle = host.querySelector(".topbar-tools .accent-tool");
+    const toggle = host.querySelector(".side-nav .accent-tool");
     toggle.click();
-    let inputs = [...host.querySelectorAll(".topbar-tools .accent-chip input")];
+    let inputs = [...host.querySelectorAll(".side-nav .accent-chip input")];
     for (let attempt = 0; inputs.length === 0 && attempt < 50; attempt += 1) {
       await new Promise((resolve) => setTimeout(resolve, 10));
-      inputs = [...host.querySelectorAll(".topbar-tools .accent-chip input")];
+      inputs = [...host.querySelectorAll(".side-nav .accent-chip input")];
     }
     const selected = inputs.find((input) => input.checked);
     const target = inputs.find((input) => !input.checked);

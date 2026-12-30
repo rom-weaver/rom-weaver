@@ -650,7 +650,7 @@ describe("the unified dialog", () => {
     fireEvent.click(navRow(container, name));
   };
 
-  it("opens on Offline app from the top bar", async () => {
+  it("opens on Offline app from the header status", async () => {
     const { container } = await renderRoot();
 
     fireEvent.click(container.querySelector(".desktop-runtime .sub-status") as HTMLButtonElement);

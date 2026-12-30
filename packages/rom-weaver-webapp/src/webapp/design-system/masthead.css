@@ -877,19 +877,13 @@
   gap: 0;
   align-items: center;
 }
-.rw-app .shell-head-tools > .tool-separator {
-  align-self: center;
-  block-size: 24px;
-  background: var(--seam-strong);
+.rw-app .topbar-tools {
+  gap: 4px;
 }
-/* Project links stay left of the separator; browser status and controls stay
-   together on its right in both layouts. */
-.rw-app .tool-separator {
-  flex: none;
-  align-self: stretch;
-  inline-size: 1px;
-  margin-inline: 4px;
-  background: var(--seam);
+/* The top bar shows the offline status only while an update waits. The Offline
+   app nav row shows every state. */
+.rw-app .header-runtime:not(:has(> [data-sw="update"])) {
+  display: none;
 }
 
 /* ── ghost tools ──
@@ -1210,7 +1204,7 @@
 .rw-app .theme-auto-icon svg {
   mask-image: radial-gradient(circle at 85% 85%, #0000 8px, #000 8.5px);
 }
-/* The top-bar button carries the mark always; it shows only while auto. */
+/* The nav row carries the mark always; it shows only while auto. */
 :root:not([data-theme-preference="auto"]) .rw-app .theme-tool .theme-auto-badge {
   display: none;
 }
@@ -1526,7 +1520,8 @@
     gap: var(--sp-s);
     padding-block: var(--sp-m);
   }
-  .rw-app .side-rail .nav-row {
+  .rw-app .side-rail .nav-row,
+  .rw-app .side-rail .nav-tool-anchor .tool.nav-tool {
     min-block-size: 32px;
     padding-block: 6px;
   }
@@ -1589,27 +1584,12 @@
   }
   @media (max-width: 599px) {
     .rw-app .shell-head-tools .tool {
-      width: 32px;
+      width: 40px;
     }
   }
   @media (max-width: 449px) {
     .rw-app .brand-word {
       font-size: 1.2rem;
-    }
-    .rw-app .shell-head-tools > .tool-separator {
-      margin-inline: 2px;
-    }
-    .rw-app .shell-head-tools .tool {
-      width: 28px;
-    }
-  }
-  @media (min-width: 400px) and (max-width: 599px) {
-    .rw-app .shell-head-tools {
-      gap: 2px;
-    }
-    .rw-app .shell-head-tools .tool {
-      width: 32px;
-      height: 40px;
     }
   }
   @media (max-width: 389px) {
@@ -1638,7 +1618,7 @@
       font-size: 1.08rem;
     }
     .rw-app .shell-head-tools .tool {
-      width: 24px;
+      width: 36px;
     }
   }
   /* The trailing pair would paint its tooltip past the window edge and give

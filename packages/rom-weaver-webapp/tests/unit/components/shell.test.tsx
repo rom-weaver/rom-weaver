@@ -133,8 +133,11 @@ describe("Masthead", () => {
       "Trim",
       "Save Editor",
       "Quick",
+      "Offline app",
       "Saves & storage",
       "Logs",
+      "Theme",
+      "Accent",
     ]);
     const project = nav.querySelector("#tab-home")?.closest(".nav-group");
     expect(Array.from(project?.querySelectorAll(".nav-row-label") ?? []).map((label) => label.textContent)).toEqual([
@@ -184,15 +187,7 @@ describe("Masthead", () => {
     fireEvent.click(container.querySelector(".dock-menu") as HTMLButtonElement);
 
     expect(rowsOf(sheet).toSorted()).toEqual(
-      [
-        ...rowsOf(container.querySelector(".side-nav")),
-        "GitHub",
-        "Support the project",
-        "Settings",
-        "Offline app",
-        "Theme",
-        "Accent",
-      ].toSorted(),
+      [...rowsOf(container.querySelector(".side-nav")), "GitHub", "Support the project", "Settings"].toSorted(),
     );
     expect(Array.from(sheet.querySelectorAll(".nav-group-label")).map((heading) => heading.textContent)).toEqual([
       "Patches",
@@ -259,16 +254,16 @@ describe("Masthead", () => {
     expect(menu.textContent).toBe("Menu");
   });
 
-  it("closes a header popover when the sheet opens, so Escape goes to the sheet", () => {
+  it("closes a sidebar popover when the sheet opens, so Escape goes to the sheet", () => {
     const { container } = render(withSettings(<Masthead {...mastheadProps} />));
     // Keyboard activation fires click with no pointerdown. Nothing else closes
     // the popover, which would paint over the sheet.
-    fireEvent.click(container.querySelector('.shell-head-tools .tool[aria-label^="Theme"]') as HTMLButtonElement);
-    expect(container.querySelector('.shell-head-tools [role="menuitemradio"]')).toBeTruthy();
+    fireEvent.click(container.querySelector('.side-nav .tool[aria-label^="Theme"]') as HTMLButtonElement);
+    expect(container.querySelector('.side-nav [role="menuitemradio"]')).toBeTruthy();
     fireEvent.click(container.querySelector(".dock-menu") as HTMLButtonElement);
     const sheet = container.querySelector(".menu-sheet") as HTMLElement;
     expect(sheet.hidden).toBe(false);
-    expect(container.querySelector('.shell-head-tools [role="menuitemradio"]')).toBeNull();
+    expect(container.querySelector('.side-nav [role="menuitemradio"]')).toBeNull();
     fireEvent.keyDown(document, { key: "Escape" });
     expect(sheet.hidden).toBe(true);
   });
@@ -403,35 +398,16 @@ describe("Masthead", () => {
     expect(container.querySelector(".guide-nav")).not.toBeNull();
   });
 
-  it("puts project links before the separator and device controls after it in the top bar and the phone header", () => {
+  it("keeps the project links, then Settings, in the top bar and the phone header", () => {
     const onOpenSettings = vi.fn();
     const { container } = render(withSettings(<Masthead {...mastheadProps} onOpenSettings={onOpenSettings} />));
     const names = (scope: string) =>
       Array.from(container.querySelectorAll(`${scope} .tool`)).map((tool) => tool.getAttribute("aria-label"));
-    const expected = [
-      "View source on GitHub",
-      "Support the project",
-      "Saving an offline copy",
-      "Theme: Match system",
-      "Accent: Madder",
-      "Settings",
-    ];
-    expect(names(".topbar-tools")).toEqual(expected);
-    expect(names(".shell-head-tools")).toEqual(expected);
+    // The stylesheet hides the offline status between them until an update is ready.
+    const expected = ["View source on GitHub", "Support the project", "Saving an offline copy", "Settings"];
     for (const scope of [".topbar-tools", ".shell-head-tools"]) {
-      const tools = container.querySelector(scope) as HTMLElement;
-      const separator = tools.querySelector(".tool-separator");
-      const previous = separator?.previousElementSibling;
-      const previousTools = previous?.matches(".tool")
-        ? [previous]
-        : Array.from(previous?.querySelectorAll(".tool") ?? []);
-      const previousTool = previousTools.at(-1);
-      expect(previousTool?.getAttribute("aria-label")).toBe("Support the project");
-      expect(separator?.nextElementSibling?.querySelector(".tool")?.getAttribute("aria-label")).toBe(
-        "Saving an offline copy",
-      );
-      const docs = tools.querySelector('[aria-label="Docs"]');
-      expect(docs).toBeNull();
+      expect(names(scope)).toEqual(expected);
+      expect(container.querySelector(`${scope} [aria-label="Docs"]`)).toBeNull();
     }
     fireEvent.click(container.querySelector('.topbar-tools .tool[aria-label="Settings"]') as HTMLButtonElement);
     expect(onOpenSettings).toHaveBeenCalledTimes(1);
@@ -442,29 +418,29 @@ describe("Masthead", () => {
 
   it("offers theme as three named choices rather than a cycle", () => {
     const { container } = render(withSettings(<Masthead {...mastheadProps} />));
-    const theme = container.querySelector('.topbar-tools .tool[aria-label^="Theme"]') as HTMLButtonElement;
+    const theme = container.querySelector('.side-nav .tool[aria-label^="Theme"]') as HTMLButtonElement;
     expect(theme.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(theme);
-    const items = Array.from(container.querySelectorAll('.topbar-tools [role="menuitemradio"]'));
+    const items = Array.from(container.querySelectorAll('.side-nav [role="menuitemradio"]'));
     expect(items.map((item) => item.firstChild?.nextSibling?.textContent)).toEqual(["Light", "Dark", "Match system"]);
     // "Match system" says which theme that currently resolves to.
     expect(items[2]?.querySelector(".tool-pop-note")?.textContent).toBeTruthy();
     fireEvent.click(items[0] as HTMLButtonElement);
     expect(document.documentElement.getAttribute("data-theme")).toBe("light");
-    expect(container.querySelector('.topbar-tools [role="menu"]')).toBeNull();
+    expect(container.querySelector('.side-nav [role="menu"]')).toBeNull();
   });
 
   it("opens only the accent picker that was pressed", () => {
     const onAccentChange = vi.fn();
     const { container } = render(withSettings(<Masthead {...mastheadProps} onAccentChange={onAccentChange} />));
-    const button = container.querySelector(".topbar-tools .accent-tool") as HTMLButtonElement;
+    const button = container.querySelector(".side-nav .accent-tool") as HTMLButtonElement;
     expect(button.getAttribute("aria-expanded")).toBe("false");
     expect(container.querySelector(".accent-tray")).toBeNull();
     fireEvent.click(button);
-    const swatches = Array.from(container.querySelectorAll<HTMLInputElement>(".topbar-tools .accent-tray input"));
+    const swatches = Array.from(container.querySelectorAll<HTMLInputElement>(".side-nav .accent-tray input"));
     expect(swatches.length).toBe(6);
-    // Four copies of the pair are on the page: the chrome copy and the nav copy
-    // of each layout. A key of "accent" alone opened every one of them at once.
+    // The sidebar and the Menu sheet each carry the pair. A key of "accent"
+    // alone would open both at once.
     expect(container.querySelectorAll(".accent-tray").length).toBe(1);
     expect(swatches.filter((swatch) => swatch.checked).map((swatch) => swatch.value)).toEqual(["madder"]);
     fireEvent.click(swatches[1] as HTMLInputElement);
@@ -484,12 +460,12 @@ describe("Masthead", () => {
     });
     // One shared name would make the pickers one radio group and leave only one
     // of them able to show a choice.
-    // The top bar, phone header and Menu sheet each carry one; the sidebar does not.
-    expect(names.length).toBe(3);
-    expect(new Set(names).size).toBe(3);
+    // The sidebar and the Menu sheet each carry one; the top bar and phone header do not.
+    expect(names.length).toBe(2);
+    expect(new Set(names).size).toBe(2);
   });
 
-  it("keeps top-bar controls out of the sidebar App group and puts them in the phone Menu sheet", () => {
+  it("lists the offline app, theme, and accent in the App group of the sidebar and of the phone Menu sheet", () => {
     const { container } = render(withSettings(<Masthead {...mastheadProps} />));
     expect(container.querySelector(".nav-appearance")).toBeNull();
     fireEvent.click(container.querySelector(".dock-menu") as HTMLButtonElement);
@@ -497,8 +473,11 @@ describe("Masthead", () => {
       (group) => group.querySelector(".nav-group-label")?.textContent === "App",
     );
     expect(Array.from(device?.querySelectorAll(".nav-row-label") ?? []).map((label) => label.textContent)).toEqual([
+      "Offline app",
       "Saves & storage",
       "Logs",
+      "Theme",
+      "Accent",
     ]);
     const sheetDevice = Array.from(container.querySelectorAll(".menu-sheet .nav-group")).find(
       (group) => group.querySelector(".nav-group-label")?.textContent === "App",
@@ -507,7 +486,8 @@ describe("Masthead", () => {
       ["Settings", "Offline app", "Saves & storage", "Logs", "Theme", "Accent"],
     );
     expect(container.querySelector(".menu-sheet .accent-tool")).not.toBeNull();
-    expect(container.querySelector(".shell-head-tools .accent-tool")).not.toBeNull();
+    expect(container.querySelector(".side-nav .accent-tool")).not.toBeNull();
+    expect(container.querySelector(".shell-head-tools .accent-tool, .topbar-tools .accent-tool")).toBeNull();
     expect(container.querySelector(".menu-sheet .sub-status")).toBeNull();
     expect(container.querySelector(".phone-runtime .sub-status-text")?.textContent).toBe(
       container.querySelector(".desktop-runtime .sub-status-text")?.textContent,
@@ -569,7 +549,7 @@ describe("Masthead", () => {
 
   it("closes an open picker on Escape", () => {
     const { container } = render(withSettings(<Masthead {...mastheadProps} />));
-    fireEvent.click(container.querySelector(".topbar-tools .accent-tool") as HTMLButtonElement);
+    fireEvent.click(container.querySelector(".side-nav .accent-tool") as HTMLButtonElement);
     expect(container.querySelector(".accent-tray")).toBeTruthy();
     fireEvent.keyDown(document, { key: "Escape" });
     expect(container.querySelector(".accent-tray")).toBeNull();

@@ -52,7 +52,7 @@ const newsMark = (hasNews: boolean, localizer: Localizer, name: string) =>
 
 const isSheetTool = (tool: string | null) => tool === "theme:sheet" || tool === "accent:sheet";
 const NO_ENTRY_LINKS: readonly WorkflowEntryLink[] = [];
-const DESKTOP_TOPBAR_NAV_IDS = new Set(["github", "settings", "status", "support"]);
+const DESKTOP_TOPBAR_NAV_IDS = new Set(["github", "settings", "support"]);
 
 /** An entry page shows a tab's view at its own URL. That tab is not the current page, so its link must navigate. */
 const tabRouting = (currentTab: string, currentEntry: string | null) => {
@@ -701,21 +701,19 @@ const Masthead = ({
       ) : null}
     </span>
   );
-  /* Theme, accent, and settings appear in the chrome (the top bar on desktop,
-     the brand row on the phone) and again inside navigation, so each copy owns
-     its own popover key and radio group name. */
-  const appearanceTiles = (scope: string, navRow = false) => (
+  /* Theme and accent close the App group in the desktop sidebar and in the
+     phone Menu. Both copies are in the DOM at once, so each owns its own
+     popover key and radio group name. */
+  const appearanceTiles = (scope: "rail" | "sheet") => (
     <>
       <ThemeTile
         localizer={localizer}
-        navRow={navRow}
         onToggle={(button) => toggleTool(`theme:${scope}`, button)}
         open={openTool === `theme:${scope}`}
       />
       <AccentTile
         localizer={localizer}
         name={`shell-accent-${scope}`}
-        navRow={navRow}
         onChange={(accent) => onAccentChange?.(accent)}
         onToggle={(button) => toggleTool(`accent:${scope}`, button)}
         open={openTool === `accent:${scope}`}
@@ -732,7 +730,14 @@ const Masthead = ({
     />
   );
   const toolRail = (idPrefix?: string) => (
-    <SideNav idPrefix={idPrefix} localizer={localizer} navLabel={navLabel} sections={railSections} />
+    <SideNav
+      idPrefix={idPrefix}
+      localizer={localizer}
+      navLabel={navLabel}
+      sections={railSections.map((section) =>
+        section.id === "device" ? { ...section, content: appearanceTiles("rail") } : section,
+      )}
+    />
   );
   const projectTiles = (
     <ProjectTiles
@@ -746,9 +751,8 @@ const Masthead = ({
   const headerTools = (scope: "desktop" | "phone") => (
     <>
       {projectTiles}
-      <span aria-hidden="true" className="tool-separator" />
+      {/* Hidden until an update is ready (masthead.css). The Offline app nav row always shows the state. */}
       <span className={`${scope}-runtime header-runtime`}>{headerStatus}</span>
-      {appearanceTiles(scope)}
       {settingsTile}
     </>
   );
@@ -802,9 +806,9 @@ const Masthead = ({
             <aside className="side-rail">{toolRail()}</aside>
           )}
         </div>
-        {/* Desktop top bar: the one box that reaches everything, and the controls
-          that change this browser rather than the app. No destinations, so
-          nothing in the app is listed in two navigations. */}
+        {/* Desktop top bar: the one box that reaches everything, the project
+          links, and Settings. No destinations, so nothing in the app is listed
+          in two navigations. */}
         <div className="topbar">
           <div className="topbar-find-wrap">
             <button
@@ -870,7 +874,7 @@ const Masthead = ({
       {/* The parser-time resolver runs here, after the identity slots exist. */}
       <span className="shell-identity" hidden />
       <MenuSheet
-        appearance={appearanceTiles("sheet", true)}
+        appearance={appearanceTiles("sheet")}
         localizer={localizer}
         onClose={closeMenu}
         open={menuOpen}
