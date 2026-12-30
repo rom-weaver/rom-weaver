@@ -956,7 +956,7 @@ impl Z3dsContainerHandler {
         Ok(threads)
     }
 
-    /// Reserve the heap for a threaded extract whose tasks are single large frames, and return the
+    /// Reserve the heap for a threaded extract whose tasks are single large frames. Return the
     /// threads that fit in it. Smaller frames go through the recycled chunk pool instead.
     fn reserve_large_frame_heap(
         input: &Z3dsExtractInput<'_>,

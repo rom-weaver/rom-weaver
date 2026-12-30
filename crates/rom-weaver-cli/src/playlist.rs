@@ -542,7 +542,7 @@ fn plan_playlist(
     Ok(discs)
 }
 
-/// A disc or ROM and the files it needs beside it, each as (source, name beside the disc).
+/// A disc or ROM and the files it needs beside it. Each is (source, name beside the disc).
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) struct DiscFiles {
     /// The disc sheet's text naming its renamed tracks; `None` when nothing was renamed or the

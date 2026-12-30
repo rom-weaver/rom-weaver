@@ -559,10 +559,9 @@ pub fn set_test_worker_limit(limit: Option<usize>) {
     TEST_WORKER_LIMIT.with(|state| state.set(limit));
 }
 
-/// Builder for the worker at `index` in a group that can finish with fewer. The browser serves
-/// spawns from a fixed pool and refuses one it has no slot for. `thread::spawn` and `Scope::spawn`
-/// panic on that, which leaves a browser run unanswered, so callers MUST use this builder and
-/// carry on with the workers that started.
+/// Builder for the worker at `index` in a group that can finish with fewer. The browser refuses a
+/// worker when its fixed pool is full, and `thread::spawn` and `Scope::spawn` panic on that.
+/// Callers MUST use this builder and carry on with the workers that started.
 ///
 /// Debug builds also refuse from `ROM_WEAVER_TEST_WORKER_LIMIT` workers on, for tests.
 pub fn worker_builder(index: usize) -> std::io::Result<std::thread::Builder> {

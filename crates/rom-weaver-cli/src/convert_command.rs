@@ -887,8 +887,8 @@ impl CliApp {
         Ok(self.compress_create(plan, vec![input], run.args.output.clone(), run.context))
     }
 
-    /// ZIP and 7z hold any files: an archive keeps its members, anything else is packed as its
-    /// ROM or its disc with every track.
+    /// ZIP and 7z hold any files. An archive keeps its members. Anything else is packed as its ROM
+    /// or its disc with every track.
     fn convert_to_archive(&self, run: &ConvertRun<'_>) -> Result<OperationReport> {
         let mut plan = self.plan_convert_container(run)?;
         let mut source = run.args.input.clone();

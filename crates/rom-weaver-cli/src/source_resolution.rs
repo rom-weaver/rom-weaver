@@ -589,7 +589,7 @@ impl CliApp {
         Ok(readable.then_some(handler))
     }
 
-    /// Unpack `source` to the one ROM or disc image inside it, a disc sheet standing for its
+    /// Unpack `source` to the one ROM or disc image inside it. A disc sheet stands for its
     /// tracks. Returns `source` itself when it is not a container.
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn resolve_convert_payload(

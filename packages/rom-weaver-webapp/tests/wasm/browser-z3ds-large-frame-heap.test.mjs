@@ -78,7 +78,7 @@ async function buildLargeFrameZ3ds() {
   return archive;
 }
 
-// V8 can trap a worker when the heap grows beside it, and the extract then never finishes.
+// V8 can trap a worker when the heap grows beside it. The extract then never finishes.
 it("z3ds extract of 32 MiB frames does not grow the heap beside running workers", async () => {
   await withTempFixture(async ({ dir, opfsHandle, worker }) => {
     const input = joinGuestPath(dir, "image.z3ds");
