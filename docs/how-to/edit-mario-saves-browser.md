@@ -1,21 +1,50 @@
 # How to edit Mario saves online
 
-Edit Super Mario World, Super Mario 64, Mario Kart, Paper Mario, or Mario Party saves. Use rom-weaver's [Save Editor](https://rom-weaver.com/rom-save-editor).
+Edit a Mario save in your browser and download a copy with its checksums repaired. Files stay on your device.
 
-Download an edited copy with its checksums repaired. Files stay on your device.
+It works with Super Mario World, Super Mario 64, Mario Kart, Paper Mario, Mario Party, and more. [See which games work](#which-games-work).
+
+You need the game's own save file, such as `.srm`, `.sav`, `.eep`, `.fla`, or `.gci`. An emulator save state does not work.
 
 <!-- START doctoc -->
 ## Table of contents
 
-- [Which games work?](#which-games-work)
-- [What do you need?](#what-do-you-need)
 - [Edit the save](#edit-the-save)
+- [Test the edited save](#test-the-edited-save)
 - [Start a new Super Mario World file](#start-a-new-super-mario-world-file)
 - [Can I edit a ROM hack save?](#can-i-edit-a-rom-hack-save)
-- [Test the edited save](#test-the-edited-save)
+- [What do you need?](#what-do-you-need)
+- [Which games work?](#which-games-work)
 - [Related](#related)
 
 <!-- END doctoc -->
+
+## Edit the save
+
+1. Open [Save Editor](https://rom-weaver.com/rom-save-editor) and add the save file. Played it in the Emulator here? [Open it from there](edit-game-saves.md#other-ways-to-open-a-save).
+2. If it asks, select **Choose game profile**. Pick the game and file, such as **Super Mario 64 (EEPROM, Mario A)**, then select **Open profile**.
+3. Check the integrity result. If it blocks editing, go back to a good backup.
+4. Change the fields. Select **Preview changes**, then **Write edited copy**. If the file did not save, select **Download edited copy**.
+
+Your original file stays unchanged. Other files in the save stay as they were.
+
+## Test the edited save
+
+Load the copy in your emulator. Or select **Choose ROM and test** to play it in the browser. [Test the edited copy](edit-game-saves.md#test-the-edited-copy) covers both.
+
+## Start a new Super Mario World file
+
+[Create game saves in the browser](create-game-saves-browser.md) generates a fresh Super Mario World save at Yoshi's House without a template.
+
+## Can I edit a ROM hack save?
+
+The editor lists retail games only. A Super Mario World or Super Mario 64 hack save opens only if it passes the retail game's checks. Passing them does not prove the hack uses the same data locations. Test the edited copy before you rely on it.
+
+## What do you need?
+
+- The game's battery save from your emulator, such as `.srm`, `.sav`, `.eep`, `.fla`, or `.gci`. An emulator save state does not work.
+- For the Galaxy games, the decrypted `GameData.bin`. The console-encrypted `data.bin` does not open.
+- For the Nintendo 64 games, the libretro Mupen64Plus-Next combined `.srm` also opens. Super Mario 64, Paper Mario, and both Mario Party games need the canonical byte order. The editor rejects a byte-swapped save.
 
 ## Which games work?
 
@@ -45,50 +74,14 @@ Download an edited copy with its checksums repaired. Files stay on your device.
 
 The [schema catalog](../../data/save-schemas/README.md) lists every field and omission for each game.
 
-## What do you need?
+These games open without a game choice:
 
-- The game's battery save from your emulator, such as `.srm`, `.sav`, `.eep`, `.fla`, or `.gci`. An emulator save state does not work.
-- For the Galaxy games, the decrypted `GameData.bin`. The console-encrypted `data.bin` does not open.
-- For the Nintendo 64 games, the libretro Mupen64Plus-Next combined `.srm` also opens. Super Mario 64, Paper Mario, and both Mario Party games need the canonical byte order. The editor rejects a byte-swapped save.
+- Super Nintendo: Super Mario World and Super Mario World 2: Yoshi's Island
+- Nintendo DS and 3DS: Super Mario 64 DS, New Super Mario Bros., Mario & Luigi: Bowser's Inside Story, Mario Kart DS, and Mario Kart 7
+- GameCube: Mario Kart: Double Dash!!, Mario Party 4, Mario Party 5, Mario Party 6, Paper Mario: The Thousand-Year Door, and Super Mario Sunshine
+- Wii: Super Mario Galaxy and Super Mario Galaxy 2
 
-## Edit the save
-
-To open a save from the built-in Emulator, see [Other ways to open a save](edit-game-saves.md#other-ways-to-open-a-save). It also covers picking the game before you add the file.
-
-1. Open [Save Editor](https://rom-weaver.com/rom-save-editor).
-2. Add the save file. These games open without a game choice:
-   - Super Mario World
-   - Super Mario World 2: Yoshi's Island
-   - Super Mario 64 DS
-   - New Super Mario Bros.
-   - Mario & Luigi: Bowser's Inside Story
-   - Mario Kart DS
-   - Mario Kart 7
-   - Mario Kart: Double Dash!!
-   - Mario Party 4
-   - Mario Party 5
-   - Mario Party 6
-   - Paper Mario: The Thousand-Year Door
-   - Super Mario Sunshine
-   - Super Mario Galaxy and Super Mario Galaxy 2
-3. For the other games, select **Choose game profile**. Pick the game and file, such as **Super Mario 64 (EEPROM, Mario A)**, then select **Open profile**.
-4. Check the integrity result. If checks block editing, restore a known-good backup.
-5. Change the fields, then select **Preview changes**.
-6. Select **Write edited copy**. If the file did not save, select **Download edited copy**.
-
-Your original file stays unchanged. Other files in the save stay as they were.
-
-## Start a new Super Mario World file
-
-[Create game saves in the browser](create-game-saves-browser.md) generates a fresh Super Mario World save at Yoshi's House without a template.
-
-## Can I edit a ROM hack save?
-
-The editor lists retail games only. A Super Mario World or Super Mario 64 hack save opens only if it passes the retail game's checks. Passing them does not prove the hack uses the same data locations. Test the edited copy before you rely on it.
-
-## Test the edited save
-
-Load the copy in your emulator. Or select **Choose ROM and test** to play it in the browser. [Test the edited copy](edit-game-saves.md#test-the-edited-copy) covers both.
+The others ask you to choose.
 
 ## Related
 

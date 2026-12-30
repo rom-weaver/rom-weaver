@@ -1,13 +1,11 @@
 # Install the CLI
 
-Every way to install the rom-weaver CLI: package managers, verified install scripts, npm, and Docker. Building from source is the fallback.
-
-Each method installs the same `rom-weaver` CLI; pick the one that fits your machine and move on to your [first apply](../tutorials/cli-first-weave.md#first-apply).
+Install the `rom-weaver` CLI on macOS, Linux, or Windows with one command, then check that it runs. Every method installs the same program.
 
 <!-- START doctoc -->
 ## Table of contents
 
-- [Prebuilt install](#prebuilt-install)
+- [Pick your install command](#pick-your-install-command)
 - [Homebrew (macOS arm64/Intel, Linux arm64/x86-64)](#homebrew-macos-arm64intel-linux-arm64x86-64)
 - [Scoop (Windows)](#scoop-windows)
 - [Install script (macOS, Linux)](#install-script-macos-linux)
@@ -18,6 +16,7 @@ Each method installs the same `rom-weaver` CLI; pick the one that fits your mach
 - [Run in Docker](#run-in-docker)
 - [Source install](#source-install)
   - [Install the data without a network](#install-the-data-without-a-network)
+- [What each method installs](#what-each-method-installs)
 - [Install shell completions](#install-shell-completions)
 - [Update or remove](#update-or-remove)
 - [Development checkout](#development-checkout)
@@ -25,30 +24,46 @@ Each method installs the same `rom-weaver` CLI; pick the one that fits your mach
 <!-- END doctoc -->
 
 
-## Prebuilt install
+## Pick your install command
 
-Every method here installs a binary built for the release: macOS arm64 and x86-64; Linux x86-64 GNU plus x86-64, arm64, and i686 musl; and Windows arm64, x86-64, and x86.
+**macOS or Linux with Homebrew:**
 
-The macOS builds need macOS 11 or later. The install script, Homebrew, and npm use the static musl builds on Linux. Those need no particular C library. The x86-64 GNU archive on the [release page](https://github.com/rom-weaver/rom-weaver/releases) needs glibc 2.39 or later.
+```bash
+brew install rom-weaver/tap/rom-weaver
+```
 
-Release binaries have the identify and cheat databases built in. Some install methods deliver only the executable, so `rom-weaver man --install` adds the manpages. A source build has no built-in data and needs `rom-weaver setup`.
+**macOS or Linux without Homebrew:**
 
-`identify` and cheat baking read that data; other operations can also use it for title lookup and weave checks. Raw cheat codes supplied with `--code` do not need the database.
+```bash
+curl -fsSL https://rom-weaver.com/install.sh | sh
+```
 
-| Method | Manpages | Identify and cheat data |
-| --- | --- | --- |
-| Homebrew | included | included |
-| Scoop | included | included |
-| Install script (macOS, Linux) | included | included |
-| Install script (Windows) | included | included |
-| npm | included | included |
-| Docker | included | included |
-| Release archive, by hand | `rom-weaver man --install` | included |
-| cargo-binstall | `rom-weaver man --install` | included |
-| mise | `rom-weaver man --install` | included |
-| `cargo install` (source) | `rom-weaver man --install` | `rom-weaver setup` |
+**Windows with Scoop:**
 
-Cargo, cargo-binstall, and mise install the executable only; run `rom-weaver man --install` after any of them. [Man pages](../reference/cli.md#man-pages) lists where each install method puts the pages. See [Install shell completions](#install-shell-completions) for completion files.
+```powershell
+scoop bucket add rom-weaver https://github.com/rom-weaver/scoop-bucket
+scoop install rom-weaver
+```
+
+**Windows without Scoop:**
+
+```powershell
+irm https://raw.githubusercontent.com/rom-weaver/rom-weaver/main/install.ps1 | iex
+```
+
+**Any system with Node.js 22 or newer:**
+
+```bash
+npm install --global rom-weaver
+```
+
+Check that it works, then run your [first apply](../tutorials/cli-first-weave.md#first-apply):
+
+```bash
+rom-weaver --version
+```
+
+You can also use [Docker](#run-in-docker), [mise](#mise), [cargo-binstall](#cargo-binstall), or [build from source](#source-install). [What each method installs](#prebuilt-install) covers system requirements, man pages, and data.
 
 ## Homebrew (macOS arm64/Intel, Linux arm64/x86-64)
 
@@ -67,35 +82,32 @@ Scoop stores the generated manpages under the app directory's `docs\man` folder.
 
 ## Install script (macOS, Linux)
 
-Downloads the latest release to `~/.local/bin` and checks its build provenance, refusing a binary that definitely fails the check. If the check cannot run, it warns and continues unless `ROM_WEAVER_REQUIRE_ATTESTATION=1` is set. Set `ROM_WEAVER_INSTALL_DIR` to choose another directory, or `ROM_WEAVER_VERSION` to install a specific release. See [Verify a download](verify-downloads.md) to run that check yourself or change how strict it is.
-
-The script also checks the identify-data and documentation archives before extracting them. If the identify data fails the check, the script skips it and carries on. If the documentation archive fails, the script stops there, with the binary already installed. The binary has the identify and cheat databases built in. For an older release that lacks them, the script also downloads them. That download needs `brotli` on `PATH`.
-
-The script also installs manpages under `~/.local/share/man/man1` and completions under the standard per-user shell directories. To change those places, set `ROM_WEAVER_MAN_DIR`, `ROM_WEAVER_BASH_COMPLETION_DIR`, `ROM_WEAVER_ZSH_COMPLETION_DIR`, `ROM_WEAVER_FISH_COMPLETION_DIR`, or `ROM_WEAVER_ELVISH_COMPLETION_DIR`.
-
 ```bash
-sh -c 'curl -fsSL \
-  https://rom-weaver.com/install.sh | sh'
+curl -fsSL https://rom-weaver.com/install.sh | sh
 ```
 
-The outer `sh -c` runs the command with POSIX shell syntax.
+The script installs the latest release to `~/.local/bin`, with man pages and shell completions in the standard per-user folders. In a shell that does not accept this line, wrap it: `sh -c 'curl -fsSL https://rom-weaver.com/install.sh | sh'`.
 
-Put any variable directly before the second `sh`. Before `curl`, the variable never reaches the script. The script then installs the latest release without a message. To install one release into another folder:
+It checks the build provenance of the download and refuses a binary that fails. If the check cannot run, it warns and continues. [Verify a download](verify-downloads.md) shows how to run the check yourself.
 
-```bash
-sh -c 'curl -fsSL \
-  https://rom-weaver.com/install.sh |
-  ROM_WEAVER_VERSION=X.Y.Z ROM_WEAVER_INSTALL_DIR="$HOME/bin" sh'
-```
-
-A downloaded copy lists its variables with `sh install.sh --help`.
-
-To install the [emulator runtime](test-roms-cli.md) for `rom-weaver test` in the same run, set `ROM_WEAVER_WITH_EMULATOR=1`:
+Put options directly before `sh`. Before `curl`, they never reach the script, and it installs the latest release without a message:
 
 ```bash
-sh -c 'curl -fsSL \
-  https://rom-weaver.com/install.sh | ROM_WEAVER_WITH_EMULATOR=1 sh'
+curl -fsSL https://rom-weaver.com/install.sh | ROM_WEAVER_VERSION=X.Y.Z sh
 ```
+
+| Option | What it does |
+| --- | --- |
+| `ROM_WEAVER_VERSION=X.Y.Z` | Installs that release. |
+| `ROM_WEAVER_INSTALL_DIR="$HOME/bin"` | Installs to another folder. |
+| `ROM_WEAVER_WITH_EMULATOR=1` | Also installs the [emulator runtime](test-roms-cli.md) for `rom-weaver test`. |
+| `ROM_WEAVER_REQUIRE_ATTESTATION=1` | Stops when the provenance check cannot run. |
+| `ROM_WEAVER_MAN_DIR` | Changes the man page folder, `~/.local/share/man/man1`. |
+| `ROM_WEAVER_BASH_COMPLETION_DIR`, `ROM_WEAVER_ZSH_COMPLETION_DIR`, `ROM_WEAVER_FISH_COMPLETION_DIR`, `ROM_WEAVER_ELVISH_COMPLETION_DIR` | Change the completion folder for that shell. |
+
+A downloaded copy lists them all with `sh install.sh --help`.
+
+The script also checks the data and documentation archives. It skips data that fails and carries on. If the documentation fails, it stops there, with the binary already installed. For an older release without built-in databases, it downloads them, which needs `brotli` on `PATH`.
 
 ## Install script (Windows)
 
@@ -225,6 +237,33 @@ rom-weaver setup --from rom-weaver-identify-data.tar.br
 ```
 
 One archive serves as many machines as you like. Use the archive built for the version you installed; `setup` verifies the packs against the archive's own index. It does not compare the archive's release version with the CLI version.
+
+<a id="prebuilt-install"></a>
+
+## What each method installs
+
+Every method here installs a binary built for the release: macOS arm64 and x86-64; Linux x86-64 GNU plus x86-64, arm64, and i686 musl; and Windows arm64, x86-64, and x86.
+
+The macOS builds need macOS 11 or later. The install script, Homebrew, and npm use the static musl builds on Linux. Those need no particular C library. The x86-64 GNU archive on the [release page](https://github.com/rom-weaver/rom-weaver/releases) needs glibc 2.39 or later.
+
+Release binaries have the identify and cheat databases built in. Some install methods deliver only the executable, so `rom-weaver man --install` adds the manpages. A source build has no built-in data and needs `rom-weaver setup`.
+
+`identify` and cheat baking read that data; other operations can also use it for title lookup and weave checks. Raw cheat codes supplied with `--code` do not need the database.
+
+| Method | Manpages | Identify and cheat data |
+| --- | --- | --- |
+| Homebrew | included | included |
+| Scoop | included | included |
+| Install script (macOS, Linux) | included | included |
+| Install script (Windows) | included | included |
+| npm | included | included |
+| Docker | included | included |
+| Release archive, by hand | `rom-weaver man --install` | included |
+| cargo-binstall | `rom-weaver man --install` | included |
+| mise | `rom-weaver man --install` | included |
+| `cargo install` (source) | `rom-weaver man --install` | `rom-weaver setup` |
+
+Cargo, cargo-binstall, and mise install the executable only; run `rom-weaver man --install` after any of them. [Man pages](../reference/cli.md#man-pages) lists where each install method puts the pages. See [Install shell completions](#install-shell-completions) for completion files.
 
 ## Install shell completions
 

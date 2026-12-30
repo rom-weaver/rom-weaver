@@ -13,6 +13,9 @@ Do not mount rom-weaver at the root of an origin that also serves other apps. At
   - [Run the published image](#run-the-published-image)
     - [Make certificates readable](#make-certificates-readable)
   - [Run with Compose](#run-with-compose)
+    - [Serve it under a path](#serve-it-under-a-path)
+    - [What the container sends](#what-the-container-sends)
+    - [Use HTTPS without a proxy](#use-https-without-a-proxy)
   - [Store ROMs and saves on the server](#store-roms-and-saves-on-the-server)
   - [Seed default settings](#seed-default-settings)
   - [Preset your server](#preset-your-server)
@@ -95,32 +98,48 @@ To use another host port:
 PORT=3000 docker compose up --detach
 ```
 
-The container serves HTTP on port 8080. Configure your HTTPS proxy with a browser-trusted certificate. For an Nginx subpath route, set `BASE_PATH` on the container to the same prefix and proxy to it:
+The container serves HTTP on port 8080. Put your HTTPS proxy in front of it with a browser-trusted certificate. For a dedicated subdomain, route its `/` location to the container.
 
-```bash
-BASE_PATH=/rom-weaver/ docker compose up --detach
-```
+#### Serve it under a path
 
-```nginx
-location = /rom-weaver {
-    return 308 /rom-weaver/$is_args$args;
-}
+1. Start the container with `BASE_PATH` set to your path, such as `/rom-weaver/`:
 
-location /rom-weaver/ {
-    client_max_body_size 128m; # Saves uploaded to the server's storage.
-    proxy_pass http://127.0.0.1:8080/;
-    proxy_redirect default;
-    proxy_redirect / /rom-weaver/;
-}
-```
+   ```bash
+   BASE_PATH=/rom-weaver/ docker compose up --detach
+   ```
 
-Keep both trailing slashes: they remove `/rom-weaver/` from forwarded requests. The `proxy_redirect` rules preserve that prefix on redirects, including legacy URLs. The container supplies COOP/COEP headers and precompressed Brotli files. It answers a path with no file, such as a missing `/assets/` chunk or an unknown route, with a real 404 status, because the build prerenders every route to a file.
+2. Proxy the same path to it. In Nginx:
 
-The proxy strips the prefix, so the container cannot see it. `BASE_PATH` tells the container: it serves the 404 page with its asset and link URLs re-rooted on that prefix, so the page loads styled, runs, and keeps its links inside `/rom-weaver/`. The leading and trailing `/` are optional, so `rom-weaver`, `/rom-weaver`, and `/rom-weaver/` all mean the same. Use only letters, digits, `.`, `_`, `~`, `-`, and single `/` separators; the container refuses to start on anything else, and logs the effective prefix when it starts. With `--read-only`, add `--tmpfs /tmp`, where the re-rooted page is written. Unset or `/` serves the page for a root deployment. Without `BASE_PATH` behind a subpath, the 404 page keeps its status and text but loads unstyled and its links leave the prefix. Besides the 404 page, `BASE_PATH` sets the address of the built-in [storage](#store-roms-and-saves-on-the-server). Every other page is written for the origin root, and the app re-roots its links on its own base once it loads, so a link clicked before the app loads goes to the origin root.
+   ```nginx
+   location = /rom-weaver {
+       return 308 /rom-weaver/$is_args$args;
+   }
 
-For a dedicated subdomain, route its `/` location to the same container.
+   location /rom-weaver/ {
+       client_max_body_size 128m; # Saves uploaded to the server's storage.
+       proxy_pass http://127.0.0.1:8080/;
+       proxy_redirect default;
+       proxy_redirect / /rom-weaver/;
+   }
+   ```
 
-Without a proxy, enable container HTTPS. With neither certificate file in the mounted directory, it generates a seven-day self-signed certificate for `localhost`:
+   Keep both trailing slashes: they remove `/rom-weaver/` from forwarded requests. The `proxy_redirect` rules put it back on redirects, including legacy URLs.
+
+3. Check the container's log. It prints the path it uses when it starts.
+
+`BASE_PATH` takes letters, digits, `.`, `_`, `~`, `-`, and single `/` separators. The slashes at each end are optional. Anything else stops the container. With `--read-only`, add `--tmpfs /tmp`, where the container writes its 404 page.
+
+Without `BASE_PATH`, the 404 page loads unstyled and its links leave your path. The built-in [storage](#store-roms-and-saves-on-the-server) also gets the wrong address.
+
+A link clicked before the app has finished loading goes to the root of your site. The app corrects its links once it loads.
+
+#### What the container sends
+
+The container supplies COOP/COEP headers and precompressed Brotli files. It answers a path with no file, such as a missing `/assets/` chunk or an unknown route, with a real 404 status, because the build prerenders every route to a file.
+
+#### Use HTTPS without a proxy
+
+Enable HTTPS in the container. With neither certificate file in the mounted directory, it generates a seven-day self-signed certificate for `localhost`:
 
 ```bash
 HTTPS_PORT=8443 docker compose up --detach

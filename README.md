@@ -88,28 +88,31 @@ Use the published Docker image or static release archive. The [self-hosting guid
 
 ## CLI
 
-Native release assets cover macOS arm64 and x86-64; Linux x86-64 GNU plus x86-64, arm64, and i686 musl; and Windows arm64, x86-64, and x86.
-
-Three recommended ways to install:
-
-```bash
-curl -fsSL https://rom-weaver.com/install.sh | sh
-```
+macOS or Linux with Homebrew:
 
 ```bash
 brew install rom-weaver/tap/rom-weaver
 ```
 
+macOS or Linux without Homebrew:
+
+```bash
+curl -fsSL https://rom-weaver.com/install.sh | sh
+```
+
+Any system with Node.js 22 or newer:
+
 ```bash
 npm install --global rom-weaver
 ```
 
+Then run `rom-weaver --version` and try [your first apply](./docs/tutorials/cli-first-weave.md).
 
-The install script covers macOS and Linux. It downloads the latest release to `~/.local/bin` and checks its build provenance. It refuses a definite verification failure. If the check cannot run, the script warns and continues. Strict verification changes that; see [Verify a download](docs/how-to/verify-downloads.md). Put install variables before `sh`, not before `curl`: `curl -fsSL https://rom-weaver.com/install.sh | ROM_WEAVER_VERSION=X.Y.Z sh`. Homebrew covers macOS arm64/Intel and Linux arm64/x86-64. npm is the only channel covering every supported target at once, and needs Node.js 22+.
+The install script checks the build provenance of its download and refuses a binary that fails. If the check cannot run, it warns and continues; see [Verify a download](docs/how-to/verify-downloads.md).
 
 <a name="build-from-source"></a>
 
-[Install the CLI](./docs/how-to/install-cli.md) covers Windows, Scoop, PowerShell, cargo-binstall, mise, and Docker. It also covers shell completions, updating, removing, and building from source.
+[Install the CLI](./docs/how-to/install-cli.md) covers Windows (Scoop and PowerShell), Docker, mise, cargo-binstall, and install options. It also lists the supported systems and covers shell completions, updating, removing, and building from source.
 
 Release binaries have the identify and cheat databases built in, which `identify` and cheat baking read.
 
