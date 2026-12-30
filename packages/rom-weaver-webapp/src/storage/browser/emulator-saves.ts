@@ -960,6 +960,13 @@ type EmulatorSaveCopy = {
   previous?: EmulatorSaveRecord;
 };
 
+/** A place stored before a user replaced the in-game save holds older save memory, as after a sync. */
+const stopAfterSaveChange = (previous: EmulatorSaveRecord | undefined, sram: Uint8Array | undefined) => {
+  const stop = previous?.stop;
+  if (!(stop && sram) || isSameSram(sram, previous.sram)) return stop;
+  return { ...stop, outdated: true as const };
+};
+
 /**
  * Copies the in-game save of one ROM to another. The source stays as it is. Its save state is not copied. A state holds
  * the memory of the exact ROM that made it. A save that the target already has joins its list of recent saves. Both
@@ -980,6 +987,7 @@ const copyEmulatorSaveSram = async (copy: { from: string; label: string; to: str
         const previous = normalizeRecord(target.result);
         const updatedAt = Date.now();
         const next = { ...previous, gameId: to, gameName: to, label, sram, ...gameKeyField(to, previous), updatedAt };
+        next.stop = stopAfterSaveChange(previous, sram);
         putRecordListing(stores, next, {
           additions: [...replacedSave(previous, next), { copied: true, data: sram, move: true, savedAt: updatedAt }],
         });
@@ -1013,6 +1021,7 @@ const undoEmulatorSaveCopy = async ({ gameId, previous }: EmulatorSaveCopy): Pro
         ? { ...rest, label: previous.label, sram: previous.sram, updatedAt: previous.updatedAt }
         : rest;
       restoredSram = next.sram;
+      next.stop = stopAfterSaveChange(current, next.sram);
       const additions = replacedSave(current, next);
       // `next` still has the recent list. A copied save that joins it now also keeps the record.
       const joinsList = additions.some(({ data }) => !isEmptySram(data));
@@ -1063,6 +1072,14 @@ const keepsStoredPart = (stored: Uint8Array | undefined, data: Uint8Array): bool
   !!stored && !(isNewPsxCard(stored) && !isEmptySram(data));
 
 /** `keepExisting` leaves a part that is already stored alone, decided inside the writing transaction. */
+const putPartRecord = (
+  stores: Parameters<typeof putRecordListing>[0],
+  { previous, next, userSave }: { previous?: EmulatorSaveRecord; next: EmulatorSaveRecord; userSave: boolean },
+) => {
+  if (userSave) next.stop = stopAfterSaveChange(previous, next.sram);
+  putRecordListing(stores, next, { additions: replacedSave(previous, next) });
+};
+
 const updatePartResult = async (
   kind: EmulatorSavePart,
   update: EmulatorSaveUpdate,
@@ -1070,7 +1087,8 @@ const updatePartResult = async (
     keepExisting = false,
     preserveMetadata = false,
     suppressSync = false,
-  }: { keepExisting?: boolean; preserveMetadata?: boolean; suppressSync?: boolean } = {},
+    userSave = false,
+  }: { keepExisting?: boolean; preserveMetadata?: boolean; suppressSync?: boolean; userSave?: boolean } = {},
 ): Promise<UpdatePartResult> => {
   await readEmulatorSave(update.gameId);
   let replacedKeys: string[] = [];
@@ -1100,7 +1118,7 @@ const updatePartResult = async (
           ...gameKeyField(update.gameId, previous),
           updatedAt: Date.now(),
         };
-        putRecordListing(stores, next, { additions: replacedSave(previous, next) });
+        putPartRecord(stores, { previous, next, userSave });
       } catch (error) {
         failure = error instanceof Error ? error : new Error(String(error));
         transaction.abort();
@@ -1126,7 +1144,7 @@ const warnStateCleanup = (error: unknown) =>
 const updatePart = async (
   kind: EmulatorSavePart,
   update: EmulatorSaveUpdate,
-  options?: { preserveMetadata?: boolean; suppressSync?: boolean },
+  options?: { preserveMetadata?: boolean; suppressSync?: boolean; userSave?: boolean },
 ): Promise<EmulatorSaveRecord> => (await updatePartResult(kind, update, options)).record;
 
 const listEmulatorSaves = async (): Promise<EmulatorSaveRecord[]> => {
@@ -1464,7 +1482,7 @@ const replaceEmulatorSaveSram = async (
         transaction.abort();
         return;
       }
-      next = { ...previous, sram: copyBytes(data), updatedAt: Date.now() };
+      next = { ...previous, sram: copyBytes(data), stop: stopAfterSaveChange(previous, data), updatedAt: Date.now() };
       putRecordListing(stores, next, { additions: replacedSave(previous, next) });
     };
   }).catch((error) => {
@@ -1707,7 +1725,7 @@ const writeEmulatorSave = async (record: EmulatorSaveRecord): Promise<void> => {
         ),
         ...gameKeyField(gameId, current),
         recent: current?.recent,
-        stop: current?.stop,
+        stop: stopAfterSaveChange(current, next.sram),
       };
       putRecordListing(stores, written, {
         additions: replacedSave(current, written),
@@ -1949,7 +1967,7 @@ const importEmulatorSavePart = async ({
       gameName: gameId,
       label: IMPORTED_SAVE_LABEL,
     },
-    { preserveMetadata: true },
+    { preserveMetadata: true, userSave: true },
   );
 };
 
@@ -1986,7 +2004,7 @@ const storeOrPreviewDroppedSram = async (
       const { written } = await updatePartResult(
         "sram",
         { data, gameId, gameName: gameId, label },
-        { keepExisting: true },
+        { keepExisting: true, userSave: true },
       );
       if (written) {
         clearEmulatorSavePreview(gameId);

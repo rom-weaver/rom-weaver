@@ -472,7 +472,7 @@ Sync copies in-game saves, save states, and emulator settings to `rom-weaver-syn
 - A save made here is sent as it is stored. A settings change is sent three seconds after the last change.
 - **Sync now** covers your settings and every game with a save on this device. A game you have not played here gets its saves when you first start it.
 - If both this device and the server changed, nothing is written until you choose. You are asked when you start a game or select **Sync now**. The other one stays on the server, in a file with `conflict` in its name.
-- If a newer in-game save arrives after you stop a game, **Resume** keeps what you save next as a conflicting copy on this device. PlayStation saves go to the newer memory card instead.
+- If a newer in-game save arrives, or you import or edit one, after you stop a game, **Resume** keeps what you save next as a conflicting copy on this device. PlayStation saves go to the newer memory card instead.
 - Deleting one save state here keeps the server's copy, and it stays deleted here. Deleting all of a game's saves here restores the server's copies on its next start.
 
 Do the same on each device. Turn sync on after entering the password, because a new tab asks for it again.
