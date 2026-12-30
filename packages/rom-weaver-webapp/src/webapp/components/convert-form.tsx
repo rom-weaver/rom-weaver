@@ -56,7 +56,7 @@ import {
   toRunProgress,
 } from "./compress-form-state.ts";
 import { ConvertPatchNotice } from "./convert-patch-notice.tsx";
-import { readDiscRunFiles, useConvertDisc } from "./convert-disc.ts";
+import { readDiscRunFiles, selectConvertDisc, useConvertDisc } from "./convert-disc.ts";
 
 type ConvertFormProps = {
   /** True while the save converter shows; the form keeps its files. */
@@ -476,7 +476,7 @@ const ConvertForm = ({
   // A staged disc is unpacked at once, so its files wait for the run button.
   const [rawRequested, setRawRequested] = useState(false);
   const compressRun = useCompressRun(localizer);
-  const extractSession = useExtractSession(localizer);
+  const extractSession = useExtractSession(localizer, selectConvertDisc);
   const discRun = useDiscRun(compressRun);
 
   const busy = compressRun.busy || extractSession.busy || discRun.preparing;

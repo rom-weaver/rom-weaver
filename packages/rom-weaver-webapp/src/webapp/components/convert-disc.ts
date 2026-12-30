@@ -1,12 +1,30 @@
 import { useEffect, useMemo, useState } from "react";
 import { type Disc, describeDisc, isDiscSheetName } from "../../lib/disc/disc-model.ts";
-import { layOutDiscFiles, readOutputFiles } from "../../lib/disc/disc-rewrite.ts";
+import { layOutDiscFiles, readOutputDiscs, readOutputFiles } from "../../lib/disc/disc-rewrite.ts";
 import { getBaseFileName } from "../../lib/input/path-utils.ts";
 import type { PublicOutput } from "../../types/workflow-runtime-types.ts";
 import { hasBinDiscEvidence, loadBrowserRuntime, type ValidatedCompressInput } from "../compress-service.ts";
 import { isCompressedSet, selectConvertExtractSource } from "../convert-service.ts";
-import type { ExtractSelection } from "../extract-service.ts";
+import { type ExtractSelection, outputPath } from "../extract-service.ts";
 import { useFormDiscs } from "../use-form-discs.ts";
+
+/** Only a pair in one folder can share a stem or a supplied track in the disc model. */
+const selectConvertDisc = async (outputs: PublicOutput[]) => {
+  const sheets = outputs.filter((output) => isDiscSheetName(output.fileName));
+  if (sheets.length !== 2) return;
+  const discs = await readOutputDiscs(outputs);
+  const cue = discs.find((disc) => disc.sheetKind === "cue");
+  const gdi = discs.find((disc) => disc.sheetKind === "gdi");
+  if (!(cue?.sharesFiles && gdi)) return;
+  const skipped = new Set(
+    [cue.sheet, ...cue.files.filter((file) => !gdi.files.includes(file))].map((file) => (cue.folder ?? "") + file.name),
+  );
+  return {
+    cue: cue.sheet.name,
+    gdi: gdi.sheet.name,
+    outputs: outputs.filter((output) => !skipped.has(outputPath(output))),
+  };
+};
 
 type ConvertDiscOptions = {
   extraction: {
@@ -105,4 +123,4 @@ const readDiscRunFiles = async (request: {
   return layOutDiscFiles(files, { compression, signal, split });
 };
 
-export { readDiscRunFiles, useConvertDisc };
+export { readDiscRunFiles, selectConvertDisc, useConvertDisc };
