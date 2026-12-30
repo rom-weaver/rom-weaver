@@ -6,7 +6,7 @@
 //! [`playerState.cpp`](https://github.com/projectPiki/pikmin/blob/9a2163626a269ae7c699fc195cf91a5ca791044d/src/plugPikiKando/playerState.cpp).
 
 use super::gamecube_card::{self, be32};
-use super::pikmin_slots::{Blocks, SLOTS, store_when_changed};
+use super::pikmin_slots::{Blocks, SLOTS, STAGES, count_total, store_when_changed};
 use super::*;
 use rules::{Check, Condition};
 
@@ -50,8 +50,6 @@ const COLORS: [(&str, &str, usize); 3] = [
     ("yellow_pikmin", "yellow", 2),
     ("blue_pikmin", "blue", 0),
 ];
-
-const STAGES: [(&str, &str); 3] = [("leaf", "leaf"), ("bud", "bud"), ("flower", "flower")];
 
 fn checksum(bytes: &[u8]) -> u32 {
     let sum = bytes
@@ -145,11 +143,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
             game.runtime.after_edit.push(store_when_changed(
                 counts.clone(),
                 start + TOTALS + total * 4,
-                move |bytes| {
-                    bytes[counts.clone()]
-                        .chunks_exact(4)
-                        .fold(0u32, |sum, word| sum.wrapping_add(be32(word, 0)))
-                },
+                move |bytes| count_total(bytes, counts.clone()),
             ));
         }
     }

@@ -377,6 +377,10 @@ pub(super) fn byte_sum_pair(bytes: &[u8]) -> [u32; 2] {
     })
 }
 
+pub(super) fn be16(bytes: &[u8], offset: usize) -> u16 {
+    u16::from_be_bytes([bytes[offset], bytes[offset + 1]])
+}
+
 pub(super) fn be32(bytes: &[u8], offset: usize) -> u32 {
     u32::from_be_bytes(bytes[offset..offset + 4].try_into().expect("four bytes"))
 }

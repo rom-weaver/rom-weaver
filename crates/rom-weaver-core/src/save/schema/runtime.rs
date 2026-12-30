@@ -651,19 +651,11 @@ impl GameSchema {
         ) {
             return Err(invalid("the edited save failed schema integrity checks"));
         }
-        for edit in edits {
-            if output
-                .fields
-                .iter()
-                .find(|field| *field.id == *edit.field)
-                .map(|field| &field.value)
-                != Some(&edit.value)
-            {
-                return Err(validation(
-                    "save_edit_reparse_mismatch",
-                    "the edited save did not produce the requested value",
-                ));
-            }
+        if !self.reads_back_edits(&output, edits) {
+            return Err(validation(
+                "save_edit_reparse_mismatch",
+                "the edited save did not produce the requested value",
+            ));
         }
         if self.runtime.include_implicit_changes {
             for field in &output.fields {
@@ -686,6 +678,24 @@ impl GameSchema {
             preview,
             bytes: (!dry_run).then_some(bytes),
             document: output,
+        })
+    }
+
+    /// Whether `document`, parsed from the written save, holds every value the edits asked for.
+    pub(super) fn reads_back_edits(
+        &self,
+        document: &super::super::SaveDocument,
+        edits: &[SaveEdit],
+    ) -> bool {
+        edits.iter().all(|edit| {
+            let field = self.fields.iter().find(|field| *field.id == *edit.field);
+            let stored = document
+                .fields
+                .iter()
+                .find(|stored| *stored.id == *edit.field);
+            field
+                .zip(stored)
+                .is_some_and(|(field, stored)| field.reads_back(&edit.value, &stored.value))
         })
     }
 }

@@ -7,14 +7,13 @@
 //! The last file shows that the 100-coin star is star 0.
 //! <https://github.com/tangosdev/sm64ds-decomp/tree/3d7a941a1a6ac1c88f5b706ec2a058fdc69b65f0>.
 
-use super::nds_mirrored_block::{Block, game};
+use super::nds_mirrored_block::{Block, game, saved_slot_fields};
 use super::*;
 use tracing::debug;
 
 const SLOTS: usize = 3;
 const BLOCK_STRIDE: usize = 0x80;
 /// Bit 0 is set once the game saves the file.
-const SAVED_FLAGS: usize = 0x04;
 const CHARACTER_FLAGS: usize = 0x08;
 const CANNON_FLAGS: usize = 0x10;
 const STARS: usize = 0x14;
@@ -122,18 +121,7 @@ fn slot_fields(slot: usize) -> Vec<FieldDefinition> {
             ));
         }
     }
-    let saved = block.data(SAVED_FLAGS);
-    let saved = rules::Condition::new(move |bytes| Ok(bytes[saved] & 1 != 0));
-    let behavior = field::FieldBehavior {
-        group: Some(format!("slot_{number}")),
-        present_when: Some(saved.clone()),
-        editable_when: Some(saved),
-        ..Default::default()
-    };
-    fields
-        .into_iter()
-        .map(|field| field.behavior(behavior.clone()))
-        .collect()
+    saved_slot_fields(fields, block, number)
 }
 
 #[cfg(test)]

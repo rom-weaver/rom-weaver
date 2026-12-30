@@ -14,13 +14,12 @@
 //!   <https://github.com/tylzars/nsmbds/tree/64a58d0c1b11c236cf0486a13df0820d34dfa0da>: the game
 //!   reads a slot with `ReadBackupBlockWithFallback` and writes both copies.
 
-use super::nds_mirrored_block::{Block, game};
+use super::nds_mirrored_block::{Block, game, saved_slot_fields};
 use super::*;
 use tracing::debug;
 
 const SLOT_STARTS: [usize; 3] = [0x100, 0x380, 0x600];
 /// Bit 0 is set once the game saves the file.
-const SAVED_FLAGS: usize = 0x04;
 const LIVES: usize = 0x0c;
 const COINS: usize = 0x10;
 const STAR_COINS: usize = 0x18;
@@ -120,18 +119,7 @@ fn slot_fields(slot: usize, block: Block) -> Vec<FieldDefinition> {
             "Lower it to spend those Star Coins again. At most the collected count.".into(),
         ),
     ];
-    let saved = block.data(SAVED_FLAGS);
-    let saved = rules::Condition::new(move |bytes| Ok(bytes[saved] & 1 != 0));
-    let behavior = field::FieldBehavior {
-        group: Some(format!("slot_{number}")),
-        present_when: Some(saved.clone()),
-        editable_when: Some(saved),
-        ..Default::default()
-    };
-    fields
-        .into_iter()
-        .map(|field| field.behavior(behavior.clone()))
-        .collect()
+    saved_slot_fields(fields, block, number)
 }
 
 /// Rejects an edit that spends more Star Coins than were collected.

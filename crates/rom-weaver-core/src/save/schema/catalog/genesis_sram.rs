@@ -143,3 +143,20 @@ pub(super) fn sram_group(
         empty_if_no_signature: false,
     }
 }
+
+#[cfg(test)]
+pub(super) mod testing {
+    /// Writes the low `width` bytes of `value`, big-endian.
+    pub(in super::super) fn put(bytes: &mut [u8], offset: usize, value: u32, width: usize) {
+        bytes[offset..offset + width].copy_from_slice(&value.to_be_bytes()[4 - width..]);
+    }
+
+    /// An odd-lane file that holds `logical`, with `filler` in the unused lane.
+    pub(in super::super) fn odd_lane(logical: &[u8], filler: u8) -> Vec<u8> {
+        logical.iter().flat_map(|&byte| [filler, byte]).collect()
+    }
+
+    pub(in super::super) fn used_lane(file: &[u8]) -> Vec<u8> {
+        file.iter().skip(1).step_by(2).copied().collect()
+    }
+}

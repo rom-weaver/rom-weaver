@@ -155,19 +155,11 @@ impl GameSchema {
         document: &super::SaveDocument,
         edits: &[SaveEdit],
     ) -> Result<()> {
-        for edit in edits {
-            if document
-                .fields
-                .iter()
-                .find(|field| *field.id == *edit.field)
-                .map(|field| &field.value)
-                != Some(&edit.value)
-            {
-                return Err(super::validation(
-                    "save_edit_reparse_mismatch",
-                    "the generated save did not produce the requested value",
-                ));
-            }
+        if !self.reads_back_edits(document, edits) {
+            return Err(super::validation(
+                "save_edit_reparse_mismatch",
+                "the generated save did not produce the requested value",
+            ));
         }
         Ok(())
     }

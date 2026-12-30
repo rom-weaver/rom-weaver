@@ -183,14 +183,11 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
 
 #[cfg(test)]
 mod tests {
+    use super::super::genesis_sram::testing::{odd_lane, put, used_lane};
     use super::*;
 
     const PACKED: usize = 0;
     const ODD_16K: usize = 1;
-
-    fn put(bytes: &mut [u8], offset: usize, value: u32, width: usize) {
-        bytes[offset..offset + width].copy_from_slice(&value.to_be_bytes()[4 - width..]);
-    }
 
     fn reseal(bytes: &mut [u8]) {
         for block in bytes.chunks_mut(0x400) {
@@ -223,14 +220,6 @@ mod tests {
         bytes
     }
 
-    fn odd(logical: &[u8]) -> Vec<u8> {
-        logical.iter().flat_map(|&byte| [0xa7, byte]).collect()
-    }
-
-    fn used_lane(file: &[u8]) -> Vec<u8> {
-        file.iter().skip(1).step_by(2).copied().collect()
-    }
-
     fn run(file: &[u8], edits: &[(&str, SaveValue)]) -> Result<Vec<u8>> {
         test_run(schemas, ODD_16K, &test_input(file), edits)
     }
@@ -248,8 +237,8 @@ mod tests {
         let logical = image();
         for (index, file) in [
             logical.clone(),
-            odd(&logical),
-            odd(&[logical.clone(), vec![0xff; 0x6000]].concat()),
+            odd_lane(&logical, 0xa7),
+            odd_lane(&[logical.clone(), vec![0xff; 0x6000]].concat(), 0xa7),
         ]
         .into_iter()
         .enumerate()
@@ -294,7 +283,7 @@ mod tests {
             ("slot_1.nei.experience", 0x04c, 4, 0, 9_999_999),
             ("slot_2.shir.dexterity", 0x5d8, 2, 1, 999),
         ];
-        let file = odd(&image());
+        let file = odd_lane(&image(), 0xa7);
         for (id, offset, width, minimum, maximum) in table {
             for value in [minimum, maximum] {
                 let output = used_lane(&run(&file, &[(id, number(value))]).unwrap());
@@ -331,7 +320,7 @@ mod tests {
 
     #[test]
     fn keeps_every_byte_for_current_values() {
-        let file = odd(&image());
+        let file = odd_lane(&image(), 0xa7);
         let values = test_values(schemas, ODD_16K, &file);
         let edits: Vec<_> = values
             .iter()
@@ -348,7 +337,7 @@ mod tests {
         put(&mut logical, 0x1320, 700, 4);
         reseal(&mut logical);
         logical[0x320] ^= 1;
-        let file = odd(&logical);
+        let file = odd_lane(&logical, 0xa7);
         let values = test_values(schemas, ODD_16K, &file);
         assert_eq!(values["slot_1.party.meseta"], number(700));
         let output = used_lane(&run(&file, &[("slot_1.rolf.luck", number(9))]).unwrap());
@@ -361,7 +350,7 @@ mod tests {
         let mut logical = image();
         logical[0x320] ^= 1;
         logical[0x1320] ^= 1;
-        let file = odd(&logical);
+        let file = odd_lane(&logical, 0xa7);
         assert_eq!(code(&file, "slot_1.party.meseta", 1), "save_field_unknown");
         let output = run(&file, &[("slot_2.party.meseta", number(1))]).unwrap();
         assert_eq!(output[..0x800], file[..0x800]);
@@ -378,21 +367,21 @@ mod tests {
         reseal(&mut empty);
         for (refused, error) in [
             // No block is valid at all.
-            (odd(&foreign), "save_checksum"),
+            (odd_lane(&foreign, 0xa7), "save_checksum"),
             (vec![0; 0x4000], "save_checksum"),
             // Every block is valid but no slot is in use.
-            (odd(&empty), "phantasy_star_ii_checksum"),
+            (odd_lane(&empty, 0xa7), "phantasy_star_ii_checksum"),
         ] {
             assert_eq!(code(&refused, "slot_2.party.meseta", 1), error);
         }
-        assert!(run(&odd(&image())[1..], &[]).is_err());
+        assert!(run(&odd_lane(&image(), 0xa7)[1..], &[]).is_err());
     }
 
     #[test]
     fn each_file_form_is_recognized_by_one_profile_across_the_catalog() {
         let registry = crate::save::SaveGameRegistry::default();
         let padded = |logical: &[u8]| {
-            let mut bytes = odd(logical);
+            let mut bytes = odd_lane(logical, 0xa7);
             bytes.resize(0x10000, 0xff);
             bytes
         };
@@ -400,11 +389,11 @@ mod tests {
         let iv = super::super::phantasy_star_iv::tests::image();
         for (bytes, profile) in [
             (ii.clone(), "phantasy-star-ii-packed-8192"),
-            (odd(&ii), "phantasy-star-ii-16384"),
+            (odd_lane(&ii, 0xa7), "phantasy-star-ii-16384"),
             (padded(&ii), "phantasy-star-ii-65536"),
             (iv.clone(), "phantasy-star-iv-packed-8192"),
-            (odd(&iv[..0x1000]), "phantasy-star-iv-8192"),
-            (odd(&iv), "phantasy-star-iv-16384"),
+            (odd_lane(&iv[..0x1000], 0xa7), "phantasy-star-iv-8192"),
+            (odd_lane(&iv, 0xa7), "phantasy-star-iv-16384"),
             (padded(&iv), "phantasy-star-iv-65536"),
         ] {
             let found: Vec<_> = registry

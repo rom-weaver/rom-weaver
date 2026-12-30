@@ -290,17 +290,13 @@ fn dx_game() -> GameDefinition {
     game
 }
 
-fn le32(bytes: &[u8], offset: usize) -> u32 {
-    layout::read_u32(bytes, offset)
-}
-
 fn dc_slot_valid(bytes: &[u8], base: usize) -> bool {
-    u32::from(!crc16_mcrf4xx(&bytes[base + 4..base + RECORD])) == le32(bytes, base)
+    u32::from(!crc16_mcrf4xx(&bytes[base + 4..base + RECORD])) == layout::read_u32(bytes, base)
 }
 
 /// A never-saved slot has a valid checksum and no play time.
 fn dc_slot_used(bytes: &[u8], base: usize) -> bool {
-    dc_slot_valid(bytes, base) && le32(bytes, base + PLAY_TIME) != 0
+    dc_slot_valid(bytes, base) && layout::read_u32(bytes, base + PLAY_TIME) != 0
 }
 
 fn dc_signature(bytes: &[u8]) -> bool {
@@ -349,7 +345,7 @@ fn dc_checksum_stores() -> Vec<Store> {
                 Ok(i64::from(if dc_slot_valid(original, base) {
                     u32::from(!crc16_mcrf4xx(&bytes[base + 4..base + RECORD]))
                 } else {
-                    le32(bytes, base)
+                    layout::read_u32(bytes, base)
                 }))
             }),
         })

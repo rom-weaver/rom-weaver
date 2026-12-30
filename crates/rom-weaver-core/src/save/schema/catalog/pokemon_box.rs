@@ -372,6 +372,19 @@ mod tests {
     }
 
     #[test]
+    fn an_apostrophe_in_a_name_saves_as_the_curly_one_with_the_other_edits() {
+        let bytes = input();
+        let write = |name: &str| {
+            let name = SaveEdit {
+                field: "box_1.name".into(),
+                value: SaveValue::Text(name.into()),
+            };
+            apply(schemas, ID, &bytes, &[name, edit("box_1.wallpaper", 3)]).expect("edit")
+        };
+        assert_eq!(write("DAD'S"), write("DAD’S"));
+    }
+
+    #[test]
     fn a_name_starting_with_zero_or_ff_is_the_default_name() {
         let start = at(1, BLOCK_15) + 0x0c + 0xd28;
         for stored in [[0; 9], [0, 0xbb, 0xff, 0, 0, 0, 0, 0, 0]] {

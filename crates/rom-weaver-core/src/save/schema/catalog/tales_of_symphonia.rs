@@ -363,7 +363,11 @@ const ITEM_RUNS: &[(usize, &[&str])] = &[
             "Rare Helm",
             "Star Helm",
             "Golden Helm",
-            "NOTHING",
+        ],
+    ),
+    (
+        331,
+        &[
             "Ribbon",
             "Blue Ribbon",
             "Striped Ribbon",
@@ -717,6 +721,7 @@ mod tests {
         let values = test_values(schemas, 0, &save());
         assert!(!values.contains_key("items.tower_key"));
         assert!(!values.contains_key("items.vinheim_key"));
+        assert!(!values.contains_key("items.nothing"));
     }
 
     #[test]

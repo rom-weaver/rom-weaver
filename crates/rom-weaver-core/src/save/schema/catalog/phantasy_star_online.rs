@@ -23,7 +23,8 @@ const FILE: usize = gamecube_card::file_size(11);
 const SHUFFLE_BLOCK: usize = 0x100;
 /// Words that are zero in every file: serial number and access key padding.
 const ZERO_WORDS: [usize; 3] = [0x11534, 0x11538, 0x11548];
-/// The most solutions the key search tries for one zero word.
+/// The most factors of two the key search accepts for one zero word.
+/// It tries up to 2^8 solutions.
 const MAX_KEY_DOUBLINGS: u32 = 8;
 /// The decoded image keeps the key in the file's unused last bytes.
 const MARKER: usize = FILE - 8;

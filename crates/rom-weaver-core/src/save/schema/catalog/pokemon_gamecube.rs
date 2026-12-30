@@ -4,6 +4,7 @@
 //! `PKM/CK3.cs`, `PKM/XK3.cs`, `Items/Bags`, `Items/ItemStorage3Colo.cs`, `Items/ItemStorage3XD.cs`,
 //! and `Resources/text/items/gen3`.
 
+use super::gamecube_card::be16;
 use super::*;
 use rules::{Condition, ReadValue, Store};
 use std::sync::Arc;
@@ -273,12 +274,8 @@ fn slug(label: &str) -> String {
     id_part(&label.replace('\'', ""))
 }
 
-pub(super) fn u16_at(bytes: &[u8], offset: usize) -> u16 {
-    u16::from_be_bytes([bytes[offset], bytes[offset + 1]])
-}
-
 fn entry(bytes: &[u8], offset: usize) -> (u16, u16) {
-    (u16_at(bytes, offset), u16_at(bytes, offset + 2))
+    (be16(bytes, offset), be16(bytes, offset + 2))
 }
 
 /// The bag, its items, and where a requested count waits in the scratch room.
@@ -334,7 +331,7 @@ impl Bag {
             .iter()
             .enumerate()
             .filter(|(index, item)| item.pouch == pouch_index && bytes[self.flag(*index)] != 0)
-            .map(|(index, item)| (item, u16_at(bytes, self.request(index))))
+            .map(|(index, item)| (item, be16(bytes, self.request(index))))
             .filter(|(item, count)| i64::from(*count) != self.owned(bytes, item))
             .map(|(item, count)| (item.id, count))
             .collect();
@@ -423,7 +420,7 @@ fn party_fields(title: &Title) -> Vec<FieldDefinition> {
     let mut fields = Vec::new();
     for place in 0..PARTY_SIZE {
         let start = title.party + place * record.size;
-        let present = Condition::new(move |bytes| Ok(u16_at(bytes, start) != 0));
+        let present = Condition::new(move |bytes| Ok(be16(bytes, start) != 0));
         let number = place + 1;
         let mut push = |id: &str, label: &str, at: rules::Scalar, max: i64| {
             let mut field = catalog_field(
@@ -472,7 +469,7 @@ fn effort_stores(title: &Title) -> impl Iterator<Item = Store> {
         let evs = title.party + place * record.size + record.evs;
         let total = move |bytes: &[u8]| -> i64 {
             (0..STATS.len())
-                .map(|index| i64::from(u16_at(bytes, evs + index * 2)))
+                .map(|index| i64::from(be16(bytes, evs + index * 2)))
                 .sum()
         };
         byte_store_from_original(evs, None, move |original, bytes| {

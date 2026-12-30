@@ -269,14 +269,11 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
 
 #[cfg(test)]
 pub(super) mod tests {
+    use super::super::genesis_sram::testing::{odd_lane, put, used_lane};
     use super::*;
 
     const PACKED: usize = 1;
     const ODD_16K: usize = 2;
-
-    fn put(bytes: &mut [u8], offset: usize, value: u32, width: usize) {
-        bytes[offset..offset + width].copy_from_slice(&value.to_be_bytes()[4 - width..]);
-    }
 
     // Slots 1 and 2 are in use and slot 3 is empty. Unknown bytes are not zero.
     pub(in super::super) fn image() -> Vec<u8> {
@@ -317,14 +314,6 @@ pub(super) mod tests {
         }
     }
 
-    fn odd(logical: &[u8]) -> Vec<u8> {
-        logical.iter().flat_map(|&byte| [0xa7, byte]).collect()
-    }
-
-    fn used_lane(file: &[u8]) -> Vec<u8> {
-        file.iter().skip(1).step_by(2).copied().collect()
-    }
-
     fn run(file: &[u8], edits: &[(&str, SaveValue)]) -> Result<Vec<u8>> {
         test_run(schemas, ODD_16K, &test_input(file), edits)
     }
@@ -340,12 +329,12 @@ pub(super) mod tests {
     #[test]
     fn edits_every_file_form_and_keeps_the_unused_bytes() {
         let logical = image();
-        let mut trimmed = odd(&logical[..0x1000]);
+        let mut trimmed = odd_lane(&logical[..0x1000], 0xa7);
         for (index, file) in [
             std::mem::take(&mut trimmed),
             logical.clone(),
-            odd(&logical),
-            odd(&[logical.clone(), vec![0xff; 0x6000]].concat()),
+            odd_lane(&logical, 0xa7),
+            odd_lane(&[logical.clone(), vec![0xff; 0x6000]].concat(), 0xa7),
         ]
         .into_iter()
         .enumerate()
@@ -389,7 +378,7 @@ pub(super) mod tests {
             ("slot_1.alys.experience", 0x58a, 4, 0, 9_999_999),
             ("slot_2.seth.dexterity", 0x1421, 1, 1, 200),
         ];
-        let file = odd(&image());
+        let file = odd_lane(&image(), 0xa7);
         for (id, offset, width, minimum, maximum) in table {
             for value in [minimum, maximum] {
                 let output = used_lane(&run(&file, &[(id, number(value))]).unwrap());
@@ -428,7 +417,7 @@ pub(super) mod tests {
 
     #[test]
     fn moves_the_derived_stats_with_the_base_stat() {
-        let file = odd(&image());
+        let file = odd_lane(&image(), 0xa7);
         for (field, expected) in [
             // Stat bytes from 0x518, then attack, defense, and magic defense pairs.
             (
@@ -463,7 +452,7 @@ pub(super) mod tests {
 
     #[test]
     fn keeps_every_byte_for_current_values() {
-        let file = odd(&image());
+        let file = odd_lane(&image(), 0xa7);
         let values = test_values(schemas, ODD_16K, &file);
         let edits: Vec<_> = values
             .iter()
@@ -481,7 +470,7 @@ pub(super) mod tests {
         logical[0x516] = 0x04;
         put(&mut logical, 0x58e, 800, 2);
         reseal(&mut logical);
-        let file = odd(&logical);
+        let file = odd_lane(&logical, 0xa7);
         assert_eq!(
             code(&file, "slot_1.chaz.current_hp", 5),
             "save_field_read_only"
@@ -502,7 +491,7 @@ pub(super) mod tests {
         both[2 * 0xe38 + 1] ^= 1;
         let mut foreign = file.clone();
         foreign[2 * 2 + 1] = b'Q';
-        let empty = odd(&[&logical[..0x100], &[0u8; 0x1f00][..]].concat());
+        let empty = odd_lane(&[&logical[..0x100], &[0u8; 0x1f00][..]].concat(), 0xa7);
         for refused in [both, foreign, empty] {
             assert_eq!(
                 code(&refused, "slot_2.party.meseta", 1),
