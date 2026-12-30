@@ -1,3 +1,5 @@
+import { useCandidateSelection } from "./candidate-selection.tsx";
+import { useInputSelectionHandler } from "./input-selection-handler.ts";
 import { describeAgentSource, useAgentWorkflow } from "../../webapp/agent/workflow-registry.ts";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { setWorkbenchActivity } from "../../lib/activity-store.ts";
@@ -952,6 +954,9 @@ const EmulatorTestView = ({
     setLoadProgress(null);
   }, []);
 
+  const { candidateSelectionDialog, selectFile } = useCandidateSelection({ onCancelSelection: stopLoading });
+  useInputSelectionHandler("test", (request) => selectFile({ ...request, multiSelect: false }), active);
+
   const handleFiles = useCallback(
     async (
       files: File[],
@@ -1487,6 +1492,7 @@ const EmulatorTestView = ({
 
   return (
     <div className="emulator-test-view">
+      {candidateSelectionDialog}
       {sampleTutorialActive ? (
         <SampleTutorial
           download={{ href: resolveAssetUrl(assetBaseUrl, TEST_SAMPLE_ASSET), name: TEST_SAMPLE_ASSET }}

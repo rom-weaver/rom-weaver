@@ -40,7 +40,7 @@ Das Menü enthält die Bereiche **Spielen**, **Speicherstände**, **Spielstand**
 
 Das Spiel pausiert mit Ton, wenn du zu einer anderen App oder einem anderen Tab wechselst oder den Bildschirm sperrst, und läuft weiter, wenn du zurückkehrst.
 
-Du kannst auch ein ZIP- oder 7z-Archiv hinzufügen. rom-weaver zeigt den Fortschritt der Extraktion und öffnet dann eine unterstützte ROM aus dem Archiv. Eine PlayStation-, Mega-Drive- oder Genesis-CHD startet ohne Extraktion, ebenso eine PlayStation-2-CHD. Eine CHD, die als Sega CD oder Mega-CD erkannt wird, hat keinen enthaltenen Kern und läuft nicht.
+Du kannst auch ein ZIP- oder 7z-Archiv hinzufügen. Enthält das Archiv mehrere ROMs, wähle eine zum Spielen aus. Eine Disc-Beschreibungsdatei und ihre Tracks zählen als eine Auswahl. Eine PlayStation-, Mega-Drive- oder Genesis-CHD startet ohne Extraktion, ebenso eine PlayStation-2-CHD. Eine CHD, die als Sega CD oder Mega-CD erkannt wird, hat keinen enthaltenen Kern und läuft nicht.
 
 Wenn du eine Übungsdatei brauchst, öffne den [geführten ROM-Emulator](https://rom-weaver.com/rom-emulator?guide=play). Er lädt eine winzige Homebrew-NES-ROM aus diesem Projekt.
 

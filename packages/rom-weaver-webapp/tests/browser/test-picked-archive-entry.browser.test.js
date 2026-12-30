@@ -1,3 +1,5 @@
+import { EmulatorTestView } from "../../src/public/react/emulator-test-view.tsx";
+import { disposeEntry, getEmulatorSessionState } from "../../src/public/react/emulator-session-store.ts";
 import { browserRuntime } from "../../src/platform/browser/workflow-runtime.ts";
 import { buildPbp, buildPbpDiscBytes } from "../wasm/pbp-fixture.mjs";
 import { createElement } from "react";
@@ -44,6 +46,7 @@ test.each([
     const loaded = await loadEmulatorRom(handed[0], handed[0].name);
     try {
       expect(loaded.fileName).toBe("b.nes");
+      expect(loaded.checksum).toBe(await sha1Of(nesBytes(2)));
     } finally {
       releaseLoadedEmulatorRom(loaded);
     }
@@ -214,4 +217,53 @@ test.each([
   } finally {
     unregister();
   }
+});
+
+test.each(["pick", "cancel", "one ROM and text"])("Emulator archive drop: %s", { timeout: 90000 }, async (action) => {
+  mount(createElement(EmulatorTestView));
+  const input = () => document.getElementById("emulator-test-file-input");
+  await expect.poll(input).not.toBeNull();
+  const zip =
+    action === "one ROM and text"
+      ? await zipEntriesToFile([fileOf("readme.txt", "hello"), nesEntry("b.nes", 2)], "one.zip")
+      : await zipOfTwoRoms();
+  const dataTransfer = new DataTransfer();
+  dataTransfer.items.add(zip);
+  input().dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer }));
+  const dialog = () => document.querySelector(".select-modal");
+  try {
+    if (action !== "one ROM and text") {
+      await expect.poll(() => dialog()?.textContent ?? "", { timeout: 10000 }).toContain("b.nes");
+      expect(dialog().textContent).toContain("a.nes");
+      if (action === "cancel") {
+        dialog().querySelector(".dlg-x").click();
+        await expect.poll(() => dialog() === null && input()?.disabled === false).toBe(true);
+        expect(document.body.textContent).not.toContain("Could not load");
+        expect(getEmulatorSessionState().entries).toHaveLength(0);
+        return;
+      }
+      await clickCandidateSelectionOption("b.nes");
+    }
+    const checksum = await sha1Of(nesBytes(2));
+    await expect.poll(() => getEmulatorSessionState().entries[0]?.checksum, { timeout: 10000 }).toBe(checksum);
+    expect(dialog()).toBeNull();
+  } finally {
+    for (const entry of getEmulatorSessionState().entries) disposeEntry(entry.id);
+  }
+});
+
+test("Emulator offers a cue sheet and its track as one game", async () => {
+  mount(createElement(EmulatorTestView));
+  const input = () => document.getElementById("emulator-test-file-input");
+  await expect.poll(input).not.toBeNull();
+  const zip = await zipEntriesToFile(
+    [...discEntries("Disc", 1), nesEntry("other.nes", 2), fileOf("readme.txt", "notes")],
+    "games.zip",
+  );
+  selectFileInput(input(), zip);
+  const tree = () => document.querySelector(".select-modal .seltree");
+  await expect.poll(() => tree()?.textContent ?? "", { timeout: 10000 }).toContain("other.nes");
+  expect(tree().textContent).toContain("Disc");
+  expect(tree().querySelectorAll(".selrow")).toHaveLength(2);
+  document.querySelector(".select-modal .dlg-x").click();
 });
