@@ -16,7 +16,7 @@ const DATABASE_ROWS = 100;
 const SHORT_CODE_SYSTEMS: ReadonlySet<string> = new Set(["genesis", "snes"]);
 const SHORT_CODE_LIMIT = 255;
 
-/** Keeps the game picked by hand for a ROM, so the menu can open on it again. */
+/** The localStorage key for the game picked by hand for a ROM. */
 const pickedGameKey = (checksum: string): string => `rom-weaver-cheat-game:${checksum}`;
 
 const readPickedGame = (checksum: string): string => {
