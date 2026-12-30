@@ -450,22 +450,21 @@ test("asks for a slot, not a game, when every candidate is a directory of one ga
   expect(mocks.inspectSave).toHaveBeenLastCalledWith(expect.objectContaining({ game: "pokemon-ruby@SLOT-B" }));
 });
 
-test("asks for one of several saves on a card holding different games or slots", async () => {
-  const candidate = (id) => ({
+test.each([
+  ["ps2_memory_card", "playstation-2", ["devil-may-cry-ps2-slot-1", "devil-may-cry-ps2-slot-2"]],
+  ["dreamcast_vmu", "dreamcast", ["marvel-vs-capcom-2-new-age-of-heroes", "sonic-adventure"]],
+])("asks for one of several saves on a %s holding different games or slots", async (containerKind, platform, games) => {
+  const candidates = games.map((id) => ({
     confidence: "high",
-    identity: { family: "ps2", id, name: id },
-    platform: "playstation-2",
+    identity: { family: platform, id, name: id },
+    platform,
     reasons: [],
-  });
+  }));
   mocks.identifySave.mockResolvedValueOnce({
-    containerKind: "ps2_memory_card",
-    recognition: {
-      candidates: [candidate("devil-may-cry-ps2-slot-1"), candidate("devil-may-cry-ps2-slot-2")],
-      outcome: { ambiguous: { candidates: [] } },
-      reasons: [],
-    },
+    containerKind,
+    recognition: { candidates, outcome: { ambiguous: { candidates: [] } }, reasons: [] },
   });
-  await page.getByLabelText("Drop a game save to edit it").upload(new File(["card"], "card.ps2"));
+  await page.getByLabelText("Drop a game save to edit it").upload(new File(["card"], "card.bin"));
   await expect.element(page.getByText("This memory card holds 2 saves. Choose one.")).toBeInTheDocument();
   await expect.element(page.getByText(/share this save layout/)).not.toBeInTheDocument();
 });

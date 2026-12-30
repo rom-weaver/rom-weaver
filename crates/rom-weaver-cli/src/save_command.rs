@@ -578,6 +578,13 @@ fn detect_for_edit(
             let identity = candidate.identity.clone();
             Ok((recognition, identity))
         }
+        // A Dreamcast VMU card with several games opens the first one listed.
+        SaveRecognitionOutcome::Ambiguous { candidates }
+            if rom_weaver_core::save::is_vmu_image(&input.bytes) =>
+        {
+            let identity = candidates[0].identity.clone();
+            Ok((recognition, identity))
+        }
         SaveRecognitionOutcome::Ambiguous { candidates } => Err(Box::new((
             recognition.clone(),
             format!(

@@ -382,3 +382,115 @@ test("the real WASM command path converts a save to DeSmuME and back", async () 
     { sourceContents: original, sourceFileName: "game.sav" },
   );
 });
+
+/** A VMU image listing each `[name, file]`, with blocks allocated downward from 199. */
+const vmuCard = (files) => {
+  const image = new Uint8Array(0x20000);
+  const root = 255 * 0x200;
+  image.fill(0x55, root, root + 16);
+  for (const [offset, value] of [
+    [0x46, 254],
+    [0x48, 1],
+    [0x4a, 253],
+    [0x4c, 13],
+  ]) {
+    writeU16(image, root + offset, value);
+  }
+  let block = 199;
+  for (const [index, [name, file]] of files.entries()) {
+    const entry = 253 * 0x200 + index * 0x20;
+    const count = file.length / 0x200;
+    image[entry] = 0x33;
+    writeU16(image, entry + 2, block);
+    image.set(new TextEncoder().encode(name), entry + 4);
+    writeU16(image, entry + 0x18, count);
+    for (let part = 0; part < count; part += 1, block -= 1) {
+      image.set(file.subarray(part * 0x200, (part + 1) * 0x200), block * 0x200);
+      writeU16(image, 254 * 0x200 + block * 2, part + 1 === count ? 0xfffa : block - 1);
+    }
+  }
+  return image;
+};
+
+/** A VMS file with no icons, whose data fills everything after the header. */
+const vmsFile = (size) => {
+  const file = new Uint8Array(size);
+  writeU32(file, 0x48, size - 0x80);
+  return file;
+};
+
+const marvelFile = () => {
+  const file = vmsFile(0xa00);
+  file.set(new TextEncoder().encode("MVS.C2_"));
+  file[0x28c] = 5;
+  let words = 0;
+  let bytes = 0;
+  for (let offset = 0x280; offset < 0x9a8; offset += 2) {
+    words += file[offset] | (file[offset + 1] << 8);
+    bytes += file[offset] + file[offset + 1];
+  }
+  writeU32(file, 0x9a4, ((words & 0xffff) | ((bytes & 0xffff) << 16)) >>> 0);
+  return file;
+};
+
+const sonicFile = () => {
+  const file = vmsFile(0x1400);
+  file.set(new TextEncoder().encode("SONIC ADVENTURE / Main Save File"), 0x10);
+  for (const base of [0x480, 0x920, 0xdc0]) {
+    file[base + 4] = 1;
+    file[base + 0x252] = 4;
+    let crc = 0xffff;
+    for (const byte of file.subarray(base + 4, base + 0x4a0)) {
+      crc ^= byte;
+      for (let bit = 0; bit < 8; bit += 1) crc = (crc >>> 1) ^ (0x8408 * (crc & 1));
+    }
+    writeU32(file, base, ~crc & 0xffff);
+  }
+  return file;
+};
+
+test("the real WASM command path offers both games of a VMU card and edits the picked one", async () => {
+  const marvel = marvelFile();
+  // Sonic takes blocks 199..190 and Marvel 189..185.
+  const original = vmuCard([
+    ["SONICADV_INT", sonicFile()],
+    ["MVLVSCP2_SYS", marvel],
+  ]);
+  const marvelBlocks = [185 * 0x200, 190 * 0x200];
+  await withTempFixture(
+    async ({ opfsHandle, sourcePath, worker }) => {
+      const identify = await worker.runJson({
+        args: { args: { input: sourcePath }, type: "identify" },
+        type: "save",
+      });
+      const identifyEvent = assertRunJsonSucceeded(identify, { command: "save-identify" });
+      const games = identifyEvent.details.save_editor.recognition.candidates.map((candidate) => candidate.identity.id);
+      expect(games).toEqual(["marvel-vs-capcom-2-new-age-of-heroes", "sonic-adventure"]);
+
+      const outputPath = "/work/card-edited.bin";
+      const edit = await worker.runJson({
+        args: {
+          args: {
+            assignments: ["slot_1.sonic.lives=9"],
+            game: "sonic-adventure",
+            input: sourcePath,
+            output: outputPath,
+          },
+          type: "set",
+        },
+        type: "save",
+      });
+      assertRunJsonSucceeded(edit, { command: "save-set" });
+      const edited = await readGuestFile(opfsHandle, outputPath);
+      expect(edited.slice(...marvelBlocks)).toEqual(original.slice(...marvelBlocks));
+      expect(edited).not.toEqual(original);
+
+      const get = await worker.runJson({
+        args: { args: { field: "slot_1.sonic.lives", game: "sonic-adventure", input: outputPath }, type: "get" },
+        type: "save",
+      });
+      expect(assertRunJsonSucceeded(get, { command: "save-get" }).label).toBe("9");
+    },
+    { sourceContents: original, sourceFileName: "card.bin" },
+  );
+});
