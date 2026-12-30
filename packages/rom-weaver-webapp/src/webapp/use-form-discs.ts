@@ -5,7 +5,7 @@ type FormDiscs = { discs: Disc<File>[]; files: File[] };
 
 const NO_DISCS: Disc<File>[] = [];
 
-/** The discs that loose CUE or GDI sets among the staged files describe, or undefined while the sheets are read. */
+/** Discs that staged loose CUE or GDI sets describe, or undefined while sheets are read. */
 const useReadDiscs = (files: File[]): Disc<File>[] | undefined => {
   const [read, setRead] = useState<FormDiscs | null>(null);
   const hasSheet = files.some((file) => isDiscSheetName(file.name));

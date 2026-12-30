@@ -12,8 +12,8 @@ import { useFormDiscs, useReadDiscs } from "../use-form-discs.ts";
 type ReplacedCue = { cue: Disc<File>; gdi: Disc<File>; skipped: File[] };
 
 /**
- * The CUEs to skip because a GDI holds the same disc: both sheets are in one folder, and share a base name or a
- * supplied track. A GDI with missing tracks replaces nothing. `skipped` leaves out tracks that another disc uses.
+ * A same-folder GDI replaces a CUE that shares its base name or a track. A GDI with missing tracks replaces
+ * nothing; `skipped` omits tracks another disc uses.
  */
 const findReplacedCues = (discs: Disc<File>[]): ReplacedCue[] => {
   const isSameDisc = (cue: Disc<File>, gdi: Disc<File>) =>
@@ -33,10 +33,12 @@ const findReplacedCues = (discs: Disc<File>[]): ReplacedCue[] => {
   }));
 };
 
-const describeReplacedCues = (localizer: Localizer, replaced: Pick<ReplacedCue, "cue" | "gdi">[]): string[] =>
-  replaced.map(({ cue, gdi }) => localizer.message("ui.convert.usedGdi", { cue: cue.sheet.name, gdi: gdi.sheet.name }));
+const sheetPath = (disc: Disc<File>) => (disc.folder ?? "") + disc.sheet.name;
 
-/** Prefers the GDI for each disc that a container holds as a GDI and a CUE. */
+const describeReplacedCues = (localizer: Localizer, replaced: Pick<ReplacedCue, "cue" | "gdi">[]): string[] =>
+  replaced.map(({ cue, gdi }) => localizer.message("ui.convert.usedGdi", { cue: sheetPath(cue), gdi: sheetPath(gdi) }));
+
+/** Prefers the GDI for each disc a container holds as a GDI and a CUE. */
 const selectConvertDisc = async (localizer: Localizer, outputs: PublicOutput[]) => {
   // A sheet without tracks, such as the `._` twin macOS adds to a ZIP, is no disc.
   const replaced = findReplacedCues(await readOutputDiscs(outputs));

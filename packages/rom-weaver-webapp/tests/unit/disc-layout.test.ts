@@ -205,6 +205,24 @@ describe("disc rewrite", () => {
     expect(selected?.warnings).toHaveLength(2);
   });
 
+  it("pairs same-named sheets only within one folder and names the folder", async () => {
+    const inFolder = (folder: string) => (content: File) => ({
+      ...publicOutput(content),
+      relativePath: `${folder}/${content.name}`,
+    });
+    const cueSet = splitSet();
+    const gdiSet = [file("g.gdi", "1\n1 0 4 2352 gd.bin 0\n"), file("gd.bin", 4)];
+    const apart = [...cueSet.map(inFolder("a")), ...gdiSet.map(inFolder("b"))];
+    expect(await selectConvertDisc(createLocalizer("en"), apart)).toBeUndefined();
+
+    const both = ["1", "2"].flatMap((folder) => [...cueSet, ...gdiSet].map(inFolder(folder)));
+    const selected = await selectConvertDisc(createLocalizer("en"), both);
+    expect(selected?.warnings).toEqual([
+      expect.stringContaining("Used 1/g.gdi instead of 1/g.cue"),
+      expect.stringContaining("Used 2/g.gdi instead of 2/g.cue"),
+    ]);
+  });
+
   it("keeps two distinct discs in Convert", async () => {
     const outputs = [...splitSet(), file("other.gdi", "1\n1 0 4 2352 other.bin 0\n"), file("other.bin", 3)].map(
       publicOutput,
