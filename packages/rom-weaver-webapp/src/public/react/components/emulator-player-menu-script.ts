@@ -294,6 +294,13 @@ const PLAYER_MENU_SCRIPT = `
           };
           // Some cores (FCEUmm, mGBA) turn on a cheat they are told is off.
           // So clear the core's list, then give it only the enabled cheats.
+          // PCSX-ReARMed reads bytes. It drops a code with no "address value" line
+          // at or above 0x10000000. Send such codes last, so no slot stays empty.
+          const hasValuePair = (code) =>
+            Array.from(new TextEncoder().encode(String(code)), (byte) => String.fromCharCode(byte))
+              .join("")
+              .split(/[^0-9a-f]/i)
+              .some((part, i, parts) => i % 2 === 0 && parseInt(part, 16) >= 0x10000000 && !!parts[i + 1]);
           const applyCheats = () => {
             const emulator = getEmulator();
             if (!(emulator.gameManager && emulator.gameManager.resetCheat)) return;
@@ -301,6 +308,7 @@ const PLAYER_MENU_SCRIPT = `
             // PCSX leaves a cheat off when its index skips a slot.
             (emulator.cheats || [])
               .filter((cheat) => cheat.checked)
+              .sort((a, b) => hasValuePair(b.code) - hasValuePair(a.code))
               .forEach((cheat, slot) => emulator.cheatChanged(true, cheat.code, slot));
           };
           const cheatsChanged = () => {
