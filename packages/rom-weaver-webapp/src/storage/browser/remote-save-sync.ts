@@ -59,6 +59,7 @@ import {
   isSharedSaveId,
   isValidDiskSram,
 } from "./local-folder-save-sync.ts";
+import { captureGameCubeCards } from "./player-fs.ts";
 import { capturePspMemoryStick, isPspStickInPlayer, PSP_MEMORY_STICK_LABEL } from "./psp-memory-stick.ts";
 
 const logger = createLogger("remote-save-sync");
@@ -598,6 +599,7 @@ const syncRemoteSavesOnLaunch = async ({
   try {
     await waitForPendingEmulatorSave();
     if (core === "psp") await capturePspMemoryStick();
+    if (core === "dolphin") await captureGameCubeCards();
     const saves = isEmulatorSaveStorageEnabled() ? gameItems(saveId, { name, sram: coreSyncsSram(core) }) : [];
     if (core === "psp" && isEmulatorSaveStorageEnabled()) {
       saves.unshift(sramItem(PSP_MEMORY_STICK_ID, PSP_MEMORY_STICK_LABEL));
@@ -617,6 +619,7 @@ const syncAllRemoteSaves = async (): Promise<void> => {
   try {
     await waitForPendingEmulatorSave();
     await capturePspMemoryStick();
+    await captureGameCubeCards();
     const items: SyncItem[] = [];
     if (isEmulatorSaveStorageEnabled()) {
       for (const saveId of [...(await listEmulatorSaveSha1s()), PS2_MEMORY_CARD_ID, PSP_MEMORY_STICK_ID]) {

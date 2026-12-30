@@ -1177,6 +1177,19 @@ describe("GameCube and PSP saves", () => {
     expect(await readDisk("g.srm")).toEqual(gameCubeCard({ writes: 2 }));
   });
 
+  it("keeps a card that only the player's storage has when the folder holds another", async () => {
+    vi.stubGlobal("IDBKeyRange", { bound: () => undefined });
+    const saveId = newSaveId();
+    const card = gameCubeCard({ save: "RWSE00", writes: 1 });
+    globals.indexedDb.seed("/data/saves", "FILE_DATA", {
+      key: `/data/saves/dolphin-emu/${saveId}.srm`,
+      value: { contents: card },
+    });
+    await writeDisk("g.srm", gameCubeCard({ save: "RWSE01", writes: 2 }));
+    expect((await launchGameCube(saveId)).status).toBe("conflict");
+    expect((await readEmulatorSave(saveId))?.sram).toEqual(card);
+  });
+
   it("does not store the new card that a GameCube player starts with", async () => {
     const saveId = newSaveId();
     const session = registerBridgeSession(saveId);

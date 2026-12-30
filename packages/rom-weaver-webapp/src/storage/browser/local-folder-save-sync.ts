@@ -32,6 +32,7 @@ import {
   type LocalFolderFileCursor,
   type LocalFolderSyncMeta,
 } from "./local-folder-store.ts";
+import { captureGameCubeCards } from "./player-fs.ts";
 import {
   capturePspMemoryStick,
   isPspStickInPlayer,
@@ -1096,6 +1097,7 @@ const PSP_STICK_SYNC_INPUT: LocalFolderLaunchSyncInput = {
 const reconcileLocalFolderSavesOnLaunch = async (
   input: LocalFolderLaunchSyncInput,
 ): Promise<LocalFolderLaunchSyncResult> => {
+  if (input.core === "dolphin") await captureGameCubeCards();
   if (input.core !== "psp") return reconcileLaunchedGame(input);
   await capturePspMemoryStick();
   const stick = await reconcileLaunchedGame(PSP_STICK_SYNC_INPUT);
@@ -1126,6 +1128,7 @@ const syncAllMappedLocalFolderSaves = async (): Promise<{
   let syncedCount = 0;
   try {
     await capturePspMemoryStick();
+    await captureGameCubeCards();
     // A stored memory stick syncs even when no PSP game has launched in this page.
     if (await readEmulatorSave(PSP_MEMORY_STICK_ID)) launchedGames.set(PSP_MEMORY_STICK_ID, PSP_STICK_SYNC_INPUT);
     for (const saveId of launchedGames.keys()) await ensureSyncMeta(saveId);

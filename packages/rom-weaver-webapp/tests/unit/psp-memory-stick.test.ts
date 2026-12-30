@@ -14,8 +14,9 @@ import {
   loadPspMemoryStick,
   type PspSaveFile,
 } from "../../src/storage/browser/psp-memory-stick.ts";
+import { captureGameCubeCards } from "../../src/storage/browser/player-fs.ts";
 import { createStoredZip, readStoredZip } from "../../src/storage/shared/stored-zip.ts";
-import { createFakeIndexedDb } from "./local-folder-fixture.ts";
+import { createFakeIndexedDb, gameCubeCard } from "./local-folder-fixture.ts";
 
 const COPY_ID = `${PSP_MEMORY_STICK_ID}-conflict`;
 const file = (path: string, value: string): PspSaveFile => ({ bytes: new TextEncoder().encode(value), path });
@@ -132,6 +133,35 @@ describe("PSP memory stick", () => {
     await capturePspMemoryStick();
     await deleteEmulatorSave(PSP_MEMORY_STICK_ID);
     expect([...(playerFs.records("/data/saves", "FILE_DATA")?.keys() ?? [])]).toEqual(["/data/saves/other.srm"]);
+  });
+});
+
+describe("GameCube cards that only the player's storage has", () => {
+  const SAVE_ID = "a".repeat(40);
+  const CARD_PATH = `/data/saves/dolphin-emu/${SAVE_ID}.srm`;
+  const seedCard = (bytes: Uint8Array) =>
+    playerFs.seed("/data/saves", "FILE_DATA", { key: CARD_PATH, value: { contents: bytes } });
+
+  it("stores a card with saves", async () => {
+    seedCard(gameCubeCard({ save: "RWSE00", writes: 1 }));
+    await captureGameCubeCards();
+    expect((await readEmulatorSave(SAVE_ID))?.sram).toEqual(gameCubeCard({ save: "RWSE00", writes: 1 }));
+  });
+
+  it("leaves a card without saves, and any other file", async () => {
+    seedCard(gameCubeCard({ writes: 0 }));
+    await captureGameCubeCards();
+    seedCard(new Uint8Array(0x8000).fill(1));
+    await captureGameCubeCards();
+    expect(await readEmulatorSave(SAVE_ID)).toBeUndefined();
+  });
+
+  it("never replaces the app's own save", async () => {
+    const own = gameCubeCard({ save: "RWSE01", writes: 2 });
+    await saveEmulatorSram({ data: own, gameId: SAVE_ID, gameName: "g", label: "Game" });
+    seedCard(gameCubeCard({ save: "RWSE00", writes: 1 }));
+    await captureGameCubeCards();
+    expect((await readEmulatorSave(SAVE_ID))?.sram).toEqual(own);
   });
 });
 

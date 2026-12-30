@@ -13,12 +13,10 @@ import {
   saveEmulatorSram,
   storeEmulatorSaveCopy,
 } from "./emulator-saves.ts";
+import { readPlayerFiles } from "./player-fs.ts";
 
 const logger = createLogger("psp-memory-stick");
 
-// EmulatorJS stores the player's file system in the IndexedDB database of its mount point.
-const PLAYER_FS_DATABASE = "/data/saves";
-const PLAYER_FS_STORE = "FILE_DATA";
 const PSP_MEMORY_STICK_LABEL = "PlayStation Portable memory stick";
 /** The hash of the files that the player's file system and the stored zip last agreed on. */
 const BASELINE_KEY = "rom-weaver-psp-memory-stick-baseline";
@@ -84,47 +82,6 @@ const storeChangedFiles = async (files: readonly PspSaveFile[]): Promise<void> =
   localStorage.setItem(BASELINE_KEY, hash);
 };
 
-const requestResult = <T>(request: IDBRequest<T>): Promise<T> =>
-  new Promise((resolve, reject) => {
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error ?? new Error("The player's storage could not be read."));
-  });
-
-/** The saves in the player's stored file system, read without a player. */
-const readStoredPlayerFiles = async (): Promise<PspSaveFile[]> => {
-  if (typeof indexedDB === "undefined") return [];
-  const request = indexedDB.open(PLAYER_FS_DATABASE);
-  // No player has run yet. Creating the database here would take its setup away from the player.
-  request.onupgradeneeded = () => request.transaction?.abort();
-  const database = await requestResult(request).catch((error: unknown) => {
-    if (error instanceof DOMException && error.name === "AbortError") return null;
-    throw error;
-  });
-  if (!database) return [];
-  try {
-    if (!database.objectStoreNames.contains(PLAYER_FS_STORE)) return [];
-    const store = database.transaction(PLAYER_FS_STORE).objectStore(PLAYER_FS_STORE);
-    const range = IDBKeyRange.bound(PSP_SAVEDATA_DIR, `${PSP_SAVEDATA_DIR}\uffff`);
-    const [keys, values] = await Promise.all([
-      requestResult(store.getAllKeys(range)),
-      requestResult<{ contents?: ArrayBufferView }[]>(store.getAll(range)),
-    ]);
-    // A folder has no contents.
-    return values.flatMap(({ contents }, index) =>
-      contents
-        ? [
-            {
-              bytes: new Uint8Array(contents.buffer, contents.byteOffset, contents.byteLength).slice(),
-              path: String(keys[index]).slice(PSP_SAVEDATA_DIR.length),
-            },
-          ]
-        : [],
-    );
-  } finally {
-    database.close();
-  }
-};
-
 /** Whether a PSP game runs. Its file system MUST NOT fall behind the stored stick, so nothing replaces that. */
 const isPspStickInPlayer = async (): Promise<boolean> => {
   const state = await globalThis.navigator?.locks?.query();
@@ -140,7 +97,7 @@ const capturePspMemoryStick = async (): Promise<void> => {
   if (!isEmulatorSaveStorageEnabled()) return;
   try {
     if (await isPspStickInPlayer()) return;
-    await inTurn(async () => storeChangedFiles(await readStoredPlayerFiles()));
+    await inTurn(async () => storeChangedFiles(await readPlayerFiles(PSP_SAVEDATA_DIR, () => true)));
   } catch (error) {
     logger.warn("could not read the player's PSP saves", { error: String(error) });
   }

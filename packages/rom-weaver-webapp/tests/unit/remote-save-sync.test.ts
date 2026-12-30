@@ -400,6 +400,36 @@ describe("GameCube and PSP saves", () => {
     expect(files.get(remote(saveId, "save.srm"))).toEqual(card);
   });
 
+  it("asks before it replaces a card that only the player's storage has, at launch", async () => {
+    vi.stubGlobal("IDBKeyRange", { bound: () => undefined });
+    const saveId = newSaveId();
+    const card = gameCubeCard({ save: "RWSE00", writes: 1 });
+    const playerFs = createFakeIndexedDb();
+    playerFs.seed("/data/saves", "FILE_DATA", {
+      key: `/data/saves/dolphin-emu/${saveId}.srm`,
+      value: { contents: card },
+    });
+    vi.stubGlobal("indexedDB", playerFs.factory);
+    files.set(remote(saveId, "save.srm"), gameCubeCard({ save: "RWSE01", writes: 2 }));
+    answerWith("later");
+    await launchCore("dolphin", saveId);
+    expect((await readEmulatorSave(saveId))?.sram).toEqual(card);
+  });
+
+  it("sends a card that only the player's storage has with Sync now", async () => {
+    vi.stubGlobal("IDBKeyRange", { bound: () => undefined });
+    const saveId = newSaveId();
+    const card = gameCubeCard({ save: "RWSE00", writes: 1 });
+    const playerFs = createFakeIndexedDb();
+    playerFs.seed("/data/saves", "FILE_DATA", {
+      key: `/data/saves/dolphin-emu/${saveId}.srm`,
+      value: { contents: card },
+    });
+    vi.stubGlobal("indexedDB", playerFs.factory);
+    await syncAllRemoteSaves();
+    expect(files.get(remote(saveId, "save.srm"))).toEqual(card);
+  });
+
   it("sends the memory stick at a PSP launch, and brings it to a device without one", async () => {
     await storeStick("one");
     await launchCore("psp", newSaveId());
