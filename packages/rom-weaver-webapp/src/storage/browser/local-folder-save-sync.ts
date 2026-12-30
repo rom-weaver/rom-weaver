@@ -14,8 +14,8 @@ import {
   readEmulatorSave,
   readEmulatorStateSlot,
   registerEmulatorSaveSyncObserver,
-  saveEmulatorSram,
   saveEmulatorStateSlot,
+  saveSyncedEmulatorSram,
   waitForPendingEmulatorSave,
   type EmulatorSaveSyncEvent,
 } from "./emulator-saves.ts";
@@ -421,7 +421,7 @@ const pullDiskPartIntoIdb = async ({
   withPullSuppression(saveId, async () => {
     if (target.part === "sram") {
       if (saveId === PS2_MEMORY_CARD_ID) await importPs2MemoryCard(bytes);
-      else await saveEmulatorSram({ data: bytes, gameId: saveId, gameName: saveId, label });
+      else await saveSyncedEmulatorSram({ data: bytes, gameId: saveId, gameName: saveId, label });
       return;
     }
     await saveEmulatorStateSlot({ data: bytes, gameId: saveId, gameName: saveId, label, slot: target.slot });
@@ -1122,7 +1122,10 @@ export {
   ensureLocalFolderSaveSyncStarted,
   flushLocalFolderSyncQueue,
   formatConflictFileName,
+  formatConflictStamp,
   formatSaveFileName,
+  hashBytes,
+  isValidDiskSram,
   readLocalFolderSyncNotice,
   reconcileLocalFolderSavesOnLaunch,
   resolveSaveBasePath,

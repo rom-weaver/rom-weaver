@@ -2,6 +2,7 @@ import { useCallback, useRef, type RefObject } from "react";
 import {
   deleteEmulatorStateSlot,
   listEmulatorStateSlots,
+  keepEmulatorPlaceApart,
   readEmulatorStateSlotData,
   saveEmulatorStateSlot,
   type EmulatorStateSlot,
@@ -174,9 +175,9 @@ const usePlayerStateActions = ({
   }, [localizer, returnTo, send, showToast]);
   /** Loads a state the page holds: the stop state or a file. */
   const loadData = useCallback(
-    (data: Uint8Array, message: string) => {
+    (data: Uint8Array, message: string, canUndo = true) => {
       if (stopped) return resumeWith(data);
-      const undo = returnTo();
+      const undo = canUndo ? returnTo() : undefined;
       postState(data);
       return showToast(message, undo);
     },
@@ -194,8 +195,15 @@ const usePlayerStateActions = ({
     [load, onFailed, resumeWith, saveId, stopped],
   );
   const loadStopState = useCallback(
-    (state: Pick<EmulatorStopState, "data">) => loadData(state.data, localizer.message("ui.player.loadedStopped")),
-    [loadData, localizer],
+    (state: Pick<EmulatorStopState, "data">) => {
+      const message = localizer.message("ui.player.loadedStopped");
+      if (stopped) return loadData(state.data, message);
+      // Undo after an older place would leave the player saving to a conflicting copy, so it gets none.
+      return void keepEmulatorPlaceApart(saveId, state.data)
+        .then((isApart) => loadData(state.data, message, !isApart))
+        .catch(onFailed);
+    },
+    [loadData, localizer, onFailed, saveId, stopped],
   );
   const loadFile = useCallback(
     (file: File) =>
