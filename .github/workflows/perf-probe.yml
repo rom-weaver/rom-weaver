@@ -44,7 +44,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        attempt: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+        attempt: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -59,7 +59,7 @@ jobs:
           lscpu | grep -E "Model name|^CPU\(s\)"
           grep -o -w -E "avx2|avx512f|sha_ni" /proc/cpuinfo | sort -u | tr '\n' ' '; echo
           # Only the slower AMD machines showed the difference; the others stop here.
-          if ! grep -q "EPYC 7" /proc/cpuinfo; then exit 0; fi
+          if grep -qE "EPYC 9V|6975P-C|6973P-C|8573C" /proc/cpuinfo; then exit 0; fi
           gh release download v0.30.0 --repo "$GITHUB_REPOSITORY" --pattern rom-weaver-linux-x64-gnu.tar.gz --dir base
           tar -xzf base/rom-weaver-linux-x64-gnu.tar.gz -C base
           chmod +x probe/main probe/tag probe/nkit_fixture
