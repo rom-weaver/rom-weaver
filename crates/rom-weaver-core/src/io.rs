@@ -188,11 +188,11 @@ pub fn overwrite_refusal(output_path: &Path) -> RomWeaverError {
 /// is written in place. Replacing a writable regular file goes through a new hidden
 /// sibling that [`StagedOutput::commit`] renames over it, so a run that fails or is
 /// cancelled leaves the original as it was. Dropping an uncommitted output removes the
-/// sibling. The output is written in place when a rename could fail or lose something.
-/// That covers other hard links, and an owner, group, extended attribute, ACL, or macOS
-/// file flag that a new file would not get. It also covers a volume without room for both
-/// copies, and a directory where no sibling can be made or removed. Native only: the
-/// browser never replaces an existing output.
+/// sibling. The output is written in place, without that protection, when a rename could
+/// lose something: other hard links, or metadata a new file would not get. Metadata here
+/// means owner, group, extended attributes, ACLs, and macOS file flags. The same applies
+/// without room for both copies. It also applies where no sibling can be made or removed.
+/// Native only: the browser never replaces an existing output.
 #[derive(Debug)]
 pub struct StagedOutput {
     target: PathBuf,
@@ -214,16 +214,7 @@ impl StagedOutput {
         if cfg!(target_arch = "wasm32") || OpenOptions::new().write(true).open(output).is_err() {
             return Ok(in_place());
         }
-        // Replace the file a symlink points at, as writing through the link did.
-        let is_symlink = fs::symlink_metadata(output)
-            .io_op(IoOp::Inspect, output)?
-            .file_type()
-            .is_symlink();
-        let target = if is_symlink {
-            fs::canonicalize(output).io_op(IoOp::Inspect, output)?
-        } else {
-            output.to_path_buf()
-        };
+        let target = Self::replaced_file(output)?;
         let parent = target.parent().unwrap_or_else(|| Path::new(""));
         let name = target
             .file_name()
@@ -265,6 +256,19 @@ impl StagedOutput {
             target,
             staged: Some(staged),
         })
+    }
+
+    /// The file to replace: the one a symlink points at, as writing through the link would.
+    fn replaced_file(output: &Path) -> Result<PathBuf> {
+        let is_symlink = fs::symlink_metadata(output)
+            .io_op(IoOp::Inspect, output)?
+            .file_type()
+            .is_symlink();
+        if is_symlink {
+            fs::canonicalize(output).io_op(IoOp::Inspect, output)
+        } else {
+            Ok(output.to_path_buf())
+        }
     }
 
     /// Claims a free sibling name by creating an empty file there, which also proves the

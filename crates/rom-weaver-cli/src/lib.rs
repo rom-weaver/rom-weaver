@@ -473,8 +473,7 @@ leaves the input as it is."
 }
 
 impl Commands {
-    /// Turns an old `tools` spelling into the command that replaced it, so everything
-    /// downstream sees exactly one command shape.
+    /// Maps an old `tools` spelling to its current command, so callers see one command shape.
     #[must_use]
     pub fn with_current_name(self) -> Self {
         match self {

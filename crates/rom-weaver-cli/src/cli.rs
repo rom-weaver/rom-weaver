@@ -412,8 +412,8 @@ const COMMAND_GROUPS: &[(&str, &[&str])] = &[
     ),
 ];
 
-/// Lists the root help's commands under [`COMMAND_GROUPS`]; clap has no subcommand headings.
-/// Use it only to render help. It hides every root subcommand from clap's own list.
+/// Lists the root help's commands under [`COMMAND_GROUPS`], since clap has no subcommand headings.
+/// Use it only to render help; it hides every root subcommand from clap's own list.
 #[cfg(not(target_arch = "wasm32"))]
 fn group_root_help(mut command: clap::Command) -> clap::Command {
     command.build();

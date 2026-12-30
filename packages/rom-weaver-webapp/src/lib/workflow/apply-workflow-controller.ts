@@ -1790,8 +1790,8 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
     this.weaveRomHashAbort = undefined;
   }
 
-  /** Stop staging the current ROM: a newer ROM, or none, replaces it. `setInput` then rejects with
-   * `CANCELLED`. Like `cancelWeaveRomHash`, call this before queueing the change behind that staging. */
+  /** Stop staging the current ROM, which a newer ROM or none replaces; `setInput` rejects with `CANCELLED`.
+   * Like `cancelWeaveRomHash`, call this before queueing the change behind that staging. */
   cancelInputStaging(): void {
     this.inputStageAbort?.abort();
   }

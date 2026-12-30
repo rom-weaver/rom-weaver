@@ -890,6 +890,7 @@ ${SAVE_CHECK_SCRIPT}
               () => window.EJS_emulator.gameManager,
               (bytes) => send("settle-sram", bytes),
               readLiveFlash ? { read: readLiveFlash, post: (bytes) => onSram(bytes) } : null,
+              "rom-weaver-untouched-save:" + gameId,
             )
           : null;
         const preBootSaves = ${JSON.stringify(PRE_BOOT_SAVES)};
@@ -936,6 +937,7 @@ ${TAKE_CORE_STATE_SCRIPT}
           startupMark("game-start");
           request("game-started");
           const emulator = window.EJS_emulator;
+          if (emulator && saveCheck) saveCheck.started();
           if (emulator && typeof emulator.on === "function") emulator.on("saveSaveFiles", (data) => onSram(data));
           // The core opens its menu bar as part of starting and leaves it up for
           // three seconds. Closing it here means the game is the first thing on
@@ -969,7 +971,7 @@ ${TAKE_CORE_STATE_SCRIPT}
           }
           if (window.__romWeaverViewHidden) pauseWhileHidden(emulator);
         };
-        // Until the core holds the stored save, its memory is blank and MUST NOT replace that save.
+        // Until the core holds the stored save, its blank memory MUST NOT replace that save.
         let saveLoaded = false;
         // Set while a write MUST reach the page even with unchanged bytes.
         let writingAlways = false;
@@ -993,7 +995,7 @@ ${TAKE_CORE_STATE_SCRIPT}
           }
           manager.saveSaveFiles();
         };
-        // The page calls this as it removes the player, because a message sent then would never arrive.
+        // A direct call, because a message sent during player removal would never arrive.
         window.__romWeaverTakeSave = () => {
           if (!saveLoaded) return null;
           let message = null;

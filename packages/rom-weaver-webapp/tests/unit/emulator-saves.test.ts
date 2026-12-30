@@ -29,6 +29,14 @@ import {
   type EmulatorSaveRecord,
 } from "../../src/storage/browser/emulator-saves.ts";
 
+const psxCard = (firstBlockState: number) => {
+  const card = new Uint8Array(128 * 1024);
+  card.set([0x4d, 0x43]);
+  for (let block = 1; block <= 15; block += 1) card[block * 128] = 0xa0;
+  card[128] = firstBlockState;
+  return card;
+};
+
 type FakeRequest = {
   error: Error | null;
   onerror: (() => void) | null;
@@ -344,6 +352,29 @@ describe("emulator saves", () => {
       sram: new Uint8Array([1, 2]),
     });
     clearEmulatorSavePreview(sha1);
+  });
+
+  it.each([
+    { stored: "a new card", card: 0xa0, dropped: "a save", data: 0x51, outcome: "stored" },
+    { stored: "a new card", card: 0xa0, dropped: "a new card", data: 0xa0, outcome: "preview" },
+    { stored: "a new card", card: 0xa0, dropped: "a deleted save", data: 0xa1, outcome: "preview" },
+    { stored: "a save", card: 0x51, dropped: "a save", data: 0x51, outcome: "preview" },
+    { stored: "a deleted save", card: 0xa1, dropped: "a save", data: 0x51, outcome: "preview" },
+  ])("with $stored stored, a dropped card with $dropped ends as $outcome", async ({ card, data, outcome }) => {
+    const state = new Uint8Array([7]);
+    const stored = psxCard(card);
+    const dropped = psxCard(data);
+    // Tells the two cards apart, also when both hold the same kind of content.
+    dropped[8192] = 1;
+    await writeEmulatorSave({ gameId: sha1, gameName: sha1, label: "game.cue", sram: stored, state, updatedAt: 1 });
+    try {
+      expect(await loadDroppedSram(sha1, dropped, "game.cue")).toBe(outcome);
+      const [save] = await listEmulatorSaves();
+      expect(save?.sram).toEqual(outcome === "stored" ? dropped : stored);
+      expect(save?.state).toEqual(state);
+    } finally {
+      clearEmulatorSavePreview(sha1);
+    }
   });
 
   it("previews a dropped SRAM when storage cannot keep it", async () => {
@@ -1127,13 +1158,6 @@ describe("copies between versions of a game", () => {
     for (const save of saves) database.seed(save.gameId, save);
     vi.stubGlobal("indexedDB", createFakeIndexedDb(database));
     return database;
-  };
-  const psxCard = (firstBlockState: number) => {
-    const card = new Uint8Array(128 * 1024);
-    card.set([0x4d, 0x43]);
-    for (let block = 1; block <= 15; block += 1) card[block * 128] = 0xa0;
-    card[128] = firstBlockState;
-    return card;
   };
   const search = { gameId: hack, gameKey: "gba:AXV" };
 

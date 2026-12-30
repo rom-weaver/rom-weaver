@@ -904,6 +904,9 @@ const isEmptySram = (sram: Uint8Array): boolean => {
 const isErasedPsxCard = (sram: Uint8Array): boolean =>
   isPsxCard(sram) && isEmptySram(sram) && psxBlockStates(sram).includes(PSX_CARD_FIRST_BLOCK_DELETED);
 
+/** A formatted PlayStation memory card that no game has saved to. */
+const isNewPsxCard = (sram: Uint8Array): boolean => isPsxCard(sram) && isEmptySram(sram) && !isErasedPsxCard(sram);
+
 type EmulatorSaveSource = Pick<EmulatorSaveRecord, "gameId" | "label" | "updatedAt">;
 
 /**
@@ -1031,6 +1034,10 @@ const notifyCommittedPart = ({
   else notifySaveSync({ data, gameId: update.gameId, kind: "state", slot: 1 });
 };
 
+/** Whether a stored part wins over dropped data. A new PlayStation card holds no save, so data with one replaces it. */
+const keepsStoredPart = (stored: Uint8Array | undefined, data: Uint8Array): boolean =>
+  !!stored && !(isNewPsxCard(stored) && !isEmptySram(data));
+
 /** `keepExisting` leaves a part that is already stored alone, decided inside the writing transaction. */
 const updatePartResult = async (
   kind: EmulatorSavePart,
@@ -1051,7 +1058,7 @@ const updatePartResult = async (
     request.onsuccess = () => {
       try {
         const previous = normalizeRecord(request.result);
-        if (keepExisting && previous?.[kind]) {
+        if (keepExisting && keepsStoredPart(previous?.[kind], update.data)) {
           next = previous;
           return;
         }
@@ -2200,6 +2207,8 @@ const choosePlayerSramTarget = (
   const hasProgress = !isSameSram(data, loaded);
   // Blank memory MUST NOT replace a save. An old state brings back the save memory of its own time.
   if (current && isBlankSram(data) && !isBlankSram(current)) return "refused";
+  // Nor is a new PlayStation card a save. One with a deleted save is the player's change, so it is stored.
+  if (!(current || loaded) && isNewPsxCard(data)) return "refused";
   const canStore = current ? isBlankSram(current) || isSameSram(current, loaded) : hasProgress;
   if (canStore && !isUndone) return "save";
   // Without progress of its own, this player has nothing to keep.
@@ -2400,8 +2409,8 @@ const reportWrite = async (session: EmulatorSaveSession, kind: PlayerSaveKind, w
 };
 
 /**
- * Takes the save from a player whose frame is about to be removed, because the player writes it only every five
- * minutes. This is a direct call: the frame is gone before the reply to a posted message could arrive.
+ * Takes a closing player's save, which the player itself writes only every five minutes.
+ * A direct call: the frame is gone before a posted reply could arrive.
  */
 const takeFinalSave = (session: EmulatorSaveSession) => {
   if (!(saveStorageEnabled && isCurrentSession(session))) return;

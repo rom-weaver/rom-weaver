@@ -117,7 +117,8 @@ const SAVE_PATH = "/data/saves/game.srm";
  * memory to a file. It hands that file to its listeners at once, as the vendored GameManager does. Its save state is
  * the save memory of its time. Timers run only when the test says so.
  */
-export const attachPlayer = (frame: HTMLIFrameElement, blank: number[]) => {
+/** `browserStorage` stands for the frame's `localStorage`, which outlasts one player. */
+export const attachPlayer = (frame: HTMLIFrameElement, blank: number[], browserStorage = new Map<string, string>()) => {
   const frameWindow = frame.contentWindow;
   if (!frameWindow) throw new Error("The player frame has no window");
   const html = frame.srcdoc;
@@ -200,6 +201,11 @@ export const attachPlayer = (frame: HTMLIFrameElement, blank: number[]) => {
       EJS_emulator: emulator,
       addEventListener: (_kind: string, listener: typeof onMessage) => {
         onMessage = listener;
+      },
+      localStorage: {
+        getItem: (key: string) => browserStorage.get(key) ?? null,
+        removeItem: (key: string) => browserStorage.delete(key),
+        setItem: (key: string, value: string) => browserStorage.set(key, value),
       },
       parent,
     },

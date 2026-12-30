@@ -92,8 +92,7 @@ impl CliApp {
     }
 
     /// `verify`: decode every hunk of a CHD and check its stored SHA-1s, writing
-    /// nothing. The checking itself lives in the CHD handler so hosts other than this CLI can
-    /// call it.
+    /// nothing. The checking itself lives in the CHD handler.
     pub(super) fn run_chd_verify(&self, args: ChdVerifyCommand) -> AppRunOutcome {
         let command = "verify";
         let format = Some(rom_weaver_containers::chd::CHD.name.to_string());
