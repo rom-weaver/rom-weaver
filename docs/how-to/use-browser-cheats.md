@@ -28,7 +28,7 @@ The player can switch cheats on in a running game without changing the ROM.
 
 To enter your own code, fill in **Name** and **Code**, then select **Add cheat**. The pencil button on a cheat changes it.
 
-The player keeps your cheats for each game by its SHA-1. Some codes need the game to restart before they take effect or stop.
+The player keeps your cheats for each ROM by its SHA-1. It also keeps the game you picked by hand. Some codes need the game to restart before they take effect or stop.
 
 For SNES and Genesis games, the player does not list database codes longer than 255 characters. These cores cannot hold them.
 
