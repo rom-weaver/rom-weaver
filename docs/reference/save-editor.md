@@ -610,7 +610,7 @@ Zelda dungeon fields cover all 14 dungeon entries. Progression includes the game
 
 ## Recognition
 
-Recognition returns `recognized`, `ambiguous`, or `unsupported`. An ambiguous result needs an explicit game choice.
+Recognition returns `recognized`, `ambiguous`, or `unsupported`. An ambiguous result needs an explicit game choice. For a Dreamcast memory card with several games, the command line opens the first one unless you pass `--game`.
 
 Red and Blue remain ambiguous without a selected game. The same rule applies to Gold/Silver, Ruby/Sapphire, and FireRed/LeafGreen.
 

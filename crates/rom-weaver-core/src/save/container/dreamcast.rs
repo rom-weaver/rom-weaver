@@ -353,39 +353,11 @@ mod tests {
 
     /// A VMU image whose directory lists each `(name, first block)` with a block chain running downward.
     fn vmu(files: &[(&[u8; 12], usize)]) -> Vec<u8> {
-        let mut image = vec![0u8; VMU_SIZE];
-        let root = ROOT_BLOCK * BLOCK_SIZE;
-        image[root..root + 16].fill(ROOT_MAGIC);
-        for (offset, value) in [
-            (0x46, FAT_BLOCK),
-            (0x48, 1),
-            (0x4a, DIRECTORY_BLOCK),
-            (0x4c, 13),
-        ] {
-            image[root + offset..root + offset + 2].copy_from_slice(&(value as u16).to_le_bytes());
-        }
-        for (index, (name, first)) in files.iter().enumerate() {
-            let entry = DIRECTORY_BLOCK * BLOCK_SIZE + index * DIRECTORY_ENTRY_SIZE;
-            image[entry] = DATA_FILE_TYPE;
-            image[entry + 2..entry + 4].copy_from_slice(&(*first as u16).to_le_bytes());
-            image[entry + NAME_OFFSET..entry + NAME_OFFSET + NAME_LENGTH].copy_from_slice(*name);
-            image[entry + DCI_BLOCKS_OFFSET..entry + DCI_BLOCKS_OFFSET + 2]
-                .copy_from_slice(&(FILE_BLOCKS as u16).to_le_bytes());
-            let file = vms_file();
-            for part in 0..FILE_BLOCKS {
-                let block = first - part;
-                image[block * BLOCK_SIZE..(block + 1) * BLOCK_SIZE]
-                    .copy_from_slice(&file[part * BLOCK_SIZE..(part + 1) * BLOCK_SIZE]);
-                let next = if part + 1 == FILE_BLOCKS {
-                    FAT_ENTRY_LAST
-                } else {
-                    (block - 1) as u16
-                };
-                let fat = FAT_BLOCK * BLOCK_SIZE + block * 2;
-                image[fat..fat + 2].copy_from_slice(&next.to_le_bytes());
-            }
-        }
-        image
+        let placed: Vec<_> = files
+            .iter()
+            .map(|(name, first)| (*name, *first, vms_file()))
+            .collect();
+        crate::save::vmu_fixtures::card_at(&placed)
     }
 
     fn dci() -> Vec<u8> {

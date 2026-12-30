@@ -51,21 +51,35 @@ pub fn sonic() -> Vec<u8> {
 
 /// A card listing each `(name, file)`, with blocks allocated downward from 199.
 pub fn card(files: &[(&[u8; 12], Vec<u8>)]) -> Vec<u8> {
+    let mut first = 199;
+    let placed: Vec<_> = files
+        .iter()
+        .map(|(name, file)| {
+            let start = first;
+            first -= file.len() / BLOCK;
+            (*name, start, file.clone())
+        })
+        .collect();
+    card_at(&placed)
+}
+
+/// A card listing each `(name, first block, file)`. A file runs downward from its first block.
+pub fn card_at(files: &[(&[u8; 12], usize, Vec<u8>)]) -> Vec<u8> {
     let mut image = vec![0; 0x100 * BLOCK];
     let root = 255 * BLOCK;
     image[root..root + 16].fill(0x55);
     for (offset, value) in [(0x46, 254_u16), (0x48, 1), (0x4a, 253), (0x4c, 13)] {
         image[root + offset..root + offset + 2].copy_from_slice(&value.to_le_bytes());
     }
-    let mut block = 199;
-    for (index, (name, file)) in files.iter().enumerate() {
+    for (index, (name, first, file)) in files.iter().enumerate() {
         let entry = DIRECTORY + index * 0x20;
         let count = file.len() / BLOCK;
         image[entry] = 0x33;
-        image[entry + 2..entry + 4].copy_from_slice(&(block as u16).to_le_bytes());
+        image[entry + 2..entry + 4].copy_from_slice(&(*first as u16).to_le_bytes());
         image[entry + 4..entry + 16].copy_from_slice(*name);
         image[entry + 0x18..entry + 0x1a].copy_from_slice(&(count as u16).to_le_bytes());
         for (part, chunk) in file.chunks_exact(BLOCK).enumerate() {
+            let block = first - part;
             image[block * BLOCK..(block + 1) * BLOCK].copy_from_slice(chunk);
             let next = if part + 1 == count {
                 0xfffa
@@ -73,7 +87,6 @@ pub fn card(files: &[(&[u8; 12], Vec<u8>)]) -> Vec<u8> {
                 (block - 1) as u16
             };
             image[FAT + block * 2..FAT + block * 2 + 2].copy_from_slice(&next.to_le_bytes());
-            block -= 1;
         }
     }
     image
