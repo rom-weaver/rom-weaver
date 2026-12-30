@@ -42,6 +42,8 @@ const start = (cheats: PlayerCheat[] = []) => {
 
 afterEach(() => {
   cleanup();
+  localStorage.clear();
+  found.setManualGameId.mockClear();
   found.matched = true;
   found.supported = true;
   found.system = "nes";
@@ -82,6 +84,16 @@ describe("player cheat database", () => {
     start();
     expect(screen.getByText(/matches this ROM/)).toBeTruthy();
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "g1" } });
+    expect(found.setManualGameId).toHaveBeenLastCalledWith("g1");
+  });
+
+  it("opens on the game picked for this ROM before", () => {
+    found.matched = false;
+    start();
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "g1" } });
+    cleanup();
+    found.setManualGameId.mockClear();
+    start();
     expect(found.setManualGameId).toHaveBeenLastCalledWith("g1");
   });
 

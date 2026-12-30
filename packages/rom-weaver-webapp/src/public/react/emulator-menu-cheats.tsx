@@ -1,5 +1,5 @@
 import { Pencil, Plus, Search, Trash2 } from "lucide-react";
-import { type FormEvent, type ReactNode, useId, useMemo, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useId, useMemo, useState } from "react";
 import { type CheatDatabaseRecord, type CheatRomIdentity, searchCheatRecords } from "../../lib/cheats/index.ts";
 import type { Localizer } from "../../presentation/localization/index.ts";
 import type { PlayerCheat, PlayerMenuData } from "./components/emulator-player-menu-script.ts";
@@ -15,6 +15,26 @@ const DATABASE_ROWS = 100;
 /** The SNES core copies a code into 256 bytes and the Genesis core cuts it off there. */
 const SHORT_CODE_SYSTEMS: ReadonlySet<string> = new Set(["genesis", "snes"]);
 const SHORT_CODE_LIMIT = 255;
+
+/** Keeps the game picked by hand for a ROM, so the menu can open on it again. */
+const pickedGameKey = (checksum: string): string => `rom-weaver-cheat-game:${checksum}`;
+
+const readPickedGame = (checksum: string): string => {
+  try {
+    return localStorage.getItem(pickedGameKey(checksum)) ?? "";
+  } catch {
+    return "";
+  }
+};
+
+const storePickedGame = (checksum: string, gameId: string): void => {
+  try {
+    if (gameId) localStorage.setItem(pickedGameKey(checksum), gameId);
+    else localStorage.removeItem(pickedGameKey(checksum));
+  } catch {
+    // Storage is blocked: the pick lasts until the menu closes.
+  }
+};
 
 const cheatKey = (name: string, code: string): string => `${name}\n${code}`;
 
@@ -150,7 +170,15 @@ const DatabaseCheats = ({
     [checksum, fileName, platform],
   );
   const database = useCheatDatabaseRecords({ inspectOnly: true, rom: identity });
-  const { entry, game, match, shard } = database;
+  const { entry, game, match, setManualGameId, shard } = database;
+  useEffect(() => {
+    const saved = readPickedGame(checksum);
+    if (shard?.games.some((candidate) => candidate.id === saved)) setManualGameId(saved);
+  }, [checksum, setManualGameId, shard]);
+  const pickGame = (gameId: string) => {
+    storePickedGame(checksum, gameId);
+    setManualGameId(gameId);
+  };
   const status = databaseStatus(database, localizer);
 
   const content = () => {
@@ -165,7 +193,7 @@ const DatabaseCheats = ({
         {match.kind === "exact" ? null : (
           <CheatGamePicker
             games={shard.games}
-            onChange={database.setManualGameId}
+            onChange={pickGame}
             platform={entry.platform}
             unverified={match.kind === "title" || match.kind === "manual"}
             value={database.manualGameId}
