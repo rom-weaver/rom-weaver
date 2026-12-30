@@ -1047,7 +1047,7 @@ describe("disk write-back", () => {
     expect(saves.entryNames().filter((name) => name.includes(".conflict-"))).toEqual([]);
   });
 
-  it("removes synced slot 1 disk file when a slotless SRAM-only backup replaces the game save", async () => {
+  it("keeps the synced slot 1 disk file when a slotless SRAM-only backup replaces the game save", async () => {
     const saveId = newSaveId();
     ensureLocalFolderSaveSyncStarted();
     await writeMeta(saveId);
@@ -1077,12 +1077,12 @@ describe("disk write-back", () => {
     await importEmulatorSave(backup);
     await flushLocalFolderSyncQueue(saveId);
 
-    expect(saves.getFileNode("game.slot1.state")).toBeUndefined();
-    expect((await readLocalFolderSyncMeta(saveId))?.slots?.[1]).toBeUndefined();
+    expect(textOf(saves.readFile("game.slot1.state"))).toBe("slot1-before-import");
+    expect((await readLocalFolderSyncMeta(saveId))?.slots?.[1]?.fileName).toBe("game.slot1.state");
     expect(textOf(saves.readFile("game.srm"))).toBe("sram-only");
 
     const relaunch = await launch(saveId);
     expect(relaunch).toMatchObject({ pulledSlots: [], status: "synced" });
-    expect((await readEmulatorSave(saveId))?.state).toBeUndefined();
+    expect((await readEmulatorSave(saveId))?.state).toEqual(text("slot1-before-import"));
   });
 });
