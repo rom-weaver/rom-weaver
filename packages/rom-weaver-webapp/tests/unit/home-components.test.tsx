@@ -265,6 +265,32 @@ describe("HomePage", () => {
     expect(picked.map((batch) => batch.map((file) => file.name))).toEqual([["game.sfc", "hack.ips"]]);
   });
 
+  it("picks one file on iPhone, with a link that picks several", () => {
+    vi.stubGlobal(
+      "navigator",
+      navigatorWith({
+        maxTouchPoints: 5,
+        platform: "iPhone",
+        userAgent:
+          "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1",
+      }),
+    );
+    const picked: File[][] = [];
+    const { container } = render(
+      <RomWeaverSettingsProvider settings={{ language: "en" }}>
+        <HomePage baseUrl="https://example.com/" onFiles={(files) => picked.push(files)} />
+      </RomWeaverSettingsProvider>,
+    );
+    expect(container.querySelector(".home-pick")?.textContent).toBe("Choose a file");
+    expect(container.querySelector<HTMLInputElement>("#home-file-input")?.multiple).toBe(false);
+    expect(container.querySelector(".several-files")?.textContent).toBe("Choose several files");
+    const several = container.querySelector(".several-files + input") as HTMLInputElement;
+    expect(several.multiple).toBe(true);
+    const files = [new File(["rom"], "game.sfc"), new File(["patch"], "hack.ips")];
+    fireEvent.change(several, { target: { files } });
+    expect(picked.map((batch) => batch.map((file) => file.name))).toEqual([["game.sfc", "hack.ips"]]);
+  });
+
   it("leaves the picker open to any file on desktop", () => {
     const { container } = render(
       <RomWeaverSettingsProvider settings={{ language: "en" }}>

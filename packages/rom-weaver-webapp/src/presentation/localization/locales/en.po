@@ -2690,6 +2690,16 @@ msgstr "Choose files"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.drop.chooseOne"
+msgstr "Choose a file"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.chooseSeveral"
+msgstr "Choose several files"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.docs.chooseChecksumFiles"
 msgstr "Choose files to checksum"
 

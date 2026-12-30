@@ -1,8 +1,10 @@
 import { trackSelectionDelivery } from "../../lib/input/selection-delivery.ts";
 import { useRef } from "react";
+import { SeveralFilesPicker } from "../../public/react/components/ds/several-files-picker.tsx";
 import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 import { useServerAddFiles } from "../../public/react/use-server-add-files.tsx";
 import { useAnyFileAccept } from "../../public/react/use-any-file-accept.ts";
+import { usePickerMultiple } from "../../public/react/use-one-file-picking.ts";
 import { guideConversionFor } from "../guide-conversion.ts";
 
 type DocsConvertPickerProps = {
@@ -19,20 +21,22 @@ const DocsConvertPicker = ({ onFiles, slug }: DocsConvertPickerProps) => {
   const anyFileAccept = useAnyFileAccept();
   const inputRef = useRef<HTMLInputElement>(null);
   const conversion = guideConversionFor(slug);
+  const pickerMultiple = usePickerMultiple(conversion?.multiple);
   const server = useServerAddFiles(inputRef, {
     accept: anyFileAccept ?? conversion?.accept,
     multiple: !!conversion?.multiple,
     onPick: (files) => void onFiles?.(files),
   });
   if (!conversion) return null;
+  const accept = anyFileAccept ?? conversion.accept;
   return (
     <div className="docs-convert-pick" lang={localizer.locale}>
       <label className="btn primary docs-convert-btn">
         {localizer.message(conversion.labelId)}
         <input
-          accept={anyFileAccept ?? conversion.accept}
+          accept={accept}
           className="sr-only"
-          multiple={conversion.multiple}
+          multiple={pickerMultiple}
           onChange={(event) => {
             const files = Array.from(event.currentTarget.files ?? []);
             event.currentTarget.value = "";
@@ -43,6 +47,7 @@ const DocsConvertPicker = ({ onFiles, slug }: DocsConvertPickerProps) => {
           type="file"
         />
       </label>
+      <SeveralFilesPicker accept={accept} multiple={conversion.multiple} onFiles={(files) => void onFiles?.(files)} />
       {server.dialog}
       <span className="docs-convert-hint">{localizer.message("ui.docs.convertPickHint")}</span>
     </div>

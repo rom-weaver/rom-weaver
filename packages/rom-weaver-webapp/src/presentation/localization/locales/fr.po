@@ -2415,6 +2415,16 @@ msgstr "Choisir des fichiers"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.drop.chooseOne"
+msgstr "Choisir un fichier"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.chooseSeveral"
+msgstr "Choisir plusieurs fichiers"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.docs.chooseChecksumFiles"
 msgstr "Choisir des fichiers à hacher"
 

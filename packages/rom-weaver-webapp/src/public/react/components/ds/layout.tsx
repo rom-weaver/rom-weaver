@@ -1,4 +1,5 @@
 import { useAnyFileAccept } from "../../use-any-file-accept.ts";
+import { usePickerMultiple } from "../../use-one-file-picking.ts";
 import { ChevronDown, Upload } from "lucide-react";
 import { type MouseEvent, type ReactNode, type Ref, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { readDataTransferFiles } from "../../../../lib/input/dropped-files.ts";
@@ -6,6 +7,7 @@ import { perfNow, recordDrop } from "../../../../lib/runtime/perf-latency.ts";
 import { InfoToggle } from "../../../../presentation/react/info-toggle.tsx";
 import { useUiLocalizer } from "../../settings-context.tsx";
 import { join } from "./cx.ts";
+import { SeveralFilesPicker } from "./several-files-picker.tsx";
 
 // Stamp the perceived-latency start for each incoming file so the eventual
 // command can emit a drop -> done measure. Shared by the drop and picker paths.
@@ -210,6 +212,7 @@ const DropZone = ({
   disabled,
   reading: readingLabel,
   onBrowseStart,
+  onBrowseSeveralStart = onBrowseStart,
   onDropStart,
   onFiles,
   id,
@@ -230,6 +233,7 @@ const DropZone = ({
   big?: boolean;
   /** Hero without its own border (the input step already frames it). */
   bare?: boolean;
+  /** Take several files. On iPhone and iPad the zone then picks one, with a link that picks several. */
   multiple?: boolean;
   accept?: string;
   disabled?: boolean;
@@ -239,6 +243,8 @@ const DropZone = ({
   onDropStart?: () => void;
   /** Fires from the file input's user activation, before the picker opens. */
   onBrowseStart?: (event: MouseEvent<HTMLInputElement>) => void;
+  /** The same for the link that picks several files. Defaults to `onBrowseStart`. */
+  onBrowseSeveralStart?: (event: MouseEvent<HTMLInputElement>) => void;
   onFiles: (files: File[]) => void;
   id?: string;
   inputId?: string;
@@ -247,6 +253,8 @@ const DropZone = ({
   const localizer = useUiLocalizer();
   const generatedInputId = useId();
   const anyFileAccept = useAnyFileAccept();
+  const pickerMultiple = usePickerMultiple(multiple);
+  const inputAccept = accept ?? anyFileAccept;
   const resolvedInputId = inputId || generatedInputId;
   const [dragging, setDragging] = useState(false);
   const [reading, setReading] = useState(false);
@@ -273,9 +281,8 @@ const DropZone = ({
     };
   }, [dragging]);
 
-  const emit = (list: FileList | null) => {
-    if (!list || list.length === 0) return;
-    const files = Array.from(list);
+  const emit = (files: File[]) => {
+    if (!files.length) return;
     stampDroppedFiles(files, perfNow());
     onDropStart?.();
     onFiles(files);
@@ -355,19 +362,26 @@ const DropZone = ({
         </>
       )}
       <input
-        accept={accept ?? anyFileAccept}
+        accept={inputAccept}
         aria-label={typeof label === "string" ? label : localizer.message("ui.drop.addFiles")}
         className="sr-only"
         disabled={disabled}
         id={resolvedInputId}
-        multiple={multiple}
+        multiple={pickerMultiple}
         onClick={onBrowseStart}
         onChange={(event) => {
-          emit(event.currentTarget.files);
+          emit(Array.from(event.currentTarget.files ?? []));
           event.currentTarget.value = "";
         }}
         ref={inputRef}
         type="file"
+      />
+      <SeveralFilesPicker
+        accept={inputAccept}
+        disabled={disabled}
+        multiple={multiple}
+        onBrowseStart={onBrowseSeveralStart}
+        onFiles={emit}
       />
     </label>
   );

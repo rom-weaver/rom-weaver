@@ -2,8 +2,10 @@ import { trackSelectionDelivery } from "../../lib/input/selection-delivery.ts";
 import { appPathHref } from "../app-routes.ts";
 import { useRef, useState, useSyncExternalStore } from "react";
 import { Check, Copy, Download, Server, Terminal, Upload } from "lucide-react";
+import { SeveralFilesPicker } from "../../public/react/components/ds/several-files-picker.tsx";
 import { useClipboardCopy } from "../../public/react/components/ds/use-clipboard-copy.ts";
 import { useAnyFileAccept } from "../../public/react/use-any-file-accept.ts";
+import { useOneFilePicking } from "../../public/react/use-one-file-picking.ts";
 import { HomeLoom } from "./home-loom.tsx";
 import { HomeAbout, HomeFaq, HomeFormats, HomeRoutes, HomeTrust } from "./home-sections.tsx";
 import { resolveGuidedSampleHref } from "../../public/react/guided-sample-start.ts";
@@ -168,6 +170,7 @@ const HomePage = ({ baseUrl, onFiles }: HomePageProps): React.ReactElement => {
   const localizer = useUiLocalizer();
   const anyFileAccept = useAnyFileAccept();
   const inputRef = useRef<HTMLInputElement>(null);
+  const oneFilePicking = useOneFilePicking();
   const server = useServerAddFiles(inputRef, {
     accept: anyFileAccept,
     multiple: true,
@@ -190,12 +193,12 @@ const HomePage = ({ baseUrl, onFiles }: HomePageProps): React.ReactElement => {
             <div className="home-main-actions">
               <Upload aria-hidden="true" className="home-drop-icon" />
               <label className="btn primary lg home-pick">
-                {localizer.message("ui.drop.homeChoose")}
+                {localizer.message(oneFilePicking ? "ui.drop.chooseOne" : "ui.drop.homeChoose")}
                 <input
                   accept={anyFileAccept}
                   className="sr-only"
                   id="home-file-input"
-                  multiple
+                  multiple={!oneFilePicking}
                   onChange={(event) => {
                     const files = Array.from(event.currentTarget.files ?? []);
                     event.currentTarget.value = "";
@@ -206,6 +209,7 @@ const HomePage = ({ baseUrl, onFiles }: HomePageProps): React.ReactElement => {
                   type="file"
                 />
               </label>
+              <SeveralFilesPicker accept={anyFileAccept} multiple onFiles={(files) => void onFiles?.(files)} />
               {server.dialog}
               <span className="home-drop-hint">{localizer.message("ui.drop.homeDrop")}</span>
               <p className="home-practice">

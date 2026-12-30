@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { fireEvent, render } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { UnifiedDropZone } from "../../../src/public/react/components/ds/unified-drop-zone.tsx";
 import {
   APPLY_FORMAT_GUIDES,
@@ -18,6 +18,7 @@ import {
   WORKFLOW_GUIDES,
 } from "../../../src/public/react/workflow-guides.ts";
 import { DOC_SOURCES } from "../../../src/webapp/docs-routing.mjs";
+import { navigatorWith } from "../navigator-test-utils.ts";
 
 /**
  * The step 1 Inputs section contract: hero vs add-row state classes, the composed
@@ -162,5 +163,121 @@ describe("UnifiedDropZone", () => {
     const click = vi.spyOn(input, "click");
     fireEvent.click(container.querySelector(".step-head-action") as HTMLButtonElement);
     expect(click).toHaveBeenCalledTimes(1);
+  });
+
+  describe("on iPhone and iPad", () => {
+    const setDevice = (userAgent: string, platform: string, maxTouchPoints: number) =>
+      vi.stubGlobal("navigator", navigatorWith({ maxTouchPoints, platform, userAgent }));
+    const IPHONE = [
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1",
+      "iPhone",
+      5,
+    ] as const;
+    const zone = (props: Partial<Parameters<typeof UnifiedDropZone>[0]> = {}) => (
+      <UnifiedDropZone
+        addLabel="Add more"
+        heroLabel="Drop files"
+        heroLabelCoarse="Tap to add files"
+        inputId="zone-input"
+        onFiles={() => undefined}
+        {...props}
+      />
+    );
+    const severalLink = (container: HTMLElement) =>
+      container.querySelector<HTMLButtonElement>("button.several-files") as HTMLButtonElement;
+    const severalInput = (container: HTMLElement) =>
+      container.querySelector<HTMLInputElement>(".several-files + input[type=file]") as HTMLInputElement;
+
+    afterEach(() => vi.unstubAllGlobals());
+
+    it.each([
+      ["an iPhone", ...IPHONE],
+      [
+        "Chrome on an iPhone",
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/137.0 Mobile/15E148 Safari/604.1",
+        "iPhone",
+        5,
+      ],
+      [
+        "an iPad that asks for desktop sites",
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15",
+        "MacIntel",
+        5,
+      ],
+    ])("picks one file and links to a picker for several on %s", (_device, userAgent, platform, touchPoints) => {
+      setDevice(userAgent, platform, touchPoints);
+      const { container } = render(zone({ accept: ".nes" }));
+      expect(container.querySelector<HTMLInputElement>("#zone-input")?.multiple).toBe(false);
+      expect(container.querySelector(".hint.coarse")?.textContent).toBe("Choose a file");
+      expect(severalLink(container).textContent).toBe("Choose several files");
+      expect(severalInput(container).multiple).toBe(true);
+      expect(severalInput(container).accept).toBe(".nes");
+    });
+
+    it.each([
+      [
+        "a Mac",
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15",
+        "MacIntel",
+        0,
+      ],
+      [
+        "Android",
+        "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0 Mobile Safari/537.36",
+        "Linux armv81",
+        5,
+      ],
+    ])("keeps the picker for several files on %s", (_device, userAgent, platform, touchPoints) => {
+      setDevice(userAgent, platform, touchPoints);
+      const { container } = render(zone());
+      expect(container.querySelector<HTMLInputElement>("#zone-input")?.multiple).toBe(true);
+      expect(container.querySelector(".several-files")).toBeNull();
+    });
+
+    it("has no link in a zone that takes one file", () => {
+      setDevice(...IPHONE);
+      const { container } = render(zone({ multiple: false }));
+      expect(container.querySelector(".several-files")).toBeNull();
+    });
+
+    it("prerenders the picker for several files, so the static HTML is the same on every device", () => {
+      setDevice(...IPHONE);
+      const html = renderToString(zone({ big: true }));
+      expect(html).toMatch(/<input[^>]* multiple=""/);
+      expect(html).not.toContain("several-files");
+    });
+
+    it("opens only its own picker from the link", () => {
+      setDevice(...IPHONE);
+      const onBrowseStart = vi.fn();
+      const { container } = render(zone({ big: true, onBrowseStart }));
+      const opened: string[] = [];
+      for (const input of container.querySelectorAll<HTMLInputElement>("input[type=file]")) {
+        input.addEventListener("click", () => opened.push(input.multiple ? "several" : "one"));
+      }
+      fireEvent.click(severalLink(container));
+      expect(opened).toEqual(["several"]);
+      expect(onBrowseStart).toHaveBeenCalledOnce();
+    });
+
+    it("hands over each single pick, then several files from the link", () => {
+      setDevice(...IPHONE);
+      const picks: string[][] = [];
+      const { container } = render(zone({ onFiles: (files) => picks.push(files.map((file) => file.name)) }));
+      const one = container.querySelector("#zone-input") as HTMLInputElement;
+      fireEvent.change(one, { target: { files: [new File(["a"], "game.nes")] } });
+      fireEvent.change(one, { target: { files: [new File(["b"], "hack.ips")] } });
+      fireEvent.change(severalInput(container), {
+        target: { files: [new File(["c"], "disc.cue"), new File(["d"], "disc.bin")] },
+      });
+      expect(picks).toEqual([["game.nes"], ["hack.ips"], ["disc.cue", "disc.bin"]]);
+    });
+
+    it("disables the link with the zone", () => {
+      setDevice(...IPHONE);
+      const { container } = render(zone({ disabled: true }));
+      expect(severalLink(container).disabled).toBe(true);
+      expect(severalInput(container).disabled).toBe(true);
+    });
   });
 });

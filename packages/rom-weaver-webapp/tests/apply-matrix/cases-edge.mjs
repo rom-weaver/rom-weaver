@@ -790,7 +790,9 @@ export function edgeCases() {
       return drive(
         h,
         async (page, session) => {
-          await stageAndSettle(page, [base, bps]);
+          // The iPhone picker takes one file at a time.
+          await stageAndSettle(page, [base]);
+          await stageAndSettle(page, [bps]);
           const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
           await page.screenshot({ fullPage: true, path: path.join(h.caseDir, "mobile-staged.png") });
           assert(overflow <= 2, `horizontal overflow ${overflow}px`);

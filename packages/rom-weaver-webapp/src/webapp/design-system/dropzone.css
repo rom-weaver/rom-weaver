@@ -57,6 +57,30 @@
 .rw-app .drop .pointer-copy.coarse {
   display: none;
 }
+/* Beside a one-file picker on iPhone and iPad. The target's own height is the gap around the text. */
+.rw-app .several-files {
+  min-height: 44px;
+  padding: 8px 4px;
+  font-size: 0.88rem;
+  color: var(--ink-2);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, currentColor 40%, transparent);
+  text-underline-offset: 3px;
+  cursor: pointer;
+  background: none;
+  border: 0;
+}
+.rw-app .drop > .several-files {
+  margin-block: -8px;
+}
+.rw-app .several-files:active {
+  color: var(--thread-text);
+}
+@media (hover: hover) {
+  .rw-app .several-files:hover {
+    color: var(--thread-text);
+  }
+}
 
 /* Empty-state hero */
 /* Every fluid step in the hero is capped by BOTH axes. A wide-but-short window
