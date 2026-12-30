@@ -2320,6 +2320,11 @@ msgstr "Cheat code"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.cheatDatabase"
+msgstr "Cheat database"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.cheats.details"
 msgstr "Cheat details"
 
@@ -4320,6 +4325,11 @@ msgstr "Edit {check} check"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.editCheat"
+msgstr "Edit {name}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.routeSaveBody"
 msgstr "Edit a game save in the browser and download it with every checksum recalculated."
 
@@ -4332,6 +4342,11 @@ msgstr "Edit a game save in the browser and download it with every checksum reca
 #: src/presentation/localization/messages.ts
 msgid "ui.home.routeSave"
 msgstr "Edit a save"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.editCheatTitle"
+msgstr "Edit cheat"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6592,6 +6607,11 @@ msgstr "No files match \"{query}\""
 #: src/presentation/localization/messages.ts
 msgid "ui.home.practicePrompt"
 msgstr "No files yet?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.cheatNoGame"
+msgstr "No game in the {platform} cheat database matches this ROM. Choose a game below."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9035,6 +9055,11 @@ msgstr "Save changes for"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.saveCheat"
+msgstr "Save cheat"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.integrity.valid"
 msgstr "Save data checks out"
 
@@ -10812,6 +10837,11 @@ msgstr "This CHD contains a CD. Its tracks are BIN files, and the CUE sheet desc
 #: src/presentation/localization/messages.ts
 msgid "ui.settings.emulator.resetConfirmBody"
 msgstr "This clears your emulator preferences for {scope} and restores defaults."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.cheatNeedsValue"
+msgstr "This code needs a value. Add it as your own cheat."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

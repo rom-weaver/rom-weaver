@@ -10,7 +10,8 @@ import { setEmulatorAspectRatio } from "../../storage/browser/emulator-settings.
 import type { EmulatorPlayerCommand, EmulatorPlayerState } from "./components/emulator-player-controls.ts";
 import type { PlayerMenuData } from "./components/emulator-player-menu-script.ts";
 import { coreKeepsSaveList } from "./components/emulatorjs.ts";
-import { CheatsEditor, ControlsEditor } from "./emulator-menu-controls.tsx";
+import { CheatsEditor } from "./emulator-menu-cheats.tsx";
+import { ControlsEditor } from "./emulator-menu-controls.tsx";
 import { type MenuContext, MENU_TABS, menuRows, type MenuScope, type MenuTab } from "./emulator-menu-features.ts";
 import { MenuSaves } from "./emulator-menu-saves.tsx";
 import { MenuStates, type StopPlace } from "./emulator-menu-states.tsx";
@@ -28,6 +29,8 @@ type MenuGame = {
   /** The ROM's SHA-1, which keys per-game settings even when the save ID is shared. */
   checksum: string;
   fileName: string;
+  /** The platform the ROM was identified as, which names its cheat database. */
+  platform?: string;
   core: string;
   /** The aspect ratio the running player launched with; changing it needs a restart. */
   launchedAspectRatio: EmulatorAspectRatio;
@@ -195,7 +198,13 @@ const PlayerMenuPanel = (props: PlayerMenuPanelProps) => {
   const editor = (draw: (loaded: PlayerMenuData) => ReactNode) =>
     data ? <fieldset disabled={stopped}>{draw(data)}</fieldset> : waiting;
   const sections: Partial<Record<MenuTab, ReactNode>> = {
-    cheats: editor((loaded) => <CheatsEditor data={loaded} send={send} />),
+    cheats: editor((loaded) => (
+      <CheatsEditor
+        data={loaded}
+        rom={{ checksum: game.checksum, fileName: game.fileName, platform: game.platform }}
+        send={send}
+      />
+    )),
     controls: editor((loaded) => <ControlsEditor data={loaded} send={send} />),
     core: (
       <>

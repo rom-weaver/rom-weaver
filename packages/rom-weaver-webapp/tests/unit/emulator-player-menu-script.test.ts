@@ -188,6 +188,31 @@ describe("player menu frame script", () => {
     expect(emulator.cheatChanged).toHaveBeenCalledWith(false, "BBBB", 1);
   });
 
+  it("gives the core only the enabled cheats after a change", () => {
+    const { emulator, menu } = startMenu();
+    const resetCheat = vi.fn();
+    Object.assign(emulator, { gameManager: { resetCheat } });
+    menu.commands["cheat-add"]?.({ code: "BBBB", name: "Lives" });
+    menu.commands["cheat-add"]?.({ code: "CCCC", name: "Speed" });
+    emulator.cheatChanged.mockClear();
+    menu.commands["cheat-toggle"]?.({ index: 1, value: false });
+    expect(resetCheat).toHaveBeenCalled();
+    expect(emulator.cheatChanged.mock.calls.at(-1)).toEqual([true, "CCCC", 2]);
+    expect(emulator.cheatChanged).not.toHaveBeenCalledWith(true, "AAAA", 0);
+  });
+
+  it("edits a cheat, but not a built-in one", () => {
+    const { emulator, menu } = startMenu();
+    menu.commands["cheat-add"]?.({ code: "BBBB", name: "Lives" });
+    menu.commands["cheat-update"]?.({ code: "ZZZZ", index: 0, name: "Changed" });
+    menu.commands["cheat-update"]?.({ code: "CCCC", index: 1, name: "More lives" });
+    expect(menu.read().cheats.map((cheat) => [cheat.name, cheat.code])).toEqual([
+      ["Built in", "AAAA"],
+      ["More lives", "CCCC"],
+    ]);
+    expect(emulator.saveSettings).toHaveBeenCalled();
+  });
+
   it("reads core option defaults for the settings catalog", () => {
     const callbacks = startMenu({ settingName: "fps" });
     callbacks.emulator.gameManager = {

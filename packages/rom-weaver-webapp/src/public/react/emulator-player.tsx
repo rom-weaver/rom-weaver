@@ -302,6 +302,7 @@ const EmulatorPlayer = ({
     launchedAspectRatio: launch.aspectRatio,
     onCopySlot,
     onImportSave,
+    platform: game.platform,
     onRestartWithSave: () => {
       prepareEmulatorAudioContext(identity.gameName);
       onRestartWithSave();

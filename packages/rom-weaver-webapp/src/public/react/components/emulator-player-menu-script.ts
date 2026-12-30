@@ -292,8 +292,19 @@ const PLAYER_MENU_SCRIPT = `
             }
             return controls;
           };
+          // Several cores (FCEUmm, mGBA) turn a cheat on even when told it is off. So the core's list is cleared, and
+          // only the enabled cheats are given to it again. EmulatorJS's own cheat list redraw gives it all of them.
+          const applyCheats = () => {
+            const emulator = getEmulator();
+            if (!(emulator.gameManager && emulator.gameManager.resetCheat)) return;
+            emulator.gameManager.resetCheat();
+            (emulator.cheats || []).forEach((cheat, index) => {
+              if (cheat.checked) emulator.cheatChanged(true, cheat.code, index);
+            });
+          };
           const cheatsChanged = () => {
             getEmulator().frontend.updateCheatUI();
+            applyCheats();
             getEmulator().saveSettings();
             onCheatsChanged?.();
           };
@@ -375,8 +386,14 @@ const PLAYER_MENU_SCRIPT = `
               if (!cheat) return;
               cheat.checked = !!value;
               emulator.cheatChanged(cheat.checked, cheat.code, index);
-              emulator.saveSettings();
-              onCheatsChanged?.();
+              cheatsChanged();
+            },
+            "cheat-update": ({ index, name, code }) => {
+              const cheat = getEmulator().cheats[index];
+              if (!cheat || cheat.is_permanent || !(name && code)) return;
+              cheat.desc = name;
+              cheat.code = code;
+              cheatsChanged();
             },
             "cheat-remove": (index) => {
               const emulator = getEmulator();
@@ -387,8 +404,8 @@ const PLAYER_MENU_SCRIPT = `
               cheatsChanged();
             },
           };
-          return { read, commands, cancelBinding };
+          return { read, commands, cancelBinding, applyCheats };
         };`;
 
-export type { PlayerMenuData, PlayerSetting };
+export type { PlayerCheat, PlayerMenuData, PlayerSetting };
 export { PLAYER_MENU_SCRIPT, TAG_PLAYER_SETTINGS };

@@ -2320,6 +2320,11 @@ msgstr "Código de truco"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.cheatDatabase"
+msgstr "Base de datos de trucos"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.cheats.details"
 msgstr "Detalles del truco"
 
@@ -4320,6 +4325,11 @@ msgstr "Editar comprobación de {check}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.editCheat"
+msgstr "Editar {name}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.routeSaveBody"
 msgstr "Edita una partida guardada en el navegador y descárgala con todas las sumas de verificación recalculadas."
 
@@ -4332,6 +4342,11 @@ msgstr "Edita una partida guardada en el navegador y descárgala con cada suma d
 #: src/presentation/localization/messages.ts
 msgid "ui.home.routeSave"
 msgstr "Editar una partida guardada"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.editCheatTitle"
+msgstr "Editar truco"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6592,6 +6607,11 @@ msgstr "Ningún archivo coincide con «{query}»"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.practicePrompt"
 msgstr "¿Aún no tienes archivos?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.cheatNoGame"
+msgstr "Ningún juego de la base de datos de trucos de {platform} coincide con esta ROM. Elige un juego abajo."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9035,6 +9055,11 @@ msgstr "Guardar cambios para"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.saveCheat"
+msgstr "Guardar truco"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.integrity.valid"
 msgstr "Integridad válida"
 
@@ -10812,6 +10837,11 @@ msgstr "Este CHD contiene un CD. Sus pistas son archivos BIN, y la hoja CUE desc
 #: src/presentation/localization/messages.ts
 msgid "ui.settings.emulator.resetConfirmBody"
 msgstr "Esto borra tus ajustes del emulador para {scope} y restaura los valores predeterminados."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.cheatNeedsValue"
+msgstr "Este código necesita un valor. Añádelo como un truco propio."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
