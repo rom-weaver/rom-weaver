@@ -1,16 +1,19 @@
 // @vitest-environment happy-dom
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { saveRemoteServer } from "../../../src/lib/remote/remote-server.ts";
-import { askSaveSyncChoice, isSaveSyncEnabled } from "../../../src/lib/remote/save-sync-state.ts";
+import { askSaveSyncChoice, isSaveSyncEnabled, setSaveSyncEnabled } from "../../../src/lib/remote/save-sync-state.ts";
+import { useRemoteLaunchSync } from "../../../src/public/react/remote-launch-sync.ts";
 import { RemoteServerSettings } from "../../../src/public/react/remote-server-settings.tsx";
 import { SaveSyncHost } from "../../../src/public/react/save-sync-host.tsx";
 import { RomWeaverSettingsProvider } from "../../../src/public/react/settings-context.tsx";
 
 const syncAllRemoteSaves = vi.hoisted(() => vi.fn(async () => undefined));
+const syncRemoteSavesOnLaunch = vi.hoisted(() => vi.fn(async () => undefined));
 vi.mock("../../../src/storage/browser/remote-save-sync.ts", () => ({
   startRemoteSaveSync: vi.fn(),
   syncAllRemoteSaves,
+  syncRemoteSavesOnLaunch,
 }));
 
 const show = () =>
@@ -69,5 +72,32 @@ describe("Choosing between two copies", () => {
     expect(await screen.findByText("In-game save: Game.gb")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: button }));
     await expect(answer).resolves.toBe(choice);
+  });
+});
+
+describe("Launch sync", () => {
+  const game = { core: "gb", entryId: "one", fileName: "Game.gb", saveId: "a".repeat(40) };
+
+  it("holds each newly current game once, until its saves are in step", async () => {
+    setSaveSyncEnabled(true);
+    const { result, rerender } = renderHook((props) => useRemoteLaunchSync(props), { initialProps: game });
+    expect(result.current.syncing).toBe(true);
+    await vi.waitFor(() => expect(result.current.syncing).toBe(false));
+    rerender({ ...game });
+    expect(syncRemoteSavesOnLaunch).toHaveBeenCalledTimes(1);
+    rerender({ ...game, entryId: "two" });
+    expect(result.current.syncing).toBe(true);
+    await vi.waitFor(() => expect(result.current.syncing).toBe(false));
+  });
+
+  it("does not repeat the sync of a load that made it", () => {
+    setSaveSyncEnabled(true);
+    const { result, rerender } = renderHook((props) => useRemoteLaunchSync(props), {
+      initialProps: { ...game, entryId: undefined as string | undefined },
+    });
+    act(() => result.current.markSynced("one"));
+    rerender(game);
+    expect(result.current.syncing).toBe(false);
+    expect(syncRemoteSavesOnLaunch).not.toHaveBeenCalled();
   });
 });

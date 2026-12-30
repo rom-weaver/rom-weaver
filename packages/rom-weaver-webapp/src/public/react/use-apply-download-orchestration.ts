@@ -8,7 +8,6 @@ import {
   useRef,
   useSyncExternalStore,
 } from "react";
-import { syncEntryBeforeLaunch } from "./remote-launch-sync.ts";
 import { createLogger } from "../../lib/logging.ts";
 import { formatCodedErrorForDisplay, getErrorCode } from "../../presentation/errors.ts";
 import {
@@ -458,7 +457,8 @@ const runPostApplyActions = async ({
   const downloaded =
     shouldDownload && (await runAutomaticDownload({ download, focusDownload, isCurrent, onAutomaticActionFailed }));
 
-  if (!(core && shouldTest && isCurrent() && isNewestGame())) return { downloaded, tested: false };
+  if (!(shouldTest && isCurrent() && isNewestGame())) return { downloaded, tested: false };
+  if (!core) return { downloaded, tested: false };
 
   let entry = retainedEntry || null;
   const isNewestOpen = startOpenRequest();
@@ -497,7 +497,6 @@ const runPostApplyActions = async ({
     }
   }
 
-  if (!(await syncEntryBeforeLaunch(entry, () => isCurrent() && isNewest()))) return { downloaded, tested: false };
   selectCurrentGame(entry.id);
   onSelectTestView?.();
   return { downloaded, tested: true };

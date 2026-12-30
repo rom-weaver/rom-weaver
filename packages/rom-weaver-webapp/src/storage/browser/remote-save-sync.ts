@@ -34,6 +34,7 @@ import {
   isEmptySram,
   isEmulatorSaveStorageEnabled,
   isErasedPsxCard,
+  isPs2MemoryCard,
   listEmulatorSaveSha1s,
   PS2_MEMORY_CARD_ID,
   readEmulatorSave,
@@ -58,7 +59,6 @@ import {
   formatConflictStamp,
   formatSaveFileName,
   hashBytes,
-  isValidDiskSram,
 } from "./local-folder-save-sync.ts";
 
 const logger = createLogger("remote-save-sync");
@@ -161,7 +161,7 @@ const withPull = async (saveId: string, action: () => Promise<unknown>) => {
 
 const inspectSram = (saveId: string, bytes: Uint8Array): ReturnType<SyncItem["inspect"]> => {
   if (bytes.byteLength === 0 || isEmptySram(bytes)) return "blank";
-  return isValidDiskSram(saveId, bytes) ? "ok" : "foreign";
+  return saveId === PS2_MEMORY_CARD_ID && !isPs2MemoryCard(bytes) ? "foreign" : "ok";
 };
 
 const sramItem = (saveId: string, name: string | undefined): SyncItem => {
@@ -223,6 +223,9 @@ const openConnection = (deadline?: AbortSignal) => {
   if (!(server && isSaveSyncEnabled())) return null;
   return {
     root: syncFolderPath(server),
+    get expired() {
+      return deadline?.aborted ?? false;
+    },
     get signal() {
       return deadline ?? AbortSignal.timeout(REQUEST_TIMEOUT_MS);
     },
@@ -384,40 +387,47 @@ type SyncSummary = {
 type SyncOptions = {
   keep?: "device" | "server";
   pull: boolean;
-  /** A game in the player, whose saves must not be replaced under it. */
-  runningSaveId?: string;
+  /** The game in the player now, whose saves must not be replaced under it. */
+  runningSaveId?: () => string | undefined;
 };
 
 /** A failure that every later file would meet too, so the run stops at it. */
-const endsRun = (error: unknown) => {
+const endsRun = (error: unknown, { listed, expired }: { listed: boolean; expired: boolean }) => {
   if (!(error instanceof RemoteFetchError)) return false;
-  const unreachable = error.kind === "aborted" || error.kind === "blocked";
   const refused = error.status === 401 || error.status === 403;
-  return unreachable || refused;
+  // One file can run out of its time limit. A folder that cannot be listed means the server is not answering.
+  const unreachable = !listed && (error.kind === "aborted" || error.kind === "blocked");
+  return refused || expired || unreachable;
+};
+
+/** Under a running game only this device's copy can win a conflict, as that replaces nothing here. */
+const optionsFor = (item: SyncItem, { keep, pull, runningSaveId }: SyncOptions) => {
+  if (item.saveId === undefined || item.saveId !== runningSaveId?.()) return { keep, pull };
+  return { keep: keep === "device" ? keep : undefined, pull: false };
 };
 
 const syncItems = async (
   connection: Connection,
   items: readonly SyncItem[],
-  { keep, pull, runningSaveId }: SyncOptions,
+  options: SyncOptions,
 ): Promise<SyncSummary> => {
   const summary: SyncSummary = { conflicts: [], foreign: [] };
   const listings = new Map<string, Listing>();
   for (const item of items) {
+    let listing = listings.get(item.folder);
     try {
-      let listing = listings.get(item.folder);
       if (!listing) {
         listing = await listSyncFolder(connection, item.folder);
         listings.set(item.folder, listing);
       }
-      const running = runningSaveId !== undefined && item.saveId === runningSaveId;
-      const result = await syncItem({ connection, item, listing }, { keep, pull: pull && !running });
+      const result = await syncItem({ connection, item, listing }, optionsFor(item, options));
       if (result.status === "conflict") summary.conflicts.push(result.conflict);
       if (result.status === "foreign") summary.foreign.push(itemKey(item));
     } catch (error) {
-      if (endsRun(error)) throw error;
       logger.warn("could not sync a file", { error: String(error), file: itemKey(item) });
       summary.failure ??= error;
+      // The conflicts found so far are still asked about.
+      if (endsRun(error, { expired: connection.expired, listed: listing !== undefined })) break;
     }
   }
   return summary;
@@ -470,7 +480,7 @@ const reportSummary = ({ conflicts, failure, foreign }: SyncSummary, saveId?: st
 /** Syncs `items`, then asks about the ones where both copies changed. */
 const syncAndAsk = async (
   items: readonly SyncItem[],
-  { launch, runningSaveId }: { launch?: boolean; runningSaveId?: string },
+  { launch, runningSaveId }: { launch?: boolean; runningSaveId?: () => string | undefined },
 ): Promise<SyncSummary | null> => {
   const run = (subset: readonly SyncItem[], options: SyncOptions) => {
     // A game start has one limit for the wait and every request. It starts again after the visitor answers.
@@ -487,7 +497,7 @@ const syncAndAsk = async (
   const keys = new Set(summary.conflicts.map((conflict) => conflict.key));
   const settled = await run(
     items.filter((item) => keys.has(itemKey(item))),
-    { keep: choice, pull: true },
+    { keep: choice, pull: true, runningSaveId },
   );
   if (!settled) return summary;
   return { conflicts: settled.conflicts, failure: summary.failure ?? settled.failure, foreign: summary.foreign };
@@ -586,7 +596,11 @@ const syncRemoteSavesOnLaunch = async ({
 };
 
 /** Syncs the settings and every game with a save on this device. */
-const syncAllRemoteSaves = async ({ runningSaveId }: { runningSaveId?: string } = {}): Promise<void> => {
+const syncAllRemoteSaves = async ({
+  runningSaveId,
+}: {
+  runningSaveId?: () => string | undefined;
+} = {}): Promise<void> => {
   if (!isSaveSyncEnabled()) return;
   startRemoteSaveSync();
   try {

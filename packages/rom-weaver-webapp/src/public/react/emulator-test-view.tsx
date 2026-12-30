@@ -33,7 +33,7 @@ import {
   useEmulatorSession,
   type EmulatorSessionEntry,
 } from "./emulator-session-store.ts";
-import { reconcileRemoteLaunch } from "./remote-launch-sync.ts";
+import { reconcileRemoteLaunch, useRemoteLaunchSync } from "./remote-launch-sync.ts";
 import { createEmulatorGameIdentity } from "./components/emulator-document.ts";
 import { EmulatorPlayerArea, PlayerHeaderButtons } from "./emulator-player.tsx";
 import { usePlayerToast } from "./emulator-player-toast.tsx";
@@ -712,6 +712,13 @@ const EmulatorTestView = ({
   // What to tell the running game's player about the stored save it did not start with.
   const [saveNotice, setSaveNotice] = useState<{ saveId: string; kind: keyof typeof SAVE_NOTICES }>();
   const saveId = currentIdentity?.saveId;
+  const remoteLaunch = useRemoteLaunchSync({
+    core: coreOfGame(currentGame),
+    entryId: currentGame?.id,
+    fileName: currentGame?.fileName,
+    saveId,
+  });
+  const { markSynced: markLaunchSynced } = remoteLaunch;
   const playerToast = usePlayerToast(saveId);
   // A ref, because a language change MUST NOT register the running player again.
   const localizerRef = useLatestRef(localizer);
@@ -1081,6 +1088,7 @@ const EmulatorTestView = ({
         );
         await reconcileRemoteLaunch({ core, fileName: loaded.fileName, saveId: loadedSaveId });
         stopIfCancelled();
+        markLaunchSynced(entry.id);
         const held = await readPendingTestSaves();
         stopIfCancelled();
         const saveCore = getSaveTargetCore(core, loaded.platform);
@@ -1121,7 +1129,7 @@ const EmulatorTestView = ({
         endLoad();
       }
     },
-    [loadedGameRef, localizer, setPreviewOnlyGameId, setSaveWarnings, stopLoading],
+    [loadedGameRef, localizer, markLaunchSynced, setPreviewOnlyGameId, setSaveWarnings, stopLoading],
   );
   // A drop can carry a ROM and its battery save together; the save rides along with the ROM.
   // A save dropped alone waits for the next ROM, like a save the Save editor hands over. It survives a
@@ -1366,7 +1374,7 @@ const EmulatorTestView = ({
     setLoadProgress(null);
   };
 
-  const stoppedGame = useStoppedGame({
+  const stoppedPlayer = useStoppedGame({
     busy,
     checksum: romSha1,
     core: currentGame?.core,
@@ -1388,6 +1396,8 @@ const EmulatorTestView = ({
     saveId,
     storageEnabled,
   });
+  // The player waits for both: the stopped view's lookup and the server's saves.
+  const stoppedGame = remoteLaunch.gate(stoppedPlayer);
   const { stop: stopGame } = stoppedGame;
   takeResumeStateRef.current = stoppedGame.takeResumeState;
 

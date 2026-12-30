@@ -12,14 +12,16 @@ import {
 import type { RemoteServer } from "../../lib/remote/remote-server.ts";
 import { useUiLocalizer } from "./settings-context.tsx";
 
-/** The save ID of the game in the player, loaded with the player's code only when sync runs. */
-const readRunningSaveId = async (): Promise<string | undefined> => {
+/** Reads the save ID of the game in the player, loaded with the player's code only when sync runs. */
+const loadRunningSaveId = async (): Promise<() => string | undefined> => {
   const { getEmulatorSessionState } = await import("./emulator-session-store.ts");
-  const { currentGameId, entries } = getEmulatorSessionState();
-  const game = entries.find((entry) => entry.id === currentGameId);
-  if (!game?.checksum) return undefined;
   const { createEmulatorGameIdentity } = await import("./components/emulator-document.ts");
-  return createEmulatorGameIdentity({ checksum: game.checksum, core: game.core, fileName: game.fileName }).saveId;
+  return () => {
+    const { currentGameId, entries } = getEmulatorSessionState();
+    const game = entries.find((entry) => entry.id === currentGameId);
+    if (!game?.checksum) return undefined;
+    return createEmulatorGameIdentity({ checksum: game.checksum, core: game.core, fileName: game.fileName }).saveId;
+  };
 };
 
 /** The sync switch in Settings, below the server it belongs to. */
@@ -34,7 +36,7 @@ const SaveSyncSettings = ({ server }: { server: RemoteServer }) => {
     setBusy(true);
     try {
       const { syncAllRemoteSaves } = await import("../../storage/browser/remote-save-sync.ts");
-      await syncAllRemoteSaves({ runningSaveId: await readRunningSaveId() });
+      await syncAllRemoteSaves({ runningSaveId: await loadRunningSaveId() });
     } catch {
       publishSaveSyncNotice({ kind: "error", messageId: "ui.saveSync.failed" });
     } finally {

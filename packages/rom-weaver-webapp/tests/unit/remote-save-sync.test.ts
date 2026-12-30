@@ -305,7 +305,7 @@ describe("syncing with a WebDAV server", () => {
     files.set(remote(saveId, "save.srm"), bytes("first"));
     await syncAllRemoteSaves();
     files.set(remote(saveId, "save.srm"), bytes("newer"));
-    await syncAllRemoteSaves({ runningSaveId: saveId });
+    await syncAllRemoteSaves({ runningSaveId: () => saveId });
     expect(await localSram(saveId)).toBe("device");
     await syncAllRemoteSaves();
     expect(await localSram(saveId)).toBe("newer");
@@ -334,5 +334,14 @@ describe("syncing with a WebDAV server", () => {
     release();
     await first;
     timeout.mockRestore();
+  });
+
+  it("keeps the running game's save when the server's copy is chosen", async () => {
+    const saveId = await diverge();
+    const stop = answerWith("server");
+    await syncAllRemoteSaves({ runningSaveId: () => saveId });
+    stop();
+    expect(await localSram(saveId)).toBe("device");
+    expect(text(files.get(remote(saveId, "save.srm")))).toBe("server");
   });
 });

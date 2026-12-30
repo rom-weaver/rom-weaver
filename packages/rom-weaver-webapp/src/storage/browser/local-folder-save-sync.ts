@@ -1125,7 +1125,6 @@ export {
   formatConflictStamp,
   formatSaveFileName,
   hashBytes,
-  isValidDiskSram,
   readLocalFolderSyncNotice,
   reconcileLocalFolderSavesOnLaunch,
   resolveSaveBasePath,
