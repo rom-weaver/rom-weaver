@@ -2415,13 +2415,13 @@ msgstr "Choisir des fichiers"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.drop.chooseOne"
-msgstr "Choisir un fichier"
+msgid "ui.drop.addSingle"
+msgstr "Ajouter un seul fichier"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.drop.chooseSeveral"
-msgstr "Choisir plusieurs fichiers"
+msgid "ui.drop.chooseSingle"
+msgstr "Choisir un seul fichier"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

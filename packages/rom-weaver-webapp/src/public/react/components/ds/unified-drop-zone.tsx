@@ -6,7 +6,6 @@ import type { MessageId } from "../../../../presentation/localization/catalog.ts
 import { resolveAssetUrl } from "../../asset-url.ts";
 import { isFileOnlyAccept } from "../../file-input-accept.ts";
 import { useRomWeaverAssetBaseUrl, useUiLocalizer } from "../../settings-context.tsx";
-import { useOneFilePicking } from "../../use-one-file-picking.ts";
 import { useServerAddFiles } from "../../use-server-add-files.tsx";
 import { guideLink } from "../../workflow-guides.ts";
 import { FileClaimContext } from "./file-claim-context.tsx";
@@ -167,7 +166,6 @@ const UnifiedDropZone = ({
 }: UnifiedDropZoneProps) => {
   const localizer = useUiLocalizer();
   const inputRef = useRef<HTMLInputElement>(null);
-  const oneFilePicking = useOneFilePicking();
   const big = Boolean(dropZoneProps.big);
   const heroDetails = useContext(HeroDetailsContext);
   const claimFiles = useContext(FileClaimContext);
@@ -216,11 +214,8 @@ const UnifiedDropZone = ({
           </div>
         ),
       }
-    : {
-        hintCoarse: localizer.message(multiple && oneFilePicking ? "ui.drop.chooseOne" : "ui.drop.tap"),
-        label: addLabel,
-      };
-  // The link that picks several files goes straight to the device: Add files already takes several from a server.
+    : { hintCoarse: localizer.message("ui.drop.tap"), label: addLabel };
+  // The single-file button goes straight to the device, whose last folder is the reason to press it.
   return (
     <StepSection
       className={
@@ -245,7 +240,7 @@ const UnifiedDropZone = ({
         heroAction={localizer.message("ui.drop.addFiles")}
         inputRef={inputRef}
         multiple={multiple}
-        onBrowseSeveralStart={onBrowseStart}
+        onBrowseSingleStart={onBrowseStart}
         onBrowseStart={(event) => {
           onBrowseStart?.(event);
           server.onClick(event);

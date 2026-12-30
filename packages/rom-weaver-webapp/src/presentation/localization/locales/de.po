@@ -2690,13 +2690,13 @@ msgstr "Dateien wählen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.drop.chooseOne"
-msgstr "Datei wählen"
+msgid "ui.drop.addSingle"
+msgstr "Einzelne Datei hinzufügen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.drop.chooseSeveral"
-msgstr "Mehrere Dateien wählen"
+msgid "ui.drop.chooseSingle"
+msgstr "Einzelne Datei wählen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

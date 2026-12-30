@@ -65,7 +65,7 @@ describe("DocsConvertPicker", () => {
     }
   });
 
-  it("picks one file on iPhone, with a link for several only where the guide takes several", () => {
+  it("adds a button that picks one file on iPhone, only where the guide takes several", () => {
     const agent = vi.spyOn(window.navigator, "userAgent", "get");
     agent.mockReturnValue(
       "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1",
@@ -75,12 +75,12 @@ describe("DocsConvertPicker", () => {
       const { container } = renderPicker("docs/merge-bin-cue", async (files) => {
         picks.push(files.map((file) => file.name));
       });
-      expect(container.querySelector<HTMLInputElement>(".docs-convert-btn input")?.multiple).toBe(false);
-      const several = container.querySelector(".several-files + input") as HTMLInputElement;
-      expect(several.multiple).toBe(true);
-      fireEvent.change(several, { target: { files: [new File(["a"], "disc.cue"), new File(["b"], "disc.bin")] } });
-      expect(picks).toEqual([["disc.cue", "disc.bin"]]);
-      expect(renderPicker("docs/extract-chd").container.querySelector(".several-files")).toBeNull();
+      expect(container.querySelector<HTMLInputElement>(".docs-convert-btn input")?.multiple).toBe(true);
+      const single = container.querySelector(".single-file + input") as HTMLInputElement;
+      expect(single.multiple).toBe(false);
+      fireEvent.change(single, { target: { files: [new File(["a"], "disc.cue")] } });
+      expect(picks).toEqual([["disc.cue"]]);
+      expect(renderPicker("docs/extract-chd").container.querySelector(".single-file")).toBeNull();
     } finally {
       agent.mockRestore();
     }

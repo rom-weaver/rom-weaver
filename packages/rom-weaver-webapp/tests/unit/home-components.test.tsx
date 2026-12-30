@@ -265,7 +265,7 @@ describe("HomePage", () => {
     expect(picked.map((batch) => batch.map((file) => file.name))).toEqual([["game.sfc", "hack.ips"]]);
   });
 
-  it("picks one file on iPhone, with a link that picks several", () => {
+  it("adds a button that picks one file on iPhone", () => {
     vi.stubGlobal(
       "navigator",
       navigatorWith({
@@ -281,14 +281,13 @@ describe("HomePage", () => {
         <HomePage baseUrl="https://example.com/" onFiles={(files) => picked.push(files)} />
       </RomWeaverSettingsProvider>,
     );
-    expect(container.querySelector(".home-pick")?.textContent).toBe("Choose a file");
-    expect(container.querySelector<HTMLInputElement>("#home-file-input")?.multiple).toBe(false);
-    expect(container.querySelector(".several-files")?.textContent).toBe("Choose several files");
-    const several = container.querySelector(".several-files + input") as HTMLInputElement;
-    expect(several.multiple).toBe(true);
-    const files = [new File(["rom"], "game.sfc"), new File(["patch"], "hack.ips")];
-    fireEvent.change(several, { target: { files } });
-    expect(picked.map((batch) => batch.map((file) => file.name))).toEqual([["game.sfc", "hack.ips"]]);
+    expect(container.querySelector(".home-pick")?.textContent).toBe("Choose files");
+    expect(container.querySelector<HTMLInputElement>("#home-file-input")?.multiple).toBe(true);
+    expect(container.querySelector(".single-file")?.textContent).toBe("Choose single file");
+    const single = container.querySelector(".single-file + input") as HTMLInputElement;
+    expect(single.multiple).toBe(false);
+    fireEvent.change(single, { target: { files: [new File(["rom"], "game.sfc")] } });
+    expect(picked.map((batch) => batch.map((file) => file.name))).toEqual([["game.sfc"]]);
   });
 
   it("leaves the picker open to any file on desktop", () => {

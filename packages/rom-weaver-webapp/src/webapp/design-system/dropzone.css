@@ -57,30 +57,6 @@
 .rw-app .drop .pointer-copy.coarse {
   display: none;
 }
-/* Beside a one-file picker on iPhone and iPad. The target's own height is the gap around the text. */
-.rw-app .several-files {
-  min-height: 44px;
-  padding: 8px 4px;
-  font-size: 0.88rem;
-  color: var(--ink-2);
-  text-decoration: underline;
-  text-decoration-color: color-mix(in oklab, currentColor 40%, transparent);
-  text-underline-offset: 3px;
-  cursor: pointer;
-  background: none;
-  border: 0;
-}
-.rw-app .drop > .several-files {
-  margin-block: -8px;
-}
-.rw-app .several-files:active {
-  color: var(--thread-text);
-}
-@media (hover: hover) {
-  .rw-app .several-files:hover {
-    color: var(--thread-text);
-  }
-}
 
 /* Empty-state hero */
 /* Every fluid step in the hero is capped by BOTH axes. A wide-but-short window
@@ -658,9 +634,31 @@
 .rw-app .simple-hero .drop.hero .main.bead::before {
   display: none;
 }
+/* The single-file button on iPhone and iPad shares the row, and wraps under when its text is too long. */
+.rw-app .simple-hero .drop.hero .fell:has(> .single-file) {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.rw-app .simple-hero .drop.hero .fell > .main.bead:has(+ .single-file),
+.rw-app .simple-hero .drop.hero .fell > .single-file {
+  flex: 1 1 0;
+  min-width: max-content;
+  max-width: 240px;
+}
+.rw-app .simple-hero .drop.hero .fell > .main.bead:has(+ .single-file) {
+  padding-inline: 14px;
+}
+.rw-app .drop:not(.hero) > .single-file {
+  width: min(100%, 360px);
+  margin-block-start: var(--sp-xs);
+}
 .rw-app .simple-hero .drop.hero:focus-within .main.bead {
   outline: 3px solid var(--thread-text);
   outline-offset: 4px;
+}
+/* The main button shows focus for its own hidden input only. */
+.rw-app .simple-hero .drop.hero:has(.single-file:focus) .main.bead {
+  outline: 0;
 }
 .rw-app .simple-hero .drop.hero:active .main.bead {
   background: color-mix(in oklab, var(--thread) 85%, var(--ink));

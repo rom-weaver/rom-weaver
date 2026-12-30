@@ -119,6 +119,15 @@
   font-size: 1.125rem;
   font-weight: 750;
 }
+/* The second add-files button on iPhone and iPad. */
+.rw-app .btn.single-file {
+  height: auto;
+  min-height: 48px;
+  padding: var(--sp-xs) var(--sp-m);
+  font-size: 0.88rem;
+  background: var(--plate);
+  border-radius: var(--r-m);
+}
 /* The finished run scrolls this button into view (see `RunButton`); the margin is
    what keeps it off the phone dock, which is fixed over the end of the column.
    `--dock-h` is 0 above the dock threshold, so desktop just gets the breathing

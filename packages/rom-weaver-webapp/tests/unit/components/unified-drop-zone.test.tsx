@@ -183,10 +183,10 @@ describe("UnifiedDropZone", () => {
         {...props}
       />
     );
-    const severalLink = (container: HTMLElement) =>
-      container.querySelector<HTMLButtonElement>("button.several-files") as HTMLButtonElement;
-    const severalInput = (container: HTMLElement) =>
-      container.querySelector<HTMLInputElement>(".several-files + input[type=file]") as HTMLInputElement;
+    const singleButton = (container: HTMLElement) =>
+      container.querySelector<HTMLButtonElement>("button.single-file") as HTMLButtonElement;
+    const singleInput = (container: HTMLElement) =>
+      container.querySelector<HTMLInputElement>(".single-file + input[type=file]") as HTMLInputElement;
 
     afterEach(() => vi.unstubAllGlobals());
 
@@ -204,14 +204,13 @@ describe("UnifiedDropZone", () => {
         "MacIntel",
         5,
       ],
-    ])("picks one file and links to a picker for several on %s", (_device, userAgent, platform, touchPoints) => {
+    ])("adds a button that picks one file on %s", (_device, userAgent, platform, touchPoints) => {
       setDevice(userAgent, platform, touchPoints);
       const { container } = render(zone({ accept: ".nes" }));
-      expect(container.querySelector<HTMLInputElement>("#zone-input")?.multiple).toBe(false);
-      expect(container.querySelector(".hint.coarse")?.textContent).toBe("Choose a file");
-      expect(severalLink(container).textContent).toBe("Choose several files");
-      expect(severalInput(container).multiple).toBe(true);
-      expect(severalInput(container).accept).toBe(".nes");
+      expect(container.querySelector<HTMLInputElement>("#zone-input")?.multiple).toBe(true);
+      expect(singleButton(container).textContent).toBe("Add single file");
+      expect(singleInput(container).multiple).toBe(false);
+      expect(singleInput(container).accept).toBe(".nes");
     });
 
     it.each([
@@ -227,44 +226,42 @@ describe("UnifiedDropZone", () => {
         "Linux armv81",
         5,
       ],
-    ])("keeps the picker for several files on %s", (_device, userAgent, platform, touchPoints) => {
+    ])("has only the picker for several files on %s", (_device, userAgent, platform, touchPoints) => {
       setDevice(userAgent, platform, touchPoints);
       const { container } = render(zone());
       expect(container.querySelector<HTMLInputElement>("#zone-input")?.multiple).toBe(true);
-      expect(container.querySelector(".several-files")).toBeNull();
+      expect(container.querySelector(".single-file")).toBeNull();
     });
 
-    it("has no link in a zone that takes one file", () => {
+    it("has no second button in a zone that takes one file", () => {
       setDevice(...IPHONE);
       const { container } = render(zone({ multiple: false }));
-      expect(container.querySelector(".several-files")).toBeNull();
+      expect(container.querySelector(".single-file")).toBeNull();
     });
 
-    it("prerenders the picker for several files, so the static HTML is the same on every device", () => {
+    it("prerenders without the button, so the static HTML is the same on every device", () => {
       setDevice(...IPHONE);
       const html = renderToString(zone({ big: true }));
       expect(html).toMatch(/<input[^>]* multiple=""/);
-      expect(html).not.toContain("several-files");
+      expect(html).not.toContain("single-file");
     });
 
-    it("hands over each single pick, then several files from the link", () => {
+    it("hands over picks from both buttons in order", () => {
       setDevice(...IPHONE);
       const picks: string[][] = [];
       const { container } = render(zone({ onFiles: (files) => picks.push(files.map((file) => file.name)) }));
-      const one = container.querySelector("#zone-input") as HTMLInputElement;
-      fireEvent.change(one, { target: { files: [new File(["a"], "game.nes")] } });
-      fireEvent.change(one, { target: { files: [new File(["b"], "hack.ips")] } });
-      fireEvent.change(severalInput(container), {
-        target: { files: [new File(["c"], "disc.cue"), new File(["d"], "disc.bin")] },
-      });
-      expect(picks).toEqual([["game.nes"], ["hack.ips"], ["disc.cue", "disc.bin"]]);
+      const several = container.querySelector("#zone-input") as HTMLInputElement;
+      fireEvent.change(singleInput(container), { target: { files: [new File(["a"], "game.nes")] } });
+      fireEvent.change(several, { target: { files: [new File(["b"], "hack.ips"), new File(["c"], "font.ips")] } });
+      fireEvent.change(singleInput(container), { target: { files: [new File(["d"], "last.ips")] } });
+      expect(picks).toEqual([["game.nes"], ["hack.ips", "font.ips"], ["last.ips"]]);
     });
 
-    it("disables the link with the zone", () => {
+    it("disables the button with the zone", () => {
       setDevice(...IPHONE);
       const { container } = render(zone({ disabled: true }));
-      expect(severalLink(container).disabled).toBe(true);
-      expect(severalInput(container).disabled).toBe(true);
+      expect(singleButton(container).disabled).toBe(true);
+      expect(singleInput(container).disabled).toBe(true);
     });
   });
 });

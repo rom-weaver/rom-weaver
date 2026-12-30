@@ -855,8 +855,12 @@
   .rw-app .home-drop-hint {
     display: none;
   }
-  .rw-app .home-pick {
+  .rw-app .home-pick,
+  .rw-app .home-main-actions > .single-file {
     width: 100%;
+  }
+  .rw-app .home-main-actions > .single-file {
+    margin-block-start: 6px;
   }
   .rw-app .home-also {
     font-size: 0.8125rem;
