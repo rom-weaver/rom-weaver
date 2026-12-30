@@ -4,6 +4,7 @@ use super::{
     DiscFile, DiscSheetKind, IoOp, IoResultExt, Path, PathBuf, Result, RomWeaverError, fs,
 };
 use crate::path_access::path_basename;
+use rom_weaver_core::{CUE_HIGH_DENSITY_MARKER, CUE_SINGLE_DENSITY_MARKER, is_cue_rem_marker};
 use std::collections::BTreeSet;
 
 const GDI_SECTOR_SIZE_FIELD: usize = 3;
@@ -244,8 +245,8 @@ fn sheet_kind(source: &Path) -> Result<DiscSheetKind> {
 }
 
 /// The text of the sheet at `source` with each file reference replaced by `rename(reference)`
-/// and the opening marker restored on legacy GD-ROM cues. A new name with whitespace
-/// gains quotes when the reference had none.
+/// and every other byte kept. A new name with whitespace gains quotes when the reference had none.
+/// A GD-ROM CUE with no single-density marker gains one in place of any byte order mark.
 pub(crate) fn rewrite_sheet(
     source: &Path,
     mut rename: impl FnMut(&str) -> Result<String>,
@@ -254,21 +255,21 @@ pub(crate) fn rewrite_sheet(
     let kind = sheet_kind(source)?;
     let (byte_order_mark, lines) = rom_weaver_core::split_byte_order_mark(&text);
     let mut output = String::with_capacity(text.len());
-    output.push_str(byte_order_mark);
-    let gd_cue = kind == DiscSheetKind::Cue
-        && lines
-            .lines()
-            .any(|line| line.trim().eq_ignore_ascii_case("REM HIGH-DENSITY AREA"));
-    if gd_cue {
-        output.push_str("REM SINGLE-DENSITY AREA");
+    let has_marker = |marker| lines.lines().any(|line| is_cue_rem_marker(line, marker));
+    // chdman reads a sheet as GD-ROM only when it has both markers, and skips a marker
+    // that follows a byte order mark.
+    if kind == DiscSheetKind::Cue
+        && has_marker(CUE_HIGH_DENSITY_MARKER)
+        && !has_marker(CUE_SINGLE_DENSITY_MARKER)
+    {
+        output.push_str(CUE_SINGLE_DENSITY_MARKER);
         output.push_str(if lines.contains("\r\n") { "\r\n" } else { "\n" });
+    } else {
+        output.push_str(byte_order_mark);
     }
     let mut written = Vec::new();
     let mut saw_gdi_header = false;
     for line in lines.split_inclusive('\n') {
-        if gd_cue && line.trim().eq_ignore_ascii_case("REM SINGLE-DENSITY AREA") {
-            continue;
-        }
         let Some(range) = reference_range(kind, line, &mut saw_gdi_header) else {
             output.push_str(line);
             continue;

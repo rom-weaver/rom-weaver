@@ -1502,13 +1502,22 @@ fn converting_an_archived_gd_cue_adds_the_opening_marker_once() {
     let sheet = "FILE \"disc.bin\" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n\
                  REM HIGH-DENSITY AREA\n  TRACK 02 MODE1/2352\n    INDEX 01 00:00:08\n";
     let header = "REM SINGLE-DENSITY AREA\n";
-    for (name, prefix) in [
-        ("legacy", ""),
-        ("marked", header),
-        ("offset", "REM note\nREM SINGLE-DENSITY AREA\n"),
+    let marked = format!("{header}{sheet}");
+    let offset = format!("REM note\n{marked}");
+    let spaced = format!("REM \t single-density area 1\n{sheet}");
+    for (name, input, start) in [
+        ("legacy", sheet.to_owned(), header),
+        ("marked", marked.clone(), header),
+        ("offset", offset, "REM note\nREM SINGLE-DENSITY AREA\n"),
+        ("bom", format!("\u{feff}{sheet}"), header),
+        ("spaced", spaced, "REM \t single-density area 1\nFILE"),
+        (
+            "spaced-high",
+            sheet.replace("REM HIGH", "REM \t HIGH"),
+            header,
+        ),
     ] {
         let zip = temp.child(format!("{name}.zip"));
-        let input = format!("{prefix}{sheet}");
         write_zip(
             zip.path(),
             &[
@@ -1519,7 +1528,8 @@ fn converting_an_archived_gd_cue_adds_the_opening_marker_once() {
         let output = temp.child(format!("{name}/disc.cue"));
         convert(zip.path(), output.path(), &["--select", "disc.cue"], 0);
         let cue = fs::read_to_string(output.path()).expect("cue");
-        assert!(cue.starts_with(header), "missing GD header: {cue}");
-        assert_eq!(cue.matches(header).count(), 1);
+        assert!(cue.starts_with(start), "{name}: {cue}");
+        let markers = cue.to_ascii_uppercase().matches("SINGLE-DENSITY").count();
+        assert_eq!(markers, 1, "{name}: {cue}");
     }
 }

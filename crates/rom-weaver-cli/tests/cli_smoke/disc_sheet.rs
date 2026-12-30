@@ -163,6 +163,37 @@ fn split_gd_cue_adds_the_single_density_header_to_legacy_input() {
 }
 
 #[test]
+fn gd_cue_with_a_byte_order_mark_compresses_and_extracts_as_gd() {
+    let temp = setup_temp_dir();
+    write(&temp, "disc.bin", &track_bytes(1, 16));
+    write(
+        &temp,
+        "disc.cue",
+        "\u{feff}REM HIGH-DENSITY AREA\nFILE \"disc.bin\" BINARY\n  TRACK 01 MODE1/2352\n    \
+         INDEX 01 00:00:00\n"
+            .as_bytes(),
+    );
+    extract(&temp, "disc.cue", "merged", &[]);
+    command_stdout(
+        &[
+            "compress",
+            "--input",
+            &path_of(&temp, "disc.cue"),
+            "--format",
+            "chd",
+            "--output",
+            &path_of(&temp, "disc.chd"),
+        ],
+        0,
+    );
+    extract(&temp, "disc.chd", "from-chd", &[]);
+    let cue = String::from_utf8(read(&temp, "merged/disc.cue")).expect("cue");
+    assert!(cue.starts_with("REM SINGLE-DENSITY AREA\n"), "{cue}");
+    // Only a GD-ROM CHD extracts to a GDI.
+    assert!(temp.child("from-chd/disc.gdi").path().is_file());
+}
+
+#[test]
 fn gdi_merges_to_a_warned_cue_and_splits_to_a_gdi() {
     let temp = setup_temp_dir();
     let tracks = write_gapped_gdi(&temp);

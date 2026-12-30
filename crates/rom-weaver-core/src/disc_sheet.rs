@@ -37,6 +37,26 @@ pub fn split_byte_order_mark(text: &str) -> (&str, &str) {
     text.split_at(text.len() - rest.len())
 }
 
+/// The CUE line that opens a GD-ROM's single-density area.
+pub const CUE_SINGLE_DENSITY_MARKER: &str = "REM SINGLE-DENSITY AREA";
+/// The CUE line that opens a GD-ROM's high-density area.
+pub const CUE_HIGH_DENSITY_MARKER: &str = "REM HIGH-DENSITY AREA";
+
+/// Whether `line` is the `REM` comment `marker`, ignoring letter case, the whitespace after
+/// `REM`, and trailing text.
+pub fn is_cue_rem_marker(line: &str, marker: &str) -> bool {
+    let area = marker.trim_start_matches("REM ");
+    line.trim_start()
+        .split_once(char::is_whitespace)
+        .is_some_and(|(keyword, rest)| {
+            keyword.eq_ignore_ascii_case("REM")
+                && rest
+                    .trim_start()
+                    .get(..area.len())
+                    .is_some_and(|start| start.eq_ignore_ascii_case(area))
+        })
+}
+
 /// Classify `path` as a disc sheet by its extension. Returns `None` for any
 /// other input (a plain ROM, an archive, ...).
 pub fn detect_disc_sheet(path: &Path) -> Option<DiscSheetKind> {
@@ -271,6 +291,25 @@ mod source_tests;
 mod tests {
     use super::*;
     use assert_fs::prelude::*;
+
+    #[test]
+    fn cue_rem_marker_ignores_case_spacing_and_trailing_text() {
+        for (line, expected) in [
+            ("REM HIGH-DENSITY AREA", true),
+            ("  rem \t  High-Density Area (45000)\r\n", true),
+            ("REMHIGH-DENSITY AREA", false),
+            ("REM SINGLE-DENSITY AREA", false),
+            ("REM not the HIGH-DENSITY AREA", false),
+            ("REM HIGH-DENSIT\u{e9}", false),
+            ("REM", false),
+        ] {
+            assert_eq!(
+                is_cue_rem_marker(line, CUE_HIGH_DENSITY_MARKER),
+                expected,
+                "{line:?}"
+            );
+        }
+    }
 
     #[test]
     fn detect_recognizes_cue_and_gdi_case_insensitively() {

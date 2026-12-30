@@ -266,7 +266,8 @@ impl ChdContainerHandler {
     /// that follows a `REM HIGH-DENSITY AREA` marker.
     fn parse_cue_pending_tracks(&self, path: &Path) -> Result<(Vec<CuePendingTrack>, Option<u32>)> {
         let cue_dir = path.parent().unwrap_or_else(|| Path::new("."));
-        let mut cue_reader = BufReader::new(File::open(path)?);
+        let text = fs::read_to_string(path)?;
+        let (_, lines) = split_byte_order_mark(&text);
         let mut tracks = Vec::<CuePendingTrack>::new();
         let mut current_file: Option<CuePendingFile> = None;
         let mut current_track: Option<usize> = None;
@@ -275,13 +276,8 @@ impl ChdContainerHandler {
         let mut high_density_first: Option<u32> = None;
         let mut next_track_high_density = false;
 
-        let mut raw_line = String::new();
-        loop {
-            raw_line.clear();
-            if cue_reader.read_line(&mut raw_line)? == 0 {
-                break;
-            }
-            let line = raw_line.trim();
+        for line in lines.lines() {
+            let line = line.trim();
             if line.is_empty() {
                 continue;
             }
@@ -290,7 +286,7 @@ impl ChdContainerHandler {
             let remainder = line[keyword_end..].trim_start();
             match keyword.as_str() {
                 "REM" => {
-                    if remainder.to_ascii_uppercase().contains("HIGH-DENSITY AREA") {
+                    if is_cue_rem_marker(line, CUE_HIGH_DENSITY_MARKER) {
                         next_track_high_density = true;
                     }
                 }
@@ -1633,7 +1629,7 @@ impl ChdContainerHandler {
             let mut writer = BufWriter::new(writer);
             // chdman needs the opening marker to honor the high-density boundary.
             if inputs.frames.high_density_first().is_some() {
-                writer.write_all(b"REM SINGLE-DENSITY AREA\n")?;
+                writeln!(writer, "{CUE_SINGLE_DENSITY_MARKER}")?;
             }
             Some(writer)
         } else {
@@ -1768,7 +1764,7 @@ impl ChdContainerHandler {
         let mut output_frame_offset = 0_u32;
         for track in &layout.tracks {
             if high_density_first == Some(track.number) {
-                writer.write_all(b"REM HIGH-DENSITY AREA\n")?;
+                writeln!(writer, "{CUE_HIGH_DENSITY_MARKER}")?;
             }
             writer.write_all(
                 format!("  TRACK {:02} {}\n", track.number, track.mode.cue_label()).as_bytes(),
@@ -1890,7 +1886,7 @@ impl ChdContainerHandler {
                 continue;
             }
             if high_density_first == Some(track.number) {
-                writer.write_all(b"REM HIGH-DENSITY AREA\n")?;
+                writeln!(writer, "{CUE_HIGH_DENSITY_MARKER}")?;
             }
             let track_name = &split_track_names[track_index];
             writer.write_all(format!("FILE \"{track_name}\" BINARY\n").as_bytes())?;
