@@ -12032,3 +12032,13 @@ msgstr "Les téléchargements ZIP ne sont pas disponibles dans ce navigateur."
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.archives"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.checksum.notAvailable"
+msgstr "Non disponible"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.checksum.md5Mismatch"
+msgstr "Ce fichier ne correspond pas au MD5 saisi. Il peut s’agir d’une empreinte RetroAchievements. Calculez RA pour vérifier."

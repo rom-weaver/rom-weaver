@@ -133,14 +133,14 @@ const compareChecksum = ({
   return { uncomputed, unavailable: unavailableLabels };
 };
 
-/* The notice for a pasted digest that matched nothing. A miss is a fault only when every
-   candidate algorithm was computed for every file. */
-// The verdict for a pasted value that matches nothing; null when nothing is compared or a value matches.
 const compareMissNotice = (
   compare: CompareResult,
   expectedLength: number,
+  localizer: ReturnType<typeof useUiLocalizer>,
 ): { level: "error" | "warn"; message: string } | null => {
   if (!compare || compare.match) return null;
+  if (compare.uncomputed.length === 1 && compare.uncomputed[0] === ROM_WEAVER_RA_CHECKSUM_ALGORITHM.label)
+    return { level: "error", message: localizer.message("ui.checksum.md5Mismatch") };
   if (compare.uncomputed.length)
     return {
       level: "warn",
@@ -527,6 +527,12 @@ const ChecksumSourceEntry = ({
         >
           {files.length ? (
             <ChecksumList defaultOpen label={localizer.message("ui.checks.title")}>
+              {algorithms.includes("ra") && file.uncomputedAlgorithms?.includes("ra") ? (
+                <div className="ck mono">
+                  <span className="ck-k">RA</span>{" "}
+                  <span className="ck-v">{localizer.message("ui.checksum.notAvailable")}</span>
+                </div>
+              ) : null}
               {getChecksumSets(file, "").map((set) => {
                 const rows = (
                   <ChecksumSetRows
@@ -793,7 +799,7 @@ const ChecksumForm = ({ pageDrop }: ChecksumFormProps) => {
   const compare = expectedInvalid
     ? null
     : compareChecksum({ algorithms, expected, pending: missing, sets, unavailable: getUnavailable(files, algorithms) });
-  const missNotice = compareMissNotice(compare, expected.length);
+  const missNotice = compareMissNotice(compare, expected.length, localizer);
   const fileWarnings = getFileWarnings(files, multiFile);
   const matchedVerdict = describeMatch(compare, sets);
   const activeProgress = entries.find((entry) => entry.calculating)?.progress ?? null;

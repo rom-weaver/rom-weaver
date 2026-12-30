@@ -298,12 +298,14 @@ describe("ChecksumForm", () => {
     addRom();
     await screen.findAllByText(CRC32);
 
+    fireEvent.change(screen.getByLabelText("Compare with an expected checksum"), { target: { value: raHash } });
+    expect(screen.getByText(/This file does not match the MD5.*RetroAchievements/)).toBeTruthy();
+    expect(document.querySelector("#checksum-results.is-fault")).toBeTruthy();
     fireEvent.click(screen.getByLabelText("RA"));
     fireEvent.click(await screen.findByRole("button", { name: "Calculate RA" }));
 
     await waitFor(() => expect(workflow.calculate).toHaveBeenCalledWith(["crc32", "md5", "sha1", "ra"]));
     expect(await screen.findByText(raHash)).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Compare with an expected checksum"), { target: { value: raHash } });
     expect(screen.getByText(/^Match:/)).toBeTruthy();
   });
 
@@ -322,6 +324,7 @@ describe("ChecksumForm", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Calculate RA" }));
 
     expect(await screen.findByText(warning)).toBeTruthy();
+    expect(screen.getByText("Not available")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Calculate/ })).toBeNull();
     expect(document.querySelector(".card.file.bad")).toBeNull();
     expect(document.querySelector("#checksum-source.is-fault")).toBeNull();
