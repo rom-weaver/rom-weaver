@@ -716,4 +716,4 @@ const createWebappRootController = (options: ControllerOptions) => {
   };
 };
 
-export { areSettingsEqual, createWebappRootController };
+export { createWebappRootController };

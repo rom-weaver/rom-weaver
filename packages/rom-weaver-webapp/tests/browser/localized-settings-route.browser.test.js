@@ -35,7 +35,10 @@ test("a Settings language change on a localized route keeps the new localized UR
     await expect.poll(() => document.querySelector("#settings-language")?.value).toBe("pt-br");
 
     await expect.poll(() => location.pathname).toBe("/pt-br/apply-rom-patches");
-    await page.elementLocator(document.querySelector(".log-dlg .console-head .dlg-x")).click();
+    const getCloseButton = () => document.querySelector(".log-dlg .console-head .dlg-x");
+    // The locator goes by the button's name, so wait until the new language has loaded.
+    await expect.poll(() => getCloseButton()?.getAttribute("aria-label")).toBe("Fechar");
+    await page.elementLocator(getCloseButton()).click();
     await expect.poll(() => document.querySelector(".log-dlg")).toBeNull();
     expect(document.title).toContain("Patcher de ROM online");
     await expect.poll(() => canonical.getAttribute("href")).toBe("https://rom-weaver.com/pt-br/apply-rom-patches");
