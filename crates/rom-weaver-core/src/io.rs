@@ -202,9 +202,8 @@ pub fn overwrite_refusal(output_path: &Path) -> RomWeaverError {
 /// sibling. The output is written in place, without that protection, when a rename could
 /// lose something: other hard links, or metadata a new file would not get. Metadata here
 /// means owner, group, extended attributes, ACLs, and macOS file flags. The same applies
-/// where no sibling can be made or removed for reasons other than space. The new
-/// content's size is unknown here, so a volume that fills up fails the write into the
-/// sibling. When the volume cannot take even an empty sibling, staging fails instead.
+/// where no sibling can be made or removed for reasons other than space. A volume that
+/// fills up fails staging or the write into the sibling, never the original.
 /// Native only: the browser never replaces an existing output.
 #[derive(Debug)]
 pub struct StagedOutput {
@@ -214,10 +213,15 @@ pub struct StagedOutput {
 
 impl StagedOutput {
     pub fn new(output: &Path) -> Result<Self> {
-        Self::with_free_space(output, crate::output_replace::free_bytes)
+        Self::with_sibling(output, |staged| {
+            OpenOptions::new().write(true).create_new(true).open(staged)
+        })
     }
 
-    fn with_free_space(output: &Path, free_bytes: impl Fn(&Path) -> Option<u64>) -> Result<Self> {
+    fn with_sibling(
+        output: &Path,
+        create: impl Fn(&Path) -> std::io::Result<File>,
+    ) -> Result<Self> {
         let in_place = || Self {
             target: output.to_path_buf(),
             staged: None,
@@ -243,16 +247,8 @@ impl StagedOutput {
             .file_name()
             .map(|name| name.to_string_lossy().into_owned())
             .unwrap_or_default();
-        let check_space = || {
-            let dir = if parent.as_os_str().is_empty() {
-                Path::new(".")
-            } else {
-                parent
-            };
-            Self::refuse_low_space(output, metadata.len(), free_bytes(dir))
-        };
         let staged = crate::with_output_creation(&crate::process_cancellation_token(), || {
-            let staged = Self::claim_sibling(parent, &name, check_space)?;
+            let staged = Self::claim_sibling(output, parent, &name, create)?;
             if let Some(staged) = &staged {
                 // A forced second Ctrl-C skips `Drop`, so track the sibling for that exit.
                 crate::register_live_temp_dir(staged);
@@ -289,21 +285,6 @@ impl StagedOutput {
         })
     }
 
-    /// Fails when the volume is known to have fewer than `needed` bytes free.
-    fn refuse_low_space(output: &Path, needed: u64, free: Option<u64>) -> Result<()> {
-        let Some(free) = free.filter(|&free| free < needed) else {
-            return Ok(());
-        };
-        Err(RomWeaverError::io_path(
-            IoOp::Write,
-            output,
-            std::io::Error::new(
-                ErrorKind::StorageFull,
-                format!("cannot safely replace file ({needed} bytes needed, {free} bytes free)"),
-            ),
-        ))
-    }
-
     /// The file to replace: the one a symlink points at, as writing through the link would.
     fn replaced_file(output: &Path) -> Result<PathBuf> {
         let is_symlink = fs::symlink_metadata(output)
@@ -321,23 +302,21 @@ impl StagedOutput {
     /// directory takes the name. The caller removes it, so the writer creates a new
     /// output there.
     fn claim_sibling(
+        output: &Path,
         parent: &Path,
         name: &str,
-        check_space: impl Fn() -> Result<()>,
+        create: impl Fn(&Path) -> std::io::Result<File>,
     ) -> Result<Option<PathBuf>> {
         for index in 0usize.. {
             let staged = parent.join(format!(".rw-partial-{index}-{name}"));
-            match OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .open(&staged)
-            {
+            match create(&staged) {
                 Ok(_) => return Ok(Some(staged)),
                 Err(error) if error.kind() == ErrorKind::AlreadyExists => {}
+                // Writing in place would truncate the original before running out of space.
+                Err(error) if error.kind() == ErrorKind::StorageFull => {
+                    return Err(RomWeaverError::io_path(IoOp::Write, output, error));
+                }
                 Err(error) => {
-                    if error.kind() == ErrorKind::StorageFull {
-                        check_space()?;
-                    }
                     tracing::debug!(
                         %error,
                         staged = %staged.display(),
@@ -369,7 +348,8 @@ impl StagedOutput {
         if let Ok(metadata) = fs::metadata(&self.target) {
             let _ = fs::set_permissions(&staged, metadata.permissions());
         }
-        let replaced = replace_file(&staged, &self.target, |from, to| fs::rename(from, to))
+        let replaced = sync_staged(&staged)
+            .and_then(|()| replace_file(&staged, &self.target, |from, to| fs::rename(from, to)))
             .io_op(IoOp::Write, &self.target);
         // Gone after a rename; left over after a copy or a failure.
         let _ = fs::remove_file(&staged);
@@ -380,6 +360,28 @@ impl StagedOutput {
             "staged output committed"
         );
         replaced
+    }
+}
+
+/// Flushes `staged` to storage. Network filesystems can report a full disk only then,
+/// after every write succeeded.
+fn sync_staged(staged: &Path) -> std::io::Result<()> {
+    match OpenOptions::new()
+        .write(true)
+        .open(staged)
+        .and_then(|file| file.sync_all())
+    {
+        // Some filesystems cannot sync.
+        Err(error)
+            if matches!(
+                error.kind(),
+                ErrorKind::InvalidInput | ErrorKind::Unsupported
+            ) =>
+        {
+            tracing::debug!(staged = %staged.display(), %error, "cannot sync the staged output");
+            Ok(())
+        }
+        result => result,
     }
 }
 
