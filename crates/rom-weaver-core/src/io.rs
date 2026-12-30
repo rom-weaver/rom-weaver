@@ -202,8 +202,8 @@ pub fn overwrite_refusal(output_path: &Path) -> RomWeaverError {
 /// sibling. The output is written in place, without that protection, when a rename could
 /// lose something: other hard links, or metadata a new file would not get. Metadata here
 /// means owner, group, extended attributes, ACLs, and macOS file flags. The same applies
-/// where no sibling can be made or removed for reasons other than space. A volume that
-/// fills up fails staging or the write into the sibling, never the original.
+/// where no sibling can be made or removed for reasons other than space. A full
+/// volume fails at staging or while writing the sibling, never the original.
 /// Native only: the browser never replaces an existing output.
 #[derive(Debug)]
 pub struct StagedOutput {
@@ -313,7 +313,12 @@ impl StagedOutput {
                 Ok(_) => return Ok(Some(staged)),
                 Err(error) if error.kind() == ErrorKind::AlreadyExists => {}
                 // Writing in place would truncate the original before running out of space.
-                Err(error) if error.kind() == ErrorKind::StorageFull => {
+                Err(error)
+                    if matches!(
+                        error.kind(),
+                        ErrorKind::StorageFull | ErrorKind::QuotaExceeded
+                    ) =>
+                {
                     return Err(RomWeaverError::io_path(IoOp::Write, output, error));
                 }
                 Err(error) => {
@@ -338,9 +343,22 @@ impl StagedOutput {
         self.staged.is_some()
     }
 
+    /// Flushes a staged output. Call it on every part of a set before the first commit,
+    /// so a full disk replaces none of them.
+    pub fn sync(&self) -> Result<()> {
+        self.staged
+            .as_deref()
+            .map_or(Ok(()), sync_staged)
+            .io_op(IoOp::Write, &self.target)
+    }
+
     /// Moves a staged output over the file it replaces; a no-op for an output written
     /// in place. On failure the original is left as it was.
-    pub fn commit(mut self) -> Result<()> {
+    pub fn commit(self) -> Result<()> {
+        self.commit_with(sync_staged)
+    }
+
+    fn commit_with(mut self, sync: impl FnOnce(&Path) -> std::io::Result<()>) -> Result<()> {
         let Some(staged) = self.staged.take() else {
             return Ok(());
         };
@@ -348,7 +366,7 @@ impl StagedOutput {
         if let Ok(metadata) = fs::metadata(&self.target) {
             let _ = fs::set_permissions(&staged, metadata.permissions());
         }
-        let replaced = sync_staged(&staged)
+        let replaced = sync(&staged)
             .and_then(|()| replace_file(&staged, &self.target, |from, to| fs::rename(from, to)))
             .io_op(IoOp::Write, &self.target);
         // Gone after a rename; left over after a copy or a failure.
@@ -369,7 +387,7 @@ fn sync_staged(staged: &Path) -> std::io::Result<()> {
     match OpenOptions::new()
         .write(true)
         .open(staged)
-        .and_then(|file| file.sync_all())
+        .and_then(|file| flush_to_storage(&file))
     {
         // Some filesystems cannot sync.
         Err(error)
@@ -383,6 +401,31 @@ fn sync_staged(staged: &Path) -> std::io::Result<()> {
         }
         result => result,
     }
+}
+
+/// `File::sync_all` fails on macOS SMB shares, which support only a plain `fsync`.
+#[cfg(target_os = "macos")]
+fn flush_to_storage(file: &File) -> std::io::Result<()> {
+    use std::os::fd::AsRawFd;
+    loop {
+        // SAFETY: `file` keeps the descriptor open for the whole call.
+        if unsafe { libc::fsync(file.as_raw_fd()) } == 0 {
+            return Ok(());
+        }
+        let error = std::io::Error::last_os_error();
+        if error.kind() == ErrorKind::Interrupted {
+            continue;
+        }
+        if error.raw_os_error() == Some(libc::ENOTSUP) {
+            return Err(ErrorKind::Unsupported.into());
+        }
+        return Err(error);
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn flush_to_storage(file: &File) -> std::io::Result<()> {
+    file.sync_all()
 }
 
 /// Renames `staged` over `target`. A file mounted over the target (a bind mount)

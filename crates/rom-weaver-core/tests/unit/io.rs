@@ -1275,6 +1275,16 @@ fn staged_output_refuses_a_full_volume_without_touching_the_original() {
             .expect_err("refuse");
     assert_eq!(error.code(), Some("io.storage_full"));
     assert!(error.to_string().contains(&output.display().to_string()));
+    StagedOutput::with_sibling(&output, |_| Err(std::io::ErrorKind::QuotaExceeded.into()))
+        .expect_err("refuse a full quota");
+
+    let staged = StagedOutput::new(&output).expect("stage");
+    fs::write(staged.path(), b"new").expect("write sibling");
+    staged.sync().expect("sync");
+    let error = staged
+        .commit_with(|_| Err(std::io::ErrorKind::StorageFull.into()))
+        .expect_err("refuse a late full disk");
+    assert_eq!(error.code(), Some("io.storage_full"));
     assert_eq!(fs::read(&output).expect("original"), b"old");
     assert_eq!(fs::read_dir(&root).expect("directory").count(), 1);
     fs::remove_dir_all(&root).expect("cleanup");

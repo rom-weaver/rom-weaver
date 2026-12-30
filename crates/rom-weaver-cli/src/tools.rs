@@ -718,6 +718,7 @@ impl CliApp {
                     created.push(destination.clone());
                 }
             }
+            replacements.iter().try_for_each(StagedOutput::sync)?;
             replacements.into_iter().try_for_each(StagedOutput::commit)
         })();
         if published.is_err() {
