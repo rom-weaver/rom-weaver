@@ -422,8 +422,8 @@ const scheduleOfflineWarmup = (options: ScheduleOfflineWarmupOptions = {}): (() 
     for (let i = activeBumps.length - 1; i >= 0; i -= 1) {
       const bumpTarget = activeBumps[i];
       if (identifyGroupIds && bumpTarget?.kind === "identify-groups") {
-        // Retire only completed/requested groups. A second ROM may have
-        // bumped a different group while this pump was still in flight.
+        // Retire only completed/requested groups. While this pump was in flight,
+        // a second ROM may have bumped a different group.
         const completedGroup = identifyGroupIds.find((id) => unit === `identify-group:${id}`);
         const groupIds = bumpTarget.groupIds.filter((id) =>
           completedGroup ? id !== completedGroup : !identifyGroupIds.includes(id),

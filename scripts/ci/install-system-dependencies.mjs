@@ -119,8 +119,7 @@ export function ubuntuSourceList(exists = existsSync) {
 export function installAptPackages(
   packages,
   run = execFileSync,
-  libclang = () => findLibclangDir(undefined, run),
-  sleep = sleepSync,
+  { libclang = () => findLibclangDir(undefined, run), sleep = sleepSync, exists = existsSync } = {},
 ) {
   const missing = [...new Set(packages)].filter(
     (name) => !dependencyAvailable(name, run, libclang),
@@ -131,7 +130,7 @@ export function installAptPackages(
   // See https://manpages.ubuntu.com/manpages/noble/man5/apt.conf.5.html for source selection.
   const sourceOptions = [
     "-o",
-    `Dir::Etc::sourcelist=${ubuntuSourceList()}`,
+    `Dir::Etc::sourcelist=${ubuntuSourceList(exists)}`,
     "-o",
     "Dir::Etc::sourceparts=-",
     "-o",
@@ -171,7 +170,7 @@ export function main(env = process.env, run = execFileSync, sleep = sleepSync) {
       run,
     ));
   try {
-    const installed = !installAptPackages(packages, run, discoverLibclang, sleep);
+    const installed = !installAptPackages(packages, run, { libclang: discoverLibclang, sleep });
     process.stdout.write(
       installed
         ? `system dependencies already available: ${packages.join(" ")}\n`

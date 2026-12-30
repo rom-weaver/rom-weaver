@@ -797,7 +797,7 @@ const createOfflineWarmup = ({
     const packs = [...group.packs].sort(
       (left, right) => Number(failedPackUrls.has(left.url)) - Number(failedPackUrls.has(right.url)),
     );
-    // Group installs MUST stay sequential so a low-priority warmup does not open one connection per pack.
+    // Group installs MUST stay sequential. That keeps a low-priority warmup from opening one connection per pack.
     for (const pack of packs) {
       if (!(await installGroupPack(install, pack))) return false;
       if (install.failedPacks >= MAX_GROUP_PACK_FAILURES) {

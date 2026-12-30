@@ -101,7 +101,7 @@ const fromCueAndBins = async ({ buildData, mode }) => ({
 });
 const fromZippedChd = async (disc) => ({ file: await toZip([await toChd(disc)]), binCount: 1 });
 
-// A PlayStation CHD on its own goes to the core as it is, so only Saturn bundles one.
+// A PlayStation CHD on its own goes to the core as it is. So only Saturn bundles one.
 const cases = [
   ["Sega Saturn", "a CHD", async () => ({ file: await toChd(saturn), binCount: 2 })],
   ["Sega Saturn", "a ZIP of its cue sheet and BINs", () => fromCueAndBins(saturn)],

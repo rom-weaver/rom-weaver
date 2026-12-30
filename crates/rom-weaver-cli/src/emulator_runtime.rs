@@ -138,15 +138,41 @@ fn invalid(message: impl Into<String>) -> RomWeaverError {
     RomWeaverError::Validation(message.into())
 }
 
+/// The newest glibc the Linux runtime may ask for. A test keeps it equal to the
+/// limit in `scripts/emulator-runtime/verify-dependencies.mjs`.
+const LINUX_RUNTIME_GLIBC: (u32, u32) = (2, 35);
+const LINUX_LOADER: &str = "/lib64/ld-linux-x86-64.so.2";
+const MAX_LIBC_BYTES: u64 = 64 * 1024 * 1024;
+
+/// The version from the banner that every glibc `libc.so.6` carries.
+fn glibc_version(libc: &[u8]) -> Option<(u32, u32)> {
+    const MARKER: &[u8] = b"release version ";
+    let start = libc.windows(MARKER.len()).position(|part| part == MARKER)? + MARKER.len();
+    let banner = libc[start..].get(..16).unwrap_or(&libc[start..]);
+    let mut numbers = banner
+        .split(|byte| !byte.is_ascii_digit())
+        .map(|digits| std::str::from_utf8(digits).ok()?.parse().ok());
+    Some((numbers.next()??, numbers.next()??))
+}
+
 /// The Linux runtime is a glibc program. A static musl CLI also runs on systems
-/// without glibc, where that runtime could not start.
-fn missing_glibc() -> bool {
-    cfg!(all(target_os = "linux", target_env = "musl"))
-        && !Path::new("/lib64/ld-linux-x86-64.so.2").exists()
+/// without glibc or with an older one, where that runtime could not start.
+/// A host whose glibc version cannot be read is accepted.
+fn unusable_glibc(loader: &Path, loader_required: bool) -> bool {
+    let Ok(loader) = loader.canonicalize() else {
+        return loader_required;
+    };
+    // glibc installs `libc.so.6` next to its loader.
+    read_bounded(&loader.with_file_name("libc.so.6"), MAX_LIBC_BYTES)
+        .ok()
+        .and_then(|libc| glibc_version(&libc))
+        .is_some_and(|version| version < LINUX_RUNTIME_GLIBC)
 }
 
 fn supported_host() -> Result<()> {
-    if PLATFORM == "unsupported" || missing_glibc() {
+    let glibc_unusable = cfg!(target_os = "linux")
+        && unusable_glibc(Path::new(LINUX_LOADER), cfg!(target_env = "musl"));
+    if PLATFORM == "unsupported" || glibc_unusable {
         return Err(invalid(
             "native ROM testing supports Linux x64/glibc, macOS x64/arm64, and Windows x64; use browser Test on this host",
         ));

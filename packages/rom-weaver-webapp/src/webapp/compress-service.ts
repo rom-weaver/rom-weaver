@@ -157,8 +157,8 @@ const validateLooseFiles = async (
   loadRuntime?: LoadCompressRuntime,
 ): Promise<ValidatedCompressInput> => {
   const first = files[0];
-  // An `.iso` is probed whatever its size: a trimmed GameCube/Wii image need not be sector aligned,
-  // and the probe is the only evidence that RVZ applies to it.
+  // An `.iso` is probed whatever its size. A trimmed GameCube/Wii image need not be sector aligned.
+  // The probe is the only evidence that RVZ applies to it.
   const probe =
     first && (/\.iso$/i.test(first.name) || (/\.bin$/i.test(first.name) && isLikelyDiscImageSize(first.size)))
       ? await probeLooseImage(first, loadRuntime)
@@ -180,7 +180,7 @@ const validateLooseFiles = async (
   };
 };
 
-/** The first reason a sheet and the files supplied with it do not form one complete disc group. */
+/** The first reason a sheet and its files do not form one complete disc group. */
 const findSheetProblem = (
   sheet: File,
   sheetLabel: string,

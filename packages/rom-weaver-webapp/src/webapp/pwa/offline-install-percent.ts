@@ -126,7 +126,7 @@ const createOfflineInstallProgressTracker = ({
     await loadStart();
     return withTail(sinceStart(state));
   };
-  /** Moves the start down to `state` when there is none yet or `state` is below it. */
+  /** Sets the start to `state` when there is none yet. Lowers it when `state` is below it. */
   const lowerStartTo = (state: InstallCounts) => {
     const isBelowStart = start && (state.cachedBytes < start.cachedBytes || state.cachedFiles < start.cachedFiles);
     if (start && !isBelowStart) return;

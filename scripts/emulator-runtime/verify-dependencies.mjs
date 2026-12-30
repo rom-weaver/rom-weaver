@@ -81,7 +81,7 @@ export const unexpectedDarwinDependencies = (dependencies) =>
       !dependency.startsWith("/usr/lib/") && !dependency.startsWith("/System/Library/Frameworks/"),
   );
 
-// The newest symbol versions the Linux runtime may ask for: Ubuntu 22.04 and
+// The newest symbol versions the Linux runtime may ask for. Ubuntu 22.04 and
 // Debian 12 both provide them. Building on a newer system raises what it asks for.
 const linuxNewestSymbols = { GLIBC: "2.35", GLIBCXX: "3.4.30", CXXABI: "1.3.13" };
 

@@ -1332,7 +1332,7 @@ function WebappRoot({
             routeVeil(null);
             return;
           }
-          // Saves & storage imports the backups once the rest of the drop is routed, so two dialogs never open
+          // Saves & storage imports the backups once the rest of the drop is routed. Two dialogs then never open
           // at once.
           const { backups, files } = splitSaveBackups(dropped);
           try {
@@ -1566,8 +1566,9 @@ function WebappRoot({
       <ResetButton onReset={actions.onReset} />
     </WorkflowPanelHead>
   );
-  const workflowPanel = (view: WebappView, form: React.ReactNode) =>
-    isViewMounted(view) ? (
+  const workflowPanel = (view: WebappView, form: React.ReactNode) => {
+    if (!isViewMounted(view)) return null;
+    return (
       /* A named section is already a region; it takes its name from the nav
          row that reaches it, since the sidebar is a nav rather than a tablist.
          A docs page takes it from its own heading. */
@@ -1600,7 +1601,8 @@ function WebappRoot({
           </HeroDetailsContext.Provider>
         </div>
       </section>
-    ) : null;
+    );
+  };
   const creatorEntry = resolveCreatorEntry(creatorMode, workflowEntry);
   const pageHasPendingChanges = hasPendingChanges(state);
   return (

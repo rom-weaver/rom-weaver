@@ -145,7 +145,7 @@ const deliverDrop = (appRootElement: HTMLElement, selection: ShellSelection) => 
 };
 
 const findConsumedPicks = (queue: ShellSelection[]) => {
-  // Only each input's latest pick is still on it; a reset input means React took that one.
+  // Only each input's latest pick is still on it. A reset input means React took that one.
   const lastPickByInput = new Map<EventTarget | null, ShellSelection>();
   for (const selection of queue) if (selection.kind === "pick") lastPickByInput.set(selection.target, selection);
   const consumedPicks = new Set<ShellSelection>();
