@@ -25,11 +25,17 @@ const useEmulatorGameUrl = ({
     revision: number;
     url: string;
   } | null>(null);
+  const isMountedPlayerCurrent =
+    gameUrlState?.blob === currentBlob &&
+    gameUrlState?.restarts === playerRestarts &&
+    gameUrlState?.revision === savePreviewRevision;
+  // A pack that is still read holds back a new player. A running one stays, so a failed read leaves it alone.
+  const awaitsPack = Boolean(pendingMsu1Files) && !isMountedPlayerCurrent;
   // Each mount gets its own object URL: EmulatorJS revokes the game URL it is
   // handed after reading it, so a URL stored on the entry would be dead by the
   // second play.
   useEffect(() => {
-    if (pendingMsu1Files || !currentBlob || typeof URL === "undefined" || typeof URL.createObjectURL !== "function") {
+    if (awaitsPack || !currentBlob || typeof URL === "undefined" || typeof URL.createObjectURL !== "function") {
       setGameUrlState(null);
       return undefined;
     }
@@ -53,16 +59,9 @@ const useEmulatorGameUrl = ({
       revokeEmulatorGameUrl(url);
       for (const source of Object.values(msu1Files ?? {})) revokeEmulatorGameUrl(source);
     };
-  }, [currentBlob, msu1Pack, pendingMsu1Files, playerRestarts, savePreviewRevision]);
-  const gameUrl =
-    !pendingMsu1Files &&
-    gameUrlState?.blob === currentBlob &&
-    gameUrlState.pack === msu1Pack &&
-    gameUrlState.restarts === playerRestarts &&
-    gameUrlState.revision === savePreviewRevision
-      ? gameUrlState.url
-      : null;
-  return { gameUrl, msu1Files: gameUrlState?.msu1Files, restartPlayer };
+  }, [awaitsPack, currentBlob, msu1Pack, playerRestarts, savePreviewRevision]);
+  const gameUrl = !awaitsPack && isMountedPlayerCurrent && gameUrlState?.pack === msu1Pack ? gameUrlState.url : null;
+  return { awaitsPack, gameUrl, msu1Files: gameUrlState?.msu1Files, restartPlayer };
 };
 
 export { useEmulatorGameUrl };

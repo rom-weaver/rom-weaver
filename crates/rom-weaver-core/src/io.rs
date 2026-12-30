@@ -131,6 +131,17 @@ pub fn native_file_identity_matches(_left: &Path, _right: &Path) -> bool {
     false
 }
 
+/// Creates `path` and any missing parents. On Unix, only their owner can open the new ones.
+pub fn create_private_dir_all(path: &Path) -> std::io::Result<()> {
+    let mut builder = std::fs::DirBuilder::new();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        builder.mode(0o700);
+    }
+    builder.recursive(true).create(path)
+}
+
 /// The checks of [`ensure_output_available`] without claiming the name, for a dry run
 /// that writes nothing.
 pub fn check_output_available(output_path: &Path, overwrite: bool) -> Result<()> {

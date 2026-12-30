@@ -892,7 +892,7 @@ const EmulatorTestView = ({
 
   const currentBlob = currentGame?.blob || null;
   const storageEnabled = settings.emulatorSaveStorageEnabled !== false;
-  const { gameUrl, msu1Files, restartPlayer } = useEmulatorGameUrl({
+  const { awaitsPack, gameUrl, msu1Files, restartPlayer } = useEmulatorGameUrl({
     currentBlob,
     msu1Pack,
     pendingMsu1Files,
@@ -1270,7 +1270,7 @@ const EmulatorTestView = ({
   // The stage stays while the player restarts or is stopped, so fullscreen does too.
   const showStage = hasStage(
     [currentGame, currentBlob, currentCore, currentIdentity],
-    [pendingMsu1Files, webglBlocked, fdsChecking, invalidFds],
+    [awaitsPack, webglBlocked, fdsChecking, invalidFds],
   );
   const canPlay = showStage && Boolean(gameUrl);
   const fullscreenDialogRef = useFullscreenDialog({ invalidFds, pseudoFullscreen, setPseudoFullscreen, showStage });

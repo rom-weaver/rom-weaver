@@ -4,8 +4,10 @@ import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   addEntry,
+  applyMsu1Pack,
   dismissClosedGameNotice,
   disposeEntry,
+  finishMsu1Pack,
   getClosedGameName,
   getEmulatorSessionState,
 } from "../../../src/public/react/emulator-session-store.ts";
@@ -192,6 +194,23 @@ describe("useApplyDownloadOrchestration hook", () => {
     expect(workflow.downloadOutput).not.toHaveBeenCalled();
     expect(getBlob).not.toHaveBeenCalled();
     expect(lifecycle.selectTestView).not.toHaveBeenCalled();
+  });
+
+  it("gives the game the weave's pack as Apply's, so Test does not read it again", async () => {
+    const { context, lifecycle, result: outputResult } = makeContext();
+    const msu1Files = [new File(["pack"], "game.msu")];
+    Object.assign(outputResult.output, { fileName: "patched.sfc", getBlob: async () => new Blob(["rom"]) });
+    Object.assign(lifecycle, {
+      playRequestRef: { current: { abandoned: false, keepDownload: false, msu1Files, onPlayed: vi.fn() } },
+    });
+    const { result } = renderHook(() => useApplyDownloadOrchestration(context), { wrapper });
+    await act(async () => result.current.runPrimaryAction());
+    const { id, pendingMsu1Files } = getEmulatorSessionState().entries[0];
+    expect(pendingMsu1Files).toBe(msu1Files);
+    finishMsu1Pack(id, msu1Files, { dispose: async () => undefined } as never);
+    applyMsu1Pack(id, msu1Files);
+
+    expect(getEmulatorSessionState().entries[0].pendingMsu1Files).toBeUndefined();
   });
 
   it("does not open the Emulator when the visitor leaves while the weave's output loads", async () => {

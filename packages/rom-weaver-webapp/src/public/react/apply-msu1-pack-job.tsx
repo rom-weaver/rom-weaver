@@ -3,7 +3,7 @@ import { type ChangeEvent, useEffect, useRef, useState } from "react";
 import { getErrorMessage } from "../../lib/errors.ts";
 import { removeKnownOutputExtension } from "../../lib/output/output-name-validation.ts";
 import { getPathBaseName } from "../../lib/path-utils.ts";
-import type { BrowserMsu1Plan } from "../../platform/browser/browser-msu1-api.ts";
+import type { BrowserMsu1Plan, OpenedMsu1Files } from "../../platform/browser/browser-msu1-api.ts";
 import { useKeptZip } from "../../webapp/use-kept-zip.ts";
 import { SecondaryOutputJob } from "./apply-output-fields.tsx";
 import { Notice } from "./components/ds/feedback.tsx";
@@ -34,35 +34,49 @@ type PlanState =
 export const getMsu1PackName = (outputFileName: string | null | undefined) =>
   removeKnownOutputExtension(removeKnownOutputExtension((outputFileName || "").trim()));
 
-/** Plans the picked pack again when its files or the ROM name change. A stale answer is dropped. */
+/** Extracts the picked pack once for each set of files, and releases it when the set goes. */
+const useOpenedPack = (files: File[]) => {
+  const [opening, setOpening] = useState<{ files: File[]; pack: Promise<OpenedMsu1Files> }>();
+  useEffect(() => {
+    if (!files.length) return undefined;
+    const abort = new AbortController();
+    const pack = import("../../platform/browser/browser-msu1-api.ts").then(({ openMsu1Files }) =>
+      openMsu1Files({ files, signal: abort.signal }),
+    );
+    setOpening({ files, pack });
+    return () => {
+      abort.abort();
+      // A failed read is reported by the plan that waits for it.
+      void pack.then((opened) => opened.dispose()).catch(() => undefined);
+    };
+  }, [files]);
+  return opening?.files === files ? opening.pack : undefined;
+};
+
 const useMsu1Plan = (files: File[], romName: string): PlanState => {
   const [state, setState] = useState<PlanState>({ status: "empty" });
+  const opening = useOpenedPack(files);
   useEffect(() => {
     if (!(files.length && romName)) {
       setState({ status: "empty" });
       return;
     }
     const abort = new AbortController();
-    let opened: BrowserMsu1Plan | undefined;
     setState({ status: "reading" });
+    if (!opening) return;
     void (async () => {
       try {
-        const { planBrowserMsu1Pack } = await import("../../platform/browser/browser-msu1-api.ts");
-        const result = await planBrowserMsu1Pack({ files, name: romName, signal: abort.signal });
-        if (abort.signal.aborted) await result.dispose();
-        else {
-          opened = result;
-          setState({ status: "ready", result });
-        }
+        const opened = await opening;
+        if (abort.signal.aborted) return;
+        const { planOpenedMsu1Pack } = await import("../../platform/browser/browser-msu1-api.ts");
+        const result = await planOpenedMsu1Pack(opened, { name: romName, signal: abort.signal });
+        if (!abort.signal.aborted) setState({ status: "ready", result });
       } catch (error) {
         if (!abort.signal.aborted) setState({ status: "failed", message: getErrorMessage(error) });
       }
     })();
-    return () => {
-      abort.abort();
-      void opened?.dispose().catch(() => undefined);
-    };
-  }, [files, romName]);
+    return () => abort.abort();
+  }, [files, opening, romName]);
   return state;
 };
 

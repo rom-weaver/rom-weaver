@@ -59,7 +59,7 @@ const withMountedFiles = async <Result>(
   }
 };
 
-/** Keep archive entries in OPFS until the last consumer finishes reading the pack. */
+/** Keep archive entries in the Origin Private File System (OPFS) until the last consumer finishes reading the pack. */
 const openMsu1Files = async ({ files, logLevel, signal }: Omit<BrowserMsu1PlanRequest, "name">) => {
   const sources: File[] = [];
   let scope: ReturnType<typeof createRomWeaverOutputScope> | undefined;
@@ -82,7 +82,6 @@ const openMsu1Files = async ({ files, logLevel, signal }: Omit<BrowserMsu1PlanRe
           inputPath,
           knownInputPaths: paths,
           interactiveSelectionEnabled: false,
-          noIgnore: true,
           noNestedExtract: true,
           logLevel,
           outDirPath,
@@ -105,23 +104,31 @@ const openMsu1Files = async ({ files, logLevel, signal }: Omit<BrowserMsu1PlanRe
   }
 };
 
+type OpenedMsu1Files = Awaited<ReturnType<typeof openMsu1Files>>;
+
+/** Plans the pack under `name`. The plan reads the files of `opened`, so dispose it only after the plan's last use. */
+const planOpenedMsu1Pack = (
+  opened: OpenedMsu1Files,
+  { name, logLevel, signal }: Omit<BrowserMsu1PlanRequest, "files">,
+): Promise<BrowserMsu1Plan> =>
+  withMountedFiles(opened.sources, logLevel, async ({ root, paths, fileByPath }) => {
+    const plan = await invokeRomWeaverMsu1Plan({ inputs: paths, logLevel, name, output: root, signal });
+    const sources = plan.files.map((file) => {
+      const source = fileByPath.get(file.source);
+      if (!source) throw new Error(`The MSU-1 pack plan named a file that was not picked: ${file.source}`);
+      return source;
+    });
+    return {
+      plan: { ...plan, files: plan.files.map((file, index) => ({ ...file, source: sources[index]?.name ?? "" })) },
+      sources,
+      dispose: opened.dispose,
+    };
+  });
+
 const planBrowserMsu1Pack = async (request: BrowserMsu1PlanRequest): Promise<BrowserMsu1Plan> => {
-  const { name, logLevel, signal } = request;
   const opened = await openMsu1Files(request);
   try {
-    return await withMountedFiles(opened.sources, logLevel, async ({ root, paths, fileByPath }) => {
-      const plan = await invokeRomWeaverMsu1Plan({ inputs: paths, logLevel, name, output: root, signal });
-      const sources = plan.files.map((file) => {
-        const source = fileByPath.get(file.source);
-        if (!source) throw new Error(`The MSU-1 pack plan named a file that was not picked: ${file.source}`);
-        return source;
-      });
-      return {
-        plan: { ...plan, files: plan.files.map((file, index) => ({ ...file, source: sources[index]?.name ?? "" })) },
-        sources,
-        dispose: opened.dispose,
-      };
-    });
+    return await planOpenedMsu1Pack(opened, request);
   } catch (error) {
     await opened.dispose().catch(() => undefined);
     throw error;
@@ -156,5 +163,5 @@ const writeBrowserMsu1PackZip = ({ plan, logLevel, signal }: BrowserMsu1ZipReque
     }
   });
 
-export { openMsu1Files, planBrowserMsu1Pack, writeBrowserMsu1PackZip };
-export type { BrowserMsu1Plan };
+export { openMsu1Files, planBrowserMsu1Pack, planOpenedMsu1Pack, writeBrowserMsu1PackZip };
+export type { BrowserMsu1Plan, OpenedMsu1Files };

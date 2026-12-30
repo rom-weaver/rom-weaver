@@ -6,6 +6,7 @@ import {
   disposeEntry,
   getEmulatorSessionState,
   releaseLargeEntries,
+  removeMsu1Pack,
   setMsu1Files,
   type EmulatorSessionEntry,
 } from "../../../src/public/react/emulator-session-store.ts";
@@ -51,6 +52,11 @@ const entry = (overrides: Partial<EmulatorSessionEntry> = {}): EmulatorSessionEn
   source: "local",
   ...overrides,
 });
+const msu1Pack = () => ({
+  dispose: async () => undefined,
+  plan: { bad_tracks: [], files: [], has_data_file: true, pack_name: "game" },
+  sources: [],
+});
 const openView = (saveStorage = true) =>
   render(
     <RomWeaverSettingsProvider settings={{ emulatorSaveStorageEnabled: saveStorage }}>
@@ -93,28 +99,56 @@ afterEach(() => {
 });
 
 describe("the in-game save of a player that is removed", () => {
-  it.each<{ leave: (view: ReturnType<typeof openView>) => void; name: string; sizeBytes?: number }>([
+  it.each<{
+    attached?: boolean;
+    leave: (view: ReturnType<typeof openView>) => unknown;
+    name: string;
+    pack?: boolean;
+    sizeBytes?: number;
+  }>([
     { leave: stop, name: "Stop" },
     {
       leave: () => act(() => addEntry(entry({ checksum: "b".repeat(40), fileName: "next.sfc", id: "next" }))),
       name: "another ROM",
     },
-    { leave: () => act(() => setMsu1Files("game", [new File(["pack"], "game.msu")])), name: "an MSU-1 pack" },
+    {
+      leave: () => act(async () => setMsu1Files("game", [new File(["pack"], "game.msu")])),
+      name: "an MSU-1 pack",
+      pack: true,
+    },
+    { leave: () => act(() => removeMsu1Pack("game")), name: "removing the MSU-1 pack", attached: true },
     { leave: () => act(() => releaseLargeEntries()), name: "a large run", sizeBytes: 200 * 1024 * 1024 },
     { leave: (view) => view.unmount(), name: "leaving the page" },
-  ])("is stored on $name, and the frame goes at once", async ({ leave, sizeBytes = 4 }) => {
-    planPack.mockReturnValue(new Promise(() => undefined));
+  ])("is stored on $name, and the frame goes at once", async ({ attached, leave, pack, sizeBytes = 4 }) => {
+    if (pack) planPack.mockResolvedValue(msu1Pack());
     await store([1, 1]);
-    addEntry(entry({ sizeBytes }));
+    addEntry(entry({ sizeBytes, ...(attached ? { msu1Pack: msu1Pack() } : {}) }));
     const view = openView();
     const { frame, player } = await play();
     expect(player.memory()).toEqual(new Uint8Array([1, 1]));
 
     player.saveInGame([2, 3]);
-    leave(view);
-    expect(frame.isConnected).toBe(false);
+    await leave(view);
+    await waitFor(() => expect(frame.isConnected).toBe(false));
     await settle();
     expect(await stored()).toEqual([2, 3]);
+  });
+
+  it("stays running while a pack is read, and after a pack that cannot be read", async () => {
+    let failRead: (reason: Error) => void = () => undefined;
+    planPack.mockReturnValue(new Promise((_, reject) => (failRead = reject)));
+    addEntry(entry());
+    openView();
+    const { frame } = await play();
+
+    act(() => setMsu1Files("game", [new File(["bad"], "game.zip")]));
+    await settle();
+    expect(frame.isConnected).toBe(true);
+    await act(async () => failRead(new Error("not a pack")));
+    await settle();
+
+    expect(await findFrame()).toBe(frame);
+    expect(screen.getByRole("alert").textContent).toContain("not a pack");
   });
 
   it("is stored for a game that had no save, and only once it has one", async () => {
