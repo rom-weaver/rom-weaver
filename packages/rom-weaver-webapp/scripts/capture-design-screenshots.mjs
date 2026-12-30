@@ -66,8 +66,8 @@ const assertNoDevBadge = async (page) => {
 
 // Practice files start checking after their cards render, so a quiet moment
 // before the checks begin is not a settled page; wait for the patch verdicts.
-// A passed patch check shows a "Ready to apply" check mark rather than a chip; patches without
-// checksums, such as the IPS practice files, title it "Ready to apply, not checked".
+// A passed patch check shows a "Ready to apply" check mark, not a chip. For patches without
+// checksums, such as the IPS practice files, its title is "Ready to apply, not checked".
 const waitForStableContent = (page, { practiceFiles = false } = {}) =>
   page.waitForFunction(
     (waitForPatchChecks) => {
@@ -149,6 +149,8 @@ const FORMAT_CASE_FILES = {
   ),
 };
 
+const COMPRESS_CASE_FORMATS = { "compress-chd": "chd", "compress-rvz": "rvz", "compress-z3ds": "z3ds" };
+
 const prepareFormatCase = async (page, { name, samples, target }) => {
   const files = FORMAT_CASE_FILES[name]().map(([fileName, buffer]) => ({
     buffer,
@@ -157,7 +159,7 @@ const prepareFormatCase = async (page, { name, samples, target }) => {
   }));
   const picker = samples === "patch" ? 'input[type="file"]' : `#${samples}-input-picker`;
   await page.locator(picker).first().setInputFiles(files);
-  // The tip prompt is not part of the workflow, and the masthead sits inside the crop's padding.
+  // The tip prompt is not part of the workflow. The masthead sits inside the crop's padding.
   await page.addStyleTag({ content: ".support-prompt-slot{display:none}.topbar{visibility:hidden}" });
   await page.locator(target).first().waitFor({ state: "visible" });
   if (samples === "patch") {
@@ -165,8 +167,13 @@ const prepareFormatCase = async (page, { name, samples, target }) => {
   } else if (samples === "extract") {
     await page.getByRole("button", { name: /^Download \d+ files?/ }).waitFor();
   } else {
+    // The button renders disabled, with no format, while the file is still staging.
+    await page.getByRole("button", { name: "Compress", disabled: false, exact: true }).waitFor();
     // The format picker selects the disc's own format once the file is read.
-    await page.getByRole("button", { name: "Compress", exact: true }).waitFor();
+    await page.waitForFunction(
+      (format) => [...document.querySelectorAll("#compress-container select")].some(({ value }) => value === format),
+      COMPRESS_CASE_FORMATS[name],
+    );
   }
 };
 
@@ -222,6 +229,9 @@ const CAPTURE_JOBS = DOCS_SCREENSHOT_VIEWPORTS.flatMap((viewport) =>
 const loadCaptureState = async (page, captureCase) => {
   await page.goto(pageUrl(captureCase.route), { waitUntil: "domcontentloaded" });
   await waitForDocsScreenshotReady(page, captureCase);
+  // The cheat database loads after the patch checks and its status line comes and goes. The settled
+  // page has none, so it is hidden: the crop MUST NOT depend on when the load ends.
+  await page.addStyleTag({ content: ".cheat-status{display:none}" });
   if (captureCase.dismissGuide) {
     const exitGuide = page.getByRole("button", { name: "Leave the guide", exact: true });
     await exitGuide.evaluate((button) => button.click());

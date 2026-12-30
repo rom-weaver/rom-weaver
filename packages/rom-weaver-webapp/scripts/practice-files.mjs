@@ -1,5 +1,5 @@
 /**
- * Synthetic files for the format guides and their screenshots: each is a valid header over a
+ * Synthetic files for the format guides and their screenshots. Each is a valid header over a
  * repeating byte pattern, not game data. `docs/samples/` holds the compressed counterparts.
  */
 
@@ -11,14 +11,16 @@ const patterned = (length, start) => {
   return bytes;
 };
 
-/** A GameCube disc header over patterned data. */
-export const createPracticeGamecubeIso = () => {
-  const iso = patterned(1024 * 1024, 0x440);
+/** A GameCube disc header with the given title over `length` bytes of patterned data. */
+export const createGamecubeIso = (length, title) => {
+  const iso = patterned(length, 0x440);
   iso.write("RWTEST", 0, "latin1");
   iso.writeUInt32BE(0xc2339f3d, 0x1c);
-  iso.write("rom-weaver practice disc", 0x20, "latin1");
+  iso.write(title, 0x20, "latin1");
   return iso;
 };
+
+export const createPracticeGamecubeIso = () => createGamecubeIso(1024 * 1024, "rom-weaver practice disc");
 
 /** A Nintendo 3DS cartridge (NCSD) header over patterned data. */
 export const createPracticeCci = () => {

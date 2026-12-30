@@ -8,7 +8,6 @@ import {
 } from "../../../../scripts/wasm/brotli-compress.mjs";
 import { mapConcurrently } from "../map-concurrently.mjs";
 import { rootDir } from "./paths.mjs";
-import { slashRedirectTargets } from "./root-static-assets.mjs";
 
 // Every webapp bundle carries quality-11 brotli sidecars for immutable assets
 // where q11 saves at least 2%, for Docker and self-hosters to serve as static
@@ -18,11 +17,6 @@ import { slashRedirectTargets } from "./root-static-assets.mjs";
 // skips mutable root files (such as index.html, the service worker, and changelog.json).
 const SIDECAR_MIN_SAVINGS = 0.02;
 const PAGES_ROUTES_MAX_INCLUDES = 100;
-
-const pageSlashRedirects = () =>
-  `\n# Trailing-slash duplicates of the published pages.\n${slashRedirectTargets()
-    .map((route) => `${route}/ ${route} 301\n`)
-    .join("")}`;
 
 export const writeBrotliSidecars = () => {
   let outDir = "dist";
@@ -88,7 +82,7 @@ export const writeBrotliSidecars = () => {
       }
       // A listed route invokes a Pages Function per request, so the wasm MUST stay the only
       // asset here: Cloudflare's own compression costs it about 1 MB more per cold load.
-      // Pages stay out so that page views never use the metered Function allowance: `_redirects`
+      // Pages stay out so that page views never use the metered Function allowance. `_redirects`
       // handles their trailing slashes, and a zone rule serves their Markdown (docs/development/ci.md).
       const include = [
         `/assets/${wasmNames[0]}`,
@@ -108,7 +102,6 @@ export const writeBrotliSidecars = () => {
         path.join(distDir, "_routes.json"),
         `${JSON.stringify({ version: 1, include, exclude }, null, 2)}\n`,
       );
-      fs.appendFileSync(path.join(distDir, "_redirects"), pageSlashRedirects());
     },
     configResolved(config) {
       outDir = config.build.outDir;
