@@ -1012,8 +1012,8 @@ struct RunPatchApplyLoopInputs<'a> {
 
 #[cfg(not(target_arch = "wasm32"))]
 impl CliApp {
-    /// Runs `patch apply` on plain files as a step of another command: no
-    /// weave lookup, no sidecars, and no terminal report.
+    /// Runs `patch apply` on plain files: no weave lookup, no sidecars, and
+    /// no terminal report.
     pub(super) fn run_plain_patch_apply(
         &self,
         args: PatchApplyCommand,

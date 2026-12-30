@@ -1193,9 +1193,9 @@ pub(super) fn patch_source_conflict(args: &PatchCreateCommand) -> Option<&'stati
 
 #[cfg(not(target_arch = "wasm32"))]
 impl CliApp {
-    /// Applies the `--patch` files to a temporary copy of the original, which
-    /// the create step then diffs. The copy keeps the original's header and N64
-    /// byte order, so the new patch fits the file the user supplied.
+    /// Applies the `--patch` files to a temporary copy of the original, for the
+    /// create step to diff. The copy keeps the original's header and N64 byte
+    /// order. The new patch then fits the file the user supplied.
     fn apply_patch_create_patches(
         &self,
         args: &PatchCreateCommand,

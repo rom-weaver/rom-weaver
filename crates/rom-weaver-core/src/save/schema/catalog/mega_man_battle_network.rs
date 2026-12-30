@@ -1,8 +1,8 @@
 //! Mega Man Battle Network, Battle Network 2, and Battle Network 3.
 //! Battle Network 4, 5, and 6 are in the `masked` module.
 //!
-//! Each game keeps one save. Its checksum is the byte sum of the save area without the checksum,
-//! plus a number that depends on the game version.
+//! Each game keeps one save. Its checksum is the byte sum of the save area without the checksum.
+//! A number that depends on the game version is added.
 //!
 //! Layout and rules, facts only:
 //! <https://github.com/vgperson/MMBNSaveEditor/tree/3611239b68a4d9bf7f34ec10655df981bb7ab299>

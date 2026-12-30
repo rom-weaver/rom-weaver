@@ -7,7 +7,7 @@ type ConvertPatchNoticeProps = {
   onUseFilesInCreate?: (files: File[]) => void;
 };
 
-/** Convert can only pack a patch into an archive; Create changes its format, with the original ROM. */
+/** Convert only packs a patch into an archive. Create changes its format with the original ROM. */
 const ConvertPatchNotice = ({ files, onUseFilesInCreate }: ConvertPatchNoticeProps) => {
   const localizer = useUiLocalizer();
   if (!(onUseFilesInCreate && files.some((file) => isPatchFileName(file.name)))) return null;
