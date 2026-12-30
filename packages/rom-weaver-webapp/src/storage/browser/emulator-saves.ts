@@ -577,15 +577,14 @@ const storeConflict = (
   storeAt(0);
 };
 
+const conflictingCopyNames = (gameId: string, label: string) => ({
+  gameName: `${gameId}-conflict`,
+  label: `${label} (conflicting copy)`,
+});
+
 /** Keeps an in-game save that MUST NOT replace the stored one as a conflicting copy, and returns the copy's ID. */
 const storeEmulatorSaveCopy = async ({ data, gameId, label }: EmulatorSaveUpdate): Promise<string> => {
-  const copy = {
-    gameId,
-    gameName: `${gameId}-conflict`,
-    label: `${label} (conflicting copy)`,
-    sram: data,
-    updatedAt: Date.now(),
-  };
+  const copy = { gameId, ...conflictingCopyNames(gameId, label), sram: data, updatedAt: Date.now() };
   let copyId = "";
   await runTransaction("readwrite", (store) => {
     const onStored = (storedId: string) => {
@@ -2459,7 +2458,7 @@ const storePlayerSram = async (message: EmulatorSaveMessage, data: Uint8Array, s
     ...gameKeyField(gameId),
     updatedAt: Date.now(),
   };
-  const copy = { ...own, gameName: `${gameId}-conflict`, label: `${update.label} (conflicting copy)` };
+  const copy = { ...own, ...conflictingCopyNames(gameId, update.label) };
   const saveId = conflictId ?? gameId;
   // A player that still holds an undone copy MUST NOT bring it back.
   const isUndone = !conflictId && undoneCopies.has(gameId);

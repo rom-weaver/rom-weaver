@@ -1379,6 +1379,15 @@ const WII_PLAYER = createNamedPlayer(
           16: "TILT RIGHT", 17: "TILT LEFT", 18: "TILT DOWN", 19: "TILT UP",`,
 );
 
+/** Player script source that creates a folder and its parents. */
+const MAKE_DIR_SOURCE = `const makeDir = (FS, path) => {
+          let current = '';
+          for (const part of path.split('/').filter(Boolean)) {
+            current += '/' + part;
+            if (!FS.analyzePath(current).exists) FS.mkdir(current);
+          }
+        };`;
+
 /**
  * Dolphin keeps its card as one `.gci` file per save, and reads them only as the core starts. RetroArch gives each
  * core its own folder under EmulatorJS's save folder (`sort_savefiles_enable`), named after the core's library.
@@ -1397,18 +1406,12 @@ const createGameCubeCardScript = (saveId: string) => `
         const card = host ? host.get(gameId) : null;
         if (!card) return;
         const saveDir = '/data/saves';
+        ${MAKE_DIR_SOURCE}
         const report = (kind, preview) =>
           window.parent.postMessage({ source: 'rom-weaver-emulator', kind, gameId, preview }, '*');
         // The game code, the maker code, and the file name together name a save on a card.
         const identity = (bytes) => [...bytes.subarray(0, 6), ...bytes.subarray(8, 40)].join();
         const placeSaves = (FS) => {
-          const makeDir = (path) => {
-            let current = '';
-            for (const part of path.split('/').filter(Boolean)) {
-              current += '/' + part;
-              if (!FS.analyzePath(current).exists) FS.mkdir(current);
-            }
-          };
           const placed = card.files.map(({ bytes, path }) => ({ bytes, path: ${toScriptString(DOLPHIN_CARD_DIR)} + path }));
           const folderOf = (path) => path.slice(0, path.lastIndexOf('/'));
           const stored = new Set();
@@ -1429,7 +1432,7 @@ const createGameCubeCardScript = (saveId: string) => `
             FS.mount(FS.filesystems.MEMFS, {}, saveDir);
           }
           for (const { bytes, path } of placed) {
-            makeDir(folderOf(path));
+            makeDir(FS, folderOf(path));
             // Another save can have the same file name, which leaves out characters that a card allows.
             let freePath = path;
             for (let copy = 2; FS.analyzePath(freePath).exists; copy += 1)
@@ -1458,9 +1461,10 @@ const createGameCubeCardScript = (saveId: string) => `
  */
 const createPspMemoryStickScript = () => `
       (() => {
-        const host = window.parent !== window ? window.parent.__romWeaverPspMemoryStick : null;
+        const host = window.parent !== window ? window.parent.__romWeaverPspMemoryStick?.open() : null;
         if (!host) return;
         const root = ${toScriptString(PSP_SAVEDATA_DIR)};
+        ${MAKE_DIR_SOURCE}
         const readFiles = (FS) => {
           const files = [];
           const walk = (folder) => {
@@ -1485,12 +1489,7 @@ const createPspMemoryStickScript = () => `
             }
           }
           for (const { path, bytes } of write) {
-            let folder = '';
-            for (const part of (root + path).split('/').slice(0, -1)) {
-              if (!part) continue;
-              folder += '/' + part;
-              if (!FS.analyzePath(folder).exists) FS.mkdir(folder);
-            }
+            makeDir(FS, (root + path).slice(0, (root + path).lastIndexOf('/')));
             FS.writeFile(root + path, bytes);
           }
           // A player closed before this write would leave the old files to pass as a change of the player's.

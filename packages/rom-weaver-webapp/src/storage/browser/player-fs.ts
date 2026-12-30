@@ -5,6 +5,7 @@
 import { createLogger } from "../../lib/logging.ts";
 import {
   isEmptySram,
+  isEmulatorSaveInPlayer,
   isEmulatorSaveStorageEnabled,
   isGameCubeCard,
   readEmulatorSave,
@@ -70,7 +71,8 @@ const captureGameCubeCards = async (): Promise<void> => {
     for (const { bytes, path } of await readPlayerFiles(GAMECUBE_CARD_DIR, (name) => GAMECUBE_CARD_PATH.test(name))) {
       const saveId = GAMECUBE_CARD_PATH.exec(path)?.[1];
       const hasSaves = isGameCubeCard(bytes) && !isEmptySram(bytes);
-      if (!(saveId && hasSaves)) continue;
+      // A mounted player stores its own card. A record it has not read would turn its next save into a conflict.
+      if (!(saveId && hasSaves) || isEmulatorSaveInPlayer(saveId)) continue;
       const record = await readEmulatorSave(saveId);
       if (record?.sram) continue;
       const name = record?.label ?? saveId;

@@ -416,6 +416,21 @@ describe("GameCube and PSP saves", () => {
     expect((await readEmulatorSave(saveId))?.sram).toEqual(card);
   });
 
+  it("leaves the card of a mounted game to its player with Sync now", async () => {
+    vi.stubGlobal("IDBKeyRange", { bound: () => undefined });
+    const saveId = newSaveId();
+    const playerFs = createFakeIndexedDb();
+    playerFs.seed("/data/saves", "FILE_DATA", {
+      key: `/data/saves/dolphin-emu/${saveId}.srm`,
+      value: { contents: gameCubeCard({ save: "RWSE00", writes: 1 }) },
+    });
+    vi.stubGlobal("indexedDB", playerFs.factory);
+    inPlayer.add(saveId);
+    await syncAllRemoteSaves();
+    inPlayer.delete(saveId);
+    expect(await readEmulatorSave(saveId)).toBeUndefined();
+  });
+
   it("sends a card that only the player's storage has with Sync now", async () => {
     vi.stubGlobal("IDBKeyRange", { bound: () => undefined });
     const saveId = newSaveId();
@@ -449,13 +464,17 @@ describe("GameCube and PSP saves", () => {
     expect(files.get(STICK_PATH)).toEqual(stick("one"));
   });
 
-  it("does not replace the memory stick under a running PSP game", async () => {
+  it("replaces the memory stick under a running PSP game only for the launch that replaces that game", async () => {
+    await storeStick("one");
+    await syncAllRemoteSaves();
     files.set(STICK_PATH, stick("server"));
     const held = { query: async () => ({ held: [{ name: "rom-weaver-psp-player" }] }) };
     // Web Locks takes the options before the action.
     const request = async (...[, second, third]: unknown[]) => ((third ?? second) as () => unknown)();
     vi.stubGlobal("navigator", { locks: { ...held, request } });
+    await syncAllRemoteSaves();
+    expect((await readEmulatorSave(STICK))?.sram).toEqual(stick("one"));
     await launchCore("psp", newSaveId());
-    expect(await readEmulatorSave(STICK)).toBeUndefined();
+    expect((await readEmulatorSave(STICK))?.sram).toEqual(stick("server"));
   });
 });

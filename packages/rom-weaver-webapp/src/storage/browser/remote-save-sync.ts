@@ -83,6 +83,8 @@ type SyncItem = {
   slot?: number;
   saveId?: string;
   name?: string;
+  /** Set for a launch, where the player that runs now is about to go. */
+  replacesPlayer?: boolean;
   conflictFileName: (stamp: string) => string;
   /** This device's copy, or undefined when it holds nothing worth sending. */
   readLocal: (cursor: SyncCursor | undefined) => Promise<Uint8Array | undefined>;
@@ -407,8 +409,8 @@ const endsRun = (error: unknown, { listed, expired }: { listed: boolean; expired
   return refused || expired || unreachable;
 };
 
-const isInPlayer = async ({ saveId }: SyncItem): Promise<boolean> => {
-  if (saveId === PSP_MEMORY_STICK_ID) return isPspStickInPlayer();
+const isInPlayer = async ({ replacesPlayer, saveId }: SyncItem): Promise<boolean> => {
+  if (saveId === PSP_MEMORY_STICK_ID) return !replacesPlayer && isPspStickInPlayer();
   return saveId !== undefined && isEmulatorSaveInPlayer(saveId);
 };
 
@@ -602,7 +604,9 @@ const syncRemoteSavesOnLaunch = async ({
     if (core === "dolphin") await captureGameCubeCards();
     const saves = isEmulatorSaveStorageEnabled() ? gameItems(saveId, { name, sram: coreSyncsSram(core) }) : [];
     if (core === "psp" && isEmulatorSaveStorageEnabled()) {
-      saves.unshift(sramItem(PSP_MEMORY_STICK_ID, PSP_MEMORY_STICK_LABEL));
+      // The launched game replaces the one that runs here, so that one MUST NOT hold back the pull. A player elsewhere
+      // keeps its later saves as a conflicting copy.
+      saves.unshift({ ...sramItem(PSP_MEMORY_STICK_ID, PSP_MEMORY_STICK_LABEL), replacesPlayer: true });
     }
     // Settings and the in-game save go first. A slow server then runs out of time on save states, not them.
     const summary = await syncAndAsk([settingsItem(), ...saves], { launch: true });

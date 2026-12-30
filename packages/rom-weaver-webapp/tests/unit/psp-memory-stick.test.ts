@@ -11,8 +11,8 @@ import {
 import {
   capturePspMemoryStick,
   installPspMemoryStickHost,
-  loadPspMemoryStick,
   type PspSaveFile,
+  type PspStickPlayer,
 } from "../../src/storage/browser/psp-memory-stick.ts";
 import { captureGameCubeCards } from "../../src/storage/browser/player-fs.ts";
 import { createStoredZip, readStoredZip } from "../../src/storage/shared/stored-zip.ts";
@@ -34,14 +34,14 @@ const storeStick = (files: PspSaveFile[]) =>
     gameName: PSP_MEMORY_STICK_ID,
     label: "Stick",
   });
-const host = () => {
+/** What one mounted player gets from the page. */
+const openPlayer = () => {
   installPspMemoryStickHost();
   return (
-    globalThis as unknown as {
-      __romWeaverPspMemoryStick: { changed: (files: PspSaveFile[]) => Promise<void> };
-    }
-  ).__romWeaverPspMemoryStick;
+    globalThis as unknown as { __romWeaverPspMemoryStick: { open: () => PspStickPlayer } }
+  ).__romWeaverPspMemoryStick.open();
 };
+const loadPspMemoryStick = (files: PspSaveFile[]) => openPlayer().load(files);
 
 let playerFs: ReturnType<typeof createFakeIndexedDb>;
 const seedPlayerFile = (path: string, value?: string) =>
@@ -73,23 +73,44 @@ describe("PSP memory stick", () => {
 
   it("keeps the player's files as one conflicting copy when the stored stick is from elsewhere", async () => {
     await storeStick([file("OTHER/DATA.BIN", "theirs")]);
-    const plan = await loadPspMemoryStick([file("GAME/DATA.BIN", "mine")]);
+    const player = openPlayer();
+    const plan = await player.load([file("GAME/DATA.BIN", "mine")]);
     expect(contents(plan?.write)).toEqual(["OTHER/DATA.BIN=theirs"]);
     expect(plan?.remove).toEqual(["GAME/DATA.BIN"]);
     expect(await storedFiles()).toEqual(["OTHER/DATA.BIN=theirs"]);
     expect(await storedFiles(COPY_ID)).toEqual(["GAME/DATA.BIN=mine"]);
 
-    await host().changed([file("GAME/DATA.BIN", "mine again")]);
+    await player.changed([file("GAME/DATA.BIN", "mine again")]);
     expect(await storedFiles()).toEqual(["OTHER/DATA.BIN=theirs"]);
     expect(await storedFiles(COPY_ID)).toEqual(["GAME/DATA.BIN=mine again"]);
     expect(await readEmulatorSave(`${COPY_ID}-1`)).toBeUndefined();
   });
 
   it("replaces the stored stick when only the player's files changed", async () => {
-    await loadPspMemoryStick([file("GAME/DATA.BIN", "one")]);
-    await host().changed([file("GAME/DATA.BIN", "two")]);
+    const player = openPlayer();
+    await player.load([file("GAME/DATA.BIN", "one")]);
+    await player.changed([file("GAME/DATA.BIN", "two")]);
     expect(await storedFiles()).toEqual(["GAME/DATA.BIN=two"]);
     expect(await readEmulatorSave(COPY_ID)).toBeUndefined();
+  });
+
+  it("keeps the second of two players' saves as a conflicting copy, and ignores its old files", async () => {
+    await storeStick([file("GAME/DATA.BIN", "start")]);
+    const [first, second] = [openPlayer(), openPlayer()];
+    for (const player of [first, second]) {
+      const plan = await player.load([]);
+      player.applied(plan?.hash ?? "");
+    }
+    await first.changed([file("GAME/DATA.BIN", "first")]);
+    await second.changed([file("GAME/DATA.BIN", "second")]);
+
+    expect(await storedFiles()).toEqual(["GAME/DATA.BIN=first"]);
+    expect(await storedFiles(COPY_ID)).toEqual(["GAME/DATA.BIN=second"]);
+
+    // The second tab writes what it started with back to the storage that both share.
+    seedPlayerFile(`${PSP_SAVEDATA_DIR}GAME/DATA.BIN`, "start");
+    await capturePspMemoryStick();
+    expect(await storedFiles()).toEqual(["GAME/DATA.BIN=first"]);
   });
 
   it("never replaces a stored stick with no files", async () => {

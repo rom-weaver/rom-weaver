@@ -20,6 +20,7 @@ import {
   stageEmulatorCardFiles,
   stagePendingTestSave,
   type PendingTestSave,
+  PSP_MEMORY_STICK_ID,
 } from "../../storage/browser/emulator-saves.ts";
 import { bumpOfflineWarmupPriority } from "../../webapp/pwa/offline-warmup-client.ts";
 import { resolveAssetUrl } from "./asset-url.ts";
@@ -109,7 +110,6 @@ import { readSaveSyncNotice, subscribeSaveSyncNotice } from "../../lib/remote/sa
 import { keepTestRom } from "../../storage/browser/kept-roms.ts";
 import type { LocalFolderRomEntry } from "../../storage/browser/local-folder-index.ts";
 import { reconcileLocalFolderSavesOnLaunch } from "../../storage/browser/local-folder-save-sync.ts";
-import { installPspMemoryStickHost } from "../../storage/browser/psp-memory-stick.ts";
 import { KeptRomsPanel } from "./kept-roms-panel.tsx";
 import { LocalFolderPanel, type LocalFolderPlaySource, localFolderReadError } from "./local-folder-panel.tsx";
 import type { RemotePlayed } from "./remote-download.tsx";
@@ -728,16 +728,18 @@ const EmulatorTestView = ({
   // A ref, because a language change MUST NOT register the running player again.
   const localizerRef = useLatestRef(localizer);
   const { showToast } = playerToast;
+  const hasMemoryStick = coreOfGame(currentGame) === "psp";
   // A save that did not sync, whether while playing or just before this player mounted.
   useEffect(() => {
     const show = () => {
       const notice = readSaveSyncNotice();
-      if (!(notice && saveId) || notice.saveId !== saveId || Date.now() - notice.at > SYNC_NOTICE_FRESH_MS) return;
+      const isThisGame = notice?.saveId === saveId || (hasMemoryStick && notice?.saveId === PSP_MEMORY_STICK_ID);
+      if (!(notice && saveId && isThisGame) || Date.now() - notice.at > SYNC_NOTICE_FRESH_MS) return;
       showToast(localizerRef.current.message(notice.messageId, notice.values));
     };
     show();
     return subscribeSaveSyncNotice(show);
-  }, [localizerRef, saveId, showToast]);
+  }, [hasMemoryStick, localizerRef, saveId, showToast]);
   const romSha1 = currentIdentity?.checksum;
   const currentGameName = currentIdentity?.gameName;
   const pendingMsu1Files = currentGame?.pendingMsu1Files;
@@ -1137,7 +1139,6 @@ const EmulatorTestView = ({
         );
         stopIfCancelled();
         heldCardSaveRef.current = cardSave;
-        if (core === "psp") installPspMemoryStickHost();
         if (prepareAudio) prepareEmulatorAudioContext(gameName);
         // Set only for a load that opens a player, which reads it for its startup log.
         (window as Window & { __romWeaverStartupT0?: number }).__romWeaverStartupT0 = startupT0;

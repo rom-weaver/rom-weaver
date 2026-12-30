@@ -1216,11 +1216,26 @@ describe("GameCube and PSP saves", () => {
     expect((await readEmulatorSave(PSP_MEMORY_STICK_ID))?.sram).toEqual(pspStick("theirs"));
   });
 
-  it("does not replace the memory stick under a running PSP game", async () => {
+  it("replaces the memory stick under a running PSP game only for the launch that replaces that game", async () => {
+    await saveSram(PSP_MEMORY_STICK_ID, pspStick("one"));
+    await syncAllMappedLocalFolderSaves();
     await writeDisk("psp-memory-stick.zip", pspStick("theirs"));
     vi.spyOn(navigator.locks, "query").mockResolvedValue({ held: [{ name: "rom-weaver-psp-player" }] });
+    await syncAllMappedLocalFolderSaves();
+    expect((await readEmulatorSave(PSP_MEMORY_STICK_ID))?.sram).toEqual(pspStick("one"));
     await launchPsp(newSaveId());
-    expect(await readEmulatorSave(PSP_MEMORY_STICK_ID)).toBeUndefined();
+    expect((await readEmulatorSave(PSP_MEMORY_STICK_ID))?.sram).toEqual(pspStick("theirs"));
+  });
+
+  it("keeps the memory stick's label when Sync now pulls it", async () => {
+    await saveSram(PSP_MEMORY_STICK_ID, pspStick("one"));
+    await syncAllMappedLocalFolderSaves();
+    await writeDisk("psp-memory-stick.zip", pspStick("theirs"));
+    await syncAllMappedLocalFolderSaves();
+    expect(await readEmulatorSave(PSP_MEMORY_STICK_ID)).toMatchObject({
+      label: "PlayStation Portable memory stick",
+      sram: pspStick("theirs"),
+    });
   });
 
   it("sends a memory stick with Sync now before any PSP game has launched", async () => {

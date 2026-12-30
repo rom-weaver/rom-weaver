@@ -987,6 +987,7 @@ const runReconcileMetaWithDisk = async (
   initialMeta: LocalFolderSyncMeta,
   savesHandle: FileSystemDirectoryHandle,
   label: string,
+  replacesPlayer: boolean,
 ): Promise<{ conflictFiles: string[]; pulledSlots: number[]; pulledSram: boolean }> => {
   const baseMeta =
     (await updateLocalFolderSyncMeta(initialMeta.saveId, (latest) => ({
@@ -1000,7 +1001,7 @@ const runReconcileMetaWithDisk = async (
   let pulledSram = false;
   const conflictFiles: string[] = [];
 
-  const isHeld = meta.saveId === PSP_MEMORY_STICK_ID && (await isPspStickInPlayer());
+  const isHeld = meta.saveId === PSP_MEMORY_STICK_ID && !replacesPlayer && (await isPspStickInPlayer());
   if (meta.syncSram && !isHeld) {
     const sramOutcome = await reconcileOnePart({
       label,
@@ -1026,14 +1027,20 @@ const reconcileMetaWithDisk = async (
   initialMeta: LocalFolderSyncMeta,
   savesHandle: FileSystemDirectoryHandle,
   label: string,
+  { replacesPlayer = false } = {},
 ): Promise<{ conflictFiles: string[]; pulledSlots: number[]; pulledSram: boolean }> =>
-  enqueueReturnForSaveId(initialMeta.saveId, () => runReconcileMetaWithDisk(initialMeta, savesHandle, label));
+  enqueueReturnForSaveId(initialMeta.saveId, () =>
+    runReconcileMetaWithDisk(initialMeta, savesHandle, label, replacesPlayer),
+  );
 
 /**
  * Reconciles IndexedDB and disk saves before mounting the emulator iframe for a local-folder ROM, never prompting for
  * permission or overwriting an untracked or diverged disk file that holds save data.
  */
-const reconcileLaunchedGame = async (input: LocalFolderLaunchSyncInput): Promise<LocalFolderLaunchSyncResult> => {
+const reconcileLaunchedGame = async (
+  input: LocalFolderLaunchSyncInput,
+  options?: { replacesPlayer: boolean },
+): Promise<LocalFolderLaunchSyncResult> => {
   launchedGames.set(input.saveId, input);
   await waitForPendingEmulatorSave();
   await flushLocalFolderSyncQueue(input.saveId);
@@ -1050,7 +1057,12 @@ const reconcileLaunchedGame = async (input: LocalFolderLaunchSyncInput): Promise
   }
   try {
     const meta = buildSyncMeta(input, await listLocalFolderSyncMeta());
-    const { conflictFiles, pulledSlots, pulledSram } = await reconcileMetaWithDisk(meta, saves.handle, input.fileName);
+    const { conflictFiles, pulledSlots, pulledSram } = await reconcileMetaWithDisk(
+      meta,
+      saves.handle,
+      input.fileName,
+      options,
+    );
     if (conflictFiles.length) {
       publishNotice({
         at: Date.now(),
@@ -1100,7 +1112,8 @@ const reconcileLocalFolderSavesOnLaunch = async (
   if (input.core === "dolphin") await captureGameCubeCards();
   if (input.core !== "psp") return reconcileLaunchedGame(input);
   await capturePspMemoryStick();
-  const stick = await reconcileLaunchedGame(PSP_STICK_SYNC_INPUT);
+  // The launched game replaces the one that runs here, so that one MUST NOT hold back the pull.
+  const stick = await reconcileLaunchedGame(PSP_STICK_SYNC_INPUT, { replacesPlayer: true });
   const game = await reconcileLaunchedGame(input);
   // The game's clean result MUST NOT hide what went wrong with the stick.
   return stick.status === "synced" ? game : stick;
@@ -1134,7 +1147,8 @@ const syncAllMappedLocalFolderSaves = async (): Promise<{
     for (const saveId of launchedGames.keys()) await ensureSyncMeta(saveId);
     const metas = await listLocalFolderSyncMeta();
     for (const meta of metas) {
-      const label = meta.romRelativePath.split("/").pop() || meta.saveBasePath;
+      const fileLabel = meta.romRelativePath.split("/").pop() || meta.saveBasePath;
+      const label = meta.saveId === PSP_MEMORY_STICK_ID ? PSP_MEMORY_STICK_LABEL : fileLabel;
       const result = await reconcileMetaWithDisk(await includeGameCubeCard(meta), saves.handle, label);
       conflictFiles.push(...result.conflictFiles);
       syncedCount += 1;

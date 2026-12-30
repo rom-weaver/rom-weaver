@@ -393,12 +393,12 @@ To play from a different folder, select **Change folder**. **Forget folder** rem
 
 To also sync saves, select **Choose saves folder** and pick a subfolder or another folder. Do not pick the ROMs folder itself or a folder above it. Then:
 
-- Keep **Sync saves with this folder** checked to sync saves to that folder. For most games, it writes in-game saves as `<game>.srm` and save-state slots 1–9 as `<game>.slot<N>.state`. They go in the same subfolders as the ROM. If another ROM already synced under `<game>`, the new one uses a longer name, so it does not overwrite those saves. PlayStation 2 games sync only their shared `ps2-memory-card.ps2` at the saves folder's root.
+- Keep **Sync saves with this folder** checked to sync saves to that folder. For most games, it writes in-game saves as `<game>.srm` and save-state slots 1–9 as `<game>.slot<N>.state`. They go in the same subfolders as the ROM. If another ROM already synced under `<game>`, the new one uses a longer name, so it does not overwrite those saves. PlayStation 2 games sync only their shared `ps2-memory-card.ps2` at the saves folder's root. A GameCube game syncs its whole memory card as `<game>.srm`. All PSP games share one memory stick, which syncs as `psp-memory-stick.zip` at the saves folder's root.
 - Select **Sync now** to reconcile the saves folder with browser saves. Use it after reconnecting or changing saves outside rom-weaver.
 - Select **Reconnect saves folder** if the browser asks for access again.
 - **Disconnect saves folder** stops syncing and removes stored access and sync metadata for that folder. It leaves the files on disk.
 
-If a save changed on disk and in the browser, rom-weaver keeps your browser save. It leaves the disk file alone. A browser save then writes `<game>.conflict-YYYYMMDD-HHmmss.srm` instead of overwriting the disk file. A save state uses `<game>.slot<N>.conflict-YYYYMMDD-HHmmss.state`, and PlayStation 2 uses `ps2-memory-card.conflict-YYYYMMDD-HHmmss.ps2`.
+If a save changed on disk and in the browser, rom-weaver keeps your browser save. It leaves the disk file alone. A browser save then writes `<game>.conflict-YYYYMMDD-HHmmss.srm` instead of overwriting the disk file. A save state uses `<game>.slot<N>.conflict-YYYYMMDD-HHmmss.state`, PlayStation 2 uses `ps2-memory-card.conflict-YYYYMMDD-HHmmss.ps2`, and PSP uses `psp-memory-stick.conflict-YYYYMMDD-HHmmss.zip`.
 
 Deleting a game's save in **Saves & storage** leaves its disk files untouched. Deleting a save-state slot deletes its disk file only when it matches the last sync.
 
@@ -482,12 +482,12 @@ Sync is part of the same alpha feature. It needs a WebDAV server and starts off.
 1. Open **Settings** and find **Your server**.
 2. Select **Sync saves and emulator settings**.
 
-Sync copies in-game saves, save states, and emulator settings to `rom-weaver-sync` on the server. Each game has its own folder there, named with the SHA-1 of the ROM. PlayStation 2 games share one folder, `ps2-memory-card`. On a preset server with a save folder, `rom-weaver-sync` is inside that folder.
+Sync copies in-game saves, save states, and emulator settings to `rom-weaver-sync` on the server. Each game has its own folder there, named with the SHA-1 of the ROM. PlayStation 2 games share one folder, `ps2-memory-card`. A GameCube game's folder holds its whole memory card as `save.srm`. PSP games share `psp-memory-stick/psp-memory-stick.zip`, which holds their save folders. On a preset server with a save folder, `rom-weaver-sync` is inside that folder.
 
 - Starting a game first brings its saves and your settings up to date. If the server does not answer, the game starts with the saves on this device.
 - A save made here is sent as it is stored. A settings change is sent three seconds after the last change.
 - **Sync now** covers your settings and every game with a save on this device. A game you have not played here gets its saves when you first start it.
-- If both this device and the server changed, nothing is written until you choose. You are asked when you start a game or select **Sync now**. The other one stays on the server, in a file with `conflict` in its name.
+- If both this device and the server changed, nothing is written until you choose. You are asked when you start a game or select **Sync now**. The other one stays on the server, in a file with `conflict` in its name, such as `psp-memory-stick.conflict-YYYYMMDD-HHmmss.zip`.
 - If a newer in-game save arrives, or you import or edit one, after you stop a game, **Resume** keeps what you save next as a conflicting copy on this device. PlayStation saves go to the newer memory card instead.
 - Deleting one save state here keeps the server's copy, and it stays deleted here. Deleting all of a game's saves here restores the server's copies on its next start.
 
