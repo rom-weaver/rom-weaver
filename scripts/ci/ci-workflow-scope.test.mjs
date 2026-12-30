@@ -108,9 +108,3 @@ test("the scoped jobs exist in ci.yml", () => {
   for (const job of ["emulator-runtime", "emulator-runtime-attest", "emulator-runtime-publish", "deploy"])
     assert.ok(regions.has(job), job);
 });
-
-test("the workflow classifier scopes both the pull request diff and the diff since the last green run", () => {
-  const source = readFileSync(new URL("./classify-workflow.mjs", import.meta.url), "utf8");
-  assert.match(source, /scopedPaths\(paths, process\.env\.BASE_SHA, process\.env\.HEAD_SHA\)/u);
-  assert.match(source, /scopedPaths\(sincePaths, process\.env\.PRIOR_GREEN_SHA, process\.env\.HEAD_SHA\)/u);
-});

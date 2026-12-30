@@ -119,11 +119,11 @@ const isLighthouseInput = (path) =>
 // storage that Linux WebKit cannot exercise, the WebKit platform shim, the E2E
 // runner itself, and the manifest and lockfile that pin Playwright's WebKit
 // build. On a pull request, WebKit E2E runs only when one of these changed.
-// Every other change gets WebKit on the push to `main` and on the release pull
+// Every other change gets WebKit on the nightly and on the release pull
 // request, so a macOS runner shortage cannot hold a pull request that WebKit
 // rarely judges differently from Chromium.
 const WEBKIT_PULL_REQUEST_INPUT =
-  /^(?:src\/wasm\/browser-opfs-[^/]+$|src\/storage\/browser\/|src\/platform\/shared\/webkit-runtime\.ts$|scripts\/run-webapp-e2e\.mjs$|package(?:-lock)?\.json$)/;
+  /^(?:src\/(?:wasm|workers)\/(?:[^/]+\/)*[^/]*opfs[^/]*$|src\/wasm\/kept-rom-file-worker\.ts$|src\/storage\/browser\/|src\/platform\/shared\/webkit-runtime\.ts$|scripts\/run-webapp-e2e\.mjs$|package(?:-lock)?\.json$)/;
 const isWebkitPullRequestInput = (path) =>
   path.startsWith(WEBAPP_PACKAGE) && WEBKIT_PULL_REQUEST_INPUT.test(path.slice(WEBAPP_PACKAGE.length));
 

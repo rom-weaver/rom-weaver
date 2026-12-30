@@ -135,6 +135,8 @@ const useBootCheck = ({ core, enabled, output, owner, platform }: BootCheckReque
       .catch((error: unknown) => {
         if (isAbort(error, signal) || isStoredOutputGone(error)) {
           logger.trace("Boot check cancelled", { core, fileName: output.fileName });
+          // An unreadable output that nothing replaced MUST NOT stay at "checking".
+          if (!signal.aborted) setState(null);
           return;
         }
         const detail = error instanceof Error ? error.message : String(error || "");

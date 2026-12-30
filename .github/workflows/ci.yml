@@ -387,7 +387,8 @@ jobs:
 
       - name: CI script tests
         if: needs.changes.outputs.repo_lint == 'true'
-        run: node --test scripts/ci/*.test.mjs
+        # `emulator-runtime.test.mjs` asserts emulator-runtime.yml, which does not select `webapp`.
+        run: node --test scripts/ci/*.test.mjs scripts/emulator-runtime.test.mjs
 
       # The tests of ROOT_LEAF_SCRIPTS in scripts/ci/classify-changes.mjs; those
       # scripts select only this job. `webapp-static` runs them with the rest.

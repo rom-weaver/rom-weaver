@@ -1033,6 +1033,24 @@ describe("page reset", () => {
     expect(latest().urlSession).toBeNull();
   });
 
+  it("closes loaded games before the storage sweep", async () => {
+    await loadWebapp();
+    const { addEntry, getEmulatorSessionState } = await import("../../src/public/react/emulator-session-store.ts");
+    addEntry({ fileName: "game.sfc", id: "game", sizeBytes: 1024, source: "local" });
+    let entriesAtSweep: number | undefined;
+    mocks.resetBrowserTransientOpfs.mockImplementationOnce(() => {
+      entriesAtSweep = getEmulatorSessionState().entries.length;
+      return Promise.resolve();
+    });
+
+    latest().actions.onReset();
+    await flush();
+    latest().actions.onConfirmConfirmation();
+    await flush();
+
+    expect(entriesAtSweep).toBe(0);
+  });
+
   it("still clears the page after a job failed to close a file", async () => {
     mocks.resetRomWeaverRunner.mockRejectedValue(new Error("OPFS proxy failed to close its owned resources"));
     onTestFinished(() => void mocks.resetRomWeaverRunner.mockImplementation(() => Promise.resolve()));

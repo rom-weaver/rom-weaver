@@ -833,6 +833,13 @@ test("a pull request runs WebKit E2E only for WebKit-specific webapp changes", (
   // Playwright pin bring WebKit back on a pull request.
   for (const extra of [
     "packages/rom-weaver-webapp/src/wasm/browser-opfs-mount.ts",
+    "packages/rom-weaver-webapp/src/wasm/opfs-directory-cache.ts",
+    "packages/rom-weaver-webapp/src/wasm/rom-weaver-browser-opfs-api.ts",
+    "packages/rom-weaver-webapp/src/wasm/kept-rom-file-worker.ts",
+    "packages/rom-weaver-webapp/src/wasm/workers/browser-opfs-proxy-worker.ts",
+    "packages/rom-weaver-webapp/src/workers/storage/browser-opfs-staging.worker.ts",
+    "packages/rom-weaver-webapp/src/workers/protocol/browser-opfs-worker-client.ts",
+    "packages/rom-weaver-webapp/src/workers/protocol/opfs-path.ts",
     "packages/rom-weaver-webapp/src/storage/browser/kept-roms.ts",
     "packages/rom-weaver-webapp/src/platform/shared/webkit-runtime.ts",
     "packages/rom-weaver-webapp/scripts/run-webapp-e2e.mjs",
@@ -916,6 +923,13 @@ test("leaf root scripts select repo lint alone, build scripts keep the webapp", 
   ]) {
     assert.equal(classifyFor("pull_request", path).webapp, "true", path);
   }
+});
+
+test("an emulator runtime workflow edit selects a job that runs its script test", () => {
+  assert.equal(classifyFor("pull_request", ".github/workflows/emulator-runtime.yml").repo_lint, "true");
+  const workflow = readFileSync(new URL("../../.github/workflows/ci.yml", import.meta.url), "utf8");
+  const command = workflow.match(/- name: CI script tests\n(?: {8}(?!run:).*\n)*? {8}run: (.*)\n/u)[1];
+  assert.ok(command.split(" ").includes("scripts/emulator-runtime.test.mjs"));
 });
 
 test("repo-lint runs the test of every leaf root script", () => {
