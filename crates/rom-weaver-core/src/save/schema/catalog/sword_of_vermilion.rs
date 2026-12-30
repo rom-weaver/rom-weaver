@@ -83,18 +83,11 @@ fn slot_group(slot: usize, lane: Lane) -> layout::Group {
 // A slot with no valid copy MUST keep its bytes.
 fn checksum_store(slot: usize) -> rules::Store {
     let base = slot * SLOT_STRIDE;
-    let stored = scalar(base + CHECKSUM, Storage::U16Be);
-    rules::Store {
-        when: None,
-        destination: stored.clone(),
-        value: rules::ReadValue::with_original(move |original, bytes| {
-            if is_used(original, slot) {
-                Ok(i64::from(checksum(&bytes[base..base + COPY_SIZE])))
-            } else {
-                stored.read(original)
-            }
-        }),
-    }
+    valid_block_checksum_store(
+        scalar(base + CHECKSUM, Storage::U16Be),
+        move |original| is_used(original, slot),
+        move |bytes| checksum(&bytes[base..base + COPY_SIZE]).into(),
+    )
 }
 
 fn slot_fields(slot: usize) -> impl Iterator<Item = FieldDefinition> {

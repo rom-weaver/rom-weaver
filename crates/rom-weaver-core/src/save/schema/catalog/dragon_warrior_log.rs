@@ -31,17 +31,12 @@ impl Log {
     }
 
     // A log that was not intact keeps its stored bytes.
-    fn checksum_stores(self, is_used: fn(&[u8], usize) -> bool, slot: usize) -> [Store; 2] {
-        [0, 1].map(|index| {
-            byte_store_from_original(self.checksum + index, None, move |original, bytes| {
-                Ok(if is_used(original, slot) {
-                    self.computed(bytes)[index]
-                } else {
-                    original[self.checksum + index]
-                }
-                .into())
-            })
-        })
+    fn checksum_store(self, is_used: fn(&[u8], usize) -> bool, slot: usize) -> Store {
+        valid_block_checksum_store(
+            scalar(self.checksum, Storage::U16Le),
+            move |original| is_used(original, slot),
+            move |bytes| u16::from_le_bytes(self.computed(bytes)).into(),
+        )
     }
 }
 
@@ -65,7 +60,7 @@ impl LogBook {
             owners.iter().any(|&at| bytes[at..].starts_with(OWNER))
                 && (0..SLOTS).any(|slot| is_used(bytes, slot))
         });
-        edits.extend((0..SLOTS).flat_map(|slot| (self.log)(slot).checksum_stores(is_used, slot)));
+        edits.extend((0..SLOTS).map(|slot| (self.log)(slot).checksum_store(is_used, slot)));
         let mut runtime = recognized_runtime(check);
         runtime.verifies_checksums = true;
         runtime.after_edit = edits;

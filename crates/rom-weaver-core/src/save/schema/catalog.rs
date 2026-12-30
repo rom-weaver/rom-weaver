@@ -1276,15 +1276,12 @@ impl OccupiedSlot {
     }
 
     fn field(&self, id: &str, label: &str, (offset, storage): (usize, Storage)) -> FieldDefinition {
-        let number = self.number;
-        let mut field = catalog_field(
-            &format!("slot_{number}.{id}"),
-            &format!("Slot {number}: {label}"),
-            self.base + offset,
-            storage,
-        );
-        field.behavior.present_when = Some(self.when_occupied());
-        field
+        numbered_slot_field(
+            self.number,
+            (id, label),
+            (self.base + offset, storage),
+            self.when_occupied(),
+        )
     }
 
     fn bit_field(&self, id: &str, label: &str, (offset, bit): (usize, u8)) -> FieldDefinition {
