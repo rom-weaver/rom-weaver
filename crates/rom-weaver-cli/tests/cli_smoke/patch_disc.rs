@@ -3412,11 +3412,21 @@ fn patch_apply_dcp_dry_run_refuses_the_inputs_the_run_refuses() {
         0,
     );
     fs::copy(temp.child("disc.zip").path(), temp.child("mod.dcp").path()).expect("ZIP DCP");
+    // A ZIP made on macOS holds a hidden twin of each file.
+    temp.child("__MACOSX/._mod.dcp")
+        .write_str("twin")
+        .expect("macOS twin");
+    temp.child("taken.chd")
+        .write_str("old")
+        .expect("existing output");
+    let taken = path("taken");
     command_stdout(
         &[
             "compress",
             "--input",
             &path("mod.dcp"),
+            "--input",
+            &path("__MACOSX"),
             "--format",
             "zip",
             "--output",
@@ -3430,7 +3440,7 @@ fn patch_apply_dcp_dry_run_refuses_the_inputs_the_run_refuses() {
     let source_tracks = ["track01.bin", "track02.bin", "track03.bin"]
         .map(|name| fs::read(temp.child(name).path()).expect("source track"));
     let plain = ["--no-compress", "-o", &out];
-    let cases: [(&str, &[&str], i32, &str); 9] = [
+    let cases: [(&str, &[&str], i32, &str); 10] = [
         ("disc.gdi", &["--no-compress"], 1, "requires --output"),
         ("track03.bin", &plain, 1, "requires a disc-sheet"),
         ("disc.zip", &plain, 1, "requires a disc-sheet"),
@@ -3464,6 +3474,12 @@ fn patch_apply_dcp_dry_run_refuses_the_inputs_the_run_refuses() {
             &["--no-compress", "-o", &sheet, "--force"],
             1,
             "resolve to the same file",
+        ),
+        (
+            "disc.gdi",
+            &["--compress-format", "chd", "-o", &taken],
+            1,
+            "taken.chd",
         ),
     ];
     for (input, flags, code, message) in cases {

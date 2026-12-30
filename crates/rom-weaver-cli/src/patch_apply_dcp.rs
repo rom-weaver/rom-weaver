@@ -85,11 +85,16 @@ impl CliApp {
         let with_disc = || [sources, &Self::disc_source_paths(disc)].concat();
         if options.enabled {
             let plan = self.resolve_patch_apply_compression_plan(output, &args.input, options)?;
-            return Self::ensure_patch_output_preserves_sources(
+            Self::ensure_patch_output_preserves_sources(
                 &plan.output_path,
                 &with_disc(),
                 Some(plan.format.as_str()),
-            );
+            )?;
+            // The preflight checked the name without its extension.
+            if plan.extension_appended {
+                rom_weaver_core::check_output_available(&plan.output_path, args.force)?;
+            }
+            return Ok(());
         }
         if dcp_writes_track_only(output, options) {
             return Self::ensure_patch_output_preserves_sources(output, &with_disc(), None);
@@ -99,7 +104,7 @@ impl CliApp {
 
     /// [`Self::check_dcp_destinations`] for a dry run of a disc sheet.
     pub(super) fn plan_dcp_destinations(&self, args: &PatchApplyCommand) -> Result<()> {
-        let Some(disc) = self.build_dcp_disc_context(&args.input)? else {
+        let Some(disc) = self.read_dcp_disc(&args.input)? else {
             return Ok(());
         };
         let options = Self::parse_patch_apply_compression_options(

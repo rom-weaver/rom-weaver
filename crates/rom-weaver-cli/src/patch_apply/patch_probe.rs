@@ -78,7 +78,7 @@ impl CliApp {
             })
     }
 
-    /// Whether the patches are a `.dcp`, or one archive that lists a `.dcp` as its only patch.
+    /// Whether a patch is a `.dcp`, or one archive whose only patch is a `.dcp`.
     /// Lists the archive without extracting it. A selection or a nested archive gives `false`.
     pub(crate) fn applies_dcp(&self, args: &PatchApplyCommand) -> bool {
         if args.patches.iter().any(|patch| Self::is_dcp_patch(patch)) {
@@ -93,9 +93,10 @@ impl CliApp {
         {
             return false;
         }
-        let Some(entries) = self.list_patch_archive(patch, &self.context(args.threads)) else {
+        let Some(mut entries) = self.list_patch_archive(patch, &self.context(args.threads)) else {
             return false;
         };
+        entries.retain(|entry| args.no_ignore || !should_ignore_common_container_file(entry));
         let is_dcp = |entry: &&String| Self::is_dcp_patch(Path::new(entry));
         entries.iter().filter(is_dcp).count() == 1
             && !entries.iter().filter(|entry| !is_dcp(entry)).any(|entry| {
