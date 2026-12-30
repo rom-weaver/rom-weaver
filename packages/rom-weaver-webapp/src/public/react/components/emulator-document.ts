@@ -302,16 +302,15 @@ const TOLERATE_WAKE_LOCK_DENIAL = `{const w=navigator.wakeLock,r=w?.request?.bin
  * a module and never sets `window.EmulatorJS`. These hook the finished player
  * on `window.EJS_emulator` instead.
  *
- * Its constructor asks `cdn.emulatorjs.org` for the latest version when the
- * hostname is `localhost`/`127.0.0.1`, a third-party request that this app
- * promises never to make. There is no config flag for it and it runs before the
- * player exists, so `fetch` answers that one address itself.
+ * Its constructor asks `cdn.emulatorjs.org` for the latest version on `localhost` or `127.0.0.1`.
+ * This app promises never to make a third-party request.
+ * No config flag stops it, and it runs before the player exists. So `fetch` answers that address itself.
  *
  * Building the disc menu selects the disc that is already in the drive.
  *
- * Default core options reach the core's option file only once a game has saved
- * settings. Yabause reads its add-on cartridge from that file as it loads a
- * game, so a first launch MUST get the defaults before the core starts.
+ * Default core options reach the core's option file only once a game has saved settings.
+ * Yabause reads its add-on cartridge from that file on load.
+ * So a first launch MUST get the defaults before the core starts.
  */
 const createPrepareEmulatorJs = (colorInk: string) => `
       (() => {
@@ -395,6 +394,27 @@ const createPrepareEmulatorJs = (colorInk: string) => `
         }
       })();`;
 
+/**
+ * Run `body` each time the player is set on `window.EJS_emulator`, with the player in `value`. Hooks that earlier
+ * scripts installed run first.
+ */
+const createEmulatorHook = (body: string) => `let emulator;
+        const previous = Object.getOwnPropertyDescriptor(window, 'EJS_emulator');
+        Object.defineProperty(window, 'EJS_emulator', {
+          configurable: true,
+          get: () => emulator,
+          set: (value) => {
+            emulator = value;
+            if (previous && previous.set) previous.set(value);
+${body}          },
+        });`;
+
+/** Like [createEmulatorHook], but `body` runs only for a player with `downloadFile`, which it gets as `download`. */
+const createDownloadFileHook = (body: string) =>
+  createEmulatorHook(`            const download = value && value.downloadFile;
+            if (typeof download !== 'function') return;
+${body}`);
+
 /** The game URL ends in a `#` part that carries the file name; the Blob is stored under the URL without it. */
 const FIND_GAME_BLOB =
   "(window.parent !== window ? window.parent.__romWeaverEmulatorGames : null)?.get(String(window.EJS_gameUrl).split('#')[0])";
@@ -419,14 +439,7 @@ const HOOK_GAME_FILE = `
             fetched.add(buffer);
             return buffer;
           })`)}
-          let emulator;
-          const previous = Object.getOwnPropertyDescriptor(window, 'EJS_emulator');
-          Object.defineProperty(window, 'EJS_emulator', {
-            configurable: true,
-            get: () => emulator,
-            set: (value) => {
-              emulator = value;
-              if (previous && previous.set) previous.set(value);
+          ${createEmulatorHook(`
               if (!value || typeof value.on !== 'function') return;
               value.on('saveDatabaseLoaded', (FS) => {
                 const writeFile = FS.writeFile;
@@ -435,8 +448,7 @@ const HOOK_GAME_FILE = `
                     ? writeGame(FS, writeFile, path, data, options)
                     : writeFile.call(FS, path, data, options);
               });
-            },
-          });
+          `)}
         };`;
 
 /**
@@ -532,21 +544,20 @@ const READ_GAME_ON_DEMAND = `
  */
 const ON_DEMAND_CORES: ReadonlySet<string> = new Set(["dolphin", "psx", "segaSaturn"]);
 
-/** A 3DS game has no disc extension. A `.zip` keeps the single buffer because the core unpacks it whole. */
+/** A 3DS game has no disc extension. A `.zip` keeps the single buffer because it is unpacked from it whole. */
 const gameFileScript = (gameName: string, core: string) =>
   core === "3ds" || (ON_DEMAND_CORES.has(core) && /\.(?!zip$)[a-z0-9]+$/.test(gameName))
     ? READ_GAME_ON_DEMAND
     : OWN_GAME_BUFFER;
 
 /**
- * Azahar keeps drawing black frames after it fails to load a game and says why
- * only in RetroArch's log, which EmulatorJS prints only in debug mode. Debug
- * goes on as the core starts (EmulatorJS reads it live and adds RetroArch's
- * `-v` in `startGame`), RetroArch's per-frame screen-size line is dropped, and
- * the core's first load error is kept on `window.__romWeaverCoreError` and
- * sent to the page. The loader imports EmulatorJS as a module, so the player it
- * puts on `window.EJS_emulator` is the only hook. The script MUST run before
- * the game file script, which chains to this setter, and before `loader.js`.
+ * Azahar keeps drawing black frames after a failed load.
+ * It says why only in RetroArch's log, which EmulatorJS prints only in debug mode.
+ * Debug goes on as the core starts: EmulatorJS reads it live and adds RetroArch's `-v` in `startGame`.
+ * RetroArch's per-frame screen-size line is dropped.
+ * The core's first load error is kept on `window.__romWeaverCoreError` and sent to the page.
+ * The loader imports EmulatorJS as a module, so the player on `window.EJS_emulator` is the only hook.
+ * The script MUST run before `loader.js` and the game file script, which chains to this setter.
  *
  * The core's "[azahar-perf]" speed lines repeat on the parent page's console. The app log records that console.
  */
@@ -570,22 +581,14 @@ const createReportCoreErrors = (gameId: string) => `
           }
           return log.apply(this, arguments);
         };
-        let emulator;
-        const previous = Object.getOwnPropertyDescriptor(window, 'EJS_emulator');
-        Object.defineProperty(window, 'EJS_emulator', {
-          configurable: true,
-          get: () => emulator,
-          set: (value) => {
-            emulator = value;
-            if (previous && previous.set) previous.set(value);
+        ${createEmulatorHook(`
             if (!value || typeof value.startGame !== 'function') return;
             const startGame = value.startGame;
             value.startGame = function () {
               this.debug = true;
               return startGame.apply(this, arguments);
             };
-          },
-        });
+        `)}
       })();`;
 
 const coreErrorsScript = (gameName: string, options: EmulatorDocumentOptions) => `
@@ -687,20 +690,12 @@ const HOOK_PLAYER = `        // The core is built for EmulatorJS 4.2.3, which re
             });
           }
         };
-        let emulator;
-        const previous = Object.getOwnPropertyDescriptor(window, "EJS_emulator");
-        Object.defineProperty(window, "EJS_emulator", {
-          configurable: true,
-          get: () => emulator,
-          set: (value) => {
-            emulator = value;
-            if (previous && previous.set) previous.set(value);
+        ${createEmulatorHook(`
             // The PS2 core reads the player's parts from where EmulatorJS 4.2.3 kept them.
             if (value && value.frontend && !value.elements) value.elements = value.frontend.elements;
             if (value && value.frontend && value.frontend.controlMenu) nameControls(value.frontend);
             if (value && typeof value.on === "function") value.on("saveDatabaseLoaded", () => addStateSaving(value.gameManager.Module));
-          },
-        });`;
+        `)}`;
 
 /** Names each controls-menu row after the button the PlayStation 2 core reads it as. */
 const PS2_CONTROLS = `
@@ -755,8 +750,8 @@ ${KEEP_LENT_CONTEXT_OPEN}
         Object.setPrototypeOf(RomWeaverAudioContext, NativeAudioContext);
         window.AudioContext = RomWeaverAudioContext;
         window.webkitAudioContext = RomWeaverAudioContext;
-        // The core creates its audio only after it downloads. That can be long after the start-button tap.
-        // The page creates the context during the tap, and the core takes it later.
+        // The core creates its audio only after it downloads, which can be long after the start-button tap.
+        // So the page creates the context during the tap, and the core takes it later.
         document.addEventListener("click", (event) => {
           const target = event.target;
           if (target && typeof target.closest === "function" && target.closest(".ejs_start_button")) {
@@ -809,14 +804,7 @@ const createPreBootSaveScript = (gameName: string, isNgp: boolean) => `
           }
         };
         if (window.parent !== window) {
-          let hookedEmulator;
-          const previousDescriptor = Object.getOwnPropertyDescriptor(window, "EJS_emulator");
-          Object.defineProperty(window, "EJS_emulator", {
-            configurable: true,
-            get: () => hookedEmulator,
-            set: (value) => {
-              hookedEmulator = value;
-              if (previousDescriptor && previousDescriptor.set) previousDescriptor.set(value);
+          ${createEmulatorHook(`
               if (!value || typeof value.startGame !== "function") return;
               const startGame = value.startGame;
               value.startGame = function () {
@@ -848,8 +836,7 @@ const createPreBootSaveScript = (gameName: string, isNgp: boolean) => `
                 };
                 request("request-load-sram");
               };
-            },
-          });
+          `)}
         }`;
 
 const createEmulatorBridgeScript = (
@@ -944,7 +931,7 @@ ${TAKE_CORE_STATE_SCRIPT}
           // The core opens its menu bar as part of starting and leaves it up for
           // three seconds. Closing it here means the game is the first thing on
           // screen; the menu button still opens it on demand.
-          if (emulator && emulator.menu && typeof emulator.menu.close === "function") emulator.menu.close();
+          if (emulator && emulator.frontend) emulator.frontend.menu.close();
           if (emulator && window.__romWeaverStartControls) window.__romWeaverStartControls(emulator);
           // The dolphin core names its save file only once it has run a little. A save sent sooner cannot be written.
           const requestSave = async () => {
@@ -1449,14 +1436,7 @@ const createGameCubeCardScript = (saveId: string) => `
           if (!preview) host.stored(gameId);
           return preview;
         };
-        let emulator;
-        const previous = Object.getOwnPropertyDescriptor(window, 'EJS_emulator');
-        Object.defineProperty(window, 'EJS_emulator', {
-          configurable: true,
-          get: () => emulator,
-          set: (value) => {
-            emulator = value;
-            if (previous && previous.set) previous.set(value);
+        ${createEmulatorHook(`
             if (!value || typeof value.on !== 'function') return;
             value.on('saveDatabaseLoaded', (FS) => {
               try {
@@ -1466,8 +1446,7 @@ const createGameCubeCardScript = (saveId: string) => `
                 report('sram-load-failed', false);
               }
             });
-          },
-        });
+        `)}
       })();`;
 
 /**
@@ -1535,6 +1514,7 @@ const playerBridgeScripts = (dataUrl: string, gameName: string, core: string, op
     <script>${createPrepareEmulatorJs(options.headless ? "#000" : (options.colorInk ?? "#000"))}</script>
     <script>${createShippedCoresScript(dataUrl)}</script>${core === "3ds" ? coreErrorsScript(gameName, options) : ""}
     <script>${createFast7zScript()}</script>
+    <script>${FIX_GAME_LOAD}</script>
     <script>${core === PS2_CORE ? createPs2DiscScript(!options.headless) : gameFileScript(gameName, core)}</script>${
       core === PS2_CORE
         ? `
@@ -1566,12 +1546,11 @@ const playerBridgeScripts = (dataUrl: string, gameName: string, core: string, op
 
 /**
  * Unpack 7z cores with the WebAssembly decoder; EmulatorJS's asm.js one is several times slower.
- * The nightly loads as a module, so its extractor cannot be patched. It fetches
- * `compression/extract7z.js` through the player's `downloadFile` and starts it as a
- * worker with no error handling. The player answers that fetch with the decoder,
- * and the next worker it starts is wrapped so that a decoder that fails hands the
- * archive to the stock extractor. The script MUST run after `PREPARE_EMULATORJS`
- * and before `loader.js`.
+ * The nightly loads as a module, so its extractor cannot be patched.
+ * It fetches `compression/extract7z.js` through the player's `downloadFile`.
+ * It starts that file as a worker with no error handling. The player answers the fetch with the decoder.
+ * The next worker it starts is wrapped, so a failed decoder hands the archive to the stock extractor.
+ * The script MUST run after `PREPARE_EMULATORJS` and before `loader.js`.
  */
 const createFast7zScript = () => `
       (() => {
@@ -1610,16 +1589,17 @@ const createFast7zScript = () => `
             this.failed = true;
             this.worker.terminate();
             console.warn('Fast 7z decoder failed, using the EmulatorJS extractor: ' + reason);
+            const giveUp = (error) => {
+              console.error('Could not start the EmulatorJS 7z extractor', error);
+              emulator.startGameError('Network Error');
+            };
             Promise.resolve(downloadStock()).then((response) => {
               const file = response && response.data && response.data.files && response.data.files[0];
-              if (!file) {
-                console.error('Could not download the EmulatorJS 7z extractor');
-                return;
-              }
+              if (!file) return giveUp(response);
               this.stock = new NativeWorker(URL.createObjectURL(new Blob([file.bytes], { type: 'application/javascript' })));
               this.stock.onmessage = (event) => this.deliver(event);
               this.stock.postMessage(this.data);
-            });
+            }).catch(giveUp);
           }
         }
         window.Worker = function (url, options) {
@@ -1628,16 +1608,7 @@ const createFast7zScript = () => `
           return new FastWorker(url, options);
         };
         window.Worker.prototype = NativeWorker.prototype;
-        let emulator;
-        const previous = Object.getOwnPropertyDescriptor(window, 'EJS_emulator');
-        Object.defineProperty(window, 'EJS_emulator', {
-          configurable: true,
-          get: () => emulator,
-          set: (value) => {
-            emulator = value;
-            if (previous && previous.set) previous.set(value);
-            const download = value && value.downloadFile;
-            if (typeof download !== 'function') return;
+        ${createDownloadFileHook(`
             value.downloadFile = function (path) {
               if (path !== 'compression/extract7z.js') return download.apply(this, arguments);
               const self = this;
@@ -1647,8 +1618,43 @@ const createFast7zScript = () => `
               const bytes = new Blob([source], { type: 'application/javascript' });
               return Promise.resolve({ headers: {}, data: { files: [{ filename: 'extract7z.js', bytes }] } });
             };
-          },
-        });
+        `)}
+      })();`;
+
+/**
+ * EmulatorJS unpacks a game it gets over HTTP or as a File, but not one behind a `blob:` URL. The core takes one
+ * file from a ZIP it gets whole, so a disc bundle loses its cue sheets and tracks. This unpacks it as the player
+ * would, unless the player asks to keep it packed for this core. The player also picks a cue sheet over the
+ * playlist of a PlayStation game, because it tests for `psx` and passes the core's name, so only disc 1 would load.
+ * With its cache off, the player still hashes every byte of a `blob:` download on the main thread for a cache key
+ * it never reads (about 0.7 s per GiB on a desktop), so that key is replaced. It MUST run before `loader.js`.
+ */
+const FIX_GAME_LOAD = `
+      (() => {
+        ${createDownloadFileHook(`
+            const cache = value.storageCache;
+            if (cache && !cache.enabled) cache.generateCacheKey = () => 'temp-' + Date.now();
+            const select = value.selectRomFile;
+            value.selectRomFile = function (names, core) {
+              return select.call(this, names, core === 'pcsx_rearmed' ? 'psx' : core);
+            };
+            value.downloadFile = async function (url, ...rest) {
+              const response = await download.call(this, url, ...rest);
+              const keepPacked = rest[6];
+              if (url !== window.EJS_gameUrl || !/^blob:.*[.]zip$/i.test(url) || keepPacked || response === -1) {
+                return response;
+              }
+              const files = [];
+              await this.compression.decompress(
+                response.data.files[0].bytes,
+                (message, isProgress) =>
+                  this.frontend.setLoadingText(isProgress ? 'Decompress Game Data' : null, message),
+                (filename, bytes) => files.push({ filename, bytes }),
+              );
+              response.data.files = files;
+              return response;
+            };
+        `)}
       })();`;
 
 const createEmulatorDocument = (
@@ -1659,10 +1665,10 @@ const createEmulatorDocument = (
   options: EmulatorDocumentOptions = {},
 ) => {
   const threads = !SINGLE_THREADED_CORES.has(core);
-  // The EmulatorJS nightly names the file it writes into the core after the last `/` segment of a
-  // non-http game URL, which for a bare `blob:` URL is its random id. Snes9x looks for MSU-1 files
-  // next to that file and a disc core reads its type from the extension, so the fragment carries
-  // the game name. Fetching a blob URL ignores the fragment.
+  // The EmulatorJS nightly names the game file after the last `/` of a non-http URL.
+  // For a bare `blob:` URL, that is a random id.
+  // Snes9x looks for MSU-1 files next to that file, and a disc core reads its type from the extension.
+  // So the fragment carries the game name. Fetching a blob URL ignores the fragment.
   const emulatorGameUrl = gameUrl.startsWith("blob:") ? `${gameUrl.split("#")[0]}#/${gameName}` : gameUrl;
   const interactive = !options.headless;
   const defaultOptions = interactive

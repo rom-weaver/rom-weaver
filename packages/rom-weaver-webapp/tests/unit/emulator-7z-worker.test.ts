@@ -222,7 +222,7 @@ describe("emulator 7z hook", () => {
 
   const stockBytes = new TextEncoder().encode("stock extractor");
 
-  /** Run the hook with a fake player, then start a worker the way EmulatorJS's extractor does. */
+  /** Run the hook with a fake player, then start a worker like EmulatorJS's extractor does. */
   const install = () => {
     FakeWorker.created = [];
     const blobs: unknown[] = [];
@@ -244,7 +244,8 @@ describe("emulator 7z hook", () => {
       window,
     });
     const stock = vi.fn<Download>(async () => ({ data: { files: [{ bytes: stockBytes }] } }));
-    window.EJS_emulator = { downloadFile: stock };
+    const startGameError = vi.fn();
+    window.EJS_emulator = { downloadFile: stock, startGameError };
     const player = window.EJS_emulator as { downloadFile: Download };
     const start = async (path = "compression/extract7z.js") => {
       const response = (await player.downloadFile(path, "Support")) as { data: { files: [{ bytes: unknown }] } };
@@ -255,7 +256,7 @@ describe("emulator 7z hook", () => {
       worker.postMessage(archive);
       return { received, response, worker };
     };
-    return { blobs, start, stock };
+    return { blobs, start, startGameError, stock };
   };
 
   const archive = new Uint8Array([1]);
@@ -292,6 +293,19 @@ describe("emulator 7z hook", () => {
     expect(stockWorker?.posted).toEqual([archive]);
     if (stockWorker) reply(stockWorker, { t: 1 });
     expect(received).toEqual([{ t: 1 }]);
+  });
+
+  it.each([
+    ["is not there", async () => -1],
+    ["cannot be read", async () => Promise.reject(new Error("offline"))],
+  ])("ends the load with the start error when the stock extractor %s", async (_name, download) => {
+    const { start, startGameError, stock } = install();
+    await start();
+    stock.mockImplementation(download as unknown as Download);
+    const [fast] = FakeWorker.created;
+    if (fast) reply(fast, { error: "7z: no", t: 0 });
+    await vi.waitFor(() => expect(startGameError).toHaveBeenCalledExactlyOnceWith("Network Error"));
+    expect(FakeWorker.created).toHaveLength(1);
   });
 
   it("leaves other downloads and workers to EmulatorJS", async () => {

@@ -18,13 +18,12 @@ afterEach(() => {
 });
 
 const BOOT_TIMEOUT_MS = 90_000;
-/** Frames the core has to run past its start, so a core that starts and then stops still fails. */
+/** Frames the core MUST run past its start, so a core that starts and then stops still fails. */
 const RUNNING_FRAMES = 30;
 
 /**
- * Azahar keeps drawing empty frames after it fails to load a game, so a frame
- * count alone cannot show that the game runs. Its save state stays empty until
- * a game has loaded, and EmulatorJS throws on an empty one.
+ * Azahar keeps drawing empty frames after a failed load. A frame count alone cannot show the game runs.
+ * Its save state stays empty until a game has loaded, and EmulatorJS throws on an empty one.
  */
 const azaharLoadedGame = (emulator) => {
   try {
@@ -46,9 +45,8 @@ const captureCoreLog = (player) => {
 };
 
 /**
- * RetroArch repeats the screen-size line every frame while the player has no
- * size, and Azahar lists its whole save folder at start, so both would bury
- * the lines that say why a game did not load.
+ * RetroArch repeats its screen-size line every frame until the player has a size.
+ * Azahar also lists its whole save folder at start. Both would bury the lines that say why a load failed.
  */
 const LOG_NOISE = /Could not get screen dimensions|\[DIR\]|\/data\/saves\//;
 const LOG_SIGNAL =

@@ -130,9 +130,9 @@ const EXTENSION_CORES: Readonly<Record<string, string>> = {
 };
 
 /**
- * A CIA is an install package, not a bootable image: Azahar's libretro core
- * lists no `cia` extension and its loader cannot identify one, so a CIA (or a
- * compressed `.zcia`) gets no core even when its platform names the 3DS.
+ * A CIA is an install package, not a bootable image.
+ * Azahar's libretro core lists no `cia` extension, and its loader cannot identify one.
+ * So a CIA or `.zcia` gets no core, even when its platform names the 3DS.
  */
 const UNBOOTABLE_EXTENSIONS: ReadonlySet<string> = new Set([".cia", ".zcia"]);
 
@@ -248,10 +248,10 @@ const DOLPHIN_DIRECT_DISC_PATTERN = /\.(?:iso|gcm|rvz|wia|gcz|ciso)$/i;
 const isDolphinDirectDiscName = (fileName: string): boolean => DOLPHIN_DIRECT_DISC_PATTERN.test(fileName.trim());
 
 /**
- * Azahar opens a Z3DS file itself: its loader reads the Z3DS header, finds the
- * cartridge image, NCCH or 3DSX inside by its magic and decompresses only the
- * frames the game reads. Its libretro `valid_extensions` lists `zcci`, `zcxi`
- * and `z3dsx`, so the player can take those files as they are.
+ * Azahar opens a Z3DS file itself. Its loader reads the Z3DS header.
+ * It finds the cartridge image, NCCH or 3DSX inside by its magic.
+ * It decompresses only the frames the game reads.
+ * Its libretro `valid_extensions` lists `zcci`, `zcxi` and `z3dsx`, so the player takes those files as they are.
  */
 const Z3DS_DIRECT_EXTENSIONS: ReadonlySet<string> = new Set([".z3dsx", ".zcci", ".zcxi"]);
 

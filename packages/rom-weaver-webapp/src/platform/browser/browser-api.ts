@@ -586,7 +586,7 @@ const getIngestOutputBlob = async (
   return adapter.getBlob(output);
 };
 
-/** Up to `length` bytes of an ingest output from `offset`, such as a header, without copying the whole file. */
+/** Up to `length` bytes of an ingest output from `offset`, such as a header. No copy of the whole file is made. */
 const readIngestOutputRange = (output: PublicOutput, offset: number, length: number) =>
   readRuntimeOutputRange(output, offset, length);
 
