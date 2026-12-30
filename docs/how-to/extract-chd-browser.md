@@ -2,7 +2,7 @@
 
 Decompress CHD locally in your browser with this CHD to ISO converter, without uploading the disc. It also makes BIN/CUE and GDI.
 
-DVDs produce ISO. CDs and Dreamcast GD-ROMs produce BIN/CUE.
+DVDs produce ISO. CDs produce BIN/CUE. Dreamcast GD-ROMs produce BIN/CUE by default, or GDI with **Split BIN by track**.
 
 <a id="extract-chd-to-iso-bincue-or-gdi-online"></a>
 

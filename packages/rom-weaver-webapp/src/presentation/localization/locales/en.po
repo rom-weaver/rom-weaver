@@ -1350,6 +1350,11 @@ msgstr "Add your patch files"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.apply.needsPatchesOptional"
+msgstr "Add your patch files (optional)"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.setting.rewindNote"
 msgstr "Adds a button to the bar. Restarts the game"
 
@@ -1517,6 +1522,11 @@ msgstr "Apply a BPS patch"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.routePatch"
 msgstr "Apply a patch"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.applyPpfGuide"
+msgstr "Apply a PPF patch"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3020,6 +3030,11 @@ msgstr "Compress"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.compress.runDownload"
+msgstr "Compress & download"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.containerCompressNote"
 msgstr "Compress can write {formats}. The rest are extract-only."
 
@@ -3172,6 +3187,11 @@ msgstr "Convert"
 #: src/presentation/localization/messages.ts
 msgid "ui.nav.short.convert"
 msgstr "Convert"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.runDownload"
+msgstr "Convert & download"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6742,6 +6762,11 @@ msgstr "None of the files you added can be used here."
 #: src/presentation/localization/messages.ts
 msgid "error.NO_COMPATIBLE_PATCH"
 msgstr "None of these patches fit this ROM. Choose the ROM they were made for."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.checksum.notAvailable"
+msgstr "Not available"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10822,6 +10847,11 @@ msgstr "This device"
 #: src/presentation/localization/messages.ts
 msgid "ui.loadFailed.dialogTitle"
 msgstr "This didn’t open"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.checksum.md5Mismatch"
+msgstr "This file does not match the MD5 you entered. The value may be a RetroAchievements hash. Calculate RA to check."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

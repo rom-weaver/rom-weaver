@@ -71,7 +71,7 @@ describe("matchAppRoute", () => {
   });
 
   test("resolves localized home, workflow, and entry routes below every tool locale prefix", () => {
-    for (const locale of ["es", "de", "pt-br"]) {
+    for (const locale of ["es", "de", "pt-br", "id", "fr"]) {
       for (const suffix of ["", "/", ".html", "/index.html"]) {
         expect(matchAppRoute(`/${locale}${suffix}`)).toBe("home");
         expect(matchAppRoute(`/${locale}/apply-rom-patches${suffix}`)).toBe("patcher");

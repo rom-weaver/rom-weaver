@@ -193,7 +193,7 @@ const getEmulatorAspectRatioIndex = (aspectRatio: EmulatorAspectRatio): number |
 const mapLocaleToEmulatorJsLanguage = (locale: string): string => {
   const normalized = locale.trim().toLowerCase();
   if (normalized === "pt-br" || normalized === "pt") return "pt";
-  if (normalized === "en" || normalized === "de" || normalized === "es") return normalized;
+  if (normalized === "en" || normalized === "de" || normalized === "es" || normalized === "fr") return normalized;
   return "en";
 };
 

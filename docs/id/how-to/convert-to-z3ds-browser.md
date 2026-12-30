@@ -28,7 +28,7 @@ Jika ROM ada di dalam ZIP, 7z, atau berkas 3DS yang sudah terkompresi, tambahkan
 1. Di bagian **Output**, pilih **Z3DS**.
 2. Masukkan nama berkas keluaran tanpa ekstensi.
 3. Gunakan tingkat kompresi bawaan atau buka **Options** untuk mengubahnya.
-4. Pilih **Compress** dan tunggu hingga proses selesai.
+4. Pilih **Compress & download** dan tunggu hingga proses selesai.
 5. Berkas terkompresi terunduh saat sudah siap. Jika tidak tersimpan, pilih tombol **Download**.
 
 Pilihan Z3DS mencakup semua subtipe 3DS yang didukung. Misalnya, berkas `.cia` menghasilkan `.zcia`, sedangkan `.3dsx` menghasilkan `.z3dsx`.

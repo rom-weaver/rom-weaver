@@ -1,6 +1,6 @@
 # Corregir errores de suma de verificación
 
-Una suma de verificación distinta significa que tu ROM no es el archivo esperado: suele ser otra región, revisión o cabecera, o una copia ya parcheada.
+Corrige Source ROM checksum mismatch (RomPatcher.js) o target window checksum mismatch (xdelta): busca el CRC32 esperado o una cabecera distinta.
 
 <!-- START doctoc -->
 ## Table of contents

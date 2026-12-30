@@ -367,8 +367,8 @@ const hasBinDiscEvidence = (probe: CompressionProbeResult | undefined): boolean 
   !!probe && (String(probe.recommendedFormat || "").toLowerCase() === "chd" || probe.discFormat === "CD");
 
 const buildCompressCompressionSource = (input: ValidatedCompressInput): CompressSource => {
-  // Only the RVZ verdict is handed on: the run cannot name a Z3DS output for a `.bin` or `.iso` source, so a
-  // Z3DS verdict there would offer a format that fails.
+  // Pass on only the RVZ recommendation. The run cannot name a Z3DS output
+  // for a `.bin` or `.iso` source.
   const rvzVerdict = String(input.probe?.recommendedFormat || "").toLowerCase() === "rvz";
   return {
     ...input.source,

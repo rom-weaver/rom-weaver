@@ -1,6 +1,6 @@
 # Converter CIA em CCI online
 
-Converta um pacote Nintendo 3DS `.cia` descriptografado em uma imagem de cartucho `.cci` no navegador. Nada é enviado e as partições são copiadas.
+Converta um pacote Nintendo 3DS `.cia` descriptografado em uma imagem `.cci` no navegador. Só CIA em CCI, não CCI em CIA. Sem uploads.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -17,7 +17,7 @@ Converta um pacote Nintendo 3DS `.cia` descriptografado em uma imagem de cartuch
 1. Abra o [Converter](https://rom-weaver.com/convert-files).
 2. Adicione um arquivo `.cia`. Você também pode soltá-lo aqui ou usar **Escolher um arquivo CIA** nesta página.
 3. Em **Saída**, mantenha **CCI**. Altere o nome do arquivo se quiser.
-4. Selecione **Converter**.
+4. Selecione **Converter e baixar**.
 5. O arquivo `.cci` é baixado quando fica pronto. Se não for salvo, selecione **Baixar**.
 
 Para guardar o próprio `.cia` em um arquivo menor, escolha **.zcia**. Isso não cria uma imagem de cartucho.

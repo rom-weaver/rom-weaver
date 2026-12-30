@@ -23,7 +23,7 @@ use crate::shared::threading::{
 
 const PAT_LINE_MAX_BYTES: usize = 4 * 1024;
 const PAT_WARNED_LINE_LIMIT: usize = 16;
-const PAT_SCAN_BUFFER_SIZE: usize = 64 * 1024;
+const PAT_SCAN_BUFFER_SIZE: usize = 1 << 16;
 const CREATE_THREAD_SCAN_CHUNK_BYTES: usize = 4 * 1024 * 1024;
 
 pub struct PatPatchHandler {

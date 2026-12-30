@@ -30,7 +30,7 @@ Se a imagem estiver dentro de um ZIP ou 7z, adicione esse arquivo compactado. Se
 1. Em **Saída**, escolha **RVZ**.
 2. Digite o nome do arquivo de saída, sem a extensão.
 3. Mantenha a compactação padrão ou abra **Opções** para alterá-la.
-4. Selecione **Compactar** e aguarde o resultado.
+4. Selecione **Compactar e baixar** e aguarde o resultado.
 5. O arquivo `.rvz` é baixado quando fica pronto. Se ele não for salvo, selecione **Baixar**.
 
 O tamanho de bloco padrão é de 131072 bytes. Em **Opções**, você pode digitar outra potência de dois entre 32768 e 1073741824 bytes, como 65536 ou 1048576. Um valor inválido mostra um erro antes de a compactação começar.

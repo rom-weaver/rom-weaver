@@ -1,6 +1,6 @@
 # Cara mengubah RVZ ke ISO secara online
 
-Ubah RVZ GameCube atau Wii menjadi ISO langsung di browser. Berkas tetap di perangkat Anda selama proses ekstraksi.
+Ubah RVZ GameCube atau Wii menjadi ISO langsung di browser tanpa memasang Dolphin. Berkas tetap di perangkat Anda selama proses ekstraksi.
 
 Antarmuka aplikasi belum tersedia dalam bahasa Indonesia. Karena itu, nama tombol di bawah ini ditulis dalam bahasa Inggris seperti yang tampil di layar.
 

@@ -7,6 +7,7 @@ import type { Disc } from "../../lib/disc/disc-model.ts";
 import { getFileNameWithoutExtension } from "../../lib/input/path-utils.ts";
 import { sanitizeTypedOutputName } from "../../lib/path-utils.ts";
 import { describeAgentSource, useAgentWorkflow } from "../agent/workflow-registry.ts";
+import { savesWithoutTap } from "../../platform/browser/browser-download.ts";
 import { formatByteSize } from "../../presentation/workflow-presentation.ts";
 import { buildOutputCompressionPanel } from "../../public/react/components/ds/compress-panel.tsx";
 import { Notice } from "../../public/react/components/ds/feedback.tsx";
@@ -62,6 +63,10 @@ const SHEET_NAME = /\.(?:cue|gdi)$/i;
 // A lone track names no sheet, so the disc layout is unknown until its cue or gdi arrives.
 const isMissingSheet = (files: File[]) =>
   files.some((file) => BIN_NAME.test(file.name)) && !files.some((file) => SHEET_NAME.test(file.name));
+
+/** The missing-sheet notice says the requested format is not selected yet, so the fallback archive stands. */
+const defaultFormatRule = (wantedFormat: string | null, needsSheet: boolean): typeof getDefaultCompressFormat =>
+  wantedFormat && needsSheet ? (_, { fallback }) => fallback : getDefaultCompressFormat;
 
 type StagedCompressFile = { file: File; id: number; sourceName?: string };
 
@@ -190,7 +195,7 @@ const CompressOutputStep = ({
             onClick={() => (output ? void download() : onRun())}
             progress={busy ? toRunProgress(progress, localizer.message("ui.compress.running"), cancel) : undefined}
           >
-            {localizer.message("ui.compress.run")}
+            {localizer.message(savesWithoutTap() ? "ui.compress.runDownload" : "ui.compress.run")}
           </OutputRunAction>
         </>
       }
@@ -331,9 +336,10 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim, requestedFo
   const canRun = !(disabled || staging) && files.length > 0;
   const activeSettings = { ...settings, ...overrides };
   const current = inputInfo?.files === files ? inputInfo : null;
+  const needsSheet = isMissingSheet(files);
   const { format, formats, source } = resolveOutputFormat({
     current,
-    getDefaultFormat: getDefaultCompressFormat,
+    getDefaultFormat: defaultFormatRule(wantedFormat, needsSheet),
     mode: getDefaultCompressionMode(settings),
     selectedFormat,
   });
@@ -341,8 +347,6 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim, requestedFo
   const panel = buildCompressPanel(format, activeSettings, source);
   // Entries from an opened archive are named after the archive rather than whichever entry came first.
   const { name, runName } = resolveCompressNames(stagedFiles[0]?.sourceName || files[0]?.name, outputName);
-
-  const needsSheet = isMissingSheet(files);
 
   const stageFiles = useCallback(
     (added: File[]) => {

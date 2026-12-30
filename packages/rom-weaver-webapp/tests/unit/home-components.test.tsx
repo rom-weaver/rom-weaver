@@ -66,6 +66,36 @@ describe("HomePage", () => {
       "Patch GameCube and Wii games",
     );
     expect(guides?.querySelector("a[href='/tools/docs/patch-3ds-roms']")?.textContent).toBe("Patch Nintendo 3DS ROMs");
+    expect(guides?.querySelector("a[href='/tools/docs/patch-gba-roms']")?.textContent).toBe(
+      "Patch Game Boy Advance ROMs",
+    );
+    expect(guides?.querySelector("a[href='/tools/docs/patch-snes-roms']")?.textContent).toBe("Patch SNES ROMs");
+    expect(guides?.querySelector("a[href='/tools/docs/patch-ds-roms']")?.textContent).toBe("Patch Nintendo DS ROMs");
+    expect(guides?.querySelector("a[href='/tools/docs/patch-ps1-games']")?.textContent).toBe(
+      "Patch PlayStation 1 games",
+    );
+    expect(guides?.querySelector("a[href='/tools/docs/convert-wbfs-to-iso']")?.textContent).toBe(
+      "WBFS, GCZ, or WIA to ISO",
+    );
+    expect(guides?.querySelector("a[href='/tools/docs/convert-cso-to-iso']")?.textContent).toBe(
+      "Decompress CSO to ISO",
+    );
+    expect(guides?.querySelector("a[href='/tools/docs/extract-pbp']")?.textContent).toBe("Extract PlayStation PBP");
+    expect(guides?.querySelector("a[href='/tools/docs/merge-bin-cue']")?.textContent).toBe("Merge or split BIN/CUE");
+    expect(guides?.querySelector("a[href='/tools/docs/retroachievements-hash']")?.textContent).toBe(
+      "Calculate a RetroAchievements hash",
+    );
+    expect(guides?.querySelector("a[href='/tools/docs/gamecube-save-editor']")?.textContent).toBe(
+      "Edit GameCube saves",
+    );
+    expect(guides?.querySelector("a[href='/tools/docs/ds-save-editor']")?.textContent).toBe("Edit Nintendo DS saves");
+    expect(guides?.querySelector("a[href='/tools/docs/n64-save-editor']")?.textContent).toBe("Edit Nintendo 64 saves");
+    expect(guides?.querySelector("a[href='/tools/docs/ps2-save-editor']")?.textContent).toBe(
+      "Edit PS2 memory card saves",
+    );
+    expect(guides?.querySelector("a[href='/tools/docs/snes-save-editor']")?.textContent).toBe(
+      "Edit Super Nintendo saves",
+    );
     expect(guides?.querySelector("a[href='/tools/docs/comparisons']")?.textContent).toBe("Compare with other tools");
     expect(guides?.querySelector("a[href='/tools/docs/edit-rom-headers']")?.textContent).toBe("Edit ROM headers");
     expect(guides?.querySelector("a[href='/tools/docs/pokemon-save-editor']")?.textContent).toBe("Edit Pokémon saves");

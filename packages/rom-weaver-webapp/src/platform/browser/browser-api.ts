@@ -124,6 +124,8 @@ type BrowserIngestRomOptions = {
   includeHackLinks?: boolean;
   interactiveSelectionEnabled?: boolean;
   preserveNestedFormats?: string[];
+  /** Extract only these archive entries. A name with `*`, `?`, brackets or braces also matches as a pattern. */
+  select?: string[];
   /** For a multi-track CD: one BIN per track (true) or one merged BIN (false). Omit to ask. */
   splitBin?: boolean;
   onProgress?: Parameters<NonNullable<NonNullable<typeof browserRuntime.ingest>["run"]>>[0]["onProgress"];
@@ -145,6 +147,7 @@ const ingestRom = async (source: Blob, fileName: string, options: BrowserIngestR
     includeHackLinks: options.includeHackLinks,
     interactiveSelectionEnabled: options.interactiveSelectionEnabled,
     preserveNestedFormats: options.preserveNestedFormats,
+    select: options.select,
     splitBin: options.splitBin,
     onProgress: options.onProgress,
     signal: options.signal,

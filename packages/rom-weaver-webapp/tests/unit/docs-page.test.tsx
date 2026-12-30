@@ -933,6 +933,9 @@ Fixture description.
     const toIndonesian = english.getByRole("link", { name: "Bahasa Indonesia" });
     expect(toIndonesian.getAttribute("href")).toBe("/docs/id/extract-chd");
     expect(toIndonesian.getAttribute("hreflang")).toBe("id");
+    const toFrench = english.getByRole("link", { name: "Français" });
+    expect(toFrench.getAttribute("href")).toBe("/docs/fr/extract-chd");
+    expect(toFrench.getAttribute("hreflang")).toBe("fr");
     expect(document.querySelector(".docs-article")?.hasAttribute("lang")).toBe(false);
     expect(document.querySelector(".docs-article")?.getAttribute("translate")).toBe("yes");
     english.unmount();
@@ -958,7 +961,7 @@ Fixture description.
   it("updates locale tags and drops stale guide metadata when soft-navigating", async () => {
     document.head.insertAdjacentHTML(
       "beforeend",
-      '<meta property="og:locale" content="en_US" /><meta property="og:locale:alternate" content="pt_BR" /><meta property="og:locale:alternate" content="es_ES" /><meta property="og:locale:alternate" content="id_ID" /><meta property="og:locale:alternate" content="de_DE" /><meta property="article:modified_time" content="2026-01-01" />',
+      '<meta property="og:locale" content="en_US" /><meta property="og:locale:alternate" content="pt_BR" /><meta property="og:locale:alternate" content="es_ES" /><meta property="og:locale:alternate" content="id_ID" /><meta property="og:locale:alternate" content="de_DE" /><meta property="og:locale:alternate" content="fr_FR" /><meta property="article:modified_time" content="2026-01-01" />',
     );
     const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
     if (!canonical) throw new Error("test head has no canonical link");
@@ -971,7 +974,7 @@ Fixture description.
       [...document.querySelectorAll<HTMLMetaElement>('meta[property="og:locale:alternate"]')].map(
         (element) => element.content,
       ),
-    ).toEqual(["pt_BR", "es_ES", "id_ID", "de_DE"]);
+    ).toEqual(["pt_BR", "es_ES", "id_ID", "de_DE", "fr_FR"]);
     expect(document.querySelector('meta[property="article:modified_time"]')).not.toBeNull();
 
     rerender(<DocsPage active slug="docs/es/extract-chd" />);
@@ -982,7 +985,7 @@ Fixture description.
       [...document.querySelectorAll<HTMLMetaElement>('meta[property="og:locale:alternate"]')].map(
         (element) => element.content,
       ),
-    ).toEqual(["en_US", "pt_BR", "id_ID", "de_DE"]);
+    ).toEqual(["en_US", "pt_BR", "id_ID", "de_DE", "fr_FR"]);
     expect(document.querySelector('meta[property="article:modified_time"]')).toBeNull();
   });
 
@@ -1137,9 +1140,12 @@ Fixture description.
     ["docs/checksum-roms-browser", "checksum", "/file-checksum", "Calculate ROM checksums"],
     ["docs/convert-to-chd", "compress", "/compress-files?output=chd", "Compress files"],
     ["docs/convert-rvz-to-iso", "extract", "/extract-files", "Extract files"],
-    ["docs/id/convert-to-chd", "compress", "/compress-files?output=chd", "Compress files"],
-    ["docs/id/extract-chd", "extract", "/extract-files", "Extract files"],
-    ["docs/pt-br/convert-rvz-to-iso", "extract", "/extract-files", "Extract files"],
+    ["docs/id/convert-to-chd", "compress", "/id/compress-files?output=chd", "Compress files"],
+    ["docs/id/extract-chd", "extract", "/id/extract-files", "Extract files"],
+    ["docs/fr/extract-chd", "extract", "/fr/extract-files", "Extract files"],
+    ["docs/pt-br/convert-rvz-to-iso", "extract", "/pt-br/extract-files", "Extract files"],
+    ["docs/es/extract-chd", "extract", "/es/extract-files", "Extract files"],
+    ["docs/de/convert-to-chd", "compress", "/de/compress-files?output=chd", "Compress files"],
     ["docs/convert-files-browser", "convert", "/convert-files", "Convert ROMs and disc images"],
     ["docs/convert-game-saves-browser", "convert", "/convert-save", "Convert a game save"],
     ["docs/convert-cia-to-cci", "convert", "/convert-files", "Convert ROMs and disc images"],
@@ -1228,6 +1234,13 @@ Fixture description.
 
     rerender(<DocsPage active slug="docs/apply-bps-patch" />);
     expect(screen.queryByRole("link", { name: "Try with sample files" })).toBeNull();
+  });
+
+  it("localizes the sample practice link on a translated Apply guide", () => {
+    render(<DocsPage active slug="docs/es/apply-rom-patches" />);
+    expect(document.querySelector(".docs-tools .docs-tool-sample")?.getAttribute("href")).toBe(
+      "/es/apply-rom-patches?guide=apply-sample",
+    );
   });
 
   it("points both cheat guide shortcuts and footer links to task pages", () => {

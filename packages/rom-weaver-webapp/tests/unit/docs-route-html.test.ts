@@ -71,7 +71,7 @@ describe("createDocsRouteHtml", () => {
   it("emits Open Graph locale tags and localized breadcrumbs for translations", () => {
     const english = createDocsRouteHtml(SHELL, route({ slug: "docs/extract-chd", title: "Extract CHD" }), "prod", "");
     expect(english).toContain('<meta property="og:locale" content="en_US" />');
-    for (const locale of ["pt_BR", "es_ES", "id_ID", "de_DE"]) {
+    for (const locale of ["pt_BR", "es_ES", "id_ID", "de_DE", "fr_FR"]) {
       expect(english).toContain(`<meta property="og:locale:alternate" content="${locale}" />`);
     }
     expect(english).not.toContain('content="en_US" />\n  <meta property="og:locale:alternate"');
@@ -81,6 +81,7 @@ describe("createDocsRouteHtml", () => {
       ["pt-BR", "pt_BR", "Documentação"],
       ["id", "id_ID", "Dokumentasi"],
       ["de", "de_DE", "Dokumentation"],
+      ["fr", "fr_FR", "Documentation"],
     ] as const) {
       const html = createDocsRouteHtml(
         SHELL,
@@ -127,6 +128,7 @@ describe("createDocsRouteHtml", () => {
       '<link rel="alternate" hreflang="es" href="https://rom-weaver.com/docs/es/extract-chd" />',
       '<link rel="alternate" hreflang="id" href="https://rom-weaver.com/docs/id/extract-chd" />',
       '<link rel="alternate" hreflang="de" href="https://rom-weaver.com/docs/de/extract-chd" />',
+      '<link rel="alternate" hreflang="fr" href="https://rom-weaver.com/docs/fr/extract-chd" />',
       '<link rel="alternate" hreflang="x-default" href="https://rom-weaver.com/docs/extract-chd" />',
     ];
     for (const slug of [
@@ -135,6 +137,7 @@ describe("createDocsRouteHtml", () => {
       "docs/es/extract-chd",
       "docs/id/extract-chd",
       "docs/de/extract-chd",
+      "docs/fr/extract-chd",
     ]) {
       const html = createDocsRouteHtml(SHELL, route({ slug }), "prod", "");
       for (const link of expected) expect(html).toContain(link);
@@ -165,6 +168,7 @@ describe("createDocsRouteHtml", () => {
       ["es", "es"],
       ["id", "id"],
       ["de", "de"],
+      ["fr", "fr"],
     ] as const) {
       expect(DOC_ROUTES.filter((doc) => doc.locale === locale).map((doc) => doc.slug)).toEqual(
         translatedSlugs.map((slug) => slug.replace("docs/", `docs/${prefix}/`)),
@@ -211,6 +215,26 @@ describe("createDocsRouteHtml", () => {
         "Prüfsummenfehler einer ROM beheben",
         "Pokémon-Spielstände online bearbeiten",
         "ROMs im Browser spielen und testen",
+      ],
+    ],
+    [
+      "fr",
+      "fr",
+      [
+        "Convertir CHD en ISO, BIN/CUE ou GDI en ligne",
+        "Convertir ISO ou BIN/CUE en CHD en ligne",
+        "Convertir RVZ en ISO en ligne",
+        "Patcher une ROM : BPS, IPS, UPS ou xdelta",
+        "Décompresser Z3DS ou ZCCI en CCI en ligne",
+        "Convertir ISO en RVZ en ligne",
+        "Compresser 3DS en Z3DS et ZCCI en ligne",
+        "Convertir CIA en CCI : fichiers 3DS en ligne",
+        "Appliquer un patch BPS à une ROM en ligne",
+        "Appliquer un patch IPS à une ROM en ligne",
+        "Appliquer un patch xdelta sur ROM ou disque",
+        "Corriger une erreur de somme de contrôle",
+        "Modifier des sauvegardes Pokémon en ligne",
+        "Jouer et tester des ROM en ligne",
       ],
     ],
   ])("publishes each %s guide with localized titles", (locale, prefix, titles) => {
@@ -362,6 +386,27 @@ describe("documentation sample links", () => {
     expect(html).toContain('href="/compress-files"');
     expect(html).not.toContain("https://rom-weaver.com");
   });
+
+  it("points translated guides at localized tool routes and keeps docs and sample links unchanged", () => {
+    const markdown =
+      "# Example\n\nIntro.\n\n[tool](https://rom-weaver.com/apply-rom-patches?x=1#top)\n[home](https://rom-weaver.com/)\n[docs](https://rom-weaver.com/docs/faq)\n[sample](https://rom-weaver.com/hello-world.nes)\n[archive](https://rom-weaver.com/first-weave.zip)\n";
+    for (const [locale, prefix] of [
+      ["es", "es"],
+      ["de", "de"],
+      ["pt-BR", "pt-br"],
+      ["id", "id"],
+      ["fr", "fr"],
+    ]) {
+      const { html } = createDocRoute({ ...source, locale, slug: `docs/${prefix}/example` }, markdown);
+      const toolPrefix = `/${prefix}`;
+      const homeHref = `/${prefix}`;
+      expect(html).toContain(`href="${toolPrefix}/apply-rom-patches?x=1#top"`);
+      expect(html).toContain(`href="${homeHref}"`);
+      expect(html).toContain('href="/docs/faq"');
+      expect(html).toContain('href="/hello-world.nes"');
+      expect(html).toContain('href="/first-weave.zip"');
+    }
+  });
 });
 
 describe("translated guide metadata", () => {
@@ -385,5 +430,14 @@ describe("published doc titles", () => {
   it("keeps every production page title under 70 characters", () => {
     const tooLong = DOC_ROUTES.map((doc) => createDocsSeoMetadata(doc).title).filter((title) => title.length >= 70);
     expect(tooLong).toEqual([]);
+  });
+
+  it("includes .3ds and .cci in the Z3DS extract title", () => {
+    const doc = DOC_ROUTES.find((route) => route.slug === "docs/extract-z3ds");
+    if (!doc) throw new Error("docs/extract-z3ds is missing");
+    const title = createDocsSeoMetadata(doc).title;
+    expect(title).toContain(".3ds");
+    expect(title).toContain(".cci");
+    expect(title.length).toBeLessThanOrEqual(60);
   });
 });

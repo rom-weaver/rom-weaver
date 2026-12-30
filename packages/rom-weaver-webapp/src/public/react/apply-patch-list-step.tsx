@@ -59,6 +59,10 @@ const mixListEntries = (
   return mixedEntries;
 };
 
+/** Where the empty patch prompt goes: under the cheat picker when the page leads with cheats. */
+const placeEmptyPrompt = (prompt: ReactNode, cheatsLead: boolean) =>
+  cheatsLead ? { above: null, below: prompt } : { above: prompt, below: null };
+
 /** The first patch in the chain has no previous output, so its "previous" is the ROM. */
 const resolveBasisChoice = (basis: PatchInputBasis, isChainInput: boolean): PatchInputBasis =>
   isChainInput && basis === "previous" ? "base" : basis;
@@ -278,6 +282,7 @@ const ApplyPatchListStep = ({
   sharedRomChecks,
   stripDisabled,
   cheats,
+  cheatsLead = false,
   woven,
   wrongRomAllowance,
   wrongRomRecovery,
@@ -318,6 +323,8 @@ const ApplyPatchListStep = ({
   /** The cheat stack has a card switched On, so stripping is not on offer. */
   stripDisabled?: boolean;
   cheats?: CheatStackRenderState;
+  /** The page is about cheats: the cheat picker goes above the empty patch prompt. */
+  cheatsLead?: boolean;
   woven?: boolean;
   wrongRomAllowance?: WrongRomAllowance;
   /** The way on from a wrong ROM, shown on the first card that needs another one. */
@@ -381,6 +388,7 @@ const ApplyPatchListStep = ({
     if (!snapshot.hasCheats) return;
     cheatOrderCallbackRef.current?.(getCheatOrder(snapshot.entries, snapshot.disabledFlags));
   }, [cheatOrderKey]);
+  const emptyPrompt = placeEmptyPrompt(total === 0 ? emptyState : null, cheatsLead);
   const disabledCount = (disabledFlags || []).filter(Boolean).length;
   const enabledBytes = patches.reduce(
     (sum, item, index) => (disabledFlags?.[index] ? sum : sum + (item.fileSize || 0)),
@@ -477,7 +485,7 @@ const ApplyPatchListStep = ({
           onCancel={closeBulkEditor}
         />
       ) : null}
-      {total === 0 ? emptyState : null}
+      {emptyPrompt.above}
       <div
         className="cards patch-cards workflow-file-list"
         id="rom-weaver-list-patch-stack"
@@ -537,6 +545,7 @@ const ApplyPatchListStep = ({
         })}
       </div>
       {cheats?.controls}
+      {emptyPrompt.below}
       {canReorder ? (
         <PatchOrderNote
           disabledFlags={disabledFlags}

@@ -95,6 +95,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.workflow.startOverTitle": msg({ id: "ui.workflow.startOverTitle", message: "Clear this page?" }),
   "ui.compress.run": msg({ id: "ui.compress.run", message: "Compress" }),
+  "ui.compress.runDownload": msg({ id: "ui.compress.runDownload", message: "Compress & download" }),
   "ui.hero.convertThesis": msg({ id: "ui.hero.convertThesis", message: "Convert ROMs and disc images in one step." }),
   "ui.hero.convertDescription": msg({
     id: "ui.hero.convertDescription",
@@ -118,6 +119,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.convert.patchAction": msg({ id: "ui.convert.patchAction", message: "Open in Create" }),
   "ui.convert.run": msg({ id: "ui.convert.run", message: "Convert" }),
+  "ui.convert.runDownload": msg({ id: "ui.convert.runDownload", message: "Convert & download" }),
   "ui.selection.selectAll": msg({ id: "ui.selection.selectAll", message: "Select all" }),
   "ui.selection.clearAll": msg({ id: "ui.selection.clearAll", message: "Clear all" }),
   "ui.selection.count": msg({ id: "ui.selection.count", message: "{selected} of {total} selected" }),
@@ -816,6 +818,10 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.apply.itemCount": msg({ id: "ui.apply.itemCount", message: "{count, plural, one {# item} other {# items}}" }),
   "ui.apply.loadFailed": msg({ id: "ui.apply.loadFailed", message: "rom-weaver didn't load. Reload the page." }),
   "ui.apply.needsPatches": msg({ id: "ui.apply.needsPatches", message: "Add your patch files" }),
+  "ui.apply.needsPatchesOptional": msg({
+    id: "ui.apply.needsPatchesOptional",
+    message: "Add your patch files (optional)",
+  }),
   "ui.create.sourceMode.label": msg({ id: "ui.create.sourceMode.label", message: "Create patch from" }),
   "ui.create.sourceMode.rom": msg({ id: "ui.create.sourceMode.rom", message: "Modified ROM" }),
   "ui.create.sourceMode.patches": msg({ id: "ui.create.sourceMode.patches", message: "Patches & cheats" }),
@@ -3091,6 +3097,12 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.select.addPatches",
     message: "{count, plural, one {Add # patch} other {Add # patches}}",
   }),
+  "ui.checksum.notAvailable": msg({ id: "ui.checksum.notAvailable", message: "Not available" }),
+  "ui.checksum.md5Mismatch": msg({
+    id: "ui.checksum.md5Mismatch",
+    message:
+      "This file does not match the MD5 you entered. The value may be a RetroAchievements hash. Calculate RA to check.",
+  }),
   "ui.checksum.compareLabel": msg({ id: "ui.checksum.compareLabel", message: "Compare with an expected checksum" }),
   "ui.checksum.comparePlaceholder": msg({
     id: "ui.checksum.comparePlaceholder",
@@ -3176,6 +3188,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.hero.applyIpsGuide": msg({ id: "ui.hero.applyIpsGuide", message: "Apply an IPS patch" }),
   "ui.hero.applyUpsGuide": msg({ id: "ui.hero.applyUpsGuide", message: "Apply a UPS patch" }),
   "ui.hero.applyXdeltaGuide": msg({ id: "ui.hero.applyXdeltaGuide", message: "Apply an xdelta patch" }),
+  "ui.hero.applyPpfGuide": msg({ id: "ui.hero.applyPpfGuide", message: "Apply a PPF patch" }),
   "ui.hero.cheatsGuide": msg({ id: "ui.hero.cheatsGuide", message: "Read the cheat codes guide" }),
   "ui.hero.checksumGuide": msg({ id: "ui.hero.checksumGuide", message: "Read the Checksum guide" }),
   "ui.hero.weaveDescription": msg({

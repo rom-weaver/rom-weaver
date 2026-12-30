@@ -44,6 +44,7 @@ Confira nas notas do autor a região, a revisão e o checksum. Veja também se a
 | BPS e UPS | O patch guarda o CRC32 da ROM certa, e o Aplicar compara para você |
 | xdelta e VCDIFF | Depende de como o patch foi criado; compare também o checksum publicado pelo autor |
 | IPS e IPS32 | Nenhuma; compare o checksum publicado pelo autor em [Checksum](https://rom-weaver.com/file-checksum) |
+| PPF | Tamanho ou bloco de amostra conforme a versão; veja o [guia de PPF](../../how-to/apply-ppf-patch-browser.md) (em inglês) do aplicador de PPF online |
 
 Com IPS, a aplicação pode terminar sem erro mesmo na ROM errada.
 

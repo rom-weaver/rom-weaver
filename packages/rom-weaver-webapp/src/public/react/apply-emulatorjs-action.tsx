@@ -7,7 +7,7 @@ import {
   prepareEntry,
   releaseLargeEntries,
   setCurrentGame,
-  setMsu1Files,
+  applyMsu1Pack,
 } from "./emulator-session-store.ts";
 import { prepareEmulatorAudioContext, requestEmulatorStartFromUserAction } from "./emulator-audio-context.ts";
 import { createEmulatorGameIdentity } from "./components/emulator-document.ts";
@@ -106,7 +106,7 @@ export const EmulatorJsAction = ({
       fileName: retained.fileName,
     });
     prepareEmulatorAudioContext(gameName);
-    if (packFiles) setMsu1Files(retained.id, packFiles);
+    applyMsu1Pack(retained.id, packFiles);
     setCurrentGame(retained.id);
     requestEmulatorStartFromUserAction(gameName);
     onSelectView?.("test");
@@ -144,7 +144,7 @@ export const EmulatorJsAction = ({
         fileName: renameRomToOutput(output.fileName, loaded.fileName),
         id: output.id,
         platform,
-        ...(packFiles ? { pendingMsu1Files: packFiles } : {}),
+        ...(packFiles ? { applyMsu1Files: packFiles, pendingMsu1Files: packFiles } : {}),
         ...loadedRomStorageFields(loaded),
         source: "apply" as const,
       };

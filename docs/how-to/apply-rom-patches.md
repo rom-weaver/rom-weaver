@@ -114,7 +114,7 @@ Add the supplied `.xdelta`, `.delta`, `.dat`, or `.vcdiff` and the exact image o
 
 ## Apply a PPF patch
 
-Add the `.ppf` and exact ROM or track. Check the image layout and checksum; include the CUE and every BIN track for a BIN/CUE disc. For PPF3 undo data, see [Undo PPF](undo-ppf-browser.md).
+Add the `.ppf` and exact ROM or track. Check the image layout and checksum; include the CUE and every BIN track for a BIN/CUE disc. [How to apply a PPF patch](apply-ppf-patch-browser.md) covers PPF1–PPF3, PS1 and PS2 disc images, PPF-O-Matic compatibility, and source checks. For PPF3 undo data, see [Undo PPF](undo-ppf-browser.md).
 
 ## Apply APS, APSGBA, RUP, and other patch formats
 

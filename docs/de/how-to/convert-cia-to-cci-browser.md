@@ -1,6 +1,6 @@
 # CIA in CCI umwandeln
 
-Wandle ein entschlüsseltes Nintendo-3DS-Paket `.cia` im Browser in ein `.cci`-Kartuschen-Image um. Nichts wird hochgeladen, und die Partitionen bleiben unverändert.
+Wandle ein entschlüsseltes Nintendo-3DS-Paket `.cia` im Browser in ein `.cci`-Image um. Nur CIA zu CCI, nicht CCI zu CIA. Ohne Upload.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -17,7 +17,7 @@ Wandle ein entschlüsseltes Nintendo-3DS-Paket `.cia` im Browser in ein `.cci`-K
 1. Öffne [Umwandeln](https://rom-weaver.com/convert-files).
 2. Füge eine `.cia`-Datei hinzu. Du kannst sie auch hier ablegen oder **CIA-Datei wählen** auf dieser Seite nutzen.
 3. Behalte in **Ausgabe** den Eintrag **CCI** bei. Ändere den Dateinamen, wenn du möchtest.
-4. Wähle **Umwandeln**.
+4. Wähle **Umwandeln und herunterladen**.
 5. Die `.cci`-Datei wird heruntergeladen, sobald sie fertig ist. Falls sie nicht gespeichert wurde, wähle **Herunterladen**.
 
 Wenn du die `.cia` selbst in einer kleineren Datei speichern möchtest, wähle stattdessen **.zcia**. Das erzeugt kein Kartuschen-Image.

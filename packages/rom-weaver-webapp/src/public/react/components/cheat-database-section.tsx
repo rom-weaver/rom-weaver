@@ -819,6 +819,8 @@ export type CheatDatabaseSectionProps = {
   validationMessage?: string;
   positionOffset?: number;
   renderStack?: (stack: CheatStackRenderState) => ReactNode;
+  /** The add button's text. The Apply cheats page uses the short one. */
+  addLabel?: "ui.apply.tutorial.addCheats" | "ui.home.goCheats";
 };
 
 type CheatDatabaseProgress = Pick<
@@ -968,6 +970,7 @@ export const CheatDatabaseSection = ({
   validationMessage,
   positionOffset = 0,
   renderStack,
+  addLabel = "ui.apply.tutorial.addCheats",
 }: CheatDatabaseSectionProps) => {
   const localizer = useUiLocalizer();
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -1227,7 +1230,7 @@ export const CheatDatabaseSection = ({
         <span className="cheat-add-copy">
           <span className="cheat-add-label">
             <WandSparkles aria-hidden="true" />
-            {localizer.message("ui.apply.tutorial.addCheats")}
+            {localizer.message(addLabel)}
           </span>
           <small>
             {unsupportedSystem

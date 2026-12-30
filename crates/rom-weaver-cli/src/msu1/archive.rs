@@ -6,7 +6,10 @@ use rom_weaver_containers::libarchive::{
     list_regular_archive_file_entries, probe_regular_archive_format,
     visit_selected_regular_archive_entries,
 };
-use rom_weaver_core::{TempPathAllocator, copy_cancelable, process_cancellation_token};
+use rom_weaver_core::{
+    TempPathAllocator, copy_cancelable, create_private_dir_all, process_cancellation_token,
+    should_ignore_common_container_file,
+};
 
 use super::super::playlist::leaves_folder;
 use super::{
@@ -73,9 +76,13 @@ fn stage_zip(archive: &Path, temporary: &TempPathAllocator) -> Result<Vec<PackFi
             name,
             folder: crate::weave_apply::parent_dir(archive),
         };
-        if stem_with_extension(&pack_file.name, DATA_EXTENSION).is_some()
-            || parse_track_name(&pack_file.name).is_some()
-        {
+        let is_pack_file = stem_with_extension(&pack_file.name, DATA_EXTENSION).is_some()
+            || parse_track_name(&pack_file.name).is_some();
+        // A Finder ZIP holds a `._` copy of each file, which would count as a second one.
+        if is_pack_file && should_ignore_common_container_file(&entry.path) {
+            continue;
+        }
+        if is_pack_file {
             paths.insert(entry.index, (entry.path, pack_file.path.clone()));
         }
         files.push(pack_file);
@@ -84,7 +91,8 @@ fn stage_zip(archive: &Path, temporary: &TempPathAllocator) -> Result<Vec<PackFi
     if paths.is_empty() {
         return Ok(files);
     }
-    create_staging_dir(temporary)?;
+    let directory = temporary.root().join(temporary.namespace());
+    create_private_dir_all(&directory).io_op(IoOp::CreateDir, &directory)?;
 
     let indices = paths.keys().copied().collect();
     let copied =
@@ -108,18 +116,4 @@ fn stage_zip(archive: &Path, temporary: &TempPathAllocator) -> Result<Vec<PackFi
         ));
     }
     Ok(files)
-}
-
-fn create_staging_dir(temporary: &TempPathAllocator) -> Result<()> {
-    let directory = temporary.root().join(temporary.namespace());
-    let mut builder = fs::DirBuilder::new();
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::DirBuilderExt;
-        builder.mode(0o700);
-    }
-    builder
-        .recursive(true)
-        .create(&directory)
-        .io_op(IoOp::CreateDir, &directory)
 }

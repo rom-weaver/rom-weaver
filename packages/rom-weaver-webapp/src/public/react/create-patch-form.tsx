@@ -444,6 +444,10 @@ const canHandToApply = (completedOutput: CompletedCreateOutput | null, original:
   !!completedOutput?.getBlob && original instanceof File && (completedOutput.size ?? 0) <= MAX_TRY_PATCH_BYTES;
 
 /** The drop zone's message about the files it was given, or null when there is none. */
+/** With the original loaded, the add row asks for the missing file by the same name as step 3. */
+const getAddRowMessageId = (original: BinarySource | null, modified: BinarySource | null) =>
+  original && !modified ? "ui.create.needsModified" : "ui.drop.addRom";
+
 const renderDropFeedback = ({
   identicalSources,
   localizer,
@@ -1406,7 +1410,7 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
     ),
     dropZone: {
       accept: createFileInputAccept.unifiedApply,
-      addLabel: localizer.message("ui.drop.addRom"),
+      addLabel: localizer.message(getAddRowMessageId(original, modified)),
       afterDropZone: renderDropFeedback({
         identicalSources,
         localizer,

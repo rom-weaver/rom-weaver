@@ -19,6 +19,8 @@ const CATALOG_LOADERS: Record<LocaleCode, () => Promise<Messages>> = {
   de: () => import("./locales/de.ts").then((module) => module.messages),
   es: () => import("./locales/es.ts").then((module) => module.messages),
   "pt-br": () => import("./locales/pt-br.ts").then((module) => module.messages),
+  id: () => import("./locales/id.ts").then((module) => module.messages),
+  fr: () => import("./locales/fr.ts").then((module) => module.messages),
 };
 
 /** Catalogs available synchronously. English is present from module load. */
@@ -79,6 +81,8 @@ const LOCALE_LABELS: Record<LocaleCode, string> = {
   en: "English",
   es: "Español",
   "pt-br": "Português (Brasil)",
+  id: "Bahasa Indonesia",
+  fr: "Français",
 };
 
 // The default locale leads (it is the fallback every other catalog degrades to);

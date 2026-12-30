@@ -89,6 +89,8 @@ describe("localized tool routes", () => {
       { code: "es", hreflang: "es", htmlLang: "es", ogLocale: "es_ES", prefix: "es" },
       { code: "de", hreflang: "de", htmlLang: "de", ogLocale: "de_DE", prefix: "de" },
       { code: "pt-br", hreflang: "pt-BR", htmlLang: "pt-BR", ogLocale: "pt_BR", prefix: "pt-br" },
+      { code: "id", hreflang: "id", htmlLang: "id", ogLocale: "id_ID", prefix: "id" },
+      { code: "fr", hreflang: "fr", htmlLang: "fr", ogLocale: "fr_FR", prefix: "fr" },
     ]);
     expect(workflowHtmlLang("pt-br")).toBe("pt-BR");
     expect(workflowHtmlLang("en")).toBe("en");
@@ -118,6 +120,8 @@ describe("localized tool routes", () => {
       { hreflang: "es", slug: "es" },
       { hreflang: "de", slug: "de" },
       { hreflang: "pt-BR", slug: "pt-br" },
+      { hreflang: "id", slug: "id" },
+      { hreflang: "fr", slug: "fr" },
       { hreflang: "x-default", slug: "" },
     ]);
     expect(workflowLanguageAlternates("apply-rom-patches").map(({ slug }) => slug)).toEqual([
@@ -125,14 +129,16 @@ describe("localized tool routes", () => {
       "es/apply-rom-patches",
       "de/apply-rom-patches",
       "pt-br/apply-rom-patches",
+      "id/apply-rom-patches",
+      "fr/apply-rom-patches",
       "apply-rom-patches",
     ]);
     expect(workflowOgLocales("en")).toEqual({
-      alternates: ["es_ES", "de_DE", "pt_BR"],
+      alternates: ["es_ES", "de_DE", "pt_BR", "id_ID", "fr_FR"],
       current: "en_US",
     });
     expect(workflowOgLocales("pt-br")).toEqual({
-      alternates: ["en_US", "es_ES", "de_DE"],
+      alternates: ["en_US", "es_ES", "de_DE", "id_ID", "fr_FR"],
       current: "pt_BR",
     });
   });

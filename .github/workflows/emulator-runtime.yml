@@ -216,6 +216,7 @@ jobs:
         if: runner.os != 'Windows'
         with:
           tools: node rust
+          # Outside the runtime key: raise "runtime-key revision" when this changes.
           apt-packages: ${{ runner.os == 'Linux' && 'cmake ninja-build pkg-config clang libclang-dev nasm libgl-dev zlib1g-dev' || '' }}
           rust-targets: ${{ matrix.cargo-target }}
           # No cache-save override: setup-build-env saves only from main, so
@@ -231,6 +232,7 @@ jobs:
           # an older one. So the Linux leg's cache is named after its runner.
           cargo-cache-key: ${{ runner.os == 'Linux' && format('{0}-{1}', matrix.platform, matrix.runner) || matrix.platform }}
 
+      # Outside the runtime key: raise "runtime-key revision" when this changes.
       - name: Install Rosetta
         if: matrix.rosetta
         run: |
@@ -255,6 +257,7 @@ jobs:
           toolchain: ${{ steps.rust.outputs.version }}
 
       # Under Rosetta, x64 Node starts the build's tools as x86_64.
+      # Outside the runtime key: raise "runtime-key revision" when this changes.
       - uses: actions/setup-node@v7
         if: runner.os == 'Windows' || matrix.rosetta
         with:

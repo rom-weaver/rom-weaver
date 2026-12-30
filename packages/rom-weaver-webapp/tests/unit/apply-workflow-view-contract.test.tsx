@@ -28,6 +28,7 @@ import type { PendingDrop } from "../../src/public/react/use-unified-apply-drop.
 // this contract on markup, not on the identify data.
 const {
   addEntry,
+  applyMsu1Pack,
   getApplyEntry,
   loadEmulatorRom,
   prepareEmulatorAudioContext,
@@ -37,6 +38,7 @@ const {
   lookupExpectedRom,
 } = vi.hoisted(() => ({
   addEntry: vi.fn(),
+  applyMsu1Pack: vi.fn(),
   getApplyEntry: vi.fn().mockReturnValue(null),
   loadEmulatorRom: vi.fn(),
   lookupExpectedRom: vi.fn(),
@@ -54,6 +56,7 @@ vi.mock("../../src/public/react/components/emulator-load-rom.ts", () => ({
 }));
 vi.mock("../../src/public/react/emulator-session-store.ts", () => ({
   addEntry,
+  applyMsu1Pack,
   getApplyEntry,
   prepareEntry,
   releaseLargeEntries: () => undefined,
@@ -150,6 +153,7 @@ const cheatsStep = <div data-testid="cheats-step">cheats</div>;
 
 const renderView = ({
   cheatsOn,
+  cheatsPage,
   cheatsPresent,
   weaveMetaById,
   weaveExpectedRomChecks,
@@ -171,6 +175,7 @@ const renderView = ({
   ui,
 }: {
   cheatsOn?: boolean;
+  cheatsPage?: boolean;
   cheatsPresent?: boolean;
   weaveMetaById?: Parameters<typeof ApplyWorkflowFormView>[0]["weaveMetaById"];
   weaveExpectedRomChecks?: Parameters<typeof ApplyWorkflowFormView>[0]["weaveExpectedRomChecks"];
@@ -208,6 +213,7 @@ const renderView = ({
     <RomWeaverSettingsProvider settings={resolvedSettings}>
       <ApplyWorkflowFormView
         cheatsOn={cheatsOn}
+        cheatsPage={cheatsPage}
         cheatsPresent={cheatsPresent}
         weaveMetaById={weaveMetaById}
         cheats={({ renderStack }) =>
@@ -1441,6 +1447,20 @@ describe("apply workflow view - staged bench", () => {
     expect(drop?.compareDocumentPosition(cheats as Node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it.each([
+    { cheatsFirst: true, mode: "apply" as const, prompt: "Add your patch files (optional)" },
+    { cheatsFirst: false, mode: "create" as const, prompt: "Add your patch files" },
+  ])("orders the cheats page prompts in $mode mode", ({ cheatsFirst, mode, prompt }) => {
+    const ui = { ...createEmptyPatcherUiState(), romInputs: [romRow("game.bin")] };
+    const { container } = renderView({ cheatsPage: true, mode, ui });
+    const patchStep = container.querySelector("#rom-weaver-row-patch-stack");
+    const drop = patchStep?.querySelector(".needs-input");
+    const cheats = container.querySelector("[data-testid=cheats-step]");
+    expect(drop?.textContent).toBe(prompt);
+    const position = cheats?.compareDocumentPosition(drop as Node) ?? 0;
+    expect(Boolean(position & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(cheatsFirst);
+  });
+
   it("uses a matched title on the ROM card and keeps it out of Checks", () => {
     const rom = romRow("game.bin");
     rom.info = {
@@ -1927,6 +1947,7 @@ describe("apply workflow view - completed output actions", () => {
     await act(async () => fireEvent.click(button));
     await vi.waitFor(() => expect(setCurrentGame).toHaveBeenCalledWith("retained"));
     expect(prepareEntry).toHaveBeenCalledWith("retained");
+    expect(applyMsu1Pack).toHaveBeenCalledWith("retained", undefined);
     expect(addEntry).not.toHaveBeenCalled();
     expect(prepareEmulatorAudioContext).toHaveBeenCalled();
   });

@@ -364,7 +364,10 @@ fn run_staged(
         Commands::Extract(args) => args.output = out_dir.clone(),
         Commands::Compress(args) => args.output = payload.clone(),
         Commands::Convert(args) => args.output = payload.clone(),
-        Commands::Patch(PatchCommands::Apply(args)) => args.output = Some(payload.clone()),
+        Commands::Patch(PatchCommands::Apply(args)) => {
+            args.output = Some(payload.clone());
+            args.writes_stdout = binary_stdout;
+        }
         Commands::Patch(PatchCommands::Create(args)) => {
             args.output = Some(payload.clone());
             fallback = Some(payload.clone());

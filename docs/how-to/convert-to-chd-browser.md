@@ -42,7 +42,7 @@ For hard-disk or raw BIN images, choose **CHD** as the **Apply** or **Weave** ou
 1. In **Output**, choose **CHD**.
 2. Keep the name beside `.chd` or enter a new name without the extension.
 3. Keep the default codecs, or open **Options** to change compression settings.
-4. Select **Compress** and wait for the result.
+4. Select **Compress & download** and wait for the result.
 5. The `.chd` file downloads when it is ready. If it did not save, select the **Download** button.
 
 The output picker offers CHD only for compatible disc inputs. Changing an extension does not convert the disc.
@@ -73,7 +73,7 @@ A CD dump often has one `.cue` sheet and one `.bin` file per track. A two-track 
 - `game (Track 1).bin`
 - `game (Track 2).bin`
 
-Add all three files to **Inputs** and choose **CHD**. Enter `game` as the output filename, then select **Compress**. Both tracks download in `game.chd`.
+Add all three files to **Inputs** and choose **CHD**. Enter `game` as the output filename, then select **Compress & download**. Both tracks download in `game.chd`.
 
 If the sheet names a single `.bin`, add just that file and the `.cue`.
 

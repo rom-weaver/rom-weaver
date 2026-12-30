@@ -68,7 +68,7 @@ const LOAD_BEARING_UI_IDS = [
 
 describe("ui catalog", () => {
   it("covers the load-bearing chrome ids in every shipped locale", () => {
-    for (const locale of ["en", "es", "de"]) {
+    for (const locale of ["en", "es", "de", "fr", "id"]) {
       const catalog = MESSAGE_CATALOGS[locale];
       expect(catalog, locale).toBeTruthy();
       for (const id of LOAD_BEARING_UI_IDS) {
@@ -110,6 +110,14 @@ describe("ui catalog", () => {
     expect(en.message("ui.step.apply")).toBe("Apply");
     expect(es.message("settings.byteUnits")).toBe("Unidades de tamaño de archivo");
     expect(de.message("settings.byteUnits")).toBe("Dateigrößeneinheiten");
+    const fr = createLocalizer("fr");
+    const id = createLocalizer("id");
+    expect(fr.message("ui.common.copy")).toBe("Copier");
+    expect(id.message("ui.common.copy")).toBe("Salin");
+    expect(fr.message("ui.step.apply")).toBe("Appliquer");
+    expect(id.message("ui.step.apply")).toBe("Terapkan");
+    expect(fr.message("settings.byteUnits")).toBe("Unités de taille de fichier");
+    expect(id.message("settings.byteUnits")).toBe("Satuan ukuran berkas");
   });
 
   it("falls back to English per-id for unknown ids in a partial locale", () => {
@@ -183,6 +191,8 @@ describe("LOCALE_OPTIONS", () => {
       "English",
       "Deutsch",
       "Español",
+      "Français",
+      "Bahasa Indonesia",
       "Português (Brasil)",
     ]);
   });
@@ -194,8 +204,9 @@ describe("LOCALE_OPTIONS", () => {
 
 describe("locale negotiation", () => {
   it("selects exact and regional catalog locales", () => {
-    expect(negotiateLocale(["fr", "DE-de"])).toBe("de-de");
-    expect(negotiateLocale(["not a locale", "fr"])).toBe("en");
+    expect(negotiateLocale(["fr", "DE-de"])).toBe("fr");
+    expect(negotiateLocale(["it", "DE-de"])).toBe("de-de");
+    expect(negotiateLocale(["not a locale", "it"])).toBe("en");
     expect(negotiateLocale()).toBe("en");
   });
 

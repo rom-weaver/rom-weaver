@@ -773,11 +773,13 @@ impl CliApp {
         Self::validate_trim_destination(source, destination, in_place)?;
         if in_place || source == destination {
             let mut input = File::options().read(true).write(true).open(source)?;
-            if target_size < original_size {
-                input.set_len(target_size)?;
-            } else if target_size > original_size {
-                input.seek(SeekFrom::Start(original_size))?;
-                Self::write_padding_bytes(&mut input, target_size - original_size, fill_byte)?;
+            match target_size.cmp(&original_size) {
+                std::cmp::Ordering::Less => input.set_len(target_size)?,
+                std::cmp::Ordering::Greater => {
+                    input.seek(SeekFrom::Start(original_size))?;
+                    Self::write_padding_bytes(&mut input, target_size - original_size, fill_byte)?;
+                }
+                std::cmp::Ordering::Equal => {}
             }
             return Ok(());
         }
@@ -798,9 +800,7 @@ impl CliApp {
                 "trim source ended after {copied} bytes; expected {copy_len} bytes"
             )));
         }
-        if target_size > copy_len {
-            Self::write_padding_bytes(&mut output, target_size - copy_len, fill_byte)?;
-        }
+        Self::write_padding_bytes(&mut output, target_size - copy_len, fill_byte)?;
         output.flush()?;
         Ok(())
     }

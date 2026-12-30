@@ -436,6 +436,9 @@ fn tools_msu1_reads_zip_and_msu1_packs_and_cleans_staging() {
                 ("Sound Pack/Game-2.pcm", b"MSU1\0\0\0\0"),
                 ("Extras/other.pcm", b"unrelated"),
                 ("Extras/readme.txt", b"notes"),
+                // What Finder adds to a ZIP.
+                ("__MACOSX/Sound Pack/._Game.msu", b"resource fork"),
+                ("Sound Pack/._Game-01.pcm", b"resource fork"),
             ],
         );
         let out = temp.path().join(format!("Output {extension}"));

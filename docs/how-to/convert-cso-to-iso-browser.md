@@ -33,7 +33,7 @@ A `.ciso` file can be a PSP CSO or a GameCube CISO. rom-weaver detects the layou
 1. Open [Convert](https://rom-weaver.com/convert-files).
 2. Add one `.cso`, `.ciso`, or `.zso` file under **ROMs and files**.
 3. In **Output**, keep **Raw / extracted**.
-4. Select **Convert** and save the `.iso` when it downloads.
+4. Select **Convert & download** and save the `.iso` when it downloads.
 
 Convert offers only **Raw / extracted** for a CSO or ZSO input. It does not turn one into CHD or RVZ in the same run. To compress the extracted ISO to CHD, follow the [CHD converter](convert-to-chd-browser.md).
 

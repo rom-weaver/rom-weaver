@@ -16,6 +16,8 @@ type RelatedStripProps = {
   entryKey: string;
   /** The same handler the nav uses to switch tabs; never resolved here. */
   onSelectTab: (id: string) => void;
+  /** Guide locale for localized tool links; omitted on workflow results. */
+  locale?: string;
 };
 
 /**
@@ -28,7 +30,7 @@ type RelatedStripProps = {
  * branch on the alpha setting. The prerendered HTML must match every client's
  * first render (see readHydrationAlphaToolsEnabled in webapp.ts).
  */
-const RelatedStrip = ({ entryKey, onSelectTab }: RelatedStripProps) => {
+const RelatedStrip = ({ entryKey, locale, onSelectTab }: RelatedStripProps) => {
   const localizer = useUiLocalizer();
   const appBaseUrl = useAppBaseUrl();
   const entry = RELATED_LINKS[entryKey];
@@ -48,7 +50,7 @@ const RelatedStrip = ({ entryKey, onSelectTab }: RelatedStripProps) => {
           );
           const isPlainTool = !(tool.entry || tool.mode || tool.output);
           const href = appendRequestedOutput(
-            appendCreatorMode(appPathHref(tool.entry ?? VIEW_TO_ROUTE_SLUG[tool.view], appBaseUrl), tool.mode),
+            appendCreatorMode(appPathHref(tool.entry ?? VIEW_TO_ROUTE_SLUG[tool.view], appBaseUrl, locale), tool.mode),
             tool.output,
           );
           return (
@@ -65,7 +67,7 @@ const RelatedStrip = ({ entryKey, onSelectTab }: RelatedStripProps) => {
         })}
         {guideRoute ? (
           <li>
-            <a className="related-row related-row-guide" href={appPathHref(guideRoute.slug, appBaseUrl)}>
+            <a className="related-row related-row-guide" href={appPathHref(guideRoute.slug, appBaseUrl, locale)}>
               <span className="related-kind mono">{localizer.message("ui.related.kindGuide")}</span>
               <span className="related-label">{guideRoute.label}</span>
               <span className="related-hint">{localizer.message("ui.related.hintGuide")}</span>

@@ -399,3 +399,97 @@ fn empty_directory_extent_may_use_an_ancestor_sector() {
     assert_eq!(table.file_tree(&mut image).unwrap().len(), 1);
     assert!(table.walk_path(&mut image, "/loop").is_ok());
 }
+
+#[test]
+fn errors_convert_to_their_display_text() {
+    let error = util::Error::<std::io::Error>::DirectoryEmpty;
+    let text = error.to_string();
+
+    assert!(!text.is_empty());
+    assert_eq!(String::from(error), text);
+}
+
+#[test]
+fn a_name_that_prefixes_another_sorts_before_it() {
+    use std::cmp::Ordering;
+
+    assert_eq!(util::cmp_ignore_case_utf8("a", "AB"), Ordering::Less);
+    assert_eq!(util::cmp_ignore_case_utf8("AB", "a"), Ordering::Greater);
+    assert_eq!(util::cmp_ignore_case_utf8("ab", "AB"), Ordering::Equal);
+}
+
+#[test]
+fn a_blank_directory_entry_is_not_listed() {
+    for fill in [0x00, 0xff] {
+        let table = layout::DirectoryEntryTable::new(2048, 33);
+        let mut bytes = vec![0; 34 * layout::SECTOR_SIZE as usize];
+        bytes[33 * 2048..33 * 2048 + 0xe].fill(fill);
+        let mut image = BoundedImage {
+            bytes,
+            reads_left: 64,
+        };
+
+        let entries = table
+            .walk_dirent_tree(&mut image)
+            .expect("walk a blank table");
+
+        assert!(entries.is_empty(), "fill {fill:#04x}: {entries:?}");
+    }
+}
+
+#[test]
+fn the_volume_descriptor_reads_its_root_entry() {
+    let (table, mut image) = cyclic_image(false);
+
+    let root = layout::VolumeDescriptor::new(table)
+        .root_dirent(&mut image)
+        .expect("read the root entry")
+        .expect("the root table holds an entry");
+
+    assert_eq!(root.name_str::<std::io::Error>().unwrap(), "z");
+}
+
+#[test]
+fn path_lookup_rejects_an_empty_path_and_the_root() {
+    let (table, mut image) = cyclic_image(false);
+
+    for path in ["", "/"] {
+        let error = table.walk_path(&mut image, path).unwrap_err();
+        assert!(matches!(error, util::Error::NoDirent), "{path:?}: {error}");
+    }
+}
+
+#[test]
+fn path_lookup_rejects_a_directory_that_holds_itself() {
+    let (table, mut image) = cyclic_image(true);
+
+    let error = table.walk_path(&mut image, "/loop").unwrap_err();
+
+    assert!(matches!(error, util::Error::CyclicDirectory), "{error}");
+}
+
+#[test]
+fn tree_walk_follows_the_right_child() {
+    let table = layout::DirectoryEntryTable::new(2048, 33);
+    let mut bytes = vec![0; 34 * layout::SECTOR_SIZE as usize];
+    let base = 33 * 2048;
+    // `a` at offset 0 with `b` as its right child, 8 words (32 bytes) on.
+    bytes[base + 2..base + 4].copy_from_slice(&8_u16.to_le_bytes());
+    bytes[base + 13] = 1;
+    bytes[base + 14] = b'a';
+    bytes[base + 45] = 1;
+    bytes[base + 46] = b'b';
+    let mut image = BoundedImage {
+        bytes,
+        reads_left: 64,
+    };
+
+    let names: Vec<String> = table
+        .walk_dirent_tree(&mut image)
+        .expect("walk both entries")
+        .iter()
+        .map(|entry| entry.name_str::<std::io::Error>().unwrap().into_owned())
+        .collect();
+
+    assert_eq!(names, ["a", "b"]);
+}

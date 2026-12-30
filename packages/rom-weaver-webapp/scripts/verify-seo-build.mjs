@@ -408,6 +408,7 @@ assertIncludes(llmsTxt, `](${siteOrigin}/apply-rom-patches)`, "llms.txt web app 
 assertIncludes(llmsTxt, `](${siteOrigin}/trim-rom)`, "llms.txt trim link");
 assertIncludes(llmsTxt, `](${siteOrigin}/create-m3u-playlist)`, "llms.txt playlist link");
 assertIncludes(llmsTxt, `](${siteOrigin}/convert-files)`, "llms.txt convert link");
+assertIncludes(llmsTxt, `](${siteOrigin}/docs/apply-ppf-patch)`, "llms.txt PPF guide link");
 assertIncludes(llmsTxt, `](${siteOrigin}/index.md)`, "llms.txt Markdown link");
 assertIncludes(read("index.md"), `](${siteOrigin}/docs.md)`, "home Markdown documentation link");
 if (openapi.servers?.[0]?.url !== siteOrigin) throw new Error(`OpenAPI server must be ${siteOrigin}`);
@@ -626,6 +627,24 @@ assertIncludes(homeHtml, 'href="/docs/extract-z3ds"', "home Z3DS extract guide l
 assertIncludes(homeHtml, 'href="/docs/convert-to-z3ds"', "home Z3DS compress guide link");
 assertIncludes(homeHtml, 'href="/docs/search-rom-checksums"', "home checksum search guide link");
 assertIncludes(homeHtml, 'href="/docs/checksum-roms-browser"', "home checksum guide link");
+for (const slug of [
+  "docs/patch-gba-roms",
+  "docs/patch-snes-roms",
+  "docs/patch-ds-roms",
+  "docs/patch-ps1-games",
+  "docs/convert-wbfs-to-iso",
+  "docs/convert-cso-to-iso",
+  "docs/extract-pbp",
+  "docs/merge-bin-cue",
+  "docs/retroachievements-hash",
+  "docs/gamecube-save-editor",
+  "docs/ds-save-editor",
+  "docs/n64-save-editor",
+  "docs/ps2-save-editor",
+  "docs/snes-save-editor",
+]) {
+  assertIncludes(homeHtml, `href="/${slug}"`, `home ${slug} guide link`);
+}
 const hasClass = (node, className) => {
   const attr = node.attrs?.find((item) => item.name === "class")?.value ?? "";
   return attr.split(/\s+/).includes(className);
@@ -1021,6 +1040,30 @@ for (const route of DOC_ROUTES) {
     throw new Error(`${route.slug} has ${wordCount} visible words; expected at least ${minimumWords}`);
   }
 }
+
+for (const [slug, href] of [
+  ["docs/es/apply-rom-patches", "/es/apply-rom-patches"],
+  ["docs/de/convert-to-chd", "/de/compress-files?output=chd"],
+  ["docs/pt-br/extract-z3ds", "/pt-br/extract-files"],
+  ["docs/id/extract-z3ds", "/id/extract-files"],
+  ["docs/fr/extract-z3ds", "/fr/extract-files"],
+]) {
+  assertIncludes(
+    read(`${slug}.html`),
+    `class="related-row related-row-tool" href="${href}"`,
+    `${slug} localized RelatedStrip tool link`,
+  );
+  assertIncludes(
+    read(`${slug}.html`),
+    `class="btn ghost docs-tool" href="${href}"`,
+    `${slug} localized guide tool link`,
+  );
+}
+assertIncludes(
+  read("docs/es/apply-rom-patches.html"),
+  'class="btn ghost docs-tool docs-tool-sample" href="/es/apply-rom-patches?guide=apply-sample"',
+  "docs/es/apply-rom-patches localized sample link",
+);
 
 // The guides are rendered to HTML at build time, so `marked` must stay a build
 // tool. A parser reaching the bundle would ship MIT-licensed code that the

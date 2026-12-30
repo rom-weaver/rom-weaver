@@ -1,7 +1,6 @@
 #Requires -Version 7
-# Zip one prepared Windows platform package for winget. winget installs only
-# .zip archives and runs no install script. The binary has the identify data
-# built in, so the zip carries no data tree.
+# This package reaches winget as a .zip and runs no install script.
+# The binary includes the identify data, so the archive needs no data tree.
 param(
   [Parameter(Mandatory)] [string] $Package,
   [Parameter(Mandatory)] [string] $Destination

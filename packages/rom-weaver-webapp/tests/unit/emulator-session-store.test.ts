@@ -33,6 +33,7 @@ import {
 } from "../../src/storage/browser/emulator-saves.ts";
 import {
   addEntry,
+  applyMsu1Pack,
   clearApplyEntries,
   dismissClosedGameNotice,
   disposeAllEntries,
@@ -177,6 +178,17 @@ describe("emulator session store", () => {
     expect(getEmulatorSessionState().entries[0].msu1Pack).toBeUndefined();
     disposeEntry("game");
     expect(dispose).toHaveBeenCalledOnce();
+  });
+
+  it("reads a pack from Apply again after a failed read", () => {
+    const files = [new File(["damaged"], "game.zip")];
+    addEntry(entry({ core: "snes", fileName: "game.sfc" }));
+    applyMsu1Pack("game", files);
+    finishMsu1Pack("game", files);
+
+    applyMsu1Pack("game", [...files]);
+
+    expect(getEmulatorSessionState().entries[0].pendingMsu1Files).toEqual(files);
   });
 
   it("releases a disc-sized game and keeps a cartridge-sized one", () => {
