@@ -870,7 +870,8 @@ fn a_failed_tools_msu1_removes_only_the_folders_it_made() {
     }
 }
 
-#[cfg(unix)]
+// macOS clones the pack files, so the file size limit cannot fail the copy there.
+#[cfg(target_os = "linux")]
 #[test]
 fn a_failed_forced_tools_msu1_replaces_no_file() {
     let temp = setup_temp_dir();
