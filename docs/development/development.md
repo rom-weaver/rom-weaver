@@ -145,7 +145,14 @@ Run the complete local quality gate before submitting a change:
 mise run ci
 ```
 
-That task covers Rust formatting, Clippy, generated types, threaded-WASM guards, architecture and verification-selection checks, license inventory, dependency policy, unused dependencies, Markdown linting, workflow/shell/Dockerfile linting, Rust tests, the production WASM build, frontend linting, unit tests, browser/WASM tests, full-browser tests, webapp E2E, and the production frontend build.
+That task covers:
+
+- Rust formatting, Clippy, generated types, and threaded-WASM guards
+- architecture and verification-selection checks, license inventory, dependency policy, and unused dependencies
+- Markdown, workflow, shell, and Dockerfile linting
+- Rust tests and the production WASM build
+- frontend linting, unit tests, browser/WASM tests, full-browser tests, and webapp E2E
+- the production frontend build
 
 The frontend `lint` command is the source of truth for formatting, Oxlint and Biome (including complexity limits), TypeScript, browser compatibility, unused exports, copy/paste duplication, i18n catalog integrity, and the legacy-string audit. The pre-commit hook selects these and the Rust checks from the staged paths; CI runs its lint jobs over the whole tree.
 
@@ -170,7 +177,7 @@ Use the repository's browser-test runner instead of invoking browser Vitest dire
 
 The runner runs the file with the shortest recorded duration alone first, then starts the slowest files first. It orders by the durations recorded in `packages/rom-weaver-webapp/scripts/browser-test-durations.json` and estimates unrecorded files from size. Update that file when a test's runtime changes a lot. A stale or missing entry changes the order and which CI leg runs a file, never whether it runs.
 
-Files that cannot reach browser storage or workers are listed in `packages/rom-weaver-webapp/scripts/browser-test-storage-free-files.json`. A Chromium run gives them one shared Vitest process instead of one each, which saves a Vitest and Chrome start per file. A script test follows each listed file's imports and fails when one reaches storage or a worker. If the shared process fails or stalls, the runner runs its files alone, and only those results count.
+Files that cannot reach browser storage or workers are listed in `packages/rom-weaver-webapp/scripts/browser-test-storage-free-files.json`. A Chromium run gives them one shared Vitest process instead of one each. That saves a Vitest and Chrome start per file. A script test follows each listed file's imports. It fails when one reaches storage or a worker. If the shared process fails or stalls, the runner runs its files alone. Only those results count.
 
 `tests/browser/verify-boot.browser.test.js` boots the patched NES sample in a hidden EmulatorJS player. It needs the pinned EmulatorJS files in `packages/rom-weaver-webapp/vendor/emulatorjs/data`. The `test:browser` scripts fetch them with `node scripts/ensure-emulatorjs.mjs`. Run that command yourself before you run the file alone:
 
@@ -272,7 +279,7 @@ mise run deny-advisories  # advisories only
 mise run machete          # unused Rust dependencies
 ```
 
-The two halves are split because CI treats them differently: licenses and sources gate the build, while advisories run in the deliberately non-gating [`security` job](ci.md#jobs) alongside `npm audit`. Findings show up as job annotations and a run summary, and are still expected to get fixed.
+The two halves are split because CI treats them differently: licenses and sources gate the build, while advisories run as deliberately non-gating scans in [`repo-lint`](ci.md#jobs), alongside `npm audit`. Findings show up as job annotations and a run summary, and are still expected to get fixed.
 
 New crates must resolve to an already-allowed license. When one does not, prefer a per-crate entry in `exceptions` over widening the global `allow` list, and write down why - a scoped entry keeps the next crate carrying that license from landing unnoticed.
 

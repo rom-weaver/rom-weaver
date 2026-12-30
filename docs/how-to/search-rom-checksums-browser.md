@@ -35,7 +35,7 @@ Paste the hexadecimal value without an algorithm label or `0x` prefix. Either le
 
 For SHA-256 and other hashes, use [Checksum](checksum-roms-browser.md). This lookup does not support them.
 
-The lookup treats every 32-character value as an MD5. A RetroAchievements (RA) hash has the same length but covers different bytes, so it does not find the game. Paste the MD5 instead. [Checksum a file](checksum-roms-browser.md) calculates both.
+The lookup treats every 32-character value as an MD5. A RetroAchievements (RA) hash has the same length but covers different bytes, so it does not find the game. Paste the MD5 instead. [Checksum a file](checksum-roms-browser.md) calculates the MD5. It adds the RA hash when rom-weaver detects a console that RetroAchievements supports.
 
 You can also paste a hash into the **Find games (by name/checksum), tools, docs, or settings...** search. On a computer, it is in the top bar. On a phone, it is at the bottom of **Menu**. Select a game to open its details in Identify.
 

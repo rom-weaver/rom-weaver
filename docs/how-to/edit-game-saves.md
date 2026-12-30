@@ -128,6 +128,6 @@ Keep a separate original backup. If the edited copy fails to load, restore it an
 
 - Game guides: [Pokémon](edit-pokemon-saves-browser.md), [Zelda](edit-zelda-saves-browser.md), [Game Boy Advance](edit-gba-saves-browser.md), [Mario](edit-mario-saves-browser.md), and [PS1 memory cards](edit-ps1-saves-browser.md).
 - Console guides: [GameCube](edit-gamecube-saves-browser.md), [Nintendo DS](edit-ds-saves-browser.md), [Nintendo 64](edit-n64-saves-browser.md), [PS2 memory cards](edit-ps2-saves-browser.md), and [Super Nintendo](edit-snes-saves-browser.md).
-- [Test a ROM](test-roms-in-browser.md): game saves, save states, and backups.
+- [Play and test a ROM](test-roms-in-browser.md): game saves, save states, and backups.
 - [Save Editor support](../reference/save-editor.md): exact limits and integrity rules.
 - [Save Editor development](../development/save-editor.md): handler architecture and contributor flow.

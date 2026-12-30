@@ -1,6 +1,6 @@
 # How to edit Pokémon saves online
 
-Edit Generation I to VI [Pokémon saves](https://rom-weaver.com/rom-save-editor). Generations I to V edit trainers, money, and badges. Generation VI edits money, Battle Points, and Poké Miles.
+Edit Generation I to VI [Pokémon saves](https://rom-weaver.com/rom-save-editor). Generations I to V edit trainers, money, and badges. Generation VI edits money, Battle Points, and Poké Miles only.
 
 Items and Pokédex flags depend on the generation. Files stay on your device.
 
@@ -24,7 +24,7 @@ Items and Pokédex flags depend on the generation. Files stay on your device.
 - Nintendo DS: Diamond, Pearl, Platinum, HeartGold, SoulSilver, Black, White, Black 2, and White 2.
 - Nintendo 3DS: X, Y, Omega Ruby, and Alpha Sapphire.
 
-For these games, the editor reads the English retail layouts. It cannot change their party Pokémon or box contents. [Editable fields](../reference/save-editor.md#editable-fields) lists what each generation exposes. Generation IV has no Pokédex or inventory fields. Generation VI has money, Battle Points, and Poké Miles only.
+For these games, the editor reads the English retail layouts. It cannot change their party Pokémon or box contents. [Editable fields](../reference/save-editor.md#editable-fields) lists what each generation exposes. Generation IV has no Pokédex or inventory fields.
 
 The Mystery Dungeon games, Pokémon Trading Card Game, and Pokémon Snap have their own profiles. So do the GameCube games Pokémon Colosseum, Pokémon XD, and Pokémon Box. See [Games by platform](../reference/save-editor.md#games-by-platform).
 
@@ -51,7 +51,7 @@ The editor repairs the save's checksums. Your original file stays unchanged.
 
 ## Test the edited save
 
-Load the copy in your emulator, or select **Choose ROM and test** to play it in the browser. [Test the edited copy](edit-game-saves.md#test-the-edited-copy) covers both.
+Load the copy in your emulator. Or select **Choose ROM and test** to play it in the browser. [Test the edited copy](edit-game-saves.md#test-the-edited-copy) covers both.
 
 ## Can I edit a ROM hack save?
 

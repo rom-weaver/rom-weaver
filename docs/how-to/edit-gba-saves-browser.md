@@ -68,7 +68,7 @@ An unsupported result still lists the likely physical format, such as Flash 128 
 
 ## Test the edited save
 
-Load the copy in your emulator, or select **Choose ROM and test** to play it in the browser. [Test the edited copy](edit-game-saves.md#test-the-edited-copy) covers both.
+Load the copy in your emulator. Or select **Choose ROM and test** to play it in the browser. [Test the edited copy](edit-game-saves.md#test-the-edited-copy) covers both.
 
 ## Related
 

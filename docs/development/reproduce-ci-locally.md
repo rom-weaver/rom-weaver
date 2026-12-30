@@ -226,7 +226,7 @@ mise run quality-mutation wide 0/480
 mise run quality-mutation list
 ```
 
-`wide` covers the containers and CLI crates, the save engine, and core file I/O. The webapp has its own tool, installed on its own. It edits `src` in place and restores it when it ends, so commit or stash your changes first:
+`wide` covers the containers and CLI crates, the save engine, and core file I/O. The webapp has its own tool, installed on its own. It edits `src` in place and restores it when it ends. Commit or stash your changes first:
 
 ```bash
 npm --prefix packages/rom-weaver-webapp/mutation ci --ignore-scripts

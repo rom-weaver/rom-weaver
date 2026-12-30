@@ -117,4 +117,4 @@ irm https://raw.githubusercontent.com/rom-weaver/rom-weaver/main/install.ps1 | i
 Remove-Item Env:ROM_WEAVER_SKIP_ATTESTATION
 ```
 
-Going the other way, `ROM_WEAVER_REQUIRE_ATTESTATION=1` promotes the could-not-run warning to a refusal too, so a binary that could not be verified is not installed. Identify data that could not be verified is skipped, and an unverified documentation archive stops the script.
+Setting `ROM_WEAVER_REQUIRE_ATTESTATION=1` also turns the could-not-run warning into a refusal. A binary that could not be verified is then not installed. Identify data that could not be verified is skipped, and an unverified documentation archive stops the script.

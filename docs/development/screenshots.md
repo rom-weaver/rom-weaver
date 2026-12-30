@@ -33,7 +33,7 @@ Documentation images show real app controls with homebrew samples or a generated
 | `identify-checks` | [Identify a ROM](../how-to/identify-roms-browser.md) | An unknown homebrew ROM with usable checksums |
 | `cheat-step` | [Use cheats](../how-to/use-browser-cheats.md) | A manual ROM-write step in the patch order |
 | `save-editor` | [Edit a save](../how-to/edit-game-saves.md) | Filtered fields and a checked edit preview |
-| `test-player` | [Test a ROM](../how-to/test-roms-in-browser.md) | The homebrew player and its ROM fingerprint |
+| `test-player` | [Play and test a ROM](../how-to/test-roms-in-browser.md) | The homebrew player and its ROM fingerprint |
 | `patch-bps` | [Apply a BPS patch](../how-to/apply-bps-patch-browser.md) | A BPS patch whose checks match |
 | `patch-ips` | [Apply an IPS patch](../how-to/apply-ips-patch-browser.md) | An IPS patch with nothing to compare |
 | `patch-ups` | [Apply a UPS patch](../how-to/apply-ups-patch-browser.md) | A UPS patch whose checks match |
@@ -51,7 +51,7 @@ The webapp build deploys only screenshots a docs page shows. Images only the REA
 
 The manual cheat capture demonstrates the controls, not a useful cheat for the homebrew ROM. The save capture changes a generated Zelda save; it includes no game ROM.
 
-The patch and extract captures use the practice files in `docs/samples/`. The compress captures use the uncompressed originals, which [practice-files.mjs](../../packages/rom-weaver-webapp/scripts/practice-files.mjs) generates. They hold a header and a byte pattern, not a game.
+The extract captures use the practice files in `docs/samples/`. The patch captures use the practice patches there, with a `hello-world.nes` ROM from [first-sample-assets.mjs](../../packages/rom-weaver-webapp/scripts/first-sample-assets.mjs). The compress captures use the uncompressed originals, which [practice-files.mjs](../../packages/rom-weaver-webapp/scripts/practice-files.mjs) generates. They hold a header and a byte pattern, not a game.
 
 ### Captured by hand
 

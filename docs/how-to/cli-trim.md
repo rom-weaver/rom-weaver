@@ -35,7 +35,7 @@ rom-weaver trim --input game.nds --output game-trimmed.nds
 rom-weaver trim --input game.nds --extension trimmed.nds
 ```
 
-This writes `game.trimmed.nds`. In an extension, `{ext}` stands for the original one, which helps with several files: `--extension trim.{ext}` keeps each file's own type.
+This writes `game.trimmed.nds`. In an extension, `{ext}` stands for the original one. That helps with several files: `--extension trim.{ext}` keeps each file's own type.
 
 To trim a whole folder, name it:
 
@@ -64,7 +64,7 @@ The file inside an archive carries the output name without the archive extension
 
 `--in-place` rewrites the source file. Use it instead of pointing `--output` at a symlink or hard link to the input; output aliases are rejected even with `--force`. Keep a known-good copy first; a trimmed ROM is not always the file a patch expects.
 
-A trim prints the name of each file it wrote under a name it chose. `--output` and `--in-place` print nothing on stdout; with `--output`, a terminal shows a `wrote PATH` line on stderr. Add `-v` to list each file it wrote. Warnings and errors always print.
+A trim prints the name of each file it wrote under a name it chose. `--output` and `--in-place` print nothing on stdout. With `--output`, a terminal shows a `wrote PATH` line on stderr. Add `-v` to list each file it wrote. Warnings and errors always print.
 
 ## Make the trim reversible
 

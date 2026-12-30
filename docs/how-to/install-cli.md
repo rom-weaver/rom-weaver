@@ -29,7 +29,7 @@ Each method installs the same `rom-weaver` CLI; pick the one that fits your mach
 
 Every method here installs a binary built for the release: macOS arm64 and x86-64; Linux x86-64 GNU plus x86-64, arm64, and i686 musl; and Windows arm64, x86-64, and x86.
 
-The macOS builds need macOS 11 or later. The install script, Homebrew, and npm use the static musl builds on Linux, which need no particular C library. The x86-64 GNU archive on the [release page](https://github.com/rom-weaver/rom-weaver/releases) needs glibc 2.39 or later.
+The macOS builds need macOS 11 or later. The install script, Homebrew, and npm use the static musl builds on Linux. Those need no particular C library. The x86-64 GNU archive on the [release page](https://github.com/rom-weaver/rom-weaver/releases) needs glibc 2.39 or later.
 
 Release binaries have the identify and cheat databases built in. Some install methods deliver only the executable, so `rom-weaver man --install` adds the manpages. A source build has no built-in data and needs `rom-weaver setup`.
 
