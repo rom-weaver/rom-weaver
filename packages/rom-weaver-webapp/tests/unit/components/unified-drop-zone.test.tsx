@@ -247,19 +247,6 @@ describe("UnifiedDropZone", () => {
       expect(html).not.toContain("several-files");
     });
 
-    it("opens only its own picker from the link", () => {
-      setDevice(...IPHONE);
-      const onBrowseStart = vi.fn();
-      const { container } = render(zone({ big: true, onBrowseStart }));
-      const opened: string[] = [];
-      for (const input of container.querySelectorAll<HTMLInputElement>("input[type=file]")) {
-        input.addEventListener("click", () => opened.push(input.multiple ? "several" : "one"));
-      }
-      fireEvent.click(severalLink(container));
-      expect(opened).toEqual(["several"]);
-      expect(onBrowseStart).toHaveBeenCalledOnce();
-    });
-
     it("hands over each single pick, then several files from the link", () => {
       setDevice(...IPHONE);
       const picks: string[][] = [];

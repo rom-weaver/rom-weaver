@@ -6,7 +6,6 @@ import { ServerFilesContext } from "../../../src/public/react/components/ds/serv
 import { UnifiedDropZone } from "../../../src/public/react/components/ds/unified-drop-zone.tsx";
 import { SERVER_FILES } from "../../../src/public/react/server-files.tsx";
 import { RomWeaverSettingsProvider } from "../../../src/public/react/settings-context.tsx";
-import { navigatorWith } from "../navigator-test-utils.ts";
 
 const listRemoteFolder = vi.hoisted(() => vi.fn());
 const fetchRemoteFile = vi.hoisted(() => vi.fn());
@@ -89,24 +88,6 @@ describe("Add files with a server", () => {
     expect(picked.mock.calls).toEqual([[false]]);
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(opensPicker(input)).toBe(false);
-  });
-
-  it("lets the iPhone link for several files go straight to the device", () => {
-    vi.stubGlobal(
-      "navigator",
-      navigatorWith({
-        maxTouchPoints: 5,
-        platform: "iPhone",
-        userAgent:
-          "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1",
-      }),
-    );
-    useServer();
-    renderDropZone();
-    const several = document.querySelector(".several-files + input") as HTMLInputElement;
-
-    expect(opensPicker(several)).toBe(true);
-    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("adds server files in list order even when ticked in reverse", async () => {

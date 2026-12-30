@@ -212,7 +212,7 @@ const DropZone = ({
   disabled,
   reading: readingLabel,
   onBrowseStart,
-  onBrowseSeveralStart = onBrowseStart,
+  onBrowseSeveralStart,
   onDropStart,
   onFiles,
   id,
@@ -243,7 +243,7 @@ const DropZone = ({
   onDropStart?: () => void;
   /** Fires from the file input's user activation, before the picker opens. */
   onBrowseStart?: (event: MouseEvent<HTMLInputElement>) => void;
-  /** The same for the link that picks several files. Defaults to `onBrowseStart`. */
+  /** The same for the link that picks several files, which does not fire `onBrowseStart`. */
   onBrowseSeveralStart?: (event: MouseEvent<HTMLInputElement>) => void;
   onFiles: (files: File[]) => void;
   id?: string;
