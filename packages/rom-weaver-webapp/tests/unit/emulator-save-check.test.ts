@@ -351,6 +351,28 @@ describe("a Resume", () => {
     expect(await stored()).toEqual([9, 8]);
   });
 
+  it("saves to the same copy each time it resumes an older place", async () => {
+    const place = { data: new Uint8Array([1, 2]), gameId: SHA1, gameName: SHA1, label: "game.sfc" };
+    await importSave([1, 2]);
+    await saveEmulatorStopState(place);
+    await importSave([9, 8]);
+    await markEmulatorStopStateOutdated(SHA1);
+    const first = await play({ takeResumeState: () => new Uint8Array([1, 2]) });
+    await first.checks(2);
+    first.saveInGame([1, 2]);
+    await first.checks(2);
+    await saveEmulatorStopState(place);
+    const second = await play({ takeResumeState: () => new Uint8Array([1, 2]) });
+    await second.checks(2);
+    second.saveInGame([1, 2]);
+    await second.checks(2);
+    second.saveInGame([3, 4]);
+    await second.checks(2);
+    expect(await stored()).toEqual([9, 8]);
+    expect(await stored(`${SHA1}-conflict`)).toEqual([3, 4]);
+    expect(await stored(`${SHA1}-conflict-1`)).toBeUndefined();
+  });
+
   it("stops a player that has not seen a newer save as an older place", async () => {
     await importSave([1, 2]);
     const first = await play();
