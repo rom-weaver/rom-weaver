@@ -7379,6 +7379,11 @@ msgstr "Aplicar patches em jogos de GameCube e Wii"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.patch.noChecksum"
+msgstr "O patch não tem checksum"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.drop.choicePatch"
 msgstr "Aplicar um patch"
 

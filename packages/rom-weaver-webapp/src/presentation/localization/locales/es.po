@@ -7475,6 +7475,11 @@ msgstr "Parchear juegos de GameCube y Wii"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.patch.noChecksum"
+msgstr "El parche no tiene suma de verificación"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.drop.choicePatch"
 msgstr "Parchearla"
 

@@ -87,6 +87,8 @@ type PatchStackItemState = {
   validationState: string;
   /** The preflight has a source CRC32 to compare; otherwise a passing check only means it applied. */
   checksumCompared?: boolean;
+  /** The parsed patch declares no checksum. */
+  noChecksum?: boolean;
   /** This patch's slice of the chain verification plan (drives the chain chip; indices are
    * 0-based positions in the ENABLED chain, mapped to display numbers by the view). */
   chainVerdict?: {

@@ -2000,6 +2000,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.patch.moveDown": msg({ id: "ui.patch.moveDown", message: "Move down" }),
   "ui.patch.moveUp": msg({ id: "ui.patch.moveUp", message: "Move up" }),
   "ui.patch.name": msg({ id: "ui.patch.name", message: "Name" }),
+  "ui.patch.noChecksum": msg({ id: "ui.patch.noChecksum", message: "Patch has no checksum" }),
   "ui.patch.off": msg({ id: "ui.patch.off", message: "Off" }),
   "ui.patch.on": msg({ id: "ui.patch.on", message: "On" }),
   "ui.patch.preflightApplied": msg({

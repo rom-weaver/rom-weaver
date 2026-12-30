@@ -163,7 +163,7 @@ Patch cards show format, position, and input/output checks. The three-dot **Patc
 
 ## Apply multiple patches in order
 
-Patches run top to bottom. Set **Applies to** on each patch to choose what it changes:
+Patches run top to bottom. Set **Applies to** on each patch to choose what it changes. The first enabled patch always reads the original ROM, so **Simple** view shows the menu from the next patch on:
 
 - Keep **Automatic** for checksum inference.
 - Choose **Original ROM** for the clean source.

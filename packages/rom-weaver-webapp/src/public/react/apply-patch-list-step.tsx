@@ -505,6 +505,7 @@ const ApplyPatchListStep = ({
               )}
               expectedRomName={expectedRomName}
               handleProps={reorderList.handleProps(orderIndex)}
+              hasEarlierPatch={enabledIndexes.some((enabledIndex) => enabledIndex < index)}
               hasImplicitPredecessor={hasImplicitPredecessor}
               index={index}
               orderIndex={orderIndex}

@@ -37,7 +37,7 @@ Choose ZIP for broad compatibility, or 7z. This selects the recipe archive forma
 4. Open each patch's three-dot **Patch actions** menu → **Edit details**. Add a readable name and any description, version, and author users need.
 5. Open **Checks** → **Add** for a known input or output CRC32, MD5, SHA-1, or byte count. Input checks describe the expected bytes. Embedded output checks verify the standalone result, not a combined stack whose earlier patches changed the source. Never guess values.
 
-Set **Applies to** on each patch to the state its checks describe:
+Set **Applies to** on each patch to the state its checks describe. The first enabled patch always reads the original ROM, so **Simple** view shows the menu from the next patch on:
 
 1. Keep **Automatic** to let the checks select the state. It then shows the detected state, such as **Original ROM (detected)**.
 2. Choose **Original ROM** when the patch was made from the clean ROM.
