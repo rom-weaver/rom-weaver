@@ -173,7 +173,7 @@ test("the gate starts CI while a nightly or a fork's main branch still runs", ()
 });
 
 // The fake `gh` records each call and answers the release branch head.
-const rejectStaleNotes = (parent) => {
+const rejectStaleNotes = (parent, releaseCreated = "") => {
   const rejectStep = workflow
     .match(/name: Reject release notes that a merge outran[\s\S]*?run: \|\n((?: {10}.*\n)+)/)[1]
     .replaceAll(/^ {10}/gm, "");
@@ -199,6 +199,7 @@ else if (args[1] === "view") console.log("notes");
         NOTES_BASE: targetSha,
         BRANCH: "release-branch",
         NUMBER: "7",
+        RELEASE_CREATED: releaseCreated,
       },
     });
     const calls = readFileSync(join(dir, "calls"), "utf8").trim().split("\n").map((line) => JSON.parse(line));
@@ -211,6 +212,13 @@ else if (args[1] === "view") console.log("notes");
 test("a release commit on the recorded main commit is left alone", () => {
   const { status, calls } = rejectStaleNotes(targetSha);
   assert.deepEqual({ status, calls: calls.length }, { status: 0, calls: 1 });
+});
+
+test("a run that also created a draft release marks stale notes without failing", () => {
+  const { status, stdout, calls } = rejectStaleNotes("b".repeat(40), "true");
+  assert.equal(status, 0);
+  assert.match(stdout, /^::warning::/m);
+  assert.ok(calls.some((args) => args.includes("sha=marker")));
 });
 
 test("a release commit that a merge outran is marked and fails the job", () => {

@@ -158,6 +158,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
           NOTES_BASE: ${{ steps.notes-base.outputs.sha }}
+          RELEASE_CREATED: ${{ steps.release.outputs.release_created }}
           NUMBER: ${{ steps.release.outputs.pr && fromJSON(steps.release.outputs.pr).number || '' }}
           BRANCH: ${{ steps.release.outputs.pr && fromJSON(steps.release.outputs.pr).headBranchName || '' }}
         run: |
@@ -169,7 +170,10 @@ jobs:
           gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/$BRANCH" -f sha="$marker" --silent
           body=$(gh pr view "$NUMBER" --repo "$GITHUB_REPOSITORY" --json body --jq .body)
           gh pr edit "$NUMBER" --repo "$GITHUB_REPOSITORY" --body "$body"$'\n\n<!-- release-notes-stale -->'
-          echo "::error::main moved while Release Please wrote the notes; run the Release workflow again with the same inputs"
+          message="main moved while Release Please wrote the notes; run the Release workflow again with the same inputs"
+          # A failure here would skip the publishers of a draft that this run also created.
+          if [[ "$RELEASE_CREATED" == true ]]; then echo "::warning::$message"; exit 0; fi
+          echo "::error::$message"
           exit 1
 
       # Release Please labels the pull request when it creates the draft, then ignores it. A rerun of
