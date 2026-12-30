@@ -350,6 +350,12 @@ impl StagedOutput {
         sync_staged(self.path()).io_op(IoOp::Write, &self.target)
     }
 
+    /// Commits a set. Every output is flushed first, so a full disk replaces none of them.
+    pub fn commit_all(outputs: Vec<Self>) -> Result<()> {
+        outputs.iter().try_for_each(Self::sync)?;
+        outputs.into_iter().try_for_each(Self::commit)
+    }
+
     /// Moves a staged output over the file it replaces; a no-op for an output written
     /// in place. On failure the original is left as it was.
     pub fn commit(self) -> Result<()> {
