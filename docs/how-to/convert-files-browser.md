@@ -1,12 +1,10 @@
 # Convert ROMs and disc images in the browser
 
-Convert ISO, BIN/CUE, CHD, RVZ, Z3DS, and WBFS files. Turn CIA into CCI, or convert game saves. Everything runs locally in your browser without uploads.
+Convert game files between formats locally in your browser without uploads. Supported formats include CD and console disc images (ISO, BIN/CUE, CHD), GameCube and Wii discs (RVZ, WBFS), Nintendo 3DS files (Z3DS, CIA, CCI), uncompressed (raw) files, and game saves.
 
-It also extracts those formats and archives into raw files.
+The same page converts game saves: select **Saves** above the drop zone, then follow [Convert game saves](convert-game-saves-browser.md).
 
-The same page converts game saves: select **Saves** above the drop zone. Then follow [Convert game saves](convert-game-saves-browser.md).
-
-Use [Compress](convert-roms-browser.md) to select archive entries or bundle files into ZIP or 7z. Use [Extract](extract-files-browser.md) to choose which extracted files to download.
+Use [Compress](convert-roms-browser.md) to pick files inside an archive or bundle files into ZIP or 7z. Use [Extract](extract-files-browser.md) to choose which extracted files to download.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -20,30 +18,30 @@ Use [Compress](convert-roms-browser.md) to select archive entries or bundle file
 ## Add a file
 
 1. Open [Convert](https://rom-weaver.com/convert-files).
-2. Under **ROMs and files**, add a ROM, a disc image, or a compressed file. For BIN/CUE or GDI, add the sheet and every track together.
+2. Under **ROMs and files**, add a ROM, a disc image, or a compressed file. For a multi-file disc (BIN/CUE or GDI), add the `.cue` (or `.gdi`) file together with all of its `.bin` (or track) files.
 
 A Wii disc in the [NFS format](../reference/formats.md#container-and-compression-formats) is a set of files. Add its `hif_*.nfs` parts and `htk.bin` together.
 
-For split Wii Backup File System (WBFS) discs on FAT32, add the `.wbfs` file. Include every numbered part (`.wbf1`, `.wbf2`, …).
+If a Wii `.wbfs` game is split into multiple parts, add the `.wbfs` file together with all of its `.wbf1`, `.wbf2`, ... parts.
 
 ## Choose the output
 
-1. In **Output**, pick a format. A raw file lists the formats it can be compressed to. A compressed file or archive lists **Raw / extracted**. A `.cia` file starts on [**CCI**](convert-cia-to-cci-browser.md).
+1. In **Output**, pick a format. Uncompressed files list formats you can compress them into, compressed files and archives list **Raw / extracted**, loose `.bin`/`.cue` disc sets list **.bin/.cue**, and a `.cia` file starts on [**CCI**](convert-cia-to-cci-browser.md).
 2. Change the output filename if you want.
-3. For a compressed format, open **Options** to change the codec or level.
+3. For a compressed format, open **Options** to adjust the compression method (codec) or strength (level), or leave the defaults.
 4. Select **Convert & download**.
 
-To change a patch's format, such as IPS to BPS, choose **Open in Create**. Then [convert the patch](convert-patch-format-browser.md) with its original ROM. Convert itself only packs a patch into ZIP or 7z.
+If you add a patch file (such as IPS or BPS), select **Open in Create** in the notice that appears. Then [convert the patch](convert-patch-format-browser.md) with its original ROM. Convert itself only packs a patch into ZIP or 7z.
 
 For multi-track BIN/CUE, ZIP, or 7z output, **Options** has a **Split BIN by track** switch. See [merge or split BIN/CUE disc images](merge-bin-cue-browser.md).
 
-Convert does not chain steps. To convert CHD to RVZ, extract the ISO first. Then convert the ISO to RVZ.
+Convert does not chain steps. To convert CHD to RVZ, extract the ISO first, then convert the ISO to RVZ.
 
 ## Download the result
 
 1. The result downloads when it is ready.
 2. A conversion that produces several files, such as a BIN/CUE disc, downloads as one ZIP.
 3. For another copy, select **Download again**.
-4. If the result did not save, select the **Download** button. This can happen in an installed iOS web app.
+4. If the result did not save (which can happen in an installed iOS web app), select the download button showing the output filename and size (or **Download** on a phone).
 
 Changing the input or output options clears the result. Leaving the page also clears it.

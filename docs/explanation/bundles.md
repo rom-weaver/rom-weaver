@@ -33,7 +33,7 @@ The JSON recipe, conventionally named `rom-weaver-weave.json`, can record:
 - patch names, authors, versions, and descriptions;
 - expected checksums before and after each step;
 - cheat selections to bake into the ROM after the patches;
-- an MSU-1 audio pack for a Super Nintendo ROM (version 2 recipes only);
+- a CD-quality music add-on pack (MSU-1) for a Super Nintendo ROM (version 2 recipes only);
 - output filename, header policy, and expected checksums. Compression remains the applying user's choice.
 
 An archive can carry the recipe and its patch files together. A recipe can also reference local paths or download URLs.
@@ -52,25 +52,21 @@ A weave can include ROM bytes, but packaging does not grant redistribution right
 
 ## Why the order lives in the file
 
-By default, each patch reads the accumulated result of the selected patches before it. A target can restrict that chain to one ROM member or track. Patches on another track do not change its accumulated result. If an optional patch is disabled, later patches on its target continue from the preceding selected result.
+By default, patches run one after another, each modifying the result of the selected patches before it. A weave can also keep patches for separate disc tracks or files independent, so patches on one track do not affect another. If an optional patch is turned off, later patches continue from the previous enabled step.
 
-A fixed input has a different contract. A patch that explicitly reads patch A's output keeps that dependency when unrelated patches move or optional choices change. Its producer must be enabled and must run first. Both ROM inputs and generated outputs can select an exact member. A member identifies bytes inside its source; a matching filename in another source is not interchangeable. The one exception is a single bare input file (not an archive or disc): it can stand in for one member of the weave. It never stands in for two, since that would apply one member's patches to another's bytes. See [execution targets](../reference/cli.md#bundle-execution-targets) for which members qualify.
+A patch can also be locked to one specific earlier patch's output. That keeps its dependency intact even if other patches move or optional choices change. That earlier patch must stay enabled and run first. For multi-file discs or archives, each step targets its matching file inside the package—or a single standalone ROM when there is only one file to patch. See [execution targets](../reference/cli.md#bundle-execution-targets) for the exact CLI rules.
 
-For example, A, optional B, and C can form a chain on Track 1 while D modifies Track 2. With B enabled, C reads B's result. With B disabled, C reads A's result. A deliberate dependency on A always reads A, regardless of B's selection. The weave preserves these relationships across saving and reopening.
+For example, patches A, optional B, and C can run in order on Track 1 while D modifies Track 2. With B enabled, C patches B's result; with B turned off, C patches A's result. A step locked to A always reads A's output, regardless of B. The weave keeps these relationships when saved and reopened.
 
 ### Authored checks and execution inputs
 
-The authored basis is the source used to make a patch. Its execution input is what it modifies. Patches can share an authored basis while modifying accumulated results. Their embedded output checksums do not verify the combined result.
+A weave remembers both which original file a patch was made for and which step's output it actually modifies during a run. Patches can share one starting file while still modifying combined results one after another, even when a patch's own embedded output checksum only matches a standalone run.
 
-Version 2 records a shared authored basis rule, with per-patch exceptions. Automatic inference uses available checks. Version 1 remains readable with its automatic behavior.
-
-The identify database can supply missing checks without changing the recipe. For matched multi-track discs, ROM-based chains inherit their track's checks unless they declare their own. Failures name the declared state's title. See [execution targets](../reference/cli.md#bundle-execution-targets) for the exact rules.
+Version 2 weaves store that starting-file rule and any per-patch exceptions directly in the file, while version 1 weaves still work automatically. The identify database can supply missing game checks without changing the saved recipe, and multi-track discs inherit track checks unless they set their own. See [execution targets](../reference/cli.md#bundle-execution-targets) for the exact matching rules.
 
 ### Shared data and repeated evidence
 
-ROMs, patches, and results can reference one stored check state. The interface displays its evidence wherever needed. Equal digests do not merge separately authored states.
-
-Payloads remain separate from check states. Patches with identical bytes can share one stored file. Selecting a track retains its parent source without duplicating the ROM.
+A weave stores each file's check details once and links to them wherever needed, rather than repeating them. Identical patch files are stored only once, and picking one disc track keeps its link to the parent disc without copying the whole game.
 
 ## When to make one
 
@@ -78,7 +74,7 @@ Weaves help releases with several patches, optional pieces, or automatic ROM che
 
 ## Links can carry them
 
-A link can preload a remotely hosted recipe. The browser downloads the recipe and referenced patches, then applies them locally. Cross-origin downloads depend on the host's CORS policy.
+A link can preload a remotely hosted recipe. The browser downloads the recipe and its patches, then applies them locally. Whether your browser can download files from another website depends on that server's sharing rules (CORS policy).
 
 [Open a hosted weave](../how-to/create-bundles.md#open-a-hosted-bundle-in-apply) gives the link format. [Webapp integration](../hosting/webapp-integration.md) documents the host requirements.
 

@@ -1,6 +1,8 @@
 # Add or remove a ROM header online
 
-Remove or add a blank SNES copier header, or fix a ROM header checksum. Convert Nintendo 64 .z64, .v64, and .n64 byte order in your browser. No uploads.
+Inspect and fix ROM headers directly in your browser with no uploads. A ROM header is the short info block stored at the start of a game file—or an extra 512-byte copier header added by old cartridge backup devices.
+
+Use this tool when a patch expects or rejects a SNES copier header, when a ROM has a damaged header checksum, or when an N64 emulator or patch expects `.z64`.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -26,40 +28,40 @@ If an archive holds several ROMs, [extract one first](extract-files-browser.md).
 ## Remove a header from a ROM
 
 1. Check **Copier header** in the list. It shows the header's kind and size.
-2. Select the **Remove** button. It names the header's size, such as **Remove 512-byte header**.
-3. If the copy does not save, select **Download**.
+2. Select the **Remove** button, such as **Remove 512-byte header**.
+3. Wait for the new copy to download. If it does not save automatically, select **Download `<file name>`** (for example, **Download `game.sfc`**).
 
-A SNES `.smc` file downloads as `.sfc`. Other files keep their extension and gain `(no header)` in the name.
+A SNES `.smc` file downloads as `.sfc`. Other files keep their extension and add `(no header)` to the name.
 
-Keep the original of a Nintendo Entertainment System (NES) ROM. Emulators read its iNES header to run the game.
+Keep the original copy of a Nintendo Entertainment System (NES) ROM. Emulators need its iNES header (the standard 16-byte info header that tells NES emulators how the cartridge works) to run the game.
 
 ## Add a header to a SNES ROM
 
-Some older SNES patches expect a ROM with a 512-byte copier header.
+Some older SNES patches expect a ROM with an extra 512-byte copier header.
 
 1. Add the headerless `.sfc` ROM and open **ROM header**.
 2. Select **Add a blank copier header**.
-3. If the copy does not save, select **Download**.
+3. If the copy does not save automatically, select **Download `<file name>`**.
 
-An `.sfc` file downloads as `.smc`. The button is missing when the ROM already has a copier header. It is also missing when the file size suggests one.
+An `.sfc` file downloads as `.smc`. The button is hidden when the ROM already has a copier header, or if the file size already includes an extra 512 bytes (such as an unrecognized copier header).
 
 You do not need this step to patch with rom-weaver. [Apply](apply-rom-patches.md) has [header controls](fix-checksum-errors.md#cartridge-header-differences) of its own.
 
 ## Fix a header checksum
 
-1. Check **Checksum** in the list. A wrong value shows the stored and expected checksums.
+1. Check **Checksum** in the list. A wrong value shows both the stored checksum and the expected checksum.
 2. Select **Fix the checksum**.
-3. If the copy does not save, select **Download**.
+3. If the copy does not save automatically, select **Download `<file name>`**.
 
-The button appears only when the stored checksum is wrong. This changes the checksum inside the ROM. It does not turn a different revision into the one a patch needs. For that error, see [Fix a source ROM checksum mismatch](fix-checksum-errors.md).
+The button appears only when the stored checksum is wrong. Fixing this updates the checksum inside the ROM's header, but it will not turn a different game revision into the one a patch needs—for that error, see [Fix a source ROM checksum mismatch](fix-checksum-errors.md).
 
 ## Convert a Nintendo 64 ROM between z64, v64, and n64
 
-Nintendo 64 (N64) dumps come in three byte orders. **Byte order** in the list shows which one yours uses.
+Nintendo 64 ROMs store their bytes in one of three orders, depending on how the cartridge was backed up. **Byte order** in the list shows which one your file uses. Most modern N64 emulators and ROM patches expect `.z64`.
 
-1. Select the order you need, such as **Convert to .v64**. The panel offers the two orders your ROM does not use.
-2. If the copy does not save, select **Download**.
+1. Select the format you need, such as **Convert to .z64**. The panel offers the two orders your ROM does not currently use.
+2. If the copy does not save automatically, select **Download `<file name>`**.
 
-Renaming the file does not change its byte order.
+Simply renaming the file extension does not change its byte order.
 
 For the systems and fields rom-weaver reads, see [Header fields](../reference/cli.md#header-fields).
