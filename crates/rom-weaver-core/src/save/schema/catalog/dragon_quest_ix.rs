@@ -94,6 +94,14 @@ fn is_intact(bytes: &[u8], start: usize) -> bool {
             .all(|&(stored, first, end)| layout::read_u32(slot, stored) == crc32(&slot[first..end]))
 }
 
+/// Whether the slot at `start` holds the header of a slot the game has not written yet: zeros
+/// around the version, so its first stored checksum is 0.
+fn is_unused(bytes: &[u8], start: usize) -> bool {
+    let mut header = [0; 0x14];
+    header[VERSION.0 - 0x10..][..VERSION.1.len()].copy_from_slice(VERSION.1);
+    bytes[start + 0x10..start + 0x24] == header
+}
+
 /// Whether the slot at `start` exists and holds `kind`.
 fn holds(bytes: &[u8], start: usize, kind: SlotKind) -> bool {
     bytes[start + EXISTS_FLAG] != 0
@@ -114,7 +122,8 @@ fn candidate(start: usize, kind: SlotKind, mirror: Option<usize>) -> layout::Can
             length: DATA_LENGTH,
         }],
         predicates: vec![rules::Condition::new(move |bytes| {
-            Ok(is_intact(bytes, start))
+            // An unused slot is not damaged. It does not exist, so it is passed over.
+            Ok(is_intact(bytes, start) || is_unused(bytes, start))
         })],
         passed_over: Some(rules::Condition::new(move |bytes| {
             Ok(!holds(bytes, start, kind))
@@ -516,9 +525,21 @@ mod tests {
                 .warnings
         };
         let quick = file(&slot(false, &[]), &slot(true, &[]));
-        for save in [log(&[]), quick.clone()] {
+        // The empty header of a slot the game has not written yet.
+        let mut unused = slot(false, &[]);
+        unused[0x10..0x24].fill(0);
+        unused[0x18..0x20].copy_from_slice(b"save013\0");
+        let quick_only = file(&unused, &slot(true, &[]));
+        let log_only = file(&slot(false, &[]), &unused);
+        for save in [log(&[]), quick.clone(), quick_only.clone(), log_only] {
             assert_eq!(warnings(&save), Vec::<String>::new());
         }
+        let mut not_empty = quick_only;
+        not_empty[0x20] = 1;
+        assert_eq!(
+            warnings(&not_empty),
+            ["The save has a damaged copy. The other copy is used."]
+        );
         for mut save in [log(&[]), quick] {
             save[0x8200] ^= 1;
             assert_eq!(

@@ -16,10 +16,6 @@ const SECOND_COPY: usize = 0x7ec;
 const COPY_LENGTH: usize = 0x5f4;
 const CHECKSUM: usize = 0x5f2;
 const PLAYER_STRIDE: usize = 0x1c;
-const MAXIMUM_HP: usize = 0x00;
-const MAXIMUM_SP: usize = 0x02;
-const HP: usize = 0x0c;
-const SP: usize = 0x0e;
 const LEVEL: usize = 0x10;
 const EXPERIENCE: usize = 0x11;
 const COINS: usize = 0x54;
@@ -105,21 +101,6 @@ fn checksum_store(start: usize) -> rules::Store {
     )
 }
 
-/// Refuses HP or SP above its maximum in the slot at `start`.
-fn point_limits(start: usize) -> impl Iterator<Item = rules::Store> {
-    (0..PLAYERS.len()).flat_map(move |player| {
-        let record = start + player * PLAYER_STRIDE;
-        [(HP, MAXIMUM_HP), (SP, MAXIMUM_SP)].map(|(current, maximum)| {
-            within_maximum(
-                scalar(record + current, Storage::U16Le),
-                scalar(record + maximum, Storage::U16Le),
-                "save_points_above_maximum",
-                "HP and SP cannot be above their maximum",
-            )
-        })
-    })
-}
-
 pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
     let mut runtime = recognized_runtime(rules::Check::new(
         "save_checksum",
@@ -142,11 +123,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
             .collect(),
     });
     runtime.recovery = Some(backed_up_recovery("Slot {slot}"));
-    runtime.after_edit = SLOT_STARTS
-        .into_iter()
-        .flat_map(point_limits)
-        .chain(SLOT_STARTS.map(checksum_store))
-        .collect();
+    runtime.after_edit = SLOT_STARTS.map(checksum_store).to_vec();
     let fields: Vec<_> = (0..SLOT_STARTS.len()).flat_map(slot_fields).collect();
     debug!(
         fields = fields.len(),
@@ -330,23 +307,6 @@ mod tests {
     }
 
     #[test]
-    fn hp_and_sp_stay_within_their_maximum() {
-        // PLAYED holds Mario's maximum HP of 100 and no HP, SP, or maximum SP.
-        for field in ["slot_1.mario.hp", "slot_1.mario.sp"] {
-            assert_eq!(
-                test_error_code(run(&save(PLAYED), field, 101)),
-                "save_points_above_maximum",
-                "{field}"
-            );
-        }
-        assert!(run(&save(PLAYED), "slot_1.mario.hp", 100).is_ok());
-        // HP already above the maximum stays when something else is edited.
-        let over = with(0x0c, &[200]);
-        let after = run(&over, "slot_1.coins", 9).unwrap();
-        assert_eq!(after[0x10 + 0x0c], 200);
-    }
-
-    #[test]
     fn each_field_writes_its_literal_offset_up_to_its_maximum() {
         // Field, slot offset, width, minimum, maximum.
         for (field, offset, width, minimum, maximum) in [
@@ -362,14 +322,9 @@ mod tests {
             ("items.retry_clock", 0x6f, 1, 0, 99),
         ] {
             let id = format!("slot_1.{field}");
-            // Mario's maximum SP allows his SP to reach 999.
-            let mut values = PLAYED.to_vec();
-            values.extend([(0x02, 0xe7), (0x03, 0x03)]);
-            let before = save(&values);
+            let before = save(PLAYED);
             let after = run(&before, &id, maximum).unwrap();
-            let written = maximum.to_le_bytes();
-            values.extend((offset..).zip(written[..width].iter().copied()));
-            assert_eq!(after, save(&values), "{id}");
+            assert_eq!(after, with(offset, &maximum.to_le_bytes()[..width]), "{id}");
             assert!(run(&before, &id, maximum + 1).is_err(), "{id}");
             if minimum > 0 {
                 assert!(run(&before, &id, minimum - 1).is_err(), "{id}");
