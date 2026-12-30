@@ -270,6 +270,7 @@ fn nds_header() {
     assert_eq!(info.region.as_deref(), Some("Japan"));
     assert_eq!(field(&info, "Chip capacity"), Some("16 MiB"));
     assert_eq!(info.stored_checksum().as_deref(), Some("0xABCD"));
+    assert_eq!(info.checksum_profile(), Some("nds"));
 }
 
 fn n64_big_endian() -> Vec<u8> {
@@ -505,4 +506,43 @@ fn byte_sizes_use_whole_units() {
     assert_eq!(format_bytes(512 * 1024), "512 KiB");
     assert_eq!(format_bytes(4 << 20), "4 MiB");
     assert_eq!(format_bytes(1000), "1000 bytes");
+}
+
+#[test]
+fn each_gba_save_library_reports_its_save_size() {
+    for (marker, size) in [
+        (b"EEPROM_V124".as_slice(), None),
+        (b"SRAM_F_V100", Some(32 * 1024)),
+        (b"SRAM_V113", Some(32 * 1024)),
+        (b"FLASH1M_V103", Some(128 * 1024)),
+        (b"FLASH512_V131", Some(64 * 1024)),
+        (b"FLASH_V126", Some(64 * 1024)),
+    ] {
+        let mut rom = vec![0_u8; 0x1000];
+        rom[..0xC0].copy_from_slice(&gba_header());
+        rom[0x800..0x800 + marker.len()].copy_from_slice(marker);
+        let (index, _) = find_gba_save_marker(&rom).expect("save marker");
+
+        let info = parse_with(&rom, Some(".gba"), Some(index));
+
+        assert_eq!(
+            info.save_size_bytes,
+            size,
+            "{}",
+            String::from_utf8_lossy(marker)
+        );
+    }
+}
+
+#[test]
+fn a_copier_header_with_nsrt_metadata_is_kept() {
+    let mut rom = vec![0_u8; ROM_HEADER_BYTES];
+    rom[0x1E8..0x1EC].copy_from_slice(b"NSRT");
+    rom.extend(snes_lorom());
+
+    let header = parse(&rom, ".smc").removable_header.expect("copier header");
+
+    assert_eq!(header.kind, "snes-copier");
+    assert!(header.nsrt);
+    assert!(header.kept_by_default);
 }

@@ -3245,6 +3245,9 @@ fn matcher_neighbour_search_skips_positions_that_are_not_written_yet() {
         assert_eq!(matcher.nearest_legal(6, 1, 0), None);
         assert_eq!(matcher.nearest_legal(1, -1, 0), None);
         assert_eq!(matcher.nearest_legal(2, 1, 1), Some(0));
+        // The search starts beside the rank, even when the rank itself is legal.
+        assert_eq!(matcher.nearest_legal(4, 1, 1), Some(4));
+        assert_eq!(matcher.nearest_legal(4, -1, 2), Some(1));
         assert_eq!(matcher.nearest_legal(5, -1, 2), Some(0));
     });
 }

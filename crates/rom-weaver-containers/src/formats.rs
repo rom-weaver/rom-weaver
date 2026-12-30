@@ -910,10 +910,8 @@ impl ContainerRegistry {
         // an already-compressed GC/Wii image the webapp would otherwise get from the decoded leaf.
         // Opening by path lets nod join split sets (`.wbfs` + `.wbf1`, ...), whose first part alone
         // has no decodable disc header.
-        let options = NodDiscOptions {
-            preloader_threads: 0,
-            ..Default::default()
-        };
+        // The default reads without preloader threads.
+        let options = NodDiscOptions::default();
         if let Ok(disc) = NodDiscReader::new(path, &options) {
             let header = disc.header();
             if header.is_wii() || header.is_gamecube() {
@@ -1000,7 +998,8 @@ fn ensure_wbfs_parts_cover_header(input: &Path, inputs: &[PathBuf], format: &str
     let prefix = &name[..name.len() - 1];
     let size_of = |path: &Path| std::fs::metadata(path).map_or(0, |metadata| metadata.len());
     let mut actual = size_of(input);
-    for index in 1.. {
+    // Each continuation is one of the inputs, so there are fewer of them than inputs.
+    for index in 1..inputs.len() {
         let part = PathBuf::from(format!("{prefix}{index}"));
         // Parts of one set may differ in case (`Game.WBFS`, `Game.wbf1`); the browser compares
         // names as strings, so match ignoring ASCII case and size the part that was given.
@@ -1112,7 +1111,7 @@ pub fn is_ambiguous_disc_image_extension(extension: &str) -> bool {
 /// Whether `size` is a whole number of CD/DVD logical sectors. An unknown size (`None`) keeps the
 /// extension-based resolution by returning `true`.
 pub fn is_likely_disc_image_size(size: Option<u64>) -> bool {
-    let Some(size) = size.filter(|value| *value > 0) else {
+    let Some(size) = size else {
         return true;
     };
     crate::chd::CD_SECTOR_SIZES
@@ -1131,3 +1130,7 @@ pub fn is_likely_disc_image_source(extension: &str, size: Option<u64>) -> bool {
     }
     is_likely_disc_image_size(size)
 }
+
+#[cfg(all(test, not(target_family = "wasm")))]
+#[path = "../tests/unit/formats.rs"]
+mod tests;

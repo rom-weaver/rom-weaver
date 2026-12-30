@@ -1356,15 +1356,17 @@ impl<'a> BpsCombinedSuffixMatcher<'a> {
     }
 
     fn nearest_legal(&self, rank: usize, direction: isize, output_offset: usize) -> Option<usize> {
-        let mut cursor = rank as isize + direction;
-        while cursor >= 0 && (cursor as usize) < self.sorted.len() {
-            let position = self.sorted[cursor as usize] as usize;
-            if self.is_legal_match_position(position, output_offset) {
-                return Some(position);
-            }
-            cursor += direction;
+        // Iterators rather than a hand-stepped cursor, so the walk cannot fail to end.
+        let legal = |&position: &u32| {
+            let position = position as usize;
+            self.is_legal_match_position(position, output_offset)
+                .then_some(position)
+        };
+        if direction.is_negative() {
+            self.sorted[..rank].iter().rev().find_map(legal)
+        } else {
+            self.sorted[rank + 1..].iter().find_map(legal)
         }
-        None
     }
 
     fn is_legal_match_position(&self, position: usize, output_offset: usize) -> bool {

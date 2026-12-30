@@ -213,7 +213,7 @@ fn unpack_run_length(packed: &[u8], size: usize) -> Option<Vec<u8>> {
                 out.resize(out.len() + count, run[0]);
                 cursor += 3;
             }
-            control if control > NOCASH_LONG_RUN => {
+            control @ NOCASH_LONG_RUN.. => {
                 let count = usize::from(control - NOCASH_LONG_RUN);
                 out.resize(out.len() + count, *packed.get(cursor)?);
                 cursor += 1;
