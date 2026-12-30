@@ -7,9 +7,9 @@ use std::{
 
 use super::{
     BundleOptions, BundleSource, CliApp, Companion, ContainerRegistry, PlannedDisc,
-    PlaylistCommand, PlaylistLayout, checked_game_name, disc_number, game_name, leaves_folder,
-    natural_cmp, order_discs, plan_bundle, plan_job, relative_playlist_path, renamed_companions,
-    render_m3u, sheet_track_path, track_set_name,
+    PlaylistCommand, PlaylistLayout, checked_game_name, disc_number, game_name, natural_cmp,
+    order_discs, plan_bundle, plan_job, relative_playlist_path, renamed_companions, render_m3u,
+    sheet_track_path, track_set_name,
 };
 
 fn names(paths: Vec<PathBuf>) -> Vec<String> {
@@ -918,30 +918,4 @@ fn chd_compresses_a_disc_whose_sheet_names_its_track_in_another_case() {
     );
     written.sort();
     assert_eq!(written, ["Game CD1.chd", "Game.m3u"]);
-}
-
-#[test]
-fn a_reference_leaves_the_folder_in_either_spelling_on_every_host() {
-    for name in [
-        r"\Users\u\x.bin",
-        "/Users/u/x.bin",
-        "C:x.bin",
-        r"C:\x.bin",
-        "c:/x.bin",
-        r"..\x.bin",
-        "sub/../../x.bin",
-        r"\\server\share\x.bin",
-    ] {
-        assert!(leaves_folder(name), "{name}");
-    }
-    for name in [
-        "x.bin",
-        "sub/track 01.bin",
-        r"sub\track 01.bin",
-        "./x.bin",
-        "..x.bin",
-        "Game: Subtitle.bin",
-    ] {
-        assert!(!leaves_folder(name), "{name}");
-    }
 }

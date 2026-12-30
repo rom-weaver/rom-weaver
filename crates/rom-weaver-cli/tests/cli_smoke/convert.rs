@@ -1234,11 +1234,25 @@ fn a_sheet_from_an_archive_cannot_read_files_outside_it() {
     let temp = setup_temp_dir();
     let secret = temp.child("secret");
     fs::write(secret.path(), cd_iso(20)).expect("secret");
-    for reference in [text(secret.path()), "../secret", "C:secret"] {
-        let zip = temp.child("evil.zip");
+    let zip = temp.child("evil.zip");
+    let write_sheet = |reference: &str| {
         let sheet =
             format!("FILE \"{reference}\" BINARY\n  TRACK 01 MODE1/2048\n    INDEX 01 00:00:00\n");
         write_zip(zip.path(), &[("evil.cue", sheet.as_bytes())]);
+    };
+    for reference in [
+        text(secret.path()),
+        "../secret",
+        "C:secret",
+        r"\Users\u\x.bin",
+        "/Users/u/x.bin",
+        r"C:\x.bin",
+        "c:/x.bin",
+        r"..\x.bin",
+        "sub/../../x.bin",
+        r"\\server\share\x.bin",
+    ] {
+        write_sheet(reference);
         for name in ["out.iso", "out.chd"] {
             let output = temp.child(name);
             let report = convert(zip.path(), output.path(), &[], 1);
@@ -1252,6 +1266,41 @@ fn a_sheet_from_an_archive_cannot_read_files_outside_it() {
             assert!(!output.path().exists());
         }
     }
+    // Names inside the folder are looked up in the archive instead.
+    for reference in [
+        "x.bin",
+        "sub/track 01.bin",
+        r"sub\track 01.bin",
+        "./x.bin",
+        "..x.bin",
+        "Game: Subtitle.bin",
+    ] {
+        write_sheet(reference);
+        let report = convert(zip.path(), temp.child("out.chd").path(), &[], 1);
+        let label = report["label"].as_str().expect("label");
+        assert!(!label.contains("outside the sheet's folder"), "{label}");
+    }
+}
+
+#[test]
+fn an_all_ignored_inner_archive_does_not_suggest_select() {
+    let temp = setup_temp_dir();
+    let inner = temp.child("pack.zip");
+    write_zip(inner.path(), &[("notes.txt", b"notes")]);
+    let pack = fs::read(inner.path()).expect("inner zip");
+    let zip = temp.child("outer.zip");
+    write_zip(zip.path(), &[("pack.zip", &pack)]);
+
+    let report = convert(zip.path(), temp.child("out.chd").path(), &[], 1);
+
+    let label = report["label"].as_str().expect("label");
+    assert!(
+        label.contains(
+            "rerun with --no-ignore or extract `pack.zip` first, then pass the file you want"
+        ),
+        "{label}"
+    );
+    assert!(!label.contains("--select"), "{label}");
 }
 
 #[test]
@@ -1311,11 +1360,20 @@ fn a_select_skips_an_ignored_disc_sheet_unless_no_ignore_is_set() {
     );
     let out = temp.child("out.chd");
     convert(zip.path(), out.path(), &["--select", "disc"], 0);
+    // --no-ignore reads an ignored sheet too, so its track is selected with it.
+    let zip = temp.child("hidden.zip");
+    write_zip(
+        zip.path(),
+        &[
+            ("disc/._Game.cue", sheet.as_slice()),
+            ("disc/Game.bin", &iso),
+        ],
+    );
     convert(
         zip.path(),
-        temp.child("all.chd").path(),
-        &["--select", "disc", "--no-ignore"],
-        1,
+        temp.child("hidden.chd").path(),
+        &["--select", "disc/._Game.cue", "--no-ignore"],
+        0,
     );
 }
 

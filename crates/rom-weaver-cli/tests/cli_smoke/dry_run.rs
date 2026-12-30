@@ -544,6 +544,19 @@ fn patch_create_dry_run_exits_and_refuses_like_the_real_run() {
     let cheat_conflict = Some("--cheat cannot be combined with --modified or --code");
     for (extra, exit_code, refusal) in [
         (
+            &[
+                "--modified",
+                modified,
+                "--format",
+                "bps",
+                "-o",
+                original,
+                "--force",
+            ][..],
+            1,
+            Some("input and output resolve to the same file"),
+        ),
+        (
             &["--modified", modified, "--cheat", "X", "-o", output][..],
             2,
             cheat_conflict,

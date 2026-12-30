@@ -788,6 +788,7 @@ impl CliApp {
                 all_candidates,
                 labels.source_label,
                 options.no_ignore,
+                select_reaches,
             )?;
         let candidates = if ignored_candidate_selected {
             candidates
@@ -978,6 +979,7 @@ impl CliApp {
         all_candidates: Vec<ChecksumExtractCandidate>,
         source_label: &str,
         no_ignore: bool,
+        select_reaches: bool,
     ) -> Result<(Vec<ChecksumExtractCandidate>, bool)> {
         if no_ignore {
             return Ok((all_candidates, false));
@@ -1027,12 +1029,18 @@ impl CliApp {
             source = %current_source.display(),
             "auto-extract failed: all candidates ignored and no interactive selection"
         );
+        let other_way = if select_reaches {
+            "pass --select <pattern>".to_string()
+        } else {
+            let name = playlist::file_name_of(current_source);
+            format!("extract `{name}` first, then pass the file you want")
+        };
         Err(RomWeaverError::ValidationCode(
             rom_weaver_core::ValidationCodeError::new(
                 rom_weaver_core::ERROR_CODE_EXTRACT_ALL_ENTRIES_IGNORED,
             )
             .with_message(format!(
-                "all extracted {source_label} candidates from `{}` were ignored by default filters; rerun with --no-ignore or pass --select <pattern>",
+                "all extracted {source_label} candidates from `{}` were ignored by default filters; rerun with --no-ignore or {other_way}",
                 current_source.display()
             ))
             .with_field("path", current_source.display().to_string()),

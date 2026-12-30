@@ -667,20 +667,28 @@ impl CliApp {
         if args.checksum_name {
             return None;
         }
-        if let Some(outcome) = self.plan_patch_create_track_refusal(args) {
+        if let Some(outcome) = self.plan_patch_create_input_refusal(args) {
             return Some(outcome);
         }
         self.plan_available_outputs(command, OperationFamily::Patch, &args.output, args.force)
     }
 
-    /// Refuses an output that is a track of an input disc sheet.
-    fn plan_patch_create_track_refusal(&self, args: &PatchCreateCommand) -> Option<AppRunOutcome> {
+    /// Refuses an output that is an input or a track of an input disc sheet.
+    fn plan_patch_create_input_refusal(&self, args: &PatchCreateCommand) -> Option<AppRunOutcome> {
         let output = args.output.as_ref()?;
-        let error = std::iter::once(&args.original)
-            .chain(args.modified.as_ref())
-            .find_map(|input| {
-                super::compress_trim_batch::ensure_output_is_not_a_sheet_file(input, output).err()
-            })?;
+        let error =
+            patch_create::ensure_output_is_not_an_input(args, args.modified.as_deref(), output)
+                .err()
+                .or_else(|| {
+                    std::iter::once(&args.original)
+                        .chain(args.modified.as_ref())
+                        .find_map(|input| {
+                            super::compress_trim_batch::ensure_output_is_not_a_sheet_file(
+                                input, output,
+                            )
+                            .err()
+                        })
+                })?;
         Some(self.finish(
             "patch-create",
             OperationReport::failed_with_error(

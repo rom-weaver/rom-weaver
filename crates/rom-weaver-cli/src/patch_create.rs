@@ -935,18 +935,7 @@ impl CliApp {
             }
         }
 
-        if rom_weaver_core::paths_refer_to_same_file(&args.original, &create_output)
-            || rom_weaver_core::paths_refer_to_same_file(modified, &create_output)
-            || args
-                .patches
-                .iter()
-                .any(|patch| rom_weaver_core::paths_refer_to_same_file(patch, &create_output))
-        {
-            return Err(fail_error(RomWeaverError::Validation(
-                "patch create input and output resolve to the same file; choose a different --output path"
-                    .to_string(),
-            )));
-        }
+        ensure_output_is_not_an_input(args, Some(modified), &create_output).map_err(fail_error)?;
 
         for input in [&args.original, modified] {
             super::compress_trim_batch::ensure_output_is_not_a_sheet_file(input, &create_output)
@@ -1151,6 +1140,25 @@ pub(super) fn missing_modified_source(args: &PatchCreateCommand) -> Option<&'sta
         && args.codes.is_empty()
         && args.cheat_selection.cheats.is_empty();
     has_no_source.then_some(MISSING_MODIFIED_SOURCE)
+}
+
+/// Refuses an output that is the original, the modified ROM, or a patch given as input.
+pub(super) fn ensure_output_is_not_an_input(
+    args: &PatchCreateCommand,
+    modified: Option<&Path>,
+    output: &Path,
+) -> Result<()> {
+    let is_input = std::iter::once(args.original.as_path())
+        .chain(modified)
+        .chain(args.patches.iter().map(PathBuf::as_path))
+        .any(|input| rom_weaver_core::paths_refer_to_same_file(input, output));
+    if is_input {
+        return Err(RomWeaverError::Validation(
+            "patch create input and output resolve to the same file; choose a different --output path"
+                .to_string(),
+        ));
+    }
+    Ok(())
 }
 
 /// Refuses `--cheat` beside another source of the changed ROM.

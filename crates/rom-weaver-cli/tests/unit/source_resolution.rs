@@ -437,6 +437,7 @@ fn no_ignore_keeps_the_ignored_candidates_in_play() {
             vec![candidate(".DS_Store", true), candidate("game.nes", false)],
             "checksum input",
             true,
+            true,
         )
         .expect("--no-ignore passes everything through");
     assert_eq!(kept.len(), 2);
@@ -452,6 +453,7 @@ fn ignored_candidates_are_dropped_when_a_real_one_survives() {
             vec![candidate(".DS_Store", true), candidate("game.nes", false)],
             "checksum input",
             false,
+            true,
         )
         .expect("ignore filters apply");
     assert_eq!(
@@ -472,6 +474,7 @@ fn an_all_ignored_set_without_a_prompt_names_the_escape_flags() {
             vec![candidate(".DS_Store", true)],
             "checksum input",
             false,
+            true,
         )
         .expect_err("everything was ignored");
     let message = error.to_string();
@@ -488,6 +491,7 @@ fn an_all_ignored_set_can_be_resolved_by_the_prompt() {
             vec![candidate("._first", true), candidate(".DS_Store", true)],
             "checksum input",
             false,
+            true,
         )
         .expect("the prompt picks one ignored candidate");
     assert_eq!(
@@ -511,6 +515,7 @@ fn cancelling_the_ignored_prompt_fails_the_resolution() {
             vec![candidate(".DS_Store", true)],
             "checksum input",
             false,
+            true,
         )
         .expect_err("cancelled prompt");
     assert!(
