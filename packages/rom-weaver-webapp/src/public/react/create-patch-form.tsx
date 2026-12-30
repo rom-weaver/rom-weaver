@@ -441,11 +441,11 @@ const getDisplayFileName = (source: CreateDisplaySourceState | null, fallback: s
 const canHandToApply = (completedOutput: CompletedCreateOutput | null, original: BinarySource | null) =>
   !!completedOutput?.getBlob && original instanceof File && (completedOutput.size ?? 0) <= MAX_SENT_BYTES;
 
-/** The drop zone's message about the files it was given, or null when there is none. */
 /** With the original loaded, the add row asks for the missing file by the same name as step 3. */
 const getAddRowMessageId = (original: BinarySource | null, modified: BinarySource | null) =>
   original && !modified ? "ui.create.needsModified" : "ui.drop.addRom";
 
+/** The drop zone's message about the files it was given, or null when there is none. */
 const renderDropFeedback = ({
   identicalSources,
   localizer,

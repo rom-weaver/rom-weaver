@@ -9,6 +9,11 @@
     margin-block-start: var(--sp-s);
   }
 
+  /* Apply cheats puts its patch prompt under the cheat section. */
+  .rw-app .cheat-card-body + .needs-input {
+    margin-block-start: var(--sp-s);
+  }
+
   .rw-app .cheat-download-menu summary {
     display: grid;
     place-items: center;

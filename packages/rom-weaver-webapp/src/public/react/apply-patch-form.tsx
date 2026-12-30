@@ -32,7 +32,7 @@ import type {
   UncompressedOutputRetentionRequest,
 } from "../../types/workflow-runtime-types.ts";
 import { waitForPatchStackReady } from "./wait-for-patch-stack-ready.ts";
-import type { ApplyFormMode } from "./apply-form-state.ts";
+import { type ApplyFormMode, getAddCheatsLabelId } from "./apply-form-state.ts";
 import type { StagedInputInfo } from "./apply-session-types.ts";
 import { ApplyWorkflowFormView } from "./apply-workflow-form-view.tsx";
 import { CheatDatabaseSection } from "./components/cheat-database-section.tsx";
@@ -2196,7 +2196,7 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
         onPracticeDrop={(files) => handleUnifiedDrop(files)}
         cheats={({ headerStripConflict, renderStack }) => (
           <CheatDatabaseSection
-            addLabel={props.cheatsPage && mode !== "create" ? "ui.home.goCheats" : undefined}
+            addLabel={getAddCheatsLabelId(!!props.cheatsPage, mode === "create")}
             classifyDatabaseCheats={classifyDatabaseCheats}
             classifyManualCode={classifyManualCode}
             {...practiceCheatCatalog}

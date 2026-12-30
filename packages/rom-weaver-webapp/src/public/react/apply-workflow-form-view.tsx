@@ -71,7 +71,9 @@ import {
   describePatchRows,
   describeWeaveJob,
   findPatchListError,
+  getAddCheatsLabelId,
   getSampleAsset,
+  isApplyCheatsPage,
   isOutputDisabled,
   type PatchEnablement,
   resolveEmulatorTarget,
@@ -103,6 +105,7 @@ type ApplyTutorialInputs = {
 const getApplySampleTutorialSteps = (
   localizer: ReturnType<typeof useUiLocalizer>,
   inputs: ApplyTutorialInputs,
+  addCheatsLabelId: ReturnType<typeof getAddCheatsLabelId>,
 ): readonly SampleTutorialStep[] => [
   {
     actions: [
@@ -164,7 +167,7 @@ const getApplySampleTutorialSteps = (
       ["checks", localizer.message("ui.apply.tutorial.checks")],
       ["replace", localizer.message("ui.apply.tutorial.replacePatch")],
       ["menu", localizer.message("ui.apply.tutorial.patchDetails")],
-      ["menu", localizer.message("ui.apply.tutorial.addCheats")],
+      ["menu", localizer.message(addCheatsLabelId)],
     ],
     body: localizer.message("ui.apply.tutorial.patches.body"),
     openMenu: true,
@@ -199,9 +202,7 @@ const getCheatsTutorialSteps = (
     title: "Start with the practice ROM",
   },
   {
-    actions: [
-      ["menu", localizer.message(cheatsPage && !createPage ? "ui.home.goCheats" : "ui.apply.tutorial.addCheats")],
-    ],
+    actions: [["menu", localizer.message(getAddCheatsLabelId(cheatsPage, createPage))]],
     body: "Open the cheat picker, add practice cheats, and inspect the address, value, and optional compare byte.",
     target: "#rom-weaver-row-patch-stack",
     title: "Choose cheats",
@@ -547,7 +548,7 @@ const ApplySampleTutorial = ({
 }) => {
   const localizer = useUiLocalizer();
   const guided = {
-    apply: () => getApplySampleTutorialSteps(localizer, inputs),
+    apply: () => getApplySampleTutorialSteps(localizer, inputs, getAddCheatsLabelId(cheatsPage, createPage)),
     "apply-cheats": () => getCheatsTutorialSteps(localizer, createPage, cheatsPage),
     weave: () => getWeaveSampleTutorialSteps(localizer),
   };
@@ -951,7 +952,7 @@ function ApplyWorkflowFormView({
   }
 
   // Apply cheats asks for cheats first, and patch files become an extra. Creation keeps its own order.
-  const cheatsLead = (stack?: CheatStackRenderState) => !!stack && cheatsPage && !createPage;
+  const cheatsLead = (stack?: CheatStackRenderState) => !!stack && isApplyCheatsPage(cheatsPage, createPage);
   const renderPatchStep = (stack?: CheatStackRenderState) => (
     <ApplyPatchStep
       cheats={stack}
