@@ -1,14 +1,10 @@
 //! Writes the 2048-byte user data of a disc's only data track as an `.iso`.
 
-use super::gdrom::sector::{LOGICAL_SECTOR_SIZE, SectorFormat};
+use super::gdrom::sector::{LOGICAL_SECTOR_SIZE, SYNC_PATTERN as SECTOR_SYNC, SectorFormat};
 use super::*;
 
-/// The first 12 bytes of every raw 2352-byte data sector.
-const SECTOR_SYNC: [u8; 12] = [
-    0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00,
-];
-/// The submode bit that marks a mode 2 sector as form 2, whose 2324-byte payload an `.iso`
-/// cannot hold.
+/// The submode bit that marks a mode 2 sector as form 2. An `.iso` cannot hold its 2324-byte
+/// payload.
 const SUBMODE_FORM2: u8 = 0x20;
 
 /// A track file an `.iso` can be read from, and how its sectors are laid out.

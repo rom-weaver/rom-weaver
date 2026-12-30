@@ -244,35 +244,7 @@ fn validate(command: &Commands, options: &RunCommandOptions, name: Option<&str>)
         Commands::Convert(args) if is_missing_format(args.format.as_deref()) => {
             return Err(invalid("convert output - requires --format FORMAT"));
         }
-        Commands::Patch(PatchCommands::Create(args)) => {
-            if args.plan || args.checksum_name {
-                return Err(invalid(
-                    "patch create output - cannot use --plan or --checksum-name",
-                ));
-            }
-            if is_missing_format(args.format.as_deref()) {
-                return Err(invalid("patch create output - requires --format FORMAT"));
-            }
-        }
-        Commands::Patch(PatchCommands::Apply(args)) => {
-            if args.tui || args.emit_bundle.is_some() || !args.msu1.is_empty() {
-                return Err(invalid(
-                    "patch apply output - cannot use --tui, --emit-weave, or --msu1",
-                ));
-            }
-            if !args.no_compress && args.compress_format.is_none() {
-                return Err(invalid(
-                    "patch apply output - requires --no-compress or --compress-format FORMAT",
-                ));
-            }
-        }
-        Commands::Patch(PatchCommands::Undo(args)) => {
-            if !args.no_compress && args.compress_format.is_none() {
-                return Err(invalid(
-                    "patch undo output - requires --no-compress or --compress-format FORMAT",
-                ));
-            }
-        }
+        Commands::Patch(patch) => validate_patch_stdout(patch)?,
         Commands::Trim(args) if args.in_place || args.extension.is_some() => {
             return Err(invalid(
                 "trim output - cannot use --in-place or --extension",
@@ -297,6 +269,40 @@ fn validate(command: &Commands, options: &RunCommandOptions, name: Option<&str>)
         Commands::Save(SaveCommands::Convert(args)) if writes_one_file_per_save(args) => {
             return Err(invalid(
                 "this format writes one file per save; output - takes one",
+            ));
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+fn validate_patch_stdout(command: &PatchCommands) -> Result<()> {
+    match command {
+        PatchCommands::Create(args) => {
+            if args.plan || args.checksum_name {
+                return Err(invalid(
+                    "patch create output - cannot use --plan or --checksum-name",
+                ));
+            }
+            if is_missing_format(args.format.as_deref()) {
+                return Err(invalid("patch create output - requires --format FORMAT"));
+            }
+        }
+        PatchCommands::Apply(args) => {
+            if args.tui || args.emit_bundle.is_some() || !args.msu1.is_empty() {
+                return Err(invalid(
+                    "patch apply output - cannot use --tui, --emit-weave, or --msu1",
+                ));
+            }
+            if !args.no_compress && args.compress_format.is_none() {
+                return Err(invalid(
+                    "patch apply output - requires --no-compress or --compress-format FORMAT",
+                ));
+            }
+        }
+        PatchCommands::Undo(args) if !args.no_compress && args.compress_format.is_none() => {
+            return Err(invalid(
+                "patch undo output - requires --no-compress or --compress-format FORMAT",
             ));
         }
         _ => {}

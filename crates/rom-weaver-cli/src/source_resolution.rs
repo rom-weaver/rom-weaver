@@ -58,6 +58,8 @@ pub(super) struct PatchResolveLabels<'a> {
 struct AutoExtractResolutionOptions<'a> {
     labels: AutoExtractResolutionLabels<'a>,
     select: &'a [String],
+    /// Apply `select` to the top-level source only, not to archives found inside it.
+    select_top_level_only: bool,
     group_disc_payloads: bool,
     no_extract: bool,
     no_ignore: bool,
@@ -68,6 +70,19 @@ struct AutoExtractResolutionOptions<'a> {
     split_bin: bool,
     /// Parent of a differential CHD. It belongs to the top-level source only.
     parent: Option<&'a Path>,
+}
+
+impl AutoExtractResolutionOptions<'_> {
+    /// The options for the archive found `depth` layers inside the source.
+    fn for_layer(mut self, depth: usize) -> Self {
+        if depth > 0 {
+            self.parent = None;
+            if self.select_top_level_only {
+                self.select = &[];
+            }
+        }
+        self
+    }
 }
 
 /// How [`CliApp::resolve_convert_payload`] unpacks a `convert` input.
@@ -240,6 +255,7 @@ impl CliApp {
                         source_label: "ROM",
                         temp_prefix: "test-extract",
                     },
+                    select_top_level_only: false,
                     group_disc_payloads: false,
                     no_extract: false,
                     no_ignore: false,
@@ -322,6 +338,7 @@ impl CliApp {
                         AutoExtractResolutionOptions {
                             select: &[],
                             labels,
+                            select_top_level_only: false,
                             group_disc_payloads: false,
                             no_extract: false,
                             no_ignore: true,
@@ -440,6 +457,7 @@ impl CliApp {
             AutoExtractResolutionOptions {
                 select,
                 labels,
+                select_top_level_only: false,
                 group_disc_payloads,
                 no_extract: flags.no_extract,
                 no_ignore: flags.no_ignore,
@@ -505,6 +523,7 @@ impl CliApp {
                 source_label: "input",
                 temp_prefix: "plan-extract",
             },
+            select_top_level_only: false,
             group_disc_payloads: false,
             no_extract,
             no_ignore: false,
@@ -537,6 +556,7 @@ impl CliApp {
                 source_label: "convert input",
                 temp_prefix: "convert-extract",
             },
+            select_top_level_only: true,
             group_disc_payloads: true,
             no_extract: false,
             no_ignore: options.no_ignore,
@@ -569,7 +589,7 @@ impl CliApp {
         Ok(readable.then_some(handler))
     }
 
-    /// Unpack `source` to the one ROM or disc image inside it, a disc sheet standing for its
+    /// Unpack `source` to the one ROM or disc image inside it. A disc sheet stands for its
     /// tracks. Returns `source` itself when it is not a container.
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn resolve_convert_payload(
@@ -668,10 +688,7 @@ impl CliApp {
                 handler.as_ref(),
                 &current_source,
                 context,
-                AutoExtractResolutionOptions {
-                    parent: options.parent.filter(|_| depth == 0),
-                    ..options
-                },
+                options.for_layer(depth),
             )?;
             cleanup_paths.push(out_dir.clone());
             extracted_archives = extracted_archives.saturating_add(1);
@@ -685,8 +702,14 @@ impl CliApp {
                 "auto-extract archive extraction completed"
             );
 
-            let selected_candidate =
-                self.resolve_auto_extract_candidate(&current_source, &out_dir, options)?;
+            // `depth` counts the archives unpacked so far, this one included.
+            let select_reaches = depth == 1 || !options.select_top_level_only;
+            let selected_candidate = self.resolve_auto_extract_candidate(
+                &current_source,
+                &out_dir,
+                options,
+                select_reaches,
+            )?;
             trace!(
                 source = %current_source.display(),
                 selected = %selected_candidate.display_name,
@@ -718,6 +741,7 @@ impl CliApp {
         current_source: &Path,
         out_dir: &Path,
         options: AutoExtractResolutionOptions<'_>,
+        select_reaches: bool,
     ) -> Result<ChecksumExtractCandidate> {
         let labels = options.labels;
         let select = options.select;
@@ -738,6 +762,7 @@ impl CliApp {
                 current_source,
                 candidates,
                 labels.source_label,
+                select_reaches,
             );
         }
         trace!(
@@ -763,6 +788,7 @@ impl CliApp {
                 all_candidates,
                 labels.source_label,
                 options.no_ignore,
+                select_reaches,
             )?;
         let candidates = if ignored_candidate_selected {
             candidates
@@ -773,7 +799,12 @@ impl CliApp {
                 options.kind_filter,
             )?
         };
-        self.select_auto_extract_candidate(current_source, candidates, labels.source_label)
+        self.select_auto_extract_candidate(
+            current_source,
+            candidates,
+            labels.source_label,
+            select_reaches,
+        )
     }
 
     /// The handler that reads `source` as an archive or disc container.
@@ -948,6 +979,7 @@ impl CliApp {
         all_candidates: Vec<ChecksumExtractCandidate>,
         source_label: &str,
         no_ignore: bool,
+        select_reaches: bool,
     ) -> Result<(Vec<ChecksumExtractCandidate>, bool)> {
         if no_ignore {
             return Ok((all_candidates, false));
@@ -997,12 +1029,18 @@ impl CliApp {
             source = %current_source.display(),
             "auto-extract failed: all candidates ignored and no interactive selection"
         );
+        let other_way = if select_reaches {
+            "pass --select <pattern>".to_string()
+        } else {
+            let name = playlist::file_name_of(current_source);
+            format!("extract `{name}` first, then pass the file you want")
+        };
         Err(RomWeaverError::ValidationCode(
             rom_weaver_core::ValidationCodeError::new(
                 rom_weaver_core::ERROR_CODE_EXTRACT_ALL_ENTRIES_IGNORED,
             )
             .with_message(format!(
-                "all extracted {source_label} candidates from `{}` were ignored by default filters; rerun with --no-ignore or pass --select <pattern>",
+                "all extracted {source_label} candidates from `{}` were ignored by default filters; rerun with --no-ignore or {other_way}",
                 current_source.display()
             ))
             .with_field("path", current_source.display().to_string()),
@@ -1062,6 +1100,7 @@ impl CliApp {
         current_source: &Path,
         candidates: Vec<ChecksumExtractCandidate>,
         source_label: &str,
+        select_reaches: bool,
     ) -> Result<ChecksumExtractCandidate> {
         if candidates.len() == 1 {
             return candidates.into_iter().next().ok_or_else(|| {
@@ -1106,10 +1145,19 @@ impl CliApp {
             candidates = %choices,
             "auto-extract failed: ambiguous candidates without interactive selection"
         );
-        Err(Self::ambiguous_payload_error(
+        if select_reaches {
+            return Err(Self::ambiguous_payload_error(
+                current_source,
+                source_label,
+                &choices,
+            ));
+        }
+        let name = playlist::file_name_of(current_source);
+        Err(Self::ambiguity_error(
             current_source,
-            source_label,
-            &choices,
+            format!(
+                "{source_label} payload resolution is ambiguous for `{name}`; candidates: {choices}. Extract `{name}` first, then pass the file you want"
+            ),
         ))
     }
 
@@ -1119,14 +1167,21 @@ impl CliApp {
         source_label: &str,
         choices: &str,
     ) -> RomWeaverError {
+        Self::ambiguity_error(
+            source,
+            format!(
+                "{source_label} payload resolution is ambiguous for `{}`; candidates: {choices}. Pass --select <pattern> to choose one payload",
+                source.display()
+            ),
+        )
+    }
+
+    fn ambiguity_error(source: &Path, message: String) -> RomWeaverError {
         RomWeaverError::ValidationCode(
             rom_weaver_core::ValidationCodeError::new(
                 rom_weaver_core::ERROR_CODE_EXTRACT_AMBIGUOUS_ENTRIES,
             )
-            .with_message(format!(
-                "{source_label} payload resolution is ambiguous for `{}`; candidates: {choices}. Pass --select <pattern> to choose one payload",
-                source.display()
-            ))
+            .with_message(message)
             .with_field("path", source.display().to_string()),
         )
     }

@@ -420,15 +420,17 @@ function isWorkerResponseMessage(value: unknown): value is RomWeaverWorkerRespon
   return typeof type === "string";
 }
 
+const WORKER_STREAM_MESSAGE_TYPES: ReadonlySet<string> = new Set<RomWeaverWorkerStreamMessage["type"]>([
+  "error",
+  "event",
+  "nonJsonLine",
+  "traceEvent",
+  "traceNonJsonLine",
+]);
+
 function isWorkerStreamMessage(value: unknown): value is RomWeaverWorkerStreamMessage {
   if (!isWorkerResponseMessage(value)) return false;
-  return (
-    value.type === "error" ||
-    value.type === "event" ||
-    value.type === "nonJsonLine" ||
-    value.type === "traceEvent" ||
-    value.type === "traceNonJsonLine"
-  );
+  return WORKER_STREAM_MESSAGE_TYPES.has(value.type);
 }
 
 function createWorkerStreamChannel({

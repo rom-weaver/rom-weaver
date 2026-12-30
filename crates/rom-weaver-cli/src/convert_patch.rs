@@ -3,6 +3,7 @@
 
 use rom_weaver_core::paths_refer_to_same_file;
 
+use super::compress_trim_batch::ensure_output_is_not_a_sheet_file;
 use super::convert_command::{COMMAND, ConvertPlan, validation};
 use super::extract_command::{missing_dirs_to_create, remove_created_empty_dirs};
 use super::source_resolution::ConvertPayloadOptions;
@@ -72,7 +73,7 @@ impl CliApp {
             self.convertible_container(&args.input, context)?
         };
         if let Some(handler) = container {
-            self.check_convert_selection(handler.as_ref(), args, context)?;
+            self.check_convert_selection(handler.as_ref(), args, &args.select, context)?;
             self.check_patch_create_original(original, context)?;
             notes.push(format!(
                 "what `{}` holds is checked only when the conversion runs",
@@ -215,6 +216,7 @@ impl CliApp {
                     path.display()
                 )));
             }
+            ensure_output_is_not_a_sheet_file(path, &args.output)?;
         }
         let resolution = self.resolve_patch_create_format(args.format.as_deref(), &args.output)?;
         check_output_available(&args.output, args.force)?;

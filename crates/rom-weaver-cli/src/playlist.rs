@@ -136,6 +136,26 @@ fn checked_game_name(name: &str) -> Option<String> {
     valid.then(|| name.to_string())
 }
 
+/// Whether `name` has a drive prefix, a root, or a `..` part. Both `/` and `\` separate, and the
+/// string is parsed here because `Path` follows the host's rules.
+pub(super) fn leaves_folder(name: &str) -> bool {
+    let name = name.replace('\\', "/");
+    let has_drive = matches!(name.as_bytes(), [letter, b':', ..] if letter.is_ascii_alphabetic());
+    has_drive || name.starts_with('/') || name.split('/').any(|part| part == "..")
+}
+
+/// Refuse a track name that leaves the sheet's folder, as a downloaded sheet could use it to read
+/// any file.
+pub(super) fn refuse_reference_outside_folder(sheet: &Path, reference: &str) -> Result<()> {
+    if !leaves_folder(reference) {
+        return Ok(());
+    }
+    Err(RomWeaverError::Validation(format!(
+        "`{}` names `{reference}`, which is outside the sheet's folder",
+        sheet.display()
+    )))
+}
+
 fn sheet_track_path(
     sheet_dir: &Path,
     archive_name: &str,
@@ -462,13 +482,8 @@ fn plan_playlist(
             }
             for reference in refs.referenced_files {
                 let archive_name = reference.replace('\\', "/");
-                let escapes = Path::new(&archive_name).is_absolute()
-                    || archive_name.split('/').any(|part| part == "..");
-                if escapes && bundle {
-                    return Err(RomWeaverError::Validation(format!(
-                        "`{}` names `{reference}`, which is outside the sheet's folder",
-                        input.display()
-                    )));
+                if bundle {
+                    refuse_reference_outside_folder(input, &reference)?;
                 }
                 let Some(source) = sheet_track_path(sheet_dir, &archive_name, staged_paths) else {
                     if bundle {
@@ -527,7 +542,7 @@ fn plan_playlist(
     Ok(discs)
 }
 
-/// A disc or ROM and the files it needs beside it, each as (source, name beside the disc).
+/// A disc or ROM and the files it needs beside it. Each is (source, name beside the disc).
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) struct DiscFiles {
     /// The disc sheet's text naming its renamed tracks; `None` when nothing was renamed or the

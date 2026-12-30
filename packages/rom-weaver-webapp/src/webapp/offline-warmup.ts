@@ -465,7 +465,7 @@ const createOfflineWarmup = ({
     await cache.delete(optionalGroupMarkerUrl(scope, group.id));
   };
 
-  // A pack URL holds its checksum, so a changed pack is cached beside the one it replaces.
+  // A pack URL holds its checksum. A changed pack is cached beside the one it replaces.
   const removeOutdatedIdentifyPacks = async () => {
     const cache = await caches.open(identifyOptionalCacheName);
     const listed = new Set([wantedUrl]);

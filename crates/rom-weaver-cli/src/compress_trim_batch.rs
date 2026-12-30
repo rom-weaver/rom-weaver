@@ -1,3 +1,4 @@
+use super::patch_apply_disc::disc_source_paths;
 use super::*;
 use rom_weaver_core::paths_refer_to_same_file;
 
@@ -2141,9 +2142,7 @@ pub(super) fn ensure_compress_preserves_inputs(
         return Ok(());
     }
     let mut pending = inputs.to_vec();
-    if format.eq_ignore_ascii_case("chd") || format.eq_ignore_ascii_case("pbp") {
-        push_chd_sheet_references(inputs, &mut pending)?;
-    }
+    push_sheet_references(inputs, format, &mut pending)?;
     while let Some(input) = pending.pop() {
         if let Some(target) = targets.iter().find(|target| {
             paths_refer_to_same_file(&input, target)
@@ -2182,25 +2181,45 @@ fn compress_preserved_target_paths(output: &Path, format: &str) -> Result<Vec<Pa
     Ok(targets)
 }
 
-fn push_chd_sheet_references(inputs: &[PathBuf], pending: &mut Vec<PathBuf>) -> Result<()> {
+fn push_sheet_references(
+    inputs: &[PathBuf],
+    format: &str,
+    pending: &mut Vec<PathBuf>,
+) -> Result<()> {
+    let reads_tracks = format.eq_ignore_ascii_case("chd") || format.eq_ignore_ascii_case("pbp");
     for input in inputs
         .iter()
         .filter(|input| detect_disc_sheet(input).is_some())
     {
-        let mut sheets = vec![input.clone()];
-        if let Some(gdi) = sibling_gdi_path(input) {
-            pending.push(gdi.clone());
-            sheets.push(gdi);
+        match disc_source_paths(input) {
+            Ok(files) => pending.extend(files.into_iter().flatten()),
+            Err(error) if reads_tracks => return Err(error),
+            // The other formats store the sheet as it is, so one that cannot be parsed is fine.
+            Err(error) => trace!(sheet = %input.display(), %error, "sheet names no tracks"),
         }
-        for sheet in sheets {
-            let parent = sheet.parent().unwrap_or_else(|| Path::new("."));
-            pending.extend(
-                enumerate_disc_sheet_refs(&sheet)?
-                    .referenced_files
-                    .into_iter()
-                    .map(|name| parent.join(name)),
-            );
-        }
+    }
+    Ok(())
+}
+
+/// The refusal for an output that is also a file the conversion reads.
+pub(super) fn source_track_is_output(path: &Path) -> RomWeaverError {
+    RomWeaverError::Validation(format!(
+        "`{}` is both a source track and an output; choose a different --output",
+        path.display()
+    ))
+}
+
+/// Refuse an `output` that is a file `input` names as a disc sheet, so `--force` cannot replace it.
+pub(super) fn ensure_output_is_not_a_sheet_file(input: &Path, output: &Path) -> Result<()> {
+    if detect_disc_sheet(input).is_none() || !output.exists() {
+        return Ok(());
+    }
+    if disc_source_paths(input)?
+        .iter()
+        .flatten()
+        .any(|file| paths_refer_to_same_file(file, output))
+    {
+        return Err(source_track_is_output(output));
     }
     Ok(())
 }

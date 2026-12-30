@@ -2139,6 +2139,8 @@ mod convert_command;
 mod convert_iso;
 #[cfg(not(target_arch = "wasm32"))]
 mod convert_patch;
+#[cfg(not(target_arch = "wasm32"))]
+mod convert_sheet_select;
 
 // Pure planning (no threads/fs), so it compiles on wasm too - the browser calls `plan-extract-batch`
 // to schedule its multi-worker pool with the same Rust policy the native executor uses.
