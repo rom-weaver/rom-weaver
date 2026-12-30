@@ -101,9 +101,8 @@ const _normalizeReadInto = (
   };
 };
 
-const _syncMetadataFromByteSource = (file: PatchFileLike) => {
-  const source = file._byteSource;
-  if (!source) return;
+const _setByteSource = (file: PatchFileLike, source: SyncByteSource) => {
+  file._byteSource = source;
   file.fileName = source.fileName || file.fileName || DEFAULT_FILE_NAME;
   file.fileType = source.fileType || file.fileType || DEFAULT_FILE_TYPE;
   file.fileSize = source.fileSize;
@@ -111,31 +110,19 @@ const _syncMetadataFromByteSource = (file: PatchFileLike) => {
   else delete file.filePath;
   if (source instanceof MemoryByteSource) file._u8array = source._u8array;
   else delete file._u8array;
-  if ("_file" in source) file._file = (source as SyncByteSource & { _file?: Blob | File })._file;
+  file._file = (source as SyncByteSource & { _file?: Blob | File })._file;
 };
-const _syncStorageFromByteSource = (file: PatchFileLike) => {
-  const source = file._byteSource;
-  if (!source) return;
+const _syncStorageFromByteSource = (file: PatchFileLike, source: SyncByteSource) => {
   file.fileSize = source.fileSize;
   if (source instanceof MemoryByteSource) file._u8array = source._u8array;
   else delete file._u8array;
-};
-
-const _setByteSource = (file: PatchFileLike, source: SyncByteSource) => {
-  file._byteSource = source;
-  _syncMetadataFromByteSource(file);
 };
 
 /** The live browser file objects PatchFile refuses; it needs staged bytes instead. */
 const _isBrowserFileSource = (source: PatchFileSource): boolean => {
   if (typeof File !== "undefined" && source instanceof File) return true;
   if (typeof FileList !== "undefined" && source instanceof FileList) return true;
-  return (
-    typeof HTMLInputElement !== "undefined" &&
-    source instanceof HTMLInputElement &&
-    source.tagName === "INPUT" &&
-    source.type === "file"
-  );
+  return typeof HTMLInputElement !== "undefined" && source instanceof HTMLInputElement && source.type === "file";
 };
 
 const _resolveBrowserFile = (source: PatchFileSource): File | undefined => {
@@ -225,8 +212,7 @@ class PatchFile implements PatchFileLike {
   }
 
   pop() {
-    const offset = this._offsetsStack.pop();
-    this.seek(typeof offset === "number" ? offset : 0);
+    this.seek(this._offsetsStack.pop() ?? 0);
   }
 
   seek(offset: number) {
@@ -282,15 +268,17 @@ class PatchFile implements PatchFileLike {
 
   materialize(offset?: number, len?: number) {
     const range = _normalizeRange(this, offset, len, true);
-    const materialized = new PatchFile(range.len);
+    const bytes = new Uint8Array(range.len);
+    this.readIntoAt(bytes, 0, range.len, range.offset);
+    const materialized = new PatchFile(bytes);
     _copyFileMetadata(this, materialized);
-    if (range.len && materialized._u8array) this.readIntoAt(materialized._u8array, 0, range.len, range.offset);
     return materialized;
   }
 
   slice(offset?: number, len?: number, doNotClone?: boolean) {
     const range = _normalizeRange(this, offset, len, false);
-    if (range.offset === 0 && range.len === this.fileSize && doNotClone) return this;
+    // Only a range that starts at zero can be as long as the file.
+    if (range.len === this.fileSize && doNotClone) return this;
 
     if (this._byteSource && doNotClone) {
       const slicedFile = new PatchFile(this._byteSource.slice(range.offset, range.len, true));
@@ -317,14 +305,14 @@ class PatchFile implements PatchFileLike {
     if (this._byteSource) return this._byteSource.readBytesAt(range.offset, range.len);
     if (this._u8array) return this._u8array.subarray(range.offset, range.end);
     const bytes = new Uint8Array(range.len);
-    if (range.len) this.readIntoAt(bytes, 0, range.len, range.offset);
+    this.readIntoAt(bytes, 0, range.len, range.offset);
     return bytes;
   }
 
   writeU8At(offset: number, value: number) {
     if (isWritableSyncByteSource(this._byteSource)) {
       this._byteSource.writeBytesAt(offset, new Uint8Array([value & 0xff]));
-      _syncStorageFromByteSource(this);
+      _syncStorageFromByteSource(this, this._byteSource);
       return;
     }
     if (!this._u8array) throw new Error("PatchFile is not writable");
@@ -334,7 +322,7 @@ class PatchFile implements PatchFileLike {
   writeBytesAt(offset: number, bytes: ArrayBuffer | ArrayBufferView | number[]) {
     if (isWritableSyncByteSource(this._byteSource)) {
       this._byteSource.writeBytesAt(offset, bytes);
-      _syncStorageFromByteSource(this);
+      _syncStorageFromByteSource(this, this._byteSource);
       return;
     }
     if (!this._u8array) throw new Error("PatchFile is not writable");
@@ -371,7 +359,7 @@ class PatchFile implements PatchFileLike {
     if (this.littleEndian) this._lastRead = (bytes[0] ?? 0) + ((bytes[1] ?? 0) << 8);
     else this._lastRead = ((bytes[0] ?? 0) << 8) + (bytes[1] ?? 0);
     this.offset += 2;
-    return (this._lastRead as number) >>> 0;
+    return this._lastRead;
   }
 
   readU24() {
@@ -380,7 +368,7 @@ class PatchFile implements PatchFileLike {
     if (this.littleEndian) this._lastRead = (bytes[0] ?? 0) + ((bytes[1] ?? 0) << 8) + ((bytes[2] ?? 0) << 16);
     else this._lastRead = ((bytes[0] ?? 0) << 16) + ((bytes[1] ?? 0) << 8) + (bytes[2] ?? 0);
     this.offset += 3;
-    return (this._lastRead as number) >>> 0;
+    return this._lastRead;
   }
 
   readU32() {
@@ -396,12 +384,11 @@ class PatchFile implements PatchFileLike {
   readU64() {
     const bytes = this._getReadScratch(8);
     this.readIntoAt(bytes, 0, 8, this.offset);
+    // The scratch buffer can be longer than eight bytes, and a later read may reuse its contents.
+    const bigEndianBytes = bytes.slice(0, 8);
+    if (this.littleEndian) bigEndianBytes.reverse();
     let value = 0;
-    if (this.littleEndian) {
-      for (let i = 7; i >= 0; i--) value = value * 256 + (bytes[i] ?? 0);
-    } else {
-      for (let j = 0; j < 8; j++) value = value * 256 + (bytes[j] ?? 0);
-    }
+    for (const byte of bigEndianBytes) value = value * 256 + byte;
     this._lastRead = value;
     this.offset += 8;
     return this._lastRead as number;
@@ -410,8 +397,9 @@ class PatchFile implements PatchFileLike {
   readString(len: number) {
     this._lastRead = "";
     const bytes = this.readBytesAt(this.offset, len);
-    for (let i = 0; i < bytes.byteLength && (bytes[i] ?? 0) > 0; i++) {
-      (this._lastRead as string) += String.fromCharCode(bytes[i] ?? 0);
+    for (const byte of bytes) {
+      if (byte === 0) break;
+      (this._lastRead as string) += String.fromCharCode(byte);
     }
     this.offset += len;
     return this._lastRead as string;
@@ -475,10 +463,8 @@ class PatchFile implements PatchFileLike {
   writeString(str: string, len?: number) {
     const resolvedLength = len || str.length;
     const bytes = new Uint8Array(resolvedLength);
-    let i = 0;
-    for (; i < str.length && i < resolvedLength; i++) bytes[i] = str.charCodeAt(i);
-
-    for (; i < resolvedLength; i++) bytes[i] = 0x00;
+    // Past the end of the string charCodeAt gives NaN, which the array stores as zero.
+    for (const i of bytes.keys()) bytes[i] = str.charCodeAt(i);
     this.writeBytesAt(this.offset, bytes);
     this.offset += resolvedLength;
   }

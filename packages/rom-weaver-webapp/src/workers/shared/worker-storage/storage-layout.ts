@@ -13,15 +13,8 @@ const normalizeWorkerStorageMountPoint = (mountPoint: string, fallback = WORKER_
   return normalized.replace(TRAILING_SLASHES_REGEX, "") || fallback;
 };
 
-const getWorkerStorageBucketRoot = (mountPoint: string, _bucket: WorkerStorageBucket) =>
-  normalizeWorkerStorageMountPoint(mountPoint);
-
-const getWorkerStorageBucketPath = (
-  mountPoint: string,
-  bucket: WorkerStorageBucket,
-  relativePath: string,
-  fallbackFileName = "file.bin",
-) => `${getWorkerStorageBucketRoot(mountPoint, bucket)}/${normalizeRelativeFilePath(relativePath, fallbackFileName)}`;
+const getWorkerStorageBucketPath = (mountPoint: string, relativePath: string, fallbackFileName = "file.bin") =>
+  `${normalizeWorkerStorageMountPoint(mountPoint)}/${normalizeRelativeFilePath(relativePath, fallbackFileName)}`;
 
 export type { WorkerStorageBucket };
 export { getWorkerStorageBucketPath, WORKER_OPFS_MOUNTPOINT };

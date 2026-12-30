@@ -13,23 +13,19 @@
 // inert-inducing one); fall back to any [open] dialog - a non-modal dialog is
 // not inert, so mounting inside it is harmless when :modal is unavailable.
 const modalMatch = (dialog: HTMLDialogElement): boolean => {
+  let modal = false;
   try {
-    return dialog.matches(":modal");
+    modal = dialog.matches(":modal");
   } catch {
-    return false;
+    // the browser does not know :modal
   }
+  return modal;
 };
 
 const copyHost = (): HTMLElement => {
-  const dialogs = Array.from(document.querySelectorAll("dialog"));
-  let openFallback: HTMLDialogElement | undefined;
-  for (let index = dialogs.length - 1; index >= 0; index -= 1) {
-    const dialog = dialogs[index];
-    if (!dialog) continue;
-    if (modalMatch(dialog)) return dialog;
-    if (!openFallback && dialog.open) openFallback = dialog;
-  }
-  return openFallback ?? document.body;
+  // The last dialog in the document comes first.
+  const dialogs = Array.from(document.querySelectorAll("dialog")).reverse();
+  return dialogs.find(modalMatch) ?? dialogs.find((dialog) => dialog.open) ?? document.body;
 };
 
 // iOS Safari ignores textarea.select() for copy and refuses to select a
@@ -67,7 +63,7 @@ const execCommandCopy = (value: string): boolean => {
   try {
     ok = document.execCommand("copy");
   } catch {
-    ok = false;
+    // a refused copy counts as a failed one
   }
   window.getSelection()?.removeAllRanges();
   host.removeChild(textarea);

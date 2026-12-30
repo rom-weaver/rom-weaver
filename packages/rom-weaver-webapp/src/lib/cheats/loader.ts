@@ -12,17 +12,18 @@ type WorkerResponse = { id: number; shard?: CheatSystemShard; error?: string };
 /** Shards ship next to the identify packs under the same `assets/identify-` prefix. */
 const CHEAT_ASSET_PREFIX = "assets/identify-";
 
-/** The shard URL the service worker's pack table knows: file name plus the digest it verifies. */
+/**
+ * The shard URL the service worker's pack table knows: file name plus the digest it verifies. The
+ * relative prefix keeps it on the origin of `base`, whatever the file name, and the worker checks that too.
+ */
 const cheatShardUrl = (entry: CheatDatabaseEntry, base: string): URL => {
   const url = new URL(`${CHEAT_ASSET_PREFIX}${entry.file}`, base);
-  if (url.origin !== new URL(base).origin) throw new Error("Cheat database assets must use the app origin.");
   url.searchParams.set("sha256", entry.sha256);
   return url;
 };
 
 const isNonEmptyString = (value: unknown): value is string => typeof value === "string" && value.length > 0;
-const isCount = (value: unknown): value is number =>
-  typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+const isCount = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0;
 
 const parseEntry = (value: unknown): CheatDatabaseEntry | undefined => {
   if (!value || typeof value !== "object") return undefined;
@@ -30,7 +31,7 @@ const parseEntry = (value: unknown): CheatDatabaseEntry | undefined => {
   if (!(isNonEmptyString(record.platform) && isNonEmptyString(record.slug) && isNonEmptyString(record.file))) {
     return undefined;
   }
-  if (!isCheatDatabaseSystem(typeof record.cheatSystem === "string" ? record.cheatSystem : undefined)) return undefined;
+  if (!isCheatDatabaseSystem(record.cheatSystem as string | undefined)) return undefined;
   if (!(isCount(record.rawBytes) && /^[0-9a-f]{64}$/u.test(String(record.sha256)))) return undefined;
   if (record.file.includes("/") || record.file.includes("\\")) return undefined;
   return {
