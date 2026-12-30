@@ -67,7 +67,7 @@ If no checksum matches, check that you selected the correct file and extraction 
 
 ## Check a CHD
 
-A CHD stores checksums of its own data. **Check CHD** reads the whole CHD and compares them, like `chdman verify`. It does not extract the disc to a file.
+A CHD (Compressed Hunks of Data) stores checksums of its own data. **Check CHD** reads the whole CHD and compares them, like `chdman verify`. It does not extract the disc to a file.
 
 1. Open [Checksum file](https://rom-weaver.com/file-checksum).
 2. Clear **Auto extract** if you only want the check.
@@ -76,4 +76,4 @@ A CHD stores checksums of its own data. **Check CHD** reads the whole CHD and co
 
 An intact CHD says that its data matches the SHA-1 in its header. A damaged one says that it failed the check and gives the reason. Get a new copy of a damaged file.
 
-Some uncompressed CHDs store no SHA-1. The check then says that the CHD can be read, which is weaker than a match. A CHD that needs a parent file cannot be checked here; use [`verify` in the terminal](../reference/cli.md#verify).
+Some uncompressed CHDs store no SHA-1. The check then only confirms that the CHD can be read. That is weaker than a match. A CHD that needs a parent file cannot be checked here. Use [`verify` in the terminal](../reference/cli.md#verify) for it.

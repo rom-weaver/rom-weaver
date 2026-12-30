@@ -37,7 +37,7 @@ To decompress images, use [CHD to ISO, BIN/CUE, or GDI](extract-chd-browser.md),
   <figcaption>Select the files inside an archive that you want to compress.</figcaption>
 </figure>
 
-ZIP and 7z accept arbitrary file sets. CHD accepts CD, GD-ROM, and DVD disc images. For a hard-disk or raw image, see the [CHD guide](convert-to-chd-browser.md#add-the-disc). PBP accepts one to five MODE2/2352 PlayStation 1 CUE/BIN sets or one bare PS1 `.bin`. Later tracks must be AUDIO. It rejects MODE1/2352, GDI, and Dreamcast high-density discs. CSO and ZSO accept one ISO with 2048-byte sectors, such as a PSP or PlayStation 2 disc. RVZ accepts GameCube and Wii ISO images. Z3DS accepts Nintendo 3DS images.
+ZIP and 7z accept arbitrary file sets. CHD accepts CD, GD-ROM, and DVD disc images. For a hard-disk or raw image, see the [CHD guide](convert-to-chd-browser.md#add-the-disc). PBP accepts one to five MODE2/2352 PlayStation 1 CUE/BIN sets or one bare PS1 `.bin`. Later tracks must be AUDIO. It rejects MODE1/2352, GDI, and Dreamcast high-density discs. CSO and ZSO take one 2048-byte-sector ISO, such as a PSP or PlayStation 2 disc. They do not accept GameCube, Wii, or Xbox discs. RVZ accepts GameCube and Wii ISO images. Z3DS accepts Nintendo 3DS images.
 
 ## Choose an output
 

@@ -44,7 +44,7 @@ Convert offers only **Raw / extracted** for a CSO or ZSO input. It does not turn
 3. In **Output**, choose `.cso` or `.zso`.
 4. Select **Compress & download** and save the file when it downloads.
 
-[Convert](https://rom-weaver.com/convert-files) offers the same two outputs for an `.iso`. The file must hold a whole number of 2048-byte sectors, and a raw 2352-byte CD track is refused. A GameCube or Wii disc offers neither output, because no software for those consoles reads them. For the terminal, follow [Create a CSO or ZSO from an ISO](work-with-archives.md#create-a-cso-or-zso-from-an-iso).
+[Convert](https://rom-weaver.com/convert-files) offers the same two outputs for an `.iso`. The file must hold a whole number of 2048-byte sectors. A raw 2352-byte CD track is refused. GameCube and Wii discs offer neither output, since no software on those consoles reads them. For the terminal, follow [Create a CSO or ZSO from an ISO](work-with-archives.md#create-a-cso-or-zso-from-an-iso).
 
 For a compressed disc the browser can create, extract the ISO first. Then use [Convert ISO or BIN/CUE to CHD](convert-to-chd-browser.md) when your emulator reads CHD. RVZ accepts only GameCube and Wii discs. The [CSO and ZSO output reference](../reference/formats.md#cso-and-zso-output) lists the codecs, block sizes, and limits.
 

@@ -255,8 +255,7 @@ const ZIP_DEFAULT_OUTPUT: ContainerDefaultOutputMetadata = ContainerDefaultOutpu
     decompression_input_extensions: &["zip", "zipx"],
 };
 
-// CSO and ZSO take a plain `.iso`. They list no decompression extensions: the web UI reads them
-// through its generic archive extract, not a per-format one.
+// CSO and ZSO have no per-format extract, so they list no decompression extensions.
 const CSO_DEFAULT_OUTPUT: ContainerDefaultOutputMetadata = ContainerDefaultOutputMetadata {
     format: "cso",
     label: "CSO",

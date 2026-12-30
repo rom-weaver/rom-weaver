@@ -160,7 +160,8 @@ const OutputCompressionManager = (() => {
     const size = typeof source?.size === "number" && Number.isFinite(source.size) ? source.size : null;
     return size === null || (size > 0 && size % 2048 === 0);
   };
-  // No GameCube or Wii software reads CSO or ZSO, so the RVZ verdict rules them out, as in the CLI.
+  // No GameCube or Wii software reads CSO or ZSO.
+  // So RVZ-recommended discs get neither. The CLI does the same.
   const _supportsBlockImage = (
     compression: OutputCompressionValue,
     source: CompressionSource | null | undefined,

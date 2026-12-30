@@ -77,7 +77,7 @@ const ChecksumChdCheck = ({ file }: { file: File }) => {
       if (!abort.signal.aborted) setState({ result, status: "done" });
     } catch (cause) {
       if (abort.signal.aborted) return;
-      // A differential CHD without its parent, or a runtime that did not load, says nothing about the file.
+      // A differential CHD without its parent, or a runtime that did not load, proves nothing.
       const checked = started && !(cause instanceof Error && cause.message.includes("differential chd"));
       setState({ reason: formatCodedErrorForDisplay(cause, localizer), status: checked ? "failed" : "unchecked" });
     }
