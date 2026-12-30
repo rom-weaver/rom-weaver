@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { type Disc, describeDisc, isDiscSheetName } from "../../lib/disc/disc-model.ts";
+import { type Disc, describeDisc, isDiscSheetName, readDiscSets } from "../../lib/disc/disc-model.ts";
 import { layOutDiscFiles, readOutputDiscs, readOutputFiles } from "../../lib/disc/disc-rewrite.ts";
 import { getBaseFileName } from "../../lib/input/path-utils.ts";
+import type { Localizer } from "../../presentation/localization/index.ts";
 import type { PublicOutput } from "../../types/workflow-runtime-types.ts";
 import { hasBinDiscEvidence, loadBrowserRuntime, type ValidatedCompressInput } from "../compress-service.ts";
 import { isCompressedSet, selectConvertExtractSource } from "../convert-service.ts";
@@ -9,24 +10,74 @@ import { type ExtractSelection, outputPath } from "../extract-service.ts";
 import { useFormDiscs } from "../use-form-discs.ts";
 
 /**
- * Prefers the GDI when a container holds one disc as a GDI and a CUE: two sheets in one folder that share a base name
- * or a supplied track. A GDI with missing tracks replaces nothing.
+ * The CUE to skip when two sheets hold one disc as a GDI and a CUE: they share a folder, and a base name or a
+ * supplied track. A GDI with missing tracks replaces nothing.
  */
-const selectConvertDisc = async (outputs: PublicOutput[]) => {
-  // A sheet without tracks, such as the `._` twin macOS adds to a ZIP, is no disc.
-  const discs = await readOutputDiscs(outputs);
+const findReplacedCue = (discs: Disc<File>[]) => {
   if (discs.length !== 2) return;
   const cue = discs.find((disc) => disc.sheetKind === "cue");
   const gdi = discs.find((disc) => disc.sheetKind === "gdi");
   if (!(cue?.sharesFiles && gdi) || gdi.missing.length) return;
-  const skipped = new Set(
-    [cue.sheet, ...cue.files.filter((file) => !gdi.files.includes(file))].map((file) => (cue.folder ?? "") + file.name),
-  );
+  return { cue, gdi, skipped: [cue.sheet, ...cue.files.filter((file) => !gdi.files.includes(file))] };
+};
+
+/** Prefers the GDI when a container holds one disc as a GDI and a CUE. */
+const selectConvertDisc = async (outputs: PublicOutput[]) => {
+  // A sheet without tracks, such as the `._` twin macOS adds to a ZIP, is no disc.
+  const replaced = findReplacedCue(await readOutputDiscs(outputs));
+  if (!replaced) return;
+  const { cue, gdi } = replaced;
+  const skipped = new Set(replaced.skipped.map((file) => (cue.folder ?? "") + file.name));
   return {
     cue: cue.sheet.name,
     gdi: gdi.sheet.name,
     outputs: outputs.filter((output) => !skipped.has(outputPath(output))),
   };
+};
+
+type ReplacedCue = ReturnType<typeof findReplacedCue>;
+type LooseSelection = { files: File[]; replaced: ReplacedCue; staged: File[] };
+
+const NO_FILES: File[] = [];
+
+const describeReplacedCue = (localizer: Localizer, replaced: ReplacedCue): string[] =>
+  replaced
+    ? [localizer.message("ui.convert.usedGdi", { cue: replaced.cue.sheet.name, gdi: replaced.gdi.sheet.name })]
+    : [];
+
+/** `removed`, plus the skipped CUE and its tracks when their GDI is removed. They have no card of their own. */
+const addReplacedFiles = (removed: File[], replaced: ReplacedCue): File[] =>
+  replaced && removed.includes(replaced.gdi.sheet) ? [...removed, ...replaced.skipped] : removed;
+
+/**
+ * The staged files to convert, without a CUE that a loose GDI replaces. Until the sheets are read, `files`
+ * holds every staged file and `readyFiles` none.
+ */
+const useLooseConvertFiles = (staged: File[]) => {
+  const [selection, setSelection] = useState<LooseSelection | null>(null);
+  const hasBothSheets = ["cue", "gdi"].every((kind) =>
+    staged.some((file) => file.name.toLowerCase().endsWith(`.${kind}`)),
+  );
+  useEffect(() => {
+    if (!hasBothSheets) return;
+    let isCurrent = true;
+    const select = (replaced: ReplacedCue) => {
+      if (!isCurrent) return;
+      const files = replaced ? staged.filter((file) => !replaced.skipped.includes(file)) : staged;
+      setSelection({ files, replaced, staged });
+    };
+    // An unreadable sheet replaces nothing; validation reports it.
+    void readDiscSets(staged).then(
+      ({ discs }) => select(findReplacedCue(discs)),
+      () => select(undefined),
+    );
+    return () => {
+      isCurrent = false;
+    };
+  }, [hasBothSheets, staged]);
+  if (!hasBothSheets) return { files: staged, readyFiles: staged, replaced: undefined };
+  if (selection?.staged !== staged) return { files: staged, readyFiles: NO_FILES, replaced: undefined };
+  return { files: selection.files, readyFiles: selection.files, replaced: selection.replaced };
 };
 
 type ConvertDiscOptions = {
@@ -127,4 +178,11 @@ const readDiscRunFiles = async (request: {
   return layOutDiscFiles(files, { compression, signal, split });
 };
 
-export { readDiscRunFiles, selectConvertDisc, useConvertDisc };
+export {
+  addReplacedFiles,
+  describeReplacedCue,
+  readDiscRunFiles,
+  selectConvertDisc,
+  useConvertDisc,
+  useLooseConvertFiles,
+};
