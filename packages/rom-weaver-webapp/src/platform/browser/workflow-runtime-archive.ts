@@ -5,6 +5,7 @@ import { getPathBaseName } from "../../lib/path-utils.ts";
 import { createVfsPathId } from "../../storage/vfs/path-id.ts";
 import {
   invokeRomWeaverCompressionCreateWorker,
+  runRomWeaverChdVerifyWorker,
   runRomWeaverProbeWorker,
 } from "../../lib/runtime/wasm-command-runtime.ts";
 import { normalizeCompressionWorkerEntries } from "../../lib/runtime/workflow-runtime-worker-helpers.ts";
@@ -309,6 +310,26 @@ const createBrowserArchiveRuntime = (workerIo: RuntimeWorkerIo): Partial<Workflo
           discId: workflowInput.options?.discId,
         },
         forwardArchiveProgress("input", workflowInput.options?.onProgress, `Reading ${archive.fileName}...`),
+        workflowInput.options?.onLog,
+      );
+    } finally {
+      await stagedInputs.cleanup().catch(() => undefined);
+    }
+  },
+  verify: async (workflowInput) => {
+    const stagedInputs = await stageArchiveInputs(workerIo, workflowInput);
+    const { archive, knownInputPaths } = stagedInputs;
+    try {
+      return await runRomWeaverChdVerifyWorker(
+        {
+          fileName: archive.fileName,
+          knownInputPaths,
+          logLevel: workflowInput.options?.logLevel,
+          signal: workflowInput.options?.signal,
+          sourcePath: archive.filePath,
+          threads: workflowInput.options?.threads,
+        },
+        forwardArchiveProgress("input", workflowInput.options?.onProgress, `Checking ${archive.fileName}...`),
         workflowInput.options?.onLog,
       );
     } finally {

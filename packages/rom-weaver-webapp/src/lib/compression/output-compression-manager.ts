@@ -81,12 +81,14 @@ const OutputCompressionManager = (() => {
   const OUTPUT_COMPRESSION = {
     AUTO: "auto",
     CHD: "chd",
+    CSO: "cso",
     NONE: "none",
     PBP: "pbp",
     RVZ: "rvz",
     SEVEN_ZIP: "7z",
     Z3DS: "z3ds",
     ZIP: "zip",
+    ZSO: "zso",
   } satisfies Record<string, OutputCompressionValue>;
   const OUTPUT_COMPRESSION_VALUES = new Set<string>([
     OUTPUT_COMPRESSION.AUTO,
@@ -150,6 +152,12 @@ const OutputCompressionManager = (() => {
   // An Xbox XISO has no useful CHD form, so CHD is neither offered nor picked for it.
   const _isXboxSource = (source: CompressionSource | null | undefined) =>
     isXboxSource(source?.metadata?.platform, source ? _getFileName(source) : "");
+  // CSO and ZSO hold one image of 2048-byte sectors. A bare `.iso` of unknown size is left to the engine.
+  const _isBlockImageSource = (source: CompressionSource | null | undefined) => {
+    if (_getExtension(source) !== "iso" || _isXboxSource(source)) return false;
+    const size = typeof source?.size === "number" && Number.isFinite(source.size) ? source.size : null;
+    return size === null || (size > 0 && size % 2048 === 0);
+  };
   const getPbpPlatform = (source: CompressionSource | null | undefined): string =>
     String(source?.metadata?.platform || "").trim();
   const isPbpPlatformAllowed = (platform: string): boolean => platform === "" || platform === "Sony PlayStation";
@@ -240,6 +248,12 @@ const OutputCompressionManager = (() => {
         (engineRecommended === OUTPUT_COMPRESSION.CHD ||
           _isChdCompressionInput(source as CompressionSource | null | undefined) ||
           _isChdSource(source as CompressionSource | null | undefined))
+      );
+    // No GameCube or Wii software reads CSO or ZSO, so the RVZ verdict rules them out, as in the CLI.
+    if (selected === OUTPUT_COMPRESSION.CSO || selected === OUTPUT_COMPRESSION.ZSO)
+      return (
+        engineRecommended !== OUTPUT_COMPRESSION.RVZ &&
+        _isBlockImageSource(source as CompressionSource | null | undefined)
       );
     if (selected === OUTPUT_COMPRESSION.PBP)
       return _isPs1PbpSource(source as CompressionSource | null | undefined, options);

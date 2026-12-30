@@ -291,6 +291,14 @@ const createRuntimeRomSpecificOutputFiles = async ({
       },
       source,
     };
+  } else if (compression === "cso" || compression === "zso") {
+    request = {
+      fileName: inputFileName,
+      format: compression,
+      options: runtimeOptions,
+      outputName: outputPlan.finalOutputFileName,
+      source,
+    };
   } else if (compression === "pbp") {
     const discs = pbpImageFiles?.length
       ? [
@@ -888,7 +896,7 @@ const buildMultiFileSessionOutput = async ({
   const archiveCompression = compression === "none" ? "zip" : compression;
   const archiveOverrides: ArchiveCompressionOverrides | undefined =
     compression === "none" ? { zipCodec: "store" } : undefined;
-  if (archiveCompression === "rvz" || archiveCompression === "z3ds") {
+  if (["cso", "rvz", "z3ds", "zso"].includes(archiveCompression)) {
     throw new Error(`${archiveCompression.toUpperCase()} output is not supported for CD disc groups`);
   }
   const discGroup: DiscGroupOutput = {

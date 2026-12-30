@@ -50,6 +50,7 @@ import {
 } from "../../public/react/workflow-form-utils.ts";
 import { loadBrowserApi } from "../../public/react/workflow-loader.ts";
 import { describeAgentSource, useAgentWorkflow } from "../agent/workflow-registry.ts";
+import { ChecksumChdCheck, isChdFile } from "./checksum-chd-check.tsx";
 import {
   toWorkflowChecksumProgressProps,
   toWorkflowFileProgressProps,
@@ -552,6 +553,7 @@ const ChecksumSourceEntry = ({
           ) : null}
         </FileCard>
       ))}
+      {isChdFile(sourceFile) ? <ChecksumChdCheck file={sourceFile} /> : null}
     </>
   );
 };

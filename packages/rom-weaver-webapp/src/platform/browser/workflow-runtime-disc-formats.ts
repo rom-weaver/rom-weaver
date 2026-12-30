@@ -23,6 +23,40 @@ import {
 } from "./workflow-runtime-helpers.ts";
 import { browserVfs, selectPreferredExtractedFile, waitForBrowserVfsPath } from "./workflow-runtime-vfs-cleanup.ts";
 
+/** CSO and ZSO creation, with the engine's default codec and level. */
+const createBlockImage =
+  (workerIo: RuntimeWorkerIo, format: "cso" | "zso"): NonNullable<RomSpecificRuntimeAdapter["createCso"]> =>
+  async ({ source, fileName, outputName, threads, logLevel, onLog, onProgress, signal }) => {
+    const registration = ROM_SPECIFIC_COMPRESSION_FORMAT_REGISTRY[format];
+    const label = format.toUpperCase();
+    return workerIo.runPathWorkerToOutput({
+      failureMessage: `${label} compression worker did not return browser output`,
+      fallbackFileName: fileName || "input.iso",
+      outputName,
+      pathPrefix: registration.pathPrefix.create,
+      run: async (workerSource) => {
+        const result = await invokeRomWeaverCompressionCreateWorker(
+          {
+            format,
+            inputPaths: [workerSource.filePath],
+            invalidateMountCacheBeforeRun: true,
+            knownInputPaths: [workerSource.filePath],
+            logLevel,
+            outputFileName: outputName || `output.${format}`,
+            signal,
+            threads,
+          },
+          onProgress,
+          onLog,
+        );
+        return outputName ? { ...result, fileName: outputName } : result;
+      },
+      scope: registration.scope,
+      source,
+      trace: { logLevel, onLog },
+    });
+  };
+
 const RVZ_ROM_SPECIFIC_FORMAT = ROM_SPECIFIC_COMPRESSION_FORMAT_REGISTRY.rvz;
 const Z3DS_ROM_SPECIFIC_FORMAT = ROM_SPECIFIC_COMPRESSION_FORMAT_REGISTRY.z3ds;
 
@@ -73,7 +107,12 @@ const createExtractedRomSpecificOutput = async ({
 
 const createBrowserDiscFormatsRuntime = (
   workerIo: RuntimeWorkerIo,
-): Pick<RomSpecificRuntimeAdapter, "createRvz" | "createZ3ds" | "extractRvz" | "extractZ3ds"> => ({
+): Pick<
+  RomSpecificRuntimeAdapter,
+  "createCso" | "createRvz" | "createZ3ds" | "createZso" | "extractRvz" | "extractZ3ds"
+> => ({
+  createCso: createBlockImage(workerIo, "cso"),
+  createZso: createBlockImage(workerIo, "zso"),
   createRvz: async ({
     source,
     fileName,

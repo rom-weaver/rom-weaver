@@ -151,6 +151,16 @@ const getPbpIntermediateFileName = (fileName: string, source: SourceFileLike | n
   return fileName;
 };
 
+// The `.iso` a CSO or ZSO run compresses, under the output's name.
+const getBlockImageIntermediateFileName = (fileName: string, source: SourceFileLike | null | undefined): string => {
+  if (!source) return fileName;
+  const defaultExtension = getSourceExtension(source, "iso");
+  if (!hasKnownOutputExtension(fileName, defaultExtension)) return appendFileNameExtension(fileName, defaultExtension);
+  if (/\.(cso|zso)$/i.test(fileName))
+    return appendFileNameExtension(removeKnownOutputExtension(fileName), defaultExtension);
+  return fileName;
+};
+
 const getRawIntermediateFileName = (fileName: string, source: SourceFileLike | null | undefined): string => {
   return source ? withOutputExtension(fileName, getSourceExtension(source, "")) : fileName;
 };
@@ -162,6 +172,8 @@ const getCompressionIntermediateFileName = (
   options?: CompressionIntermediateOptions | null,
 ): string => {
   if (compression === "chd") return getChdIntermediateFileName(fileName, source || null, options?.chdOutputMode);
+  if (compression === "cso" || compression === "zso")
+    return getBlockImageIntermediateFileName(fileName, source || null);
   if (compression === "pbp") return getPbpIntermediateFileName(fileName, source || null);
   if (compression === "rvz") return getRvzIntermediateFileName(fileName, source || null);
   if (compression === "z3ds") return getZ3dsIntermediateFileName(fileName, source || null);

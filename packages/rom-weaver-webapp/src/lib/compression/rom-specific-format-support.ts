@@ -67,6 +67,8 @@ const hasUnambiguousRomSpecificCompressionInputExtension = (
 ): boolean => hasRomSpecificExtension(getUnambiguousRomSpecificCompressionInputExtensions(extensions), extension);
 
 const createRomSpecificExtensionRegex = (extensions: readonly string[]): RegExp => {
+  // A format without a per-format extract (CSO, ZSO) matches no file name.
+  if (!extensions.length) return /(?!)/;
   const pattern = extensions.map((extension) => extension.replace(REGEX_SPECIAL_CHARACTER_REGEX, "\\$&")).join("|");
   return new RegExp(`\\.(${pattern})(?:[?#].*)?$`, "i");
 };

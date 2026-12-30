@@ -39,7 +39,12 @@ Convert offers only **Raw / extracted** for a CSO or ZSO input. It does not turn
 
 ## Create a CSO or ZSO
 
-The browser reads CSO and ZSO, but **Compress** does not offer them as outputs. To create one, follow [Create a CSO or ZSO from an ISO](work-with-archives.md#create-a-cso-or-zso-from-an-iso). The CLI accepts a single file with a whole number of 2048-byte sectors. It refuses a raw 2352-byte CD track.
+1. Open [Compress](https://rom-weaver.com/compress-files).
+2. Add one `.iso` file.
+3. In **Output**, choose `.cso` or `.zso`.
+4. Select **Compress** and save the file when it downloads.
+
+[Convert](https://rom-weaver.com/convert-files) offers the same two outputs for an `.iso`. The file must hold a whole number of 2048-byte sectors, and a raw 2352-byte CD track is refused. A GameCube or Wii disc offers neither output, because no software for those consoles reads them. For the terminal, follow [Create a CSO or ZSO from an ISO](work-with-archives.md#create-a-cso-or-zso-from-an-iso).
 
 For a compressed disc the browser can create, extract the ISO first. Then use [Convert ISO or BIN/CUE to CHD](convert-to-chd-browser.md) when your emulator reads CHD. RVZ accepts only GameCube and Wii discs. The [CSO and ZSO output reference](../reference/formats.md#cso-and-zso-output) lists the codecs, block sizes, and limits.
 
@@ -51,7 +56,7 @@ For a compressed disc the browser can create, extract the ISO first. Then use [C
 | Extract reports an invalid CSO or ZSO header | The file is damaged or does not use a supported block layout. Compare its size with the source. Then copy or download it again. |
 | Extract reports an **Unsupported CSO version** | The file declares a version this reader does not support. A CSO above version 2 is unsupported. So is a ZSO above version 1. Get a standard copy. |
 | A GameCube `.ciso` did not work as expected | GameCube CISO uses a different layout. Follow [Convert WBFS, GCZ, WIA, or CISO to ISO](convert-wbfs-to-iso-browser.md), or extract it with [Extract files](extract-files-browser.md). |
-| `.cso` or `.zso` is missing from **Output** | The browser does not create them. Use the [CLI procedure](work-with-archives.md#create-a-cso-or-zso-from-an-iso), or create `.chd` in the browser. |
+| `.cso` or `.zso` is missing from **Output** | The input must be one `.iso` with a whole number of 2048-byte sectors. GameCube, Wii, and Xbox discs do not offer them. |
 | The page runs out of memory or storage | Close other heavy tabs and free disk space, or use [native extraction](work-with-archives.md#extract-an-archive). |
 
 ## Check the result

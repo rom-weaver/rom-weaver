@@ -32,7 +32,7 @@ Start with what will play the game, then use a format it reads.
 | A PlayStation, Saturn, Sega CD, or Dreamcast emulator that reads CHD | CHD | One file holds the data and audio tracks. |
 | A cartridge system emulator | ZIP | Many load a ROM straight from it. |
 
-WBFS, CSO, and ZSO are made with the CLI only. rom-weaver creates the others in the browser too.
+WBFS is made with the CLI only. rom-weaver creates the others in the browser too.
 
 The formats differ in what they accept:
 

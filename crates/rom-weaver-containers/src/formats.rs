@@ -255,6 +255,30 @@ const ZIP_DEFAULT_OUTPUT: ContainerDefaultOutputMetadata = ContainerDefaultOutpu
     decompression_input_extensions: &["zip", "zipx"],
 };
 
+// CSO and ZSO take a plain `.iso`. They list no decompression extensions: the web UI reads them
+// through its generic archive extract, not a per-format one.
+const CSO_DEFAULT_OUTPUT: ContainerDefaultOutputMetadata = ContainerDefaultOutputMetadata {
+    format: "cso",
+    label: "CSO",
+    output_extension: "cso",
+    output_extension_strategy: ContainerOutputExtensionStrategy::Replace,
+    automatic_parent_kinds: &[],
+    automatic_source_extensions: &[],
+    compression_input_extensions: &["iso"],
+    decompression_input_extensions: &[],
+};
+
+const ZSO_DEFAULT_OUTPUT: ContainerDefaultOutputMetadata = ContainerDefaultOutputMetadata {
+    format: "zso",
+    label: "ZSO",
+    output_extension: "zso",
+    output_extension_strategy: ContainerOutputExtensionStrategy::Replace,
+    automatic_parent_kinds: &[],
+    automatic_source_extensions: &[],
+    compression_input_extensions: &["iso"],
+    decompression_input_extensions: &[],
+};
+
 const PBP_DEFAULT_OUTPUT: ContainerDefaultOutputMetadata = ContainerDefaultOutputMetadata {
     format: "pbp",
     label: "PBP",
@@ -601,13 +625,13 @@ static CONTAINER_FORMAT_REGISTRY: &[ContainerFormatRegistration] = &[
     ContainerFormatRegistration {
         descriptor: &CSO,
         capabilities: CREATE_AND_EXTRACT_PARALLEL,
-        default_output: None,
+        default_output: Some(CSO_DEFAULT_OUTPUT),
         handler: ContainerHandlerKind::Cso(CsoKind::Cso),
     },
     ContainerFormatRegistration {
         descriptor: &ZSO,
         capabilities: CREATE_AND_EXTRACT_PARALLEL,
-        default_output: None,
+        default_output: Some(ZSO_DEFAULT_OUTPUT),
         handler: ContainerHandlerKind::Cso(CsoKind::Zso),
     },
     ContainerFormatRegistration {

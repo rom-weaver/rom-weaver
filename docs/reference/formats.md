@@ -150,7 +150,7 @@ For everyday extract, convert, and compress steps, see [Extract, convert, and co
 >
 > ⁷ The CLI `extract` and `convert` commands write a decrypted CIA as a CCI cartridge image. The browser Convert page does the same. See [CIA to CCI](#cia-to-cci). Browser Extract does not take a `.cia`; it offers to open the file in Convert. `probe`, `checksum`, `compress`, and patching read the `.cia` file itself.
 >
-> ⁸ The CLI creates CSO and ZSO. The browser reads both but does not offer them as outputs. See [CSO and ZSO output](#cso-and-zso-output). Browser procedure: [decompress CSO or ZSO to ISO](../how-to/convert-cso-to-iso-browser.md).
+> ⁸ The CLI and the browser read and create CSO and ZSO. See [CSO and ZSO output](#cso-and-zso-output). Browser procedure: [decompress CSO or ZSO to ISO](../how-to/convert-cso-to-iso-browser.md).
 
 Archive member names keep their exact Unicode spelling. A name that is not valid UTF-8 and carries no charset marker, as in older ZIP and tar files, is decoded as Shift-JIS when it reads as Japanese text, otherwise as CP437 for ZIP, RAR, CAB, and LHA and as Windows-1252 for tar and other Unix formats. For ZIP and tar, the result does not depend on the platform, locale, or code page. RAR5 stores names as UTF-8 and always reads them that way, so a RAR5 member name that is not valid UTF-8 is rejected as invalid data, except for a skipped link, whose name is only logged.
 

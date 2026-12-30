@@ -4,10 +4,11 @@ import type {
   RuntimeWorkerIo,
   WorkflowRuntimeLog,
 } from "../../types/workflow-runtime-adapter.ts";
-import type { CompressionProbeResult } from "../../types/workflow-runtime-types.ts";
+import type { CompressionProbeResult, CompressionVerifyResult } from "../../types/workflow-runtime-types.ts";
 import { createRomWeaverCommand } from "../../wasm/index.ts";
 import { parseRvzBlockSize } from "../../platform/shared/compression-options.ts";
 import type { CompressionLevelProfile } from "../../wasm/index.ts";
+import { getRomWeaverFailureMessage, withRomWeaverFailure } from "../../workers/rom-weaver/runner-errors.ts";
 import { getRomWeaverRunEventDetails } from "../../workers/rom-weaver/rom-weaver-run-events.ts";
 import { omitUndefined } from "../omit-undefined.ts";
 import { getPathBaseName } from "../path-utils.ts";
@@ -276,6 +277,48 @@ const runRomWeaverProbeWorker = async (
   };
 };
 
+/** Run `verify` on a staged CHD. A damaged one throws with the engine's reason, naming `fileName`. */
+const runRomWeaverChdVerifyWorker = async (
+  input: {
+    fileName: string;
+    knownInputPaths?: string[];
+    logLevel?: LogLevel | string;
+    signal?: AbortSignal;
+    sourcePath: string;
+    threads?: RuntimeThreadBudgetInput;
+  },
+  onProgress?: (progress: { label?: string; message?: string; percent?: number | null }) => void,
+  onLog?: (log: WorkflowRuntimeLog) => void,
+): Promise<CompressionVerifyResult> => {
+  const threads = toThreadBudget(input.threads);
+  const command = createRomWeaverCommand("verify", {
+    input: input.sourcePath,
+    ...(threads === null ? {} : { threads }),
+  });
+  emitRuntimeTrace({ logLevel: input.logLevel, onLog }, "runJson verify dispatch", { command });
+  const result = await runRomWeaverJson(
+    command,
+    toRomWeaverOptions({
+      knownInputPaths: input.knownInputPaths,
+      logLevel: input.logLevel,
+      onEvent: relaySimpleProgress(onProgress),
+      onLog,
+      signal: input.signal,
+    }),
+  );
+  if (!(result.ok && result.exitCode === 0)) {
+    // The engine names the staged path. The user knows the file by its own name.
+    const message = getRomWeaverFailureMessage(result, "CHD check failed").replaceAll(input.sourcePath, input.fileName);
+    throw withRomWeaverFailure(new Error(message), result);
+  }
+  const terminal = getTerminalEvent(result);
+  const details = asRecord(terminal ? getRomWeaverRunEventDetails(terminal) : null);
+  return {
+    sha1Verified: asRecord(details?.chd)?.sha1_verified === true,
+    warnings: getRunResultWarnings(result),
+  };
+};
+
 const readProbeMetadata = (details: Record<string, unknown> | null): Omit<CompressionProbeResult, "entries"> => {
   const container = asRecord(details?.container);
   const recommendedFormat = String(
@@ -329,5 +372,6 @@ export {
   invokeRomWeaverCompressionCreateWorker,
   invokeRomWeaverExtractAllWorker,
   invokeRomWeaverExtractWorker,
+  runRomWeaverChdVerifyWorker,
   runRomWeaverProbeWorker,
 };

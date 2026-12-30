@@ -37,11 +37,23 @@ type CompressionParentKindEntry = {
 };
 
 type ContainerCompressionFormat = Exclude<CompressionFormat, "none">;
-type RomSpecificCompressionFormat = Extract<ContainerCompressionFormat, "chd" | "pbp" | "rvz" | "z3ds">;
+type RomSpecificCompressionFormat = Extract<ContainerCompressionFormat, "chd" | "cso" | "pbp" | "rvz" | "z3ds" | "zso">;
 type ArchiveCompressionFormat = Exclude<ContainerCompressionFormat, RomSpecificCompressionFormat>;
-type RomSpecificRuntimeCreateMethod = "createChd" | "createPbp" | "createRvz" | "createZ3ds";
-type RomSpecificRuntimeExtractMethod = "extractChd" | "extractPbp" | "extractRvz" | "extractZ3ds";
-type RomSpecificRuntimeScope = Extract<RuntimeWorkerSourceScope, "chd" | "pbp" | "rvz" | "z3ds">;
+type RomSpecificRuntimeCreateMethod =
+  | "createChd"
+  | "createCso"
+  | "createPbp"
+  | "createRvz"
+  | "createZ3ds"
+  | "createZso";
+type RomSpecificRuntimeExtractMethod =
+  | "extractChd"
+  | "extractCso"
+  | "extractPbp"
+  | "extractRvz"
+  | "extractZ3ds"
+  | "extractZso";
+type RomSpecificRuntimeScope = Extract<RuntimeWorkerSourceScope, "chd" | "cso" | "pbp" | "rvz" | "z3ds" | "zso">;
 type GeneratedContainerDefaultOutput = NonNullable<(typeof ROM_WEAVER_CONTAINER_FORMATS)[number]["defaultOutput"]>;
 
 type CompressionFormatRegistrationBase<TFormat extends CompressionFormat> = {
@@ -122,6 +134,12 @@ const getChdExtractedFileName = (source: ByteProbeableSource): string =>
 const getPbpExtractedFileName = (source: ByteProbeableSource): string =>
   replaceFileExtension(source.fileName || "input.pbp", "bin");
 
+const getCsoExtractedFileName = (source: ByteProbeableSource): string =>
+  replaceFileExtension(source.fileName || "input.cso", "iso");
+
+const getZsoExtractedFileName = (source: ByteProbeableSource): string =>
+  replaceFileExtension(source.fileName || "input.zso", "iso");
+
 const getRvzExtractedFileName = (source: ByteProbeableSource): string =>
   replaceFileExtension(source.fileName || "input.rvz", "iso");
 
@@ -198,6 +216,28 @@ const ROM_SPECIFIC_RUNTIME_REGISTRY = {
       sidecar: "chd-track",
     },
     scope: "chd",
+  },
+  cso: {
+    create: "createCso",
+    extract: "extractCso",
+    extractedFileName: getCsoExtractedFileName,
+    fallbackFileName: "input.cso",
+    pathPrefix: {
+      create: "cso-image",
+      extract: "cso-input",
+    },
+    scope: "cso",
+  },
+  zso: {
+    create: "createZso",
+    extract: "extractZso",
+    extractedFileName: getZsoExtractedFileName,
+    fallbackFileName: "input.zso",
+    pathPrefix: {
+      create: "zso-image",
+      extract: "zso-input",
+    },
+    scope: "zso",
   },
   pbp: {
     create: "createPbp",
