@@ -1,0 +1,205 @@
+# Save, load, and back up emulator saves
+
+Save your place in the browser emulator, or load a save from another one. Export a backup before you clear your browser or switch devices.
+
+Saves stay in this browser unless you export or sync them. To change what is inside a save, use the [Save Editor](edit-game-saves.md).
+
+<!-- START doctoc -->
+## Table of contents
+
+- [Save and load your place](#save-and-load-your-place)
+- [Start a hack with the original game's save](#start-a-hack-with-the-original-games-save)
+- [Load a save from another emulator](#load-a-save-from-another-emulator)
+- [Export and restore a save](#export-and-restore-a-save)
+  - [Back up every game](#back-up-every-game)
+  - [Import a raw save file](#import-a-raw-save-file)
+  - [Fix a conflicting or unreadable save](#fix-a-conflicting-or-unreadable-save)
+- [Keep saves on your own server](#keep-saves-on-your-own-server)
+  - [Sync saves and settings](#sync-saves-and-settings)
+- [Disable save storage](#disable-save-storage)
+- [Fix a save that does not load](#fix-a-save-that-does-not-load)
+- [Related](#related)
+
+<!-- END doctoc -->
+
+## Save and load your place
+
+**Save** in the player bar stores a save state in the next free slot. When all nine slots are in use, **Save** replaces the outlined slot. Select **Load** to see the slots as pictures. Select a picture to return to it.
+
+rom-weaver 0.30.0 replaced the emulator and the cores for every system. A save state from an earlier version may not resume correctly. This does not affect saves made inside the game.
+
+In **Save states**:
+
+- Select a slot's name to replace, download, or delete it. For an empty slot, **Save here next** makes the next **Save** write there.
+- Pick the picture size from the list above the slots.
+- **Where you stopped** holds the place that the last **Stop** kept.
+- **Load a state file** loads a downloaded state.
+- To get a file from **Save** instead, set **When you save a state** to **Download**.
+
+The emulator's state hotkeys use the same slots.
+
+A message confirms each save, load, delete, and restart. Select **Undo** in it to go back.
+
+rom-weaver stores the game's in-game save (static RAM, or SRAM) as you play. **In-game save** lists the recent saves and marks the one in use. Select an older one to restart the game from it. **Undo** takes you back to where you were.
+
+**Saves to keep** sets how many the list holds: 3, 5, 10, or 20. You can also export or import a save file there. The save age in the player's title opens this section.
+
+PlayStation 2, PSP, GameCube, Wii, and Nintendo 3DS games have no list. They save to a shared card or to folders.
+
+Save states and SRAM stay in this browser.
+
+Each save uses the ROM's SHA-1 checksum as its identity. The record also stores the file name as a display name. Thus, the same ROM finds its save after you rename the file. A PlayStation, Saturn, or GameCube disc also finds its save after you compress or extract it. Examples are BIN to CHD and ISO to RVZ. See [Browser save IDs](../reference/formats.md#browser-save-ids) for the formats that share a save.
+
+The panel above EmulatorJS shows the current file name and complete SHA-1, or the save ID of a disc. **Saves & storage** shows the same value as a ROM fingerprint. You only need these values when you troubleshoot a save mismatch.
+
+While the game is stopped, **Load** and **Menu** still open. Picking a state or a save there starts the game with it.
+
+## Start a hack with the original game's save
+
+A hack, another revision, or another region of a game is a different ROM. It has a save of its own. When you load a ROM that has no in-game save and another version of the game has one, the Emulator offers to copy it:
+
+1. Load the hack or the other version in the Emulator.
+2. Select **Copy save** beside the save that you want to start with. The game restarts with the copy.
+3. To go back, select **Undo** in the message over the game. The game restarts with the save it had before, or with none.
+
+If you dismiss the offer, or later, copy from **Menu**, then **In-game save**.
+
+The save that you copy from stays as it is. Later progress in one version does not change the other. A copy may not work when the versions store their saves differently, so check the game's Continue menu. Save states are not copied, because a state fits only the ROM that made it.
+
+A copy does not delete any save. Saves stored before it, or between it and **Undo**, stay in the game's recent saves. See [Versions of a game](../reference/formats.md#versions-of-a-game) for how rom-weaver recognizes them.
+
+## Load a save from another emulator
+
+1. Drop the save in the Emulator. Or drop it on the home page and select **Play with it**. You can drop its ROM with it. The home page then opens the Emulator without asking.
+2. If you dropped the save alone, add the ROM for that game in the Emulator, unless the game is already loaded.
+3. Check your progress in the game's own load menu.
+
+The Emulator converts the save to what the game's emulator core reads. Files from other emulators, flashcarts, and cheat devices load too. The [save container table](../reference/save-editor.md#save-containers) lists them. Rename a Nintendo 64 DexDrive `.n64` file to `.mpk` first, because `.n64` is also a ROM extension.
+
+The game restarts with the save. rom-weaver stores the save for that ROM if the ROM has no stored save.
+
+Otherwise the save plays as a preview: the Emulator says so, and progress in it is not stored. To replace the stored save, import the new one in **Saves & storage**. That is not possible for GameCube, whose card is not listed there.
+
+Only one save loads at a time. The exception is one Nintendo 64 game's separate `.eep`, `.sra`, `.fla`, and `.mpk` files, which you can drop together. When you drop more saves, the Emulator names the ones it ignored.
+
+A save dropped alone plays in the loaded game if its system fits. Otherwise it waits in the Emulator until you add a ROM. The file extension names the system for most formats, such as `.gci` for GameCube or `.dsv` for Nintendo DS. A `.sav` or `.srm` file fits any system.
+
+A save waiting for a ROM does not replace one the Save Editor sent to the Emulator. While save storage is off, it is kept only until you reload or close the page, and the Emulator shows a warning.
+
+If a save cannot be converted for the loaded game, the game starts without it and the Emulator shows the reason.
+
+- **GameCube:** the save goes onto the player's own memory card. If that card already has a save with the same name, the dropped one plays as a preview.
+- **PlayStation 2:** a `.psu`, `.max`, or `.cbs` export is added to a copy of the shared memory card. A whole `.ps2` card replaces it for the session. Import either one in **Saves & storage** to keep it.
+- **PSP and Nintendo 3DS:** saves cannot be loaded, because these systems keep each save as a folder of files.
+- **Atari 2600, Atari 7800, and Atari Lynx:** saves cannot be loaded, because their cores read no save file.
+- **Wii:** saves cannot be loaded, because the console keeps each save as a folder of files.
+- **Dreamcast:** the player has no core for this system.
+
+## Export and restore a save
+
+Export a save before you clear browser data or move to another browser. Nintendo 3DS in-game saves are stored in folders and do not appear under **Emulator saves**.
+
+1. Load the ROM on the [ROM Emulator page](https://rom-weaver.com/rom-emulator).
+2. Create a save state from the player bar, or save inside the game.
+3. Open **Settings**, then select **Saves & storage**. On a phone, open [**Menu** → **Storage**](browser-settings.md#open-a-section-on-a-phone).
+4. Find the ROM under **Emulator saves**.
+5. Select **Export** and keep the downloaded ZIP file.
+
+Restore the save in a browser that has the same ROM:
+
+1. Open **Settings**, then select **Saves & storage**. On a phone, open [**Menu** → **Storage**](browser-settings.md#open-a-section-on-a-phone).
+2. Select **Import save**.
+3. Choose the exported rom-weaver ZIP file, then select **Import**.
+4. Confirm that the ROM name and SHA-1 appear under **Emulator saves**.
+5. Load the same ROM in the Emulator.
+6. The in-game save loads automatically. For a save state, select **Load** in the player bar, then the slot's picture.
+
+**Saves & storage** also accepts the older uncompressed JSON export.
+
+A game that holds only the place from **Stop** shows as **Where you stopped**. It has no backup.
+
+You can also drop an exported ZIP or JSON file on any page. **Saves & storage** opens with the file ready to import; select **Import** to restore it. If the drop also holds ROMs, those are opened first.
+
+A backup replaces the in-game save only if it contains one. If it contains only save states, you keep your in-game save. Slots missing from the backup also stay on this device. The import form shows the name and date of the existing save so you can export it first.
+
+### Back up every game
+
+To back up every game, select **Export saves & settings** in **Saves & storage**. With no custom emulator settings, the button reads **Export all saves**. The ZIP holds one JSON backup per game plus custom settings, controls, overrides, and cheats. A game whose save cannot be exported is left out, and the panel names it. Importing it restores them and reports the count.
+
+**Export settings** unlocks once you change an emulator setting. It downloads a `.rw-emulator-settings.json` file that you can import or drop on any page.
+
+### Import a raw save file
+
+To import a raw SRAM or save-state file:
+
+1. Open **Settings**, then select **Saves & storage**. On a phone, open [**Menu** → **Storage**](browser-settings.md#open-a-section-on-a-phone).
+2. Select **Import save**.
+3. Choose the raw SRAM or save-state file.
+4. Select **SRAM** or **Save state**. For a save state, choose its slot.
+5. Enter the ROM's 40-character SHA-1, or the save ID that the Emulator shows for a disc.
+6. Select **Import**. A save whose extension names its system, such as `.dsv` or `.eep`, is converted first.
+
+The import merges with any other save part for the same SHA-1. You can select **Delete** before the import if you want to test the complete restore process.
+
+To load a save without the ROM's SHA-1, [drop it in the Emulator](#load-a-save-from-another-emulator).
+
+### Fix a conflicting or unreadable save
+
+When a game saves after another tab or an import changed its stored save, rom-weaver keeps both. The changed save stays. The game's own save is listed beside it as a **conflicting copy**. The next play uses the stored save. To use the copy instead, select **Export** beside it, then import that file. This restores the copy’s in-game save if it has one. For each slot already on this device, the newer state wins. If either state lacks a save time, the device keeps its state. PlayStation 2 games share one memory card. Two of them open in two tabs can do this too.
+
+If the stored save cannot be read when a game starts, the page says so. The game then starts without it. The stored save stays, and a new in-game save goes to a conflicting copy. A new save state still replaces the stored one.
+
+A stored PlayStation 2 card of the wrong size cannot be used. When a game starts, the card is kept in **Saves & storage** as **PlayStation 2 memory card (wrong size)**. The game then starts with a blank card that saves as usual. The page says so.
+
+## Keep saves on your own server
+
+Saving to a server is an alpha feature and is off by default. To try it, open **Settings** and turn on **Enable alpha tools**. After you set up a WebDAV server, write exported saves to a folder on it. You can also load one back from there. A web folder listing and an S3 bucket can only be read, so exports download as usual.
+
+1. Set up a WebDAV server as described under [Play ROMs from your own server](play-roms-from-folder-or-server.md#play-roms-from-your-own-server).
+2. Export a save or save state from the player's menu or **Saves & storage**. You can also write one in the Save editor.
+3. Under **Save to your server**, open the folder to use and select **Save here**. If a file of that name is there, the button reads **Replace**. **Download to this device** downloads the file instead.
+
+The next export opens in the same folder. To load a save, use **Import** in the player's menu. In **Saves & storage**, use **Import save**. You can also use **Add files**, then pick the file from your server.
+
+To save, the server must also allow the `PUT` method with CORS. [Let the site read your server](play-roms-from-folder-or-server.md#let-the-site-read-your-server) lists the other methods and headers. Create the folder on the server first; exporting a save does not make folders.
+
+### Sync saves and settings
+
+Sync is part of the same alpha feature. It needs a WebDAV server and starts off.
+
+1. Open **Settings** and find **Your server**.
+2. Select **Sync saves and emulator settings**.
+
+Sync copies in-game saves, save states, and emulator settings to `rom-weaver-sync` on the server. Each game has its own folder there, named with the SHA-1 of the ROM. PlayStation 2 games share one folder, `ps2-memory-card`. On a preset server with a save folder, `rom-weaver-sync` is inside that folder.
+
+- Starting a game first brings its saves and your settings up to date. If the server does not answer, the game starts with the saves on this device.
+- A save made here is sent as it is stored. A settings change is sent three seconds after the last change.
+- **Sync now** covers your settings and every game with a save on this device. A game you have not played here gets its saves when you first start it.
+- If both this device and the server changed, nothing is written until you choose. You are asked when you start a game or select **Sync now**. The other one stays on the server, in a file with `conflict` in its name.
+- If a newer in-game save arrives, or you import or edit one, after you stop a game, **Resume** keeps what you save next as a conflicting copy on this device. PlayStation saves go to the newer memory card instead.
+- Deleting one save state here keeps the server's copy, and it stays deleted here. Deleting all of a game's saves here restores the server's copies on its next start.
+
+Do the same on each device. Turn sync on after entering the password, because a new tab asks for it again.
+
+Besides those methods, the server must allow `GET` and `PUT` with CORS. Sync also sends `MKCOL` to make folders. A server that refuses it must create missing folders on `PUT`, as built-in storage does.
+
+## Disable save storage
+
+1. Open **Settings**.
+2. Clear **Store emulator saves on this device**.
+3. Select **Save**.
+
+New save states and SRAM are not stored while this setting is off. The Emulator warns about it beside the game. The player menu does not offer stored saves or save states then. Existing saves remain in **Saves & storage** until you delete them.
+
+Use the **Delete** action in **Saves & storage** to remove one game's saves. It asks first, and you can select **Export** in that question to keep a copy. Use your browser's site-data controls to remove all rom-weaver data.
+
+## Fix a save that does not load
+
+- **A save does not appear:** load the same ROM. rom-weaver finds saves by the ROM's SHA-1 checksum, or by a disc's save ID. See [A save won't load or doesn't appear](browser-settings.md#a-save-wont-load-or-doesnt-appear).
+- **An imported save does not load:** confirm that its value matches the ROM shown in **Saves & storage**.
+
+## Related
+
+- [Play a game in the browser](test-roms-in-browser.md): loading, controls, and settings.
+- [Sync saves with a local folder](play-roms-from-folder-or-server.md#play-roms-from-a-local-folder): keep saves beside your ROMs.
+- [Convert a game save](convert-game-saves-browser.md): change a save's format for another emulator or a flashcart.

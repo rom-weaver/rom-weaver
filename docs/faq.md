@@ -232,7 +232,7 @@ No. Save inside the game and edit that save instead. See [unsupported data](refe
 
 ### How do I back up my progress?
 
-[Export and restore emulator saves](how-to/test-roms-in-browser.md#export-and-restore-a-save).
+[Export and restore emulator saves](how-to/emulator-saves-browser.md#export-and-restore-a-save).
 
 ## Devices, browsers, and offline
 
