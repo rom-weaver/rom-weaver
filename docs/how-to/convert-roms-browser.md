@@ -1,6 +1,8 @@
 # How to compress ROMs to CHD, PBP, RVZ or Z3DS
 
-Compress disc images and ROMs directly in your browser without uploads: CHD (CD, PS1, PS2, Saturn, Dreamcast), PBP (PlayStation 1), CSO and ZSO (PSP, PS2), RVZ (GameCube, Wii), and Z3DS (Nintendo 3DS). You can also bundle files into ZIP or 7z.
+Compress disc images and ROMs to CHD, PBP, CSO, ZSO, RVZ, or Z3DS in your browser without uploads, or bundle files into ZIP or 7z.
+
+Supported outputs include CHD (CD, PS1, PS2, Saturn, Dreamcast), PBP (PlayStation 1), CSO and ZSO (PSP, PS2), RVZ (GameCube, Wii), and Z3DS (Nintendo 3DS).
 
 <a id="extract-or-compress-files-in-the-browser"></a>
 
@@ -60,7 +62,7 @@ The format picker only offers outputs that match the files you added. Renaming a
 - **RVZ** compresses GameCube and Wii ISO images.
 - **Z3DS** compresses Nintendo 3DS files.
 
-Only formats marked **Create** in the [container table](../reference/formats.md#container-and-compression-formats) can be created, and that page also lists exact disc and track rules.
+Only formats marked **Create** in the [container table](../reference/formats.md#container-and-compression-formats) can be created, and that page also lists exact disc and track rules. A supported input is not necessarily a supported output.
 
 After compression finishes, select **Clear** (and confirm) to clear the files and output while keeping saved settings. Before running, remove individual files with their remove button or select **Reset** at the top of the panel.
 

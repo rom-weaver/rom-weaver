@@ -1,6 +1,6 @@
 # How to edit Game Boy Advance (GBA) saves online
 
-Edit a Game Boy Advance save in your browser and download a copy with its built-in save checks updated so the game accepts your edits. Files stay on your device.
+Edit a Game Boy Advance save in your browser and download a copy with built-in save checks updated so the game accepts your edits. Files stay on your device.
 
 It works with 38 games, including Pokémon, Fire Emblem, Golden Sun, Metroid, and Mega Man Battle Network. [See which games work](#which-games-work).
 

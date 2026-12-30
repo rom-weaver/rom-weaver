@@ -1,6 +1,8 @@
 # Use cheats in the browser
 
-Bake supported cheat codes directly into a ROM file with [Apply cheat codes](https://rom-weaver.com/apply-cheats) so they work on real hardware or any emulator without turning cheats on each time. To toggle temporary cheats while playing without changing the ROM, use the Emulator's **Cheats** menu instead.
+Bake supported cheat codes directly into a ROM file with [Apply cheat codes](https://rom-weaver.com/apply-cheats) for real hardware or any emulator.
+
+The cheats stay active without turning them on each time. To toggle temporary cheats while playing without changing the ROM, use the Emulator's **Cheats** menu instead.
 
 The same cheat picker is available in Apply and Create. Identify lets you inspect known codes without changing a ROM.
 
@@ -86,7 +88,7 @@ Use each card's checkbox to turn a cheat or patch off without removing it. Patch
 
 Select **Pro Action Rocky** explicitly for an eight-digit NES code. For a GBA code, pick the exact GameShark or Action Replay version—only pick a `raw` option if the code is already unencrypted (decrypted), and keep all lines of a multi-line GBA code together.
 
-Codes with unfinished `?` or `X` placeholders cannot be added (though `XX` at the end of a Gold Finger code is valid padding). Codes that change live game memory while a game runs—such as infinite-health codes—cannot be baked into a ROM file; use the Emulator's **Cheats** menu for those instead.
+Codes with unfinished `?` or `X` placeholders cannot be added (though `XX` at the end of a Gold Finger code is valid padding). Codes that need live game memory while a game runs—such as infinite-health codes—cannot be baked into a ROM file; use the Emulator's **Cheats** menu for those instead.
 
 ## Save a ROM cheat as a patch
 

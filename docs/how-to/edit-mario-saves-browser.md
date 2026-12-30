@@ -1,6 +1,6 @@
 # How to edit Mario saves online
 
-Edit a Mario save in your browser and download a copy with its checksums (the verification codes games check for corruption) repaired. Files stay on your device.
+Edit a Mario save in your browser and download a copy with its checksums (save verification codes) repaired. Files stay on your device.
 
 It works with Super Mario World, Super Mario 64, Mario Kart, Paper Mario, Mario Party, and more. [See which games work](#which-games-work).
 

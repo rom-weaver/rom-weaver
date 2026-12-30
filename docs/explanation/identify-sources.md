@@ -1,6 +1,8 @@
 # Where identify data comes from
 
-`identify` matches your file's digital fingerprints (checksums) locally against game databases that ship with rom-weaver. It never sends a checksum, file name, platform, or title to a lookup service.
+`identify` matches your file's digital fingerprints (checksums) locally against game databases that ship with rom-weaver.
+
+It never sends a checksum, file name, platform, or title to a lookup service.
 
 <!-- START doctoc -->
 ## Table of contents

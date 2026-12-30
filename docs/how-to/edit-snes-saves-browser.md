@@ -1,6 +1,6 @@
 # How to edit Super Nintendo saves online
 
-Edit a Super Nintendo in-game save file in your browser and download a copy with its built-in save checks updated so the game accepts your edits. Your original file stays unchanged.
+Edit a Super Nintendo in-game save in your browser and download a copy with updated save checks so the game accepts it. Your original stays unchanged.
 
 It works with 22 games, including Super Mario World, A Link to the Past, Chrono Trigger, and EarthBound. [See which games work](#which-games-work).
 

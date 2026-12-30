@@ -1,6 +1,6 @@
 # Verify a download
 
-Confirm that a `rom-weaver` download was really built by this project and was not tampered with.
+Confirm that a `rom-weaver` release archive, npm package, or container image was built by this project and was not tampered with.
 
 The install scripts run a quick official-build check automatically. Use this page to check a downloaded archive, npm package, or Docker image yourself, verify its full cryptographic signature, or change how strict the install scripts are. For background on how these checks work, see [Release provenance](../explanation/release-provenance.md).
 

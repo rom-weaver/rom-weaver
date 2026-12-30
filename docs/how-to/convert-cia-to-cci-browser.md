@@ -1,6 +1,8 @@
 # CIA to CCI: convert 3DS files online
 
-Convert a decrypted Nintendo 3DS `.cia` (an installable 3DS package) into a `.cci` cartridge image you can launch directly in emulators. rom-weaver converts `.cia` to `.cci` only, not `.cci` to `.cia`. Files stay on your device.
+Convert a decrypted Nintendo 3DS `.cia` package into a `.cci` cartridge image for emulators in your browser. Files stay on your device.
+
+A `.cia` is an installable 3DS package, and a `.cci` is a cartridge image you can launch directly. rom-weaver converts `.cia` to `.cci` only, not `.cci` to `.cia`.
 
 <!-- START doctoc -->
 ## Table of contents

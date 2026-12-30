@@ -1,6 +1,6 @@
 # Convert CHD to ISO, BIN/CUE, or GDI online
 
-Unpack a CHD disc image locally in your browser with no uploads or account.
+Unpack a CHD disc image into ISO, BIN/CUE, or GDI locally in your browser with no uploads or account needed.
 
 DVDs unpack to ISO. CDs unpack to BIN/CUE. Dreamcast GD-ROMs unpack to BIN/CUE by default, or to GDI when **Split BIN by track** is on.
 

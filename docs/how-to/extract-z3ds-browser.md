@@ -1,8 +1,8 @@
 # Z3DS or ZCCI to CCI: decompress 3DS ROMs online
 
-Turn compressed 3DS files (`.z3ds`, `.zcci`, `.zcxi`, `.zcia`, `.z3dsx`) back into regular uncompressed files in your browser, or [convert a decrypted `.cia` to `.cci`](convert-cia-to-cci-browser.md). Files stay on your device.
+Turn compressed 3DS files (`.z3ds`, `.zcci`, `.zcxi`, `.zcia`, `.z3dsx`) back into uncompressed files in your browser. Files stay on your device.
 
-Tip: for cartridge games, `.3ds` and `.cci` are the same format, so you can rename one to the other.
+You can also [convert a decrypted `.cia` to `.cci`](convert-cia-to-cci-browser.md). For cartridge games, `.3ds` and `.cci` are the same format, so you can rename one to the other.
 
 <a id="extract-z3ds-files-in-the-browser"></a>
 

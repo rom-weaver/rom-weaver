@@ -1,6 +1,6 @@
 # How to edit Pokémon saves online
 
-Edit a Pokémon save in your browser and download a copy with its checksums (the verification codes games check for corruption) repaired. Your original file stays unchanged.
+Edit a Pokémon save in your browser and download a copy with its checksums (save verification codes) repaired. Your original file stays unchanged.
 
 It works with the main games from Red and Blue to Omega Ruby and Alpha Sapphire. Generations I to III and V edit trainers, money, and badges. Generation IV edits trainer IDs, gender, money, and badges (not trainer name). Generation VI edits money, Battle Points, and Poké Miles only. [See which games work](#which-games-work).
 

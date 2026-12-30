@@ -1,6 +1,6 @@
 # Calculate and compare ROM checksums online
 
-Calculate file checksums (unique digital fingerprints for a file's contents, also called hashes) in your browser to verify whether two files match. Your file stays on your device.
+Calculate file checksums (digital fingerprints, or hashes) in your browser to verify whether two files match. Your file stays on your device.
 
 To identify your file, use [Identify a ROM by checksum](identify-roms-browser.md). Already have a hash? Use [ROM checksum search](search-rom-checksums-browser.md) to find database records. For terminal procedures, see [Hash a file](identify-and-hash-files.md#hash-a-file).
 

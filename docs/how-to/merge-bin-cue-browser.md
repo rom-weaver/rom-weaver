@@ -1,6 +1,8 @@
 # Merge or split BIN/CUE disc images online
 
-Some CD games come as multiple `.bin` track files with one `.cue` file. Some emulators and patches expect one combined `.bin` file, while others—like some Dreamcast emulators—need one file per track. Everything runs in your browser without uploads.
+Merge multi-track BIN and CUE disc files into one BIN, or split a disc into one BIN per track in your browser without uploads.
+
+Some CD games come as multiple `.bin` track files with one `.cue` file. Some emulators and patches expect one combined `.bin` file, while others—like some Dreamcast emulators—need one file per track.
 
 Use **Split BIN by track** in Convert, Compress, or Extract. Off, a multi-track disc is written as one `.bin` and one rewritten `.cue`. On, it is written as one `.bin` per track. A single-track disc or a `.chd` output has no switch.
 

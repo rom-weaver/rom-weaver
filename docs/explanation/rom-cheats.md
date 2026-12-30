@@ -1,5 +1,7 @@
 # ROM cheats
 
+Learn why some cheat codes can be baked directly into a ROM file while live-memory (RAM) codes only work while an emulator runs.
+
 Some cheat codes permanently change data in the game file, such as starting lives or unlocked items. Others only work while the game is actively running in an emulator's live memory (RAM), such as infinite health during a level.
 
 Each cheat code targets a memory address (a location in the game) and sets a value there. When that location is inside the game file itself (cartridge ROM), rom-weaver writes that change directly into the new output ROM file.

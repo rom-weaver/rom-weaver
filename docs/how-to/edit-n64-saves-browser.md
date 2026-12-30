@@ -1,6 +1,6 @@
 # How to edit Nintendo 64 saves online
 
-Edit a Nintendo 64 save or Controller Pak (the N64 controller memory card) in your browser and download a copy with its built-in save checks updated. Your original file stays unchanged.
+Edit a Nintendo 64 save or Controller Pak (memory card) in your browser and download a copy with updated save checks. Your original stays unchanged.
 
 It works with 31 games, including Ocarina of Time, Super Mario 64, Banjo-Kazooie, and GoldenEye 007. [See which games work](#which-games-work).
 

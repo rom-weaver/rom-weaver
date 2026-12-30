@@ -1,6 +1,8 @@
 # Use MCP and browser agents
 
-Connect an AI assistant to rom-weaver using MCP (Model Context Protocol, so tools like Claude or Cursor can search docs and formats) or a browser agent (an AI assistant built into Chrome that helps fill out tools on the page while your files stay on your device).
+Connect an AI assistant to rom-weaver using MCP to search docs and formats, or use a browser agent to fill out tools locally.
+
+MCP (Model Context Protocol) lets tools like Claude or Cursor read public docs and formats. A browser agent (an AI assistant built into Chrome) helps fill out tools on the page while your files stay on your device.
 
 <!-- START doctoc -->
 ## Table of contents

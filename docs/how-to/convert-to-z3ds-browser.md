@@ -1,6 +1,6 @@
 # 3DS to Z3DS and ZCCI: compress 3DS ROMs online
 
-Shrink Nintendo 3DS files into compressed Z3DS formats in your browser so they take less space and still load in emulators like Azahar. Files stay on your device.
+Shrink Nintendo 3DS files into compressed Z3DS formats in your browser to save space for emulators like Azahar. Files stay on your device.
 
 Supported inputs are cartridge games (`.3ds`, `.cci`), install packages (`.cia`), and standalone apps or homebrew (`.cxi`, `.app`, `.3dsx`). Compress turns `.3ds` or `.cci` into `.zcci`, `.cxi` or `.app` into `.zcxi`, `.cia` into `.zcia`, and `.3dsx` into `.z3dsx`.
 

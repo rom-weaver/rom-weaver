@@ -1,6 +1,6 @@
 # How to edit Nintendo DS saves online
 
-Change a Nintendo DS save in your browser and download a checked copy. Its built-in save checks are updated so the game accepts your edits, and your original file stays unchanged.
+Change a Nintendo DS save in your browser and download a checked copy with updated save checks. Your original file stays unchanged.
 
 It works with 36 games, including Pokémon, Dragon Quest, Final Fantasy, Castlevania, and Mario Kart DS. [See which games work](#which-games-work).
 

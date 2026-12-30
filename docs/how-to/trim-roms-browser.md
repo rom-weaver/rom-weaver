@@ -1,6 +1,8 @@
 # How to trim NDS, GBA and 3DS ROMs online
 
-Trim unused padding from Nintendo DS, Game Boy Advance, 3DS, and Xbox XISO images, or restore a trimmed ROM back to full size. Trimming removes empty filler space at the end of a game file to save storage, while patching usually needs the full original file. Files stay on your device.
+Trim unused padding from Nintendo DS, GBA, 3DS, and Xbox XISO ROMs, or restore a trimmed ROM back to full size in your browser.
+
+Trimming removes empty filler space at the end of a game file to save storage, while patching usually needs the full original file. Files stay on your device.
 
 Use Trim to download the smaller copy, and keep the original for future patches.
 
@@ -44,6 +46,6 @@ A file without removable padding may have no useful size reduction. A format tha
 
 Add a trimmed ROM and Trim selects **Restore padding** for it; use the mode toggle in the output step to switch between trimming and restoring. **Restore & download** also starts at once and opens a warning dialog.
 
-Restoring is byte-exact only when the ROM was trimmed with a restore tag, which browser Trim always adds for DS, GBA, and 3DS ROMs. Without that tag, Trim fills the missing space back in using standard empty padding, which may not match the original file byte for byte. Xbox XISO trimming does not support restoring. The [trim support reference](../reference/formats.md#trim-support) lists exact restoration limits.
+Restoring is byte-exact only for a ROM trimmed with a revert marker (restore tag), which browser Trim always adds for DS, GBA, and 3DS ROMs. Without that tag, Trim fills the missing space back in using standard empty padding, which may not match the original file byte for byte. Xbox XISO trimming does not support restoring. The [trim support reference](../reference/formats.md#trim-support) lists exact restoration limits.
 
 A ROM trimmed with the CLI carries a restore tag only when you enabled the revert marker; see [Trim and restore from the CLI](cli-trim.md#put-the-padding-back). [Compression and trimming](../explanation/compression-formats.md#trim-compress-or-both) explains the difference.

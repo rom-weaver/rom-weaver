@@ -1,6 +1,8 @@
 # Weaves from the CLI
 
-Create, inspect, and apply repeatable ROM patch recipes from the terminal with `rom-weaver weave`, including optional cheat codes. A weave is a saved recipe file (`rom-weaver-weave.json`) that bundles your patch order, expected ROM checksums, and optional cheats so others can apply them in one step.
+Create, inspect, and apply repeatable ROM patch recipes from the terminal with `rom-weaver weave`, including optional cheat codes.
+
+A weave is a saved recipe file (`rom-weaver-weave.json`) that bundles your patch order, expected ROM checksums, and optional cheats so others can apply them in one step.
 
 <a id="bundles-from-the-cli"></a>
 

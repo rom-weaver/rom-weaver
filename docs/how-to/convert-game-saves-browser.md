@@ -71,7 +71,7 @@ You can skip this step for rom-weaver's [Emulator](emulator-saves-browser.md#loa
 
 1. Add the save and choose **Raw save**.
 2. Set **Save size** to the size the flashcart or emulator expects.
-3. Select **Convert**. Making a save larger adds blank space at the end. Making it smaller removes only unused empty space.
+3. Select **Convert**. Making a save larger adds blank space at the end. A smaller size only removes unused space.
 
 If real save data sits at the end of the file, conversion stops so nothing is lost. Check that you picked the right size. Only turn on **Cut data that doesn't fit** if you know the extra data at the end is harmless, such as extra clock data added by an emulator.
 

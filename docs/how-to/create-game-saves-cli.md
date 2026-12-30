@@ -1,6 +1,6 @@
 # Create game saves with the CLI
 
-Use `save create` to write a brand-new save or a validated copy of an existing save file. Only a few games can be created from scratch; see the [save editor reference](../reference/save-editor.md).
+Use `save create` to write a new save or a validated copy of an existing save. Only a few games can be created from scratch; see the [save editor reference](../reference/save-editor.md).
 
 For Pokémon, start from an existing save file created in the game itself. The command checks that the save file is valid before writing it.
 

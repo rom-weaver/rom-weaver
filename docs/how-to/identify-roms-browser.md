@@ -1,6 +1,6 @@
 # Identify a ROM by checksum in the browser
 
-Use the browser ROM identifier to find a game's recorded name, region, and revision from its checksum (digital file fingerprint). Your file stays on your device.
+Use the browser ROM identifier to find a game's recorded name, region, and revision from its checksum (file fingerprint). Your file stays on your device.
 
 Already have a hash? [Search ROM checksums](search-rom-checksums-browser.md) without adding a file.
 
@@ -27,7 +27,7 @@ Use [Checksum](checksum-roms-browser.md) to compare a file against a published h
 
 An archive can produce several results. Each result shows the file's path inside the archive so you can tell which ROM it describes.
 
-An unknown ROM shows a **No match** notice with its checksums still listed. That only means no matching record was found, not that your file is damaged. Homebrew, modified ROMs, and unlisted releases often have no match.
+An unknown ROM shows a **No match** notice with its checksums still listed. That only means no matching record was found. It does not prove that your file is corrupt. Homebrew, modified ROMs, and unlisted releases often have no match.
 
 Matched games also include a **ROM hack websites** section (or **Search for ROM hacks** when no direct game page is listed) with links to pages or site searches for that game.
 

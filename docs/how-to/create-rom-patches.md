@@ -80,7 +80,7 @@ Your browser reads both ROMs and creates the patch on your device. No files are 
 
 Choose **Patches & cheats** above the file picker, or open [Create a patch from cheat codes](https://rom-weaver.com/create-rom-cheat-patch), which starts in that mode. The patch list step is labeled **Changes**. Adding a patch file (including inside an archive) switches to this mode automatically, and switching modes keeps your loaded files.
 
-1. Add one clean **Original** ROM. Multi-file disc games (like CUE/BIN) are unsupported in this mode. If an Original ROM is already loaded, the **Use this ROM as** dialog asks whether to **Replace the Original ROM** or **Use as the Modified ROM**.
+1. Add one clean **Original** ROM. In this mode, multi-file ROMs are unsupported (such as CUE/BIN disc games). If an Original ROM is already loaded, the **Use this ROM as** dialog asks whether to **Replace the Original ROM** or **Use as the Modified ROM**.
 2. Add patches or choose **Add cheats to the patch order**.
 3. Select database cheats or use **Add code manually**.
 4. Put the enabled changes in order, and fix any warnings about the wrong ROM or invalid cheat codes.

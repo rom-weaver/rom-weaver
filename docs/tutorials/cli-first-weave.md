@@ -1,8 +1,8 @@
 # Your first apply in the terminal
 
-Run a complete patch job in the terminal with tiny, free community-made (homebrew) test ROMs supplied by this project, then create a patch and bundle it as a shareable weave (a packaged patch recipe).
+Run a complete patch job in the terminal with tiny homebrew test ROMs supplied by this project, then create a patch and a shareable weave.
 
-Install first if you have not: [Install the CLI](../how-to/install-cli.md).
+The test ROMs are free, community-made files, and a weave is a packaged patch recipe. Install first if you have not: [Install the CLI](../how-to/install-cli.md).
 
 You need an internet connection to download the practice files.
 

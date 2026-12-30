@@ -1,8 +1,8 @@
 # Add or remove a ROM header online
 
-Inspect and fix ROM headers directly in your browser with no uploads. A ROM header is the short info block stored at the start of a game file—or an extra 512-byte copier header added by old cartridge backup devices.
+Inspect and fix ROM headers, add or remove SNES copier headers, and convert N64 byte order in your browser with no uploads.
 
-Use this tool when a patch expects or rejects a SNES copier header, when a ROM has a damaged header checksum, or when an N64 emulator or patch expects `.z64`.
+A ROM header is the short info block stored at the start of a game file—or an extra 512-byte copier header added by old cartridge backup devices. Use this tool when a patch expects or rejects a SNES copier header, when a ROM has a damaged header checksum, or when an N64 emulator or patch expects `.z64`.
 
 <!-- START doctoc -->
 ## Table of contents

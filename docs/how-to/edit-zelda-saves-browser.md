@@ -1,6 +1,6 @@
 # How to edit Zelda saves online
 
-Edit a Legend of Zelda save in your browser and download a copy with its checksums (the verification codes games check for corruption) repaired. Files stay on your device.
+Edit a Legend of Zelda save in your browser and download a copy with its checksums (save verification codes) repaired. Files stay on your device.
 
 It works with most of the main games, from The Legend of Zelda to A Link Between Worlds, including Ocarina of Time and Majora's Mask. [See which games work](#which-games-work).
 

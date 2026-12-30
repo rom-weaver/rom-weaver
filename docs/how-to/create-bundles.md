@@ -38,7 +38,7 @@ Leave **Include ROM in weave** unchecked for a patch-only release (each player a
 
 ## Turn on weave output and download it
 
-1. In the **Weave** step, enter the filename you want for the patched game. This also names your downloaded weave file.
+1. In the main **Weave** output step, enter the filename you want for the patched game. This also names your downloaded weave file.
 2. Choose **.zip** or **.7z** in the format dropdown beside the filename box. (**.zip** works on the widest range of devices; this chooses the weave file format, not the player's patched ROM format.)
 3. Open **Options** and leave **Include ROM in weave** unchecked for a patch-only release. Check **Include ROM in weave** only for a ROM you have permission to share, such as your own homebrew—packaging a file does not grant redistribution rights.
 4. Select **Share weave** and wait for the checks and download to finish.

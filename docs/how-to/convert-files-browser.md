@@ -1,6 +1,8 @@
 # Convert ROMs and disc images in the browser
 
-Convert game files between formats locally in your browser without uploads. Supported formats include CD and console disc images (ISO, BIN/CUE, CHD), GameCube and Wii discs (RVZ, WBFS), Nintendo 3DS files (Z3DS, CIA, CCI), uncompressed (raw) files, and game saves.
+Convert ROMs, disc images, 3DS files, and game saves between formats locally in your browser without uploads.
+
+Supported formats include CD and console disc images (ISO, BIN/CUE, CHD), GameCube and Wii discs (RVZ, WBFS), Nintendo 3DS files (Z3DS, CIA, CCI), uncompressed (raw) files, and game saves.
 
 The same page converts game saves: select **Saves** above the drop zone, then follow [Convert game saves](convert-game-saves-browser.md).
 

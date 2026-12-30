@@ -1,6 +1,8 @@
 # Trim a ROM from the CLI
 
-Trimming removes unused filler bytes (padding) at the end of a cartridge ROM (such as GBA, DS, or 3DS) to shrink the file size. Use `rom-weaver trim` to preview the space savings, write a trimmed copy, or pad a trimmed file back out again.
+Use `rom-weaver trim` to preview space savings, remove unused padding from GBA, DS, or 3DS ROMs, or pad a trimmed file back out.
+
+Trimming removes unused filler bytes (padding) at the end of a cartridge ROM to shrink the file size.
 
 <!-- START doctoc -->
 ## Table of contents
