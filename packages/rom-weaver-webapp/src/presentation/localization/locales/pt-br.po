@@ -1254,6 +1254,11 @@ msgstr "Adicione os arquivos de patch"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.apply.needsPatchesOptional"
+msgstr "Adicione os arquivos de patch (opcional)"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.setting.rewindNote"
 msgstr "Adiciona um botão à barra. Reinicia o jogo"
 

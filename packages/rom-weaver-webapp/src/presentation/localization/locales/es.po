@@ -1350,6 +1350,11 @@ msgstr "Añade tus archivos de parches"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.apply.needsPatchesOptional"
+msgstr "Añade tus archivos de parches (opcional)"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.setting.rewindNote"
 msgstr "Añade un botón a la barra. Reinicia el juego"
 
