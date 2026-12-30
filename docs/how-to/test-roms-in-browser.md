@@ -89,7 +89,7 @@ On a touch screen, a Nintendo 3DS game has a circle pad above the D-pad. A C-sti
 
 PlayStation 2 games run on the bundled [OpenPS2BIOS](https://github.com/rom-weaver/OpenPS2BIOS) BIOS and share one memory card, as on the console. The card is kept with your other emulator saves. Save states, fast forward, slow motion, and rewind are not available for PlayStation 2.
 
-Saturn games run on the bundled [SaturnOpenBios](https://github.com/rom-weaver/saturn-open-bios) BIOS. Earlier versions of rom-weaver used the emulator's built-in BIOS emulation instead, so a save state made with one of them may not resume correctly.
+Saturn games run on the bundled [SaturnOpenBios](https://github.com/rom-weaver/saturn-open-bios) BIOS.
 
 Saturn games start with the 4 MB RAM expansion cartridge inserted. Some games need it to boot. In-game saves keep working, but a save state never restores the cartridge's memory. A game that uses the cartridge can then show broken graphics or freeze.
 
@@ -218,6 +218,8 @@ A paused game larger than 128 MiB, such as a disc image, closes when another act
 ## Use saves and fullscreen
 
 **Save** in the player bar stores a save state in the next free slot. When all nine slots are in use, **Save** replaces the outlined slot. Select **Load** to see the slots as pictures. Select a picture to return to it.
+
+rom-weaver 0.30.0 replaced the emulator and the cores for every system. A save state from an earlier version may not resume correctly. This does not affect saves made inside the game.
 
 In **Save states**:
 

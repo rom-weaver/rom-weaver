@@ -62,6 +62,8 @@ Um teste de emulador não prova que todas as partes de um patch funcionam. Mante
 
 **Salvar** na barra do player guarda um save state no próximo slot livre. Quando os nove slots estão ocupados, **Salvar** substitui o slot contornado. Selecione **Abrir** para ver os slots como imagens e escolha uma imagem para voltar a ela. **Desfazer** reverte uma gravação, abertura ou exclusão.
 
+O rom-weaver 0.30.0 substituiu o emulador e os núcleos de todos os sistemas. Ao carregar um save state de uma versão anterior, o jogo pode não continuar corretamente. Isso não afeta os saves feitos dentro do jogo.
+
 Em **Estados salvos**, você pode selecionar o nome de um slot para substituí-lo, baixá-lo ou excluí-lo. **Salvar aqui depois** define onde a próxima gravação escreve. **Onde você parou** guarda o ponto salvo pelo último **Parar**. **Carregar um arquivo de estado** carrega um estado baixado. Os atalhos do emulador usam os mesmos slots.
 
 O save do jogo (SRAM) é armazenado enquanto você joga. **Jogo salvo** lista os saves recentes e marca o que está em uso. Selecione um anterior para reiniciar o jogo a partir dele. **Jogos salvos a manter** define quantos a lista guarda: 3, 5, 10 ou 20. Você também pode exportar ou importar um arquivo de save ali. PlayStation 2, PSP, GameCube, Wii e Nintendo 3DS não têm lista: eles gravam em um cartão compartilhado ou em pastas.
