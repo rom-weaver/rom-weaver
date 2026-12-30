@@ -125,7 +125,8 @@ const RemoteLibrary = ({
     void open(server, path);
   };
   const searching = query.trim().length > 0;
-  const ticked = [...selected.values()];
+  // Name order, as the folder list has it, so the search text never changes the load order.
+  const ticked = [...selected.values()].sort((a, b) => a.name.localeCompare(b.name) || a.path.localeCompare(b.path));
   const bar = { busy, onOpen: openPath, path: listing?.path ?? null };
   const rescan = () => void scanRemoteIndex();
   const status = <RemoteStatus download={download} error={error} onCancel={cancel} />;

@@ -90,12 +90,12 @@ describe("Add files with a server", () => {
     expect(opensPicker(input)).toBe(false);
   });
 
-  it("hands the ticked server files to the page together", async () => {
+  it("adds server files in list order even when ticked in reverse", async () => {
     useServer();
     opensPicker(renderDropZone({ accept: ".nes,.bps" }));
 
-    fireEvent.click(await screen.findByRole("button", { name: "Select a.nes" }));
-    fireEvent.click(screen.getByRole("button", { name: "Select b.bps" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Select b.bps" }));
+    fireEvent.click(screen.getByRole("button", { name: "Select a.nes" }));
     expect(screen.queryByText("notes.txt")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Add 2 files" }));
 
