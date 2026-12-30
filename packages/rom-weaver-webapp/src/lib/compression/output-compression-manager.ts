@@ -158,6 +158,15 @@ const OutputCompressionManager = (() => {
     const size = typeof source?.size === "number" && Number.isFinite(source.size) ? source.size : null;
     return size === null || (size > 0 && size % 2048 === 0);
   };
+  // No GameCube or Wii software reads CSO or ZSO, so the RVZ verdict rules them out, as in the CLI.
+  const _supportsBlockImage = (
+    compression: OutputCompressionValue,
+    source: CompressionSource | null | undefined,
+    engineRecommended: OutputCompressionValue | null,
+  ) =>
+    (compression === OUTPUT_COMPRESSION.CSO || compression === OUTPUT_COMPRESSION.ZSO) &&
+    engineRecommended !== OUTPUT_COMPRESSION.RVZ &&
+    _isBlockImageSource(source);
   const getPbpPlatform = (source: CompressionSource | null | undefined): string =>
     String(source?.metadata?.platform || "").trim();
   const isPbpPlatformAllowed = (platform: string): boolean => platform === "" || platform === "Sony PlayStation";
@@ -249,12 +258,6 @@ const OutputCompressionManager = (() => {
           _isChdCompressionInput(source as CompressionSource | null | undefined) ||
           _isChdSource(source as CompressionSource | null | undefined))
       );
-    // No GameCube or Wii software reads CSO or ZSO, so the RVZ verdict rules them out, as in the CLI.
-    if (selected === OUTPUT_COMPRESSION.CSO || selected === OUTPUT_COMPRESSION.ZSO)
-      return (
-        engineRecommended !== OUTPUT_COMPRESSION.RVZ &&
-        _isBlockImageSource(source as CompressionSource | null | undefined)
-      );
     if (selected === OUTPUT_COMPRESSION.PBP)
       return _isPs1PbpSource(source as CompressionSource | null | undefined, options);
     // RVZ only holds GameCube and Wii discs. A shared extension such as `.iso` also names DVDs and CDs, so
@@ -272,7 +275,7 @@ const OutputCompressionManager = (() => {
         _isZ3dsCompressionInput(source as CompressionSource | null | undefined) ||
         _isZ3dsSource(source as CompressionSource | null | undefined)
       );
-    return false;
+    return _supportsBlockImage(selected, source as CompressionSource | null | undefined, engineRecommended);
   };
 
   const _normalizeCompressionProfile = (
