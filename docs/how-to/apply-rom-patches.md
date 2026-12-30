@@ -14,7 +14,7 @@ No game handy? [Practice on supplied files](../tutorials/first-patch.md).
 ## Table of contents
 
 - [What do you need?](#what-do-you-need)
-- [Patch the game](#patch-the-game)
+- [Patch a ROM in four steps](#patch-a-rom-in-four-steps)
 - [Guides for your format or console](#guides-for-your-format-or-console)
 - [Apply multiple patches in order](#apply-multiple-patches-in-order)
 - [Add cheats to the patch order](#add-cheats-to-the-patch-order)
@@ -38,11 +38,9 @@ No game handy? [Practice on supplied files](../tutorials/first-patch.md).
 
 Read the author's notes for a checksum, a header, and the order when there are several patches. Compare the checksum, not the filename; [how patching works](../explanation/how-patching-works.md#what-a-checksum-proves-and-what-a-filename-does-not) explains why.
 
-<a id="patch-a-rom-in-four-steps"></a>
-
 <a id="add-the-files"></a>
 
-## Patch the game
+## Patch a ROM in four steps
 
 1. Open [Apply](https://rom-weaver.com/apply-rom-patches) and drop both files into **Inputs**, or choose **Add files**. A folder, ZIP, 7z, or RAR works too. If asked, choose the file the author named.
 2. Wait for **Checks** on the patch card:

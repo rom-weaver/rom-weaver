@@ -20,13 +20,11 @@ If you need a practice file, open [guided ROM Emulator](https://rom-weaver.com/r
 
 <a id="play-and-test-a-rom-in-your-browser"></a>
 
-<a id="check-platform-support"></a>
-
 <!-- START doctoc -->
 ## Table of contents
 
 - [Load a ROM](#load-a-rom)
-- [Know before you play](#know-before-you-play)
+- [Check platform support](#check-platform-support)
   - [Play from a CHD](#play-from-a-chd)
 - [Play a weave](#play-a-weave)
 - [Use the on-screen pad](#use-the-on-screen-pad)
@@ -81,7 +79,7 @@ The game pauses when you switch away or lock the screen, and carries on when you
   <figcaption>The supplied homebrew ROM runs in the Emulator. The fingerprint identifies the file used for stored saves.</figcaption>
 </figure>
 
-## Know before you play
+## Check platform support
 
 | Console | What is different |
 | --- | --- |
@@ -92,7 +90,7 @@ The game pauses when you switch away or lock the screen, and carries on when you
 | Saturn | Starts with the 4 MB RAM expansion cartridge inserted. For broken graphics or a freeze, see [Saturn memory cartridge](#saturn-memory-cartridge). |
 | Sega CD, Dreamcast | These do not play here. Use an emulator for that console. |
 
-Beta games may run slowly or not work. The player shows a notice over the picture until you dismiss it. [Browser emulator support](../reference/formats.md#browser-emulator-support) lists every console, its file formats, and its limits.
+Beta games may run slowly or not work. The player shows a notice over the picture until you dismiss it. [Browser emulator support](../reference/formats.md#browser-emulator-support) lists every console, its file formats, and its limits. Converting, patching, or identifying a ROM does not mean the player supports it.
 
 ### Play from a CHD
 
