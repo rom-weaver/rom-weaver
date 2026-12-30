@@ -1189,8 +1189,9 @@ describe("createEmulatorDocument", () => {
 
   it("turns on the core log as a 3DS game starts and passes Azahar's load error to the page", () => {
     const document = createEmulatorDocument("/data/", "blob:game", "abc.zcci", "3ds", { saveId: "abc" });
-    const scripts = pageScripts(document).filter((body) =>
-      body.includes("Object.defineProperty(window, 'EJS_emulator'"),
+    // The 3DS controls script also hooks the player. It needs a page to draw on and takes no part in the core log.
+    const scripts = pageScripts(document).filter(
+      (body) => body.includes("Object.defineProperty(window, 'EJS_emulator'") && !body.includes("const buttonNames"),
     );
     const posted: unknown[] = [];
     const logged: string[] = [];
@@ -1508,6 +1509,44 @@ describe("createEmulatorDocument", () => {
     } finally {
       revokeEmulatorGameUrl(gameUrl);
     }
+  });
+});
+
+describe("unpacking a disc bundle", () => {
+  const gameUrl = "blob:app/id#/Game.zip";
+
+  /** Run the hook with a fake player whose game download answers with one packed file. */
+  const download = async (url: string, keepPacked: boolean) => {
+    const script = pageScripts(createEmulatorDocument("/emulatorjs/data/", "blob:app/id", "Game.zip", "psx")).find(
+      (part) => part.includes("this.compression.decompress"),
+    );
+    const window: Record<string, unknown> = { EJS_gameUrl: gameUrl };
+    runInNewContext(script ?? "", { window });
+    const packed = new Uint8Array([1]);
+    const player = {
+      compression: {
+        decompress: async (_bytes: unknown, _progress: unknown, file: (name: string, bytes: unknown) => void) => {
+          file("game.m3u", packed);
+          file("game.cue", packed);
+        },
+      },
+      downloadFile: async (..._args: unknown[]) => ({ data: { files: [{ filename: "Game.zip", bytes: packed }] } }),
+      selectRomFile: (_names: string[], core: string) => core,
+    };
+    window.EJS_emulator = player;
+    const response = await player.downloadFile(url, "ROM", null, true, {}, false, false, keepPacked);
+    return { core: player.selectRomFile([], "pcsx_rearmed"), names: response.data.files.map((file) => file.filename) };
+  };
+
+  it("unpacks the game and has the playlist picked as for PlayStation", async () => {
+    await expect(download(gameUrl, false)).resolves.toEqual({ core: "psx", names: ["game.m3u", "game.cue"] });
+  });
+
+  it.each([
+    ["a core that takes its game packed", gameUrl, true],
+    ["another download", "blob:app/bios#/bios.zip", false],
+  ])("leaves %s as it came", async (_name, url, keepPacked) => {
+    await expect(download(url, keepPacked)).resolves.toMatchObject({ names: ["Game.zip"] });
   });
 });
 

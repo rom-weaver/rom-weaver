@@ -395,6 +395,27 @@ const createPrepareEmulatorJs = (colorInk: string) => `
         }
       })();`;
 
+/**
+ * Run `body` each time the player is set on `window.EJS_emulator`, with the player in `value`. Hooks that earlier
+ * scripts installed run first.
+ */
+const createEmulatorHook = (body: string) => `let emulator;
+        const previous = Object.getOwnPropertyDescriptor(window, 'EJS_emulator');
+        Object.defineProperty(window, 'EJS_emulator', {
+          configurable: true,
+          get: () => emulator,
+          set: (value) => {
+            emulator = value;
+            if (previous && previous.set) previous.set(value);
+${body}          },
+        });`;
+
+/** Like [createEmulatorHook], but `body` runs only for a player with `downloadFile`, which it gets as `download`. */
+const createDownloadFileHook = (body: string) =>
+  createEmulatorHook(`            const download = value && value.downloadFile;
+            if (typeof download !== 'function') return;
+${body}`);
+
 /** The game URL ends in a `#` part that carries the file name; the Blob is stored under the URL without it. */
 const FIND_GAME_BLOB =
   "(window.parent !== window ? window.parent.__romWeaverEmulatorGames : null)?.get(String(window.EJS_gameUrl).split('#')[0])";
@@ -419,14 +440,7 @@ const HOOK_GAME_FILE = `
             fetched.add(buffer);
             return buffer;
           })`)}
-          let emulator;
-          const previous = Object.getOwnPropertyDescriptor(window, 'EJS_emulator');
-          Object.defineProperty(window, 'EJS_emulator', {
-            configurable: true,
-            get: () => emulator,
-            set: (value) => {
-              emulator = value;
-              if (previous && previous.set) previous.set(value);
+          ${createEmulatorHook(`
               if (!value || typeof value.on !== 'function') return;
               value.on('saveDatabaseLoaded', (FS) => {
                 const writeFile = FS.writeFile;
@@ -435,8 +449,7 @@ const HOOK_GAME_FILE = `
                     ? writeGame(FS, writeFile, path, data, options)
                     : writeFile.call(FS, path, data, options);
               });
-            },
-          });
+          `)}
         };`;
 
 /**
@@ -570,22 +583,14 @@ const createReportCoreErrors = (gameId: string) => `
           }
           return log.apply(this, arguments);
         };
-        let emulator;
-        const previous = Object.getOwnPropertyDescriptor(window, 'EJS_emulator');
-        Object.defineProperty(window, 'EJS_emulator', {
-          configurable: true,
-          get: () => emulator,
-          set: (value) => {
-            emulator = value;
-            if (previous && previous.set) previous.set(value);
+        ${createEmulatorHook(`
             if (!value || typeof value.startGame !== 'function') return;
             const startGame = value.startGame;
             value.startGame = function () {
               this.debug = true;
               return startGame.apply(this, arguments);
             };
-          },
-        });
+        `)}
       })();`;
 
 const coreErrorsScript = (gameName: string, options: EmulatorDocumentOptions) => `
@@ -687,20 +692,12 @@ const HOOK_PLAYER = `        // The core is built for EmulatorJS 4.2.3, which re
             });
           }
         };
-        let emulator;
-        const previous = Object.getOwnPropertyDescriptor(window, "EJS_emulator");
-        Object.defineProperty(window, "EJS_emulator", {
-          configurable: true,
-          get: () => emulator,
-          set: (value) => {
-            emulator = value;
-            if (previous && previous.set) previous.set(value);
+        ${createEmulatorHook(`
             // The PS2 core reads the player's parts from where EmulatorJS 4.2.3 kept them.
             if (value && value.frontend && !value.elements) value.elements = value.frontend.elements;
             if (value && value.frontend && value.frontend.controlMenu) nameControls(value.frontend);
             if (value && typeof value.on === "function") value.on("saveDatabaseLoaded", () => addStateSaving(value.gameManager.Module));
-          },
-        });`;
+        `)}`;
 
 /** Names each controls-menu row after the button the PlayStation 2 core reads it as. */
 const PS2_CONTROLS = `
@@ -809,14 +806,7 @@ const createPreBootSaveScript = (gameName: string, isNgp: boolean) => `
           }
         };
         if (window.parent !== window) {
-          let hookedEmulator;
-          const previousDescriptor = Object.getOwnPropertyDescriptor(window, "EJS_emulator");
-          Object.defineProperty(window, "EJS_emulator", {
-            configurable: true,
-            get: () => hookedEmulator,
-            set: (value) => {
-              hookedEmulator = value;
-              if (previousDescriptor && previousDescriptor.set) previousDescriptor.set(value);
+          ${createEmulatorHook(`
               if (!value || typeof value.startGame !== "function") return;
               const startGame = value.startGame;
               value.startGame = function () {
@@ -848,8 +838,7 @@ const createPreBootSaveScript = (gameName: string, isNgp: boolean) => `
                 };
                 request("request-load-sram");
               };
-            },
-          });
+          `)}
         }`;
 
 const createEmulatorBridgeScript = (
@@ -1449,14 +1438,7 @@ const createGameCubeCardScript = (saveId: string) => `
           if (!preview) host.stored(gameId);
           return preview;
         };
-        let emulator;
-        const previous = Object.getOwnPropertyDescriptor(window, 'EJS_emulator');
-        Object.defineProperty(window, 'EJS_emulator', {
-          configurable: true,
-          get: () => emulator,
-          set: (value) => {
-            emulator = value;
-            if (previous && previous.set) previous.set(value);
+        ${createEmulatorHook(`
             if (!value || typeof value.on !== 'function') return;
             value.on('saveDatabaseLoaded', (FS) => {
               try {
@@ -1466,8 +1448,7 @@ const createGameCubeCardScript = (saveId: string) => `
                 report('sram-load-failed', false);
               }
             });
-          },
-        });
+        `)}
       })();`;
 
 /**
@@ -1630,16 +1611,7 @@ const createFast7zScript = () => `
           return new FastWorker(url, options);
         };
         window.Worker.prototype = NativeWorker.prototype;
-        let emulator;
-        const previous = Object.getOwnPropertyDescriptor(window, 'EJS_emulator');
-        Object.defineProperty(window, 'EJS_emulator', {
-          configurable: true,
-          get: () => emulator,
-          set: (value) => {
-            emulator = value;
-            if (previous && previous.set) previous.set(value);
-            const download = value && value.downloadFile;
-            if (typeof download !== 'function') return;
+        ${createDownloadFileHook(`
             value.downloadFile = function (path) {
               if (path !== 'compression/extract7z.js') return download.apply(this, arguments);
               const self = this;
@@ -1649,8 +1621,7 @@ const createFast7zScript = () => `
               const bytes = new Blob([source], { type: 'application/javascript' });
               return Promise.resolve({ headers: {}, data: { files: [{ filename: 'extract7z.js', bytes }] } });
             };
-          },
-        });
+        `)}
       })();`;
 
 /**
@@ -1663,16 +1634,7 @@ const createFast7zScript = () => `
  */
 const FIX_GAME_LOAD = `
       (() => {
-        let emulator;
-        const previous = Object.getOwnPropertyDescriptor(window, 'EJS_emulator');
-        Object.defineProperty(window, 'EJS_emulator', {
-          configurable: true,
-          get: () => emulator,
-          set: (value) => {
-            emulator = value;
-            if (previous && previous.set) previous.set(value);
-            const download = value && value.downloadFile;
-            if (typeof download !== 'function') return;
+        ${createDownloadFileHook(`
             const cache = value.storageCache;
             if (cache && !cache.enabled) cache.generateCacheKey = () => 'temp-' + Date.now();
             const select = value.selectRomFile;
@@ -1695,8 +1657,7 @@ const FIX_GAME_LOAD = `
               response.data.files = files;
               return response;
             };
-          },
-        });
+        `)}
       })();`;
 
 const createEmulatorDocument = (
