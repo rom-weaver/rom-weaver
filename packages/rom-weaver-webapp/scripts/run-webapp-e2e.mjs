@@ -1070,14 +1070,23 @@ const runAccessibilityAudit = async (createContext, baseUrl) => {
     // A phone closes from the console's dock, where Menu was; desktop from the header.
     await logDialog.locator(".dock-menu:visible, .dlg-x:visible").click();
 
+    const romFixture = fs.readFileSync(path.join(FIXTURE_DIR, "archive_sources", "game.bin"));
+    // Reset shows once the page holds something to reset.
+    await page.locator("#panel-patcher .reset-btn").waitFor({ state: "hidden" });
+    await page.locator("#rom-weaver-input-file-unified").setInputFiles({
+      buffer: romFixture,
+      mimeType: "application/octet-stream",
+      name: "reset-me.bin",
+    });
+    await page.locator("#rom-weaver-list-input-stack").getByText("reset-me").first().waitFor({ timeout: 60_000 });
     await page.locator(".reset-btn:visible").click();
     const resetConfirmation = page.locator(".rw-modal .confirm-card:visible");
     await resetConfirmation.waitFor({ state: "visible" });
     await scanLiveApp(page, "reset confirmation (desktop, light)");
-    // Cancel is the ghost action; the primary one would reset the page.
-    await resetConfirmation.locator(".c-actions .btn.ghost").click();
+    await resetConfirmation.locator(".c-actions .btn:not(.ghost)").click();
+    await page.locator(".step.is-input.is-empty:visible").waitFor({ timeout: 60_000 });
+    await page.locator("#panel-patcher .reset-btn").waitFor({ state: "hidden" });
 
-    const romFixture = fs.readFileSync(path.join(FIXTURE_DIR, "archive_sources", "game.bin"));
     await page.locator("#rom-weaver-input-file-unified").setInputFiles([
       { buffer: romFixture, mimeType: "application/octet-stream", name: "alpha.bin" },
       { buffer: romFixture, mimeType: "application/octet-stream", name: "beta.bin" },

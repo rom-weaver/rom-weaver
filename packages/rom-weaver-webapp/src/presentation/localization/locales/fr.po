@@ -7600,6 +7600,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.tutorial.noFilesYet"
+msgstr "Pas encore de fichiers ?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.emptyBody"
 msgstr ""
 
@@ -7976,7 +7981,7 @@ msgstr "Lecture seule"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.applyGuide"
-msgstr "Lire le guide Appliquer"
+msgstr "Guide Appliquer"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7986,22 +7991,22 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.checksumGuide"
-msgstr "Lire le guide Checksum"
+msgstr "Guide Checksum"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.compressGuide"
-msgstr "Lire le guide Compresser"
+msgstr "Guide Compresser"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.convertGuide"
-msgstr "Lire le guide Convertir"
+msgstr "Guide Convertir"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.createGuide"
-msgstr "Lire le guide Créer"
+msgstr "Guide Créer"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8011,7 +8016,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.extractGuide"
-msgstr "Lire le guide Extraire"
+msgstr "Guide Extraire"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8041,7 +8046,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.saveConvertGuide"
-msgstr "Lire le guide de conversion de sauvegarde"
+msgstr "Guide de conversion de sauvegarde"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8056,7 +8061,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.weaveGuide"
-msgstr "Lire le guide Weave"
+msgstr "Guide Weave"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

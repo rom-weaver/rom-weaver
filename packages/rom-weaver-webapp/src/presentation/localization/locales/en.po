@@ -7885,6 +7885,11 @@ msgstr "Play a practice ROM"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.tutorial.noFilesYet"
+msgstr "No files yet?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.emptyBody"
 msgstr "Play a ROM in the Emulator, or import a rom-weaver save."
 
@@ -8261,42 +8266,42 @@ msgstr "Read only"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.applyGuide"
-msgstr "Read the Apply guide"
+msgstr "Apply guide"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.cheatsGuide"
-msgstr "Read the cheat codes guide"
+msgstr "Cheat codes guide"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.checksumGuide"
-msgstr "Read the Checksum guide"
+msgstr "Checksum guide"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.compressGuide"
-msgstr "Read the Compress guide"
+msgstr "Compress guide"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.convertGuide"
-msgstr "Read the Convert guide"
+msgstr "Convert guide"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.createGuide"
-msgstr "Read the Create guide"
+msgstr "Create guide"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.testGuide"
-msgstr "Read the Emulator guide"
+msgstr "Emulator guide"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.extractGuide"
-msgstr "Read the Extract guide"
+msgstr "Extract guide"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8311,37 +8316,37 @@ msgstr "Read the full FAQ"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.identifyGuide"
-msgstr "Read the Identify guide"
+msgstr "Identify guide"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.playlistGuide"
-msgstr "Read the playlist guide"
+msgstr "Playlist guide"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.ppfUndoGuide"
-msgstr "Read the PPF undo guide"
+msgstr "PPF undo guide"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.saveConvertGuide"
-msgstr "Read the save conversion guide"
+msgstr "Save conversion guide"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.saveGuide"
-msgstr "Read the Save Editor guide"
+msgstr "Save Editor guide"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.trimGuide"
-msgstr "Read the Trim guide"
+msgstr "Trim guide"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.weaveGuide"
-msgstr "Read the Weave guide"
+msgstr "Weave guide"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

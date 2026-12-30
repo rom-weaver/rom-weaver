@@ -14,7 +14,7 @@ import { StartOverButton } from "../../public/react/components/ds/start-over.tsx
 import { SelectionCheckList, type SelectionItem } from "../../public/react/components/ds/selection.tsx";
 import { UnifiedDropZone } from "../../public/react/components/ds/unified-drop-zone.tsx";
 import { useBusyDropNotice } from "../../public/react/use-busy-drop-notice.tsx";
-import { EXTRACT_FORMAT_GUIDES, localizeGuides, WORKFLOW_GUIDES } from "../../public/react/workflow-guides.ts";
+import { WORKFLOW_GUIDES } from "../../public/react/workflow-guides.ts";
 import type { PageFileDrop } from "../../public/react/public-types.ts";
 import { useStagedFiles } from "../../public/react/staged-files.ts";
 import { getBaseFileName } from "../../lib/input/path-utils.ts";
@@ -413,7 +413,6 @@ const ExtractForm = ({ onUseFilesInConvert, pageDrop }: ExtractFormProps) => {
         addLabel={localizer.message("ui.extract.replaceFile")}
         big={!usedFile}
         disabled={busy || downloadBusy}
-        extraGuides={localizeGuides(EXTRACT_FORMAT_GUIDES, localizer.locale)}
         guide={WORKFLOW_GUIDES.extract}
         heroLabel={localizer.message("ui.extract.drop")}
         heroLabelCoarse={localizer.message("ui.extract.tap")}

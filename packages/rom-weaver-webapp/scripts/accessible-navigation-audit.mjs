@@ -180,6 +180,12 @@ export const runAccessibleNavigationAudit = async (createContext, baseUrl) => {
       await expect(page).not.toHaveURL(/#console-/);
       await expect(settings).toBeFocused();
 
+      const input = page.locator("#rom-weaver-input-file-unified");
+      await expect(input).toHaveAccessibleName("Drop or click to add ROMs, patches, weaves, or archives");
+      await chooseFilesByKeyboard(page, input, []);
+      await auditDirtySettings(page, settings, settingsDialog);
+
+      // Reset shows only while the page holds files, which the settings audit leaves in place.
       const reset = page.getByRole("button", { name: "Reset", exact: true });
       const confirmation = page.getByRole("dialog", { name: "Clear everything?", exact: true });
       await auditDialogKeyboard(page, reset, confirmation);
@@ -193,11 +199,6 @@ export const runAccessibleNavigationAudit = async (createContext, baseUrl) => {
       await page.keyboard.press("Enter");
       await expect(confirmation).toBeHidden();
       await expect(reset).toBeFocused();
-
-      const input = page.locator("#rom-weaver-input-file-unified");
-      await expect(input).toHaveAccessibleName("Drop or click to add ROMs, patches, weaves, or archives");
-      await chooseFilesByKeyboard(page, input, []);
-      await auditDirtySettings(page, settings, settingsDialog);
       process.stdout.write(
         `PASS accessible navigation (${viewport.width}px: skip link, dialog names/focus, keyboard file picker, dirty Settings recovery)\n`,
       );

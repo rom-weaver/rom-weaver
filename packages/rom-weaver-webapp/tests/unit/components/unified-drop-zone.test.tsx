@@ -84,9 +84,10 @@ describe("UnifiedDropZone", () => {
     expect(disclosure?.closest("label")).toBeNull();
   });
 
-  it("puts onboarding and the workflow guide on one help line above the formats", () => {
+  it("puts onboarding under the drop area and the workflow guide on the help line above the formats", () => {
     const { container } = render(
       <UnifiedDropZone
+        afterDropZone={<div className="after-probe" />}
         big
         guide={{ path: "docs/apply-rom-patches", label: "ui.hero.applyGuide" }}
         onFiles={() => undefined}
@@ -94,12 +95,15 @@ describe("UnifiedDropZone", () => {
         supported={[{ label: "ROMs", extensions: ["sfc"] }]}
       />,
     );
+    const onboarding = container.querySelector(".onboarding-probe");
+    expect(onboarding?.previousElementSibling?.matches(".drop.hero")).toBe(true);
+    expect(onboarding?.nextElementSibling?.className).toBe("after-probe");
+    expect(onboarding?.closest("label")).toBeNull();
     const help = container.querySelector(".hero-help");
     const links = help?.querySelector(":scope > .hero-help-links");
-    expect(links?.firstElementChild?.className).toBe("onboarding-probe");
     const guide = links?.querySelector("a.hero-guide");
     expect(guide?.getAttribute("href")).toBe("/docs/apply-rom-patches");
-    expect(guide?.textContent).toBe("Read the Apply guide");
+    expect(guide?.textContent).toBe("Apply guide");
     expect(guide?.closest("label")).toBeNull();
     expect(links?.nextElementSibling?.matches("details.hero-formats-help")).toBe(true);
   });
@@ -114,7 +118,7 @@ describe("UnifiedDropZone", () => {
   it.each(Object.entries(WORKFLOW_GUIDES))("links the %s guide to a published doc", (_workflow, guide) => {
     expect(DOC_SOURCES.some((source) => source.slug === guide.path)).toBe(true);
     const { container } = render(<UnifiedDropZone big guide={guide} onFiles={() => undefined} />);
-    expect(container.querySelector(".hero-guide")?.textContent).toMatch(/^Read the .+ guide$/u);
+    expect(container.querySelector(".hero-guide")?.textContent).toMatch(/^[A-Z].* guide$/u);
   });
 
   it("links every extra workflow guide to a published doc", () => {

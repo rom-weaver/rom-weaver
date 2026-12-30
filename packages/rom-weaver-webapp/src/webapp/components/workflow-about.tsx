@@ -11,7 +11,6 @@ import {
   EXTRACT_FORMAT_GUIDES,
   IDENTIFY_EXTRA_GUIDES,
   SAVE_EDITOR_GUIDES,
-  WORKFLOW_GUIDES,
   guideLink,
   localizeGuides,
 } from "../../public/react/workflow-guides.ts";
@@ -143,7 +142,7 @@ const WORKFLOW_ABOUT: Partial<Record<AboutRouteKey, AboutCopy>> = {
   playlist: aboutCopy("playlist", { questions: [UPLOAD_QUESTION] }),
   "ppf-undo": aboutCopy("ppfUndo", { questions: PPF_UNDO_QUESTIONS }),
   "save-editor": aboutCopy("saveEditor", { guides: SAVE_EDITOR_GUIDES, questions: SAVE_EDITOR_QUESTIONS }),
-  test: aboutCopy("test", { guides: [WORKFLOW_GUIDES.test], questions: TEST_QUESTIONS }),
+  test: aboutCopy("test", { questions: TEST_QUESTIONS }),
   trim: aboutCopy("trim", { guides: TRIM_ABOUT_GUIDES, questions: TRIM_QUESTIONS }),
   weave: aboutCopy("weave", { questions: WEAVE_QUESTIONS }),
 };

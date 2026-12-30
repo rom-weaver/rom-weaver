@@ -7794,6 +7794,11 @@ msgstr "Jogar uma ROM de prática"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.tutorial.noFilesYet"
+msgstr "Ainda não tem arquivos?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.emptyBody"
 msgstr "Jogue uma ROM no Emulador ou importe um save do rom-weaver."
 
@@ -8170,42 +8175,42 @@ msgstr "Somente leitura"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.applyGuide"
-msgstr "Leia o guia do Aplicar"
+msgstr "Guia do Aplicar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.cheatsGuide"
-msgstr "Leia o guia de códigos de trapaça"
+msgstr "Guia de códigos de trapaça"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.checksumGuide"
-msgstr "Leia o guia do Checksum"
+msgstr "Guia do Checksum"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.compressGuide"
-msgstr "Leia o guia do Compactar"
+msgstr "Guia do Compactar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.convertGuide"
-msgstr "Leia o guia do Converter"
+msgstr "Guia do Converter"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.createGuide"
-msgstr "Leia o guia do Criar"
+msgstr "Guia do Criar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.testGuide"
-msgstr "Leia o guia do Emulador"
+msgstr "Guia do Emulador"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.extractGuide"
-msgstr "Leia o guia do Extrair"
+msgstr "Guia do Extrair"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8220,37 +8225,37 @@ msgstr "Leia todas as perguntas frequentes"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.identifyGuide"
-msgstr "Leia o guia do Identificar"
+msgstr "Guia do Identificar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.playlistGuide"
-msgstr "Leia o guia de playlists"
+msgstr "Guia de playlists"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.ppfUndoGuide"
-msgstr "Leia o guia do Desfazer PPF"
+msgstr "Guia do Desfazer PPF"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.saveConvertGuide"
-msgstr "Leia o guia de conversão de saves"
+msgstr "Guia de conversão de saves"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.saveGuide"
-msgstr "Leia o guia do Editor de saves"
+msgstr "Guia do Editor de saves"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.trimGuide"
-msgstr "Leia o guia do Cortar"
+msgstr "Guia do Cortar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.weaveGuide"
-msgstr "Leia o guia do Weave"
+msgstr "Guia do Weave"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

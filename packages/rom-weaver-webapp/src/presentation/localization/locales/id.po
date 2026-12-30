@@ -7600,6 +7600,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.tutorial.noFilesYet"
+msgstr "Belum punya file?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.emptyBody"
 msgstr ""
 
@@ -7976,7 +7981,7 @@ msgstr "Hanya baca"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.applyGuide"
-msgstr "Baca panduan Terapkan"
+msgstr "Panduan Terapkan"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7986,22 +7991,22 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.checksumGuide"
-msgstr "Baca panduan Checksum"
+msgstr "Panduan Checksum"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.compressGuide"
-msgstr "Baca panduan Kompres"
+msgstr "Panduan Kompres"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.convertGuide"
-msgstr "Baca panduan Konversi"
+msgstr "Panduan Konversi"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.createGuide"
-msgstr "Baca panduan Buat"
+msgstr "Panduan Buat"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8011,7 +8016,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.extractGuide"
-msgstr "Baca panduan Ekstrak"
+msgstr "Panduan Ekstrak"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8041,7 +8046,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.saveConvertGuide"
-msgstr "Baca panduan konversi save"
+msgstr "Panduan konversi save"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8056,7 +8061,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.weaveGuide"
-msgstr "Baca panduan Weave"
+msgstr "Panduan Weave"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

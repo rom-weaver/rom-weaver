@@ -342,6 +342,11 @@
   width: 13px;
   height: 13px;
 }
+/* An empty tool has nothing to reset. A panel can keep a hidden form's empty
+   drop area, which does not count. */
+.rw-app .panel.workflow:has(.step.is-input.is-empty:not([hidden] *)) > .workflow-panel-head .reset-btn {
+  display: none;
+}
 /* the halo is on top of that floor, for the finger rather than the audit */
 .rw-app .reset-btn::after,
 .rw-app .panel-view-toggle::after,

@@ -18,7 +18,7 @@ import { StageStatus, stageBarValue } from "../../public/react/components/ds/sta
 import { GhostSteps } from "../../public/react/components/ds/ghost-steps.tsx";
 import { UnifiedDropZone } from "../../public/react/components/ds/unified-drop-zone.tsx";
 import { useBusyDropNotice } from "../../public/react/use-busy-drop-notice.tsx";
-import { COMPRESS_FORMAT_GUIDES, localizeGuides, WORKFLOW_GUIDES } from "../../public/react/workflow-guides.ts";
+import { WORKFLOW_GUIDES } from "../../public/react/workflow-guides.ts";
 import { OutputRunAction, WorkflowOutputStep } from "../../public/react/components/ds/workflow-output-step.tsx";
 import { StartOverButton } from "../../public/react/components/ds/start-over.tsx";
 import { buildCompressPanel } from "../../public/react/compress-options.ts";
@@ -493,7 +493,6 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim, requestedFo
         }
         big={!(files.length || opening)}
         disabled={disabled}
-        extraGuides={localizeGuides(COMPRESS_FORMAT_GUIDES, localizer.locale)}
         guide={WORKFLOW_GUIDES.compress}
         heroLabel={localizer.message("ui.compress.drop")}
         heroLabelCoarse={localizer.message("ui.compress.tap")}

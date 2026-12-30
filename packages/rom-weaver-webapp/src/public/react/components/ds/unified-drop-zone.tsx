@@ -1,4 +1,3 @@
-import { BookOpen } from "lucide-react";
 import { type MouseEvent, type ReactNode, useRef, useContext } from "react";
 import { createLogger } from "../../../../lib/logging.ts";
 import { markDropReceived } from "../../../../lib/perf/op-perf-marks.ts";
@@ -54,7 +53,7 @@ type UnifiedDropZoneProps = {
   guide?: WorkflowGuide;
   /** More how-to pages linked after `guide` in the same help row. */
   extraGuides?: readonly WorkflowGuide[];
-  /** Onboarding control (the per-page sample link) that leads the empty-state help row. */
+  /** Onboarding control (the per-page sample link), shown under the empty drop zone. */
   onboarding?: ReactNode;
   /** Step number/title; the inputs step is step 1 in every workflow. */
   num?: string;
@@ -84,7 +83,6 @@ const HeroGuideLink = ({ guide }: { guide: WorkflowGuide }) => {
   const { hrefLang, text } = guideLink(guide.path, localizer.message(guide.label), localizer);
   return (
     <a className="hero-guide" href={href} hrefLang={hrefLang}>
-      <BookOpen aria-hidden="true" />
       {text}
     </a>
   );
@@ -103,18 +101,15 @@ const SupportedFormats = ({ groups }: { groups: NonNullable<UnifiedDropZoneProps
 const HeroHelp = ({
   extraGuides,
   guide,
-  onboarding,
   supportedFormats,
-}: Pick<UnifiedDropZoneProps, "extraGuides" | "guide" | "onboarding"> & { supportedFormats: ReactNode }) => {
+}: Pick<UnifiedDropZoneProps, "extraGuides" | "guide"> & { supportedFormats: ReactNode }) => {
   const localizer = useUiLocalizer();
-  const hasLinks = Boolean(onboarding || guide);
-  if (!(hasLinks || supportedFormats)) return null;
+  if (!(guide || supportedFormats)) return null;
   return (
     <div className="hero-help">
-      {hasLinks ? (
+      {guide ? (
         <div className="hero-help-links">
-          {onboarding}
-          {guide ? <HeroGuideLink guide={guide} /> : null}
+          <HeroGuideLink guide={guide} />
           {extraGuides?.map((extra) => (
             <HeroGuideLink guide={extra} key={extra.path} />
           ))}
@@ -246,16 +241,12 @@ const UnifiedDropZone = ({
         onDropStart={onDropStart}
         onFiles={emit}
       />
+      {big ? onboarding : null}
       {afterDropZone}
       {server.dialog}
       {big ? (
         <>
-          <HeroHelp
-            extraGuides={extraGuides}
-            guide={guide}
-            onboarding={onboarding}
-            supportedFormats={supportedFormats}
-          />
+          <HeroHelp extraGuides={extraGuides} guide={guide} supportedFormats={supportedFormats} />
           {heroDetails}
         </>
       ) : null}

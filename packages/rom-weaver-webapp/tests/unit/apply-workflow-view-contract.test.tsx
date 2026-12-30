@@ -360,20 +360,8 @@ describe("apply workflow view - empty bench", () => {
   });
 
   it.each([
-    [
-      "apply",
-      "/apply-rom-patches?guide=apply",
-      "Start a practice run",
-      "/docs/apply-rom-patches",
-      "Read the Apply guide",
-    ],
-    [
-      "weave",
-      "/weave-rom-patches?guide=weave",
-      "Start a practice weave",
-      "/docs/create-bundles",
-      "Read the Weave guide",
-    ],
+    ["apply", "/apply-rom-patches?guide=apply", "Start a practice run", "/docs/apply-rom-patches", "Apply guide"],
+    ["weave", "/weave-rom-patches?guide=weave", "Start a practice weave", "/docs/create-bundles", "Weave guide"],
   ] as const)("offers the %s guide and the test weave download", (mode, href, label, docsHref, docsLabel) => {
     const { container } = renderView({ mode, ui: createEmptyPatcherUiState() });
     const chip = container.querySelector(".sample-tutorial-start .sample-tutorial-start-chip") as HTMLButtonElement;

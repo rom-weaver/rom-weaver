@@ -981,6 +981,39 @@ test("each view word picks its own view, and pressing the current word changes n
   expect(onDetailedViewEnabledChange).toHaveBeenCalledExactlyOnceWith(true);
 });
 
+test("Reset shows only while the tool holds files", async () => {
+  mountWebappRoot();
+  await expect.poll(() => document.querySelector("#panel-patcher .step.is-input.is-empty")).toBeTruthy();
+  const reset = () => document.querySelector("#panel-patcher .workflow-panel-head .reset-btn");
+  expect(getComputedStyle(reset()).display).toBe("none");
+  const transfer = new DataTransfer();
+  transfer.items.add(selectionPatch("change.ips"));
+  const input = document.querySelector("#rom-weaver-input-file-unified");
+  input.files = transfer.files;
+  input.dispatchEvent(new Event("change", { bubbles: true }));
+  await expect.poll(patchNames).toEqual(["change.ips"]);
+  expect(reset().getBoundingClientRect().height).toBeGreaterThan(0);
+});
+
+test("the practice link sits in the drop panel, joined to the search below it", async () => {
+  for (const [width, height] of [
+    [390, 844],
+    [1280, 900],
+  ]) {
+    await page.viewport(width, height);
+    mountWebappRoot();
+    await expect.poll(() => document.querySelector("#panel-patcher .first-weave-demo")).toBeTruthy();
+    const box = (selector) => document.querySelector(`#panel-patcher ${selector}`).getBoundingClientRect();
+    const band = box(".first-weave-demo");
+    const hero = box(".drop.hero");
+    expect(Math.abs(band.top - hero.bottom)).toBeLessThanOrEqual(1);
+    expect(Math.abs(band.left - hero.left)).toBeLessThanOrEqual(1);
+    expect(Math.abs(band.right - hero.right)).toBeLessThanOrEqual(1);
+    expect(Math.abs(box(".identify-search--hero").top - band.bottom)).toBeLessThanOrEqual(1);
+  }
+  await page.viewport(1280, 900);
+});
+
 test("the hero help links wrap instead of overflowing in a long locale", async () => {
   mountWebappRoot({ settings: { ...getDefaultSettings(), language: "es", threads: 16 } });
   await expect.poll(() => document.querySelector(".simple-hero .hero-help-links .hero-guide")).toBeTruthy();

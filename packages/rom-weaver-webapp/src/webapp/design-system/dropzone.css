@@ -656,15 +656,15 @@
   font-size: 0.88rem;
   font-weight: 400;
 }
-/* Under the hero: the sample link, the workflow guide and the format list share
-   one centred line, wrapping only when the viewport is too narrow. The list
+/* Under the hero: the workflow guides and the format list share one centred
+   line, wrapping only when the viewport is too narrow. The list
    opens in flow on a full-width line of its own under the row, so opening it
    moves nothing above it. (`.panel` clips, so a positioned panel would be cut
    off.) */
 .rw-app .simple-hero .hero-help {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 24px;
+  gap: 0 28px;
   align-items: center;
   justify-content: center;
   margin-block-start: 8px;
@@ -672,14 +672,13 @@
 .rw-app .simple-hero .hero-help-links {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 24px;
+  gap: 0 28px;
   align-items: center;
   justify-content: center;
   max-width: 100%;
 }
 .rw-app .simple-hero .hero-guide {
   display: inline-flex;
-  gap: 6px;
   align-items: center;
   min-height: 44px;
   padding: 8px 4px;
@@ -696,12 +695,6 @@
   .rw-app .simple-hero .hero-guide:hover {
     color: var(--thread-text);
   }
-}
-.rw-app .simple-hero .hero-guide svg {
-  flex: none;
-  width: 20px;
-  height: 20px;
-  color: var(--thread-text);
 }
 .rw-app .simple-hero .hero-formats-help {
   max-width: 100%;
@@ -770,7 +763,11 @@
    claims a healthy share of the viewport, capped so the thesis + ghost steps
    below still fit above the fold */
 .rw-app .step.is-input.is-empty .drop.hero {
-  min-height: clamp(360px, calc(100svh - var(--hero-chrome) - var(--hero-extra-h, 0px)), 920px);
+  min-height: clamp(
+    360px,
+    calc(100svh - var(--hero-chrome) - var(--hero-extra-h, 0px) - var(--hero-practice-h, 0px)),
+    920px
+  );
   /* Border-box padding, so at comfortable heights the min-height still governs
      and this only absorbs slack. Once the stack outgrows the panel it is the
      margin that keeps the headline off the seam instead of flush against it. */
@@ -784,10 +781,43 @@
 .rw-app .step.is-input.is-empty .step-body {
   padding-block-end: 0;
 }
-/* The tutorial popover MUST stay outside the file-picker label. */
+.rw-app .step.is-input.is-empty:has(> .step-body > .first-weave-demo) {
+  --hero-practice-h: 56px;
+}
+/* The practice link closes the drop panel, joined to its bottom edge. The
+   tutorial popover MUST stay outside the file-picker label. */
 .rw-app .first-weave-demo {
   position: relative;
   z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 var(--sp-m) 11px;
+  font-size: 0.95rem;
+  color: var(--ink-2);
+  background: var(--plate);
+  border: 1px dashed var(--seam);
+  border-block-start: 0;
+  border-end-start-radius: var(--r-l);
+  border-end-end-radius: var(--r-l);
+}
+/* The attached search or tray below draws the line between them. */
+.rw-app .first-weave-demo:has(+ .identify-search--hero),
+.rw-app .first-weave-demo:has(+ .drop-tray) {
+  border-block-end: 0;
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+html:not([data-onboarding-enabled="false"])
+  .rw-app
+  .step.is-input.is-empty.simple-hero
+  .drop.hero:has(+ .first-weave-demo) {
+  padding-block-end: 12px;
+  border-block-end: 0;
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
 }
 /* Pre-hydration twin of the index.html head rule: the prerendered shell always
    carries the chip, so a visitor who disabled onboarding must not see it while
@@ -816,9 +846,9 @@ html[data-onboarding-enabled="false"] .rw-app .first-weave-demo {
   border: 0;
   transition: text-decoration-color 0.15s;
 }
-/* The onboarding entry point outranks the two plain links beside it in the
-   same link language: dyed with the thread, a heavier underline, and a knot
-   that pings twice on arrival. Each page names its own sample action. It
+/* The onboarding entry point outranks the plain guide links in the same link
+   language: dyed with the thread, a heavier underline, and a knot that pings
+   twice on arrival. Each page names its own sample action. It
    opens a menu rather than a page, so it ends in a caret pointing where the
    menu appears (above) that flips while the menu is open. */
 .rw-app .sample-tutorial-start-knot {
@@ -843,29 +873,15 @@ html[data-onboarding-enabled="false"] .rw-app .first-weave-demo {
   transform: rotate(180deg);
 }
 @media (max-width: 720px), (max-width: 860px) and (max-height: 520px) {
-  /* Phone help controls share a compact text scale with phone-dock.css.
-     The format control MUST wrap when the row cannot fit, keeping the
-     sample menu's anchor inside the viewport. */
-  .rw-app {
-    --hero-help-font: clamp(0.56rem, 2.65vw, 0.82rem);
-  }
-  .rw-app .simple-hero .hero-guide svg {
-    width: 1.3em;
-    height: 1.3em;
-  }
+  .rw-app .first-weave-demo,
+  .rw-app .sample-tutorial-start-chip,
   .rw-app .simple-hero .hero-guide,
   .rw-app .simple-hero .hero-formats-help {
-    font-size: var(--hero-help-font);
-  }
-  .rw-app .simple-hero .hero-guide,
-  .rw-app .simple-hero .hero-formats-help > summary {
-    gap: 3px;
-    padding-inline: 2px;
-    white-space: nowrap;
+    font-size: 0.88rem;
   }
   .rw-app .simple-hero .hero-help,
   .rw-app .simple-hero .hero-help-links {
-    gap: 0;
+    gap: 0 20px;
   }
 }
 @media (max-width: 720px) and (max-height: 800px) {
@@ -878,7 +894,10 @@ html[data-onboarding-enabled="false"] .rw-app .first-weave-demo {
        clears the fixed dock. The shared reserve is the space the joined
        search/footer takes on Apply, and keeps the simple variants at the same
        height. */
-    min-height: max(260px, calc(100vh - var(--hero-chrome) - var(--hero-search-h) - var(--hero-trim)));
+    min-height: max(
+      260px,
+      calc(100vh - var(--hero-chrome) - var(--hero-search-h) - var(--hero-trim) - var(--hero-practice-h, 0px))
+    );
     padding: 16px;
   }
   .rw-app .simple-hero .hero-lead .lead-description {
@@ -929,13 +948,17 @@ html[data-onboarding-enabled="false"] .rw-app .first-weave-demo {
 }
 .rw-app .sample-tutorial-start-pop {
   position: absolute;
+  inset-inline: 0;
   bottom: calc(100% + 8px);
-  left: 0;
   z-index: 4;
   display: grid;
   gap: var(--sp-2xs);
+  width: max-content;
   min-width: 232px;
+  max-width: 100%;
   padding: var(--sp-s);
+  margin-inline: auto;
+  color: var(--ink);
   background: var(--plate-2);
   border: 1px solid var(--seam);
   border-radius: var(--r-m);

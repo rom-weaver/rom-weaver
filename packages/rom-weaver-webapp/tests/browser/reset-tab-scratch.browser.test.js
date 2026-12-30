@@ -3,6 +3,7 @@ import { page } from "vitest/browser";
 import { browserVfs } from "../../src/platform/browser/workflow-runtime-vfs-cleanup.ts";
 import { listBrowserOpfs, waitForBrowserOpfsBootCleanup } from "../../src/storage/browser/browser-opfs-cleanup.ts";
 import { prepareTabScratch, startPendingTabRun } from "./fixtures/tab-scratch.js";
+import { selectFileInput } from "./patcher-test-shared.js";
 
 test("Reset page removes this tab's scratch and preserves another page's outputs and parsed weave", async () => {
   const previousUrl = location.href;
@@ -12,7 +13,7 @@ test("Reset page removes this tab's scratch and preserves another page's outputs
   document.body.append(root);
   await import("../../src/webapp/webapp.ts");
   await waitForBrowserOpfsBootCleanup();
-  await expect.element(page.getByRole("button", { name: "Reset", exact: true })).toBeVisible();
+  await expect.poll(() => document.getElementById("rom-weaver-input-file-unified")).not.toBeNull();
   const ownScratch = await prepareTabScratch();
   const otherPage = window.open("about:blank", `scratch-${crypto.randomUUID()}`);
   expect(otherPage).not.toBeNull();
@@ -55,6 +56,11 @@ test("Reset page removes this tab's scratch and preserves another page's outputs
       expect(otherScratch.paths[0]).toMatch(/^\/work\/operations\//);
       expect(otherScratch.paths.slice(1).every((path) => path.startsWith("/work/weave-parse/"))).toBe(true);
       expect(await Promise.all(otherScratch.paths.map((path) => browserVfs.stat(path)))).not.toContain(null);
+      // Reset shows once the page holds a file.
+      selectFileInput(
+        document.getElementById("rom-weaver-input-file-unified"),
+        new File([new Uint8Array([0, 1, 2, 3])], "game.bin"),
+      );
       await page.getByRole("button", { name: "Reset", exact: true }).click();
       await page.getByRole("dialog").getByRole("button", { name: "Clear and start over", exact: true }).click();
       await expect

@@ -748,6 +748,7 @@ const SampleTutorialStart = ({
   if (settings.onboardingEnabled === false || dismissed) return null;
   return (
     <div className="first-weave-demo sample-tutorial-start" ref={rootRef}>
+      <span>{localizer.message("ui.tutorial.noFilesYet")}</span>
       <button
         aria-controls={popId}
         aria-expanded={open}
