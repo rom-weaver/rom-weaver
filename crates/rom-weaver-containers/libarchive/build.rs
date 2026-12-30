@@ -875,6 +875,8 @@ fn generate_bindings(libarchive_dir: &Path, target_sysroot: Option<&Path>) {
         .blocklist_type("mode_t")
         .blocklist_type("time_t")
         .blocklist_type("wchar_t")
+        // The version comment would change the checked-in files on every bindgen update.
+        .disable_header_comment()
         .raw_line(BINDINGS_PRELUDE)
         .default_macro_constant_type(bindgen::MacroTypeVariation::Signed)
         .clang_args([
