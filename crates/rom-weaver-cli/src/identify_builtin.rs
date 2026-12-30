@@ -861,8 +861,8 @@ fn group_archive_entries(stage: &Path, group: &str) -> Result<GroupArchiveEntrie
     })
 }
 
-/// The merged catalog without the installed platforms that the group replaces under another
-/// slug, and those slugs.
+/// The merged catalog without installed platforms the group replaces under another slug, and
+/// those slugs.
 #[cfg(not(target_arch = "wasm32"))]
 fn without_replaced_platforms(
     catalog: &[u8],
@@ -876,11 +876,7 @@ fn without_replaced_platforms(
     let (added, installed): (Vec<_>, Vec<_>) = platforms
         .into_iter()
         .partition(|entry| group.packs.iter().any(|pack| pack.slug == entry.pack_slug));
-    let replaced: Vec<String> = installed
-        .into_iter()
-        .filter(|entry| added.iter().any(|new| new.is_same_platform(entry)))
-        .map(|entry| entry.pack_slug)
-        .collect();
+    let replaced = super::identify_database::replaced_pack_slugs(&installed, &added);
     if let Some(records) = catalog["platforms"].as_array_mut() {
         records.retain(|record| {
             !replaced
@@ -985,12 +981,7 @@ fn install_group_archive(database_dir: &Path, group: &str, archive: &[u8]) -> Re
         } else {
             fs::create_dir_all(&install)?;
         }
-        for slug in &replaced_packs {
-            let path = install.join(format!("{slug}.pack"));
-            if path.is_file() {
-                fs::remove_file(path)?;
-            }
-        }
+        super::identify_database::remove_replaced_packs(&install, &replaced_packs)?;
         for (slug, pack) in &packs {
             super::path_access::write_atomic(&install.join(format!("{slug}.pack")), pack)?;
         }

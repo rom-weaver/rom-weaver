@@ -84,8 +84,7 @@ pub struct IdentifyPlatformCatalogEntry {
 
 impl IdentifyPlatformCatalogEntry {
     /// Whether both entries describe one platform: they name the same pack or share a name.
-    /// Sources spell a platform differently ("Atari - Jaguar CD" against "Atari Jaguar CD
-    /// Interactive Multimedia System"), and a catalog rejects a name claimed twice.
+    /// Sources spell one platform differently, and the catalog rejects a repeated name.
     pub fn is_same_platform(&self, other: &Self) -> bool {
         let names = |entry: &Self| {
             std::iter::once(&entry.canonical_platform)
