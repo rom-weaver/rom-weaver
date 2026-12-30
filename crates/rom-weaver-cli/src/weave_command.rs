@@ -324,7 +324,7 @@ impl CliApp {
         let msu1_extract_dir = extract_dir.filter(|_| args.filter.is_empty());
         let msu1_sources =
             resolve_weave_msu1_sources(&weave.msu1, &loaded, &mut planned, |path| {
-                msu1_extract_dir.filter(|_| selector.matches(path))
+                msu1_extract_dir.filter(|_| selects_member(&mut selector, path))
             })?;
         // Resolve and validate every destination before extracting anything.
         // Stage all archive reads before publishing, so a corrupt later member
@@ -459,6 +459,11 @@ impl CliApp {
             extracted_path: Self::normalize_emitted_path_string(&target.to_string_lossy()),
         })
     }
+}
+
+/// Whether `--select` names a weave member by its path or, as for ROMs and patches, its file name.
+fn selects_member(selector: &mut SelectionMatcher, path: &str) -> bool {
+    selector.matches(path) || selector.matches(&entry_basename(Some(path), None))
 }
 
 /// File name a `--select` pattern matches a weave entry against: the base name

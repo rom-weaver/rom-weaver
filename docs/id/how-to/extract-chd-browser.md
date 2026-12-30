@@ -1,6 +1,6 @@
 # Ubah CHD ke ISO, BIN/CUE, atau GDI online
 
-Ekstrak CHD di browser tanpa mengunggah berkas. DVD menghasilkan ISO. CD dan GD-ROM Dreamcast menghasilkan BIN/CUE.
+Ekstrak CHD di browser tanpa unggahan. DVD menghasilkan ISO, CD BIN/CUE. GD-ROM Dreamcast menghasilkan BIN/CUE, atau GDI dengan **Split BIN by track**.
 
 Antarmuka aplikasi belum tersedia dalam bahasa Indonesia. Karena itu, nama tombol di bawah ini ditulis dalam bahasa Inggris seperti yang tampil di layar.
 

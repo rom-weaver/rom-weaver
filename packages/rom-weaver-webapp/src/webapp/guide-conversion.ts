@@ -8,9 +8,9 @@ import {
 import { englishSlugFor } from "./docs-routing.mjs";
 
 /**
- * A guide's picker: which tool receives the file, and which files the picker offers. A guide with
- * `names` opens its tool for files whose names match; one without it is a disc conversion, which the
- * drop router decides by reading the files.
+ * The picker defines which files a guide offers and which tool opens them.
+ * Guides with `names` open their tool when every file name matches.
+ * Guides without `names` rely on the drop router to read the disc files.
  */
 type GuideConversion = {
   /** Omitted for a tool that takes any file. */

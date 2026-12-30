@@ -1,6 +1,6 @@
 # Prüfsummenfehler einer ROM beheben
 
-Ein Prüfsummenfehler bedeutet, dass deine ROM nicht die erwartete Datei ist: meist eine falsche Region oder Revision, ein Header oder eine gepatchte Kopie.
+Behebe Source ROM checksum mismatch (RomPatcher.js) oder target window checksum mismatch (xdelta): Prüfe die erwartete CRC32 oder einen Header.
 
 <!-- START doctoc -->
 ## Table of contents

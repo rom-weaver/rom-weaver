@@ -1068,6 +1068,31 @@ describe("page reset", () => {
     expect(consoleText()).toContain("Reset could not close every file");
   });
 
+  it("keeps a used output link spent and applies a new one", async () => {
+    await loadWebapp({ url: "/compress-files?output=chd" });
+
+    latest().actions.onReset();
+    await flush();
+    latest().actions.onConfirmConfirmation();
+    await flush();
+    expect(latest().requestedOutput).toBeNull();
+
+    clickAnchor("/compress-files?output=chd");
+    await flush();
+    expect(latest().requestedOutput).toBe("chd");
+  });
+
+  it("forgets the linked creator mode on reset", async () => {
+    await loadWebapp({ url: "/create-rom-patch?mode=cheats" });
+    expect(latest().creatorMode).toBe("cheats");
+
+    latest().actions.onReset();
+    await flush();
+    latest().actions.onConfirmConfirmation();
+    await flush();
+    expect(latest().creatorMode).toBeNull();
+  });
+
   it("does nothing when the reset prompt is declined", async () => {
     await loadWebapp();
 

@@ -29,14 +29,14 @@ const readGuidedSampleFromSearch = (search: string): GuidedSample | null => {
   return value && Object.prototype.hasOwnProperty.call(GUIDED_SAMPLE_VIEWS, value) ? (value as GuidedSample) : null;
 };
 
-const resolveGuidedSampleHref = (assetBaseUrl: string | undefined, guide: GuidedSample): string => {
+const resolveGuidedSampleHref = (assetBaseUrl: string | undefined, guide: GuidedSample, locale?: string): string => {
   const base = assetBaseUrl?.trim();
   const authoredHref = GUIDED_SAMPLE_HREFS[guide];
   if (!base) return authoredHref;
   try {
     // The server render has no origin and passes a rooted base such as "/".
     new URL(base, "https://app.invalid");
-    return appPathHref(authoredHref, base);
+    return appPathHref(authoredHref, base, locale);
   } catch {
     return authoredHref;
   }

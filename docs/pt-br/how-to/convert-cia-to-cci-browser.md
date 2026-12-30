@@ -1,6 +1,6 @@
 # Converter CIA em CCI online
 
-Converta um pacote Nintendo 3DS `.cia` descriptografado em uma imagem de cartucho `.cci` no navegador. Nada é enviado e as partições são copiadas.
+Converta um pacote Nintendo 3DS `.cia` descriptografado em uma imagem `.cci` no navegador. Só CIA em CCI, não CCI em CIA. Sem uploads.
 
 <!-- START doctoc -->
 ## Table of contents

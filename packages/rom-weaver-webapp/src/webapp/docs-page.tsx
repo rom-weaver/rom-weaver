@@ -143,7 +143,12 @@ const DocsMarkdown = ({ html, id, standfirst }: { html: string; id?: string; sta
   />
 );
 
-const DocsArticleContent = ({ html, onFiles, slug }: ComponentProps<typeof DocsConvertPicker> & { html: string }) => {
+const DocsArticleContent = ({
+  html,
+  locale,
+  onFiles,
+  slug,
+}: ComponentProps<typeof DocsConvertPicker> & { html: string; locale?: string }) => {
   const heading = html.indexOf("</h1>");
   if (heading === -1) return <DocsMarkdown html={html} />;
   const titleEnd = heading + "</h1>".length;
@@ -155,7 +160,7 @@ const DocsArticleContent = ({ html, onFiles, slug }: ComponentProps<typeof DocsC
       <DocsMarkdown html={html.slice(0, titleEnd)} id={DOCS_PAGE_TITLE_ID} />
       {intro ? <DocsMarkdown html={intro[0]} standfirst /> : null}
       <DocsConvertPicker onFiles={onFiles} slug={slug} />
-      <DocsToolLinks slug={slug} />
+      <DocsToolLinks locale={locale} slug={slug} />
       <DocsMarkdown html={html.slice(toolsStart)} standfirst={!intro} />
     </>
   );
@@ -522,7 +527,9 @@ const ArticleEnd = ({ onSelectTab, slug }: { onSelectTab?: (id: string) => void;
           {localizer.message("ui.docs.suggestChanges")}
         </a>
       )}
-      {onSelectTab ? <RelatedStrip entryKey={route.englishSlug ?? route.slug} onSelectTab={onSelectTab} /> : null}
+      {onSelectTab ? (
+        <RelatedStrip entryKey={route.englishSlug ?? route.slug} locale={route.locale} onSelectTab={onSelectTab} />
+      ) : null}
     </footer>
   );
 };
@@ -783,7 +790,12 @@ const DocsPage = ({
               data-markdown-source={route.source}
               data-page-turn={pageTurned ? "true" : undefined}
             >
-              <DocsArticleContent html={html} onFiles={onConvertFiles} slug={route.englishSlug ?? route.slug} />
+              <DocsArticleContent
+                html={html}
+                locale={route.locale}
+                onFiles={onConvertFiles}
+                slug={route.englishSlug ?? route.slug}
+              />
             </article>
           )}
           {hub ? <DocsFaqPreview /> : null}

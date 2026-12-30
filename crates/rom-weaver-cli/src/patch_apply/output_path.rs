@@ -35,6 +35,18 @@ impl CliApp {
         original_input: &Path,
         local_weave: Option<&Path>,
     ) -> Option<AppRunOutcome> {
+        // `--output -` takes one file, and an MSU-1 pack adds more.
+        if args.writes_stdout && weave_resolution.is_some_and(|weave| weave.msu1.is_some()) {
+            let report = OperationReport::failed(
+                OperationFamily::Patch,
+                None,
+                "validate",
+                "patch apply output - cannot use a weave with an MSU-1 pack",
+                None,
+            )
+            .with_error_code(rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS);
+            return Some(self.finish("patch-apply", report));
+        }
         // Weave-driven runs retain their existing output requirement. DCP
         // rebuilds a disc sheet and also needs an explicit destination; plain
         // file applies can infer one after the ROM leaf is selected.

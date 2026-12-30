@@ -74,7 +74,7 @@ The container refuses to start on an unknown `ROM_WEAVER_DEFAULT_` name, a boole
 | --- | --- | --- | --- |
 | `ROM_WEAVER_DEFAULT_DEFAULT_COMPRESSION` | Download format | `7z/special`, `zip/special`, `special only`, `7z only`, `zip only`, `none` | `zip/special` |
 | `ROM_WEAVER_DEFAULT_ACCENT` | Accent | `madder`, `woad`, `violet`, `verdigris`, `teal`, `plum` | channel accent |
-| `ROM_WEAVER_DEFAULT_LANGUAGE` | Language | `en`, `de`, `es`, `pt-br` | the browser's language |
+| `ROM_WEAVER_DEFAULT_LANGUAGE` | Language | `en`, `de`, `es`, `pt-br`, `id`, `fr` | the browser's language |
 | `ROM_WEAVER_DEFAULT_BYTE_UNITS` | File size units | `decimal`, `binary` | `decimal` |
 | `ROM_WEAVER_DEFAULT_LOG_LEVEL` | Log level | `off`, `error`, `warn`, `info`, `debug`, `trace` | `info` |
 | `ROM_WEAVER_DEFAULT_DETAILED_VIEW_ENABLED` | Show detailed file information | boolean | `false` |

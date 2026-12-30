@@ -53,11 +53,11 @@ import type { RomInputRowState } from "./patcher-ui-state.ts";
 import { prepareBootCheckAudioContext, releaseBootCheckAudioContext } from "./boot-check-audio.ts";
 import {
   addEntry,
+  applyMsu1Pack,
   getApplyEntry,
   releaseLargeEntries,
   setCurrentGame,
   type EmulatorSessionEntry,
-  setMsu1Files,
 } from "./emulator-session-store.ts";
 import { getEmulatorJsCore } from "./components/emulatorjs.ts";
 import { loadEmulatorRom, releaseLoadedEmulatorRom, renameRomToOutput } from "./components/emulator-load-rom.ts";
@@ -513,7 +513,7 @@ const runPostApplyFor = async (
     ...options,
     downloadBehavior: play.keepDownload ? options.downloadBehavior : "show",
     setCurrentGame: (id) => {
-      if (options.core === "snes" && play.msu1Files?.length) setMsu1Files(id, play.msu1Files);
+      if (options.core === "snes" && play.msu1Files?.length) applyMsu1Pack(id, play.msu1Files);
       options.setCurrentGame(id);
     },
     testBehavior: play.abandoned ? "show" : "auto-show",

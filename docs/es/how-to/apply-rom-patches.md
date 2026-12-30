@@ -44,6 +44,7 @@ Consulta en las notas del autor la región, la revisión y la suma de verificaci
 | BPS y UPS | El parche guarda el CRC32 de la ROM correcta, y Aplicar lo compara por ti |
 | xdelta y VCDIFF | Depende de cómo se creó el parche; compara también la suma de verificación publicada por el autor |
 | IPS e IPS32 | Ninguna; compara la suma de verificación publicada por el autor con [Sumas de verificación](https://rom-weaver.com/file-checksum) |
+| PPF | Tamaño o bloque de muestra según la versión; consulta la [guía de PPF](../../how-to/apply-ppf-patch-browser.md) (en inglés) del parcheador de PPF en línea |
 
 Con IPS, la aplicación puede terminar sin errores incluso con la ROM equivocada.
 

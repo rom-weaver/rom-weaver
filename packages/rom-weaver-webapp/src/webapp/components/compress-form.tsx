@@ -63,6 +63,10 @@ const SHEET_NAME = /\.(?:cue|gdi)$/i;
 const isMissingSheet = (files: File[]) =>
   files.some((file) => BIN_NAME.test(file.name)) && !files.some((file) => SHEET_NAME.test(file.name));
 
+/** The missing-sheet notice says the requested format is not selected yet, so the fallback archive stands. */
+const defaultFormatRule = (wantedFormat: string | null, needsSheet: boolean): typeof getDefaultCompressFormat =>
+  wantedFormat && needsSheet ? (_, { fallback }) => fallback : getDefaultCompressFormat;
+
 type StagedCompressFile = { file: File; id: number; sourceName?: string };
 
 const isOnDiscCard = (disc: Disc<File>, file: File) => disc.sheet === file || disc.files.includes(file);
@@ -331,9 +335,10 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim, requestedFo
   const canRun = !(disabled || staging) && files.length > 0;
   const activeSettings = { ...settings, ...overrides };
   const current = inputInfo?.files === files ? inputInfo : null;
+  const needsSheet = isMissingSheet(files);
   const { format, formats, source } = resolveOutputFormat({
     current,
-    getDefaultFormat: getDefaultCompressFormat,
+    getDefaultFormat: defaultFormatRule(wantedFormat, needsSheet),
     mode: getDefaultCompressionMode(settings),
     selectedFormat,
   });
@@ -341,8 +346,6 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim, requestedFo
   const panel = buildCompressPanel(format, activeSettings, source);
   // Entries from an opened archive are named after the archive rather than whichever entry came first.
   const { name, runName } = resolveCompressNames(stagedFiles[0]?.sourceName || files[0]?.name, outputName);
-
-  const needsSheet = isMissingSheet(files);
 
   const stageFiles = useCallback(
     (added: File[]) => {

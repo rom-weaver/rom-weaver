@@ -55,6 +55,7 @@ Guided runs in the app: [Apply](https://rom-weaver.com/apply-rom-patches?guide=a
 | Patch a GBA, SNES, DS, or PlayStation 1 game | [GBA](how-to/patch-gba-roms-browser.md), [SNES](how-to/patch-snes-roms-browser.md), [DS](how-to/patch-ds-roms-browser.md), or [PlayStation 1](how-to/patch-ps1-games-browser.md) |
 | Fix a checksum mismatch or "needs a different ROM" error | [Fix a source ROM checksum mismatch](how-to/fix-checksum-errors.md) |
 | Change a patch's format, such as BPS to IPS | [Convert a patch](how-to/convert-patch-format-browser.md) |
+| Apply a PPF patch to a PS1 or PS2 disc | [Apply a PPF patch](how-to/apply-ppf-patch-browser.md) |
 | Remove a PPF patch from a game | [Undo a PPF patch](how-to/undo-ppf-browser.md) |
 | Add a patch recipe to my release page | [Add an Apply button](hosting/webapp-integration.md#add-an-apply-button) |
 | Share changes I made | [Create a patch](how-to/create-rom-patches.md) or [weave a recipe](how-to/create-bundles.md) |
@@ -112,6 +113,7 @@ Procedures for specific tasks.
 - [Apply an IPS patch](how-to/apply-ips-patch-browser.md)
 - [Apply a UPS patch](how-to/apply-ups-patch-browser.md)
 - [Apply an xdelta patch](how-to/apply-xdelta-patch-browser.md)
+- [Apply a PPF patch](how-to/apply-ppf-patch-browser.md)
 - [Patch a GameCube or Wii game](how-to/patch-gamecube-wii-games-browser.md)
 - [Patch a PS2 game](how-to/patch-ps2-games-browser.md)
 - [Patch a 3DS ROM](how-to/patch-3ds-roms-browser.md)
@@ -238,6 +240,20 @@ Procedures for specific tasks.
 - [Prüfsummenfehler einer ROM beheben (Deutsch)](de/how-to/fix-checksum-errors.md)
 - [Pokémon-Spielstände online bearbeiten (Deutsch)](de/how-to/edit-pokemon-saves-browser.md)
 - [ROMs im Browser spielen und testen (Deutsch)](de/how-to/test-roms-in-browser.md)
+- [Convertir CHD en ISO, BIN/CUE ou GDI (français)](fr/how-to/extract-chd-browser.md)
+- [Convertir ISO ou BIN/CUE en CHD (français)](fr/how-to/convert-to-chd-browser.md)
+- [Convertir RVZ en ISO (français)](fr/how-to/convert-rvz-to-iso-browser.md)
+- [Comment patcher une ROM (français)](fr/how-to/apply-rom-patches.md)
+- [Décompresser Z3DS ou ZCCI en CCI (français)](fr/how-to/extract-z3ds-browser.md)
+- [Convertir ISO en RVZ (français)](fr/how-to/convert-to-rvz-browser.md)
+- [Compresser 3DS en Z3DS et ZCCI (français)](fr/how-to/convert-to-z3ds-browser.md)
+- [Convertir CIA en CCI (français)](fr/how-to/convert-cia-to-cci-browser.md)
+- [Appliquer un patch BPS à une ROM (français)](fr/how-to/apply-bps-patch-browser.md)
+- [Appliquer un patch IPS à une ROM (français)](fr/how-to/apply-ips-patch-browser.md)
+- [Appliquer un patch xdelta (français)](fr/how-to/apply-xdelta-patch-browser.md)
+- [Corriger une erreur de somme de contrôle (français)](fr/how-to/fix-checksum-errors.md)
+- [Modifier des sauvegardes Pokémon (français)](fr/how-to/edit-pokemon-saves-browser.md)
+- [Jouer et tester des ROM dans le navigateur (français)](fr/how-to/test-roms-in-browser.md)
 
 ### From the terminal
 

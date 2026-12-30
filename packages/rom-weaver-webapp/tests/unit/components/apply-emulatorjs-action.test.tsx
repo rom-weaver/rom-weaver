@@ -3,7 +3,12 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadEmulatorRom } from "../../../src/public/react/components/emulator-load-rom.ts";
 import { EmulatorJsAction } from "../../../src/public/react/apply-emulatorjs-action.tsx";
-import { addEntry, disposeEntry, getEmulatorSessionState } from "../../../src/public/react/emulator-session-store.ts";
+import {
+  addEntry,
+  disposeEntry,
+  finishMsu1Pack,
+  getEmulatorSessionState,
+} from "../../../src/public/react/emulator-session-store.ts";
 import { RomWeaverSettingsProvider } from "../../../src/public/react/settings-context.tsx";
 
 vi.mock("../../../src/public/react/emulator-audio-context.ts", () => ({
@@ -57,6 +62,52 @@ describe("EmulatorJsAction", () => {
 
     await waitFor(() => expect(onSelectView).toHaveBeenCalledWith("test"));
     expect(getEmulatorSessionState().entries[0].pendingMsu1Files).toBe(msu1Files);
+  });
+
+  it("resumes on a second Test with the same pack, and drops a pack that Apply removed", async () => {
+    const fileName = "game (patched).sfc";
+    const patched = new Blob(["patched"]);
+    const output = { fileName, getBlob: async () => patched, id: "patched", size: patched.size };
+    addEntry({
+      blob: patched,
+      checksum: "b".repeat(40),
+      core: "snes",
+      fileName,
+      id: output.id,
+      sizeBytes: patched.size,
+      source: "apply",
+    });
+    const msu1Files = [new File(["data"], "soundtrack.msu")];
+    const onSelectView = vi.fn();
+    const action = (files: File[]) => (
+      <RomWeaverSettingsProvider settings={{}}>
+        <EmulatorJsAction
+          core="snes"
+          fileName={fileName}
+          msu1Files={files}
+          onSelectView={onSelectView}
+          output={output as never}
+          shown
+        />
+      </RomWeaverSettingsProvider>
+    );
+    const view = render(action(msu1Files));
+    const test = async (opened: number) => {
+      fireEvent.click(screen.getByRole("button"));
+      await waitFor(() => expect(onSelectView).toHaveBeenCalledTimes(opened));
+      return getEmulatorSessionState().entries[0];
+    };
+
+    await test(1);
+    const pack = { dispose: vi.fn(async () => undefined), plan: {}, sources: [] };
+    finishMsu1Pack(output.id, msu1Files, pack as never);
+    const resumed = await test(2);
+    expect(resumed.pendingMsu1Files).toBeUndefined();
+    expect(resumed.msu1Pack).toBe(pack);
+
+    view.rerender(action([]));
+    expect((await test(3)).msu1Pack).toBeUndefined();
+    expect(pack.dispose).toHaveBeenCalled();
   });
 
   it("unloads a disc-sized Test game before it reads the patched output", async () => {

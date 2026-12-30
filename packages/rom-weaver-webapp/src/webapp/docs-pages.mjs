@@ -40,6 +40,7 @@ const DOC_OG_LOCALES = Object.freeze({
   en: "en_US",
   es: "es_ES",
   id: "id_ID",
+  fr: "fr_FR",
   "pt-BR": "pt_BR",
 });
 
@@ -49,6 +50,7 @@ const DOC_BREADCRUMB_LABELS = Object.freeze({
   "pt-BR": "Documentação",
   id: "Dokumentasi",
   de: "Dokumentation",
+  fr: "Documentation",
 });
 
 /** @param {string | undefined} locale */

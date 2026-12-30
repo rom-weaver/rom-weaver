@@ -21,7 +21,7 @@ const BLANK = [0xff, 0xff];
 let database: ReturnType<typeof createMemoryIndexedDb>;
 const unregister: (() => void)[] = [];
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 60));
+const settle = () => vi.runAllTimersAsync();
 const importSave = (bytes: number[]) =>
   importEmulatorSavePart({ data: new Uint8Array(bytes), part: "sram", sha1: SHA1 });
 const stored = async (gameId = SHA1) => {
@@ -65,6 +65,8 @@ const play = async ({
 };
 
 beforeEach(() => {
+  // Direct storage calls await their own timers. Drain the whole queue for messages without a reply.
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] }).setTimerTickMode("nextTimerAsync");
   database = createMemoryIndexedDb();
   vi.stubGlobal("indexedDB", database.factory);
   // happy-dom has no `window.origin`, which the save bridge checks on each message.
@@ -79,6 +81,7 @@ afterEach(async () => {
   await settle();
   document.body.replaceChildren();
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 describe("the once-a-second save check", () => {

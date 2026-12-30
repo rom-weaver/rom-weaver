@@ -667,7 +667,7 @@ test("language links stay clickable after switching guide languages", async () =
   const article = document.querySelector('article[lang="id"]');
   await Promise.all(article.getAnimations().map((animation) => animation.finished));
   const links = document.querySelectorAll('nav[aria-label="Languages"] a');
-  expect(links).toHaveLength(4);
+  expect(links).toHaveLength(5);
   for (const link of links) expectClickableLink(link);
 });
 
