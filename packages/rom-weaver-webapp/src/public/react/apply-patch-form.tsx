@@ -2237,9 +2237,9 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
         onAlwaysPatchAnyway={props.onAlwaysPatchAnyway}
         onSelectTab={props.onSelectTab}
         onSelectView={props.onSelectView}
-        onTestOriginal={(index: number) => {
+        onTestOriginal={(index: number, entryName: string) => {
           const source = lastInputsRef.current[index];
-          if (source) void testOriginal(source);
+          if (source) void testOriginal(source, entryName);
         }}
         onTrace={emitApplyFormInputTrace}
         onUnifiedDrop={handleUnifiedDropFiles}

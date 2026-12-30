@@ -17,6 +17,7 @@ import {
   isDolphinDirectDiscName,
   PS2_CORE,
 } from "./emulatorjs.ts";
+import { getPickedEntryName } from "../test-original.ts";
 
 type BrowserApi = typeof import("../../../platform/browser/browser-api.ts");
 type IngestRom = BrowserApi["ingestRom"];
@@ -68,10 +69,14 @@ const sharedSaveIdentity = (
  * `outputs[0]` (the workflow's default `output`) can be the wrong file; prefer
  * a known ROM extension, then one with a supported emulator core, falling
  * back to the first output only when nothing matches a ROM extension.
+ * `pickedName` wins unless the archive holds a disc sheet, whose tracks are not separate choices.
  */
-const pickEmulatorRomOutput = (outputs: readonly ArchiveOutput[]): ArchiveOutput => {
+const pickEmulatorRomOutput = (outputs: readonly ArchiveOutput[], pickedName?: string): ArchiveOutput => {
   const first = outputs[0];
   if (!first) throw new Error("The archive did not produce any files for EmulatorJS.");
+  const hasDiscSheet = outputs.some((output) => /\.(?:cue|gdi)$/i.test(output.fileName));
+  const picked = hasDiscSheet ? undefined : outputs.find((output) => output.fileName === pickedName);
+  if (picked) return picked;
   const romOutputs = outputs.filter((output) => isRomFileName(output.fileName));
   const withCore = romOutputs.find((output) => getEmulatorJsCore(undefined, output.fileName));
   return withCore || romOutputs[0] || first;
@@ -718,7 +723,7 @@ const loadIngestedRom = async (
   const { api, blob, fileName, chd, sampledId, outputs, result, ownedOutputs } = ingest;
   const bare = result.assets.find((asset) => asset.copiedInPlace);
   if (bare) return await loadCopiedInPlaceRom(bare, { blob, fileName, sampledId });
-  const chosen = pickEmulatorRomOutput(outputs);
+  const chosen = pickEmulatorRomOutput(outputs, getPickedEntryName(blob));
   const checksum = normalizedSha1(chosen.checksums?.sha1);
   if (!checksum) throw new Error("rom-weaver did not return the extracted ROM SHA-1 checksum.");
   const compressed = await loadCompressedPlayRom(api, { blob, fileName, chosen, checksum, outputs });
@@ -737,12 +742,15 @@ const readEmulatorRom = async (
 ): Promise<LoadedEmulatorRom> => {
   const api = await import("../../../platform/browser/browser-api.ts");
   const onProgress = ingestProgressReporter(options);
+  const pickedName = getPickedEntryName(blob);
   const { chd, loaded, sampledId } = await loadWithoutIngest({ api, blob, fileName, onProgress, options });
   if (loaded) return loaded;
   const { outputs, result } = await api.ingestRom(blob, fileName, {
     // The CHD's own probe already has its disc ID.
     checksumAlgorithms: chd || isCartridgeName(fileName) ? ["sha1"] : ["sha1", DISC_ID_ALGORITHM],
     identify: false,
+    // Nothing answers a selection prompt here, so a picked entry needs every entry extracted.
+    ...(pickedName ? { interactiveSelectionEnabled: false } : {}),
     preserveNestedFormats: chd ? ["pbp"] : ["pbp", "chd"],
     // Earlier saves of an archived disc are stored under the SHA-1 of all its tracks in one BIN.
     ...(options.archivedChd ? { splitBin: false } : {}),

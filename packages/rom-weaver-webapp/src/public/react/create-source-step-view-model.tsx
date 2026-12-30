@@ -55,7 +55,7 @@ type CreateSourceStepOptions = {
 /** The card's Test button, offered once the source is staged and a bundled core can play it. */
 const testButtonProps = (file: BinarySource | null, fileName: string, staging: boolean, testLabel?: string) =>
   file && !staging && testLabel && canTestOriginal(undefined, fileName)
-    ? { onTest: () => void testOriginal(file), testLabel }
+    ? { onTest: () => void testOriginal(file, fileName), testLabel }
     : {};
 
 /** The row's own notice: the workflow message placed on it, else the staged source's warning. */

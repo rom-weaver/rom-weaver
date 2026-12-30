@@ -16,8 +16,15 @@ export const setTestOriginalHandler = (next: TestOriginalHandler): (() => void) 
 export const canTestOriginal = (platform: string | undefined, fileName: string | undefined): boolean =>
   handler !== null && !!getEmulatorJsCore(platform?.trim() || undefined, fileName);
 
-/** Open a staged source in the Test tab exactly as loaded. */
-export const testOriginal = async (source: File | FileSystemFileHandle): Promise<void> => {
+const pickedEntryNames = new WeakMap<Blob, string>();
+
+/** The entry the visitor picked from an archive that was sent to the Test tab. */
+export const getPickedEntryName = (source: Blob): string | undefined => pickedEntryNames.get(source);
+
+/** Open a staged source in the Test tab exactly as loaded. `entryName` names the entry to play from an archive. */
+export const testOriginal = async (source: File | FileSystemFileHandle, entryName?: string): Promise<void> => {
   const file = source instanceof File ? source : await source.getFile();
+  if (entryName) pickedEntryNames.set(file, entryName);
+  else pickedEntryNames.delete(file);
   handler?.([file]);
 };

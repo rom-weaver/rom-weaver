@@ -726,6 +726,7 @@ const renderWebappRoot = (): undefined => {
             });
           });
           webappController.resetPage();
+          pendingRequestedOutput = null;
           pageResetKey += 1;
           renderWebappRoot();
           await cleanup;
@@ -772,7 +773,7 @@ const renderWebappRoot = (): undefined => {
     workflowEntry: readWorkflowEntryFromPathname(window.location.pathname, APP_BASE_PATH),
     // The prerendered shell cannot know the query; the render after hydration applies it.
     creatorMode: shouldHydrate ? null : pendingCreatorMode,
-    requestedOutput: isUrlSpent ? null : pendingRequestedOutput,
+    requestedOutput: shouldHydrate ? null : pendingRequestedOutput,
     notFound: isNotFoundPage,
     pageUpdate: getPageUpdateState({ ready: !shouldHydrate && isPageUpdateReady() }),
     serviceWorkerCache,

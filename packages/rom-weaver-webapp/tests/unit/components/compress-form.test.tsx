@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { getWorkbenchActivity, subscribeWorkbenchRunFinish } from "../../../src/lib/activity-store.ts";
 import { CompressForm } from "../../../src/webapp/components/compress-form.tsx";
 import { StartOverProvider } from "../../../src/public/react/components/ds/start-over.tsx";
@@ -20,7 +20,8 @@ vi.mock("../../../src/webapp/compress-service.ts", async (importOriginal) => ({
   extractCompressEntries: service.extractCompressEntries,
   listCompressInput: service.listCompressInput,
 }));
-vi.mock("../../../src/platform/browser/workflow-runtime.ts", () => ({ browserRuntime: {} }));
+const browserRuntime = vi.hoisted((): { compression?: { probe: () => Promise<unknown> } } => ({}));
+vi.mock("../../../src/platform/browser/workflow-runtime.ts", () => ({ browserRuntime }));
 
 const makeOutput = (fileName = "release.zip") => ({
   dispose: vi.fn(async () => undefined),
@@ -396,6 +397,21 @@ describe("CompressForm", () => {
       await ready();
       await waitFor(() => expect(formatSelect().value).toBe("chd"));
       expect(screen.queryByText(/Add its \.cue sheet/)).toBeNull();
+    });
+
+    it("leaves CHD unselected for a lone track the engine reads as a CD until its cue arrives", async () => {
+      browserRuntime.compression = { probe: async () => ({ discFormat: "CD", recommendedFormat: "chd" }) };
+      onTestFinished(() => {
+        delete browserRuntime.compression;
+      });
+      const track = new File([new Uint8Array(2352)], "track01.bin");
+      render(<CompressForm pageDrop={{ id: 1, files: [track], requestedFormat: "chd" }} />);
+      await ready();
+      await screen.findByText(/Add its \.cue sheet/);
+      expect(formatSelect().value).toBe("zip");
+      addFiles([cue("track01.bin")]);
+      await ready();
+      await waitFor(() => expect(formatSelect().value).toBe("chd"));
     });
 
     it("stops waiting for the cue sheet once the reader picks a format", async () => {

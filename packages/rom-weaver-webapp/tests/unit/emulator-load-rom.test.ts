@@ -605,6 +605,14 @@ describe("CHD disc images", () => {
 });
 
 describe("pickEmulatorRomOutput", () => {
+  it.each([
+    { label: "the picked entry", names: ["a.nes", "b.nes"], want: "b.nes" },
+    { label: "the usual choice for a disc sheet", names: ["a.nes", "a.cue", "b.nes"], want: "a.nes" },
+  ])("plays $label", ({ names, want }) => {
+    const outputs = names.map((fileName) => ({ fileName }) as ArchiveOutput);
+    expect(pickEmulatorRomOutput(outputs, "b.nes").fileName).toBe(want);
+  });
+
   it("throws when the archive produced no files", () => {
     expect(() => pickEmulatorRomOutput([])).toThrow("did not produce any files");
   });

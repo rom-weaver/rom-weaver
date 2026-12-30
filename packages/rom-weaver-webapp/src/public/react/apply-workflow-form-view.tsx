@@ -445,7 +445,7 @@ const buildRomRowDeps = (input: {
   expectedDatabaseChecksums: Record<string, string> | undefined;
   identificationStates: ReadonlyMap<string, RomIdentificationState>;
   localizer: ReturnType<typeof useUiLocalizer>;
-  onTestOriginal?: (index: number) => void;
+  onTestOriginal?: (index: number, entryName: string) => void;
   romInputs: RomInputRowState[];
   romVerificationStates: RomRowDeps["verificationStates"];
   singleRom: boolean;
@@ -642,7 +642,7 @@ function ApplyWorkflowFormView({
   /** The nav's own tab-switch handler, threaded down for the result's related-links strip. */
   onSelectTab?: (id: string) => void;
   onSelectView?: (view: "test") => void;
-  onTestOriginal?: (index: number) => void;
+  onTestOriginal?: (index: number, entryName: string) => void;
   onTrace?: (message: string, details?: Record<string, unknown>) => void;
   onUnifiedDrop?: (files: File[], onSettled?: () => void) => void;
   onPracticeCheatSampleChange?: (active: boolean) => void;
