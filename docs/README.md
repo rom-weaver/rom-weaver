@@ -18,6 +18,11 @@ Patch, convert, identify, cheat, edit saves for, and play the games you already 
   - [Set up the app](#set-up-the-app)
 - [Look something up](#look-something-up)
 - [Every other page](#every-other-page)
+  - [Practice runs](#practice-runs)
+  - [Terminal guides](#terminal-guides)
+  - [Background reading](#background-reading)
+  - [Hosting, development, and the project](#hosting-development-and-the-project)
+  - [Guides in other languages](#guides-in-other-languages)
 
 <!-- END doctoc -->
 
@@ -109,29 +114,19 @@ Patch, convert, identify, cheat, edit saves for, and play the games you already 
 
 If rom-weaver helps you, [a GitHub star or a coffee](legal/support.md) keeps it going.
 
-<a id="tutorials"></a>
-
-<a id="from-the-terminal"></a>
-
-<a id="explanation"></a>
-
-<a id="develop-and-contribute"></a>
-
-<a id="guides-in-other-languages"></a>
-
 ## Every other page
 
-<details>
-<summary>Practice runs</summary>
+<a id="tutorials"></a>
+
+### Practice runs
 
 - [Guided practice runs](reference/guided-runs.md): every guided run in the app, its steps, and its files.
 - [Patch a compressed CHD disc](tutorials/patch-compressed-disc.md): apply two supplied patches and check the result.
 - Guided runs in the app: [Apply](https://rom-weaver.com/apply-rom-patches?guide=apply), [Create](https://rom-weaver.com/create-rom-patch?guide=create), [Weave](https://rom-weaver.com/weave-rom-patches?guide=weave), [ROM Emulator](https://rom-weaver.com/rom-emulator?guide=play), and cheats in [Apply](https://rom-weaver.com/apply-rom-patches?guide=apply-cheats) or [Create](https://rom-weaver.com/create-rom-patch?guide=create-cheats)
 
-</details>
+<a id="from-the-terminal"></a>
 
-<details>
-<summary>Terminal guides</summary>
+### Terminal guides
 
 - [Install the CLI](how-to/install-cli.md)
 - [Verify a download](how-to/verify-downloads.md)
@@ -149,10 +144,9 @@ If rom-weaver helps you, [a GitHub star or a coffee](legal/support.md) keeps it 
 - [Extract, convert, and compress archives](how-to/work-with-archives.md)
 - [Fix a permission error](how-to/fix-permission-errors.md)
 
-</details>
+<a id="explanation"></a>
 
-<details>
-<summary>Background reading</summary>
+### Background reading
 
 - [How ROM patching works](explanation/how-patching-works.md): why the exact starting file matters, what a checksum proves, why order matters, and what every term means.
 - [ROM cheats](explanation/rom-cheats.md): why rom-weaver bakes cheats into the ROM instead of running them at emulation time.
@@ -165,10 +159,9 @@ If rom-weaver helps you, [a GitHub star or a coffee](legal/support.md) keeps it 
 - [Release provenance](explanation/release-provenance.md): what download verification proves and why the checks are shaped the way they are.
 - [Comparison with RomPatcher.js and similar tools](explanation/comparisons.md): where rom-weaver overlaps with RomPatcher.js, Flips, MultiPatch, xdelta3, chdman, and Dolphin tool. It also covers which one fits your job.
 
-</details>
+<a id="develop-and-contribute"></a>
 
-<details>
-<summary>Hosting, development, and the project</summary>
+### Hosting, development, and the project
 
 - [Self-hosting](hosting/self-hosting.md): Docker, static deployment, reverse proxies, subpaths, HTTPS, and COOP/COEP.
 - [Webapp integration](hosting/webapp-integration.md): preload `?weave=...` and `?rom=...&patch=...` URLs, or feed same-origin OPFS files into the pipeline.
@@ -195,10 +188,7 @@ If rom-weaver helps you, [a GitHub star or a coffee](legal/support.md) keeps it 
 - [Privacy](legal/privacy.md): browser storage, logs, analytics, and network requests.
 - [Notices](https://rom-weaver.com/docs/notices): licensing and third-party components.
 
-</details>
-
-<details>
-<summary>Guides in other languages</summary>
+### Guides in other languages
 
 **Português do Brasil:**
 
@@ -284,5 +274,3 @@ If rom-weaver helps you, [a GitHub star or a coffee](legal/support.md) keeps it 
 - [Corriger une erreur de somme de contrôle](fr/how-to/fix-checksum-errors.md)
 - [Modifier des sauvegardes Pokémon](fr/how-to/edit-pokemon-saves-browser.md)
 - [Jouer et tester des ROM dans le navigateur](fr/how-to/test-roms-in-browser.md)
-
-</details>

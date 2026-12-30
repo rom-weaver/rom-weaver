@@ -51,7 +51,7 @@ scoop install rom-weaver
 irm https://raw.githubusercontent.com/rom-weaver/rom-weaver/main/install.ps1 | iex
 ```
 
-**Any system with Node.js 22 or newer:**
+**Any [supported platform](#what-each-method-installs) with Node.js 22 or newer:**
 
 ```bash
 npm install --global rom-weaver
