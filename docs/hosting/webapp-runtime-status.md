@@ -1,6 +1,8 @@
 # Webapp masthead metadata
 
-The webapp masthead shows the build version tag, the project links, and **Settings**. The offline status, **Theme**, and **Accent** are in the navigation sidebar on a computer and in **Menu** on a phone.
+The masthead shows the version tag, project links, and **Settings**. The sidebar has the offline status, **Theme**, and **Accent**.
+
+On a phone, those three are in **Menu**.
 
 The Apply, Create, Weave, and Trim headers show the active worker thread count.
 
