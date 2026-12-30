@@ -243,6 +243,10 @@ const getProfileLevelForCodec = (settings: SettingsLike, minLevel: number, maxLe
   return Math.max(minLevel, Math.min(maxLevel, profileLevel));
 };
 
+/** Like the engine: LZ4 follows the standard scale, and Max reaches the codec's own maximum of 12. */
+const getZsoLevel = (settings: SettingsLike): number =>
+  PROFILE_VALUES[profileIndex(settings)] === "max" ? 12 : getProfileLevelForCodec(settings, 1, 9);
+
 const codecProfileSummary = (fieldKey: string, codecSummary: string, settings: SettingsLike): string => {
   if (!codecSummary) return "";
   return codecSummary
@@ -403,12 +407,15 @@ const buildCompressPanel = (format: string, settings: SettingsLike, source?: unk
       note: `${COMPRESSION_DEFAULTS.z3dsCodec}:${getProfileLevelForCodec(settings, z3dsMinLevel, z3dsMaxLevel)}`,
     };
   }
-  if (normalized === "pbp") {
-    // PBP uses fixed deflate 0..=9 and shows the codec as a note.
+  if (normalized === "pbp" || normalized === "cso") {
+    // PBP and CSO use fixed deflate 0..=9 and show the codec as a note.
     return {
       fields: [levelField(settings)],
       note: `deflate:${getProfileLevelForCodec(settings, 0, 9)}`,
     };
+  }
+  if (normalized === "zso") {
+    return { fields: [levelField(settings)], note: `lz4:${getZsoLevel(settings)}` };
   }
   return null;
 };
