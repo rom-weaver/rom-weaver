@@ -31,12 +31,14 @@ import { isLikelyDiscImageSource, isXboxSource } from "./disc-image-policy.ts";
 import {
   CHD_COMPRESSION_INPUT_EXTENSIONS,
   CHD_DECOMPRESSION_INPUT_EXTENSIONS,
+  CSO_COMPRESSION_INPUT_EXTENSIONS,
   hasRomSpecificExtension,
   hasUnambiguousRomSpecificCompressionInputExtension,
   RVZ_COMPRESSION_INPUT_EXTENSIONS,
   RVZ_DECOMPRESSION_INPUT_EXTENSIONS,
   Z3DS_COMPRESSION_INPUT_EXTENSIONS,
   Z3DS_DECOMPRESSION_INPUT_EXTENSIONS,
+  ZSO_COMPRESSION_INPUT_EXTENSIONS,
 } from "./rom-specific-format-support.ts";
 import { z3dsCompressedExtensionForMagic, z3dsCompressedExtensionForSourceExtension } from "./z3ds-subtypes.ts";
 
@@ -153,8 +155,8 @@ const OutputCompressionManager = (() => {
   const _isXboxSource = (source: CompressionSource | null | undefined) =>
     isXboxSource(source?.metadata?.platform, source ? _getFileName(source) : "");
   // CSO and ZSO hold one image of 2048-byte sectors. A bare `.iso` of unknown size is left to the engine.
-  const _isBlockImageSource = (source: CompressionSource | null | undefined) => {
-    if (_getExtension(source) !== "iso" || _isXboxSource(source)) return false;
+  const _isBlockImageSource = (extensions: readonly string[], source: CompressionSource | null | undefined) => {
+    if (!hasRomSpecificExtension(extensions, _getExtension(source)) || _isXboxSource(source)) return false;
     const size = typeof source?.size === "number" && Number.isFinite(source.size) ? source.size : null;
     return size === null || (size > 0 && size % 2048 === 0);
   };
@@ -166,7 +168,10 @@ const OutputCompressionManager = (() => {
   ) =>
     (compression === OUTPUT_COMPRESSION.CSO || compression === OUTPUT_COMPRESSION.ZSO) &&
     engineRecommended !== OUTPUT_COMPRESSION.RVZ &&
-    _isBlockImageSource(source);
+    _isBlockImageSource(
+      compression === OUTPUT_COMPRESSION.CSO ? CSO_COMPRESSION_INPUT_EXTENSIONS : ZSO_COMPRESSION_INPUT_EXTENSIONS,
+      source,
+    );
   const getPbpPlatform = (source: CompressionSource | null | undefined): string =>
     String(source?.metadata?.platform || "").trim();
   const isPbpPlatformAllowed = (platform: string): boolean => platform === "" || platform === "Sony PlayStation";

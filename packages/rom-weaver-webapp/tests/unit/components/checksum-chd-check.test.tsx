@@ -49,4 +49,12 @@ describe("ChecksumChdCheck", () => {
     expect(alert.textContent).toContain("disc.chd failed the check.");
     expect(alert.textContent).toContain("data sha1 mismatch");
   });
+
+  it("does not call a differential CHD without its parent damaged", async () => {
+    mocks.verify.mockRejectedValue(new Error("`disc.chd` is a differential chd that needs its parent"));
+    check();
+    const status = await screen.findByRole("status");
+    expect(status.textContent).toContain("disc.chd could not be checked.");
+    expect(status.textContent).not.toContain("failed the check");
+  });
 });

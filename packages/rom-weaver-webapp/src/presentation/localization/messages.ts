@@ -3126,6 +3126,10 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.checksum.chdCheckPassed",
     message: "{name} is intact. Its data matches the SHA-1 in its header.",
   }),
+  "ui.checksum.chdCheckNotRun": msg({
+    id: "ui.checksum.chdCheckNotRun",
+    message: "{name} could not be checked. {reason}",
+  }),
   "ui.checksum.chdCheckNoSha": msg({
     id: "ui.checksum.chdCheckNoSha",
     message: "{name} can be read, but it stores no SHA-1 to compare its data with.",

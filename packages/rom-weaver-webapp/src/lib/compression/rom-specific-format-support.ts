@@ -16,6 +16,11 @@ const PBP_DEFAULT_OUTPUT_METADATA = getGeneratedDefaultOutputMetadata("pbp");
 const RVZ_DEFAULT_OUTPUT_METADATA = getGeneratedDefaultOutputMetadata("rvz");
 const Z3DS_DEFAULT_OUTPUT_METADATA = getGeneratedDefaultOutputMetadata("z3ds");
 
+const CSO_DEFAULT_OUTPUT_METADATA = getGeneratedDefaultOutputMetadata("cso");
+const ZSO_DEFAULT_OUTPUT_METADATA = getGeneratedDefaultOutputMetadata("zso");
+
+const CSO_COMPRESSION_INPUT_EXTENSIONS = CSO_DEFAULT_OUTPUT_METADATA.compressionInputExtensions;
+const ZSO_COMPRESSION_INPUT_EXTENSIONS = ZSO_DEFAULT_OUTPUT_METADATA.compressionInputExtensions;
 const CHD_COMPRESSION_INPUT_EXTENSIONS = CHD_DEFAULT_OUTPUT_METADATA.compressionInputExtensions;
 const CHD_DECOMPRESSION_INPUT_EXTENSIONS = CHD_DEFAULT_OUTPUT_METADATA.decompressionInputExtensions;
 const PBP_COMPRESSION_INPUT_EXTENSIONS = PBP_DEFAULT_OUTPUT_METADATA.compressionInputExtensions;
@@ -76,6 +81,7 @@ const createRomSpecificExtensionRegex = (extensions: readonly string[]): RegExp 
 export {
   CHD_COMPRESSION_INPUT_EXTENSIONS,
   CHD_DECOMPRESSION_INPUT_EXTENSIONS,
+  CSO_COMPRESSION_INPUT_EXTENSIONS,
   createRomSpecificExtensionRegex,
   hasRomSpecificExtension,
   hasUnambiguousRomSpecificCompressionInputExtension,
@@ -84,4 +90,5 @@ export {
   RVZ_DECOMPRESSION_INPUT_EXTENSIONS,
   Z3DS_COMPRESSION_INPUT_EXTENSIONS,
   Z3DS_DECOMPRESSION_INPUT_EXTENSIONS,
+  ZSO_COMPRESSION_INPUT_EXTENSIONS,
 };

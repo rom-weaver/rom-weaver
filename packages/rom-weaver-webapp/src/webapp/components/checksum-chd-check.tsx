@@ -11,7 +11,8 @@ type CheckState =
   | { status: "idle" }
   | { status: "running"; percent: number | null }
   | { status: "done"; result: CompressionVerifyResult }
-  | { status: "failed"; reason: string };
+  | { status: "failed"; reason: string }
+  | { status: "unchecked"; reason: string };
 
 const IDLE: CheckState = { status: "idle" };
 
@@ -20,12 +21,16 @@ const loadCompressionRuntime = async () =>
 
 const isChdFile = (file: File) => /\.chd$/i.test(file.name);
 
-/** The verdict of a check that ran to its end. A failed or unverifiable CHD reads as such. */
+/** The outcome of a check: intact, failed, readable without a SHA-1, or not checked. */
 const ChdCheckVerdict = ({ name, state }: { name: string; state: CheckState }) => {
   const localizer = useUiLocalizer();
   if (state.status === "failed")
     return (
       <Notice level="error">{localizer.message("ui.checksum.chdCheckFailed", { name, reason: state.reason })}</Notice>
+    );
+  if (state.status === "unchecked")
+    return (
+      <Notice level="warn">{localizer.message("ui.checksum.chdCheckNotRun", { name, reason: state.reason })}</Notice>
     );
   if (state.status !== "done") return null;
   return state.result.sha1Verified ? (
@@ -52,9 +57,11 @@ const ChecksumChdCheck = ({ file }: { file: File }) => {
     const abort = new AbortController();
     abortRef.current = abort;
     setState({ percent: null, status: "running" });
+    let started = false;
     try {
       const compression = await loadCompressionRuntime();
       if (!compression.verify) throw new Error("CHD checking is unavailable");
+      started = true;
       const result = await compression.verify({
         options: {
           logLevel: settings.logging?.level,
@@ -69,7 +76,10 @@ const ChecksumChdCheck = ({ file }: { file: File }) => {
       });
       if (!abort.signal.aborted) setState({ result, status: "done" });
     } catch (cause) {
-      if (!abort.signal.aborted) setState({ reason: formatCodedErrorForDisplay(cause, localizer), status: "failed" });
+      if (abort.signal.aborted) return;
+      // A differential CHD without its parent, or a runtime that did not load, says nothing about the file.
+      const checked = started && !(cause instanceof Error && cause.message.includes("differential chd"));
+      setState({ reason: formatCodedErrorForDisplay(cause, localizer), status: checked ? "failed" : "unchecked" });
     }
   };
 

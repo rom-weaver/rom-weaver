@@ -142,22 +142,17 @@ const getZ3dsIntermediateFileName = (fileName: string, source: SourceFileLike | 
   return fileName;
 };
 
-const getPbpIntermediateFileName = (fileName: string, source: SourceFileLike | null | undefined): string => {
+// Names the raw image a run compresses after the output, with the source's extension.
+const getImageIntermediateFileName = (
+  fileName: string,
+  source: SourceFileLike | null | undefined,
+  { fallbackExtension, outputExtensionRegex }: { fallbackExtension: string; outputExtensionRegex: RegExp },
+): string => {
   if (!source) return fileName;
-  const defaultExtension = getSourceExtension(source, "bin");
+  const defaultExtension = getSourceExtension(source, fallbackExtension);
   if (!hasKnownOutputExtension(fileName, defaultExtension)) return appendFileNameExtension(fileName, defaultExtension);
-  if (/\.pbp$/i.test(fileName))
-    return appendFileNameExtension(removeKnownOutputExtension(fileName), defaultExtension || "bin");
-  return fileName;
-};
-
-// The `.iso` a CSO or ZSO run compresses, under the output's name.
-const getBlockImageIntermediateFileName = (fileName: string, source: SourceFileLike | null | undefined): string => {
-  if (!source) return fileName;
-  const defaultExtension = getSourceExtension(source, "iso");
-  if (!hasKnownOutputExtension(fileName, defaultExtension)) return appendFileNameExtension(fileName, defaultExtension);
-  if (/\.(cso|zso)$/i.test(fileName))
-    return appendFileNameExtension(removeKnownOutputExtension(fileName), defaultExtension);
+  if (outputExtensionRegex.test(fileName))
+    return appendFileNameExtension(removeKnownOutputExtension(fileName), defaultExtension || fallbackExtension);
   return fileName;
 };
 
@@ -173,8 +168,15 @@ const getCompressionIntermediateFileName = (
 ): string => {
   if (compression === "chd") return getChdIntermediateFileName(fileName, source || null, options?.chdOutputMode);
   if (compression === "cso" || compression === "zso")
-    return getBlockImageIntermediateFileName(fileName, source || null);
-  if (compression === "pbp") return getPbpIntermediateFileName(fileName, source || null);
+    return getImageIntermediateFileName(fileName, source || null, {
+      fallbackExtension: "iso",
+      outputExtensionRegex: /\.(cso|zso)$/i,
+    });
+  if (compression === "pbp")
+    return getImageIntermediateFileName(fileName, source || null, {
+      fallbackExtension: "bin",
+      outputExtensionRegex: /\.pbp$/i,
+    });
   if (compression === "rvz") return getRvzIntermediateFileName(fileName, source || null);
   if (compression === "z3ds") return getZ3dsIntermediateFileName(fileName, source || null);
   if (compression === "7z" || compression === "zip") return getArchiveIntermediateFileName(fileName, source || null);

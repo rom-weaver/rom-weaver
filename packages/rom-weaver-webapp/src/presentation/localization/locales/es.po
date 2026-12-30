@@ -12195,6 +12195,11 @@ msgstr "{name} está intacto. Sus datos coinciden con el SHA-1 de su cabecera."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.checksum.chdCheckNotRun"
+msgstr "No se ha podido comprobar {name}. {reason}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.checksum.chdCheckNoSha"
 msgstr "{name} se puede leer, pero no guarda ningún SHA-1 con el que comparar sus datos."
 
