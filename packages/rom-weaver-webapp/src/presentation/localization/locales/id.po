@@ -12070,6 +12070,11 @@ msgstr "{name} utuh. Datanya cocok dengan SHA-1 di header-nya."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.checksum.chdCheckNotRun"
+msgstr "{name} tidak dapat diperiksa. {reason}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.checksum.chdCheckNoSha"
 msgstr "{name} dapat dibaca, tetapi tidak menyimpan SHA-1 untuk dibandingkan dengan datanya."
 

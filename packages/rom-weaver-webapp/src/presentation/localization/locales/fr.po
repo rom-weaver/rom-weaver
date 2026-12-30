@@ -12070,6 +12070,11 @@ msgstr "{name} est intact. Ses données correspondent au SHA-1 de son en-tête."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.checksum.chdCheckNotRun"
+msgstr "{name} n’a pas pu être vérifié. {reason}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.checksum.chdCheckNoSha"
 msgstr "{name} est lisible, mais ne contient aucun SHA-1 auquel comparer ses données."
 
