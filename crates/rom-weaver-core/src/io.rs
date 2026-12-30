@@ -203,7 +203,8 @@ pub fn overwrite_refusal(output_path: &Path) -> RomWeaverError {
 /// lose something: other hard links, or metadata a new file would not get. Metadata here
 /// means owner, group, extended attributes, ACLs, and macOS file flags. The same applies
 /// where no sibling can be made or removed for reasons other than space. A full
-/// volume fails at staging or while writing the sibling, never the original.
+/// volume fails at staging or while writing the sibling. A bind-mounted target is copied
+/// in place, which a full volume can leave partly written.
 /// Native only: the browser never replaces an existing output.
 #[derive(Debug)]
 pub struct StagedOutput {
@@ -343,13 +344,10 @@ impl StagedOutput {
         self.staged.is_some()
     }
 
-    /// Flushes a staged output. Call it on every part of a set before the first commit,
-    /// so a full disk replaces none of them.
+    /// Flushes the output. Call it on every part of a set before the first commit.
+    /// A full disk then replaces none of them.
     pub fn sync(&self) -> Result<()> {
-        self.staged
-            .as_deref()
-            .map_or(Ok(()), sync_staged)
-            .io_op(IoOp::Write, &self.target)
+        sync_staged(self.path()).io_op(IoOp::Write, &self.target)
     }
 
     /// Moves a staged output over the file it replaces; a no-op for an output written
@@ -403,7 +401,7 @@ fn sync_staged(staged: &Path) -> std::io::Result<()> {
     }
 }
 
-/// `File::sync_all` fails on macOS SMB shares, which support only a plain `fsync`.
+/// `File::sync_all` fails on macOS network (SMB) shares, which support only a plain `fsync`.
 #[cfg(target_os = "macos")]
 fn flush_to_storage(file: &File) -> std::io::Result<()> {
     use std::os::fd::AsRawFd;
