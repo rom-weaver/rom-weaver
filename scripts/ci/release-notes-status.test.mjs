@@ -15,14 +15,18 @@ const pull = (sha, ref, repo = REPO) => ({ head: { sha, ref, repo: { full_name: 
 
 // Runs the script against a local GitHub API. `notesBase` maps a head to its first commit's parent;
 // a head missing from it makes the comparison fail.
-const runCheck = async ({ pulls, notesBase = {}, current = {} }) => {
+const runCheck = async ({ pulls, notesBase = {}, current = {}, messages = ["chore(main): release 1.0.0"] }) => {
   const posted = {};
   const reply = (path) => {
     if (path === `/repos/${REPO}/pulls`) return pulls;
     const sha = path.match(/\/compare\/main\.\.\.(\w+)$/u)?.[1];
     if (sha) {
       const parents = notesBase[sha] && [notesBase[sha], "release-1"];
-      return parents && { base_commit: { sha: "tip" }, commits: parents.map((parent) => ({ parents: [{ sha: parent }] })) };
+      const commits = parents?.map((parent, index) => ({
+        parents: [{ sha: parent }],
+        commit: { message: messages[index] ?? messages[0] },
+      }));
+      return commits && { base_commit: { sha: "tip" }, commits };
     }
     const state = current[path.match(/\/commits\/(\w+)\/status$/u)?.[1]];
     return { statuses: state ? [{ context: CONTEXT, state }] : [] };
@@ -83,4 +87,13 @@ test("a fork branch with the release name is an ordinary pull request", async ()
 test("one failed comparison still checks the other pull requests and fails the run", async () => {
   const result = await runCheck({ pulls: [pull("release", RELEASE_REF), pull("fix", "fix/a-bug")] });
   assert.deepEqual(result, { posted: { fix: "success" }, failed: true });
+});
+
+test("notes that release.yml marked stale fail although their parent is the tip of main", async () => {
+  const { posted } = await runCheck({
+    pulls: [pull("marked", RELEASE_REF)],
+    notesBase: { marked: "tip" },
+    messages: ["chore(main): release 1.0.0", "chore(release): mark stale release notes"],
+  });
+  assert.deepEqual(posted, { marked: "failure" });
 });

@@ -2,7 +2,7 @@
 
 This is the release *decision* and its one-time setup. For the pipeline that executes it - workflows, jobs, caching, and the publish fan-out - see [`docs/development/ci.md`](../docs/development/ci.md).
 
-Start `release.yml` manually to open or refresh the Release Please pull request after CI succeeds for the exact `main` commit. Conventional commits of every allowed type update that pull request and `CHANGELOG.md`; the [commit type table](../docs/development/commits.md#types) lists each type's release effect. Merging it creates a **draft** GitHub Release and starts the publish fan-out. The final job publishes the draft, which creates the `vX.Y.Z` tag and then triggers the crates.io publication. The release process publishes:
+Start `release.yml` manually to open or refresh the Release Please pull request after `CI gate` passes for the exact `main` commit. Conventional commits of every allowed type update that pull request and `CHANGELOG.md`; the [commit type table](../docs/development/commits.md#types) lists each type's release effect. Merging it creates a **draft** GitHub Release and starts the publish fan-out. The final job publishes the draft, which creates the `vX.Y.Z` tag and then triggers the crates.io publication. The release process publishes:
 
 - the Cargo workspace to crates.io;
 - 11 npm packages: `@rom-weaver/cli`, its nine `@rom-weaver/<platform>` binaries, and the unscoped `rom-weaver` alias that depends on the launcher;
@@ -35,7 +35,7 @@ The npm packages include npm provenance, Cargo authenticates with crates.io's Gi
 
 1. In GitHub Actions settings, allow workflows to read and write the repository and to create pull requests.
 2. Add a fine-grained `RELEASE_PLEASE_TOKEN` Actions secret owned by the `rom-weaver` organization, limited to `rom-weaver/rom-weaver`, with Contents, Issues, and Pull requests read/write access. Release Please needs a non-`GITHUB_TOKEN` credential so its release pull requests trigger the required CI checks.
-3. Require `CI gate`, `PR Title Lint`, `CLA Signed`, and `Release Notes Current` in the `main` branch protection rules. Use squash merges so the validated pull request title is the commit subject that lands on `main`.
+3. Require `CI gate`, `PR Title Lint`, `CLA Signed`, and `Release Notes Current` on `main`. Use squash merges so the validated pull request title is the commit subject that lands on `main`.
 4. Enable **Immutable releases** in Settings → General. The fan-out is built for it: releases are created as drafts and published only after every asset is attached. Read the warning under [normal release flow](#normal-release-flow) before touching a draft by hand.
 5. Create a fine-grained token owned by the `rom-weaver` organization, limited to `rom-weaver/homebrew-tap` and `rom-weaver/scoop-bucket`, with Contents read/write access. Store it as the `PACKAGE_MANAGER_TOKEN` Actions secret. Stable releases update `Formula/rom-weaver.rb` and `bucket/rom-weaver.json`; prereleases leave both repositories unchanged.
 
@@ -139,7 +139,11 @@ Land changes on `main` through squash-merged pull requests. Use a Conventional C
 
 Use `feat(scope): ...` for a minor release, `fix(scope): ...` for a patch, and `feat(scope)!: ...` (or a `BREAKING CHANGE:` footer) for a breaking release. Before 1.0, breaking changes bump the minor version. The [commit type table](../docs/development/commits.md#types) lists the other release effects.
 
-Merging to `main` runs CI but does not open a release pull request. When you want to release, go to **Actions → Release → Run workflow** (branch `main`). The workflow waits for a completed successful `CI` push or manual run for that exact main commit before it creates or refreshes the release pull request. If that run fails or is cancelled, no release pull request is opened. The workflow then syncs the generated version metadata and captures the release screenshots. When a change lands on `main` after the release pull request opens, the required `Release Notes Current` status fails. After a Dependabot auto-merge this takes a minute or two. Such a merge also starts no CI run, so the Release workflow starts one. Re-dispatch the workflow to refresh the notes; **Update branch** does not. Never rebase the release branch, by hand or with **Update with rebase**: the status then passes without new notes.
+Merging to `main` runs CI but does not open a release pull request. When you want to release, go to **Actions → Release → Run workflow** (branch `main`). The workflow waits for `CI gate` to pass in a push or manual `CI` run of that exact commit. If that job fails or is cancelled, no release pull request is opened. Otherwise the workflow creates or refreshes the release pull request. It then syncs the generated version metadata and captures the release screenshots.
+
+A change merged to `main` after the release pull request opens fails the required `Release Notes Current` status. Re-dispatch the workflow to refresh the notes; **Update branch** does not. Never rebase the release branch, by hand or with **Update with rebase**. The status then passes without new notes.
+
+After a Dependabot auto-merge, the status takes a minute or two to fail. Such a merge starts no CI run, so the Release workflow starts one.
 
 The screenshot step reuses the `wasm-prod` artifact from that commit's CI run; if changed-path classification did not produce one, it rebuilds WASM from source and the run takes ~6.5 min longer.
 
@@ -182,7 +186,7 @@ If a retry still fails, inspect the failed job before changing release state. An
 
 ### Recover a draft that a retry skips
 
-If the `release` job fails after it creates the draft, its rerun fails at **Require a release for the merged pull request**. Release Please has already labeled the pull request as released, so it does not return the draft again.
+The `release` job can fail after it creates the draft. Its rerun then fails at **Require a release for the merged pull request**. Release Please has already labeled the pull request `autorelease: tagged`, so it does not return the draft again.
 
 A manual Release run that was still waiting when the pull request merged can also create the draft. Check the other recent Release runs first. If one of them created it, let that run finish or retry its failed jobs, and leave this run failed.
 

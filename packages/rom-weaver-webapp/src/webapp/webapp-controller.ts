@@ -155,7 +155,7 @@ type ViewSelectionOptions = {
   allowDisabledAlpha?: boolean;
   fallbackOnError?: boolean;
   historyMode?: RouteHistoryMode;
-  /** Moves from an entry page such as /apply-cheats to the view's own URL; without it the entry URL stays. */
+  /** Moves from an entry page such as /apply-cheats to the view's own URL. Unset, the entry URL stays. */
   leaveEntryPage?: boolean;
 };
 
@@ -349,7 +349,7 @@ const createWebappRootController = (options: ControllerOptions) => {
     mode: WebappView,
     { historyMode = "push", leaveEntryPage }: Pick<ViewSelectionOptions, "historyMode" | "leaveEntryPage"> = {},
   ) => {
-    // The state change renders at once, and that render reads the entry page from the URL.
+    // The state change renders at once. That render reads the entry page from the URL.
     writeWorkflowViewToPath(mode, historyMode, leaveEntryPage);
     setState({ currentView: mode });
   };
