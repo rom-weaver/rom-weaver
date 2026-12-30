@@ -5,7 +5,7 @@ use super::*;
 // Only facts are used. src/global/ram.asm names the fields.
 // Game_Begin in src/global/prg/overworld.asm writes and checks a slot.
 // https://github.com/Nathan-R-Og/mother/tree/e62bf5c433d13baf28e196e30fd951256c373dd3
-// Data Crystal gives the same slots, offsets, and check (GFDL 1.2, facts only).
+// Data Crystal gives the same slots, offsets, and check (GNU Free Documentation License 1.2, facts only).
 // https://datacrystal.tcrf.net/wiki/EarthBound_Beginnings/RAM_map
 
 const SLOT_COUNT: usize = 3;
@@ -105,20 +105,9 @@ impl Slot {
         }
     }
 
-    fn field(
-        self,
-        (id, label): (&str, &str),
-        (offset, storage): (usize, Storage),
-    ) -> FieldDefinition {
-        let number = self.0 + 1;
-        let mut field = catalog_field(
-            &format!("slot_{number}.{id}"),
-            &format!("Slot {number}: {label}"),
-            offset,
-            storage,
-        );
-        field.behavior.present_when = Some(Condition::new(move |bytes| Ok(self.is_intact(bytes))));
-        field
+    fn field(self, name: (&str, &str), place: (usize, Storage)) -> FieldDefinition {
+        let present = Condition::new(move |bytes| Ok(self.is_intact(bytes)));
+        numbered_slot_field(self.0 + 1, name, place, present)
     }
 }
 
@@ -347,7 +336,7 @@ mod tests {
             .iter()
             .map(|(id, value)| (id.as_str(), value.clone()))
             .collect();
-        assert_eq!(run(&bytes, &edits).unwrap(), bytes);
+        assert_current_values_keep_bytes(run, &bytes, &edits, ("slot_1.party.cash", number(7)));
     }
 
     #[test]

@@ -324,7 +324,7 @@ mod tests {
             .iter()
             .map(|(id, value)| (id.as_str(), value.clone()))
             .collect();
-        assert_eq!(run(&bytes, &edits).unwrap(), bytes);
+        assert_current_values_keep_bytes(run, &bytes, &edits, ("slot_1.party.gil", number(7)));
     }
 
     #[test]

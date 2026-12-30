@@ -85,6 +85,22 @@ pub(super) fn backed_up_slot_group(slot: BackedUpSlot, lane: Lane) -> layout::Gr
     }
 }
 
+/// One profile per file size of an 8 KiB cartridge SRAM dump. 8 KiB files are packed.
+pub(super) fn sram_profiles(
+    definition: fn((usize, Lane)) -> GameDefinition,
+) -> Vec<SchemaSaveHandler> {
+    let games = [
+        (8192, Lane::Packed),
+        (16384, Lane::Odd),
+        (32768, Lane::Odd),
+        (65536, Lane::Odd),
+    ]
+    .into_iter()
+    .map(definition)
+    .collect();
+    build(games, BTreeMap::new(), false)
+}
+
 /// Maps cartridge SRAM bytes to the file.
 pub(super) fn sram_layout(logical_length: usize, lane: Lane) -> layout::Layout {
     // A candidate holds at most 4096 spans.

@@ -18,6 +18,8 @@ const PARTY_SIZE: u8 = 3;
 const MONSTERS: usize = 20;
 const FIRST_MONSTER: usize = 507;
 const MONSTER_SIZE: usize = 149;
+/// The status byte that starts a record: 0 bred, 1 farm, 2 party.
+const BRED: u8 = 0;
 const NAME: usize = 1;
 const NAME_LENGTH: usize = 4;
 const NAME_PADDING: usize = 5;
@@ -64,9 +66,11 @@ const fn monster_start(monster: usize) -> usize {
 }
 
 /// An empty record is all zeros, so it lacks the padding that follows a nickname.
+// A monster bred away keeps its record, with a zero status byte.
 fn is_present(bytes: &[u8], monster: usize) -> bool {
-    let padding = monster_start(monster) + NAME_PADDING;
-    bytes[padding..padding + NAME_LENGTH] == [END; NAME_LENGTH]
+    let start = monster_start(monster);
+    let padding = start + NAME_PADDING;
+    bytes[start] != BRED && bytes[padding..padding + NAME_LENGTH] == [END; NAME_LENGTH]
 }
 
 fn monster_fields(monster: usize) -> Vec<FieldDefinition> {
@@ -171,7 +175,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
     fields.extend((0..MONSTERS).flat_map(monster_fields));
     let game = GameDefinition {
         fields,
-        description: "Edits gold and the 20 farm monsters' nicknames, levels, experience, and \
+        description: "Edits gold and up to 20 farm monsters' nicknames, levels, experience, and \
             stats. The farm includes the party. A new level does not change the stats. Items, \
             skills, species, and sleeping monsters stay unchanged. Requires a game-made template."
             .into(),
@@ -321,6 +325,18 @@ mod tests {
             .map(|(id, value)| (id.as_str(), value.clone()))
             .collect();
         assert_eq!(set(&bytes, &edits).unwrap(), bytes);
+    }
+
+    #[test]
+    fn hides_a_monster_bred_away() {
+        let mut bytes = save();
+        bytes[THIRD] = BRED;
+        seal(&mut bytes);
+        let values = test_values(schemas, 0, &bytes);
+        assert_eq!(values.len(), 2 + 12);
+        assert!(!values.keys().any(|id| id.starts_with("monster_03.")));
+        let edit = set(&bytes, &[("monster_03.level", SaveValue::U32(12))]);
+        assert_eq!(test_error_code(edit), "save_field_unknown");
     }
 
     #[test]

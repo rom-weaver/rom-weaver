@@ -8,7 +8,7 @@
 //! (`src/sram.asm`, `constants.asm`, `src/items.asm`, `src/script.asm`). Its `sram_format.md`
 //! puts the checksum at 0x2A8. The code puts it at 0x29E.
 
-use super::genesis_sram::{BackedUpSlot, Lane, backed_up_slot_group};
+use super::genesis_sram::{BackedUpSlot, Lane, backed_up_slot_group, sram_profiles};
 use super::*;
 
 const SLOT_STRIDE: usize = 0x540;
@@ -23,7 +23,7 @@ const NAME_START: std::ops::Range<usize> = 0..4;
 /// Lengths of the item, magic, and equipment lists.
 const LIST_LENGTHS: [usize; 3] = [0x26, 0x3c, 0x52];
 const LIST_CAPACITY: u8 = 8;
-/// Gold and experience are BCD longs.
+/// Gold and experience are binary-coded decimal (BCD) longs.
 const GOLD: usize = 0x78;
 const EXPERIENCE: usize = 0x7c;
 const HEALTH: usize = 0x84;
@@ -83,18 +83,11 @@ fn slot_group(slot: usize, lane: Lane) -> layout::Group {
 // A slot with no valid copy MUST keep its bytes.
 fn checksum_store(slot: usize) -> rules::Store {
     let base = slot * SLOT_STRIDE;
-    let stored = scalar(base + CHECKSUM, Storage::U16Be);
-    rules::Store {
-        when: None,
-        destination: stored.clone(),
-        value: rules::ReadValue::with_original(move |original, bytes| {
-            if is_used(original, slot) {
-                Ok(i64::from(checksum(&bytes[base..base + COPY_SIZE])))
-            } else {
-                stored.read(original)
-            }
-        }),
-    }
+    valid_block_checksum_store(
+        scalar(base + CHECKSUM, Storage::U16Be),
+        move |original| is_used(original, slot),
+        move |bytes| checksum(&bytes[base..base + COPY_SIZE]).into(),
+    )
 }
 
 fn slot_fields(slot: usize) -> impl Iterator<Item = FieldDefinition> {
@@ -182,19 +175,7 @@ fn definition((size, lane): (usize, Lane)) -> GameDefinition {
 }
 
 pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
-    build(
-        [
-            (8192, Lane::Packed),
-            (16384, Lane::Odd),
-            (32768, Lane::Odd),
-            (65536, Lane::Odd),
-        ]
-        .into_iter()
-        .map(definition)
-        .collect(),
-        BTreeMap::new(),
-        false,
-    )
+    sram_profiles(definition)
 }
 
 #[cfg(test)]
@@ -324,7 +305,7 @@ pub(super) mod tests {
             .iter()
             .map(|(id, value)| (id.as_str(), value.clone()))
             .collect();
-        assert_eq!(run(&file, &edits).unwrap(), file);
+        assert_current_values_keep_bytes(run, &file, &edits, ("slot_1.hero.gold", number(7)));
     }
 
     #[test]

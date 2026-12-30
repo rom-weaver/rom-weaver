@@ -410,7 +410,7 @@ pub(super) mod tests {
             .map(|(id, value)| (id.as_str(), value.clone()))
             .collect();
         assert_eq!(run(&original, &[]).unwrap(), original);
-        assert_eq!(run(&original, &edits).unwrap(), original);
+        assert_current_values_keep_bytes(run, &original, &edits, ("slot_1.party.gold", number(7)));
     }
 
     #[test]

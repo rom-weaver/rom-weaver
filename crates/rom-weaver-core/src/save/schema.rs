@@ -499,7 +499,7 @@ struct FieldSchema {
     array_guards: Box<[field::ArrayGuard]>,
 }
 
-/// One place a field is stored. The overlap checks need no more of the field than this.
+/// One place a field is stored, as the overlap checks need it.
 struct StoredSpan {
     offset: usize,
     length: usize,
