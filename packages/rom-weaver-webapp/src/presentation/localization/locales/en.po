@@ -10840,11 +10840,6 @@ msgstr "This clears your emulator preferences for {scope} and restores defaults.
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.player.cheatNeedsValue"
-msgstr "This code needs a value. Add it as your own cheat."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.disc.noIndexWarning"
 msgstr "This CUE doesn’t mark where the audio gap starts."
 

@@ -10840,11 +10840,6 @@ msgstr "Esto borra tus ajustes del emulador para {scope} y restaura los valores 
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.player.cheatNeedsValue"
-msgstr "Este código necesita un valor. Añádelo como un truco propio."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.disc.noIndexWarning"
 msgstr "Este CUE no marca dónde empieza el hueco de audio."
 

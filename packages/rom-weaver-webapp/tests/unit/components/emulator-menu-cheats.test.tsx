@@ -2,21 +2,22 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PlayerCheat, PlayerMenuData } from "../../../src/public/react/components/emulator-player-menu-script.ts";
-import { CheatsEditor, needsValue } from "../../../src/public/react/emulator-menu-cheats.tsx";
+import { CheatsEditor } from "../../../src/public/react/emulator-menu-cheats.tsx";
 
 const record = (id: string, description: string, rawCode: string | null) => ({ description, id, rawCode });
 
-const found = vi.hoisted(() => ({ matched: true, setManualGameId: vi.fn() }));
+const found = vi.hoisted(() => ({ matched: true, supported: true, setManualGameId: vi.fn() }));
 
 vi.mock("../../../src/public/react/components/use-cheat-database-records.ts", () => ({
   useCheatDatabaseRecords: () => ({
     activeIndex: { entries: [] },
-    entry: { cheatSystem: "nes", platform: "Nintendo Entertainment System" },
+    entry: found.supported ? { cheatSystem: "nes", platform: "Nintendo Entertainment System" } : undefined,
     game: found.matched && {
       cheats: [
         record("1", "Infinite lives", "SXIOPO"),
-        record("2", "Start on any level", "00??"),
+        record("2", "Start on any level", "AAAAAA"),
         record("3", "Handled by RetroArch", null),
+        record("4", "", "SZLXYA"),
       ],
       title: "Homebrew Game",
     },
@@ -41,6 +42,7 @@ const start = (cheats: PlayerCheat[] = []) => {
 afterEach(() => {
   cleanup();
   found.matched = true;
+  found.supported = true;
 });
 
 describe("player cheat database", () => {
@@ -66,9 +68,8 @@ describe("player cheat database", () => {
     expect(send).toHaveBeenLastCalledWith("cheat-toggle", { index: 0, value: true });
   });
 
-  it("searches by name and code, and locks a code that needs a value", () => {
+  it("searches by name and code", () => {
     start();
-    expect(screen.getByRole<HTMLInputElement>("checkbox", { name: /Start on any level/ }).disabled).toBe(true);
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "sxio" } });
     expect(screen.queryByRole("checkbox", { name: /Start on any level/ })).toBeNull();
     expect(screen.getByRole("checkbox", { name: /Infinite lives/ })).toBeTruthy();
@@ -91,11 +92,15 @@ describe("player cheat database", () => {
     expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Name" }).value).toBe("");
   });
 
-  it("tells a placeholder from a Game Genie letter", () => {
-    expect(needsValue("00??", "snes")).toBe(true);
-    expect(needsValue("0100XXD1", "gameboy")).toBe(true);
-    expect(needsValue("XXAPZL", "nes")).toBe(false);
-    expect(needsValue("00FF:XX", "nes")).toBe(true);
-    expect(needsValue("SXIOPO", "nes")).toBe(false);
+  it("does not call cheats unsupported on a system without database records", () => {
+    found.supported = false;
+    start();
+    expect(screen.getByText("No cheats available.")).toBeTruthy();
+  });
+
+  it("names a record without a description by its code", () => {
+    const send = start();
+    fireEvent.click(screen.getByRole("checkbox", { name: /SZLXYA/ }));
+    expect(send).toHaveBeenLastCalledWith("cheat-add", { code: "SZLXYA", name: "SZLXYA" });
   });
 });

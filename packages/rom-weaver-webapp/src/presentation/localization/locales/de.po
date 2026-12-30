@@ -10840,11 +10840,6 @@ msgstr "Damit werden deine Emulator-Einstellungen für {scope} gelöscht und die
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.player.cheatNeedsValue"
-msgstr "Dieser Code braucht einen Wert. Füge ihn als eigenen Cheat hinzu."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.disc.noIndexWarning"
 msgstr "Diese CUE markiert nicht, wo die Audiolücke beginnt."
 

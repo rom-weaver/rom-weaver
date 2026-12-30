@@ -2310,11 +2310,6 @@ html.vt-mode .drop:has(#ppf-undo-input-picker),
   font-size: 0.74rem;
   color: var(--ink-3);
 }
-.rw-app .emulator-cheats small {
-  display: block;
-  font-size: 0.74rem;
-  color: var(--ink-3);
-}
 .rw-app .emulator-cheat-database {
   display: grid;
   gap: var(--sp-s);

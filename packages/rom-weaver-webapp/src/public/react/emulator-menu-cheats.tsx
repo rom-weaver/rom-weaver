@@ -1,6 +1,6 @@
 import { Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { type FormEvent, type ReactNode, useId, useMemo, useState } from "react";
-import type { CheatDatabaseRecord, CheatDatabaseSystem, CheatRomIdentity } from "../../lib/cheats/index.ts";
+import { type CheatDatabaseRecord, type CheatRomIdentity, searchCheatRecords } from "../../lib/cheats/index.ts";
 import type { Localizer } from "../../presentation/localization/index.ts";
 import type { PlayerCheat, PlayerMenuData } from "./components/emulator-player-menu-script.ts";
 import { CheatGamePicker } from "./components/cheat-game-search.tsx";
@@ -13,19 +13,6 @@ type PlayerCheatRom = { checksum: string; fileName: string; platform?: string };
 
 /** Some games hold thousands of records. The search narrows them. */
 const DATABASE_ROWS = 100;
-
-/** Systems whose Game Genie letters include `X`, so `XX` in such a code is data. */
-const GAME_GENIE_X_SYSTEMS: ReadonlySet<CheatDatabaseSystem> = new Set(["nes", "genesis", "sega32x"]);
-
-/** A database code with a hole in it, which the player would give to the core as it is. */
-const needsValue = (code: string, system: CheatDatabaseSystem): boolean => {
-  if (code.includes("?")) return true;
-  if (!/xx/iu.test(code)) return false;
-  const parts = code.split("+").map((part) => part.trim());
-  // Gold Finger writes XX in its unused data slots.
-  if (system === "snes") return !parts.every((part) => part.replaceAll("-", "").length === 14);
-  return !(GAME_GENIE_X_SYSTEMS.has(system) && parts.every((part) => !part.includes(":")));
-};
 
 const cheatKey = (name: string, code: string): string => `${name}\n${code}`;
 
@@ -42,6 +29,9 @@ const listKeys = (cheats: readonly PlayerCheat[]): string[] => {
 
 type CodeRecord = CheatDatabaseRecord & { rawCode: string };
 
+/** Some records have no description, and the player drops a cheat with no name. */
+const recordName = (record: CodeRecord): string => record.description || record.rawCode;
+
 const CheatNote = ({ children }: { children: ReactNode }) => (
   <p className="cheat-pick-empty" role="status">
     {children}
@@ -55,7 +45,7 @@ const toggleRecord = (
   record: CodeRecord,
   on: boolean,
 ): void => {
-  const same = (cheat: PlayerCheat) => cheat.name === record.description && cheat.code === record.rawCode;
+  const same = (cheat: PlayerCheat) => cheat.name === recordName(record) && cheat.code === record.rawCode;
   if (!on) {
     const index = cheats.findIndex((cheat) => same(cheat) && cheat.enabled);
     if (index < 0) return;
@@ -64,31 +54,25 @@ const toggleRecord = (
     return;
   }
   const index = cheats.findIndex(same);
-  if (index < 0) send("cheat-add", { code: record.rawCode, name: record.description });
+  if (index < 0) send("cheat-add", { code: record.rawCode, name: recordName(record) });
   else send("cheat-toggle", { index, value: true });
 };
-
-const matchesSearch = (record: CodeRecord, needle: string): boolean =>
-  `${record.description}\n${record.rawCode}`.toLocaleLowerCase("en-US").includes(needle);
 
 const GameCheats = ({
   cheats,
   records,
   send,
-  system,
 }: {
   cheats: readonly PlayerCheat[];
   records: readonly CheatDatabaseRecord[];
   send: PlayerCommandSender;
-  system: CheatDatabaseSystem;
 }) => {
   const localizer = useUiLocalizer();
   const [query, setQuery] = useState("");
   // A record without a code is one of RetroArch's own memory cheats, which the core cannot take.
   const codes = records.filter((record): record is CodeRecord => !!record.rawCode);
   if (!codes.length) return <CheatNote>{localizer.message("ui.cheats.noneAvailable")}</CheatNote>;
-  const needle = query.trim().toLocaleLowerCase("en-US");
-  const found = needle ? codes.filter((record) => matchesSearch(record, needle)) : codes;
+  const found = searchCheatRecords(codes, query);
   const enabled = new Set(cheats.filter((cheat) => cheat.enabled).map((cheat) => cheatKey(cheat.name, cheat.code)));
   return (
     <>
@@ -105,26 +89,21 @@ const GameCheats = ({
       </label>
       {found.length ? (
         <ul className="setgroup emulator-cheats">
-          {found.slice(0, DATABASE_ROWS).map((record) => {
-            const incomplete = needsValue(record.rawCode, system);
-            return (
-              <li key={record.id}>
-                <label className="popt opt">
-                  <input
-                    checked={enabled.has(cheatKey(record.description, record.rawCode))}
-                    disabled={incomplete}
-                    onChange={(event) => toggleRecord(cheats, send, record, event.currentTarget.checked)}
-                    type="checkbox"
-                  />
-                  <span>
-                    <strong>{record.description}</strong>
-                    <code>{record.rawCode}</code>
-                    {incomplete ? <small>{localizer.message("ui.player.cheatNeedsValue")}</small> : null}
-                  </span>
-                </label>
-              </li>
-            );
-          })}
+          {found.slice(0, DATABASE_ROWS).map((record) => (
+            <li key={record.id}>
+              <label className="popt opt">
+                <input
+                  checked={enabled.has(cheatKey(recordName(record), record.rawCode))}
+                  onChange={(event) => toggleRecord(cheats, send, record, event.currentTarget.checked)}
+                  type="checkbox"
+                />
+                <span>
+                  <strong>{recordName(record)}</strong>
+                  <code>{record.rawCode}</code>
+                </span>
+              </label>
+            </li>
+          ))}
         </ul>
       ) : (
         <CheatNote>{localizer.message("ui.cheats.noMatch")}</CheatNote>
@@ -141,15 +120,11 @@ const GameCheats = ({
 /** Why the database has nothing to list yet, or `undefined` once the system's records are loaded. */
 const databaseStatus = (
   { activeIndex, entry, loadError, loading, shard }: CheatDatabaseRecordsState,
-  platform: string | undefined,
   localizer: Localizer,
 ): string | undefined => {
   if (loadError) return localizer.message("ui.cheats.unavailable", { error: loadError });
-  if (activeIndex && !entry) {
-    return platform
-      ? localizer.message("ui.cheats.unsupportedSystem", { platform })
-      : localizer.message("ui.cheats.unsupportedSystemUnknown");
-  }
+  // Codes typed by hand can still work on a system the database has no records for.
+  if (activeIndex && !entry) return localizer.message("ui.cheats.noneAvailable");
   if (!(activeIndex && shard) || loading) return localizer.message("ui.cheats.loading");
   return undefined;
 };
@@ -171,7 +146,7 @@ const DatabaseCheats = ({
   );
   const database = useCheatDatabaseRecords({ inspectOnly: true, rom: identity });
   const { entry, game, match, shard } = database;
-  const status = databaseStatus(database, platform, localizer);
+  const status = databaseStatus(database, localizer);
 
   const content = () => {
     if (status || !(entry && shard)) return <CheatNote>{status}</CheatNote>;
@@ -191,9 +166,7 @@ const DatabaseCheats = ({
             value={database.manualGameId}
           />
         )}
-        {game ? (
-          <GameCheats cheats={cheats} key={game.id} records={game.cheats} send={send} system={entry.cheatSystem} />
-        ) : null}
+        {game ? <GameCheats cheats={cheats} key={game.id} records={game.cheats} send={send} /> : null}
       </>
     );
   };
@@ -332,4 +305,4 @@ const CheatsEditor = ({
   );
 };
 
-export { CheatsEditor, needsValue };
+export { CheatsEditor };

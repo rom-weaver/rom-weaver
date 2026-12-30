@@ -197,7 +197,7 @@ describe("player menu frame script", () => {
     emulator.cheatChanged.mockClear();
     menu.commands["cheat-toggle"]?.({ index: 1, value: false });
     expect(resetCheat).toHaveBeenCalled();
-    expect(emulator.cheatChanged.mock.calls.at(-1)).toEqual([true, "CCCC", 2]);
+    expect(emulator.cheatChanged.mock.calls.at(-1)).toEqual([true, "CCCC", 0]);
     expect(emulator.cheatChanged).not.toHaveBeenCalledWith(true, "AAAA", 0);
   });
 

@@ -869,10 +869,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.player.cheatNoGame",
     message: "No game in the {platform} cheat database matches this ROM. Choose a game below.",
   }),
-  "ui.player.cheatNeedsValue": msg({
-    id: "ui.player.cheatNeedsValue",
-    message: "This code needs a value. Add it as your own cheat.",
-  }),
   "ui.player.record": msg({ id: "ui.player.record", message: "Start recording" }),
   "ui.player.stopRecording": msg({ id: "ui.player.stopRecording", message: "Stop recording" }),
   "ui.player.about": msg({ id: "ui.player.about", message: "Powered by" }),

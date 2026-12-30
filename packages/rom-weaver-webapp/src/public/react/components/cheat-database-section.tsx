@@ -4,6 +4,7 @@ import type { IdentifyCatalog } from "../../../lib/identify/identify-catalog.ts"
 import {
   cheatDelivery,
   filterCheats,
+  searchCheatRecords,
   isSelectableCheat,
   type CheatDatabaseClient,
   type CheatDatabaseRecord,
@@ -713,11 +714,7 @@ export const AddCheatsDialog = (props: AddCheatsDialogProps) => {
 
   const visible = useMemo(() => {
     if (!props.inspection) return filterCheats(props.records, query);
-    const needle = query.trim().toLocaleLowerCase();
-    if (!needle) return props.records;
-    return props.records.filter((source) =>
-      `${source.description}\n${source.rawCode || ""}`.toLocaleLowerCase().includes(needle),
-    );
+    return searchCheatRecords(props.records, query);
   }, [props.inspection, props.records, query]);
   const pageCount = Math.max(1, Math.ceil(visible.length / DIALOG_PAGE_SIZE));
   const currentPage = Math.min(page, pageCount - 1);

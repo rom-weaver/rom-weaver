@@ -298,9 +298,10 @@ const PLAYER_MENU_SCRIPT = `
             const emulator = getEmulator();
             if (!(emulator.gameManager && emulator.gameManager.resetCheat)) return;
             emulator.gameManager.resetCheat();
-            (emulator.cheats || []).forEach((cheat, index) => {
-              if (cheat.checked) emulator.cheatChanged(true, cheat.code, index);
-            });
+            // PCSX leaves a cheat off when its index skips past the end of the core's list.
+            (emulator.cheats || [])
+              .filter((cheat) => cheat.checked)
+              .forEach((cheat, slot) => emulator.cheatChanged(true, cheat.code, slot));
           };
           const cheatsChanged = () => {
             getEmulator().frontend.updateCheatUI();

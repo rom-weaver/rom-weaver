@@ -10744,11 +10744,6 @@ msgstr "Isso limpa suas preferências do emulador para {scope} e restaura os pad
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.player.cheatNeedsValue"
-msgstr "Este código precisa de um valor. Adicione-o como um código seu."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.disc.noIndexWarning"
 msgstr "Este CUE não marca onde começa a pausa de áudio."
 
