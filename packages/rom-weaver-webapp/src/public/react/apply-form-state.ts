@@ -32,10 +32,10 @@ const WORKFLOW_LEADS: Record<ApplyFormMode, WorkflowLead> = {
 
 type CheatsPageKind = { cheatsPage: boolean; createPage: boolean };
 
-/** Apply cheats, as opposed to cheat patch creation, which keeps the Apply and Create order and wording. */
+/** Apply cheats only. Cheat patch creation keeps the Apply and Create order and wording. */
 export const isApplyCheatsPage = ({ cheatsPage, createPage }: CheatsPageKind) => cheatsPage && !createPage;
 
-/** The label of the button that opens the cheat picker, shared with the tour steps that name it. */
+/** The label of the button that opens the cheat picker. */
 export const getAddCheatsLabelId = (page: CheatsPageKind) =>
   isApplyCheatsPage(page) ? "ui.home.goCheats" : "ui.apply.tutorial.addCheats";
 
