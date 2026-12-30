@@ -351,6 +351,19 @@ describe("a Resume", () => {
     expect(await stored()).toEqual([9, 8]);
   });
 
+  it("stops a player that has not seen a newer save as an older place", async () => {
+    await importSave([1, 2]);
+    const first = await play();
+    await first.checks(2);
+    await importSave([9, 8]);
+    await saveEmulatorStopState({ data: new Uint8Array([1, 2]), gameId: SHA1, gameName: SHA1, label: "game.sfc" });
+    const second = await play({ takeResumeState: () => new Uint8Array([1, 2]) });
+    await second.checks(2);
+    second.saveInGame([1, 2]);
+    await second.checks(2);
+    expect(await stored()).toEqual([9, 8]);
+  });
+
   it("is refused a stop state before the stored save is loaded, and during a save preview", async () => {
     const frame = document.createElement("iframe");
     frame.srcdoc = createEmulatorDocument("/emulatorjs/data/", "blob:game", SHA1, "snes", { saveId: SHA1 });

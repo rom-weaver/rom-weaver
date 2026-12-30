@@ -33,6 +33,7 @@ const saved = vi.hoisted(() => ({
   saveSlot: vi.fn(async () => undefined),
   slotData: vi.fn(async () => undefined as unknown),
   stopState: vi.fn(async () => undefined as unknown),
+  keepApart: vi.fn(async () => false),
 }));
 vi.mock("../../../src/storage/browser/emulator-saves.ts", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -45,6 +46,7 @@ vi.mock("../../../src/storage/browser/emulator-saves.ts", async (importOriginal)
   readEmulatorSave: async () => ({ sram: new Uint8Array([1, 9]) }),
   readEmulatorStateSlotData: saved.slotData,
   readEmulatorStopState: saved.stopState,
+  keepEmulatorPlaceApart: saved.keepApart,
   replaceEmulatorSaveSram: saved.replace,
   saveEmulatorStateSlot: saved.saveSlot,
 }));
@@ -629,6 +631,20 @@ describe("player menu save states", () => {
         data: new Uint8Array([3]),
       }),
     );
+  });
+
+  it("offers no Undo after it loads a place older than the stored save", async () => {
+    saved.stopState.mockResolvedValue({ data: new Uint8Array([3]), savedAt: stored.savedAt });
+    saved.keepApart.mockResolvedValueOnce(true);
+    const bar = startBar({ storageEnabled: true });
+    press("button", "Load a save state");
+    await waitFor(() => expect(screen.getByText("Where you stopped")).toBeTruthy());
+    press("button", "Load");
+    await waitFor(() =>
+      expect(bar.sent.some((message) => (message as { kind?: string }).kind === "load-state")).toBe(true),
+    );
+    expect(saved.keepApart).toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
   });
 
   it("offers the place from the last Stop, not an older one that is still stored", async () => {

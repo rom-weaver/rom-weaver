@@ -1311,9 +1311,8 @@ const saveEmulatorStopState = async (update: EmulatorSaveUpdate & { thumbnail?: 
   if (!data) throw new Error("The save state has no data.");
   const thumbnail = copyBytes(update.thumbnail);
   await readEmulatorSave(gameId);
-  // A player that holds an older save memory makes an older place too.
   const session = players.get(gameId);
-  const isOutdated = !!(session?.keepsApart || session?.conflictId);
+  const held = session?.stored;
   await runStateTransaction(({ games, states }) => {
     const request = games.get(gameId);
     request.onsuccess = () => {
@@ -1321,6 +1320,10 @@ const saveEmulatorStopState = async (update: EmulatorSaveUpdate & { thumbnail?: 
       const savedAt = Date.now();
       const key = createStateKey(gameId, "stop");
       states.put({ data, ...(thumbnail ? { thumbnail } : {}) }, key);
+      // A player that holds an older save memory than the stored one makes an older place too.
+      const isOutdated =
+        !!(session?.keepsApart || session?.conflictId) ||
+        (!!held && !!previous?.sram && !isSameSram(previous.sram, held.sram));
       const stop: EmulatorStopStateMeta = {
         key,
         savedAt,
@@ -2523,9 +2526,11 @@ const isOutdatedPlace = async (gameId: string, data: Uint8Array): Promise<boolea
 };
 
 /** Call this before a running player loads the stored place, so an outdated one keeps its save apart. */
-const keepEmulatorPlaceApart = async (gameId: string, data: Uint8Array): Promise<void> => {
+const keepEmulatorPlaceApart = async (gameId: string, data: Uint8Array): Promise<boolean> => {
   const session = players.get(gameId);
-  if (session && (await isOutdatedPlace(gameId, data))) session.keepsApart = true;
+  if (!(session && (await isOutdatedPlace(gameId, data)))) return false;
+  session.keepsApart = true;
+  return true;
 };
 
 const sendResumeState = async (session: EmulatorSaveSession) => {
