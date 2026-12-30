@@ -202,7 +202,7 @@ const getCheatsTutorialSteps = (
     title: "Start with the practice ROM",
   },
   {
-    actions: [["menu", localizer.message(getAddCheatsLabelId(cheatsPage, createPage))]],
+    actions: [["menu", localizer.message(getAddCheatsLabelId({ cheatsPage, createPage }))]],
     body: "Open the cheat picker, add practice cheats, and inspect the address, value, and optional compare byte.",
     target: "#rom-weaver-row-patch-stack",
     title: "Choose cheats",
@@ -548,7 +548,7 @@ const ApplySampleTutorial = ({
 }) => {
   const localizer = useUiLocalizer();
   const guided = {
-    apply: () => getApplySampleTutorialSteps(localizer, inputs, getAddCheatsLabelId(cheatsPage, createPage)),
+    apply: () => getApplySampleTutorialSteps(localizer, inputs, getAddCheatsLabelId({ cheatsPage, createPage })),
     "apply-cheats": () => getCheatsTutorialSteps(localizer, createPage, cheatsPage),
     weave: () => getWeaveSampleTutorialSteps(localizer),
   };
@@ -952,7 +952,7 @@ function ApplyWorkflowFormView({
   }
 
   // Apply cheats asks for cheats first, and patch files become an extra. Creation keeps its own order.
-  const cheatsLead = (stack?: CheatStackRenderState) => !!stack && isApplyCheatsPage(cheatsPage, createPage);
+  const cheatsLead = (stack?: CheatStackRenderState) => !!stack && isApplyCheatsPage({ cheatsPage, createPage });
   const renderPatchStep = (stack?: CheatStackRenderState) => (
     <ApplyPatchStep
       cheats={stack}

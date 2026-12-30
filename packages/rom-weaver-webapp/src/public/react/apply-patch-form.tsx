@@ -2196,7 +2196,7 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
         onPracticeDrop={(files) => handleUnifiedDrop(files)}
         cheats={({ headerStripConflict, renderStack }) => (
           <CheatDatabaseSection
-            addLabel={getAddCheatsLabelId(!!props.cheatsPage, mode === "create")}
+            addLabel={getAddCheatsLabelId({ cheatsPage: !!props.cheatsPage, createPage: mode === "create" })}
             classifyDatabaseCheats={classifyDatabaseCheats}
             classifyManualCode={classifyManualCode}
             {...practiceCheatCatalog}
