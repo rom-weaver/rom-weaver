@@ -89,6 +89,25 @@ describe("PatchFile static environment", () => {
     vi.resetModules();
   });
 
+  it("reports a big-endian device", async () => {
+    vi.resetModules();
+    // A big-endian device reads the bytes 00 01 as 1, where a little-endian one reads 256.
+    vi.stubGlobal(
+      "Int16Array",
+      class {
+        0: number;
+        constructor(buffer: ArrayBuffer) {
+          this[0] = new DataView(buffer).getInt16(0, false);
+        }
+      },
+    );
+
+    const bigEndianModule = await import("../../src/workers/shared/file-io/patch-file.ts");
+
+    expect(bigEndianModule.default.DEVICE_LITTLE_ENDIAN).toBe(false);
+    vi.resetModules();
+  });
+
   it("does not look for browser files outside a browser", async () => {
     vi.resetModules();
     vi.stubGlobal("window", undefined);
@@ -130,6 +149,25 @@ describe("PatchFile construction", () => {
 
     expect(file.filePath).toBeUndefined();
     expect(file._u8array).toBeInstanceOf(Uint8Array);
+  });
+
+  it("treats an empty file path as no path", () => {
+    expect(new PatchFile(createExternalSource([1], { filePath: "" }).source).filePath).toBeUndefined();
+  });
+
+  it("copies the byte source's path when the file itself has none", () => {
+    const file = new PatchFile(createExternalSource([1], { filePath: "/roms/rom.sfc" }).source);
+    file.filePath = undefined;
+
+    expect(new PatchFile(file).filePath).toBe("/roms/rom.sfc");
+  });
+
+  it("rejects a file input without a file list as an invalid source", () => {
+    const input = document.createElement("input");
+    input.type = "file";
+    Object.defineProperty(input, "files", { value: null });
+
+    expect(() => new PatchFile(input)).toThrow("invalid PatchFile source");
   });
 
   it("rejects a live browser File", () => {
@@ -256,7 +294,25 @@ describe("PatchFile read scratch", () => {
 });
 
 describe("PatchFile readIntoAt fallbacks", () => {
-  // Keep these two first: they fail with a plain wrong value when the wrong read primitive is picked.
+  // Keep this one first: a wrong pick here reads zeros from the stub, and a loop that runs the wrong way
+  // hits the bounds check. In the tests below, both would run without end.
+  it("reads each byte in the range with an overridden readU8At", () => {
+    const file = createBackinglessFile(4);
+    const values = [5, 6, 7, 8];
+    file.readU8At = (offset) => {
+      const value = values[offset];
+      if (value === undefined) throw new RangeError(`read outside the file at ${offset}`);
+      return value;
+    };
+    // The inherited readBytesAt reads through this method, so it must not be the primitive used here.
+    file.readIntoAt = () => 0;
+    const target = new Uint8Array(3);
+
+    expect(PatchFile.prototype.readIntoAt.call(file, target, 0, 3, 1)).toBe(3);
+    expect(Array.from(target)).toEqual([6, 7, 8]);
+  });
+
+  // Keep these two next: they fail with a plain wrong value when the wrong read primitive is picked.
   // With only one primitive overridden, a wrong pick calls itself until the stack overflows.
   it("prefers an overridden readBytesAt over readU8At", () => {
     const file = createBackinglessFile(4);
@@ -418,6 +474,14 @@ describe("PatchFile materialize and slice", () => {
     expect(Array.from(clone.readBytesAt(0, 4))).toEqual([1, 2, 3, 4]);
   });
 
+  it("asks the byte source for a view, not a clone", () => {
+    const { source } = createExternalSource([1, 2, 3, 4]);
+    const slice = vi.spyOn(source, "slice");
+    new PatchFile(source).slice(1, 2, true);
+
+    expect(slice).toHaveBeenCalledExactlyOnceWith(1, 2, true);
+  });
+
   it("returns a shorter view for a slice that starts at zero", () => {
     const view = fromBytes([1, 2, 3, 4]).slice(0, 2, true);
 
@@ -456,6 +520,21 @@ describe("PatchFile byte access", () => {
     const overridden = createBackinglessFile(2);
     overridden.readBytesAt = (offset) => Uint8Array.from([offset + 100]);
     expect(overridden.readU8At(1)).toBe(101);
+  });
+
+  it("reads a single byte straight from its storage", () => {
+    const sourceBacked = new PatchFile(createExternalSource([7, 8]).source);
+    const arrayBacked = fromBytes([5, 6]) as RawPatchFile;
+    delete arrayBacked._byteSource;
+
+    for (const [file, expected] of [
+      [sourceBacked, 8],
+      [arrayBacked, 6],
+    ] as const) {
+      const readIntoAt = vi.spyOn(file, "readIntoAt");
+      expect(file.readU8At(1)).toBe(expected);
+      expect(readIntoAt).not.toHaveBeenCalled();
+    }
   });
 
   it("reads zero when the byte source has nothing at the offset", () => {
@@ -524,6 +603,15 @@ describe("PatchFile writes", () => {
     expect(file._u8array).toBeUndefined();
     expect(file.fileSize).toBe(2);
     expect(Array.from(storage.readBytesAt(0, 2))).toEqual([9, 2]);
+  });
+
+  it("does not mistake a byte source's own array for its memory", () => {
+    const { source } = createExternalSource([1, 2]);
+    const file = new PatchFile(Object.assign(source, { _u8array: Uint8Array.of(0) }));
+    expect(file._u8array).toBeUndefined();
+
+    file.writeU8At(0, 9);
+    expect(file._u8array).toBeUndefined();
   });
 
   it("writes into a bare _u8array when there is no byte source", () => {
@@ -616,6 +704,15 @@ describe("PatchFile sequential reads", () => {
     const littleEndian64 = fromBytes([...wide].reverse());
     littleEndian64.littleEndian = true;
     expect(littleEndian64.readU64()).toBe(0x11223344556677);
+  });
+
+  it("reads eight bytes from a longer scratch buffer and leaves it as it was", () => {
+    const file = fromBytes([0x2a, 0, 0, 0, 0, 0, 0, 0]);
+    file.littleEndian = true;
+    const scratch = file._getReadScratch(16).fill(0xff);
+
+    expect(file.readU64()).toBe(42);
+    expect(Array.from(scratch.subarray(0, 9))).toEqual([0x2a, 0, 0, 0, 0, 0, 0, 0, 0xff]);
   });
 
   it("reads a string and stops at the first NUL", () => {

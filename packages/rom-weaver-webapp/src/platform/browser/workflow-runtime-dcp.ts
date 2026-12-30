@@ -75,7 +75,7 @@ const writeStagedSheet = async ({
   const resolveTrackPath = (name: string) => trackPathByName.get(getPathBaseName(name, name).toLowerCase());
   const sheetText = await readStagedCueText(stagedSheet.filePath);
   const isGdi = /\.gdi$/i.test(sheet.fileName);
-  const sheetPath = joinPath(rootPath, getPathBaseName(sheet.fileName, isGdi ? "disc.gdi" : "disc.cue"));
+  const sheetPath = joinPath(rootPath, getPathBaseName(sheet.fileName, "disc.cue"));
   await writeTextToBrowserVfs(
     sheetPath,
     isGdi

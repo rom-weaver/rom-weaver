@@ -802,6 +802,8 @@ fn sorted_target_window_grows_like_flips() {
     assert_eq!(next_bps_sorted_target_len(128, 512, 8192), None);
     assert_eq!(next_bps_sorted_target_len(256, 512, 8192), Some(2051));
     assert_eq!(next_bps_sorted_target_len(2048, 2051, 8192), Some(8192));
+    // An offset far past the prefix takes several growth steps at once.
+    assert_eq!(next_bps_sorted_target_len(4000, 16, 8192), Some(4351));
 }
 
 #[test]

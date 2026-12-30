@@ -50,6 +50,7 @@ describe("cheat database index", () => {
     ["missing", undefined],
     ["null", null],
     ["text", "index"],
+    ["callable", Object.assign(() => undefined, identifyIndex)],
   ])("treats a %s index as unavailable", (_name, index) => {
     expect(parseCheatDatabaseIndex(index)).toBeUndefined();
   });
@@ -61,12 +62,14 @@ describe("cheat database index", () => {
   it.each([
     ["is null", null],
     ["is text", "row"],
+    ["is callable", Object.assign(() => undefined, entry)],
     ["has no platform", { ...entry, platform: undefined }],
     ["has an empty platform", { ...entry, platform: "" }],
     ["has a list for a platform", { ...entry, platform: ["snes"] }],
     ["has no slug", { ...entry, slug: undefined }],
     ["has no file", { ...entry, file: undefined }],
     ["has no cheat system", { ...entry, cheatSystem: undefined }],
+    ["has a list for a cheat system", { ...entry, cheatSystem: ["snes"] }],
     ["has a negative size", { ...entry, rawBytes: -1 }],
     ["has a fractional size", { ...entry, rawBytes: 1.5 }],
     ["has a text size", { ...entry, rawBytes: "100" }],
@@ -114,6 +117,23 @@ const outcomeOf = (request: Promise<CheatSystemShard>) =>
     new Promise((resolve) => setTimeout(() => resolve("still open"), 0)),
   ]);
 
+/** An answer that reports whether anything looked at what it holds. */
+const trackedAnswer = (id: number | undefined) => {
+  const read = vi.fn();
+  const answer = {
+    id,
+    get error() {
+      read("error");
+      return undefined;
+    },
+    get shard() {
+      read("shard");
+      return shardOf("snes");
+    },
+  };
+  return { answer, read };
+};
+
 const BASE = "https://rom-weaver.test/";
 const shardOf = (system: CheatSystemShard["system"]): CheatSystemShard => ({ schemaVersion: 1, system, games: [] });
 
@@ -135,6 +155,40 @@ describe("cheat database worker client", () => {
     expect(await outcomeOf(first)).toEqual({ shard: shardOf("snes") });
     expect(await outcomeOf(second)).toEqual({ shard: shardOf("gb") });
     expect(createWorker).toHaveBeenCalledOnce();
+  });
+
+  it("numbers its requests upwards from 1", () => {
+    const { posted, worker } = createSilentWorker();
+    const client = createCheatDatabaseClient(() => worker, BASE);
+    for (let count = 0; count < 3; count += 1) void client.loadShard(entry);
+    expect(posted.map(({ id }) => id)).toEqual([1, 2, 3]);
+  });
+
+  it("drops a second answer to one request unread", async () => {
+    const { emit, posted, worker } = createSilentWorker();
+    const request = createCheatDatabaseClient(() => worker, BASE).loadShard(entry);
+    const first = trackedAnswer(posted[0]?.id);
+    const second = trackedAnswer(posted[0]?.id);
+    emit("message", first.answer);
+    emit("message", second.answer);
+    expect(await outcomeOf(request)).toEqual({ shard: shardOf("snes") });
+    expect(first.read).toHaveBeenCalledWith("shard");
+    expect(second.read).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["the worker stopped", "The cheat database worker stopped."],
+    ["the client closed", "The cheat database client closed."],
+  ])("drops an answer that arrives after %s unread", async (_name, error) => {
+    const { emit, posted, worker } = createSilentWorker();
+    const client = createCheatDatabaseClient(() => worker, BASE);
+    const request = client.loadShard(entry);
+    if (error.endsWith("closed.")) client.close();
+    else emit("error");
+    const late = trackedAnswer(posted[0]?.id);
+    emit("message", late.answer);
+    expect(await outcomeOf(request)).toEqual({ error });
+    expect(late.read).not.toHaveBeenCalled();
   });
 
   it("ignores an answer to a request it did not make", async () => {
@@ -209,10 +263,10 @@ describe("cheat database worker client", () => {
     );
     const client = createCheatDatabaseClient(undefined, BASE);
     void client.loadShard(entry);
-    expect(started).toHaveBeenCalledWith(
-      expect.stringContaining("cheat-database.worker"),
-      expect.objectContaining({ type: "module" }),
-    );
+    expect(started).toHaveBeenCalledWith(expect.stringContaining("cheat-database.worker"), {
+      name: "rom-weaver-cheat-database",
+      type: "module",
+    });
   });
 });
 
@@ -221,6 +275,13 @@ describe("cheat database loader", () => {
     const url = cheatShardUrl(entry, "https://rom-weaver.test/apply");
     expect(url.href).toBe(`https://rom-weaver.test/assets/identify-${entry.file}?sha256=${entry.sha256}`);
   });
+
+  it.each(["https://elsewhere.test/x.json", "//elsewhere.test/x.json", "/../../x.json"])(
+    "stays on the app origin when the file is named %s",
+    (file) => {
+      expect(cheatShardUrl({ ...entry, file }, "https://rom-weaver.test/apply").origin).toBe("https://rom-weaver.test");
+    },
+  );
 
   it("requests one same-origin shard through the dedicated worker", async () => {
     const shard: CheatSystemShard = { schemaVersion: 1, system: "snes", games: [] };

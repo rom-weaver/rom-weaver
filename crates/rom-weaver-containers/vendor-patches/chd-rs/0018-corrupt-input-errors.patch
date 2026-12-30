@@ -208,7 +208,7 @@ index 96e6df7..6c4febe 100644
          bit_reader.align(1)?;
          let mut cb_context = DeltaRleDecoder::new(DeltaRleHuffman::from_tree_rle(&mut bit_reader)?);
 diff --git a/compression/cdrom.rs b/compression/cdrom.rs
-index 78e7f01..93b8c9d 100644
+index 78e7f01..377d222 100644
 --- a/compression/cdrom.rs
 +++ b/compression/cdrom.rs
 @@ -200,22 +200,26 @@ impl<Engine: CodecImplementation, SubEngine: CodecImplementation> CodecImplement
@@ -228,7 +228,7 @@ index 78e7f01..93b8c9d 100644
 -        }
 +        let sector_compressed_len = header[ecc_bytes..]
 +            .iter()
-+            .fold(0, |len, &byte| len << 8 | byte as usize);
++            .fold(0, |len, &byte| len * 256 + byte as usize);
 +        let (sector_data, subcode_data) = data
 +            .split_at_checked(sector_compressed_len)
 +            .ok_or(Error::DecompressionError)?;
