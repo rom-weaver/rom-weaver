@@ -2,7 +2,7 @@ use super::rules::{Check, Store};
 use super::*;
 use tracing::trace;
 
-// Persona 3 and Persona 4 save files hold a summary and then a stream of records.
+// Persona 3 and Persona 4 save files hold a summary, then a stream of records.
 // Each record is a u32 tag, a u32 length, and the data. The last record has tag 0x2000.
 // Its single byte is the byte sum of all earlier records. Four 0xFF bytes follow it.
 // The summary ends with the byte sum from byte 4 to that checksum. One zero byte follows.

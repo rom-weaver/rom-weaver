@@ -6,7 +6,7 @@ use super::*;
 // Breath of Fire IV layout and checksum (MIT source).
 // https://github.com/glitch-in-the-herring/bof4-save-editor/tree/94b37a85af64c3a7a28d265afbc3efefcd5e4343
 // Both games keep one save in one card block. The level in the card title is not rewritten.
-// Names, stats, skills, items, and masters are not exposed.
+// Names, skills, items, and masters are not exposed.
 
 /// Offsets of one game's fields inside its card block.
 struct Game {
