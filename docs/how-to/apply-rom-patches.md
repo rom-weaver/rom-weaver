@@ -44,11 +44,11 @@ Read the author's notes for a checksum, a header, and the order when there are s
 
 1. Open [Apply](https://rom-weaver.com/apply-rom-patches) and drop both files into **Inputs**, or choose **Add files**. A folder, ZIP, 7z, or RAR works too. If asked, choose the file the author named.
 2. Wait for **Checks** on the patch card:
-   - **A check mark:** you have the right ROM.
+   - **A check mark:** select the check mark to see what matched. If it says “The input matches what this patch produces,” applying the patch will undo it. To patch the game, start with the clean ROM.
    - **Ready, not checked:** this patch cannot tell. [Compare the author's checksum](checksum-roms-browser.md) yourself.
    - **This patch needs a different ROM:** [fix the mismatch](fix-checksum-errors.md) first.
 3. Choose **Apply & download**. You get a new file, and your original stays as it was.
-4. Choose **Play it** to [test the result](test-roms-in-browser.md#test-an-apply-result).
+4. If **Play it** is available, choose it to [test the result](test-roms-in-browser.md#test-an-apply-result).
 
 Keep your clean copy. You need it for the next version of the patch.
 

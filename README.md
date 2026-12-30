@@ -100,7 +100,7 @@ macOS or Linux without Homebrew:
 curl -fsSL https://rom-weaver.com/install.sh | sh
 ```
 
-Any system with Node.js 22 or newer:
+Any [supported platform](docs/how-to/install-cli.md#what-each-method-installs) with Node.js 22 or newer:
 
 ```bash
 npm install --global rom-weaver
