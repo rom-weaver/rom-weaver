@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
 /** A server file that a kept ROM holds plays from that copy, and each server list says which files those are. */
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { rememberRemoteKept } from "../../../src/lib/remote/remote-kept.ts";
 import { requestRemotePlay, takeRemotePlay } from "../../../src/lib/remote/remote-play-request.ts";
 import { saveRemoteServer } from "../../../src/lib/remote/remote-server.ts";
+import { EmulatorTestView } from "../../../src/public/react/emulator-test-view.tsx";
 import { RemoteLibraryPanel } from "../../../src/public/react/remote-library-panel.tsx";
 import { RemotePlayRequest } from "../../../src/public/react/remote-play-request-view.tsx";
 import { RomWeaverSettingsProvider } from "../../../src/public/react/settings-context.tsx";
@@ -51,6 +52,45 @@ afterEach(() => {
   sessionStorage.clear();
   vi.resetAllMocks();
   vi.restoreAllMocks();
+});
+
+it("keeps downloading while the Emulator is hidden and still lets the user cancel on return", async () => {
+  keptRoms.listKeptRoms.mockResolvedValue([]);
+  fetchRemoteFile.mockImplementationOnce(
+    (_url, { signal }) => new Promise((_resolve, reject) => signal.addEventListener("abort", reject)),
+  );
+  requestRemotePlay(entry("a.nes"));
+  const emulator = (active: boolean) => view(<EmulatorTestView active={active} />);
+  const { rerender } = render(emulator(true));
+  await screen.findByText(/Downloading a.nes/);
+  const { signal, onProgress } = fetchRemoteFile.mock.calls[0][1];
+
+  rerender(emulator(false));
+  await act(() => onProgress({ loadedBytes: 2, totalBytes: 3 }));
+  rerender(emulator(true));
+  expect(screen.getByText(/Downloading a.nes: 2/)).toBeTruthy();
+  expect(signal.aborted).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(signal.aborted).toBe(true);
+  await waitFor(() => expect(screen.queryByText(/Downloading a.nes/)).toBeNull());
+});
+
+it("adds the ticked folder file, not the older one a search index holds", async () => {
+  const current = { ...entry("a.nes"), etag: '"2"' };
+  rememberRemoteKept(entry("a.nes"), GAME_ID);
+  keptRoms.readKeptRom.mockResolvedValue(keptCopy("OLD"));
+  listRemoteFolder.mockResolvedValue([current]);
+  listRemoteFiles.mockResolvedValue({ files: [entry("a.nes")], folderCount: 1, truncated: false });
+  const onPick = vi.fn();
+  render(view(<RemoteLibraryPanel browseOnOpen picker={{ accept: ".nes", multiple: true, onPick }} />));
+
+  fireEvent.click(await screen.findByRole("button", { name: "Select a.nes" }));
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "a" } });
+  await screen.findByRole("button", { name: "Select a.nes" });
+  fireEvent.click(screen.getByRole("button", { name: "Add 1 file" }));
+
+  await waitFor(() => expect(onPick).toHaveBeenCalledWith([downloaded]));
+  expect(fetchRemoteFile).toHaveBeenCalledWith(current.url, expect.anything());
 });
 
 describe("playing a server file that was kept", () => {
