@@ -38,7 +38,7 @@ The browser reads your selected files and produces a separate result. Every brow
 
 Playlist can add a playlist file to a game folder you open. It can also rename the original disc and track files there. When it renames them, it also rewrites the `.cue` and `.gdi` sheets that name them. A rename that stops partway, for example because the tab closed, can leave the folder half renamed. When it saves a ZIP instead, it only renames copies. [Make an M3U playlist](../how-to/make-playlist-browser.md#rename-the-discs) covers the choices and [recovery](../how-to/make-playlist-browser.md#recover-an-interrupted-rename).
 
-The CLI can modify files when explicitly requested: `trim --in-place` rewrites its source, and `--force` permits overwriting an existing output. [Trim a ROM from the CLI](../how-to/cli-trim.md) documents those choices. A preserved clean original remains useful for later patches.
+The CLI changes or moves originals only when you ask for it: `rename` moves files by default unless you pass `--mode copy` or `--mode hardlink`, `playlist` moves or renames files with `--rename` or `--mode move`, `trim --in-place` rewrites its source, and `--force` allows overwriting an existing output. [Trim a ROM from the CLI](../how-to/cli-trim.md) and [Make an M3U playlist from the CLI](../how-to/cli-playlist.md) document those choices. A preserved clean original remains useful for later patches.
 
 ## What this costs you
 

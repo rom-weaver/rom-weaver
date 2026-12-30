@@ -47,6 +47,8 @@ Chargez la copie modifiée dans votre émulateur, ou sélectionnez **Choisir une
 
 L'éditeur ne liste que les jeux commerciaux officiels. Une sauvegarde de ROM hack ne s'ouvre que si elle passe les vérifications du jeu commercial. Même si elle s'ouvre, le hack peut stocker ses données à d'autres emplacements. Testez toujours la copie modifiée avant de vous y fier.
 
+<a id="quels-jeux-sont-pris-en-charge"></a>
+
 ## Quels jeux sont pris en charge ?
 
 - Game Boy : Rouge, Bleu et Jaune.
