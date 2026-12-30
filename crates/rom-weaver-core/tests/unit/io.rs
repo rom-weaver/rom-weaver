@@ -1264,6 +1264,16 @@ fn staged_output_keeps_the_replaced_files_permissions() {
     fs::remove_dir_all(&root).expect("cleanup");
 }
 
+#[cfg(target_os = "linux")]
+#[test]
+fn free_space_is_unknown_on_a_filesystem_that_reports_no_size() {
+    assert_eq!(
+        crate::output_replace::free_bytes(std::path::Path::new("/proc")),
+        None
+    );
+    assert!(crate::output_replace::free_bytes(&std::env::temp_dir()).is_some());
+}
+
 #[test]
 fn staged_output_refuses_low_space_without_touching_the_original() {
     let root = io_temp_path("staged-space");

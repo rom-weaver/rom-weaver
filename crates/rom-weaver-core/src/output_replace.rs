@@ -188,6 +188,10 @@ mod platform {
         }
         // SAFETY: a successful `statvfs` filled `stats`.
         let stats = unsafe { stats.assume_init() };
+        // A filesystem that does not report its size, such as some FUSE mounts, fills in zeros.
+        if stats.f_blocks == 0 {
+            return None;
+        }
         Some(widen(stats.f_bavail).saturating_mul(widen(stats.f_frsize)))
     }
 
