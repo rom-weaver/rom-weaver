@@ -13,6 +13,7 @@ import { savesToServer } from "../../lib/remote/save-export.ts";
 import { exportSaveBytes, getFileStem } from "./emulator-download.ts";
 import { takePlayerState } from "./emulator-stopped-game.ts";
 import { useUiLocalizer } from "./settings-context.tsx";
+import { useLatestRef } from "./use-latest-ref.ts";
 
 /** The first free slot. With none free, the one written last, which Save then replaces. */
 const nextStateSlot = (slots: readonly EmulatorStateSlot[]) => {
@@ -69,12 +70,17 @@ const usePlayerStateActions = ({
     [frameRef, saveId],
   );
 
+  // A ref, because the page passes a new function on every render.
+  const resumeWithRef = useLatestRef(resumeWith);
   /** Puts the game back where `takePlayerState` found it. */
   const returnTo = useCallback(() => {
     const before = takePlayerState(frameRef.current);
     if (!before) return undefined;
-    return () => postState(before.data);
-  }, [frameRef, postState]);
+    // A copy, because the original belongs to a frame that can be gone when Undo is pressed.
+    const data = new Uint8Array(before.data);
+    // A stopped game has no frame, so it starts again at that place.
+    return () => (frameRef.current ? postState(data) : resumeWithRef.current(data));
+  }, [frameRef, postState, resumeWithRef]);
 
   const baseName = getFileStem(fileName);
   const download = useCallback(

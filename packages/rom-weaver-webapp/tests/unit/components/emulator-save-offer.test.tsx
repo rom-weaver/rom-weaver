@@ -176,7 +176,7 @@ it("closes an unanswered question by itself, as a dismissal does", async () => {
   expect(saves.copy).not.toHaveBeenCalled();
 });
 
-it("stays open while a copy runs, then closes the confirmation by itself", async () => {
+it("stays open while a copy runs, and keeps the confirmation with its Undo until it is dismissed", async () => {
   const skip = fakeClock();
   let finishCopy: (outcome: object) => void = () => undefined;
   saves.copy.mockReturnValueOnce(new Promise((resolve) => (finishCopy = resolve)));
@@ -186,9 +186,9 @@ it("stays open while a copy runs, then closes the confirmation by itself", async
   await copyButton();
   await act(async () => finishCopy(saveCopy));
   rerender(offerFor({ savePreviewRevision: 1 }));
-  await skip(8000);
+  await skip(60_000);
   screen.getByRole("button", { name: "Undo" });
-  await skip(2000);
+  fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
   expect(screen.queryByRole("status")).toBeNull();
   // The menu hint is for a question that went unanswered.
   expect(onDismissed).not.toHaveBeenCalled();

@@ -141,8 +141,6 @@ const EmulatorSaveOffer = ({
     fileName: source.label,
   });
   const isDisabled = disabled || busy;
-  // The row stays while a copy or an Undo runs.
-  const rowSubject = busy ? undefined : `${entryId}:${copied?.revision}`;
 
   const copyButton = (source: EmulatorSaveSource, className: string) => (
     <button
@@ -183,7 +181,7 @@ const EmulatorSaveOffer = ({
   };
   const copiedRow = (frame: Element) =>
     createPortal(
-      <EmulatorPlayerNotice id="emulator-save-offer" onDismiss={dismiss} subject={rowSubject}>
+      <EmulatorPlayerNotice id="emulator-save-offer" onDismiss={dismiss}>
         <span className="emulator-save-offer-text">
           <b>{localizer.message("ui.test.saveOffer.copied.summary", { fileName: copied?.fileName ?? "" })}</b>
           <span>{localizer.message("ui.test.saveOffer.copied.detail")}</span>
@@ -205,7 +203,7 @@ const EmulatorSaveOffer = ({
       <b>{localizer.message(offered.length > 1 ? "ui.test.saveOffer.summaryMany" : "ui.test.saveOffer.summary")}</b>
     );
     return createPortal(
-      <EmulatorPlayerNotice id="emulator-save-offer" onDismiss={dismiss} subject={rowSubject}>
+      <EmulatorPlayerNotice id="emulator-save-offer" onDismiss={dismiss} subject={busy ? undefined : entryId}>
         {offered.length > 1 ? title : null}
         <ul>
           {offered.map((source) => (

@@ -1,29 +1,42 @@
+import { X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useUiLocalizer } from "./settings-context.tsx";
+import { useLatestRef } from "./use-latest-ref.ts";
 
 const TOAST_MS = 5200;
 
 type PlayerToast = { game: string | undefined; id: number; text: string; undo?: () => void };
 
-/** One short message at a time, with an optional Undo. Another `game` never shows it. */
+/**
+ * One short message at a time. One with an Undo stays until the visitor uses or closes it, or another Undo takes its
+ * place. A message without one shows for a while, and then the Undo is back. Another `game` never shows either.
+ */
 const usePlayerToast = (game: string | undefined) => {
   const [toast, setToast] = useState<PlayerToast>();
   const nextId = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const undoable = useRef<PlayerToast>(undefined);
+  const gameRef = useLatestRef(game);
   const showToast = useCallback(
     (text: string, undo?: () => void) => {
+      // An action of an earlier game ended late.
+      if (game !== gameRef.current) return;
       clearTimeout(timer.current);
       nextId.current += 1;
-      setToast({ game, id: nextId.current, text, undo });
-      timer.current = setTimeout(() => setToast(undefined), TOAST_MS);
+      const next = { game, id: nextId.current, text, undo };
+      setToast(next);
+      if (undo) undoable.current = next;
+      else timer.current = setTimeout(() => setToast(undoable.current), TOAST_MS);
     },
-    [game],
+    [game, gameRef],
   );
   const hideToast = useCallback(() => {
     clearTimeout(timer.current);
+    undoable.current = undefined;
     setToast(undefined);
   }, []);
-  useEffect(() => () => clearTimeout(timer.current), []);
+  // An Undo can hold a whole save state, so it goes with its game.
+  useEffect(() => hideToast, [game, hideToast]);
   return { hideToast, showToast, toast: toast?.game === game ? toast : undefined };
 };
 
@@ -35,16 +48,27 @@ const PlayerToastView = ({ toast, onDone }: { toast: PlayerToast | undefined; on
         <div className="emulator-toast-card" key={toast.id}>
           <span>{toast.text}</span>
           {toast.undo ? (
-            <button
-              className="btn slim"
-              onClick={() => {
-                onDone();
-                toast.undo?.();
-              }}
-              type="button"
-            >
-              {localizer.message("ui.player.undo")}
-            </button>
+            <>
+              <button
+                className="btn slim"
+                onClick={() => {
+                  onDone();
+                  toast.undo?.();
+                }}
+                type="button"
+              >
+                {localizer.message("ui.player.undo")}
+              </button>
+              <button
+                aria-label={localizer.message("ui.common.dismiss")}
+                className="emulator-pending-discard"
+                onClick={onDone}
+                title={localizer.message("ui.common.dismiss")}
+                type="button"
+              >
+                <X aria-hidden="true" />
+              </button>
+            </>
           ) : null}
         </div>
       ) : null}

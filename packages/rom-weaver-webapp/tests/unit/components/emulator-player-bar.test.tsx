@@ -295,6 +295,17 @@ describe("player bar", () => {
     expect(bar.sent.at(-1)).toMatchObject({ data: state, kind: "load-state" });
   });
 
+  it("starts a stopped game again where Undo leads", () => {
+    const bar = startBar();
+    const state = new Uint8Array([4]);
+    (bar.frame.contentWindow as Window & Record<string, unknown>).__romWeaverTakeStopState = () => ({ data: state });
+    press("button", "Restart");
+    // Stop takes the player's frame away.
+    Object.defineProperty(bar.game.frameRef, "current", { value: null });
+    press("button", "Undo");
+    expect(bar.game.resumeWith).toHaveBeenCalledExactlyOnceWith(state);
+  });
+
   it("saves to the free slot, and Undo takes that save away again", async () => {
     listEmulatorStateSlots.mockResolvedValue([{ savedAt: 1, size: 1, slot: 1 }]);
     const bar = startBar({ storageEnabled: true });

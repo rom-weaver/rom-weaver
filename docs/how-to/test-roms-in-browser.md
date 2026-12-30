@@ -247,7 +247,7 @@ In **Save states**:
 
 The emulator's state hotkeys use the same slots.
 
-A message confirms each save, load, delete, and restart. Select **Undo** in it to go back.
+A message confirms each save, load, delete, and restart. Select **Undo** in it to go back. A message with **Undo** stays until you close it or do something else that can be undone. **Undo** after a load or a restart drops the progress made since.
 
 rom-weaver stores the game's in-game save (static RAM, or SRAM) as you play. **In-game save** lists the recent saves and marks the one in use. Select an older one to restart the game from it. **Undo** takes you back to where you were.
 
@@ -279,7 +279,7 @@ A hack, another revision, or another region of a game is a different ROM. It has
 2. Select **Copy save** beside the save that you want to start with. The game restarts with the copy.
 3. To go back, select **Undo** in the message over the game. The game restarts with the save it had before, or with none.
 
-The offer and the message each close after 10 seconds, or later if you are using them. After that, copy from **Menu**, then **In-game save**.
+The offer closes after 10 seconds, or later if you are using it. The message with **Undo** stays until you close it. You can also copy from **Menu**, then **In-game save**.
 
 The save that you copy from stays as it is. Later progress in one version does not change the other. A copy may not work when the versions store their saves differently, so check the game's Continue menu. Save states are not copied, because a state fits only the ROM that made it.
 

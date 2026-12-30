@@ -583,6 +583,16 @@
   flex: none;
   height: 44px;
 }
+.rw-app .emulator-toast-card .emulator-pending-discard {
+  width: 44px;
+  height: 44px;
+  color: var(--ink-2);
+  border-radius: var(--r-s);
+}
+.rw-app .emulator-toast-card .emulator-pending-discard svg {
+  width: 18px;
+  height: 18px;
+}
 @container emulator-player (max-width: 340px) {
   .rw-app .emulator-bar {
     padding-inline: var(--sp-2xs);

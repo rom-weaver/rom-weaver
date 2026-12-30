@@ -1,7 +1,19 @@
 // @vitest-environment happy-dom
-import { act, renderHook } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
-import { usePlayerToast } from "../../../src/public/react/emulator-player-toast.tsx";
+import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { PlayerToastView, usePlayerToast } from "../../../src/public/react/emulator-player-toast.tsx";
+import { RomWeaverSettingsProvider } from "../../../src/public/react/settings-context.tsx";
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+const wait = (ms: number) => {
+  act(() => {
+    vi.advanceTimersByTime(ms);
+  });
+};
 
 it("shows a message, and its Undo, only for the game it belongs to", () => {
   const { rerender, result } = renderHook(({ game }) => usePlayerToast(game), { initialProps: { game: "first" } });
@@ -14,4 +26,45 @@ it("shows a message, and its Undo, only for the game it belongs to", () => {
   // An action of the first game that ends late stays with that game.
   act(() => showForFirst("Loaded slot 1", vi.fn()));
   expect(result.current.toast).toBeUndefined();
+});
+
+it("keeps a message with an Undo, and brings it back after one without", () => {
+  vi.useFakeTimers();
+  const { result } = renderHook(() => usePlayerToast("game"));
+  act(() => result.current.showToast("Deleted slot 1", vi.fn()));
+  wait(60_000);
+  expect(result.current.toast?.text).toBe("Deleted slot 1");
+  act(() => result.current.showToast("Saved a screenshot"));
+  expect(result.current.toast?.text).toBe("Saved a screenshot");
+  wait(10_000);
+  expect(result.current.toast?.text).toBe("Deleted slot 1");
+  act(() => result.current.hideToast());
+  expect(result.current.toast).toBeUndefined();
+  act(() => result.current.showToast("Saved a screenshot"));
+  wait(10_000);
+  expect(result.current.toast).toBeUndefined();
+});
+
+it("does not bring an Undo back when its game is loaded again", () => {
+  const { rerender, result } = renderHook(({ game }) => usePlayerToast(game), { initialProps: { game: "first" } });
+  act(() => result.current.showToast("Deleted slot 1", vi.fn()));
+  rerender({ game: "second" });
+  rerender({ game: "first" });
+  expect(result.current.toast).toBeUndefined();
+});
+
+it("closes a message with an Undo from its own button, without undoing", () => {
+  const onDone = vi.fn();
+  const undo = vi.fn();
+  const view = (withUndo?: () => void) => (
+    <RomWeaverSettingsProvider settings={{}}>
+      <PlayerToastView onDone={onDone} toast={{ game: "game", id: 1, text: "Deleted slot 1", undo: withUndo }} />
+    </RomWeaverSettingsProvider>
+  );
+  const { rerender } = render(view(undo));
+  fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+  expect(onDone).toHaveBeenCalledOnce();
+  expect(undo).not.toHaveBeenCalled();
+  rerender(view());
+  expect(screen.queryByRole("button")).toBeNull();
 });
