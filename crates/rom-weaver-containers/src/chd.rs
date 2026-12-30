@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::{
     borrow::Cow,
     fs::{self, File},
-    io::{self, BufRead, BufReader, BufWriter, Cursor, Read, Seek, SeekFrom, Write},
+    io::{self, BufReader, BufWriter, Cursor, Read, Seek, SeekFrom, Write},
     path::{Path, PathBuf},
     sync::{
         Arc,
@@ -16,14 +16,16 @@ use crate::extract_support::{
 };
 use rom_weaver_checksum::{StreamingChecksum, detect_rom_identity_for_path, disc_id};
 use rom_weaver_core::{
-    CancellationToken, ContainerByteProgress, ContainerCreateRequest, ContainerExtractRequest,
-    ContainerHandlerOperations, ContainerListEntry, ContainerProbeRequest, CreateInputOverride,
-    CreateInputSource, FormatDescriptor, OperationContext, OperationFamily, OperationReport,
-    OrderedStreamingMessages, ProbeConfidence, Result, RomWeaverError, SelectionMatcher,
-    ThreadCapability, ThreadExecution, UnsupportedOp, attach_emitted_file_paths,
-    attach_extraction_details, create_extract_output_file, file_starts_with,
-    insert_thread_execution_details, maybe_emit_container_byte_progress, operation_report_details,
+    CUE_HIGH_DENSITY_MARKER, CUE_SINGLE_DENSITY_MARKER, CancellationToken, ContainerByteProgress,
+    ContainerCreateRequest, ContainerExtractRequest, ContainerHandlerOperations,
+    ContainerListEntry, ContainerProbeRequest, CreateInputOverride, CreateInputSource,
+    FormatDescriptor, OperationContext, OperationFamily, OperationReport, OrderedStreamingMessages,
+    ProbeConfidence, Result, RomWeaverError, SelectionMatcher, ThreadCapability, ThreadExecution,
+    UnsupportedOp, attach_emitted_file_paths, attach_extraction_details,
+    create_extract_output_file, file_starts_with, insert_thread_execution_details,
+    is_cue_rem_marker, maybe_emit_container_byte_progress, operation_report_details,
     ordered_streaming_compress, parallel_heap_reserve, reserve_parallel_heap,
+    split_byte_order_mark,
 };
 use serde_json::{Map, Value, json};
 use tracing::{debug, trace};
