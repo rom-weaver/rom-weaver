@@ -225,10 +225,6 @@ impl CliApp {
         };
         let mut sources = additional_sources.to_vec();
         sources.extend([args.input.clone(), dcp_path.clone()]);
-        let output = args
-            .output
-            .as_deref()
-            .expect("output validated by run_patch_apply");
         if let Err(error) =
             self.check_dcp_destinations(&args, &disc, &compression_options, &sources)
         {
@@ -248,6 +244,10 @@ impl CliApp {
         );
         #[cfg(not(target_arch = "wasm32"))]
         if args.tui {
+            let output = args
+                .output
+                .as_deref()
+                .expect("output validated by run_patch_apply");
             let output_paths = if compression_options.enabled {
                 match self.resolve_patch_apply_compression_plan(
                     output,
