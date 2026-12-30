@@ -22,7 +22,7 @@ Self-hosted cores:
 @emulatorjs/core-stella2014
 @emulatorjs/core-yabause
 tabstationtoo (GPL-3.0-or-later): PCSX2 compiled to WebAssembly and packed as an
-EmulatorJS core. Source: https://github.com/rom-weaver/TabStationToo/tree/emulatorjs-core-c77b823
+EmulatorJS core. Source: https://github.com/rom-weaver/TabStationToo/tree/emulatorjs-core-511ddc8
 
 Source: https://github.com/EmulatorJS/EmulatorJS
 
