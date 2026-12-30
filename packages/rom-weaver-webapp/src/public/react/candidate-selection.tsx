@@ -3,7 +3,7 @@ import { createLogger } from "../../lib/logging.ts";
 import { stripOperationScopeChain } from "../../lib/runtime/run-output-paths.ts";
 import { getCandidateDisplayItems } from "../../presentation/formatting/candidates.ts";
 import type { MessageId } from "../../presentation/localization/catalog.ts";
-import { createBrowserLocalizer } from "../../presentation/localization/index.ts";
+import { createBrowserLocalizer, type Localizer } from "../../presentation/localization/index.ts";
 import { Modal } from "./components/ds/modal.tsx";
 import { SelectionCheckList, type SelectionItem, SelectionTree } from "./components/ds/selection.tsx";
 import type { CandidateSelectionChoice, CandidateSelectionPrompt } from "./public-types.ts";
@@ -67,6 +67,12 @@ const getSelectionHint = (prompt: { hasSelectable: boolean; isMultiRomPrompt: bo
   return prompt.isMultiRomPrompt ? "ui.select.multipleRoms" : "ui.select.multipleCandidates";
 };
 
+/** A checklist asks its question in the title and names the archive once under it. */
+const getChecklistHeading = (sourceName: string, isPatchRole: boolean, localizer: Localizer) => ({
+  subtitle: sourceName ? localizer.message("ui.select.foundIn", { source: sourceName }) : undefined,
+  title: localizer.message(isPatchRole ? "ui.select.whichPatches" : "ui.select.whichFiles"),
+});
+
 function CandidateSelectionDialog({
   state,
   fileInput = false,
@@ -104,14 +110,8 @@ function CandidateSelectionDialog({
   // add?", so its heading and hint name the ROM rather than the patch stack.
   const isRomRole = request.role === "input" && !fileInput;
   const isMultiRomPrompt = isRomRole && request.candidates.every((candidate) => candidate.type === "file");
-  // A checklist asks its question in the title and names the archive once under it.
   const heading = multiSelect
-    ? {
-        subtitle: request.sourceName
-          ? localizer.message("ui.select.foundIn", { source: request.sourceName })
-          : undefined,
-        title: localizer.message(isPatchRole ? "ui.select.whichPatches" : "ui.select.whichFiles"),
-      }
+    ? getChecklistHeading(request.sourceName, isPatchRole, localizer)
     : {
         subtitle: localizer.message(getSelectionHint({ hasSelectable: selectableCount > 0, isMultiRomPrompt })),
         title:
