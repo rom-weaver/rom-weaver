@@ -718,7 +718,7 @@ const renderWebappRoot = (): undefined => {
               message: error instanceof Error ? error.message : String(error),
             });
           });
-          // A game can read its ROM from a stored file that the sweep below removes, so close the games first.
+          // Close the games first. A game can read its ROM from a stored file the sweep below removes.
           disposeAllEntries();
           const cleanup = resetBrowserTransientOpfs().catch((error: unknown) => {
             logger.warn("Reset OPFS cleanup failed", {

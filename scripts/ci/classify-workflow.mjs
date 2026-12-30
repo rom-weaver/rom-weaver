@@ -30,8 +30,8 @@ function changedPaths({ baseSha, headSha, quiet = false }) {
   }
 }
 
-// A `ci.yml` edit confined to jobs that a pull request can test on their own
-// classifies as those jobs (see `scopeCiWorkflowEdits`).
+// A `ci.yml` edit confined to separately testable jobs classifies as those jobs
+// (see `scopeCiWorkflowEdits`).
 function scopedPaths(paths, baseSha, headSha) {
   const scoped = scopeCiWorkflowEdits(paths, baseSha, headSha);
   if (scoped !== paths)

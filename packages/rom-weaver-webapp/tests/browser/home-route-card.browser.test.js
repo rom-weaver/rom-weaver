@@ -39,7 +39,7 @@ test("a tool tile opens its workflow from anywhere on the tile", async () => {
     opened.push(tile.getAttribute("href"));
   });
 
-  // The press lands on the description, not the title, so the whole tile must be the link.
+  // The press lands on the description, not the title, so the whole tile MUST be the link.
   const tileBox = tile.getBoundingClientRect();
   const body = tile.querySelector(".home-tile-body").getBoundingClientRect();
   await userEvent.click(tile, {

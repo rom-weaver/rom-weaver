@@ -711,8 +711,8 @@ test("the nightly keeps only the Rust, emulator runtime, and WebKit selection", 
   assert.equal(docsOnly.fuzz, false);
   assert.equal(docsOnly.webapp, false);
   assert.equal(docsOnly.webkit_e2e, false);
-  // Main pushes skip WebKit E2E, so the nightly runs it for any webapp change,
-  // with the webapp flag that makes the `wasm` job build the bundle it reads.
+  // Main pushes skip WebKit E2E. The nightly runs it for any webapp change. The
+  // `webapp` flag makes the `wasm` job build the bundle it reads.
   const webappOnly = scheduledSelection(
     classifyChanges(["packages/rom-weaver-webapp/src/webapp/docs-routing.mjs"], false, "schedule"),
   );
@@ -829,8 +829,8 @@ test("a pull request runs WebKit E2E only for WebKit-specific webapp changes", (
     // A push to main leaves it to the nightly.
     assert.equal(classifyFor("push", path).webkit_e2e, "false", `push ${path}`);
   }
-  // The OPFS runtime, browser storage, the WebKit shim, the E2E runner, and the
-  // Playwright pin bring WebKit back on a pull request.
+  // These inputs bring WebKit back on a pull request: the OPFS runtime, browser
+  // storage, the WebKit shim, the E2E runner, and the Playwright pin.
   for (const extra of [
     "packages/rom-weaver-webapp/src/wasm/browser-opfs-mount.ts",
     "packages/rom-weaver-webapp/src/wasm/opfs-directory-cache.ts",

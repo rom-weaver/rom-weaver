@@ -413,9 +413,10 @@ type LoadedEmulatorRom = {
   platform?: string;
   expandedSizeBytes?: number;
   /**
-   * Set when `blob` reads from browser storage that this load created, such as an extracted archive member or a
-   * PBP playlist bundle, instead of an in-memory copy. Keeping the stored file saves one ROM's size of memory while
-   * the game plays. The caller MUST keep `blob` readable until the game is closed, then call this once.
+   * Set when `blob` reads a file this load stored in browser storage, such as an
+   * extracted archive member or PBP playlist bundle. Keeping it saves one ROM's size
+   * of memory during play. The caller MUST keep `blob` readable until the game
+   * closes, then call this once.
    */
   release?: () => Promise<void>;
 };

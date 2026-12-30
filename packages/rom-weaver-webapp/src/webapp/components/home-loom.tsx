@@ -7,10 +7,9 @@ import { useUiLocalizer } from "../../public/react/settings-context.tsx";
  * woven across it in order. The labels are the real file names an Apply run
  * reads, so the figure doubles as a worked example of a patch chain.
  *
- * Few DOM nodes: the warp and the over/under crossings are CSS gradients, the
- * three threads are one SVG, and the weave is a CSS animation. The prerendered
- * page therefore has the full loom markup. The stylesheet holds the weave from
- * first paint. The one script starts it once the figure is in view.
+ * Few DOM nodes: CSS gradients draw the warp and crossings, and one SVG the threads.
+ * The weave is a CSS animation, so the prerendered page has the full loom markup.
+ * The stylesheet holds the weave from first paint. The one script starts it in view.
  */
 
 const LOOM_PATCHES = [

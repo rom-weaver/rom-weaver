@@ -38,8 +38,8 @@ const finishedChecks = new WeakMap<ApplyOutput, BootCheckResult>();
 const isAbort = (error: unknown, signal: AbortSignal) =>
   signal.aborted || (error instanceof Error && error.name === "AbortError");
 
-// The check reads the Apply output's stored file. A new Apply or a reset can remove that file a moment before this
-// check is cancelled, and that read failure is not the ROM's result.
+// The check reads the Apply output's stored file. A new Apply or reset can remove
+// it before this check is cancelled. That read failure is not the ROM's result.
 const isStoredOutputGone = (error: unknown) =>
   error instanceof DOMException && (error.name === "NotReadableError" || error.name === "NotFoundError");
 
@@ -94,7 +94,7 @@ const useBootCheck = ({ core, enabled, output, owner, platform }: BootCheckReque
     let loadedRom: LoadedEmulatorRom | undefined;
     setState(null);
     const run = async (): Promise<BootCheckResult | null> => {
-      // The output stays in storage while this check can run, so the core reads it there instead of a copy.
+      // The output stays in storage while this check runs. The core reads it there, not a copy.
       const blob = await (output.getFile ? output.getFile() : output.getBlob?.());
       if (!blob) throw new Error(localizerRef.current.message("ui.apply.emulator.unavailableOutput"));
       if (!signal.aborted) setState({ status: "checking" });

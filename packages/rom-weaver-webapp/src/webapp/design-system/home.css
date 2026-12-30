@@ -32,7 +32,7 @@
   text-underline-offset: 3px;
 }
 
-/* Full-width backdrops: the section's own box stays in the content column, its backdrop reaches both edges of the page. */
+/* Full-width backdrops: the section box stays in the content column. The backdrop spans the page. */
 .rw-app .home-hero,
 .rw-app .home-band {
   position: relative;
@@ -287,7 +287,7 @@
   border-radius: 0 4px 4px 0;
   animation: home-loom-weave 900ms cubic-bezier(0.22, 0.8, 0.3, 1) calc(300ms + var(--loom-n) * 520ms) backwards;
 }
-/* The patch chips sit 60px apart and the bands 42px, so the outer bands shift toward the middle one. */
+/* Patch chips sit 60px apart, bands 42px. So the outer bands shift toward the middle one. */
 .rw-app .home-loom-band.home-loom-row-1 {
   translate: 0 18px;
 }
@@ -340,7 +340,7 @@
   color: var(--ink-3);
   text-wrap: pretty;
 }
-/* Narrow: the ROM spans the panel and each patch chip becomes a tab on the left end of its band. */
+/* Narrow: the ROM spans the panel. Each patch chip becomes a tab on its band's left end. */
 @container home-loom (max-width: 520px) {
   .rw-app .home-loom-frame {
     grid-template-rows: none;
