@@ -6540,6 +6540,21 @@ msgstr "Se soltaron varias ROMs"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.select.foundIn"
+msgstr "En {source}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.select.whichPatches"
+msgstr "¿Qué parches?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.select.whichFiles"
+msgstr "¿Qué archivos?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.result.more"
 msgstr "Más con este archivo"
 
@@ -9752,16 +9767,6 @@ msgstr "Selecciona «Volver a conectar carpeta de partidas» para reanudar la si
 #: src/presentation/localization/messages.ts
 msgid "ui.extract.selectFiles"
 msgstr "Selecciona los archivos que quieres descargar. Varios archivos se descargan juntos en un único ZIP. Los archivos permanecen en este navegador hasta que añadas otro archivo o salgas de esta página."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.select.filesHint"
-msgstr "Selecciona los archivos que quieres añadir y luego elige Añadir archivos."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.select.patchesHint"
-msgstr "Selecciona los parches que quieres añadir y luego elige Añadir parches."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

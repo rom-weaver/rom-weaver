@@ -6540,6 +6540,21 @@ msgstr "More than one ROM was dropped"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.select.foundIn"
+msgstr "Found in {source}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.select.whichPatches"
+msgstr "Which patches?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.select.whichFiles"
+msgstr "Which files?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.result.more"
 msgstr "More with this file"
 
@@ -9752,16 +9767,6 @@ msgstr "Select Reconnect saves folder to resume syncing saves to disk."
 #: src/presentation/localization/messages.ts
 msgid "ui.extract.selectFiles"
 msgstr "Select the files to download. Several files download together as one ZIP. The files stay in this browser until you add another file or leave this page."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.select.filesHint"
-msgstr "Select the files you want to add, then choose Add files."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.select.patchesHint"
-msgstr "Select the patches you want to add, then choose Add patches."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

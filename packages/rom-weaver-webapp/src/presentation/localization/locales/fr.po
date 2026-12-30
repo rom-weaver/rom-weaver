@@ -6270,6 +6270,21 @@ msgstr "Plusieurs ROM ont été déposées"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.select.foundIn"
+msgstr "Trouvé dans {source}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.select.whichPatches"
+msgstr "Quels patchs ?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.select.whichFiles"
+msgstr "Quels fichiers ?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.result.more"
 msgstr "Autres actions avec ce fichier"
 
@@ -9482,16 +9497,6 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.extract.selectFiles"
 msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.select.filesHint"
-msgstr "Sélectionnez les fichiers à ajouter, puis choisissez Ajouter des fichiers."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.select.patchesHint"
-msgstr "Sélectionnez les patchs à ajouter, puis choisissez Ajouter des patchs."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

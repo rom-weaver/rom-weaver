@@ -1340,10 +1340,6 @@
 .rw-app .pick-row:active {
   border-color: color-mix(in oklab, var(--thread) 40%, var(--seam));
 }
-.rw-app .pick-row:has(input:checked) {
-  background: color-mix(in oklab, var(--thread) 7%, var(--plate-2));
-  border-color: var(--thread);
-}
 .rw-app .pick-row.skip {
   cursor: not-allowed;
   opacity: 0.55;
@@ -1363,23 +1359,35 @@
   outline: 2px solid var(--thread-text);
   outline-offset: 2px;
 }
-/* Pair color with edge and weight selection cues. */
-.rw-app .pick-row::before {
-  position: absolute;
-  inset-block: -1px;
-  inset-inline-start: -1px;
-  width: 4px;
-  content: "";
-  background: transparent;
-  border-start-start-radius: var(--r-m);
-  border-end-start-radius: var(--r-m);
-  transition: background 0.15s;
+/* Checklist rows are plain lines with a tick box, not one card per file. */
+.rw-app .selcheckwrap .pick-row {
+  align-items: center;
+  min-block-size: 44px;
+  padding-inline: 0;
+  background: none;
+  border-width: 0 0 1px;
+  border-color: var(--seam-soft);
+  border-radius: 0;
 }
-.rw-app .pick-row:has(.pick-input:checked)::before {
+.rw-app .pick-box {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  color: var(--thread-ink);
+  background: var(--plate);
+  border: 2px solid var(--ink-3);
+  border-radius: var(--r-s);
+}
+.rw-app .pick-box:is([data-state="all"], [data-state="some"]) {
   background: var(--thread);
+  border-color: var(--thread);
 }
-.rw-app .pick-row:has(.pick-input:checked) .pick-name {
-  font-weight: 750;
+.rw-app .pick-box svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 3;
 }
 .rw-app .pick-row .pick-main {
   display: flex;

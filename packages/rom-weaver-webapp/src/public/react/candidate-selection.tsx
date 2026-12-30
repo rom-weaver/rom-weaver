@@ -36,10 +36,11 @@ const createSelectionSkippedError = (): CandidateSelectionError => {
 const toSelectionItem = (
   { candidate, sizeLabel, warningLabel }: ReturnType<typeof getCandidateDisplayItems>[number],
   isPatchRole: boolean,
+  sourceName: string,
 ): SelectionItem => {
   const primaryLabel = candidate.type === "file" ? candidate.fileName : candidate.label;
-  // The first breadcrumb is the source archive, shown as a sub-heading. The rest is the folder path,
-  // joined into the name so the entry reads "folder › patch".
+  // The first breadcrumb is the source archive, shown as a sub-heading unless the dialog already
+  // names it. The rest is the folder path, joined into the name so the entry reads "folder › patch".
   const breadcrumbs = stripOperationScopeChain(
     (candidate.breadcrumbs || []).map((segment) => segment.trim()).filter(Boolean),
     (segment) => segment,
@@ -57,18 +58,12 @@ const toSelectionItem = (
     note: warningLabel || undefined,
     selectable: candidate.selectable,
     sizeLabel: sizeLabel || undefined,
-    subheading: archiveLabel || undefined,
+    subheading: archiveLabel && archiveLabel !== sourceName ? archiveLabel : undefined,
   };
 };
 
-const getSelectionHint = (prompt: {
-  hasSelectable: boolean;
-  isMultiRomPrompt: boolean;
-  isPatchRole: boolean;
-  multiSelect: boolean;
-}): MessageId => {
+const getSelectionHint = (prompt: { hasSelectable: boolean; isMultiRomPrompt: boolean }): MessageId => {
   if (!prompt.hasSelectable) return "ui.select.noSelectableFiles";
-  if (prompt.multiSelect) return prompt.isPatchRole ? "ui.select.patchesHint" : "ui.select.filesHint";
   return prompt.isMultiRomPrompt ? "ui.select.multipleRoms" : "ui.select.multipleCandidates";
 };
 
@@ -94,7 +89,7 @@ function CandidateSelectionDialog({
   const isPatchRole = request.role === "patch";
   const displayItems = getCandidateDisplayItems(request, localizer);
   const selectableCount = displayItems.filter(({ candidate }) => candidate.selectable).length;
-  const items = displayItems.map((displayItem) => toSelectionItem(displayItem, isPatchRole));
+  const items = displayItems.map((displayItem) => toSelectionItem(displayItem, isPatchRole, request.sourceName));
   const keepSource =
     request.keepSourceLabel && onKeepSource
       ? {
@@ -109,18 +104,21 @@ function CandidateSelectionDialog({
   // add?", so its heading and hint name the ROM rather than the patch stack.
   const isRomRole = request.role === "input" && !fileInput;
   const isMultiRomPrompt = isRomRole && request.candidates.every((candidate) => candidate.type === "file");
-  return (
-    <Modal
-      onClose={onCancel}
-      open
-      subtitle={localizer.message(
-        getSelectionHint({ hasSelectable: selectableCount > 0, isMultiRomPrompt, isPatchRole, multiSelect }),
-      )}
-      title={
-        isMultiRomPrompt && request.sourceName === "" ? localizer.message("ui.select.romsTitle") : request.sourceName
+  // A checklist asks its question in the title and names the archive once under it.
+  const heading = multiSelect
+    ? {
+        subtitle: request.sourceName
+          ? localizer.message("ui.select.foundIn", { source: request.sourceName })
+          : undefined,
+        title: localizer.message(isPatchRole ? "ui.select.whichPatches" : "ui.select.whichFiles"),
       }
-      variant="select-modal"
-    >
+    : {
+        subtitle: localizer.message(getSelectionHint({ hasSelectable: selectableCount > 0, isMultiRomPrompt })),
+        title:
+          isMultiRomPrompt && request.sourceName === "" ? localizer.message("ui.select.romsTitle") : request.sourceName,
+      };
+  return (
+    <Modal onClose={onCancel} open subtitle={heading.subtitle} title={heading.title} variant="select-modal">
       {multiSelect ? (
         <SelectionCheckList
           items={items}

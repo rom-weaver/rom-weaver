@@ -1,3 +1,4 @@
+import { Check, Minus } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useUiLocalizer } from "../../settings-context.tsx";
 import { join } from "./cx.ts";
@@ -25,23 +26,38 @@ type SelectionItem = {
   selectable: boolean;
 };
 
-/* The prototype picker row: crumb + name get the full row width (long names
-   wrap instead of forcing the dialog wider than the screen) and tag/size ride
-   a meta line underneath. */
+/* The picker row: crumb + name share the row with the size (long names wrap
+   instead of forcing the dialog wider than the screen) and tags ride a meta
+   line underneath. */
 const SelectionRowBody = ({ item }: { item: SelectionItem }) => (
-  <span className="pick-main">
-    {item.breadcrumb ? <span className="pick-crumb mono">{item.breadcrumb} ›</span> : null}
-    <span className="pick-name mono">{item.name}</span>
-    {item.subheading || item.matches || item.note || item.sizeLabel ? (
-      <span className="pick-meta">
-        {item.subheading ? <span className="pick-archive mono">{item.subheading}</span> : null}
-        {item.matches ? <span className="tag fmt matches">matches patch</span> : null}
-        {item.note ? <span className="pick-note">{item.note}</span> : null}
-        {item.sizeLabel ? <span className="pick-size mono">{item.sizeLabel}</span> : null}
-      </span>
-    ) : null}
+  <>
+    <span className="pick-main">
+      {item.breadcrumb ? <span className="pick-crumb mono">{item.breadcrumb} ›</span> : null}
+      <span className="pick-name mono">{item.name}</span>
+      {item.subheading || item.matches || item.note ? (
+        <span className="pick-meta">
+          {item.subheading ? <span className="pick-archive mono">{item.subheading}</span> : null}
+          {item.matches ? <span className="tag fmt matches">matches patch</span> : null}
+          {item.note ? <span className="pick-note">{item.note}</span> : null}
+        </span>
+      ) : null}
+    </span>
+    {item.sizeLabel ? <span className="pick-size mono">{item.sizeLabel}</span> : null}
+  </>
+);
+
+/** The drawn tick box. The real control beside it carries the state for keyboard + SR. */
+const PickBox = ({ state }: { state: "all" | "none" | "some" }) => (
+  <span aria-hidden="true" className="pick-box" data-state={state}>
+    {state === "all" ? <Check /> : null}
+    {state === "some" ? <Minus /> : null}
   </span>
 );
+
+const getAllState = (selected: number, total: number) => {
+  if (!selected) return "none";
+  return selected === total ? "all" : "some";
+};
 
 const SelectionTree = ({ items, onSelect }: { items: SelectionItem[]; onSelect: (id: string) => void }) => (
   // Selectable entries are real buttons (native keyboard + focus); the rest are
@@ -135,11 +151,22 @@ const SelectionCheckList = ({
   );
   return (
     <div className="selcheckwrap">
+      {selectableItems.length > 1 ? (
+        <div className="selhead">
+          <button className="selall" disabled={keeping} onClick={toggleAll} type="button">
+            <PickBox state={getAllState(selectedIds.length, selectableItems.length)} />
+            {localizer.message(allSelected ? "ui.selection.clearAll" : "ui.selection.selectAll")}
+          </button>
+          <span className="selcount">
+            {localizer.message("ui.selection.count", { selected: selectedIds.length, total: selectableItems.length })}
+          </span>
+        </div>
+      ) : null}
       <div className="seltree picklist">
         {items.map((item) =>
           item.selectable ? (
-            // The highlighted row IS the selection state - the checkbox stays
-            // real but visually hidden (.pick-input) for keyboard + SR.
+            // The checkbox stays real but visually hidden (.pick-input) for
+            // keyboard + SR; the drawn box shows its state.
             <label className={join("selnode", "selrow", "selcheck", "pick-row", keeping && "skip")} key={item.id}>
               <input
                 checked={selected.has(item.id)}
@@ -148,6 +175,7 @@ const SelectionCheckList = ({
                 onChange={() => toggle(item.id)}
                 type="checkbox"
               />
+              <PickBox state={selected.has(item.id) ? "all" : "none"} />
               <SelectionRowBody item={item} />
             </label>
           ) : (
@@ -170,16 +198,6 @@ const SelectionCheckList = ({
         </label>
       ) : null}
       <div className="selfoot">
-        {selectableItems.length > 1 && !keeping ? (
-          <>
-            <button className="btn ghost selall" onClick={toggleAll} type="button">
-              {localizer.message(allSelected ? "ui.selection.clearAll" : "ui.selection.selectAll")}
-            </button>
-            <span className="selcount">
-              {localizer.message("ui.selection.count", { selected: selectedIds.length, total: selectableItems.length })}
-            </span>
-          </>
-        ) : null}
         {onCancel ? (
           <button className="btn ghost" onClick={onCancel} type="button">
             {localizer.message("ui.common.cancel")}
