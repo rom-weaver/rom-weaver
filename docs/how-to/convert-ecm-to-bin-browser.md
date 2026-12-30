@@ -33,7 +33,7 @@ Extract rebuilds the sync, mode byte, EDC, and ECC of sectors ECM removed. It ch
 1. Open [Convert](https://rom-weaver.com/convert-files).
 2. Add the `.bin.ecm` or `.ecm` file under **ROMs and files**.
 3. In **Output**, keep **Raw / extracted**.
-4. Select **Convert**. The decoded file downloads when it is ready. If it did not save, select the **Download** button.
+4. Select **Convert & download**. The decoded file downloads when it is ready. If it did not save, select the **Download** button.
 
 Convert removes only the `.ecm` suffix here too.
 

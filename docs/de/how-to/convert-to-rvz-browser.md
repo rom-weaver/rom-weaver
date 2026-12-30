@@ -30,7 +30,7 @@ Für eine Disc in einem ZIP-, 7z- oder anderen unterstützten Container füge de
 1. Wähle in **Ausgabe** den Eintrag **RVZ**.
 2. Gib den Ausgabedateinamen ohne Endung ein.
 3. Behalte die Standard-Komprimierungseinstellungen bei oder öffne **Optionen**, um Stufe oder Blockgröße zu ändern.
-4. Wähle **Komprimieren** und warte auf das Ergebnis.
+4. Wähle **Komprimieren und herunterladen** und warte auf das Ergebnis.
 5. Die `.rvz`-Datei wird heruntergeladen, sobald sie fertig ist. Falls sie nicht gespeichert wurde, wähle **Herunterladen**.
 
 Die Blockgröße ist standardmäßig 131072 Bytes. Gib eine Zweierpotenz zwischen 32768 und 1073741824 Bytes ein, etwa 32768, 65536 oder 1048576. Ungültige Werte zeigen einen Fehler, bevor die Komprimierung beginnt.
