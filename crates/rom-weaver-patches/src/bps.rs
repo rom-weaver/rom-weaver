@@ -1651,7 +1651,7 @@ fn next_bps_sorted_target_len(
     }
     // The chain ends at the target length, so the search cannot fail to end.
     std::iter::successors(Some(grow(sorted_len)), |&len| {
-        (len < target_len).then(|| grow(len))
+        (len != target_len).then(|| grow(len))
     })
     .find(|&len| !needs_growth(len))
 }
