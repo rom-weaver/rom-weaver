@@ -737,12 +737,11 @@ mod tests {
         };
         let valid = save();
         assert!(recognized(&valid));
-        let regional = [b"GQSDAF", b"GTOJAF"].map(|region| {
+        for region in [b"GQSDAF", b"GTOJAF"] {
             let mut bytes = valid.clone();
             bytes[..6].copy_from_slice(region);
-            recognized(&bytes)
-        });
-        assert_eq!(regional, [false, false]);
+            assert!(!recognized(&bytes), "{region:?}");
+        }
         // Byte 2 is the game code, and byte 8 is the file name. 0x2400 is past the second sum.
         for offset in [2, 8, 0x2083, 0x2087, 0x2100, 0x2400, 0x4a53] {
             let mut bytes = valid.clone();
