@@ -499,6 +499,10 @@ Native builds only; the browser build reports them as unsupported. Every subcomm
 
 `status` includes raw packs in the database directory and compressed packs under `full-v1/packs/`. Size and SHA-256 describe the stored file bytes, including compression. When both copies exist for one slug, the raw pack takes precedence. `remove` deletes both copies and their cheat shards; it does not delete data packaged beside the executable.
 
+Each optional pack records its release and sha256 in `index.json`. The CLI uses its built-in copy when the installed entry is older or unmarked and the pack still matches that sha256. It uses the installed pack for equal or newer releases. A pack you imported over an installed one does not match, so the CLI uses your import. It also uses the installed file when the entry has no sha256 or there is no built-in copy.
+
+Lookup leaves installed files in place.
+
 These subcommands change the database: `install-all`, `install-group`, `import-redump`, `install`, `update`, and `remove`. Each prints one line on stderr that says what it did. `-q` hides it. An import that leaves out games over the size limits of a pack also warns with their count, which JSON reports in `details.skipped_over_caps`.
 
 `<SYSTEM>` is a canonical platform name or alias. Platforms that OpenGood covers stay built in and do not install from Redump.
@@ -605,9 +609,12 @@ The application includes every supported save definition. `save list-games` repo
 Without an override, the first matching system shard wins:
 
 1. `<identify database directory>/cheats` (legacy user shards).
-2. `<identify database directory>/full-v1/cheats` (the copy installed by `setup`).
-3. `<executable directory>/share/rom-weaver/identify/v1/cheats` (packaged data).
-4. `<executable directory>/../share/rom-weaver/identify/v1/cheats` (prefix-installed data).
+2. `<identify database directory>/full-v1/cheats` (the copy installed by `setup` for this release).
+3. Built-in shards.
+4. `<executable directory>/share/rom-weaver/identify/v1/cheats` (packaged data).
+5. `<executable directory>/../share/rom-weaver/identify/v1/cheats` (prefix-installed data).
+
+A `full-v1` copy from another release comes last. An unmarked `full-v1` copy comes last when built-in data exists.
 
 Executable-relative lookup requires `bundled-identify-data`, enabled in published packages. Explicit directory and environment overrides win even with a missing shard.
 
