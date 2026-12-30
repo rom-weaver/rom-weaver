@@ -12,8 +12,8 @@ import {
 import type { EmulatorSessionEntry } from "../emulator-session-store.ts";
 import { useUiLocalizer } from "../settings-context.tsx";
 import { useLatestRef } from "../use-latest-ref.ts";
-import { Notice } from "./ds/feedback.tsx";
 import { readEmulatorGameKey } from "./emulator-game-key.ts";
+import { EmulatorPlayerNotice } from "./emulator-player-notice.tsx";
 import { PS2_CORE } from "./emulatorjs.ts";
 
 const logger = createLogger("emulator-save-offer");
@@ -24,7 +24,7 @@ const MAX_OFFERED_SAVES = 5;
 type SaveOffer = {
   entryId: string;
   saves: EmulatorSaveSource[];
-  /** The row over the picture was dismissed or never asked. The menu still lists the saves. */
+  /** The row over the picture was dismissed, closed by itself, or never asked. The menu still lists the saves. */
   hidden?: boolean;
   /** The copy that the game plays since it restarted at this save revision. */
   copied?: { fileName: string; revision: number; undo: EmulatorSaveCopy };
@@ -88,7 +88,7 @@ const EmulatorSaveOffer = ({
   onFailed: (reason: unknown, action: "copy" | "undo") => void;
   /** The stored save changed, so the caller MUST restart the game. */
   onSaveChanged: (entryId: string) => void;
-  /** Runs when the visitor dismisses the question, which the menu still answers. */
+  /** Runs when the question goes unanswered. The menu still answers it. */
   onDismissed?: () => void;
   /** The element over the picture. It can go away while this component stays. */
   playerFrame: Element | null;
@@ -141,6 +141,8 @@ const EmulatorSaveOffer = ({
     fileName: source.label,
   });
   const isDisabled = disabled || busy;
+  // The row stays while a copy or an Undo runs.
+  const rowSubject = busy ? undefined : `${entryId}:${copied?.revision}`;
 
   const copyButton = (source: EmulatorSaveSource, className: string) => (
     <button
@@ -181,7 +183,7 @@ const EmulatorSaveOffer = ({
   };
   const copiedRow = (frame: Element) =>
     createPortal(
-      <Notice className="emulator-save-offer" id="emulator-save-offer" level="info" onDismiss={dismiss}>
+      <EmulatorPlayerNotice id="emulator-save-offer" onDismiss={dismiss} subject={rowSubject}>
         <span className="emulator-save-offer-text">
           <b>{localizer.message("ui.test.saveOffer.copied.summary", { fileName: copied?.fileName ?? "" })}</b>
           <span>{localizer.message("ui.test.saveOffer.copied.detail")}</span>
@@ -194,7 +196,7 @@ const EmulatorSaveOffer = ({
         >
           {localizer.message("ui.test.saveOffer.undo")}
         </button>
-      </Notice>,
+      </EmulatorPlayerNotice>,
       frame,
     );
   const questionRow = (frame: Element) => {
@@ -203,7 +205,7 @@ const EmulatorSaveOffer = ({
       <b>{localizer.message(offered.length > 1 ? "ui.test.saveOffer.summaryMany" : "ui.test.saveOffer.summary")}</b>
     );
     return createPortal(
-      <Notice className="emulator-save-offer" id="emulator-save-offer" level="info" onDismiss={dismiss}>
+      <EmulatorPlayerNotice id="emulator-save-offer" onDismiss={dismiss} subject={rowSubject}>
         {offered.length > 1 ? title : null}
         <ul>
           {offered.map((source) => (
@@ -216,7 +218,7 @@ const EmulatorSaveOffer = ({
             </li>
           ))}
         </ul>
-      </Notice>,
+      </EmulatorPlayerNotice>,
       frame,
     );
   };

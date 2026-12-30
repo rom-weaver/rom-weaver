@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { useUiLocalizer } from "../settings-context.tsx";
-import { Notice } from "./ds/feedback.tsx";
+import { EmulatorPlayerNotice } from "./emulator-player-notice.tsx";
 import { getBetaSystem } from "./emulatorjs.ts";
 
 /**
- * A row over the picture of a beta system's game, like the save offer's. It shows for each game that loads. A
- * dismissal holds for that game, even across restarts.
+ * A row over the picture of a beta system's game, like the save offer's. It shows for each game that loads, and closes
+ * by itself. A dismissal holds for that game, even across restarts.
  */
 const EmulatorBetaNotice = ({
   core,
@@ -25,17 +25,12 @@ const EmulatorBetaNotice = ({
   const system = getBetaSystem(core, platform);
   if (!(frame && system) || dismissedId === entryId) return null;
   return createPortal(
-    <Notice
-      className="emulator-save-offer"
-      id="emulator-beta-notice"
-      level="info"
-      onDismiss={() => setDismissedId(entryId)}
-    >
+    <EmulatorPlayerNotice id="emulator-beta-notice" onDismiss={() => setDismissedId(entryId)} subject={entryId}>
       <span className="emulator-save-offer-text">
         <b>{localizer.message("ui.player.betaNotice.summary", { system })}</b>
         <span>{localizer.message("ui.player.betaNotice.detail")}</span>
       </span>
-    </Notice>,
+    </EmulatorPlayerNotice>,
     frame,
   );
 };

@@ -11,6 +11,7 @@ import { useUiLocalizer } from "./settings-context.tsx";
 import { useServerAddFiles } from "./use-server-add-files.tsx";
 import { StorageFullRecovery } from "./storage-full-recovery.tsx";
 import type { SaveLoadStatus } from "./use-emulator-save-report.ts";
+import { useTimedDismiss } from "./use-timed-dismiss.ts";
 
 type EmulatorError = {
   blocksPlayer?: boolean;
@@ -310,12 +311,16 @@ const Msu1Controls = ({
 const SaveLoadMessage = ({
   message,
 }: {
-  message: { dismiss: () => void; status: SaveLoadStatus; text: string } | undefined;
+  message: { closesItself: boolean; dismiss: () => void; status: SaveLoadStatus; text: string } | undefined;
 }) => {
   const localizer = useUiLocalizer();
+  const rowRef = useTimedDismiss<HTMLDivElement>(
+    () => message?.dismiss(),
+    message?.closesItself ? message.text : undefined,
+  );
   if (!message) return null;
   return (
-    <div className="emulator-save-status">
+    <div className="emulator-save-status" ref={rowRef}>
       <p
         className={join(
           "save-status",

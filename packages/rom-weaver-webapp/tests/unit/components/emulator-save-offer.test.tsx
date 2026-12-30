@@ -26,12 +26,14 @@ const source = { gameId: original, label: "original.gba", updatedAt: 1 };
 const saveCopy = { gameId: hack, sram: new Uint8Array([1]) };
 const onSaveChanged = vi.fn();
 const onFailed = vi.fn();
+const onDismissed = vi.fn();
 
 const offerFor = (overrides: Partial<Parameters<typeof EmulatorSaveOffer>[0]["game"]> = {}) => (
   <RomWeaverSettingsProvider settings={{}}>
     <EmulatorSaveOffer
       disabled={false}
       game={{ ...game, ...overrides }}
+      onDismissed={onDismissed}
       onFailed={onFailed}
       onSaveChanged={onSaveChanged}
       playerFrame={document.body}
@@ -50,7 +52,21 @@ beforeEach(() => {
   saves.remember.mockResolvedValue(undefined);
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+/** The clock still runs, so the offer can be found. A row's own 10 seconds MUST be skipped with `skip`. */
+const fakeClock = () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  vi.stubGlobal("IntersectionObserver", undefined);
+  return (ms: number) =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+};
 
 it("copies the save that the visitor picks and restarts the game", async () => {
   render(offerFor({ sourceSha1: original.toUpperCase() }));
@@ -145,4 +161,35 @@ it("drops an offer that arrives after another game was loaded", async () => {
   answer([source]);
   await Promise.resolve();
   expect(screen.queryByRole("status")).toBeNull();
+});
+
+it("closes an unanswered question by itself, as a dismissal does", async () => {
+  const skip = fakeClock();
+  render(offerFor());
+  await copyButton();
+  await skip(8000);
+  await copyButton();
+  expect(onDismissed).not.toHaveBeenCalled();
+  await skip(2000);
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(onDismissed).toHaveBeenCalledOnce();
+  expect(saves.copy).not.toHaveBeenCalled();
+});
+
+it("stays open while a copy runs, then closes the confirmation by itself", async () => {
+  const skip = fakeClock();
+  let finishCopy: (outcome: object) => void = () => undefined;
+  saves.copy.mockReturnValueOnce(new Promise((resolve) => (finishCopy = resolve)));
+  const { rerender } = render(offerFor());
+  fireEvent.click(await copyButton());
+  await skip(20_000);
+  await copyButton();
+  await act(async () => finishCopy(saveCopy));
+  rerender(offerFor({ savePreviewRevision: 1 }));
+  await skip(8000);
+  screen.getByRole("button", { name: "Undo" });
+  await skip(2000);
+  expect(screen.queryByRole("status")).toBeNull();
+  // The menu hint is for a question that went unanswered.
+  expect(onDismissed).not.toHaveBeenCalled();
 });
