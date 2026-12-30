@@ -133,6 +133,79 @@ fn probe_details_reports_decoded_size_and_prefix_reads_decode() {
 }
 
 #[test]
+fn prefix_reads_skip_unlisted_entries_and_empty_requests() {
+    let dir = temp_dir("prefix-skip");
+    let source = write_source(&dir, MIXED_SECTORS_ECM);
+    let registry = ContainerRegistry::new();
+    let handler = registry.find_by_name("ecm").expect("ecm handler");
+    let request = ContainerProbeRequest {
+        source,
+        split_bin: false,
+        parent: None,
+    };
+    for (entry, max_len) in [("disc.bin", 0), ("other.bin", 16)] {
+        let prefixes = handler
+            .read_entry_prefixes(&request, &[entry.to_string()], max_len, &context(&dir))
+            .expect("read ecm prefix");
+        assert!(prefixes.is_empty(), "`{entry}` up to {max_len} bytes");
+    }
+}
+
+#[test]
+fn extract_with_an_unmatched_selection_writes_nothing() {
+    let dir = temp_dir("unmatched");
+    let source = write_source(&dir, MIXED_SECTORS_ECM);
+    let registry = ContainerRegistry::new();
+    let handler = registry.find_by_name("ecm").expect("ecm handler");
+    let out_dir = dir.join("out");
+    let mut request = extract_request(&source, &out_dir);
+
+    request.selections = vec!["other.bin".to_string()];
+    let error = handler
+        .extract(&request, &context(&dir))
+        .expect_err("the stream has no such entry");
+    assert!(error.to_string().contains("other.bin"), "{error}");
+    assert_eq!(fs::read_dir(&out_dir).expect("list output dir").count(), 0);
+
+    request.selections = vec!["disc.bin".to_string()];
+    handler
+        .extract(&request, &context(&dir))
+        .expect("extract the selected payload");
+    assert!(out_dir.join("disc.bin").is_file());
+}
+
+#[test]
+fn validate_extract_checks_the_selection_and_the_existing_output() {
+    let dir = temp_dir("validate");
+    let source = write_source(&dir, MIXED_SECTORS_ECM);
+    let registry = ContainerRegistry::new();
+    let handler = registry.find_by_name("ecm").expect("ecm handler");
+    let out_dir = dir.join("out");
+    fs::create_dir_all(&out_dir).expect("create output dir");
+    let mut request = extract_request(&source, &out_dir);
+    request.overwrite = false;
+    handler
+        .validate_extract(&request, &context(&dir))
+        .expect("a free output path is accepted");
+
+    request.selections = vec!["other.bin".to_string()];
+    let error = handler
+        .validate_extract(&request, &context(&dir))
+        .expect_err("the stream has no such entry");
+    assert!(error.to_string().contains("other.bin"), "{error}");
+
+    request.selections.clear();
+    fs::write(out_dir.join("disc.bin"), b"existing").expect("seed existing output");
+    handler
+        .validate_extract(&request, &context(&dir))
+        .expect_err("an existing output is refused without overwrite");
+    request.overwrite = true;
+    handler
+        .validate_extract(&request, &context(&dir))
+        .expect("overwrite accepts an existing output");
+}
+
+#[test]
 fn raw_record_longer_than_the_read_buffer_decodes_across_reads() {
     let raw: Vec<u8> = (0..5000u32).map(|index| (index % 251) as u8).collect();
     let mut image = b"ECM\0".to_vec();
