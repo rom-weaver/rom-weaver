@@ -851,26 +851,18 @@ fn a_failed_tools_msu1_removes_only_the_folders_it_made() {
     );
     let kept = temp.path().join("kept");
     fs::create_dir(&kept).expect("existing folder");
-    // The limit lets the empty data file through and fails the first track's write.
-    let run = |out: &Path| {
-        std::process::Command::new("sh")
-            .args(["-c", "trap '' XFSZ; ulimit -f 0; exec \"$@\"", "sh"])
-            .arg(assert_cmd::cargo::cargo_bin!("rom-weaver"))
-            .args([
-                "tools",
-                "msu1",
-                "-i",
-                path_str(&pack),
-                "--name",
-                "Hack",
-                "-o",
-            ])
-            .arg(out)
-            .output()
-            .expect("run tools msu1")
-    };
     for out in [kept.join("new/deep"), kept.clone()] {
-        let output = run(&out);
+        // The limit lets the empty data file through and fails the first track's write.
+        let args = [
+            "tools",
+            "msu1",
+            "-i",
+            path_str(&pack),
+            "--name",
+            "Hack",
+            "-o",
+        ];
+        let output = output_with_file_size_limit(&[&args[..], &[path_str(&out)]].concat(), 0);
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert_eq!(output.status.code(), Some(1), "{stderr}");
         assert!(stderr.contains("Hack-1.pcm"), "{stderr}");

@@ -9,7 +9,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use super::extract_command::{missing_dirs_to_create, remove_created_empty_dirs};
+use super::extract_command::{register_missing_dirs, remove_created_empty_dirs};
 use super::*;
 use rom_weaver_core::{IoOp, IoResultExt, TempPathAllocator, read_up_to};
 
@@ -642,11 +642,7 @@ impl CliApp {
             None,
         );
         let output = Path::new(&plan.output);
-        let created_dirs = missing_dirs_to_create(output);
-        // Outermost first, so a cancelled run removes them after the files they hold.
-        for dir in created_dirs.iter().rev() {
-            rom_weaver_core::register_in_progress_output(dir);
-        }
+        let created_dirs = register_missing_dirs(output);
         let written = fs::create_dir_all(output)
             .io_op(IoOp::CreateDir, output)
             .and_then(|()| copy_pack_files(pack, plan, force))

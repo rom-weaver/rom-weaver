@@ -50,6 +50,16 @@ pub(crate) fn missing_dirs_to_create(out_dir: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
+/// Lists the directories that creating `out_dir` will make, and registers them for removal if
+/// the run is cancelled. They register outermost first, so each goes after what it holds.
+pub(crate) fn register_missing_dirs(out_dir: &Path) -> Vec<PathBuf> {
+    let dirs = missing_dirs_to_create(out_dir);
+    for dir in dirs.iter().rev() {
+        rom_weaver_core::register_in_progress_output(dir);
+    }
+    dirs
+}
+
 /// Removes directories this run created if they are still empty. `remove_dir` refuses
 /// non-empty directories, so partial output is never deleted.
 pub(crate) fn remove_created_empty_dirs(dirs: &[PathBuf]) {
@@ -125,11 +135,7 @@ impl CliApp {
             .context(threads)
             .with_extract_checksum_algorithms(checksum_algorithms)
             .with_extract_checksum_rom_only(checksum_rom_only);
-        let created_dirs = missing_dirs_to_create(&out_dir);
-        // Outermost first, so a cancelled run removes them after the outputs they hold.
-        for dir in created_dirs.iter().rev() {
-            rom_weaver_core::register_in_progress_output(dir);
-        }
+        let created_dirs = register_missing_dirs(&out_dir);
         let handler = match self.probe_extract_source(&source, &out_dir, &context) {
             Ok(handler) => handler,
             Err(report) => {
