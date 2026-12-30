@@ -4,6 +4,7 @@ import { browserRuntime } from "../../src/platform/browser/workflow-runtime.ts";
 import { loadEmulatorRom } from "../../src/public/react/components/emulator-load-rom.ts";
 import { disposeEntry, getEmulatorSessionState } from "../../src/public/react/emulator-session-store.ts";
 import { EmulatorTestView } from "../../src/public/react/emulator-test-view.tsx";
+import { directoryRecord } from "./emulator-core-fixtures.js";
 import { installPatcherTestHooks, mount, selectFileInput } from "./patcher-test-shared.js";
 
 installPatcherTestHooks();
@@ -64,21 +65,23 @@ const compress = async (request, name) => {
   }
 };
 
-const toChd = ({ buildData, mode }) =>
+const toCdChd = (binFiles, cue) =>
   compress(
     {
       format: "chd",
       romSpecific: {
         chd: {
-          imageFiles: bins(buildData).map((bin) => ({ fileName: bin.name, source: bin })),
+          imageFiles: binFiles.map((bin) => ({ fileName: bin.name, source: bin })),
           mode: "cd",
           sourceMode: "cd",
         },
       },
-      source: cueFile(mode),
+      source: cue,
     },
     "disc.chd",
   );
+
+const toChd = ({ buildData, mode }) => toCdChd(bins(buildData), cueFile(mode));
 
 const toZip = (files) =>
   compress({ entries: files.map((file) => ({ file, fileName: file.name })), format: "zip" }, "disc.zip");
@@ -146,15 +149,8 @@ const COOKED_SECTOR_BYTES = 2048;
 const toCookedSaturnChd = () => {
   const bytes = new Uint8Array(SECTORS * COOKED_SECTOR_BYTES);
   bytes.set(new TextEncoder().encode("SEGA SEGASATURN "));
-  const bin = new File([bytes], "disc.bin");
-  return compress(
-    {
-      format: "chd",
-      romSpecific: { chd: { imageFiles: [{ fileName: bin.name, source: bin }], mode: "cd", sourceMode: "cd" } },
-      source: new File(['FILE "disc.bin" BINARY\n  TRACK 01 MODE1/2048\n    INDEX 01 00:00:00\n'], "disc.cue"),
-    },
-    "disc.chd",
-  );
+  const cue = new File(['FILE "disc.bin" BINARY\n  TRACK 01 MODE1/2048\n    INDEX 01 00:00:00\n'], "disc.cue");
+  return toCdChd([new File([bytes], "disc.bin")], cue);
 };
 
 /** A PSP image, known by the `PSP_GAME` folder in its root, as `chdman createdvd` would store it. */
@@ -163,12 +159,9 @@ const toPspDvdChd = () => {
   const view = new DataView(bytes.buffer);
   const text = (offset, value) => bytes.set(new TextEncoder().encode(value), offset);
   const directory = (offset, name) => {
-    bytes[offset] = 33 + name.length + ((name.length + 1) % 2);
-    view.setUint32(offset + 2, 20, true);
-    view.setUint32(offset + 10, COOKED_SECTOR_BYTES, true);
-    bytes[offset + 25] = 2;
-    bytes[offset + 32] = name.length;
-    text(offset + 33, name);
+    const record = directoryRecord(name, 20, COOKED_SECTOR_BYTES);
+    record[25] = 2;
+    bytes.set(record, offset);
   };
   const descriptor = 16 * COOKED_SECTOR_BYTES;
   text(descriptor, "\u0001CD001\u0001");
