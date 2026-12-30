@@ -285,3 +285,7 @@ impl FieldSchema {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "../../../tests/unit/schema_field.rs"]
+mod tests;
