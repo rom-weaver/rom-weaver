@@ -202,8 +202,9 @@ pub fn overwrite_refusal(output_path: &Path) -> RomWeaverError {
 /// sibling. The output is written in place, without that protection, when a rename could
 /// lose something: other hard links, or metadata a new file would not get. Metadata here
 /// means owner, group, extended attributes, ACLs, and macOS file flags. The same applies
-/// where no sibling can be made or removed for reasons other than space. If the volume
-/// has less free space than the existing file's size, staging fails before writing.
+/// where no sibling can be made or removed for reasons other than space. A full
+/// volume fails at staging or while writing the sibling. A bind-mounted target is copied
+/// in place, which a full volume can leave partly written.
 /// Native only: the browser never replaces an existing output.
 #[derive(Debug)]
 pub struct StagedOutput {
@@ -213,10 +214,15 @@ pub struct StagedOutput {
 
 impl StagedOutput {
     pub fn new(output: &Path) -> Result<Self> {
-        Self::with_free_space(output, crate::output_replace::free_bytes)
+        Self::with_sibling(output, |staged| {
+            OpenOptions::new().write(true).create_new(true).open(staged)
+        })
     }
 
-    fn with_free_space(output: &Path, free_bytes: impl Fn(&Path) -> Option<u64>) -> Result<Self> {
+    fn with_sibling(
+        output: &Path,
+        create: impl Fn(&Path) -> std::io::Result<File>,
+    ) -> Result<Self> {
         let in_place = || Self {
             target: output.to_path_buf(),
             staged: None,
@@ -242,29 +248,8 @@ impl StagedOutput {
             .file_name()
             .map(|name| name.to_string_lossy().into_owned())
             .unwrap_or_default();
-        let check_space = || {
-            let dir = if parent.as_os_str().is_empty() {
-                Path::new(".")
-            } else {
-                parent
-            };
-            let needed = metadata.len();
-            if let Some(free) = free_bytes(dir).filter(|&free| free < needed) {
-                return Err(RomWeaverError::io_path(
-                    IoOp::Write,
-                    output,
-                    std::io::Error::new(
-                        ErrorKind::StorageFull,
-                        format!(
-                            "cannot safely replace file ({needed} bytes needed, {free} bytes free)"
-                        ),
-                    ),
-                ));
-            }
-            Ok(())
-        };
         let staged = crate::with_output_creation(&crate::process_cancellation_token(), || {
-            let staged = Self::claim_sibling(parent, &name, check_space)?;
+            let staged = Self::claim_sibling(output, parent, &name, create)?;
             if let Some(staged) = &staged {
                 // A forced second Ctrl-C skips `Drop`, so track the sibling for that exit.
                 crate::register_live_temp_dir(staged);
@@ -289,10 +274,6 @@ impl StagedOutput {
             crate::unregister_live_temp_dir(&staged);
             tracing::debug!(output = %output.display(), reason, "replacing the output in place");
             return Ok(in_place());
-        }
-        if let Err(error) = check_space() {
-            crate::unregister_live_temp_dir(&staged);
-            return Err(error);
         }
         tracing::debug!(
             output = %output.display(),
@@ -322,23 +303,26 @@ impl StagedOutput {
     /// directory takes the name. The caller removes it, so the writer creates a new
     /// output there.
     fn claim_sibling(
+        output: &Path,
         parent: &Path,
         name: &str,
-        check_space: impl Fn() -> Result<()>,
+        create: impl Fn(&Path) -> std::io::Result<File>,
     ) -> Result<Option<PathBuf>> {
         for index in 0usize.. {
             let staged = parent.join(format!(".rw-partial-{index}-{name}"));
-            match OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .open(&staged)
-            {
+            match create(&staged) {
                 Ok(_) => return Ok(Some(staged)),
                 Err(error) if error.kind() == ErrorKind::AlreadyExists => {}
+                // Writing in place would truncate the original before running out of space.
+                Err(error)
+                    if matches!(
+                        error.kind(),
+                        ErrorKind::StorageFull | ErrorKind::QuotaExceeded
+                    ) =>
+                {
+                    return Err(RomWeaverError::io_path(IoOp::Write, output, error));
+                }
                 Err(error) => {
-                    if error.kind() == ErrorKind::StorageFull {
-                        check_space()?;
-                    }
                     tracing::debug!(
                         %error,
                         staged = %staged.display(),
@@ -360,17 +344,41 @@ impl StagedOutput {
         self.staged.is_some()
     }
 
+    /// Flushes the output. Call it on every part of a set before the first commit.
+    /// A full disk then replaces none of them.
+    pub fn sync(&self) -> Result<()> {
+        self.keep_permissions();
+        sync_staged(self.path()).io_op(IoOp::Write, &self.target)
+    }
+
+    /// Commits a set, flushing every output first so a full disk replaces none of them.
+    pub fn commit_all(outputs: Vec<Self>) -> Result<()> {
+        outputs.iter().try_for_each(Self::sync)?;
+        outputs.into_iter().try_for_each(Self::commit)
+    }
+
     /// Moves a staged output over the file it replaces; a no-op for an output written
     /// in place. On failure the original is left as it was.
-    pub fn commit(mut self) -> Result<()> {
+    pub fn commit(self) -> Result<()> {
+        self.commit_with(sync_staged)
+    }
+
+    /// Gives the sibling the replaced file's permissions. A copy can carry a read-only mode.
+    fn keep_permissions(&self) {
+        if let Some(staged) = &self.staged
+            && let Ok(metadata) = fs::metadata(&self.target)
+        {
+            let _ = fs::set_permissions(staged, metadata.permissions());
+        }
+    }
+
+    fn commit_with(mut self, sync: impl FnOnce(&Path) -> std::io::Result<()>) -> Result<()> {
+        self.keep_permissions();
         let Some(staged) = self.staged.take() else {
             return Ok(());
         };
-        // The sibling was created with default permissions; keep the replaced file's.
-        if let Ok(metadata) = fs::metadata(&self.target) {
-            let _ = fs::set_permissions(&staged, metadata.permissions());
-        }
-        let replaced = replace_file(&staged, &self.target, |from, to| fs::rename(from, to))
+        let replaced = sync(&staged)
+            .and_then(|()| replace_file(&staged, &self.target, |from, to| fs::rename(from, to)))
             .io_op(IoOp::Write, &self.target);
         // Gone after a rename; left over after a copy or a failure.
         let _ = fs::remove_file(&staged);
@@ -382,6 +390,55 @@ impl StagedOutput {
         );
         replaced
     }
+}
+
+/// Flushes `staged` to storage. Network filesystems can report a full disk only then,
+/// after every write succeeded.
+fn sync_staged(staged: &Path) -> std::io::Result<()> {
+    // Windows flushes only a writable handle. Unix takes any, and the file may be read-only.
+    match OpenOptions::new()
+        .read(cfg!(unix))
+        .write(!cfg!(unix))
+        .open(staged)
+        .and_then(|file| flush_to_storage(&file))
+    {
+        // Some filesystems cannot sync.
+        Err(error)
+            if matches!(
+                error.kind(),
+                ErrorKind::InvalidInput | ErrorKind::Unsupported
+            ) =>
+        {
+            tracing::debug!(staged = %staged.display(), %error, "cannot sync the staged output");
+            Ok(())
+        }
+        result => result,
+    }
+}
+
+/// `File::sync_all` fails on macOS network (SMB) shares, which support only a plain `fsync`.
+#[cfg(target_os = "macos")]
+fn flush_to_storage(file: &File) -> std::io::Result<()> {
+    use std::os::fd::AsRawFd;
+    loop {
+        // SAFETY: `file` keeps the descriptor open for the whole call.
+        if unsafe { libc::fsync(file.as_raw_fd()) } == 0 {
+            return Ok(());
+        }
+        let error = std::io::Error::last_os_error();
+        if error.kind() == ErrorKind::Interrupted {
+            continue;
+        }
+        if error.raw_os_error() == Some(libc::ENOTSUP) {
+            return Err(ErrorKind::Unsupported.into());
+        }
+        return Err(error);
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn flush_to_storage(file: &File) -> std::io::Result<()> {
+    file.sync_all()
 }
 
 /// Renames `staged` over `target`. A file mounted over the target (a bind mount)

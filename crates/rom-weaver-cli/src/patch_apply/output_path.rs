@@ -28,6 +28,24 @@ static INFERRED_PUBLISH_COUNTER: std::sync::atomic::AtomicU64 =
     std::sync::atomic::AtomicU64::new(0);
 
 impl CliApp {
+    pub(crate) fn refuse_missing_patch_output(&self, args: &PatchApplyCommand) -> AppRunOutcome {
+        let thread_execution = self.context(args.threads).single_thread_execution();
+        self.finish(
+            "patch-apply",
+            OperationReport::failed(
+                OperationFamily::Patch,
+                None,
+                "validate",
+                weave_validation(
+                    "bundle.output.missing",
+                    "patch apply requires --output or a weave output.name",
+                )
+                .to_string(),
+                thread_execution,
+            ),
+        )
+    }
+
     pub(crate) fn validate_patch_apply_output_preflight(
         &self,
         args: &PatchApplyCommand,
@@ -53,23 +71,7 @@ impl CliApp {
         let requires_explicit_output = weave_resolution.is_some()
             || args.patches.iter().any(|patch| Self::is_dcp_patch(patch));
         if args.output.is_none() && requires_explicit_output {
-            let thread_execution = self.context(args.threads).single_thread_execution();
-            return Some(
-                self.finish(
-                    "patch-apply",
-                    OperationReport::failed(
-                        OperationFamily::Patch,
-                        None,
-                        "validate",
-                        weave_validation(
-                            "bundle.output.missing",
-                            "patch apply requires --output or a weave output.name",
-                        )
-                        .to_string(),
-                        thread_execution,
-                    ),
-                ),
-            );
+            return Some(self.refuse_missing_patch_output(args));
         }
         let output = args.output.as_deref()?;
         let message = Self::patch_apply_output_alias_message(

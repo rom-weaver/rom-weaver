@@ -511,6 +511,7 @@ impl SplitWbfsWriter {
 
     /// Commit continuation parts before part 0 so part 0 never points at an uncommitted part.
     fn commit_parts(&mut self, committed_new: &mut Vec<PathBuf>) -> Result<()> {
+        self.parts.iter().try_for_each(|part| part.staged.sync())?;
         while let Some(part) = self.parts.pop() {
             let target = part.target.clone();
             let created_new = part.created_new;

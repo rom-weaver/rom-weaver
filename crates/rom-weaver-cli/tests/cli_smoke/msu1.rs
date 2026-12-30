@@ -869,3 +869,88 @@ fn a_failed_tools_msu1_removes_only_the_folders_it_made() {
         assert_eq!(sorted_names(&kept), Vec::<String>::new(), "{stderr}");
     }
 }
+
+// macOS clones the pack files, so the file size limit cannot fail the copy there.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_failed_forced_tools_msu1_replaces_no_file() {
+    let temp = setup_temp_dir();
+    let pack = temp.path().join("pack");
+    let long = track(&[b'x'; 4096]);
+    write_files(
+        &pack,
+        &[
+            ("g.msu", Vec::new()),
+            ("g-1.pcm", track(b"one")),
+            ("g-2.pcm", long),
+        ],
+    );
+    let out = temp.path().join("out");
+    let names = ["Hack-1.pcm", "Hack-2.pcm", "Hack.msu"];
+    write_files(&out, &names.map(|name| (name, b"old".to_vec())));
+    let args = [
+        "tools",
+        "msu1",
+        "-i",
+        path_str(&pack),
+        "--name",
+        "Hack",
+        "--force",
+        "-o",
+        path_str(&out),
+    ];
+    let output = output_with_file_size_limit(&args, 1024);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(1), "{stderr}");
+    assert_eq!(sorted_names(&out), names, "{stderr}");
+    for name in names {
+        assert_eq!(
+            fs::read(out.join(name)).expect("old file"),
+            b"old",
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn forced_tools_msu1_replaces_files_from_a_read_only_pack() {
+    let temp = setup_temp_dir();
+    let pack = temp.path().join("pack");
+    write_files(&pack, &[("g.msu", Vec::new()), ("g-1.pcm", track(b"one"))]);
+    for name in ["g.msu", "g-1.pcm"] {
+        let mut permissions = fs::metadata(pack.join(name))
+            .expect("pack file")
+            .permissions();
+        permissions.set_readonly(true);
+        fs::set_permissions(pack.join(name), permissions).expect("read-only pack");
+    }
+    let out = temp.path().join("out");
+    write_files(
+        &out,
+        &[
+            ("Hack.msu", b"old".to_vec()),
+            ("Hack-1.pcm", b"old".to_vec()),
+        ],
+    );
+    // Another hard link makes the replacement write in place.
+    fs::hard_link(out.join("Hack-1.pcm"), temp.path().join("link.pcm")).expect("hard link");
+    let args = [
+        "tools",
+        "msu1",
+        "-i",
+        path_str(&pack),
+        "--name",
+        "Hack",
+        "--force",
+        "-o",
+        path_str(&out),
+    ];
+    command_stdout(&args, 0);
+    assert_eq!(fs::read(out.join("Hack.msu")).expect("data file"), b"");
+    assert_eq!(
+        fs::read(out.join("Hack-1.pcm")).expect("track"),
+        track(b"one")
+    );
+    let replaced = fs::metadata(out.join("Hack.msu")).expect("data file");
+    assert!(!replaced.permissions().readonly());
+}

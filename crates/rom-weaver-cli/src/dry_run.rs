@@ -173,10 +173,7 @@ impl CliApp {
             && (!args.patches.is_empty() || !args.codes.is_empty())
             && args.emit_bundle.is_none()
             && !args.tui
-            && !args.patches.iter().any(|path| {
-                path.extension()
-                    .is_some_and(|ext| ext.eq_ignore_ascii_case("dcp"))
-            })
+            && !self.applies_dcp(args)
             && matches!(self.detect_weave_apply_source(args), Ok(None))
     }
 
@@ -229,7 +226,7 @@ impl CliApp {
 
     /// Refuse the flag conflicts the real run refuses.
     fn plan_flag_conflicts(&self, args: &PatchApplyCommand) -> Option<AppRunOutcome> {
-        if args.patches.iter().any(|patch| Self::is_dcp_patch(patch)) {
+        if self.applies_dcp(args) {
             return self.plan_plain_dcp_output(args).or_else(|| {
                 dcp_flag_conflict(args)
                     .map(|message| self.finish("patch-apply", flag_conflict_report(message, None)))
@@ -251,6 +248,9 @@ impl CliApp {
         if !self.is_plain_dcp_apply(args) {
             return None;
         }
+        if args.output.is_none() {
+            return Some(self.refuse_missing_patch_output(args));
+        }
         self.validate_patch_apply_output_preflight(args, None, &args.input, None)
     }
 
@@ -258,8 +258,12 @@ impl CliApp {
         if let Err(error) = self.plan_dcp_compression_input(args) {
             return Some(self.plan_patch_apply_error(error));
         }
-        if detect_disc_sheet(&args.input).is_some() || !self.is_plain_dcp_apply(args) {
+        if !self.is_plain_dcp_apply(args) {
             return None;
+        }
+        if detect_disc_sheet(&args.input).is_some() {
+            let error = self.plan_dcp_destinations(args).err()?;
+            return Some(self.plan_patch_apply_error(error));
         }
         let report = OperationReport::failed(
             OperationFamily::Patch,
