@@ -701,6 +701,27 @@ impl CliApp {
         ))
     }
 
+    /// Runs the real run's `--patch` input checks.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn plan_patch_create_patches_refusal(
+        &self,
+        args: &PatchCreateCommand,
+    ) -> Option<AppRunOutcome> {
+        if args.plan || args.patches.is_empty() {
+            return None;
+        }
+        let context = self.context(args.threading.threads);
+        let error = self.check_patch_create_patch_inputs(args, &context).err()?;
+        let report = OperationReport::failed_with_error(
+            OperationFamily::Patch,
+            None,
+            "validate",
+            error,
+            None,
+        );
+        Some(self.finish("patch-create", report))
+    }
+
     /// Refuses a format-specific option that the output format cannot take.
     fn plan_patch_create_format_refusal(&self, args: &PatchCreateCommand) -> Option<AppRunOutcome> {
         // An unresolvable format is not validated by a dry run.
@@ -748,6 +769,10 @@ impl CliApp {
         if !args.plan
             && let Some(outcome) = self.plan_patch_create_write_refusal(args)
         {
+            return outcome;
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(outcome) = self.plan_patch_create_patches_refusal(args) {
             return outcome;
         }
         let writes = args

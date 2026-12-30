@@ -20,8 +20,8 @@ pub struct PatchCreateCommand {
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional))]
     pub modified: Option<PathBuf>,
-    /// Native-only: `serde(skip)` keeps the wasm wire and the generated
-    /// TypeScript unchanged; the webapp applies and creates in two steps.
+    /// Native-only: `serde(skip)` keeps the wasm wire and generated
+    /// TypeScript unchanged. The webapp applies and creates in two steps.
     #[cfg_attr(
         not(target_arch = "wasm32"),
         arg(

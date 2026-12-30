@@ -70,6 +70,7 @@ struct PatchApplyRun {
     input_extract_dir: Option<PathBuf>,
     // Set by `publish_patch_apply_output` when the run succeeds.
     terminal_output: Option<PathBuf>,
+    guess_notes: Vec<String>,
     emit_checks: Option<Result<EmitWeaveChecks>>,
 }
 
@@ -212,7 +213,7 @@ impl CliApp {
             original_input,
             local_weave,
             msu1_sources,
-            final_output,
+            products,
             emit_checks,
             emit_steps,
             applied_cheats,
@@ -244,7 +245,7 @@ impl CliApp {
         {
             *target = checks;
         }
-        Self::finish_patch_apply_run(report, run, final_output)
+        Self::finish_patch_apply_run(report, run, products)
     }
 
     fn validate_patch_apply_disc_destinations(
@@ -433,6 +434,7 @@ impl CliApp {
             hash_for_emit: false,
             input_extract_dir: None,
             terminal_output: None,
+            guess_notes: Vec::new(),
             emit_checks: None,
         })
     }
@@ -1318,6 +1320,7 @@ impl CliApp {
             chain_header_modes,
             chain_n64_modes,
             checksum_verification_labels,
+            guess_notes,
             apply_input,
             header_state,
             n64_order,
@@ -1337,6 +1340,7 @@ impl CliApp {
             context: &run.context,
             temp_paths: &mut run.temp_paths,
         })?;
+        run.guess_notes = guess_notes;
         let (add_header, strip_output_header) = Self::resolve_patch_apply_output_header(
             &header_state,
             run.output_header_mode,
@@ -1936,7 +1940,7 @@ impl CliApp {
     fn finish_patch_apply_run(
         mut report: OperationReport,
         run: PatchApplyRun,
-        final_output: &mut Option<PathBuf>,
+        products: &mut PatchApplyProducts,
     ) -> OperationReport {
         Self::append_report_warnings(&mut report, run.name_warning);
         if report.status == OperationStatus::Succeeded
@@ -1969,7 +1973,8 @@ impl CliApp {
             );
         }
 
-        *final_output = run.terminal_output;
+        products.output = run.terminal_output;
+        products.guess_notes = run.guess_notes;
         Self::cleanup_temp_paths(&run.temp_paths);
         report
     }
