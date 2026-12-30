@@ -103,14 +103,13 @@ const leaveConsoleHistory = () => {
   window.history.replaceState(window.history.state, "", url);
 };
 
-/** Open state, active section, and settings-draft close flow of the settings console. */
+/** Open state, active section, and close flow of the settings console. */
 const useUnifiedDialog = (actions: WebappRootProps["actions"], state: WebappRootProps["state"]) => {
   const [logOpen, setLogOpen] = useState(false);
   const [logTab, setLogTab] = useState<LogDialogTab>("offline");
   const [settingsFocusHint, setSettingsFocusHint] = useState<SettingsFocusHint | null>(null);
-  // The settings tab owns a draft, so closing it runs the controller's
-  // discard-confirmation flow first; the dialog itself only closes once that
-  // flow actually clears `settingsDialogOpen`.
+  // Closing on the settings tab goes through the controller, which drops text
+  // that was never valid; the dialog closes once `settingsDialogOpen` clears.
   const settingsCloseArmedRef = useRef(false);
   const preloadSettingsPanel = useCallback(() => {
     void loadSettingsPanel().catch(() => undefined);
@@ -122,8 +121,8 @@ const useUnifiedDialog = (actions: WebappRootProps["actions"], state: WebappRoot
   const showTab = useCallback(
     (tab: LogDialogTab, fromHistory = false) => {
       preloadLogDialog();
-      // Reaching Settings MUST stage a draft exactly the way the gear does, or
-      // the panel would edit a stale one.
+      // Reaching Settings MUST refresh its fields exactly the way the gear does,
+      // or the panel would edit stale ones.
       if (tab === "settings") {
         preloadSettingsPanel();
         settingsCloseArmedRef.current = false;
@@ -154,19 +153,21 @@ const useUnifiedDialog = (actions: WebappRootProps["actions"], state: WebappRoot
     settingsCloseArmedRef.current = true;
     actions.onCloseSettings();
   }, [actions, state.settingsDialogOpen]);
-  const saveSettings = useCallback(() => {
-    if (state.draftSettings.keepTestedRomsEnabled === true && state.settings.keepTestedRomsEnabled !== true) {
-      void requestPersistentStorage().catch((error: unknown) => {
-        logger.debug("Persistent storage request failed", { error: String(error) });
-      });
-    }
-    settingsCloseArmedRef.current = true;
-    actions.onSaveClose();
-  }, [actions, state.draftSettings.keepTestedRomsEnabled, state.settings.keepTestedRomsEnabled]);
+  const changeSetting = useCallback(
+    (field: string, value: string | boolean) => {
+      if (field === "keepTestedRomsEnabled" && value === true) {
+        void requestPersistentStorage().catch((error: unknown) => {
+          logger.debug("Persistent storage request failed", { error: String(error) });
+        });
+      }
+      actions.onDraftChange(field, value);
+    },
+    [actions],
+  );
   useEffect(() => {
     if (state.settingsDialogOpen || !settingsCloseArmedRef.current) return;
     settingsCloseArmedRef.current = false;
-    logger.trace("unified dialog closing after the settings draft settled");
+    logger.trace("unified dialog closing after its settings closed");
     setLogOpen(false);
   }, [state.settingsDialogOpen]);
   // However the console closed, its entries leave the history with it, so Back
@@ -203,8 +204,7 @@ const useUnifiedDialog = (actions: WebappRootProps["actions"], state: WebappRoot
       const tab = readConsoleHashTab();
       if (tab) showTabRef.current(tab, true);
       else if (logOpenRef.current) {
-        // Keep the console's entry while a dirty-draft decision is pending.
-        // Discard closes it and removes this entry; Keep editing leaves Back usable.
+        // Closing removes the console's entries, so put back the one Back just left.
         pushConsoleEntry(logTabRef.current);
         closeDialogRef.current();
       }
@@ -227,6 +227,7 @@ const useUnifiedDialog = (actions: WebappRootProps["actions"], state: WebappRoot
   const openLogsTab = useCallback(() => showTab("logs"), [showTab]);
   const openAboutTab = useCallback(() => showTab("about"), [showTab]);
   return {
+    changeSetting,
     closeDialog,
     closeDialogForNavigation,
     handleDialogTabChange,
@@ -239,7 +240,6 @@ const useUnifiedDialog = (actions: WebappRootProps["actions"], state: WebappRoot
     openStorageTab,
     preloadLogDialog,
     preloadSettingsPanel,
-    saveSettings,
     settingsFocusHint,
   };
 };

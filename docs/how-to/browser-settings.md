@@ -22,7 +22,7 @@ Change preferences, prepare offline assets, back up game saves, and manage local
 
 ## Change preferences
 
-Open **Settings** from navigation, or **Menu** → **Settings** at the bottom-right on a phone. Change preferences, then select **Save**.
+Open **Settings** from navigation, or **Menu** → **Settings** at the bottom-right on a phone. Changes save as you make them.
 
 <a id="open-a-section-on-a-phone"></a>
 
@@ -40,7 +40,7 @@ Select the information button beside a setting to read what it does.
 | Behavior | **What a shared weave includes**, **Download after patching**, **Open the Emulator after patching**, **Verify boot after Apply**, **Store emulator saves on this device**, **Keep tested ROMs on this device**, **Repair the header checksum**, **Name outputs after the identified title**, **Only patch ROMs whose checksum matches** |
 | Emulator | **All games**, **System**, and **Game** scopes; **Video & speed**, **Audio**, **Controls & on-screen pad**, and **Core options** |
 
-**Emulator** in **Settings** saves immediately, like **Theme**, **Accent**, and **Your server**. **All games** holds defaults, **System** overrides one system, and **Game** overrides one ROM by SHA-1. It covers **Video & speed**, **Audio**, **Controls & on-screen pad**, and **Core options**. See [Test ROMs in the browser](test-roms-in-browser.md) for the in-player menu.
+**Emulator** settings have three scopes. **All games** holds defaults, **System** overrides one system, and **Game** overrides one ROM by SHA-1. It covers **Video & speed**, **Audio**, **Controls & on-screen pad**, and **Core options**. See [Test ROMs in the browser](test-roms-in-browser.md) for the in-player menu.
 
 The ones most likely to change a result:
 
@@ -59,13 +59,15 @@ Apart from **Enable alpha tools**, no setting hides or unlocks a feature. The Sa
 
 On phones, leave Settings with bottom-right **Close**, a right swipe from the left edge, or the browser's back gesture.
 
-Navigation’s separate **Theme** (light, dark, or system) and **Accent** (highlight color) controls apply immediately, as do the Theme and Accent choices inside the Settings dialog. **Optional ROM databases** download or delete immediately. Toggling **Advanced** persists immediately, while edits to the fields it reveals wait for **Save**.
+Every change in **Settings** saves and applies immediately, and there is no Save button. A field marked as not valid keeps its last saved value. Navigation’s separate **Theme** (light, dark, or system) and **Accent** (highlight color) controls work the same way. **Optional ROM databases** download or delete immediately.
 
-**Emulator** settings save immediately too. Live changes to shaders, speed, controls, and volume apply to a running game. **Rewind** and **Aspect ratio** apply after restarting the game. Other settings in **Webapp**, **Compression**, **Codecs and RVZ**, and **Behavior** wait for **Save**.
+**Defaults** asks first. It then resets the theme, the accent, and the settings on the page. **Emulator** and server settings stay as they are.
+
+Live changes to shaders, speed, controls, and volume apply to a running game. **Rewind** and **Aspect ratio** apply after restarting the game.
 
 ## Prepare for offline use
 
-1. While online, confirm **Keep an offline copy** is on in **Settings** (it starts on). If you turned it off, enable it and select **Save**. If browser data saver is on, open **Offline app**. On a phone, use **Menu** → **Offline**. Then select **Download offline copy**.
+1. While online, confirm **Keep an offline copy** is on in **Settings** (it starts on). If you turned it off, enable it. If browser data saver is on, open **Offline app**. On a phone, use **Menu** → **Offline**. Then select **Download offline copy**.
 2. Wait for the app's offline download to finish.
 3. Reopen **Settings** and select the **Optional ROM databases** you need. These choices download immediately.
 

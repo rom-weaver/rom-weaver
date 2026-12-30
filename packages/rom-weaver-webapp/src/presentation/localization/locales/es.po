@@ -3765,6 +3765,21 @@ msgstr "Valores predeterminados"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.settings.resetTitle"
+msgstr "¿Restablecer los ajustes?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.settings.resetConfirm"
+msgstr "Restablecer ajustes"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.settings.resetBody"
+msgstr "El tema, el color de acento y los ajustes de aquí vuelven a sus valores predeterminados. Los ajustes del emulador y del servidor no cambian."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.delete"
 msgstr "Eliminar"
 
@@ -3952,11 +3967,6 @@ msgstr "Perfil de medio no compatible"
 #: src/presentation/localization/messages.ts
 msgid "ui.confirm.discardConfirm"
 msgstr "Descartar cambios"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.confirm.discardTitle"
-msgstr "¿Descartar los cambios de los ajustes?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9170,11 +9180,6 @@ msgstr "Guardar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.settings.save"
-msgstr "Guardar"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.cheats.saveAsPatch"
 msgstr "Guardar como parche"
 
@@ -10886,7 +10891,7 @@ msgstr "Tema"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.console.settingsDescription"
-msgstr "El tema y el color de acento se aplican al instante. Los demás ajustes se aplican al guardar."
+msgstr "Los cambios se guardan al momento."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -12167,16 +12172,6 @@ msgstr "Elegiste {platform} a mano."
 #: src/presentation/localization/messages.ts
 msgid "ui.wrongRom.anywayOn"
 msgstr "Elegiste parchear de todos modos. Puede que el juego no arranque o que falle más adelante."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.confirm.discardBody"
-msgstr "Tienes cambios sin guardar en los ajustes. ¿Cerrar los ajustes y descartarlos?"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.confirm.reloadSettings"
-msgstr "Tienes cambios sin guardar en los ajustes. ¿Recargar y perderlos?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

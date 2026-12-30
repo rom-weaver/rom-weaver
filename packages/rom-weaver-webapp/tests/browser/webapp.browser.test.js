@@ -90,7 +90,6 @@ const createNoopActions = () => ({
   onReloadUpdate: () => undefined,
   onReset: () => undefined,
   onRestoreDefaults: () => undefined,
-  onSaveClose: () => undefined,
   onSelectView: () => undefined,
   onPpfUndoSessionChange: () => undefined,
   onSaveEditorSessionChange: () => undefined,

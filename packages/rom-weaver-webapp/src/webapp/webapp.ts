@@ -53,11 +53,7 @@ import {
   type SettingsState,
 } from "./settings/settings-state.ts";
 import { captureShellClicks, replayShellClicks, replayShellSelections } from "./shell-click-replay.ts";
-import {
-  getUnloadConfirmationMessageId,
-  shouldConfirmDiscardSettings,
-  shouldWarnBeforeUnload,
-} from "./unload-guard.ts";
+import { getUnloadConfirmationMessageId, shouldWarnBeforeUnload } from "./unload-guard.ts";
 import { readUrlSessionRequest } from "./url-session/url-session-request.ts";
 import { createWebappRootController } from "./webapp-controller.ts";
 import { readPwaState } from "./components/shell.tsx";
@@ -365,10 +361,6 @@ const webappController = createWebappRootController({
   initialHistoryMode: isNotFoundPage ? "none" : "replace",
   onApplySettings: applySettingsToRuntime,
   onCreatorViewRequested: () => true,
-  onFocusField: (fieldId) => {
-    const field = document.getElementById(fieldId);
-    if (field) field.focus();
-  },
   onLocalizationChange: () => undefined,
   storage: settingsStorage,
 });
@@ -470,7 +462,6 @@ const getNavigationGuardState = () => {
       outputName: state.trimSession.outputName,
       sourceFilePresent: state.trimSession.sourceFilePresent,
     },
-    webappState: state,
   };
 };
 
@@ -650,24 +641,7 @@ const renderWebappRoot = (): undefined => {
   const webappRoot = createElement(WebappClientRoot, {
     actions: {
       onCancelConfirmation: () => closeConfirmationDialog(false),
-      onCloseSettings: () => {
-        const state = webappController.getState();
-        if (!shouldConfirmDiscardSettings(state)) {
-          webappController.closeSettings();
-          return;
-        }
-        void (async () => {
-          const localizer = getAppLocalizer();
-          const accepted = await requestConfirmation({
-            cancelLabel: localizer.message("ui.confirm.discardCancel"),
-            confirmLabel: localizer.message("ui.confirm.discardConfirm"),
-            level: "discard",
-            message: localizer.message("ui.confirm.discardBody"),
-            title: localizer.message("ui.confirm.discardTitle"),
-          });
-          if (accepted) webappController.discardDraftSettings();
-        })();
-      },
+      onCloseSettings: () => webappController.closeSettings(),
       onAccentChange: (accent) => webappController.setAccent(accent),
       onConfirmConfirmation: () => closeConfirmationDialog(true),
       onConfirmExternalNavigation: async () => {
@@ -734,9 +708,18 @@ const renderWebappRoot = (): undefined => {
         })();
       },
       onResetView: (view) => webappController.resetView(view),
-      onRestoreDefaults: () => webappController.restoreDefaults(),
-      onSaveClose: () => {
-        webappController.saveDraftSettings();
+      onRestoreDefaults: () => {
+        void (async () => {
+          const localizer = getAppLocalizer();
+          const accepted = await requestConfirmation({
+            cancelLabel: localizer.message("ui.common.cancel"),
+            confirmLabel: localizer.message("ui.settings.resetConfirm"),
+            level: "discard",
+            message: localizer.message("ui.settings.resetBody"),
+            title: localizer.message("ui.settings.resetTitle"),
+          });
+          if (accepted) webappController.restoreDefaults();
+        })();
       },
       onSelectView: (view, options) => {
         // A routed drop can recover the missing-page document without losing its files.

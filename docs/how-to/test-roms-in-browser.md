@@ -349,7 +349,7 @@ To load a save without the ROM's SHA-1, [drop it in the Emulator](#load-a-save-f
 ## Keep tested ROMs across visits
 
 1. Open **Settings** and enable **Keep tested ROMs on this device**.
-2. Select **Save**. Accept the browser's persistent-storage prompt if shown.
+2. Accept the browser's persistent-storage prompt if shown.
 3. Open a ROM in the Emulator and start the game.
 4. After keeping finishes, reload the page. Find it under **Kept ROMs**.
 5. Select **Play** to prepare the original file again and load its matching save.
@@ -462,7 +462,6 @@ Saving needs the server to allow the `PUT` method with CORS, in addition to the 
 
 1. Open **Settings**.
 2. Clear **Store emulator saves on this device**.
-3. Select **Save**.
 
 New save states and SRAM are not stored while this setting is off. The Emulator warns about it beside the game. The player menu does not offer stored saves or save states then. Existing saves remain in **Saves & storage** until you delete them.
 

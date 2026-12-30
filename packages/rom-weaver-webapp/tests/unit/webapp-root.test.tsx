@@ -121,7 +121,6 @@ const baseState = () => {
   const controller = createWebappRootController({
     onApplySettings: noop,
     onCreatorViewRequested: () => true,
-    onFocusField: noop,
     onLocalizationChange: noop,
     storage: undefined,
   });

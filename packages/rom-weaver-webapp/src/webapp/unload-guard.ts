@@ -1,13 +1,7 @@
 import type { MessageId } from "../presentation/localization/catalog.ts";
-import { areSettingsEqual } from "./webapp-controller.ts";
 import type { WorkflowView as AppWorkflowView } from "./webapp-state-types.ts";
 
 type UnknownRecord = Record<string, RuntimeValue>;
-
-type WebappState = {
-  settings?: UnknownRecord | null;
-  draftSettings?: UnknownRecord | null;
-};
 
 type CreatorState =
   | {
@@ -36,7 +30,6 @@ type TrimState =
 
 type PendingChangeInputState = {
   patcherFormEdited?: RuntimeValue;
-  webappState?: WebappState | null;
   creatorState?: CreatorState;
   trimState?: TrimState;
   ppfUndoActive?: RuntimeValue;
@@ -49,12 +42,7 @@ type PendingChangeInputState = {
   romFilePresent?: RuntimeValue;
 };
 
-type PendingChangeState = Record<AppWorkflowView | "settings", boolean>;
-
-const settingsDraftHasChanges = (webappState?: WebappState | null): boolean => {
-  if (!(webappState?.settings && webappState.draftSettings)) return false;
-  return !areSettingsEqual(webappState.settings, webappState.draftSettings);
-};
+type PendingChangeState = Record<AppWorkflowView, boolean>;
 
 const creatorMetadataHasChanges = (metadataValues?: UnknownRecord | null): boolean =>
   !!metadataValues && Object.values(metadataValues).some((value) => String(value || "").trim());
@@ -98,7 +86,6 @@ const patcherHasPendingChanges = ({
 };
 
 const getPendingChangeState = ({
-  webappState,
   creatorState,
   trimState,
   ppfUndoActive,
@@ -123,7 +110,6 @@ const getPendingChangeState = ({
     patchStackState,
     romFilePresent,
   }),
-  settings: settingsDraftHasChanges(webappState),
   test: false,
   "ppf-undo": !!ppfUndoActive,
   playlist: !!playlistActive,
@@ -141,19 +127,14 @@ const shouldWarnBeforeUnload = (state: PendingChangeInputState): boolean => {
     pendingChangeState.trim ||
     pendingChangeState["ppf-undo"] ||
     pendingChangeState.playlist ||
-    pendingChangeState["save-editor"] ||
-    pendingChangeState.settings
+    pendingChangeState["save-editor"]
   );
 };
 
-const shouldConfirmDiscardSettings = (webappState?: WebappState | null): boolean =>
-  settingsDraftHasChanges(webappState);
-
 const getUnloadConfirmationMessageId = (state: PendingChangeInputState): MessageId => {
   const pendingChangeState = getPendingChangeState(state);
-  if (pendingChangeState.settings) return "ui.confirm.reloadSettings";
   if (pendingChangeState.playlist) return "ui.confirm.reloadPlaylist";
   return "ui.confirm.reloadWork";
 };
 
-export { getUnloadConfirmationMessageId, shouldConfirmDiscardSettings, shouldWarnBeforeUnload };
+export { getUnloadConfirmationMessageId, shouldWarnBeforeUnload };
