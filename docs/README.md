@@ -240,6 +240,20 @@ Procedures for specific tasks.
 - [Prüfsummenfehler einer ROM beheben (Deutsch)](de/how-to/fix-checksum-errors.md)
 - [Pokémon-Spielstände online bearbeiten (Deutsch)](de/how-to/edit-pokemon-saves-browser.md)
 - [ROMs im Browser spielen und testen (Deutsch)](de/how-to/test-roms-in-browser.md)
+- [Convertir CHD en ISO, BIN/CUE ou GDI (français)](fr/how-to/extract-chd-browser.md)
+- [Convertir ISO ou BIN/CUE en CHD (français)](fr/how-to/convert-to-chd-browser.md)
+- [Convertir RVZ en ISO (français)](fr/how-to/convert-rvz-to-iso-browser.md)
+- [Comment patcher une ROM (français)](fr/how-to/apply-rom-patches.md)
+- [Décompresser Z3DS ou ZCCI en CCI (français)](fr/how-to/extract-z3ds-browser.md)
+- [Convertir ISO en RVZ (français)](fr/how-to/convert-to-rvz-browser.md)
+- [Compresser 3DS en Z3DS et ZCCI (français)](fr/how-to/convert-to-z3ds-browser.md)
+- [Convertir CIA en CCI (français)](fr/how-to/convert-cia-to-cci-browser.md)
+- [Appliquer un patch BPS à une ROM (français)](fr/how-to/apply-bps-patch-browser.md)
+- [Appliquer un patch IPS à une ROM (français)](fr/how-to/apply-ips-patch-browser.md)
+- [Appliquer un patch xdelta (français)](fr/how-to/apply-xdelta-patch-browser.md)
+- [Corriger une erreur de somme de contrôle (français)](fr/how-to/fix-checksum-errors.md)
+- [Modifier des sauvegardes Pokémon (français)](fr/how-to/edit-pokemon-saves-browser.md)
+- [Jouer et tester des ROM dans le navigateur (français)](fr/how-to/test-roms-in-browser.md)
 
 ### From the terminal
 

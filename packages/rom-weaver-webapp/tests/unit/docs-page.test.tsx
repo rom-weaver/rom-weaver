@@ -933,6 +933,9 @@ Fixture description.
     const toIndonesian = english.getByRole("link", { name: "Bahasa Indonesia" });
     expect(toIndonesian.getAttribute("href")).toBe("/docs/id/extract-chd");
     expect(toIndonesian.getAttribute("hreflang")).toBe("id");
+    const toFrench = english.getByRole("link", { name: "Français" });
+    expect(toFrench.getAttribute("href")).toBe("/docs/fr/extract-chd");
+    expect(toFrench.getAttribute("hreflang")).toBe("fr");
     expect(document.querySelector(".docs-article")?.hasAttribute("lang")).toBe(false);
     expect(document.querySelector(".docs-article")?.getAttribute("translate")).toBe("yes");
     english.unmount();
@@ -958,7 +961,7 @@ Fixture description.
   it("updates locale tags and drops stale guide metadata when soft-navigating", async () => {
     document.head.insertAdjacentHTML(
       "beforeend",
-      '<meta property="og:locale" content="en_US" /><meta property="og:locale:alternate" content="pt_BR" /><meta property="og:locale:alternate" content="es_ES" /><meta property="og:locale:alternate" content="id_ID" /><meta property="og:locale:alternate" content="de_DE" /><meta property="article:modified_time" content="2026-01-01" />',
+      '<meta property="og:locale" content="en_US" /><meta property="og:locale:alternate" content="pt_BR" /><meta property="og:locale:alternate" content="es_ES" /><meta property="og:locale:alternate" content="id_ID" /><meta property="og:locale:alternate" content="de_DE" /><meta property="og:locale:alternate" content="fr_FR" /><meta property="article:modified_time" content="2026-01-01" />',
     );
     const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
     if (!canonical) throw new Error("test head has no canonical link");
@@ -971,7 +974,7 @@ Fixture description.
       [...document.querySelectorAll<HTMLMetaElement>('meta[property="og:locale:alternate"]')].map(
         (element) => element.content,
       ),
-    ).toEqual(["pt_BR", "es_ES", "id_ID", "de_DE"]);
+    ).toEqual(["pt_BR", "es_ES", "id_ID", "de_DE", "fr_FR"]);
     expect(document.querySelector('meta[property="article:modified_time"]')).not.toBeNull();
 
     rerender(<DocsPage active slug="docs/es/extract-chd" />);
@@ -982,7 +985,7 @@ Fixture description.
       [...document.querySelectorAll<HTMLMetaElement>('meta[property="og:locale:alternate"]')].map(
         (element) => element.content,
       ),
-    ).toEqual(["en_US", "pt_BR", "id_ID", "de_DE"]);
+    ).toEqual(["en_US", "pt_BR", "id_ID", "de_DE", "fr_FR"]);
     expect(document.querySelector('meta[property="article:modified_time"]')).toBeNull();
   });
 

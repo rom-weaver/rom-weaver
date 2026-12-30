@@ -288,6 +288,8 @@ describe("the workbench shell", () => {
     ["es", "es"],
     ["en", "en"],
     ["pt-br", "pt-BR"],
+    ["id", "id"],
+    ["fr", "fr"],
   ])("marks the document language as %s once the locale is active", async (language, expected) => {
     document.documentElement.lang = "en";
     await renderRoot({ language });
@@ -1472,7 +1474,7 @@ describe("page metadata per view", () => {
         [...document.querySelectorAll('meta[property="og:locale:alternate"]')].map((meta) =>
           meta.getAttribute("content"),
         ),
-      ).toEqual(["es_ES", "de_DE", "pt_BR"]);
+      ).toEqual(["es_ES", "de_DE", "pt_BR", "id_ID", "fr_FR"]);
       expect(document.querySelector('meta[property="article:modified_time"]')).toBeNull();
       root.rerenderOnView("whats-new");
       await waitFor(() => expect(document.title).toBe(title));
@@ -1527,7 +1529,7 @@ describe("page metadata per view", () => {
         [...document.querySelectorAll('meta[property="og:locale:alternate"]')].map((meta) =>
           meta.getAttribute("content"),
         ),
-      ).toEqual(["en_US", "de_DE", "pt_BR"]);
+      ).toEqual(["en_US", "de_DE", "pt_BR", "id_ID", "fr_FR"]);
       expect(metaElements.get("name:description")?.content).toBe(route.description);
       expect(metaElements.get("property:og:url")?.content).toBe("https://rom-weaver.com/es/apply-rom-patches");
       expect(canonical.href).toBe("https://rom-weaver.com/es/apply-rom-patches");
@@ -1576,6 +1578,8 @@ describe("page metadata per view", () => {
         ["es", "https://rom-weaver.com/es/apply-rom-patches"],
         ["de", "https://rom-weaver.com/de/apply-rom-patches"],
         ["pt-BR", "https://rom-weaver.com/pt-br/apply-rom-patches"],
+        ["id", "https://rom-weaver.com/id/apply-rom-patches"],
+        ["fr", "https://rom-weaver.com/fr/apply-rom-patches"],
         ["x-default", "https://rom-weaver.com/apply-rom-patches"],
       ]);
       expect(document.querySelector('link[rel="alternate"][type="text/markdown"]')).toBeNull();

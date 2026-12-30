@@ -237,6 +237,7 @@ describe("translated guides", () => {
     { locale: "es", prefix: "es" },
     { locale: "id", prefix: "id" },
     { locale: "de", prefix: "de" },
+    { locale: "fr", prefix: "fr" },
   ];
 
   it("names every translated guide language in its own words", () => {
@@ -246,6 +247,7 @@ describe("translated guides", () => {
       "pt-BR": "Português (Brasil)",
       es: "Español",
       id: "Bahasa Indonesia",
+      fr: "Français",
     });
   });
 

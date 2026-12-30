@@ -384,7 +384,8 @@ describe("emulator runtime helpers", () => {
     expect(mapLocaleToEmulatorJsLanguage("de")).toBe("de");
     expect(mapLocaleToEmulatorJsLanguage("es")).toBe("es");
     expect(mapLocaleToEmulatorJsLanguage("en")).toBe("en");
-    expect(mapLocaleToEmulatorJsLanguage("fr")).toBe("en");
+    expect(mapLocaleToEmulatorJsLanguage("fr")).toBe("fr");
+    expect(mapLocaleToEmulatorJsLanguage("id")).toBe("en");
   });
 
   it("resolves windowed aspect ratios and RetroArch indices", () => {

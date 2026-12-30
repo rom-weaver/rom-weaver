@@ -339,7 +339,7 @@ describe("createWebappRootController over the vanilla store", () => {
   it("rejects a language with no shipped catalog", () => {
     const controller = createController();
     const before = controller.getState().settings.language;
-    controller.setLanguage("fr");
+    controller.setLanguage("it");
     expect(controller.getState().settings.language).toBe(before);
   });
 
