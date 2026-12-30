@@ -122,22 +122,25 @@ const pauseAndStoreSave = async (
 };
 
 /** The place an earlier Stop stored stays, and can be older than the in-game save, so a Resume keeps its save apart. */
-const retireStoredPlace = async (stopKey: string): Promise<void> => {
+const retireStoredPlace = async (stopKey: string, stopStartedAt: number): Promise<void> => {
   try {
-    await markEmulatorStopStateOutdated(stopKey);
+    await markEmulatorStopStateOutdated(stopKey, stopStartedAt);
   } catch (error) {
     logger.warn("could not mark the stored place as older", { message: String(error) });
   }
 };
 
 /** Resolves to false when storage refuses the place. */
-const tryStorePlace = async (place: Parameters<typeof saveEmulatorStopState>[0]): Promise<boolean> => {
+const tryStorePlace = async (
+  place: Parameters<typeof saveEmulatorStopState>[0],
+  stopStartedAt: number,
+): Promise<boolean> => {
   try {
     await saveEmulatorStopState(place);
     return true;
   } catch (error) {
     logger.warn("could not store the stop state", { message: String(error) });
-    await retireStoredPlace(place.gameId);
+    await retireStoredPlace(place.gameId, stopStartedAt);
     return false;
   }
 };
@@ -162,6 +165,8 @@ const storeStop = async (
   },
 ): Promise<StopOutcome> => {
   const player = playerWindow(frame);
+  // A Stop that another game replaced can end after a later Stop stored a newer place.
+  const startedAt = Date.now();
   // Read before a state is taken, which pauses a game whose state takes a while.
   const wasPaused = player?.EJS_emulator?.paused === true;
   const taken = await takeStopPlace(frame);
@@ -173,12 +178,13 @@ const storeStop = async (
   try {
     await pauseAndStoreSave(player?.EJS_emulator, saveId, wasPaused);
   } catch (error) {
+    await retireStoredPlace(stopKey, startedAt);
     if (mustStop) return { kind: "unstored", resume, thumbnail };
     throw error;
   }
   const hasInGameSave = storageEnabled && (await readHasInGameSave(saveId));
   if (takeFailed) {
-    if (storageEnabled) await retireStoredPlace(stopKey);
+    if (storageEnabled) await retireStoredPlace(stopKey, startedAt);
     return { hasInGameSave, kind: "failed" };
   }
   if (!(taken && resume)) {
@@ -187,7 +193,7 @@ const storeStop = async (
   }
   if (!storageEnabled) return { kind: "page", resume, thumbnail };
   const { gameName, gameLabel: label } = taken;
-  const isStored = await tryStorePlace({ data: resume, gameId: stopKey, gameName, label, thumbnail });
+  const isStored = await tryStorePlace({ data: resume, gameId: stopKey, gameName, label, thumbnail }, startedAt);
   return { hasInGameSave, kind: isStored ? "saved" : "failed", resume, thumbnail };
 };
 

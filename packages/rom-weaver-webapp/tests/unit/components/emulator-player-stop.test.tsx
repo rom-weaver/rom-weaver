@@ -276,6 +276,21 @@ describe("Stop", () => {
     expect((await readEmulatorSave(SHA1))?.stop?.outdated).toBe(true);
   });
 
+  it("marks the earlier place outdated when the in-game save cannot be stored", async () => {
+    await saveEmulatorStopState({ data: new Uint8Array([9]), gameId: SHA1, gameName: SHA1, label: "game.sfc" });
+    openView();
+    fireEvent.click(await screen.findByRole("button", { hidden: true, name: "Start from the beginning" }));
+    const { frame, player } = await play();
+    player.saveInGame([2, 3]);
+    storage.failOpens(1);
+    pressStop();
+    expect(await screen.findByText("The game is still running.")).toBeTruthy();
+    storage.failOpens(1);
+    pressStop();
+    await waitFor(() => expect(frame.isConnected).toBe(false));
+    expect((await readEmulatorSave(SHA1))?.stop?.outdated).toBe(true);
+  });
+
   it("keeps the game running when its in-game save cannot be stored, until Stop is pressed again", async () => {
     openView();
     const { frame, player } = await play();
@@ -309,6 +324,15 @@ describe("Stop", () => {
       const next = await play(undefined, "next.sfc");
       return { endFirstStop: () => act(async () => failPlace(new Error("The player is gone."))), next };
     };
+
+    it("leaves a place stored after that Stop as current", async () => {
+      const { endFirstStop } = await replaceStoppingGame();
+      vi.spyOn(Date, "now").mockReturnValue(Date.now() + 60_000);
+      await saveEmulatorStopState({ data: new Uint8Array([9]), gameId: SHA1, gameName: SHA1, label: "game.sfc" });
+      await endFirstStop();
+      await settle();
+      expect((await readEmulatorSave(SHA1))?.stop?.outdated).toBeUndefined();
+    });
 
     it("stops the next game at once", async () => {
       const { next } = await replaceStoppingGame();

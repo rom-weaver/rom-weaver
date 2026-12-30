@@ -1371,14 +1371,17 @@ const saveEmulatorStopState = async (update: EmulatorSaveUpdate & { thumbnail?: 
   announceStates(gameId);
 };
 
-/** Call this after a sync replaced the in-game save. A Resume of the stored place then keeps its save apart. */
-const markEmulatorStopStateOutdated = async (gameId: string): Promise<void> => {
+/**
+ * Call this when the in-game save can be newer than the stored place. A Resume of it then keeps its save apart. A place
+ * stored after `storedUntil` stays as it is.
+ */
+const markEmulatorStopStateOutdated = async (gameId: string, storedUntil = Number.POSITIVE_INFINITY): Promise<void> => {
   await readEmulatorSave(gameId);
   await runStateTransaction(({ games }) => {
     const request = games.get(gameId);
     request.onsuccess = () => {
       const previous = normalizeRecord(request.result);
-      if (!previous?.stop) return;
+      if (!previous?.stop || previous.stop.savedAt > storedUntil) return;
       games.put(copyRecord({ ...previous, stop: { ...previous.stop, outdated: true } }), gameId);
     };
   });

@@ -11,6 +11,7 @@ import {
   keepEmulatorPlaceApart,
   markEmulatorStopStateOutdated,
   readEmulatorSave,
+  readEmulatorStopState,
   registerEmulatorSaveBridge,
   replaceEmulatorSaveSram,
   saveEmulatorStopState,
@@ -339,6 +340,17 @@ describe("a Resume", () => {
     expect((await readEmulatorSave(SHA1))?.stop?.outdated).toBe(true);
     await undoEmulatorSaveCopy(copy);
     expect((await readEmulatorSave(SHA1))?.stop?.outdated).toBeUndefined();
+  });
+
+  it("keeps a place stored after a copy readable when the copy is undone", async () => {
+    const from = "b".repeat(40);
+    await importEmulatorSavePart({ data: new Uint8Array([9, 8]), part: "sram", sha1: from });
+    await importSave([5, 6]);
+    const copy = await copyEmulatorSaveSram({ from, label: "game.sfc", to: SHA1 });
+    await saveEmulatorStopState({ data: new Uint8Array([1, 2]), gameId: SHA1, gameName: SHA1, label: "game.sfc" });
+    await undoEmulatorSaveCopy(copy);
+    expect(Array.from((await readEmulatorStopState(SHA1))?.data ?? [])).toEqual([1, 2]);
+    expect((await readEmulatorSave(SHA1))?.stop?.outdated).toBe(true);
   });
 
   it("marks the place outdated when a whole backup replaces the save", async () => {
