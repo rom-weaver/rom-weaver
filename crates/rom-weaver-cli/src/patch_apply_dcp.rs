@@ -12,6 +12,7 @@ use crate::dcp::rebuild_track_to_writer;
 use crate::gdrom::{GD_HIGH_DENSITY_START_LBA, GdRomFs, IsoTimestamp};
 
 use super::patch_apply::warn_on_rom_name_mismatch;
+use super::patch_apply_disc::DiscContext;
 use super::weave_apply::WeaveApplyResolution;
 use super::*;
 use crate::patch_apply::{dcp_flag_conflict, flag_conflict_report};
@@ -43,14 +44,12 @@ pub(super) const DCP_NEEDS_DISC_SHEET: &str =
 impl CliApp {
     /// Whether this applies a `.dcp` without a weave, which could name the output and the disc.
     pub(super) fn is_plain_dcp_apply(&self, args: &PatchApplyCommand) -> bool {
-        args.patches.iter().any(|patch| Self::is_dcp_patch(patch))
-            && matches!(self.detect_weave_apply_source(args), Ok(None))
+        self.applies_dcp(args) && matches!(self.detect_weave_apply_source(args), Ok(None))
     }
 
     /// Fails a `.dcp` apply whose output format cannot store its disc sheet, for the run and the dry run.
     pub(super) fn plan_dcp_compression_input(&self, args: &PatchApplyCommand) -> Result<()> {
-        let is_dcp = args.patches.iter().any(|patch| Self::is_dcp_patch(patch));
-        if !is_dcp {
+        if !self.applies_dcp(args) {
             return Ok(());
         }
         let options = Self::parse_patch_apply_compression_options(
@@ -70,6 +69,48 @@ impl CliApp {
         }
         self.plan_patch_apply_compression(output, &args.input, &options, Some(&args.input))
             .map(|_plan| ())
+    }
+
+    /// Refuses an output that would overwrite a source, or a disc file without `--force`.
+    fn check_dcp_destinations(
+        &self,
+        args: &PatchApplyCommand,
+        disc: &DiscContext,
+        options: &PatchApplyCompressionOptions,
+        sources: &[PathBuf],
+    ) -> Result<()> {
+        let Some(output) = args.output.as_deref() else {
+            return Ok(());
+        };
+        let with_disc = || [sources, &Self::disc_source_paths(disc)].concat();
+        if options.enabled {
+            let plan = self.resolve_patch_apply_compression_plan(output, &args.input, options)?;
+            return Self::ensure_patch_output_preserves_sources(
+                &plan.output_path,
+                &with_disc(),
+                Some(plan.format.as_str()),
+            );
+        }
+        if dcp_writes_track_only(output, options) {
+            return Self::ensure_patch_output_preserves_sources(output, &with_disc(), None);
+        }
+        Self::validate_disc_output_destinations(disc, output, sources, args.force)
+    }
+
+    /// [`Self::check_dcp_destinations`] for a dry run of a disc sheet.
+    pub(super) fn plan_dcp_destinations(&self, args: &PatchApplyCommand) -> Result<()> {
+        let Some(disc) = self.build_dcp_disc_context(&args.input)? else {
+            return Ok(());
+        };
+        let options = Self::parse_patch_apply_compression_options(
+            args.no_compress,
+            args.compress_format.clone(),
+            args.compress_codec.clone(),
+            args.compress_level,
+        )?;
+        let mut sources = args.patches.clone();
+        sources.push(args.input.clone());
+        self.check_dcp_destinations(args, &disc, &options, &sources)
     }
 
     /// Run `patch apply` for a `.dcp` patch. Invoked from
@@ -183,31 +224,8 @@ impl CliApp {
             .output
             .as_deref()
             .expect("output validated by run_patch_apply");
-        if compression_options.enabled {
-            let plan = match self.resolve_patch_apply_compression_plan(
-                output,
-                &args.input,
-                &compression_options,
-            ) {
-                Ok(plan) => plan,
-                Err(error) => return fail_error("validate", error),
-            };
-            sources.extend(Self::disc_source_paths(&disc));
-            if let Err(error) = Self::ensure_patch_output_preserves_sources(
-                &plan.output_path,
-                &sources,
-                Some(plan.format.as_str()),
-            ) {
-                return fail_error("validate", error);
-            }
-        } else if dcp_writes_track_only(output, &compression_options) {
-            sources.extend(Self::disc_source_paths(&disc));
-            if let Err(error) = Self::ensure_patch_output_preserves_sources(output, &sources, None)
-            {
-                return fail_error("validate", error);
-            }
-        } else if let Err(error) =
-            Self::validate_disc_output_destinations(&disc, output, &sources, args.force)
+        if let Err(error) =
+            self.check_dcp_destinations(&args, &disc, &compression_options, &sources)
         {
             return fail_error("validate", error);
         }

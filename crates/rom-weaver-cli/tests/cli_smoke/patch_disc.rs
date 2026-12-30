@@ -3412,9 +3412,25 @@ fn patch_apply_dcp_dry_run_refuses_the_inputs_the_run_refuses() {
         0,
     );
     fs::copy(temp.child("disc.zip").path(), temp.child("mod.dcp").path()).expect("ZIP DCP");
+    command_stdout(
+        &[
+            "compress",
+            "--input",
+            &path("mod.dcp"),
+            "--format",
+            "zip",
+            "--output",
+            &path("mod.zip"),
+        ],
+        0,
+    );
     let out = path("out.bin");
+    let track = path("track03.bin");
+    let sheet = path("new.gdi");
+    let source_tracks = ["track01.bin", "track02.bin", "track03.bin"]
+        .map(|name| fs::read(temp.child(name).path()).expect("source track"));
     let plain = ["--no-compress", "-o", &out];
-    let cases: [(&str, &[&str], i32, &str); 5] = [
+    let cases: [(&str, &[&str], i32, &str); 9] = [
         ("disc.gdi", &["--no-compress"], 1, "requires --output"),
         ("track03.bin", &plain, 1, "requires a disc-sheet"),
         ("disc.zip", &plain, 1, "requires a disc-sheet"),
@@ -3425,12 +3441,45 @@ fn patch_apply_dcp_dry_run_refuses_the_inputs_the_run_refuses() {
             1,
             "--select picks a file",
         ),
+        (
+            "disc.gdi",
+            &["--no-compress", "-o", &out, "--target", "track03.bin"],
+            2,
+            "ignores --target",
+        ),
+        (
+            "disc.gdi",
+            &["--no-compress", "-o", &out, "--expect-in", "crc32=00000000"],
+            2,
+            "--expect-in",
+        ),
+        (
+            "disc.gdi",
+            &["--no-compress", "-o", &track, "--force"],
+            1,
+            "track03.bin",
+        ),
+        (
+            "disc.gdi",
+            &["--no-compress", "-o", &sheet, "--force"],
+            1,
+            "resolve to the same file",
+        ),
     ];
     for (input, flags, code, message) in cases {
-        for dry_run in [false, true] {
+        for (patch, dry_run) in [
+            ("mod.dcp", false),
+            ("mod.dcp", true),
+            ("mod.zip", false),
+            ("mod.zip", true),
+        ] {
+            // `--select` is valid for the archive, and a dry run does not extract it.
+            if patch == "mod.zip" && flags.contains(&"--select") {
+                continue;
+            }
             let mut args = ["patch", "apply"].map(String::from).to_vec();
             args.extend(["-i".to_string(), path(input), "--patch".to_string()]);
-            args.push(path("mod.dcp"));
+            args.push(path(patch));
             args.extend(flags.iter().map(ToString::to_string));
             if dry_run {
                 args.push("--dry-run".to_string());
@@ -3446,4 +3495,14 @@ fn patch_apply_dcp_dry_run_refuses_the_inputs_the_run_refuses() {
         }
     }
     assert!(!temp.child("out.bin").path().exists());
+    for (name, source) in ["track01.bin", "track02.bin", "track03.bin"]
+        .iter()
+        .zip(source_tracks)
+    {
+        assert_eq!(
+            fs::read(temp.child(name).path()).expect("track"),
+            source,
+            "{name}"
+        );
+    }
 }

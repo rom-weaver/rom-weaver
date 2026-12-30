@@ -70,10 +70,48 @@ impl CliApp {
     /// entry, or a nested archive / disc image that may hold one, is worth the probe, so other
     /// archives are extracted (and prompted for) once by the main path.
     fn archive_lists_dcp_entry(&self, patch: &Path, context: &OperationContext) -> bool {
-        let Some(handler) = self.containers.probe(patch) else {
+        self.list_patch_archive(patch, context)
+            .is_some_and(|entries| {
+                entries.iter().any(|entry| {
+                    Self::is_dcp_patch(Path::new(entry)) || self.is_nested_archive_name(entry)
+                })
+            })
+    }
+
+    /// Whether the patches are a `.dcp`, or one archive that lists a `.dcp` as its only patch.
+    /// Lists the archive without extracting it. A selection or a nested archive gives `false`.
+    pub(crate) fn applies_dcp(&self, args: &PatchApplyCommand) -> bool {
+        if args.patches.iter().any(|patch| Self::is_dcp_patch(patch)) {
+            return true;
+        }
+        let [patch] = args.patches.as_slice() else {
             return false;
         };
-        handler
+        if args.no_extract
+            || !args.select.is_empty()
+            || args.patch_select.iter().any(|select| !select.is_empty())
+        {
+            return false;
+        }
+        let Some(entries) = self.list_patch_archive(patch, &self.context(args.threads)) else {
+            return false;
+        };
+        let is_dcp = |entry: &&String| Self::is_dcp_patch(Path::new(entry));
+        entries.iter().filter(is_dcp).count() == 1
+            && !entries.iter().filter(|entry| !is_dcp(entry)).any(|entry| {
+                is_patch_filter_candidate_name(entry) || self.is_nested_archive_name(entry)
+            })
+    }
+
+    fn is_nested_archive_name(&self, entry: &str) -> bool {
+        self.containers
+            .find_by_output_extension(Path::new(entry))
+            .is_some()
+    }
+
+    fn list_patch_archive(&self, patch: &Path, context: &OperationContext) -> Option<Vec<String>> {
+        self.containers
+            .probe(patch)?
             .list_entries(
                 &ContainerProbeRequest {
                     source: patch.to_path_buf(),
@@ -82,15 +120,7 @@ impl CliApp {
                 },
                 context,
             )
-            .is_ok_and(|entries| {
-                entries.iter().any(|entry| {
-                    Self::is_dcp_patch(Path::new(entry))
-                        || self
-                            .containers
-                            .find_by_output_extension(Path::new(entry))
-                            .is_some()
-                })
-            })
+            .ok()
     }
 
     pub(crate) fn is_dcp_patch(path: &Path) -> bool {
