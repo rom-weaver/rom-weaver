@@ -33,6 +33,7 @@ import {
   useEmulatorSession,
   type EmulatorSessionEntry,
 } from "./emulator-session-store.ts";
+import { RemoteLaunchNotice } from "./remote-launch-notice.tsx";
 import { reconcileRemoteLaunch, useRemoteLaunchSync } from "./remote-launch-sync.ts";
 import { createEmulatorGameIdentity } from "./components/emulator-document.ts";
 import { EmulatorPlayerArea, PlayerHeaderButtons } from "./emulator-player.tsx";
@@ -1655,12 +1656,13 @@ const EmulatorTestView = ({
                 menuSlot={copySlot}
                 onDismissed={() => playerToast.showToast(localizer.message("ui.player.copyFromMenu"))}
                 playerFrame={offerSlot}
-                saveId={saveId}
+                saveId={remoteLaunch.syncedSaveId}
               />
               <SaveStorageOffNotice storageEnabled={settings.emulatorSaveStorageEnabled !== false} />
               <SaveLoadMessage message={saveReport.saveMessage} />
               <SaveWarningsNotice warnings={saveReport.shownSaveWarnings} />
               <PlayerLoadNotice status={playerLoad} />
+              <RemoteLaunchNotice syncing={remoteLaunch.syncing} />
               <EmulatorPlayerArea
                 blocked={webglBlocked}
                 core={currentCore}

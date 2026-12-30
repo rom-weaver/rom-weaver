@@ -28,13 +28,13 @@ import {
   writeSyncCursor,
   type SaveSyncConflict,
   type SyncCursor,
+  isRunningSave,
 } from "../../lib/remote/save-sync-state.ts";
 import {
   importPs2MemoryCard,
   isEmptySram,
   isEmulatorSaveStorageEnabled,
   isErasedPsxCard,
-  isPs2MemoryCard,
   listEmulatorSaveSha1s,
   PS2_MEMORY_CARD_ID,
   readEmulatorSave,
@@ -59,6 +59,7 @@ import {
   formatConflictStamp,
   formatSaveFileName,
   hashBytes,
+  isValidDiskSram,
 } from "./local-folder-save-sync.ts";
 
 const logger = createLogger("remote-save-sync");
@@ -161,7 +162,7 @@ const withPull = async (saveId: string, action: () => Promise<unknown>) => {
 
 const inspectSram = (saveId: string, bytes: Uint8Array): ReturnType<SyncItem["inspect"]> => {
   if (bytes.byteLength === 0 || isEmptySram(bytes)) return "blank";
-  return saveId === PS2_MEMORY_CARD_ID && !isPs2MemoryCard(bytes) ? "foreign" : "ok";
+  return isValidDiskSram(saveId, bytes) ? "ok" : "foreign";
 };
 
 const sramItem = (saveId: string, name: string | undefined): SyncItem => {
@@ -179,7 +180,8 @@ const sramItem = (saveId: string, name: string | undefined): SyncItem => {
       if (!sram) return undefined;
       // A card erased in-game counts only after a sync, so a new blank card never takes the place of a save.
       if (cursor && isErasedPsxCard(sram)) return sram;
-      return inspectSram(saveId, sram) === "ok" ? sram : undefined;
+      // A card this app cannot import is still returned, so that nothing is pulled over it.
+      return inspectSram(saveId, sram) === "blank" ? undefined : sram;
     },
     saveId,
     writeLocal: (bytes) =>
@@ -369,6 +371,7 @@ const syncItem = async (
   const server = await readServerCopy(task);
   if (server.foreign) return { status: "foreign" };
   const local = await readLocalCopy(task);
+  if (local && item.inspect(local.bytes) === "foreign") return { status: "foreign" };
   const decision = decideSync(local?.sha ?? null, server.sha, task.cursor);
   if (decision === "conflict") return settleConflict(task, { keep, local, server });
   if (decision === "push" && local) return sendLocal(task, local);
@@ -384,12 +387,7 @@ type SyncSummary = {
   failure?: unknown;
 };
 
-type SyncOptions = {
-  keep?: "device" | "server";
-  pull: boolean;
-  /** The game in the player now, whose saves must not be replaced under it. */
-  runningSaveId?: () => string | undefined;
-};
+type SyncOptions = { keep?: "device" | "server"; pull: boolean };
 
 /** A failure that every later file would meet too, so the run stops at it. */
 const endsRun = (error: unknown, { listed, expired }: { listed: boolean; expired: boolean }) => {
@@ -400,9 +398,9 @@ const endsRun = (error: unknown, { listed, expired }: { listed: boolean; expired
   return refused || expired || unreachable;
 };
 
-/** Under a running game only this device's copy can win a conflict, as that replaces nothing here. */
-const optionsFor = (item: SyncItem, { keep, pull, runningSaveId }: SyncOptions) => {
-  if (item.saveId === undefined || item.saveId !== runningSaveId?.()) return { keep, pull };
+/** Under a running player only this device's copy can win a conflict, as that replaces nothing here. */
+const optionsFor = (item: SyncItem, { keep, pull }: SyncOptions) => {
+  if (!isRunningSave(item.saveId)) return { keep, pull };
   return { keep: keep === "device" ? keep : undefined, pull: false };
 };
 
@@ -480,7 +478,7 @@ const reportSummary = ({ conflicts, failure, foreign }: SyncSummary, saveId?: st
 /** Syncs `items`, then asks about the ones where both copies changed. */
 const syncAndAsk = async (
   items: readonly SyncItem[],
-  { launch, runningSaveId }: { launch?: boolean; runningSaveId?: () => string | undefined },
+  { launch }: { launch?: boolean },
 ): Promise<SyncSummary | null> => {
   const run = (subset: readonly SyncItem[], options: SyncOptions) => {
     // A game start has one limit for the wait and every request. It starts again after the visitor answers.
@@ -490,14 +488,14 @@ const syncAndAsk = async (
       return connection ? syncItems(connection, subset, options) : null;
     }, deadline);
   };
-  const summary = await run(items, { pull: true, runningSaveId });
+  const summary = await run(items, { pull: true });
   if (!summary?.conflicts.length) return summary;
   const choice = await askSaveSyncChoice(summary.conflicts);
   if (choice === "later") return summary;
   const keys = new Set(summary.conflicts.map((conflict) => conflict.key));
   const settled = await run(
     items.filter((item) => keys.has(itemKey(item))),
-    { keep: choice, pull: true, runningSaveId },
+    { keep: choice, pull: true },
   );
   if (!settled) return summary;
   return { conflicts: settled.conflicts, failure: summary.failure ?? settled.failure, foreign: summary.foreign };
@@ -596,11 +594,7 @@ const syncRemoteSavesOnLaunch = async ({
 };
 
 /** Syncs the settings and every game with a save on this device. */
-const syncAllRemoteSaves = async ({
-  runningSaveId,
-}: {
-  runningSaveId?: () => string | undefined;
-} = {}): Promise<void> => {
+const syncAllRemoteSaves = async (): Promise<void> => {
   if (!isSaveSyncEnabled()) return;
   startRemoteSaveSync();
   try {
@@ -612,7 +606,7 @@ const syncAllRemoteSaves = async ({
         if (record) items.push(...gameItems(saveId, { name: record.label, sram: true }));
       }
     }
-    const summary = await syncAndAsk([settingsItem(), ...items], { runningSaveId });
+    const summary = await syncAndAsk([settingsItem(), ...items], {});
     if (summary && reportSummary(summary)) {
       publishSaveSyncNotice({ kind: "synced", messageId: "ui.saveSync.synced" });
     }

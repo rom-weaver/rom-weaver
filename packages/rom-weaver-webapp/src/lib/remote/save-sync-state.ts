@@ -151,7 +151,21 @@ const askSaveSyncChoice = (conflicts: SaveSyncConflict[]): Promise<SaveSyncChoic
 };
 
 export type { SaveSyncChoice, SaveSyncConflict, SaveSyncQuestion, SyncCursor };
+let runningSaveId: string | undefined;
+
+/** Names the save that a mounted player holds in memory, until the returned function runs. */
+const holdRunningSave = (saveId: string) => {
+  runningSaveId = saveId;
+  return () => {
+    if (runningSaveId === saveId) runningSaveId = undefined;
+  };
+};
+
+const isRunningSave = (saveId: string | undefined) => saveId !== undefined && saveId === runningSaveId;
+
 export {
+  holdRunningSave,
+  isRunningSave,
   askSaveSyncChoice,
   isSaveSyncEnabled,
   publishSaveSyncNotice,

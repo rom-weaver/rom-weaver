@@ -10,6 +10,8 @@ import {
   setMsu1Files,
   type EmulatorSessionEntry,
 } from "../../../src/public/react/emulator-session-store.ts";
+import { saveRemoteServer } from "../../../src/lib/remote/remote-server.ts";
+import { setSaveSyncEnabled } from "../../../src/lib/remote/save-sync-state.ts";
 import { EmulatorTestView } from "../../../src/public/react/emulator-test-view.tsx";
 import { RomWeaverSettingsProvider } from "../../../src/public/react/settings-context.tsx";
 import {
@@ -27,7 +29,9 @@ import {
 import { attachPlayer, createMemoryIndexedDb } from "../emulator-player-fixture.ts";
 
 const planPack = vi.hoisted(() => vi.fn());
+const syncOnLaunch = vi.hoisted(() => vi.fn());
 
+vi.mock("../../../src/storage/browser/remote-save-sync.ts", () => ({ syncRemoteSavesOnLaunch: syncOnLaunch }));
 vi.mock("../../../src/platform/browser/browser-msu1-api.ts", () => ({ planBrowserMsu1Pack: planPack }));
 vi.mock("../../../src/public/react/emulator-game-urls.ts", () => ({
   createEmulatorGameUrl: () => "blob:game",
@@ -472,4 +476,27 @@ it.each([
   openView(row.saveStorage);
   await findFrame();
   expect(screen.queryByText("Your saves are not being kept.") !== null).toBe(row.shown);
+});
+
+describe("a game started with save sync on", () => {
+  afterEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    delete document.documentElement.dataset.alphaToolsEnabled;
+  });
+
+  it("has no player until the server was checked", async () => {
+    document.documentElement.dataset.alphaToolsEnabled = "true";
+    saveRemoteServer({ kind: "webdav", rootUrl: "https://host.example/dav/", username: "me" }, "secret");
+    setSaveSyncEnabled(true);
+    let answer: () => void = () => undefined;
+    syncOnLaunch.mockReturnValue(new Promise<void>((resolve) => (answer = resolve)));
+    addEntry(entry());
+    openView();
+    await waitFor(() => expect(syncOnLaunch).toHaveBeenCalled());
+    await settle();
+    expect(screen.queryByTitle("EmulatorJS test for game.sfc")).toBeNull();
+    await act(async () => answer());
+    await findFrame();
+  });
 });

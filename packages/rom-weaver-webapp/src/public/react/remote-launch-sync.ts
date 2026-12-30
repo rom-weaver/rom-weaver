@@ -52,7 +52,8 @@ const useRemoteLaunchSync = ({
   /** Holds the player on `check` and on the sync alike. */
   const gate = <T extends { checking: boolean }>(check: T): T => ({ ...check, checking: check.checking || syncing });
   /** `markSynced` is for a load that already synced, before it made its entry current. */
-  return { gate, markSynced: setMarkedId, syncing };
+  /** `syncedSaveId` waits too, for what reads the stored save beside the player. */
+  return { gate, markSynced: setMarkedId, syncedSaveId: syncing ? undefined : saveId, syncing };
 };
 
 export { reconcileRemoteLaunch, useRemoteLaunchSync };
