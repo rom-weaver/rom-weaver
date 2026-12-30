@@ -9,6 +9,7 @@ import {
   listEmulatorStateSlots,
   loadEmulatorSaveSlots,
   registerEmulatorSaveBridge,
+  rememberEmulatorGameKey,
   saveEmulatorStateSlot,
   writeEmulatorSave,
 } from "../../src/storage/browser/emulator-saves.ts";
@@ -223,6 +224,25 @@ describe("emulator state slots", () => {
     await importEmulatorSave(blob);
     expect(await player.load(1)).toEqual(save.state);
     player.dispose();
+  });
+
+  it("replaces slot 1 of a conflict record from an old Export all entry that kept its ID", async () => {
+    const conflictId = `${gameId}-conflict`;
+    await saveEmulatorStateSlot({ ...backup, gameId: conflictId, slot: 1, data: new Uint8Array([1]), savedAt: 10 });
+    const state = new Uint8Array([2]);
+    const copy = { ...backup, gameId: conflictId, label: "Game (conflicting copy)", state };
+    const legacy = JSON.parse(await createEmulatorSaveExport(copy, conflictId).blob.text());
+    delete legacy.conflictCopy;
+    expect(legacy.version).toBe(3);
+    await importEmulatorSave(new Blob([JSON.stringify(legacy)]));
+    expect((await listEmulatorSaves()).find((save) => save.gameId === conflictId)?.state).toEqual(state);
+  });
+
+  it("keeps the game key of the record an import replaces", async () => {
+    await writeEmulatorSave(backup);
+    await rememberEmulatorGameKey(gameId, "game-key");
+    await importEmulatorSave(createEmulatorSaveExport(backup).blob);
+    expect((await record())?.gameKey).toBe("game-key");
   });
 
   it("exports every slot and restores them on import", async () => {

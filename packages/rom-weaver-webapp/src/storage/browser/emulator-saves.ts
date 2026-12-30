@@ -556,9 +556,9 @@ const storeConflict = (
 };
 
 /** The first record's states win; the second fills the slots the first leaves empty. */
-const mergeSlots = (kept: EmulatorSaveRecord, other: EmulatorSaveRecord): EmulatorStateSlotMeta[] => {
+const mergeSlots = (kept: EmulatorSaveRecord, other?: EmulatorSaveRecord): EmulatorStateSlotMeta[] => {
   const occupied = new Set([...(kept.slots ?? []).map((meta) => meta.slot), ...(kept.state ? [1] : [])]);
-  return [...(kept.slots ?? []), ...(other.slots ?? []).filter((meta) => !occupied.has(meta.slot))].sort(
+  return [...(kept.slots ?? []), ...(other?.slots ?? []).filter((meta) => !occupied.has(meta.slot))].sort(
     (left, right) => left.slot - right.slot,
   );
 };
@@ -1509,7 +1509,10 @@ const isSaveHeader = (value: unknown): value is Record<string, unknown> =>
 // Older individual exports kept only the player-generated label after rewriting the ID.
 const isConflictExport = (value: Record<string, unknown>) =>
   value.conflictCopy === true ||
-  (value.conflictCopy === undefined && typeof value.label === "string" && value.label.endsWith(" (conflicting copy)"));
+  (value.conflictCopy === undefined &&
+    !isConflictingCopy(String(value.gameId)) &&
+    typeof value.label === "string" &&
+    value.label.endsWith(" (conflicting copy)"));
 
 const parseEmulatorSaveExport = (value: unknown): EmulatorSaveRecord => {
   if (!isSaveHeader(value) || typeof value.gameId !== "string" || !value.gameId || typeof value.gameName !== "string") {
@@ -1631,10 +1634,15 @@ const writeEmulatorSave = async (record: EmulatorSaveRecord): Promise<void> => {
       const written = {
         ...next,
         state: accepted.has(1) ? next.state : current?.state,
-        slots: [
-          ...(current?.slots ?? []).filter(({ slot }) => !accepted.has(slot)),
-          ...slots.filter(({ slot }) => accepted.has(slot)),
-        ].sort((left, right) => left.slot - right.slot),
+        slots: mergeSlots(
+          {
+            ...next,
+            state: accepted.has(1) ? next.state : undefined,
+            slots: next.slots?.filter(({ slot }) => accepted.has(slot)),
+          },
+          current,
+        ),
+        ...gameKeyField(gameId, current),
         recent: current?.recent,
         stop: current?.stop,
       };
