@@ -116,6 +116,7 @@ class CreateWorkflowController<TSource, TDestination> extends BaseWorkflowContro
   CreateSettings,
   CreateWorkflowSnapshot
 > {
+  protected override readonly dropsIdleAbort = true;
   private readonly sourceStages: StagedRomSourceController<TSource, InternalSourceState>;
   private patchType?: PatchFormat | string;
   private outputName = "";
@@ -264,15 +265,6 @@ class CreateWorkflowController<TSource, TDestination> extends BaseWorkflowContro
         ...(result.warnings?.length ? { warnings: result.warnings } : {}),
       };
     });
-  }
-
-  /**
-   * A cancel that arrives while no operation is active or queued has nothing to stop; storing it
-   * would reject the next unrelated operation. Disposal still aborts unconditionally.
-   */
-  override abort(reason?: unknown): void {
-    if (!(this.disposed || this.isBusy())) return;
-    super.abort(reason);
   }
 
   async dispose(): Promise<void> {

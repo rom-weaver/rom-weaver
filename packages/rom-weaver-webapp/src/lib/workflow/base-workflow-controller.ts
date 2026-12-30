@@ -130,7 +130,14 @@ abstract class BaseWorkflowController<
     else options.signal?.addEventListener("abort", () => this.abort(options.signal?.reason), { once: true });
   }
 
+  /**
+   * Set where a cancel with no operation active or queued has nothing to stop.
+   * Storing it would reject the next unrelated operation. Disposal still aborts unconditionally.
+   */
+  protected readonly dropsIdleAbort: boolean = false;
+
   abort(reason?: unknown): void {
+    if (this.dropsIdleAbort && !(this.disposed || this.isBusy())) return;
     if (!this.abortController.signal.aborted) this.abortController.abort(reason);
   }
 

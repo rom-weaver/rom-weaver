@@ -977,8 +977,8 @@ const useLocalApplyPatchFormSession = ({
     (nextInputs: BinarySource[]) => {
       setChecksumOverride("off");
       retireOutput();
-      // The same ROM added again is not staged again, so its patch checks and the staging pass that may
-      // still be loading it MUST stay current: nothing else would finish the row or let Apply start.
+      // The same ROM added again is not staged again. So its patch checks and any staging pass still
+      // loading it MUST stay current. Nothing else would finish the row or let Apply start.
       const sameInputs = sameBinarySourceLists(nextInputs, effectiveInputs);
       if (!sameInputs) {
         inputStageMachine.nextRunGeneration();

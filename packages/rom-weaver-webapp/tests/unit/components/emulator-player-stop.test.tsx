@@ -141,6 +141,54 @@ describe("exports", () => {
   });
 });
 
+/** The player of `frame` says that it could not load the stored save. */
+const failSaveLoad = (frame: HTMLIFrameElement) =>
+  act(() => {
+    window.dispatchEvent(
+      new MessageEvent("message", {
+        data: { gameId: SHA1, kind: "sram-load-failed", source: "rom-weaver-emulator" },
+        origin: window.location.origin,
+        source: frame.contentWindow,
+      }),
+    );
+  });
+const findSaveFailure = () => screen.queryByText(/EmulatorJS could not load the save bytes/);
+
+describe("a save that failed to load", () => {
+  it("is not reported for the player that Stop restarts, which reports its own failure", async () => {
+    openView();
+    const { frame } = await play();
+    failSaveLoad(frame);
+    await settle();
+    expect(findSaveFailure()).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { hidden: true, name: "Dismiss" }));
+    expect(findSaveFailure()).toBeNull();
+
+    pressStop();
+    await settle();
+    fireEvent.click(await findResume());
+    const next = await findFrame();
+    expect(findSaveFailure()).toBeNull();
+
+    failSaveLoad(next);
+    expect(findSaveFailure()).toBeTruthy();
+  });
+
+  it("is not reported after the same ROM is loaded again", async () => {
+    openView();
+    const { frame } = await play();
+    failSaveLoad(frame);
+    expect(findSaveFailure()).toBeTruthy();
+
+    act(() => disposeEntry("game"));
+    act(() => {
+      addEntry(entry({ id: "game-again" }));
+    });
+    await waitFor(async () => expect(await findFrame()).not.toBe(frame));
+    expect(findSaveFailure()).toBeNull();
+  });
+});
+
 describe("Stop", () => {
   it("removes the player only after the last save and the place are stored, then resumes there", async () => {
     let finishPicture: (picture: undefined) => void = () => undefined;

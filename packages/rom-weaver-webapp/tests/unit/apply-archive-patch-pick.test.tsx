@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-/** Changing the patch list after picking from a patch archive: the real form over the real workflow, with fake file preparation. */
+/** Changing the patch list after picking from a patch archive. Runs the real form over the real workflow, with fake file preparation. */
 import { act, fireEvent, render } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyIdentifyDeployment } from "./empty-identify-deployment.ts";

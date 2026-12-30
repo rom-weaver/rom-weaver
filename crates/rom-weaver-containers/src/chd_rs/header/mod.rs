@@ -880,7 +880,6 @@ fn read_v3_header<F: Read + Seek>(header: &RawHeaderV3, chd: &mut F) -> Result<H
     let sha1 = header.sha1;
     let parent_sha1 = header.parent_sha1;
     let unit_bytes = guess_unit_bytes(chd, meta_offset).unwrap_or(hunk_bytes);
-    // guard divide by zero
     if unit_bytes == 0 {
         return Err(Error::InvalidData);
     }
@@ -916,7 +915,6 @@ fn read_v4_header<F: Read + Seek>(header: &RawHeaderV4, chd: &mut F) -> Result<H
     let raw_sha1 = header.raw_sha1;
 
     let unit_bytes = guess_unit_bytes(chd, meta_offset).unwrap_or(hunk_bytes);
-    // guard divide by zero
     if unit_bytes == 0 {
         return Err(Error::InvalidData);
     }

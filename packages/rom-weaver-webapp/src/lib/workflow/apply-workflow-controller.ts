@@ -183,6 +183,7 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
   ApplySettings,
   ApplyWorkflowSnapshot
 > {
+  protected override readonly dropsIdleAbort = true;
   private readonly ownedSourceRefCounts = new Map<unknown, number>();
   private readonly retainUncompressedOutput: ApplyWorkflowOptions["retainUncompressedOutput"];
   private disposing = false;
@@ -287,7 +288,7 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
   }
 
   /** Each staged archive that one picked patch replaced, with that patch's source. A host that adds its
-   * patches again MUST add the picked source, or the archive asks for the pick again. */
+   * patches again MUST add the picked source. Otherwise the archive asks for the pick again. */
   getPickedPatchSources(): Map<TSource, TSource> {
     return new Map(this.patches.flatMap(({ pickedFrom, source }) => (pickedFrom ? [[pickedFrom, source]] : [])));
   }
@@ -1170,9 +1171,9 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
 
   async dispose(): Promise<void> {
     if (this.disposed) return;
-    // The `abort` override ignores a cancel while idle, but work that starts from here on MUST be rejected.
+    // `abort` ignores a cancel while idle. Work that starts from here on MUST still be rejected.
     this.disposing = true;
-    super.abort();
+    this.abortController.abort();
     // Abort does not unwind an operation that is already running, and the
     // releases below only cover what this workflow owns right now. Anything an
     // in-flight operation stages after them is left with no owner.
@@ -1215,15 +1216,6 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
           error,
         });
       });
-  }
-
-  /**
-   * A cancel that arrives while no operation is active or queued has nothing to stop; storing it
-   * would reject the next unrelated operation. Disposal still aborts unconditionally.
-   */
-  override abort(reason?: unknown): void {
-    if (!(this.disposed || this.isBusy())) return;
-    super.abort(reason);
   }
 
   private mutate<TValue>(operation: string, callback: () => Promise<TValue>): Promise<TValue> {

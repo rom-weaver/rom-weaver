@@ -971,7 +971,8 @@ impl RomWeaverApp {
             Commands::Tools(ToolsCommands::Lpl(args)) => Commands::Playlist(args.into()),
             command => command,
         };
-        // A .lpl playlist lists a multi-ROM archive as unidentified instead of asking which ROM to use.
+        // A `.lpl` run never asks which ROM to use in a multi-ROM archive.
+        // It counts the archive as unidentified.
         let prompts_allowed = !matches!(&command, Commands::Playlist(args) if args.writes_lpl());
         let app = CliApp::new_with_dry_run(
             reporter,

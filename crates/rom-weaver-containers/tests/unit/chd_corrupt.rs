@@ -1,6 +1,6 @@
 //! Corrupt CHD input must return an error, never panic.
 //!
-//! In the browser a panic is a WebAssembly trap, which leaves the whole job without an answer.
+//! In the browser, a panic is a WebAssembly trap. The whole job then gets no answer.
 
 use std::io::{Cursor, Write};
 
@@ -42,7 +42,8 @@ fn pack_bits(values: impl IntoIterator<Item = (u32, u32)>) -> Vec<u8> {
         .collect()
 }
 
-/// An RLE Huffman tree for 16-bit codes where only codes 0 and 1 are used, one bit each.
+/// A run-length (RLE) Huffman tree for 16-bit codes.
+/// Only codes 0 and 1 are used, one bit each.
 fn two_code_tree(num_codes: u32) -> Vec<u8> {
     let mut values = vec![1, 1, 1, 1];
     let mut unused = num_codes - 2;
@@ -107,7 +108,7 @@ fn cd_hunks_shorter_than_their_header_lengths_are_errors() {
         codec.decompress(&compressed, &mut output).unwrap();
         assert!(output == hunk, "{name}: a valid hunk still decodes");
 
-        // The sector data length follows the ECC flags, in 3 bytes for hunks of 64 KiB and up.
+        // The sector data length follows the ECC flags. It takes 3 bytes for hunks of 64 KiB and up.
         let ecc_bytes = frames.div_ceil(8) as usize;
         let len_bytes = if hunk_bytes < 65536 { 2 } else { 3 };
         for len in 0..=ecc_bytes + len_bytes {
@@ -206,7 +207,7 @@ fn invalid_huffman_trees_are_errors() {
         );
     }
 
-    // The same excess of one-bit codes in the small tree that encodes a hunk's own tree.
+    // The same excess of one-bit codes in the small tree that encodes a hunk's tree.
     let small_tree = pack_bits([(1, 3), (0, 3)].into_iter().chain([(1, 3); 23]));
     assert!(matches!(
         HuffmanCodec::new(64)
@@ -216,24 +217,30 @@ fn invalid_huffman_trees_are_errors() {
     ));
 }
 
-/// A compressed A/V hunk header. `data` is the metadata, the audio and then the video.
-fn av_hunk(
+/// The parts of a compressed A/V hunk. `data` is the metadata, the audio and then the video.
+#[derive(Default)]
+struct AvHunk<'a> {
     meta_size: u8,
     samples: u16,
-    (width, height): (u16, u16),
+    dimensions: (u16, u16),
     tree_size: u16,
-    channel_sizes: &[u16],
-    data: &[u8],
-) -> Vec<u8> {
-    let mut hunk = vec![meta_size, channel_sizes.len() as u8];
-    for value in [samples, width, height, tree_size] {
-        hunk.extend(value.to_be_bytes());
+    channel_sizes: &'a [u16],
+    data: &'a [u8],
+}
+
+impl AvHunk<'_> {
+    fn bytes(&self) -> Vec<u8> {
+        let mut hunk = vec![self.meta_size, self.channel_sizes.len() as u8];
+        let (width, height) = self.dimensions;
+        for value in [self.samples, width, height, self.tree_size] {
+            hunk.extend(value.to_be_bytes());
+        }
+        for size in self.channel_sizes {
+            hunk.extend(size.to_be_bytes());
+        }
+        hunk.extend(self.data);
+        hunk
     }
-    for size in channel_sizes {
-        hunk.extend(size.to_be_bytes());
-    }
-    hunk.extend(data);
-    hunk
 }
 
 #[test]
@@ -248,72 +255,137 @@ fn av_hunks_with_sizes_past_their_data_are_errors() {
         ("no header", vec![0; 9], 64),
         (
             "too many channels",
-            av_hunk(0, 0, (0, 0), 0, &[0; 17], &[0]),
+            AvHunk {
+                channel_sizes: &[0; 17],
+                data: &[0],
+                ..Default::default()
+            }
+            .bytes(),
             64,
         ),
         (
             "output below the header",
-            av_hunk(0, 0, (0, 0), 0, &[], &[0]),
+            AvHunk {
+                data: &[0],
+                ..Default::default()
+            }
+            .bytes(),
             8,
         ),
         (
             "metadata past the output",
-            av_hunk(200, 0, (0, 0), 0, &[], &[0; 201]),
+            AvHunk {
+                meta_size: 200,
+                data: &[0; 201],
+                ..Default::default()
+            }
+            .bytes(),
             64,
         ),
         (
             "audio past the output",
-            av_hunk(0, 1000, (0, 0), 0, &[1], &[0; 2]),
+            AvHunk {
+                samples: 1000,
+                channel_sizes: &[1],
+                data: &[0; 2],
+                ..Default::default()
+            }
+            .bytes(),
             64,
         ),
         (
             "FLAC audio past the input",
-            av_hunk(10, 1, (0, 0), FLAC, &[20], &[0; 21]),
+            AvHunk {
+                meta_size: 10,
+                samples: 1,
+                tree_size: FLAC,
+                channel_sizes: &[20],
+                data: &[0; 21],
+                ..Default::default()
+            }
+            .bytes(),
             64,
         ),
         (
             "raw audio past the input",
-            av_hunk(10, 1, (0, 0), 0, &[20], &[0; 21]),
+            AvHunk {
+                meta_size: 10,
+                samples: 1,
+                channel_sizes: &[20],
+                data: &[0; 21],
+                ..Default::default()
+            }
+            .bytes(),
             64,
         ),
         (
             "audio tree past the input",
-            av_hunk(10, 1, (0, 0), 20, &[0], &[0; 21]),
+            AvHunk {
+                meta_size: 10,
+                samples: 1,
+                tree_size: 20,
+                channel_sizes: &[0],
+                data: &[0; 21],
+                ..Default::default()
+            }
+            .bytes(),
             64,
         ),
         (
             "Huffman audio past the input",
-            av_hunk(
-                4,
-                1,
-                (0, 0),
-                audio_tree_len,
-                &[4],
-                &[&[0; 4], &audio_tree[..], &[0; 1]].concat(),
-            ),
+            AvHunk {
+                meta_size: 4,
+                samples: 1,
+                tree_size: audio_tree_len,
+                channel_sizes: &[4],
+                data: &[&[0; 4], &audio_tree[..], &[0; 1]].concat(),
+                ..Default::default()
+            }
+            .bytes(),
             64,
         ),
         (
             "Huffman audio past its own size",
-            av_hunk(
-                0,
-                8,
-                (2, 1),
-                audio_tree_len,
-                &[0, 0],
-                &[&audio_tree[..], &[0; 2]].concat(),
-            ),
+            AvHunk {
+                samples: 8,
+                dimensions: (2, 1),
+                tree_size: audio_tree_len,
+                channel_sizes: &[0, 0],
+                data: &[&audio_tree[..], &[0; 2]].concat(),
+                ..Default::default()
+            }
+            .bytes(),
             64,
         ),
-        ("no video", av_hunk(1, 0, (2, 1), 0, &[], &[0]), 64),
+        (
+            "no video",
+            AvHunk {
+                meta_size: 1,
+                dimensions: (2, 1),
+                data: &[0],
+                ..Default::default()
+            }
+            .bytes(),
+            64,
+        ),
         (
             "video past the output",
-            av_hunk(0, 0, (1, 100), 0, &[], &video),
+            AvHunk {
+                dimensions: (1, 100),
+                data: &video,
+                ..Default::default()
+            }
+            .bytes(),
             64,
         ),
         (
             "wide video past the output",
-            av_hunk(0, 0, (40000, 1), 0, &[], &video),
+            AvHunk {
+                dimensions: (40000, 1),
+                data: &video,
+                ..Default::default()
+            }
+            .bytes(),
             64,
         ),
     ];
@@ -332,7 +404,13 @@ fn av_hunks_with_sizes_past_their_data_are_errors() {
 #[test]
 fn av_audio_deltas_wrap() {
     // Raw audio stores the difference between samples: 0xffff, then two more.
-    let input = av_hunk(0, 2, (0, 0), 0, &[4], &[0xff, 0xff, 0x00, 0x02, 0x00]);
+    let input = AvHunk {
+        samples: 2,
+        channel_sizes: &[4],
+        data: &[0xff, 0xff, 0x00, 0x02, 0x00],
+        ..Default::default()
+    }
+    .bytes();
     let mut output = [0; 16];
     AVHuffCodec::new(16)
         .unwrap()
@@ -346,7 +424,7 @@ fn self_references_that_loop_are_errors() {
     let reference =
         |target| RawMapEntryV5::new(CompressionTypeV5::CompressionSelf as u8, 0, target, 0);
     let header = v5_header(CodecType::ZLibV5, 4096, 512, 4);
-    // Hunk 0 copies itself, hunks 1 and 2 copy each other, and hunk 3 leads into that loop.
+    // Hunk 0 copies itself. Hunks 1 and 2 copy each other. Hunk 3 leads into that loop.
     let chd = chd_with_map(&header, [0, 2, 1, 1].map(reference).to_vec());
     let mut chd = open(chd).unwrap();
     for hunk_num in 0..4 {

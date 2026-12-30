@@ -829,7 +829,7 @@ impl CliApp {
             .any(|extension| extension.eq_ignore_ascii_case(".z3ds"))
         {
             Self::z3ds_compressed_extension_for_path(requested_output).or_else(|| {
-                source_extension_hint.and_then(Self::z3ds_compressed_extension_for_path)
+                source_extension_hint.and_then(Self::z3ds_compressed_extension_for_source)
             })
         } else {
             None
@@ -852,6 +852,26 @@ impl CliApp {
         let mut appended_path = requested_output.to_path_buf();
         appended_path.set_file_name(appended_name);
         (appended_path, true)
+    }
+
+    /// Like [`Self::z3ds_compressed_extension_for_path`], but a `.3ds` file is named by its content,
+    /// so that it extracts under its own type.
+    fn z3ds_compressed_extension_for_source(source: &Path) -> Option<String> {
+        let by_name = Self::z3ds_compressed_extension_for_path(source)?;
+        let is_3ds_name = source
+            .extension()
+            .is_some_and(|extension| extension.eq_ignore_ascii_case("3ds"));
+        if !is_3ds_name {
+            return Some(by_name);
+        }
+        // z3ds create refuses a source that it cannot read or that holds no 3DS image.
+        let Ok(Some(content)) = rom_weaver_containers::three_ds_image_extension(source) else {
+            return Some(by_name);
+        };
+        rom_weaver_containers::z3ds_subtype_metadata()
+            .iter()
+            .find(|subtype| subtype.underlying_extension == content)
+            .map(|subtype| format!(".{}", subtype.compressed_extension))
     }
 
     pub(super) fn z3ds_compressed_extension_for_path(path: &Path) -> Option<String> {

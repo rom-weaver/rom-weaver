@@ -584,13 +584,13 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
   const queuedInputsRef = useRef<BinarySource[]>([]);
   /** Counts the changes to `queuedInputsRef`. Adding back the same ROM still counts as a change. */
   const queuedInputsChangeRef = useRef(0);
-  /** For each listed archive with one picked patch, that patch: the workflow holds it, not the archive. */
+  /** For each listed archive with one picked patch, that patch. The workflow holds it, not the archive. */
   const pickedPatchesRef = useRef(new Map<BinarySource, BinarySource>());
   const toWorkflowPatches = useCallback(
     (patches: BinarySource[]) => patches.map((patch) => pickedPatchesRef.current.get(patch) ?? patch),
     [],
   );
-  /** The reverse: the list keeps showing the archive, so a pick MUST NOT look like a newly found patch. */
+  /** The reverse. The list still shows the archive, so a pick MUST NOT look newly found. */
   const toListedPatches = useCallback((patches: BinarySource[]) => {
     const listed = new Map([...pickedPatchesRef.current].map(([archive, picked]) => [picked, archive]));
     return patches.map((patch) => listed.get(patch) ?? patch);

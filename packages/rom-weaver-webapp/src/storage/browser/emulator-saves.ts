@@ -529,24 +529,28 @@ const normalizeRecord = (value: unknown): EmulatorSaveRecord | undefined => {
   };
 };
 
-/** Puts a record that another one displaced under the first free `-conflict` key, so both stay available. */
+type OnStored = (gameId: string) => void;
+
+/** Puts a record that another one displaced under the first free `-conflict` key. Both stay available. */
 const storeConflict = (
   store: IDBObjectStore,
   baseId: string,
   record: EmulatorSaveRecord,
-  onStored?: (gameId: string) => void,
-  index = 0,
+  onStored?: OnStored,
 ): void => {
-  const gameId = `${baseId}-conflict${index ? `-${index}` : ""}`;
-  const request = store.get(gameId);
-  request.onsuccess = () => {
-    if (request.result !== undefined) {
-      storeConflict(store, baseId, record, onStored, index + 1);
-      return;
-    }
-    store.put(copyRecord({ ...record, gameId }), gameId);
-    onStored?.(gameId);
+  const storeAt = (index: number) => {
+    const gameId = `${baseId}-conflict${index ? `-${index}` : ""}`;
+    const request = store.get(gameId);
+    request.onsuccess = () => {
+      if (request.result !== undefined) {
+        storeAt(index + 1);
+        return;
+      }
+      store.put(copyRecord({ ...record, gameId }), gameId);
+      onStored?.(gameId);
+    };
   };
+  storeAt(0);
 };
 
 /** The first record's states win; the second fills the slots the first leaves empty. */
@@ -1520,10 +1524,13 @@ const parseEmulatorSaveExport = (value: unknown): EmulatorSaveRecord => {
   };
 };
 
-/** A conflicting copy exports as its game's own save by default, so importing that file puts it to use. */
+/** The ID of the game a record belongs to, which a conflicting copy's own ID extends. */
+const getSavedGameId = (recordId: string) => recordId.replace(/(\.chd)?-conflict(-\d+)?$/, "");
+
+/** A conflicting copy exports as its game's own save by default. Importing that file then puts it to use. */
 const createEmulatorSaveExport = (
   record: EmulatorSaveRecord,
-  gameId = record.gameId.replace(/(\.chd)?-conflict(-\d+)?$/, ""),
+  gameId = getSavedGameId(record.gameId),
 ): { blob: Blob; fileName: string } => {
   const gameName = gameId === record.gameId ? record.gameName : gameId;
   const safeName = record.label.replace(/[^a-z0-9._-]+/gi, "-").replace(/^-+|-+$/g, "");
@@ -2141,22 +2148,34 @@ const startSession = async (session: EmulatorSaveSession, record: EmulatorSaveRe
   await addEmulatorRecentSave(session.gameId, { data: record.sram, savedAt: record.updatedAt }).catch(warnListing);
 };
 
+/** Reports a failed read to a player that holds no save yet. A player that already holds one keeps it. */
+const acceptFailedRead = (session: EmulatorSaveSession, kind: "load-sram" | "load-state", error: unknown) => {
+  if (kind === "load-state" || session.stored) throw error;
+  reportFailedRead(session, error);
+  session.stored = {};
+};
+
+const replyToPlayer = (
+  session: EmulatorSaveSession,
+  { data, kind, slot }: { data: Uint8Array | null; kind: "load-sram" | "load-state"; slot?: number },
+) =>
+  postToSession(session, {
+    data,
+    gameId: session.gameId,
+    kind,
+    source: MESSAGE_SOURCE,
+    ...(slot ? { slot } : {}),
+    // The player takes no stop state while it plays a save that is not stored.
+    ...(kind === "load-sram" && savePreviews.has(session.gameId) ? { preview: true } : {}),
+  });
+
 const answerSaveRequest = async (
   session: EmulatorSaveSession,
   kind: "load-sram" | "load-state",
   { slot, history }: { slot?: number; history?: boolean } = {},
 ) => {
   const { gameId } = session;
-  const reply = (data: Uint8Array | null) =>
-    postToSession(session, {
-      data,
-      gameId,
-      kind,
-      source: MESSAGE_SOURCE,
-      ...(slot ? { slot } : {}),
-      // The player takes no stop state while it plays a save that is not stored.
-      ...(kind === "load-sram" && savePreviews.has(gameId) ? { preview: true } : {}),
-    });
+  const reply = (data: Uint8Array | null) => replyToPlayer(session, { data, kind, slot });
   if (kind === "load-sram") {
     resetUnstoredSession(session);
     if (gameId === PS2_MEMORY_CARD_ID) {
@@ -2179,10 +2198,7 @@ const answerSaveRequest = async (
   try {
     record = await readPlayerSave(gameId);
   } catch (error) {
-    // A player that already holds a save keeps it.
-    if (kind === "load-state" || session.stored) throw error;
-    reportFailedRead(session, error);
-    session.stored = {};
+    acceptFailedRead(session, kind, error);
     reply(null);
     return;
   }
@@ -2365,7 +2381,7 @@ const storePlayerSave = async (message: EmulatorSaveMessage, session: EmulatorSa
   const data = copyBytes(message.data);
   if (!(saveStorageEnabled && data)) return false;
   const { gameId } = message;
-  // A preview is a test of a save, so the game's writes MUST NOT replace the stored one.
+  // A preview is a test of a save. The game's writes MUST NOT replace the stored one.
   const isPreview = savePreviews.has(gameId);
   // Each write compares the stored save with the one before it.
   await Promise.allSettled([session.write]);
@@ -2545,6 +2561,7 @@ export {
   deleteEmulatorRecentSave,
   flushEmulatorPlayerSave,
   getRunningSaveId,
+  getSavedGameId,
   isEmulatorSaveStorageEnabled,
   listEmulatorRecentSaves,
   readEmulatorRecentSaveTime,
