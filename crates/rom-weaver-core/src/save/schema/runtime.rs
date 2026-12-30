@@ -657,6 +657,17 @@ impl GameSchema {
                 "the edited save did not produce the requested value",
             ));
         }
+        // A codec alias is stored as another character, so report the stored text.
+        for change in &mut preview.changes {
+            if let Some(stored) = output.fields.iter().find(|field| field.id == change.field) {
+                change.new_value = stored.value.clone();
+            }
+        }
+        preview.changed = preview
+            .changes
+            .iter()
+            .any(|change| change.old_value != change.new_value);
+        preview.integrity_recalculated = preview.changed;
         if self.runtime.include_implicit_changes {
             for field in &output.fields {
                 if edits.iter().any(|edit| edit.field == field.id) {

@@ -385,6 +385,36 @@ mod tests {
     }
 
     #[test]
+    fn the_preview_of_an_apostrophe_shows_the_stored_name() {
+        let handler = gamecube_card::testing::handler(schemas, ID);
+        let identity = handler.definitions()[0].identity.clone();
+        let preview = |bytes: Vec<u8>| {
+            let input = SaveDetectionInput {
+                bytes,
+                selected_game: None,
+                rom_sha1: None,
+            };
+            let name = SaveEdit {
+                field: "box_1.name".into(),
+                value: SaveValue::Text("DAD'S".into()),
+            };
+            handler
+                .apply(&input, &identity, &[name], true)
+                .expect("preview")
+                .preview
+        };
+        let curly = SaveEdit {
+            field: "box_1.name".into(),
+            value: SaveValue::Text("DAD’S".into()),
+        };
+        let first = preview(input());
+        assert!(first.changed);
+        assert_eq!(first.changes[0].new_value, curly.value);
+        let named = apply(schemas, ID, &input(), &[curly]).expect("edit");
+        assert!(!preview(named).changed);
+    }
+
+    #[test]
     fn a_name_starting_with_zero_or_ff_is_the_default_name() {
         let start = at(1, BLOCK_15) + 0x0c + 0xd28;
         for stored in [[0; 9], [0, 0xbb, 0xff, 0, 0, 0, 0, 0, 0]] {

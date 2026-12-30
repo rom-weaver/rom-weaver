@@ -19,7 +19,6 @@ use super::*;
 use tracing::debug;
 
 const SLOT_STARTS: [usize; 3] = [0x100, 0x380, 0x600];
-/// Bit 0 is set once the game saves the file.
 const LIVES: usize = 0x0c;
 const COINS: usize = 0x10;
 const STAR_COINS: usize = 0x18;

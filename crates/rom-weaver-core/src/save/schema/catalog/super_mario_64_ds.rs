@@ -13,7 +13,6 @@ use tracing::debug;
 
 const SLOTS: usize = 3;
 const BLOCK_STRIDE: usize = 0x80;
-/// Bit 0 is set once the game saves the file.
 const CHARACTER_FLAGS: usize = 0x08;
 const CANNON_FLAGS: usize = 0x10;
 const STARS: usize = 0x14;
