@@ -51,6 +51,14 @@ fn process_cancellation_token_shares_one_singleton_state() {
     assert!(Arc::ptr_eq(&first.inner, &second.inner));
 }
 
+/// The flag is process-wide and never clears, so this is the only test that may set it.
+#[test]
+fn committed_changes_are_remembered() {
+    assert!(!changes_committed());
+    mark_changes_committed();
+    assert!(changes_committed());
+}
+
 #[test]
 fn local_cancellation_and_output_cleanup_have_expected_lifecycles() {
     let _registry = REGISTRY_LOCK
@@ -163,20 +171,36 @@ fn or_cancelled_reports_failures_after_a_cancel_as_cancelled() {
 mod live_temp_lifecycle {
     #[test]
     fn remove_proceeds_when_a_creator_never_releases_the_gate() {
-        let registry = LiveTempDirs::default();
+        let registry = Arc::new(LiveTempDirs::default());
         let temp = TempDir::new("blocked-creator");
         let path = temp.path().join("registered");
         fs::create_dir(&path).expect("create registered dir");
         registry.register(&path);
         let _held = registry.creation.read().expect("hold creation gate");
-        let started = Instant::now();
-        registry.remove();
-        assert!(started.elapsed() < Duration::from_secs(10));
+        // On its own thread, so a wait that never ends fails here instead of hanging the run.
+        let (removed_tx, removed_rx) = mpsc::channel();
+        thread::spawn({
+            let registry = Arc::clone(&registry);
+            move || {
+                registry.remove();
+                removed_tx.send(()).expect("announce removal");
+            }
+        });
+        removed_rx
+            .recv_timeout(DEADLINE)
+            .expect("forced cleanup MUST give up on a silent creator");
         assert!(!path.exists(), "registered path removed despite held gate");
         assert!(matches!(
             registry.with_creation(&CancellationToken::new(), || Ok(())),
             Err(RomWeaverError::Cancelled)
         ));
+    }
+
+    #[test]
+    fn reported_progress_reaches_the_process_wide_gate() {
+        let before = live_temp_dirs().progress.load(Ordering::SeqCst);
+        report_output_creation_progress();
+        assert!(live_temp_dirs().progress.load(Ordering::SeqCst) > before);
     }
 
     #[test]

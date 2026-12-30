@@ -40,7 +40,7 @@ Le menu contient les sections **Jouer**, **États de sauvegarde**, **Sauvegarde 
 
 Changer d'application ou d'onglet, ou verrouiller l'écran, met le jeu et son son en pause. Ils reprennent à votre retour si le jeu jouait. Sur Safari, le son peut rester coupé jusqu'à votre prochain appui après le retour. Sur iPhone et iPad, le jeu garde son son en mode silencieux.
 
-Vous pouvez aussi ajouter une archive ZIP ou 7z. rom-weaver affiche la progression de l'extraction, puis ouvre une ROM prise en charge de l'archive. Un CHD PlayStation, Mega Drive ou Genesis s'ouvre sans extraction, tout comme un CHD PlayStation 2. Un CHD identifié comme Sega CD ou Mega-CD n'a pas de cœur intégré et ne joue pas.
+Vous pouvez aussi ajouter une archive ZIP ou 7z. Si l’archive contient plusieurs ROM, choisissez celle à lancer. La feuille de pistes et ses pistes forment un seul choix. Un CHD PlayStation, Mega Drive ou Genesis s'ouvre sans extraction, tout comme un CHD PlayStation 2. Un CHD identifié comme Sega CD ou Mega-CD n'a pas de cœur intégré et ne joue pas.
 
 Si vous avez besoin d'un fichier d'exemple, ouvrez l'[émulateur ROM guidé](https://rom-weaver.com/rom-emulator?guide=play). Il charge une minuscule ROM NES homebrew de ce projet.
 
@@ -70,7 +70,7 @@ Les états de sauvegarde et la SRAM restent dans ce navigateur. Chaque sauvegard
 
 ## Exporter et restaurer une sauvegarde
 
-Exportez une sauvegarde avant d'effacer les données du navigateur ou de passer à un autre navigateur.
+Exportez une sauvegarde avant d'effacer les données du navigateur ou de passer à un autre navigateur. Les sauvegardes en jeu de la Nintendo 3DS sont stockées dans des dossiers et ne figurent pas sous **Sauvegardes de l'émulateur**.
 
 1. Chargez la ROM sur la [page de l'émulateur ROM](https://rom-weaver.com/rom-emulator).
 2. Créez un état de sauvegarde depuis la barre du lecteur, ou sauvegardez dans le jeu.
@@ -80,7 +80,7 @@ Exportez une sauvegarde avant d'effacer les données du navigateur ou de passer 
 
 Pour restaurer la sauvegarde dans un navigateur qui a la même ROM, ouvrez **Paramètres** → **Sauvegardes et stockage**, choisissez **Importer une sauvegarde**, le ZIP exporté et **Importer**. Confirmez que le nom de ROM et le SHA-1 apparaissent sous **Sauvegardes de l'émulateur**, puis chargez la même ROM dans l'émulateur. La sauvegarde du jeu se charge automatiquement ; pour un état de sauvegarde, sélectionnez **Charger** dans la barre du lecteur, puis l'image de l'emplacement.
 
-La sauvegarde importée remplace la partie et uniquement les emplacements qu’elle contient. Si vous importez une copie en conflit, sa partie est restaurée. Chaque emplacement occupé conserve l’état le plus récent. Si l’une des deux dates manque, l’appareil garde son état local.
+La sauvegarde importée ne remplace la partie que si elle en contient une. Les emplacements absents de la sauvegarde restent sur cet appareil. Ces règles valent aussi pour les copies en conflit. De plus, lorsque vous importez une copie en conflit, chaque emplacement occupé conserve l’état le plus récent. Si l’une des deux dates manque, l’appareil garde son état local.
 
 **Exporter toutes les sauvegardes** dans **Sauvegardes et stockage** sauvegarde chaque jeu. Gardez le fichier ZIP séparé des données du navigateur. Il contient une sauvegarde JSON par jeu. Un jeu dont la sauvegarde ne peut pas être exportée manque dans l'archive et est nommé dans le panneau. Importez le fichier ZIP pour restaurer toutes les sauvegardes qu'il contient ; la page indique le nombre de sauvegardes importées. Vous pouvez aussi déposer un fichier ZIP ou JSON exporté sur n'importe quelle page ; **Sauvegardes et stockage** s'ouvre avec le fichier prêt à être importé.
 

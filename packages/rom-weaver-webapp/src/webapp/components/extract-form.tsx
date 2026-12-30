@@ -2,6 +2,8 @@ import { Archive, Gamepad, RotateCcw } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { formatByteSize } from "../../presentation/workflow-presentation.ts";
 import { getDiscOrigin, hasSplitChoice } from "../../lib/disc/disc-model.ts";
+import { UseInApplyButton } from "../../public/react/send-files-button.tsx";
+import { ResultCard } from "../../public/react/components/ds/result-actions.tsx";
 import { DiscCard, SplitBinField, SplitBinReadout } from "../../public/react/components/ds/disc-card.tsx";
 import { Drawer } from "../../public/react/components/ds/drawer.tsx";
 import { GhostSteps } from "../../public/react/components/ds/ghost-steps.tsx";
@@ -105,6 +107,36 @@ const ExtractedFiles = ({
         items={outputs.map(toSelectionItem)}
         onSelectionChange={session.choose}
         onSubmit={onDownload}
+        renderSubmit={(submit, selectedIds) => (
+          <ResultCard
+            action={
+              <>
+                {writtenZip ? (
+                  <p className="pdesc">{localizer.message("ui.extract.zipReady", { name: zipName(source) })}</p>
+                ) : null}
+                {session.savedName && !downloadBusy ? <FinishedNote fileName={session.savedName} saveStarted /> : null}
+                {submit}
+                {writtenZip ? (
+                  <RunButton
+                    disabled={downloadBusy}
+                    icon={<Archive aria-hidden="true" />}
+                    id="extract-download-zip"
+                    onClick={onDownloadZip}
+                  >
+                    {localizer.message("ui.extract.downloadZip", { name: zipName(source) })}
+                  </RunButton>
+                ) : null}
+              </>
+            }
+            next={
+              <UseInApplyButton
+                disabled={downloadBusy}
+                files={outputs.filter((output) => selectedIds.includes(output.path))}
+              />
+            }
+            startOver={<StartOverButton disabled={downloadBusy || !!session.progress} show={!session.progress} />}
+          />
+        )}
         submitLabel={(count) => localizer.messageCount("ui.extract.downloadFiles", count)}
       />
       {outputs.some((output) => canTestOriginal(undefined, output.fileName)) ? (
@@ -118,21 +150,6 @@ const ExtractedFiles = ({
           {localizer.message("ui.file.test")}
         </button>
       ) : null}
-      {writtenZip ? (
-        <>
-          <p className="pdesc">{localizer.message("ui.extract.zipReady", { name: zipName(source) })}</p>
-          <RunButton
-            disabled={downloadBusy}
-            icon={<Archive aria-hidden="true" />}
-            id="extract-download-zip"
-            onClick={onDownloadZip}
-          >
-            {localizer.message("ui.extract.downloadZip", { name: zipName(source) })}
-          </RunButton>
-        </>
-      ) : null}
-      {session.savedName && !downloadBusy ? <FinishedNote fileName={session.savedName} saveStarted /> : null}
-      <div className="support-prompt-slot" />
     </>
   );
 };
@@ -212,7 +229,7 @@ const ExtractFilesStep = ({
   source: File;
 }) => {
   const localizer = useUiLocalizer();
-  const { discs, downloadBusy, outputs, progress } = session;
+  const { discs, outputs, progress } = session;
   const origin = getDiscOrigin(source.name);
   return (
     <StepSection
@@ -234,7 +251,6 @@ const ExtractFilesStep = ({
         <ExtractedFiles onDownload={onDownload} onDownloadZip={onDownloadZip} session={session} source={source} />
       ) : null}
       <RetryExtraction onRetry={onRetry} session={session} />
-      <StartOverButton disabled={downloadBusy || !!progress} show={outputs.length > 0 && !progress} />
     </StepSection>
   );
 };

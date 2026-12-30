@@ -164,7 +164,11 @@ export const IdentifyLplJob = ({ files }: { files: readonly IdentifiedFile[] }) 
   const plan = planLplPlaylist({ allowUnidentified, dbName, files, pathPrefix });
 
   return (
-    <SecondaryOutputJob id="rom-weaver-lpl-job" label={localizer.message("ui.lpl.title")}>
+    <SecondaryOutputJob
+      id="rom-weaver-lpl-job"
+      label={{ full: localizer.message("ui.result.playlist") }}
+      title={localizer.message("ui.lpl.title")}
+    >
       <p>{localizer.message("ui.lpl.description")}</p>
       <div className="weave-job-fields">
         <TextField

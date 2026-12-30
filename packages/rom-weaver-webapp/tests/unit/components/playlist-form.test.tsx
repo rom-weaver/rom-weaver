@@ -112,7 +112,7 @@ const formatLabels = () => [...formatSelect().options].map((option) => option.te
 const createButton = () => screen.findByRole("button", { name: "Create Game.zip" });
 
 /** The enabled Rename or Create button once the plan for the current choices is in. */
-const readyButton = async (name: string) => {
+const readyButton = async (name: string | RegExp) => {
   const button = await screen.findByRole("button", { name });
   await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
   return button;
@@ -649,7 +649,7 @@ describe("PlaylistForm", () => {
     await dropDiscs();
     choose("Output format", "m3u");
 
-    const download = await readyButton("Download Game.m3u 36 B");
+    const download = await readyButton(/^Download Game\.m3u 36 B/);
     await act(async () => fireEvent.click(download));
 
     expect(support.download).toHaveBeenCalledOnce();
@@ -661,7 +661,7 @@ describe("PlaylistForm", () => {
     await dropDiscs();
 
     choose("Output format", "m3u");
-    const download = await readyButton("Download Game.m3u 36 B");
+    const download = await readyButton(/^Download Game\.m3u 36 B/);
     expect(screen.queryByRole("button", { name: /^Options/ })).toBeNull();
     expect(screen.getByText("2 lines")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Create Game\.zip/ })).toBeNull();

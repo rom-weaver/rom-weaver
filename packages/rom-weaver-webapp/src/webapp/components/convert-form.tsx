@@ -9,6 +9,8 @@ import { sanitizeTypedOutputName } from "../../lib/path-utils.ts";
 import type { Localizer } from "../../presentation/localization/index.ts";
 import { savesWithoutTap } from "../../platform/browser/browser-download.ts";
 import { formatByteSize } from "../../presentation/workflow-presentation.ts";
+import { UseInApplyButton } from "../../public/react/send-files-button.tsx";
+import type { PublicOutput } from "../../types/workflow-runtime-types.ts";
 import { buildOutputCompressionPanel } from "../../public/react/components/ds/compress-panel.tsx";
 import {
   buildDiscOptions,
@@ -54,7 +56,14 @@ import {
   toRunProgress,
 } from "./compress-form-state.ts";
 import { ConvertPatchNotice } from "./convert-patch-notice.tsx";
-import { readDiscRunFiles, useConvertDisc } from "./convert-disc.ts";
+import {
+  addReplacedFiles,
+  describeReplacedCues,
+  readDiscRunFiles,
+  selectConvertDisc,
+  useConvertDisc,
+  useLooseConvertFiles,
+} from "./convert-disc.ts";
 
 type ConvertFormProps = {
   /** True while the save converter shows; the form keeps its files. */
@@ -181,6 +190,20 @@ const describeConvertOutput = (
 
 type CompressRun = ReturnType<typeof useCompressRun>;
 
+/** A disc is unpacked as soon as it is added, so its tracks count only once they are the result. */
+const getFinishedOutputs = ({
+  compressRun,
+  extractOutputs,
+  hasOutput,
+}: {
+  compressRun: CompressRun;
+  extractOutputs: PublicOutput[];
+  hasOutput: boolean;
+}): PublicOutput[] => {
+  if (compressRun.output) return [compressRun.output];
+  return hasOutput ? extractOutputs : [];
+};
+
 const describeConvertRun = (request: {
   compressRun: CompressRun;
   container: ReturnType<typeof useConvertDisc>["container"];
@@ -266,6 +289,7 @@ const ConvertOutputStep = ({
   onFileNameChange,
   onFormatChange,
   onRun,
+  outputs,
   panel,
   progress,
   runBlocked,
@@ -288,6 +312,7 @@ const ConvertOutputStep = ({
   onFileNameChange: (value: string) => void;
   onFormatChange: (value: string) => void;
   onRun: () => void;
+  outputs: readonly PublicOutput[];
   panel: ReturnType<typeof buildCompressPanel> | null;
   progress: Parameters<typeof toRunProgress>[0];
   /** The chosen format cannot run yet, while the other settings stay editable. */
@@ -336,7 +361,8 @@ const ConvertOutputStep = ({
       onFileNameChange={onFileNameChange}
       onFormatChange={onFormatChange}
       outputExtensions={format === RAW_OUTPUT ? null : getContainerOutputExtensions(files, format)}
-      secondary={<StartOverButton disabled={disabled || staging} show={hasOutput} />}
+      next={<UseInApplyButton disabled={disabled || staging} files={outputs} />}
+      startOver={<StartOverButton disabled={disabled || staging} show={hasOutput} />}
       title={localizer.message("ui.apply.outputOptions.output")}
       woven={hasOutput}
     />
@@ -439,11 +465,12 @@ const ConvertForm = ({
   const localizer = useUiLocalizer();
   const settings = useRomWeaverSettings();
   const [stagedFiles, setStagedFiles] = useState<StagedFile[]>([]);
-  const files = useMemo(() => stagedFiles.map((entry) => entry.file), [stagedFiles]);
+  const allFiles = useMemo(() => stagedFiles.map((entry) => entry.file), [stagedFiles]);
+  const { files, readyFiles, replaced } = useLooseConvertFiles(allFiles);
   const nextFileId = useRef(0);
   const handledDropRef = useRef(0);
   const [validationError, setValidationError] = useState("");
-  const inputInfo = useValidatedInputs(files, {
+  const inputInfo = useValidatedInputs(readyFiles, {
     getFormats: getConvertFormats,
     unvalidatedFormats: UNVALIDATED_FORMATS,
     onError: setValidationError,
@@ -457,7 +484,7 @@ const ConvertForm = ({
   // A staged disc is unpacked at once, so its files wait for the run button.
   const [rawRequested, setRawRequested] = useState(false);
   const compressRun = useCompressRun(localizer);
-  const extractSession = useExtractSession(localizer);
+  const extractSession = useExtractSession(localizer, selectConvertDisc);
   const discRun = useDiscRun(compressRun);
 
   const busy = compressRun.busy || extractSession.busy || discRun.preparing;
@@ -655,7 +682,8 @@ const ConvertForm = ({
   const removeFiles = (removed: File[]) => {
     clearOutputs();
     clearErrors();
-    setStagedFiles((previous) => previous.filter((entry) => !removed.includes(entry.file)));
+    const gone = addReplacedFiles(removed, replaced);
+    setStagedFiles((previous) => previous.filter((entry) => !gone.includes(entry.file)));
   };
 
   useAgentWorkflow("convert", {
@@ -696,7 +724,12 @@ const ConvertForm = ({
           addLabel={localizer.message("ui.drop.addFiles")}
           afterDropZone={
             stagedFiles.length ? (
-              <ConvertFileCards disabled={disabled} disc={disc} onRemove={removeFiles} stagedFiles={stagedFiles} />
+              <ConvertFileCards
+                disabled={disabled}
+                disc={disc}
+                onRemove={removeFiles}
+                stagedFiles={stagedFiles.filter(({ file }) => files.includes(file))}
+              />
             ) : null
           }
           big={!files.length}
@@ -741,6 +774,7 @@ const ConvertForm = ({
               setSelectedFormat(value);
             }}
             onRun={() => void run()}
+            outputs={getFinishedOutputs({ compressRun, extractOutputs, hasOutput })}
             runBlocked={needsCue}
             panel={panel}
             progress={progress}
@@ -758,7 +792,7 @@ const ConvertForm = ({
           onDismissSkipped={() => setSkippedDismissed(true)}
           onRetry={() => void run()}
           selection={skippedDismissed ? null : extractSelection}
-          warnings={[...extractSession.warnings, ...discRun.warnings]}
+          warnings={[...describeReplacedCues(localizer, replaced), ...extractSession.warnings, ...discRun.warnings]}
         />
       </div>
     </>

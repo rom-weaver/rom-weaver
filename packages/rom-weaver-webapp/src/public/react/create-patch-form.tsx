@@ -1,3 +1,4 @@
+import { copyOutputToFile, MAX_SENT_BYTES } from "./sent-file.ts";
 import { ApplyPatchForm } from "./apply-patch-form.tsx";
 import { SharedInputPreparationCache } from "../../lib/workflow/shared-input-preparation.ts";
 import { CreateSourceModeToggle } from "./create-source-mode-toggle.tsx";
@@ -100,9 +101,6 @@ import {
 } from "./workflow-run-hooks.ts";
 import { deriveWorkflowRunTiming, useWorkflowRunLifecycle } from "./workflow-run-lifecycle.ts";
 import { useAgentWorkflow } from "../../webapp/agent/workflow-registry.ts";
-
-/** Apply takes a copy in memory, so a very large patch is left to the ordinary download. */
-const MAX_TRY_PATCH_BYTES = 64 * 1024 * 1024;
 
 /**
  * What the staging effect has to redo this pass. Settings changes rebuild the
@@ -441,13 +439,13 @@ const getDisplayFileName = (source: CreateDisplaySourceState | null, fallback: s
 
 /** Whether the finished patch can go to Apply. Its bytes and ROM are at hand, and it fits in memory. */
 const canHandToApply = (completedOutput: CompletedCreateOutput | null, original: BinarySource | null) =>
-  !!completedOutput?.getBlob && original instanceof File && (completedOutput.size ?? 0) <= MAX_TRY_PATCH_BYTES;
+  !!completedOutput?.getBlob && original instanceof File && (completedOutput.size ?? 0) <= MAX_SENT_BYTES;
 
-/** The drop zone's message about the files it was given, or null when there is none. */
 /** With the original loaded, the add row asks for the missing file by the same name as step 3. */
 const getAddRowMessageId = (original: BinarySource | null, modified: BinarySource | null) =>
   original && !modified ? "ui.create.needsModified" : "ui.drop.addRom";
 
+/** The drop zone's message about the files it was given, or null when there is none. */
 const renderDropFeedback = ({
   identicalSources,
   localizer,
@@ -1193,8 +1191,8 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
   const tryPatch = async () => {
     if (!(completedOutput?.getBlob && original instanceof File)) return;
     try {
-      const bytes = await (await completedOutput.getBlob()).arrayBuffer();
-      props.onTryPatch?.([...(sourceGroups.get(original) || [original]), new File([bytes], completedOutput.fileName)]);
+      const patch = await copyOutputToFile(completedOutput);
+      props.onTryPatch?.([...(sourceGroups.get(original) || [original]), patch]);
     } catch (error) {
       setOutputWorkflowMessage(error instanceof Error ? error : new Error(String(error)));
     }

@@ -3393,3 +3393,57 @@ fn patch_apply_dcp_declares_the_raw_track_for_every_source_sector_layout() {
         );
     }
 }
+
+#[test]
+fn patch_apply_dcp_dry_run_refuses_the_inputs_the_run_refuses() {
+    let temp = setup_temp_dir();
+    write_dcp_source_gdi(&temp);
+    let path = |name: &str| temp.child(name).path().to_str().unwrap().to_string();
+    command_stdout(
+        &[
+            "compress",
+            "--input",
+            &path("disc.gdi"),
+            "--format",
+            "zip",
+            "--output",
+            &path("disc.zip"),
+        ],
+        0,
+    );
+    fs::copy(temp.child("disc.zip").path(), temp.child("mod.dcp").path()).expect("ZIP DCP");
+    let out = path("out.bin");
+    let plain = ["--no-compress", "-o", &out];
+    let cases: [(&str, &[&str], i32, &str); 5] = [
+        ("disc.gdi", &["--no-compress"], 1, "requires --output"),
+        ("track03.bin", &plain, 1, "requires a disc-sheet"),
+        ("disc.zip", &plain, 1, "requires a disc-sheet"),
+        ("track03.bin", &["-o", &out], 2, "output extension `.bin`"),
+        (
+            "disc.gdi",
+            &["--no-compress", "-o", &out, "--select", "x"],
+            1,
+            "--select picks a file",
+        ),
+    ];
+    for (input, flags, code, message) in cases {
+        for dry_run in [false, true] {
+            let mut args = ["patch", "apply"].map(String::from).to_vec();
+            args.extend(["-i".to_string(), path(input), "--patch".to_string()]);
+            args.push(path("mod.dcp"));
+            args.extend(flags.iter().map(ToString::to_string));
+            if dry_run {
+                args.push("--dry-run".to_string());
+            }
+            let result = Command::cargo_bin("rom-weaver")
+                .expect("binary")
+                .args(&args)
+                .output()
+                .expect("patch apply");
+            let stderr = String::from_utf8_lossy(&result.stderr);
+            assert_eq!(result.status.code(), Some(code), "{args:?}: {stderr}");
+            assert!(stderr.contains(message), "{args:?}: {stderr}");
+        }
+    }
+    assert!(!temp.child("out.bin").path().exists());
+}

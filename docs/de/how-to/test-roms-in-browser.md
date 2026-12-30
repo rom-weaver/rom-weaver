@@ -40,7 +40,7 @@ Das Menü enthält die Bereiche **Spielen**, **Speicherstände**, **Spielstand**
 
 Das Spiel pausiert mit Ton, wenn du zu einer anderen App oder einem anderen Tab wechselst oder den Bildschirm sperrst, und läuft weiter, wenn du zurückkehrst.
 
-Du kannst auch ein ZIP- oder 7z-Archiv hinzufügen. rom-weaver zeigt den Fortschritt der Extraktion und öffnet dann eine unterstützte ROM aus dem Archiv. Eine PlayStation-, Mega-Drive- oder Genesis-CHD startet ohne Extraktion, ebenso eine PlayStation-2-CHD. Eine CHD, die als Sega CD oder Mega-CD erkannt wird, hat keinen enthaltenen Kern und läuft nicht.
+Du kannst auch ein ZIP- oder 7z-Archiv hinzufügen. Enthält das Archiv mehrere ROMs, wähle eine zum Spielen aus. Eine Disc-Beschreibungsdatei und ihre Tracks zählen als eine Auswahl. Eine PlayStation-, Mega-Drive- oder Genesis-CHD startet ohne Extraktion, ebenso eine PlayStation-2-CHD. Eine CHD, die als Sega CD oder Mega-CD erkannt wird, hat keinen enthaltenen Kern und läuft nicht.
 
 Wenn du eine Übungsdatei brauchst, öffne den [geführten ROM-Emulator](https://rom-weaver.com/rom-emulator?guide=play). Er lädt eine winzige Homebrew-NES-ROM aus diesem Projekt.
 
@@ -70,7 +70,7 @@ Speicherstände und SRAM bleiben in diesem Browser. Jeder Spielstand nutzt den S
 
 ## Spielstände exportieren und wiederherstellen
 
-Exportiere einen Spielstand, bevor du Browserdaten löschst oder zu einem anderen Browser wechselst.
+Exportiere einen Spielstand, bevor du Browserdaten löschst oder zu einem anderen Browser wechselst. Nintendo 3DS speichert Spielstände in Ordnern, daher erscheinen sie nicht unter **Emulator-Spielstände**.
 
 1. Lade die ROM auf der [ROM-Emulator-Seite](https://rom-weaver.com/rom-emulator).
 2. Erstelle einen Speicherstand über die Player-Leiste oder speichere im Spiel.
@@ -80,7 +80,7 @@ Exportiere einen Spielstand, bevor du Browserdaten löschst oder zu einem andere
 
 Um den Spielstand in einem Browser mit derselben ROM wiederherzustellen, öffne **Einstellungen** → **Spielstände & Speicher**, wähle **Spielstand importieren**, die exportierte ZIP-Datei und **Importieren**. Bestätige, dass ROM-Name und SHA-1 unter **Emulator-Spielstände** erscheinen, und lade dann dieselbe ROM im Emulator. Der Spielstand des Spiels lädt automatisch; für einen Speicherstand wähle **Laden** in der Player-Leiste und dann das Bild des Slots.
 
-Ein Backup ersetzt den Spielstand und nur die darin enthaltenen Slots. Beim Import einer Konfliktkopie wird der Spielstand übernommen. Für jeden belegten Slot gilt der neuere Speicherstand. Fehlt eine der beiden Zeitangaben, bleibt der Speicherstand auf diesem Gerät erhalten.
+Ein Backup ersetzt den Spielstand nur, wenn es selbst einen enthält. Nicht enthaltene Slots bleiben auf diesem Gerät. Das gilt auch für Konfliktkopien. Beim Import einer Konfliktkopie gilt außerdem für jeden belegten Slot der neuere Speicherstand. Fehlt eine der beiden Zeitangaben, bleibt der Speicherstand auf diesem Gerät erhalten.
 
 Mit **Alle Spielstände exportieren** in **Spielstände & Speicher** sicherst du jeden Spielstand. Behalte die ZIP-Datei getrennt von Browserdaten. Sie enthält eine JSON-Sicherung pro Spiel. Ein Spiel, dessen Spielstand sich nicht exportieren lässt, fehlt darin und wird im Bereich genannt. Importiere die ZIP-Datei, um alle enthaltenen Spielstände wiederherzustellen; die Seite nennt die Anzahl der importierten Sicherungen. Du kannst eine exportierte ZIP- oder JSON-Datei auch auf einer beliebigen Seite ablegen; **Spielstände & Speicher** öffnet sich dann mit der Datei zum Importieren.
 

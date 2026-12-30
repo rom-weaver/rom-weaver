@@ -3,6 +3,8 @@ use super::{msu1::sorted_names, shared::*};
 #[allow(dead_code)] // quality-reason: the shared builder also serves tests that read real saves
 #[path = "../../../rom-weaver-core/tests/unit/ps2_fixtures.rs"]
 mod ps2_fixtures;
+#[path = "../../../rom-weaver-core/tests/unit/vmu_fixtures.rs"]
+mod vmu_fixtures;
 use rom_weaver_core::SaveContainerKind;
 
 const SIGNATURE: u32 = 0x0801_2025;
@@ -2174,4 +2176,32 @@ fn save_set_writes_an_explicit_output_when_the_values_already_match() {
         0,
     );
     assert_eq!(fs::read_dir(temp.path()).expect("dir").count(), before);
+}
+
+#[test]
+fn a_vmu_card_with_two_games_lists_both_and_defaults_to_marvel() {
+    let temp = setup_temp_dir();
+    let path = temp.child("card.bin");
+    let card = vmu_fixtures::card(&[
+        (b"SONICADV_INT", vmu_fixtures::sonic()),
+        (b"MVLVSCP2_SYS", vmu_fixtures::marvel()),
+    ]);
+    fs::write(path.path(), card).expect("card fixture");
+
+    let identify = run_single_json_event(
+        &["save", "identify", path.path().to_str().unwrap(), "--json"],
+        0,
+    );
+    let candidates = identify["details"]["save_editor"]["recognition"]["candidates"]
+        .as_array()
+        .expect("candidates");
+    let games: Vec<&str> = candidates
+        .iter()
+        .map(|candidate| candidate["identity"]["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        games,
+        ["marvel-vs-capcom-2-new-age-of-heroes", "sonic-adventure"]
+    );
+    assert_eq!(save_field(path.path(), "level"), "5");
 }

@@ -106,6 +106,52 @@ pub(super) fn user_database_is_outdated(database_dir: &Path) -> bool {
     user_copy_is_stale(installed_release(database_dir).as_deref(), false)
 }
 
+/// Release builds use X.Y.Z or X.Y.Z-channel.N. A final release follows its previews.
+#[cfg(not(target_arch = "wasm32"))]
+fn release_key(version: &str) -> Option<([u64; 3], bool, &str, u64)> {
+    let (core, preview) = version.split_once('-').unwrap_or((version, ""));
+    let mut parts = core.split('.');
+    let numbers = [
+        parts.next()?.parse().ok()?,
+        parts.next()?.parse().ok()?,
+        parts.next()?.parse().ok()?,
+    ];
+    if parts.next().is_some() {
+        return None;
+    }
+    let (channel, number) = preview.split_once('.').unwrap_or((preview, "0"));
+    Some((numbers, preview.is_empty(), channel, number.parse().ok()?))
+}
+
+/// The built-in pack that replaces the `<slug>.pack` of an older group install.
+/// A raw file whose sha256 differs from its index entry is the user's own
+/// import. An entry without a sha256 cannot prove otherwise, so both are kept.
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn newer_builtin(
+    database_dir: &Path,
+    builtin: Option<&Path>,
+    slug: &str,
+) -> Option<PathBuf> {
+    let path = builtin?.join("packs").join(format!("{slug}.pack.br"));
+    if !crate::builtin_data::is_file(&path) {
+        return None;
+    }
+    let bytes = fs::read(database_dir.join("index.json")).ok()?;
+    let index: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
+    let entry = index
+        .get("systems")?
+        .as_array()?
+        .iter()
+        .find(|entry| entry["slug"] == slug)?;
+    let installed = entry["release"].as_str().and_then(release_key);
+    if installed >= release_key(env!("CARGO_PKG_VERSION")) {
+        return None;
+    }
+    let installed_sha256 = entry["sha256"].as_str()?;
+    let raw = fs::read(database_dir.join(format!("{slug}.pack"))).ok()?;
+    (sha256(&raw) == installed_sha256).then_some(path)
+}
+
 /// How many packs are compiled into this binary; `None` when it has no data.
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) fn builtin_packs() -> Option<usize> {
@@ -815,6 +861,34 @@ fn group_archive_entries(stage: &Path, group: &str) -> Result<GroupArchiveEntrie
     })
 }
 
+/// The merged catalog without installed platforms the group replaces under another slug, and
+/// those slugs.
+#[cfg(not(target_arch = "wasm32"))]
+fn without_replaced_platforms(
+    catalog: &[u8],
+    group: &GroupArchiveEntries,
+) -> Result<(Vec<u8>, Vec<String>)> {
+    use rom_weaver_checksum::identify_catalog::{IdentifyCatalog, IdentifyPlatformCatalogEntry};
+    let invalid = |error| RomWeaverError::Validation(format!("invalid identify catalog: {error}"));
+    let mut catalog: serde_json::Value = serde_json::from_slice(catalog).map_err(invalid)?;
+    let platforms: Vec<IdentifyPlatformCatalogEntry> =
+        serde_json::from_value(catalog["platforms"].clone()).map_err(invalid)?;
+    let (added, installed): (Vec<_>, Vec<_>) = platforms
+        .into_iter()
+        .partition(|entry| group.packs.iter().any(|pack| pack.slug == entry.pack_slug));
+    let replaced = super::identify_database::replaced_pack_slugs(&installed, &added);
+    if let Some(records) = catalog["platforms"].as_array_mut() {
+        records.retain(|record| {
+            !replaced
+                .iter()
+                .any(|slug| record["packSlug"].as_str() == Some(slug))
+        });
+    }
+    let bytes = serde_json::to_vec_pretty(&catalog).map_err(invalid)?;
+    IdentifyCatalog::parse(&bytes)?;
+    Ok((bytes, replaced))
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 fn install_group_archive(database_dir: &Path, group: &str, archive: &[u8]) -> Result<usize> {
     validate_group_id(group)?;
@@ -863,7 +937,14 @@ fn install_group_archive(database_dir: &Path, group: &str, archive: &[u8]) -> Re
             return Err(error);
         }
     };
-    rom_weaver_checksum::identify_catalog::IdentifyCatalog::parse(&catalog_bytes)?;
+    let (catalog_bytes, replaced_packs) = match without_replaced_platforms(&catalog_bytes, &entries)
+    {
+        Ok(merged) => merged,
+        Err(error) => {
+            let _ = fs::remove_dir_all(&stage);
+            return Err(error);
+        }
+    };
 
     let packs = entries
         .packs
@@ -900,6 +981,7 @@ fn install_group_archive(database_dir: &Path, group: &str, archive: &[u8]) -> Re
         } else {
             fs::create_dir_all(&install)?;
         }
+        super::identify_database::remove_replaced_packs(&install, &replaced_packs)?;
         for (slug, pack) in &packs {
             super::path_access::write_atomic(&install.join(format!("{slug}.pack")), pack)?;
         }
@@ -1449,6 +1531,40 @@ mod tests {
     }
 
     #[test]
+    fn a_group_install_replaces_an_imported_pack_with_another_slug() {
+        let temp = assert_fs::TempDir::new().expect("temporary directory");
+        let database = temp.path().join("identify");
+        install_group_archive(&database, "optional", &builder_style_archive(true))
+            .expect("first install");
+        let catalog_path = database.join("catalog.json");
+        let mut catalog: serde_json::Value =
+            serde_json::from_slice(&fs::read(&catalog_path).expect("catalog"))
+                .expect("catalog JSON");
+        // An import names the platform and its pack differently but shares an alias.
+        catalog["platforms"][0]["canonicalPlatform"] = "Imported Long Name".into();
+        catalog["platforms"][0]["packSlug"] = "imported".into();
+        fs::write(
+            &catalog_path,
+            serde_json::to_vec(&catalog).expect("catalog JSON"),
+        )
+        .expect("imported catalog");
+        fs::rename(database.join("test.pack"), database.join("imported.pack"))
+            .expect("imported pack");
+
+        install_group_archive(&database, "optional", &builder_style_archive(true))
+            .expect("install over the import");
+
+        let catalog = rom_weaver_checksum::identify_catalog::IdentifyCatalog::parse(
+            &fs::read(&catalog_path).expect("catalog"),
+        )
+        .expect("parsed catalog");
+        assert_eq!(catalog.entries().len(), 1);
+        assert_eq!(catalog.entries()[0].pack_slug, "test");
+        assert!(database.join("test.pack").is_file());
+        assert!(!database.join("imported.pack").exists());
+    }
+
+    #[test]
     fn optional_group_install_merges_packs_and_metadata_by_slug() {
         let temp = assert_fs::TempDir::new().expect("temporary directory");
         let database = temp.path().join("identify");
@@ -1700,6 +1816,13 @@ mod tests {
             ordered_roots(user, true, builtin, packaged),
             ["built-in", "packaged", "user"].map(PathBuf::from)
         );
+    }
+
+    #[test]
+    fn release_versions_order_by_number_and_previews_come_first() {
+        assert!(release_key("0.9.0") < release_key("0.10.0"));
+        assert!(release_key("1.0.0-beta.9") < release_key("1.0.0-beta.10"));
+        assert!(release_key("1.0.0-beta.10") < release_key("1.0.0"));
     }
 
     #[test]

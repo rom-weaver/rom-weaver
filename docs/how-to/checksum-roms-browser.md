@@ -10,6 +10,7 @@ To identify your file, use [Identify a ROM by checksum](identify-roms-browser.md
 - [Calculate checksums](#calculate-checksums)
 - [Add an algorithm](#add-an-algorithm)
 - [Compare with an expected checksum](#compare-with-an-expected-checksum)
+- [Check a CHD](#check-a-chd)
 
 <!-- END doctoc -->
 
@@ -63,3 +64,16 @@ An 8-, 32-, or 64-character value can belong to several algorithms. A 32-charact
 The RA hash and the MD5 usually differ for the same ROM, because the RA hash follows a platform rule that can leave out a header. Compare a hash from RetroAchievements with **RA**, and a hash from a dump database or Identify with **MD5**. The [checksum support reference](../reference/formats.md#checksum-support) explains when a file has no RA hash.
 
 If no checksum matches, check that you selected the correct file and extraction setting.
+
+## Check a CHD
+
+A CHD (Compressed Hunks of Data) stores checksums of its own data. **Check CHD** reads the whole CHD and compares them, like `chdman verify`. It does not extract the disc to a file.
+
+1. Open [Checksum file](https://rom-weaver.com/file-checksum).
+2. Clear **Auto extract** if you only want the check.
+3. Add the `.chd` file.
+4. Select **Check CHD** under the file.
+
+An intact CHD says that its data matches the SHA-1 in its header. A damaged one says that it failed the check and gives the reason. Get a new copy of a damaged file.
+
+Some uncompressed CHDs store no SHA-1. The check then only confirms that the CHD can be read. That is weaker than a match. A CHD that needs a parent file cannot be checked here. Use [`verify` in the terminal](../reference/cli.md#verify) for it.

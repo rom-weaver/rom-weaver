@@ -32,7 +32,7 @@ Start with what will play the game, then use a format it reads.
 | A PlayStation, Saturn, Sega CD, or Dreamcast emulator that reads CHD | CHD | One file holds the data and audio tracks. |
 | A cartridge system emulator | ZIP | Many load a ROM straight from it. |
 
-WBFS, CSO, and ZSO are made with the CLI only. rom-weaver creates the others in the browser too.
+WBFS is made with the CLI only. rom-weaver creates the others in the browser too.
 
 The formats differ in what they accept:
 
@@ -81,7 +81,7 @@ rom-weaver's parity suite checks that chdman and dolphin-tool can extract its CH
 
 **CSO** and **ZSO** hold one `.iso` as small, separately compressed blocks. A player can read any sector without decompressing the disc. CSO uses deflate and is common for PSP games; [PPSSPP](https://www.ppsspp.org/) reads it directly. ZSO uses LZ4, which takes more space but needs far less work to read. That suits a PlayStation 2 running [Open PS2 Loader](https://github.com/ps2homebrew/Open-PS2-Loader).
 
-Neither has room for audio tracks. A CD with several tracks belongs in a CHD. CHD usually makes smaller files when the emulator supports it. The CLI creates both; the browser only reads them.
+Neither has room for audio tracks. A CD with several tracks belongs in a CHD. CHD usually makes smaller files when the emulator supports it. The CLI and the browser create both.
 
 **WBFS** stores one Wii disc without unused zero and junk blocks. USB loaders such as USB Loader GX run it from a USB drive or SD card. WBFS is not compressed. Outputs larger than 4 GiB minus 32 KiB split into `.wbfs`, `.wbf1`, ... for FAT32. Use RVZ instead for Dolphin or GameCube discs. The CLI creates WBFS; the browser only reads it.
 

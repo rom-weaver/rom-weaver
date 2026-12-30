@@ -84,6 +84,7 @@ type EmulatorPlayerCommand =
   | "cheat-add"
   | "cheat-toggle"
   | "cheat-remove"
+  | "cheat-update"
   | "pad-input"
   | "pad-watch"
   | "sync-settings";
@@ -573,6 +574,8 @@ ${TAKE_CORE_STATE_SCRIPT}
           if (!manager || typeof manager.getDiskCount !== "function") return;
           emulator = player;
           lastControls = serializeControls();
+          // EmulatorJS has just drawn its cheat list, which gives the core the disabled cheats too.
+          menu.applyCheats();
           const frontend = player.frontend;
           if (frontend && typeof frontend.changeSettingOption === "function") {
             const changeSettingOption = frontend.changeSettingOption;

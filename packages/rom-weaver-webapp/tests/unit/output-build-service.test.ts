@@ -661,6 +661,22 @@ describe("lazy CHD output codec planning", () => {
 });
 
 describe("createSingleFileRomSpecificOutput", () => {
+  it.each(["cso", "zso"] as const)("passes the compression level setting to %s creation", async (format) => {
+    const create = vi.fn(async () => ({ output: { fileName: `game.${format}` } }));
+    mockCreatePatchFileFromRuntimeOutput.mockResolvedValue(await makeFile("out", `game.${format}`));
+
+    await createSingleFileRomSpecificOutput({
+      compression: format,
+      options: { output: { outputName: `game.${format}`, container: { profile: "min" } } } as never,
+      outputFile: await makeFile("rom-bytes", "game.iso"),
+      runtime: { compression: { create } } as unknown as WorkflowRuntime,
+    });
+
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({ romSpecific: { [format]: { compressionProfile: "min" } } }),
+    );
+  });
+
   it("returns null when the runtime has no compression.create capability", async () => {
     const outputFile = await makeFile("rom-bytes", "game.iso");
     const runtime = { compression: {} } as unknown as WorkflowRuntime;

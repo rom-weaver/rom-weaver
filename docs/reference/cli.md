@@ -225,6 +225,8 @@ In human output, a dry run shows the plan and a no-write notice. JSON plans carr
 
 `--force` overwrites an output that already exists on commands that support it. Without it, a command that would overwrite stops before writing anything, except that `trim` of a folder keeps existing outputs in real and dry runs, and writes the missing ones. Commands that write a file refuse an output path that is a directory, with or without `--force`. The error reads ``output `PATH` is a directory; choose a different --output path``. Those commands are `compress`, `convert`, `trim`, `patch apply`, `patch create`, `weave create`, `save`, `header`, and `patch undo`. `extract`, `weave parse`, `save convert --format n64-files`, and a `playlist` folder layout write into a directory by design. `ingest` stops before unpacking into a directory that already holds files. `--force` overrides this. `-y`/`--yes` answers confirmations with yes; it does not choose between candidates.
 
+When `--force` stages a replacement beside an existing file, it checks the free space on that volume if available. If fewer bytes are free than the size of the existing file, the command leaves the file untouched and reports its path, the bytes needed, and the bytes free.
+
 rom-weaver only asks interactive questions when stdin and stderr are both terminals and neither JSON mode is active. Otherwise, it decides on its own or fails.
 
 When `extract` asks which ROM of an archive to keep, the last choice is `all files`. It extracts what the same command extracts without a prompt. If the list shows ignored files, the choice says it leaves them out.
@@ -402,7 +404,7 @@ The JSON result uses `details.status: "smoke-tested"`. It reports `requested_fra
 
 A runtime that is already installed is reported and kept. `--force` installs it again, which repairs a damaged runtime. `--archive` replaces it without `--force`. The old runtime stays until the new one is verified.
 
-With or without `--force`, a directory is replaced only if every file in it, at any depth, belongs to its runtime: `manifest.json`, the files the manifest lists, the license files of the pack, and the RetroArch core options files `bin/config/<core>/<core>.opt`. Any other file or symbolic link stops the install, and nothing is deleted; move it or choose another `--runtime-dir`. A directory without a readable manifest is replaced only if it holds no files. Installation verifies the archive digest, the strict manifest, and each runtime file before it publishes the directory.
+With or without `--force`, a directory is replaced only if every file in it, at any depth, belongs to its runtime: `manifest.json`, the files the manifest lists, the license files of the pack, and the RetroArch core options files `bin/config/<core>/<core>.opt`. A `.DS_Store` file, which macOS Finder creates, is ignored. Any other file or symbolic link stops the install, and nothing is deleted; move it or choose another `--runtime-dir`. A directory without a readable manifest is replaced only if it holds no files except `.DS_Store`. Installation verifies the archive digest, the strict manifest, and each runtime file before it publishes the directory.
 
 `rom-weaver emulator info` verifies the installed runtime again. It reports the directory, platform, RetroArch revision, and each core's ID, platform, revision, extensions, and firmware paths. It accepts `--runtime-dir DIR`.
 
@@ -498,6 +500,10 @@ Native builds only; the browser build reports them as unsupported. Every subcomm
 | `update [SYSTEM] [--from <ZIP>]` | Update one or all installed Redump packs. Without `--from`, download current DAT files. |
 
 `status` includes raw packs in the database directory and compressed packs under `full-v1/packs/`. Size and SHA-256 describe the stored file bytes, including compression. When both copies exist for one slug, the raw pack takes precedence. `remove` deletes both copies and their cheat shards; it does not delete data packaged beside the executable.
+
+Each optional pack records its release and sha256 in `index.json`. The CLI uses its built-in copy when the installed entry is older or unmarked and the pack still matches that sha256. It uses the installed pack for equal or newer releases. A pack you imported over an installed one does not match, so the CLI uses your import. It also uses the installed file when the entry has no sha256 or there is no built-in copy.
+
+Lookup leaves installed files in place.
 
 These subcommands change the database: `install-all`, `install-group`, `import-redump`, `install`, `update`, and `remove`. Each prints one line on stderr that says what it did. `-q` hides it. An import that leaves out games over the size limits of a pack also warns with their count, which JSON reports in `details.skipped_over_caps`.
 
@@ -605,9 +611,12 @@ The application includes every supported save definition. `save list-games` repo
 Without an override, the first matching system shard wins:
 
 1. `<identify database directory>/cheats` (legacy user shards).
-2. `<identify database directory>/full-v1/cheats` (the copy installed by `setup`).
-3. `<executable directory>/share/rom-weaver/identify/v1/cheats` (packaged data).
-4. `<executable directory>/../share/rom-weaver/identify/v1/cheats` (prefix-installed data).
+2. `<identify database directory>/full-v1/cheats` (the copy installed by `setup` for this release).
+3. Built-in shards.
+4. `<executable directory>/share/rom-weaver/identify/v1/cheats` (packaged data).
+5. `<executable directory>/../share/rom-weaver/identify/v1/cheats` (prefix-installed data).
+
+A `full-v1` copy from another release comes last. An unmarked `full-v1` copy comes last when built-in data exists.
 
 Executable-relative lookup requires `bundled-identify-data`, enabled in published packages. Explicit directory and environment overrides win even with a missing shard.
 
@@ -1085,6 +1094,11 @@ rom-weaver --json probe --input game.sfc | jq
 | `1` | The operation failed: a missing or unreadable input, an existing output, a file of the wrong kind, a checksum mismatch, or damaged data. |
 | `2` | The command line is wrong whatever the files hold, or asks for something rom-weaver does not support. The first covers an unknown value, a missing option, and options that exclude each other. The second covers requests such as writing a read-only format. |
 | `130` | The run was cancelled. |
+
+The following `patch apply` combinations return `2`.
+
+- A disc sheet (`.cue` or `.gdi`) with `--patch-header strip`, `--output-header`, `--repair-checksum`, `--expect-out`, or an explicit N64 byte-order conversion.
+- `--code` with `--patch-header strip` or an explicit N64 byte-order conversion (`--n64-byte-order big-endian`, `little-endian`, or `byte-swapped`).
 
 A file nothing recognizes gives a code that depends on the command:
 

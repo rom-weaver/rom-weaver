@@ -26,6 +26,8 @@ import type {
   CompressionExtractResult,
   CompressionProbeInput,
   CompressionProbeResult,
+  CompressionVerifyInput,
+  CompressionVerifyResult,
   CreatePatchResult,
   PublicOutput,
   PatchInputRef,
@@ -67,11 +69,13 @@ type RuntimeWorkerSourceScope =
   | "checksum"
   | "chd"
   | "create-patch"
+  | "cso"
   | "disc-input"
   | "patch-validate"
   | "pbp"
   | "rvz"
-  | "z3ds";
+  | "z3ds"
+  | "zso";
 
 type RuntimeWorkerSourceRequest = {
   fallbackFileName: string;
@@ -176,6 +180,14 @@ type RuntimeRomSpecificCreateChdInput = RuntimeRomSpecificHooks & {
   outputName: RuntimeRomSpecificCreateInputBase["outputName"];
   source: RuntimeRomSpecificCreateInputBase["source"];
   sourceMode?: RuntimeRomSpecificCreateChdOptions["sourceMode"];
+};
+
+/** CSO and ZSO take one disc image and only a compression level. */
+type RuntimeRomSpecificCreateBlockImageInput = RuntimeRomSpecificHooks & {
+  compressionProfile?: RuntimeRomSpecificCreatePbpOptions["compressionProfile"];
+  fileName?: RuntimeRomSpecificCreateInputBase["fileName"];
+  outputName: RuntimeRomSpecificCreateInputBase["outputName"];
+  source: RuntimeRomSpecificCreateInputBase["source"];
 };
 
 type RuntimeRomSpecificCreatePbpInput = RuntimeRomSpecificHooks & {
@@ -421,6 +433,7 @@ type WorkflowRuntimeCompression = {
   create?: (input: CompressionCreateInput) => Promise<CompressionCreateResult | PublicOutput>;
   extract?: (input: CompressionExtractInput) => Promise<CompressionExtractResult>;
   probe?: (input: CompressionProbeInput) => Promise<CompressionProbeResult>;
+  verify?: (input: CompressionVerifyInput) => Promise<CompressionVerifyResult>;
 };
 
 type WorkflowRuntimeBinary = {
@@ -799,6 +812,7 @@ export type {
   RuntimePatchValidateWorkerInput,
   RuntimePatchWorkerProgress,
   RuntimePublicOutputAdapter,
+  RuntimeRomSpecificCreateBlockImageInput,
   RuntimeRomSpecificCreateChdInput,
   RuntimeRomSpecificCreatePbpInput,
   RuntimeRomSpecificCreateRvzInput,

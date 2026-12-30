@@ -3,6 +3,7 @@ import { createContext, type ReactNode, useContext, useEffect, useState } from "
 import { useUiLocalizer } from "../../settings-context.tsx";
 import { join } from "./cx.ts";
 import { ConfirmDialog } from "./modal.tsx";
+import { ResultButton } from "./result-actions.tsx";
 
 const StartOverContext = createContext<(() => void) | null>(null);
 
@@ -36,15 +37,14 @@ const StartOverButton = ({ className, disabled, onStartOver, show }: StartOverBu
   if (!(show && handleStartOver)) return null;
   return (
     <>
-      <button
-        className={join("btn start-over", className)}
+      <ResultButton
+        className={join("start-over", className)}
         disabled={disabled}
+        icon={<RotateCcw aria-hidden="true" />}
+        label={{ full: localizer.message("ui.result.clear") }}
+        note={{ full: localizer.message("ui.result.clearNote") }}
         onClick={() => setConfirming(true)}
-        type="button"
-      >
-        <RotateCcw aria-hidden="true" size={16} />
-        {localizer.message("ui.workflow.startOver")}
-      </button>
+      />
       <ConfirmDialog
         body={localizer.message("ui.workflow.startOverBody")}
         cancelLabel={localizer.message("ui.common.cancel")}

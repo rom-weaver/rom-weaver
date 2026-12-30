@@ -424,7 +424,7 @@ const PlaylistOutputStep = ({
       num="2"
       onFileNameChange={onName}
       onFormatChange={(value) => onFormat(value as PlaylistFormat)}
-      secondary={<StartOverButton disabled={locked} show={woven} />}
+      startOver={<StartOverButton disabled={locked} show={woven} />}
       title={localizer.message("ui.apply.outputOptions.output")}
       woven={woven}
     />

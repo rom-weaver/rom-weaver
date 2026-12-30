@@ -1,3 +1,4 @@
+import { WandSparkles } from "lucide-react";
 import { useState } from "react";
 import type { IdentifyCatalog } from "../../lib/identify/identify-catalog.ts";
 import type {
@@ -9,6 +10,8 @@ import type {
 import { AddCheatsDialog } from "../../public/react/components/cheat-database-section.tsx";
 import { CheatGameSearch } from "../../public/react/components/cheat-game-search.tsx";
 import { Notice } from "../../public/react/components/ds/feedback.tsx";
+import { ResultButton } from "../../public/react/components/ds/result-actions.tsx";
+import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 import { useCheatDatabaseRecords } from "../../public/react/components/use-cheat-database-records.ts";
 
 type IdentifyCheatInspectionProps = {
@@ -65,19 +68,31 @@ const IdentifyCheatInspectionDialog = ({
   );
 };
 
-/** Read-only cheat database evidence for an identified or checksum-only ROM. */
+/** Read-only cheat database evidence for an identified or checksum-only ROM. Without a `label`, it is a main result button. */
 const IdentifyCheatInspection = (props: IdentifyCheatInspectionProps) => {
+  const localizer = useUiLocalizer();
   const [open, setOpen] = useState(false);
+  const viewCheats = localizer.message("ui.result.viewCheats");
   return (
     <>
-      <button
-        aria-label={props.label ? `View cheats for ${props.label}` : "View cheats"}
-        className="btn ghost slim identify-cheat-inspect"
-        onClick={() => setOpen(true)}
-        type="button"
-      >
-        View cheats
-      </button>
+      {props.label ? (
+        <button
+          aria-label={`${viewCheats}: ${props.label}`}
+          className="btn ghost slim identify-cheat-inspect"
+          onClick={() => setOpen(true)}
+          type="button"
+        >
+          {viewCheats}
+        </button>
+      ) : (
+        <ResultButton
+          className="identify-cheat-inspect"
+          icon={<WandSparkles aria-hidden="true" />}
+          label={{ full: viewCheats }}
+          note={{ full: localizer.message("ui.result.viewCheatsNote") }}
+          onClick={() => setOpen(true)}
+        />
+      )}
       {open ? <IdentifyCheatInspectionDialog {...props} onClose={() => setOpen(false)} /> : null}
     </>
   );

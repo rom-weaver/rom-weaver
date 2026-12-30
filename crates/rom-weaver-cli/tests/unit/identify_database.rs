@@ -1,3 +1,5 @@
+use std::io::Write as _;
+
 use super::*;
 use crate::{identify_builtin::sha256 as sha256_hex, path_access::write_atomic};
 
@@ -760,6 +762,86 @@ fn provider_loads_caches_and_lists_packs() {
 }
 
 #[test]
+fn provider_prefers_the_built_in_pack_over_an_older_group_install() {
+    let temp = assert_fs::TempDir::new().expect("temporary directory");
+    let database = temp.path().join("database");
+    let builtin = temp.path().join("builtin");
+    fs::create_dir_all(&database).expect("database dir");
+    fs::create_dir_all(builtin.join("packs")).expect("built-in dir");
+    let pack = |game: &str| {
+        encoded_pack(
+            "Sega Saturn",
+            vec![pack_game(
+                game,
+                "Sega Saturn",
+                vec![pack_component(16, "aabbccdd")],
+            )],
+        )
+    };
+    let shipped = pack("Built in");
+    let mut compressed = Vec::new();
+    brotli::CompressorWriter::new(&mut compressed, 4096, 5, 22)
+        .write_all(&shipped)
+        .expect("compress");
+    fs::write(builtin.join("packs/sega-saturn.pack.br"), &compressed).expect("built-in pack");
+    let shipped_index = json!({ "systems": [{
+        "slug": "sega-saturn",
+        "file": "sega-saturn.pack",
+        "rawBytes": shipped.len(),
+        "sha256": sha256_hex(&shipped),
+        "brotliFile": "packs/sega-saturn.pack.br",
+        "brotliBytes": compressed.len(),
+        "brotliSha256": sha256_hex(&compressed),
+    }] });
+    fs::write(builtin.join("index.json"), shipped_index.to_string()).expect("built-in index");
+    let installed = pack("Installed");
+    fs::write(database.join("sega-saturn.pack"), &installed).expect("installed pack");
+    fs::write(database.join("sega-dreamcast.pack"), &installed).expect("installed pack");
+    let sha256 = sha256_hex(&installed);
+    let write_index = |release: Option<&str>, sha256: Option<&str>| {
+        let entries = ["sega-saturn", "sega-dreamcast"]
+            .map(|slug| json!({"slug": slug, "release": release, "sha256": sha256}));
+        fs::write(
+            database.join("index.json"),
+            json!({ "systems": entries }).to_string(),
+        )
+        .expect("index");
+    };
+    let loaded_game = |slug: &str| {
+        let mut provider = IdentifyPackProvider::new(Some(database.clone())).expect("provider");
+        provider.builtin_root = Some(builtin.clone());
+        let pack = provider.pack_for_slug(slug).expect("load").expect("pack");
+        let rom_weaver_checksum::identify_pack::IdentifyPackFile::V1(file) = &pack.file;
+        file.games()[0].name.clone()
+    };
+
+    for (release, sha256, slug, expected) in [
+        (Some("0.0.1"), Some(&sha256), "sega-saturn", "Built in"),
+        (None, Some(&sha256), "sega-saturn", "Built in"),
+        (Some("999.0.0"), Some(&sha256), "sega-saturn", "Installed"),
+        (Some("0.0.1"), None, "sega-saturn", "Installed"),
+        (Some("0.0.1"), Some(&sha256), "sega-dreamcast", "Installed"),
+    ] {
+        write_index(release, sha256.map(String::as_str));
+        assert_eq!(
+            loaded_game(slug),
+            expected,
+            "{slug}, release {release:?}, sha256 {sha256:?}"
+        );
+    }
+
+    write_index(Some("0.0.1"), Some(&sha256));
+    let dump = dat_zip(
+        temp.path(),
+        "redump.zip",
+        "Sega Saturn",
+        &[("Imported", vec![("a.bin", 16, "aabbccdd")])],
+    );
+    import_redump_dat(&dump, &database, None).expect("import");
+    assert_eq!(loaded_game("sega-saturn"), "Imported");
+}
+
+#[test]
 fn provider_refuses_a_pack_that_drifted_from_its_catalog_sha256() {
     let temp = assert_fs::TempDir::new().expect("temporary directory");
     let pack = encoded_pack(
@@ -973,6 +1055,71 @@ fn importing_only_one_platform_skips_the_others_and_reports_a_miss() {
         error_text(import_redump_dat(&dump, &database, Some("Nintendo Wii")))
             .contains("does not contain the `Nintendo Wii` system")
     );
+}
+
+#[test]
+fn a_redump_import_replaces_the_installed_group_pack_of_the_same_platform() {
+    // Same slug under another spelling, and another slug that shares the curated aliases.
+    for (installed, slug, header) in [
+        ("Sharp - X68000", "sharp-x68000", "Sharp X68000"),
+        (
+            "Atari - Jaguar CD",
+            "atari-jaguar-cd",
+            "Atari Jaguar CD Interactive Multimedia System",
+        ),
+    ] {
+        let temp = assert_fs::TempDir::new().expect("temporary directory");
+        let database = temp.path().join("db");
+        fs::create_dir_all(&database).expect("database dir");
+        let mut catalog: Value = serde_json::from_slice(&catalog_bytes(&[
+            (installed, slug, None),
+            ("Commodore - Amiga", "commodore-amiga", None),
+        ]))
+        .expect("catalog fixture");
+        catalog["platforms"][0]["aliases"] = json!(platform_aliases(header));
+        fs::write(
+            database.join("catalog.json"),
+            serde_json::to_vec(&catalog).expect("catalog JSON"),
+        )
+        .expect("catalog fixture");
+        for slug in [slug, "commodore-amiga"] {
+            fs::write(database.join(format!("{slug}.pack")), b"group pack").expect("group pack");
+        }
+        let dump = dat_zip(
+            temp.path(),
+            "redump.zip",
+            header,
+            &[("Game A", vec![("a.bin", 16, "aabbccdd")])],
+        );
+
+        let (imported, _, _) =
+            import_redump_dat(&dump, &database, Some(header)).expect("import over the group");
+
+        let catalog =
+            IdentifyCatalog::parse(&fs::read(database.join("catalog.json")).expect("catalog"))
+                .expect("parsed catalog");
+        assert_eq!(catalog.entries().len(), 2, "{header}");
+        let entry = catalog.resolve_platform(header).expect("imported platform");
+        assert_eq!(
+            entry.pack_sha256.as_deref(),
+            Some(imported[0].sha256.as_str())
+        );
+        let mut packs: Vec<String> = fs::read_dir(&database)
+            .expect("database")
+            .map(|entry| {
+                entry
+                    .expect("entry")
+                    .file_name()
+                    .into_string()
+                    .expect("UTF-8")
+            })
+            .filter(|name| name.ends_with(".pack"))
+            .collect();
+        packs.sort();
+        let mut expected = vec!["commodore-amiga.pack".to_string(), imported[0].file.clone()];
+        expected.sort();
+        assert_eq!(packs, expected);
+    }
 }
 
 #[test]

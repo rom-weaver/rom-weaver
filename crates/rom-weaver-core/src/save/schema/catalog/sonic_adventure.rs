@@ -2,7 +2,8 @@
 //!
 //! Both games store the same 0x4a0-byte record.
 //! DX holds one, big endian, followed by 0xd0 bytes of its own.
-//! Dreamcast holds three, little endian, in the Visual Memory (VMS) file `SONICADV_INT`.
+//! Dreamcast holds three, little endian, in `SONICADV_INT` or Japan’s `SONICADV_SYS`.
+//! Japanese directory name and Shift-JIS description: [Apollo 00001683.VMI and .VMS](https://github.com/bucanero/apollo-saves/blob/bccf696aad844fda7b9012c0b778fd3632852e2a/DC/HDR-0001/00001683.zip).
 //!
 //! Record layout and CRC: [Robert Hart's format notes](https://rnhart.net/articles/sa-savefile.htm).
 //! DX layout and CRC range: [mcrecover `sa_defs.h`](https://github.com/GerbilSoft/mcrecover/blob/6d87d5fc626d62dfa80bf4f5319a7c581348db32/src/libsaveedit/SonicAdventure/sa_defs.h).
@@ -24,6 +25,9 @@ const DX_SLOT: usize = gamecube_card::HEADER_SIZE + 0x1440;
 const DC_SIZE: usize = 0x1400;
 const DC_SLOTS: [usize; 3] = [0x480, 0x920, 0xdc0];
 const DC_DESCRIPTION: &[u8] = b"SONIC ADVENTURE / Main Save File";
+const DC_DESCRIPTION_JP: &[u8] =
+    b"\x83\x5c\x83\x6a\x83\x62\x83\x4e\x83\x41\x83\x68\x83\x78\x83\x93\
+    \x83\x60\x83\x83\x81\x5b\x81\x5e\x83\x81\x83\x43\x83\x93\x20\x20";
 const DC_DESCRIPTION_OFFSET: usize = 0x10;
 
 const LIVES: usize = 0x252;
@@ -300,7 +304,10 @@ fn dc_slot_used(bytes: &[u8], base: usize) -> bool {
 }
 
 fn dc_signature(bytes: &[u8]) -> bool {
-    bytes.len() == DC_SIZE && bytes[DC_DESCRIPTION_OFFSET..].starts_with(DC_DESCRIPTION)
+    bytes.len() == DC_SIZE
+        && [DC_DESCRIPTION, DC_DESCRIPTION_JP]
+            .iter()
+            .any(|description| bytes[DC_DESCRIPTION_OFFSET..].starts_with(description))
 }
 
 fn dc_fields() -> Vec<FieldDefinition> {
@@ -537,6 +544,23 @@ mod tests {
                 "{id}"
             );
         }
+    }
+
+    #[test]
+    fn japanese_sonic_save_preserves_the_header_and_repairs_both_checksums() {
+        let mut save = dc_save();
+        save[0x10..0x30].copy_from_slice(&[
+            0x83, 0x5c, 0x83, 0x6a, 0x83, 0x62, 0x83, 0x4e, 0x83, 0x41, 0x83, 0x68, 0x83, 0x78,
+            0x83, 0x93, 0x83, 0x60, 0x83, 0x83, 0x81, 0x5b, 0x81, 0x5e, 0x83, 0x81, 0x83, 0x43,
+            0x83, 0x93, 0x20, 0x20,
+        ]);
+        fix_vms(&mut save);
+        assert!(recognized(schemas, DC_ID, &save));
+        let output = run(DC, &save, &[("slot_1.sonic.lives", 5)]).unwrap();
+        save[0x480 + 0x252] = 5;
+        fix_dc_slot(&mut save, 0x480);
+        fix_vms(&mut save);
+        assert_eq!(output, save);
     }
 
     #[test]

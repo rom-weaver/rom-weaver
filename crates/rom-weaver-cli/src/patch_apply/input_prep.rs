@@ -323,29 +323,16 @@ impl CliApp {
                 inputs.context.single_thread_execution(),
             )));
         }
-        if disc.is_some()
-            && (inputs.any_explicit_strip
-                || inputs.output_header.is_some()
-                || inputs.repair_checksum
-                || inputs.any_explicit_n64_transform)
-        {
-            return Err(Box::new(OperationReport::failed(
-                OperationFamily::Patch,
-                None,
-                "validate",
-                "disc patch apply (.cue/.gdi input) cannot be combined with --patch-header strip, --output-header, --repair-checksum, or --n64-byte-order",
-                inputs.context.single_thread_execution(),
-            )));
-        }
-        // A disc reassembles into multiple track files (or a CHD), not a single
-        // checksummable artifact, so --expect-out could never reflect the
-        // patched disc; reject rather than fail validate misleadingly.
-        if disc.is_some() && inputs.has_expected_output_checksums {
-            return Err(Box::new(OperationReport::failed(
-                OperationFamily::Patch,
-                None,
-                "validate",
-                "disc patch apply (.cue/.gdi input) cannot be combined with --expect-out; the reassembled disc is emitted as multiple track files (or a CHD), not a single checksummable output",
+        let flags = DiscFlags {
+            strips_header: inputs.any_explicit_strip,
+            sets_output_header: inputs.output_header.is_some(),
+            repairs_checksum: inputs.repair_checksum,
+            converts_byte_order: inputs.any_explicit_n64_transform,
+            expects_output: inputs.has_expected_output_checksums,
+        };
+        if let Some(message) = flags.conflict().filter(|_| disc.is_some()) {
+            return Err(Box::new(flag_conflict_report(
+                message,
                 inputs.context.single_thread_execution(),
             )));
         }

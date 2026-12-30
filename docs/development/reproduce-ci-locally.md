@@ -26,6 +26,7 @@ node --test scripts/ci/wasm-runtime-coverage.test.mjs        # wasm_runtime vs. 
 mise run fmt ::: clippy ::: typegen-check ::: whitespace ::: thread-guards
 mise run test-rust # rust-host
 mise run licenses-check ::: deny-policy ::: machete # rust-lint
+mise run libarchive-bindings-check                 # rust-lint, needs the WASI SDK
 mise run identify-data
 cargo publish --workspace --locked --dry-run --no-verify --allow-dirty # rust-host
 mise run wasm-check                                          # local threaded-target check

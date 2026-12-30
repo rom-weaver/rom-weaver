@@ -84,7 +84,7 @@ describe("compress service", () => {
   });
 
   it("filters formats for raw inputs, compressed inputs, and multi-file sets", async () => {
-    expect(await formatsOf([file("game.iso", new Uint8Array(2048))])).toEqual(["zip", "7z", "chd"]);
+    expect(await formatsOf([file("game.iso", new Uint8Array(2048))])).toEqual(["zip", "7z", "chd", "cso", "zso"]);
     expect(await formatsOf([file("game.iso", "not-sector-aligned")])).toEqual(["zip", "7z"]);
     for (const name of ["game.gcm", "game.wbfs"]) {
       expect(await formatsOf([file(name, new Uint8Array(2048))])).toEqual(["zip", "7z", "rvz"]);
@@ -100,11 +100,13 @@ describe("compress service", () => {
     const probeWith = (probe: Record<string, string>) => async () =>
       ({ compression: { probe: async () => ({ entries: [], ...probe }) } }) as unknown as WorkflowRuntime;
     const dvd = file("dvd.iso", new Uint8Array(2048 * 4));
+    const plainDvd = ["zip", "7z", "chd", "cso", "zso"];
     const gamecube = file("game.iso", new Uint8Array(2048 * 4));
     // A plain DVD ISO, with or without a verdict, is not an RVZ candidate.
-    expect(await formatsOf([dvd], probeWith({ discFormat: "DVD" }))).toEqual(["zip", "7z", "chd"]);
-    expect(await formatsOf([dvd], probeWith({ recommendedFormat: "chd" }))).toEqual(["zip", "7z", "chd"]);
-    expect(await formatsOf([dvd], async () => Promise.reject(new Error("no worker")))).toEqual(["zip", "7z", "chd"]);
+    expect(await formatsOf([dvd], probeWith({ discFormat: "DVD" }))).toEqual(plainDvd);
+    expect(await formatsOf([dvd], probeWith({ recommendedFormat: "chd" }))).toEqual(plainDvd);
+    expect(await formatsOf([dvd], async () => Promise.reject(new Error("no worker")))).toEqual(plainDvd);
+    // No GameCube or Wii software reads CSO or ZSO, so that verdict leaves them out.
     expect(await formatsOf([gamecube], probeWith({ discFormat: "DVD", recommendedFormat: "rvz" }))).toEqual([
       "zip",
       "7z",
@@ -134,7 +136,7 @@ describe("compress service", () => {
     const formats = (name: string) =>
       formatsOf([file(name, new Uint8Array(2048 * 4))], probeWith({ recommendedFormat: "z3ds" }));
     expect(await formats("game.bin")).toEqual(["zip", "7z"]);
-    expect(await formats("game.iso")).toEqual(["zip", "7z", "chd"]);
+    expect(await formats("game.iso")).toEqual(["zip", "7z", "chd", "cso", "zso"]);
     expect(await formats("game.3ds")).toEqual(["zip", "7z", "z3ds"]);
   });
 

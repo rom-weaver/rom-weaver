@@ -31,7 +31,7 @@ const DPS_PATCH_FLAG_UNSTABLE: u8 = 1;
 
 const DPS_RECORD_COPY_FROM_SOURCE: u8 = 0;
 const DPS_RECORD_EMBEDDED_DATA: u8 = 1;
-const DPS_IO_BUFFER_SIZE: usize = 64 * 1024;
+const DPS_IO_BUFFER_SIZE: usize = 0x1_0000;
 const CREATE_THREAD_SCAN_CHUNK_BYTES: usize = 4 * 1024 * 1024;
 
 const DEFAULT_PATCH_AUTHOR: &str = "rom-weaver";

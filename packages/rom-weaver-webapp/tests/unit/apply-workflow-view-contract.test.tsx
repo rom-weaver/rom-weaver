@@ -1893,7 +1893,7 @@ describe("apply workflow view - completed output actions", () => {
 
   it("offers to play the finished ROM, after the download", () => {
     const { container } = completedOutputView("show", "show");
-    const label = container.querySelector("#rom-weaver-button-test-emulator .play-label");
+    const label = container.querySelector("#rom-weaver-button-test-emulator .result-btn-label");
     expect(label?.textContent).toBe("Play it");
     expect(finishedButtons(container)).toEqual([
       ["rom-weaver-button-apply", true],
@@ -2226,9 +2226,10 @@ describe("apply workflow view - weave controls", () => {
 
     const job = container.querySelector("#rom-weaver-weave-job");
     const toggle = job?.querySelector(".cks-head");
-    expect(toggle?.textContent).toContain("Download the weave");
+    expect(toggle?.textContent).toContain("Weave file");
+    expect(job?.querySelector(".result-job-title")?.textContent).toBe("Download the weave");
     expect(toggle?.getAttribute("aria-expanded")).toBe("false");
-    expect(toggle?.querySelector(".readouts")?.textContent).toBe("optional");
+    expect(toggle?.closest(".result-jobs")).toBeTruthy();
     expect(job?.querySelector(".weave-job")?.classList).not.toContain("is-open");
     fireEvent.click(toggle as HTMLButtonElement);
     expect(toggle?.getAttribute("aria-expanded")).toBe("true");
@@ -2288,7 +2289,8 @@ describe("apply workflow view - weave controls", () => {
     expect(job?.querySelector(".optsnote")).toBeNull();
     expect(job?.querySelectorAll("#rom-weaver-select-weave-output-header")).toHaveLength(1);
     expect(job?.contains(applyJob)).toBe(true);
-    expect(applyJob?.querySelector(".cks-head")?.textContent).toContain("Download this ROM");
+    expect(applyJob?.querySelector(".cks-head")?.textContent).toContain("Patched ROM");
+    expect(applyJob?.querySelector(".result-job-title")?.textContent).toBe("Download this ROM");
     expect(applyJob?.querySelector(".cks-head")?.getAttribute("aria-expanded")).toBe("false");
     expect(Array.from(container.querySelectorAll(".step-num"), (el) => el.textContent)).not.toContain("5");
     expect(applyJob?.querySelector(".weave-job")?.classList).not.toContain("is-open");

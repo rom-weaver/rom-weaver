@@ -224,15 +224,6 @@ const RELATED_LINKS: Record<string, RelatedEntry> = {
     guide: { slug: "docs/faq" },
     tools: [{ labelId: "ui.related.testTool", view: "test" }],
   },
-  identify: {
-    tools: [
-      {
-        hintId: "ui.related.hintCarriesSelection",
-        labelId: "ui.related.useRomInApply",
-        view: "patcher",
-      },
-    ],
-  },
 };
 
 export { RELATED_LINKS };

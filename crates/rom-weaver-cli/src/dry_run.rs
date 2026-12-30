@@ -3,6 +3,8 @@
 //! remote sources.
 
 use super::*;
+use crate::patch_apply::{DiscFlags, code_flag_conflict, dcp_flag_conflict, flag_conflict_report};
+use crate::patch_apply_dcp::DCP_NEEDS_DISC_SHEET;
 use crate::rom_header_tools::{refuse_disc_sheet, refuse_empty_input};
 
 /// What a dry-run plan reports beyond the command, family, and label.
@@ -225,6 +227,50 @@ impl CliApp {
         self.finish("patch-apply", report)
     }
 
+    /// Refuse the flag conflicts the real run refuses.
+    fn plan_flag_conflicts(&self, args: &PatchApplyCommand) -> Option<AppRunOutcome> {
+        if args.patches.iter().any(|patch| Self::is_dcp_patch(patch)) {
+            return self.plan_plain_dcp_output(args).or_else(|| {
+                dcp_flag_conflict(args)
+                    .map(|message| self.finish("patch-apply", flag_conflict_report(message, None)))
+            });
+        }
+        let mut message = code_flag_conflict(args);
+        if message.is_none() && detect_disc_sheet(&args.input).is_some() {
+            match parse_expect_tokens(&args.expect_out, "--expect-out", false) {
+                Ok(spec) => {
+                    message = DiscFlags::new(args, !spec.checksums.is_empty()).conflict();
+                }
+                Err(error) => return Some(self.plan_patch_apply_error(error)),
+            }
+        }
+        message.map(|message| self.finish("patch-apply", flag_conflict_report(message, None)))
+    }
+
+    fn plan_plain_dcp_output(&self, args: &PatchApplyCommand) -> Option<AppRunOutcome> {
+        if !self.is_plain_dcp_apply(args) {
+            return None;
+        }
+        self.validate_patch_apply_output_preflight(args, None, &args.input, None)
+    }
+
+    fn plan_dcp_input(&self, args: &PatchApplyCommand) -> Option<AppRunOutcome> {
+        if let Err(error) = self.plan_dcp_compression_input(args) {
+            return Some(self.plan_patch_apply_error(error));
+        }
+        if detect_disc_sheet(&args.input).is_some() || !self.is_plain_dcp_apply(args) {
+            return None;
+        }
+        let report = OperationReport::failed(
+            OperationFamily::Patch,
+            None,
+            "validate",
+            DCP_NEEDS_DISC_SHEET,
+            None,
+        );
+        Some(self.finish("patch-apply", report))
+    }
+
     pub(super) fn plan_patch_apply_dry_run(&self, args: &PatchApplyCommand) -> AppRunOutcome {
         let command = "patch-apply";
         if let Some(outcome) = self.plan_readable_file(command, OperationFamily::Patch, &args.input)
@@ -249,13 +295,16 @@ impl CliApp {
                 return outcome;
             }
         }
+        if let Some(outcome) = self.plan_flag_conflicts(args) {
+            return outcome;
+        }
         if let Some(outcome) =
             self.plan_available_outputs(command, OperationFamily::Patch, &args.output, args.force)
         {
             return outcome;
         }
-        if let Err(error) = self.plan_dcp_compression_input(args) {
-            return self.plan_patch_apply_error(error);
+        if let Some(outcome) = self.plan_dcp_input(args) {
+            return outcome;
         }
         let msu1_pack = match Self::read_apply_msu1_pack(&args.msu1) {
             Ok(pack) => pack,

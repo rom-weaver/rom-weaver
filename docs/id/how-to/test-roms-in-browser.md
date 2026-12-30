@@ -42,7 +42,7 @@ Menu memiliki bagian **Play**, **Save states**, **In-game save**, **Picture**, *
 
 Gim berhenti dengan suaranya saat Anda beralih ke aplikasi atau tab lain atau mengunci layar, lalu berlanjut saat Anda kembali. Di iPhone dan iPad, suaranya tetap ada dalam mode senyap.
 
-Anda juga dapat menambahkan arsip ZIP atau 7z. rom-weaver menampilkan kemajuan ekstraksi, lalu membuka ROM yang didukung dari arsip itu. CHD PlayStation, Mega Drive, atau Genesis terbuka tanpa ekstraksi, begitu juga CHD PlayStation 2. CHD yang dikenali sebagai Sega CD atau Mega-CD tidak memiliki inti bawaan dan tidak diputar.
+Anda juga dapat menambahkan arsip ZIP atau 7z. Jika arsip berisi beberapa ROM, pilih satu untuk dimainkan. Lembar deskripsi cakram dan trek terkait dihitung sebagai satu pilihan. CHD PlayStation, Mega Drive, atau Genesis terbuka tanpa ekstraksi, begitu juga CHD PlayStation 2. CHD yang dikenali sebagai Sega CD atau Mega-CD tidak memiliki inti bawaan dan tidak diputar.
 
 Jika memerlukan berkas latihan, buka [ROM Emulator terpandu](https://rom-weaver.com/rom-emulator?guide=play). Fitur itu memuat ROM NES homebrew kecil dari proyek ini.
 
@@ -74,7 +74,7 @@ Save state dan SRAM tetap di browser ini. Setiap save memakai SHA-1 ROM sebagai 
 
 ## Ekspor dan pulihkan save
 
-Ekspor save sebelum menghapus data browser atau berpindah ke browser lain.
+Ekspor save sebelum menghapus data browser atau berpindah ke browser lain. Save dalam gim Nintendo 3DS disimpan dalam folder dan tidak muncul di **Emulator saves**.
 
 1. Muat ROM di [halaman ROM Emulator](https://rom-weaver.com/rom-emulator).
 2. Buat save state dari bilah pemutar, atau simpan di dalam gim.
@@ -84,7 +84,7 @@ Ekspor save sebelum menghapus data browser atau berpindah ke browser lain.
 
 Untuk memulihkan save di browser yang memiliki ROM sama, buka **Settings** → **Saves & storage**, pilih **Import save**, pilih ZIP hasil ekspor rom-weaver, lalu pilih **Import**. Pastikan nama ROM dan SHA-1 muncul di **Emulator saves**, lalu muat ROM yang sama di Emulator. Save dalam gim dimuat otomatis; untuk save state, pilih **Load** di bilah pemutar, lalu gambar slotnya.
 
-Cadangan mengganti save dalam gim dan hanya slot yang ada di dalam cadangan. Jika Anda mengimpor salinan yang mengalami konflik, save dalam gim dari salinan itu dipulihkan. Setiap slot yang terisi menyimpan status terbaru. Jika salah satu waktu penyimpanan tidak tersedia, status di perangkat tetap digunakan.
+Cadangan hanya mengganti save dalam gim jika cadangan itu berisi save tersebut. Slot yang tidak ada dalam cadangan tetap tersimpan di perangkat ini. Aturan ini juga berlaku untuk salinan yang mengalami konflik. Selain itu, saat Anda mengimpor salinan yang mengalami konflik, setiap slot yang terisi menyimpan status terbaru. Jika salah satu waktu penyimpanan tidak tersedia, status di perangkat tetap digunakan.
 
 **Saves & storage** juga menerima ekspor JSON tanpa kompresi yang lebih lama. Dengan **Export all saves**, Anda mencadangkan setiap save. Simpan ZIP itu terpisah dari data browser. Isinya satu cadangan JSON per gim. Gim yang save-nya tidak dapat diekspor tidak disertakan, dan panel menyebut namanya. Impor ZIP itu untuk memulihkan semua save di dalamnya; halaman itu menyebut berapa yang diimpor. Anda juga dapat meletakkan ZIP atau JSON hasil ekspor di halaman mana pun: **Saves & storage** terbuka dengan berkas siap diimpor.
 

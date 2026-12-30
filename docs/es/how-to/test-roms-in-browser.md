@@ -40,7 +40,7 @@ El menú tiene las secciones **Juego**, **Estados guardados**, **Partida guardad
 
 El juego se pausa con su sonido al cambiar a otra aplicación o pestaña o al bloquear la pantalla, y continúa al volver. En iPhone e iPad conserva el sonido en modo silencioso.
 
-También puedes añadir un ZIP o 7z. rom-weaver muestra el progreso de la extracción y abre una ROM compatible del archivo. Una CHD de PlayStation, Mega Drive o Genesis se abre sin extraerla, como una CHD de PlayStation 2. Una CHD identificada como Sega CD o Mega-CD no tiene núcleo incluido y no se reproduce.
+También puedes añadir un ZIP o 7z. Si el archivo contiene varias ROM, elige una para jugar. La hoja de pistas y sus pistas forman una sola opción. Una CHD de PlayStation, Mega Drive o Genesis se abre sin extraerla, como una CHD de PlayStation 2. Una CHD identificada como Sega CD o Mega-CD no tiene núcleo incluido y no se reproduce.
 
 Si necesitas un archivo de práctica, abre el [ROM Emulator guiado](https://rom-weaver.com/rom-emulator?guide=play). Carga una diminuta ROM homebrew de NES de este proyecto.
 
@@ -72,7 +72,7 @@ Los estados guardados y la SRAM se quedan en este navegador. Cada partida usa el
 
 ## Exportar y restaurar partidas
 
-Exporta una partida antes de borrar los datos del navegador o cambiar a otro navegador.
+Exporta una partida antes de borrar los datos del navegador o cambiar a otro navegador. Las partidas de Nintendo 3DS se guardan en carpetas y no aparecen en **Partidas del emulador**.
 
 1. Carga la ROM en la [página del ROM Emulator](https://rom-weaver.com/rom-emulator).
 2. Crea un estado guardado desde la barra del reproductor o guarda dentro del juego.
@@ -82,7 +82,7 @@ Exporta una partida antes de borrar los datos del navegador o cambiar a otro nav
 
 Para restaurar la partida en un navegador que tenga la misma ROM, abre **Ajustes** → **Partidas y almacenamiento**, selecciona **Importar partida**, elige el ZIP exportado de rom-weaver y selecciona **Importar**. Confirma que el nombre de la ROM y el SHA-1 aparecen en **Partidas del emulador** y carga la misma ROM en el emulador. La partida del juego se carga automáticamente; para un estado, selecciona **Cargar** en la barra del reproductor y luego la imagen de la ranura.
 
-La copia de seguridad sustituye la partida y solo las ranuras que contiene. Al importar una copia en conflicto, se restaura su partida. En cada ranura ocupada se conserva el estado más reciente. Si falta alguna de las dos fechas, se conserva el estado del dispositivo.
+La copia de seguridad solo sustituye la partida si contiene una. Las ranuras que no figuran en la copia se conservan en el dispositivo. Esto también se aplica a las copias en conflicto. Además, al importar una copia en conflicto, en cada ranura ocupada se conserva el estado más reciente. Si falta alguna de las dos fechas, se conserva el estado del dispositivo.
 
 **Partidas y almacenamiento** también acepta la exportación JSON sin comprimir anterior. Con **Exportar todas las partidas** guardas todas las partidas. Conserva el ZIP aparte de los datos del navegador. Contiene una copia JSON por juego. Un juego cuya partida no se puede exportar queda fuera y el panel muestra su nombre. Importa el ZIP para restaurar todas las partidas que contiene; la página indica cuántas se importaron. También puedes soltar un ZIP o JSON exportado en cualquier página: **Partidas y almacenamiento** se abre con el archivo listo para importar.
 

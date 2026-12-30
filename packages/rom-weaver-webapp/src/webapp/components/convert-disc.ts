@@ -1,12 +1,78 @@
 import { useEffect, useMemo, useState } from "react";
 import { type Disc, describeDisc, isDiscSheetName } from "../../lib/disc/disc-model.ts";
-import { layOutDiscFiles, readOutputFiles } from "../../lib/disc/disc-rewrite.ts";
+import { layOutDiscFiles, readOutputDiscs, readOutputFiles } from "../../lib/disc/disc-rewrite.ts";
 import { getBaseFileName } from "../../lib/input/path-utils.ts";
+import type { Localizer } from "../../presentation/localization/index.ts";
 import type { PublicOutput } from "../../types/workflow-runtime-types.ts";
 import { hasBinDiscEvidence, loadBrowserRuntime, type ValidatedCompressInput } from "../compress-service.ts";
 import { isCompressedSet, selectConvertExtractSource } from "../convert-service.ts";
-import type { ExtractSelection } from "../extract-service.ts";
-import { useFormDiscs } from "../use-form-discs.ts";
+import { type ExtractSelection, outputPath } from "../extract-service.ts";
+import { useFormDiscs, useReadDiscs } from "../use-form-discs.ts";
+
+type ReplacedCue = { cue: Disc<File>; gdi: Disc<File>; skipped: File[] };
+
+/**
+ * A same-folder GDI replaces a CUE that shares its base name or a track. A GDI with missing tracks replaces
+ * nothing; `skipped` omits tracks another disc uses.
+ */
+const findReplacedCues = (discs: Disc<File>[]): ReplacedCue[] => {
+  const isSameDisc = (cue: Disc<File>, gdi: Disc<File>) =>
+    cue.folder === gdi.folder &&
+    (cue.name.toLowerCase() === gdi.name.toLowerCase() || cue.files.some((file) => gdi.files.includes(file)));
+  const gdis = discs.filter((disc) => disc.sheetKind === "gdi" && !disc.missing.length);
+  const pairs = discs.flatMap((cue) => {
+    const gdi = cue.sheetKind === "cue" ? gdis.find((disc) => isSameDisc(cue, disc)) : undefined;
+    return gdi ? [{ cue, gdi }] : [];
+  });
+  const kept = discs.filter((disc) => !pairs.some(({ cue }) => cue === disc));
+  const used = new Set(kept.flatMap((disc) => disc.files));
+  return pairs.map(({ cue, gdi }) => ({
+    cue,
+    gdi,
+    skipped: [cue.sheet, ...cue.files.filter((file) => !used.has(file))],
+  }));
+};
+
+const sheetPath = (disc: Disc<File>) => (disc.folder ?? "") + disc.sheet.name;
+
+const describeReplacedCues = (localizer: Localizer, replaced: Pick<ReplacedCue, "cue" | "gdi">[]): string[] =>
+  replaced.map(({ cue, gdi }) => localizer.message("ui.convert.usedGdi", { cue: sheetPath(cue), gdi: sheetPath(gdi) }));
+
+/** Prefers the GDI for each disc a container holds as a GDI and a CUE. */
+const selectConvertDisc = async (localizer: Localizer, outputs: PublicOutput[]) => {
+  // A sheet without tracks, such as the `._` twin macOS adds to a ZIP, is no disc.
+  const replaced = findReplacedCues(await readOutputDiscs(outputs));
+  if (!replaced.length) return;
+  const skipped = new Set(
+    replaced.flatMap(({ cue, skipped: files }) => files.map((file) => (cue.folder ?? "") + file.name)),
+  );
+  return {
+    outputs: outputs.filter((output) => !skipped.has(outputPath(output))),
+    warnings: describeReplacedCues(localizer, replaced),
+  };
+};
+
+const NO_FILES: File[] = [];
+
+/** `removed`, plus each skipped CUE and its tracks whose GDI is removed. They have no card of their own. */
+const addReplacedFiles = (removed: File[], replaced: ReplacedCue[]): File[] => [
+  ...removed,
+  ...replaced.flatMap(({ gdi, skipped }) => (removed.includes(gdi.sheet) ? skipped : [])),
+];
+
+/**
+ * The staged files to convert, without the CUEs that loose GDIs replace. Until the sheets are read, `files`
+ * holds every staged file and `readyFiles` none.
+ */
+const useLooseConvertFiles = (staged: File[]) => {
+  const discs = useReadDiscs(staged);
+  return useMemo(() => {
+    const replaced = findReplacedCues(discs ?? []);
+    const skipped = new Set(replaced.flatMap((pair) => pair.skipped));
+    const files = skipped.size ? staged.filter((file) => !skipped.has(file)) : staged;
+    return { files, readyFiles: discs ? files : NO_FILES, replaced };
+  }, [discs, staged]);
+};
 
 type ConvertDiscOptions = {
   extraction: {
@@ -61,13 +127,14 @@ const useConvertDisc = ({ extraction, files, validated }: ConvertDiscOptions) =>
   };
 };
 
-/** `files` without those that no sheet among them names, which CHD and PBP refuse. */
+/** `files` without those that no sheet among them names and without sheets that name none. CHD and PBP refuse both. */
 const dropUnreferencedFiles = async (files: File[]): Promise<File[]> => {
   const trackName = (name: string) => getBaseFileName(name).toLowerCase();
   const sheets = files.filter((file) => isDiscSheetName(file.name));
   const discs = await Promise.all(sheets.map(async (sheet) => describeDisc(sheet, await sheet.text(), [])));
   const referenced = new Set(discs.flatMap((disc) => disc.referenced.map(trackName)));
-  return files.filter((file) => isDiscSheetName(file.name) || referenced.has(trackName(file.name)));
+  const discSheets = new Set(discs.flatMap((disc) => (disc.referenced.length ? [disc.sheet] : [])));
+  return files.filter((file) => discSheets.has(file) || referenced.has(trackName(file.name)));
 };
 
 /** The files of an unpacked container that a `format` run compresses. */
@@ -105,4 +172,11 @@ const readDiscRunFiles = async (request: {
   return layOutDiscFiles(files, { compression, signal, split });
 };
 
-export { readDiscRunFiles, useConvertDisc };
+export {
+  addReplacedFiles,
+  describeReplacedCues,
+  readDiscRunFiles,
+  selectConvertDisc,
+  useConvertDisc,
+  useLooseConvertFiles,
+};

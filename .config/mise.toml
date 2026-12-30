@@ -158,6 +158,16 @@ description = "Lint the workspace with clippy (warnings are errors)"
 depends = ["identify-data"]
 run = "cargo clippy --workspace --all-targets --all-features --no-deps -- -D warnings"
 
+[tasks.libarchive-bindings-check]
+description = "Regenerate the libarchive bindings and fail when a checked-in file changes"
+env = { ROM_WEAVER_WRITE_BINDINGS = "1" }
+run = [
+  "cargo check --locked -p rom-weaver-containers --lib --features regenerate-bindings",
+  "cargo check --locked -p rom-weaver-containers --lib --target wasm32-wasip1-threads --features regenerate-bindings",
+  "cargo check --locked -p rom-weaver-containers --lib --target wasm32-wasip1-threads --features regenerate-bindings,libarchive-write-extra",
+  "git diff --exit-code -- crates/rom-weaver-containers/libarchive/bindings",
+]
+
 [tasks.typegen]
 description = "Regenerate TypeScript bindings from Rust"
 depends = ["identify-data"]

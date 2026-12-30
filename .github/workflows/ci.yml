@@ -1294,6 +1294,8 @@ jobs:
           tools: node rust cargo-deny cargo-machete
           apt-packages: cmake ninja-build pkg-config clang libclang-dev
           rust-components: clippy rustfmt
+          rust-targets: wasm32-wasip1-threads
+          wasi-sdk: "true"
           # The fuzz workspace has its own lock file and target directory. Every
           # run that selects `fuzz` (all main pushes, dispatches, and nightlies
           # with Rust changes) fills it when it saves a cache generation.
@@ -1307,6 +1309,9 @@ jobs:
 
       - name: Rust format
         run: mise run fmt
+
+      - name: Check libarchive bindings
+        run: mise run libarchive-bindings-check
 
       - name: Rust clippy
         run: mise run clippy

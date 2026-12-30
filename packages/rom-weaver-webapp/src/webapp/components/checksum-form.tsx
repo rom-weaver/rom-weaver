@@ -19,6 +19,8 @@ import { createLogger } from "../../lib/logging.ts";
 import type { ChecksumWorkflow as BrowserChecksumWorkflow } from "../../platform/browser/browser-api.ts";
 import { formatCodedErrorForDisplay, getErrorCode } from "../../presentation/errors.ts";
 import { formatByteSize } from "../../presentation/workflow-presentation.ts";
+import { UseInApplyButton } from "../../public/react/send-files-button.tsx";
+import { ResultCard } from "../../public/react/components/ds/result-actions.tsx";
 import { useCandidateSelection } from "../../public/react/candidate-selection.tsx";
 import { ChecksumList, ChecksumRow, PendingChecksumRow } from "../../public/react/components/ds/checksum-list.tsx";
 import { FileProgress, Notice, RunButton } from "../../public/react/components/ds/feedback.tsx";
@@ -50,6 +52,7 @@ import {
 } from "../../public/react/workflow-form-utils.ts";
 import { loadBrowserApi } from "../../public/react/workflow-loader.ts";
 import { describeAgentSource, useAgentWorkflow } from "../agent/workflow-registry.ts";
+import { ChecksumChdCheck, isChdFile } from "./checksum-chd-check.tsx";
 import {
   toWorkflowChecksumProgressProps,
   toWorkflowFileProgressProps,
@@ -580,6 +583,7 @@ const ChecksumSourceEntry = ({
           ) : null}
         </FileCard>
       ))}
+      {isChdFile(sourceFile) ? <ChecksumChdCheck file={sourceFile} /> : null}
     </>
   );
 };
@@ -595,6 +599,27 @@ const getMissingAlgorithms = (algorithms: string[], sources: ChecksumSource[], e
       (entries.length < sources.length ||
         entries.some((entry) => !entry.files.length || entry.files.some((file) => isPending(file, algorithm)))),
   );
+
+/** The last card: the next tool, starting over, and the support prompt's place. */
+const ChecksumResult = ({
+  busy,
+  files,
+  missing,
+  sources,
+}: {
+  busy: boolean;
+  files: ChecksumWorkflowFile[];
+  missing: string[];
+  sources: ChecksumSource[];
+}) => {
+  const finished = files.length > 0 && !busy && !missing.length;
+  return (
+    <ResultCard
+      next={finished ? <UseInApplyButton files={sources.map((source) => source.file)} /> : null}
+      startOver={<StartOverButton disabled={busy} show={finished} />}
+    />
+  );
+};
 
 const hasInputFault = (entries: ChecksumEntrySnapshot[]) =>
   entries.some((entry) => hasSourceQueueWarning(entry.input)) ||
@@ -1004,8 +1029,7 @@ const ChecksumForm = ({ pageDrop }: ChecksumFormProps) => {
             missNotice={missNotice}
             onExpectedChange={setExpectedText}
           />
-          <StartOverButton disabled={busy} show={files.length > 0 && !busy && !missing.length} />
-          <div className="support-prompt-slot" />
+          <ChecksumResult busy={busy} files={files} missing={missing} sources={sources} />
         </StepSection>
       )}
       {errors.map((entry) => (
