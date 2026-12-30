@@ -1,5 +1,5 @@
 /**
- * Synthetic files for the format guides and their screenshots: each is a valid header over a
+ * Synthetic files for the format guides and their screenshots. Each is a valid header over a
  * repeating byte pattern, not game data. `docs/samples/` holds the compressed counterparts.
  */
 

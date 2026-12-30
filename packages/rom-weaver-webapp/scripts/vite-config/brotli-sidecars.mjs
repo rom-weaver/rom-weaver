@@ -82,7 +82,7 @@ export const writeBrotliSidecars = () => {
       }
       // A listed route invokes a Pages Function per request, so the wasm MUST stay the only
       // asset here: Cloudflare's own compression costs it about 1 MB more per cold load.
-      // Pages stay out so that page views never use the metered Function allowance: `_redirects`
+      // Pages stay out so that page views never use the metered Function allowance. `_redirects`
       // handles their trailing slashes, and a zone rule serves their Markdown (docs/development/ci.md).
       const include = [
         `/assets/${wasmNames[0]}`,

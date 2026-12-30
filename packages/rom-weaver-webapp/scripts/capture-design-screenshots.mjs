@@ -66,8 +66,8 @@ const assertNoDevBadge = async (page) => {
 
 // Practice files start checking after their cards render, so a quiet moment
 // before the checks begin is not a settled page; wait for the patch verdicts.
-// A passed patch check shows a "Ready to apply" check mark rather than a chip; patches without
-// checksums, such as the IPS practice files, title it "Ready to apply, not checked".
+// A passed patch check shows a "Ready to apply" check mark, not a chip. For patches without
+// checksums, such as the IPS practice files, its title is "Ready to apply, not checked".
 const waitForStableContent = (page, { practiceFiles = false } = {}) =>
   page.waitForFunction(
     (waitForPatchChecks) => {
@@ -159,7 +159,7 @@ const prepareFormatCase = async (page, { name, samples, target }) => {
   }));
   const picker = samples === "patch" ? 'input[type="file"]' : `#${samples}-input-picker`;
   await page.locator(picker).first().setInputFiles(files);
-  // The tip prompt is not part of the workflow, and the masthead sits inside the crop's padding.
+  // The tip prompt is not part of the workflow. The masthead sits inside the crop's padding.
   await page.addStyleTag({ content: ".support-prompt-slot{display:none}.topbar{visibility:hidden}" });
   await page.locator(target).first().waitFor({ state: "visible" });
   if (samples === "patch") {

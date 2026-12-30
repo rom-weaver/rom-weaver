@@ -1035,7 +1035,7 @@ for (const script of bundledScripts) {
     throw new Error(`${script} bundles the Markdown parser; guides must be rendered at build time`);
 }
 
-// Every indexable page MUST name a preview image that ships, and share none but the home card.
+// Every indexable page MUST name a preview image that ships. Pages MUST NOT share one, except the home card.
 const socialImages = new Set();
 for (const { slug } of [
   ...Object.values(WORKFLOW_SEO_ROUTES),
