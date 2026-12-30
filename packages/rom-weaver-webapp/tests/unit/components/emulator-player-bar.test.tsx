@@ -624,9 +624,11 @@ describe("player menu save states", () => {
     press("button", "Load a save state");
     await waitFor(() => expect(screen.getByText("Where you stopped")).toBeTruthy());
     press("button", "Load");
-    expect(bar.sent.find((message) => (message as { kind?: string }).kind === "load-state")).toMatchObject({
-      data: new Uint8Array([3]),
-    });
+    await waitFor(() =>
+      expect(bar.sent.find((message) => (message as { kind?: string }).kind === "load-state")).toMatchObject({
+        data: new Uint8Array([3]),
+      }),
+    );
   });
 
   it("offers the place from the last Stop, not an older one that is still stored", async () => {

@@ -1311,6 +1311,9 @@ const saveEmulatorStopState = async (update: EmulatorSaveUpdate & { thumbnail?: 
   if (!data) throw new Error("The save state has no data.");
   const thumbnail = copyBytes(update.thumbnail);
   await readEmulatorSave(gameId);
+  // A player that holds an older save memory makes an older place too.
+  const session = players.get(gameId);
+  const isOutdated = !!(session?.keepsApart || session?.conflictId);
   await runStateTransaction(({ games, states }) => {
     const request = games.get(gameId);
     request.onsuccess = () => {
@@ -1318,7 +1321,12 @@ const saveEmulatorStopState = async (update: EmulatorSaveUpdate & { thumbnail?: 
       const savedAt = Date.now();
       const key = createStateKey(gameId, "stop");
       states.put({ data, ...(thumbnail ? { thumbnail } : {}) }, key);
-      const stop = { key, savedAt, size: data.byteLength };
+      const stop: EmulatorStopStateMeta = {
+        key,
+        savedAt,
+        size: data.byteLength,
+        ...(isOutdated ? { outdated: true } : {}),
+      };
       games.put(copyRecord({ ...previous, gameId, gameName, label, stop, updatedAt: savedAt }), gameId);
       deleteUnreferenced({ blobs: states, games }, { gameId, keys: previous?.stop ? [previous.stop.key] : [] });
     };
@@ -2514,6 +2522,12 @@ const isOutdatedPlace = async (gameId: string, data: Uint8Array): Promise<boolea
   }
 };
 
+/** Call this before a running player loads the stored place, so an outdated one keeps its save apart. */
+const keepEmulatorPlaceApart = async (gameId: string, data: Uint8Array): Promise<void> => {
+  const session = players.get(gameId);
+  if (session && (await isOutdatedPlace(gameId, data))) session.keepsApart = true;
+};
+
 const sendResumeState = async (session: EmulatorSaveSession) => {
   const data = copyBytes(session.events.takeResumeState?.());
   if (!data) return;
@@ -2653,6 +2667,7 @@ export {
   importReplacesStoredData,
   isEmptySram,
   isEmulatorSaveInPlayer,
+  keepEmulatorPlaceApart,
   isErasedPsxCard,
   listEmulatorSaveSha1s,
   listEmulatorSaves,

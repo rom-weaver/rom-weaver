@@ -2,6 +2,7 @@ import { useCallback, useRef, type RefObject } from "react";
 import {
   deleteEmulatorStateSlot,
   listEmulatorStateSlots,
+  keepEmulatorPlaceApart,
   readEmulatorStateSlotData,
   saveEmulatorStateSlot,
   type EmulatorStateSlot,
@@ -194,8 +195,12 @@ const usePlayerStateActions = ({
     [load, onFailed, resumeWith, saveId, stopped],
   );
   const loadStopState = useCallback(
-    (state: Pick<EmulatorStopState, "data">) => loadData(state.data, localizer.message("ui.player.loadedStopped")),
-    [loadData, localizer],
+    (state: Pick<EmulatorStopState, "data">) => {
+      const loadPlace = () => loadData(state.data, localizer.message("ui.player.loadedStopped"));
+      if (stopped) return loadPlace();
+      return void keepEmulatorPlaceApart(saveId, state.data).then(loadPlace).catch(onFailed);
+    },
+    [loadData, localizer, onFailed, saveId, stopped],
   );
   const loadFile = useCallback(
     (file: File) =>
