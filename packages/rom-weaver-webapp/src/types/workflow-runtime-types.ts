@@ -344,11 +344,17 @@ type CompressionCreatePbpOptions = {
   sourceFileName?: string | null;
 };
 
+type CompressionCreateBlockImageOptions = {
+  compressionProfile?: CompressionProfile;
+};
+
 type CompressionCreateRomSpecificOptions = {
   chd?: CompressionCreateChdOptions;
+  cso?: CompressionCreateBlockImageOptions;
   pbp?: CompressionCreatePbpOptions;
   rvz?: CompressionCreateRvzOptions;
   z3ds?: CompressionCreateZ3dsOptions;
+  zso?: CompressionCreateBlockImageOptions;
 };
 
 type CompressionCreateInput =

@@ -622,15 +622,16 @@ const createSharedCompressionRuntime = (
     | RuntimeRomSpecificExtractZ3dsInput;
   type RomSpecificCreateOutput = Awaited<ReturnType<RuntimeWorkerIo["createWorkerOutput"]>>;
   const createBlockImageInput =
-    (label: "CSO" | "ZSO") =>
+    (format: "cso" | "zso") =>
     (request: RomSpecificCreateRequest): RuntimeRomSpecificCreateBlockImageInput => ({
+      compressionProfile: request.romSpecific?.[format]?.compressionProfile,
       fileName: request.fileName,
       logLevel: request.options?.logLevel,
       onLog: request.options?.onLog,
       onProgress: forwardRomSpecificProgress(
         "output",
         request.options?.onProgress,
-        `Compressing ${request.fileName} to ${label}`,
+        `Compressing ${request.fileName} to ${format.toUpperCase()}`,
       ),
       outputName: request.outputName,
       signal: request.options?.signal,
@@ -638,8 +639,8 @@ const createSharedCompressionRuntime = (
       threads: request.options?.threads,
     });
   const createRomSpecificInputs = {
-    cso: createBlockImageInput("CSO"),
-    zso: createBlockImageInput("ZSO"),
+    cso: createBlockImageInput("cso"),
+    zso: createBlockImageInput("zso"),
     chd: (request: RomSpecificCreateRequest): RuntimeRomSpecificCreateChdInput => ({
       compressionCodecs: request.romSpecific?.chd?.compressionCodecs,
       compressionProfile: request.romSpecific?.chd?.compressionProfile,

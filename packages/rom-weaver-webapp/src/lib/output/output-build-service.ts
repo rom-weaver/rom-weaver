@@ -297,6 +297,7 @@ const createRuntimeRomSpecificOutputFiles = async ({
       format: compression,
       options: runtimeOptions,
       outputName: outputPlan.finalOutputFileName,
+      romSpecific: { [compression]: { compressionProfile: getCompressionProfile(options) } },
       source,
     };
   } else if (compression === "pbp") {

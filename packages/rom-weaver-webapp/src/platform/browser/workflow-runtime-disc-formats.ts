@@ -27,7 +27,7 @@ type ImageCreateRequest = Parameters<NonNullable<RomSpecificRuntimeAdapter["crea
 
 type ImageCreateFormat = Pick<
   Parameters<typeof invokeRomWeaverCompressionCreateWorker>[0],
-  "codecs" | "rvzBlockSize"
+  "codecs" | "levelProfile" | "rvzBlockSize"
 > & { format: "cso" | "rvz" | "zso" };
 
 /** Creates one compressed image from one staged ISO. */
@@ -66,11 +66,11 @@ const runImageCreate = (
   });
 };
 
-/** CSO and ZSO creation, with the engine's default codec and level. */
+/** CSO and ZSO creation, with the format's fixed codec at the requested compression level. */
 const createBlockImage =
   (workerIo: RuntimeWorkerIo, format: "cso" | "zso"): NonNullable<RomSpecificRuntimeAdapter["createCso"]> =>
   (request) =>
-    runImageCreate(workerIo, request, { format });
+    runImageCreate(workerIo, request, { format, levelProfile: request.compressionProfile });
 
 const RVZ_ROM_SPECIFIC_FORMAT = ROM_SPECIFIC_COMPRESSION_FORMAT_REGISTRY.rvz;
 const Z3DS_ROM_SPECIFIC_FORMAT = ROM_SPECIFIC_COMPRESSION_FORMAT_REGISTRY.z3ds;

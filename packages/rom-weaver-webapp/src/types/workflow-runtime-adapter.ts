@@ -182,8 +182,9 @@ type RuntimeRomSpecificCreateChdInput = RuntimeRomSpecificHooks & {
   sourceMode?: RuntimeRomSpecificCreateChdOptions["sourceMode"];
 };
 
-/** CSO and ZSO take one disc image and no format options. */
+/** CSO and ZSO take one disc image and only a compression level. */
 type RuntimeRomSpecificCreateBlockImageInput = RuntimeRomSpecificHooks & {
+  compressionProfile?: RuntimeRomSpecificCreatePbpOptions["compressionProfile"];
   fileName?: RuntimeRomSpecificCreateInputBase["fileName"];
   outputName: RuntimeRomSpecificCreateInputBase["outputName"];
   source: RuntimeRomSpecificCreateInputBase["source"];
