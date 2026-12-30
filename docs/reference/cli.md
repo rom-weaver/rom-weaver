@@ -940,7 +940,7 @@ For an MSU-1 pack, the command warns about these and still renames:
 - A track with no audio samples, a partial stereo frame, or an out-of-range loop point.
 - A `.msu` or `.pcm` file that does not belong to the pack.
 
-`details.rename` lists each old and new name as `from` and `to`. `details.msu1` holds `name`, `pack_name`, `output`, `files`, `has_data_file`, `missing_tracks`, `bad_tracks`, and `ignored`. Each `files` entry has `source` and `name`, plus `track` and any `problem` for tracks. A `problem` is `truncated`, `no_signature`, `no_samples`, `partial_frame`, or `invalid_loop_point`.
+`details.rename` lists each old and new name as `from` and `to`. `details.msu1` holds `name`, `pack_name`, `output`, `files`, `has_data_file`, `missing_tracks`, `bad_tracks`, `ignored`, and `skipped`. `skipped` lists the ignored files that look like pack files. Each `files` entry has `source` and `name`, plus `track` and any `problem` for tracks. A `problem` is `truncated`, `no_signature`, `no_samples`, `partial_frame`, or `invalid_loop_point`.
 
 ## Playlist
 

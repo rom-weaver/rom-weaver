@@ -717,6 +717,8 @@ fn rom_names_keep_the_dots_that_are_not_an_extension() {
         ("Zelda Hack v1.2", "Zelda Hack v1.2"),
         ("Zelda Hack v1.2.SFC", "Zelda Hack v1.2"),
         ("Disc v1.2.chd", "Disc v1.2"),
+        ("Disc v1.2.ccd", "Disc v1.2"),
+        ("Disc v1.2.mds", "Disc v1.2"),
     ] {
         let out = temp.path().join(name).join(rom);
         cargo_bin_cmd!("rom-weaver")

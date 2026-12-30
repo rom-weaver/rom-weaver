@@ -195,7 +195,6 @@ impl Msu1Target {
     }
 }
 
-/// The stem of `<stem>.<extension>`, matching the extension in any case.
 /// `file_name` without a known ROM, disc image, or playlist extension. Any other dot, as in
 /// `Hack v1.2`, is part of the name.
 fn strip_rom_extension(file_name: &str) -> &str {
@@ -204,13 +203,14 @@ fn strip_rom_extension(file_name: &str) -> &str {
     rom_weaver_core::CONTAINER_FILTER_FILE_EXTENSIONS
         .iter()
         .chain(rom_weaver_core::ROM_FILTER_FILE_EXTENSIONS)
-        .chain(&[".m3u"])
+        .chain(&[".m3u", ".ccd", ".mds", ".mdf", ".cdi", ".ufo", ".mgd"])
         .find(|extension| lower.len() > extension.len() && lower.ends_with(*extension))
         .map_or(file_name, |extension| {
             &file_name[..file_name.len() - extension.len()]
         })
 }
 
+/// The stem of `<stem>.<extension>`, matching the extension in any case.
 fn stem_with_extension<'a>(file_name: &'a str, extension: &str) -> Option<&'a str> {
     let (stem, found) = file_name.rsplit_once('.')?;
     (!stem.is_empty() && found.eq_ignore_ascii_case(extension)).then_some(stem)

@@ -744,7 +744,7 @@ impl CliApp {
         Self::append_report_warnings(&mut report, weave_warnings);
         // A failed sidecar MUST preserve the completed ROM and report its warning
         // before the terminal result is emitted.
-        Self::keep_finished_outputs(&report, final_output.as_deref());
+        Self::keep_finished_outputs(&report, products.output.as_deref());
         report =
             self.copy_msu1_pack_beside_output(report, msu1_pack, products.output.as_deref(), force);
         if report.status == OperationStatus::Succeeded {
