@@ -5,7 +5,7 @@ import { DiscTracks } from "./components/ds/disc-card.tsx";
 import { StageStatus, stageBarValue, stagePercent, stageStatusLabel } from "./components/ds/staging-meta.tsx";
 import { IDENTIFY_STATUS_LABEL } from "../../presentation/identify-status.ts";
 import { identifyRecordChecks } from "../../lib/identify/identify-record-checks.ts";
-import { canTestOriginal } from "./test-original.ts";
+import { canTestOriginal, type PickedEntry, toPickedEntry } from "./test-original.ts";
 import { abbreviatePlatform } from "../../presentation/platform-abbreviations.ts";
 import type { WorkflowRomInputStepItem } from "./components/ds/workflow-rom-input-step.tsx";
 import type { PatcherUiController } from "./patcher-form.ts";
@@ -35,7 +35,7 @@ const testButtonProps = (deps: RomRowDeps, romInput: RomInputRowState, index: nu
   !staging &&
   canTestOriginal(romInput.info.romType?.platform, romInput.info.fileName || romInput.info.archiveName)
     ? {
-        onTest: () => deps.onTestOriginal?.(index, romInput.info.fileName),
+        onTest: () => deps.onTestOriginal?.(index, toPickedEntry(romInput.archivePathEntries, romInput.info.sha1)),
         testLabel: deps.localizer.message("ui.apply.testOriginal"),
       }
     : {};
@@ -45,7 +45,7 @@ export type RomRowDeps = {
   localizer: ReturnType<typeof useUiLocalizer>;
   romInputs: RomInputRowState[];
   /** Opens the ROM at this position in the Test tab, as loaded. */
-  onTestOriginal: ((index: number, entryName: string) => void) | undefined;
+  onTestOriginal: ((index: number, picked: PickedEntry) => void) | undefined;
   verificationStates: Map<string, "bad" | "ok">;
   ui: PatcherUiController;
   /** The weave's expected base-ROM checks - an "Expected" group with match

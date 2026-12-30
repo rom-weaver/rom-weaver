@@ -605,12 +605,20 @@ describe("CHD disc images", () => {
 });
 
 describe("pickEmulatorRomOutput", () => {
+  const archiveOutput = (path: string, sha1: string) =>
+    ({ checksums: { sha1 }, fileName: path.split("/").pop(), path: `/work/out/${path}` }) as unknown as ArchiveOutput;
+  const outputs = [
+    archiveOutput("EU/game.nes", "a".repeat(40)),
+    archiveOutput("US/game.nes", "b".repeat(40)),
+    archiveOutput("disc.cue", "c".repeat(40)),
+  ];
+
   it.each([
-    { label: "the picked entry", names: ["a.nes", "b.nes"], want: "b.nes" },
-    { label: "the usual choice for a disc sheet", names: ["a.nes", "a.cue", "b.nes"], want: "a.nes" },
-  ])("plays $label", ({ names, want }) => {
-    const outputs = names.map((fileName) => ({ fileName }) as ArchiveOutput);
-    expect(pickEmulatorRomOutput(outputs, "b.nes").fileName).toBe(want);
+    { label: "checksum", picked: { sha1: "b".repeat(40) } },
+    { label: "path in the archive", picked: { entryPath: "US/game.nes" } },
+    { label: "path when no checksum matches", picked: { entryPath: "US/game.nes", sha1: "d".repeat(40) } },
+  ])("plays the pick found by its $label, even beside a disc sheet", ({ picked }) => {
+    expect(pickEmulatorRomOutput(outputs, picked)).toBe(outputs[1]);
   });
 
   it("throws when the archive produced no files", () => {

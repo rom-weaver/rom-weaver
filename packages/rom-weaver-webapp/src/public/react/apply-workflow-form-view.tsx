@@ -4,6 +4,7 @@ import { setWorkbenchActivity } from "../../lib/activity-store.ts";
 import type { WeaveRomExpectation } from "../../lib/weave/weave-session-model.ts";
 import type { BrowserApplyResult } from "../../platform/browser/browser-api.ts";
 import type { ParsedWeaveChecks } from "../../types/weave.ts";
+import { type PickedEntry } from "./test-original.ts";
 import { getCheatHeaderStripConflict } from "../../lib/cheats/header-guard.ts";
 import { findWrongRomPatchIndex, hasDamagedPatch, type WrongRomRecovery } from "./apply-wrong-rom.ts";
 import type { CheatStackRenderState } from "./components/cheat-database-section.tsx";
@@ -445,7 +446,7 @@ const buildRomRowDeps = (input: {
   expectedDatabaseChecksums: Record<string, string> | undefined;
   identificationStates: ReadonlyMap<string, RomIdentificationState>;
   localizer: ReturnType<typeof useUiLocalizer>;
-  onTestOriginal?: (index: number, entryName: string) => void;
+  onTestOriginal?: (index: number, picked: PickedEntry) => void;
   romInputs: RomInputRowState[];
   romVerificationStates: RomRowDeps["verificationStates"];
   singleRom: boolean;
@@ -642,7 +643,7 @@ function ApplyWorkflowFormView({
   /** The nav's own tab-switch handler, threaded down for the result's related-links strip. */
   onSelectTab?: (id: string) => void;
   onSelectView?: (view: "test") => void;
-  onTestOriginal?: (index: number, entryName: string) => void;
+  onTestOriginal?: (index: number, picked: PickedEntry) => void;
   onTrace?: (message: string, details?: Record<string, unknown>) => void;
   onUnifiedDrop?: (files: File[], onSettled?: () => void) => void;
   onPracticeCheatSampleChange?: (active: boolean) => void;

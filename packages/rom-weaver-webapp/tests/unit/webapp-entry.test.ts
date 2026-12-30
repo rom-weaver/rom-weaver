@@ -1082,6 +1082,17 @@ describe("page reset", () => {
     expect(latest().requestedOutput).toBe("chd");
   });
 
+  it("forgets the linked creator mode on reset", async () => {
+    await loadWebapp({ url: "/create-rom-patch?mode=cheats" });
+    expect(latest().creatorMode).toBe("cheats");
+
+    latest().actions.onReset();
+    await flush();
+    latest().actions.onConfirmConfirmation();
+    await flush();
+    expect(latest().creatorMode).toBeNull();
+  });
+
   it("does nothing when the reset prompt is declined", async () => {
     await loadWebapp();
 

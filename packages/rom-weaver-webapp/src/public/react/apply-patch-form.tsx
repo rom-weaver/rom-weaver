@@ -5,7 +5,7 @@ import {
   validatePatchDependencies,
 } from "../../lib/weave/weave-targets.ts";
 import type { ParsedWeavePatchInput } from "../../types/weave.ts";
-import { testOriginal } from "./test-original.ts";
+import { testOriginal, type PickedEntry } from "./test-original.ts";
 import { type MutableRefObject, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { WeaveApplySession } from "../../lib/weave/weave-session-model.ts";
 import { cheatDelivery, type ClassifiedCheatRecord } from "../../lib/cheats/index.ts";
@@ -2237,9 +2237,9 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
         onAlwaysPatchAnyway={props.onAlwaysPatchAnyway}
         onSelectTab={props.onSelectTab}
         onSelectView={props.onSelectView}
-        onTestOriginal={(index: number, entryName: string) => {
+        onTestOriginal={(index: number, picked: PickedEntry) => {
           const source = lastInputsRef.current[index];
-          if (source) void testOriginal(source, entryName);
+          if (source) void testOriginal(source, picked);
         }}
         onTrace={emitApplyFormInputTrace}
         onUnifiedDrop={handleUnifiedDropFiles}

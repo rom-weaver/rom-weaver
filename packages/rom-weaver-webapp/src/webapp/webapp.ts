@@ -727,6 +727,7 @@ const renderWebappRoot = (): undefined => {
           });
           webappController.resetPage();
           pendingRequestedOutput = null;
+          pendingCreatorMode = null;
           pageResetKey += 1;
           renderWebappRoot();
           await cleanup;
