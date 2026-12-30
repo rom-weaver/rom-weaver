@@ -759,6 +759,12 @@ const RomSearchResults = ({
   );
 };
 
+/** One release alone stays under the row on a phone too, so it carries its own class. */
+const searchClassName = (variant: string, resultKind: ReturnType<typeof getResultKind>, resultCount: number) => {
+  const single = resultKind === "version" && resultCount === 1;
+  return `identify-search identify-search--${variant}${single ? " identify-search--single" : ""}`;
+};
+
 /**
  * Find the ROM this run needs without having the file: paste a checksum or
  * type a game name into the one box. Shared by the apply and identify pages -
@@ -868,9 +874,7 @@ const RomSearch = ({
   return (
     <form
       aria-busy={lookup.busy || undefined}
-      className={`identify-search identify-search--${variant}${
-        resultKind === "version" && resultCount === 1 ? " identify-search--single" : ""
-      }`}
+      className={searchClassName(variant, resultKind, resultCount)}
       id={`${inputId}-form`}
       onSubmit={(event) => {
         event.preventDefault();
