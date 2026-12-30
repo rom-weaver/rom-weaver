@@ -126,6 +126,7 @@ const COMPRESSION_PROFILE_FIELD_INFO: CompressFieldInfo = {
     "This profile controls codec levels unless a codec list includes an explicit codec:level entry.",
     "The standard column applies to 7z LZMA2, ZIP Deflate, zlib, cdlz, and cdzl.",
     "The zstd column applies to ZIP zstd, RVZ, z3ds, CHD zstd, and CD zstd.",
+    "ZSO LZ4 uses the standard column, but Min is level 1 and Max is level 12.",
   ],
   levelMap: PROFILE_LEVEL_MAP,
   summary: "Profile to numeric compression-level mapping.",
