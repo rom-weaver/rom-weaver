@@ -244,7 +244,8 @@ describe("emulator 7z hook", () => {
       window,
     });
     const stock = vi.fn<Download>(async () => ({ data: { files: [{ bytes: stockBytes }] } }));
-    window.EJS_emulator = { downloadFile: stock };
+    const startGameError = vi.fn();
+    window.EJS_emulator = { downloadFile: stock, startGameError };
     const player = window.EJS_emulator as { downloadFile: Download };
     const start = async (path = "compression/extract7z.js") => {
       const response = (await player.downloadFile(path, "Support")) as { data: { files: [{ bytes: unknown }] } };
@@ -255,7 +256,7 @@ describe("emulator 7z hook", () => {
       worker.postMessage(archive);
       return { received, response, worker };
     };
-    return { blobs, start, stock };
+    return { blobs, start, startGameError, stock };
   };
 
   const archive = new Uint8Array([1]);
@@ -294,11 +295,63 @@ describe("emulator 7z hook", () => {
     expect(received).toEqual([{ t: 1 }]);
   });
 
+  it.each([
+    ["is not there", async () => -1],
+    ["cannot be read", async () => Promise.reject(new Error("offline"))],
+  ])("ends the load with the start error when the stock extractor %s", async (_name, download) => {
+    const { start, startGameError, stock } = install();
+    await start();
+    stock.mockImplementation(download as unknown as Download);
+    const [fast] = FakeWorker.created;
+    if (fast) reply(fast, { error: "7z: no", t: 0 });
+    await vi.waitFor(() => expect(startGameError).toHaveBeenCalledExactlyOnceWith("Network Error"));
+    expect(FakeWorker.created).toHaveLength(1);
+  });
+
   it("leaves other downloads and workers to EmulatorJS", async () => {
     const { start, stock } = install();
     const { response, worker } = await start("compression/extractzip.js");
     expect(stock).toHaveBeenCalledExactlyOnceWith("compression/extractzip.js", "Support");
     expect(response.data.files[0].bytes).toBe(stockBytes);
     expect(worker).toBeInstanceOf(FakeWorker);
+  });
+});
+
+describe("unpacking a disc bundle", () => {
+  const gameUrl = "blob:app/id#/Game.zip";
+
+  /** Run the hook with a fake player whose game download answers with one packed file. */
+  const download = async (url: string, keepPacked: boolean) => {
+    const script = createEmulatorDocument("/emulatorjs/data/", "blob:app/id", "Game.zip", "psx")
+      .split("<script>")
+      .map((part) => part.slice(0, part.indexOf("</script>")))
+      .find((part) => part.includes("this.compression.decompress"));
+    const window: Record<string, unknown> = { EJS_gameUrl: gameUrl };
+    runInNewContext(script ?? "", { window });
+    const packed = new Uint8Array([1]);
+    const player = {
+      compression: {
+        decompress: async (_bytes: unknown, _progress: unknown, file: (name: string, bytes: unknown) => void) => {
+          file("game.m3u", packed);
+          file("game.cue", packed);
+        },
+      },
+      downloadFile: async (..._args: unknown[]) => ({ data: { files: [{ filename: "Game.zip", bytes: packed }] } }),
+      selectRomFile: (_names: string[], core: string) => core,
+    };
+    window.EJS_emulator = player;
+    const response = await player.downloadFile(url, "ROM", null, true, {}, false, false, keepPacked);
+    return { core: player.selectRomFile([], "pcsx_rearmed"), names: response.data.files.map((file) => file.filename) };
+  };
+
+  it("unpacks the game and has the playlist picked as for PlayStation", async () => {
+    await expect(download(gameUrl, false)).resolves.toEqual({ core: "psx", names: ["game.m3u", "game.cue"] });
+  });
+
+  it.each([
+    ["a core that takes its game packed", gameUrl, true],
+    ["another download", "blob:app/bios#/bios.zip", false],
+  ])("leaves %s as it came", async (_name, url, keepPacked) => {
+    await expect(download(url, keepPacked)).resolves.toMatchObject({ names: ["Game.zip"] });
   });
 });

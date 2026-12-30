@@ -1222,7 +1222,7 @@ describe("createEmulatorDocument", () => {
     const emulator = new FakeEmulatorJS();
     window.EJS_emulator = emulator;
 
-    expect(scripts).toHaveLength(4);
+    expect(scripts).toHaveLength(5);
     expect(emulator.startGame()).toBe("started");
     expect(emulator.debugAtStart).toBe(true);
     fakeConsole.log("[WARN] [GL]: Could not get screen dimensions.");

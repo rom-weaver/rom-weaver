@@ -532,7 +532,7 @@ const READ_GAME_ON_DEMAND = `
  */
 const ON_DEMAND_CORES: ReadonlySet<string> = new Set(["dolphin", "psx", "segaSaturn"]);
 
-/** A 3DS game has no disc extension. A `.zip` keeps the single buffer because the core unpacks it whole. */
+/** A 3DS game has no disc extension. A `.zip` keeps the single buffer because it is unpacked from it whole. */
 const gameFileScript = (gameName: string, core: string) =>
   core === "3ds" || (ON_DEMAND_CORES.has(core) && /\.(?!zip$)[a-z0-9]+$/.test(gameName))
     ? READ_GAME_ON_DEMAND
@@ -944,7 +944,7 @@ ${TAKE_CORE_STATE_SCRIPT}
           // The core opens its menu bar as part of starting and leaves it up for
           // three seconds. Closing it here means the game is the first thing on
           // screen; the menu button still opens it on demand.
-          if (emulator && emulator.menu && typeof emulator.menu.close === "function") emulator.menu.close();
+          if (emulator && emulator.frontend) emulator.frontend.menu.close();
           if (emulator && window.__romWeaverStartControls) window.__romWeaverStartControls(emulator);
           // The dolphin core names its save file only once it has run a little. A save sent sooner cannot be written.
           const requestSave = async () => {
@@ -1535,6 +1535,7 @@ const playerBridgeScripts = (dataUrl: string, gameName: string, core: string, op
     <script>${createPrepareEmulatorJs(options.headless ? "#000" : (options.colorInk ?? "#000"))}</script>
     <script>${createShippedCoresScript(dataUrl)}</script>${core === "3ds" ? coreErrorsScript(gameName, options) : ""}
     <script>${createFast7zScript()}</script>
+    <script>${FIX_GAME_LOAD}</script>
     <script>${core === PS2_CORE ? createPs2DiscScript(!options.headless) : gameFileScript(gameName, core)}</script>${
       core === PS2_CORE
         ? `
@@ -1610,16 +1611,17 @@ const createFast7zScript = () => `
             this.failed = true;
             this.worker.terminate();
             console.warn('Fast 7z decoder failed, using the EmulatorJS extractor: ' + reason);
+            const giveUp = (error) => {
+              console.error('Could not start the EmulatorJS 7z extractor', error);
+              emulator.startGameError('Network Error');
+            };
             Promise.resolve(downloadStock()).then((response) => {
               const file = response && response.data && response.data.files && response.data.files[0];
-              if (!file) {
-                console.error('Could not download the EmulatorJS 7z extractor');
-                return;
-              }
+              if (!file) return giveUp(response);
               this.stock = new NativeWorker(URL.createObjectURL(new Blob([file.bytes], { type: 'application/javascript' })));
               this.stock.onmessage = (event) => this.deliver(event);
               this.stock.postMessage(this.data);
-            });
+            }).catch(giveUp);
           }
         }
         window.Worker = function (url, options) {
@@ -1646,6 +1648,52 @@ const createFast7zScript = () => `
               fastNext = true;
               const bytes = new Blob([source], { type: 'application/javascript' });
               return Promise.resolve({ headers: {}, data: { files: [{ filename: 'extract7z.js', bytes }] } });
+            };
+          },
+        });
+      })();`;
+
+/**
+ * EmulatorJS unpacks a game it gets over HTTP or as a File, but not one behind a `blob:` URL. The core takes one
+ * file from a ZIP it gets whole, so a disc bundle loses its cue sheets and tracks. This unpacks it as the player
+ * would, unless the player asks to keep it packed for this core. The player also picks a cue sheet over the
+ * playlist of a PlayStation game, because it tests for `psx` and passes the core's name, so only disc 1 would load.
+ * With its cache off, the player still hashes every byte of a `blob:` download on the main thread for a cache key
+ * it never reads (about 0.7 s per GiB on a desktop), so that key is replaced. It MUST run before `loader.js`.
+ */
+const FIX_GAME_LOAD = `
+      (() => {
+        let emulator;
+        const previous = Object.getOwnPropertyDescriptor(window, 'EJS_emulator');
+        Object.defineProperty(window, 'EJS_emulator', {
+          configurable: true,
+          get: () => emulator,
+          set: (value) => {
+            emulator = value;
+            if (previous && previous.set) previous.set(value);
+            const download = value && value.downloadFile;
+            if (typeof download !== 'function') return;
+            const cache = value.storageCache;
+            if (cache && !cache.enabled) cache.generateCacheKey = () => 'temp-' + Date.now();
+            const select = value.selectRomFile;
+            value.selectRomFile = function (names, core) {
+              return select.call(this, names, core === 'pcsx_rearmed' ? 'psx' : core);
+            };
+            value.downloadFile = async function (url, ...rest) {
+              const response = await download.call(this, url, ...rest);
+              const keepPacked = rest[6];
+              if (url !== window.EJS_gameUrl || !/^blob:.*[.]zip$/i.test(url) || keepPacked || response === -1) {
+                return response;
+              }
+              const files = [];
+              await this.compression.decompress(
+                response.data.files[0].bytes,
+                (message, isProgress) =>
+                  this.frontend.setLoadingText(isProgress ? 'Decompress Game Data' : null, message),
+                (filename, bytes) => files.push({ filename, bytes }),
+              );
+              response.data.files = files;
+              return response;
             };
           },
         });
