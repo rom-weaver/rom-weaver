@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createEmulatorDocument } from "../../src/public/react/components/emulator-document.ts";
 import {
   clearEmulatorSavePreview,
+  copyEmulatorSaveSram,
   deleteEmulatorSave,
   flushEmulatorPlayerSave,
   importEmulatorSavePart,
@@ -14,6 +15,8 @@ import {
   replaceEmulatorSaveSram,
   saveEmulatorStopState,
   setEmulatorSavePreview,
+  undoEmulatorSaveCopy,
+  writeEmulatorSave,
 } from "../../src/storage/browser/emulator-saves.ts";
 import { attachPlayer, createMemoryIndexedDb } from "./emulator-player-fixture.ts";
 
@@ -322,6 +325,33 @@ describe("a Resume", () => {
     await player.checks(2);
     expect(await stored()).toEqual([9, 8]);
     expect(await stored(`${SHA1}-conflict`)).toEqual([3, 4]);
+  });
+
+  it.each([
+    ["no save", undefined],
+    ["a save", [5, 6]],
+  ])("keeps the place current when a copy is undone for a game with %s", async (_case, save) => {
+    const from = "b".repeat(40);
+    await importEmulatorSavePart({ data: new Uint8Array([9, 8]), part: "sram", sha1: from });
+    if (save) await importSave(save);
+    await saveEmulatorStopState({ data: new Uint8Array([1, 2]), gameId: SHA1, gameName: SHA1, label: "game.sfc" });
+    const copy = await copyEmulatorSaveSram({ from, label: "game.sfc", to: SHA1 });
+    expect((await readEmulatorSave(SHA1))?.stop?.outdated).toBe(true);
+    await undoEmulatorSaveCopy(copy);
+    expect((await readEmulatorSave(SHA1))?.stop?.outdated).toBeUndefined();
+  });
+
+  it("marks the place outdated when a whole backup replaces the save", async () => {
+    await importSave([1, 2]);
+    await saveEmulatorStopState({ data: new Uint8Array([1, 2]), gameId: SHA1, gameName: SHA1, label: "game.sfc" });
+    await writeEmulatorSave({
+      gameId: SHA1,
+      gameName: SHA1,
+      label: "game.sfc",
+      sram: new Uint8Array([9, 8]),
+      updatedAt: 1,
+    });
+    expect((await readEmulatorSave(SHA1))?.stop?.outdated).toBe(true);
   });
 
   it("leaves the place current when the imported save is the stored one", async () => {
