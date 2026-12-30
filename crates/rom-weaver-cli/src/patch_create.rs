@@ -1239,7 +1239,7 @@ impl CliApp {
         let warnings = Self::report_warnings(&report)
             .iter()
             .map(|warning| advice_for_patch_create(warning))
-            .chain(products.header_guess_note)
+            .chain(products.guess_notes)
             .collect();
         Ok(PatchCreateModifiedSource {
             // A headered `.sfc` or `.tg16` is written under its headerless twin's extension.
@@ -1299,12 +1299,14 @@ fn advice_for_patch_create(message: &str) -> String {
     let Some((problem, order)) = message.split_once("rerun with --n64-byte-order ") else {
         return message.to_string();
     };
+    // A coded error ends in ` [code]`, which stays at the end of the new message.
+    let (order, code) = order.split_at(order.find(" [").unwrap_or(order.len()));
     let order = match order {
         "big-endian" | "byte-swapped" => format!("{order} order"),
         _ => "the order the patch was made for".to_string(),
     };
     format!(
-        "{problem}apply the patch with `patch apply` in {order}, then pass the result to `patch create` as --modified"
+        "{problem}apply the patch with `patch apply` in {order}, then pass the result to `patch create` as --modified{code}"
     )
 }
 
@@ -1362,20 +1364,6 @@ mod create_format_tests {
         PatchCreateInputInfo {
             original: source(sizes.original),
             modified: source(sizes.modified),
-        }
-    }
-
-    #[cfg(not(target_arch = "wasm32"))]
-    #[test]
-    fn a_patch_format_byte_order_remedy_names_no_missing_flag() {
-        for order in ["big-endian", "byte-swapped"] {
-            let message = format!("mismatch; rerun with --n64-byte-order {order}");
-            assert_eq!(
-                advice_for_patch_create(&message),
-                format!(
-                    "mismatch; apply the patch with `patch apply` in {order} order, then pass the result to `patch create` as --modified"
-                )
-            );
         }
     }
 

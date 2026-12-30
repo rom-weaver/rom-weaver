@@ -1040,8 +1040,9 @@ impl CliApp {
 pub(super) struct PatchApplyProducts {
     /// The file a successful run wrote, whose extension can differ from the requested one.
     pub(super) output: Option<PathBuf>,
-    /// Why the run chose a header basis without proof.
-    pub(super) header_guess_note: Option<String>,
+    /// Why the run chose a header basis or N64 byte order without proof, for notes that are not
+    /// already `warning=` segments of the report label.
+    pub(super) guess_notes: Vec<String>,
 }
 
 struct RunPatchApplyResolvedInputs<'a> {

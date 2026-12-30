@@ -265,6 +265,82 @@ fn byte_order_guess_advice_names_no_missing_flag() {
     assert!(!event.to_string().contains("--n64-byte-order"), "{event}");
 }
 
+/// The bytes of a z64 ROM as its v64 dump stores them.
+fn v64_order(z64: &[u8]) -> Vec<u8> {
+    z64.chunks_exact(2)
+        .flat_map(|pair| [pair[1], pair[0]])
+        .collect()
+}
+
+#[test]
+fn reports_an_inferred_n64_byte_order_as_a_warning() {
+    let temp = setup_temp_dir();
+    let mut z64 = pseudo_random_bytes(0x8000, 19);
+    z64[..4].copy_from_slice(&[0x80, 0x37, 0x12, 0x40]);
+    let original = temp.child("game.v64");
+    fs::write(original.path(), v64_order(&z64)).expect("ROM");
+    // An IPS patch that writes the z64 magic names the order it was made for.
+    let source = temp.child("source.ips");
+    fs::write(source.path(), b"PATCH\0\0\0\0\x08\x80\x37\x12\x40EDITEOF").expect("patch");
+    let output = temp.child("out.bps");
+
+    let stdout = command_stdout(
+        &[
+            "patch",
+            "create",
+            "--original",
+            &text(original.path()),
+            "--patch",
+            &text(source.path()),
+            "--output",
+            &text(output.path()),
+            "--json",
+        ],
+        0,
+    );
+    let result: Value = serde_json::from_slice(&stdout).expect("JSON result");
+    let warnings = result["details"]["warnings"].to_string();
+    assert!(
+        warnings.contains("patch N64 byte order inferred as big-endian"),
+        "{result}"
+    );
+}
+
+#[test]
+fn byte_order_mismatch_advice_keeps_the_error_code() {
+    let temp = setup_temp_dir();
+    let mut z64 = pseudo_random_bytes(0x8000, 19);
+    z64[..4].copy_from_slice(&[0x80, 0x37, 0x12, 0x40]);
+    let original = temp.child("game.v64");
+    fs::write(original.path(), v64_order(&z64)).expect("ROM");
+    // A type 1 APS patch for the z64 dump of another ROM, so no byte order fits it.
+    let mut patch = b"APS10\x01\0".to_vec();
+    patch.extend([0; 50]); // description
+    patch.push(1); // made from a non-v64 ROM
+    patch.extend_from_slice(&z64[0x3C..0x3F]); // cart id and country
+    patch.extend(z64[0x10..0x18].iter().map(|byte| !byte)); // CRC
+    patch.extend([0; 5]);
+    patch.extend(0x8000_u32.to_le_bytes());
+    patch.extend(0x2000_u32.to_le_bytes());
+    patch.extend(*b"\x04EDIT");
+    let source = temp.child("source.aps");
+    fs::write(source.path(), patch).expect("patch");
+
+    let event = convert(
+        original.path(),
+        &[source.path()],
+        temp.child("out.bps").path(),
+        1,
+    );
+    assert!(
+        label(&event).ends_with(
+            "apply the patch with `patch apply` in big-endian order, then pass the result to \
+             `patch create` as --modified [patch.checksum_mismatch]"
+        ),
+        "{event}"
+    );
+}
+
 #[test]
 fn refuses_patch_with_plan_in_real_and_dry_runs() {
     let temp = setup_temp_dir();

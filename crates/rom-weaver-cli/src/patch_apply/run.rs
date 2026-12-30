@@ -70,7 +70,7 @@ struct PatchApplyRun {
     input_extract_dir: Option<PathBuf>,
     // Set by `publish_patch_apply_output` when the run succeeds.
     terminal_output: Option<PathBuf>,
-    header_guess_note: Option<String>,
+    guess_notes: Vec<String>,
     emit_checks: Option<Result<EmitWeaveChecks>>,
 }
 
@@ -434,7 +434,7 @@ impl CliApp {
             hash_for_emit: false,
             input_extract_dir: None,
             terminal_output: None,
-            header_guess_note: None,
+            guess_notes: Vec::new(),
             emit_checks: None,
         })
     }
@@ -1320,7 +1320,7 @@ impl CliApp {
             chain_header_modes,
             chain_n64_modes,
             checksum_verification_labels,
-            header_guess_note,
+            guess_notes,
             apply_input,
             header_state,
             n64_order,
@@ -1340,7 +1340,7 @@ impl CliApp {
             context: &run.context,
             temp_paths: &mut run.temp_paths,
         })?;
-        run.header_guess_note = header_guess_note;
+        run.guess_notes = guess_notes;
         let (add_header, strip_output_header) = Self::resolve_patch_apply_output_header(
             &header_state,
             run.output_header_mode,
@@ -1974,7 +1974,7 @@ impl CliApp {
         }
 
         products.output = run.terminal_output;
-        products.header_guess_note = run.header_guess_note;
+        products.guess_notes = run.guess_notes;
         Self::cleanup_temp_paths(&run.temp_paths);
         report
     }
