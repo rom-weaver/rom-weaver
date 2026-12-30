@@ -580,7 +580,7 @@ describe("tab selection", () => {
 
     fireEvent.click(container.querySelector('.dock-tab[data-mode="creator"]') as HTMLAnchorElement);
 
-    expect(called("onSelectView")).toHaveBeenCalledWith("creator");
+    expect(called("onSelectView")).toHaveBeenCalledWith("creator", { leaveEntryPage: true });
   });
 
   it("starts the emulator audio context from the Test tab's own click", async () => {
@@ -934,7 +934,7 @@ describe("the What's new route", () => {
 
     fireEvent.click(navRow(container, "What’s new"));
 
-    await waitFor(() => expect(called("onSelectView")).toHaveBeenCalledWith("whats-new"));
+    await waitFor(() => expect(called("onSelectView")).toHaveBeenCalledWith("whats-new", { leaveEntryPage: true }));
   });
 });
 
@@ -1962,7 +1962,7 @@ describe("development offline status", () => {
     expect(called("onOfflineCopyEnabledChange")).not.toHaveBeenCalled();
     fireEvent.click(container.querySelector('[data-logtab="offline"]') as HTMLButtonElement);
     fireEvent.click(navRow(container, "What’s new"));
-    expect(called("onSelectView")).toHaveBeenCalledWith("whats-new");
+    expect(called("onSelectView")).toHaveBeenCalledWith("whats-new", { leaveEntryPage: true });
   });
 
   it("hides overrides and ignores their URL parameters in production", async () => {
