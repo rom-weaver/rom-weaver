@@ -23,7 +23,7 @@ import {
   saveEmulatorStopState,
 } from "../../../src/storage/browser/emulator-saves.ts";
 import { setEmulatorOption } from "../../../src/storage/browser/emulator-settings.ts";
-import { attachPlayer, createMemoryIndexedDb } from "../emulator-player-fixture.ts";
+import { attachPlayer, createMemoryIndexedDb, settle as settleTurns } from "../emulator-player-fixture.ts";
 
 const exportedSave = vi.hoisted(() => vi.fn(async () => undefined));
 vi.mock("../../../src/public/react/emulator-download.ts", async (importOriginal) => ({
@@ -64,7 +64,7 @@ const view = (settings: { emulatorSaveStorageEnabled?: boolean } = {}) => (
   </RomWeaverSettingsProvider>
 );
 const openView = (settings?: Parameters<typeof view>[0]) => render(view(settings));
-const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 80)));
+const settle = () => act(() => settleTurns());
 const findFrame = async (fileName = "game.sfc") =>
   (await screen.findByTitle(`EmulatorJS test for ${fileName}`)) as HTMLIFrameElement;
 const pressStop = () => fireEvent.click(screen.getByRole("button", { hidden: true, name: "Stop" }));
