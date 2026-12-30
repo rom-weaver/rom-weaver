@@ -19,9 +19,11 @@ type ChecksumInput = Omit<Parameters<NonNullable<WorkflowRuntime["checksum"]>["r
 };
 
 const invokeRomWeaverChecksumWorker = async (input: ChecksumInput) => {
+  // The CLI discards file details when no hash succeeds. Keep the RA warning and metadata even on a miss.
+  const raOnly = input.algorithms.length === 1 && input.algorithms[0] === "ra";
   const command = createRomWeaverCommand("checksum", {
     input: input.sourcePath,
-    algo: input.algorithms,
+    algo: raOnly ? ["ra", "crc32"] : input.algorithms,
     no_extract: !input.autoExtract,
     no_ignore: true,
     threads: toThreadBudget(input.threads) ?? undefined,
@@ -46,10 +48,12 @@ const invokeRomWeaverChecksumWorker = async (input: ChecksumInput) => {
   if (!Number.isFinite(size) || size < 0) throw new Error("Checksum result has no file size");
   const fileName = record.file_name;
   if (typeof fileName !== "string" || !fileName) throw new Error("Checksum result has no file name");
+  const checksums = normalizeEmittedFileChecksums(record.checksums) || {};
+  if (raOnly) delete checksums.crc32;
   return {
     fileName,
-    checksums: normalizeEmittedFileChecksums(record.checksums) || {},
-    variants: parseChecksumVariants(record),
+    checksums,
+    variants: raOnly ? undefined : parseChecksumVariants(record),
     size,
     warnings: getRunResultWarnings(result),
   };

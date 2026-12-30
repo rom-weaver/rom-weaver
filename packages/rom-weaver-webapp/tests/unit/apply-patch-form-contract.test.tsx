@@ -275,6 +275,20 @@ describe("ApplyPatchForm - empty mount", () => {
     expect(container.querySelector("#rom-weaver-list-input-stack .card.file")).toBeTruthy();
   });
 
+  it("leads the cheats page with a short Add cheats button once a ROM is loaded", async () => {
+    const { container } = renderForm({ cheatsPage: true });
+    const input = container.querySelector("#rom-weaver-input-file-unified") as HTMLInputElement;
+    await act(async () => {
+      Object.defineProperty(input, "files", { configurable: true, value: [new File(["rom-bytes"], "game.bin")] });
+      fireEvent.change(input);
+    });
+    await vi.waitFor(() => expect(container.querySelector("button.cheat-add")).toBeTruthy());
+    expect(container.querySelector(".cheat-add-label")?.textContent).toBe("Add cheats");
+    const prompts = Array.from(container.querySelectorAll("#rom-weaver-row-patch-stack .needs-input"));
+    expect(prompts.map((prompt) => prompt.classList.contains("cheat-add"))).toEqual([true, false]);
+    expect(prompts[1]?.textContent).toBe("Add your patch files (optional)");
+  });
+
   it("gives the Create cheat entry its heading, description and guide", () => {
     const { container } = renderForm({ cheatsPage: true, mode: "create" });
     expect(container.querySelector("h1")?.textContent).toBe("Create ROM patches from cheat codes");

@@ -30,7 +30,7 @@ Si la imagen está dentro de un ZIP o 7z, añade ese archivo comprimido. Selecci
 1. En **Salida**, elige **RVZ**.
 2. Escribe el nombre del archivo, sin la extensión.
 3. Mantén la compresión predeterminada o abre **Opciones** para cambiarla.
-4. Selecciona **Comprimir** y espera el resultado.
+4. Selecciona **Comprimir y descargar** y espera el resultado.
 5. El archivo `.rvz` se descarga cuando está listo. Si no se guarda, selecciona **Descargar**.
 
 El tamaño de bloque predeterminado es 131072 bytes. En **Opciones** puedes escribir otra potencia de dos entre 32768 y 1073741824 bytes, como 65536 o 1048576. Un valor no válido muestra un error antes de empezar.

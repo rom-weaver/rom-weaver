@@ -33,7 +33,7 @@ The picker includes **Make the greeting start with M** (`80970D`) and **Change t
 </figure>
 
 1. Open [Apply cheat codes](https://rom-weaver.com/apply-cheats) and add the original ROM.
-2. In **Patches & Cheats**, select **Add cheats to the patch order**.
+2. In **Patches & Cheats**, select **Add cheats**.
 3. Choose the system and game if the dialog asks.
 4. Search the list and add the cheats you want.
 5. Close the dialog and check the selected cheats in the patch order.
@@ -64,7 +64,7 @@ Use each card's inclusion control to leave a step out without removing it. Patch
 
 ## Add a code manually
 
-1. Open **Add cheats to the patch order**, then **Add code manually**.
+1. Open **Add cheats**, then **Add code manually**.
 2. Enter the code and an optional description.
 3. Keep automatic system and code-type detection, or select an override.
 4. Select **Check code**, then read the detected system, code type, and delivery result.

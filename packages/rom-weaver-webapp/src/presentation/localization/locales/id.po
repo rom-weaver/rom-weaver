@@ -1101,7 +1101,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.goCheats"
-msgstr ""
+msgstr "Tambahkan cheat"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1231,12 +1231,17 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.create.needsModified"
-msgstr ""
+msgstr "Tambahkan ROM yang sudah diubah"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.needsPatches"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.needsPatchesOptional"
+msgstr "Tambahkan file patch Anda (opsional)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2910,6 +2915,11 @@ msgstr "Kompres"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.compress.runDownload"
+msgstr "Kompres & unduh"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.containerCompressNote"
 msgstr ""
 
@@ -3062,6 +3072,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.nav.short.convert"
 msgstr "Konversi"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.runDownload"
+msgstr "Konversi & unduh"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -12032,3 +12047,13 @@ msgstr "Unduhan ZIP tidak tersedia di browser ini."
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.archives"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.checksum.notAvailable"
+msgstr "Tidak tersedia"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.checksum.md5Mismatch"
+msgstr "File ini tidak cocok dengan MD5 yang Anda masukkan. Nilai ini mungkin hash RetroAchievements. Hitung RA untuk memeriksanya."

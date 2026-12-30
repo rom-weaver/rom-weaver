@@ -94,7 +94,7 @@ const extraSlots = (save: EmulatorSaveRecord) => save.slots?.filter((meta) => me
 const readForExport = async (gameId: string) => {
   const save = await readEmulatorSave(gameId);
   if (!(save && hasExportableSave(save))) throw new Error(NO_EXPORTABLE_SAVES_ERROR);
-  return extraSlots(save).length ? loadEmulatorSaveSlots(save) : save;
+  return loadEmulatorSaveSlots(save);
 };
 
 /** Raw SRAM and save states belong to one ROM, named by its SHA-1. */

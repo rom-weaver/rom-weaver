@@ -30,7 +30,7 @@ O Compactar cria CHDs somente a partir de imagens de CD, GD-ROM e DVD. Para uma 
 1. Em **Saída**, escolha **CHD**.
 2. Digite o nome do arquivo de saída, sem a extensão.
 3. Mantenha os codecs padrão ou abra **Opções** para alterar a compactação.
-4. Selecione **Compactar** e aguarde o resultado.
+4. Selecione **Compactar e baixar** e aguarde o resultado.
 5. O arquivo `.chd` é baixado quando fica pronto. Se ele não for salvo, selecione **Baixar**.
 
 O seletor de saída oferece CHD apenas para entradas de disco compatíveis. Trocar a extensão não converte o disco. O Compactar aceita um disco por vez.
@@ -45,7 +45,7 @@ Um dump de CD costuma ter uma folha `.cue` e um arquivo `.bin` por trilha. Um di
 - `game (Track 1).bin`
 - `game (Track 2).bin`
 
-Adicione os três arquivos em **Entradas** e escolha **CHD**. Digite `game` como nome de saída e selecione **Compactar**. As duas trilhas são baixadas em `game.chd`.
+Adicione os três arquivos em **Entradas** e escolha **CHD**. Digite `game` como nome de saída e selecione **Compactar e baixar**. As duas trilhas são baixadas em `game.chd`.
 
 Se a folha citar um único `.bin`, adicione só esse arquivo e o `.cue`.
 

@@ -36,7 +36,7 @@ Für Festplatten- oder rohe BIN-Images wähle **CHD** als Ausgabe unter **Anwend
 1. Wähle in **Ausgabe** den Eintrag **CHD**.
 2. Behalte den Namen vor `.chd` bei oder gib einen neuen Namen ohne Endung ein.
 3. Behalte die Standard-Codecs bei oder öffne **Optionen**, um die Komprimierungseinstellungen zu ändern.
-4. Wähle **Komprimieren** und warte auf das Ergebnis.
+4. Wähle **Komprimieren und herunterladen** und warte auf das Ergebnis.
 5. Die `.chd`-Datei wird heruntergeladen, sobald sie fertig ist. Falls sie nicht gespeichert wurde, wähle **Herunterladen**.
 
 Die Ausgabeauswahl bietet CHD nur für kompatible Disc-Eingaben an. Eine geänderte Dateiendung konvertiert die Disc nicht.
@@ -51,7 +51,7 @@ Ein CD-Dump besteht oft aus einer `.cue`-Datei und einer `.bin`-Datei pro Track.
 - `game (Track 1).bin`
 - `game (Track 2).bin`
 
-Füge alle drei Dateien unter **Eingaben** hinzu und wähle **CHD**. Gib `game` als Ausgabedateinamen ein und wähle **Komprimieren**. Beide Tracks werden in `game.chd` heruntergeladen.
+Füge alle drei Dateien unter **Eingaben** hinzu und wähle **CHD**. Gib `game` als Ausgabedateinamen ein und wähle **Komprimieren und herunterladen**. Beide Tracks werden in `game.chd` heruntergeladen.
 
 Wenn die Cue-Datei nur eine einzige `.bin` nennt, füge nur diese Datei und die `.cue` hinzu.
 

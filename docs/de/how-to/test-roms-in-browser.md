@@ -60,6 +60,8 @@ Ein Emulatortest beweist nicht, dass jeder Teil eines Patches funktioniert. Beha
 
 **Sichern** in der Player-Leiste speichert einen Speicherstand im nächsten freien Slot. Sind alle neun Slots belegt, ersetzt **Sichern** den umrandeten Slot. Wähle **Laden**, um die Slots als Bilder zu sehen, und wähle ein Bild, um dorthin zurückzukehren. Mit **Rückgängig** nimmst du einen Speicher-, Lade- oder Löschvorgang zurück.
 
+Mit rom-weaver 0.30.0 wurden der Emulator und die Kerne für alle Systeme ausgetauscht. Ein Speicherstand aus einer älteren Version lässt sich daher möglicherweise nicht richtig laden. Davon sind Spielstände, die du im Spiel selbst gespeichert hast, nicht betroffen.
+
 Unter **Speicherstände** kannst du den Namen eines Slots wählen, um ihn zu ersetzen, herunterzuladen oder zu löschen. **Als Nächstes hier** legt fest, wohin der nächste Speichervorgang schreibt. Der Eintrag **Wo du gestoppt hast** hält die Stelle, die zuletzt mit **Stopp** gesichert wurde. Mit **Speicherstand-Datei laden** lädst du einen heruntergeladenen Stand. Die Hotkeys des Emulators nutzen dieselben Slots.
 
 Der Spielstand des Spiels (SRAM) wird beim Spielen gespeichert. Unter **Spielstand** siehst du die letzten Spielstände und kannst einen älteren wählen, um von dort neu zu starten. **Aufbewahrte Spielstände** legt fest, wie viele Einträge die Liste behält (3, 5, 10 oder 20). Dort kannst du auch eine Spielstanddatei exportieren oder importieren. PlayStation 2, PSP, GameCube, Wii und Nintendo 3DS speichern auf eine gemeinsame Speicherkarte oder in Ordner und haben keine solche Liste.
@@ -77,6 +79,8 @@ Exportiere einen Spielstand, bevor du Browserdaten löschst oder zu einem andere
 5. Wähle **Exportieren** und behalte die heruntergeladene ZIP-Datei.
 
 Um den Spielstand in einem Browser mit derselben ROM wiederherzustellen, öffne **Einstellungen** → **Spielstände & Speicher**, wähle **Spielstand importieren**, die exportierte ZIP-Datei und **Importieren**. Bestätige, dass ROM-Name und SHA-1 unter **Emulator-Spielstände** erscheinen, und lade dann dieselbe ROM im Emulator. Der Spielstand des Spiels lädt automatisch; für einen Speicherstand wähle **Laden** in der Player-Leiste und dann das Bild des Slots.
+
+Ein Backup ersetzt den Spielstand und nur die darin enthaltenen Slots. Beim Import einer Konfliktkopie wird der Spielstand übernommen. Für jeden belegten Slot gilt der neuere Speicherstand. Fehlt eine der beiden Zeitangaben, bleibt der Speicherstand auf diesem Gerät erhalten.
 
 Mit **Alle Spielstände exportieren** in **Spielstände & Speicher** sicherst du jeden Spielstand. Behalte die ZIP-Datei getrennt von Browserdaten. Sie enthält eine JSON-Sicherung pro Spiel. Ein Spiel, dessen Spielstand sich nicht exportieren lässt, fehlt darin und wird im Bereich genannt. Importiere die ZIP-Datei, um alle enthaltenen Spielstände wiederherzustellen; die Seite nennt die Anzahl der importierten Sicherungen. Du kannst eine exportierte ZIP- oder JSON-Datei auch auf einer beliebigen Seite ablegen; **Spielstände & Speicher** öffnet sich dann mit der Datei zum Importieren.
 

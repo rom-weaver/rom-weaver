@@ -60,6 +60,8 @@ Un test d'émulateur ne prouve pas que chaque partie d'un patch fonctionne. Gard
 
 **Enregistrer** dans la barre du lecteur stocke un état de sauvegarde dans le prochain emplacement libre. Quand les neuf emplacements sont utilisés, **Enregistrer** remplace l'emplacement encadré. Sélectionnez **Charger** pour voir les emplacements en images, puis une image pour y revenir. **Annuler** annule une sauvegarde, un chargement ou une suppression.
 
+rom-weaver 0.30.0 a remplacé l’émulateur et les cœurs de tous les systèmes. La partie risque de mal reprendre si vous chargez un état de sauvegarde créé avec une version antérieure. Les sauvegardes effectuées dans le jeu ne sont pas concernées.
+
 Dans **États de sauvegarde**, sélectionnez le nom d'un emplacement pour le remplacer, le télécharger ou le supprimer. **Enregistrer ici ensuite** définit où écrira la prochaine sauvegarde. L'entrée **Où vous vous êtes arrêté** conserve la position du dernier **Arrêter**. **Charger un fichier d'état** charge un état téléchargé. Les raccourcis de l'émulateur utilisent les mêmes emplacements.
 
 La sauvegarde du jeu (SRAM) est enregistrée pendant que vous jouez. Sous **Sauvegarde du jeu**, vous voyez les sauvegardes récentes et pouvez en choisir une plus ancienne pour redémarrer depuis celle-ci. **Sauvegardes à conserver** définit combien d'entrées la liste garde : 3, 5, 10 ou 20. Vous pouvez aussi y exporter ou importer un fichier de sauvegarde. PlayStation 2, PSP, GameCube, Wii et Nintendo 3DS enregistrent sur une carte commune ou dans des dossiers et n'ont pas cette liste.
@@ -77,6 +79,8 @@ Exportez une sauvegarde avant d'effacer les données du navigateur ou de passer 
 5. Sélectionnez **Exporter** et gardez le fichier ZIP téléchargé.
 
 Pour restaurer la sauvegarde dans un navigateur qui a la même ROM, ouvrez **Paramètres** → **Sauvegardes et stockage**, choisissez **Importer une sauvegarde**, le ZIP exporté et **Importer**. Confirmez que le nom de ROM et le SHA-1 apparaissent sous **Sauvegardes de l'émulateur**, puis chargez la même ROM dans l'émulateur. La sauvegarde du jeu se charge automatiquement ; pour un état de sauvegarde, sélectionnez **Charger** dans la barre du lecteur, puis l'image de l'emplacement.
+
+La sauvegarde importée remplace la partie et uniquement les emplacements qu’elle contient. Si vous importez une copie en conflit, sa partie est restaurée. Chaque emplacement occupé conserve l’état le plus récent. Si l’une des deux dates manque, l’appareil garde son état local.
 
 **Exporter toutes les sauvegardes** dans **Sauvegardes et stockage** sauvegarde chaque jeu. Gardez le fichier ZIP séparé des données du navigateur. Il contient une sauvegarde JSON par jeu. Un jeu dont la sauvegarde ne peut pas être exportée manque dans l'archive et est nommé dans le panneau. Importez le fichier ZIP pour restaurer toutes les sauvegardes qu'il contient ; la page indique le nombre de sauvegardes importées. Vous pouvez aussi déposer un fichier ZIP ou JSON exporté sur n'importe quelle page ; **Sauvegardes et stockage** s'ouvre avec le fichier prêt à être importé.
 

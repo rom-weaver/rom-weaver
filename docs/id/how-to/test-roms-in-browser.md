@@ -64,6 +64,8 @@ Uji emulator tidak membuktikan bahwa setiap bagian patch berfungsi. Simpan origi
 
 **Save** di bilah pemutar menyimpan save state ke slot kosong berikutnya. Saat kesembilan slot terisi, **Save** menggantikan slot yang bergaris tepi. Pilih **Load** untuk melihat slot sebagai gambar, lalu pilih gambar untuk kembali ke sana. **Undo** membatalkan penyimpanan, pemuatan, atau penghapusan.
 
+rom-weaver 0.30.0 mengganti emulator dan inti untuk semua sistem. Permainan mungkin tidak berlanjut dengan benar saat Anda memuat save state dari versi sebelumnya. Hal ini tidak memengaruhi penyimpanan yang dilakukan di dalam game.
+
 Di **Save states**, pilih nama slot untuk mengganti, mengunduh, atau menghapusnya. **Save here next** menentukan tempat **Save** berikutnya menulis. **Where you stopped** menyimpan posisi yang disimpan oleh **Stop** terakhir. **Load a state file** memuat state yang diunduh. Tombol pintas emulator memakai slot yang sama.
 
 Save dalam gim (SRAM) disimpan saat Anda bermain. **In-game save** mencantumkan save terbaru dan menandai yang sedang dipakai. Pilih yang lebih lama untuk memulai ulang gim dari sana. **Saves to keep** menentukan jumlah yang disimpan daftar: 3, 5, 10, atau 20. Anda juga dapat mengekspor atau mengimpor berkas save di sana. PlayStation 2, PSP, GameCube, Wii, dan Nintendo 3DS tidak memiliki daftar: mereka menyimpan ke kartu bersama atau ke folder.
@@ -81,6 +83,8 @@ Ekspor save sebelum menghapus data browser atau berpindah ke browser lain.
 5. Pilih **Export** dan simpan berkas ZIP yang diunduh.
 
 Untuk memulihkan save di browser yang memiliki ROM sama, buka **Settings** → **Saves & storage**, pilih **Import save**, pilih ZIP hasil ekspor rom-weaver, lalu pilih **Import**. Pastikan nama ROM dan SHA-1 muncul di **Emulator saves**, lalu muat ROM yang sama di Emulator. Save dalam gim dimuat otomatis; untuk save state, pilih **Load** di bilah pemutar, lalu gambar slotnya.
+
+Cadangan mengganti save dalam gim dan hanya slot yang ada di dalam cadangan. Jika Anda mengimpor salinan yang mengalami konflik, save dalam gim dari salinan itu dipulihkan. Setiap slot yang terisi menyimpan status terbaru. Jika salah satu waktu penyimpanan tidak tersedia, status di perangkat tetap digunakan.
 
 **Saves & storage** juga menerima ekspor JSON tanpa kompresi yang lebih lama. Dengan **Export all saves**, Anda mencadangkan setiap save. Simpan ZIP itu terpisah dari data browser. Isinya satu cadangan JSON per gim. Gim yang save-nya tidak dapat diekspor tidak disertakan, dan panel menyebut namanya. Impor ZIP itu untuk memulihkan semua save di dalamnya; halaman itu menyebut berapa yang diimpor. Anda juga dapat meletakkan ZIP atau JSON hasil ekspor di halaman mana pun: **Saves & storage** terbuka dengan berkas siap diimpor.
 
