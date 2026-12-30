@@ -23,8 +23,8 @@ const releaseNotesVerdict = (comparison) => {
 };
 
 /**
- * Maps each open head commit to whether a release pull request has it. Statuses belong to commits,
- * so a second pull request at a release head MUST NOT get its own verdict.
+ * Maps each open head commit to whether a release pull request has it. Statuses belong to commits.
+ * A second pull request at a release head MUST NOT get its own verdict.
  */
 const releaseHeads = (pulls, repo) => {
   const heads = new Map();
