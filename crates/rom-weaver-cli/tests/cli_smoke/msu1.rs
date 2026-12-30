@@ -835,3 +835,45 @@ fn ctrl_c_during_the_pack_copy_keeps_the_patched_rom() {
     );
     assert!(!copy.exists(), "{stderr}");
 }
+
+#[cfg(unix)]
+#[test]
+fn a_failed_tools_msu1_removes_only_the_folders_it_made() {
+    let temp = setup_temp_dir();
+    let pack = temp.path().join("pack");
+    write_files(
+        &pack,
+        &[
+            ("g.msu", Vec::new()),
+            ("g-1.pcm", track(b"one")),
+            ("g-2.pcm", track(b"two")),
+        ],
+    );
+    let kept = temp.path().join("kept");
+    fs::create_dir(&kept).expect("existing folder");
+    // The limit lets the empty data file through and fails the first track's write.
+    let run = |out: &Path| {
+        std::process::Command::new("sh")
+            .args(["-c", "trap '' XFSZ; ulimit -f 0; exec \"$@\"", "sh"])
+            .arg(assert_cmd::cargo::cargo_bin!("rom-weaver"))
+            .args([
+                "tools",
+                "msu1",
+                "-i",
+                path_str(&pack),
+                "--name",
+                "Hack",
+                "-o",
+            ])
+            .arg(out)
+            .output()
+            .expect("run tools msu1")
+    };
+    for out in [kept.join("new/deep"), kept.clone()] {
+        let output = run(&out);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(1), "{stderr}");
+        assert!(stderr.contains("Hack-1.pcm"), "{stderr}");
+        assert_eq!(sorted_names(&kept), Vec::<String>::new(), "{stderr}");
+    }
+}
