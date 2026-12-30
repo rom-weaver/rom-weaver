@@ -219,6 +219,13 @@ test.each([
   }
 });
 
+const dropOnEmulator = (file) => {
+  const dataTransfer = new DataTransfer();
+  dataTransfer.items.add(file);
+  const input = document.getElementById("emulator-test-file-input");
+  input.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer }));
+};
+
 test.each(["pick", "cancel", "one ROM and text"])("Emulator archive drop: %s", { timeout: 90000 }, async (action) => {
   mount(createElement(EmulatorTestView));
   const input = () => document.getElementById("emulator-test-file-input");
@@ -227,9 +234,7 @@ test.each(["pick", "cancel", "one ROM and text"])("Emulator archive drop: %s", {
     action === "one ROM and text"
       ? await zipEntriesToFile([fileOf("readme.txt", "hello"), nesEntry("b.nes", 2)], "one.zip")
       : await zipOfTwoRoms();
-  const dataTransfer = new DataTransfer();
-  dataTransfer.items.add(zip);
-  input().dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer }));
+  dropOnEmulator(zip);
   const dialog = () => document.querySelector(".select-modal");
   try {
     if (action !== "one ROM and text") {
@@ -251,13 +256,6 @@ test.each(["pick", "cancel", "one ROM and text"])("Emulator archive drop: %s", {
     for (const entry of getEmulatorSessionState().entries) disposeEntry(entry.id);
   }
 });
-
-const dropOnEmulator = (file) => {
-  const dataTransfer = new DataTransfer();
-  dataTransfer.items.add(file);
-  const input = document.getElementById("emulator-test-file-input");
-  input.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer }));
-};
 
 test("Emulator drops the first archive's dialog when a second archive is dropped", { timeout: 90000 }, async () => {
   // A drop outside the drop zone reaches the view as `pageDrop`, even with its dialog open.

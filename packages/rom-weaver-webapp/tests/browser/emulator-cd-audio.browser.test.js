@@ -140,6 +140,68 @@ describe.each(cases)("a %s disc with an audio track, from %s", (platform, _sourc
   }, 60_000);
 });
 
+const COOKED_SECTOR_BYTES = 2048;
+
+/** A one-track disc of 2048-byte sectors, which a CD CHD keeps as MODE1/2048. */
+const toCookedSaturnChd = () => {
+  const bytes = new Uint8Array(SECTORS * COOKED_SECTOR_BYTES);
+  bytes.set(new TextEncoder().encode("SEGA SEGASATURN "));
+  const bin = new File([bytes], "disc.bin");
+  return compress(
+    {
+      format: "chd",
+      romSpecific: { chd: { imageFiles: [{ fileName: bin.name, source: bin }], mode: "cd", sourceMode: "cd" } },
+      source: new File(['FILE "disc.bin" BINARY\n  TRACK 01 MODE1/2048\n    INDEX 01 00:00:00\n'], "disc.cue"),
+    },
+    "disc.chd",
+  );
+};
+
+/** A PSP image, known by the `PSP_GAME` folder in its root, as `chdman createdvd` would store it. */
+const toPspDvdChd = () => {
+  const bytes = new Uint8Array(SECTORS * COOKED_SECTOR_BYTES);
+  const view = new DataView(bytes.buffer);
+  const text = (offset, value) => bytes.set(new TextEncoder().encode(value), offset);
+  const directory = (offset, name) => {
+    bytes[offset] = 33 + name.length + ((name.length + 1) % 2);
+    view.setUint32(offset + 2, 20, true);
+    view.setUint32(offset + 10, COOKED_SECTOR_BYTES, true);
+    bytes[offset + 25] = 2;
+    bytes[offset + 32] = name.length;
+    text(offset + 33, name);
+  };
+  const descriptor = 16 * COOKED_SECTOR_BYTES;
+  text(descriptor, "\u0001CD001\u0001");
+  text(descriptor + 8, "PSP GAME");
+  view.setUint32(descriptor + 80, SECTORS, true);
+  view.setUint16(descriptor + 128, COOKED_SECTOR_BYTES, true);
+  directory(descriptor + 156, "\0");
+  directory(20 * COOKED_SECTOR_BYTES, "PSP_GAME");
+  return compress(
+    { format: "chd", romSpecific: { chd: { mode: "dvd", sourceMode: "dvd" } }, source: new File([bytes], "disc.iso") },
+    "disc.chd",
+  );
+};
+
+it.each([
+  ["a DVD CHD of a PSP game", toPspDvdChd, "Sony Playstation Portable"],
+  ["a CD CHD of one MODE1/2048 track", toCookedSaturnChd, "Sega Saturn"],
+])(
+  "%s reaches the player as an ISO",
+  async (_label, build, platform) => {
+    const file = await build();
+    const loaded = await loadEmulatorRom(file, file.name);
+    try {
+      expect(loaded.platform).toBe(platform);
+      expect(loaded.fileName).toMatch(/\.iso$/);
+      expect(loaded.blob.size).toBe(SECTORS * COOKED_SECTOR_BYTES);
+    } finally {
+      await loaded.release?.();
+    }
+  },
+  60_000,
+);
+
 it("the Emulator page splits a CHD on its own into tracks without asking", async () => {
   mount(createElement(EmulatorTestView));
   const input = () => document.getElementById("emulator-test-file-input");
