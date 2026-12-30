@@ -292,13 +292,13 @@ const PLAYER_MENU_SCRIPT = `
             }
             return controls;
           };
-          // Several cores (FCEUmm, mGBA) turn a cheat on even when told it is off. So the core's list is cleared, and
-          // only the enabled cheats are given to it again. EmulatorJS's own cheat list redraw gives it all of them.
+          // Some cores (FCEUmm, mGBA) turn on a cheat they are told is off.
+          // So clear the core's list, then give it only the enabled cheats.
           const applyCheats = () => {
             const emulator = getEmulator();
             if (!(emulator.gameManager && emulator.gameManager.resetCheat)) return;
             emulator.gameManager.resetCheat();
-            // PCSX leaves a cheat off when its index skips past the end of the core's list.
+            // PCSX leaves a cheat off when its index skips a slot.
             (emulator.cheats || [])
               .filter((cheat) => cheat.checked)
               .forEach((cheat, slot) => emulator.cheatChanged(true, cheat.code, slot));

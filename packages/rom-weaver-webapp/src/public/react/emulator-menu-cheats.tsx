@@ -11,7 +11,6 @@ import { useUiLocalizer } from "./settings-context.tsx";
 /** What names the running ROM to the cheat database. */
 type PlayerCheatRom = { checksum: string; fileName: string; platform?: string };
 
-/** Some games hold thousands of records. The search narrows them. */
 const DATABASE_ROWS = 100;
 
 const cheatKey = (name: string, code: string): string => `${name}\n${code}`;
@@ -38,7 +37,7 @@ const CheatNote = ({ children }: { children: ReactNode }) => (
   </p>
 );
 
-/** Switches a database record on or off in the player's own cheat list, which is what the player keeps. */
+/** Switches a database record on or off in the player's cheat list. */
 const toggleRecord = (
   cheats: readonly PlayerCheat[],
   send: PlayerCommandSender,
@@ -69,7 +68,7 @@ const GameCheats = ({
 }) => {
   const localizer = useUiLocalizer();
   const [query, setQuery] = useState("");
-  // A record without a code is one of RetroArch's own memory cheats, which the core cannot take.
+  // A record without a code is a RetroArch memory cheat, which cores reject.
   const codes = records.filter((record): record is CodeRecord => !!record.rawCode);
   if (!codes.length) return <CheatNote>{localizer.message("ui.cheats.noneAvailable")}</CheatNote>;
   const found = searchCheatRecords(codes, query);
@@ -194,7 +193,7 @@ const CheatsEditor = ({
   const [code, setCode] = useState("");
   const [editingKey, setEditingKey] = useState<string>();
   const keys = listKeys(data.cheats);
-  // A cheat that left the list, or that the database switched off, ends its own edit.
+  // An edit ends when its cheat leaves the list.
   const editing = editingKey === undefined ? -1 : keys.indexOf(editingKey);
   const clear = () => {
     setEditingKey(undefined);
