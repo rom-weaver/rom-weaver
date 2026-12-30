@@ -226,10 +226,11 @@ impl CliApp {
         self.finish("patch-apply", report)
     }
 
-    /// Refuse the flag conflicts the real run refuses. A `.dcp` apply has its own rules.
+    /// Refuse the flag conflicts the real run refuses.
     fn plan_flag_conflicts(&self, args: &PatchApplyCommand) -> Option<AppRunOutcome> {
         if args.patches.iter().any(|patch| Self::is_dcp_patch(patch)) {
-            return None;
+            return super::patch_apply_dcp::dcp_flag_conflict(args)
+                .map(|message| self.finish("patch-apply", flag_conflict_report(message, None)));
         }
         let mut message = code_flag_conflict(args);
         if message.is_none() && detect_disc_sheet(&args.input).is_some() {
