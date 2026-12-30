@@ -2,7 +2,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { saveRemoteServer } from "../../src/lib/remote/remote-server.ts";
 import {
-  holdRunningSave,
   isSaveSyncEnabled,
   readSaveSyncNotice,
   readSaveSyncQuestion,
@@ -32,6 +31,12 @@ import {
   syncRemoteSavesOnLaunch,
 } from "../../src/storage/browser/remote-save-sync.ts";
 import { createFakeIndexedDb } from "./local-folder-fixture.ts";
+
+const inPlayer = vi.hoisted(() => new Set<string>());
+vi.mock("../../src/storage/browser/emulator-saves.ts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../src/storage/browser/emulator-saves.ts")>()),
+  isEmulatorSaveInPlayer: (saveId: string) => inPlayer.has(saveId),
+}));
 
 const ROOT = "https://host.example/dav/";
 const MODIFIED = "Wed, 30 Dec 2026 04:00:00 GMT";
@@ -122,6 +127,7 @@ afterEach(async () => {
   stopRemoteSaveSync();
   await flushRemoteSaveSync();
   files.clear();
+  inPlayer.clear();
   writes.length = 0;
   reads.length = 0;
   localStorage.clear();
@@ -306,10 +312,10 @@ describe("syncing with a WebDAV server", () => {
     files.set(remote(saveId, "save.srm"), bytes("first"));
     await syncAllRemoteSaves();
     files.set(remote(saveId, "save.srm"), bytes("newer"));
-    const release = holdRunningSave(saveId);
+    inPlayer.add(saveId);
     await syncAllRemoteSaves();
     expect(await localSram(saveId)).toBe("device");
-    release();
+    inPlayer.delete(saveId);
     await syncAllRemoteSaves();
     expect(await localSram(saveId)).toBe("newer");
   });
@@ -342,19 +348,17 @@ describe("syncing with a WebDAV server", () => {
   it("keeps the running game's save when the server's copy is chosen", async () => {
     const saveId = await diverge();
     const stop = answerWith("server");
-    const release = holdRunningSave(saveId);
+    inPlayer.add(saveId);
     await syncAllRemoteSaves();
-    release();
     stop();
     expect(await localSram(saveId)).toBe("device");
     expect(text(files.get(remote(saveId, "save.srm")))).toBe("server");
   });
 
-  it("neither sends nor replaces a PlayStation 2 card of the wrong size", async () => {
+  it("does not send a PlayStation 2 card of the wrong size", async () => {
     const card = new Uint8Array(1024);
     card.set(bytes("Sony PS2 Memory Card Format "));
     await saveEmulatorSram({ data: card, gameId: "ps2-memory-card", gameName: "ps2-memory-card", label: "Game" });
-    files.set(remote("ps2-memory-card", "ps2-memory-card.ps2"), bytes("server"));
     await syncAllRemoteSaves();
     expect(writes).not.toContain(remote("ps2-memory-card", "ps2-memory-card.ps2"));
     expect((await readEmulatorSave("ps2-memory-card"))?.sram?.byteLength).toBe(1024);

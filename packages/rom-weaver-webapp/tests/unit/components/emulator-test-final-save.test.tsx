@@ -19,6 +19,7 @@ import {
   importEmulatorSavePart,
   clearEmulatorSavePreview,
   importPs2MemoryCard,
+  isEmulatorSaveInPlayer,
   listEmulatorSaves,
   PS2_MEMORY_CARD_ID,
   readCurrentPs2MemoryCard,
@@ -503,5 +504,17 @@ describe("a game started with save sync on", () => {
     expect(screen.queryByTitle("EmulatorJS test for game.sfc")).toBeNull();
     await act(async () => answer());
     await findFrame();
+  });
+});
+
+describe("the save a player holds", () => {
+  it("is held from the start of the game until the player goes", async () => {
+    await store([1, 1]);
+    addEntry(entry());
+    const view = openView();
+    await play();
+    expect(isEmulatorSaveInPlayer(SHA1)).toBe(true);
+    view.unmount();
+    expect(isEmulatorSaveInPlayer(SHA1)).toBe(false);
   });
 });

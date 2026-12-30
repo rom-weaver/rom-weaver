@@ -1,5 +1,5 @@
 import { ArrowLeft } from "lucide-react";
-import { type CSSProperties, type Ref, type RefCallback, type RefObject, useRef, useState, useEffect } from "react";
+import { type CSSProperties, type Ref, type RefCallback, type RefObject, useRef, useState } from "react";
 import {
   EMULATOR_SYSTEMS,
   resolveEmulatorSettings,
@@ -10,7 +10,6 @@ import {
 } from "../../storage/browser/emulator-settings-schema.ts";
 import { useEmulatorSettings } from "../../storage/browser/emulator-settings.ts";
 import { ACCENTS, DEFAULT_ACCENT } from "../../webapp/accent-palette.mjs";
-import { holdRunningSave } from "../../lib/remote/save-sync-state.ts";
 import { join } from "./components/ds/cx.ts";
 import {
   createEmulatorDocument,
@@ -262,7 +261,6 @@ const EmulatorPlayer = ({
   const language = emulatorLanguage(uiSettings);
   // No player while the game is stopped, or while its stop state is looked up.
   const mounted = !(stoppedGame.checking || stoppedGame.stopped);
-  useEffect(() => (mounted ? holdRunningSave(identity.saveId) : undefined), [mounted, identity.saveId]);
   const launch = useLaunchSnapshot(
     {
       checksum,

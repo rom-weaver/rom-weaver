@@ -28,13 +28,13 @@ import {
   writeSyncCursor,
   type SaveSyncConflict,
   type SyncCursor,
-  isRunningSave,
 } from "../../lib/remote/save-sync-state.ts";
 import {
   importPs2MemoryCard,
   isEmptySram,
   isEmulatorSaveStorageEnabled,
   isErasedPsxCard,
+  isEmulatorSaveInPlayer,
   listEmulatorSaveSha1s,
   PS2_MEMORY_CARD_ID,
   readEmulatorSave,
@@ -324,7 +324,8 @@ const sendLocal = async (task: ItemTask, local: { bytes: Uint8Array; sha: string
 
 const takeServer = async (task: ItemTask, server: ServerCopy): Promise<ItemResult> => {
   const bytes = server.bytes ?? (task.entry ? await download(task, task.entry.url) : undefined);
-  if (!(bytes && server.sha)) return { status: "same" };
+  // Asked again, as a player can start while the file downloads.
+  if (!(bytes && server.sha) || isInPlayer(task.item)) return { status: "same" };
   await task.item.writeLocal(bytes);
   agreed(task, server.sha);
   return { status: "pulled" };
@@ -371,7 +372,8 @@ const syncItem = async (
   const server = await readServerCopy(task);
   if (server.foreign) return { status: "foreign" };
   const local = await readLocalCopy(task);
-  if (local && item.inspect(local.bytes) === "foreign") return { status: "foreign" };
+  // Not `foreign`, which tells the visitor that the server's file is the bad one.
+  if (local && item.inspect(local.bytes) === "foreign") throw new Error("The stored memory card cannot be synced.");
   const decision = decideSync(local?.sha ?? null, server.sha, task.cursor);
   if (decision === "conflict") return settleConflict(task, { keep, local, server });
   if (decision === "push" && local) return sendLocal(task, local);
@@ -398,9 +400,11 @@ const endsRun = (error: unknown, { listed, expired }: { listed: boolean; expired
   return refused || expired || unreachable;
 };
 
+const isInPlayer = ({ saveId }: SyncItem) => saveId !== undefined && isEmulatorSaveInPlayer(saveId);
+
 /** Under a running player only this device's copy can win a conflict, as that replaces nothing here. */
 const optionsFor = (item: SyncItem, { keep, pull }: SyncOptions) => {
-  if (!isRunningSave(item.saveId)) return { keep, pull };
+  if (!isInPlayer(item)) return { keep, pull };
   return { keep: keep === "device" ? keep : undefined, pull: false };
 };
 

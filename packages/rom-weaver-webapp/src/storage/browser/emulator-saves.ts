@@ -2434,6 +2434,9 @@ const takeFinalSave = (session: EmulatorSaveSession) => {
 /** The mounted players. The page takes a player's save before it replaces the stored one. */
 const players = new Map<string, EmulatorSaveSession>();
 
+/** Whether a mounted player has read this game's save, and so holds it in memory. */
+const isEmulatorSaveInPlayer = (gameId: string): boolean => players.get(gameId)?.stored !== undefined;
+
 /** The record that holds what the running game saves. That is its conflicting copy, once it has one. */
 const getRunningSaveId = (gameId: string): string => {
   const session = players.get(gameId);
@@ -2587,6 +2590,7 @@ export {
   importEmulatorSavePart,
   importPs2MemoryCard,
   isEmptySram,
+  isEmulatorSaveInPlayer,
   isErasedPsxCard,
   listEmulatorSaveSha1s,
   listEmulatorSaves,
