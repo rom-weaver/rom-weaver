@@ -1,8 +1,7 @@
 //! Mega Man Battle Network 4, Battle Network 5, and Battle Network 6.
 //!
-//! The game XORs the save with the low byte of a mask word inside it. Battle Network 4 also
-//! moves one region forward by a shift stored in the save. The codec removes both, so fields use
-//! fixed offsets. Zenny and BugFrags each have a second copy XORed with a key word.
+//! The codec removes the mask XOR and the Battle Network 4 shift, so fields use fixed offsets.
+//! Zenny and BugFrags each have a second copy XORed with a key word.
 //!
 //! Layout and rules, facts only:
 //! <https://github.com/tangobattle/tango/tree/b387dc3ec9e8b3d9d4f01d423afda70a78607dbe>
@@ -265,8 +264,7 @@ fn masked_copy_store(copied: CopiedValue) -> rules::Store {
     }
 }
 
-/// XORs the image with the low byte of its mask word. The mask word itself stays. Running this
-/// twice restores the bytes.
+/// XORs the image with the low byte of its mask word, skipping the mask word.
 fn toggle_mask(image: &mut [u8], mask: usize) {
     let key = image[mask];
     for (offset, byte) in image.iter_mut().enumerate() {

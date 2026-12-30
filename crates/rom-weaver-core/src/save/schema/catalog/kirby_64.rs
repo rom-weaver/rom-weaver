@@ -1,7 +1,7 @@
 use super::*;
 
 // A 16-byte header and three 88-byte files, big-endian. Each ends with the sum of its earlier
-// words plus a constant. Two independent sources agree on this:
+// words plus a constant:
 // https://github.com/shygoo/k64cs-project/blob/f81346f08d84e17021bc7871f408666891a18807/notes/kirby64.txt
 // https://github.com/farisawan-2000/kirby64/blob/2844ceae4b9e61c56176851038bdb90fd26513e7/src/ovl1/save_file.c
 // The shard bytes follow the decompiled load and save routine of the game:

@@ -50,9 +50,9 @@ fn build(
 
 /// Builds one profile per game. Games with the same key share one field list.
 ///
-/// `games` MUST have no fields. `fields` receives a game's index and returns its list. Every save
-/// command builds the whole catalog. So only the first game of a key is asked. Tests ask for every
-/// game and compare the lists. They cannot compare the closures inside a field.
+/// `games` MUST have no fields. `fields` receives a game's index and returns its list. It runs once
+/// per key, for the key's first game. Tests run it for every game and compare the lists, but not
+/// the closures inside a field.
 fn build_keyed_fields(
     games: Vec<(usize, GameDefinition)>,
     codecs: BTreeMap<String, TextCodec>,

@@ -5,7 +5,7 @@ use super::*;
 // Only facts are used. src/global/ram.asm names the fields.
 // Game_Begin in src/global/prg/overworld.asm writes and checks a slot.
 // https://github.com/Nathan-R-Og/mother/tree/e62bf5c433d13baf28e196e30fd951256c373dd3
-// Data Crystal gives the same slots, offsets, and check (GFDL 1.2, facts only).
+// Data Crystal gives the same slots, offsets, and check (GNU Free Documentation License 1.2, facts only).
 // https://datacrystal.tcrf.net/wiki/EarthBound_Beginnings/RAM_map
 
 const SLOT_COUNT: usize = 3;

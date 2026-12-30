@@ -155,7 +155,7 @@ mod tests {
                 bytes[base + 0x0f..base + 0x19]
                     .copy_from_slice(&[20, 15, 14, 13, 12, 25, 99, 14, 3, 12]);
             }
-            // Unknown bytes under the checksum must survive.
+            // Unknown bytes under the checksum MUST survive.
             bytes[start + 0x700] = 0x5a;
             seal(&mut bytes, slot);
         }

@@ -1,7 +1,7 @@
 use super::*;
 
 // The EEPROM and the Controller Pak note hold the same chain of files. Each file has a 16-byte
-// header with checksums, then a body. The agent file packs its values bit by bit.
+// header with checksums, then a body.
 // Facts from the MIT-licensed decompilation:
 // https://github.com/n64decomp/perfect_dark/blob/169ed48bdcbfb3b568b028bd5bebb27680073514/src/game/pak.c
 // https://github.com/n64decomp/perfect_dark/blob/169ed48bdcbfb3b568b028bd5bebb27680073514/src/game/gamefile.c

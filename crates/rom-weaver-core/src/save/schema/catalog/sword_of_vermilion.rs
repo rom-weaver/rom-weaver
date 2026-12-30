@@ -23,7 +23,7 @@ const NAME_START: std::ops::Range<usize> = 0..4;
 /// Lengths of the item, magic, and equipment lists.
 const LIST_LENGTHS: [usize; 3] = [0x26, 0x3c, 0x52];
 const LIST_CAPACITY: u8 = 8;
-/// Gold and experience are BCD longs.
+/// Gold and experience are binary-coded decimal (BCD) longs.
 const GOLD: usize = 0x78;
 const EXPERIENCE: usize = 0x7c;
 const HEALTH: usize = 0x84;
