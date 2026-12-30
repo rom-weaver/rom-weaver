@@ -385,7 +385,7 @@ impl CliApp {
         {
             rom_weaver_containers::wbfs_check_existing_outputs(&run.args.output, run.args.force)?;
         }
-        self.check_convert_selection(handler, run.args, &run.select, run.context)?;
+        self.check_convert_input(handler, run.args, &run.select, run.context)?;
         self.plan_lone_track_clash(handler, run)?;
         if !run.target.is_archive() {
             plan.notes.push(format!(
@@ -483,7 +483,7 @@ impl CliApp {
     }
 
     /// Fail a plan whose `--select` patterns match nothing in the input, without unpacking it.
-    pub(super) fn check_convert_selection(
+    pub(super) fn check_convert_input(
         &self,
         handler: &dyn ContainerHandler,
         args: &ConvertCommand,

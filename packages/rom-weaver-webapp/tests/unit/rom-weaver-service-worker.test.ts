@@ -2225,7 +2225,22 @@ describe("EmulatorJS route", () => {
     expect(response.headers.get("Cross-Origin-Embedder-Policy")).toBe("credentialless");
   });
 
-  it("downloads and caches a missing EmulatorJS asset with omitted credentials", async () => {
+  it.each([
+    ["keeps", "a same-origin", APP_ORIGIN, "same-origin"],
+    ["omits", "a cross-origin", "https://cdn.example", "omit"],
+  ])("%s the credentials of %s no-cors request", async (_verb, _kind, origin, credentials) => {
+    const harness = await loadWorker();
+    const url = `${origin}/emulatorjs/data/core.wasm`;
+    harness.fetchStub.handlers.set(url, () => new Response("core", { status: 200 }));
+
+    // The handler alone: the route itself matches same-origin requests only.
+    const request = new Request(url, { mode: "no-cors" });
+    await harness.emulatorJsRoute.handler({ request, url: new URL(url) });
+
+    expect(harness.fetchStub.calls[0]?.credentials).toBe(credentials);
+  });
+
+  it("downloads and caches a missing EmulatorJS asset", async () => {
     const harness = await loadWorker();
     harness.fetchStub.handlers.set(
       `${APP_ORIGIN}/emulatorjs/data/core.wasm`,
@@ -2239,7 +2254,6 @@ describe("EmulatorJS route", () => {
     );
 
     expect(response.status).toBe(200);
-    expect(harness.fetchStub.calls[0]?.credentials).toBe("omit");
     expect(harness.cacheStorage.caches.get(EMULATORJS_CACHE_NAME)?.entries.size).toBe(1);
   });
 
@@ -3855,12 +3869,8 @@ describe("host settings script", () => {
     await expect((await requestSettings(stall, { cached: "cached settings" })).text()).resolves.toBe("cached settings");
   });
 
-  it("waits past the time limit for the network when there is no cached copy", async () => {
-    const slow = () =>
-      new Promise<Response>((resolve) => {
-        setTimeout(() => resolve(new Response("slow settings")), 8000);
-      });
-    await expect((await requestSettings(slow)).text()).resolves.toBe("slow settings");
+  it("fails a stalled request after the time limit when there is no cached copy", async () => {
+    expect((await requestSettings(stall)).type).toBe("error");
   });
 
   it("keeps the page's credentials, so a signed-in self-hosted copy gets its settings", async () => {
