@@ -171,6 +171,9 @@ fn first_foreign_file(
                 pending.push(child);
                 continue;
             }
+            if file_type.is_file() && entry.file_name() == ".DS_Store" {
+                continue;
+            }
             let is_retroarch_output =
                 is_runtime && file_type.is_file() && is_retroarch_core_options(&child);
             if !owned.contains(&child) && !is_retroarch_output {

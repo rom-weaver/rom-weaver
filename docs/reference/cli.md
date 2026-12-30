@@ -402,7 +402,7 @@ The JSON result uses `details.status: "smoke-tested"`. It reports `requested_fra
 
 A runtime that is already installed is reported and kept. `--force` installs it again, which repairs a damaged runtime. `--archive` replaces it without `--force`. The old runtime stays until the new one is verified.
 
-With or without `--force`, a directory is replaced only if every file in it, at any depth, belongs to its runtime: `manifest.json`, the files the manifest lists, the license files of the pack, and the RetroArch core options files `bin/config/<core>/<core>.opt`. Any other file or symbolic link stops the install, and nothing is deleted; move it or choose another `--runtime-dir`. A directory without a readable manifest is replaced only if it holds no files. Installation verifies the archive digest, the strict manifest, and each runtime file before it publishes the directory.
+With or without `--force`, a directory is replaced only if every file in it, at any depth, belongs to its runtime: `manifest.json`, the files the manifest lists, the license files of the pack, and the RetroArch core options files `bin/config/<core>/<core>.opt`. A `.DS_Store` file, which macOS Finder creates, is ignored. Any other file or symbolic link stops the install, and nothing is deleted; move it or choose another `--runtime-dir`. A directory without a readable manifest is replaced only if it holds no files except `.DS_Store`. Installation verifies the archive digest, the strict manifest, and each runtime file before it publishes the directory.
 
 `rom-weaver emulator info` verifies the installed runtime again. It reports the directory, platform, RetroArch revision, and each core's ID, platform, revision, extensions, and firmware paths. It accepts `--runtime-dir DIR`.
 
