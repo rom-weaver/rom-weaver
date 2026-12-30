@@ -9,6 +9,7 @@ import {
   saveRemoteServer,
   type RemoteServer,
 } from "../../lib/remote/remote-server.ts";
+import { SaveSyncSettings } from "./save-sync-settings.tsx";
 import { useUiLocalizer } from "./settings-context.tsx";
 
 type Fields = RemoteServer & { password: string };
@@ -133,6 +134,9 @@ const RemoteServerSettings = () => {
         <span className="validation bad" role="alert">
           {localizer.message("ui.remoteLibrary.addressInvalid")}
         </span>
+      ) : null}
+      {areAlphaToolsEnabled() && fields.kind === "webdav" && isRemoteServerAddress(address) ? (
+        <SaveSyncSettings server={{ kind: fields.kind, rootUrl: address, username: fields.username }} />
       ) : null}
       {address ? (
         <div className="emulator-saves-actions">

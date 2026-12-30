@@ -880,6 +880,17 @@ const importEmulatorSettings = (incoming: EmulatorSettingsStore): EmulatorSettin
     { throwOnStorageError: true },
   );
 
+/** Takes `incoming` as the whole of the settings, so a setting reset on another device is reset here too. */
+const replaceEmulatorSettings = (incoming: EmulatorSettingsStore): EmulatorSettingsStore =>
+  updateSettings(
+    (store) => {
+      store.global = incoming.global;
+      store.systems = incoming.systems;
+      store.games = incoming.games;
+    },
+    { throwOnStorageError: true },
+  );
+
 const createEmulatorSettingsExport = (): string => serializeEmulatorSettingsExport(readEmulatorSettings());
 
 const assertEmulatorSettingsFileSize = (blob: Blob): void => {
@@ -1058,6 +1069,7 @@ export {
   readCoreOptionsCatalog,
   readEmulatorSettings,
   replaceEmulatorControls,
+  replaceEmulatorSettings,
   resetEmulatorScope,
   resetEmulatorSettingsCacheForTests,
   saveCoreOptionsCatalog,

@@ -101,6 +101,7 @@ import { useRomWeaverAssetBaseUrl, useRomWeaverSettings, useUiLocalizer } from "
 import { getErrorCode } from "../../presentation/errors.ts";
 import type { RemoteEntry } from "../../lib/remote/remote-directory.ts";
 import { rememberRemoteKept } from "../../lib/remote/remote-kept.ts";
+import { isSaveSyncEnabled, readSaveSyncNotice, subscribeSaveSyncNotice } from "../../lib/remote/save-sync-state.ts";
 import { keepTestRom } from "../../storage/browser/kept-roms.ts";
 import type { LocalFolderRomEntry } from "../../storage/browser/local-folder-index.ts";
 import { reconcileLocalFolderSavesOnLaunch } from "../../storage/browser/local-folder-save-sync.ts";
@@ -125,6 +126,8 @@ const TEST_SAMPLE_ASSET = "hello-world.nes";
 const TEST_ACTIVITY_KEY = "test";
 /** `failedSave` of the report that Stop left the game running. */
 const STOP_FAILURE = "stop";
+/** How old a sync failure may be and still be told to a player that mounts. */
+const SYNC_NOTICE_FRESH_MS = 30_000;
 const isMsu1Sidecar = (file: File) => /\.(msu|pcm|msu1)$/i.test(file.name);
 
 const shouldKeepRom = (keepingEnabled: boolean, alwaysKept: Pick<WeakSet<File>, "has">, file: File) =>
@@ -184,6 +187,21 @@ const reconcileLocalFolderLaunch = async (
     saveId: target.saveId,
     stemCollision: localEntry.stemCollision,
   });
+  stopIfCancelled();
+};
+
+/** Loaded only with sync on. A failure to load it MUST NOT stop the game. */
+const reconcileRemoteLaunch = async (
+  target: { core: string; fileName: string; saveId: string },
+  stopIfCancelled: () => void,
+): Promise<void> => {
+  if (!isSaveSyncEnabled()) return;
+  try {
+    const { syncRemoteSavesOnLaunch } = await import("../../storage/browser/remote-save-sync.ts");
+    await syncRemoteSavesOnLaunch({ core: target.core, name: target.fileName, saveId: target.saveId });
+  } catch (error) {
+    console.warn("[save-sync] could not sync before the game started", error);
+  }
   stopIfCancelled();
 };
 
@@ -709,6 +727,19 @@ const EmulatorTestView = ({
   const [saveNotice, setSaveNotice] = useState<{ saveId: string; kind: keyof typeof SAVE_NOTICES }>();
   const saveId = currentIdentity?.saveId;
   const playerToast = usePlayerToast(saveId);
+  // A ref, because a language change MUST NOT register the running player again.
+  const localizerRef = useLatestRef(localizer);
+  const { showToast } = playerToast;
+  // A save that did not sync, whether while playing or just before this player mounted.
+  useEffect(() => {
+    const show = () => {
+      const notice = readSaveSyncNotice();
+      if (!(notice && saveId) || notice.saveId !== saveId || Date.now() - notice.at > SYNC_NOTICE_FRESH_MS) return;
+      showToast(localizerRef.current.message(notice.messageId, notice.values));
+    };
+    show();
+    return subscribeSaveSyncNotice(show);
+  }, [localizerRef, saveId, showToast]);
   const romSha1 = currentIdentity?.checksum;
   const currentGameName = currentIdentity?.gameName;
   const pendingMsu1Files = currentGame?.pendingMsu1Files;
@@ -775,8 +806,6 @@ const EmulatorTestView = ({
     window.addEventListener("message", coreError);
     return () => window.removeEventListener("message", coreError);
   }, [saveId]);
-  // A ref, because a language change MUST NOT register the running player again.
-  const localizerRef = useLatestRef(localizer);
   // A ref, because the stopped game is read further down, after the player's state.
   const takeResumeStateRef = useRef<(entryId: string | undefined) => Uint8Array | undefined>(undefined);
   const registerPlayerFrame = useCallback(
@@ -1064,6 +1093,7 @@ const EmulatorTestView = ({
           { core, fileName: loaded.fileName, saveId: loadedSaveId },
           stopIfCancelled,
         );
+        await reconcileRemoteLaunch({ core, fileName: loaded.fileName, saveId: loadedSaveId }, stopIfCancelled);
         const held = await readPendingTestSaves();
         stopIfCancelled();
         const saveCore = getSaveTargetCore(core, loaded.platform);

@@ -320,6 +320,49 @@ const writeRemoteFile = async (
   );
 };
 
+/** The bytes of one file, or null when the server has none. */
+const readRemoteFile = async (
+  source: RemoteSource,
+  url: string,
+  { maxBytes, signal }: { maxBytes: number; signal?: AbortSignal },
+): Promise<Uint8Array | null> => {
+  const headers = new Headers();
+  if (source.authorization) headers.set("Authorization", source.authorization);
+  try {
+    const response = await fetch(url, { cache: "no-store", credentials: "omit", headers, mode: "cors", signal });
+    if (response.status === 404) return null;
+    if (!response.ok) {
+      throw new RemoteFetchError("http", url, `download failed with HTTP ${response.status}`, response.status);
+    }
+    const tooLarge = () => new RemoteFetchError("too-large", url, "the file on the server is too large");
+    if (Number(response.headers.get("Content-Length")) > maxBytes) throw tooLarge();
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    if (bytes.byteLength > maxBytes) throw tooLarge();
+    return bytes;
+  } catch (error) {
+    if (error instanceof RemoteFetchError) throw error;
+    if (signal?.aborted) throw new RemoteFetchError("aborted", url, "download aborted");
+    throw new RemoteFetchError("blocked", url, `the host did not allow the download: ${String(error)}`);
+  }
+};
+
+/**
+ * Makes each missing folder of `path`. A server answers 405 for a folder that is there, and some allow only `PUT`,
+ * so a refusal is left to the write that follows.
+ */
+const makeRemoteFolders = async (source: RemoteSource, path: string, signal?: AbortSignal): Promise<void> => {
+  if (source.kind !== "webdav") throw new Error("Only a WebDAV server can be written to.");
+  const segments = path.split("/").filter(Boolean);
+  for (let depth = 1; depth <= segments.length; depth += 1) {
+    const { folder } = folderLocation(source.rootUrl, segments.slice(0, depth).join("/"));
+    try {
+      await request(source, folder, { method: "MKCOL" }, { action: "upload", signal });
+    } catch (error) {
+      logger.debug("folder was not made", { error: String(error) });
+    }
+  }
+};
+
 /** List one folder, folders first. `path` is "" for the root, or a folder entry's `path`. */
 const listRemoteFolder = async (source: RemoteSource, path = "", signal?: AbortSignal): Promise<RemoteEntry[]> => {
   const { folder, prefix, root } = folderLocation(source.rootUrl, path);
@@ -441,4 +484,4 @@ const listRemoteFiles = async (source: RemoteSource, options: RemoteTreeOptions 
 };
 
 export type { RemoteEntry, RemoteSourceKind };
-export { listRemoteFiles, listRemoteFolder, toRemoteFileName, writeRemoteFile };
+export { listRemoteFiles, listRemoteFolder, makeRemoteFolders, readRemoteFile, toRemoteFileName, writeRemoteFile };

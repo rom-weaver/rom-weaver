@@ -42,6 +42,7 @@ If you need a practice file, open [guided ROM Emulator](https://rom-weaver.com/r
   - [Search your server](#search-your-server)
   - [Choose what to do with a file](#choose-what-to-do-with-a-file)
 - [Keep saves on your own server](#keep-saves-on-your-own-server)
+  - [Sync saves and settings](#sync-saves-and-settings)
 - [Disable save storage](#disable-save-storage)
 - [Fix a game that does not start](#fix-a-game-that-does-not-start)
 
@@ -442,7 +443,7 @@ The server must allow requests from the rom-weaver site with cross-origin resour
 
 Nextcloud does not send these headers by default, so it needs server configuration first.
 
-In the Emulator, ROM files, patches, and archives are listed. A disc made of several files plays only from an archive. A `.cue` with its `.bin` tracks is one. Other pages list the file types they accept. Saves are not synchronized with the server.
+In the Emulator, ROM files, patches, and archives are listed. A disc made of several files plays only from an archive. A `.cue` with its `.bin` tracks is one. Other pages list the file types they accept. To keep saves in step with a WebDAV server, see [Sync saves and settings](#sync-saves-and-settings).
 
 ## Keep saves on your own server
 
@@ -454,7 +455,26 @@ Saving to a server is an alpha feature and is off by default. To try it, open **
 
 The next export opens in the same folder. To load a save, use **Import** in the player's menu. In **Saves & storage**, use **Import save**. You can also use **Add files**, then pick the file from your server.
 
-Saving needs the server to allow the `PUT` method with CORS, in addition to the methods and headers above. Create the folder on the server first; rom-weaver does not make folders.
+Saving needs the server to allow the `PUT` method with CORS, in addition to the methods and headers above. Create the folder on the server first; exporting a save does not make folders.
+
+### Sync saves and settings
+
+Sync is part of the same alpha feature, needs a WebDAV server, and is off until you turn it on.
+
+1. Open **Settings** and find **Your server**.
+2. Select **Sync saves and emulator settings**.
+
+The browser then copies in-game saves, save states, and emulator settings to a `rom-weaver-sync` folder on the server. Each game has its own folder there, named with the SHA-1 of the ROM. On a preset server with a save folder, `rom-weaver-sync` is inside that folder.
+
+- Starting a game first brings its saves and your settings up to date. If the server does not answer, the game starts with the saves on this device.
+- A save or a settings change made here is sent as it is stored.
+- **Sync now** covers your settings and every game with a save on this device. A game you have not played on this device gets its saves when you first start it.
+- If both this device and the server changed, you are asked which copy to keep. The other one stays on the server, in a file with `conflict` in its name.
+- Deleting one save state here keeps the server's copy, and it stays deleted here. Deleting all of a game's saves here brings the server's copies back the next time you start the game.
+
+Do the same on each device. Turn sync on after the password is entered, because a new tab asks for it again.
+
+Besides the methods above, the server must allow `GET`, `PUT`, and `MKCOL` with CORS.
 
 ## Disable save storage
 

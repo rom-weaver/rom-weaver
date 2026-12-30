@@ -605,6 +605,11 @@ msgstr "{fileName} ist im Emulator pausiert."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saveSync.unreadable"
+msgstr "{fileName} auf deinem Server ist keine Datei, die diese App verwenden kann. Sie bleibt unverändert."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.test.closedGame.summary"
 msgstr "{fileName} wurde geschlossen, um Speicher freizugeben."
 
@@ -2265,6 +2270,11 @@ msgstr "System ändern"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saveSync.conflictServerTime"
+msgstr "Auf deinem Server geändert: {date}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.create.changes"
 msgstr "Änderungen"
 
@@ -3400,6 +3410,11 @@ msgstr "{fileName} konnte nicht in den Speicherordner synchronisiert werden."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saveSync.failed"
+msgstr "Die Synchronisierung mit deinem Server ist fehlgeschlagen."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.test.saveOffer.undoFailed"
 msgstr "Das Kopieren konnte nicht rückgängig gemacht werden."
 
@@ -4505,6 +4520,11 @@ msgstr "Emulator-Spielstände und die Dateien, die dieser Browser speichert."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saveSync.conflictSettings"
+msgstr "Emulator-Einstellungen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.kindSettings"
 msgstr "Emulator-Einstellungen"
 
@@ -5520,6 +5540,16 @@ msgstr "Spielstand aus dem Spiel gerade gesichert"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saveSync.conflictSram"
+msgstr "Spielstand aus dem Spiel: {game}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saveSync.note"
+msgstr "Spielstände aus dem Spiel, Speicherstände und Emulator-Einstellungen werden nach {folder} auf deinem Server kopiert."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.include"
 msgstr "{name} einschließen"
 
@@ -5752,6 +5782,11 @@ msgstr "Die ROMs hier behalten. Die Patches werden ignoriert."
 #: src/presentation/localization/messages.ts
 msgid "ui.settings.identifyPacksNote"
 msgstr "Diese offline vorhalten. Ausgeschaltete Datenbanken werden weiterhin geladen, wenn eine ROM sie braucht. Das Ausschalten entfernt die zwischengespeicherte Kopie."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saveSync.keepDevice"
+msgstr "Kopie dieses Geräts behalten"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6762,6 +6797,16 @@ msgstr "Nicht im Browser. Ein Ergebnis wird als neue Datei heruntergeladen."
 #: src/presentation/localization/messages.ts
 msgid "ui.identify.noMatchBody"
 msgstr "Nicht in den Identifikationsdaten. Unbekannt heißt nicht beschädigt: Es kann Homebrew, verändert oder eine nicht gelistete Revision sein. Die Prüfsummen stehen unten."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saveSync.later"
+msgstr "Nicht jetzt"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saveSync.skipped"
+msgstr "Nicht synchronisiert, weil auf deinem Server eine andere Kopie liegt. Starte das Spiel erneut oder wähle Jetzt synchronisieren, um zu entscheiden."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9135,6 +9180,11 @@ msgstr "Savestate"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saveSync.conflictState"
+msgstr "Speicherstand {slot}: {game}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.sizes"
 msgstr "Savestate: {state} · In-Game-Spielstand: {sram}"
 
@@ -9247,6 +9297,11 @@ msgstr "Spielstände & Speicher"
 #: src/presentation/localization/messages.ts
 msgid "ui.player.setting.stopNote"
 msgstr "Speichert selbst einen Stand"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saveSync.synced"
+msgstr "Spielstände und Einstellungen sind mit deinem Server synchron."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10095,8 +10150,23 @@ msgstr "Jetzt synchronisieren"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saveSync.now"
+msgstr "Jetzt synchronisieren"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saveSync.label"
+msgstr "Spielstände und Emulator-Einstellungen synchronisieren"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.localFolder.savesSync"
 msgstr "Spielstände mit diesem Ordner synchronisieren"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saveSync.syncing"
+msgstr "Wird synchronisiert…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10820,6 +10890,11 @@ msgstr "Dieses Gerät"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saveSync.conflictNote"
+msgstr "Dieses Gerät und dein Server haben unterschiedliche Kopien. Die Kopie, die du nicht behältst, bleibt als Konfliktdatei auf deinem Server."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.loadFailed.dialogTitle"
 msgstr "Das wurde nicht geöffnet"
 
@@ -11360,6 +11435,11 @@ msgstr "Nutze es, wenn ein Emulator, ein Disc-Werkzeug oder ein Patch das unkomp
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saveSync.keepServer"
+msgstr "Kopie des Servers verwenden"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.combinedPatch.romChoice.title"
 msgstr "Diese ROM verwenden als"
 
@@ -11735,6 +11815,11 @@ msgstr "Welche Prüfsummen kann ich berechnen?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saveSync.conflictTitle"
+msgstr "Welche Kopie möchtest du behalten?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.about.saveEditorGamesQuestion"
 msgstr "Welche Spiele kann der Spielstand-Editor bearbeiten?"
 
@@ -12107,6 +12192,11 @@ msgstr "Dein Server erlaubt das Schreiben in diesen Ordner nicht."
 #: src/presentation/localization/messages.ts
 msgid "ui.remoteSave.error.full"
 msgstr "Auf deinem Server ist kein Speicherplatz mehr frei."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saveSync.denied"
+msgstr "Dein Server hat die Anmeldung abgelehnt. Prüfe Benutzername und Passwort in den Einstellungen."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
