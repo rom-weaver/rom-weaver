@@ -70,11 +70,11 @@ Cheat patches record the resolved ROM writes. Compare codes resolve against the 
 4. Select **Share weave** and wait for the checks and download.
 5. Save the archive. The control becomes **Download ZIP weave** or **Download 7z weave** for another copy.
 
-Expand the secondary **Download this ROM** step to test the recipe. Its name and compression settings are shared with Weave: 7z selects a 7z weave; other Apply formats select ZIP. Recheck the Weave format before sharing.
+Expand the secondary **Patched ROM** step to test the recipe. Its name and compression settings are shared with Weave: 7z selects a 7z weave; other Apply formats select ZIP. Recheck the Weave format before sharing.
 
-On **Apply**, expand **Download the weave**. On **Create**, this appears in [Patches & cheats mode](create-rom-patches.md#build-from-patches-and-cheats).
+On **Apply**, expand **Weave file**. On **Create**, this appears in [Patches & cheats mode](create-rom-patches.md#build-from-patches-and-cheats).
 
-For one patch instead, expand **Download a combined patch** on Apply or Weave.
+For one patch instead, expand **Combined patch** on Apply or Weave.
 
 Checksums verify content; a filename mismatch alone does not block Apply.
 
@@ -87,12 +87,12 @@ Files are read locally. Patch-only weaves contain ROM checksums, not ROM bytes.
 A Super Nintendo weave can carry an MSU-1 audio pack. Include only a pack that you may redistribute.
 
 1. Add the Super Nintendo ROM and the patches, and enter the output name.
-2. Open **Rename an MSU-1 audio pack**. It is under the **Weave** step on Weave and under the **Apply** step on Apply. Choose the pack with **Choose pack folder** or **Choose pack files**.
+2. Open **MSU-1 audio pack**. It is under the **Weave** step on Weave and under the **Apply** step on Apply. Choose the pack with **Choose pack folder** or **Choose pack files**.
 3. Check the drawer's summary: the track count and the name the pack takes, plus any tracks with no file or with damaged audio.
-4. Select **Include the selected MSU-1 pack**. On Weave it is in the **Weave** step's **Options**. On Apply it is in **Download the weave**. The option appears only after you choose a pack.
+4. Select **Include the selected MSU-1 pack**. On Weave it is in the **Weave** step's **Options**. On Apply it is in **Weave file**. The option appears only after you choose a pack.
 5. Download the weave as in [Turn on weave output and download it](#turn-on-bundle-output-and-download-it).
 
-The weave stores the pack's `.msu` and `.pcm` files. When someone opens the weave on Apply, **Rename an MSU-1 audio pack** holds the pack, named for their output ROM, and the Emulator plays the result with it.
+The weave stores the pack's `.msu` and `.pcm` files. When someone opens the weave on Apply, **MSU-1 audio pack** holds the pack, named for their output ROM, and the Emulator plays the result with it.
 
 ## Test the finished download
 
@@ -109,7 +109,7 @@ Test the actual archive you will publish:
 
 Test rejection too: add a harmless wrong sample file and confirm the weave requests the matching ROM instead of producing output.
 
-For a weave with an MSU-1 pack, check the pack after reopening the archive. Open **Rename an MSU-1 audio pack**. Confirm that its track count matches the pack and that it lists no missing or damaged tracks. Then open the result in the Emulator, confirm **MSU-1 pack attached**, and listen to a scene that uses a track from the pack. The attached status shows only that the files arrived; listening shows that they play.
+For a weave with an MSU-1 pack, check the pack after reopening the archive. Open **MSU-1 audio pack**. Confirm that its track count matches the pack and that it lists no missing or damaged tracks. Then open the result in the Emulator, confirm **MSU-1 pack attached**, and listen to a scene that uses a track from the pack. The attached status shows only that the files arrived; listening shows that they play.
 
 Compare the same checksum algorithm on both files. Playing tests only the paths you exercise, not every patch combination.
 
@@ -133,7 +133,7 @@ Share a link that preloads the public weave:
 https://rom-weaver.com/weave-rom-patches?weave=https%3A%2F%2Fexample.com%2Frelease.zip
 ```
 
-Weave links open **Weave**, including links that start on the Apply route. A link on the Emulator page (`/rom-emulator?weave=…`) [plays the weave](test-roms-in-browser.md#play-a-weave) instead. Recipients add their matching ROM, review the recipe, expand **Download this ROM**, and choose **Apply & download**. Opening the link does not apply patches automatically.
+Weave links open **Weave**, including links that start on the Apply route. A link on the Emulator page (`/rom-emulator?weave=…`) [plays the weave](test-roms-in-browser.md#play-a-weave) instead. Recipients add their matching ROM, review the recipe, expand **Patched ROM**, and choose **Apply & download**. Opening the link does not apply patches automatically.
 
 Use the [copyable Apply-button examples](../hosting/webapp-integration.md#add-an-apply-button) for HTML and Markdown release pages.
 

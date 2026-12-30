@@ -211,7 +211,7 @@ const RunButtonDownloadSummary = ({ download }: { download: DownloadMeta }) => {
   const kind = download.action || download.format;
   return (
     <>
-      {download.action ? null : <span className="sr-only">{localizer.message("ui.common.download")} </span>}
+      {download.action ? null : <span className="sr-only dl-verb">{localizer.message("ui.common.download")} </span>}
       {kind ? <span className="dl-kind mono dl-fmt">{kind}</span> : null}
       {download.name ? <span className="dl-delta mono dl-name">{download.name}</span> : null}
       {download.size ? (
@@ -228,6 +228,8 @@ const RunButtonDownloadSummary = ({ download }: { download: DownloadMeta }) => {
           <b>{download.total}</b>
         </span>
       ) : null}
+      {/* Shown instead of the name and format in a narrow result card (result-actions.css). */}
+      <span className="dl-short">{localizer.message("ui.common.download")}</span>
     </>
   );
 };

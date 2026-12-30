@@ -352,10 +352,10 @@ describe("CompressForm", () => {
       );
       addFiles([new File(["rom"], "game.sfc")]);
       await ready();
-      expect(screen.queryByRole("button", { name: "Clear and start over" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Clear Starts over" })).toBeNull();
       fireEvent.click(screen.getByRole("button", { name: "Compress & download", exact: true }));
       await screen.findByRole("button", { name: /Download/ });
-      const startOverButton = screen.getByRole("button", { name: "Clear and start over" });
+      const startOverButton = screen.getByRole("button", { name: "Clear Starts over" });
       fireEvent.click(startOverButton);
       expect(onStartOver).not.toHaveBeenCalled();
       fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Clear and start over" }));

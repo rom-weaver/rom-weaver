@@ -3,8 +3,10 @@ import type { Localizer } from "../../../../presentation/localization/index.ts";
 import { useUiLocalizer } from "../../settings-context.tsx";
 import { FinishedNote, isKnownSaved } from "./finished-note.tsx";
 import { type DownloadMeta, FileProgress, type FileProgressProps, RunButton } from "./feedback.tsx";
+import type { FitText } from "./fit-label.tsx";
 import { StepSection } from "./layout.tsx";
 import { OutputCard, type OutputCardProps } from "./output-card.tsx";
+import { ResultButton } from "./result-actions.tsx";
 
 type WorkflowOutputStepProps = OutputCardProps & {
   collapse?: {
@@ -20,14 +22,14 @@ type WorkflowOutputStepProps = OutputCardProps & {
   meta?: ReactNode;
   notice?: ReactNode;
   num: string;
-  /** A secondary job that follows the primary output action in this step. */
+  /** Fields and messages that follow the output card. */
   secondary?: ReactNode;
   title: ReactNode;
   woven?: boolean;
 };
 
 /** A button that carries the finished file into the next job. */
-type NextAction = { icon: ReactNode; id: string; label: string; onClick: () => void };
+type NextAction = { icon: ReactNode; id: string; label: string; note: FitText; onClick: () => void };
 
 /** The progress bar that stands in for the run button. Reading the input shows on the input card instead. */
 const getOutputRunProgress = ({
@@ -143,10 +145,14 @@ const OutputRunAction = ({
         {children}
       </RunButton>
       {next ? (
-        <button className="btn run" id={next.id} onClick={next.onClick} type="button">
-          {next.icon}
-          {next.label}
-        </button>
+        <ResultButton
+          className="go"
+          icon={next.icon}
+          id={next.id}
+          label={{ full: next.label }}
+          note={next.note}
+          onClick={next.onClick}
+        />
       ) : null}
     </>
   );

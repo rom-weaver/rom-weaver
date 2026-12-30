@@ -72,7 +72,7 @@ Choose **Patches & cheats** above the file picker, or open [Create a patch from 
 
 The patch reproduces these changes when applied to the Original ROM. Try the [guided cheats tour](https://rom-weaver.com/create-rom-patch?guide=create-cheats), or check [supported-code limits](use-browser-cheats.md).
 
-Expand **Download patched ROM** for ROM compression options, or **Download the weave** to share. See [weave packaging](create-bundles.md#build-the-patch-recipe) when cheats are enabled.
+Expand **Patched ROM** for ROM compression options, or **Weave file** to share. See [weave packaging](create-bundles.md#build-the-patch-recipe) when cheats are enabled.
 
 ## Choose a patch format
 

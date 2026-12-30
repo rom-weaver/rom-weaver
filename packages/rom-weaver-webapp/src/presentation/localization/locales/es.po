@@ -280,13 +280,23 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-#~ msgid "ui.support.coffeeShort"
-#~ msgstr "Un café"
+#~ msgid "ui.support.starShort"
+#~ msgstr "Dar estrella"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-#~ msgid "ui.support.starShort"
-#~ msgstr "Dar estrella"
+#~ msgid "ui.related.kindGuide"
+#~ msgstr "Guía"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.weaveExport.optional"
+#~ msgstr "opcional"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.related.kindTool"
+#~ msgstr "Herramienta"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2815,6 +2825,11 @@ msgstr "Borrar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.result.clear"
+msgstr "Limpiar"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.clearAll"
 msgstr "Borrar"
 
@@ -2930,6 +2945,11 @@ msgstr "Códecs, hilos, listas de archivos"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.support.coffeeShort"
+msgstr "Café"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.combinedPatch.description"
 msgstr "Combina los parches y trucos activados en un solo parche para la ROM original."
 
@@ -2937,6 +2957,16 @@ msgstr "Combina los parches y trucos activados en un solo parche para la ROM ori
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.noteCreateMixed"
 msgstr "Combina los parches en un solo parche para la ROM original."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.combined"
+msgstr "Combinado"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.combinedPatch"
+msgstr "Parche combinado"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4415,6 +4445,11 @@ msgstr "Editar cabeceras de ROM"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.result.editSaveShort"
+msgstr "Editar"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.docs.shelf.saves"
 msgstr "Editar partidas guardadas"
 
@@ -4432,6 +4467,11 @@ msgstr "Edita la receta de parches y comparte un weave."
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.choiceEditSave"
 msgstr "Editar la partida"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.editSave"
+msgstr "Editar esta partida"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5250,11 +5290,6 @@ msgstr "Guía"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.related.kindGuide"
-msgstr "Guía"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.docs.guidePages"
 msgstr "Páginas de la guía"
 
@@ -5505,6 +5540,16 @@ msgstr "Importar reemplaza las partidas guardadas de {count} juegos. Exporta ant
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.result.inApply"
+msgstr "En Aplicar"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.inEmulator"
+msgstr "En el emulador"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.playlist.formatFolder"
 msgstr "en la carpeta"
 
@@ -5517,6 +5562,11 @@ msgstr "En pantalla completa, mostrar la barra al mover el ratón"
 #: src/presentation/localization/messages.ts
 msgid "ui.playlist.readoutInPlace"
 msgstr "En su sitio"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.inSaveEditor"
+msgstr "En el editor"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5782,6 +5832,16 @@ msgstr "Tus archivos se quedan en tu dispositivo."
 #: src/presentation/localization/messages.ts
 msgid "settings.keepTestedRomsHelp"
 msgstr "Guarda una copia de cada ROM que juegas en el emulador para volver a abrirla sin añadir el archivo. Al desactivarlo se conservan las copias que ya tienes."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.keepsFiles"
+msgstr "Conserva los archivos"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.keepsFile"
+msgstr "Conserva este archivo"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6370,6 +6430,11 @@ msgstr "Se soltaron varias ROMs"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.result.more"
+msgstr "Más con este archivo"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.mostUsed"
 msgstr "más usado"
 
@@ -6392,6 +6457,11 @@ msgstr "Mover arriba"
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.moveUp"
 msgstr "Subir"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.msu1"
+msgstr "Paquete de audio MSU-1"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7155,13 +7225,23 @@ msgstr "Abriendo {page}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.related.hintGuide"
-msgstr "Abre la guía"
+msgid "ui.result.opensApply"
+msgstr "Se abre en Aplicar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.weaveExport.optional"
-msgstr "opcional"
+msgid "ui.result.opensEmulator"
+msgstr "Se abre en el emulador"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.opensSaveEditor"
+msgstr "Se abre en el editor de partidas"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.related.hintGuide"
+msgstr "Abre la guía"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7555,6 +7635,11 @@ msgstr "Parcheado: {format}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.result.patchedRom"
+msgstr "ROM parcheada"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.cheats.outputSummary"
 msgstr "Salida de la ROM: contiene parches y {count, plural, one {# truco de ROM integrado} other {# trucos de ROM integrados}}."
 
@@ -7825,6 +7910,11 @@ msgstr "Juega ROMs desde una carpeta en este dispositivo sin copiarlas al almace
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.result.playSave"
+msgstr "Jugar"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.routeTestBody"
 msgstr "Juega a los juegos compatibles en esta pestaña antes de guardar nada."
 
@@ -7837,6 +7927,11 @@ msgstr "Juega la ROM sin parchear. Los parches se quedan fuera."
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.choicePlaySave"
 msgstr "Jugar con ella"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.testInRom"
+msgstr "Jugar con esta partida"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8137,6 +8232,11 @@ msgstr "Partida sin formato"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.rawSaveSize"
 msgstr "Tamaño de la partida sin procesar"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.viewCheatsNote"
+msgstr "Solo lectura"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8762,6 +8862,11 @@ msgstr "Continuar"
 #: src/presentation/localization/messages.ts
 msgid "ui.lpl.description"
 msgstr "RetroArch muestra cada juego de la lista con el nombre que encontró Identificar. Escribe el nombre de la base de datos y la carpeta donde están estos archivos en el dispositivo que ejecuta RetroArch, y luego copia el archivo .lpl a la carpeta de listas de RetroArch."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.playlist"
+msgstr "Lista de RetroArch"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9905,6 +10010,11 @@ msgstr "Iniciar otra acción o añadir más de 1 GiB de archivos lo cierra para 
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.result.clearNote"
+msgstr "Empieza de nuevo"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.log.tabStatus"
 msgstr "Estado"
 
@@ -10232,11 +10342,6 @@ msgstr "Prueba"
 #: src/presentation/localization/messages.ts
 msgid "ui.file.test"
 msgstr "Probar ROM"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.saves.editor.testInRom"
-msgstr "Probar partida en la ROM"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11045,11 +11150,6 @@ msgstr "Herramienta"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.related.kindTool"
-msgstr "Herramienta"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.docs.tools"
 msgstr "Herramientas para esta guía"
 
@@ -11187,6 +11287,11 @@ msgstr "Pruébalo"
 #: src/presentation/localization/messages.ts
 msgid "ui.finished.tryPatch"
 msgstr "Probar el parche"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.tryWeave"
+msgstr "Probar el weave"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11385,8 +11490,18 @@ msgstr "¿Usar ROM duplicadas?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.result.useInApply"
+msgstr "Usar en Aplicar"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.about.extractBody3"
 msgstr "Úsalo cuando un emulador, una herramienta de discos o un parche necesite la imagen sin comprimir. Para comprimir archivos, usa Comprimir."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.useFilesInApply"
+msgstr "Usar estos en Aplicar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11500,6 +11615,11 @@ msgstr "Calidad de video"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.result.viewCheats"
+msgstr "Ver trucos"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.tools.github"
 msgstr "Ver el código en GitHub"
 
@@ -11602,6 +11722,11 @@ msgstr "Weave + parches"
 #: src/presentation/localization/messages.ts
 msgid "ui.settings.option.weavePackage.rom"
 msgstr "Weave + ROM + parches"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.weaveFile"
+msgstr "Archivo weave"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

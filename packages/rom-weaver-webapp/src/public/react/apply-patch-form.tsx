@@ -2011,6 +2011,7 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
   if (outputState.applyButton.loading) applyStartedRef.current = true;
 
   const combinedPatch = useCombinedPatch({
+    originals: runInput.inputs,
     revision: combinedRevision,
     name: outputState.displayFileName,
     ready: combinedReady,

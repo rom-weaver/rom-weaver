@@ -210,13 +210,13 @@ If **Apply & download** is disabled, wait for checksumming and resolve the nearb
 
 ## Download one combined patch
 
-Expand **Download a combined patch**, set its filename and format, then choose **Create patch & download**. It reproduces the enabled patches and ROM cheats in order when applied to your Original ROM. Use one ROM file; multi-file ROMs are unsupported.
+Expand **Combined patch**, set its filename and format, then choose **Create patch & download**. It reproduces the enabled patches and ROM cheats in order when applied to your Original ROM. Use one ROM file; multi-file ROMs are unsupported.
 
 [Create](create-rom-patches.md#build-from-patches-and-cheats) also supports this workflow.
 
 ## Rename an MSU-1 audio pack
 
-An MSU-1 audio pack plays only when its `.msu` and `.pcm` files follow the ROM's name. For a Super Nintendo ROM, open **Rename an MSU-1 audio pack** under the Apply step. Use **Choose pack folder** or **Choose pack files**.
+An MSU-1 audio pack plays only when its `.msu` and `.pcm` files follow the ROM's name. For a Super Nintendo ROM, open **MSU-1 audio pack** under the Apply step. Use **Choose pack folder** or **Choose pack files**.
 
 The drawer names the pack after the output file. It lists missing track numbers and tracks without the `MSU1` signature. **Download renamed pack** saves a ZIP of the renamed files; unzip it beside the patched ROM. The CLI equivalent is in [Apply patches from the CLI](cli-apply.md#bring-an-msu-1-audio-pack-along).
 
@@ -231,7 +231,7 @@ A weave ZIP dropped on Home, Docs, or What's New opens in **Apply Patches** or *
 Add the [weave recipe](../explanation/bundles.md) to **Inputs**, or open the author's link. The page you land on decides where the download is:
 
 - **A weave file added to Apply:** supply the matching ROM for a patch-only weave. Review the optional switches, and choose **Apply & download**.
-- **A link that opens the weave:** it opens the **Weave** page. Add your matching ROM and review the optional switches. Then expand **Download this ROM**, and choose **Apply & download**. **Share weave** downloads the weave again, not the patched ROM.
+- **A link that opens the weave:** it opens the **Weave** page. Add your matching ROM and review the optional switches. Then expand **Patched ROM**, and choose **Apply & download**. **Share weave** downloads the weave again, not the patched ROM.
 
 To publish one, follow [Create a weave](create-bundles.md).
 

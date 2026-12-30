@@ -90,7 +90,7 @@ A few games open a [new save](create-game-saves-browser.md) instead of asking fo
 2. In the Emulator, add the ROM for the same game and revision.
 3. Check that the game loads your progress and that the changed properties work.
 
-If the Emulator already has a compatible ROM, **Test save in ROM** reloads it with the edited save.
+If the Emulator already has a compatible ROM, **Play with this save** reloads it with the edited save.
 
 The browser keeps one pending test save across reloads. It clears that copy after a ROM opens with it or you select **Discard save**.
 
