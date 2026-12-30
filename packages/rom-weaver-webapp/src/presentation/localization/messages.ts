@@ -3916,6 +3916,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.settings.save": msg({ id: "ui.settings.save", message: "Save" }),
   "ui.settings.sevenZipCodec": msg({ id: "ui.settings.sevenZipCodec", message: "7z" }),
   "ui.settings.title": msg({ id: "ui.settings.title", message: "Settings" }),
+  "ui.settings.sections": msg({ id: "ui.settings.sections", message: "Settings sections" }),
   "ui.view.simple": msg({ id: "ui.view.simple", message: "Simple" }),
   "ui.view.detailed": msg({ id: "ui.view.detailed", message: "Detailed" }),
   "ui.settings.zipCodec": msg({ id: "ui.settings.zipCodec", message: "ZIP" }),

@@ -9730,6 +9730,11 @@ msgstr "Einstellungen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.settings.sections"
+msgstr "Bereiche der Einstellungen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.loadFailed.settings"
 msgstr "Die Einstellungen wurden nicht geladen."
 

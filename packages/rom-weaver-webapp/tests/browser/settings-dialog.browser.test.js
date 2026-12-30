@@ -138,6 +138,37 @@ for (const width of [390, 600, 1280]) {
   });
 }
 
+for (const [width, list] of [
+  [390, ".settings-sections-bar"],
+  [1280, ".console-sections"],
+]) {
+  test(`Settings lists its groups and reads as one scrolling column at ${width}px`, async () => {
+    await page.viewport(width, 800);
+    root.render(createElement(SettingsPanelHarness));
+    const links = () =>
+      [...document.querySelectorAll(".settings-section-link")].filter((link) => link.getClientRects().length > 0);
+    const groups = () => [...document.querySelectorAll("dialog:modal .settings-panel > .setgroup")];
+    await expect.poll(() => links().length).toBeGreaterThan(3);
+    await expect
+      .poll(() => links().map((link) => link.textContent))
+      .toEqual(groups().map((group) => group.querySelector(".gtitle").textContent));
+    expect(links().every((link) => link.closest(list))).toBe(true);
+    expect(new Set(groups().map((group) => group.offsetLeft)).size).toBe(1);
+    expect(getComputedStyle(document.documentElement).overflow).toBe("hidden");
+
+    const behavior = links().find((link) => link.textContent === "Behavior");
+    expect(links()[0].getAttribute("aria-current")).toBe("true");
+    behavior.click();
+    const body = document.querySelector("dialog:modal .settings-body");
+    const group = document.querySelector("#settings-group-behavior");
+    await expect
+      .poll(() => Math.abs(group.getBoundingClientRect().top - body.getBoundingClientRect().top))
+      .toBeLessThan(32);
+    await expect.poll(() => behavior.getAttribute("aria-current")).toBe("true");
+    expect(links().filter((link) => link.hasAttribute("aria-current"))).toEqual([behavior]);
+  });
+}
+
 test("an open codec list stays on screen when the window changes size", async () => {
   await page.viewport(1280, 720);
   root.render(createElement(SettingsPanelHarness));

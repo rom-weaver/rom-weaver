@@ -9435,6 +9435,11 @@ msgstr "Pengaturan"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.settings.sections"
+msgstr "Bagian pengaturan"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.loadFailed.settings"
 msgstr ""
 

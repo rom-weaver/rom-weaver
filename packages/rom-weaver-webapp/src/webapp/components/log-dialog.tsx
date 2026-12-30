@@ -57,6 +57,7 @@ import { isReactWebappDevelopmentMode } from "../development-defaults.ts";
 import { setAdvancedSettings, useAdvancedSettings } from "../advanced-settings.ts";
 import { ADVANCED_SETTINGS_FIELDS, SETTINGS_FIELD_ID_TO_KEY } from "../settings/settings-state.ts";
 import { EmulatorSavesPanel, type EmulatorSaveImportRequest } from "./emulator-saves-panel.tsx";
+import { SettingsSectionList, useSettingsSections } from "./settings-sections.tsx";
 import { KeptRomsPanel } from "../../public/react/kept-roms-panel.tsx";
 import { LocalFolderPanel } from "../../public/react/local-folder-panel.tsx";
 import {
@@ -825,6 +826,7 @@ const ConsoleNav = ({
   offlinePercent,
   onSelect,
   runtimeState,
+  settingsSections,
   tab,
 }: {
   advanced: boolean;
@@ -832,6 +834,8 @@ const ConsoleNav = ({
   offlinePercent: number | null;
   onSelect: (tab: LogDialogTab) => void;
   runtimeState: RuntimeState;
+  /** The open Settings tab's groups; the stylesheet places them right under its tab. */
+  settingsSections: ReactNode;
   tab: LogDialogTab;
 }) => {
   const tabsRef = useRef<HTMLDivElement | null>(null);
@@ -878,6 +882,7 @@ const ConsoleNav = ({
           );
         })}
       </div>
+      {settingsSections}
       <div className="console-nav-foot">
         <AdvancedSwitch advanced={advanced} id="console-advanced-desktop" localizer={localizer} />
         <span className="console-build">{`v${APP_VERSION}`}</span>
@@ -1807,7 +1812,10 @@ const LogDialog = ({
     },
     [onTabChange],
   );
-  useSettingsFieldFocus(open && tab === "settings", settingsFocusHint);
+  const settingsOpen = open && tab === "settings";
+  useSettingsFieldFocus(settingsOpen, settingsFocusHint);
+  const settingsBodyRef = useRef<HTMLDivElement | null>(null);
+  const settingsSections = useSettingsSections(settingsBodyRef, settingsOpen);
   const runtimeState =
     previewRuntimeState ?? resolveRuntimeState(serviceWorkerStatus, updateReady, offlineProgress, offlineCopyEnabled);
   const offlineCopy = useSyncExternalStore(subscribeOfflineCopyState, getOfflineCopyState, getInitialOfflineCopyState);
@@ -2008,6 +2016,9 @@ const LogDialog = ({
           offlinePercent={installPercent(runtimeState, offlineProgress)}
           onSelect={selectTab}
           runtimeState={runtimeState}
+          settingsSections={
+            <SettingsSectionList className="console-sections" localizer={localizer} {...settingsSections} />
+          }
           tab={tab}
         />
         <section aria-labelledby="console-pane-title" className="console-pane">
@@ -2024,14 +2035,19 @@ const LogDialog = ({
             tab={tab}
           />
           {tab === "settings" ? (
-            <div
-              aria-labelledby="logtab-settings"
-              className="dlg-body settings-body"
-              id="logpanel-settings"
-              role="tabpanel"
-            >
-              {settingsPanel}
-            </div>
+            <>
+              {/* Phone only: the sidebar's section list, along the top. */}
+              <SettingsSectionList className="settings-sections-bar" localizer={localizer} {...settingsSections} />
+              <div
+                aria-labelledby="logtab-settings"
+                className="dlg-body settings-body"
+                id="logpanel-settings"
+                ref={settingsBodyRef}
+                role="tabpanel"
+              >
+                {settingsPanel}
+              </div>
+            </>
           ) : null}
           {tab === "offline" ? (
             <OfflinePanel

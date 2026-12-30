@@ -26,6 +26,8 @@ Open **Settings** from navigation, or **Menu** → **Settings** at the bottom-ri
 
 <a id="open-a-section-on-a-phone"></a>
 
+To jump to a group of settings, select its name under **Settings** at the side, or along the top on a phone.
+
 On a computer, the other sections, such as **Offline app** and **Saves & storage**, are listed beside the settings. On a phone, each section has its own entry in **Menu**. **Offline** opens **Offline app**, and **Storage** opens **Saves & storage**. On a computer, **Find** is in the top bar. On a phone, it is at the bottom of **Menu**.
 
 Select the information button beside a setting to read what it does.

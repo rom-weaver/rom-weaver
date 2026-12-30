@@ -172,9 +172,48 @@
 .rw-app .log-dlg .dock {
   display: none;
 }
+/* The tabs join the sidebar's own column, so the open Settings tab's groups can
+   sit right under it. */
 .rw-app .console-tabs {
+  display: contents;
+}
+.rw-app .console-tab:not([data-logtab="settings"]) {
+  order: 2;
+}
+.rw-app .console-sections {
   display: grid;
-  gap: 2px;
+  order: 1;
+  gap: 1px;
+  padding: 0;
+  margin: 0 0 var(--sp-xs) 27px;
+  list-style: none;
+}
+.rw-app .settings-section-link {
+  width: 100%;
+  padding: 5px 10px;
+  font-size: 0.8rem;
+  font-weight: 550;
+  color: var(--ink-3);
+  text-align: start;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: var(--r-s);
+}
+.rw-app .settings-section-link[aria-current] {
+  color: var(--thread-text);
+}
+@media (hover: hover) {
+  .rw-app .settings-section-link:not([aria-current]):hover {
+    color: var(--ink);
+  }
+}
+.rw-app .settings-section-link:not([aria-current]):active {
+  color: var(--ink);
+}
+/* The phone's copy of the section list (log-dialog.tsx). */
+.rw-app .settings-sections-bar {
+  display: none;
 }
 .rw-app .console-tab {
   display: flex;
@@ -215,6 +254,7 @@
 }
 .rw-app .console-nav-foot {
   display: grid;
+  order: 3;
   gap: var(--sp-s);
   padding-block-start: var(--sp-m);
   margin-block-start: auto;
@@ -411,6 +451,27 @@
   }
   .rw-app .console-nav {
     display: none;
+  }
+  .rw-app .settings-sections-bar {
+    position: relative;
+    display: flex;
+    flex: none;
+    padding: 0 max(var(--sp-xs), var(--safe-r)) 0 max(var(--sp-xs), var(--safe-l));
+    margin: 0;
+    overflow-x: auto;
+    list-style: none;
+    scrollbar-width: none;
+    border-block-end: 1px solid var(--seam-soft);
+  }
+  .rw-app .settings-sections-bar .settings-section-link {
+    min-block-size: 44px;
+    padding: 0 10px;
+    font-size: 0.84rem;
+    white-space: nowrap;
+    border-radius: 0;
+  }
+  .rw-app .settings-sections-bar .settings-section-link[aria-current] {
+    box-shadow: inset 0 -3px var(--thread);
   }
   /* In the frame's flow rather than fixed: the frame slides, and the dock rides with it. */
   .rw-app .log-dlg .dock {
@@ -732,21 +793,14 @@
   }
 }
 
-/* Settings tab of the unified dialog. Viewport units avoid a cyclic width under
-   inline-size containment. The named container drives the two-column rule below;
-   each group's rows query their own `setgroup` container instead. */
+/* Settings tab of the unified dialog: one column of plain groups. Each group's
+   rows query their own `setgroup` container. */
 .rw-app .log-dlg .settings-body {
   padding-block-end: max(var(--sp-l), env(safe-area-inset-bottom));
-  container: settings-card / inline-size;
 }
-@container settings-card (min-width: 688px) {
-  .rw-app .settings-panel {
-    columns: 2;
-    column-gap: var(--sp-m);
-  }
-  .rw-app .settings-panel .validation {
-    column-span: all;
-  }
+.rw-app .settings-panel {
+  max-inline-size: 720px;
+  margin-inline: auto;
 }
 /* Deep link landing cue: the focus ring says where, this says "here". */
 .rw-app .field-flash {
@@ -1376,7 +1430,6 @@
   background: var(--plate-2);
   border: 1px solid var(--seam);
   border-radius: var(--r-m);
-  break-inside: avoid;
 }
 .rw-app .setgroup > * {
   grid-column: 1 / -1;
@@ -1418,6 +1471,31 @@
 .rw-app .gtitle .info {
   margin-inline-start: 8px;
 }
+/* On the settings panel a group has no plate: its title and the lines between
+   its rows hold it together. */
+.rw-app .settings-panel > .setgroup {
+  padding: 0;
+  margin-block-end: var(--sp-xl);
+  scroll-margin-block-start: var(--sp-s);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+.rw-app .settings-panel > .setgroup > .gtitle {
+  padding: 0;
+  margin: 0;
+  font-size: 1rem;
+  background: transparent;
+  border-block-end: 0;
+  border-radius: 0;
+}
+.rw-app .settings-panel > .setgroup > :is(.setrow, .srange) + :is(.setrow, .srange, .setchecks) {
+  padding-block-start: var(--sp-m);
+  border-block-start: 1px solid var(--seam-soft);
+}
+.rw-app .settings-panel .setchecks > * + * {
+  border-block-start: 1px solid var(--seam-soft);
+}
 .rw-app .setrow .select {
   height: 38px;
   font-size: 0.8rem;
@@ -1445,6 +1523,28 @@
 .rw-app .setchecks .slabel > .info {
   /* Reserve the mobile help button's 44px hit area around its 24px graphic. */
   margin-inline: 10px;
+}
+/* On the settings panel each switch ends its row, with its help just before it.
+   The help sits over the label's gap, so the label stays the whole row. */
+.rw-app .settings-panel .setchecks > .slabel {
+  position: relative;
+  display: flex;
+}
+.rw-app .settings-panel .setchecks .popt {
+  flex: 1 1 auto;
+}
+.rw-app .settings-panel .setchecks .popt > input[type="checkbox"] {
+  order: 1;
+  margin-inline-start: auto;
+}
+.rw-app .settings-panel .setchecks > .slabel:has(> .info) > .popt > input[type="checkbox"] {
+  margin-inline-start: 44px;
+}
+.rw-app .settings-panel .setchecks > .slabel > .info {
+  position: absolute;
+  inset-block-start: calc(50% - 12px);
+  inset-inline-end: 54px;
+  margin: 0;
 }
 /* Each optional database carries what it costs, so the choice is made against
    the download size rather than the name alone. The size parks at the far end
@@ -2339,9 +2439,6 @@ html.vt-mode .drop:has(#ppf-undo-input-picker),
 }
 
 /* Emulator settings */
-.rw-app .settings-emulator-group {
-  column-span: all;
-}
 .rw-app .emulator-settings-note {
   margin: 0;
   font-size: 0.76rem;
