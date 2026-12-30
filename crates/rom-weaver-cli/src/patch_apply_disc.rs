@@ -289,6 +289,15 @@ impl CliApp {
     /// filesystem the patch rebuilds) as the target, without requiring
     /// `--target`. Returns `Ok(None)` when `input` is not a disc sheet.
     pub(super) fn build_dcp_disc_context(&self, input: &Path) -> Result<Option<DiscContext>> {
+        let Some(mut disc) = self.read_dcp_disc(input)? else {
+            return Ok(None);
+        };
+        disc.warnings = self.confirm_disc_grouping(input, sheet_directory(input), &disc.files)?;
+        Ok(Some(disc))
+    }
+
+    /// [`Self::build_dcp_disc_context`] without the question or warnings about unreferenced files.
+    pub(super) fn read_dcp_disc(&self, input: &Path) -> Result<Option<DiscContext>> {
         let Some(kind) = detect_disc_sheet(input) else {
             return Ok(None);
         };
@@ -297,13 +306,14 @@ impl CliApp {
         let (sheet_paths, files) = discover_disc_files(input, kind)?;
         let target_index = self.select_dcp_data_track(input, &sheet_paths, &files)?;
         trace!(target = %files[target_index].path.display(), "selected GD-ROM data track for .dcp rebuild");
-        self.finish_disc_context(input, sheet_paths, files, target_index)
-            .map(|disc| {
-                Some(DiscContext {
-                    rebuilds_target_raw: true,
-                    ..disc
-                })
-            })
+        Ok(Some(DiscContext {
+            target_file: files[target_index].path.clone(),
+            target_name: files[target_index].name.clone(),
+            sheet_paths,
+            files,
+            warnings: Vec::new(),
+            rebuilds_target_raw: true,
+        }))
     }
 
     fn finish_disc_context(

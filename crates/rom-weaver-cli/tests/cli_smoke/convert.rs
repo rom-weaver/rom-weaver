@@ -1540,3 +1540,50 @@ fn converting_an_archived_gd_cue_adds_the_opening_marker_once() {
         assert!(cue.contains("HIGH-DENSITY AREA"), "{name}: {cue}");
     }
 }
+
+#[cfg(unix)]
+#[test]
+fn a_failed_forced_disc_conversion_replaces_no_file() {
+    let temp = setup_temp_dir();
+    for (name, sectors) in [("track01.bin", 4), ("track02.bin", 4), ("track03.bin", 40)] {
+        fs::write(temp.child(name).path(), vec![0; sectors * 2352]).expect("track");
+    }
+    temp.child("disc.gdi")
+        .write_str(
+            "3\n1 0 4 2352 track01.bin 0\n2 4 0 2352 track02.bin 0\n3 45000 4 2352 track03.bin 0\n",
+        )
+        .expect("gdi");
+    // A GDI converts to the CUE beside it.
+    let track = |number: u32, name: &str| {
+        format!("FILE \"{name}\" BINARY\n  TRACK {number:02} MODE1/2352\n    INDEX 01 00:00:00\n")
+    };
+    let cue = track(1, "track01.bin") + &track(2, "track02.bin") + &track(3, "track03.bin");
+    temp.child("disc.cue").write_str(&cue).expect("cue");
+    let out = temp.child("out");
+    fs::create_dir(out.path()).expect("output folder");
+    let input = temp.child("disc.gdi").path().to_str().unwrap().to_string();
+    let output = out.child("new.cue").path().to_str().unwrap().to_string();
+    let args = ["convert", "-i", &input, "-o", &output, "--force"];
+    command_stdout(&args, 0);
+    let files: Vec<_> = fs::read_dir(out.path())
+        .expect("converted set")
+        .map(|entry| entry.expect("entry").path())
+        .collect();
+    assert_eq!(files.len(), 4, "{files:?}");
+    for file in &files {
+        fs::write(file, b"old").expect("old file");
+    }
+
+    let failed = output_with_file_size_limit(&args, 20_000);
+    let stderr = String::from_utf8_lossy(&failed.stderr);
+    assert_eq!(failed.status.code(), Some(1), "{stderr}");
+    for file in &files {
+        assert_eq!(
+            fs::read(file).expect("old file"),
+            b"old",
+            "{}",
+            file.display()
+        );
+    }
+    assert_eq!(fs::read_dir(out.path()).expect("output folder").count(), 4);
+}

@@ -23,11 +23,16 @@ If you need a practice file, open [guided ROM Emulator](https://rom-weaver.com/r
 <!-- START doctoc -->
 ## Table of contents
 
-- [Check platform support](#check-platform-support)
 - [Load a ROM](#load-a-rom)
+- [Check platform support](#check-platform-support)
+  - [Play from a CHD](#play-from-a-chd)
 - [Play a weave](#play-a-weave)
 - [Use the on-screen pad](#use-the-on-screen-pad)
 - [Change emulator settings](#change-emulator-settings)
+- [Console notes](#console-notes)
+  - [Nintendo 3DS controls](#nintendo-3ds-controls)
+  - [Saturn memory cartridge](#saturn-memory-cartridge)
+  - [Bundled BIOS files](#bundled-bios-files)
 - [Test an Apply result](#test-an-apply-result)
 - [Check that an Apply result boots](#check-that-an-apply-result-boots)
 - [Play with an MSU-1 audio pack](#play-with-an-msu-1-audio-pack)
@@ -47,55 +52,16 @@ If you need a practice file, open [guided ROM Emulator](https://rom-weaver.com/r
 
 <!-- END doctoc -->
 
-## Check platform support
-
-1. Check [browser emulator support](../reference/formats.md#browser-emulator-support) for your game's platform and the bundled core limitations.
-2. For Dreamcast or Sega CD games, use an emulator for that platform. Converting, patching, or identifying a ROM does not mean the browser player supports it.
-3. Keep the original ROM and use a copy when testing a patch.
-
 ## Load a ROM
 
 1. Open [ROM Emulator](https://rom-weaver.com/rom-emulator).
-2. Drop a ROM onto **Load a game**, or select that area to choose a file.
-3. If the player shows **START GAME**, select it. Touch devices can require this tap before playback starts.
-4. Use the control bar under the game, or above it on a touch device. **Menu** pauses the game and opens beside it. Select **Resume**, or **Menu** again, to go back.
+2. Drop your ROM onto **Load a game**, or select that area to choose a file. A ZIP or 7z works too. If it holds several games, choose one. A disc sheet and its tracks count as one choice.
+3. If the player shows **START GAME**, select it.
+4. Use the control bar beside the game to save, load, or open **Menu**. Menu pauses the game. Select **Resume** to go back.
 
-   The menu has these sections: **Play**, **Save states**, **In-game save**, **Picture**, **Capture**, **Controls**, **Cheats**, and **Core options**. A narrow player picks the section from a list. **Find a setting** searches all of them.
+The game pauses when you switch away or lock the screen, and carries on when you return. If Safari stays silent after that, tap once. On iPhone and iPad, the game keeps its sound in silent mode.
 
-Switching apps or tabs, or locking the screen, pauses the game and its sound. Both resume when you return, if the game was playing. In Safari, the sound can stay off until your next tap after you return. On iPhone and iPad, the game keeps its sound in silent mode.
-
-You can also add a ZIP or 7z archive. If the archive contains several ROMs, choose one to play. A disc sheet and its tracks count as one choice.
-
-A Sony PlayStation, Sega Mega Drive, or Genesis CHD opens without extraction. So does a PlayStation 2 CHD. A CHD identified as Sega CD or Mega-CD has no bundled core and does not play. The emulator core reads the CHD directly, so a multi-track CD plays as one file.
-
-A CHD for any other platform, including Saturn, is extracted first. A `.chd` inside a ZIP or 7z archive works too. It is extracted into one track file, except a PlayStation 2 CHD.
-
-A PlayStation or Saturn disc with more than one track sometimes has to be extracted, such as from an archive. It then reaches the player as a ZIP of its cue sheet and tracks. The core needs the cue sheet to find the CD audio. The player unpacks the ZIP into memory. Such a disc needs more memory than a single-track one.
-
-A GameCube game runs on the Dolphin core. Add its disc image or DOL file; [Browser emulator support](../reference/formats.md#browser-emulator-support) lists the accepted formats and limits.
-
-Wii, Nintendo 3DS, and PlayStation 2 support is in beta. Some games may run slowly or not work. For each of their games, the player shows a notice over the picture until you dismiss it. No Wii game has been tested yet, and Wii saves cannot be loaded or imported.
-
-On a touch screen, a Nintendo 3DS game has a circle pad above the D-pad. A C-stick sits under A, B, X, and Y. It also has L, ZL, R, ZR, **Select**, and **Start**. Tap or click the lower picture to use the 3DS touch screen. On a keyboard:
-
-| 3DS control | Keys |
-| --- | --- |
-| A, B, X, Y | Z, X, A, S |
-| L, R, ZL, ZR | Q, E, Tab, R |
-| Select, Start | V, Enter |
-| D-pad | Arrow keys |
-| Circle pad | T, F, G, H |
-| C-stick | I, J, K, L |
-
-PlayStation 2 games run on the bundled [OpenPS2BIOS](https://github.com/rom-weaver/OpenPS2BIOS) BIOS and share one memory card, as on the console. The card is kept with your other emulator saves. Save states, fast forward, slow motion, and rewind are not available for PlayStation 2.
-
-Saturn games run on the bundled [SaturnOpenBios](https://github.com/rom-weaver/saturn-open-bios) BIOS.
-
-Saturn games start with the 4 MB RAM expansion cartridge inserted. Some games need it to boot. In-game saves keep working, but a save state never restores the cartridge's memory. A game that uses the cartridge can then show broken graphics or freeze.
-
-If a game misbehaves with the cartridge, select **Menu**, then open **Core options**. Set **yabause addon cartridge** to `none`, then reload the page and start the game again. The **Restart** button keeps the cartridge. The browser remembers the choice for that game.
-
-[Browser emulator support](../reference/formats.md#browser-emulator-support) lists the platforms with bundled cores.
+**Menu** has these sections: **Play**, **Save states**, **In-game save**, **Picture**, **Capture**, **Controls**, **Cheats**, and **Core options**. **Find a setting** searches all of them.
 
 <figure class="docs-screenshot">
   <picture data-docs-screenshot-theme="light">
@@ -112,6 +78,25 @@ If a game misbehaves with the cartridge, select **Menu**, then open **Core optio
   </picture>
   <figcaption>The supplied homebrew ROM runs in the Emulator. The fingerprint identifies the file used for stored saves.</figcaption>
 </figure>
+
+## Check platform support
+
+| Console | What is different |
+| --- | --- |
+| PlayStation 2 | Beta. All games share one memory card. Save states, rewind, fast forward, and slow motion are not available. |
+| Nintendo 3DS | Beta. Tap or click the lower picture to use the touch screen. See [Nintendo 3DS controls](#nintendo-3ds-controls). |
+| GameCube | Add a disc image or a DOL file. |
+| Wii | Beta. No Wii game has been tested yet. Wii saves cannot be loaded or imported. |
+| Saturn | Starts with the 4 MB RAM expansion cartridge inserted. For broken graphics or a freeze, see [Saturn memory cartridge](#saturn-memory-cartridge). |
+| Sega CD, Dreamcast | These do not play here. Use an emulator for that console. |
+
+Beta games may run slowly or not work. The player shows a notice over the picture until you dismiss it. [Browser emulator support](../reference/formats.md#browser-emulator-support) lists every console, its file formats, and its limits. Converting, patching, or identifying a ROM does not mean the player supports it.
+
+### Play from a CHD
+
+PlayStation, PlayStation 2, and Mega Drive (Genesis) CHDs open directly. A CHD for any other console, including Saturn, is extracted first.
+
+A CHD inside a ZIP or 7z works too. A PlayStation or Saturn disc with several tracks can need extracting, such as when it is inside an archive. It then needs more memory than a single-track disc.
 
 ## Play a weave
 
@@ -144,6 +129,37 @@ The player uses your **Theme**, **Accent**, **Language**, and **Emulator** setti
 In a game, open **Menu** to change settings. **Save changes for** picks **All games**, the system, or **This game**. **Screen filter**, **Aspect ratio**, **Rewind**, **Fast forward speed**, and controls default to **All games**. **Core options** and **Cheats** default to **This game** by SHA-1; **Volume** and **Mute** are global.
 
 Under **Picture**, open **Aspect ratio**. Choices are **Automatic (core default)**, **4:3**, **16:9**, **1:1 (square pixels)**, and **Stretch to fill**. Changing it shows **Restart to apply**. Changing **Rewind** under **Play** shows the same notice.
+
+## Console notes
+
+### Nintendo 3DS controls
+
+On a touch screen, the circle pad is above the D-pad and the C-stick is under A, B, X, and Y. L, ZL, R, ZR, **Select**, and **Start** have buttons too. On a keyboard:
+
+| 3DS control | Keys |
+| --- | --- |
+| A, B, X, Y | Z, X, A, S |
+| L, R, ZL, ZR | Q, E, Tab, R |
+| Select, Start | V, Enter |
+| D-pad | Arrow keys |
+| Circle pad | T, F, G, H |
+| C-stick | I, J, K, L |
+
+### Saturn memory cartridge
+
+Some Saturn games need the cartridge to boot. In-game saves work with it, but a save state never restores the cartridge's memory. A game that uses it can then show broken graphics or freeze.
+
+To play without the cartridge:
+
+1. Select **Menu**, then open **Core options**.
+2. Set **yabause addon cartridge** to `none`.
+3. Reload the page and start the game again. The **Restart** button keeps the cartridge.
+
+The browser remembers the choice for that game.
+
+### Bundled BIOS files
+
+PlayStation 2 games run on [OpenPS2BIOS](https://github.com/rom-weaver/OpenPS2BIOS), and Saturn games on [SaturnOpenBios](https://github.com/rom-weaver/saturn-open-bios). You do not need to add a BIOS file. The shared PlayStation 2 memory card is kept with your other emulator saves.
 
 ## Test an Apply result
 

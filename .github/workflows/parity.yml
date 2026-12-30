@@ -230,6 +230,8 @@ jobs:
             echo "## Performance vs ${{ steps.base.outputs.tag }}"
             echo
           } >> "$GITHUB_STEP_SUMMARY"
+          # Runners differ by CPU, and a slowdown can show on one type only, so name it.
+          { lscpu | sed -n 's/^Model name: */Runner CPU: /p'; echo; } | tee -a "$GITHUB_STEP_SUMMARY"
           python3 scripts/bench-compare.py \
             --base "$PERF_DIR/base/rom-weaver" \
             --candidate "$PERF_DIR/candidate/rom-weaver" \

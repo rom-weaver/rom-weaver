@@ -512,12 +512,7 @@ impl WeaveOutputGuard {
     }
 
     pub(super) fn commit(mut self) -> Result<()> {
-        self.replacements
-            .iter()
-            .try_for_each(rom_weaver_core::StagedOutput::sync)?;
-        for staged in self.replacements.drain(..) {
-            staged.commit()?;
-        }
+        rom_weaver_core::StagedOutput::commit_all(std::mem::take(&mut self.replacements))?;
         self.paths.clear();
         Ok(())
     }

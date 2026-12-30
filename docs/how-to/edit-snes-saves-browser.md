@@ -1,22 +1,67 @@
 # How to edit Super Nintendo saves online
 
-Edit a Super Nintendo battery save with rom-weaver's [Save Editor](https://rom-weaver.com/rom-save-editor). Open raw `.srm` or `.sav` files and download a copy with repaired checksums.
+Edit a Super Nintendo battery save in your browser and download a copy with repaired checksums. Your original stays unchanged.
 
-Your original save stays unchanged, and the editor works entirely in your browser.
+It works with 22 games, including Super Mario World, A Link to the Past, Chrono Trigger, and EarthBound. [See which games work](#which-games-work).
+
+You need the game's own save file, usually `.srm` or `.sav`. An emulator save state does not work.
 
 <!-- START doctoc -->
 ## Table of contents
 
-- [Which games work?](#which-games-work)
-- [What do you need?](#what-do-you-need)
 - [Edit the save](#edit-the-save)
-- [Create a fresh Super Mario World or Zelda save](#create-a-fresh-super-mario-world-or-zelda-save)
-- [Integrity and backups](#integrity-and-backups)
 - [Troubleshooting](#troubleshooting)
 - [Test the edited save](#test-the-edited-save)
+- [Create a fresh Super Mario World or Zelda save](#create-a-fresh-super-mario-world-or-zelda-save)
+- [What do you need?](#what-do-you-need)
+- [Which games work?](#which-games-work)
+- [Integrity and backups](#integrity-and-backups)
 - [Related](#related)
 
 <!-- END doctoc -->
+
+## Edit the save
+
+1. Open [Save Editor](https://rom-weaver.com/rom-save-editor) and add the `.srm` or `.sav` file. Played it in the Emulator here? [Open it from there](edit-game-saves.md#other-ways-to-open-a-save).
+2. If the save holds several used files, pick the one to edit. If it asks for the game, select **Choose game profile**, pick the game and slot, then select **Open profile**.
+3. Check the integrity result. If it blocks editing, go back to a good backup.
+4. Use **Find a property** to find a field, and change it.
+5. Select **Preview changes**, then **Write edited copy**. If the file did not save, select **Download edited copy**.
+
+The edited copy preserves unedited data.
+
+## Troubleshooting
+
+| What you see | What to do |
+| --- | --- |
+| **The game could not be identified.** | Select **Choose game profile** and pick the title and slot if it is listed. An unsupported game or a hack save stays unsupported. |
+| The game is listed, but its profile will not open | Check that the save is the game's own save, has the expected size, and comes from the supported region. A profile for another slot or game rejects the file. |
+| Integrity checks fail | Restore a known-good backup. The editor does not repair damaged sections. |
+| A Super Mario World or Zelda edit refuses a value | Some values must stay within the game's stored limits. Read the message and use an allowed value. |
+| A fresh save is not offered for the game | Among Super Nintendo games, fresh generation exists only for Super Mario World and A Link to the Past. Use a save made by the game as your starting file in the Save Editor; [Create game saves in the browser](create-game-saves-browser.md) lists all fresh saves. |
+| A ROM hack save does not open | The editor lists retail games only. A hack save opens only if it passes the retail game's checks, and passing them does not prove the hack uses the same data locations. |
+
+## Test the edited save
+
+Load the copy in your emulator, or select **Choose ROM and test** to play it in the browser Emulator. [Test the edited copy](edit-game-saves.md#test-the-edited-copy) covers both. Keep your original save until the edited copy loads and its changed values appear in the game.
+
+## Create a fresh Super Mario World or Zelda save
+
+Use [Create game saves in the browser](create-game-saves-browser.md) for fresh Super Mario World and A Link to the Past saves. They need no template:
+
+1. Open [Save Editor](https://rom-weaver.com/rom-save-editor) and choose the **Find & browse** tab.
+2. Select the game card or its **File 1** button. Super Mario World opens one file at Yoshi's House with the original initial movement flags, a matching backup, and two empty slots.
+3. A new Zelda: A Link to the Past save has one file named `LINK`, three hearts, no acquired equipment, a valid backup, and two empty slots.
+
+The game card and **File 1** button write the same bytes for Super Mario World. For Zelda, both write the same bytes. The game card shows named choices; **File 1** shows raw codes and glyphs.
+
+Every other SNES game needs a game-made template. The other files of these two games also need one.
+
+## What do you need?
+
+- The game's battery save, usually a `.srm` or `.sav` file from your emulator. An emulator save state does not work.
+- A save made by the matching game and region. A file of the right size from another game or region does not open.
+- For a game with several slots, the slot you saved in. Chrono Trigger, Final Fantasy VI, and other multi-slot games offer one profile per slot.
 
 ## Which games work?
 
@@ -36,37 +81,6 @@ Every other SNES title needs manual profile selection with **Choose game profile
 
 [Games by platform](../reference/save-editor.md#super-nintendo) lists every game and profile. The [schema catalog](../../data/save-schemas/README.md) lists each field and omission.
 
-## What do you need?
-
-- The game's battery save, usually a `.srm` or `.sav` file from your emulator. An emulator save state does not work.
-- A save made by the matching game and region. A file of the right size from another game or region does not open.
-- For a game with several slots, the slot you saved in. Chrono Trigger, Final Fantasy VI, and other multi-slot games offer one profile per slot.
-
-## Edit the save
-
-To open an Emulator save or pick the game first, see [Other ways to open a save](edit-game-saves.md#other-ways-to-open-a-save).
-
-1. Open [Save Editor](https://rom-weaver.com/rom-save-editor).
-2. Add the `.srm` or `.sav` file. Super Mario World, A Link to the Past, and the other automatically recognized games open without a game choice; if a save holds several used files, pick the one to edit.
-3. For every other game, select **Choose game profile**, pick the game and slot, then select **Open profile**.
-4. Check the integrity result. If checks block editing, restore a known-good backup.
-5. Use **Find a property** to find a field, change it, then select **Preview changes**.
-6. Select **Write edited copy**. If the file did not save, select **Download edited copy**.
-
-The edited copy preserves unedited data.
-
-## Create a fresh Super Mario World or Zelda save
-
-Use [Create game saves in the browser](create-game-saves-browser.md) for fresh Super Mario World and A Link to the Past saves. They need no template:
-
-1. Open [Save Editor](https://rom-weaver.com/rom-save-editor) and choose the **Find & browse** tab.
-2. Select the game card or its **File 1** button. Super Mario World opens one file at Yoshi's House with the original initial movement flags, a matching backup, and two empty slots.
-3. A new Zelda: A Link to the Past save has one file named `LINK`, three hearts, no acquired equipment, a valid backup, and two empty slots.
-
-The game card and **File 1** button write the same bytes for Super Mario World. For Zelda, both write the same bytes. The game card shows named choices; **File 1** shows raw codes and glyphs.
-
-Every other SNES game needs a game-made template. The other files of these two games also need one.
-
 ## Integrity and backups
 
 Super Mario World checks the file checksum and its backup. An edit rewrites both copies of each edited file and preserves unedited files; one valid copy can repair its damaged twin.
@@ -76,21 +90,6 @@ A Link to the Past checks three primary files and their duplicate copies. The ga
 The per-file profiles require a valid primary copy and replace a stale backup after an edit.
 
 Each game validates its checksums and copies. A file with no valid copy blocks editing. Editable fields and omissions are listed in the [schema catalog](../../data/save-schemas/README.md).
-
-## Troubleshooting
-
-| What you see | What to do |
-| --- | --- |
-| **The game could not be identified.** | Select **Choose game profile** and pick the title and slot if it is listed. An unsupported game or a hack save stays unsupported. |
-| The game is listed, but its profile will not open | Check that the save is the game's own save, has the expected size, and comes from the supported region. A profile for another slot or game rejects the file. |
-| Integrity checks fail | Restore a known-good backup. The editor does not repair damaged sections. |
-| A Super Mario World or Zelda edit refuses a value | Some values must stay within the game's stored limits. Read the message and use an allowed value. |
-| A fresh save is not offered for the game | Among Super Nintendo games, fresh generation exists only for Super Mario World and A Link to the Past. Use a save made by the game as your starting file in the Save Editor; [Create game saves in the browser](create-game-saves-browser.md) lists all fresh saves. |
-| A ROM hack save does not open | The editor lists retail games only. A hack save opens only if it passes the retail game's checks, and passing them does not prove the hack uses the same data locations. |
-
-## Test the edited save
-
-Load the copy in your emulator, or select **Choose ROM and test** to play it in the browser Emulator. [Test the edited copy](edit-game-saves.md#test-the-edited-copy) covers both. Keep your original save until the edited copy loads and its changed values appear in the game.
 
 ## Related
 
