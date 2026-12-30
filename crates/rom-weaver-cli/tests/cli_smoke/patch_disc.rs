@@ -3412,27 +3412,15 @@ fn patch_apply_dcp_dry_run_refuses_the_inputs_the_run_refuses() {
         0,
     );
     fs::copy(temp.child("disc.zip").path(), temp.child("mod.dcp").path()).expect("ZIP DCP");
-    // A ZIP made on macOS holds a hidden twin of each file.
-    temp.child("__MACOSX/._mod.dcp")
-        .write_str("twin")
-        .expect("macOS twin");
     temp.child("taken.chd")
         .write_str("old")
         .expect("existing output");
     let taken = path("taken");
-    command_stdout(
-        &[
-            "compress",
-            "--input",
-            &path("mod.dcp"),
-            "--input",
-            &path("__MACOSX"),
-            "--format",
-            "zip",
-            "--output",
-            &path("mod.zip"),
-        ],
-        0,
+    // A ZIP made on macOS holds a hidden twin of each file.
+    let dcp = fs::read(temp.child("mod.dcp").path()).expect("DCP");
+    super::msu1::write_zip(
+        temp.child("mod.zip").path(),
+        &[("mod.dcp", &dcp), ("__MACOSX/._mod.dcp", b"twin")],
     );
     let out = path("out.bin");
     let track = path("track03.bin");
