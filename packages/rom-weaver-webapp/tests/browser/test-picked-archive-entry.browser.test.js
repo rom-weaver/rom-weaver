@@ -1,3 +1,5 @@
+import { browserRuntime } from "../../src/platform/browser/workflow-runtime.ts";
+import { buildPbp, buildPbpDiscBytes } from "../wasm/pbp-fixture.mjs";
 import { createElement } from "react";
 import { expect, test } from "vitest";
 import { loadEmulatorRom, releaseLoadedEmulatorRom } from "../../src/public/react/components/emulator-load-rom.ts";
@@ -139,6 +141,76 @@ test.each([
     document.querySelector(".test-original").click();
     await expect.poll(() => handed.length).toBe(1);
     await expectPlayed(handed[0], rom.file);
+  } finally {
+    unregister();
+  }
+});
+
+const discEntry = async (name, seed) => {
+  const bytes = buildPbpDiscBytes(64, seed);
+  // Mode 2 sector headers and a PlayStation volume descriptor make Apply offer Test.
+  for (let i = 0; i < 64; i++) {
+    const sector = bytes.subarray(i * 2352, (i + 1) * 2352);
+    sector.fill(0, 0, 24);
+    sector.fill(255, 1, 11);
+    sector[15] = 2;
+  }
+  bytes.set(new TextEncoder().encode("\x01CD001\x01 PLAYSTATION"), 16 * 2352 + 24);
+  if (name.endsWith(".pbp")) return fileOf(name, buildPbp([{ discId: "SLUS99999", iso: bytes }]));
+  const { output } = await browserRuntime.compression.create({
+    format: "chd",
+    outputName: name,
+    romSpecific: {
+      chd: {
+        imageFiles: [{ fileName: "disc.bin", source: new File([bytes], "disc.bin") }],
+        mode: "cd",
+        sourceMode: "cd",
+      },
+    },
+    source: new File(['FILE "disc.bin" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n'], "disc.cue"),
+  });
+  try {
+    return fileOf(name, await (await browserRuntime.publicOutput.getBlob(output)).arrayBuffer());
+  } finally {
+    await output.dispose();
+  }
+};
+
+test.each([
+  [["A.chd", "B.chd"], "B.chd"],
+  [["A.chd", "B.nes"], "A.chd"],
+  [["A.chd", "B.nes"], "B.nes"],
+  [["A.chd"], "A.chd"],
+  [["A.pbp", "B.pbp"], "B.pbp"],
+])("Apply with %j plays %s", { timeout: 180000 }, async (names, pick) => {
+  const entries = [];
+  for (const name of names)
+    entries.push(name.endsWith(".nes") ? nesEntry(name, 2) : await discEntry(name, entries.length + 1));
+  const expected = entries.find((entry) => entry.fileName === pick).file;
+  const handed = [];
+  const unregister = setTestOriginalHandler((files) => handed.push(...files));
+  try {
+    mount(createElement(ApplyPatchForm));
+    const inputId = "rom-weaver-input-file-unified";
+    await expect.poll(() => document.getElementById(inputId)).not.toBeNull();
+    selectFileInput(document.getElementById(inputId), await zipEntriesToFile(entries, "games.zip"));
+    if (names.length > 1) {
+      await clickCandidateSelectionOption(pick);
+    }
+    await expect.poll(() => document.querySelector(".test-original"), { timeout: 60000 }).not.toBeNull();
+    document.querySelector(".test-original").click();
+    await expect.poll(() => handed.length).toBe(1);
+    const standalone = await loadEmulatorRom(expected, expected.name);
+    try {
+      const played = await loadEmulatorRom(handed[0], handed[0].name);
+      try {
+        expect(played.checksum).toBe(standalone.checksum);
+      } finally {
+        releaseLoadedEmulatorRom(played);
+      }
+    } finally {
+      releaseLoadedEmulatorRom(standalone);
+    }
   } finally {
     unregister();
   }

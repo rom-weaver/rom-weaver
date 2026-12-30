@@ -1,3 +1,4 @@
+import { getFileNameWithoutExtension } from "../../lib/path-utils.ts";
 import { getEmulatorJsCore } from "./components/emulatorjs.ts";
 
 type TestOriginalHandler = (files: File[]) => void;
@@ -18,21 +19,32 @@ export const canTestOriginal = (platform: string | undefined, fileName: string |
 
 /** Which ROM of an archive the visitor picked. */
 export type PickedEntry = {
-  /** The path inside the dropped archive, when the staged ROM came from one entry. */
   entryPath?: string;
+  directRom?: boolean;
   sha1?: string;
 };
 
-/** Reads the pick from a staged ROM's extraction chain: only a direct ROM leaf proves its archive path. */
-export const toPickedEntry = (
-  chain: ReadonlyArray<{ fileName: string; kind?: string }> | undefined,
-  sha1: string | undefined,
-): PickedEntry => {
-  // A lone CHD or RVZ also has a chain, but its second level names a track, not an archive entry.
-  const isArchive = /^(?:zip|7z|rar|tar)/i.test(chain?.[0]?.kind ?? "");
-  // Extraction steps include sibling containers. With any such step, match by checksum instead.
-  const entryPath = isArchive && chain?.[1]?.kind === "rom" ? chain[1].fileName : undefined;
-  return { ...(entryPath ? { entryPath } : {}), ...(sha1 ? { sha1 } : {}) };
+type ChainEntry = { fileName: string; kind?: string };
+const discKind = /^(?:chd|pbp|rvz|cso|zso|z3ds|gc-ciso|gcz|wia|tgc|nfs|wbfs|ecm|cia|xiso)$/i;
+
+const pickedDiscPath = (chain: readonly ChainEntry[]) => {
+  const discs = chain.filter((entry) => discKind.test(entry.kind ?? ""));
+  if (discs.length === 1) return discs[0]?.fileName;
+  // Sibling containers share the chain. Only a unique match to the decoded leaf identifies its source.
+  const leaf = chain.at(-1);
+  if (leaf?.kind !== "rom") return undefined;
+  const stem = getFileNameWithoutExtension(leaf.fileName);
+  const matches = discs.filter((disc) => getFileNameWithoutExtension(disc.fileName) === stem);
+  return matches.length === 1 ? matches[0]?.fileName : undefined;
+};
+
+export const toPickedEntry = (chain: readonly ChainEntry[] | undefined, sha1: string | undefined): PickedEntry => {
+  const picked: PickedEntry = sha1 ? { sha1 } : {};
+  if (!(chain && /^(?:zip|7z|rar|tar)/i.test(chain[0]?.kind ?? ""))) return picked;
+  const first = chain[1];
+  if (first?.kind === "rom") return { ...picked, entryPath: first.fileName, directRom: true };
+  const entryPath = pickedDiscPath(chain);
+  return entryPath ? { ...picked, entryPath } : picked;
 };
 
 const pickedEntries = new WeakMap<Blob, PickedEntry>();

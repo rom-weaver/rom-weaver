@@ -751,7 +751,7 @@ const readEmulatorRom = async (
   const picked = getPickedEntry(blob);
   // A track or sheet extracted alone loses the rest of its disc, so those picks extract everything.
   const entryPath = picked?.entryPath;
-  const select = entryPath && !needsDiscCompanions(entryPath) ? [entryPath] : undefined;
+  const select = picked?.directRom && entryPath && !needsDiscCompanions(entryPath) ? [entryPath] : undefined;
   const { chd, loaded, sampledId } = await loadWithoutIngest({ api, blob, fileName, onProgress, options });
   if (loaded) return loaded;
   const { outputs, result } = await api.ingestRom(blob, fileName, {
