@@ -160,11 +160,7 @@ const prepareFormatCase = async (page, { name, samples, target }) => {
   const picker = samples === "patch" ? 'input[type="file"]' : `#${samples}-input-picker`;
   await page.locator(picker).first().setInputFiles(files);
   // The tip prompt is not part of the workflow, and the masthead sits inside the crop's padding.
-  // The cheat database loads after the patch checks and its status line comes and goes. The settled
-  // page has none, so it is hidden: the crop MUST NOT depend on when the load ends.
-  await page.addStyleTag({
-    content: ".support-prompt-slot,.cheat-status{display:none}.topbar{visibility:hidden}",
-  });
+  await page.addStyleTag({ content: ".support-prompt-slot{display:none}.topbar{visibility:hidden}" });
   await page.locator(target).first().waitFor({ state: "visible" });
   if (samples === "patch") {
     await page.locator('button[title^="Ready to apply"]').waitFor();
@@ -233,6 +229,9 @@ const CAPTURE_JOBS = DOCS_SCREENSHOT_VIEWPORTS.flatMap((viewport) =>
 const loadCaptureState = async (page, captureCase) => {
   await page.goto(pageUrl(captureCase.route), { waitUntil: "domcontentloaded" });
   await waitForDocsScreenshotReady(page, captureCase);
+  // The cheat database loads after the patch checks and its status line comes and goes. The settled
+  // page has none, so it is hidden: the crop MUST NOT depend on when the load ends.
+  await page.addStyleTag({ content: ".cheat-status{display:none}" });
   if (captureCase.dismissGuide) {
     const exitGuide = page.getByRole("button", { name: "Leave the guide", exact: true });
     await exitGuide.evaluate((button) => button.click());
