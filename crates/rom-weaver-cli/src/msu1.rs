@@ -762,8 +762,8 @@ fn copy_pack_files(pack: &Msu1Pack, plan: &Msu1PackPlan, force: bool) -> Result<
     let token = rom_weaver_core::process_cancellation_token();
     let mut written = Vec::new();
     let mut made: Vec<PathBuf> = Vec::new();
-    let mut replacements = Vec::new();
     let result = (|| -> Result<()> {
+        let mut replacements = Vec::new();
         for ((source, _), target) in pack.materialized_files().zip(plan.target_paths()) {
             token.check()?;
             if rom_weaver_core::paths_refer_to_same_file(source, &target) {
@@ -781,7 +781,7 @@ fn copy_pack_files(pack: &Msu1Pack, plan: &Msu1PackPlan, force: bool) -> Result<
             written.push(target);
         }
         token.check()?;
-        rom_weaver_core::StagedOutput::commit_all(std::mem::take(&mut replacements))
+        rom_weaver_core::StagedOutput::commit_all(replacements)
     })();
     if let Err(error) = result {
         for path in &made {

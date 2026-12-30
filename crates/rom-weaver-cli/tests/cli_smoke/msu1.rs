@@ -910,3 +910,46 @@ fn a_failed_forced_tools_msu1_replaces_no_file() {
         );
     }
 }
+
+#[test]
+fn forced_tools_msu1_replaces_files_from_a_read_only_pack() {
+    let temp = setup_temp_dir();
+    let pack = temp.path().join("pack");
+    write_files(&pack, &[("g.msu", Vec::new()), ("g-1.pcm", track(b"one"))]);
+    for name in ["g.msu", "g-1.pcm"] {
+        let mut permissions = fs::metadata(pack.join(name))
+            .expect("pack file")
+            .permissions();
+        permissions.set_readonly(true);
+        fs::set_permissions(pack.join(name), permissions).expect("read-only pack");
+    }
+    let out = temp.path().join("out");
+    write_files(
+        &out,
+        &[
+            ("Hack.msu", b"old".to_vec()),
+            ("Hack-1.pcm", b"old".to_vec()),
+        ],
+    );
+    // Another hard link makes the replacement write in place.
+    fs::hard_link(out.join("Hack-1.pcm"), temp.path().join("link.pcm")).expect("hard link");
+    let args = [
+        "tools",
+        "msu1",
+        "-i",
+        path_str(&pack),
+        "--name",
+        "Hack",
+        "--force",
+        "-o",
+        path_str(&out),
+    ];
+    command_stdout(&args, 0);
+    assert_eq!(fs::read(out.join("Hack.msu")).expect("data file"), b"");
+    assert_eq!(
+        fs::read(out.join("Hack-1.pcm")).expect("track"),
+        track(b"one")
+    );
+    let replaced = fs::metadata(out.join("Hack.msu")).expect("data file");
+    assert!(!replaced.permissions().readonly());
+}

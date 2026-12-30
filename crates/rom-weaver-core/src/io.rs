@@ -347,10 +347,11 @@ impl StagedOutput {
     /// Flushes the output. Call it on every part of a set before the first commit.
     /// A full disk then replaces none of them.
     pub fn sync(&self) -> Result<()> {
+        self.keep_permissions();
         sync_staged(self.path()).io_op(IoOp::Write, &self.target)
     }
 
-    /// Commits a set. Every output is flushed first, so a full disk replaces none of them.
+    /// Commits a set, flushing every output first so a full disk replaces none of them.
     pub fn commit_all(outputs: Vec<Self>) -> Result<()> {
         outputs.iter().try_for_each(Self::sync)?;
         outputs.into_iter().try_for_each(Self::commit)
@@ -362,14 +363,20 @@ impl StagedOutput {
         self.commit_with(sync_staged)
     }
 
+    /// Gives the sibling the replaced file's permissions. A copy can carry a read-only mode.
+    fn keep_permissions(&self) {
+        if let Some(staged) = &self.staged
+            && let Ok(metadata) = fs::metadata(&self.target)
+        {
+            let _ = fs::set_permissions(staged, metadata.permissions());
+        }
+    }
+
     fn commit_with(mut self, sync: impl FnOnce(&Path) -> std::io::Result<()>) -> Result<()> {
+        self.keep_permissions();
         let Some(staged) = self.staged.take() else {
             return Ok(());
         };
-        // The sibling was created with default permissions; keep the replaced file's.
-        if let Ok(metadata) = fs::metadata(&self.target) {
-            let _ = fs::set_permissions(&staged, metadata.permissions());
-        }
         let replaced = sync(&staged)
             .and_then(|()| replace_file(&staged, &self.target, |from, to| fs::rename(from, to)))
             .io_op(IoOp::Write, &self.target);
@@ -388,8 +395,10 @@ impl StagedOutput {
 /// Flushes `staged` to storage. Network filesystems can report a full disk only then,
 /// after every write succeeded.
 fn sync_staged(staged: &Path) -> std::io::Result<()> {
+    // Windows flushes only a writable handle. Unix takes any, and the file may be read-only.
     match OpenOptions::new()
-        .write(true)
+        .read(cfg!(unix))
+        .write(!cfg!(unix))
         .open(staged)
         .and_then(|file| flush_to_storage(&file))
     {
