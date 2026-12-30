@@ -105,7 +105,7 @@ const CombinedPatchLabel = ({ isDone }: { isDone: boolean }) => {
 };
 
 const useCombinedPatch = ({
-  original,
+  originals,
   run,
   revision,
   name,
@@ -123,8 +123,8 @@ const useCombinedPatch = ({
   onComplete,
   onError,
 }: {
-  /** The ROM the patches apply to, handed on with the finished patch. */
-  original?: unknown;
+  /** The ROM files the patches apply to, handed on with the finished patch. */
+  originals?: readonly unknown[];
   run: CombinedPatchRunner;
   revision: string;
   name: string;
@@ -303,7 +303,7 @@ const useCombinedPatch = ({
   return {
     busy,
     done: Boolean(completed),
-    original: original instanceof File ? original : undefined,
+    originals: (originals ?? []).filter((source) => source instanceof File),
     output: completed?.output,
     outputProps,
     run: runPatch,

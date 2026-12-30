@@ -534,7 +534,7 @@ const getLoneCheatIdentity = (
   expectationIdentity: CheatRomIdentity | undefined,
 ) => {
   if (!hasFiles) return expectationIdentity;
-  const candidates = only?.result?.status === "unavailable" ? undefined : only?.result?.candidates;
+  const candidates = only?.result?.candidates;
   const candidate = candidates?.length === 1 ? candidates[0] : undefined;
   return candidate && candidate.sizeBytes !== 0 ? candidateCheatIdentity(candidate) : undefined;
 };

@@ -177,6 +177,14 @@ it.each(["matched", "unknown"])("carries uploaded %s ROM bytes to Apply", async 
   expect(onSelectTab).not.toHaveBeenCalled();
 });
 
+it.each(["matched", "unavailable"])("offers View cheats once for a lone %s ROM", async (status) => {
+  identifyRom.mockResolvedValue({ ...stageCandidate("abcd1234"), status });
+  const { container } = render(<IdentifyForm />);
+  await stageRom(container);
+  await waitFor(() => expect(container.querySelectorAll(".result-card .identify-cheat-inspect")).toHaveLength(1));
+  expect(container.querySelectorAll(".identify-cheat-inspect")).toHaveLength(1);
+});
+
 it("lists the visitor's server files beside a match, once a server is set up", async () => {
   saveRemoteServer({ kind: "webdav", rootUrl: "https://host.example/roms/", username: "" });
   const { container, unmount } = render(<IdentifyForm />);

@@ -199,7 +199,7 @@ const WeavePageOutputStep = (jobs: OutputJobs) => {
         weaveExport.setFormat(value);
         controller.setOutputCompression(value);
       }}
-      original={jobs.combinedPatch?.original}
+      originals={jobs.combinedPatch?.originals ?? []}
       startOver={<StartOverButton disabled={disabled} show={weaveExport.downloadable && !weaveExport.busy} />}
       jobs={
         <>
@@ -265,7 +265,7 @@ const CreatePageOutputStep = (jobs: OutputJobs) => {
         combinedPatch.output && !combinedPatch.busy ? (
           <SendFilesButton
             disabled={disabled}
-            files={[combinedPatch.original, combinedPatch.output]}
+            files={[...combinedPatch.originals, combinedPatch.output]}
             label={{ full: localizer.message("ui.finished.tryPatch") }}
             needsFreeApply
             view="patcher"

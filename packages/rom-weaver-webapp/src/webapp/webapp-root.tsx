@@ -815,7 +815,12 @@ const useApplyBench = (actions: WebappRootProps["actions"]) => {
     },
     [onPatcherPatchesChange],
   );
-  return { isEmpty: !(romCount || patchCount), onInputsChange, onPatchesChange };
+  // A cleared form remounts empty without reporting it.
+  const markEmpty = useCallback(() => {
+    setRomCount(0);
+    setPatchCount(0);
+  }, []);
+  return { isEmpty: !(romCount || patchCount), markEmpty, onInputsChange, onPatchesChange };
 };
 
 const renderAgentApproval = (dialog: WebappRootProps["agentApprovalDialog"]) =>
@@ -907,6 +912,7 @@ function WebappRoot({
   // silently discard the user's work. Each form mounts on first visit and then
   // stays mounted but hidden, which preserves state across tab switches.
   const applyBench = useApplyBench(actions);
+  const { markEmpty: markApplyEmpty } = applyBench;
   const [visitedViews, setVisitedViews] = useState<readonly WebappView[]>([state.currentView]);
   const [identifyLookupRequest, setIdentifyLookupRequest] = useState<{
     id: number;
@@ -1560,6 +1566,7 @@ function WebappRoot({
       if (view === "patcher") {
         setApplyRomLookupRequest(undefined);
         resetApplySessionOverrides();
+        markApplyEmpty();
       }
       actions.onResetView?.(view);
       setViewResetKeys((previous) => ({ ...previous, [view]: (previous[view] ?? 0) + 1 }));
@@ -1567,7 +1574,7 @@ function WebappRoot({
         window.scrollTo({ top: 0 });
       }
     },
-    [actions],
+    [actions, markApplyEmpty],
   );
   const workflowPanelHead = (view: WebappView) => (
     <WorkflowPanelHead threads={usesThreads(view)}>

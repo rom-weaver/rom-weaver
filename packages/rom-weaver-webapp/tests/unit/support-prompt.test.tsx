@@ -203,21 +203,6 @@ describe("SupportPrompt", () => {
     cards.remove();
   });
 
-  it("skips a finished job inside a closed drawer", () => {
-    const cards = mountOutputCards();
-    const drawer = document.body.insertBefore(document.createElement("div"), document.body.firstChild);
-    drawer.className = "cks";
-    const jobCard = drawer.appendChild(document.createElement("div"));
-    jobCard.innerHTML = `<div class="result-actions"><button class="download-btn"></button></div><div class="support-prompt-slot"></div>`;
-    vi.spyOn(jobCard, "getClientRects").mockReturnValue([new DOMRect(0, 0, 360, 120)] as unknown as DOMRectList);
-    renderPrompt();
-    publish("running");
-    publish("done");
-    expect(prompt().parentElement).toBe(cards.slot);
-    drawer.remove();
-    cards.remove();
-  });
-
   it("floats when no output card shows", () => {
     renderPrompt();
     publish("running");

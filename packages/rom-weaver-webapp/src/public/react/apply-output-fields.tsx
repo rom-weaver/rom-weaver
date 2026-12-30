@@ -1,3 +1,4 @@
+import { useLatestRef } from "./use-latest-ref.ts";
 import { WorkflowErrorMessage } from "./workflow-error-message.tsx";
 import { Spool, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
@@ -543,7 +544,7 @@ export const WeaveOutputStep = ({
   onFormatChange,
   combinedCheats,
   jobs,
-  original,
+  originals,
   startOver,
 }: {
   weaveActionLabel: string;
@@ -556,8 +557,8 @@ export const WeaveOutputStep = ({
   onFormatChange: (value: string) => void;
   combinedCheats?: boolean;
   jobs: ReactNode;
-  /** The ROM the weave was made for, handed on with a weave that does not hold it. */
-  original?: File;
+  /** The ROM files the weave was made for, handed on with a weave that does not hold them. */
+  originals: readonly File[];
   startOver: ReactNode;
 }) => {
   const localizer = useUiLocalizer();
@@ -601,7 +602,7 @@ export const WeaveOutputStep = ({
         weaveExport.output && !weaveExport.busy ? (
           <SendFilesButton
             disabled={disabled}
-            files={[weaveExport.weaveRom ? null : original, weaveExport.output]}
+            files={[...(weaveExport.weaveRom ? [] : originals), weaveExport.output]}
             label={{ full: localizer.message("ui.result.tryWeave") }}
             needsFreeApply
             view="patcher"
@@ -633,8 +634,7 @@ export const SecondaryOutputJob = ({
   title: string;
 }) => {
   const [open, setOpen] = useOpenJob(id);
-  const setOpenRef = useRef(setOpen);
-  setOpenRef.current = setOpen;
+  const setOpenRef = useLatestRef(setOpen);
   useEffect(() => {
     if (open) onOpen?.();
   }, [onOpen, open]);
@@ -657,7 +657,7 @@ export const SecondaryOutputJob = ({
       window.removeEventListener("hashchange", revealJob);
       if (frameId !== undefined) window.cancelAnimationFrame(frameId);
     };
-  }, [hash]);
+  }, [hash, setOpenRef]);
   return (
     <div id={id}>
       <Drawer

@@ -69,7 +69,7 @@ const findInlineSlot = (): HTMLElement | null => {
   if (typeof document === "undefined") return null;
   const visible = [...document.querySelectorAll<HTMLElement>(".support-prompt-slot")].filter((slot) => {
     const card = slot.parentElement;
-    return Boolean(card && card.getClientRects().length > 0 && !card.closest("[hidden], [inert], .cks:not(.is-open)"));
+    return Boolean(card && card.getClientRects().length > 0 && !card.closest("[hidden], [inert]"));
   });
   return (
     visible.find((slot) =>
