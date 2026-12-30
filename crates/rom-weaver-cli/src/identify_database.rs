@@ -168,6 +168,9 @@ pub(super) struct IdentifyPackProvider {
     database_dir: PathBuf,
     dir_catalog: Option<IdentifyCatalog>,
     data_catalog: Option<IdentifyCatalog>,
+    /// The compiled-in data tree; tests point it at a directory.
+    #[cfg(not(target_arch = "wasm32"))]
+    builtin_root: Option<PathBuf>,
     cache: RefCell<HashMap<String, Rc<LoadedPack>>>,
 }
 
@@ -204,6 +207,7 @@ impl IdentifyPackProvider {
             database_dir,
             dir_catalog,
             data_catalog,
+            builtin_root: crate::builtin_data::root(),
             cache: RefCell::new(HashMap::new()),
         })
     }
@@ -283,7 +287,15 @@ impl IdentifyPackProvider {
             return Ok(Some(Rc::clone(cached)));
         }
         let path = self.database_dir.join(format!("{slug}.pack"));
-        let (name, bytes) = if path.is_file() {
+        #[cfg(not(target_arch = "wasm32"))]
+        let preferred = super::identify_builtin::newer_builtin(
+            &self.database_dir,
+            self.builtin_root.as_deref(),
+            slug,
+        );
+        #[cfg(target_arch = "wasm32")]
+        let preferred: Option<PathBuf> = None;
+        let (name, bytes) = if preferred.is_none() && path.is_file() {
             trace!(slug, path = %path.display(), "identify pack cache miss; loading from database dir");
             let bytes = fs::read(&path).map_err(|error| {
                 RomWeaverError::Validation(format!(
@@ -311,7 +323,8 @@ impl IdentifyPackProvider {
                 }
             }
             (format!("{slug}.pack"), bytes)
-        } else if let Some(packaged) = super::identify_builtin::pack_path(&self.database_dir, slug)
+        } else if let Some(packaged) =
+            preferred.or_else(|| super::identify_builtin::pack_path(&self.database_dir, slug))
         {
             trace!(slug, path = %packaged.display(), "identify pack cache miss; decompressing packaged pack");
             (
