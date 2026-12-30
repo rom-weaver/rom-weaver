@@ -1458,8 +1458,8 @@ const useLocalApplyPatchFormSession = ({
     }),
     [patchStackActions, localStackStoreController],
   );
-  // Every save of the pending output - the automatic one after Apply and each later tap - marks it
-  // saved, so the button can say "Download again" instead of looking like the first download.
+  // Each save of the pending output marks it saved, so the button can say "Download again".
+  // That includes the automatic save after Apply and each later tap.
   const downloadOutputAndMarkSaved = useCallback<typeof downloadOutput>(
     async (result, fileName, options) => {
       const saved = await downloadOutput(result, fileName, options);

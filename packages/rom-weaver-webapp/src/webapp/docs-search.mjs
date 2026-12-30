@@ -34,9 +34,9 @@ const queryWords = (query) => {
 };
 
 // A CLI flag (`--expect-in`, `-o`) or a pasted sentence is also searched as
-// written. The tokenizer splits `--expect-in` into words that appear in nearly
-// every guide, so only the exact text separates the option's documentation
-// from prose that merely says "expect".
+// written. The tokenizer splits `--expect-in` into words found in nearly every
+// guide. Only the exact text tells the option's docs apart from prose that says
+// "expect".
 const FLAG_QUERY = /(?:^|\s)--?[\p{Letter}\p{Number}]/u;
 const LITERAL_EDGE = /[\p{Letter}\p{Number}-]/u;
 const LITERAL_PUNCTUATION = /** @type {Record<string, string>} */ ({
@@ -276,9 +276,8 @@ const SUBHEADING = /<h([3-6])\b[^>]*\bid="([^"]+)"[^>]*>([\s\S]*?)<\/h\1>/g;
 const HEADING_MARK = "\u0001";
 
 /**
- * A section's plain text plus the `<h3>`-`<h6>` headings inside it, each with
- * the offset where its label starts in that text, so a match deep in a long
- * section can link to the nearest heading instead of the top of the section.
+ * A section's plain text, plus its `<h3>`-`<h6>` headings with each label's offset.
+ * A deep match links to the nearest heading, not the section top.
  * @param {string} html @returns {{ headings: SearchHeading[], text: string }}
  */
 const sectionText = (html) => {
@@ -358,8 +357,8 @@ const literalText = (entry) => {
 // quarter of its words go unmatched; short queries still need every word.
 const LONG_QUERY_TOKENS = 5;
 const LONG_QUERY_COVERAGE = 0.75;
-// Bonuses on top of the token score, which is at most 4: an exact phrase in a
-// heading or in the text, or a flag's start while it is still being typed.
+// Bonuses add to the token score, which is at most 4. An exact phrase in a heading
+// or text earns one. So does a flag's start while typing.
 const LITERAL_LABEL_BONUS = 3;
 const LITERAL_TEXT_BONUS = 2;
 const LITERAL_PREFIX_BONUS = 3;

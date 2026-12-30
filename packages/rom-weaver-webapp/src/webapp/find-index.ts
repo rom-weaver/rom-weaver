@@ -51,7 +51,7 @@ type FindEntry = {
   label: string;
 };
 
-/** `exact` marks a result whose text holds the query as written, such as the exact CLI flag. */
+/** `exact` marks a result whose text holds the query as written. */
 type FindResult = {
   entry: FindEntry;
   exact?: boolean;
@@ -465,8 +465,8 @@ const oneLanguagePerGuide = (matches: readonly GuideMatch[], locale: string): Gu
 };
 
 /**
- * A guide match opens the closest heading above the matching text (an `<h3>`
- * option list inside a long reference section, say) and shows that text.
+ * A guide match opens the closest heading above the matching text, and shows that text.
+ * That can be an `<h3>` option list inside a long reference section.
  */
 const guideResult = (match: GuideMatch, query: string, { baseHref, locale }: FindIndex): FindResult => {
   const highlight = new URLSearchParams({ highlight: query.trim() });
@@ -515,8 +515,8 @@ const searchFind = (index: FindIndex, query: string): FindResult[] => {
     (match) => guideResult(match, query, index),
   );
   const counts: Record<FindKind, number> = { app: 0, guide: 0, server: 0, setting: 0, tool: 0 };
-  // A flag such as `--expect-in` is looked up to find where it is documented, so
-  // a result that holds it as written goes above one that only shares its words.
+  // A flag such as `--expect-in` is looked up to find its documentation. So a result that
+  // holds it as written outranks one that only shares its words.
   const exactRank = (result: FindResult) => (exactFirst && result.exact ? 0 : 1);
   return [...staticMatches, ...guideMatches]
     .sort(

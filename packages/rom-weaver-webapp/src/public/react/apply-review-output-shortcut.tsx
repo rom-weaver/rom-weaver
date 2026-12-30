@@ -49,8 +49,8 @@ function ReviewOutputShortcut({ ready }: { ready: boolean }) {
     measure();
     window.addEventListener("scroll", schedule, { passive: true });
     window.addEventListener("resize", schedule);
-    // Cards opening, notices and the output step itself change the page's
-    // height without a scroll, so a resize of the page re-measures too.
+    // Cards, notices, and the output step change page height without a scroll.
+    // A resize re-measures too.
     const observer = typeof ResizeObserver === "function" ? new ResizeObserver(schedule) : null;
     observer?.observe(document.body);
     return () => {
@@ -66,8 +66,8 @@ function ReviewOutputShortcut({ ready }: { ready: boolean }) {
   const reviewOutput = () => {
     const button = document.getElementById(APPLY_BUTTON_ID);
     if (!button) return;
-    // The run button's scroll margin keeps it clear of the dock, and ending the
-    // scroll on it leaves the filename and format fields just above it.
+    // The run button's scroll margin keeps it clear of the dock. Ending the scroll on it
+    // leaves the filename and format fields just above it.
     button.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "end" });
     button.focus({ preventScroll: true });
     settlingUntil.current = performance.now() + SCROLL_SETTLE_MS;

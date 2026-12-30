@@ -166,15 +166,15 @@ const EMULATORJS_COMPLETE_MARKER_PATH = "/__rom-weaver-emulatorjs-complete__";
 const EMULATORJS_SHA256_HEADER = "x-rom-weaver-emulatorjs-sha256";
 const INSTALL_START_PATH = "/__rom-weaver-install-start__";
 
-/** Revision token for the full EmulatorJS asset set; changes whenever version or any locked file digest changes.
- * It is stored in a response header, so it MUST NOT contain line breaks. */
+/** Revision token for the full EmulatorJS asset set. It changes when the version or any locked
+ * file digest changes. It is stored in a response header, so it MUST NOT contain line breaks. */
 const emulatorJsRevisionOf = (version: string, files?: Readonly<Record<string, string>>): string => {
   const entries = files ? Object.entries(files).sort(([left], [right]) => left.localeCompare(right)) : [];
   if (entries.length === 0) return version;
   return [version, ...entries.map(([path, sha256]) => `${path}:${sha256}`)].join(" ");
 };
 
-/** Stamp a response with the locked EmulatorJS SHA-256 so activation and fetches can detect per-file updates. */
+/** Stamp a response with the locked EmulatorJS SHA-256. That lets activation and fetches detect per-file updates. */
 const withEmulatorJsSha256 = (response: Response, sha256: string | undefined): Response => {
   if (!sha256 || response.status === 0) return response;
   const headers = new Headers(response.headers);

@@ -14,8 +14,8 @@ type DocsConvertPickerProps = {
 /** Lets a conversion guide's reader pick the file it describes without leaving for the tool first. */
 const DocsConvertPicker = ({ onFiles, slug }: DocsConvertPickerProps) => {
   const localizer = useUiLocalizer();
-  // Mobile Safari ignores an extension-only `accept` list, so it offers every file instead, through
-  // Files rather than the photo menu; routing still sends a file the guide does not take to the usual choice.
+  // Mobile Safari ignores an extension-only `accept` list, so it gets one that opens Files with every file.
+  // Routing still sends a file the guide does not take to the usual choice.
   const anyFileAccept = useAnyFileAccept();
   const inputRef = useRef<HTMLInputElement>(null);
   const conversion = guideConversionFor(slug);
