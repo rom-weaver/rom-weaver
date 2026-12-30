@@ -74,10 +74,9 @@ Then add the `.gci` you need to the Save Editor. [Convert game saves](convert-ga
 
 These GameCube games accept only some regions:
 
-- Animal Crossing, Mario Party 5, Pikmin, and Pokémon Box: Ruby & Sapphire accept Europe and USA saves.
-- Mario Party 4, Mario Party 6, and Pikmin 2 accept USA saves.
+- Animal Crossing, Mario Kart: Double Dash!!, Pikmin, and Pokémon Box: Ruby & Sapphire accept Europe and USA saves.
+- Mario Party 4, Mario Party 5, Mario Party 6, Pikmin 2, and Tales of Symphonia accept USA saves.
 - Super Monkey Ball accepts USA and Japan saves.
-- Tales of Symphonia accepts USA, Germany, and Japan saves.
 
 GameCube Ocarina of Time covers the disc it shares with Master Quest and the Collector's Edition. GameCube Majora's Mask covers the Collector's Edition. The original The Legend of Zelda and Zelda II from the Collector's Edition are not supported.
 
