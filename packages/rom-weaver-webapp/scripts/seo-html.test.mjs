@@ -282,7 +282,8 @@ test("translated guides link to localized tool routes and leave other links alon
   assert.ok(htmlOf("docs/es/apply-bps-patch").includes('href="/hello-world.nes"'), "Spanish sample link stays global");
   assert.ok(htmlOf("docs/pt-br/extract-z3ds").includes('href="/pt-br/extract-files"'), "Portuguese Extract link");
   assert.ok(htmlOf("docs/de/convert-to-chd").includes('href="/de/compress-files?output=chd"'), "German Compress link");
-  assert.ok(htmlOf("docs/id/extract-z3ds").includes('href="/extract-files"'), "Indonesian stays unprefixed");
+  assert.ok(htmlOf("docs/id/extract-z3ds").includes('href="/id/extract-files"'), "Indonesian Extract link");
+  assert.ok(htmlOf("docs/fr/extract-z3ds").includes('href="/fr/extract-files"'), "French Extract link");
 });
 
 test("public workflow descriptions advertise standard cheat capabilities", () => {
