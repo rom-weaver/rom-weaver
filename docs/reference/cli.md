@@ -935,7 +935,7 @@ An MSU-1 pack renamed without `--output` stays in its folder. If `--rom` is in a
 For an MSU-1 pack, the command warns about these and still renames:
 
 - No `.msu` data file. Most emulators turn MSU-1 on only when it exists.
-- Missing tracks: numbers from 1 to the highest track with no file.
+- Missing tracks: the numbers below the highest track that have no file.
 - A track with a bad header: shorter than 8 bytes or missing the `MSU1` signature.
 - A track with no audio samples, a partial stereo frame, or an out-of-range loop point.
 - A `.msu` or `.pcm` file that does not belong to the pack.

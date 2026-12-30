@@ -48,7 +48,7 @@ const parseMsu1Plan = (value: unknown): Msu1PackPlan => {
   return plan as unknown as Msu1PackPlan;
 };
 
-/** Plan renaming an MSU-1 pack with the engine's `tools msu1` dry run, which reads only track headers. */
+/** Plan renaming an MSU-1 pack with the engine's `tools msu1` dry run. It reads only track headers. */
 const invokeRomWeaverMsu1Plan = async (input: RuntimeMsu1PlanInput): Promise<Msu1PackPlan> => {
   const command = createRomWeaverCommand("tools-msu1", {
     input: input.inputs,

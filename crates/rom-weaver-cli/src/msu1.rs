@@ -578,8 +578,8 @@ fn apply_msu1_warning(error: &RomWeaverError) -> String {
     format!("apply succeeded but --msu1 failed: {error}")
 }
 
-/// Plan the copy `patch apply --dry-run --msu1` makes beside `rom`, or the warning that
-/// replaces it when the pack cannot go there.
+/// Plan the copy `patch apply --dry-run --msu1` makes beside `rom`. If the pack cannot
+/// go there, return its warning instead.
 pub(super) fn plan_apply_msu1_copy(
     pack: &Msu1Pack,
     rom: Option<&Path>,
@@ -599,8 +599,8 @@ fn record_msu1_plan(report: &mut OperationReport, plan: &Msu1PackPlan) {
 }
 
 impl CliApp {
-    /// Read the pack `patch apply --msu1` names before the apply writes anything, so a missing
-    /// or mixed-up pack stops the run instead of surfacing after the ROM is written.
+    /// Read the pack `patch apply --msu1` names first, so a bad pack stops the run before the ROM
+    /// is written.
     pub(super) fn read_apply_msu1_pack(inputs: &[PathBuf]) -> Result<Option<Msu1Pack>> {
         if inputs.is_empty() {
             return Ok(None);

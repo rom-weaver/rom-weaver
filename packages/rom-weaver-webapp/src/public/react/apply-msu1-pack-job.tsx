@@ -34,7 +34,7 @@ type PlanState =
 export const getMsu1PackName = (outputFileName: string | null | undefined) =>
   removeKnownOutputExtension(removeKnownOutputExtension((outputFileName || "").trim()));
 
-/** Plans the picked pack again whenever the files or the ROM name change; a stale answer is dropped. */
+/** Plans the picked pack again when its files or the ROM name change. A stale answer is dropped. */
 const useMsu1Plan = (files: File[], romName: string): PlanState => {
   const [state, setState] = useState<PlanState>({ status: "empty" });
   useEffect(() => {
@@ -206,7 +206,7 @@ const Msu1PackJob = ({ romName, disabled, files, onFiles }: Msu1PackJobProps) =>
   const planState = useMsu1Plan(files, romName);
   const { disposeZip, keptZip, saveKeptZip, writeZip } = useKeptZip();
   const plan = planState.status === "ready" ? planState.result : null;
-  // A kept ZIP belongs to the plan it was written for; a new pick or name drops it.
+  // A kept ZIP belongs to one plan. A new pick or name drops it.
   const [keptFor, setKeptFor] = useState<BrowserMsu1Plan | null>(null);
   const writtenZip = keptZip && keptFor === plan ? keptZip : null;
 
