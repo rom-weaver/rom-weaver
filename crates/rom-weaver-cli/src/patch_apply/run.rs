@@ -345,10 +345,7 @@ impl CliApp {
         // an empty list means all-auto. N64 byte-order rewrites and cheat codes
         // pin offsets to the original bytes, so those runs degrade auto to keep.
         // Ignoring checksum enforcement does not discard representation evidence.
-        let any_explicit_n64_transform = args
-            .n64_byte_order
-            .iter()
-            .any(|mode| mode.target().is_some());
+        let any_explicit_n64_transform = converts_n64_byte_order(&args);
         let auto_evidence_available = !any_explicit_n64_transform && !has_manual_cheats;
         let any_explicit_strip = args.patch_header.contains(&PatchApplyHeaderMode::Strip);
         let output_header_mode = args.output_header.unwrap_or_default();
@@ -361,17 +358,11 @@ impl CliApp {
                 probe_threads.clone(),
             ))
         };
-        if has_manual_cheats && (any_explicit_strip || any_explicit_n64_transform) {
-            let report = OperationReport::failed(
-                OperationFamily::Patch,
-                None,
-                "validate",
-                "--code cannot be combined with --patch-header strip or --n64-byte-order; cheat offsets are computed against the original ROM bytes",
+        if let Some(message) = code_flag_conflict(&args) {
+            return Err(Box::new(flag_conflict_report(
+                message,
                 probe_threads.clone(),
-            );
-            return Err(Box::new(
-                report.with_error_code(rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS),
-            ));
+            )));
         }
         let ParsedPatchApplyInputs {
             compression_options,
@@ -474,6 +465,16 @@ impl CliApp {
             return Err(Box::new(report));
         }
         if run.args.dry_run {
+            let flags = DiscFlags::new(&run.args, !run.expected_output_checksums.is_empty());
+            if let Some(message) = flags
+                .conflict()
+                .filter(|_| detect_disc_sheet(&run.args.input).is_some())
+            {
+                return Err(Box::new(flag_conflict_report(
+                    message,
+                    run.probe_threads.clone(),
+                )));
+            }
             let mut report = self.run_patch_apply_dry_run(
                 &run.args,
                 &run.compression_options,

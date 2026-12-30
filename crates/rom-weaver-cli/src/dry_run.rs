@@ -3,6 +3,7 @@
 //! remote sources.
 
 use super::*;
+use crate::patch_apply::{DiscFlags, code_flag_conflict, flag_conflict_report};
 use crate::rom_header_tools::{refuse_disc_sheet, refuse_empty_input};
 
 /// What a dry-run plan reports beyond the command, family, and label.
@@ -225,6 +226,23 @@ impl CliApp {
         self.finish("patch-apply", report)
     }
 
+    /// Refuse the flag conflicts the real run refuses. A `.dcp` apply has its own rules.
+    fn plan_flag_conflicts(&self, args: &PatchApplyCommand) -> Option<AppRunOutcome> {
+        if args.patches.iter().any(|patch| Self::is_dcp_patch(patch)) {
+            return None;
+        }
+        let mut message = code_flag_conflict(args);
+        if message.is_none() && detect_disc_sheet(&args.input).is_some() {
+            match parse_expect_tokens(&args.expect_out, "--expect-out", false) {
+                Ok(spec) => {
+                    message = DiscFlags::new(args, !spec.checksums.is_empty()).conflict();
+                }
+                Err(error) => return Some(self.plan_patch_apply_error(error)),
+            }
+        }
+        message.map(|message| self.finish("patch-apply", flag_conflict_report(message, None)))
+    }
+
     pub(super) fn plan_patch_apply_dry_run(&self, args: &PatchApplyCommand) -> AppRunOutcome {
         let command = "patch-apply";
         if let Some(outcome) = self.plan_readable_file(command, OperationFamily::Patch, &args.input)
@@ -248,6 +266,9 @@ impl CliApp {
             {
                 return outcome;
             }
+        }
+        if let Some(outcome) = self.plan_flag_conflicts(args) {
+            return outcome;
         }
         if let Some(outcome) =
             self.plan_available_outputs(command, OperationFamily::Patch, &args.output, args.force)
