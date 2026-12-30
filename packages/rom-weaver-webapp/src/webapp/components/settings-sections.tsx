@@ -52,9 +52,13 @@ const useSettingsSections = (bodyRef: RefObject<HTMLElement | null>, active: boo
     update();
     const observer = new MutationObserver(update);
     observer.observe(body, { characterData: true, childList: true, subtree: true });
+    // The console opens after this runs, so the panel has no size to measure until then.
+    const size = typeof ResizeObserver === "function" ? new ResizeObserver(updateCurrent) : undefined;
+    size?.observe(body);
     body.addEventListener("scroll", updateCurrent, { passive: true });
     return () => {
       observer.disconnect();
+      size?.disconnect();
       body.removeEventListener("scroll", updateCurrent);
     };
   }, [active, bodyRef]);
