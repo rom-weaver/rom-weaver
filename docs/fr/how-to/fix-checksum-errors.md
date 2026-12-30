@@ -77,4 +77,4 @@ Le premier patch peut réussir tandis que le suivant échoue. Vérifiez alors **
 
 Revenez à la copie propre, sauf si la version exige explicitement une entrée incrémentale. Des fichiers patchés, entraînés, rognés ou modifiés peuvent encore démarrer tout en ayant de mauvais octets. Si nécessaire, répétez votre processus de dump légal.
 
-Une fois les vérifications conformes, revenez à [Appliquer](https://rom-weaver.com/apply-rom-patches). Voir [pourquoi forcer malgré une différence est risqué](../../explanation/how-patching-works.md#why-forcing-past-a-mismatch-is-risky) ou [la validation CLI](../../how-to/cli-apply.md#check-patches-without-writing-anything) pour d'autres diagnostics.
+Une fois les vérifications conformes, revenez à [Appliquer](https://rom-weaver.com/apply-rom-patches). Voir [pourquoi forcer malgré une différence est risqué](../../explanation/how-patching-works.md#why-forcing-past-a-mismatch-is-risky) ou [la validation CLI](../../how-to/cli-apply.md#validate-a-patch-chain) pour d'autres diagnostics.

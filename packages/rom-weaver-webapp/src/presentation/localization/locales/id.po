@@ -376,7 +376,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.extract.downloadFiles"
-msgstr "{count, plural, one {Unduh # berkas} other {Unduh # berkas sebagai ZIP}}"
+msgstr "{count, plural, =1 {Unduh # berkas} other {Unduh # berkas sebagai ZIP}}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -421,7 +421,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.wrongPageBody"
-msgstr "{count, plural, one {Halaman ini tidak dapat menggunakan berkas ini.} other {Halaman ini tidak dapat menggunakan berkas-berkas ini.}}"
+msgstr "{count, plural, =1 {Halaman ini tidak dapat menggunakan berkas ini.} other {Halaman ini tidak dapat menggunakan berkas-berkas ini.}}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6671,7 +6671,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.unusedInputs"
-msgstr "Tidak digunakan: {names}{count, plural, =0 {} one {, dan satu lagi} other {, dan # lagi}}."
+msgstr "Tidak digunakan: {names}{count, plural, =0 {} =1 {, dan satu lagi} other {, dan # lagi}}."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
