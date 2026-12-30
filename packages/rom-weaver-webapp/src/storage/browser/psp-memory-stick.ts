@@ -3,7 +3,7 @@
  * player's own file system. This keeps them as one zip in save storage, which sync handles like any in-game save.
  */
 import { createLogger } from "../../lib/logging.ts";
-import { sha256Hex } from "../../lib/identify/sha256-hex.ts";
+import { hashBytes } from "../../lib/identify/sha256-hex.ts";
 import { createStoredZip, readStoredZip, type StoredZipEntry } from "../shared/stored-zip.ts";
 import {
   isEmulatorSaveStorageEnabled,
@@ -23,7 +23,7 @@ const PSP_MEMORY_STICK_LABEL = "PlayStation Portable memory stick";
  * stored zip last agreed on. Tabs share that storage, so an older player can write an older set back to it.
  */
 const SEEN_KEY = "rom-weaver-psp-memory-stick-seen";
-const SEEN_LIMIT = 32;
+const SEEN_LIMIT = 1000;
 /** The conflicting copy that takes the player storage's files until they match the stored stick again. */
 const CONFLICT_KEY = "rom-weaver-psp-memory-stick-conflict";
 /** A running PSP player holds this, in any tab. The browser lets go of it when the player goes. */
@@ -58,8 +58,6 @@ const stickUpdate = (gameId: string, data: Uint8Array) => ({
 /** What one holder of the files, a player or the player storage, last matched and where its changes go instead. */
 type PspStickHolder = { agreed: string | null; conflictId: string | null };
 
-const hashZip = (zip: Uint8Array): Promise<string> => sha256Hex(new Uint8Array(zip));
-
 const readSeenHashes = (): string[] => localStorage.getItem(SEEN_KEY)?.split(",") ?? [];
 
 const rememberHash = (hash: string): void => {
@@ -85,10 +83,10 @@ const keepConflictingStick = async (zip: Uint8Array, copyId: string | null): Pro
 const storeChangedFiles = async (files: readonly PspSaveFile[], holder: PspStickHolder): Promise<void> => {
   if (!files.length) return;
   const zip = createStoredZip(files);
-  const hash = await hashZip(zip);
+  const hash = await hashBytes(zip);
   const stored = (await readEmulatorSave(PSP_MEMORY_STICK_ID))?.sram;
   if (stored && hash === holder.agreed) return;
-  const storedHash = stored ? await hashZip(stored) : null;
+  const storedHash = stored ? await hashBytes(stored) : null;
   if (storedHash === null || storedHash === hash || storedHash === holder.agreed) {
     if (storedHash !== hash) await saveEmulatorSram(stickUpdate(PSP_MEMORY_STICK_ID, zip));
     holder.conflictId = null;
@@ -102,7 +100,7 @@ const storePlayerStorageFiles = async (files: readonly PspSaveFile[]): Promise<v
   if (!files.length) return;
   const seen = readSeenHashes();
   const stored = (await readEmulatorSave(PSP_MEMORY_STICK_ID))?.sram;
-  if (stored && seen.includes(await hashZip(createStoredZip(files)))) return;
+  if (stored && seen.includes(await hashBytes(createStoredZip(files)))) return;
   const holder = { agreed: seen.at(-1) ?? null, conflictId: localStorage.getItem(CONFLICT_KEY) };
   await storeChangedFiles(files, holder);
   if (holder.conflictId) localStorage.setItem(CONFLICT_KEY, holder.conflictId);
@@ -165,8 +163,8 @@ const openPspStickPlayer = (): PspStickPlayer => {
         if (!stored) return null;
         const write = readPspStickFiles(stored);
         if (!write) throw new Error("The stored PSP memory stick cannot be read.");
-        const hash = await hashZip(stored);
-        if (files.length && (await hashZip(createStoredZip(files))) === hash) {
+        const hash = await hashBytes(stored);
+        if (files.length && (await hashBytes(createStoredZip(files))) === hash) {
           match(hash);
           return null;
         }

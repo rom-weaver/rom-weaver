@@ -1,4 +1,4 @@
-import { sha256Hex } from "../../lib/identify/sha256-hex.ts";
+import { hashBytes } from "../../lib/identify/sha256-hex.ts";
 import { createLogger } from "../../lib/logging.ts";
 import type { MessageId } from "../../presentation/localization/catalog.ts";
 import { PS2_CORE } from "../../public/react/components/emulatorjs.ts";
@@ -118,8 +118,6 @@ const isSharedSaveId = (saveId: string): boolean => saveId === PS2_MEMORY_CARD_I
  * its own ID. A Wii game runs on `dolphin` too, so callers MUST pass its save core, `wii`.
  */
 const coreSyncsSram = (core: string): boolean => core === PS2_CORE || hasSaveFile(core);
-
-const hashBytes = (bytes: Uint8Array): Promise<string> => sha256Hex(new Uint8Array(bytes));
 
 const formatConflictStamp = (date = new Date()): string => {
   const pad = (value: number) => String(value).padStart(2, "0");
