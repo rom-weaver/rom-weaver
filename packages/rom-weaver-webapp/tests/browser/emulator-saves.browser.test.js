@@ -6,6 +6,11 @@ import { triggerBrowserDownload } from "../../src/platform/browser/browser-downl
 import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
 import { exportAllEmulatorSaves, extractEmulatorSaveExports } from "../../src/storage/browser/emulator-save-export.ts";
 import {
+  createEmulatorSaveExport,
+  importEmulatorSave,
+  loadEmulatorSaveSlots,
+  readEmulatorStateSlotData,
+  saveEmulatorStateSlot,
   deleteEmulatorSave,
   clearEmulatorSavePreview,
   setEmulatorSavePreview,
@@ -35,6 +40,23 @@ afterEach(async () => {
   await deleteEmulatorSave(sha1);
   for (const record of await listEmulatorSaves()) {
     if (record.gameId.startsWith(sha1)) await deleteEmulatorSave(record.gameId);
+  }
+});
+
+it("restores a conflict slot only over an older state and leaves omitted slots intact", async () => {
+  const gameId = sha1 + "-conflict";
+  await writeEmulatorSave({ ...original, gameId });
+  await saveEmulatorStateSlot({ ...original, gameId, slot: 1, savedAt: 20, data: original.state });
+  const { blob } = createEmulatorSaveExport(await loadEmulatorSaveSlots(await readSaveById(gameId)));
+  const data = new Uint8Array([7]);
+  const thumbnail = new Uint8Array([8]);
+  await saveEmulatorStateSlot({ ...original, slot: 1, savedAt: 10, data });
+  await importEmulatorSave(blob);
+  expect(await readEmulatorStateSlotData(sha1, 1)).toMatchObject({ data: original.state, savedAt: 20 });
+  for (const slot of [1, 3]) await saveEmulatorStateSlot({ ...original, slot, savedAt: 30, data, thumbnail });
+  await importEmulatorSave(blob);
+  for (const slot of [1, 3]) {
+    expect(await readEmulatorStateSlotData(sha1, slot)).toEqual({ data, savedAt: 30, thumbnail });
   }
 });
 

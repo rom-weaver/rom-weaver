@@ -340,10 +340,9 @@ Animal Crossing: Wild World and Blue Rescue Team cover the USA and Europe versio
 
 These GameCube games accept only some regions:
 
-- Animal Crossing, Mario Party 5, Pikmin, and Pokémon Box: Europe and USA.
-- Mario Party 4, Mario Party 6, and Pikmin 2: USA.
+- Animal Crossing, Mario Kart: Double Dash!!, Pikmin, and Pokémon Box: Europe and USA.
+- Mario Party 4, Mario Party 5, Mario Party 6, Pikmin 2, and Tales of Symphonia: USA.
 - Super Monkey Ball: USA and Japan.
-- Tales of Symphonia: USA, Germany, and Japan.
 
 GameCube Ocarina of Time covers the disc it shares with Master Quest and the Collector's Edition. GameCube Majora's Mask covers the Collector's Edition. The original The Legend of Zelda and Zelda II from the Collector's Edition are not supported.
 

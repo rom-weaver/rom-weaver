@@ -193,6 +193,19 @@ describe("EmulatorSavesPanel export", () => {
     });
   });
 
+  it("exports a conflict copy that holds only slot 1 with its time", async () => {
+    const conflict = { ...SAVE, gameId: `${SAVE.gameId}-conflict`, slots: [{ slot: 1, size: 4096, savedAt: 5 }] };
+    mocks.listEmulatorSaves.mockResolvedValue([conflict]);
+    mocks.readEmulatorSave.mockResolvedValue(conflict);
+    render(<EmulatorSavesPanel />);
+    await screen.findByText("Sample Game");
+
+    fireEvent.click(screen.getByRole("button", { name: /^Export$/ }));
+
+    await waitFor(() => expect(mocks.createEmulatorSaveExport).toHaveBeenCalledTimes(1));
+    expect(mocks.createEmulatorSaveExport.mock.calls[0]?.[0].slotData).toEqual([{ slot: 1, savedAt: 5 }]);
+  });
+
   it("reports a listed save that is no longer stored instead of exporting it", async () => {
     mocks.readEmulatorSave.mockResolvedValue(undefined);
     render(<EmulatorSavesPanel />);

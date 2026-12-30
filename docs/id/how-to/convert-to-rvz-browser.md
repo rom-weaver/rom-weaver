@@ -32,7 +32,7 @@ Jika cakram masih dalam ZIP atau 7z, tambahkan arsip tersebut. Pilih citra cakra
 1. Di bagian **Output**, pilih **RVZ**.
 2. Masukkan nama berkas tanpa ekstensi.
 3. Gunakan kompresi bawaan atau buka **Options** untuk mengubah tingkat kompresi atau ukuran blok.
-4. Pilih **Compress** dan tunggu hingga proses selesai.
+4. Pilih **Compress & download** dan tunggu hingga proses selesai.
 5. Berkas `.rvz` terunduh saat sudah siap. Jika tidak tersimpan, pilih tombol **Download**.
 
 Ukuran blok bawaan adalah 131072 bita. Masukkan bilangan pangkat dua dari 32768 sampai 1073741824 bita, misalnya 32768, 65536, atau 1048576. Nilai yang tidak valid menampilkan galat sebelum kompresi dimulai.

@@ -1101,7 +1101,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.goCheats"
-msgstr ""
+msgstr "Ajouter des triches"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1231,12 +1231,17 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.create.needsModified"
-msgstr ""
+msgstr "Ajoutez votre ROM modifiée"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.needsPatches"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.needsPatchesOptional"
+msgstr "Ajoutez vos fichiers de patch (facultatif)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2910,6 +2915,11 @@ msgstr "Compresser"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.compress.runDownload"
+msgstr "Compresser et télécharger"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.containerCompressNote"
 msgstr ""
 
@@ -3062,6 +3072,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.nav.short.convert"
 msgstr "Convertir"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.runDownload"
+msgstr "Convertir et télécharger"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -12032,3 +12047,13 @@ msgstr "Les téléchargements ZIP ne sont pas disponibles dans ce navigateur."
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.archives"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.checksum.notAvailable"
+msgstr "Non disponible"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.checksum.md5Mismatch"
+msgstr "Ce fichier ne correspond pas au MD5 saisi. Il peut s’agir d’une empreinte RetroAchievements. Calculez RA pour vérifier."

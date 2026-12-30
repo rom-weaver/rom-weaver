@@ -32,9 +32,9 @@ Download an edited copy with its checksums repaired. Files stay on your device.
 | Paper Mario: The Thousand-Year Door | GameCube | `.gci` | Coins, level, Star Points, Star Pieces, Shine Sprites, Piantas, and shop points in each used slot |
 | Super Mario Sunshine | GameCube | `.gci` | Lives in each used slot |
 | Super Mario Galaxy, Super Mario Galaxy 2 | Wii | Decrypted `GameData.bin` | Star Bits, deaths, and Hungry Luma counts in each used slot |
-| Mario Kart: Double Dash!! | GameCube | `.gci` system file | Unlocked karts and features, Grand Prix results, Time Trial records, and the record name |
+| Mario Kart: Double Dash!! | GameCube, Europe and USA | `.gci` system file | Unlocked karts and features, Grand Prix results, Time Trial records, and the record name |
 | Mario Party 4 | GameCube, USA | `.gci` | Board records, total stars, unlocks, and rumble |
-| Mario Party 5 | GameCube, Europe and USA | `.gci` | Board records, total stars, unlocks, and rumble in each file |
+| Mario Party 5 | GameCube, USA | `.gci` | Board records, total stars, unlocks, and rumble in each file |
 | Mario Party 6 | GameCube, USA | `.gci` | Star Bank stars, board play counts, and rumble in each file |
 | Super Mario 64 DS | Nintendo DS | 8 KiB raw save | Unlocked characters, and the stars, coin record, and cannon of each main course |
 | New Super Mario Bros. | Nintendo DS | 8 KiB raw save | Lives, coins, power-up, stored item, and Star Coins spent |

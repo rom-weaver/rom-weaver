@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RemoteFetchError } from "../../../src/lib/remote/remote-file-fetch.ts";
 import { clearRemoteChoice, takeRemotePlay } from "../../../src/lib/remote/remote-play-request.ts";
+import { saveRemoteServer } from "../../../src/lib/remote/remote-server.ts";
 import { RemoteLibraryPanel } from "../../../src/public/react/remote-library-panel.tsx";
 import { RemotePlayRequest } from "../../../src/public/react/remote-play-request-view.tsx";
 import { RemoteServerSettings } from "../../../src/public/react/remote-server-settings.tsx";
@@ -11,7 +12,8 @@ import { RemoteChoiceHost } from "./remote-choice-host.tsx";
 
 const listRemoteFolder = vi.hoisted(() => vi.fn());
 const fetchRemoteFile = vi.hoisted(() => vi.fn());
-vi.mock("../../../src/lib/remote/remote-directory.ts", () => ({ listRemoteFolder }));
+const listRemoteFiles = vi.hoisted(() => vi.fn());
+vi.mock("../../../src/lib/remote/remote-directory.ts", () => ({ listRemoteFiles, listRemoteFolder }));
 vi.mock("../../../src/lib/remote/remote-file-fetch.ts", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../../src/lib/remote/remote-file-fetch.ts")>()),
   fetchRemoteFile,
@@ -64,6 +66,33 @@ afterEach(() => {
 });
 
 describe("RemoteLibraryPanel", () => {
+  it("adds ticked files in list order when the search hides some of them", async () => {
+    const files = [entry("01.ips"), entry("02.ips")];
+    listRemoteFolder.mockResolvedValue(files);
+    listRemoteFiles.mockResolvedValue({ files, folderCount: 1, truncated: false });
+    fetchRemoteFile.mockImplementation(async (url: string) => ({
+      cleanup: async () => undefined,
+      file: new File(["ips"], url.split("/").at(-1) ?? ""),
+    }));
+    saveRemoteServer({ kind: "webdav", rootUrl: "https://host.example/roms/", username: "" });
+    const onPick = vi.fn();
+    render(
+      <RomWeaverSettingsProvider settings={{}}>
+        <RemoteLibraryPanel browseOnOpen picker={{ accept: ".ips", multiple: true, onPick }} />
+      </RomWeaverSettingsProvider>,
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: "Select 01.ips" }));
+    fireEvent.click(screen.getByRole("button", { name: "Select 02.ips" }));
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "02" } });
+    await screen.findByRole("button", { name: "Select 02.ips" });
+    expect(screen.queryByRole("button", { name: "Select 01.ips" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Add 2 files" }));
+
+    await waitFor(() => expect(onPick).toHaveBeenCalled());
+    expect(onPick.mock.calls[0]?.[0].map((file: File) => file.name)).toEqual(["01.ips", "02.ips"]);
+  });
+
   it("lists folders, ROMs, and patches, and keeps the password out of local storage", async () => {
     renderPanel();
     connect();

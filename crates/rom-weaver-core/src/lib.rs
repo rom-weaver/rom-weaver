@@ -53,8 +53,9 @@ pub use context::{
     PatchEndpointSelection, PatchPolicy, XdeltaSecondaryMode,
 };
 pub use disc_sheet::{
-    DiscSheetKind, DiscSheetRefs, detect_disc_sheet, enumerate_disc_sheet_file_names,
-    enumerate_disc_sheet_refs, enumerate_gdi_file_offsets, parse_disc_sheet_refs_from_text,
+    CUE_HIGH_DENSITY_MARKER, CUE_SINGLE_DENSITY_MARKER, DiscSheetKind, DiscSheetRefs,
+    detect_disc_sheet, enumerate_disc_sheet_file_names, enumerate_disc_sheet_refs,
+    enumerate_gdi_file_offsets, is_cue_rem_marker, parse_disc_sheet_refs_from_text,
     sibling_gdi_path, split_byte_order_mark,
 };
 pub use env::{app_version, env_u64, env_u64_opt};

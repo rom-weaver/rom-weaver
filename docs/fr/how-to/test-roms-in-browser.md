@@ -40,7 +40,7 @@ Le menu contient les sections **Jouer**, **États de sauvegarde**, **Sauvegarde 
 
 Changer d'application ou d'onglet, ou verrouiller l'écran, met le jeu et son son en pause. Ils reprennent à votre retour si le jeu jouait. Sur Safari, le son peut rester coupé jusqu'à votre prochain appui après le retour. Sur iPhone et iPad, le jeu garde son son en mode silencieux.
 
-Vous pouvez aussi ajouter une archive ZIP ou 7z. rom-weaver affiche la progression de l'extraction, puis ouvre une ROM prise en charge de l'archive. Un CHD PlayStation, Mega Drive ou Genesis s'ouvre sans extraction, tout comme un CHD PlayStation 2. Un CHD identifié comme Sega CD ou Mega-CD n'a pas de cœur intégré et ne joue pas.
+Vous pouvez aussi ajouter une archive ZIP ou 7z. Si l’archive contient plusieurs ROM, choisissez celle à lancer. La feuille de pistes et ses pistes forment un seul choix. Un CHD PlayStation, Mega Drive ou Genesis s'ouvre sans extraction, tout comme un CHD PlayStation 2. Un CHD identifié comme Sega CD ou Mega-CD n'a pas de cœur intégré et ne joue pas.
 
 Si vous avez besoin d'un fichier d'exemple, ouvrez l'[émulateur ROM guidé](https://rom-weaver.com/rom-emulator?guide=play). Il charge une minuscule ROM NES homebrew de ce projet.
 
@@ -60,6 +60,8 @@ Un test d'émulateur ne prouve pas que chaque partie d'un patch fonctionne. Gard
 
 **Enregistrer** dans la barre du lecteur stocke un état de sauvegarde dans le prochain emplacement libre. Quand les neuf emplacements sont utilisés, **Enregistrer** remplace l'emplacement encadré. Sélectionnez **Charger** pour voir les emplacements en images, puis une image pour y revenir. **Annuler** annule une sauvegarde, un chargement ou une suppression.
 
+rom-weaver 0.30.0 a remplacé l’émulateur et les cœurs de tous les systèmes. La partie risque de mal reprendre si vous chargez un état de sauvegarde créé avec une version antérieure. Les sauvegardes effectuées dans le jeu ne sont pas concernées.
+
 Dans **États de sauvegarde**, sélectionnez le nom d'un emplacement pour le remplacer, le télécharger ou le supprimer. **Enregistrer ici ensuite** définit où écrira la prochaine sauvegarde. L'entrée **Où vous vous êtes arrêté** conserve la position du dernier **Arrêter**. **Charger un fichier d'état** charge un état téléchargé. Les raccourcis de l'émulateur utilisent les mêmes emplacements.
 
 La sauvegarde du jeu (SRAM) est enregistrée pendant que vous jouez. Sous **Sauvegarde du jeu**, vous voyez les sauvegardes récentes et pouvez en choisir une plus ancienne pour redémarrer depuis celle-ci. **Sauvegardes à conserver** définit combien d'entrées la liste garde : 3, 5, 10 ou 20. Vous pouvez aussi y exporter ou importer un fichier de sauvegarde. PlayStation 2, PSP, GameCube, Wii et Nintendo 3DS enregistrent sur une carte commune ou dans des dossiers et n'ont pas cette liste.
@@ -77,6 +79,8 @@ Exportez une sauvegarde avant d'effacer les données du navigateur ou de passer 
 5. Sélectionnez **Exporter** et gardez le fichier ZIP téléchargé.
 
 Pour restaurer la sauvegarde dans un navigateur qui a la même ROM, ouvrez **Paramètres** → **Sauvegardes et stockage**, choisissez **Importer une sauvegarde**, le ZIP exporté et **Importer**. Confirmez que le nom de ROM et le SHA-1 apparaissent sous **Sauvegardes de l'émulateur**, puis chargez la même ROM dans l'émulateur. La sauvegarde du jeu se charge automatiquement ; pour un état de sauvegarde, sélectionnez **Charger** dans la barre du lecteur, puis l'image de l'emplacement.
+
+La sauvegarde importée remplace la partie et uniquement les emplacements qu’elle contient. Si vous importez une copie en conflit, sa partie est restaurée. Chaque emplacement occupé conserve l’état le plus récent. Si l’une des deux dates manque, l’appareil garde son état local.
 
 **Exporter toutes les sauvegardes** dans **Sauvegardes et stockage** sauvegarde chaque jeu. Gardez le fichier ZIP séparé des données du navigateur. Il contient une sauvegarde JSON par jeu. Un jeu dont la sauvegarde ne peut pas être exportée manque dans l'archive et est nommé dans le panneau. Importez le fichier ZIP pour restaurer toutes les sauvegardes qu'il contient ; la page indique le nombre de sauvegardes importées. Vous pouvez aussi déposer un fichier ZIP ou JSON exporté sur n'importe quelle page ; **Sauvegardes et stockage** s'ouvre avec le fichier prêt à être importé.
 

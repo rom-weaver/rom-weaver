@@ -1259,6 +1259,11 @@ msgstr "Adicione os arquivos de patch"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.apply.needsPatchesOptional"
+msgstr "Adicione os arquivos de patch (opcional)"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.setting.rewindNote"
 msgstr "Adiciona um botão à barra. Reinicia o jogo"
 
@@ -2939,6 +2944,11 @@ msgstr "Compactar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.compress.runDownload"
+msgstr "Compactar e baixar"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.containerCompressNote"
 msgstr "O Compactar grava {formats}. Os demais são só para extração."
 
@@ -3091,6 +3101,11 @@ msgstr "Converter"
 #: src/presentation/localization/messages.ts
 msgid "ui.nav.short.convert"
 msgstr "Converter"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.runDownload"
+msgstr "Converter e baixar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6686,6 +6701,11 @@ msgstr "Nenhum dos arquivos que você adicionou pode ser usado aqui."
 #: src/presentation/localization/messages.ts
 msgid "error.NO_COMPATIBLE_PATCH"
 msgstr "Nenhum destes patches serve para esta ROM. Escolha a ROM para a qual eles foram feitos."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.checksum.notAvailable"
+msgstr "Indisponível"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10806,6 +10826,11 @@ msgstr "Este aparelho e o seu servidor têm cópias diferentes. A que você não
 #: src/presentation/localization/messages.ts
 msgid "ui.loadFailed.dialogTitle"
 msgstr "Não foi possível abrir"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.checksum.md5Mismatch"
+msgstr "Este arquivo não corresponde ao MD5 informado. O valor pode ser um hash do RetroAchievements. Calcule RA para verificar."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

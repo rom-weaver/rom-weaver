@@ -298,7 +298,7 @@ const mountCheatedRom = async () => {
   await expect.poll(() => document.getElementById("rom-weaver-input-file-unified")).not.toBeNull();
   await expect.poll(() => document.querySelector('[aria-label="Practice run steps"]')).not.toBeNull();
   selectFileInput(document.getElementById("rom-weaver-input-file-unified"), await loadFixtureFile(CHEAT_ROM));
-  await clickButtonByText("Add cheats to the patch order");
+  await clickButtonByText("Add cheats");
   await clickButtonByText("Add Make the greeting start with M");
   await clickButtonByText("Close");
   await expect.poll(getNameField, { timeout: 30000 }).toContain("[cht");

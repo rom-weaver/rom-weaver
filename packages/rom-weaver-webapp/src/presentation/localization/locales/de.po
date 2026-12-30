@@ -1355,6 +1355,11 @@ msgstr "Füge deine Patch-Dateien hinzu"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.apply.needsPatchesOptional"
+msgstr "Füge deine Patch-Dateien hinzu (optional)"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.setting.rewindNote"
 msgstr "Fügt der Leiste eine Taste hinzu. Startet das Spiel neu"
 
@@ -3035,6 +3040,11 @@ msgstr "Komprimieren"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.compress.runDownload"
+msgstr "Komprimieren und herunterladen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.containerCompressNote"
 msgstr "Komprimieren kann {formats} schreiben. Die übrigen lassen sich nur extrahieren."
 
@@ -3187,6 +3197,11 @@ msgstr "Umwandeln"
 #: src/presentation/localization/messages.ts
 msgid "ui.nav.short.convert"
 msgstr "Umwandeln"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.runDownload"
+msgstr "Umwandeln und herunterladen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6782,6 +6797,11 @@ msgstr "Keine der hinzugefügten Dateien kann hier verwendet werden."
 #: src/presentation/localization/messages.ts
 msgid "error.NO_COMPATIBLE_PATCH"
 msgstr "Keiner dieser Patches passt zu dieser ROM. Wähle die ROM, für die sie erstellt wurden."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.checksum.notAvailable"
+msgstr "Nicht verfügbar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10902,6 +10922,11 @@ msgstr "Dieses Gerät und dein Server haben unterschiedliche Kopien. Die Kopie, 
 #: src/presentation/localization/messages.ts
 msgid "ui.loadFailed.dialogTitle"
 msgstr "Das wurde nicht geöffnet"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.checksum.md5Mismatch"
+msgstr "Die Datei stimmt nicht mit dem eingegebenen MD5-Wert überein. Der Wert könnte ein RetroAchievements-Hash sein. Berechne RA zur Überprüfung."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

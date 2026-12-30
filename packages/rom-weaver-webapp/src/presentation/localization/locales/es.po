@@ -1355,6 +1355,11 @@ msgstr "Añade tus archivos de parches"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.apply.needsPatchesOptional"
+msgstr "Añade tus archivos de parches (opcional)"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.setting.rewindNote"
 msgstr "Añade un botón a la barra. Reinicia el juego"
 
@@ -3035,6 +3040,11 @@ msgstr "Comprimir"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.compress.runDownload"
+msgstr "Comprimir y descargar"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.containerCompressNote"
 msgstr "Comprimir puede escribir {formats}. El resto son solo de extracción."
 
@@ -3187,6 +3197,11 @@ msgstr "Convertir"
 #: src/presentation/localization/messages.ts
 msgid "ui.nav.short.convert"
 msgstr "Convertir"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.runDownload"
+msgstr "Convertir y descargar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6782,6 +6797,11 @@ msgstr "Ninguno de los archivos que añadiste se puede usar aquí."
 #: src/presentation/localization/messages.ts
 msgid "error.NO_COMPATIBLE_PATCH"
 msgstr "Ninguno de estos parches sirve para esta ROM. Elige la ROM para la que se hicieron."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.checksum.notAvailable"
+msgstr "No disponible"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10902,6 +10922,11 @@ msgstr "Este dispositivo y tu servidor tienen copias distintas. La que no conser
 #: src/presentation/localization/messages.ts
 msgid "ui.loadFailed.dialogTitle"
 msgstr "No se pudo abrir"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.checksum.md5Mismatch"
+msgstr "El archivo no coincide con el MD5 introducido. El valor podría ser un hash de RetroAchievements. Calcula RA para comprobarlo."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
