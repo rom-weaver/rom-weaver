@@ -42,7 +42,7 @@ Convert offers only **Raw / extracted** for a CSO or ZSO input. It does not turn
 1. Open [Compress](https://rom-weaver.com/compress-files).
 2. Add one `.iso` file.
 3. In **Output**, choose `.cso` or `.zso`.
-4. Select **Compress** and save the file when it downloads.
+4. Select **Compress & download** and save the file when it downloads.
 
 [Convert](https://rom-weaver.com/convert-files) offers the same two outputs for an `.iso`. The file must hold a whole number of 2048-byte sectors, and a raw 2352-byte CD track is refused. A GameCube or Wii disc offers neither output, because no software for those consoles reads them. For the terminal, follow [Create a CSO or ZSO from an ISO](work-with-archives.md#create-a-cso-or-zso-from-an-iso).
 
