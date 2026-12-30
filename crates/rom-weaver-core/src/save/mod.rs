@@ -51,6 +51,9 @@ pub mod schema;
 #[path = "../../tests/unit/super_mario_world.rs"]
 mod super_mario_world;
 #[cfg(test)]
+#[path = "../../tests/unit/vmu_fixtures.rs"]
+mod vmu_fixtures;
+#[cfg(test)]
 #[path = "../../tests/unit/zelda_alttp.rs"]
 mod zelda_alttp;
 
@@ -65,9 +68,10 @@ use tracing::{debug, trace};
 
 use crate::{Result, RomWeaverError, ValidationCodeError};
 
+use container::vmu_games;
 pub use container::{
-    RAW_SAVE_FILE_EXTENSIONS, SaveContainer, SaveContainerKind, unwrap_save_container,
-    unwrap_save_container_for,
+    RAW_SAVE_FILE_EXTENSIONS, SaveContainer, SaveContainerKind, is_vmu_image,
+    unwrap_save_container, unwrap_save_container_for,
 };
 use convert::raw_extension;
 pub use convert::{
@@ -492,7 +496,10 @@ impl SaveGameRegistry {
     }
 
     fn detect_selection(&self, input: &SaveDetectionInput) -> SaveRecognition {
-        if let Some(recognition) = self.detect_in_ps2_container(input) {
+        if let Some(recognition) = self
+            .detect_in_ps2_container(input)
+            .or_else(|| self.detect_in_vmu(input))
+        {
             return recognition;
         }
         let (_, input) = normalize_container_input(input, None);
@@ -533,6 +540,35 @@ impl SaveGameRegistry {
         debug!(
             found = candidates.len(),
             "detected saves in a PlayStation 2 container"
+        );
+        (!candidates.is_empty()).then(|| summarize_recognition(candidates, Vec::new()))
+    }
+
+    /// Like [`Self::detect_in_ps2_container`], for the games on a Dreamcast VMU image. Each save is
+    /// detected without a selection, so its confidence is that of a card holding it alone.
+    fn detect_in_vmu(&self, input: &SaveDetectionInput) -> Option<SaveRecognition> {
+        if input.selected_game.is_some() {
+            return None;
+        }
+        let mut candidates = Vec::new();
+        for game in vmu_games(&input.bytes) {
+            let Some((_, bytes)) = unwrap_save_container_for(&input.bytes, Some(game)) else {
+                continue;
+            };
+            let save = SaveDetectionInput {
+                bytes,
+                ..input.clone()
+            };
+            let found = self.detect_raw(&save).candidates;
+            candidates.extend(
+                found
+                    .into_iter()
+                    .filter(|candidate| candidate.identity.id == game),
+            );
+        }
+        debug!(
+            found = candidates.len(),
+            "detected saves on a Dreamcast VMU"
         );
         (!candidates.is_empty()).then(|| summarize_recognition(candidates, Vec::new()))
     }

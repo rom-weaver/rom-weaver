@@ -5,7 +5,7 @@
 //! https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/utils/common/dreamcast
 //! A VMU image is searched for [`SAVE_FILE_NAMES`] files, one game at a time.
 //! Without a selection, the first game with one readable file opens.
-//! A game with several files on one card is refused.
+//! Several files matching one [`SAVE_FILE_NAMES`] row are refused.
 
 use super::super::n64_container::swap_words;
 use super::super::schema::crc16_ccitt;
@@ -28,13 +28,15 @@ pub(in crate::save) const VMS_CRC_OFFSET: usize = 0x46;
 
 type FileNames = &'static [&'static [u8; NAME_LENGTH]];
 
-/// Catalog order determines which game opens without a selection.
+/// Row order determines which game and file open without a selection.
 const SAVE_FILE_NAMES: &[(&str, FileNames)] = &[
     (
         "marvel-vs-capcom-2-new-age-of-heroes",
         &[b"MVLVSCP2_SYS", b"MVLVS.C2_SYS"],
     ),
-    ("sonic-adventure", &[b"SONICADV_INT", b"SONICADV_SYS"]),
+    // International and Japanese saves can share a card; the first row wins.
+    ("sonic-adventure", &[b"SONICADV_INT"]),
+    ("sonic-adventure", &[b"SONICADV_SYS"]),
 ];
 
 /// Where the bytes of one game file live in the outer image.
@@ -87,8 +89,16 @@ fn vmu_root(bytes: &[u8]) -> Option<VmuRoot> {
     })
 }
 
+/// Catalog games with a save that opens on the VMU image `bytes`, in [`SAVE_FILE_NAMES`] order.
+pub(in crate::save) fn vmu_games(bytes: &[u8]) -> Vec<&'static str> {
+    let mut games: Vec<&str> = SAVE_FILE_NAMES.iter().map(|(game, _)| *game).collect();
+    games.dedup();
+    games.retain(|game| DreamcastFile::parse_vmu(bytes, Some(game)).is_some());
+    games
+}
+
 /// Whether `bytes` are a formatted VMU image, whatever games it holds.
-pub(in crate::save) fn is_vmu_image(bytes: &[u8]) -> bool {
+pub fn is_vmu_image(bytes: &[u8]) -> bool {
     vmu_root(bytes).is_some()
 }
 
@@ -515,6 +525,12 @@ mod tests {
     #[test]
     fn mixed_vmu_opens_the_selected_game() {
         let image = vmu(&[(NAME, 150), (b"SONICADV_INT", 199)]);
+        assert_sonic_opens(image, Some("sonic-adventure"));
+    }
+
+    #[test]
+    fn a_card_with_both_sonic_saves_opens_the_international_one() {
+        let image = vmu(&[(b"SONICADV_SYS", 150), (b"SONICADV_INT", 199)]);
         assert_sonic_opens(image, Some("sonic-adventure"));
     }
 

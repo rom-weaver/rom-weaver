@@ -1993,3 +1993,39 @@ fn every_playstation_profile_reports_its_game_and_region_block_label() {
         );
     }
 }
+
+#[test]
+fn a_vmu_card_with_two_games_offers_each_one() {
+    use super::vmu_fixtures::{card, marvel, sonic};
+    let registry = SaveGameRegistry::default();
+    let input = SaveDetectionInput {
+        bytes: card(&[(b"SONICADV_INT", sonic()), (b"MVLVSCP2_SYS", marvel())]),
+        selected_game: None,
+        rom_sha1: None,
+    };
+
+    let recognition = registry.detect(&input);
+    assert!(matches!(
+        recognition.outcome,
+        SaveRecognitionOutcome::Ambiguous { .. }
+    ));
+    let expected = [
+        (
+            "marvel-vs-capcom-2-new-age-of-heroes",
+            2560,
+            card(&[(b"MVLVSCP2_SYS", marvel())]),
+        ),
+        ("sonic-adventure", 5120, card(&[(b"SONICADV_INT", sonic())])),
+    ];
+    assert_eq!(recognition.candidates.len(), expected.len());
+    for (candidate, (game, size, alone)) in recognition.candidates.iter().zip(expected) {
+        assert_eq!(candidate.identity.id, game);
+        let alone = registry.detect(&SaveDetectionInput {
+            bytes: alone,
+            ..input.clone()
+        });
+        assert_eq!(alone.candidates, std::slice::from_ref(candidate), "{game}");
+        let document = registry.parse(&input, &candidate.identity).expect(game);
+        assert_eq!(document.save_size, size, "{game}");
+    }
+}
