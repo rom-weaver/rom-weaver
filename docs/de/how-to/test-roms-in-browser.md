@@ -70,7 +70,7 @@ Speicherstände und SRAM bleiben in diesem Browser. Jeder Spielstand nutzt den S
 
 ## Spielstände exportieren und wiederherstellen
 
-Exportiere einen Spielstand, bevor du Browserdaten löschst oder zu einem anderen Browser wechselst.
+Exportiere einen Spielstand, bevor du Browserdaten löschst oder zu einem anderen Browser wechselst. Nintendo 3DS speichert Spielstände in Ordnern, daher erscheinen sie nicht unter **Emulator-Spielstände**.
 
 1. Lade die ROM auf der [ROM-Emulator-Seite](https://rom-weaver.com/rom-emulator).
 2. Erstelle einen Speicherstand über die Player-Leiste oder speichere im Spiel.

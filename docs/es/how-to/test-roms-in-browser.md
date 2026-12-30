@@ -72,7 +72,7 @@ Los estados guardados y la SRAM se quedan en este navegador. Cada partida usa el
 
 ## Exportar y restaurar partidas
 
-Exporta una partida antes de borrar los datos del navegador o cambiar a otro navegador.
+Exporta una partida antes de borrar los datos del navegador o cambiar a otro navegador. Las partidas de Nintendo 3DS se guardan en carpetas y no aparecen en **Partidas del emulador**.
 
 1. Carga la ROM en la [página del ROM Emulator](https://rom-weaver.com/rom-emulator).
 2. Crea un estado guardado desde la barra del reproductor o guarda dentro del juego.
