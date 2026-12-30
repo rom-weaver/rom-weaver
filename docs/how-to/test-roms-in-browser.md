@@ -65,7 +65,7 @@ If you need a practice file, open [guided ROM Emulator](https://rom-weaver.com/r
 
 Switching apps or tabs, or locking the screen, pauses the game and its sound. Both resume when you return, if the game was playing. In Safari, the sound can stay off until your next tap after you return. On iPhone and iPad, the game keeps its sound in silent mode.
 
-You can also add a ZIP or 7z archive. rom-weaver shows the extraction progress, then opens a supported ROM from the archive.
+You can also add a ZIP or 7z archive. If the archive contains several ROMs, choose one to play. A disc sheet and its tracks count as one choice.
 
 A Sony PlayStation, Sega Mega Drive, or Genesis CHD opens without extraction. So does a PlayStation 2 CHD. A CHD identified as Sega CD or Mega-CD has no bundled core and does not play. The emulator core reads the CHD directly, so a multi-track CD plays as one file.
 
@@ -90,7 +90,7 @@ On a touch screen, a Nintendo 3DS game has a circle pad above the D-pad. A C-sti
 
 PlayStation 2 games run on the bundled [OpenPS2BIOS](https://github.com/rom-weaver/OpenPS2BIOS) BIOS and share one memory card, as on the console. The card is kept with your other emulator saves. Save states, fast forward, slow motion, and rewind are not available for PlayStation 2.
 
-Saturn games run on the bundled [SaturnOpenBios](https://github.com/rom-weaver/saturn-open-bios) BIOS. Earlier versions of rom-weaver used the emulator's built-in BIOS emulation instead, so a save state made with one of them may not resume correctly.
+Saturn games run on the bundled [SaturnOpenBios](https://github.com/rom-weaver/saturn-open-bios) BIOS.
 
 Saturn games start with the 4 MB RAM expansion cartridge inserted. Some games need it to boot. In-game saves keep working, but a save state never restores the cartridge's memory. A game that uses the cartridge can then show broken graphics or freeze.
 
@@ -220,6 +220,8 @@ A paused game larger than 128 MiB, such as a disc image, closes when another act
 
 **Save** in the player bar stores a save state in the next free slot. When all nine slots are in use, **Save** replaces the outlined slot. Select **Load** to see the slots as pictures. Select a picture to return to it.
 
+rom-weaver 0.30.0 replaced the emulator and the cores for every system. A save state from an earlier version may not resume correctly. This does not affect saves made inside the game.
+
 In **Save states**:
 
 - Select a slot's name to replace, download, or delete it. For an empty slot, **Save here next** makes the next **Save** write there.
@@ -324,9 +326,9 @@ A game that holds only the place from **Stop** shows as **Where you stopped**. I
 
 You can also drop an exported ZIP or JSON file on any page. **Saves & storage** opens with the file ready to import; select **Import** to restore it. If the drop also holds ROMs, those are opened first.
 
-An import replaces the stored save for that ROM. When one exists, the import form names it and when it last changed, so you can export it first.
+A backup replaces the in-game save and only the save-state slots it contains. Other slots stay on this device. When one exists, the import form names it and when it last changed, so you can export it first.
 
-When a game saves after another tab or an import changed its stored save, rom-weaver keeps both. The changed save stays. The game's own save is listed beside it as a **conflicting copy**. The next play uses the stored save. To use the copy instead, select **Export** beside it, then import that file. PlayStation 2 games share one memory card. Two of them open in two tabs can do this too.
+When a game saves after another tab or an import changed its stored save, rom-weaver keeps both. The changed save stays. The game's own save is listed beside it as a **conflicting copy**. The next play uses the stored save. To use the copy instead, select **Export** beside it, then import that file. This restores the copy’s in-game save. For each slot already on this device, the newer state wins. If either state lacks a save time, the device keeps its state. PlayStation 2 games share one memory card. Two of them open in two tabs can do this too.
 
 If the stored save cannot be read when a game starts, the page says so. The game then starts without it. The stored save stays, and a new in-game save goes to a conflicting copy. A new save state still replaces the stored one.
 

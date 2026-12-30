@@ -17,7 +17,7 @@ Convierte un paquete Nintendo 3DS `.cia` descifrado en una imagen `.cci` en tu n
 1. Abre [Convertir](https://rom-weaver.com/convert-files).
 2. Añade un archivo `.cia`. También puedes soltarlo aquí o usar **Elegir un archivo CIA** en esta página.
 3. En **Salida**, mantén **CCI**. Cambia el nombre del archivo si quieres.
-4. Selecciona **Convertir**.
+4. Selecciona **Convertir y descargar**.
 5. El archivo `.cci` se descarga cuando está listo. Si no se guardó, selecciona **Descargar**.
 
 Si quieres guardar el propio `.cia` en un archivo más pequeño, elige **.zcia**. Eso no crea una imagen de cartucho.

@@ -142,7 +142,7 @@ const rawSectors = (count, mode, dataOffset, sectors) => {
   return bytes;
 };
 
-const directoryRecord = (name, lba, size) => {
+export const directoryRecord = (name, lba, size) => {
   const length = 33 + name.length + (name.length % 2 === 0 ? 1 : 0);
   const record = new Uint8Array(length);
   const view = new DataView(record.buffer);

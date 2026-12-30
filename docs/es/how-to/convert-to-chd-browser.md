@@ -36,7 +36,7 @@ Añade los tres archivos a la vez, incluidas las pistas de audio. No cambies sus
 1. En **Salida**, elige **CHD**.
 2. Escribe el nombre del archivo, sin la extensión, o deja el que aparece.
 3. Mantén los códecs predeterminados o abre **Opciones** para cambiar la compresión.
-4. Selecciona **Comprimir** y espera el resultado.
+4. Selecciona **Comprimir y descargar** y espera el resultado.
 5. El archivo `.chd` se descarga cuando está listo. Si no se guarda, selecciona **Descargar**.
 
 ## Si CHD no aparece

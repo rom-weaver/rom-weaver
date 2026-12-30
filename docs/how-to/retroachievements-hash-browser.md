@@ -33,7 +33,7 @@ Each added file gets its own result card. A new drop replaces the earlier files.
 
 The field accepts hexadecimal characters and removes an optional `0x` prefix. A 32-character value could be an MD5 or an RA hash. Select **RA** and calculate it first.
 
-If RA is not selected or computed, the value can match an MD5 variant instead. For example, **Header removed** on an NES ROM can match. The notice under the field also tells you to calculate RA. Neither result calls the value wrong.
+If RA is not selected or computed, the value can match an MD5 variant instead. For example, **Header removed** on an NES ROM can match. The notice under the field also tells you to calculate RA. If the value matches no computed MD5, the field shows an error instead: the file does not match the MD5 you entered, and the value may be a RetroAchievements hash. Calculate **RA** to check it.
 
 Compare a RetroAchievements hash with **RA**. Compare a dump database or [Identify a ROM](identify-roms-browser.md) hash with **MD5**. A different MD5 does not mean the ROM is wrong.
 

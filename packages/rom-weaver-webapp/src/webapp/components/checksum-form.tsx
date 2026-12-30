@@ -70,7 +70,13 @@ const CHECKSUM_ALGORITHMS = [...ROM_WEAVER_CHECKSUM_ALGORITHMS, ROM_WEAVER_RA_CH
 const DEFAULT_ALGORITHMS: string[] = [...ROM_WEAVER_STANDARD_CHECKSUM_ALGORITHMS];
 
 type ChecksumFormProps = { pageDrop?: PageFileDrop | null };
-type ChecksumSet = { checksums: Record<string, string>; id: string; label: string };
+type ChecksumSet = {
+  checksums: Record<string, string>;
+  id: string;
+  isRaw: boolean;
+  label: string;
+  uncomputed?: string[];
+};
 type ChecksumMatch = { algorithm: string; setId: string };
 /** `match` is the first matching set; `matches` lists every set (file or variant) that equals the pasted value. */
 type CompareResult = {
@@ -89,13 +95,21 @@ const normalizeChecksumInput = (raw: string) => raw.trim().toLowerCase().replace
 /* The raw file first, then its transform variants (headerless, byte-swapped…),
    each named so a match says which bytes it describes. */
 const getChecksumSets = (file: ChecksumWorkflowFile, fileLabel: string): ChecksumSet[] => [
-  { checksums: file.checksums, id: `${file.id}:raw`, label: fileLabel },
+  {
+    checksums: file.checksums,
+    id: `${file.id}:raw`,
+    isRaw: true,
+    label: fileLabel,
+    uncomputed: file.uncomputedAlgorithms,
+  },
   ...(file.checksumVariants || [])
     .filter((variant) => variant.id !== "raw" && variant.id !== "manual")
     .map((variant) => ({
       checksums: variant.checksums as Record<string, string>,
       id: `${file.id}:${variant.id}`,
+      isRaw: false,
       label: fileLabel ? `${fileLabel} · ${variant.label}` : variant.label,
+      uncomputed: file.uncomputedAlgorithms,
     })),
 ];
 
@@ -133,14 +147,14 @@ const compareChecksum = ({
   return { uncomputed, unavailable: unavailableLabels };
 };
 
-/* The notice for a pasted digest that matched nothing. A miss is a fault only when every
-   candidate algorithm was computed for every file. */
-// The verdict for a pasted value that matches nothing; null when nothing is compared or a value matches.
 const compareMissNotice = (
   compare: CompareResult,
   expectedLength: number,
+  localizer: ReturnType<typeof useUiLocalizer>,
 ): { level: "error" | "warn"; message: string } | null => {
   if (!compare || compare.match) return null;
+  if (compare.uncomputed.length === 1 && compare.uncomputed[0] === ROM_WEAVER_RA_CHECKSUM_ALGORITHM.label)
+    return { level: "error", message: localizer.message("ui.checksum.md5Mismatch") };
   if (compare.uncomputed.length)
     return {
       level: "warn",
@@ -206,14 +220,28 @@ const ChecksumAlgorithmItem = ({
   pending: boolean;
   set: ChecksumSet;
 }) => {
+  const localizer = useUiLocalizer();
   const value = set.checksums[algorithm.id] || "";
   const className = algorithm.hexLength > 40 ? "ck-long" : undefined;
   const mark = checksumAlgorithmMark({ algorithm, compare, expected, setId: set.id });
+  const renderMissing = () => {
+    // The runtime reports a failure per file, so only the file's own set says it.
+    if (set.uncomputed?.includes(algorithm.id))
+      return set.isRaw ? (
+        <div className="ck mono static">
+          <span className="ck-k">{algorithm.label}</span>{" "}
+          <span className="ck-v">{localizer.message("ui.checksum.notAvailable")}</span>
+        </div>
+      ) : null;
+    return pending ? (
+      <PendingChecksumRow className={className} label={algorithm.label} length={algorithm.hexLength} />
+    ) : null;
+  };
   const row = value ? (
     <ChecksumRow className={className} label={algorithm.label} mark={mark} value={value} />
-  ) : pending ? (
-    <PendingChecksumRow className={className} label={algorithm.label} length={algorithm.hexLength} />
-  ) : null;
+  ) : (
+    renderMissing()
+  );
   return (
     <Fragment>
       {row}
@@ -793,7 +821,7 @@ const ChecksumForm = ({ pageDrop }: ChecksumFormProps) => {
   const compare = expectedInvalid
     ? null
     : compareChecksum({ algorithms, expected, pending: missing, sets, unavailable: getUnavailable(files, algorithms) });
-  const missNotice = compareMissNotice(compare, expected.length);
+  const missNotice = compareMissNotice(compare, expected.length, localizer);
   const fileWarnings = getFileWarnings(files, multiFile);
   const matchedVerdict = describeMatch(compare, sets);
   const activeProgress = entries.find((entry) => entry.calculating)?.progress ?? null;

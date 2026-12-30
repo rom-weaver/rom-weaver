@@ -1495,3 +1495,48 @@ fn an_ambiguous_inner_archive_does_not_suggest_select() {
     let top = label(pack.path());
     assert!(top.contains("Pass --select"), "{top}");
 }
+
+#[test]
+fn converting_an_archived_gd_cue_adds_the_opening_marker_once() {
+    let temp = setup_temp_dir();
+    let sheet = "FILE \"disc.bin\" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n\
+                 REM HIGH-DENSITY AREA\n  TRACK 02 MODE1/2352\n    INDEX 01 00:00:08\n";
+    let header = "REM SINGLE-DENSITY AREA\n";
+    let marked = format!("{header}{sheet}");
+    let offset = format!("REM note\n{marked}");
+    let spaced = format!("REM \t single-density area 1\n{sheet}");
+    for (name, input, start) in [
+        ("legacy", sheet.to_owned(), header),
+        ("marked", marked.clone(), header),
+        ("offset", offset, "REM note\nREM SINGLE-DENSITY AREA\n"),
+        ("bom", format!("\u{feff}{sheet}"), header),
+        ("spaced", spaced, "REM SINGLE-DENSITY AREA\nFILE"),
+        ("bom-marked", format!("\u{feff}{marked}"), header),
+        (
+            "lower-high",
+            sheet.replace("REM HIGH-DENSITY AREA", "rem high-density area"),
+            header,
+        ),
+        (
+            "spaced-high",
+            sheet.replace("REM HIGH", "REM \t HIGH"),
+            header,
+        ),
+    ] {
+        let zip = temp.child(format!("{name}.zip"));
+        write_zip(
+            zip.path(),
+            &[
+                ("disc.cue", input.as_bytes()),
+                ("disc.bin", &[0; 16 * 2352]),
+            ],
+        );
+        let output = temp.child(format!("{name}/disc.cue"));
+        convert(zip.path(), output.path(), &["--select", "disc.cue"], 0);
+        let cue = fs::read_to_string(output.path()).expect("cue");
+        assert!(cue.starts_with(start), "{name}: {cue}");
+        let markers = cue.to_ascii_uppercase().matches("SINGLE-DENSITY").count();
+        assert_eq!(markers, 1, "{name}: {cue}");
+        assert!(cue.contains("HIGH-DENSITY AREA"), "{name}: {cue}");
+    }
+}

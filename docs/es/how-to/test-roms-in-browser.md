@@ -40,7 +40,7 @@ El menú tiene las secciones **Juego**, **Estados guardados**, **Partida guardad
 
 El juego se pausa con su sonido al cambiar a otra aplicación o pestaña o al bloquear la pantalla, y continúa al volver. En iPhone e iPad conserva el sonido en modo silencioso.
 
-También puedes añadir un ZIP o 7z. rom-weaver muestra el progreso de la extracción y abre una ROM compatible del archivo. Una CHD de PlayStation, Mega Drive o Genesis se abre sin extraerla, como una CHD de PlayStation 2. Una CHD identificada como Sega CD o Mega-CD no tiene núcleo incluido y no se reproduce.
+También puedes añadir un ZIP o 7z. Si el archivo contiene varias ROM, elige una para jugar. La hoja de pistas y sus pistas forman una sola opción. Una CHD de PlayStation, Mega Drive o Genesis se abre sin extraerla, como una CHD de PlayStation 2. Una CHD identificada como Sega CD o Mega-CD no tiene núcleo incluido y no se reproduce.
 
 Si necesitas un archivo de práctica, abre el [ROM Emulator guiado](https://rom-weaver.com/rom-emulator?guide=play). Carga una diminuta ROM homebrew de NES de este proyecto.
 
@@ -62,6 +62,8 @@ Una prueba de emulador no demuestra que todas las partes de un parche funcionen.
 
 **Guardar** en la barra del reproductor guarda un estado en la siguiente ranura libre. Cuando las nueve ranuras están ocupadas, **Guardar** sustituye la ranura resaltada. Selecciona **Cargar** para ver las ranuras como imágenes y elige una para volver a ella. **Deshacer** revierte un guardado, una carga o un borrado.
 
+rom-weaver 0.30.0 cambió el emulador y los núcleos de todos los sistemas. Es posible que la partida no se reanude correctamente al cargar un estado de una versión anterior. Esto no afecta a las partidas guardadas dentro del juego.
+
 En **Estados guardados** puedes seleccionar el nombre de una ranura para sustituirla, descargarla o borrarla. **Guardar aquí ahora** fija dónde escribe el siguiente **Guardar**. **Donde lo dejaste** contiene el punto que guardó el último **Detener**. **Cargar un archivo de estado** carga un estado descargado. Las teclas rápidas del emulador usan las mismas ranuras.
 
 La partida del juego (SRAM) se guarda mientras juegas. **Partida guardada** lista las partidas recientes y marca la que está en uso. Selecciona una anterior para reiniciar el juego desde ella. **Partidas a conservar** decide cuántas guarda la lista: 3, 5, 10 o 20. También puedes exportar o importar un archivo de partida allí. PlayStation 2, PSP, GameCube, Wii y Nintendo 3DS no tienen lista: guardan en una tarjeta compartida o en carpetas.
@@ -79,6 +81,8 @@ Exporta una partida antes de borrar los datos del navegador o cambiar a otro nav
 5. Selecciona **Exportar** y conserva el archivo ZIP descargado.
 
 Para restaurar la partida en un navegador que tenga la misma ROM, abre **Ajustes** → **Partidas y almacenamiento**, selecciona **Importar partida**, elige el ZIP exportado de rom-weaver y selecciona **Importar**. Confirma que el nombre de la ROM y el SHA-1 aparecen en **Partidas del emulador** y carga la misma ROM en el emulador. La partida del juego se carga automáticamente; para un estado, selecciona **Cargar** en la barra del reproductor y luego la imagen de la ranura.
+
+La copia de seguridad sustituye la partida y solo las ranuras que contiene. Al importar una copia en conflicto, se restaura su partida. En cada ranura ocupada se conserva el estado más reciente. Si falta alguna de las dos fechas, se conserva el estado del dispositivo.
 
 **Partidas y almacenamiento** también acepta la exportación JSON sin comprimir anterior. Con **Exportar todas las partidas** guardas todas las partidas. Conserva el ZIP aparte de los datos del navegador. Contiene una copia JSON por juego. Un juego cuya partida no se puede exportar queda fuera y el panel muestra su nombre. Importa el ZIP para restaurar todas las partidas que contiene; la página indica cuántas se importaron. También puedes soltar un ZIP o JSON exportado en cualquier página: **Partidas y almacenamiento** se abre con el archivo listo para importar.
 

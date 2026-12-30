@@ -190,6 +190,7 @@ const getApplySampleTutorialSteps = (
 const getCheatsTutorialSteps = (
   localizer: ReturnType<typeof useUiLocalizer>,
   createPage: boolean,
+  cheatsPage: boolean,
 ): readonly SampleTutorialStep[] => [
   {
     actions: [["checks", "Checks"]],
@@ -198,7 +199,9 @@ const getCheatsTutorialSteps = (
     title: "Start with the practice ROM",
   },
   {
-    actions: [["menu", "Add cheats to the patch order"]],
+    actions: [
+      ["menu", localizer.message(cheatsPage && !createPage ? "ui.home.goCheats" : "ui.apply.tutorial.addCheats")],
+    ],
     body: "Open the cheat picker, add practice cheats, and inspect the address, value, and optional compare byte.",
     target: "#rom-weaver-row-patch-stack",
     title: "Choose cheats",
@@ -527,6 +530,7 @@ const resolveRomExpectation = ({
 /** The guided run over the form: its steps, and the practice file it links to. */
 const ApplySampleTutorial = ({
   assetBaseUrl,
+  cheatsPage,
   createPage,
   inputs,
   onClose,
@@ -534,6 +538,7 @@ const ApplySampleTutorial = ({
   tutorial,
 }: {
   assetBaseUrl: string | undefined;
+  cheatsPage: boolean;
   createPage: boolean;
   inputs: ApplyTutorialInputs;
   onClose: () => void;
@@ -543,7 +548,7 @@ const ApplySampleTutorial = ({
   const localizer = useUiLocalizer();
   const guided = {
     apply: () => getApplySampleTutorialSteps(localizer, inputs),
-    "apply-cheats": () => getCheatsTutorialSteps(localizer, createPage),
+    "apply-cheats": () => getCheatsTutorialSteps(localizer, createPage, cheatsPage),
     weave: () => getWeaveSampleTutorialSteps(localizer),
   };
   const sampleAsset = getSampleAsset(tutorial);
@@ -945,12 +950,19 @@ function ApplyWorkflowFormView({
     );
   }
 
+  // Apply cheats asks for cheats first, and patch files become an extra. Creation keeps its own order.
+  const cheatsLead = (stack?: CheatStackRenderState) => !!stack && cheatsPage && !createPage;
   const renderPatchStep = (stack?: CheatStackRenderState) => (
     <ApplyPatchStep
       cheats={stack}
+      cheatsLead={cheatsLead(stack)}
       createPage={createPage}
       disabledFlags={disabledPatchFlags}
-      emptyState={<NeedsInput onClick={openUnifiedPicker}>{localizer.message("ui.apply.needsPatches")}</NeedsInput>}
+      emptyState={
+        <NeedsInput onClick={openUnifiedPicker}>
+          {localizer.message(cheatsLead(stack) ? "ui.apply.needsPatchesOptional" : "ui.apply.needsPatches")}
+        </NeedsInput>
+      }
       expectedRomChecks={expectedRomChecks}
       fault={applyFailed}
       notice={
@@ -1034,6 +1046,7 @@ function ApplyWorkflowFormView({
       {sampleTutorial ? (
         <ApplySampleTutorial
           assetBaseUrl={assetBaseUrl}
+          cheatsPage={cheatsPage}
           createPage={createPage}
           inputs={{
             loadPractice: guidedSample.loadApplyPractice,

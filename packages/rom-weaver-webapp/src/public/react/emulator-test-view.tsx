@@ -1,3 +1,5 @@
+import { useCandidateSelection } from "./candidate-selection.tsx";
+import { useInputSelectionHandler } from "./input-selection-handler.ts";
 import { describeAgentSource, useAgentWorkflow } from "../../webapp/agent/workflow-registry.ts";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { setWorkbenchActivity } from "../../lib/activity-store.ts";
@@ -974,6 +976,21 @@ const EmulatorTestView = ({
     setLoadProgress(null);
   }, []);
 
+  const { cancelSelection, candidateSelectionDialog, selectFile } = useCandidateSelection({
+    onCancelSelection: stopLoading,
+  });
+  // Only a ZIP with no ROM asks for several entries. Taking them all, unasked, leaves the load to report that,
+  // where declining would report a cancelled selection.
+  useInputSelectionHandler(
+    "test",
+    (request) => {
+      if (!request.multiSelect) return selectFile(request);
+      const ids = request.candidates.map((candidate) => candidate.id);
+      return Promise.resolve({ id: ids[0] as string, ids });
+    },
+    active,
+  );
+
   const handleFiles = useCallback(
     async (
       files: File[],
@@ -997,6 +1014,8 @@ const EmulatorTestView = ({
         });
         return false;
       }
+      // A dialog left open for the earlier load would cancel this one when closed.
+      cancelSelection();
       loadAbortControllerRef.current?.abort();
       const abortController = new AbortController();
       loadAbortControllerRef.current = abortController;
@@ -1129,7 +1148,7 @@ const EmulatorTestView = ({
         endLoad();
       }
     },
-    [loadedGameRef, localizer, markLaunchSynced, setPreviewOnlyGameId, setSaveWarnings, stopLoading],
+    [cancelSelection, loadedGameRef, localizer, markLaunchSynced, setPreviewOnlyGameId, setSaveWarnings, stopLoading],
   );
   // A drop can carry a ROM and its battery save together; the save rides along with the ROM.
   // A save dropped alone waits for the next ROM, like a save the Save editor hands over. It survives a
@@ -1365,6 +1384,7 @@ const EmulatorTestView = ({
     restartCurrentGameWithSave(entryId);
   };
   const unloadGame = () => {
+    cancelSelection();
     loadAbortControllerRef.current?.abort();
     loadAbortControllerRef.current = null;
     if (currentGame) disposeEntry(currentGame.id);
@@ -1514,6 +1534,7 @@ const EmulatorTestView = ({
 
   return (
     <div className="emulator-test-view">
+      {candidateSelectionDialog}
       {sampleTutorialActive ? (
         <SampleTutorial
           download={{ href: resolveAssetUrl(assetBaseUrl, TEST_SAMPLE_ASSET), name: TEST_SAMPLE_ASSET }}

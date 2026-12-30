@@ -19,7 +19,7 @@ The game's partitions are copied unchanged.
 1. Open [Convert](https://rom-weaver.com/convert-files).
 2. Add one `.cia` file. You can also drop it here, or use **Choose a CIA file** on this page.
 3. In **Output**, keep **CCI**. Change the filename if you want.
-4. Select **Convert**.
+4. Select **Convert & download**.
 5. The `.cci` file downloads when it is ready. If it did not save, select the **Download** button.
 
 To store the `.cia` itself in a smaller file, pick **.zcia** instead. That does not make a cartridge image.

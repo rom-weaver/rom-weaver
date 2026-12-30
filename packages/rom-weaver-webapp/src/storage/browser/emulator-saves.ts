@@ -121,6 +121,7 @@ type EmulatorSaveRecord = {
   slots?: EmulatorStateSlotMeta[];
   /** Only on a record read from or written to an export file; never stored. */
   slotData?: EmulatorStateSlotData[];
+  conflictCopy?: boolean;
   sram?: Uint8Array;
   /** Recent in-game saves, newest first. */
   recent?: EmulatorRecentSaveMeta[];
@@ -164,6 +165,7 @@ type PendingTestSave = {
 };
 
 type SerializedEmulatorSave = {
+  conflictCopy?: boolean;
   format: typeof SAVE_FORMAT;
   version: typeof SAVE_FORMAT_VERSION | typeof SLOTS_FORMAT_VERSION;
   gameId: string;
@@ -554,9 +556,9 @@ const storeConflict = (
 };
 
 /** The first record's states win; the second fills the slots the first leaves empty. */
-const mergeSlots = (kept: EmulatorSaveRecord, other: EmulatorSaveRecord): EmulatorStateSlotMeta[] => {
+const mergeSlots = (kept: EmulatorSaveRecord, other?: EmulatorSaveRecord): EmulatorStateSlotMeta[] => {
   const occupied = new Set([...(kept.slots ?? []).map((meta) => meta.slot), ...(kept.state ? [1] : [])]);
-  return [...(kept.slots ?? []), ...(other.slots ?? []).filter((meta) => !occupied.has(meta.slot))].sort(
+  return [...(kept.slots ?? []), ...(other?.slots ?? []).filter((meta) => !occupied.has(meta.slot))].sort(
     (left, right) => left.slot - right.slot,
   );
 };
@@ -1270,9 +1272,10 @@ const deleteEmulatorStateSlot = async (gameId: string, slot: number): Promise<vo
   if (deleted) notifySaveSync({ gameId, kind: "state-deleted", slot });
 };
 
-/** Adds the state bytes an export file needs; a record with no state past slot 1 is returned unchanged. */
+/** Adds the state bytes an export file needs; a conflict needs the time even for slot 1 alone. */
 const loadEmulatorSaveSlots = async (record: EmulatorSaveRecord): Promise<EmulatorSaveRecord> => {
-  if (!record.slots?.some((meta) => meta.slot > 1)) return record;
+  if (!record.slots?.length) return record;
+  if (!(isConflictingCopy(record.gameId) || record.slots.some((meta) => meta.slot > 1))) return record;
   const slotData: EmulatorStateSlotData[] = [];
   for (const meta of record.slots) {
     const blob = await readStateBlob(meta.key);
@@ -1452,6 +1455,7 @@ const base64ToBytes = (value: unknown, label: string): Uint8Array => {
 const serializeEmulatorSave = (record: EmulatorSaveRecord): string => {
   const value: SerializedEmulatorSave = {
     format: SAVE_FORMAT,
+    conflictCopy: record.conflictCopy,
     version: record.slotData?.length ? SLOTS_FORMAT_VERSION : SAVE_FORMAT_VERSION,
     gameId: record.gameId,
     gameName: record.gameName,
@@ -1504,6 +1508,14 @@ const isSaveHeader = (value: unknown): value is Record<string, unknown> =>
   typeof value.version === "number" &&
   SUPPORTED_SAVE_FORMAT_VERSIONS.includes(value.version);
 
+// Older individual exports kept only the player-generated label after rewriting the ID.
+const isConflictExport = (value: Record<string, unknown>) =>
+  value.conflictCopy === true ||
+  (value.conflictCopy === undefined &&
+    !isConflictingCopy(String(value.gameId)) &&
+    typeof value.label === "string" &&
+    value.label.endsWith(" (conflicting copy)"));
+
 const parseEmulatorSaveExport = (value: unknown): EmulatorSaveRecord => {
   if (!isSaveHeader(value) || typeof value.gameId !== "string" || !value.gameId || typeof value.gameName !== "string") {
     throw new Error("The selected file is not a rom-weaver EmulatorJS save.");
@@ -1518,6 +1530,7 @@ const parseEmulatorSaveExport = (value: unknown): EmulatorSaveRecord => {
   return {
     gameId: value.gameId,
     gameName: value.gameName,
+    ...(isConflictExport(value) ? { conflictCopy: true } : {}),
     label: normalizeLabel(value.label, value.gameName),
     ...(state ? { state } : {}),
     ...(sram ? { sram } : {}),
@@ -1536,7 +1549,10 @@ const createEmulatorSaveExport = (
 ): { blob: Blob; fileName: string } => {
   const gameName = gameId === record.gameId ? record.gameName : gameId;
   const safeName = record.label.replace(/[^a-z0-9._-]+/gi, "-").replace(/^-+|-+$/g, "");
-  const blob = new Blob([serializeEmulatorSave({ ...record, gameId, gameName })], { type: "application/json" });
+  const redirected = gameId !== record.gameId && isConflictingCopy(record.gameId);
+  const conflictCopy = redirected || (record.label.endsWith(" (conflicting copy)") ? false : undefined);
+  const serialized = serializeEmulatorSave({ ...record, gameId, gameName, conflictCopy });
+  const blob = new Blob([serialized], { type: "application/json" });
   // An import refuses a larger file. An export of one would be a backup that cannot be restored.
   if (record.slotData?.length && blob.size > MAX_IMPORT_BYTES) {
     throw new Error("This game's save states are too large for one backup file. Delete some slots first.");
@@ -1562,71 +1578,31 @@ const occupiedSlotsOf = (record: EmulatorSaveRecord | undefined): number[] => {
   return [...slots];
 };
 
-const notifySlottedSave = ({
-  gameId,
-  next,
-  removedSlots,
-  slotData,
-}: {
-  gameId: string;
-  next: EmulatorSaveRecord;
-  removedSlots: readonly number[];
-  slotData: readonly EmulatorStateSlotData[];
-}) => {
-  if (next.sram) notifySaveSync({ data: new Uint8Array(next.sram), gameId, kind: "sram" });
-  if (next.state) notifySaveSync({ data: new Uint8Array(next.state), gameId, kind: "state", slot: 1 });
-  for (const entry of slotData) {
-    if (entry.slot > 1 && entry.state) {
-      notifySaveSync({ data: new Uint8Array(entry.state), gameId, kind: "state", slot: entry.slot });
+const importedSlots = (current: EmulatorSaveRecord | undefined, incoming: EmulatorSaveRecord, conflict: boolean) => {
+  const accepted = new Set(occupiedSlotsOf(incoming));
+  if (conflict) {
+    for (const slot of occupiedSlotsOf(current)) {
+      const local = current?.slots?.find((meta) => meta.slot === slot)?.savedAt;
+      const saved = incoming.slots?.find((meta) => meta.slot === slot)?.savedAt;
+      if (!(local && saved && local <= saved)) accepted.delete(slot);
     }
   }
-  for (const slot of removedSlots) notifySaveSync({ gameId, kind: "state-deleted", slot });
+  return accepted;
 };
 
-/** Replaces a game's record; a file with no slot list leaves the states in slots 2 and up alone. */
-const writeEmulatorSave = async (record: EmulatorSaveRecord): Promise<void> => {
-  const { slotData } = record;
-  if (slotData) {
-    await writeSlottedSave(record, slotData);
-    return;
+const notifyImportedSave = (next: EmulatorSaveRecord, accepted: Set<number>, slotData: EmulatorStateSlotData[]) => {
+  const { gameId } = next;
+  if (next.sram) notifySaveSync({ data: new Uint8Array(next.sram), gameId, kind: "sram" });
+  for (const slot of accepted) {
+    const data = slot === 1 ? next.state : slotData.find((entry) => entry.slot === slot)?.state;
+    if (data) notifySaveSync({ data: new Uint8Array(data), gameId, kind: "state", slot });
   }
-  const normalized = normalizeRecord(record);
-  if (!normalized) throw new Error("The EmulatorJS save record is incomplete.");
-  const { gameId } = normalized;
-  let hadSlot1 = false;
-  await runStateTransaction((stores) => {
-    const request = stores.games.get(gameId);
-    request.onsuccess = () => {
-      const current = normalizeRecord(request.result);
-      hadSlot1 = occupiedSlotsOf(current).includes(1);
-      const kept = current?.slots?.filter((meta) => meta.slot > 1) ?? [];
-      const slots = [...(normalized.slots?.filter((meta) => meta.slot === 1) ?? []), ...kept];
-      const next = {
-        ...normalized,
-        slots,
-        ...(current?.recent ? { recent: current.recent } : {}),
-        ...(current?.stop ? { stop: current.stop } : {}),
-        updatedAt: Date.now(),
-      };
-      putRecordListing(stores, next, {
-        additions: replacedSave(current, next),
-        done: () =>
-          deleteUnreferenced(
-            { blobs: stores.states, games: stores.games },
-            { gameId: next.gameId, keys: slotKeys(current) },
-          ),
-      });
-    };
-  });
-  announceSaves(gameId);
-  if (normalized.sram) notifySaveSync({ data: new Uint8Array(normalized.sram), gameId, kind: "sram" });
-  if (normalized.state) notifySaveSync({ data: new Uint8Array(normalized.state), gameId, kind: "state", slot: 1 });
-  else if (hadSlot1) notifySaveSync({ gameId, kind: "state-deleted", slot: 1 });
 };
 
-const writeSlottedSave = async (record: EmulatorSaveRecord, slotData: EmulatorStateSlotData[]): Promise<void> => {
+const writeEmulatorSave = async (record: EmulatorSaveRecord): Promise<void> => {
+  const slotData = record.slotData ?? [];
   const { gameId, gameName, label } = record;
-  const blobs: [string, StoredStateBlob][] = [];
+  const blobs: [number, string, StoredStateBlob][] = [];
   const slots = slotData.flatMap((entry): EmulatorStateSlotMeta[] => {
     const size = entry.slot === 1 ? record.state?.byteLength : entry.state?.byteLength;
     if (size === undefined) return [];
@@ -1635,7 +1611,7 @@ const writeSlottedSave = async (record: EmulatorSaveRecord, slotData: EmulatorSt
       ...(entry.thumbnail ? { thumbnail: copyBytes(entry.thumbnail) } : {}),
     };
     const key = blob.data || blob.thumbnail ? createStateKey(gameId, entry.slot) : undefined;
-    if (key) blobs.push([key, blob]);
+    if (key) blobs.push([entry.slot, key, blob]);
     return [{ slot: entry.slot, size, savedAt: entry.savedAt, ...(key ? { key } : {}) }];
   });
   const next = normalizeRecord({
@@ -1648,18 +1624,29 @@ const writeSlottedSave = async (record: EmulatorSaveRecord, slotData: EmulatorSt
     updatedAt: Date.now(),
   });
   if (!next) throw new Error("The EmulatorJS save record is incomplete.");
-  let removedSlots: number[] = [];
+  let accepted = new Set<number>();
   await runStateTransaction((stores) => {
     const request = stores.games.get(gameId);
     request.onsuccess = () => {
       const current = normalizeRecord(request.result);
-      const nextSlots = new Set(occupiedSlotsOf(next));
-      removedSlots = occupiedSlotsOf(current).filter((slot) => !nextSlots.has(slot));
-      for (const [key, blob] of blobs) putStateBlob(stores.states, key, blob);
+      accepted = importedSlots(current, next, !!record.conflictCopy);
+      for (const [slot, key, blob] of blobs) {
+        if (accepted.has(slot)) putStateBlob(stores.states, key, blob);
+      }
       const written = {
         ...next,
-        ...(current?.recent ? { recent: current.recent } : {}),
-        ...(current?.stop ? { stop: current.stop } : {}),
+        state: accepted.has(1) ? next.state : current?.state,
+        slots: mergeSlots(
+          {
+            ...next,
+            state: accepted.has(1) ? next.state : undefined,
+            slots: next.slots?.filter(({ slot }) => accepted.has(slot)),
+          },
+          current,
+        ),
+        ...gameKeyField(gameId, current),
+        recent: current?.recent,
+        stop: current?.stop,
       };
       putRecordListing(stores, written, {
         additions: replacedSave(current, written),
@@ -1672,7 +1659,7 @@ const writeSlottedSave = async (record: EmulatorSaveRecord, slotData: EmulatorSt
     };
   });
   announceSaves(gameId);
-  notifySlottedSave({ gameId, next, removedSlots, slotData });
+  notifyImportedSave(next, accepted, slotData);
 };
 
 const storeImportedEmulatorSave = async (record: EmulatorSaveRecord): Promise<EmulatorSaveRecord> => {
@@ -2323,7 +2310,7 @@ const storePlayerSram = async (message: EmulatorSaveMessage, data: Uint8Array, s
         return;
       }
       if (target === "conflict") {
-        // An import replaces a whole record. The copy carries the save state for when it is put to use.
+        // The copy shares the current states until either record replaces them.
         storeConflict(stores.games, gameId, { ...previous, ...copy }, (storedId) => {
           nextConflictId = storedId;
         });

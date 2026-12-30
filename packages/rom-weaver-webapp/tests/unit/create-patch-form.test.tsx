@@ -250,6 +250,33 @@ describe("CreatePatchForm", () => {
     );
   });
 
+  it("names the missing modified ROM in both prompts while only the original is loaded", async () => {
+    const { container } = renderForm(withSeams());
+    const input = container.querySelector("#patch-builder-input-file-unified") as HTMLInputElement;
+    const addRow = () => container.querySelector("#patch-builder-row-unified-drop")?.textContent || "";
+    const modifiedPrompt = () => container.querySelector("button.needs-input")?.textContent || "";
+    const stage = async (name: string) => {
+      await act(async () => {
+        Object.defineProperty(input, "files", { configurable: true, value: [new File([name], name)] });
+        fireEvent.change(input);
+      });
+    };
+
+    await stage("original.nes");
+    await vi.waitFor(() => expect(addRow()).toContain("Add your modified ROM"));
+    expect(modifiedPrompt()).toBe("Add your modified ROM");
+
+    await stage("modified.nes");
+    await vi.waitFor(() => expect(container.querySelector("button.needs-input")).toBeNull());
+    expect(addRow()).toContain("Add a ROM");
+
+    await act(async () => {
+      fireEvent.click(container.querySelector("[aria-label='Clear modified ROM']") as HTMLButtonElement);
+    });
+    await vi.waitFor(() => expect(addRow()).toContain("Add your modified ROM"));
+    expect(modifiedPrompt()).toBe("Add your modified ROM");
+  });
+
   it("stages both ROMs, exposes output controls, swaps sources, and creates a patch", async () => {
     const onComplete = vi.fn();
     const { container } = renderForm(withSeams({ onCreateComplete: onComplete }));
