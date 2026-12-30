@@ -13,6 +13,7 @@ To identify a file, use [Identify a ROM by checksum](identify-roms-browser.md). 
 
 - [Look up an existing hash](#look-up-an-existing-hash)
 - [Search by game name](#search-by-game-name)
+  - [Find the ROM a patch needs](#find-the-rom-a-patch-needs)
 - [Check your file against a result](#check-your-file-against-a-result)
 
 <!-- END doctoc -->
@@ -54,6 +55,10 @@ With [your own server](test-roms-in-browser.md#play-roms-from-your-own-server) s
 Press **Escape** to close the results and keep your search text. Press an arrow key or click the search box to reopen them.
 
 Select **Try a checksum lookup** in the empty search box, then choose the matching Tetris release.
+
+### Find the ROM a patch needs
+
+Apply has the same search. Use **Identify by checksum or game name** below its empty drop zone, or in **ROM**, to see the checksums and size of the release you need. The search is hidden when a weave or patch already names its ROM.
 
 ## Check your file against a result
 

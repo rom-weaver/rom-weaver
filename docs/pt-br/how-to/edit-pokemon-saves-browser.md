@@ -5,26 +5,14 @@ Edite saves de Pokémon (gerações I a VI). As gerações I a V alteram treinad
 <!-- START doctoc -->
 ## Table of contents
 
-- [Quais jogos funcionam?](#quais-jogos-funcionam)
 - [O que você precisa](#o-que-voc%C3%AA-precisa)
 - [Editar o save](#editar-o-save)
 - [Testar o save editado](#testar-o-save-editado)
 - [Posso editar o save de um ROM hack?](#posso-editar-o-save-de-um-rom-hack)
+- [Quais jogos funcionam?](#quais-jogos-funcionam)
 - [Relacionado](#relacionado)
 
 <!-- END doctoc -->
-
-## Quais jogos funcionam?
-
-- Game Boy: Red, Blue e Yellow.
-- Game Boy Color: Gold, Silver e Crystal.
-- Game Boy Advance: Ruby, Sapphire, Emerald, FireRed e LeafGreen.
-- Nintendo DS: Diamond, Pearl, Platinum, HeartGold, SoulSilver, Black, White, Black 2 e White 2.
-- Nintendo 3DS: X, Y, Omega Ruby e Alpha Sapphire.
-
-Para esses jogos, o editor lê os formatos de varejo em inglês. Ele não consegue alterar os Pokémon do time nem das caixas. [Campos editáveis](../../reference/save-editor.md#editable-fields) (em inglês) lista o que cada geração expõe. A geração IV não tem campos de Pokédex nem de inventário. A geração VI tem apenas dinheiro, pontos de batalha e Poké Miles.
-
-Os jogos de Pokémon Mystery Dungeon, Pokémon Trading Card Game e Pokémon Snap têm perfis próprios. Também os jogos de GameCube Pokémon Colosseum, Pokémon XD e Pokémon Box. Veja [Jogos por plataforma](../../reference/save-editor.md#games-by-platform) (em inglês).
 
 ## O que você precisa
 
@@ -54,6 +42,18 @@ Carregue a cópia no seu emulador ou selecione **Escolher ROM e testar** para jo
 ## Posso editar o save de um ROM hack?
 
 O editor lista apenas jogos de varejo. O save de um hack só abre se passar nas verificações do jogo de varejo. Passar nelas não prova que o hack usa os mesmos locais de dados. Teste a cópia editada antes de confiar nela.
+
+## Quais jogos funcionam?
+
+- Game Boy: Red, Blue e Yellow.
+- Game Boy Color: Gold, Silver e Crystal.
+- Game Boy Advance: Ruby, Sapphire, Emerald, FireRed e LeafGreen.
+- Nintendo DS: Diamond, Pearl, Platinum, HeartGold, SoulSilver, Black, White, Black 2 e White 2.
+- Nintendo 3DS: X, Y, Omega Ruby e Alpha Sapphire.
+
+Para esses jogos, o editor lê os formatos de varejo em inglês. Ele não consegue alterar os Pokémon do time nem das caixas. [Campos editáveis](../../reference/save-editor.md#editable-fields) (em inglês) lista o que cada geração expõe. A geração IV não tem campos de Pokédex nem de inventário. A geração VI tem apenas dinheiro, pontos de batalha e Poké Miles.
+
+Os jogos de Pokémon Mystery Dungeon, Pokémon Trading Card Game e Pokémon Snap têm perfis próprios. Também os jogos de GameCube Pokémon Colosseum, Pokémon XD e Pokémon Box. Veja [Jogos por plataforma](../../reference/save-editor.md#games-by-platform) (em inglês).
 
 ## Relacionado
 

@@ -12,6 +12,8 @@ Installation is covered in [Install the CLI](../how-to/install-cli.md), and the 
 - [Binary pipelines](#binary-pipelines)
 - [Reaching inside archives](#reaching-inside-archives)
 - [Convert](#convert)
+- [Trim](#trim)
+  - [Trim a folder](#trim-a-folder)
 - [Native ROM testing](#native-rom-testing)
   - [Runtime cores](#runtime-cores)
 - [Identify](#identify)
@@ -118,18 +120,6 @@ These commands accept one positional `FILE` instead of `-i`/`--input`:
 Patches stay on `--patch`. Supplying both forms is an error. `compress`, `trim`, `rename`, and `playlist` with a `.lpl` output accept multiple positional files and repeated `--input` values; mixed forms retain their command-line order. `checksum` also accepts several of either form, but not a mix of the two. The `save` commands take only a positional `SAVE`.
 
 `--` ends option parsing for filenames that start with `-`. The native aliases do not change the JSON/WASM command schema.
-
-`trim` searches folder inputs recursively; `--no-recursive` limits it to each folder's top level.
-
-A folder run of `trim` can be repeated. A file that is the output another file in the run would write, such as `game.trim.nds` beside `game.nds`, is not used as input. If that output already exists, it is kept without checking its contents, and its source counts as already trimmed. `--force` writes it again.
-
-Both cases print a warning that counts the files and names the first five. The same rules apply to `--revert` and `--extension`.
-
-Files named directly on the command line are always inputs, and their existing outputs are refused as usual. `--force` is also refused under an extension that some files already have. With `--extension xiso` over `game.iso` and `game.xiso`, `game.xiso` could be an original.
-
-`trim --output` reads its extension the way `compress` and `patch apply` do. `.zip` and `.7z` pack the trimmed file inside the archive: it carries the output name without the archive extension, ending in the file's own extension (`game.zip` holds `game.nds`). `.z3ds` (3DS ROMs; `.zcci` is accepted for a cartridge image (NCSD) and `.zcxi` for an NCCH image, while `.zcia`, `.z3dsx`, and a descriptor that does not match the file's payload are rejected), and `.xiso` and `.xiso.iso` (XISO discs, which write the rebuilt XISO itself; an XISO is never written as CHD) are accepted only for the input they suit, and any other container extension is an error. An error writes nothing, and a dry run reports it. A name that matches no container writes the trimmed file itself. GameCube and Wii discs are not trim inputs; `compress` writes them as RVZ. [Trim a ROM from the CLI](../how-to/cli-trim.md#choose-the-output-format) has the table.
-
-`trim -e`/`--extension` saves each copy beside its original, replacing the extension. `{ext}` stands for the original extension, so `--extension trim.{ext}` turns `game.nds` into `game.trim.nds`.
 
 Output flags remain `-o`/`--output` on commands that accept them. `patch create` takes `--original` with `--modified`, `--patch`, `--code`, or `--cheat`.
 
@@ -373,6 +363,32 @@ A `convert` dry run checks a plain input completely. For a container input it ch
 `convert` refuses an output that is a file the input `.cue` or `.gdi` names, even with `--force`. It also refuses a sheet from an archive that names a file outside its folder.
 
 Unpacked files go to a private temporary directory in the working directory. A conversion can need free space for the uncompressed disc as well as the output.
+
+## Trim
+
+`trim` cuts the padding off a ROM, or puts it back with `--revert`. [Trim a ROM from the CLI](../how-to/cli-trim.md) has the steps.
+
+| You pass | You get |
+| --- | --- |
+| `--output game.trim.nds` | The trimmed file. Any name that matches no container works this way. |
+| `--output game.zip` or `game.7z` | An archive with the trimmed file inside, named after the output with the file's own extension: `game.nds`. |
+| `--output game.z3ds` | A compressed 3DS ROM. `.zcci` works for a cartridge image (NCSD) and `.zcxi` for an NCCH image. |
+| `--output game.xiso` or `game.xiso.iso` | A rebuilt Xbox disc, from an XISO only. An XISO is never written as CHD. |
+| `-e`, `--extension trim.{ext}` | A copy beside each original: `game.nds` gives `game.trim.nds`. `{ext}` stands for the original extension. |
+
+Any other container extension is an error. So is one that does not suit the input, such as `.rvz` for a DS ROM, `.zcia`, `.z3dsx`, or a 3DS name that does not match the file's payload. An error writes nothing, and a dry run reports it. GameCube and Wii discs are not trim inputs; `compress` writes them as RVZ.
+
+### Trim a folder
+
+`trim` includes subfolders. `--no-recursive` stays at the folder's top level.
+
+A folder run can be repeated. These rules also apply to `--revert` and `--extension`:
+
+- A file that another file in the run would write, such as `game.trim.nds` beside `game.nds`, is not used as input.
+- An output that already exists is kept without checking its contents, and its source counts as already trimmed. `--force` writes it again.
+- A warning counts the files skipped either way and names the first five.
+
+Files named directly on the command line are always inputs, and their existing outputs are refused as usual. `--force` is refused under an extension that some files already have. With `--extension xiso` over `game.iso` and `game.xiso`, `game.xiso` could be an original.
 
 ## Native ROM testing
 

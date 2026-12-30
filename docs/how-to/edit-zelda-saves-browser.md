@@ -1,20 +1,46 @@
 # How to edit Zelda saves online
 
-Edit a Legend of Zelda save with rom-weaver's [Save Editor](https://rom-weaver.com/rom-save-editor). Supported games include Oracle of Ages, Oracle of Seasons, and A Link to the Past.
+Edit a Legend of Zelda save in your browser and download a copy with its checksums repaired. Files stay on your device.
 
-Download an edited copy with its checksums repaired. Files stay on your device.
+It works with most of the main games, from The Legend of Zelda to A Link Between Worlds, including Ocarina of Time and Majora's Mask. [See which games work](#which-games-work).
+
+You need the game's own save file, such as `.sav`, `.srm`, `.sra`, `.fla`, or `.gci`. An emulator save state does not work.
 
 <!-- START doctoc -->
 ## Table of contents
 
-- [Which games work?](#which-games-work)
-- [What do you need?](#what-do-you-need)
 - [Edit the save](#edit-the-save)
-- [Start a new A Link to the Past file](#start-a-new-a-link-to-the-past-file)
 - [Test the edited save](#test-the-edited-save)
+- [Start a new A Link to the Past file](#start-a-new-a-link-to-the-past-file)
+- [What do you need?](#what-do-you-need)
+- [Which games work?](#which-games-work)
 - [Related](#related)
 
 <!-- END doctoc -->
+
+## Edit the save
+
+1. Open [Save Editor](https://rom-weaver.com/rom-save-editor) and add the save file. Played it in the Emulator here? [Open it from there](edit-game-saves.md#other-ways-to-open-a-save).
+2. If the save holds several used files, pick the one to edit. If it asks for the game, select **Choose game profile**, pick the game and the slot you saved in, such as **The Legend of Zelda: Oracle of Ages — Slot 1**, then select **Open profile**.
+3. Check the integrity result. If it blocks editing, go back to a good backup.
+4. Change the fields. Select **Preview changes**, then **Write edited copy**. If the file did not save, select **Download edited copy**.
+
+Your original file stays unchanged. An empty slot cannot be edited; open the slot that holds your file.
+
+## Test the edited save
+
+Load the copy in your emulator. Or select **Choose ROM and test** to play it in the browser. [Test the edited copy](edit-game-saves.md#test-the-edited-copy) covers both.
+
+## Start a new A Link to the Past file
+
+[Create game saves in the browser](create-game-saves-browser.md) makes a fresh A Link to the Past save. It needs no template.
+
+## What do you need?
+
+- The game's battery save from your emulator, such as a `.sav`, `.srm`, `.sra`, `.fla`, or `.gci` file. An emulator save state does not work.
+- For Twilight Princess on Wii, the decrypted `zeldaTp.dat`. The console-encrypted `data.bin` does not open.
+- For the Nintendo 64 games, the libretro Mupen64Plus-Next combined `.srm` also opens.
+- Ocarina of Time needs the canonical big-endian byte order. The Minish Cap needs the EEPROM with its eight-byte words reversed. For those two games, the editor rejects other byte orders.
 
 ## Which games work?
 
@@ -40,45 +66,15 @@ Download an edited copy with its checksums repaired. Files stay on your device.
 
 The Oracle games do not expose item slots, seed counts, names, or location. [Save Editor support](../reference/save-editor.md#unsupported-data) lists the limits for each game.
 
-## What do you need?
+These games open without a game choice:
 
-- The game's battery save from your emulator, such as a `.sav`, `.srm`, `.sra`, `.fla`, or `.gci` file. An emulator save state does not work.
-- For Twilight Princess on Wii, the decrypted `zeldaTp.dat`. The console-encrypted `data.bin` does not open.
-- For the Nintendo 64 games, the libretro Mupen64Plus-Next combined `.srm` also opens.
-- Ocarina of Time needs the canonical big-endian byte order. The Minish Cap needs the EEPROM with its eight-byte words reversed. For those two games, the editor rejects other byte orders.
+- The Legend of Zelda, Zelda II, and A Link to the Past
+- Majora's Mask, on Nintendo 64 and GameCube
+- Ocarina of Time on GameCube
+- Four Swords Adventures, The Wind Waker, and Twilight Princess on GameCube
+- Spirit Tracks and A Link Between Worlds
 
-## Edit the save
-
-To open a save from the built-in Emulator, see [Other ways to open a save](edit-game-saves.md#other-ways-to-open-a-save). It also covers picking the game before you add the file.
-
-1. Open [Save Editor](https://rom-weaver.com/rom-save-editor).
-2. Add the save file. These games open without a game choice:
-   - The Legend of Zelda
-   - Zelda II
-   - A Link to the Past
-   - Majora's Mask
-   - Ocarina of Time and Majora's Mask on GameCube
-   - Four Swords Adventures
-   - The Wind Waker
-   - Twilight Princess on GameCube
-   - Spirit Tracks
-   - A Link Between Worlds
-
-   When a save holds several used files, pick the one to edit.
-3. For the other games, select **Choose game profile**. Pick the game and the slot you saved in, such as **The Legend of Zelda: Oracle of Ages — Slot 1**. Then select **Open profile**.
-4. Check the integrity result. If checks block editing, restore a known-good backup.
-5. Change the fields, then select **Preview changes**.
-6. Select **Write edited copy**. If the file did not save, select **Download edited copy**.
-
-Your original file stays unchanged. An empty slot cannot be edited; open the slot that holds your file.
-
-## Start a new A Link to the Past file
-
-[Create game saves in the browser](create-game-saves-browser.md) makes a fresh A Link to the Past save. It needs no template.
-
-## Test the edited save
-
-Load the copy in your emulator. Or select **Choose ROM and test** to play it in the browser. [Test the edited copy](edit-game-saves.md#test-the-edited-copy) covers both.
+The others ask you to choose.
 
 ## Related
 
