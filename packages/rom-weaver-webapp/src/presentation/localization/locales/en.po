@@ -1350,6 +1350,11 @@ msgstr "Add your patch files"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.apply.needsPatchesOptional"
+msgstr "Add your patch files (optional)"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.setting.rewindNote"
 msgstr "Adds a button to the bar. Restarts the game"
 

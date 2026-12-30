@@ -1101,7 +1101,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.goCheats"
-msgstr ""
+msgstr "Tambahkan cheat"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1231,12 +1231,17 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.create.needsModified"
-msgstr ""
+msgstr "Tambahkan ROM yang sudah diubah"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.needsPatches"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.needsPatchesOptional"
+msgstr "Tambahkan file patch Anda (opsional)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

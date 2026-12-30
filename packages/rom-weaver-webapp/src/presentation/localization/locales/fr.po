@@ -1101,7 +1101,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.goCheats"
-msgstr ""
+msgstr "Ajouter des triches"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1231,12 +1231,17 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.create.needsModified"
-msgstr ""
+msgstr "Ajoutez votre ROM modifiée"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.needsPatches"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.needsPatchesOptional"
+msgstr "Ajoutez vos fichiers de patch (facultatif)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

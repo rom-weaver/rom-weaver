@@ -1350,6 +1350,11 @@ msgstr "Füge deine Patch-Dateien hinzu"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.apply.needsPatchesOptional"
+msgstr "Füge deine Patch-Dateien hinzu (optional)"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.setting.rewindNote"
 msgstr "Fügt der Leiste eine Taste hinzu. Startet das Spiel neu"
 

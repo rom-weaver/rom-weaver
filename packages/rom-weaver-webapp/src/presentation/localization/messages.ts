@@ -816,6 +816,10 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.apply.itemCount": msg({ id: "ui.apply.itemCount", message: "{count, plural, one {# item} other {# items}}" }),
   "ui.apply.loadFailed": msg({ id: "ui.apply.loadFailed", message: "rom-weaver didn't load. Reload the page." }),
   "ui.apply.needsPatches": msg({ id: "ui.apply.needsPatches", message: "Add your patch files" }),
+  "ui.apply.needsPatchesOptional": msg({
+    id: "ui.apply.needsPatchesOptional",
+    message: "Add your patch files (optional)",
+  }),
   "ui.create.sourceMode.label": msg({ id: "ui.create.sourceMode.label", message: "Create patch from" }),
   "ui.create.sourceMode.rom": msg({ id: "ui.create.sourceMode.rom", message: "Modified ROM" }),
   "ui.create.sourceMode.patches": msg({ id: "ui.create.sourceMode.patches", message: "Patches & cheats" }),

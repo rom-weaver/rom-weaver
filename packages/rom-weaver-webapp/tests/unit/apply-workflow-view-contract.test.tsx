@@ -153,6 +153,7 @@ const cheatsStep = <div data-testid="cheats-step">cheats</div>;
 
 const renderView = ({
   cheatsOn,
+  cheatsPage,
   cheatsPresent,
   weaveMetaById,
   weaveExpectedRomChecks,
@@ -174,6 +175,7 @@ const renderView = ({
   ui,
 }: {
   cheatsOn?: boolean;
+  cheatsPage?: boolean;
   cheatsPresent?: boolean;
   weaveMetaById?: Parameters<typeof ApplyWorkflowFormView>[0]["weaveMetaById"];
   weaveExpectedRomChecks?: Parameters<typeof ApplyWorkflowFormView>[0]["weaveExpectedRomChecks"];
@@ -211,6 +213,7 @@ const renderView = ({
     <RomWeaverSettingsProvider settings={resolvedSettings}>
       <ApplyWorkflowFormView
         cheatsOn={cheatsOn}
+        cheatsPage={cheatsPage}
         cheatsPresent={cheatsPresent}
         weaveMetaById={weaveMetaById}
         cheats={({ renderStack }) =>
@@ -1442,6 +1445,20 @@ describe("apply workflow view - staged bench", () => {
     expect(drop).toBeTruthy();
     expect(cheats).toBeTruthy();
     expect(drop?.compareDocumentPosition(cheats as Node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it.each([
+    { cheatsFirst: true, mode: "apply" as const, prompt: "Add your patch files (optional)" },
+    { cheatsFirst: false, mode: "create" as const, prompt: "Add your patch files" },
+  ])("orders the cheats page prompts in $mode mode", ({ cheatsFirst, mode, prompt }) => {
+    const ui = { ...createEmptyPatcherUiState(), romInputs: [romRow("game.bin")] };
+    const { container } = renderView({ cheatsPage: true, mode, ui });
+    const patchStep = container.querySelector("#rom-weaver-row-patch-stack");
+    const drop = patchStep?.querySelector(".needs-input");
+    const cheats = container.querySelector("[data-testid=cheats-step]");
+    expect(drop?.textContent).toBe(prompt);
+    const position = cheats?.compareDocumentPosition(drop as Node) ?? 0;
+    expect(Boolean(position & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(cheatsFirst);
   });
 
   it("uses a matched title on the ROM card and keeps it out of Checks", () => {
