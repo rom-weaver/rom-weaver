@@ -1391,23 +1391,29 @@ impl CliApp {
             ensure_output_available(track, run.args.force)?;
         }
         let mut written = Vec::with_capacity(tracks.len() + 1);
+        let mut staged_set = Vec::with_capacity(tracks.len() + 1);
+        let mut stage = |target: &PathBuf, write: &dyn Fn(&Path) -> Result<()>| -> Result<()> {
+            if !target.exists() {
+                written.push(target.clone());
+            }
+            let staged = StagedOutput::new(target)?;
+            write(staged.path())?;
+            staged_set.push(staged);
+            Ok(())
+        };
         let result = tracks
             .iter()
             .try_for_each(|(source, track)| {
-                let existed = track.exists();
-                Self::write_converted(track, |staged| {
+                stage(track, &|staged| {
                     Self::place_file(source, staged, unpacked, run.context)
-                })?;
-                if !existed {
-                    written.push(track.clone());
-                }
-                Ok(())
+                })
             })
             .and_then(|()| {
-                Self::write_converted(output, |staged| {
+                stage(output, &|staged| {
                     fs::write(staged, text).io_op(IoOp::Write, staged)
                 })
-            });
+            })
+            .and_then(|()| StagedOutput::commit_all(staged_set));
         if let Err(error) = result {
             // A set without its sheet is no use, so take back the tracks this run created.
             Self::cleanup_temp_paths(&written);

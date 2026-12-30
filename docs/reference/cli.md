@@ -225,7 +225,7 @@ In human output, a dry run shows the plan and a no-write notice. JSON plans carr
 
 `--force` overwrites an output that already exists on commands that support it. Without it, a command that would overwrite stops before writing anything, except that `trim` of a folder keeps existing outputs in real and dry runs, and writes the missing ones. Commands that write a file refuse an output path that is a directory, with or without `--force`. The error reads ``output `PATH` is a directory; choose a different --output path``. Those commands are `compress`, `convert`, `trim`, `patch apply`, `patch create`, `weave create`, `save`, `header`, and `patch undo`. `extract`, `weave parse`, `save convert --format n64-files`, and a `playlist` folder layout write into a directory by design. `ingest` stops before unpacking into a directory that already holds files. `--force` overrides this. `-y`/`--yes` answers confirmations with yes; it does not choose between candidates.
 
-`--force` needs room for both files while it writes the replacement beside the existing one. If the volume fills up first, the command fails. It removes the partial replacement and leaves the existing file untouched.
+`--force` needs room for both files while it writes the replacement beside the existing one. A set of files needs room for every replacement at once. If the volume fills up first, the command fails. It removes the partial replacement and leaves the existing file untouched.
 
 rom-weaver only asks interactive questions when stdin and stderr are both terminals and neither JSON mode is active. Otherwise, it decides on its own or fails.
 
