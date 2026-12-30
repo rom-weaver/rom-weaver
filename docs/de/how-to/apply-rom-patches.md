@@ -24,7 +24,7 @@ Wende eine Übersetzung, einen ROM-Hack oder einen anderen Patch im Browser an. 
 
 Deine Original-ROM bleibt unverändert. Eine Datei `.bps`, `.ips` oder `.ups` ist ein Patch, kein Spiel. Der Emulator öffnet nur die ROM, die durch das Anwenden entsteht.
 
-Noch keine Dateien? Öffne die [geführte Übung](https://rom-weaver.com/apply-rom-patches?guide=apply) und drücke zweimal **Weiter**, um eine Homebrew-ROM und zwei Patches zu laden.
+Noch keine Dateien? Öffne die [geführte Übung](https://rom-weaver.com/apply-rom-patches?guide=apply) und drücke **Übungsdateien verwenden**, um eine Homebrew-ROM und zwei Patches zu laden.
 
 ## Was du brauchst
 

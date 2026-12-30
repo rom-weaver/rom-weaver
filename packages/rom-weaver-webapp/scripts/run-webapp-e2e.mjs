@@ -1102,14 +1102,20 @@ const runAccessibilityAudit = async (createContext, baseUrl) => {
     await guidedApply.waitFor({ state: "visible", timeout: 60_000 });
     const tutorial = page.locator(".sample-tutorial-dialog");
     // Guided Apply opens on the drop zone and loads nothing until asked, so its
-    // first step and the Identify search after it are scanned waiting for
-    // files; Continue on the search loads the practice files and moves on by
-    // itself once they are in.
+    // first step is scanned waiting for files. A patch with no ROM then brings
+    // up the Identify search, whose Continue loads the practice files and moves
+    // on by itself once they are in.
     await guidedApply.click();
     await page
       .locator('.sample-tutorial-dialog[data-step="1"][data-step-count="5"]:not([data-moving])')
       .waitFor({ state: "visible", timeout: 60_000 });
     await scanVariants(page, "guided Apply 1/5 (waiting for files)");
+    await page.locator("#rom-weaver-input-file-unified").setInputFiles({
+      buffer: Buffer.from("PATCH\0\0\0\0\x01NEOF", "latin1"),
+      mimeType: "application/octet-stream",
+      name: "early.ips",
+    });
+    await page.locator("#rom-weaver-list-patch-stack").getByText("early").first().waitFor({ timeout: 60_000 });
     await tutorial.locator(".sample-tutorial-next").click();
     for (let step = 2; step <= 5; step += 1) {
       await page

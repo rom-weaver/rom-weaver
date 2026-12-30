@@ -24,7 +24,7 @@ Ajoutez un patch à une ROM en quatre étapes avec le [patcheur ROM en ligne](ht
 
 Votre ROM d'origine reste inchangée. Un fichier `.bps`, `.ips` ou `.ups` est un patch, pas un jeu. L'émulateur n'ouvre que la ROM produite par l'application.
 
-Pas encore de fichiers ? Ouvrez l'[exercice guidé](https://rom-weaver.com/apply-rom-patches?guide=apply) et appuyez deux fois sur **Continuer** pour charger une ROM homebrew et deux patchs.
+Pas encore de fichiers ? Ouvrez l'[exercice guidé](https://rom-weaver.com/apply-rom-patches?guide=apply) et appuyez sur **Utiliser les fichiers d'exercice** pour charger une ROM homebrew et deux patchs.
 
 ## Ce qu'il vous faut
 

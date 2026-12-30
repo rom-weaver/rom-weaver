@@ -24,7 +24,7 @@ Aplique uma tradução, um ROM hack ou outro patch no navegador com este [aplica
 
 Sua ROM original não é alterada. Um arquivo `.bps`, `.ips` ou `.ups` é um patch, não um jogo. O emulador só abre a ROM criada depois da aplicação.
 
-Ainda não tem arquivos? Abra a [prática guiada](https://rom-weaver.com/apply-rom-patches?guide=apply) e pressione **Continuar** duas vezes para carregar uma ROM homebrew e dois patches.
+Ainda não tem arquivos? Abra a [prática guiada](https://rom-weaver.com/apply-rom-patches?guide=apply) e pressione **Usar arquivos de prática** para carregar uma ROM homebrew e dois patches.
 
 ## O que você precisa
 

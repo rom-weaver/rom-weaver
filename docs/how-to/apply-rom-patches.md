@@ -36,7 +36,7 @@ Add a translation, ROM hack, or other patch to a ROM in four steps with the free
 
 ## Patch a ROM in four steps
 
-To use the practice ROM, open the [guided patcher](https://rom-weaver.com/apply-rom-patches?guide=apply). Press **Continue** twice without adding files to load the ROM and patches.
+To use the practice ROM, open the [guided patcher](https://rom-weaver.com/apply-rom-patches?guide=apply). Press **Use practice files** to load the ROM and patches.
 
 1. Open the [online ROM patcher](https://rom-weaver.com/apply-rom-patches).
 2. Drop your clean ROM and the IPS, BPS, UPS, or xdelta patch into **Inputs**.
@@ -92,7 +92,7 @@ The resulting cards separate **ROM**, **Patches & Cheats**, and **Apply** contro
 
 New here? **Try with sample files** [stages the practice ROM and patches](https://rom-weaver.com/apply-rom-patches?guide=apply-sample) at once. Find it beside the Apply link at the top of this guide, or in the empty Apply workflow's practice menu. Nothing is applied or downloaded until you choose **Apply**. It never replaces files you already added.
 
-[Your first patch](../tutorials/first-patch.md) supplies homebrew files. [Guided Apply](https://rom-weaver.com/apply-rom-patches?guide=apply) waits for your files; **Continue** with none, past the Identify search, loads samples. The [cheats tour](https://rom-weaver.com/apply-rom-patches?guide=apply-cheats) supplies a sample code. [Input routes](../reference/guided-runs.md#ways-files-get-into-apply) lists other ways to add files.
+[Your first patch](../tutorials/first-patch.md) supplies homebrew files. [Guided Apply](https://rom-weaver.com/apply-rom-patches?guide=apply) waits for your files, or loads samples with **Use practice files**. The [cheats tour](https://rom-weaver.com/apply-rom-patches?guide=apply-cheats) supplies a sample code. [Input routes](../reference/guided-runs.md#ways-files-get-into-apply) lists other ways to add files.
 
 ## Apply a BPS patch
 

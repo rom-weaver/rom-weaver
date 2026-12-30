@@ -26,7 +26,7 @@ Antarmuka aplikasi belum tersedia dalam bahasa Indonesia. Karena itu, nama tombo
 
 ROM asli Anda tidak berubah. Berkas `.bps`, `.ips`, atau `.ups` adalah patch, bukan gim. Emulator hanya dapat membuka ROM yang dihasilkan setelah patch diterapkan.
 
-Belum punya berkas? Buka [latihan terpandu](https://rom-weaver.com/apply-rom-patches?guide=apply), lalu tekan **Continue** dua kali untuk memuat ROM homebrew dan dua patch.
+Belum punya berkas? Buka [latihan terpandu](https://rom-weaver.com/apply-rom-patches?guide=apply), lalu tekan **Gunakan berkas latihan** untuk memuat ROM homebrew dan dua patch.
 
 ## Yang Anda perlukan
 

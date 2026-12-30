@@ -240,13 +240,12 @@ const renderView = ({
   );
 };
 
-// Guided Apply's first Continue moves to the other way in, the Identify search
-// under the empty drop zone; Continue there, with no files in, loads the
-// practice files.
-const continueToIdentify = async (dialog: HTMLElement) => {
-  fireEvent.click(within(dialog).getByRole("button", { name: "Continue" }));
-  await waitFor(() => expect(dialog.dataset.step).toBe("2"));
+// Guided Apply opens on an empty drop zone, where one button loads the practice files.
+const pressUsePracticeFiles = async (dialog: HTMLElement) => {
   await waitFor(() => expect(dialog.hasAttribute("data-moving")).toBe(false));
+  const button = within(dialog).getByRole("button", { name: "Use practice files" });
+  expect(button.getAttribute("aria-disabled")).toBeNull();
+  fireEvent.click(button);
 };
 
 describe("checksum mismatch recovery", () => {
@@ -581,7 +580,7 @@ describe("apply workflow view - empty bench", () => {
     expect(forms[0]?.classList.contains("identify-search--compact")).toBe(true);
   });
 
-  it("opens guided Apply on the drop zone and loads the practice files only on Continue", async () => {
+  it("opens guided Apply on the drop zone and loads the practice files only when asked", async () => {
     const onUnifiedDrop = vi.fn();
     const fetchMock = vi.fn().mockResolvedValue({
       blob: () => Promise.resolve(new Blob(["sample"], { type: "application/zip" })),
@@ -599,23 +598,19 @@ describe("apply workflow view - empty bench", () => {
     // Nothing reaches the bench the reader did not put there.
     expect(fetchMock).not.toHaveBeenCalled();
     expect(onUnifiedDrop).not.toHaveBeenCalled();
+    // The card frames the drop zone alone, not the page text under it.
+    await waitFor(() =>
+      expect(
+        container.querySelector("#rom-weaver-row-unified-drop")?.classList.contains("sample-tutorial-target"),
+      ).toBe(true),
+    );
     // The practice files are offered as a download to add by hand...
     expect(within(dialog).getByRole("link", { name: "Download first-weave.zip" }).getAttribute("href")).toBe(
       "/first-weave.zip",
     );
-    // ...or Continue moves to the other way in: the Identify search, framed
-    // while the bench is still empty.
-    await continueToIdentify(dialog);
-    expect(dialog.textContent).toContain("Or identify your original ROM");
-    await waitFor(() =>
-      expect(container.querySelector(".identify-search")?.classList.contains("sample-tutorial-target")).toBe(true),
-    );
-    expect(fetchMock).not.toHaveBeenCalled();
-    // Continue there, with no files in, loads them onto the bench.
-    const next = within(dialog).getByRole("button", { name: "Continue" });
-    expect(next.getAttribute("aria-disabled")).toBeNull();
-    fireEvent.click(next);
-    expect(dialog.dataset.step).toBe("2");
+    // ...or one press loads them onto the bench.
+    await pressUsePracticeFiles(dialog);
+    expect(dialog.dataset.step).toBe("1");
     await vi.waitFor(() => expect(onUnifiedDrop).toHaveBeenCalledOnce());
     const [files] = onUnifiedDrop.mock.calls[0] as [File[]];
     expect(fetchMock).toHaveBeenCalledWith("/first-weave.zip");
@@ -623,24 +618,49 @@ describe("apply workflow view - empty bench", () => {
     expect(shouldIdentifySource(files[0])).toBe(false);
   });
 
-  it("keeps guided Apply on its Identify step when the practice files fail to load", async () => {
+  it("moves guided Apply to the Identify search when only a patch is in", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ blob: () => Promise.resolve(new Blob(["sample"])), ok: true });
+    vi.stubGlobal("fetch", fetchMock);
+    const { container } = renderView({
+      onUnifiedDrop: vi.fn(),
+      patches: [patchItem("hack.ips")],
+      ui: createEmptyPatcherUiState(),
+    });
+
+    act(() => requestGuidedSampleStart("apply"));
+    const dialog = document.querySelector(".sample-tutorial-dialog") as HTMLElement;
+    await waitFor(() => expect(dialog.hasAttribute("data-moving")).toBe(false));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Continue" }));
+    await waitFor(() => expect(dialog.dataset.step).toBe("2"));
+    await waitFor(() => expect(dialog.hasAttribute("data-moving")).toBe(false));
+    expect(dialog.textContent).toContain("Or identify your original ROM");
+    await waitFor(() =>
+      expect(container.querySelector(".identify-search")?.classList.contains("sample-tutorial-target")).toBe(true),
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+    // Continue there loads the practice files.
+    fireEvent.click(within(dialog).getByRole("button", { name: "Continue" }));
+    expect(dialog.dataset.step).toBe("2");
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/first-weave.zip"));
+  });
+
+  it("keeps guided Apply on its first step when the practice files fail to load", async () => {
     const onUnifiedDrop = vi.fn();
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 503 }));
     renderView({ onUnifiedDrop, ui: createEmptyPatcherUiState() });
 
     act(() => requestGuidedSampleStart("apply"));
     const dialog = document.querySelector(".sample-tutorial-dialog") as HTMLElement;
-    await continueToIdentify(dialog);
-    fireEvent.click(within(dialog).getByRole("button", { name: "Continue" }));
+    await pressUsePracticeFiles(dialog);
 
     await waitFor(() => {
       expect(within(dialog).getByRole("status").textContent).toBe(
         "Couldn't load the practice files. Check your connection and try again.",
       );
-      expect(within(dialog).getByRole("button", { name: "Continue" }).getAttribute("aria-busy")).toBeNull();
+      expect(within(dialog).getByRole("button", { name: "Use practice files" }).getAttribute("aria-busy")).toBeNull();
     });
     expect(document.querySelector(".sample-tutorial-dialog")).toBe(dialog);
-    expect(dialog.dataset.step).toBe("2");
+    expect(dialog.dataset.step).toBe("1");
     expect(onUnifiedDrop).not.toHaveBeenCalled();
   });
 
@@ -855,8 +875,7 @@ describe("apply workflow view - empty bench", () => {
 
     act(() => requestGuidedSampleStart("apply"));
     const dialog = document.querySelector(".sample-tutorial-dialog") as HTMLElement;
-    await continueToIdentify(dialog);
-    fireEvent.click(within(dialog).getByRole("button", { name: "Continue" }));
+    await pressUsePracticeFiles(dialog);
 
     const card = container.querySelector("#rom-weaver-pending-drops .rw-pending .card.pending-card");
     expect(card?.textContent).toContain("first-weave");
