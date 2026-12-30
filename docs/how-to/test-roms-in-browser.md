@@ -325,9 +325,9 @@ A game that holds only the place from **Stop** shows as **Where you stopped**. I
 
 You can also drop an exported ZIP or JSON file on any page. **Saves & storage** opens with the file ready to import; select **Import** to restore it. If the drop also holds ROMs, those are opened first.
 
-A backup replaces the in-game save and only the save-state slots it contains. Other slots stay on this device. When one exists, the import form names it and when it last changed, so you can export it first.
+A backup replaces the in-game save only if it contains one. If it contains only save states, you keep your in-game save. Slots missing from the backup also stay on this device. The import form shows the name and date of the existing save so you can export it first.
 
-When a game saves after another tab or an import changed its stored save, rom-weaver keeps both. The changed save stays. The game's own save is listed beside it as a **conflicting copy**. The next play uses the stored save. To use the copy instead, select **Export** beside it, then import that file. This restores the copy’s in-game save. For each slot already on this device, the newer state wins. If either state lacks a save time, the device keeps its state. PlayStation 2 games share one memory card. Two of them open in two tabs can do this too.
+When a game saves after another tab or an import changed its stored save, rom-weaver keeps both. The changed save stays. The game's own save is listed beside it as a **conflicting copy**. The next play uses the stored save. To use the copy instead, select **Export** beside it, then import that file. This restores the copy’s in-game save if it has one. For each slot already on this device, the newer state wins. If either state lacks a save time, the device keeps its state. PlayStation 2 games share one memory card. Two of them open in two tabs can do this too.
 
 If the stored save cannot be read when a game starts, the page says so. The game then starts without it. The stored save stays, and a new in-game save goes to a conflicting copy. A new save state still replaces the stored one.
 

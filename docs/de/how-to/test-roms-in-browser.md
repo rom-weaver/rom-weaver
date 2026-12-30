@@ -80,7 +80,7 @@ Exportiere einen Spielstand, bevor du Browserdaten löschst oder zu einem andere
 
 Um den Spielstand in einem Browser mit derselben ROM wiederherzustellen, öffne **Einstellungen** → **Spielstände & Speicher**, wähle **Spielstand importieren**, die exportierte ZIP-Datei und **Importieren**. Bestätige, dass ROM-Name und SHA-1 unter **Emulator-Spielstände** erscheinen, und lade dann dieselbe ROM im Emulator. Der Spielstand des Spiels lädt automatisch; für einen Speicherstand wähle **Laden** in der Player-Leiste und dann das Bild des Slots.
 
-Ein Backup ersetzt den Spielstand und nur die darin enthaltenen Slots. Beim Import einer Konfliktkopie wird der Spielstand übernommen. Für jeden belegten Slot gilt der neuere Speicherstand. Fehlt eine der beiden Zeitangaben, bleibt der Speicherstand auf diesem Gerät erhalten.
+Ein Backup ersetzt den Spielstand nur, wenn es selbst einen enthält. Nicht enthaltene Slots bleiben auf diesem Gerät. Das gilt auch für Konfliktkopien. Für jeden belegten Slot gilt der neuere Speicherstand. Fehlt eine der beiden Zeitangaben, bleibt der Speicherstand auf diesem Gerät erhalten.
 
 Mit **Alle Spielstände exportieren** in **Spielstände & Speicher** sicherst du jeden Spielstand. Behalte die ZIP-Datei getrennt von Browserdaten. Sie enthält eine JSON-Sicherung pro Spiel. Ein Spiel, dessen Spielstand sich nicht exportieren lässt, fehlt darin und wird im Bereich genannt. Importiere die ZIP-Datei, um alle enthaltenen Spielstände wiederherzustellen; die Seite nennt die Anzahl der importierten Sicherungen. Du kannst eine exportierte ZIP- oder JSON-Datei auch auf einer beliebigen Seite ablegen; **Spielstände & Speicher** öffnet sich dann mit der Datei zum Importieren.
 

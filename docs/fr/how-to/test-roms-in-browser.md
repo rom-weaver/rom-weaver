@@ -80,7 +80,7 @@ Exportez une sauvegarde avant d'effacer les données du navigateur ou de passer 
 
 Pour restaurer la sauvegarde dans un navigateur qui a la même ROM, ouvrez **Paramètres** → **Sauvegardes et stockage**, choisissez **Importer une sauvegarde**, le ZIP exporté et **Importer**. Confirmez que le nom de ROM et le SHA-1 apparaissent sous **Sauvegardes de l'émulateur**, puis chargez la même ROM dans l'émulateur. La sauvegarde du jeu se charge automatiquement ; pour un état de sauvegarde, sélectionnez **Charger** dans la barre du lecteur, puis l'image de l'emplacement.
 
-La sauvegarde importée remplace la partie et uniquement les emplacements qu’elle contient. Si vous importez une copie en conflit, sa partie est restaurée. Chaque emplacement occupé conserve l’état le plus récent. Si l’une des deux dates manque, l’appareil garde son état local.
+La sauvegarde importée ne remplace la partie que si elle en contient une. Les emplacements absents de la sauvegarde restent sur cet appareil. Ces règles valent aussi pour les copies en conflit. Chaque emplacement occupé conserve l’état le plus récent. Si l’une des deux dates manque, l’appareil garde son état local.
 
 **Exporter toutes les sauvegardes** dans **Sauvegardes et stockage** sauvegarde chaque jeu. Gardez le fichier ZIP séparé des données du navigateur. Il contient une sauvegarde JSON par jeu. Un jeu dont la sauvegarde ne peut pas être exportée manque dans l'archive et est nommé dans le panneau. Importez le fichier ZIP pour restaurer toutes les sauvegardes qu'il contient ; la page indique le nombre de sauvegardes importées. Vous pouvez aussi déposer un fichier ZIP ou JSON exporté sur n'importe quelle page ; **Sauvegardes et stockage** s'ouvre avec le fichier prêt à être importé.
 

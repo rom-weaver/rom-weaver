@@ -1597,6 +1597,9 @@ const notifyImportedSave = (next: EmulatorSaveRecord, accepted: Set<number>, slo
   }
 };
 
+const retainedSram = (current: EmulatorSaveRecord | undefined, incoming: EmulatorSaveRecord) =>
+  current?.sram && !incoming.sram ? { sram: current.sram, updatedAt: current.updatedAt } : {};
+
 const writeEmulatorSave = async (record: EmulatorSaveRecord): Promise<void> => {
   const slotData = record.slotData ?? [];
   const { gameId, gameName, label } = record;
@@ -1633,6 +1636,7 @@ const writeEmulatorSave = async (record: EmulatorSaveRecord): Promise<void> => {
       }
       const written = {
         ...next,
+        ...retainedSram(current, next),
         state: accepted.has(1) ? next.state : current?.state,
         slots: mergeSlots(
           {

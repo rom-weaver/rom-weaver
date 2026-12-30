@@ -43,6 +43,16 @@ afterEach(async () => {
   }
 });
 
+it("keeps the in-game save in IndexedDB when a backup contains only a state", async () => {
+  const sram = new Uint8Array([2, 0]);
+  await writeEmulatorSave({ ...original, sram });
+  const { updatedAt } = await readSave();
+  const state = new Uint8Array([3, 4]);
+  await importEmulatorSave(createEmulatorSaveExport({ ...original, state, sram: undefined }).blob);
+  expect(await readSave()).toMatchObject({ state, sram, updatedAt });
+  expect((await readSave()).recent).toBeUndefined();
+});
+
 it("restores a conflict slot only over an older state and leaves omitted slots intact", async () => {
   const gameId = sha1 + "-conflict";
   await writeEmulatorSave({ ...original, gameId });
