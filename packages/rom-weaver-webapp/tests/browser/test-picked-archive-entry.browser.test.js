@@ -2,7 +2,7 @@ import { EmulatorTestView } from "../../src/public/react/emulator-test-view.tsx"
 import { disposeEntry, getEmulatorSessionState } from "../../src/public/react/emulator-session-store.ts";
 import { browserRuntime } from "../../src/platform/browser/workflow-runtime.ts";
 import { buildPbp, buildPbpDiscBytes } from "../wasm/pbp-fixture.mjs";
-import { createElement } from "react";
+import { createElement, useState } from "react";
 import { expect, test } from "vitest";
 import { loadEmulatorRom, releaseLoadedEmulatorRom } from "../../src/public/react/components/emulator-load-rom.ts";
 import { CreatePatchForm } from "../../src/public/react/create-patch-form.tsx";
@@ -250,6 +250,54 @@ test.each(["pick", "cancel", "one ROM and text"])("Emulator archive drop: %s", {
   } finally {
     for (const entry of getEmulatorSessionState().entries) disposeEntry(entry.id);
   }
+});
+
+const dropOnEmulator = (file) => {
+  const dataTransfer = new DataTransfer();
+  dataTransfer.items.add(file);
+  const input = document.getElementById("emulator-test-file-input");
+  input.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer }));
+};
+
+test("Emulator drops the first archive's dialog when a second archive is dropped", { timeout: 90000 }, async () => {
+  // A drop outside the drop zone reaches the view as `pageDrop`, even with its dialog open.
+  let setPageDrop;
+  const Host = () => {
+    const [pageDrop, set] = useState(null);
+    setPageDrop = set;
+    return createElement(EmulatorTestView, { pageDrop });
+  };
+  mount(createElement(Host));
+  await expect.poll(() => document.getElementById("emulator-test-file-input")).not.toBeNull();
+  const dialog = () => document.querySelector(".select-modal");
+  // The engine waits on the first dialog, so both archives MUST be built before it opens.
+  const second = await zipEntriesToFile([nesEntry("c.nes", 3), nesEntry("d.nes", 4)], "second.zip");
+  dropOnEmulator(await zipOfTwoRoms());
+  await expect.poll(() => dialog()?.textContent ?? "", { timeout: 10000 }).toContain("b.nes");
+  setPageDrop({ id: 1, files: [second] });
+  try {
+    await expect.poll(() => dialog()?.textContent ?? "", { timeout: 10000 }).toContain("d.nes");
+    expect(dialog().textContent).not.toContain("b.nes");
+    await clickCandidateSelectionOption("d.nes");
+    const checksum = await sha1Of(nesBytes(4));
+    await expect.poll(() => getEmulatorSessionState().entries[0]?.checksum, { timeout: 10000 }).toBe(checksum);
+    expect(dialog()).toBeNull();
+  } finally {
+    for (const entry of getEmulatorSessionState().entries) disposeEntry(entry.id);
+  }
+});
+
+test("Emulator reports a ZIP of patches as having no ROM, without asking", { timeout: 90000 }, async () => {
+  mount(createElement(EmulatorTestView));
+  await expect.poll(() => document.getElementById("emulator-test-file-input")).not.toBeNull();
+  const patches = ["one.ips", "two.ips"].map((name) => fileOf(name, "PATCHEOF"));
+  dropOnEmulator(await zipEntriesToFile(patches, "patches.zip"));
+  const dialog = () => document.querySelector(".select-modal");
+  const alert = () => document.querySelector('[role="alert"]')?.textContent ?? "";
+  await expect.poll(() => Boolean(alert() || dialog()), { timeout: 30000 }).toBe(true);
+  expect(dialog()).toBeNull();
+  expect(alert()).toContain("The archive did not produce any files for EmulatorJS.");
+  expect(getEmulatorSessionState().entries).toHaveLength(0);
 });
 
 test("Emulator offers a cue sheet and its track as one game", async () => {

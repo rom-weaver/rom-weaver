@@ -762,8 +762,9 @@ const readEmulatorRom = async (
     ...(picked ? { interactiveSelectionEnabled: false } : {}),
     ...(select ? { select } : {}),
     preserveNestedFormats: chd ? ["pbp"] : ["pbp", "chd"],
-    // Earlier saves of an archived disc are stored under the SHA-1 of all its tracks in one BIN.
-    ...(options.archivedChd ? { splitBin: false } : {}),
+    // A CHD MUST extract without asking. Earlier saves of an archived one are stored under the SHA-1 of all its
+    // tracks in one BIN, and of one on its own under the SHA-1 of its tracks split apart.
+    ...(chd ? { splitBin: !options.archivedChd } : {}),
     onProgress,
     signal: options.signal,
   });

@@ -954,8 +954,20 @@ const EmulatorTestView = ({
     setLoadProgress(null);
   }, []);
 
-  const { candidateSelectionDialog, selectFile } = useCandidateSelection({ onCancelSelection: stopLoading });
-  useInputSelectionHandler("test", (request) => selectFile({ ...request, multiSelect: false }), active);
+  const { cancelSelection, candidateSelectionDialog, selectFile } = useCandidateSelection({
+    onCancelSelection: stopLoading,
+  });
+  // Only a ZIP with no ROM asks for several entries. Taking them all, unasked, leaves the load to report that,
+  // where declining would report a cancelled selection.
+  useInputSelectionHandler(
+    "test",
+    (request) => {
+      if (!request.multiSelect) return selectFile(request);
+      const ids = request.candidates.map((candidate) => candidate.id);
+      return Promise.resolve({ id: ids[0] as string, ids });
+    },
+    active,
+  );
 
   const handleFiles = useCallback(
     async (
@@ -980,6 +992,8 @@ const EmulatorTestView = ({
         });
         return false;
       }
+      // A dialog left open for the earlier load would cancel this one when closed.
+      cancelSelection();
       loadAbortControllerRef.current?.abort();
       const abortController = new AbortController();
       loadAbortControllerRef.current = abortController;
@@ -1109,7 +1123,7 @@ const EmulatorTestView = ({
         endLoad();
       }
     },
-    [loadedGameRef, localizer, setPreviewOnlyGameId, setSaveWarnings, stopLoading],
+    [cancelSelection, loadedGameRef, localizer, setPreviewOnlyGameId, setSaveWarnings, stopLoading],
   );
   // A drop can carry a ROM and its battery save together; the save rides along with the ROM.
   // A save dropped alone waits for the next ROM, like a save the Save editor hands over. It survives a
@@ -1345,6 +1359,7 @@ const EmulatorTestView = ({
     restartCurrentGameWithSave(entryId);
   };
   const unloadGame = () => {
+    cancelSelection();
     loadAbortControllerRef.current?.abort();
     loadAbortControllerRef.current = null;
     if (currentGame) disposeEntry(currentGame.id);

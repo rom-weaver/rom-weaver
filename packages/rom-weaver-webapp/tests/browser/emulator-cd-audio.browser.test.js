@@ -1,6 +1,12 @@
+import { createElement } from "react";
 import { describe, expect, it } from "vitest";
 import { browserRuntime } from "../../src/platform/browser/workflow-runtime.ts";
 import { loadEmulatorRom } from "../../src/public/react/components/emulator-load-rom.ts";
+import { disposeEntry, getEmulatorSessionState } from "../../src/public/react/emulator-session-store.ts";
+import { EmulatorTestView } from "../../src/public/react/emulator-test-view.tsx";
+import { installPatcherTestHooks, mount, selectFileInput } from "./patcher-test-shared.js";
+
+installPatcherTestHooks();
 
 // A made-up two-track disc, extracted and bundled here by the real engine.
 const RAW_SECTOR_BYTES = 2352;
@@ -133,6 +139,22 @@ describe.each(cases)("a %s disc with an audio track, from %s", (platform, _sourc
     }
   }, 60_000);
 });
+
+it("the Emulator page splits a CHD on its own into tracks without asking", async () => {
+  mount(createElement(EmulatorTestView));
+  const input = () => document.getElementById("emulator-test-file-input");
+  await expect.poll(input).not.toBeNull();
+  selectFileInput(input(), await toChd(saturn));
+  const dialog = () => document.querySelector(".select-modal");
+  const entry = () => getEmulatorSessionState().entries[0];
+  try {
+    await expect.poll(() => Boolean(entry() || dialog()), { timeout: 30_000 }).toBe(true);
+    expect(dialog()).toBeNull();
+    expect(entry().fileName).toBe("disc.zip");
+  } finally {
+    for (const { id } of getEmulatorSessionState().entries) disposeEntry(id);
+  }
+}, 60_000);
 
 const TRACK_NAMES = ["Game (Track 1).bin", "Game (Track 2).bin"];
 const sheetNaming = (prefix) =>
