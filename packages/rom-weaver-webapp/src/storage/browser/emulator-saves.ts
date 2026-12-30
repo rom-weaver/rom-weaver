@@ -2519,8 +2519,10 @@ const flushEmulatorPlayerSave = async (gameId: string): Promise<void> => {
   await write;
 };
 
-/** Whether `data` is the stored place of a game whose in-game save was replaced since it was taken. */
-const isOutdatedPlace = async (gameId: string, data: Uint8Array): Promise<boolean> => {
+/** Whether loading `data` brings back save memory older than the stored save that the player holds. */
+const isOutdatedPlace = async ({ gameId, stored }: EmulatorSaveSession, data: Uint8Array): Promise<boolean> => {
+  // A PlayStation state holds no memory card, so the player keeps the card it loaded.
+  if (stored?.sram && isPsxCard(stored.sram)) return false;
   try {
     if (!(await readEmulatorSave(gameId))?.stop?.outdated) return false;
     const place = await readEmulatorStopState(gameId);
@@ -2534,7 +2536,7 @@ const isOutdatedPlace = async (gameId: string, data: Uint8Array): Promise<boolea
 /** Call this before a running player loads the stored place, so an outdated one keeps its save apart. */
 const keepEmulatorPlaceApart = async (gameId: string, data: Uint8Array): Promise<boolean> => {
   const session = players.get(gameId);
-  if (!(session && (await isOutdatedPlace(gameId, data)))) return false;
+  if (!(session && (await isOutdatedPlace(session, data)))) return false;
   session.keepsApart = true;
   return true;
 };
@@ -2543,7 +2545,7 @@ const sendResumeState = async (session: EmulatorSaveSession) => {
   const data = copyBytes(session.events.takeResumeState?.());
   if (!data) return;
   // Loading it brings the older save memory back.
-  if (await isOutdatedPlace(session.gameId, data)) session.keepsApart = true;
+  if (await isOutdatedPlace(session, data)) session.keepsApart = true;
   postToSession(session, { data, gameId: session.gameId, kind: "load-state", resume: true, source: MESSAGE_SOURCE });
 };
 

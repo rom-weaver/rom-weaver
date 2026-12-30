@@ -411,6 +411,22 @@ const psxCard = (firstBlockState: number) => {
   return card;
 };
 
+describe("a PlayStation place older than the stored card", () => {
+  it("saves to the card it loaded, which a state does not replace", async () => {
+    await importSave(Array.from(psxCard(0xa0)));
+    await saveEmulatorStopState({ data: new Uint8Array([1, 2]), gameId: SHA1, gameName: SHA1, label: "game.chd" });
+    await importSave(Array.from(psxCard(0x51)));
+    await markEmulatorStopStateOutdated(SHA1);
+    const player = await play({ core: "psx", takeResumeState: () => new Uint8Array([1, 2]) });
+    await player.checks(2);
+    const saved = psxCard(0x51);
+    saved[8192] = 7;
+    player.saveInGame(Array.from(saved));
+    await player.checks(2);
+    expect(await stored()).toEqual(Array.from(saved));
+  });
+});
+
 describe("save memory that no game has changed", () => {
   type Player = Awaited<ReturnType<typeof play>>;
   const writes = {
