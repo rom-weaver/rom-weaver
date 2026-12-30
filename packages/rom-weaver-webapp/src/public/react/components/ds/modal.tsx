@@ -182,9 +182,8 @@ const Modal = ({
 };
 
 /**
- * Confirmation dialog with a warning title, body copy, and cancel/confirm actions. Set `danger` when
- * confirming loses work: the button turns red with a bin, so it never looks like Save. `leaving` is
- * for a confirm that goes somewhere else, where the bin would be the wrong picture.
+ * Confirmation dialog with a warning title, body copy, and cancel/confirm actions. Set `danger` (red,
+ * with a bin, unlike Save) when confirming loses work, or `leaving` when it goes elsewhere instead.
  */
 const ConfirmDialog = ({
   open,

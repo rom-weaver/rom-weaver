@@ -1,9 +1,4 @@
-//! Chrono Trigger (Nintendo DS).
-//!
-//! A raw 64 KiB save has a 0x28-byte header, then three 0x2800-byte slots.
-//! A slot starts with the sum of its other bytes.
-//! An edit rewrites the sum of a valid slot. A damaged or unused slot keeps its bytes.
-//! The system data after the slots stays unchanged.
+//! Chrono Trigger (Nintendo DS), a 64 KiB save with three slots.
 //!
 //! Facts only, from `SaveData.cs`, `Character.cs`, and `General.cs`:
 //! <https://github.com/turtle-insect/ChronoTrigger/tree/c8330043ff458b2722a545db6d705729c5d86aaa/ChronoTrigger>.
@@ -29,10 +24,12 @@ const EPOCH_NAME: usize = 0xd08;
 const NAME_UNITS: usize = 5;
 const GOLD: usize = 0xd44;
 
+/// Three 0x2800-byte slots follow a 0x28-byte header. The system data after them stays unchanged.
 fn slot_start(slot: usize) -> usize {
     HEADER_LENGTH + slot * SLOT_LENGTH
 }
 
+/// A slot starts with the sum of its other bytes.
 fn sum(bytes: &[u8], start: usize) -> u32 {
     bytes[start + 4..start + SLOT_LENGTH]
         .iter()
@@ -46,6 +43,7 @@ fn is_valid(bytes: &[u8], start: usize) -> bool {
     sum != 0 && bytes[start..].starts_with(&sum.to_le_bytes())
 }
 
+/// An edit rewrites the sum of a valid slot. A damaged or unused slot keeps its bytes.
 fn checksum_store(start: usize) -> rules::Store {
     valid_block_checksum_store(
         scalar(start, Storage::U32Le),

@@ -397,7 +397,7 @@ mod tests {
         put(bytes, offset, &value.to_le_bytes());
     }
 
-    /// Stores the sum of monster 1, then of monster 100, then of the block at `start`.
+    /// Stores the sums of monsters 1 and 100, then of the block at `start`.
     fn seal(bytes: &mut [u8], start: usize, sums: [u32; 2]) {
         for (monster, sum) in [0x65c, 0x65c + 99 * 0x194].into_iter().zip(sums) {
             put_u32(bytes, start + monster + 0xf4, sum);

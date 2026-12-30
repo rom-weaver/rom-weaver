@@ -1,9 +1,4 @@
-//! Dragon Quest IX: Sentinels of the Starry Skies.
-//!
-//! The 64 KiB save holds two slots of 32 KiB. Only the first starts with the file magic.
-//! Slot 1 holds the adventure log. Slot 2 holds a second copy of it. A quick save replaces
-//! that copy. The title screen loads a quick save before the log. Each slot has three CRC-32
-//! checksums. Characters are 572-byte records, standby members first, then the party.
+//! Dragon Quest IX: Sentinels of the Starry Skies, a 64 KiB save with two 32 KiB slots.
 //!
 //! Facts only:
 //! - Offsets, checksum ranges, name characters, and limits:
@@ -19,13 +14,14 @@ const SAVE_SIZE: usize = 0x1_0000;
 const SLOT_SIZE: usize = 0x8000;
 const MAGIC: &[u8] = b"DRAGON QUEST IX\0";
 /// The used part of a slot, after the bytes that hold the file magic.
+/// Only the first slot starts with that magic.
 const DATA_START: usize = MAGIC.len();
 const DATA_END: usize = 0x6fe4;
 const DATA_LENGTH: usize = DATA_END - DATA_START;
 const QUICK_SAVE_FLAG: usize = 0x14;
 const EXISTS_FLAG: usize = 0x15;
 const VERSION: (usize, &[u8]) = (0x18, b"save013\0");
-/// Stored offset and covered range of each checksum.
+/// Stored offset and covered range of each slot's three CRC-32 checksums.
 const CHECKSUMS: [(usize, usize, usize); 3] = [
     (0x10, 0x14, 0x24),
     (0x24, 0x28, 0x84),
@@ -78,22 +74,40 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
     )
 }
 
-/// What a slot holds.
+/// What a slot holds. Slot 1 holds the adventure log, and slot 2 a second copy of it. A quick
+/// save replaces that copy. The title screen loads a quick save before the log.
 #[derive(Clone, Copy, PartialEq)]
 enum SlotKind {
     AdventureLog,
     QuickSave,
 }
 
-/// Whether the slot at `start` is readable and holds `kind`.
-fn is_valid(bytes: &[u8], start: usize, kind: SlotKind) -> bool {
+/// Whether the version and checksums of the slot at `start` are right.
+fn is_intact(bytes: &[u8], start: usize) -> bool {
     let slot = &bytes[start..start + SLOT_SIZE];
     slot[VERSION.0..].starts_with(VERSION.1)
-        && slot[EXISTS_FLAG] != 0
-        && (slot[QUICK_SAVE_FLAG] != 0) == (kind == SlotKind::QuickSave)
         && CHECKSUMS
             .iter()
             .all(|&(stored, first, end)| layout::read_u32(slot, stored) == crc32(&slot[first..end]))
+}
+
+/// Whether the slot at `start` holds the header of a slot the game has not written yet: zeros
+/// around the version, so its first stored checksum is 0.
+fn is_unused(bytes: &[u8], start: usize) -> bool {
+    let mut header = [0; 0x14];
+    header[VERSION.0 - 0x10..][..VERSION.1.len()].copy_from_slice(VERSION.1);
+    bytes[start + 0x10..start + 0x24] == header
+}
+
+/// Whether the slot at `start` exists and holds `kind`.
+fn holds(bytes: &[u8], start: usize, kind: SlotKind) -> bool {
+    bytes[start + EXISTS_FLAG] != 0
+        && (bytes[start + QUICK_SAVE_FLAG] != 0) == (kind == SlotKind::QuickSave)
+}
+
+/// Whether the slot at `start` is readable and holds `kind`.
+fn is_valid(bytes: &[u8], start: usize, kind: SlotKind) -> bool {
+    is_intact(bytes, start) && holds(bytes, start, kind)
 }
 
 /// One place the edited slot can be read from. `mirror` names the slot that gets the same data.
@@ -105,8 +119,12 @@ fn candidate(start: usize, kind: SlotKind, mirror: Option<usize>) -> layout::Can
             length: DATA_LENGTH,
         }],
         predicates: vec![rules::Condition::new(move |bytes| {
-            Ok(is_valid(bytes, start, kind))
+            // An unused slot is not damaged. It does not exist, so it is passed over.
+            Ok(is_intact(bytes, start) || is_unused(bytes, start))
         })],
+        passed_over: Some(rules::Condition::new(move |bytes| {
+            Ok(!holds(bytes, start, kind))
+        })),
         repairs: mirror
             .map(|other| layout::Repair::Mirror {
                 source: start + DATA_START,
@@ -157,6 +175,12 @@ fn game() -> GameDefinition {
             "dragon_quest_ix_name_blank",
         )
     });
+    let mut recovery = backed_up_recovery("The save");
+    recovery.no_valid = runtime::Failure {
+        code: "save_integrity_invalid".into(),
+        message: "the save has no valid copy".into(),
+    };
+    runtime.recovery = Some(recovery);
     let checksums = CHECKSUMS.iter().map(|&(stored, first, end)| {
         rules::Store::new(scalar(stored, Storage::U32Le), move |bytes| {
             Ok(i64::from(crc32(&bytes[first..end])))
@@ -186,6 +210,7 @@ fn game() -> GameDefinition {
     game
 }
 
+/// Characters are 572-byte records, standby members first, then the party.
 fn character(index: usize) -> usize {
     CHARACTERS + index * CHARACTER_LENGTH
 }
@@ -486,6 +511,40 @@ mod tests {
         let after = run(&save, &[("adventure.gold", SaveValue::U32(6))]).unwrap();
         let expected = file(&slot(false, &[]), &slot(true, &[(11448, &[6, 0, 0, 0])]));
         assert_eq!(after, expected);
+    }
+
+    #[test]
+    fn only_a_damaged_slot_is_reported() {
+        let warnings = |bytes: &[u8]| {
+            let (handler, identity) = test_handler(schemas, 0);
+            handler
+                .parse(&test_input(bytes), &identity)
+                .unwrap()
+                .warnings
+        };
+        let quick = file(&slot(false, &[]), &slot(true, &[]));
+        // The empty header of a slot the game has not written yet.
+        let mut unused = slot(false, &[]);
+        unused[0x10..0x24].fill(0);
+        unused[0x18..0x20].copy_from_slice(b"save013\0");
+        let quick_only = file(&unused, &slot(true, &[]));
+        let log_only = file(&slot(false, &[]), &unused);
+        for save in [log(&[]), quick.clone(), quick_only.clone(), log_only] {
+            assert_eq!(warnings(&save), Vec::<String>::new());
+        }
+        let mut not_empty = quick_only;
+        not_empty[0x20] = 1;
+        assert_eq!(
+            warnings(&not_empty),
+            ["The save has a damaged copy. The other copy is used."]
+        );
+        for mut save in [log(&[]), quick] {
+            save[0x8200] ^= 1;
+            assert_eq!(
+                warnings(&save),
+                ["The save has a damaged copy. The other copy is used."]
+            );
+        }
     }
 
     #[test]

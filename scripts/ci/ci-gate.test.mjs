@@ -57,8 +57,8 @@ const assertedGroups = () =>
 // merges.
 const WAITED_FOR = new Set(["cli-release-attest", "emulator-runtime-attest", "wasm-attest"]);
 
-// Checked by a gate step that reads the run's jobs, not through `needs`. In `needs`, a leg that
-// never gets a macOS runner would hold the gate until GitHub cancels it.
+// Checked by a gate step that reads the run's jobs, not through `needs`. `needs` would hold the gate
+// until GitHub cancels a leg with no macOS runner.
 const POLLED = new Set(["webapp-webkit-e2e"]);
 
 test("the gate waits for every gating job and checks each one", () => {

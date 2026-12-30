@@ -85,6 +85,7 @@ impl LinkedSectors {
             .as_ref()
             .is_some_and(|spans| !self.shares_a_sector(save, spans, group));
         vec![ResolvedCopy {
+            passed_over: false,
             valid,
             empty: false,
             counter: Some(self.counter(save, header)),
