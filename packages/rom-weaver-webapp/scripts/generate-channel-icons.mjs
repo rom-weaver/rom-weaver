@@ -33,6 +33,7 @@ import {
   renderBrandMark,
   renderFavicon,
 } from "../src/webapp/brand-mark-assets.mjs";
+import { CHANNEL_ICON_SOURCE_INPUTS } from "./channel-icon-render-inputs.mjs";
 import { assertSamePixels, decodeRgba, optimizePng } from "./optimize-png.mjs";
 import { readRouteSocialCards, renderRouteSocialCardHtml } from "./route-social-cards.mjs";
 import { ROUTE_SOCIAL_CARD_SIZE } from "../src/webapp/workflow-seo.mjs";
@@ -98,15 +99,10 @@ const SOCIAL_PREVIEW = { height: 1280, width: 2560 };
 const SOCIAL_PREVIEW_NAMES = ["social-preview", "social-preview-dark"];
 
 // Every file whose contents reach the output, plus the unpinned browser version.
-// New local imports and master files MUST be listed here, or renders can go stale.
+// New master files MUST be listed here, or renders can go stale.
 const RENDER_INPUT_PATHS = [
-  fileURLToPath(import.meta.url),
+  ...CHANNEL_ICON_SOURCE_INPUTS.map((file) => path.join(rootDir, file)),
   path.join(rootDir, "package-lock.json"),
-  path.join(rootDir, "scripts", "optimize-png.mjs"),
-  path.join(rootDir, "scripts", "route-social-cards.mjs"),
-  path.join(rootDir, "scripts", "social-preview-encoders.mjs"),
-  path.join(rootDir, "src", "webapp", "accent-palette.mjs"),
-  path.join(rootDir, "src", "webapp", "brand-mark-assets.mjs"),
   brandMasterPath,
   ...SOCIAL_PREVIEW_NAMES.map((name) => path.join(designRoot, `${name}.svg`)),
 ];

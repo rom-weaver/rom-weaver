@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
+import { createGamecubeIso } from "../../scripts/practice-files.mjs";
 import { cliExtract } from "./lib/cli.mjs";
 import { sha256 } from "../fixtures/apply-matrix/encoders.mjs";
 import { applyNow, choose, drive, fail, Skip, stageAndSettle } from "./lib/scenario.mjs";
@@ -48,15 +49,6 @@ const gczFrom = (iso) => {
     offset += block.length;
   }
   return gcz;
-};
-
-const gamecubeIso = (size) => {
-  const iso = new Uint8Array(size);
-  iso.set(new TextEncoder().encode("RWTEST"));
-  iso.set([0xc2, 0x33, 0x9f, 0x3d], 0x1c);
-  iso.set(new TextEncoder().encode("rom-weaver-test"), 0x20);
-  for (let index = 0x440; index < iso.length; index++) iso[index] = (index - 0x440) % 251;
-  return iso;
 };
 
 const syntheticNfsPlain = () => {
@@ -176,7 +168,7 @@ export function discCases() {
   }
   add({
     buildFiles: () => {
-      const iso = gamecubeIso(0x30000); // whole 0x8000 blocks: the GCZ reader rejects a short final block
+      const iso = new Uint8Array(createGamecubeIso(0x30000, "rom-weaver-test")); // whole 0x8000 blocks: the GCZ reader rejects a short final block
       const { patch } = rawBpsFixture(iso, offset);
       return {
         files: [

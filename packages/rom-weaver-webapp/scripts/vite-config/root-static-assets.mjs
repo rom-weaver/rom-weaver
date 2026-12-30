@@ -80,7 +80,13 @@ export const writeNeutralRootStaticAssets = (distDir) => {
     fs.mkdirSync(path.dirname(outputPath), { recursive: true });
     fs.copyFileSync(sourcePath, outputPath);
   }
+  fs.appendFileSync(path.join(distDir, "_redirects"), pageSlashRedirects());
 };
+
+const pageSlashRedirects = () =>
+  `\n# Trailing-slash duplicates of the published pages.\n${slashRedirectTargets()
+    .map((route) => `${route}/ ${route} 301\n`)
+    .join("")}`;
 
 /** Writes the channel's root files: its icons, the web app manifest, and llms.txt. */
 export const writeChannelRootStaticAssets = (distDir, { channel, channelLabel, iconDir, siteOrigin }) => {
@@ -127,7 +133,7 @@ const setRootStaticAssetContentType = (requestPath, res) => {
 };
 
 /** Each published page's canonical path. The host redirects that path plus `/` to it. */
-export const slashRedirectTargets = () => [
+const slashRedirectTargets = () => [
   ...[...MARKDOWN_ROUTES.map(({ path: routePath }) => routePath), `/${WHATS_NEW_ROUTE.slug}`].filter(
     (routePath) => routePath !== "/",
   ),
