@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /** Replacing or removing the ROM on Apply: the real form over the real workflow, with fake file preparation. */
 import { act, fireEvent, getByRole, render } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyIdentifyDeployment } from "./empty-identify-deployment.ts";
 
 const mocks = vi.hoisted(() => ({
@@ -61,7 +61,10 @@ const { RomWeaverSettingsProvider } = await import("../../src/public/react/setti
 const file = (name: string, body = name) => new File([body], name, { lastModified: 1_700_000_000_000 });
 /** A busy machine can take longer than the 1 s default of `vi.waitFor`. */
 const WAIT = { timeout: 10_000 };
-const pause = (ms: number) => act(async () => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+const settleForm = () =>
+  act(async () => {
+    await vi.runAllTimersAsync();
+  });
 const prepared = (fileName: string) => ({
   _sourceRef: { fileName, size: 8, source: `/work/${fileName}` },
   checksums: { crc32: "00000000", md5: "0".repeat(32), sha1: "0".repeat(40) },
@@ -95,7 +98,12 @@ const renderForm = (props: Parameters<typeof ApplyPatchForm>[0] = {}) =>
     </RomWeaverSettingsProvider>,
   );
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "requestAnimationFrame", "cancelAnimationFrame"] });
   mocks.runApplyWorkflow.mockReset();
   mocks.runApplyWorkflow.mockResolvedValue({
     inputs: [{ fileName: "rom.sfc", size: 8 }],
@@ -126,7 +134,7 @@ const startRun = async (container: HTMLElement) => {
   await drop(container, [file("old.sfc")]);
   await drop(container, [file("one.ips")]);
   await vi.waitFor(() => expect(applyButton(container)?.disabled).toBe(false), WAIT);
-  await pause(300);
+  await settleForm();
   let finish!: () => void;
   mocks.runApplyWorkflow.mockImplementationOnce(
     (request: { options?: { signal?: AbortSignal } }) =>
@@ -147,12 +155,14 @@ describe("cancelling Apply while it prepares its files", () => {
   const startPreparing = async (container: HTMLElement) => {
     await drop(container, [file("rom.sfc"), file("one.ips"), file("two.ips")]);
     await vi.waitFor(() => expect(applyButton(container)?.disabled).toBe(false), WAIT);
-    await pause(300);
+    await settleForm();
     const toggles = () =>
       container.querySelectorAll<HTMLInputElement>("#rom-weaver-row-patch-stack .patch-enable input");
     expect(toggles()).toHaveLength(2);
+    validatePatch.mockClear();
     await act(async () => fireEvent.click(toggles()[1] as HTMLElement));
-    await pause(300);
+    await vi.waitFor(() => expect(validatePatch).toHaveBeenCalled(), WAIT);
+    await settleForm();
     const signals: Array<AbortSignal | undefined> = [];
     mocks.prepareInputFile.mockClear();
     mocks.prepareInputFile.mockImplementationOnce((_patch: File, _role: string, options: { signal?: AbortSignal }) => {
@@ -165,7 +175,7 @@ describe("cancelling Apply while it prepares its files", () => {
   };
   const cancel = async (container: HTMLElement) => {
     await act(async () => fireEvent.click(getByRole(container, "button", { name: /cancel/i })));
-    await pause(300);
+    await settleForm();
   };
 
   it.each([1, 2])("stops at once, and the next Apply runs with %s patches", async (patchCount) => {
@@ -176,7 +186,7 @@ describe("cancelling Apply while it prepares its files", () => {
     expect(mocks.runApplyWorkflow).not.toHaveBeenCalled();
     expect(container.textContent).not.toMatch(/cancelled/i);
     if (patchCount === 2) await act(async () => fireEvent.click(toggles()[1] as HTMLElement));
-    await pause(300);
+    await settleForm();
     expect(applyButton(container).disabled).toBe(false);
     await act(async () => fireEvent.click(applyButton(container)));
     await vi.waitFor(() => expect(saveOutput).toHaveBeenCalledTimes(1), WAIT);
@@ -202,7 +212,7 @@ describe("switching a patch on and off", () => {
     });
     await drop(container, [file("rom.sfc"), file("one.ips"), file("two.ips")]);
     await vi.waitFor(() => expect(applyButton(container)?.disabled).toBe(false), WAIT);
-    await pause(300);
+    await settleForm();
     checked.length = 0;
     released = new Promise<void>((resolve) => {
       release = resolve;
@@ -211,11 +221,11 @@ describe("switching a patch on and off", () => {
     for (let click = 0; click < 4; click += 1) {
       const toggle = container.querySelectorAll("#rom-weaver-row-patch-stack .patch-enable input")[1];
       await act(async () => fireEvent.click(toggle as HTMLElement));
-      await pause(30);
+      await settleForm();
     }
     expect(checked).toEqual([1]);
     release();
-    await pause(400);
+    await settleForm();
     validatePatch.mockImplementation(check);
     expect(checked).toEqual([1, 2]);
     expect(applyButton(container).disabled).toBe(false);
@@ -230,10 +240,10 @@ describe("replacing or removing the ROM on Apply", () => {
     const { container } = renderForm();
     const run = await startRun(container);
     await removeRom(container);
-    await pause(300);
+    await settleForm();
     expect(run.signal.aborted).toBe(true);
     await run.finish();
-    await pause(300);
+    await settleForm();
     expect(saveOutput).not.toHaveBeenCalled();
     expect(container.textContent).not.toMatch(/cancelled/i);
   });
@@ -242,7 +252,7 @@ describe("replacing or removing the ROM on Apply", () => {
     const { container } = renderForm();
     const run = await startRun(container);
     await drop(container, [file("new.sfc", "different")]);
-    await pause(400);
+    await settleForm();
     expect(run.signal.aborted).toBe(true);
     expect(saveOutput).not.toHaveBeenCalled();
     expect(romList(container)).toContain("new.sfc");
@@ -273,11 +283,11 @@ describe("replacing or removing the ROM on Apply", () => {
       await vi.waitFor(() => expect(signals).toHaveLength(1), WAIT);
       if (how === "removed") {
         await removeRom(container);
-        await pause(200);
+        await settleForm();
       }
       await drop(container, [file("good.sfc", "different")]);
       await vi.waitFor(() => expect(applyButton(container)?.disabled).toBe(false), WAIT);
-      await pause(400);
+      await settleForm();
       expect(signals[0]?.aborted).toBe(true);
       expect(romList(container)).toContain("good.sfc");
       // The patch dropped with the stuck ROM stays loaded and shows no error of its own.
@@ -293,13 +303,17 @@ describe("replacing or removing the ROM on Apply", () => {
     const { container } = renderForm();
     const load = mocks.prepareInputAssets.getMockImplementation();
     const signals: Array<AbortSignal | undefined> = [];
+    let stop!: () => void;
+    const stopped = new Promise<void>((resolve) => {
+      stop = resolve;
+    });
     mocks.prepareInputAssets.mockImplementation(
       (input: File, options: { signal?: AbortSignal }, ...rest: unknown[]) => {
         signals.push(options.signal);
         if (signals.length > 1) return load?.(input, options, ...rest);
         // The engine takes a moment to stop, so the cancel arrives after the ROM is back.
         return untilAborted(options.signal).catch(async (error) => {
-          await new Promise((resolve) => setTimeout(resolve, 600));
+          await stopped;
           throw error;
         });
       },
@@ -309,7 +323,8 @@ describe("replacing or removing the ROM on Apply", () => {
     await removeRom(container);
     await vi.waitFor(() => expect(signals[0]?.aborted).toBe(true), WAIT);
     await drop(container, [file("same.sfc")]);
-    await pause(1000);
+    stop();
+    await settleForm();
     await vi.waitFor(() => expect(applyButton(container)?.disabled).toBe(false), WAIT);
     expect(romList(container)).toContain("same.sfc");
     expect(container.textContent).not.toMatch(/cancelled/i);
@@ -337,11 +352,11 @@ describe("adding the same ROM again on Apply", () => {
       await drop(container, [file("rom.sfc"), file("one.ips")]);
       await vi.waitFor(() => expect(mocks.prepareInputAssets).toHaveBeenCalledTimes(1), WAIT);
       await drop(container, [file("rom.sfc")]);
-      await pause(200);
+      await settleForm();
       if (when === "while it still loads") await pressApply();
       expect(saveOutput).not.toHaveBeenCalled();
       await act(async () => finishLoad());
-      await pause(400);
+      await settleForm();
       if (when === "after it has loaded") await pressApply();
       await vi.waitFor(() => expect(saveOutput).toHaveBeenCalledTimes(1), WAIT);
       expect(mocks.prepareInputAssets).toHaveBeenCalledTimes(1);
@@ -360,7 +375,7 @@ describe("adding the same ROM again on Apply", () => {
     await drop(container, [file("rom.sfc"), file("one.ips")]);
     await vi.waitFor(() => expect(patchList()).toContain("Checks failed"), WAIT);
     await drop(container, [file("rom.sfc")]);
-    await pause(400);
+    await settleForm();
     expect(patchList()).toContain("Checks failed");
   });
 });
@@ -391,10 +406,10 @@ describe("leaving Apply while a load is queued", () => {
     await drop(container, [file("slow.zip")]);
     await vi.waitFor(() => expect(roms).toContain("slow.zip"), WAIT);
     await drop(container, [file("next.sfc", "different"), file("next.ips")]);
-    await pause(200);
+    await settleForm();
     unmount();
     stop();
-    await pause(400);
+    await settleForm();
     expect(roms).not.toContain("next.sfc");
     expect(mocks.prepareInputFile).not.toHaveBeenCalled();
     expect(workflows).toHaveLength(1);
