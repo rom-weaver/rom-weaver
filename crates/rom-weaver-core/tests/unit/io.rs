@@ -1275,12 +1275,26 @@ fn free_space_is_unknown_on_a_filesystem_that_reports_no_size() {
 }
 
 #[test]
-fn staged_output_refuses_low_space_without_touching_the_original() {
+fn staged_output_accepts_a_replacement_smaller_than_the_original() {
+    let root = io_temp_path("staged-smaller");
+    fs::create_dir_all(&root).expect("create root");
+    let output = root.join("plain.zip");
+    fs::write(&output, b"old").expect("seed output");
+    for free in [Some(2), Some(3), None] {
+        let staged = StagedOutput::with_free_space(&output, |_| free).expect("stage");
+        assert!(staged.is_staged());
+        assert_eq!(fs::read(&output).expect("original"), b"old");
+    }
+    fs::remove_dir_all(&root).expect("cleanup");
+}
+
+#[test]
+fn staged_output_refuses_a_full_volume_without_touching_the_original() {
     let root = io_temp_path("staged-space");
     fs::create_dir_all(&root).expect("create root");
     let output = root.join("plain.zip");
     fs::write(&output, b"old").expect("seed output");
-    let error = StagedOutput::with_free_space(&output, |_| Some(2)).expect_err("refuse");
+    let error = StagedOutput::refuse_low_space(&output, 3, Some(2)).expect_err("refuse");
     assert_eq!(error.code(), Some("io.storage_full"));
     let message = error.to_string();
     assert!(message.contains(&output.display().to_string()));
@@ -1288,11 +1302,7 @@ fn staged_output_refuses_low_space_without_touching_the_original() {
     assert_eq!(fs::read(&output).expect("original"), b"old");
     assert_eq!(fs::read_dir(&root).expect("directory").count(), 1);
     for free in [Some(3), None] {
-        assert!(
-            StagedOutput::with_free_space(&output, |_| free)
-                .expect("stage")
-                .is_staged()
-        );
+        StagedOutput::refuse_low_space(&output, 3, free).expect("enough or unknown space");
     }
     fs::remove_dir_all(&root).expect("cleanup");
 }

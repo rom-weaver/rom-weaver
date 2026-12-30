@@ -202,8 +202,9 @@ pub fn overwrite_refusal(output_path: &Path) -> RomWeaverError {
 /// sibling. The output is written in place, without that protection, when a rename could
 /// lose something: other hard links, or metadata a new file would not get. Metadata here
 /// means owner, group, extended attributes, ACLs, and macOS file flags. The same applies
-/// where no sibling can be made or removed for reasons other than space. If the volume
-/// has less free space than the existing file's size, staging fails before writing.
+/// where no sibling can be made or removed for reasons other than space. The new
+/// content's size is unknown here, so a volume that fills up fails the write into the
+/// sibling. When the volume cannot take even an empty sibling, staging fails instead.
 /// Native only: the browser never replaces an existing output.
 #[derive(Debug)]
 pub struct StagedOutput {
@@ -248,20 +249,7 @@ impl StagedOutput {
             } else {
                 parent
             };
-            let needed = metadata.len();
-            if let Some(free) = free_bytes(dir).filter(|&free| free < needed) {
-                return Err(RomWeaverError::io_path(
-                    IoOp::Write,
-                    output,
-                    std::io::Error::new(
-                        ErrorKind::StorageFull,
-                        format!(
-                            "cannot safely replace file ({needed} bytes needed, {free} bytes free)"
-                        ),
-                    ),
-                ));
-            }
-            Ok(())
+            Self::refuse_low_space(output, metadata.len(), free_bytes(dir))
         };
         let staged = crate::with_output_creation(&crate::process_cancellation_token(), || {
             let staged = Self::claim_sibling(parent, &name, check_space)?;
@@ -290,10 +278,6 @@ impl StagedOutput {
             tracing::debug!(output = %output.display(), reason, "replacing the output in place");
             return Ok(in_place());
         }
-        if let Err(error) = check_space() {
-            crate::unregister_live_temp_dir(&staged);
-            return Err(error);
-        }
         tracing::debug!(
             output = %output.display(),
             staged = %staged.display(),
@@ -303,6 +287,21 @@ impl StagedOutput {
             target,
             staged: Some(staged),
         })
+    }
+
+    /// Fails when the volume is known to have fewer than `needed` bytes free.
+    fn refuse_low_space(output: &Path, needed: u64, free: Option<u64>) -> Result<()> {
+        let Some(free) = free.filter(|&free| free < needed) else {
+            return Ok(());
+        };
+        Err(RomWeaverError::io_path(
+            IoOp::Write,
+            output,
+            std::io::Error::new(
+                ErrorKind::StorageFull,
+                format!("cannot safely replace file ({needed} bytes needed, {free} bytes free)"),
+            ),
+        ))
     }
 
     /// The file to replace: the one a symlink points at, as writing through the link would.
