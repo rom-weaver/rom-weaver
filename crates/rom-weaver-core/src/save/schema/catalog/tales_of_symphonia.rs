@@ -1,8 +1,9 @@
-//! Tales of Symphonia (GameCube `.gci`, USA, German, and Japan).
+//! Tales of Symphonia (GameCube `.gci`, USA).
 //!
 //! Field offsets, item names, and checksums are facts from
 //! [SymphoniaSaveEdit](https://github.com/Meth962/SymphoniaSaveEdit/tree/476214d31bdc610ebf77ea443e0c6cb1eb40aeb0)
 //! (`SaveObj/GCSave.cs`, `Globals.cs`).
+//! GCSave.cs flags non-USA layouts as untested, even though the README reports a Japanese save opened.
 //! Real saves gave the load screen copies, the GRADE offset, and the stack limit.
 
 use super::*;
@@ -13,9 +14,8 @@ static SPEC: gamecube_card::Spec = gamecube_card::Spec {
     title: "Tales of Symphonia",
     description: "Edits gald, GRADE, each character's level and experience, and item counts in a \
         GameCube .gci save and repairs its checksums. A level change does not recalculate stats. \
-        HP, TP, stats, key items, titles, techs, and story progress stay unchanged. USA, German, \
-        and Japan.",
-    prefixes: &[b"GQSEAF\xff", b"GQSDAF\xff", b"GTOJAF\xff"],
+        HP, TP, stats, key items, titles, techs, and story progress stay unchanged. USA.",
+    prefixes: &[b"GQSEAF\xff"],
     size: gamecube_card::file_size(3),
     extra: Some(|bytes| bytes[8..].starts_with(b"TOS_")),
 };
@@ -737,11 +737,12 @@ mod tests {
         };
         let valid = save();
         assert!(recognized(&valid));
-        for region in [b"GQSDAF", b"GTOJAF"] {
+        let regional = [b"GQSDAF", b"GTOJAF"].map(|region| {
             let mut bytes = valid.clone();
             bytes[..6].copy_from_slice(region);
-            assert!(recognized(&bytes));
-        }
+            recognized(&bytes)
+        });
+        assert_eq!(regional, [false, false]);
         // Byte 2 is the game code, and byte 8 is the file name. 0x2400 is past the second sum.
         for offset in [2, 8, 0x2083, 0x2087, 0x2100, 0x2400, 0x4a53] {
             let mut bytes = valid.clone();

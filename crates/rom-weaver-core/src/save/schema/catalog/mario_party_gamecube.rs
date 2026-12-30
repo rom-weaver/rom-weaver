@@ -1,4 +1,4 @@
-//! Mario Party 4 (USA), 5 (USA and Europe), and 6 (USA), GameCube `.gci`.
+//! Mario Party 4 (USA), 5 (USA), and 6 (USA), GameCube `.gci`.
 //!
 //! Layouts, limits, and checksums are facts from the CC0 decompilations of
 //! [Mario Party 4](https://github.com/mariopartyrd/marioparty4/tree/5b01c79b4910525e3fc5aa312eddd6d014e7f337)
@@ -6,6 +6,7 @@
 //! [Mario Party 5](https://github.com/mariopartyrd/marioparty5/tree/721f6ce7d0faf2f70f75e744665b060d184442dd)
 //! (`include/game/gamework.h`, `include/game/charman.h`, `include/game/saveload.h`,
 //! `src/game/gamework.c`, `src/game/saveload.c`).
+//! The Mario Party 5 decompilation targets GP5E01_00 (USA).
 //! The names of Mario Party 5's second to fourth boards follow
 //! [Super Mario Wiki](https://www.mariowiki.com/Mario_Party_5).
 //!
@@ -152,8 +153,8 @@ static FIFTH: gamecube_card::Spec = gamecube_card::Spec {
     title: "Mario Party 5",
     description: "Edits each file's board records, total stars, unlocks, and rumble in a GameCube \
         .gci save, updates the file's backup copy, and repairs checksums. Minigames, story \
-        progress, Super Duel parts, and a board game in progress stay unchanged. USA and Europe.",
-    prefixes: &[b"GP5E01\xff", b"GP5P01\xff"],
+        progress, Super Duel parts, and a board game in progress stay unchanged. USA.",
+    prefixes: &[b"GP5E01\xff"],
     size: gamecube_card::file_size(5),
     extra: Some(|bytes| name_starts(bytes, b"MARIPA5")),
 };
@@ -673,6 +674,9 @@ mod tests {
                 SaveRecognitionOutcome::Recognized { .. }
             )
         };
+        let mut european = fifth_save();
+        european[..6].copy_from_slice(b"GP5P01");
+        assert!(!recognized(FIVE, &european));
         for (game, valid, checked) in [
             (FOUR, fourth_save(), 0x100),
             (FIVE, fifth_save(), 0x100),
