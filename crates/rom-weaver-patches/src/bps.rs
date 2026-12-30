@@ -1649,11 +1649,11 @@ fn next_bps_sorted_target_len(
     if !needs_growth(sorted_len) {
         return None;
     }
-    let mut next_len = grow(sorted_len);
-    while needs_growth(next_len) {
-        next_len = grow(next_len);
-    }
-    Some(next_len)
+    // The chain ends at the target length, so the search cannot fail to end.
+    std::iter::successors(Some(grow(sorted_len)), |&len| {
+        (len < target_len).then(|| grow(len))
+    })
+    .find(|&len| !needs_growth(len))
 }
 
 fn common_prefix_len(left: &[u8], left_offset: usize, right: &[u8], right_offset: usize) -> usize {
