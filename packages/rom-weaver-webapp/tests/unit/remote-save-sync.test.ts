@@ -31,7 +31,8 @@ import {
   syncAllRemoteSaves,
   syncRemoteSavesOnLaunch,
 } from "../../src/storage/browser/remote-save-sync.ts";
-import { createFakeIndexedDb } from "./local-folder-fixture.ts";
+import { createStoredZip } from "../../src/storage/shared/stored-zip.ts";
+import { createFakeIndexedDb, gameCubeCard } from "./local-folder-fixture.ts";
 
 const inPlayer = vi.hoisted(() => new Set<string>());
 vi.mock("../../src/storage/browser/emulator-saves.ts", async (importOriginal) => ({
@@ -375,5 +376,56 @@ describe("syncing with a WebDAV server", () => {
     await syncAllRemoteSaves();
     expect(writes).not.toContain(remote("ps2-memory-card", "ps2-memory-card.ps2"));
     expect((await readEmulatorSave("ps2-memory-card"))?.sram?.byteLength).toBe(1024);
+  });
+});
+
+describe("GameCube and PSP saves", () => {
+  const STICK = "psp-memory-stick";
+  const STICK_PATH = remote(STICK, "psp-memory-stick.zip");
+  const stick = (value: string) => createStoredZip([{ bytes: bytes(value), path: "GAME/DATA.BIN" }]);
+  const storeStick = (value: string) =>
+    saveEmulatorSram({ data: stick(value), gameId: STICK, gameName: STICK, label: "Stick" });
+  const launchCore = (core: string, saveId: string) => syncRemoteSavesOnLaunch({ core, name: "Game.iso", saveId });
+
+  it("sends a GameCube card at launch and with Sync now, but no Wii save memory", async () => {
+    const card = gameCubeCard({ save: "RWSE00", writes: 1 });
+    const saveId = newSaveId();
+    await saveEmulatorSram({ data: card, gameId: saveId, gameName: saveId, label: "Game" });
+    await launchCore("wii", saveId);
+    expect(files.has(remote(saveId, "save.srm"))).toBe(false);
+    await launchCore("dolphin", saveId);
+    expect(files.get(remote(saveId, "save.srm"))).toEqual(card);
+    files.delete(remote(saveId, "save.srm"));
+    await syncAllRemoteSaves();
+    expect(files.get(remote(saveId, "save.srm"))).toEqual(card);
+  });
+
+  it("sends the memory stick at a PSP launch, and brings it to a device without one", async () => {
+    await storeStick("one");
+    await launchCore("psp", newSaveId());
+    expect(files.get(STICK_PATH)).toEqual(stick("one"));
+
+    vi.stubGlobal("indexedDB", createFakeIndexedDb().factory);
+    stopRemoteSaveSync();
+    await launchCore("psp", newSaveId());
+    expect((await readEmulatorSave(STICK))?.sram).toEqual(stick("one"));
+  });
+
+  it("sends the memory stick with Sync now, and leaves it out of other games' launches", async () => {
+    await storeStick("one");
+    await launch(newSaveId());
+    expect(files.has(STICK_PATH)).toBe(false);
+    await syncAllRemoteSaves();
+    expect(files.get(STICK_PATH)).toEqual(stick("one"));
+  });
+
+  it("does not replace the memory stick under a running PSP game", async () => {
+    files.set(STICK_PATH, stick("server"));
+    const held = { query: async () => ({ held: [{ name: "rom-weaver-psp-player" }] }) };
+    // Web Locks takes the options before the action.
+    const request = async (...[, second, third]: unknown[]) => ((third ?? second) as () => unknown)();
+    vi.stubGlobal("navigator", { locks: { ...held, request } });
+    await launchCore("psp", newSaveId());
+    expect(await readEmulatorSave(STICK)).toBeUndefined();
   });
 });

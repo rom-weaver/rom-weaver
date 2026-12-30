@@ -43,6 +43,10 @@ const IMPORTED_SAVE_LABEL = "Imported save";
 /** Every PS2 game shares one memory card, as on the console, stored as SRAM under this key. */
 const PS2_MEMORY_CARD_ID = "ps2-memory-card";
 const PS2_MEMORY_CARD_LABEL = "PlayStation 2 memory card";
+/** Every PSP game shares one memory stick, stored as SRAM under this key. */
+const PSP_MEMORY_STICK_ID = "psp-memory-stick";
+/** Where PPSSPP keeps its saves, in the file system that EmulatorJS stores for it. */
+const PSP_SAVEDATA_DIR = "/data/saves/PPSSPP/PSP/SAVEDATA/";
 /** PCSX2's 8 MB card with ECC: 16,384 pages of 528 bytes. */
 const PS2_MEMORY_CARD_BYTES = 8_650_752;
 const PS2_MEMORY_CARD_MAGIC = "Sony PS2 Memory Card Format ";
@@ -271,6 +275,8 @@ const RETROARCH_SAVE_FOLDER = "/data/saves";
 const isBuiltinRecord = (databaseName: string, key: IDBValidKey, { gameId, gameName }: EmulatorSaveRecord): boolean => {
   if (databaseName === "EmulatorJS-states") return key === `${gameName}.state`;
   if (typeof key !== "string") return false;
+  // Else the next sync brings the deleted memory stick back.
+  if (gameId === PSP_MEMORY_STICK_ID) return key.startsWith(PSP_SAVEDATA_DIR);
   // This folder holds every game's save. Only a file with this game's exact name may go.
   if (databaseName === RETROARCH_SAVE_FOLDER) return key.slice(key.lastIndexOf("/") + 1).startsWith(`${gameId}.`);
   return key.includes(gameName);
@@ -569,6 +575,26 @@ const storeConflict = (
     };
   };
   storeAt(0);
+};
+
+/** Keeps an in-game save that MUST NOT replace the stored one as a conflicting copy, and returns the copy's ID. */
+const storeEmulatorSaveCopy = async ({ data, gameId, label }: EmulatorSaveUpdate): Promise<string> => {
+  const copy = {
+    gameId,
+    gameName: `${gameId}-conflict`,
+    label: `${label} (conflicting copy)`,
+    sram: data,
+    updatedAt: Date.now(),
+  };
+  let copyId = "";
+  await runTransaction("readwrite", (store) => {
+    const onStored = (storedId: string) => {
+      copyId = storedId;
+    };
+    storeConflict(store, gameId, copy, { onStored, reusesSameSram: true });
+  });
+  notifySaveSync({ gameId, kind: "sram-conflict" });
+  return copyId;
 };
 
 /** The first record's states win; the second fills the slots the first leaves empty. */
@@ -916,18 +942,68 @@ const isPsxCard = (sram: Uint8Array) => sram.byteLength === PSX_CARD_BYTES && sr
 const psxBlockStates = (sram: Uint8Array) =>
   Array.from({ length: PSX_CARD_BLOCKS }, (_, block) => sram[(block + 1) * PSX_CARD_FRAME_BYTES] ?? 0);
 
-/** SRAM that no game has saved to: blank memory, or a PlayStation memory card that holds no save. */
+/** A GameCube card holds its directory twice, in its second and third 8 KiB blocks. */
+const GAMECUBE_DIRECTORY_OFFSETS = [0x2000, 0x4000];
+const GAMECUBE_DIRECTORY_ENTRY_BYTES = 127 * 0x40;
+/** A directory block ends with its write count and two checksums, as big-endian 16-bit values. */
+const GAMECUBE_WRITE_COUNT_OFFSET = 0x1ffa;
+const GAMECUBE_CHECKSUM_OFFSET = 0x1ffc;
+
+const hasGameCubeDirectoryChecksum = (directory: DataView): boolean => {
+  let sum = 0;
+  let inverseSum = 0;
+  for (let offset = 0; offset < GAMECUBE_CHECKSUM_OFFSET; offset += 2) {
+    const word = directory.getUint16(offset);
+    sum = (sum + word) & 0xffff;
+    inverseSum = (inverseSum + (word ^ 0xffff)) & 0xffff;
+  }
+  const stored = (value: number) => (value === 0xffff ? 0 : value);
+  return (
+    directory.getUint16(GAMECUBE_CHECKSUM_OFFSET) === stored(sum) &&
+    directory.getUint16(GAMECUBE_CHECKSUM_OFFSET + 2) === stored(inverseSum)
+  );
+};
+
+const isGameCubeCard = (sram: Uint8Array): boolean =>
+  GAMECUBE_DIRECTORY_OFFSETS.every(
+    (offset) =>
+      sram.byteLength >= offset + 0x2000 &&
+      hasGameCubeDirectoryChecksum(new DataView(sram.buffer, sram.byteOffset + offset, 0x2000)),
+  );
+
+/** How often the directory of a GameCube card without saves was written. `null` for any other bytes. */
+const readEmptyGameCubeCardWrites = (sram: Uint8Array): number | null => {
+  if (!isGameCubeCard(sram)) return null;
+  let writes = -1;
+  let entries: Uint8Array | undefined;
+  for (const offset of GAMECUBE_DIRECTORY_OFFSETS) {
+    // The directory written last is the current one.
+    const count = new DataView(sram.buffer, sram.byteOffset + offset).getInt16(GAMECUBE_WRITE_COUNT_OFFSET);
+    if (count <= writes) continue;
+    writes = count;
+    entries = sram.subarray(offset, offset + GAMECUBE_DIRECTORY_ENTRY_BYTES);
+  }
+  return entries?.every((value) => value === 0xff) ? writes : null;
+};
+
+/** SRAM that no game has saved to: blank memory, or a memory card that holds no save. */
 const isEmptySram = (sram: Uint8Array): boolean => {
   if (isBlankSram(sram)) return true;
-  return isPsxCard(sram) && !psxBlockStates(sram).includes(PSX_CARD_FIRST_BLOCK_USED);
+  if (isPsxCard(sram)) return !psxBlockStates(sram).includes(PSX_CARD_FIRST_BLOCK_USED);
+  return readEmptyGameCubeCardWrites(sram) !== null;
 };
 
 /** A PlayStation memory card that holds no save but marks a deleted one, unlike a new card. */
 const isErasedPsxCard = (sram: Uint8Array): boolean =>
   isPsxCard(sram) && isEmptySram(sram) && psxBlockStates(sram).includes(PSX_CARD_FIRST_BLOCK_DELETED);
 
-/** A formatted PlayStation memory card that no game has saved to. */
-const isNewPsxCard = (sram: Uint8Array): boolean => isPsxCard(sram) && isEmptySram(sram) && !isErasedPsxCard(sram);
+/** Like [isErasedPsxCard], for any card kind that can be told apart from a new one. */
+const isErasedSaveCard = (sram: Uint8Array): boolean =>
+  isErasedPsxCard(sram) || (readEmptyGameCubeCardWrites(sram) ?? 0) > 0;
+
+/** A formatted PlayStation or GameCube memory card that no game has saved to. */
+const isNewSaveCard = (sram: Uint8Array): boolean =>
+  (isPsxCard(sram) && isEmptySram(sram) && !isErasedPsxCard(sram)) || readEmptyGameCubeCardWrites(sram) === 0;
 
 type EmulatorSaveSource = Pick<EmulatorSaveRecord, "gameId" | "label" | "updatedAt">;
 
@@ -1068,9 +1144,9 @@ const notifyCommittedPart = ({
   else notifySaveSync({ data, gameId: update.gameId, kind: "state", slot: 1 });
 };
 
-/** Whether a stored part wins over dropped data. A new PlayStation card holds no save, so data with one replaces it. */
+/** Whether a stored part wins over dropped data. A new memory card holds no save, so data with one replaces it. */
 const keepsStoredPart = (stored: Uint8Array | undefined, data: Uint8Array): boolean =>
-  !!stored && !(isNewPsxCard(stored) && !isEmptySram(data));
+  !!stored && !(isNewSaveCard(stored) && !isEmptySram(data));
 
 const putPartRecord = (
   stores: Parameters<typeof putRecordListing>[0],
@@ -2305,8 +2381,8 @@ const choosePlayerSramTarget = (
   const hasProgress = !isSameSram(data, loaded);
   // Blank memory MUST NOT replace a save. An old state brings back the save memory of its own time.
   if (current && isBlankSram(data) && !isBlankSram(current)) return "refused";
-  // Nor is a new PlayStation card a save. One with a deleted save is the player's change, so it is stored.
-  if (!(current || loaded) && isNewPsxCard(data)) return "refused";
+  // Nor is a new memory card a save. One with a deleted save is the player's change, so it is stored.
+  if (!(current || loaded) && isNewSaveCard(data)) return "refused";
   const canStore = current ? isBlankSram(current) || isSameSram(current, loaded) : hasProgress;
   if (canStore && !isUndone) return "save";
   // Without progress of its own, this player has nothing to keep.
@@ -2685,6 +2761,7 @@ export {
   saveEmulatorSram,
   saveEmulatorStateSlot,
   saveEmulatorStopState,
+  storeEmulatorSaveCopy,
   setEmulatorRecentSaveLimit,
   deleteEmulatorStateSlot,
   listEmulatorStateSlots,
@@ -2697,6 +2774,8 @@ export {
   readStoredPs2MemoryCard,
   stageEmulatorCardFiles,
   PS2_MEMORY_CARD_ID,
+  PSP_MEMORY_STICK_ID,
+  PSP_SAVEDATA_DIR,
   clearPendingTestSave,
   clearEmulatorSavePreview,
   hasExportableSave,
@@ -2714,7 +2793,8 @@ export {
   isEmptySram,
   isEmulatorSaveInPlayer,
   keepEmulatorPlaceApart,
-  isErasedPsxCard,
+  isErasedSaveCard,
+  isGameCubeCard,
   listEmulatorSaveSha1s,
   listEmulatorSaves,
   loadDroppedSram,

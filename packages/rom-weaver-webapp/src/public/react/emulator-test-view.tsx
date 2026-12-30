@@ -109,6 +109,7 @@ import { readSaveSyncNotice, subscribeSaveSyncNotice } from "../../lib/remote/sa
 import { keepTestRom } from "../../storage/browser/kept-roms.ts";
 import type { LocalFolderRomEntry } from "../../storage/browser/local-folder-index.ts";
 import { reconcileLocalFolderSavesOnLaunch } from "../../storage/browser/local-folder-save-sync.ts";
+import { installPspMemoryStickHost } from "../../storage/browser/psp-memory-stick.ts";
 import { KeptRomsPanel } from "./kept-roms-panel.tsx";
 import { LocalFolderPanel, type LocalFolderPlaySource, localFolderReadError } from "./local-folder-panel.tsx";
 import type { RemotePlayed } from "./remote-download.tsx";
@@ -717,6 +718,7 @@ const EmulatorTestView = ({
   const saveId = currentIdentity?.saveId;
   const remoteLaunch = useRemoteLaunchSync({
     core: coreOfGame(currentGame),
+    platform: currentGame?.platform,
     entryId: currentGame?.id,
     fileName: currentGame?.fileName,
     saveId,
@@ -1103,10 +1105,15 @@ const EmulatorTestView = ({
         const { gameName, saveId: loadedSaveId } = createEmulatorGameIdentity(entry);
         await reconcileLocalFolderLaunch(
           localEntry,
-          { core, fileName: loaded.fileName, saveId: loadedSaveId },
+          { core: getSaveTargetCore(core, loaded.platform), fileName: loaded.fileName, saveId: loadedSaveId },
           stopIfCancelled,
         );
-        await reconcileRemoteLaunch({ core, fileName: loaded.fileName, saveId: loadedSaveId });
+        await reconcileRemoteLaunch({
+          core,
+          platform: loaded.platform,
+          fileName: loaded.fileName,
+          saveId: loadedSaveId,
+        });
         stopIfCancelled();
         markLaunchSynced(entry.id);
         const held = await readPendingTestSaves();
@@ -1130,6 +1137,7 @@ const EmulatorTestView = ({
         );
         stopIfCancelled();
         heldCardSaveRef.current = cardSave;
+        if (core === "psp") installPspMemoryStickHost();
         if (prepareAudio) prepareEmulatorAudioContext(gameName);
         // Set only for a load that opens a player, which reads it for its startup log.
         (window as Window & { __romWeaverStartupT0?: number }).__romWeaverStartupT0 = startupT0;

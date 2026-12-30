@@ -208,6 +208,29 @@ const createFakeIndexedDb = () => {
   };
 };
 
+/**
+ * A GameCube memory card: the directory twice, each with its write count and Dolphin's two checksums. `save` puts an
+ * entry in it.
+ */
+const gameCubeCard = ({ writes, save }: { writes: number; save?: string }) => {
+  const bytes = new Uint8Array(0x8000);
+  for (const offset of [0x2000, 0x4000]) {
+    const directory = new DataView(bytes.buffer, offset, 0x2000);
+    bytes.fill(0xff, offset, offset + 127 * 0x40);
+    if (save) bytes.set(new TextEncoder().encode(save), offset);
+    directory.setInt16(0x1ffa, writes);
+    let sum = 0;
+    let inverseSum = 0;
+    for (let word = 0; word < 0x1ffc; word += 2) {
+      sum = (sum + directory.getUint16(word)) & 0xffff;
+      inverseSum = (inverseSum + (directory.getUint16(word) ^ 0xffff)) & 0xffff;
+    }
+    directory.setUint16(0x1ffc, sum === 0xffff ? 0 : sum);
+    directory.setUint16(0x1ffe, inverseSum === 0xffff ? 0 : inverseSum);
+  }
+  return bytes;
+};
+
 class DirectoryNode {
   readonly children = new Map<string, DirectoryNode | FileNode>();
   readonly handle: FileSystemDirectoryHandle;
@@ -448,6 +471,7 @@ const installLocalFolderGlobals = ({
   vi.stubGlobal("navigator", {
     locks: locks
       ? {
+          query: async () => ({ held: [] }),
           request: async (
             _name: string,
             optionsOrCallback: unknown,
@@ -472,4 +496,4 @@ const installLocalFolderGlobals = ({
 };
 
 export type { DirectoryNode };
-export { createFakeDirectory, createFakeIndexedDb, installLocalFolderGlobals };
+export { gameCubeCard, createFakeDirectory, createFakeIndexedDb, installLocalFolderGlobals };
