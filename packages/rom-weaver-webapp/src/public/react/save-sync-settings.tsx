@@ -34,17 +34,19 @@ const SaveSyncSettings = ({ server }: { server: RemoteServer }) => {
 
   return (
     <>
-      <label className="popt opt">
-        <input
-          checked={enabled}
-          type="checkbox"
-          onChange={(event) => {
-            setSaveSyncEnabled(event.currentTarget.checked);
-            if (event.currentTarget.checked) void sync();
-          }}
-        />
-        {localizer.message("ui.saveSync.label")}
-      </label>
+      <div className="setchecks">
+        <label className="popt opt">
+          <input
+            checked={enabled}
+            type="checkbox"
+            onChange={(event) => {
+              setSaveSyncEnabled(event.currentTarget.checked);
+              if (event.currentTarget.checked) void sync();
+            }}
+          />
+          {localizer.message("ui.saveSync.label")}
+        </label>
+      </div>
       <p className="identify-pack-note">{localizer.message("ui.saveSync.note", { folder: syncFolderPath(server) })}</p>
       {enabled ? (
         <div className="emulator-saves-actions">
