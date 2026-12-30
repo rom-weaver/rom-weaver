@@ -4,6 +4,7 @@ import {
 } from "../../../lib/compression/z3ds-subtypes.ts";
 import { DISC_ID_ALGORITHM } from "../../../lib/disc-id.ts";
 import type { WorkflowProgress } from "../../../platform/browser/browser-api.ts";
+import { createCleanupOnce } from "../../../storage/shared/disposal.ts";
 import { isRomFileName } from "../file-classification.ts";
 import { readEmulatorGameCode } from "./emulator-game-key.ts";
 import { baseName, parseCueSheet, resolveCueSheet } from "./emulator-cue-sheet.ts";
@@ -162,14 +163,6 @@ const assertPlayable3ds = async (core: string | undefined, read: ReadRange) => {
   if (core === "3ds" && (await is3dsImageEncrypted(read))) throw new Error(ENCRYPTED_3DS_MESSAGE);
 };
 
-const createReleaseOnce = (dispose: () => Promise<void>) => {
-  let released: Promise<void> | undefined;
-  return () => {
-    released ??= dispose().catch(() => undefined);
-    return released;
-  };
-};
-
 type ReadOutput = (output: ArchiveOutput) => Promise<Blob>;
 
 const readCueText = async (cue: ArchiveOutput, readOutput: ReadOutput) => (await readOutput(cue)).text();
@@ -265,7 +258,7 @@ const playableExtract = async (
   }
   const extracted = await api.getIngestOutputFile(chosen);
   await assertPlayable3ds(getEmulatorJsCore(platform, romFileName), readBlobRange(extracted));
-  const release = createReleaseOnce(() => chosen.dispose());
+  const release = createCleanupOnce(() => chosen.dispose().catch(() => undefined));
   return { kept: chosen, rom: { blob: extracted, fileName: romFileName, release } };
 };
 
@@ -419,9 +412,10 @@ type LoadedEmulatorRom = {
   platform?: string;
   expandedSizeBytes?: number;
   /**
-   * Set when `blob` reads from browser storage that this load created, such as an extracted archive member or a
-   * PBP playlist bundle, instead of an in-memory copy. Keeping the stored file saves one ROM's size of memory while
-   * the game plays. The caller MUST keep `blob` readable until the game is closed, then call this once.
+   * Set when `blob` reads a file this load stored in browser storage, such as an
+   * extracted archive member or PBP playlist bundle. Keeping it saves one ROM's size
+   * of memory during play. The caller MUST keep `blob` readable until the game
+   * closes, then call this once.
    */
   release?: () => Promise<void>;
 };
@@ -459,7 +453,7 @@ const loadEmulatorPbp = async (
 
 /** Plays an archived CHD from storage, or the disc extracted from it. Takes over disposing of `chd`. */
 const loadArchivedChd = async (chd: ArchiveOutput, archived: Blob, options: LoadEmulatorRomOptions) => {
-  const release = createReleaseOnce(() => chd.dispose());
+  const release = createCleanupOnce(() => chd.dispose().catch(() => undefined));
   try {
     const loaded = await readEmulatorRom(archived, chd.fileName, { ...options, archivedChd: true });
     if (loaded.blob === archived) return { ...loaded, release };

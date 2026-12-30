@@ -112,7 +112,7 @@
   opacity: 0.45;
   transform: none;
 }
-/* The home hero's picker is the page's one big call to action, and `.btn.lg` is in this layer. */
+/* The home hero's picker is the page's one big call to action. `.btn.lg` is in this layer. */
 .rw-app .btn.home-pick {
   min-height: 54px;
   padding-inline: 34px;

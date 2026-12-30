@@ -711,8 +711,8 @@ test("the nightly keeps only the Rust, emulator runtime, and WebKit selection", 
   assert.equal(docsOnly.fuzz, false);
   assert.equal(docsOnly.webapp, false);
   assert.equal(docsOnly.webkit_e2e, false);
-  // Main pushes skip WebKit E2E, so the nightly runs it for any webapp change,
-  // with the webapp flag that makes the `wasm` job build the bundle it reads.
+  // Main pushes skip WebKit E2E. The nightly runs it for any webapp change. The
+  // `webapp` flag makes the `wasm` job build the bundle it reads.
   const webappOnly = scheduledSelection(
     classifyChanges(["packages/rom-weaver-webapp/src/webapp/docs-routing.mjs"], false, "schedule"),
   );
@@ -829,10 +829,17 @@ test("a pull request runs WebKit E2E only for WebKit-specific webapp changes", (
     // A push to main leaves it to the nightly.
     assert.equal(classifyFor("push", path).webkit_e2e, "false", `push ${path}`);
   }
-  // The OPFS runtime, browser storage, the WebKit shim, the E2E runner, and the
-  // Playwright pin bring WebKit back on a pull request.
+  // These inputs bring WebKit back on a pull request: the OPFS runtime, browser
+  // storage, the WebKit shim, the E2E runner, and the Playwright pin.
   for (const extra of [
     "packages/rom-weaver-webapp/src/wasm/browser-opfs-mount.ts",
+    "packages/rom-weaver-webapp/src/wasm/opfs-directory-cache.ts",
+    "packages/rom-weaver-webapp/src/wasm/rom-weaver-browser-opfs-api.ts",
+    "packages/rom-weaver-webapp/src/wasm/kept-rom-file-worker.ts",
+    "packages/rom-weaver-webapp/src/wasm/workers/browser-opfs-proxy-worker.ts",
+    "packages/rom-weaver-webapp/src/workers/storage/browser-opfs-staging.worker.ts",
+    "packages/rom-weaver-webapp/src/workers/protocol/browser-opfs-worker-client.ts",
+    "packages/rom-weaver-webapp/src/workers/protocol/opfs-path.ts",
     "packages/rom-weaver-webapp/src/storage/browser/kept-roms.ts",
     "packages/rom-weaver-webapp/src/platform/shared/webkit-runtime.ts",
     "packages/rom-weaver-webapp/scripts/run-webapp-e2e.mjs",
@@ -916,6 +923,13 @@ test("leaf root scripts select repo lint alone, build scripts keep the webapp", 
   ]) {
     assert.equal(classifyFor("pull_request", path).webapp, "true", path);
   }
+});
+
+test("an emulator runtime workflow edit selects a job that runs its script test", () => {
+  assert.equal(classifyFor("pull_request", ".github/workflows/emulator-runtime.yml").repo_lint, "true");
+  const workflow = readFileSync(new URL("../../.github/workflows/ci.yml", import.meta.url), "utf8");
+  const command = workflow.match(/- name: CI script tests\n(?: {8}(?!run:).*\n)*? {8}run: (.*)\n/u)[1];
+  assert.ok(command.split(" ").includes("scripts/emulator-runtime.test.mjs"));
 });
 
 test("repo-lint runs the test of every leaf root script", () => {

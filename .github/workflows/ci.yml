@@ -357,11 +357,9 @@ jobs:
     # a per-file filter. The `gate` job below is the required check, so
     # skipping this reports nothing to branch protection.
     #
-    # It also runs the dependency advisory scans when the `security` flag is
-    # set. They took under a minute as a job of their own and never set how long
-    # a run took, so sharing this runner saves a job without lengthening CI. The
-    # scans stay warn-only, so a finding never fails this job, and they run
-    # even after a lint step fails.
+    # Also runs the dependency advisory scans when `security` is set. The scans
+    # stay warn-only, so a finding never fails this job. They run even after a
+    # lint step fails.
     if: >-
       github.ref_type != 'tag'
       && (needs.changes.outputs.repo_lint == 'true' || needs.changes.outputs.security == 'true')
@@ -387,7 +385,8 @@ jobs:
 
       - name: CI script tests
         if: needs.changes.outputs.repo_lint == 'true'
-        run: node --test scripts/ci/*.test.mjs
+        # `emulator-runtime.test.mjs` asserts emulator-runtime.yml, which does not select `webapp`.
+        run: node --test scripts/ci/*.test.mjs scripts/emulator-runtime.test.mjs
 
       # The tests of ROOT_LEAF_SCRIPTS in scripts/ci/classify-changes.mjs; those
       # scripts select only this job. `webapp-static` runs them with the rest.
@@ -881,9 +880,9 @@ jobs:
       - name: Check the bundle staged
         run: test -f prebuilt/index.html
 
-      # Every event logs in, as `docker` does: the build below imports the
-      # webapp's per-arch buildcache, and a pull request reads it with the same
-      # read-only token. Only the main push writes.
+      # Every event logs in, as `docker` does. The build below imports the webapp's
+      # per-arch buildcache. A pull request reads it with the same read-only token.
+      # Only the main push writes.
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
@@ -918,9 +917,9 @@ jobs:
           arch: ${{ matrix.arch }}
           registry-owner: ${{ github.repository_owner }}
           push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-          # `DIST=prebuilt` skips the webapp builder stages, but the cache that
-          # `docker` writes on main still holds `web-server-build`, which does
-          # not read `DIST`. Importing it saves compiling Static Web Server
+          # `DIST=prebuilt` skips the webapp builder stages. The cache that `docker`
+          # writes on main still holds `web-server-build`. That stage does not
+          # read `DIST`. Importing it saves compiling Static Web Server
           # from source, about five minutes a leg. This leg never writes the
           # cache: see "A prebuilt build deliberately does not write" in
           # docs/development/ci.md.
@@ -2670,9 +2669,9 @@ jobs:
           STATUS_CONTEXT: Webapp Deploy / ${{ matrix.target.channel }}
         run: node scripts/ci/deployment-status.mjs
 
-      # Every app wasm request invokes a Pages Function, so a zone Cache Rule makes
-      # the edge cache those responses and the function run roughly once per URL
-      # per PoP instead of per request. Assets are content-hashed and immutable.
+      # Every app wasm request invokes a Pages Function. A zone Cache Rule makes
+      # the edge cache those responses, so the function runs roughly once per URL
+      # and edge location, not per request. Assets are content-hashed and immutable.
       # Pages are static, send no-cache, and run no function. respect_origin keeps
       # the origin's Cache-Control authoritative. The offline copy's directory fetches are the exception:
       # they cache for one hour. The Model Context Protocol (MCP) discovery

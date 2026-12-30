@@ -225,11 +225,10 @@ const readRuntimeOutputBlob = async (
 };
 
 /**
- * A disk-backed view of the output for a reader that finishes while the output still exists, such as EmulatorJS,
- * which reads a game into its own buffer on every boot. Unlike readRuntimeOutputBlob it copies nothing, so the page
- * does not hold a second copy of a disc while it plays. The returned Blob stops being readable once the output path is
- * removed or rewritten, so its caller MUST keep the output until the reader is done. A VFS without native file
- * snapshots gets an owned copy instead.
+ * Disk-backed view of the output with no copy, for a reader such as EmulatorJS, which buffers the game itself.
+ * The Blob stops being readable once the path is removed or rewritten.
+ * The caller MUST keep the output until the reader is done.
+ * A VFS without native file snapshots gets an owned copy instead.
  */
 const readRuntimeOutputFile = async (
   output: Pick<PublicOutput, "mediaType" | "path" | "size" | "vfs">,

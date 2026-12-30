@@ -154,7 +154,7 @@ const prepareEntry = async (id: string): Promise<Blob | null> => {
   if (!entry) return null;
   if (entry.blob) return entry.blob;
   if (!entry.artifact) return null;
-  // The retained output lives until the entry is disposed, so the player can read it from storage without a copy.
+  // The retained output lives until the entry is disposed. The player reads it from storage, not a copy.
   const blob = entry.artifact.getFile ? await entry.artifact.getFile() : await entry.artifact.getBlob();
   // The app shell reads this store, so this file MUST NOT statically import the ROM loader.
   const { loadEmulatorRom, releaseLoadedEmulatorRom } = await import("./components/emulator-load-rom.ts");

@@ -119,11 +119,11 @@ const isLighthouseInput = (path) =>
 // storage that Linux WebKit cannot exercise, the WebKit platform shim, the E2E
 // runner itself, and the manifest and lockfile that pin Playwright's WebKit
 // build. On a pull request, WebKit E2E runs only when one of these changed.
-// Every other change gets WebKit on the push to `main` and on the release pull
+// Every other change gets WebKit on the nightly and on the release pull
 // request, so a macOS runner shortage cannot hold a pull request that WebKit
 // rarely judges differently from Chromium.
 const WEBKIT_PULL_REQUEST_INPUT =
-  /^(?:src\/wasm\/browser-opfs-[^/]+$|src\/storage\/browser\/|src\/platform\/shared\/webkit-runtime\.ts$|scripts\/run-webapp-e2e\.mjs$|package(?:-lock)?\.json$)/;
+  /^(?:src\/(?:wasm|workers)\/(?:[^/]+\/)*[^/]*opfs[^/]*$|src\/wasm\/kept-rom-file-worker\.ts$|src\/storage\/browser\/|src\/platform\/shared\/webkit-runtime\.ts$|scripts\/run-webapp-e2e\.mjs$|package(?:-lock)?\.json$)/;
 const isWebkitPullRequestInput = (path) =>
   path.startsWith(WEBAPP_PACKAGE) && WEBKIT_PULL_REQUEST_INPUT.test(path.slice(WEBAPP_PACKAGE.length));
 
@@ -282,10 +282,10 @@ function ciDockerJobInputs(commit) {
 
 // `ci.yml` jobs whose own lines a pull request can test without every stack.
 // The emulator jobs classify like `emulator-runtime.yml`, so the emulator legs
-// run. `deploy` follows `wasm`, which every same-repository pull request already
-// runs, so it needs only the repo lint any workflow edit selects. An edit
-// anywhere else (the lines before `jobs:`, `changes`, `gate`, a shared job, or a
-// job added, removed or renamed) keeps `ci.yml` selecting everything.
+// run. `deploy` follows `wasm`, which every same-repository pull request runs.
+// So it needs only the repo lint any workflow edit selects. An edit elsewhere
+// keeps `ci.yml` selecting everything: the lines before `jobs:`, `changes`,
+// `gate`, a shared job, or a job added, removed or renamed.
 const SCOPED_CI_JOBS = new Set(["emulator-runtime", "emulator-runtime-attest", "emulator-runtime-publish", "deploy"]);
 
 // The lines before `jobs:` and each job's lines up to the next job key; comments
@@ -383,9 +383,9 @@ export function classifyChanges(paths, all = false, eventName = undefined, headR
     result.webapp = false;
     result.wasm_runtime = false;
     if (
-      // Not `emulator-runtime.yml`: only the `emulator-runtime` job calls it (and the
-      // release, whose pull request selects everything), so it selects that job and
-      // repo lint rather than every stack.
+      // Not `emulator-runtime.yml`. Its only callers are the `emulator-runtime` job
+      // and the release. The release pull request selects everything. So an edit
+      // selects that job and repo lint, not every stack.
       /^\.github\/workflows\/(?:ci|coverage)\.yml$/.test(path) ||
       /^\.github\/actions\/(?:setup-build-env|cargo-profile-hash|wasm-build|wasm-cache|webapp-build-cache)\//.test(path) ||
       path.startsWith(".cargo/") ||
@@ -600,9 +600,9 @@ export function classifyChanges(paths, all = false, eventName = undefined, headR
   result.webapp_browser =
     result.webapp &&
     (eventName !== "pull_request" || browserInput || result.wasm_runtime || result.full);
-  // A push to main never runs it: main pushes queue one at a time, so a WebKit
-  // leg waiting for one of the 5 macOS runners held every later push behind it.
-  // The nightly runs it for any webapp change since the last green nightly.
+  // Main pushes never run it. They queue one at a time, so a WebKit leg waiting
+  // for one of the 5 macOS runners would hold later pushes. The nightly runs it
+  // for any webapp change since the last green nightly.
   result.webkit_e2e =
     eventName !== "push" &&
     result.webapp_browser &&

@@ -141,9 +141,9 @@ test("every crate file the webapp unit suite reads selects the webapp", () => {
   );
 });
 
-// A pull request runs WebKit E2E only for WebKit-specific inputs and a push to
-// `main` never does, so the nightly is where every other file the E2E run reads
-// gets WebKit coverage.
+// A pull request runs WebKit E2E only for WebKit-specific inputs. A push to
+// `main` never runs it. The nightly gives every other file the E2E run reads
+// its WebKit coverage.
 test("every file the WebKit E2E run reads selects webapp-webkit-e2e in the nightly", () => {
   const reachable = importClosure(WEBKIT_E2E_ENTRIES);
   assert.ok(

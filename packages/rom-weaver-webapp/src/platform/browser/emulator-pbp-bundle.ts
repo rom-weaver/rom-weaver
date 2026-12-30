@@ -53,7 +53,7 @@ const preparePbpEmulatorBundle = async (
   options: PbpBundleOptions = {},
 ) => {
   const scope = createRomWeaverOutputScope();
-  // On success the bundle stays in the scope until the game closes, so the player reads it from storage.
+  // On success the bundle stays in the scope until the game closes. The player reads it from storage.
   let keepScope = false;
   let staged: Awaited<ReturnType<RuntimeWorkerIo["stageSource"]>> | undefined;
   try {

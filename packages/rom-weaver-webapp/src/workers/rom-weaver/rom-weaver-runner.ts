@@ -107,8 +107,9 @@ const MAX_WARM_IDLE_RUNNERS = 8;
 // A large drop must queue behind this cap, or dozens of simultaneous runners exhaust the page's memory
 // and address space (a 14-file identify drop crashed the tab) even though thread-less ops reserve no threads.
 const MAX_CONCURRENT_RUNNERS = 8;
-// Operations whose working-set estimate reaches this size count as heavy. Each run gets its own WASM memory, but a
-// large run's memory can wait for garbage collection in the runner's workers, so idle trimming keeps a lighter runner.
+// Operations whose working-set estimate reaches this size count as heavy. Each run gets its own WASM memory.
+// A large run's memory can wait for garbage collection in the runner's workers.
+// So idle trimming keeps a lighter runner.
 const IDLE_RECYCLE_MIN_OP_BYTES = 32 * 1024 * 1024;
 // Desktop keeps idle runners for bursts, then trims to one runner after this long without a release. Each idle
 // runner holds a worker, its OPFS proxy and thread-shell workers, and shared proxy buffers.
@@ -392,8 +393,8 @@ const noteRomWeaverIoBatch = (jobSizes: number[]) => {
 };
 
 // Keep one idle runner and release the rest without resetting the kept runner's worker or thread-pool state.
-// The pool keeps the most recently used light runner (after warmup, the one that just exercised extraction) and
-// falls back to the heavy runner with the smallest workload.
+// The pool keeps the most recently used light runner. After warmup, that is the one that just ran extraction.
+// With no light runner, it keeps the heavy runner with the smallest workload.
 const recycleWarmRomWeaverRunner = async (threads?: RuntimeValue) => {
   if (!isBrowserRuntime()) return;
   const pool = getRunnerPool();
@@ -450,9 +451,9 @@ const scheduleMobileIdleRunnerEviction = () => {
   }, MOBILE_IDLE_EVICTION_DEBOUNCE_MS);
 };
 
-// Desktop trims idle runners after a quiet period. Every release re-arms the timer, so bursts keep their warm runners;
-// once releases stop, the lightest runner stays for the next operation. A long job that is still running does not
-// hold the trim back: trimming touches only idle runners.
+// Desktop trims idle runners after a quiet period. Every release re-arms the timer, so bursts keep warm runners.
+// Once releases stop, the lightest runner stays for the next operation.
+// A running long job does not delay the trim, which touches only idle runners.
 let desktopIdleTrimTimer: ReturnType<typeof setTimeout> | null = null;
 const scheduleDesktopIdleRunnerTrim = () => {
   if (desktopIdleTrimTimer) clearTimeout(desktopIdleTrimTimer);

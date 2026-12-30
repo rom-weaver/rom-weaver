@@ -68,7 +68,7 @@ const HOME_TOOLS: readonly HomeTool[] = [
   { body: "ui.home.routeUnknownBody", slug: "identify-rom", swatch: "muted", title: "ui.home.routeUnknown" },
   { body: "ui.home.routeChecksumBody", slug: "file-checksum", swatch: "seam", title: "ui.home.routeChecksum" },
   { body: "ui.home.routeCheatsBody", slug: "apply-cheats", swatch: "weft-3", title: "ui.home.routeCheats" },
-  // The Save Editor is generally available with a Beta chip (BETA_WORKFLOW_VIEWS), never behind the alpha setting.
+  // The Save Editor is generally available with a Beta chip (BETA_WORKFLOW_VIEWS). The alpha setting never gates it.
   { beta: true, body: "ui.home.routeSaveBody", slug: "rom-save-editor", swatch: "weft-1", title: "ui.home.routeSave" },
   { body: "ui.home.routeTrimBody", slug: "trim-rom", swatch: "seam", title: "ui.home.routeTrim" },
   { body: "ui.home.routePlaylistBody", slug: "create-m3u-playlist", swatch: "weft-3", title: "ui.home.routePlaylist" },
