@@ -3,7 +3,7 @@
 //!
 //! Layout, the byte swap, and the file CRC follow the MIT-licensed Game Tools Collection helpers at
 //! https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/utils/common/dreamcast
-//! A VMU image is searched for the files named in [`SAVE_FILE_NAMES`], one game at a time.
+//! A VMU image is searched for [`SAVE_FILE_NAMES`] files, one game at a time.
 //! The first game with a file on the card is opened.
 //! A game with several files on one card is refused.
 

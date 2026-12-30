@@ -1,6 +1,6 @@
 //! Pikmin and Pikmin 2 keep three save files in four interchangeable card blocks.
 //!
-//! The block that holds a file changes on every save: the game loads the block with the file's
+//! The block that holds a file changes on every save. The game loads the block with the file's
 //! number and the highest save count. Each block ends in its checksum.
 
 use super::gamecube_card::{self, be32};
@@ -9,6 +9,9 @@ use rules::{Condition, ReadValue, Scalar, Store};
 use std::ops::Range;
 
 pub(super) const SLOTS: usize = 3;
+/// The growth stages of a stored Pikmin.
+pub(super) const STAGES: [(&str, &str); 3] =
+    [("leaf", "leaf"), ("bud", "bud"), ("flower", "flower")];
 const BLOCKS: usize = 4;
 
 /// The four save-file blocks of one game.
@@ -110,6 +113,13 @@ impl Blocks {
 
 fn group_id(slot: usize) -> String {
     format!("slot_{}", slot + 1)
+}
+
+/// The sum of the big-endian u32 counts stored in `range`.
+pub(super) fn count_total(bytes: &[u8], range: Range<usize>) -> u32 {
+    bytes[range]
+        .chunks_exact(4)
+        .fold(0u32, |sum, word| sum.wrapping_add(be32(word, 0)))
 }
 
 /// Writes `compute`'s value to the u32 at `offset` when an edit changed `source`.

@@ -2,7 +2,7 @@
 //!
 //! Both games store the same 0x4a0-byte record.
 //! DX holds one, big endian, followed by 0xd0 bytes of its own.
-//! Dreamcast holds three, little endian, in the VMS file `SONICADV_INT`.
+//! Dreamcast holds three, little endian, in the Visual Memory (VMS) file `SONICADV_INT`.
 //!
 //! Record layout and CRC: [Robert Hart's format notes](https://rnhart.net/articles/sa-savefile.htm).
 //! DX layout and CRC range: [mcrecover `sa_defs.h`](https://github.com/GerbilSoft/mcrecover/blob/6d87d5fc626d62dfa80bf4f5319a7c581348db32/src/libsaveedit/SonicAdventure/sa_defs.h).
@@ -88,7 +88,7 @@ const SONIC_STAGES: &[Named] = &[
 struct Character {
     who: Named,
     stages: &'static [Named],
-    /// Big records weights instead of times.
+    /// False for Big, whose records hold weights instead of times.
     timed: bool,
 }
 
@@ -138,7 +138,7 @@ const CHARACTERS: &[Character] = &[
     },
 ];
 
-/// One record in the file: where it starts, how it is named, and its byte order.
+/// One record in the file: its start, name, and byte order.
 struct Record {
     id_prefix: String,
     label_prefix: String,
@@ -290,17 +290,13 @@ fn dx_game() -> GameDefinition {
     game
 }
 
-fn le32(bytes: &[u8], offset: usize) -> u32 {
-    layout::read_u32(bytes, offset)
-}
-
 fn dc_slot_valid(bytes: &[u8], base: usize) -> bool {
-    u32::from(!crc16_mcrf4xx(&bytes[base + 4..base + RECORD])) == le32(bytes, base)
+    u32::from(!crc16_mcrf4xx(&bytes[base + 4..base + RECORD])) == layout::read_u32(bytes, base)
 }
 
 /// A never-saved slot has a valid checksum and no play time.
 fn dc_slot_used(bytes: &[u8], base: usize) -> bool {
-    dc_slot_valid(bytes, base) && le32(bytes, base + PLAY_TIME) != 0
+    dc_slot_valid(bytes, base) && layout::read_u32(bytes, base + PLAY_TIME) != 0
 }
 
 fn dc_signature(bytes: &[u8]) -> bool {
@@ -334,7 +330,7 @@ fn dc_fields() -> Vec<FieldDefinition> {
     fields
 }
 
-/// A slot that was damaged before the edit keeps its bytes, so it never starts to look valid.
+/// A slot damaged before the edit keeps its bytes, so it never starts to look valid.
 fn dc_checksum_stores() -> Vec<Store> {
     let mut stores: Vec<Store> = DC_SLOTS
         .into_iter()
@@ -349,7 +345,7 @@ fn dc_checksum_stores() -> Vec<Store> {
                 Ok(i64::from(if dc_slot_valid(original, base) {
                     u32::from(!crc16_mcrf4xx(&bytes[base + 4..base + RECORD]))
                 } else {
-                    le32(bytes, base)
+                    layout::read_u32(bytes, base)
                 }))
             }),
         })

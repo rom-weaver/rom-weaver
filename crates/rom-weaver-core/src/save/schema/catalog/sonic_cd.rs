@@ -231,7 +231,7 @@ mod tests {
     use super::*;
 
     // One directory block: CRC, two entries, and inverted CRC in the top six bits.
-    fn directory_block(entries: [(&[u8; 11], u8, u16, u16); 2]) -> [u8; 64] {
+    fn directory_block(entries: [(&[u8; 11], u8, u16, u16); 2], crc: u16) -> [u8; 64] {
         let mut data = Vec::new();
         for (name, encoded, start, blocks) in entries {
             data.extend_from_slice(name);
@@ -239,7 +239,6 @@ mod tests {
             data.extend(start.to_be_bytes());
             data.extend(blocks.to_be_bytes());
         }
-        let crc = crc16_ccitt(0, data.iter().copied());
         let mut decoded = crc.to_be_bytes().to_vec();
         decoded.extend(data);
         decoded.extend((!crc).to_be_bytes());
@@ -258,7 +257,15 @@ mod tests {
         let mut bytes = vec![0x11; size];
         let footer = size - 64;
         let entries = [(FILE_NAME, 0, start, 11), (b"OTHER_GAME_", 0, 1, start - 1)];
-        bytes[footer - 64..footer].copy_from_slice(&directory_block(entries));
+        // Python's `binascii.crc_hqx(entries, 0)` for each start.
+        let crc = match start {
+            3 => 0x2c52,
+            115 => 0xc356,
+            129 => 0xa34e,
+            8179 => 0x8da9,
+            _ => panic!("no directory CRC for start {start}"),
+        };
+        bytes[footer - 64..footer].copy_from_slice(&directory_block(entries, crc));
         bytes[footer + 0x18..footer + 0x1a].copy_from_slice(&2u16.to_be_bytes());
         bytes[footer + 0x20..footer + 0x2b].copy_from_slice(b"SEGA_CD_ROM");
         let file = usize::from(start) * 64;
@@ -340,6 +347,27 @@ mod tests {
                 .apply(&test_input(bytes), &self.identity, &[edit], false)
                 .map(|result| result.bytes.unwrap_or_else(|| bytes.to_vec()))
         }
+    }
+
+    // The block that lists Sonic CD at block 3, encoded outside this code with the CRC from
+    // Python's `binascii.crc_hqx(entries, 0)`.
+    #[rustfmt::skip]
+    const DIRECTORY_AT_3: [u8; 64] = [
+        0x2c, 0x14, 0x24, 0x4c, 0x4c, 0xd0, 0xe4, 0x24, 0x40, 0xd0, 0x34, 0x10,
+        0x5c, 0xd4, 0xf4, 0x7c, 0x5c, 0xc0, 0x00, 0x00, 0x00, 0xc0, 0x00, 0x2c,
+        0x4c, 0xd4, 0x44, 0x20, 0x44, 0x54, 0x24, 0x7c, 0x44, 0xd0, 0x14, 0x34,
+        0x44, 0x54, 0xf0, 0x00, 0x00, 0x00, 0x10, 0x00, 0x00, 0xb4, 0x38, 0xb4,
+        0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a,
+        0x5a, 0x5a, 0x5a, 0x5a,
+    ];
+
+    #[test]
+    fn a_literal_directory_block_names_the_file() {
+        let mut bytes = volume(0x2000, 3);
+        let footer = 0x2000 - 64;
+        bytes[footer - 64..footer].copy_from_slice(&DIRECTORY_AT_3);
+        let output = Editor::new(0).edit(&bytes, ROUND_ID, round());
+        assert!(output.is_ok(), "{output:?}");
     }
 
     #[test]
@@ -438,10 +466,10 @@ mod tests {
             bytes[offset] = value;
             bytes
         };
-        let listed = |encoded: u8, start: u16| {
+        let listed = |encoded: u8, start: u16, crc: u16| {
             let mut bytes = good.clone();
             let entries = [(FILE_NAME, encoded, start, 11), (b"OTHER_GAME_", 0, 1, 2)];
-            bytes[footer - 64..footer].copy_from_slice(&directory_block(entries));
+            bytes[footer - 64..footer].copy_from_slice(&directory_block(entries, crc));
             bytes
         };
         for bytes in [
@@ -449,11 +477,11 @@ mod tests {
             changed(footer + 0x19, 0),
             // Damage to the other entry fails the CRC of the block that holds both.
             changed(footer - 64 + 30, good[footer - 64 + 30] ^ 0x80),
-            listed(0xff, 3),
+            listed(0xff, 3, 0x4448),
             // Starts before the first block, in the footer, and past the end.
-            listed(0, 0),
-            listed(0, 117),
-            listed(0, u16::MAX),
+            listed(0, 0, 0x5e52),
+            listed(0, 117, 0x59c1),
+            listed(0, u16::MAX, 0xa8ea),
         ] {
             let edit = editor.edit(&bytes, ROUND_ID, round());
             assert_eq!(test_error_code(edit), "save_integrity_invalid");

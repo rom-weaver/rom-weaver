@@ -37,7 +37,7 @@ pub(super) struct Spec {
 fn directory_entry_valid(bytes: &[u8], spec: &Spec) -> bool {
     let blocks = (spec.size - HEADER_SIZE) / BLOCK_SIZE;
     let has_game_code = spec.prefixes.iter().any(|prefix| bytes.starts_with(prefix));
-    // A schema may pad the logical image with scratch room; the engine checks the input's size.
+    // A schema may pad the logical image with scratch room. The engine checks the input's size.
     let valid = bytes.len() >= spec.size
         && has_game_code
         && directory_entry_fits(bytes, blocks)
@@ -375,6 +375,10 @@ pub(super) fn byte_sum_pair(bytes: &[u8]) -> [u32; 2] {
             complement.wrapping_add(!u32::from(*byte)),
         ]
     })
+}
+
+pub(super) fn be16(bytes: &[u8], offset: usize) -> u16 {
+    u16::from_be_bytes([bytes[offset], bytes[offset + 1]])
 }
 
 pub(super) fn be32(bytes: &[u8], offset: usize) -> u32 {

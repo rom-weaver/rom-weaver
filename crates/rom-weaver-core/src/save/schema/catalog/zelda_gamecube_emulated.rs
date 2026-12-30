@@ -1,8 +1,8 @@
-//! The Nintendo 64 Zelda games as GameCube discs save them: one `.gci` around the N64 save image.
+//! Nintendo 64 Zelda games on GameCube discs: one `.gci` around the N64 save image.
 //!
 //! The wrapper follows [Game Tools Collection](https://github.com/RyudoSynbios/game-tools-collection/blob/40a7dbc6b3b34c05e06141f5312acacc8efbf434/src/lib/utils/common/gamecube/zelda.ts).
-//! After the directory entry and three header blocks, each block is a big-endian checksum, then
-//! 0x1ffc bytes of the image. The record layouts are those of the Nintendo 64 modules.
+//! After the directory entry and three header blocks, each block is a big-endian checksum. Then
+//! 0x1ffc bytes of the image follow. The record layouts are those of the Nintendo 64 modules.
 //! The name table and the `ZELDAX` name of the second image come from real `.gci` files.
 
 use super::gamecube_card::{BLOCK_SIZE, HEADER_SIZE, PLATFORM, directory_entry_fits, file_size};
@@ -85,7 +85,7 @@ fn image_shift(bytes: &[u8], name: &[u8]) -> usize {
 }
 
 /// Moves the wanted image's blocks first and joins their payloads into one N64 image.
-/// Each block's stored word goes to the end, XORed with its payload's sum, so zero means valid.
+/// Each block's stored word goes to the end, XORed with its payload's sum. Zero means valid.
 fn unwrap_blocks(bytes: &mut [u8], name: &[u8]) {
     let Some(count) = data_blocks(bytes) else {
         return;
@@ -494,7 +494,7 @@ mod tests {
         }
     }
 
-    // The record checksum is 0x131e bytes after rupees, four more when a block word lies between.
+    // The record checksum is 0x131e bytes after rupees. A block word between them adds four more.
     fn is_record_checksum(output: &[u8], at: usize) -> bool {
         OCARINA_RUPEES
             .iter()

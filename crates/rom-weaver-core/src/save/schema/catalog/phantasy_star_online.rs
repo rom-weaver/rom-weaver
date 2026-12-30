@@ -6,7 +6,7 @@
 //! `src/PSOEncryption.cc`, `src/PlayerInventory.hh`, `src/LevelTable.hh`, and
 //! `src/StaticGameData.cc`. No code was copied.
 //!
-//! The game derives the outer key from its system file, which is not part of this `.gci`.
+//! The game derives the outer key from its system file, which this `.gci` lacks.
 //! Every stream word is linear in the key, and the serial number is padded with zeros.
 //! So one zero word yields the key from the character file alone.
 
@@ -23,7 +23,8 @@ const FILE: usize = gamecube_card::file_size(11);
 const SHUFFLE_BLOCK: usize = 0x100;
 /// Words that are zero in every file: serial number and access key padding.
 const ZERO_WORDS: [usize; 3] = [0x11534, 0x11538, 0x11548];
-/// The most solutions the key search tries for one zero word.
+/// The most factors of two the key search accepts for one zero word.
+/// It tries up to 2^8 solutions.
 const MAX_KEY_DOUBLINGS: u32 = 8;
 /// The decoded image keeps the key in the file's unused last bytes.
 const MARKER: usize = FILE - 8;

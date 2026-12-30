@@ -256,6 +256,17 @@ impl FieldSchema {
             .map(|value| value.unwrap_or(true))
     }
 
+    /// Whether `stored`, read back after writing `requested`, holds that value.
+    /// A codec alias reads back as the character it is stored as.
+    pub(super) fn reads_back(&self, requested: &SaveValue, stored: &SaveValue) -> bool {
+        match (requested, stored, &self.codec) {
+            (SaveValue::Text(requested), SaveValue::Text(stored), Some(codec)) => {
+                codec.canonical(requested) == stored.as_str()
+            }
+            _ => requested == stored,
+        }
+    }
+
     pub(super) fn bind_codec(
         &mut self,
         codecs: &std::collections::BTreeMap<String, std::sync::Arc<TextCodec>>,

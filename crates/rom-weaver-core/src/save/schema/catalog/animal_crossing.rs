@@ -9,6 +9,7 @@
 //! `src/game/m_card.c` (copies), `src/game/m_flashrom.c` (checksum), `src/game/m_bank_ovl.c` and
 //! `src/game/m_repay_ovl.c` (money limits).
 
+use super::gamecube_card::be16;
 use super::*;
 use super::{gamecube_card, gamecube_current_copy};
 use rules::Condition;
@@ -57,10 +58,6 @@ const FRUITS: &[(&str, i64)] = &[
     ("Peach", 0x2803),
     ("Orange", 0x2804),
 ];
-
-fn be16(bytes: &[u8], offset: usize) -> u16 {
-    u16::from_be_bytes([bytes[offset], bytes[offset + 1]])
-}
 
 /// The header test the game applies before it loads a copy.
 fn header_valid(bytes: &[u8], start: usize) -> bool {

@@ -570,7 +570,7 @@ pub(super) fn file_runtime(
     slot: usize,
     byte_orders: &[bool],
 ) -> runtime::Runtime {
-    // The owl save area wins only when it holds a valid slot; upstream selects it by signature alone.
+    // The owl save area wins only when it holds a valid slot. Upstream selects it by signature alone.
     let candidates = [
         (OWL_BASES[slot], true),
         (OWL_BASES[slot], false),

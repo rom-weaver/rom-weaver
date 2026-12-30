@@ -5,7 +5,7 @@
 //! and [`gamePlayDataMemCard.cpp`](https://github.com/projectPiki/pikmin2/blob/33278d4d1bae66b2acad12e02b9dfb9e84350285/src/plugProjectKandoU/gamePlayDataMemCard.cpp).
 
 use super::gamecube_card::{self, be32, word_sum_pair, word_sum_sealed};
-use super::pikmin_slots::{Blocks, SLOTS, store_when_changed};
+use super::pikmin_slots::{Blocks, SLOTS, STAGES, count_total, store_when_changed};
 use super::*;
 use rules::{Check, Condition};
 
@@ -14,7 +14,7 @@ const FILE_LENGTH: usize = 0xc000;
 // Offsets within a save-file block: the summary shown on the file select screen.
 const SUMMARY_RED: usize = 0x18;
 const SUMMARY_POKOS: usize = 0x2c;
-/// Nonzero while the file was saved inside a cave; the summary then counts the cave squad.
+/// Nonzero when the file was saved inside a cave. The summary then counts the cave squad.
 const SUMMARY_CAVE: usize = 0x34;
 // Offsets within a save-file block: the game data.
 const VERSION: usize = 0x40;
@@ -55,8 +55,6 @@ const COLORS: [(&str, &str, usize); 5] = [
     ("purple_pikmin", "purple", 4),
     ("white_pikmin", "white", 3),
 ];
-
-const STAGES: [(&str, &str); 3] = [("leaf", "leaf"), ("bud", "bud"), ("flower", "flower")];
 
 fn block_slot(block: &[u8]) -> Option<usize> {
     let slot = usize::from(block[8]);
@@ -140,11 +138,9 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
     // The summary is part of the checked bytes, so it is written first.
     for slot in 0..SLOTS {
         let start = BLOCKS.region(slot).start;
-        let pokos = start + POKOS..start + POKOS + 4;
-        game.runtime.after_edit.push(store_when_changed(
-            pokos,
-            start + SUMMARY_POKOS,
-            move |bytes| be32(bytes, start + POKOS),
+        game.runtime.after_edit.push(copied_when_changed(
+            scalar(start + POKOS, Storage::U32Be),
+            scalar(start + SUMMARY_POKOS, Storage::U32Be),
         ));
         for (color, (_, _, summary)) in COLORS.iter().enumerate() {
             let counts = start + storage_offset(color, 0)..start + storage_offset(color + 1, 0);
@@ -156,9 +152,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
                     if be32(bytes, start + SUMMARY_CAVE) != 0 {
                         return be32(bytes, offset);
                     }
-                    bytes[counts.clone()]
-                        .chunks_exact(4)
-                        .fold(0u32, |sum, word| sum.wrapping_add(be32(word, 0)))
+                    count_total(bytes, counts.clone())
                 },
             ));
         }
@@ -186,7 +180,6 @@ mod tests {
         put(save, start + length - 4, 4, value);
     }
 
-    /// Writes a file of `slot` with `count` saves into `index`.
     /// Every color but white is in storage.
     fn write_file(save: &mut [u8], index: usize, slot: u8, count: u32) {
         let start = block(index);
@@ -204,7 +197,7 @@ mod tests {
         seal(save, start, 0xc000);
     }
 
-    /// File 1 is newest in block 2, file 2 is in block 1, and file 3 was deleted.
+    /// File 1 is newest in block 2. File 2 is in block 1. File 3 was deleted.
     fn input() -> Vec<u8> {
         let mut save = fixture(b"GPVE01\xff", SIZE);
         write_file(&mut save, 0, 0, 5);

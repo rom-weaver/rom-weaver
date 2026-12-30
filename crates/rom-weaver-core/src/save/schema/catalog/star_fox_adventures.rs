@@ -1,7 +1,7 @@
 //! Star Fox Adventures (GameCube `.gci`, Europe, USA, and Japan).
 //!
 //! The file is three 0x2000-byte blocks: images, the save, and a copy of the save.
-//! The game writes both save blocks alike and loads the copy only when the first is damaged.
+//! The game writes both save blocks alike. It loads the copy only when the first is damaged.
 //! Block checksum and slot positions: [SFA-Decomp `intersect_memcard.c`](https://github.com/zcanann/SFA-Decomp/blob/0c78175e0e339e2acf0ee2c9631c93c745075c6a/src/track/intersect_memcard.c#L690-L860).
 //! Slot fields: [`savegame_state.h`](https://github.com/zcanann/SFA-Decomp/blob/0c78175e0e339e2acf0ee2c9631c93c745075c6a/include/main/dll/savegame_state.h).
 //! Cheat bits: [`savedata_struct.h`](https://github.com/zcanann/SFA-Decomp/blob/0c78175e0e339e2acf0ee2c9631c93c745075c6a/include/main/dll/savedata_struct.h).
@@ -35,7 +35,8 @@ const MAX_MAGIC: usize = FOX + 6;
 const SCARABS: usize = FOX + 8;
 const BAFOMDADS: usize = FOX + 9;
 const BAFOMDAD_CAPACITY: usize = FOX + 10;
-/// The game also keeps the current character's scarabs in 8 game bits, from bit 2 of this byte.
+/// The game also keeps the current character's scarabs in 8 game bits.
+/// They start at bit 2 of this byte.
 const SCARAB_BITS: usize = 0x160;
 const SCARAB_SHIFT: u32 = 2;
 

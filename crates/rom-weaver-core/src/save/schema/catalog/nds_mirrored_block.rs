@@ -12,6 +12,8 @@ pub(super) const SAVE_SIZE: usize = 0x2000;
 /// Checksum and magic before the data.
 pub(super) const HEADER: usize = 10;
 pub(super) const MIRROR: usize = 0x1000;
+/// The data byte whose low bit marks a file the game has saved.
+const SAVED_FLAGS: usize = 0x04;
 
 /// One block of a game, at the offset of its first copy.
 #[derive(Clone, Copy, Debug)]
@@ -62,6 +64,26 @@ impl Block {
     }
 }
 
+/// Ties `fields` to slot `number`. They exist only once the game has saved that file.
+pub(super) fn saved_slot_fields(
+    fields: impl IntoIterator<Item = FieldDefinition>,
+    block: Block,
+    number: usize,
+) -> Vec<FieldDefinition> {
+    let saved = block.data(SAVED_FLAGS);
+    let saved = rules::Condition::new(move |bytes| Ok(bytes[saved] & 1 != 0));
+    let behavior = field::FieldBehavior {
+        group: Some(format!("slot_{number}")),
+        present_when: Some(saved.clone()),
+        editable_when: Some(saved),
+        ..Default::default()
+    };
+    fields
+        .into_iter()
+        .map(|field| field.behavior(behavior.clone()))
+        .collect()
+}
+
 fn byte_sum(magic: &[u8]) -> u16 {
     magic.iter().map(|&byte| u16::from(byte)).sum()
 }
@@ -101,6 +123,7 @@ pub(super) mod test_support {
     pub(in super::super) fn write_block(bytes: &mut [u8], block: Block, data: &[u8]) {
         assert_eq!(data.len(), block.data_length);
         let mut sum: u32 = block.magic.iter().map(|&byte| u32::from(byte)).sum();
+        // Rotates the 16-bit sum left by one bit, then XORs in the byte.
         for &byte in data {
             sum = ((sum * 2) % 0x10000 + sum / 0x8000) ^ u32::from(byte);
         }

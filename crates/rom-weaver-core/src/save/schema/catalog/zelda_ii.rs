@@ -395,7 +395,7 @@ mod tests {
         }
     }
 
-    // Both values write only the field, its second copy, and the flag that follows magic containers.
+    // Both values write only the field, its second copy, and the flag after magic containers.
     fn assert_field_writes(bytes: &[u8], slot: usize, (id, offset, low, high): Row) {
         let id = format!("slot_{}.{id}", slot + 1);
         let start = offset + slot * 0x32;

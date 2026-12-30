@@ -363,7 +363,11 @@ const ITEM_RUNS: &[(usize, &[&str])] = &[
             "Rare Helm",
             "Star Helm",
             "Golden Helm",
-            "NOTHING",
+        ],
+    ),
+    (
+        331,
+        &[
             "Ribbon",
             "Blue Ribbon",
             "Striped Ribbon",
@@ -717,6 +721,7 @@ mod tests {
         let values = test_values(schemas, 0, &save());
         assert!(!values.contains_key("items.tower_key"));
         assert!(!values.contains_key("items.vinheim_key"));
+        assert!(!values.contains_key("items.nothing"));
     }
 
     #[test]
@@ -737,7 +742,7 @@ mod tests {
             bytes[..6].copy_from_slice(region);
             assert!(recognized(&bytes));
         }
-        // Byte 2 is the game code, byte 8 the file name, and 0x2400 is past the second sum.
+        // Byte 2 is the game code, and byte 8 is the file name. 0x2400 is past the second sum.
         for offset in [2, 8, 0x2083, 0x2087, 0x2100, 0x2400, 0x4a53] {
             let mut bytes = valid.clone();
             bytes[offset] ^= 1;
