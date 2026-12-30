@@ -4,7 +4,7 @@
 //! Layout, the byte swap, and the file CRC follow the MIT-licensed Game Tools Collection helpers at
 //! https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/utils/common/dreamcast
 //! A VMU image is searched for [`SAVE_FILE_NAMES`] files, one game at a time.
-//! The first game with a file on the card is opened.
+//! Without a selection, the first game with one readable file opens.
 //! A game with several files on one card is refused.
 
 use super::super::n64_container::swap_words;
@@ -26,10 +26,16 @@ const DCI_BLOCKS_OFFSET: usize = 0x18;
 const FAT_ENTRY_LAST: u16 = 0xfffa;
 pub(in crate::save) const VMS_CRC_OFFSET: usize = 0x46;
 
-/// Directory names of the game files the catalog edits, one list per game.
-/// A card with files of two games opens the first game listed.
-const SAVE_FILE_NAMES: &[&[&[u8; NAME_LENGTH]]] =
-    &[&[b"MVLVSCP2_SYS", b"MVLVS.C2_SYS"], &[b"SONICADV_INT"]];
+type FileNames = &'static [&'static [u8; NAME_LENGTH]];
+
+/// Catalog order determines which game opens without a selection.
+const SAVE_FILE_NAMES: &[(&str, FileNames)] = &[
+    (
+        "marvel-vs-capcom-2-new-age-of-heroes",
+        &[b"MVLVSCP2_SYS", b"MVLVS.C2_SYS"],
+    ),
+    ("sonic-adventure", &[b"SONICADV_INT", b"SONICADV_SYS"]),
+];
 
 /// Where the bytes of one game file live in the outer image.
 #[derive(Clone, Debug)]
@@ -87,9 +93,9 @@ pub(in crate::save) fn is_vmu_image(bytes: &[u8]) -> bool {
 }
 
 impl DreamcastFile {
-    pub(super) fn parse(bytes: &[u8]) -> Option<Self> {
+    pub(super) fn parse(bytes: &[u8], selected_game: Option<&str>) -> Option<Self> {
         let parsed = if bytes.len() == VMU_SIZE {
-            Self::parse_vmu(bytes)
+            Self::parse_vmu(bytes, selected_game)
         } else {
             Self::parse_dci(bytes)
         };
@@ -116,13 +122,15 @@ impl DreamcastFile {
             swapped: true,
         };
         (known_kind
-            && SAVE_FILE_NAMES.iter().any(|names| is_listed(names, name))
+            && SAVE_FILE_NAMES
+                .iter()
+                .any(|(_, names)| is_listed(names, name))
             && shaped
             && file.vms_size(&file.read(bytes)).is_some())
         .then_some(file)
     }
 
-    fn parse_vmu(bytes: &[u8]) -> Option<Self> {
+    fn parse_vmu(bytes: &[u8], selected_game: Option<&str>) -> Option<Self> {
         let VmuRoot {
             fat_block,
             directory_block,
@@ -135,7 +143,10 @@ impl DreamcastFile {
             })
             .filter(|entry| entry[0] == DATA_FILE_TYPE)
             .collect();
-        for names in SAVE_FILE_NAMES {
+        for &(game, names) in SAVE_FILE_NAMES {
+            if selected_game.is_some_and(|selected| selected != game) {
+                continue;
+            }
             let mut matches = entries
                 .iter()
                 .filter(|entry| is_listed(names, &entry[NAME_OFFSET..NAME_OFFSET + NAME_LENGTH]));
@@ -144,11 +155,14 @@ impl DreamcastFile {
             };
             if matches.next().is_some() {
                 debug!("the VMU holds several files of one game");
-                return None;
+                continue;
             }
-            let file = Self::vmu_chain(bytes, fat_block, entry)?;
-            file.vms_size(&file.read(bytes))?;
-            return Some(file);
+            let Some(file) = Self::vmu_chain(bytes, fat_block, entry) else {
+                continue;
+            };
+            if file.vms_size(&file.read(bytes)).is_some() {
+                return Some(file);
+            }
         }
         None
     }
@@ -481,6 +495,47 @@ mod tests {
             changed.is_some_and(|offset| offset / BLOCK_SIZE > 140 && offset / BLOCK_SIZE <= 150)
         );
         assert!(unwrap_save_container(&vmu(&[(b"SONICADV_INT", 199)])).is_some());
+    }
+
+    #[test]
+    fn japanese_sonic_directory_name_opens_in_both_containers() {
+        let name = b"SONICADV_SYS";
+        assert!(unwrap_save_container(&vmu(&[(name, 199)])).is_some());
+        let mut export = dci();
+        export[NAME_OFFSET..NAME_OFFSET + NAME_LENGTH].copy_from_slice(name);
+        assert!(unwrap_save_container(&export).is_some());
+    }
+
+    fn assert_sonic_opens(mut image: Vec<u8>, selection: Option<&str>) {
+        image[199 * BLOCK_SIZE + 0x100] = 42;
+        let (_, inner) = super::super::unwrap_save_container_for(&image, selection).expect("Sonic");
+        assert_eq!(inner[0x100], 42);
+    }
+
+    #[test]
+    fn mixed_vmu_opens_the_selected_game() {
+        let image = vmu(&[(NAME, 150), (b"SONICADV_INT", 199)]);
+        assert_sonic_opens(image, Some("sonic-adventure"));
+    }
+
+    #[test]
+    fn mixed_vmu_skips_a_broken_chain() {
+        let mut image = vmu(&[(NAME, 150), (b"SONICADV_INT", 199)]);
+        image[FAT_BLOCK * BLOCK_SIZE + 300..][..2].fill(0xff);
+        assert_sonic_opens(image, None);
+    }
+
+    #[test]
+    fn mixed_vmu_skips_an_oversized_file() {
+        let mut image = vmu(&[(NAME, 150), (b"SONICADV_INT", 199)]);
+        image[150 * BLOCK_SIZE + 0x48..][..4].fill(0xff);
+        assert_sonic_opens(image, None);
+    }
+
+    #[test]
+    fn mixed_vmu_skips_duplicate_files() {
+        let image = vmu(&[(NAME, 150), (b"MVLVS.C2_SYS", 100), (b"SONICADV_INT", 199)]);
+        assert_sonic_opens(image, None);
     }
 
     #[test]

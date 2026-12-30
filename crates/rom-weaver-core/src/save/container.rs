@@ -451,7 +451,7 @@ pub fn unwrap_save_container(bytes: &[u8]) -> Option<(SaveContainer, Vec<u8>)> {
     unwrap_save_container_for(bytes, None)
 }
 
-/// Like [`unwrap_save_container`]. A PlayStation 2 container can hold saves of several games;
+/// Like [`unwrap_save_container`]. PlayStation 2 and Dreamcast cards can hold several games.
 /// `selected_game` picks the save of that catalog game.
 pub fn unwrap_save_container_for(
     bytes: &[u8],
@@ -465,7 +465,7 @@ pub fn unwrap_save_container_for(
         .or_else(|| parse_psv(bytes))
         .or_else(|| parse_vmp(bytes))
         .or_else(|| parse_ps2(bytes, selected_game))
-        .or_else(|| parse_dreamcast(bytes))
+        .or_else(|| parse_dreamcast(bytes, selected_game))
         .or_else(|| recoded::parse(bytes))
         .or_else(|| headers::parse(bytes))?;
     let inner = container.inner_bytes();
@@ -731,8 +731,8 @@ fn parse_vmp(bytes: &[u8]) -> Option<SaveContainer> {
     })
 }
 
-fn parse_dreamcast(bytes: &[u8]) -> Option<SaveContainer> {
-    let file = DreamcastFile::parse(bytes)?;
+fn parse_dreamcast(bytes: &[u8], selected_game: Option<&str>) -> Option<SaveContainer> {
+    let file = DreamcastFile::parse(bytes, selected_game)?;
     let start = file.first_offset();
     let kind = if bytes.len() == MEMORY_CARD_SIZE {
         SaveContainerKind::DreamcastVmu

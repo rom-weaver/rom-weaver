@@ -437,7 +437,9 @@ The editor finds Sonic CD and Shining Force CD saves in the backup RAM directory
 | Marvel vs. Capcom 2: New Age of Heroes | 1 | Yes |
 | Sonic Adventure | 1 | Yes |
 
-A memory card image that holds both games opens Marvel vs. Capcom 2.
+A card with both games opens the selected game. Without a selection, Marvel vs. Capcom 2 opens first. If its file is unreadable or appears twice, Sonic Adventure opens instead.
+
+Sonic Adventure supports both `SONICADV_INT` and the Japanese `SONICADV_SYS` save.
 
 ### PC Engine CD
 
