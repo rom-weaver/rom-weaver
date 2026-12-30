@@ -85,15 +85,24 @@ enum SlotKind {
     QuickSave,
 }
 
-/// Whether the slot at `start` is readable and holds `kind`.
-fn is_valid(bytes: &[u8], start: usize, kind: SlotKind) -> bool {
+/// Whether the version and checksums of the slot at `start` are right.
+fn is_intact(bytes: &[u8], start: usize) -> bool {
     let slot = &bytes[start..start + SLOT_SIZE];
     slot[VERSION.0..].starts_with(VERSION.1)
-        && slot[EXISTS_FLAG] != 0
-        && (slot[QUICK_SAVE_FLAG] != 0) == (kind == SlotKind::QuickSave)
         && CHECKSUMS
             .iter()
             .all(|&(stored, first, end)| layout::read_u32(slot, stored) == crc32(&slot[first..end]))
+}
+
+/// Whether the slot at `start` exists and holds `kind`.
+fn holds(bytes: &[u8], start: usize, kind: SlotKind) -> bool {
+    bytes[start + EXISTS_FLAG] != 0
+        && (bytes[start + QUICK_SAVE_FLAG] != 0) == (kind == SlotKind::QuickSave)
+}
+
+/// Whether the slot at `start` is readable and holds `kind`.
+fn is_valid(bytes: &[u8], start: usize, kind: SlotKind) -> bool {
+    is_intact(bytes, start) && holds(bytes, start, kind)
 }
 
 /// One place the edited slot can be read from. `mirror` names the slot that gets the same data.
@@ -105,8 +114,11 @@ fn candidate(start: usize, kind: SlotKind, mirror: Option<usize>) -> layout::Can
             length: DATA_LENGTH,
         }],
         predicates: vec![rules::Condition::new(move |bytes| {
-            Ok(is_valid(bytes, start, kind))
+            Ok(is_intact(bytes, start))
         })],
+        passed_over: Some(rules::Condition::new(move |bytes| {
+            Ok(!holds(bytes, start, kind))
+        })),
         repairs: mirror
             .map(|other| layout::Repair::Mirror {
                 source: start + DATA_START,
@@ -157,6 +169,12 @@ fn game() -> GameDefinition {
             "dragon_quest_ix_name_blank",
         )
     });
+    let mut recovery = backed_up_recovery("The save");
+    recovery.no_valid = runtime::Failure {
+        code: "save_integrity_invalid".into(),
+        message: "the save has no valid copy".into(),
+    };
+    runtime.recovery = Some(recovery);
     let checksums = CHECKSUMS.iter().map(|&(stored, first, end)| {
         rules::Store::new(scalar(stored, Storage::U32Le), move |bytes| {
             Ok(i64::from(crc32(&bytes[first..end])))
@@ -486,6 +504,28 @@ mod tests {
         let after = run(&save, &[("adventure.gold", SaveValue::U32(6))]).unwrap();
         let expected = file(&slot(false, &[]), &slot(true, &[(11448, &[6, 0, 0, 0])]));
         assert_eq!(after, expected);
+    }
+
+    #[test]
+    fn only_a_damaged_slot_is_reported() {
+        let warnings = |bytes: &[u8]| {
+            let (handler, identity) = test_handler(schemas, 0);
+            handler
+                .parse(&test_input(bytes), &identity)
+                .unwrap()
+                .warnings
+        };
+        let quick = file(&slot(false, &[]), &slot(true, &[]));
+        for save in [log(&[]), quick.clone()] {
+            assert_eq!(warnings(&save), Vec::<String>::new());
+        }
+        for mut save in [log(&[]), quick] {
+            save[0x8200] ^= 1;
+            assert_eq!(
+                warnings(&save),
+                ["The save has a damaged copy. The other copy is used."]
+            );
+        }
     }
 
     #[test]

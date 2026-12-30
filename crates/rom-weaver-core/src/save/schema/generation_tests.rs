@@ -137,6 +137,7 @@ fn rejects_an_initializer_with_invalid_integrity() {
     assert!(error.to_string().contains("initializer failed"));
 
     let candidate = layout::Candidate {
+        passed_over: None,
         spans: vec![layout::Span {
             logical_offset: 0,
             physical_offset: 0,
@@ -268,6 +269,7 @@ fn layout_defaults_update_valid_copies_and_preserve_empty_groups() {
     let mut value = field("value", 0, Storage::U8);
     value.behavior.group = Some("active".into());
     let active_candidate = |physical_offset, checksum_offset| layout::Candidate {
+        passed_over: None,
         spans: vec![layout::Span {
             logical_offset: 0,
             physical_offset,
@@ -282,6 +284,7 @@ fn layout_defaults_update_valid_copies_and_preserve_empty_groups() {
         checksum_blocks: None,
     };
     let empty_candidate = |physical_offset| layout::Candidate {
+        passed_over: None,
         spans: vec![layout::Span {
             logical_offset: 1,
             physical_offset,

@@ -79,6 +79,7 @@ impl Locator {
                 length: group.logical_length,
             });
         ResolvedCopy {
+            passed_over: false,
             valid: span.is_some(),
             empty: false,
             counter: None,
@@ -101,6 +102,8 @@ pub struct Candidate {
     pub checksums: Vec<ChecksumDefinition>,
     pub repairs: Vec<Repair>,
     pub predicates: Vec<Condition>,
+    /// While this holds, the copy is not read. It does not count as damaged.
+    pub passed_over: Option<Condition>,
     pub sections: Vec<FixedSection>,
     pub counter: Option<Scalar>,
     pub checksum_blocks: Option<ChecksumBlocks>,
@@ -204,13 +207,29 @@ pub(crate) struct ResolvedGroup {
     pub(crate) copies_differ: bool,
 }
 
+impl Candidate {
+    fn is_passed_over(&self, save: &[u8]) -> Result<bool> {
+        match &self.passed_over {
+            Some(condition) => condition.test(save),
+            None => Ok(false),
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub(crate) struct ResolvedCopy {
     pub(crate) valid: bool,
+    pub(crate) passed_over: bool,
     pub(crate) empty: bool,
     pub(crate) counter: Option<u32>,
     pub(crate) sections: Vec<SaveSection>,
     pub(super) spans: Vec<Span>,
+}
+
+impl ResolvedCopy {
+    fn is_readable(&self) -> bool {
+        self.valid && !self.passed_over
+    }
 }
 
 impl Layout {
@@ -686,6 +705,7 @@ impl Group {
                         });
                     Ok(ResolvedCopy {
                         valid,
+                        passed_over: candidate.is_passed_over(save)?,
                         empty,
                         counter: candidate
                             .counter
@@ -778,6 +798,7 @@ impl Group {
                             });
                     Ok(ResolvedCopy {
                         valid,
+                        passed_over: false,
                         empty,
                         counter: shared_counter,
                         sections: metadata,
@@ -799,7 +820,7 @@ fn select_copy(
     let valid: Vec<_> = copies
         .iter()
         .enumerate()
-        .filter(|(_, copy)| copy.valid)
+        .filter(|(_, copy)| copy.is_readable())
         .collect();
     let Some(&(mut selected, _)) = valid.first() else {
         return Ok(None);
@@ -1118,6 +1139,31 @@ pub(super) fn invalid(message: impl Into<String>) -> RomWeaverError {
 mod tests {
     use super::*;
 
+    fn fixed_candidate(start: usize) -> Candidate {
+        Candidate {
+            spans: vec![Span {
+                logical_offset: 0,
+                physical_offset: start,
+                length: 4,
+            }],
+            signatures: vec![Signature {
+                offset: start,
+                bytes: vec![1],
+            }],
+            checksums: vec![],
+            repairs: vec![],
+            predicates: vec![],
+            passed_over: None,
+            sections: vec![],
+            checksum_blocks: None,
+            counter: Some(Scalar {
+                offset: start + 3,
+                storage: Storage::U8,
+                mask: None,
+            }),
+        }
+    }
+
     fn fixed_layout(write: WritePolicy, selection: Selection) -> Layout {
         Layout {
             groups: vec![Group {
@@ -1125,50 +1171,7 @@ mod tests {
                 logical_offset: 0,
                 logical_length: 4,
                 copies: Copies::Fixed {
-                    candidates: vec![
-                        Candidate {
-                            spans: vec![Span {
-                                logical_offset: 0,
-                                physical_offset: 0,
-                                length: 4,
-                            }],
-                            signatures: vec![Signature {
-                                offset: 0,
-                                bytes: vec![1],
-                            }],
-                            checksums: vec![],
-                            repairs: vec![],
-                            predicates: vec![],
-                            sections: vec![],
-                            checksum_blocks: None,
-                            counter: Some(Scalar {
-                                offset: 3,
-                                storage: Storage::U8,
-                                mask: None,
-                            }),
-                        },
-                        Candidate {
-                            spans: vec![Span {
-                                logical_offset: 0,
-                                physical_offset: 4,
-                                length: 4,
-                            }],
-                            signatures: vec![Signature {
-                                offset: 4,
-                                bytes: vec![1],
-                            }],
-                            checksums: vec![],
-                            repairs: vec![],
-                            predicates: vec![],
-                            sections: vec![],
-                            checksum_blocks: None,
-                            counter: Some(Scalar {
-                                offset: 7,
-                                storage: Storage::U8,
-                                mask: None,
-                            }),
-                        },
-                    ],
+                    candidates: vec![fixed_candidate(0), fixed_candidate(4)],
                 },
                 selection,
                 write,

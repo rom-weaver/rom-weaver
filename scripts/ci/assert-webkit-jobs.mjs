@@ -30,7 +30,7 @@ const MAX_REQUEST_FAILURES = 4;
 
 const gotRunner = (job) => Boolean(job.runner_id || job.runner_name || job.steps?.length);
 
-// Returns "pass", "fail", "no-runner" (the leg ended without one), "queued", or "wait".
+// Returns "missing", "pass", "fail", "no-runner" (the leg ended without one), "queued", or "wait".
 export function legState(job, now) {
   if (!job) return { state: "missing" };
   if (job.status === "completed") {
@@ -49,6 +49,26 @@ async function listJobs(api, { repo, runId, attempt }) {
     jobs.push(...body.jobs);
     if (!body.jobs.length || jobs.length >= body.total_count) return jobs;
   }
+}
+
+function isUndecided({ state, waitedMs }, { elapsedMs, mayMissRunner }) {
+  if (state === "wait") return true;
+  if (state === "missing") return elapsedMs < MISSING_GRACE_MS;
+  return state === "queued" && !(mayMissRunner && waitedMs >= QUEUE_GRACE_MS);
+}
+
+// Logs a decided leg and returns whether it lets the gate pass.
+function reportLeg(leg, { state, detail }, { mayMissRunner, log }) {
+  if (state === "pass") {
+    log(`${leg}: success`);
+    return true;
+  }
+  if (mayMissRunner && (state === "queued" || state === "no-runner")) {
+    log(`::warning::${leg} got no macOS runner, so this pull request was not tested on WebKit. The nightly runs it after the merge.`);
+    return true;
+  }
+  log(`::error::${leg} reported '${state === "fail" ? detail : state}'`);
+  return false;
 }
 
 export async function assertWebkitJobs({
@@ -89,18 +109,12 @@ export async function assertWebkitJobs({
       await sleep(POLL_MS);
       continue;
     }
+    const elapsedMs = now() - startedAt;
     for (const leg of pending) {
-      const { state, detail, waitedMs } = legState(jobs.find(({ name }) => name === leg), now());
-      if (state === "wait" || (state === "missing" && now() - startedAt < MISSING_GRACE_MS)) continue;
-      if (state === "queued" && !(mayMissRunner && waitedMs >= QUEUE_GRACE_MS)) continue;
+      const verdict = legState(jobs.find(({ name }) => name === leg), now());
+      if (isUndecided(verdict, { elapsedMs, mayMissRunner })) continue;
       pending.delete(leg);
-      if (state === "pass") log(`${leg}: success`);
-      else if (mayMissRunner && (state === "queued" || state === "no-runner"))
-        log(`::warning::${leg} got no macOS runner, so this pull request was not tested on WebKit. The nightly runs it after the merge.`);
-      else {
-        passed = false;
-        log(`::error::${leg} reported '${state === "fail" ? detail : state}'`);
-      }
+      if (!reportLeg(leg, verdict, { mayMissRunner, log })) passed = false;
     }
     if (!pending.size) return passed;
     await sleep(POLL_MS);

@@ -82,14 +82,11 @@ fn town_group() -> layout::Group {
     let mut group = backed_up_group("town".into(), &[0, BLOCK], BLOCK, is_valid);
     if let layout::Copies::Fixed { candidates } = &mut group.copies {
         // The first copy is passed over only when that changes what is read.
-        candidates[0]
-            .predicates
-            .push(rules::Condition::new(|bytes| {
-                let loads_second = is_valid(bytes, BLOCK)
-                    && bytes[SERIAL] == bytes[BLOCK + SERIAL]
-                    && bytes[..BLOCK] != bytes[BLOCK..2 * BLOCK];
-                Ok(!loads_second)
-            }));
+        candidates[0].passed_over = Some(rules::Condition::new(|bytes| {
+            Ok(is_valid(bytes, BLOCK)
+                && bytes[SERIAL] == bytes[BLOCK + SERIAL]
+                && bytes[..BLOCK] != bytes[BLOCK..2 * BLOCK])
+        }));
     }
     group
 }
@@ -266,6 +263,14 @@ mod tests {
         test_values(schemas, 0, bytes)["player_1.wallet"].clone()
     }
 
+    fn warnings(bytes: &[u8]) -> Vec<String> {
+        let (handler, identity) = test_handler(schemas, 0);
+        handler
+            .parse(&test_input(bytes), &identity)
+            .unwrap()
+            .warnings
+    }
+
     #[test]
     fn fields_write_their_literal_offsets() {
         // Field, value, offset in the block, and stored bytes.
@@ -343,6 +348,7 @@ mod tests {
             bytes[COPY + 0x1_5fdf] = serial;
             seal(&mut bytes, COPY);
             assert_eq!(wallet(&bytes), number(loaded), "serial {serial:#x}");
+            assert_eq!(warnings(&bytes), Vec::<String>::new(), "serial {serial:#x}");
             let after = run(&bytes, &[("player_1.savings", number(1))]).unwrap();
             assert_eq!(after[..COPY], after[COPY..2 * COPY]);
             assert_eq!(wallet(&after), number(loaded));
@@ -352,6 +358,10 @@ mod tests {
             let mut bytes = save(&[]);
             bytes[damaged + 0x1b4c] = 1;
             assert_eq!(wallet(&bytes), number(100));
+            assert_eq!(
+                warnings(&bytes),
+                ["The town has a damaged copy. The other copy is used."]
+            );
             let after = run(&bytes, &[("player_1.wallet", number(9))]).unwrap();
             assert_eq!(after, save(&[(0x1b4c, 9)]));
         }
