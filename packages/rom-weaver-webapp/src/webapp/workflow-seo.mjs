@@ -56,6 +56,22 @@ const WORKFLOW_LOCALES = Object.freeze([
     ogLocale: "pt_BR",
     prefix: "pt-br",
   }),
+  Object.freeze({
+    badge: "Alat online gratis",
+    code: "id",
+    hreflang: "id",
+    htmlLang: "id",
+    ogLocale: "id_ID",
+    prefix: "id",
+  }),
+  Object.freeze({
+    badge: "Outil en ligne gratuit",
+    code: "fr",
+    hreflang: "fr",
+    htmlLang: "fr",
+    ogLocale: "fr_FR",
+    prefix: "fr",
+  }),
 ]);
 
 /** @type {WorkflowLocale} */

@@ -282,7 +282,8 @@ test("translated guides link to localized tool routes and leave other links alon
   assert.ok(htmlOf("docs/es/apply-bps-patch").includes('href="/hello-world.nes"'), "Spanish sample link stays global");
   assert.ok(htmlOf("docs/pt-br/extract-z3ds").includes('href="/pt-br/extract-files"'), "Portuguese Extract link");
   assert.ok(htmlOf("docs/de/convert-to-chd").includes('href="/de/compress-files?output=chd"'), "German Compress link");
-  assert.ok(htmlOf("docs/id/extract-z3ds").includes('href="/extract-files"'), "Indonesian stays unprefixed");
+  assert.ok(htmlOf("docs/id/extract-z3ds").includes('href="/id/extract-files"'), "Indonesian Extract link");
+  assert.ok(htmlOf("docs/fr/extract-z3ds").includes('href="/fr/extract-files"'), "French Extract link");
 });
 
 test("public workflow descriptions advertise standard cheat capabilities", () => {
@@ -409,6 +410,7 @@ test("the sitemap declares xhtml and links every translation with x-default", ()
     ["es", "docs/es/extract-chd"],
     ["id", "docs/id/extract-chd"],
     ["de", "docs/de/extract-chd"],
+    ["fr", "docs/fr/extract-chd"],
     ["x-default", "docs/extract-chd"],
   ]) {
     assert.ok(
@@ -426,6 +428,7 @@ test("the sitemap declares xhtml and links every translation with x-default", ()
     ["es", "docs/es/play-roms"],
     ["id", "docs/id/play-roms"],
     ["de", "docs/de/play-roms"],
+    ["fr", "docs/fr/play-roms"],
     ["x-default", "docs/play-roms"],
   ]) {
     assert.ok(
@@ -749,7 +752,7 @@ test("English workflow pages link every localized version and keep their Markdow
         `${name} ${alternate.hreflang} alternate`,
       );
     }
-    for (const alternate of ["es_ES", "de_DE", "pt_BR"]) {
+    for (const alternate of ["es_ES", "de_DE", "pt_BR", "id_ID", "fr_FR"]) {
       assert.ok(html.includes(`property="og:locale:alternate" content="${alternate}"`), `${name} ${alternate}`);
     }
     assert.ok(html.includes(`type="text/markdown" href="/${route.slug || "index"}.md"`), `${name} Markdown link`);
@@ -813,7 +816,7 @@ test("localized documents get BCP-47 page language and the UI shell language", (
 
 test("localized entry routes resolve static-host variants under the locale prefix", () => {
   for (const slug of Object.keys(WORKFLOW_ENTRY_ROUTES)) {
-    for (const locale of ["es", "de", "pt-br"]) {
+    for (const locale of ["es", "de", "pt-br", "id", "fr"]) {
       for (const pathname of [
         `/${locale}/${slug}`,
         `/${locale}/${slug}/`,

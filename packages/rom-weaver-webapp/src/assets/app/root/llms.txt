@@ -148,6 +148,20 @@ The homepage and published tool pages have Markdown alternatives at `/index.md` 
 - [Prüfsummenfehler einer ROM beheben (Deutsch)](https://rom-weaver.com/docs/de/fix-checksum-errors): Behebe Source ROM checksum mismatch (RomPatcher.js) oder target window checksum mismatch (xdelta): Prüfe die erwartete CRC32 oder einen Header.
 - [Pokémon-Spielstände online bearbeiten (Deutsch)](https://rom-weaver.com/docs/de/pokemon-save-editor): Bearbeite Pokémon-Spielstände der Generationen I bis VI. Generationen I bis V: Trainer, Geld, Orden; Generation VI: Geld, Kampfpunkte, Poké-Meilen.
 - [ROMs im Browser spielen und testen (Deutsch)](https://rom-weaver.com/docs/de/play-roms): Spiele lokale ROMs und gepatchte Spiele im Browser mit dem Emulator von rom-weaver, ohne Uploads oder Konto. Spielstände bleiben in deinem Browser.
+- [Convertir CHD en ISO, BIN/CUE ou GDI (français)](https://rom-weaver.com/docs/fr/extract-chd): Décompressez un CHD localement dans le navigateur avec ce convertisseur CHD vers ISO, sans envoyer le disque.
+- [Convertir ISO ou BIN/CUE en CHD (français)](https://rom-weaver.com/docs/fr/convert-to-chd): Compressez des images de disque ISO ou BIN/CUE en CHD localement dans le navigateur. Sans envoi ni compte.
+- [Convertir RVZ en ISO (français)](https://rom-weaver.com/docs/fr/convert-rvz-to-iso): Extrayez une image de disque RVZ GameCube ou Wii en ISO localement dans le navigateur, sans envoyer votre disque.
+- [Comment patcher une ROM (français)](https://rom-weaver.com/docs/fr/apply-rom-patches): Appliquez une traduction, un ROM hack ou un autre patch dans le navigateur avec ce patcheur ROM en ligne. Gratuit, sans compte ni envoi.
+- [Décompresser Z3DS ou ZCCI en CCI (français)](https://rom-weaver.com/docs/fr/extract-z3ds): Pour les dumps de cartouche, renommez .3ds en .cci ou inversement. Convertissez un .cia déchiffré en .cci. Décompressez .z3ds ou .zcci ici sans envoi.
+- [Convertir ISO en RVZ (français)](https://rom-weaver.com/docs/fr/convert-to-rvz): Compressez une ISO GameCube ou Wii en RVZ localement dans le navigateur. Sans envoi ni compte.
+- [Compresser 3DS en Z3DS et ZCCI (français)](https://rom-weaver.com/docs/fr/convert-to-z3ds): Compressez des fichiers .3ds, .cci, .cxi, .cia, .3dsx ou .app dans le navigateur avec ce convertisseur Z3DS. Les fichiers restent sur votre appareil.
+- [Convertir CIA en CCI (français)](https://rom-weaver.com/docs/fr/convert-cia-to-cci): Convertissez un paquet Nintendo 3DS .cia déchiffré en image de cartouche .cci dans le navigateur. Rien n'est envoyé et les partitions sont copiées.
+- [Appliquer un patch BPS à une ROM (français)](https://rom-weaver.com/docs/fr/apply-bps-patch): Appliquez un patch BPS à une ROM avec la page Appliquer de rom-weaver. Elle vérifie que la ROM est celle attendue. Les fichiers restent sur votre appareil.
+- [Appliquer un patch IPS à une ROM (français)](https://rom-weaver.com/docs/fr/apply-ips-patch): Appliquez un patch IPS à une ROM en ligne avec le patcheur IPS de rom-weaver. IPS ne reconnaissant pas la ROM attendue, vérifiez-la d'abord.
+- [Appliquer un patch xdelta (français)](https://rom-weaver.com/docs/fr/apply-xdelta-patch): Appliquez un patch xdelta à une ROM ou un disque avec la page Appliquer de rom-weaver. Aucun envoi et pas besoin d'installer xdelta.
+- [Corriger une erreur de somme de contrôle (français)](https://rom-weaver.com/docs/fr/fix-checksum-errors): Une somme de contrôle différente signifie que votre ROM n'est pas le fichier attendu par le patch : mauvaise région, révision, en-tête ou copie déjà modifiée.
+- [Modifier des sauvegardes Pokémon (français)](https://rom-weaver.com/docs/fr/pokemon-save-editor): Modifiez des sauvegardes Pokémon (générations I à VI). Les générations I à V changent dresseur, argent et badges ; la VI change argent, Points de combat et Poké Miles.
+- [Jouer et tester des ROM dans le navigateur (français)](https://rom-weaver.com/docs/fr/play-roms): Jouez à des ROM locales et des jeux modifiés dans le navigateur avec l'émulateur de rom-weaver, sans envoi ni compte. Les sauvegardes restent dans votre navigateur.
 
 ## CLI
 

@@ -1045,7 +1045,8 @@ for (const [slug, href] of [
   ["docs/es/apply-rom-patches", "/es/apply-rom-patches"],
   ["docs/de/convert-to-chd", "/de/compress-files?output=chd"],
   ["docs/pt-br/extract-z3ds", "/pt-br/extract-files"],
-  ["docs/id/extract-z3ds", "/extract-files"],
+  ["docs/id/extract-z3ds", "/id/extract-files"],
+  ["docs/fr/extract-z3ds", "/fr/extract-files"],
 ]) {
   assertIncludes(
     read(`${slug}.html`),

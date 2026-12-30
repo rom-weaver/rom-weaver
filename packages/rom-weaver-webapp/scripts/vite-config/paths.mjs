@@ -1,5 +1,4 @@
 import path from "node:path";
-import process from "node:process";
 
-export const rootDir = process.cwd();
+export const rootDir = path.resolve(import.meta.dirname, "../..");
 export const repoRoot = path.resolve(rootDir, "../..");
