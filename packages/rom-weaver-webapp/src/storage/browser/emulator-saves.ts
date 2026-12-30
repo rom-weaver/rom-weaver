@@ -1309,6 +1309,12 @@ const loadEmulatorSaveSlots = async (record: EmulatorSaveRecord): Promise<Emulat
 };
 const saveEmulatorSram = (update: EmulatorSaveUpdate) => updatePart("sram", update);
 
+/** Stores a save that sync pulled. A place stored before it holds older save memory, so it is marked outdated. */
+const saveSyncedEmulatorSram = async (update: EmulatorSaveUpdate): Promise<void> => {
+  await saveEmulatorSram(update);
+  await markEmulatorStopStateOutdated(update.gameId);
+};
+
 /** Stores the state that Stop took, in place of the one from the last Stop. */
 const saveEmulatorStopState = async (update: EmulatorSaveUpdate & { thumbnail?: Uint8Array }): Promise<void> => {
   const { gameId, gameName, label } = update;
@@ -2657,6 +2663,7 @@ export {
   deleteEmulatorStateSlot,
   listEmulatorStateSlots,
   markEmulatorStopStateOutdated,
+  saveSyncedEmulatorSram,
   loadEmulatorSaveSlots,
   adoptEmulatorSave,
   isPs2MemoryCard,

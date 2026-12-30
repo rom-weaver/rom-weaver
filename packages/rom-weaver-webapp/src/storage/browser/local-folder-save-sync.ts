@@ -6,7 +6,6 @@ import { getFileStem } from "../../public/react/emulator-download.ts";
 import { hasSaveFile } from "../../public/react/emulator-player-save.ts";
 import {
   importPs2MemoryCard,
-  markEmulatorStopStateOutdated,
   isEmulatorSaveStorageEnabled,
   isEmptySram,
   isErasedPsxCard,
@@ -15,8 +14,8 @@ import {
   readEmulatorSave,
   readEmulatorStateSlot,
   registerEmulatorSaveSyncObserver,
-  saveEmulatorSram,
   saveEmulatorStateSlot,
+  saveSyncedEmulatorSram,
   waitForPendingEmulatorSave,
   type EmulatorSaveSyncEvent,
 } from "./emulator-saves.ts";
@@ -422,11 +421,7 @@ const pullDiskPartIntoIdb = async ({
   withPullSuppression(saveId, async () => {
     if (target.part === "sram") {
       if (saveId === PS2_MEMORY_CARD_ID) await importPs2MemoryCard(bytes);
-      else {
-        await saveEmulatorSram({ data: bytes, gameId: saveId, gameName: saveId, label });
-        // A stored place holds the save memory from before this one.
-        await markEmulatorStopStateOutdated(saveId);
-      }
+      else await saveSyncedEmulatorSram({ data: bytes, gameId: saveId, gameName: saveId, label });
       return;
     }
     await saveEmulatorStateSlot({ data: bytes, gameId: saveId, gameName: saveId, label, slot: target.slot });
