@@ -123,16 +123,6 @@
    what keeps it off the phone dock, which is fixed over the end of the column.
    `--dock-h` is 0 above the dock threshold, so desktop just gets the breathing
    room. */
-/* "Clear and start over" follows the finished output and spans its column. */
-.rw-app .btn.start-over {
-  width: 100%;
-  margin-block-start: var(--sp-m);
-}
-@media (max-width: 999px) {
-  .rw-app .btn.start-over {
-    min-height: 44px;
-  }
-}
 .rw-app .btn.run {
   width: 100%;
   height: auto;

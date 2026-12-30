@@ -11,6 +11,7 @@ import { getSourceExtension } from "./trim-output-plan.ts";
 
 type CompletedTrimOutput = {
   fileName: string;
+  getBlob?: () => Promise<Blob>;
   inputSize?: number;
   rawSize?: number;
   /** A save has started, so the file is in the downloads where the browser allows it. */

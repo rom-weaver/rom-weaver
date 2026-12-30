@@ -82,6 +82,7 @@ const SelectionCheckList = ({
   onCancel,
   onSelectionChange,
   onSubmit,
+  renderSubmit,
   submitLabel,
 }: {
   disabled?: boolean;
@@ -91,6 +92,8 @@ const SelectionCheckList = ({
   /** Runs with the new ids each time the user changes the selection. */
   onSelectionChange?: (ids: string[]) => void;
   onSubmit: (ids: string[]) => void;
+  /** Places the submit button in the caller's own layout, below the list. */
+  renderSubmit?: (submit: ReactNode) => ReactNode;
   submitLabel?: (count: number) => string;
 }) => {
   const [keeping, setKeeping] = useState(false);
@@ -118,6 +121,18 @@ const SelectionCheckList = ({
   const toggle = (id: string) =>
     setSelectedIds(selected.has(id) ? selectedIds.filter((value) => value !== id) : [...selectedIds, id]);
   const toggleAll = () => setSelectedIds(allSelected ? [] : selectableIds);
+  const submit = (
+    <button
+      className="btn primary selconfirm"
+      disabled={disabled || !selectedIds.length}
+      onClick={() => onSubmit(selectedIds)}
+      type="button"
+    >
+      {submitLabel
+        ? submitLabel(selectedIds.length)
+        : localizer.messageCount("ui.selection.addSelected", selectedIds.length)}
+    </button>
+  );
   return (
     <div className="selcheckwrap">
       <div className="seltree picklist">
@@ -174,19 +189,11 @@ const SelectionCheckList = ({
           <button className="btn primary selconfirm" disabled={disabled} onClick={keepSource.onSubmit} type="button">
             {keepSource.submitLabel}
           </button>
-        ) : (
-          <button
-            className="btn primary selconfirm"
-            disabled={disabled || !selectedIds.length}
-            onClick={() => onSubmit(selectedIds)}
-            type="button"
-          >
-            {submitLabel
-              ? submitLabel(selectedIds.length)
-              : localizer.messageCount("ui.selection.addSelected", selectedIds.length)}
-          </button>
+        ) : renderSubmit ? null : (
+          submit
         )}
       </div>
+      {renderSubmit?.(submit)}
     </div>
   );
 };

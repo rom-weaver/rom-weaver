@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { FileDiff } from "lucide-react";
 import type { BrowserCreateResult, WorkflowProgress } from "../../platform/browser/browser-api.ts";
 import type { CreateSettings } from "../../types/settings.ts";
@@ -17,6 +17,7 @@ import { resolveCreateExecutionOutputName } from "./create-patch-output-model.ts
 import { useUiLocalizer } from "./settings-context.tsx";
 import { createWorkflowFormProgress, toWorkflowFileProgressProps } from "./workflow-run-hooks.ts";
 import type { WorkflowFormProgressState } from "./workflow-run-hooks.ts";
+import { useWorkbenchActivity } from "./workflow-form-effects.ts";
 
 type CombinedPatchRunner = (options: {
   settings: Partial<CreateSettings>;
@@ -283,7 +284,15 @@ const useCombinedPatch = ({
       </>
     ),
   };
-  return { busy, done: Boolean(completed), outputProps, run: runPatch, cancel: () => controller.current?.abort() };
+  useWorkbenchActivity(useId(), { busy, completed: Boolean(completed), queued: false });
+  return {
+    busy,
+    done: Boolean(completed),
+    output: completed?.output,
+    outputProps,
+    run: runPatch,
+    cancel: () => controller.current?.abort(),
+  };
 };
 
 export { useCombinedPatch };

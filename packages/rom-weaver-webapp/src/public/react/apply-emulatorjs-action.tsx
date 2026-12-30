@@ -10,6 +10,7 @@ import {
   applyMsu1Pack,
 } from "./emulator-session-store.ts";
 import { prepareEmulatorAudioContext, requestEmulatorStartFromUserAction } from "./emulator-audio-context.ts";
+import { ResultButton } from "./components/ds/result-actions.tsx";
 import { createEmulatorGameIdentity } from "./components/emulator-document.ts";
 import { loadEmulatorRom, releaseLoadedEmulatorRom, renameRomToOutput } from "./components/emulator-load-rom.ts";
 import { loadedRomStorageFields } from "./components/loaded-rom-entry.ts";
@@ -89,9 +90,9 @@ export const EmulatorJsAction = ({
       : localizer.message("ui.apply.emulator.unavailable");
     return (
       <div className="emulatorjs-test">
-        <button className="btn play" disabled id="rom-weaver-button-test-emulator" type="button">
+        <button className="btn result-btn" disabled id="rom-weaver-button-test-emulator" type="button">
           <Gamepad aria-hidden="true" />
-          <span className="play-label">{unavailableLabel}</span>
+          <span className="result-btn-note">{unavailableLabel}</span>
         </button>
       </div>
     );
@@ -162,20 +163,15 @@ export const EmulatorJsAction = ({
   };
   return (
     <div className="emulatorjs-test">
-      <button
-        aria-busy={loading}
-        className="btn play"
-        disabled={loading}
+      <ResultButton
+        busy={loading}
+        className="go"
+        icon={<Gamepad aria-hidden="true" />}
         id="rom-weaver-button-test-emulator"
+        label={{ full: localizer.message(loading ? "ui.apply.emulator.preparing" : "ui.finished.play") }}
+        note={{ full: localizer.message("ui.result.opensEmulator"), short: localizer.message("ui.result.inEmulator") }}
         onClick={() => void openInEmulator()}
-        type="button"
-      >
-        <Gamepad aria-hidden="true" />
-        <span className="play-label">
-          {loading ? localizer.message("ui.apply.emulator.preparing") : localizer.message("ui.finished.play")}
-        </span>
-        <span className="play-core mono">{core}</span>
-      </button>
+      />
       {error ? (
         <p className="emulatorjs-error" role="alert">
           {error}

@@ -1,0 +1,267 @@
+/* The end of every result: main buttons, the support prompt, then optional jobs.
+   Deferred like the drawers it restyles, and in a later layer than the buttons. */
+.rw-app .fit-short,
+.rw-app .download-btn .dl-short {
+  display: none;
+}
+.rw-app .result-actions,
+.rw-app .result-jobs {
+  container: result-actions / inline-size;
+}
+.rw-app .result-actions-row,
+.rw-app .result-jobs-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-s);
+  align-items: stretch;
+}
+/* Messages take a full line. The buttons share the one after the run's own messages. */
+.rw-app .result-actions-row > * {
+  flex: 1 1 100%;
+  min-inline-size: 0;
+}
+.rw-app .result-actions-row > :is(.btn, .emulatorjs-test) {
+  flex: 1 1 auto;
+  width: auto;
+}
+.rw-app .result-actions-row > .btn.run {
+  flex: 2 1 220px;
+  margin-block-start: 0;
+}
+.rw-app .result-actions-row > .btn ~ :not(.btn, .emulatorjs-test, .save-editor-run-row) {
+  order: 1;
+}
+.rw-app .result-actions-row > .btn.weave-share {
+  height: auto;
+  min-height: 48px;
+}
+.rw-app .result-actions-row > .download-btn:not(:only-child) {
+  flex-wrap: nowrap;
+}
+.rw-app .result-actions-row > .download-btn > :is(.dl-kind, .dl-size, .dl-total) {
+  white-space: nowrap;
+}
+/* A long format or saving is cut short before it can push the other buttons to a second line. */
+.rw-app .result-actions-row > .download-btn > .dl-delta {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rw-app .result-actions-row > .save-editor-run-row {
+  display: contents;
+}
+.rw-app .save-editor-run-row > .btn {
+  flex: 1 1 auto;
+  width: auto;
+  margin-block-start: 0;
+}
+.rw-app .btn.result-btn {
+  height: auto;
+  min-height: 48px;
+  padding: 4px 12px;
+  margin: 0;
+  letter-spacing: 0;
+  background: transparent;
+}
+.rw-app .emulatorjs-test > .result-btn {
+  width: 100%;
+}
+.rw-app .btn.result-btn svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+.rw-app .btn.result-btn.go {
+  color: var(--thread-text);
+  border-color: var(--thread);
+}
+.rw-app .result-btn-text {
+  display: grid;
+  line-height: 1.2;
+  text-align: start;
+}
+.rw-app .result-btn-label {
+  font-size: 0.94rem;
+  font-weight: 700;
+}
+.rw-app .result-btn-note {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+/* The strip fills the card edge to edge, under the buttons it follows. */
+.rw-app .outcard > .support-prompt-slot > .support-prompt.is-inline {
+  padding: var(--sp-s) var(--card-pad, 10px) var(--sp-m);
+  margin-inline: calc(-1 * var(--card-pad, 10px));
+  background: color-mix(in oklab, var(--thread) 10%, var(--plate-2));
+}
+.rw-app .outcard > .support-prompt-slot:last-child > .support-prompt.is-inline {
+  margin-block-end: calc(-1 * var(--card-pad, 10px));
+}
+/* The card stays in the page before a result, so the support prompt can find its place. */
+.rw-app .result-card:not(:has(button)) {
+  height: 0;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+  border: 0;
+}
+.rw-app .result-jobs:not(:has(.weave-job)) {
+  display: none;
+}
+.rw-app .result-jobs-title {
+  align-self: center;
+  margin-block-end: var(--sp-s);
+  margin-inline-end: var(--sp-xs);
+  font-size: 0.86rem;
+  color: var(--ink-2);
+}
+/* Each job is a drawer. Its box is dropped, so the heads line up in one row and an open body
+   takes the full width under all of them. */
+.rw-app .result-jobs-row > div,
+.rw-app .result-jobs-row > div > .weave-job {
+  display: contents;
+}
+.rw-app .result-jobs-row > div > .weave-job > .cks-head {
+  flex: 0 0 auto;
+  gap: 7px;
+  justify-content: center;
+  width: auto;
+  min-height: 36px;
+  padding: 0 11px;
+  margin-block-end: var(--sp-s);
+  font-size: 0.85rem;
+  font-weight: 650;
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid var(--seam-strong);
+  border-radius: var(--r-s);
+}
+.rw-app .result-jobs-row > div > .weave-job.is-open > .cks-head {
+  background: var(--plate);
+  border-color: var(--ink-3);
+}
+.rw-app .result-jobs-row > div > .weave-job > .cks-head .chev {
+  order: 1;
+  rotate: 90deg;
+}
+/* drawers.css turns an open chevron a quarter; this adds the rest, so it points up. */
+.rw-app .result-jobs-row > div > .weave-job.is-open > .cks-head .chev {
+  rotate: 180deg;
+}
+.rw-app .result-jobs-row > div > .weave-job > .cks-head .lab {
+  flex: none;
+  color: inherit;
+  white-space: nowrap;
+}
+.rw-app .result-jobs-row > div > .weave-job > .cks-body {
+  flex: 0 0 100%;
+  order: 1;
+  min-inline-size: 0;
+}
+/* Closed bodies are lines of their own in the row, so they MUST NOT bring its gap. */
+.rw-app .result-jobs-row {
+  row-gap: 0;
+  margin-block-end: calc(-1 * var(--sp-s));
+}
+.rw-app .result-jobs-row > div > .weave-job.is-open > .cks-body {
+  margin-block-end: var(--sp-s);
+}
+.rw-app .result-job-title {
+  margin: 0;
+  font-size: 0.94rem;
+}
+@media (max-width: 999px) {
+  .rw-app .result-jobs-row > div > .weave-job > .cks-head {
+    min-height: 44px;
+  }
+}
+@container result-actions (max-width: 560px) {
+  .rw-app .fit-full,
+  .rw-app .result-jobs-title {
+    display: none;
+  }
+  .rw-app .fit-short {
+    display: inline;
+  }
+  .rw-app .btn.result-btn {
+    gap: 6px;
+    padding-inline: 8px;
+  }
+  .rw-app .result-actions-row > .btn.run {
+    flex: 1 1 auto;
+  }
+  .rw-app .result-jobs-row > div > .weave-job > .cks-head {
+    flex-grow: 1;
+  }
+  /* Beside other buttons, the finished download says only what it does and how large the file is. */
+  .rw-app .result-actions-row > .download-btn:not(:only-child) {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 0 var(--sp-s);
+    place-content: center;
+    padding-inline: 8px;
+    text-align: start;
+  }
+  .rw-app .result-actions-row > .download-btn:not(:only-child) > svg {
+    grid-row: 1 / 3;
+  }
+  .rw-app .result-actions-row > .download-btn:not(:only-child) > :is(.dl-verb, .dl-fmt, .dl-delta) {
+    display: none;
+  }
+  .rw-app .result-actions-row > .download-btn:not(:only-child) > .dl-short {
+    display: block;
+    grid-area: 1 / 2;
+    font-size: 0.88rem;
+  }
+  .rw-app .result-actions-row > .download-btn:not(:only-child) > :is(.dl-size, .dl-total) {
+    grid-area: 2 / 2;
+    justify-self: start;
+    margin: 0;
+    font-size: 0.75rem;
+  }
+  .rw-app .result-actions-row > .download-btn:not(:only-child):has(> .dl-size) > .dl-total {
+    display: none;
+  }
+}
+/* Phones: three buttons fit one row without their icons. */
+@container result-actions (max-width: 420px) {
+  .rw-app .result-actions-row > .btn > svg,
+  .rw-app .result-actions-row .result-btn > svg {
+    display: none;
+  }
+  .rw-app .result-actions-row > .download-btn:not(:only-child) {
+    grid-template-columns: auto;
+    text-align: center;
+  }
+  .rw-app .result-actions-row > .download-btn:not(:only-child) > :is(.dl-short, .dl-size, .dl-total) {
+    grid-column: 1;
+    justify-self: center;
+  }
+  .rw-app .result-btn-text {
+    text-align: center;
+  }
+  .rw-app .result-btn-label {
+    font-size: 0.86rem;
+  }
+  .rw-app .result-btn-note {
+    font-size: 0.72rem;
+  }
+  .rw-app .btn.result-btn {
+    padding-inline: 6px;
+  }
+  .rw-app .result-jobs-row > div > .weave-job > .cks-head {
+    gap: 4px;
+    padding-inline: 6px;
+  }
+}
+/* The prompt's short labels follow the page, since the card's own width is not its container. */
+@media (max-width: 560px) {
+  .rw-app .support-prompt .fit-full {
+    display: none;
+  }
+  .rw-app .support-prompt .fit-short {
+    display: inline;
+  }
+}

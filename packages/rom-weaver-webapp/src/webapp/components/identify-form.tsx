@@ -1,5 +1,5 @@
-import { RotateCcw } from "lucide-react";
-import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { RotateCcw, Stamp } from "lucide-react";
+import { memo, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { setWorkbenchActivity } from "../../lib/activity-store.ts";
 import { createLogger } from "../../lib/logging.ts";
 import {
@@ -26,12 +26,12 @@ import {
   type RomExpectation,
 } from "../../public/react/components/ds/rom-expectation-card.tsx";
 import { IdentifyHackLinks } from "./identify-hack-links.tsx";
-import { RelatedStrip } from "./related-strip.tsx";
 import {
   WorkflowRomInputStep,
   type WorkflowRomInputStepItem,
 } from "../../public/react/components/ds/workflow-rom-input-step.tsx";
-import { isUsableDropFile } from "../../public/react/drop-destination.ts";
+import { ResultButton, ResultCard } from "../../public/react/components/ds/result-actions.tsx";
+import { UseInApplyButton } from "../../public/react/send-files-button.tsx";
 import { IDENTIFY_SUPPORTED_FILES } from "../../public/react/page-supported-files.ts";
 import type { PageFileDrop } from "../../public/react/public-types.ts";
 import { resolveAssetUrl } from "../../public/react/asset-url.ts";
@@ -75,7 +75,6 @@ type IdentifyFormProps = {
   onLookupResultChange?: (result: RomLookupResult | undefined) => void;
   /** The nav's own tab-switch handler, threaded down for the result's related-links strip. */
   onSelectTab?: (id: string) => void;
-  onUseFilesInApply?: (files: File[]) => void;
   pageDrop?: PageFileDrop | null;
 };
 
@@ -405,6 +404,7 @@ const IdentifyRomStep = ({
   onRetry,
   onRunEntry,
   only,
+  result,
   unavailable,
   verdict,
 }: RomStepItemContext & {
@@ -414,6 +414,7 @@ const IdentifyRomStep = ({
   onDismissError: (id: number) => void;
   onRetry: () => void;
   onRunEntry: (entry: IdentifyEntry) => void;
+  result: ReactNode;
   unavailable: boolean;
 }) => {
   const localizer = useUiLocalizer();
@@ -431,9 +432,7 @@ const IdentifyRomStep = ({
             </RunButton>
           ) : null}
           <EmptyInputNotices entries={entries} />
-          <IdentifyRomHeaderJob files={entries} />
-          <IdentifyLplJob files={entries} />
-          <div className="support-prompt-slot" />
+          {result}
         </>
       }
       fault={fault}
@@ -455,18 +454,20 @@ const ExpectedRomStep = ({
   containerId,
   expectation,
   lookup,
+  result,
   searchKey,
 }: {
   cheatIdentity: CheatRomIdentity | undefined;
   containerId: string;
   expectation: RomExpectation;
   lookup: ReturnType<typeof useRomLookup>;
+  result: ReactNode;
   searchKey: number | undefined;
 }) => {
   const localizer = useUiLocalizer();
   return (
     <WorkflowRomInputStep
-      afterItems={<div className="support-prompt-slot" />}
+      afterItems={result}
       emptyState={
         <>
           <RomExpectationCard
@@ -495,6 +496,27 @@ const ExpectedRomStep = ({
 const isIdentifyAnswered = (expectation: unknown, result: unknown, unavailable: boolean) =>
   !!expectation || (!!result && !unavailable);
 
+/** Takes the answer to Apply. A checksum match has no file, and the app shell carries that match itself. */
+const IdentifyNext = ({ files, onSelectTab }: { files: File[]; onSelectTab?: (id: string) => void }) => {
+  const localizer = useUiLocalizer();
+  if (files.length) {
+    return <UseInApplyButton files={files} note={{ full: localizer.message("ui.related.hintCarriesSelection") }} />;
+  }
+  if (!onSelectTab) return null;
+  return (
+    <ResultButton
+      className="go"
+      icon={<Stamp aria-hidden="true" />}
+      label={{
+        full: localizer.message("ui.related.useRomInApply"),
+        short: localizer.message("ui.result.useInApply"),
+      }}
+      note={{ full: localizer.message("ui.related.hintCarriesSelection") }}
+      onClick={() => onSelectTab("patcher")}
+    />
+  );
+};
+
 const getAddLabel = (hasFiles: boolean, hasExpectation: boolean) => {
   if (hasFiles) return "Replace the ROMs";
   return hasExpectation ? "Add the ROM to verify it" : "Add a ROM to identify it";
@@ -506,7 +528,6 @@ const IdentifyForm = ({
   lookupRequest,
   onLookupResultChange,
   onSelectTab,
-  onUseFilesInApply,
   pageDrop,
 }: IdentifyFormProps) => {
   const localizer = useUiLocalizer();
@@ -708,6 +729,24 @@ const IdentifyForm = ({
     },
   });
 
+  const canUseInApply = !busy && isIdentifyAnswered(expectation, result, unavailable);
+  const resultCard = (
+    <ResultCard
+      jobs={
+        hasFiles ? (
+          <>
+            <IdentifyRomHeaderJob files={entries} />
+            <IdentifyLplJob files={entries} />
+          </>
+        ) : null
+      }
+      next={
+        canUseInApply ? <IdentifyNext files={entries.map((entry) => entry.file)} onSelectTab={onSelectTab} /> : null
+      }
+      startOver={<StartOverButton disabled={busy} show={canStartOverIdentify(busy, expectation, entries)} />}
+    />
+  );
+
   return (
     <section className="panel identify-panel" id={containerId}>
       <UnifiedDropZone
@@ -750,6 +789,7 @@ const IdentifyForm = ({
           onRetry={retry}
           onRunEntry={(entry) => void runEntry(entry.id, entry.file)}
           only={only}
+          result={resultCard}
           unavailable={unavailable}
           verdict={expectationVerdict}
         />
@@ -759,29 +799,12 @@ const IdentifyForm = ({
           containerId={containerId}
           expectation={expectation}
           lookup={romLookup}
+          result={resultCard}
           searchKey={lookupRequest?.id}
         />
       ) : (
         <GhostSteps steps={[{ num: "2", title: localizer.message("ui.step.rom") }]} />
       )}
-      <StartOverButton disabled={busy} show={canStartOverIdentify(busy, expectation, entries)} />
-      {!busy &&
-      isIdentifyAnswered(expectation, result, unavailable) &&
-      (!hasFiles || entries.some((entry) => isUsableDropFile("patcher", entry.file.name))) &&
-      onSelectTab ? (
-        <RelatedStrip
-          entryKey="identify"
-          onSelectTab={(view) => {
-            if (view === "patcher" && hasFiles && onUseFilesInApply) {
-              onUseFilesInApply(
-                entries.filter((entry) => isUsableDropFile("patcher", entry.file.name)).map((entry) => entry.file),
-              );
-              return;
-            }
-            onSelectTab(view);
-          }}
-        />
-      ) : null}
     </section>
   );
 };

@@ -61,7 +61,7 @@ Setting **Repair the header checksum** in Settings also corrects the stored game
 
 A hack that adds CD-quality music uses an MSU-1 audio pack. The pack plays only when its `.msu` and `.pcm` files follow the patched ROM's name.
 
-1. Under the **Apply** step, open **Rename an MSU-1 audio pack**.
+1. Under the **Apply** step, open **MSU-1 audio pack**.
 2. Select **Choose pack folder** or **Choose pack files** and add the pack's `.msu` and `.pcm` files.
 3. Read the track list. The drawer names the pack after the output filename and lists any track numbers with no file and any track that lacks the `MSU1` signature.
 4. Select **Download renamed pack** and unzip the ZIP beside the patched ROM.

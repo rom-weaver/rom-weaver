@@ -3,6 +3,7 @@ import { fireEvent, render, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { lookupExpectedRom } from "../../src/lib/apply/expected-rom-lookup.ts";
 import { saveRemoteServer } from "../../src/lib/remote/remote-server.ts";
+import { SendFilesContext } from "../../src/public/react/send-files-context.tsx";
 import { IdentifyForm } from "../../src/webapp/components/identify-form.tsx";
 
 // The checksum search and the file identify are the two seams the form runs on;
@@ -90,8 +91,8 @@ it("accepts the exact Find record and exposes it for Apply", async () => {
   await waitFor(() => expect(container.querySelector("#identify-container-expected-rom")).not.toBeNull());
   expect(mockedLookup).not.toHaveBeenCalled();
   expect(container.textContent).toContain("Metroid Fusion (USA)");
-  expect(container.querySelector(".related-row-tool")?.textContent).toContain("Use this ROM in Apply");
-  expect(container.querySelector(".related-row-tool")?.textContent).toContain("Keeps this selection");
+  expect(container.querySelector(".result-card .btn.go")?.textContent).toContain("Use this ROM in Apply");
+  expect(container.querySelector(".result-card .btn.go")?.textContent).toContain("Keeps this selection");
   expect(onLookupResultChange).toHaveBeenLastCalledWith(
     expect.objectContaining({
       checks: { checksums: { crc32: "abcd1234" } },
@@ -160,13 +161,19 @@ it("keeps the hero while a checksum is typed and moves the search into step 2 on
 
 it.each(["matched", "unknown"])("carries uploaded %s ROM bytes to Apply", async (status) => {
   identifyRom.mockResolvedValue({ ...stageCandidate("abcd1234"), status });
-  const onUseFilesInApply = vi.fn();
+  const send = vi.fn();
   const onSelectTab = vi.fn();
-  const { container } = render(<IdentifyForm onSelectTab={onSelectTab} onUseFilesInApply={onUseFilesInApply} />);
+  const { container } = render(
+    <SendFilesContext.Provider value={{ applyIsFree: true, send }}>
+      <IdentifyForm onSelectTab={onSelectTab} />
+    </SendFilesContext.Provider>,
+  );
   await stageRom(container);
-  await waitFor(() => expect(container.querySelector(".related-row-tool")).not.toBeNull());
-  fireEvent.click(container.querySelector(".related-row-tool") as HTMLButtonElement);
-  expect(onUseFilesInApply).toHaveBeenCalledWith([expect.objectContaining({ name: "game.gba", size: 4 })]);
+  await waitFor(() => expect(container.querySelector(".result-card .btn.go")).not.toBeNull());
+  fireEvent.click(container.querySelector(".result-card .btn.go") as HTMLButtonElement);
+  await waitFor(() =>
+    expect(send).toHaveBeenCalledWith("patcher", [expect.objectContaining({ name: "game.gba", size: 4 })]),
+  );
   expect(onSelectTab).not.toHaveBeenCalled();
 });
 

@@ -275,7 +275,11 @@ const Msu1PackJob = ({ romName, disabled, files, onFiles }: Msu1PackJobProps) =>
     </button>
   );
   return (
-    <SecondaryOutputJob id="rom-weaver-msu1-job" label={localizer.message("ui.msu1.title")}>
+    <SecondaryOutputJob
+      id="rom-weaver-msu1-job"
+      label={{ full: localizer.message("ui.result.msu1"), short: "MSU-1" }}
+      title={localizer.message("ui.msu1.title")}
+    >
       <p>{localizer.message("ui.msu1.description", { name: romName || "…" })}</p>
       <PackPickers disabled={busy} onFiles={pickFiles} />
       {files.length && !romName ? <Notice level="warn">{localizer.message("ui.msu1.needsName")}</Notice> : null}

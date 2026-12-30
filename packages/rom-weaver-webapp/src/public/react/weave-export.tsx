@@ -1,7 +1,7 @@
 import { getWeaveRuntime } from "../../lib/runtime/bundle-runtime.ts";
 import { withAbortSignal } from "../../lib/errors.ts";
 import { validatePatchDependencies } from "../../lib/weave/weave-targets.ts";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
   getCompressionOutputExtension,
   getRomSpecificCompressionFormatRegistration,
@@ -23,6 +23,7 @@ import type { WeavePatchMeta } from "./use-weave-apply-session.ts";
 import { resolvePatchInputBases, type PatchInputBasis } from "./patch-input-basis.ts";
 import { getReactBinarySourceFileName } from "./workflow-adapters.ts";
 import { prepareWeaveCheatPatches, type WeaveCheatSelection } from "./weave-cheat-export.ts";
+import { useWorkbenchActivity } from "./workflow-form-effects.ts";
 
 type WeaveExportRow = {
   input?: ParsedWeavePatchInput;
@@ -761,6 +762,7 @@ const useWeaveExport = ({
     [],
   );
 
+  useWorkbenchActivity(useId(), { busy, completed: downloadableOutput !== null, queued: false });
   return {
     msu1: msu1Files?.length
       ? {
@@ -776,6 +778,7 @@ const useWeaveExport = ({
     busy,
     cancelExport,
     downloadable: downloadableOutput !== null,
+    output: downloadableOutput,
     error,
     format,
     progress,

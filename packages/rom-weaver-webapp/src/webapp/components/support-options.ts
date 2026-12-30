@@ -4,7 +4,14 @@ import { GITHUB_URL, KOFI_URL, SPONSORS_URL } from "../project-links.ts";
 
 type SupportOptionId = "kofi" | "sponsors" | "star";
 
-type SupportOption = { href: string; icon: LucideIcon; id: SupportOptionId; label: MessageId; note: MessageId };
+type SupportOption = {
+  href: string;
+  icon: LucideIcon;
+  id: SupportOptionId;
+  label: MessageId;
+  note: MessageId;
+  shortLabel?: MessageId;
+};
 
 const star: SupportOption = {
   href: GITHUB_URL,
@@ -19,6 +26,7 @@ const coffee: SupportOption = {
   id: "kofi",
   label: "ui.support.coffee",
   note: "ui.support.kofiNote",
+  shortLabel: "ui.support.coffeeShort",
 };
 
 /** Options for the success prompt, in display order. The first option is primary. */

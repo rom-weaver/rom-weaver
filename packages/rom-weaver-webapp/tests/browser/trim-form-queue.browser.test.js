@@ -184,7 +184,7 @@ const withTrimWorkflowMock = (props = {}) => ({
   ...props,
 });
 
-const getOutputWaitingText = () => document.querySelector(".outcard > .fileprog")?.textContent || "";
+const getOutputWaitingText = () => document.querySelector(".outcard .result-actions .fileprog")?.textContent || "";
 
 // Starting a run opens an informational warning; it never gates the run, so dismissing it is optional.
 const dismissTrimWarning = async () => {
