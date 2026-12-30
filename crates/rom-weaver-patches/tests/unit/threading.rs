@@ -1102,3 +1102,79 @@ fn inline_pool_scans_create_chunks_off_rayon_global_pool() {
         scan_create_chunks(8, &pool, |_| Ok(rayon::current_thread_index())).expect("scan");
     assert_eq!(workers, [None; 8]);
 }
+
+/// The `parallel_memory` figure of the admission plan, which is otherwise used only on wasm.
+#[derive(Clone, Default)]
+struct PlannedParallelMemory(std::sync::Arc<std::sync::Mutex<Vec<u64>>>);
+
+impl tracing::field::Visit for PlannedParallelMemory {
+    fn record_debug(&mut self, _field: &tracing::field::Field, _value: &dyn std::fmt::Debug) {}
+
+    fn record_u64(&mut self, field: &tracing::field::Field, value: u64) {
+        if field.name() == "parallel_memory" {
+            self.0.lock().expect("planned memory").push(value);
+        }
+    }
+}
+
+impl tracing::Subscriber for PlannedParallelMemory {
+    fn max_level_hint(&self) -> Option<tracing::level_filters::LevelFilter> {
+        Some(tracing::level_filters::LevelFilter::TRACE)
+    }
+    fn enabled(&self, _metadata: &tracing::Metadata<'_>) -> bool {
+        true
+    }
+    fn new_span(&self, _span: &tracing::span::Attributes<'_>) -> tracing::span::Id {
+        tracing::span::Id::from_u64(1)
+    }
+    fn record(&self, _span: &tracing::span::Id, _values: &tracing::span::Record<'_>) {}
+    fn record_follows_from(&self, _span: &tracing::span::Id, _follows: &tracing::span::Id) {}
+    fn event(&self, event: &tracing::Event<'_>) {
+        event.record(&mut self.clone());
+    }
+    fn enter(&self, _span: &tracing::span::Id) {}
+    fn exit(&self, _span: &tracing::span::Id) {}
+}
+
+#[test]
+fn parallel_memory_counts_only_items_that_are_admitted_together() {
+    let temp = TestDir::new();
+    let context = test_context_with_threads(&temp, 4);
+    let (_, pool) = context
+        .build_pool(ThreadCapability::parallel(Some(4)))
+        .expect("pool");
+    // The first item is over the budget, so it runs alone. The two small ones run together.
+    let records = [100u64, 3, 4];
+    let planned = PlannedParallelMemory::default();
+    // A second dispatch keeps tracing-core from caching this thread's callsite interest.
+    let _cross_thread_interest = tracing::Dispatch::new(planned.clone());
+    let mut output = Cursor::new(Vec::new());
+
+    tracing::subscriber::with_default(planned.clone(), || {
+        super::WholeWritePipeline::new(
+            &records,
+            WholeWriteBatchOptions {
+                pool: Some(&pool),
+                effective_threads: 4,
+                write_len: |_| 1,
+                memory_len: &|&memory| memory,
+                fixed_memory_bytes: 0,
+                cancel: &CancellationToken::new(),
+            },
+            |&memory, _buffer| {
+                Ok(PreparedWrite {
+                    offset: u64::from(memory != 100) + u64::from(memory == 4),
+                    data: vec![memory as u8],
+                })
+            },
+        )
+        .run(
+            &mut output,
+            rom_weaver_core::parallel_heap_reserve(pool.size()) as u64 + 8,
+        )
+        .expect("write every item");
+    });
+
+    assert_eq!(output.into_inner(), [100, 3, 4]);
+    assert_eq!(*planned.0.lock().expect("planned memory"), [7]);
+}

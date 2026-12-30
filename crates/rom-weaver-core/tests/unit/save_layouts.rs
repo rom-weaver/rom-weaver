@@ -165,7 +165,10 @@ fn a_damaged_nocash_save_is_not_a_container() {
     let past_the_end = nocash(0, &[8], &[1, 2, 3]);
     let empty = nocash(0, &[0], &[]);
     let unknown_method = nocash(2, &[1, 1], &[0]);
+    let mut wrong_block = nocash(0, &[2], &[1, 2]);
+    wrong_block[0x40..0x44].copy_from_slice(b"XRAM");
     for file in [
+        wrong_block,
         no_end,
         too_long,
         too_short,
@@ -1304,4 +1307,37 @@ fn an_option_a_card_layout_ignores_is_an_error() {
             "save_convert_option_unused"
         );
     }
+}
+
+#[test]
+fn a_packed_nocash_save_must_state_a_size_within_the_limit() {
+    let empty = nocash(1, &[1, 0], &[0]);
+    assert!(unwrap_save_container(&empty).is_none());
+
+    // Long runs of zeroes up to exactly the largest save that converts.
+    let limit = super::convert::MAX_CONVERTED_SAVE_SIZE;
+    let mut packed = Vec::new();
+    let mut left = limit;
+    while left > 0 {
+        let count = left.min(usize::from(u16::MAX));
+        packed.extend([0x80, 0]);
+        packed.extend((count as u16).to_le_bytes());
+        left -= count;
+    }
+    packed.push(0);
+    let file = nocash(1, &[packed.len() as u32, limit as u32], &packed);
+
+    let (container, inner) = unwrap(&file);
+
+    assert_eq!(container.kind(), SaveContainerKind::NoCashGba);
+    assert_eq!(inner.len(), limit);
+}
+
+#[test]
+fn game_boy_battery_saves_cover_every_cartridge_ram_size() {
+    let sizes: Vec<usize> = super::formats::all_save_formats()
+        .filter(|format| format.platform == "game-boy")
+        .flat_map(|format| format.supported_sizes.iter().copied())
+        .collect();
+    assert_eq!(sizes, [512, 2048, 8192, 32768, 131072]);
 }
