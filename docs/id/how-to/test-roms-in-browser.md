@@ -74,7 +74,7 @@ Save state dan SRAM tetap di browser ini. Setiap save memakai SHA-1 ROM sebagai 
 
 ## Ekspor dan pulihkan save
 
-Ekspor save sebelum menghapus data browser atau berpindah ke browser lain.
+Ekspor save sebelum menghapus data browser atau berpindah ke browser lain. Save dalam gim Nintendo 3DS disimpan dalam folder dan tidak muncul di **Emulator saves**.
 
 1. Muat ROM di [halaman ROM Emulator](https://rom-weaver.com/rom-emulator).
 2. Buat save state dari bilah pemutar, atau simpan di dalam gim.

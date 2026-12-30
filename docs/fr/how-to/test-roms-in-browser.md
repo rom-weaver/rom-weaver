@@ -70,7 +70,7 @@ Les états de sauvegarde et la SRAM restent dans ce navigateur. Chaque sauvegard
 
 ## Exporter et restaurer une sauvegarde
 
-Exportez une sauvegarde avant d'effacer les données du navigateur ou de passer à un autre navigateur.
+Exportez une sauvegarde avant d'effacer les données du navigateur ou de passer à un autre navigateur. Les sauvegardes en jeu de la Nintendo 3DS sont stockées dans des dossiers et ne figurent pas sous **Sauvegardes de l'émulateur**.
 
 1. Chargez la ROM sur la [page de l'émulateur ROM](https://rom-weaver.com/rom-emulator).
 2. Créez un état de sauvegarde depuis la barre du lecteur, ou sauvegardez dans le jeu.

@@ -298,7 +298,7 @@ If a save cannot be converted for the loaded game, the game starts without it an
 
 ## Export and restore a save
 
-Export a save before you clear browser data or move to another browser.
+Export a save before you clear browser data or move to another browser. Nintendo 3DS in-game saves are stored in folders and do not appear under **Emulator saves**.
 
 1. Load the ROM on the [ROM Emulator page](https://rom-weaver.com/rom-emulator).
 2. Create a save state from the player bar, or save inside the game.

@@ -72,7 +72,7 @@ Save states e SRAM ficam neste navegador. Cada save usa o SHA-1 da ROM como iden
 
 ## Exportar e restaurar saves
 
-Exporte um save antes de limpar os dados do navegador ou mudar para outro navegador.
+Exporte um save antes de limpar os dados do navegador ou mudar para outro navegador. Os saves feitos dentro dos jogos de Nintendo 3DS ficam em pastas e não aparecem em **Saves do emulador**.
 
 1. Carregue a ROM na [página do ROM Emulator](https://rom-weaver.com/rom-emulator).
 2. Crie um save state pela barra do player ou salve dentro do jogo.
