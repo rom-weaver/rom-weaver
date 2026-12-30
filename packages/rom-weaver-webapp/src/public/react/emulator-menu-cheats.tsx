@@ -12,6 +12,9 @@ import { useUiLocalizer } from "./settings-context.tsx";
 type PlayerCheatRom = { checksum: string; fileName: string; platform?: string };
 
 const DATABASE_ROWS = 100;
+/** The SNES core copies a code into 256 bytes and the Genesis core cuts it off there. */
+const SHORT_CODE_SYSTEMS: ReadonlySet<string> = new Set(["genesis", "snes"]);
+const SHORT_CODE_LIMIT = 255;
 
 const cheatKey = (name: string, code: string): string => `${name}\n${code}`;
 
@@ -61,15 +64,18 @@ const GameCheats = ({
   cheats,
   records,
   send,
+  system,
 }: {
   cheats: readonly PlayerCheat[];
   records: readonly CheatDatabaseRecord[];
   send: PlayerCommandSender;
+  system: string;
 }) => {
   const localizer = useUiLocalizer();
   const [query, setQuery] = useState("");
   // A record without a code is a RetroArch memory cheat, which cores reject.
-  const codes = records.filter((record): record is CodeRecord => !!record.rawCode);
+  const limit = SHORT_CODE_SYSTEMS.has(system) ? SHORT_CODE_LIMIT : Number.POSITIVE_INFINITY;
+  const codes = records.filter((record): record is CodeRecord => !!record.rawCode && record.rawCode.length <= limit);
   if (!codes.length) return <CheatNote>{localizer.message("ui.cheats.noneAvailable")}</CheatNote>;
   const found = searchCheatRecords(codes, query);
   const enabled = new Set(cheats.filter((cheat) => cheat.enabled).map((cheat) => cheatKey(cheat.name, cheat.code)));
@@ -165,7 +171,9 @@ const DatabaseCheats = ({
             value={database.manualGameId}
           />
         )}
-        {game ? <GameCheats cheats={cheats} key={game.id} records={game.cheats} send={send} /> : null}
+        {game ? (
+          <GameCheats cheats={cheats} key={game.id} records={game.cheats} send={send} system={entry.cheatSystem} />
+        ) : null}
       </>
     );
   };

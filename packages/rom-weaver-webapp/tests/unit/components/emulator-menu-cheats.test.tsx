@@ -6,18 +6,19 @@ import { CheatsEditor } from "../../../src/public/react/emulator-menu-cheats.tsx
 
 const record = (id: string, description: string, rawCode: string | null) => ({ description, id, rawCode });
 
-const found = vi.hoisted(() => ({ matched: true, supported: true, setManualGameId: vi.fn() }));
+const found = vi.hoisted(() => ({ matched: true, supported: true, system: "nes", setManualGameId: vi.fn() }));
 
 vi.mock("../../../src/public/react/components/use-cheat-database-records.ts", () => ({
   useCheatDatabaseRecords: () => ({
     activeIndex: { entries: [] },
-    entry: found.supported ? { cheatSystem: "nes", platform: "Nintendo Entertainment System" } : undefined,
+    entry: found.supported ? { cheatSystem: found.system, platform: "Nintendo Entertainment System" } : undefined,
     game: found.matched && {
       cheats: [
         record("1", "Infinite lives", "SXIOPO"),
         record("2", "Start on any level", "AAAAAA"),
         record("3", "Handled by RetroArch", null),
         record("4", "", "SZLXYA"),
+        record("5", "Very long code", "A".repeat(256)),
       ],
       title: "Homebrew Game",
     },
@@ -43,6 +44,7 @@ afterEach(() => {
   cleanup();
   found.matched = true;
   found.supported = true;
+  found.system = "nes";
 });
 
 describe("player cheat database", () => {
@@ -96,6 +98,16 @@ describe("player cheat database", () => {
     found.supported = false;
     start();
     expect(screen.getByText("No cheats available.")).toBeTruthy();
+  });
+
+  it.each([
+    ["snes", false],
+    ["genesis", false],
+    ["nes", true],
+  ])("lists a code over 255 characters on %s: %s", (system, listed) => {
+    found.system = system;
+    start();
+    expect(screen.queryByRole("checkbox", { name: /Very long code/ }) !== null).toBe(listed);
   });
 
   it("names a record without a description by its code", () => {

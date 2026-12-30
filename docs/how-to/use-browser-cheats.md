@@ -30,6 +30,8 @@ To enter your own code, fill in **Name** and **Code**, then select **Add cheat**
 
 The player keeps your cheats for each game by its SHA-1. Some codes need the game to restart before they take effect or stop.
 
+For SNES and Genesis games, the player does not list database codes longer than 255 characters. These cores cannot hold them.
+
 ## Add cheats to a ROM
 
 The [guided Apply cheats tour](https://rom-weaver.com/apply-rom-patches?guide=apply-cheats) uses a supplied homebrew ROM and a working practice code.
