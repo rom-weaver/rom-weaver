@@ -946,6 +946,59 @@ fn has_valid_mbr_partition_table_accepts_and_rejects() {
     assert!(!handler.has_valid_mbr_partition_table(&overruns, HD_VOLUME_BYTES));
 }
 
+#[test]
+fn has_valid_mbr_partition_table_checks_every_entry() {
+    let handler = ChdContainerHandler;
+    for index in 0..4 {
+        // A lone partition may sit in any slot.
+        let mut lone = signed_sector();
+        write_mbr_entry(&mut lone, index, 0x00, 0x83, 1, 10);
+        assert!(
+            handler.has_valid_mbr_partition_table(&lone, HD_VOLUME_BYTES),
+            "lone partition in slot {index}"
+        );
+    }
+    for index in 1..4 {
+        // A damaged entry rejects the table even when the first entry is valid.
+        let mut damaged = signed_sector();
+        write_mbr_entry(&mut damaged, 0, 0x80, 0x83, 1, 10);
+        write_mbr_entry(&mut damaged, index, 0x00, 0x83, 50, 60);
+        assert!(
+            !handler.has_valid_mbr_partition_table(&damaged, HD_VOLUME_BYTES),
+            "damaged partition in slot {index}"
+        );
+    }
+}
+
+#[test]
+fn has_valid_mbr_partition_table_rejects_partly_filled_entries() {
+    let handler = ChdContainerHandler;
+    // Only an entry whose type, start and length are all zero is unused; any other zero is damage.
+    for (partition_type, start_lba, sector_count) in [
+        (0, 20, 10),
+        (0x83, 0, 10),
+        (0x83, 20, 0),
+        (0, 0, 10),
+        (0, 20, 0),
+        (0x83, 0, 0),
+    ] {
+        let mut sector = signed_sector();
+        write_mbr_entry(&mut sector, 0, 0x80, 0x83, 1, 10);
+        write_mbr_entry(
+            &mut sector,
+            1,
+            0x00,
+            partition_type,
+            start_lba,
+            sector_count,
+        );
+        assert!(
+            !handler.has_valid_mbr_partition_table(&sector, HD_VOLUME_BYTES),
+            "type {partition_type:#x}, start {start_lba}, length {sector_count}"
+        );
+    }
+}
+
 /// Build a minimal GPT primary header sector that passes every field check.
 fn valid_gpt_sector() -> Vec<u8> {
     let mut sector = vec![0_u8; ChdContainerHandler::HD_SECTOR_BYTES as usize];

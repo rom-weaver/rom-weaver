@@ -4,7 +4,7 @@
 
 use std::io::{Cursor, Write};
 
-use crate::chd_rs::cdrom::CD_FRAME_SIZE;
+use crate::chd_rs::cdrom::{CD_FRAME_SIZE, CD_MAX_SECTOR_DATA};
 use crate::chd_rs::codecs::{
     AVHuffCodec, CdLzmaCodec, CdZlibCodec, CdZstdCodec, CodecImplementation, HuffmanCodec,
     RawFlacCodec,
@@ -134,6 +134,52 @@ fn cd_hunks_shorter_than_their_header_lengths_are_errors() {
         check::<CdLzmaCodec>("cdlz", frames);
         check::<CdZlibCodec>("cdzl", frames);
         check::<CdZstdCodec>("cdzs", frames);
+    }
+}
+
+#[test]
+fn cd_sector_length_takes_three_bytes_from_64_kib() {
+    const SECTOR: usize = CD_MAX_SECTOR_DATA as usize;
+    const FRAMES: usize = 26;
+
+    fn deflate(data: &[u8]) -> Vec<u8> {
+        let mut encoder =
+            flate2::write::DeflateEncoder::new(Vec::new(), flate2::Compression::none());
+        encoder.write_all(data).unwrap();
+        encoder.finish().unwrap()
+    }
+
+    let sectors: Vec<u8> = (0..FRAMES * SECTOR).map(|byte| (byte / 64) as u8).collect();
+    let subcode: Vec<u8> = (0..FRAMES * (CD_FRAME_SIZE as usize - SECTOR))
+        .map(|byte| byte as u8)
+        .collect();
+    let sector_data = deflate(&sectors);
+    let subcode_data = deflate(&subcode);
+    let mut frames = Vec::new();
+    for (sector, subcode) in sectors
+        .chunks(SECTOR)
+        .zip(subcode.chunks(CD_FRAME_SIZE as usize - SECTOR))
+    {
+        frames.extend([sector, subcode].concat());
+    }
+
+    // 26 whole frames fit in either size. Only the width of the length differs.
+    for (hunk_bytes, len_bytes) in [(65535, 2), (65536, 3)] {
+        let length = (sector_data.len() as u32).to_be_bytes();
+        let hunk = [
+            &[0; 4], // no regenerated ECC
+            &length[4 - len_bytes..],
+            &sector_data,
+            &subcode_data,
+        ]
+        .concat();
+        let mut output = vec![0; hunk_bytes];
+        let result = CdZlibCodec::new(FRAMES as u32 * CD_FRAME_SIZE)
+            .unwrap()
+            .decompress(&hunk, &mut output)
+            .unwrap_or_else(|error| panic!("{hunk_bytes}: {error:?}"));
+        assert_eq!(result.total_out(), frames.len(), "{hunk_bytes}");
+        assert!(output[..frames.len()] == frames, "{hunk_bytes}");
     }
 }
 
@@ -379,6 +425,16 @@ fn av_hunks_with_sizes_past_their_data_are_errors() {
             64,
         ),
         (
+            "tall video past the output",
+            AvHunk {
+                dimensions: (1, 30),
+                data: &video,
+                ..Default::default()
+            }
+            .bytes(),
+            64,
+        ),
+        (
             "wide video past the output",
             AvHunk {
                 dimensions: (40000, 1),
@@ -398,6 +454,81 @@ fn av_hunks_with_sizes_past_their_data_are_errors() {
             ),
             "{name}"
         );
+    }
+}
+
+#[test]
+fn av_hunk_with_huffman_audio_and_video_is_read_to_its_end() {
+    // Every tree has the codes 0 and 1, so each one takes the bit of the same value.
+    let audio_tree = [two_code_tree(256), two_code_tree(256)].concat();
+    let video_tree = two_code_tree(256 + 16);
+    // Each sample is a high and a low delta bit, for 8 samples in 2 bytes.
+    let left = [0b00_01_00_10, 0b01_11_00_00];
+    let right = [0b10_10_00_00, 0b00_00_00_01];
+    // Y, Cb, Y and Cr deltas for each pair of pixels, for 2 rows in 2 bytes.
+    let video = [0b1011_0010, 0b0101_1000];
+    let hunk = AvHunk {
+        meta_size: 3,
+        samples: 8,
+        dimensions: (4, 2),
+        tree_size: audio_tree.len() as u16,
+        channel_sizes: &[2, 2],
+        data: &[
+            b"tag",
+            &audio_tree[..],
+            &left,
+            &right,
+            &[0x80],
+            &video_tree,
+            &video_tree,
+            &video_tree,
+            &video,
+        ]
+        .concat(),
+    }
+    .bytes();
+
+    let mut expected = b"chav\x03\x02\x00\x08\x00\x04\x00\x02tag".to_vec();
+    let audio: [[u16; 8]; 2] = [
+        [0x000, 0x001, 0x001, 0x101, 0x102, 0x203, 0x203, 0x203],
+        [0x100, 0x200, 0x200, 0x200, 0x200, 0x200, 0x200, 0x201],
+    ];
+    expected.extend(audio.as_flattened().iter().flat_map(|v| v.to_be_bytes()));
+    // The values carry over between rows.
+    expected.extend([1, 0, 2, 1, 2, 0, 3, 1]);
+    expected.extend([3, 1, 3, 2, 4, 1, 4, 2]);
+
+    let mut output = vec![0xaa; expected.len()];
+    let result = AVHuffCodec::new(expected.len() as u32)
+        .unwrap()
+        .decompress(&hunk, &mut output)
+        .unwrap();
+    assert_eq!(output, expected);
+    assert_eq!(result.total_in(), hunk.len());
+    assert_eq!(result.total_out(), expected.len());
+}
+
+#[test]
+fn av_video_that_is_not_lossless_is_unsupported() {
+    let video_tree = two_code_tree(256 + 16);
+    for (format, supported) in [(0x80, true), (0xff, true), (0x00, false), (0x7f, false)] {
+        let hunk = AvHunk {
+            dimensions: (2, 1),
+            data: &[&[format][..], &video_tree, &video_tree, &video_tree, &[0]].concat(),
+            ..Default::default()
+        }
+        .bytes();
+        let result = AVHuffCodec::new(16)
+            .unwrap()
+            .decompress(&hunk, &mut [0; 16]);
+        if supported {
+            assert!(result.is_ok(), "{format:#x}");
+        } else {
+            assert!(
+                matches!(result, Err(Error::UnsupportedFormat)),
+                "{format:#x}"
+            );
+        }
     }
 }
 

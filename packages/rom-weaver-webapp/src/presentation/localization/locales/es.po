@@ -4845,6 +4845,11 @@ msgstr "Guía para extraer archivos (se abre en una pestaña nueva)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.convert.usedGdi"
+msgstr "Se usó {gdi} en lugar de {cue} para conservar las posiciones de las pistas."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.extract.skipped"
 msgstr "Extraer abre un archivo por ejecución: solo se usó {used}; {skipped} {count, plural, one {se omitió} other {se omitieron}}."
 

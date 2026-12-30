@@ -112,6 +112,8 @@ test("writes a built-in tree that holds the optional groups too", () => {
   });
 
   const index = JSON.parse(readFileSync(join(result.builtin, "index.json"), "utf8"));
+  const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+  for (const entry of index.systems) assert.equal(entry.release, version);
   assert.deepEqual(
     index.systems.map((system) => system.slug),
     ["alpha", "zeta"],

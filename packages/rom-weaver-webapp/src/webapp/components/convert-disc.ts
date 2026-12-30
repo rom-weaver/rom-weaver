@@ -1,12 +1,33 @@
 import { useEffect, useMemo, useState } from "react";
 import { type Disc, describeDisc, isDiscSheetName } from "../../lib/disc/disc-model.ts";
-import { layOutDiscFiles, readOutputFiles } from "../../lib/disc/disc-rewrite.ts";
+import { layOutDiscFiles, readOutputDiscs, readOutputFiles } from "../../lib/disc/disc-rewrite.ts";
 import { getBaseFileName } from "../../lib/input/path-utils.ts";
 import type { PublicOutput } from "../../types/workflow-runtime-types.ts";
 import { hasBinDiscEvidence, loadBrowserRuntime, type ValidatedCompressInput } from "../compress-service.ts";
 import { isCompressedSet, selectConvertExtractSource } from "../convert-service.ts";
-import type { ExtractSelection } from "../extract-service.ts";
+import { type ExtractSelection, outputPath } from "../extract-service.ts";
 import { useFormDiscs } from "../use-form-discs.ts";
+
+/**
+ * Prefers the GDI when a container holds one disc as a GDI and a CUE: two sheets in one folder that share a base name
+ * or a supplied track. A GDI with missing tracks replaces nothing.
+ */
+const selectConvertDisc = async (outputs: PublicOutput[]) => {
+  // A sheet without tracks, such as the `._` twin macOS adds to a ZIP, is no disc.
+  const discs = await readOutputDiscs(outputs);
+  if (discs.length !== 2) return;
+  const cue = discs.find((disc) => disc.sheetKind === "cue");
+  const gdi = discs.find((disc) => disc.sheetKind === "gdi");
+  if (!(cue?.sharesFiles && gdi) || gdi.missing.length) return;
+  const skipped = new Set(
+    [cue.sheet, ...cue.files.filter((file) => !gdi.files.includes(file))].map((file) => (cue.folder ?? "") + file.name),
+  );
+  return {
+    cue: cue.sheet.name,
+    gdi: gdi.sheet.name,
+    outputs: outputs.filter((output) => !skipped.has(outputPath(output))),
+  };
+};
 
 type ConvertDiscOptions = {
   extraction: {
@@ -61,13 +82,14 @@ const useConvertDisc = ({ extraction, files, validated }: ConvertDiscOptions) =>
   };
 };
 
-/** `files` without those that no sheet among them names, which CHD and PBP refuse. */
+/** `files` without those that no sheet among them names and without sheets that name none. CHD and PBP refuse both. */
 const dropUnreferencedFiles = async (files: File[]): Promise<File[]> => {
   const trackName = (name: string) => getBaseFileName(name).toLowerCase();
   const sheets = files.filter((file) => isDiscSheetName(file.name));
   const discs = await Promise.all(sheets.map(async (sheet) => describeDisc(sheet, await sheet.text(), [])));
   const referenced = new Set(discs.flatMap((disc) => disc.referenced.map(trackName)));
-  return files.filter((file) => isDiscSheetName(file.name) || referenced.has(trackName(file.name)));
+  const discSheets = new Set(discs.flatMap((disc) => (disc.referenced.length ? [disc.sheet] : [])));
+  return files.filter((file) => discSheets.has(file) || referenced.has(trackName(file.name)));
 };
 
 /** The files of an unpacked container that a `format` run compresses. */
@@ -105,4 +127,4 @@ const readDiscRunFiles = async (request: {
   return layOutDiscFiles(files, { compression, signal, split });
 };
 
-export { readDiscRunFiles, useConvertDisc };
+export { readDiscRunFiles, selectConvertDisc, useConvertDisc };

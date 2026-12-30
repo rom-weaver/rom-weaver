@@ -106,6 +106,52 @@ pub(super) fn user_database_is_outdated(database_dir: &Path) -> bool {
     user_copy_is_stale(installed_release(database_dir).as_deref(), false)
 }
 
+/// Release builds use X.Y.Z or X.Y.Z-channel.N. A final release follows its previews.
+#[cfg(not(target_arch = "wasm32"))]
+fn release_key(version: &str) -> Option<([u64; 3], bool, &str, u64)> {
+    let (core, preview) = version.split_once('-').unwrap_or((version, ""));
+    let mut parts = core.split('.');
+    let numbers = [
+        parts.next()?.parse().ok()?,
+        parts.next()?.parse().ok()?,
+        parts.next()?.parse().ok()?,
+    ];
+    if parts.next().is_some() {
+        return None;
+    }
+    let (channel, number) = preview.split_once('.').unwrap_or((preview, "0"));
+    Some((numbers, preview.is_empty(), channel, number.parse().ok()?))
+}
+
+/// The built-in pack that replaces the `<slug>.pack` of an older group install.
+/// A raw file whose sha256 differs from its index entry is the user's own
+/// import. An entry without a sha256 cannot prove otherwise, so both are kept.
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn newer_builtin(
+    database_dir: &Path,
+    builtin: Option<&Path>,
+    slug: &str,
+) -> Option<PathBuf> {
+    let path = builtin?.join("packs").join(format!("{slug}.pack.br"));
+    if !crate::builtin_data::is_file(&path) {
+        return None;
+    }
+    let bytes = fs::read(database_dir.join("index.json")).ok()?;
+    let index: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
+    let entry = index
+        .get("systems")?
+        .as_array()?
+        .iter()
+        .find(|entry| entry["slug"] == slug)?;
+    let installed = entry["release"].as_str().and_then(release_key);
+    if installed >= release_key(env!("CARGO_PKG_VERSION")) {
+        return None;
+    }
+    let installed_sha256 = entry["sha256"].as_str()?;
+    let raw = fs::read(database_dir.join(format!("{slug}.pack"))).ok()?;
+    (sha256(&raw) == installed_sha256).then_some(path)
+}
+
 /// How many packs are compiled into this binary; `None` when it has no data.
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) fn builtin_packs() -> Option<usize> {
@@ -1700,6 +1746,13 @@ mod tests {
             ordered_roots(user, true, builtin, packaged),
             ["built-in", "packaged", "user"].map(PathBuf::from)
         );
+    }
+
+    #[test]
+    fn release_versions_order_by_number_and_previews_come_first() {
+        assert!(release_key("0.9.0") < release_key("0.10.0"));
+        assert!(release_key("1.0.0-beta.9") < release_key("1.0.0-beta.10"));
+        assert!(release_key("1.0.0-beta.10") < release_key("1.0.0"));
     }
 
     #[test]

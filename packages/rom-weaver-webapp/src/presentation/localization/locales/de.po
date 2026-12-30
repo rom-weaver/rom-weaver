@@ -4845,6 +4845,11 @@ msgstr "Anleitung zum Entpacken (öffnet in einem neuen Tab)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.convert.usedGdi"
+msgstr "{gdi} wurde statt {cue} verwendet, um die Trackpositionen beizubehalten."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.extract.skipped"
 msgstr "Extrahieren öffnet pro Durchlauf ein Archiv: Nur {used} wurde verwendet; {skipped} {count, plural, one {wurde} other {wurden}} übersprungen."
 

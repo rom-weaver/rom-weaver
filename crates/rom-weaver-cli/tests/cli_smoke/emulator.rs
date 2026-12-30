@@ -492,6 +492,8 @@ fn emulator_install_keeps_files_that_are_not_part_of_the_runtime() {
     let from_archive = ["--archive", &archive, "--sha256", &digest];
     let forced = [&from_archive[..], &["--force"]].concat();
     install(&from_archive, 0);
+    fs::write(installed.join(".DS_Store"), b"Finder").unwrap();
+    fs::write(installed.join("bin/.DS_Store"), b"Finder").unwrap();
     install(&forced, 0);
 
     // RetroArch's own core options files, which earlier `test` runs left on Windows.
@@ -516,6 +518,8 @@ fn emulator_install_keeps_files_that_are_not_part_of_the_runtime() {
         }
     };
     for foreign in [
+        "bin/.DS_Store.bak",
+        ".ds_store",
         "cores/mine.so",
         "system/bios/own.bin",
         "licenses/notes.txt",

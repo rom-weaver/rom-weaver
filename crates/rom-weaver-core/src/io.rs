@@ -202,7 +202,8 @@ pub fn overwrite_refusal(output_path: &Path) -> RomWeaverError {
 /// sibling. The output is written in place, without that protection, when a rename could
 /// lose something: other hard links, or metadata a new file would not get. Metadata here
 /// means owner, group, extended attributes, ACLs, and macOS file flags. The same applies
-/// without room for both copies. It also applies where no sibling can be made or removed.
+/// where no sibling can be made or removed for reasons other than space. If the volume
+/// has less free space than the existing file's size, staging fails before writing.
 /// Native only: the browser never replaces an existing output.
 #[derive(Debug)]
 pub struct StagedOutput {
@@ -212,6 +213,10 @@ pub struct StagedOutput {
 
 impl StagedOutput {
     pub fn new(output: &Path) -> Result<Self> {
+        Self::with_free_space(output, crate::output_replace::free_bytes)
+    }
+
+    fn with_free_space(output: &Path, free_bytes: impl Fn(&Path) -> Option<u64>) -> Result<Self> {
         let in_place = || Self {
             target: output.to_path_buf(),
             staged: None,
@@ -225,14 +230,41 @@ impl StagedOutput {
         if cfg!(target_arch = "wasm32") || OpenOptions::new().write(true).open(output).is_err() {
             return Ok(in_place());
         }
+        // A rename would leave other hard links pointing at the old content, even
+        // when the volume is too full to create a sibling for the metadata checks.
+        #[cfg(all(unix, not(target_family = "wasm")))]
+        if std::os::unix::fs::MetadataExt::nlink(&metadata) > 1 {
+            return Ok(in_place());
+        }
         let target = Self::replaced_file(output)?;
         let parent = target.parent().unwrap_or_else(|| Path::new(""));
         let name = target
             .file_name()
             .map(|name| name.to_string_lossy().into_owned())
             .unwrap_or_default();
+        let check_space = || {
+            let dir = if parent.as_os_str().is_empty() {
+                Path::new(".")
+            } else {
+                parent
+            };
+            let needed = metadata.len();
+            if let Some(free) = free_bytes(dir).filter(|&free| free < needed) {
+                return Err(RomWeaverError::io_path(
+                    IoOp::Write,
+                    output,
+                    std::io::Error::new(
+                        ErrorKind::StorageFull,
+                        format!(
+                            "cannot safely replace file ({needed} bytes needed, {free} bytes free)"
+                        ),
+                    ),
+                ));
+            }
+            Ok(())
+        };
         let staged = crate::with_output_creation(&crate::process_cancellation_token(), || {
-            let staged = Self::claim_sibling(parent, &name);
+            let staged = Self::claim_sibling(parent, &name, check_space)?;
             if let Some(staged) = &staged {
                 // A forced second Ctrl-C skips `Drop`, so track the sibling for that exit.
                 crate::register_live_temp_dir(staged);
@@ -257,6 +289,10 @@ impl StagedOutput {
             crate::unregister_live_temp_dir(&staged);
             tracing::debug!(output = %output.display(), reason, "replacing the output in place");
             return Ok(in_place());
+        }
+        if let Err(error) = check_space() {
+            crate::unregister_live_temp_dir(&staged);
+            return Err(error);
         }
         tracing::debug!(
             output = %output.display(),
@@ -285,7 +321,11 @@ impl StagedOutput {
     /// Claims a free sibling name by creating an empty file there, which also proves the
     /// directory takes the name. The caller removes it, so the writer creates a new
     /// output there.
-    fn claim_sibling(parent: &Path, name: &str) -> Option<PathBuf> {
+    fn claim_sibling(
+        parent: &Path,
+        name: &str,
+        check_space: impl Fn() -> Result<()>,
+    ) -> Result<Option<PathBuf>> {
         for index in 0usize.. {
             let staged = parent.join(format!(".rw-partial-{index}-{name}"));
             match OpenOptions::new()
@@ -293,19 +333,22 @@ impl StagedOutput {
                 .create_new(true)
                 .open(&staged)
             {
-                Ok(_) => return Some(staged),
+                Ok(_) => return Ok(Some(staged)),
                 Err(error) if error.kind() == ErrorKind::AlreadyExists => {}
                 Err(error) => {
+                    if error.kind() == ErrorKind::StorageFull {
+                        check_space()?;
+                    }
                     tracing::debug!(
                         %error,
                         staged = %staged.display(),
                         "cannot stage beside the original; writing in place"
                     );
-                    return None;
+                    return Ok(None);
                 }
             }
         }
-        None
+        Ok(None)
     }
 
     /// The path to write the output to.

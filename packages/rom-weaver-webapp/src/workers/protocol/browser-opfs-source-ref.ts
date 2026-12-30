@@ -13,7 +13,7 @@ import {
 } from "../../storage/shared/file-name-normalization.ts";
 import type { LogRecord } from "../../types/logging.ts";
 import type { WorkerStorageBucket } from "../shared/worker-storage/storage-layout.ts";
-import { getWorkerStorageBucketPath, WORKER_OPFS_MOUNTPOINT } from "../shared/worker-storage/storage-layout.ts";
+import { getWorkerStorageBucketPath } from "../shared/worker-storage/storage-layout.ts";
 import { registerBrowserVirtualFile } from "./browser-virtual-files.ts";
 import { getManagedOpfsFileHandle } from "./opfs-path.ts";
 
@@ -38,8 +38,7 @@ type BrowserOpfsSourceRefOptions = {
   trace?: BrowserOpfsSourceTraceContext;
 };
 
-const isFileLike = (source: unknown): source is File =>
-  typeof File !== "undefined" && source instanceof File && typeof source.slice === "function";
+const isFileLike = (source: unknown): source is File => typeof File !== "undefined" && source instanceof File;
 
 const getRecordValue = (source: unknown, key: string) =>
   source && typeof source === "object" ? (source as Record<string, unknown>)[key] : undefined;
@@ -61,7 +60,6 @@ const toFileLike = (source: Blob, fileName: string): File => {
   });
 };
 
-const TRAILING_SLASHES_REGEX = /\/+$/;
 // Virtual input names remain reserved until their source references are cleaned up.
 const allocatedVirtualInputPaths = new Set<string>();
 const getBrowserSourceTraceKind = (source: unknown) => getBinarySourceTraceKind(source, "path-string");
@@ -69,7 +67,7 @@ const getBrowserSourceTraceKind = (source: unknown) => getBinarySourceTraceKind(
 const emitBrowserSourceRefTrace = (
   trace: BrowserOpfsSourceTraceContext | undefined,
   message: string,
-  details?: Record<string, unknown>,
+  details: Record<string, unknown>,
 ) =>
   emitTraceLog(
     {
@@ -78,46 +76,42 @@ const emitBrowserSourceRefTrace = (
       onLog: trace?.onLog,
     },
     message,
-    details || {},
+    details,
   );
 
-// One-use timing records consumed by the command trace on the page thread.
-// Existing OPFS paths record zero; Blob inputs are read directly and have no staging record.
-const stagedInputMsByPath = new Map<string, number>();
-const recordStagedInputMs = (filePath: string, ms: number) => {
-  if (filePath) stagedInputMsByPath.set(filePath, Math.max(0, Math.round(ms)));
-};
+// One-use records of existing OPFS paths, consumed by the command trace on the page thread.
+// Their staging time is zero; Blob inputs are read directly and have no staging record.
+const zeroStagingPaths = new Set<string>();
 const getStagedInputMs = (paths: Iterable<string>): number | undefined => {
-  let total = 0;
   let found = false;
   for (const path of paths) {
-    const ms = stagedInputMsByPath.get(path);
-    if (typeof ms === "number") {
-      total += ms;
-      found = true;
-      // Consume the entry: stagingMs is read back exactly once per command (to surface it on the [perf]
-      // line), so the ledger must drop the record here or it grows unbounded across a long session.
-      stagedInputMsByPath.delete(path);
-    }
+    // Consume the entry: stagingMs is read back exactly once per command (to surface it on the [perf]
+    // line), so the ledger must drop the record here or it grows unbounded across a long session.
+    if (zeroStagingPaths.delete(path)) found = true;
   }
-  return found ? total : undefined;
+  return found ? 0 : undefined;
 };
 
 // Allocate the bare name or smallest free `name-N`. Cleanup reclaims names only
 // after command handles close, so later stages reuse names safely while live
 // collisions remain distinct.
 const allocateVirtualInputPath = (mountPoint: string, fileName: string, pathPrefix?: string) => {
-  const normalizedMountPoint = String(mountPoint || WORKER_OPFS_MOUNTPOINT).replace(TRAILING_SLASHES_REGEX, "");
   const normalizedPrefix = pathPrefix ? normalizeVirtualFileName(pathPrefix, "") : "";
-  for (let suffixIndex = 1; suffixIndex < Number.MAX_SAFE_INTEGER; suffixIndex += 1) {
+  const getCandidatePath = (suffixIndex: number) => {
     const candidateName = createVisibleCollisionFileName(fileName, suffixIndex);
     const relativePath = normalizedPrefix ? `${normalizedPrefix}/${candidateName}` : candidateName;
-    const candidatePath = getWorkerStorageBucketPath(normalizedMountPoint, "input", relativePath, candidateName);
-    if (allocatedVirtualInputPaths.has(candidatePath)) continue;
-    allocatedVirtualInputPaths.add(candidatePath);
-    return candidatePath;
+    return getWorkerStorageBucketPath(mountPoint, relativePath, candidateName);
+  };
+  let suffixIndex = 1;
+  let candidatePath = getCandidatePath(suffixIndex);
+  // Each live path can take only one candidate, so one step per live path always reaches a free one.
+  for (const _livePath of allocatedVirtualInputPaths) {
+    if (!allocatedVirtualInputPaths.has(candidatePath)) break;
+    suffixIndex += 1;
+    candidatePath = getCandidatePath(suffixIndex);
   }
-  throw new Error(`Unable to allocate browser input path for ${fileName}`);
+  allocatedVirtualInputPaths.add(candidatePath);
+  return candidatePath;
 };
 
 const releaseVirtualInputPath = (filePath: string) => {
@@ -125,10 +119,9 @@ const releaseVirtualInputPath = (filePath: string) => {
 };
 
 const createVirtualInputPath = (options: BrowserOpfsSourceRefOptions, fileName: string) => {
-  const mountPoint = String(options.mountPoint || WORKER_OPFS_MOUNTPOINT).replace(TRAILING_SLASHES_REGEX, "");
   const normalizedFileName = normalizeVirtualFileName(fileName);
   return allocateVirtualInputPath(
-    mountPoint,
+    options.mountPoint,
     normalizedFileName,
     options.pathPrefixInPath ? options.pathPrefix : undefined,
   );
@@ -138,13 +131,12 @@ const getOpfsPathSize = async (
   filePath: string,
   trace?: BrowserOpfsSourceTraceContext,
 ): Promise<number | undefined> => {
-  try {
-    const handle = await getManagedOpfsFileHandle(filePath, { navigatorObject: navigator, trace });
-    const file = await handle?.getFile();
-    return typeof file?.size === "number" ? file.size : undefined;
-  } catch {
-    return undefined;
-  }
+  const handle = await getManagedOpfsFileHandle(filePath, {
+    navigatorObject: globalThis.navigator,
+    trace,
+  }).catch(() => undefined);
+  const file = await handle?.getFile().catch(() => undefined);
+  return file?.size;
 };
 
 // At/above this size a WebKit input is decoded multi-threaded, so the per-thread fast path contends and
@@ -233,7 +225,7 @@ const createBrowserOpfsSourceRef = async (
       sizeHint,
       stagingMs: 0,
     });
-    recordStagedInputMs(filePath, 0);
+    zeroStagingPaths.add(filePath);
     return {
       cleanup: async () => undefined,
       fileName,
@@ -279,7 +271,7 @@ const createBrowserOpfsSourceRef = async (
     useProxyHandle,
     virtualPath,
   });
-  let unregister: (() => void) | null = null;
+  let unregister: () => void;
   try {
     unregister = registerBrowserVirtualFile({
       path: virtualPath,
@@ -298,7 +290,7 @@ const createBrowserOpfsSourceRef = async (
   });
   return {
     cleanup: async () => {
-      unregister?.();
+      unregister();
       releaseVirtualInputPath(virtualPath);
     },
     fileName: virtualFileName,

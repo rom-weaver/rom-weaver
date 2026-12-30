@@ -11595,6 +11595,11 @@ msgstr "Use this ROM in Apply"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.convert.usedGdi"
+msgstr "Used {gdi} instead of {cue} to keep the track positions."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.remoteLibrary.username"
 msgstr "User name"
 

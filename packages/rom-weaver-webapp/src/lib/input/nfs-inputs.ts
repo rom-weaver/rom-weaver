@@ -1,8 +1,9 @@
 const isNfsPartName = (name: string) => /^hif_\d{6}\.nfs$/i.test(name);
 
 const directoryOf = (file: File) => {
-  const path = (file.webkitRelativePath || "").replaceAll("\\", "/");
-  return path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
+  if (!file.webkitRelativePath) return "";
+  const path = file.webkitRelativePath.replaceAll("\\", "/");
+  return path.slice(0, Math.max(0, path.lastIndexOf("/")));
 };
 
 const groupNfsFiles = (files: readonly File[]): [File, ...File[]] | null => {

@@ -2,9 +2,9 @@ use super::*;
 use rom_weaver_checksum::parallel_hashing_pays_off;
 use tracing::{debug, trace};
 
-/// Decoded bytes per extract task. Twice as many decoded tasks as threads are in flight, so this sets
-/// peak memory.
-const CSO_EXTRACT_TASK_BYTES: u64 = 4 * 1024 * 1024;
+/// Decoded bytes per extract task (4 MiB). Twice as many decoded tasks as threads are in
+/// flight, so this sets peak memory.
+const CSO_EXTRACT_TASK_BYTES: u64 = 0x40_0000;
 
 /// The high bit of an index entry; the low 31 bits are the block's position.
 pub(crate) const CSO_INDEX_FLAG: u32 = 0x8000_0000;
@@ -131,17 +131,17 @@ struct CsoLayout {
 /// Decodes an LZ4 block until `out_len` bytes exist, ignoring any trailing alignment padding.
 fn decode_lz4_prefix(src: &[u8], out_len: usize) -> Option<Vec<u8>> {
     fn length(src: &[u8], position: &mut usize, mut value: usize) -> Option<usize> {
-        if value == 15 {
-            loop {
-                let byte = *src.get(*position)?;
-                *position += 1;
-                value = value.checked_add(usize::from(byte))?;
-                if byte != 255 {
-                    break;
-                }
+        if value != 15 {
+            return Some(value);
+        }
+        for &byte in src.get(*position..)? {
+            *position += 1;
+            value = value.checked_add(usize::from(byte))?;
+            if byte != 255 {
+                return Some(value);
             }
         }
-        Some(value)
+        None
     }
     let mut out = Vec::with_capacity(out_len);
     let mut position = 0;
@@ -1493,6 +1493,28 @@ mod reader_regressions {
         let mut output = [0; 2048];
         reader.read_offset(0, &mut output).expect("padded block");
         assert_eq!(output.as_slice(), data.as_slice());
+    }
+
+    #[test]
+    fn extract_tasks_split_the_image_every_four_mebibytes() {
+        let handler = CsoContainerHandler::new(&crate::formats::CSO, CsoKind::Cso);
+        let spans = |logical_bytes| {
+            handler
+                .build_extract_tasks(logical_bytes)
+                .into_iter()
+                .map(|task| (task.index, task.offset, task.len))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(spans(0), []);
+        assert_eq!(spans(4_194_304), [(0, 0, 4_194_304)]);
+        assert_eq!(
+            spans(8_390_656),
+            [
+                (0, 0, 4_194_304),
+                (1, 4_194_304, 4_194_304),
+                (2, 8_388_608, 2048)
+            ]
+        );
     }
 
     #[test]

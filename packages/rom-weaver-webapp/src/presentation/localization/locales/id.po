@@ -4555,6 +4555,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.convert.usedGdi"
+msgstr "Menggunakan {gdi} sebagai pengganti {cue} untuk mempertahankan posisi trek."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.extract.skipped"
 msgstr ""
 

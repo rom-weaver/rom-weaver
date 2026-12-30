@@ -1590,6 +1590,17 @@ const importedSlots = (current: EmulatorSaveRecord | undefined, incoming: Emulat
   return accepted;
 };
 
+/** Whether importing `incoming` replaces the stored in-game save or one of the stored save states. */
+const importReplacesStoredData = (current: EmulatorSaveRecord, incoming: EmulatorSaveRecord): boolean => {
+  if (current.sram && incoming.sram) return true;
+  const accepted = importedSlots(
+    current,
+    { ...incoming, slots: incoming.slotData?.map((entry) => ({ ...entry, size: 0 })) },
+    !!incoming.conflictCopy,
+  );
+  return occupiedSlotsOf(current).some((slot) => accepted.has(slot));
+};
+
 const notifyImportedSave = (next: EmulatorSaveRecord, accepted: Set<number>, slotData: EmulatorStateSlotData[]) => {
   const { gameId } = next;
   if (next.sram) notifySaveSync({ data: new Uint8Array(next.sram), gameId, kind: "sram" });
@@ -1598,6 +1609,9 @@ const notifyImportedSave = (next: EmulatorSaveRecord, accepted: Set<number>, slo
     if (data) notifySaveSync({ data: new Uint8Array(data), gameId, kind: "state", slot });
   }
 };
+
+const retainedSram = (current: EmulatorSaveRecord | undefined, incoming: EmulatorSaveRecord) =>
+  current?.sram && !incoming.sram ? { sram: current.sram, updatedAt: current.updatedAt } : {};
 
 const writeEmulatorSave = async (record: EmulatorSaveRecord): Promise<void> => {
   const slotData = record.slotData ?? [];
@@ -1635,6 +1649,7 @@ const writeEmulatorSave = async (record: EmulatorSaveRecord): Promise<void> => {
       }
       const written = {
         ...next,
+        ...retainedSram(current, next),
         state: accepted.has(1) ? next.state : current?.state,
         slots: mergeSlots(
           {
@@ -2589,6 +2604,7 @@ export {
   importEmulatorSave,
   importEmulatorSavePart,
   importPs2MemoryCard,
+  importReplacesStoredData,
   isEmptySram,
   isEmulatorSaveInPlayer,
   isErasedPsxCard,

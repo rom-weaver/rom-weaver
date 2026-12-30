@@ -4555,6 +4555,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.convert.usedGdi"
+msgstr "Utilisation de {gdi} à la place de {cue} pour conserver la position des pistes."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.extract.skipped"
 msgstr ""
 
