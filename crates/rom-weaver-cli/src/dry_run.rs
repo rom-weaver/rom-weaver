@@ -3,7 +3,8 @@
 //! remote sources.
 
 use super::*;
-use crate::patch_apply::{DiscFlags, code_flag_conflict, flag_conflict_report};
+use crate::patch_apply::{DiscFlags, code_flag_conflict, dcp_flag_conflict, flag_conflict_report};
+use crate::patch_apply_dcp::DCP_NEEDS_DISC_SHEET;
 use crate::rom_header_tools::{refuse_disc_sheet, refuse_empty_input};
 
 /// What a dry-run plan reports beyond the command, family, and label.
@@ -229,7 +230,7 @@ impl CliApp {
     /// Refuse the flag conflicts the real run refuses.
     fn plan_flag_conflicts(&self, args: &PatchApplyCommand) -> Option<AppRunOutcome> {
         if args.patches.iter().any(|patch| Self::is_dcp_patch(patch)) {
-            return super::patch_apply_dcp::dcp_flag_conflict(args)
+            return dcp_flag_conflict(args)
                 .map(|message| self.finish("patch-apply", flag_conflict_report(message, None)));
         }
         let mut message = code_flag_conflict(args);
@@ -268,6 +269,15 @@ impl CliApp {
                 return outcome;
             }
         }
+        // A weave can still name the output and supply the disc.
+        let is_plain_dcp = args.patches.iter().any(|patch| Self::is_dcp_patch(patch))
+            && matches!(self.detect_weave_apply_source(args), Ok(None));
+        if is_plain_dcp
+            && let Some(outcome) =
+                self.validate_patch_apply_output_preflight(args, None, &args.input, None)
+        {
+            return outcome;
+        }
         if let Some(outcome) = self.plan_flag_conflicts(args) {
             return outcome;
         }
@@ -278,6 +288,16 @@ impl CliApp {
         }
         if let Err(error) = self.plan_dcp_compression_input(args) {
             return self.plan_patch_apply_error(error);
+        }
+        if is_plain_dcp && detect_disc_sheet(&args.input).is_none() {
+            let report = OperationReport::failed(
+                OperationFamily::Patch,
+                None,
+                "validate",
+                DCP_NEEDS_DISC_SHEET,
+                None,
+            );
+            return self.finish(command, report);
         }
         let msu1_pack = match Self::read_apply_msu1_pack(&args.msu1) {
             Ok(pack) => pack,

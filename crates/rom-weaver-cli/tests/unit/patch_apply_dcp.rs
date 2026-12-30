@@ -256,6 +256,7 @@ fn a_dcp_dry_run_refuses_what_the_run_refuses() {
     ];
     for apply_variant in variants {
         let mut args = apply_args(&input, &dcp);
+        args.output = Some(dir.join("out.cue"));
         apply_variant(&mut args);
         let run = failure_label(&app, &sink, args.clone(), 2);
 

@@ -3393,3 +3393,51 @@ fn patch_apply_dcp_declares_the_raw_track_for_every_source_sector_layout() {
         );
     }
 }
+
+#[test]
+fn patch_apply_dcp_dry_run_refuses_a_missing_output_and_an_input_without_a_disc_sheet() {
+    let temp = setup_temp_dir();
+    write_dcp_source_gdi(&temp);
+    fs::write(temp.child("mod.dcp").path(), b"").expect("DCP fixture");
+    let path = |name: &str| temp.child(name).path().to_str().unwrap().to_string();
+    command_stdout(
+        &[
+            "compress",
+            "--input",
+            &path("disc.gdi"),
+            "--format",
+            "zip",
+            "--output",
+            &path("disc.zip"),
+        ],
+        0,
+    );
+    let output = ["-o".to_string(), path("out.bin")];
+    let cases: [(&str, &[String], &str); 3] = [
+        ("disc.gdi", &[], "requires --output"),
+        ("track03.bin", &output, "requires a disc-sheet"),
+        ("disc.zip", &output, "requires a disc-sheet"),
+    ];
+    for (input, output, message) in cases {
+        for dry_run in [false, true] {
+            let mut args = ["patch", "apply", "--no-compress"]
+                .map(String::from)
+                .to_vec();
+            args.extend(["-i".to_string(), path(input), "--patch".to_string()]);
+            args.push(path("mod.dcp"));
+            args.extend(output.iter().cloned());
+            if dry_run {
+                args.push("--dry-run".to_string());
+            }
+            let result = Command::cargo_bin("rom-weaver")
+                .expect("binary")
+                .args(&args)
+                .output()
+                .expect("patch apply");
+            let stderr = String::from_utf8_lossy(&result.stderr);
+            assert_eq!(result.status.code(), Some(1), "{args:?}: {stderr}");
+            assert!(stderr.contains(message), "{args:?}: {stderr}");
+        }
+    }
+    assert!(!temp.child("out.bin").path().exists());
+}

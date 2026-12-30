@@ -14,7 +14,7 @@ use crate::gdrom::{GD_HIGH_DENSITY_START_LBA, GdRomFs, IsoTimestamp};
 use super::patch_apply::warn_on_rom_name_mismatch;
 use super::weave_apply::WeaveApplyResolution;
 use super::*;
-use crate::patch_apply::flag_conflict_report;
+use crate::patch_apply::{dcp_flag_conflict, flag_conflict_report};
 
 struct CompressDcpDiscInputs<'a> {
     output: &'a Path,
@@ -37,56 +37,9 @@ fn dcp_writes_track_only(
     !compression_options.enabled && detect_disc_sheet(output).is_none()
 }
 
-/// The flags a `.dcp` apply refuses, for the run and the dry run.
-pub(super) fn dcp_flag_conflict(args: &PatchApplyCommand) -> Option<&'static str> {
-    // A `.dcp` rebuilds the whole data track, so the byte-level header /
-    // checksum transforms and chaining do not apply.
-    if args.patches.len() != 1 {
-        return Some("a .dcp patch must be applied on its own (no patch chaining)");
-    }
-    // Per-patch checks are comma-separated and a blank value means "none".
-    let has_declared_check = |checks: &[String]| {
-        checks
-            .iter()
-            .any(|check| check.split(',').any(|token| !token.trim().is_empty()))
-    };
-    if !args.expect_in.is_empty()
-        || !args.expect_out.is_empty()
-        || has_declared_check(&args.patch_input_check)
-        || has_declared_check(&args.patch_output_check)
-    {
-        return Some(
-            "a .dcp patch cannot be combined with --expect-in, --expect-out, --patch-input-check, or --patch-output-check; checksum guards are unsupported for rebuilt GD-ROM filesystems",
-        );
-    }
-    if args.patch_header.contains(&PatchApplyHeaderMode::Strip)
-        || args.output_header.is_some()
-        || args.repair_checksum
-        || args
-            .n64_byte_order
-            .iter()
-            .any(|mode| mode.target().is_some())
-    {
-        return Some(
-            "a .dcp patch cannot be combined with --patch-header strip, --output-header, --repair-checksum, or --n64-byte-order",
-        );
-    }
-    // A `.dcp` rebuilds the GD-ROM filesystem rather than patching ROM bytes,
-    // and it auto-selects the high-density data track. Cheats (which patch
-    // byte offsets) and an explicit `--target` track have no effect here, so
-    // reject them instead of silently dropping them.
-    if !args.codes.is_empty() {
-        return Some(
-            "a .dcp patch cannot be combined with --code; cheats patch ROM byte offsets, not a rebuilt GD-ROM filesystem",
-        );
-    }
-    if !args.cheat_records.is_empty() || !args.cheat_selection.cheats.is_empty() {
-        return Some(
-            "a .dcp patch cannot be combined with --cheat or other database cheats; cheats patch ROM byte offsets, not a rebuilt GD-ROM filesystem",
-        );
-    }
-    args.target.is_some().then_some("a .dcp patch ignores --target; the GD-ROM high-density data track is selected automatically")
-}
+/// Why a `.dcp` apply refuses an input that is no disc sheet.
+pub(super) const DCP_NEEDS_DISC_SHEET: &str =
+    "a .dcp patch requires a disc-sheet (.cue/.gdi) input";
 
 impl CliApp {
     /// Fails a `.dcp` apply whose output format cannot store its disc sheet, for the run and the dry run.
@@ -104,7 +57,6 @@ impl CliApp {
         let Some(output) = args.output.as_deref() else {
             return Ok(());
         };
-        // An archive input shows its disc sheet only once it is extracted.
         if detect_disc_sheet(&args.input).is_none() {
             return Ok(());
         }
@@ -213,10 +165,7 @@ impl CliApp {
         let disc = match self.build_dcp_disc_context(&args.input) {
             Ok(Some(disc)) => disc,
             Ok(None) => {
-                return fail(
-                    "validate",
-                    "a .dcp patch requires a disc-sheet (.cue/.gdi) input".to_string(),
-                );
+                return fail("validate", DCP_NEEDS_DISC_SHEET.to_string());
             }
             Err(error) => return fail_error("prepare", error),
         };

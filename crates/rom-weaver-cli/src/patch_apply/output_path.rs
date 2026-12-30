@@ -28,7 +28,7 @@ static INFERRED_PUBLISH_COUNTER: std::sync::atomic::AtomicU64 =
     std::sync::atomic::AtomicU64::new(0);
 
 impl CliApp {
-    pub(super) fn validate_patch_apply_output_preflight(
+    pub(crate) fn validate_patch_apply_output_preflight(
         &self,
         args: &PatchApplyCommand,
         weave_resolution: Option<&WeaveApplyResolution>,
