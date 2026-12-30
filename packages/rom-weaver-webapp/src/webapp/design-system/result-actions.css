@@ -134,21 +134,12 @@
   font-size: 0.85rem;
   font-weight: 650;
   color: var(--ink);
-  background: transparent;
   border: 1px solid var(--seam-strong);
   border-radius: var(--r-s);
 }
 .rw-app .result-jobs-row > div > .weave-job.is-open > .cks-head {
   background: var(--plate);
   border-color: var(--ink-3);
-}
-@media (hover: hover) {
-  .rw-app .result-jobs-row > div > .weave-job > .cks-head:hover {
-    background: color-mix(in oklab, var(--thread) 6%, transparent);
-  }
-}
-.rw-app .result-jobs-row > div > .weave-job > .cks-head:active {
-  background: color-mix(in oklab, var(--thread) 6%, transparent);
 }
 .rw-app .result-jobs-row > div > .weave-job > .cks-head .chev {
   order: 1;
