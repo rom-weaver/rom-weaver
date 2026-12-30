@@ -36,7 +36,10 @@ const usePlayerToast = (game: string | undefined) => {
     setToast(undefined);
   }, []);
   // An Undo can hold a whole save state, so it goes with its game.
-  useEffect(() => hideToast, [game, hideToast]);
+  useEffect(() => {
+    if (undoable.current && undoable.current.game !== game) hideToast();
+  }, [game, hideToast]);
+  useEffect(() => () => clearTimeout(timer.current), []);
   return { hideToast, showToast, toast: toast?.game === game ? toast : undefined };
 };
 
