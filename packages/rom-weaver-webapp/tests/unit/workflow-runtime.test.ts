@@ -270,6 +270,11 @@ describe("browser workflow runtime construction and outputs", () => {
     expect(browserRuntime.publicOutput.getSize(output as never)).toBe(7);
     expect(browserRuntime.publicOutput.getStorage(output as never)).toBe("opfs");
   });
+
+  it("reports a public output save that saved nothing", async () => {
+    const output = { fileName: "result.bin", saveAs: vi.fn(async () => false) };
+    await expect(browserRuntime.publicOutput.saveAs(output as never, { interactive: true })).resolves.toBe(false);
+  });
 });
 
 describe("browser ingest and weave runtime", () => {

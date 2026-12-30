@@ -3,7 +3,7 @@ import type { PublicOutput } from "../types/workflow-runtime-types.ts";
 
 /** What a kept download needs. A finished archive or any other written output has it. */
 export type KeptOutput = Pick<PublicOutput, "dispose" | "fileName" | "prepareDownload" | "size"> & {
-  saveAs: (options?: { fileName?: string; interactive?: boolean }) => Promise<void>;
+  saveAs: (options?: { fileName?: string; interactive?: boolean }) => Promise<unknown>;
 };
 
 type WriteZipInput<Output extends KeptOutput> = {

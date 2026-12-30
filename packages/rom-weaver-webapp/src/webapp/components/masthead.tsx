@@ -283,6 +283,16 @@ const Masthead = ({
     desktop.addEventListener("change", closeDesktopMenu);
     return () => desktop.removeEventListener("change", closeDesktopMenu);
   }, [currentTab]);
+  // Narrowing the window hides the top bar, so an open Find moves to the Find box in Menu.
+  useEffect(() => {
+    if (!findOpen) return;
+    const desktop = window.matchMedia("(min-width: 1000px)");
+    const moveFindToMenu = () => {
+      if (!desktop.matches) openTools(true);
+    };
+    desktop.addEventListener("change", moveFindToMenu);
+    return () => desktop.removeEventListener("change", moveFindToMenu);
+  }, [findOpen, openTools]);
   const openSettingsAt = (fieldId?: string) => {
     if (fieldId && onOpenSettingsField) onOpenSettingsField(fieldId);
     else onOpenSettings();

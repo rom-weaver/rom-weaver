@@ -90,14 +90,14 @@ ENV PATH="/root/.cargo/bin:/opt/binaryen/bin:${PATH}" \
     CXX_wasm32_wasip1="/opt/wasi-sdk/bin/clang++ --sysroot=/opt/wasi-sdk/share/wasi-sysroot" \
     AR_wasm32_wasip1=/opt/wasi-sdk/bin/llvm-ar \
     RANLIB_wasm32_wasip1=/opt/wasi-sdk/bin/llvm-ranlib \
-    CFLAGS_wasm32_wasip1="-msimd128 -O3 -flto" \
-    CXXFLAGS_wasm32_wasip1="-msimd128 -O3 -flto" \
+    CFLAGS_wasm32_wasip1="-msimd128 -O3 -flto=thin" \
+    CXXFLAGS_wasm32_wasip1="-msimd128 -O3 -flto=thin" \
     CC_wasm32_wasip1_threads=/app/scripts/wasm/wasm32-wasip1-threads-cc.sh \
     CXX_wasm32_wasip1_threads=/app/scripts/wasm/wasm32-wasip1-threads-cxx.sh \
     AR_wasm32_wasip1_threads=/opt/wasi-sdk/bin/llvm-ar \
     RANLIB_wasm32_wasip1_threads=/opt/wasi-sdk/bin/llvm-ranlib \
-    CFLAGS_wasm32_wasip1_threads="-matomics -mbulk-memory -msimd128 -O3 -flto" \
-    CXXFLAGS_wasm32_wasip1_threads="-matomics -mbulk-memory -msimd128 -O3 -flto" \
+    CFLAGS_wasm32_wasip1_threads="-matomics -mbulk-memory -msimd128 -O3 -flto=thin" \
+    CXXFLAGS_wasm32_wasip1_threads="-matomics -mbulk-memory -msimd128 -O3 -flto=thin" \
     BINDGEN_EXTRA_CLANG_ARGS="-isystem /opt/wasi-sdk/share/wasi-sysroot/include/wasm32-wasip1-threads -isystem /opt/wasi-sdk/share/wasi-sysroot/include" \
     CARGO_INCREMENTAL=0 \
     ROM_WEAVER_COMMIT_HASH=docker

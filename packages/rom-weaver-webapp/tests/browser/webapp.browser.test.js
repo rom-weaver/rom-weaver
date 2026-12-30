@@ -820,6 +820,22 @@ test("the Menu search bar stays clear of the tiles and the dock above the keyboa
   }
 });
 
+test("an open Find moves to the Menu Find box when the window narrows past the top bar", async () => {
+  await page.viewport(1180, 800);
+  mountWebappRoot({ initialView: "home" });
+  await expect.poll(() => document.querySelector(".topbar-find")).toBeTruthy();
+  document.querySelector(".topbar-find").click();
+  await expect.poll(() => document.activeElement?.closest(".topbar-find-wrap")).toBeTruthy();
+  try {
+    await page.viewport(820, 800);
+    await expect.poll(() => document.querySelector(".topbar-find").getAttribute("aria-expanded")).toBe("false");
+    await expect.poll(() => document.activeElement?.closest("#menu-sheet .find-box")).toBeTruthy();
+    expect(document.getElementById("menu-sheet").hidden).toBe(false);
+  } finally {
+    await page.viewport(1280, 900);
+  }
+});
+
 const dropOnPage = async (fileName) => {
   await waitForPageDrops();
   const transfer = new DataTransfer();

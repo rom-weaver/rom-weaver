@@ -381,6 +381,17 @@ const createWebappRootController = (options: ControllerOptions) => {
     });
   };
 
+  const setBooleanSetting = (
+    key: "detailedViewEnabled" | "onboardingEnabled" | "supportPromptEnabled",
+    enabled: boolean,
+  ) => {
+    const state = store.getState();
+    if (state.settings[key] === enabled) return;
+    const nextSettings = { ...copySettings(state.settings), [key]: enabled };
+    persistSettings(nextSettings);
+    applyCommittedSettings(nextSettings, { draftSettings: { ...state.draftSettings, [key]: enabled } });
+  };
+
   return {
     activateInitialView(mode: string, optionsForSelection?: ViewSelectionOptions) {
       return this.selectView(mode, { ...optionsForSelection, allowDisabledAlpha: true });
@@ -601,31 +612,13 @@ const createWebappRootController = (options: ControllerOptions) => {
       });
     },
     setOnboardingEnabled(enabled: boolean) {
-      const state = store.getState();
-      if (state.settings.onboardingEnabled === enabled) return;
-      const nextSettings = { ...copySettings(state.settings), onboardingEnabled: enabled };
-      persistSettings(nextSettings);
-      applyCommittedSettings(nextSettings, {
-        draftSettings: { ...state.draftSettings, onboardingEnabled: enabled },
-      });
+      setBooleanSetting("onboardingEnabled", enabled);
     },
     setSupportPromptEnabled(enabled: boolean) {
-      const state = store.getState();
-      if (state.settings.supportPromptEnabled === enabled) return;
-      const nextSettings = { ...copySettings(state.settings), supportPromptEnabled: enabled };
-      persistSettings(nextSettings);
-      applyCommittedSettings(nextSettings, {
-        draftSettings: { ...state.draftSettings, supportPromptEnabled: enabled },
-      });
+      setBooleanSetting("supportPromptEnabled", enabled);
     },
     setDetailedViewEnabled(enabled: boolean) {
-      const state = store.getState();
-      if (state.settings.detailedViewEnabled === enabled) return;
-      const nextSettings = { ...copySettings(state.settings), detailedViewEnabled: enabled };
-      persistSettings(nextSettings);
-      applyCommittedSettings(nextSettings, {
-        draftSettings: { ...state.draftSettings, detailedViewEnabled: enabled },
-      });
+      setBooleanSetting("detailedViewEnabled", enabled);
     },
     setOfflineCopyEnabled(enabled: boolean) {
       const state = store.getState();
