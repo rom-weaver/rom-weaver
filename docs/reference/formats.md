@@ -445,7 +445,7 @@ A save from before formats shared an ID moves to the shared ID the next time you
 
 ### Versions of a game
 
-Two ROMs with different save IDs can be versions of one game. The Emulator page [offers to copy a save](../how-to/test-roms-in-browser.md#start-a-hack-with-the-original-games-save) between them when their ROMs name the same game:
+Two ROMs with different save IDs can be versions of one game. The Emulator page [offers to copy a save](../how-to/emulator-saves-browser.md#start-a-hack-with-the-original-games-save) between them when their ROMs name the same game:
 
 | System | What names the game |
 | ------ | ------------------- |

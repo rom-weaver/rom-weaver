@@ -48,7 +48,7 @@ Read the author's notes for a checksum, a header, and the order when there are s
    - **Ready, not checked:** this patch cannot tell. [Compare the author's checksum](checksum-roms-browser.md) yourself.
    - **This patch needs a different ROM:** [fix the mismatch](fix-checksum-errors.md) first.
 3. Choose **Apply & download**. You get a new file, and your original stays as it was.
-4. If **Play it** is available, choose it to [test the result](test-roms-in-browser.md#test-an-apply-result).
+4. If **Play it** is available, choose it to [test the result](test-patched-roms-browser.md#test-an-apply-result).
 
 Keep your clean copy. You need it for the next version of the patch.
 
@@ -210,6 +210,6 @@ Apply shows **This patch needs a different ROM** and stops. Select **Choose anot
 
 ## Use the result safely
 
-[Test supported ROMs in the browser](test-roms-in-browser.md#test-an-apply-result), or use your emulator/hardware. Exercise the modified parts; reaching the title screen does not prove every combination works. Keep the clean Original and name the output by project/version.
+[Test supported ROMs in the browser](test-patched-roms-browser.md#test-an-apply-result), or use your emulator/hardware. Exercise the modified parts; reaching the title screen does not prove every combination works. Keep the clean Original and name the output by project/version.
 
 For automation, see [CLI Apply](cli-apply.md); to author changes, see [Create a patch](create-rom-patches.md). [Files stay local](../explanation/local-first.md).

@@ -99,6 +99,15 @@ const RELATED_LINKS: Record<string, RelatedEntry> = {
   "docs/play-roms": {
     tools: [{ labelId: "ui.docs.toolTest", view: "test" }],
   },
+  "docs/emulator-saves": {
+    tools: [{ labelId: "ui.docs.toolTest", view: "test" }],
+  },
+  "docs/play-from-folder-or-server": {
+    tools: [{ labelId: "ui.docs.toolTest", view: "test" }],
+  },
+  "docs/test-patched-roms": {
+    tools: [{ labelId: "ui.docs.toolApply", view: "patcher" }],
+  },
   "docs/checksum-roms-browser": {
     tools: [{ labelId: "ui.docs.toolChecksum", view: "checksum" }],
   },

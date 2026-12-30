@@ -65,7 +65,7 @@ To put a PlayStation 2 export (such as `.max`, `.cbs`, or `.psu`) onto a card, a
 2. Choose the **System**. For a Genesis game, also choose the ROM so that the save's byte layout is checked.
 3. Select **Convert**.
 
-You can skip this step for the [ROM Emulator](test-roms-in-browser.md#load-a-save-from-another-emulator), which converts a dropped save.
+You can skip this step for the [ROM Emulator](emulator-saves-browser.md#load-a-save-from-another-emulator), which converts a dropped save.
 
 ## Change a save's size
 
