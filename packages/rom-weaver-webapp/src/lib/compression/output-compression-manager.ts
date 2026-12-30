@@ -31,12 +31,14 @@ import { isLikelyDiscImageSource, isXboxSource } from "./disc-image-policy.ts";
 import {
   CHD_COMPRESSION_INPUT_EXTENSIONS,
   CHD_DECOMPRESSION_INPUT_EXTENSIONS,
+  CSO_COMPRESSION_INPUT_EXTENSIONS,
   hasRomSpecificExtension,
   hasUnambiguousRomSpecificCompressionInputExtension,
   RVZ_COMPRESSION_INPUT_EXTENSIONS,
   RVZ_DECOMPRESSION_INPUT_EXTENSIONS,
   Z3DS_COMPRESSION_INPUT_EXTENSIONS,
   Z3DS_DECOMPRESSION_INPUT_EXTENSIONS,
+  ZSO_COMPRESSION_INPUT_EXTENSIONS,
 } from "./rom-specific-format-support.ts";
 import { z3dsCompressedExtensionForMagic, z3dsCompressedExtensionForSourceExtension } from "./z3ds-subtypes.ts";
 
@@ -81,12 +83,14 @@ const OutputCompressionManager = (() => {
   const OUTPUT_COMPRESSION = {
     AUTO: "auto",
     CHD: "chd",
+    CSO: "cso",
     NONE: "none",
     PBP: "pbp",
     RVZ: "rvz",
     SEVEN_ZIP: "7z",
     Z3DS: "z3ds",
     ZIP: "zip",
+    ZSO: "zso",
   } satisfies Record<string, OutputCompressionValue>;
   const OUTPUT_COMPRESSION_VALUES = new Set<string>([
     OUTPUT_COMPRESSION.AUTO,
@@ -150,6 +154,25 @@ const OutputCompressionManager = (() => {
   // An Xbox XISO has no useful CHD form, so CHD is neither offered nor picked for it.
   const _isXboxSource = (source: CompressionSource | null | undefined) =>
     isXboxSource(source?.metadata?.platform, source ? _getFileName(source) : "");
+  // CSO and ZSO hold one image of 2048-byte sectors. A bare `.iso` of unknown size is left to the engine.
+  const _isBlockImageSource = (extensions: readonly string[], source: CompressionSource | null | undefined) => {
+    if (!hasRomSpecificExtension(extensions, _getExtension(source)) || _isXboxSource(source)) return false;
+    const size = typeof source?.size === "number" && Number.isFinite(source.size) ? source.size : null;
+    return size === null || (size > 0 && size % 2048 === 0);
+  };
+  // No GameCube or Wii software reads CSO or ZSO.
+  // So RVZ-recommended discs get neither. The CLI does the same.
+  const _supportsBlockImage = (
+    compression: OutputCompressionValue,
+    source: CompressionSource | null | undefined,
+    engineRecommended: OutputCompressionValue | null,
+  ) =>
+    (compression === OUTPUT_COMPRESSION.CSO || compression === OUTPUT_COMPRESSION.ZSO) &&
+    engineRecommended !== OUTPUT_COMPRESSION.RVZ &&
+    _isBlockImageSource(
+      compression === OUTPUT_COMPRESSION.CSO ? CSO_COMPRESSION_INPUT_EXTENSIONS : ZSO_COMPRESSION_INPUT_EXTENSIONS,
+      source,
+    );
   const getPbpPlatform = (source: CompressionSource | null | undefined): string =>
     String(source?.metadata?.platform || "").trim();
   const isPbpPlatformAllowed = (platform: string): boolean => platform === "" || platform === "Sony PlayStation";
@@ -258,7 +281,7 @@ const OutputCompressionManager = (() => {
         _isZ3dsCompressionInput(source as CompressionSource | null | undefined) ||
         _isZ3dsSource(source as CompressionSource | null | undefined)
       );
-    return false;
+    return _supportsBlockImage(selected, source as CompressionSource | null | undefined, engineRecommended);
   };
 
   const _normalizeCompressionProfile = (

@@ -69,7 +69,7 @@ type LoadCompressRuntime = () => Promise<WorkflowRuntime>;
 
 const logger = createLogger("compress-service");
 const ARCHIVE_FORMATS = ["zip", "7z"] as const;
-const ROM_SPECIFIC_FORMATS = ["chd", "pbp", "rvz", "z3ds"] as const;
+const ROM_SPECIFIC_FORMATS = ["chd", "cso", "zso", "pbp", "rvz", "z3ds"] as const;
 const getExtension = (fileName: string) => fileName.match(/\.([^./\\]+)$/)?.[1]?.toLowerCase() || "";
 
 /** A container that holds one kind of content, with the engine code and wording for refusing anything else. */

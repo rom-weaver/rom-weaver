@@ -562,6 +562,14 @@
   margin: 0;
   color: var(--ink-2);
 }
+.rw-app .checksum-chd-check {
+  display: grid;
+  gap: var(--sp-2xs);
+  justify-items: start;
+}
+.rw-app .checksum-chd-check > :not(.btn) {
+  justify-self: stretch;
+}
 /* Save Editor */
 .rw-app .save-editor-file {
   margin-block-start: var(--sp-m);

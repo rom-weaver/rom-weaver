@@ -3123,6 +3123,25 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message: "Open archives and containers before calculating checksums. Turn off to checksum the original file.",
   }),
   "ui.checksum.algorithms": msg({ id: "ui.checksum.algorithms", message: "Checksums to calculate" }),
+  "ui.checksum.chdCheck": msg({ id: "ui.checksum.chdCheck", message: "Check CHD" }),
+  "ui.checksum.chdCheckCancel": msg({ id: "ui.checksum.chdCheckCancel", message: "Cancel CHD check" }),
+  "ui.checksum.chdCheckRunning": msg({ id: "ui.checksum.chdCheckRunning", message: "Checking {name}" }),
+  "ui.checksum.chdCheckPassed": msg({
+    id: "ui.checksum.chdCheckPassed",
+    message: "{name} is intact. Its data matches the SHA-1 in its header.",
+  }),
+  "ui.checksum.chdCheckNotRun": msg({
+    id: "ui.checksum.chdCheckNotRun",
+    message: "{name} could not be checked. {reason}",
+  }),
+  "ui.checksum.chdCheckNoSha": msg({
+    id: "ui.checksum.chdCheckNoSha",
+    message: "{name} can be read, but it stores no SHA-1 to compare its data with.",
+  }),
+  "ui.checksum.chdCheckFailed": msg({
+    id: "ui.checksum.chdCheckFailed",
+    message: "{name} failed the check. {reason}",
+  }),
   "ui.nav.groupPatches": msg({ id: "ui.nav.groupPatches", message: "Patches" }),
   "ui.nav.groupFiles": msg({ id: "ui.nav.groupFiles", message: "Files" }),
   "ui.nav.groupRoms": msg({ id: "ui.nav.groupRoms", message: "ROMs" }),
@@ -4818,7 +4837,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.about.compressFormatsAnswer": msg({
     id: "ui.about.compressFormatsAnswer",
     message:
-      "Compress writes ZIP, 7z, CHD, PBP, RVZ, and Z3DS, depending on the added files. A supported input is not necessarily a supported output.",
+      "Compress writes ZIP, 7z, CHD, CSO, ZSO, PBP, RVZ, and Z3DS, depending on the added files. A supported input is not necessarily a supported output.",
   }),
   "ui.about.compressUnpackQuestion": msg({
     id: "ui.about.compressUnpackQuestion",

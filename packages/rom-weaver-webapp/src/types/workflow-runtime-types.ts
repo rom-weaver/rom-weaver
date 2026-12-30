@@ -262,6 +262,18 @@ type CompressionProbeInput = {
   options?: CompressionWorkflowOptions;
 };
 
+/** `verify` checks a CHD in place and writes nothing. A damaged CHD rejects. */
+type CompressionVerifyInput = {
+  source: SourceRef;
+  options?: CompressionWorkflowOptions;
+};
+
+type CompressionVerifyResult = {
+  /** True only when the header's SHA-1 was compared. A CHD without one is only decoded. */
+  sha1Verified: boolean;
+  warnings: string[];
+};
+
 type CompressionExtractInput = {
   source: SourceRef;
   /** Browser companion uploads MUST share a directory with the primary File input. */
@@ -332,11 +344,17 @@ type CompressionCreatePbpOptions = {
   sourceFileName?: string | null;
 };
 
+type CompressionCreateBlockImageOptions = {
+  compressionProfile?: CompressionProfile;
+};
+
 type CompressionCreateRomSpecificOptions = {
   chd?: CompressionCreateChdOptions;
+  cso?: CompressionCreateBlockImageOptions;
   pbp?: CompressionCreatePbpOptions;
   rvz?: CompressionCreateRvzOptions;
   z3ds?: CompressionCreateZ3dsOptions;
+  zso?: CompressionCreateBlockImageOptions;
 };
 
 type CompressionCreateInput =
@@ -449,6 +467,8 @@ export type {
   CompressionExtractResult,
   CompressionProbeInput,
   CompressionProbeResult,
+  CompressionVerifyInput,
+  CompressionVerifyResult,
   CompressionWorkflowOptions,
   CreatePatchInput,
   CreatePatchResult,
