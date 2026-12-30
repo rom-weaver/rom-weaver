@@ -50,7 +50,7 @@ The same box finds a game by its ID. `SLUS-00594` is a disc serial, and `BPEE` i
 
 A multi-disc game is listed once for each release, with its disc numbers. The expected ROM card shows the checksums of every disc. When a checksum or game ID named one disc, that disc is marked. Discs that the database does not number stay separate.
 
-With [your own server](test-roms-in-browser.md#play-roms-from-your-own-server) set up, the game's card also has **On your server**. It lists the server's ROMs and patches that match the game's name.
+With [your own server](play-roms-from-folder-or-server.md#play-roms-from-your-own-server) set up, the game's card also has **On your server**. It lists the server's ROMs and patches that match the game's name.
 
 Press **Escape** to close the results and keep your search text. Press an arrow key or click the search box to reopen them.
 

@@ -62,7 +62,7 @@ GBA ROMs keep their header inside the ROM, not in a separate 512-byte copier pre
 
 ## Test the patched ROM
 
-After Apply finishes, select **Play it** to open the result in the browser Emulator. You can also set **Open the Emulator after patching** under **Options** to **With a button** or **Automatically**. GBA is supported by the browser emulator. [Test an Apply result](test-roms-in-browser.md#test-an-apply-result) explains what the test proves and what it does not.
+After Apply finishes, select **Play it** to open the result in the browser Emulator. You can also set **Open the Emulator after patching** under **Options** to **With a button** or **Automatically**. GBA is supported by the browser emulator. [Test an Apply result](test-patched-roms-browser.md#test-an-apply-result) explains what the test proves and what it does not.
 
 For a boot-only check, turn on **Verify boot after Apply** under **Options** or in Settings. The result reads **Boots**, **Blank or crashed**, or **Timed out**.
 

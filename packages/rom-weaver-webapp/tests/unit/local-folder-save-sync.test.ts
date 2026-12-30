@@ -15,6 +15,7 @@ import {
   registerEmulatorSaveBridge,
   saveEmulatorSram,
   saveEmulatorStateSlot,
+  saveEmulatorStopState,
   setEmulatorSavePreview,
   waitForPendingEmulatorSave,
 } from "../../src/storage/browser/emulator-saves.ts";
@@ -281,6 +282,19 @@ describe("reconcileLocalFolderSavesOnLaunch", () => {
     expect(textOf(saves.readFile("game.srm"))).toBe("newer-disk");
     expect(textOf((await readEmulatorSave(saveId))?.sram)).toBe("newer-disk");
     expect((await readLocalFolderSyncMeta(saveId))?.sram?.sha256).toBe(await sha256Hex(diskSave));
+  });
+
+  it("marks the stopped place outdated when it pulls a newer disk save", async () => {
+    const saveId = newSaveId();
+    const oldSave = text("old-common");
+    await saveEmulatorSram({ data: oldSave, gameId: saveId, gameName: saveId, label: "game.gb" });
+    await saveEmulatorStopState({ data: text("place"), gameId: saveId, gameName: saveId, label: "game.gb" });
+    saves.addFile("game.srm", text("newer-disk"));
+    await writeMeta(saveId, { sram: await cursorFor("game.srm", oldSave) });
+
+    await launch(saveId);
+
+    expect((await readEmulatorSave(saveId))?.stop?.outdated).toBe(true);
   });
 
   it("pushes a newer browser save when the disk save still matches the cursor", async () => {

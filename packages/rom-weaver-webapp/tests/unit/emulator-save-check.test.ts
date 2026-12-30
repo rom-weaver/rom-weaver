@@ -3,14 +3,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createEmulatorDocument } from "../../src/public/react/components/emulator-document.ts";
 import {
   clearEmulatorSavePreview,
+  copyEmulatorSaveSram,
   deleteEmulatorSave,
   flushEmulatorPlayerSave,
   importEmulatorSavePart,
   listEmulatorRecentSaves,
+  keepEmulatorPlaceApart,
+  markEmulatorStopStateOutdated,
   readEmulatorSave,
+  readEmulatorStopState,
   registerEmulatorSaveBridge,
   replaceEmulatorSaveSram,
+  saveEmulatorStopState,
   setEmulatorSavePreview,
+  undoEmulatorSaveCopy,
+  writeEmulatorSave,
 } from "../../src/storage/browser/emulator-saves.ts";
 import { attachPlayer, createMemoryIndexedDb } from "./emulator-player-fixture.ts";
 
@@ -306,6 +313,143 @@ describe("a Resume", () => {
     expect(player.canStop()).toBe(true);
   });
 
+  it.each([
+    ["imported", () => importSave([9, 8])],
+    ["edited", () => replaceEmulatorSaveSram(SHA1, new Uint8Array([9, 8]))],
+  ])("of a place older than an %s save does not overwrite it", async (_case, replace) => {
+    await importSave([1, 2]);
+    await saveEmulatorStopState({ data: new Uint8Array([1, 2]), gameId: SHA1, gameName: SHA1, label: "game.sfc" });
+    await replace();
+    const player = await play({ takeResumeState: () => new Uint8Array([1, 2]) });
+    await player.checks(2);
+    player.saveInGame([3, 4]);
+    await player.checks(2);
+    expect(await stored()).toEqual([9, 8]);
+    expect(await stored(`${SHA1}-conflict`)).toEqual([3, 4]);
+  });
+
+  it.each([
+    ["no save", undefined],
+    ["a save", [5, 6]],
+  ])("keeps the place current when a copy is undone for a game with %s", async (_case, save) => {
+    const from = "b".repeat(40);
+    await importEmulatorSavePart({ data: new Uint8Array([9, 8]), part: "sram", sha1: from });
+    if (save) await importSave(save);
+    await saveEmulatorStopState({ data: new Uint8Array([1, 2]), gameId: SHA1, gameName: SHA1, label: "game.sfc" });
+    const copy = await copyEmulatorSaveSram({ from, label: "game.sfc", to: SHA1 });
+    expect((await readEmulatorSave(SHA1))?.stop?.outdated).toBe(true);
+    await undoEmulatorSaveCopy(copy);
+    expect((await readEmulatorSave(SHA1))?.stop?.outdated).toBeUndefined();
+  });
+
+  it("keeps a place stored after a copy readable when the copy is undone", async () => {
+    const from = "b".repeat(40);
+    await importEmulatorSavePart({ data: new Uint8Array([9, 8]), part: "sram", sha1: from });
+    await importSave([5, 6]);
+    const copy = await copyEmulatorSaveSram({ from, label: "game.sfc", to: SHA1 });
+    await saveEmulatorStopState({ data: new Uint8Array([1, 2]), gameId: SHA1, gameName: SHA1, label: "game.sfc" });
+    await undoEmulatorSaveCopy(copy);
+    expect(Array.from((await readEmulatorStopState(SHA1))?.data ?? [])).toEqual([1, 2]);
+    expect((await readEmulatorSave(SHA1))?.stop?.outdated).toBe(true);
+  });
+
+  it("marks the place outdated when a whole backup replaces the save", async () => {
+    await importSave([1, 2]);
+    await saveEmulatorStopState({ data: new Uint8Array([1, 2]), gameId: SHA1, gameName: SHA1, label: "game.sfc" });
+    await writeEmulatorSave({
+      gameId: SHA1,
+      gameName: SHA1,
+      label: "game.sfc",
+      sram: new Uint8Array([9, 8]),
+      updatedAt: 1,
+    });
+    expect((await readEmulatorSave(SHA1))?.stop?.outdated).toBe(true);
+  });
+
+  it("leaves the place current when the imported save is the stored one", async () => {
+    await importSave([1, 2]);
+    await saveEmulatorStopState({ data: new Uint8Array([1, 2]), gameId: SHA1, gameName: SHA1, label: "game.sfc" });
+    await importSave([1, 2]);
+    expect((await readEmulatorSave(SHA1))?.stop?.outdated).toBeUndefined();
+  });
+
+  it("of a place older than the stored save keeps what it saves apart", async () => {
+    await importSave([1, 2]);
+    await saveEmulatorStopState({ data: new Uint8Array([1, 2]), gameId: SHA1, gameName: SHA1, label: "game.sfc" });
+    await importSave([9, 8]);
+    await markEmulatorStopStateOutdated(SHA1);
+    const player = await play({ takeResumeState: () => new Uint8Array([1, 2]) });
+    await player.checks(2);
+    player.saveInGame([3, 4]);
+    await player.checks(2);
+    expect(await stored()).toEqual([9, 8]);
+    expect(await stored(`${SHA1}-conflict`)).toEqual([3, 4]);
+  });
+
+  it("stops a resumed older place as an older place again", async () => {
+    const place = { data: new Uint8Array([1, 2]), gameId: SHA1, gameName: SHA1, label: "game.sfc" };
+    await importSave([1, 2]);
+    await saveEmulatorStopState(place);
+    await importSave([9, 8]);
+    await markEmulatorStopStateOutdated(SHA1);
+    const first = await play({ takeResumeState: () => new Uint8Array([1, 2]) });
+    await first.checks(2);
+    await saveEmulatorStopState(place);
+    const second = await play({ takeResumeState: () => new Uint8Array([1, 2]) });
+    await second.checks(2);
+    second.saveInGame([1, 2]);
+    await second.checks(2);
+    expect(await stored()).toEqual([9, 8]);
+  });
+
+  it("keeps apart what a running player saves after it loads an older place", async () => {
+    await importSave([1, 2]);
+    await saveEmulatorStopState({ data: new Uint8Array([1, 2]), gameId: SHA1, gameName: SHA1, label: "game.sfc" });
+    await importSave([9, 8]);
+    await markEmulatorStopStateOutdated(SHA1);
+    const player = await play();
+    await player.checks(2);
+    await keepEmulatorPlaceApart(SHA1, new Uint8Array([1, 2]));
+    player.saveInGame([3, 4]);
+    await player.checks(2);
+    expect(await stored()).toEqual([9, 8]);
+  });
+
+  it("saves to the same copy each time it resumes an older place", async () => {
+    const place = { data: new Uint8Array([1, 2]), gameId: SHA1, gameName: SHA1, label: "game.sfc" };
+    await importSave([1, 2]);
+    await saveEmulatorStopState(place);
+    await importSave([9, 8]);
+    await markEmulatorStopStateOutdated(SHA1);
+    const first = await play({ takeResumeState: () => new Uint8Array([1, 2]) });
+    await first.checks(2);
+    first.saveInGame([1, 2]);
+    await first.checks(2);
+    await saveEmulatorStopState(place);
+    const second = await play({ takeResumeState: () => new Uint8Array([1, 2]) });
+    await second.checks(2);
+    second.saveInGame([1, 2]);
+    await second.checks(2);
+    second.saveInGame([3, 4]);
+    await second.checks(2);
+    expect(await stored()).toEqual([9, 8]);
+    expect(await stored(`${SHA1}-conflict`)).toEqual([3, 4]);
+    expect(await stored(`${SHA1}-conflict-1`)).toBeUndefined();
+  });
+
+  it("stops a player that has not seen a newer save as an older place", async () => {
+    await importSave([1, 2]);
+    const first = await play();
+    await first.checks(2);
+    await importSave([9, 8]);
+    await saveEmulatorStopState({ data: new Uint8Array([1, 2]), gameId: SHA1, gameName: SHA1, label: "game.sfc" });
+    const second = await play({ takeResumeState: () => new Uint8Array([1, 2]) });
+    await second.checks(2);
+    second.saveInGame([1, 2]);
+    await second.checks(2);
+    expect(await stored()).toEqual([9, 8]);
+  });
+
   it("is refused a stop state before the stored save is loaded, and during a save preview", async () => {
     const frame = document.createElement("iframe");
     frame.srcdoc = createEmulatorDocument("/emulatorjs/data/", "blob:game", SHA1, "snes", { saveId: SHA1 });
@@ -330,6 +474,22 @@ const psxCard = (firstBlockState: number) => {
   card[128] = firstBlockState;
   return card;
 };
+
+describe("a PlayStation place older than the stored card", () => {
+  it("saves to the card it loaded, which a state does not replace", async () => {
+    await importSave(Array.from(psxCard(0xa0)));
+    await saveEmulatorStopState({ data: new Uint8Array([1, 2]), gameId: SHA1, gameName: SHA1, label: "game.chd" });
+    await importSave(Array.from(psxCard(0x51)));
+    await markEmulatorStopStateOutdated(SHA1);
+    const player = await play({ core: "psx", takeResumeState: () => new Uint8Array([1, 2]) });
+    await player.checks(2);
+    const saved = psxCard(0x51);
+    saved[8192] = 7;
+    player.saveInGame(Array.from(saved));
+    await player.checks(2);
+    expect(await stored()).toEqual(Array.from(saved));
+  });
+});
 
 describe("save memory that no game has changed", () => {
   type Player = Awaited<ReturnType<typeof play>>;

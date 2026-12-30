@@ -49,7 +49,7 @@ Select **Choose ROM and test** to test in the browser Emulator, or use your own 
 
 The browser's PlayStation 2 support is beta and uses bundled OpenPS2BIOS. All games share one memory card; save states are unavailable. A dropped `.psu`, `.max`, or `.cbs` is added to a copy of the shared card.
 
-A `.ps2` card replaces it for the session. Import the card in **Saves & storage** to keep it. [Load a save from another emulator](test-roms-in-browser.md#load-a-save-from-another-emulator) explains those choices.
+A `.ps2` card replaces it for the session. Import the card in **Saves & storage** to keep it. [Load a save from another emulator](emulator-saves-browser.md#load-a-save-from-another-emulator) explains those choices.
 
 ## Convert PS2 exports and cards
 

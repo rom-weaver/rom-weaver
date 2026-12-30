@@ -472,4 +472,4 @@ const installLocalFolderGlobals = ({
 };
 
 export type { DirectoryNode };
-export { createFakeDirectory, installLocalFolderGlobals };
+export { createFakeDirectory, createFakeIndexedDb, installLocalFolderGlobals };

@@ -82,7 +82,7 @@ The Emulator reads a `.chd` directly. A multi-track BIN/CUE disc may arrive as a
 
 A single-disc `.pbp` shares its save ID with the disc's BIN and CHD. A multi-disc `.pbp` saves under the full PBP's SHA-1. Saves from earlier first-disc sessions need manual export or import.
 
-Use [Make an M3U playlist](make-playlist-browser.md) for a multi-disc game in a desktop emulator. Under **Options** or in Settings, **Verify boot after Apply** checks for a picture. It reports **Boots**, **Blank or crashed**, or **Timed out**. [Test an Apply result](test-roms-in-browser.md#test-an-apply-result) explains what it proves.
+Use [Make an M3U playlist](make-playlist-browser.md) for a multi-disc game in a desktop emulator. Under **Options** or in Settings, **Verify boot after Apply** checks for a picture. It reports **Boots**, **Blank or crashed**, or **Timed out**. [Test an Apply result](test-patched-roms-browser.md#test-an-apply-result) explains what it proves.
 
 ## Troubleshooting
 

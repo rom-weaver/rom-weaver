@@ -201,10 +201,13 @@ const RemoteLibrary = ({
   );
 };
 
+/** The revision while the page hydrates. The prerendered shell knows no server, so the first render shows none. */
+const readShellRevision = () => -1;
+
 /** Shows nothing until a server is set up. */
 const RemoteLibraryPanel = (props: RemoteLibraryProps) => {
-  const revision = useSyncExternalStore(subscribeRemoteServer, readRemoteServerRevision, readRemoteServerRevision);
-  const server = readRemoteServer();
+  const revision = useSyncExternalStore(subscribeRemoteServer, readRemoteServerRevision, readShellRevision);
+  const server = revision < 0 ? null : readRemoteServer();
   return server ? <RemoteLibrary key={revision} {...props} server={server} /> : null;
 };
 
