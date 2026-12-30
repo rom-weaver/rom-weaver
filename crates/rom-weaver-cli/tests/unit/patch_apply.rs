@@ -361,19 +361,23 @@ fn patch_apply_dry_run_writes_nothing() {
 }
 
 #[test]
-fn cheat_codes_cannot_be_combined_with_an_explicit_header_strip() {
+fn cheat_codes_cannot_be_combined_with_header_strip_or_byte_order_conversion() {
     let temp = assert_fs::TempDir::new().expect("temp dir");
     let input = temp.path().join("game.sfc");
     fs::write(&input, b"rom bytes").expect("rom fixture");
     let mut args = apply_command(&input, Vec::new());
     args.codes = vec!["AAAA-AAAA".to_string()];
-    args.patch_header = vec![PatchApplyHeaderMode::Strip];
     args.output = Some(temp.path().join("out.sfc"));
 
-    let (outcome, terminal) = run_apply(args);
-
-    assert_eq!(outcome.status, OperationStatus::Failed);
-    assert!(terminal.label.contains("--code cannot be combined with"));
+    let mut strip = args.clone();
+    strip.patch_header = vec![PatchApplyHeaderMode::Strip];
+    args.n64_byte_order = vec![PatchN64ByteOrderMode::ByteSwapped];
+    for command in [strip, args] {
+        let (outcome, terminal) = run_apply(command);
+        assert_eq!(outcome.status, OperationStatus::Failed);
+        assert!(terminal.label.contains("--code cannot be combined with"));
+        assert_eq!(terminal.exit_code(), 2);
+    }
 }
 
 #[test]
@@ -2075,6 +2079,7 @@ fn a_disc_apply_rejects_the_rom_compatibility_transforms() {
             "{}",
             report.label
         );
+        assert_eq!(report.into_event("patch-apply").exit_code(), 2);
     }
 }
 
@@ -2093,6 +2098,7 @@ fn a_disc_apply_rejects_expect_out_because_it_writes_several_files() {
 
     assert_eq!(report.status, OperationStatus::Failed);
     assert!(report.label.contains("--expect-out"), "{}", report.label);
+    assert_eq!(report.into_event("patch-apply").exit_code(), 2);
 }
 
 #[test]

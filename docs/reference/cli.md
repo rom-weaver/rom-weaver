@@ -1086,6 +1086,11 @@ rom-weaver --json probe --input game.sfc | jq
 | `2` | The command line is wrong whatever the files hold, or asks for something rom-weaver does not support. The first covers an unknown value, a missing option, and options that exclude each other. The second covers requests such as writing a read-only format. |
 | `130` | The run was cancelled. |
 
+The following `patch apply` combinations return `2`.
+
+- A disc sheet (`.cue` or `.gdi`) with `--patch-header strip`, `--output-header`, `--repair-checksum`, `--expect-out`, or an explicit N64 byte-order conversion.
+- `--code` with `--patch-header strip` or an explicit N64 byte-order conversion (`--n64-byte-order big-endian`, `little-endian`, or `byte-swapped`).
+
 A file nothing recognizes gives a code that depends on the command:
 
 - `identify` returns `0`. "No match" is an answer, and `details` holds it.
