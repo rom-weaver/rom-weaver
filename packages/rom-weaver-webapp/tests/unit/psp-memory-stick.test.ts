@@ -108,9 +108,10 @@ describe("PSP memory stick", () => {
     expect(await storedFiles(COPY_ID)).toEqual(["GAME/DATA.BIN=second"]);
 
     // The second tab writes what it started with back to the storage that both share.
+    await first.changed([file("GAME/DATA.BIN", "first again")]);
     seedPlayerFile(`${PSP_SAVEDATA_DIR}GAME/DATA.BIN`, "start");
     await capturePspMemoryStick();
-    expect(await storedFiles()).toEqual(["GAME/DATA.BIN=first"]);
+    expect(await storedFiles()).toEqual(["GAME/DATA.BIN=first again"]);
   });
 
   it("never replaces a stored stick with no files", async () => {
