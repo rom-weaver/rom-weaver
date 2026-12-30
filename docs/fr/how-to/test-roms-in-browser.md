@@ -60,6 +60,8 @@ Un test d'émulateur ne prouve pas que chaque partie d'un patch fonctionne. Gard
 
 **Enregistrer** dans la barre du lecteur stocke un état de sauvegarde dans le prochain emplacement libre. Quand les neuf emplacements sont utilisés, **Enregistrer** remplace l'emplacement encadré. Sélectionnez **Charger** pour voir les emplacements en images, puis une image pour y revenir. **Annuler** annule une sauvegarde, un chargement ou une suppression.
 
+rom-weaver 0.30.0 a remplacé l’émulateur et les cœurs de tous les systèmes. La partie risque de mal reprendre si vous chargez un état de sauvegarde créé avec une version antérieure. Les sauvegardes effectuées dans le jeu ne sont pas concernées.
+
 Dans **États de sauvegarde**, sélectionnez le nom d'un emplacement pour le remplacer, le télécharger ou le supprimer. **Enregistrer ici ensuite** définit où écrira la prochaine sauvegarde. L'entrée **Où vous vous êtes arrêté** conserve la position du dernier **Arrêter**. **Charger un fichier d'état** charge un état téléchargé. Les raccourcis de l'émulateur utilisent les mêmes emplacements.
 
 La sauvegarde du jeu (SRAM) est enregistrée pendant que vous jouez. Sous **Sauvegarde du jeu**, vous voyez les sauvegardes récentes et pouvez en choisir une plus ancienne pour redémarrer depuis celle-ci. **Sauvegardes à conserver** définit combien d'entrées la liste garde : 3, 5, 10 ou 20. Vous pouvez aussi y exporter ou importer un fichier de sauvegarde. PlayStation 2, PSP, GameCube, Wii et Nintendo 3DS enregistrent sur une carte commune ou dans des dossiers et n'ont pas cette liste.

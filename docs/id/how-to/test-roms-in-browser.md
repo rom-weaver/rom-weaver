@@ -64,6 +64,8 @@ Uji emulator tidak membuktikan bahwa setiap bagian patch berfungsi. Simpan origi
 
 **Save** di bilah pemutar menyimpan save state ke slot kosong berikutnya. Saat kesembilan slot terisi, **Save** menggantikan slot yang bergaris tepi. Pilih **Load** untuk melihat slot sebagai gambar, lalu pilih gambar untuk kembali ke sana. **Undo** membatalkan penyimpanan, pemuatan, atau penghapusan.
 
+rom-weaver 0.30.0 mengganti emulator dan inti untuk semua sistem. Permainan mungkin tidak berlanjut dengan benar saat Anda memuat save state dari versi sebelumnya. Hal ini tidak memengaruhi penyimpanan yang dilakukan di dalam game.
+
 Di **Save states**, pilih nama slot untuk mengganti, mengunduh, atau menghapusnya. **Save here next** menentukan tempat **Save** berikutnya menulis. **Where you stopped** menyimpan posisi yang disimpan oleh **Stop** terakhir. **Load a state file** memuat state yang diunduh. Tombol pintas emulator memakai slot yang sama.
 
 Save dalam gim (SRAM) disimpan saat Anda bermain. **In-game save** mencantumkan save terbaru dan menandai yang sedang dipakai. Pilih yang lebih lama untuk memulai ulang gim dari sana. **Saves to keep** menentukan jumlah yang disimpan daftar: 3, 5, 10, atau 20. Anda juga dapat mengekspor atau mengimpor berkas save di sana. PlayStation 2, PSP, GameCube, Wii, dan Nintendo 3DS tidak memiliki daftar: mereka menyimpan ke kartu bersama atau ke folder.

@@ -1,13 +1,9 @@
 import { createLogger } from "../../lib/logging.ts";
-import type { SettingsFieldKey } from "./settings-metadata.ts";
 
 const logger = createLogger("host-settings");
 
 // The last server defaults this browser saw, for offline visits where host-config/settings.js cannot load.
 const HOST_SETTINGS_CACHE_KEY = "rom-weaver-host-settings";
-
-/** The Docker container reads each default from this prefix plus the field key in SCREAMING_SNAKE case. */
-const HOST_SETTINGS_ENV_PREFIX = "ROM_WEAVER_DEFAULT_";
 
 type HostSettingsStorage = Pick<Storage, "getItem" | "setItem" | "removeItem"> | null | undefined;
 
@@ -15,10 +11,6 @@ type HostSettingsSource = Record<string, unknown>;
 
 const isRecord = (value: unknown): value is HostSettingsSource =>
   !!value && typeof value === "object" && !Array.isArray(value);
-
-/** `chdCreateCdCodecs` -> `ROM_WEAVER_DEFAULT_CHD_CREATE_CD_CODECS`. */
-const getHostSettingsEnvName = (fieldKey: SettingsFieldKey): string =>
-  `${HOST_SETTINGS_ENV_PREFIX}${fieldKey.replace(/[A-Z]/g, (letter) => `_${letter}`).toUpperCase()}`;
 
 const readCachedHostSettings = (storage: HostSettingsStorage): HostSettingsSource => {
   try {
@@ -67,4 +59,4 @@ const readHostSettingsSource = (
 };
 
 export type { HostSettingsSource, HostSettingsStorage };
-export { getHostSettingsEnvName, HOST_SETTINGS_CACHE_KEY, readHostSettingsSource };
+export { HOST_SETTINGS_CACHE_KEY, readHostSettingsSource };
