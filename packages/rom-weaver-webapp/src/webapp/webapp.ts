@@ -326,8 +326,8 @@ const dropCreatorModeFromUrl = () => {
 };
 takeCreatorModeFromUrl();
 
-// `?output=chd` on a Compress URL follows the same one-shot rule as `?mode=`: it is held until the
-// reader leaves Compress and leaves the address bar once a render hands it to the root.
+// Like `?mode=`, `?output=chd` leaves the URL once the root receives it.
+// Compress keeps the requested format until the reader leaves or resets the page.
 let pendingRequestedOutput: RequestedOutput | null = null;
 let requestedOutputInUrl = false;
 const takeRequestedOutputFromUrl = () => {
@@ -726,6 +726,8 @@ const renderWebappRoot = (): undefined => {
             });
           });
           webappController.resetPage();
+          pendingRequestedOutput = null;
+          pendingCreatorMode = null;
           pageResetKey += 1;
           renderWebappRoot();
           await cleanup;
@@ -772,7 +774,7 @@ const renderWebappRoot = (): undefined => {
     workflowEntry: readWorkflowEntryFromPathname(window.location.pathname, APP_BASE_PATH),
     // The prerendered shell cannot know the query; the render after hydration applies it.
     creatorMode: shouldHydrate ? null : pendingCreatorMode,
-    requestedOutput: isUrlSpent ? null : pendingRequestedOutput,
+    requestedOutput: shouldHydrate ? null : pendingRequestedOutput,
     notFound: isNotFoundPage,
     pageUpdate: getPageUpdateState({ ready: !shouldHydrate && isPageUpdateReady() }),
     serviceWorkerCache,

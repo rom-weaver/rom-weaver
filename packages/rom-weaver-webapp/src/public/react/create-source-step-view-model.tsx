@@ -1,4 +1,4 @@
-import { canTestOriginal, testOriginal } from "./test-original.ts";
+import { canTestOriginal, testOriginal, type PickedEntry, toPickedEntry } from "./test-original.ts";
 import { WorkflowErrorMessage } from "./workflow-error-message.tsx";
 import { formatByteSize } from "../../presentation/workflow-presentation.ts";
 import { Notice } from "./components/ds/feedback.tsx";
@@ -53,9 +53,13 @@ type CreateSourceStepOptions = {
 };
 
 /** The card's Test button, offered once the source is staged and a bundled core can play it. */
-const testButtonProps = (file: BinarySource | null, fileName: string, staging: boolean, testLabel?: string) =>
+const testButtonProps = (
+  { file, fileName, testLabel }: Pick<CreateSourceStepOptions, "file" | "fileName" | "testLabel">,
+  staging: boolean,
+  picked: PickedEntry,
+) =>
   file && !staging && testLabel && canTestOriginal(undefined, fileName)
-    ? { onTest: () => void testOriginal(file), testLabel }
+    ? { onTest: () => void testOriginal(file, picked), testLabel }
     : {};
 
 /** The row's own notice: the workflow message placed on it, else the staged source's warning. */
@@ -140,7 +144,11 @@ const buildCreateSourceStep = ({
                 </>
               ) : undefined,
               onRemove: onClear,
-              ...testButtonProps(file, fileName, staging, testLabel),
+              ...testButtonProps(
+                { file, fileName, testLabel },
+                staging,
+                toPickedEntry(displayInfo?.parentCompressions, getDisplaySourceChecksums(sourceState)?.sha1),
+              ),
               panels: {
                 ...(identification ? { identification } : {}),
                 identifyPending: staging,

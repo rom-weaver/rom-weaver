@@ -1,3 +1,4 @@
+import { IMG_NAME, RAW_TRACK_NAME, SHEET_NAME } from "./disc-file-names.ts";
 import { isStandaloneEmulatorSettingsFileName } from "../../storage/shared/emulator-backup-file-name.ts";
 import { createLogger } from "../../lib/logging.ts";
 import { MAX_SHEET_BYTES, parseCueFile } from "../../workers/protocol/cue-file-utils.ts";
@@ -96,11 +97,7 @@ const SAVE_NAME =
  */
 const EMULATOR_SAVE_EXPORT_NAME =
   /(?:\.rw-emulator-save(?: ?\(\d+\))?\.(?:json|zip)|(?:^|[\\/])rom-weaver-all-saves(?: ?\(\d+\))?\.zip)$/i;
-const SHEET_NAME = /\.(?:cue|gdi)$/i;
-/** Audio and raw tracks: beside a sheet, nothing else uses these names. */
-const TRACK_NAME = /\.(?:bin|raw|wav|mp3|aiff?|flac|ogg)$/i;
-/** Disc images, which are a sheet's tracks only when named after it. */
-const IMAGE_TRACK_NAME = /\.(?:img|iso)$/i;
+const AUDIO_TRACK_NAME = /\.(?:mp3|aiff?|flac|ogg)$/i;
 /** The end of `Game (Track 02)` or `Game_track2`, and the whole of `track02`. */
 const TRACK_SUFFIX = /[ _.-]*\(?track[ _.-]*\d+\)?$/i;
 
@@ -121,8 +118,8 @@ const findSheetTracks = (entries: readonly DropEntry[]) => {
   );
   return ({ name }: DropEntry): boolean => {
     if (!sheetStems.size) return false;
-    if (TRACK_NAME.test(name)) return true;
-    if (!IMAGE_TRACK_NAME.test(name)) return false;
+    if (RAW_TRACK_NAME.test(name) || AUDIO_TRACK_NAME.test(name)) return true;
+    if (!(IMG_NAME.test(name) || /\.iso$/i.test(name))) return false;
     const stem = readStem(name);
     const untracked = stem.replace(TRACK_SUFFIX, "");
     return sheetStems.has(stem) || (untracked !== stem && (!untracked || sheetStems.has(untracked)));
@@ -402,10 +399,8 @@ const fitsGuideFiles = (files: readonly File[], { names, single }: GuideFiles) =
   files.length > 0 && (!single || files.length === 1) && files.every((file) => names.test(file.name));
 
 /**
- * Decides a landing-page or guide drop. `guideDestination` is the tool that guide serves.
- * A conversion guide opens it for files that convert there. A guide with `guideFiles` opens it
- * when every file name fits. Any other disc conversion adds a Convert choice, so it is never
- * opened directly.
+ * Guides open their tool directly for matching file names or disc conversions.
+ * Other disc conversions appear as a Convert choice.
  */
 const planRoutedDrop = async (
   files: readonly File[],
