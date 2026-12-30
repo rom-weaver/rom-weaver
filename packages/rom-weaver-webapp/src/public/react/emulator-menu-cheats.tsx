@@ -32,7 +32,7 @@ const storePickedGame = (checksum: string, gameId: string): void => {
     if (gameId) localStorage.setItem(pickedGameKey(checksum), gameId);
     else localStorage.removeItem(pickedGameKey(checksum));
   } catch {
-    // Storage is blocked: the pick lasts until the menu closes.
+    // Storage is blocked: the pick lasts only while the Cheats tab is shown.
   }
 };
 
@@ -172,9 +172,11 @@ const DatabaseCheats = ({
   const database = useCheatDatabaseRecords({ inspectOnly: true, rom: identity });
   const { entry, game, match, setManualGameId, shard } = database;
   useEffect(() => {
+    // A later database can name this ROM exactly, which beats an earlier pick.
+    if (match.kind === "exact") return;
     const saved = readPickedGame(checksum);
     if (shard?.games.some((candidate) => candidate.id === saved)) setManualGameId(saved);
-  }, [checksum, setManualGameId, shard]);
+  }, [checksum, match.kind, setManualGameId, shard]);
   const pickGame = (gameId: string) => {
     storePickedGame(checksum, gameId);
     setManualGameId(gameId);

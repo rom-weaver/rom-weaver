@@ -6,7 +6,13 @@ import { CheatsEditor } from "../../../src/public/react/emulator-menu-cheats.tsx
 
 const record = (id: string, description: string, rawCode: string | null) => ({ description, id, rawCode });
 
-const found = vi.hoisted(() => ({ matched: true, supported: true, system: "nes", setManualGameId: vi.fn() }));
+const found = vi.hoisted(() => ({
+  loaded: true,
+  matched: true,
+  supported: true,
+  system: "nes",
+  setManualGameId: vi.fn(),
+}));
 
 vi.mock("../../../src/public/react/components/use-cheat-database-records.ts", () => ({
   useCheatDatabaseRecords: () => ({
@@ -27,7 +33,9 @@ vi.mock("../../../src/public/react/components/use-cheat-database-records.ts", ()
     manualGameId: "",
     match: { kind: found.matched ? "exact" : "none" },
     setManualGameId: found.setManualGameId,
-    shard: { games: [{ id: "g1", regions: ["World"], revisions: [], title: "Homebrew Game" }] },
+    shard: found.loaded
+      ? { games: [{ id: "g1", regions: ["World"], revisions: [], title: "Homebrew Game" }] }
+      : undefined,
   }),
 }));
 
@@ -44,6 +52,7 @@ afterEach(() => {
   cleanup();
   localStorage.clear();
   found.setManualGameId.mockClear();
+  found.loaded = true;
   found.matched = true;
   found.supported = true;
   found.system = "nes";
@@ -87,14 +96,41 @@ describe("player cheat database", () => {
     expect(found.setManualGameId).toHaveBeenLastCalledWith("g1");
   });
 
-  it("opens on the game picked for this ROM before", () => {
+  const pick = (value: string) => fireEvent.change(screen.getByRole("combobox"), { target: { value } });
+  const pickedKey = `rom-weaver-cheat-game:${rom.checksum}`;
+
+  it("opens on the game picked before, once the database has loaded", () => {
     found.matched = false;
     start();
-    fireEvent.change(screen.getByRole("combobox"), { target: { value: "g1" } });
+    pick("g1");
     cleanup();
     found.setManualGameId.mockClear();
-    start();
+    found.loaded = false;
+    const data = { cheats: [] as PlayerCheat[] } as PlayerMenuData;
+    const view = render(<CheatsEditor data={data} rom={rom} send={vi.fn()} />);
+    expect(found.setManualGameId).not.toHaveBeenCalled();
+    found.loaded = true;
+    view.rerender(<CheatsEditor data={data} rom={rom} send={vi.fn()} />);
     expect(found.setManualGameId).toHaveBeenLastCalledWith("g1");
+  });
+
+  it("forgets the pick when the automatic match is chosen", () => {
+    found.matched = false;
+    localStorage.setItem(pickedKey, "g1");
+    start();
+    pick("g1");
+    pick("");
+    expect(localStorage.getItem(pickedKey)).toBeNull();
+  });
+
+  it.each([
+    ["an exact match", true, "g1"],
+    ["a game the database no longer has", false, "gone"],
+  ])("does not restore a pick over %s", (_case, matched, saved) => {
+    found.matched = matched;
+    localStorage.setItem(pickedKey, saved);
+    start();
+    expect(found.setManualGameId).not.toHaveBeenCalled();
   });
 
   it("edits a custom cheat in place", () => {
