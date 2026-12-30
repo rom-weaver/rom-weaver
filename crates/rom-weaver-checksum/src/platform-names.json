@@ -609,6 +609,12 @@
       "lynx",
       "atarilynx"
     ],
+    "commodore amiga cd32": [
+      "commodore cd32"
+    ],
+    "commodore amiga cdtv": [
+      "commodore cdtv"
+    ],
     "family computer disk system": [
       "fds",
       "famicom disk system"
@@ -619,6 +625,9 @@
     "microsoft xbox 360": [
       "xbox 360",
       "xbox360"
+    ],
+    "nec pc 98 series": [
+      "nec pc-98"
     ],
     "nec pc engine cd turbografx cd": [
       "pc engine cd",
@@ -637,6 +646,9 @@
       "pcengine",
       "pce",
       "supergrafx"
+    ],
+    "nec pc fx pc fxga": [
+      "nec pc-fx"
     ],
     "neo geo cd": [
       "neo geo cd",
@@ -746,6 +758,9 @@
     "nintendo wii u": [
       "wii u",
       "wiiu"
+    ],
+    "panasonic 3do interactive multiplayer": [
+      "the 3do company 3do"
     ],
     "sega 32x": [
       "32x",

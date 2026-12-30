@@ -1067,6 +1067,15 @@ fn a_redump_import_replaces_the_installed_group_pack_of_the_same_platform() {
             "atari-jaguar-cd",
             "Atari Jaguar CD Interactive Multimedia System",
         ),
+        ("Commodore - CD32", "commodore-cd32", "Commodore Amiga CD32"),
+        ("Commodore - CDTV", "commodore-cdtv", "Commodore Amiga CDTV"),
+        ("NEC - PC-98", "nec-pc-98", "NEC PC-98 series"),
+        ("NEC - PC-FX", "nec-pc-fx", "NEC PC-FX & PC-FXGA"),
+        (
+            "The 3DO Company - 3DO",
+            "the-3do-company-3do",
+            "Panasonic 3DO Interactive Multiplayer",
+        ),
     ] {
         let temp = assert_fs::TempDir::new().expect("temporary directory");
         let database = temp.path().join("db");
@@ -1076,7 +1085,7 @@ fn a_redump_import_replaces_the_installed_group_pack_of_the_same_platform() {
             ("Commodore - Amiga", "commodore-amiga", None),
         ]))
         .expect("catalog fixture");
-        catalog["platforms"][0]["aliases"] = json!(platform_aliases(header));
+        catalog["platforms"][0]["aliases"] = json!([normalize_platform_name(installed)]);
         fs::write(
             database.join("catalog.json"),
             serde_json::to_vec(&catalog).expect("catalog JSON"),
@@ -1088,7 +1097,7 @@ fn a_redump_import_replaces_the_installed_group_pack_of_the_same_platform() {
         let dump = dat_zip(
             temp.path(),
             "redump.zip",
-            header,
+            &header.replace('&', "&amp;"),
             &[("Game A", vec![("a.bin", 16, "aabbccdd")])],
         );
 
