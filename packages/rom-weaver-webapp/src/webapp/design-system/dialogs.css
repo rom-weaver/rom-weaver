@@ -1365,8 +1365,8 @@
   min-block-size: 44px;
   padding-inline: 0;
   background: none;
-  border-width: 0 0 1px;
   border-color: var(--seam-soft);
+  border-width: 0 0 1px;
   border-radius: 0;
 }
 .rw-app .pick-box {
