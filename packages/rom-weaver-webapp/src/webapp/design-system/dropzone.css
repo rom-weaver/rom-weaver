@@ -873,6 +873,11 @@ html[data-onboarding-enabled="false"] .rw-app .first-weave-demo {
   transform: rotate(180deg);
 }
 @media (max-width: 720px), (max-width: 860px) and (max-height: 520px) {
+  /* Less than the row's 56px: a phone hero cut by all of it ends up as short as
+     its own text, with no room left to give. */
+  .rw-app .step.is-input.is-empty:has(> .step-body > .first-weave-demo) {
+    --hero-practice-h: 36px;
+  }
   .rw-app .first-weave-demo,
   .rw-app .sample-tutorial-start-chip,
   .rw-app .simple-hero .hero-guide,
