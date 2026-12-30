@@ -155,6 +155,12 @@ for (const [width, list] of [
     expect(links().every((link) => link.closest(list))).toBe(true);
     expect(new Set(groups().map((group) => group.offsetLeft)).size).toBe(1);
     expect(getComputedStyle(document.documentElement).overflow).toBe("hidden");
+    const dialog = document.querySelector("dialog:modal");
+    expect(dialog.scrollHeight).toBeLessThanOrEqual(dialog.clientHeight + 1);
+    for (const input of document.querySelectorAll(".settings-panel .setchecks .slabel input[type='checkbox']")) {
+      const row = input.closest(".slabel").getBoundingClientRect();
+      expect.soft(row.right - input.getBoundingClientRect().right).toBeLessThan(2);
+    }
 
     const behavior = links().find((link) => link.textContent === "Behavior");
     expect(links()[0].getAttribute("aria-current")).toBe("true");

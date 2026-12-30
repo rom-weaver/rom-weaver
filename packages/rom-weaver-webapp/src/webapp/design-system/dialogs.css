@@ -800,6 +800,9 @@
 /* Settings tab of the unified dialog: one column of plain groups. Each group's
    rows query their own `setgroup` container. */
 .rw-app .log-dlg .settings-body {
+  /* Holds the fields' hidden inputs. Placed against the dialog instead, they
+     gave it a second scroll bar. */
+  position: relative;
   padding-block-end: max(var(--sp-l), env(safe-area-inset-bottom));
 }
 .rw-app .settings-panel {
@@ -1541,8 +1544,8 @@
   order: 1;
   margin-inline-start: auto;
 }
-.rw-app .settings-panel .setchecks > .slabel:has(> .info) > .popt > input[type="checkbox"] {
-  margin-inline-start: 44px;
+.rw-app .settings-panel .setchecks > .slabel:has(> .info) > .popt {
+  column-gap: 44px;
 }
 .rw-app .settings-panel .setchecks > .slabel > .info {
   position: absolute;
