@@ -37,11 +37,16 @@ fn dcp_writes_track_only(
     !compression_options.enabled && detect_disc_sheet(output).is_none()
 }
 
-/// Why a `.dcp` apply refuses an input that is no disc sheet.
 pub(super) const DCP_NEEDS_DISC_SHEET: &str =
     "a .dcp patch requires a disc-sheet (.cue/.gdi) input";
 
 impl CliApp {
+    /// Whether this applies a `.dcp` without a weave, which could name the output and the disc.
+    pub(super) fn is_plain_dcp_apply(&self, args: &PatchApplyCommand) -> bool {
+        args.patches.iter().any(|patch| Self::is_dcp_patch(patch))
+            && matches!(self.detect_weave_apply_source(args), Ok(None))
+    }
+
     /// Fails a `.dcp` apply whose output format cannot store its disc sheet, for the run and the dry run.
     pub(super) fn plan_dcp_compression_input(&self, args: &PatchApplyCommand) -> Result<()> {
         let is_dcp = args.patches.iter().any(|patch| Self::is_dcp_patch(patch));
@@ -58,7 +63,10 @@ impl CliApp {
             return Ok(());
         };
         if detect_disc_sheet(&args.input).is_none() {
-            return Ok(());
+            if !self.is_plain_dcp_apply(args) {
+                return Ok(());
+            }
+            return self.validate_patch_apply_compression_plan(output, &args.input, &options);
         }
         self.plan_patch_apply_compression(output, &args.input, &options, Some(&args.input))
             .map(|_plan| ())

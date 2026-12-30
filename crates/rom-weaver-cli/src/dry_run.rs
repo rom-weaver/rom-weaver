@@ -230,8 +230,10 @@ impl CliApp {
     /// Refuse the flag conflicts the real run refuses.
     fn plan_flag_conflicts(&self, args: &PatchApplyCommand) -> Option<AppRunOutcome> {
         if args.patches.iter().any(|patch| Self::is_dcp_patch(patch)) {
-            return dcp_flag_conflict(args)
-                .map(|message| self.finish("patch-apply", flag_conflict_report(message, None)));
+            return self.plan_plain_dcp_output(args).or_else(|| {
+                dcp_flag_conflict(args)
+                    .map(|message| self.finish("patch-apply", flag_conflict_report(message, None)))
+            });
         }
         let mut message = code_flag_conflict(args);
         if message.is_none() && detect_disc_sheet(&args.input).is_some() {
@@ -243,6 +245,30 @@ impl CliApp {
             }
         }
         message.map(|message| self.finish("patch-apply", flag_conflict_report(message, None)))
+    }
+
+    fn plan_plain_dcp_output(&self, args: &PatchApplyCommand) -> Option<AppRunOutcome> {
+        if !self.is_plain_dcp_apply(args) {
+            return None;
+        }
+        self.validate_patch_apply_output_preflight(args, None, &args.input, None)
+    }
+
+    fn plan_dcp_input(&self, args: &PatchApplyCommand) -> Option<AppRunOutcome> {
+        if let Err(error) = self.plan_dcp_compression_input(args) {
+            return Some(self.plan_patch_apply_error(error));
+        }
+        if detect_disc_sheet(&args.input).is_some() || !self.is_plain_dcp_apply(args) {
+            return None;
+        }
+        let report = OperationReport::failed(
+            OperationFamily::Patch,
+            None,
+            "validate",
+            DCP_NEEDS_DISC_SHEET,
+            None,
+        );
+        Some(self.finish("patch-apply", report))
     }
 
     pub(super) fn plan_patch_apply_dry_run(&self, args: &PatchApplyCommand) -> AppRunOutcome {
@@ -269,15 +295,6 @@ impl CliApp {
                 return outcome;
             }
         }
-        // A weave can still name the output and supply the disc.
-        let is_plain_dcp = args.patches.iter().any(|patch| Self::is_dcp_patch(patch))
-            && matches!(self.detect_weave_apply_source(args), Ok(None));
-        if is_plain_dcp
-            && let Some(outcome) =
-                self.validate_patch_apply_output_preflight(args, None, &args.input, None)
-        {
-            return outcome;
-        }
         if let Some(outcome) = self.plan_flag_conflicts(args) {
             return outcome;
         }
@@ -286,18 +303,8 @@ impl CliApp {
         {
             return outcome;
         }
-        if let Err(error) = self.plan_dcp_compression_input(args) {
-            return self.plan_patch_apply_error(error);
-        }
-        if is_plain_dcp && detect_disc_sheet(&args.input).is_none() {
-            let report = OperationReport::failed(
-                OperationFamily::Patch,
-                None,
-                "validate",
-                DCP_NEEDS_DISC_SHEET,
-                None,
-            );
-            return self.finish(command, report);
+        if let Some(outcome) = self.plan_dcp_input(args) {
+            return outcome;
         }
         let msu1_pack = match Self::read_apply_msu1_pack(&args.msu1) {
             Ok(pack) => pack,
