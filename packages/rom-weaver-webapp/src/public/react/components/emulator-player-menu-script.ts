@@ -294,12 +294,13 @@ const PLAYER_MENU_SCRIPT = `
           };
           // Some cores (FCEUmm, mGBA) turn on a cheat they are told is off.
           // So clear the core's list, then give it only the enabled cheats.
-          // PCSX drops a code with no "address value" line, such as one typed
-          // without its space. Such codes go last so they leave no slot empty.
+          // PCSX reads bytes, and drops a code with no "address value" line whose
+          // address is at least 0x10000000. Such codes go last so they leave no slot empty.
           const hasValuePair = (code) =>
-            String(code)
+            Array.from(new TextEncoder().encode(String(code)), (byte) => String.fromCharCode(byte))
+              .join("")
               .split(/[^0-9a-f]/i)
-              .some((part, i, parts) => i % 2 === 0 && part !== "" && !!parts[i + 1]);
+              .some((part, i, parts) => i % 2 === 0 && parseInt(part, 16) >= 0x10000000 && !!parts[i + 1]);
           const applyCheats = () => {
             const emulator = getEmulator();
             if (!(emulator.gameManager && emulator.gameManager.resetCheat)) return;

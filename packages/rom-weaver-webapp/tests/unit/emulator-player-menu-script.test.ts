@@ -84,6 +84,7 @@ const startMenu = ({
       emulator,
       Event,
       MouseEvent,
+      TextEncoder,
       onCheatsChanged,
       onControlsChanged,
       window,
@@ -201,15 +202,18 @@ describe("player menu frame script", () => {
     expect(emulator.cheatChanged).not.toHaveBeenCalledWith(true, "AAAA", 0);
   });
 
-  it("gives the core the codes it cannot read after the ones it can", () => {
-    const { emulator, menu } = startMenu();
-    Object.assign(emulator, { gameManager: { resetCheat: vi.fn() } });
-    menu.commands["cheat-add"]?.({ code: "8000000000FF", name: "No space" });
-    emulator.cheatChanged.mockClear();
-    menu.commands["cheat-add"]?.({ code: "80000000+00FF", name: "Lives" });
-    const order = emulator.cheatChanged.mock.calls.filter(([enabled]) => enabled).map(([, code]) => code);
-    expect(order.slice(-2)).toEqual(["80000000+00FF", "8000000000FF"]);
-  });
+  it.each(["8000000000FF", "8000000 00FF", "80000000  00FF", "800B1234\u00a000FF"])(
+    "gives the core the code %j, which it cannot read, after the ones it can",
+    (unread) => {
+      const { emulator, menu } = startMenu();
+      Object.assign(emulator, { gameManager: { resetCheat: vi.fn() } });
+      menu.commands["cheat-add"]?.({ code: unread, name: "Unread" });
+      emulator.cheatChanged.mockClear();
+      menu.commands["cheat-add"]?.({ code: "80000000+00FF", name: "Lives" });
+      const order = emulator.cheatChanged.mock.calls.filter(([enabled]) => enabled).map(([, code]) => code);
+      expect(order.slice(-2)).toEqual(["80000000+00FF", unread]);
+    },
+  );
 
   it("edits a cheat, but not a built-in one", () => {
     const { emulator, menu } = startMenu();
