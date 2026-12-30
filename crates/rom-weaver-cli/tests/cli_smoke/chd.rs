@@ -3700,6 +3700,64 @@ fn chd_differential_child_without_parent_explains_what_is_missing() {
     let label = json["label"].as_str().expect("label");
     assert!(label.contains("differential chd"), "{label}");
     assert!(label.contains("--parent"), "{label}");
+
+    // A dry run refuses it too, and a command without --parent says which commands have it.
+    for args in [
+        &[
+            "extract",
+            "--input",
+            path_str(&child),
+            "--output",
+            path_str(temp.child("out").path()),
+            "--dry-run",
+        ][..],
+        &["checksum", "--input", path_str(&child)][..],
+    ] {
+        let events = run_json_events(&[args, &["--jsonl"]].concat(), 1);
+        let label = events.last().expect("terminal")["label"].to_string();
+        assert!(
+            label.contains("with --parent to `extract`, `convert`, or `verify`"),
+            "{label}"
+        );
+    }
+}
+
+#[test]
+fn compress_dry_run_refuses_the_parents_the_real_run_refuses() {
+    let temp = setup_temp_dir();
+    let (_, parent, _) = write_parent_child_pair(&temp);
+    let input = temp.child("base.bin").path().to_path_buf();
+    let output = temp.child("out.chd").path().to_path_buf();
+    let not_chd = input.clone();
+    for (parent, codec, code, expected) in [
+        (&not_chd, None, 1, "failed to open parent chd"),
+        (&parent, Some("store"), 2, "parent"),
+    ] {
+        for dry_run in [false, true] {
+            let mut args = vec![
+                "compress",
+                "--input",
+                path_str(&input),
+                "--format",
+                "chd",
+                "--output",
+                path_str(&output),
+                "--parent",
+                path_str(parent),
+                "--force",
+                "--jsonl",
+            ];
+            if let Some(codec) = codec {
+                args.extend(["--codec", codec]);
+            }
+            if dry_run {
+                args.push("--dry-run");
+            }
+            let events = run_json_events(&args, code);
+            let label = events.last().expect("terminal")["label"].to_string();
+            assert!(label.contains(expected), "{args:?}: {label}");
+        }
+    }
 }
 
 #[test]
@@ -4012,6 +4070,78 @@ fn convert_takes_the_parent_of_a_differential_child() {
         .find(|path| path.is_file())
         .expect("extracted file");
     assert_eq!(fs::read(restored).expect("restored"), modified);
+}
+
+#[test]
+fn compress_and_convert_refuse_to_write_over_the_parent() {
+    let temp = setup_temp_dir();
+    let (_, parent, child) = write_parent_child_pair(&temp);
+    let hard_link = temp.child("linked.chd").path().to_path_buf();
+    fs::hard_link(&parent, &hard_link).expect("hard link");
+    let input = temp.child("base.bin").path().to_path_buf();
+    // A sheet output also writes a track beside it, so a parent with that name is at risk too.
+    let track = temp.child("disc.bin").path().to_path_buf();
+    let cue = temp.child("disc.cue").path().to_path_buf();
+    let iso = temp.child("base.iso").path().to_path_buf();
+    fs::copy(&input, &iso).expect("iso");
+    let iso_parent = temp.child("iso-parent.chd").path().to_path_buf();
+    compress_raw_chd(&iso, &iso_parent, None);
+    let iso_child = temp.child("iso-child.chd").path().to_path_buf();
+    compress_raw_chd(&iso, &iso_child, Some(&iso_parent));
+    fs::copy(&iso_parent, &track).expect("track-named parent");
+
+    let refused = |args: &[&str], parent: &Path, dry_runs: &[bool]| {
+        let original = fs::read(parent).expect("parent");
+        for &dry_run in dry_runs {
+            let mut args = args.to_vec();
+            args.extend(["--parent", path_str(parent), "--force", "--jsonl"]);
+            if dry_run {
+                args.push("--dry-run");
+            }
+            let events = run_json_events(&args, 1);
+            let label = events.last().expect("terminal")["label"].to_string();
+            assert!(
+                label.contains("both the parent CHD and an output"),
+                "{label}"
+            );
+            assert_eq!(fs::read(parent).expect("parent"), original, "{args:?}");
+        }
+    };
+    for output in [&parent, &hard_link] {
+        let output = path_str(output);
+        refused(
+            &[
+                "compress",
+                "--input",
+                path_str(&input),
+                "--format",
+                "chd",
+                "--output",
+                output,
+            ],
+            &parent,
+            &[false, true],
+        );
+        refused(
+            &["convert", "--input", path_str(&child), "--output", output],
+            &parent,
+            &[false, true],
+        );
+    }
+    // A dry run does not read the CHD, so it cannot name the track.
+    refused(
+        &[
+            "convert",
+            "--input",
+            path_str(&iso_child),
+            "--output",
+            path_str(&cue),
+            "--format",
+            "cue",
+        ],
+        &track,
+        &[false],
+    );
 }
 
 #[test]

@@ -16,7 +16,7 @@ use rom_weaver_core::{
 
 use super::compress_trim_batch::{
     CompressPlan, ensure_compress_preserves_inputs, ensure_output_is_not_a_sheet_file,
-    is_xdvdfs_image, source_track_is_output,
+    ensure_output_is_not_parent, is_xdvdfs_image, source_track_is_output,
 };
 use super::compression_planning::is_gamecube_or_wii;
 use super::convert_iso::{IsoTrack, iso_track, write_iso};
@@ -585,6 +585,8 @@ impl CliApp {
                 )),
             ));
         }
+        ensure_output_is_not_parent(args.parent.as_deref(), &args.output)
+            .map_err(|error| fail(format.clone(), error))?;
         ensure_output_is_not_a_sheet_file(&args.input, &args.output)
             .and_then(|()| check_output_available(&args.output, args.force))
             .map_err(|error| fail(format.clone(), error))?;
@@ -1384,6 +1386,7 @@ impl CliApp {
         let output = &run.args.output;
         Self::refuse_disc_set_clashes(&tracks, output)?;
         for (_, track) in &tracks {
+            ensure_output_is_not_parent(run.args.parent.as_deref(), track)?;
             ensure_output_available(track, run.args.force)?;
         }
         let mut written = Vec::with_capacity(tracks.len() + 1);

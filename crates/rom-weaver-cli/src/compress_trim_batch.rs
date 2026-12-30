@@ -175,6 +175,7 @@ impl CliApp {
             })
             .and_then(|()| ensure_split_wbfs_inputs_complete(&input, &plan.resolved_format))
             .and_then(|()| ensure_compress_preserves_inputs(&input, &output, &plan.resolved_format))
+            .and_then(|()| ensure_output_is_not_parent(plan.parent.as_deref(), &output))
         {
             return self.finish(
                 "compress",
@@ -2130,6 +2131,17 @@ pub(super) fn rename_reported_path(
         replace_strings(details, &from, &to);
     }
     report
+}
+
+/// Refuses to write `output` over the parent CHD the command reads.
+pub(super) fn ensure_output_is_not_parent(parent: Option<&Path>, output: &Path) -> Result<()> {
+    if parent.is_some_and(|parent| paths_refer_to_same_file(parent, output)) {
+        return Err(RomWeaverError::Validation(format!(
+            "`{}` is both the parent CHD and an output; choose a different --output",
+            output.display()
+        )));
+    }
+    Ok(())
 }
 
 pub(super) fn ensure_compress_preserves_inputs(

@@ -273,6 +273,8 @@ BEGIN {
   if (file != "") {
     while ((read = (getline raw < file)) > 0) {
       line_number++
+      # Windows editors can start the file with a UTF-8 byte order mark.
+      if (line_number == 1) sub(/^\357\273\277/, "", raw)
       sub(/\r$/, "", raw)
       text = trim(raw)
       if (text == "" || substr(text, 1, 1) == "#") continue

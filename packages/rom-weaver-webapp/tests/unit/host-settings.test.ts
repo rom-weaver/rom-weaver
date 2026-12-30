@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   getHostSettingsEnvName,
   HOST_SETTINGS_CACHE_KEY,
@@ -8,8 +8,8 @@ import {
   getBuiltInDefaultSettings,
   getSettingsFieldDefaultValue,
   LOCAL_STORAGE_SETTINGS_ID,
-  SETTINGS_FIELD_ORDER,
   setHostDefaultSettings,
+  SETTINGS_FIELD_ORDER,
 } from "../../src/webapp/settings/settings-metadata.ts";
 import {
   applyHostDefaultSettings,
@@ -113,6 +113,8 @@ describe("resolveHostDefaultSettings", () => {
 });
 
 describe("applyHostDefaultSettings", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
   it("makes the seeded values the defaults, and a visitor's saved choice still wins", () => {
     applyHostDefaultSettings(makeStorage(), { byteUnits: "binary", onboardingEnabled: false, zipCodec: "zstd:3" });
     expect(getDefaultSettings()).toMatchObject({ byteUnits: "binary", onboardingEnabled: false, zipCodec: "zstd:3" });
@@ -148,6 +150,14 @@ describe("applyHostDefaultSettings", () => {
     const serialized = serializeSettingsForStorage({ ...getDefaultSettings(), onboardingEnabled: true });
     expect(JSON.parse(serialized ?? "null")).toMatchObject({ common: { onboardingEnabled: true } });
     expect(loadSettings(makeStorage({ [LOCAL_STORAGE_SETTINGS_ID]: serialized ?? "" })).onboardingEnabled).toBe(true);
+  });
+
+  it.each(["abc", "-1"])("ignores a seeded thread count of %s and keeps the other defaults", (threads) => {
+    // Only a cross-origin isolated page reads the count; the others always run one thread.
+    vi.stubGlobal("crossOriginIsolated", true);
+    const applied = applyHostDefaultSettings(makeStorage(), { byteUnits: "binary", onboardingEnabled: false, threads });
+    expect(applied).toEqual({ byteUnits: "binary", onboardingEnabled: false });
+    expect(getDefaultSettings().threads).toBe(getBuiltInDefaultSettings().threads);
   });
 
   it("falls back to the built-in defaults when the server seeds nothing", () => {

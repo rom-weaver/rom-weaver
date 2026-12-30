@@ -661,10 +661,22 @@ const resolveHostDefaultSettings = (
     }
     provided[key] = coerceHostSettingValue(key, value);
   }
-  restoreStoredCommonChoices(resolved, provided);
-  restoreStoredPostApplyBehavior(resolved, provided, SETTINGS_STORAGE_VERSION);
-  restoreStoredApplySettings(resolved, provided);
-  restoreStoredCompressionSettings(resolved, provided);
+  const restoreProvided = (target: SettingsState, values: Record<string, unknown>) => {
+    restoreStoredCommonChoices(target, values);
+    restoreStoredPostApplyBehavior(target, values, SETTINGS_STORAGE_VERSION);
+    restoreStoredApplySettings(target, values);
+    restoreStoredCompressionSettings(target, values);
+  };
+  // Some normalizers throw, and this runs while the page boots, so one bad value must not take the rest with it.
+  for (const [key, value] of Object.entries(provided)) {
+    try {
+      restoreProvided(copyObject(builtIn), { [key]: value });
+    } catch {
+      delete provided[key];
+      ignored.push(key);
+    }
+  }
+  restoreProvided(resolved, provided);
   // Saved settings only clamp the block size, but the dialog requires a power of two; so does a server default.
   if ("rvzBlockSize" in provided) {
     try {

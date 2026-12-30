@@ -148,7 +148,7 @@ impl ChdReadSession {
             (Some(parent_sha1), None) => {
                 debug!(source = %self.source.display(), "chd decode refused: parent chd missing");
                 Err(RomWeaverError::Validation(format!(
-                    "`{}` is a differential chd that stores only what differs from its parent (sha1 {}); pass that parent chd with --parent",
+                    "`{}` is a differential chd that stores only what differs from its parent (sha1 {}); pass that parent chd with --parent to `extract`, `convert`, or `verify`",
                     self.source.display(),
                     hex_sha1(parent_sha1)
                 )))

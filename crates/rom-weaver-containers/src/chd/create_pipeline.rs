@@ -116,6 +116,18 @@ impl ChdContainerHandler {
         })
     }
 
+    /// The `(hunk, unit)` sizes of a compressed create.
+    pub(super) fn create_geometry(
+        &self,
+        create_kind: &ChdCreateKind,
+        parent_source: Option<&Path>,
+        logical_bytes: u64,
+    ) -> (u32, u32) {
+        parent_source
+            .and_then(|parent| Self::raw_geometry_from_parent(create_kind, parent, logical_bytes))
+            .unwrap_or_else(|| (self.hunk_bytes(create_kind), self.unit_bytes(create_kind)))
+    }
+
     /// A raw image has no fixed sector size, so a differential raw CHD takes its hunk and unit
     /// size from the parent, as `chdman createraw --outputparent` children must match them. This
     /// lets a child be written against a parent made with any `chdman createraw --unitsize`.
@@ -249,9 +261,8 @@ impl ChdContainerHandler {
             ));
         };
 
-        let (hunk_bytes, unit_bytes) = parent_source
-            .and_then(|parent| Self::raw_geometry_from_parent(create_kind, parent, logical_bytes))
-            .unwrap_or_else(|| (self.hunk_bytes(create_kind), self.unit_bytes(create_kind)));
+        let (hunk_bytes, unit_bytes) =
+            self.create_geometry(create_kind, parent_source, logical_bytes);
         let hunk_count = Self::create_hunk_count(hunk_bytes, unit_bytes, logical_bytes)?;
         let hunk_count_usize = usize::try_from(hunk_count).map_err(|_| {
             RomWeaverError::Validation("CHD hunk count exceeded addressable memory".to_string())

@@ -284,6 +284,7 @@ impl ContainerHandlerOperations for ChdContainerHandler {
         _context: &OperationContext,
     ) -> Result<()> {
         let chd = ChdReadSession::open(&request.source, request.parent.as_deref())?;
+        chd.require_parent_for_decode()?;
         let media_kind = chd.media_kind();
         self.ensure_split_bin_supported(request, media_kind)?;
         let outputs = match media_kind {
@@ -311,7 +312,15 @@ impl ContainerHandlerOperations for ChdContainerHandler {
         request: &ContainerCreateRequest,
         _context: &OperationContext,
     ) -> Result<()> {
-        self.resolve_create_plan(request)?;
+        let plan = self.resolve_create_plan(request)?;
+        let Some(parent) = request.parent.as_deref() else {
+            return Ok(());
+        };
+        Self::refuse_parent_without_compression(&plan.compression_plan)?;
+        let logical_bytes = create_logical_bytes(&plan.create_kind, plan.input_bytes)?;
+        let (hunk_bytes, unit_bytes) =
+            self.create_geometry(&plan.create_kind, Some(parent), logical_bytes);
+        self.open_create_parent(parent, unit_bytes, hunk_bytes)?;
         Ok(())
     }
 
@@ -414,6 +423,15 @@ impl ChdContainerHandler {
         })
     }
 
+    fn refuse_parent_without_compression(plan: &ChdCompressionPlan) -> Result<()> {
+        if plan.primary_codec == ChdCodec::NONE {
+            return Err(RomWeaverError::Unsupported(
+                UnsupportedOp::ChdParentRequiresCompression,
+            ));
+        }
+        Ok(())
+    }
+
     /// Shared body for [`Self::create`] and the override-aware trait entry.
     /// Builds the create kind, redirects any overridden disc tracks in place
     /// via `DiscLayout::apply_input_overrides` (untouched tracks keep reading
@@ -448,10 +466,7 @@ impl ChdContainerHandler {
             fs::create_dir_all(parent)?;
         }
 
-        let logical_bytes = match &create_kind {
-            ChdCreateKind::Disc(layout) => layout.logical_bytes()?,
-            _ => input_bytes,
-        };
+        let logical_bytes = create_logical_bytes(&create_kind, input_bytes)?;
         let create_progress = self.progress_bytes_callback(
             context,
             &execution,
@@ -464,9 +479,7 @@ impl ChdContainerHandler {
         let rust_create = || -> Result<(ChdHeader, ChdMediaKind)> {
             let header = if compression_plan.primary_codec == ChdCodec::NONE {
                 if request.parent.is_some() {
-                    return Err(RomWeaverError::Unsupported(
-                        UnsupportedOp::ChdParentRequiresCompression,
-                    ));
+                    Self::refuse_parent_without_compression(&compression_plan)?;
                 }
                 match &create_kind {
                     ChdCreateKind::Disc(layout) => {

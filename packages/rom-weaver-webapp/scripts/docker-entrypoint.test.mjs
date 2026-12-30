@@ -366,3 +366,9 @@ test(
     assert.equal(plain.status, 0, plain.stderr);
   },
 );
+
+test("reads a settings file that starts with a UTF-8 byte order mark", () => {
+  const { status, settings, stderr } = runEntrypoint({}, { settingsFile: '\uFEFFlanguage = "de"\r\n' });
+  assert.equal(status, 0, stderr);
+  assert.match(settings, /"language":"de"/);
+});

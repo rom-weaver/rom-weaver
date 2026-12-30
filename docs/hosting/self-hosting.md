@@ -224,7 +224,7 @@ With Compose, uncomment the `settings.toml` line under `volumes:` in `docker-com
 
 [Webapp container defaults](env-vars.md#webapp-container-defaults) lists every setting and its values. The container logs the defaults it applies when it starts, and refuses to start on a name it does not know, a boolean it cannot read, or a file line it cannot use, naming the line.
 
-The defaults apply to every preference a visitor has not changed. A visitor's saved choice still wins, and **Defaults** in Settings returns to the container's values. A browser keeps the last defaults it loaded, so offline visits use them too. Theme is not a setting and always starts from the visitor's system preference.
+The defaults apply to every preference a visitor has not changed. A visitor's saved choice still wins, and **Defaults** in Settings returns to the container's values. A browser keeps the last defaults it loaded, so offline visits use them too. Once the service worker controls the page, a load waits at most 3.5 seconds for `host-config/settings.js`, then uses the last copy, so on a slower connection a changed default applies from a later load. Theme is not a setting and always starts from the visitor's system preference.
 
 The container writes the defaults to `/srv/host-config/settings.js`. With `--read-only`, add `--tmpfs /srv/host-config:mode=1777` so it can; without `mode=1777`, Docker makes the mount writable only by root, and the server does not run as root. A static host can edit that file in its copy of the build instead; keep its `globalThis.ROM_WEAVER_HOST_SETTINGS = {...};` form and use the setting names from the app, such as `{"byteUnits":"binary","onboardingEnabled":false}`.
 

@@ -564,6 +564,13 @@ struct ChdCreatePlan {
     input_bytes: u64,
 }
 
+fn create_logical_bytes(create_kind: &ChdCreateKind, input_bytes: u64) -> Result<u64> {
+    match create_kind {
+        ChdCreateKind::Disc(layout) => layout.logical_bytes(),
+        _ => Ok(input_bytes),
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct RustMetadataEntry {
     tag: u32,

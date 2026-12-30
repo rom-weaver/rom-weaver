@@ -809,7 +809,7 @@ describe("service worker bootstrap", () => {
   it("registers the runtime and deferred routes, the precache plugin and the warm-up", async () => {
     const harness = await loadWorker();
 
-    expect(hoisted.routes).toHaveLength(7);
+    expect(hoisted.routes).toHaveLength(8);
     expect(hoisted.precacheAndRoute).toHaveBeenCalledWith(DEFAULT_MANIFEST, {
       ignoreURLParametersMatching: [/^sha256$/],
     });
@@ -3825,5 +3825,31 @@ describe("BIOS HEAD route", () => {
 
     expect(route.match({ request: new Request(BIOS_URL), url: new URL(BIOS_URL) })).toBe(false);
     expect(route.match({ request: head(other), url: new URL(other) })).toBe(false);
+  });
+});
+
+describe("host settings script", () => {
+  const SETTINGS_URL = `${APP_ORIGIN}/host-config/settings.js`;
+  const requestSettings = async (cached?: string) => {
+    const harness = await loadWorker();
+    if (cached) {
+      const runtime = await harness.cacheStorage.open(RUNTIME_CACHE_NAME);
+      await runtime.put(SETTINGS_URL, new Response(cached));
+    }
+    harness.fetchStub.handlers.set(SETTINGS_URL, () => new Promise<Response>(() => undefined));
+    // Registered last. Under the dev server the earlier network-first route takes every script.
+    const route = requireRoute(7);
+    vi.useFakeTimers();
+    const pending = routed(harness, route, new Request(SETTINGS_URL));
+    await vi.advanceTimersByTimeAsync(3500);
+    return pending;
+  };
+
+  it("answers a stalled request with the cached copy", async () => {
+    await expect((await requestSettings("cached settings")).text()).resolves.toBe("cached settings");
+  });
+
+  it("fails a stalled request with no cached copy, so the page uses the defaults it saved", async () => {
+    expect((await requestSettings()).type).toBe("error");
   });
 });
