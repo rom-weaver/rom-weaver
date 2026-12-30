@@ -402,10 +402,8 @@ const fitsGuideFiles = (files: readonly File[], { names, single }: GuideFiles) =
   files.length > 0 && (!single || files.length === 1) && files.every((file) => names.test(file.name));
 
 /**
- * Decides a landing-page or guide drop. `guideDestination` is the tool that guide serves.
- * A conversion guide opens it for files that convert there. A guide with `guideFiles` opens it
- * when every file name fits. Any other disc conversion adds a Convert choice, so it is never
- * opened directly.
+ * Guides open their tool directly for matching file names or disc conversions.
+ * Other disc conversions appear as a Convert choice.
  */
 const planRoutedDrop = async (
   files: readonly File[],

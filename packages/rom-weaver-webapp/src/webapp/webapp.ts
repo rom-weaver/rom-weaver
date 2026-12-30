@@ -326,8 +326,8 @@ const dropCreatorModeFromUrl = () => {
 };
 takeCreatorModeFromUrl();
 
-// `?output=chd` on a Compress URL follows the same one-shot rule as `?mode=`: it is held until the
-// reader leaves Compress and leaves the address bar once a render hands it to the root.
+// Like `?mode=`, `?output=chd` leaves the URL once the root receives it.
+// Compress keeps the requested format until the reader leaves or resets the page.
 let pendingRequestedOutput: RequestedOutput | null = null;
 let requestedOutputInUrl = false;
 const takeRequestedOutputFromUrl = () => {
