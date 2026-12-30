@@ -51,6 +51,14 @@ fn process_cancellation_token_shares_one_singleton_state() {
     assert!(Arc::ptr_eq(&first.inner, &second.inner));
 }
 
+/// The flag is process-wide and never clears, so this is the only test that may set it.
+#[test]
+fn committed_changes_are_remembered() {
+    assert!(!changes_committed());
+    mark_changes_committed();
+    assert!(changes_committed());
+}
+
 #[test]
 fn local_cancellation_and_output_cleanup_have_expected_lifecycles() {
     let _registry = REGISTRY_LOCK
