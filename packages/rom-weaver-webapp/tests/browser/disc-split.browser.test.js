@@ -427,7 +427,9 @@ test("Convert uses the GDI in a ZIP with two sheets for one disc", async () => {
 
 test("Convert writes CHD from a ZIP whose differently named sheets share a track", async () => {
   const gdi = new File(['2\n1 0 4 2352 "Night (Track 1).bin" 0\n2 4 4 2048 gd.bin 0\n'], "Day.gdi");
-  const files = [gdi, cue(), track(1, 4), track(2, 2), new File([new Uint8Array(4 * 2048)], "gd.bin")];
+  // macOS adds a metadata twin for each file.
+  const twins = [gdi, cue()].map(({ name }) => new File([new Uint8Array([0, 5, 22, 7])], `__MACOSX/._${name}`));
+  const files = [gdi, cue(), track(1, 4), track(2, 2), new File([new Uint8Array(4 * 2048)], "gd.bin"), ...twins];
   const zip = await zipEntriesToFile(
     files.map((file) => ({ file, fileName: file.name })),
     "Day.zip",

@@ -164,6 +164,22 @@ describe("disc rewrite", () => {
     expect(selected?.outputs).toEqual(outputs.slice(1));
   });
 
+  it("drops the CUE of a pair in a subfolder and ignores macOS metadata sheets", async () => {
+    const inFolder = (folder: string) => (content: File) => ({
+      ...publicOutput(content),
+      relativePath: `${folder}/${content.name}`,
+    });
+    const disc = [...splitSet(), file("g.gdi", gdi)].map(inFolder("Game"));
+    const twins = [file("._g.cue", 4), file("._g.gdi", 4)].map(inFolder("__MACOSX"));
+    const selected = await selectConvertDisc([...disc, ...twins]);
+    expect(selected?.outputs).toEqual([...disc.slice(1), ...twins]);
+  });
+
+  it("keeps the CUE when the GDI beside it misses a track", async () => {
+    const outputs = [...splitSet(), file("g.gdi", "1\n1 0 4 2352 absent.bin 0\n")].map(publicOutput);
+    expect(await selectConvertDisc(outputs)).toBeUndefined();
+  });
+
   it("keeps two distinct discs in Convert", async () => {
     const outputs = [...splitSet(), file("other.gdi", "1\n1 0 4 2352 other.bin 0\n"), file("other.bin", 3)].map(
       publicOutput,
