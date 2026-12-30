@@ -395,10 +395,11 @@ describe("documentation sample links", () => {
       ["de", "de"],
       ["pt-BR", "pt-br"],
       ["id", "id"],
+      ["fr", "fr"],
     ]) {
       const { html } = createDocRoute({ ...source, locale, slug: `docs/${prefix}/example` }, markdown);
-      const toolPrefix = locale === "id" ? "" : `/${prefix}`;
-      const homeHref = locale === "id" ? "/" : `/${prefix}`;
+      const toolPrefix = `/${prefix}`;
+      const homeHref = `/${prefix}`;
       expect(html).toContain(`href="${toolPrefix}/apply-rom-patches?x=1#top"`);
       expect(html).toContain(`href="${homeHref}"`);
       expect(html).toContain('href="/docs/faq"');
