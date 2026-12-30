@@ -28,6 +28,7 @@ import type { PendingDrop } from "../../src/public/react/use-unified-apply-drop.
 // this contract on markup, not on the identify data.
 const {
   addEntry,
+  applyMsu1Pack,
   getApplyEntry,
   loadEmulatorRom,
   prepareEmulatorAudioContext,
@@ -37,6 +38,7 @@ const {
   lookupExpectedRom,
 } = vi.hoisted(() => ({
   addEntry: vi.fn(),
+  applyMsu1Pack: vi.fn(),
   getApplyEntry: vi.fn().mockReturnValue(null),
   loadEmulatorRom: vi.fn(),
   lookupExpectedRom: vi.fn(),
@@ -54,6 +56,7 @@ vi.mock("../../src/public/react/components/emulator-load-rom.ts", () => ({
 }));
 vi.mock("../../src/public/react/emulator-session-store.ts", () => ({
   addEntry,
+  applyMsu1Pack,
   getApplyEntry,
   prepareEntry,
   releaseLargeEntries: () => undefined,
@@ -1927,6 +1930,7 @@ describe("apply workflow view - completed output actions", () => {
     await act(async () => fireEvent.click(button));
     await vi.waitFor(() => expect(setCurrentGame).toHaveBeenCalledWith("retained"));
     expect(prepareEntry).toHaveBeenCalledWith("retained");
+    expect(applyMsu1Pack).toHaveBeenCalledWith("retained", undefined);
     expect(addEntry).not.toHaveBeenCalled();
     expect(prepareEmulatorAudioContext).toHaveBeenCalled();
   });
