@@ -172,6 +172,131 @@ fn new_patch_fits_the_supplied_file_with_its_copier_header() {
 }
 
 #[test]
+fn converts_for_a_headered_rom_whose_output_extension_changes() {
+    for (extension, payload_len) in [("sfc", 0x8_0000), ("tg16", 0x4_0000)] {
+        let temp = setup_temp_dir();
+        let plain = temp.child("plain.bin");
+        let first = temp.child("first.bin");
+        let second = temp.child("second.bin");
+        let headered = temp.child(format!("headered.{extension}"));
+        let mut header = vec![0_u8; 512];
+        header[0] = 0x40;
+        let mut rom = pseudo_random_bytes(payload_len, 31);
+        fs::write(plain.path(), &rom).expect("plain");
+        fs::write(headered.path(), [header.as_slice(), &rom].concat()).expect("headered");
+        rom[0x1234..0x1240].copy_from_slice(b"HELLO WORLD!");
+        fs::write(first.path(), &rom).expect("first hack");
+        rom[0x2000..0x2004].copy_from_slice(b"MORE");
+        fs::write(second.path(), &rom).expect("second hack");
+        let (one, two) = (temp.child("one.bps"), temp.child("two.bps"));
+        create(plain.path(), first.path(), one.path());
+        create(first.path(), second.path(), two.path());
+
+        let single = temp.child("single.ups");
+        convert(headered.path(), &[one.path()], single.path(), 0);
+        assert_eq!(
+            applied(&temp, headered.path(), single.path()),
+            applied(&temp, headered.path(), one.path()),
+            "{extension}"
+        );
+        let chain = temp.child("chain.ups");
+        convert(headered.path(), &[one.path(), two.path()], chain.path(), 0);
+        assert_eq!(
+            applied(&temp, headered.path(), chain.path()),
+            [header, rom].concat(),
+            "{extension}"
+        );
+    }
+}
+
+#[test]
+fn reports_a_guessed_header_basis_as_a_warning() {
+    let temp = setup_temp_dir();
+    let base = vec![0xA5_u8; 0x8000];
+    let mut modified = base.clone();
+    modified[0] = b'Z';
+    let plain = temp.child("base.sfc");
+    let hack = temp.child("hack.sfc");
+    let headered = temp.child("input.smc");
+    fs::write(plain.path(), &base).expect("base");
+    fs::write(hack.path(), &modified).expect("hack");
+    fs::write(headered.path(), [vec![0_u8; 512], base].concat()).expect("headered");
+    let source = temp.child("source.ips");
+    create(plain.path(), hack.path(), source.path());
+
+    let event = convert(
+        headered.path(),
+        &[source.path()],
+        temp.child("out.bps").path(),
+        0,
+    );
+    let warnings = event["details"]["warnings"].to_string();
+    assert!(
+        warnings.contains("patch header basis inferred as headerless"),
+        "{event}"
+    );
+}
+
+#[test]
+fn byte_order_guess_advice_names_no_missing_flag() {
+    let temp = setup_temp_dir();
+    let mut base = pseudo_random_bytes(0x8000, 17);
+    base[..4].copy_from_slice(&[0x37, 0x80, 0x40, 0x12]);
+    let mut modified = base.clone();
+    modified[0x2000..0x2004].copy_from_slice(b"EDIT");
+    let original = temp.child("game.v64");
+    let hack = temp.child("hack.v64");
+    fs::write(original.path(), &base).expect("original");
+    fs::write(hack.path(), &modified).expect("hack");
+    let source = temp.child("source.ips");
+    create(original.path(), hack.path(), source.path());
+
+    let event = convert(
+        original.path(),
+        &[source.path()],
+        temp.child("out.bps").path(),
+        0,
+    );
+    let warnings = event["details"]["warnings"].to_string();
+    assert!(
+        warnings.contains("apply the patch with `patch apply`"),
+        "{event}"
+    );
+    assert!(!event.to_string().contains("--n64-byte-order"), "{event}");
+}
+
+#[test]
+fn refuses_patch_with_plan_in_real_and_dry_runs() {
+    let temp = setup_temp_dir();
+    let (original, modified) = rom_pair(&temp);
+    let source = temp.child("source.ips");
+    create(&original, &modified, source.path());
+    let (original, modified) = (text(&original), text(&modified));
+    let patch = text(source.path());
+    let base = [
+        "patch",
+        "create",
+        "--plan",
+        "--original",
+        &original,
+        "--patch",
+        &patch,
+    ];
+    for extra in [
+        &[][..],
+        &["--modified", &modified],
+        &["--dry-run"],
+        &["--modified", &modified, "--dry-run"],
+    ] {
+        let event = run(&[&base[..], extra].concat(), 2);
+        assert!(
+            label(&event).contains("--patch cannot be combined with --plan"),
+            "{event}"
+        );
+    }
+}
+
+#[test]
 fn a_patch_for_another_rom_writes_nothing() {
     let temp = setup_temp_dir();
     let (original, modified) = rom_pair(&temp);
@@ -228,9 +353,17 @@ fn refuses_inputs_it_cannot_convert() {
         (sheet.path(), source.path(), "pass the track file"),
         (original.as_path(), dcp.path(), "DCP patch"),
     ] {
-        let event = convert(rom, &[patch], output.path(), 1);
-        assert!(label(&event).contains(reason), "{reason}: {event}");
-        assert!(!output.path().exists(), "{reason}");
+        let (rom, patch, output_path) = (text(rom), text(patch), text(output.path()));
+        let mut args = vec!["patch", "create", "--original", &rom, "--patch", &patch];
+        args.extend(["--output", &output_path]);
+        for dry_run in [false, true] {
+            if dry_run {
+                args.push("--dry-run");
+            }
+            let event = run(&args, 1);
+            assert!(label(&event).contains(reason), "{reason}: {event}");
+            assert!(!output.path().exists(), "{reason}");
+        }
     }
 }
 

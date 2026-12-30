@@ -1096,6 +1096,12 @@ pub(super) fn plan_modified_path(
         );
         Box::new(report.with_error_code(rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS))
     };
+    if !args.patches.is_empty() {
+        return Err(refuse(
+            args.format.clone(),
+            "--patch cannot be combined with --plan",
+        ));
+    }
     if solid_create_options(args).is_some() {
         return Err(refuse(
             args.format.clone(),
@@ -1224,14 +1230,21 @@ impl CliApp {
             threads: args.threading.threads,
             ..PatchApplyCommand::with_defaults(args.original.clone(), args.patches.clone())
         };
-        let mut report = self.run_plain_patch_apply(apply);
+        let (mut report, products) = self.run_plain_patch_apply(apply);
         if report.status != OperationStatus::Succeeded {
             report.format = format.or(report.format);
+            report.label = advice_for_patch_create(&report.label);
             return Err(Box::new(report));
         }
+        let warnings = Self::report_warnings(&report)
+            .iter()
+            .map(|warning| advice_for_patch_create(warning))
+            .chain(products.header_guess_note)
+            .collect();
         Ok(PatchCreateModifiedSource {
-            modified_path: dest,
-            warnings: Self::report_warnings(&report),
+            // A headered `.sfc` or `.tg16` is written under its headerless twin's extension.
+            modified_path: products.output.unwrap_or(dest),
+            warnings,
             ..PatchCreateModifiedSource::default()
         })
     }
@@ -1245,11 +1258,11 @@ impl CliApp {
         context: &OperationContext,
     ) -> Result<()> {
         self.check_patch_create_original(&args.original, context)?;
-        if let Some(patch) = args.patches.iter().find(|patch| {
-            patch
-                .extension()
-                .is_some_and(|extension| extension.eq_ignore_ascii_case("dcp"))
-        }) {
+        if let Some(patch) = args
+            .patches
+            .iter()
+            .find(|patch| is_dcp_patch_name(&patch.to_string_lossy()))
+        {
             return Err(RomWeaverError::Validation(format!(
                 "`{}` is a DCP patch, which rebuilds a whole Dreamcast disc and cannot be converted to another patch format",
                 patch.display()
@@ -1278,6 +1291,21 @@ impl CliApp {
         }
         Ok(())
     }
+}
+
+/// Replaces apply's advice to rerun with `--n64-byte-order`, a flag `patch create` lacks.
+#[cfg(not(target_arch = "wasm32"))]
+fn advice_for_patch_create(message: &str) -> String {
+    let Some((problem, order)) = message.split_once("rerun with --n64-byte-order ") else {
+        return message.to_string();
+    };
+    let order = match order {
+        "big-endian" | "byte-swapped" => format!("{order} order"),
+        _ => "the order the patch was made for".to_string(),
+    };
+    format!(
+        "{problem}apply the patch with `patch apply` in {order}, then pass the result to `patch create` as --modified"
+    )
 }
 
 /// The ROM `patch create` diffs against, plus what the cheat selection produced.
@@ -1334,6 +1362,20 @@ mod create_format_tests {
         PatchCreateInputInfo {
             original: source(sizes.original),
             modified: source(sizes.modified),
+        }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn a_patch_format_byte_order_remedy_names_no_missing_flag() {
+        for order in ["big-endian", "byte-swapped"] {
+            let message = format!("mismatch; rerun with --n64-byte-order {order}");
+            assert_eq!(
+                advice_for_patch_create(&message),
+                format!(
+                    "mismatch; apply the patch with `patch apply` in {order} order, then pass the result to `patch create` as --modified"
+                )
+            );
         }
     }
 

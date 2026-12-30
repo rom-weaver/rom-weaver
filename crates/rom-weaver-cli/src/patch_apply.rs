@@ -448,7 +448,7 @@ impl CliApp {
             original_input,
             local_weave: None,
             msu1_sources,
-            final_output: &mut None,
+            products: &mut PatchApplyProducts::default(),
             emit_checks: None,
             emit_steps: None,
             applied_cheats: &mut Vec::new(),
@@ -692,7 +692,7 @@ impl CliApp {
             threads: args.threads,
             cheats: Vec::new(),
         });
-        let mut final_output = None;
+        let mut products = PatchApplyProducts::default();
         let mut emit_checks = Ok(EmitWeaveChecks::default());
         let mut applied_cheats = Vec::new();
         let weave_warnings = weave_resolution
@@ -733,7 +733,7 @@ impl CliApp {
                 original_input,
                 local_weave,
                 msu1_sources,
-                final_output: &mut final_output,
+                products: &mut products,
                 emit_checks: (emit_bundle.is_some() || recipe_rom_checks.is_some())
                     .then_some(&mut emit_checks),
                 emit_steps: emit_inputs.as_mut().map(|inputs| &mut inputs.steps),
@@ -745,10 +745,10 @@ impl CliApp {
         // A failed sidecar MUST preserve the completed ROM and report its warning
         // before the terminal result is emitted.
         report =
-            self.copy_msu1_pack_beside_output(report, msu1_pack, final_output.as_deref(), force);
+            self.copy_msu1_pack_beside_output(report, msu1_pack, products.output.as_deref(), force);
         if report.status == OperationStatus::Succeeded {
             if let (Some(emit_path), Some(mut inputs)) = (emit_bundle, emit_inputs) {
-                inputs.output = final_output.or(inputs.output);
+                inputs.output = products.output.or(inputs.output);
                 inputs.checks = emit_checks;
                 inputs.cheats = applied_cheats;
                 report = self.append_emitted_weave(report, emit_path, inputs);
@@ -1014,20 +1014,34 @@ struct RunPatchApplyLoopInputs<'a> {
 impl CliApp {
     /// Runs `patch apply` on plain files as a step of another command: no
     /// weave lookup, no sidecars, and no terminal report.
-    pub(super) fn run_plain_patch_apply(&self, args: PatchApplyCommand) -> OperationReport {
+    pub(super) fn run_plain_patch_apply(
+        &self,
+        args: PatchApplyCommand,
+    ) -> (OperationReport, PatchApplyProducts) {
         let original_input = args.input.clone();
-        self.run_patch_apply_resolved(RunPatchApplyResolvedInputs {
+        let mut products = PatchApplyProducts::default();
+        let report = self.run_patch_apply_resolved(RunPatchApplyResolvedInputs {
             args,
             weave_resolution: None,
             original_input,
             local_weave: None,
             msu1_sources: Vec::new(),
-            final_output: &mut None,
+            products: &mut products,
             emit_checks: None,
             emit_steps: None,
             applied_cheats: &mut Vec::new(),
-        })
+        });
+        (report, products)
     }
+}
+
+/// What a `patch apply` run produced beyond its report.
+#[derive(Default)]
+pub(super) struct PatchApplyProducts {
+    /// The file a successful run wrote, whose extension can differ from the requested one.
+    pub(super) output: Option<PathBuf>,
+    /// Why the run chose a header basis without proof.
+    pub(super) header_guess_note: Option<String>,
 }
 
 struct RunPatchApplyResolvedInputs<'a> {
@@ -1037,7 +1051,7 @@ struct RunPatchApplyResolvedInputs<'a> {
     local_weave: Option<PathBuf>,
     /// From [`CliApp::msu1_source_paths`].
     msu1_sources: Vec<PathBuf>,
-    final_output: &'a mut Option<PathBuf>,
+    products: &'a mut PatchApplyProducts,
     /// Filled with the checksums an emitted weave records. `None` skips the hashing.
     emit_checks: Option<&'a mut Result<EmitWeaveChecks>>,
     emit_steps: Option<&'a mut Vec<PatchApplyStepMetadata>>,

@@ -26,6 +26,7 @@ pub(super) struct PatchApplyPreparedChain {
     pub(super) chain_header_modes: Vec<PatchApplyHeaderMode>,
     pub(super) chain_n64_modes: Vec<PatchN64ByteOrderMode>,
     pub(super) checksum_verification_labels: Vec<String>,
+    pub(super) header_guess_note: Option<String>,
     pub(super) apply_input: PathBuf,
     pub(super) header_state: ChainHeaderState,
     pub(super) n64_order: Option<N64ByteOrderTransform>,
@@ -199,7 +200,7 @@ impl CliApp {
 
         // An inferred header basis or byte order changes output bytes on
         // evidence rather than proof, so both are always reported.
-        let mut checksum_verification_labels = Vec::from_iter(inferred_basis_note);
+        let mut checksum_verification_labels = Vec::from_iter(inferred_basis_note.clone());
         checksum_verification_labels.extend(n64_order_note);
         if let Some(expected_size) = expected_input_size {
             let label = Self::validate_patch_size(&apply_input, "input", Some(expected_size), None)
@@ -271,6 +272,7 @@ impl CliApp {
             chain_header_modes,
             chain_n64_modes,
             checksum_verification_labels,
+            header_guess_note: inferred_basis_note,
             apply_input,
             header_state,
             n64_order,
