@@ -7102,6 +7102,41 @@ fn weave_msu1_pack_round_trips_and_explicit_pack_overrides() {
                 .replace('\\', "/")
         );
 
+        // A member is selected by its file name, as a ROM or patch is.
+        let selected = temp.path().join(format!("{case}-selected"));
+        command_stdout(
+            &[
+                "weave",
+                "parse",
+                "--input",
+                archive.to_str().expect("path"),
+                "--output",
+                selected.to_str().expect("path"),
+                "--select",
+                "Joué.MSU",
+            ],
+            0,
+        );
+        assert!(selected.join("msu1/Joué.MSU").exists());
+        assert!(!selected.join("msu1/joué-01.pcm").exists());
+
+        let refused = command_output_with_env(
+            &[
+                "patch",
+                "apply",
+                "--input",
+                archive.to_str().expect("path"),
+                "--output",
+                "-",
+                "--no-compress",
+            ],
+            &[],
+            2,
+        );
+        assert!(refused.stdout.is_empty());
+        let stderr = String::from_utf8_lossy(&refused.stderr);
+        assert!(stderr.contains("weave with an MSU-1 pack"), "{stderr}");
+
         command_stdout(
             &[
                 "patch",

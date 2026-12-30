@@ -615,11 +615,6 @@ impl CliApp {
         if let Some(outcome) = self.refuse_unused_cheat_flag(&args, weave_resolution.as_ref()) {
             return outcome;
         }
-        let msu1_pack = msu1_pack.or_else(|| {
-            weave_resolution
-                .as_mut()
-                .and_then(|weave| weave.msu1.take())
-        });
         // Emission and overwrite guards MUST retain the supplied archive after DCP extraction.
         let original_patches = args.patches.clone();
         let zipped_dcp_temp_paths = self.unwrap_zipped_dcp_patch(&mut args, &weave_context);
@@ -632,6 +627,11 @@ impl CliApp {
             Self::cleanup_temp_paths(&zipped_dcp_temp_paths);
             return outcome;
         }
+        let msu1_pack = msu1_pack.or_else(|| {
+            weave_resolution
+                .as_mut()
+                .and_then(|weave| weave.msu1.take())
+        });
         // Positions without their own `--patch-basis` follow the shared rule, which a
         // weave may supply.
         let shared_patch_basis = weave_resolution

@@ -30,6 +30,8 @@ type EmulatorSessionEntry = {
   /** SHA-1 of the ROM that Apply patched to make this one. */
   sourceSha1?: string;
   pendingMsu1Files?: File[];
+  /** The pack files that Apply last gave this entry. */
+  applyMsu1Files?: File[];
   msu1Pack?: BrowserMsu1Plan;
   /**
    * The playable bytes. The player mints a fresh object URL per mount from
@@ -83,6 +85,9 @@ const setMsu1Files = (id: string, files: File[]) => {
   }));
 };
 
+const isSameFiles = (held: File[] | undefined, files: File[] | undefined) =>
+  held?.length === files?.length && (files ?? []).every((file, index) => file === held?.[index]);
+
 const finishMsu1Pack = (id: string, files: File[], pack?: BrowserMsu1Plan) => {
   let accepted = false;
   store.setState((state) => ({
@@ -90,7 +95,14 @@ const finishMsu1Pack = (id: string, files: File[], pack?: BrowserMsu1Plan) => {
       if (entry.id !== id || entry.pendingMsu1Files !== files) return entry;
       accepted = true;
       if (pack) disposeMsu1Pack(entry.msu1Pack);
-      return { ...entry, pendingMsu1Files: undefined, msu1Pack: pack ?? entry.msu1Pack };
+      // A pack that could not be read is read again the next time Apply gives the same files.
+      const isFailedApplyPack = !pack && isSameFiles(entry.applyMsu1Files, files);
+      return {
+        ...entry,
+        applyMsu1Files: isFailedApplyPack ? undefined : entry.applyMsu1Files,
+        pendingMsu1Files: undefined,
+        msu1Pack: pack ?? entry.msu1Pack,
+      };
     }),
   }));
   return accepted;
@@ -103,6 +115,17 @@ const removeMsu1Pack = (id: string) => {
       disposeMsu1Pack(entry.msu1Pack);
       return { ...entry, pendingMsu1Files: undefined, msu1Pack: undefined };
     }),
+  }));
+};
+
+/** Gives the entry the pack that Apply has now. The same files leave a running game as it is. */
+const applyMsu1Pack = (id: string, files: File[] | undefined) => {
+  const previous = store.getState().entries.find((entry) => entry.id === id)?.applyMsu1Files;
+  if (isSameFiles(previous, files)) return;
+  if (files) setMsu1Files(id, files);
+  else removeMsu1Pack(id);
+  store.setState((state) => ({
+    entries: state.entries.map((entry) => (entry.id === id ? { ...entry, applyMsu1Files: files } : entry)),
   }));
 };
 
@@ -297,6 +320,7 @@ const getEmulatorSessionState = () => store.getState();
 export type { EmulatorSessionEntry };
 export {
   addEntry,
+  applyMsu1Pack,
   clearApplyEntries,
   dismissClosedGameNotice,
   disposeAllEntries,

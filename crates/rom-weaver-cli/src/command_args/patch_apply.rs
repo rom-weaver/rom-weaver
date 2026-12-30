@@ -710,6 +710,11 @@ the same option."
     #[serde(skip)]
     #[cfg_attr(feature = "typescript-types", ts(skip))]
     pub msu1: Vec<PathBuf>,
+    /// Set for `--output -`, which takes one file and so no MSU-1 pack.
+    #[cfg_attr(not(target_arch = "wasm32"), arg(skip))]
+    #[serde(skip)]
+    #[cfg_attr(feature = "typescript-types", ts(skip))]
+    pub writes_stdout: bool,
     #[cfg_attr(
         not(target_arch = "wasm32"),
         arg(
@@ -882,6 +887,7 @@ impl PatchApplyCommand {
             emit_bundle: None,
             recipe_rom_checks: None,
             msu1: Vec::new(),
+            writes_stdout: false,
             tui: false,
             threads: ThreadBudget::default(),
             force: false,

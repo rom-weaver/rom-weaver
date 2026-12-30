@@ -688,14 +688,7 @@ fn install(args: &InstallCommand, dry_run: bool) -> Result<Value> {
     fs::create_dir_all(parent).io_op(IoOp::CreateDir, parent)?;
     let temporary = TempPathAllocator::new(parent.to_path_buf());
     let staging = temporary.next_path("emulator-runtime", None);
-    let mut builder = fs::DirBuilder::new();
-    builder.recursive(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::DirBuilderExt;
-        builder.mode(0o700);
-    }
-    builder.create(&staging).io_op(IoOp::CreateDir, &staging)?;
+    rom_weaver_core::create_private_dir_all(&staging).io_op(IoOp::CreateDir, &staging)?;
     unpack(&bytes, &staging)?;
     resolve(Some(&staging))?;
     rom_weaver_core::process_cancellation_token().check()?;
