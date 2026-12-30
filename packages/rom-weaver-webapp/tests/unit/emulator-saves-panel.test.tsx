@@ -441,6 +441,24 @@ describe("EmulatorSavesPanel dropped backups", () => {
     expect(mocks.readEmulatorSave).toHaveBeenCalledWith(SAVE.gameId);
   });
 
+  it.each([
+    { stored: "only an in-game save", state: undefined, warns: false },
+    { stored: "a state in the same slot", state: SAVE.state, warns: true },
+  ])("warns about a state-only backup only when it replaces a state ($stored)", async ({ state, warns }) => {
+    mocks.readEmulatorSave.mockResolvedValue({ ...SAVE, state });
+    const backup = { ...JSON.parse(saveJson(SAVE.gameId)), sram: undefined, state: "AQI=" };
+    const json = new File([JSON.stringify(backup)], "b.rw-emulator-save.json");
+    render(<EmulatorSavesPanel importRequest={{ files: [json], id: 1 }} />);
+
+    await screen.findByText("Import b.rw-emulator-save.json");
+    await waitFor(() => expect(mocks.readEmulatorSave).toHaveBeenCalledWith(SAVE.gameId));
+    if (warns) expect(await screen.findByText(/replaces the stored save/)).toBeTruthy();
+    else {
+      await act(async () => undefined);
+      expect(screen.queryByText(/replaces the stored save/)).toBeNull();
+    }
+  });
+
   it("shows no replace warning for a new game or an unreadable backup", async () => {
     render(<EmulatorSavesPanel importRequest={{ files: [new File(["x"], "bad.rw-emulator-save.json")], id: 1 }} />);
     await screen.findByText("Import bad.rw-emulator-save.json");

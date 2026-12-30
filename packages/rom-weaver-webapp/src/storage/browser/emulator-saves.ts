@@ -1588,6 +1588,17 @@ const importedSlots = (current: EmulatorSaveRecord | undefined, incoming: Emulat
   return accepted;
 };
 
+/** Whether importing `incoming` replaces the stored in-game save or one of the stored save states. */
+const importReplacesStoredData = (current: EmulatorSaveRecord, incoming: EmulatorSaveRecord): boolean => {
+  if (current.sram && incoming.sram) return true;
+  const accepted = importedSlots(
+    current,
+    { ...incoming, slots: incoming.slotData?.map((entry) => ({ ...entry, size: 0 })) },
+    !!incoming.conflictCopy,
+  );
+  return occupiedSlotsOf(current).some((slot) => accepted.has(slot));
+};
+
 const notifyImportedSave = (next: EmulatorSaveRecord, accepted: Set<number>, slotData: EmulatorStateSlotData[]) => {
   const { gameId } = next;
   if (next.sram) notifySaveSync({ data: new Uint8Array(next.sram), gameId, kind: "sram" });
@@ -2587,6 +2598,7 @@ export {
   importEmulatorSave,
   importEmulatorSavePart,
   importPs2MemoryCard,
+  importReplacesStoredData,
   isEmptySram,
   isErasedPsxCard,
   listEmulatorSaveSha1s,

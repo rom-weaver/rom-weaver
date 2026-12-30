@@ -82,7 +82,7 @@ Exporte um save antes de limpar os dados do navegador ou mudar para outro navega
 
 Para restaurar o save em um navegador que tenha a mesma ROM, abra **Configurações** → **Saves e armazenamento**, selecione **Importar save**, escolha o ZIP exportado pelo rom-weaver e selecione **Importar**. Confirme que o nome da ROM e o SHA-1 aparecem em **Saves do emulador** e carregue a mesma ROM no emulador. O save do jogo carrega automaticamente; para um save state, selecione **Abrir** na barra do player e depois a imagem do slot.
 
-O backup só substitui o save do jogo se contiver um. Os slots ausentes do backup permanecem neste dispositivo. Isso também vale para cópias em conflito. Cada slot ocupado mantém o estado mais recente. Se faltar um dos horários de salvamento, o dispositivo mantém o estado local.
+O backup só substitui o save do jogo se contiver um. Os slots ausentes do backup permanecem neste dispositivo. Isso também vale para cópias em conflito. Além disso, ao importar uma cópia em conflito, cada slot ocupado mantém o estado mais recente. Se faltar um dos horários de salvamento, o dispositivo mantém o estado local.
 
 **Saves e armazenamento** também aceita a exportação JSON sem compressão mais antiga. Com **Exportar todos os saves**, você guarda todos os saves. Mantenha o ZIP separado dos dados do navegador. Ele contém um backup JSON por jogo. Um jogo cujo save não pode ser exportado fica de fora, e o painel mostra o nome dele. Importe o ZIP para restaurar todos os saves dele; a página diz quantos foram importados. Você também pode soltar um ZIP ou JSON exportado em qualquer página: **Saves e armazenamento** abre com o arquivo pronto para importar.
 
