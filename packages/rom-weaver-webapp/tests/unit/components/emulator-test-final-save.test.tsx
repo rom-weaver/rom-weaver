@@ -24,7 +24,7 @@ import {
   readEmulatorSave,
   setEmulatorSavePreview,
 } from "../../../src/storage/browser/emulator-saves.ts";
-import { attachPlayer, createMemoryIndexedDb } from "../emulator-player-fixture.ts";
+import { attachPlayer, createMemoryIndexedDb, settle as settleTurns } from "../emulator-player-fixture.ts";
 
 const planPack = vi.hoisted(() => vi.fn());
 
@@ -68,15 +68,7 @@ const store = (bytes: number[]) =>
 const stored = async (gameId = SHA1) => Array.from((await readEmulatorSave(gameId))?.sram ?? []);
 const findFrame = async (fileName = "game.sfc") =>
   (await screen.findByTitle(`EmulatorJS test for ${fileName}`)) as HTMLIFrameElement;
-/**
- * Gives the player's messages and the fake database's requests, all 0 ms timers, this many turns of the event loop.
- * Unlike a fixed time, a busy computer cannot use them up before those timers run.
- */
-const SETTLE_TURNS = 100;
-const settle = () =>
-  act(async () => {
-    for (let turn = 0; turn < SETTLE_TURNS; turn += 1) await new Promise((resolve) => setTimeout(resolve, 0));
-  });
+const settle = () => act(() => settleTurns());
 const stop = () => fireEvent.click(screen.getByRole("button", { hidden: true, name: "Stop" }));
 
 /** A game that is running with its stored save. */
@@ -221,7 +213,8 @@ describe("the in-game save of a player that is removed", () => {
       storage.delayNextOpen(200);
       stop();
       // The write takes the slow request here. The read comes while it waits, once the player is gone.
-      await waitFor(() => expect(screen.queryByTitle("EmulatorJS test for game.iso")).toBeNull());
+      await waitFor(() => expect(storage.pendingDelays()).toBe(0));
+      expect(screen.queryByTitle("EmulatorJS test for game.iso")).toBeNull();
       expect((await readCurrentPs2MemoryCard())?.at(-1)).toBe(2);
       setEmulatorSavePreview("ps2-memory-card", card(3));
       expect((await readCurrentPs2MemoryCard())?.at(-1)).toBe(3);

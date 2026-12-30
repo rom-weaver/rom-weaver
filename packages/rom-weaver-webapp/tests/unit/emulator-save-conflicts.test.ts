@@ -10,7 +10,7 @@ import {
   readEmulatorSave,
   readEmulatorStateSlotData,
 } from "../../src/storage/browser/emulator-saves.ts";
-import { attachPlayer, createMemoryIndexedDb } from "./emulator-player-fixture.ts";
+import { attachPlayer, createMemoryIndexedDb, settle } from "./emulator-player-fixture.ts";
 
 const SHA1 = "a".repeat(40);
 const COPY = `${SHA1}-conflict`;
@@ -18,7 +18,6 @@ const BLANK = [0xff, 0xff];
 
 let database: ReturnType<typeof createMemoryIndexedDb>;
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 60));
 const importSave = async (bytes: number[]) => {
   await importEmulatorSavePart({ data: new Uint8Array(bytes), part: "sram", sha1: SHA1 });
 };

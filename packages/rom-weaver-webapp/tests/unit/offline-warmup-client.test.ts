@@ -13,6 +13,7 @@ import {
   scheduleOfflineWarmup,
   setOfflineWarmupEnabled,
 } from "../../src/webapp/pwa/offline-warmup-client.ts";
+import { settle } from "./emulator-player-fixture.ts";
 
 type Reply = Record<string, unknown>;
 
@@ -84,9 +85,7 @@ const createUpdateWorker = () => {
   return { fail, worker: worker as unknown as ServiceWorker };
 };
 
-const flush = async (rounds = 20) => {
-  for (let i = 0; i < rounds; i += 1) await new Promise((resolve) => setTimeout(resolve, 0));
-};
+const flush = (rounds = 20) => settle(rounds);
 
 const progressReply = (overrides: Reply = {}): Reply => ({
   action: "offline-warmup-progress",
