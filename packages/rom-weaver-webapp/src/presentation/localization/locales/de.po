@@ -2335,6 +2335,11 @@ msgstr "Cheat-Code"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.cheatDatabase"
+msgstr "Cheat-Datenbank"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.cheats.details"
 msgstr "Cheat-Details"
 
@@ -4365,6 +4370,11 @@ msgstr "{check}-Prüfung bearbeiten"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.editCheat"
+msgstr "{name} bearbeiten"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.routeSaveBody"
 msgstr "Bearbeite einen Spielstand im Browser und lade ihn mit neu berechneten Prüfsummen herunter."
 
@@ -4377,6 +4387,11 @@ msgstr "Bearbeite einen Spielstand im Browser und lade ihn mit neu berechneten P
 #: src/presentation/localization/messages.ts
 msgid "ui.home.routeSave"
 msgstr "Spielstand bearbeiten"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.editCheatTitle"
+msgstr "Cheat bearbeiten"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6682,6 +6697,11 @@ msgstr "Keine Datei passt zu „{query}“"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.practicePrompt"
 msgstr "Noch keine Dateien?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.cheatNoGame"
+msgstr "Kein Spiel in der Cheat-Datenbank für {platform} passt zu dieser ROM. Wähle unten ein Spiel aus."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9162,6 +9182,11 @@ msgstr "Als Patch speichern"
 #: src/presentation/localization/messages.ts
 msgid "ui.player.scope.label"
 msgstr "Änderungen speichern für"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.saveCheat"
+msgstr "Cheat speichern"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

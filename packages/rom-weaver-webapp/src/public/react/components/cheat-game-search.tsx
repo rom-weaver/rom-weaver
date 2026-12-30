@@ -25,7 +25,7 @@ type CheatGamePickerProps = {
 };
 
 /** Browse cheat records that the identification data might not contain. */
-const CheatGamePicker = ({ platform, games, value, onChange, unverified }: CheatGamePickerProps) => {
+export const CheatGamePicker = ({ platform, games, value, onChange, unverified }: CheatGamePickerProps) => {
   const localizer = useUiLocalizer();
   return (
     <div className="cheat-game-picker">

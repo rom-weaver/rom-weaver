@@ -7,6 +7,7 @@ The same cheat picker is available in Apply and Create. Identify lets you inspec
 <!-- START doctoc -->
 ## Table of contents
 
+- [Use cheats while you play](#use-cheats-while-you-play)
 - [Add cheats to a ROM](#add-cheats-to-a-rom)
 - [Add a code manually](#add-a-code-manually)
 - [Save a ROM cheat as a patch](#save-a-rom-cheat-as-a-patch)
@@ -15,6 +16,21 @@ The same cheat picker is available in Apply and Create. Identify lets you inspec
 - [Use the database offline](#use-the-database-offline)
 
 <!-- END doctoc -->
+
+## Use cheats while you play
+
+The player can switch cheats on in a running game without changing the ROM.
+
+1. [Load a ROM in the player](test-roms-in-browser.md#load-a-rom).
+2. Select **Cheats** on the player's bar.
+3. Under **Cheat database**, choose the game if the player asks.
+4. Search the list and select the cheats you want.
+
+To enter your own code, fill in **Name** and **Code**, then select **Add cheat**. The pencil button on a cheat changes it.
+
+The player keeps your cheats for each game by its SHA-1. Some codes need the game to restart before they take effect or stop.
+
+For SNES and Genesis games, the player does not list database codes longer than 255 characters. These cores cannot hold them.
 
 ## Add cheats to a ROM
 
