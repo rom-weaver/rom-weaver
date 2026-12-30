@@ -42,7 +42,7 @@ Menu memiliki bagian **Play**, **Save states**, **In-game save**, **Picture**, *
 
 Gim berhenti dengan suaranya saat Anda beralih ke aplikasi atau tab lain atau mengunci layar, lalu berlanjut saat Anda kembali. Di iPhone dan iPad, suaranya tetap ada dalam mode senyap.
 
-Anda juga dapat menambahkan arsip ZIP atau 7z. rom-weaver menampilkan kemajuan ekstraksi, lalu membuka ROM yang didukung dari arsip itu. CHD PlayStation, Mega Drive, atau Genesis terbuka tanpa ekstraksi, begitu juga CHD PlayStation 2. CHD yang dikenali sebagai Sega CD atau Mega-CD tidak memiliki inti bawaan dan tidak diputar.
+Anda juga dapat menambahkan arsip ZIP atau 7z. Jika arsip berisi beberapa ROM, pilih satu untuk dimainkan. Lembar deskripsi cakram dan trek terkait dihitung sebagai satu pilihan. CHD PlayStation, Mega Drive, atau Genesis terbuka tanpa ekstraksi, begitu juga CHD PlayStation 2. CHD yang dikenali sebagai Sega CD atau Mega-CD tidak memiliki inti bawaan dan tidak diputar.
 
 Jika memerlukan berkas latihan, buka [ROM Emulator terpandu](https://rom-weaver.com/rom-emulator?guide=play). Fitur itu memuat ROM NES homebrew kecil dari proyek ini.
 

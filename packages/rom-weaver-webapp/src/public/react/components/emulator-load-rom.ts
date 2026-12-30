@@ -758,8 +758,9 @@ const readEmulatorRom = async (
     // The CHD's own probe already has its disc ID.
     checksumAlgorithms: chd || isCartridgeName(fileName) ? ["sha1"] : ["sha1", DISC_ID_ALGORITHM],
     identify: false,
-    // Nothing answers a selection prompt here, so a pick MUST extract without one.
-    ...(picked ? { interactiveSelectionEnabled: false } : {}),
+    // Nothing answers a selection prompt here, so a pick or a CHD MUST extract without one. The engine then splits
+    // a multi-track CD CHD into tracks and leaves other CHDs as they are.
+    ...(picked || chd ? { interactiveSelectionEnabled: false } : {}),
     ...(select ? { select } : {}),
     preserveNestedFormats: chd ? ["pbp"] : ["pbp", "chd"],
     // Earlier saves of an archived disc are stored under the SHA-1 of all its tracks in one BIN.

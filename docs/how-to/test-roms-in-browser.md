@@ -64,7 +64,7 @@ If you need a practice file, open [guided ROM Emulator](https://rom-weaver.com/r
 
 Switching apps or tabs, or locking the screen, pauses the game and its sound. Both resume when you return, if the game was playing. In Safari, the sound can stay off until your next tap after you return. On iPhone and iPad, the game keeps its sound in silent mode.
 
-You can also add a ZIP or 7z archive. rom-weaver shows the extraction progress, then opens a supported ROM from the archive.
+You can also add a ZIP or 7z archive. If the archive contains several ROMs, choose one to play. A disc sheet and its tracks count as one choice.
 
 A Sony PlayStation, Sega Mega Drive, or Genesis CHD opens without extraction. So does a PlayStation 2 CHD. A CHD identified as Sega CD or Mega-CD has no bundled core and does not play. The emulator core reads the CHD directly, so a multi-track CD plays as one file.
 

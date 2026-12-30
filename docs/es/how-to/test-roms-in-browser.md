@@ -40,7 +40,7 @@ El menú tiene las secciones **Juego**, **Estados guardados**, **Partida guardad
 
 El juego se pausa con su sonido al cambiar a otra aplicación o pestaña o al bloquear la pantalla, y continúa al volver. En iPhone e iPad conserva el sonido en modo silencioso.
 
-También puedes añadir un ZIP o 7z. rom-weaver muestra el progreso de la extracción y abre una ROM compatible del archivo. Una CHD de PlayStation, Mega Drive o Genesis se abre sin extraerla, como una CHD de PlayStation 2. Una CHD identificada como Sega CD o Mega-CD no tiene núcleo incluido y no se reproduce.
+También puedes añadir un ZIP o 7z. Si el archivo contiene varias ROM, elige una para jugar. La hoja de pistas y sus pistas forman una sola opción. Una CHD de PlayStation, Mega Drive o Genesis se abre sin extraerla, como una CHD de PlayStation 2. Una CHD identificada como Sega CD o Mega-CD no tiene núcleo incluido y no se reproduce.
 
 Si necesitas un archivo de práctica, abre el [ROM Emulator guiado](https://rom-weaver.com/rom-emulator?guide=play). Carga una diminuta ROM homebrew de NES de este proyecto.
 
