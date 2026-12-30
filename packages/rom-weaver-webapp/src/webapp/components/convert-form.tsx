@@ -56,7 +56,14 @@ import {
   toRunProgress,
 } from "./compress-form-state.ts";
 import { ConvertPatchNotice } from "./convert-patch-notice.tsx";
-import { readDiscRunFiles, selectConvertDisc, useConvertDisc } from "./convert-disc.ts";
+import {
+  addReplacedFiles,
+  describeReplacedCues,
+  readDiscRunFiles,
+  selectConvertDisc,
+  useConvertDisc,
+  useLooseConvertFiles,
+} from "./convert-disc.ts";
 
 type ConvertFormProps = {
   /** True while the save converter shows; the form keeps its files. */
@@ -458,11 +465,12 @@ const ConvertForm = ({
   const localizer = useUiLocalizer();
   const settings = useRomWeaverSettings();
   const [stagedFiles, setStagedFiles] = useState<StagedFile[]>([]);
-  const files = useMemo(() => stagedFiles.map((entry) => entry.file), [stagedFiles]);
+  const allFiles = useMemo(() => stagedFiles.map((entry) => entry.file), [stagedFiles]);
+  const { files, readyFiles, replaced } = useLooseConvertFiles(allFiles);
   const nextFileId = useRef(0);
   const handledDropRef = useRef(0);
   const [validationError, setValidationError] = useState("");
-  const inputInfo = useValidatedInputs(files, {
+  const inputInfo = useValidatedInputs(readyFiles, {
     getFormats: getConvertFormats,
     unvalidatedFormats: UNVALIDATED_FORMATS,
     onError: setValidationError,
@@ -674,7 +682,8 @@ const ConvertForm = ({
   const removeFiles = (removed: File[]) => {
     clearOutputs();
     clearErrors();
-    setStagedFiles((previous) => previous.filter((entry) => !removed.includes(entry.file)));
+    const gone = addReplacedFiles(removed, replaced);
+    setStagedFiles((previous) => previous.filter((entry) => !gone.includes(entry.file)));
   };
 
   useAgentWorkflow("convert", {
@@ -715,7 +724,12 @@ const ConvertForm = ({
           addLabel={localizer.message("ui.drop.addFiles")}
           afterDropZone={
             stagedFiles.length ? (
-              <ConvertFileCards disabled={disabled} disc={disc} onRemove={removeFiles} stagedFiles={stagedFiles} />
+              <ConvertFileCards
+                disabled={disabled}
+                disc={disc}
+                onRemove={removeFiles}
+                stagedFiles={stagedFiles.filter(({ file }) => files.includes(file))}
+              />
             ) : null
           }
           big={!files.length}
@@ -778,7 +792,7 @@ const ConvertForm = ({
           onDismissSkipped={() => setSkippedDismissed(true)}
           onRetry={() => void run()}
           selection={skippedDismissed ? null : extractSelection}
-          warnings={[...extractSession.warnings, ...discRun.warnings]}
+          warnings={[...describeReplacedCues(localizer, replaced), ...extractSession.warnings, ...discRun.warnings]}
         />
       </div>
     </>

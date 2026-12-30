@@ -449,3 +449,77 @@ test("Convert writes CHD from a ZIP whose differently named sheets share a track
     root.unmount();
   }
 });
+
+const gdiSet = () => [
+  new File(["1\n1 0 4 2352 gd.bin 0\n"], "Night.gdi"),
+  new File([new Uint8Array(4 * SECTOR)], "gd.bin"),
+];
+
+test.each([["zip"], ["chd"]])(
+  "Convert uses the GDI of loose files that hold two sheets for one disc: %s",
+  async (format) => {
+    const root = mount(createElement(ConvertForm));
+    try {
+      await stage("#convert-input-picker", [cue(), track(1, 3), track(2, 2), ...gdiSet()]);
+      expect(document.querySelectorAll(".disc-card")).toHaveLength(1);
+      expect(document.querySelectorAll(".compress-files .file-card")).toHaveLength(0);
+      expect(document.body.textContent).toContain("Used Night.gdi instead of Night.cue");
+      await chooseFormat("#convert-container", format);
+      const run = () => document.querySelector("#convert-run");
+      await expect.poll(() => run()?.disabled).toBe(false);
+      run().click();
+      await expect.poll(() => run()?.textContent ?? "", { timeout: 60000 }).toContain("Download");
+      run().id = "convert-download";
+      if (format === "chd") {
+        const saved = await commands.clickAndReadDownload("#convert-download");
+        expect(atob(saved.contentBase64).slice(0, 8)).toBe("MComprHD");
+        return;
+      }
+      const entries = await readZip("#convert-download");
+      expect(entries.map((entry) => entry.fileName).sort()).toEqual(["Night.gdi", "gd.bin"]);
+    } finally {
+      root.unmount();
+    }
+  },
+);
+
+test("Removing the GDI that replaced a loose CUE removes both", async () => {
+  const root = mount(createElement(ConvertForm));
+  try {
+    await stage("#convert-input-picker", [cue(), track(1, 3), track(2, 2), ...gdiSet()]);
+    await expect.poll(() => document.querySelector(".disc-card button")?.disabled).toBe(false);
+    document.querySelector(".disc-card button").click();
+    await expect.poll(() => document.querySelectorAll(".compress-files").length).toBe(0);
+  } finally {
+    root.unmount();
+  }
+});
+
+test("Convert keeps a loose CUE when the GDI beside it misses a track", async () => {
+  const root = mount(createElement(ConvertForm));
+  try {
+    await stage("#convert-input-picker", [cue(), track(1, 3), track(2, 2), gdiSet()[0]]);
+    await expect.poll(() => document.querySelectorAll(".disc-card").length).toBe(2);
+    expect(document.body.textContent).not.toContain("instead of");
+  } finally {
+    root.unmount();
+  }
+});
+
+test("Convert still skips the replaced CUE after another disc is added", async () => {
+  const root = mount(createElement(ConvertForm));
+  const other = new File(['FILE "Day.bin" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n'], "Day.cue");
+  try {
+    await stage("#convert-input-picker", [cue(), track(1, 3), track(2, 2), ...gdiSet()]);
+    await expect.poll(() => document.querySelector(".disc-card button")?.disabled).toBe(false);
+    selectFileInputs(document.querySelector("#convert-input-picker"), [
+      other,
+      new File([new Uint8Array(3 * SECTOR)], "Day.bin"),
+    ]);
+    await expect.poll(() => document.body.textContent).toContain("Day.cue");
+    await expect.poll(() => document.querySelectorAll(".disc-card").length).toBe(2);
+    expect(document.body.textContent).toContain("Used Night.gdi instead of Night.cue");
+  } finally {
+    root.unmount();
+  }
+});
