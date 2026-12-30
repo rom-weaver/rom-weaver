@@ -4,7 +4,12 @@ import {
   attachIngestPatchRequirements,
   inheritIngestPatchRequirements,
 } from "../../src/lib/apply/patch-apply-service.ts";
-import { getPatchFileBlob, getPatchFileBytes, getPatchFileHandle } from "../../src/lib/input/binary-service.ts";
+import {
+  createLazyPatchFile,
+  getPatchFileBlob,
+  getPatchFileBytes,
+  getPatchFileHandle,
+} from "../../src/lib/input/binary-service.ts";
 import { shouldIdentifySource, skipSourceIdentification } from "../../src/lib/input/input-identification-policy.ts";
 import {
   prepareInput,
@@ -23,8 +28,8 @@ vi.mock("../../src/workers/protocol/browser-opfs-worker-client.ts", () => ({
 configureBrowserSourcePrimitives();
 
 /**
- * How the web app prepares files a person adds: which name and bytes a source gets, how loose disc
- * sheets group with their tracks, and what the engine is asked to read.
+ * How the web app prepares added files. Each source gets its name and bytes, and loose disc sheets
+ * group with their tracks. It also covers what the engine is asked to read.
  */
 
 const runtime = { name: "browser" as const, sidecars: {} };
@@ -125,7 +130,7 @@ describe("the bytes a source is staged from", () => {
     expect(reads).toBeGreaterThan(0);
     for (const [start, end] of slice.mock.calls) {
       expect(start).toBe(0);
-      // An ISO 9660 signature sits 32 KiB in, so the prefix is short rather than tiny.
+      // An ISO 9660 signature sits 32 KiB in. So the prefix is short rather than tiny.
       expect(end).toBeLessThanOrEqual(64 * 1024);
     }
     await prepareInput(source, "rom", RAW, runtime);
@@ -386,7 +391,7 @@ describe("loose disc sheets read by the engine", () => {
       onLog,
       onProgress: expect.any(Function),
       signal,
-      // The GDI holds the disc's real layout, so it leads even when a CUE started the group.
+      // The GDI holds the disc's real layout. It leads even when a CUE started the group.
       source: gdi,
       threads: 3,
     });
@@ -464,7 +469,7 @@ describe("loose disc sheets read by the engine", () => {
     ]);
     const assets = await prepareMultipleDirectInputAssets([cue, one, two], undefined, withEngine);
     expect(run.mock.calls[0]?.[0]).toMatchObject({ identify: false });
-    // The first track still needs its own identification, so the shared pass must not mark it as done.
+    // The first track still needs its own identification. The shared pass MUST NOT mark it as done.
     const checksums = assets?.map((asset) => (asset.file as { checksums?: unknown }).checksums);
     expect(checksums).toEqual([undefined, undefined, { crc32: "22222222" }]);
     expect(assets?.map((asset) => shouldIdentifySource(asset.file))).toEqual([true, true, false]);
@@ -584,5 +589,38 @@ describe("prepareInputFile", () => {
     expect(result).toMatchObject({ parentCompressions: [], sourceSize: 5, wasDecompressed: false });
     const [asset] = await prepareInputAssets(file("game.sfc"), RAW, 7, runtime);
     expect(asset?.id).toBe("input-7-game.sfc");
+  });
+});
+
+// A server download is a File that also names the OPFS copy holding its bytes.
+describe("a picked file that carries a file path", () => {
+  const serverFile = (name: string, contents = "bytes") =>
+    Object.defineProperty(file(name, contents), "filePath", { value: `/work/remote-fetch/${name}.bin` });
+
+  it("builds a lazy patch file that stays backed by the File", async () => {
+    const source = serverFile("hack.zip");
+    const read = vi.spyOn(source, "slice");
+    const patchFile = await createLazyPatchFile(source, "archive.bin");
+
+    expect(read).not.toHaveBeenCalled();
+
+    expect(patchFile.fileName).toBe("hack.zip");
+    expect(patchFile.fileSize).toBe(5);
+    expect(getPatchFileBlob(patchFile)).toBe(source);
+  });
+
+  it("groups a disc sheet with the tracks picked alongside it", async () => {
+    const cue = serverFile("Game.cue", cueSheet(["Game.bin"]));
+    const assets = await prepareMultipleDirectInputAssets([cue, serverFile("Game.bin")], undefined, runtime);
+
+    expect(names(assets)).toEqual(["cue:Game.cue", "track:Game.bin"]);
+  });
+
+  it("treats a cue sheet picked alone like one from this device", async () => {
+    const cue = serverFile("Game.cue", cueSheet(["Game.bin"]));
+
+    await expect(prepareInputAssets(cue, undefined, 0, runtime)).rejects.toThrow(
+      "CUE file references missing file(s): Game.bin",
+    );
   });
 });

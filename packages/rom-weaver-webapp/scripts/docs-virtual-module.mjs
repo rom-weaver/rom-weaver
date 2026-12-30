@@ -1,4 +1,11 @@
-import { docsDirectory, docSourcePath, generatedDocsDirectory, readDocRoutes } from "../src/webapp/docs-pages.mjs";
+import {
+  alternateOgLocales,
+  docsDirectory,
+  docsOgLocale,
+  docSourcePath,
+  generatedDocsDirectory,
+  readDocRoutes,
+} from "../src/webapp/docs-pages.mjs";
 import { DOC_SOURCES } from "../src/webapp/docs-routing.mjs";
 import { createDocsSearchIndex } from "../src/webapp/docs-search.mjs";
 
@@ -103,6 +110,8 @@ const splitHtmlFragments = (html, fragments) => {
 const createMetadataModuleSource = (routes) => {
   const metadata = routes.map(({ html: _html, sections, ...route }) => ({
     ...route,
+    ogLocale: docsOgLocale(route.locale),
+    ogLocaleAlternates: alternateOgLocales(route.slug, route.locale),
     sections: sections?.map(({ id, label }) => [compactId(id, label), label]),
   }));
   const loaders = routes

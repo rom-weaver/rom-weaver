@@ -1,4 +1,4 @@
-//! `playlist -o X.lpl` writes a RetroArch playlist (`.lpl`) that lists each game under its Identify title.
+//! `playlist -o X.lpl` writes a RetroArch playlist that lists each game under its Identify title.
 //! The format is RetroArch's `playlist_write_file`, version 1.5:
 //! <https://github.com/libretro/RetroArch/blob/master/playlist.c>.
 
@@ -56,6 +56,8 @@ pub struct RetroArchPlaylistItem {
 pub(super) struct LplPlan {
     #[serde(skip)]
     output_path: PathBuf,
+    #[serde(skip)]
+    force: bool,
     output: String,
     playlist: RetroArchPlaylist,
     /// The inputs listed under their file names because Identify could not name them.
@@ -100,18 +102,17 @@ impl LplRequest {
         let output = &args.output;
         let output_name = file_name_of(output);
         if !has_lpl_suffix(&output_name) {
-            return Err(RomWeaverError::Validation(format!(
+            return Err(RomWeaverError::usage(format!(
                 "tools lpl --output `{}` must end in .lpl, the extension RetroArch reads playlists from",
                 output.display()
             )));
         }
-        super::playlist::check_file_output_is_free(&args.input, output)?;
+        super::playlist::check_file_output_is_free(&args.input, output, args.force)?;
         let db_name = db_name_field(args.lpl.db_name.as_deref().unwrap_or(&output_name))?;
         let prefix = args.lpl.path_prefix.as_deref().map(str::trim);
         if prefix == Some("") {
-            return Err(RomWeaverError::Validation(
-                "--path-prefix is empty; give the folder that holds the games on the device"
-                    .to_string(),
+            return Err(RomWeaverError::usage(
+                "--path-prefix is empty; give the folder that holds the games on the device",
             ));
         }
         let inputs = args
@@ -154,7 +155,7 @@ fn db_name_field(name: &str) -> Result<String> {
             .chars()
             .any(|c| c.is_control() || matches!(c, '/' | '\\'));
     if invalid {
-        return Err(RomWeaverError::Validation(format!(
+        return Err(RomWeaverError::usage(format!(
             "`{name}` cannot name a RetroArch database; use a file name without `/` or `\\`, such as `Nintendo - Super Nintendo Entertainment System`"
         )));
     }
@@ -382,12 +383,13 @@ impl CliApp {
             system: args.lpl.system.clone(),
             database_dir: args.lpl.database_dir.clone(),
             exhaustive_database_search: false,
+            hack_links: None,
         })?;
         packs
             .load_database_packs()
             .map_err(|error| Box::new(lpl_failure(error)))?;
         let sources = self
-            .identify_lpl_inputs(&request.inputs, &packs, args.threads)
+            .identify_lpl_inputs(&request.inputs, &packs, args.threading.threads)
             .map_err(|error| Box::new(lpl_failure(error)))?;
         let (playlist, unidentified) =
             build_playlist(&sources, &request.db_name, args.lpl.allow_unidentified)
@@ -400,6 +402,7 @@ impl CliApp {
         Ok(LplPlan {
             output: request.output.display().to_string(),
             output_path: request.output,
+            force: args.force,
             playlist,
             unidentified,
         })
@@ -461,11 +464,12 @@ impl CliApp {
             None,
         );
         let text = render_playlist(&plan.playlist)?;
-        // `plan_lpl` refused an existing output, so a cancelled run may remove this one.
-        rom_weaver_core::register_in_progress_output(output);
-        write_new_file(output, &text)?;
-        rom_weaver_core::process_cancellation_token().check()?;
-        rom_weaver_core::complete_in_progress_output(output);
+        super::playlist::write_file_output(output, plan.force, |output| {
+            if fs::symlink_metadata(output).is_ok() {
+                return fs::write(output, &text).io_op(IoOp::Write, output);
+            }
+            write_new_file(output, &text)
+        })?;
         let mut report = OperationReport::succeeded(
             OperationFamily::Command,
             Some(LPL_FORMAT.to_string()),

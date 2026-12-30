@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 
-use super::save_command::{save_error_report, save_report, write_save_output};
+use super::save_command::{free_marked_path, save_error_report, save_report, write_save_output};
 use super::*;
 use rom_weaver_core::{
     DEFAULT_SAVE_FILL, SAVE_ROM_HEADER_SIZE, SaveConversion, SaveConvertInput, SaveConvertOptions,
@@ -198,11 +198,5 @@ fn free_sibling(parent: &Path, stem: &str, suffix: &str) -> PathBuf {
     if !plain.exists() {
         return plain;
     }
-    (0u32..=u32::MAX)
-        .map(|attempt| match attempt {
-            0 => parent.join(format!("{stem}-converted{suffix}")),
-            _ => parent.join(format!("{stem}-converted-{attempt}{suffix}")),
-        })
-        .find(|candidate| !candidate.exists())
-        .unwrap_or(plain)
+    free_marked_path(parent, stem, "converted", suffix).unwrap_or(plain)
 }

@@ -11,6 +11,9 @@ const action = readFileSync(
   "utf8",
 );
 const steps = action.split(/^    - name: /mu);
+const buildSetup = readFileSync(new URL("../../.github/actions/wasm-build/action.yml", import.meta.url), "utf8")
+  .split(/^    - name: /mu)
+  .find((body) => body.startsWith("Set up WASM build environment\n"));
 const step = (name) => {
   const body = steps.find((entry) => entry.startsWith(`${name}\n`));
   assert.ok(body, `missing setup step: ${name}`);
@@ -82,22 +85,18 @@ test("sccache setup exports a bounded store", (t) => {
 test("CI only installs the Rust compiler cache when it must compile WASM", () => {
   const workflow = readFileSync(new URL("../../.github/workflows/ci.yml", import.meta.url), "utf8");
   const workflowSteps = workflow.split(/^      - name: /mu);
-  const miss = workflowSteps.find((body) => body.startsWith("Set up WASM build environment\n"));
+  const build = workflowSteps.find((body) => body.startsWith("Build production WASM\n"));
   const hit = workflowSteps.find((body) => body.startsWith("Set up cached WASM environment\n"));
-  assert.ok(miss);
+  assert.ok(buildSetup);
   assert.ok(hit);
-  assert.match(miss, /if: steps\.wasm-cache\.outputs\.cache-hit != 'true'/u);
-  assert.match(miss, /sccache: "true"/u);
+  assert.match(build, /if: steps\.wasm-cache\.outputs\.cache-hit != 'true'/u);
+  assert.match(build, /uses: \.\/\.github\/actions\/wasm-build/u);
+  assert.match(buildSetup, /sccache: "true"/u);
   assert.doesNotMatch(hit, /sccache: "true"/u);
 });
 
 test("WASM C cache avoids the native-sized eviction ceiling", () => {
-  const workflow = readFileSync(new URL("../../.github/workflows/ci.yml", import.meta.url), "utf8");
-  const wasm = workflow.split("\n  wasm:\n")[1].split(/\n  [\w-]+:\n/u)[0];
-  const miss = wasm
-    .split("      - name: Set up WASM build environment\n")[1]
-    .split(/\n      - /u)[0];
-  assert.match(miss, /ccache-maxsize: 1G/u);
+  assert.match(buildSetup, /ccache-maxsize: 1G/u);
   assert.match(action, /ccache-maxsize:[\s\S]*?default: 300M/u);
 });
 

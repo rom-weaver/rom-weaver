@@ -21,24 +21,15 @@ Read [Save Editor support](../reference/save-editor.md) for the current games, f
 
 ## Support boundary
 
-Keep each handler boundary narrow:
+The [reference](../reference/save-editor.md#supported-games) lists the supported games, regions, and editing limits. The [source catalog](../../data/save-schemas/README.md) lists each catalog module with its profiles and field counts. Keep per-game facts there, not here.
 
-- Red, Blue, and Yellow use checked English 32 KiB SRAM layouts.
-- Gold, Silver, and Crystal use checked English 32 KiB SRAM layouts.
-- Ruby and Sapphire use the English retail Ruby/Sapphire layout.
-- Emerald uses the English retail Emerald layout.
-- FireRed and LeafGreen use the English retail FireRed/LeafGreen layout.
-- Regional layouts are unsupported until each layout has its own checked definition and fixtures.
-- Emerald can identify itself from its save checksum layout.
-- Ruby/Sapphire and FireRed/LeafGreen need a manual game choice without ROM identity.
-- Diamond, Pearl, Platinum, HeartGold, and SoulSilver use their checked 512 KiB layouts and stored game version.
-- A Link to the Past uses checked 8 KiB SNES SRAM files and duplicate copies.
-- Super Mario World uses 2 KiB SNES SRAM, three files, additive checksums, and duplicate copies.
-- Black, White, Black 2, and White 2 use 512 KiB saves, version markers, and per-block CRC checks.
+Keep each profile's boundary narrow:
 
-Do not treat a matching size as game recognition. A save state is not a game save. Handlers accept raw persistent game saves only.
-
-Each handler exposes only fields with a checked write path. Generation III supports item IDs and quantities in every bag and PC slot. Generation V exposes scalar inventory fields for the shared CLI and browser controls. Party and boxed Pokémon remain unsupported.
+- Support one checked layout per profile: a fixed region, version, slot, player, or storage variant. A regional layout is unsupported until it has its own checked definition and fixtures.
+- Recognize a game only from save evidence, such as a signature, version marker, or checksum layout. When layouts cannot be told apart, require ROM identity or a manual choice. Emerald identifies itself from its checksum layout; Ruby/Sapphire and FireRed/LeafGreen need the choice.
+- Do not treat a matching size as game recognition.
+- Accept raw persistent game saves only, after the container layer removes a supported wrapper. A save state is not a game save.
+- Expose only fields with a checked write path. In Pokémon Generations I to V, party and boxed Pokémon have none. They stay read-only or hidden.
 
 The Generation III handler treats one valid slot plus one empty slot as valid with a warning. It preserves the empty slot.
 
@@ -99,7 +90,7 @@ Keep the slot counter and rotation rules in the handler. A caller must not choos
 
 1. **Set the boundary.** Confirm the game, region, save size, editable fields, and recognition outcome before you add a definition.
 2. **Read the architecture.** Check `docs/development/ARCHITECTURE.md`, the core registry traits, the WASM worker path, and the one-error-type rule.
-3. **Add the game definition.** Add a typed Rust definition under `save/schema/catalog` and register its constructor in `catalog::all`. Reuse shared constructors and preserve unknown bytes.
+3. **Add the game definition.** Add a typed Rust definition under `save/schema/catalog` and register its constructor in `catalog::all`. Reuse shared constructors and preserve unknown bytes. Record the source revision and license in both source READMEs listed under [Related](#related). Add a LICENSE file beside the modules when the source's license requires one.
 4. **Add recognition fixtures.** Test valid two-slot saves, one valid slot, empty slots, bad checksums, wrong section IDs, counter wrap, and unsupported layouts.
 5. **Add field tests.** Test each editable field, read-only field, boundary value, invalid value, checksum update, and byte preservation case.
 6. **Exercise both front ends.** The registry supplies the CLI and browser through the shared WASM command path. Test the new definition in both workflows.
@@ -134,5 +125,6 @@ Run the documentation checks for Markdown and route coverage. Regenerate the tab
 
 - [How to use the online game save editor](../how-to/edit-game-saves.md): browser steps, previews, downloads, and testing.
 - [Save Editor support](../reference/save-editor.md): supported games, fields, recognition, and integrity rules.
+- [Save schema source catalog](../../data/save-schemas/README.md) and [save schema sources](../../crates/rom-weaver-core/src/save/schema/catalog/README.md): source revisions, attribution, and licenses.
 - [Architecture](ARCHITECTURE.md): crate graph, registry traits, WASM workers, OPFS, and the Rust-TypeScript boundary.
 - [Development guide](development.md): setup, worktrees, tests, and full local checks.

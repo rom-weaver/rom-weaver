@@ -315,6 +315,7 @@ describe("workflow source preparation", () => {
       shouldPrepareWorkflowSource("game.zip" as never, { input: { containerInputsEnabled: false } }, undefined),
     ).toBe(false);
     expect(shouldPrepareWorkflowSource("game.chd" as never, undefined, undefined)).toBe(true);
+    expect(shouldPrepareWorkflowSource("game.pbp" as never, undefined, undefined)).toBe(true);
     expect(shouldPrepareWorkflowSource("game.bin" as never, undefined, undefined)).toBe(false);
     expect(
       shouldPrepareWorkflowSource({ fileName: "game.zip", source: new Blob(["x"]) } as never, undefined, undefined),

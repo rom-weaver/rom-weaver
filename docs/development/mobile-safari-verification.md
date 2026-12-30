@@ -96,10 +96,16 @@ https://<mac-lan-ip>:5173/mobile-safari-matrix.html
 
 Tap **Run fast matrix** for format coverage, **Run exhaustive matrix** for every valid codec/level/thread interaction, or **Run archive stress** for the generated large-archive ladder. The page runs in the device browser, creates a temporary OPFS workspace, and exercises:
 
-- container round-trips for zip, 7z, chd, and z3ds
-- expected unsupported/failure paths for extract-only or invalid synthetic inputs, including zipx, tar-family formats, standalone stream formats, cso, rar, pbp, gcz, wbfs, wia, tgc, nfs, rvz, and xiso
+- container round-trips for zip, 7z, cso, zso, chd, and z3ds
+- expected unsupported/failure paths for extract-only or invalid synthetic inputs, including zipx, tar-family formats, standalone stream formats, rar, pbp, gcz, wbfs, wia, tgc, nfs, rvz, and xiso
 - patch create/apply coverage for the patch registry, including direct apply fixtures for HDiffPatch, BSP, xdelta, and VCDIFF fixture paths
 - 200 MiB and 933 MiB 7z cases, high-ratio and incompressible archives, thousands of entries, and three-level nesting
+
+Three more buttons run diagnostics:
+
+- **Run thread sweep (1-16)** repeats compression and extraction round trips. It covers each thread count from 1 to 16.
+- **Run shared-memory probe** reports the largest shared WASM memory the browser lets the page reserve. It does not fill that memory.
+- **Run memory growth probe** grows and writes shared memory in steps up to 2 GiB. The browser may reload the tab; reopen the page to see the last completed step.
 
 Archive downloads stream directly into OPFS, so the harness does not first duplicate the entire input in the JavaScript heap. Each case validates output counts, sizes, and SHA-256 where available, then terminates its worker and removes its workspace. The stress profile stops on the first failure.
 

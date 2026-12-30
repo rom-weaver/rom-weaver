@@ -1,0 +1,480 @@
+/* The player's menu: docked beside the game inside the player. */
+.rw-app .emulator-player-title > button.emulator-save-age {
+  min-block-size: 44px;
+  padding-block: 0;
+  padding-inline: var(--sp-xs);
+  margin-block: -8px;
+  font: inherit;
+  color: var(--ink-3);
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: var(--r-s);
+}
+.rw-app .emulator-player-title > button.emulator-save-age:active {
+  background: var(--well);
+}
+@media (hover: hover) {
+  .rw-app .emulator-player-title > button.emulator-save-age:hover {
+    background: var(--well);
+  }
+}
+.rw-app .emulator-menu-host {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+.rw-app .emulator-menu-host:empty {
+  display: none;
+}
+/* The menu and the messages are placed against the stage. */
+.rw-app .emulator-player-stage {
+  position: relative;
+}
+/* In fullscreen the frame takes its height from the stage. Centring it would leave the game none. */
+.rw-app .emulator-player-shell:not(.is-fullscreen) .emulator-player-stage.has-menu .emulator-player-frame {
+  align-self: center;
+}
+.rw-app .emulator-player-stage.has-menu {
+  min-block-size: min(70svh, 32rem);
+}
+.rw-app .emulator-menu {
+  --menu-inline: 30rem;
+  display: grid;
+  grid-template:
+    "top top" auto
+    "scope scope" auto
+    "tabs body" minmax(0, 1fr)
+    "restart restart" auto
+    / minmax(0, 9.5rem) minmax(0, 1fr);
+  inline-size: min(var(--menu-inline), 100%);
+  min-block-size: 0;
+  overflow: hidden;
+  font-size: 0.92rem;
+  color: var(--ink);
+  text-align: start;
+  pointer-events: auto;
+  background: var(--plate);
+  border-inline-start: 1px solid var(--seam);
+}
+.rw-app .emulator-menu-scope {
+  display: grid;
+  grid-area: scope;
+  gap: var(--sp-2xs);
+  padding: var(--sp-xs) var(--sp-s);
+  border-block-end: 1px solid var(--seam);
+}
+.rw-app .emulator-menu-scope-label {
+  font-size: 0.78rem;
+  color: var(--ink-3);
+}
+.rw-app .emulator-menu .emulator-menu-scope .seg {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.rw-app .emulator-menu .emulator-menu-scope .seg .seg-btn {
+  min-inline-size: 0;
+  padding-inline: 2px;
+  white-space: normal;
+}
+.rw-app .emulator-menu-scope-hint {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.35;
+  color: var(--ink-3);
+}
+.rw-app .emulator-menu-top {
+  display: flex;
+  flex-wrap: wrap;
+  grid-area: top;
+  gap: var(--sp-s);
+  padding: var(--sp-s);
+  border-block-end: 1px solid var(--seam);
+}
+.rw-app .emulator-menu-top .input {
+  flex: 1 1 10.5rem;
+  min-inline-size: 0;
+}
+.rw-app .emulator-menu .btn,
+.rw-app .emulator-menu .select,
+.rw-app .emulator-menu .input {
+  min-block-size: 44px;
+}
+.rw-app .emulator-menu-top .dropdown-select {
+  display: none;
+}
+.rw-app .emulator-menu-tabs {
+  display: flex;
+  flex-direction: column;
+  grid-area: tabs;
+  gap: 2px;
+  min-block-size: 0;
+  padding: var(--sp-s);
+  overflow-y: auto;
+  background: var(--plate-2);
+}
+.rw-app .emulator-menu-tab {
+  flex: none;
+  min-block-size: 44px;
+  padding: var(--sp-xs);
+  font: inherit;
+  font-weight: 600;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: var(--r-m);
+}
+.rw-app .emulator-menu-tab:active {
+  background: var(--well);
+}
+@media (hover: hover) {
+  .rw-app .emulator-menu-tab:hover {
+    background: var(--well);
+  }
+}
+.rw-app .emulator-menu-tab[aria-selected="true"] {
+  color: var(--thread-ink);
+  background: var(--thread);
+}
+.rw-app .emulator-menu-body {
+  grid-area: body;
+  min-block-size: 0;
+  padding: var(--sp-m);
+  container: emulator-menu / inline-size;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.rw-app .emulator-menu-body h4 {
+  margin: var(--sp-m) 0 var(--sp-xs);
+  font-size: 0.95rem;
+}
+.rw-app .emulator-menu-body > div:first-child > h4:first-child {
+  margin-block-start: 0;
+}
+.rw-app .emulator-menu-body p {
+  margin: 0 0 var(--sp-s);
+  color: var(--ink-3);
+}
+.rw-app .emulator-menu-body fieldset {
+  min-inline-size: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.rw-app .emulator-menu-body fieldset:disabled {
+  opacity: 0.5;
+}
+.rw-app .emulator-menu-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 10rem);
+  gap: var(--sp-xs) var(--sp-s);
+  align-items: center;
+  min-block-size: 54px;
+  padding-block: var(--sp-xs);
+  border-block-end: 1px solid var(--seam);
+}
+.rw-app .emulator-menu-row > :last-child {
+  justify-self: end;
+  max-inline-size: 100%;
+}
+.rw-app .emulator-menu-row > :is(.dropdown-select, [type="range"]) {
+  justify-self: stretch;
+  inline-size: 100%;
+}
+.rw-app .emulator-menu .dropdown-select select {
+  inline-size: 100%;
+}
+/* Under 16px, iOS zooms the page when a field gets focus. */
+.rw-app .emulator-menu :is(select, input, textarea) {
+  font-size: 1rem;
+}
+/* A list takes a line of its own where its longest choice would not fit. */
+.rw-app .emulator-menu-row[data-kind="select"] {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.rw-app .emulator-menu-row[data-kind="select"] > .emulator-menu-name {
+  flex: 1 1 8rem;
+  /* A long word moves the list to its own line instead of breaking. */
+  min-inline-size: min-content;
+}
+.rw-app .emulator-menu-row[data-kind="select"] > .dropdown-select {
+  flex: 1 0 auto;
+  inline-size: auto;
+  min-inline-size: 9rem;
+  max-inline-size: 100%;
+}
+.rw-app .emulator-menu-name {
+  display: flex;
+  gap: var(--sp-xs);
+  align-items: center;
+  min-inline-size: 0;
+  hyphens: auto;
+  overflow-wrap: break-word;
+}
+.rw-app .emulator-menu-name label {
+  display: grid;
+  align-content: center;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+}
+.rw-app .emulator-menu-name small {
+  display: block;
+  font-size: 0.82rem;
+  line-height: 1.35;
+  color: var(--ink-3);
+}
+.rw-app .emulator-menu [type="range"] {
+  min-block-size: 44px;
+}
+/* Four players on one line. */
+.rw-app .emulator-menu .seg {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0 var(--sp-xs);
+  inline-size: 100%;
+}
+.rw-app .emulator-menu .seg .seg-btn {
+  padding-inline: 2px;
+}
+/* A long word for autofire stays on one line. It spills into the gaps beside its column. */
+.rw-app .emulator-menu .emulator-binds .gtitle [aria-hidden="true"] {
+  justify-self: center;
+  white-space: nowrap;
+}
+.rw-app .emulator-menu .emulator-bind .btn {
+  min-block-size: 44px;
+}
+.rw-app .emulator-switch {
+  display: grid;
+  place-content: center;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  cursor: pointer;
+}
+.rw-app .emulator-hold {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.rw-app .emulator-menu-file {
+  cursor: pointer;
+}
+.rw-app .emulator-menu-file:focus-within {
+  outline: 2px solid var(--thread);
+}
+.rw-app .emulator-menu-file[data-disabled] {
+  cursor: default;
+  opacity: 0.4;
+}
+.rw-app .emulator-menu-restart {
+  display: flex;
+  flex-wrap: wrap;
+  grid-area: restart;
+  gap: var(--sp-s);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--sp-xs) var(--sp-m);
+  background: var(--well);
+}
+.rw-app .emulator-stop-row {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr) auto;
+  gap: var(--sp-s);
+  align-items: center;
+  padding-block-end: var(--sp-s);
+  margin-block-end: var(--sp-s);
+  border-block-end: 1px solid var(--seam);
+}
+.rw-app .emulator-stop-picture img {
+  display: block;
+  inline-size: 100%;
+  image-rendering: pixelated;
+  border-radius: var(--r-s);
+}
+.rw-app .emulator-stop-row small {
+  display: block;
+  color: var(--ink-3);
+}
+.rw-app .emulator-tiles-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 8rem);
+  gap: var(--sp-s);
+  align-items: center;
+  margin-block-end: var(--sp-s);
+}
+.rw-app .emulator-tiles-head p {
+  margin: 0;
+}
+.rw-app .emulator-tiles {
+  --smallest: 80px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--smallest), 100%), 1fr));
+  grid-auto-flow: row dense;
+  gap: var(--sp-s);
+  padding: 3px;
+  margin: 0 0 var(--sp-m);
+  list-style: none;
+}
+.rw-app .emulator-tiles.is-medium {
+  --smallest: 144px;
+}
+.rw-app .emulator-tiles.is-large {
+  --smallest: 240px;
+}
+.rw-app .emulator-tile {
+  min-inline-size: 0;
+}
+.rw-app .emulator-tile-picture {
+  display: grid;
+  place-items: center;
+  inline-size: 100%;
+  min-block-size: 44px;
+  aspect-ratio: 4 / 3;
+  padding: 0;
+  overflow: hidden;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ink-2);
+  cursor: pointer;
+  background: var(--well);
+  border: 0;
+  border-radius: var(--r-s);
+}
+.rw-app .emulator-tile-picture:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.rw-app .emulator-tile.is-marked .emulator-tile-picture {
+  box-shadow: 0 0 0 3px var(--thread);
+}
+.rw-app .emulator-tile-picture img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  image-rendering: pixelated;
+}
+.rw-app .emulator-tile-name {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: start;
+  inline-size: 100%;
+  min-block-size: 44px;
+  padding: 0 2px;
+  padding-block-start: var(--sp-xs);
+  font: inherit;
+  font-size: 0.78rem;
+  line-height: 1.3;
+  color: var(--ink);
+  text-align: start;
+  background: none;
+  border: 0;
+  border-radius: var(--r-s);
+}
+button.emulator-tile-name {
+  cursor: pointer;
+}
+.rw-app .emulator-tile-name span {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  color: var(--ink-3);
+}
+.rw-app .emulator-tile-name svg {
+  grid-row: 1;
+  grid-column: 2;
+  align-self: center;
+  inline-size: 16px;
+  block-size: 16px;
+}
+.rw-app .emulator-tile-name[aria-expanded="true"] {
+  background: var(--well);
+}
+.rw-app .emulator-tile-row,
+.rw-app .emulator-tile-tools {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: var(--sp-xs);
+}
+.rw-app .emulator-tile-row {
+  grid-column: 1 / -1;
+}
+.rw-app .emulator-menu .emulator-tile-row .btn,
+.rw-app .emulator-menu .emulator-tile-tools .btn {
+  justify-content: center;
+  min-inline-size: 0;
+  padding-inline: 2px;
+  white-space: normal;
+}
+
+@container emulator-player (max-width: 52.5rem) {
+  .rw-app .emulator-menu {
+    --menu-inline: 100%;
+    border-inline-start: 0;
+  }
+}
+@container emulator-player (min-width: 52.5rem) {
+  /* What lies over the picture stays beside the menu. The menu's script moves the picture itself. */
+  .rw-app .emulator-player-stage.has-menu .emulator-stopped {
+    margin-inline-end: 30rem;
+  }
+  .rw-app .emulator-player-stage.has-menu .emulator-player-notes {
+    inset-inline-end: 30rem;
+  }
+}
+@container emulator-player (max-width: 35rem) {
+  .rw-app .emulator-menu {
+    grid-template:
+      "top" auto
+      "scope" auto
+      "body" minmax(0, 1fr)
+      "restart" auto
+      / minmax(0, 1fr);
+  }
+  .rw-app .emulator-menu-tabs,
+  .rw-app .emulator-menu-top .emulator-menu-close {
+    display: none;
+  }
+  .rw-app .emulator-menu-top .dropdown-select {
+    /* A longer language puts the search field on its own row. Neither text is cut off then. */
+    display: block;
+    flex: 1 0 max-content;
+    max-inline-size: 100%;
+  }
+}
+
+@media (pointer: fine) {
+  .rw-app .emulator-player-shell.is-fullscreen .emulator-menu-host {
+    inset: var(--sp-m) var(--sp-m) 6rem;
+  }
+  .rw-app .emulator-player-shell.is-fullscreen .emulator-menu {
+    border: 1px solid var(--seam);
+    border-radius: var(--r-l);
+  }
+}
+
+.rw-app .emulator-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr));
+  gap: var(--sp-s);
+}
+
+.rw-app .emulator-actions .btn {
+  justify-content: flex-start;
+  height: auto;
+  min-height: max(44px, var(--ctl));
+  padding: var(--sp-xs) var(--sp-m);
+  text-align: start;
+}
+
+.rw-app .emulator-actions .btn svg {
+  flex: none;
+}

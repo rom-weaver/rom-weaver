@@ -2,7 +2,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { MARKDOWN_ROUTES } from "../../functions/markdown-routes.js";
 import { SITE_SAMPLE_PATHS } from "../../src/webapp/docs-routing.mjs";
-import { LEGACY_WORKFLOW_ROUTES, WORKFLOW_SEO_ROUTES } from "../../src/webapp/workflow-seo.mjs";
+import {
+  LEGACY_WORKFLOW_ROUTES,
+  WHATS_NEW_ROUTE,
+  WORKFLOW_ENTRY_ROUTES,
+  WORKFLOW_LOCALES,
+  WORKFLOW_SEO_ROUTES,
+} from "../../src/webapp/workflow-seo.mjs";
 import { DOCS_SCREENSHOT_NAMES } from "../docs-screenshot-manifest.mjs";
 import { createFirstSampleAssetFiles } from "../first-sample-assets.mjs";
 import { readRouteSocialCards } from "../route-social-cards.mjs";
@@ -74,7 +80,13 @@ export const writeNeutralRootStaticAssets = (distDir) => {
     fs.mkdirSync(path.dirname(outputPath), { recursive: true });
     fs.copyFileSync(sourcePath, outputPath);
   }
+  fs.appendFileSync(path.join(distDir, "_redirects"), pageSlashRedirects());
 };
+
+const pageSlashRedirects = () =>
+  `\n# Trailing-slash duplicates of the published pages.\n${slashRedirectTargets()
+    .map((route) => `${route}/ ${route} 301\n`)
+    .join("")}`;
 
 /** Writes the channel's root files: its icons, the web app manifest, and llms.txt. */
 export const writeChannelRootStaticAssets = (distDir, { channel, channelLabel, iconDir, siteOrigin }) => {
@@ -121,8 +133,17 @@ const setRootStaticAssetContentType = (requestPath, res) => {
 };
 
 /** Each published page's canonical path. The host redirects that path plus `/` to it. */
-export const slashRedirectTargets = () =>
-  MARKDOWN_ROUTES.map(({ path: routePath }) => routePath).filter((routePath) => routePath !== "/");
+const slashRedirectTargets = () => [
+  ...[...MARKDOWN_ROUTES.map(({ path: routePath }) => routePath), `/${WHATS_NEW_ROUTE.slug}`].filter(
+    (routePath) => routePath !== "/",
+  ),
+  ...WORKFLOW_LOCALES.flatMap((locale) => [
+    `/${locale.prefix}`,
+    ...[...Object.values(WORKFLOW_SEO_ROUTES), ...Object.values(WORKFLOW_ENTRY_ROUTES)]
+      .filter(({ slug }) => slug)
+      .map(({ slug }) => `/${locale.prefix}/${slug}`),
+  ]),
+];
 
 // Paths the host answers with a redirect: `_redirects` 30x rules, including the build's trailing-slash ones.
 // The service worker sends these to the network when online, so redirects run. Offline, it still serves the cached copy.

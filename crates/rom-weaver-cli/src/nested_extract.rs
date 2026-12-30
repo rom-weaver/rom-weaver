@@ -43,12 +43,13 @@ impl CliApp {
                 .unwrap_or_else(|error| error.into_inner()),
         );
         Self::append_report_warnings(&mut report, warnings);
-        let status = report.status;
-        self.reporter.emit(report.into_event(command));
-        AppRunOutcome {
-            status,
-            exit_code: status.exit_code(),
-        }
+        let event = report.into_event(command);
+        let outcome = AppRunOutcome {
+            status: event.status,
+            exit_code: event.exit_code(),
+        };
+        self.reporter.emit(event);
+        outcome
     }
 
     pub(super) fn extract_nested_archives(

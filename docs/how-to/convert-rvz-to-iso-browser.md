@@ -1,6 +1,6 @@
 # Convert RVZ to ISO online
 
-Extract a GameCube or Wii RVZ disc image to ISO locally in your browser. Use this RVZ to ISO converter without uploading your disc.
+Convert a GameCube or Wii RVZ disc image to ISO locally in your browser. No Dolphin install is needed; your disc is never uploaded.
 
 <a id="decompress-rvz-to-iso-online"></a>
 
@@ -30,13 +30,13 @@ Extract accepts one archive or disc image at a time. Add another file only after
     <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/extract-rvz-mobile-light.avif" width="1170" height="1223">
     <source type="image/avif" srcset="../screenshots/extract-rvz-desktop-light.avif" width="1770" height="924">
     <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/extract-rvz-mobile-light.webp" width="1170" height="1223">
-    <img src="../screenshots/extract-rvz-desktop-light.webp" alt="Extract with a practice RVZ and the ISO it contains in the light theme" width="1770" height="924">
+    <img src="../screenshots/extract-rvz-desktop-light.webp" alt="Extract with a practice RVZ and the ISO it contains in the light theme" width="1770" height="924" loading="lazy" decoding="async">
   </picture>
   <picture data-docs-screenshot-theme="dark">
     <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/extract-rvz-mobile-dark.avif" width="1170" height="1223">
     <source type="image/avif" srcset="../screenshots/extract-rvz-desktop-dark.avif" width="1770" height="924">
     <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/extract-rvz-mobile-dark.webp" width="1170" height="1223">
-    <img src="../screenshots/extract-rvz-desktop-dark.webp" alt="Extract with a practice RVZ and the ISO it contains in the dark theme" width="1770" height="924">
+    <img src="../screenshots/extract-rvz-desktop-dark.webp" alt="Extract with a practice RVZ and the ISO it contains in the dark theme" width="1770" height="924" loading="lazy" decoding="async">
   </picture>
   <figcaption>The practice RVZ and its extracted ISO.</figcaption>
 </figure>
@@ -64,5 +64,7 @@ Budget for the uncompressed ISO, browser working storage, and the saved download
 For example, `my-disc.rvz` yields `my-disc.iso`. If you retained the original ISO, compare its checksum with the extracted ISO using [Checksum file](https://rom-weaver.com/file-checksum), not with the RVZ hash. Keep the RVZ until you test the ISO. For repeated memory/storage failures, use [native extraction](work-with-archives.md#extract-an-iso-from-rvz).
 
 For other inputs, use [Extract files](extract-files-browser.md). [Choosing a compression format](../explanation/compression-formats.md) compares RVZ with other containers.
+
+You do not need the ISO to apply a patch. [Patch the GameCube or Wii disc](patch-gamecube-wii-games-browser.md) as RVZ.
 
 To compress the ISO again, follow [Convert ISO to RVZ](convert-to-rvz-browser.md).

@@ -98,6 +98,21 @@ export function linuxTestRunnerEnv(
   return runnerEnv;
 }
 
+export function parseShard(shard) {
+  if (!/^(?:0|[1-9]\d*)\/[1-9]\d*$/u.test(shard)) throw new Error("Mutation shard must be i/n");
+  const [index, count] = shard.split("/").map(Number);
+  if (index >= count) throw new Error("Mutation shard index exceeds shard count");
+  return [index, count];
+}
+
+export function assertSubprocessFinished(result) {
+  if (result.error || result.signal || result.status === null) {
+    throw new Error(
+      `Mutation subprocess failed: ${result.error?.message ?? result.signal ?? "no exit status"}`,
+    );
+  }
+}
+
 export function mutationArgs({
   diff,
   output,
@@ -123,9 +138,7 @@ export function mutationArgs({
   ];
   if (diff) args.push("--in-diff", diff);
   if (shard) {
-    if (!/^(?:0|[1-9]\d*)\/[1-9]\d*$/u.test(shard)) throw new Error("Mutation shard must be i/n");
-    const [index, count] = shard.split("/").map(Number);
-    if (index >= count) throw new Error("Mutation shard index exceeds shard count");
+    parseShard(shard);
     args.push("--shard", shard);
   }
   if (list) args.push("--list", "--json");
@@ -198,11 +211,7 @@ export function runMutation(
       timeout: SUBPROCESS_TIMEOUT_MS,
     },
   );
-  if (result.error || result.signal || result.status === null) {
-    throw new Error(
-      `Mutation subprocess failed: ${result.error?.message ?? result.signal ?? "no exit status"}`,
-    );
-  }
+  assertSubprocessFinished(result);
   if (mode !== "list") {
     if (!fs.existsSync(report) && mode === "diff" && result.status === 0) {
       const summary = mutationSummary({ outcomes: [] }, config);

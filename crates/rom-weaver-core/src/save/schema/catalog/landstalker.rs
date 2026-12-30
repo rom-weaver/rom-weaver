@@ -25,7 +25,7 @@ const GENS_SIZE: usize = 2 * LOGICAL_SIZE;
 // Offsets inside a slot.
 const INVENTORY: usize = 0x20;
 const GOLD: usize = 0xa5;
-/// Health is 8.8 fixed point, so the first byte counts whole hearts.
+/// Health is 8.8 fixed point. [`shown_hearts`] gives the number the game shows.
 const CURRENT_HEALTH: usize = 0xa9;
 const MAX_HEALTH: usize = 0xad;
 /// Item numbers of the worn sword, armor, boots, and ring.
@@ -153,39 +153,69 @@ fn present(field: FieldDefinition, slot: usize, read: Option<ReadValue>) -> Fiel
     })
 }
 
+/// The high byte plus one, at most 99. A zero health word shows zero.
+fn shown_hearts(bytes: &[u8], offset: usize) -> u8 {
+    if bytes[offset..offset + 2] == [0, 0] {
+        0
+    } else {
+        bytes[offset].saturating_add(1).min(HEARTS_MAXIMUM as u8)
+    }
+}
+
+// Field writes work on the shown hearts, held in the high byte until the stores below.
+fn hearts_decode_store(offset: usize) -> rules::Store {
+    byte_store(offset, None, move |bytes| {
+        shown_hearts(bytes, offset).into()
+    })
+}
+
+fn hearts_encode_stores(offset: usize) -> [rules::Store; 2] {
+    // One heart is a zero high byte, so the fraction MUST NOT be zero too. This runs first,
+    // while the high byte still holds the shown hearts.
+    let fraction = byte_store(offset + 1, None, move |bytes| {
+        if bytes[offset..offset + 2] == [1, 0] {
+            0xff
+        } else {
+            bytes[offset + 1].into()
+        }
+    });
+    let hearts = byte_store_from_original(offset, None, move |original, bytes| {
+        let value = bytes[offset];
+        Ok(i64::from(if value == shown_hearts(original, offset) {
+            original[offset]
+        } else {
+            value - 1
+        }))
+    });
+    [fraction, hearts]
+}
+
 fn stat_fields(slot: usize) -> impl Iterator<Item = FieldDefinition> {
     let base = slot_base(slot);
-    [
-        ("gold", "gold", GOLD, Storage::U16Be, 0, GOLD_MAXIMUM),
-        (
-            "current_health",
-            "current health in hearts",
-            CURRENT_HEALTH,
-            Storage::U8,
-            1,
-            HEARTS_MAXIMUM,
-        ),
-        (
-            "max_health",
-            "maximum health in hearts",
-            MAX_HEALTH,
-            Storage::U8,
-            1,
-            HEARTS_MAXIMUM,
-        ),
-    ]
-    .into_iter()
-    .map(move |(id, label, offset, storage, minimum, maximum)| {
-        let field = FieldDefinition::new(
+    let field = move |id: &str, label: &str, offset: usize, storage: Storage| {
+        FieldDefinition::new(
             format!("slot_{}.nigel.{id}", slot + 1),
             format!("Slot {} {label}", slot + 1),
             base + offset,
             storage,
         )
-        .min(minimum)
-        .max(maximum);
-        present(field, slot, None)
-    })
+    };
+    let gold = field("gold", "gold", GOLD, Storage::U16Be)
+        .min(0)
+        .max(GOLD_MAXIMUM);
+    let health = [
+        ("current_health", "current health in hearts", CURRENT_HEALTH),
+        ("max_health", "maximum health in hearts", MAX_HEALTH),
+    ]
+    .into_iter()
+    .map(move |(id, label, offset)| {
+        let field = field(id, label, offset, Storage::U8)
+            .min(1)
+            .max(HEARTS_MAXIMUM);
+        let read = ReadValue::new(move |bytes| Ok(shown_hearts(bytes, base + offset).into()));
+        present(field, slot, Some(read))
+    });
+    std::iter::once(present(gold, slot, None)).chain(health)
 }
 
 fn item_fields(slot: usize) -> impl Iterator<Item = (Nibble, FieldDefinition)> {
@@ -229,14 +259,11 @@ fn equipped_store(slot: usize) -> rules::Store {
 
 // A slot the game would erase MUST keep its bytes.
 fn checksum_store(slot: usize) -> rules::Store {
-    let stored = slot_base(slot) + CHECKSUM;
-    byte_store_from_original(stored, None, move |original, bytes| {
-        Ok(i64::from(if is_used(original, slot) {
-            checksum(bytes, slot)
-        } else {
-            bytes[stored]
-        }))
-    })
+    valid_block_checksum_store(
+        scalar(slot_base(slot) + CHECKSUM, Storage::U8),
+        move |original| is_used(original, slot),
+        move |bytes| checksum(bytes, slot).into(),
+    )
 }
 
 fn fields() -> Vec<FieldDefinition> {
@@ -254,6 +281,10 @@ fn definition((size, lane): (usize, Lane)) -> GameDefinition {
             stores.push(nibble.encode_store());
         }
         let base = slot_base(slot);
+        for offset in [base + CURRENT_HEALTH, base + MAX_HEALTH] {
+            decode.push(hearts_decode_store(offset));
+            stores.extend(hearts_encode_stores(offset));
+        }
         stores.push(within_maximum(
             scalar(base + CURRENT_HEALTH, Storage::U8),
             scalar(base + MAX_HEALTH, Storage::U8),
@@ -366,20 +397,20 @@ pub(super) mod tests {
 
     #[test]
     fn writes_each_stat_and_item_within_its_limits() {
-        // ID, offset in the used lane, width, minimum, maximum.
+        // ID, offset in the used lane, width, minimum, maximum, shown minus stored.
         let stats = [
-            ("slot_1.nigel.gold", 0xbd, 2, 0, 65535),
-            ("slot_1.nigel.current_health", 0xc1, 1, 1, 12),
-            ("slot_1.nigel.max_health", 0xc5, 1, 10, 99),
-            ("slot_2.nigel.gold", 0x4bd, 2, 0, 65535),
+            ("slot_1.nigel.gold", 0xbd, 2, 0, 65535, 0),
+            ("slot_1.nigel.current_health", 0xc1, 1, 1, 13, 1),
+            ("slot_1.nigel.max_health", 0xc5, 1, 11, 99, 1),
+            ("slot_2.nigel.gold", 0x4bd, 2, 0, 65535, 0),
         ];
         let file = odd(&image());
-        for (id, offset, width, minimum, maximum) in stats {
+        for (id, offset, width, minimum, maximum, bias) in stats {
             for value in [minimum, maximum] {
                 let output = lane(&run(&file, &[(id, number(value))]).unwrap());
                 assert_eq!(
                     output[offset..offset + width],
-                    value.to_be_bytes()[4 - width..],
+                    (value - bias).to_be_bytes()[4 - width..],
                     "{id}"
                 );
             }
@@ -409,13 +440,48 @@ pub(super) mod tests {
             assert_eq!(code(&file, id, value), "save_value_range", "{id}");
         }
         assert_eq!(
-            code(&file, "slot_1.nigel.current_health", 13),
+            code(&file, "slot_1.nigel.current_health", 14),
             "landstalker_current_above_maximum"
         );
         assert_eq!(
             code(&file, "slot_1.equipment.magic_sword", 0),
             "landstalker_equipped_item"
         );
+    }
+
+    #[test]
+    fn shows_and_writes_the_hearts_the_game_draws() {
+        // Health words and the hearts they show. `$03FF` is a new game.
+        for (word, hearts) in [
+            ([0x03, 0xff], 4),
+            ([0x00, 0x80], 1),
+            ([0x00, 0x00], 0),
+            ([0x62, 0xff], 99),
+            ([0x70, 0x00], 99),
+        ] {
+            let mut logical = image();
+            logical[0xc1..0xc3].copy_from_slice(&word);
+            logical[0xc5..0xc7].copy_from_slice(&[0x70, 0x00]);
+            reseal(&mut logical);
+            let file = odd(&logical);
+            let values = test_values(schemas, GENS, &file);
+            assert_eq!(values["slot_1.nigel.current_health"], number(hearts));
+            // An edit elsewhere keeps the health words, even ones past the cap.
+            let output = lane(&run(&file, &[("slot_1.nigel.gold", number(1))]).unwrap());
+            assert_eq!(output[0xc1..0xc3], word);
+            assert_eq!(output[0xc5..0xc7], [0x70, 0x00]);
+        }
+        let mut logical = image();
+        logical[0xc1..0xc3].copy_from_slice(&[0x03, 0x00]);
+        reseal(&mut logical);
+        let file = odd(&logical);
+        for (hearts, word) in [(1, [0x00, 0xff]), (2, [0x01, 0x00])] {
+            let edit = [("slot_1.nigel.current_health", number(hearts))];
+            let output = lane(&run(&file, &edit).unwrap());
+            assert_eq!(output[0xc1..0xc3], word, "{hearts}");
+        }
+        let edit = [("slot_1.nigel.max_health", number(99))];
+        assert_eq!(lane(&run(&file, &edit).unwrap())[0xc5..0xc7], [0x62, 0xff]);
     }
 
     #[test]
@@ -453,19 +519,10 @@ pub(super) mod tests {
             .iter()
             .map(|(id, value)| (id.as_str(), value.clone()))
             .collect();
-        assert_eq!(run(&file, &edits).unwrap(), file);
         assert_eq!(values["slot_1.items.ekeeke"], number(4));
         assert_eq!(values["slot_1.equipment.sword_of_ice"], number(0));
         assert!(!values.keys().any(|id| id.starts_with("slot_3.")));
-        // One real edit beside every current value changes only its bytes.
-        let mut all = edits.clone();
-        all.retain(|(id, _)| *id != "slot_1.nigel.gold");
-        all.push(("slot_1.nigel.gold", number(1)));
-        let output = run(&file, &all).unwrap();
-        assert_eq!(
-            changed_offsets(&file, &output),
-            [2 * 0xbd + 1, 2 * 0xbe + 1, 2 * 0x417 + 1]
-        );
+        assert_current_values_keep_bytes(run, &file, &edits, ("slot_1.nigel.gold", number(7)));
     }
 
     #[test]

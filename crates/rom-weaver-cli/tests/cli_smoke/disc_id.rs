@@ -10,7 +10,7 @@ fn data_track(sectors: usize, volume: u32) -> Vec<u8> {
         sector[1..11].fill(0xff);
         sector[15] = 2;
         for (index, byte) in sector[24..24 + 2048].iter_mut().enumerate() {
-            // Sectors 40 to 71 repeat, so the CHD stores some hunks as copies of an earlier one.
+            // Sectors 40 to 71 repeat. The CHD stores some hunks as copies of an earlier one.
             *byte = (index * 7 + if (40..72).contains(&lba) { 0 } else { lba }) as u8;
         }
         if lba == 16 {
@@ -162,7 +162,7 @@ fn a_disc_without_one_id_for_every_container_reports_none() {
     )
     .expect("cue");
 
-    // An uncompressed CHD has no hunk CRCs, and a DVD CHD already carries the SHA-1 of its ISO.
+    // An uncompressed CHD has no hunk CRCs. A DVD CHD already carries the SHA-1 of its ISO.
     let uncompressed = temp.child("uncompressed.chd");
     compress(cue.path(), uncompressed.path(), &["--codec", "store"]);
     let iso = temp.child("disc.iso");

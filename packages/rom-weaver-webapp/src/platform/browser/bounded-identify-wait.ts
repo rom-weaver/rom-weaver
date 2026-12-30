@@ -45,8 +45,8 @@ const boundIdentifyWait = <T, F>(
   });
 
 /**
- * Wait for identification data the user asked for, however long it takes, until they cancel. A cancel
- * rejects at once and keeps the next lookup from waiting for the same stalled download.
+ * Wait for identification data the user asked for, however long it takes, until they cancel.
+ * A cancel rejects at once. It also stops the next lookup waiting on the same stalled download.
  */
 const waitForIdentifyDownload = async <T>(work: Promise<T>, signal: AbortSignal | undefined): Promise<T> => {
   // An already aborted signal rejects before `work` is awaited.

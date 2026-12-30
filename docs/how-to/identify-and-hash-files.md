@@ -60,7 +60,7 @@ The length sets the algorithm: CRC32, MD5, SHA-1, or SHA-256. If you also know t
 
 ## Install the default identify data
 
-Release packages include the default local database. After a Cargo or binary-only install, install the database that matches the CLI release:
+Release binaries have the local database built in, optional groups included, so there is nothing to install. A source build such as `cargo install` has none. Install the database that matches the CLI release:
 
 ```bash
 rom-weaver setup
@@ -72,7 +72,7 @@ Then identify as usual; the command finds the installed pack on its own:
 rom-weaver identify --input game.bin
 ```
 
-Check what is installed with `rom-weaver database list`. A result with `"condition": "database_required"` means the detected platform's pack is not installed; identify never downloads one itself. Install the database with `rom-weaver setup`, or point `--database-dir` at an existing one.
+Check what is installed with `rom-weaver database list`. A `"condition": "database_required"` result means the detected platform's pack is missing, or none is available. `identify` never downloads a pack itself. Install the database with `rom-weaver setup`, or point `--database-dir` at an existing one.
 
 ## Install an optional group
 
@@ -80,7 +80,7 @@ Choose `optional-arcade`, `optional-computers`, `optional-engines`, `optional-mo
 
 The `optional-computers` group contains the supported computer systems.
 
-Install one group:
+Release binaries already include these groups. With a source build, install one group:
 
 ```bash
 rom-weaver database install-group optional-computers
@@ -153,7 +153,7 @@ When Identify cannot name a file, the command lists it with the reason and write
 rom-weaver probe --input game.iso
 ```
 
-`probe` reports the detected format, platform, and copier header. For a cartridge ROM, it also shows the [header fields](../reference/cli.md#header-fields): title, region, save type, checksum, and more. The command also answers to `rom-weaver inspect`.
+`probe` reports the detected format, platform, and copier header. For a cartridge ROM, it also shows the [header fields](../reference/cli.md#header-fields). These include title, region, save type, and checksum. The command also answers to `rom-weaver inspect`.
 
 Point it at an archive and it looks inside:
 
@@ -194,7 +194,7 @@ rom-weaver checksum hello-world.nes --algo ra --digest
 rom-weaver checksum hello-world.nes --algo md5 --digest
 ```
 
-For `hello-world.nes`, the practice ROM from [the first CLI tutorial](../tutorials/cli-first-weave.md#practice-patch-creation-and-weaves), the RA hash is `1382ef83648c8d89a6ce7d2260657824`. The MD5 is `df0e55e0f744b2d9734ef90e4454aa8f`. They differ because the RA hash leaves out the 16-byte NES header. An MD5 that differs from a RetroAchievements hash therefore does not show that the ROM differs.
+For `hello-world.nes`, the practice ROM from [the first CLI tutorial](../tutorials/cli-first-weave.md#practice-patch-creation-and-weaves), the RA hash is `1382ef83648c8d89a6ce7d2260657824`. The MD5 is `df0e55e0f744b2d9734ef90e4454aa8f`. They differ because the RA hash leaves out the 16-byte Nintendo Entertainment System (NES) header. An MD5 that differs from a RetroAchievements hash therefore does not show that the ROM differs.
 
 `rom-weaver identify --hash` treats every 32-character value as an MD5. Look up the MD5 with it, not the RA hash. The [checksum support reference](../reference/formats.md#checksum-support) explains when a file has no RA hash, such as for a byte range or a streamed disc image.
 

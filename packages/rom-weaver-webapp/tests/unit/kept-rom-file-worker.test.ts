@@ -83,3 +83,22 @@ describe("kept ROM proxy writes", () => {
     expect(access.close).toHaveBeenCalledOnce();
   });
 });
+
+describe("kept ROM folder that does not exist", () => {
+  const root = {
+    getDirectoryHandle: async () => {
+      throw new DOMException("missing", "NotFoundError");
+    },
+  } as unknown as FileSystemDirectoryHandle;
+  const run = (action: "list" | "read" | "remove") =>
+    handleKeptRomFile({ type: "kept-rom-file", action, requestId: action, name }, Promise.resolve(root));
+
+  it("lists nothing and treats a removal as done", async () => {
+    expect(await run("list")).toEqual({ type: "kept-rom-file-result", requestId: "list", names: [] });
+    expect(await run("remove")).toEqual({ type: "kept-rom-file-result", requestId: "remove" });
+  });
+
+  it("reports a read as not found", async () => {
+    expect((await run("read")).error).toMatchObject({ name: "NotFoundError" });
+  });
+});

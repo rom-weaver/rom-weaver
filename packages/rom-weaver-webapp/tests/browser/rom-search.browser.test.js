@@ -115,7 +115,7 @@ afterEach(() => {
 
 test("one box takes a checksum or a name, with no platform to choose first", async () => {
   expect(getForm().querySelector("label").textContent).toBe("Identify by checksum or game name");
-  expect(getInput().placeholder).toBe("Game, system, or checksum");
+  expect(getInput().placeholder).toBe("Game, ID, system, or checksum");
   expect(getInput().disabled).toBe(false);
   expect(document.querySelector("select")).toBeNull();
   expect(getForm().querySelector('button[type="submit"]')).toBeNull();

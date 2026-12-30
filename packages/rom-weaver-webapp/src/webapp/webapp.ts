@@ -31,7 +31,11 @@ import {
   type RequestedOutput,
   removeCreatorModeFromSearch,
 } from "./app-routes.ts";
-import { readWorkflowEntryFromPathname } from "./workflow-seo.mjs";
+import {
+  localizedWorkflowSlug,
+  readWorkflowEntryFromPathname,
+  readWorkflowLocaleFromPathname,
+} from "./workflow-seo.mjs";
 import { readDocsSlugFromPathname } from "./docs-routing.mjs";
 import { recordFirstVisit } from "./last-seen-version.ts";
 import { installLogStore } from "./log-store.ts";
@@ -58,6 +62,7 @@ import { readUrlSessionRequest } from "./url-session/url-session-request.ts";
 import { createWebappRootController } from "./webapp-controller.ts";
 import { readPwaState } from "./components/shell.tsx";
 import { getSoftNavigationUrl } from "./soft-navigation.ts";
+import { consumePendingConsoleRouteRebase } from "./use-unified-dialog.ts";
 import { resolveThreads, selectViewWithTransition, WebappRoot } from "./webapp-root.tsx";
 import { preloadDocsRouteHtml, preloadWorkflowRoute } from "./workflow-routes.tsx";
 import {
@@ -258,28 +263,41 @@ let isNotFoundPage = document.documentElement.dataset.page === "not-found" || ma
 // Old weave links used the Apply route's query/hash state. Keep guided
 // samples and URL sessions shareable, but replace their route before React
 // chooses a workflow. Direct ROM/patch sessions remain on Apply.
+const legacyWorkflowPath = (pathname: string): string =>
+  pathname
+    .replace(/\/(?:apply-patches|apply-patch)(?:\.html|\/index\.html|\/)?$/iu, "/apply-rom-patches")
+    .replace(/\/(?:weave-patches|bundle-patches|bundle|weave)(?:\.html|\/index\.html|\/)?$/iu, "/weave-rom-patches");
+
+const legacyWeaveTargetView = (url: URL, currentView: WebappView | null): WebappView | null => {
+  const params = url.searchParams;
+  const hasWeaveSession = params.has("weave") || params.has("bundle");
+  const onPatcher = currentView === "patcher";
+  const hasLegacyGuide = onPatcher && ["weave", "bundle"].includes(params.get("guide") || "");
+  const hasLegacyHash = onPatcher && ["#weave", "#bundle"].includes(url.hash.toLowerCase());
+  // A weave link on the Emulator page asks to play it.
+  if (hasWeaveSession) return currentView === "test" ? null : "weave";
+  if (hasLegacyGuide || hasLegacyHash) return "weave";
+  return params.has("rom") || params.has("patch") ? "patcher" : null;
+};
+
 const replaceLegacyWeaveRoute = (): boolean => {
   if (isNotFoundPage) return false;
   let currentUrl = new URL(window.location.href);
-  const renamedPath = currentUrl.pathname
-    .replace(/\/(?:apply-patches|apply-patch)(?:\.html|\/index\.html|\/)?$/iu, "/apply-rom-patches")
-    .replace(/\/(?:weave-patches|bundle-patches|bundle|weave)(?:\.html|\/index\.html|\/)?$/iu, "/weave-rom-patches");
+  const renamedPath = legacyWorkflowPath(currentUrl.pathname);
   const routeWasRenamed = renamedPath !== currentUrl.pathname;
   if (routeWasRenamed) {
     currentUrl.pathname = renamedPath;
     window.history.replaceState(window.history.state, "", currentUrl);
     currentUrl = new URL(window.location.href);
   }
-  const params = currentUrl.searchParams;
+  const locale = readWorkflowLocaleFromPathname(currentUrl.pathname, APP_BASE_PATH) ?? "en";
   const currentView = matchAppRoute(currentUrl.pathname);
-  const hasWeaveSession = params.has("weave") || params.has("bundle");
-  const hasDirectSession = !hasWeaveSession && (params.has("rom") || params.has("patch"));
-  const hasLegacyWeaveGuide = currentView === "patcher" && ["weave", "bundle"].includes(params.get("guide") || "");
-  const hasLegacyWeaveHash = currentView === "patcher" && ["#weave", "#bundle"].includes(currentUrl.hash.toLowerCase());
-  const targetView =
-    hasWeaveSession || hasLegacyWeaveGuide || hasLegacyWeaveHash ? "weave" : hasDirectSession ? "patcher" : null;
+  const targetView = legacyWeaveTargetView(currentUrl, currentView);
   if (!targetView || currentView === targetView) return routeWasRenamed;
-  const nextUrl = new URL(targetView === "weave" ? "weave-rom-patches" : "apply-rom-patches", readAppBaseUrl());
+  const nextUrl = new URL(
+    localizedWorkflowSlug(targetView === "weave" ? "weave-rom-patches" : "apply-rom-patches", locale),
+    readAppBaseUrl(),
+  );
   nextUrl.search = currentUrl.search;
   window.history.replaceState(window.history.state, "", nextUrl);
   return true;
@@ -308,8 +326,8 @@ const dropCreatorModeFromUrl = () => {
 };
 takeCreatorModeFromUrl();
 
-// `?output=chd` on a Compress URL follows the same one-shot rule as `?mode=`: it is held until the
-// reader leaves Compress and leaves the address bar once a render hands it to the root.
+// Like `?mode=`, `?output=chd` leaves the URL once the root receives it.
+// Compress keeps the requested format until the reader leaves or resets the page.
 let pendingRequestedOutput: RequestedOutput | null = null;
 let requestedOutputInUrl = false;
 const takeRequestedOutputFromUrl = () => {
@@ -568,6 +586,51 @@ const readHydrationView = (): WebappView =>
 
 const readHydrationAlphaToolsEnabled = (): boolean => document.documentElement.dataset.alphaToolsEnabled === "true";
 
+/** Finds the mount element on the first render and creates the root there, unless its shell can be hydrated. */
+const prepareAppRoot = (): { appRootElement: HTMLElement | null; shouldHydrate: boolean } => {
+  const appRootElement = document.getElementById("webapp-root");
+  if (!appRootElement) return { appRootElement, shouldHydrate: false };
+  hadPrerenderedShell = appRootElement.childElementCount > 0;
+  // Without a prerendered shell nothing is on screen to keep settled.
+  // So the busy-phase CSS MUST NOT postpone panel-in until aria-busy releases.
+  if (!hadPrerenderedShell) appRootElement.dataset.shellAbsent = "true";
+  // Always drained, shell or not, so the inline capture listener stops here.
+  captureShellClicks();
+  // A not-found page over any other document has no markup to adopt.
+  const servedNotFoundDocument = document.documentElement.dataset.page === "not-found";
+  const shouldHydrate = hadPrerenderedShell && !weaveRouteWasReplaced && (!isNotFoundPage || servedNotFoundDocument);
+  if (!shouldHydrate) appRoot = createRoot(appRootElement);
+  return { appRootElement, shouldHydrate };
+};
+
+const createHydrationState = (state: WebappRootProps["state"]): WebappRootProps["state"] => {
+  const settings = {
+    // The prerendered shell knows only the built-in defaults; server defaults apply after hydration.
+    ...getBuiltInDefaultSettings(),
+    alphaToolsEnabled: readHydrationAlphaToolsEnabled(),
+    language: document.documentElement.dataset.shellLanguage || document.documentElement.lang || "en",
+    // index.html also paints the runtime chip from this flag, so the first client render MUST agree.
+    offlineCopyEnabled: document.documentElement.dataset.offlineCopyEnabled !== "false",
+    // index.html paints the thread count from saved settings alone, before host-config/settings.js runs.
+    threads: loadSettings(settingsStorage, getBuiltInDefaultSettings()).threads,
+  };
+  return {
+    ...state,
+    currentView: readHydrationView(),
+    draftSettings: { ...settings },
+    settings,
+    startup: { message: "", status: "ready" as const },
+  };
+};
+
+/** Forgets the URL's one-time view requests once another view is open. Also takes them out of the address bar. */
+const dropServedUrlRequests = (currentView: WebappView, shouldHydrate: boolean) => {
+  if (currentView !== "creator") pendingCreatorMode = null;
+  if (!shouldHydrate) dropCreatorModeFromUrl();
+  if (currentView !== "compress") pendingRequestedOutput = null;
+  if (!shouldHydrate) dropRequestedOutputFromUrl();
+};
+
 const renderWebappRoot = (): undefined => {
   // Suppress all renders (including reactive ones from the service worker state machine) while the boot
   // gate is closed, so the un-isolated first document stays on the static background until the SW reload.
@@ -577,50 +640,13 @@ const renderWebappRoot = (): undefined => {
     renderQueuedWhileHydrating = true;
     return undefined;
   }
-  let appRootElement: HTMLElement | null = null;
-  let shouldHydrate = false;
-  if (!appRoot) {
-    appRootElement = document.getElementById("webapp-root");
-    if (appRootElement) {
-      hadPrerenderedShell = appRootElement.childElementCount > 0;
-      // Without a prerendered shell nothing is on screen to keep settled, so the
-      // busy-phase CSS must not postpone panel-in until aria-busy releases.
-      if (!hadPrerenderedShell) appRootElement.dataset.shellAbsent = "true";
-      // Always drained, shell or not, so the inline capture listener stops here.
-      captureShellClicks();
-      // A not-found page over any other document has no markup to adopt.
-      const servedNotFoundDocument = document.documentElement.dataset.page === "not-found";
-      shouldHydrate = hadPrerenderedShell && !weaveRouteWasReplaced && (!isNotFoundPage || servedNotFoundDocument);
-      if (!shouldHydrate) appRoot = createRoot(appRootElement);
-    }
-  }
+  const { appRootElement, shouldHydrate } = appRoot ? { appRootElement: null, shouldHydrate: false } : prepareAppRoot();
   const serviceWorkerCache = serviceWorkerClient.getState();
   const state = webappController.getState();
-  if (state.currentView !== "creator") pendingCreatorMode = null;
-  if (!shouldHydrate) dropCreatorModeFromUrl();
-  if (state.currentView !== "compress") pendingRequestedOutput = null;
-  if (!shouldHydrate) dropRequestedOutputFromUrl();
-  const hydrationSettings = shouldHydrate
-    ? {
-        // The prerendered shell knows only the built-in defaults; server defaults apply after hydration.
-        ...getBuiltInDefaultSettings(),
-        alphaToolsEnabled: readHydrationAlphaToolsEnabled(),
-        language: document.documentElement.dataset.shellLanguage || document.documentElement.lang || "en",
-        // index.html also paints the runtime chip from this flag, so the first client render must agree.
-        offlineCopyEnabled: document.documentElement.dataset.offlineCopyEnabled !== "false",
-        // index.html paints the thread count from saved settings alone, before host-config/settings.js runs.
-        threads: loadSettings(settingsStorage, getBuiltInDefaultSettings()).threads,
-      }
-    : state.settings;
-  const rootState: WebappRootProps["state"] = shouldHydrate
-    ? {
-        ...state,
-        currentView: readHydrationView(),
-        draftSettings: { ...hydrationSettings },
-        settings: hydrationSettings,
-        startup: { message: "", status: "ready" as const },
-      }
-    : state;
+  dropServedUrlRequests(state.currentView, shouldHydrate);
+  const rootState: WebappRootProps["state"] = shouldHydrate ? createHydrationState(state) : state;
+  // The prerendered shell cannot know the query. A reset page MUST NOT load it again.
+  const isUrlSpent = shouldHydrate || pageResetKey > 0;
   const webappRoot = createElement(WebappClientRoot, {
     actions: {
       onCancelConfirmation: () => closeConfirmationDialog(false),
@@ -692,7 +718,7 @@ const renderWebappRoot = (): undefined => {
               message: error instanceof Error ? error.message : String(error),
             });
           });
-          // A game can read its ROM from a stored file that the sweep below removes, so close the games first.
+          // Close the games first. A game can read its ROM from a stored file the sweep below removes.
           disposeAllEntries();
           const cleanup = resetBrowserTransientOpfs().catch((error: unknown) => {
             logger.warn("Reset OPFS cleanup failed", {
@@ -700,6 +726,8 @@ const renderWebappRoot = (): undefined => {
             });
           });
           webappController.resetPage();
+          pendingRequestedOutput = null;
+          pendingCreatorMode = null;
           pageResetKey += 1;
           renderWebappRoot();
           await cleanup;
@@ -713,6 +741,7 @@ const renderWebappRoot = (): undefined => {
       onSelectView: (view, options) => {
         // A routed drop can recover the missing-page document without losing its files.
         isNotFoundPage = false;
+        if (document.documentElement.dataset.page === "not-found") document.documentElement.dataset.page = "app";
         webappController.selectView(view, options);
       },
       onStartGuide: (guide) => {
@@ -745,12 +774,12 @@ const renderWebappRoot = (): undefined => {
     workflowEntry: readWorkflowEntryFromPathname(window.location.pathname, APP_BASE_PATH),
     // The prerendered shell cannot know the query; the render after hydration applies it.
     creatorMode: shouldHydrate ? null : pendingCreatorMode,
-    requestedOutput: shouldHydrate || pageResetKey > 0 ? null : pendingRequestedOutput,
+    requestedOutput: shouldHydrate ? null : pendingRequestedOutput,
     notFound: isNotFoundPage,
     pageUpdate: getPageUpdateState({ ready: !shouldHydrate && isPageUpdateReady() }),
     serviceWorkerCache,
     state: rootState,
-    urlSession: shouldHydrate || pageResetKey > 0 ? null : urlSessionParse.request ? urlSessionParse : null,
+    urlSession: !isUrlSpent && urlSessionParse.request ? urlSessionParse : null,
     key: pageResetKey,
   });
   if (shouldHydrate && appRootElement) {
@@ -805,7 +834,7 @@ if (typeof window !== "undefined" && typeof window.addEventListener === "functio
   // "Hide practice-run links" on the sample link persists through the
   // settings so the Settings panel checkbox can bring it back.
   window.addEventListener(ONBOARDING_DISMISS_EVENT, () => webappController.setOnboardingEnabled(false));
-  // "Don't ask" on the support prompt does the same, so its Settings switch can bring it back.
+  // "Don't ask" on the support prompt also turns the setting off. The Settings switch can bring it back.
   window.addEventListener(SUPPORT_PROMPT_OFF_EVENT, () => webappController.setSupportPromptEnabled(false));
   // A real page unload - reload, address bar, closing the tab - is the one
   // exit the app cannot soft-navigate. Everything else that could lose staged
@@ -820,6 +849,7 @@ if (typeof window !== "undefined" && typeof window.addEventListener === "functio
     replaceLegacyWeaveRoute();
     const view = matchAppRoute();
     if (!view) return;
+    webappController.syncRouteLanguage();
     const guide = readGuidedSampleFromSearch(window.location.search);
     const applyRoute = () => {
       const selectedView = webappController.selectView(view, { historyMode: "none" });
@@ -852,7 +882,11 @@ if (typeof window !== "undefined" && typeof window.addEventListener === "functio
 
   // Back/forward carries the browser's own scroll restoration; only a click
   // decides where the reader lands.
-  window.addEventListener("popstate", () => syncRouteFromUrl());
+  window.addEventListener("popstate", () => {
+    const rebasedUrl = consumePendingConsoleRouteRebase();
+    if (rebasedUrl) window.history.replaceState(window.history.state, "", rebasedUrl);
+    syncRouteFromUrl();
+  });
   document.addEventListener("click", (event) => {
     if (isNotFoundPage) return;
     if (!(event.target instanceof Element)) return;
@@ -886,8 +920,11 @@ const initializeWebapp = () => {
   webappController.setStartupState("loading");
   renderWebappRoot();
 
-  // Weave sessions open the weave workflow. Direct ROM/patch sessions use Apply.
-  const initialMode = urlSessionParse.request?.kind === "weave" ? "weave" : matchAppRoute() || "patcher";
+  // Weave sessions open the weave workflow, except on the Emulator page, which plays them. Direct
+  // ROM/patch sessions use Apply.
+  const routeView = matchAppRoute();
+  const opensWeave = urlSessionParse.request?.kind === "weave" && routeView !== "test";
+  const initialMode = opensWeave ? "weave" : routeView || "patcher";
   webappController.setStartupState("ready");
   webappController.activateInitialView(initialMode, {
     fallbackOnError: true,

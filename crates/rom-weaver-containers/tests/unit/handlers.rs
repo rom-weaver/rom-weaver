@@ -37,7 +37,7 @@ mod tests {
     use rom_weaver_core::codecs::encode_xz_preset;
     use rom_weaver_core::{
         CancellationToken, ContainerHandlerOperations, NoopProgressSink, OperationContext,
-        RomWeaverError, ThreadBudget, ThreadCapability, ThreadExecution, UnsupportedOp,
+        RomWeaverError, ThreadBudget, ThreadCapability, ThreadExecution,
     };
 
     const TEST_CSO_BLOCK_BYTES: usize = 2 * 1024;
@@ -454,12 +454,19 @@ mod tests {
                     codec: None,
                     level: None,
                     parent: None,
+                    overwrite: false,
                 },
                 &test_context(&temp_dir, 1),
             )
             .expect_err("extract-only create should be rejected");
         assert!(
-            error.to_string().contains("extract-only"),
+            matches!(
+                &error,
+                RomWeaverError::Unsupported(rom_weaver_core::UnsupportedOp::ExtractOnlyCreate {
+                    format: actual,
+                    ..
+                }) if actual == format
+            ),
             "unexpected error for {format}: {error}"
         );
 
@@ -645,8 +652,8 @@ mod tests {
             names,
             vec![
                 "zip", "zipx", "7z", "rar", "tar", "tar.gz", "tar.bz2", "tar.xz", "gz", "bz2",
-                "xz", "zst", "lz4", "ecm", "cso", "pbp", "chd", "gc-ciso", "gcz", "wia", "tgc",
-                "nfs", "wbfs", "rvz", "z3ds", "cia", "xiso"
+                "xz", "zst", "lz4", "ecm", "cso", "zso", "pbp", "chd", "gc-ciso", "gcz", "wia",
+                "tgc", "nfs", "wbfs", "rvz", "z3ds", "cia", "xiso"
             ]
         );
     }
@@ -695,7 +702,9 @@ mod tests {
         // A z3ds variant extension maps to the z3ds handler.
         assert_eq!(resolved_name("game.zcia"), Some("z3ds"));
         // Extract-only containers still resolve; the create capability is the caller's concern.
+        assert_eq!(resolved_name("disc.wia"), Some("wia"));
         assert_eq!(resolved_name("disc.cso"), Some("cso"));
+        assert_eq!(resolved_name("disc.zso"), Some("zso"));
         // Only an explicit extract converts a CIA, so the output name picks nothing.
         assert_eq!(resolved_name("game.cia"), None);
         // Unknown / non-container extensions and extensionless names resolve to nothing.
@@ -774,6 +783,7 @@ mod tests {
             codec: None,
             level: None,
             parent: None,
+            overwrite: false,
         };
         (request, temp_dir)
     }
@@ -955,20 +965,20 @@ mod tests {
     }
 
     #[test]
-    fn wbfs_capabilities_are_extract_only() {
+    fn wbfs_capabilities_support_parallel_create_and_extract() {
         let registry = ContainerRegistry::new();
         let handler = registry.find_by_name("wbfs").expect("wbfs handler");
         let capabilities = handler.capabilities();
         assert!(capabilities.probe_details);
         assert!(capabilities.extract);
-        assert!(!capabilities.create);
+        assert!(capabilities.create);
         assert_eq!(
             capabilities.extract_threads,
             ThreadCapability::parallel(None)
         );
         assert_eq!(
             capabilities.create_threads,
-            ThreadCapability::single_threaded()
+            ThreadCapability::parallel(None)
         );
     }
 
@@ -1027,38 +1037,40 @@ mod tests {
     }
 
     #[test]
-    fn cso_capabilities_are_extract_only() {
+    fn cso_and_zso_capabilities_are_create_and_extract() {
         let registry = ContainerRegistry::new();
-        let handler = registry.find_by_name("cso").expect("cso handler");
-        let capabilities = handler.capabilities();
-        assert!(capabilities.probe_details);
-        assert!(capabilities.extract);
-        assert!(!capabilities.create);
-        assert_eq!(
-            capabilities.extract_threads,
-            expected_parallel_or_single_for_wasm_threads()
-        );
-        assert_eq!(
-            capabilities.create_threads,
-            ThreadCapability::single_threaded()
-        );
+        for format in ["cso", "zso"] {
+            let handler = registry.find_by_name(format).expect("block image handler");
+            let capabilities = handler.capabilities();
+            assert!(capabilities.probe_details);
+            assert!(capabilities.extract);
+            assert!(capabilities.create);
+            assert_eq!(
+                capabilities.extract_threads,
+                expected_parallel_or_single_for_wasm_threads()
+            );
+            assert_eq!(
+                capabilities.create_threads,
+                expected_parallel_or_single_for_wasm_threads()
+            );
+        }
     }
 
     #[test]
-    fn pbp_capabilities_report_parallel_extract_threads() {
+    fn pbp_capabilities_report_parallel_extract_and_create_threads() {
         let registry = ContainerRegistry::new();
         let handler = registry.find_by_name("pbp").expect("pbp handler");
         let capabilities = handler.capabilities();
         assert!(capabilities.probe_details);
         assert!(capabilities.extract);
-        assert!(!capabilities.create);
+        assert!(capabilities.create);
         assert_eq!(
             capabilities.extract_threads,
             expected_parallel_or_single_for_wasm_threads()
         );
         assert_eq!(
             capabilities.create_threads,
-            ThreadCapability::single_threaded()
+            expected_parallel_or_single_for_wasm_threads()
         );
     }
 
@@ -1118,6 +1130,7 @@ mod tests {
                     codec: None,
                     level: None,
                     parent: None,
+                    overwrite: false,
                 },
                 &test_context(&temp_dir, 6),
             )
@@ -1242,6 +1255,7 @@ mod tests {
                     codec: codec.map(str::to_string),
                     level,
                     parent: None,
+                    overwrite: false,
                 };
                 match format {
                     "tar" | "tar.xz" => {
@@ -1385,6 +1399,7 @@ mod tests {
                         codec: Some("zstd".to_string()),
                         level: Some(level),
                         parent: None,
+                        overwrite: false,
                     },
                     &test_context(&temp_dir, 4),
                 )
@@ -1439,6 +1454,7 @@ mod tests {
                     codec: Some("zstd".to_string()),
                     level: Some(19),
                     parent: None,
+                    overwrite: false,
                 },
                 &test_context(&temp_dir, 8),
             )
@@ -1477,6 +1493,7 @@ mod tests {
                         codec: Some(codec.to_string()),
                         level: Some(6),
                         parent: None,
+                        overwrite: false,
                     },
                     &test_context(&temp_dir, 8),
                 )
@@ -1991,11 +2008,9 @@ mod tests {
             ("bz2", "bz2"),
             ("xz", "xz"),
             ("zst", "zst"),
-            ("cso", "cso"),
             ("nfs", "nfs"),
             ("wia", "wia"),
             ("tgc", "tgc"),
-            ("wbfs", "wbfs"),
             ("gc-ciso", "gc-ciso"),
         ] {
             assert_extract_only_create_rejected(format, output_extension);
@@ -2036,6 +2051,7 @@ mod tests {
                         codec: None,
                         level: None,
                         parent: None,
+                        overwrite: false,
                     },
                     &test_context(&temp_dir, 8),
                 )
@@ -2114,6 +2130,7 @@ mod tests {
                         codec: None,
                         level: None,
                         parent: None,
+                        overwrite: false,
                     },
                     &test_context(&temp_dir, 8),
                 )
@@ -3078,13 +3095,13 @@ mod tests {
     }
 
     #[test]
-    fn xiso_capabilities_allow_extract_but_disable_create() {
+    fn xiso_capabilities_allow_extract_and_create() {
         let registry = ContainerRegistry::new();
         let handler = registry.find_by_name("xiso").expect("xiso handler");
         let capabilities = handler.capabilities();
         assert!(!capabilities.probe_details);
         assert!(capabilities.extract);
-        assert!(!capabilities.create);
+        assert!(capabilities.create);
         assert_eq!(
             capabilities.extract_threads,
             ThreadCapability::single_threaded()
@@ -3235,6 +3252,7 @@ mod tests {
                 codec: None,
                 level: None,
                 parent: None,
+                overwrite: false,
             };
             let context = test_context(&temp_dir, 1);
             for result in [
@@ -3243,7 +3261,11 @@ mod tests {
             ] {
                 let error = result.expect_err("invalid RVZ block size must fail");
                 assert!(
-                    matches!(error, RomWeaverError::Validation(ref message) if message.contains("--rvz-block-size must be a power of two from 32768 to 1073741824 bytes")),
+                    matches!(error, RomWeaverError::ValidationCode(_))
+                        && error.code() == Some("cli.invalid_arguments")
+                        && error.to_string().contains(
+                            "--rvz-block-size must be a power of two from 32768 to 1073741824 bytes"
+                        ),
                     "unexpected error: {error}"
                 );
                 assert!(!request.output.parent().expect("output parent").exists());
@@ -3270,6 +3292,7 @@ mod tests {
                 codec: codec.clone(),
                 level: None,
                 parent: None,
+                overwrite: false,
             };
 
             let error = ChdContainerHandler
@@ -3317,6 +3340,7 @@ mod tests {
             codec: None,
             level: None,
             parent: None,
+            overwrite: false,
         };
 
         let error = RvzContainerHandler
@@ -3359,6 +3383,7 @@ mod tests {
                     codec: None,
                     level: None,
                     parent: None,
+                    overwrite: false,
                 },
                 &test_context(&temp_dir, 8),
             )
@@ -3473,6 +3498,7 @@ mod tests {
                     codec: None,
                     level: None,
                     parent: None,
+                    overwrite: false,
                 },
                 &test_context(&temp_dir, 8),
             )
@@ -3513,6 +3539,7 @@ mod tests {
                     codec: Some("zstd".to_string()),
                     level: Some(-7),
                     parent: None,
+                    overwrite: false,
                 },
                 &test_context(&temp_dir, 8),
             )
@@ -3565,6 +3592,7 @@ mod tests {
                     codec: None,
                     level: None,
                     parent: None,
+                    overwrite: false,
                 },
                 &test_context(&temp_dir, 8),
             )
@@ -3634,6 +3662,7 @@ mod tests {
                         codec: Some("lzma2".to_string()),
                         level: Some(6),
                         parent: None,
+                        overwrite: false,
                     },
                     &test_context(&temp_dir, 8),
                 )
@@ -3712,6 +3741,7 @@ mod tests {
                         codec: Some("lzma2".to_string()),
                         level: Some(6),
                         parent: None,
+                        overwrite: false,
                     },
                     &test_context(&temp_dir, 8),
                 )
@@ -3775,6 +3805,7 @@ mod tests {
                             codec: Some("lzma2".to_string()),
                             level: Some(6),
                             parent: None,
+                            overwrite: false,
                         },
                         &test_context(&temp_dir, 8),
                     )
@@ -3846,6 +3877,7 @@ mod tests {
                         codec: Some("lzma2".to_string()),
                         level: Some(6),
                         parent: None,
+                        overwrite: false,
                     },
                     &test_context(&temp_dir, 8),
                 )
@@ -4098,6 +4130,7 @@ mod tests {
                             codec: codec.map(str::to_string),
                             level,
                             parent: None,
+                            overwrite: false,
                         },
                         &test_context(&temp_dir, 8),
                     )
@@ -4217,6 +4250,7 @@ mod tests {
                         codec: Some(codec.to_string()),
                         level: Some(6),
                         parent: None,
+                        overwrite: false,
                     },
                     &test_context(&temp_dir, 8),
                 )
@@ -4252,6 +4286,7 @@ mod tests {
                         codec: Some("lzma2".to_string()),
                         level: None,
                         parent: None,
+                        overwrite: false,
                     },
                     &test_context(&temp_dir, 2),
                 )
@@ -4392,6 +4427,7 @@ mod tests {
             codec: None,
             level: None,
             parent: None,
+            overwrite: false,
         };
 
         let expected = format!(
@@ -5071,6 +5107,7 @@ mod tests {
                     codec: Some("zstd,huffman".to_string()),
                     level: None,
                     parent: None,
+                    overwrite: false,
                 },
                 &test_context(&temp_dir, 6),
             )
@@ -5126,6 +5163,7 @@ mod tests {
                     codec: None,
                     level: None,
                     parent: None,
+                    overwrite: false,
                 },
                 &test_context(&temp_dir, 6),
             )
@@ -5242,6 +5280,7 @@ mod tests {
                     codec: None,
                     level: None,
                     parent: None,
+                    overwrite: false,
                 },
                 &test_context(&temp_dir, 4),
             )
@@ -5300,6 +5339,7 @@ mod tests {
                     codec: Some("zstd".to_string()),
                     level: None,
                     parent: None,
+                    overwrite: false,
                 },
                 &test_context(&temp_dir, 6),
             )
@@ -5315,6 +5355,7 @@ mod tests {
                     codec: Some("zstd".to_string()),
                     level: None,
                     parent: Some(parent_chd.clone()),
+                    overwrite: false,
                 },
                 &test_context(&temp_dir, 6),
             )
@@ -5590,6 +5631,7 @@ mod tests {
                     codec: Some("zstd,zlib".to_string()),
                     level: None,
                     parent: None,
+                    overwrite: false,
                 },
                 &test_context(&temp_dir, 6),
             )
@@ -5641,6 +5683,7 @@ mod tests {
                     codec: Some("avhuff".to_string()),
                     level: None,
                     parent: None,
+                    overwrite: false,
                 },
                 &test_context(&temp_dir, 6),
             )
@@ -5705,6 +5748,7 @@ mod tests {
                         codec: Some(codec.to_string()),
                         level: None,
                         parent: None,
+                        overwrite: false,
                     },
                     &test_context(&temp_dir, 6),
                 )
@@ -5771,6 +5815,7 @@ mod tests {
                     codec: Some("store".to_string()),
                     level: None,
                     parent: None,
+                    overwrite: false,
                 },
                 &test_context(&temp_dir, 6),
             )
@@ -5839,6 +5884,7 @@ mod tests {
                         codec: Some(codec.to_string()),
                         level: None,
                         parent: None,
+                        overwrite: false,
                     },
                     &test_context(&temp_dir, 6),
                 )
@@ -5893,6 +5939,7 @@ mod tests {
                     codec: None,
                     level: None,
                     parent: None,
+                    overwrite: false,
                 },
                 &test_context(&temp_dir, 6),
             )
@@ -5945,6 +5992,7 @@ mod tests {
                     codec: None,
                     level: None,
                     parent: None,
+                    overwrite: false,
                 },
                 &test_context(&temp_dir, 6),
             )
@@ -6006,6 +6054,7 @@ mod tests {
                     codec: None,
                     level: None,
                     parent: None,
+                    overwrite: false,
                 },
                 &test_context(&temp_dir, 6),
             )
@@ -6065,6 +6114,7 @@ mod tests {
                     codec: Some("cdzs,cdzl".to_string()),
                     level: None,
                     parent: None,
+                    overwrite: false,
                 },
                 &test_context(&temp_dir, 6),
             )
@@ -6125,6 +6175,7 @@ mod tests {
                         codec: Some(codec.to_string()),
                         level: None,
                         parent: None,
+                        overwrite: false,
                     },
                     &test_context(&temp_dir, 6),
                 )
@@ -6543,12 +6594,17 @@ mod tests {
                     codec: None,
                     level: Some(1000),
                     parent: None,
+                    overwrite: false,
                 },
                 &test_context(&temp_dir, 1),
             )
             .expect_err("out-of-range level should fail");
         assert!(
-            matches!(error, RomWeaverError::Validation(ref message) if message.contains("z3ds level `1000` is out of range")),
+            matches!(error, RomWeaverError::ValidationCode(_))
+                && error.code() == Some("cli.invalid_arguments")
+                && error
+                    .to_string()
+                    .contains("z3ds level `1000` is out of range"),
             "unexpected error: {error:?}"
         );
 
@@ -6574,12 +6630,15 @@ mod tests {
                     codec: Some("lzma2".to_string()),
                     level: None,
                     parent: None,
+                    overwrite: false,
                 },
                 &test_context(&temp_dir, 1),
             )
             .expect_err("unsupported codec should fail");
         assert!(
-            matches!(error, RomWeaverError::Validation(ref message) if message.contains("unsupported z3ds codec `lzma2`")),
+            matches!(error, RomWeaverError::ValidationCode(_))
+                && error.code() == Some("cli.invalid_arguments")
+                && error.to_string().contains("unsupported z3ds codec `lzma2`"),
             "unexpected error: {error:?}"
         );
 
@@ -6607,6 +6666,7 @@ mod tests {
                     codec: None,
                     level: None,
                     parent: None,
+                    overwrite: false,
                 },
                 &test_context(&temp_dir, 1),
             )
@@ -6641,35 +6701,33 @@ mod tests {
     }
 
     #[test]
-    fn cso_create_is_rejected_with_extract_only_variant() {
-        let temp_dir = temp_dir_path("cso-create-variant");
+    fn pbp_create_rejects_non_ps1_payload_with_disc_not_ps1_code() {
+        let temp_dir = temp_dir_path("pbp-create-variant");
         fs::create_dir_all(&temp_dir).expect("temp dir");
         let input_path = temp_dir.join("payload.bin");
         fs::write(&input_path, b"payload").expect("fixture");
 
         let registry = ContainerRegistry::new();
-        let handler = registry.find_by_name("cso").expect("cso handler");
+        let handler = registry.find_by_name("pbp").expect("pbp handler");
         let error = handler
             .create(
                 &ContainerCreateRequest {
                     rvz_block_size: None,
                     archive_names: None,
                     inputs: vec![input_path],
-                    output: temp_dir.join("payload.cso"),
-                    format: "cso".to_string(),
+                    output: temp_dir.join("payload.pbp"),
+                    format: "pbp".to_string(),
                     codec: None,
                     level: None,
                     parent: None,
+                    overwrite: false,
                 },
                 &test_context(&temp_dir, 1),
             )
-            .expect_err("cso create should be rejected");
-        assert!(
-            matches!(
-                error,
-                RomWeaverError::Unsupported(UnsupportedOp::ExtractOnlyCreate { ref format, .. })
-                    if format == "cso"
-            ),
+            .expect_err("non-PS1 pbp create should be rejected");
+        assert_eq!(
+            error.code(),
+            Some(rom_weaver_core::ERROR_CODE_DISC_NOT_PS1),
             "unexpected error: {error:?}"
         );
 
@@ -6677,15 +6735,44 @@ mod tests {
     }
 
     #[test]
+    fn a_misnamed_block_image_is_read_by_its_magic() {
+        let temp_dir = temp_dir_path("block-image-misnamed");
+        fs::create_dir_all(&temp_dir).expect("temp dir");
+        let input = temp_dir.join("disc.iso");
+        write_xorshift_fixture(&input, 64 * 1024, 0x0dd_ba11);
+        let registry = ContainerRegistry::new();
+        for (format, wrong_name) in [
+            ("cso", "disc.zso"),
+            ("zso", "disc.cso"),
+            ("zso", "disc.bin"),
+        ] {
+            let source = temp_dir.join(wrong_name);
+            registry
+                .find_creatable_by_name(format)
+                .expect("creatable handler")
+                .create(
+                    &single_input_create_request(&input, &source, format),
+                    &test_context(&temp_dir, 1),
+                )
+                .expect("create");
+            let handler = registry.probe(&source).expect("probed handler");
+            assert_eq!(handler.descriptor().name, format, "{wrong_name}");
+        }
+        let _ = fs::remove_dir_all(temp_dir);
+    }
+
+    #[test]
     fn cso_list_entries_normalizes_output_name() {
         let registry = ContainerRegistry::new();
-        let handler = registry.find_by_name("cso").expect("cso handler");
         let cases = [
-            ("game.cso", "game.iso"),
-            ("GAME.CISO", "GAME.iso"),
-            ("disc.1.cso", "disc.iso"),
+            ("cso", "game.cso", "game.iso"),
+            ("cso", "GAME.CISO", "GAME.iso"),
+            ("cso", "disc.1.cso", "disc.iso"),
+            ("zso", "Game.ZSO", "Game.iso"),
+            ("zso", "disc.1.zso", "disc.iso"),
         ];
-        for (input_name, expected) in cases {
+        for (format, input_name, expected) in cases {
+            let handler = registry.find_by_name(format).expect("block image handler");
             let entries = handler
                 .list_entries(&z3ds_probe_request(Path::new(input_name)), &{
                     OperationContext::new(
@@ -6852,6 +6939,7 @@ mod tests {
             codec: None,
             level: None,
             parent: None,
+            overwrite: false,
         };
         let error = core
             .ensure_single_create_input(&request)
@@ -6874,7 +6962,11 @@ mod tests {
             let error = RvzContainerHandler::validate_zstd_level(level)
                 .expect_err("level outside -7..=22 must be rejected");
             assert!(
-                matches!(error, RomWeaverError::Validation(ref message) if message.contains(&format!("level `{level}` is invalid for rvz codec `zstd` (expected -7..=22)"))),
+                matches!(error, RomWeaverError::ValidationCode(_))
+                    && error.code() == Some("cli.invalid_arguments")
+                    && error.to_string().contains(&format!(
+                        "level `{level}` is invalid for rvz codec `zstd` (expected -7..=22)"
+                    )),
                 "unexpected error: {error:?}"
             );
         }
@@ -6892,6 +6984,13 @@ mod tests {
         write_three_ds_fixture(&three_ds, 8192, 0x0BAD_CAFE);
         let gamecube = temp_dir.join("disc.iso");
         fs::write(&gamecube, build_test_gamecube_iso(0x4000)).expect("gamecube fixture");
+        let wii = temp_dir.join("wii.iso");
+        let mut wii_bytes = vec![0_u8; 2 * 1024 * 1024];
+        wii_bytes[..6].copy_from_slice(b"RWII01");
+        wii_bytes[0x18..0x1C].copy_from_slice(&crate::nod::disc::WII_MAGIC);
+        wii_bytes[0x60] = 1;
+        wii_bytes[0x61] = 1;
+        fs::write(&wii, &wii_bytes).expect("wii fixture");
         let registry = ContainerRegistry::new();
         let context = test_context(&temp_dir, 1);
         let request = |format: &str, input: &Path, codec: Option<&str>, level: Option<i32>| {
@@ -6904,6 +7003,7 @@ mod tests {
                 codec: codec.map(str::to_string),
                 level,
                 parent: None,
+                overwrite: false,
             }
         };
         let validate = |format: &str, input: &Path, codec: Option<&str>, level: Option<i32>| {
@@ -6914,13 +7014,78 @@ mod tests {
         };
 
         type Rejected<'a> = (&'a str, &'a Path, Option<&'a str>, Option<i32>, &'a str);
-        let rejected: [Rejected<'_>; 11] = [
+        let sectors = temp_dir.join("sectors.iso");
+        fs::write(&sectors, vec![7; 4096]).expect("sector image");
+        let partial_sector = temp_dir.join("partial.iso");
+        fs::write(&partial_sector, vec![7; 4097]).expect("partial sector image");
+        let ps1_disc = temp_dir.join("ps1.bin");
+        let mut ps1_bytes = vec![0u8; 32 * 0x930];
+        for lba in 0..32usize {
+            let sector = &mut ps1_bytes[lba * 0x930..(lba + 1) * 0x930];
+            sector[..12].copy_from_slice(&[
+                0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00,
+            ]);
+            sector[15] = 0x02;
+            if lba == 16 {
+                let pvd = &mut sector[24..];
+                pvd[0] = 0x01;
+                pvd[1..6].copy_from_slice(b"CD001");
+                pvd[6] = 0x01;
+                pvd[8..19].copy_from_slice(b"PLAYSTATION");
+                pvd[80..84].copy_from_slice(&32u32.to_le_bytes());
+                pvd[84..88].copy_from_slice(&32u32.to_be_bytes());
+            }
+        }
+        fs::write(&ps1_disc, ps1_bytes).expect("ps1 disc fixture");
+        let rejected: [Rejected<'_>; 26] = [
             (
                 "zip",
                 &payload,
                 Some("bogus"),
                 None,
                 "unsupported zip codec `bogus`",
+            ),
+            (
+                "cso",
+                &sectors,
+                Some("lz4"),
+                None,
+                "unsupported cso codec `lz4`",
+            ),
+            (
+                "cso",
+                &sectors,
+                None,
+                Some(10),
+                "cso level `10` is out of range",
+            ),
+            (
+                "cso",
+                &partial_sector,
+                None,
+                None,
+                "is not a whole number of 2048-byte sectors",
+            ),
+            (
+                "zso",
+                &sectors,
+                Some("deflate"),
+                None,
+                "unsupported zso codec `deflate`",
+            ),
+            (
+                "zso",
+                &sectors,
+                None,
+                Some(0),
+                "zso level `0` is out of range",
+            ),
+            (
+                "zso",
+                &partial_sector,
+                None,
+                None,
+                "is not a whole number of 2048-byte sectors",
             ),
             (
                 "zip",
@@ -6992,6 +7157,45 @@ mod tests {
                 None,
                 "unsupported rvz codec `deflate`",
             ),
+            ("xiso", &payload, None, None, "not an Xbox XDVDFS image"),
+            (
+                "xiso",
+                &payload,
+                Some("deflate"),
+                None,
+                "takes no codec or level",
+            ),
+            (
+                "pbp",
+                &ps1_disc,
+                Some("lz4"),
+                None,
+                "unsupported pbp codec `lz4`",
+            ),
+            (
+                "pbp",
+                &ps1_disc,
+                None,
+                Some(10),
+                "pbp level `10` is out of range",
+            ),
+            (
+                "pbp",
+                &payload,
+                None,
+                None,
+                "pbp create only supports PlayStation 1",
+            ),
+            ("wbfs", &payload, None, None, "not a Wii disc image"),
+            (
+                "wbfs",
+                &gamecube,
+                None,
+                None,
+                "GameCube disc image, not a Wii disc image",
+            ),
+            ("wbfs", &wii, Some("zstd"), None, "takes no codec or level"),
+            ("wbfs", &wii, None, Some(5), "takes no codec or level"),
         ];
         for (format, input, codec, level, expected) in rejected {
             let error = validate(format, input, codec, level)
@@ -7006,6 +7210,13 @@ mod tests {
             ("chd", &payload, Some("zlib"), None),
             ("rvz", &gamecube, Some("zstd"), Some(-7)),
             ("rvz", &gamecube, None, None),
+            ("cso", &sectors, Some("deflate"), Some(0)),
+            ("cso", &sectors, None, Some(9)),
+            ("zso", &sectors, Some("lz4"), Some(1)),
+            ("zso", &sectors, None, Some(12)),
+            ("pbp", &ps1_disc, Some("deflate"), Some(9)),
+            ("pbp", &ps1_disc, None, None),
+            ("wbfs", &wii, None, None),
         ] {
             validate(format, input, codec, level)
                 .unwrap_or_else(|error| panic!("{format} {codec:?} {level:?}: {error}"));
@@ -7025,9 +7236,9 @@ mod tests {
         assert!(matches!(error, RomWeaverError::Validation(_)), "{error:?}");
 
         let error = registry
-            .find_by_name("cso")
-            .expect("cso")
-            .validate_create(&request("cso", &payload, None, None), &context)
+            .find_by_name("wia")
+            .expect("wia")
+            .validate_create(&request("wia", &payload, None, None), &context)
             .expect_err("extract-only format");
         assert!(error.to_string().contains("extract-only"), "{error}");
 
@@ -7046,7 +7257,12 @@ mod tests {
             .map(|handler| handler.descriptor().name)
             .collect();
         creatable.sort_unstable();
-        assert_eq!(creatable, ["7z", "chd", "rvz", "z3ds", "zip"]);
+        assert_eq!(
+            creatable,
+            [
+                "7z", "chd", "cso", "pbp", "rvz", "wbfs", "xiso", "z3ds", "zip", "zso"
+            ]
+        );
     }
 
     fn garbage_archive_bytes() -> Vec<u8> {
@@ -7175,7 +7391,9 @@ mod tests {
             .parse_codec(Some("lzma2"), Some(-1), &execution)
             .expect_err("level -1 should fail");
         assert!(
-            matches!(error, RomWeaverError::Validation(ref message) if message.contains("out of range")),
+            matches!(error, RomWeaverError::ValidationCode(_))
+                && error.code() == Some("cli.invalid_arguments")
+                && error.to_string().contains("out of range"),
             "unexpected error: {error:?}"
         );
 
@@ -7207,6 +7425,7 @@ mod tests {
             codec: None,
             level: None,
             parent: None,
+            overwrite: false,
         }
     }
 
@@ -7228,6 +7447,8 @@ mod tests {
             ("chd", &data),
             ("rvz", &disc),
             ("z3ds", &three_ds),
+            ("cso", &data),
+            ("zso", &data),
         ] {
             // One thread and several take different paths through most writers.
             for threads in [1, 4] {
@@ -7271,6 +7492,8 @@ mod tests {
             ("chd", &data),
             ("rvz", &disc),
             ("z3ds", &three_ds),
+            ("cso", &data),
+            ("zso", &data),
         ] {
             let source = temp_dir.join(format!("source.{format}"));
             registry

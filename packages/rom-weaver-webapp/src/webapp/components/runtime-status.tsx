@@ -298,10 +298,21 @@ const RuntimeGlyph = ({
   return <Icon aria-hidden="true" data-nudge={shouldNudge ? "" : undefined} ref={svgRef} />;
 };
 
+const runtimeWordingFor = (localizer: Localizer) =>
+  JSON.stringify(
+    Object.fromEntries(RUNTIME_STATES.map((state) => [state, localizer.message(RUNTIME_MESSAGES[state].label)])),
+  );
+
+const headerRuntimeWordingFor = (localizer: Localizer) =>
+  JSON.stringify(
+    Object.fromEntries(RUNTIME_STATES.map((state) => [state, localizer.message(HEADER_RUNTIME_MESSAGES[state])])),
+  );
+
 /** The parser-time resolver MUST keep the status and text hooks in sync before hydration. */
 const StatusChip = ({
   iconOnly = false,
   label,
+  localizer,
   onOpenStatus,
   percent,
   state,
@@ -309,6 +320,7 @@ const StatusChip = ({
 }: {
   iconOnly?: boolean;
   label: string;
+  localizer: Localizer;
   onOpenStatus: () => void;
   percent: number | null;
   state: RuntimeState;
@@ -318,6 +330,8 @@ const StatusChip = ({
     aria-haspopup="dialog"
     aria-label={title}
     className={join("sub-chip sub-status", iconOnly && "tool")}
+    data-runtime-short-wording={headerRuntimeWordingFor(localizer)}
+    data-runtime-wording={runtimeWordingFor(localizer)}
     data-sw={state}
     onClick={onOpenStatus}
     title={title}

@@ -16,6 +16,7 @@ RUN npm ci --ignore-scripts --no-audit --no-fund
 COPY scripts /src/scripts
 COPY packages/rom-weaver-webapp/src/lib /src/packages/rom-weaver-webapp/src/lib
 COPY crates/rom-weaver-checksum/src/platform-names.json /src/crates/rom-weaver-checksum/src/platform-names.json
+COPY data/rom-hack-links.json /src/data/rom-hack-links.json
 
 FROM identify-data-inputs AS identify-data-verify
 RUN node --input-type=module -e "await import('./scripts/ensure-identify-data.mjs'); await import('./scripts/build-identify-release-data.mjs')"
@@ -30,6 +31,13 @@ COPY target/identify-release/share /share
 
 # hadolint ignore=DL3006
 FROM identify-data-${IDENTIFY_DATA} AS identify-data
+
+# A source-built binary reads the data tree from disk. Prebuilt release binaries
+# have the data built in, so the image takes only its license.
+FROM identify-data AS runtime-data-source
+
+FROM debian:trixie-slim AS runtime-data-prebuilt
+COPY --from=identify-data /share/rom-weaver/identify/v1/libretro-database-LICENSE /share/rom-weaver/identify/v1/
 
 FROM rust:1.97.1-bookworm AS builder-deps
 ARG TARGETARCH
@@ -58,7 +66,7 @@ COPY crates/rom-weaver-containers/libarchive/ crates/rom-weaver-containers/libar
 COPY crates/rom-weaver-containers/lzma-sdk/ crates/rom-weaver-containers/lzma-sdk/
 COPY crates/rom-weaver-containers/vendor-patches/ crates/rom-weaver-containers/vendor-patches/
 COPY crates/rom-weaver-patches/Cargo.toml crates/rom-weaver-patches/
-COPY crates/rom-weaver-cli/Cargo.toml crates/rom-weaver-cli/
+COPY crates/rom-weaver-cli/Cargo.toml crates/rom-weaver-cli/build.rs crates/rom-weaver-cli/
 
 RUN for file in \
         crates/rom-weaver-checksum/src/lib.rs \
@@ -116,6 +124,9 @@ COPY prebuilt/${TARGETARCH}/rom-weaver /rom-weaver
 # hadolint ignore=DL3006
 FROM binary-${BINARY} AS binary
 
+# hadolint ignore=DL3006
+FROM runtime-data-${BINARY} AS runtime-data
+
 # Left to `WORKDIR`, /work is created 0755 owned by the image's own user, so an
 # overridden `--user` cannot write there when nothing is mounted over it.
 # Sticky-and-writable (the /tmp convention) keeps it usable for any uid without
@@ -148,7 +159,7 @@ FROM gcr.io/distroless/cc-debian13:nonroot AS runtime
 # executable bit, so the prebuilt half arrives 0644. Setting it here rather than
 # in a later `RUN chmod` keeps the 5 MB binary out of a second layer.
 COPY --from=binary --chmod=0755 /rom-weaver /usr/local/bin/rom-weaver
-COPY --from=identify-data /share /usr/local/share
+COPY --from=runtime-data /share /usr/local/share
 COPY --from=docs /share /usr/local/share
 COPY --from=workdir /rootfs /
 

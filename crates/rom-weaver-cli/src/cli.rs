@@ -13,8 +13,8 @@ use clap::{ArgAction, CommandFactory, FromArgMatches, Parser, Subcommand};
 use rom_weaver_app::{
     Commands, LogLevel, PATCH_APPLY_AFTER_HELP, PATCH_APPLY_AFTER_LONG_HELP,
     PATCH_APPLY_HELP_TEMPLATE, PATCH_APPLY_LONG_ABOUT, PatchApplyCommand, PatchCommands,
-    RomWeaverRunOutputOptions, RunCommandOptions, SaveCommands, WeaveCommands, run_command,
-    run_command_outcome,
+    RecipeRomChecks, RomWeaverRunOutputOptions, RunCommandOptions, SaveCommands, WeaveCommands,
+    run_command, run_command_outcome,
 };
 #[cfg(not(target_arch = "wasm32"))]
 use rom_weaver_core::{
@@ -69,7 +69,8 @@ const GLOBAL_HELP_HEADING: &str = "Global options";
 
 #[cfg(not(target_arch = "wasm32"))]
 const CLI_LONG_ABOUT: &str = "\
-Inspect, extract, checksum, compress, trim, and patch ROMs and disc images.
+Identify, extract, convert, compress, trim, checksum, and patch ROMs and disc
+images, and manage their headers, playlists, and saves.
 
 rom-weaver reads compressed input directly, so you rarely have to unpack a file
 first. Point --input at an archive or single-payload compressed format; the ROM
@@ -100,6 +101,7 @@ Examples:
   # Shrink a disc image; the .cue brings its tracks along
   rom-weaver compress --input game.cue --output game.chd
 
+Web app: https://rom-weaver.com
 Full guide: https://rom-weaver.com/docs/cli"
     };
 }
@@ -122,7 +124,7 @@ const CLI_AFTER_LONG_HELP: &str = concat!(
     command(
         name = "rom-weaver",
         version,
-        about = "Inspect, extract, checksum, compress, trim, and patch ROMs and disc images",
+        about = "Identify, extract, convert, compress, trim, checksum, and patch ROMs and disc images, and manage their headers, playlists, and saves",
         long_about = CLI_LONG_ABOUT,
         after_help = CLI_AFTER_HELP,
         after_long_help = CLI_AFTER_LONG_HELP,
@@ -306,11 +308,16 @@ enum CliCommand {
         long_about = "\
 Print a tab-completion script for your shell to stdout.
 
-Save it where your shell looks for completions, then start a new shell:
+Save it where your shell looks for completions, then start a new shell. Make
+the folder first if it does not exist:
 
-  rom-weaver completions bash > /etc/bash_completion.d/rom-weaver
+  mkdir -p ~/.local/share/bash-completion/completions ~/.zfunc ~/.config/fish/completions
+  rom-weaver completions bash > ~/.local/share/bash-completion/completions/rom-weaver
   rom-weaver completions zsh  > ~/.zfunc/_rom-weaver
-  rom-weaver completions fish > ~/.config/fish/completions/rom-weaver.fish"
+  rom-weaver completions fish > ~/.config/fish/completions/rom-weaver.fish
+
+zsh looks in ~/.zfunc only when `fpath=(~/.zfunc $fpath)` comes before
+`compinit` in ~/.zshrc."
     )]
     Completions {
         #[arg(value_name = "SHELL", help = "Shell to print completions for")]
@@ -405,8 +412,8 @@ const COMMAND_GROUPS: &[(&str, &[&str])] = &[
     ),
 ];
 
-/// Lists the root help's commands under [`COMMAND_GROUPS`]; clap has no subcommand headings.
-/// Use it only to render help. It hides every root subcommand from clap's own list.
+/// Lists the root help's commands under [`COMMAND_GROUPS`], since clap has no subcommand headings.
+/// Use it only to render help; it hides every root subcommand from clap's own list.
 #[cfg(not(target_arch = "wasm32"))]
 fn group_root_help(mut command: clap::Command) -> clap::Command {
     command.build();
@@ -455,6 +462,29 @@ fn group_root_help(mut command: clap::Command) -> clap::Command {
     ))
 }
 
+/// clap prints a value parser's error as is. So `--threads` words its own error, without the kind
+/// prefix that `RomWeaverError` displays.
+#[cfg(not(target_arch = "wasm32"))]
+fn with_plain_thread_errors(command: clap::Command) -> clap::Command {
+    let names: Vec<String> = command
+        .get_subcommands()
+        .map(|sub| sub.get_name().to_owned())
+        .collect();
+    let command = command.mut_args(|arg| {
+        if arg.get_id() != "threads" {
+            return arg;
+        }
+        arg.value_parser(|value: &str| {
+            value
+                .parse::<rom_weaver_core::ThreadBudget>()
+                .map_err(|error| crate::render::human_error_text(&error.to_string()))
+        })
+    });
+    names.into_iter().fold(command, |command, name| {
+        command.mut_subcommand(name, with_plain_thread_errors)
+    })
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 pub fn cli_command() -> clap::Command {
     let mut command = Cli::command().max_term_width(HELP_WIDTH);
@@ -467,10 +497,14 @@ pub fn cli_command() -> clap::Command {
         .mut_subcommand("patch", |patch| {
             patch.mut_subcommand("apply", crate::command_args::shorten_patch_apply_help)
         })
+        .mut_subcommand("cheat", |cheat| {
+            cheat.mut_subcommand("list", crate::command_args::decorate_cheat_list)
+        })
         .mut_subcommand(
             "legacy-weave-apply",
             crate::command_args::shorten_patch_apply_help,
         );
+    let command = with_plain_thread_errors(command);
     crate::streams::decorate(crate::cli_inputs::decorate(command.mut_subcommand(
         "checksum",
         |command| {
@@ -819,6 +853,12 @@ fn print_native_command_result(
         native_output::print_event(mode, event, 0)
     } else {
         crate::stdout_output::write(format_args!("{}\n", crate::render::display_text(label)));
+        if dry_run && let Some(path) = details["input"].as_str() {
+            crate::stdout_output::write(format_args!(
+                "ROM: {}\n",
+                crate::render::display_text(path)
+            ));
+        }
         if let Some(path) = details["screenshot"].as_str() {
             crate::stdout_output::write(format_args!(
                 "Screenshot: {}\n",
@@ -834,25 +874,20 @@ fn print_native_command_outcome(
     result: rom_weaver_core::Result<serde_json::Value>,
     mode: OutputMode,
     command: &str,
-    dry_run: bool,
+    cli: &Cli,
 ) -> ExitCode {
     match result {
-        Ok(details) => print_native_command_result(details, mode, command, dry_run),
-        Err(error) => {
-            let cancelled = matches!(error, rom_weaver_core::RomWeaverError::Cancelled);
-            native_output::print_error(
+        Ok(details) => print_native_command_result(details, mode, command, cli.dry_run),
+        Err(error) => native_output::print_typed_error(
+            native_output::TypedErrorContext {
                 mode,
                 command,
-                "execute",
-                if cancelled {
-                    "operation.cancelled"
-                } else {
-                    "cli.emulator"
-                },
-                &error.to_string(),
-                if cancelled { 130 } else { 1 },
-            )
-        }
+                stage: "execute",
+                fallback_code: "cli.emulator",
+                verbose: cli.verbose > 0 && !cli.quiet,
+            },
+            &error,
+        ),
     }
 }
 
@@ -933,7 +968,7 @@ fn run_native_command(cli: &Cli, mode: OutputMode, command: &str) -> ExitCode {
             CliCommand::Emulator(args) => crate::emulator_runtime::run(args, cli.dry_run),
             _ => unreachable!(),
         };
-        return print_native_command_outcome(result, mode, command, cli.dry_run);
+        return print_native_command_outcome(result, mode, command, cli);
     }
     // `completions` is a native-only concern: emit the script and exit before
     // any command runs. The completion tree excludes internal parser shims.
@@ -999,6 +1034,34 @@ fn matched_subcommand_mut<'a>(
         current = sub_matches;
     }
     command
+}
+
+/// The command named by rejected arguments, as reports spell it (`patch-apply`). `None` when
+/// they name none.
+#[cfg(not(target_arch = "wasm32"))]
+fn named_command(args: &[std::ffi::OsString]) -> Option<String> {
+    let matches = cli_command()
+        .ignore_errors(true)
+        .try_get_matches_from(args)
+        .ok()?;
+    let mut path = Vec::new();
+    let mut current = &matches;
+    while let Some((name, sub_matches)) = current.subcommand() {
+        path.push(name);
+        current = sub_matches;
+    }
+    let name = match path.as_slice() {
+        [] => return None,
+        ["legacy-weave-apply", ..] => "patch-apply".to_owned(),
+        ["identify", _, ..] => "database".to_owned(),
+        ["tools", "ppf-undo", ..] => "patch-undo".to_owned(),
+        ["tools", "chd-verify", ..] => "verify".to_owned(),
+        ["tools", "msu1", ..] => "rename".to_owned(),
+        ["tools", "lpl", ..] => "playlist".to_owned(),
+        ["patch" | "weave" | "save" | "header", command, ..] => format!("{}-{command}", path[0]),
+        [command, ..] => (*command).to_owned(),
+    };
+    Some(name)
 }
 
 /// Returns section headings where clap puts flag help on the next line at width 100.
@@ -1121,7 +1184,7 @@ fn checksum_stdin_conflict(cli: &Cli) -> Option<&'static str> {
     (stdin_inputs > 1).then_some("stdin can be used only once; give one input -")
 }
 
-/// Returns the argument a command cannot run without, where clap cannot express the rule: the
+/// Returns the argument a command cannot run without, where clap cannot express the rule. The
 /// global `--dry-run` is invisible to a subcommand, and `identify` also has subcommands.
 #[cfg(not(target_arch = "wasm32"))]
 fn missing_argument(cli: &Cli) -> Option<&'static str> {
@@ -1150,11 +1213,11 @@ fn run_cli(args: Vec<std::ffi::OsString>, mode: OutputMode) -> ExitCode {
     let (mut parser, parsed) = parse_with_help_layout(&args);
     let matches = match parsed {
         Ok(matches) => matches,
-        Err(error) => return print_argument_result(error, mode),
+        Err(error) => return print_argument_result(error, mode, named_command(&args).as_deref()),
     };
     let mut cli = match Cli::from_arg_matches(&matches) {
         Ok(cli) => cli,
-        Err(error) => return print_argument_result(error, mode),
+        Err(error) => return print_argument_result(error, mode, named_command(&args).as_deref()),
     };
     if let CliCommand::App(command) = &mut cli.command
         && let Err(error) = crate::cli_inputs::resolve(command, &matches)
@@ -1162,6 +1225,7 @@ fn run_cli(args: Vec<std::ffi::OsString>, mode: OutputMode) -> ExitCode {
         return print_argument_result(
             error.format(matched_subcommand_mut(&mut parser, &matches)),
             mode,
+            named_command(&args).as_deref(),
         );
     }
     let digest = matches
@@ -1177,13 +1241,21 @@ fn run_cli(args: Vec<std::ffi::OsString>, mode: OutputMode) -> ExitCode {
             matched_subcommand_mut(&mut parser, &matches)
                 .error(clap::error::ErrorKind::ArgumentConflict, message),
             mode,
+            named_command(&args).as_deref(),
         );
     }
-    if let Some(message) = missing_argument(&cli) {
+    if let Some(message) = missing_argument(&cli).or_else(|| match &cli.command {
+        CliCommand::Weave(command)
+        | CliCommand::App(Commands::Patch(PatchCommands::Apply(command))) => {
+            command.unused_cheat_flag(command.may_bring_weave_cheats())
+        }
+        _ => None,
+    }) {
         return print_argument_result(
             matched_subcommand_mut(&mut parser, &matches)
                 .error(clap::error::ErrorKind::MissingRequiredArgument, message),
             mode,
+            named_command(&args).as_deref(),
         );
     }
     let native_command = match &cli.command {
@@ -1290,7 +1362,7 @@ fn run_cli(args: Vec<std::ffi::OsString>, mode: OutputMode) -> ExitCode {
     let is_apply_tui =
         matches!(&command, Commands::Patch(PatchCommands::Apply(apply)) if apply.tui);
     let stdin_name = matches.subcommand().and_then(|(name, args)| {
-        if matches!(name, "extract" | "compress") {
+        if matches!(name, "extract" | "compress" | "convert") {
             args.get_one::<String>("stdin_name").map(String::as_str)
         } else {
             None
@@ -1475,7 +1547,7 @@ fn print_native_dry_run_plan(command: &str, writes: Vec<String>, mode: OutputMod
 }
 
 /// How long the signal handler waits for its message to be written. A reader that stopped reading
-/// blocks every write, and the run may hold the output lock while it is blocked itself.
+/// blocks every write. The run may itself hold the output lock while blocked.
 #[cfg(not(target_arch = "wasm32"))]
 const SIGNAL_OUTPUT_WAIT: std::time::Duration = std::time::Duration::from_secs(1);
 
@@ -1587,8 +1659,8 @@ fn install_cancel_handler(mode: OutputMode) {
     }
 }
 
-/// The message of a forced exit. It names the folders with originals that a run was replacing and
-/// did not put back in time.
+/// The message of a forced exit. It names folders with originals a run was replacing and did not
+/// restore in time.
 #[cfg(not(target_arch = "wasm32"))]
 fn cancelled_message(kept_originals: &[std::path::PathBuf]) -> String {
     if kept_originals.is_empty() {
@@ -1639,7 +1711,7 @@ fn run_apply_tui(
     let Commands::Patch(PatchCommands::Apply(mut apply)) = command else {
         unreachable!("run_apply_tui is only called for apply commands");
     };
-    let weave_command = match crate::interactive::run_weave_tui(&apply) {
+    let mut weave_command = match crate::interactive::run_weave_tui(&apply) {
         Ok(command) => command,
         Err(message) => {
             crate::render::write_stderr(format_args!(
@@ -1649,8 +1721,10 @@ fn run_apply_tui(
             return ExitCode::from(2);
         }
     };
+    // The weave records the ROM inside an archive or disc input, which only the apply resolves.
+    let rom_checks = RecipeRomChecks::default();
+    apply.recipe_rom_checks = Some(Arc::clone(&rom_checks));
     // Keep the native TUI flag so apply can guard its resolved output paths.
-    apply.emit_bundle = None;
     let apply_outcome = run_command_outcome(
         Commands::Patch(PatchCommands::Apply(apply)),
         options,
@@ -1659,6 +1733,21 @@ fn run_apply_tui(
     );
     if apply_outcome.exit_code != 0 {
         return ExitCode::from(apply_outcome.exit_code);
+    }
+    match rom_checks.get() {
+        Some(Ok(rom)) => {
+            weave_command.assume_in = rom.checks.clone();
+            weave_command.rom_member = rom.member.clone();
+        }
+        Some(Err(message)) => {
+            crate::render::write_stderr(format_args!(
+                "patch apply succeeded, but TUI recipe creation failed; the patched output was kept: {}\n",
+                crate::render::display_text(message)
+            ));
+            return ExitCode::from(1);
+        }
+        // A successful apply always fills this; a `.dcp` apply fills it with no checks.
+        None => {}
     }
     let create_outcome = run_command_outcome(
         Commands::Bundle(WeaveCommands::Create(Box::new(weave_command))),
@@ -2032,7 +2121,7 @@ mod tests {
             .expect("patch apply command");
         let help = apply.render_long_help().to_string();
         assert!(
-            help.contains("Use --default-patch-basis to set one rule for every patch."),
+            help.contains("A patch without it keeps the shared --default-patch-basis rule."),
             "patch basis help must direct shared rules to the shared flag"
         );
         const EXPECTED_SECTIONS: &[(&str, &[&str])] = &[
@@ -2051,10 +2140,11 @@ mod tests {
                     "--codec",
                     "--compress-level",
                     "--level",
+                    "--force",
                 ],
             ),
             (
-                "Archive/weave:",
+                "Archives and weaves:",
                 &[
                     "-s, --select",
                     "--target",
@@ -2064,32 +2154,32 @@ mod tests {
                     "--weave",
                     "--with",
                     "--without",
+                    "--emit-weave",
+                    "--tui",
+                ],
+            ),
+            (
+                "Checksums:",
+                &[
+                    "--assume-in",
+                    "--expect-in",
+                    "--expect-out",
+                    "--patch-input-check",
+                    "--patch-output-check",
+                    "--ignore-checksum-validation",
                 ],
             ),
             (
                 "Compatibility:",
                 &[
-                    "--assume-in",
-                    "--expect-in",
                     "--patch-header",
                     "--patch-basis",
                     "--output-header",
                     "--repair-checksum",
                     "--n64-byte-order",
-                    "--ignore-checksum-validation",
                 ],
             ),
-            (
-                "Diagnostics/authoring:",
-                &[
-                    "--expect-out",
-                    "--code",
-                    "--code-system",
-                    "--code-kind",
-                    "--emit-weave",
-                    "--tui",
-                ],
-            ),
+            ("Cheats:", &["--code", "--code-system", "--code-kind"]),
             ("Performance:", &["-j, --threads"]),
         ];
         let mut previous = 0;
@@ -2115,7 +2205,7 @@ mod tests {
         }
 
         let basic_start = help.find("Basic:").expect("basic heading");
-        let basic_end = help.find("Archive/weave:").expect("archive heading");
+        let basic_end = help.find("Archives and weaves:").expect("archive heading");
         let basic = &help[basic_start..basic_end];
         let input = basic.find("-i, --input").expect("input in basic help");
         let patch = basic.find("--patch").expect("patch in basic help");

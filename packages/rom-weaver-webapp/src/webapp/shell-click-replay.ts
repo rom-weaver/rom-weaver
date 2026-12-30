@@ -144,6 +144,61 @@ const deliverDrop = (appRootElement: HTMLElement, selection: ShellSelection) => 
   );
 };
 
+const findConsumedPicks = (queue: ShellSelection[]) => {
+  // Only each input's latest pick is still on it. A reset input means React took that one.
+  const lastPickByInput = new Map<EventTarget | null, ShellSelection>();
+  for (const selection of queue) if (selection.kind === "pick") lastPickByInput.set(selection.target, selection);
+  const consumedPicks = new Set<ShellSelection>();
+  for (const [target, selection] of lastPickByInput) {
+    if (target instanceof HTMLInputElement && target.files?.length === 0) consumedPicks.add(selection);
+  }
+  return consumedPicks;
+};
+
+/** Fills the selection's files from its buffered drop. Returns false when the drop cannot be read. */
+const readBufferedDrop = async (selection: ShellSelection, transfer: DroppedFilesTransfer) => {
+  try {
+    selection.files = await readDataTransferFiles(transfer);
+    return true;
+  } catch (error) {
+    logger.warn("Failed to read a buffered file drop", { error });
+    return false;
+  }
+};
+
+const dispatchBufferedSelection = (
+  buffer: ShellClickBuffer,
+  appRootElement: HTMLElement,
+  selection: ShellSelection,
+  consumed: boolean,
+): Promise<void> | undefined => {
+  buffer.replaying = true;
+  try {
+    return selection.kind === "pick"
+      ? deliverPick(appRootElement, selection, consumed)
+      : deliverDrop(appRootElement, selection);
+  } finally {
+    buffer.replaying = false;
+  }
+};
+
+const drainShellSelections = async (buffer: ShellClickBuffer, queue: ShellSelection[], appRootElement: HTMLElement) => {
+  logger.debug("Captured file selections that landed before the first mount", { count: queue.length });
+  const consumedPicks = findConsumedPicks(queue);
+  try {
+    while (queue.length) {
+      const selection = queue.shift();
+      if (!selection) break;
+      if (selection.kind === "drop" && selection.transfer && !(await readBufferedDrop(selection, selection.transfer)))
+        continue;
+      await dispatchBufferedSelection(buffer, appRootElement, selection, consumedPicks.has(selection));
+    }
+  } finally {
+    buffer.stopSelections?.();
+    buffer.deferSelections = false;
+  }
+};
+
 const discardShellSelections = () => {
   readShellBuffer()?.selections?.splice(0);
 };
@@ -158,43 +213,7 @@ const replayShellSelections = (appRootElement: HTMLElement) => {
   const queue = buffer.selections;
   requestAnimationFrame(() => {
     setTimeout(() => {
-      void (async () => {
-        logger.debug("Captured file selections that landed before the first mount", { count: queue.length });
-        // Only each input's latest pick is still on it; a reset input means React took that one.
-        const lastPickByInput = new Map<EventTarget | null, ShellSelection>();
-        for (const selection of queue) if (selection.kind === "pick") lastPickByInput.set(selection.target, selection);
-        const consumedPicks = new Set<ShellSelection>();
-        for (const [target, selection] of lastPickByInput) {
-          if (target instanceof HTMLInputElement && target.files?.length === 0) consumedPicks.add(selection);
-        }
-        try {
-          while (queue.length) {
-            const selection = queue.shift();
-            if (!selection) break;
-            if (selection.kind === "drop" && selection.transfer) {
-              try {
-                selection.files = await readDataTransferFiles(selection.transfer);
-              } catch (error) {
-                logger.warn("Failed to read a buffered file drop", { error });
-                continue;
-              }
-            }
-            let delivery: Promise<void> | undefined;
-            buffer.replaying = true;
-            try {
-              if (selection.kind === "pick")
-                delivery = deliverPick(appRootElement, selection, consumedPicks.has(selection));
-              else delivery = deliverDrop(appRootElement, selection);
-            } finally {
-              buffer.replaying = false;
-            }
-            await delivery;
-          }
-        } finally {
-          buffer.stopSelections?.();
-          buffer.deferSelections = false;
-        }
-      })();
+      void drainShellSelections(buffer, queue, appRootElement);
     }, 0);
   });
 };

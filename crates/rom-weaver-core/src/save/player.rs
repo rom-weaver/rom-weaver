@@ -31,14 +31,19 @@ pub enum SaveSystem {
     Psx,
     Ps2,
     Saturn,
+    /// Sega Genesis, Mega Drive, and 32X.
     Genesis,
     /// Sega Master System and Game Gear.
     Sms,
     Gamecube,
+    Pce,
+    Vb,
+    Ngp,
+    Ws,
 }
 
 impl SaveSystem {
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 16] = [
         Self::Nes,
         Self::Snes,
         Self::Gb,
@@ -51,6 +56,10 @@ impl SaveSystem {
         Self::Genesis,
         Self::Sms,
         Self::Gamecube,
+        Self::Pce,
+        Self::Vb,
+        Self::Ngp,
+        Self::Ws,
     ];
 
     pub const fn id(self) -> &'static str {
@@ -67,6 +76,10 @@ impl SaveSystem {
             Self::Genesis => "genesis",
             Self::Sms => "sms",
             Self::Gamecube => "gamecube",
+            Self::Pce => "pce",
+            Self::Vb => "vb",
+            Self::Ngp => "ngp",
+            Self::Ws => "ws",
         }
     }
 
@@ -81,9 +94,13 @@ impl SaveSystem {
             Self::Psx => "PlayStation",
             Self::Ps2 => "PlayStation 2",
             Self::Saturn => "Sega Saturn",
-            Self::Genesis => "Sega Genesis and Mega Drive",
+            Self::Genesis => "Sega Genesis, Mega Drive, and 32X",
             Self::Sms => "Sega Master System and Game Gear",
             Self::Gamecube => "Nintendo GameCube",
+            Self::Pce => "PC Engine and TurboGrafx-16",
+            Self::Vb => "Virtual Boy",
+            Self::Ngp => "Neo Geo Pocket and Color",
+            Self::Ws => "WonderSwan and WonderSwan Color",
         }
     }
 
@@ -199,6 +216,10 @@ pub(super) fn convert(
             genesis_sram(source.bytes, options.rom, &mut warnings)?,
             ".srm",
         ),
+        SaveSystem::Ngp => {
+            check_ngp_flash(&source.bytes)?;
+            output(source.bytes, ".flash")
+        }
         SaveSystem::Nds => output(source.bytes, ".sav"),
         _ => output(source.bytes, ".srm"),
     };
@@ -373,4 +394,44 @@ fn genesis_chip(rom: &[u8]) -> GenesisChip {
         },
         _ => GenesisChip::Unknown,
     }
+}
+
+/// Beetle NGP / NeoPop `.flash` / `.ngf` header (`mednafen/ngp/flash.c`).
+const NGP_FLASH_ID: u16 = 0x0053;
+const NGP_FLASH_HEADER_BYTES: usize = 8;
+/// `FlashFileBlockHeader`: 4-byte `start_address`, 2-byte `data_length`, 2-byte struct padding.
+const NGP_FLASH_BLOCK_HEADER_BYTES: usize = 8;
+const NGP_FLASH_MAX_BLOCKS: usize = 256;
+
+fn check_ngp_flash(bytes: &[u8]) -> Result<()> {
+    let invalid = || {
+        RomWeaverError::ValidationCode(
+            ValidationCodeError::new("save_convert_not_ngp_flash")
+                .with_message("not a Neo Geo Pocket flash save (.flash or .ngf)"),
+        )
+    };
+    if bytes.len() < NGP_FLASH_HEADER_BYTES {
+        return Err(invalid());
+    }
+    let id = u16::from_le_bytes([bytes[0], bytes[1]]);
+    let blocks = usize::from(u16::from_le_bytes([bytes[2], bytes[3]]));
+    let total = u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]) as usize;
+    if id != NGP_FLASH_ID || blocks > NGP_FLASH_MAX_BLOCKS || total != bytes.len() {
+        return Err(invalid());
+    }
+    let mut cursor = NGP_FLASH_HEADER_BYTES;
+    for _ in 0..blocks {
+        let Some(header) = bytes.get(cursor..cursor + NGP_FLASH_BLOCK_HEADER_BYTES) else {
+            return Err(invalid());
+        };
+        let data_len = usize::from(u16::from_le_bytes([header[4], header[5]]));
+        cursor = cursor
+            .checked_add(NGP_FLASH_BLOCK_HEADER_BYTES)
+            .and_then(|next| next.checked_add(data_len))
+            .ok_or_else(invalid)?;
+    }
+    if cursor != bytes.len() {
+        return Err(invalid());
+    }
+    Ok(())
 }

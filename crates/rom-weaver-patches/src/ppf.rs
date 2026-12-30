@@ -295,8 +295,8 @@ impl PatchHandler for PpfPatchHandler {
         let undo = match options {
             Some(PatchCreateFormatOptions::PpfUndo) => true,
             Some(PatchCreateFormatOptions::Solid(_)) => {
-                return Err(RomWeaverError::Validation(
-                    "SOLID metadata options require --format solid or a .solid output".into(),
+                return Err(RomWeaverError::usage(
+                    "SOLID metadata options require --format solid or a .solid output",
                 ));
             }
             Some(PatchCreateFormatOptions::DpsFinalPath(_)) => {
@@ -1674,9 +1674,11 @@ fn validate_ppf2_input_len(parsed: &ParsedPpfPatch, input_len: u64) -> Result<()
     if let Some(expected_len) = parsed.expected_input_len
         && input_len != expected_len
     {
-        return Err(RomWeaverError::Validation(format!(
-            "PPF2 input size invalid; expected {expected_len}, got {input_len}"
-        )));
+        return Err(rom_weaver_core::patch_size_mismatch(
+            "input",
+            expected_len,
+            input_len,
+        ));
     }
     Ok(())
 }
@@ -1688,18 +1690,22 @@ fn validate_blockcheck(input_path: &Path, blockcheck: &PpfBlockcheck) -> Result<
     let mut actual = vec![0; blockcheck.expected.len()];
     input.read_exact(&mut actual).map_err(|error| {
         if error.kind() == std::io::ErrorKind::UnexpectedEof {
-            RomWeaverError::Validation(format!(
-                "PPF validation block read exceeded input length at offset {}",
-                blockcheck.input_offset
-            ))
+            RomWeaverError::coded(
+                rom_weaver_core::ERROR_CODE_PATCH_SIZE_MISMATCH,
+                format!(
+                    "input size mismatch: PPF validation block read exceeded input length at offset {}",
+                    blockcheck.input_offset
+                ),
+            )
         } else {
             error.into()
         }
     })?;
 
     if actual.as_slice() != blockcheck.expected.as_slice() {
-        return Err(RomWeaverError::Validation(
-            "PPF binblock/patchvalidation failed".into(),
+        return Err(RomWeaverError::coded(
+            rom_weaver_core::ERROR_CODE_PATCH_CHECKSUM_MISMATCH,
+            "input checksum mismatch: PPF binblock/patchvalidation failed",
         ));
     }
 

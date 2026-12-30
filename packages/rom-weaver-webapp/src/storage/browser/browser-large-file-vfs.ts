@@ -49,11 +49,11 @@ const saveFileToDestination = async (file: File, destination: unknown, fallbackF
   const destinationFileHandle = getDestinationFileHandle(destination);
   if (destinationFileHandle) {
     await writeBlobToFileHandle(destinationFileHandle, file);
-    return;
+    return true;
   }
   const destinationFileName = getDestinationFileName(destination);
   const downloadBlob = destinationFileName ? new Blob([file], { type: "application/octet-stream" }) : file;
-  await triggerBrowserDownload(downloadBlob, destinationFileName || fallbackFileName, {
+  return triggerBrowserDownload(downloadBlob, destinationFileName || fallbackFileName, {
     interactive: getDestinationInteractive(destination),
   });
 };
@@ -198,7 +198,7 @@ const createBrowserLargeFileVfs = (options: BrowserLargeFileVfsOptions = {}): La
         await getOutputFile();
       },
       saveAs: async (destination) => {
-        await saveFileToDestination(await getOutputFile(), destination, fileName);
+        return saveFileToDestination(await getOutputFile(), destination, fileName);
       },
       size: knownSize ?? initialFile?.size ?? 0,
       timing: input.timing,
@@ -257,7 +257,7 @@ const createBrowserLargeFileVfs = (options: BrowserLargeFileVfsOptions = {}): La
     },
     rootPath,
     saveAs: async (filePath, destination, fileName) => {
-      await (await createOutputRef(filePath, fileName || "output.bin")).saveAs(destination);
+      return (await createOutputRef(filePath, fileName || "output.bin")).saveAs(destination);
     },
     stat: async (filePath): Promise<VfsStat | null> => {
       const normalizedPath = normalizeAbsoluteVfsPath(filePath, rootPath);

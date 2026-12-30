@@ -58,9 +58,9 @@ export const writeCloudflareHeaders = (distDir, channel) => {
     `<${WEBAPP_URL_SESSION_DOC_PATH}>; rel="service-doc"; type="text/html"`,
     '</llms.txt>; rel="describedby"; type="text/plain"',
   ].join(", ");
-  // sws.toml mirrors this homepage rule.
+  // nginx/rom-weaver.conf.template mirrors this homepage rule.
   const homeDiscoveryHeaders = `/\n  Link: ${discoveryLinks}, </index.md>; rel="alternate"; type="text/markdown"\n`;
-  // Docs pages name their Markdown copy in the HTML only: Pages applies at most 100 rules.
+  // Docs pages name their Markdown copy in the HTML only, because Pages applies at most 100 rules.
   const alternateHeaders = MARKDOWN_ROUTES.filter(({ alternateLink }) => alternateLink)
     .map(
       ({ path: route, markdownPath }) => `${route}\n  Link: <${markdownPath}>; rel="alternate"; type="text/markdown"\n`,

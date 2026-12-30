@@ -59,7 +59,7 @@ fn cheat_entry_summary(count: usize) -> String {
 
 impl CliApp {
     pub(super) fn run_weave_create(&self, mut args: WeaveCreateCommand) -> AppRunOutcome {
-        let context = self.context(args.threads);
+        let context = self.context(args.threading.threads);
         let thread_execution = context.single_thread_execution();
         // --from hydrates the command from a hand-authored spec before anything
         // else, so explicit flags still override and the rest of create is
@@ -85,7 +85,7 @@ impl CliApp {
             output = %args.output.display(),
             weave = ?args.bundle,
             checksum_algorithms = args.checksum.len(),
-            threads = %args.threads,
+            threads = %args.threading.threads,
             "starting weave create command"
         );
         let report = match self.weave_create_checked(&args, &context) {
@@ -331,6 +331,7 @@ impl CliApp {
         &self,
         args: &WeaveCreateCommand,
         context: &OperationContext,
+        warnings: &mut Vec<String>,
     ) -> Result<Vec<WeaveCheatEntry>> {
         let mut cheats = args.cheats.clone();
         let selection = &args.cheat_selection;
@@ -338,9 +339,8 @@ impl CliApp {
             return Ok(cheats);
         }
         let Some(rom) = args.rom.as_deref() else {
-            return Err(RomWeaverError::Validation(
-                "--cheat needs --input so the selection can be classified against the ROM"
-                    .to_string(),
+            return Err(RomWeaverError::usage(
+                "--cheat needs --input so the selection can be classified against the ROM",
             ));
         };
         let resolved = self.resolve_cheat_selection(rom, selection, context)?;
@@ -349,6 +349,22 @@ impl CliApp {
                 "cheat `{}` cannot be recorded: it cannot be baked into the ROM",
                 entry.record.description
             )));
+        }
+        let writes = resolved
+            .selected
+            .iter()
+            .filter_map(|entry| match &entry.resolution {
+                CheatResolution::RomBakeable { writes } => {
+                    Some((entry.record.id.clone(), entry.record.system, writes.clone()))
+                }
+                CheatResolution::Unsupported { .. } => None,
+            })
+            .collect::<Vec<_>>();
+        if !crate::cheats::detect_write_conflicts(&writes).is_empty() {
+            warnings.push(crate::patch_apply::unrecorded_weave_warning(
+                &args.output,
+                &["--allow-cheat-conflicts"],
+            ));
         }
         cheats.extend(resolved.weave_cheat_entries(&selection.cheats));
         trace!(
@@ -363,6 +379,7 @@ impl CliApp {
         &self,
         args: &WeaveCreateCommand,
         _context: &OperationContext,
+        _warnings: &mut Vec<String>,
     ) -> Result<Vec<WeaveCheatEntry>> {
         Ok(args.cheats.clone())
     }
@@ -420,14 +437,14 @@ impl CliApp {
         context: &OperationContext,
     ) -> Result<WeaveCreateResult> {
         let patch_basis = args.default_patch_basis.unwrap_or(PatchBasisMode::Auto);
-        let cheats = self.weave_create_cheat_entries(args, context)?;
+        let mut warnings = Vec::new();
+        let cheats = self.weave_create_cheat_entries(args, context, &mut warnings)?;
         if specs.is_empty() && cheats.is_empty() {
-            return Err(RomWeaverError::Validation(
-                "weave create requires at least one --patch or --cheat".to_string(),
+            return Err(RomWeaverError::usage(
+                "weave create requires at least one --patch or --cheat",
             ));
         }
         let algorithms = weave_create_algorithms(args)?;
-        let mut warnings = Vec::new();
         let mut rom = self.weave_create_rom_entry(args, &algorithms, context, &mut warnings)?;
 
         let output_checks = weave_entry_checks(&args.output_check, "--expect-out")?;
@@ -515,14 +532,13 @@ impl CliApp {
         warnings: &mut Vec<String>,
     ) -> Result<Option<WeaveRom>> {
         if args.bundle_rom.is_some() && args.no_bundle_rom {
-            return Err(RomWeaverError::Validation(
-                "--weave-rom cannot be combined with --no-weave-rom".to_string(),
+            return Err(RomWeaverError::usage(
+                "--weave-rom cannot be combined with --no-weave-rom",
             ));
         }
         if args.bundle_rom.is_some() && args.rom.is_none() {
-            return Err(RomWeaverError::Validation(
-                "--weave-rom requires --input so the recorded checksums describe the real ROM"
-                    .to_string(),
+            return Err(RomWeaverError::usage(
+                "--weave-rom requires --input so the recorded checksums describe the real ROM",
             ));
         }
 
@@ -532,7 +548,7 @@ impl CliApp {
         // Trusted rom checksums/size from a prior staging pass, so export skips
         // re-hashing the prepared leaf. `algo=hex` tokens seed the rom checks; a
         // `size=N` token seeds the prepared size.
-        let rom_assume = parse_expect_tokens(&args.assume_in, "--assume-in", true)?;
+        let rom_assume = crate::expect_tokens::parse_exact_tokens(&args.assume_in, "--assume-in")?;
         // Presence matters: an explicit empty --rom-name suppresses the
         // sourceless-ROM default, which lets the web authoring field be cleared.
         let rom_name = args.rom_name.as_deref().and_then(|name| {
@@ -680,15 +696,13 @@ impl CliApp {
         specs: &[WeaveCreatePatchSpec],
     ) -> Result<()> {
         if !args.msu1.is_empty() && args.bundle.is_none() {
-            return Err(RomWeaverError::Validation(
-                "--msu1 requires a --weave archive".to_string(),
-            ));
+            return Err(RomWeaverError::usage("--msu1 requires a --weave archive"));
         }
         ensure_weave_create_sources_preserved(args, specs)?;
         if let Some(weave) = args.bundle.as_deref() {
             if weave_create_outputs_alias(&args.output, weave) {
-                return Err(RomWeaverError::Validation(
-                    "--output and --weave must name different files".to_string(),
+                return Err(RomWeaverError::usage(
+                    "--output and --weave must name different files",
                 ));
             }
             ensure_output_available(weave, args.force)?;
@@ -696,9 +710,8 @@ impl CliApp {
                 .extension()
                 .and_then(|extension| extension.to_str())
                 .ok_or_else(|| {
-                    RomWeaverError::Validation(
-                        "--weave path needs a creatable archive extension (for example .zip)"
-                            .to_string(),
+                    RomWeaverError::usage(
+                        "--weave path needs a creatable archive extension (for example .zip)",
                     )
                 })?;
             self.containers.find_creatable_by_name(format)?;
@@ -719,8 +732,8 @@ impl CliApp {
         if let Some(weave) = args.bundle.as_deref()
             && weave_create_outputs_alias_after_parent_checks(&args.output, weave)
         {
-            return Err(RomWeaverError::Validation(
-                "--output and --weave must name different files".to_string(),
+            return Err(RomWeaverError::usage(
+                "--output and --weave must name different files",
             ));
         }
         Ok(())
@@ -841,9 +854,8 @@ impl CliApp {
             .extension()
             .and_then(|extension| extension.to_str())
             .ok_or_else(|| {
-                RomWeaverError::Validation(
-                    "--weave path needs a creatable archive extension (for example .zip)"
-                        .to_string(),
+                RomWeaverError::usage(
+                    "--weave path needs a creatable archive extension (for example .zip)",
                 )
             })?;
         let handler = self.containers.find_creatable_by_name(format)?;
@@ -862,7 +874,7 @@ impl CliApp {
             files = file_count,
             "creating weave archive"
         );
-        let request = ContainerCreateRequest {
+        let mut request = ContainerCreateRequest {
             rvz_block_size: None,
             archive_names: None,
             inputs,
@@ -871,10 +883,12 @@ impl CliApp {
             codec: None,
             level: None,
             parent: None,
+            overwrite: true,
         };
-        handler
-            .create(&request, context)
-            .inspect_err(|_| discard_in_progress_output(weave))?;
+        write_weave_output(weave, |path| {
+            request.output = path.to_path_buf();
+            handler.create(&request, context).map(|_| ())
+        })?;
         Ok(weave.to_path_buf())
     }
 }
@@ -956,7 +970,7 @@ fn require_unique_weave_source_names(
     {
         if !seen_names.insert(name) {
             return Err(RomWeaverError::Validation(format!(
-                "duplicate source file name `{name}`; use --weave to disambiguate archive members"
+                "duplicate source file name `{name}`; rename one of the files, or pack them into one archive with `weave create --weave ARCHIVE`"
             )));
         }
     }
@@ -1327,7 +1341,7 @@ fn weave_entry_checks(values: &[String], flag: &str) -> Result<Option<WeaveCheck
     if tokens.is_empty() {
         return Ok(None);
     }
-    let parsed = parse_expect_tokens(&tokens, flag, true)?;
+    let parsed = crate::expect_tokens::parse_exact_tokens(&tokens, flag)?;
     Ok(Some(WeaveChecks {
         checksums: parsed.checksums,
         size: parsed.size,
@@ -1370,7 +1384,7 @@ pub(crate) fn aligned_metadata<T: Clone>(
             .join(", ");
         format!("value(s) {extra} have no matching --patch")
     };
-    Err(RomWeaverError::Validation(format!(
+    Err(RomWeaverError::usage(format!(
         "{flag} must follow its --patch, once per --patch (or be left out entirely); got {} value(s) for {count} patch(es): {positions}",
         values.len()
     )))
@@ -1392,7 +1406,7 @@ fn weave_create_outputs_alias(left: &Path, right: &Path) -> bool {
     left == right || rom_weaver_core::native_file_identity_matches(left, right)
 }
 
-fn ensure_weave_create_sources_preserved(
+pub(super) fn ensure_weave_create_sources_preserved(
     args: &WeaveCreateCommand,
     specs: &[WeaveCreatePatchSpec],
 ) -> Result<()> {
@@ -1440,7 +1454,7 @@ fn ensure_weave_create_sources_preserved(
     Ok(())
 }
 
-fn weave_create_outputs_alias_after_parent_checks(left: &Path, right: &Path) -> bool {
+pub(super) fn weave_create_outputs_alias_after_parent_checks(left: &Path, right: &Path) -> bool {
     weave_create_outputs_alias(left, right)
         || matches!(
             (output_path_identity(left), output_path_identity(right)),
@@ -1481,6 +1495,15 @@ fn output_path_identity(path: &Path) -> Option<PathBuf> {
     }
 }
 
+/// Like [`write_staged_output`](super::playlist::write_staged_output), and a failed write removes
+/// the new file. A dangling link is written through, and a failed write can leave a partial file
+/// at its target.
+fn write_weave_output(output: &Path, write: impl FnOnce(&Path) -> Result<()>) -> Result<()> {
+    super::playlist::write_staged_output(output, |path| {
+        write(path).inspect_err(|_| discard_in_progress_output(output))
+    })
+}
+
 /// Write weave bytes honoring the output name's codec extension: plain
 /// JSON, `.gz`, or `.zst` (parse additionally reads `.bz2`/`.xz`, but create
 /// keeps to the two codecs with in-tree encoders).
@@ -1499,16 +1522,16 @@ fn write_weave_bytes(output: &Path, bytes: &[u8]) -> Result<()> {
         // A non-rom-weaver-weave.json name still honors a trailing codec extension.
         base_name.rsplit_once('.').map(|(_, extension)| extension)
     });
-    match codec {
+    write_weave_output(output, |path| match codec {
         Some(extension) if extension.eq_ignore_ascii_case("gz") => {
-            let file = File::create(output).io_op(IoOp::Create, output)?;
+            let file = File::create(path).io_op(IoOp::Create, output)?;
             let mut encoder = GzEncoder::new(file, GzCompression::best());
             encoder.write_all(bytes).io_op(IoOp::Write, output)?;
             encoder.finish().io_op(IoOp::Write, output)?;
             Ok(())
         }
         Some(extension) if extension.eq_ignore_ascii_case("zst") => {
-            let file = File::create(output).io_op(IoOp::Create, output)?;
+            let file = File::create(path).io_op(IoOp::Create, output)?;
             zstd::stream::copy_encode(bytes, file, 19).map_err(|error| {
                 RomWeaverError::Validation(format!("zstd weave encoding failed: {error}"))
             })?;
@@ -1524,10 +1547,10 @@ fn write_weave_bytes(output: &Path, bytes: &[u8]) -> Result<()> {
             )))
         }
         _ => {
-            fs::write(output, bytes).io_op(IoOp::Create, output)?;
+            fs::write(path, bytes).io_op(IoOp::Create, output)?;
             Ok(())
         }
-    }
+    })
 }
 
 #[cfg(test)]

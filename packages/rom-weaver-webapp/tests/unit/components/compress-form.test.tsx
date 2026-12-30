@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { getWorkbenchActivity, subscribeWorkbenchRunFinish } from "../../../src/lib/activity-store.ts";
 import { CompressForm } from "../../../src/webapp/components/compress-form.tsx";
 import { StartOverProvider } from "../../../src/public/react/components/ds/start-over.tsx";
@@ -12,13 +12,16 @@ const service = vi.hoisted(() => ({
   extractCompressEntries: vi.fn(),
   listCompressInput: vi.fn(),
 }));
+const discRewrite = vi.hoisted(() => ({ layOutDiscFiles: vi.fn() }));
+vi.mock("../../../src/lib/disc/disc-rewrite.ts", () => discRewrite);
 vi.mock("../../../src/webapp/compress-service.ts", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../../src/webapp/compress-service.ts")>()),
   compressFiles: service.compressFiles,
   extractCompressEntries: service.extractCompressEntries,
   listCompressInput: service.listCompressInput,
 }));
-vi.mock("../../../src/platform/browser/workflow-runtime.ts", () => ({ browserRuntime: {} }));
+const browserRuntime = vi.hoisted((): { compression?: { probe: () => Promise<unknown> } } => ({}));
+vi.mock("../../../src/platform/browser/workflow-runtime.ts", () => ({ browserRuntime }));
 
 const makeOutput = (fileName = "release.zip") => ({
   dispose: vi.fn(async () => undefined),
@@ -38,6 +41,42 @@ const ready = async () =>
 
 describe("CompressForm", () => {
   beforeEach(() => vi.clearAllMocks());
+
+  it("offers Cancel while a disc is written, and refuses a dropped file until then", async () => {
+    let signal: AbortSignal | undefined;
+    let stopWriting: () => void = () => undefined;
+    discRewrite.layOutDiscFiles.mockImplementation(
+      (_files, options: { signal: AbortSignal }) =>
+        new Promise((_resolve, reject) => {
+          signal = options.signal;
+          stopWriting = () => reject(new Error("aborted"));
+        }),
+    );
+    render(<CompressForm />);
+    const cue = "FILE track.bin BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n";
+    addFiles([new File([cue], "disc.cue"), new File([new Uint8Array(2352)], "track.bin")]);
+    await ready();
+    await waitFor(() => expect(document.querySelector(".disc-card")).not.toBeNull());
+    // CHD reads the disc as it is; ZIP writes it first.
+    fireEvent.change(screen.getByRole("combobox", { name: "Output format" }), { target: { value: "zip" } });
+    await ready();
+    fireEvent.click(screen.getByRole("button", { name: "Compress", exact: true }));
+    expect(await screen.findByRole("button", { name: /cancel/i })).toBeTruthy();
+
+    await waitFor(() => expect(signal).toBeDefined());
+    addFiles([new File(["x"], "notes.txt")]);
+
+    expect(screen.queryByText("notes.txt")).toBeNull();
+    expect(signal?.aborted).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: /cancel/i }));
+    expect(signal?.aborted).toBe(true);
+    // The cancelled write is still winding down, and a file can already be added.
+    addFiles([new File(["x"], "notes.txt")]);
+    expect(await screen.findByText("notes.txt")).toBeTruthy();
+    await act(async () => stopWriting());
+    await waitFor(() => expect(screen.queryByRole("button", { name: /cancel/i })).toBeNull());
+    expect(service.compressFiles).not.toHaveBeenCalled();
+  });
 
   it("stages files, uses the shared options, and retains output until the input changes", async () => {
     const output = makeOutput();
@@ -84,21 +123,30 @@ describe("CompressForm", () => {
   describe("files dropped on the page", () => {
     const drop = (id: number, name: string) => ({ files: [new File([name], name)], id, onConsumed: vi.fn() });
 
-    it("stops a run and adds the file to the next one", async () => {
-      const late = makeOutput("late.zip");
+    it("keeps the run going and says to add the file again", async () => {
+      const waitToAdd = "Wait for this to finish, then add the files again.";
       let finish: (value: unknown) => void = () => undefined;
       service.compressFiles.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
       const { rerender, unmount } = render(<CompressForm pageDrop={drop(1, "one.sfc")} />);
       await ready();
       fireEvent.click(screen.getByRole("button", { name: "Compress", exact: true }));
       await waitFor(() => expect(service.compressFiles).toHaveBeenCalledOnce());
-      rerender(<CompressForm pageDrop={drop(2, "two.sfc")} />);
-      expect(service.compressFiles.mock.calls[0]?.[1].signal.aborted).toBe(true);
-      expect(await screen.findByText("two.sfc")).toBeTruthy();
+      const refused = drop(2, "two.sfc");
+      rerender(<CompressForm pageDrop={refused} />);
+      expect(await screen.findByText(waitToAdd)).toBeTruthy();
+      expect(refused.onConsumed).toHaveBeenCalledOnce();
+      expect(service.compressFiles.mock.calls[0]?.[1].signal.aborted).toBe(false);
+      expect(screen.queryByText("two.sfc")).toBeNull();
 
-      await act(async () => finish(late));
-      expect(late.saveAs).not.toHaveBeenCalled();
-      expect(late.dispose).toHaveBeenCalledOnce();
+      const finished = makeOutput("one.zip");
+      await act(async () => finish(finished));
+      expect(await screen.findByText("Done. one.zip is in your downloads.")).toBeTruthy();
+      expect(finished.saveAs).toHaveBeenCalledOnce();
+      expect(finished.dispose).not.toHaveBeenCalled();
+      expect(screen.queryByText(waitToAdd)).toBeNull();
+
+      rerender(<CompressForm pageDrop={drop(3, "two.sfc")} />);
+      expect(await screen.findByText("two.sfc")).toBeTruthy();
       service.compressFiles.mockResolvedValueOnce(makeOutput("both.zip"));
       await ready();
       fireEvent.click(screen.getByRole("button", { name: "Compress", exact: true }));
@@ -215,6 +263,12 @@ describe("CompressForm", () => {
       fileName: "game.3ds",
       engineText: "not a 3DS image",
       message: "Z3DS only stores Nintendo 3DS files, and game.3ds is not one. Choose another output format.",
+    },
+    {
+      format: "pbp" as const,
+      fileName: "game.sfc",
+      engineText: "not a PlayStation 1 disc",
+      message: "PBP only stores PlayStation 1 CD images, and game.sfc is not one. Choose another output format.",
     },
   ])(
     "explains in plain words that $format cannot hold a rejected input",
@@ -345,6 +399,21 @@ describe("CompressForm", () => {
       expect(screen.queryByText(/Add its \.cue sheet/)).toBeNull();
     });
 
+    it("leaves CHD unselected for a lone track the engine reads as a CD until its cue arrives", async () => {
+      browserRuntime.compression = { probe: async () => ({ discFormat: "CD", recommendedFormat: "chd" }) };
+      onTestFinished(() => {
+        delete browserRuntime.compression;
+      });
+      const track = new File([new Uint8Array(2352)], "track01.bin");
+      render(<CompressForm pageDrop={{ id: 1, files: [track], requestedFormat: "chd" }} />);
+      await ready();
+      await screen.findByText(/Add its \.cue sheet/);
+      expect(formatSelect().value).toBe("zip");
+      addFiles([cue("track01.bin")]);
+      await ready();
+      await waitFor(() => expect(formatSelect().value).toBe("chd"));
+    });
+
     it("stops waiting for the cue sheet once the reader picks a format", async () => {
       const track = new File([new Uint8Array(2352)], "track01.bin");
       render(<CompressForm pageDrop={{ id: 1, files: [track], requestedFormat: "chd" }} />);
@@ -378,6 +447,74 @@ describe("CompressForm", () => {
     fireEvent.change(select, { target: { value: "zip" } });
     expect(select.value).toBe("zip");
     unmount();
+  });
+
+  describe("a PlayStation PBP", () => {
+    const cue = (name: string, tracks: Array<[string, string]>) =>
+      new File(
+        [
+          tracks
+            .map(
+              ([file, mode]) =>
+                `FILE "${file}" BINARY\n  TRACK 0${tracks.findIndex(([name]) => name === file) + 1} ${mode}\n    INDEX 01 00:00:00\n`,
+            )
+            .join(""),
+        ],
+        name,
+      );
+    it("selects PBP for multi-disc MODE2 discs, hides the split switch, and shows the deflate level", async () => {
+      const { unmount } = render(<CompressForm />);
+      addFiles([
+        cue("disc1.cue", [
+          ["disc1.bin", "MODE2/2352"],
+          ["disc1-audio.bin", "AUDIO"],
+        ]),
+        new File([new Uint8Array(2352)], "disc1.bin"),
+        new File([new Uint8Array(2352)], "disc1-audio.bin"),
+        cue("disc2.cue", [["disc2.bin", "MODE2/2352"]]),
+        new File([new Uint8Array(2352)], "disc2.bin"),
+      ]);
+      await ready();
+      const select = screen.getByRole("combobox", { name: "Output format" }) as HTMLSelectElement;
+      expect(Array.from(select.options, (option) => option.value)).toEqual(["zip", "7z", "pbp"]);
+      fireEvent.click(screen.getByRole("button", { name: /^Options / }));
+      expect(screen.getByRole("switch", { name: "Split BIN by track" })).toBeTruthy();
+      fireEvent.change(select, { target: { value: "pbp" } });
+      expect(select.value).toBe("pbp");
+      expect(screen.getByText("disc1.pbp")).toBeTruthy();
+      expect(screen.getByText("compressed")).toBeTruthy();
+      expect(screen.queryByRole("switch", { name: "Split BIN by track" })).toBeNull();
+      expect(screen.getByText("A PBP has no separate BIN files, so there is no split switch.")).toBeTruthy();
+      expect(screen.getByText("deflate:9")).toBeTruthy();
+      expect(screen.getByRole("combobox", { name: "Compression level" })).toBeTruthy();
+      unmount();
+    });
+
+    it("runs multi-disc PBP without laying out the discs first", async () => {
+      const output = makeOutput("disc1.pbp");
+      service.compressFiles.mockResolvedValue(output);
+      render(<CompressForm />);
+      addFiles([
+        cue("disc1.cue", [["disc1.bin", "MODE2/2352"]]),
+        new File([new Uint8Array(2352)], "disc1.bin"),
+        cue("disc2.cue", [["disc2.bin", "MODE2/2352"]]),
+        new File([new Uint8Array(2352)], "disc2.bin"),
+      ]);
+      await ready();
+      fireEvent.change(screen.getByRole("combobox", { name: "Output format" }), { target: { value: "pbp" } });
+      fireEvent.click(screen.getByRole("button", { name: "Compress", exact: true }));
+      await screen.findByText("Done. disc1.pbp is in your downloads.");
+      expect(discRewrite.layOutDiscFiles).not.toHaveBeenCalled();
+      expect(service.compressFiles).toHaveBeenCalledWith(
+        expect.arrayContaining([
+          expect.objectContaining({ name: "disc1.cue" }),
+          expect.objectContaining({ name: "disc2.cue" }),
+        ]),
+        expect.objectContaining({ output: expect.objectContaining({ compression: "pbp" }) }),
+        expect.anything(),
+        expect.objectContaining({ files: expect.arrayContaining([expect.objectContaining({ name: "disc2.cue" })]) }),
+      );
+    });
   });
 
   describe("opened archives", () => {

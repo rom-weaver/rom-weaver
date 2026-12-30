@@ -496,7 +496,7 @@ fn apply_rejects_ppf2_when_input_size_mismatches() {
     let error = handler
         .apply(&request, &test_context_with_threads(&temp, 1))
         .expect_err("apply should fail");
-    assert!(error.to_string().contains("PPF2 input size invalid"));
+    assert!(error.to_string().contains("input size mismatch; expected"));
 
     // ApplyPPF3 lets the user continue past the size check, so the checksum override does too.
     handler
@@ -663,6 +663,10 @@ fn apply_rejects_re_patch_when_blockcheck_does_not_match() {
         error
             .to_string()
             .contains("binblock/patchvalidation failed")
+    );
+    assert!(
+        error.to_string().contains("[patch.checksum_mismatch]"),
+        "{error}"
     );
 }
 
@@ -1542,7 +1546,7 @@ fn validate_rejects_ppf2_when_input_size_mismatches() {
     let error = handler
         .validate(&request, &test_context_with_threads(&temp, 1))
         .expect_err("validate should reject size mismatch");
-    assert!(error.to_string().contains("PPF2 input size invalid"));
+    assert!(error.to_string().contains("input size mismatch; expected"));
 
     handler
         .validate(

@@ -9,6 +9,7 @@ import {
   type ReleaseNote,
   commitGroups,
   fetchChangelog,
+  parseChangelogData,
   ReleaseDate,
   ReleaseGroups,
   type ReleaseChangelog,
@@ -16,6 +17,7 @@ import {
   REPOSITORY_URL,
 } from "./changelog-source.tsx";
 import { ChangelogUpdate } from "./changelog-update.tsx";
+import { CHANGELOG_DATA_SCRIPT_ID } from "../workflow-seo.mjs";
 
 /**
  * The changelog page shows releases and unreleased commits from changelog.json, newest first.
@@ -27,7 +29,28 @@ const logger = createLogger("changelog-panel");
 type FetchState =
   | { status: "loading" }
   | { status: "error" }
-  | { status: "loaded"; entries: ChangelogEntry[]; release?: ReleaseChangelog };
+  // `incoming` marks data requested during a pending update, so it describes that update.
+  | { status: "loaded"; entries: ChangelogEntry[]; incoming: boolean; release?: ReleaseChangelog };
+
+const parseEmbeddedChangelog = (raw: unknown): FetchState => {
+  try {
+    const data = typeof raw === "string" ? JSON.parse(raw) : raw;
+    return { ...parseChangelogData(data), incoming: false, status: "loaded" };
+  } catch (error) {
+    logger.warn("Embedded changelog data is unreadable", { message: String(error) });
+    return { status: "loading" };
+  }
+};
+
+const readInitialChangelog = (): FetchState => {
+  if (typeof document !== "undefined") {
+    const text = document.getElementById(CHANGELOG_DATA_SCRIPT_ID)?.textContent;
+    return text ? parseEmbeddedChangelog(text) : { status: "loading" };
+  }
+  return globalThis.__ROM_WEAVER_CHANGELOG__ === undefined
+    ? { status: "loading" }
+    : parseEmbeddedChangelog(globalThis.__ROM_WEAVER_CHANGELOG__);
+};
 
 // The build tag's `+N`: commits made after the version this build claims. They
 // are the newest N in the log, since the log is newest-first and the release
@@ -101,27 +124,28 @@ const ChangelogPanel = ({
   since?: UpdatedSince | null;
   updateReady?: boolean;
 }) => {
-  const [state, setState] = useState<FetchState>({ status: "loading" });
-  // Retry and re-open share one loader, so the newest request is the only one
-  // allowed to land - a slow first fetch cannot overwrite a fast retry.
+  const [state, setState] = useState<FetchState>(readInitialChangelog);
+  // The newest request is the only one allowed to land - a slow first fetch
+  // cannot overwrite a fast retry.
   const requestRef = useRef(0);
 
+  // A refresh keeps the shown release notes instead of flashing a loader or an error.
   const load = useCallback(() => {
     requestRef.current += 1;
     const request = requestRef.current;
-    setState({ status: "loading" });
+    setState((current) => (current.status === "loaded" ? current : { status: "loading" }));
     fetchChangelog()
       .then(({ entries, release }) => {
         if (request !== requestRef.current) return;
         logger.trace("changelog tab loaded", { entries: entries.length, releases: release?.notes.length ?? 0 });
-        setState({ entries, release, status: "loaded" });
+        setState({ entries, incoming: updateReady, release, status: "loaded" });
       })
       .catch((error) => {
         if (request !== requestRef.current) return;
         logger.warn("Changelog tab load failed", { message: String(error) });
-        setState({ status: "error" });
+        setState((current) => (current.status === "loaded" ? current : { status: "error" }));
       });
-  }, []);
+  }, [updateReady]);
 
   useEffect(() => {
     if (active) load();
@@ -150,7 +174,7 @@ const ChangelogPanel = ({
 
   return (
     <div className="changelog-list">
-      {updateReady ? (
+      {updateReady && state.incoming ? (
         <ChangelogUpdate entries={state.entries} localizer={localizer} onReload={onReload} release={state.release} />
       ) : null}
       {unreleased.length ? (

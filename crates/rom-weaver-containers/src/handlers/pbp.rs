@@ -1,4 +1,6 @@
 use super::*;
+use crate::chd::ChdContainerHandler;
+use rom_weaver_core::CreateInputOverride;
 use tracing::{debug, trace, warn};
 
 #[derive(Clone, Debug)]
@@ -46,7 +48,15 @@ struct PbpArchive {
 #[derive(Clone, Debug)]
 struct PbpDiscOutput {
     cue_name: String,
-    bin_name: String,
+    /// One merged BIN, or one per track.
+    bin_names: Vec<String>,
+}
+
+#[derive(Clone, Debug)]
+struct PbpDiscPlan {
+    disc_index: usize,
+    write_cue: bool,
+    bin_names: Vec<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -68,22 +78,23 @@ struct PbpDiscDecodedChunk {
 pub(crate) struct PbpContainerHandler;
 
 impl PbpContainerHandler {
-    const PBP_HEADER_SIZE: usize = 0x28;
-    const PSAR_GAME_ID_OFFSET: u64 = 0x400;
-    const PSAR_TOC_OFFSET: u64 = 0x800;
-    const PSAR_INDEX_OFFSET: u64 = 0x4000;
-    const PSAR_ISO_OFFSET: u64 = 0x100000;
-    const PSAR_INDEX_ENTRY_SIZE: usize = 0x20;
-    const ISO_SECTOR_BYTES: usize = 0x930;
-    const ISO_BLOCK_SECTORS: usize = 16;
-    const ISO_BLOCK_BYTES: usize = Self::ISO_SECTOR_BYTES * Self::ISO_BLOCK_SECTORS;
+    pub(super) const PBP_HEADER_SIZE: usize = 0x28;
+    pub(super) const PSAR_GAME_ID_OFFSET: u64 = 0x400;
+    pub(super) const PSAR_TOC_OFFSET: u64 = 0x800;
+    pub(super) const PSAR_INDEX_OFFSET: u64 = 0x4000;
+    pub(super) const PSAR_ISO_OFFSET: u64 = 0x100000;
+    pub(super) const PSAR_INDEX_ENTRY_SIZE: usize = 0x20;
+    pub(super) const ISO_SECTOR_BYTES: usize = 0x930;
+    pub(super) const ISO_BLOCK_SECTORS: usize = 16;
+    pub(super) const ISO_BLOCK_BYTES: usize = Self::ISO_SECTOR_BYTES * Self::ISO_BLOCK_SECTORS;
     /// Decoded blocks per extract task (2.3 MiB). Twice as many decoded tasks as threads are in
     /// flight, so this sets peak memory.
     const PBP_EXTRACT_TASK_BLOCKS: usize = 64;
-    const MULTI_DISC_SLOT_COUNT: usize = 5;
-    const MULTI_DISC_MAGIC: [u8; 16] = *b"PSTITLEIMG000000";
-    const SINGLE_DISC_MAGIC: [u8; 12] = *b"PSISOIMG0000";
-    const MULTI_DISC_HEADER_KEYS: [u32; 4] = [0x2CC9_C5BC, 0x33B5_A90F, 0x06F6_B4B3, 0xB259_45BA];
+    pub(super) const MULTI_DISC_SLOT_COUNT: usize = 5;
+    pub(super) const MULTI_DISC_MAGIC: [u8; 16] = *b"PSTITLEIMG000000";
+    pub(super) const SINGLE_DISC_MAGIC: [u8; 12] = *b"PSISOIMG0000";
+    pub(super) const MULTI_DISC_HEADER_KEYS: [u32; 4] =
+        [0x2CC9_C5BC, 0x33B5_A90F, 0x06F6_B4B3, 0xB259_45BA];
 
     fn parse_archive(&self, source: &Path) -> Result<PbpArchive> {
         let mut file = File::open(source).map_err(|error| {
@@ -775,24 +786,124 @@ impl PbpContainerHandler {
         Ok(())
     }
 
-    fn build_disc_outputs(&self, source: &Path, disc_count: usize) -> Vec<PbpDiscOutput> {
-        let stem = source
+    fn build_disc_outputs(
+        &self,
+        source: &Path,
+        discs: &[PbpDiscEntry],
+        split_bin: bool,
+    ) -> Vec<PbpDiscOutput> {
+        let source_stem = source
             .file_stem()
             .and_then(|value| value.to_str())
             .filter(|value| !value.is_empty())
             .unwrap_or("output");
-        if disc_count <= 1 {
-            return vec![PbpDiscOutput {
-                cue_name: format!("{stem}.cue"),
-                bin_name: format!("{stem}.bin"),
-            }];
-        }
-        (1..=disc_count)
-            .map(|disc_number| PbpDiscOutput {
-                cue_name: format!("{stem}.disc{disc_number:02}.cue"),
-                bin_name: format!("{stem}.disc{disc_number:02}.bin"),
+        discs
+            .iter()
+            .map(|disc| {
+                let stem = if discs.len() == 1 {
+                    source_stem.to_string()
+                } else {
+                    format!("{source_stem}.disc{:02}", disc.disc_number)
+                };
+                let bin_names = if split_bin {
+                    disc.toc_tracks
+                        .iter()
+                        .map(|track| {
+                            ChdContainerHandler
+                                .track_output_name(&stem, u32::from(track.track_number))
+                        })
+                        .collect()
+                } else {
+                    vec![format!("{stem}.bin")]
+                };
+                PbpDiscOutput {
+                    cue_name: format!("{stem}.cue"),
+                    bin_names,
+                }
             })
             .collect()
+    }
+
+    /// Extract each planned disc as one BIN into a temporary folder. Then split it by track with
+    /// the CUE sheet writer.
+    fn extract_split(
+        &self,
+        request: &ContainerExtractRequest,
+        context: &OperationContext,
+    ) -> Result<OperationReport> {
+        let archive = self.parse_archive(&request.source)?;
+        Self::ensure_has_ps1_discs(&request.source, &archive)?;
+        let outputs = self.build_disc_outputs(&request.source, &archive.discs, true);
+        let merged = self.build_disc_outputs(&request.source, &archive.discs, false);
+        fs::create_dir_all(&request.out_dir)?;
+        let extract_plan = plan_disc_extract(request, &outputs)?;
+        check_disc_outputs(
+            request,
+            &outputs,
+            &extract_plan,
+            ensure_extract_output_available,
+        )?;
+
+        let mut produced_outputs = Vec::new();
+        let mut output_checksums = Vec::new();
+        let mut warnings = Vec::new();
+        for plan in &extract_plan {
+            let cue_name = &outputs[plan.disc_index].cue_name;
+            let temp_dir = context.temp_paths().next_path("pbp-split", None);
+            let merged_request = ContainerExtractRequest {
+                selections: vec![merged[plan.disc_index].cue_name.clone()],
+                kind_filter: Default::default(),
+                out_dir: temp_dir.clone(),
+                split_bin: false,
+                ..request.clone()
+            };
+            let split_request = ContainerExtractRequest {
+                source: temp_dir.join(cue_name),
+                selections: plan
+                    .write_cue
+                    .then_some(cue_name)
+                    .into_iter()
+                    .chain(&plan.bin_names)
+                    .cloned()
+                    .collect(),
+                split_bin: true,
+                ..request.clone()
+            };
+            let split = self
+                .extract(&merged_request, context)
+                .and_then(|_| split_cue_disc(&split_request, context));
+            if let Err(error) = fs::remove_dir_all(&temp_dir) {
+                warn!(path = %temp_dir.display(), %error, "could not remove pbp split folder");
+            }
+            let split = split?;
+            produced_outputs.extend(split.produced_outputs);
+            output_checksums.extend(split.output_checksums);
+            warnings.extend(split.warnings);
+        }
+
+        let mut label = format!(
+            "extracted `{}` to {} (one file per track)",
+            request.source.display(),
+            produced_outputs
+                .iter()
+                .map(|path| format!("`{}`", path.display()))
+                .collect::<Vec<_>>()
+                .join(", ")
+        );
+        for warning in &warnings {
+            label.push_str("; warning=");
+            label.push_str(warning);
+        }
+        let report = OperationReport::succeeded(
+            OperationFamily::Container,
+            Some(PBP.name.to_string()),
+            "extract",
+            label,
+            Some(100.0),
+            Some(context.plan_threads(ThreadCapability::parallel(None))),
+        );
+        let report = attach_extract_checksum_details(report, output_checksums);
+        Ok(attach_emitted_file_paths(report, &produced_outputs))
     }
 
     fn decode_bcd(value: u8, label: &str) -> Result<u8> {
@@ -851,27 +962,51 @@ impl PbpContainerHandler {
     }
 }
 
+/// Whether `request` writes the CUE of `output`, and which of its BINs.
+fn select_disc_files(
+    request: &ContainerExtractRequest,
+    selections: &mut SelectionMatcher,
+    output: &PbpDiscOutput,
+) -> (bool, Vec<String>) {
+    let selection_requested = !request.selections.is_empty();
+    let cue_selected = selections.matches(&output.cue_name);
+    let write_cue = (!selection_requested || cue_selected)
+        && request.kind_filter.matches_payload_name(&output.cue_name);
+    let mut bin_names = Vec::new();
+    for name in &output.bin_names {
+        let selected = selections.matches(name);
+        if (!selection_requested || selected) && request.kind_filter.matches_payload_name(name) {
+            bin_names.push(name.clone());
+        }
+    }
+    if selection_requested && cue_selected && bin_names.is_empty() {
+        bin_names = output
+            .bin_names
+            .iter()
+            .filter(|name| request.kind_filter.matches_payload_name(name))
+            .cloned()
+            .collect();
+    }
+    (write_cue, bin_names)
+}
+
 /// The discs `request` writes, each with whether its CUE and its BIN are written. A selected
 /// CUE brings its BIN along.
 fn plan_disc_extract(
     request: &ContainerExtractRequest,
     outputs: &[PbpDiscOutput],
-) -> Result<Vec<(usize, bool, bool)>> {
+) -> Result<Vec<PbpDiscPlan>> {
     let selection_requested = !request.selections.is_empty();
     let mut selections = SelectionMatcher::new(&request.selections);
     let mut extract_plan = Vec::new();
     for (disc_index, output) in outputs.iter().enumerate() {
-        let cue_selected = selections.matches(&output.cue_name);
-        let bin_selected = selections.matches(&output.bin_name);
-        let write_cue = (!selection_requested || cue_selected)
-            && request.kind_filter.matches_payload_name(&output.cue_name);
-        let mut write_bin = (!selection_requested || bin_selected)
-            && request.kind_filter.matches_payload_name(&output.bin_name);
-        if selection_requested && cue_selected && !write_bin {
-            write_bin = request.kind_filter.matches_payload_name(&output.bin_name);
-        }
-        if write_cue || write_bin {
-            extract_plan.push((disc_index, write_cue, write_bin));
+        let (write_cue, bin_names) = select_disc_files(request, &mut selections, output);
+        if write_cue || !bin_names.is_empty() {
+            extract_plan.push(PbpDiscPlan {
+                disc_index,
+                write_cue,
+                bin_names,
+            });
         }
     }
     selections.ensure_all_matched()?;
@@ -894,20 +1029,19 @@ fn plan_disc_extract(
 fn check_disc_outputs(
     request: &ContainerExtractRequest,
     outputs: &[PbpDiscOutput],
-    extract_plan: &[(usize, bool, bool)],
+    extract_plan: &[PbpDiscPlan],
     check_output: fn(&Path, bool) -> Result<()>,
 ) -> Result<()> {
-    for (disc_index, write_cue, write_bin) in extract_plan {
-        let output = &outputs[*disc_index];
-        for (write, name) in [
-            (*write_bin, &output.bin_name),
-            (*write_cue, &output.cue_name),
-        ] {
-            if write {
-                let output_path = request.out_dir.join(name);
-                request.ensure_output_is_not_source(&output_path)?;
-                check_output(&output_path, request.overwrite)?;
-            }
+    for plan in extract_plan {
+        let cue_name = &outputs[plan.disc_index].cue_name;
+        for name in plan
+            .bin_names
+            .iter()
+            .chain(plan.write_cue.then_some(cue_name))
+        {
+            let output_path = request.out_dir.join(name);
+            request.ensure_output_is_not_source(&output_path)?;
+            check_output(&output_path, request.overwrite)?;
         }
     }
     Ok(())
@@ -996,11 +1130,11 @@ impl ContainerHandlerOperations for PbpContainerHandler {
     ) -> Result<Vec<String>> {
         let archive = self.parse_archive(&request.source)?;
         Self::ensure_has_ps1_discs(&request.source, &archive)?;
-        let outputs = self.build_disc_outputs(&request.source, archive.discs.len());
-        let mut entries = Vec::with_capacity(outputs.len() * 2);
+        let outputs = self.build_disc_outputs(&request.source, &archive.discs, request.split_bin);
+        let mut entries = Vec::new();
         for output in outputs {
             entries.push(output.cue_name);
-            entries.push(output.bin_name);
+            entries.extend(output.bin_names);
         }
         Ok(entries)
     }
@@ -1012,7 +1146,7 @@ impl ContainerHandlerOperations for PbpContainerHandler {
     ) -> Result<()> {
         let archive = self.parse_archive(&request.source)?;
         Self::ensure_has_ps1_discs(&request.source, &archive)?;
-        let outputs = self.build_disc_outputs(&request.source, archive.discs.len());
+        let outputs = self.build_disc_outputs(&request.source, &archive.discs, request.split_bin);
         let extract_plan = plan_disc_extract(request, &outputs)?;
         check_disc_outputs(request, &outputs, &extract_plan, check_output_available)
     }
@@ -1022,9 +1156,12 @@ impl ContainerHandlerOperations for PbpContainerHandler {
         request: &ContainerExtractRequest,
         context: &OperationContext,
     ) -> Result<OperationReport> {
+        if request.split_bin {
+            return self.extract_split(request, context);
+        }
         let archive = self.parse_archive(&request.source)?;
         Self::ensure_has_ps1_discs(&request.source, &archive)?;
-        let outputs = self.build_disc_outputs(&request.source, archive.discs.len());
+        let outputs = self.build_disc_outputs(&request.source, &archive.discs, false);
         fs::create_dir_all(&request.out_dir)?;
 
         let selection_requested = !request.selections.is_empty();
@@ -1038,21 +1175,16 @@ impl ContainerHandlerOperations for PbpContainerHandler {
             &extract_plan,
             ensure_extract_output_available,
         )?;
-        let total_extract_bytes =
-            extract_plan
-                .iter()
-                .try_fold(0_u64, |total, (disc_index, _, write_bin)| {
-                    if !*write_bin {
-                        return Ok(total);
-                    }
-                    total
-                        .checked_add(archive.discs[*disc_index].iso_size)
-                        .ok_or_else(|| {
-                            RomWeaverError::Validation(
-                                "pbp extract selected output size overflowed".into(),
-                            )
-                        })
-                })?;
+        let total_extract_bytes = extract_plan.iter().try_fold(0_u64, |total, plan| {
+            if plan.bin_names.is_empty() {
+                return Ok(total);
+            }
+            total
+                .checked_add(archive.discs[plan.disc_index].iso_size)
+                .ok_or_else(|| {
+                    RomWeaverError::Validation("pbp extract selected output size overflowed".into())
+                })
+        })?;
         let extract_progress_label = format!("extracting `{}`", PBP.name);
         let extract_progress_bytes = Arc::new(AtomicU64::new(0));
         let extract_progress_bucket = Arc::new(AtomicU8::new(0));
@@ -1071,11 +1203,17 @@ impl ContainerHandlerOperations for PbpContainerHandler {
         let mut output_checksums = Vec::new();
         let mut total_written = 0u64;
 
-        for (disc_index, write_cue, write_bin) in extract_plan {
+        for PbpDiscPlan {
+            disc_index,
+            write_cue,
+            bin_names,
+        } in extract_plan
+        {
             let disc = &archive.discs[disc_index];
             let output = &outputs[disc_index];
-            let bin_path = request.out_dir.join(&output.bin_name);
-            if write_bin {
+            let bin_name = &output.bin_names[0];
+            let bin_path = request.out_dir.join(bin_name);
+            if !bin_names.is_empty() {
                 let tasks = self.build_disc_extract_tasks(disc_index, disc)?;
                 let extract_capability = ThreadCapability::parallel(Some(tasks.len().max(1)));
                 execution = context.plan_threads(extract_capability);
@@ -1249,12 +1387,7 @@ impl ContainerHandlerOperations for PbpContainerHandler {
             }
             if write_cue {
                 let cue_path = request.out_dir.join(&output.cue_name);
-                self.write_cue_sheet(
-                    &cue_path,
-                    &output.bin_name,
-                    &disc.toc_tracks,
-                    request.overwrite,
-                )?;
+                self.write_cue_sheet(&cue_path, bin_name, &disc.toc_tracks, request.overwrite)?;
                 produced_outputs.push(cue_path);
             }
         }
@@ -1284,7 +1417,7 @@ impl ContainerHandlerOperations for PbpContainerHandler {
                 "extracted `{}` to `{}` and `{}` ({} bytes written)",
                 request.source.display(),
                 request.out_dir.join(&output.cue_name).display(),
-                request.out_dir.join(&output.bin_name).display(),
+                request.out_dir.join(&output.bin_names[0]).display(),
                 total_written
             )
         } else {
@@ -1308,12 +1441,29 @@ impl ContainerHandlerOperations for PbpContainerHandler {
         Ok(attach_emitted_file_paths(report, &produced_outputs))
     }
 
+    fn validate_create(
+        &self,
+        request: &ContainerCreateRequest,
+        _context: &OperationContext,
+    ) -> Result<()> {
+        self.plan_create(request).map(|_| ())
+    }
+
     fn create(
         &self,
-        _request: &ContainerCreateRequest,
-        _context: &OperationContext,
+        request: &ContainerCreateRequest,
+        context: &OperationContext,
     ) -> Result<OperationReport> {
-        Err(extract_only_create_error(PBP.name))
+        self.write_image(request, context)
+    }
+
+    fn create_with_input_overrides(
+        &self,
+        request: &ContainerCreateRequest,
+        overrides: &[CreateInputOverride],
+        context: &OperationContext,
+    ) -> Result<OperationReport> {
+        self.write_image_with_overrides(request, overrides, context)
     }
 }
 

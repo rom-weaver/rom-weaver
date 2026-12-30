@@ -1,6 +1,6 @@
 //! Pokémon Box: Ruby & Sapphire (GameCube `.gci`, USA and Europe).
 //!
-//! Two sets of 23 blocks hold the storage system, and each save writes the older set.
+//! Two sets of 23 blocks hold the storage system. Each save writes the older set.
 //! A block is a checksum, its number, the save count, and 0x1ff0 bytes of data.
 //! The layout follows PKHeX
 //! [`SAV3RSBox.cs`](https://github.com/kwsch/PKHeX/blob/393742353e7f679f5be8838b30acfd362e05bf98/PKHeX.Core/Saves/SAV3RSBox.cs)
@@ -21,7 +21,7 @@ const BLOCK_DATA: usize = 0x0c;
 const BLOCK_DATA_LENGTH: usize = 0x1ff0;
 /// The checksum at the start of a block covers the bytes from 4 up to here.
 const CHECKED_END: usize = 0x1ffc;
-/// Box names start at this offset of the storage data, the joined data of blocks 0 to 22.
+/// Box names start at this offset of the storage data. Storage data joins blocks 0 to 22.
 const NAMES: usize = 0x1ec38;
 const BOXES: usize = 25;
 /// Eight characters and the terminator.
@@ -211,7 +211,7 @@ fn name_codec() -> text::TextCodec {
     codec.max_chars = usize::from(NAME_LENGTH) - 1;
     codec.max_units = Some(usize::from(NAME_LENGTH) - 1);
     codec.fill = 0xff;
-    // An unknown byte must not be saved back as another character.
+    // An unknown byte MUST NOT be saved back as another character.
     codec.decode_invalid = text::DecodeInvalid::Replacement {
         character: char::REPLACEMENT_CHARACTER,
     };
@@ -369,6 +369,49 @@ mod tests {
         assert_eq!(name("").expect("default name"), bytes);
         assert_eq!(test_error_code(name("ABCDEFGHI")), "save_name_length");
         assert!(name("Ü").is_err());
+    }
+
+    #[test]
+    fn an_apostrophe_in_a_name_saves_as_the_curly_one_with_the_other_edits() {
+        let bytes = input();
+        let write = |name: &str| {
+            let name = SaveEdit {
+                field: "box_1.name".into(),
+                value: SaveValue::Text(name.into()),
+            };
+            apply(schemas, ID, &bytes, &[name, edit("box_1.wallpaper", 3)]).expect("edit")
+        };
+        assert_eq!(write("DAD'S"), write("DAD’S"));
+    }
+
+    #[test]
+    fn the_preview_of_an_apostrophe_shows_the_stored_name() {
+        let handler = gamecube_card::testing::handler(schemas, ID);
+        let identity = handler.definitions()[0].identity.clone();
+        let preview = |bytes: Vec<u8>| {
+            let input = SaveDetectionInput {
+                bytes,
+                selected_game: None,
+                rom_sha1: None,
+            };
+            let name = SaveEdit {
+                field: "box_1.name".into(),
+                value: SaveValue::Text("DAD'S".into()),
+            };
+            handler
+                .apply(&input, &identity, &[name], true)
+                .expect("preview")
+                .preview
+        };
+        let curly = SaveEdit {
+            field: "box_1.name".into(),
+            value: SaveValue::Text("DAD’S".into()),
+        };
+        let first = preview(input());
+        assert!(first.changed);
+        assert_eq!(first.changes[0].new_value, curly.value);
+        let named = apply(schemas, ID, &input(), &[curly]).expect("edit");
+        assert!(!preview(named).changed);
     }
 
     #[test]

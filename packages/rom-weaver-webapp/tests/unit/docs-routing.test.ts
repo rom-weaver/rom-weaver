@@ -4,9 +4,11 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   createDocsSeoMetadata,
+  DOC_LANGUAGE_NAMES,
   DOC_SOURCES,
   docGroupTitle,
   docLanguageAlternates,
+  docsRobotsContent,
   ENGLISH_DOC_SOURCES,
   groupDocNavigationRoutes,
   groupDocRoutes,
@@ -95,12 +97,15 @@ describe("groupDocNavigationRoutes", () => {
   it("uses a bounded, coherent set of sidebar shelves", () => {
     expect(shelves.map((shelf) => shelf.title)).toEqual([
       "Start here",
-      "Walkthroughs",
+      "Tutorials",
       "Patching & weaves",
+      "Patch by console",
       "ROM checks",
+      "Play & test",
       "Conversion & files",
       "Disc images & playlists",
-      "Saves",
+      "Edit saves",
+      "Create & convert saves",
       "Cheats",
       "Setup & offline",
       "Troubleshooting",
@@ -110,9 +115,10 @@ describe("groupDocNavigationRoutes", () => {
       "Development",
       "Legal",
     ]);
-    expect(
-      shelves.slice(2, 10).every((shelf) => shelf.routes.length <= (shelf.title === "Patching & weaves" ? 13 : 9)),
-    ).toBe(true);
+    const largeShelfLimits: Record<string, number> = { "Patching & weaves": 14, "Edit saves": 12 };
+    expect(shelves.slice(2, 13).every((shelf) => shelf.routes.length <= (largeShelfLimits[shelf.title] ?? 9))).toBe(
+      true,
+    );
     expect(shelves.some((shelf) => shelf.title === "How-to guides")).toBe(false);
   });
 
@@ -122,10 +128,13 @@ describe("groupDocNavigationRoutes", () => {
       .filter((shelf) =>
         [
           "Patching & weaves",
+          "Patch by console",
           "ROM checks",
+          "Play & test",
           "Conversion & files",
           "Disc images & playlists",
-          "Saves",
+          "Edit saves",
+          "Create & convert saves",
           "Cheats",
           "Setup & offline",
           "Troubleshooting",
@@ -136,8 +145,42 @@ describe("groupDocNavigationRoutes", () => {
     expect(new Set(topicSlugs)).toEqual(new Set(howToSlugs));
   });
 
+  it("shelves the console patch and save editor guides together and save conversion with saves", () => {
+    const slugsOn = (title: string) =>
+      shelves.find((shelf) => shelf.title === title)?.routes.map((route) => route.slug);
+    expect(slugsOn("Patch by console")).toEqual([
+      "docs/patch-gamecube-wii-games",
+      "docs/patch-ps2-games",
+      "docs/patch-3ds-roms",
+      "docs/patch-gba-roms",
+      "docs/patch-snes-roms",
+      "docs/patch-ds-roms",
+      "docs/patch-ps1-games",
+    ]);
+    expect(slugsOn("Edit saves")).toEqual([
+      "docs/edit-game-saves",
+      "docs/pokemon-save-editor",
+      "docs/zelda-save-editor",
+      "docs/gba-save-editor",
+      "docs/mario-save-editor",
+      "docs/ps1-save-editor",
+      "docs/gamecube-save-editor",
+      "docs/ds-save-editor",
+      "docs/n64-save-editor",
+      "docs/ps2-save-editor",
+      "docs/snes-save-editor",
+      "docs/cli-save",
+    ]);
+    expect(slugsOn("Create & convert saves")).toEqual([
+      "docs/create-game-saves-browser",
+      "docs/convert-game-saves-browser",
+      "docs/create-game-saves-cli",
+      "docs/convert-game-saves-cli",
+    ]);
+  });
+
   it("keeps tutorials separate from the source-folder grouping", () => {
-    const practice = shelves.find((shelf) => shelf.title === "Walkthroughs");
+    const practice = shelves.find((shelf) => shelf.title === "Tutorials");
     expect(practice?.routes.map((route) => route.slug)).toEqual([
       "docs/get-started",
       "docs/patch-compressed-disc",
@@ -173,7 +216,6 @@ describe("groupDocNavigationRoutes", () => {
 });
 
 describe("translated guides", () => {
-  const translations = DOC_SOURCES.filter((source) => source.locale === "pt-BR");
   const englishGuides = [
     "docs/extract-chd",
     "docs/convert-to-chd",
@@ -181,18 +223,52 @@ describe("translated guides", () => {
     "docs/apply-rom-patches",
     "docs/extract-z3ds",
     "docs/convert-to-rvz",
+    "docs/convert-to-z3ds",
+    "docs/convert-cia-to-cci",
+    "docs/apply-bps-patch",
+    "docs/apply-ips-patch",
+    "docs/apply-xdelta-patch",
+    "docs/fix-checksum-errors",
+    "docs/pokemon-save-editor",
+    "docs/play-roms",
+  ];
+  const languages = [
+    { locale: "pt-BR", prefix: "pt-br" },
+    { locale: "es", prefix: "es" },
+    { locale: "id", prefix: "id" },
+    { locale: "de", prefix: "de" },
+    { locale: "fr", prefix: "fr" },
   ];
 
-  it("translates the conversion and Apply guides under docs/pt-br/", () => {
+  it("names every translated guide language in its own words", () => {
+    expect(DOC_LANGUAGE_NAMES).toEqual({
+      en: "English",
+      de: "Deutsch",
+      "pt-BR": "Português (Brasil)",
+      es: "Español",
+      id: "Bahasa Indonesia",
+      fr: "Français",
+    });
+  });
+
+  it.each(languages)("translates all $locale guides under docs/$prefix/", ({ locale, prefix }) => {
+    const translations = DOC_SOURCES.filter((source) => source.locale === locale);
     expect(translations.map((source) => source.englishSlug)).toEqual(englishGuides);
     expect(translations.map((source) => source.slug)).toEqual(
-      englishGuides.map((slug) => slug.replace("docs/", "docs/pt-br/")),
+      englishGuides.map((slug) => slug.replace("docs/", `docs/${prefix}/`)),
     );
+  });
+
+  it("points every translation at an English guide", () => {
+    for (const source of DOC_SOURCES.filter((source) => source.locale)) {
+      expect(ENGLISH_DOC_SOURCES.some((english) => english.slug === source.englishSlug)).toBe(true);
+    }
   });
 
   it("keeps translations out of the English-only list and resolves them as direct visits", () => {
     expect(ENGLISH_DOC_SOURCES.some((source) => source.locale)).toBe(false);
     expect(readDocsSlugFromPathname("/docs/pt-br/extract-chd")).toBe("docs/pt-br/extract-chd");
+    expect(readDocsSlugFromPathname("/docs/de/extract-chd")).toBe("docs/de/extract-chd");
     expect(readDocsSlugFromPathname("/docs/extract-chd")).toBe("docs/extract-chd");
   });
 
@@ -208,9 +284,10 @@ describe("translated guides", () => {
   it.each(englishGuides)("links all translations of %s to one another", (slug) => {
     const expected = [
       { hreflang: "en", slug },
-      { hreflang: "pt-BR", slug: slug.replace("docs/", "docs/pt-br/") },
-      { hreflang: "es", slug: slug.replace("docs/", "docs/es/") },
-      { hreflang: "id", slug: slug.replace("docs/", "docs/id/") },
+      ...languages.map(({ locale, prefix }) => ({
+        hreflang: locale,
+        slug: slug.replace("docs/", `docs/${prefix}/`),
+      })),
     ];
     for (const page of expected) {
       expect(readDocsSlugFromPathname(`/${page.slug}`)).toBe(page.slug);
@@ -228,6 +305,17 @@ describe("translated guides", () => {
     expect(createDocsSeoMetadata({ ...route, slug: "docs/extract-chd" }).canonicalUrl).toBe(
       `${SITE_ORIGIN}/docs/extract-chd`,
     );
+  });
+});
+
+describe("docsRobotsContent", () => {
+  it("marks indexed and noindex docs for production while keeping other channels noindex", () => {
+    expect(docsRobotsContent(false, "prod")).toBe("index, follow");
+    expect(docsRobotsContent(true, "prod")).toBe("noindex, follow");
+    for (const channel of ["beta", "nightly", "preview", "dev"]) {
+      expect(docsRobotsContent(false, channel)).toBe("noindex, nofollow");
+      expect(docsRobotsContent(true, channel)).toBe("noindex, nofollow");
+    }
   });
 });
 

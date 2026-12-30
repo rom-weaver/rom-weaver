@@ -9,13 +9,15 @@
   </a>
 </p>
 
+[CHD to ISO](https://rom-weaver.com/docs/extract-chd) · [RVZ to ISO](https://rom-weaver.com/docs/convert-rvz-to-iso) · [ISO to CHD](https://rom-weaver.com/docs/convert-to-chd)
+
 Your ROM workflow. One toolkit.
 
 An open-source ROM, cheat, patch, and save toolkit for desktop browsers, supported mobile browsers, and CLI.
 
 Drop in a compressed ROM and your patches, apply them in order, and recompress the result. One workflow, without unpacking each file by hand.
 
-Files stay on your device. No uploads, accounts, or telemetry. Works offline after keeping a browser offline copy (app and emulator cores, plus any selected databases), or setting up the CLI.
+Files stay on your device. No uploads, accounts, or telemetry. Works offline once the browser's offline copy finishes downloading. The copy holds the app, emulator cores, and any selected databases. The CLI also works offline after you set it up.
 
 <p>
   <a href="https://rom-weaver.com/apply-rom-patches"><img alt="Open the webapp" src="https://img.shields.io/badge/Open_the_webapp-d9690f?logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0xNCAzaDd2N00yMSAzIDEwIDE0Ii8%2BPHBhdGggZD0iTTEwIDNINWEyIDIgMCAwIDAtMiAydjE0YTIgMiAwIDAgMCAyIDJoMTRhMiAyIDAgMCAwIDItMnYtNSIvPjwvc3ZnPg%3D%3D"></a>
@@ -31,6 +33,8 @@ Files stay on your device. No uploads, accounts, or telemetry. Works offline aft
   <a href=".config/mise.toml"><img alt="Rust 1.97.1" src="https://img.shields.io/badge/Rust-1.97.1-2c323b?logo=rust&amp;logoColor=white"></a>
   <a href="LICENSE"><img alt="AGPL-3.0-or-later license" src="https://img.shields.io/badge/license-AGPL--3.0--or--later-365d82"></a>
 </p>
+
+**[Try the two-patch demo in your browser](https://rom-weaver.com/apply-rom-patches?guide=apply-sample)**. The demo loads a homebrew ROM and both patches for you. Choose **Apply & download** to get the patched ROM.
 
 <!-- apply-video:start -->
 Apply two sample patches, test the result in the browser, and download it as 7z.
@@ -68,7 +72,7 @@ Choose the [webapp](#webapp), [self-hosting](#self-hosting), or [CLI](#cli) path
 
 Open [rom-weaver.com/apply-rom-patches](https://rom-weaver.com/apply-rom-patches). Add your ROM and patches, then download the result. Files are processed on your device. No install or account is needed.
 
-For offline use, turn on the offline copy, which caches the app and every emulator core, and select any extra identify databases you need. Remote files still need a connection. See [offline behavior](docs/explanation/local-first.md#offline) and [privacy](docs/legal/privacy.md).
+For offline use, wait for the offline copy to finish. It is on by default and caches the app and every emulator core. Select any extra identify databases you need. Remote files still need a connection. See [offline behavior](docs/explanation/local-first.md#offline) and [privacy](docs/legal/privacy.md).
 
 Start with [your first patch](docs/tutorials/first-patch.md) to practise on supplied homebrew files. For your own files:
 
@@ -101,13 +105,13 @@ npm install --global rom-weaver
 ```
 
 
-The install script covers macOS and Linux: it downloads the latest release to `~/.local/bin` and checks its build provenance, refusing a definite verification failure. If the check cannot run, it warns and continues unless strict verification is enabled; see [Verify a download](docs/how-to/verify-downloads.md). Homebrew covers macOS arm64/Intel and Linux arm64/x86-64. npm is the only channel covering every supported target at once, and needs Node.js 22+.
+The install script covers macOS and Linux. It downloads the latest release to `~/.local/bin` and checks its build provenance. It refuses a definite verification failure. If the check cannot run, the script warns and continues. Strict verification changes that; see [Verify a download](docs/how-to/verify-downloads.md). Put install variables before `sh`, not before `curl`: `curl -fsSL https://rom-weaver.com/install.sh | ROM_WEAVER_VERSION=X.Y.Z sh`. Homebrew covers macOS arm64/Intel and Linux arm64/x86-64. npm is the only channel covering every supported target at once, and needs Node.js 22+.
 
 <a name="build-from-source"></a>
 
-Windows, Scoop, PowerShell, cargo-binstall, mise, Docker, shell completions, and building from source are all in [Install the CLI](./docs/how-to/install-cli.md).
+[Install the CLI](./docs/how-to/install-cli.md) covers Windows, Scoop, PowerShell, cargo-binstall, mise, and Docker. It also covers shell completions, updating, removing, and building from source.
 
-Homebrew and npm carry the identify and cheat databases, so they need no extra step. The install script extracts those databases when `brotli` is on `PATH`. Without `brotli`, it skips those databases and tells you to run `rom-weaver setup`. Methods that install only the executable - `cargo install`, `cargo binstall`, and `mise` - also need `rom-weaver setup` afterwards to download that data, which `identify` and cheat baking read.
+Release binaries have the identify and cheat databases built in, which `identify` and cheat baking read.
 
 Hitting `Permission denied`? See [File permissions](./docs/reference/cli.md#file-permissions).
 
@@ -129,7 +133,7 @@ The CLI and browser share one Rust engine. Browser workers and storage add costs
 
 - **Apply and create patches.** IPS, BPS, UPS, PPF, RUP, xdelta, and more. Chain compatible patches in order: a weave.
 - **Open archives directly.** Read ROMs and patches inside ZIP, 7z, RAR, and nested archives. Extract many formats through libarchive; create ZIP and 7z.
-- **Convert game images.** Extract and create RVZ, CHD, and Z3DS. Read CSO, PBP, GCZ, WIA, and more. See [format limits](docs/reference/formats.md#container-and-compression-formats) and [benchmarks](#performance).
+- **Convert game images.** Extract RVZ, CHD, Z3DS, WBFS, CSO, and ZSO. Create RVZ, CHD, PBP, and Z3DS; the CLI also creates WBFS, CSO, and ZSO. Read PBP, GCZ, WIA, and more. See [format limits](docs/reference/formats.md#container-and-compression-formats) and [benchmarks](#performance).
 - **Identify and verify ROMs.** Match checksums to known games, regions, and revisions. Compare fingerprints and check patch requirements.
 - **Handle dump differences.** Resolve supported copier headers and N64 byte orders. Optionally repair supported ROM compatibility fields.
 - **Bake in cheats.** Apply supported ROM-writing codes, or turn them into patches. Live-memory codes cannot be baked.
@@ -145,7 +149,11 @@ The [plain-language feature map](docs/reference/features.md) links every feature
 
 ### Beta status
 
-rom-weaver is beta software and follows Semantic Versioning, but until v1.0, breaking changes may still happen between minor releases. Patching, compressing, extracting, and creating weaves are covered by automated tests. Hands-on testing happens on macOS and Linux; Windows is covered by hosted CI but has seen much less real-world use, so expect rougher edges there and please report anything Windows-specific. If you rely on the APIs or CLI flags, note that those interfaces may still change as the project heads toward v1.0. In the browser, the Save Editor shows a **Beta** badge. It is available to everyone with no setting to turn on; the badge marks it as newer and more likely to change than the other tools. The [save reference](docs/reference/save-editor.md) lists its current limits. The `rom-weaver-core`, `-checksum`, `-containers`, and `-patches` crates are published to crates.io only so `rom-weaver-cli` can use them. The CLI and the webapp are the supported interfaces; using those crates as libraries in another project is not supported.
+rom-weaver is beta software and follows Semantic Versioning, but until v1.0, breaking changes may still happen between minor releases. Patching, compressing, extracting, and creating weaves are covered by automated tests. Hands-on testing happens on macOS and Linux. Windows has hosted CI but much less real-world use. Expect rougher edges there, and please report anything Windows-specific. If you rely on the APIs or CLI flags, note that those interfaces may still change as the project heads toward v1.0.
+
+In the browser, the Save Editor shows a **Beta** badge. It needs no setting to turn on. The badge marks it as newer and more likely to change than the other tools. The [save reference](docs/reference/save-editor.md) lists its current limits.
+
+The `rom-weaver-core`, `-checksum`, `-containers`, and `-patches` crates are published to crates.io only so `rom-weaver-cli` can use them. The CLI and the webapp are the supported interfaces; using those crates as libraries in another project is not supported.
 
 ### First complete public release
 
@@ -153,7 +161,7 @@ v0.7.2 was the first complete public release. The changelog and the git history 
 
 ### LLM-assisted development
 
-I am a full-time software engineer, and I build rom-weaver in my spare time. Claude and ChatGPT are used during development for brainstorming, implementation, debugging, and review. I make the engineering decisions and review and test the resulting work myself; the goal is high-quality, dependable software, but AI-assisted code may still need extra scrutiny.
+I am a full-time software engineer, and I build rom-weaver in my spare time. Claude and ChatGPT are used during development for brainstorming, implementation, debugging, and review. I make the engineering decisions and review and test the resulting work myself. The goal is high-quality, dependable software, but AI-assisted code may still need extra scrutiny.
 
 ### Translations
 
@@ -250,7 +258,13 @@ Start with the browser-first [documentation home](https://rom-weaver.com/docs) o
 
 ## Contributing and support
 
-Bug reports and contributions are welcome. Read the [contribution guide](CONTRIBUTING.md) and [code of conduct](https://github.com/rom-weaver/rom-weaver?tab=coc-ov-file#readme) before submitting a change. Because rom-weaver is dual-licensed, code and documentation changes need a one-time signature on the [Contributor License Agreement](CLA.md). The `CLA Signed` check asks for it on your first pull request. One signature covers every repository in the [`rom-weaver` organization](https://github.com/rom-weaver) whose contribution process references the agreement. You keep the copyright in your work. Report suspected vulnerabilities through GitHub's private reporting form in the [security policy](.github/SECURITY.md). If rom-weaver has been useful to you, you can support continued development through [GitHub Sponsors](https://github.com/sponsors/brandonocasey) or [Ko-fi](https://ko-fi.com/brandonocasey).
+If rom-weaver saved you time, a GitHub star helps others find it. [Buy me a coffee](https://ko-fi.com/brandonocasey) or [sponsor my work](https://github.com/sponsors/brandonocasey). Both help me test patches and maintain format support.
+
+Publish patches? [Add an Apply button to your release](https://rom-weaver.com/docs/webapp-integration#add-an-apply-button) so players can load your patches in order. They supply their own ROM.
+
+Bug reports and contributions are welcome. Read the [contribution guide](CONTRIBUTING.md) and [code of conduct](https://github.com/rom-weaver/rom-weaver?tab=coc-ov-file#readme) before submitting a change. Because rom-weaver is dual-licensed, code and docs changes need a one-time [Contributor License Agreement](CLA.md) signature. The `CLA Signed` check asks for it on your first pull request.
+
+One signature covers every repository in the [`rom-weaver` organization](https://github.com/rom-weaver) whose contribution process references the agreement. You keep the copyright in your work. Report suspected vulnerabilities through GitHub's private reporting form in the [security policy](.github/SECURITY.md).
 
 ## License
 

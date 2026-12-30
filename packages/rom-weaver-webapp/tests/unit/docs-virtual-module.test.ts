@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { docsVirtualModule } from "../../scripts/docs-virtual-module.mjs";
 import { createDocsSearchIndex, searchDocs } from "../../src/webapp/docs-search.mjs";
-import { readDocRoutes } from "../../src/webapp/docs-pages.mjs";
+import { alternateOgLocales, docsOgLocale, readDocRoutes } from "../../src/webapp/docs-pages.mjs";
 import { DOC_SOURCES } from "../../src/webapp/docs-routing.mjs";
 
 const METADATA_ID = "\0virtual:rom-weaver-docs";
@@ -121,7 +121,13 @@ describe("docs virtual payload round trips", () => {
     const routes = readDocRoutes();
     const plugin = docsVirtualModule(routes);
     const metadata = await load(plugin.load.handler.call(null, METADATA_ID) as string);
-    expect(metadata.DOC_ROUTES).toStrictEqual(routes.map(({ html: _html, ...entry }) => entry));
+    expect(metadata.DOC_ROUTES).toStrictEqual(
+      routes.map(({ html: _html, ...entry }) => ({
+        ...entry,
+        ogLocale: docsOgLocale(entry.locale),
+        ogLocaleAlternates: alternateOgLocales(entry.slug, entry.locale),
+      })),
+    );
     const search = await load(plugin.load.handler.call(null, "\0virtual:rom-weaver-docs-search") as string);
     expect(search.SEARCH_ENTRIES).toEqual(
       Object.fromEntries(createDocsSearchIndex(routes).map((entry) => [entry.slug, entry.searchEntries])),

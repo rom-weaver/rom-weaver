@@ -129,26 +129,6 @@ fn trainer_field(id: &str, label: &str, offset: usize, storage: Storage) -> Fiel
     catalog_field(&format!("trainer.{id}"), label, offset, storage).min(0)
 }
 
-/// A second copy that follows `source` only when an edit changes it.
-fn follow(
-    source: rules::Scalar,
-    copy: rules::Scalar,
-    update: impl Fn(&[u8], i64) -> Result<i64> + Send + Sync + 'static,
-) -> rules::Store {
-    rules::Store {
-        when: None,
-        destination: copy.clone(),
-        value: rules::ReadValue::with_original(move |original, bytes| {
-            let value = source.read(bytes)?;
-            if value == source.read(original)? {
-                copy.read(bytes)
-            } else {
-                update(bytes, value)
-            }
-        }),
-    }
-}
-
 impl Title {
     fn game(&self) -> GameDefinition {
         let layout = self.layout;

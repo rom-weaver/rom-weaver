@@ -1,6 +1,6 @@
 //! Save files whose slots each keep their own marker and checksum.
 use super::*;
-use rules::{Condition, Scalar, Store};
+use rules::{Condition, Store};
 
 /// Slots numbered from 0. `is_valid` MUST test both the marker and the checksum.
 #[derive(Clone, Copy)]
@@ -72,14 +72,9 @@ impl MarkedSlots {
 
 /// The current and maximum pair at these offsets, both little-endian words.
 pub(super) fn current_within_maximum(current: usize, maximum: usize) -> Store {
-    let word = |offset| Scalar {
-        offset,
-        storage: Storage::U16Le,
-        mask: None,
-    };
     within_maximum(
-        word(current),
-        word(maximum),
+        scalar(current, Storage::U16Le),
+        scalar(maximum, Storage::U16Le),
         "save_resource_capacity",
         "current HP or MP cannot exceed its maximum",
     )

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { setWorkbenchActivity } from "../../lib/activity-store.ts";
 import { getErrorMessage } from "../../lib/errors.ts";
 import {
+  getSavedGameId,
   clearPendingTestSave,
   listEmulatorSaves,
   replaceEmulatorSaveSram,
@@ -13,7 +14,6 @@ import {
 import { readRuntimeOutputBlob } from "../../storage/vfs/runtime-output.ts";
 import type { PublicOutput } from "../../types/workflow-runtime-types.ts";
 import type { SaveGameDefinition } from "../../wasm/generated/rom-weaver-rust-types.d.ts";
-import { ROM_WEAVER_SAVE_FILE_EXTENSIONS } from "../../wasm/generated/rom-weaver-format-metadata.ts";
 import {
   saveValueFromText,
   saveValueToText,
@@ -31,23 +31,32 @@ import { GhostSteps } from "../../public/react/components/ds/ghost-steps.tsx";
 import { UnifiedDropZone } from "../../public/react/components/ds/unified-drop-zone.tsx";
 import { WORKFLOW_GUIDES } from "../../public/react/workflow-guides.ts";
 import { createEmulatorGameIdentity } from "../../public/react/components/emulator-document.ts";
-import { getEmulatorJsCore } from "../../public/react/components/emulatorjs.ts";
+import { getEmulatorJsCore, getSaveTargetCore } from "../../public/react/components/emulatorjs.ts";
 import { restartCurrentGameWithSave, useEmulatorSession } from "../../public/react/emulator-session-store.ts";
+import { SAVE_EDITOR_EXTENSIONS, SAVE_SUPPORTED_FILES } from "../../public/react/page-supported-files.ts";
 import type { PageFileDrop } from "../../public/react/public-types.ts";
 import {
+  DiscardEditsDialog,
   EmulatorSaveActions,
   SaveEditActions,
   SaveBrowsePanel,
   SaveChangeSummary,
   SaveSourceTabs,
 } from "./save-editor-parts.tsx";
+import { getFormActivityState } from "./compress-form-state.ts";
 import { EMPTY_BROWSE_FILTER, type BrowseFilter } from "./save-game-browser.tsx";
 import { useSaveEditorAgent } from "./save-editor-agent.ts";
 import { type FieldErrors, groupFields, isReadOnly, SaveFieldsStep, validateSaveField } from "./save-editor-fields.tsx";
 import { resolveSaveNaming, SaveOutputStep } from "./save-editor-output.tsx";
 import { gameIdOf, SaveSourceCard, SaveSourcePicker } from "./save-editor-source.tsx";
 import { profileFitsSaveSize } from "./save-platform.ts";
-import { useRequestedProfile, useResetSnapshot, undoResetAction } from "./save-editor-state.ts";
+import {
+  savedByDownload,
+  useDiscardGuard,
+  useRequestedProfile,
+  useResetSnapshot,
+  undoResetAction,
+} from "./save-editor-state.ts";
 import { useSaveDownload, type SaveCompression } from "../use-save-download.ts";
 import {
   isMissingChoice,
@@ -63,22 +72,7 @@ type SaveEditorProps = {
   pageDrop?: PageFileDrop | null;
 };
 
-// Raw and wrapper extensions come from Rust (`RAW_SAVE_FILE_EXTENSIONS`, `SaveContainerKind::file_extensions`).
-const SAVE_CONTAINERS = ROM_WEAVER_SAVE_FILE_EXTENSIONS.containers;
-const saveContainerExtensions = (isGroup: (id: SaveContainerId) => boolean): string[] =>
-  SAVE_CONTAINERS.filter((container) => isGroup(container.id)).flatMap((container) => [...container.extensions]);
-type SaveContainerId = (typeof SAVE_CONTAINERS)[number]["id"];
-const isGameSharkSpContainer = (id: SaveContainerId): boolean =>
-  id === "shark_port_save" || id === "gameshark_sp_snapshot";
-const SAVE_SUPPORTED_FILES = [
-  { extensions: ROM_WEAVER_SAVE_FILE_EXTENSIONS.raw, labelId: "ui.saves.editor.supported.raw" },
-  { extensions: saveContainerExtensions(isGameSharkSpContainer), labelId: "ui.saves.editor.supported.gamesharkSp" },
-  {
-    extensions: saveContainerExtensions((id) => !isGameSharkSpContainer(id)),
-    labelId: "ui.saves.editor.supported.wrappers",
-  },
-] as const;
-const SAVE_ACCEPT = `${SAVE_SUPPORTED_FILES.flatMap((group) => group.extensions.map((extension) => `.${extension}`)).join(",")},application/octet-stream`;
+const SAVE_ACCEPT = `${SAVE_EDITOR_EXTENSIONS.map((extension) => `.${extension}`).join(",")},application/octet-stream`;
 const GHOST_STEPS = [
   { num: "2", titleId: "ui.saves.editor.step.fields" },
   { num: "3", titleId: "ui.cheats.write" },
@@ -121,7 +115,7 @@ const getPendingChanges = (document: SaveDocument | null, values: SaveValues, or
       original: originalValues[field.id] ?? field.value,
     })) || [];
 
-/** What the buttons wait for: a save to test, and an edit or a fresh save that can be written. */
+/** What the buttons wait for. Test needs a save. Writing needs a writable edit or fresh save. */
 const getActionBlocks = ({
   busy,
   document,
@@ -182,7 +176,7 @@ const sendSaveToTestGame = async ({
   onSent();
 };
 
-/** Opens the save in Test: in the running game when it can play the save, else held until its ROM is loaded. */
+/** Opens the save in Test. A running game that can play it gets it. Otherwise it waits for its ROM. */
 const sendSaveToTest = async ({
   document,
   isCurrent,
@@ -215,7 +209,7 @@ const sendSaveToTest = async ({
   onSent();
 };
 
-/** Whether the game loaded in Test can play the opened save, and the line that says so. */
+/** Whether the game loaded in Test can play the opened save. Also returns the status line. */
 const describeSaveTest = ({
   document,
   hasTestTab,
@@ -229,14 +223,13 @@ const describeSaveTest = ({
   sourceRomSha1: string | undefined;
   testGame: TestGame | undefined;
 }) => {
-  const testCore = testGame?.core ?? getEmulatorJsCore(testGame?.platform, testGame?.fileName);
-  const canTest = Boolean(
-    hasTestTab &&
-    testGame?.checksum &&
-    document &&
-    getEmulatorJsCore(document.platform) === testCore &&
-    (!sourceRomSha1 || sourceRomSha1 === testGame.checksum),
+  const testCore = getSaveTargetCore(
+    testGame?.core ?? getEmulatorJsCore(testGame?.platform, testGame?.fileName),
+    testGame?.platform,
   );
+  const isSameRom = !sourceRomSha1 || sourceRomSha1 === testGame?.checksum;
+  const playsSave = document && getEmulatorJsCore(document.platform) === testCore && isSameRom;
+  const canTest = Boolean(hasTestTab && testGame?.checksum && playsSave);
   const status = { canTest, romMismatch: false, testCore };
   if (!testGame) return { ...status, testStatus: localizer.message("ui.saves.editor.testNone") };
   if (canTest)
@@ -247,23 +240,6 @@ const describeSaveTest = ({
     romMismatch: true,
     testStatus: localizer.message("ui.saves.editor.testMismatch", { file: testGame.fileName }),
   };
-};
-
-const getSaveActivityState = ({
-  busy,
-  error,
-  hasOutput,
-  hasSave,
-}: {
-  busy: boolean;
-  error: string;
-  hasOutput: boolean;
-  hasSave: boolean;
-}) => {
-  if (busy) return "running";
-  if (error) return "failed";
-  if (hasOutput) return "done";
-  return hasSave ? "ready" : "idle";
 };
 
 const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps) => {
@@ -305,6 +281,8 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
   const [replacementSram, setReplacementSram] = useState<Uint8Array | null>(null);
   const [pendingReplacement, setPendingReplacement] = useState(false);
   const [undoAvailable, setUndoAvailable] = useState(false);
+  /* The edits that were last saved. Leaving them behind loses nothing, so nothing asks about them. */
+  const [savedEdits, setSavedEdits] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [profiles, setProfiles] = useState<SaveGameDefinition[] | null>(null);
@@ -392,13 +370,20 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
     setError("");
     setProfiles(null);
     setSelectedProfile("");
+    setSavedEdits("");
     forgetReset();
   }, [clearOutput, forgetReset]);
   useEffect(() => {
     onSessionChange(Boolean(source || document || output || Object.keys(values).length));
   }, [document, onSessionChange, output, source, values]);
   useEffect(() => {
-    const state = getSaveActivityState({ busy, error, hasOutput: !!output, hasSave: !!(source || document) });
+    const state = getFormActivityState({
+      busy,
+      failed: !!error,
+      hasFiles: !!(source || document),
+      hasOutput: !!output,
+      staging: false,
+    });
     setWorkbenchActivity("save-editor", { state });
   }, [busy, document, error, output, source]);
   useEffect(() => () => setWorkbenchActivity("save-editor", { state: "idle" }), []);
@@ -430,6 +415,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
       setDocument(result.document);
       setValues(nextValues);
       setOriginalValues(nextValues);
+      setSavedEdits("");
       forgetReset();
       setPreview(null);
       setSelectedSlot(groupFields(result.document.fields)[0]?.id ?? "");
@@ -521,7 +507,6 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
     void identifySelected(file, activeRequest, { requestedGame: requestedProfile?.id, romSha1 });
     clearRequestedProfile();
   };
-  selectSourceRef.current = selectSource;
   const generateSave = async (game: string) => {
     resetEditor();
     const activeRequest = startRequest();
@@ -557,14 +542,25 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
   };
   const isChanged = (field: SaveField) => isFieldChanged(field, values, originalValues);
   const pendingChanges = getPendingChanges(document, values, originalValues);
+  const assignments = pendingChanges.map(({ field, next }) => formatAssignment(field, saveValueToText(next)));
+  const edits = assignments.join("\n");
+  const hasErrors = Object.values(errors).some(Boolean);
+  const discard = useDiscardGuard(edits, savedEdits, hasErrors);
+  /** Opens another file in place of the open save. A save state cannot be opened, so it leaves edits alone. */
+  const replaceSource = (file: File) => {
+    if (discard.hasEdits && EMULATOR_SAVE_STATE_EXTENSION.test(file.name)) {
+      setError(localizer.message("ui.saves.editor.saveStateUnsupported"));
+      return;
+    }
+    discard.guard(() => selectSource(file));
+  };
+  selectSourceRef.current = replaceSource;
   const undoResetAll = undoResetAction(resetSnapshot, pendingChanges.length, (saved) => {
     setValues({ ...saved });
     forgetReset();
     clearOutput();
     setPreview(null);
   });
-  const assignments = pendingChanges.map(({ field, next }) => formatAssignment(field, saveValueToText(next)));
-  const hasErrors = Object.values(errors).some(Boolean);
   const { hasNothingToWrite, isTestBlocked, isWriteBlocked } = getActionBlocks({
     busy,
     document,
@@ -619,9 +615,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
       }
       outputRef.current = result.output;
       setOutput(result.output);
-      if (publishNow) {
-        await publish(result.output);
-      }
+      if (publishNow && (await publish(result.output))) setSavedEdits(savedByDownload(edits));
       return result.output;
     } catch (cause) {
       failRequest(request, cause);
@@ -672,7 +666,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
     setBusy(true);
     setError("");
     try {
-      await publish(output);
+      if (await publish(output)) setSavedEdits(savedByDownload(edits));
     } catch (cause) {
       failRequest(request, cause);
     } finally {
@@ -683,8 +677,10 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
     if (!output) return;
     setBusy(true);
     try {
-      await download(output);
-      setDownloaded(true);
+      if (await download(output)) {
+        setDownloaded(true);
+        setSavedEdits(savedByDownload(edits));
+      }
     } catch (cause) {
       setError(getErrorMessage(cause));
     } finally {
@@ -712,7 +708,8 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
   const chooseEmulatorSave = (record: EmulatorSaveRecord) => {
     if (!record.sram) return;
     const copy = new Uint8Array(record.sram);
-    const romSha1 = /^[0-9a-f]{40}$/i.test(record.gameId) ? record.gameId : undefined;
+    const gameId = getSavedGameId(record.gameId);
+    const romSha1 = /^[0-9a-f]{40}$/i.test(gameId) ? gameId : undefined;
     selectSource(new File([copy], `${record.label || "emulator"}.sav`, { type: "application/octet-stream" }), romSha1);
     setSelectedSaveId(record.gameId);
     setOriginalSram(copy);
@@ -731,10 +728,11 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
         bytes = new Uint8Array(stat.size);
         await output.vfs.read(output.path, bytes);
       }
-      const replaced = await replaceEmulatorSaveSram(selectedSaveId, bytes, originalSram);
+      const replaced = await replaceEmulatorSaveSram(selectedSaveId, bytes, replacementSram ?? originalSram);
       setSaves((current) => current.map((record) => (record.gameId === replaced.gameId ? replaced : record)));
       setReplacementSram(bytes);
       setUndoAvailable(true);
+      setSavedEdits(edits);
       setPendingReplacement(false);
     } catch (cause) {
       setError(getErrorMessage(cause));
@@ -750,6 +748,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
       setSaves((current) => current.map((record) => (record.gameId === restored.gameId ? restored : record)));
       setUndoAvailable(false);
       setReplacementSram(null);
+      setSavedEdits("");
     } catch (cause) {
       setError(getErrorMessage(cause));
     } finally {
@@ -865,16 +864,18 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
                 document={document}
                 fromEmulator={!!selectedSaveId}
                 kind={kind}
-                onBackToResults={backToResults}
+                onBackToResults={() => discard.guard(backToResults)}
                 openedFromBrowse={openedFromBrowse}
-                onChooseCandidate={(gameId) => {
-                  setRecognition(undefined);
-                  const activeRequest = startRequest();
-                  void inspectSelected(source, gameId, sourceRomSha1, activeRequest);
-                }}
+                onChooseCandidate={(gameId) =>
+                  discard.guard(() => {
+                    // The recognition stays, so a candidate that fails to open leaves the others to pick.
+                    const activeRequest = startRequest();
+                    void inspectSelected(source, gameId, sourceRomSha1, activeRequest);
+                  })
+                }
                 onLoadProfiles={() => void loadProfiles()}
-                onOpenProfile={openProfile}
-                onRemove={resetEditor}
+                onOpenProfile={() => discard.guard(openProfile)}
+                onRemove={() => discard.guard(resetEditor)}
                 onSelectProfile={setSelectedProfile}
                 profiles={profiles}
                 recognition={recognition}
@@ -905,7 +906,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
           num="1"
           onFiles={(files) => {
             const selected = files.at(-1);
-            if (selected) selectSource(selected);
+            if (selected) replaceSource(selected);
           }}
           supported={SAVE_SUPPORTED_FILES.map((group) => ({
             extensions: group.extensions,
@@ -1011,7 +1012,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
                 busy={busy}
                 onCancelReplace={() => setPendingReplacement(false)}
                 onConfirmReplace={() => void replaceSelectedSram()}
-                onRemove={resetEditor}
+                onRemove={() => discard.guard(resetEditor)}
                 onRequestReplace={() => setPendingReplacement(true)}
                 onUndo={() => void undoReplacement()}
                 pendingReplacement={pendingReplacement}
@@ -1023,6 +1024,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
       ) : (
         <GhostSteps steps={GHOST_STEPS.map((step) => ({ num: step.num, title: localizer.message(step.titleId) }))} />
       )}
+      <DiscardEditsDialog onCancel={discard.cancel} onConfirm={discard.confirm} open={discard.asking} />
     </section>
   );
 };

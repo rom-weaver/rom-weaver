@@ -39,6 +39,9 @@ pub(crate) fn run(
     }
 
     let terminal = terminal.lock().unwrap_or_else(|error| error.into_inner());
+    if let Some(event) = terminal.as_ref() {
+        crate::render::write_report_warnings(event, str::to_owned);
+    }
     let digest = terminal
         .as_ref()
         .and_then(|event| event.details.as_ref())

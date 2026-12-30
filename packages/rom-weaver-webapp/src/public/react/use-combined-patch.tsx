@@ -36,7 +36,7 @@ type CombinedPatchSizes = {
 const resolveCombinedPatchFormat = (formatSizes: CombinedPatchSizes, requestedFormat: string) => {
   // Known growth MUST still constrain format limits when another patch leaves shrinking uncertain.
   // The largest known size also sets the best-first order, so the fallback matches its size bucket.
-  // It is not the pair Create indexes (an intermediate may shrink), so the BPS pair cap is left to the final size.
+  // It is not the pair Create indexes, since an intermediate may shrink. So the BPS pair cap is left to the final size.
   const largestKnownSize = Math.max(formatSizes.romSize ?? 0, formatSizes.maxKnownTargetSize ?? 0);
   const knownTargetFormats = getSelectableCreatePatchFormats({
     applyBpsMemoryCap: false,
@@ -44,11 +44,11 @@ const resolveCombinedPatchFormat = (formatSizes: CombinedPatchSizes, requestedFo
   });
   // Format buckets and shrink limits keep using the largest known size for an undeclared final patch.
   const finalTargetSize = formatSizes.patchTargetSize ?? largestKnownSize;
-  // BPS, UPS and VCDIFF report a target size; other headers declare one the engine does not report, and
-  // PPF, BDF, APS GBA, RUP and IPS32 can grow the output past its start. An undeclared tail starts from the
-  // last declared size (the ROM when none) only if every tail patch is bounded (24-bit IPS, EBP: no write
-  // ends past tailMaxWriteEnd); otherwise the final size is unknowable and the largest known size is
-  // assumed, since a wrongly offered BPS is only rejected after the whole chain has been applied.
+  // BPS, UPS and VCDIFF report a target size. Other headers declare one the engine does not report,
+  // and PPF, BDF, APS GBA, RUP and IPS32 can grow the output past its start. An undeclared tail starts
+  // at the last declared size, or the ROM size. That holds only if every tail patch is bounded: 24-bit
+  // IPS, or EBP with no write ending past tailMaxWriteEnd. Otherwise the final size is unknowable, so
+  // assume the largest known size. A wrongly offered BPS is only rejected after the whole chain runs.
   const tailStartSize = formatSizes.lastDeclaredTargetSize ?? formatSizes.romSize ?? 0;
   const bpsCapTargetSize =
     formatSizes.patchTargetSize ??
@@ -61,7 +61,7 @@ const resolveCombinedPatchFormat = (formatSizes: CombinedPatchSizes, requestedFo
     modifiedSize: finalTargetSize,
   });
   const candidateFormats = knownTargetFormats.filter((value) => finalTargetFormats.includes(value));
-  // Create rejects formats outside the size policy, so a choice that no longer fits falls back to the first that does.
+  // Create rejects formats outside the size policy. A choice that no longer fits falls back to the first that does.
   const format = getPreferredCreatePatchFormat({
     automaticFormatSelection: false,
     bpsCapModifiedSize: bpsCapTargetSize,
@@ -192,7 +192,7 @@ const useCombinedPatch = ({
       disposeOutput();
     };
   }, [disposeOutput, revision, settingsSignature]);
-  /** Run the job and keep its output, or drop the output and answer null when another run replaced this one. */
+  /** Run the job and keep its output. Drop it and answer null when another run replaced this one. */
   const createOutput = async (signal: AbortSignal, isCurrent: () => boolean) => {
     // This run publishes no workbench activity, so it closes a paused disc-sized Test game itself.
     releaseLargeEntries({ announce: true });

@@ -225,7 +225,7 @@ impl<'a> PatchSelectors<'a> {
 
     /// Whether the patch at `index` reuses the ROM's `--select` because it has
     /// no `--patch-select` of its own.
-    fn inherits_select(&self, index: usize) -> bool {
+    pub(super) fn inherits_select(&self, index: usize) -> bool {
         !self.select.is_empty()
             && self
                 .per_patch
@@ -288,7 +288,7 @@ pub(super) fn merge_apply_step_declarations(
         ("--patch-output-check", output_checks),
     ] {
         if !checks.is_empty() && checks.len() != patch_count {
-            return Err(RomWeaverError::Validation(format!(
+            return Err(RomWeaverError::usage(format!(
                 "{flag} binds to the preceding --patch; got {} value(s) for {patch_count} patch(es)",
                 checks.len()
             )));

@@ -153,7 +153,7 @@ const stageChdImageSources = async (
   );
 };
 
-// Rewrite a staged `.cue` or `.gdi` so its track references name the separately staged track files.
+// Rewrite a staged `.cue` or `.gdi` so its tracks name the separately staged files.
 const pointSheetAtStagedTracks = async (
   sheetPath: string,
   stagedImageSources: StagedChdSource[],
@@ -205,8 +205,8 @@ const hydrateCueSidecars = async (cuePath: string, stagedInputPaths: string[], t
   emitBrowserWorkflowTrace(trace, "chd cue sidecars hydrated", { cuePath, sidecarPaths });
 };
 
-// Resolve the path the engine compresses: the source itself, or the disc sheet once it names its staged
-// tracks. Every file the engine must see is added to `stagedInputPaths`.
+// Resolve the path the engine compresses. That is the source, or the disc sheet once it names
+// its staged tracks. Every file the engine must see is added to `stagedInputPaths`.
 const prepareChdInputSheet = async ({
   cueFilePath,
   imageFiles,
@@ -334,9 +334,15 @@ const selectChdOutputs = (assets: ExtractedFileEntry[], names: ChdOutputNames) =
 
 const createChdOutput = async (
   workerIo: RuntimeWorkerIo,
-  entry: ExtractedFileEntry,
-  primaryFile: ExtractedFileEntry | undefined,
-  cleanup: (() => Promise<void>) | undefined,
+  {
+    cleanup,
+    entry,
+    primaryFile,
+  }: {
+    cleanup: (() => Promise<void>) | undefined;
+    entry: ExtractedFileEntry;
+    primaryFile: ExtractedFileEntry | undefined;
+  },
   { directOutputFileName, fileName, outputName, shouldSplitBin, stagedSourceFileName }: ChdOutputNames,
 ) => {
   const isCue = isChdCueOutput(entry);
@@ -379,7 +385,7 @@ const createChdOutputs = async (
   const outputs = [];
   try {
     for (const [index, entry] of outputFiles.entries()) {
-      const output = await createChdOutput(workerIo, entry, primaryFile, outputCleanups[index], names);
+      const output = await createChdOutput(workerIo, { cleanup: outputCleanups[index], entry, primaryFile }, names);
       outputs.push(output);
       if (!isChdCueOutput(entry)) attachRomSpecificOutputMetadata(output, { chdCuePath: cueFile?.path });
     }
@@ -536,4 +542,10 @@ const createBrowserChdRuntime = (
   },
 });
 
-export { createBrowserChdRuntime, stripPrimaryChdTrackSuffix };
+export {
+  createBrowserChdRuntime,
+  hydrateCueSidecars,
+  isolateStagedCue,
+  pointSheetAtStagedTracks,
+  stripPrimaryChdTrackSuffix,
+};

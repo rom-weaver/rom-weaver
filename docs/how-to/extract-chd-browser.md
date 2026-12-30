@@ -2,7 +2,7 @@
 
 Decompress CHD locally in your browser with this CHD to ISO converter, without uploading the disc. It also makes BIN/CUE and GDI.
 
-DVDs produce ISO, CDs BIN/CUE, and Dreamcast GD-ROMs GDI with tracks.
+DVDs produce ISO. CDs produce BIN/CUE. Dreamcast GD-ROMs produce BIN/CUE by default, or GDI with **Split BIN by track**.
 
 <a id="extract-chd-to-iso-bincue-or-gdi-online"></a>
 
@@ -20,8 +20,8 @@ DVDs produce ISO, CDs BIN/CUE, and Dreamcast GD-ROMs GDI with tracks.
 
 1. Open [Extract](https://rom-weaver.com/extract-files).
 2. Add one `.chd` file to **Archive**, or choose it with **Choose a CHD or RVZ file** on this page, or drop it here to open Extract with it.
-3. For a multi-track CD, choose **One BIN file** or **One BIN file per track**.
-4. Wait until the extracted files appear in **Files**.
+3. Wait until the extracted files appear in **Files**. A CD or GD-ROM comes out as one BIN and a CUE.
+4. For one BIN per track, open **Options** in **Files**. Turn on **Split BIN by track**. A GD-ROM then comes out as GDI with track files.
 
 Extract accepts one archive or disc image. Cancel from the progress bar; select **Extract again** to restart.
 
@@ -30,13 +30,13 @@ Extract accepts one archive or disc image. Cancel from the progress bar; select 
     <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/extract-chd-mobile-light.avif" width="1170" height="1790">
     <source type="image/avif" srcset="../screenshots/extract-chd-desktop-light.avif" width="1770" height="1176">
     <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/extract-chd-mobile-light.webp" width="1170" height="1790">
-    <img src="../screenshots/extract-chd-desktop-light.webp" alt="Extract with a practice CHD and its disc files in the light theme" width="1770" height="1176">
+    <img src="../screenshots/extract-chd-desktop-light.webp" alt="Extract with a practice CHD and its disc files in the light theme" width="1770" height="1176" loading="lazy" decoding="async">
   </picture>
   <picture data-docs-screenshot-theme="dark">
     <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/extract-chd-mobile-dark.avif" width="1170" height="1790">
     <source type="image/avif" srcset="../screenshots/extract-chd-desktop-dark.avif" width="1770" height="1176">
     <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/extract-chd-mobile-dark.webp" width="1170" height="1790">
-    <img src="../screenshots/extract-chd-desktop-dark.webp" alt="Extract with a practice CHD and its disc files in the dark theme" width="1770" height="1176">
+    <img src="../screenshots/extract-chd-desktop-dark.webp" alt="Extract with a practice CHD and its disc files in the dark theme" width="1770" height="1176" loading="lazy" decoding="async">
   </picture>
   <figcaption>The practice CHD and the files Extract wrote from it.</figcaption>
 </figure>
@@ -64,8 +64,10 @@ Keep the CUE or GDI sheet and tracks together with their original filenames. Use
 
 Allow space for the uncompressed disc, browser working storage, and download. Quotas and memory vary by device. Keep this page open until downloading finishes; for repeated storage/memory failures, use [native extraction](work-with-archives.md#extract-a-chd).
 
-The [synthetic disc tutorial](../tutorials/patch-compressed-disc.md) supplies a safe example: after its two patches, **One BIN file** yields 32,768 bytes with SHA-1 `ebce631d802abe7c450e3f6cb658f9679701fdd6`. Check the extracted BIN using [Checksum file](https://rom-weaver.com/file-checksum), not the CHD or CUE. This tiny example does not test multi-gigabyte capacity.
+The [synthetic disc tutorial](../tutorials/patch-compressed-disc.md) supplies a safe example. After its two patches, the merged BIN (**Split BIN by track** off) is 32,768 bytes. Its SHA-1 is `ebce631d802abe7c450e3f6cb658f9679701fdd6`. Check the extracted BIN using [Checksum file](https://rom-weaver.com/file-checksum), not the CHD or CUE. This tiny example does not test multi-gigabyte capacity.
 
 For your disc, confirm all tracks are present and test the emulator before removing the CHD. A CD yielding BIN/CUE rather than ISO is expected.
+
+You do not need to extract a PS2 disc to apply a patch. [Patch the PS2 game](patch-ps2-games-browser.md) as CHD.
 
 To compress the disc again, use the [CHD converter](convert-to-chd-browser.md) or follow [Convert BIN/CUE to CHD](convert-to-chd-browser.md#convert-a-bincue-disc-to-chd). For other inputs, follow [Extract files](extract-files-browser.md).

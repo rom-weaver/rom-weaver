@@ -21,7 +21,7 @@ The runtime targets are:
 
 | Target | Host | Core library suffix |
 | --- | --- | --- |
-| `linux-x64-gnu` | Linux x86-64 with GNU libc 2.39 or later | `.so` |
+| `linux-x64-gnu` | Linux x86-64 with GNU libc 2.35 or later | `.so` |
 | `darwin-x64` | macOS Intel | `.dylib` |
 | `darwin-arm64` | macOS Apple Silicon | `.dylib` |
 | `win32-x64` | Windows x64 | `.dll` |
@@ -41,6 +41,8 @@ Each component retains its upstream license. Snes9x, Genesis Plus GX, and PicoDr
 ## Build the release artifacts
 
 Use separate empty build and output directories. The build needs `cc`, `c++`, `cmake`, `curl`, `gzip`, `make`, `nasm`, `node`, `python3`, `sha256sum`, and `tar`. It also needs OpenGL and zlib development libraries (`libgl-dev` and `zlib1g-dev` on Ubuntu).
+
+On Linux, build with GNU libc 2.35 or earlier. CI uses Ubuntu 22.04. The build ends with `verify-dependencies.mjs`. It rejects a binary that needs symbols newer than GLIBC 2.35, GLIBCXX 3.4.30, or CXXABI 1.3.13. A newer host such as Ubuntu 24.04 links newer symbols. Build in an Ubuntu 22.04 container there.
 
 On macOS, use Xcode command-line tools and Homebrew's `cmake`, `make`, `gnu-tar`, `coreutils`, and `nasm`. Put the GNU tools' `libexec/gnubin` directories on `PATH`.
 
@@ -72,6 +74,8 @@ The build creates three release files:
 
 The source archive contains the exact upstream source archives, source lock, build and smoke scripts, verifier, and license files. These materials let users rebuild the runtime from the pinned sources. Build dates can make rebuilt binary bytes differ.
 
+Every platform's source archive holds the same files, so CI publishes one copy as `rom-weaver-emulator-sources.tar.gz`. `scripts/ci/merge-emulator-sources.sh` fails when any platform's files differ.
+
 ## Verify and smoke-test the runtime
 
 Verify the unpacked runtime manifest and file hashes:
@@ -92,7 +96,7 @@ $smoke --runtime-dir PATH_TO_RUNTIME --scratch-dir "$root/smoke"
 
 The smoke script uses isolated configuration, data, cache, save, and state directories. It requires a nonempty PNG with the PNG signature. It checks the baseline FCEUmm path; it does not prove every packaged core or game.
 
-The build loads all core libraries. The CI integration check requires the installed catalog to match the native source lock and contain every browser core. The native catalog also includes Atari 2600, PC Engine, SuperGrafx, Virtual Boy, Neo Geo Pocket, WonderSwan, Pokémon Mini, and Sega 32X cores.
+The build loads all core libraries. The CI integration check requires the installed catalog to match the native source lock. It also requires the catalog to cover every browser core. The four EmulatorJS/native name pairs are `stella2014`/`stella`, `mednafen_pce`/`beetle_pce_fast`, `mednafen_ngp`/`beetle_ngp`, and `mednafen_wswan`/`beetle_wswan`. The native catalog also includes SuperGrafx (`beetle_supergrafx`) and Pokémon Mini (`pokemini`) cores.
 
 CI captures frames from NES, Game Boy, GBA, DS, PSP, and all eight additional cores. The additional core fixtures also check automatic selection against explicit core selection. Downloaded inputs have SHA-256 checks and remain outside distributed archives. Their pinned URLs and hashes are in `scripts/ci/emulator-fixtures.json`; the PSP fixture is pinned in the check script.
 
@@ -114,7 +118,7 @@ The CLI rejects extra manifest fields, unsafe or duplicate paths, symbolic links
 
 ## Release flow
 
-CI builds and smoke-tests all four runtimes on their native runners from the pinned source lock. The release fan-out attaches each runtime archive, its SHA-256 sidecar, and its source archive while the GitHub release is still a draft. Draft publication waits for every platform's artifacts and checks to succeed.
+CI builds and smoke-tests all four runtimes on their native runners from the pinned source lock. The release fan-out attaches each runtime archive, its SHA-256 sidecar, and the shared source archive. It does this while the GitHub release is still a draft. Draft publication waits for every platform's artifacts and checks to succeed.
 
 The runtime checksum is the deliberate exception to the project's general rule against release checksum sidecars. `rom-weaver emulator install` needs the public sidecar before it downloads and installs the optional runtime.
 

@@ -8,7 +8,13 @@ import {
   parseChecksumRouter,
   routeChecksums,
 } from "../../lib/identify/checksum-router.mjs";
-import { parseTitleIndex, TITLE_INDEX_FORMAT } from "../../lib/identify/title-index.mjs";
+import { baseTitle, parseTitleIndex, TITLE_INDEX_FORMAT } from "../../lib/identify/title-index.mjs";
+import {
+  looksLikeSerial,
+  lookupSerial,
+  parseSerialIndex,
+  SERIAL_INDEX_FORMAT,
+} from "../../lib/identify/serial-index.mjs";
 import {
   findCatalogPlatformBySlug,
   parseIdentifyCatalog,
@@ -79,12 +85,16 @@ type IdentifyPackGroup = {
   systems: string[];
 };
 
+type IndexedDataFile = Pick<IdentifySystem, "file" | "rawBytes" | "sha256">;
+
 type IdentifyIndex = {
   catalog?: string;
   /** Cheat shards built beside the packs; parsed by lib/cheats/loader.ts. */
   cheats?: unknown[];
   checksumRoutes?: ChecksumRoutesEntry;
   titleIndex?: TitleIndexEntry;
+  serialIndex?: IndexedDataFile & { format?: string };
+  hackLinks?: IndexedDataFile;
   format: string;
   /** Upstream database revisions, logged so a page and a worker can be compared. */
   sources?: Record<string, { revision?: string; release?: string }>;
@@ -237,9 +247,9 @@ const preferFirst = <T>(stalled: Promise<T>, fresh: Promise<T>, usable: (value: 
   });
 
 /**
- * Run `load` once per `key` and share its result with every lookup. A download that fails, or whose
- * result `keep` rejects, is dropped so that a later lookup requests it again. One that looks stalled
- * is requested again beside the old request, and the first to answer wins.
+ * Run `load` once per `key` and share its result with every lookup. A download that fails, or
+ * whose result `keep` rejects, is dropped for a later retry. A stalled one is requested again
+ * beside it, and the first answer wins.
  */
 const shareDownload = <T>(key: string, load: () => Promise<T>, keep: (value: T) => boolean = () => true) => {
   const shared = downloads.get(key);
@@ -268,10 +278,10 @@ const shareDownload = <T>(key: string, load: () => Promise<T>, keep: (value: T) 
 const resetIdentifyPackCache = () => downloads.clear();
 
 /**
- * Make the next lookup request the running downloads again if one of them looks stalled. All of them,
- * because a younger one may be waiting for the stalled one. The old requests keep running: one that
- * was only slow can still answer first. A marked download no longer counts here, so that a lookup
- * cancelled on every keystroke requests a file again at most once per `STALLED_DOWNLOAD_MS`.
+ * Make the next lookup request all running downloads again if one looks stalled. A younger one
+ * may be waiting for it. The old requests keep running, since a slow one can still answer first.
+ * Marked downloads do not count here. So cancels on every keystroke request a file again at most
+ * once per `STALLED_DOWNLOAD_MS`.
  */
 const abandonStalledIdentifyDownloads = () => {
   const now = performance.now();
@@ -369,7 +379,7 @@ const loadIdentifyIndexAndCatalog = async (): Promise<{
 
 const getIndex = (): Promise<IdentifyIndex> => shareDownload("index", loadIndex);
 
-// A catalog that resolves unavailable (HTTP or parse failure) must not stay cached; a later lookup retries.
+// A catalog that resolves unavailable (HTTP or parse failure) MUST NOT stay cached. A later lookup retries.
 const getCatalog = (): Promise<IdentifyCatalog | undefined> => shareDownload("catalog", loadCatalog, Boolean);
 
 const identifyPackGroups = (index: IdentifyIndex): IdentifyPackGroup[] => {
@@ -481,7 +491,7 @@ const toBrowserPack = (system: IdentifySystem, bytes: ArrayBuffer): BrowserIdent
   slug: system.slug,
 });
 
-const verifyPackBytes = async (system: IdentifySystem, bytes: ArrayBuffer): Promise<void> => {
+const verifyPackBytes = async (system: IndexedDataFile, bytes: ArrayBuffer): Promise<void> => {
   // Size and SHA-256 both gate the pack. A truncated or substituted database
   // MUST NOT reach the parser. A catalog-only pack has no indexed size.
   //
@@ -509,13 +519,13 @@ const verifyPackBytes = async (system: IdentifySystem, bytes: ArrayBuffer): Prom
   }
 };
 
-const packUrl = (system: IdentifySystem): URL => {
+const packUrl = (system: IndexedDataFile): URL => {
   const url = assetUrl(system.file);
   if (system.sha256) url.searchParams.set("sha256", system.sha256);
   return url;
 };
 
-const fetchPackBytes = async (system: IdentifySystem): Promise<ArrayBuffer> => {
+const fetchPackBytes = async (system: IndexedDataFile): Promise<ArrayBuffer> => {
   const url = packUrl(system);
   let response: Response;
   try {
@@ -540,6 +550,75 @@ const loadPack = (system: IdentifySystem): Promise<BrowserIdentifyPack> =>
     await verifyPackBytes(system, bytes);
     return toBrowserPack(system, bytes);
   });
+
+type LoadedHackLinks = { blob: Blob; fileName: string };
+
+/** The ROM hack link data, or `undefined` when it cannot load. The command then links to site searches. */
+const loadIdentifyHackLinks = async (): Promise<LoadedHackLinks | undefined> => {
+  try {
+    const { hackLinks } = await getIndex();
+    if (!hackLinks) return undefined;
+    return await shareDownload("hack-links", async () => {
+      const bytes = await fetchPackBytes(hackLinks);
+      await verifyPackBytes(hackLinks, bytes);
+      return { blob: new Blob([bytes], { type: "application/json" }), fileName: hackLinks.file };
+    });
+  } catch (cause) {
+    logger.warn("ROM hack link data unavailable", { error: describe(cause) });
+    return undefined;
+  }
+};
+
+/**
+ * The game ID index, or `undefined` for data built without one. A load that fails
+ * throws `IdentifyDataUnavailableError`, so the caller never reports it as "no match".
+ */
+const loadSerialIndex = async (): Promise<ReturnType<typeof parseSerialIndex> | undefined> => {
+  const { serialIndex: entry } = await getIndex();
+  if (!entry) return undefined;
+  if (entry.format !== SERIAL_INDEX_FORMAT || !entry.sha256) {
+    logger.error("game ID index entry is invalid", { format: entry.format, hasSha256: Boolean(entry.sha256) });
+    throw new IdentifyDataUnavailableError("The ROM identify game ID index entry is invalid");
+  }
+  const bytes = await fetchPackBytes(entry);
+  await verifyPackBytes(entry, bytes);
+  try {
+    const parsed = parseSerialIndex(new TextDecoder().decode(bytes));
+    logger.debug("game ID index loaded", { bytes: bytes.byteLength, ids: parsed.releases.size });
+    return parsed;
+  } catch (cause) {
+    logger.error("game ID index is invalid", { error: describe(cause), file: entry.file });
+    throw new IdentifyDataUnavailableError(`ROM identify game ID index is invalid: ${describe(cause)}`, { cause });
+  }
+};
+
+const getSerialIndex = () => shareDownload("serial-index", loadSerialIndex);
+
+/** A title found by game ID. Holds the ID as the database writes it, and its releases. */
+type IdentifySerialHit = IdentifyTitleHit & { serial: string; releases: string[] };
+
+/** One row per game and platform for a typed ID. Text that cannot be an ID loads nothing. */
+const searchIdentifySerials = async (query: string): Promise<IdentifySerialHit[]> => {
+  if (!looksLikeSerial(query)) return [];
+  const serials = await getSerialIndex();
+  if (!serials) return [];
+  const found = lookupSerial(serials, query);
+  if (!found.length) return [];
+  const [index, catalog] = await Promise.all([getIndex(), getCatalog()]);
+  const defaults = defaultPackSlugs(index);
+  const rows = new Map<string, IdentifySerialHit>();
+  for (const hit of found) {
+    const system = systemForSlug(index, catalog, hit.slug);
+    if (!system) throw new IdentifyDataUnavailableError(`ROM identify game ID index names unknown pack: ${hit.slug}`);
+    const name = baseTitle(hit.name);
+    const key = `${hit.slug}\0${name}`;
+    const row = rows.get(key);
+    if (!row)
+      rows.set(key, { name, platform: system.platform, releases: [hit.name], serial: hit.serial, slug: hit.slug });
+    else if (!row.releases.includes(hit.name)) row.releases.push(hit.name);
+  }
+  return [...rows.values()].sort((left, right) => Number(defaults.has(right.slug)) - Number(defaults.has(left.slug)));
+};
 
 /** Catalog platforms that never made it into the shipped index still get a loadable system record. */
 const systemForSlug = (index: IdentifyIndex, catalog: IdentifyCatalog | undefined, slug: string) => {
@@ -906,12 +985,14 @@ export {
   IdentifyDataUnavailableError,
   installIdentifyPackGroup,
   listOptionalIdentifyPackGroups,
+  loadIdentifyHackLinks,
   loadIdentifyPackForPlatform,
   loadIdentifyIndexAndCatalog,
   loadIdentifyPackSelection,
   resetIdentifyPackCache,
   loadIdentifyTitleIndex,
   mapIdentifyTitleSearchMatches,
+  searchIdentifySerials,
   selectIdentifySlugs,
   setIdentifyPackGroupWanted,
 };

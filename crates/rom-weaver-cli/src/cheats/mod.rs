@@ -84,8 +84,8 @@ impl CheatSystem {
             "nes" | "famicom" | "fc" => Some(Self::Nes),
             "snes" | "sfc" | "superfamicom" => Some(Self::Snes),
             "genesis" | "megadrive" | "mega-drive" | "md" | "smd" => Some(Self::Genesis),
-            "gameboy" | "gb" => Some(Self::GameBoy),
-            "gameboy-color" | "gameboycolor" | "gbc" => Some(Self::GameBoyColor),
+            "gameboy" | "game-boy" | "gb" => Some(Self::GameBoy),
+            "gameboy-color" | "game-boy-color" | "gameboycolor" | "gbc" => Some(Self::GameBoyColor),
             "gba" | "gameboyadvance" | "game-boy-advance" | "gameboy-advance" => {
                 Some(Self::GameBoyAdvance)
             }
@@ -285,10 +285,7 @@ pub fn split_xploder_codes(input: &str) -> Vec<String> {
     let mut index = 0;
     while index < tokens.len() {
         if index + 3 < tokens.len()
-            && tokens[index].len() == 8
-            && tokens[index + 1].len() == 8
             && tokens[index + 2].len() == 8
-            && tokens[index + 3].len() == 8
             && tokens[index].eq_ignore_ascii_case("00000000")
             && is_gba_rom_patch_word(tokens[index + 1])
             && tokens[index + 3].eq_ignore_ascii_case("00000000")

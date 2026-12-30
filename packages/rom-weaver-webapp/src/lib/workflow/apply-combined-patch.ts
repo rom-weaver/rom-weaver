@@ -5,7 +5,7 @@ import type { PublicOutput } from "../../types/workflow-runtime-types.ts";
 
 type CreateSource = NonNullable<WorkflowRuntime["output"]["createSource"]>;
 
-/** A runtime whose apply step records every output it creates, and the source of each modified ROM. */
+/** A runtime whose apply step records every output it creates. It also records each modified ROM's source. */
 const createRecordingApplyRuntime = (
   runtime: WorkflowRuntime,
   createSource: CreateSource,

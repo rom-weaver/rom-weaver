@@ -4,7 +4,7 @@
 //   node scripts/ci/indexnow.mjs snapshot <file>   before the deploy: save the live sitemap
 //   node scripts/ci/indexnow.mjs submit <file>     after it: submit pages added, removed or re-dated
 //
-// The key is public by design: engines fetch it from the site to prove the sender owns the host.
+// The key is public by design. Engines fetch it from the site to prove the sender owns the host.
 // https://www.indexnow.org/documentation
 
 import fs from "node:fs";

@@ -596,7 +596,7 @@ type IngestOutputs = Pick<
   "result" | "outputs" | "patchOutputs" | "identifyRetry" | "identifyUnavailable"
 >;
 
-/** Fail an ingest that extracted no ROM payload, telling the host when the archive holds only patches. */
+/** Fail an ingest that extracted no ROM payload. Tell the host when the archive holds only patches. */
 const rejectIngestWithoutRomPayload = (
   archiveFile: PatchFileInstance,
   options: InputPreparationOptions,
@@ -635,13 +635,19 @@ const describeIngestLeafMetadata = (
   ...(ingestAsset?.trackNumber === undefined ? {} : { trackNumber: ingestAsset.trackNumber }),
 });
 
-const createIngestLeafFile = async (
-  archiveFile: PatchFileInstance,
-  output: IngestOutputs["outputs"][number],
-  index: number,
-  ingestAsset: ParsedIngestRomAsset | undefined,
-  identifyState: IngestIdentifyState,
-): Promise<PatchFileInstance> => {
+const createIngestLeafFile = async ({
+  archiveFile,
+  identifyState,
+  index,
+  ingestAsset,
+  output,
+}: {
+  archiveFile: PatchFileInstance;
+  identifyState: IngestIdentifyState;
+  index: number;
+  ingestAsset: ParsedIngestRomAsset | undefined;
+  output: IngestOutputs["outputs"][number];
+}): Promise<PatchFileInstance> => {
   const fileName = getBaseFileName(output.fileName || `payload-${index + 1}.bin`);
   // Sheet sidecars (cue/gdi) are read as text below, so materialize their bytes
   // for synchronous read; tracks stay path-backed.
@@ -664,14 +670,20 @@ const createIngestLeafFile = async (
   return file;
 };
 
-/** Group a disc's tracks under the cue and/or gdi sheet that describes them; at least one sheet is present. */
-const buildDiscGroupAssets = (
-  sourceIndex: number,
-  compressionFormat: string,
-  trackFiles: PatchFileInstance[],
-  cueFile: PatchFileInstance | undefined,
-  gdiFile: PatchFileInstance | undefined,
-): InputAsset[] => {
+/** Group a disc's tracks under the cue and/or gdi sheet that describes them. At least one sheet is present. */
+const buildDiscGroupAssets = ({
+  compressionFormat,
+  cueFile,
+  gdiFile,
+  sourceIndex,
+  trackFiles,
+}: {
+  compressionFormat: string;
+  cueFile: PatchFileInstance | undefined;
+  gdiFile: PatchFileInstance | undefined;
+  sourceIndex: number;
+  trackFiles: PatchFileInstance[];
+}): InputAsset[] => {
   // Prefer the sheet text Rust extract folded into the output (`attach_disc_group_details`); only
   // fall back to reading + decoding the extracted sheet when it is absent (e.g. a non-libarchive
   // container that does not carry it).
@@ -711,12 +723,21 @@ const buildDiscGroupAssets = (
 
 const attachSidecarPatches = async (
   asset: InputAsset,
-  archiveFile: PatchFileInstance,
-  options: InputPreparationOptions,
-  sourceIndex: number,
-  steps: DescentExtractStep[],
-  patches: IngestOutputs["result"]["patches"],
-  patchOutputs: IngestOutputs["patchOutputs"],
+  {
+    archiveFile,
+    options,
+    patchOutputs,
+    patches,
+    sourceIndex,
+    steps,
+  }: {
+    archiveFile: PatchFileInstance;
+    options: InputPreparationOptions;
+    patchOutputs: IngestOutputs["patchOutputs"];
+    patches: IngestOutputs["result"]["patches"];
+    sourceIndex: number;
+    steps: DescentExtractStep[];
+  },
 ): Promise<void> => {
   const extractElapsedMs = steps.reduce(
     (total, step) => (typeof step.extractTimeMs === "number" ? total + step.extractTimeMs : total),
@@ -758,9 +779,12 @@ const buildIngestInputAssets = async (
   }
   const files = await Promise.all(
     outputs.map((output, index) =>
-      createIngestLeafFile(archiveFile, output, index, ingestResult.assets[index], {
-        identifyRetry,
-        identifyUnavailable,
+      createIngestLeafFile({
+        archiveFile,
+        identifyState: { identifyRetry, identifyUnavailable },
+        index,
+        ingestAsset: ingestResult.assets[index],
+        output,
       }),
     ),
   );
@@ -779,14 +803,21 @@ const buildIngestInputAssets = async (
   const trackFiles = files.filter((file) => !sheetFiles.includes(file));
   const assets: InputAsset[] =
     sheetFiles.length && trackFiles.length
-      ? buildDiscGroupAssets(sourceIndex, compressionFormat, trackFiles, cueFile, gdiFile)
+      ? buildDiscGroupAssets({ compressionFormat, cueFile, gdiFile, sourceIndex, trackFiles })
       : files.map((file) => makeRomAsset(makeInputId(sourceIndex, file.fileName, normalizeArchiveEntryName), file));
   // Harvest the sidecar patches this same ingest pass already extracted (a mixed ROM+patch archive),
   // so the host never re-scans the archive to discover them. The descriptors carry the name-match
   // (`sidecarOrder`) and the leaves are already materialized into `patchOutputs`. Attach to the primary
   // asset; the decompression loop carries them forward to the finalized input.
   if (ingestResult.patches.length && patchOutputs.length && assets[0]) {
-    await attachSidecarPatches(assets[0], archiveFile, options, sourceIndex, steps, ingestResult.patches, patchOutputs);
+    await attachSidecarPatches(assets[0], {
+      archiveFile,
+      options,
+      patchOutputs,
+      patches: ingestResult.patches,
+      sourceIndex,
+      steps,
+    });
   }
   const parentCompressions = buildDescentParentCompressions({ archiveFile, files, outputs, steps });
   return attachInputPreparationMetrics(assets, {
@@ -896,9 +927,15 @@ const reportUnclassifiedIngestFailure = (
 const attachBareRomIngest = (
   file: PatchFileInstance,
   asset: ParsedIngestRomAsset,
-  identifyState: IngestIdentifyState,
-  fallbackChecksumMs: number,
-  options: ApplyWorkflowOptions | undefined,
+  {
+    fallbackChecksumMs,
+    identifyState,
+    options,
+  }: {
+    fallbackChecksumMs: number;
+    identifyState: IngestIdentifyState;
+    options: ApplyWorkflowOptions | undefined;
+  },
 ): void => {
   const checksumMs = attachIngestAssetMetadata(file, asset, identifyState, fallbackChecksumMs);
   traceArchivePreparation(options, "input.archive.bare-rom.ingest", {
@@ -972,13 +1009,11 @@ const resolveUnclassifiedInputAssets = async (
   const { identifyRetry, identifyUnavailable, result } = ingested;
   const asset = result.isRom ? result.assets[0] : undefined;
   if (!asset?.copiedInPlace) return;
-  attachBareRomIngest(
-    file,
-    asset,
-    { identifyRetry, identifyUnavailable },
-    Date.now() - (firstProgressAt || startedAt),
+  attachBareRomIngest(file, asset, {
+    fallbackChecksumMs: Date.now() - (firstProgressAt || startedAt),
+    identifyState: { identifyRetry, identifyUnavailable },
     options,
-  );
+  });
   return undefined;
 };
 

@@ -31,6 +31,7 @@ const useLiveStoreController = <State>(state: State) => {
 const inertStackController: PatcherStackController = {
   ...createStaticStoreController({ items: [] }),
   removeItem: () => undefined,
+  undoItem: () => undefined,
   replaceItem: () => undefined,
   reorder: () => undefined,
 };
@@ -66,6 +67,7 @@ const inertOutputController: PatcherOutputController = {
   setOutputCompression: () => undefined,
   setOutputCompressOption: () => undefined,
   setOutputHeader: () => undefined,
+  setOutputSplitBin: () => undefined,
   setUseIdentifiedName: () => undefined,
 };
 

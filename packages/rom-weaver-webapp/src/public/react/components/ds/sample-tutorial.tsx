@@ -557,13 +557,9 @@ const scrollDeltaForAnchored = (
 };
 
 /**
- * The page cannot scroll past either end, and a card placed for a scroll
- * that falls short would miss its row by the difference. A page that
- * reports no scrollable height is left to the scroll start check. A phone
- * card hangs below its row, so placing it lengthens the page down to its
- * spacer (see dropzone.css): the scroll that clears the dock is reachable
- * even when the page as measured now ends above it. `hangingBottom` is that
- * card's bottom edge.
+ * Caps the scroll at the page end, so a card is never placed for a scroll that falls short. A phone card
+ * hangs below its row and lengthens the page down to its spacer (see dropzone.css). `hangingBottom` is that
+ * card's bottom edge. A page that reports no scrollable height is left to the scroll start check.
  */
 const getReachableDelta = (top: number, hangingBottom: number | null) => {
   const pageEnd = hangingBottom === null ? 0 : window.scrollY + hangingBottom + dockHeight() + GUIDE_MARGIN;
@@ -601,7 +597,7 @@ const unionRect = (rect: GuideRect, other: GuideRect | undefined): GuideRect => 
   return { bottom, height: bottom - top, left, top, width };
 };
 
-/** How far the page has to scroll for a step's row and card to be in view, or 0 to stay put. */
+/** How far the page scrolls to bring a step's row and card into view, or 0 to stay put. */
 const getRevealShift = (
   target: HTMLElement,
   dialog: HTMLElement,
@@ -844,10 +840,15 @@ const SampleTutorialStart = ({
   );
 };
 
+const getPipState = ({ index, stepIndex }: { index: number; stepIndex: number }) => {
+  if (index < stepIndex) return "done";
+  return index === stepIndex ? "current" : undefined;
+};
+
 const TutorialPips = ({ stepIndex, steps }: { stepIndex: number; steps: readonly SampleTutorialStep[] }) => (
   <span aria-hidden="true" className="sample-tutorial-pips">
     {steps.map((candidate, index) => (
-      <i data-state={index < stepIndex ? "done" : index === stepIndex ? "current" : undefined} key={candidate.title} />
+      <i data-state={getPipState({ index, stepIndex })} key={candidate.title} />
     ))}
   </span>
 );
@@ -991,6 +992,85 @@ const getStepTryIt = (step: SampleTutorialStep, detailedViewEnabled: boolean, lo
   return localizer.message(detailedViewEnabled ? "ui.tutorial.view.detailedTryIt" : "ui.tutorial.view.simpleTryIt");
 };
 
+const TutorialKicker = ({
+  live,
+  stepIndex,
+  steps,
+}: {
+  live: boolean;
+  stepIndex: number;
+  steps: readonly SampleTutorialStep[];
+}) => {
+  const localizer = useUiLocalizer();
+  return (
+    <div className="sample-tutorial-kicker-row">
+      <span className="sample-tutorial-kicker">
+        {live
+          ? localizer.message("ui.tutorial.step", { step: stepIndex + 1, total: steps.length })
+          : localizer.message("ui.tutorial.preparing")}
+      </span>
+      {live ? <TutorialPips stepIndex={stepIndex} steps={steps} /> : null}
+    </div>
+  );
+};
+
+const TutorialHeading = ({
+  bodyId,
+  detailedViewEnabled,
+  live,
+  loadingBody,
+  step,
+  titleId,
+}: {
+  bodyId: string;
+  detailedViewEnabled: boolean;
+  live: boolean;
+  loadingBody: string;
+  step: SampleTutorialStep;
+  titleId: string;
+}) => {
+  const localizer = useUiLocalizer();
+  return (
+    <>
+      <h2 id={titleId}>{live ? step.title : localizer.message("ui.tutorial.loadingTitle")}</h2>
+      <p className="sample-tutorial-body" id={bodyId}>
+        {live ? getStepBody(step, detailedViewEnabled, localizer) : loadingBody}
+      </p>
+    </>
+  );
+};
+
+/** What a shown step offers under its body text. */
+const TutorialStepExtras = ({
+  detailedViewEnabled,
+  download,
+  onSelectView,
+  step,
+  stepIndex,
+  tryIt,
+}: {
+  detailedViewEnabled: boolean;
+  download?: TutorialDownload;
+  onSelectView: (detailed: boolean) => void;
+  step: SampleTutorialStep;
+  stepIndex: number;
+  tryIt?: string;
+}) => {
+  const localizer = useUiLocalizer();
+  return (
+    <>
+      {step.view ? <TutorialViewCompare detailedViewEnabled={detailedViewEnabled} onSelectView={onSelectView} /> : null}
+      {tryIt ? (
+        <p className="sample-tutorial-try">
+          <b className="mono">{localizer.message("ui.tutorial.tryIt")}</b>
+          <span>{tryIt}</span>
+        </p>
+      ) : null}
+      {stepIndex === 0 && download ? <TutorialPractice download={download} /> : null}
+    </>
+  );
+};
+
 /** The card's text for one step, or for the wait before the first one. */
 const TutorialCopy = ({
   actionsLabelId,
@@ -1021,31 +1101,27 @@ const TutorialCopy = ({
   titleId: string;
   tryIt?: string;
 }) => {
-  const localizer = useUiLocalizer();
   return (
     <div className="sample-tutorial-copy">
-      <div className="sample-tutorial-kicker-row">
-        <span className="sample-tutorial-kicker">
-          {live
-            ? localizer.message("ui.tutorial.step", { step: stepIndex + 1, total: steps.length })
-            : localizer.message("ui.tutorial.preparing")}
-        </span>
-        {live ? <TutorialPips stepIndex={stepIndex} steps={steps} /> : null}
-      </div>
-      <h2 id={titleId}>{live ? step.title : localizer.message("ui.tutorial.loadingTitle")}</h2>
-      <p className="sample-tutorial-body" id={bodyId}>
-        {live ? getStepBody(step, detailedViewEnabled, localizer) : loadingBody}
-      </p>
-      {live && step.view ? (
-        <TutorialViewCompare detailedViewEnabled={detailedViewEnabled} onSelectView={onSelectView} />
+      <TutorialKicker live={live} stepIndex={stepIndex} steps={steps} />
+      <TutorialHeading
+        bodyId={bodyId}
+        detailedViewEnabled={detailedViewEnabled}
+        live={live}
+        loadingBody={loadingBody}
+        step={step}
+        titleId={titleId}
+      />
+      {live ? (
+        <TutorialStepExtras
+          detailedViewEnabled={detailedViewEnabled}
+          download={download}
+          onSelectView={onSelectView}
+          step={step}
+          stepIndex={stepIndex}
+          tryIt={tryIt}
+        />
       ) : null}
-      {live && tryIt ? (
-        <p className="sample-tutorial-try">
-          <b className="mono">{localizer.message("ui.tutorial.tryIt")}</b>
-          <span>{tryIt}</span>
-        </p>
-      ) : null}
-      {live && stepIndex === 0 && download ? <TutorialPractice download={download} /> : null}
       {error ? (
         <p className="sample-tutorial-error" role="status">
           {error}

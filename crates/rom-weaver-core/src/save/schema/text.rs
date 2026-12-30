@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::{BTreeMap, HashSet};
 
 use crate::{Result, RomWeaverError, ValidationCodeError};
@@ -88,6 +89,23 @@ impl TextCodec {
             return Ok(literal);
         }
         Ok(decoded.into_iter().collect())
+    }
+
+    /// `value` with each encode-only alias replaced by the character it is stored as.
+    pub(super) fn canonical<'a>(&self, value: &'a str) -> Cow<'a, str> {
+        match &self.mapping {
+            TextMapping::Table { aliases, .. }
+                if value
+                    .chars()
+                    .any(|character| aliases.contains_key(&character)) =>
+            {
+                value
+                    .chars()
+                    .map(|character| aliases.get(&character).copied().unwrap_or(character))
+                    .collect()
+            }
+            _ => Cow::Borrowed(value),
+        }
     }
 
     pub fn encode(&self, value: &str, output: &mut [u8]) -> Result<()> {

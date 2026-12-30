@@ -6,7 +6,7 @@
 //! [`playerState.cpp`](https://github.com/projectPiki/pikmin/blob/9a2163626a269ae7c699fc195cf91a5ca791044d/src/plugPikiKando/playerState.cpp).
 
 use super::gamecube_card::{self, be32};
-use super::pikmin_slots::{Blocks, SLOTS, store_when_changed};
+use super::pikmin_slots::{Blocks, SLOTS, STAGES, count_total, store_when_changed};
 use super::*;
 use rules::{Check, Condition};
 
@@ -20,7 +20,7 @@ const CHECKED: usize = FILE_LENGTH - 8;
 const STATUS: usize = 0;
 const SLOT: usize = 1;
 const DAY: usize = 2;
-/// Red, yellow, and blue totals shown on the file select screen; -1 before the Onion is found.
+/// Red, yellow, and blue totals on the file select screen. -1 before the Onion is found.
 const TOTALS: usize = 4;
 const CONTAINER_TAG: usize = 20;
 /// Onion counts: blue, red, then yellow, each as leaf, bud, and flower.
@@ -50,8 +50,6 @@ const COLORS: [(&str, &str, usize); 3] = [
     ("yellow_pikmin", "yellow", 2),
     ("blue_pikmin", "blue", 0),
 ];
-
-const STAGES: [(&str, &str); 3] = [("leaf", "leaf"), ("bud", "bud"), ("flower", "flower")];
 
 fn checksum(bytes: &[u8]) -> u32 {
     let sum = bytes
@@ -145,11 +143,7 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
             game.runtime.after_edit.push(store_when_changed(
                 counts.clone(),
                 start + TOTALS + total * 4,
-                move |bytes| {
-                    bytes[counts.clone()]
-                        .chunks_exact(4)
-                        .fold(0u32, |sum, word| sum.wrapping_add(be32(word, 0)))
-                },
+                move |bytes| count_total(bytes, counts.clone()),
             ));
         }
     }
@@ -191,7 +185,7 @@ mod tests {
         put(save, start + length - 4, 4, value);
     }
 
-    /// Writes a file of `slot` with `count` saves into `index`, with nine counts of 1 to 9.
+    /// Gives the file nine counts of 1 to 9.
     fn write_file(save: &mut [u8], index: usize, (status, slot, count): (u8, u8, u32)) {
         let start = block(index);
         save[start..start + 4].copy_from_slice(&[status, slot, 12, 3]);
@@ -207,7 +201,7 @@ mod tests {
         seal(save, start, 0x8000);
     }
 
-    /// File 1 is newest in block 3, file 2 is in block 1, and file 3 was never played.
+    /// File 1 is newest in block 3. File 2 is in block 1. File 3 was never played.
     fn input() -> Vec<u8> {
         let mut save = fixture(b"GPIE01\xff", SIZE);
         write_file(&mut save, 0, (2, 0, 5));

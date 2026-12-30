@@ -132,7 +132,7 @@ fn an_original_that_cannot_go_back_stays_in_the_backup_folder() {
     fs::write(&destination, b"the only copy").expect("existing file");
     let mut transaction =
         LibarchiveExtractTransaction::new(&root, true, "zip").expect("transaction");
-    let backup = transaction.backup_dir.join("0");
+    let backup_dir = transaction.backup_dir.clone();
     let staged = stage(&transaction, &["a.bin"], &[]);
     transaction
         .commit_file(&staged[0])
@@ -145,6 +145,9 @@ fn an_original_that_cannot_go_back_stays_in_the_backup_folder() {
     let error = transaction.rollback().expect_err("the original is blocked");
     drop(transaction);
 
+    let kept = tree(&backup_dir);
+    assert_eq!(kept.len(), 1, "only the original is kept: {kept:?}");
+    let backup = backup_dir.join(&kept[0]);
     assert!(
         error.contains("restore") && error.contains(&backup.display().to_string()),
         "the error must say where the original is: {error}"
@@ -206,6 +209,23 @@ fn an_original_keeps_its_name_until_its_replacement_is_installed() {
     assert_eq!(fs::read(&backup).expect("read backup"), b"old");
     super::restore_extract_backup(&backup, &original).expect("restore over itself");
     assert_eq!(fs::read(&original).expect("read restored"), b"old");
+}
+
+#[cfg(unix)]
+#[test]
+fn staging_removal_never_deletes_through_a_link() {
+    let root = temp_dir();
+    let outside = temp_dir();
+    fs::write(outside.join("keep.bin"), b"keep").expect("outside file");
+    let transaction =
+        LibarchiveExtractTransaction::new(&root, false, "zip").expect("start transaction");
+    fs::remove_dir(&transaction.staged_outputs_dir).expect("remove staging new");
+    std::os::unix::fs::symlink(&*outside, &transaction.staged_outputs_dir).expect("link");
+
+    drop(transaction);
+
+    assert_eq!(tree(&outside), ["keep.bin"]);
+    assert_eq!(tree(&root), Vec::<String>::new());
 }
 
 /// The cleanup a forced second Ctrl-C runs right before the process ends. It closes the

@@ -237,6 +237,7 @@ test("discoverTestFiles: real discovery matches what --list would print", () => 
   // path.basename(file) for each discovered file, sorted.
   const discovered = discoverTestFiles([]);
   const names = discovered.map((file) => path.basename(file));
+  assert.ok(names.includes("webapp.browser.test.js"), "discovery finds the suite");
   assert.deepEqual(names, names.slice().sort(), "discovery is sorted");
   for (const name of names) {
     assert.ok(name.endsWith(".browser.test.js"), `${name} should match the browser test suffix`);
@@ -245,7 +246,7 @@ test("discoverTestFiles: real discovery matches what --list would print", () => 
 
 test("--list output matches selectShard applied to real discovery", () => {
   const files = discoverTestFiles([]);
-  if (files.length < 2) return; // nothing meaningful to shard in a near-empty checkout
+  assert.ok(files.length >= 2, "discovery finds enough files to shard");
   const shard = { index: 1, total: 2 };
   const shardOne = selectShard(files, shard);
   const shardTwo = selectShard(files, { index: 2, total: 2 });
@@ -284,6 +285,7 @@ test("orderSlowestFirst: ties and an empty table fall back to a stable name orde
 
 test("orderSlowestFirst: real discovery keeps every file exactly once", () => {
   const files = discoverTestFiles([]);
+  assert.ok(files.length > 0, "discovery finds files to order");
   const ordered = orderSlowestFirst(files);
   assert.deepEqual(ordered.slice().sort(), files.slice().sort());
 });
@@ -294,16 +296,31 @@ test("the recorded browser-test durations are positive seconds", () => {
   }
 });
 
-test("planFileOrder: the smallest file warms up alone and every other file is pooled", () => {
+test("planFileOrder: the quickest recorded file warms up alone and every other file is pooled", () => {
   const files = discoverTestFiles([]);
   const { warmupFile, pooledFiles } = planFileOrder(files);
-  const smallest = Math.min(...files.map((file) => fs.statSync(file).size));
-  assert.equal(fs.statSync(warmupFile).size, smallest);
+  const quickest = Math.min(...files.flatMap((file) => durations[path.basename(file)] ?? []));
+  assert.equal(durations[path.basename(warmupFile)], quickest);
   assert.equal(pooledFiles.length, files.length - 1);
   assert.deepEqual(
     [warmupFile, ...pooledFiles].sort((left, right) => left.localeCompare(right)),
     files.slice().sort((left, right) => left.localeCompare(right)),
   );
+});
+
+test("planFileOrder: a small file that is slow or unrecorded does not warm up", () => {
+  const sizes = { "slow-tiny.js": 10, "new-tiny.js": 5, "quick-large.js": 5000, "mid.js": 100 };
+  const recorded = { "slow-tiny.js": 40, "quick-large.js": 2, "mid.js": 9 };
+  const sizeOf = (file) => sizes[path.basename(file)];
+  const files = Object.keys(sizes).map((name) => `/t/${name}`);
+  assert.equal(planFileOrder(files, recorded, sizeOf).warmupFile, "/t/quick-large.js");
+});
+
+test("planFileOrder: with nothing recorded, the smallest file warms up", () => {
+  const sizes = { "/t/large.js": 300, "/t/small.js": 10, "/t/mid.js": 100 };
+  const { warmupFile, pooledFiles } = planFileOrder(Object.keys(sizes), {}, (file) => sizes[file]);
+  assert.equal(warmupFile, "/t/small.js");
+  assert.deepEqual(pooledFiles, ["/t/large.js", "/t/mid.js"]);
 });
 
 test("narrowedRetryArgs: reruns only the failed tests, matching the full name Vitest prints", () => {
@@ -372,8 +389,8 @@ test("didSharedProcessPass: needs a clean exit and every file in the summary", (
   assert.equal(didSharedProcessPass(3, { code: 0, output: "" }), false);
 });
 
-// A file in the shared process must not reach storage or workers through any
-// relative import, or its state could change the result of the next file.
+// A file in the shared process MUST NOT reach storage or workers through any
+// relative import. Otherwise its state could change the next file's result.
 const STATEFUL_API =
   /getDirectory\(|navigator\.(?:storage|locks|serviceWorker)|localStorage|sessionStorage|indexedDB|document\.cookie|new (?:Shared)?Worker\(|BroadcastChannel|\bcaches\./;
 const RELATIVE_SPECIFIER = /(?:from\s*|import\s*\(\s*|import\s+|new URL\(\s*)["'](\.[^"'?]+)/g;

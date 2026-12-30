@@ -1,6 +1,6 @@
 # How to patch a ROM: BPS, IPS, UPS, or xdelta
 
-Patch a ROM in four steps with the free [online ROM patcher](https://rom-weaver.com/apply-rom-patches). Try sample files first if you have none. Nothing gets uploaded.
+Add a translation, ROM hack, or other patch to a ROM in four steps with the free [online ROM patcher](https://rom-weaver.com/apply-rom-patches). Try sample files first if you have none. No uploads.
 
 <a id="how-to-apply-bps-ips-ups-and-xdelta-patches"></a>
 
@@ -74,11 +74,25 @@ Keep one clean original somewhere safe. rom-weaver writes a separate result, but
 2. Drop the ROM and patch into **Inputs**, or choose **Add files**. A folder or [supported archive](../reference/formats.md#container-and-compression-formats) also works; nested archives, CHD, and RVZ are unpacked.
 3. Wait for **Reading** and **Checksumming**. If asked, choose the entry the author named.
 
+See the patch guide for one console:
+
+- [GameCube or Wii](patch-gamecube-wii-games-browser.md)
+- [PlayStation 2](patch-ps2-games-browser.md)
+- [3DS](patch-3ds-roms-browser.md)
+- [Game Boy Advance](patch-gba-roms-browser.md)
+- [Super Nintendo](patch-snes-roms-browser.md)
+- [Nintendo DS](patch-ds-roms-browser.md)
+- [PlayStation 1](patch-ps1-games-browser.md)
+
+An encrypted 3DS dump and a decrypted one are different files. A patch for one does not work on the other.
+
 Files dropped on Home, Docs, or What's New offer matching workflows.
 
 The resulting cards separate **ROM**, **Patches & Cheats**, and **Apply** controls. To change only the container, use [Compress](convert-roms-browser.md).
 
-New here? **Try with sample files**, beside the Apply link at the top of this guide or in the empty Apply workflow's practice menu, [stages the practice ROM and patches](https://rom-weaver.com/apply-rom-patches?guide=apply-sample) at once. Nothing is applied or downloaded until you choose **Apply**, and it never replaces files you already added. [Your first patch](../tutorials/first-patch.md) supplies homebrew files. [Guided Apply](https://rom-weaver.com/apply-rom-patches?guide=apply) waits for your files; **Continue** with none, past the Identify search, loads samples. The [cheats tour](https://rom-weaver.com/apply-rom-patches?guide=apply-cheats) supplies a sample code. [Input routes](../reference/guided-runs.md#ways-files-get-into-apply) lists other ways to add files.
+New here? **Try with sample files** [stages the practice ROM and patches](https://rom-weaver.com/apply-rom-patches?guide=apply-sample) at once. Find it beside the Apply link at the top of this guide, or in the empty Apply workflow's practice menu. Nothing is applied or downloaded until you choose **Apply**. It never replaces files you already added.
+
+[Your first patch](../tutorials/first-patch.md) supplies homebrew files. [Guided Apply](https://rom-weaver.com/apply-rom-patches?guide=apply) waits for your files; **Continue** with none, past the Identify search, loads samples. The [cheats tour](https://rom-weaver.com/apply-rom-patches?guide=apply-cheats) supplies a sample code. [Input routes](../reference/guided-runs.md#ways-files-get-into-apply) lists other ways to add files.
 
 ## Apply a BPS patch
 
@@ -100,7 +114,7 @@ Add the supplied `.xdelta`, `.delta`, `.dat`, or `.vcdiff` and the exact image o
 
 ## Apply a PPF patch
 
-Add the `.ppf` and exact ROM or track. Check the image layout and checksum; include the CUE and every BIN track for a BIN/CUE disc. For PPF3 undo data, see [Undo PPF](undo-ppf-browser.md).
+Add the `.ppf` and exact ROM or track. Check the image layout and checksum; include the CUE and every BIN track for a BIN/CUE disc. [How to apply a PPF patch](apply-ppf-patch-browser.md) covers PPF1–PPF3, PS1 and PS2 disc images, PPF-O-Matic compatibility, and source checks. For PPF3 undo data, see [Undo PPF](undo-ppf-browser.md).
 
 ## Apply APS, APSGBA, RUP, and other patch formats
 
@@ -134,13 +148,13 @@ Patch cards show format, position, and input/output checks. The three-dot **Patc
     <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/apply-patches-mobile-light.avif" width="1170" height="1537">
     <source type="image/avif" srcset="../screenshots/apply-patches-desktop-light.avif" width="1770" height="783">
     <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/apply-patches-mobile-light.webp" width="1170" height="1537">
-    <img src="../screenshots/apply-patches-desktop-light.webp" alt="Cropped Apply patch stack with two ordered practice patches in the light theme" width="1770" height="783">
+    <img src="../screenshots/apply-patches-desktop-light.webp" alt="Cropped Apply patch stack with two ordered practice patches in the light theme" width="1770" height="783" loading="lazy" decoding="async">
   </picture>
   <picture data-docs-screenshot-theme="dark">
     <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/apply-patches-mobile-dark.avif" width="1170" height="1537">
     <source type="image/avif" srcset="../screenshots/apply-patches-desktop-dark.avif" width="1770" height="783">
     <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/apply-patches-mobile-dark.webp" width="1170" height="1537">
-    <img src="../screenshots/apply-patches-desktop-dark.webp" alt="Cropped Apply patch stack with two ordered practice patches in the dark theme" width="1770" height="783">
+    <img src="../screenshots/apply-patches-desktop-dark.webp" alt="Cropped Apply patch stack with two ordered practice patches in the dark theme" width="1770" height="783" loading="lazy" decoding="async">
   </picture>
   <figcaption>Patches run from top to bottom. Each card shows the checks for that step.</figcaption>
 </figure>
@@ -149,7 +163,13 @@ Patch cards show format, position, and input/output checks. The three-dot **Patc
 
 ## Apply multiple patches in order
 
-Patches run top to bottom. Each input selector chooses the state it modifies: keep **Automatic** for checksum inference, **Original ROM** for the clean source, or **Previous patch's result** for the preceding result. Once checks run, **Automatic** shows what they detected, such as **Original ROM (detected)**.
+Patches run top to bottom. Set **Applies to** on each patch to choose what it changes:
+
+- Keep **Automatic** for checksum inference.
+- Choose **Original ROM** for the clean source.
+- Choose **Previous patch's result** for the preceding result.
+
+Once checks run, **Automatic** shows what they detected, such as **Original ROM (detected)**.
 
 Drag a numbered handle to reorder; keyboard users can focus it and follow its announced controls. Switch optional patches **On** or **Off** only in tested combinations. Skipping a required base can break dependent patches.
 
@@ -169,7 +189,7 @@ If **Apply & download** is disabled, wait for checksumming and resolve the nearb
 
 1. Enter a filename without an extension. Characters Windows rejects in file names (`< > : " / \ | ? *`) become spaces, and control characters are removed, in the saved file, archive entries, and cue sheet references; the field keeps what you typed. A name with nothing usable left gets the automatic name.
 2. The format selector starts on the ROM's own extension, such as **.gba**, or a ROM-specific format for disc images such as **.chd**. A **.bin** starts on **.chd** only when its contents show a CD image ([content check](../reference/formats.md#container-and-compression-formats)) or a supplied cue sheet names it; a cartridge **.bin** stays on **.bin**. To keep the raw output, pick its own extension, such as **.bin**; a disc with a cue or gdi sheet has several raw files, so its raw choice names them, such as **.bin/.cue** or **.gdi**, and saves them together in one uncompressed **.zip**. Pick **.zip** or **.7z** only if you need a compressed archive; the selector adds the extension.
-3. Open **Options** for compression, output header, or post-apply download and test settings when needed.
+3. Open **Options** for compression, output header, or post-apply download and test settings when needed. For one BIN per track on a multi-track disc, turn on **Split BIN by track** there ([merge or split BIN/CUE](merge-bin-cue-browser.md)). With one disc, the saved CUE or GDI takes the output filename. The BINs of a CUE disc do too. GDI track files keep their names, which some Dreamcast loaders require.
 4. Choose **Apply & download**, wait, and save the new file.
 
 <figure class="docs-screenshot">
@@ -177,13 +197,13 @@ If **Apply & download** is disabled, wait for checksumming and resolve the nearb
     <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/apply-output-mobile-light.avif" width="1170" height="912">
     <source type="image/avif" srcset="../screenshots/apply-output-desktop-light.avif" width="1770" height="784">
     <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/apply-output-mobile-light.webp" width="1170" height="912">
-    <img src="../screenshots/apply-output-desktop-light.webp" alt="Cropped Apply output card with filename, format, options, and APPLY &amp; DOWNLOAD button in the light theme" width="1770" height="784">
+    <img src="../screenshots/apply-output-desktop-light.webp" alt="Cropped Apply output card with filename, format, options, and APPLY &amp; DOWNLOAD button in the light theme" width="1770" height="784" loading="lazy" decoding="async">
   </picture>
   <picture data-docs-screenshot-theme="dark">
     <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/apply-output-mobile-dark.avif" width="1170" height="912">
     <source type="image/avif" srcset="../screenshots/apply-output-desktop-dark.avif" width="1770" height="784">
     <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/apply-output-mobile-dark.webp" width="1170" height="912">
-    <img src="../screenshots/apply-output-desktop-dark.webp" alt="Cropped Apply output card with filename, format, options, and APPLY &amp; DOWNLOAD button in the dark theme" width="1770" height="784">
+    <img src="../screenshots/apply-output-desktop-dark.webp" alt="Cropped Apply output card with filename, format, options, and APPLY &amp; DOWNLOAD button in the dark theme" width="1770" height="784" loading="lazy" decoding="async">
   </picture>
   <figcaption>Choose the output name and format before applying.</figcaption>
 </figure>
@@ -196,7 +216,9 @@ Expand **Download a combined patch**, set its filename and format, then choose *
 
 ## Rename an MSU-1 audio pack
 
-An MSU-1 audio pack plays only when its `.msu` and `.pcm` files follow the ROM's name. For a Super Nintendo ROM, open **Rename an MSU-1 audio pack** under the Apply step. Use **Choose pack folder** or **Choose pack files**. The drawer names the pack after the output file name and lists any track numbers with no file and any track that lacks the `MSU1` signature. **Download renamed pack** saves a ZIP of the renamed files; unzip it beside the patched ROM. The CLI equivalent is in [Apply patches from the CLI](cli-apply.md#bring-an-msu-1-audio-pack-along).
+An MSU-1 audio pack plays only when its `.msu` and `.pcm` files follow the ROM's name. For a Super Nintendo ROM, open **Rename an MSU-1 audio pack** under the Apply step. Use **Choose pack folder** or **Choose pack files**.
+
+The drawer names the pack after the output file. It lists missing track numbers and tracks without the `MSU1` signature. **Download renamed pack** saves a ZIP of the renamed files; unzip it beside the patched ROM. The CLI equivalent is in [Apply patches from the CLI](cli-apply.md#bring-an-msu-1-audio-pack-along).
 
 The chosen pack goes with the result to the Emulator; see [Play with an MSU-1 audio pack](test-roms-in-browser.md#play-with-an-msu-1-audio-pack). To share it in a weave, follow [Include an MSU-1 audio pack](create-bundles.md#include-an-msu-1-audio-pack).
 
@@ -206,13 +228,18 @@ The chosen pack goes with the result to the Emulator; see [Play with an MSU-1 au
 
 A weave ZIP dropped on Home, Docs, or What's New opens in **Apply Patches** or **Weave Patches**.
 
-Add the [weave recipe](../explanation/bundles.md) to **Inputs**, or open the author's preload link. Supply the matching ROM for a patch-only weave, review optional switches, and use **Apply & download**. To publish one, follow [Create a weave](create-bundles.md).
+Add the [weave recipe](../explanation/bundles.md) to **Inputs**, or open the author's link. The page you land on decides where the download is:
+
+- **A weave file added to Apply:** supply the matching ROM for a patch-only weave. Review the optional switches, and choose **Apply & download**.
+- **A link that opens the weave:** it opens the **Weave** page. Add your matching ROM and review the optional switches. Then expand **Download this ROM**, and choose **Apply & download**. **Share weave** downloads the weave again, not the patched ROM.
+
+To publish one, follow [Create a weave](create-bundles.md).
 
 ## If the ROM does not match
 
 Apply shows **This patch needs a different ROM** and stops. Select **Choose another ROM** and add the release the patch names.
 
-**Patch it anyway** skips the check after a confirmation. The game may not start, or may break later. **Only patch ROMs whose checksum matches** in **Settings** is on by default; turning it off patches without stopping.
+**Patch it anyway** skips the check after a confirmation. The game may not start, or may break later. **Only patch ROMs whose checksum matches** in **Settings** is on by default. Turning it off patches without stopping.
 
 [Fix checksum errors](fix-checksum-errors.md) checks region, revision, archive selection, headers, byte order, patch order, and earlier edits. Do not bypass a mismatch to repair it.
 

@@ -86,7 +86,7 @@ Run WebKit E2E against the same production bundle:
 ROM_WEAVER_CHANNEL=prod ROM_WEAVER_E2E_USE_PREBUILT_DIST=1 npm --prefix packages/rom-weaver-webapp run test:e2e:webapp:webkit
 ```
 
-CI runs WebKit E2E as two legs. Append `-- --a11y-app` (navigation, accessibility, hydration) or `-- --docs-journeys` (docs pages, journeys) to run one leg.
+CI runs WebKit E2E as two legs. Append `-- --a11y-app` (navigation, accessibility, hydration) or `-- --docs-journeys` (docs pages, journeys) to run one leg. Chromium E2E also runs as two legs in CI: `-- --a11y` (navigation, accessibility, hydration, docs pages) and `-- --links-journeys` (link audit, journeys).
 
 For the larger valid codec, level, and thread matrix:
 
@@ -160,7 +160,14 @@ Retry browser crashes or connection failures only after checking the first error
 
 ## Reproduce the Docker jobs
 
-`docker` is conditional on image-plumbing changes and is most directly reproduced with the source-build commands in the [self-hosting guide](../hosting/self-hosting.md). The `docker` job passes `IDENTIFY_DATA=prebuilt` to every leg it builds. For the CLI image it stages `target/identify-release/share`; run `mise run identify-data` and `node scripts/build-identify-release-data.mjs --tree-only` before that variant. For the webapp image it stages the built packs under `target/identify-data/v1`; run `mise run identify-data` and `cp -a crates/rom-weaver-cli/data/identify/v1 target/identify-data/v1` before that variant.
+`docker` runs only on image-plumbing changes. Reproduce it most directly with the source-build commands in the [self-hosting guide](../hosting/self-hosting.md). The `docker` job passes `IDENTIFY_DATA=prebuilt` to every leg it builds. For the CLI image it stages `target/identify-release/share`. Run `mise run identify-data` and `node scripts/build-identify-release-data.mjs --tree-only` before that variant. For the webapp image it stages the built packs under `target/identify-data/v1`. Before that variant, run:
+
+```bash
+mise run identify-data
+rm -rf target/identify-data/v1
+mkdir -p target/identify-data
+cp -a crates/rom-weaver-cli/data/identify/v1 target/identify-data/v1
+```
 
 `docker-prebuilt` is `docker build --file packages/rom-weaver-webapp/Dockerfile --build-arg DIST=prebuilt .` with the bundle staged under `prebuilt/`. Every selected CLI leg in `docker` also smoke-tests the `BINARY=prebuilt` (with `IDENTIFY_DATA=prebuilt` and `DOCS=prebuilt`) release path using stub files.
 
@@ -215,11 +222,11 @@ Run focused or broad mutation evidence:
 mise run quality-mutation diff main
 mise run quality-mutation broad
 mise run quality-mutation broad 0/98
-mise run quality-mutation wide 0/240
+mise run quality-mutation wide 0/480
 mise run quality-mutation list
 ```
 
-`wide` covers the containers and CLI crates, the save engine, and core file I/O. The webapp has its own tool, installed on its own. It edits `src` in place and restores it when it ends, so commit or stash your changes first:
+`wide` covers the containers and CLI crates, the save engine, and core file I/O. The webapp has its own tool, installed on its own. It edits `src` in place and restores it when it ends. Commit or stash your changes first:
 
 ```bash
 npm --prefix packages/rom-weaver-webapp/mutation ci --ignore-scripts

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, expect, test } from "vitest";
 import { disposeEntry, getEmulatorSessionState } from "../../src/public/react/emulator-session-store.ts";
@@ -54,18 +54,26 @@ test("Stop stores the save of a running game, and the next play continues from i
     selectFileInputs(document.getElementById("emulator-test-file-input"), [
       new File([buildSaveCounterRom()], "Save counter.nes"),
     ]);
+    // A ROM that was stopped before opens stopped, with its stored place.
+    if (count > 1)
+      fireEvent.click(await screen.findByRole("button", { hidden: true, name: "Start from the beginning" }));
     await expect.poll(countInCore, { timeout: 60_000 }).toBe(count);
     // The player asks for its stored save as it starts. Stop MUST NOT come before that answer.
     await new Promise((resolve) => globalThis.setTimeout(resolve, 1000));
     expect(countInCore()).toBe(count);
   };
-  const stop = () => fireEvent.click(screen.getByRole("button", { name: "Stop and unload game" }));
+  const stop = () => fireEvent.click(screen.getByRole("button", { hidden: true, name: "Stop" }));
 
   await play(1);
   expect(await storedCounts()).toEqual([]);
   stop();
+  await screen.findByRole("button", { hidden: true, name: "Start from the beginning" }, { timeout: 10_000 });
   await expect.poll(storedCounts).toEqual([1]);
 
+  // The stopped game is closed, so the next play opens the ROM anew.
+  act(() => {
+    for (const { id } of getEmulatorSessionState().entries) disposeEntry(id);
+  });
   // The core boots before it gets the save, then restarts with it.
   await play(2);
   stop();

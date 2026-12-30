@@ -14,7 +14,7 @@ use rom_weaver_core::{
 };
 
 use crate::{
-    CiaContainerHandler, CsoContainerHandler, GcCisoContainerHandler, GczContainerHandler,
+    CiaContainerHandler, CsoContainerHandler, CsoKind, GcCisoContainerHandler, GczContainerHandler,
     NfsContainerHandler, PbpContainerHandler, RarContainerHandler, RvzContainerHandler,
     SevenZContainerHandler, StreamCompression, StreamContainerHandler, TarContainerHandler,
     TgcContainerHandler, WbfsContainerHandler, WiaContainerHandler, XisoContainerHandler,
@@ -110,6 +110,12 @@ pub(crate) const CSO: FormatDescriptor = FormatDescriptor {
     name: "cso",
     aliases: &["ciso"],
     extensions: &[".cso", ".ciso"],
+};
+pub(crate) const ZSO: FormatDescriptor = FormatDescriptor {
+    family: OperationFamily::Container,
+    name: "zso",
+    aliases: &["ziso"],
+    extensions: &[".zso"],
 };
 pub(crate) const PBP: FormatDescriptor = FormatDescriptor {
     family: OperationFamily::Container,
@@ -249,6 +255,17 @@ const ZIP_DEFAULT_OUTPUT: ContainerDefaultOutputMetadata = ContainerDefaultOutpu
     decompression_input_extensions: &["zip", "zipx"],
 };
 
+const PBP_DEFAULT_OUTPUT: ContainerDefaultOutputMetadata = ContainerDefaultOutputMetadata {
+    format: "pbp",
+    label: "PBP",
+    output_extension: "pbp",
+    output_extension_strategy: ContainerOutputExtensionStrategy::Replace,
+    automatic_parent_kinds: &[],
+    automatic_source_extensions: &[],
+    compression_input_extensions: &["bin", "cue"],
+    decompression_input_extensions: &["pbp"],
+};
+
 const CHD_DEFAULT_OUTPUT: ContainerDefaultOutputMetadata = ContainerDefaultOutputMetadata {
     format: "chd",
     label: "CHD",
@@ -350,7 +367,7 @@ enum ContainerHandlerKind {
     Rar,
     Tar,
     Stream(StreamCompression),
-    Cso,
+    Cso(CsoKind),
     Pbp,
     Chd,
     GcCiso,
@@ -374,7 +391,7 @@ impl ContainerHandlerKind {
     fn is_single_payload_codec_container(self) -> bool {
         matches!(
             self,
-            Self::Cso
+            Self::Cso(_)
                 | Self::Pbp
                 | Self::Chd
                 | Self::GcCiso
@@ -411,7 +428,7 @@ impl ContainerHandlerKind {
             Self::Stream(compression) => {
                 Arc::new(StreamContainerHandler::new(descriptor, compression))
             }
-            Self::Cso => Arc::new(CsoContainerHandler::new(descriptor)),
+            Self::Cso(kind) => Arc::new(CsoContainerHandler::new(descriptor, kind)),
             Self::Pbp => Arc::new(PbpContainerHandler),
             Self::Chd => Arc::new(crate::chd::ChdContainerHandler),
             Self::GcCiso => Arc::new(GcCisoContainerHandler),
@@ -583,14 +600,20 @@ static CONTAINER_FORMAT_REGISTRY: &[ContainerFormatRegistration] = &[
     },
     ContainerFormatRegistration {
         descriptor: &CSO,
-        capabilities: EXTRACT_ONLY_PARALLEL,
+        capabilities: CREATE_AND_EXTRACT_PARALLEL,
         default_output: None,
-        handler: ContainerHandlerKind::Cso,
+        handler: ContainerHandlerKind::Cso(CsoKind::Cso),
+    },
+    ContainerFormatRegistration {
+        descriptor: &ZSO,
+        capabilities: CREATE_AND_EXTRACT_PARALLEL,
+        default_output: None,
+        handler: ContainerHandlerKind::Cso(CsoKind::Zso),
     },
     ContainerFormatRegistration {
         descriptor: &PBP,
-        capabilities: EXTRACT_ONLY_PARALLEL,
-        default_output: None,
+        capabilities: CREATE_AND_EXTRACT_PARALLEL,
+        default_output: Some(PBP_DEFAULT_OUTPUT),
         handler: ContainerHandlerKind::Pbp,
     },
     ContainerFormatRegistration {
@@ -631,7 +654,7 @@ static CONTAINER_FORMAT_REGISTRY: &[ContainerFormatRegistration] = &[
     },
     ContainerFormatRegistration {
         descriptor: &WBFS,
-        capabilities: EXTRACT_ONLY_PARALLEL,
+        capabilities: CREATE_AND_EXTRACT_PARALLEL,
         default_output: None,
         handler: ContainerHandlerKind::Wbfs,
     },
@@ -661,7 +684,7 @@ static CONTAINER_FORMAT_REGISTRY: &[ContainerFormatRegistration] = &[
         capabilities: RegisteredContainerCapabilities {
             probe_details: false,
             extract: true,
-            create: false,
+            create: true,
             extract_threads: SINGLE_THREADED,
             create_threads: SINGLE_THREADED,
         },
@@ -833,25 +856,25 @@ impl ContainerRegistry {
     /// Resolve a handler by name that can create archives, bundling the
     /// "not registered" and "extract-only" guards the compress flows repeated.
     /// Returns the registered, create-capable handler or a
-    /// [`RomWeaverError::Validation`] whose message matches what those flows
+    /// usage or unsupported error whose message matches what those flows
     /// produced inline: "requested output format is not registered" when no
     /// handler matches or the match exposes no real capabilities, and the
     /// [`extract_only_create_validation_message`] when the handler exists but
     /// cannot create.
     pub fn find_creatable_by_name(&self, name: &str) -> Result<Arc<dyn ContainerHandler>> {
         let Some(handler) = self.find_by_name(name) else {
-            return Err(RomWeaverError::Validation(
-                unregistered_output_format_message(name),
-            ));
+            return Err(RomWeaverError::usage(unregistered_output_format_message(
+                name,
+            )));
         };
         let capabilities = handler.capabilities();
         if !capabilities.probe_details && !capabilities.extract && !capabilities.create {
-            return Err(RomWeaverError::Validation(
-                unregistered_output_format_message(name),
-            ));
+            return Err(RomWeaverError::usage(unregistered_output_format_message(
+                name,
+            )));
         }
         if !capabilities.create {
-            return Err(RomWeaverError::Validation(
+            return Err(RomWeaverError::unsupported(
                 extract_only_create_validation_message(handler.descriptor().name),
             ));
         }
@@ -887,10 +910,8 @@ impl ContainerRegistry {
         // an already-compressed GC/Wii image the webapp would otherwise get from the decoded leaf.
         // Opening by path lets nod join split sets (`.wbfs` + `.wbf1`, ...), whose first part alone
         // has no decodable disc header.
-        let options = NodDiscOptions {
-            preloader_threads: 0,
-            ..Default::default()
-        };
+        // The default reads without preloader threads.
+        let options = NodDiscOptions::default();
         if let Ok(disc) = NodDiscReader::new(path, &options) {
             let header = disc.header();
             if header.is_wii() || header.is_gamecube() {
@@ -921,10 +942,10 @@ fn split_wbfs_parts(path: &Path) -> Vec<PathBuf> {
 }
 
 /// Rejects a split WBFS set whose parts are not all among `inputs` when the `format` output stores
-/// input files as-is. Only RVZ decodes the set through nod, which joins the parts itself; any other
-/// format would silently keep just the parts it was given.
+/// input files as-is. RVZ and WBFS decode the set through nod, which joins the parts itself. Other
+/// formats would silently keep just the parts given.
 pub fn ensure_split_wbfs_inputs_complete(inputs: &[PathBuf], format: &str) -> Result<()> {
-    if RVZ.matches_name(format) {
+    if RVZ.matches_name(format) || WBFS.matches_name(format) {
         return Ok(());
     }
     // Inputs may spell the same file differently (`./disc.wbf1`, an absolute path), so compare
@@ -977,7 +998,8 @@ fn ensure_wbfs_parts_cover_header(input: &Path, inputs: &[PathBuf], format: &str
     let prefix = &name[..name.len() - 1];
     let size_of = |path: &Path| std::fs::metadata(path).map_or(0, |metadata| metadata.len());
     let mut actual = size_of(input);
-    for index in 1.. {
+    // Each continuation is one of the inputs, so there are fewer of them than inputs.
+    for index in 1..inputs.len() {
         let part = PathBuf::from(format!("{prefix}{index}"));
         // Parts of one set may differ in case (`Game.WBFS`, `Game.wbf1`); the browser compares
         // names as strings, so match ignoring ASCII case and size the part that was given.
@@ -1089,7 +1111,7 @@ pub fn is_ambiguous_disc_image_extension(extension: &str) -> bool {
 /// Whether `size` is a whole number of CD/DVD logical sectors. An unknown size (`None`) keeps the
 /// extension-based resolution by returning `true`.
 pub fn is_likely_disc_image_size(size: Option<u64>) -> bool {
-    let Some(size) = size.filter(|value| *value > 0) else {
+    let Some(size) = size else {
         return true;
     };
     crate::chd::CD_SECTOR_SIZES
@@ -1108,3 +1130,7 @@ pub fn is_likely_disc_image_source(extension: &str, size: Option<u64>) -> bool {
     }
     is_likely_disc_image_size(size)
 }
+
+#[cfg(all(test, not(target_family = "wasm")))]
+#[path = "../tests/unit/formats.rs"]
+mod tests;

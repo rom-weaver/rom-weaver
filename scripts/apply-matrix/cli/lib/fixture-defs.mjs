@@ -27,6 +27,22 @@ const randomBytes = (length, seed) => {
 };
 
 export const baseRom = () => randomBytes(ROM_SIZE, 0x524f4d21);
+
+/** Minimal synthetic Wii ISO (2 MiB block) accepted by WBFS creation. */
+export const wiiIso = () => {
+  const bytes = new Uint8Array(2 * 1024 * 1024);
+  const text = (value, at) => bytes.set(Buffer.from(value, "latin1"), at);
+  text("RWII01", 0);
+  bytes.set([0x5d, 0x1c, 0x9e, 0xa3], 0x18);
+  text("rom-weaver-wii-test\0", 0x20);
+  bytes[0x60] = 1; // no partition hashes
+  bytes[0x61] = 1; // no partition encryption
+  for (let at = 0x440; at < bytes.length; at++) {
+    if (at >= 0x40000 && at < 0x50000) continue; // partition group table stays zero
+    bytes[at] = ((at % 250) + 1) & 0xff;
+  }
+  return bytes;
+};
 const withEdits = (rom) => {
   const target = rom.slice();
   for (let at = 0x10; at < 0x20; at++) target[at] ^= 0x55;

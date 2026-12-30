@@ -8,17 +8,19 @@ import path from "node:path";
 import { DOC_SOURCES } from "../src/webapp/docs-routing.mjs";
 import { escapeHtml } from "../src/webapp/escape-html.mjs";
 import {
+  createLocalizedWorkflowRoute,
   hasRouteSocialCard,
   ROUTE_SOCIAL_CARD_SIZE,
   routeSocialCardPath,
   SITE_NAME,
   WHATS_NEW_ROUTE,
   WORKFLOW_ENTRY_ROUTES,
+  WORKFLOW_LOCALES,
   WORKFLOW_SEO_ROUTES,
 } from "../src/webapp/workflow-seo.mjs";
 
 const docsDirectory = path.resolve(import.meta.dirname, "../../../docs");
-const GUIDE_LABELS = { en: "Guide", es: "Guía", id: "Panduan", "pt-BR": "Guia" };
+const GUIDE_LABELS = { de: "Anleitung", en: "Guide", es: "Guía", fr: "Guide", id: "Panduan", "pt-BR": "Guia" };
 
 const readGuideTitle = (file) => {
   const heading = /^# (.+)$/m.exec(fs.readFileSync(path.join(docsDirectory, file), "utf8"));
@@ -27,8 +29,10 @@ const readGuideTitle = (file) => {
 };
 
 /** Every page with a card of its own, as `{ label, lang, path, title }`. */
+const workflowSocialCards = () => [...Object.values(WORKFLOW_SEO_ROUTES), ...Object.values(WORKFLOW_ENTRY_ROUTES)];
+
 export const readRouteSocialCards = () => [
-  ...[...Object.values(WORKFLOW_SEO_ROUTES), ...Object.values(WORKFLOW_ENTRY_ROUTES)]
+  ...workflowSocialCards()
     .filter(({ slug }) => hasRouteSocialCard(slug))
     .map(({ slug, title }) => ({
       label: "Free online tool",
@@ -36,6 +40,19 @@ export const readRouteSocialCards = () => [
       path: routeSocialCardPath(slug),
       title: title.replace(` | ${SITE_NAME}`, ""),
     })),
+  ...WORKFLOW_LOCALES.flatMap((locale) =>
+    workflowSocialCards()
+      .filter(({ slug }) => hasRouteSocialCard(slug))
+      .map((route) => {
+        const localized = createLocalizedWorkflowRoute(route, locale.code);
+        return {
+          label: locale.badge,
+          lang: locale.htmlLang,
+          path: routeSocialCardPath(localized.slug),
+          title: localized.title.replace(` | ${SITE_NAME}`, ""),
+        };
+      }),
+  ),
   {
     label: "Release notes",
     lang: "en",

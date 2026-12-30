@@ -9,9 +9,26 @@ import {
   planDropDestinations,
   planConversionDestination,
   planDropRedirect,
+  planFileClaim,
   planRoutedDrop,
   readDropEntries,
 } from "../../src/public/react/drop-destination.ts";
+import { planRomChoices } from "../../src/public/react/drop-choices.ts";
+import {
+  ARCHIVE_FILE_EXTENSIONS,
+  PATCH_FILE_EXTENSION_VARIANTS,
+  ROM_FILE_EXTENSIONS,
+} from "../../src/public/react/file-classification.ts";
+import {
+  IDENTIFY_SUPPORTED_FILES,
+  PLAYLIST_DISC_EXTENSIONS,
+  PPF_UNDO_SUPPORTED_FILES,
+  SAVE_EDITOR_EXTENSIONS,
+  TEST_COMPANION_EXTENSIONS,
+  TEST_SUPPORTED_FILES,
+} from "../../src/public/react/page-supported-files.ts";
+import { TRIM_SUPPORTED_FILES } from "../../src/public/react/trim-supported-files.ts";
+import { ROM_WEAVER_TRIM_INPUT_EXTENSIONS } from "../../src/wasm/generated/rom-weaver-format-metadata.ts";
 import { readConvertMode } from "../../src/webapp/convert-mode.ts";
 import { GUIDE_CONVERSIONS, guideFilesFor } from "../../src/webapp/guide-conversion.ts";
 
@@ -26,6 +43,8 @@ describe("classifyDropEntry", () => {
     expect(classifyDropEntry({ name: "game.sav" })).toBe("save");
     expect(classifyDropEntry({ name: "game.ssm" })).toBe("save");
     expect(classifyDropEntry({ name: "game.brm" })).toBe("save");
+    expect(classifyDropEntry({ name: "game.ngf" })).toBe("save");
+    expect(classifyDropEntry({ name: "game.flash" })).toBe("save");
     expect(classifyDropEntry({ name: "readme.txt" })).toBe("unknown");
   });
 
@@ -46,8 +65,10 @@ describe("classifyDropEntry", () => {
       expect(classifyDropEntry({ name }), name).toBe("save");
     }
     expect(classifyDropEntry({ name: "a.n64" })).toBe("rom");
-    // PS2 is an alpha feature, so its saves are no saves while alpha tools are off.
-    expect(classifyDropEntry({ name: "a.psu" })).toBe("unknown");
+    expect(classifyDropEntry({ name: "a.psu" })).toBe("save");
+    for (const name of ["a.a26", "a.wsc", "a.sgx", "a.32x"]) {
+      expect(classifyDropEntry({ name }), name).toBe("rom");
+    }
   });
 
   it("reads Dolphin's own card image as a save, and any other .raw as a disc track", () => {
@@ -71,14 +92,28 @@ describe("isEmulatorSaveExportName", () => {
     expect(isEmulatorSaveExportName("Zelda.rw-emulator-save(12).json")).toBe(true);
     expect(isEmulatorSaveExportName("game.zip")).toBe(false);
     expect(isEmulatorSaveExportName("rom-weaver-weave.json")).toBe(false);
+    expect(isEmulatorSaveExportName("rom-weaver-all-saves.zip")).toBe(true);
+    expect(isEmulatorSaveExportName("rom-weaver-all-saves (1).zip")).toBe(true);
+    expect(isEmulatorSaveExportName("rom-weaver-emulator-settings.rw-emulator-settings.json")).toBe(true);
+    expect(isEmulatorSaveExportName("rom-weaver-emulator-settings.rw-emulator-settings (2).json")).toBe(true);
+    expect(isEmulatorSaveExportName("rom-weaver-all-saves.json")).toBe(false);
+    expect(isEmulatorSaveExportName("rom-weaver-emulator-settings.zip")).toBe(false);
   });
 });
 
 describe("save backups", () => {
   it("classify as backups, which count toward no workflow", () => {
     expect(classifyDropEntry({ name: "Zelda.rw-emulator-save.zip" })).toBe("backup");
+    expect(classifyDropEntry({ name: "rom-weaver-all-saves.zip" })).toBe("backup");
+    expect(classifyDropEntry({ name: "rom-weaver-emulator-settings.rw-emulator-settings.json" })).toBe("backup");
     expect(counts("Zelda.rw-emulator-save.zip", "game.nes")).toMatchObject({ backups: 1, roms: 1, unknown: 0 });
+    expect(counts("rom-weaver-all-saves (1).zip")).toMatchObject({ backups: 1, roms: 0, unknown: 0 });
     expect(plan("Zelda.rw-emulator-save.json")).toEqual({ destinations: [], mixed: false });
+    expect(plan("rom-weaver-all-saves.zip")).toEqual({ destinations: [], mixed: false });
+    expect(plan("rom-weaver-emulator-settings.rw-emulator-settings.json")).toEqual({
+      destinations: [],
+      mixed: false,
+    });
   });
 });
 
@@ -210,7 +245,6 @@ describe("isWrongPageDrop", () => {
     ["save-editor", "game.gba"],
     ["save-editor", "hack.ips"],
     ["test", "game.wbfs"],
-    ["test", "game.pce"],
     ["trim", "game.sfc"],
     ["trim", "game.rvz"],
   ])("asks on %s for %s", (view, name) => {
@@ -235,6 +269,7 @@ describe("isWrongPageDrop", () => {
     ["save-editor", "card.gcs"],
     ["save-editor", "card.n64"],
     ["save-editor", "vmu.bin"],
+    ["test", "game.pce"],
     ["test", "game.sfc"],
     ["test", "game.sav"],
     ["test", "game.zip"],
@@ -255,6 +290,116 @@ describe("isWrongPageDrop", () => {
   it("judges a disc by its sheet, not by its tracks", () => {
     expect(wrong("extract", "game.cue", "game.bin")).toBe(true);
     expect(wrong("playlist", "game.cue", "game.bin")).toBe(false);
+  });
+});
+
+describe("a cue sheet with tracks other than .bin", () => {
+  it.each([
+    ["game.cue", "game.img"],
+    ["game.cue", "game.iso", "game.wav"],
+    ["game.cue", "game.bin", "game.mp3"],
+  ])("is one ROM: %s with %s", (...names) => {
+    expect(plan(...names).destinations).toEqual(["patcher", "test"]);
+    expect(
+      planFileClaim(
+        "patcher",
+        names.map((name) => ({ name })),
+      ),
+    ).toBeNull();
+  });
+});
+
+describe("an image that is not one of the sheet's tracks", () => {
+  it.each([
+    ["Game (Disc 1).cue", "Game (Disc 1).bin", "Game (Disc 2).iso"],
+    ["hack.cue", "hack.bin", "original.iso"],
+  ])("is a second ROM: %s with %s and %s", (...names) => {
+    expect(countDropEntries(names.map((name) => ({ name }))).roms).toBe(2);
+  });
+
+  it("offers a disc set, or a patch on Apply", () => {
+    expect(plan("Game (Disc 1).cue", "Game (Disc 1).bin", "Game (Disc 2).iso").destinations).toEqual([
+      "playlist",
+      "creator",
+    ]);
+    const entries = ["hack.cue", "hack.bin", "original.iso"].map((name) => ({ name }));
+    expect(planFileClaim("patcher", entries)).toBe("redirect");
+  });
+
+  it.each([
+    ["Game.cue", "Game (Track 02).wav"],
+    ["Game.cue", "track02.mp3"],
+    ["Game.cue", "Game.img"],
+    ["Game.gdi", "track03.iso"],
+    ["Game.cue", "game (Track 1).iso"],
+  ])("still folds the track into one ROM: %s with %s", (...names) => {
+    expect(countDropEntries(names.map((name) => ({ name }))).roms).toBe(1);
+  });
+});
+
+describe("planFileClaim on the Save Editor", () => {
+  const claim = (...names: string[]) =>
+    planFileClaim(
+      "save-editor",
+      names.map((name) => ({ name })),
+    );
+
+  it("leaves a save the page opens, whatever its name reads as", () => {
+    for (const name of ["vmu.bin", "save.dat", "card.n64"]) expect(claim(name), name).toBeNull();
+  });
+
+  it("routes a ROM that arrives with its save", () => {
+    expect(claim("Sonic.bin", "Sonic.srm")).toBe("ask");
+    expect(claim("Sonic.srm", "Sonic.bin")).toBe("ask");
+    expect(claim("Mario.n64", "Mario.sra")).toBe("ask");
+  });
+
+  it("asks when any file is not a save", () => {
+    expect(claim("game.sfc")).toBe("ask");
+    expect(claim("game.sav", "game.gba")).toBe("ask");
+    expect(claim("game.sav", "hack.ips")).toBe("ask");
+  });
+});
+
+describe("each page's picker", () => {
+  const extensionsOf = (groups: readonly { extensions: readonly string[] }[]) =>
+    groups.flatMap((group) => [...group.extensions]);
+  const refused = (view: string, extensions: readonly string[]) =>
+    extensions.filter((extension) => isWrongPageDrop(view, [{ name: `game.${extension}` }]));
+
+  it.each([
+    ["identify", extensionsOf(IDENTIFY_SUPPORTED_FILES)],
+    ["patcher", [...ROM_FILE_EXTENSIONS, ...PATCH_FILE_EXTENSION_VARIANTS, ...ARCHIVE_FILE_EXTENSIONS]],
+    ["weave", [...ROM_FILE_EXTENSIONS, ...PATCH_FILE_EXTENSION_VARIANTS, ...ARCHIVE_FILE_EXTENSIONS]],
+    ["playlist", PLAYLIST_DISC_EXTENSIONS],
+    ["ppf-undo", extensionsOf(PPF_UNDO_SUPPORTED_FILES)],
+    ["save-editor", SAVE_EDITOR_EXTENSIONS],
+  ])("%s accepts every file it advertises", (view, extensions) => {
+    expect(refused(view, extensions)).toEqual([]);
+  });
+
+  // The Test and Trim pickers list whole families, and some members can never work there.
+  it("test refuses only the systems no bundled core plays", () => {
+    expect(refused("test", [...extensionsOf(TEST_SUPPORTED_FILES), ...TEST_COMPANION_EXTENSIONS]).sort()).toEqual(
+      "cia msx mx1 mx2 j64 jag col cv sv int wbfs nfs zcia".split(" ").sort(),
+    );
+  });
+
+  it("trim refuses only the disc containers that hold no dump it takes", () => {
+    expect(refused("trim", extensionsOf(TRIM_SUPPORTED_FILES)).sort()).toEqual(
+      "pbp gcz wbfs wia tgc nfs rvz zcia z3dsx".split(" ").sort(),
+    );
+  });
+
+  it.each(["hack.ips.zip", "translation.bps.7z"])("extract unpacks %s", (name) => {
+    expect(isWrongPageDrop("extract", [{ name }])).toBe(false);
+  });
+
+  it("offers Trim for every extension the engine trims, except a bare ISO", () => {
+    expect(refused("trim", ROM_WEAVER_TRIM_INPUT_EXTENSIONS)).toEqual([]);
+    const offersTrim = (extension: string) =>
+      planRomChoices([`game.${extension}`]).some((choice) => choice.view === "trim");
+    expect(ROM_WEAVER_TRIM_INPUT_EXTENSIONS.filter((extension) => !offersTrim(extension))).toEqual(["iso"]);
   });
 });
 
@@ -300,6 +445,20 @@ describe("readDropEntries", () => {
     );
     expect(planDropDestinations(countDropEntries(entries)).destinations).toEqual(["creator"]);
   });
+
+  it.each(["rom-weaver-all-saves.zip", "rom-weaver-all-saves (1).zip"])(
+    "does not list the save backup archive %s",
+    async (name) => {
+      const listed: string[] = [];
+      const entries = await readDropEntries([new File(["zip"], name)], async (archive) => {
+        listed.push(archive.name);
+        return ["a.rw-emulator-save.json"];
+      });
+      expect(listed).toEqual([]);
+      expect(entries).toEqual([{ name }]);
+      expect(countDropEntries(entries)).toMatchObject({ backups: 1, roms: 0, unknown: 0 });
+    },
+  );
 });
 
 const file = (name: string, content = "x") => new File([content], name);
@@ -370,6 +529,12 @@ describe("planRoutedDrop", () => {
     expect(ciaGuide?.destination).toBe("convert");
     expect((await planRoutedDrop([file("game.cia")], "convert", guideFilesFor(ciaGuide))).openView).toBe("convert");
     expect((await planRoutedDrop([file("game.cci")], "convert", guideFilesFor(ciaGuide))).openView).not.toBe("convert");
+  });
+
+  it("opens Extract for a PSP CSO named .ciso from the CSO guide", async () => {
+    const csoGuide = GUIDE_CONVERSIONS["docs/convert-cso-to-iso"];
+    expect(csoGuide?.destination).toBe("extract");
+    expect((await planRoutedDrop([file("game.ciso")], "extract", guideFilesFor(csoGuide))).openView).toBe("extract");
   });
 
   it("keeps an ISO guide for Compress from taking a cue sheet", async () => {

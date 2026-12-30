@@ -9,7 +9,7 @@ type WeavePatch = Parameters<NonNullable<NonNullable<WorkflowRuntime["weave"]>["
 type WeaveCheatSelection = { record: CheatRecord; position: number };
 
 type ApplyPatch = NonNullable<WorkflowRuntime["patch"]["applyPatch"]>;
-type CheatPatchSnapshot = NonNullable<
+type CheatExportSnapshot = NonNullable<
   Awaited<ReturnType<NonNullable<NonNullable<WorkflowRuntime["cheat"]>["run"]>>>["patches"]
 >[number];
 
@@ -24,7 +24,7 @@ const groupCheatsByPosition = (cheats: readonly WeaveCheatSelection[], patchCoun
   return groups;
 };
 
-/** Compare codes MUST resolve against the bytes at their chosen position, so the patches before it run first. */
+/** Compare codes MUST resolve against the bytes at their position, so earlier patches run first. */
 const applyPrefixPatches = async ({
   patchBasis,
   prefix,
@@ -58,11 +58,11 @@ const applyPrefixPatches = async ({
   });
 };
 
-/** The ids in use across the exported stack, and how many cheat patches have been numbered so far. */
+/** The ids in use across the exported stack, and the count of numbered cheat patches. */
 type CheatPatchIds = { cheatCount: number; taken: Set<string> };
 
-/** Turn a classified cheat into a weave patch, under the next number and an id that no other patch has. */
-const createCheatPatch = ({
+/** Turn a classified cheat into a weave patch, with the next number and an unused id. */
+const takeNextCheatPatch = ({
   ids,
   record,
   snapshot,
@@ -70,7 +70,7 @@ const createCheatPatch = ({
 }: {
   ids: CheatPatchIds;
   record: CheatRecord;
-  snapshot: CheatPatchSnapshot;
+  snapshot: CheatExportSnapshot;
   target: WeavePatch["target"];
 }): WeavePatch => {
   ids.cheatCount += 1;
@@ -93,8 +93,8 @@ const createCheatPatch = ({
   };
 };
 
-/** Append the cheats of one position to the stack, resolved against the output of the patches before it. */
-const expandCheatGroup = async ({
+/** Append one position's cheats to the stack, resolved against the earlier patches' output. */
+const appendCheatGroup = async ({
   classify,
   expanded,
   ids,
@@ -135,7 +135,7 @@ const expandCheatGroup = async ({
     for (const [index, snapshot] of result.patches.entries()) {
       const record = records[index];
       if (!record) throw new Error("Cheat patch snapshot has no matching record");
-      expanded.push(createCheatPatch({ ids, record, snapshot, target }));
+      expanded.push(takeNextCheatPatch({ ids, record, snapshot, target }));
     }
   } finally {
     await prefixOutput?.dispose();
@@ -176,7 +176,7 @@ const prepareWeaveCheatPatches = async ({
     signal.throwIfAborted();
     const records = groups.get(position);
     if (records) {
-      await expandCheatGroup({
+      await appendCheatGroup({
         classify,
         expanded,
         ids,

@@ -1,0 +1,143 @@
+# The webapp container's web server: the built app from /srv, and the mounted storage over WebDAV.
+# The entrypoint fills in each upper-case placeholder between at signs and starts nginx with the result.
+include /etc/nginx/modules-enabled/*.conf;
+@USER@
+worker_processes auto;
+pid @RUNTIME@/nginx.pid;
+error_log stderr warn;
+
+events {
+  worker_connections 1024;
+}
+
+http {
+  include /etc/nginx/mime.types;
+  # Extensions the build ships that the stock table lacks.
+  types {
+    text/javascript mjs;
+    text/markdown md;
+    application/manifest+json webmanifest;
+  }
+  default_type application/octet-stream;
+  charset utf-8;
+  charset_types text/css text/javascript text/markdown text/plain application/javascript application/json;
+  server_tokens off;
+  access_log off;
+  sendfile on;
+  tcp_nopush on;
+
+  # Unless PUID is 0, the server does not run as root. Every temporary file therefore lives in the runtime
+  # directory.
+  client_body_temp_path @RUNTIME@/body;
+  proxy_temp_path @RUNTIME@/proxy;
+  fastcgi_temp_path @RUNTIME@/fastcgi;
+  uwsgi_temp_path @RUNTIME@/uwsgi;
+  scgi_temp_path @RUNTIME@/scgi;
+
+  # The build writes *.br sidecars; clients without brotli get gzip on demand.
+  gzip on;
+  gzip_vary on;
+  gzip_proxied any;
+  gzip_types text/css text/javascript text/markdown text/plain text/xml application/javascript application/json
+    application/linkset+json application/manifest+json application/wasm application/xml application/octet-stream
+    image/svg+xml;
+
+  include /etc/rom-weaver/redirects.conf;
+
+  # brotli_static honors `br;q=0` but not the `br;Q=0` spelling, which RFC 9110 treats the same.
+  map $http_accept_encoding $rom_weaver_brotli_refused {
+    default "";
+    "~br\s*;\s*Q=0(\.0{0,3})?\s*(,|$)" 1;
+  }
+
+  # Only content-addressed /assets/* files that exist are cached. Everything else, a missing asset included,
+  # revalidates; a cached 404 would outlive the deploy that adds the file.
+  map "$status:$uri" $rom_weaver_cache_control {
+    default "no-cache";
+    "~^\d+:/storage/" "no-store";
+    "~^(200|206|304):/assets/.*\.(wasm|json|bin)$" "no-cache";
+    "~^(200|206|304):/assets/.*\.(avif|css|gif|ico|jpeg|jpg|js|map|mjs|mp3|mp4|ogg|png|svg|wav|webm|webp|woff|woff2|zip|gz)$" "max-age=31536000";
+    "~^(200|206|304):/assets/" "max-age=86400";
+  }
+
+  # Anyone who can reach the server may write a file under /storage/, and it shares the app's origin. A
+  # browser MUST NOT run it there: it downloads it, sandboxed, under the type the server names.
+  map $uri $rom_weaver_storage_nosniff {
+    default "";
+    "~^/storage/" nosniff;
+  }
+  map $uri $rom_weaver_storage_csp {
+    default "";
+    "~^/storage/" "sandbox; default-src 'none'";
+  }
+  map $uri $rom_weaver_storage_disposition {
+    default "";
+    "~^/storage/" attachment;
+  }
+
+  map $uri $rom_weaver_link {
+    default "";
+    /index.html '</.well-known/api-catalog>; rel="api-catalog", </openapi.json>; rel="service-desc"; type="application/json", </docs/webapp-integration#url-sessions>; rel="service-doc"; type="text/html", </llms.txt>; rel="describedby"; type="text/plain", </index.md>; rel="alternate"; type="text/markdown"';
+    /.well-known/api-catalog '</.well-known/api-catalog>; rel="api-catalog"';
+  }
+
+  server {
+    include @RUNTIME@/listen.conf;
+    root /srv;
+    # Relative Location headers keep a reverse proxy's host, port and scheme.
+    absolute_redirect off;
+
+    # Cross-origin isolation - required for SharedArrayBuffer (wasm threads). Every response carries it,
+    # so it survives a TLS-terminating reverse proxy. A location that adds its own header would drop these.
+    add_header Cross-Origin-Opener-Policy same-origin always;
+    add_header Cross-Origin-Embedder-Policy require-corp always;
+    add_header Cross-Origin-Resource-Policy same-origin always;
+    add_header Cache-Control $rom_weaver_cache_control always;
+    add_header Link $rom_weaver_link;
+    # nginx leaves out a header whose value is empty, so these appear on storage responses only.
+    add_header X-Content-Type-Options $rom_weaver_storage_nosniff always;
+    add_header Content-Security-Policy $rom_weaver_storage_csp always;
+    add_header Content-Disposition $rom_weaver_storage_disposition always;
+
+    if ($rom_weaver_moved) {
+      return 301 $rom_weaver_moved$is_args$args;
+    }
+
+    # There is no page fallback. Every route is a prerendered file, so a path without one is a real 404.
+    error_page 404 /404.html;
+    error_page 418 = @without_brotli;
+    recursive_error_pages on;
+    brotli_static on;
+
+    location = /health {
+      default_type text/plain;
+      return 200 "OK\n";
+    }
+
+    location = /.well-known/api-catalog {
+      types {}
+      default_type 'application/linkset+json; profile="https://www.rfc-editor.org/info/rfc9727"';
+    }
+
+    location = / {
+      if ($rom_weaver_brotli_refused) {
+        return 418;
+      }
+      try_files /index.html =404;
+    }
+
+    location / {
+      if ($rom_weaver_brotli_refused) {
+        return 418;
+      }
+      try_files $uri $uri.html $uri/index.html =404;
+    }
+
+    location @without_brotli {
+      brotli_static off;
+      try_files $uri $uri.html $uri/index.html =404;
+    }
+
+    include @RUNTIME@/site.conf;
+  }
+}

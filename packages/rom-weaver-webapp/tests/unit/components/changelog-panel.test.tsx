@@ -1,12 +1,15 @@
 // @vitest-environment happy-dom
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { type ReactNode } from "react";
+import { act, type ReactNode } from "react";
+import { hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { RomWeaverSettingsProvider, useUiLocalizer } from "../../../src/public/react/settings-context.tsx";
 import { APP_BUILD_VERSION, APP_VERSION, COMMIT_HASH } from "../../../src/webapp/build-version.ts";
 import releasePleaseConfig from "../../../../../release-please-config.json";
 import { ChangelogPanel } from "../../../src/webapp/components/changelog-panel.tsx";
 import { COMMIT_SECTIONS } from "../../../src/webapp/components/changelog-source.tsx";
+import { CHANGELOG_DATA_SCRIPT_ID } from "../../../src/webapp/workflow-seo.mjs";
 
 /**
  * Scope update assertions to the pending-deploy section because the changelog history can repeat the same entries.
@@ -32,6 +35,9 @@ const noteOf = (version: string, entries: unknown[], title = "Features") => ({
 
 const UpdatingPanel = () => <ChangelogPanel active localizer={useUiLocalizer()} onReload={vi.fn()} updateReady />;
 const SettledPanel = () => <ChangelogPanel active localizer={useUiLocalizer()} />;
+const ControlledPanel = ({ updateReady }: { updateReady: boolean }) => (
+  <ChangelogPanel active localizer={useUiLocalizer()} updateReady={updateReady} />
+);
 
 const withSettings = (children: ReactNode) => (
   <RomWeaverSettingsProvider settings={{}}>{children}</RomWeaverSettingsProvider>
@@ -54,7 +60,20 @@ const renderUpdate = async () => {
   return within(container.querySelector(".changelog-update") as HTMLElement);
 };
 
-afterEach(() => vi.unstubAllGlobals());
+const setEmbeddedChangelog = (data: unknown) => {
+  const script = document.createElement("script");
+  script.id = CHANGELOG_DATA_SCRIPT_ID;
+  script.type = "application/json";
+  script.textContent = JSON.stringify(data);
+  document.head.append(script);
+  return script;
+};
+
+afterEach(() => {
+  document.getElementById(CHANGELOG_DATA_SCRIPT_ID)?.remove();
+  delete globalThis.__ROM_WEAVER_CHANGELOG__;
+  vi.unstubAllGlobals();
+});
 
 describe("ChangelogPanel pending update", () => {
   it("renders the release notes as text and links the changelog", async () => {
@@ -481,6 +500,190 @@ describe("ChangelogPanel pending update", () => {
       `${REPOSITORY_URL}/releases/tag/v9.9.9`,
     );
     expect(document.querySelector(`a[href="${REPOSITORY_URL}/commit/v9.9.9"]`)).toBeNull();
+  });
+});
+
+describe("ChangelogPanel embedded data", () => {
+  const embedded = [{ date: "2026-07-29T00:00:00Z", hash: "embedded", subject: "Embedded change" }];
+
+  it("renders build-time data on first paint and refreshes without flashing loading", async () => {
+    setEmbeddedChangelog(embedded);
+    let resolveFetch: (value: unknown) => void = () => undefined;
+    const fetchMock = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          resolveFetch = resolve;
+        }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { container } = render(withSettings(<SettledPanel />));
+
+    expect(within(container).getByText("Embedded change")).toBeTruthy();
+    expect(container.textContent).not.toContain("…");
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({ cache: "no-store" });
+    await act(async () => {
+      resolveFetch({
+        json: () => Promise.resolve([{ date: "2026-07-29T00:00:00Z", hash: "fresh", subject: "Fresh change" }]),
+        ok: true,
+      });
+    });
+    expect(await screen.findByText("Fresh change")).toBeTruthy();
+    expect(container.querySelector(".changelog-list")).toBeTruthy();
+  });
+
+  it("keeps the embedded data when the background refresh fails", async () => {
+    setEmbeddedChangelog(embedded);
+    const fetchMock = vi.fn().mockRejectedValue(new Error("offline"));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { container } = render(withSettings(<SettledPanel />));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(within(container).getByText("Embedded change")).toBeTruthy();
+    expect(container.querySelector(".changelog-list")).toBeTruthy();
+    expect(container.querySelector(".changelog-note button")).toBeNull();
+  });
+
+  it("adds the pending-update section only once the refresh has fetched the incoming changelog", async () => {
+    setEmbeddedChangelog(embedded);
+    let resolveFetch: (value: unknown) => void = () => undefined;
+    const fetchMock = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          resolveFetch = resolve;
+        }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { container } = render(withSettings(<UpdatingPanel />));
+
+    expect(within(container).getByText("Embedded change")).toBeTruthy();
+    expect(container.querySelector(".changelog-update")).toBeNull();
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      resolveFetch({
+        json: () => Promise.resolve([{ date: "2026-07-29T00:00:00Z", hash: "fresh", subject: "Fresh change" }]),
+        ok: true,
+      });
+    });
+    await waitFor(() => expect(container.querySelector(".changelog-update")).toBeTruthy());
+  });
+
+  it("leaves the pending-update section out when the refresh fails", async () => {
+    setEmbeddedChangelog(embedded);
+    const fetchMock = vi.fn().mockRejectedValue(new Error("offline"));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { container } = render(withSettings(<UpdatingPanel />));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(within(container).getByText("Embedded change")).toBeTruthy();
+    expect(container.querySelector(".changelog-update")).toBeNull();
+  });
+
+  it("holds the update section until a fetch made after the update was detected lands", async () => {
+    const running = { date: "2026-07-29T00:00:00Z", hash: COMMIT_HASH, subject: "Running build" };
+    let resolveSecond: (value: unknown) => void = () => undefined;
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ json: () => Promise.resolve([running]), ok: true })
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveSecond = resolve;
+          }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { container, rerender } = render(withSettings(<ControlledPanel updateReady={false} />));
+    await waitFor(() => expect(within(container).getByText("Running build")).toBeTruthy());
+    rerender(withSettings(<ControlledPanel updateReady />));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(container.querySelector(".changelog-update")).toBeNull();
+    await act(async () => {
+      resolveSecond({
+        json: () =>
+          Promise.resolve([{ date: "2026-07-30T00:00:00Z", hash: "incoming", subject: "Incoming change" }, running]),
+        ok: true,
+      });
+    });
+    await waitFor(() => expect(container.querySelector(".changelog-update")).toBeTruthy());
+  });
+
+  it("leaves the update section out when the fetch made after the update was detected fails", async () => {
+    const running = { date: "2026-07-29T00:00:00Z", hash: COMMIT_HASH, subject: "Running build" };
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ json: () => Promise.resolve([running]), ok: true })
+      .mockRejectedValueOnce(new Error("offline"));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { container, rerender } = render(withSettings(<ControlledPanel updateReady={false} />));
+    await waitFor(() => expect(within(container).getByText("Running build")).toBeTruthy());
+    rerender(withSettings(<ControlledPanel updateReady />));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(within(container).getByText("Running build")).toBeTruthy();
+    expect(container.querySelector(".changelog-update")).toBeNull();
+  });
+
+  it("prerenders release notes from build-time data and hydrates them in place", async () => {
+    const data = [
+      {
+        date: "2026-07-29T00:00:00Z",
+        hash: "release",
+        release: releaseOf("9.9.9", [noteOf("9.9.9", [{ summary: "Headline" }], "Highlights")]),
+        subject: "release",
+      },
+    ];
+    globalThis.__ROM_WEAVER_CHANGELOG__ = data;
+    vi.stubGlobal("document", undefined);
+    let serverHtml = "";
+    try {
+      serverHtml = renderToString(withSettings(<SettledPanel />));
+    } finally {
+      vi.unstubAllGlobals();
+      delete globalThis.__ROM_WEAVER_CHANGELOG__;
+    }
+    expect(serverHtml).toContain("Headline");
+    expect(serverHtml).toContain('class="changelog-list"');
+    expect(serverHtml).not.toContain("…");
+
+    const script = setEmbeddedChangelog(data);
+    const host = document.createElement("div");
+    host.innerHTML = serverHtml;
+    document.body.append(host);
+    const fetchMock = vi.fn().mockResolvedValue({ json: () => Promise.resolve(data), ok: true });
+    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const recoverableErrors: unknown[] = [];
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    let root: ReturnType<typeof hydrateRoot> | undefined;
+    await act(async () => {
+      root = hydrateRoot(host, withSettings(<SettledPanel />), {
+        onRecoverableError: (error) => recoverableErrors.push(error),
+      });
+    });
+
+    expect(recoverableErrors).toEqual([]);
+    expect(consoleError).not.toHaveBeenCalled();
+    expect(within(host).getByText("Headline")).toBeTruthy();
+    await act(async () => root?.unmount());
+    consoleError.mockRestore();
+    host.remove();
+    script.remove();
   });
 });
 

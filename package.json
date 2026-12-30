@@ -129,7 +129,6 @@
     "@rom-weaver/darwin-x64": "0.30.0",
     "@rom-weaver/linux-arm64-musl": "0.30.0",
     "@rom-weaver/linux-ia32-musl": "0.30.0",
-    "@rom-weaver/linux-x64-gnu": "0.30.0",
     "@rom-weaver/linux-x64-musl": "0.30.0",
     "@rom-weaver/win32-arm64-msvc": "0.30.0",
     "@rom-weaver/win32-ia32-msvc": "0.30.0",
@@ -144,6 +143,9 @@
     },
     "micromark-extension-math": {
       "katex": "0.18.2"
+    },
+    "doctoc": {
+      "htmlparser2": "12.0.0"
     }
   },
   "scripts": {
@@ -173,6 +175,6 @@
     "markdownlint-cli2": "0.25.0",
     "oxlint": "1.99.0",
     "smol-toml": "1.9.1",
-    "tar": "8.1.12"
+    "tar": "8.2.2"
   }
 }

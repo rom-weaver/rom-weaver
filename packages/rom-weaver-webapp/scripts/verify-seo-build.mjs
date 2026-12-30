@@ -5,14 +5,14 @@ import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { MARKDOWN_ROUTES } from "../functions/markdown-routes.js";
-import { DOC_ROUTES } from "../src/webapp/docs-pages.mjs";
+import { DOC_ROUTES, docsBreadcrumbLabel, docsOgLocale, docsPageType } from "../src/webapp/docs-pages.mjs";
 import {
   API_CATALOG_CONTENT_TYPE,
   API_CATALOG_PATH,
   OPENAPI_PATH,
   WEBAPP_URL_SESSION_DOC_PATH,
 } from "../src/webapp/api-catalog.mjs";
-import { DOC_SOURCES, isLegalDocRoute, SITE_ORIGIN } from "../src/webapp/docs-routing.mjs";
+import { DOC_SOURCES, docLanguageAlternates, SITE_ORIGIN } from "../src/webapp/docs-routing.mjs";
 import { escapeHtml } from "../src/webapp/escape-html.mjs";
 import {
   BUILD_INFO_GLOBAL,
@@ -26,12 +26,21 @@ import { matchPagesHeaders, parsePagesHeaders } from "./pages-headers.mjs";
 import { isAppWasm } from "./vite-config/transfer-size.mjs";
 import {
   ALPHA_WORKFLOW_ROUTES,
+  CHANGELOG_DATA_SCRIPT_ID,
+  createLocalizedWorkflowRoute,
   LEGACY_WORKFLOW_ROUTES,
+  localizedWorkflowSlug,
+  ORGANIZATION_ID,
+  routeSocialImageUrl,
   SITE_ALTERNATE_NAMES,
   SITE_NAME,
   WHATS_NEW_ROUTE,
   WORKFLOW_ENTRY_ROUTES,
+  WORKFLOW_LOCALES,
   WORKFLOW_SEO_ROUTES,
+  workflowLanguageAlternates,
+  workflowOgLocales,
+  withChannelBadge,
 } from "../src/webapp/workflow-seo.mjs";
 import {
   DOCS_SCREENSHOT_CASES,
@@ -47,6 +56,7 @@ const identifyDataIndex = JSON.parse(
   fs.readFileSync(path.resolve(packageDir, "../../crates/rom-weaver-cli/data/identify/v1/index.json"), "utf8"),
 );
 const channel = resolveAppChannel(process.env.ROM_WEAVER_CHANNEL);
+const channelLabel = process.env.ROM_WEAVER_CHANNEL_LABEL || channel;
 const production = channel === "prod";
 // Discovery endpoints name the deployment that serves them; canonicals name production (SITE_ORIGIN).
 const siteOrigin = resolveSiteOrigin(process.env.ROM_WEAVER_SITE_ORIGIN);
@@ -67,6 +77,13 @@ const assertHasClass = (source, className, label) => {
   const present = [...source.matchAll(/class="([^"]*)"/g)].some((match) => match[1].split(/\s+/).includes(className));
   if (!present) throw new Error(`${label} is missing the ${JSON.stringify(className)} class`);
 };
+const metaContent = (html, attribute, name) => {
+  const node = [...documentNodes(parseDocument(html))].find(
+    (candidate) =>
+      candidate.tagName === "meta" && candidate.attrs?.some((attr) => attr.name === attribute && attr.value === name),
+  );
+  return node?.attrs?.find((attr) => attr.name === "content")?.value;
+};
 const assertCount = (source, expected, count, label) => {
   const actual = source.split(expected).length - 1;
   if (actual !== count)
@@ -83,7 +100,8 @@ const extractHtml = read("extract-files.html");
 const identifyHtml = read("identify-rom.html");
 const testHtml = read("rom-emulator.html");
 const headers = read("_headers");
-const swsConfig = fs.readFileSync(path.join(packageDir, "sws.toml"), "utf8");
+const nginxTemplate = fs.readFileSync(path.join(packageDir, "nginx", "rom-weaver.conf.template"), "utf8");
+const nginxRedirects = fs.readFileSync(path.join(packageDir, "nginx", "redirects.conf"), "utf8");
 const installScript = read("install.sh");
 const redirects = read("_redirects");
 const llmsTxt = read("llms.txt");
@@ -173,6 +191,110 @@ for (const route of Object.values(WORKFLOW_SEO_ROUTES)) {
     `${route.slug || "home"} Markdown description`,
   );
 }
+const workflowRoutes = [...Object.values(WORKFLOW_SEO_ROUTES), ...Object.values(WORKFLOW_ENTRY_ROUTES)];
+const localizedRoutes = WORKFLOW_LOCALES.flatMap((locale) =>
+  workflowRoutes.map((route) => createLocalizedWorkflowRoute(route, locale.code)),
+);
+const assertLanguageLinks = (html, baseSlug, label) => {
+  for (const alternate of workflowLanguageAlternates(baseSlug)) {
+    assertIncludes(
+      html,
+      `<link rel="alternate" hreflang="${alternate.hreflang}" href="https://rom-weaver.com/${alternate.slug}" />`,
+      `${label} ${alternate.hreflang} alternate`,
+    );
+  }
+};
+for (const route of workflowRoutes) {
+  const html = read(`${route.slug || "index"}.html`);
+  assertLanguageLinks(html, route.slug, route.slug || "home");
+  const ogLocales = workflowOgLocales("en");
+  assertIncludes(html, `property="og:locale" content="${ogLocales.current}"`, `${route.slug || "home"} og:locale`);
+  for (const locale of ogLocales.alternates) {
+    assertIncludes(
+      html,
+      `<meta property="og:locale:alternate" content="${locale}" />`,
+      `${route.slug || "home"} og:locale:alternate ${locale}`,
+    );
+  }
+}
+for (const route of localizedRoutes) {
+  const locale = route.locale;
+  const extFile = `${route.slug}.html`;
+  const dirFile = `${route.slug}/index.html`;
+  const extHtml = read(extFile);
+  const dirHtml = read(dirFile);
+  const label = `${locale.code}/${route.baseSlug || "home"}`;
+  const segments = route.slug.split("/").length;
+  const extensionlessBase = segments === 1 ? "./" : "../".repeat(segments - 1);
+  const directoryBase = "../".repeat(segments);
+  assertIncludes(extHtml, `<base href="${extensionlessBase}" />`, `${label} extensionless base`);
+  assertIncludes(dirHtml, `<base href="${directoryBase}" />`, `${label} directory base`);
+  for (const html of [extHtml, dirHtml]) {
+    assertIncludes(html, `lang="${locale.htmlLang}" data-shell-language="${locale.code}"`, `${label} page language`);
+    if (!hasDescriptiveHeading(html, SITE_NAME)) {
+      throw new Error(`${label} must have one descriptive workflow heading`);
+    }
+    const title = channel === "prod" ? route.title : withChannelBadge(route.title, channelLabel);
+    const canonicalUrl = `https://rom-weaver.com/${route.slug}`;
+    if (metaContent(html, "name", "description") !== route.description) throw new Error(`${label} description`);
+    if (metaContent(html, "property", "og:title") !== title) throw new Error(`${label} og:title`);
+    if (metaContent(html, "property", "og:description") !== route.description)
+      throw new Error(`${label} og:description`);
+    if (metaContent(html, "property", "og:url") !== canonicalUrl) throw new Error(`${label} og:url`);
+    if (metaContent(html, "name", "twitter:title") !== title) throw new Error(`${label} twitter:title`);
+    if (metaContent(html, "name", "twitter:description") !== route.description)
+      throw new Error(`${label} twitter:description`);
+    assertIncludes(html, `<title>${escapeHtml(title)}</title>`, `${label} title`);
+    assertIncludes(html, `rel="canonical" href="${canonicalUrl}"`, `${label} canonical`);
+    assertLanguageLinks(html, route.baseSlug, label);
+    const ogLocales = workflowOgLocales(locale.code);
+    if (metaContent(html, "property", "og:locale") !== ogLocales.current) throw new Error(`${label} og:locale`);
+    for (const alternate of ogLocales.alternates) {
+      assertIncludes(
+        html,
+        `<meta property="og:locale:alternate" content="${alternate}" />`,
+        `${label} og:locale:alternate ${alternate}`,
+      );
+    }
+    const socialImage = routeSocialImageUrl(route.slug);
+    if (metaContent(html, "property", "og:image") !== socialImage) throw new Error(`${label} og:image`);
+    if (metaContent(html, "name", "twitter:image") !== socialImage) throw new Error(`${label} twitter:image`);
+    assertExcludes(html, 'type="text/markdown"', `${label} Markdown discovery`);
+    const graph = JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/)?.[1] ?? "null")?.[
+      "@graph"
+    ];
+    if (!Array.isArray(graph)) throw new Error(`${label} is missing its JSON-LD graph`);
+    const isHome = route.baseSlug === "";
+    if (isHome) {
+      assertIncludes(
+        html,
+        `href="/${locale.prefix}/apply-rom-patches?guide=apply"`,
+        `${label} localized guided sample link`,
+      );
+    }
+    const application = graph.find((entry) => entry?.["@type"] === "SoftwareApplication");
+    if (!application) throw new Error(`${label} is missing SoftwareApplication JSON-LD`);
+    if (application.inLanguage !== locale.hreflang)
+      throw new Error(`${label} JSON-LD inLanguage is ${application.inLanguage}`);
+    if (application.description !== route.description) throw new Error(`${label} JSON-LD description`);
+    if (application.url !== canonicalUrl) throw new Error(`${label} JSON-LD url`);
+    if (application.image !== socialImage) throw new Error(`${label} JSON-LD image`);
+    if (application.name !== (isHome ? SITE_NAME : route.title.replace(` | ${SITE_NAME}`, "")))
+      throw new Error(`${label} JSON-LD name`);
+    const breadcrumb = graph.find((entry) => entry?.["@type"] === "BreadcrumbList");
+    if (isHome) {
+      if (breadcrumb) throw new Error(`${label} home must not carry a BreadcrumbList`);
+      if (!graph.some((entry) => entry?.["@type"] === "WebSite")) throw new Error(`${label} home WebSite JSON-LD`);
+    } else {
+      if (!breadcrumb) throw new Error(`${label} BreadcrumbList JSON-LD`);
+      assertIncludes(
+        JSON.stringify(breadcrumb),
+        `"item":"${canonicalUrl}","name":${JSON.stringify(route.title.replace(` | ${SITE_NAME}`, ""))}`,
+        `${label} breadcrumb item`,
+      );
+    }
+  }
+}
 
 for (const route of DOC_ROUTES) {
   assertIncludes(read(`${route.slug}.md`), `Canonical: https://rom-weaver.com/${route.slug}`, "Markdown canonical");
@@ -223,16 +345,14 @@ for (const [index, line] of headerLines.entries()) {
 }
 // Cloudflare Pages ignores every _headers rule after the 100th.
 if (parsePagesHeaders(headers).length > 100) throw new Error("_headers exceeds the 100-rule limit");
+if (parsePagesHeaders(headers).length > 60)
+  throw new Error("_headers exceeds the localized SEO rule budget of 60 rules");
 assertIncludes(installScript, "#!/bin/sh", "curl installer");
 assertIncludes(headers, "/install.sh\n  Content-Type: text/plain; charset=utf-8", "curl installer content type");
 assertIncludes(headers, `${API_CATALOG_PATH}\n  Content-Type: ${API_CATALOG_CONTENT_TYPE}`, "API catalog content type");
 assertIncludes(headers, `Link: <${API_CATALOG_PATH}>; rel="api-catalog"`, "API catalog HEAD link relation");
 const homepageLinks = matchPagesHeaders(parsePagesHeaders(headers), "/").Link?.join(", ") ?? "";
-assertIncludes(
-  swsConfig,
-  `source = "/index.html"\n\n[advanced.headers.headers]\nLink = '${homepageLinks}'`,
-  "Docker homepage discovery links",
-);
+assertIncludes(nginxTemplate, `/index.html '${homepageLinks}';`, "Docker homepage discovery links");
 for (const [target, relation] of [
   [API_CATALOG_PATH, "api-catalog"],
   [OPENAPI_PATH, "service-desc"],
@@ -241,8 +361,12 @@ for (const [target, relation] of [
 ]) {
   assertIncludes(homepageLinks, `<${target}>; rel="${relation}"`, "homepage discovery link");
 }
-assertIncludes(swsConfig, `Content-Type = '${API_CATALOG_CONTENT_TYPE}'`, "Docker API catalog content type");
-assertIncludes(swsConfig, `Link = '<${API_CATALOG_PATH}>; rel="api-catalog"'`, "Docker API catalog HEAD link relation");
+assertIncludes(nginxTemplate, `default_type '${API_CATALOG_CONTENT_TYPE}';`, "Docker API catalog content type");
+assertIncludes(
+  nginxTemplate,
+  `${API_CATALOG_PATH} '<${API_CATALOG_PATH}>; rel="api-catalog"';`,
+  "Docker API catalog HEAD link relation",
+);
 const catalog = JSON.parse(read(API_CATALOG_PATH));
 if (!Array.isArray(catalog.linkset) || catalog.linkset.length === 0) {
   throw new Error("API catalog must contain a non-empty linkset array");
@@ -284,6 +408,7 @@ assertIncludes(llmsTxt, `](${siteOrigin}/apply-rom-patches)`, "llms.txt web app 
 assertIncludes(llmsTxt, `](${siteOrigin}/trim-rom)`, "llms.txt trim link");
 assertIncludes(llmsTxt, `](${siteOrigin}/create-m3u-playlist)`, "llms.txt playlist link");
 assertIncludes(llmsTxt, `](${siteOrigin}/convert-files)`, "llms.txt convert link");
+assertIncludes(llmsTxt, `](${siteOrigin}/docs/apply-ppf-patch)`, "llms.txt PPF guide link");
 assertIncludes(llmsTxt, `](${siteOrigin}/index.md)`, "llms.txt Markdown link");
 assertIncludes(read("index.md"), `](${siteOrigin}/docs.md)`, "home Markdown documentation link");
 if (openapi.servers?.[0]?.url !== siteOrigin) throw new Error(`OpenAPI server must be ${siteOrigin}`);
@@ -332,6 +457,18 @@ for (const { path: routePath, markdownPath } of MARKDOWN_ROUTES) {
   }
   if (routePath !== "/")
     assertIncludes(redirects, `\n${routePath}/ ${routePath} 301\n`, `${routePath}/ trailing-slash redirect`);
+}
+assertIncludes(
+  redirects,
+  `\n/${WHATS_NEW_ROUTE.slug}/ /${WHATS_NEW_ROUTE.slug} 301\n`,
+  "What's new trailing-slash redirect",
+);
+for (const route of localizedRoutes) {
+  assertIncludes(
+    redirects,
+    `\n/${route.slug}/ /${route.slug} 301\n`,
+    `${route.slug}/ localized trailing-slash redirect`,
+  );
 }
 // Without a Function route these fall through to the static 404 page.
 for (const discoveryPath of [
@@ -393,11 +530,7 @@ assertIncludes(redirects, "/create-patch.md /create-rom-patch.md 301", "renamed 
 for (const [legacy, canonical] of Object.entries(LEGACY_WORKFLOW_ROUTES)) {
   if (!fs.existsSync(path.join(distDir, `${canonical}.md`))) continue;
   assertIncludes(redirects, `/${legacy}.md /${canonical}.md 301`, `${legacy}.md Pages redirect`);
-  assertIncludes(
-    swsConfig,
-    `source = "/${legacy}.md"\ndestination = "/${canonical}.md"\nkind = 301`,
-    `${legacy}.md Docker redirect`,
-  );
+  assertIncludes(nginxRedirects, `  /${legacy}.md /${canonical}.md;`, `${legacy}.md Docker redirect`);
 }
 for (const source of ["/apply-patch", "/apply-patch/", "/apply-patch.html", "/apply-patch/index.html"]) {
   assertIncludes(redirects, `${source} /apply-rom-patches 301`, `${source} renamed Apply Patches redirect`);
@@ -416,13 +549,14 @@ for (const [legacy, canonical] of [
   ["play-rom", "rom-emulator"],
   ["emulate", "rom-emulator"],
   ["emulator", "rom-emulator"],
+  ["tools", "ppf-undo"],
 ]) {
   for (const suffix of ["", "/", ".html", "/index.html", ".md"]) {
     const destination = `/${canonical}${suffix === ".md" ? ".md" : ""}`;
     assertIncludes(redirects, `/${legacy}${suffix} ${destination} 301`, `${legacy}${suffix} migration redirect`);
     assertIncludes(
-      swsConfig,
-      `source = "/${legacy}${suffix}"\ndestination = "${destination}"\nkind = 301`,
+      nginxRedirects,
+      `  /${legacy}${suffix} ${destination};`,
       `${legacy}${suffix} Docker migration redirect`,
     );
   }
@@ -446,12 +580,12 @@ for (const url of [
   `${siteOrigin}/docs/architecture`,
   "https://github.com/rom-weaver/rom-weaver",
   "https://raw.githubusercontent.com/rom-weaver/rom-weaver/main/docs/README.md",
-  "https://raw.githubusercontent.com/rom-weaver/rom-weaver/main/docs/reference/cli.md",
-  "https://raw.githubusercontent.com/rom-weaver/rom-weaver/main/docs/how-to/install-cli.md",
-  "https://raw.githubusercontent.com/rom-weaver/rom-weaver/main/docs/reference/formats.md",
-  "https://raw.githubusercontent.com/rom-weaver/rom-weaver/main/docs/hosting/webapp-integration.md",
-  "https://raw.githubusercontent.com/rom-weaver/rom-weaver/main/docs/hosting/self-hosting.md",
-  "https://raw.githubusercontent.com/rom-weaver/rom-weaver/main/docs/development/ARCHITECTURE.md",
+  `${siteOrigin}/docs/cli`,
+  `${siteOrigin}/docs/install`,
+  `${siteOrigin}/docs/webapp-integration`,
+  `${siteOrigin}/docs/environment-variables`,
+  `${siteOrigin}/docs/test-roms-cli`,
+  `${siteOrigin}/docs/development`,
   "https://raw.githubusercontent.com/rom-weaver/rom-weaver/main/.github/RELEASING.md",
 ]) {
   assertIncludes(llmsTxt, `](${url})`, "llms.txt links");
@@ -468,6 +602,8 @@ assertIncludes(
 );
 assertIncludes(homeHtml, 'href="https://rom-weaver.com/"', "home canonical");
 assertIncludes(homeHtml, WORKFLOW_SEO_ROUTES.home.description, "home description");
+assertIncludes(homeHtml, 'property="og:locale" content="en_US"', "home og:locale");
+assertIncludes(applyHtml, 'property="og:locale" content="en_US"', "apply og:locale");
 assertIncludes(homeHtml, 'id="panel-home"', "home prerendered landing page");
 assertIncludes(homeHtml, "Online ROM patcher and toolkit.", "home headline");
 // The brand steps down to a span here so the landing headline is the
@@ -491,6 +627,24 @@ assertIncludes(homeHtml, 'href="/docs/extract-z3ds"', "home Z3DS extract guide l
 assertIncludes(homeHtml, 'href="/docs/convert-to-z3ds"', "home Z3DS compress guide link");
 assertIncludes(homeHtml, 'href="/docs/search-rom-checksums"', "home checksum search guide link");
 assertIncludes(homeHtml, 'href="/docs/checksum-roms-browser"', "home checksum guide link");
+for (const slug of [
+  "docs/patch-gba-roms",
+  "docs/patch-snes-roms",
+  "docs/patch-ds-roms",
+  "docs/patch-ps1-games",
+  "docs/convert-wbfs-to-iso",
+  "docs/convert-cso-to-iso",
+  "docs/extract-pbp",
+  "docs/merge-bin-cue",
+  "docs/retroachievements-hash",
+  "docs/gamecube-save-editor",
+  "docs/ds-save-editor",
+  "docs/n64-save-editor",
+  "docs/ps2-save-editor",
+  "docs/snes-save-editor",
+]) {
+  assertIncludes(homeHtml, `href="/${slug}"`, `home ${slug} guide link`);
+}
 const hasClass = (node, className) => {
   const attr = node.attrs?.find((item) => item.name === "class")?.value ?? "";
   return attr.split(/\s+/).includes(className);
@@ -682,12 +836,31 @@ assertIncludes(homeHtml, '"@type":"SoftwareApplication"', "home SoftwareApplicat
 assertIncludes(homeHtml, '"@type":"WebSite"', "home WebSite JSON-LD");
 assertIncludes(homeHtml, `"name":"${SITE_NAME}"`, "canonical site name");
 assertIncludes(homeHtml, `"alternateName":${JSON.stringify(SITE_ALTERNATE_NAMES)}`, "site alternate names");
+assertIncludes(homeHtml, `"@id":${JSON.stringify(ORGANIZATION_ID)}`, "shared Organization JSON-LD");
+assertIncludes(homeHtml, '"logo":"https://rom-weaver.com/icon-512.png"', "Organization logo");
+assertIncludes(
+  homeHtml,
+  `"sameAs":["https://github.com/rom-weaver/rom-weaver","https://www.npmjs.com/package/rom-weaver"]`,
+  "Organization sameAs",
+);
+assertIncludes(homeHtml, '"isAccessibleForFree":true', "home SoftwareApplication free access");
+assertIncludes(homeHtml, '"image":"https://rom-weaver.com/social-preview.png"', "home SoftwareApplication image");
+assertIncludes(homeHtml, '"browserRequirements":"Requires JavaScript and WebAssembly."', "browser requirements");
+assertIncludes(homeHtml, `"publisher":{"@id":${JSON.stringify(ORGANIZATION_ID)}}`, "WebSite publisher");
 assertIncludes(applyHtml, '"@type":"SoftwareApplication"', "apply SoftwareApplication JSON-LD");
 assertIncludes(
   applyHtml,
   `"name":${JSON.stringify(WORKFLOW_SEO_ROUTES.patcher.title.replace(` | ${SITE_NAME}`, ""))}`,
   "apply SoftwareApplication name",
 );
+assertIncludes(applyHtml, '"@type":"BreadcrumbList"', "apply BreadcrumbList JSON-LD");
+assertIncludes(applyHtml, `"author":{"@id":${JSON.stringify(ORGANIZATION_ID)}}`, "apply SoftwareApplication author");
+assertIncludes(
+  applyHtml,
+  `"publisher":{"@id":${JSON.stringify(ORGANIZATION_ID)}}`,
+  "apply SoftwareApplication publisher",
+);
+assertIncludes(applyHtml, '"image":"https://rom-weaver.com/social/apply-rom-patches.png"', "apply image");
 if (applyHtml.includes('"@type":"WebSite"')) throw new Error("WebSite JSON-LD belongs on the home route only");
 assertIncludes(createHtml, '"@type":"SoftwareApplication"', "create SoftwareApplication JSON-LD");
 assertIncludes(
@@ -697,13 +870,27 @@ assertIncludes(
 );
 assertIncludes(createHtml, '"url":"https://rom-weaver.com/create-rom-patch"', "create JSON-LD canonical url");
 if (createHtml.includes('"@type":"WebSite"')) throw new Error("WebSite JSON-LD belongs on the home route only");
+// A breadcrumb names the tool only on workflow and entry pages; the apex landing page has none.
+if (homeHtml.includes('"@type":"BreadcrumbList"')) throw new Error("Home must not carry a BreadcrumbList");
+for (const route of [...Object.values(WORKFLOW_SEO_ROUTES), ...Object.values(WORKFLOW_ENTRY_ROUTES)]) {
+  if (!route.slug) continue;
+  const html = read(`${route.slug}/index.html`);
+  assertIncludes(html, '"@type":"BreadcrumbList"', `${route.slug} BreadcrumbList JSON-LD`);
+  assertIncludes(
+    html,
+    `"item":"https://rom-weaver.com/${route.slug}","name":${JSON.stringify(route.title.replace(` | ${SITE_NAME}`, ""))}`,
+    `${route.slug} breadcrumb item`,
+  );
+}
 
 const sitemapSource = production ? read("sitemap.xml") : "";
 for (const route of DOC_ROUTES) {
   const docsHtml = read(`${route.slug}.html`);
   const directoryHtml = read(`${route.slug}/index.html`);
   const canonical = `href="https://rom-weaver.com/${route.slug}"`;
-  const robotsDirective = `name="robots" content="${production ? "index, follow" : "noindex, nofollow"}"`;
+  const robotsDirective = `name="robots" content="${
+    production ? (route.noindex ? "noindex, follow" : "index, follow") : "noindex, nofollow"
+  }"`;
   assertIncludes(docsHtml, canonical, `${route.slug} canonical`);
   assertIncludes(directoryHtml, canonical, `${route.slug} directory canonical`);
   assertIncludes(docsHtml, route.description, `${route.slug} description`);
@@ -761,21 +948,57 @@ for (const route of DOC_ROUTES) {
   assertIncludes(docsHtml, `<base href="${extensionlessBase}" />`, `${route.slug} asset base`);
   assertIncludes(directoryHtml, `<base href="${"../".repeat(slugDepth)}" />`, `${route.slug} directory asset base`);
   assertIncludes(docsHtml, 'rel="stylesheet" crossorigin href="./assets/', `${route.slug} app stylesheet`);
-  const legalPage = isLegalDocRoute(route.slug);
-  assertIncludes(docsHtml, `"@type":"${legalPage ? "WebPage" : "TechArticle"}"`, `${route.slug} structured data`);
+  assertIncludes(docsHtml, '<article class="docs-article"', `${route.slug} translated article`);
+  assertIncludes(docsHtml, 'translate="yes"', `${route.slug} browser translation`);
+  assertIncludes(docsHtml, "<html ", `${route.slug} html`);
+  assertIncludes(docsHtml, 'translate="no"', `${route.slug} shell translation guard`);
+  const pageType = docsPageType(route.slug);
+  assertIncludes(docsHtml, `"@type":"${pageType}"`, `${route.slug} structured data`);
+  assertIncludes(docsHtml, `"@id":${JSON.stringify(ORGANIZATION_ID)}`, `${route.slug} Organization reference`);
+  assertIncludes(
+    docsHtml,
+    `"image":${JSON.stringify(
+      route.slug === "docs/notices"
+        ? "https://rom-weaver.com/social-preview.png"
+        : `https://rom-weaver.com/social/${route.slug.replaceAll("/", "-")}.png`,
+    )}`,
+    `${route.slug} structured data image`,
+  );
+  assertIncludes(
+    docsHtml,
+    `"mainEntityOfPage":{"@type":"WebPage","@id":"https://rom-weaver.com/${route.slug}"}`,
+    `${route.slug} mainEntityOfPage`,
+  );
+  assertIncludes(docsHtml, `property="og:locale" content="${docsOgLocale(route.locale)}"`, `${route.slug} og:locale`);
+  const dateModified = docsHtml.match(/"dateModified":"([^"]+)"/)?.[1];
+  if (dateModified) {
+    assertIncludes(
+      docsHtml,
+      `property="article:modified_time" content="${dateModified}"`,
+      `${route.slug} article:modified_time`,
+    );
+  }
   assertIncludes(docsHtml, '"@type":"BreadcrumbList"', `${route.slug} breadcrumb structured data`);
+  if (route.locale) {
+    assertIncludes(
+      docsHtml,
+      `"item":"https://rom-weaver.com/docs","name":"${docsBreadcrumbLabel(route.locale)}"`,
+      `${route.slug} localized breadcrumb`,
+    );
+  }
   assertContainerHasNoHeadings(docsHtml, "side-nav", route.slug);
   assertContainerHasNoHeadings(docsHtml, "guide-nav", route.slug);
   assertContainerHasNoHeadings(docsHtml, "docs-rail-head", route.slug);
   // The page MUST report the same modification date as its sitemap entry, including none.
-  if (production) {
+  if (production && !route.noindex) {
     const lastmod = sitemapSource.match(
       new RegExp(`<loc>https://rom-weaver.com/${route.slug}</loc>(?:<lastmod>([^<]+)</lastmod>)?`),
     )?.[1];
-    const dateModified = docsHtml.match(/"dateModified":"([^"]+)"/)?.[1];
     if (dateModified !== lastmod)
       throw new Error(`${route.slug} dateModified ${dateModified} must equal its sitemap lastmod ${lastmod}`);
   }
+  if (production && route.noindex && sitemapSource.includes(`<loc>https://rom-weaver.com/${route.slug}</loc>`))
+    throw new Error(`${route.slug} is noindex and must be omitted from sitemap.xml`);
   // The guided-sample offer is the hub's, not every page's: the guides all
   // closing on the same three buttons made it furniture. Each guide still reaches
   // the samples through the prose links its own author wrote.
@@ -818,6 +1041,30 @@ for (const route of DOC_ROUTES) {
   }
 }
 
+for (const [slug, href] of [
+  ["docs/es/apply-rom-patches", "/es/apply-rom-patches"],
+  ["docs/de/convert-to-chd", "/de/compress-files?output=chd"],
+  ["docs/pt-br/extract-z3ds", "/pt-br/extract-files"],
+  ["docs/id/extract-z3ds", "/id/extract-files"],
+  ["docs/fr/extract-z3ds", "/fr/extract-files"],
+]) {
+  assertIncludes(
+    read(`${slug}.html`),
+    `class="related-row related-row-tool" href="${href}"`,
+    `${slug} localized RelatedStrip tool link`,
+  );
+  assertIncludes(
+    read(`${slug}.html`),
+    `class="btn ghost docs-tool" href="${href}"`,
+    `${slug} localized guide tool link`,
+  );
+}
+assertIncludes(
+  read("docs/es/apply-rom-patches.html"),
+  'class="btn ghost docs-tool docs-tool-sample" href="/es/apply-rom-patches?guide=apply-sample"',
+  "docs/es/apply-rom-patches localized sample link",
+);
+
 // The guides are rendered to HTML at build time, so `marked` must stay a build
 // tool. A parser reaching the bundle would ship MIT-licensed code that the
 // attribution inventories - generated from the shipped dependency graph - do
@@ -831,11 +1078,12 @@ for (const script of bundledScripts) {
     throw new Error(`${script} bundles the Markdown parser; guides must be rendered at build time`);
 }
 
-// Every indexable page MUST name a preview image that ships, and share none but the home card.
+// Every indexable page MUST name a preview image that ships. Pages MUST NOT share one, except the home card.
 const socialImages = new Set();
 for (const { slug } of [
   ...Object.values(WORKFLOW_SEO_ROUTES),
   ...Object.values(WORKFLOW_ENTRY_ROUTES),
+  ...localizedRoutes.map((route) => ({ slug: route.slug })),
   WHATS_NEW_ROUTE,
   ...DOC_SOURCES,
 ]) {
@@ -859,8 +1107,30 @@ for (const [slug, title] of [["whats-new", "What's new | rom-weaver"]]) {
   assertIncludes(html, `property="og:title" content="${title}`, `${slug} og:title`);
   assertIncludes(html, `name="twitter:title" content="${title}`, `${slug} twitter:title`);
 }
+const whatsNewHtml = read("whats-new.html");
+const whatsNewDirectoryHtml = read("whats-new/index.html");
+const embeddedChangelogPattern = new RegExp(
+  `<script id="${CHANGELOG_DATA_SCRIPT_ID}" type="application/json">([\\s\\S]*?)</script>`,
+);
+const builtChangelog = JSON.parse(read("changelog.json"));
+for (const [file, html] of [
+  ["whats-new.html", whatsNewHtml],
+  ["whats-new/index.html", whatsNewDirectoryHtml],
+]) {
+  const embedded = embeddedChangelogPattern.exec(html)?.[1];
+  if (!embedded) throw new Error(`${file} is missing the embedded changelog data`);
+  if (JSON.stringify(JSON.parse(embedded)) !== JSON.stringify(builtChangelog)) {
+    throw new Error(`${file} embedded changelog data does not match changelog.json`);
+  }
+  assertIncludes(html, 'class="changelog-list"', `${file} prerendered release notes`);
+  assertIncludes(html, 'property="og:locale" content="en_US"', `${file} og:locale`);
+  assertIncludes(html, '"@type":"CollectionPage"', `${file} CollectionPage JSON-LD`);
+  assertIncludes(html, '"@type":"BreadcrumbList"', `${file} BreadcrumbList JSON-LD`);
+  assertIncludes(html, `"@id":${JSON.stringify(ORGANIZATION_ID)}`, `${file} Organization reference`);
+  assertIncludes(html, '"item":"https://rom-weaver.com/whats-new","name":"What\'s new"', `${file} breadcrumb item`);
+}
 assertIncludes(
-  read("whats-new/index.html"),
+  whatsNewDirectoryHtml,
   `name="robots" content="${production ? "index, follow" : "noindex, nofollow"}"`,
   "whats-new robots",
 );
@@ -914,21 +1184,18 @@ for (const [legacy, canonical] of Object.entries({
   identify: "identify-rom",
   test: "rom-emulator",
   trim: "trim-rom",
+  tools: "ppf-undo",
   weave: "weave-rom-patches",
 })) {
   for (const file of [`${legacy}.html`, `${legacy}/index.html`]) {
     assertIncludes(read(file), 'name="robots" content="noindex,follow"', `${file} noindex`);
     assertIncludes(read(file), `rel="canonical" href="https://rom-weaver.com/${canonical}"`, `${file} canonical`);
   }
-  // Pages (_redirects) and the Docker image (sws.toml) must send every legacy
-  // spelling to the same workflow.
+  // Pages (_redirects) and the Docker image (nginx/redirects.conf) must send every legacy spelling to the
+  // same workflow.
   for (const source of [`/${legacy}`, `/${legacy}/`, `/${legacy}.html`, `/${legacy}/index.html`]) {
     assertIncludes(redirects, `${source} /${canonical} 301`, `${source} Pages redirect`);
-    assertIncludes(
-      swsConfig,
-      `source = "${source}"\ndestination = "/${canonical}"\nkind = 301`,
-      `${source} Docker redirect`,
-    );
+    assertIncludes(nginxRedirects, `  ${source} /${canonical};`, `${source} Docker redirect`);
   }
 }
 // The short /weave/ alias hydrates the canonical weave workflow.
@@ -971,8 +1238,8 @@ for (const weave of ["weave/index.html", "weave.html"]) {
     "save editor robots directive",
   );
 }
-// The retired /tools/ slug serves the PPF undo page and canonicalizes to it.
-assertIncludes(read("tools/index.html"), 'name="robots" content="noindex, nofollow"', "tools alias noindex");
+// The retired /tools/ slug follows the legacy-alias fallback when the host did not redirect it.
+assertIncludes(read("tools/index.html"), 'name="robots" content="noindex,follow"', "tools alias noindex");
 assertIncludes(
   read("tools/index.html"),
   'rel="canonical" href="https://rom-weaver.com/ppf-undo"',
@@ -981,7 +1248,6 @@ assertIncludes(
 
 // The bundle reads its channel from <html> and its build info from build-info.js. A page
 // stamped for another channel shows that one's badge.
-const channelLabel = process.env.ROM_WEAVER_CHANNEL_LABEL || channel;
 const expectedChannelAttributes = channelAttributes(channel, channelLabel);
 // The stamping job's git sets the build info, so this reads it from the built build-info.js.
 // Another checkout, such as Lighthouse's shallow one, would compute different values.
@@ -1014,8 +1280,58 @@ if (production) {
   assertIncludes(read("sitemap.xml"), "https://rom-weaver.com/extract-files", "extract sitemap entry");
   assertIncludes(read("sitemap.xml"), "<loc>https://rom-weaver.com/trim-rom</loc>", "trim sitemap entry");
   assertIncludes(read("sitemap.xml"), "https://rom-weaver.com/identify-rom", "sitemap");
+  assertIncludes(
+    read("sitemap.xml"),
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">',
+    "sitemap xhtml namespace",
+  );
+  const sitemapWorkflowPages = workflowRoutes.flatMap((route) => [
+    { baseSlug: route.slug, slug: route.slug },
+    ...WORKFLOW_LOCALES.map((locale) => ({
+      baseSlug: route.slug,
+      slug: localizedWorkflowSlug(route.slug, locale.code),
+    })),
+  ]);
+  const sitemapXml = read("sitemap.xml");
+  for (const { baseSlug, slug } of sitemapWorkflowPages) {
+    const marker = `<url><loc>https://rom-weaver.com/${slug}</loc>`;
+    const start = sitemapXml.indexOf(marker);
+    const end = start >= 0 ? sitemapXml.indexOf("</url>", start) : -1;
+    if (start < 0 || end < 0) throw new Error(`${slug || "home"} is missing from sitemap.xml`);
+    const entry = sitemapXml.slice(start + marker.length, end);
+    for (const alternate of workflowLanguageAlternates(baseSlug)) {
+      assertIncludes(
+        entry,
+        `<xhtml:link rel="alternate" hreflang="${alternate.hreflang}" href="https://rom-weaver.com/${alternate.slug}" />`,
+        `${slug || "home"} sitemap ${alternate.hreflang} alternate`,
+      );
+    }
+  }
   for (const route of DOC_ROUTES) {
+    if (route.noindex) {
+      assertExcludes(
+        read("sitemap.xml"),
+        `<loc>https://rom-weaver.com/${route.slug}</loc>`,
+        `${route.slug} noindex sitemap entry`,
+      );
+      continue;
+    }
     assertIncludes(read("sitemap.xml"), `https://rom-weaver.com/${route.slug}`, `${route.slug} sitemap entry`);
+    const entry = new RegExp(
+      `<url><loc>https://rom-weaver\\.com/${route.slug}</loc>(?:<lastmod>[^<]+</lastmod>)?([\\s\\S]*?)</url>`,
+    ).exec(read("sitemap.xml"))?.[1];
+    const alternates = docLanguageAlternates(route.slug);
+    if (alternates.length > 0) {
+      for (const alternate of [...alternates, { hreflang: "x-default", slug: alternates[0].slug }]) {
+        assertIncludes(
+          entry ?? "",
+          `<xhtml:link rel="alternate" hreflang="${alternate.hreflang}" href="https://rom-weaver.com/${alternate.slug}" />`,
+          `${route.slug} sitemap ${alternate.hreflang} alternate`,
+        );
+      }
+    } else if (entry?.includes("xhtml:link")) {
+      throw new Error(`${route.slug} must not carry hreflang alternates`);
+    }
   }
   // Only the Markdown and schema rules carry noindex; the `/*` block that covers pages must not.
   if (headers.split("\n\n")[0].includes("X-Robots-Tag")) throw new Error("production headers must not block indexing");
@@ -1052,10 +1368,18 @@ for (const [, revision, url] of precacheManifest.matchAll(
   if (actual !== revision) throw new Error(`precache revision for ${url} does not match the file on disk`);
 }
 assertIncludes(precacheManifest, '"404.html"', "404 precache entry");
-const pagePackPath = /"pack":"(assets\/offline-pages-[0-9a-f]{16}\.json)"/u.exec(precacheManifest)?.[1];
-if (!pagePackPath) throw new Error("the precache manifest names no offline page pack");
-for (const [url, html] of Object.entries(JSON.parse(read(pagePackPath)))) {
-  if (html !== read(url)) throw new Error(`offline page pack copy of ${url} does not match the file on disk`);
+const pagePackPaths = new Set(
+  Array.from(precacheManifest.matchAll(/"pack":"(assets\/offline-pages-[0-9a-f]{16}\.json)"/gu), ([, pack]) => pack),
+);
+if (!pagePackPaths.size) throw new Error("the precache manifest names no offline page pack");
+for (const pagePackPath of pagePackPaths) {
+  const pages = Object.entries(JSON.parse(read(pagePackPath)));
+  for (const [url, html] of pages) {
+    if (html !== read(url)) throw new Error(`offline page pack copy of ${url} does not match the file on disk`);
+  }
+  if (pages.length > 1 && pages.some(([url]) => url === "whats-new/index.html")) {
+    throw new Error("What's new shares an offline page pack, so each changelog change downloads other pages again");
+  }
 }
 // The index is precached because pack selection needs it before any pack. No
 // pack itself belongs there: the default set is downloaded by the background
@@ -1093,6 +1417,9 @@ for (const slug of [
   "whats-new",
 ]) {
   assertIncludes(precacheManifest, `"${slug}/index.html"`, `${slug} precache entry`);
+}
+for (const route of localizedRoutes) {
+  assertIncludes(precacheManifest, `"${route.slug}/index.html"`, `${route.slug} localized precache entry`);
 }
 
 // A crawler may ignore <base href>, so every built link must resolve against its own page URL.

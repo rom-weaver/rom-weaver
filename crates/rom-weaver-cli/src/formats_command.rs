@@ -3,7 +3,7 @@
 //! the checksum registry. Native-only, like `completions`; it never enters the
 //! shared `Commands` enum.
 
-use crate::compression_planning::CHD_CREATE_CODECS;
+use crate::compression_planning::{CHD_CREATE_CODECS, fixed_block_codec};
 use clap::builder::{PossibleValue, PossibleValuesParser};
 use rom_weaver_app::compression_metadata;
 use rom_weaver_checksum::supported_algorithms;
@@ -19,32 +19,41 @@ const FORMAT_CODEC_FIELDS: &[(&str, &[&str])] = &[
     ("zip", &["zipCodec"]),
 ];
 
-fn codecs_for_format(format: &str) -> Vec<&'static str> {
+pub(super) fn codecs_for_format(format: &str) -> Vec<&'static str> {
     let metadata = compression_metadata();
     // Z3DS has one fixed codec and so carries no codec field of its own.
     if format.eq_ignore_ascii_case("z3ds") {
         return vec![metadata.defaults.z3ds_codec];
     }
+    if let Some(codec) = fixed_block_codec(format) {
+        return vec![codec];
+    }
     // The webapp's CHD fields omit codecs the CLI also accepts (`store`, `avhuff`).
     if format.eq_ignore_ascii_case("chd") {
         return CHD_CREATE_CODECS.to_vec();
     }
+    webapp_field_codecs(format)
+}
+
+/// The codecs that the webapp's codec fields of `format` offer, each once.
+fn webapp_field_codecs(format: &str) -> Vec<&'static str> {
+    let metadata = compression_metadata();
+    let fields = FORMAT_CODEC_FIELDS
+        .iter()
+        .filter(|(name, _)| name.eq_ignore_ascii_case(format))
+        .flat_map(|(_, fields)| fields.iter());
     let mut codecs = Vec::new();
-    for (name, fields) in FORMAT_CODEC_FIELDS {
-        if !name.eq_ignore_ascii_case(format) {
+    for field in fields {
+        let Some(entry) = metadata
+            .codec_fields
+            .iter()
+            .find(|candidate| candidate.name == *field)
+        else {
             continue;
-        }
-        for field in *fields {
-            if let Some(entry) = metadata
-                .codec_fields
-                .iter()
-                .find(|candidate| candidate.name == *field)
-            {
-                for codec in entry.codecs {
-                    if !codecs.contains(codec) {
-                        codecs.push(*codec);
-                    }
-                }
+        };
+        for codec in entry.codecs {
+            if !codecs.contains(codec) {
+                codecs.push(*codec);
             }
         }
     }

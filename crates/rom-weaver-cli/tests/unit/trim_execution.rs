@@ -1412,7 +1412,7 @@ fn a_3ds_trim_keeps_every_partition() {
     let dir = scratch_dir("3ds-partitions");
     let app = test_app();
     let mut cart = ncsd_cart();
-    // The last table entry ends furthest into the image, and its data ends in 0xFF like padding.
+    // The last table entry ends furthest into the image. Its data ends in 0xFF, like padding.
     write_ncsd_partition(&mut cart, 7, 0x48, 0x08);
     cart[0x9800..0xA000].fill(0xFF);
     let source = write_fixture(&dir, "cart.3ds", &cart);
@@ -1529,6 +1529,7 @@ fn a_failed_in_place_repack_keeps_the_original_archive() {
                 codec: None,
                 level: None,
                 parent: None,
+                overwrite: false,
             },
             &context,
         )
@@ -1562,4 +1563,31 @@ fn a_failed_in_place_repack_keeps_the_original_archive() {
     assert!(matches!(error, RomWeaverError::Cancelled), "{error}");
     only_the_archive("cancelled create");
     fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn a_size_target_on_the_source_itself_resizes_it_without_the_in_place_flag() {
+    let dir = scratch_dir("size-target-same-path");
+    let file = dir.join("rom.bin");
+    fs::write(&file, [1_u8, 2, 3, 4, 5, 6, 7, 8]).expect("write source");
+
+    CliApp::apply_file_size_target(&file, &file, false, 8, 4, 0).expect("shrink the file");
+
+    assert_eq!(fs::read(&file).expect("read result"), [1, 2, 3, 4]);
+}
+
+#[test]
+fn a_size_target_reports_how_much_of_a_short_source_was_copied() {
+    let dir = scratch_dir("size-target-short-source");
+    let source = dir.join("rom.bin");
+    fs::write(&source, [1_u8, 2, 3, 4]).expect("write source");
+
+    let error = CliApp::apply_file_size_target(&source, &dir.join("out.bin"), false, 8, 8, 0)
+        .expect_err("the source is shorter than the stated size");
+
+    let message = error.to_string();
+    assert!(
+        message.contains("ended after 4 bytes; expected 8 bytes"),
+        "{message}"
+    );
 }

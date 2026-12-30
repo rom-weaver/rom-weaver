@@ -325,6 +325,83 @@ describe("boot", () => {
     }
   });
 
+  it("hydrates a localized route in the shell language from the document", async () => {
+    const root = document.documentElement;
+    const servedLang = root.lang;
+    root.lang = "pt-BR";
+    root.dataset.shellLanguage = "pt-br";
+    try {
+      await loadWebapp({ prerendered: true, url: "/pt-br/apply-rom-patches" });
+      await vi.waitFor(() => expect(mocks.renders.length).toBeGreaterThan(0));
+
+      expect(mocks.renders[0]?.state.currentView).toBe("patcher");
+      expect(mocks.renders[0]?.state.settings.language).toBe("pt-br");
+      expect(latest().state.settings.language).toBe("pt-br");
+    } finally {
+      root.lang = servedLang;
+      delete root.dataset.shellLanguage;
+    }
+  });
+
+  it("updates a localized workflow URL when the UI language changes", async () => {
+    await loadWebapp({ prerendered: true, url: "/es/apply-rom-patches" });
+
+    latest().actions.onLanguageChange("de");
+    await flush();
+
+    expect(window.location.pathname).toBe("/de/apply-rom-patches");
+    expect(latest().state.settings.language).toBe("de");
+  });
+
+  it("migrates localized legacy routes without doubling the locale prefix", async () => {
+    await loadWebapp({ url: "/es/apply-patches?guide=apply" });
+    expect(window.location.pathname).toBe("/es/apply-rom-patches");
+    expect(window.location.search).toBe("?guide=apply");
+    expect(latest().state.currentView).toBe("patcher");
+
+    await loadWebapp({ url: "/es/weave" });
+    expect(window.location.pathname).toBe("/es/weave-rom-patches");
+    expect(latest().state.currentView).toBe("weave");
+  });
+
+  it("leaves a served not-found URL alone when the UI language changes", async () => {
+    await loadWebapp({ notFound: true, url: "/playlist?x=1" });
+
+    latest().actions.onLanguageChange("de");
+    await flush();
+
+    expect(window.location.pathname).toBe("/playlist");
+    expect(window.location.search).toBe("?x=1");
+    expect(latest().state.settings.language).toBe("de");
+    expect(latest().notFound).toBe(true);
+  });
+
+  it("adopts the URL language on popstate without overwriting the saved preference", async () => {
+    const stored = serializeSettingsForStorage({ ...getDefaultSettings(), language: "de" });
+    if (!stored) throw new Error("the saved language must produce settings to persist");
+    localStorage.setItem(LOCAL_STORAGE_SETTINGS_ID, stored);
+    await loadWebapp({ prerendered: true, url: "/es/apply-rom-patches" });
+    expect(latest().state.settings.language).toBe("es");
+
+    window.history.pushState({}, "", "/docs/faq");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    await flush();
+    expect(latest().state.currentView).toBe("docs");
+    expect(latest().state.settings.language).toBe("de");
+
+    latest().actions.onLanguageChange("pt-br");
+    await flush();
+    expect(window.location.pathname).toBe("/docs/faq");
+    expect(latest().state.settings.language).toBe("pt-br");
+
+    window.history.pushState({}, "", "/es/apply-rom-patches");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    await flush();
+    expect(latest().state.currentView).toBe("patcher");
+    expect(latest().state.settings.language).toBe("es");
+    expect(JSON.parse(localStorage.getItem(LOCAL_STORAGE_SETTINGS_ID) ?? "{}").common?.language).toBe("pt-br");
+  });
+
   it("flushes a render that was queued while hydration was still open", async () => {
     mocks.renderDuringHydration = true;
 
@@ -416,6 +493,14 @@ describe("boot", () => {
       }
     },
   );
+
+  it.each(["/rom-emulator", "/es/rom-emulator"])("keeps a weave link on %s, which plays it", async (route) => {
+    await loadWebapp({ url: `${route}?weave=https://example.com/release.zip` });
+
+    expect(window.location.pathname).toBe(route);
+    expect(latest().state.currentView).toBe("test");
+    expect(latest().urlSession?.request).toEqual({ kind: "weave", weaveUrl: "https://example.com/release.zip" });
+  });
 
   it.each(["/apply-patch", "/apply-rom-patches"])("moves weave sessions from %s to the Weave route", async (route) => {
     await loadWebapp({ url: `${route}?weave=/weaves/first-weave.zip` });
@@ -948,6 +1033,24 @@ describe("page reset", () => {
     expect(latest().urlSession).toBeNull();
   });
 
+  it("closes loaded games before the storage sweep", async () => {
+    await loadWebapp();
+    const { addEntry, getEmulatorSessionState } = await import("../../src/public/react/emulator-session-store.ts");
+    addEntry({ fileName: "game.sfc", id: "game", sizeBytes: 1024, source: "local" });
+    let entriesAtSweep: number | undefined;
+    mocks.resetBrowserTransientOpfs.mockImplementationOnce(() => {
+      entriesAtSweep = getEmulatorSessionState().entries.length;
+      return Promise.resolve();
+    });
+
+    latest().actions.onReset();
+    await flush();
+    latest().actions.onConfirmConfirmation();
+    await flush();
+
+    expect(entriesAtSweep).toBe(0);
+  });
+
   it("still clears the page after a job failed to close a file", async () => {
     mocks.resetRomWeaverRunner.mockRejectedValue(new Error("OPFS proxy failed to close its owned resources"));
     onTestFinished(() => void mocks.resetRomWeaverRunner.mockImplementation(() => Promise.resolve()));
@@ -963,6 +1066,31 @@ describe("page reset", () => {
     expect(latest().state.patcherSession.romFilePresent).toBe(false);
     expect(mocks.resetBrowserTransientOpfs).toHaveBeenCalledTimes(1);
     expect(consoleText()).toContain("Reset could not close every file");
+  });
+
+  it("keeps a used output link spent and applies a new one", async () => {
+    await loadWebapp({ url: "/compress-files?output=chd" });
+
+    latest().actions.onReset();
+    await flush();
+    latest().actions.onConfirmConfirmation();
+    await flush();
+    expect(latest().requestedOutput).toBeNull();
+
+    clickAnchor("/compress-files?output=chd");
+    await flush();
+    expect(latest().requestedOutput).toBe("chd");
+  });
+
+  it("forgets the linked creator mode on reset", async () => {
+    await loadWebapp({ url: "/create-rom-patch?mode=cheats" });
+    expect(latest().creatorMode).toBe("cheats");
+
+    latest().actions.onReset();
+    await flush();
+    latest().actions.onConfirmConfirmation();
+    await flush();
+    expect(latest().creatorMode).toBeNull();
   });
 
   it("does nothing when the reset prompt is declined", async () => {

@@ -475,6 +475,28 @@ describe("browser archive runtime", () => {
     );
   });
 
+  it.each([
+    ["a/Night.cue", "b/Night.cue", ["a/Night.cue", "b/Night.cue"]],
+    ["a/Night.cue", "b/Day.cue", ["Night.cue", "Day.cue"]],
+  ])("keeps 7z folders only when %s and %s would share a name", async (first, second, entryNames) => {
+    const runtime = createBrowserArchiveRuntime(io as never);
+
+    await runtime.create?.({
+      entries: [
+        { filename: first, filePath: "/work/first" },
+        { filename: second, filePath: "/work/second" },
+      ],
+      format: "7z",
+      options: { preservePaths: true },
+    } as never);
+
+    expect(state.compressionCreate).toHaveBeenCalledWith(
+      expect.objectContaining({ entryNames }),
+      expect.any(Function),
+      undefined,
+    );
+  });
+
   it.each(["zip", "7z"])("rejects unsafe logical %s names before dispatch", async (format) => {
     const runtime = createBrowserArchiveRuntime(io as never);
     await expect(

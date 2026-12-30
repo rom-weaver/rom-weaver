@@ -60,7 +60,7 @@ describe("fetchRemoteFiles", () => {
     expect(download?.file.name).toBe("game copy.bin");
     expect(download?.file.type).toBe("application/custom");
     expect(download?.finalUrl).toBe("https://cdn.example/original");
-    expect(download?.filePath).toMatch(/^\/work\/remote-fetch\/.+\.bin$/);
+    expect(download?.filePath).toMatch(/^\/work\/remote-fetch\/[^/]+\/game copy\.bin$/);
     expect(progress).toEqual([
       { loadedBytes: 5, totalBytes: 11 },
       { loadedBytes: 11, totalBytes: 11 },
@@ -70,7 +70,7 @@ describe("fetchRemoteFiles", () => {
     expect(vfs.write.mock.calls[0]?.[1]).toEqual(new TextEncoder().encode("hello world"));
 
     await download?.cleanup();
-    expect(vfs.remove).toHaveBeenCalledWith(download?.filePath);
+    expect(vfs.remove).toHaveBeenCalledWith(download?.filePath.slice(0, download.filePath.lastIndexOf("/")));
   });
 
   it("uses the URL tail and fallback name and supports responses without a body", async () => {
@@ -200,5 +200,88 @@ describe("fetchRemoteFiles", () => {
     vi.stubGlobal("fetch", fetchMock);
     await expect(fetchRemoteFiles([], controller.signal)).rejects.toMatchObject({ kind: "aborted", url: "" });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("stored download path", () => {
+  // OPFS as a set of paths. Removing a directory removes what it holds.
+  const useStoredPaths = () => {
+    const stored = new Set<string>();
+    vfs.truncate.mockImplementation(async (...args: unknown[]) => {
+      const segments = String(args[0]).split("/");
+      for (let end = 3; end <= segments.length; end += 1) stored.add(segments.slice(0, end).join("/"));
+    });
+    vfs.remove.mockImplementation(async (...args: unknown[]) => {
+      for (const path of stored) if (path === args[0] || path.startsWith(`${String(args[0])}/`)) stored.delete(path);
+    });
+    vfs.getFile.mockResolvedValue(new File(["x"], "stored"));
+    return stored;
+  };
+  const download = async (contentDispositionName: string) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        responseFor("x", {
+          "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(contentDispositionName)}`,
+        }),
+      ),
+    );
+    const [file] = await fetchRemoteFiles([{ url: "https://host/file" }]);
+    if (!file) throw new Error("expected a download");
+    return file;
+  };
+  const storedName = (filePath: string) => /^\/work\/remote-fetch\/[^/]+\/([^/]+)$/.exec(filePath)?.[1];
+
+  it.each([
+    ["a DCP patch", "Game (USA) [!].dcp", "Game (USA) [!].dcp"],
+    ["a disc image", "Game v1.2 #2.chd", "Game v1.2 #2.chd"],
+    ["path separators", "../../etc\\evil.tar", "-..-etc-evil.tar"],
+    ["control and reserved characters", "a\u0000b\nc?.rvz", "a_b_c_.rvz"],
+    ["a dot segment", "..", "download.bin"],
+    ["a name that trims to a dot segment", "_..", "download.bin"],
+    ["nothing usable", " . ", "download.bin"],
+    ["an over-long name", `${"a".repeat(300)}.chd`, `${"a".repeat(196)}.chd`],
+    ["an over-long multibyte tar.gz name", `${"é".repeat(150)}.tar.gz`, `${"é".repeat(96)}.tar.gz`],
+  ])("keeps a safe name and extension for %s", async (_label, served, expected) => {
+    useStoredPaths();
+    expect(storedName((await download(served)).filePath)).toBe(expected);
+  });
+
+  it("keeps two downloads of one name apart and removes each with its directory", async () => {
+    const stored = useStoredPaths();
+    const first = await download("game.chd");
+    const second = await download("game.chd");
+    expect(first.filePath).not.toBe(second.filePath);
+
+    await first.cleanup();
+    expect([...stored].filter((path) => path.startsWith("/work/remote-fetch/"))).toEqual([
+      second.filePath.slice(0, second.filePath.lastIndexOf("/")),
+      second.filePath,
+    ]);
+    await second.cleanup();
+    expect([...stored]).toEqual(["/work/remote-fetch"]);
+  });
+
+  it("leaves no file or directory after an aborted download", async () => {
+    const stored = useStoredPaths();
+    const controller = new AbortController();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        responseFor(
+          new ReadableStream<Uint8Array>({
+            pull(stream) {
+              stream.enqueue(new Uint8Array([1]));
+              controller.abort();
+            },
+          }),
+        ),
+      ),
+    );
+    await expect(fetchRemoteFiles([{ url: "https://host/game.chd" }], controller.signal)).rejects.toMatchObject({
+      kind: "aborted",
+    });
+    expect(vfs.truncate).toHaveBeenCalled();
+    expect([...stored]).toEqual(["/work/remote-fetch"]);
   });
 });

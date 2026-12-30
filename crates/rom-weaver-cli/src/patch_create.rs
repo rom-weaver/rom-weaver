@@ -1,5 +1,5 @@
 use super::cheats_apply::CheatApplySummary;
-use super::compress_trim_batch::rename_reported_path;
+use super::compress_trim_batch::commit_staged_output;
 use super::*;
 
 use rom_weaver_core::{PatchHandler, format_human_bytes};
@@ -64,8 +64,8 @@ fn fill_solid_comment_with_codes(
     }
 }
 
-/// SOLID and DPS patches store the name of their own file. One that is written under a
-/// temporary name first must still store the name of `output`.
+/// SOLID and DPS patches store their own file name. One written under a temporary name first
+/// MUST still store the name of `output`.
 fn keep_stored_patch_name(
     options: &mut Option<PatchCreateFormatOptions>,
     format_name: &str,
@@ -364,7 +364,7 @@ impl CliApp {
         self.finish("patch-create", report)
     }
 
-    /// The whole of `patch create` up to its report, so `convert` can finish it under its own name.
+    /// Runs `patch create` up to its report and leaves finishing to the caller.
     pub(super) fn patch_create_report(&self, args: PatchCreateCommand) -> OperationReport {
         let mut solid_options = solid_create_options(&args);
         trace!(
@@ -377,31 +377,21 @@ impl CliApp {
             code_count = args.codes.len(),
             code_system = ?args.code_system,
             code_kind = %args.code_kind,
-            threads = %args.threads,
+            threads = %args.threading.threads,
             xdelta_secondary = %args.xdelta_secondary,
             "starting patch-create command"
         );
-        let base_context = self.context(args.threads);
+        let base_context = self.context(args.threading.threads);
         let probe_threads = base_context.single_thread_execution();
         if args.plan {
-            return self.run_patch_create_plan(
-                &args,
-                solid_options.is_some(),
-                &base_context,
-                probe_threads,
-            );
+            return self.run_patch_create_plan(&args, &base_context, probe_threads);
         }
         let PatchCreateSetup {
             output,
             context,
             requested_format,
             format_warning,
-        } = match self.prepare_patch_create(
-            &args,
-            solid_options.is_some(),
-            base_context,
-            &probe_threads,
-        ) {
+        } = match self.prepare_patch_create(&args, base_context, &probe_threads) {
             Ok(setup) => setup,
             Err(report) => return *report,
         };
@@ -457,8 +447,8 @@ impl CliApp {
                 context.single_thread_execution(),
             )
         };
-        // `--force` over an existing file builds a sibling first, so a failed or
-        // cancelled run keeps the original.
+        // `--force` over an existing file builds a sibling first.
+        // So a failed or cancelled run keeps the original.
         let staged_output = match StagedOutput::new(&create_output) {
             Ok(staged_output) => staged_output,
             Err(error) => return create_failed(error),
@@ -478,24 +468,13 @@ impl CliApp {
             output: staged_output.path().to_path_buf(),
             format: handler.descriptor().name.to_string(),
         };
-        let mut report =
+        let report =
             self.create_patch_with_handler(handler.as_ref(), &request, format_options, &context);
-        if staged_output.is_staged() {
-            if report.status == OperationStatus::Succeeded {
-                // A cancel that lands after the create still keeps the original.
-                report = match context
-                    .cancel()
-                    .check()
-                    .and_then(|()| staged_output.commit())
-                {
-                    Ok(()) => report,
-                    Err(error) => create_failed(error),
-                };
-            }
-            report = rename_reported_path(report, &request.output, &create_output);
-        } else if report.status != OperationStatus::Succeeded {
-            discard_in_progress_output(&create_output);
-        }
+        let mut report = match commit_staged_output(&context, staged_output, report, &create_output)
+        {
+            Ok(report) => report,
+            Err(error) => return create_failed(error),
+        };
         if report.status == OperationStatus::Succeeded {
             self.warn_patch_create_container_inputs(
                 &mut report,
@@ -618,39 +597,12 @@ impl CliApp {
     fn run_patch_create_plan(
         &self,
         args: &PatchCreateCommand,
-        has_solid_options: bool,
         base_context: &OperationContext,
         probe_threads: Option<ThreadExecution>,
     ) -> OperationReport {
-        if has_solid_options {
-            return OperationReport::failed(
-                OperationFamily::Patch,
-                args.format.clone(),
-                "validate",
-                "SOLID metadata options cannot be combined with --plan".to_string(),
-                probe_threads,
-            );
-        }
-        if args.ppf_undo {
-            return OperationReport::failed(
-                OperationFamily::Patch,
-                args.format.clone(),
-                "validate",
-                "--ppf-undo cannot be combined with --plan".to_string(),
-                probe_threads,
-            );
-        }
-        let modified = match args.modified.as_ref() {
-            Some(path) => path,
-            None => {
-                return OperationReport::failed(
-                    OperationFamily::Patch,
-                    None,
-                    "validate",
-                    "patch create --plan requires --modified".to_string(),
-                    probe_threads,
-                );
-            }
+        let modified = match plan_modified_path(args, probe_threads.clone()) {
+            Ok(modified) => modified,
+            Err(report) => return *report,
         };
         if let Some(report) = self.require_readable_file(
             OperationFamily::Patch,
@@ -744,20 +696,22 @@ impl CliApp {
     fn prepare_patch_create(
         &self,
         args: &PatchCreateCommand,
-        has_solid_options: bool,
         base_context: OperationContext,
         probe_threads: &Option<ThreadExecution>,
     ) -> std::result::Result<PatchCreateSetup, Box<OperationReport>> {
         let output = match args.output.clone() {
             Some(output) => output,
             None => {
-                return Err(Box::new(OperationReport::failed(
+                let report = OperationReport::failed(
                     OperationFamily::Patch,
                     args.format.clone(),
                     "validate",
                     "patch create requires --output unless --plan is used".to_string(),
                     probe_threads.clone(),
-                )));
+                );
+                return Err(Box::new(
+                    report.with_error_code(rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS),
+                ));
             }
         };
         let fail = |format: Option<String>, stage: &str, message: String| {
@@ -793,30 +747,10 @@ impl CliApp {
             })?;
         let requested_format = resolution.format;
         let format_warning = resolution.warning;
-        if has_solid_options && !requested_format.eq_ignore_ascii_case("solid") {
-            return Err(fail(
-                Some(requested_format),
-                "validate",
-                "SOLID metadata options require --format solid or a .solid output".to_string(),
-            ));
-        }
-        if xdelta_secondary_mode != XdeltaSecondaryMode::None
-            && !requested_format.eq_ignore_ascii_case("xdelta")
-        {
-            return Err(fail(
-                Some(requested_format),
-                "validate",
-                format!(
-                    "--xdelta-secondary {} requires --format xdelta or a .xdelta output",
-                    args.xdelta_secondary
-                ),
-            ));
-        }
-        if args.ppf_undo && !requested_format.eq_ignore_ascii_case("ppf") {
-            return Err(fail(
-                Some(requested_format),
-                "validate",
-                "--ppf-undo requires --format ppf or a .ppf output".to_string(),
+        if let Some(message) = options_for_other_format(args, &requested_format) {
+            let report = fail(Some(requested_format), "validate", message);
+            return Err(Box::new(
+                report.with_error_code(rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS),
             ));
         }
         if let Some(warning) = format_warning.as_deref() {
@@ -875,6 +809,42 @@ impl CliApp {
         })
     }
 
+    /// The handler registered for `requested_format`, or the report that refuses the name.
+    pub(super) fn find_patch_create_handler(
+        &self,
+        requested_format: String,
+        probe_threads: &Option<ThreadExecution>,
+    ) -> std::result::Result<Arc<dyn PatchHandler>, Box<OperationReport>> {
+        let Some(handler) = self.patches.find_by_name(&requested_format) else {
+            let (label, code) = match explicitly_unsupported_patch_reason_for_name(
+                &requested_format,
+            ) {
+                Some(reason) => (
+                    format!(
+                        "requested patch format `{requested_format}` is explicitly not supported: {reason}"
+                    ),
+                    rom_weaver_core::ERROR_CODE_OPERATION_UNSUPPORTED,
+                ),
+                None => (
+                    self.patches
+                        .unregistered_create_format_message(&requested_format),
+                    rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS,
+                ),
+            };
+            return Err(Box::new(
+                OperationReport::failed(
+                    OperationFamily::Patch,
+                    Some(requested_format),
+                    "probe",
+                    label,
+                    probe_threads.clone(),
+                )
+                .with_error_code(code),
+            ));
+        };
+        Ok(handler)
+    }
+
     /// Checks the modified input, finds the create handler, and enforces its size limits.
     fn resolve_patch_create_handler(
         &self,
@@ -892,22 +862,7 @@ impl CliApp {
             return Err(Box::new(report));
         }
 
-        let Some(handler) = self.patches.find_by_name(&requested_format) else {
-            let label = explicitly_unsupported_patch_reason_for_name(&requested_format)
-                .map(|reason| {
-                    format!(
-                        "requested patch format `{requested_format}` is explicitly not supported: {reason}"
-                    )
-                })
-                .unwrap_or_else(|| self.patches.unregistered_create_format_message(&requested_format));
-            return Err(Box::new(OperationReport::failed(
-                OperationFamily::Patch,
-                Some(requested_format),
-                "probe",
-                label,
-                probe_threads.clone(),
-            )));
-        };
+        let handler = self.find_patch_create_handler(requested_format, probe_threads)?;
         let sizes = self.inspect_patch_create_input_sizes(
             "patch-create",
             Some(handler.descriptor().name.to_string()),
@@ -980,17 +935,11 @@ impl CliApp {
             }
         }
 
-        if rom_weaver_core::paths_refer_to_same_file(&args.original, &create_output)
-            || rom_weaver_core::paths_refer_to_same_file(modified, &create_output)
-            || args
-                .patches
-                .iter()
-                .any(|patch| rom_weaver_core::paths_refer_to_same_file(patch, &create_output))
-        {
-            return Err(fail_error(RomWeaverError::Validation(
-                "patch create input and output resolve to the same file; choose a different --output path"
-                    .to_string(),
-            )));
+        ensure_output_is_not_an_input(args, Some(modified), &create_output).map_err(fail_error)?;
+
+        for input in [&args.original, modified] {
+            super::compress_trim_batch::ensure_output_is_not_a_sheet_file(input, &create_output)
+                .map_err(fail_error)?;
         }
 
         // Guarded after --checksum-name has settled the final file name, so the
@@ -1066,10 +1015,14 @@ impl CliApp {
                 context.single_thread_execution(),
             ))
         };
+        let fail_usage = |message: &str| {
+            let report = fail("validate", message.to_string());
+            Box::new(report.with_error_code(rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS))
+        };
         #[cfg(not(target_arch = "wasm32"))]
         if !args.patches.is_empty() {
             if let Some(message) = patch_source_conflict(args) {
-                return Err(fail("validate", message.to_string()));
+                return Err(fail_usage(message));
             }
             return self.apply_patch_create_patches(args, context, format);
         }
@@ -1077,11 +1030,11 @@ impl CliApp {
         // is `serde(skip)`, so a wasm run never carries a selection.
         #[cfg(not(target_arch = "wasm32"))]
         if !args.cheat_selection.cheats.is_empty() {
+            refuse_cheat_with_other_source(args).map_err(|error| fail_error("prepare", error))?;
             let plan = self
                 .plan_patch_create_cheats(crate::cheat_resolution::PatchCreateCheatRequest {
                     original: &args.original,
                     selection: &args.cheat_selection,
-                    has_other_source: args.modified.is_some() || !args.codes.is_empty(),
                     context,
                 })
                 .map_err(|error| fail_error("prepare", error))?;
@@ -1094,10 +1047,7 @@ impl CliApp {
         }
         if !args.codes.is_empty() {
             if args.modified.is_some() {
-                return Err(fail(
-                    "validate",
-                    "--modified cannot be combined with --code".to_string(),
-                ));
+                return Err(fail_usage("--modified cannot be combined with --code"));
             }
             let dest = context
                 .temp_paths()
@@ -1117,17 +1067,115 @@ impl CliApp {
                 ..PatchCreateModifiedSource::default()
             });
         }
-        let modified_path = args.modified.clone().ok_or_else(|| {
-            fail(
-                "validate",
-                "patch create requires --modified, --patch, or --code".to_string(),
-            )
-        })?;
+        let modified_path = args
+            .modified
+            .clone()
+            .ok_or_else(|| fail_usage(MISSING_MODIFIED_SOURCE))?;
         Ok(PatchCreateModifiedSource {
             modified_path,
             ..PatchCreateModifiedSource::default()
         })
     }
+}
+
+pub(super) const MISSING_MODIFIED_SOURCE: &str =
+    "patch create requires --modified, --patch, --code, or --cheat";
+
+/// The changed ROM `--plan` reads, or its refusal of the command line.
+pub(super) fn plan_modified_path(
+    args: &PatchCreateCommand,
+    probe_threads: Option<ThreadExecution>,
+) -> std::result::Result<&Path, Box<OperationReport>> {
+    let refuse = |format: Option<String>, message: &str| {
+        let report = OperationReport::failed(
+            OperationFamily::Patch,
+            format,
+            "validate",
+            message.to_string(),
+            probe_threads.clone(),
+        );
+        Box::new(report.with_error_code(rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS))
+    };
+    if !args.patches.is_empty() {
+        return Err(refuse(
+            args.format.clone(),
+            "--patch cannot be combined with --plan",
+        ));
+    }
+    if solid_create_options(args).is_some() {
+        return Err(refuse(
+            args.format.clone(),
+            "SOLID metadata options cannot be combined with --plan",
+        ));
+    }
+    if args.ppf_undo {
+        return Err(refuse(
+            args.format.clone(),
+            "--ppf-undo cannot be combined with --plan",
+        ));
+    }
+    args.modified
+        .as_deref()
+        .ok_or_else(|| refuse(None, "patch create --plan requires --modified"))
+}
+
+/// Why a format-specific option cannot apply to a patch written as `format`, if one cannot.
+pub(super) fn options_for_other_format(args: &PatchCreateCommand, format: &str) -> Option<String> {
+    let compresses_xdelta = args
+        .xdelta_secondary
+        .parse::<XdeltaSecondaryMode>()
+        .is_ok_and(|mode| mode != XdeltaSecondaryMode::None);
+    if solid_create_options(args).is_some() && !format.eq_ignore_ascii_case("solid") {
+        Some("SOLID metadata options require --format solid or a .solid output".to_string())
+    } else if compresses_xdelta && !format.eq_ignore_ascii_case("xdelta") {
+        Some(format!(
+            "--xdelta-secondary {} requires --format xdelta or a .xdelta output",
+            args.xdelta_secondary
+        ))
+    } else if args.ppf_undo && !format.eq_ignore_ascii_case("ppf") {
+        Some("--ppf-undo requires --format ppf or a .ppf output".to_string())
+    } else {
+        None
+    }
+}
+
+/// The refusal for a run with nothing to supply the changed ROM.
+pub(super) fn missing_modified_source(args: &PatchCreateCommand) -> Option<&'static str> {
+    let has_no_source = args.modified.is_none()
+        && args.patches.is_empty()
+        && args.codes.is_empty()
+        && args.cheat_selection.cheats.is_empty();
+    has_no_source.then_some(MISSING_MODIFIED_SOURCE)
+}
+
+/// Refuses an output that is the original, the modified ROM, or a patch given as input.
+pub(super) fn ensure_output_is_not_an_input(
+    args: &PatchCreateCommand,
+    modified: Option<&Path>,
+    output: &Path,
+) -> Result<()> {
+    let is_input = std::iter::once(args.original.as_path())
+        .chain(modified)
+        .chain(args.patches.iter().map(PathBuf::as_path))
+        .any(|input| rom_weaver_core::paths_refer_to_same_file(input, output));
+    if is_input {
+        return Err(RomWeaverError::Validation(
+            "patch create input and output resolve to the same file; choose a different --output path"
+                .to_string(),
+        ));
+    }
+    Ok(())
+}
+
+/// Refuses `--cheat` beside another source of the changed ROM.
+pub(super) fn refuse_cheat_with_other_source(args: &PatchCreateCommand) -> Result<()> {
+    let has_other_source = args.modified.is_some() || !args.codes.is_empty();
+    if has_other_source && !args.cheat_selection.cheats.is_empty() {
+        return Err(RomWeaverError::usage(
+            "--cheat cannot be combined with --modified or --code",
+        ));
+    }
+    Ok(())
 }
 
 /// Why `--patch` cannot supply the changed ROM alongside the other options, if it cannot.
@@ -1145,9 +1193,9 @@ pub(super) fn patch_source_conflict(args: &PatchCreateCommand) -> Option<&'stati
 
 #[cfg(not(target_arch = "wasm32"))]
 impl CliApp {
-    /// Applies the `--patch` files to a temporary copy of the original, which
-    /// the create step then diffs. The copy keeps the original's header and N64
-    /// byte order, so the new patch fits the file the user supplied.
+    /// Applies the `--patch` files to a temporary copy of the original, for the
+    /// create step to diff. The copy keeps the original's header and N64 byte
+    /// order. The new patch then fits the file the user supplied.
     fn apply_patch_create_patches(
         &self,
         args: &PatchCreateCommand,
@@ -1179,17 +1227,24 @@ impl CliApp {
             no_compress: true,
             output_header: Some(PatchApplyOutputHeaderMode::Keep),
             ignore_checksum_validation: args.ignore_checksum_validation,
-            threads: args.threads,
+            threads: args.threading.threads,
             ..PatchApplyCommand::with_defaults(args.original.clone(), args.patches.clone())
         };
-        let mut report = self.run_plain_patch_apply(apply);
+        let (mut report, products) = self.run_plain_patch_apply(apply);
         if report.status != OperationStatus::Succeeded {
             report.format = format.or(report.format);
+            report.label = advice_for_patch_create(&report.label);
             return Err(Box::new(report));
         }
+        let warnings = Self::report_warnings(&report)
+            .iter()
+            .map(|warning| advice_for_patch_create(warning))
+            .chain(products.guess_notes)
+            .collect();
         Ok(PatchCreateModifiedSource {
-            modified_path: dest,
-            warnings: Self::report_warnings(&report),
+            // A headered `.sfc` or `.tg16` is written under its headerless twin's extension.
+            modified_path: products.output.unwrap_or(dest),
+            warnings,
             ..PatchCreateModifiedSource::default()
         })
     }
@@ -1202,7 +1257,26 @@ impl CliApp {
         args: &PatchCreateCommand,
         context: &OperationContext,
     ) -> Result<()> {
-        let original = &args.original;
+        self.check_patch_create_original(&args.original, context)?;
+        if let Some(patch) = args
+            .patches
+            .iter()
+            .find(|patch| is_dcp_patch_name(&patch.to_string_lossy()))
+        {
+            return Err(RomWeaverError::Validation(format!(
+                "`{}` is a DCP patch, which rebuilds a whole Dreamcast disc and cannot be converted to another patch format",
+                patch.display()
+            )));
+        }
+        Ok(())
+    }
+
+    /// The part of [`Self::check_patch_create_patch_inputs`] that needs no patch file.
+    pub(super) fn check_patch_create_original(
+        &self,
+        original: &Path,
+        context: &OperationContext,
+    ) -> Result<()> {
         if Self::is_disc_sheet_file_name(&original.to_string_lossy()) {
             return Err(RomWeaverError::Validation(format!(
                 "`{}` is a disc sheet; pass the track file the patch changes as --original",
@@ -1215,18 +1289,25 @@ impl CliApp {
                 original.display()
             )));
         }
-        if let Some(patch) = args.patches.iter().find(|patch| {
-            patch
-                .extension()
-                .is_some_and(|extension| extension.eq_ignore_ascii_case("dcp"))
-        }) {
-            return Err(RomWeaverError::Validation(format!(
-                "`{}` is a DCP patch, which rebuilds a whole Dreamcast disc and cannot be converted to another patch format",
-                patch.display()
-            )));
-        }
         Ok(())
     }
+}
+
+/// Replaces apply's advice to rerun with `--n64-byte-order`, a flag `patch create` lacks.
+#[cfg(not(target_arch = "wasm32"))]
+fn advice_for_patch_create(message: &str) -> String {
+    let Some((problem, order)) = message.split_once("rerun with --n64-byte-order ") else {
+        return message.to_string();
+    };
+    // A coded error ends in ` [code]`, which stays at the end of the new message.
+    let (order, code) = order.split_at(order.find(" [").unwrap_or(order.len()));
+    let order = match order {
+        "big-endian" | "byte-swapped" => format!("{order} order"),
+        _ => "the order the patch was made for".to_string(),
+    };
+    format!(
+        "{problem}apply the patch with `patch apply` in {order}, then pass the result to `patch create` as --modified{code}"
+    )
 }
 
 /// The ROM `patch create` diffs against, plus what the cheat selection produced.

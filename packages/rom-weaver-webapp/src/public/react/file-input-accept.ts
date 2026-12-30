@@ -14,14 +14,13 @@ import { ARCHIVE_FILE_EXTENSIONS, PATCH_FILE_EXTENSION_VARIANTS, ROM_FILE_EXTENS
  *   - `unifiedRom` - ROMs and archives only (`--rom-filter`), used by the
  *     Make Patch and Trim tabs, which have no patch bucket.
  *   - `anyFile` - for pickers that take any file (the home page and the
- *     guide pickers). Unset except on mobile Safari, where a picker with no
- *     `accept` opens a Photo Library / Take Photo / Choose Files menu instead
- *     of going straight to Files.
+ *     guide pickers). Unset except on mobile Safari, where an unset
+ *     `accept` opens a photo menu instead of Files.
  *
  * Mobile Safari ignores extension-only lists, so it receives MIME types plus
  * archive extensions while still allowing binary ROMs and patches. iOS maps
- * `application/octet-stream` to its catch-all data type, so that list still
- * lets the user pick any file, but opens Files rather than the photo menu.
+ * `application/octet-stream` to its catch-all data type. That list still lets
+ * the user pick any file, and it opens Files, not the photo menu.
  */
 
 type FileInputAcceptEnvironment = {
@@ -98,4 +97,6 @@ const getFileInputAcceptAttributes = (environment = getNavigatorAcceptEnvironmen
   };
 };
 
-export { getFileInputAcceptAttributes };
+const isFileOnlyAccept = (accept: string | undefined) => accept === FILE_ONLY_ACCEPT;
+
+export { getFileInputAcceptAttributes, isFileOnlyAccept };

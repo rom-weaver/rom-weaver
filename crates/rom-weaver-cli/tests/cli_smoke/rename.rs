@@ -345,7 +345,7 @@ fn playlist_zip_and_compress_refuse_an_explicit_move_or_hardlink() {
                 mode,
             ];
             args.extend(extra);
-            let json = run(&args, 1);
+            let json = run(&args, 2);
             assert!(json.to_string().contains("--mode copy"), "{json}");
         }
     }
@@ -893,9 +893,8 @@ fn a_move_dry_run_creates_no_file() {
     }
 }
 
-#[cfg(windows)]
 #[test]
-fn a_name_with_a_colon_is_refused_before_anything_changes() {
+fn a_name_that_cannot_name_a_file_is_refused_before_anything_changes() {
     let temp = setup_temp_dir();
     let dir = temp.path().join("discs");
     let one = write_disc(&dir, "d1");
@@ -906,15 +905,28 @@ fn a_name_with_a_colon_is_refused_before_anything_changes() {
     let pack = pack.to_str().expect("utf-8");
     let out = format!("{}/out/", temp.path().display());
     let before = tree(temp.path());
-    for args in [
-        ["rename", "-i", &one, "--name", "a:b"].to_vec(),
-        ["rename", "-i", pack, "--name", "a:b"].to_vec(),
-        ["playlist", "-i", &one, "-o", &out, "--name", "a:b"].to_vec(),
-    ] {
-        let json = run(&args, 1);
+    let names: &[&str] = if cfg!(windows) {
+        &["a/b", "a:b"]
+    } else {
+        &["a/b"]
+    };
+    for name in names {
+        for args in [
+            ["rename", "-i", &one, "--name", name].to_vec(),
+            ["rename", "-i", pack, "--name", name].to_vec(),
+            ["playlist", "-i", &one, "-o", &out, "--name", name].to_vec(),
+        ] {
+            let json = run(&args, 2);
 
+            assert!(json.to_string().contains(name), "{json}");
+            assert_eq!(tree(temp.path()), before, "{args:?}");
+        }
+    }
+    if cfg!(windows) {
+        let playlist = format!("{}/a:b.m3u", temp.path().display());
+        let json = run(&["playlist", "-i", &one, "-o", &playlist], 2);
         assert!(json.to_string().contains("a:b"), "{json}");
-        assert_eq!(tree(temp.path()), before, "{args:?}");
+        assert_eq!(tree(temp.path()), before);
     }
 }
 
@@ -927,9 +939,12 @@ fn a_second_ctrl_c_after_the_changes_still_lists_the_files() {
     use std::os::unix::process::CommandExt;
     use std::time::{Duration, Instant};
     let temp = setup_temp_dir();
-    let source = temp.path().join("d1.chd");
+    let dir = temp.path().join("discs");
+    fs::create_dir(&dir).expect("discs");
+    let source = dir.join("d1.chd");
     fs::write(&source, "disc").expect("source");
-    let target = temp.path().join("X (Disc 1).chd");
+    let target = dir.join("X (Disc 1).chd");
+    fs::write(&target, "old").expect("replaced file");
 
     let mut ends = [0; 2];
     // SAFETY: `ends` holds the two descriptors pipe() writes.
@@ -951,7 +966,7 @@ fn a_second_ctrl_c_after_the_changes_still_lists_the_files() {
 
     let mut command = std::process::Command::new(assert_cmd::cargo::cargo_bin("rom-weaver"));
     command
-        .args(["rename", "--name", "X", "-i"])
+        .args(["rename", "--name", "X", "--force", "-i"])
         .arg(&source)
         .stdout(std::process::Stdio::from(OwnedFd::from(writer)))
         .stderr(std::process::Stdio::piped());
@@ -967,8 +982,16 @@ fn a_second_ctrl_c_after_the_changes_still_lists_the_files() {
     // The command also holds the write end, which would keep the pipe from ending.
     drop(command);
     let deadline = Instant::now() + Duration::from_secs(60);
-    while source.exists() || !target.exists() {
-        assert!(Instant::now() < deadline, "the move never happened");
+    // The run keeps the replaced file under another name until its changes are final. So a folder
+    // with only the new file means Ctrl-C can no longer undo them. The move alone does not.
+    let names = || -> Vec<_> {
+        let entries = fs::read_dir(&dir).expect("list");
+        entries
+            .map(|entry| entry.expect("entry").file_name())
+            .collect()
+    };
+    while names() != ["X (Disc 1).chd"] {
+        assert!(Instant::now() < deadline, "the changes never became final");
         assert!(child.try_wait().expect("status").is_none(), "ended early");
         std::thread::sleep(Duration::from_millis(1));
     }
@@ -991,6 +1014,7 @@ fn a_second_ctrl_c_after_the_changes_still_lists_the_files() {
         output.trim()
     );
     assert!(said.contains("already"), "{said}");
+    assert_eq!(text(&target), "disc");
 }
 
 /// The `.cue` names directly in `dir`, sorted.
@@ -1002,13 +1026,13 @@ fn cues(dir: &Path) -> Vec<String> {
         .collect()
 }
 
-/// Run `args` as a dry run and for real; both fail naming every `expected` text, and no file
-/// under `dir` changes.
-fn assert_refused(dir: &Path, args: &[&str], expected: &[&str]) {
+/// Run `args` as a dry run and for real. Both fail naming every `expected` text. No file under
+/// `dir` changes.
+fn assert_refused(code: i32, dir: &Path, args: &[&str], expected: &[&str]) {
     let before = tree(dir);
     for dry_run in [&["--dry-run"][..], &[]] {
         let args = [args, dry_run].concat();
-        let json = run(&args, 1);
+        let json = run(&args, code);
         for text in expected {
             assert!(json.to_string().contains(text), "{args:?}: {json}");
         }
@@ -1070,6 +1094,7 @@ fn two_discs_with_one_number_are_refused_before_anything_changes() {
     for command in [&["rename"][..], &["playlist", "--rename", "-o", &out]] {
         let args = [command, &inputs].concat();
         assert_refused(
+            1,
             &dir,
             &args,
             &["Game (Disc 2).cue", "Game (CD2).cue", "both Disc 2"],
@@ -1091,7 +1116,7 @@ fn playlist_refuses_a_mode_that_moves_nothing() {
         ("hardlink", &[]),
     ] {
         let args = [&["playlist", "-i", &one, "--mode", mode], output].concat();
-        assert_refused(&dir, &args, &["--rename", "folder --output"]);
+        assert_refused(2, &dir, &args, &["--rename", "folder --output"]);
     }
 }
 
@@ -1126,7 +1151,7 @@ fn a_forced_rename_keeps_a_track_the_sheet_does_not_list() {
             } else {
                 &["original file"]
             };
-            assert_refused(&dir, &args, expected);
+            assert_refused(1, &dir, &args, expected);
         }
     }
 }

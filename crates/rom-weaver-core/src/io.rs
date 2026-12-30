@@ -131,6 +131,17 @@ pub fn native_file_identity_matches(_left: &Path, _right: &Path) -> bool {
     false
 }
 
+/// Creates `path` and any missing parents. On Unix, only their owner can open the new ones.
+pub fn create_private_dir_all(path: &Path) -> std::io::Result<()> {
+    let mut builder = std::fs::DirBuilder::new();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        builder.mode(0o700);
+    }
+    builder.recursive(true).create(path)
+}
+
 /// The checks of [`ensure_output_available`] without claiming the name, for a dry run
 /// that writes nothing.
 pub fn check_output_available(output_path: &Path, overwrite: bool) -> Result<()> {
@@ -151,24 +162,48 @@ pub fn check_output_available(output_path: &Path, overwrite: bool) -> Result<()>
     Err(overwrite_refusal(output_path))
 }
 
+/// Refuses a dangling link: it occupies the name, and `--force` must not write through it.
+pub fn ensure_output_not_dangling(output_path: &Path, overwrite: bool) -> Result<()> {
+    if output_path.exists() || fs::symlink_metadata(output_path).is_err() {
+        return Ok(());
+    }
+    if !overwrite {
+        return Err(overwrite_refusal(output_path));
+    }
+    Err(RomWeaverError::Validation(format!(
+        "cannot overwrite dangling symlink `{}`; remove it or choose a different output path",
+        output_path.display()
+    )))
+}
+/// The failure for an input path that does not exist.
+pub fn input_not_found(path: &Path) -> RomWeaverError {
+    RomWeaverError::coded(
+        crate::ERROR_CODE_INPUT_NOT_FOUND,
+        format!("input path does not exist: `{}`", path.display()),
+    )
+}
+
 /// The refusal for an output that exists and was not forced, for callers whose own
 /// occupancy check sees what [`ensure_output_available`] does not (a dangling link).
 pub fn overwrite_refusal(output_path: &Path) -> RomWeaverError {
-    RomWeaverError::Validation(format!(
-        "refusing to overwrite existing output `{}` (pass --force to overwrite it)",
-        output_path.display()
-    ))
+    RomWeaverError::coded(
+        crate::ERROR_CODE_OUTPUT_EXISTS,
+        format!(
+            "refusing to overwrite existing output `{}` (pass --force to overwrite it)",
+            output_path.display()
+        ),
+    )
 }
 
 /// Where a command writes an output that may replace an existing file. A new output
 /// is written in place. Replacing a writable regular file goes through a new hidden
 /// sibling that [`StagedOutput::commit`] renames over it, so a run that fails or is
 /// cancelled leaves the original as it was. Dropping an uncommitted output removes the
-/// sibling. The output is written in place when a rename could fail or lose something.
-/// That covers other hard links, and an owner, group, extended attribute, ACL, or macOS
-/// file flag that a new file would not get. It also covers a volume without room for both
-/// copies, and a directory where no sibling can be made or removed. Native only: the
-/// browser never replaces an existing output.
+/// sibling. The output is written in place, without that protection, when a rename could
+/// lose something: other hard links, or metadata a new file would not get. Metadata here
+/// means owner, group, extended attributes, ACLs, and macOS file flags. The same applies
+/// without room for both copies. It also applies where no sibling can be made or removed.
+/// Native only: the browser never replaces an existing output.
 #[derive(Debug)]
 pub struct StagedOutput {
     target: PathBuf,
@@ -190,16 +225,7 @@ impl StagedOutput {
         if cfg!(target_arch = "wasm32") || OpenOptions::new().write(true).open(output).is_err() {
             return Ok(in_place());
         }
-        // Replace the file a symlink points at, as writing through the link did.
-        let is_symlink = fs::symlink_metadata(output)
-            .io_op(IoOp::Inspect, output)?
-            .file_type()
-            .is_symlink();
-        let target = if is_symlink {
-            fs::canonicalize(output).io_op(IoOp::Inspect, output)?
-        } else {
-            output.to_path_buf()
-        };
+        let target = Self::replaced_file(output)?;
         let parent = target.parent().unwrap_or_else(|| Path::new(""));
         let name = target
             .file_name()
@@ -243,16 +269,25 @@ impl StagedOutput {
         })
     }
 
+    /// The file to replace: the one a symlink points at, as writing through the link would.
+    fn replaced_file(output: &Path) -> Result<PathBuf> {
+        let is_symlink = fs::symlink_metadata(output)
+            .io_op(IoOp::Inspect, output)?
+            .file_type()
+            .is_symlink();
+        if is_symlink {
+            fs::canonicalize(output).io_op(IoOp::Inspect, output)
+        } else {
+            Ok(output.to_path_buf())
+        }
+    }
+
     /// Claims a free sibling name by creating an empty file there, which also proves the
     /// directory takes the name. The caller removes it, so the writer creates a new
     /// output there.
     fn claim_sibling(parent: &Path, name: &str) -> Option<PathBuf> {
         for index in 0usize.. {
-            let staged = if index == 0 {
-                parent.join(format!(".rw-partial-{name}"))
-            } else {
-                parent.join(format!(".rw-partial-{index}-{name}"))
-            };
+            let staged = parent.join(format!(".rw-partial-{index}-{name}"));
             match OpenOptions::new()
                 .write(true)
                 .create_new(true)
@@ -519,6 +554,47 @@ fn copy_file_retrying_with(
     })
 }
 
+/// Compress queued tasks until the queue closes, a task fails, or the collector goes away.
+fn run_ordered_compress_worker<TWork, TOutput, TWorkerState>(
+    work_rx: &Mutex<mpsc::Receiver<(usize, TWork)>>,
+    result_tx: mpsc::SyncSender<Result<(usize, TOutput)>>,
+    make_worker_state: &impl Fn() -> TWorkerState,
+    compress_task: &impl Fn(&mut TWorkerState, usize, TWork) -> Result<TOutput>,
+) {
+    let mut worker_state =
+        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(make_worker_state)) {
+            Ok(worker_state) => worker_state,
+            Err(_) => {
+                let _ = result_tx.send(Err(RomWeaverError::Validation(
+                    "ordered compression worker panicked while initializing".to_string(),
+                )));
+                return;
+            }
+        };
+    loop {
+        let received = {
+            let guard = work_rx.lock().unwrap_or_else(|err| err.into_inner());
+            guard.recv()
+        };
+        let Ok((index, work)) = received else {
+            break;
+        };
+        let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            compress_task(&mut worker_state, index, work)
+        }))
+        .unwrap_or_else(|_| {
+            Err(RomWeaverError::Validation(format!(
+                "ordered compression worker panicked while processing task {index}"
+            )))
+        })
+        .map(|output| (index, output));
+        let failed = outcome.is_err();
+        if result_tx.send(outcome).is_err() || failed {
+            break;
+        }
+    }
+}
+
 pub fn ordered_streaming_compress<
     Tasks,
     TTask,
@@ -576,40 +652,7 @@ where
             let make_worker_state = &make_worker_state;
             let compress_task = &compress_task;
             let worker = move || {
-                let mut worker_state =
-                    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(make_worker_state))
-                    {
-                        Ok(worker_state) => worker_state,
-                        Err(_) => {
-                            let _ = result_tx.send(Err(RomWeaverError::Validation(
-                                "ordered compression worker panicked while initializing"
-                                    .to_string(),
-                            )));
-                            return;
-                        }
-                    };
-                loop {
-                    let received = {
-                        let guard = work_rx.lock().unwrap_or_else(|err| err.into_inner());
-                        guard.recv()
-                    };
-                    let Ok((index, work)) = received else {
-                        break;
-                    };
-                    let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                        compress_task(&mut worker_state, index, work)
-                    }))
-                    .unwrap_or_else(|_| {
-                        Err(RomWeaverError::Validation(format!(
-                            "ordered compression worker panicked while processing task {index}"
-                        )))
-                    })
-                    .map(|output| (index, output));
-                    let failed = outcome.is_err();
-                    if result_tx.send(outcome).is_err() || failed {
-                        break;
-                    }
-                }
+                run_ordered_compress_worker(work_rx, result_tx, make_worker_state, compress_task)
             };
             if let Err(error) =
                 worker_builder(index).and_then(|builder| builder.spawn_scoped(scope, worker))

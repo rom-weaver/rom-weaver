@@ -28,6 +28,7 @@ import type { PendingDrop } from "../../src/public/react/use-unified-apply-drop.
 // this contract on markup, not on the identify data.
 const {
   addEntry,
+  applyMsu1Pack,
   getApplyEntry,
   loadEmulatorRom,
   prepareEmulatorAudioContext,
@@ -37,6 +38,7 @@ const {
   lookupExpectedRom,
 } = vi.hoisted(() => ({
   addEntry: vi.fn(),
+  applyMsu1Pack: vi.fn(),
   getApplyEntry: vi.fn().mockReturnValue(null),
   loadEmulatorRom: vi.fn(),
   lookupExpectedRom: vi.fn(),
@@ -54,6 +56,7 @@ vi.mock("../../src/public/react/components/emulator-load-rom.ts", () => ({
 }));
 vi.mock("../../src/public/react/emulator-session-store.ts", () => ({
   addEntry,
+  applyMsu1Pack,
   getApplyEntry,
   prepareEntry,
   releaseLargeEntries: () => undefined,
@@ -296,8 +299,16 @@ describe("checksum mismatch recovery", () => {
   });
 
   it("does not offer a mismatch override or recovery when checks pass", () => {
-    const { container } = renderView({ ui: createEmptyPatcherUiState() });
+    const ui = createEmptyPatcherUiState();
+    ui.romInputs = [romRow("game.bin")];
+    const { container } = renderView({
+      patches: [{ ...patchItem("fix.bps"), sourceChecksumState: "valid" }],
+      ui,
+    });
+    expect(container.querySelector("#rom-weaver-list-patch-stack .file")).toBeTruthy();
     expect(container.querySelector("a[href='/docs/fix-checksum-errors']")).toBeNull();
+    expect(container.querySelector("#rom-weaver-checkbox-checksum-override")).toBeNull();
+    expect(container.querySelector("#rom-weaver-button-patch-anyway")).toBeNull();
   });
 });
 
@@ -1772,6 +1783,7 @@ describe("apply workflow view - output options notice", () => {
     const { container } = renderView({ ui: { ...createEmptyPatcherUiState(), romInputs: [romRow("game.nes")] } });
     expect(container.querySelector(".outopts .optsnote")).toBeNull();
     expect(container.querySelector(".outopts .optsgrid")).toBeTruthy();
+    expect(container.querySelector(".outopts .optsgrid")?.previousElementSibling).toBeNull();
   });
 });
 
@@ -1838,7 +1850,7 @@ describe("apply workflow view - completed output actions", () => {
 
   it("names the unsupported platform on the disabled Test button", () => {
     const rom = romRow("game.nes");
-    rom.info.romType = { platform: "Nintendo Wii" };
+    rom.info.romType = { platform: "Sega Dreamcast" };
     const { container } = renderView({
       emulatorOutput: { fileName: "game.nes", getBlob: async () => new Blob(["rom"]), id: "output-1" },
       outputOverrides: { disabled: false, pendingDownloadFileName: "game.nes" },
@@ -1847,7 +1859,7 @@ describe("apply workflow view - completed output actions", () => {
     });
     const button = container.querySelector("#rom-weaver-button-test-emulator") as HTMLButtonElement;
     expect(button.disabled).toBe(true);
-    expect(button.textContent).toContain("Cannot test Nintendo Wii with EmulatorJS");
+    expect(button.textContent).toContain("Cannot test Sega Dreamcast with EmulatorJS");
     expect(button.querySelector(".play-core")).toBeNull();
   });
 
@@ -1918,6 +1930,7 @@ describe("apply workflow view - completed output actions", () => {
     await act(async () => fireEvent.click(button));
     await vi.waitFor(() => expect(setCurrentGame).toHaveBeenCalledWith("retained"));
     expect(prepareEntry).toHaveBeenCalledWith("retained");
+    expect(applyMsu1Pack).toHaveBeenCalledWith("retained", undefined);
     expect(addEntry).not.toHaveBeenCalled();
     expect(prepareEmulatorAudioContext).toHaveBeenCalled();
   });

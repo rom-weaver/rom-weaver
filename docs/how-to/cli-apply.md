@@ -50,7 +50,7 @@ Formats that carry their own checksums are verified strictly, so a wrong origina
 
 ## Patch one track of a disc
 
-Pass the `.cue` or `.gdi` sheet as the input. Keep every track it names beside it. When the disc has several tracks and the patch cannot pick one by its checksum, name the track with `--target`:
+Pass the `.cue` or `.gdi` sheet as the input. Keep every track it names beside it. With several tracks, the patch may not pick one by checksum. Then name the track with `--target`:
 
 ```sh
 rom-weaver patch apply --input game.cue --patch translation.ppf \
@@ -190,13 +190,13 @@ rom-weaver patch validate \
   --patch fixes.ups
 ```
 
-Patches default to automatic checksum inference. Pass `--default-patch-basis base` for patches made from the original ROM, or `previous` for a dependent chain.
+Patches default to automatic checksum inference. Pass `--default-patch-basis base` for patches made from the original ROM, or `previous` for a dependent chain. To treat one patch differently, add `--patch-basis` after its `--patch`. The others keep the shared rule.
 
 Pass `--independent` to check each patch separately and report every verdict. The command exits `1` if any patch fails. Use `--expect-in ALGO=HEX` to check the ROM itself.
 
 ## Bring an MSU-1 audio pack along
 
-An MSU-1 pack plays only when its files follow the ROM's name. Pass the pack folder with `--msu1`, and the pack is copied beside the patched ROM as `Game (Hack).msu`, `Game (Hack)-1.pcm`, and so on:
+An MSU-1 pack plays only when its files follow the ROM's name. Pass the pack folder with `--msu1`. The copies go beside the patched ROM as `Game (Hack).msu`, `Game (Hack)-1.pcm`, and so on:
 
 ```sh
 rom-weaver patch apply -i "Game.sfc" --patch hack.bps -o "Game (Hack).sfc" --msu1 "Game MSU-1 pack/"
@@ -208,7 +208,7 @@ To rename a pack for a ROM you already have:
 rom-weaver rename -i "Game MSU-1 pack/" --rom "Game (Hack).sfc" -o .
 ```
 
-Both warn on missing tracks and bad tracks. Track checks catch invalid headers, empty audio, partial stereo frames, and out-of-range loop points. `rename` moves the pack files; add `--mode copy` to keep them. [`rename`](../reference/cli.md#rename) lists the flags and checks.
+Both warn on missing tracks and bad tracks. `rename` moves the pack files; add `--mode copy` to keep them. [`rename`](../reference/cli.md#rename) lists the flags and checks.
 
 ## Undo a PPF patch
 
@@ -237,4 +237,8 @@ The [`patch undo` reference](../reference/cli.md#undo-a-ppf3-patch) lists the in
 
 - A checksum mismatch is almost always a wrong starting file; see [Fix a checksum error](fix-checksum-errors.md).
 - Record a finished run as a shareable recipe with [Weaves from the CLI](cli-bundles.md).
-- Bake cheat codes into a ROM (`--code`), write a weave alongside the patched ROM (`--emit-weave`, `--tui`), or patch straight from a `rom-weaver-weave.json`: the [patching flags](../reference/cli.md#patching) cover every option, and `rom-weaver patch apply --help` is authoritative.
+- Bake cheat codes into a ROM with `--code`.
+- Write a weave alongside the patched ROM with `--emit-weave` or `--tui`. The command warns when the run used an option a weave cannot record.
+- Patch straight from a `rom-weaver-weave.json`.
+
+The [patching flags](../reference/cli.md#patching) cover every option. `rom-weaver patch apply --help` is authoritative.

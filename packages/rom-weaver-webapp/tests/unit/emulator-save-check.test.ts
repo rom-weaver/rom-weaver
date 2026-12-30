@@ -1,0 +1,406 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createEmulatorDocument } from "../../src/public/react/components/emulator-document.ts";
+import {
+  clearEmulatorSavePreview,
+  deleteEmulatorSave,
+  flushEmulatorPlayerSave,
+  importEmulatorSavePart,
+  listEmulatorRecentSaves,
+  readEmulatorSave,
+  registerEmulatorSaveBridge,
+  replaceEmulatorSaveSram,
+  setEmulatorSavePreview,
+} from "../../src/storage/browser/emulator-saves.ts";
+import { attachPlayer, createMemoryIndexedDb } from "./emulator-player-fixture.ts";
+
+const SHA1 = "a".repeat(40);
+const COPY = `${SHA1}-conflict`;
+const BLANK = [0xff, 0xff];
+
+let database: ReturnType<typeof createMemoryIndexedDb>;
+const unregister: (() => void)[] = [];
+
+const settle = () => vi.runAllTimersAsync();
+const importSave = (bytes: number[]) =>
+  importEmulatorSavePart({ data: new Uint8Array(bytes), part: "sram", sha1: SHA1 });
+const stored = async (gameId = SHA1) => {
+  const sram = (await readEmulatorSave(gameId))?.sram;
+  return sram && Array.from(sram);
+};
+const listed = async (gameId = SHA1) => (await listEmulatorRecentSaves(gameId)).map((save) => Array.from(save.data));
+
+/** A running player that has asked for its stored save and received the answer. */
+const play = async ({
+  core = "snes",
+  takeResumeState = undefined as (() => Uint8Array | undefined) | undefined,
+  /** Runs before the game starts. */
+  prepare = undefined as ((player: ReturnType<typeof attachPlayer>) => void) | undefined,
+  /** Runs as the game starts, before the player has its stored save. */
+  onStart = undefined as ((player: ReturnType<typeof attachPlayer>) => void) | undefined,
+  /** The save memory the core makes itself. */
+  blank = BLANK,
+  browserStorage = new Map<string, string>(),
+} = {}) => {
+  const frame = document.createElement("iframe");
+  frame.srcdoc = createEmulatorDocument("/emulatorjs/data/", "blob:game", SHA1, core, { saveId: SHA1 });
+  document.body.append(frame);
+  const player = attachPlayer(frame, blank, browserStorage);
+  unregister.push(registerEmulatorSaveBridge(frame, SHA1, { takeResumeState }));
+  prepare?.(player);
+  player.start();
+  onStart?.(player);
+  await settle();
+  const send = async (message: Record<string, unknown>) => {
+    frame.contentWindow?.postMessage({ gameId: SHA1, source: "rom-weaver-emulator", ...message }, "*");
+    await settle();
+  };
+  const checks = async (count = 1) => {
+    for (let index = 0; index < count; index += 1) {
+      player.check();
+      await settle();
+    }
+  };
+  return { ...player, checks, send };
+};
+
+beforeEach(() => {
+  // Direct storage calls await their own timers. Drain the whole queue for messages without a reply.
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] }).setTimerTickMode("nextTimerAsync");
+  database = createMemoryIndexedDb();
+  vi.stubGlobal("indexedDB", database.factory);
+  // happy-dom has no `window.origin`, which the save bridge checks on each message.
+  vi.stubGlobal("origin", window.location.origin);
+  // The fixture runs the player's bridge script, so the EmulatorJS loader stays out.
+  Object.assign(Reflect.get(window, "happyDOM").settings, { handleDisabledFileLoadingAsSuccess: true });
+});
+
+afterEach(async () => {
+  for (const stop of unregister.splice(0)) stop();
+  clearEmulatorSavePreview(SHA1);
+  await settle();
+  document.body.replaceChildren();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+describe("the once-a-second save check", () => {
+  it("stores a changed save, and lists it only once the next check finds it unchanged", async () => {
+    await importSave([1, 2]);
+    const player = await play();
+    player.saveInGame([3, 4]);
+    await player.checks();
+    expect(await stored()).toEqual([3, 4]);
+    expect(await listed()).toEqual([[1, 2]]);
+    await player.checks();
+    expect(await listed()).toEqual([
+      [3, 4],
+      [1, 2],
+    ]);
+    await player.checks(3);
+    expect(player.posted("settle-sram")).toHaveLength(1);
+  });
+
+  it.each([
+    ["a stored save", [1, 2]],
+    ["no stored save", undefined],
+  ])("writes nothing over 10 checks of an unchanged save, with %s", async (_case, save) => {
+    if (save) await importSave(save);
+    const player = await play();
+    const writes = database.writes();
+    const copies = player.browserCopies();
+    await player.checks(10);
+    expect(database.writes()).toBe(writes);
+    expect(player.browserCopies()).toBe(copies);
+    expect(player.posted("save-sram")).toEqual([]);
+  });
+
+  it("posts no blank memory after a state older than the save is loaded", async () => {
+    await importSave([1, 2]);
+    const player = await play();
+    await player.send({ data: new Uint8Array(BLANK), kind: "load-state" });
+    expect(Array.from(player.memory())).toEqual(BLANK);
+    await player.checks(2);
+    player.gameManager.saveSaveFiles();
+    await settle();
+    expect(player.posted("save-sram")).toEqual([]);
+    expect(await stored()).toEqual([1, 2]);
+  });
+
+  it("keeps the stored save when a core without the check writes blank memory", async () => {
+    await importSave([1, 2]);
+    const player = await play({ core: "psp" });
+    player.gameManager.loadState(new Uint8Array(BLANK));
+    player.gameManager.saveSaveFiles();
+    await settle();
+    expect(player.posted("save-sram")).toHaveLength(1);
+    expect(await stored()).toEqual([1, 2]);
+    player.saveInGame([3, 4]);
+    player.gameManager.saveSaveFiles();
+    await settle();
+    expect(await stored()).toEqual([3, 4]);
+    expect(await stored(COPY)).toBeUndefined();
+  });
+
+  it("says that a state brought the save back, so the replaced one is listed first", async () => {
+    await importSave([1, 2]);
+    const player = await play();
+    player.saveInGame([3, 4]);
+    await player.checks();
+    await player.send({ data: new Uint8Array([5, 6]), kind: "load-state" });
+    await player.checks();
+    expect(player.posted("save-sram").map((message) => message.replaced)).toEqual([undefined, true]);
+    // The save from before the load had not settled, so only the load listed it.
+    expect(await listed()).toContainEqual([3, 4]);
+    player.saveInGame([7, 8]);
+    await player.checks();
+    expect(player.posted("save-sram").at(-1)?.replaced).toBeUndefined();
+  });
+
+  it("keeps a save made just before another one is picked", async () => {
+    await importSave([1, 9]);
+    const player = await play();
+    player.saveInGame([2, 9]);
+    await flushEmulatorPlayerSave(SHA1);
+    await replaceEmulatorSaveSram(SHA1, new Uint8Array([3, 9]));
+    await player.checks(2);
+    expect(await listed()).toContainEqual([2, 9]);
+    expect(await stored()).toEqual([3, 9]);
+    expect(await stored(COPY)).toBeUndefined();
+  });
+
+  it("compares a save that arrives during a flush with the flushed one", async () => {
+    await importSave([1, 9]);
+    const player = await play();
+    await vi.waitFor(() => expect(player.canStop()).toBe(true));
+    player.saveInGame([2, 9]);
+    // The flush is still writing when the next save arrives.
+    database.delayNextOpen(30);
+    const flush = flushEmulatorPlayerSave(SHA1);
+    player.saveInGame([3, 9]);
+    player.gameManager.saveSaveFiles();
+    await flush;
+    await vi.waitFor(async () => expect(await stored()).toEqual([3, 9]));
+    expect(await stored(COPY)).toBeUndefined();
+  });
+
+  it("rejects a failed flush and still stores the save after it", async () => {
+    await importSave([1, 9]);
+    const player = await play();
+    await vi.waitFor(() => expect(player.canStop()).toBe(true));
+    player.saveInGame([2, 9]);
+    database.failOpens(1);
+    await expect(flushEmulatorPlayerSave(SHA1)).rejects.toThrow();
+    player.gameManager.saveSaveFiles();
+    await settle();
+    expect(await stored()).toEqual([2, 9]);
+  });
+
+  it("lists a save stored just before the final one, which no check has listed", async () => {
+    await importSave([1, 9]);
+    const player = await play();
+    await vi.waitFor(() => expect(player.canStop()).toBe(true));
+    player.saveInGame([2, 9]);
+    player.gameManager.saveSaveFiles();
+    await settle();
+    expect(await listed()).not.toContainEqual([2, 9]);
+    await flushEmulatorPlayerSave(SHA1);
+    expect(await listed()).toContainEqual([2, 9]);
+  });
+
+  it("sends a save again after a write that failed", async () => {
+    await importSave([1, 2]);
+    const player = await play();
+    player.saveInGame([3, 4]);
+    database.failOpens(1);
+    await player.checks();
+    expect(await stored()).toEqual([1, 2]);
+    await player.checks();
+    expect(await stored()).toEqual([3, 4]);
+  });
+
+  it("does not bring back a game that is deleted while it runs", async () => {
+    await importSave([1, 2]);
+    const player = await play();
+    player.saveInGame([3, 4]);
+    await player.checks(2);
+    await deleteEmulatorSave(SHA1);
+    const copies = player.browserCopies();
+    const posts = player.posted("save-sram").length;
+    await player.checks(3);
+    expect(await readEmulatorSave(SHA1)).toBeUndefined();
+    expect(player.posted("save-sram")).toHaveLength(posts);
+    expect(player.browserCopies()).toBe(copies);
+  });
+
+  it("keeps the saves of two tabs that play one game apart", async () => {
+    await importSave([1, 9]);
+    const first = await play();
+    const second = await play();
+    first.saveInGame([2, 9]);
+    await first.checks(2);
+    const writes = database.writes();
+    await second.checks(3);
+    expect(database.writes()).toBe(writes);
+    second.saveInGame([3, 9]);
+    await second.checks(2);
+    expect(await stored()).toEqual([2, 9]);
+    expect(await stored(COPY)).toEqual([3, 9]);
+    expect(await listed(COPY)).toContainEqual([3, 9]);
+  });
+
+  it("posts the save when the view hides, changed or not", async () => {
+    await importSave([1, 2]);
+    const player = await play();
+    await player.send({ kind: "visibility-pause" });
+    expect(player.posted("save-sram")).toHaveLength(1);
+  });
+
+  it.each(["psp", "dolphin", "3ds"])("leaves a %s game on its present save path", async (core) => {
+    const player = await play({ core });
+    expect(player.posted("request-load-sram")[0]).not.toHaveProperty("history");
+    expect(() => player.check()).toThrow("No save check is due");
+    player.gameManager.saveSaveFiles();
+    player.gameManager.saveSaveFiles();
+    expect(player.posted("save-sram")).toHaveLength(2);
+  });
+
+  it("waits for a GameCube save path for as long as the game is paused", async () => {
+    await importSave([1, 2]);
+    const player = await play({
+      core: "dolphin",
+      prepare: ({ emulator, gameManager }) => {
+        emulator.paused = true;
+        gameManager.getSaveFilePath = () => "";
+      },
+    });
+    // Far more turns than a running game gets to name its save file.
+    for (let turn = 0; turn < 300; turn += 1) {
+      player.check();
+      await Promise.resolve();
+    }
+    expect(player.posted("request-load-sram")).toEqual([]);
+
+    player.emulator.paused = false;
+    player.gameManager.getSaveFilePath = () => "/data/saves/game.srm";
+    await player.checks();
+    expect(player.posted("sram-load-failed")).toEqual([]);
+    expect(Array.from(player.memory())).toEqual([1, 2]);
+    expect(player.canStop()).toBe(true);
+  });
+});
+
+describe("a Resume", () => {
+  it.each([
+    ["a stored save", [1, 2]],
+    ["no stored save", undefined],
+  ])("loads its state after the save and tells the page once frames advance, with %s", async (_case, save) => {
+    if (save) await importSave(save);
+    const player = await play({ takeResumeState: () => new Uint8Array([7, 7]) });
+    expect(Array.from(player.memory())).toEqual([7, 7]);
+    expect(player.canStop()).toBe(false);
+    player.runFrame();
+    expect(player.posted("resumed")).toEqual([]);
+    player.runFrame();
+    expect(player.posted("resumed")).toHaveLength(1);
+    expect(player.canStop()).toBe(true);
+  });
+
+  it("is refused a stop state before the stored save is loaded, and during a save preview", async () => {
+    const frame = document.createElement("iframe");
+    frame.srcdoc = createEmulatorDocument("/emulatorjs/data/", "blob:game", SHA1, "snes", { saveId: SHA1 });
+    document.body.append(frame);
+    const waiting = attachPlayer(frame, BLANK);
+    waiting.start();
+    expect(waiting.canStop()).toBe(false);
+    setEmulatorSavePreview(SHA1, new Uint8Array([5, 5]));
+    const previewed = await play();
+    expect(previewed.canStop()).toBe(false);
+  });
+});
+
+/** Save memory that a core formats before any game saves, as an N64 core does. */
+const FORMATTED = [7, 0];
+
+/** A 128 KiB PlayStation memory card whose first block has this state. */
+const psxCard = (firstBlockState: number) => {
+  const card = new Uint8Array(128 * 1024);
+  card.set([0x4d, 0x43]);
+  for (let block = 1; block <= 15; block += 1) card[block * 128] = 0xa0;
+  card[128] = firstBlockState;
+  return card;
+};
+
+describe("save memory that no game has changed", () => {
+  type Player = Awaited<ReturnType<typeof play>>;
+  const writes = {
+    "the Stop": () => flushEmulatorPlayerSave(SHA1),
+    "the periodic write": async (player: Player) => {
+      player.gameManager.saveSaveFiles();
+      await settle();
+    },
+    "hiding the tab": (player: Player) => player.send({ kind: "visibility-pause" }),
+  };
+
+  it.each(Object.entries(writes))("is not stored by %s", async (_name, write) => {
+    for (const blank of [FORMATTED, BLANK]) {
+      const player = await play({ blank });
+      await player.checks();
+      await write(player);
+      await settle();
+      expect(await stored()).toBeUndefined();
+    }
+  });
+
+  it("is not stored by a later run, which finds it in EmulatorJS's copy of the save", async () => {
+    const browserStorage = new Map<string, string>();
+    await play({ blank: FORMATTED, browserStorage });
+    const player = await play({
+      blank: FORMATTED,
+      browserStorage,
+      prepare: ({ gameManager }) => gameManager.FS.writeFile(gameManager.getSaveFilePath(), new Uint8Array(FORMATTED)),
+    });
+    await flushEmulatorPlayerSave(SHA1);
+    await player.send({ kind: "visibility-pause" });
+    expect(await stored()).toBeUndefined();
+  });
+
+  it("is stored when EmulatorJS's copy holds it from a run that did not make it", async () => {
+    await play({
+      prepare: ({ gameManager }) => gameManager.FS.writeFile(gameManager.getSaveFilePath(), new Uint8Array(FORMATTED)),
+      blank: FORMATTED,
+    });
+    await flushEmulatorPlayerSave(SHA1);
+    expect(await stored()).toEqual(FORMATTED);
+  });
+
+  it("does not hold back a save made before the player has its stored save", async () => {
+    const player = await play({ blank: FORMATTED, onStart: ({ saveInGame }) => saveInGame([3, 4]) });
+    await player.checks();
+    expect(await stored()).toEqual([3, 4]);
+  });
+
+  it("is stored once a game has changed it and then changed it back", async () => {
+    const player = await play({ blank: FORMATTED });
+    player.saveInGame([3, 4]);
+    await player.checks();
+    player.saveInGame(FORMATTED);
+    await player.checks();
+    expect(await stored()).toEqual(FORMATTED);
+  });
+
+  it("stores no new PlayStation card that the core wrote after it started", async () => {
+    const player = await play({ core: "psx" });
+    player.saveInGame(psxCard(0xa0));
+    await player.send({ kind: "visibility-pause" });
+    await flushEmulatorPlayerSave(SHA1);
+    expect(await stored()).toBeUndefined();
+  });
+
+  it("stores a PlayStation card whose save the player deleted", async () => {
+    const player = await play({ core: "psx" });
+    player.saveInGame(psxCard(0xa1));
+    await flushEmulatorPlayerSave(SHA1);
+    expect((await stored())?.[128]).toBe(0xa1);
+  });
+});

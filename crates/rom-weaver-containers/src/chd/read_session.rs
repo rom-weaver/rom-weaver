@@ -19,7 +19,7 @@ impl ChdReadSession {
     pub(super) fn open(source: &Path, parent_source: Option<&Path>) -> Result<Self> {
         Self::open_rust(source, parent_source).map_err(|rust_error| {
             RomWeaverError::Validation(format!(
-                "failed to open chd `{}` with rust backend ({rust_error})",
+                "failed to open chd `{}`: {rust_error}",
                 source.display()
             ))
         })
@@ -128,8 +128,8 @@ impl ChdReadSession {
         self.header
     }
 
-    /// The overall SHA-1 this CHD's header should carry if its data hashes to `raw_sha1`: the
-    /// data SHA-1 combined with every checksummed metadata entry, as chdman computes it.
+    /// Computes the overall SHA-1 the header should carry if its data hashes to `raw_sha1`.
+    /// As chdman does, it combines that with every checksummed metadata entry.
     pub(super) fn overall_sha1_for_raw(&self, raw_sha1: [u8; 20]) -> Result<[u8; 20]> {
         let mut chd = Self::open_rust_chd(&self.source, self.parent_source.as_deref())
             .map_err(RomWeaverError::Validation)?;
@@ -141,14 +141,14 @@ impl ChdReadSession {
         })
     }
 
-    /// Fails before any decode when a differential CHD was opened without its parent, rather than
-    /// at the first hunk it shares with the parent, so the error says what is missing.
+    /// Fails before any decode when a differential CHD lacks its parent.
+    /// So the error names what is missing, instead of failing at the first shared hunk.
     pub(super) fn require_parent_for_decode(&self) -> Result<()> {
         match (self.header.parent_sha1, &self.parent_source) {
             (Some(parent_sha1), None) => {
                 debug!(source = %self.source.display(), "chd decode refused: parent chd missing");
                 Err(RomWeaverError::Validation(format!(
-                    "`{}` is a differential chd that stores only what differs from its parent (sha1 {}); pass that parent chd with --parent",
+                    "`{}` is a differential chd that stores only what differs from its parent (sha1 {}); pass that parent chd with --parent to `extract`, `convert`, or `verify`",
                     self.source.display(),
                     hex_sha1(parent_sha1)
                 )))
@@ -169,7 +169,6 @@ impl ChdReadSession {
         reader_metadata.stored_hunk_crc16s(count)
     }
 
-    /// Decodes one hunk.
     pub(super) fn read_hunk(&self, hunk_index: u32) -> Result<Vec<u8>> {
         let ChdReadBackend::Rust {
             reader_metadata, ..
@@ -254,8 +253,8 @@ impl ChdReadSession {
         })
     }
 
-    /// Explains a parent the child refused: either the child is not differential at all, or it
-    /// was made against a different parent. Names both SHA-1s so the right parent can be found.
+    /// Explains why a child refused its parent: not differential, or built against another.
+    /// Names both SHA-1s so the right parent can be found.
     /// `None` when the child's header cannot be reread, leaving the decoder's own error.
     fn parent_mismatch_message(
         source: &Path,

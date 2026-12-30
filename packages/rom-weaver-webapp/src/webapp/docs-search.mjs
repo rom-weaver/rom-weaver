@@ -18,10 +18,25 @@ const normalizeSearchText = (value) =>
 /** @param {string} value */
 const searchTokens = (value) => normalizeSearchText(value).match(/[\p{Letter}\p{Number}]+/gu) ?? [];
 
+// Words nearly every guide holds. They would let "how to open a rar" match guides that never say "rar".
+const STOP_WORDS = new Set(
+  "a an and are as at be by can do does for from how i in is it me my of on or the to what where which with you your".split(
+    " ",
+  ),
+);
+
+/** The words a query is scored on: all of them for a flag or when only stop words are left. @param {string} query */
+const queryWords = (query) => {
+  const tokens = searchTokens(query);
+  if (isFlagQuery(query)) return tokens;
+  const words = tokens.filter((token) => !STOP_WORDS.has(token));
+  return words.length ? words : tokens;
+};
+
 // A CLI flag (`--expect-in`, `-o`) or a pasted sentence is also searched as
-// written. The tokenizer splits `--expect-in` into words that appear in nearly
-// every guide, so only the exact text separates the option's documentation
-// from prose that merely says "expect".
+// written. The tokenizer splits `--expect-in` into words found in nearly every
+// guide. Only the exact text tells the option's docs apart from prose that says
+// "expect".
 const FLAG_QUERY = /(?:^|\s)--?[\p{Letter}\p{Number}]/u;
 const LITERAL_EDGE = /[\p{Letter}\p{Number}-]/u;
 const LITERAL_PUNCTUATION = /** @type {Record<string, string>} */ ({
@@ -117,12 +132,15 @@ const editDistance = (left, right, maximum) => {
   return previous[right.length] ?? maximum + 1;
 };
 
+// One wrong letter in a shorter word is usually another word: "m3u" and "msu".
+const FUZZY_MIN_WORD = 4;
+
 /** @param {string} query @param {string} candidate */
 const tokenMatchScore = (query, candidate) => {
   if (query === candidate) return 1;
   if (candidate.startsWith(query)) return 0.86;
   if (candidate.includes(query)) return 0.72;
-  if (query.length < 3) return 0;
+  if (query.length < FUZZY_MIN_WORD) return 0;
   return editDistance(query, candidate, 1) === 1 ? 0.58 : 0;
 };
 
@@ -258,9 +276,8 @@ const SUBHEADING = /<h([3-6])\b[^>]*\bid="([^"]+)"[^>]*>([\s\S]*?)<\/h\1>/g;
 const HEADING_MARK = "\u0001";
 
 /**
- * A section's plain text plus the `<h3>`-`<h6>` headings inside it, each with
- * the offset where its label starts in that text, so a match deep in a long
- * section can link to the nearest heading instead of the top of the section.
+ * A section's plain text, plus its `<h3>`-`<h6>` headings with each label's offset.
+ * A deep match links to the nearest heading, not the section top.
  * @param {string} html @returns {{ headings: SearchHeading[], text: string }}
  */
 const sectionText = (html) => {
@@ -340,8 +357,8 @@ const literalText = (entry) => {
 // quarter of its words go unmatched; short queries still need every word.
 const LONG_QUERY_TOKENS = 5;
 const LONG_QUERY_COVERAGE = 0.75;
-// Bonuses on top of the token score, which is at most 4: an exact phrase in a
-// heading or in the text, or a flag's start while it is still being typed.
+// Bonuses add to the token score, which is at most 4. An exact phrase in a heading
+// or text earns one. So does a flag's start while typing.
 const LITERAL_LABEL_BONUS = 3;
 const LITERAL_TEXT_BONUS = 2;
 const LITERAL_PREFIX_BONUS = 3;
@@ -412,6 +429,44 @@ const headingAt = (entry, offset) => {
   return found;
 };
 
+/** @param {SearchRoute} route @param {SearchEntry} entry @param {string} headingLabels */
+const entrySearchFields = (route, entry, headingLabels) =>
+  entry.id === null
+    ? [
+        { tokens: searchTokens(route.title), weight: 4 },
+        { tokens: searchTokens(route.label), weight: 3 },
+        { tokens: searchTokens(entry.label), weight: 4 },
+        { tokens: searchTokens(route.description), weight: 2 },
+        { tokens: searchTokens(headingLabels), weight: 3 },
+        { tokens: searchTokens(entry.text), weight: 1 },
+      ]
+    : [
+        { tokens: searchTokens(entry.label), weight: 4 },
+        { tokens: searchTokens(headingLabels), weight: 3 },
+        { tokens: searchTokens(entry.text), weight: 1 },
+      ];
+
+/**
+ * The entry's score once an exact match of the literal in its text is counted.
+ * @param {number} score the token score
+ * @param {{ route: SearchRoute, entry: SearchEntry, headingLabels: string }} match
+ * @param {SearchLiteral} literal
+ */
+const scoreExactLiteral = (score, { route, entry, headingLabels }, literal) => {
+  const inLabel = [entry.label, headingLabels].some(
+    (label) => locateLiteral(normalizeLiteral(label).text, literal)?.exact,
+  );
+  if (!literal.flag) return score + (inLabel ? LITERAL_LABEL_BONUS : LITERAL_TEXT_BONUS);
+  const repeats = countLiteral(literalText(entry), literal) - 1;
+  const inReference = route.slug === "docs/cli" ? FLAG_REFERENCE_BONUS : 0;
+  return (
+    FLAG_SCORE +
+    inReference +
+    (inLabel ? FLAG_LABEL_BONUS : 0) +
+    FLAG_REPEAT_BONUS * Math.min(repeats, FLAG_REPEAT_LIMIT)
+  );
+};
+
 /**
  * @param {readonly SearchRoute[]} routes
  * @param {string} query
@@ -419,7 +474,7 @@ const headingAt = (entry, offset) => {
  * @returns {Array<{ entry: SearchEntry, exact: boolean, heading: SearchHeading | null, route: SearchRoute, score: number, snippet: string }>}
  */
 const searchDocs = (routes, query, limit = 8) => {
-  const queryTokens = searchTokens(query);
+  const queryTokens = queryWords(query);
   if (!queryTokens.length) return [];
   const required =
     queryTokens.length >= LONG_QUERY_TOKENS ? Math.ceil(queryTokens.length * LONG_QUERY_COVERAGE) : queryTokens.length;
@@ -430,38 +485,11 @@ const searchDocs = (routes, query, limit = 8) => {
   routes.forEach((route, routeIndex) => {
     route.searchEntries.forEach((entry, entryIndex) => {
       const headingLabels = (entry.headings ?? []).map((heading) => heading.label).join(" ");
-      const fields =
-        entry.id === null
-          ? [
-              { tokens: searchTokens(route.title), weight: 4 },
-              { tokens: searchTokens(route.label), weight: 3 },
-              { tokens: searchTokens(entry.label), weight: 4 },
-              { tokens: searchTokens(route.description), weight: 2 },
-              { tokens: searchTokens(headingLabels), weight: 3 },
-              { tokens: searchTokens(entry.text), weight: 1 },
-            ]
-          : [
-              { tokens: searchTokens(entry.label), weight: 4 },
-              { tokens: searchTokens(headingLabels), weight: 3 },
-              { tokens: searchTokens(entry.text), weight: 1 },
-            ];
-      let score = scoreEntry(queryTokens, fields, required);
+      let score = scoreEntry(queryTokens, entrySearchFields(route, entry, headingLabels), required);
       if (score === 0) return;
       const literalMatch = literal ? locateLiteral(literalText(entry), literal) : null;
-      if (literalMatch?.exact && literal) {
-        const inLabel = [entry.label, headingLabels].some(
-          (label) => locateLiteral(normalizeLiteral(label).text, literal)?.exact,
-        );
-        if (literal.flag) {
-          const repeats = countLiteral(literalText(entry), literal) - 1;
-          const inReference = route.slug === "docs/cli" ? FLAG_REFERENCE_BONUS : 0;
-          score =
-            FLAG_SCORE +
-            inReference +
-            (inLabel ? FLAG_LABEL_BONUS : 0) +
-            FLAG_REPEAT_BONUS * Math.min(repeats, FLAG_REPEAT_LIMIT);
-        } else score += inLabel ? LITERAL_LABEL_BONUS : LITERAL_TEXT_BONUS;
-      } else if (literalMatch) score += LITERAL_PREFIX_BONUS;
+      if (literalMatch?.exact && literal) score = scoreExactLiteral(score, { route, entry, headingLabels }, literal);
+      else if (literalMatch) score += LITERAL_PREFIX_BONUS;
       matches.push({ entry, literalMatch, route, routeIndex, entryIndex, score });
     });
   });
@@ -475,7 +503,10 @@ const searchDocs = (routes, query, limit = 8) => {
     .map(({ entry, literalMatch, route, score }) => {
       const { excerptAt, floor, offset } = matchOffset(entry, query, queryTokens, required, literalMatch);
       const heading = headingAt(entry, offset);
-      const snippet = createSnippet(entry.text, query, excerptAt, floor ?? heading?.offset);
+      // A page's text opens with its title, which labels the result already.
+      const titleEnd = entry.id === null && entry.text.startsWith(`${entry.label} `) ? entry.label.length + 1 : 0;
+      const start = titleEnd ? Math.max(excerptAt ?? 0, titleEnd) : excerptAt;
+      const snippet = createSnippet(entry.text, query, start, Math.max(floor ?? heading?.offset ?? 0, titleEnd));
       return { entry, exact: Boolean(literalMatch?.exact), heading, route, score, snippet };
     });
 };

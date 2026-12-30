@@ -7,22 +7,34 @@ import { test } from "node:test";
 import { MARKDOWN_ROUTES } from "../functions/markdown-routes.js";
 import { DOC_ROUTES } from "../src/webapp/docs-pages.mjs";
 import { DOC_SOURCES } from "../src/webapp/docs-routing.mjs";
+import { escapeHtml } from "../src/webapp/escape-html.mjs";
 import {
   ALPHA_WORKFLOW_ROUTES,
+  CHANGELOG_DATA_SCRIPT_ID,
+  createLocalizedWorkflowRoute,
+  LEGACY_WORKFLOW_ROUTES,
+  localizedWorkflowSlug,
+  ORGANIZATION_ID,
   WHATS_NEW_ROUTE,
   WORKFLOW_ENTRY_ROUTES,
+  WORKFLOW_LOCALES,
   readWorkflowEntryFromPathname,
   WORKFLOW_SEO_ROUTES,
+  workflowLanguageAlternates,
+  workflowOgLocales,
 } from "../src/webapp/workflow-seo.mjs";
+import { readRouteSocialCards } from "./route-social-cards.mjs";
 import { documentNodes, parseDocument } from "./html-document.mjs";
 import { applyChannelIdentity } from "./vite-config/channel.mjs";
 import { rootDir } from "./vite-config/paths.mjs";
 import { redirectSourcePaths } from "./vite-config/root-static-assets.mjs";
 import {
+  applyWorkflowLocaleHtml,
   createNotFoundHtml,
   createPageRouteHtml,
   createRobotsSource,
   createSitemapSource,
+  createWhatsNewRouteHtml,
   createWorkflowRouteHtml,
   createWorkflowMarkdown,
   injectLdJson,
@@ -84,15 +96,154 @@ test("workflow descriptions propagate to metadata and structured data", () => {
 test("redirectSourcePaths includes trailing-slash canonical routes but not root", () => {
   const paths = new Set(redirectSourcePaths());
   assert.ok(!paths.has("/"));
-  for (const expected of ["/docs/", "/docs/create-bundles/", "/apply-rom-patches/", "/apply-cheats/"]) {
+  for (const expected of [
+    "/docs/",
+    "/docs/create-bundles/",
+    "/apply-rom-patches/",
+    "/apply-cheats/",
+    "/whats-new/",
+    "/tools",
+    "/tools.md",
+  ]) {
     assert.ok(paths.has(expected), expected);
   }
+});
+
+test("redirectSourcePaths includes localized trailing-slash routes but not their canonical pages", () => {
+  const paths = new Set(redirectSourcePaths());
+  for (const expected of [
+    "/es/",
+    "/de/",
+    "/pt-br/",
+    "/es/apply-rom-patches/",
+    "/es/apply-cheats/",
+    "/de/weave-rom-patches/",
+    "/de/rom-save-editor/",
+    "/pt-br/rom-emulator/",
+    "/pt-br/convert-save/",
+  ]) {
+    assert.ok(paths.has(expected), expected);
+  }
+  for (const canonical of ["/es", "/de", "/pt-br", "/es/apply-rom-patches", "/pt-br/apply-cheats"]) {
+    assert.ok(!paths.has(canonical), canonical);
+  }
+});
+
+test("shared Organization node links site, app, and documentation structured data", () => {
+  const organization = {
+    "@id": ORGANIZATION_ID,
+    "@type": "Organization",
+    logo: "https://rom-weaver.com/icon-512.png",
+    name: "rom-weaver",
+    sameAs: ["https://github.com/rom-weaver/rom-weaver", "https://www.npmjs.com/package/rom-weaver"],
+    url: "https://rom-weaver.com/",
+  };
+  const graphOf = (html) =>
+    JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/)?.[1])["@graph"];
+  const homeGraph = graphOf(
+    injectLdJson(
+      createWorkflowRouteHtml(routeShell, WORKFLOW_SEO_ROUTES.home, "prod", ""),
+      WORKFLOW_SEO_ROUTES.home,
+      true,
+    ),
+  );
+  assert.deepEqual(
+    homeGraph.find((entry) => entry["@type"] === "Organization"),
+    organization,
+  );
+  const website = homeGraph.find((entry) => entry["@type"] === "WebSite");
+  const application = homeGraph.find((entry) => entry["@type"] === "SoftwareApplication");
+  assert.deepEqual(website.publisher, { "@id": ORGANIZATION_ID });
+  assert.equal(application.author["@id"], ORGANIZATION_ID);
+  assert.equal(application.publisher["@id"], ORGANIZATION_ID);
+  assert.equal(application.isAccessibleForFree, true);
+  assert.equal(application.image, "https://rom-weaver.com/social-preview.png");
+  assert.equal(application.browserRequirements, "Requires JavaScript and WebAssembly.");
+  assert.equal(
+    homeGraph.some((entry) => entry["@type"] === "BreadcrumbList"),
+    false,
+  );
+
+  for (const route of [...Object.values(WORKFLOW_SEO_ROUTES), ...Object.values(WORKFLOW_ENTRY_ROUTES)]) {
+    if (!route.slug) continue;
+    const graph = graphOf(injectLdJson(createWorkflowRouteHtml(routeShell, route, "prod", ""), route));
+    assert.ok(graph.some((entry) => entry["@type"] === "Organization" && entry["@id"] === ORGANIZATION_ID));
+    const app = graph.find((entry) => entry["@type"] === "SoftwareApplication");
+    assert.equal(app.image, `https://rom-weaver.com/social/${route.slug.replaceAll("/", "-")}.png`, route.slug);
+    const breadcrumb = graph.find((entry) => entry["@type"] === "BreadcrumbList");
+    assert.deepEqual(breadcrumb.itemListElement, [
+      { "@type": "ListItem", item: "https://rom-weaver.com/", name: "rom-weaver", position: 1 },
+      {
+        "@type": "ListItem",
+        item: `https://rom-weaver.com/${route.slug}`,
+        name: route.title.replace(" | rom-weaver", ""),
+        position: 2,
+      },
+    ]);
+  }
+});
+
+test("retired /tools links follow the legacy workflow alias handling", () => {
+  assert.equal(LEGACY_WORKFLOW_ROUTES.tools, "ppf-undo");
+});
+
+test("What's new embeds its data and structured data in the page", () => {
+  const changelog = [
+    {
+      date: "",
+      hash: "release",
+      release: {
+        changelogUrl: "https://github.com/rom-weaver/rom-weaver/blob/main/CHANGELOG.md",
+        notes: [
+          {
+            groups: [
+              {
+                entries: [{ summary: "A release note </script><script>alert(1)</script> $& $' $` $$" }],
+                title: "Fixes",
+              },
+            ],
+            version: "9.9.9",
+          },
+        ],
+        repositoryUrl: "https://github.com/rom-weaver/rom-weaver",
+        truncated: false,
+        version: "9.9.9",
+      },
+      subject: "release",
+    },
+  ];
+  const html = createWhatsNewRouteHtml({
+    channel: "prod",
+    channelLabel: "",
+    changelog,
+    html: routeShell,
+    route: WHATS_NEW_ROUTE,
+  });
+  assert.ok(!html.includes("<script>alert(1)</script>"));
+  const dataScript = new RegExp(
+    `<script id="${CHANGELOG_DATA_SCRIPT_ID}" type="application/json">([\\s\\S]*?)</script>`,
+  ).exec(html)?.[1];
+  assert.deepEqual(JSON.parse(dataScript), changelog);
+  const graph = JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/)?.[1])["@graph"];
+  assert.ok(graph.some((entry) => entry["@type"] === "Organization" && entry["@id"] === ORGANIZATION_ID));
+  assert.equal(graph.find((entry) => entry["@type"] === "CollectionPage").publisher["@id"], ORGANIZATION_ID);
+  assert.deepEqual(graph.find((entry) => entry["@type"] === "BreadcrumbList").itemListElement, [
+    { "@type": "ListItem", item: "https://rom-weaver.com/", name: "rom-weaver", position: 1 },
+    { "@type": "ListItem", item: "https://rom-weaver.com/whats-new", name: "What's new", position: 2 },
+  ]);
 });
 
 test("every indexed workflow meta description fits within 155 characters", () => {
   const tooLong = [...Object.values(WORKFLOW_SEO_ROUTES), ...Object.values(WORKFLOW_ENTRY_ROUTES)]
     .filter((route) => route.description.length > 155)
     .map((route) => `${route.slug || "home"} (${route.description.length})`);
+  assert.deepEqual(tooLong, []);
+});
+
+test("every doc meta description fits within 160 characters", () => {
+  const tooLong = DOC_ROUTES.filter((route) => route.description.length > 160).map(
+    (route) => `${route.slug} (${route.description.length})`,
+  );
   assert.deepEqual(tooLong, []);
 });
 
@@ -120,6 +271,21 @@ test("every workflow lastmod source path exists on disk and covers every indexed
   }
 });
 
+test("translated guides link to localized tool routes and leave other links alone", () => {
+  const htmlOf = (slug) => DOC_ROUTES.find((route) => route.slug === slug)?.html ?? "";
+  const spanishApply = htmlOf("docs/es/apply-rom-patches");
+  assert.ok(spanishApply.includes('href="/es/apply-rom-patches"'), "Spanish Apply link");
+  assert.ok(!spanishApply.includes('href="/apply-rom-patches"'), "Spanish Apply must not link English tool");
+  assert.ok(spanishApply.includes('href="/es/apply-rom-patches?guide=apply"'), "Spanish guided Apply query");
+  assert.ok(spanishApply.includes('href="/es/file-checksum"'), "Spanish checksum tool link");
+  assert.ok(spanishApply.includes('href="/docs/apply-ppf-patch"'), "Spanish guide links English PPF guide");
+  assert.ok(htmlOf("docs/es/apply-bps-patch").includes('href="/hello-world.nes"'), "Spanish sample link stays global");
+  assert.ok(htmlOf("docs/pt-br/extract-z3ds").includes('href="/pt-br/extract-files"'), "Portuguese Extract link");
+  assert.ok(htmlOf("docs/de/convert-to-chd").includes('href="/de/compress-files?output=chd"'), "German Compress link");
+  assert.ok(htmlOf("docs/id/extract-z3ds").includes('href="/id/extract-files"'), "Indonesian Extract link");
+  assert.ok(htmlOf("docs/fr/extract-z3ds").includes('href="/fr/extract-files"'), "French Extract link");
+});
+
 test("public workflow descriptions advertise standard cheat capabilities", () => {
   assert.ok(WORKFLOW_SEO_ROUTES.patcher.description.includes("Add supported cheat codes"));
   assert.ok(WORKFLOW_SEO_ROUTES.patcher.description.includes("Try sample files"));
@@ -132,7 +298,9 @@ test("public workflow descriptions advertise standard cheat capabilities", () =>
 
 test("sitemap lastmod values are ISO dates or absent, and never on a Markdown URL", () => {
   const sitemap = createSitemapSource();
-  for (const [, location, lastmod] of sitemap.matchAll(/<loc>(.*?)<\/loc>(?:<lastmod>(.*?)<\/lastmod>)?/g)) {
+  const entries = [...sitemap.matchAll(/<loc>(.*?)<\/loc>(?:<lastmod>(.*?)<\/lastmod>)?/g)];
+  assert.ok(entries.length > 0, "the sitemap lists pages");
+  for (const [, location, lastmod] of entries) {
     assert.ok(!location.endsWith(".md"), location);
     if (lastmod) assert.match(lastmod, /^\d{4}-\d{2}-\d{2}(?:T[\d:.]+Z)?$/, location);
   }
@@ -198,11 +366,12 @@ test("workflow pages take their lastmod from their own view sources without shar
   assert.ok(lastmodAfterGuides("").startsWith("2026-02-01"), lastmodAfterGuides(""));
 });
 
-test("the Notices entry takes the injected generated-page date, and none when it is unknown", () => {
-  const notices = (sitemap) =>
-    sitemap.match(/<loc>https:\/\/rom-weaver.com\/docs\/notices<\/loc><lastmod>([^<]+)<\/lastmod>/)?.[1];
-  assert.equal(notices(createSitemapSource({ generatedLastmod: "2026-01-02" })), "2026-01-02");
-  assert.doesNotMatch(createSitemapSource({ generatedLastmod: null }), /docs\/notices<\/loc><lastmod>/);
+test("noindex docs are omitted from the sitemap", () => {
+  const sitemap = createSitemapSource({ generatedLastmod: "2026-01-02" });
+  for (const route of DOC_ROUTES.filter((entry) => entry.noindex)) {
+    assert.ok(!sitemap.includes(`<loc>https://rom-weaver.com/${route.slug}</loc>`), route.slug);
+  }
+  assert.ok(sitemap.includes("<loc>https://rom-weaver.com/docs/faq</loc>"));
 });
 
 test("the What's new entry takes the newest dated release, and none when no release has a date", (context) => {
@@ -224,6 +393,54 @@ test("the What's new entry takes the newest dated release, and none when no rele
     whatsNewWith("# Changelog\n\n## [3.0.0](https://example.com/3.0.0)\n\n* c\n"),
     "<url><loc>https://rom-weaver.com/whats-new</loc></url>",
   );
+});
+
+test("the sitemap declares xhtml and links every translation with x-default", () => {
+  const sitemap = createSitemapSource();
+  assert.ok(
+    sitemap.startsWith(
+      '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">',
+    ),
+  );
+  const translatedEntry =
+    /<url><loc>https:\/\/rom-weaver\.com\/docs\/extract-chd<\/loc>[\s\S]*?<\/url>/.exec(sitemap)?.[0] ?? "";
+  for (const [hreflang, slug] of [
+    ["en", "docs/extract-chd"],
+    ["pt-BR", "docs/pt-br/extract-chd"],
+    ["es", "docs/es/extract-chd"],
+    ["id", "docs/id/extract-chd"],
+    ["de", "docs/de/extract-chd"],
+    ["fr", "docs/fr/extract-chd"],
+    ["x-default", "docs/extract-chd"],
+  ]) {
+    assert.ok(
+      translatedEntry.includes(
+        `<xhtml:link rel="alternate" hreflang="${hreflang}" href="https://rom-weaver.com/${slug}" />`,
+      ),
+      hreflang,
+    );
+  }
+  const expandedEntry =
+    /<url><loc>https:\/\/rom-weaver\.com\/docs\/play-roms<\/loc>[\s\S]*?<\/url>/.exec(sitemap)?.[0] ?? "";
+  for (const [hreflang, slug] of [
+    ["en", "docs/play-roms"],
+    ["pt-BR", "docs/pt-br/play-roms"],
+    ["es", "docs/es/play-roms"],
+    ["id", "docs/id/play-roms"],
+    ["de", "docs/de/play-roms"],
+    ["fr", "docs/fr/play-roms"],
+    ["x-default", "docs/play-roms"],
+  ]) {
+    assert.ok(
+      expandedEntry.includes(
+        `<xhtml:link rel="alternate" hreflang="${hreflang}" href="https://rom-weaver.com/${slug}" />`,
+      ),
+      `play-roms ${hreflang}`,
+    );
+  }
+  const untranslatedEntry =
+    /<url><loc>https:\/\/rom-weaver\.com\/docs\/faq<\/loc>[\s\S]*?<\/url>/.exec(sitemap)?.[0] ?? "";
+  assert.ok(!untranslatedEntry.includes("xhtml:link"));
 });
 
 test("the sitemap includes the public compression workflow", () => {
@@ -432,5 +649,184 @@ test("renamed workflows emit only descriptive canonical URLs", () => {
     assert.ok(html.includes(`rel="canonical" href="https://rom-weaver.com/${slug}"`), view);
     assert.ok(!createSitemapSource().includes(`<loc>https://rom-weaver.com/${legacy}</loc>`), legacy);
     assert.ok(createWorkflowMarkdown(route).startsWith(`Canonical: https://rom-weaver.com/${slug}\n`), view);
+  }
+});
+
+test("localized workflow metadata stays within SEO title and description limits", () => {
+  const routes = [...Object.values(WORKFLOW_SEO_ROUTES), ...Object.values(WORKFLOW_ENTRY_ROUTES)];
+  for (const locale of WORKFLOW_LOCALES) {
+    const titles = new Set();
+    const descriptions = new Set();
+    for (const route of routes) {
+      const localized = createLocalizedWorkflowRoute(route, locale.code);
+      const name = `${locale.code}/${route.slug || "home"}`;
+      assert.ok(localized.title.length <= 60, `${name} title is ${localized.title.length} characters`);
+      assert.ok(
+        localized.description.length >= 100 && localized.description.length <= 155,
+        `${name} description is ${localized.description.length} characters`,
+      );
+      assert.ok(localized.title.includes("rom-weaver"), `${name} title names the brand`);
+      titles.add(localized.title);
+      descriptions.add(localized.description);
+    }
+    assert.equal(titles.size, routes.length, `${locale.code} titles are unique`);
+    assert.equal(descriptions.size, routes.length, `${locale.code} descriptions are unique`);
+  }
+});
+
+test("localized workflow pages carry hreflang, localized Open Graph, structured data, and social cards", () => {
+  const shell = routeShell.replace("</head>", '<meta property="og:locale" content="en_US">\n</head>');
+  for (const locale of WORKFLOW_LOCALES) {
+    for (const baseRoute of [...Object.values(WORKFLOW_SEO_ROUTES), ...Object.values(WORKFLOW_ENTRY_ROUTES)]) {
+      const route = createLocalizedWorkflowRoute(baseRoute, locale.code);
+      const html = injectLdJson(createWorkflowRouteHtml(shell, route, "prod", ""), route, baseRoute.slug === "");
+      const name = `${locale.code}/${baseRoute.slug || "home"}`;
+      const canonical = `https://rom-weaver.com/${route.slug}`;
+
+      assert.ok(html.includes(`<title>${escapeHtml(route.title)}</title>`), `${name} title`);
+      assert.ok(html.includes(`<link rel="canonical" href="${canonical}">`), `${name} canonical`);
+      assert.ok(
+        html.includes(`<meta name="description" content="${escapeHtml(route.description)}">`),
+        `${name} description`,
+      );
+      assert.ok(html.includes(`property="og:locale" content="${locale.ogLocale}"`), `${name} og:locale`);
+      for (const alternate of workflowOgLocales(locale.code).alternates) {
+        assert.ok(
+          html.includes(`<meta property="og:locale:alternate" content="${alternate}" />`),
+          `${name} og:locale:alternate ${alternate}`,
+        );
+      }
+      for (const alternate of workflowLanguageAlternates(baseRoute.slug)) {
+        assert.ok(
+          html.includes(
+            `<link rel="alternate" hreflang="${alternate.hreflang}" href="https://rom-weaver.com/${alternate.slug}" />`,
+          ),
+          `${name} ${alternate.hreflang} alternate`,
+        );
+      }
+      assert.ok(!html.includes('type="text/markdown"'), `${name} omits a missing localized Markdown twin`);
+
+      const graph = JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/)?.[1])["@graph"];
+      const application = graph.find((entry) => entry["@type"] === "SoftwareApplication");
+      assert.equal(application.inLanguage, locale.hreflang, `${name} inLanguage`);
+      assert.equal(application.description, route.description, `${name} JSON-LD description`);
+      assert.equal(application.url, canonical, `${name} JSON-LD URL`);
+      assert.equal(
+        application.name,
+        baseRoute.slug === "" ? "rom-weaver" : route.title.replace(" | rom-weaver", ""),
+        `${name} JSON-LD name`,
+      );
+      assert.equal(
+        application.image,
+        `https://rom-weaver.com/${baseRoute.slug ? `social/${locale.code}-${baseRoute.slug}.png` : "social-preview.png"}`,
+        `${name} JSON-LD image`,
+      );
+      const breadcrumb = graph.find((entry) => entry["@type"] === "BreadcrumbList");
+      if (baseRoute.slug === "") {
+        assert.equal(breadcrumb, undefined, `${name} home breadcrumb`);
+        assert.ok(
+          graph.some((entry) => entry["@type"] === "WebSite"),
+          `${name} home WebSite`,
+        );
+      } else {
+        assert.deepEqual(breadcrumb.itemListElement[1], {
+          "@type": "ListItem",
+          item: canonical,
+          name: route.title.replace(" | rom-weaver", ""),
+          position: 2,
+        });
+      }
+    }
+  }
+});
+
+test("English workflow pages link every localized version and keep their Markdown twin", () => {
+  for (const route of [...Object.values(WORKFLOW_SEO_ROUTES), ...Object.values(WORKFLOW_ENTRY_ROUTES)]) {
+    const html = createWorkflowRouteHtml(routeShell, route, "prod", "");
+    const name = route.slug || "home";
+    for (const alternate of workflowLanguageAlternates(route.slug)) {
+      assert.ok(
+        html.includes(
+          `<link rel="alternate" hreflang="${alternate.hreflang}" href="https://rom-weaver.com/${alternate.slug}" />`,
+        ),
+        `${name} ${alternate.hreflang} alternate`,
+      );
+    }
+    for (const alternate of ["es_ES", "de_DE", "pt_BR", "id_ID", "fr_FR"]) {
+      assert.ok(html.includes(`property="og:locale:alternate" content="${alternate}"`), `${name} ${alternate}`);
+    }
+    assert.ok(html.includes(`type="text/markdown" href="/${route.slug || "index"}.md"`), `${name} Markdown link`);
+  }
+});
+
+test("the sitemap lists every localized workflow page with full alternates", () => {
+  const sitemap = createSitemapSource();
+  for (const route of [...Object.values(WORKFLOW_SEO_ROUTES), ...Object.values(WORKFLOW_ENTRY_ROUTES)]) {
+    const alternates = workflowLanguageAlternates(route.slug);
+    for (const slug of [
+      route.slug,
+      ...WORKFLOW_LOCALES.map((locale) => localizedWorkflowSlug(route.slug, locale.code)),
+    ]) {
+      const entry = new RegExp(
+        `<url><loc>https://rom-weaver\\.com/${slug}</loc>(?:<lastmod>[^<]+</lastmod>)?([\\s\\S]*?)</url>`,
+      ).exec(sitemap)?.[1];
+      assert.ok(entry, `${slug || "home"} sitemap entry`);
+      for (const alternate of alternates) {
+        assert.ok(
+          entry.includes(
+            `<xhtml:link rel="alternate" hreflang="${alternate.hreflang}" href="https://rom-weaver.com/${alternate.slug}" />`,
+          ),
+          `${slug || "home"} sitemap ${alternate.hreflang} alternate`,
+        );
+      }
+    }
+  }
+  const locations = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map((match) => match[1]);
+  assert.equal(locations.length, new Set(locations).size);
+});
+
+test("localized route social cards ship with localized labels and titles", () => {
+  const cards = readRouteSocialCards();
+  const card = (path) => cards.find((entry) => entry.path === path);
+  assert.deepEqual(card("social/es-apply-rom-patches.png"), {
+    label: "Herramienta gratis en línea",
+    lang: "es",
+    path: "social/es-apply-rom-patches.png",
+    title: "Parcheador de ROM online: BPS, IPS, UPS y PPF",
+  });
+  assert.deepEqual(card("social/de-rom-save-editor.png"), {
+    label: "Kostenloses Online-Tool",
+    lang: "de",
+    path: "social/de-rom-save-editor.png",
+    title: "Savegame-Editor online: Pokémon, Zelda & mehr",
+  });
+  assert.equal(card("social/pt-br-apply-cheats.png")?.lang, "pt-BR");
+  assert.equal(card("social/es.png"), undefined);
+  assert.equal(new Set(cards.map((entry) => entry.path)).size, cards.length);
+});
+
+test("localized documents get BCP-47 page language and the UI shell language", () => {
+  const shell = '<html data-channel="prod" lang="en" translate="no"></html>';
+  assert.equal(
+    applyWorkflowLocaleHtml(shell, "pt-br"),
+    '<html data-channel="prod" lang="pt-BR" data-shell-language="pt-br" translate="no"></html>',
+  );
+  assert.equal(applyWorkflowLocaleHtml(shell, "en"), shell);
+});
+
+test("localized entry routes resolve static-host variants under the locale prefix", () => {
+  for (const slug of Object.keys(WORKFLOW_ENTRY_ROUTES)) {
+    for (const locale of ["es", "de", "pt-br", "id", "fr"]) {
+      for (const pathname of [
+        `/${locale}/${slug}`,
+        `/${locale}/${slug}/`,
+        `/${locale}/${slug}.html`,
+        `/${locale}/${slug}/index.html`,
+      ]) {
+        assert.equal(readWorkflowEntryFromPathname(pathname), slug, pathname);
+        assert.equal(readWorkflowEntryFromPathname(`/rom-weaver${pathname}`, "/rom-weaver/"), slug, pathname);
+        assert.equal(readWorkflowEntryFromPathname(pathname, "/rom-weaver/"), null, pathname);
+      }
+    }
   }
 });

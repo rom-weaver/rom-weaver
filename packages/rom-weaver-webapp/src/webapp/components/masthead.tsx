@@ -23,8 +23,9 @@ import { useRomWeaverSettings, useUiLocalizer } from "../../public/react/setting
 import type { ServiceWorkerStatus } from "../pwa/service-worker-cache-state.ts";
 import { Github } from "./shell-common.tsx";
 import type { NavEntry, NavGroup, NavSectionData, WorkflowEntryLink, WorkflowTab } from "./shell-nav.tsx";
-import { MenuSheet, NAV_GROUP_TITLES, PhoneDock, SideNav, fullNameFor } from "./shell-nav.tsx";
+import { localizeNavLabels, MenuSheet, NAV_GROUP_TITLES, PhoneDock, SideNav, fullNameFor } from "./shell-nav.tsx";
 import { AccentTile, ProjectTiles, SettingsTile, ThemeTile } from "./menu-tools.tsx";
+import { requestRemoteChoice } from "../../lib/remote/remote-play-request.ts";
 import type { OfflineWarmupDisplayProgress, RuntimeState } from "./runtime-status.tsx";
 import {
   BuildTag,
@@ -41,6 +42,9 @@ import {
   resolveRuntimeState,
   useHydratedServiceWorkerStatus,
 } from "./runtime-status.tsx";
+
+/* Browser toolbars take less than this from the visual viewport; keyboards take more. */
+const KEYBOARD_MIN_HEIGHT = 120;
 
 /** The extra name and dot a control labelled `name` carries while unread news waits. */
 const newsMark = (hasNews: boolean, localizer: Localizer, name: string) =>
@@ -107,10 +111,10 @@ const Masthead = ({
   channelBadge,
   commitsSinceVersion,
   onAccentChange,
-  tabs,
+  tabs: sourceTabs,
   currentEntry = null,
   currentTab,
-  entryLinks = NO_ENTRY_LINKS,
+  entryLinks: sourceEntryLinks = NO_ENTRY_LINKS,
   docsSlug = "docs",
   dirty,
   hasNews = false,
@@ -181,6 +185,8 @@ const Masthead = ({
 }) => {
   const settings = useRomWeaverSettings();
   const localizer = useUiLocalizer();
+  const tabs = useMemo(() => localizeNavLabels(sourceTabs, localizer), [localizer, sourceTabs]);
+  const entryLinks = useMemo(() => localizeNavLabels(sourceEntryLinks, localizer), [localizer, sourceEntryLinks]);
   const alphaToolsEnabled = settings.alphaToolsEnabled !== false;
   /* Keyed by kind AND copy: the same viewport now shows the pair twice - the
      chrome copy and the one inside the navigation - and a key of "theme" alone
@@ -213,11 +219,12 @@ const Masthead = ({
   const findSources = useMemo(
     () => ({
       baseHref: homeHref,
+      entryLinks,
       supportHref,
       githubHref,
       tabs: tabs.filter((tab) => alphaToolsEnabled || !tab.alpha),
     }),
-    [alphaToolsEnabled, supportHref, githubHref, homeHref, tabs],
+    [alphaToolsEnabled, entryLinks, supportHref, githubHref, homeHref, tabs],
   );
   const closeFind = useCallback(() => setFindOpen(false), []);
   /* Menu opens for browsing, so the keyboard stays down; the Find shortcut
@@ -276,6 +283,16 @@ const Masthead = ({
     desktop.addEventListener("change", closeDesktopMenu);
     return () => desktop.removeEventListener("change", closeDesktopMenu);
   }, [currentTab]);
+  // Narrowing the window hides the top bar, so an open Find moves to the Find box in Menu.
+  useEffect(() => {
+    if (!findOpen) return;
+    const desktop = window.matchMedia("(min-width: 1000px)");
+    const moveFindToMenu = () => {
+      if (!desktop.matches) openTools(true);
+    };
+    desktop.addEventListener("change", moveFindToMenu);
+    return () => desktop.removeEventListener("change", moveFindToMenu);
+  }, [findOpen, openTools]);
   const openSettingsAt = (fieldId?: string) => {
     if (fieldId && onOpenSettingsField) onOpenSettingsField(fieldId);
     else onOpenSettings();
@@ -287,6 +304,12 @@ const Masthead = ({
         break;
       case "identify":
         onIdentifyQuery?.(action.selection);
+        break;
+      case "server-file":
+        requestRemoteChoice(action.entry);
+        break;
+      case "server-search":
+        // Find runs this itself and stays open.
         break;
       case "settings":
         openSettingsAt(action.fieldId);
@@ -302,6 +325,9 @@ const Masthead = ({
         break;
       case "changelog":
         onSelectTab("whats-new");
+        break;
+      case "link":
+        // The row's own href opens it.
         break;
       case "support":
         onOpenSupport?.();
@@ -353,14 +379,26 @@ const Masthead = ({
 
   /* The on-screen keyboard covers the dock without resizing the layout
      viewport on iOS, so the sheet reads the visual viewport and sits on top of
-     the keyboard instead of behind it. */
+     the keyboard instead of behind it. iOS also pans the page, so
+     the inset can be smaller than the dock. */
   useEffect(() => {
     const viewport = window.visualViewport;
     if (!(menuOpen && viewport)) return undefined;
     const root = document.documentElement;
+    const clear = () => {
+      root.style.removeProperty("--keyboard-inset");
+      root.style.removeProperty("--keyboard-view-height");
+    };
     const update = () => {
-      const covered = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
+      const layoutHeight = Math.max(window.innerHeight, root.clientHeight);
+      // Scale cancels pinch zoom, which shrinks the visual viewport as well.
+      if (layoutHeight - viewport.height * viewport.scale < KEYBOARD_MIN_HEIGHT) {
+        clear();
+        return;
+      }
+      const covered = Math.max(0, layoutHeight - viewport.height - viewport.offsetTop);
       root.style.setProperty("--keyboard-inset", `${Math.round(covered)}px`);
+      root.style.setProperty("--keyboard-view-height", `${Math.round(viewport.height)}px`);
     };
     update();
     viewport.addEventListener("resize", update);
@@ -368,7 +406,7 @@ const Masthead = ({
     return () => {
       viewport.removeEventListener("resize", update);
       viewport.removeEventListener("scroll", update);
-      root.style.removeProperty("--keyboard-inset");
+      clear();
     };
   }, [menuOpen]);
 
@@ -633,6 +671,7 @@ const Masthead = ({
     <StatusChip
       iconOnly
       label={runtimeLabel}
+      localizer={localizer}
       onOpenStatus={() => {
         closeMenu();
         onOpenStatus();
@@ -649,6 +688,7 @@ const Masthead = ({
         <span className="build-runtime">
           <StatusChip
             label={headerRuntimeLabel}
+            localizer={localizer}
             onOpenStatus={() => {
               closeMenu();
               onOpenStatus();
@@ -797,6 +837,7 @@ const Masthead = ({
         <span className="phone-overlay-runtime" data-sw={runtimeState} hidden={menuOpen || findOpen}>
           <StatusChip
             label={runtimeLabel}
+            localizer={localizer}
             onOpenStatus={() => {
               closeMenu();
               onOpenStatus();

@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
     patch: { createPatchCandidates: vi.fn() },
     preload: { preloadCapability: vi.fn() },
     publicOutput: { getBlob: vi.fn() },
+    vfs: { normalizePath: (path: string) => path, createOutputRef: vi.fn() },
     workerIo: { createWorkerOutput: vi.fn(), stageSources: vi.fn() },
   },
 }));
@@ -44,6 +45,7 @@ vi.mock("../../src/platform/browser/browser-runtime-warmup.ts", () => ({
 }));
 vi.mock("../../src/platform/browser/identify-packs.ts", () => ({
   IdentifyDataUnavailableError,
+  loadIdentifyHackLinks: async () => undefined,
   loadIdentifyPackSelection: mocks.loadIdentifyPackSelection,
 }));
 vi.mock("../../src/lib/runtime/wasm-command-runtime.ts", () => ({
@@ -80,6 +82,7 @@ describe("browser ingest and identify API", () => {
       checksumAlgorithms: ["md5"],
       identify: true,
       identifyAllRomEntries: true,
+      includeHackLinks: true,
       interactiveSelectionEnabled: false,
       preserveNestedFormats: ["pbp"],
       splitBin: false,
@@ -91,6 +94,7 @@ describe("browser ingest and identify API", () => {
       fileName: "game.gba",
       identify: true,
       identifyAllRomEntries: true,
+      includeHackLinks: true,
       interactiveSelectionEnabled: false,
       preserveNestedFormats: ["pbp"],
       splitBin: false,
@@ -374,6 +378,60 @@ describe("browser runtime helpers", () => {
     expect(cleanup).toHaveBeenCalledTimes(2);
   });
 
+  it("passes every restored non-sheet track into PPF Undo PBP output", async () => {
+    const vfs = {
+      normalizePath: (path: string) => path,
+      createOutputRef: vi.fn(async (filePath: string, fileName: string, options?: { size?: number }) => ({
+        dispose: vi.fn().mockResolvedValue(undefined),
+        fileName,
+        path: filePath,
+        size: options?.size ?? 0,
+        vfs,
+      })),
+    };
+    mocks.runtime.vfs = vfs;
+    const cleanup = vi.fn().mockResolvedValue(undefined);
+    const files = [
+      { fileName: "restored.cue", path: "/out/restored.cue", sizeBytes: 128 },
+      { fileName: "track.img", path: "/out/track.img", sizeBytes: 2352 },
+      { fileName: "track02.wav", path: "/out/track02.wav", sizeBytes: 2352 },
+    ];
+    const raw = {
+      dispose: vi.fn().mockResolvedValue(undefined),
+      fileName: "restored.cue",
+      path: "/out/restored.cue",
+      size: 128,
+      vfs,
+    };
+    const compressed = {
+      dispose: vi.fn().mockResolvedValue(undefined),
+      fileName: "restored.pbp",
+      path: "/out/restored.pbp",
+      size: 4096,
+      vfs,
+    };
+    mocks.runtime.workerIo.stageSources.mockResolvedValue([
+      { cleanup: vi.fn().mockResolvedValue(undefined), filePath: "/work/disc.cue" },
+      { cleanup: vi.fn().mockResolvedValue(undefined), filePath: "/work/undo.ppf" },
+    ]);
+    mocks.invokeRomWeaverPpfUndoWorker.mockResolvedValue({ cleanup, filePath: raw.path, files });
+    mocks.runtime.workerIo.createWorkerOutput.mockResolvedValue(raw);
+    mocks.runtime.compression.create.mockResolvedValue({ output: compressed });
+    mocks.runtime.output.createSource.mockResolvedValue(compressed);
+    await api.undoPpf({
+      compression: "pbp",
+      metadata: { cueText: 'FILE "track.img" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n' },
+      outputName: "restored.cue",
+      patch: blob("undo.ppf"),
+      rom: blob("disc.cue"),
+    });
+    const request = mocks.runtime.compression.create.mock.calls.at(-1)?.[0];
+    expect(request?.format).toBe("pbp");
+    expect(
+      request?.romSpecific?.pbp?.discs?.[0]?.imageFiles.map((file: { fileName: string }) => file.fileName),
+    ).toEqual(["track.img", "track02.wav"]);
+  });
+
   it("cleans restored and staged inputs when archive compression fails", async () => {
     const cleanup = vi.fn().mockResolvedValue(undefined);
     const sourceCleanup = vi.fn().mockResolvedValue(undefined);
@@ -510,17 +568,12 @@ it("forwards stored PBP preparation to the scoped browser runtime", async () => 
   });
 });
 
-it("bundles an extracted disc from the paths of its cue sheet and tracks", async () => {
+it("bundles an extracted disc from its rewritten cue sheet", async () => {
   const signal = new AbortController().signal;
   const onProgress = vi.fn();
   const prepared = { blob: new Blob(["disc zip"]), release: vi.fn() };
   mocks.prepareDiscEmulatorBundle.mockResolvedValue(prepared);
-  const file = (path: string) => ({ path }) as Parameters<typeof api.prepareEmulatorDisc>[0];
-  await expect(
-    api.prepareEmulatorDisc(file("/work/Game.cue"), [file("/work/Game.bin")], "a".repeat(40), { onProgress, signal }),
-  ).resolves.toBe(prepared);
-  expect(mocks.prepareDiscEmulatorBundle).toHaveBeenCalledWith("/work/Game.cue", ["/work/Game.bin"], "a".repeat(40), {
-    onProgress,
-    signal,
-  });
+  const sheet = { fileName: "Game.cue", text: "cue text", trackPaths: { "Game.bin": "/work/Game.bin" } };
+  await expect(api.prepareEmulatorDisc(sheet, "a".repeat(40), { onProgress, signal })).resolves.toBe(prepared);
+  expect(mocks.prepareDiscEmulatorBundle).toHaveBeenCalledWith(sheet, "a".repeat(40), { onProgress, signal });
 });

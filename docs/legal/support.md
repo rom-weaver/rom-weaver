@@ -1,8 +1,8 @@
 # Support the project
 
-rom-weaver is free, runs on your own device, and is maintained by one person. If it saved you some time, these are the ways to help it keep going.
+I’m Brandon Casey, the sole maintainer of rom-weaver. I build it in my spare time. Your support helps me test patch formats and fix bugs across browsers.
 
-None of them is required, and every feature stays free either way.
+rom-weaver runs on your device. Every feature stays free, whether you contribute or not.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -27,6 +27,8 @@ A star costs nothing and helps other people find rom-weaver. Open [github.com/ro
 [GitHub Sponsors](https://github.com/sponsors/brandonocasey) takes a monthly amount through your GitHub account. You can change or cancel it at any time.
 
 ## Other ways to help
+
+If you publish patches, [add an Apply button to your release](../hosting/webapp-integration.md#add-an-apply-button). Players can open your patches in the right order and supply their own ROM.
 
 Report a bug or ask for a format in [the issue tracker](https://github.com/rom-weaver/rom-weaver/issues). Send a change through the [contribution guide](https://github.com/rom-weaver/rom-weaver/blob/main/CONTRIBUTING.md).
 

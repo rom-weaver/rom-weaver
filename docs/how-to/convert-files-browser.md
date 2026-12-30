@@ -1,10 +1,10 @@
 # Convert ROMs and disc images in the browser
 
-Convert compatible ROMs and disc images to Compressed Hunks of Data (CHD), Dolphin disc format (RVZ), or Z3DS.
+Convert ISO, BIN/CUE, CHD, RVZ, Z3DS, and WBFS files. Turn CIA into CCI, or convert game saves. Everything runs locally in your browser without uploads.
 
-Extract those formats and archives into raw files. Each conversion runs locally in your browser without uploads.
+It also extracts those formats and archives into raw files.
 
-The same page converts game saves: select **Saves** above the drop zone, then follow [Convert game saves](convert-game-saves-browser.md).
+The same page converts game saves: select **Saves** above the drop zone. Then follow [Convert game saves](convert-game-saves-browser.md).
 
 Use [Compress](convert-roms-browser.md) to select archive entries or bundle files into ZIP or 7z. Use [Extract](extract-files-browser.md) to choose which extracted files to download.
 
@@ -22,7 +22,9 @@ Use [Compress](convert-roms-browser.md) to select archive entries or bundle file
 1. Open [Convert](https://rom-weaver.com/convert-files).
 2. Under **ROMs and files**, add a ROM, a disc image, or a compressed file. For BIN/CUE or GDI, add the sheet and every track together.
 
-Add the `hif_*.nfs` parts and `htk.bin` together. For split Wii Backup File System (WBFS) discs on FAT32, add the `.wbfs` file. Include every numbered part (`.wbf1`, `.wbf2`, …).
+A Wii disc in the [NFS format](../reference/formats.md#container-and-compression-formats) is a set of files. Add its `hif_*.nfs` parts and `htk.bin` together.
+
+For split Wii Backup File System (WBFS) discs on FAT32, add the `.wbfs` file. Include every numbered part (`.wbf1`, `.wbf2`, …).
 
 ## Choose the output
 
@@ -31,9 +33,9 @@ Add the `hif_*.nfs` parts and `htk.bin` together. For split Wii Backup File Syst
 3. For a compressed format, open **Options** to change the codec or level.
 4. Select **Convert**.
 
-To change a patch's format, such as IPS to BPS, choose **Open in Create** and [convert the patch](convert-patch-format-browser.md) with its original ROM. Convert itself only packs a patch into ZIP or 7z.
+To change a patch's format, such as IPS to BPS, choose **Open in Create**. Then [convert the patch](convert-patch-format-browser.md) with its original ROM. Convert itself only packs a patch into ZIP or 7z.
 
-For multi-track CD CHDs, choose one merged BIN or one BIN per track.
+For multi-track BIN/CUE, ZIP, or 7z output, **Options** has a **Split BIN by track** switch. See [merge or split BIN/CUE disc images](merge-bin-cue-browser.md).
 
 Convert does not chain steps. To convert CHD to RVZ, extract the ISO first. Then convert the ISO to RVZ.
 

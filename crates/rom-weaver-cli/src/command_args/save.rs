@@ -1,5 +1,34 @@
 use super::*;
 
+// How a save command picks the game, shared by the commands that read a save.
+// Plain comment on purpose: a `///` doc would set clap about text on the
+// flattening command.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[cfg_attr(not(target_arch = "wasm32"), derive(Args))]
+#[cfg_attr(feature = "typescript-types", derive(TS))]
+pub struct SaveDetectionArgs {
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            long,
+            value_name = "GAME_ID",
+            help = "Force a game id instead of detecting one; GAME_ID@DIRECTORY picks one PS2 card directory"
+        )
+    )]
+    #[cfg_attr(feature = "typescript-types", ts(optional))]
+    pub game: Option<String>,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            long,
+            value_name = "SHA1",
+            help = "SHA-1 of the matching ROM, used to pick a game"
+        )
+    )]
+    #[cfg_attr(feature = "typescript-types", ts(optional))]
+    pub rom_sha1: Option<String>,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[cfg_attr(not(target_arch = "wasm32"), derive(Args))]
 #[cfg_attr(feature = "typescript-types", derive(TS))]
@@ -75,26 +104,10 @@ pub struct SaveIdentifyCommand {
         arg(value_name = "SAVE", help = "Save file to read")
     )]
     pub input: PathBuf,
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(
-            long,
-            value_name = "GAME_ID",
-            help = "Force a game id instead of detecting one; GAME_ID@DIRECTORY picks one PS2 card directory"
-        )
-    )]
-    #[cfg_attr(feature = "typescript-types", ts(optional))]
-    pub game: Option<String>,
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(
-            long,
-            value_name = "SHA1",
-            help = "SHA-1 of the matching ROM, used to pick a game"
-        )
-    )]
-    #[cfg_attr(feature = "typescript-types", ts(optional))]
-    pub rom_sha1: Option<String>,
+    #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
+    #[serde(flatten)]
+    #[cfg_attr(feature = "typescript-types", ts(flatten))]
+    pub detection: SaveDetectionArgs,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -106,26 +119,10 @@ pub struct SaveInspectCommand {
         arg(value_name = "SAVE", help = "Save file to read")
     )]
     pub input: PathBuf,
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(
-            long,
-            value_name = "GAME_ID",
-            help = "Force a game id instead of detecting one; GAME_ID@DIRECTORY picks one PS2 card directory"
-        )
-    )]
-    #[cfg_attr(feature = "typescript-types", ts(optional))]
-    pub game: Option<String>,
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(
-            long,
-            value_name = "SHA1",
-            help = "SHA-1 of the matching ROM, used to pick a game"
-        )
-    )]
-    #[cfg_attr(feature = "typescript-types", ts(optional))]
-    pub rom_sha1: Option<String>,
+    #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
+    #[serde(flatten)]
+    #[cfg_attr(feature = "typescript-types", ts(flatten))]
+    pub detection: SaveDetectionArgs,
     #[cfg_attr(
         not(target_arch = "wasm32"),
         arg(
@@ -152,26 +149,10 @@ pub struct SaveGetCommand {
         arg(value_name = "FIELD", help = "Field id to read, such as trainer.money")
     )]
     pub field: String,
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(
-            long,
-            value_name = "GAME_ID",
-            help = "Force a game id instead of detecting one; GAME_ID@DIRECTORY picks one PS2 card directory"
-        )
-    )]
-    #[cfg_attr(feature = "typescript-types", ts(optional))]
-    pub game: Option<String>,
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(
-            long,
-            value_name = "SHA1",
-            help = "SHA-1 of the matching ROM, used to pick a game"
-        )
-    )]
-    #[cfg_attr(feature = "typescript-types", ts(optional))]
-    pub rom_sha1: Option<String>,
+    #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
+    #[serde(flatten)]
+    #[cfg_attr(feature = "typescript-types", ts(flatten))]
+    pub detection: SaveDetectionArgs,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -199,31 +180,15 @@ pub struct SaveSetCommand {
             short,
             long,
             value_name = "PATH",
-            help = "Where to write the edited save"
+            help = "Where to write the edited save. Defaults to a new file beside the input, such as game-edited.sav"
         )
     )]
     #[cfg_attr(feature = "typescript-types", ts(optional))]
     pub output: Option<PathBuf>,
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(
-            long,
-            value_name = "GAME_ID",
-            help = "Force a game id instead of detecting one; GAME_ID@DIRECTORY picks one PS2 card directory"
-        )
-    )]
-    #[cfg_attr(feature = "typescript-types", ts(optional))]
-    pub game: Option<String>,
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(
-            long,
-            value_name = "SHA1",
-            help = "SHA-1 of the matching ROM, used to pick a game"
-        )
-    )]
-    #[cfg_attr(feature = "typescript-types", ts(optional))]
-    pub rom_sha1: Option<String>,
+    #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
+    #[serde(flatten)]
+    #[cfg_attr(feature = "typescript-types", ts(flatten))]
+    pub detection: SaveDetectionArgs,
     #[cfg_attr(
         not(target_arch = "wasm32"),
         arg(
@@ -258,26 +223,10 @@ pub struct SaveExportSchemaCommand {
     )]
     #[cfg_attr(feature = "typescript-types", ts(optional))]
     pub input: Option<PathBuf>,
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(
-            long,
-            value_name = "GAME_ID",
-            help = "Force a game id instead of detecting one; GAME_ID@DIRECTORY picks one PS2 card directory"
-        )
-    )]
-    #[cfg_attr(feature = "typescript-types", ts(optional))]
-    pub game: Option<String>,
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(
-            long,
-            value_name = "SHA1",
-            help = "SHA-1 of the matching ROM, used to pick a game"
-        )
-    )]
-    #[cfg_attr(feature = "typescript-types", ts(optional))]
-    pub rom_sha1: Option<String>,
+    #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
+    #[serde(flatten)]
+    #[cfg_attr(feature = "typescript-types", ts(flatten))]
+    pub detection: SaveDetectionArgs,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -289,7 +238,7 @@ pub struct SaveConvertCommand {
         arg(
             value_name = "SAVE",
             required = true,
-            help = "Save file to convert. For a Nintendo 64 format, list every separate save of the game"
+            help = "Save file to convert. For a Nintendo 64 format, list every separate save of the game. A Controller Pak named -1.mpk to -4.mpk goes to that port, others fill the free ports in order, and two files for one port are refused"
         )
     )]
     pub input: Vec<PathBuf>,
@@ -322,7 +271,7 @@ pub struct SaveConvertCommand {
             short,
             long,
             value_name = "PATH",
-            help = "Where to write the converted save; a folder for n64-files, or when a memory card holds several saves [default: beside the input]"
+            help = "Where to write the converted save; a folder for n64-files, or when a memory card holds several saves. Defaults to a new file beside the input"
         )
     )]
     #[cfg_attr(feature = "typescript-types", ts(optional))]

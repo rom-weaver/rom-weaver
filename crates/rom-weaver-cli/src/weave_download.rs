@@ -45,9 +45,11 @@ impl CliApp {
         let mut downloaded: u64 = 0;
         let mut last_emitted: u64 = 0;
         crate::download::download(
-            url,
-            DOWNLOAD_MAX_BYTES,
-            context.cancel(),
+            crate::download::DownloadRequest {
+                url,
+                max_bytes: DOWNLOAD_MAX_BYTES,
+                cancel: context.cancel(),
+            },
             |reason| {
                 RomWeaverError::Validation(format!("weave download failed for `{url}`: {reason}"))
             },
@@ -136,12 +138,11 @@ pub(super) fn resolve_weave_entry_url(
 fn url_tail_file_name(url: &str) -> Option<String> {
     let without_query = url.split(['?', '#']).next().unwrap_or(url);
     let path_start = without_query.find("://").map(|index| index + 3)?;
-    let path = &without_query[path_start..];
-    if !path.contains('/') {
-        // Authority only - no path segment to name the download after.
-        return None;
-    }
-    let tail = path.trim_end_matches('/').rsplit('/').next()?;
+    // Trailing slashes go first: an authority alone (which can hold credentials) has no
+    // path segment to name the download after.
+    let (_, tail) = without_query[path_start..]
+        .trim_end_matches('/')
+        .rsplit_once('/')?;
     if tail.is_empty() {
         return None;
     }

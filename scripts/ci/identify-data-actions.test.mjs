@@ -152,8 +152,10 @@ test("identify Brotli cache is main-only and has a stable producer directory", (
     "scripts/ensure-identify-data.mjs",
     "scripts/build-identify-index.mjs",
     "scripts/import-libretro-cheats.mjs",
+    "data/rom-hack-links.json",
     "scripts/wasm/brotli-compress.mjs",
     "packages/rom-weaver-webapp/src/lib/identify/checksum-router.mjs",
+    "packages/rom-weaver-webapp/src/lib/identify/serial-index.mjs",
     "packages/rom-weaver-webapp/src/lib/identify/title-index.mjs",
     "packages/rom-weaver-webapp/src/lib/cheats/shard-format.mjs",
   ]) {
@@ -169,7 +171,7 @@ test("identify producer runs for every selected consumer and skips fork document
   assert.ok(condition, "identify producer has no condition");
   const selected = ({
     eventName,
-    rust = "false",
+    rustLint = "false",
     webapp = "false",
     docker = "[]",
     deploy = "",
@@ -187,7 +189,7 @@ test("identify producer runs for every selected consumer and skips fork document
         },
       },
       steps: {
-        classify: { outputs: { rust, webapp } },
+        classify: { outputs: { rust_lint: rustLint, webapp } },
         "docker-matrix": { outputs: { matrix: docker } },
         plan: { outputs: { targets: deploy } },
       },
@@ -209,4 +211,9 @@ test("identify producer runs for every selected consumer and skips fork document
     false,
     "fork documentation runs do not build data",
   );
+  // Each consumer selects the producer on its own.
+  assert.equal(selected({ eventName: "push" }), false, "a push with no consumer builds nothing");
+  assert.equal(selected({ eventName: "push", rustLint: "true" }), true, "Rust jobs need data");
+  assert.equal(selected({ eventName: "push", docker: '[{"arch":"amd64"}]' }), true, "Docker builds need data");
+  assert.equal(selected({ eventName: "push", deploy: '[{"channel":"prod"}]' }), true, "deploys need data");
 });

@@ -50,7 +50,8 @@ test("install sources pass brotli's --output as a single argument", () => {
     }
   }
   // A rename that stops matching the sources would otherwise pass silently.
-  assert.equal(checked, SOURCES.length);
+  // Only the install scripts still decompress, for releases whose binary lacks the data.
+  assert.equal(checked, 2);
 });
 
 test("the installed brotli accepts --output=value and rejects the split form", (t) => {

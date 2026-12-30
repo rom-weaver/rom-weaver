@@ -80,7 +80,7 @@ fn sources(files: Vec<FileCase>) -> Vec<LplSource> {
         .collect()
 }
 
-/// Runs a case the way a `.lpl` playlist run does: the paths are checked before anything is identified.
+/// Runs a case as a `.lpl` playlist run does. Paths are checked before anything is identified.
 fn plan(case: PlaylistCase) -> super::Result<(RetroArchPlaylist, Vec<String>)> {
     let sources = sources(case.files);
     check_paths_are_unique(sources.iter().map(|source| source.path.as_str()))?;
@@ -176,4 +176,58 @@ fn renders_two_space_json_with_a_final_newline() {
         "{text}"
     );
     assert!(text.ends_with("\n  ]\n}\n"), "{text}");
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn identify_progress_counts_the_inputs_already_done() {
+    use std::sync::Arc;
+
+    use rom_weaver_core::{NoninteractivePrompter, ProgressSink, RecordingProgressSink};
+
+    use super::{CliApp, IdentifyPackRequest, IdentifyPackSources, LplInput, ThreadBudget};
+
+    let dir = std::env::temp_dir().join(format!("rw-lpl-progress-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("scratch dir");
+    let sink = Arc::new(RecordingProgressSink::default());
+    let app = CliApp::new(
+        Arc::clone(&sink) as Arc<dyn ProgressSink>,
+        Arc::new(NoninteractivePrompter),
+        // Emit progress events.
+        true,
+        false,
+        false,
+    );
+    let packs = IdentifyPackSources::open(IdentifyPackRequest {
+        database: Vec::new(),
+        system: None,
+        database_dir: Some(dir.clone()),
+        exhaustive_database_search: false,
+        hack_links: None,
+    })
+    .unwrap_or_else(|_| panic!("open an empty identify database"));
+    let inputs: Vec<LplInput> = ["a.bin", "b.bin"]
+        .into_iter()
+        .map(|name| {
+            std::fs::write(dir.join(name), name).expect("write input");
+            LplInput {
+                input: dir.join(name),
+                path: name.to_string(),
+                file_name: name.to_string(),
+            }
+        })
+        .collect();
+
+    app.identify_lpl_inputs(&inputs, &packs, ThreadBudget::Fixed(1))
+        .expect("identify both inputs");
+
+    let percents: Vec<Option<f32>> = sink
+        .snapshot()
+        .into_iter()
+        .filter(|event| event.label.starts_with("identifying "))
+        .filter(|event| event.command == super::LPL_COMMAND)
+        .map(|event| event.percent)
+        .collect();
+    assert_eq!(percents, [Some(0.0), Some(50.0)]);
+    let _ = std::fs::remove_dir_all(&dir);
 }

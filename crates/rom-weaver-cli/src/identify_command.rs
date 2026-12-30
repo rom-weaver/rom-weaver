@@ -18,6 +18,7 @@ use rom_weaver_core::{
 };
 
 use super::identify_database::{IdentifyPackProvider, LoadedPack};
+use super::identify_hack_links::{HackLinkSource, IdentifyHackLink};
 use super::identify_name_search::{NameQuery, search_packs};
 use super::*;
 
@@ -60,6 +61,10 @@ pub struct IdentifyTitleMatch {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
     pub expected_components: Vec<IdentifyComponent>,
+    /// ROM hack website pages for this title: direct pages, or searches when none is known.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
+    pub hack_links: Vec<IdentifyHackLink>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "typescript-types", ts(optional))]
     pub game_id: Option<String>,
@@ -266,15 +271,20 @@ fn read_pack_bytes(path: &Path) -> Result<Vec<u8>> {
 
 pub(super) struct IdentifyDatabaseSet {
     packs: Vec<(String, IdentifyPackFile)>,
+    /// Absent when the caller only wants titles.
+    hack_links: Option<HackLinkSource>,
 }
 
 impl IdentifyDatabaseSet {
-    pub(super) fn load(databases: &[PathBuf]) -> Result<Option<Self>> {
+    pub(super) fn load(
+        databases: &[PathBuf],
+        hack_links: Option<HackLinkSource>,
+    ) -> Result<Option<Self>> {
         if databases.is_empty() {
             #[cfg(target_arch = "wasm32")]
             return Ok(None);
             #[cfg(not(target_arch = "wasm32"))]
-            return Self::from_builtin_packs().map(Some);
+            return Self::from_builtin_packs(hack_links).map(Some);
         }
 
         let mut packs = Vec::with_capacity(databases.len());
@@ -293,7 +303,7 @@ impl IdentifyDatabaseSet {
                 .unwrap_or_else(|| database.to_string_lossy().into_owned());
             packs.push((database_name, pack));
         }
-        Ok(Some(Self { packs }))
+        Ok(Some(Self { packs, hack_links }))
     }
 
     /// The installed packs whose catalog profile stores per-track disc hashes.
@@ -318,7 +328,10 @@ impl IdentifyDatabaseSet {
             trace!(slug = %entry.pack_slug, "loaded per-track identify pack");
             packs.push((pack.name, pack.file));
         }
-        Ok((!packs.is_empty()).then_some(Self { packs }))
+        Ok((!packs.is_empty()).then_some(Self {
+            packs,
+            hack_links: None,
+        }))
     }
 
     #[cfg(target_arch = "wasm32")]
@@ -327,7 +340,7 @@ impl IdentifyDatabaseSet {
     }
 
     #[cfg(not(target_arch = "wasm32"))]
-    fn from_builtin_packs() -> Result<Self> {
+    fn from_builtin_packs(hack_links: Option<HackLinkSource>) -> Result<Self> {
         let database_dir = super::identify_database::default_database_dir()?;
         let slugs = super::identify_builtin::pack_slugs(&database_dir)?;
         let mut packs = Vec::with_capacity(slugs.len());
@@ -344,12 +357,20 @@ impl IdentifyDatabaseSet {
             let bytes = super::identify_builtin::decompress(&path)?;
             packs.push((database_name, IdentifyPackFile::parse(&bytes)?));
         }
-        Ok(Self { packs })
+        Ok(Self { packs, hack_links })
     }
 
     /// `raw_size` is the size of the raw payload behind the `raw` checksum
     /// variant. Packs route by (crc32, size); when the size is unknown the
     /// lookup falls back to the pack's hash scan.
+    fn lookup_result(&self, matches: Vec<IdentifyTitleMatch>) -> IdentifyLookupResult {
+        let mut lookup = identify_lookup_result(matches);
+        if let Some(hack_links) = &self.hack_links {
+            hack_links.annotate(&mut lookup.matches);
+        }
+        lookup
+    }
+
     pub(super) fn resolve_variants(
         &self,
         variants: &[Value],
@@ -368,7 +389,7 @@ impl IdentifyDatabaseSet {
                 &mut output,
             )?;
         }
-        Ok(identify_lookup_result(output))
+        Ok(self.lookup_result(output))
     }
 
     /// Search the artifact packs with a single-blob fingerprint built from one
@@ -443,7 +464,7 @@ impl IdentifyDatabaseSet {
             let outcome = match_fingerprint(database_name, pack, fingerprint)?;
             push_artifact_matches(database_name, variant, outcome, &mut seen, &mut output);
         }
-        Ok(identify_lookup_result(output))
+        Ok(self.lookup_result(output))
     }
 
     pub(super) fn resolve_source(
@@ -489,7 +510,7 @@ impl IdentifyDatabaseSet {
                 }
             }
         }
-        Ok(Some(identify_lookup_result(output)))
+        Ok(Some(self.lookup_result(output)))
     }
 }
 
@@ -555,6 +576,7 @@ pub(super) struct IdentifyPackRequest {
     pub(super) database: Vec<PathBuf>,
     pub(super) system: Option<String>,
     pub(super) database_dir: Option<PathBuf>,
+    pub(super) hack_links: Option<PathBuf>,
     pub(super) exhaustive_database_search: bool,
 }
 
@@ -566,6 +588,7 @@ pub(super) struct IdentifyPackSources {
     provider: Option<IdentifyPackProvider>,
     override_entry: Option<IdentifyPlatformCatalogEntry>,
     exhaustive_database_search: bool,
+    hack_links: HackLinkSource,
 }
 
 impl IdentifyPackSources {
@@ -578,8 +601,10 @@ impl IdentifyPackSources {
             database,
             system,
             database_dir,
+            hack_links,
             exhaustive_database_search,
         } = request;
+        let hack_links = HackLinkSource::new(hack_links, database_dir.clone());
         #[cfg(not(target_arch = "wasm32"))]
         let provider = match IdentifyPackProvider::new(database_dir) {
             Ok(provider) => Some(provider),
@@ -604,6 +629,7 @@ impl IdentifyPackSources {
             provider,
             override_entry,
             exhaustive_database_search,
+            hack_links,
         })
     }
 
@@ -878,6 +904,7 @@ fn identify_title_match(
         legacy_variant: game_match.legacy_variant,
         dump_tags: game_match.dump_tags,
         alternate_names: game_match.alternate_names,
+        hack_links: Vec::new(),
         expected_components: game_match
             .components
             .into_iter()
@@ -956,6 +983,7 @@ fn name_search_title_match(
         legacy_variant: game.legacy_variant,
         dump_tags: game.dump_tags.clone(),
         alternate_names: game.alternate_names.clone(),
+        hack_links: Vec::new(),
         expected_components: game
             .components
             .iter()
@@ -996,16 +1024,22 @@ impl CliApp {
         // `--limit` only caps a name search, so accepting it silently on the
         // file and checksum paths would promise a cap that never applies.
         if args.limit.is_some() {
-            return Some(self.finish(
-                "identify",
-                identify_failed("--limit applies to --name only".to_string(), None),
-            ));
+            return Some(
+                self.finish(
+                    "identify",
+                    identify_failed("--limit applies to --name only".to_string(), None)
+                        .with_error_code(rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS),
+                ),
+            );
         }
         if args.title_index.is_some() {
-            return Some(self.finish(
-                "identify",
-                identify_failed("--title-index requires --name".to_string(), None),
-            ));
+            return Some(
+                self.finish(
+                    "identify",
+                    identify_failed("--title-index requires --name".to_string(), None)
+                        .with_error_code(rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS),
+                ),
+            );
         }
         None
     }
@@ -1021,13 +1055,15 @@ impl CliApp {
         if args.input.is_some() == has_hash {
             return self.finish(
                 "identify",
-                identify_failed("provide exactly one of --input or --hash".to_string(), None),
+                identify_failed("provide exactly one of --input or --hash".to_string(), None)
+                    .with_error_code(rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS),
             );
         }
         if args.size.is_some() && !has_hash {
             return self.finish(
                 "identify",
-                identify_failed("--size only applies with --hash".to_string(), None),
+                identify_failed("--size only applies with --hash".to_string(), None)
+                    .with_error_code(rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS),
             );
         }
         if has_hash {
@@ -1036,9 +1072,11 @@ impl CliApp {
         let Some(mut input) = args.input.take() else {
             return self.finish(
                 "identify",
-                identify_failed("identify needs --input <ROM>".to_string(), None),
+                identify_failed("identify needs --input <ROM>".to_string(), None)
+                    .with_error_code(rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS),
             );
         };
+        let from_stdin = input == Path::new("-");
         let _stdin_guard = match crate::stdin_input::spool_stdin_if_dash(&mut input) {
             Ok(guard) => guard,
             Err(error) => {
@@ -1055,7 +1093,9 @@ impl CliApp {
                 );
             }
         };
-        let report = self.run_identify_input(input, args);
+        let spool = from_stdin.then(|| input.display().to_string());
+        let mut report = self.run_identify_input(input, args);
+        Self::hide_stdin_spool(&mut report, spool.as_deref());
         self.finish("identify", report)
     }
 
@@ -1078,7 +1118,13 @@ impl CliApp {
         if let Err(report) = resolve_identify_system_override(provider.as_ref(), &args.system) {
             return self.finish("identify", *report);
         }
-        let databases = match IdentifyDatabaseSet::load(&args.database) {
+        let databases = match IdentifyDatabaseSet::load(
+            &args.database,
+            Some(HackLinkSource::new(
+                args.hack_links.take(),
+                args.database_dir.clone(),
+            )),
+        ) {
             Ok(Some(databases)) => databases,
             Ok(None) => {
                 return self.finish(
@@ -1114,7 +1160,7 @@ impl CliApp {
             no_extract = args.selection.no_extract,
             no_ignore = args.selection.no_ignore,
             no_trim_fix = args.no_trim_fix,
-            threads = %args.threads,
+            threads = %args.threading.threads,
             "starting identify command"
         );
         let IdentifyCommand {
@@ -1125,6 +1171,7 @@ impl CliApp {
             title_index: _,
             limit: _,
             database,
+            hack_links,
             system,
             offline: _,
             database_dir,
@@ -1132,13 +1179,14 @@ impl CliApp {
             subcommand: _,
             selection,
             no_trim_fix,
-            threads,
+            threading: ThreadArgs { threads },
         } = args;
 
         let packs = match IdentifyPackSources::open(IdentifyPackRequest {
             database,
             system,
             database_dir,
+            hack_links,
             exhaustive_database_search,
         }) {
             Ok(packs) => packs,
@@ -1244,10 +1292,11 @@ impl CliApp {
             hashed.raw_size,
             &hashed.checksums,
         );
-        let resolved = match resolved {
+        let mut resolved = match resolved {
             Ok(resolved) => resolved,
             Err(error) => return identify_failed_error(error, checksum_report.thread_execution),
         };
+        packs.hack_links.annotate(&mut resolved.matches);
         let selection = IdentifyPackSelection {
             selected,
             missing_platforms,
@@ -1402,6 +1451,7 @@ impl CliApp {
                 message.to_string(),
                 None,
             )
+            .with_error_code(rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS)
         };
         let hash_failed_error = |error: RomWeaverError| {
             OperationReport::failed_with_error(
@@ -1450,10 +1500,15 @@ impl CliApp {
                 return self.finish("identify", hash_failed_error(error));
             }
         };
+        // With no pack at all nothing was searched, which is not a miss.
+        let searched = !databases.packs.is_empty();
         let label = match lookup.status {
             IdentifyStatus::Matched => format!("identified {}", lookup.matches[0].name),
             IdentifyStatus::Ambiguous => format!("found {} possible titles", lookup.matches.len()),
-            IdentifyStatus::Unknown => "no title matched the supplied database".to_string(),
+            IdentifyStatus::Unknown if searched => {
+                "no title matched the supplied database".to_string()
+            }
+            IdentifyStatus::Unknown => NO_IDENTIFY_DATABASE_LABEL.to_string(),
         };
         // Without a file there are no input components; the record's own
         // components are what the caller came for, so an unambiguous match
@@ -1481,8 +1536,8 @@ impl CliApp {
             components,
             database: None,
             evidence: None,
-            condition: None,
-            hint: None,
+            condition: (!searched).then(|| "database_required".to_string()),
+            hint: (!searched).then(|| NO_IDENTIFY_DATABASE_HINT.to_string()),
         };
         let mut report = OperationReport::succeeded(
             OperationFamily::Command,
@@ -1524,34 +1579,29 @@ impl CliApp {
     /// explicitly: an unscoped search would load every installed pack.
     fn identify_by_name(&self, query: &str, args: &IdentifyCommand) -> Result<OperationReport> {
         if args.input.is_some() || !args.hash.is_empty() {
-            return Err(RomWeaverError::Validation(
+            return Err(RomWeaverError::usage(
                 "--name searches the database by title, so it cannot be combined with --input or \
-                 --hash"
-                    .to_string(),
+                 --hash",
             ));
         }
         if let Some(path) = &args.title_index {
             if !args.database.is_empty() || args.system.is_some() || args.size.is_some() {
-                return Err(RomWeaverError::Validation(
-                    "--title-index cannot be combined with --database, --system, or --size"
-                        .to_string(),
+                return Err(RomWeaverError::usage(
+                    "--title-index cannot be combined with --database, --system, or --size",
                 ));
             }
             return super::identify_title_search::search_title_index(path, query, args.limit);
         }
         if args.database.is_empty() && args.system.is_none() {
-            return Err(RomWeaverError::Validation(
+            return Err(RomWeaverError::usage(
                 "--name needs an explicit pack selection: pass --system <SYSTEM> or --database \
-                 <PACK>"
-                    .to_string(),
+                 <PACK>",
             ));
         }
         // A zero limit would report `unknown` for a query that does match, so
         // the report would deny a title the database holds.
         if args.limit == Some(0) {
-            return Err(RomWeaverError::Validation(
-                "--limit must be at least 1".to_string(),
-            ));
+            return Err(RomWeaverError::usage("--limit must be at least 1"));
         }
         let selected = Self::packs_for_name_search(args)?;
         let parsed = NameQuery::new(query)?;
@@ -1572,12 +1622,14 @@ impl CliApp {
         );
         let mut hits = search_packs(&parsed, &games);
         hits.truncate(limit);
-        let matches: Vec<IdentifyTitleMatch> = hits
+        let mut matches: Vec<IdentifyTitleMatch> = hits
             .iter()
             .map(|hit| {
                 name_search_title_match(&selected[hit.pack].pack.name, &games[hit.pack][hit.game])
             })
             .collect();
+        HackLinkSource::new(args.hack_links.clone(), args.database_dir.clone())
+            .annotate(&mut matches);
         let status = if matches.is_empty() {
             IdentifyStatus::Unknown
         } else {
@@ -1643,7 +1695,7 @@ impl CliApp {
                 .resolve_entry(system)
                 .or_else(|| IdentifyCatalog::builtin().resolve_platform(system).cloned())
                 .ok_or_else(|| {
-                    RomWeaverError::Validation(format!(
+                    RomWeaverError::usage(format!(
                         "unknown system `{system}`: it is not in the identify catalog. Run \
                          `rom-weaver database list` to see the known platform names and \
                          aliases"
@@ -1935,14 +1987,17 @@ fn resolve_identify_system_override(
             );
             Ok(Some(entry))
         }
-        None => Err(Box::new(identify_failed(
-            format!(
-                "unknown system `{name}`: it is not in the identify catalog. \
+        None => Err(Box::new(
+            identify_failed(
+                format!(
+                    "unknown system `{name}`: it is not in the identify catalog. \
                  Run `rom-weaver database list` to see the known \
                  platform names and aliases"
-            ),
-            None,
-        ))),
+                ),
+                None,
+            )
+            .with_error_code(rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS),
+        )),
     }
 }
 
@@ -1999,6 +2054,11 @@ struct IdentifyPackSelection {
     platform_candidates: Vec<PlatformCandidate>,
 }
 
+/// The label and hint when no identify pack is available, so nothing was searched.
+const NO_IDENTIFY_DATABASE_LABEL: &str = "no identify database is available";
+const NO_IDENTIFY_DATABASE_HINT: &str = "no identify database is available, so nothing was \
+     searched; run `rom-weaver setup` to install it, or pass `--database` with a pack file";
+
 /// The one hint for a platform whose identify pack is not installed, shared by
 /// the `--system` error and the `database_required` condition.
 fn missing_identify_pack_hint(platform: &str) -> String {
@@ -2019,6 +2079,14 @@ fn identify_unknown_condition(
         return (
             Some("database_required".to_string()),
             Some(missing_identify_pack_hint(platform)),
+        );
+    }
+    // A routed platform is selected or listed as missing. So nothing to search
+    // here means no database exists at all.
+    if selected.is_empty() {
+        return (
+            Some("database_required".to_string()),
+            Some(NO_IDENTIFY_DATABASE_HINT.to_string()),
         );
     }
     // Without a detected or requested platform every pack is searched, so a CD
@@ -2043,6 +2111,29 @@ fn identify_unknown_condition(
         );
     }
     (None, None)
+}
+
+/// The one-line label of an `identify` report.
+fn identify_label(
+    status: IdentifyStatus,
+    matches: &[IdentifyTitleMatch],
+    condition: Option<&str>,
+    missing_platforms: &[String],
+) -> String {
+    match status {
+        IdentifyStatus::Matched => format!("identified {}", matches[0].name),
+        IdentifyStatus::Ambiguous => format!("found {} possible titles", matches.len()),
+        IdentifyStatus::Unknown => match condition {
+            Some("database_required") => match missing_platforms.first() {
+                Some(platform) => format!("no identify pack installed for {platform}"),
+                None => NO_IDENTIFY_DATABASE_LABEL.to_string(),
+            },
+            Some("unsupported_media_profile") => {
+                "this input's media profile is not supported yet".to_string()
+            }
+            _ => "no title matched the supplied database".to_string(),
+        },
+    }
 }
 
 fn identify_input_report(
@@ -2089,20 +2180,7 @@ fn identify_input_report(
         (None, None)
     };
 
-    let label = match status {
-        IdentifyStatus::Matched => format!("identified {}", matches[0].name),
-        IdentifyStatus::Ambiguous => format!("found {} possible titles", matches.len()),
-        IdentifyStatus::Unknown => match condition.as_deref() {
-            Some("database_required") => format!(
-                "no identify pack installed for {}",
-                missing_platforms.first().map(String::as_str).unwrap_or("?")
-            ),
-            Some("unsupported_media_profile") => {
-                "this input's media profile is not supported yet".to_string()
-            }
-            _ => "no title matched the supplied database".to_string(),
-        },
-    };
+    let label = identify_label(status, &matches, condition.as_deref(), &missing_platforms);
 
     let components = match raw_size {
         Some(size) => vec![IdentifyComponent {

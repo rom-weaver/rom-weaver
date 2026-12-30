@@ -24,7 +24,7 @@ const getFocusableElements = (root: HTMLElement): HTMLElement[] =>
     return style.display !== "none" && style.visibility !== "hidden";
   });
 
-/** Where Tab has to go instead of its default, or null when the default stays inside the dialog. */
+/** Where Tab goes instead of its default. Null when the default stays inside the dialog. */
 const getTabWrapTarget = (dialog: HTMLElement, focusable: HTMLElement[], backward: boolean): HTMLElement | null => {
   const active = document.activeElement;
   const first = focusable[0];
@@ -36,7 +36,7 @@ const getTabWrapTarget = (dialog: HTMLElement, focusable: HTMLElement[], backwar
   return active === edge || active === dialog ? wrapped : null;
 };
 
-/** Makes everything beside the dialog inert, and returns the call that puts each back as it was. */
+/** Makes the dialog's siblings inert. Returns a call that restores each one's previous state. */
 const inertSiblings = (dialog: HTMLElement): (() => void) => {
   const previousInert = new Map<HTMLElement, boolean>();
   for (const sibling of Array.from(dialog.parentElement?.children ?? [])) {
@@ -182,9 +182,8 @@ const Modal = ({
 };
 
 /**
- * Confirmation dialog with a warning title, body copy, and cancel/confirm actions. Set `danger` when
- * confirming loses work: the button turns red with a bin, so it never looks like Save. `leaving` is
- * for a confirm that goes somewhere else, where the bin would be the wrong picture.
+ * Confirmation dialog with a warning title, body copy, and cancel/confirm actions. Set `danger` (red,
+ * with a bin, unlike Save) when confirming loses work, or `leaving` when it goes elsewhere instead.
  */
 const ConfirmDialog = ({
   open,
@@ -194,6 +193,8 @@ const ConfirmDialog = ({
   cancelLabel = "Cancel",
   danger,
   leaving,
+  extraAction,
+  confirmDisabled,
   onConfirm,
   onCancel,
 }: {
@@ -204,6 +205,9 @@ const ConfirmDialog = ({
   cancelLabel?: string;
   danger?: boolean;
   leaving?: boolean;
+  /** A third button between Cancel and confirm. It leaves the dialog open. */
+  extraAction?: ReactNode;
+  confirmDisabled?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }) => {
@@ -221,7 +225,13 @@ const ConfirmDialog = ({
           <X aria-hidden="true" />
           {cancelLabel}
         </button>
-        <button className={join("btn", danger ? "danger" : "primary")} onClick={onConfirm} type="button">
+        {extraAction}
+        <button
+          className={join("btn", danger ? "danger" : "primary")}
+          disabled={confirmDisabled}
+          onClick={onConfirm}
+          type="button"
+        >
           {leaving ? null : <ConfirmIcon aria-hidden="true" />}
           {confirmLabel}
         </button>

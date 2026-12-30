@@ -7,6 +7,7 @@ import { test } from "node:test";
 
 const entrypoint = new URL("./docker-entrypoint.sh", import.meta.url).pathname;
 const settingsDir = new URL("../src/webapp/settings/", import.meta.url).pathname;
+const templateDir = new URL("../nginx/", import.meta.url).pathname;
 
 const readStringList = (source, name) => {
   const match = new RegExp(`const ${name} = \\[([^\\]]*)\\]`).exec(source);
@@ -21,13 +22,22 @@ const readEntrypointFields = () => {
 };
 
 // Runs the entrypoint with a stub server that prints its arguments, writing host-config into a temp directory.
-const runEntrypoint = (env, { settingsFile, writable = true } = {}) => {
+const runEntrypoint = (env, { args = [], mounts = [], settingsFile, writable = true } = {}) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "docker-entrypoint-"));
   const bin = path.join(dir, "bin");
   const hostConfig = path.join(dir, "host-config");
   fs.mkdirSync(bin);
   fs.mkdirSync(hostConfig);
-  fs.writeFileSync(path.join(bin, "static-web-server"), '#!/bin/sh\necho "static-web-server $*"\n', { mode: 0o755 });
+  fs.writeFileSync(path.join(bin, "nginx"), '#!/bin/sh\necho "nginx $*"\n', { mode: 0o755 });
+  const runtime = path.join(dir, "runtime");
+  const data = path.join(dir, "data");
+  fs.mkdirSync(path.join(data, "saves"), { recursive: true });
+  // /proc/self/mountinfo lists the mount point fifth.
+  const mountinfo = path.join(dir, "mountinfo");
+  fs.writeFileSync(
+    mountinfo,
+    mounts.map((mount) => `1 0 0:1 / ${path.join(data, mount)} rw - ext4 disk rw\n`).join(""),
+  );
   if (!writable) fs.chmodSync(hostConfig, 0o555);
   const fileEnv = {};
   if (settingsFile !== undefined) {
@@ -35,11 +45,9 @@ const runEntrypoint = (env, { settingsFile, writable = true } = {}) => {
     fs.writeFileSync(fileEnv.ROM_WEAVER_SETTINGS_FILE, settingsFile);
   }
   const inherited = Object.fromEntries(
-    Object.entries(process.env).filter(
-      ([name]) => !name.startsWith("ROM_WEAVER_DEFAULT_") && name !== "ROM_WEAVER_SETTINGS_FILE",
-    ),
+    Object.entries(process.env).filter(([name]) => !/^ROM_WEAVER_(DEFAULT_|SERVER_|STORAGE|SETTINGS_FILE$)/.test(name)),
   );
-  const result = spawnSync("sh", [entrypoint, "--config-file", "/etc/sws.toml"], {
+  const result = spawnSync("sh", [entrypoint, ...args], {
     encoding: "utf8",
     env: {
       ...inherited,
@@ -47,15 +55,29 @@ const runEntrypoint = (env, { settingsFile, writable = true } = {}) => {
       HTTPS_PORT: "",
       PATH: `${bin}${path.delimiter}${process.env.PATH}`,
       ROM_WEAVER_TEST_HOST_CONFIG_DIR: hostConfig,
+      ROM_WEAVER_TEST_RUNTIME_DIR: runtime,
+      ROM_WEAVER_TEST_TEMPLATE_DIR: templateDir,
+      ROM_WEAVER_TEST_DATA_DIR: data,
+      ROM_WEAVER_TEST_MOUNTINFO: mountinfo,
       ...fileEnv,
       ...env,
     },
   });
   const settingsPath = path.join(hostConfig, "settings.js");
   const settings = fs.existsSync(settingsPath) ? fs.readFileSync(settingsPath, "utf8") : null;
+  const written = (name) => {
+    const file = path.join(runtime, name);
+    return fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null;
+  };
+  const conf = {
+    htpasswd: written("htpasswd"),
+    listen: written("listen.conf"),
+    main: written("nginx.conf"),
+    site: written("site.conf"),
+  };
   fs.chmodSync(hostConfig, 0o755);
   fs.rmSync(dir, { force: true, recursive: true });
-  return { ...result, settings };
+  return { ...result, conf, data, runtime, settings };
 };
 
 const seededJson = (settings) => {
@@ -86,7 +108,10 @@ test("with no ROM_WEAVER_DEFAULT_* the server seeds nothing", () => {
   const result = runEntrypoint({});
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(seededJson(result.settings), {});
-  assert.equal(result.stdout.trim(), "static-web-server --config-file /etc/sws.toml");
+  assert.equal(result.stdout.trim(), `nginx -e stderr -c ${result.runtime}/nginx.conf -g daemon off;`);
+  assert.equal(result.conf.listen, "listen 8080;\n");
+  assert.equal(result.conf.site, "");
+  assert.doesNotMatch(result.conf.main, /@[A-Z]+@/);
   assert.doesNotMatch(result.stderr, /ROM_WEAVER_DEFAULT_/);
 });
 
@@ -203,6 +228,132 @@ test("a named settings file must exist", () => {
   assert.match(result.stderr, /ROM_WEAVER_SETTINGS_FILE=\/nonexistent\/settings\.toml does not exist/);
 });
 
+const presetServer = (settings) => {
+  const match = /^globalThis\.ROM_WEAVER_HOST_SERVER = (.*);$/m.exec(settings ?? "");
+  return match ? JSON.parse(match[1]) : null;
+};
+
+test("ROM_WEAVER_SERVER_* presets the visitors' server", () => {
+  assert.equal(presetServer(runEntrypoint({}).settings), null);
+  const webdav = runEntrypoint({
+    ROM_WEAVER_SERVER_URL: "https://host.example/dav/My%20ROMs/?a=1&b=2",
+    ROM_WEAVER_SERVER_USERNAME: 'me"\\',
+  });
+  assert.equal(webdav.status, 0, webdav.stderr);
+  assert.deepEqual(presetServer(webdav.settings), {
+    kind: "webdav",
+    rootUrl: "https://host.example/dav/My%20ROMs/?a=1&b=2",
+    username: 'me"\\',
+  });
+  assert.deepEqual(seededJson(webdav.settings), {});
+  assert.match(webdav.stderr, /Preset server: visitors without their own start with \{"kind":"webdav"/);
+  // An S3 bucket is read without signing in.
+  const s3 = runEntrypoint({
+    ROM_WEAVER_SERVER_KIND: "s3",
+    ROM_WEAVER_SERVER_URL: "http://host.example:9000/roms",
+    ROM_WEAVER_SERVER_USERNAME: "me",
+  });
+  assert.deepEqual(presetServer(s3.settings), {
+    kind: "s3",
+    rootUrl: "http://host.example:9000/roms",
+    username: "",
+  });
+});
+
+test("a server preset the app cannot use stops the container", () => {
+  const url = "https://host.example/dav/";
+  for (const [env, message] of [
+    [{ ROM_WEAVER_SERVER_URL: "host.example/dav" }, /must be a whole http:\/\/ or https:\/\/ address/],
+    [{ ROM_WEAVER_SERVER_URL: "ftp://host.example/" }, /must be a whole http:\/\/ or https:\/\/ address/],
+    [{ ROM_WEAVER_SERVER_URL: "https://me:hunter2@host.example/" }, /without a user name or password/],
+    [{ ROM_WEAVER_SERVER_URL: url, ROM_WEAVER_SERVER_KIND: "smb" }, /must be webdav, http-index or s3/],
+    [{ ROM_WEAVER_SERVER_URL: url, ROM_WEAVER_SERVER_PASSWORD: "hunter2" }, /every visitor would receive it/],
+    [{ ROM_WEAVER_SERVER_USERNAME: "me" }, /need ROM_WEAVER_SERVER_URL/],
+  ]) {
+    const result = runEntrypoint(env);
+    assert.equal(result.status, 64, JSON.stringify(env));
+    assert.match(result.stderr, message);
+    assert.doesNotMatch(result.stderr, /hunter2/);
+    assert.equal(result.stdout, "", "the server must not start");
+  }
+});
+
+test("a mounted folder turns storage on, with only saves writable", () => {
+  for (const mounts of [[""], ["saves"]]) {
+    const result = runEntrypoint({}, { mounts });
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.conf.site, /location \/storage\/ \{\n {2}alias [^\n]*\/data\/;/);
+    assert.equal(result.conf.site.match(/dav_methods/g).length, 1);
+    assert.match(result.conf.site, /location \/storage\/saves\/ \{[^}]*dav_methods PUT;/);
+    assert.doesNotMatch(result.conf.site, /auth_basic/);
+    assert.deepEqual(presetServer(result.settings), {
+      kind: "webdav",
+      rootUrl: "/storage/",
+      saveFolder: "saves/",
+      username: "",
+    });
+    assert.match(result.stderr, /Anyone who reaches this server can read it and overwrite saves/);
+  }
+  for (const [env, mounts] of [
+    [{}, []],
+    [{ ROM_WEAVER_STORAGE: "off" }, ["saves"]],
+  ]) {
+    const result = runEntrypoint(env, { mounts });
+    assert.equal(result.conf.site, "", JSON.stringify(env));
+    assert.equal(presetServer(result.settings), null);
+  }
+  assert.match(runEntrypoint({ ROM_WEAVER_STORAGE: "on" }).conf.site, /location \/storage\//);
+});
+
+test("saves are refused when nothing keeps them past the container", () => {
+  // A save written outside a mount is lost when the container is recreated, which the visitor never sees.
+  for (const mounts of [["roms"], ["saves/per-game"]]) {
+    const result = runEntrypoint({}, { mounts });
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.conf.site, /location \/storage\/ \{/);
+    assert.doesNotMatch(result.conf.site, /dav_methods/, mounts.join());
+    assert.match(result.stderr, /Saves are refused: nothing is mounted at/);
+    assert.doesNotMatch(result.stderr, /overwrite saves/);
+  }
+  // Asking for storage without a mount keeps it writable, and says what that costs.
+  const forced = runEntrypoint({ ROM_WEAVER_STORAGE: "on" });
+  assert.match(forced.conf.site, /dav_methods PUT;/);
+  assert.match(forced.stderr, /Saves are lost when the container is recreated/);
+});
+
+test("a password protects both storage locations and never leaves the server", () => {
+  const result = runEntrypoint({ ROM_WEAVER_STORAGE_PASSWORD: "hunter2" }, { mounts: ["saves"] });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.conf.htpasswd, /^rom-weaver:\$6\$/);
+  assert.doesNotMatch(result.conf.htpasswd + result.stderr + result.settings, /hunter2/);
+  assert.equal(result.conf.site.match(/auth_basic_user_file/g).length, 2);
+  assert.equal(presetServer(result.settings).username, "rom-weaver");
+});
+
+test("a server of your own replaces the built-in preset", () => {
+  const result = runEntrypoint({ ROM_WEAVER_SERVER_URL: "https://host.example/dav/" }, { mounts: ["saves"] });
+  assert.equal(presetServer(result.settings).rootUrl, "https://host.example/dav/");
+  assert.match(result.conf.site, /location \/storage\//);
+});
+
+test("storage settings the server cannot use stop the container", () => {
+  for (const env of [
+    { ROM_WEAVER_STORAGE: "yes" },
+    { ROM_WEAVER_STORAGE_USERNAME: "me" },
+    { ROM_WEAVER_STORAGE_PASSWORD: "a\nb" },
+    { ROM_WEAVER_STORAGE_PASSWORD: "hunter2", ROM_WEAVER_STORAGE_USERNAME: "a:b" },
+  ]) {
+    const result = runEntrypoint(env, { mounts: ["saves"] });
+    assert.equal(result.status, 64, `${JSON.stringify(env)}: ${result.stderr}`);
+    assert.equal(result.stdout, "", "the server must not start");
+  }
+});
+
+test("the old compose command's --config-file is dropped and other arguments reach the server", () => {
+  const result = runEntrypoint({}, { args: ["--config-file", "/etc/sws.toml", "-q"] });
+  assert.equal(result.stdout.trim(), `nginx -e stderr -c ${result.runtime}/nginx.conf -g daemon off; -q`);
+});
+
 // quality-reason: root bypasses directory permissions, so only an unprivileged run can see the refusal.
 test(
   "seeding into an unwritable host-config directory names the --tmpfs fix",
@@ -215,3 +366,9 @@ test(
     assert.equal(plain.status, 0, plain.stderr);
   },
 );
+
+test("reads a settings file that starts with a UTF-8 byte order mark", () => {
+  const { status, settings, stderr } = runEntrypoint({}, { settingsFile: '\uFEFFlanguage = "de"\r\n' });
+  assert.equal(status, 0, stderr);
+  assert.match(settings, /"language":"de"/);
+});

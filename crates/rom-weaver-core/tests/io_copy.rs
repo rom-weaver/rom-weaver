@@ -1,4 +1,5 @@
-//! Copies must finish after an interrupted read, stop at a real error, and never confuse two files.
+//! Copies must finish after an interrupted read and stop at a real error.
+//! They must never confuse two files.
 
 use std::{
     fs,

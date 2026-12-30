@@ -297,6 +297,64 @@ describe("useUnifiedApplyDrop", () => {
     expect(onError).not.toHaveBeenCalled();
   });
 
+  describe("with a ROM already loaded", () => {
+    const drop = async (names: string[]) => {
+      const controller = { ...makeController(), discardCompletedOutput: vi.fn(), hasRomInput: () => true };
+      const onRejected = vi.fn();
+      const onSettled = vi.fn();
+      const { result } = renderHook(() => useUnifiedApplyDrop(controller, undefined, undefined, undefined, onRejected));
+      act(() => result.current.onDrop(names.map(file), undefined, undefined, onSettled));
+      await waitFor(() => expect(onSettled).toHaveBeenCalledOnce());
+      const provided = (mock: typeof controller.provideRomInputFiles) =>
+        mock.mock.calls.flatMap(([files]) => files.map((entry: File) => entry.name));
+      return {
+        discarded: controller.discardCompletedOutput.mock.calls.length > 0,
+        patches: provided(controller.providePatchInputFiles),
+        rejected: onRejected.mock.calls.map(([rejection]) => rejection),
+        roms: provided(controller.provideRomInputFiles),
+      };
+    };
+
+    it("does not use an unrelated file, and keeps the finished output", async () => {
+      expect(await drop(["readme.txt"])).toEqual({
+        discarded: false,
+        patches: [],
+        rejected: [{ kind: "unsupportedPatch", names: ["readme.txt"] }],
+        roms: [],
+      });
+    });
+
+    it("still uses the patch dropped beside an unrelated file", async () => {
+      const result = await drop(["readme.txt", "fix.ips"]);
+      expect(result).toMatchObject({ patches: ["fix.ips"], roms: [] });
+      expect(result.rejected).toEqual([{ kind: "unsupportedPatch", names: ["readme.txt"] }]);
+    });
+
+    it("does not use an archive of unrelated files, or JSON that is no weave", async () => {
+      mockedList.mockResolvedValue(["readme.txt"]);
+      expect(await drop(["notes.zip"])).toMatchObject({
+        rejected: [{ kind: "unsupportedPatch", names: ["notes.zip"] }],
+        roms: [],
+      });
+      expect(await drop(["config.json"])).toMatchObject({
+        rejected: [{ kind: "unsupportedPatch", names: ["config.json"] }],
+        roms: [],
+      });
+    });
+
+    it.each([["new.sfc"], ["headerless dump"], ["Game (Rev 1.1)"], ["game.unif"], ["game.st"]])(
+      "still replaces the ROM with %s",
+      async (name) => {
+        expect(await drop([name])).toMatchObject({ rejected: [], roms: [name] });
+      },
+    );
+
+    it("keeps an NFS set together", async () => {
+      const names = ["hif_000000.nfs", "htk.bin", "hif_000001.nfs"];
+      expect(await drop(names)).toMatchObject({ rejected: [], roms: names });
+    });
+  });
+
   it("keeps ROM-container overlaps such as RVZ on the ROM replacement path", async () => {
     let weaveSignal: AbortSignal | undefined;
     mockedLoadWeave.mockImplementation((_weave, _files, options) => {

@@ -496,13 +496,11 @@ fn equipped_stat_store(record: usize, stat: Stat) -> rules::Store {
 }
 
 fn checksum_store(slot: Slot) -> rules::Store {
-    byte_store_from_original(slot.checksum, None, move |original, bytes| {
-        Ok(i64::from(if slot.is_intact(original) {
-            slot.sum(bytes)
-        } else {
-            bytes[slot.checksum]
-        }))
-    })
+    valid_block_checksum_store(
+        scalar(slot.checksum, Storage::U8),
+        move |original| slot.is_intact(original),
+        move |bytes| slot.sum(bytes).into(),
+    )
 }
 
 fn owned(bytes: &[u8], slot: Slot, item: usize) -> usize {
@@ -601,6 +599,7 @@ fn caravan_stores(slot: Slot) -> impl Iterator<Item = rules::Store> {
 
 #[cfg(test)]
 mod tests {
+    use super::super::genesis_sram::testing::odd_lane;
     use super::*;
 
     const ODD: usize = 0;
@@ -627,10 +626,6 @@ mod tests {
             .iter()
             .fold(0, |s, b| s.wrapping_add(*b));
         bytes
-    }
-
-    fn odd(logical: &[u8]) -> Vec<u8> {
-        logical.iter().flat_map(|byte| [LANE, *byte]).collect()
     }
 
     fn run(bytes: &[u8], edits: &[(&str, SaveValue)]) -> Result<Vec<u8>> {
@@ -757,7 +752,7 @@ mod tests {
         let logical = sram(|_| {});
         for (id, offset, width, minimum, maximum, _) in NUMBERS {
             for value in [minimum, maximum] {
-                check_number(&odd(&logical), id, offset..offset + width, value);
+                check_number(&odd_lane(&logical, LANE), id, offset..offset + width, value);
                 check_number(&logical, id, offset..offset + width, value);
             }
         }
@@ -765,7 +760,7 @@ mod tests {
 
     #[test]
     fn numbers_outside_their_limits_are_refused() {
-        let bytes = odd(&sram(|_| {}));
+        let bytes = odd_lane(&sram(|_| {}), LANE);
         for (id, _, _, minimum, maximum, over_code) in NUMBERS {
             let over = run(&bytes, &[(id, number(maximum + 1))]);
             assert_eq!(test_error_code(over), over_code, "{id}");
@@ -809,7 +804,7 @@ mod tests {
     fn recognition_and_refusals() {
         let gold: &[(&str, SaveValue)] = &[("slot_1.force.gold", SaveValue::U32(1))];
         let (handler, identity) = test_handler(schemas, ODD);
-        let good = odd(&sram(|_| {}));
+        let good = odd_lane(&sram(|_| {}), LANE);
         assert_eq!(run(&good, &[]).unwrap(), good);
         assert!(handler.parse(&test_input(&good), &identity).is_ok());
         let mut padded = good.clone();
@@ -820,8 +815,8 @@ mod tests {
         bad_checksum[2 * 0x101b + 1] ^= 1;
         for bytes in [
             bad_checksum,
-            odd(&sram(|bytes| bytes[0x1008] = b'X')),
-            odd(&sram(|bytes| bytes[0x101a] = 0)),
+            odd_lane(&sram(|bytes| bytes[0x1008] = b'X'), LANE),
+            odd_lane(&sram(|bytes| bytes[0x101a] = 0), LANE),
         ] {
             let edit = run(&bytes, gold);
             assert_eq!(test_error_code(edit), "shining_force_ii_checksum");

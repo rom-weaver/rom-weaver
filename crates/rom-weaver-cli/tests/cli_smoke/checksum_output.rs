@@ -564,8 +564,12 @@ fn checksum_hashes_several_files_in_input_order() {
     assert_eq!(files[1]["path"], source.as_str());
     assert_eq!(files[1]["checksums"]["crc32"], "29142303");
 
-    // The first unreadable file fails the run and is named.
+    // An unreadable file fails the run and is named, and the other file keeps its digests.
     let output = command_output_with_env(&["checksum", &source, "missing.bin"], &[], 1);
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        format!("File   {source}\n{}", single(&source))
+    );
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(stderr.contains("missing.bin"), "{stderr}");
     // --digest prints one bare digest, so it takes one file.
@@ -658,7 +662,7 @@ fn checksum_expect_in_applies_to_every_file_in_a_multi_file_run() {
         )
     );
 
-    // The first file that does not match fails the run and is named.
+    // A file that does not match fails the run and is named.
     let output = command_output_with_env(
         &[
             "checksum",
@@ -668,18 +672,26 @@ fn checksum_expect_in_applies_to_every_file_in_a_multi_file_run() {
             "crc32",
             "--expect-in",
             "crc32=29142303",
+            "-v",
         ],
         &[],
         1,
     );
-    assert!(output.stdout.is_empty(), "a failed check prints no digests");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        format!("File   {source}\nCRC32  29142303\nVerified  CRC32 matches\n"),
+        "a failed check prints no digests for its file"
+    );
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(stderr.contains(&format!("{target}: ")), "{stderr}");
     assert!(
         stderr.contains("expected 29142303, actual 221d2d6c"),
         "{stderr}"
     );
-    assert!(stderr.contains("checksum.expect_in_mismatch"), "{stderr}");
+    assert!(
+        stderr.contains("code: checksum.expect_in_mismatch"),
+        "{stderr}"
+    );
 }
 
 #[test]

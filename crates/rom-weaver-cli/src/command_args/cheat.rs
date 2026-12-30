@@ -70,12 +70,26 @@ pub struct CheatListArgs {
             short = 'i',
             long = "input",
             value_name = "ROM",
-            help = "The ROM the cheats are for. Its header picks the cheat shard and its bytes decide each cheat's delivery"
+            help = "The ROM the cheats are for. Its header picks the system, and its bytes decide which cheats can be baked in"
         )
     )]
     pub input: PathBuf,
     #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
     pub selection: CheatSelectionArgs,
+}
+
+/// Help for the shared cheat flags of `cheat list`: `--cheat` narrows the list.
+/// `--allow-cheat-conflicts` stays accepted for old scripts but does nothing, so it is hidden.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn decorate_cheat_list(command: clap::Command) -> clap::Command {
+    command
+        .mut_arg("cheats", |arg| {
+            arg.help("List only this cheat, by record ID or exact description. Repeat for each cheat [default: every cheat of the game]")
+        })
+        .mut_arg("allow_cheat_conflicts", |arg| {
+            arg.hide(true)
+                .help("Accepted for compatibility; listing writes nothing, so nothing can conflict")
+        })
 }
 
 /// What `rom-weaver cheat` does. The JSON/WASM boundary never sets this and
@@ -111,7 +125,7 @@ pub struct CheatSelectionArgs {
             long = "cheat-database",
             value_name = "DIR",
             help_heading = "Cheats",
-            help = "Directory holding the cheat shards and optional manifest.json. Defaults to $ROM_WEAVER_CHEAT_DATABASE, then matching shards in per-user and packaged data trees"
+            help = "Directory holding the cheat shards and optional manifest.json. Defaults to $ROM_WEAVER_CHEAT_DATABASE, then the cheat data that `setup` or the rom-weaver package installed"
         )
     )]
     pub cheat_database: Option<PathBuf>,
@@ -119,10 +133,10 @@ pub struct CheatSelectionArgs {
         not(target_arch = "wasm32"),
         arg(
             long = "cheat-system",
-            value_name = "SYS",
+            value_name = "SYSTEM",
             value_parser = cheat_system_parser,
             help_heading = "Cheats",
-            help = "Console the cheats are for (nes, snes, genesis, 32x, sms, gamegear, sg1000, gameboy, gameboy-color, gba, psx), when the ROM header does not say"
+            help = "Console the cheats are for (nes, snes, genesis, 32x, sms, gamegear, sg1000, gameboy, gameboy-color, gba, psx), when the ROM header does not say. sg1000 and psx have codes but no cheat database"
         )
     )]
     pub cheat_system: Option<String>,

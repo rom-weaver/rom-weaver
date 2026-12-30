@@ -1,6 +1,17 @@
+import { getChangelog } from "../version.mjs";
 import { DOC_ROUTES } from "../../src/webapp/docs-pages.mjs";
 import { readDocsSlugFromPathname } from "../../src/webapp/docs-routing.mjs";
-import { LEGACY_WORKFLOW_ROUTES, WORKFLOW_ENTRY_ROUTES, WORKFLOW_SEO_ROUTES } from "../../src/webapp/workflow-seo.mjs";
+import {
+  isWorkflowLocalePrefix,
+  LEGACY_WORKFLOW_ROUTES,
+  readWorkflowLocale,
+  WORKFLOW_ENTRY_ROUTES,
+  WORKFLOW_LOCALES,
+  WORKFLOW_SEO_ROUTES,
+} from "../../src/webapp/workflow-seo.mjs";
+import { injectChangelogData } from "./changelog.mjs";
+import { releaseVersionForChannel } from "./channel.mjs";
+import { applyWorkflowLocaleHtml } from "./seo-html.mjs";
 
 const PRERENDER_RUNTIME_SLOT = '<span class="shell-identity" hidden=""></span>';
 const PRERENDER_THREADS_SLOT = '<span class="shell-threads-identity" hidden=""></span>';
@@ -44,13 +55,23 @@ const devPrerenderRoute = (url) => {
   const pathname = String(url || "").split(/[?#]/)[0];
   const segments = pathname.toLowerCase().split("/").filter(Boolean);
   if (segments.at(-1) === "index.html") segments.pop();
+  if (segments.includes("docs"))
+    return { docsSlug: readDocsSlugFromPathname(pathname) ?? "docs", localeCode: "en", view: "docs" };
+  let localeCode = "en";
+  if (isWorkflowLocalePrefix(segments[0])) {
+    localeCode = readWorkflowLocale(segments.shift())?.code ?? "en";
+  }
   const slug = segments.at(-1) || "";
-  if (segments.includes("docs")) return { docsSlug: readDocsSlugFromPathname(pathname) ?? "docs", view: "docs" };
   // No route segment is the app base itself, which serves the landing page.
-  if (!slug) return { docsSlug: "docs", view: "home" };
+  if (!slug) return { docsSlug: "docs", localeCode, view: "home" };
   const routeSlug = slug.replace(/\.html$/, "");
   if (Object.hasOwn(WORKFLOW_ENTRY_ROUTES, routeSlug)) {
-    return { docsSlug: "docs", view: WORKFLOW_ENTRY_ROUTES[routeSlug].view, workflowEntry: routeSlug };
+    return {
+      docsSlug: "docs",
+      localeCode,
+      view: WORKFLOW_ENTRY_ROUTES[routeSlug].view,
+      workflowEntry: routeSlug,
+    };
   }
   const directView = {
     "create-m3u-playlist": "playlist",
@@ -61,24 +82,30 @@ const devPrerenderRoute = (url) => {
     "trim-rom": "trim",
     "whats-new": "whats-new",
   }[routeSlug];
-  if (directView) return { docsSlug: "docs", view: directView };
+  if (directView) return { docsSlug: "docs", localeCode, view: directView };
   const canonical = Object.hasOwn(LEGACY_WORKFLOW_ROUTES, routeSlug) ? LEGACY_WORKFLOW_ROUTES[routeSlug] : routeSlug;
   const view = Object.entries(WORKFLOW_SEO_ROUTES).find(([, route]) => route.slug === canonical)?.[0] ?? "patcher";
-  return { docsSlug: "docs", view };
+  return { docsSlug: "docs", localeCode, view };
 };
 
+const prerenderChangelog = (channel, buildInfo, changelog) =>
+  changelog ?? getChangelog(50, releaseVersionForChannel(channel, buildInfo.version));
+
+/** Key in the prerendered-shell map for one localized workflow or entry route. */
+export const localizedShellKey = (localeCode, routeSlug) => `${localeCode}:${routeSlug || "home"}`;
+
 /** Renders each page shell with `channel` in its masthead and `buildInfo` as its build. */
-export const renderPrerenderedShells = async ({ buildInfo, channel, channelLabel }) => {
+export const renderPrerenderedShells = async ({ buildInfo, channel, channelLabel, changelog }) => {
   const prerender = await import("../prerender.mjs");
   const shells = new Map();
   // The prerender server reads these while it loads build-channel.ts and
   // build-version.ts. A browser reads <html data-channel> and build-info.js.
   globalThis.ROM_WEAVER_PRERENDER_CHANNEL = { channel, label: channelLabel };
   globalThis.__ROM_WEAVER_BUILD_INFO__ = buildInfo;
+  globalThis.__ROM_WEAVER_CHANGELOG__ = prerenderChangelog(channel, buildInfo, changelog);
   try {
     await prerender.withPrerenderServer(async (server) => {
-      const render = (view, notFound, docsSlug, workflowEntry) =>
-        prerender.renderLandingShellWithServer(server, view, notFound, docsSlug, workflowEntry);
+      const render = (options) => prerender.renderLandingShellWithServer(server, options);
       for (const view of [
         "home",
         "patcher",
@@ -96,19 +123,40 @@ export const renderPrerenderedShells = async ({ buildInfo, channel, channelLabel
         "test",
         "whats-new",
       ]) {
-        shells.set(view, await render(view));
+        shells.set(view, await render({ view }));
       }
-      shells.set("notFound", await render("patcher", true));
+      shells.set("notFound", await render({ notFound: true, view: "patcher" }));
       for (const route of Object.values(WORKFLOW_ENTRY_ROUTES)) {
-        shells.set(route.slug, await render(route.view, false, "docs", route.slug));
+        shells.set(route.slug, await render({ view: route.view, workflowEntry: route.slug }));
       }
       for (const route of DOC_ROUTES) {
-        shells.set(route.slug, await render("docs", false, route.slug));
+        shells.set(route.slug, await render({ docsSlug: route.slug, view: "docs" }));
+      }
+      const workflowRoutes = [
+        ...Object.entries(WORKFLOW_SEO_ROUTES).map(([view, route]) => ({
+          slug: route.slug,
+          view,
+          workflowEntry: null,
+        })),
+        ...Object.values(WORKFLOW_ENTRY_ROUTES).map((route) => ({
+          slug: route.slug,
+          view: route.view,
+          workflowEntry: route.slug,
+        })),
+      ];
+      for (const locale of WORKFLOW_LOCALES) {
+        for (const route of workflowRoutes) {
+          shells.set(
+            localizedShellKey(locale.code, route.slug),
+            await render({ localeCode: locale.code, view: route.view, workflowEntry: route.workflowEntry }),
+          );
+        }
       }
     });
   } finally {
     delete globalThis.ROM_WEAVER_PRERENDER_CHANNEL;
     delete globalThis.__ROM_WEAVER_BUILD_INFO__;
+    delete globalThis.__ROM_WEAVER_CHANGELOG__;
   }
   return shells;
 };
@@ -131,17 +179,20 @@ export const prerenderWebappShell = ({ buildInfo, channel, channelLabel }) => ({
       // production locally.
       if (ctx.server) {
         const prerender = await import("../prerender.mjs");
+        const changelog = prerenderChangelog(channel, buildInfo);
         globalThis.ROM_WEAVER_PRERENDER_CHANNEL = { channel, label: channelLabel };
         globalThis.__ROM_WEAVER_BUILD_INFO__ = buildInfo;
+        globalThis.__ROM_WEAVER_CHANGELOG__ = changelog;
         const route = devPrerenderRoute(ctx.originalUrl ?? ctx.path);
-        const shell = await prerender.renderLandingShellWithServer(
-          ctx.server,
-          route.view,
-          false,
-          route.docsSlug,
-          route.workflowEntry,
-        );
-        const routeHtml = route.view === "docs" ? html.replace("<head>", '<head>\n    <base href="/" />') : html;
+        const shell = await prerender.renderLandingShellWithServer(ctx.server, {
+          docsSlug: route.docsSlug,
+          localeCode: route.localeCode,
+          view: route.view,
+          workflowEntry: route.workflowEntry,
+        });
+        let routeHtml = applyWorkflowLocaleHtml(html, route.localeCode);
+        if (route.view === "docs") routeHtml = routeHtml.replace("<head>", '<head>\n    <base href="/" />');
+        else if (route.view === "whats-new") routeHtml = injectChangelogData(routeHtml, changelog);
         // Production ships the bundled CSS as a render-blocking <link>, so its
         // prerendered shell paints styled. Dev serves CSS as HMR'd JS modules
         // that only apply after the bundle runs, which would flash the shell

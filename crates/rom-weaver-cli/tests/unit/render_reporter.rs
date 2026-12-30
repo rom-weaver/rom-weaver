@@ -162,18 +162,15 @@ fn output_confirmation_skips_stdout_other_commands_and_generated_names() {
 }
 
 #[test]
-fn human_errors_drop_only_the_standard_validation_prefix() {
+fn human_errors_drop_the_kind_prefix() {
     assert_eq!(
         human_error_text("validation failed: bad input"),
         "bad input"
     );
+    assert_eq!(human_error_text("i/o error: disk full"), "disk full");
     assert_eq!(
-        human_error_text("i/o error: disk full"),
-        "i/o error: disk full"
-    );
-    assert_eq!(
-        human_error_text("x: validation failed: kept"),
-        "x: validation failed: kept"
+        human_error_text("x: validation failed: also dropped"),
+        "x: also dropped"
     );
 }
 
@@ -184,7 +181,7 @@ fn confirmation_names_the_codec_not_the_patch_format() {
     applied.format = Some("IPS".to_string());
     assert_eq!(
         reporter.output_confirmation_lines(&applied),
-        ["patch-apply: wrote game.zip (1.5 KB)"]
+        ["patch apply: wrote game.zip (1.5 KB)"]
     );
     let mut packed = written_event("compress", "game.zip");
     packed.details = Some(serde_json::json!({
@@ -219,17 +216,32 @@ fn trim_confirmation_names_the_written_format_not_the_rom_kind() {
 #[test]
 fn every_explicit_file_output_command_confirms_its_write() {
     let reporter = confirmation_reporter("out.bin", true, false);
-    for command in [
-        "playlist",
-        "weave-create",
-        "save-create",
-        "save-set",
-        "patch-undo",
+    for (command, spelling) in [
+        ("playlist", "playlist"),
+        ("weave-create", "weave create"),
+        ("save-create", "save create"),
+        ("save-set", "save set"),
+        ("patch-undo", "patch undo"),
     ] {
         assert_eq!(
             reporter.output_confirmation_lines(&written_event(command, "out.bin")),
-            [format!("{command}: wrote out.bin (1.5 KB)")],
+            [format!("{spelling}: wrote out.bin (1.5 KB)")],
             "{command}"
         );
     }
+}
+
+#[test]
+fn a_terminal_drops_the_completion_line_only_when_another_line_replaces_it() {
+    let written = written_event("compress", "game.zip");
+    assert!(confirmation_reporter("game.zip", true, false).result_repeats_completion(&written));
+    assert!(!confirmation_reporter("game.zip", false, false).result_repeats_completion(&written));
+    // `-o -` has no `wrote` line, so `complete` is the only sign of success.
+    assert!(!confirmation_reporter("-", true, false).result_repeats_completion(&written));
+    let mut removed = written_event("database", "game.zip");
+    removed.stage = "remove".to_string();
+    assert!(confirmation_reporter("game.zip", true, false).result_repeats_completion(&removed));
+    let mut listed = written_event("database", "game.zip");
+    listed.stage = "list".to_string();
+    assert!(!confirmation_reporter("game.zip", true, false).result_repeats_completion(&listed));
 }

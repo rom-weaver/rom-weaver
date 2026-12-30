@@ -93,7 +93,7 @@ impl CliApp {
             })
     }
 
-    pub(super) fn is_dcp_patch(path: &Path) -> bool {
+    pub(crate) fn is_dcp_patch(path: &Path) -> bool {
         path.extension()
             .and_then(|extension| extension.to_str())
             .is_some_and(|extension| extension.eq_ignore_ascii_case("dcp"))
@@ -140,6 +140,7 @@ impl CliApp {
         } = labels;
         let mut resolved_patches = Vec::with_capacity(patches.len());
         let mut extracted_patch_notes = Vec::new();
+        let mut used_select = false;
         for (index, patch_path) in patches.iter().enumerate() {
             let patch_source_label = if patches.len() == 1 {
                 format!("{noun} patch source")
@@ -171,6 +172,7 @@ impl CliApp {
                     selectors.suggest_patch_select(error, index, patches.len(), patch_path)
                 })?;
             if resolved_patch_extracted_archives > 0 {
+                used_select |= selectors.inherits_select(index);
                 let note = if patches.len() == 1 {
                     format!(
                         "{noun} patch source resolved via {} container extract step(s)",
@@ -195,6 +197,7 @@ impl CliApp {
         Ok(ResolvedPatchList {
             patches: resolved_patches,
             extracted_notes: extracted_patch_notes,
+            used_select,
         })
     }
 

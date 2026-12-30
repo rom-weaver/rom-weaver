@@ -1,4 +1,5 @@
 use std::{
+    cell::RefCell,
     collections::{BTreeMap, BTreeSet, HashSet, VecDeque},
     fs,
     fs::File,
@@ -64,9 +65,9 @@ use rom_weaver_checksum::{
 use rom_weaver_checksum::{checksum_reader_execution, checksum_reader_values_with_progress};
 use rom_weaver_containers::{
     CompressFormatRecommendation, ContainerRegistry, GAMECUBE_WII_DISC_HEADER_LEN,
-    ensure_split_wbfs_inputs_complete, extract_only_create_validation_message,
-    is_ambiguous_disc_image_extension, is_gamecube_wii_disc_header,
-    unregistered_output_format_message,
+    XISO_REBUILD_WARNING, ensure_split_wbfs_inputs_complete,
+    extract_only_create_validation_message, is_ambiguous_disc_image_extension,
+    is_gamecube_wii_disc_header, unregistered_output_format_message,
 };
 pub use rom_weaver_core::N64ByteOrder;
 use rom_weaver_core::{
@@ -177,7 +178,7 @@ match a file that is stored slightly differently."
         command(
             about = "Identify a ROM title from its checksums",
             long_about = "\
-Identify a ROM title from its checksums and local RWFP1 database packs.
+Identify a ROM title from its checksums, using title data on this computer.
 
 Archives are opened automatically. The command checks the raw ROM and its
 common header and byte-order variants. Repeat --database to search more than
@@ -226,14 +227,14 @@ failed run puts every file back."
 Install the identify database this build's `identify` command searches, plus
 the cheat shards that `cheat` and weave cheat steps read.
 
-Run it once after installing rom-weaver by a method that ships only the
-executable, such as `cargo binstall` or `cargo install`. The Homebrew, scoop,
-npm, install-script, and Docker packages already carry the database and need
-no setup. Running setup still installs a separate per-user copy.
+Release binaries have this data built in, so `setup` reports it and downloads
+nothing. Run it once after building rom-weaver from source, such as with
+`cargo install`.
 
-The download comes from this version's GitHub release and lands in the per-user
-data directory. Repeating setup reports the existing per-user copy;
-`database install-group` adds the optional packs."
+A build without the data downloads it from this version's GitHub release into
+the per-user data directory, and repeating setup reports that copy. --force
+installs a per-user copy on any build. `database install-all` is the same
+command, and `database install-group` adds the optional packs."
         )
     )]
     // Database installation uses native data directories; the browser stages packs separately.
@@ -285,8 +286,8 @@ A .zip --output holds the playlist and its discs, with the files each .cue,
 (ending in `/`, or without an extension) holds the same files. The discs are
 copied into it; --mode move moves them and --mode hardlink links them. --layout
 arranges both for a frontend, --rename names the discs `<game> (Disc N)` keeping
-each disc's number, and --compress compresses each disc, to RVZ for GameCube and Wii and to CHD for
-other discs:
+each disc's number, and --compress compresses each disc, to RVZ for GameCube and
+Wii and to CHD for other discs:
 
   rom-weaver playlist -i 'FF7 (Disc 1).cue' -i 'FF7 (Disc 2).cue' \\
     -o roms/psx --layout folder
@@ -304,7 +305,7 @@ written; --allow-unidentified lists it under its file name instead.
     -o 'Nintendo - Super Nintendo Entertainment System.lpl' \\
     --path-prefix /storage/roms/snes
 
-An existing file is never overwritten."
+An existing file stops the command unless --force is given."
         )
     )]
     Playlist(PlaylistCommand),
@@ -363,10 +364,11 @@ List the cheat database's entries for a ROM.
 
 `cheat list` identifies the ROM's system, loads that system's shard from the
 cheat-database directory, matches the game by checksum and then by title, and
-prints every cheat with whether it can be baked into the ROM.
+prints every cheat, or only those --cheat names, with whether it can be baked
+into the ROM.
 
 To use a cheat, bake it into the ROM with `patch apply --cheat`, or make a
-patch from it with `patch create --code`.",
+patch from it with `patch create --cheat`. Both take the ID printed here.",
             subcommand_required = true,
             arg_required_else_help = true
         )
@@ -382,16 +384,18 @@ patch from it with `patch create --code`.",
 Pack files into an archive, disc image, or ROM-specific compressed format.
 
 The format comes from the --output extension, so `--output game.chd` writes a
-CHD. Formats that can be written: zip, 7z, chd, rvz, and z3ds.
+CHD. Formats that can be written: zip, 7z, chd, pbp, rvz, wbfs, z3ds, cso, zso,
+and xiso.
 
 Repeat --input to put several files in one archive. Single-payload formats take
-one input instead: point --input at the .cue or .gdi for a disc image, or at a
-single 3DS ROM for Z3DS.
+one input instead: point --input at the .cue or .gdi for a disc image, at a
+Wii disc image for WBFS, at a single 3DS ROM for Z3DS, at a PSP or PS2 .iso for
+CSO or ZSO, or at an Xbox disc image for XISO.
 
   rom-weaver compress --input game.cue --output game.chd
 
-Each format picks a suitable codec on its own; --codec and --level are there
-for when you want to override that."
+Each compressed format picks a suitable codec on its own; --codec and --level
+override that where supported. WBFS and XISO are uncompressed and take neither."
         )
     )]
     Compress(CompressCommand),
@@ -414,10 +418,10 @@ A compressed or archived input is unpacked first, up to eight levels deep, so a
 disc inside a .zip converts straight to .chd. Pass --select when an archive
 holds more than one ROM. An archive converted to .zip or .7z keeps every file.
 
-Formats that can be written: zip, 7z, chd, rvz, z3ds, and the uncompressed form
-of what is inside, such as .iso, .gcm, .cue, .gdi, .cci, .z64, or .xiso. A
-conversion that makes no sense, such as a cartridge ROM to .chd or .iso, stops
-with the formats that file can become.
+Formats that can be written: zip, 7z, chd, pbp, rvz, wbfs, z3ds, cso, zso, and the
+uncompressed form of what is inside, such as .iso, .gcm, .cue, .gdi, .cci, .z64,
+or .xiso. A conversion that makes no sense, such as a cartridge ROM to .chd or
+.iso, stops with the formats that file can become.
 
 A patch converts to another patch format when you pass the ROM it was made for:
 
@@ -434,9 +438,9 @@ A patch converts to another patch format when you pass the ROM it was made for:
 Cut the unused padding off the end of a ROM, making the file smaller without
 changing what a console or emulator reads from it.
 
-Works on NDS-family ROMs (.nds, .dsi, .srl), GBA (.gba), 3DS (.3ds), and XISO
-images. GameCube/Wii discs are not supported here; use `rom-weaver compress`
-to convert them to RVZ.
+Works on NDS-family ROMs (.nds, .dsi, .srl), GBA (.gba), 3DS (.3ds, .cci, .cxi,
+and compressed Z3DS), and XISO images. GameCube/Wii discs are not supported
+here; use `rom-weaver compress` to convert them to RVZ.
 
 By default a new file is written. --in-place overwrites the original, and
 -n/--dry-run reports what would change without touching anything.
@@ -449,7 +453,7 @@ footer recording what was cut."
     Trim(TrimCommand),
     #[cfg_attr(
         not(target_arch = "wasm32"),
-        command(subcommand, about = "Apply, create, or check ROM patches")
+        command(subcommand, about = "Apply, create, check, or undo ROM patches")
     )]
     Patch(PatchCommands),
     #[cfg_attr(
@@ -466,7 +470,7 @@ footer recording what was cut."
     Bundle(WeaveCommands),
     #[cfg_attr(
         not(target_arch = "wasm32"),
-        command(subcommand, about = "Inspect and edit supported persistent game saves")
+        command(subcommand, about = "Inspect, edit, create, and convert game saves")
     )]
     Save(SaveCommands),
     #[cfg_attr(
@@ -499,8 +503,7 @@ leaves the input as it is."
 }
 
 impl Commands {
-    /// Turns an old `tools` spelling into the command that replaced it, so everything
-    /// downstream sees exactly one command shape.
+    /// Maps an old `tools` spelling to its current command, so callers see one command shape.
     #[must_use]
     pub fn with_current_name(self) -> Self {
         match self {
@@ -584,8 +587,8 @@ Extract both ROMs first to create a patch for their payloads. For a raw containe
 patch, apply with --no-extract --no-compress to reconstruct Modified exactly.
 
 Instead of a second ROM, --patch converts an existing patch to the output
-format, and --code builds the patch from Game Genie or GameShark/Pro Action
-Replay codes."
+format, --code builds the patch from Game Genie or GameShark/Pro Action
+Replay codes, and --cheat builds it from cheats that `cheat list` prints."
         )
     )]
     Create(Box<PatchCreateCommand>),
@@ -788,6 +791,7 @@ pub enum BlankCopierHeader {
     /// A 512-byte SNES copier header
     Snes,
     /// A 512-byte PC Engine copier header
+    #[cfg_attr(not(target_arch = "wasm32"), value(alias = "pc-engine"))]
     Pce,
 }
 
@@ -844,7 +848,7 @@ impl N64ByteOrderTarget {
 pub enum SaveCommands {
     #[cfg_attr(
         not(target_arch = "wasm32"),
-        command(about = "List supported games and fresh save generation support")
+        command(about = "List supported games and whether each can be created without a template")
     )]
     ListGames(SaveListGamesCommand),
     #[cfg_attr(
@@ -997,7 +1001,8 @@ impl RomWeaverApp {
             Commands::Tools(ToolsCommands::Lpl(args)) => Commands::Playlist(args.into()),
             command => command,
         };
-        // A .lpl playlist lists a multi-ROM archive as unidentified instead of asking which ROM to use.
+        // A `.lpl` run never asks which ROM to use in a multi-ROM archive.
+        // It counts the archive as unidentified.
         let prompts_allowed = !matches!(&command, Commands::Playlist(args) if args.writes_lpl());
         let app = CliApp::new_with_dry_run(
             reporter,
@@ -1709,7 +1714,36 @@ struct TrimCollectOptions<'a> {
     rom_filter: bool,
     no_extract: bool,
     in_place: bool,
+    selection: &'a RefCell<TrimSelection>,
     context: &'a OperationContext,
+}
+
+/// The `--select` picks among the ROMs inside the archives trim opens, and what they reached.
+struct TrimSelection {
+    matcher: SelectionMatcher,
+    opened_archive: bool,
+    /// Trim-eligible members no pattern picked.
+    passed_over: usize,
+}
+
+impl TrimSelection {
+    fn new(select: &[String]) -> Self {
+        Self {
+            matcher: SelectionMatcher::new(select),
+            opened_archive: false,
+            passed_over: 0,
+        }
+    }
+
+    /// Whether the member `path`, extracted under `root`, is one to trim.
+    fn takes(&mut self, path: &Path, root: &Path) -> bool {
+        let member = path.strip_prefix(root).unwrap_or(path);
+        let taken = self.matcher.matches(&member.to_string_lossy());
+        if !taken {
+            self.passed_over += 1;
+        }
+        taken
+    }
 }
 
 /// Inputs trim collected but did not trim. `unsupported` counts every skipped item;
@@ -1902,6 +1936,7 @@ struct PatchApplyCompressionPlan {
     level: Option<i32>,
     output_path: PathBuf,
     extension_appended: bool,
+    overwrite: bool,
     note: String,
     warning: Option<String>,
 }
@@ -1925,7 +1960,7 @@ struct PatchApplyFinalizeResult {
 struct HeaderRepairOutcome {
     repaired_profiles: Vec<&'static str>,
     matched_without_changes: Vec<&'static str>,
-    /// Set when the ROM is an N64 one whose boot chip the checksum repair cannot compute.
+    /// Set for an N64 ROM whose boot chip the checksum repair cannot compute.
     unsupported_n64_cic: Option<N64Cic>,
 }
 
@@ -2064,7 +2099,13 @@ pub use identify_command::{
 mod identify_name_search;
 
 mod identify_title_search;
+
+mod identify_hack_links;
+pub use identify_hack_links::{IdentifyHackLink, IdentifyHackLinkKind};
 pub use identify_title_search::{IdentifyTitleSearchMatch, IdentifyTitleSearchResult};
+
+#[cfg(not(target_arch = "wasm32"))]
+mod builtin_data;
 
 #[path = "identify_builtin.rs"]
 mod identify_builtin;
@@ -2130,6 +2171,8 @@ mod convert_command;
 mod convert_iso;
 #[cfg(not(target_arch = "wasm32"))]
 mod convert_patch;
+#[cfg(not(target_arch = "wasm32"))]
+mod convert_sheet_select;
 
 // Pure planning (no threads/fs), so it compiles on wasm too - the browser calls `plan-extract-batch`
 // to schedule its multi-worker pool with the same Rust policy the native executor uses.
@@ -2231,17 +2274,18 @@ mod command_args;
 pub use command_args::{
     ArchiveSelectionArgs, ChdVerifyCommand, CheatAction, CheatCommand, CheatListArgs,
     CheatSelectionArgs, CheatSubcommand, ChecksumCommand, CompressCommand, ExtractCommand,
-    HeaderAddCommand, HeaderRemoveCommand, HeaderRepairCommand, IdentifyCommand,
+    HeaderAddCommand, HeaderCommonArgs, HeaderRemoveCommand, HeaderRepairCommand, IdentifyCommand,
     IdentifyDatabaseCommands, IdentifyDatabaseDirCommand, IdentifyDatabaseGroupCommand,
     IdentifyDatabaseImportCommand, IdentifyDatabaseInstallCommand, IdentifyDatabaseSystemCommand,
     IdentifyDatabaseUpdateCommand, IdentifySubcommands, IngestCommand, LplCommand, LplOptions,
     Msu1Command, N64ByteOrderCommand, PATCH_APPLY_ABOUT, PATCH_APPLY_AFTER_HELP,
     PATCH_APPLY_AFTER_LONG_HELP, PATCH_APPLY_HELP_TEMPLATE, PATCH_APPLY_LONG_ABOUT,
     PatchApplyCommand, PatchCreateCommand, PatchValidateCommand, PlanExtractBatchCommand,
-    PlaylistCommand, PpfUndoCommand, ProbeCommand, RenameCommand, SaveConvertCommand,
-    SaveCreateCommand, SaveExportSchemaCommand, SaveGetCommand, SaveIdentifyCommand,
-    SaveInspectCommand, SaveListGamesCommand, SaveSetCommand, SetupCommand, TransferMode,
-    TrimCommand, WeaveCreateCommand, WeaveCreatePatchSpec, WeaveParseCommand,
+    PlaylistCommand, PpfUndoCommand, ProbeCommand, RecipeRom, RecipeRomChecks, RenameCommand,
+    SaveConvertCommand, SaveCreateCommand, SaveDetectionArgs, SaveExportSchemaCommand,
+    SaveGetCommand, SaveIdentifyCommand, SaveInspectCommand, SaveListGamesCommand, SaveSetCommand,
+    SetupCommand, ThreadArgs, TransferMode, TrimCommand, WeaveCreateCommand, WeaveCreatePatchSpec,
+    WeaveParseCommand,
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub use command_args::{AuditCommand, ConvertCommand};

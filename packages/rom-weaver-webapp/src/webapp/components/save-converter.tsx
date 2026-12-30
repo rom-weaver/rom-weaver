@@ -40,6 +40,13 @@ type StagedSave = { file: File; id: number };
 
 const ACTIVITY_KEY = "save-converter";
 
+const activityState = (run: { busy: boolean; error: string; hasResult: boolean; hasFiles: boolean }) => {
+  if (run.busy) return "running";
+  if (run.error) return "failed";
+  if (run.hasResult) return "done";
+  return run.hasFiles ? "ready" : "idle";
+};
+
 /** Converts saves between emulator and flashcart layouts, for any game. It stays mounted while the file converter shows. */
 export const SaveConverter = ({ hidden, onHandOver, onSessionChange, pageDrop }: SaveConverterProps) => {
   const localizer = useUiLocalizer();
@@ -76,8 +83,9 @@ export const SaveConverter = ({ hidden, onHandOver, onSessionChange, pageDrop }:
   }, [addFiles, pageDrop]);
   useEffect(() => onSessionChange(staged.length > 0), [onSessionChange, staged.length]);
   useEffect(() => {
-    const state = busy ? "running" : error ? "failed" : result ? "done" : staged.length ? "ready" : "idle";
-    setWorkbenchActivity(ACTIVITY_KEY, { state });
+    setWorkbenchActivity(ACTIVITY_KEY, {
+      state: activityState({ busy, error, hasResult: !!result, hasFiles: staged.length > 0 }),
+    });
   }, [busy, error, result, staged.length]);
   useEffect(() => () => setWorkbenchActivity(ACTIVITY_KEY, { state: "idle" }), []);
 

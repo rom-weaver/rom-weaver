@@ -80,6 +80,17 @@ describe("IdentifyRomHeaderJob", () => {
     expect(await screen.findByText("This archive holds several ROMs. Extract one of them first.")).toBeTruthy();
   });
 
+  it("says an archive of files that are not ROMs has no ROM header", async () => {
+    readRomHeader.mockRejectedValue(
+      Object.assign(new Error("no extract entries from `/work/patches.zip` matched --filter rom"), {
+        details: { engineCode: "extract.no_matching_entries" },
+      }),
+    );
+    render(<IdentifyRomHeaderJob files={[entry(1, "patches.zip")]} />);
+    openDrawer();
+    expect(await screen.findByText("rom-weaver found no ROM header that it can read in patches.zip.")).toBeTruthy();
+  });
+
   it("names the file that has no ROM header", async () => {
     readRomHeader.mockResolvedValue(null);
     render(<IdentifyRomHeaderJob files={[entry(1, "notes.txt")]} />);

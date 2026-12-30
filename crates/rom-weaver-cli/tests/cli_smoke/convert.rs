@@ -1,13 +1,20 @@
 use super::shared::*;
 
 use super::cia::cia_builder::game;
+use super::msu1::write_zip;
 
-const SECTOR_SYNC: [u8; 12] = [
+pub(crate) const SECTOR_SYNC: [u8; 12] = [
     0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00,
 ];
 
 fn text(path: &Path) -> &str {
     path.to_str().expect("path")
+}
+
+fn stem_of(path: &Path) -> &str {
+    path.file_stem()
+        .and_then(|stem| stem.to_str())
+        .expect("stem")
 }
 
 fn convert(input: &Path, output: &Path, extra: &[&str], code: i32) -> Value {
@@ -34,13 +41,13 @@ fn converted(input: &Path, output: &Path) -> Vec<u8> {
 }
 
 /// Assert a refusal that names `needle`, writes nothing, and reads the same in a dry run.
-fn refused(input: &Path, output: &Path, extra: &[&str], needle: &str) {
+fn refused(input: &Path, output: &Path, extra: &[&str], (code, needle): (i32, &str)) {
     for dry_run in [false, true] {
         let mut args = extra.to_vec();
         if dry_run {
             args.push("--dry-run");
         }
-        let report = convert(input, output, &args, 1);
+        let report = convert(input, output, &args, code);
         let label = report["label"].as_str().expect("label");
         assert!(label.contains(needle), "dry_run={dry_run}: {label}");
         assert!(!output.exists(), "dry_run={dry_run}: output left behind");
@@ -152,6 +159,45 @@ fn a_cso_becomes_a_chd_and_comes_back_as_the_same_iso() {
 }
 
 #[test]
+fn one_track_discs_become_cso_and_zso_and_come_back() {
+    let temp = setup_temp_dir();
+    let iso = cd_iso(24);
+    let plain = temp.child("game.iso");
+    fs::write(plain.path(), &iso).expect("iso");
+    let cue = write_cue(&temp, "disc", "MODE2/2352", &raw_sectors(&iso, 2));
+    let chd = temp.child("game.chd");
+    converted(plain.path(), chd.path());
+    for (format, magic) in [("cso", b"CISO"), ("zso", b"ZISO")] {
+        let output = temp.child(format!("from-iso.{format}"));
+        let bytes = converted(plain.path(), output.path());
+        assert_eq!(&bytes[..4], magic);
+        // The raw sectors of a CUE or CHD are unwrapped first, so the image is the same.
+        for source in [&*cue, chd.path()] {
+            convert(
+                source,
+                temp.child(format!("plan.{format}")).path(),
+                &["--dry-run"],
+                0,
+            );
+            let name = stem_of(source);
+            let from_track = temp.child(format!("from-{name}.{format}"));
+            assert_eq!(converted(source, from_track.path()), bytes, "{name}");
+        }
+        let back = temp.child(format!("back-{format}.iso"));
+        assert_eq!(converted(output.path(), back.path()), iso);
+
+        // The user data alone would lose the audio track.
+        let (two_tracks, _) = write_two_track_cue(&temp, &format!("two-{format}"));
+        refused(
+            &two_tracks,
+            temp.child(format!("two.{format}")).path(),
+            &[],
+            (1, "this disc has 2 tracks"),
+        );
+    }
+}
+
+#[test]
 fn a_disc_sheet_keeps_its_tracks_in_every_output() {
     let temp = setup_temp_dir();
     let (cue, bin) = write_two_track_cue(&temp, "disc");
@@ -195,8 +241,13 @@ fn a_disc_sheet_keeps_its_tracks_in_every_output() {
             fs::remove_dir_all(out_dir.path()).expect("clean");
         }
     }
-    refused(&cue, temp.child("disc.iso").path(), &[], "2 tracks");
-    refused(&cue, temp.child("again.cue").path(), &[], "already a .cue");
+    refused(&cue, temp.child("disc.iso").path(), &[], (1, "2 tracks"));
+    refused(
+        &cue,
+        temp.child("again.cue").path(),
+        &[],
+        (1, "already a .cue"),
+    );
 }
 
 #[test]
@@ -281,12 +332,17 @@ fn a_gdi_becomes_a_chd_and_back() {
         fs::read(temp.child("out/game (Track 2).bin").path()).expect("track"),
         vec![0x22; 2048 * 4]
     );
-    refused(gdi.path(), temp.child("disc.iso").path(), &[], "GD-ROM");
+    refused(
+        gdi.path(),
+        temp.child("disc.iso").path(),
+        &[],
+        (1, "GD-ROM"),
+    );
     refused(
         gdi.path(),
         temp.child("other.cue").path(),
         &[],
-        "cannot be converted to .cue",
+        (1, "cannot be converted to .cue"),
     );
 }
 
@@ -334,13 +390,24 @@ fn an_xbox_image_is_rebuilt_both_ways_and_refused_as_chd() {
         fs::read(rebuilt.path()).expect("rebuilt"),
         fs::read(iso.path()).expect("iso")
     );
-    refused(iso.path(), temp.child("game.chd").path(), &[], "Xbox XISO");
+    refused(
+        iso.path(),
+        temp.child("game.chd").path(),
+        &[],
+        (1, "Xbox XISO"),
+    );
+    refused(
+        iso.path(),
+        temp.child("game.cso").path(),
+        &[],
+        (1, "no useful cso form"),
+    );
     fs::write(temp.child("cd.iso").path(), cd_iso(20)).expect("iso");
     refused(
         temp.child("cd.iso").path(),
         temp.child("cd.xiso").path(),
         &[],
-        "it can be written as .chd, .cue, .zip, .7z",
+        (1, "it can be written as .chd, .cso, .zso, .cue, .zip, .7z"),
     );
 }
 
@@ -385,13 +452,13 @@ fn a_cia_becomes_a_cartridge_image_or_keeps_its_type() {
         source.path(),
         temp.child("game.zcxi").path(),
         &[],
-        ".cia image",
+        (1, ".cia image"),
     );
     refused(
         temp.child("game.cci").path(),
         temp.child("x.cia").path(),
         &[],
-        ".zcci",
+        (1, ".zcci"),
     );
 
     let mut encrypted = game();
@@ -402,13 +469,13 @@ fn a_cia_becomes_a_cartridge_image_or_keeps_its_type() {
         locked.path(),
         temp.child("locked.cci").path(),
         &[],
-        "encrypted",
+        (1, "encrypted"),
     );
     refused(
         locked.path(),
         temp.child("locked.zcci").path(),
         &[],
-        "encrypted",
+        (1, "encrypted"),
     );
 }
 
@@ -460,7 +527,7 @@ fn an_n64_rom_takes_the_byte_order_its_extension_names() {
         source.path(),
         temp.child("same.z64").path(),
         &[],
-        "already a .z64",
+        (1, "already a .z64"),
     );
 }
 
@@ -522,13 +589,13 @@ fn an_archive_converted_to_an_archive_keeps_every_member() {
         source.path(),
         temp.child("none.zip").path(),
         &["--select", "missing.sfc"],
-        "missing.sfc",
+        (1, "missing.sfc"),
     );
     refused(
         temp.child("game.sfc").path(),
         temp.child("game.zip").path(),
         &["--select", "game.sfc"],
-        "is not one",
+        (1, "is not one"),
     );
 }
 
@@ -577,26 +644,46 @@ fn conversions_that_make_no_sense_say_what_is_possible() {
     fs::write(rom.path(), pseudo_random_bytes(32 * 1024, 9)).expect("rom");
     let patch = temp.child("hack.ips");
     fs::write(patch.path(), b"PATCHEOF").expect("patch");
-    for (input, output, extra, needle) in [
-        (&rom, "game.iso", &[][..], "it can be written as .zip, .7z"),
-        (&rom, "game.chd", &[], "--format chd-raw"),
-        (&rom, "game.rvz", &[], "not a GameCube or Wii disc"),
-        (&rom, "game.z3ds", &[], "not a 3DS image"),
-        (&rom, "game.cso", &[], "can read cso but not write it"),
-        (&rom, "game.rar", &[], "can read rar but not write it"),
-        (&rom, "copy.sfc", &[], "already a .sfc"),
-        (&rom, "game", &[], "no file extension"),
-        (&rom, "game.iso", &["--level", "max"], "not compressed"),
+    for (code, input, output, extra, needle) in [
         (
+            1,
+            &rom,
+            "game.iso",
+            &[][..],
+            "it can be written as .zip, .7z",
+        ),
+        (1, &rom, "game.chd", &[], "--format chd-raw"),
+        (1, &rom, "game.rvz", &[], "not a GameCube or Wii disc"),
+        (1, &rom, "game.z3ds", &[], "not a 3DS image"),
+        (1, &rom, "game.wbfs", &[], "not a Wii disc image"),
+        (1, &rom, "game.cso", &[], "no useful cso form"),
+        (1, &rom, "game.zso", &[], "no useful zso form"),
+        (2, &rom, "game.rar", &[], "can read rar but not write it"),
+        (1, &rom, "copy.sfc", &[], "already a .sfc"),
+        (2, &rom, "game", &[], "no file extension"),
+        (2, &rom, "game.iso", &["--level", "max"], "not compressed"),
+        (
+            2,
             &rom,
             "game.zip",
             &["--format", " "],
             "--format cannot be empty",
         ),
-        (&rom, "game.chd", &["--split-bin"], "--split-bin applies to"),
-        (&patch, "hack.bps", &[], "pass that ROM with --original"),
+        (
+            2,
+            &rom,
+            "game.chd",
+            &["--split-bin"],
+            "--split-bin applies to",
+        ),
+        (1, &patch, "hack.bps", &[], "pass that ROM with --original"),
     ] {
-        refused(input.path(), temp.child(output).path(), extra, needle);
+        refused(
+            input.path(),
+            temp.child(output).path(),
+            extra,
+            (code, needle),
+        );
     }
     let raw = temp.child("raw.chd");
     convert(rom.path(), raw.path(), &["--format", "chd-raw"], 0);
@@ -844,32 +931,40 @@ fn a_patch_conversion_refuses_what_does_not_fit_a_patch() {
     let (rom, _, patch) = patched_rom(&temp);
     let missing = temp.child("missing.sfc");
     let original = ["--original", text(&rom)];
-    for (input, output, extra, needle) in [
-        (&patch, "copy.ips", &[][..], "already a .ips"),
-        (&patch, "hack.chd", &[], "not a supported patch format"),
+    for (code, input, output, extra, needle) in [
+        (1, &patch, "copy.ips", &[][..], "already a .ips"),
+        (2, &patch, "hack.chd", &[], "not a supported patch format"),
         (
+            2,
             &patch,
             "hack.bps",
             &["--level", "max"],
             "do not apply to a patch",
         ),
         (
+            2,
             &patch,
             "hack.bps",
             &["--split-bin"],
             "do not apply to a patch",
         ),
-        (&patch, "hack.bps", &["--select", "a"], "inside an archive"),
-        (&rom, "hack.bps", &[], "is not a patch"),
+        (
+            1,
+            &patch,
+            "hack.bps",
+            &["--select", "a"],
+            "inside an archive",
+        ),
+        (1, &rom, "hack.bps", &[], "is not a patch"),
     ] {
         let args = [&original[..], extra].concat();
-        refused(input, temp.child(output).path(), &args, needle);
+        refused(input, temp.child(output).path(), &args, (code, needle));
     }
     refused(
         &patch,
         temp.child("hack.bps").path(),
         &["--original", text(missing.path())],
-        "does not exist",
+        (1, "does not exist"),
     );
 
     // Neither input can be replaced, even with --force.
@@ -885,6 +980,58 @@ fn a_patch_conversion_refuses_what_does_not_fit_a_patch() {
             "{report}"
         );
         assert_eq!(fs::read(input).expect("input"), before);
+    }
+
+    // The same refusals apply to an archived patch and to a compressed original.
+    let pack = temp.child("pack.zip");
+    let zipped_rom = temp.child("game.zip");
+    for (packed, archive) in [(&patch, &pack), (&rom, &zipped_rom)] {
+        let args = ["compress", text(packed), "--output", text(archive.path())];
+        command_stdout(&args, 0);
+    }
+    let packed_patch = pack.path().to_path_buf();
+    // A `.dcp` is a ZIP-shaped patch, so it is checked as a patch and not as an archive.
+    let dcp = temp.child("hack.dcp").path().to_path_buf();
+    fs::copy(pack.path(), &dcp).expect("dcp");
+    for (code, input, output, extra, needle) in [
+        (
+            1,
+            &packed_patch,
+            "hack.bps",
+            &["--original", text(&rom), "--select", "nope.ips"][..],
+            "nope.ips",
+        ),
+        (
+            1,
+            &packed_patch,
+            "hack.bps",
+            &["--original", text(zipped_rom.path())],
+            "compressed or an archive",
+        ),
+        (
+            2,
+            &patch,
+            "hack.bps",
+            &["--original", text(&rom), "--format", "foo"],
+            "not registered",
+        ),
+        (2, &patch, "hack.bsp", &["--original", text(&rom)], "BSP"),
+        (
+            2,
+            &patch,
+            "hack.bps",
+            &["--original", text(&rom), "--format", "hdiffpatch"],
+            "disabled",
+        ),
+        (
+            1,
+            &dcp,
+            "hack.bps",
+            &["--original", text(&rom)],
+            "DCP patch",
+        ),
+    ] {
+        refused(input, temp.child(output).path(), extra, (code, needle));
     }
 
     // A failed run leaves no new folder, and a dry run makes none.
@@ -905,4 +1052,446 @@ fn a_patch_conversion_refuses_what_does_not_fit_a_patch() {
         "{report}"
     );
     assert!(!temp.child("new").path().exists());
+}
+
+#[test]
+fn a_sheet_output_named_like_its_track_is_refused_before_anything_is_written() {
+    let temp = setup_temp_dir();
+    let iso = temp.child("disc.iso");
+    fs::write(iso.path(), cd_iso(20)).expect("iso");
+    let needle = "would hold both the disc sheet and a track";
+    for name in ["game.bin", "GAME.BIN"] {
+        refused(
+            iso.path(),
+            temp.child(name).path(),
+            &["--format", "cue"],
+            (1, needle),
+        );
+    }
+
+    // `--force` replaces an older output, never one half of the set with the other.
+    let occupied = temp.child("occupied.bin");
+    fs::write(occupied.path(), b"keep").expect("occupied");
+    for extra in [
+        vec!["--format", "cue", "--force"],
+        vec!["--format", "cue", "--force", "--dry-run"],
+    ] {
+        let report = convert(iso.path(), occupied.path(), &extra, 1);
+        assert!(
+            report["label"].as_str().expect("label").contains(needle),
+            "{report}"
+        );
+        assert_eq!(fs::read(occupied.path()).expect("kept"), b"keep");
+    }
+
+    // A container lists its one track, so both runs refuse it there too.
+    let (cue, _) = write_two_track_cue(&temp, "source");
+    let chd = temp.child("source.chd");
+    converted(&cue, chd.path());
+    let zip = temp.child("source.zip");
+    converted(iso.path(), zip.path());
+    for input in [chd.path(), zip.path()] {
+        refused(
+            input,
+            temp.child("out/game.bin").path(),
+            &["--format", "cue"],
+            (1, needle),
+        );
+    }
+    assert!(!temp.child("out").path().exists());
+}
+
+/// Assert that both runs refuse to replace `track` and leave its bytes alone.
+fn keeps_track(input: &Path, output: &Path, extra: &[&str], track: &Path) {
+    let before = fs::read(track).expect("track");
+    for dry_run in [false, true] {
+        let mut args = extra.to_vec();
+        args.push("--force");
+        if dry_run {
+            args.push("--dry-run");
+        }
+        let report = convert(input, output, &args, 1);
+        let label = report["label"].as_str().expect("label");
+        assert!(
+            label.contains("both a source track and an output"),
+            "dry_run={dry_run} {}: {label}",
+            output.display()
+        );
+        assert_eq!(fs::read(track).expect("track"), before, "{label}");
+    }
+}
+
+#[test]
+fn force_never_replaces_a_track_the_source_sheet_names() {
+    let temp = setup_temp_dir();
+    let cue = write_cue(&temp, "game", "MODE1/2048", &cd_iso(20));
+    let track = temp.child("game.bin");
+    // A second hard link makes the staged output write into the file itself.
+    fs::hard_link(track.path(), temp.child("linked").path()).expect("link");
+    for format in ["iso", "cso", "zip"] {
+        keeps_track(&cue, track.path(), &["--format", format], track.path());
+    }
+
+    // The sheet beside the input names the tracks a sheet conversion copies.
+    fs::write(temp.child("disc.data").path(), cd_iso(20)).expect("data");
+    let gdi = temp.child("game.gdi");
+    fs::write(gdi.path(), "1\n1 0 4 2048 disc.data 0\n").expect("gdi");
+    keeps_track(
+        &cue,
+        temp.child("disc.data").path(),
+        &["--format", "gdi"],
+        temp.child("disc.data").path(),
+    );
+
+    // `compress` stores only the sheet in these, and still keeps the track.
+    command_stdout(
+        &[
+            "compress",
+            "--input",
+            text(&cue),
+            "--output",
+            text(track.path()),
+            "--format",
+            "zip",
+            "--force",
+            "--json",
+        ],
+        1,
+    );
+    assert_eq!(fs::read(track.path()).expect("track"), cd_iso(20));
+}
+
+#[test]
+fn a_selected_disc_sheet_brings_the_files_it_names() {
+    let temp = setup_temp_dir();
+    let iso = cd_iso(20);
+    let sheet = b"FILE \"Game [b1].bin\" BINARY\n  TRACK 01 MODE1/2048\n    INDEX 01 00:00:00\n";
+    let zip = temp.child("collection.zip");
+    write_zip(
+        zip.path(),
+        &[
+            ("disc/Game.cue", sheet.as_slice()),
+            ("disc/Game [b1].bin", &iso),
+            ("other.sfc", b"other"),
+        ],
+    );
+    let select = ["--select", "disc/Game.cue"];
+    let plan = convert(
+        zip.path(),
+        temp.child("plan.chd").path(),
+        &["--select", "disc/Game.cue", "--dry-run"],
+        0,
+    );
+    assert!(
+        plan["details"]["notes"]
+            .to_string()
+            .contains("also selected"),
+        "{plan}"
+    );
+    for name in ["out.iso", "out.chd", "out.zip"] {
+        let report = convert(zip.path(), temp.child(name).path(), &select, 0);
+        assert!(
+            report["label"]
+                .as_str()
+                .expect("label")
+                .contains("also selected"),
+            "{report}"
+        );
+    }
+    assert_eq!(fs::read(temp.child("out.iso").path()).expect("iso"), iso);
+
+    let broken = temp.child("broken.zip");
+    write_zip(broken.path(), &[("Game.cue", sheet.as_slice())]);
+    refused(
+        broken.path(),
+        temp.child("broken.chd").path(),
+        &["--select", "Game.cue"],
+        (1, "is missing from"),
+    );
+}
+
+#[test]
+fn a_selection_is_not_applied_again_inside_the_selected_file() {
+    let temp = setup_temp_dir();
+    let (cue, _) = write_two_track_cue(&temp, "disc");
+    let chd = temp.child("Game.chd");
+    converted(&cue, chd.path());
+    let zip = temp.child("games.zip");
+    let bytes = fs::read(chd.path()).expect("chd");
+    write_zip(zip.path(), &[("Game.chd", &bytes), ("Other.chd", &bytes)]);
+    let output = temp.child("out/Game.cue");
+    for extra in [
+        vec!["--select", "Game.chd", "--dry-run"],
+        vec!["--select", "Game.chd"],
+    ] {
+        convert(zip.path(), output.path(), &extra, 0);
+    }
+    assert!(output.path().is_file());
+}
+
+#[test]
+fn a_sheet_from_an_archive_cannot_read_files_outside_it() {
+    let temp = setup_temp_dir();
+    let secret = temp.child("secret");
+    fs::write(secret.path(), cd_iso(20)).expect("secret");
+    let zip = temp.child("evil.zip");
+    let write_sheet = |reference: &str| {
+        let sheet =
+            format!("FILE \"{reference}\" BINARY\n  TRACK 01 MODE1/2048\n    INDEX 01 00:00:00\n");
+        write_zip(zip.path(), &[("evil.cue", sheet.as_bytes())]);
+    };
+    for reference in [
+        text(secret.path()),
+        "../secret",
+        "C:secret",
+        r"\Users\u\x.bin",
+        "/Users/u/x.bin",
+        r"C:\x.bin",
+        "c:/x.bin",
+        r"..\x.bin",
+        "sub/../../x.bin",
+        r"\\server\share\x.bin",
+    ] {
+        write_sheet(reference);
+        for name in ["out.iso", "out.chd"] {
+            let output = temp.child(name);
+            let report = convert(zip.path(), output.path(), &[], 1);
+            assert!(
+                report["label"]
+                    .as_str()
+                    .expect("label")
+                    .contains("outside the sheet's folder"),
+                "{report}"
+            );
+            assert!(!output.path().exists());
+        }
+    }
+    // Names inside the folder are looked up in the archive instead.
+    for reference in [
+        "x.bin",
+        "sub/track 01.bin",
+        r"sub\track 01.bin",
+        "./x.bin",
+        "..x.bin",
+        "Game: Subtitle.bin",
+    ] {
+        write_sheet(reference);
+        let report = convert(zip.path(), temp.child("out.chd").path(), &[], 1);
+        let label = report["label"].as_str().expect("label");
+        assert!(!label.contains("outside the sheet's folder"), "{label}");
+    }
+}
+
+#[test]
+fn an_all_ignored_inner_archive_does_not_suggest_select() {
+    let temp = setup_temp_dir();
+    let inner = temp.child("pack.zip");
+    write_zip(inner.path(), &[("notes.txt", b"notes")]);
+    let pack = fs::read(inner.path()).expect("inner zip");
+    let zip = temp.child("outer.zip");
+    write_zip(zip.path(), &[("pack.zip", &pack)]);
+
+    let report = convert(zip.path(), temp.child("out.chd").path(), &[], 1);
+
+    let label = report["label"].as_str().expect("label");
+    assert!(
+        label.contains(
+            "rerun with --no-ignore or extract `pack.zip` first, then pass the file you want"
+        ),
+        "{label}"
+    );
+    assert!(!label.contains("--select"), "{label}");
+}
+
+#[test]
+fn a_z3ds_subtype_works_as_the_format_name() {
+    let temp = setup_temp_dir();
+    let source = temp.child("game.cia");
+    fs::write(source.path(), game().bytes()).expect("cia");
+    let cci = converted(source.path(), temp.child("game.cci").path());
+    let packed = temp.child("packed.z3ds");
+    convert(source.path(), packed.path(), &["--format", "zcci"], 0);
+    assert_eq!(converted(packed.path(), temp.child("back.cci").path()), cci);
+    refused(
+        source.path(),
+        temp.child("wrong.z3ds").path(),
+        &["--format", "zcxi"],
+        (1, ".cia image"),
+    );
+    command_stdout(
+        &[
+            "convert",
+            text(source.path()),
+            "-o",
+            "-",
+            "--format",
+            "zcci",
+        ],
+        0,
+    );
+}
+
+#[test]
+fn select_is_refused_when_the_input_could_be_decoded_directly() {
+    let temp = setup_temp_dir();
+    let plain = temp.child("disc.iso");
+    fs::write(plain.path(), build_test_gamecube_iso(0x20_0000)).expect("iso");
+    refused(
+        plain.path(),
+        temp.child("disc.rvz").path(),
+        &["--select", "foo"],
+        (1, "picks a file inside an archive"),
+    );
+}
+
+#[test]
+fn a_select_skips_an_ignored_disc_sheet_unless_no_ignore_is_set() {
+    let temp = setup_temp_dir();
+    let iso = cd_iso(20);
+    let sheet = b"FILE \"Game.bin\" BINARY\n  TRACK 01 MODE1/2048\n    INDEX 01 00:00:00\n";
+    let zip = temp.child("mac.zip");
+    write_zip(
+        zip.path(),
+        &[
+            ("disc/Game.cue", sheet.as_slice()),
+            ("disc/Game.bin", &iso),
+            ("disc/._Game.cue", b"\x00\x05\x16\x07\xff\xfe"),
+        ],
+    );
+    let out = temp.child("out.chd");
+    convert(zip.path(), out.path(), &["--select", "disc"], 0);
+    // --no-ignore reads an ignored sheet too, so its track is selected with it.
+    let zip = temp.child("hidden.zip");
+    write_zip(
+        zip.path(),
+        &[
+            ("disc/._Game.cue", sheet.as_slice()),
+            ("disc/Game.bin", &iso),
+        ],
+    );
+    convert(
+        zip.path(),
+        temp.child("hidden.chd").path(),
+        &["--select", "disc/._Game.cue", "--no-ignore"],
+        0,
+    );
+}
+
+#[test]
+fn force_patch_creation_never_replaces_a_track_the_original_sheet_names() {
+    let temp = setup_temp_dir();
+    let cue = write_cue(&temp, "game", "MODE1/2048", &cd_iso(20));
+    let hack = write_cue(&temp, "hack", "MODE1/2352", &cd_iso(20));
+    let track = temp.child("game.bin");
+    let create = |dry_run: bool| {
+        let mut args = vec![
+            "patch",
+            "create",
+            "--original",
+            text(&cue),
+            "--modified",
+            text(&hack),
+            "--format",
+            "ips",
+            "--output",
+            text(track.path()),
+            "--force",
+            "--json",
+        ];
+        if dry_run {
+            args.push("--dry-run");
+        }
+        parse_single_json_line(&command_stdout(&args, 1))
+    };
+    for dry_run in [false, true] {
+        let label = create(dry_run)["label"].to_string();
+        assert!(
+            label.contains("both a source track and an output"),
+            "dry_run={dry_run}: {label}"
+        );
+        assert_eq!(fs::read(track.path()).expect("track"), cd_iso(20));
+    }
+
+    let patch = temp.child("cue.ips");
+    command_stdout(
+        &[
+            "patch",
+            "create",
+            "--original",
+            text(&cue),
+            "--modified",
+            text(&hack),
+            "--output",
+            text(patch.path()),
+        ],
+        0,
+    );
+    keeps_track(
+        patch.path(),
+        track.path(),
+        &["--original", text(&cue), "--format", "bps"],
+        track.path(),
+    );
+}
+
+#[test]
+fn a_broken_neighbor_sheet_neither_drops_protection_nor_fails_the_run() {
+    let temp = setup_temp_dir();
+    let cue = write_cue(&temp, "game", "MODE1/2048", &cd_iso(20));
+    let track = temp.child("game.bin");
+    fs::write(temp.child("game.gdi").path(), "x").expect("gdi");
+    keeps_track(&cue, track.path(), &["--format", "zip"], track.path());
+    command_stdout(
+        &[
+            "compress",
+            "--input",
+            text(&cue),
+            "--output",
+            text(track.path()),
+            "--format",
+            "zip",
+            "--force",
+        ],
+        1,
+    );
+    assert_eq!(fs::read(track.path()).expect("track"), cd_iso(20));
+
+    fs::write(temp.child("disc.data").path(), cd_iso(20)).expect("data");
+    let gdi = temp.child("disc.gdi");
+    fs::write(gdi.path(), "1\n1 0 4 2048 disc.data 0\n").expect("gdi");
+    fs::write(temp.child("disc.cue").path(), b"\xff\xfe").expect("cue");
+    let chd = temp.child("disc.chd");
+    fs::write(chd.path(), "old").expect("old");
+    command_stdout(
+        &[
+            "compress",
+            "--input",
+            text(gdi.path()),
+            "--output",
+            text(chd.path()),
+            "--force",
+        ],
+        0,
+    );
+    convert(gdi.path(), chd.path(), &["--force"], 0);
+}
+
+#[test]
+fn an_ambiguous_inner_archive_does_not_suggest_select() {
+    let temp = setup_temp_dir();
+    let iso = cd_iso(20);
+    let pack = temp.child("pack.zip");
+    write_zip(pack.path(), &[("a.iso", &iso), ("b.iso", &iso)]);
+    let outer = temp.child("outer.zip");
+    write_zip(
+        outer.path(),
+        &[("pack.zip", &fs::read(pack.path()).expect("pack"))],
+    );
+    let label =
+        |input: &Path| convert(input, temp.child("out.chd").path(), &[], 1)["label"].to_string();
+    let inner = label(outer.path());
+    assert!(inner.contains("Extract `pack.zip` first"), "{inner}");
+    assert!(!inner.contains("--select"), "{inner}");
+    let top = label(pack.path());
+    assert!(top.contains("Pass --select"), "{top}");
 }

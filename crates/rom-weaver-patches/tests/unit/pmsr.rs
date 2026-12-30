@@ -375,7 +375,11 @@ fn apply_strict_rejects_non_paper_mario_source() {
                 .with_patch_checksum_validation(PatchChecksumValidation::Strict),
         )
         .expect_err("strict validation should fail");
-    assert!(error.to_string().contains("Source ROM checksum mismatch"));
+    assert!(
+        error
+            .to_string()
+            .contains("input size mismatch; expected 41943040 byte(s), actual")
+    );
 }
 
 #[test]
@@ -489,7 +493,11 @@ fn validate_strict_rejects_non_paper_mario_source() {
                 .with_patch_checksum_validation(PatchChecksumValidation::Strict),
         )
         .expect_err("strict validation should fail");
-    assert!(error.to_string().contains("Source ROM checksum mismatch"));
+    assert!(
+        error
+            .to_string()
+            .contains("input size mismatch; expected 41943040 byte(s), actual 8")
+    );
 }
 
 #[test]
@@ -824,7 +832,11 @@ fn source_validation_rejects_expected_size_with_wrong_crc32() {
         .expect("set len");
 
     let error = super::validate_paper_mario_source(&source_path).expect_err("crc32 mismatch");
-    assert!(error.to_string().contains("Source ROM checksum mismatch"));
+    assert!(
+        error
+            .to_string()
+            .contains("input checksum mismatch for crc32; expected a7f5cd7e, actual")
+    );
 }
 
 #[test]
@@ -1119,7 +1131,11 @@ fn source_validation_accepts_a_rom_with_the_expected_size_and_crc32() {
     rom[prefix_len / 2] ^= 1;
     fs::write(&source_path, &rom).expect("changed rom");
     let error = super::validate_paper_mario_source(&source_path).expect_err("changed byte");
-    assert!(error.to_string().contains("Source ROM checksum mismatch"));
+    assert!(
+        error
+            .to_string()
+            .contains("input checksum mismatch for crc32; expected a7f5cd7e, actual")
+    );
 }
 
 #[test]

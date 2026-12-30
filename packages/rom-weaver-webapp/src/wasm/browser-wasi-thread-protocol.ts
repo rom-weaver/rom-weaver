@@ -12,7 +12,7 @@ export const WASI_ERRNO_ENOSYS = 52;
 const ATOMICS_WAIT_SLICE_MS = 100;
 const ATOMICS_WAIT_TIMEOUT_MS = 8000;
 const THREAD_START_ACK_TIMEOUT_MS = ATOMICS_WAIT_TIMEOUT_MS;
-// A wait this much longer than requested means that the device slept, not that the thread was scheduled late.
+// Above this overrun, a wait counts as device sleep, not as late thread scheduling.
 const SLEEP_OVERRUN_MS = 1000;
 
 // --- Thread-id allocation (shared monotonic counter) ---------------------------------------------
@@ -95,8 +95,8 @@ export function signalThreadStartState(control: unknown, state: number): void {
 }
 
 /**
- * How long (ms) the device slept during a wait of requestedMs that began at startedAt (Date.now()), or 0. The peer slept
- * too, so this time MUST NOT count against a deadline. performance.now() cannot tell: not every browser pauses it.
+ * How long (ms) the device slept during a wait, or 0. The wait asked for requestedMs and began at startedAt (Date.now()).
+ * The peer slept too, so this time MUST NOT count against a deadline. performance.now() cannot tell: not every browser pauses it.
  */
 export function measureSleepDuringWait(startedAt: number, requestedMs: number): number {
   const overrunMs = Date.now() - startedAt - requestedMs;

@@ -1,7 +1,10 @@
 import { ChevronLeft, ChevronRight, Monitor, Terminal } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { MessageId } from "../presentation/localization/catalog.ts";
+import type { Localizer } from "../presentation/localization/index.ts";
+import { useUiLocalizer } from "../public/react/settings-context.tsx";
 import { appPathHref } from "./app-routes.ts";
-import { DOC_SOURCES, ENGLISH_DOC_SOURCES, docGroupTitle, groupDocNavigationRoutes } from "./docs-routing.mjs";
+import { ENGLISH_DOC_SOURCES, docGroupTitle, englishSlugFor, groupDocNavigationRoutes } from "./docs-routing.mjs";
 import { preloadDocsRouteHtml } from "./workflow-routes.tsx";
 import { useAppBaseUrl } from "./use-app-base-url.ts";
 import { useDocShelfState, type DocShelfState } from "./use-doc-shelf-state.ts";
@@ -22,7 +25,35 @@ const LOOKUP_SHELVES = DOC_SHELVES.filter(
   (shelf) => shelf !== START_SHELF && !TASK_SHELVES.includes(shelf) && !PROJECT_SHELF_TITLES.has(shelf.title),
 );
 const PROJECT_SHELVES = DOC_SHELVES.filter((shelf) => PROJECT_SHELF_TITLES.has(shelf.title));
-const AUDIENCE_NAMES: Record<DocsAudience, string> = { browser: "browser", cli: "terminal" };
+/** Shelf titles stay English as keys (stored open state, grouping); the reader sees these. */
+const SHELF_TITLE_IDS: Record<string, MessageId> = {
+  "Start here": "ui.docs.shelf.start",
+  Tutorials: "ui.docs.shelf.tutorials",
+  "Patching & weaves": "ui.docs.shelf.patching",
+  "Patch by console": "ui.docs.shelf.console",
+  "ROM checks": "ui.docs.shelf.checks",
+  "Play & test": "ui.docs.shelf.play",
+  "Conversion & files": "ui.docs.shelf.conversion",
+  "Disc images & playlists": "ui.docs.shelf.discs",
+  "Edit saves": "ui.docs.shelf.saves",
+  "Create & convert saves": "ui.docs.shelf.saveFiles",
+  Cheats: "ui.docs.shelf.cheats",
+  "Setup & offline": "ui.docs.shelf.setup",
+  Troubleshooting: "ui.docs.shelf.troubleshooting",
+  Reference: "ui.docs.shelf.reference",
+  Explanation: "ui.docs.shelf.explanation",
+  Hosting: "ui.docs.shelf.hosting",
+  Development: "ui.docs.shelf.development",
+  Legal: "ui.docs.shelf.legal",
+};
+const shelfTitle = (shelf: { title: string } | undefined, localizer: Localizer) => {
+  const id = shelf && SHELF_TITLE_IDS[shelf.title];
+  return id ? localizer.message(id) : shelf?.title;
+};
+const GUIDE_COUNT_IDS: Record<DocsAudience, MessageId> = {
+  browser: "ui.docs.browserGuideCount",
+  cli: "ui.docs.cliGuideCount",
+};
 const AUDIENCE_STORAGE_KEY = "rom-weaver-docs-audience";
 const AUDIENCE_EVENT = "rom-weaver:docs-audience";
 
@@ -31,14 +62,27 @@ const warmDocsHtml = (slug: string) => {
   void preloadDocsRouteHtml(slug).catch(() => undefined);
 };
 
-/** A translation is shelved, and audience-switched, with the English guide it translates. */
-const englishSlugFor = (slug: string) => DOC_SOURCES.find((source) => source.slug === slug)?.englishSlug ?? slug;
-const findDocNavRoute = (slug: string) =>
-  DOC_SHELVES.flatMap((shelf) => shelf.routes).find((r) => r.slug === englishSlugFor(slug));
-const docShelfFor = (slug: string) =>
-  DOC_SHELVES.find((shelf) => shelf.routes.some((route) => route.slug === englishSlugFor(slug)));
+const DOC_NAV_ROUTE_BY_SLUG = new Map(DOC_SHELVES.flatMap((shelf) => shelf.routes.map((route) => [route.slug, route])));
+const DOC_SHELF_BY_SLUG = new Map(
+  DOC_SHELVES.flatMap((shelf) => shelf.routes.map((route) => [route.slug, shelf] as const)),
+);
+
+// A translation is shelved, and audience-switched, with the English guide it translates.
+const findDocNavRoute = (slug: string) => DOC_NAV_ROUTE_BY_SLUG.get(englishSlugFor(slug));
+const docShelfFor = (slug: string) => DOC_SHELF_BY_SLUG.get(englishSlugFor(slug));
 const routesForAudience = (shelf: DocShelf, audience: DocsAudience) =>
   shelf.routes.filter((route) => !route.audience || route.audience === audience);
+/** The pages before and after a guide, in sidebar order for one audience. */
+const docsNeighbours = (slug: string, audience: DocsAudience) => {
+  const order = DOC_SHELVES.flatMap((shelf) => routesForAudience(shelf, audience));
+  const index = order.findIndex((route) => route.slug === slug);
+  return index < 0 ? {} : { next: order[index + 1], previous: order[index - 1] };
+};
+/** The sidebar marks the page itself, or the English guide a translation came from. */
+const guideCurrent = (slug: string, currentSlug: string) => {
+  if (slug === currentSlug) return "page";
+  return slug === englishSlugFor(currentSlug) ? "true" : undefined;
+};
 /** The "(browser)" or "(CLI)" suffix says nothing when the switch already names that audience. */
 const docsLabelFor = (route: { label: string; slug: string }, audience: DocsAudience) =>
   findDocNavRoute(route.slug)?.audience === audience ? route.label.replace(/ \((browser|CLI)\)$/, "") : route.label;
@@ -94,18 +138,21 @@ const AudienceSwitch = ({
   audience: DocsAudience;
   labelId: string;
   onChange: (audience: DocsAudience) => void;
-}) => (
-  <fieldset aria-labelledby={labelId} className="docs-audience">
-    <button aria-pressed={audience === "browser"} onClick={() => onChange("browser")} type="button">
-      <Monitor aria-hidden="true" />
-      Browser
-    </button>
-    <button aria-pressed={audience === "cli"} onClick={() => onChange("cli")} type="button">
-      <Terminal aria-hidden="true" />
-      Terminal
-    </button>
-  </fieldset>
-);
+}) => {
+  const localizer = useUiLocalizer();
+  return (
+    <fieldset aria-labelledby={labelId} className="docs-audience">
+      <button aria-pressed={audience === "browser"} onClick={() => onChange("browser")} type="button">
+        <Monitor aria-hidden="true" />
+        {localizer.message("ui.docs.audienceBrowser")}
+      </button>
+      <button aria-pressed={audience === "cli"} onClick={() => onChange("cli")} type="button">
+        <Terminal aria-hidden="true" />
+        {localizer.message("ui.docs.audienceCli")}
+      </button>
+    </fieldset>
+  );
+};
 
 const GuideLink = ({
   audience,
@@ -125,7 +172,7 @@ const GuideLink = ({
   const appBaseUrl = useAppBaseUrl();
   return (
     <a
-      aria-current={route.slug === currentSlug ? "page" : undefined}
+      aria-current={guideCurrent(route.slug, currentSlug)}
       // The visible label MAY drop "(CLI)"; the accessible name keeps it for readers who skipped the switch.
       aria-label={docsLabelFor(route, audience) === route.label ? undefined : route.label}
       href={appPathHref(route.slug, appBaseUrl)}
@@ -165,13 +212,14 @@ const DocsNav = ({
   openShelves: DocShelfState;
   overviewId?: string;
 }) => {
+  const localizer = useUiLocalizer();
   const navRef = useRef<HTMLElement | null>(null);
   const positionedSlug = useRef<string | null>(null);
   useIsomorphicLayoutEffect(() => {
     const nav = navRef.current;
     const scrollport = nav?.closest<HTMLElement>(".rail-level");
     if (!(nav && scrollport) || positionedSlug.current === currentSlug) return;
-    const current = nav.querySelector<HTMLAnchorElement>('a[aria-current="page"]');
+    const current = nav.querySelector<HTMLAnchorElement>("a[aria-current]");
     if (!current) {
       positionedSlug.current = null;
       return;
@@ -195,6 +243,7 @@ const DocsNav = ({
   }, [currentSlug, openShelves, audience]);
   const renderShelf = (shelf: DocShelf) => {
     const routes = routesForAudience(shelf, audience);
+    if (routes.length === 0) return null;
     return (
       <details
         className="guide-shelf"
@@ -203,7 +252,7 @@ const DocsNav = ({
         open={openShelves[shelf.title]}
       >
         <summary>
-          <span className="guide-shelf-title">{shelf.title}</span>
+          <span className="guide-shelf-title">{shelfTitle(shelf, localizer)}</span>
           <span className="guide-shelf-count">{routes.length}</span>
         </summary>
         <ul className="guide-nav-list">
@@ -217,7 +266,7 @@ const DocsNav = ({
     );
   };
   return (
-    <nav aria-label="Docs" className="guide-nav" ref={navRef}>
+    <nav aria-label={localizer.message("ui.nav.docs")} className="guide-nav" ref={navRef}>
       <ul className="guide-nav-list guide-nav-start">
         {START_SHELF?.routes.map((route) => (
           <li key={route.slug}>
@@ -234,17 +283,17 @@ const DocsNav = ({
       </ul>
       <fieldset className="guide-group">
         <legend className="guide-group-label" id="docs-rail-task-label">
-          Task guides
+          {localizer.message("ui.docs.taskGuides")}
         </legend>
         <AudienceSwitch audience={audience} labelId="docs-rail-task-label" onChange={onAudienceChange} />
         {TASK_SHELVES.map(renderShelf)}
       </fieldset>
       <fieldset className="guide-group">
-        <legend className="guide-group-label">Look things up</legend>
+        <legend className="guide-group-label">{localizer.message("ui.docs.lookUp")}</legend>
         {LOOKUP_SHELVES.map(renderShelf)}
       </fieldset>
       <fieldset className="guide-group">
-        <legend className="guide-group-label">About the project</legend>
+        <legend className="guide-group-label">{localizer.message("ui.docs.aboutProject")}</legend>
         {PROJECT_SHELVES.map(renderShelf)}
       </fieldset>
     </nav>
@@ -294,13 +343,17 @@ const ShelfRow = ({
   shelf: DocShelf;
 }) => {
   const routes = routesForAudience(shelf, audience);
-  const names = routes.map((route) => docsLabelFor(route, audience));
-  const preview = names.slice(0, 2).join(", ") + (names.length > 2 ? ", and more" : "");
+  const localizer = useUiLocalizer();
+  const firstNames = routes
+    .slice(0, 2)
+    .map((route) => docsLabelFor(route, audience))
+    .join(", ");
+  const preview = routes.length > 2 ? localizer.message("ui.docs.andMore", { names: firstNames }) : firstNames;
   return (
     <li>
       <button className={current ? "docs-row is-here" : "docs-row"} onClick={() => onOpen(shelf.title)} type="button">
-        <b>{shelf.title}</b>
-        <span className="docs-row-sub">{current ? "You are here" : preview}</span>
+        <b>{shelfTitle(shelf, localizer)}</b>
+        <span className="docs-row-sub">{current ? localizer.message("ui.docs.youAreHere") : preview}</span>
         <span className="docs-row-count">{routes.length}</span>
         <ChevronRight aria-hidden="true" />
       </button>
@@ -323,21 +376,21 @@ const DocsDrawerShelf = ({
   onNavigate: () => void;
   shelf: DocShelf;
 }) => {
+  const localizer = useUiLocalizer();
   const routes = routesForAudience(shelf, audience);
   const isTask = TASK_SHELVES.includes(shelf);
   const other: DocsAudience = audience === "browser" ? "cli" : "browser";
   const otherCount = isTask ? shelf.routes.filter((route) => route.audience === other).length : 0;
-  const noun = routes.length === 1 ? "guide" : "guides";
   return (
     <div className="docs-drawer-level">
       <div className="docs-drawer-head">
         <button className="docs-drawer-back" onClick={onBack} type="button">
           <ChevronLeft aria-hidden="true" />
-          All docs
+          {localizer.message("ui.docs.allDocs")}
         </button>
-        <p className="docs-drawer-title">{shelf.title}</p>
+        <p className="docs-drawer-title">{shelfTitle(shelf, localizer)}</p>
         <p className="docs-drawer-subtitle">
-          {isTask ? `${routes.length} ${AUDIENCE_NAMES[audience]} ${noun}` : `${routes.length} pages`}
+          {localizer.messageCount(isTask ? GUIDE_COUNT_IDS[audience] : "ui.docs.pageCount", routes.length)}
         </p>
       </div>
       <ul className="docs-drawer-pages">
@@ -349,9 +402,9 @@ const DocsDrawerShelf = ({
       </ul>
       {otherCount ? (
         <div className="docs-drawer-twin">
-          <span>{`${otherCount} ${otherCount === 1 ? "guide" : "guides"} for the ${AUDIENCE_NAMES[other]}`}</span>
+          <span>{localizer.messageCount(GUIDE_COUNT_IDS[other], otherCount)}</span>
           <button onClick={() => onAudienceChange(other)} type="button">
-            {`Show ${AUDIENCE_NAMES[other]}`}
+            {localizer.message(other === "cli" ? "ui.docs.showCli" : "ui.docs.showBrowser")}
           </button>
         </div>
       ) : null}
@@ -375,6 +428,7 @@ const DocsDrawerNav = ({
   openShelf: string | null;
 }) => {
   const [audience, setAudience] = useDocsAudience(currentSlug);
+  const localizer = useUiLocalizer();
   const appBaseUrl = useAppBaseUrl();
   const currentShelf = docShelfFor(currentSlug);
   const shelf = openShelf ? DOC_SHELVES.find((entry) => entry.title === openShelf) : undefined;
@@ -406,13 +460,13 @@ const DocsDrawerNav = ({
     <div className="docs-drawer-level">
       <div className="docs-drawer-group">
         <p className="docs-drawer-group-title" id="docs-drawer-task-label">
-          Task guides
+          {localizer.message("ui.docs.taskGuides")}
         </p>
         <AudienceSwitch audience={audience} labelId="docs-drawer-task-label" onChange={setAudience} />
       </div>
       <ul className="docs-rows">{rows(TASK_SHELVES)}</ul>
       <div className="docs-drawer-group">
-        <p className="docs-drawer-group-title">Look things up</p>
+        <p className="docs-drawer-group-title">{localizer.message("ui.docs.lookUp")}</p>
       </div>
       <ul className="docs-rows">
         {START_SHELF?.routes.map((route) => (
@@ -432,7 +486,7 @@ const DocsDrawerNav = ({
         {rows(LOOKUP_SHELVES)}
       </ul>
       <div className="docs-drawer-group">
-        <p className="docs-drawer-group-title">About the project</p>
+        <p className="docs-drawer-group-title">{localizer.message("ui.docs.aboutProject")}</p>
       </div>
       <ul className="docs-rows">{rows(PROJECT_SHELVES)}</ul>
     </div>
@@ -440,4 +494,4 @@ const DocsDrawerNav = ({
 };
 
 export type { DocsAudience };
-export { DocsDrawerNav, DocsNavigation, docShelfFor, docsLabelFor, useDocsAudience };
+export { DocsDrawerNav, DocsNavigation, docShelfFor, docsLabelFor, docsNeighbours, shelfTitle, useDocsAudience };

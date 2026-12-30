@@ -1,6 +1,6 @@
 # Parchear ROMs online: BPS, IPS, UPS y xdelta
 
-Aplica un parche de traducción o un ROM hack en el navegador. Usa este [parcheador de ROMs online](https://rom-weaver.com/apply-rom-patches). Es gratis, no pide cuenta y no sube tus archivos.
+Aplica una traducción, un ROM hack u otro parche en el navegador. Usa este [parcheador de ROMs online](https://rom-weaver.com/apply-rom-patches). Es gratis, no pide cuenta y no sube tus archivos.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -17,7 +17,7 @@ Aplica un parche de traducción o un ROM hack en el navegador. Usa este [parchea
 
 ## Parchear una ROM en cuatro pasos
 
-1. Abre [Apply](https://rom-weaver.com/apply-rom-patches).
+1. Abre [Aplicar](https://rom-weaver.com/apply-rom-patches).
 2. Suelta la ROM original y el parche en **Entradas** o elige **Añadir archivos**.
 3. Espera a que termine **Calculando sumas de verificación** y abre **Comprobaciones** en la tarjeta del parche.
 4. Elige **Aplicar y descargar** y guarda la ROM parcheada.
@@ -29,9 +29,11 @@ Tu ROM original no cambia. Un archivo `.bps`, `.ips` o `.ups` es un parche, no u
 ## Qué necesitas
 
 - **ROM original:** tu propia copia del juego, en la versión exacta que indica el autor del parche.
-- **Parche:** el archivo `.bps`, `.ips`, `.ups`, `.xdelta`, `.ppf` o de otro [formato compatible](../../reference/formats.md#patch-formats).
+- **Parche:** el archivo `.bps`, `.ips`, `.ups`, `.xdelta`, `.ppf` o de otro [formato compatible](../../reference/formats.md#patch-formats) (en inglés).
 
 Un ZIP, 7z o RAR con cualquiera de los dos funciona sin descomprimirlo antes.
+
+Si el juego es de GameCube, Wii, PS2, 3DS, Game Boy Advance, Super Nintendo, Nintendo DS o PlayStation 1, consulta la guía de tu consola (en inglés): [GameCube y Wii](../../how-to/patch-gamecube-wii-games-browser.md), [PS2](../../how-to/patch-ps2-games-browser.md), [3DS](../../how-to/patch-3ds-roms-browser.md), [Game Boy Advance](../../how-to/patch-gba-roms-browser.md), [Super Nintendo](../../how-to/patch-snes-roms-browser.md), [Nintendo DS](../../how-to/patch-ds-roms-browser.md) o [PlayStation 1](../../how-to/patch-ps1-games-browser.md). Un volcado cifrado de 3DS y uno descifrado son archivos distintos. Un parche hecho para uno no sirve para el otro.
 
 Consulta en las notas del autor la región, la revisión y la suma de verificación. Mira también si la ROM debe tener cabecera. Compara la suma de verificación, no el nombre del archivo.
 
@@ -40,8 +42,9 @@ Consulta en las notas del autor la región, la revisión y la suma de verificaci
 | Formato | Comprobación de la ROM original |
 | --- | --- |
 | BPS y UPS | El parche guarda el CRC32 de la ROM correcta, y Aplicar lo compara por ti |
-| xdelta y VCDIFF | Depende de cómo se creó el parche; compara también la suma publicada por el autor |
-| IPS e IPS32 | Ninguna; compara la suma publicada por el autor con la [herramienta de sumas de verificación](https://rom-weaver.com/file-checksum) |
+| xdelta y VCDIFF | Depende de cómo se creó el parche; compara también la suma de verificación publicada por el autor |
+| IPS e IPS32 | Ninguna; compara la suma de verificación publicada por el autor con [Sumas de verificación](https://rom-weaver.com/file-checksum) |
+| PPF | Tamaño o bloque de muestra según la versión; consulta la [guía de PPF](../../how-to/apply-ppf-patch-browser.md) (en inglés) del parcheador de PPF en línea |
 
 Con IPS, la aplicación puede terminar sin errores incluso con la ROM equivocada.
 
@@ -49,7 +52,7 @@ Con IPS, la aplicación puede terminar sin errores incluso con la ROM equivocada
 
 Los parches se aplican de arriba abajo. Arrastra el control numerado para cambiar el orden y sigue el que indican los autores. Desactiva un parche para dejarlo fuera.
 
-Después de cambiar el orden, abre **Comprobaciones** otra vez. Un parche puede estar hecho para la ROM original o para el resultado del parche anterior.
+Después de cambiar el orden, abre **Comprobaciones** otra vez. Un parche puede estar hecho para la ROM original o para el resultado del parche anterior. Elígelo en **Se aplica a** en cada parche, o deja **Automático** para que rom-weaver lo detecte.
 
 ## Elegir la salida
 
@@ -63,12 +66,14 @@ La tarjeta muestra **Este parche necesita otra ROM** y la aplicación queda bloq
 
 - una región o revisión distinta de la que usó el autor;
 - una ROM que ya tiene otro parche;
-- una cabecera de copiador que sobra o falta en una ROM de Super Nintendo;
+- una cabecera de copiadora que sobra o falta en una ROM de Super Nintendo;
 - parches en el orden equivocado.
 
-La tarjeta indica qué ROM **Necesita** y cuál **Añadiste**. Selecciona **Elegir otra ROM** para cambiarla. **Parchear de todos modos** omite la comprobación, pero no arregla la ROM. Si la tarjeta muestra **El archivo del parche está dañado**, descarga el parche de nuevo.
+La tarjeta indica qué ROM **Necesita** y cuál **Añadiste**. Selecciona **Elegir otra ROM** para cambiarla. **Parchear de todos modos** omite la comprobación, pero no arregla la ROM. Puede que el juego no arranque o que falle más adelante. El ajuste **Parchear solo las ROM cuya suma de verificación coincida**, en **Ajustes**, está activado de forma predeterminada. Si lo desactivas, rom-weaver parchea sin detenerse.
 
-[Corregir errores de suma de verificación (en inglés)](../../how-to/fix-checksum-errors.md) trata cada causa en orden.
+Si la tarjeta muestra **El archivo del parche está dañado**, descarga el parche de nuevo.
+
+[Corregir errores de suma de verificación](fix-checksum-errors.md) trata cada causa en orden.
 
 ## Probar el resultado
 

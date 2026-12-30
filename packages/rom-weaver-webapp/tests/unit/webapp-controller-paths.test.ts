@@ -8,6 +8,7 @@ import {
 } from "../../src/webapp/settings/settings-state.ts";
 import { createWebappRootController } from "../../src/webapp/webapp-controller.ts";
 import {
+  appHomeHref,
   appPathHref,
   matchAppRoute,
   readCreatorModeFromSearch,
@@ -47,15 +48,18 @@ const persistExternalSettings = (storage: Storage, changes: Partial<SettingsStat
 };
 
 const createController = ({
+  initialHistoryMode,
   onConfirmViewLeave,
   onCreatorViewRequested = vi.fn(() => true),
   storage = createStorage(),
 }: {
+  initialHistoryMode?: "none" | "push" | "replace";
   onConfirmViewLeave?: (context: { currentView: string; nextView: string }) => boolean;
   onCreatorViewRequested?: () => boolean;
   storage?: Storage;
 } = {}) =>
   createWebappRootController({
+    initialHistoryMode,
     onApplySettings: vi.fn(),
     onConfirmViewLeave,
     onCreatorViewRequested,
@@ -345,4 +349,185 @@ describe("appPathHref", () => {
     expect(appPathHref("docs?highlight=a+b#x", base)).toBe("/rom-weaver/docs?highlight=a+b#x");
     expect(appPathHref("//docs", base)).toBe("/rom-weaver/docs");
   });
+});
+
+describe("localized tool routes", () => {
+  it("initializes a localized route in its page language without overwriting the saved preference", () => {
+    const storage = createStorage();
+    persistExternalSettings(storage, { language: "de" });
+    window.history.replaceState({}, "", "/es/apply-rom-patches");
+    const controller = createController({ storage });
+
+    expect(controller.getState().currentView).toBe("patcher");
+    expect(controller.getState().settings.language).toBe("es");
+    expect(controller.getState().draftSettings.language).toBe("es");
+    expect(window.location.pathname).toBe("/es/apply-rom-patches");
+    expect(JSON.parse(storage.getItem(LOCAL_STORAGE_SETTINGS_ID) ?? "{}").common?.language).toBe("de");
+  });
+
+  it("keeps the locale prefix when switching between localized workflows and entry pages", () => {
+    window.history.replaceState({}, "", "/es/apply-rom-patches");
+    const controller = createController();
+
+    controller.selectView("creator");
+    expect(window.location.pathname).toBe("/es/create-rom-patch");
+
+    window.history.replaceState({}, "", "/es/apply-cheats");
+    const entryController = createController();
+    expect(entryController.getState().currentView).toBe("patcher");
+    expect(window.location.pathname).toBe("/es/apply-cheats");
+    entryController.selectView("patcher", { leaveEntryPage: true });
+    expect(window.location.pathname).toBe("/es/apply-rom-patches");
+
+    entryController.selectView("home");
+    expect(window.location.pathname).toBe("/es");
+    entryController.selectView("docs");
+    expect(window.location.pathname).toBe("/docs");
+    entryController.selectView("identify");
+    expect(window.location.pathname).toBe("/identify-rom");
+  });
+
+  it("canonicalizes localized static-host document and entry paths", () => {
+    window.history.replaceState({}, "", "/de/index.html");
+    const home = createController();
+    expect(home.getState().currentView).toBe("home");
+    expect(window.location.pathname).toBe("/de");
+
+    window.history.replaceState({}, "", "/pt-br/apply-cheats/index.html");
+    const entry = createController();
+    expect(entry.getState().currentView).toBe("patcher");
+    expect(window.location.pathname).toBe("/pt-br/apply-cheats/index.html");
+
+    window.history.replaceState({}, "", "/de/apply-rom-patches.html");
+    const workflow = createController();
+    expect(workflow.getState().currentView).toBe("patcher");
+    expect(window.location.pathname).toBe("/de/apply-rom-patches");
+  });
+
+  it("updates the URL with the UI language while keeping docs and What's new unlocalized", () => {
+    window.history.replaceState({}, "", "/es/apply-rom-patches");
+    const controller = createController();
+
+    controller.setLanguage("de");
+    expect(window.location.pathname).toBe("/de/apply-rom-patches");
+    expect(controller.getState().settings.language).toBe("de");
+
+    controller.setLanguage("en");
+    expect(window.location.pathname).toBe("/apply-rom-patches");
+
+    window.history.replaceState({}, "", "/es/apply-cheats");
+    const entry = createController();
+    entry.setLanguage("pt-br");
+    expect(window.location.pathname).toBe("/pt-br/apply-cheats");
+
+    for (const path of ["/docs/faq", "/whats-new"]) {
+      window.history.replaceState({}, "", path);
+      const other = createController();
+      other.setLanguage("es");
+      expect(window.location.pathname).toBe(path);
+    }
+  });
+
+  it("keeps the saved language preference when other settings save on a localized route", () => {
+    const storage = createStorage();
+    persistExternalSettings(storage, { language: "de" });
+    window.history.replaceState({}, "", "/es/apply-rom-patches");
+    const controller = createController({ storage });
+
+    controller.setAccent("woad");
+    expect(controller.getState().settings).toMatchObject({ accent: "woad", language: "es" });
+    expect(JSON.parse(storage.getItem(LOCAL_STORAGE_SETTINGS_ID) ?? "{}").common?.language).toBe("de");
+
+    controller.setDetailedViewEnabled(true);
+    expect(JSON.parse(storage.getItem(LOCAL_STORAGE_SETTINGS_ID) ?? "{}").common?.language).toBe("de");
+
+    controller.openSettings();
+    controller.updateDraftSetting("weavePackage", "rom");
+    expect(controller.saveDraftSettings()).toBe(true);
+    expect(controller.getState().settings).toMatchObject({ language: "es", weavePackage: "rom" });
+    expect(JSON.parse(storage.getItem(LOCAL_STORAGE_SETTINGS_ID) ?? "{}").common?.language).toBe("de");
+  });
+
+  it("persists and routes a Settings language change on a localized route", () => {
+    const storage = createStorage();
+    persistExternalSettings(storage, { language: "de" });
+    window.history.replaceState({}, "", "/es/apply-rom-patches");
+    const controller = createController({ storage });
+
+    controller.openSettings();
+    controller.updateDraftSetting("language", "pt-br");
+    expect(controller.saveDraftSettings()).toBe(true);
+
+    expect(window.location.pathname).toBe("/pt-br/apply-rom-patches");
+    expect(controller.getState().settings.language).toBe("pt-br");
+    expect(JSON.parse(storage.getItem(LOCAL_STORAGE_SETTINGS_ID) ?? "{}").common?.language).toBe("pt-br");
+  });
+
+  it("adopts the route language on navigation without persisting it", () => {
+    const storage = createStorage();
+    persistExternalSettings(storage, { language: "de" });
+    window.history.replaceState({}, "", "/es/apply-rom-patches");
+    const controller = createController({ storage });
+
+    window.history.replaceState({}, "", "/docs/faq");
+    controller.syncRouteLanguage();
+    expect(controller.getState().settings.language).toBe("de");
+    expect(controller.getState().draftSettings.language).toBe("de");
+
+    window.history.replaceState({}, "", "/es/apply-rom-patches");
+    controller.syncRouteLanguage();
+    expect(controller.getState().settings.language).toBe("es");
+    expect(JSON.parse(storage.getItem(LOCAL_STORAGE_SETTINGS_ID) ?? "{}").common?.language).toBe("de");
+  });
+
+  it("leaves an unmatched path alone when the UI language changes", () => {
+    window.history.replaceState({}, "", "/missing");
+    const controller = createController({ initialHistoryMode: "none" });
+
+    controller.setLanguage("de");
+
+    expect(controller.getState().settings.language).toBe("de");
+    expect(window.location.pathname).toBe("/missing");
+  });
+
+  it("localizes workflow links and home while leaving docs and What's new on their English routes", () => {
+    window.history.replaceState({}, "", "/es/apply-rom-patches");
+    expect(appPathHref("create-rom-patch", "/")).toBe("/es/create-rom-patch");
+    expect(appPathHref("/create-rom-patch?mode=rom#top", "/")).toBe("/es/create-rom-patch?mode=rom#top");
+    expect(appPathHref("docs/faq", "/")).toBe("/docs/faq");
+    expect(appPathHref("whats-new", "/")).toBe("/whats-new");
+    expect(appPathHref("create-rom-patch", "https://host.test/rom-weaver/")).toBe("/rom-weaver/es/create-rom-patch");
+    expect(appHomeHref("/")).toBe("/es");
+    expect(appHomeHref("https://host.test/rom-weaver/")).toBe("/rom-weaver/es");
+
+    window.history.replaceState({}, "", "/apply-rom-patches");
+    expect(appPathHref("create-rom-patch", "/")).toBe("/create-rom-patch");
+    expect(appHomeHref("/")).toBe("/");
+  });
+  it("syncs the route when persisted settings change the language externally", () => {
+    const storage = createStorage();
+    window.history.replaceState({}, "", "/apply-rom-patches");
+    const controller = createController({ storage });
+    persistExternalSettings(storage, { language: "de" });
+
+    controller.reloadPersistedSettings();
+
+    expect(controller.getState().settings.language).toBe("de");
+    expect(window.location.pathname).toBe("/de/apply-rom-patches");
+  });
+
+  it.each(["/playlist", "/es/apply-patches"])(
+    "leaves a served not-found document URL alone when the UI language changes at %s",
+    (path) => {
+      document.documentElement.dataset.page = "not-found";
+      window.history.replaceState({}, "", path);
+      const controller = createController({ initialHistoryMode: "none" });
+
+      controller.setLanguage("de");
+
+      expect(controller.getState().settings.language).toBe("de");
+      expect(window.location.pathname).toBe(path);
+      delete document.documentElement.dataset.page;
+    },
+  );
 });

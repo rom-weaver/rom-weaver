@@ -316,8 +316,10 @@ fn apply_fails_when_input_checksum_does_not_match() {
         .expect_err("checksum mismatch should fail");
 
     assert!(
-        error.to_string().contains("Input size invalid")
-            || error.to_string().contains("Input checksum invalid")
+        error.to_string().contains("input size mismatch; expected")
+            || error
+                .to_string()
+                .contains("input checksum mismatch for crc32; expected")
     );
 }
 
@@ -1053,7 +1055,11 @@ fn apply_fails_when_input_checksum_mismatches_at_matching_size() {
             &test_context_with_threads(&temp, 1),
         )
         .expect_err("input checksum mismatch should fail");
-    assert!(error.to_string().contains("Input checksum invalid"));
+    assert!(
+        error
+            .to_string()
+            .contains("input checksum mismatch for crc32; expected")
+    );
 }
 
 #[test]
@@ -1098,7 +1104,11 @@ fn apply_fails_when_output_checksum_mismatches() {
             &test_context_with_threads(&temp, 1),
         )
         .expect_err("output checksum mismatch should fail");
-    assert!(error.to_string().contains("Output checksum invalid"));
+    assert!(
+        error
+            .to_string()
+            .contains("output checksum mismatch for crc32; expected")
+    );
 }
 
 #[test]
@@ -3235,6 +3245,9 @@ fn matcher_neighbour_search_skips_positions_that_are_not_written_yet() {
         assert_eq!(matcher.nearest_legal(6, 1, 0), None);
         assert_eq!(matcher.nearest_legal(1, -1, 0), None);
         assert_eq!(matcher.nearest_legal(2, 1, 1), Some(0));
+        // The search starts beside the rank, even when the rank itself is legal.
+        assert_eq!(matcher.nearest_legal(4, 1, 1), Some(4));
+        assert_eq!(matcher.nearest_legal(4, -1, 2), Some(1));
         assert_eq!(matcher.nearest_legal(5, -1, 2), Some(0));
     });
 }
@@ -3357,4 +3370,29 @@ fn target_copies_report_progress_once_per_copy_chunk() {
             .collect();
         assert_eq!(percents, expected, "case {index}");
     }
+}
+
+#[test]
+fn streaming_source_copy_longer_than_the_buffer_copies_only_the_remainder_last() {
+    let temp = TestDir::new();
+    let output_path = temp.child("long-copy.bin");
+    let context = test_context_with_threads(&temp, 1);
+    let length = super::APPLY_STREAM_BUFFER_SIZE + 10;
+    let source_bytes: Vec<u8> = (0..length).map(|index| (index % 251) as u8).collect();
+    let patch = parsed_patch(
+        length as u64,
+        length as u64,
+        vec![BpsAction::SourceCopy {
+            length: length as u64,
+            relative_offset: 0,
+        }],
+    );
+    let mut source = std::io::Cursor::new(source_bytes.clone());
+    fs::write(&output_path, []).expect("fixture");
+    let mut output = open_output(&output_path);
+
+    apply_patch_actions(&patch, &mut source, &mut output, &context, "BPS")
+        .expect("a copy across two buffers applies");
+
+    assert_eq!(fs::read(output_path).expect("output"), source_bytes);
 }

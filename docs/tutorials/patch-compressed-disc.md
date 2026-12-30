@@ -57,7 +57,7 @@ Keep the default compression settings. The compressed file's checksum is not the
 ## Step 5: verify the result
 
 1. Open [Extract](https://rom-weaver.com/extract-files) and add `practice-patched.chd`.
-2. If offered a track layout, choose **One BIN file**.
+2. Wait for the files to appear in **Files**. This disc has one track, so you get one BIN.
 3. In **Files**, choose **Clear all**, select only the `.bin` file, then choose **Download 1 file**.
 4. Open [Checksum file](https://rom-weaver.com/file-checksum) and add that BIN.
 5. Confirm **SHA-1** is checked (it is on by default) and compare its value with `ebce631d802abe7c450e3f6cb658f9679701fdd6`.

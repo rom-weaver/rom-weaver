@@ -1,4 +1,5 @@
 import { setTestOriginalHandler } from "../public/react/test-original.ts";
+import { isLocalFolderSupported } from "../storage/browser/local-folder-support.ts";
 import { getSoftNavigationUrl } from "./soft-navigation.ts";
 import { discardShellSelections } from "./shell-click-replay.ts";
 import { trackSelectionDelivery } from "../lib/input/selection-delivery.ts";
@@ -19,13 +20,13 @@ import {
   SaveAll,
   ScanSearch,
   Scissors,
+  Search,
   Spool,
   Stamp,
   Undo2,
   WandSparkles,
 } from "lucide-react";
 import {
-  lazy,
   Suspense,
   useCallback,
   useEffect,
@@ -45,10 +46,14 @@ import { getDefaultBrowserThreadCount } from "../platform/shared/compression-opt
 import { runFlatViewTransition } from "../public/react/components/ds/flat-transition.ts";
 import { ConfirmDialog } from "../public/react/components/ds/index.ts";
 import { StartOverProvider } from "../public/react/components/ds/start-over.tsx";
-import { resetApplySessionOverrides } from "../public/react/use-apply-download-orchestration.ts";
+import { resetApplySessionOverrides } from "../public/react/apply-session-overrides.ts";
 import { notifyGuidedSampleView } from "../public/react/guided-sample-start.ts";
-import { requestEmulatorStartFromUserAction } from "../public/react/emulator-audio-context.ts";
-import type { LinkedRom, PageFileDrop } from "../public/react/public-types.ts";
+import {
+  prepareEmulatorAudioContext,
+  requestEmulatorStartFromUserAction,
+} from "../public/react/emulator-audio-context.ts";
+import type { PageFileDrop } from "../public/react/public-types.ts";
+import { chosenConvertMode } from "./convert-mode.ts";
 // Deliberately NOT the ../public/react/index.tsx barrel: that barrel re-exports
 // every workflow form, so a static import of it pulls all four route chunks
 // back into the entry and defeats the split below.
@@ -57,32 +62,48 @@ import { setActiveSelectionForm } from "../public/react/input-selection-handler.
 import type { RomLookupResult, RomLookupResultRequest, RomLookupSelection } from "../public/react/use-rom-lookup.ts";
 import { useUiLocalizer } from "../public/react/settings-context.tsx";
 import {
-  classifyDropEntry,
+  type DropEntry,
   type GuideDestination,
   type GuideFiles,
   countDropEntries,
   isEmulatorSaveExportName,
   isWrongPageDrop,
-  planDropRedirect,
+  planFileClaim,
   planRoutedDrop,
+  isSaveFileName,
 } from "../public/react/drop-destination.ts";
+import { clearRemoteChoice } from "../lib/remote/remote-play-request.ts";
 import { scheduleBrowserRuntimePreload } from "./browser-runtime-preload.ts";
 import { CHANNEL_BADGE } from "./build-channel.ts";
 import { observePanelHeadFit } from "./panel-head-fit.ts";
-import { appPathHref, ALPHA_WORKFLOW_VIEWS, BETA_WORKFLOW_VIEWS } from "./app-routes.ts";
+import {
+  appHomeHref,
+  appPathHref,
+  ALPHA_WORKFLOW_VIEWS,
+  BETA_WORKFLOW_VIEWS,
+  DOCS_PAGE_TITLE_ID,
+  readActiveToolLocale,
+} from "./app-routes.ts";
 import { guideConversionFor, guideFilesFor } from "./guide-conversion.ts";
 import { useAppBaseUrl } from "./use-app-base-url.ts";
 import { releaseLargeEntriesOnLargeInput } from "./large-input-release.ts";
 import { APP_BUILD_VERSION, APP_VERSION, COMMITS_SINCE_VERSION, DIRTY_HASH } from "./build-version.ts";
+import { RemoteFileHost } from "./components/remote-file-host.tsx";
 import type { DropRouteRequest } from "./components/drop-route-dialog.tsx";
 import type { EmulatorSaveImportRequest } from "./components/emulator-saves-panel.tsx";
-import { releaseLargeEntriesOnRunStart } from "../public/react/emulator-session-store.ts";
+import { getEmulatorSessionState, releaseLargeEntriesOnRunStart } from "../public/react/emulator-session-store.ts";
+import { hasStagedFiles } from "../public/react/staged-files.ts";
+import { createLazySource, LazyDialog, LazyPart } from "./components/lazy-part.tsx";
 import { LoadErrorBoundary } from "./components/load-error-boundary.tsx";
+import { LoadRetryNotice } from "./components/load-retry-notice.tsx";
 import { PausedGameBanner } from "./components/paused-game-banner.tsx";
 import { RelatedStrip } from "./components/related-strip.tsx";
 import { Masthead } from "./components/shell.tsx";
 import { type ClaimFiles, FileClaimContext } from "../public/react/components/ds/file-claim-context.tsx";
 import { HeroDetailsContext } from "../public/react/components/ds/hero-details-context.tsx";
+import { ServerFilesContext } from "../public/react/components/ds/server-files-context.tsx";
+import { SaveToServerHost } from "../public/react/save-to-server-host.tsx";
+import { SERVER_FILES } from "../public/react/server-files.tsx";
 import { WorkflowAbout } from "./components/workflow-about.tsx";
 import type { WorkflowTab } from "./components/shell.tsx";
 import type { WorkflowEntryLink } from "./components/shell-nav.tsx";
@@ -128,7 +149,14 @@ import {
 } from "./workflow-routes.tsx";
 import {
   activeWorkflowEntry,
+  createLocalizedWorkflowRoute,
   createSocialImageMetadata,
+  createWhatsNewStructuredData,
+  createWorkflowStructuredData,
+  WHATS_NEW_ROUTE,
+  workflowHtmlLang,
+  workflowLanguageAlternates,
+  workflowOgLocales,
   WORKFLOW_ENTRY_ROUTES,
   WORKFLOW_SEO_ROUTES,
   withChannelBadge,
@@ -142,7 +170,9 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
     icon: <Stamp aria-hidden="true" />,
     id: "patcher",
     label: "Apply Patches",
+    labelId: "ui.nav.tool.apply",
     railLabel: "Apply",
+    railLabelId: "ui.nav.short.apply",
   },
   {
     dock: true,
@@ -151,7 +181,9 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
     icon: <FileDiff aria-hidden="true" />,
     id: "creator",
     label: "Create Patch",
+    labelId: "ui.nav.tool.create",
     railLabel: "Create",
+    railLabelId: "ui.nav.short.create",
   },
   {
     group: "patches",
@@ -159,7 +191,9 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
     icon: <Spool aria-hidden="true" />,
     id: "weave",
     label: "Weave Patches",
+    labelId: "ui.find.weavesApplyPatch",
     railLabel: "Weave",
+    railLabelId: "ui.nav.short.weave",
   },
   {
     group: "patches",
@@ -167,6 +201,7 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
     icon: <Undo2 aria-hidden="true" />,
     id: "ppf-undo",
     label: "PPF undo",
+    labelId: "ui.nav.tool.ppfUndo",
   },
   {
     dock: true,
@@ -175,7 +210,9 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
     icon: <ScanSearch aria-hidden="true" />,
     id: "identify",
     label: "Identify ROM",
+    labelId: "ui.nav.tool.identify",
     railLabel: "Identify",
+    railLabelId: "ui.nav.short.identify",
   },
   {
     group: "files",
@@ -183,7 +220,9 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
     icon: <Hash aria-hidden="true" />,
     id: "checksum",
     label: "Checksum file",
+    labelId: "ui.nav.tool.checksum",
     railLabel: "Checksum",
+    railLabelId: "ui.nav.short.checksum",
   },
   {
     group: "files",
@@ -191,7 +230,9 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
     icon: <Archive aria-hidden="true" />,
     id: "compress",
     label: "Compress files",
+    labelId: "ui.nav.tool.compress",
     railLabel: "Compress",
+    railLabelId: "ui.nav.short.compress",
   },
   {
     group: "files",
@@ -199,7 +240,9 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
     icon: <Repeat aria-hidden="true" />,
     id: "convert",
     label: "Convert files",
+    labelId: "ui.nav.tool.convert",
     railLabel: "Convert",
+    railLabelId: "ui.nav.short.convert",
   },
   {
     group: "files",
@@ -207,7 +250,9 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
     icon: <PackageOpen aria-hidden="true" />,
     id: "extract",
     label: "Extract files",
+    labelId: "ui.nav.tool.extract",
     railLabel: "Extract",
+    railLabelId: "ui.nav.short.extract",
   },
   {
     group: "roms",
@@ -215,7 +260,9 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
     icon: <Scissors aria-hidden="true" />,
     id: "trim",
     label: "Trim ROM",
+    labelId: "ui.nav.tool.trim",
     railLabel: "Trim",
+    railLabelId: "ui.nav.short.trim",
   },
   {
     group: "roms",
@@ -223,7 +270,9 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
     icon: <ListMusic aria-hidden="true" />,
     id: "playlist",
     label: "Make playlist",
+    labelId: "ui.nav.tool.playlist",
     railLabel: "Playlist",
+    railLabelId: "ui.nav.short.playlist",
   },
   {
     dock: true,
@@ -232,7 +281,9 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
     icon: <Gamepad aria-hidden="true" />,
     id: "test",
     label: "ROM Emulator",
+    labelId: "ui.nav.tool.emulator",
     railLabel: "Emulator",
+    railLabelId: "ui.nav.short.emulator",
   },
   {
     group: "roms",
@@ -240,6 +291,7 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
     icon: <SaveIcon aria-hidden="true" />,
     id: "save-editor",
     label: "Save Editor",
+    labelId: "ui.nav.tool.saveEditor",
   },
   {
     group: "project",
@@ -247,16 +299,24 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
     icon: <BookOpen aria-hidden="true" />,
     id: "docs",
     label: "Docs",
+    labelId: "ui.nav.docs",
   },
 ];
 
 const ENTRY_LINKS: WorkflowEntryLink[] = [
-  { href: "apply-cheats", icon: <WandSparkles aria-hidden="true" />, id: "apply-cheats", label: "Apply cheats" },
+  {
+    href: "apply-cheats",
+    icon: <WandSparkles aria-hidden="true" />,
+    id: "apply-cheats",
+    label: "Apply cheats",
+    labelId: "ui.nav.tool.applyCheats",
+  },
   {
     href: "create-rom-cheat-patch",
     icon: <FilePlus aria-hidden="true" />,
     id: "create-rom-cheat-patch",
     label: "Create cheat patch",
+    labelId: "ui.nav.tool.createCheatPatch",
   },
   {
     after: "convert",
@@ -264,10 +324,11 @@ const ENTRY_LINKS: WorkflowEntryLink[] = [
     icon: <SaveAll aria-hidden="true" />,
     id: "convert-save",
     label: "Convert save",
+    labelId: "ui.nav.tool.convertSave",
   },
 ];
-const resolveEntryLinks = (baseUrl: string) =>
-  ENTRY_LINKS.map((link) => ({ ...link, href: appPathHref(link.href, baseUrl) }));
+const resolveEntryLinks = (baseUrl: string, locale: string) =>
+  ENTRY_LINKS.map((link) => ({ ...link, href: appPathHref(link.href, baseUrl, locale) }));
 
 // Alpha tabs come from ALPHA_WORKFLOW_VIEWS, the set selectView gates on. Beta tabs are open to everyone and only show a chip.
 const WORKFLOW_TABS: WorkflowTab[] = WORKFLOW_TAB_ITEMS.map((tab) => ({
@@ -276,13 +337,23 @@ const WORKFLOW_TABS: WorkflowTab[] = WORKFLOW_TAB_ITEMS.map((tab) => ({
   beta: BETA_WORKFLOW_VIEWS.has(tab.id as WebappView),
 }));
 
+/** A workflow's navigation icon and label, for the dialogs that offer it. */
+const workflowIcon = (view: WebappView) => WORKFLOW_TABS.find((tab) => tab.id === view)?.icon;
+const workflowLabel = (view: WebappView, localizer: ReturnType<typeof useUiLocalizer>) => {
+  const tab = WORKFLOW_TABS.find((entry) => entry.id === view);
+  return tab?.labelId ? localizer.message(tab.labelId) : (tab?.label ?? view);
+};
+
 // Keep the trace inspector out of the initial weave, but share its loader so
 // the masthead and idle post-boot preload can fetch the same promise.
-const LogDialog = lazy(loadLogDialog);
-const SettingsPanel = lazy(loadSettingsPanel);
+const LOG_DIALOG = createLazySource(loadLogDialog);
+const SETTINGS_PANEL = createLazySource(loadSettingsPanel);
 // Only a drop that could go to more than one place opens it, so it stays out of the entry chunk.
-const DropRouteDialog = lazy(() =>
-  import("./components/drop-route-dialog.tsx").then((module) => ({ default: module.DropRouteDialog })),
+const loadDropRouteDialog = () =>
+  import("./components/drop-route-dialog.tsx").then((module) => ({ default: module.DropRouteDialog }));
+const DROP_ROUTE_DIALOG = createLazySource(loadDropRouteDialog);
+const SettingsLoadFailed = (props: { onReload: () => void; onRetry: () => void }) => (
+  <LoadRetryNotice {...props} message={useUiLocalizer().message("ui.loadFailed.settings")} />
 );
 type BrowserApiModule = typeof import("../platform/browser/browser-api.ts");
 const preloadBrowserRuntime = (options: Parameters<BrowserApiModule["preloadBrowserRuntime"]>[0] = {}) =>
@@ -290,40 +361,120 @@ const preloadBrowserRuntime = (options: Parameters<BrowserApiModule["preloadBrow
 
 const logger = createLogger("webapp-root");
 
-const syncWorkflowSeoMetadata = (view: WebappView, workflowEntry: WebappRootProps["workflowEntry"]) => {
-  if (view === "docs") return;
-  if (view === "whats-new") {
-    document.title = withChannelBadge("What's new | rom-weaver", CHANNEL_BADGE);
-    return;
-  }
-  let route: { title: string; description: string; slug: string } | undefined =
-    WORKFLOW_SEO_ROUTES[view as keyof typeof WORKFLOW_SEO_ROUTES];
-  const entry = activeWorkflowEntry(view, workflowEntry);
-  if (entry) route = WORKFLOW_ENTRY_ROUTES[entry];
-  if (!route) {
-    const tab = WORKFLOW_TABS.find((entry) => entry.id === view);
-    document.title = withChannelBadge(tab ? `${tab.label} | rom-weaver` : "rom-weaver", CHANNEL_BADGE);
-    return;
-  }
+type WorkflowSeoMetadataRoute = {
+  baseSlug?: string;
+  description: string;
+  locale?: { code: string };
+  slug: string;
+  title: string;
+};
+
+const updateWorkflowHeadMetadata = (route: WorkflowSeoMetadataRoute, localeCode: string) => {
   const title = withChannelBadge(route.title, CHANNEL_BADGE);
   const canonicalUrl = `https://rom-weaver.com/${route.slug}`;
   document.title = title;
-  document.querySelector<HTMLMetaElement>('meta[name="description"]')?.setAttribute("content", route.description);
-  document.querySelector<HTMLMetaElement>('meta[property="og:title"]')?.setAttribute("content", title);
   document
-    .querySelector<HTMLMetaElement>('meta[property="og:description"]')
-    ?.setAttribute("content", route.description);
-  document.querySelector<HTMLMetaElement>('meta[property="og:type"]')?.setAttribute("content", "website");
-  document.querySelector<HTMLMetaElement>('meta[property="og:url"]')?.setAttribute("content", canonicalUrl);
-  document.querySelector<HTMLMetaElement>('meta[name="twitter:title"]')?.setAttribute("content", title);
-  document
-    .querySelector<HTMLMetaElement>('meta[name="twitter:description"]')
-    ?.setAttribute("content", route.description);
-  for (const [attribute, name, content] of createSocialImageMetadata(route.slug, title)) {
+    .querySelector<HTMLMetaElement>('meta[property="og:locale"]')
+    ?.setAttribute("content", workflowOgLocales(localeCode).current);
+  const metadata: Array<[string, string, string]> = [
+    ["name", "description", route.description],
+    ["property", "og:title", title],
+    ["property", "og:description", route.description],
+    ["property", "og:type", "website"],
+    ["property", "og:url", canonicalUrl],
+    ["name", "twitter:title", title],
+    ["name", "twitter:description", route.description],
+    ...createSocialImageMetadata(route.slug, title),
+  ];
+  for (const [attribute, name, content] of metadata) {
     document.querySelector<HTMLMetaElement>(`meta[${attribute}="${name}"]`)?.setAttribute("content", content);
   }
   document.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.setAttribute("href", canonicalUrl);
 };
+
+const syncOpenGraphAlternates = (localeCode: string, includeAlternates: boolean) => {
+  for (const element of document.querySelectorAll('meta[property="og:locale:alternate"]')) element.remove();
+  if (!includeAlternates) return;
+  for (const locale of workflowOgLocales(localeCode).alternates) {
+    const element = document.createElement("meta");
+    element.setAttribute("property", "og:locale:alternate");
+    element.setAttribute("content", locale);
+    document.head.append(element);
+  }
+};
+
+const syncWorkflowAlternateLinks = (
+  route: WorkflowSeoMetadataRoute,
+  localeCode: string,
+  includeWorkflowLinks: boolean,
+) => {
+  for (const element of document.querySelectorAll('link[rel="alternate"]')) element.remove();
+  if (!includeWorkflowLinks) return;
+  const baseSlug = route.baseSlug ?? route.slug;
+  for (const alternate of workflowLanguageAlternates(baseSlug)) {
+    const link = document.createElement("link");
+    link.setAttribute("rel", "alternate");
+    link.setAttribute("hreflang", alternate.hreflang);
+    link.setAttribute("href", `https://rom-weaver.com/${alternate.slug}`);
+    document.head.append(link);
+  }
+  // Localized tool pages have no Markdown twin (localized guides stay in docs).
+  if (localeCode !== "en") return;
+  const markdown = document.createElement("link");
+  markdown.setAttribute("rel", "alternate");
+  markdown.setAttribute("type", "text/markdown");
+  markdown.setAttribute("href", `/${baseSlug || "index"}.md`);
+  document.head.append(markdown);
+};
+
+const syncWorkflowStructuredData = (data: object) => {
+  const [existing, ...extras] = Array.from(
+    document.querySelectorAll<HTMLScriptElement>('script[type="application/ld+json"]'),
+  );
+  for (const element of extras) element.remove();
+  const script = existing ?? document.createElement("script");
+  script.type = "application/ld+json";
+  script.textContent = JSON.stringify(data);
+  if (!existing) document.head.append(script);
+};
+
+const syncWorkflowSeoMetadata = (
+  view: WebappView,
+  workflowEntry: WebappRootProps["workflowEntry"],
+  activeToolLocale = readActiveToolLocale(),
+) => {
+  if (view === "docs") return;
+  for (const element of document.querySelectorAll(
+    'meta[property="og:locale:alternate"], meta[property="article:modified_time"]',
+  )) {
+    element.remove();
+  }
+  if (view === "whats-new") {
+    updateWorkflowHeadMetadata(WHATS_NEW_ROUTE, "en");
+    syncWorkflowAlternateLinks(WHATS_NEW_ROUTE, "en", false);
+    syncWorkflowStructuredData(createWhatsNewStructuredData(WHATS_NEW_ROUTE));
+    return;
+  }
+  const localeCode = activeToolLocale;
+  let baseRoute: { title: string; description: string; slug: string } | undefined =
+    WORKFLOW_SEO_ROUTES[view as keyof typeof WORKFLOW_SEO_ROUTES];
+  const entry = activeWorkflowEntry(view, workflowEntry);
+  if (entry) baseRoute = WORKFLOW_ENTRY_ROUTES[entry];
+  if (!baseRoute) {
+    const tab = WORKFLOW_TABS.find((entry) => entry.id === view);
+    document.title = withChannelBadge(tab ? `${tab.label} | rom-weaver` : "rom-weaver", CHANNEL_BADGE);
+    return;
+  }
+  const route = createLocalizedWorkflowRoute(baseRoute, localeCode);
+  updateWorkflowHeadMetadata(route, localeCode);
+  syncOpenGraphAlternates(localeCode, true);
+  syncWorkflowAlternateLinks(route, localeCode, true);
+  syncWorkflowStructuredData(createWorkflowStructuredData(route, (route.baseSlug ?? route.slug) === ""));
+};
+
+// On a 404 page no view is on screen, so the Emulator MUST still be opened when it is chosen.
+const remoteFileOrigin = (currentView: WebappRootProps["state"]["currentView"], notFound: boolean | undefined) =>
+  notFound ? "home" : currentView;
 
 type WebappRootPageDrop = {
   drop: PageFileDrop;
@@ -386,7 +537,7 @@ const PanelViewToggle = ({ detailed, onChange }: { detailed: boolean; onChange: 
   const localizer = useUiLocalizer();
   const simpleLabel = localizer.message("ui.view.simple");
   const detailedLabel = localizer.message("ui.view.detailed");
-  // A label click flips its switch, so a press on the word that is already on is stopped here.
+  // A label click flips its switch, so stop a press on the word already on.
   const keepCurrentSide = (event: React.MouseEvent<HTMLLabelElement>) => {
     // A scripted click, such as one replayed after hydration, has no position to read.
     if (event.detail === 0 || event.target instanceof HTMLInputElement) return;
@@ -394,7 +545,8 @@ const PanelViewToggle = ({ detailed, onChange }: { detailed: boolean; onChange: 
     // The compact switch hides one word, and then a press anywhere flips it.
     const simpleSide = event.currentTarget.querySelector("span")?.getBoundingClientRect();
     if (!(simpleSide?.width && detailedSide?.width)) return;
-    if (event.clientX >= detailedSide.left === detailed) event.preventDefault();
+    const pressedDetailed = event.clientX >= detailedSide.left;
+    if (pressedDetailed === detailed) event.preventDefault();
   };
   // The switch keeps one accessible name; its checked state carries on/off.
   return (
@@ -481,7 +633,8 @@ const DropVeil = ({ dragging, routing }: { dragging: boolean; routing: DropRouti
   const shown = lastRoutingRef.current;
   const destination = shown?.phase === "opening" ? WORKFLOW_TABS.find((tab) => tab.id === shown.view) : undefined;
   const phaseKey = shown?.phase === "reading" ? `reading-${shown.selection}` : (destination?.id ?? "release");
-  const opening = destination ? localizer.message("ui.drop.opening", { page: destination.label }) : "";
+  const page = destination?.labelId ? localizer.message(destination.labelId) : destination?.label;
+  const opening = destination ? localizer.message("ui.drop.opening", { page }) : "";
   let announcement = "";
   if (routing?.phase === "reading") announcement = localizer.message("ui.drop.staging");
   else if (routing) announcement = opening;
@@ -536,9 +689,49 @@ const ActivityFinishMarker = () => {
   return null;
 };
 
+/** Presses Find's own shortcut, which opens the top bar's box or the phone Menu's. */
+const openFind = () => {
+  document.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "/" }));
+};
+
+// The address of a 404 page does not change while it is shown.
+const subscribeNever = () => () => undefined;
+
 const NotFoundPage = ({ onSelectTab }: { onSelectTab: (id: string) => void }) => {
   const localizer = useUiLocalizer();
   const appBaseUrl = useAppBaseUrl();
+  // One 404 document serves every address. Hydration reads the general page, and the docs version follows it.
+  const missingGuide = useSyncExternalStore(
+    subscribeNever,
+    () => window.location.pathname.startsWith(`${appPathHref("docs", appBaseUrl)}/`),
+    () => false,
+  );
+  const homeLink = (
+    <a
+      className={`btn ${missingGuide ? "ghost" : "primary"} not-found-home`}
+      href={appPathHref("apply-rom-patches", appBaseUrl)}
+      key="home"
+    >
+      <House aria-hidden="true" />
+      {localizer.message("ui.home.applyPatchCta")}
+    </a>
+  );
+  const docsLink = (
+    <a
+      className={`btn ${missingGuide ? "primary" : "ghost"} not-found-docs`}
+      href={appPathHref("docs", appBaseUrl)}
+      key="docs"
+    >
+      <BookOpen aria-hidden="true" />
+      {localizer.message("ui.notFound.browseDocs")}
+    </a>
+  );
+  const searchButton = (
+    <button className="btn ghost not-found-search" key="search" onClick={openFind} type="button">
+      <Search aria-hidden="true" />
+      {localizer.message("ui.notFound.search")}
+    </button>
+  );
   return (
     <section aria-labelledby="not-found-title" className="not-found-page">
       <div className="not-found-content">
@@ -550,22 +743,89 @@ const NotFoundPage = ({ onSelectTab }: { onSelectTab: (id: string) => void }) =>
             {localizer.message("ui.notFound.label")}
           </span>
         </h1>
-        <p className="not-found-copy">{localizer.message("ui.notFound.copy")}</p>
+        <p className="not-found-copy">
+          {localizer.message(missingGuide ? "ui.notFound.docsCopy" : "ui.notFound.copy")}
+        </p>
         <div className="not-found-actions">
-          <a className="btn primary not-found-home" href={appPathHref("apply-rom-patches", appBaseUrl)}>
-            <House aria-hidden="true" />
-            {localizer.message("ui.home.applyPatchCta")}
-          </a>
-          <a className="btn ghost not-found-docs" href={appPathHref("docs", appBaseUrl)}>
-            <BookOpen aria-hidden="true" />
-            {localizer.message("ui.notFound.browseDocs")}
-          </a>
+          {missingGuide ? [docsLink, searchButton, homeLink] : [homeLink, docsLink]}
         </div>
         <RelatedStrip entryKey="not-found" onSelectTab={onSelectTab} />
       </div>
     </section>
   );
 };
+
+const isUpdateBannerOpen = ({
+  previewRuntimeState,
+  previewUpdateDismissed,
+  updateDismissed,
+  updateReady,
+}: {
+  previewRuntimeState: ReturnType<typeof useOfflineStatus>["previewRuntimeState"];
+  previewUpdateDismissed: boolean;
+  updateDismissed: boolean;
+  updateReady: boolean;
+}) =>
+  previewRuntimeState === null
+    ? updateReady && !updateDismissed
+    : previewRuntimeState === "update" && !previewUpdateDismissed;
+
+const hasPendingChanges = (state: WebappRootProps["state"]) =>
+  shouldWarnBeforeUnload({
+    creatorState: state.creatorSession,
+    outputState: state.patcherSession,
+    patchStackState: { items: Array.from({ length: state.patcherSession.patchCount }) },
+    patcherFormEdited: !!(state.patcherSession.outputName.trim() || state.patcherSession.outputCompression !== "none"),
+    romFilePresent: state.patcherSession.romFilePresent,
+    ppfUndoActive: state.ppfUndoSession?.active ?? false,
+    playlistActive: state.playlistSession?.active ?? false,
+    compressActive: state.compressSession?.active ?? false,
+    convertActive: state.convertSession?.active ?? false,
+    saveEditorActive: state.saveEditorSession?.active ?? false,
+    trimState: state.trimSession,
+    webappState: state,
+  });
+
+/** The cheat page owns its mode; elsewhere a `?mode=` request picks it. */
+const resolveCreatorEntry = (
+  creatorMode: NonNullable<WebappRootProps["creatorMode"]> | null,
+  workflowEntry: WebappRootProps["workflowEntry"],
+) => (workflowEntry === "create-rom-cheat-patch" ? "cheats" : (creatorMode ?? undefined));
+
+const urlSessionRequest = (urlSession: WebappRootProps["urlSession"], notFound: boolean) =>
+  notFound ? null : (urlSession?.request ?? null);
+
+const isApplyBenchEmpty = ({ patcherSession }: WebappRootProps["state"]) =>
+  !(patcherSession.romFilePresent || patcherSession.patchCount);
+
+const renderAgentApproval = (dialog: WebappRootProps["agentApprovalDialog"]) =>
+  dialog ? (
+    <ConfirmDialog
+      body={dialog.state.message}
+      cancelLabel={dialog.state.cancelLabel}
+      confirmLabel={dialog.state.confirmLabel}
+      onCancel={dialog.onCancel}
+      onConfirm={dialog.onConfirm}
+      open={dialog.state.open}
+      title={dialog.state.title}
+    />
+  ) : null;
+
+/** Save backups belong to no workflow, so they are taken out of the drop. */
+const splitSaveBackups = (dropped: File[]) => {
+  const backups = dropped.filter((file) => isEmulatorSaveExportName(file.name));
+  const files = backups.length ? dropped.filter((file) => !backups.includes(file)) : dropped;
+  return { backups, files };
+};
+
+const translatedGuideLocale = (view: WebappView, docsSlug: string) =>
+  view === "docs" ? docLocale(docsSlug) : undefined;
+
+const usesThreads = (view: WebappView) =>
+  view === "weave" || view === "patcher" || view === "creator" || view === "trim";
+
+const appClassName = (pageDragging: boolean, dropRouting: DropRouting | null) =>
+  `rw-app${pageDragging ? " rw-page-dragging" : ""}${dropRouting ? " rw-drop-routing" : ""}`;
 
 function WebappRoot({
   state,
@@ -584,11 +844,12 @@ function WebappRoot({
   const [recoveredDrop, setRecoveredDrop] = useState(false);
   const notFound = initiallyNotFound && !recoveredDrop;
   const resolvedAssetBaseUrl = useAppBaseUrl();
+  const activeToolLocale = readActiveToolLocale();
   useEntryAnimationLock();
   useEffect(() => {
     if (notFound) return;
-    syncWorkflowSeoMetadata(state.currentView, workflowEntry);
-  }, [notFound, state.currentView, workflowEntry]);
+    syncWorkflowSeoMetadata(state.currentView, workflowEntry, activeToolLocale);
+  }, [activeToolLocale, notFound, state.currentView, workflowEntry]);
   const {
     changePreviewRuntimeState,
     previewOfflineProgress,
@@ -605,10 +866,12 @@ function WebappRoot({
     );
   }, [notFound, state.currentView]);
   const [updateDismissed, setUpdateDismissed] = useState(readUpdateDismissed);
-  const updateReadyOpen =
-    previewRuntimeState === null
-      ? pageUpdate.ready && !updateDismissed
-      : previewRuntimeState === "update" && !previewUpdateDismissed;
+  const updateReadyOpen = isUpdateBannerOpen({
+    previewRuntimeState,
+    previewUpdateDismissed,
+    updateDismissed,
+    updateReady: pageUpdate.ready,
+  });
   const updatedSince = useUpdatedSince(state.currentView);
   const dismissUpdateBanner = () => {
     if (previewRuntimeState !== null) {
@@ -632,6 +895,7 @@ function WebappRoot({
   const [applyRomLookupRequest, setApplyRomLookupRequest] = useState<RomLookupResultRequest>();
   const applyRomLookupIdRef = useRef(0);
   const currentViewRef = useRef(state.currentView);
+  const openedViewRef = useRef(state.currentView);
   currentViewRef.current = state.currentView;
   const [pageDrops, setPageDrops] = useState<WebappRootPageDrop[]>([]);
   const pageDrop = pageDrops[0];
@@ -658,6 +922,7 @@ function WebappRoot({
     routeChoiceRef.current = null;
     setPageDrops([]);
     setDropRoute(null);
+    clearRemoteChoice();
   }, []);
   useEffect(() => {
     const handleSoftNavigation = (event: MouseEvent) => {
@@ -678,7 +943,7 @@ function WebappRoot({
     };
   }, [cancelFileRouting]);
   const enqueuePageDrop = useCallback(
-    (view: WebappView, files: File[], requestedFormat?: string, linkedRom?: LinkedRom) =>
+    ({ view, ...drop }: { view: WebappView } & Omit<PageFileDrop, "id" | "onConsumed">) =>
       new Promise<void>((resolve) => {
         pageDropIdRef.current += 1;
         const id = pageDropIdRef.current;
@@ -688,10 +953,7 @@ function WebappRoot({
           setPageDrops((previous) => previous.filter((entry) => entry.drop.id !== id));
           resolve();
         };
-        setPageDrops((previous) => [
-          ...previous,
-          { view, drop: { files, id, linkedRom, onConsumed, requestedFormat } },
-        ]);
+        setPageDrops((previous) => [...previous, { view, drop: { ...drop, id, onConsumed } }]);
       }),
     [],
   );
@@ -720,11 +982,11 @@ function WebappRoot({
   useLayoutEffect(() => {
     document.documentElement.dataset.alphaToolsEnabled = state.settings.alphaToolsEnabled ? "true" : "false";
   }, [state.settings.alphaToolsEnabled]);
-  // Hydration reads the prerendered language from `data-shell-language`, or `lang` without it. `lang` MUST
-  // change only after mount. A translated guide keeps its own language.
-  const guideLocale = state.currentView === "docs" ? docLocale(docsSlug) : undefined;
+  // Hydration reads the prerendered language from `data-shell-language`, or `lang` without it.
+  // `lang` MUST change only after mount, and a translated guide keeps its own language.
+  const guideLocale = translatedGuideLocale(state.currentView, docsSlug);
   useLayoutEffect(() => {
-    document.documentElement.lang = guideLocale ?? state.settings.language;
+    document.documentElement.lang = guideLocale ?? workflowHtmlLang(state.settings.language);
   }, [guideLocale, state.settings.language]);
   useLayoutEffect(() => {
     document.documentElement.dataset.onboardingEnabled = state.settings.onboardingEnabled ? "true" : "false";
@@ -800,11 +1062,14 @@ function WebappRoot({
   }, [actions, cancelFileRouting]);
   // One identity per base, so Find's index is not rebuilt on every render.
   const mastheadTabs = useMemo(
-    () => WORKFLOW_TABS.map((tab) => ({ ...tab, href: appPathHref(tab.href, resolvedAssetBaseUrl) })),
-    [resolvedAssetBaseUrl],
+    () => WORKFLOW_TABS.map((tab) => ({ ...tab, href: appPathHref(tab.href, resolvedAssetBaseUrl, activeToolLocale) })),
+    [activeToolLocale, resolvedAssetBaseUrl],
   );
 
-  const mastheadEntryLinks = useMemo(() => resolveEntryLinks(resolvedAssetBaseUrl), [resolvedAssetBaseUrl]);
+  const mastheadEntryLinks = useMemo(
+    () => resolveEntryLinks(resolvedAssetBaseUrl, activeToolLocale),
+    [activeToolLocale, resolvedAssetBaseUrl],
+  );
 
   // The settings console draws its own copy of the phone dock: a modal makes the real one inert.
   const dockTabs = useMemo(() => mastheadTabs.filter((tab) => tab.dock && !tab.alpha), [mastheadTabs]);
@@ -817,7 +1082,7 @@ function WebappRoot({
       cancelFileRouting();
       if (notFound) {
         if (id === "home") {
-          window.location.assign(resolvedAssetBaseUrl);
+          window.location.assign(appHomeHref(resolvedAssetBaseUrl));
           return;
         }
         // The nav can also reach a view with no WorkflowTab entry (What's
@@ -841,23 +1106,22 @@ function WebappRoot({
         return;
       }
       pendingViewRef.current = null;
-      if (activeWorkflowEntry(view, workflowEntry)) {
-        selectViewWithTransition(() => actions.onSelectView(view, { leaveEntryPage: true }));
-        return;
-      }
-      selectViewWithTransition(() => actions.onSelectView(view));
+      selectViewWithTransition(() => actions.onSelectView(view, { leaveEntryPage: true }));
     },
-    [actions, cancelFileRouting, notFound, resolvedAssetBaseUrl, workflowEntry],
+    [actions, cancelFileRouting, notFound, resolvedAssetBaseUrl],
   );
 
   // URL-session sources land in the matching workflow's drop pipeline exactly
   // like a page-level drop (classification and routing stay Rust-driven).
   const deliverUrlSessionFiles = useCallback(
-    (files: File[]) => {
-      const sessionView = urlSession?.request?.kind === "weave" ? "weave" : "patcher";
+    (files: File[], linkedRom?: PageFileDrop["linkedRom"]) => {
+      const isWeave = urlSession?.request?.kind === "weave";
+      // A weave link opened on the Emulator page asks to play it.
+      const play = isWeave && openedViewRef.current === "test";
+      const sessionView = isWeave && !play ? "weave" : "patcher";
       actions.onSelectView(sessionView);
       cancelFileRouting();
-      void enqueuePageDrop(sessionView, files);
+      return enqueuePageDrop({ view: sessionView, files, playWeave: play, linkedRom });
     },
     [actions, cancelFileRouting, enqueuePageDrop, urlSession?.request?.kind],
   );
@@ -867,7 +1131,7 @@ function WebappRoot({
     async (files: File[]) => {
       const request = urlSession?.request;
       if (request?.kind !== "direct") {
-        deliverUrlSessionFiles(files);
+        void deliverUrlSessionFiles(files);
         return;
       }
       let earlier: Promise<void> | undefined;
@@ -875,18 +1139,20 @@ function WebappRoot({
         earlier = routingQueueRef.current;
         await earlier.catch(() => undefined);
       }
-      actions.onSelectView("patcher");
-      cancelFileRouting();
       const [rom] = files;
       const linkedRom =
         request.romUrl && rom ? { file: rom, onLeftOut: () => leaveOutLinkedRomRef.current() } : undefined;
-      await enqueuePageDrop("patcher", files, undefined, linkedRom);
+      await deliverUrlSessionFiles(files, linkedRom);
     },
-    [actions, cancelFileRouting, deliverUrlSessionFiles, enqueuePageDrop, urlSession?.request],
+    [deliverUrlSessionFiles, urlSession?.request],
   );
   // Hands a routed drop to its workflow exactly like a page-level drop on that tab.
   const deliverDrop = useCallback(
-    async (view: WebappView, files: File[], requestedFormat?: string) => {
+    async (
+      view: WebappView,
+      files: File[],
+      dropOptions: Pick<PageFileDrop, "requestedFormat" | "playWeave" | "convertMode"> = {},
+    ) => {
       setDropRoute(null);
       if (!files.length) return;
       const finishChoice = routeChoiceRef.current;
@@ -903,10 +1169,53 @@ function WebappRoot({
           if (generation === routingGenerationRef.current) actions.onSelectView(view);
         });
       }
-      await enqueuePageDrop(view, files, requestedFormat);
+      await enqueuePageDrop({ view, files, ...dropOptions });
       finishChoice?.();
     },
     [actions, enqueuePageDrop, notFound],
+  );
+  // A 404 page's tab switch loads a new page, which would drop the server game asked for.
+  const selectRemoteFileTab = useCallback(
+    (view: WebappView) => {
+      if (!notFound) {
+        handleSelectTab(view);
+        return;
+      }
+      if (view === "test") requestEmulatorStartFromUserAction();
+      setRecoveredDrop(true);
+      actions.onSelectView(view);
+    },
+    [actions, handleSelectTab, notFound],
+  );
+  // Saves dropped with a weave: Apply would take them for ROMs, so the Emulator names them instead.
+  const [skippedSaves, setSkippedSaves] = useState<string[]>([]);
+  const clearSkippedSaves = useCallback(() => setSkippedSaves([]), []);
+  // A weave is played by Apply, which builds it and then opens the Emulator.
+  const startWeavePlay = useCallback(
+    (files: File[]) => {
+      // Called while the visitor's tap still counts, so WebKit lets the game start with sound.
+      prepareEmulatorAudioContext();
+      void deliverDrop("patcher", files, { playWeave: true });
+    },
+    [deliverDrop],
+  );
+  /** Plays a weave the visitor just brought, and names the saves left out of it. */
+  const playWeave = useCallback(
+    (files: File[]) => {
+      const saves = files.filter((file) => isSaveFileName(file.name));
+      setSkippedSaves(saves.map((file) => file.name));
+      startWeavePlay(files.filter((file) => !saves.includes(file)));
+    },
+    [startWeavePlay],
+  );
+  // Takes files to the page the visitor chose for them.
+  const openChosenFiles = useCallback(
+    (view: WebappView, files: File[], entries?: DropEntry[]) => {
+      // Emulate on a weave builds it in Apply first.
+      if (view === "test" && countDropEntries(entries ?? files).weaves > 0) playWeave(files);
+      else void deliverDrop(view, files, { convertMode: chosenConvertMode(view, files) });
+    },
+    [deliverDrop, playWeave],
   );
   // Opens the drop's workflow, or asks the visitor where to send it when unclear.
   const routeDroppedFiles = useCallback(
@@ -940,7 +1249,11 @@ function WebappRoot({
         await preloadWorkflowRoute(view).catch(() => undefined);
         if (generation !== routingGenerationRef.current) return;
         routeVeil({ phase: "opening", view }, DROP_ROUTING_HOLD_MS);
-        await deliverDrop(view, files, view === guideDestination ? requestedFormat : undefined);
+        await deliverDrop(
+          view,
+          files,
+          view === guideDestination ? { convertMode: chosenConvertMode(view, files), requestedFormat } : {},
+        );
         return;
       }
       routeVeil(null);
@@ -978,6 +1291,32 @@ function WebappRoot({
           showDropRouting(routing, holdMs);
         }
       };
+      const deliverFiles = async (files: File[]) => {
+        if (!files.length) {
+          routeVeil(null);
+          return;
+        }
+        if (directView) {
+          routeVeil(null);
+          await enqueuePageDrop({ view: directView, files });
+          return;
+        }
+        await routeDroppedFiles({
+          files,
+          from,
+          generation,
+          guideDestination,
+          guideFiles,
+          requestedFormat,
+          routeVeil,
+        });
+      };
+      const importBackups = (backups: File[]) => {
+        logger.debug("importing dropped save backups", { names: backups.map((file) => file.name) });
+        pageDropIdRef.current += 1;
+        setSaveImport({ files: backups, id: pageDropIdRef.current });
+        openStorageTab();
+      };
       routeVeil({ phase: "reading", selection });
       const delivery = routingQueueRef.current
         .catch(() => undefined)
@@ -989,36 +1328,13 @@ function WebappRoot({
             routeVeil(null);
             return;
           }
-          // Save backups belong to no workflow. Saves & storage imports them once the rest of the drop is
-          // routed, so two dialogs never open at once.
-          const backups = dropped.filter((file) => isEmulatorSaveExportName(file.name));
-          const files = backups.length ? dropped.filter((file) => !backups.includes(file)) : dropped;
+          // Saves & storage imports the backups once the rest of the drop is routed. Two dialogs then never open
+          // at once.
+          const { backups, files } = splitSaveBackups(dropped);
           try {
-            if (!files.length) {
-              routeVeil(null);
-              return;
-            }
-            if (directView) {
-              routeVeil(null);
-              await enqueuePageDrop(directView, files);
-              return;
-            }
-            await routeDroppedFiles({
-              files,
-              from,
-              generation,
-              guideDestination,
-              guideFiles,
-              requestedFormat,
-              routeVeil,
-            });
+            await deliverFiles(files);
           } finally {
-            if (backups.length && generation === routingGenerationRef.current) {
-              logger.debug("importing dropped save backups", { names: backups.map((file) => file.name) });
-              pageDropIdRef.current += 1;
-              setSaveImport({ files: backups, id: pageDropIdRef.current });
-              openStorageTab();
-            }
+            if (backups.length && generation === routingGenerationRef.current) importBackups(backups);
           }
         })
         .catch((error: unknown) => {
@@ -1050,7 +1366,7 @@ function WebappRoot({
   // the apply form consumes it once its patch list matches the weave's delivery.
   const [weaveSession, setWeaveSession] = useState<WeaveApplySession | null>(null);
   const urlSessionBoot = useUrlSessionBoot(
-    notFound ? null : (urlSession?.request ?? null),
+    urlSessionRequest(urlSession, notFound),
     (files) => void deliverLinkedFiles(files),
     setWeaveSession,
   );
@@ -1061,6 +1377,22 @@ function WebappRoot({
   }, [state.currentView]);
   useEffect(() => releaseLargeEntriesOnRunStart(), []);
   useEffect(() => releaseLargeEntriesOnLargeInput(() => currentViewRef.current === "test"), []);
+  useEffect(() => {
+    if (!isLocalFolderSupported()) return undefined;
+    let cancelled = false;
+    let stop: (() => void) | undefined;
+    void import("../storage/browser/local-folder-save-sync.ts")
+      .then(({ ensureLocalFolderSaveSyncStarted }) => {
+        if (!cancelled) stop = ensureLocalFolderSaveSyncStarted();
+      })
+      .catch((error: unknown) => {
+        logger.warn("could not start local folder save sync", { error: String(error) });
+      });
+    return () => {
+      cancelled = true;
+      stop?.();
+    };
+  }, []);
   const isViewMounted = (view: WebappView) => state.currentView === view || visitedViews.includes(view);
   const openIdentifyLookup = useCallback(
     (selection: RomLookupSelection) => {
@@ -1075,27 +1407,15 @@ function WebappRoot({
     setApplyRomLookupRequest({ id: applyRomLookupIdRef.current, result });
   }, []);
 
-  // How the shell takes files off the current workflow: `ask` offers every job for them, `redirect`
-  // offers the one that suits, and `backup` imports the save backups and leaves the rest here.
-  const planFileClaim = useCallback(
-    (names: readonly { name: string }[]): "ask" | "backup" | "redirect" | null => {
-      const view = state.currentView;
-      if (notFound) return null;
-      const redirect = planDropRedirect(view, countDropEntries(names));
-      const kinds = names.map(classifyDropEntry);
-      const hasBackup = kinds.includes("backup");
-      const needsDestination =
-        isWrongPageDrop(view, names) ||
-        (view === "save-editor" && kinds.some((kind) => kind === "rom" || kind === "patch"));
-      if (needsDestination || (hasBackup && redirect)) return "ask";
-      if (hasBackup) return "backup";
-      return redirect ? "redirect" : null;
-    },
+  const planOpenViewClaim = useCallback(
+    (names: readonly { name: string }[]) => (notFound ? null : planFileClaim(state.currentView, names)),
     [notFound, state.currentView],
   );
   const runFileClaim = useCallback(
     (claim: "ask" | "backup" | "redirect", files: File[], from: WebappView) => {
-      if (claim === "ask") void routeFiles(files);
+      // The Emulator plays a dropped weave instead of asking for it to be applied first.
+      if (claim === "redirect" && from === "test" && countDropEntries(files).weaves > 0) playWeave(files);
+      else if (claim === "ask") void routeFiles(files);
       // Any workflow can receive a backup: it is imported, and the rest stays with this workflow.
       else if (claim === "backup") void routeFiles(files, from);
       else {
@@ -1103,16 +1423,16 @@ function WebappRoot({
         setDropRoute({ files, from, id: pageDropIdRef.current });
       }
     },
-    [routeFiles],
+    [playWeave, routeFiles],
   );
-  // Files picked with a button, the only way in on a phone, get the same treatment as dropped ones.
+  // Files picked with a button get the same treatment as dropped ones. On a phone, that is the only way in.
   const claimFiles = useCallback<ClaimFiles>(
     (files) => {
-      const claim = files.length ? planFileClaim(files.map((file) => ({ name: file.name }))) : null;
+      const claim = files.length ? planOpenViewClaim(files.map((file) => ({ name: file.name }))) : null;
       if (claim) runFileClaim(claim, files, state.currentView);
       return !!claim;
     },
-    [planFileClaim, runFileClaim, state.currentView],
+    [planOpenViewClaim, runFileClaim, state.currentView],
   );
   const pageDragging = usePageDragging();
   // Page-level drag: dropping a file anywhere on the page (outside a dropzone
@@ -1163,7 +1483,7 @@ function WebappRoot({
       if (notFound) return;
       if (!(event.dataTransfer && isFileDragTransfer(event.dataTransfer))) return;
       if (logOpen || state.settingsDialogOpen || confirmationDialog.open || agentApprovalDialog?.state.open) return;
-      const claim = planFileClaim(Array.from(event.dataTransfer.files, (file) => ({ name: file.name })));
+      const claim = planOpenViewClaim(Array.from(event.dataTransfer.files, (file) => ({ name: file.name })));
       if (!claim) return;
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -1186,7 +1506,7 @@ function WebappRoot({
     docsSlug,
     logOpen,
     notFound,
-    planFileClaim,
+    planOpenViewClaim,
     routeFiles,
     runFileClaim,
     state.currentView,
@@ -1196,6 +1516,17 @@ function WebappRoot({
   // A chunk usually fails to load because a deploy replaced it.
   // After a takeover, the reload asks first only when the page has unsaved work.
   const reloadAfterLoadFailure = () => (pageUpdate.ready ? actions.onReloadUpdate() : window.location.reload());
+  // Wider than the unload guard. That guard leaves some tools out, so closing the tab does not ask.
+  const holdsWork = () =>
+    hasPendingChanges(state) ||
+    hasStagedFiles() ||
+    getEmulatorSessionState().entries.length > 0 ||
+    getWorkbenchActivity().state !== "idle";
+  const cancelDropRoute = () => {
+    setDropRoute(null);
+    routeChoiceRef.current?.();
+    routeChoiceRef.current = null;
+  };
   const [viewResetKeys, setViewResetKeys] = useState<Partial<Record<WebappView, number>>>({});
   const handleStartOverView = useCallback(
     (view: WebappView) => {
@@ -1213,34 +1544,37 @@ function WebappRoot({
     },
     [actions],
   );
-  const workflowPanel = (view: WebappView, form: React.ReactNode) =>
-    isViewMounted(view) ? (
+  const workflowPanelHead = (view: WebappView) => (
+    <WorkflowPanelHead threads={usesThreads(view)}>
+      {usesThreads(view) ? (
+        <PanelThreadCount
+          count={threadCount}
+          onOpenThreads={() => openSettingsTab(SETTINGS_FIELD_METADATA.threads.id)}
+          onPreloadSettings={preloadSettingsPanel}
+        />
+      ) : null}
+      {view === "checksum" ? null : (
+        <PanelViewToggle
+          detailed={state.settings.detailedViewEnabled === true}
+          onChange={actions.onDetailedViewEnabledChange}
+        />
+      )}
+      <ResetButton onReset={actions.onReset} />
+    </WorkflowPanelHead>
+  );
+  const workflowPanel = (view: WebappView, form: React.ReactNode) => {
+    if (!isViewMounted(view)) return null;
+    return (
       /* A named section is already a region; it takes its name from the nav
-         row that reaches it, since the sidebar is a nav rather than a tablist. */
+         row that reaches it, since the sidebar is a nav rather than a tablist.
+         A docs page takes it from its own heading. */
       <section
-        aria-labelledby={`tab-${view}`}
+        aria-labelledby={view === "docs" ? DOCS_PAGE_TITLE_ID : `tab-${view}`}
         className="panel workflow"
         hidden={state.currentView !== view}
         id={`panel-${view}`}
       >
-        {view === "docs" || view === "whats-new" ? null : (
-          <WorkflowPanelHead threads={view === "weave" || view === "patcher" || view === "creator" || view === "trim"}>
-            {view === "weave" || view === "patcher" || view === "creator" || view === "trim" ? (
-              <PanelThreadCount
-                count={threadCount}
-                onOpenThreads={() => openSettingsTab(SETTINGS_FIELD_METADATA.threads.id)}
-                onPreloadSettings={preloadSettingsPanel}
-              />
-            ) : null}
-            {view === "checksum" ? null : (
-              <PanelViewToggle
-                detailed={state.settings.detailedViewEnabled === true}
-                onChange={actions.onDetailedViewEnabledChange}
-              />
-            )}
-            <ResetButton onReset={actions.onReset} />
-          </WorkflowPanelHead>
-        )}
+        {view === "docs" || view === "whats-new" ? null : workflowPanelHead(view)}
         <div className="workflow-body">
           <HeroDetailsContext.Provider
             value={<WorkflowAbout routeKey={activeWorkflowEntry(view, workflowEntry) ?? view} />}
@@ -1263,37 +1597,23 @@ function WebappRoot({
           </HeroDetailsContext.Provider>
         </div>
       </section>
-    ) : null;
-  // The cheat page owns its mode; elsewhere a `?mode=` request picks it.
-  let creatorEntry = creatorMode ?? undefined;
-  if (workflowEntry === "create-rom-cheat-patch") creatorEntry = "cheats";
-  const pageHasPendingChanges = shouldWarnBeforeUnload({
-    creatorState: state.creatorSession,
-    outputState: state.patcherSession,
-    patchStackState: { items: Array.from({ length: state.patcherSession.patchCount }) },
-    patcherFormEdited: !!(state.patcherSession.outputName.trim() || state.patcherSession.outputCompression !== "none"),
-    romFilePresent: state.patcherSession.romFilePresent,
-    ppfUndoActive: state.ppfUndoSession?.active ?? false,
-    playlistActive: state.playlistSession?.active ?? false,
-    compressActive: state.compressSession?.active ?? false,
-    convertActive: state.convertSession?.active ?? false,
-    saveEditorActive: state.saveEditorSession?.active ?? false,
-    trimState: state.trimSession,
-    webappState: state,
-  });
+    );
+  };
+  const creatorEntry = resolveCreatorEntry(creatorMode, workflowEntry);
+  const pageHasPendingChanges = hasPendingChanges(state);
   return (
     <RomWeaverSettingsProvider assetBaseUrl={resolvedAssetBaseUrl} settings={state.settings}>
       <div
-        className={`rw-app${pageDragging ? " rw-page-dragging" : ""}${dropRouting ? " rw-drop-routing" : ""}`}
+        className={appClassName(pageDragging, dropRouting)}
         id="column"
-        lang={state.settings.language}
+        lang={workflowHtmlLang(state.settings.language)}
       >
         <div aria-hidden="true" className="status-bar-tint" />
-        {/* The last resort for what the panels' own boundaries do not cover, such as the lazy dialogs. */}
+        {/* The last resort: it catches what the panel and lazy dialog boundaries miss. */}
         <LoadErrorBoundary area="app" fullPage onReload={reloadAfterLoadFailure}>
           <div className="app">
             <Masthead
-              homeHref={resolvedAssetBaseUrl}
+              homeHref={appHomeHref(resolvedAssetBaseUrl)}
               channelBadge={CHANNEL_BADGE}
               confirmExternalNavigation={actions.onConfirmExternalNavigation}
               currentEntry={activeWorkflowEntry(state.currentView, workflowEntry)}
@@ -1343,168 +1663,181 @@ function WebappRoot({
             <PausedGameBanner active={state.currentView !== "test"} onOpenTest={() => handleSelectTab("test")} />
             <ActivityWakeLock pageHasPendingChanges={pageHasPendingChanges} />
             <SupportPrompt />
-            <main className={notFound ? "workbench is-not-found" : "workbench"} id="main-content" tabIndex={-1}>
-              {notFound ? (
-                <NotFoundPage onSelectTab={handleSelectTab} />
-              ) : (
-                <>
-                  {isViewMounted("home") ? (
-                    // `panel` is what puts this in the workbench's shared grid cell
-                    // (banners.css); without it the drop veil takes row 1 and the
-                    // landing page starts a veil's height down the page.
-                    <div className="panel" hidden={state.currentView !== "home"}>
-                      <LoadErrorBoundary area="home" onReload={reloadAfterLoadFailure}>
-                        <Suspense fallback={null}>
-                          <HomePageRoute baseUrl={resolvedAssetBaseUrl} onFiles={routeFiles} />
-                        </Suspense>
-                      </LoadErrorBoundary>
-                    </div>
-                  ) : null}
-                  {workflowPanel(
-                    "patcher",
-                    <ApplyPatchRoute
-                      cheatsPage={workflowEntry === "apply-cheats"}
-                      weaveSession={weaveSession}
-                      onAlwaysPatchAnyway={actions.onAlwaysPatchAnyway}
-                      onWeavePackageChange={actions.onPatcherWeavePackageChange}
-                      onInputsChange={actions.onPatcherInputsChange}
-                      onPatchesChange={actions.onPatcherPatchesChange}
-                      onSelectTab={handleSelectTab}
-                      onSelectView={() => handleSelectTab("test")}
-                      onSettingsChange={actions.onPatcherSettingsChange}
-                      pageDrop={pageDropFor("patcher")}
-                      romLookupRequest={applyRomLookupRequest}
-                      startup={state.startup}
-                    />,
-                  )}
-                  {workflowPanel(
-                    "weave",
-                    <WeaveRoute
-                      mode="weave"
-                      weaveSession={weaveSession}
-                      onAlwaysPatchAnyway={actions.onAlwaysPatchAnyway}
-                      onWeavePackageChange={actions.onPatcherWeavePackageChange}
-                      onInputsChange={actions.onPatcherInputsChange}
-                      onPatchesChange={actions.onPatcherPatchesChange}
-                      onSelectTab={handleSelectTab}
-                      onSelectView={() => handleSelectTab("test")}
-                      onSettingsChange={actions.onPatcherSettingsChange}
-                      pageDrop={pageDropFor("weave")}
-                      startup={state.startup}
-                    />,
-                  )}
-                  {workflowPanel(
-                    "creator",
-                    <CreatePatchRoute
-                      entry={creatorEntry}
-                      onModifiedChange={actions.onCreatorModifiedChange}
-                      onOriginalChange={actions.onCreatorOriginalChange}
-                      onPatchTypeChange={actions.onCreatorPatchTypeChange}
-                      onSelectTab={handleSelectTab}
-                      onSettingsChange={actions.onCreatorSettingsChange}
-                      onTryPatch={
-                        // Apply adds to the files it holds, so a patch is only tried on an empty bench.
-                        state.patcherSession.romFilePresent || state.patcherSession.patchCount
-                          ? undefined
-                          : (files) => void deliverDrop("patcher", files)
-                      }
-                      pageDrop={pageDropFor("creator")}
-                    />,
-                  )}
-                  {workflowPanel(
-                    "docs",
-                    <DocsPageRoute
-                      active={state.currentView === "docs"}
-                      onConvertFiles={routeGuideFiles}
-                      onSelectTab={handleSelectTab}
-                      slug={docsSlug}
-                    />,
-                  )}
-                  {workflowPanel(
-                    "whats-new",
-                    <WhatsNewPageRoute
-                      active={state.currentView === "whats-new"}
-                      onReload={actions.onReloadUpdate}
-                      since={updatedSince.since}
-                      updateReady={pageUpdate.ready}
-                    />,
-                  )}
-                  {workflowPanel(
-                    "extract",
-                    <ExtractRouteForm
-                      onUseFilesInConvert={(files) => deliverDrop("convert", files)}
-                      pageDrop={pageDropFor("extract")}
-                    />,
-                  )}
-                  {workflowPanel(
-                    "compress",
-                    <CompressRouteForm
-                      onSessionChange={actions.onCompressSessionChange}
-                      onUseFilesInTrim={(files) => deliverDrop("trim", files)}
-                      pageDrop={pageDropFor("compress")}
-                      requestedFormat={requestedOutput ?? undefined}
-                    />,
-                  )}
-                  {workflowPanel(
-                    "convert",
-                    <ConvertRouteForm
-                      entry={workflowEntry === "convert-save" ? "saves" : undefined}
-                      onSessionChange={actions.onConvertSessionChange}
-                      onUseFilesInCreate={(files) => deliverDrop("creator", files)}
-                      pageDrop={pageDropFor("convert")}
-                    />,
-                  )}
-                  {workflowPanel(
-                    "identify",
-                    <IdentifyRouteForm
-                      lookupRequest={identifyLookupRequest}
-                      onLookupResultChange={carryIdentifyResultToApply}
-                      onUseFilesInApply={(files) => deliverDrop("patcher", files)}
-                      onSelectTab={handleSelectTab}
-                      pageDrop={pageDropFor("identify")}
-                    />,
-                  )}
-                  {workflowPanel("checksum", <ChecksumRouteForm pageDrop={pageDropFor("checksum")} />)}
-                  {workflowPanel(
-                    "test",
-                    <EmulatorTestRoute active={state.currentView === "test"} pageDrop={pageDropFor("test")} />,
-                  )}
-                  {workflowPanel(
-                    "trim",
-                    <TrimPatchRoute
-                      onOutputFormatChange={actions.onTrimOutputFormatChange}
-                      onSelectTab={handleSelectTab}
-                      onSettingsChange={actions.onTrimSettingsChange}
-                      onSourceChange={actions.onTrimSourceChange}
-                      pageDrop={pageDropFor("trim")}
-                    />,
-                  )}
-                  {workflowPanel(
-                    "ppf-undo",
-                    <PpfUndoRouteForm
-                      onSessionChange={actions.onPpfUndoSessionChange}
-                      pageDrop={pageDropFor("ppf-undo")}
-                    />,
-                  )}
-                  {workflowPanel(
-                    "playlist",
-                    <PlaylistRouteForm
-                      onSessionChange={actions.onPlaylistSessionChange}
-                      pageDrop={pageDropFor("playlist")}
-                    />,
-                  )}
-                  {workflowPanel(
-                    "save-editor",
-                    <SaveEditorRouteForm
-                      onSessionChange={actions.onSaveEditorSessionChange}
-                      onSelectTab={handleSelectTab}
-                      pageDrop={pageDropFor("save-editor")}
-                    />,
-                  )}
-                </>
-              )}
-              <DropVeil dragging={pageDragging} routing={dropRouting} />
-            </main>
+            <ServerFilesContext.Provider value={SERVER_FILES}>
+              <main className={notFound ? "workbench is-not-found" : "workbench"} id="main-content" tabIndex={-1}>
+                {notFound ? (
+                  <NotFoundPage onSelectTab={handleSelectTab} />
+                ) : (
+                  <>
+                    {isViewMounted("home") ? (
+                      // `panel` puts this in the workbench's shared grid cell (banners.css).
+                      // Without it, the drop veil takes row 1. The landing page then
+                      // starts a veil's height down the page.
+                      <div className="panel" hidden={state.currentView !== "home"}>
+                        <LoadErrorBoundary area="home" onReload={reloadAfterLoadFailure}>
+                          <Suspense fallback={null}>
+                            <HomePageRoute baseUrl={resolvedAssetBaseUrl} onFiles={routeFiles} />
+                          </Suspense>
+                        </LoadErrorBoundary>
+                      </div>
+                    ) : null}
+                    {workflowPanel(
+                      "patcher",
+                      <ApplyPatchRoute
+                        cheatsPage={workflowEntry === "apply-cheats"}
+                        onScreen={state.currentView === "patcher"}
+                        weaveSession={weaveSession}
+                        onAlwaysPatchAnyway={actions.onAlwaysPatchAnyway}
+                        onWeavePackageChange={actions.onPatcherWeavePackageChange}
+                        onInputsChange={actions.onPatcherInputsChange}
+                        onPatchesChange={actions.onPatcherPatchesChange}
+                        onSelectTab={handleSelectTab}
+                        onSelectView={() => handleSelectTab("test")}
+                        onReplaceWeaveToPlay={(files) => {
+                          handleStartOverView("patcher");
+                          startWeavePlay(files);
+                        }}
+                        onSettingsChange={actions.onPatcherSettingsChange}
+                        pageDrop={pageDropFor("patcher")}
+                        romLookupRequest={applyRomLookupRequest}
+                        startup={state.startup}
+                      />,
+                    )}
+                    {workflowPanel(
+                      "weave",
+                      <WeaveRoute
+                        mode="weave"
+                        weaveSession={weaveSession}
+                        onAlwaysPatchAnyway={actions.onAlwaysPatchAnyway}
+                        onWeavePackageChange={actions.onPatcherWeavePackageChange}
+                        onInputsChange={actions.onPatcherInputsChange}
+                        onPatchesChange={actions.onPatcherPatchesChange}
+                        onSelectTab={handleSelectTab}
+                        onSelectView={() => handleSelectTab("test")}
+                        onSettingsChange={actions.onPatcherSettingsChange}
+                        pageDrop={pageDropFor("weave")}
+                        startup={state.startup}
+                      />,
+                    )}
+                    {workflowPanel(
+                      "creator",
+                      <CreatePatchRoute
+                        entry={creatorEntry}
+                        onModifiedChange={actions.onCreatorModifiedChange}
+                        onOriginalChange={actions.onCreatorOriginalChange}
+                        onPatchTypeChange={actions.onCreatorPatchTypeChange}
+                        onSelectTab={handleSelectTab}
+                        onSettingsChange={actions.onCreatorSettingsChange}
+                        onTryPatch={
+                          // Apply adds to the files it holds. A patch is therefore only tried on an empty bench.
+                          isApplyBenchEmpty(state) ? (files) => void deliverDrop("patcher", files) : undefined
+                        }
+                        pageDrop={pageDropFor("creator")}
+                      />,
+                    )}
+                    {workflowPanel(
+                      "docs",
+                      <DocsPageRoute
+                        active={state.currentView === "docs"}
+                        holdsWork={holdsWork}
+                        onConvertFiles={routeGuideFiles}
+                        onReload={reloadAfterLoadFailure}
+                        onSelectTab={handleSelectTab}
+                        slug={docsSlug}
+                      />,
+                    )}
+                    {workflowPanel(
+                      "whats-new",
+                      <WhatsNewPageRoute
+                        active={state.currentView === "whats-new"}
+                        onReload={actions.onReloadUpdate}
+                        since={updatedSince.since}
+                        updateReady={pageUpdate.ready}
+                      />,
+                    )}
+                    {workflowPanel(
+                      "extract",
+                      <ExtractRouteForm
+                        onUseFilesInConvert={(files) => deliverDrop("convert", files, { convertMode: "files" })}
+                        pageDrop={pageDropFor("extract")}
+                      />,
+                    )}
+                    {workflowPanel(
+                      "compress",
+                      <CompressRouteForm
+                        onSessionChange={actions.onCompressSessionChange}
+                        onUseFilesInTrim={(files) => deliverDrop("trim", files)}
+                        pageDrop={pageDropFor("compress")}
+                        requestedFormat={requestedOutput ?? undefined}
+                      />,
+                    )}
+                    {workflowPanel(
+                      "convert",
+                      <ConvertRouteForm
+                        entry={workflowEntry === "convert-save" ? "saves" : undefined}
+                        onSessionChange={actions.onConvertSessionChange}
+                        onUseFilesInCreate={(files) => deliverDrop("creator", files)}
+                        pageDrop={pageDropFor("convert")}
+                      />,
+                    )}
+                    {workflowPanel(
+                      "identify",
+                      <IdentifyRouteForm
+                        lookupRequest={identifyLookupRequest}
+                        onLookupResultChange={carryIdentifyResultToApply}
+                        onUseFilesInApply={(files) => deliverDrop("patcher", files)}
+                        onSelectTab={handleSelectTab}
+                        pageDrop={pageDropFor("identify")}
+                      />,
+                    )}
+                    {workflowPanel("checksum", <ChecksumRouteForm pageDrop={pageDropFor("checksum")} />)}
+                    {workflowPanel(
+                      "test",
+                      <EmulatorTestRoute
+                        active={state.currentView === "test"}
+                        onPlayWeave={playWeave}
+                        skippedSaves={skippedSaves}
+                        onDismissSkippedSaves={clearSkippedSaves}
+                        pageDrop={pageDropFor("test")}
+                      />,
+                    )}
+                    {workflowPanel(
+                      "trim",
+                      <TrimPatchRoute
+                        onOutputFormatChange={actions.onTrimOutputFormatChange}
+                        onSelectTab={handleSelectTab}
+                        onSettingsChange={actions.onTrimSettingsChange}
+                        onSourceChange={actions.onTrimSourceChange}
+                        pageDrop={pageDropFor("trim")}
+                      />,
+                    )}
+                    {workflowPanel(
+                      "ppf-undo",
+                      <PpfUndoRouteForm
+                        onSessionChange={actions.onPpfUndoSessionChange}
+                        pageDrop={pageDropFor("ppf-undo")}
+                      />,
+                    )}
+                    {workflowPanel(
+                      "playlist",
+                      <PlaylistRouteForm
+                        onSessionChange={actions.onPlaylistSessionChange}
+                        pageDrop={pageDropFor("playlist")}
+                      />,
+                    )}
+                    {workflowPanel(
+                      "save-editor",
+                      <SaveEditorRouteForm
+                        onSessionChange={actions.onSaveEditorSessionChange}
+                        onSelectTab={handleSelectTab}
+                        pageDrop={pageDropFor("save-editor")}
+                      />,
+                    )}
+                  </>
+                )}
+                <DropVeil dragging={pageDragging} routing={dropRouting} />
+              </main>
+            </ServerFilesContext.Provider>
             <PageFooter />
             <span className="shell-threads-identity" hidden />
             {/* the dock is fixed, so the column reserves its height through the one
@@ -1512,74 +1845,100 @@ function WebappRoot({
             <div aria-hidden="true" className="dock-pad" />
           </div>
           <ActivityFinishMarker />
+          <SaveToServerHost />
           {logOpen ? (
-            <Suspense fallback={null}>
-              <LogDialog
-                dockTabs={dockTabs}
-                initialTab={logTab}
-                licensesHref={`${resolvedAssetBaseUrl}docs/notices`}
-                onOpenWhatsNew={() => {
-                  closeDialogForNavigation();
-                  openWhatsNew();
-                }}
-                level={state.settings.logLevel}
-                onClose={closeDialog}
-                onLevelChange={actions.onLogLevelChange}
-                onSelectDockTab={(id) => {
-                  // Like About's What's new: the console's entries stay, so Back returns to it.
-                  closeDialogForNavigation();
-                  handleSelectTab(id);
-                }}
-                onRestoreDefaults={actions.onRestoreDefaults}
-                onSaveSettings={saveSettings}
-                onTabChange={handleDialogTabChange}
-                open={logOpen}
-                serviceWorkerStatus={serviceWorkerCache.serviceWorkerStatus}
-                offlineProgress={previewOfflineProgress}
-                previewRuntimeState={previewRuntimeState}
-                onPreviewRuntimeStateChange={changePreviewRuntimeState}
-                onReloadUpdate={actions.onReloadUpdate}
-                offlineCopyEnabled={state.settings.offlineCopyEnabled}
-                onOfflineCopyEnabledChange={actions.onOfflineCopyEnabledChange}
-                settingsFocusHint={settingsFocusHint}
-                emulatorSaveImport={saveImport}
-                onEmulatorSaveImportStarted={clearSaveImport}
-                settingsPanel={
-                  <Suspense fallback={null}>
-                    <SettingsPanel
-                      draftSettings={state.draftSettings as Parameters<typeof getSettingsUiState>[0]}
-                      onDraftChange={(field, value) =>
-                        // The accent previews and persists at once, like the theme; the rest wait for Save.
-                        field === "accent" && typeof value === "string"
-                          ? runAppearanceTransition(() => actions.onAccentChange(value), "accent")
-                          : actions.onDraftChange(field, value)
-                      }
-                      uiState={getSettingsUiState(state.draftSettings as Parameters<typeof getSettingsUiState>[0])}
-                      validation={state.validation}
-                    />
-                  </Suspense>
-                }
-                updateReady={pageUpdate.ready}
-              />
-            </Suspense>
+            <ServerFilesContext.Provider value={SERVER_FILES}>
+              <LazyDialog area="console" onClose={closeDialog} onReload={reloadAfterLoadFailure} source={LOG_DIALOG}>
+                {(LogDialog) => (
+                  <LogDialog
+                    dockTabs={dockTabs}
+                    initialTab={logTab}
+                    licensesHref={`${resolvedAssetBaseUrl}docs/notices`}
+                    onOpenWhatsNew={() => {
+                      closeDialogForNavigation();
+                      openWhatsNew();
+                    }}
+                    level={state.settings.logLevel}
+                    onClose={closeDialog}
+                    onLevelChange={actions.onLogLevelChange}
+                    onSelectDockTab={(id) => {
+                      // Like About's What's new: the console's entries stay, so Back returns to it.
+                      closeDialogForNavigation();
+                      handleSelectTab(id);
+                    }}
+                    onRestoreDefaults={actions.onRestoreDefaults}
+                    onSaveSettings={saveSettings}
+                    onTabChange={handleDialogTabChange}
+                    open={logOpen}
+                    serviceWorkerStatus={serviceWorkerCache.serviceWorkerStatus}
+                    offlineProgress={previewOfflineProgress}
+                    previewRuntimeState={previewRuntimeState}
+                    onPreviewRuntimeStateChange={changePreviewRuntimeState}
+                    onReloadUpdate={actions.onReloadUpdate}
+                    offlineCopyEnabled={state.settings.offlineCopyEnabled}
+                    onOfflineCopyEnabledChange={actions.onOfflineCopyEnabledChange}
+                    settingsFocusHint={settingsFocusHint}
+                    emulatorSaveImport={saveImport}
+                    onEmulatorSaveImportStarted={clearSaveImport}
+                    settingsPanel={
+                      <LazyPart
+                        area="settings"
+                        renderFailure={(retry) => (
+                          <SettingsLoadFailed onReload={reloadAfterLoadFailure} onRetry={retry} />
+                        )}
+                        source={SETTINGS_PANEL}
+                      >
+                        {(SettingsPanel) => (
+                          <SettingsPanel
+                            draftSettings={state.draftSettings as Parameters<typeof getSettingsUiState>[0]}
+                            onDraftChange={(field, value) =>
+                              // The accent previews and persists at once, like the theme; the rest wait for Save.
+                              field === "accent" && typeof value === "string"
+                                ? runAppearanceTransition(() => actions.onAccentChange(value), "accent")
+                                : actions.onDraftChange(field, value)
+                            }
+                            uiState={getSettingsUiState(
+                              state.draftSettings as Parameters<typeof getSettingsUiState>[0],
+                            )}
+                            validation={state.validation}
+                          />
+                        )}
+                      </LazyPart>
+                    }
+                    updateReady={pageUpdate.ready}
+                  />
+                )}
+              </LazyDialog>
+            </ServerFilesContext.Provider>
           ) : null}
-          <SupportDialogHost />
+          <SupportDialogHost onReload={reloadAfterLoadFailure} />
           {dropRoute ? (
-            <Suspense fallback={null}>
-              <DropRouteDialog
-                key={dropRoute.id}
-                iconFor={(view) => WORKFLOW_TABS.find((tab) => tab.id === view)?.icon}
-                labelFor={(view) => WORKFLOW_TABS.find((tab) => tab.id === view)?.label ?? view}
-                onCancel={() => {
-                  setDropRoute(null);
-                  routeChoiceRef.current?.();
-                  routeChoiceRef.current = null;
-                }}
-                onDeliver={deliverDrop}
-                request={dropRoute}
-              />
-            </Suspense>
+            <LazyDialog
+              area="drop-route"
+              onClose={cancelDropRoute}
+              onReload={reloadAfterLoadFailure}
+              source={DROP_ROUTE_DIALOG}
+            >
+              {(DropRouteDialog) => (
+                <DropRouteDialog
+                  key={dropRoute.id}
+                  iconFor={workflowIcon}
+                  labelFor={workflowLabel}
+                  onCancel={cancelDropRoute}
+                  onDeliver={(view, files) => openChosenFiles(view, files, dropRoute.entries)}
+                  request={dropRoute}
+                />
+              )}
+            </LazyDialog>
           ) : null}
+          <RemoteFileHost
+            from={remoteFileOrigin(state.currentView, notFound)}
+            iconFor={workflowIcon}
+            labelFor={workflowLabel}
+            onOpenFiles={openChosenFiles}
+            onReload={reloadAfterLoadFailure}
+            onSelectTab={selectRemoteFileTab}
+          />
         </LoadErrorBoundary>
         {/* Outside the boundary: the notice's Reload asks here before it drops staged work. */}
         <ConfirmDialog
@@ -1593,17 +1952,7 @@ function WebappRoot({
           open={confirmationDialog.open}
           title={confirmationDialog.title}
         />
-        {agentApprovalDialog ? (
-          <ConfirmDialog
-            body={agentApprovalDialog.state.message}
-            cancelLabel={agentApprovalDialog.state.cancelLabel}
-            confirmLabel={agentApprovalDialog.state.confirmLabel}
-            onCancel={agentApprovalDialog.onCancel}
-            onConfirm={agentApprovalDialog.onConfirm}
-            open={agentApprovalDialog.state.open}
-            title={agentApprovalDialog.state.title}
-          />
-        ) : null}
+        {renderAgentApproval(agentApprovalDialog)}
       </div>
     </RomWeaverSettingsProvider>
   );

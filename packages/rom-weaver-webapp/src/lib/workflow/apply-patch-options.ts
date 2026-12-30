@@ -27,17 +27,19 @@ const writeField = <TKey extends keyof InternalSourceState>(
 
 const trimmedOrUndefined = (value: string | undefined): string | undefined => value?.trim() || undefined;
 
-/** Write the options that MUST be stored before the patch's refs resolve; true when verification must re-run. */
+/** Write the options that MUST be stored before the patch's refs resolve. Returns true when verification must re-run. */
 const writePatchIdentityOptions = (state: InternalSourceState, option: PatchOption): boolean => {
-  const checksChanged =
-    "inputChecks" in option && writeField(state, "inputChecks", trimmedOrUndefined(option.inputChecks));
+  let checksChanged = false;
+  if ("inputChecks" in option) {
+    checksChanged = writeField(state, "inputChecks", trimmedOrUndefined(option.inputChecks));
+  }
   if (!("id" in option)) return checksChanged;
   const idChanged = state.patchId !== option.id?.trim();
   state.patchId = trimmedOrUndefined(option.id);
   return checksChanged || idChanged;
 };
 
-/** Write the options that only change what the run verifies; true when any of them changed. */
+/** Write the options that only change what the run verifies. Returns true when any of them changed. */
 const writePatchVerificationOptions = (state: InternalSourceState, option: PatchOption): boolean => {
   const changes: boolean[] = [];
   if ("outputChecks" in option)

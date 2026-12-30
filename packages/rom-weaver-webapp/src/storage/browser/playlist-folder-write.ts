@@ -178,7 +178,7 @@ const preflight = async ({ directory, renames, playlist, planned }: RenamePlayli
   return handles;
 };
 
-/** Move each file to a temporary name first, then to its final name, recording every move in the journal. */
+/** Move each file to a temporary name first, then to its final name. Record every move in the journal. */
 const moveThroughTempNames = async (
   journal: PlaylistRenameJournal,
   renames: readonly PlaylistFolderRename[],
@@ -203,7 +203,7 @@ const moveThroughTempNames = async (
   }
 };
 
-/** Write the new text of each renamed sheet, recording its original bytes in the journal first. */
+/** Write the new text of each renamed sheet. Record its original bytes in the journal first. */
 const rewriteRenamedSheets = async (
   journal: PlaylistRenameJournal,
   renames: readonly PlaylistFolderRename[],
@@ -253,4 +253,4 @@ const renamePlaylistFolder = async (request: RenamePlaylistFolderRequest) => {
   });
 };
 
-export { renamePlaylistFolder, requestPlaylistFolderAccess, savePlaylistToFolder };
+export { foldName, isNotFound, renamePlaylistFolder, requestPlaylistFolderAccess, savePlaylistToFolder };

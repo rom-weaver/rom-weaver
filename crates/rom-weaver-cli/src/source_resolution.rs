@@ -12,6 +12,14 @@ pub(super) struct ResolvedChecksumSource {
     pub(super) cleanup_paths: Vec<PathBuf>,
 }
 
+/// A `--select`-style flag as one command line gave it.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct SelectFlag<'a> {
+    pub(super) flag: &'a str,
+    pub(super) select: &'a [String],
+    pub(super) no_extract: bool,
+}
+
 #[derive(Clone, Copy, Debug)]
 pub(super) struct AutoExtractResolutionLabels<'a> {
     pub(super) command: &'a str,
@@ -34,6 +42,8 @@ pub(super) struct ResolvedPatch {
 pub(super) struct ResolvedPatchList {
     pub(super) patches: Vec<ResolvedPatch>,
     pub(super) extracted_notes: Vec<String>,
+    /// Whether `--select` picked a file inside one of the patch archives.
+    pub(super) used_select: bool,
 }
 
 /// Command-specific labels for [`CliApp::resolve_patches`]; the only difference
@@ -48,6 +58,8 @@ pub(super) struct PatchResolveLabels<'a> {
 struct AutoExtractResolutionOptions<'a> {
     labels: AutoExtractResolutionLabels<'a>,
     select: &'a [String],
+    /// Apply `select` to the top-level source only, not to archives found inside it.
+    select_top_level_only: bool,
     group_disc_payloads: bool,
     no_extract: bool,
     no_ignore: bool,
@@ -58,6 +70,19 @@ struct AutoExtractResolutionOptions<'a> {
     split_bin: bool,
     /// Parent of a differential CHD. It belongs to the top-level source only.
     parent: Option<&'a Path>,
+}
+
+impl AutoExtractResolutionOptions<'_> {
+    /// The options for the archive found `depth` layers inside the source.
+    fn for_layer(mut self, depth: usize) -> Self {
+        if depth > 0 {
+            self.parent = None;
+            if self.select_top_level_only {
+                self.select = &[];
+            }
+        }
+        self
+    }
 }
 
 /// How [`CliApp::resolve_convert_payload`] unpacks a `convert` input.
@@ -150,6 +175,27 @@ fn probe_auto_extract_source(
     Ok(true)
 }
 
+/// The refusal for a `flag` pattern that no archive could match.
+pub(super) fn select_without_archive(
+    flag: &str,
+    source: &Path,
+    no_extract: bool,
+) -> RomWeaverError {
+    if no_extract {
+        return RomWeaverError::usage(format!(
+            "{flag} picks a file inside an archive, but --no-extract opens none; drop one"
+        ));
+    }
+    RomWeaverError::Validation(if source.as_os_str() == "-" {
+        format!("{flag} picks a file inside an archive, and standard input is not one")
+    } else {
+        format!(
+            "{flag} picks a file inside an archive, and `{}` is not one",
+            source.display()
+        )
+    })
+}
+
 fn auto_extract_next_depth(
     current_source: &Path,
     depth: usize,
@@ -209,6 +255,7 @@ impl CliApp {
                         source_label: "ROM",
                         temp_prefix: "test-extract",
                     },
+                    select_top_level_only: false,
                     group_disc_payloads: false,
                     no_extract: false,
                     no_ignore: false,
@@ -241,7 +288,7 @@ impl CliApp {
     ) -> Result<ResolvedChecksumSource> {
         let member = super::weave_parse::normalized_member_path(member, labels.source_label)?;
         if flags.no_extract {
-            return Err(RomWeaverError::Validation(format!(
+            return Err(RomWeaverError::usage(format!(
                 "{} `{member}` requires extraction; remove --no-extract",
                 labels.source_label
             )));
@@ -291,6 +338,7 @@ impl CliApp {
                         AutoExtractResolutionOptions {
                             select: &[],
                             labels,
+                            select_top_level_only: false,
                             group_disc_payloads: false,
                             no_extract: false,
                             no_ignore: true,
@@ -312,10 +360,13 @@ impl CliApp {
                     current = resolved.source;
                     continue;
                 }
+                // CHD member names are per track. PBP members keep their merged `.bin`
+                // names, which existing bundles and weaves refer to.
+                let split_bin = !handler.descriptor().matches_name("pbp");
                 let entries = handler.list_entries(
                     &ContainerProbeRequest {
                         source: current.clone(),
-                        split_bin: true,
+                        split_bin,
                         parent: None,
                     },
                     context,
@@ -353,7 +404,7 @@ impl CliApp {
                         selections: vec![selection],
                         kind_filter: ArchiveEntryKindFilter::default(),
                         out_dir: out_dir.clone(),
-                        split_bin: true,
+                        split_bin,
                         ignore_common_files: false,
                         overwrite: true,
                         parent: None,
@@ -406,6 +457,7 @@ impl CliApp {
             AutoExtractResolutionOptions {
                 select,
                 labels,
+                select_top_level_only: false,
                 group_disc_payloads,
                 no_extract: flags.no_extract,
                 no_ignore: flags.no_ignore,
@@ -416,6 +468,79 @@ impl CliApp {
                 parent: None,
             },
         )
+    }
+
+    /// `flag` picks a file inside an archive. Refuse it when nothing opened `source`, so the whole
+    /// file never counts as a match.
+    pub(super) fn refuse_unused_select(
+        selection: &SelectFlag<'_>,
+        source: &Path,
+        extracted_archives: usize,
+    ) -> Result<()> {
+        let &SelectFlag {
+            flag,
+            select,
+            no_extract,
+        } = selection;
+        if select.is_empty() || extracted_archives > 0 {
+            return Ok(());
+        }
+        debug!(source = %source.display(), flag, no_extract, "selection refused: no archive was opened");
+        Err(select_without_archive(flag, source, no_extract))
+    }
+
+    /// The dry-run form of [`Self::refuse_unused_select`]: whether an archive would be opened,
+    /// without unpacking it. `sources` are the files `select` applies to; one archive among them
+    /// is enough.
+    pub(super) fn plan_select(
+        &self,
+        selection: &SelectFlag<'_>,
+        sources: &[&Path],
+        stop_on_single_payload_codec: bool,
+    ) -> Result<()> {
+        let &SelectFlag {
+            flag,
+            select,
+            no_extract,
+        } = selection;
+        let Some(first) = sources.first().filter(|_| !select.is_empty()) else {
+            return Ok(());
+        };
+        if no_extract {
+            return Err(select_without_archive(flag, first, true));
+        }
+        // Standard input is not read here, and a missing file has its own error.
+        if sources.iter().any(|source| !source.is_file()) {
+            return Ok(());
+        }
+        let context = self.context(ThreadBudget::default());
+        let options = AutoExtractResolutionOptions {
+            select,
+            labels: AutoExtractResolutionLabels {
+                command: "plan",
+                family: OperationFamily::Command,
+                format: None,
+                source_label: "input",
+                temp_prefix: "plan-extract",
+            },
+            select_top_level_only: false,
+            group_disc_payloads: false,
+            no_extract,
+            no_ignore: false,
+            kind_filter: ArchiveEntryKindFilter::default(),
+            mode: AutoExtractMode::Recursive,
+            stop_on_single_payload_codec,
+            split_bin: false,
+            parent: None,
+        };
+        for source in sources {
+            if let Some(handler) = self.auto_extract_handler(source, options)
+                && probe_auto_extract_source(handler.as_ref(), source, &context, options.labels)?
+            {
+                return Ok(());
+            }
+        }
+        Err(select_without_archive(flag, first, false))
     }
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -431,6 +556,7 @@ impl CliApp {
                 source_label: "convert input",
                 temp_prefix: "convert-extract",
             },
+            select_top_level_only: true,
             group_disc_payloads: true,
             no_extract: false,
             no_ignore: options.no_ignore,
@@ -463,7 +589,7 @@ impl CliApp {
         Ok(readable.then_some(handler))
     }
 
-    /// Unpack `source` to the one ROM or disc image inside it, a disc sheet standing for its
+    /// Unpack `source` to the one ROM or disc image inside it. A disc sheet stands for its
     /// tracks. Returns `source` itself when it is not a container.
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn resolve_convert_payload(
@@ -562,10 +688,7 @@ impl CliApp {
                 handler.as_ref(),
                 &current_source,
                 context,
-                AutoExtractResolutionOptions {
-                    parent: options.parent.filter(|_| depth == 0),
-                    ..options
-                },
+                options.for_layer(depth),
             )?;
             cleanup_paths.push(out_dir.clone());
             extracted_archives = extracted_archives.saturating_add(1);
@@ -579,8 +702,14 @@ impl CliApp {
                 "auto-extract archive extraction completed"
             );
 
-            let selected_candidate =
-                self.resolve_auto_extract_candidate(&current_source, &out_dir, options)?;
+            // `depth` counts the archives unpacked so far, this one included.
+            let select_reaches = depth == 1 || !options.select_top_level_only;
+            let selected_candidate = self.resolve_auto_extract_candidate(
+                &current_source,
+                &out_dir,
+                options,
+                select_reaches,
+            )?;
             trace!(
                 source = %current_source.display(),
                 selected = %selected_candidate.display_name,
@@ -612,6 +741,7 @@ impl CliApp {
         current_source: &Path,
         out_dir: &Path,
         options: AutoExtractResolutionOptions<'_>,
+        select_reaches: bool,
     ) -> Result<ChecksumExtractCandidate> {
         let labels = options.labels;
         let select = options.select;
@@ -632,6 +762,7 @@ impl CliApp {
                 current_source,
                 candidates,
                 labels.source_label,
+                select_reaches,
             );
         }
         trace!(
@@ -657,6 +788,7 @@ impl CliApp {
                 all_candidates,
                 labels.source_label,
                 options.no_ignore,
+                select_reaches,
             )?;
         let candidates = if ignored_candidate_selected {
             candidates
@@ -667,7 +799,24 @@ impl CliApp {
                 options.kind_filter,
             )?
         };
-        self.select_auto_extract_candidate(current_source, candidates, labels.source_label)
+        self.select_auto_extract_candidate(
+            current_source,
+            candidates,
+            labels.source_label,
+            select_reaches,
+        )
+    }
+
+    /// The handler that reads `source` as an archive or disc container.
+    pub(super) fn container_handler(&self, source: &Path) -> Option<Arc<dyn ContainerHandler>> {
+        self.containers
+            .probe(source)
+            .or_else(|| {
+                is_split_7z_volume(source)
+                    .then(|| self.containers.find_by_name("7z"))
+                    .flatten()
+            })
+            .filter(|handler| !handler.is_self_contained_rom(source))
     }
 
     fn auto_extract_handler(
@@ -675,16 +824,7 @@ impl CliApp {
         current_source: &Path,
         options: AutoExtractResolutionOptions<'_>,
     ) -> Option<Arc<dyn ContainerHandler>> {
-        let Some(handler) = self
-            .containers
-            .probe(current_source)
-            .or_else(|| {
-                is_split_7z_volume(current_source)
-                    .then(|| self.containers.find_by_name("7z"))
-                    .flatten()
-            })
-            .filter(|handler| !handler.is_self_contained_rom(current_source))
-        else {
+        let Some(handler) = self.container_handler(current_source) else {
             trace!(
                 current_source = %current_source.display(),
                 "auto-extract stopped: no extractable container handler matched source"
@@ -754,7 +894,7 @@ impl CliApp {
                 } else {
                     options.kind_filter
                 },
-                split_bin: options.split_bin && handler.descriptor().matches_name("chd"),
+                split_bin: options.split_bin && Self::honors_split_bin(handler),
                 ignore_common_files: false,
                 overwrite: true,
                 source_label: labels.source_label,
@@ -839,6 +979,7 @@ impl CliApp {
         all_candidates: Vec<ChecksumExtractCandidate>,
         source_label: &str,
         no_ignore: bool,
+        select_reaches: bool,
     ) -> Result<(Vec<ChecksumExtractCandidate>, bool)> {
         if no_ignore {
             return Ok((all_candidates, false));
@@ -888,12 +1029,18 @@ impl CliApp {
             source = %current_source.display(),
             "auto-extract failed: all candidates ignored and no interactive selection"
         );
+        let other_way = if select_reaches {
+            "pass --select <pattern>".to_string()
+        } else {
+            let name = playlist::file_name_of(current_source);
+            format!("extract `{name}` first, then pass the file you want")
+        };
         Err(RomWeaverError::ValidationCode(
             rom_weaver_core::ValidationCodeError::new(
                 rom_weaver_core::ERROR_CODE_EXTRACT_ALL_ENTRIES_IGNORED,
             )
             .with_message(format!(
-                "all extracted {source_label} candidates from `{}` were ignored by default filters; rerun with --no-ignore or pass --select <pattern>",
+                "all extracted {source_label} candidates from `{}` were ignored by default filters; rerun with --no-ignore or {other_way}",
                 current_source.display()
             ))
             .with_field("path", current_source.display().to_string()),
@@ -953,6 +1100,7 @@ impl CliApp {
         current_source: &Path,
         candidates: Vec<ChecksumExtractCandidate>,
         source_label: &str,
+        select_reaches: bool,
     ) -> Result<ChecksumExtractCandidate> {
         if candidates.len() == 1 {
             return candidates.into_iter().next().ok_or_else(|| {
@@ -997,10 +1145,19 @@ impl CliApp {
             candidates = %choices,
             "auto-extract failed: ambiguous candidates without interactive selection"
         );
-        Err(Self::ambiguous_payload_error(
+        if select_reaches {
+            return Err(Self::ambiguous_payload_error(
+                current_source,
+                source_label,
+                &choices,
+            ));
+        }
+        let name = playlist::file_name_of(current_source);
+        Err(Self::ambiguity_error(
             current_source,
-            source_label,
-            &choices,
+            format!(
+                "{source_label} payload resolution is ambiguous for `{name}`; candidates: {choices}. Extract `{name}` first, then pass the file you want"
+            ),
         ))
     }
 
@@ -1010,14 +1167,21 @@ impl CliApp {
         source_label: &str,
         choices: &str,
     ) -> RomWeaverError {
+        Self::ambiguity_error(
+            source,
+            format!(
+                "{source_label} payload resolution is ambiguous for `{}`; candidates: {choices}. Pass --select <pattern> to choose one payload",
+                source.display()
+            ),
+        )
+    }
+
+    fn ambiguity_error(source: &Path, message: String) -> RomWeaverError {
         RomWeaverError::ValidationCode(
             rom_weaver_core::ValidationCodeError::new(
                 rom_weaver_core::ERROR_CODE_EXTRACT_AMBIGUOUS_ENTRIES,
             )
-            .with_message(format!(
-                "{source_label} payload resolution is ambiguous for `{}`; candidates: {choices}. Pass --select <pattern> to choose one payload",
-                source.display()
-            ))
+            .with_message(message)
             .with_field("path", source.display().to_string()),
         )
     }

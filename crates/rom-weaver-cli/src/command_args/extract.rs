@@ -10,7 +10,7 @@ pub struct ExtractCommand {
             short = 'i',
             long = "input",
             value_name = "INPUT",
-            help = "Archive or single-payload compressed format to unpack"
+            help = "Archive or single-payload compressed format to unpack, or a .cue/.gdi disc sheet to rewrite"
         )
     )]
     pub input: PathBuf,
@@ -19,6 +19,7 @@ pub struct ExtractCommand {
         arg(
             short = 's',
             long = "select",
+            value_name = "GLOB",
             help = "Extract only these files, by exact name, folder, or glob (repeatable). For example: --select 'game.disc0?.bin'"
         )
     )]
@@ -31,7 +32,7 @@ pub struct ExtractCommand {
             long = "filter",
             value_enum,
             value_delimiter = ',',
-            help = "Extract only files that look like a rom or a patch, judged by extension (repeatable, comma-separable)"
+            help = "Extract only files that look like a ROM or a patch, judged by extension (repeatable, comma-separable)"
         )
     )]
     #[serde(default)]
@@ -51,7 +52,7 @@ pub struct ExtractCommand {
         not(target_arch = "wasm32"),
         arg(
             long,
-            help = "Write a CD-format CHD as a CUE plus one Redump-style `<name> (Track N).bin` per track, rather than one merged BIN"
+            help = "Write a CD-format CHD, PBP, or .cue/.gdi disc as one Redump-style `<name> (Track N).bin` per track, rather than one merged BIN. A split GDI stays a GDI"
         )
     )]
     #[serde(default)]
@@ -91,6 +92,7 @@ pub struct ExtractCommand {
     #[cfg_attr(
         not(target_arch = "wasm32"),
         arg(
+            short = 'a',
             long = "checksum",
             visible_alias = "algo",
             value_name = "ALGO",
@@ -128,19 +130,10 @@ pub struct ExtractCommand {
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
     pub probe: bool,
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(
-            short = 'j',
-            long,
-            default_value = "auto",
-            value_name = "auto|N",
-            help = THREADS_HELP
-        )
-    )]
-    #[serde(default)]
-    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
-    pub threads: ThreadBudget,
+    #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
+    #[serde(flatten)]
+    #[cfg_attr(feature = "typescript-types", ts(flatten))]
+    pub threading: ThreadArgs,
 }
 
 filter_accessors!(ExtractCommand);
@@ -165,24 +158,15 @@ pub struct PlanExtractBatchCommand {
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
     pub job_sizes: Vec<u64>,
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(
-            short = 'j',
-            long,
-            default_value = "auto",
-            value_name = "auto|N",
-            help = THREADS_HELP
-        )
-    )]
-    #[serde(default)]
-    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
-    pub threads: ThreadBudget,
+    #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
+    #[serde(flatten)]
+    #[cfg_attr(feature = "typescript-types", ts(flatten))]
+    pub threading: ThreadArgs,
     #[cfg_attr(
         not(target_arch = "wasm32"),
         arg(
             long = "max-concurrency",
-            help = "Hard cap on jobs running at once; defaults to the thread budget"
+            help = "Hard cap on jobs running at once [default: the thread budget]"
         )
     )]
     #[serde(default)]
@@ -192,7 +176,7 @@ pub struct PlanExtractBatchCommand {
         not(target_arch = "wasm32"),
         arg(
             long = "total-memory-bytes",
-            help = "Total memory budget concurrent jobs may reserve (e.g. browser device memory); defaults to the platform's physical memory"
+            help = "Total memory budget concurrent jobs may reserve (e.g. browser device memory) [default: the platform's physical memory]"
         )
     )]
     #[serde(default)]

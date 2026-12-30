@@ -6,6 +6,7 @@ import {
   disposeEntry,
   getEmulatorSessionState,
   releaseLargeEntries,
+  removeMsu1Pack,
   setMsu1Files,
   type EmulatorSessionEntry,
 } from "../../../src/public/react/emulator-session-store.ts";
@@ -16,6 +17,7 @@ import {
   importEmulatorSavePart,
   clearEmulatorSavePreview,
   importPs2MemoryCard,
+  listEmulatorSaves,
   PS2_MEMORY_CARD_ID,
   readCurrentPs2MemoryCard,
   readStoredPs2MemoryCard,
@@ -50,6 +52,11 @@ const entry = (overrides: Partial<EmulatorSessionEntry> = {}): EmulatorSessionEn
   source: "local",
   ...overrides,
 });
+const msu1Pack = () => ({
+  dispose: async () => undefined,
+  plan: { bad_tracks: [], files: [], has_data_file: true, pack_name: "game" },
+  sources: [],
+});
 const openView = (saveStorage = true) =>
   render(
     <RomWeaverSettingsProvider settings={{ emulatorSaveStorageEnabled: saveStorage }}>
@@ -62,7 +69,7 @@ const stored = async (gameId = SHA1) => Array.from((await readEmulatorSave(gameI
 const findFrame = async (fileName = "game.sfc") =>
   (await screen.findByTitle(`EmulatorJS test for ${fileName}`)) as HTMLIFrameElement;
 const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 60)));
-const stop = () => fireEvent.click(screen.getByRole("button", { name: "Stop and unload game" }));
+const stop = () => fireEvent.click(screen.getByRole("button", { hidden: true, name: "Stop" }));
 
 /** A game that is running with its stored save. */
 const play = async () => {
@@ -92,28 +99,56 @@ afterEach(() => {
 });
 
 describe("the in-game save of a player that is removed", () => {
-  it.each<{ leave: (view: ReturnType<typeof openView>) => void; name: string; sizeBytes?: number }>([
+  it.each<{
+    attached?: boolean;
+    leave: (view: ReturnType<typeof openView>) => unknown;
+    name: string;
+    pack?: boolean;
+    sizeBytes?: number;
+  }>([
     { leave: stop, name: "Stop" },
     {
       leave: () => act(() => addEntry(entry({ checksum: "b".repeat(40), fileName: "next.sfc", id: "next" }))),
       name: "another ROM",
     },
-    { leave: () => act(() => setMsu1Files("game", [new File(["pack"], "game.msu")])), name: "an MSU-1 pack" },
+    {
+      leave: () => act(async () => setMsu1Files("game", [new File(["pack"], "game.msu")])),
+      name: "an MSU-1 pack",
+      pack: true,
+    },
+    { leave: () => act(() => removeMsu1Pack("game")), name: "removing the MSU-1 pack", attached: true },
     { leave: () => act(() => releaseLargeEntries()), name: "a large run", sizeBytes: 200 * 1024 * 1024 },
     { leave: (view) => view.unmount(), name: "leaving the page" },
-  ])("is stored on $name, and the frame goes at once", async ({ leave, sizeBytes = 4 }) => {
-    planPack.mockReturnValue(new Promise(() => undefined));
+  ])("is stored on $name, and the frame goes at once", async ({ attached, leave, pack, sizeBytes = 4 }) => {
+    if (pack) planPack.mockResolvedValue(msu1Pack());
     await store([1, 1]);
-    addEntry(entry({ sizeBytes }));
+    addEntry(entry({ sizeBytes, ...(attached ? { msu1Pack: msu1Pack() } : {}) }));
     const view = openView();
     const { frame, player } = await play();
     expect(player.memory()).toEqual(new Uint8Array([1, 1]));
 
     player.saveInGame([2, 3]);
-    leave(view);
-    expect(frame.isConnected).toBe(false);
+    await leave(view);
+    await waitFor(() => expect(frame.isConnected).toBe(false));
     await settle();
     expect(await stored()).toEqual([2, 3]);
+  });
+
+  it("stays running while a pack is read, and after a pack that cannot be read", async () => {
+    let failRead: (reason: Error) => void = () => undefined;
+    planPack.mockReturnValue(new Promise((_, reject) => (failRead = reject)));
+    addEntry(entry());
+    openView();
+    const { frame } = await play();
+
+    act(() => setMsu1Files("game", [new File(["bad"], "game.zip")]));
+    await settle();
+    expect(frame.isConnected).toBe(true);
+    await act(async () => failRead(new Error("not a pack")));
+    await settle();
+
+    expect(await findFrame()).toBe(frame);
+    expect(screen.getByRole("alert").textContent).toContain("not a pack");
   });
 
   it("is stored for a game that had no save, and only once it has one", async () => {
@@ -374,4 +409,67 @@ describe("a stored save when a player is removed", () => {
     await settle();
     expect(await stored()).toEqual([5, 6]);
   });
+});
+
+describe("a save copied from another version while the game runs", () => {
+  const ORIGINAL = "b".repeat(40);
+  const copyOriginal = async () => {
+    fireEvent.click(await screen.findByLabelText("Copy save from Imported save"));
+    await settle();
+  };
+  const openHack = async () => {
+    await importEmulatorSavePart({ data: new Uint8Array([7, 8]), part: "sram", sha1: ORIGINAL });
+    addEntry(entry({ sourceSha1: ORIGINAL }));
+    openView();
+    return play();
+  };
+  const formattedCard = () => {
+    const card = new Uint8Array(128 * 1024);
+    card.set([0x4d, 0x43]);
+    for (let block = 1; block <= 15; block += 1) card[block * 128] = 0xa0;
+    return card;
+  };
+
+  it("is not overwritten by the player that the copy replaces, whose own save is kept apart", async () => {
+    (await openHack()).player.saveInGame([2, 3]);
+    await copyOriginal();
+    expect(await stored()).toEqual([7, 8]);
+    expect(await stored(ORIGINAL)).toEqual([7, 8]);
+    expect(await stored(`${SHA1}-conflict`)).toEqual([2, 3]);
+    expect((await play()).player.memory()).toEqual(new Uint8Array([7, 8]));
+  });
+
+  it("leaves no conflicting copy of an empty memory card", async () => {
+    (await openHack()).player.saveInGame(formattedCard());
+    await copyOriginal();
+    expect((await listEmulatorSaves()).map(({ gameId }) => gameId).sort()).toEqual([SHA1, ORIGINAL]);
+    expect(await stored()).toEqual([7, 8]);
+  });
+
+  it("is offered for a game whose first save came from this session", async () => {
+    const rom = new Uint8Array(0x200);
+    rom.set(new TextEncoder().encode("AXVE"), 0xac);
+    addEntry(entry({ blob: new Blob([rom]), core: "gba", fileName: "game.gba" }));
+    openView();
+    const frame = await findFrame("game.gba");
+    const player = attachPlayer(frame, BLANK);
+    player.start();
+    await settle();
+    player.saveInGame([2, 3]);
+    rom[0] = 1;
+    act(() =>
+      addEntry(entry({ blob: new Blob([rom]), checksum: ORIGINAL, core: "gba", fileName: "hack.gba", id: "hack" })),
+    );
+    await screen.findByLabelText("Copy save from game.gba");
+  });
+});
+
+it.each([
+  { shown: true, saveStorage: false },
+  { shown: false, saveStorage: true },
+])("warns beside the game that saves are not kept: $shown, with save storage $saveStorage", async (row) => {
+  addEntry(entry());
+  openView(row.saveStorage);
+  await findFrame();
+  expect(screen.queryByText("Your saves are not being kept.") !== null).toBe(row.shown);
 });

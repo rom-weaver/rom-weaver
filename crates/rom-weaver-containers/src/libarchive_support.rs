@@ -106,9 +106,8 @@ fn libarchive_open_create_archive(
             )?;
         }
 
-        if let LibarchiveCreateFormat::SevenZ = config.format
-            && total_uncompressed_bytes > 0
-        {
+        // A hint of zero bytes leaves the dictionary at the preset's size.
+        if let LibarchiveCreateFormat::SevenZ = config.format {
             archive.set_7zip_size_hint(
                 total_uncompressed_bytes,
                 &format!(
@@ -1603,8 +1602,8 @@ fn extract_libarchive_tasks_serial(
     )
 }
 
-/// Creates a staged directory. A forced second Ctrl-C removes the staging directory and then
-/// ends the process, so nothing may be created in it after that.
+/// Creates a staged directory. A forced second Ctrl-C removes the staging directory, then ends
+/// the process. Code MUST NOT create anything in it after that removal.
 fn create_staged_directory(context: &OperationContext, path: &Path) -> Result<()> {
     with_output_creation(context.cancel(), || Ok(fs::create_dir_all(path)?))
 }
@@ -2896,6 +2895,7 @@ mod tests {
             codec: Some("store".to_string()),
             level: None,
             parent: None,
+            overwrite: false,
         };
         let context = test_operation_context(dir, 1);
         let execution = context.plan_threads(ThreadCapability::single_threaded());
@@ -2908,6 +2908,69 @@ mod tests {
         )
         .expect("create the test zip");
         output
+    }
+
+    /// The LZMA2 dictionary size a 7z archive records for its packed data.
+    fn sevenz_dictionary_bytes(archive: &[u8]) -> u64 {
+        let u64_at = |at: usize| u64::from_le_bytes(archive[at..at + 8].try_into().unwrap());
+        let header = &archive[32 + u64_at(12) as usize..][..u64_at(20) as usize];
+        // A header this small is stored as it is, so the coder entry is readable.
+        assert_eq!(header[0], 0x01, "expected a plain 7z header");
+        let coder = header
+            .windows(3)
+            .position(|window| window == [0x21, 0x21, 0x01])
+            .expect("an LZMA2 coder");
+        let property = u32::from(header[coder + 3]);
+        u64::from(2 | (property & 1)) << (property / 2 + 11)
+    }
+
+    #[test]
+    fn a_small_7z_gets_a_dictionary_no_larger_than_its_data_needs() {
+        let dir = unique_temp_dir("sevenz-size-hint");
+        let source = dir.join("payload.bin");
+        write_file(&source, &[7_u8; 100_000]);
+        let output = dir.join("archive.7z");
+        let request = ContainerCreateRequest {
+            rvz_block_size: None,
+            archive_names: None,
+            inputs: vec![source.clone()],
+            output: output.clone(),
+            format: "7z".to_string(),
+            codec: None,
+            level: None,
+            parent: None,
+            overwrite: false,
+        };
+        let context = test_operation_context(&dir, 1);
+        let execution = context.plan_threads(ThreadCapability::single_threaded());
+
+        write_archive_with_libarchive(
+            &request,
+            &[ArchiveInputEntry {
+                source,
+                archive_name: "payload.bin".to_string(),
+                is_dir: false,
+            }],
+            &context,
+            &execution,
+            LibarchiveCreateConfig {
+                format_name: "7z",
+                format: LibarchiveCreateFormat::SevenZ,
+                filter: LibarchiveCreateFilter::None,
+                format_compression: Some("lzma2"),
+                compression_level: Some(9),
+                format_threads: Some(1),
+                filter_threads: None,
+                io_buffer_bytes: crate::LIBARCHIVE_CREATE_IO_BUFFER_BYTES,
+            },
+        )
+        .expect("create the 7z");
+
+        // 128 KiB is the smallest dictionary that covers 100,000 bytes.
+        assert_eq!(
+            sevenz_dictionary_bytes(&fs::read(&output).expect("read the 7z")),
+            128 << 10
+        );
     }
 
     fn extract_test_request(source: &Path, out_dir: &Path) -> ContainerExtractRequest {

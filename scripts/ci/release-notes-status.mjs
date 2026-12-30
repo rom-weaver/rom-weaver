@@ -6,20 +6,25 @@ import { isReleasePullRequest } from "./release-pr.mjs";
 
 const STATUS_CONTEXT = "Release Notes Current";
 
+// release.yml adds a commit with this subject when main moved while Release Please ran.
+const STALE_NOTES_SUBJECT = "chore(release): mark stale release notes";
+
 /**
- * Release Please commits the notes on top of the main commit it read. That parent MUST be the tip
- * of main. A plain "behind main" test would pass after "Update branch" merges main without new notes.
+ * The first commit's parent MUST be the tip of main. Release Please takes that parent when it pushes,
+ * so release.yml marks notes it collected earlier. A plain "behind main" test would pass after
+ * "Update branch" merges main without new notes.
  */
 const releaseNotesVerdict = (comparison) => {
   const notesBase = comparison.commits[0]?.parents[0]?.sha;
-  return notesBase === comparison.base_commit.sha
+  const isMarkedStale = comparison.commits.some(({ commit }) => commit.message.startsWith(STALE_NOTES_SUBJECT));
+  return notesBase === comparison.base_commit.sha && !isMarkedStale
     ? { state: "success", description: "The notes cover every change on main" }
     : { state: "failure", description: "main has changes the notes lack; run the Release workflow" };
 };
 
 /**
- * Maps each open head commit to whether a release pull request has it. Statuses belong to commits,
- * so a second pull request at a release head MUST NOT get its own verdict.
+ * Maps each open head commit to whether a release pull request has it. Statuses belong to commits.
+ * A second pull request at a release head MUST NOT get its own verdict.
  */
 const releaseHeads = (pulls, repo) => {
   const heads = new Map();

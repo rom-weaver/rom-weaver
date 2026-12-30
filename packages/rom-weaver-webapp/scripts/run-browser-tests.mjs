@@ -149,10 +149,16 @@ export const orderSlowestFirst = (files, recorded = durations, sizeOf = fileSize
     .map(({ file }) => file);
 };
 
-// The smallest file runs alone first; the rest start slowest first.
-export const planFileOrder = (files) => {
-  const warmupFile = files.reduce((smallest, file) => (fileSize(file) < fileSize(smallest) ? file : smallest));
-  return { warmupFile, pooledFiles: orderSlowestFirst(files.filter((file) => file !== warmupFile)) };
+// One file runs alone first while the pool waits, so it is the one with the shortest
+// recorded duration. A small file can still be slow. With nothing recorded, the
+// smallest file runs. The rest start slowest first.
+export const planFileOrder = (files, recorded = durations, sizeOf = fileSize) => {
+  const timed = files.filter((file) => recorded[path.basename(file)] !== undefined);
+  const costOf = timed.length ? (file) => recorded[path.basename(file)] : sizeOf;
+  const candidates = timed.length ? timed : files;
+  const warmupFile = candidates.reduce((best, file) => (costOf(file) < costOf(best) ? file : best));
+  const rest = files.filter((file) => file !== warmupFile);
+  return { warmupFile, pooledFiles: orderSlowestFirst(rest, recorded, sizeOf) };
 };
 
 // Splits the pool into the files each Vitest process runs. Storage-free files
@@ -170,8 +176,8 @@ export const planProcesses = (files, storageFree = storageFreeFiles, recorded = 
     .map(({ group }) => group);
 };
 
-// WebKit runs one file at a time on its own profile, and coverage writes one
-// report directory per file, so neither shares a process.
+// WebKit runs one file at a time on its own profile. Coverage writes one report
+// directory per file. Neither shares a process.
 export const canShareProcess = (environment = process.env) =>
   (environment.ROM_WEAVER_BROWSER || "chromium").trim().toLowerCase() === "chromium" &&
   environment.ROM_WEAVER_COVERAGE !== "1";
@@ -298,6 +304,20 @@ const countTests = (output, outcome) =>
 export const didRetryPass = (initialOutput, { code, output }) =>
   code === 0 && countTests(output, "passed") >= Math.max(1, countTests(initialOutput, "failed"));
 
+// Retry only the failed tests when they can be named, and the whole file otherwise.
+const retryFile = async (file, initialOutput, vitestArgs, runFile) => {
+  const narrowed = narrowedRetryArgs(initialOutput, vitestArgs);
+  if (narrowed) {
+    // A narrowed pass is real evidence; a narrowed failure falls through to
+    // the whole file, so a test that needs its neighbours is never lost.
+    const result = await runFile(file, [...vitestArgs, ...narrowed]);
+    const passed = didRetryPass(initialOutput, result);
+    process.stdout.write(`  ${passed ? "PASS" : "FAIL"} (failed tests only)  ${path.basename(file)}\n`);
+    if (passed) return result;
+  }
+  return runFile(file, vitestArgs);
+};
+
 export const main = async () => {
   const { listOnly, shard, rest } = extractRunnerFlags(process.argv.slice(2));
   const { files: requestedFiles, vitestArgs } = partitionRunnerArgs(rest);
@@ -330,14 +350,14 @@ export const main = async () => {
     process.stdout.write(`  ${status}  ${names}  -  ${summarizeOutput(result.output)}\n`);
   };
 
-  // Run the smallest file alone so the optimizer cache is warm before the pool
+  // Run a quick file alone so the optimizer cache is warm before the pool
   // starts concurrent Vitest processes against it. The optimizer scans every
-  // test file whichever one runs, so a small file warms it just as well.
+  // test file whichever one runs, so a quick file warms it just as well.
   const { warmupFile, pooledFiles } = planFileOrder(files);
   const warmup = await runVitest([warmupFile], vitestArgs);
   recordResult([warmupFile], warmup);
   // The first process also compiled the locale catalogs. Compiling them again in
-  // every process costs a Node start each and rewrites files the others read.
+  // every process costs a Node start each. It also rewrites files the others read.
   const env = warmup.code === 0 ? { ROM_WEAVER_LINGUI_CATALOGS_COMPILED: "1" } : {};
   const runFile = (file, args) => runVitest([file], args, { env });
   const runProcess = async (runFiles) => {
@@ -369,17 +389,7 @@ export const main = async () => {
       process.stdout.write(results.get(file).output.trimEnd());
       process.stdout.write("\n");
       const name = path.basename(file);
-      let result;
-      const narrowed = narrowedRetryArgs(results.get(file).output, vitestArgs);
-      if (narrowed) {
-        // A narrowed pass is real evidence; a narrowed failure falls through to
-        // the whole file, so a test that needs its neighbours is never lost.
-        result = await runFile(file, [...vitestArgs, ...narrowed]);
-        process.stdout.write(
-          `  ${didRetryPass(results.get(file).output, result) ? "PASS" : "FAIL"} (failed tests only)  ${name}\n`,
-        );
-      }
-      if (!(result && didRetryPass(results.get(file).output, result))) result = await runFile(file, vitestArgs);
+      const result = await retryFile(file, results.get(file).output, vitestArgs, runFile);
       results.set(file, result);
       const status = result.code === 0 ? "PASS (recovered)" : "FAIL";
       process.stdout.write(`  ${status}  ${name}  -  ${summarizeOutput(result.output)}\n`);

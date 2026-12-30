@@ -1,28 +1,20 @@
 import { DISC_ID_ALGORITHM } from "../../lib/disc-id.ts";
-import { getEngineError, OUT_OF_MEMORY_MESSAGE_REGEX, RomWeaverError, throwIfAborted } from "../../lib/errors.ts";
+import { throwIfAborted } from "../../lib/errors.ts";
 import { createRomWeaverOutputScope } from "../../lib/runtime/run-output-paths.ts";
 import { toRomWeaverOptions } from "../../lib/runtime/run-options.ts";
 import { ensureRomWeaverSuccess } from "../../lib/runtime/run-result-parsing.ts";
 import { invokeRomWeaverChecksumWorker } from "../../lib/runtime/wasm-checksum-command.ts";
 import { invokeRomWeaverExtractAllWorker } from "../../lib/runtime/wasm-compression-commands.ts";
 import { relaySimpleProgress, runRomWeaverJson } from "../../lib/runtime/wasm-command-shared.ts";
-import { withBrowserOutputStorageFailureContext } from "../../storage/browser/browser-output-storage-guard.ts";
 import { joinVfsPath } from "../../storage/vfs/path.ts";
-import { readRuntimeOutputFile } from "../../storage/vfs/runtime-output.ts";
 import type { RuntimeWorkerIo } from "../../types/workflow-runtime-adapter.ts";
 import { createRomWeaverCommand } from "../../wasm/index.ts";
+import { readBundleZip, toBundleError } from "./emulator-bundle-output.ts";
 import { browserVfs } from "./workflow-runtime-vfs-cleanup.ts";
 
 type PbpBundleOptions = {
   onProgress?: Parameters<typeof invokeRomWeaverExtractAllWorker>[1];
   signal?: AbortSignal;
-};
-
-// A coded engine failure is out-of-memory only by its code; the type and text are the signal for errors without one.
-const isOutOfMemory = (error: unknown): boolean => {
-  const engine = getEngineError(error);
-  if (engine) return engine.code === "resource.out_of_memory";
-  return error instanceof RangeError || (error instanceof Error && OUT_OF_MEMORY_MESSAGE_REGEX.test(error.message));
 };
 
 type ExtractedPbpFiles = Awaited<ReturnType<typeof invokeRomWeaverExtractAllWorker>>;
@@ -53,26 +45,6 @@ const sumExtractedSizes = async (extracted: ExtractedPbpFiles): Promise<number> 
   return sizes.reduce((total, size) => total + size, 0);
 };
 
-/** Name the storage or memory shortage behind a failed bundle. Any other error comes back unchanged. */
-const toPbpBundleError = async (error: unknown): Promise<unknown> => {
-  const storageError = await withBrowserOutputStorageFailureContext(error, { operationLabel: "Preparing PBP discs" });
-  if (storageError !== error || (error instanceof DOMException && error.name === "QuotaExceededError")) {
-    return new RomWeaverError(
-      "STORAGE_FULL",
-      "There is not enough browser storage to prepare every PBP disc. Free browser storage and try again.",
-      { cause: error },
-    );
-  }
-  if (isOutOfMemory(error)) {
-    return new RomWeaverError(
-      "OUT_OF_MEMORY",
-      "This PBP needs more memory to prepare all of its discs. Close other games or try a browser with more memory.",
-      { cause: error },
-    );
-  }
-  return error;
-};
-
 const preparePbpEmulatorBundle = async (
   workerIo: RuntimeWorkerIo,
   source: Blob,
@@ -81,7 +53,7 @@ const preparePbpEmulatorBundle = async (
   options: PbpBundleOptions = {},
 ) => {
   const scope = createRomWeaverOutputScope();
-  // On success the bundle stays in the scope until the game closes, so the player reads it from storage.
+  // On success the bundle stays in the scope until the game closes. The player reads it from storage.
   let keepScope = false;
   let staged: Awaited<ReturnType<RuntimeWorkerIo["stageSource"]>> | undefined;
   try {
@@ -140,15 +112,7 @@ const preparePbpEmulatorBundle = async (
     );
     ensureRomWeaverSuccess(result, "Could not prepare the PBP disc playlist.");
     throwIfAborted(options.signal);
-    const stat = await browserVfs.stat(archivePath);
-    const archiveSize = stat?.size ?? 0;
-    if (!Number.isSafeInteger(archiveSize) || archiveSize <= 0)
-      throw new Error("The PBP disc playlist archive is missing or empty.");
-    const blob = await readRuntimeOutputFile(
-      { path: archivePath, size: archiveSize, vfs: browserVfs, mediaType: "application/zip" },
-      options.signal,
-    );
-    throwIfAborted(options.signal);
+    const blob = await readBundleZip(archivePath, "The PBP disc playlist archive is missing or empty.", options.signal);
     // The playlist archive holds every disc, so the extracted copies can go now; release removes the rest.
     await Promise.all(extracted.map((entry) => browserVfs.remove(entry.filePath).catch(() => undefined)));
     keepScope = true;
@@ -157,7 +121,12 @@ const preparePbpEmulatorBundle = async (
     };
     return { blob, checksum: checksums.sha1, discId: checksums[DISC_ID_ALGORITHM], expandedSizeBytes, release };
   } catch (error) {
-    throw await toPbpBundleError(error);
+    throw await toBundleError(error, {
+      operationLabel: "Preparing PBP discs",
+      outOfMemory:
+        "This PBP needs more memory to prepare all of its discs. Close other games or try a browser with more memory.",
+      storageFull: "There is not enough browser storage to prepare every PBP disc. Free browser storage and try again.",
+    });
   } finally {
     if (!keepScope) await scope.cleanup().catch(() => undefined);
     await staged?.cleanup().catch(() => undefined);

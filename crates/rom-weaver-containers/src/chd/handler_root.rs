@@ -214,21 +214,21 @@ struct AvProfile {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-struct DiscTrack {
-    number: u32,
-    mode: DiscTrackMode,
-    file_path: PathBuf,
+pub(crate) struct DiscTrack {
+    pub(crate) number: u32,
+    pub(crate) mode: DiscTrackMode,
+    pub(crate) file_path: PathBuf,
     /// When set, the track's bytes are read from this in-memory buffer instead
     /// of `file_path` - used for a freshly produced track (e.g. a patched track)
     /// sourced from memory rather than a staged file. `file_offset_bytes` still
     /// indexes into the buffer, matching the file case so the emitted stream is
     /// byte-identical.
     memory_source: Option<Arc<[u8]>>,
-    file_offset_bytes: u64,
-    frames: u32,
-    pregap_frames: u32,
-    postgap_frames: u32,
-    pregap_has_data: bool,
+    pub(crate) file_offset_bytes: u64,
+    pub(crate) frames: u32,
+    pub(crate) pregap_frames: u32,
+    pub(crate) postgap_frames: u32,
+    pub(crate) pregap_has_data: bool,
     has_subcode: bool,
     pad_frames: u32,
     /// Zero-filled tail added by chdman's 4-frame track alignment. Included in
@@ -244,7 +244,7 @@ struct DiscTrack {
     /// moves a GD cue track's `INDEX 00` pregap onto the end of the previous
     /// track).
     tail: Option<Box<TrackTail>>,
-    swap_audio_on_read: bool,
+    pub(crate) swap_audio_on_read: bool,
 }
 
 /// A run of frames appended to a track from another track's source.
@@ -274,7 +274,7 @@ impl DiscKind {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum DiscTrackMode {
+pub(crate) enum DiscTrackMode {
     Mode1,
     Mode1Raw,
     Mode2,
@@ -564,6 +564,13 @@ struct ChdCreatePlan {
     input_bytes: u64,
 }
 
+fn create_logical_bytes(create_kind: &ChdCreateKind, input_bytes: u64) -> Result<u64> {
+    match create_kind {
+        ChdCreateKind::Disc(layout) => layout.logical_bytes(),
+        _ => Ok(input_bytes),
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct RustMetadataEntry {
     tag: u32,
@@ -599,6 +606,8 @@ mod core;
 mod create_pipeline;
 #[path = "disc_extract.rs"]
 mod disc_extract;
+pub use disc_extract::disc_sheet_extract_handler;
+pub(crate) use disc_extract::split_cue_disc;
 #[path = "handler_trait.rs"]
 mod handler_trait;
 #[path = "header_metadata.rs"]

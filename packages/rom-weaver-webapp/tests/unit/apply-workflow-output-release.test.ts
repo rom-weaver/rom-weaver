@@ -16,7 +16,7 @@ const createOutput = (fileName: string, size: number) => {
   return { cleanup: dispose, dispose, fileName, path: `/out/${fileName}`, size, vfs };
 };
 
-/** One patch for each ROM. The ROMs' and patches' own files must outlive a failed run, so it can be repeated. */
+/** One patch for each ROM. The ROMs' and patches' own files MUST outlive a failed run, so it can be repeated. */
 const arrange = (romNames: string[]) => {
   const releaseSource = vi.fn(async () => undefined);
   const createSourceFile = (fileName: string, size: number) =>

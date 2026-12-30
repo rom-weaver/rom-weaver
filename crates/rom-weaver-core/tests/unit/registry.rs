@@ -313,6 +313,7 @@ fn guard_create_request() -> ContainerCreateRequest {
         codec: None,
         level: None,
         parent: None,
+        overwrite: false,
     }
 }
 
@@ -1128,7 +1129,9 @@ fn rvz_block_size_is_rejected_by_other_registered_handlers() {
     ] {
         let error = result.expect_err("RVZ options must not reach a different handler");
         assert!(
-            matches!(error, RomWeaverError::Validation(ref message) if message.contains("requires RVZ output format")),
+            matches!(error, RomWeaverError::ValidationCode(_))
+                && error.code() == Some("cli.invalid_arguments")
+                && error.to_string().contains("requires RVZ output format"),
             "unexpected error: {error}"
         );
     }

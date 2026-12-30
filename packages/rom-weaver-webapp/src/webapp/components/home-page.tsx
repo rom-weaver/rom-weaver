@@ -1,5 +1,6 @@
 import { trackSelectionDelivery } from "../../lib/input/selection-delivery.ts";
-import { useState, useSyncExternalStore } from "react";
+import { appPathHref } from "../app-routes.ts";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { Check, Copy, Download, Server, Terminal, Upload } from "lucide-react";
 import { useClipboardCopy } from "../../public/react/components/ds/use-clipboard-copy.ts";
 import { useAnyFileAccept } from "../../public/react/use-any-file-accept.ts";
@@ -7,6 +8,7 @@ import { HomeLoom } from "./home-loom.tsx";
 import { HomeAbout, HomeFaq, HomeFormats, HomeRoutes, HomeTrust } from "./home-sections.tsx";
 import { resolveGuidedSampleHref } from "../../public/react/guided-sample-start.ts";
 import { useUiLocalizer } from "../../public/react/settings-context.tsx";
+import { useServerAddFiles } from "../../public/react/use-server-add-files.tsx";
 
 /**
  * The apex route. Every other route is a workflow the visitor has already
@@ -78,7 +80,7 @@ const detectInstallMethod = (): InstallMethod["id"] => {
 
 const resolveHomeRoute = (baseUrl: string, slug: string): string => {
   try {
-    return new URL(slug, baseUrl).pathname;
+    return appPathHref(slug, baseUrl);
   } catch {
     return `/${slug}`;
   }
@@ -165,6 +167,12 @@ const HomeCli = ({ route }: HomeCliProps): React.ReactElement => {
 const HomePage = ({ baseUrl, onFiles }: HomePageProps): React.ReactElement => {
   const localizer = useUiLocalizer();
   const anyFileAccept = useAnyFileAccept();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const server = useServerAddFiles(inputRef, {
+    accept: anyFileAccept,
+    multiple: true,
+    onPick: (files) => void onFiles?.(files),
+  });
   const route = (slug: string) => resolveHomeRoute(baseUrl, slug);
 
   return (
@@ -193,9 +201,12 @@ const HomePage = ({ baseUrl, onFiles }: HomePageProps): React.ReactElement => {
                     event.currentTarget.value = "";
                     if (files.length) trackSelectionDelivery(event.nativeEvent, onFiles?.(files));
                   }}
+                  onClick={server.onClick}
+                  ref={inputRef}
                   type="file"
                 />
               </label>
+              {server.dialog}
               <span className="home-drop-hint">{localizer.message("ui.drop.homeDrop")}</span>
               <p className="home-practice">
                 {localizer.message("ui.home.practicePrompt")}{" "}

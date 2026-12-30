@@ -69,6 +69,8 @@ type ApplyWorkflowResolvedInput = {
   splitBinAvailable?: boolean;
   cueText?: string;
   gdiText?: string;
+  cueFileName?: string;
+  gdiFileName?: string;
   decompressionTimeMs?: number;
   wasDecompressed?: boolean;
 };

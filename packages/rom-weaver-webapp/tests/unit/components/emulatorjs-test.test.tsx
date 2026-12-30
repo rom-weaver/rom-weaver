@@ -45,9 +45,12 @@ vi.mock("../../../src/public/react/components/emulator-load-rom.ts", () => ({
   releaseLoadedEmulatorRom: (loaded?: { release?: () => Promise<void> }) => void loaded?.release?.(),
 }));
 
+const copyOfferMocks = vi.hoisted(() => ({ copy: vi.fn(), find: vi.fn(async (): Promise<unknown[]> => []) }));
 vi.mock("../../../src/storage/browser/emulator-saves.ts", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../../src/storage/browser/emulator-saves.ts")>()),
   clearPendingTestSave: pendingSaveMocks.clearPendingTestSave,
+  copyEmulatorSaveSram: copyOfferMocks.copy,
+  findSavesOfOtherVersions: copyOfferMocks.find,
   loadDroppedSram: pendingSaveMocks.loadDroppedSram,
   readPendingTestSaves: async () => {
     const held = await pendingSaveMocks.readPendingTestSave();
@@ -62,9 +65,9 @@ vi.mock("../../../src/public/react/components/emulator-document.ts", () => ({
     _gameUrl: string,
     _gameName: string,
     _core: string,
-    options?: { biosUrl?: string; systemZipUrl?: string },
+    options?: { biosUrl?: string; systemZipUrl?: string; wii?: boolean },
   ) =>
-    `<!doctype html><html><body>${options?.biosUrl ? `EJS_biosUrl = ${JSON.stringify(options.biosUrl)}` : ""}${options?.systemZipUrl ? `EJS_systemZip = ${JSON.stringify(options.systemZipUrl)}` : ""}</body></html>`,
+    `<!doctype html><html><body>${options?.biosUrl ? `EJS_biosUrl = ${JSON.stringify(options.biosUrl)}` : ""}${options?.systemZipUrl ? `EJS_systemZip = ${JSON.stringify(options.systemZipUrl)}` : ""}${options?.wii ? "EJS_wii" : ""}</body></html>`,
   createEmulatorGameIdentity: ({ checksum, core }: { checksum: string; core?: string }) => ({
     checksum,
     gameId: 1,
@@ -80,6 +83,40 @@ const keptRomMocks = vi.hoisted(() => ({
   deleteKeptRom: vi.fn(),
 }));
 vi.mock("../../../src/storage/browser/kept-roms.ts", () => keptRomMocks);
+
+const localFolderSupportMock = vi.hoisted(() => ({ isLocalFolderSupported: vi.fn(() => false) }));
+vi.mock("../../../src/storage/browser/local-folder-support.ts", () => localFolderSupportMock);
+
+const localFolderStoreMock = vi.hoisted(() => ({
+  clearLocalFolderSavesHandle: vi.fn(),
+  forgetLocalFolderMount: vi.fn(),
+  isSameDirectoryHandle: vi.fn(),
+  LOCAL_FOLDER_CHANGED_EVENT: "rom-weaver-local-folder-changed",
+  pickLocalRomsDirectory: vi.fn(),
+  pickLocalSavesDirectory: vi.fn(),
+  readLocalFolderMountStatus: vi.fn(),
+  reconnectLocalFolder: vi.fn(),
+  reconnectLocalSavesFolder: vi.fn(),
+  setLocalFolderSavesSyncEnabled: vi.fn(),
+}));
+vi.mock("../../../src/storage/browser/local-folder-store.ts", () => localFolderStoreMock);
+
+const localFolderIndexMock = vi.hoisted(() => ({
+  indexLocalFolderRoms: vi.fn(),
+  MAX_LOCAL_FOLDER_DEPTH: 6,
+  MAX_LOCAL_FOLDER_FILES: 10_000,
+  searchLocalFolderEntries: vi.fn((entries: unknown[]) => [...entries]),
+}));
+vi.mock("../../../src/storage/browser/local-folder-index.ts", () => localFolderIndexMock);
+
+const localFolderSaveSyncMock = vi.hoisted(() => ({
+  clearLocalFolderSyncNotice: vi.fn(),
+  reconcileLocalFolderSavesOnLaunch: vi.fn(),
+  readLocalFolderSyncNotice: vi.fn(() => null),
+  subscribeLocalFolderSyncNotice: vi.fn(() => () => undefined),
+  syncAllMappedLocalFolderSaves: vi.fn(),
+}));
+vi.mock("../../../src/storage/browser/local-folder-save-sync.ts", () => localFolderSaveSyncMock);
 
 const NativeURL = URL;
 const fdsDisk = new Blob(["\x01*NINTENDO-HVC*"]);
@@ -120,6 +157,20 @@ beforeEach(() => {
   keptRomMocks.listKeptRoms.mockResolvedValue([]);
   keptRomMocks.keepTestRom.mockReset().mockResolvedValue(undefined);
   keptRomMocks.readKeptRom.mockReset();
+  localFolderSupportMock.isLocalFolderSupported.mockReturnValue(false);
+  localFolderStoreMock.readLocalFolderMountStatus.mockReset().mockResolvedValue({ kind: "none" });
+  localFolderIndexMock.indexLocalFolderRoms.mockReset().mockResolvedValue({
+    entries: [],
+    truncatedByDepth: false,
+    truncatedByFiles: false,
+  });
+  localFolderSaveSyncMock.reconcileLocalFolderSavesOnLaunch.mockReset().mockResolvedValue({ status: "synced" });
+  localFolderSaveSyncMock.syncAllMappedLocalFolderSaves
+    .mockReset()
+    .mockResolvedValue({ conflictFiles: [], status: "synced", syncedCount: 0 });
+  localFolderSaveSyncMock.clearLocalFolderSyncNotice.mockReset();
+  localFolderSaveSyncMock.readLocalFolderSyncNotice.mockReset().mockReturnValue(null);
+  localFolderSaveSyncMock.subscribeLocalFolderSyncNotice.mockReset().mockReturnValue(() => undefined);
   pendingSaveMocks.readPendingTestSave.mockResolvedValue(undefined);
   pendingSaveMocks.clearPendingTestSave.mockResolvedValue(undefined);
   pendingSaveMocks.loadDroppedSram.mockResolvedValue("stored");
@@ -195,7 +246,7 @@ describe("EmulatorTestView", () => {
     expect(getEmulatorSessionState().entries).toEqual([]);
   });
 
-  it("does not play a PS2 disc while alpha tools are off", async () => {
+  it("plays a PS2 disc while alpha tools are off", async () => {
     stubObjectUrls();
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
     loadRomMock.mockImplementation(async (blob: Blob, fileName: string) => ({
@@ -205,10 +256,12 @@ describe("EmulatorTestView", () => {
       platform: "Sony PlayStation 2",
     }));
 
+    Reflect.get(window, "happyDOM").settings.disableIframePageLoading = true;
+
     render(withSettings(<EmulatorTestView pageDrop={{ files: [new File(["disc"], "game.iso")], id: 1 }} />));
 
-    expect(await screen.findByText(/Cannot play game\.iso/)).toBeTruthy();
-    expect(getEmulatorSessionState().entries).toEqual([]);
+    expect(await screen.findByTitle("EmulatorJS test for game.iso")).toBeTruthy();
+    expect(await screen.findByText("PlayStation 2 support is in beta")).toBeTruthy();
   });
 
   it("boots a PS2 disc with a .ps2 card dropped with it or onto it, instead of holding the card for a later ROM", async () => {
@@ -367,6 +420,82 @@ describe("EmulatorTestView", () => {
     view.rerender(withSettings(<EmulatorTestView />));
     expect(screen.getByText("Save loaded and game restarted. Check the game's Continue menu.")).toBeTruthy();
     expect(screen.queryByText("zelda.srm")).toBeNull();
+  });
+
+  it("dismisses each save message until the next one", async () => {
+    stubObjectUrls();
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
+    pendingSaveMocks.readPendingTestSave.mockResolvedValue({
+      bytes: new Uint8Array([1, 2, 3, 4]),
+      fileName: "zelda.srm",
+      gameId: "zelda-a-link-to-the-past",
+      platform: "snes",
+      updatedAt: 1,
+    });
+    loadRomMock.mockImplementation(async (blob: Blob) => ({
+      blob,
+      checksum: "b".repeat(40),
+      fileName: "zelda.sfc",
+      platform: "snes",
+    }));
+    const dismissMessage = () => fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+
+    render(withSettings(<EmulatorTestView />));
+    await screen.findByText("zelda.srm");
+    fireEvent.change(screen.getByLabelText(/Drop or click to add a ROM or archive/), {
+      target: { files: [new File(["rom"], "zelda.sfc")] },
+    });
+    await screen.findByText("Waiting for EmulatorJS to load the save bytes.");
+    dismissMessage();
+    expect(screen.queryByText("Waiting for EmulatorJS to load the save bytes.")).toBeNull();
+
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent("message", {
+          data: { gameId: "b".repeat(40), kind: "sram-loaded", source: "rom-weaver-emulator" },
+          source: document.querySelector("iframe")?.contentWindow,
+        }),
+      );
+    });
+    expect(screen.getByText(/^Save loaded and game restarted/)).toBeTruthy();
+    dismissMessage();
+    expect(screen.queryByText(/^Save loaded and game restarted/)).toBeNull();
+  });
+
+  it("offers Undo over the restarted game after a copy, and reports a player that cannot take it", async () => {
+    stubObjectUrls();
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
+    const saveId = "b".repeat(40);
+    copyOfferMocks.find.mockResolvedValueOnce([{ gameId: "a".repeat(40), label: "zelda.sfc", updatedAt: 1 }]);
+    copyOfferMocks.copy.mockResolvedValueOnce({ gameId: saveId, sram: new Uint8Array([1]) });
+    loadRomMock.mockImplementation(async (blob: Blob) => ({
+      blob,
+      checksum: saveId,
+      fileName: "hack.sfc",
+      platform: "snes",
+    }));
+    render(withSettings(<EmulatorTestView />));
+    fireEvent.change(screen.getByLabelText(/Drop or click to add a ROM or archive/), {
+      target: { files: [new File(["rom"], "hack.sfc")] },
+    });
+    const copy = await screen.findByLabelText("Copy save from zelda.sfc");
+    const firstPlayer = document.querySelector("iframe");
+    expect(copy.closest(".emulator-player-stage")).not.toBeNull();
+    fireEvent.click(copy);
+    const undo = await screen.findByText("Undo");
+    expect(undo.closest(".emulator-player-stage")).not.toBeNull();
+    expect(document.querySelector("iframe")).not.toBe(firstPlayer);
+    expect(screen.queryByText("Waiting for EmulatorJS to load the save bytes.")).toBeNull();
+
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent("message", {
+          data: { gameId: saveId, kind: "sram-load-failed", source: "rom-weaver-emulator" },
+          source: document.querySelector("iframe")?.contentWindow,
+        }),
+      );
+    });
+    expect(screen.getByText(/^EmulatorJS could not load the save bytes/)).toBeTruthy();
   });
 
   it("loads a held save that names a disc by the ID its file had before formats shared one", async () => {
@@ -679,7 +808,7 @@ describe("EmulatorTestView", () => {
 
       await screen.findByTitle("EmulatorJS test for game.iso");
       expect(pendingSaveMocks.clearPendingTestSave).not.toHaveBeenCalled();
-      fireEvent.click(screen.getByRole("button", { name: "Stop and unload game" }));
+      fireEvent.click(screen.getByRole("button", { hidden: true, name: "Stop" }));
       expect(await screen.findByText("game.gcs")).toBeTruthy();
 
       cleanup();
@@ -718,7 +847,7 @@ describe("EmulatorTestView", () => {
       convertSavesMock.mockImplementation(async () => new Promise((resolve) => (finish = resolve)));
       drop(save("game.srm"));
       await waitFor(() => expect(convertSavesMock).toHaveBeenCalledOnce());
-      fireEvent.click(screen.getByRole("button", { name: "Stop and unload game" }));
+      fireEvent.click(screen.getByRole("button", { hidden: true, name: "Stop" }));
       await act(async () => finish({ files: [save("game.srm")], warnings: [] }));
 
       await waitFor(() => expect(pendingSaveMocks.stagePendingTestSave).toHaveBeenCalledOnce());
@@ -910,10 +1039,12 @@ describe("EmulatorTestView", () => {
     expect(fetchSample).toHaveBeenCalledWith("/hello-world.nes", { signal: expect.any(AbortSignal) });
     expect(getEmulatorSessionState().currentGameId).toBe(getEmulatorSessionState().entries[0]?.id);
     expect(emulatorAudioMocks.prepareEmulatorAudioContext).toHaveBeenCalledWith("b".repeat(40));
-    expect(screen.getByText("hello-world.nes", { selector: ".emulator-player-copy .ck-v" })).toBeTruthy();
     expect(screen.getByText("b".repeat(40))).toBeTruthy();
     await waitFor(() => expect(screen.getByRole("dialog", { name: "A game is loaded" })).toBeTruthy());
     expect(screen.getByTitle("EmulatorJS test for hello-world.nes")).toBeTruthy();
+    expect(
+      screen.getAllByText("hello-world.nes", { selector: ".emulator-test-view b, .emulator-test-view .ck-v" }),
+    ).toHaveLength(1);
   });
 
   it("leaves a held save for the visitor's own ROM when the guided sample loads", async () => {
@@ -944,7 +1075,7 @@ describe("EmulatorTestView", () => {
     expect(screen.queryByText(/does not match/)).toBeNull();
   });
 
-  it("copies the game name and SHA-1 from the player header", async () => {
+  it("names the game once, in the player title, and copies the SHA-1 from the player header", async () => {
     stubObjectUrls();
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
     const writeText = vi.fn().mockResolvedValue(undefined);
@@ -954,12 +1085,18 @@ describe("EmulatorTestView", () => {
 
     render(withSettings(<EmulatorTestView />));
 
-    fireEvent.click(screen.getByRole("button", { name: "Copy NAME hello-world.nes" }));
+    await screen.findByTitle("EmulatorJS test for hello-world.nes");
+    expect(
+      screen.getAllByText("hello-world.nes", { selector: ".emulator-test-view b, .emulator-test-view .ck-v" }),
+    ).toHaveLength(1);
+    expect(screen.getByText("hello-world.nes", { selector: ".emulator-player-title b" }).getAttribute("title")).toBe(
+      "hello-world.nes",
+    );
+    expect(screen.queryByRole("button", { name: /^Copy NAME/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: `Copy SHA-1 ${"A".repeat(40)}` }));
 
-    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(2));
-    expect(writeText).toHaveBeenNthCalledWith(1, "hello-world.nes");
-    expect(writeText).toHaveBeenNthCalledWith(2, "A".repeat(40));
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    expect(writeText).toHaveBeenCalledWith("A".repeat(40));
   });
 
   it("creates a fresh ROM URL when the save editor restarts a game", async () => {
@@ -1051,27 +1188,6 @@ describe("EmulatorTestView", () => {
     expect(screen.queryByRole("heading", { name: "Play" })).toBeNull();
   });
 
-  it("tells the user a Wii disc is not supported instead of the generic no-core error", async () => {
-    stubObjectUrls();
-    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
-    loadRomMock.mockResolvedValue({
-      blob: new Blob(["disc"]),
-      checksum: "b".repeat(40),
-      fileName: "wii.rvz",
-      platform: "Nintendo Wii",
-    });
-
-    render(withSettings(<EmulatorTestView />));
-    fireEvent.change(screen.getByLabelText(/Drop or click to add a ROM or archive/), {
-      target: { files: [new File(["disc"], "wii.rvz")] },
-    });
-
-    const alert = (await screen.findByRole("alert")).textContent;
-    expect(alert).toContain("Cannot play wii.rvz.");
-    expect(alert).toContain("Wii discs are not supported");
-    expect(getEmulatorSessionState().entries).toHaveLength(0);
-  });
-
   it("boots a GameCube disc with the system zip on a cross-origin isolated page", async () => {
     stubObjectUrls();
     vi.stubGlobal("crossOriginIsolated", true);
@@ -1090,6 +1206,28 @@ describe("EmulatorTestView", () => {
 
     const frame = (await screen.findByTitle("EmulatorJS test for game.rvz")) as HTMLIFrameElement;
     expect(frame.srcdoc).toMatch(/EJS_systemZip = ".*\/emulatorjs\/data\/dolphin\/dolphin-sys\.zip"/);
+    expect(getEmulatorSessionState().entries[0]?.core).toBe("dolphin");
+  });
+
+  it("boots a Wii disc with Wii Remote controls while alpha tools are on", async () => {
+    enableAlphaTools();
+    stubObjectUrls();
+    vi.stubGlobal("crossOriginIsolated", true);
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
+    loadRomMock.mockResolvedValue({
+      blob: new Blob(["disc"]),
+      checksum: "b".repeat(40),
+      fileName: "wii.rvz",
+      platform: "Nintendo Wii",
+    });
+
+    render(withSettings(<EmulatorTestView />));
+    fireEvent.change(screen.getByLabelText(/Drop or click to add a ROM or archive/), {
+      target: { files: [new File(["disc"], "wii.rvz")] },
+    });
+
+    const frame = (await screen.findByTitle("EmulatorJS test for wii.rvz")) as HTMLIFrameElement;
+    expect(frame.srcdoc).toContain("EJS_wii");
     expect(getEmulatorSessionState().entries[0]?.core).toBe("dolphin");
   });
 
@@ -1113,21 +1251,42 @@ describe("EmulatorTestView", () => {
     expect(getEmulatorSessionState().entries).toHaveLength(0);
   });
 
-  it("unloads the previous game when the replacement file is unsupported", async () => {
+  it.each([
+    ["unsupported", new File(["disc"], "game.iso")],
+    ["empty", new File([], "empty.nes")],
+    ["a malformed disk image", new File(["not a disk"], "malformed.fds")],
+  ])("keeps the running game when the replacement file is %s", async (_reason, file) => {
     stubObjectUrls();
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
-    loadRomMock.mockResolvedValue({ blob: new Blob(["disc"]), checksum: "b".repeat(40), fileName: "game.iso" });
+    loadRomMock.mockResolvedValue({ blob: file, checksum: "b".repeat(40), fileName: file.name });
     addEntry(entry());
 
     const { container } = render(withSettings(<EmulatorTestView />));
-    expect(getEmulatorSessionState().currentGameId).toBe("game");
+    const player = await screen.findByTitle("EmulatorJS test for game.nes");
     fireEvent.change(container.querySelector("input[type=file]") as HTMLInputElement, {
-      target: { files: [new File(["disc"], "game.iso")] },
+      target: { files: [file] },
     });
 
-    expect((await screen.findByRole("alert")).textContent).toContain("Cannot play game.iso.");
-    expect(getEmulatorSessionState().currentGameId).toBeNull();
-    expect(screen.queryByTitle("EmulatorJS test for game.nes")).toBeNull();
+    expect((await screen.findByRole("alert")).textContent).toContain(`Cannot play ${file.name}.`);
+    expect(getEmulatorSessionState().currentGameId).toBe("game");
+    expect(getEmulatorSessionState().entries).toHaveLength(1);
+    // The same frame, so the game goes on without a restart.
+    expect(screen.getByTitle("EmulatorJS test for game.nes")).toBe(player);
+  });
+
+  it("keeps a running disc when the picked file cannot hold a game", async () => {
+    stubObjectUrls();
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
+    loadRomMock.mockRejectedValue(new Error("no ROM found"));
+    addEntry(entry({ sizeBytes: 464 * 1024 * 1024 }));
+
+    const { container } = render(withSettings(<EmulatorTestView />));
+    fireEvent.change(container.querySelector("input[type=file]") as HTMLInputElement, {
+      target: { files: [new File(["notes"], "notes.txt")] },
+    });
+
+    expect((await screen.findByRole("alert")).textContent).toContain("Could not load notes.txt.");
+    expect(getEmulatorSessionState().currentGameId).toBe("game");
   });
 
   it("uses the detected platform to load a PSP disc image", async () => {
@@ -1165,7 +1324,7 @@ describe("EmulatorTestView", () => {
     expect(await screen.findByText("Cannot play malformed.fds.")).toBeTruthy();
     expect(screen.getByText(/does not contain a Famicom Disk System disk signature/)).toBeTruthy();
     expect(screen.queryByTitle("EmulatorJS test for malformed.fds")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Enter fullscreen" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Fullscreen" })).toBeNull();
 
     fireEvent.change(screen.getByLabelText(/Choose another ROM/), {
       target: { files: [new File(["game"], "next.nes")] },
@@ -1332,7 +1491,7 @@ describe("EmulatorTestView", () => {
       target: { files: [new File(["archive"], "replacement.zip")] },
     });
     await waitFor(() => expect(loadRomMock).toHaveBeenCalledOnce());
-    fireEvent.click(screen.getByRole("button", { name: "Stop and unload game" }));
+    fireEvent.click(await screen.findByRole("button", { hidden: true, name: "Stop" }));
     await act(async () =>
       finishLoad?.({ blob: new Blob(["replacement"]), checksum: "b".repeat(40), fileName: "replacement.nes" }),
     );
@@ -1363,7 +1522,7 @@ describe("EmulatorTestView", () => {
       ),
     );
     await waitFor(() => expect(loadRomMock).toHaveBeenCalledOnce());
-    fireEvent.click(screen.getByRole("button", { name: "Stop and unload game" }));
+    fireEvent.click(await screen.findByRole("button", { hidden: true, name: "Stop" }));
     await act(async () => finishLoad?.({ blob: new Blob(["new"]), checksum: "c".repeat(40), fileName: "new.nes" }));
 
     expect(pendingSaveMocks.loadDroppedSram).not.toHaveBeenCalled();
@@ -1477,6 +1636,9 @@ describe("EmulatorTestView", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("requires a browser with WebGL 2");
     expect(screen.queryByRole("button", { name: "Dismiss" })).toBeNull();
     expect(screen.queryByTitle("EmulatorJS test for game.nes")).toBeNull();
+    // With no player title, the game's name shows once in the player card.
+    expect(screen.getAllByText("game.nes", { selector: ".emulator-player-copy .ck-v" })).toHaveLength(1);
+    expect(document.querySelector(".emulator-player-title")).toBeNull();
   });
 
   it("centers a new game on coarse-pointer screens", async () => {
@@ -1506,7 +1668,7 @@ describe("EmulatorTestView", () => {
     addEntry(entry());
 
     render(withSettings(<EmulatorTestView />));
-    fireEvent.click(await screen.findByRole("button", { name: "Stop and unload game" }));
+    fireEvent.click(await screen.findByRole("button", { hidden: true, name: "Stop" }));
 
     expect(getEmulatorSessionState()).toEqual({ currentGameId: null, entries: [] });
     expect(
@@ -1544,7 +1706,7 @@ describe("fallback fullscreen game validation", () => {
     addEntry(entry());
     const view = render(withSettings(<EmulatorTestView />));
     await screen.findByTitle("EmulatorJS test for game.nes");
-    fireEvent.click(screen.getByRole("button", { name: "Enter fullscreen" }));
+    fireEvent.click(screen.getByRole("button", { hidden: true, name: "Fullscreen" }));
     expect(document.querySelector("dialog")?.open).toBe(true);
     expect(document.body.style.overflow).toBe("hidden");
     return view;
@@ -1552,10 +1714,11 @@ describe("fallback fullscreen game validation", () => {
 
   it("restores scrolling when a malformed FDS replacement removes the fullscreen player", async () => {
     const previousOverflow = document.body.style.overflow;
-    const view = await openFullscreenGame();
+    await openFullscreenGame();
 
-    view.rerender(
-      withSettings(<EmulatorTestView pageDrop={{ id: 1, files: [new File(["not a disk"], "malformed.fds")] }} />),
+    // A picked image leaves the running game alone. A session entry from another tool can still replace it.
+    act(() =>
+      addEntry(entry({ blob: new File(["not a disk"], "malformed.fds"), fileName: "malformed.fds", id: "fds" })),
     );
 
     expect(await screen.findByText("Cannot play malformed.fds.")).toBeTruthy();
@@ -1576,7 +1739,7 @@ describe("fallback fullscreen game validation", () => {
     expect(replacement.closest("dialog")?.open).toBe(true);
     expect(replacement.closest(".is-pseudo-fullscreen")).toBeTruthy();
     expect(document.body.style.overflow).toBe("hidden");
-    fireEvent.click(screen.getByRole("button", { name: "Stop and unload game" }));
+    fireEvent.click(screen.getByRole("button", { hidden: true, name: "Stop" }));
     await waitFor(() => expect(document.querySelector("iframe")).toBeNull());
     expect(document.querySelector(".is-pseudo-fullscreen")).toBeNull();
     expect(document.body.style.overflow).toBe(previousOverflow);
@@ -1588,17 +1751,15 @@ describe("fallback fullscreen game validation", () => {
     view.rerender(withSettings(<EmulatorTestView pageDrop={{ id: 1, files: [new File(["second"], "second.nes")] }} />));
     await screen.findByTitle("EmulatorJS test for second.nes");
     await waitFor(() => expect(document.querySelector("dialog")?.open).toBe(true));
-    const exit = document.querySelector<HTMLButtonElement>(".emulator-pseudo-exit");
-    expect(exit).toBeTruthy();
-    fireEvent.click(exit as HTMLButtonElement);
+    fireEvent.click(screen.getByRole("button", { hidden: true, name: "Exit fullscreen" }));
     await waitFor(() => expect(document.querySelector("dialog")?.open).toBe(false));
     expect(document.body.style.overflow).toBe(previousOverflow);
-    fireEvent.click(screen.getByRole("button", { name: "Enter fullscreen" }));
+    fireEvent.click(screen.getByRole("button", { hidden: true, name: "Fullscreen" }));
     expect(document.querySelector("dialog")?.open).toBe(true);
     act(() => document.querySelector("dialog")?.close());
     await waitFor(() => expect(document.querySelector(".is-pseudo-fullscreen")).toBeNull());
     expect(document.body.style.overflow).toBe(previousOverflow);
-    fireEvent.click(screen.getByRole("button", { name: "Enter fullscreen" }));
+    fireEvent.click(screen.getByRole("button", { hidden: true, name: "Fullscreen" }));
     expect(document.body.style.overflow).toBe("hidden");
     view.unmount();
     expect(document.body.style.overflow).toBe(previousOverflow);
@@ -1783,6 +1944,120 @@ describe("keeping tested ROMs", () => {
   });
 });
 
+describe("local folder launches", () => {
+  const enableLocalFolder = async () => {
+    localFolderSupportMock.isLocalFolderSupported.mockReturnValue(true);
+    const file = new File(["ROM"], "game.nes");
+    const entry = {
+      folder: "",
+      handle: { getFile: vi.fn(async () => file) } as unknown as FileSystemFileHandle,
+      name: "game.nes",
+      relativePath: "game.nes",
+      stemCollision: false,
+    };
+    localFolderStoreMock.readLocalFolderMountStatus.mockResolvedValue({
+      kind: "mounted",
+      mount: {
+        version: 1,
+        romsHandle: { kind: "directory", name: "roms" } as unknown as FileSystemDirectoryHandle,
+        romsFolderName: "ROMs",
+        savesSyncEnabled: false,
+        updatedAt: 1,
+      },
+      romsPermission: "granted",
+      savesPermission: null,
+    });
+    localFolderIndexMock.indexLocalFolderRoms.mockResolvedValue({
+      entries: [entry],
+      truncatedByDepth: false,
+      truncatedByFiles: false,
+    });
+    return { entry, file };
+  };
+
+  const clickLocalFolderPlay = async () => {
+    const heading = await screen.findByRole("heading", { name: "Local folder" });
+    const panel = heading.closest("section") as HTMLElement;
+    fireEvent.click(await within(panel).findByRole("button", { name: "Play" }));
+  };
+
+  it("plays a local-folder ROM without keeping it even when kept ROMs are enabled", async () => {
+    stubObjectUrls();
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
+    const { file } = await enableLocalFolder();
+    render(
+      <RomWeaverSettingsProvider settings={{ keepTestedRomsEnabled: true }}>
+        <EmulatorTestView />
+      </RomWeaverSettingsProvider>,
+    );
+
+    await clickLocalFolderPlay();
+    await waitFor(() => expect(document.querySelector("iframe")).toBeTruthy());
+    expect(loadRomMock).toHaveBeenCalledWith(file, "game.nes", expect.anything());
+    await act(() =>
+      window.dispatchEvent(
+        new MessageEvent("message", {
+          source: document.querySelector("iframe")?.contentWindow,
+          data: { source: "rom-weaver-emulator", gameId: "b".repeat(40), kind: "game-started" },
+        }),
+      ),
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(keptRomMocks.keepTestRom).not.toHaveBeenCalled();
+  });
+
+  it("reconciles local-folder saves before dropped-save handling and player mount", async () => {
+    stubObjectUrls();
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
+    await enableLocalFolder();
+    const order: string[] = [];
+    loadRomMock.mockImplementationOnce(async (blob: Blob, fileName: string) => {
+      order.push("load");
+      return { blob, checksum: "b".repeat(40), fileName };
+    });
+    pendingSaveMocks.readPendingTestSave.mockResolvedValue({
+      bytes: new Uint8Array([9]),
+      fileName: "save.srm",
+      updatedAt: 1,
+    });
+    pendingSaveMocks.loadDroppedSram.mockImplementation(async () => {
+      order.push("dropped-save");
+      expect(document.querySelector("iframe")).toBeNull();
+      return "stored";
+    });
+    localFolderSaveSyncMock.reconcileLocalFolderSavesOnLaunch.mockImplementation(async (input: unknown) => {
+      order.push("reconcile");
+      expect(document.querySelector("iframe")).toBeNull();
+      expect(input).toEqual({
+        core: "nes",
+        fileName: "game.nes",
+        relativePath: "game.nes",
+        saveId: "b".repeat(40),
+        stemCollision: false,
+      });
+      return { status: "synced" };
+    });
+    render(withSettings(<EmulatorTestView />));
+
+    await clickLocalFolderPlay();
+    await waitFor(() => expect(document.querySelector("iframe")).toBeTruthy());
+    expect(order).toEqual(["load", "reconcile", "dropped-save"]);
+  });
+
+  it("renders no local-folder panel when directory picking is unsupported", async () => {
+    stubObjectUrls();
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
+    render(withSettings(<EmulatorTestView />));
+
+    expect(screen.queryByRole("heading", { name: "Local folder" })).toBeNull();
+    expect(await screen.findByLabelText(/Drop or click to add a ROM or archive/)).toBeTruthy();
+    expect(localFolderStoreMock.readLocalFolderMountStatus).not.toHaveBeenCalled();
+    expect(localFolderIndexMock.indexLocalFolderRoms).not.toHaveBeenCalled();
+  });
+});
+
 describe("kept replay cancellation", () => {
   it.each(["Stop", "unmount"])("discards a delayed replay after %s", async (cancel) => {
     stubObjectUrls();
@@ -1800,7 +2075,7 @@ describe("kept replay cancellation", () => {
     const view = render(withSettings(<EmulatorTestView />));
     fireEvent.click(await screen.findByRole("button", { name: "Play" }));
     await waitFor(() => expect(keptRomMocks.readKeptRom).toHaveBeenCalledOnce());
-    if (cancel === "Stop") fireEvent.click(screen.getByRole("button", { name: "Stop and unload game" }));
+    if (cancel === "Stop") fireEvent.click(screen.getByRole("button", { hidden: true, name: "Stop" }));
     else view.unmount();
     const dispose = vi.fn(async () => undefined);
     if (!finish) throw new Error("The replay did not request its source");

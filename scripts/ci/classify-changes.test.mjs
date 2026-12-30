@@ -313,7 +313,7 @@ test("a pull request builds arm64 only for image definition changes", () => {
     // Other compile inputs use amd64 coverage on ordinary pull requests.
     ["Cargo.lock", "false", "false"],
     ["Cargo.toml", "false", "false"],
-    ["packages/rom-weaver-webapp/sws.toml", "false", "false"],
+    ["packages/rom-weaver-webapp/nginx/rom-weaver.conf.template", "false", "false"],
     ["packages/rom-weaver-webapp/scripts/compress-static-assets.mjs", "false", "false"],
     ["packages/rom-weaver-webapp/scripts/docker-entrypoint.sh", "false", "false"],
   ]) {
@@ -358,6 +358,7 @@ test("composite actions the WASM job runs select full CI", () => {
   for (const path of [
     ".github/actions/setup-build-env/action.yml",
     ".github/actions/cargo-profile-hash/action.yml",
+    ".github/actions/wasm-build/action.yml",
     ".github/actions/wasm-cache/action.yml",
     ".github/actions/webapp-build-cache/action.yml",
   ]) {
@@ -432,11 +433,20 @@ test("native package changes build every CLI platform", () => {
   }
 });
 
+test("the hack link seed selects the script tests that compare it with the built data", () => {
+  // The webapp static job runs the root script tests.
+  assert.equal(classify("data/rom-hack-links-seed.json").webapp, "true");
+});
+
 test("identify data build scripts select the stacks that run them", () => {
-  // Both scripts are cache-key inputs for the identify-data action, so editing
-  // either forces a cache miss and makes every job using that action rebuild
+  // These are cache-key inputs for the identify-data action, so editing
+  // one forces a cache miss and makes every job using that action rebuild
   // the packs from source.
-  for (const path of ["scripts/build-identify-index.mjs", "scripts/ensure-identify-data.mjs"]) {
+  for (const path of [
+    "data/rom-hack-links.json",
+    "scripts/build-identify-index.mjs",
+    "scripts/ensure-identify-data.mjs",
+  ]) {
     assert.deepEqual(
       classify(path),
       {
@@ -483,10 +493,7 @@ test("dependency and CI changes select their broader checks", () => {
     repo_lint: "false",
     full: "false",
   });
-  for (const path of [
-    ".github/workflows/ci.yml",
-    "scripts/ci/mise-disable-tools.mjs",
-  ]) {
+  for (const path of [".github/workflows/ci.yml", "scripts/ci/mise-disable-tools.mjs"]) {
     assert.deepEqual(
       classify(path),
       {
@@ -704,8 +711,8 @@ test("the nightly keeps only the Rust, emulator runtime, and WebKit selection", 
   assert.equal(docsOnly.fuzz, false);
   assert.equal(docsOnly.webapp, false);
   assert.equal(docsOnly.webkit_e2e, false);
-  // Main pushes skip WebKit E2E, so the nightly runs it for any webapp change,
-  // with the webapp flag that makes the `wasm` job build the bundle it reads.
+  // Main pushes skip WebKit E2E. The nightly runs it for any webapp change. The
+  // `webapp` flag makes the `wasm` job build the bundle it reads.
   const webappOnly = scheduledSelection(
     classifyChanges(["packages/rom-weaver-webapp/src/webapp/docs-routing.mjs"], false, "schedule"),
   );
@@ -822,10 +829,17 @@ test("a pull request runs WebKit E2E only for WebKit-specific webapp changes", (
     // A push to main leaves it to the nightly.
     assert.equal(classifyFor("push", path).webkit_e2e, "false", `push ${path}`);
   }
-  // The OPFS runtime, browser storage, the WebKit shim, the E2E runner, and the
-  // Playwright pin bring WebKit back on a pull request.
+  // These inputs bring WebKit back on a pull request: the OPFS runtime, browser
+  // storage, the WebKit shim, the E2E runner, and the Playwright pin.
   for (const extra of [
     "packages/rom-weaver-webapp/src/wasm/browser-opfs-mount.ts",
+    "packages/rom-weaver-webapp/src/wasm/opfs-directory-cache.ts",
+    "packages/rom-weaver-webapp/src/wasm/rom-weaver-browser-opfs-api.ts",
+    "packages/rom-weaver-webapp/src/wasm/kept-rom-file-worker.ts",
+    "packages/rom-weaver-webapp/src/wasm/workers/browser-opfs-proxy-worker.ts",
+    "packages/rom-weaver-webapp/src/workers/storage/browser-opfs-staging.worker.ts",
+    "packages/rom-weaver-webapp/src/workers/protocol/browser-opfs-worker-client.ts",
+    "packages/rom-weaver-webapp/src/workers/protocol/opfs-path.ts",
     "packages/rom-weaver-webapp/src/storage/browser/kept-roms.ts",
     "packages/rom-weaver-webapp/src/platform/shared/webkit-runtime.ts",
     "packages/rom-weaver-webapp/scripts/run-webapp-e2e.mjs",
@@ -909,6 +923,13 @@ test("leaf root scripts select repo lint alone, build scripts keep the webapp", 
   ]) {
     assert.equal(classifyFor("pull_request", path).webapp, "true", path);
   }
+});
+
+test("an emulator runtime workflow edit selects a job that runs its script test", () => {
+  assert.equal(classifyFor("pull_request", ".github/workflows/emulator-runtime.yml").repo_lint, "true");
+  const workflow = readFileSync(new URL("../../.github/workflows/ci.yml", import.meta.url), "utf8");
+  const command = workflow.match(/- name: CI script tests\n(?: {8}(?!run:).*\n)*? {8}run: (.*)\n/u)[1];
+  assert.ok(command.split(" ").includes("scripts/emulator-runtime.test.mjs"));
 });
 
 test("repo-lint runs the test of every leaf root script", () => {
@@ -1049,7 +1070,11 @@ test("a later push touching only half of the prebuilt Docker rule still runs it"
     "pull_request",
   );
   assert.equal(whole.docker_prebuilt, true);
-  const since = classifyChanges([".github/actions/docker-build-arch/action.yml"], false, "pull_request");
+  const since = classifyChanges(
+    [".github/actions/docker-build-arch/action.yml"],
+    false,
+    "pull_request",
+  );
   assert.equal(since.docker_prebuilt, false);
   assert.equal(narrowSelection(whole, since).docker_prebuilt, true);
 });
@@ -1073,5 +1098,11 @@ test("the emulator runtime workflow selects its own job and repo lint, not every
   assert.equal(result.repo_lint, "true");
   for (const key of ["full", "rust", "webapp", "docker_cli", "docker_webapp", "security"]) {
     assert.equal(result[key], "false", key);
+  }
+});
+
+test("files only the CLI platform builds read select those builds", () => {
+  for (const path of ["Cross.toml", "scripts/install-jwasm.sh"]) {
+    assert.equal(classifyFor("pull_request", path).rust, "true", path);
   }
 });

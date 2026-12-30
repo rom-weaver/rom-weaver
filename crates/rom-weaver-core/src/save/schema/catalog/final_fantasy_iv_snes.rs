@@ -29,13 +29,10 @@ const SLOTS: MarkedSlots = MarkedSlots {
 /// The game adds the word at every byte offset, carrying into the next addition.
 fn checksum(bytes: &[u8], slot: usize) -> u16 {
     let start = slot * SLOT_SIZE;
-    let (sum, _) = (start..start + CHECKED).fold((0u16, false), |(sum, carry), offset| {
-        let word = u16::from_le_bytes([bytes[offset], bytes[offset + 1]]);
-        let (sum, first) = sum.overflowing_add(word);
-        let (sum, second) = sum.overflowing_add(u16::from(carry));
-        (sum, first || second)
-    });
-    sum
+    carried_word_sum(
+        (start..start + CHECKED)
+            .map(|offset| u16::from_le_bytes([bytes[offset], bytes[offset + 1]])),
+    )
 }
 
 fn is_valid(bytes: &[u8], slot: usize) -> bool {
@@ -158,7 +155,7 @@ mod tests {
                 bytes[base + 0x0f..base + 0x19]
                     .copy_from_slice(&[20, 15, 14, 13, 12, 25, 99, 14, 3, 12]);
             }
-            // Unknown bytes under the checksum must survive.
+            // Unknown bytes under the checksum MUST survive.
             bytes[start + 0x700] = 0x5a;
             seal(&mut bytes, slot);
         }

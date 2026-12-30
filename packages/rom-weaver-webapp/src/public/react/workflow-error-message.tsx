@@ -1,8 +1,10 @@
 import { STORAGE_FULL_MESSAGE_REGEX } from "../../lib/errors.ts";
 import { getDisplayedErrorCode } from "../../presentation/errors.ts";
+import type { MessageId } from "../../presentation/localization/catalog.ts";
 import { resolveAssetUrl } from "./asset-url.ts";
 import { useRomWeaverAssetBaseUrl, useUiLocalizer } from "./settings-context.tsx";
 import { StorageFullRecovery } from "./storage-full-recovery.tsx";
+import { guideLink } from "./workflow-guides.ts";
 
 /** Recovery steps for errors readers paste into Find, in the browser app guide. */
 const FIX_GUIDE_SECTIONS = {
@@ -11,15 +13,20 @@ const FIX_GUIDE_SECTIONS = {
   storage: "docs/browser-settings#browser-storage-is-full",
 } as const;
 
-const FixGuideLink = ({ section }: { section: keyof typeof FIX_GUIDE_SECTIONS }) => {
+const RecoveryGuideLink = ({ label, path }: { label: MessageId; path: string }) => {
   const localizer = useUiLocalizer();
   const assetBaseUrl = useRomWeaverAssetBaseUrl();
+  const { hrefLang, text } = guideLink(path, localizer.message(label), localizer);
   return (
-    <a href={resolveAssetUrl(assetBaseUrl, FIX_GUIDE_SECTIONS[section])} target="_blank" rel="noreferrer">
-      {localizer.message("ui.errorRecovery.fixGuide")}
+    <a href={resolveAssetUrl(assetBaseUrl, path)} hrefLang={hrefLang} target="_blank" rel="noreferrer">
+      {text}
     </a>
   );
 };
+
+const FixGuideLink = ({ section }: { section: keyof typeof FIX_GUIDE_SECTIONS }) => (
+  <RecoveryGuideLink label="ui.errorRecovery.fixGuide" path={FIX_GUIDE_SECTIONS[section]} />
+);
 
 const getRecoveryAdvice = (code: string | undefined) => {
   switch (code) {
@@ -50,7 +57,6 @@ const WorkflowErrorMessage = ({
   onRetry?: () => void;
 }) => {
   const localizer = useUiLocalizer();
-  const assetBaseUrl = useRomWeaverAssetBaseUrl();
   const code = getDisplayedErrorCode(message, codeProp);
   const memory = code === "OUT_OF_MEMORY";
   const storageFull = code ? code === "STORAGE_FULL" : STORAGE_FULL_MESSAGE_REGEX.test(message);
@@ -80,13 +86,10 @@ const WorkflowErrorMessage = ({
         <>
           <br />
           {localizer.message(`ui.errorRecovery.${recovery}`)}{" "}
-          <a
-            href={resolveAssetUrl(assetBaseUrl, memory ? "docs/cli-get-started" : "docs/extract-files-browser")}
-            target="_blank"
-            rel="noreferrer"
-          >
-            {localizer.message(memory ? "ui.errorRecovery.cliGuide" : "ui.errorRecovery.archiveGuide")}
-          </a>
+          <RecoveryGuideLink
+            label={memory ? "ui.errorRecovery.cliGuide" : "ui.errorRecovery.archiveGuide"}
+            path={memory ? "docs/cli-get-started" : "docs/extract-files-browser"}
+          />
           {memory ? (
             <>
               {" "}

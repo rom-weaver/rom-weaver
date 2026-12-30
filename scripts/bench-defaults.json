@@ -34,6 +34,7 @@
       "xz",
       "zst",
       "cso",
+      "zso",
       "pbp",
       "chd",
       "gcz",
@@ -118,11 +119,10 @@
       "bz2": "intentionally unsupported: bz2 create is disabled",
       "xz": "intentionally unsupported: xz create is disabled",
       "zst": "intentionally unsupported: zst create is disabled",
-      "cso": "intentionally unsupported: cso create is disabled",
       "wia": "intentionally unsupported: wia create is disabled",
       "tgc": "intentionally unsupported: tgc create is disabled",
-      "wbfs": "intentionally unsupported: wbfs create is disabled",
-      "xiso": "intentionally unsupported: xiso is trim-only and not a compress format",
+      "wbfs": "skipped: compress writes wbfs only from a Wii disc image, which the benchmark inputs are not",
+      "xiso": "skipped: compress writes xiso only from an Xbox disc image, which the benchmark inputs are not",
       "pbp": "intentionally unsupported: pbp create is not supported",
       "gcz": "intentionally unsupported: gcz compression is not supported (use rvz)",
       "nfs": "intentionally unsupported: nfs compression is not supported"
@@ -136,6 +136,8 @@
     },
     "disc_compress_input_formats": [
       "rvz",
+      "cso",
+      "zso",
       "wia",
       "wbfs",
       "tgc"

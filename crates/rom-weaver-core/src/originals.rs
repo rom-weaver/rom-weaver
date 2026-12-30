@@ -31,8 +31,8 @@ pub fn unregister_originals_dir(path: &Path) {
         .retain(|registered| registered != path);
 }
 
-/// The tracked directories that still hold a file, so an exit that could not put the
-/// originals back can say where they are.
+/// The tracked directories that still hold a file. An exit that could not put the originals
+/// back uses them to say where they are.
 pub fn kept_originals_dirs() -> Vec<PathBuf> {
     originals_dirs()
         .lock()

@@ -12,6 +12,7 @@ import {
 type TestAudioBridge = {
   hasPrepared: (gameName: string) => boolean;
   prepare: (gameName: string) => boolean;
+  resume: (context: AudioContext) => void;
   takePrepared: (gameName: string, options?: AudioContextOptions) => AudioContext | null;
 };
 
@@ -151,6 +152,20 @@ describe("emulator audio context", () => {
     expect(contexts[0].close).not.toHaveBeenCalled();
   });
 
+  it("resumes audio that the last player suspended while hidden", () => {
+    prepareEmulatorAudioContext("game-a");
+    bridge().takePrepared("game-a");
+    contexts[0].state = "suspended";
+    contexts[0].resume.mockClear();
+
+    // A restart from the Save editor replaces the player with no tap.
+    releaseEmulatorAudioContext("game-a");
+    bridge().takePrepared("game-a");
+
+    expect(contexts[0].resume).toHaveBeenCalledOnce();
+    expect(contexts[0].state).toBe("running");
+  });
+
   it("closes the released audio when a newer context is waiting", () => {
     prepareEmulatorAudioContext("game-a");
     bridge().takePrepared("game-a");
@@ -184,6 +199,24 @@ describe("emulator audio context", () => {
 
     expect(romWeaverClose).toHaveBeenCalledOnce();
     expect(contexts[0].close).not.toHaveBeenCalled();
+  });
+
+  it("drops a removed player's close before the next player takes the context", () => {
+    prepareEmulatorAudioContext("game-a");
+    const lent = bridge().takePrepared("game-a") as AudioContext & { romWeaverClose?: () => Promise<void> };
+    const ownClose = vi.fn(async () => undefined);
+    lent.romWeaverClose = ownClose;
+    lent.close = () => Promise.resolve();
+
+    releaseEmulatorAudioContext("game-a");
+
+    expect(lent.romWeaverClose).toBeUndefined();
+    // The player's replacement is gone, so this reaches the context's own close.
+    void lent.close();
+    expect(ownClose).toHaveBeenCalledOnce();
+    expect(bridge().takePrepared("game-a")).toBe(lent);
+    disposeEmulatorAudioContext("game-a");
+    expect(ownClose).toHaveBeenCalledTimes(2);
   });
 
   it("routes a Test gesture to the mounted emulator", () => {

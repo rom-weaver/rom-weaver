@@ -19,7 +19,7 @@ afterEach(async () => {
   ownedScopes.clear();
 });
 
-/** Gives each new runner an engine whose threads trap as they start, like a panic in the browser build. */
+/** Gives each new runner an engine whose threads trap as they start. A panic in the browser build traps too. */
 const useCrashingEngine = async () => {
   const bytes = new Uint8Array(await (await fetch(wasmUrl)).arrayBuffer());
   const module = await WebAssembly.compile(trapFunction(bytes, "wasi_thread_start"));
@@ -52,7 +52,7 @@ const extract = (bytes, handlers) => {
   });
 };
 
-// The crash report travels with a run's progress lines, but a run that listens to none MUST get it too.
+// The crash report travels with a run's progress lines. A run that listens to none MUST get it too.
 test.each(["with", "without"])(
   "a crashed engine thread fails a run %s progress handlers instead of hanging, and the next run works",
   async (how) => {

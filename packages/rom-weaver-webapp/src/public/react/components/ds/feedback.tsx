@@ -194,7 +194,7 @@ const FileProgress = ({ onCancel, cancelLabel, id, run, ...progress }: FileProgr
 type DownloadMeta = {
   /**
    * Visible action that leads the face, such as "Download again" once the output was
-   * saved. It replaces the screen-reader-only "Download" prefix.
+   * saved.
    */
   action?: string;
   format?: string;

@@ -1,19 +1,23 @@
 import { Search } from "lucide-react";
 import type { KeyboardEvent, RefObject } from "react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { scanRemoteIndex } from "../../lib/remote/remote-index.ts";
 import type { Localizer } from "../../presentation/localization/index.ts";
-import { RomSearchResultSummary } from "../../public/react/components/ds/rom-expectation-card.tsx";
+import { RomSearchResultSummary } from "../../public/react/components/ds/rom-search-result-summary.tsx";
 import type { FindAction, FindEntry, FindIndex, FindKind, FindResult, FindSources } from "../find-index.ts";
 import { createFindIndex, loadGuideRoutes, loadIdentifyFindEntries, searchFind } from "../find-index.ts";
+import { appPathHref } from "../app-routes.ts";
 import { findSearchToken } from "../docs-search.mjs";
+import { useServerFindEntries } from "../find-server.ts";
 import { focusMainLanding } from "../focus-main.ts";
 
 const KIND_MESSAGE: Record<
   FindKind,
-  "ui.find.kindApp" | "ui.find.kindGuide" | "ui.find.kindSetting" | "ui.find.kindTool"
+  "ui.find.kindApp" | "ui.find.kindGuide" | "ui.find.kindServer" | "ui.find.kindSetting" | "ui.find.kindTool"
 > = {
   app: "ui.find.kindApp",
   guide: "ui.find.kindGuide",
+  server: "ui.find.kindServer",
   setting: "ui.find.kindSetting",
   tool: "ui.find.kindTool",
 };
@@ -21,7 +25,7 @@ const KIND_MESSAGE: Record<
 /** The key shown beside Find. `/` is the web's search key; ⌘K / Ctrl+K stays a silent alias. */
 const FIND_SHORTCUT_HINT = "/";
 
-/** Text with the part that matched the query highlighted, so a reader sees why the result is here. */
+/** Text with the query match highlighted, so a reader sees why the result is here. */
 const MarkedText = ({ className, query, text }: { className: string; query: string; text: string }) => {
   const match = findSearchToken(text, query);
   return (
@@ -42,9 +46,12 @@ const MarkedText = ({ className, query, text }: { className: string; query: stri
 const isPlainActivation = (event: React.MouseEvent) =>
   event.button === 0 && !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey);
 
+/** A guide or an entry page: its anchor rides the app's soft navigation instead of an action. */
+const followsLink = ({ action, kind }: FindEntry) => kind === "guide" || action.type === "link";
+
 const optionId = (listId: string, index: number) => `${listId}-${index}`;
 
-/** Where an arrow key moves the active option, wrapping at both ends; null for any other key. */
+/** The index an arrow key moves to, wrapping at both ends; null for other keys. */
 const getMovedIndex = (key: string, activeIndex: number, count: number): number | null => {
   if (key === "ArrowDown") return (activeIndex + 1) % count;
   if (key === "ArrowUp") return activeIndex <= 0 ? count - 1 : activeIndex - 1;
@@ -117,9 +124,7 @@ const FindOption = ({
         href={entry.href}
         onClick={(event) => {
           if (!isPlainActivation(event)) return;
-          // Guides ride the app's own soft navigation on the anchor
-          // itself; everything else is dispatched as an action.
-          if (entry.kind !== "guide") event.preventDefault();
+          if (!followsLink(entry)) event.preventDefault();
           onActivate();
         }}
         rel={entry.action.type === "external" ? "noreferrer" : undefined}
@@ -174,12 +179,16 @@ const FindPalette = ({
   // An empty embedded box lists nothing: the sheet's own nav stands in, so the
   // combobox MUST NOT announce or point at options that are not on screen.
   const showResults = hasQuery || !embedded;
+  const serverEntries = useServerFindEntries({ identified: identifyEntries, localizer, open, query });
   const results: FindResult[] = useMemo(
     () =>
       showResults
-        ? [...searchFind(index, query), ...identifyEntries.map((entry) => ({ entry, score: Number.MAX_SAFE_INTEGER }))]
+        ? [
+            ...searchFind(index, query),
+            ...[...serverEntries, ...identifyEntries].map((entry) => ({ entry, score: Number.MAX_SAFE_INTEGER })),
+          ]
         : [],
-    [identifyEntries, index, query, showResults],
+    [identifyEntries, index, query, serverEntries, showResults],
   );
   const selectedResultIndex = activeEntryId ? results.findIndex((result) => result.entry.id === activeEntryId) : -1;
   const activeIndex = Math.max(0, selectedResultIndex);
@@ -249,16 +258,24 @@ const FindPalette = ({
     triggerRef.current?.focus();
   };
   const activate = (result: FindResult) => {
+    // The server's matches show here, so Find stays open while the folders are read.
+    if (result.entry.action.type === "server-search") {
+      void scanRemoteIndex();
+      inputRef.current?.focus();
+      return;
+    }
     onClose();
     // A guide row is a real link and the document's soft navigation opens it;
     // dispatching a view switch as well would double-route (and on the 404
     // shell would drop the slug).
-    if (result.entry.kind !== "guide") onAction(result.entry.action, result.entry);
+    if (!followsLink(result.entry)) onAction(result.entry.action, result.entry);
     // The activated row is gone, so focus would fall to BODY. Dialog openers
     // restore focus themselves and external links leave the page.
     const { type } = result.entry.action;
-    if (type === "view" || type === "identify" || type === "changelog" || result.entry.kind === "guide")
-      focusMainLanding();
+    const changesPage = type === "view" || type === "identify" || type === "changelog";
+    if (changesPage || followsLink(result.entry)) focusMainLanding();
+    // The dialog about the file hands focus back where it found it.
+    else if (type === "server-file") triggerRef.current?.focus();
   };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "Escape") {
@@ -281,7 +298,7 @@ const FindPalette = ({
   const label = localizer.message("ui.find.label");
   let status = "";
   if (showResults && results.length === 0) status = localizer.message("ui.find.empty");
-  else if (showResults) status = localizer.message("ui.find.resultCount", { count: String(results.length) });
+  else if (showResults) status = localizer.messageCount("ui.find.resultCount", results.length);
   // Inside the sheet the box is a search landmark; on its own it is the dialog.
   const frame = embedded
     ? ({ "aria-label": label, role: "search" } as const)
@@ -323,7 +340,14 @@ const FindPalette = ({
       <p aria-live="polite" className="sr-only" id={statusId} role="status">
         {status}
       </p>
-      {showResults && results.length === 0 ? <p className="find-empty">{localizer.message("ui.find.empty")}</p> : null}
+      {showResults && results.length === 0 ? (
+        <p className="find-empty">
+          {localizer.message("ui.find.empty")}.{" "}
+          <a href={appPathHref("docs", index.baseHref)} onClick={onClose}>
+            {localizer.message("ui.notFound.browseDocs")}
+          </a>
+        </p>
+      ) : null}
       {showResults && results.length > 0 ? (
         <div aria-label={label} className="find-results" id={listId} role="listbox">
           {results.map((result, resultIndex) => {

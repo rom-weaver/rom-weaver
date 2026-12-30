@@ -6,20 +6,29 @@ import { documentNodes, parseDocument } from "../../scripts/html-document.mjs";
 import {
   createEmulatorDocument,
   createEmulatorGameIdentity,
+  SHIPPED_CORES,
 } from "../../src/public/react/components/emulator-document.ts";
+import { padSpec, padSystem } from "../../src/public/react/emulator-pad-layouts.ts";
+import { NGP_FLASH_SCRIPT } from "../../src/public/react/components/emulator-ngp-flash.ts";
 import { createEmulatorGameUrl, revokeEmulatorGameUrl } from "../../src/public/react/emulator-game-urls.ts";
 import {
   coreReadsChd,
   emulatorBiosUrl,
   emulatorSystemZipUrl,
+  getEmulatorAspectRatioIndex,
   getEmulatorJsAspectRatio,
   getEmulatorJsCore,
   getSaveFileCore,
+  getSaveTargetCore,
   hasFdsDiskSignature,
   isDolphinDirectDiscName,
   isFdsGame,
   isWiiPlatform,
+  mapLocaleToEmulatorJsLanguage,
+  prefetchEmulatorAssets,
+  resolveEmulatorAspectCss,
 } from "../../src/public/react/components/emulatorjs.ts";
+import { EMULATOR_DEFAULT_CONTROLS } from "../../src/storage/browser/emulator-settings-schema.ts";
 
 const stubAlphaTools = (setting: string | undefined) => {
   vi.stubGlobal("document", { documentElement: { dataset: { alphaToolsEnabled: setting } } });
@@ -28,10 +37,10 @@ const stubAlphaTools = (setting: string | undefined) => {
   });
 };
 
-describe("cores behind the alpha tools setting", () => {
+describe("cores and the alpha tools setting", () => {
   it.each([
-    [undefined, undefined],
-    ["false", undefined],
+    [undefined, "3ds"],
+    ["false", "3ds"],
     ["true", "3ds"],
   ])("alpha tools %s: the core for a 3DS game is %s", (setting, core) => {
     stubAlphaTools(setting);
@@ -43,8 +52,8 @@ describe("cores behind the alpha tools setting", () => {
   });
 
   it.each([
-    [undefined, undefined],
-    ["false", undefined],
+    [undefined, "tabstationtoo"],
+    ["false", "tabstationtoo"],
     ["true", "tabstationtoo"],
   ])("alpha tools %s: the core for a PS2 disc and memory card is %s", (setting, core) => {
     stubAlphaTools(setting);
@@ -52,6 +61,23 @@ describe("cores behind the alpha tools setting", () => {
     expect(getSaveFileCore("card.ps2")).toBe(core);
     expect(getEmulatorJsCore("Sony PlayStation", "game.chd")).toBe("psx");
     expect(getSaveFileCore("card.mcr")).toBe("psx");
+  });
+
+  it.each([
+    [undefined, "dolphin"],
+    ["false", "dolphin"],
+    ["true", "dolphin"],
+  ])("alpha tools %s: the core for a Wii disc is %s", (setting, core) => {
+    stubAlphaTools(setting);
+    expect(getEmulatorJsCore("Nintendo Wii", "game.iso")).toBe(core);
+    expect(getEmulatorJsCore("Nintendo Wii", "game.rvz")).toBe(core);
+    expect(getEmulatorJsCore("Nintendo GameCube", "game.iso")).toBe("dolphin");
+  });
+
+  it("gives a Wii game its own save target, so it takes no GameCube card save", () => {
+    expect(getSaveTargetCore("dolphin", "Nintendo Wii")).toBe("wii");
+    expect(getSaveTargetCore("dolphin", "Nintendo GameCube")).toBe("dolphin");
+    expect(getSaveTargetCore("dolphin", undefined)).toBe("dolphin");
   });
 });
 
@@ -83,7 +109,7 @@ describe("getEmulatorJsCore", () => {
   });
 
   it("does not override a detected unsupported platform with the file extension", () => {
-    expect(getEmulatorJsCore("Nintendo Wii", "game.nes")).toBeUndefined();
+    expect(getEmulatorJsCore("Sega Dreamcast", "game.nes")).toBeUndefined();
   });
 
   it("routes a probed GameCube disc to the dolphin core, whatever its extension", () => {
@@ -91,8 +117,8 @@ describe("getEmulatorJsCore", () => {
     expect(getEmulatorJsCore("Nintendo GameCube", "game.rvz")).toBe("dolphin");
   });
 
-  it("refuses a Wii disc and never routes an unprobed .iso by extension", () => {
-    expect(getEmulatorJsCore("Nintendo Wii", "game.iso")).toBeUndefined();
+  it("plays a probed Wii disc and never routes an unprobed .iso by extension", () => {
+    expect(getEmulatorJsCore("Nintendo Wii", "game.iso")).toBe("dolphin");
     expect(isWiiPlatform("Nintendo Wii")).toBe(true);
     expect(isWiiPlatform("Nintendo GameCube")).toBe(false);
     expect(getEmulatorJsCore(undefined, "game.iso")).toBeUndefined();
@@ -102,13 +128,74 @@ describe("getEmulatorJsCore", () => {
   it("returns undefined for unknown files", () => {
     expect(getEmulatorJsCore(undefined, "patched.bin")).toBeUndefined();
   });
+
+  it("maps Neo Geo Pocket flash saves to the ngp core", () => {
+    expect(getSaveFileCore("game.ngf")).toBe("ngp");
+    expect(getSaveFileCore("game.flash")).toBe("ngp");
+  });
+
+  it.each([
+    ["atari-2600", "atari2600"],
+    ["atari2600", "atari2600"],
+    ["Atari 2600", "atari2600"],
+    ["neo-geo-pocket", "ngp"],
+    ["neo-geo-pocket-color", "ngp"],
+    ["ngp", "ngp"],
+    ["Neo Geo Pocket", "ngp"],
+    ["SNK - Neo Geo Pocket Color", "ngp"],
+    ["pc-engine", "pce"],
+    ["pce", "pce"],
+    ["NEC - PC Engine - TurboGrafx 16", "pce"],
+    ["NEC - PC Engine SuperGrafx", "pce"],
+    ["sega-32x", "sega32x"],
+    ["sega32x", "sega32x"],
+    ["Sega 32X", "sega32x"],
+    ["vb", "vb"],
+    ["virtual-boy", "vb"],
+    ["Nintendo Virtual Boy", "vb"],
+    ["wonderswan", "ws"],
+    ["wonderswan-color", "ws"],
+    ["Bandai - WonderSwan Color", "ws"],
+    ["ws", "ws"],
+  ])("maps the %s platform to %s", (platform, core) => {
+    expect(getEmulatorJsCore(platform)).toBe(core);
+  });
+
+  it.each(
+    Object.entries({
+      "32x": "sega32x",
+      a26: "atari2600",
+      ngc: "ngp",
+      ngp: "ngp",
+      ngpc: "ngp",
+      npc: "ngp",
+      pc2: "ws",
+      pce: "pce",
+      sgx: "pce",
+      tg16: "pce",
+      vb: "vb",
+      vboy: "vb",
+      ws: "ws",
+      wsc: "ws",
+    }),
+  )("maps the .%s extension to %s", (extension, core) => {
+    expect(getEmulatorJsCore(undefined, `game.${extension}`)).toBe(core);
+  });
+
+  it("sends a .32x ROM classified as Mega Drive to the 32X core", () => {
+    expect(getEmulatorJsCore("Sega Mega Drive _ Genesis", "game.32x")).toBe("sega32x");
+    expect(getEmulatorJsCore("Sega Mega Drive _ Genesis", "game.md")).toBe("segaMD");
+  });
 });
 
 describe("getEmulatorJsAspectRatio", () => {
   it("gives handhelds their own shape", () => {
     expect(getEmulatorJsAspectRatio("gba")).toBe("3 / 2");
     expect(getEmulatorJsAspectRatio("gb")).toBe("10 / 9");
+    expect(getEmulatorJsAspectRatio("ngp")).toBe("20 / 19");
     expect(getEmulatorJsAspectRatio("psp")).toBe("30 / 17");
+    expect(getEmulatorJsAspectRatio("vb")).toBe("12 / 7");
+    expect(getEmulatorJsAspectRatio("ws")).toBe("14 / 9");
   });
 
   it("keeps the stacked DS screens portrait", () => {
@@ -120,12 +207,32 @@ describe("getEmulatorJsAspectRatio", () => {
   });
 
   it("falls back to 4:3 for consoles and unknown cores", () => {
+    expect(getEmulatorJsAspectRatio("atari2600")).toBe("4 / 3");
     expect(getEmulatorJsAspectRatio("nes")).toBe("4 / 3");
+    expect(getEmulatorJsAspectRatio("pce")).toBe("4 / 3");
+    expect(getEmulatorJsAspectRatio("sega32x")).toBe("4 / 3");
     expect(getEmulatorJsAspectRatio(undefined)).toBe("4 / 3");
   });
 
   it("covers every core the app can select", () => {
-    const cores = ["3ds", "atari7800", "gb", "gba", "lynx", "n64", "nds", "nes", "psp", "psx"];
+    const cores = [
+      "3ds",
+      "atari2600",
+      "atari7800",
+      "gb",
+      "gba",
+      "lynx",
+      "n64",
+      "nds",
+      "nes",
+      "ngp",
+      "pce",
+      "psp",
+      "psx",
+      "sega32x",
+      "vb",
+      "ws",
+    ];
     for (const core of cores) expect(getEmulatorJsAspectRatio(core)).toMatch(/^\d+ \/ \d+$/);
   });
 });
@@ -133,6 +240,7 @@ describe("getEmulatorJsAspectRatio", () => {
 /** The libretro core EmulatorJS 4.2.3 picks first for each system the app can select. */
 const EMULATORJS_SYSTEM_CORES: Readonly<Record<string, string>> = {
   "3ds": "azahar",
+  atari2600: "stella2014",
   atari7800: "prosystem",
   dolphin: "dolphin",
   gb: "gambatte",
@@ -141,13 +249,18 @@ const EMULATORJS_SYSTEM_CORES: Readonly<Record<string, string>> = {
   n64: "mupen64plus_next",
   nds: "melonds",
   nes: "fceumm",
+  ngp: "mednafen_ngp",
+  pce: "mednafen_pce",
   psp: "ppsspp",
   psx: "pcsx_rearmed",
+  sega32x: "picodrive",
   segaGG: "genesis_plus_gx",
   segaMD: "genesis_plus_gx",
   segaMS: "smsplus",
   segaSaturn: "yabause",
   snes: "snes9x",
+  vb: "beetle_vb",
+  ws: "mednafen_wswan",
 };
 
 const vendoredEmulatorFiles = Object.keys(
@@ -163,6 +276,131 @@ const readEmulatorConfig = (system: string) => {
   runInNewContext(script, context);
   return context as { EJS_threads: boolean; EJS_defaultOptions: Record<string, string> };
 };
+
+const pageScripts = (page: string): string[] =>
+  [...documentNodes(parseDocument(page))]
+    .filter((node) => node.tagName === "script" && node.sourceCodeLocation?.startTag)
+    .map((node) => {
+      const location = node.sourceCodeLocation;
+      return page.slice(location.startTag.endOffset, location.endTag?.startOffset ?? location.endOffset);
+    });
+
+/** Runs the page's player wrapper against a stand-in player module, as the loader imports it. */
+const loadWrappedPlayer = async (cores: Record<string, string[]> = {}) => {
+  const player = `export default class {
+    constructor() { this.initControlVars(); }
+    initControlVars() {
+      this.defaultControllers = { 0: { 0: { value: "x", value2: "BUTTON_2" } } };
+      return "init";
+    }
+    getCores() { return ${JSON.stringify(cores)}; }
+    preGetSetting(name) { return { fps: "show" }[name]; }
+  }`;
+  const page = createEmulatorDocument(
+    `data:text/javascript,${encodeURIComponent(player)}//`,
+    "blob:game",
+    "game",
+    "nes",
+  );
+  const script = pageScripts(page).find((body) => body.includes("EJS_paths"));
+  const blobs: Blob[] = [];
+  const window: { EJS_paths?: Record<string, string> } = {};
+  class PageUrl extends URL {
+    static override createObjectURL(blob: Blob) {
+      blobs.push(blob);
+      return "blob:wrapper";
+    }
+  }
+  runInNewContext(script ?? "", { Blob, URL: PageUrl, document: { baseURI: "http://localhost/" }, window });
+  expect(window.EJS_paths).toEqual({ "emulator.min.js": "blob:wrapper" });
+  const wrapper = (await blobs[0]?.text()) ?? "";
+  const { default: Player } = await import(/* @vite-ignore */ `data:text/javascript,${encodeURIComponent(wrapper)}`);
+  return new Player() as {
+    __romWeaverBuiltinControls?: Record<string, unknown>;
+    defaultControllers: Record<string, Record<string, unknown>>;
+    getCores: () => Record<string, string[]>;
+    initControlVars: () => string;
+    preGetSetting: (name: string) => string | undefined;
+  };
+};
+
+describe("EmulatorJS core choice", () => {
+  it("lists exactly the cores the lock ships", () => {
+    const locked = vendoredEmulatorFiles.flatMap(
+      (path) => /^cores\/(.+?)(?:-thread)?-wasm\.data$/.exec(path)?.[1] ?? [],
+    );
+
+    expect([...SHIPPED_CORES].sort()).toEqual(locked.sort());
+  });
+
+  it("offers only shipped cores", async () => {
+    const player = await loadWrappedPlayer({
+      n64: ["mupen64plus_next", "parallel_n64"],
+      nds: ["melonds", "desmume", "desmume2015"],
+      nes: ["fceumm", "nestopia"],
+      psx: ["pcsx_rearmed", "mednafen_psx_hw"],
+      sega32x: ["picodrive", "mednafen_vb"],
+      segaMD: ["genesis_plus_gx", "picodrive"],
+      segaMS: ["smsplus", "genesis_plus_gx", "picodrive"],
+      vb: ["beetle_vb", "mednafen_vb"],
+      ws: ["mednafen_wswan", "beetle_wswan"],
+    });
+
+    expect(player.getCores()).toEqual({
+      n64: ["mupen64plus_next"],
+      nds: ["melonds"],
+      nes: ["fceumm"],
+      psx: ["pcsx_rearmed"],
+      sega32x: ["picodrive"],
+      segaMD: ["genesis_plus_gx", "picodrive"],
+      segaMS: ["smsplus", "genesis_plus_gx", "picodrive"],
+      vb: ["beetle_vb"],
+      ws: ["mednafen_wswan"],
+    });
+  });
+
+  it("asks for the WebGL 2 core when saved settings hold no WebGL 2 choice", async () => {
+    const player = await loadWrappedPlayer();
+
+    expect(player.preGetSetting("webgl2Enabled")).toBe("enabled");
+    expect(player.preGetSetting("fps")).toBe("show");
+  });
+
+  it("snapshots the untouched built-in controllers before user defaults merge", async () => {
+    const player = await loadWrappedPlayer();
+    player.defaultControllers = { 0: { 0: { value: "changed", value2: "BUTTON_1" } } };
+
+    expect(player.__romWeaverBuiltinControls).toEqual({ 0: { 0: { value: "x", value2: "BUTTON_2" } } });
+    const playerControls = player.defaultControllers[0];
+    if (!playerControls) throw new Error("Expected player 0 default controls");
+    playerControls[0] = { value: "mutated", value2: "BUTTON_3" };
+    expect(player.__romWeaverBuiltinControls).toEqual({ 0: { 0: { value: "x", value2: "BUTTON_2" } } });
+  });
+});
+
+describe("emulator runtime helpers", () => {
+  it("maps only the shipped locales to EmulatorJS's localization files", () => {
+    expect(mapLocaleToEmulatorJsLanguage("pt-br")).toBe("pt");
+    expect(mapLocaleToEmulatorJsLanguage("de")).toBe("de");
+    expect(mapLocaleToEmulatorJsLanguage("es")).toBe("es");
+    expect(mapLocaleToEmulatorJsLanguage("en")).toBe("en");
+    expect(mapLocaleToEmulatorJsLanguage("fr")).toBe("fr");
+    expect(mapLocaleToEmulatorJsLanguage("id")).toBe("en");
+  });
+
+  it("resolves windowed aspect ratios and RetroArch indices", () => {
+    expect(resolveEmulatorAspectCss("nes", "auto")).toEqual({ aspectRatio: "4 / 3", stretch: false });
+    expect(resolveEmulatorAspectCss("nds", "1:1")).toEqual({ aspectRatio: "2 / 3", stretch: false });
+    expect(resolveEmulatorAspectCss("nes", "4:3")).toEqual({ aspectRatio: "4 / 3", stretch: false });
+    expect(resolveEmulatorAspectCss("nes", "16:9")).toEqual({ aspectRatio: "16 / 9", stretch: false });
+    expect(resolveEmulatorAspectCss("nes", "stretch")).toEqual({ aspectRatio: "auto", stretch: true });
+    expect(getEmulatorAspectRatioIndex("auto")).toBeUndefined();
+    expect(getEmulatorAspectRatioIndex("4:3")).toBe(0);
+    expect(getEmulatorAspectRatioIndex("16:9")).toBe(1);
+    expect(getEmulatorAspectRatioIndex("1:1")).toBe(21);
+    expect(getEmulatorAspectRatioIndex("stretch")).toBe(24);
+  });
+});
 
 describe("emulatorBiosUrl", () => {
   it("starts an FDS game with the bundled FDS BIOS on any core", () => {
@@ -182,6 +420,27 @@ describe("emulatorBiosUrl", () => {
 
   it("gives other cores no BIOS", () => {
     expect(emulatorBiosUrl("nes", false)).toBeUndefined();
+  });
+});
+
+describe("prefetchEmulatorAssets", () => {
+  it("asks for a core under the URL that EmulatorJS uses", async () => {
+    const fetched = vi.fn(async (_url: string) => ({
+      json: async () => ({ buildStart: "2026-07-25T16:39:55+00:00" }),
+    }));
+    vi.stubGlobal("fetch", fetched);
+    vi.stubGlobal("document", { baseURI: "https://app.test/" });
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+
+    prefetchEmulatorAssets("nes");
+
+    await vi.waitFor(() =>
+      expect(fetched.mock.calls.map(([url]) => url)).toContain(
+        "https://app.test/emulatorjs/data/cores/fceumm-thread-wasm.data?v=2026-07-25T16%3A39%3A55%2B00%3A00",
+      ),
+    );
   });
 });
 
@@ -218,10 +477,32 @@ describe("dolphin support", () => {
     expect(other).not.toContain("EJS_externalFiles");
   });
 
+  it("gives a Wii disc Wii Remote controls and no GameCube card", () => {
+    // The labels of everything on a disc's pad.
+    const padLabels = (wii: boolean) => {
+      const { left, right, shoulders, middle } = padSpec(padSystem("dolphin", wii));
+      return [...shoulders.left, ...shoulders.right, ...middle, ...left.controls, ...right.controls].flatMap((item) =>
+        "text" in item ? [item.text] : [],
+      );
+    };
+    const gameCube = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game", "dolphin");
+    expect(padLabels(false)).toEqual(expect.arrayContaining(["A", "B", "X", "Y", "L", "R", "Z", "C", "Stick"]));
+    expect(gameCube).toContain("Could not put the save on the GameCube card");
+    const wii = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game", "dolphin", { wii: true });
+    expect(padLabels(true)).toEqual(expect.arrayContaining(["A", "B", "1", "2", "Home", "Shake", "Tilt"]));
+    expect(wii).toContain('13: "SHAKE", 15: "HOME"');
+    expect(padLabels(true)).not.toContain("C");
+    expect(wii).not.toContain("Could not put the save on the GameCube card");
+  });
+
   it("runs threaded and sets no dolphin-specific default option", () => {
     const config = readEmulatorConfig("dolphin");
     expect(config.EJS_threads).toBe(true);
-    expect(config.EJS_defaultOptions).toEqual({ ejs_threads: "enabled", webgl2Enabled: "enabled" });
+    expect(config.EJS_defaultOptions).toEqual({
+      ejs_threads: "enabled",
+      "save-state-location": "browser",
+      webgl2Enabled: "enabled",
+    });
   });
 });
 
@@ -239,6 +520,10 @@ describe("createEmulatorDocument", () => {
 
     expect(config.EJS_threads).toBe(false);
     expect(config.EJS_defaultOptions.ejs_threads).toBe("disabled");
+  });
+
+  it("leaves PlayStation CD turbo off, because it breaks games that depend on CD timing", () => {
+    expect(readEmulatorConfig("psx").EJS_defaultOptions).not.toHaveProperty("pcsx_rearmed_cd_turbo");
   });
 
   it("defaults Saturn to the 4 MB RAM expansion cartridge", () => {
@@ -270,15 +555,22 @@ describe("createEmulatorDocument", () => {
     const source = document.indexOf('const source = "rom-weaver-emulator"');
     const script = document.slice(document.lastIndexOf("(() => {", source), document.indexOf("})();", source) + 5);
     const messages: unknown[] = [];
+    let onMessage: ((event: unknown) => void) | undefined;
+    const parent = { postMessage: (message: unknown) => messages.push(message) };
     const window = {
-      parent: { postMessage: (message: unknown) => messages.push(message) },
-      addEventListener: () => undefined,
+      EJS_emulator: {},
+      parent,
+      addEventListener: (_kind: string, listener: typeof onMessage) => {
+        onMessage = listener;
+      },
     };
     const handlers = runInNewContext(`${script}; [EJS_onSaveSave, EJS_onLoadSave];`, {
       window,
       Uint8Array,
       ArrayBuffer,
     }) as [(payload: unknown) => void, () => void];
+    // The page has no stored save, so the player may send its own.
+    onMessage?.({ data: { gameId: checksum, kind: "load-sram", source: "rom-weaver-emulator" }, source: parent });
     handlers[0]({ save: new Uint8Array([1, 2]) });
     handlers[1]();
     expect(messages).toEqual([
@@ -290,7 +582,7 @@ describe("createEmulatorDocument", () => {
         gameLabel: `${checksum}.chd`,
         data: new Uint8Array([1, 2]),
       },
-      { source: "rom-weaver-emulator", kind: "request-load-sram", gameId: checksum, gameName: checksum },
+      { source: "rom-weaver-emulator", kind: "request-load-sram", gameId: checksum, gameName: checksum, history: true },
     ]);
   });
 
@@ -306,62 +598,137 @@ describe("createEmulatorDocument", () => {
     expect(document).toContain(`EJS_gameID = ${identity.gameId}`);
   });
 
-  it("copies settings saved under the bare checksum to the extension-bearing key", () => {
-    const checksum = "b".repeat(40);
-    const identity = createEmulatorGameIdentity({ checksum, fileName: "Game.iso" });
-    const document = createEmulatorDocument("/data/", "blob:game", identity.gameName, "segaSaturn", {
-      gameId: identity.gameId,
-      saveId: identity.saveId,
-    });
-    const script = document.split("<script>").find((part) => part.includes("const bare ="));
-    const store = new Map([[`ejs-${identity.gameId}-saturn-${checksum}-settings`, "saved"]]);
-    const localStorage = {
-      get length() {
-        return store.size;
-      },
-      key: (index: number) => [...store.keys()][index] ?? null,
-      getItem: (key: string) => store.get(key) ?? null,
-      setItem: (key: string, value: string) => void store.set(key, value),
-    };
-    runInNewContext(script?.split("</script>")[0] ?? "", { console, localStorage });
-    expect(store.get(`ejs-${identity.gameId}-saturn-${checksum}.iso-settings`)).toBe("saved");
-    expect(store.get(`ejs-${identity.gameId}-saturn-${checksum}-settings`)).toBe("saved");
+  it("leaves legacy localStorage migration to the app's settings store", () => {
+    const document = createEmulatorDocument("/data/", "blob:game", "game.iso", "segaSaturn");
+
+    expect(document).toContain("EJS_disableLocalStorage = true");
+    expect(document).not.toContain("const bare =");
+    expect(document).not.toContain("const hidden = [");
   });
 
-  it.each([
-    ["copies legacy BIN settings without bare settings", "psx", "legacy", null, null, "legacy"],
-    ["prefers legacy BIN settings", "psx", "legacy", "bare", null, "legacy"],
-    ["falls back to bare settings", "psx", null, "bare", null, "bare"],
-    ["keeps existing ZIP settings", "psx", "legacy", "bare", "current", "current"],
-    ["copies BIN settings for a Saturn disc that now loads as a ZIP", "segaSaturn", "legacy", null, null, "legacy"],
-    ["does not copy BIN settings for another core", "segaMD", "legacy", null, null, undefined],
-    ["retains bare migration for another core", "segaMD", "legacy", "bare", null, "bare"],
-  ] as const)("%s", (_label, core, legacy, bare, current, expected) => {
-    const checksum = "c".repeat(40);
-    const identity = createEmulatorGameIdentity({ checksum, fileName: "Game.zip" });
-    const document = createEmulatorDocument("/data/", "blob:game", identity.gameName, core, {
-      gameId: identity.gameId,
-      saveId: identity.saveId,
-    });
-    const prefix = `ejs-${identity.gameId}-${core}-${checksum}`;
-    const store = new Map<string, string>();
-    if (bare !== null) store.set(`${prefix}-settings`, bare);
-    if (legacy !== null) store.set(`${prefix}.bin-settings`, legacy);
-    if (current !== null) store.set(`${prefix}.zip-settings`, current);
-    const original = new Map(store);
-    const localStorage = {
-      get length() {
-        return store.size;
+  it("passes resolved options, controls, theme, locale and aspect ratio into the player", () => {
+    const document = createEmulatorDocument("/data/", "blob:game", "game.nes", "nes", {
+      aspectRatio: "16:9",
+      backgroundColor: "#ece9e1",
+      backgroundInk: "#1a1d22",
+      cheats: [{ checked: true, code: "AAAA", desc: "Lives" }],
+      color: "#747bfa",
+      colorInk: "#0b1030",
+      controlScheme: "nes",
+      defaultControls: { 0: { 0: { gamepad: "BUTTON_1", keyCode: 65 } } },
+      defaultOptions: {
+        "ff-ratio": "2.0",
+        ejs_threads: "disabled",
+        fps: "show",
+        webgl2Enabled: "disabled",
+        yabause_addon_cartridge: "none",
       },
-      key: (index: number) => [...store.keys()][index] ?? null,
-      getItem: (key: string) => store.get(key) ?? null,
-      setItem: (key: string, value: string) => void store.set(key, value),
-    };
-    const script = document.split("<script>").find((part) => part.includes("const bare ="));
+      language: "pt-br",
+      muted: true,
+      volume: 0.25,
+    });
+
+    expect(document).toContain('<html lang="pt">');
+    expect(document).toContain('EJS_language = "pt"');
+    expect(document).toContain('EJS_color = "#747bfa"');
+    expect(document).toContain('EJS_backgroundColor = "#ece9e1"');
+    expect(document).toContain('EJS_controlScheme = "nes"');
+    expect(document).toContain("EJS_volume = 0.25");
+    expect(document).toContain("EJS_retroarchOpts = { aspect_ratio_index: 1 }");
+    expect(document).toContain('EJS_defaultControls = {"0":{"0":{"value":65,"value2":"BUTTON_1"}}}');
+    expect(document).toContain(
+      '"save-state-location":"browser","ff-ratio":"2.0","fps":"show","yabause_addon_cartridge":"none"',
+    );
+    expect(document).toContain('"webgl2Enabled":"enabled","ejs_threads":"enabled"');
+    expect(document).toContain("#game .ejs_start_button{color:#0b1030!important}");
+    expect(document).toContain("#game,#game .ejs_loading_text{color:#1a1d22}");
+    expect(document).toContain("rgba(var(--ejs-primary-color), 1)");
+    expect(document).not.toContain("EJS_disableAutoLang");
+  });
+
+  it("omits RetroArch aspect options for PS2 and automatic aspect ratios", () => {
+    expect(
+      createEmulatorDocument("/data/", "blob:game", "game.iso", "tabstationtoo", { aspectRatio: "16:9" }),
+    ).not.toContain("EJS_retroarchOpts");
+    expect(createEmulatorDocument("/data/", "blob:game", "game.nes", "nes", { aspectRatio: "auto" })).not.toContain(
+      "EJS_retroarchOpts",
+    );
+  });
+
+  it("keeps the headless boot check isolated from every user setting", () => {
+    const document = createEmulatorDocument("/data/", "blob:game", "game.nes", "nes", {
+      aspectRatio: "16:9",
+      backgroundColor: "#ece9e1",
+      backgroundInk: "#1a1d22",
+      cheats: [{ checked: true, code: "AAAA", desc: "Lives" }],
+      color: "#747bfa",
+      colorInk: "#0b1030",
+      controlScheme: "nes",
+      defaultControls: EMULATOR_DEFAULT_CONTROLS,
+      defaultOptions: { fps: "show", yabause_addon_cartridge: "none" },
+      headless: true,
+      language: "de",
+      muted: true,
+      volume: 0.25,
+    });
+
+    expect(document).toContain("EJS_disableLocalStorage = true");
+    expect(document).toContain("EJS_volume = 0");
+    expect(document).toContain("EJS_noAutoFocus = true");
+    expect(document).toContain("EJS_startOnLoaded = true");
+    expect(document).not.toContain("EJS_defaultControls");
+    expect(document).not.toContain("EJS_controlScheme");
+    expect(document).not.toContain("EJS_color");
+    expect(document).not.toContain("EJS_backgroundColor");
+    expect(document).not.toContain("EJS_language");
+    expect(document).not.toContain("EJS_retroarchOpts");
+    expect(document).not.toContain("__romWeaverSettingsHooked");
+    expect(document).not.toContain("color:#0b1030");
+    expect(document).not.toContain('"fps":"show"');
+  });
+
+  it("restores duplicate cheats independently and applies mute in the interactive loadSettings hook", () => {
+    const document = createEmulatorDocument("/data/", "blob:game", "game.nes", "nes", {
+      cheats: [
+        { checked: true, code: "BBBB", desc: "Lives" },
+        { checked: false, code: "BBBB", desc: "Lives" },
+        { checked: true, code: "BBBB", desc: "Lives" },
+      ],
+      muted: true,
+    });
+    const script = pageScripts(document).find((part) => part.includes("savedCheats"));
     expect(script).toBeDefined();
-    runInNewContext(script?.split("</script>")[0] ?? "", { console, localStorage });
-    expect(store.get(`${prefix}.zip-settings`)).toBe(expected);
-    for (const [key, value] of original) expect(store.get(key)).toBe(value);
+    const cheatChanged = vi.fn();
+    const setVolume = vi.fn();
+    const emulator = {
+      cheatChanged,
+      cheats: [{ checked: false, code: "AAAA", desc: "Built in", is_permanent: true }] as Record<string, unknown>[],
+      loadSettings: vi.fn(),
+      muted: false,
+      setVolume,
+    };
+    const window: {
+      EJS_emulator?: typeof emulator;
+      addEventListener: () => void;
+      parent: Record<string, never>;
+    } = { addEventListener: () => undefined, parent: {} };
+    runInNewContext(script ?? "", { console, window });
+    window.EJS_emulator = emulator;
+
+    emulator.loadSettings();
+
+    expect(emulator).toMatchObject({ muted: true, settingsLoaded: true });
+    expect(setVolume).toHaveBeenCalledWith(0);
+    expect(emulator.cheats).toEqual([
+      { checked: false, code: "AAAA", desc: "Built in", is_permanent: true },
+      { checked: true, code: "BBBB", desc: "Lives" },
+      { checked: false, code: "BBBB", desc: "Lives" },
+      { checked: true, code: "BBBB", desc: "Lives" },
+    ]);
+    expect(cheatChanged.mock.calls).toEqual([
+      [true, "BBBB", 1],
+      [true, "BBBB", 3],
+    ]);
   });
 
   it.each([
@@ -372,13 +739,7 @@ describe("createEmulatorDocument", () => {
     const document = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game.nes", "nes")
       .replaceAll("<script>", openingTag)
       .replaceAll("</script>", closingTag);
-    const script = [...documentNodes(parseDocument(document))]
-      .filter((node) => node.tagName === "script" && node.sourceCodeLocation?.startTag)
-      .map((node) => {
-        const location = node.sourceCodeLocation;
-        return document.slice(location.startTag.endOffset, location.endTag?.startOffset ?? location.endOffset);
-      })
-      .find((body) => body.includes("wakeLock"));
+    const script = pageScripts(document).find((body) => body.includes("wakeLock"));
     expect(script).toBeDefined();
     const wakeLock = { request: vi.fn().mockRejectedValue(new DOMException("denied", "NotAllowedError")) };
     runInNewContext(script ?? "", { navigator: { wakeLock } });
@@ -393,10 +754,10 @@ describe("createEmulatorDocument", () => {
 
     expect(document).toContain("EJS_DEBUG_XX = false");
     expect(document).toContain("EJS_threads = true");
-    expect(document).toContain("webgl2Enabled: 'enabled'");
-    expect(document).toContain("ejs_threads: 'enabled'");
+    expect(document).toContain('"webgl2Enabled":"enabled"');
+    expect(document).toContain('"ejs_threads":"enabled"');
     expect(document).toContain("EJS_hideSettings = ['ejs_threads', 'webgl2Enabled']");
-    expect(document).toContain("EJS_disableLocalStorage = false");
+    expect(document).toContain("EJS_disableLocalStorage = true");
     expect(document).toContain("EJS_cacheConfig = { enabled: false }");
     expect(document).toContain("EJS_onSaveState");
     expect(document).toContain("EJS_onSaveSave");
@@ -430,6 +791,24 @@ describe("createEmulatorDocument", () => {
     expect(prepare).toHaveBeenCalledWith("game.nes");
   });
 
+  it("keeps every audio context the player makes, so it can be suspended", () => {
+    const document = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game.nes", "nes");
+    const script = document.split("<script>").find((part) => part.includes("bridge.takePrepared"));
+    const lent = { sampleRate: 48_000 };
+    const prepared = [lent, null];
+    const window: Record<string, unknown> = {
+      AudioContext: class {},
+      parent: { __romWeaverEmulatorAudio: { prepare: vi.fn(), takePrepared: () => prepared.shift() } },
+    };
+    runInNewContext(script?.split("</script>")[0] ?? "", { document: { addEventListener: () => undefined }, window });
+
+    const Context = window.AudioContext as new () => object;
+    const borrowed = new Context();
+    const own = new Context();
+
+    expect([...(window.__romWeaverAudioContexts as Set<object>)]).toEqual([borrowed, own]);
+  });
+
   it("keeps the borrowed audio context open when the player closes it", async () => {
     const document = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game.nes", "nes");
     const script = document.split("<script>").find((part) => part.includes("bridge.takePrepared"));
@@ -458,7 +837,7 @@ describe("createEmulatorDocument", () => {
     const window: Record<string, unknown> = { AudioContext: class {}, frameElement: { romWeaverAudioContext: lent } };
     runInNewContext(script?.split("</script>")[0] ?? "", { window });
 
-    // EmulatorJS reads the sample rate from a context that it closes at once, then the core makes its own.
+    // EmulatorJS reads the sample rate from a context it closes at once. The core then makes its own.
     const Context = window.AudioContext as new () => typeof lent;
     await new Context().close();
 
@@ -500,7 +879,7 @@ describe("createEmulatorDocument", () => {
     };
     window.EJS_emulator = emulator;
 
-    // A core without an OpenAL context, and one whose audio runs, have nothing to ask for.
+    // Nothing to ask for: a core without an OpenAL context, or one whose audio runs.
     emulator.checkStarted();
     emulator.Module.AL.currentCtx = { audioCtx: audio };
     emulator.checkStarted();
@@ -531,14 +910,6 @@ describe("createEmulatorDocument", () => {
     expect(document).not.toContain("__romWeaverEmulatorAudio");
     expect(document).not.toContain("const hidden = [");
     expect(document.indexOf("host.romWeaverAudioContext")).toBeLessThan(document.indexOf("loader.js"));
-  });
-
-  it("clears both hidden settings before the loader runs", () => {
-    const document = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game.nes", "nes");
-
-    expect(document).toContain("const hidden = ['ejs_threads', 'webgl2Enabled'];");
-    expect(document).toContain("for (const name of stale) delete stored.settings[name];");
-    expect(document.indexOf("const hidden = [")).toBeLessThan(document.indexOf("loader.js"));
   });
 
   it("names every EmulatorJS bar button from its own text", () => {
@@ -577,7 +948,7 @@ describe("createEmulatorDocument", () => {
   it("reports playback only after the emulator starts", () => {
     const document = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game.nes", "nes");
     const script = document.slice(
-      document.indexOf("window.__romWeaverGameStarted = false"),
+      document.indexOf("let preBootSave = null;"),
       document.indexOf("window.__romWeaverVisibilityPaused"),
     );
     const window: { __romWeaverGameStarted?: boolean } = {};
@@ -590,6 +961,21 @@ describe("createEmulatorDocument", () => {
     start();
     expect(window.__romWeaverGameStarted).toBe(true);
     expect(requests).toEqual(["game-started", "request-load-sram"]);
+  });
+
+  it("times only the player that a file load opens", () => {
+    const document = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game.nes", "nes");
+    const script = document.slice(
+      document.indexOf("let preBootSave = null;"),
+      document.indexOf("window.__romWeaverVisibilityPaused"),
+    );
+    const debug = vi.fn();
+    const parent = { __romWeaverStartupT0: 0, console: { debug }, performance: { now: () => 12 } };
+
+    runInNewContext(script, { window: { parent } });
+    runInNewContext(script, { window: { parent } });
+
+    expect(debug.mock.calls).toEqual([["[emulator-startup] core=nes phase=iframe-init elapsedMs=12"]]);
   });
 
   it("restarts the game after importing SRAM before reporting success", () => {
@@ -617,7 +1003,8 @@ describe("createEmulatorDocument", () => {
       parent,
     };
 
-    runInNewContext(script, { window });
+    // Loading the save starts the save check's timer.
+    runInNewContext(script, { setTimeout: () => undefined, window });
     onMessage?.({
       source: parent,
       data: {
@@ -712,6 +1099,75 @@ describe("createEmulatorDocument", () => {
     expect(emulator.paused).toBe(false);
   });
 
+  it("stops the game's audio while it is hidden, and restarts it when it returns", async () => {
+    const document = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game.gba", "gba");
+    const source = document.indexOf('const source = "rom-weaver-emulator"');
+    const script = document.slice(document.lastIndexOf("(() => {", source), document.indexOf("})();", source) + 5);
+    let onMessage: ((event: { source: unknown; data: unknown }) => void) | undefined;
+    let onTap: (() => void) | undefined;
+    // The page's own resume logic, which it registers on its window.
+    const page: { __romWeaverEmulatorAudio?: unknown; addEventListener: () => void } = {
+      addEventListener: () => undefined,
+    };
+    vi.stubGlobal("window", page);
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    vi.resetModules();
+    await import("../../src/public/react/emulator-audio-context.ts");
+    const parent = { __romWeaverEmulatorAudio: page.__romWeaverEmulatorAudio, postMessage: () => undefined };
+    const createAudio = () => {
+      const audio = {
+        resume: vi.fn(async () => undefined),
+        state: "running",
+        suspend: vi.fn(async () => {
+          audio.state = "suspended";
+        }),
+      };
+      return audio;
+    };
+    const audio = createAudio();
+    const interrupted = createAudio();
+    interrupted.state = "interrupted";
+    // A game the visitor paused makes no sound, but still holds the audio open.
+    const emulator = { pause: vi.fn(), paused: true, play: vi.fn() };
+    const window = {
+      __romWeaverAudioContexts: new Set([audio, interrupted]),
+      __romWeaverViewHidden: false,
+      EJS_emulator: undefined as typeof emulator | undefined,
+      addEventListener: (kind: string, listener: unknown) => {
+        if (kind === "message") onMessage = listener as typeof onMessage;
+        else onTap = listener as typeof onTap;
+      },
+      parent,
+    };
+    const visibility = (kind: string) =>
+      onMessage?.({ source: parent, data: { gameId: "game.gba", kind, source: "rom-weaver-emulator" } });
+
+    runInNewContext(script, { console, window });
+    // The game is still loading, so there is no emulator yet.
+    visibility("visibility-pause");
+    expect([audio.state, interrupted.state]).toEqual(["suspended", "suspended"]);
+
+    window.EJS_emulator = emulator;
+    visibility("visibility-resume");
+    expect(audio.resume).toHaveBeenCalledOnce();
+    expect(interrupted.resume).toHaveBeenCalledOnce();
+    expect(emulator.play).not.toHaveBeenCalled();
+
+    // Neither context reports running, so a tap asks again.
+    onTap?.();
+    expect(audio.resume).toHaveBeenCalledTimes(2);
+    visibility("visibility-pause");
+    onTap?.();
+    expect(audio.resume).toHaveBeenCalledTimes(2);
+
+    interrupted.state = "interrupted";
+    visibility("visibility-resume");
+    await vi.waitFor(() => expect(interrupted.resume).toHaveBeenCalledTimes(3));
+    expect(interrupted.suspend).toHaveBeenCalledTimes(2);
+  });
+
   /** The first script to hook `window.EJS_emulator`, which fixes EmulatorJS behaviors for every core. */
   const readPrepareScript = (gameName: string, core: string) => {
     const document = createEmulatorDocument("/emulatorjs/data/", "blob:game", gameName, core);
@@ -734,14 +1190,10 @@ describe("createEmulatorDocument", () => {
 
   it("turns on the core log as a 3DS game starts and passes Azahar's load error to the page", () => {
     const document = createEmulatorDocument("/data/", "blob:game", "abc.zcci", "3ds", { saveId: "abc" });
-    const scripts = [...documentNodes(parseDocument(document))]
-      .filter(
-        (node) => node.tagName === "script" && node.sourceCodeLocation?.startTag && node.sourceCodeLocation.endTag,
-      )
-      .map((node) =>
-        document.slice(node.sourceCodeLocation.startTag.endOffset, node.sourceCodeLocation.endTag.startOffset),
-      )
-      .filter((body) => body.includes("Object.defineProperty(window, 'EJS_emulator'"));
+    // The 3DS controls script also hooks the player. It needs a page to draw on and takes no part in the core log.
+    const scripts = pageScripts(document).filter(
+      (body) => body.includes("Object.defineProperty(window, 'EJS_emulator'") && !body.includes("const buttonNames"),
+    );
     const posted: unknown[] = [];
     const logged: string[] = [];
     const fakeConsole = { log: (...args: unknown[]) => logged.push(args.join(" ")) };
@@ -772,7 +1224,7 @@ describe("createEmulatorDocument", () => {
     const emulator = new FakeEmulatorJS();
     window.EJS_emulator = emulator;
 
-    expect(scripts).toHaveLength(4);
+    expect(scripts).toHaveLength(5);
     expect(emulator.startGame()).toBe("started");
     expect(emulator.debugAtStart).toBe(true);
     fakeConsole.log("[WARN] [GL]: Could not get screen dimensions.");
@@ -817,11 +1269,20 @@ describe("createEmulatorDocument", () => {
     ]);
   });
 
-  it("writes the default core options on a game's first launch", () => {
+  it("writes only genuine core options on a game's first launch", () => {
     const script = readPrepareScript("game.iso", "segaSaturn");
     let saved = "";
     class FakeEmulatorJS {
-      config = { defaultOptions: { ejs_threads: "disabled", yabause_addon_cartridge: "4M_ram" } };
+      config = {
+        defaultOptions: {
+          ejs_threads: "disabled",
+          fps: "show",
+          shader: "crt-beam",
+          webgl2Enabled: "enabled",
+          yabause_addon_cartridge: "4M_ram",
+          yabause_empty: "",
+        },
+      };
       getCoreSettings() {
         return saved;
       }
@@ -831,9 +1292,9 @@ describe("createEmulatorDocument", () => {
     const emulator = new FakeEmulatorJS();
     window.EJS_emulator = emulator;
 
-    expect(emulator.getCoreSettings()).toBe('ejs_threads = "disabled"\nyabause_addon_cartridge = "4M_ram"\n');
-    saved = 'yabause_addon_cartridge = "none"\n';
-    expect(emulator.getCoreSettings()).toBe(saved);
+    expect(emulator.getCoreSettings()).toBe('yabause_addon_cartridge = "4M_ram"\n');
+    saved = 'yabause_addon_cartridge = "none"\ncontroller-port-device-p1 = "1"\n';
+    expect(emulator.getCoreSettings()).toBe('yabause_addon_cartridge = "none"\n');
   });
 
   const readGameFileScript = (gameUrl: string, gameName: string, core: string) => {
@@ -1052,6 +1513,44 @@ describe("createEmulatorDocument", () => {
   });
 });
 
+describe("unpacking a disc bundle", () => {
+  const gameUrl = "blob:app/id#/Game.zip";
+
+  /** Run the hook with a fake player whose game download answers with one packed file. */
+  const download = async (url: string, keepPacked: boolean) => {
+    const script = pageScripts(createEmulatorDocument("/emulatorjs/data/", "blob:app/id", "Game.zip", "psx")).find(
+      (part) => part.includes("this.compression.decompress"),
+    );
+    const window: Record<string, unknown> = { EJS_gameUrl: gameUrl };
+    runInNewContext(script ?? "", { window });
+    const packed = new Uint8Array([1]);
+    const player = {
+      compression: {
+        decompress: async (_bytes: unknown, _progress: unknown, file: (name: string, bytes: unknown) => void) => {
+          file("game.m3u", packed);
+          file("game.cue", packed);
+        },
+      },
+      downloadFile: async (..._args: unknown[]) => ({ data: { files: [{ filename: "Game.zip", bytes: packed }] } }),
+      selectRomFile: (_names: string[], core: string) => core,
+    };
+    window.EJS_emulator = player;
+    const response = await player.downloadFile(url, "ROM", null, true, {}, false, false, keepPacked);
+    return { core: player.selectRomFile([], "pcsx_rearmed"), names: response.data.files.map((file) => file.filename) };
+  };
+
+  it("unpacks the game and has the playlist picked as for PlayStation", async () => {
+    await expect(download(gameUrl, false)).resolves.toEqual({ core: "psx", names: ["game.m3u", "game.cue"] });
+  });
+
+  it.each([
+    ["a core that takes its game packed", gameUrl, true],
+    ["another download", "blob:app/bios#/bios.zip", false],
+  ])("leaves %s as it came", async (_name, url, keepPacked) => {
+    await expect(download(url, keepPacked)).resolves.toMatchObject({ names: ["Game.zip"] });
+  });
+});
+
 describe("emulator game identity", () => {
   it("uses the ROM SHA-1 as the save key", () => {
     const checksum = "a9993e364706816aba3e25717850c26c9cd0d89d";
@@ -1111,10 +1610,475 @@ describe("emulator game identity", () => {
     expect(createEmulatorGameIdentity({ checksum, fileName: "game" }).gameName).toBe(checksum);
   });
 
+  it.each([
+    ["Game.SGX", "pce", ".sgx"],
+    ["Game.32X", "sega32x", ".32x"],
+  ])("keeps the extension of %s for its core", (fileName, core, extension) => {
+    const checksum = "a9993e364706816aba3e25717850c26c9cd0d89d";
+    expect(createEmulatorGameIdentity({ checksum, core, fileName }).gameName).toBe(`${checksum}${extension}`);
+  });
+
   it("rejects a non-SHA-1 identity", () => {
     expect(() => createEmulatorGameIdentity({ checksum: "12345678" })).toThrow(
       "The emulator game identity requires a SHA-1 checksum.",
     );
+  });
+});
+
+const textBytes = (value: string) => Uint8Array.from(value, (character) => character.charCodeAt(0));
+
+/** A NeoPop `.flash`/`.ngf` save: 8-byte header, then 8-byte block headers and each block's data. */
+const ngpFlash = (blocks: readonly (readonly number[])[]) => {
+  const total = 8 + blocks.reduce((sum, block) => sum + 8 + block.length, 0);
+  const bytes = new Uint8Array(total);
+  const view = new DataView(bytes.buffer);
+  view.setUint16(0, 0x0053, true);
+  view.setUint16(2, blocks.length, true);
+  view.setUint32(4, total, true);
+  let cursor = 8;
+  blocks.forEach((block, index) => {
+    view.setUint32(cursor, 0x1f0000 + index * 0x100, true);
+    view.setUint16(cursor + 4, block.length, true);
+    bytes.set(block, cursor + 8);
+    cursor += 8 + block.length;
+  });
+  return bytes;
+};
+
+/** A Mednafen state: a 32-byte header, then chunks of named fields with literal lengths. */
+const mednafenState = (chunks: readonly { name: string; fields: readonly (readonly [string, Uint8Array])[] }[]) => {
+  const header = new Uint8Array(32);
+  header.set(textBytes("MDFNSVST"));
+  const parts: Uint8Array[] = [header];
+  for (const { name, fields } of chunks) {
+    const entries = fields.map(([field, value]) => {
+      const fieldName = textBytes(field);
+      const entry = new Uint8Array(1 + fieldName.length + 4 + value.length);
+      entry[0] = fieldName.length;
+      entry.set(fieldName, 1);
+      new DataView(entry.buffer).setUint32(1 + fieldName.length, value.length, true);
+      entry.set(value, 1 + fieldName.length + 4);
+      return entry;
+    });
+    const bodyLength = entries.reduce((sum, entry) => sum + entry.length, 0);
+    const chunk = new Uint8Array(36 + bodyLength);
+    chunk.set(textBytes(name), 0);
+    new DataView(chunk.buffer).setUint32(32, bodyLength, true);
+    let cursor = 36;
+    for (const entry of entries) {
+      chunk.set(entry, cursor);
+      cursor += entry.length;
+    }
+    parts.push(chunk);
+  }
+  const state = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
+  let cursor = 0;
+  for (const part of parts) {
+    state.set(part, cursor);
+    cursor += part.length;
+  }
+  return state;
+};
+
+describe("Neo Geo Pocket flash saves", () => {
+  const ngpFlashApi = () => {
+    const [isNgpFlashSave, extractNgpFlash] = runInNewContext(
+      `${NGP_FLASH_SCRIPT}; [isNgpFlashSave, extractNgpFlash];`,
+      {
+        DataView,
+        String,
+        Uint8Array,
+      },
+    ) as [(bytes: Uint8Array | null) => boolean, (state: Uint8Array | null) => Uint8Array | null];
+    return { extractNgpFlash, isNgpFlashSave };
+  };
+
+  it("accepts valid saves of one or more blocks", () => {
+    const { isNgpFlashSave } = ngpFlashApi();
+    expect(isNgpFlashSave(ngpFlash([[1, 2, 3, 4]]))).toBe(true);
+    expect(isNgpFlashSave(ngpFlash([[1], [2, 3], [4, 5, 6]]))).toBe(true);
+  });
+
+  it.each([
+    ["empty", new Uint8Array(0)],
+    ["short", new Uint8Array([0x53, 0x00, 0x00, 0x00, 0x08, 0x00, 0x00])],
+    [
+      "wrong magic",
+      (() => {
+        const bytes = ngpFlash([[1]]);
+        bytes[0] = 0;
+        return bytes;
+      })(),
+    ],
+    [
+      "too many blocks",
+      (() => {
+        const bytes = ngpFlash([[1]]);
+        new DataView(bytes.buffer).setUint16(2, 257, true);
+        return bytes;
+      })(),
+    ],
+    [
+      "wrong total length",
+      (() => {
+        const bytes = ngpFlash([[1]]);
+        new DataView(bytes.buffer).setUint32(4, bytes.length + 1, true);
+        return bytes;
+      })(),
+    ],
+    ["trailing bytes", Uint8Array.from([...ngpFlash([[1]]), 0])],
+    ["truncated block data", ngpFlash([[1, 2, 3]]).slice(0, -1)],
+    ["missing block header", new Uint8Array([0x53, 0x00, 0x01, 0x00, 0x0c, 0x00, 0x00, 0x00, 0, 0, 0, 0])],
+    ["null", null],
+  ] as const)("rejects %s", (_label, bytes) => {
+    const { isNgpFlashSave } = ngpFlashApi();
+    expect(isNgpFlashSave(bytes as Uint8Array | null)).toBe(false);
+  });
+
+  it("reads the exact flash bytes out of a Mednafen state", () => {
+    const { extractNgpFlash } = ngpFlashApi();
+    const flash = ngpFlash([
+      [1, 2, 3, 4],
+      [5, 6],
+    ]);
+    const state = mednafenState([
+      { name: "CPU", fields: [["z80", new Uint8Array([9])]] },
+      {
+        name: "FLSH",
+        fields: [
+          ["flashdata", flash],
+          ["extra", new Uint8Array([7])],
+        ],
+      },
+    ]);
+    expect(extractNgpFlash(state)).toEqual(flash);
+  });
+
+  it("reads the flash out of EmulatorJS's RASTATE wrapper", () => {
+    const { extractNgpFlash } = ngpFlashApi();
+    const flash = ngpFlash([[1, 2, 3, 4]]);
+    const memory = mednafenState([{ name: "FLSH", fields: [["flashdata", flash]] }]);
+    const padding = (4 - (memory.length % 4)) % 4;
+    const wrapped = new Uint8Array(8 + 8 + memory.length + padding + 8);
+    const view = new DataView(wrapped.buffer);
+    wrapped.set(textBytes("RASTATE"), 0);
+    wrapped[7] = 1;
+    wrapped.set(textBytes("MEM "), 8);
+    view.setUint32(12, memory.length, true);
+    wrapped.set(memory, 16);
+    const end = 16 + memory.length + padding;
+    wrapped.set(textBytes("END "), end);
+    view.setUint32(end + 4, 0, true);
+    expect(extractNgpFlash(wrapped)).toEqual(flash);
+  });
+
+  it.each([
+    [
+      "a state of another core",
+      mednafenState([{ name: "FLSH", fields: [["flashdata", ngpFlash([[1]])]] }]).fill(0, 0, 8),
+    ],
+    ["a state with no flash chunk", mednafenState([{ name: "CPU", fields: [["z80", new Uint8Array([1])]] }])],
+    ["a flash chunk with no flash data", mednafenState([{ name: "FLSH", fields: [["other", new Uint8Array([1])]] }])],
+    [
+      "a flash chunk with an invalid save",
+      mednafenState([{ name: "FLSH", fields: [["flashdata", new Uint8Array([1, 2, 3])]] }]),
+    ],
+    ["a truncated state", mednafenState([{ name: "FLSH", fields: [["flashdata", ngpFlash([[1]])]] }]).slice(0, -1)],
+    ["null", null],
+  ] as const)("returns no flash for %s", (_label, state) => {
+    const { extractNgpFlash } = ngpFlashApi();
+    expect(extractNgpFlash(state as Uint8Array | null)).toBeNull();
+  });
+});
+
+describe("pre-boot save staging", () => {
+  const bridgeScript = (core: string, gameName: string) => {
+    const document = createEmulatorDocument("/emulatorjs/data/", "blob:game", gameName, core, { saveId: gameName });
+    const source = document.indexOf('const source = "rom-weaver-emulator"');
+    return document.slice(document.lastIndexOf("(() => {", source), document.indexOf("})();", source) + 5);
+  };
+
+  const runBridge = (
+    core: string,
+    {
+      existingFiles = [],
+      fileName,
+      gameName = "abc",
+      selectedCore,
+      writeError,
+    }: {
+      existingFiles?: string[];
+      fileName?: string;
+      gameName?: string;
+      selectedCore?: string;
+      writeError?: Error;
+    } = {},
+  ) => {
+    const messages: Record<string, unknown>[] = [];
+    const files = new Map<string, Uint8Array>(existingFiles.map((path) => [path, new Uint8Array([9])]));
+    const dirs = new Set(["/data", "/data/saves"]);
+    const calls: string[] = [];
+    let onMessage: ((event: { source: unknown; data: unknown }) => void) | undefined;
+    const FS = {
+      analyzePath: (path: string) => ({ exists: dirs.has(path) || files.has(path) }),
+      filesystems: { IDBFS: { queuePersist: () => undefined } },
+      mkdir: (path: string) => {
+        dirs.add(path);
+        calls.push(`mkdir:${path}`);
+      },
+      unlink: (path: string) => {
+        files.delete(path);
+        calls.push(`unlink:${path}`);
+      },
+      writeFile: (path: string, data: Uint8Array) => {
+        if (writeError) throw writeError;
+        files.set(path, new Uint8Array(data));
+        calls.push(`write:${path}`);
+      },
+    };
+    const parent = { postMessage: (message: Record<string, unknown>) => messages.push(message) };
+    const timers: (() => void)[] = [];
+    let state: Uint8Array | null = null;
+    const emulator = {
+      fileName,
+      gameManager: {
+        FS,
+        functions: { saveSaveFiles: () => undefined },
+        getFrameNum: () => 1,
+        getSaveFile: () => null,
+        getState: () => state,
+      },
+      getCore: () => selectedCore ?? EMULATORJS_SYSTEM_CORES[core] ?? core,
+      menu: { close: () => undefined },
+      started: false,
+      startGameCalls: 0,
+      startGame() {
+        this.startGameCalls += 1;
+        calls.push("startGame");
+      },
+    };
+    const window: Record<string, unknown> = {
+      parent,
+      addEventListener: (_kind: string, listener: typeof onMessage) => {
+        onMessage = listener;
+      },
+      performance: { now: () => 0 },
+    };
+    const context: Record<string, unknown> = {
+      ArrayBuffer,
+      DataView,
+      clearInterval: () => undefined,
+      console,
+      performance: { now: () => 0 },
+      setInterval: () => 0,
+      setTimeout: (callback: () => void) => {
+        timers.push(callback);
+        return timers.length;
+      },
+      String,
+      Uint8Array,
+      window,
+    };
+    runInNewContext(bridgeScript(core, gameName), context);
+    window.EJS_emulator = emulator;
+    const kinds = () => messages.map((message) => message.kind);
+    const send = (kind: string, data?: Uint8Array, extra: Record<string, unknown> = {}) =>
+      onMessage?.({
+        source: parent,
+        data: { gameId: gameName, kind, source: "rom-weaver-emulator", ...(data ? { data } : {}), ...extra },
+      });
+    const startGame = () => emulator.startGame();
+    const gameStart = () => {
+      emulator.started = true;
+      (context.EJS_onGameStart as () => void)();
+    };
+    const takeSave = () => (window.__romWeaverTakeSave as () => Record<string, unknown> | null)();
+    const runNextTimer = () => {
+      const callback = timers.shift();
+      if (!callback) throw new Error("No timer is due");
+      callback();
+    };
+    return {
+      calls,
+      emulator,
+      files,
+      gameStart,
+      kinds,
+      messages,
+      runNextTimer,
+      send,
+      setState: (next: Uint8Array | null) => {
+        state = next;
+      },
+      startGame,
+      takeSave,
+    };
+  };
+
+  it("stages a 32X .srm before startGame and replaces a stale one", () => {
+    const path = "/data/saves/PicoDrive/240pSuite_32X_1.0.srm";
+    const { calls, emulator, files, gameStart, kinds, send, startGame } = runBridge("sega32x", {
+      existingFiles: [path],
+      fileName: "240pSuite_32X_1.0.32x",
+    });
+    startGame();
+    expect(calls).toEqual([]);
+    expect(kinds()).toEqual(["request-load-sram"]);
+    send("load-sram", new Uint8Array([1, 2, 3]));
+    expect(calls).toEqual([`mkdir:/data/saves/PicoDrive`, `unlink:${path}`, `write:${path}`, "startGame"]);
+    expect(emulator.startGameCalls).toBe(1);
+    expect(Array.from(files.get(path) ?? [])).toEqual([1, 2, 3]);
+    gameStart();
+    expect(kinds()).toEqual(["request-load-sram", "game-started", "sram-loaded"]);
+  });
+
+  it.each(["segaMD", "segaMS"] as const)("stages a %s save before boot when PicoDrive is selected", (core) => {
+    const path = "/data/saves/PicoDrive/game.srm";
+    const { calls, emulator, files, gameStart, kinds, send, startGame } = runBridge(core, {
+      fileName: "game.md",
+      selectedCore: "picodrive",
+    });
+    startGame();
+    expect(calls).toEqual([]);
+    expect(kinds()).toEqual(["request-load-sram"]);
+    send("load-sram", new Uint8Array([1, 2, 3]));
+    expect(calls).toEqual([`mkdir:/data/saves/PicoDrive`, `write:${path}`, "startGame"]);
+    expect(emulator.startGameCalls).toBe(1);
+    expect(Array.from(files.get(path) ?? [])).toEqual([1, 2, 3]);
+    gameStart();
+    expect(kinds()).toEqual(["request-load-sram", "game-started", "sram-loaded"]);
+  });
+
+  it("leaves a Mega Drive game on Genesis Plus GX on the ordinary post-start save path", () => {
+    const { calls, gameStart, kinds, startGame } = runBridge("segaMD", {
+      fileName: "game.md",
+      selectedCore: "genesis_plus_gx",
+    });
+    startGame();
+    expect(calls).toEqual(["startGame"]);
+    expect(kinds()).toEqual([]);
+    gameStart();
+    expect(kinds()).toEqual(["game-started", "request-load-sram"]);
+  });
+
+  it("removes a stale staged save when the game has none", () => {
+    const path = "/data/saves/PicoDrive/240pSuite_32X_1.0.srm";
+    const { calls, emulator, files, gameStart, kinds, send, startGame } = runBridge("sega32x", {
+      existingFiles: [path],
+      fileName: "240pSuite_32X_1.0.32x",
+    });
+    startGame();
+    send("load-sram");
+    expect(calls).toEqual([`mkdir:/data/saves/PicoDrive`, `unlink:${path}`, "startGame"]);
+    expect(emulator.startGameCalls).toBe(1);
+    expect(files.has(path)).toBe(false);
+    gameStart();
+    expect(kinds()).toEqual(["request-load-sram", "game-started"]);
+  });
+
+  it("stages a Neo Geo Pocket .flash save and reads changes live from getState", () => {
+    const path = "/data/saves/Beetle NeoPop/asteroids.flash";
+    const saved = ngpFlash([[1, 2, 3, 4]]);
+    const changed = ngpFlash([
+      [5, 6],
+      [7, 8, 9],
+    ]);
+    const state = (flash: Uint8Array) => mednafenState([{ name: "FLSH", fields: [["flashdata", flash]] }]);
+    const { emulator, files, gameStart, kinds, send, setState, startGame, takeSave } = runBridge("ngp", {
+      fileName: "asteroids.ngp",
+    });
+    startGame();
+    expect(kinds()).toEqual(["request-load-sram"]);
+    expect(emulator.startGameCalls).toBe(0);
+    send("load-sram", saved);
+    expect(emulator.startGameCalls).toBe(1);
+    expect(Array.from(files.get(path) ?? [])).toEqual([...saved]);
+    gameStart();
+    expect(kinds()).toEqual(["request-load-sram", "game-started", "sram-loaded"]);
+    setState(state(changed));
+    const message = takeSave();
+    expect(message).toMatchObject({ kind: "save-sram" });
+    expect(Array.from(message?.data as Uint8Array)).toEqual([...changed]);
+  });
+
+  it("posts live Neo Geo Pocket flash changes from the save check", () => {
+    const saved = ngpFlash([[1]]);
+    const changed = ngpFlash([[2, 3]]);
+    const { gameStart, messages, runNextTimer, send, setState, startGame } = runBridge("ngp", {
+      fileName: "asteroids.ngp",
+    });
+    startGame();
+    send("load-sram", saved);
+    gameStart();
+    setState(mednafenState([{ name: "FLSH", fields: [["flashdata", changed]] }]));
+    runNextTimer();
+    const saves = messages.filter((message) => message.kind === "save-sram");
+    expect(saves).toHaveLength(1);
+    expect(Array.from(saves[0]?.data as Uint8Array)).toEqual([...changed]);
+  });
+
+  it("stages the .flash under the game name when EmulatorJS has no file name", () => {
+    const { files, gameStart, kinds, send, startGame } = runBridge("ngp", { gameName: "abc" });
+    startGame();
+    send("load-sram", ngpFlash([[1]]));
+    expect(files.has("/data/saves/Beetle NeoPop/abc.flash")).toBe(true);
+    gameStart();
+    expect(kinds()).toEqual(["request-load-sram", "game-started", "sram-loaded"]);
+  });
+
+  it("rejects an invalid Neo Geo Pocket flash before start and keeps saveLoaded false", () => {
+    const path = "/data/saves/Beetle NeoPop/asteroids.flash";
+    const { calls, emulator, files, gameStart, kinds, messages, send, setState, startGame, takeSave } = runBridge(
+      "ngp",
+      {
+        existingFiles: [path],
+        fileName: "asteroids.ngp",
+      },
+    );
+    startGame();
+    send("load-sram", new Uint8Array([0, 0, 0, 0, 0, 0, 0, 0]));
+    expect(calls).toEqual([`mkdir:/data/saves/Beetle NeoPop`, `unlink:${path}`, "startGame"]);
+    expect(emulator.startGameCalls).toBe(1);
+    expect(files.has(path)).toBe(false);
+    gameStart();
+    expect(kinds()).toEqual(["request-load-sram", "game-started", "sram-load-failed"]);
+    // A newly initialized flash header must not overwrite the stored save after a failed load.
+    setState(mednafenState([{ name: "FLSH", fields: [["flashdata", ngpFlash([[9]])]] }]));
+    expect(takeSave()).toBeNull();
+    send("visibility-pause");
+    expect(messages.filter((message) => message.kind === "save-sram")).toEqual([]);
+  });
+
+  it("reports a pre-boot save that cannot be staged as failed and does not overwrite the stored save", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    onTestFinished(() => error.mockRestore());
+    const { calls, emulator, gameStart, kinds, messages, send, startGame, takeSave } = runBridge("sega32x", {
+      fileName: "240pSuite_32X_1.0.32x",
+      writeError: new Error("disk full"),
+    });
+    startGame();
+    send("load-sram", new Uint8Array([1, 2, 3]));
+    expect(calls).toEqual(["mkdir:/data/saves/PicoDrive", "startGame"]);
+    expect(emulator.startGameCalls).toBe(1);
+    gameStart();
+    expect(kinds()).toEqual(["request-load-sram", "game-started", "sram-load-failed"]);
+    expect(takeSave()).toBeNull();
+    send("visibility-pause");
+    expect(messages.filter((message) => message.kind === "save-sram")).toEqual([]);
+  });
+
+  it("posts live Neo Geo Pocket flash changes when the view hides", () => {
+    const saved = ngpFlash([[1]]);
+    const changed = ngpFlash([[2, 3]]);
+    const { gameStart, messages, send, setState, startGame } = runBridge("ngp", { fileName: "asteroids.ngp" });
+    startGame();
+    send("load-sram", saved);
+    gameStart();
+    setState(mednafenState([{ name: "FLSH", fields: [["flashdata", changed]] }]));
+    send("visibility-pause");
+    const saves = messages.filter((message) => message.kind === "save-sram");
+    expect(saves).toHaveLength(1);
+    expect(Array.from(saves[0]?.data as Uint8Array)).toEqual([...changed]);
   });
 });
 

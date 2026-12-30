@@ -25,6 +25,20 @@ test("declines the site root, which is precached under its own name", () => {
   expect(routeDocumentCandidates("")).toEqual([]);
 });
 
+test("maps localized home and tool routes onto their built document pairs", () => {
+  expect(routeDocumentCandidates("/es")).toEqual(["es/index.html", "es.html"]);
+  expect(routeDocumentCandidates("/es/")).toEqual(routeDocumentCandidates("/es"));
+  expect(routeDocumentCandidates("/de/apply-rom-patches")).toEqual([
+    "de/apply-rom-patches/index.html",
+    "de/apply-rom-patches.html",
+  ]);
+  expect(routeDocumentCandidates("/pt-br/apply-cheats.html")).toEqual([
+    "pt-br/apply-cheats.html",
+    "pt-br/apply-cheats/index.html",
+  ]);
+  expect(routeDocumentCandidates("/pt-br/apply-cheats/index.html")).toEqual(["pt-br/apply-cheats/index.html"]);
+});
+
 test("emits keys the precache manifest can match, without a leading slash", () => {
   for (const candidate of routeDocumentCandidates("/ppf-undo")) {
     expect(candidate.startsWith("/")).toBe(false);

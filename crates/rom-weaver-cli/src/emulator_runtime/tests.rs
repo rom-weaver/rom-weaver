@@ -81,6 +81,7 @@ fn options(root: &Path, bytes: &[u8]) -> InstallCommand {
         archive: Some(source),
         sha256: Some(sha256_hex(bytes)),
         runtime_dir: Some(root.join("installed")),
+        force: false,
     }
 }
 
@@ -94,8 +95,22 @@ fn offline_install_verifies_files_and_preserves_existing_runtime() {
     assert_eq!(fs::read(&runtime.cores[0].path).unwrap(), b"fixture core");
     assert_eq!(runtime.retroarch_revision, "a".repeat(40));
     fs::write(args.archive.as_ref().unwrap(), b"not an archive").unwrap();
+    // An explicit archive is read and checked again, and a bad one changes nothing.
     assert!(
-        install(&args, false).unwrap()["message"]
+        install(&args, false)
+            .unwrap_err()
+            .to_string()
+            .contains("SHA-256 does not match; nothing installed")
+    );
+    assert_eq!(fs::read(&runtime.cores[0].path).unwrap(), b"fixture core");
+    let without_archive = InstallCommand {
+        archive: None,
+        sha256: None,
+        runtime_dir: args.runtime_dir.clone(),
+        force: false,
+    };
+    assert!(
+        install(&without_archive, false).unwrap()["message"]
             .as_str()
             .unwrap()
             .contains("already installed")
@@ -413,5 +428,91 @@ fn the_info_command_reports_the_verified_runtime() {
             .as_str()
             .unwrap()
             .starts_with("Verified the emulator runtime")
+    );
+}
+
+/// A license the table misses would stop a reinstall over a runtime a release pack installed.
+#[test]
+fn replaceable_license_files_match_the_runtime_pack_sources() {
+    let scripts = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts/emulator-runtime");
+    let sources: Value =
+        serde_json::from_slice(&fs::read(scripts.join("sources.json")).unwrap()).unwrap();
+    let packed = sources["cores"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|core| {
+            let names = core["licenses"].as_array()?;
+            let names = names.iter().map(|name| name.as_str().unwrap()).collect();
+            Some((core["id"].as_str().unwrap(), names))
+        })
+        .collect::<Vec<(&str, Vec<&str>)>>();
+    let listed = replaceable::CORE_LICENSES
+        .iter()
+        .map(|(id, names)| (*id, names.to_vec()))
+        .collect::<Vec<_>>();
+    assert_eq!(listed, packed);
+
+    let build = fs::read_to_string(scripts.join("build.sh")).unwrap();
+    for name in replaceable::FRONTEND_LICENSES {
+        assert!(
+            build.contains(&format!("runtime/licenses/{name}")),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn glibc_version_is_read_from_the_libc_banner() {
+    for (banner, version) in [
+        (
+            "GNU C Library (Debian GLIBC 2.31-13+deb11u11) stable release version 2.31.\n",
+            Some((2, 31)),
+        ),
+        (
+            "GNU C Library (GNU libc) development release version 2.39.9000.\n",
+            Some((2, 39)),
+        ),
+        ("release version 2", None),
+        ("release version unknown", None),
+        ("not a C library", None),
+    ] {
+        assert_eq!(glibc_version(banner.as_bytes()), version, "{banner}");
+    }
+}
+
+#[test]
+fn hosts_with_an_older_glibc_than_the_runtime_are_unsupported() {
+    let root = assert_fs::TempDir::new().unwrap();
+    let loader = root.path().join("ld-linux-x86-64.so.2");
+    assert!(unusable_glibc(&loader, true));
+    assert!(!unusable_glibc(&loader, false));
+
+    fs::write(&loader, "loader").unwrap();
+    assert!(!unusable_glibc(&loader, true), "unreadable version");
+    for (version, unusable) in [
+        ("2.9", true),
+        ("2.34", true),
+        ("2.35", false),
+        ("3.0", false),
+    ] {
+        fs::write(
+            root.path().join("libc.so.6"),
+            format!("stable release version {version}.\n"),
+        )
+        .unwrap();
+        assert_eq!(unusable_glibc(&loader, true), unusable, "{version}");
+    }
+}
+
+#[test]
+fn runtime_glibc_matches_the_limit_the_build_enforces() {
+    let verifier = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../scripts/emulator-runtime/verify-dependencies.mjs");
+    let (major, minor) = LINUX_RUNTIME_GLIBC;
+    assert!(
+        fs::read_to_string(verifier)
+            .unwrap()
+            .contains(&format!("GLIBC: \"{major}.{minor}\""))
     );
 }

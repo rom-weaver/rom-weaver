@@ -13,6 +13,7 @@ rom-weaver is a Rust workspace with a native CLI and a React webapp backed by a 
 - [Build and run the native CLI](#build-and-run-the-native-cli)
 - [Test and lint](#test-and-lint)
 - [Generated files](#generated-files)
+- [Translations](#translations)
 - [Dependencies](#dependencies)
   - [bzip2 backend](#bzip2-backend)
 - [Linked worktrees](#linked-worktrees)
@@ -25,16 +26,23 @@ rom-weaver is a Rust workspace with a native CLI and a React webapp backed by a 
 Install these system tools before the first build:
 
 - [mise](https://mise.jdx.dev/installing-mise.html), which installs and pins everything in [`.config/mise.toml`](../../.config/mise.toml) - including Rust and Node.js, so neither is a prerequisite here
-- CMake, Clang, and a native compiler toolchain
+- CMake, Ninja, pkg-config, Clang with libclang, and a native compiler toolchain. `mise run clippy`, `mise run ci`, and the pre-commit hook build with `--all-features`, which runs bindgen and needs libclang
 - [WASI SDK](https://github.com/WebAssembly/wasi-sdk/releases) v33 or newer for web builds
-- Brotli for optimized production WASM builds
 - ccache and sccache are installed by mise at the versions pinned in `.config/mise.toml`. ccache reuses compiled C objects and sccache reuses Rust compiler results, across target directories and worktrees. The pre-commit hook's Cargo checks take dependencies from sccache. They build workspace crates incrementally, which re-checks an edited crate faster
 
 On macOS with Homebrew:
 
 ```bash
-brew install mise cmake llvm brotli
+brew install mise cmake ninja pkg-config llvm
 ```
+
+On Ubuntu or Debian:
+
+```bash
+sudo apt-get install build-essential cmake ninja-build pkg-config clang libclang-dev
+```
+
+Windows cannot build the WASM module, because its compiler wrappers are Bash scripts. The native CLI builds there with MSVC, but the `mise` tasks expect a POSIX shell. Use Linux or macOS for webapp work.
 
 WASI SDK is detected in `/opt/wasi-sdk`, `/opt/homebrew/opt/wasi-sdk`, or `~/.local/toolchains/wasi-sdk-<version>`. Set `WASI_SDK_PATH` when it is installed elsewhere. That detection is [`scripts/wasm/detect-wasi-sdk.sh`](../../scripts/wasm/detect-wasi-sdk.sh), and it is POSIX shell rather than Node.js because mise [renders `[env]`][mise-env] before installing the tools it pins.
 
@@ -137,7 +145,14 @@ Run the complete local quality gate before submitting a change:
 mise run ci
 ```
 
-That task covers Rust formatting, Clippy, generated types, threaded-WASM guards, architecture and verification-selection checks, license inventory, dependency policy, unused dependencies, Markdown linting, workflow/shell/Dockerfile linting, Rust tests, the production WASM build, frontend linting, unit tests, browser/WASM tests, full-browser tests, webapp E2E, and the production frontend build.
+That task covers:
+
+- Rust formatting, Clippy, generated types, and threaded-WASM guards
+- architecture and verification-selection checks, license inventory, dependency policy, and unused dependencies
+- Markdown, workflow, shell, and Dockerfile linting
+- Rust tests and the production WASM build
+- frontend linting, unit tests, browser/WASM tests, full-browser tests, and webapp E2E
+- the production frontend build
 
 The frontend `lint` command is the source of truth for formatting, Oxlint and Biome (including complexity limits), TypeScript, browser compatibility, unused exports, copy/paste duplication, i18n catalog integrity, and the legacy-string audit. The pre-commit hook selects these and the Rust checks from the staged paths; CI runs its lint jobs over the whole tree.
 
@@ -160,9 +175,9 @@ npm --prefix packages/rom-weaver-webapp run test:browser
 
 Use the repository's browser-test runner instead of invoking browser Vitest directly; it isolates files and avoids browser-mode hangs in linked worktrees.
 
-The runner runs the smallest file alone first, then starts the slowest files first. It orders by the durations recorded in `packages/rom-weaver-webapp/scripts/browser-test-durations.json` and estimates unrecorded files from size. Update that file when a test's runtime changes a lot. A stale or missing entry changes the order and which CI leg runs a file, never whether it runs.
+The runner runs the file with the shortest recorded duration alone first, then starts the slowest files first. It orders by the durations recorded in `packages/rom-weaver-webapp/scripts/browser-test-durations.json` and estimates unrecorded files from size. Update that file when a test's runtime changes a lot. A stale or missing entry changes the order and which CI leg runs a file, never whether it runs.
 
-Files that cannot reach browser storage or workers are listed in `packages/rom-weaver-webapp/scripts/browser-test-storage-free-files.json`. A Chromium run gives them one shared Vitest process instead of one each, which saves a Vitest and Chrome start per file. A script test follows each listed file's imports and fails when one reaches storage or a worker. If the shared process fails or stalls, the runner runs its files alone, and only those results count.
+Files that cannot reach browser storage or workers are listed in `packages/rom-weaver-webapp/scripts/browser-test-storage-free-files.json`. A Chromium run gives them one shared Vitest process instead of one each. That saves a Vitest and Chrome start per file. A script test follows each listed file's imports. It fails when one reaches storage or a worker. If the shared process fails or stalls, the runner runs its files alone. Only those results count.
 
 `tests/browser/verify-boot.browser.test.js` boots the patched NES sample in a hidden EmulatorJS player. It needs the pinned EmulatorJS files in `packages/rom-weaver-webapp/vendor/emulatorjs/data`. The `test:browser` scripts fetch them with `node scripts/ensure-emulatorjs.mjs`. Run that command yourself before you run the file alone:
 
@@ -178,6 +193,14 @@ node scripts/run-browser-tests.mjs tests/browser/verify-boot.browser.test.js
 cd packages/rom-weaver-webapp
 node scripts/ensure-gamecube-test-dol.mjs
 node scripts/run-browser-tests.mjs tests/browser/emulator-dolphin.browser.test.js
+```
+
+`tests/browser/emulator-additional-systems.browser.test.js` boots homebrew ROMs for Atari 2600, PC Engine, and Virtual Boy. It also boots Neo Geo Pocket, WonderSwan, and Sega 32X ROMs. Their pinned URLs and hashes are in `scripts/ci/emulator-fixtures.json`. The ROMs are not committed; the `test:browser` scripts fetch and hash-check them into `packages/rom-weaver-webapp/vendor/test-roms/`. Fetch them before running that file alone:
+
+```bash
+cd packages/rom-weaver-webapp
+node scripts/ensure-emulator-test-roms.mjs
+node scripts/run-browser-tests.mjs tests/browser/emulator-additional-systems.browser.test.js
 ```
 
 The fast end-to-end gate is also available separately:
@@ -218,6 +241,33 @@ npm --prefix packages/rom-weaver-webapp run samples:generate
 
 Do not edit files under `packages/rom-weaver-webapp/src/wasm/generated/` or `docs/man/` manually.
 
+## Translations
+
+| What | Where | Languages |
+| --- | --- | --- |
+| UI text | English in `packages/rom-weaver-webapp/src/presentation/localization/messages.ts`, translations in the `.po` files under `locales/` beside it | `es` and `de` are complete. A missing `pt-br`, `id`, or `fr` message shows English. |
+| Guides | `docs/<language>/how-to/` | `de`, `es`, `fr`, `id`, and `pt-br` cover the guides whose `DOC_SOURCES` entries in `packages/rom-weaver-webapp/src/webapp/docs-routing.mjs` have a `locale` |
+
+Some English guides and UI strings have translations. When you change one, update them in the same pull request. If you cannot, list each stale file or message ID in the pull request description. No check finds stale text: the tests only confirm that a translation exists and is linked.
+
+For UI text, edit `messages.ts`, then update every `.po` file:
+
+```bash
+npm --prefix packages/rom-weaver-webapp run i18n:extract
+npm --prefix packages/rom-weaver-webapp run lint:i18n
+```
+
+Extraction rewrites `en.po`. In the other files it adds new messages without text. A reworded message keeps its old translation. `lint:i18n` fails on a missing `es` or `de` translation. In guides and help text, name controls as that language's interface shows them. A guide in a language the app does not have uses the English labels.
+
+To add a UI language:
+
+1. Add its code to `locales` in `packages/rom-weaver-webapp/lingui.config.ts`. Add an entry to `fallbackLocales` if it starts partial.
+2. Add its loader to `CATALOG_LOADERS` and its own name to `LOCALE_LABELS` in `catalog.ts`, beside `messages.ts`.
+3. Run `i18n:extract`, then translate the new `.po` file.
+4. Add the compiled `.ts` path beside the other locales in `scripts/ci/classify-changes.mjs`, and the code to `ROM_WEAVER_DEFAULT_LANGUAGE` in [Environment variables](../hosting/env-vars.md#webapp-container-defaults).
+
+To add a translated guide, put it at the English guide's path under `docs/<language>/`. Add a `DOC_SOURCES` entry with `locale` and `englishSlug`. Link it from `docs/README.md`, and extend the translated-guide cases in `packages/rom-weaver-webapp/tests/unit/docs-routing.test.ts`.
+
 ## Dependencies
 
 `.config/deny.toml` owns the dependency policy - advisories, licenses, and sources. Check it with:
@@ -229,7 +279,7 @@ mise run deny-advisories  # advisories only
 mise run machete          # unused Rust dependencies
 ```
 
-The two halves are split because CI treats them differently: licenses and sources gate the build, while advisories run in the deliberately non-gating [`security` job](ci.md#jobs) alongside `npm audit`. Findings show up as job annotations and a run summary, and are still expected to get fixed.
+The two halves are split because CI treats them differently: licenses and sources gate the build, while advisories run as deliberately non-gating scans in [`repo-lint`](ci.md#jobs), alongside `npm audit`. Findings show up as job annotations and a run summary, and are still expected to get fixed.
 
 New crates must resolve to an already-allowed license. When one does not, prefer a per-crate entry in `exceptions` over widening the global `allow` list, and write down why - a scoped entry keeps the next crate carrying that license from landing unnoticed.
 

@@ -8,17 +8,18 @@ import { getPrimaryInputAsset, type InputAsset, isChecksummableInputAsset } from
 import { shouldIdentifySource } from "../input/input-identification-policy.ts";
 import { getPreparedAssetFileName } from "./apply-source-staging.ts";
 import type { InputSession, StagedSource } from "./apply-workflow-state.ts";
-import { storeCalculatedChecksums, storePrecomputedChecksums } from "./asset-checksum-results.ts";
+import {
+  storeCalculatedChecksums,
+  storePrecomputedChecksums,
+  syncPrimaryAssetChecksums,
+} from "./asset-checksum-results.ts";
 import {
   calculateStandardInputChecksumsForFile,
   cloneChecksumRomProbe,
-  cloneChecksumVariants,
   cloneIdentification,
-  cloneRomType,
   getAssetDecompressionTimeMs,
   getAssetParentCompressions,
   getAssetSourceSize,
-  getInputAssetChecksums,
   getPatchFilePrecomputedChecksumMs,
 } from "./staged-source-checksums.ts";
 
@@ -180,16 +181,8 @@ const checksumStageAssets = async <TSource>(assets: InputAsset[], pass: StageChe
 
 /** Show the primary asset's checksums on the stage's own card. */
 const syncStageChecksums = <TSource>(stage: StagedSource<TSource>, assets: InputAsset[]): void => {
-  const primaryAsset = getPrimaryInputAsset(assets);
-  const primaryChecksums = getInputAssetChecksums(primaryAsset);
-  if (primaryChecksums) {
-    stage.state.checksums = primaryChecksums;
-    stage.state.checksumVariants = cloneChecksumVariants(primaryAsset?.checksumVariants);
-    stage.state.identification = cloneIdentification(primaryAsset?.identification);
-    stage.state.checksumTimeMs = primaryAsset?.checksumTimeMs;
-    stage.state.romProbe = cloneChecksumRomProbe(primaryAsset?.romProbe);
-    stage.state.romType = cloneRomType(primaryAsset?.romType);
-  }
+  const primaryAsset = syncPrimaryAssetChecksums(stage.state, assets);
+  if (primaryAsset) stage.state.romProbe = cloneChecksumRomProbe(primaryAsset.romProbe);
 };
 
 const finalizeApplyInputChecksums = async <TSource>(

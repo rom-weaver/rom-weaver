@@ -1,28 +1,39 @@
 import "./design-system/docs-route.css";
 import { ArrowUpToLine, ChevronLeft, ChevronRight } from "lucide-react";
-import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { type ComponentProps, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { DOC_PAGE_LOADERS, DOC_ROUTES } from "virtual:rom-weaver-docs";
 import { copyToClipboard } from "../lib/clipboard.ts";
 import { createLogger } from "../lib/logging.ts";
-import { CHANNEL_BADGE } from "./build-channel.ts";
+import { CHANNEL_BADGE, IS_PRODUCTION_CHANNEL } from "./build-channel.ts";
+import { LoadRetryNotice } from "./components/load-retry-notice.tsx";
 import { RelatedStrip } from "./components/related-strip.tsx";
 import { DocsToolLinks } from "./components/docs-tool-links.tsx";
 import { DocsConvertPicker } from "./components/docs-convert-picker.tsx";
-import { useRomWeaverAssetBaseUrl } from "../public/react/settings-context.tsx";
+import type { Localizer } from "../presentation/localization/index.ts";
+import { useRomWeaverAssetBaseUrl, useUiLocalizer } from "../public/react/settings-context.tsx";
+import { useLatestRef } from "../public/react/use-latest-ref.ts";
 import {
   createDocsSeoMetadata,
   DOC_LANGUAGE_NAMES,
   docLanguageAlternates,
+  docsRobotsContent,
   groupDocRoutes,
   readDocsSlugFromPathname,
 } from "./docs-routing.mjs";
 import { APP_BASE_PATH } from "./app-base.ts";
-import { appPathHref } from "./app-routes.ts";
+import { appPathHref, DOCS_PAGE_TITLE_ID } from "./app-routes.ts";
 import { findSearchLiteral, findSearchToken } from "./docs-search.mjs";
 import { AUTHORED_SAMPLE_BASE, rebaseRootUrls, retargetSampleUrls } from "./docs-sample-origin.ts";
 import { DocsBar } from "./docs-bar.tsx";
 import { focusMainLanding } from "./focus-main.ts";
-import { docShelfFor, docsLabelFor, useDocsAudience, type DocsAudience } from "./docs-navigation.tsx";
+import {
+  docShelfFor,
+  docsLabelFor,
+  docsNeighbours,
+  shelfTitle,
+  useDocsAudience,
+  type DocsAudience,
+} from "./docs-navigation.tsx";
 import { GITHUB_URL } from "./project-links.ts";
 import { useAppBaseUrl } from "./use-app-base-url.ts";
 import { useReadingProgress } from "./use-reading-progress.ts";
@@ -33,7 +44,7 @@ type DocRoute = (typeof DOC_ROUTES)[number];
 
 const logger = createLogger("docs-page");
 
-/** Translations are reached from their English guide, so shelves and reading order list only the originals. */
+/** Translations are reached from their English guide, so shelves list only the originals. */
 const ENGLISH_DOC_ROUTES = DOC_ROUTES.filter((route) => !route.locale);
 /** Shelves are fixed at build time; the route table never changes at runtime. */
 const DOC_SHELVES = groupDocRoutes(ENGLISH_DOC_ROUTES);
@@ -41,14 +52,38 @@ const DOC_SHELVES = groupDocRoutes(ENGLISH_DOC_ROUTES);
 const HUB_SLUG = "docs";
 const GITHUB_BASE_URL = GITHUB_URL.replace(/\/$/, "");
 
+const setDocumentMeta = (attribute: string, name: string, content: string) => {
+  let element = document.querySelector<HTMLMetaElement>(`meta[${attribute}="${name}"]`);
+  if (!element) {
+    element = document.createElement("meta");
+    element.setAttribute(attribute, name);
+    document.head.append(element);
+  }
+  element.setAttribute("content", content);
+};
+
 const syncDocsSeoMetadata = (route: DocRoute) => {
   const { canonicalUrl, metadata, title } = createDocsSeoMetadata(route, CHANNEL_BADGE);
+  const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+  const samePage = canonical?.getAttribute("href") === canonicalUrl;
   document.title = title;
   for (const [attribute, name, content] of metadata) {
     document.querySelector<HTMLMetaElement>(`meta[${attribute}="${name}"]`)?.setAttribute("content", content);
   }
   document.querySelector<HTMLMetaElement>('meta[property="og:type"]')?.setAttribute("content", "article");
-  document.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.setAttribute("href", canonicalUrl);
+  canonical?.setAttribute("href", canonicalUrl);
+  setDocumentMeta("name", "robots", docsRobotsContent(route.noindex === true, IS_PRODUCTION_CHANNEL ? "prod" : "dev"));
+  setDocumentMeta("property", "og:locale", route.ogLocale);
+  for (const element of document.querySelectorAll('meta[property="og:locale:alternate"]')) element.remove();
+  for (const locale of route.ogLocaleAlternates) {
+    const element = document.createElement("meta");
+    element.setAttribute("property", "og:locale:alternate");
+    element.setAttribute("content", locale);
+    document.head.append(element);
+  }
+  if (!samePage) {
+    for (const element of document.querySelectorAll('meta[property="article:modified_time"]')) element.remove();
+  }
 };
 
 const findDocsRoute = (slug: string) => {
@@ -95,16 +130,41 @@ const adoptPrerenderedDocsHtml = () => {
 
 adoptPrerenderedDocsHtml();
 
-const DocsMarkdown = ({ html }: { html: string }) => (
+const DocsMarkdown = ({ html, id, standfirst }: { html: string; id?: string; standfirst?: boolean }) => (
   <div
     className="docs-markdown"
     data-docs-markdown=""
+    data-docs-standfirst={standfirst ? "" : undefined}
+    id={id}
     // Committed repository Markdown, rendered to HTML at build time by
     // the same parser that feeds the prerendered page.
     // biome-ignore lint/security/noDangerouslySetInnerHtml: trusted repository Markdown is the page source
     dangerouslySetInnerHTML={{ __html: html }}
   />
 );
+
+const DocsArticleContent = ({
+  html,
+  locale,
+  onFiles,
+  slug,
+}: ComponentProps<typeof DocsConvertPicker> & { html: string; locale?: string }) => {
+  const heading = html.indexOf("</h1>");
+  if (heading === -1) return <DocsMarkdown html={html} />;
+  const titleEnd = heading + "</h1>".length;
+  // The 3DS guide explains which files need decompression before offering the picker.
+  const intro = slug === "docs/extract-z3ds" ? /^\s*<p\b[^>]*>[\s\S]*?<\/p>/.exec(html.slice(titleEnd)) : null;
+  const toolsStart = intro ? titleEnd + intro[0].length : titleEnd;
+  return (
+    <>
+      <DocsMarkdown html={html.slice(0, titleEnd)} id={DOCS_PAGE_TITLE_ID} />
+      {intro ? <DocsMarkdown html={intro[0]} standfirst /> : null}
+      <DocsConvertPicker onFiles={onFiles} slug={slug} />
+      <DocsToolLinks locale={locale} slug={slug} />
+      <DocsMarkdown html={html.slice(toolsStart)} standfirst={!intro} />
+    </>
+  );
+};
 
 const preloadDocsHtml = (slug?: string): Promise<void> => {
   const resolved = resolveDocsSlug(slug);
@@ -139,29 +199,65 @@ const warmDocsHtml = (slug: string) => {
   void preloadDocsHtml(slug).catch(() => undefined);
 };
 
-const useDocsHtml = (slug: string, active: boolean): string | undefined => {
+const reloadPage = () => window.location.reload();
+const holdsNothing = () => false;
+
+/** One guide's HTML, and whether its chunk failed to load. */
+const useDocsHtml = (slug: string, active: boolean, holdsWork: () => boolean) => {
   const cached = docsHtmlCache.get(slug);
   const [, forceRender] = useReducer((count: number) => count + 1, 0);
+  const [attempt, retry] = useReducer((count: number) => count + 1, 0);
+  const [failedSlug, setFailedSlug] = useState<string | null>(null);
+  const holdsWorkRef = useLatestRef(holdsWork);
   useEffect(() => {
     if (cached !== undefined) return;
     let live = true;
     preloadDocsHtml(slug).then(
       () => {
-        if (live) forceRender();
+        if (!live) return;
+        setFailedSlug(null);
+        forceRender();
       },
       () => {
+        if (!live) return;
+        const shown = active && readDocsSlugFromPathname(window.location.pathname, APP_BASE_PATH) === slug;
         // A visible guide can recover from a stale chunk manifest by asking
         // the server for its prerendered route, which carries current assets.
-        if (live && active && readDocsSlugFromPathname(window.location.pathname, APP_BASE_PATH) === slug) {
-          window.location.assign(window.location.href);
+        // That reload drops staged work, and offline it can lose the app too.
+        if (shown && navigator.onLine !== false && !holdsWorkRef.current()) {
+          logger.debug("Docs page reloads to recover from a failed load", { attempt, slug });
+          reloadPage();
+          return;
         }
+        setFailedSlug(slug);
       },
     );
     return () => {
       live = false;
     };
-  }, [active, cached, slug]);
-  return cached;
+  }, [active, attempt, cached, holdsWorkRef, slug]);
+  return { failed: cached === undefined && failedSlug === slug, html: cached, retry };
+};
+
+/** Stands in for an article whose HTML did not load. It shows the requested guide's title. */
+const DocsLoadFailed = ({
+  onReload,
+  onRetry,
+  route,
+}: {
+  onReload: () => void;
+  onRetry: () => void;
+  route: DocRoute;
+}) => {
+  const localizer = useUiLocalizer();
+  return (
+    <article className="docs-article" lang={route.locale}>
+      <h1>{route.label}</h1>
+      <div lang={localizer.locale}>
+        <LoadRetryNotice message={localizer.message("ui.loadFailed.guide")} onReload={onReload} onRetry={onRetry} />
+      </div>
+    </article>
+  );
 };
 
 /**
@@ -221,13 +317,17 @@ const SectionRail = ({
   initializing: boolean;
   route: DocRoute;
 }) => {
+  const localizer = useUiLocalizer();
   const appBaseUrl = useAppBaseUrl();
-  const parts = [{ id: null, label: "Introduction" }, ...route.sections];
+  const onThisPage = localizer.message("ui.docs.onThisPage");
+  const parts = [{ id: null, label: localizer.message("ui.docs.introduction") }, ...route.sections];
   return (
-    <nav aria-label="On this page" className={initializing ? "warp-rail is-initializing" : "warp-rail"}>
+    <nav aria-label={onThisPage} className={initializing ? "warp-rail is-initializing" : "warp-rail"}>
       <p className="warp-rail-title">
-        <span>{docShelfFor(route.slug)?.title ?? "On this page"}</span>
-        <span className="warp-rail-count">{`${activeIndex + 2} of ${parts.length}`}</span>
+        <span>{shelfTitle(docShelfFor(route.slug), localizer) ?? onThisPage}</span>
+        <span className="warp-rail-count">
+          {localizer.message("ui.docs.partOf", { current: activeIndex + 2, total: parts.length })}
+        </span>
       </p>
       <ol className="warp-rail-list">
         {parts.map((part, index) => (
@@ -256,11 +356,14 @@ const SectionRail = ({
 
 /** Links to the same guide in its other languages; renders nothing for a guide with no translation. */
 const DocsLanguageLinks = ({ slug }: { slug: string }) => {
+  const localizer = useUiLocalizer();
   const appBaseUrl = useAppBaseUrl();
   const others = docLanguageAlternates(slug).filter((alternate) => alternate.slug !== slug);
   if (others.length === 0) return null;
+  const label = localizer.message("ui.docs.languages");
   return (
-    <nav aria-label="Languages" className="docs-crumb">
+    <nav aria-label={label} className="docs-crumb">
+      <span aria-hidden="true">{`${label}:`}</span>
       {others.map((alternate) => (
         <a
           href={appPathHref(alternate.slug, appBaseUrl)}
@@ -350,12 +453,6 @@ const DocsFaqPreview = () => {
   );
 };
 
-/** Reading order is route order, which is the order the shelves themselves list. */
-const docsNeighbour = (slug: string, step: -1 | 1) => {
-  const index = ENGLISH_DOC_ROUTES.findIndex((entry) => entry.slug === slug);
-  return index < 0 ? undefined : ENGLISH_DOC_ROUTES[index + step];
-};
-
 /** One end-of-guide step: the direction it goes, and the page it lands on. */
 const OnwardLink = ({
   audience,
@@ -364,12 +461,14 @@ const OnwardLink = ({
 }: {
   audience: DocsAudience;
   direction: "next" | "previous";
-  route: DocRoute;
+  route: { label: string; slug: string };
 }) => {
+  const localizer = useUiLocalizer();
   const appBaseUrl = useAppBaseUrl();
+  const directionLabel = localizer.message(direction === "next" ? "ui.docs.next" : "ui.docs.previous");
   return (
     <a
-      aria-label={`${direction === "next" ? "Next" : "Previous"}: ${docsLabelFor(route, audience)}`}
+      aria-label={`${directionLabel}: ${docsLabelFor(route, audience)}`}
       className="docs-step"
       data-direction={direction}
       href={appPathHref(route.slug, appBaseUrl)}
@@ -383,7 +482,7 @@ const OnwardLink = ({
     >
       {direction === "previous" ? <ChevronLeft aria-hidden="true" /> : null}
       <span className="docs-step-copy">
-        <small>{direction === "next" ? "Next" : "Previous"}</small> <b>{docsLabelFor(route, audience)}</b>
+        <small>{directionLabel}</small> <b>{docsLabelFor(route, audience)}</b>
       </span>
       {direction === "next" ? <ChevronRight aria-hidden="true" /> : null}
     </a>
@@ -394,18 +493,18 @@ const OnwardLink = ({
  * The end of the guide: the way on, the way back, and (on phones, where the
  * sidebar is not there to glance at) the way back up.
  *
- * Reading order is route order, so the pair is the shelf's own sequence. A guide
+ * The pair follows the sidebar's order for the reader's audience. A guide
  * that closes on a hand-written onward link still keeps it - that link says why
  * to go somewhere, and these two say where you are in the sequence.
  */
 const ArticleEnd = ({ onSelectTab, slug }: { onSelectTab?: (id: string) => void; slug: string }) => {
+  const localizer = useUiLocalizer();
   const route = findDocsRoute(slug);
   const [audience] = useDocsAudience(slug);
-  const previous = docsNeighbour(slug, -1);
-  const next = docsNeighbour(slug, 1);
+  const { next, previous } = docsNeighbours(slug, audience);
   return (
     <footer className="docs-footer">
-      <nav aria-label="Guide pages" className="docs-onward">
+      <nav aria-label={localizer.message("ui.docs.guidePages")} className="docs-onward">
         {previous ? (
           <OnwardLink audience={audience} direction="previous" route={previous} />
         ) : (
@@ -414,7 +513,7 @@ const ArticleEnd = ({ onSelectTab, slug }: { onSelectTab?: (id: string) => void;
         {/* Scroll without changing the URL fragment; scrollTo honors the page scroll behavior. */}
         <button className="docs-to-top" onClick={() => window.scrollTo({ top: 0 })} type="button">
           <ArrowUpToLine aria-hidden="true" />
-          Back to top
+          {localizer.message("ui.docs.backToTop")}
         </button>
         {next ? <OnwardLink audience={audience} direction="next" route={next} /> : <span className="docs-step-gap" />}
       </nav>
@@ -425,10 +524,12 @@ const ArticleEnd = ({ onSelectTab, slug }: { onSelectTab?: (id: string) => void;
           rel="noreferrer"
           target="_blank"
         >
-          Suggest changes on GitHub
+          {localizer.message("ui.docs.suggestChanges")}
         </a>
       )}
-      {onSelectTab ? <RelatedStrip entryKey={route.englishSlug ?? route.slug} onSelectTab={onSelectTab} /> : null}
+      {onSelectTab ? (
+        <RelatedStrip entryKey={route.englishSlug ?? route.slug} locale={route.locale} onSelectTab={onSelectTab} />
+      ) : null}
     </footer>
   );
 };
@@ -453,19 +554,33 @@ const clearDocsHighlightParam = () => {
   window.history.replaceState(window.history.state, "", url);
 };
 
-const setDocsCopyState = (button: HTMLButtonElement, state: "copied" | "failed" | null) => {
+const DOCS_COPY_LABELS = { copied: "ui.docs.copied", failed: "ui.docs.copyFailed" } as const;
+
+const setDocsCopyState = (
+  button: HTMLButtonElement,
+  state: keyof typeof DOCS_COPY_LABELS | null,
+  localizer: Localizer,
+) => {
   if (state) button.dataset.copyState = state;
   else delete button.dataset.copyState;
+  const name = localizer.message(state ? DOCS_COPY_LABELS[state] : "ui.docs.copyCode");
   const label = button.querySelector<HTMLElement>("[data-docs-copy-label]");
-  if (label) label.textContent = state === "copied" ? "Copied" : state === "failed" ? "Copy failed" : "";
-  button.title = state === "copied" ? "Copied" : state === "failed" ? "Copy failed" : "Copy code";
-  button.setAttribute("aria-label", state === "copied" ? "Copied" : state === "failed" ? "Copy failed" : "Copy code");
+  if (label) label.textContent = state ? name : "";
+  button.title = name;
+  button.setAttribute("aria-label", name);
 };
 
-const highlightDocsTerm = (article: HTMLElement, query: string, sectionId: string | null) => {
-  for (const mark of article.querySelectorAll("mark.docs-search-highlight")) {
-    mark.replaceWith(document.createTextNode(mark.textContent ?? ""));
-  }
+const startsAtOrAfterHeading = (element: Element, heading: Element | null) =>
+  !heading ||
+  heading === element ||
+  Boolean(heading.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+const startsBeforeNextHeading = (element: Element, nextHeading: Element | null | undefined) =>
+  !nextHeading ||
+  nextHeading === element ||
+  Boolean(nextHeading.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_PRECEDING);
+
+const collectSectionTextNodes = (article: HTMLElement, sectionId: string | null): Text[] => {
   const heading = sectionId ? document.getElementById(sectionId) : null;
   const nextHeading = heading
     ? [...article.querySelectorAll("h2")].find(
@@ -478,18 +593,18 @@ const highlightDocsTerm = (article: HTMLElement, query: string, sectionId: strin
   while (node) {
     const textNode = node as Text;
     const parent = textNode.parentElement;
-    const afterHeading =
-      !heading ||
-      (parent &&
-        (heading === parent || Boolean(heading.compareDocumentPosition(parent) & Node.DOCUMENT_POSITION_FOLLOWING)));
-    const beforeNextHeading =
-      !nextHeading ||
-      (parent &&
-        (nextHeading === parent ||
-          Boolean(nextHeading.compareDocumentPosition(parent) & Node.DOCUMENT_POSITION_PRECEDING)));
-    if (parent && afterHeading && beforeNextHeading) textNodes.push(textNode);
+    if (parent && startsAtOrAfterHeading(parent, heading) && startsBeforeNextHeading(parent, nextHeading))
+      textNodes.push(textNode);
     node = walker.nextNode();
   }
+  return textNodes;
+};
+
+const highlightDocsTerm = (article: HTMLElement, query: string, sectionId: string | null) => {
+  for (const mark of article.querySelectorAll("mark.docs-search-highlight")) {
+    mark.replaceWith(document.createTextNode(mark.textContent ?? ""));
+  }
+  const textNodes = collectSectionTextNodes(article, sectionId);
   // An exact flag or phrase anywhere in the section beats an earlier fuzzy word.
   const literal = textNodes.find((textNode) => findSearchLiteral(textNode.nodeValue ?? "", query));
   for (const textNode of literal ? [literal] : textNodes) {
@@ -506,25 +621,37 @@ const highlightDocsTerm = (article: HTMLElement, query: string, sectionId: strin
   return null;
 };
 
+const useShownRoute = (targetRoute: DocRoute, ready: boolean, failed: boolean): DocRoute => {
+  // A navigation keeps the current article, rails, outline, and metadata while
+  // the new HTML chunk downloads. The reader stays on that guide until the new
+  // one can paint whole.
+  const lastReadyRoute = useRef(targetRoute);
+  if (ready) lastReadyRoute.current = targetRoute;
+  // Without its article a guide has no sections to outline or jump to.
+  const failedRoute = useMemo(() => (failed ? { ...targetRoute, sections: [] } : null), [failed, targetRoute]);
+  return failedRoute ?? (ready ? targetRoute : lastReadyRoute.current);
+};
+
 const DocsPage = ({
   active,
+  holdsWork = holdsNothing,
   onConvertFiles,
+  onReload = reloadPage,
   onSelectTab,
   slug,
 }: {
   active: boolean;
+  /** Whether a reload would drop files or unsaved changes in any tool. */
+  holdsWork?: () => boolean;
   onConvertFiles?: (files: File[]) => Promise<void>;
+  onReload?: () => void;
   onSelectTab?: (id: string) => void;
   slug: string;
 }) => {
+  const localizer = useUiLocalizer();
   const targetRoute = findDocsRoute(slug);
-  const targetHtml = useDocsHtml(targetRoute.slug, active);
-  // The reader stays on the guide they can see: a navigation to a page whose
-  // HTML chunk is still downloading keeps the current article (and its rails,
-  // outline, and metadata) until the new one is ready to paint whole.
-  const lastReadyRoute = useRef(targetRoute);
-  if (targetHtml !== undefined) lastReadyRoute.current = targetRoute;
-  const route = targetHtml === undefined ? lastReadyRoute.current : targetRoute;
+  const { failed, html: targetHtml, retry } = useDocsHtml(targetRoute.slug, active, holdsWork);
+  const route = useShownRoute(targetRoute, targetHtml !== undefined, failed);
   const routeHtml = docsHtmlCache.get(route.slug) ?? "";
   const hub = route.slug === HUB_SLUG;
   // One subscription for the page: the desktop rail and the phone docs bar
@@ -556,10 +683,9 @@ const DocsPage = ({
       button.type = "button";
       button.className = "docs-copy-button";
       button.dataset.docsCopy = "";
-      button.title = "Copy code";
-      button.setAttribute("aria-label", "Copy code");
       button.innerHTML =
         '<svg aria-hidden="true" class="docs-copy-icon" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path></svg><svg aria-hidden="true" class="docs-copy-check" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24"><path d="m20 6-11 11-5-5"></path></svg><span class="sr-only" data-docs-copy-label aria-live="polite"></span>';
+      setDocsCopyState(button, null, localizer);
       container.prepend(button);
       return button;
     });
@@ -568,7 +694,7 @@ const DocsPage = ({
       if (previous) clearTimeout(previous);
       const timer = setTimeout(() => {
         timers.delete(button);
-        setDocsCopyState(button, null);
+        setDocsCopyState(button, null, localizer);
       }, delay);
       timers.set(button, timer);
     };
@@ -578,12 +704,12 @@ const DocsPage = ({
         if (!value) return;
         copyToClipboard(value).then(
           () => {
-            setDocsCopyState(button, "copied");
+            setDocsCopyState(button, "copied", localizer);
             scheduleReset(button, 1100);
           },
           (error) => {
             logger.trace("Documentation code copy failed", { message: String(error) });
-            setDocsCopyState(button, "failed");
+            setDocsCopyState(button, "failed", localizer);
             scheduleReset(button, 1600);
           },
         );
@@ -596,9 +722,12 @@ const DocsPage = ({
       for (const timer of timers.values()) clearTimeout(timer);
       for (const button of buttons) button.remove();
     };
-  }, [active, html]);
+  }, [active, html, localizer]);
   useEffect(() => {
-    if (!active) return;
+    if (!active) {
+      setDocumentMeta("name", "robots", IS_PRODUCTION_CHANNEL ? "index, follow" : "noindex, nofollow");
+      return;
+    }
     syncDocsSeoMetadata(route);
   }, [active, route]);
   useEffect(() => setSampleBase(assetBaseUrl || AUTHORED_SAMPLE_BASE), [assetBaseUrl]);
@@ -641,35 +770,34 @@ const DocsPage = ({
         ) : null}
         <section className="docs-panel">
           {hub ? null : (
-            <nav aria-label="Breadcrumb" className="docs-crumb">
-              <a href={appPathHref(HUB_SLUG, appBaseUrl)}>Docs</a>
+            <nav aria-label={localizer.message("ui.docs.breadcrumb")} className="docs-crumb">
+              <a href={appPathHref(HUB_SLUG, appBaseUrl)}>{localizer.message("ui.nav.docs")}</a>
               <span aria-hidden="true">/</span>
-              <span>{docShelfFor(route.slug)?.title}</span>
+              <span>{shelfTitle(docShelfFor(route.slug), localizer)}</span>
             </nav>
           )}
           <DocsLanguageLinks slug={route.slug} />
-          {/* Keyed on the route so a guide switch remounts the article and
-              replays its entrance - that animation IS the page transition. */}
-          <article
-            className="docs-article"
-            key={route.slug}
-            lang={route.locale}
-            data-markdown-source={route.source}
-            data-page-turn={pageTurned ? "true" : undefined}
-          >
-            {/* The compiled Markdown renderer emits one h1. Keep its inline
-                markup while placing crawlable tool links directly below it. */}
-            {html.includes("</h1>") ? (
-              <>
-                <DocsMarkdown html={html.slice(0, html.indexOf("</h1>") + 5)} />
-                <DocsConvertPicker onFiles={onConvertFiles} slug={route.slug} />
-                <DocsToolLinks slug={route.englishSlug ?? route.slug} />
-                <DocsMarkdown html={html.slice(html.indexOf("</h1>") + 5)} />
-              </>
-            ) : (
-              <DocsMarkdown html={html} />
-            )}
-          </article>
+          {failed ? (
+            <DocsLoadFailed onReload={onReload} onRetry={retry} route={route} />
+          ) : (
+            /* Keyed on the route so a guide switch remounts the article and
+              replays its entrance - that animation IS the page transition. */
+            <article
+              className="docs-article"
+              key={route.slug}
+              lang={route.locale}
+              translate="yes"
+              data-markdown-source={route.source}
+              data-page-turn={pageTurned ? "true" : undefined}
+            >
+              <DocsArticleContent
+                html={html}
+                locale={route.locale}
+                onFiles={onConvertFiles}
+                slug={route.englishSlug ?? route.slug}
+              />
+            </article>
+          )}
           {hub ? <DocsFaqPreview /> : null}
           {hub ? <DocsIndex currentSlug={route.slug} onShelfToggle={onShelfToggle} openShelves={openShelves} /> : null}
           <ArticleEnd onSelectTab={onSelectTab} slug={route.slug} />
@@ -679,4 +807,4 @@ const DocsPage = ({
   );
 };
 
-export { DocsPage, preloadDocsHtml };
+export { DocsArticleContent, DocsPage, preloadDocsHtml };

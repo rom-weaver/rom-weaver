@@ -139,9 +139,8 @@ const createPatchTargetOptions = (romInputs: RomInputRowState[]) =>
       label: input.info.fileName || `Input ${input.order + 1}`,
       // A disc's primary track row carries the top-level source id (e.g.
       // `input-1`) instead of its per-asset id, so it cannot be resolved
-      // against the patchable assets by id. Target disc tracks by file name
-      // (which both the select and apply sides resolve); other input kinds
-      // keep their already-resolvable row id.
+      // against the patchable assets by id. Target disc tracks by file name, which both the select and
+      // apply sides resolve. Other input kinds keep their already-resolvable row id.
       value: input.kind === "track" ? input.info.fileName || input.id : input.id,
     }));
 
@@ -328,6 +327,7 @@ const buildOutputViewState = ({
     : null,
   options: outputOptions,
   outputHeader: activeSettings.output?.header || "auto",
+  outputSplitBin: !!activeSettings.output?.splitBin,
   pendingDownloadFileName,
   pendingDownloadSaved: hasPendingDownload && pendingDownloadSaved,
   resolvedOutputName: effectiveResolvedOutputName,

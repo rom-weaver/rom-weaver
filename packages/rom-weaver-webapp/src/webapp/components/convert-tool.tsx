@@ -26,7 +26,7 @@ const MODES: readonly { labelId: MessageId; mode: ConvertMode }[] = [
 const ConvertTool = ({ entry = "files", onSessionChange, onUseFilesInCreate, pageDrop }: ConvertToolProps) => {
   const localizer = useUiLocalizer();
   const [mode, setMode] = useState<ConvertMode>(entry);
-  // Each converter mounts when it first shows, then keeps its files while the other one shows.
+  // Each converter mounts when first shown, and keeps its files while hidden.
   const [opened, setOpened] = useState<readonly ConvertMode[]>([entry]);
   const [filesActive, setFilesActive] = useState(false);
   const [savesActive, setSavesActive] = useState(false);
@@ -47,6 +47,12 @@ const ConvertTool = ({ entry = "files", onSessionChange, onUseFilesInCreate, pag
     pickedRef.current = false;
     show(entry);
   }, [entry, show]);
+
+  // A page drop that names its converter shows that one.
+  const requestedMode = pageDrop?.convertMode;
+  useEffect(() => {
+    if (pageDrop?.convertMode) show(pageDrop.convertMode);
+  }, [pageDrop, show]);
 
   useEffect(() => onSessionChange?.(filesActive || savesActive), [filesActive, onSessionChange, savesActive]);
 
@@ -69,7 +75,7 @@ const ConvertTool = ({ entry = "files", onSessionChange, onUseFilesInCreate, pag
       return { files: handoff.files, id: handoff.id, onConsumed: () => setHandoff({ ...handoff, consumed: true }) };
     }
     // The page can still hold the drop that was just handed over.
-    if (target !== mode || pageDrop?.files === handoff?.files) return null;
+    if (target !== (requestedMode ?? mode) || pageDrop?.files === handoff?.files) return null;
     return pageDrop;
   };
 

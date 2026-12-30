@@ -33,7 +33,8 @@ pub use cancel::{
     CancellationToken, changes_committed, clear_in_progress_outputs, complete_in_progress_output,
     discard_in_progress_output, mark_changes_committed, process_cancellation_token,
     register_in_progress_output, register_live_temp_dir, remove_in_progress_outputs,
-    remove_live_temp_dirs, unregister_live_temp_dir, with_output_creation,
+    remove_live_temp_dirs, report_output_creation_progress, unregister_live_temp_dir,
+    with_output_creation,
 };
 pub use common_files::{
     ArchiveEntryKindFilter, COMMON_CONTAINER_FILE_EXTENSIONS, CONTAINER_FILTER_FILE_EXTENSIONS,
@@ -65,14 +66,17 @@ pub use error::{
 pub use error_codes::{
     ERROR_CODE_ARCHIVE_READ_FAILED, ERROR_CODE_ARCHIVE_STORAGE_FAILED, ERROR_CODE_CIA_ENCRYPTED,
     ERROR_CODE_CIA_UNSUPPORTED_TITLE, ERROR_CODE_CONTAINER_NOT_3DS,
-    ERROR_CODE_DISC_NOT_GAMECUBE_WII, ERROR_CODE_EXTRACT_ALL_ENTRIES_IGNORED,
-    ERROR_CODE_EXTRACT_AMBIGUOUS_ENTRIES, ERROR_CODE_EXTRACT_MAX_DEPTH_EXCEEDED,
-    ERROR_CODE_EXTRACT_NO_MATCHING_ENTRIES, ERROR_CODE_IO_STORAGE_FULL, ERROR_CODE_NO_ROM_HEADER,
-    ERROR_CODE_PATCH_CHECKSUM_MISMATCH, ERROR_CODE_PATCH_FILE_CHECKSUM_INVALID,
+    ERROR_CODE_DISC_NOT_GAMECUBE_WII, ERROR_CODE_DISC_NOT_PS1,
+    ERROR_CODE_EXTRACT_ALL_ENTRIES_IGNORED, ERROR_CODE_EXTRACT_AMBIGUOUS_ENTRIES,
+    ERROR_CODE_EXTRACT_MAX_DEPTH_EXCEEDED, ERROR_CODE_EXTRACT_NO_MATCHING_ENTRIES,
+    ERROR_CODE_INPUT_NOT_FOUND, ERROR_CODE_INVALID_ARGUMENTS, ERROR_CODE_IO_PERMISSION_DENIED,
+    ERROR_CODE_IO_STORAGE_FULL, ERROR_CODE_NO_ROM_HEADER, ERROR_CODE_OPERATION_UNSUPPORTED,
+    ERROR_CODE_OUTPUT_EXISTS, ERROR_CODE_PATCH_CHECKSUM_MISMATCH,
+    ERROR_CODE_PATCH_FILE_CHECKSUM_INVALID, ERROR_CODE_PATCH_SIZE_MISMATCH,
     ERROR_CODE_RESOURCE_OUT_OF_MEMORY, ERROR_CODE_SELECTION_CANCELLED,
     ERROR_CODE_TRIM_UNSUPPORTED_DISC, ERROR_CODE_TRIM_UNSUPPORTED_INPUT, ERROR_CODE_WORKFLOW_CODES,
     VALIDATION_CODE_EXTRACT_NO_CONTAINER, VALIDATION_CODE_WBFS_SIZE_MISMATCH, WorkflowErrorCode,
-    workflow_error_code,
+    failure_exit_code, workflow_error_code,
 };
 pub use formatting::format_human_bytes;
 pub use io::{
@@ -81,9 +85,10 @@ pub use io::{
     SharedBlockCacheReader, StagedOutput, TempPathAllocator, bounded_items_for_threads,
     check_output_available, copy_cancelable, copy_file_naming_paths,
     copy_file_retrying_interrupted, copy_retrying_interrupted, create_extract_output_file,
-    ensure_output_available, file_starts_with, files_equal, files_equal_cancelable,
-    native_file_identity_matches, ordered_streaming_compress, overwrite_refusal,
-    paths_refer_to_same_file, read_full, read_up_to, retry_interrupted,
+    create_private_dir_all, ensure_output_available, ensure_output_not_dangling, file_starts_with,
+    files_equal, files_equal_cancelable, input_not_found, native_file_identity_matches,
+    ordered_streaming_compress, overwrite_refusal, paths_refer_to_same_file, read_full, read_up_to,
+    retry_interrupted,
 };
 pub use media_topology::{
     ComponentId, ComponentRole, DetectionConfidence, DetectionEvidence, MediaComponent, MediaKind,
@@ -97,7 +102,10 @@ pub use originals::{kept_originals_dirs, register_originals_dir, unregister_orig
 pub use parallel_heap::{
     PARALLEL_HEAP_RESERVE_MAX_BYTES, parallel_heap_reserve, reserve_parallel_heap,
 };
-pub use patch_support::{checksum_validation_suffix, require_single_patch_file};
+pub use patch_support::{
+    checksum_validation_suffix, patch_checksum_mismatch, patch_size_mismatch,
+    require_single_patch_file,
+};
 pub use progress::{
     ContainerByteProgress, NoopProgressSink, OperationFamily, OperationStatus, ProgressEvent,
     ProgressSink, RecordingProgressSink, emit_container_running_progress, emit_variant_plan,

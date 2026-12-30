@@ -30,12 +30,13 @@ import { COMMIT, gh, OIDC_ISSUER } from "./verify-release-pr-build.mjs";
 export const RUNTIME_MANIFEST = "emulator-runtime-manifest.json";
 const SOURCES = new URL("../emulator-runtime/sources.json", import.meta.url);
 
-export const runtimeFiles = (platforms) =>
-  platforms.flatMap((platform) => [
-    `rom-weaver-emulator-${platform}.tar.gz`,
-    `rom-weaver-emulator-${platform}.tar.gz.sha256`,
-    `rom-weaver-emulator-sources-${platform}.tar.gz`,
-  ]);
+// `merge-emulator-sources.sh` leaves one source archive for all platforms.
+export const SOURCE_ARCHIVE = "rom-weaver-emulator-sources.tar.gz";
+
+export const runtimeFiles = (platforms) => [
+  ...platforms.flatMap((platform) => [`rom-weaver-emulator-${platform}.tar.gz`, `rom-weaver-emulator-${platform}.tar.gz.sha256`]),
+  SOURCE_ARCHIVE,
+];
 
 const readPlatforms = () => {
   const { platforms } = JSON.parse(readFileSync(SOURCES, "utf8"));

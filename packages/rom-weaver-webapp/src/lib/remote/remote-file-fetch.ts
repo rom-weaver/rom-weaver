@@ -8,15 +8,21 @@
 
 import { browserVfs } from "../../platform/browser/workflow-runtime-vfs-cleanup.ts";
 import { registerBrowserSourceCleanup } from "../../storage/browser/browser-source-primitives.ts";
+import { normalizeVirtualFileName, truncateToUtf8Bytes } from "../../storage/shared/file-name-normalization.ts";
 import { joinVfsPath } from "../../storage/vfs/path.ts";
 import { createVfsPathId } from "../../storage/vfs/path-id.ts";
 import { createLogger } from "../logging.ts";
 
 const logger = createLogger("remote-fetch");
 
+const DEFAULT_FILE_NAME = "download.bin";
 /** Hard guard against unbounded remote storage consumption. */
 const DEFAULT_MAX_BYTES = 4 * 1024 * 1024 * 1024;
 const OPFS_WRITE_CHUNK_SIZE = 8 * 1024 * 1024;
+/** Under the common 255-byte name limit, with room for the suffixes of extracted files such as ` (Track 01).bin`. */
+const STORED_NAME_MAX_BYTES = 200;
+/** The extension the engine detects a format by, with `.tar` kept for `.tar.gz` and its siblings. */
+const STORED_NAME_EXTENSION_REGEX = /(\.tar)?\.[^.]{1,16}$/i;
 
 type RemoteFetchErrorKind = "blocked" | "http" | "too-large" | "aborted";
 
@@ -40,6 +46,8 @@ type RemoteFetchProgress = {
 };
 
 type FetchRemoteFileOptions = {
+  /** Sent as the `Authorization` header, for a server that the visitor signed in to. */
+  authorization?: string;
   /** Fallback name when neither Content-Disposition nor the URL tail has one. */
   fallbackFileName?: string;
   maxBytes?: number;
@@ -87,14 +95,31 @@ function fileNameFromUrl(url: string): string | null {
 
 function sanitizeFileName(name: string): string {
   const sanitized = name.replace(/[/\\]/g, "-").trim();
-  return sanitized || "download.bin";
+  return sanitized || DEFAULT_FILE_NAME;
+}
+
+/** The on-disk name for a download. The engine reads the format and the output names from it. */
+function toStoredFileName(fileName: string): string {
+  const normalizedName = normalizeVirtualFileName(fileName, DEFAULT_FILE_NAME);
+  // Trimming can leave a dot segment, such as `..` from `_..`, which is not a file name.
+  const safeName = /^\.+$/.test(normalizedName) ? DEFAULT_FILE_NAME : normalizedName;
+  const textEncoder = new TextEncoder();
+  if (textEncoder.encode(safeName).byteLength <= STORED_NAME_MAX_BYTES) return safeName;
+  const extension = STORED_NAME_EXTENSION_REGEX.exec(safeName)?.[0] ?? "";
+  const stem = safeName.slice(0, safeName.length - extension.length);
+  return `${truncateToUtf8Bytes(stem, STORED_NAME_MAX_BYTES - textEncoder.encode(extension).byteLength)}${extension}`;
 }
 
 /** Fetch and check the status, turning the two network failure shapes into typed errors. */
-async function openRemoteResponse(url: string, signal: AbortSignal | undefined): Promise<Response> {
+async function openRemoteResponse(
+  url: string,
+  signal: AbortSignal | undefined,
+  authorization?: string,
+): Promise<Response> {
   let response: Response;
   try {
-    response = await fetch(url, { cache: "no-store", credentials: "omit", mode: "cors", signal });
+    const headers = authorization ? { Authorization: authorization } : undefined;
+    response = await fetch(url, { cache: "no-store", credentials: "omit", headers, mode: "cors", signal });
   } catch (error) {
     if (signal?.aborted) throw new RemoteFetchError("aborted", url, "download aborted");
     // A TypeError from fetch() is the CORS/network-failure shape.
@@ -207,9 +232,9 @@ async function drainResponseBody(
 }
 
 async function fetchRemoteFile(url: string, options: FetchRemoteFileOptions = {}): Promise<RemoteFile> {
-  const { fallbackFileName, maxBytes = DEFAULT_MAX_BYTES, onProgress, signal } = options;
+  const { authorization, fallbackFileName, maxBytes = DEFAULT_MAX_BYTES, onProgress, signal } = options;
   logger.debug(`fetching remote file: ${url}`);
-  const response = await openRemoteResponse(url, signal);
+  const response = await openRemoteResponse(url, signal, authorization);
   const totalBytes = readDeclaredLength(response);
   if (totalBytes !== null && totalBytes > maxBytes) {
     await response.body?.cancel().catch(() => undefined);
@@ -217,7 +242,9 @@ async function fetchRemoteFile(url: string, options: FetchRemoteFileOptions = {}
   }
   const fileName = resolveRemoteFileName(response, url, fallbackFileName);
 
-  const filePath = joinVfsPath(browserVfs.rootPath, "remote-fetch", `${createVfsPathId()}.bin`);
+  // One directory per download keeps equal names apart, and removing it removes the file.
+  const directoryPath = joinVfsPath(browserVfs.rootPath, "remote-fetch", createVfsPathId());
+  const filePath = joinVfsPath(directoryPath, toStoredFileName(fileName));
   let loadedBytes = 0;
   let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
   try {
@@ -256,7 +283,7 @@ async function fetchRemoteFile(url: string, options: FetchRemoteFileOptions = {}
     // Keep the public File shape expected by drop routing while letting worker staging reuse the OPFS
     // path directly instead of registering another virtual file view of the same bytes.
     Object.defineProperty(file, "filePath", { value: filePath });
-    const cleanup = registerBrowserSourceCleanup(file, () => browserVfs.remove(filePath));
+    const cleanup = registerBrowserSourceCleanup(file, () => browserVfs.remove(directoryPath));
     logger.debug(`fetched remote file: ${url} (${loadedBytes} bytes as ${fileName})`);
     return {
       cleanup,
@@ -266,7 +293,7 @@ async function fetchRemoteFile(url: string, options: FetchRemoteFileOptions = {}
     };
   } catch (error) {
     await reader?.cancel().catch(() => undefined);
-    await browserVfs.remove(filePath).catch(() => undefined);
+    await browserVfs.remove(directoryPath).catch(() => undefined);
     if (signal?.aborted && !(error instanceof RemoteFetchError)) {
       throw new RemoteFetchError("aborted", url, "download aborted");
     }
@@ -313,5 +340,5 @@ async function fetchRemoteFiles(entries: readonly RemoteFetchEntry[], signal?: A
   }
 }
 
-export type { RemoteFetchEntry, RemoteFetchErrorKind };
-export { fetchRemoteFiles, RemoteFetchError };
+export type { RemoteFetchEntry, RemoteFetchErrorKind, RemoteFile };
+export { fetchRemoteFile, fetchRemoteFiles, RemoteFetchError };

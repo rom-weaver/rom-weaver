@@ -146,8 +146,8 @@ const getExtensionLabel = (fileName: string) => {
   return extension ? `.${extension}` : "";
 };
 
-// A CD-mode CHD is a CD or a GD-ROM, so until its disc format is known, and while its
-// mode is not known, the label gets no extension, not a guess.
+// A CD-mode CHD is a CD or a GD-ROM. While its disc format or mode is unknown, the label gets no
+// extension rather than a guess.
 const getUncompressedChdLabel = (rawFileName: string, metadata: SourceMetadata | undefined) => {
   const chdMode = chdModeFromMetadata(metadata);
   if (chdMode !== "cd") return chdMode ? getExtensionLabel(rawFileName) : "";
@@ -205,7 +205,17 @@ const createOutputOptions = (
     value: option,
   }));
 
-const createApplyOutputOptions = createOutputOptions;
+/** With `splitBin` off a run merges a GDI into one BIN and a CUE, so it names those files. */
+const createApplyOutputOptions = (
+  compressionOptions: readonly string[],
+  source: GeneratedOutputSource | undefined,
+  splitBin: boolean,
+): OutputOption[] =>
+  createOutputOptions(compressionOptions, source).map((option) =>
+    !splitBin && option.label === GDI_DISC_LABEL
+      ? { ...option, label: `${CUE_TRACK_LABEL}/${CUE_SHEET_LABEL}` }
+      : option,
+  );
 
 /**
  * Compression-type options for the output "Options" panel. The uncompressed

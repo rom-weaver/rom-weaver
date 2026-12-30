@@ -127,7 +127,7 @@ fn write_patterned_file(path: &Path, len: usize) {
 }
 
 /// Random bytes, with a random length below `max_len`. `vec(any::<u8>(), ..)` builds and drops a
-/// proptest value per byte, which took over 20 seconds for each test that uses this.
+/// proptest value per byte. That costs over 20 seconds for each test that uses this.
 fn random_bytes(max_len: usize) -> impl Strategy<Value = Vec<u8>> {
     (0..max_len, any::<u64>()).prop_map(|(len, seed)| splitmix64_bytes(len, seed))
 }

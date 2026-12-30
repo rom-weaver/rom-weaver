@@ -14,7 +14,7 @@ pub const LOGICAL_SECTOR_SIZE: usize = 2048;
 
 /// The 12-byte sync pattern that begins every raw (`/2352`) Mode 1 / Mode 2
 /// physical sector: `00 FF*10 00`.
-const SYNC_PATTERN: [u8; 12] = [
+pub(crate) const SYNC_PATTERN: [u8; 12] = [
     0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00,
 ];
 

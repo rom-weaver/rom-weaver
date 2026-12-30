@@ -68,7 +68,7 @@ const LOAD_BEARING_UI_IDS = [
 
 describe("ui catalog", () => {
   it("covers the load-bearing chrome ids in every shipped locale", () => {
-    for (const locale of ["en", "es", "de"]) {
+    for (const locale of ["en", "es", "de", "fr", "id"]) {
       const catalog = MESSAGE_CATALOGS[locale];
       expect(catalog, locale).toBeTruthy();
       for (const id of LOAD_BEARING_UI_IDS) {
@@ -86,8 +86,14 @@ describe("ui catalog", () => {
     expect(pt.messageCount("ui.extract.downloadFiles", 3)).toBe("Baixar 3 arquivos como ZIP");
     expect(pt.message("ui.errorRecovery.memory")).toMatch(/^Feche outras abas/);
     expect(pt.message("ui.step.apply")).toBe("Aplicar");
-    // Other pages are not translated yet, so they read as English rather than a raw id.
+    // The short menu label is the same word in both languages.
     expect(pt.message("ui.nav.docs")).toBe(en.message("ui.nav.docs"));
+    expect(pt.message("ui.docs.chooseCompressedDisc")).toBe("Escolher um arquivo CHD ou RVZ");
+    expect(pt.message("ui.docs.toolApply")).toBe("Aplicar patches em ROMs");
+    expect(pt.message("error.PATCH_TARGET_MISMATCH")).toBe(
+      "Este patch foi feito para outra ROM. Escolha a ROM que ele espera.",
+    );
+    expect(pt.message("ui.settings.title")).toBe("Configurações");
   });
 
   it("translates the chrome for es/de instead of echoing English", () => {
@@ -104,6 +110,14 @@ describe("ui catalog", () => {
     expect(en.message("ui.step.apply")).toBe("Apply");
     expect(es.message("settings.byteUnits")).toBe("Unidades de tamaño de archivo");
     expect(de.message("settings.byteUnits")).toBe("Dateigrößeneinheiten");
+    const fr = createLocalizer("fr");
+    const id = createLocalizer("id");
+    expect(fr.message("ui.common.copy")).toBe("Copier");
+    expect(id.message("ui.common.copy")).toBe("Salin");
+    expect(fr.message("ui.step.apply")).toBe("Appliquer");
+    expect(id.message("ui.step.apply")).toBe("Terapkan");
+    expect(fr.message("settings.byteUnits")).toBe("Unités de taille de fichier");
+    expect(id.message("settings.byteUnits")).toBe("Satuan ukuran berkas");
   });
 
   it("falls back to English per-id for unknown ids in a partial locale", () => {
@@ -117,7 +131,7 @@ describe("ui catalog", () => {
     const es = createLocalizer("es");
     const de = createLocalizer("de");
     expect(getSettingsFieldLabel("accent", es)).toBe("Color de acento");
-    expect(getSettingsFieldLabel("weavePackage", es)).toBe("Paquete");
+    expect(getSettingsFieldLabel("weavePackage", es)).toBe("Qué incluye un weave compartido");
     expect(getSettingsFieldLabel("emulatorSaveStorageEnabled", de)).toBe(
       "Emulator-Spielstände auf diesem Gerät speichern",
     );
@@ -134,6 +148,12 @@ describe("messageCount", () => {
     // Spanish selects a distinct plural form and translates instead of echoing English.
     expect(es.messageCount("ui.patch.offCount", 1)).toMatch(/^1 parche está/);
     expect(es.messageCount("ui.patch.offCount", 2)).toMatch(/^2 parches están/);
+  });
+
+  it("counts one Find result in the singular", () => {
+    const en = createLocalizer("en");
+    expect(en.messageCount("ui.find.resultCount", 1)).toBe("1 result");
+    expect(en.messageCount("ui.find.resultCount", 2)).toBe("2 results");
   });
 
   it("states the real number of games that share a save layout", () => {
@@ -171,6 +191,8 @@ describe("LOCALE_OPTIONS", () => {
       "English",
       "Deutsch",
       "Español",
+      "Français",
+      "Bahasa Indonesia",
       "Português (Brasil)",
     ]);
   });
@@ -182,8 +204,9 @@ describe("LOCALE_OPTIONS", () => {
 
 describe("locale negotiation", () => {
   it("selects exact and regional catalog locales", () => {
-    expect(negotiateLocale(["fr", "DE-de"])).toBe("de-de");
-    expect(negotiateLocale(["not a locale", "fr"])).toBe("en");
+    expect(negotiateLocale(["fr", "DE-de"])).toBe("fr");
+    expect(negotiateLocale(["it", "DE-de"])).toBe("de-de");
+    expect(negotiateLocale(["not a locale", "it"])).toBe("en");
     expect(negotiateLocale()).toBe("en");
   });
 

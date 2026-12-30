@@ -28,12 +28,27 @@ impl CliApp {
             Commands::Compress(_)
             | Commands::Trim(_)
             | Commands::Save(SaveCommands::Set(_) | SaveCommands::Create(_)) => None,
-            Commands::Patch(PatchCommands::Apply(args)) if Self::plain_patch_plan(args) => None,
+            Commands::Patch(PatchCommands::Apply(args)) if self.plain_patch_plan(args) => None,
             Commands::Patch(PatchCommands::Apply(args)) => {
                 Some(self.plan_patch_apply_dry_run(args))
             }
-            Commands::Probe(args) => {
-                Some(self.plan_read_only_input("probe", OperationFamily::Command, &args.input))
+            Commands::Probe(args) => Some(self.plan_selecting_input(
+                "probe",
+                &args.input,
+                &SelectFlag {
+                    flag: "--select",
+                    select: &args.selection.select,
+                    no_extract: args.selection.no_extract,
+                },
+                true,
+            )),
+            #[cfg(not(target_arch = "wasm32"))]
+            Commands::Verify(args) | Commands::Tools(ToolsCommands::ChdVerify(args)) => {
+                let command = Self::command_name(command);
+                Some(match self.chd_verify_input_failure(args) {
+                    Some(report) => self.finish(command, report),
+                    None => self.read_only_dry_run(command),
+                })
             }
             Commands::Checksum(args) => {
                 // Check every input in order, as the real run reads them.
@@ -41,6 +56,18 @@ impl CliApp {
                     .chain(&args.more_inputs)
                     .find_map(|input| {
                         self.plan_readable_file("checksum", OperationFamily::Command, input)
+                            .or_else(|| {
+                                self.plan_unused_select(
+                                    "checksum",
+                                    input,
+                                    &SelectFlag {
+                                        flag: "--select",
+                                        select: &args.select,
+                                        no_extract: args.no_extract,
+                                    },
+                                    false,
+                                )
+                            })
                     });
                 Some(unreadable.unwrap_or_else(|| self.read_only_dry_run("checksum")))
             }
@@ -81,24 +108,24 @@ impl CliApp {
             Commands::Patch(PatchCommands::Undo(args)) => Some(self.plan_ppf_undo_dry_run(args)),
             Commands::Tools(ToolsCommands::Msu1(args)) => Some(self.plan_msu1_dry_run(args)),
             Commands::Header(HeaderCommands::Remove(args)) => {
-                let output = (args.output.as_path(), args.force);
+                let output = (args.output.as_path(), args.common.force);
                 Some(self.plan_header_tool_dry_run(command, &args.input, None, output))
             }
             Commands::Header(HeaderCommands::Add(args)) => Some(self.plan_header_tool_dry_run(
                 command,
                 &args.input,
                 args.from.as_deref(),
-                (args.output.as_path(), args.force),
+                (args.output.as_path(), args.common.force),
             )),
             Commands::Header(HeaderCommands::Repair(args)) => {
-                let output = (args.output.as_path(), args.force);
+                let output = (args.output.as_path(), args.common.force);
                 Some(self.plan_header_tool_dry_run(command, &args.input, None, output))
             }
             Commands::Header(HeaderCommands::N64ByteOrder(args)) => {
-                let output = (args.output.as_path(), args.force);
+                let output = (args.output.as_path(), args.common.force);
                 Some(self.plan_header_tool_dry_run(command, &args.input, None, output))
             }
-            Commands::Setup(args) => Some(self.plan_setup_dry_run(args)),
+            Commands::Setup(args) => Some(self.plan_full_database_dry_run("setup", args)),
             Commands::Identify(args) => Some(self.plan_identify_dry_run(args)),
             #[cfg(not(target_arch = "wasm32"))]
             Commands::Audit(args) => Some(self.plan_audit_dry_run(args)),
@@ -109,10 +136,39 @@ impl CliApp {
         }
     }
 
+    /// Plans a command that only reads one input and may pick a file inside it.
+    fn plan_selecting_input(
+        &self,
+        command: &str,
+        input: &Path,
+        selection: &SelectFlag<'_>,
+        stop_on_single_payload_codec: bool,
+    ) -> AppRunOutcome {
+        self.plan_readable_file(command, OperationFamily::Command, input)
+            .or_else(|| {
+                self.plan_unused_select(command, input, selection, stop_on_single_payload_codec)
+            })
+            .unwrap_or_else(|| self.read_only_dry_run(command))
+    }
+
+    /// Fail a plan whose `--select` no archive can use, as the real run does.
+    fn plan_unused_select(
+        &self,
+        command: &str,
+        input: &Path,
+        selection: &SelectFlag<'_>,
+        stop_on_single_payload_codec: bool,
+    ) -> Option<AppRunOutcome> {
+        let error = self
+            .plan_select(selection, &[input], stop_on_single_payload_codec)
+            .err()?;
+        Some(self.plan_failed(command, OperationFamily::Command, &error.to_string()))
+    }
+
     /// A plain apply already resolves its complete output/compression plan
     /// without network or persistent writes. More indirect forms are planned
     /// here before weave loading can download or extract a member.
-    fn plain_patch_plan(args: &PatchApplyCommand) -> bool {
+    fn plain_patch_plan(&self, args: &PatchApplyCommand) -> bool {
         args.bundle.is_none()
             && (!args.patches.is_empty() || !args.codes.is_empty())
             && args.emit_bundle.is_none()
@@ -121,6 +177,54 @@ impl CliApp {
                 path.extension()
                     .is_some_and(|ext| ext.eq_ignore_ascii_case("dcp"))
             })
+            && matches!(self.detect_weave_apply_source(args), Ok(None))
+    }
+
+    /// Check the flags that depend on whether there is a weave. A weave can add patches and cheats
+    /// this plan does not read, so what depends on them stays unchecked.
+    fn plan_weave_dependent_flags(&self, args: &PatchApplyCommand) -> Option<AppRunOutcome> {
+        match self.detect_weave_apply_source(args) {
+            Ok(Some(_)) => super::weave_apply::ensure_weave_patches_not_replaced(args)
+                .and_then(|()| {
+                    // Without extraction no archive opens, so nothing in the weave can use it.
+                    if args.no_extract {
+                        self.plan_patch_apply_select(args)?;
+                    }
+                    Ok(())
+                })
+                .err()
+                .map(|error| self.plan_patch_apply_error(error)),
+            Ok(None) => self.refuse_unwoven_apply_flags(args),
+            Err(error) => Some(self.plan_patch_apply_error(error)),
+        }
+    }
+
+    /// Refuse the flags a run without a weave refuses or leaves unused.
+    pub(super) fn refuse_unwoven_apply_flags(
+        &self,
+        args: &PatchApplyCommand,
+    ) -> Option<AppRunOutcome> {
+        if let Err(error) = super::weave_apply::ensure_no_weave_only_flag(args) {
+            return Some(self.plan_patch_apply_error(error));
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(outcome) = self.refuse_unused_cheat_flag(args, None) {
+            return Some(outcome);
+        }
+        let error = self.plan_patch_apply_select(args).err()?;
+        Some(self.plan_patch_apply_error(error))
+    }
+
+    /// Fail a `patch apply` plan with the exit code the error gives the real run.
+    fn plan_patch_apply_error(&self, error: RomWeaverError) -> AppRunOutcome {
+        let report = OperationReport::failed_with_error(
+            OperationFamily::Patch,
+            None,
+            "validate",
+            error,
+            None,
+        );
+        self.finish("patch-apply", report)
     }
 
     pub(super) fn plan_patch_apply_dry_run(&self, args: &PatchApplyCommand) -> AppRunOutcome {
@@ -133,6 +237,9 @@ impl CliApp {
             if let Some(outcome) = self.plan_readable_file(command, OperationFamily::Patch, patch) {
                 return outcome;
             }
+        }
+        if let Some(outcome) = self.plan_weave_dependent_flags(args) {
+            return outcome;
         }
         let mut downloads = Vec::new();
         if let Some(weave) = &args.bundle {
@@ -148,6 +255,27 @@ impl CliApp {
             self.plan_available_outputs(command, OperationFamily::Patch, &args.output, args.force)
         {
             return outcome;
+        }
+        if let Err(error) = self.plan_dcp_compression_input(args) {
+            return self.plan_patch_apply_error(error);
+        }
+        let msu1_pack = match Self::read_apply_msu1_pack(&args.msu1) {
+            Ok(pack) => pack,
+            Err(error) => {
+                return self.plan_patch_apply_error(error);
+            }
+        };
+        let msu1_sources = Self::msu1_source_paths(&args.msu1, msu1_pack.as_ref());
+        let output_check = args.output.as_deref().map_or(Ok(()), |output| {
+            Self::ensure_patch_output_preserves_sources(output, &msu1_sources, None)
+        });
+        let sources = std::iter::once(&args.input)
+            .chain(&args.patches)
+            .chain(args.bundle.iter().filter(|path| path.exists()));
+        if let Err(error) = output_check
+            .and_then(|()| Self::ensure_emit_weave_destination(args, sources, &msu1_sources))
+        {
+            return self.plan_patch_apply_error(error);
         }
         let mut writes = args
             .output
@@ -166,15 +294,8 @@ impl CliApp {
             ],
             ..PlanReportOptions::default()
         };
-        if let Err(error) = Self::plan_apply_msu1_dry_run(args, &mut options) {
-            let report = OperationReport::failed_with_error(
-                OperationFamily::Patch,
-                None,
-                "validate",
-                error,
-                None,
-            );
-            return self.finish(command, report);
+        if let Some(pack) = msu1_pack {
+            Self::plan_apply_msu1_dry_run(args, &pack, &mut options);
         }
         self.plan_report(
             command,
@@ -184,24 +305,22 @@ impl CliApp {
         )
     }
 
-    /// Add the `--msu1` copies to an apply plan. A pack that cannot be read fails the plan, as
-    /// it fails the apply; one that cannot be copied is a warning. Without an `-o` file, the
-    /// output name is not resolved here, so the plan only notes the copy.
+    /// Add the `--msu1` copies to an apply plan. A pack that cannot be copied is a warning.
+    /// Without an `-o` file, the output name is not resolved here, so the plan only notes the
+    /// copy.
     fn plan_apply_msu1_dry_run(
         args: &PatchApplyCommand,
+        pack: &super::msu1::Msu1Pack,
         options: &mut PlanReportOptions,
-    ) -> Result<()> {
-        let Some(pack) = Self::read_apply_msu1_pack(&args.msu1)? else {
-            return Ok(());
-        };
+    ) {
         let Some(rom) = args.output.as_deref().filter(|path| !path.is_dir()) else {
             options.notes.push(
                 "--msu1 copies the pack beside the output file, which dry run does not resolve without an -o file"
                     .to_string(),
             );
-            return Ok(());
+            return;
         };
-        match super::msu1::plan_apply_msu1_copy(&pack, Some(rom), args.force) {
+        match super::msu1::plan_apply_msu1_copy(pack, Some(rom), args.force) {
             Ok(plan) => {
                 options.writes.extend(
                     plan.target_paths()
@@ -213,7 +332,6 @@ impl CliApp {
             }
             Err(warning) => options.warnings.push(warning),
         }
-        Ok(())
     }
 
     fn plan_extract_dry_run(&self, args: &ExtractCommand) -> AppRunOutcome {
@@ -271,7 +389,7 @@ impl CliApp {
         &self,
         args: &ExtractCommand,
     ) -> std::result::Result<(), Box<OperationReport>> {
-        let context = self.context(args.threads);
+        let context = self.context(args.threading.threads);
         let threads = context.single_thread_execution();
         if args.output.exists() && !args.output.is_dir() {
             return Err(Box::new(OperationReport::failed_with_error(
@@ -287,9 +405,14 @@ impl CliApp {
             )));
         }
         let handler = self.probe_extract_container(&args.input, threads.clone())?;
+        if let Some(report) =
+            self.extract_parent_failure(&args.input, args.parent.as_deref(), handler.as_ref())
+        {
+            return Err(Box::new(report));
+        }
         let descriptor = handler.descriptor();
         // The real run ignores --split-bin, with a warning, for any other container.
-        let split_bin = args.split_bin && descriptor.matches_name("chd");
+        let split_bin = args.split_bin && Self::honors_split_bin(handler.as_ref());
         Self::expanded_extract_selections(
             handler.as_ref(),
             &args.input,
@@ -472,11 +595,8 @@ impl CliApp {
                 return outcome;
             }
         }
-        // Only a container is unpacked; a bare file is read in place.
-        if self
-            .containers
-            .probe(&args.input)
-            .is_some_and(|handler| !handler.is_self_contained_rom(&args.input))
+        // Only an unpacked container needs a free output directory.
+        if self.ingest_unpack_handler(&args.input).is_some()
             && let Err(error) =
                 super::ingest_command::ensure_ingest_output_free(&args.output, args.force)
         {
@@ -500,10 +620,140 @@ impl CliApp {
         )
     }
 
+    /// Refuses sources that exclude each other.
+    fn plan_patch_create_source_conflict(
+        &self,
+        args: &PatchCreateCommand,
+    ) -> Option<AppRunOutcome> {
+        let command = "patch-create";
+        if let Some(message) = patch_create::patch_source_conflict(args) {
+            return Some(self.plan_usage_failed(command, OperationFamily::Patch, message));
+        }
+        if let Err(error) = patch_create::refuse_cheat_with_other_source(args) {
+            return Some(self.finish(
+                command,
+                OperationReport::failed_with_error(
+                    OperationFamily::Patch,
+                    None,
+                    "prepare",
+                    error,
+                    None,
+                ),
+            ));
+        }
+        if args.modified.is_some() && !args.codes.is_empty() {
+            return Some(self.plan_usage_failed(
+                command,
+                OperationFamily::Patch,
+                "--modified cannot be combined with --code",
+            ));
+        }
+        None
+    }
+
+    /// The refusals that apply only to a run that writes a patch, not to `--plan`.
+    fn plan_patch_create_write_refusal(&self, args: &PatchCreateCommand) -> Option<AppRunOutcome> {
+        let command = "patch-create";
+        if args.output.is_none() {
+            return Some(self.plan_usage_failed(
+                command,
+                OperationFamily::Patch,
+                "patch create requires --output unless --plan is used",
+            ));
+        }
+        if let Some(message) = patch_create::missing_modified_source(args) {
+            return Some(self.plan_usage_failed(command, OperationFamily::Patch, message));
+        }
+        // --checksum-name renames the output after hashing the original, so only a name the
+        // run writes as given is checked.
+        if args.checksum_name {
+            return None;
+        }
+        if let Some(outcome) = self.plan_patch_create_input_refusal(args) {
+            return Some(outcome);
+        }
+        self.plan_available_outputs(command, OperationFamily::Patch, &args.output, args.force)
+    }
+
+    /// Refuses an output that is an input or a track of an input disc sheet.
+    fn plan_patch_create_input_refusal(&self, args: &PatchCreateCommand) -> Option<AppRunOutcome> {
+        let output = args.output.as_ref()?;
+        let error =
+            patch_create::ensure_output_is_not_an_input(args, args.modified.as_deref(), output)
+                .err()
+                .or_else(|| {
+                    std::iter::once(&args.original)
+                        .chain(args.modified.as_ref())
+                        .find_map(|input| {
+                            super::compress_trim_batch::ensure_output_is_not_a_sheet_file(
+                                input, output,
+                            )
+                            .err()
+                        })
+                })?;
+        Some(self.finish(
+            "patch-create",
+            OperationReport::failed_with_error(
+                OperationFamily::Patch,
+                None,
+                "validate",
+                error,
+                None,
+            ),
+        ))
+    }
+
+    /// Runs the real run's `--patch` input checks.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn plan_patch_create_patches_refusal(
+        &self,
+        args: &PatchCreateCommand,
+    ) -> Option<AppRunOutcome> {
+        if args.plan || args.patches.is_empty() {
+            return None;
+        }
+        let context = self.context(args.threading.threads);
+        let error = self.check_patch_create_patch_inputs(args, &context).err()?;
+        let report = OperationReport::failed_with_error(
+            OperationFamily::Patch,
+            None,
+            "validate",
+            error,
+            None,
+        );
+        Some(self.finish("patch-create", report))
+    }
+
+    /// Refuses a format-specific option that the output format cannot take.
+    fn plan_patch_create_format_refusal(&self, args: &PatchCreateCommand) -> Option<AppRunOutcome> {
+        // An unresolvable format is not validated by a dry run.
+        let resolution = self
+            .resolve_patch_create_format(args.format.as_deref(), args.output.as_ref()?)
+            .ok()?;
+        let message = patch_create::options_for_other_format(args, &resolution.format)?;
+        Some(self.plan_usage_failed("patch-create", OperationFamily::Patch, &message))
+    }
+
     fn plan_patch_create_dry_run(&self, args: &PatchCreateCommand) -> AppRunOutcome {
         let command = "patch-create";
+        if args.plan
+            && let Err(report) = patch_create::plan_modified_path(args, None)
+        {
+            return self.finish(command, *report);
+        }
+        if !args.plan
+            && let Some(outcome) = self.plan_patch_create_format_refusal(args)
+        {
+            return outcome;
+        }
         if let Some(outcome) =
             self.plan_readable_file(command, OperationFamily::Patch, &args.original)
+        {
+            return outcome;
+        }
+        // Ahead of the other inputs, as the real run refuses this before reading them.
+        if !args.plan
+            && let Some(outcome) = self.plan_patch_create_source_conflict(args)
         {
             return outcome;
         }
@@ -518,34 +768,13 @@ impl CliApp {
                 return outcome;
             }
         }
-        if let Some(message) = patch_create::patch_source_conflict(args) {
-            return self.plan_failed(command, OperationFamily::Patch, message);
-        }
-        if args.modified.is_some() && !args.codes.is_empty() {
-            return self.plan_failed(
-                command,
-                OperationFamily::Patch,
-                "--modified cannot be combined with --code",
-            );
-        }
-        if !args.plan && args.output.is_none() {
-            return self.plan_failed(
-                command,
-                OperationFamily::Patch,
-                "patch create requires --output unless --plan is used",
-            );
-        }
-        // --checksum-name renames the output after hashing the original, so only a name the
-        // run writes as given is checked.
         if !args.plan
-            && !args.checksum_name
-            && let Some(outcome) = self.plan_available_outputs(
-                command,
-                OperationFamily::Patch,
-                &args.output,
-                args.force,
-            )
+            && let Some(outcome) = self.plan_patch_create_write_refusal(args)
         {
+            return outcome;
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(outcome) = self.plan_patch_create_patches_refusal(args) {
             return outcome;
         }
         let writes = args
@@ -679,11 +908,54 @@ impl CliApp {
         Ok((output, plan, false))
     }
 
+    fn validate_ppf_undo_dry_run_output(
+        output: &Path,
+        force: bool,
+        compression: Option<&PatchApplyCompressionPlan>,
+        sources: &[PathBuf],
+    ) -> Result<()> {
+        let output_format = compression.map(|plan| plan.format.as_str());
+        for source in sources {
+            if rom_weaver_core::paths_refer_to_same_file(source, output) {
+                return Err(RomWeaverError::Validation(
+                    "patch undo output and source resolve to the same file; choose a different --output path"
+                        .to_string(),
+                ));
+            }
+            if rom_weaver_containers::is_split_disc_collision(source, output, output_format) {
+                return Err(RomWeaverError::Validation(format!(
+                    "patch undo output `{}` is a split sibling of source `{}`; choose a different --output path",
+                    output.display(),
+                    source.display()
+                )));
+            }
+        }
+        Self::check_tool_output_available(output, force)?;
+        if !compression.is_some_and(|plan| plan.format.eq_ignore_ascii_case("wbfs")) {
+            return Ok(());
+        }
+        rom_weaver_containers::wbfs_check_existing_outputs(output, force)?;
+        Ok(())
+    }
+
     fn plan_ppf_undo_dry_run(&self, args: &PpfUndoCommand) -> AppRunOutcome {
         let command = "patch-undo";
         for path in [&args.rom, &args.patch] {
             if let Some(outcome) = self.plan_readable_file(command, OperationFamily::Patch, path) {
                 return outcome;
+            }
+        }
+        for (flag, source, select) in [
+            ("--select", &args.rom, &args.select),
+            ("--patch-select", &args.patch, &args.patch_select),
+        ] {
+            let selection = SelectFlag {
+                flag,
+                select,
+                no_extract: args.no_extract,
+            };
+            if let Err(error) = self.plan_select(&selection, &[source.as_path()], false) {
+                return self.plan_failed(command, OperationFamily::Patch, &error.to_string());
             }
         }
         let planned = self.plan_ppf_undo_output(args);
@@ -693,13 +965,12 @@ impl CliApp {
                 return self.plan_failed(command, OperationFamily::Patch, &error.to_string());
             }
         };
-        for source in [&args.rom, &args.patch] {
-            if rom_weaver_core::paths_refer_to_same_file(source, &output) {
-                return self.plan_failed(command, OperationFamily::Patch,
-                    "PPF undo output and source resolve to the same file; choose a different --output path");
-            }
-        }
-        if let Err(error) = Self::check_tool_output_available(&output, args.force) {
+        if let Err(error) = Self::validate_ppf_undo_dry_run_output(
+            &output,
+            args.force,
+            compression.as_ref(),
+            &[args.rom.clone(), args.patch.clone()],
+        ) {
             return self.plan_failed(command, OperationFamily::Patch, &error.to_string());
         }
         let mut report = OperationReport::succeeded(
@@ -741,18 +1012,38 @@ impl CliApp {
         self.finish(command, report)
     }
 
-    fn plan_setup_dry_run(&self, args: &SetupCommand) -> AppRunOutcome {
+    /// Plans `setup` and `database install-all`, which do the same work.
+    fn plan_full_database_dry_run(&self, command: &str, args: &SetupCommand) -> AppRunOutcome {
+        if let Some(outcome) = args
+            .from
+            .as_ref()
+            .and_then(|from| self.plan_readable_file(command, OperationFamily::Command, from))
+        {
+            return outcome;
+        }
         let output = args
             .database_dir
             .as_ref()
             .map(|path| path.display().to_string())
             .unwrap_or_else(|| "default identify database directory".to_string());
+        #[cfg(not(target_arch = "wasm32"))]
+        if !args.force && args.from.is_none() && super::identify_builtin::builtin_packs().is_some()
+        {
+            return self.plan_succeeded_with_downloads(
+                command,
+                OperationFamily::Command,
+                "dry run: the identify database is built in; nothing to install",
+                Vec::new(),
+                Vec::new(),
+                Vec::new(),
+            );
+        }
         let downloads = match &args.from {
             Some(_) => Vec::new(),
             None => vec!["identify database release assets".to_string()],
         };
         self.plan_succeeded_with_downloads(
-            "setup",
+            command,
             OperationFamily::Command,
             "dry run: would install the identify database; nothing written or downloaded",
             vec![output],
@@ -766,7 +1057,18 @@ impl CliApp {
             return args
                 .input
                 .as_ref()
-                .map(|input| self.plan_read_only_input("identify", OperationFamily::Command, input))
+                .map(|input| {
+                    self.plan_selecting_input(
+                        "identify",
+                        input,
+                        &SelectFlag {
+                            flag: "--select",
+                            select: &args.selection.select,
+                            no_extract: args.selection.no_extract,
+                        },
+                        false,
+                    )
+                })
                 .unwrap_or_else(|| self.read_only_dry_run("identify"));
         };
         self.plan_database_dry_run(command)
@@ -801,7 +1103,8 @@ impl CliApp {
                 OperationFamily::Command,
                 "dry run: would remove the installed identify pack; nothing written",
                 vec![
-                    args.database_dir
+                    args.directory
+                        .database_dir
                         .as_ref()
                         .map(|path| path.display().to_string())
                         .unwrap_or_else(|| "default identify database directory".to_string()),
@@ -812,29 +1115,27 @@ impl CliApp {
                 ],
             ),
             IdentifyDatabaseCommands::ImportRedump(args) => self.database_import_plan(
-                args.database_dir.as_ref(),
+                args.directory.database_dir.as_ref(),
                 "import local Redump data",
                 None,
             ),
-            IdentifyDatabaseCommands::InstallAll(args) => self.database_import_plan(
-                args.database_dir.as_ref(),
-                "install bundled identify packs",
-                None,
-            ),
+            IdentifyDatabaseCommands::InstallAll(args) => {
+                self.plan_full_database_dry_run("database", args)
+            }
             IdentifyDatabaseCommands::InstallGroup(args) => self.database_import_plan(
-                args.database_dir.as_ref(),
+                args.directory.database_dir.as_ref(),
                 "install the identify pack group",
                 args.from
                     .is_none()
                     .then(|| "identify pack group archive".to_string()),
             ),
             IdentifyDatabaseCommands::Install(args) => self.database_import_plan(
-                args.database_dir.as_ref(),
+                args.directory.database_dir.as_ref(),
                 "install Redump identify packs",
                 args.from.is_none().then(|| "Redump DAT files".to_string()),
             ),
             IdentifyDatabaseCommands::Update(args) => self.database_import_plan(
-                args.database_dir.as_ref(),
+                args.directory.database_dir.as_ref(),
                 "update Redump identify packs",
                 args.from.is_none().then(|| "Redump DAT files".to_string()),
             ),
@@ -874,12 +1175,22 @@ impl CliApp {
         extra: Option<&Path>,
         (output, force): (&Path, bool),
     ) -> AppRunOutcome {
-        let (no_extract, empty_outcome) = match command {
-            Commands::Header(HeaderCommands::Remove(args)) => (args.no_extract, None),
-            Commands::Header(HeaderCommands::Add(args)) => (args.no_extract, Some("added")),
-            Commands::Header(HeaderCommands::Repair(args)) => (args.no_extract, Some("repaired")),
-            Commands::Header(HeaderCommands::N64ByteOrder(args)) => (args.no_extract, None),
-            _ => (false, None),
+        let (no_extract, select, empty_outcome): (bool, &[String], _) = match command {
+            Commands::Header(HeaderCommands::Remove(args)) => {
+                (args.common.no_extract, &args.common.select, None)
+            }
+            Commands::Header(HeaderCommands::Add(args)) => {
+                (args.common.no_extract, &args.common.select, Some("added"))
+            }
+            Commands::Header(HeaderCommands::Repair(args)) => (
+                args.common.no_extract,
+                &args.common.select,
+                Some("repaired"),
+            ),
+            Commands::Header(HeaderCommands::N64ByteOrder(args)) => {
+                (args.common.no_extract, &args.common.select, None)
+            }
+            _ => (false, &[], None),
         };
         let reads_input = no_extract || self.containers.probe(input).is_none();
         let checks_header =
@@ -900,6 +1211,18 @@ impl CliApp {
         }
         if let Err(error) = Self::check_tool_output_available(output, force) {
             return self.plan_failed(command, OperationFamily::Command, &error.to_string());
+        }
+        if let Some(outcome) = self.plan_unused_select(
+            command,
+            input,
+            &SelectFlag {
+                flag: "--select",
+                select,
+                no_extract,
+            },
+            false,
+        ) {
+            return outcome;
         }
         if reads_input {
             let checked = refuse_disc_sheet(input, || input.display().to_string()).and_then(|()| {
@@ -967,6 +1290,16 @@ impl CliApp {
                 return outcome;
             }
         }
+        let selection = SelectFlag {
+            flag: "--select",
+            select: &args.select,
+            no_extract: args.no_extract,
+        };
+        if let Err(error) =
+            self.plan_patch_select(&selection, &args.input, &args.patches, &args.patch_select)
+        {
+            return self.plan_failed(command, OperationFamily::Patch, &error.to_string());
+        }
         // A dry run only checks that the files can be read. Say so outright, so a
         // script reading exit 0 does not mistake it for a passing validation.
         trace!(
@@ -1006,6 +1339,20 @@ impl CliApp {
         self.finish(
             command,
             OperationReport::failed(family, None, "validate", label.to_string(), None),
+        )
+    }
+
+    /// [`Self::plan_failed`] for a command line the real run refuses with the same exit code.
+    fn plan_usage_failed(
+        &self,
+        command: &str,
+        family: OperationFamily,
+        label: &str,
+    ) -> AppRunOutcome {
+        self.finish(
+            command,
+            OperationReport::failed(family, None, "validate", label.to_string(), None)
+                .with_error_code(rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS),
         )
     }
 

@@ -295,7 +295,7 @@ impl CliApp {
         Ok((assets, signature_patches))
     }
 
-    /// A GameCube disc ID covers samples across the disc, so the streaming hashers cannot give it.
+    /// A GameCube disc ID samples across the disc, so streaming hashers cannot give it.
     fn fill_gamecube_disc_id(asset: &mut IngestRomAsset, path: &Path, algorithms: &[String]) {
         if asset.platform.as_deref()
             != Some(rom_weaver_checksum::platform_detection::platform::GAMECUBE)
@@ -388,18 +388,19 @@ impl CliApp {
         // patch leaf rather than resolving/prompting a payload choice. The ROM pass keeps interactive
         // resolution (keep-one disambiguation).
         let selections = if interactive {
-            self.resolved_extract_selections(
+            let request = ExtractSelectionRequest {
                 handler,
                 source,
-                raw_selections.to_vec(),
-                SelectionResolutionOptions {
+                raw_selections: raw_selections.to_vec(),
+                options: SelectionResolutionOptions {
                     kind_filter,
                     split_bin,
                     ignore_common_files: !no_ignore,
                     source_label,
                 },
-                context,
-            )?
+                offer_all_files: false,
+            };
+            self.resolved_extract_selections(request, context)?
         } else {
             raw_selections.to_vec()
         };

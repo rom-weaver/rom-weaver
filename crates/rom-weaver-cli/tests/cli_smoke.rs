@@ -10,6 +10,9 @@ mod probe_extract;
 #[path = "cli_smoke/checksum.rs"]
 mod checksum;
 
+#[path = "cli_smoke/cso_outputs.rs"]
+mod cso_outputs;
+
 #[path = "cli_smoke/checksum_output.rs"]
 mod checksum_output;
 
@@ -99,7 +102,19 @@ mod formats;
 #[cfg(all(
     unix,
     any(
-        all(target_os = "linux", target_arch = "x86_64", target_env = "gnu"),
+        all(target_os = "linux", target_arch = "x86_64"),
+        all(
+            target_os = "macos",
+            any(target_arch = "x86_64", target_arch = "aarch64")
+        )
+    )
+))]
+#[path = "cli_smoke/emit_weave.rs"]
+mod emit_weave;
+#[cfg(all(
+    unix,
+    any(
+        all(target_os = "linux", target_arch = "x86_64"),
         all(
             target_os = "macos",
             any(target_arch = "x86_64", target_arch = "aarch64")
@@ -108,14 +123,25 @@ mod formats;
 ))]
 #[path = "cli_smoke/emulator.rs"]
 mod emulator;
+#[path = "cli_smoke/errors.rs"]
+mod errors;
 #[path = "cli_smoke/format_coverage.rs"]
 mod format_coverage;
 
 #[path = "cli_smoke/dry_run.rs"]
 mod dry_run;
 
+#[path = "cli_smoke/flag_consistency.rs"]
+mod flag_consistency;
+
+#[path = "cli_smoke/help_text.rs"]
+mod help_text;
+
 #[path = "cli_smoke/playlist.rs"]
 mod playlist;
+
+#[path = "cli_smoke/disc_sheet.rs"]
+mod disc_sheet;
 
 #[path = "cli_smoke/save.rs"]
 mod save;

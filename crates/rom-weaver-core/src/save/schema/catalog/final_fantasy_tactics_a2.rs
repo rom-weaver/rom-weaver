@@ -363,7 +363,7 @@ mod tests {
         bytes
     }
 
-    /// One member at level 20 with 200 of 300 HP, 5 gil, and a byte no field covers.
+    /// One member at level 20 with 200 of 300 HP, 5 gil. Also one byte no field covers.
     const PLAYED: &[(usize, u8)] = &[
         (0x2664, 5),
         (0x80 + 0x0e, 9),

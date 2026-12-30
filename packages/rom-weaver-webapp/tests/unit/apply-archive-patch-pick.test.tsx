@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
-/** Changing the patch list after picking from a patch archive: the real form over the real workflow, with fake file preparation. */
+/** Changing the patch list after picking from a patch archive. Runs the real form over the real workflow, with fake file preparation. */
 import { act, fireEvent, render } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyIdentifyDeployment } from "./empty-identify-deployment.ts";
 
 const mocks = vi.hoisted(() => ({
+  listEntries: vi.fn(),
   prepareInputAssets: vi.fn(),
   prepareInputFile: vi.fn(),
   runApplyWorkflow: vi.fn(),
@@ -28,7 +29,7 @@ vi.mock("../../src/lib/input/input-preparation-service.ts", async (importOrigina
 }));
 vi.mock("../../src/lib/input/input-preparation-archive.ts", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../src/lib/input/input-preparation-archive.ts")>()),
-  listDroppedArchiveEntryNames: async () => ["one.ips", "two.ips"],
+  listDroppedArchiveEntryNames: mocks.listEntries,
 }));
 vi.mock("../../src/lib/apply/patch-apply-service.ts", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../src/lib/apply/patch-apply-service.ts")>()),
@@ -96,6 +97,39 @@ const pick = async (names: string[]) => {
   }
   await act(async () => fireEvent.click(document.querySelector(".select-modal .selconfirm") as HTMLElement));
 };
+const cancelPick = async () => {
+  await vi.waitFor(() => expect(document.querySelector(".select-modal")).not.toBeNull());
+  await act(async () => fireEvent.click(document.querySelector(".select-modal .modal-head button") as HTMLElement));
+  await vi.waitFor(() => expect(document.querySelector(".select-modal")).toBeNull());
+  await pause(400);
+};
+const romNames = (container: HTMLElement) =>
+  [...container.querySelectorAll("#rom-weaver-list-input-stack .nmline[data-file-name]")].map((entry) =>
+    entry.getAttribute("data-file-name"),
+  );
+const waitForRom = (container: HTMLElement, name: string) =>
+  vi.waitFor(() => {
+    expect(romNames(container)).toEqual([name]);
+    expect((container.querySelector("#rom-weaver-button-apply") as HTMLButtonElement).disabled).toBe(false);
+  });
+/** An archive holding two ROMs, which asks for one of them; any other ROM loads as itself. */
+const serveTwoRomArchive = () => {
+  const asset = (fileName: string) => ({
+    file: prepared(fileName),
+    fileName,
+    id: `asset-${fileName}`,
+    kind: "rom",
+    patchable: true,
+    size: 8,
+  });
+  mocks.prepareInputAssets.mockImplementation(async (input: File | File[]) => {
+    const name = (Array.isArray(input) ? input[0] : input)?.name ?? "rom.sfc";
+    return name === "roms.zip" ? [asset("a.sfc"), asset("b.sfc")] : [asset(name)];
+  });
+  mocks.listEntries.mockImplementation(async (archive: File) =>
+    archive.name === "roms.zip" ? ["a.sfc", "b.sfc"] : ["one.ips", "two.ips"],
+  );
+};
 const appliedPatchNames = () =>
   mocks.runApplyWorkflow.mock.calls.map(([request]) =>
     request.preparedPatchFiles.map((patch: { fileName: string }) => patch.fileName),
@@ -134,6 +168,8 @@ const stagePick = async (names: string[]) => {
 };
 
 beforeEach(() => {
+  mocks.listEntries.mockReset();
+  mocks.listEntries.mockResolvedValue(["one.ips", "two.ips"]);
   mocks.prepareInputFile.mockReset();
   mocks.runApplyWorkflow.mockReset();
   mocks.runApplyWorkflow.mockResolvedValue({
@@ -326,5 +362,79 @@ describe("a patch removed before it starts to load", () => {
     expect(patchNames(container)).toEqual(["one.ips"]);
     await press(container, "button-apply");
     await vi.waitFor(() => expect(appliedPatchNames()).toEqual([["one.ips"]]));
+  });
+});
+
+describe("closing a picker without a choice", () => {
+  const loadRomAndPatch = async () => {
+    serveTwoRomArchive();
+    const container = renderForm();
+    await drop(container, "rom.sfc", "other.ips");
+    await waitForPatches(container, ["other.ips"]);
+    await waitForRom(container, "rom.sfc");
+    return container;
+  };
+  const expectUnchanged = async (container: HTMLElement) => {
+    await waitForRom(container, "rom.sfc");
+    await waitForPatches(container, ["other.ips"]);
+    await press(container, "button-apply");
+    await vi.waitFor(() => expect(appliedPatchNames()).toEqual([["other.ips"]]));
+  };
+
+  it("keeps the loaded ROM when several ROMs were dropped", async () => {
+    const container = await loadRomAndPatch();
+    await drop(container, "a.sfc", "b.sfc");
+    await cancelPick();
+    await expectUnchanged(container);
+  });
+
+  it("brings back the loaded ROM when a ROM archive was dropped over it", async () => {
+    const container = await loadRomAndPatch();
+    await drop(container, "roms.zip");
+    await cancelPick();
+    await expectUnchanged(container);
+  });
+
+  it("leaves no ROM when a ROM archive was the first one", async () => {
+    serveTwoRomArchive();
+    const container = renderForm();
+    await drop(container, "roms.zip");
+    await cancelPick();
+    expect(romNames(container)).toEqual([]);
+  });
+
+  it("removes only the patch archive that asked", async () => {
+    const container = await loadRomAndPatch();
+    await drop(container, "pack.zip");
+    await cancelPick();
+    await expectUnchanged(container);
+  });
+
+  it("brings back the patch that a patch archive replaced", async () => {
+    const container = await loadRomAndPatch();
+    const picker = container.querySelector("#rom-weaver-list-patch-stack input[type='file']") as HTMLInputElement;
+    await act(async () => {
+      Object.defineProperty(picker, "files", { configurable: true, value: [file("pack.zip")] });
+      fireEvent.change(picker);
+    });
+    await cancelPick();
+    await expectUnchanged(container);
+  });
+});
+
+describe("an unrelated file dropped on a loaded ROM", () => {
+  it("is refused, and the ROM and the finished output stay", async () => {
+    const container = renderForm();
+    await drop(container, "rom.sfc", "other.ips");
+    await waitForPatches(container, ["other.ips"]);
+    await waitForRom(container, "rom.sfc");
+    await drop(container, "readme.txt");
+    await vi.waitFor(() =>
+      expect(container.textContent).toContain("readme.txt is not a recognised ROM or patch format and was not used."),
+    );
+    await pause(400);
+    await waitForRom(container, "rom.sfc");
+    await press(container, "button-apply");
+    await vi.waitFor(() => expect(appliedPatchNames()).toEqual([["other.ips"]]));
   });
 });

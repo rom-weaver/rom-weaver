@@ -27,7 +27,8 @@ type PublicOutput<TDestination> = {
   /** Pre-resolves whatever `saveAs` needs (e.g. the OPFS File snapshot) so a later
    * user-gesture download reaches `navigator.share` before the tap's activation expires. */
   prepareDownload?: () => Promise<void>;
-  saveAs: (destination?: TDestination) => Promise<void>;
+  /** Resolves to false when nothing was saved. */
+  saveAs: (destination?: TDestination) => Promise<unknown>;
   size?: number;
   storage: OutputStorageKind;
   timing?: RuntimeTiming | null;

@@ -1,0 +1,54 @@
+import { expect, test } from "vitest";
+import { page } from "vitest/browser";
+import {
+  getDefaultSettings,
+  LOCAL_STORAGE_SETTINGS_ID,
+  serializeSettingsForStorage,
+} from "../../src/webapp/settings/settings-state.ts";
+
+test("saving a Settings language change on a localized route keeps the new localized URL", async () => {
+  const previousUrl = location.href;
+  const previousStorage = localStorage.getItem(LOCAL_STORAGE_SETTINGS_ID);
+  const stored = serializeSettingsForStorage({ ...getDefaultSettings(), language: "de" });
+  if (!stored) throw new Error("the saved language must produce settings to persist");
+  localStorage.setItem(LOCAL_STORAGE_SETTINGS_ID, stored);
+  history.replaceState(null, "", "/es/apply-rom-patches");
+  const canonical = document.createElement("link");
+  canonical.rel = "canonical";
+  const ogLocale = document.createElement("meta");
+  ogLocale.setAttribute("property", "og:locale");
+  const ogUrl = document.createElement("meta");
+  ogUrl.setAttribute("property", "og:url");
+  document.head.append(canonical, ogLocale, ogUrl);
+  const root = document.createElement("div");
+  root.id = "webapp-root";
+  document.body.append(root);
+  try {
+    await import("../../src/webapp/webapp.ts");
+    await expect.poll(() => document.querySelector(".topbar-tools .settings-tool")).toBeTruthy();
+    await page.elementLocator(document.querySelector(".topbar-tools .settings-tool")).click();
+    await expect.poll(() => document.querySelector(".log-dlg .settings-body")).toBeTruthy();
+    await expect.poll(() => document.querySelector("#settings-language")?.value).toBe("es");
+    const language = document.querySelector("#settings-language");
+    language.value = "pt-br";
+    language.dispatchEvent(new Event("change", { bubbles: true }));
+    await expect.poll(() => document.querySelector("#settings-language")?.value).toBe("pt-br");
+
+    await page.elementLocator(document.querySelector(".settings-save")).click();
+    await expect.poll(() => location.pathname).toBe("/pt-br/apply-rom-patches");
+    await expect.poll(() => document.querySelector(".log-dlg")).toBeNull();
+    expect(document.title).toContain("Patcher de ROM online");
+    await expect.poll(() => canonical.getAttribute("href")).toBe("https://rom-weaver.com/pt-br/apply-rom-patches");
+    expect(ogLocale.getAttribute("content")).toBe("pt_BR");
+    expect(ogUrl.getAttribute("content")).toBe("https://rom-weaver.com/pt-br/apply-rom-patches");
+    expect(JSON.parse(localStorage.getItem(LOCAL_STORAGE_SETTINGS_ID) ?? "{}").common?.language).toBe("pt-br");
+  } finally {
+    if (previousStorage === null) localStorage.removeItem(LOCAL_STORAGE_SETTINGS_ID);
+    else localStorage.setItem(LOCAL_STORAGE_SETTINGS_ID, previousStorage);
+    history.replaceState(null, "", previousUrl);
+    canonical.remove();
+    ogLocale.remove();
+    ogUrl.remove();
+    root.remove();
+  }
+});

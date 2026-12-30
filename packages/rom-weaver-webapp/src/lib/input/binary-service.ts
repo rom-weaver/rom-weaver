@@ -417,11 +417,11 @@ const createBlobBackedPatchFile = async (
   return file;
 };
 
-// createPatchFile reads a source with no path, such as a picked File, whole into the page heap. Keep that
-// source Blob-backed instead; reads then go through a worker, so a disc never lands on the main thread.
+// createPatchFile reads a Blob whole into the page heap. Keep it Blob-backed instead, even when it also names
+// an OPFS copy (a server download); reads then go through a worker, so a disc never lands on the main thread.
 const createLazyPatchFile = async (source: SourceRef, fallbackFileName: string): Promise<PatchFileInstance> => {
   const sourceAccess = createSourceAccessFromSource(source, fallbackFileName);
-  const blob = sourceAccess.getFilePath() ? null : sourceAccess.getBlob();
+  const blob = sourceAccess.getBlob();
   if (!blob) return createPatchFile(source as Parameters<typeof createPatchFile>[0], fallbackFileName);
   const file = await createBlobBackedPatchFile(blob, sourceAccess.fileName, undefined, sourceAccess.getFileHandle(), {
     materialize: false,

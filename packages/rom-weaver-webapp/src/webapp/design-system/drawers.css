@@ -69,8 +69,8 @@
 .rw-app .drawer-action .is-apply-only .info-btn:active {
   color: var(--ink-4);
 }
-/* The uncompared mark carries words, so it takes a grid column beside the head
-   instead of the fixed space an icon gets. */
+/* The uncompared mark has words. It takes a grid column beside the head,
+   not an icon's fixed space. */
 .rw-app .cks:has(> .drawer-action > .is-apply-only) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -396,6 +396,113 @@
 .rw-app .identify-drawer > .cks-head .readouts > .rb {
   flex: 0 1 auto;
 }
+/* The ROM hack sites: the icon links take a grid column beside the head, and the
+   body has one full-width row per link, seamed like check rows. */
+.rw-app .cks.identify-hack-links {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.rw-app .cks.identify-hack-links > .cks-body {
+  grid-column: 1 / -1;
+}
+.rw-app .cks.is-integrated.identify-hack-links > .cks-head {
+  padding-inline-end: var(--sp-s);
+}
+.rw-app .cks.identify-hack-links > .drawer-action {
+  position: static;
+  height: auto;
+  min-height: var(--drawer-head-h);
+  margin-inline-end: var(--cks-pad);
+}
+/* Several matched titles can bring many links, which then wrap. */
+.rw-app .identify-hack-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: 10rem;
+}
+.rw-app .identify-hack-shortcuts a {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  color: var(--thread-text);
+  border-radius: 6px;
+}
+.rw-app .identify-hack-shortcuts .identify-hack-badge {
+  position: absolute;
+  inset-block-end: 3px;
+  inset-inline-end: 3px;
+  width: 12px;
+  height: 12px;
+  padding: 1px;
+  color: var(--ink);
+  background: var(--plate);
+  border-radius: 50%;
+}
+@media (hover: hover) {
+  .rw-app .identify-hack-shortcuts a:hover {
+    background: color-mix(in oklab, var(--thread) 12%, transparent);
+  }
+}
+.rw-app .identify-hack-shortcuts a:active {
+  background: color-mix(in oklab, var(--thread) 12%, transparent);
+}
+@media (pointer: coarse) {
+  .rw-app .identify-hack-shortcuts a {
+    width: 40px;
+    height: 40px;
+  }
+}
+.rw-app .identify-hack-rows ul {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.rw-app .identify-hack-rows li {
+  margin-inline: calc(-1 * var(--cks-pad, 10px));
+  border-block-start: 1px solid var(--ck-seam);
+}
+.rw-app .identify-hack-rows a {
+  display: flex;
+  gap: var(--sp-s);
+  align-items: center;
+  min-height: 32px;
+  padding: 4px 9px;
+  font-size: 0.8rem;
+  color: var(--thread-text);
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+.rw-app .identify-hack-rows a > span {
+  flex: 1;
+  min-width: 0;
+}
+.rw-app .identify-hack-rows a > :is(img, svg) {
+  flex: none;
+}
+.rw-app .identify-hack-rows .identify-hack-out {
+  width: 0.82rem;
+  height: 0.82rem;
+  color: var(--ink-4);
+}
+@media (hover: hover) {
+  .rw-app .identify-hack-rows a:hover {
+    background: color-mix(in oklab, var(--thread) 7%, var(--well));
+  }
+}
+.rw-app .identify-hack-rows a:active {
+  background: color-mix(in oklab, var(--thread) 7%, var(--well));
+}
+/* A link row opens another site, so touch gets a full-size target. */
+@media (pointer: coarse) {
+  .rw-app .identify-hack-rows a {
+    min-height: 44px;
+  }
+}
+
 /* A patch Checks header carries a long validation summary plus timing. Let the
    summary shrink while the timing stays readable. */
 .rw-app .patch-checks > .cks-head .readouts > .rb.muted {
@@ -575,6 +682,15 @@
   border-radius: 2px;
   opacity: 0.1;
 }
+/* The disc of a multi-disc game that the search named. */
+.rw-app .ck-group--matched {
+  background: color-mix(in srgb, var(--thread) 9%, transparent);
+  border-radius: 2px;
+  box-shadow: inset 3px 0 0 var(--thread);
+}
+.rw-app .ck-group--matched > .ck-group-head::before {
+  opacity: 0.3;
+}
 .rw-app .ck-group-title {
   display: block;
   padding-inline: 9px;
@@ -668,8 +784,8 @@
   white-space: normal;
 }
 /* Identify drawer names and evidence, and ROM header fields, keep their original
-   casing and wrap; placed after .ck .ck-v so same-specificity rules override
-   uppercase/nowrap. */
+   casing and wrap. This comes after .ck .ck-v, so these same-specificity rules
+   override uppercase/nowrap. */
 .rw-app .identify-drawer-names .ck-v,
 .rw-app .identify-drawer-evidence .ck-v,
 .rw-app .rom-header-fields .ck-v {

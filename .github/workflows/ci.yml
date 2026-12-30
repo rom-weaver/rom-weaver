@@ -357,11 +357,9 @@ jobs:
     # a per-file filter. The `gate` job below is the required check, so
     # skipping this reports nothing to branch protection.
     #
-    # It also runs the dependency advisory scans when the `security` flag is
-    # set. They took under a minute as a job of their own and never set how long
-    # a run took, so sharing this runner saves a job without lengthening CI. The
-    # scans stay warn-only, so a finding never fails this job, and they run
-    # even after a lint step fails.
+    # Also runs the dependency advisory scans when `security` is set. The scans
+    # stay warn-only, so a finding never fails this job. They run even after a
+    # lint step fails.
     if: >-
       github.ref_type != 'tag'
       && (needs.changes.outputs.repo_lint == 'true' || needs.changes.outputs.security == 'true')
@@ -387,7 +385,8 @@ jobs:
 
       - name: CI script tests
         if: needs.changes.outputs.repo_lint == 'true'
-        run: node --test scripts/ci/*.test.mjs
+        # `emulator-runtime.test.mjs` asserts emulator-runtime.yml, which does not select `webapp`.
+        run: node --test scripts/ci/*.test.mjs scripts/emulator-runtime.test.mjs
 
       # The tests of ROOT_LEAF_SCRIPTS in scripts/ci/classify-changes.mjs; those
       # scripts select only this job. `webapp-static` runs them with the rest.
@@ -881,9 +880,9 @@ jobs:
       - name: Check the bundle staged
         run: test -f prebuilt/index.html
 
-      # Every event logs in, as `docker` does: the build below imports the
-      # webapp's per-arch buildcache, and a pull request reads it with the same
-      # read-only token. Only the main push writes.
+      # Every event logs in, as `docker` does. The build below imports the webapp's
+      # per-arch buildcache. A pull request reads it with the same read-only token.
+      # Only the main push writes.
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
@@ -918,9 +917,9 @@ jobs:
           arch: ${{ matrix.arch }}
           registry-owner: ${{ github.repository_owner }}
           push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-          # `DIST=prebuilt` skips the webapp builder stages, but the cache that
-          # `docker` writes on main still holds `web-server-build`, which does
-          # not read `DIST`. Importing it saves compiling Static Web Server
+          # `DIST=prebuilt` skips the webapp builder stages. The cache that `docker`
+          # writes on main still holds `web-server-build`. That stage does not
+          # read `DIST`. Importing it saves compiling Static Web Server
           # from source, about five minutes a leg. This leg never writes the
           # cache: see "A prebuilt build deliberately does not write" in
           # docs/development/ci.md.
@@ -1097,61 +1096,22 @@ jobs:
           emulatorjs-cache: ${{ github.ref_type != 'tag' && needs.changes.outputs.webapp == 'true' }}
           cache-restore: ${{ env.RELEASE_PR_WASM != 'true' }}
 
-      - name: Set up WASM build environment
-        if: steps.wasm-cache.outputs.cache-hit != 'true' && steps.tag-wasm.outputs.verified != 'true' && steps.main-wasm.outputs.verified != 'true'
-        uses: ./.github/actions/setup-build-env
-        with:
-          tools: node rust binaryen
-          cargo-cache-targets: "false"
-          apt-packages: cmake ninja-build pkg-config clang libclang-dev
-          rust-targets: wasm32-wasip1-threads
-          wasi-sdk: "true"
-          ccache: "true"
-          ccache-maxsize: 1G
-          sccache: "true"
-          webapp-deps: "true"
-          emulatorjs-cache: ${{ github.ref_type != 'tag' && needs.changes.outputs.webapp == 'true' }}
-          cache-restore: ${{ env.RELEASE_PR_WASM != 'true' }}
-
-      # Cargo MUST validate restored fingerprints; this cache contains build state,
-      # not a finished module. The SHA suffix allows successful main builds to save
-      # new generations without losing restores from compatible older commits. The
-      # restore prefix stops at the Rust version and the compiler wrapper hash, so a change
-      # to the other inputs restores the previous generation instead of starting from empty.
-      # Cargo does not track the wrapper scripts, so changing one must start from empty.
-      - name: Resolve the Rust version
-        id: rustc
-        if: steps.wasm-cache.outputs.cache-hit != 'true' && steps.tag-wasm.outputs.verified != 'true' && env.RELEASE_PR_WASM != 'true'
-        run: echo "version=$(mise exec -- rustc --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
-
-      - name: Restore WASM target artifacts
-        id: wasm-target-cache
-        if: steps.wasm-cache.outputs.cache-hit != 'true' && steps.tag-wasm.outputs.verified != 'true' && env.RELEASE_PR_WASM != 'true'
-        uses: actions/cache/restore@v6
-        with:
-          path: target
-          key: wasm-target-v1-${{ runner.os }}-${{ runner.arch }}-rustc-${{ steps.rustc.outputs.version }}-${{ hashFiles('scripts/wasm/wasi-liblzma-threading.h', 'scripts/wasm/wasm32-wasip1-threads-*.sh') }}-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'crates/**/Cargo.toml', '.cargo/config.toml', 'rust-toolchain*', '.config/mise.toml', 'scripts/wasm/**', '.github/actions/setup-build-env/action.yml') }}-${{ github.sha }}
-          restore-keys: |
-            wasm-target-v1-${{ runner.os }}-${{ runner.arch }}-rustc-${{ steps.rustc.outputs.version }}-${{ hashFiles('scripts/wasm/wasi-liblzma-threading.h', 'scripts/wasm/wasm32-wasip1-threads-*.sh') }}-
-
       - uses: ./.github/actions/download-identify-data
 
-      # Never set RUSTFLAGS here: Cargo replaces configured target flags instead
-      # of extending them, silently dropping shared-memory, LTO, and exports.
-      # The separate non-linking Rust check denies warnings.
       - name: Build production WASM
         id: wasm-build
         if: steps.wasm-cache.outputs.cache-hit != 'true' && steps.tag-wasm.outputs.verified != 'true' && steps.main-wasm.outputs.verified != 'true'
-        env:
-          CARGO_LOG: cargo::core::compiler::fingerprint=info
-        run: /usr/bin/time -v mise run build-wasm-prod
+        uses: ./.github/actions/wasm-build
+        with:
+          emulatorjs-cache: ${{ github.ref_type != 'tag' && needs.changes.outputs.webapp == 'true' }}
+          cache-restore: ${{ env.RELEASE_PR_WASM != 'true' }}
 
       - name: Save WASM target artifacts
-        if: steps.wasm-build.outcome == 'success' && github.ref == 'refs/heads/main' && steps.wasm-target-cache.outputs.cache-hit != 'true'
+        if: steps.wasm-build.outcome == 'success' && github.ref == 'refs/heads/main' && steps.wasm-build.outputs.target-cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: target
-          key: ${{ steps.wasm-target-cache.outputs.cache-primary-key }}
+          key: ${{ steps.wasm-build.outputs.target-cache-key }}
 
       - name: Compiler cache statistics
         if: always() && (steps.wasm-build.outcome == 'success' || steps.wasm-build.outcome == 'failure')
@@ -1421,9 +1381,8 @@ jobs:
       - name: Rust tests
         run: mise run test-rust
 
-      # Both checks run here because the profile and features match the nextest
-      # command in .config/mise.toml (`test-rust`), so cargo reuses its workspace
-      # build. In rust-lint they rebuilt the workspace, about 80 seconds.
+      # Both checks run here so cargo reuses the workspace build. Their profile and
+      # features match the nextest command in .config/mise.toml (`test-rust`).
       - name: Build the generated-file checks
         id: generated-checks
         if: ${{ !cancelled() }}
@@ -1670,7 +1629,7 @@ jobs:
   # The release fan-out builds the CLI for macOS, but until here nothing ever
   # *tested* on it - a platform-specific regression surfaced at publish time or
   # from a user report. fmt, clippy, typegen, and the policy checks are
-  # platform-independent and already gate in `rust-lint`.
+  # platform-independent and already gate in `rust-lint` and `rust-host`.
   #
   # Uses the same mise/setup-build-env path as the Linux jobs: mise is the
   # toolchain manager the repo's macOS development already runs on. This leg
@@ -1770,7 +1729,7 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       # Same version as the .config/mise.toml pin; this leg cannot use mise.
-      - uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
+      - uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2.91.10
         with:
           tool: cargo-nextest@0.9.140
 
@@ -1789,9 +1748,11 @@ jobs:
       # workspace run never builds them; they are named explicitly and the
       # features enabled for both passes, so the workspace crates compile once
       # (this leg bypasses mise, so it needs its own copy of the commands).
+      # This leg skips ordinary pull requests and runs rarely. One run therefore
+      # reports every failure.
       - name: Rust tests
         run: >-
-          cargo nextest run --workspace --locked
+          cargo nextest run --workspace --locked --no-fail-fast
           --features rom-weaver-cli/typescript-types,rom-weaver-cli/wasm-app
           --lib --bins --tests --example rom-weaver-typegen --example rom-weaver-app
 
@@ -1910,6 +1871,10 @@ jobs:
           path: target/emulator-artifacts
           merge-multiple: true
 
+      # Every platform packages the same sources, so the prerelease carries one copy.
+      - name: Merge the emulator source archives
+        run: scripts/ci/merge-emulator-sources.sh target/emulator-artifacts
+
       # The release pull request ships a reused runtime only when main signed its manifest.
       - name: Write the runtime manifest
         env:
@@ -2004,22 +1969,17 @@ jobs:
   # one with the CPU-bound unit tests; the two then overlap rather than queue.
   # A pull request audits only when the bundle can differ from main's; the
   # `lighthouse` flag fails open for every build and CI input.
-  #
-  # The direct WASM/browser contract then runs on the same runner, after the audit so
-  # the two never compete for CPU. UI-only changes cannot affect that layer, so the
-  # `wasm_runtime` flag selects it only for Rust, runtime, worker, and build inputs.
   webapp-lighthouse:
-    name: Webapp (Lighthouse + WASM browser)
+    name: Webapp (Lighthouse)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     needs: [changes, wasm]
     if: >-
       github.ref_type != 'tag' && needs.changes.outputs.webapp == 'true'
-      && (needs.changes.outputs.lighthouse == 'true' || needs.changes.outputs.wasm_runtime == 'true')
-    # The gate checks each half on its own, so a skipped half cannot pass as a run one.
+      && needs.changes.outputs.lighthouse == 'true'
+    # The gate reads the step's outcome, so a skipped audit cannot pass as a run one.
     outputs:
       lighthouse: ${{ steps.performance.outcome }}
-      wasm-browser: ${{ steps.wasm-browser.outcome }}
     permissions:
       contents: read
       statuses: write
@@ -2124,9 +2084,39 @@ jobs:
             --field description="$description" \
             --field target_url="$LIGHTHOUSE_REPORT_URL"
 
+  # The direct WASM/browser contract, on its own runner so it does not wait for the audit.
+  # UI-only changes cannot affect that layer, so the `wasm_runtime` flag selects it only
+  # for Rust, runtime, worker, and build inputs.
+  webapp-wasm-browser:
+    name: Webapp (WASM browser)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    needs: [changes, wasm]
+    if: >-
+      github.ref_type != 'tag' && needs.changes.outputs.webapp == 'true'
+      && needs.changes.outputs.wasm_runtime == 'true'
+    # The gate reads the step's outcome, so a skipped suite cannot pass as a run one.
+    outputs:
+      wasm-browser: ${{ steps.wasm-browser.outcome }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup-build-env
+        with:
+          tools: node
+          cargo-cache: "false"
+          webapp-deps: "true"
+
+      - name: Download WASM artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: wasm-prod
+          path: packages/rom-weaver-webapp/src/wasm
+
       - name: Browser tests (wasm)
         id: wasm-browser
-        if: ${{ !cancelled() && needs.changes.outputs.wasm_runtime == 'true' }}
+        if: needs.changes.outputs.wasm_runtime == 'true'
         env:
           # ubuntu-24.04 already ships Chrome, so this job does not need to
           # download Playwright's Chromium or install its system dependencies.
@@ -2144,7 +2134,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5]
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -2173,19 +2163,22 @@ jobs:
           BROWSER_TEST_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
         run: npm --prefix packages/rom-weaver-webapp run test:browser
 
-  # Chromium journeys, accessibility states, and the channel-icon drift check.
-  # This stays selected for every webapp change: it has caught regressions in
-  # rendered documentation as well as application code. One runner for the
-  # whole suite: it once ran as three shards (a11y, raw journeys, archive
-  # journeys), folded back because of the concurrency cap. The runner
-  # script's `--a11y` / `--journeys-raw` / `--journeys-archive` flags still
-  # select a slice locally.
+  # Chromium journeys, accessibility states, and the link audit. This stays
+  # selected for every webapp change: it has caught regressions in rendered
+  # documentation as well as application code. Two legs: `a11y` runs the app and
+  # docs audits, which the CSS coverage budget needs in one run, and
+  # `links-journeys` runs the link audit and the journeys. Together they run
+  # what an unsharded Chromium run does.
   webapp-e2e:
-    name: Webapp (E2E)
+    name: Webapp (E2E ${{ matrix.shard }})
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     needs: [changes, wasm]
     if: github.ref_type != 'tag' && needs.changes.outputs.webapp == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [a11y, links-journeys]
     env:
       ROM_WEAVER_SYSTEM_CHROME: "1"
       ROM_WEAVER_E2E_USE_PREBUILT_DIST: "1"
@@ -2216,7 +2209,7 @@ jobs:
           path: packages/rom-weaver-webapp/src/wasm
 
       - name: Webapp E2E
-        run: npm --prefix packages/rom-weaver-webapp run test:e2e:webapp
+        run: npm --prefix packages/rom-weaver-webapp run test:e2e:webapp -- --${{ matrix.shard }}
 
   # Two parallel legs: one serial run took about 400 s. `a11y-app` runs the
   # accessible navigation, accessibility, and hydration audits; `docs-journeys`
@@ -2291,8 +2284,8 @@ jobs:
       contents: read
       # The WebKit step reads this run's jobs.
       actions: read
-    # `webapp-webkit-e2e` is absent on purpose: `needs` would hold the gate until GitHub
-    # cancels a leg that never gets a macOS runner. The WebKit step below checks it.
+    # `webapp-webkit-e2e` is absent on purpose. `needs` would hold the gate until GitHub
+    # cancels a leg with no macOS runner. The WebKit step below checks it.
     # The release starts on merge and reuses only a completed run. The attest jobs are listed so
     # the gate finishes after them; no step checks them.
     needs:
@@ -2313,6 +2306,7 @@ jobs:
         emulator-runtime,
         webapp-static,
         webapp-lighthouse,
+        webapp-wasm-browser,
         webapp-browser,
         webapp-e2e,
         wasm-attest,
@@ -2432,11 +2426,11 @@ jobs:
           node scripts/ci/assert-jobs.mjs
           '${{ needs.changes.result }}'
           '${{ needs.changes.outputs.wasm_runtime }}'
-          'webapp-wasm-browser=${{ needs.webapp-lighthouse.outputs.wasm-browser || needs.webapp-lighthouse.result }}'
+          'webapp-wasm-browser=${{ needs.webapp-wasm-browser.outputs.wasm-browser || needs.webapp-wasm-browser.result }}'
 
       # A pull request that changes only Vitest-only inputs also skips WebKit E2E.
       # Last, so its wait never delays another group's error. `full_matrix` is false only on an
-      # ordinary pull request, the one event where a leg that got no macOS runner may pass.
+      # ordinary pull request. Only there may a leg with no macOS runner pass.
       # The legs MUST match the job's matrix.
       - name: Verify WebKit E2E job
         if: ${{ !cancelled() }}
@@ -2675,9 +2669,9 @@ jobs:
           STATUS_CONTEXT: Webapp Deploy / ${{ matrix.target.channel }}
         run: node scripts/ci/deployment-status.mjs
 
-      # Every app wasm request invokes a Pages Function, so a zone Cache Rule makes
-      # the edge cache those responses and the function run roughly once per URL
-      # per PoP instead of per request. Assets are content-hashed and immutable.
+      # Every app wasm request invokes a Pages Function. A zone Cache Rule makes
+      # the edge cache those responses, so the function runs roughly once per URL
+      # and edge location, not per request. Assets are content-hashed and immutable.
       # Pages are static, send no-cache, and run no function. respect_origin keeps
       # the origin's Cache-Control authoritative. The offline copy's directory fetches are the exception:
       # they cache for one hour. The Model Context Protocol (MCP) discovery

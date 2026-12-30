@@ -20,6 +20,7 @@ pub struct TrimCommand {
         arg(
             short = 'o',
             long,
+            value_name = "PATH",
             conflicts_with = "in_place",
             help = "Where to write the trimmed file. Only valid with a single trimmable input"
         )
@@ -90,7 +91,10 @@ XISO trimming does not support this operation."
             value_enum,
             value_delimiter = ',',
             default_value = "rom",
-            help = "Filter archive members by kind (default: rom); patch-only filters are not supported"
+            // `rom` is the default. `--filter patch` on its own is rejected unless `--no-filter` is
+            // also given, so this only serves older scripts.
+            hide = true,
+            help = "Filter archive members by kind; patch-only filters are not supported"
         )
     )]
     #[serde(default = "default_rom_filter_kinds")]
@@ -120,6 +124,18 @@ XISO trimming does not support this operation."
     #[cfg_attr(
         not(target_arch = "wasm32"),
         arg(
+            short = 's',
+            long,
+            value_name = "GLOB",
+            help = SELECT_HELP
+        )
+    )]
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
+    pub select: Vec<String>,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
             long = "revert-marker",
             visible_alias = "reversible",
             conflicts_with = "revert",
@@ -129,19 +145,10 @@ XISO trimming does not support this operation."
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
     pub revert_marker: bool,
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(
-            short = 'j',
-            long,
-            default_value = "auto",
-            value_name = "auto|N",
-            help = THREADS_HELP
-        )
-    )]
-    #[serde(default)]
-    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
-    pub threads: ThreadBudget,
+    #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
+    #[serde(flatten)]
+    #[cfg_attr(feature = "typescript-types", ts(flatten))]
+    pub threading: ThreadArgs,
     #[cfg_attr(
         not(target_arch = "wasm32"),
         arg(
@@ -155,26 +162,6 @@ XISO trimming does not support this operation."
 }
 
 impl TrimCommand {
-    /// Builds the `trim` run that `compress` offers to rebuild `source` as an XISO.
-    /// Takes the output, dry-run, force, and threads from `compress`; other options are fixed.
-    pub fn rebuild_xiso(compress: &CompressCommand, source: &Path) -> Self {
-        Self {
-            input: vec![source.to_path_buf()],
-            output: Some(compress.output.clone()),
-            extension: None,
-            in_place: false,
-            dry_run: compress.dry_run,
-            revert: false,
-            recursive: true,
-            filter: default_rom_filter_kinds(),
-            rom_filter: true,
-            no_extract: false,
-            revert_marker: false,
-            force: compress.force,
-            threads: compress.threads,
-        }
-    }
-
     /// `--filter rom` (the default) and the older no-value `--no-filter` both
     /// feed one answer: whether archive entries are narrowed to ROM-looking
     /// names.

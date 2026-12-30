@@ -22,6 +22,14 @@ declare module "virtual:rom-weaver-docs" {
     label: string;
     /** BCP 47 language of a translation; absent for the English original. */
     locale?: string;
+    /** Search-result title, where it differs from the page heading. */
+    metaTitle?: string;
+    /** Omitted from the sitemap and marked noindex, follow. */
+    noindex?: true;
+    /** Open Graph locale of the guide's language. */
+    ogLocale: string;
+    /** Open Graph locales of the guide's other language versions. */
+    ogLocaleAlternates: readonly string[];
     sections: readonly DocSection[];
     slug: string;
     source: string;

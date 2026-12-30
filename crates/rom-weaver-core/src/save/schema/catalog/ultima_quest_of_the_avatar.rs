@@ -9,7 +9,7 @@ use super::*;
 const SLOT_COUNT: usize = 3;
 const SLOTS: usize = 0x1a00;
 const SLOT_LENGTH: usize = 0x200;
-// Each slot's sum is stored in its first byte and three times here, three bytes apart.
+// Each slot's sum sits in its first byte and three times here, three bytes apart.
 const CHECKS: usize = 0x1900;
 const CHECK_XORS: [u8; 3] = [0x00, 0xaa, 0x55];
 const SUM_XORS: [u8; 8] = [0x55, 0xaa, 0x33, 0xcc, 0xa5, 0x5a, 0xbb, 0x99];

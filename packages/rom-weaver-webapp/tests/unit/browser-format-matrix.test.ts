@@ -379,7 +379,13 @@ describe("runBrowserFullFormatMatrix", () => {
       const inputPath = String((args as { input?: unknown }).input || "");
       let failureLabel: string | undefined;
       if (commandName === "compress" && containerFailures.has(format)) {
-        failureLabel = format === "rvz" ? "not a GameCube or Wii disc image" : "extract-only format";
+        const specialFailures: Record<string, string> = {
+          pbp: "PlayStation 1 Mode 2/2352 CD images",
+          rvz: "not a GameCube or Wii disc image",
+          wbfs: "not a Wii disc image",
+          xiso: "not an Xbox XDVDFS image",
+        };
+        failureLabel = specialFailures[format] ?? "extract-only format";
       } else if (commandName === "ingest" && inputPath.includes("extract-")) {
         const specialExtractFormat = ["gcz", "wbfs", "wia", "tgc", "nfs", "rvz"].find((name) =>
           inputPath.includes(`extract-${name}.`),

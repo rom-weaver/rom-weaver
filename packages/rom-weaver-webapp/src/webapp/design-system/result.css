@@ -164,8 +164,91 @@
 }
 .rw-app .emulator-save-status {
   display: flex;
-  padding: var(--sp-s) var(--sp-m);
+  align-items: center;
+  padding: var(--sp-s) var(--sp-s) var(--sp-s) var(--sp-m);
   border-block-end: 1px solid var(--seam-soft);
+}
+/* The negative margin keeps the larger tap area from making the row taller. */
+.rw-app .emulator-save-status > button {
+  width: 44px;
+  height: 36px;
+  margin-block: -9px;
+  color: var(--ink-2);
+  border-radius: var(--r-s);
+}
+.rw-app .emulator-save-status > button svg {
+  width: 18px;
+  height: 18px;
+}
+/* A see-through row over the top of the game. The blur keeps the game's own text from mixing with the words. */
+.rw-app .emulator-save-offer {
+  --offer-tint: var(--plate);
+  gap: var(--sp-xs);
+  align-items: center;
+  min-block-size: 0;
+  padding: 5px 2px 5px var(--sp-m);
+  margin: 0;
+  overflow-y: auto;
+  font-size: 0.8rem;
+  line-height: 1.35;
+  color: var(--ink);
+  pointer-events: auto;
+  background: color-mix(in srgb, var(--offer-tint) 60%, transparent);
+  border-width: 0 0 1px;
+  border-radius: 0;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+.rw-app .emulator-save-offer.warn {
+  --offer-tint: color-mix(in oklab, var(--care) 12%, var(--plate));
+}
+.rw-app .emulator-save-offer > svg {
+  display: none;
+}
+/* The emphasis colour of a warning is too weak over a see-through row. */
+:root .rw-app .emulator-save-offer.notice.warn b {
+  color: var(--ink);
+}
+.rw-app .emulator-save-offer .notice-x {
+  flex: none;
+  align-self: center;
+  width: 44px;
+  height: 44px;
+  margin-block: -4px;
+  opacity: 1;
+}
+.rw-app .emulator-save-offer .notice-x svg {
+  width: 18px;
+  height: 18px;
+  color: var(--ink);
+}
+.rw-app .emulator-save-offer .notice-copy:not(:has(ul)),
+.rw-app .emulator-save-offer li {
+  display: flex;
+  gap: var(--sp-s);
+  align-items: center;
+}
+.rw-app .emulator-save-offer ul {
+  display: grid;
+  gap: var(--sp-xs);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.rw-app .emulator-save-offer-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.rw-app .emulator-save-offer-text > * {
+  display: block;
+}
+.rw-app .emulator-save-offer .btn {
+  flex: none;
+  height: 44px;
+}
+.rw-app .emulator-save-offer .btn:not(.primary) {
+  background: var(--plate);
 }
 .rw-app .emulator-player-copy {
   overflow: hidden;
@@ -180,18 +263,115 @@
   width: 100%;
   margin-inline: 0;
 }
-.rw-app .emulator-fullscreen-btn {
-  flex: 0 0 auto;
-  inline-size: 30px;
-  padding-inline: 0;
-}
-.rw-app .emulator-fullscreen-btn svg {
-  width: 15px;
-  height: 15px;
-}
 /**
  * The core aspect ratio determines player width at the bounded viewport-relative height.
  */
+/* The player and its control bar, which is also the element that goes fullscreen. */
+.rw-app .emulator-player-shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  container: emulator-player / inline-size;
+  overflow: hidden;
+  color: var(--ink);
+  background: #000;
+}
+.rw-app .emulator-player-title {
+  display: flex;
+  gap: var(--sp-s);
+  align-items: center;
+  min-inline-size: 0;
+  padding: var(--sp-xs) var(--sp-m);
+  font-size: 0.9rem;
+  background: var(--plate);
+  border-block-end: 1px solid var(--seam);
+}
+.rw-app .emulator-player-title > b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The file name comes first. The system name gives up its room before the file name does. */
+.rw-app .emulator-player-title > span {
+  flex: 0 1000 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+.rw-app .emulator-player-title > .emulator-save-age {
+  margin-inline-start: auto;
+}
+.rw-app .emulator-save-age .is-short {
+  display: none;
+}
+@container emulator-player (max-width: 34rem) {
+  .rw-app .emulator-save-age .is-long {
+    display: none;
+  }
+  .rw-app .emulator-save-age .is-short {
+    display: inline;
+  }
+}
+/* The picture and the stopped view share one cell. A tall stopped card grows the stage instead of being cut. */
+.rw-app .emulator-player-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  background: #000;
+}
+.rw-app .emulator-player-stage > * {
+  grid-area: 1 / 1;
+}
+.rw-app .emulator-stopped {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  padding: var(--sp-m);
+}
+.rw-app .emulator-stopped > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: grayscale(0.85) brightness(0.4);
+}
+/* A narrow player is tall. The card in its middle would cover the middle of the picture. */
+@container emulator-player (max-width: 34rem) {
+  .rw-app .emulator-stopped > img {
+    object-position: center top;
+  }
+}
+.rw-app .emulator-stopped-card {
+  position: relative;
+  display: grid;
+  gap: var(--sp-s);
+  max-inline-size: 30rem;
+  padding: var(--sp-m) var(--sp-l);
+  background: var(--plate);
+  border: 1px solid var(--seam);
+  border-radius: var(--r-l);
+}
+.rw-app .emulator-stopped-card > * {
+  margin: 0;
+}
+.rw-app .emulator-stopped-card h3 {
+  font-size: 1.25rem;
+}
+.rw-app .emulator-stopped-card p {
+  color: var(--ink-2);
+}
+.rw-app .emulator-stopped-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-s);
+}
+.rw-app .emulator-stopped-actions .btn {
+  min-block-size: 44px;
+}
 .rw-app .emulator-player-frame {
   position: relative;
   box-sizing: content-box;
@@ -200,6 +380,11 @@
   aspect-ratio: var(--emulator-aspect, 4 / 3);
   margin-inline: auto;
   background: #000;
+}
+/* Stretch fills the windowed container; the base block-size keeps portrait touch frames tall. */
+.rw-app .emulator-player-frame.is-stretch {
+  width: 100%;
+  aspect-ratio: auto;
 }
 /*
  * On touch the core overlays a virtual gamepad. Reserving a band under the
@@ -218,20 +403,15 @@
     padding-block-end: var(--emulator-controls-band, 240px);
   }
 }
-/* PlayStation 2 touch controls stack two sticks under the d-pad and face buttons. */
+/* Two-stick touch controls (PlayStation 2, Nintendo 3DS) need a taller band before play. */
 @media (pointer: coarse) and (orientation: portrait) {
   .rw-app .emulator-player-frame.has-two-sticks {
     --emulator-controls-band: 300px;
   }
 }
-.rw-app .emulator-player-frame:fullscreen {
-  block-size: 100%;
-  aspect-ratio: auto;
-  padding-block-end: 0;
-}
 /**
  * The dialog provides a viewport-filling fallback when native element fullscreen is unavailable.
- * It includes an exit control because the normal header sits behind it.
+ * The player bar carries an exit control because the normal header sits behind it.
  */
 .rw-app .emulator-fullscreen-dialog {
   display: contents;
@@ -252,28 +432,32 @@
 .rw-app .emulator-fullscreen-dialog::backdrop {
   background: #000;
 }
-.rw-app .emulator-player-frame.is-pseudo-fullscreen {
+.rw-app .emulator-player-shell:fullscreen {
+  block-size: 100%;
+}
+.rw-app .emulator-player-shell.is-pseudo-fullscreen {
   box-sizing: border-box;
   width: 100%;
   height: 100%;
+}
+.rw-app .emulator-player-shell.is-fullscreen .emulator-player-stage {
+  flex: 1 1 0;
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+}
+.rw-app .emulator-player-shell.is-fullscreen .emulator-player-frame {
+  box-sizing: border-box;
+  width: 100%;
+  block-size: auto;
   min-height: 0;
   max-height: none;
   aspect-ratio: auto;
   padding-block-end: 0;
 }
-/* Start side: the core parks its own menu button in the end corner. */
-.rw-app .emulator-pseudo-exit {
-  position: absolute;
-  inset-block-start: max(var(--sp-s), env(safe-area-inset-top));
-  inset-inline-start: max(var(--sp-s), env(safe-area-inset-left));
-  z-index: 1;
-  inline-size: 30px;
-  padding-inline: 0;
-  background: var(--plate);
-}
-.rw-app .emulator-pseudo-exit svg {
-  width: 15px;
-  height: 15px;
+/* The margins keep the on-screen gamepad out from under a sideways phone's notch. */
+.rw-app .emulator-player-shell.is-pseudo-fullscreen .emulator-player-frame {
+  width: auto;
+  margin-inline: var(--safe-l) var(--safe-r);
 }
 /* Absolute so the frame's reserved band counts as emulator surface, not padding. */
 .rw-app .emulator-player-frame iframe {
@@ -283,6 +467,216 @@
   width: 100%;
   height: 100%;
   border: 0;
+}
+/* The bar and the short messages beside it. */
+.rw-app .emulator-deck {
+  position: relative;
+  z-index: 3;
+}
+/* Every button has one size and shape. The script hides the ones that do not fit, which stay in the menu. */
+.rw-app .emulator-bar {
+  position: relative;
+  display: grid;
+  grid-auto-columns: minmax(0, 84px);
+  grid-auto-flow: column;
+  justify-content: center;
+  min-inline-size: 0;
+  padding: var(--sp-xs) var(--sp-s);
+  overflow: hidden;
+  background: var(--plate-2);
+  border-block-start: 1px solid var(--seam);
+}
+/* A press held on rewind MUST NOT select text or open the callout. */
+.rw-app .emulator-bar-btn {
+  display: grid;
+  gap: 3px;
+  justify-items: center;
+  align-content: center;
+  min-inline-size: 0;
+  block-size: 54px;
+  padding: 0;
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--ink);
+  white-space: nowrap;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: var(--r-s);
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.rw-app .emulator-bar-btn:active:not(:disabled) {
+  background: var(--well);
+}
+@media (hover: hover) {
+  .rw-app .emulator-bar-btn:hover:not(:disabled) {
+    background: var(--well);
+  }
+}
+.rw-app .emulator-bar-btn svg {
+  width: 19px;
+  height: 19px;
+}
+.rw-app .emulator-bar-btn[aria-pressed="true"] {
+  color: var(--thread-text);
+  background: color-mix(in oklab, var(--thread) 16%, transparent);
+}
+.rw-app .emulator-bar-btn:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+.rw-app .emulator-bar-btn[data-overflow] {
+  position: absolute;
+  inset-inline-start: 0;
+  visibility: hidden;
+}
+/* Over the picture: the copy row, then any short message under it. Neither moves a button. */
+.rw-app .emulator-player-notes {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
+  pointer-events: none;
+}
+.rw-app .emulator-offer-slot {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-block-size: 0;
+}
+.rw-app .emulator-toast {
+  position: relative;
+  z-index: 7;
+  display: flex;
+  flex: none;
+  justify-content: center;
+  padding: var(--sp-s);
+  margin-block-start: auto;
+}
+.rw-app .emulator-offer-slot:not(:empty) + .emulator-toast {
+  margin-block-start: 0;
+}
+.rw-app .emulator-toast-card {
+  display: flex;
+  gap: var(--sp-s);
+  align-items: center;
+  padding: var(--sp-2xs) var(--sp-s) var(--sp-2xs) var(--sp-m);
+  font-size: 0.9rem;
+  pointer-events: auto;
+  background: var(--plate);
+  border: 1px solid var(--seam-strong);
+  border-radius: var(--r-m);
+  box-shadow: 0 14px 40px -12px rgb(0 0 0 / 0.6);
+}
+.rw-app .emulator-toast-card > span {
+  padding-block: var(--sp-xs);
+}
+.rw-app .emulator-toast-card .btn {
+  flex: none;
+  height: 44px;
+}
+@container emulator-player (max-width: 340px) {
+  .rw-app .emulator-bar {
+    padding-inline: var(--sp-2xs);
+  }
+  .rw-app .emulator-bar-btn {
+    font-size: 0.69rem;
+  }
+}
+/* On touch the bar sits above the picture, away from thumbs on the virtual gamepad. */
+@media (pointer: coarse) {
+  .rw-app .emulator-player-title {
+    order: -2;
+  }
+  .rw-app .emulator-deck {
+    order: -1;
+  }
+  .rw-app .emulator-bar {
+    border-block-start: 0;
+    border-block-end: 1px solid var(--seam);
+  }
+  /* At the top of the picture, by the bar that asked for it. The foot of the player can be off screen. */
+  .rw-app .emulator-toast {
+    margin-block-start: 0;
+  }
+  .rw-app .emulator-player-shell.is-fullscreen .emulator-bar {
+    padding-block-start: max(var(--sp-xs), var(--safe-t));
+    padding-inline: max(var(--sp-s), var(--safe-l)) max(var(--sp-s), var(--safe-r));
+  }
+  .rw-app .emulator-player-shell.is-fullscreen .emulator-player-title {
+    display: none;
+  }
+}
+/* A phone held sideways has little height. The bar gives some of its own to the picture. */
+@media (max-height: 520px) {
+  .rw-app .emulator-bar {
+    padding-block: var(--sp-2xs);
+  }
+  .rw-app .emulator-bar-btn {
+    block-size: 44px;
+  }
+}
+/* With a mouse, fullscreen controls float over the picture. They leave it after a while without movement. */
+@media (pointer: fine) {
+  .rw-app .emulator-player-shell.is-fullscreen .emulator-deck {
+    position: absolute;
+    inset: auto var(--sp-m) var(--sp-m);
+  }
+  .rw-app .emulator-player-shell.is-fullscreen .emulator-bar {
+    border: 1px solid var(--seam);
+    border-radius: var(--r-l);
+    box-shadow: 0 20px 60px rgb(0 0 0 / 0.7);
+    transition:
+      translate 0.4s,
+      opacity 0.3s;
+  }
+  .rw-app .emulator-player-shell.is-fullscreen .emulator-player-title {
+    position: absolute;
+    inset-block-start: var(--sp-m);
+    inset-inline-start: var(--sp-m);
+    z-index: 3;
+    max-inline-size: calc(100% - 2 * var(--sp-m));
+    background: var(--plate-2);
+    border: 0;
+    border-radius: var(--r-m);
+    transition: opacity 0.3s;
+  }
+  .rw-app .emulator-player-shell.is-fullscreen .emulator-save-offer {
+    inline-size: min(560px, 100% - 2 * var(--sp-m));
+    margin: 76px auto 0;
+    border: 1px solid var(--seam);
+    border-radius: var(--r-l);
+    transition: opacity 0.3s;
+  }
+  /* Only the first row has to clear the title. */
+  .rw-app .emulator-player-shell.is-fullscreen .emulator-save-offer ~ .emulator-save-offer {
+    margin-block-start: var(--sp-xs);
+  }
+  /* Fullscreen floats the title over the picture's top and the bar over its foot. */
+  .rw-app .emulator-player-shell.is-fullscreen .emulator-player-notes {
+    padding-block-end: 6rem;
+  }
+  .rw-app .emulator-player-shell[data-idle] {
+    cursor: none;
+  }
+  .rw-app .emulator-player-shell[data-idle] .emulator-bar {
+    pointer-events: none;
+    opacity: 0;
+    translate: 0 130%;
+  }
+  .rw-app .emulator-player-shell[data-idle] .emulator-player-title,
+  .rw-app .emulator-player-shell[data-idle] .emulator-save-offer {
+    pointer-events: none;
+    opacity: 0;
+  }
 }
 .rw-app .emulator-player-loading {
   min-height: 116px;

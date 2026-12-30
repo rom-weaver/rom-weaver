@@ -363,6 +363,8 @@ mod tests {
         data[0x0b] = 18;
         data[0x0c..0x12].copy_from_slice(&[0, 65, 0, 59, 28, 27]);
         data[0x12..0x1a].copy_from_slice(&[57, 90, 56, 56, 29, 34, 6, 6]);
+        // Equipment takes movement past its cap of 10, which only a base edit may change.
+        data[0x19] = 12;
         data[0x30] = 40;
         data[0xb60..0xb64].copy_from_slice(&500u32.to_be_bytes());
         data[0xbc9] = 1;
@@ -498,7 +500,12 @@ mod tests {
             .filter(|(id, _)| !id.ends_with(".name") && !id.ends_with(".level"))
             .map(|(id, value)| (id.as_str(), value.clone()))
             .collect();
-        assert_eq!(run(INTERNAL, &file, &edits).unwrap(), file);
+        assert_current_values_keep_bytes(
+            |file, edits| run(INTERNAL, file, edits),
+            &file,
+            &edits,
+            ("slot_5.party.gold", number(7)),
+        );
     }
 
     #[test]

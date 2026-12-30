@@ -45,7 +45,7 @@ const describeNumberField = (field: SaveField, text: string) => {
   return { bounded, current, floor, max, min, signed, slider: sliderEnds(min, top, step), step, top };
 };
 
-/** Where the current value sits on the slider, and whether it has reached an end of its range. */
+/** Where the current value sits on the slider. Also whether it has reached either range end. */
 const describeNumberPosition = ({ bounded, current, floor, max, min, top }: ReturnType<typeof describeNumberField>) => {
   const high = top ?? max;
   if (current === null) return { atMax: false, atMin: false, fraction: 0 };

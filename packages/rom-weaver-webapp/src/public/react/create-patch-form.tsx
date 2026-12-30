@@ -30,7 +30,7 @@ import {
   useGuidedSampleStart,
 } from "./components/ds/sample-tutorial.tsx";
 import { requestGuidedSampleStart, resolveGuidedSampleHref } from "./guided-sample-start.ts";
-import { WORKFLOW_GUIDES } from "./workflow-guides.ts";
+import { guideLink, WORKFLOW_GUIDES } from "./workflow-guides.ts";
 import { buildCompressPanel } from "./compress-options.ts";
 import { createCreateAgentActions, describeCreateState } from "./create-form-agent.ts";
 import {
@@ -101,14 +101,14 @@ import {
 import { deriveWorkflowRunTiming, useWorkflowRunLifecycle } from "./workflow-run-lifecycle.ts";
 import { useAgentWorkflow } from "../../webapp/agent/workflow-registry.ts";
 
+/** Apply takes a copy in memory, so a very large patch is left to the ordinary download. */
+const MAX_TRY_PATCH_BYTES = 64 * 1024 * 1024;
+
 /**
  * What the staging effect has to redo this pass. Settings changes rebuild the
  * workflow outright; clearing either source does too, since the surviving one
  * has to be re-staged against a fresh workflow.
  */
-/** Apply takes a copy in memory, so a very large patch is left to the ordinary download. */
-const MAX_TRY_PATCH_BYTES = 64 * 1024 * 1024;
-
 const resolveCreateStagingPlan = (
   previousSync: { modifiedKey: string; originalKey: string; settingsKey: string },
   next: {
@@ -394,7 +394,7 @@ const selectCreateDropAssignments = async (
   return assignment;
 };
 
-/** The dropped files behind each selected source, for a disc that came as a sheet with its tracks. */
+/** The dropped files behind each selected source, for a disc dropped as a sheet with tracks. */
 const mergeSourceGroups = (
   current: ReadonlyMap<BinarySource, File[]>,
   sources: readonly (BinarySource | null | undefined)[],
@@ -439,11 +439,11 @@ const createCandidateKey = (
 const getDisplayFileName = (source: CreateDisplaySourceState | null, fallback: string) =>
   getDisplaySourceInfo(source, fallback)?.fileName || fallback;
 
-/** Whether the finished patch can go to Apply: its bytes and its ROM are at hand, and it fits in memory. */
+/** Whether the finished patch can go to Apply. Its bytes and ROM are at hand, and it fits in memory. */
 const canHandToApply = (completedOutput: CompletedCreateOutput | null, original: BinarySource | null) =>
   !!completedOutput?.getBlob && original instanceof File && (completedOutput.size ?? 0) <= MAX_TRY_PATCH_BYTES;
 
-/** What the drop zone says about the files it was given, or null when there is nothing to say. */
+/** The drop zone's message about the files it was given, or null when there is none. */
 const renderDropFeedback = ({
   identicalSources,
   localizer,
@@ -725,8 +725,8 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
     setWorkflowOutputError: setOutputWorkflowMessage,
   });
   const latestStagingSettingsKey = createSettingsDependencyKey({ input: settings.input, language: settingsLanguage });
-  // Each run sends its own threads and log level, so they never restage the ROMs. A change to a setting
-  // that does waits until the active run ends, because restaging stops the run.
+  // Each run sends its own threads and log level, so they never restage the ROMs. A restaging
+  // setting applies only after the active run ends. Restaging would stop that run.
   const stagingSettingsKeyRef = useRef(latestStagingSettingsKey);
   if (!busy) stagingSettingsKeyRef.current = latestStagingSettingsKey;
   const stagingSettingsKey = stagingSettingsKeyRef.current;
@@ -1025,9 +1025,9 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
     if (props.active === false) return;
     let disposed = false;
     let cleanup: (() => void) | undefined;
-    const clearChangedStates = (originalChanged: boolean, modifiedChanged: boolean) => {
-      if (originalChanged) setOriginalState(null);
-      if (modifiedChanged) setModifiedState(null);
+    const clearChangedStates = (changed: { originalChanged: boolean; modifiedChanged: boolean }) => {
+      if (changed.originalChanged) setOriginalState(null);
+      if (changed.modifiedChanged) setModifiedState(null);
     };
     const createStagingWorkflow = (WorkflowConstructor: typeof CreateWorkflow | null, generation: number) =>
       WorkflowConstructor
@@ -1071,7 +1071,7 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
         workflowRef: stagedCreateWorkflowRef,
       });
       const { generation, modifiedGeneration, originalGeneration } = claimed;
-      clearChangedStates(originalChanged, modifiedChanged);
+      clearChangedStates({ originalChanged, modifiedChanged });
       if (!hasSource) {
         setStagingRole(null);
         setProgress((current) => (current?.stage === "input" ? null : current));
@@ -1177,15 +1177,20 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
     [],
   );
 
-  const markSaveStarted = (saveAs: CompletedCreateOutput["saveAs"]) =>
+  const saveAndMarkStarted = async (
+    saveAs: CompletedCreateOutput["saveAs"],
+    destination?: Parameters<CompletedCreateOutput["saveAs"]>[0],
+  ) => {
+    if ((await saveAs(destination)) === false) return;
     setCompletedOutput((current) => (current?.saveAs === saveAs ? { ...current, saveStarted: true } : current));
+  };
 
   // Apply gets a copy: this form frees its own output as soon as an input or option changes.
   const tryPatch = async () => {
     if (!(completedOutput?.getBlob && original instanceof File)) return;
     try {
       const bytes = await (await completedOutput.getBlob()).arrayBuffer();
-      props.onTryPatch?.([original, new File([bytes], completedOutput.fileName)]);
+      props.onTryPatch?.([...(sourceGroups.get(original) || [original]), new File([bytes], completedOutput.fileName)]);
     } catch (error) {
       setOutputWorkflowMessage(error instanceof Error ? error : new Error(String(error)));
     }
@@ -1196,8 +1201,7 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
     setCreateQueued(false);
     clearWorkflowMessage();
     try {
-      await output.saveAs({ interactive: true });
-      markSaveStarted(output.saveAs);
+      await saveAndMarkStarted(output.saveAs, { interactive: true });
     } catch (error) {
       const normalizedError = error instanceof Error ? error : new Error(String(error));
       setOutputWorkflowMessage(normalizedError);
@@ -1291,8 +1295,7 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
       });
       setProgress(null);
       if (typeof window !== "undefined") {
-        await result.output.saveAs();
-        markSaveStarted(result.output.saveAs);
+        await saveAndMarkStarted(result.output.saveAs);
       }
       props.onCreateComplete?.(result);
     });
@@ -1425,7 +1428,8 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
           chipLabel={localizer.message("ui.tutorial.tryCreate")}
           documentation={{
             href: resolveAssetUrl(resolvedAssetBaseUrl, WORKFLOW_GUIDES.create.path),
-            label: localizer.message(WORKFLOW_GUIDES.create.label),
+            label: guideLink(WORKFLOW_GUIDES.create.path, localizer.message(WORKFLOW_GUIDES.create.label), localizer)
+              .text,
           }}
           downloadHref={resolveAssetUrl(resolvedAssetBaseUrl, CREATE_SAMPLE_ARCHIVE)}
           downloadName={CREATE_SAMPLE_ARCHIVE}

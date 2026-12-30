@@ -93,7 +93,7 @@ const OutputField = ({
   </div>
 );
 
-/** Warns when the typed name already ends in an extension the output will not have, or will have twice. */
+/** Warns when the typed name ends in an extension the output will not have, or would repeat. */
 const OutputNameWarning = ({ fileName, outputExtensions }: Pick<OutputCardProps, "fileName" | "outputExtensions">) => {
   const localizer = useUiLocalizer();
   // The format selector appends the extension, so a name that already ends in
@@ -151,7 +151,7 @@ const OutputNameSourceToggle = ({
   );
 };
 
-/** The compressed format picker, for outputs that offer a choice of one, and the codec settings after it. */
+/** The compressed format picker, for outputs with format options, and the codec settings after it. */
 const OutputCompressionGroup = ({ compress, disabled }: { compress: OutputCompressPanel; disabled?: boolean }) => {
   const localizer = useUiLocalizer();
   const label = compress.formatLabel || localizer.message("ui.output.type");

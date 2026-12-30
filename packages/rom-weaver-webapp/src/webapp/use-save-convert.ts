@@ -5,12 +5,17 @@ import { useRomWeaverSettings } from "../public/react/settings-context.tsx";
 import { readRuntimeOutputBlob } from "../storage/vfs/runtime-output.ts";
 import { packSaveFiles } from "./pack-save-files.ts";
 import { convertedExtension } from "./save-convert-options.ts";
+import { getErrorMessage } from "../lib/errors.ts";
 
 type SaveConvertResult = { file: File; warnings: string[] };
 type SaveConvertRun = Omit<BrowserSaveConvertInput, "signal"> & {
   /** The download's extension. Several converted files go into a ZIP instead. */
   extension: string;
 };
+
+/** The only converted file, or undefined when the files MUST go into a ZIP. */
+const singleConvertedFile = (files: File[], format: SaveConvertRun["format"]): File | undefined =>
+  files.length > 1 || format === "n64-files" ? undefined : files[0];
 
 /** Converts saves and keeps the finished download until the next run or `clear`. */
 export function useSaveConvert() {
@@ -47,8 +52,7 @@ export function useSaveConvert() {
     try {
       const { convertSaves } = await import("../platform/browser/browser-save-convert-api.ts");
       const { files, warnings } = await convertSaves({ ...input, signal: controller.signal });
-      const [first, ...others] = files;
-      const single = others.length || input.format === "n64-files" ? undefined : first;
+      const single = singleConvertedFile(files, input.format);
       const fileName = `${input.baseName}.${single ? convertedExtension(single, input.format, extension) : "zip"}`;
       const packed = single ?? (await packFiles(files, input.baseName));
       if (controller.signal.aborted) return;
@@ -57,7 +61,7 @@ export function useSaveConvert() {
       // Not interactive: this tap is too old for an iOS share sheet. The download tap opens one (#1893).
       await triggerBrowserDownload(file, fileName);
     } catch (cause) {
-      if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : String(cause));
+      if (!controller.signal.aborted) setError(getErrorMessage(cause));
     } finally {
       if (abortRef.current === controller) setBusy(false);
     }
@@ -68,7 +72,7 @@ export function useSaveConvert() {
     try {
       await triggerBrowserDownload(result.file, result.file.name, { interactive: true });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
+      setError(getErrorMessage(cause));
     }
   };
 

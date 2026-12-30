@@ -37,6 +37,25 @@ fn dcp_writes_track_only(
 }
 
 impl CliApp {
+    /// Fails a `.dcp` apply whose output format cannot store its disc sheet, for the run and the dry run.
+    pub(super) fn plan_dcp_compression_input(&self, args: &PatchApplyCommand) -> Result<()> {
+        let is_dcp = args.patches.iter().any(|patch| Self::is_dcp_patch(patch));
+        let Some(output) = args.output.as_deref() else {
+            return Ok(());
+        };
+        if !is_dcp || detect_disc_sheet(&args.input).is_none() {
+            return Ok(());
+        }
+        let options = Self::parse_patch_apply_compression_options(
+            args.no_compress,
+            args.compress_format.clone(),
+            args.compress_codec.clone(),
+            args.compress_level,
+        )?;
+        self.plan_patch_apply_compression(output, &args.input, &options, Some(&args.input))
+            .map(|_plan| ())
+    }
+
     /// Run `patch apply` for a `.dcp` patch. Invoked from
     /// [`Self::run_patch_apply`] when the patch list is a single `.dcp`.
     pub(super) fn run_dcp_apply(
@@ -49,6 +68,9 @@ impl CliApp {
         let single = context.single_thread_execution();
         let fail = |stage: &str, message: String| {
             OperationReport::failed(OperationFamily::Patch, None, stage, message, single.clone())
+        };
+        let refuse_flags = |message: String| {
+            fail("validate", message).with_error_code(rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS)
         };
         let fail_error = |stage: &str, error: RomWeaverError| {
             OperationReport::failed_with_error(
@@ -63,8 +85,7 @@ impl CliApp {
         // A `.dcp` rebuilds the whole data track, so the byte-level header /
         // checksum transforms and chaining do not apply.
         if args.patches.len() != 1 {
-            return fail(
-                "validate",
+            return refuse_flags(
                 "a .dcp patch must be applied on its own (no patch chaining)".to_string(),
             );
         }
@@ -79,10 +100,7 @@ impl CliApp {
             || has_declared_check(&args.patch_input_check)
             || has_declared_check(&args.patch_output_check)
         {
-            return fail(
-                "validate",
-                "a .dcp patch cannot be combined with --expect-in, --expect-out, --patch-input-check, or --patch-output-check; checksum guards are unsupported for rebuilt GD-ROM filesystems".to_string(),
-            );
+            return refuse_flags("a .dcp patch cannot be combined with --expect-in, --expect-out, --patch-input-check, or --patch-output-check; checksum guards are unsupported for rebuilt GD-ROM filesystems".to_string());
         }
         if args.patch_header.contains(&PatchApplyHeaderMode::Strip)
             || args.output_header.is_some()
@@ -92,26 +110,17 @@ impl CliApp {
                 .iter()
                 .any(|mode| mode.target().is_some())
         {
-            return fail(
-                    "validate",
-                    "a .dcp patch cannot be combined with --patch-header strip, --output-header, --repair-checksum, or --n64-byte-order".to_string(),
-                );
+            return refuse_flags("a .dcp patch cannot be combined with --patch-header strip, --output-header, --repair-checksum, or --n64-byte-order".to_string());
         }
         // A `.dcp` rebuilds the GD-ROM filesystem rather than patching ROM bytes,
         // and it auto-selects the high-density data track. Cheats (which patch
         // byte offsets) and an explicit `--target` track have no effect here, so
         // reject them instead of silently dropping them.
         if !args.codes.is_empty() {
-            return fail(
-                    "validate",
-                    "a .dcp patch cannot be combined with --code; cheats patch ROM byte offsets, not a rebuilt GD-ROM filesystem".to_string(),
-                );
+            return refuse_flags("a .dcp patch cannot be combined with --code; cheats patch ROM byte offsets, not a rebuilt GD-ROM filesystem".to_string());
         }
         if !args.cheat_records.is_empty() || !args.cheat_selection.cheats.is_empty() {
-            return fail(
-                "validate",
-                "a .dcp patch cannot be combined with --cheat or other database cheats; cheats patch ROM byte offsets, not a rebuilt GD-ROM filesystem".to_string(),
-            );
+            return refuse_flags("a .dcp patch cannot be combined with --cheat or other database cheats; cheats patch ROM byte offsets, not a rebuilt GD-ROM filesystem".to_string());
         }
         // Optional weave cheats are skipped like the other patch formats do;
         // a required one cannot be baked into a rebuilt GD-ROM filesystem.
@@ -151,10 +160,7 @@ impl CliApp {
                 .collect::<Vec<_>>();
         }
         if args.target.is_some() {
-            return fail(
-                    "validate",
-                    "a .dcp patch ignores --target; the GD-ROM high-density data track is selected automatically".to_string(),
-                );
+            return refuse_flags("a .dcp patch ignores --target; the GD-ROM high-density data track is selected automatically".to_string());
         }
 
         let dcp_path = args.patches[0].clone();
@@ -178,13 +184,17 @@ impl CliApp {
             Ok(options) => options,
             Err(error) => return fail_error("validate", error),
         };
-        if let Err(error) = self.validate_patch_apply_compression_plan(
-            args.output
-                .as_deref()
-                .expect("output validated by run_patch_apply"),
-            &args.input,
-            &compression_options,
-        ) {
+        // Both run before the disc is read, so the dry run and the run refuse alike.
+        if let Err(error) = self
+            .validate_patch_apply_compression_plan(
+                args.output
+                    .as_deref()
+                    .expect("output validated by run_patch_apply"),
+                &args.input,
+                &compression_options,
+            )
+            .and_then(|()| self.plan_dcp_compression_input(&args))
+        {
             return fail_error("validate", error);
         }
 
@@ -214,14 +224,17 @@ impl CliApp {
                 Err(error) => return fail_error("validate", error),
             };
             sources.extend(Self::disc_source_paths(&disc));
-            if let Err(error) =
-                Self::ensure_patch_output_preserves_sources(&plan.output_path, &sources)
-            {
+            if let Err(error) = Self::ensure_patch_output_preserves_sources(
+                &plan.output_path,
+                &sources,
+                Some(plan.format.as_str()),
+            ) {
                 return fail_error("validate", error);
             }
         } else if dcp_writes_track_only(output, &compression_options) {
             sources.extend(Self::disc_source_paths(&disc));
-            if let Err(error) = Self::ensure_patch_output_preserves_sources(output, &sources) {
+            if let Err(error) = Self::ensure_patch_output_preserves_sources(output, &sources, None)
+            {
                 return fail_error("validate", error);
             }
         } else if let Err(error) =
@@ -438,10 +451,7 @@ impl CliApp {
                     if in_place {
                         let track_override =
                             self.disc_target_track_override(disc, &rebuilt_path, &mut temp_paths)?;
-                        Ok((
-                            self.primary_disc_sheet(disc).to_path_buf(),
-                            vec![track_override],
-                        ))
+                        Ok((disc.sheet_path().to_path_buf(), vec![track_override]))
                     } else {
                         let staged_sheet = self.stage_disc_directory(
                             disc,
@@ -584,6 +594,8 @@ impl CliApp {
         {
             return fail_error("compress", error);
         }
+        let mut plan = plan;
+        plan.overwrite = force;
         let running_label = format!(
             "compressing rebuilt disc as {} (codec={})",
             plan.format,

@@ -35,7 +35,15 @@ rom-weaver trim --input game.nds --output game-trimmed.nds
 rom-weaver trim --input game.nds --extension trimmed.nds
 ```
 
-This writes `game.trimmed.nds`. In an extension, `{ext}` stands for the original one, which helps with several files: `--extension trim.{ext}` keeps each file's own type.
+This writes `game.trimmed.nds`. In an extension, `{ext}` stands for the original one. That helps with several files: `--extension trim.{ext}` keeps each file's own type.
+
+To trim a whole folder, name it:
+
+```bash
+rom-weaver trim --input roms
+```
+
+You can run this again after adding ROMs. Copies from the earlier run are kept. Only the missing ones are written. A warning counts the kept copies and names the first five. Add `--force` to write every copy again. The [reference](../reference/cli.md#commands) lists the exact rules.
 
 `trim` does not accept GameCube or Wii discs. They are detected by content in any supported disc container (`.iso`, `.gcm`, `.rvz`, `.wbfs`, `.wia`, `.gcz`, `.ciso`, `.tgc`, `.nfs`), whatever the extension. A lone disc, or a lone archive that holds only discs, stops with an error that names the input and points to `compress`; convert the disc to RVZ with `rom-weaver compress --input game.iso --output game.rvz`. In a folder or multi-file run, discs (including discs inside archives) are skipped, counted as unsupported and in `skipped_gamecube_wii`, and the run notes that `rom-weaver compress` writes RVZ. Other non-XISO `.iso` files, such as PS2 images, are skipped as unsupported. A lone file or archive with nothing trim can use fails with exit code `1` and writes nothing; the [exit codes](../reference/cli.md#exit-codes) list the error codes.
 
@@ -56,7 +64,7 @@ The file inside an archive carries the output name without the archive extension
 
 `--in-place` rewrites the source file. Use it instead of pointing `--output` at a symlink or hard link to the input; output aliases are rejected even with `--force`. Keep a known-good copy first; a trimmed ROM is not always the file a patch expects.
 
-A trim prints the name of each file it wrote under a name it chose. `--output` and `--in-place` print nothing on stdout; with `--output`, a terminal shows a `wrote PATH` line on stderr. Add `-v` to list each file it wrote. Warnings and errors always print.
+A trim prints the name of each file it wrote under a name it chose. `--output` and `--in-place` print nothing on stdout. With `--output`, a terminal shows a `wrote PATH` line on stderr. Add `-v` to list each file it wrote. Warnings and errors always print.
 
 ## Make the trim reversible
 
@@ -92,7 +100,9 @@ Duplicate member names or unverified ZIP listings fall back to extraction. ZIP64
 
 Each supported ROM is written beside the archive using its member filename and the trim extension. `--output` requires exactly one supported ROM. Conflicting output names are rejected before writing, including with `--force`.
 
-`--no-filter` also extracts members with names that say nothing about their contents, such as `bundle.dat`, so their contents decide; known GameCube/Wii discs are still skipped. A patch-only `--filter` is rejected.
+`--no-filter` also extracts members with names that say nothing about their contents, such as `bundle.dat`, so their contents decide; known GameCube/Wii discs are still skipped.
+
+`--in-place` rebuilds the archive with the trimmed ROM and keeps its other files. The original is replaced only after the new archive is complete. If the ROM is already trimmed, the archive is left untouched.
 
 ## Look up what is supported
 

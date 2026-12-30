@@ -26,6 +26,7 @@ import {
   screenRomCandidates,
   separateIngestPatches,
   separateSplitWbfs,
+  separateUnrelatedFiles,
 } from "./apply-drop-screening.ts";
 
 /**
@@ -103,7 +104,7 @@ const getArchiveSheet = (names: readonly string[]): PendingDrop["sheet"] => {
   return names.some((name) => /\.gdi$/i.test(name)) ? "GDI" : undefined;
 };
 
-/** What an archive's listing adds to its pending row; a lone patch inside is shown by its own name. */
+/** What an archive's listing adds to its pending row. A lone patch inside shows by its own name. */
 const describeListedArchive = (names: string[], bucket: "patch" | "rom" | undefined): PendingDropUpdate => {
   const patchNames = names.filter(isPatchFileName);
   const patchName =
@@ -131,9 +132,8 @@ const getDropKind = (files: File[], classification: ReturnType<typeof classifyDr
 
 type LoadedWeave = NonNullable<Awaited<ReturnType<typeof loadLocalWeaveSession>>>;
 
-// Deliver a loaded weave into the form: seed the session, then hand its ROM
-// (bundled, or a companion dropped alongside a checks-only weave) and its
-// patches to the input pipeline.
+// Deliver a loaded weave into the form. Seed the session, then hand its ROM and patches to the input
+// pipeline. The ROM is bundled, or a companion dropped alongside a checks-only weave.
 const deliverLoadedWeave = async ({
   companionRoms,
   controller,
@@ -207,6 +207,7 @@ const deliverLooseFiles = async ({
   const screened = screenRomCandidates({
     archives: romBucketArchives,
     inputs,
+    romLoaded: controller.hasRomInput?.(),
     sheetReferenced: new Set(
       (await groupDirectDiscInputs(inputs)).filter((group) => group.files.length > 1).flatMap((group) => group.files),
     ),
@@ -450,7 +451,28 @@ const leaveOutSupersededRom = (files: File[], linkedRom: LinkedRom | undefined, 
   return files.filter((file) => file !== linkedRom.file);
 };
 
-/** Abort the routes a new drop replaces. True when none is left, so the new route has no earlier one to wait for. */
+/**
+ * Report the files that the form cannot use and return the rest. Running before routing means an unrelated
+ * file stops no active drop. It also retires no finished output.
+ */
+const holdBackUnusableFiles = (
+  files: File[],
+  romLoaded: boolean,
+  onRejected: ((rejection: DropRejection) => void) | undefined,
+): File[] => {
+  let usable = files;
+  for (const separate of romLoaded ? [separateSplitWbfs, separateUnrelatedFiles] : [separateSplitWbfs]) {
+    const { rejection, remaining } = separate(usable);
+    if (rejection) onRejected?.(rejection);
+    usable = remaining;
+  }
+  return usable;
+};
+
+/**
+ * Abort the routes a new weave or ROM drop replaces. True when none is left, so the new route has no earlier one
+ * to wait for. Other drops return false.
+ */
 const supersedeActiveDrops = (activeDrops: Map<AbortController, ActiveDropKind>, dropKind: ActiveDropKind): boolean => {
   if (dropKind === "weave") {
     for (const activeController of activeDrops.keys()) activeController.abort();
@@ -576,10 +598,11 @@ const useUnifiedApplyDrop = (
       onSettled?: () => void,
       linkedRom?: LinkedRom,
     ) => {
-      const { rejection: splitWbfsRejection, remaining: files } = separateSplitWbfs(
+      const files = holdBackUnusableFiles(
         leaveOutSupersededRom(droppedFiles, linkedRom, controller),
+        !!controller.hasRomInput?.(),
+        onRejected,
       );
-      if (splitWbfsRejection) onRejected?.(splitWbfsRejection);
       if (!files.length) {
         onSettled?.();
         return;
@@ -589,7 +612,7 @@ const useUnifiedApplyDrop = (
       // bucket here too so replacement/cancellation policy cannot disagree with the eventual route;
       // keep the name predicate for ROM/container overlaps such as RVZ and CHD that probe as archives.
       const fileKind = getDropKind(files, classification);
-      // A linked ROM gives way to the visitor's, so neither it nor a ROM they drop next cancels the other's route.
+      // A linked ROM gives way to the visitor's. So neither it nor a ROM they drop next cancels the other's route.
       const dropKind = linkedRom && fileKind !== "weave" ? "patch" : fileKind;
       // Dynamic weave promotion must mirror a direct canonical weave submitted at this moment:
       // it supersedes only routes that already existed, never newer user actions added while probing.
@@ -627,7 +650,7 @@ const useUnifiedApplyDrop = (
         }
         activeDropsRef.current.set(dropController, "weave");
       };
-      // A ROM from an earlier drop may only just be reaching the form, so the state alone can't tell.
+      // A ROM from an earlier drop may only just be reaching the form. The state alone can't tell.
       const romsBefore = providedRomsRef.current;
       const acceptsRom = (file: File) => {
         if (file !== linkedRom?.file) return true;
@@ -639,6 +662,7 @@ const useUnifiedApplyDrop = (
         routeUnifiedDrop(
           files,
           {
+            hasRomInput: controller.hasRomInput,
             providePatchInputFiles: (patches) => controller.providePatchInputFiles?.(patches),
             provideRomInputFiles: (roms) => {
               providedRomsRef.current += 1;

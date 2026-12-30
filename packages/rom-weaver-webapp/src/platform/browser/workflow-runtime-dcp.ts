@@ -50,7 +50,7 @@ const getRebuiltTrackFileName = (
   return trackFileName;
 };
 
-// Write a copy of the sheet that points at the staged tracks, and return its path.
+// Write a copy of the sheet that points at the staged tracks. Return its path.
 const writeStagedSheet = async ({
   rootPath,
   sheet,

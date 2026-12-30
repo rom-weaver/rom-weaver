@@ -5,5 +5,9 @@
   "devDependencies": {
     "@stryker-mutator/core": "10.2.0",
     "@stryker-mutator/vitest-runner": "10.2.0"
+  },
+  "overrides": {
+    "minimatch": "11.0.27",
+    "qs": "6.17.2"
   }
 }

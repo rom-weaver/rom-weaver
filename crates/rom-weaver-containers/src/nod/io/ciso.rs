@@ -16,7 +16,7 @@ use crate::nod::{
         reader::DiscReader,
         writer::{
             BlockProcessor, BlockResult, CheckBlockOptions, CheckBlockResult, DiscWriter,
-            check_block, par_process, read_block,
+            PartitionUsage, check_block, par_process, read_block,
         },
     },
     io::{
@@ -159,6 +159,7 @@ impl BlockReader for BlockReaderCISO {
 struct BlockProcessorCISO {
     inner: DiscReader,
     block_size: u32,
+    partition_usage: Arc<[PartitionUsage]>,
     decrypted_block: Box<[u8]>,
     lfg: LaggedFibonacci,
     disc_id: [u8; 4],
@@ -171,6 +172,7 @@ impl Clone for BlockProcessorCISO {
         Self {
             inner: self.inner.clone(),
             block_size: self.block_size,
+            partition_usage: self.partition_usage.clone(),
             decrypted_block: <[u8]>::new_box_zeroed_with_elems(self.block_size as usize).unwrap(),
             lfg: LaggedFibonacci::default(),
             disc_id: self.disc_id,
@@ -200,6 +202,7 @@ impl BlockProcessor for BlockProcessorCISO {
                 disc_id: self.disc_id,
                 disc_num: self.disc_num,
                 scrub_update_partition: self.scrub_update_partition,
+                partition_usage: &self.partition_usage,
             },
         )? {
             CheckBlockResult::Normal => BlockResult {
@@ -280,6 +283,12 @@ impl DiscWriter for DiscWriterCISO {
         let disc_header = self.inner.header();
         let disc_id = *array_ref![disc_header.game_id, 0, 4];
         let disc_num = disc_header.disc_num;
+        let partition_usage: Arc<[PartitionUsage]> = self
+            .inner
+            .partitions()
+            .iter()
+            .map(PartitionUsage::new)
+            .collect();
 
         // Create hashers
         let digest = DigestManager::new(options);
@@ -295,6 +304,7 @@ impl DiscWriter for DiscWriterCISO {
             BlockProcessorCISO {
                 inner: self.inner.clone(),
                 block_size,
+                partition_usage,
                 decrypted_block: <[u8]>::new_box_zeroed_with_elems(block_size as usize).unwrap(),
                 lfg: LaggedFibonacci::default(),
                 disc_id,

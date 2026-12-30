@@ -4,7 +4,7 @@ Use the native CLI to start a ROM for a fixed frame count and capture the final 
 
 It proves that the ROM starts in the packaged emulator core. It does not test controller input, later gameplay, or game completion.
 
-Native testing supports Linux x86-64 with GNU libc 2.39 or later, macOS on Intel and Apple Silicon, and Windows x64. The packaged runtime uses headless RetroArch and libretro cores. The RetroArch frontend is built without networking.
+Native testing supports Linux x86-64 with GNU libc 2.35 or later (Ubuntu 22.04 and Debian 12 qualify). It also supports macOS on Intel and Apple Silicon, and Windows x64. The packaged runtime uses headless RetroArch and libretro cores. The RetroArch frontend is built without networking.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -23,7 +23,7 @@ Install the CLI version that you want to use. On Linux, the N64 and PSP cores ne
 sudo apt-get install libgl1 zlib1g
 ```
 
-No display server or GPU is required. Then install the matching runtime:
+No display server or GPU is required. Then install the matching runtime. The [install scripts](install-cli.md#install-script-macos-linux) can do this in the same run when `ROM_WEAVER_WITH_EMULATOR=1` is set. Otherwise run:
 
 ```sh
 rom-weaver emulator install
@@ -55,6 +55,16 @@ rom-weaver emulator install --archive "$archive" --sha256 "$sha256"
 ```
 
 The offline form works before publication when you have a locally built runtime archive. Both forms verify the archive, manifest, RetroArch binary, cores, and packaged system assets before installation.
+
+`emulator install` keeps a runtime that is already installed. Add `--force` to install it again, for example when `rom-weaver emulator info` reports a checksum mismatch:
+
+```sh
+rom-weaver emulator install --force
+```
+
+The offline form replaces the installed runtime without `--force`.
+
+Neither form deletes files of yours. The one file kind they delete beyond the runtime itself is a RetroArch core options file, `bin/config/<core>/<core>.opt`, which `test` in releases up to v0.30.0 wrote on Windows. If the directory holds a file that is not part of the runtime, the command names it and stops. Move that file, or choose another `--runtime-dir`. If `manifest.json` is missing or damaged, delete or move the directory and install again.
 
 Check the installed runtime:
 
@@ -110,7 +120,7 @@ For automation, add `--json`. A successful result reports `status: "smoke-tested
 rom-weaver --json test game.nes --frames 600 --screenshot frame.png
 ```
 
-Use `--dry-run` to show the input, requested runtime directory, and planned screenshot without reading, downloading, writing, or starting the emulator.
+`--dry-run` shows the input, requested runtime directory, and planned screenshot. It downloads and writes nothing, and starts no emulator. It fails when the input is missing or the screenshot already exists. It does not check the runtime. Add `--json` to see the whole plan, including the requested runtime directory, core, and frame count.
 
 See the [`test` and `emulator` reference](../reference/cli.md#native-rom-testing) for every option and result field.
 

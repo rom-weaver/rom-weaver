@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 
-// Holds a scheduled test run until 3 AM in New York, so the tests finish before the working day.
-// GitHub often starts a schedule hours late, so each cron is set to the evening before and this step
-// takes up the rest of the time. A run that starts after 3 AM goes ahead at once: late tests are
-// better than none.
+// Holds a scheduled test run until 3 AM New York time, so tests finish before work.
+// GitHub often starts a schedule hours late. Each cron is set to the evening before.
+// This step waits out the rest. A run that starts after 3 AM goes ahead at once:
+// late tests are better than none.
 
 import process from "node:process";
 import { pathToFileURL } from "node:url";
@@ -11,7 +11,7 @@ import { pathToFileURL } from "node:url";
 export const NIGHT = { hour: 3, timeZone: "America/New_York" };
 // From this local hour a run is early for the next night. Before it, the run is late for this one.
 const EVENING_HOUR = 19;
-// A GitHub-hosted job stops after 6 hours, and the tests in the same job need the last one.
+// A GitHub-hosted job stops after 6 hours. Its tests need the last one.
 export const MAX_WAIT_MINUTES = 300;
 const POLL_MINUTES = 10;
 const MINUTE_MS = 60_000;

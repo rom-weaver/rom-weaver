@@ -84,6 +84,12 @@ const removeKnownOutputExtension = (fileName: string): string => {
   return fileName.slice(0, findLiteralExtensionDotIndex(fileName));
 };
 
+/** The name a disc's files take from a typed or automatic output name. Empty when there is none. */
+const toDiscOutputBaseName = (outputName: string | null | undefined): string => {
+  const name = sanitizeTypedOutputName(outputName) ?? "";
+  return removeKnownOutputExtension(name) || name;
+};
+
 /** `fileName` with `sourceExtension` appended unless it already ends in a known extension. */
 const withOutputExtension = (fileName: string, sourceExtension: string | null | undefined): string =>
   sourceExtension && !hasKnownOutputExtension(fileName, sourceExtension)
@@ -132,6 +138,7 @@ const getOutputExtensions = (
 };
 
 export {
+  toDiscOutputBaseName,
   detectMismatchedExtension,
   detectOutputLikeExtension,
   getLiteralFileNameExtension,

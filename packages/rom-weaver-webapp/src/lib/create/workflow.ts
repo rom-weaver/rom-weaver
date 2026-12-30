@@ -5,12 +5,7 @@ import { getProgressEventPercent } from "../../presentation/workflow-presentatio
 import type { SourceRef } from "../../types/source.ts";
 import type { PatchFileInstance } from "../../types/workflow-internal.ts";
 import type { WorkflowRuntime } from "../../types/workflow-runtime-adapter.ts";
-import type {
-  CreatePatchInput,
-  CreatePatchResult,
-  JsonValue,
-  PublicOutput,
-} from "../../types/workflow-runtime-types.ts";
+import type { CreatePatchInput, CreatePatchResult, JsonValue } from "../../types/workflow-runtime-types.ts";
 import { toPublicOutput } from "../apply/patch-apply-service.ts";
 import {
   createSingleFileArchiveOutput,
@@ -20,6 +15,7 @@ import {
 import { requireOutputName } from "../output/output-name-validation.ts";
 import { sanitizeTypedOutputName } from "../path-utils.ts";
 import { reportProgress } from "../progress/progress-reporting.ts";
+import { disposeOutputOnFailure } from "../runtime/dispose-output-on-failure.ts";
 import { createPatchFileFromPublicOutput } from "../runtime/public-output-bin-file.ts";
 import {
   getWorkflowSourceFileName,
@@ -105,22 +101,6 @@ const createCompressedPatchOutput = async (
     trace: (operation, details) => traceWorkflowStageBlock(options, "compress", "output", operation, details),
     unsupportedRuntimeMessage: "Patch output compression requires the rom-weaver wasm runtime",
   });
-};
-
-/** Compress a created patch, or dispose the uncompressed one when that fails. */
-const compressCreatedPatch = async (
-  context: CreateContext,
-  patchFile: PatchFileInstance,
-  createdOutput: PublicOutput,
-  format: string,
-) => {
-  try {
-    return await createCompressedPatchOutput(context, patchFile, format);
-  } catch (error) {
-    // Compression deletes the uncompressed patch only once it has finished, and nothing else holds that file.
-    await Promise.resolve(createdOutput.dispose?.()).catch(() => undefined);
-    throw error;
-  }
 };
 
 const resolveCreateOutput = (
@@ -216,7 +196,9 @@ const runCreateWorkflow = async (input: CreatePatchInput, runtime: WorkflowRunti
       materializeBlob: false,
       preferExternalFilePath: true,
     });
-    const output = await compressCreatedPatch(context, patchFile, result.output, format);
+    const output = await disposeOutputOnFailure(result.output, () =>
+      createCompressedPatchOutput(context, patchFile, format),
+    );
     const compressionTimeMs = roundElapsedMs(output?.timing);
     return {
       format,

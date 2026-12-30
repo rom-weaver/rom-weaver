@@ -62,6 +62,8 @@ type PatcherOutputState = {
   options: OutputOption[];
   /** ROM copier-header handling on the patched output (output card "ROM header" select). */
   outputHeader?: "auto" | "keep" | "strip";
+  /** The "Split BIN by track" switch for a disc output. */
+  outputSplitBin?: boolean;
 };
 
 type ArchivePathEntry = {

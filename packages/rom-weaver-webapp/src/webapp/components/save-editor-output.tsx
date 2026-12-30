@@ -5,14 +5,11 @@ import { StartOverButton } from "../../public/react/components/ds/start-over.tsx
 import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 import type { PublicOutput } from "../../types/workflow-runtime-types.ts";
 import { ROM_WEAVER_SAVE_FILE_EXTENSIONS } from "../../wasm/generated/rom-weaver-format-metadata.ts";
+import { SAVE_EXTENSIONS } from "../convert-mode.ts";
 import { editedSaveLayouts, layoutExtension, type SaveConvertChoices } from "../save-convert-options.ts";
 import type { SaveCompression } from "../use-save-download.ts";
 import { SaveRunRow } from "./save-editor-parts.tsx";
 import { SaveLayoutOptions } from "./save-layout-options.tsx";
-
-const SAVE_CONTAINER_EXTENSIONS = ROM_WEAVER_SAVE_FILE_EXTENSIONS.containers.flatMap((container) => [
-  ...container.extensions,
-]);
 
 /** Prefixes a format choice that converts the edited save, so it never reads as a plain extension. */
 const LAYOUT_CHOICE = "layout:";
@@ -21,17 +18,13 @@ const LAYOUT_CHOICE = "layout:";
 const saveExtensionOf = (name: string) => /\.([^.]+)$/.exec(name)?.[1] ?? "sav";
 /** Drops a trailing save extension the user typed, so the chosen format is not appended twice. */
 const stripSaveExtension = (name: string, chosenExtension: string): string => {
-  const known = new Set<string>([
-    chosenExtension,
-    ...ROM_WEAVER_SAVE_FILE_EXTENSIONS.raw,
-    ...SAVE_CONTAINER_EXTENSIONS,
-  ]);
+  const known = new Set<string>([chosenExtension, ...SAVE_EXTENSIONS]);
   const typed = /\.([^.]+)$/.exec(name)?.[1]?.toLowerCase();
   return typed && known.has(typed) ? name.slice(0, -(typed.length + 1)) : name;
 };
 const defaultSaveBase = (name: string) => `${name.replace(/\.[^.]+$/, "")}-edited`;
 
-/** The names and formats the edited save can take: its own extension, or a layout it is converted to. */
+/** The edited save's names and formats: its own extension, or a layout it converts to. */
 const resolveSaveNaming = ({
   containerKind,
   outputBase,
@@ -73,7 +66,7 @@ const resolveSaveNaming = ({
   };
 };
 
-/** Step 3: the save's name and format, with the buttons that write, test and download it. */
+/** Step 3: the save's name and format, plus the write, test and download buttons. */
 const SaveOutputStep = ({
   busy,
   children,

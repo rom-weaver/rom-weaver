@@ -678,12 +678,14 @@ fn compressing_a_patched_output_writes_the_container_and_relabels_the_report() {
     let mut temp_paths = Vec::new();
     let mut terminal_output_path = requested.clone();
     let mut terminal_output_source = raw_ready.clone();
+    let mut compressed_output_paths = None;
 
     let failure = app().compress_patch_apply_output(PatchApplyCompressionInputs {
         report: &mut report,
         compression_options: &compression_options(Some("zip")),
         output: &requested,
         output_was_inferred: false,
+        force: false,
         resolved_input: &resolved_input,
         is_disc: false,
         raw_ready_output: &raw_ready,
@@ -692,6 +694,7 @@ fn compressing_a_patched_output_writes_the_container_and_relabels_the_report() {
         temp_paths: &mut temp_paths,
         terminal_output_path: &mut terminal_output_path,
         terminal_output_source: &mut terminal_output_source,
+        compressed_output_paths: &mut compressed_output_paths,
     });
 
     assert!(failure.is_none(), "compression failed: {failure:?}");
@@ -712,12 +715,14 @@ fn compression_is_skipped_for_a_failed_apply_and_when_it_is_disabled() {
     let mut temp_paths = Vec::new();
     let mut terminal_output_path = requested.clone();
     let mut terminal_output_source = raw_ready.clone();
+    let mut compressed_output_paths = None;
     let mut inputs = |report: &mut OperationReport, options: &PatchApplyCompressionOptions| {
         app.compress_patch_apply_output(PatchApplyCompressionInputs {
             report,
             compression_options: options,
             output: &requested,
             output_was_inferred: false,
+            force: false,
             resolved_input: &raw_ready,
             is_disc: false,
             raw_ready_output: &raw_ready,
@@ -726,6 +731,7 @@ fn compression_is_skipped_for_a_failed_apply_and_when_it_is_disabled() {
             temp_paths: &mut temp_paths,
             terminal_output_path: &mut terminal_output_path,
             terminal_output_source: &mut terminal_output_source,
+            compressed_output_paths: &mut compressed_output_paths,
         })
     };
 
@@ -772,6 +778,7 @@ fn compression_reports_an_unresolvable_container_format() {
     let mut temp_paths = Vec::new();
     let mut terminal_output_path = requested.clone();
     let mut terminal_output_source = raw_ready.clone();
+    let mut compressed_output_paths = None;
 
     let failure = app()
         .compress_patch_apply_output(PatchApplyCompressionInputs {
@@ -779,6 +786,7 @@ fn compression_reports_an_unresolvable_container_format() {
             compression_options: &compression_options(Some("definitely-not-a-format")),
             output: &requested,
             output_was_inferred: false,
+            force: false,
             resolved_input: &raw_ready,
             is_disc: false,
             raw_ready_output: &raw_ready,
@@ -787,6 +795,7 @@ fn compression_reports_an_unresolvable_container_format() {
             temp_paths: &mut temp_paths,
             terminal_output_path: &mut terminal_output_path,
             terminal_output_source: &mut terminal_output_source,
+            compressed_output_paths: &mut compressed_output_paths,
         })
         .expect("an unknown format must fail the compress stage");
 
@@ -807,6 +816,7 @@ fn running_compression_rejects_a_format_no_handler_claims() {
         level: None,
         output_path: temp.path().join("out.bin"),
         extension_appended: false,
+        overwrite: false,
         note: String::new(),
         warning: None,
     };
@@ -838,6 +848,7 @@ fn running_compression_writes_the_container_and_names_the_codec() {
         level: None,
         output_path: output.clone(),
         extension_appended: false,
+        overwrite: false,
         note: "note".to_string(),
         warning: None,
     };
@@ -1380,6 +1391,7 @@ fn resolving_patches_passes_plain_files_through_unchanged() {
     let ResolvedPatchList {
         patches: resolved,
         extracted_notes: notes,
+        used_select,
     } = app()
         .resolve_patches(
             &[first.clone(), second.clone()],
@@ -1411,6 +1423,7 @@ fn resolving_patches_passes_plain_files_through_unchanged() {
         vec![(first.clone(), first), (second.clone(), second)]
     );
     assert!(notes.is_empty());
+    assert!(!used_select);
     assert!(temp_paths.is_empty());
 }
 
@@ -1752,6 +1765,7 @@ fn weave_resolution(
         expected_rom_name: None,
         output_checks,
         steps: Vec::new(),
+        downloaded_patch_names: Default::default(),
         msu1: None,
         rom_member: None,
     }
@@ -1885,6 +1899,7 @@ fn a_container_that_cannot_be_written_fails_the_compress_stage() {
     let mut temp_paths = Vec::new();
     let mut terminal_output_path = requested.clone();
     let mut terminal_output_source = raw_ready.clone();
+    let mut compressed_output_paths = None;
 
     let failure = app()
         .compress_patch_apply_output(PatchApplyCompressionInputs {
@@ -1892,6 +1907,7 @@ fn a_container_that_cannot_be_written_fails_the_compress_stage() {
             compression_options: &compression_options(Some("zip")),
             output: &requested,
             output_was_inferred: false,
+            force: false,
             resolved_input: &raw_ready,
             is_disc: false,
             raw_ready_output: &raw_ready,
@@ -1900,6 +1916,7 @@ fn a_container_that_cannot_be_written_fails_the_compress_stage() {
             temp_paths: &mut temp_paths,
             terminal_output_path: &mut terminal_output_path,
             terminal_output_source: &mut terminal_output_source,
+            compressed_output_paths: &mut compressed_output_paths,
         })
         .expect("an unwritable container path must fail the compress stage");
 
@@ -1936,12 +1953,14 @@ fn an_inferred_output_is_compressed_through_a_staged_container() {
     let mut temp_paths = Vec::new();
     let mut terminal_output_path = requested.clone();
     let mut terminal_output_source = raw_ready.clone();
+    let mut compressed_output_paths = None;
 
     let failure = app().compress_patch_apply_output(PatchApplyCompressionInputs {
         report: &mut report,
         compression_options: &compression_options(Some("zip")),
         output: &requested,
         output_was_inferred: true,
+        force: false,
         resolved_input: &resolved_input,
         is_disc: false,
         raw_ready_output: &raw_ready,
@@ -1950,6 +1969,7 @@ fn an_inferred_output_is_compressed_through_a_staged_container() {
         temp_paths: &mut temp_paths,
         terminal_output_path: &mut terminal_output_path,
         terminal_output_source: &mut terminal_output_source,
+        compressed_output_paths: &mut compressed_output_paths,
     });
 
     assert!(failure.is_none(), "compression failed: {failure:?}");
@@ -2308,6 +2328,7 @@ fn a_staged_payload_whose_name_is_not_the_archive_entry_name_is_refused() {
     let mut temp_paths = Vec::new();
     let mut terminal_output_path = requested.clone();
     let mut terminal_output_source = raw_ready.clone();
+    let mut compressed_output_paths = None;
 
     let failure = app()
         .compress_patch_apply_output(PatchApplyCompressionInputs {
@@ -2315,6 +2336,7 @@ fn a_staged_payload_whose_name_is_not_the_archive_entry_name_is_refused() {
             compression_options: &compression_options(Some("zip")),
             output: &requested,
             output_was_inferred: false,
+            force: false,
             resolved_input: &raw_ready,
             is_disc: false,
             raw_ready_output: &raw_ready,
@@ -2323,6 +2345,7 @@ fn a_staged_payload_whose_name_is_not_the_archive_entry_name_is_refused() {
             temp_paths: &mut temp_paths,
             terminal_output_path: &mut terminal_output_path,
             terminal_output_source: &mut terminal_output_source,
+            compressed_output_paths: &mut compressed_output_paths,
         })
         .expect("a mismatched entry name must fail the compress stage");
 

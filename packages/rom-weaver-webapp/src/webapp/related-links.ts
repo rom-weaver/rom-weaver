@@ -48,6 +48,9 @@ const RELATED_LINKS: Record<string, RelatedEntry> = {
   "docs/apply-xdelta-patch": {
     tools: [{ labelId: "ui.docs.toolApply", view: "patcher" }],
   },
+  "docs/apply-ppf-patch": {
+    tools: [{ labelId: "ui.docs.toolApply", view: "patcher" }],
+  },
   "docs/patch-gamecube-wii-games": {
     tools: [{ labelId: "ui.docs.toolApply", view: "patcher" }],
   },
@@ -55,6 +58,18 @@ const RELATED_LINKS: Record<string, RelatedEntry> = {
     tools: [{ labelId: "ui.docs.toolApply", view: "patcher" }],
   },
   "docs/patch-3ds-roms": {
+    tools: [{ labelId: "ui.docs.toolApply", view: "patcher" }],
+  },
+  "docs/patch-gba-roms": {
+    tools: [{ labelId: "ui.docs.toolApply", view: "patcher" }],
+  },
+  "docs/patch-snes-roms": {
+    tools: [{ labelId: "ui.docs.toolApply", view: "patcher" }],
+  },
+  "docs/patch-ds-roms": {
+    tools: [{ labelId: "ui.docs.toolApply", view: "patcher" }],
+  },
+  "docs/patch-ps1-games": {
     tools: [{ labelId: "ui.docs.toolApply", view: "patcher" }],
   },
   "docs/apply-rom-patches": {
@@ -87,7 +102,19 @@ const RELATED_LINKS: Record<string, RelatedEntry> = {
   "docs/checksum-roms-browser": {
     tools: [{ labelId: "ui.docs.toolChecksum", view: "checksum" }],
   },
+  "docs/retroachievements-hash": {
+    tools: [{ labelId: "ui.docs.toolChecksum", view: "checksum" }],
+  },
+  "docs/convert-cso-to-iso": {
+    tools: [{ labelId: "ui.docs.toolExtract", view: "extract" }],
+  },
+  "docs/convert-ecm-to-bin": {
+    tools: [{ labelId: "ui.docs.toolExtract", view: "extract" }],
+  },
   "docs/convert-files-browser": {
+    tools: [{ labelId: "ui.docs.toolConvert", view: "convert" }],
+  },
+  "docs/merge-bin-cue": {
     tools: [{ labelId: "ui.docs.toolConvert", view: "convert" }],
   },
   "docs/convert-game-saves-browser": {
@@ -102,6 +129,9 @@ const RELATED_LINKS: Record<string, RelatedEntry> = {
   "docs/convert-rvz-to-iso": {
     tools: [{ labelId: "ui.docs.toolExtract", view: "extract" }],
   },
+  "docs/convert-wbfs-to-iso": {
+    tools: [{ labelId: "ui.docs.toolExtract", view: "extract" }],
+  },
   "docs/convert-to-chd": {
     tools: [{ labelId: "ui.docs.toolCompress", output: "chd", view: "compress" }],
   },
@@ -114,7 +144,7 @@ const RELATED_LINKS: Record<string, RelatedEntry> = {
   "docs/create-game-saves-browser": {
     tools: [{ labelId: "ui.docs.toolSave", view: "save-editor" }],
   },
-  "docs/edit-gen3-saves": {
+  "docs/edit-game-saves": {
     tools: [{ labelId: "ui.docs.toolSave", view: "save-editor" }],
   },
   "docs/pokemon-save-editor": {
@@ -132,7 +162,25 @@ const RELATED_LINKS: Record<string, RelatedEntry> = {
   "docs/ps1-save-editor": {
     tools: [{ labelId: "ui.docs.toolSave", view: "save-editor" }],
   },
+  "docs/gamecube-save-editor": {
+    tools: [{ labelId: "ui.docs.toolSave", view: "save-editor" }],
+  },
+  "docs/ds-save-editor": {
+    tools: [{ labelId: "ui.docs.toolSave", view: "save-editor" }],
+  },
+  "docs/n64-save-editor": {
+    tools: [{ labelId: "ui.docs.toolSave", view: "save-editor" }],
+  },
+  "docs/ps2-save-editor": {
+    tools: [{ labelId: "ui.docs.toolSave", view: "save-editor" }],
+  },
+  "docs/snes-save-editor": {
+    tools: [{ labelId: "ui.docs.toolSave", view: "save-editor" }],
+  },
   "docs/extract-chd": {
+    tools: [{ labelId: "ui.docs.toolExtract", view: "extract" }],
+  },
+  "docs/extract-pbp": {
     tools: [{ labelId: "ui.docs.toolExtract", view: "extract" }],
   },
   "docs/extract-files-browser": {
@@ -172,11 +220,9 @@ const RELATED_LINKS: Record<string, RelatedEntry> = {
     ],
   },
   "not-found": {
-    guide: { slug: "docs" },
-    tools: [
-      { labelId: "ui.related.applyTool", view: "patcher" },
-      { labelId: "ui.related.testTool", view: "test" },
-    ],
+    // The page's own buttons already link Apply and the docs home.
+    guide: { slug: "docs/faq" },
+    tools: [{ labelId: "ui.related.testTool", view: "test" }],
   },
   identify: {
     tools: [

@@ -2,7 +2,7 @@
 //!
 //! The card file holds two 0x2000-byte sectors after its banner sector.
 //! Each sector holds the three save files and ends in a [`gamecube_card::word_sum_pair`].
-//! Each save file carries its own checksum: its byte sum, then the sum of its complemented bytes.
+//! Each save file has two checksum words: its byte sum, then the sum of its complemented bytes.
 //! A file that fails the checksum is read from the second sector.
 //!
 //! Layout and rules, facts only:

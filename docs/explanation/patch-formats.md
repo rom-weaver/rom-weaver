@@ -1,8 +1,6 @@
 # BPS vs IPS, UPS, xdelta, PPF: ROM patch formats
 
-ROM patch formats differ in checksums, size limits, and compatible patchers. BPS is a strong cartridge default.
-
-IPS, UPS, xdelta, and PPF serve different release needs.
+Compare BPS vs IPS, UPS, xdelta, and PPF ROM patch formats by checksum validation, size limits, disc layout, and compatible patchers.
 
 <a id="choosing-a-patch-format"></a>
 
@@ -29,7 +27,7 @@ IPS, UPS, xdelta, and PPF serve different release needs.
 
 ## Applying a patch? Use the format you received
 
-An existing patch's format is already chosen, though rom-weaver can convert it in the [browser](../how-to/convert-patch-format-browser.md) or the [CLI](../how-to/cli-create.md#convert-a-patch-to-another-format) when you have the clean ROM. The [format table](../reference/formats.md#patch-formats) lists what rom-weaver can apply and create. To apply one, follow the [BPS](../how-to/apply-bps-patch-browser.md), [IPS](../how-to/apply-ips-patch-browser.md), [UPS](../how-to/apply-ups-patch-browser.md), or [xdelta](../how-to/apply-xdelta-patch-browser.md) guide.
+An existing patch's format is already chosen. With the clean ROM, rom-weaver can convert it in the [browser](../how-to/convert-patch-format-browser.md) or the [CLI](../how-to/cli-create.md#convert-a-patch-to-another-format). The [format table](../reference/formats.md#patch-formats) lists what rom-weaver can apply and create. To apply one, follow the [BPS](../how-to/apply-bps-patch-browser.md), [IPS](../how-to/apply-ips-patch-browser.md), [UPS](../how-to/apply-ups-patch-browser.md), or [xdelta](../how-to/apply-xdelta-patch-browser.md) guide.
 
 Converting a patch does not fix a source checksum mismatch. The mismatch concerns the starting bytes, not the patch format. [Fix a checksum error](../how-to/fix-checksum-errors.md) gives the procedure.
 
@@ -67,7 +65,7 @@ IPS is widely supported by older patchers. Its records write bytes at fixed offs
 
 IPS favors compatibility with old tools over built-in error detection. Published source checksums can fill that information gap.
 
-IPS also has a hard limit built into its 24-bit offsets: it cannot encode a change that starts at or beyond 16 MiB. Create stops offering IPS when either input reaches that boundary. IPS32 widens the offsets so larger files work. rom-weaver applies and creates both.
+IPS also has a hard limit in its 24-bit offsets. It cannot encode a change that starts at or beyond 16 MiB. Create stops offering IPS when either input reaches that boundary. IPS32 widens the offsets so larger files work. rom-weaver applies both. Browser Create makes IPS but not IPS32; the [CLI](../how-to/cli-create.md) makes both.
 
 ## UPS
 
@@ -81,7 +79,7 @@ VCDIFF is a general-purpose format for describing the difference between any two
 
 It handles large binaries and disc images well, which is why disc projects reach for it. Patches turn up as `.xdelta`, `.delta`, `.dat`, and `.vcdiff`.
 
-An xdelta patch's checks depend on its encoder and options. Optional output-window checks do not identify the entire original file. A patch made with xdelta3's armor option records BLAKE3 digests of the source and output in its application header, and rom-weaver checks both. Otherwise, separate published source and output checksums remove that uncertainty. rom-weaver applies and creates xdelta and VCDIFF. The two differ on output: `xdelta` adds what xdelta3 adds, an application header (file names plus a `rom-weaver` version tag), Adler32 window checks, and optional secondary compression, while `vcdiff` writes the plain format without them.
+An xdelta patch's checks depend on its encoder and options. Optional output-window checks do not identify the entire original file. A patch made with xdelta3's armor option records BLAKE3 digests in its application header. They cover the source and output, and rom-weaver checks both. Otherwise, separate published source and output checksums remove that uncertainty. rom-weaver applies xdelta and VCDIFF. Browser Create makes xdelta but not plain VCDIFF; the [CLI](../how-to/cli-create.md) makes both. The two differ on output. `xdelta` adds what xdelta3 adds: an application header, Adler32 window checks, and optional secondary compression. The header holds file names plus a `rom-weaver` version tag. `vcdiff` writes the plain format without them.
 
 ## PPF
 

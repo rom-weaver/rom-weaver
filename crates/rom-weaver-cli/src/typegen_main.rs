@@ -9,25 +9,26 @@ use rom_weaver_app::{
     HeaderRepairCommand, IdentifyCommand, IdentifyComponent, IdentifyDatabaseCommands,
     IdentifyDatabaseDirCommand, IdentifyDatabaseGroupCommand, IdentifyDatabaseImportCommand,
     IdentifyDatabaseInfo, IdentifyDatabaseInstallCommand, IdentifyDatabaseSystemCommand,
-    IdentifyDatabaseUpdateCommand, IdentifyEvidence, IdentifyLookupResult, IdentifyMedia,
-    IdentifyProvenance, IdentifyResult, IdentifyStatus, IdentifySubcommands, IdentifyTitleMatch,
-    IdentifyTitleSearchMatch, IdentifyTitleSearchResult, IngestCommand, IngestKind, IngestResult,
-    IngestRomAsset, LogLevel, LplCommand, Msu1Command, Msu1PackPlan, Msu1PlannedFile,
-    Msu1TrackProblem, N64ByteOrder, N64ByteOrderCommand, N64ByteOrderTarget,
-    OutputEnforceableEntry, PatchApplyCommand, PatchApplyHeaderMode, PatchApplyOutputHeaderMode,
-    PatchBasisMode, PatchBasisSource, PatchCommands, PatchCreateCommand, PatchDescriptor,
-    PatchInputBasis, PatchInputMatch, PatchInputVerdict, PatchN64ByteOrderMode, PatchPlanVerdict,
-    PatchValidateCommand, PatchValidationPlan, PlanExtractBatchCommand, PlaylistBundleFile,
-    PlaylistCommand, PlaylistDryRunPlan, PlaylistLayout, PlaylistPlannedDisc, PlaylistRename,
-    PpfUndoCommand, ProbeCommand, RetroArchPlaylist, RetroArchPlaylistItem, RomHeaderChecksum,
-    RomHeaderField, RomHeaderInfo, RomRemovableHeader, RomWeaverRunOutputOptions,
-    RomWeaverRunRequest, RomWeaverWeave, SaveCommands, SaveConvertCommand, SaveCreateCommand,
-    SaveExportSchemaCommand, SaveGetCommand, SaveIdentifyCommand, SaveInspectCommand,
-    SaveListGamesCommand, SaveSetCommand, ToolsCommands, TransferMode, TrimCommand,
-    WEAVE_BASE_FILE_NAME, WeaveCheatEntry, WeaveCheckState, WeaveChecks, WeaveCommands,
-    WeaveCreateCommand, WeaveCreateResult, WeaveOutput, WeaveParseCommand, WeaveParseResult,
-    WeavePatchEntry, WeavePatchInput, WeavePatchSource, WeaveRom, WeaveSourceKind, WeaveSourceRef,
-    cli_command, compression_metadata, patch_create_format_policy_metadata, trim_input_extensions,
+    IdentifyDatabaseUpdateCommand, IdentifyEvidence, IdentifyHackLink, IdentifyHackLinkKind,
+    IdentifyLookupResult, IdentifyMedia, IdentifyProvenance, IdentifyResult, IdentifyStatus,
+    IdentifySubcommands, IdentifyTitleMatch, IdentifyTitleSearchMatch, IdentifyTitleSearchResult,
+    IngestCommand, IngestKind, IngestResult, IngestRomAsset, LogLevel, LplCommand, Msu1Command,
+    Msu1PackPlan, Msu1PlannedFile, Msu1TrackProblem, N64ByteOrder, N64ByteOrderCommand,
+    N64ByteOrderTarget, OutputEnforceableEntry, PatchApplyCommand, PatchApplyHeaderMode,
+    PatchApplyOutputHeaderMode, PatchBasisMode, PatchBasisSource, PatchCommands,
+    PatchCreateCommand, PatchDescriptor, PatchInputBasis, PatchInputMatch, PatchInputVerdict,
+    PatchN64ByteOrderMode, PatchPlanVerdict, PatchValidateCommand, PatchValidationPlan,
+    PlanExtractBatchCommand, PlaylistBundleFile, PlaylistCommand, PlaylistDryRunPlan,
+    PlaylistLayout, PlaylistPlannedDisc, PlaylistRename, PpfUndoCommand, ProbeCommand,
+    RetroArchPlaylist, RetroArchPlaylistItem, RomHeaderChecksum, RomHeaderField, RomHeaderInfo,
+    RomRemovableHeader, RomWeaverRunOutputOptions, RomWeaverRunRequest, RomWeaverWeave,
+    SaveCommands, SaveConvertCommand, SaveCreateCommand, SaveExportSchemaCommand, SaveGetCommand,
+    SaveIdentifyCommand, SaveInspectCommand, SaveListGamesCommand, SaveSetCommand, SetupCommand,
+    ToolsCommands, TransferMode, TrimCommand, WEAVE_BASE_FILE_NAME, WeaveCheatEntry,
+    WeaveCheckState, WeaveChecks, WeaveCommands, WeaveCreateCommand, WeaveCreateResult,
+    WeaveOutput, WeaveParseCommand, WeaveParseResult, WeavePatchEntry, WeavePatchInput,
+    WeavePatchSource, WeaveRom, WeaveSourceKind, WeaveSourceRef, cli_command, compression_metadata,
+    patch_create_format_policy_metadata, trim_input_extensions,
 };
 use rom_weaver_checksum::identify_catalog::{
     CARTRIDGE_EXTENSION_PACK_SLUGS, NINTENDO_3DS_PACK_SLUG, PLATFORM_SIBLING_PACK_SLUGS,
@@ -236,6 +237,8 @@ fn render_types() -> String {
         export_decl::<IdentifyStatus>(&config),
         export_decl::<IdentifyTitleMatch>(&config),
         export_decl::<IdentifyProvenance>(&config),
+        export_decl::<IdentifyHackLink>(&config),
+        export_decl::<IdentifyHackLinkKind>(&config),
         export_decl::<IdentifyLookupResult>(&config),
         export_decl::<rom_weaver_core::MediaKind>(&config),
         export_decl::<rom_weaver_core::ComponentRole>(&config),
@@ -250,6 +253,7 @@ fn render_types() -> String {
         export_decl::<IdentifyTitleSearchMatch>(&config),
         export_decl::<IdentifyTitleSearchResult>(&config),
         export_decl::<IdentifyDatabaseDirCommand>(&config),
+        export_decl::<SetupCommand>(&config),
         export_decl::<IdentifyDatabaseSystemCommand>(&config),
         export_decl::<IdentifyDatabaseGroupCommand>(&config),
         export_decl::<IdentifyDatabaseImportCommand>(&config),
@@ -866,7 +870,7 @@ fn threaded_commands_value() -> Value {
             paths.push(name);
         } else if let Some((_, subtypes)) = nested.iter().find(|(family, _)| *family == name) {
             for subtype in subtypes {
-                // Webapp plumbing with no clap subcommand; it takes `threads` as its siblings do.
+                // No clap subcommand, so add its path here. It takes `threads` as its siblings do.
                 if name == "header" && subtype == "n64-byte-order" {
                     paths.push(format!("{name}/{subtype}"));
                     continue;
@@ -964,11 +968,13 @@ fn container_format_aliases_value() -> Value {
     Value::Object(out)
 }
 
+/// The formats the web UI offers as outputs. It builds each one from its output defaults.
+/// CSO and ZSO have none, so only the engine and the CLI can create them.
 fn create_container_formats_value() -> Value {
     Value::Array(
         container_format_metadata()
             .into_iter()
-            .filter(|metadata| metadata.capabilities.create)
+            .filter(|metadata| metadata.capabilities.create && metadata.default_output.is_some())
             .map(|metadata| Value::String(metadata.name.to_string()))
             .collect(),
     )

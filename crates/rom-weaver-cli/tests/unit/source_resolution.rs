@@ -90,6 +90,7 @@ fn options(
     AutoExtractResolutionOptions {
         labels: labels(),
         select: &[],
+        select_top_level_only: false,
         group_disc_payloads: false,
         no_extract: false,
         no_ignore: false,
@@ -123,6 +124,7 @@ fn make_zip(app: &CliApp, output: &Path, inputs: &[PathBuf], context: &Operation
                 codec: None,
                 level: None,
                 parent: None,
+                overwrite: false,
             },
             context,
         )
@@ -435,6 +437,7 @@ fn no_ignore_keeps_the_ignored_candidates_in_play() {
             vec![candidate(".DS_Store", true), candidate("game.nes", false)],
             "checksum input",
             true,
+            true,
         )
         .expect("--no-ignore passes everything through");
     assert_eq!(kept.len(), 2);
@@ -450,6 +453,7 @@ fn ignored_candidates_are_dropped_when_a_real_one_survives() {
             vec![candidate(".DS_Store", true), candidate("game.nes", false)],
             "checksum input",
             false,
+            true,
         )
         .expect("ignore filters apply");
     assert_eq!(
@@ -470,6 +474,7 @@ fn an_all_ignored_set_without_a_prompt_names_the_escape_flags() {
             vec![candidate(".DS_Store", true)],
             "checksum input",
             false,
+            true,
         )
         .expect_err("everything was ignored");
     let message = error.to_string();
@@ -486,6 +491,7 @@ fn an_all_ignored_set_can_be_resolved_by_the_prompt() {
             vec![candidate("._first", true), candidate(".DS_Store", true)],
             "checksum input",
             false,
+            true,
         )
         .expect("the prompt picks one ignored candidate");
     assert_eq!(
@@ -509,6 +515,7 @@ fn cancelling_the_ignored_prompt_fails_the_resolution() {
             vec![candidate(".DS_Store", true)],
             "checksum input",
             false,
+            true,
         )
         .expect_err("cancelled prompt");
     assert!(
@@ -527,6 +534,7 @@ fn a_single_candidate_needs_no_prompt() {
             Path::new("/games/archive.zip"),
             vec![candidate("game.nes", false)],
             "checksum input",
+            true,
         )
         .expect("one candidate resolves");
     assert_eq!(selected.display_name, "game.nes");
@@ -540,6 +548,7 @@ fn ambiguous_candidates_without_a_prompt_ask_for_select() {
             Path::new("/games/archive.zip"),
             vec![candidate("one.nes", false), candidate("two.nes", false)],
             "checksum input",
+            true,
         )
         .expect_err("ambiguous candidates");
     let message = error.to_string();
@@ -555,6 +564,7 @@ fn ambiguous_candidates_are_settled_by_the_prompt() {
             Path::new("/games/archive.zip"),
             vec![candidate("one.nes", false), candidate("two.nes", false)],
             "checksum input",
+            true,
         )
         .expect("the prompt picks one");
     assert_eq!(selected.display_name, "two.nes");
@@ -568,6 +578,7 @@ fn cancelling_the_ambiguous_prompt_fails_the_resolution() {
             Path::new("/games/archive.zip"),
             vec![candidate("one.nes", false), candidate("two.nes", false)],
             "checksum input",
+            true,
         )
         .expect_err("cancelled prompt");
     assert!(
@@ -589,6 +600,7 @@ fn an_extraction_that_produced_nothing_is_reported() {
             Path::new("/games/archive.zip"),
             &out_dir,
             options(no_filter(), AutoExtractMode::Recursive),
+            true,
         )
         .expect_err("no files were produced");
     assert!(
@@ -618,6 +630,7 @@ fn resolving_a_candidate_applies_the_ignore_then_kind_filters() {
                 ArchiveEntryKindFilter::new(true, false),
                 AutoExtractMode::Recursive,
             ),
+            true,
         )
         .expect("the rom is the only survivor");
     assert_eq!(selected.display_name, "game.nes");

@@ -81,12 +81,21 @@ type ParsedIdentifyTitleMatch = {
   /** Names other databases give this dump. */
   alternateNames?: string[];
   expectedComponents?: ParsedIdentifyExpectedComponent[];
+  /** ROM hack website pages for this title, or site searches when no page is known. */
+  hackLinks?: ParsedIdentifyHackLink[];
   gameId?: string;
   region?: string;
   language?: string;
   discNumber?: number;
   revision?: string;
   parent?: string;
+};
+
+type ParsedIdentifyHackLink = {
+  kind: "direct" | "search";
+  label: string;
+  site: string;
+  url: string;
 };
 
 type ParsedIdentifyProvenance = {
@@ -210,6 +219,7 @@ export type {
   ParsedIdentifyExpectedComponent,
   ParsedIdentifyLookupResult,
   ParsedIdentifyPlatformCandidate,
+  ParsedIdentifyHackLink,
   ParsedIdentifyProvenance,
   ParsedIdentifyResolution,
   ParsedIdentifyResult,

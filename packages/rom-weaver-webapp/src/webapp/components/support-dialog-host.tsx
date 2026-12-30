@@ -1,7 +1,9 @@
-import { lazy, Suspense, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
+import { createLazySource, LazyDialog } from "./lazy-part.tsx";
 
 // Opened from a click, so the dialog's code stays out of the entry chunk until then.
-const SupportDialog = lazy(() => import("./support-dialog.tsx").then((module) => ({ default: module.SupportDialog })));
+const loadSupportDialog = () => import("./support-dialog.tsx").then((module) => ({ default: module.SupportDialog }));
+const SUPPORT_DIALOG = createLazySource(loadSupportDialog);
 
 let supportDialogOpen = false;
 const listeners = new Set<() => void>();
@@ -22,17 +24,18 @@ const subscribe = (listener: () => void) => {
 const openSupportDialog = () => setSupportDialogOpen(true);
 
 /** Renders the support dialog while it is open; mount it once. */
-const SupportDialogHost = () => {
+const SupportDialogHost = ({ onReload }: { onReload: () => void }) => {
   const open = useSyncExternalStore(
     subscribe,
     () => supportDialogOpen,
     () => false,
   );
   if (!open) return null;
+  const close = () => setSupportDialogOpen(false);
   return (
-    <Suspense fallback={null}>
-      <SupportDialog onClose={() => setSupportDialogOpen(false)} open />
-    </Suspense>
+    <LazyDialog area="support" onClose={close} onReload={onReload} source={SUPPORT_DIALOG}>
+      {(SupportDialog) => <SupportDialog onClose={close} open />}
+    </LazyDialog>
   );
 };
 

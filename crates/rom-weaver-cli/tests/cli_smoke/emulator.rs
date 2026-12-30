@@ -124,6 +124,48 @@ printf 'ran fake runtime\n'"#,
 }
 
 #[test]
+fn test_keeps_retroarch_directories_in_the_workspace() {
+    let temp = TempDir::new().unwrap();
+    let seen = temp.path().join("seen.cfg");
+    let root = runtime(&temp, &format!("cp \"$3\" '{}'\nexit 1", seen.display()));
+    run(&root, &nes(&temp), &[], 1);
+    let config = fs::read_to_string(&seen).unwrap();
+    for key in [
+        "assets_directory",
+        "audio_filter_dir",
+        "cheat_database_path",
+        "content_database_path",
+        "core_assets_directory",
+        "dynamic_wallpapers_directory",
+        "input_remapping_directory",
+        "joypad_autoconfig_dir",
+        "libretro_directory",
+        "libretro_info_path",
+        "log_dir",
+        "osk_overlay_directory",
+        "overlay_directory",
+        "playlist_directory",
+        "recording_config_directory",
+        "recording_output_directory",
+        "rgui_config_directory",
+        "savefile_directory",
+        "savestate_directory",
+        "screenshot_directory",
+        "system_directory",
+        "thumbnails_directory",
+        "video_filter_dir",
+        "video_shader_dir",
+    ] {
+        // Relative paths resolve in the workspace, which is RetroArch's current directory.
+        let inside = format!("{key} = \"./");
+        assert!(
+            config.lines().any(|line| line.starts_with(&inside)),
+            "{key}: {config}"
+        );
+    }
+}
+
+#[test]
 fn test_rejects_non_nes_content_before_spawn() {
     let temp = TempDir::new().expect("temp");
     let marker = temp.child("spawned");
@@ -202,15 +244,346 @@ fn test_dry_run_does_not_require_runtime_or_write() {
     let output = temp.child("frame.png");
     let missing_rom = temp.child("missing.nes");
     let missing_runtime = temp.child("missing runtime");
+    let rom = nes(&temp);
     let event = run(
         missing_runtime.path(),
-        missing_rom.path(),
+        &rom,
         &["--dry-run", "--screenshot", output.path().to_str().unwrap()],
         0,
     );
     assert_eq!(event["details"]["dry_run"], true);
     assert_eq!(event["details"]["status"], "planned");
     assert!(!output.path().exists());
+    // The real run refuses these, so the plan does too.
+    let event = run(
+        missing_runtime.path(),
+        missing_rom.path(),
+        &["--dry-run"],
+        1,
+    );
+    assert!(
+        event["error"]["message"]
+            .to_string()
+            .contains("missing.nes")
+    );
+    fs::write(output.path(), b"taken").expect("existing output");
+    let event = run(
+        missing_runtime.path(),
+        &rom,
+        &["--dry-run", "--screenshot", output.path().to_str().unwrap()],
+        1,
+    );
+    assert!(
+        event["error"]["message"]
+            .to_string()
+            .contains("refusing to overwrite")
+    );
+}
+
+#[test]
+fn test_select_needs_an_archive() {
+    let temp = TempDir::new().unwrap();
+    let runtime = runtime(&temp, CAPTURE);
+    let rom = nes(&temp);
+    for extra in [&["-s", "other.nes"][..], &["-s", "other.nes", "--dry-run"]] {
+        let event = run(&runtime, &rom, extra, 1);
+        assert!(
+            event["error"]["message"]
+                .to_string()
+                .contains("--select picks a file inside an archive"),
+            "{event}"
+        );
+    }
+}
+
+/// Packs a runtime as a release archive and returns its path and SHA-256.
+fn runtime_archive(temp: &TempDir, runtime: &Path) -> (String, String) {
+    let encoder = GzEncoder::new(Vec::new(), DeflateCompression::default());
+    let mut builder = tar::Builder::new(encoder);
+    builder.append_dir_all(".", runtime).expect("pack runtime");
+    let bytes = builder.into_inner().unwrap().finish().unwrap();
+    let path = temp.child("runtime.tar.gz");
+    fs::write(path.path(), &bytes).expect("runtime archive");
+    (path.path().to_str().unwrap().to_owned(), sha256(&bytes))
+}
+
+#[test]
+fn emulator_install_archive_replaces_a_damaged_runtime() {
+    let temp = TempDir::new().unwrap();
+    let source = runtime(&temp, "exit 0");
+    let (archive, digest) = runtime_archive(&temp, &source);
+    let installed = temp.path().join("installed");
+    let install = |extra: &[&str], code: i32| {
+        let args = [
+            &[
+                "--json",
+                "emulator",
+                "install",
+                "--runtime-dir",
+                installed.to_str().unwrap(),
+            ],
+            extra,
+        ]
+        .concat();
+        parse_single_json_line(&command_stdout(&args, code))
+    };
+    let from_archive = ["--archive", &archive, "--sha256", &digest];
+    install(&from_archive, 0);
+    let retroarch = installed.join("bin/retroarch");
+    let good = fs::read(&retroarch).unwrap();
+
+    // An intact runtime is kept when nothing asks for another one.
+    let kept = install(&[], 0);
+    assert!(
+        kept["label"].to_string().contains("already installed"),
+        "{kept}"
+    );
+    let planned = install(&["--dry-run"], 0);
+    assert!(
+        planned["label"].to_string().contains("already installed"),
+        "{planned}"
+    );
+
+    fs::write(&retroarch, b"damaged").unwrap();
+    let planned_hint = install(&["--dry-run"], 1);
+    assert!(
+        planned_hint["error"]["message"]
+            .to_string()
+            .contains("emulator install --force"),
+        "{planned_hint}"
+    );
+    assert_eq!(fs::read(&retroarch).unwrap(), b"damaged");
+    let hint = install(&[], 1);
+    assert!(
+        hint["error"]["message"]
+            .to_string()
+            .contains("emulator install --force"),
+        "{hint}"
+    );
+    // An archive that fails its check leaves the runtime alone.
+    let wrong = "0".repeat(64);
+    install(&["--archive", &archive, "--sha256", &wrong], 1);
+    assert_eq!(fs::read(&retroarch).unwrap(), b"damaged");
+
+    for extra in [&[][..], &["--force"]] {
+        fs::write(&retroarch, b"damaged").unwrap();
+        let repaired = install(&[&from_archive[..], extra].concat(), 0);
+        assert!(
+            repaired["label"]
+                .to_string()
+                .contains("Installed the emulator runtime"),
+            "{repaired}"
+        );
+        assert_eq!(fs::read(&retroarch).unwrap(), good);
+    }
+    // Nothing is left beside the runtime.
+    let mut names = fs::read_dir(temp.path())
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect::<Vec<_>>();
+    names.sort();
+    assert_eq!(names, ["installed", "runtime", "runtime.tar.gz"]);
+
+    // Other files in the folder are never replaced, even when it also holds a runtime.
+    fs::write(installed.join("notes.txt"), b"mine").unwrap();
+    let refused = install(&[&from_archive[..], &["--force"]].concat(), 1);
+    assert!(
+        refused["error"]["message"]
+            .to_string()
+            .contains("notes.txt"),
+        "{refused}"
+    );
+    assert_eq!(fs::read(installed.join("notes.txt")).unwrap(), b"mine");
+}
+
+#[test]
+fn emulator_install_keeps_a_directory_without_a_runtime_manifest() {
+    let temp = TempDir::new().unwrap();
+    let source = runtime(&temp, "exit 0");
+    let (archive, digest) = runtime_archive(&temp, &source);
+    let mine = temp.path().join("mine");
+    for (file, bytes) in [("cores/mine.so", "core"), ("system/bios.bin", "bios")] {
+        fs::create_dir_all(mine.join(file).parent().unwrap()).unwrap();
+        fs::write(mine.join(file), bytes).unwrap();
+    }
+    let args = [
+        "--json",
+        "emulator",
+        "install",
+        "--runtime-dir",
+        mine.to_str().unwrap(),
+        "--archive",
+        &archive,
+        "--sha256",
+        &digest,
+    ];
+    for extra in [&[][..], &["--dry-run"]] {
+        let refused = parse_single_json_line(&command_stdout(&[&args[..], extra].concat(), 1));
+        assert!(
+            refused["error"]["message"]
+                .to_string()
+                .contains("no emulator runtime manifest"),
+            "{refused}"
+        );
+    }
+    assert_eq!(fs::read(mine.join("cores/mine.so")).unwrap(), b"core");
+    assert_eq!(fs::read(mine.join("system/bios.bin")).unwrap(), b"bios");
+}
+
+#[test]
+fn emulator_install_archive_uses_an_empty_directory() {
+    let temp = TempDir::new().unwrap();
+    let source = runtime(&temp, "exit 0");
+    let (archive, digest) = runtime_archive(&temp, &source);
+    let empty = temp.path().join("empty");
+    fs::create_dir(&empty).unwrap();
+    let args = [
+        "--json",
+        "emulator",
+        "install",
+        "--runtime-dir",
+        empty.to_str().unwrap(),
+        "--archive",
+        &archive,
+        "--sha256",
+        &digest,
+    ];
+    command_stdout(&[&args[..], &["--dry-run"]].concat(), 0);
+    assert_eq!(fs::read_dir(&empty).unwrap().count(), 0);
+    command_stdout(&args, 0);
+    assert!(empty.join("manifest.json").is_file());
+}
+
+#[test]
+fn emulator_install_keeps_files_that_are_not_part_of_the_runtime() {
+    let temp = TempDir::new().unwrap();
+    // Shaped like a release pack: a system file the manifest lists, and licenses it does not.
+    let source = runtime(&temp, "exit 0");
+    add_core(&source, "gambatte", &["gb"], &[]);
+    for file in [
+        "licenses/RetroArch-COPYING",
+        "licenses/gambatte/COPYING",
+        "system/asset.bin",
+    ] {
+        fs::create_dir_all(source.join(file).parent().unwrap()).unwrap();
+        fs::write(source.join(file), b"packed").unwrap();
+    }
+    let manifest_path = source.join("manifest.json");
+    let mut manifest: Value = serde_json::from_slice(&fs::read(&manifest_path).unwrap()).unwrap();
+    manifest["systemFiles"] =
+        serde_json::json!([{"path": "system/asset.bin", "sha256": sha256(b"packed")}]);
+    fs::write(&manifest_path, serde_json::to_vec(&manifest).unwrap()).unwrap();
+    let (archive, digest) = runtime_archive(&temp, &source);
+    let installed = temp.path().join("installed");
+    let install = |extra: &[&str], code: i32| {
+        let args = [
+            &[
+                "--json",
+                "emulator",
+                "install",
+                "--runtime-dir",
+                installed.to_str().unwrap(),
+            ],
+            extra,
+        ]
+        .concat();
+        parse_single_json_line(&command_stdout(&args, code))
+    };
+    let from_archive = ["--archive", &archive, "--sha256", &digest];
+    let forced = [&from_archive[..], &["--force"]].concat();
+    install(&from_archive, 0);
+    install(&forced, 0);
+
+    // RetroArch's own core options files, which earlier `test` runs left on Windows.
+    let options = installed.join("bin/config/FCEUmm/FCEUmm.opt");
+    fs::create_dir_all(options.parent().unwrap()).unwrap();
+    fs::write(&options, b"fceumm_region = \"Auto\"").unwrap();
+    install(&forced, 0);
+    assert!(!options.exists());
+
+    // A real run of `--force` alone downloads, so only its dry run is used here.
+    let refused_runs = [
+        &from_archive[..],
+        &forced,
+        &["--force", "--dry-run"],
+        &[&from_archive[..], &["--dry-run"]].concat(),
+    ];
+    let assert_refused = |named: &str| {
+        for extra in refused_runs {
+            let refused = install(extra, 1);
+            let message = refused["error"]["message"].to_string();
+            assert!(message.contains(named), "{extra:?}: {refused}");
+        }
+    };
+    for foreign in [
+        "cores/mine.so",
+        "system/bios/own.bin",
+        "licenses/notes.txt",
+        "bin/mine.dll",
+        "bin/config/notes.txt",
+        "bin/config/FCEUmm.opt",
+        "bin/config/FCEUmm/notes.txt",
+        "bin/config/FCEUmm/mine.opt",
+        "bin/config/FCEUmm/saved/saved.opt",
+    ] {
+        let path = installed.join(foreign);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(&path, b"mine").unwrap();
+        assert_refused(foreign);
+        assert_eq!(fs::read(&path).unwrap(), b"mine");
+        fs::remove_file(path).unwrap();
+    }
+    let link = installed.join("system/link");
+    std::os::unix::fs::symlink(temp.path(), &link).unwrap();
+    assert_refused("system/link");
+    assert!(link.is_symlink());
+    fs::remove_file(&link).unwrap();
+
+    // A damaged runtime with a readable manifest is repaired.
+    let retroarch = installed.join("bin/retroarch");
+    let good = fs::read(&retroarch).unwrap();
+    fs::write(&retroarch, b"damaged").unwrap();
+    fs::remove_file(installed.join(if cfg!(target_os = "macos") {
+        "cores/fceumm_libretro.dylib"
+    } else {
+        "cores/fceumm_libretro.so"
+    }))
+    .unwrap();
+    install(&forced, 0);
+    assert_eq!(fs::read(&retroarch).unwrap(), good);
+
+    // A refusal for a damaged runtime states its reason once.
+    fs::write(&retroarch, b"damaged").unwrap();
+    fs::write(installed.join("bin/mine.dll"), b"mine").unwrap();
+    let message = install(&[], 1)["error"]["message"].to_string();
+    assert_eq!(
+        message.matches("validation failed:").count(),
+        1,
+        "{message}"
+    );
+    assert!(message.contains("checksum mismatch"), "{message}");
+    assert!(message.contains("bin/mine.dll"), "{message}");
+    let human = Command::cargo_bin("rom-weaver")
+        .expect("binary")
+        .args(["emulator", "install", "--runtime-dir"])
+        .arg(&installed)
+        .assert()
+        .code(1)
+        .get_output()
+        .stderr
+        .clone();
+    let human = String::from_utf8(human).unwrap();
+    assert!(human.contains("bin/mine.dll"), "{human}");
+    assert!(!human.contains("validation failed"), "{human}");
+    fs::remove_file(installed.join("bin/mine.dll")).unwrap();
+    fs::write(&retroarch, &good).unwrap();
+
+    // Without the manifest nothing shows that a file came from a runtime.
+    fs::remove_file(installed.join("manifest.json")).unwrap();
+    assert_refused("delete or move the directory");
+    let hint = install(&[], 1)["error"]["message"].to_string();
+    assert!(!hint.contains("--force"), "{hint}");
+    assert_eq!(fs::read(&retroarch).unwrap(), good);
 }
 
 fn add_core(runtime: &Path, id: &str, extensions: &[&str], firmware: &[&str]) {

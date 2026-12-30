@@ -2,6 +2,42 @@
 
 set -eu
 
+usage() {
+  cat <<'USAGE'
+Install the rom-weaver CLI, its identify data, man pages, and shell completions.
+
+Usage:
+  curl -fsSL https://rom-weaver.com/install.sh | sh
+  curl -fsSL https://rom-weaver.com/install.sh | ROM_WEAVER_VERSION=X.Y.Z sh
+
+The script takes no other options. Set variables before `sh`, not before `curl`:
+
+  ROM_WEAVER_VERSION                  release to install [default: latest]
+  ROM_WEAVER_INSTALL_DIR              folder for the binary [default: ~/.local/bin]
+  ROM_WEAVER_WITH_EMULATOR=1          also install the emulator runtime for `rom-weaver test`
+  ROM_WEAVER_SKIP_ATTESTATION=1       install without the build provenance check
+  ROM_WEAVER_REQUIRE_ATTESTATION=1    stop when that check cannot run
+  ROM_WEAVER_MAN_DIR                  folder for the man pages
+  ROM_WEAVER_BASH_COMPLETION_DIR      folder for the bash completions
+  ROM_WEAVER_ZSH_COMPLETION_DIR       folder for the zsh completions
+  ROM_WEAVER_FISH_COMPLETION_DIR      folder for the fish completions
+  ROM_WEAVER_ELVISH_COMPLETION_DIR    folder for the elvish completions
+USAGE
+}
+
+if [ "$#" -gt 0 ]; then
+  case "$1" in
+    -h | --help)
+      usage
+      exit 0
+      ;;
+    *)
+      echo "rom-weaver: unknown install option $1; run with --help for the variables this script reads" >&2
+      exit 2
+      ;;
+  esac
+fi
+
 repo="rom-weaver/rom-weaver"
 version="${ROM_WEAVER_VERSION:-latest}"
 install_dir="${ROM_WEAVER_INSTALL_DIR:-$HOME/.local/bin}"
@@ -11,15 +47,8 @@ machine=$(uname -m)
 case "$system:$machine" in
   Darwin:arm64) platform="darwin-arm64" ;;
   Darwin:x86_64) platform="darwin-x64" ;;
-  Linux:x86_64)
-    libc=musl
-    if command -v getconf >/dev/null 2>&1 && getconf GNU_LIBC_VERSION >/dev/null 2>&1; then
-      libc=gnu
-    elif command -v ldd >/dev/null 2>&1 && ldd --version 2>&1 | grep -Eqi 'glibc|gnu libc'; then
-      libc=gnu
-    fi
-    platform="linux-x64-$libc"
-    ;;
+  # The musl builds are static, so they run whatever C library the system has.
+  Linux:x86_64) platform="linux-x64-musl" ;;
   Linux:aarch64 | Linux:arm64) platform="linux-arm64-musl" ;;
   Linux:i386 | Linux:i486 | Linux:i586 | Linux:i686) platform="linux-ia32-musl" ;;
   *)
@@ -70,7 +99,8 @@ require_attestation="${ROM_WEAVER_REQUIRE_ATTESTATION:-0}"
 attestation_refuse() {
   echo "rom-weaver: $1" >&2
   echo "rom-weaver: refusing to install $provenance_asset." >&2
-  echo "rom-weaver: to install it anyway, re-run with ROM_WEAVER_SKIP_ATTESTATION=1" >&2
+  echo "rom-weaver: to install it anyway, set the variable before sh, not before curl:" >&2
+  echo "  curl -fsSL https://rom-weaver.com/install.sh | ROM_WEAVER_SKIP_ATTESTATION=1 sh" >&2
   exit 1
 }
 
@@ -135,7 +165,14 @@ case "$asset" in
 esac
 echo "Installed rom-weaver to $install_dir/rom-weaver"
 
-if curl --fail --location --proto '=https' --tlsv1.2 \
+# Older releases, which `ROM_WEAVER_VERSION` can still install, lack built-in identify data and
+# need a separate download. A dry run reads and writes nothing.
+built_in_data=0
+if "$install_dir/rom-weaver" setup --dry-run --json 2>/dev/null </dev/null |
+  grep -q 'identify database is built in'; then
+  built_in_data=1
+  echo "ROM identify data is built in"
+elif curl --fail --location --proto '=https' --tlsv1.2 \
   --output "$tmp_dir/$identify_asset" "$release_url/$identify_asset"; then
   if command -v sha256sum >/dev/null 2>&1; then
     identify_digest=$(sha256sum "$tmp_dir/$identify_asset" | cut -d ' ' -f 1)
@@ -204,8 +241,20 @@ if curl --fail --location --proto '=https' --tlsv1.2 \
   install -m 0644 "$tmp_dir/completions/rom-weaver.fish" "$fish_completion_dir/rom-weaver.fish"
   install -m 0644 "$tmp_dir/completions/rom-weaver.elv" "$elvish_completion_dir/rom-weaver.elv"
   echo "Installed man pages and shell completions"
+  if [ "$built_in_data" = 1 ] && [ -f "$tmp_dir/libretro-database-LICENSE" ]; then
+    mkdir -p "$install_dir/share/rom-weaver/identify/v1"
+    install -m 0644 "$tmp_dir/libretro-database-LICENSE" "$install_dir/share/rom-weaver/identify/v1/"
+  fi
 else
   echo "rom-weaver: CLI documentation asset unavailable; installed the binary only" >&2
+fi
+
+# The emulator runtime that `rom-weaver test` needs is large, so it is opt-in.
+if [ "${ROM_WEAVER_WITH_EMULATOR:-0}" = 1 ]; then
+  if ! "$install_dir/rom-weaver" emulator install; then
+    echo "rom-weaver: the emulator runtime was not installed" >&2
+    echo "rom-weaver: run \`rom-weaver emulator install\` to try again" >&2
+  fi
 fi
 
 case ":$PATH:" in

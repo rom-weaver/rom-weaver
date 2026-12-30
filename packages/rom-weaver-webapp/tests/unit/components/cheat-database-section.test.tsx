@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   CheatDatabaseSection,
@@ -178,6 +178,11 @@ describe("CheatDatabaseSection", () => {
     const dialog = view.getByRole("dialog");
     expect(dialog.querySelector(".cheat-notices")).toBeNull();
     expect(dialog.textContent).not.toContain("Community cheat data can contain errors");
+    // The removed notices were an aside naming the database, its revision, and its license.
+    expect(dialog.querySelector(".cheat-pick-foot")).toBeTruthy();
+    expect(dialog.querySelector("aside")).toBeNull();
+    expect(dialog.textContent).not.toContain(index.sourceRevision);
+    expect(dialog.textContent).not.toContain(index.license);
   });
 
   it("shows the conflict message and the baked ROM cheat summary", async () => {
@@ -559,6 +564,120 @@ describe("CheatDatabaseSection", () => {
     await view.findByText("Infinite lives");
     expect(view.getByText(/ROM revision is unverified/u)).toBeTruthy();
     expect(view.container.querySelectorAll(".cheat-pick")).toHaveLength(2);
+  });
+
+  describe("choosing another game", () => {
+    const twoGames: CheatSystemShard = {
+      ...shard,
+      games: [
+        ...shard.games,
+        { ...shard.games[0], cheats: [], checksums: [], id: "yi-us", normalizedTitle: "yoshi", title: "Yoshi" },
+      ],
+    };
+    const picker = (view: ReturnType<typeof render>) =>
+      view.getByLabelText(`Browse games for ${SNES}`) as HTMLSelectElement;
+    const choose = (view: ReturnType<typeof render>, value: string) =>
+      fireEvent.change(picker(view), { target: { value } });
+    const typeCode = async (view: ReturnType<typeof render>) => {
+      fireEvent.click(view.getByRole("button", { name: "Add code manually" }));
+      fireEvent.change(view.getByLabelText("Cheat code"), { target: { value: "7E0010FF" } });
+      fireEvent.click(view.getByRole("button", { name: "Check code" }));
+      await view.findByText(/Detected Nintendo/u);
+      fireEvent.click(view.getByRole("button", { name: "Add this cheat" }));
+    };
+    const selectedIds = (onSelectionChange: ReturnType<typeof vi.fn>) =>
+      onSelectionChange.mock.lastCall?.[0].map(({ record }: ClassifiedCheatRecord) => record.id);
+    const openFirstGame = async () => {
+      const onSelectionChange = vi.fn();
+      const element = (key: string) => (
+        <CheatDatabaseSection
+          {...props}
+          onSelectionChange={onSelectionChange}
+          rom={{ key, platform: SNES, title: "Unknown game", checksums: { sha1: "no-match" } }}
+          shard={twoGames}
+        />
+      );
+      const view = render(element("unknown"));
+      fireEvent.click(view.getByRole("button", { name: /Add cheats to the patch order/u }));
+      choose(view, "smw-us");
+      await view.findByText("Infinite lives");
+      return { onSelectionChange, stageOtherRom: () => view.rerender(element("other")), view };
+    };
+
+    it("asks before it removes the current game's cheats, and keeps everything on Cancel", async () => {
+      const { onSelectionChange, view } = await openFirstGame();
+      fireEvent.click(addButton(view, "Infinite lives"));
+      await typeCode(view);
+
+      choose(view, "yi-us");
+      const confirm = view.getByRole("dialog", { name: "Remove the added cheats?" });
+      expect(selectedIds(onSelectionChange)).toEqual(["cheat-1", "manual-1"]);
+      fireEvent.click(within(confirm).getByRole("button", { name: "Cancel" }));
+
+      expect(view.queryByRole("dialog", { name: "Remove the added cheats?" })).toBeNull();
+      expect(picker(view).value).toBe("smw-us");
+      expect(view.getByRole("checkbox", { name: "Include Infinite lives" })).toBeTruthy();
+      expect(selectedIds(onSelectionChange)).toEqual(["cheat-1", "manual-1"]);
+    });
+
+    it("removes the current game's cheats once confirmed and keeps the typed code", async () => {
+      const { onSelectionChange, view } = await openFirstGame();
+      fireEvent.click(addButton(view, "Infinite lives"));
+      await typeCode(view);
+
+      choose(view, "yi-us");
+      fireEvent.click(view.getByRole("button", { name: "Change game" }));
+
+      await waitFor(() => expect(selectedIds(onSelectionChange)).toEqual(["manual-1"]));
+      expect(picker(view).value).toBe("yi-us");
+      expect(view.queryByRole("checkbox", { name: "Include Infinite lives" })).toBeNull();
+      expect((view.getByRole("checkbox", { name: "Include Manual cheat" }) as HTMLInputElement).checked).toBe(true);
+    });
+
+    it("changes the game without a question when only typed codes were added", async () => {
+      const { onSelectionChange, stageOtherRom, view } = await openFirstGame();
+      await typeCode(view);
+
+      choose(view, "yi-us");
+
+      expect(view.queryByRole("dialog", { name: "Remove the added cheats?" })).toBeNull();
+      expect(picker(view).value).toBe("yi-us");
+      expect(view.getByRole("checkbox", { name: "Include Manual cheat" })).toBeTruthy();
+
+      // Another ROM still clears typed codes.
+      stageOtherRom();
+      await waitFor(() => expect(view.queryByRole("checkbox", { name: "Include Manual cheat" })).toBeNull());
+      expect(selectedIds(onSelectionChange)).toEqual([]);
+    });
+
+    it("asks before an identified release replaces the game, and can ask again after Cancel", async () => {
+      const release: ParsedIdentifyTitleMatch = {
+        algorithm: "sha1",
+        database: "test",
+        name: "Yoshi",
+        platform: SNES,
+        variant: "raw",
+        expectedComponents: [{ role: "rom", ordinal: 0, size: 1024, sha1: "b".repeat(40) }],
+      };
+      vi.mocked(lookupExpectedRom).mockResolvedValue({ status: "matched", matches: [release] });
+      const { onSelectionChange, view } = await openFirstGame();
+      fireEvent.click(addButton(view, "Infinite lives"));
+      const identify = async () => {
+        fireEvent.change(view.getByRole("combobox", { name: "Identify by checksum or game name" }), {
+          target: { value: "b".repeat(40) },
+        });
+        fireEvent.click(await view.findByRole("button", { name: /Yoshi/u }));
+        return view.findByRole("dialog", { name: "Remove the added cheats?" });
+      };
+
+      fireEvent.click(within(await identify()).getByRole("button", { name: "Cancel" }));
+      expect(view.queryByText(/Selected game: Yoshi/u)).toBeNull();
+      expect(selectedIds(onSelectionChange)).toEqual(["cheat-1"]);
+
+      fireEvent.click(within(await identify()).getByRole("button", { name: "Change game" }));
+      await view.findByText(/Selected game: Yoshi/u);
+      await waitFor(() => expect(selectedIds(onSelectionChange)).toEqual([]));
+    });
   });
 
   it("searches database systems when the ROM platform is unknown", async () => {

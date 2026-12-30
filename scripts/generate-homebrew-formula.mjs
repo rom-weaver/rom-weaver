@@ -8,7 +8,7 @@ if (!version || !checksumDirectory) {
   throw new Error("usage: generate-homebrew-formula.mjs <version> <checksum-directory> [output]");
 }
 
-const platforms = ["darwin-arm64", "darwin-x64", "linux-arm64-musl", "linux-x64-gnu"];
+const platforms = ["darwin-arm64", "darwin-x64", "linux-arm64-musl", "linux-x64-musl"];
 const checksums = Object.fromEntries(
   platforms.map((platform) => {
     const asset = `rom-weaver-${platform}.tar.gz`;
@@ -24,28 +24,15 @@ const assetsChecksum = readFileSync(
   "utf8",
 ).match(/^[a-f0-9]{64}/)?.[0];
 if (!assetsChecksum) throw new Error("invalid checksum for rom-weaver-cli-assets.tar.gz");
-const identifyChecksum = readFileSync(
-  resolve(checksumDirectory, "rom-weaver-identify-data.tar.br.sha256"),
-  "utf8",
-).match(/^[a-f0-9]{64}/)?.[0];
-if (!identifyChecksum) throw new Error("invalid checksum for rom-weaver-identify-data.tar.br");
-
 const releaseUrl = `https://github.com/rom-weaver/rom-weaver/releases/download/v${version}`;
 const source = `class RomWeaver < Formula
   desc "ROM toolkit: apply IPS/BPS/xdelta patches, convert CHD/RVZ/Z3DS, identify ROMs"
   homepage "https://rom-weaver.com"
   version "${version}"
   license "AGPL-3.0-or-later"
-  depends_on "brotli" => :build
-
   resource "cli-assets" do
     url "${releaseUrl}/rom-weaver-cli-assets.tar.gz"
     sha256 "${assetsChecksum}"
-  end
-
-  resource "identify-data" do
-    url "${releaseUrl}/rom-weaver-identify-data.tar.br", using: :nounzip
-    sha256 "${identifyChecksum}"
   end
 
   on_macos do
@@ -65,8 +52,8 @@ const source = `class RomWeaver < Formula
       sha256 "${checksums["linux-arm64-musl"]}"
     end
     on_intel do
-      url "${releaseUrl}/rom-weaver-linux-x64-gnu.tar.gz"
-      sha256 "${checksums["linux-x64-gnu"]}"
+      url "${releaseUrl}/rom-weaver-linux-x64-musl.tar.gz"
+      sha256 "${checksums["linux-x64-musl"]}"
     end
   end
 
@@ -77,11 +64,8 @@ const source = `class RomWeaver < Formula
       bash_completion.install "completions/rom-weaver.bash" => "rom-weaver"
       zsh_completion.install "completions/_rom-weaver"
       fish_completion.install "completions/rom-weaver.fish"
-    end
-    resource("identify-data").stage do
-      system "brotli", "--decompress", "--force", "--output=identify-data.tar", "rom-weaver-identify-data.tar.br"
-      system "tar", "--extract", "--file", "identify-data.tar"
-      share.install "share/rom-weaver"
+      # The license of the identify data built into the binary.
+      doc.install "libretro-database-LICENSE"
     end
   end
 

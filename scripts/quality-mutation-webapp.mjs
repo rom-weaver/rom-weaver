@@ -6,6 +6,7 @@ import process from "node:process";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { ROTATION_WEEKS } from "./quality-deep-plan.mjs";
+import { assertSubprocessFinished, parseShard } from "./quality-mutation.mjs";
 import { runMain } from "./run-main.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -28,9 +29,7 @@ const pathHash = (file) => createHash("sha256").update(file).digest().readUInt32
  * never moves it to a week that has passed. That week's shards then share its files by size.
  */
 export function selectShard(files, shard) {
-  if (!/^(?:0|[1-9]\d*)\/[1-9]\d*$/u.test(shard)) throw new Error("Mutation shard must be i/n");
-  const [index, count] = shard.split("/").map(Number);
-  if (index >= count) throw new Error("Mutation shard index exceeds shard count");
+  const [index, count] = parseShard(shard);
   const weeks = Math.min(ROTATION_WEEKS, count);
   const week = index % weeks;
   const groups = Array.from({ length: Math.ceil((count - week) / weeks) }, () => ({
@@ -129,11 +128,7 @@ export function runWebappMutation(argv, { run = spawnSync, root = ROOT, env = pr
     ],
     { cwd: packageDir, stdio: "inherit", env, timeout: SUBPROCESS_TIMEOUT_MS },
   );
-  if (result.error || result.signal || result.status === null) {
-    throw new Error(
-      `Mutation subprocess failed: ${result.error?.message ?? result.signal ?? "no exit status"}`,
-    );
-  }
+  assertSubprocessFinished(result);
   if (!fs.existsSync(report))
     throw new Error(
       "Mutation run produced no outcomes; setup/build failure is not a caught mutation",

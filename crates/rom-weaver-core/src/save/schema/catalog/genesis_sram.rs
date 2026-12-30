@@ -85,6 +85,22 @@ pub(super) fn backed_up_slot_group(slot: BackedUpSlot, lane: Lane) -> layout::Gr
     }
 }
 
+/// One profile per file size of an 8 KiB cartridge SRAM dump. 8 KiB files are packed.
+pub(super) fn sram_profiles(
+    definition: fn((usize, Lane)) -> GameDefinition,
+) -> Vec<SchemaSaveHandler> {
+    let games = [
+        (8192, Lane::Packed),
+        (16384, Lane::Odd),
+        (32768, Lane::Odd),
+        (65536, Lane::Odd),
+    ]
+    .into_iter()
+    .map(definition)
+    .collect();
+    build(games, BTreeMap::new(), false)
+}
+
 /// Maps cartridge SRAM bytes to the file.
 pub(super) fn sram_layout(logical_length: usize, lane: Lane) -> layout::Layout {
     // A candidate holds at most 4096 spans.
@@ -125,5 +141,22 @@ pub(super) fn sram_group(
         write: layout::WritePolicy::Selected,
         empty,
         empty_if_no_signature: false,
+    }
+}
+
+#[cfg(test)]
+pub(super) mod testing {
+    /// Writes the low `width` bytes of `value`, big-endian.
+    pub(in super::super) fn put(bytes: &mut [u8], offset: usize, value: u32, width: usize) {
+        bytes[offset..offset + width].copy_from_slice(&value.to_be_bytes()[4 - width..]);
+    }
+
+    /// An odd-lane file that holds `logical`, with `filler` in the unused lane.
+    pub(in super::super) fn odd_lane(logical: &[u8], filler: u8) -> Vec<u8> {
+        logical.iter().flat_map(|&byte| [filler, byte]).collect()
+    }
+
+    pub(in super::super) fn used_lane(file: &[u8]) -> Vec<u8> {
+        file.iter().skip(1).step_by(2).copied().collect()
     }
 }

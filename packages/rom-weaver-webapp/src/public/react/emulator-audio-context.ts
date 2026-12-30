@@ -1,6 +1,6 @@
 import { createLogger } from "../../lib/logging.ts";
 import { isAppleMobileWebKit } from "../../platform/shared/webkit-runtime.ts";
-import { closeLentAudioContext } from "./lent-audio-context.ts";
+import { closeLentAudioContext, restoreLentAudioContextClose } from "./lent-audio-context.ts";
 
 const EMULATOR_AUDIO_SAMPLE_RATE = 48_000;
 const logger = createLogger("emulator-audio-context");
@@ -13,6 +13,7 @@ type PreparedAudioContext = {
 type EmulatorAudioBridge = {
   hasPrepared: (gameName: string) => boolean;
   prepare: (gameName: string) => boolean;
+  resume: (context: AudioContext) => void;
   takePrepared: (gameName: string, options?: AudioContextOptions) => AudioContext | null;
 };
 type EmulatorAudioWindow = Window &
@@ -53,7 +54,7 @@ const isAppleMobileRuntime = (windowObject: Window) =>
     userAgent: windowObject.navigator.userAgent,
   });
 
-// WebKit keeps a tap's activation for a few seconds, so a slow ROM read can outlive it.
+// WebKit keeps a tap's activation for a few seconds. A slow ROM read can outlive it.
 // A browser without `userActivation` cannot say, so it is trusted.
 const noteUserAction = (context: AudioContext, windowObject: Window) => {
   if (windowObject.navigator.userActivation?.isActive ?? true) unlockedContexts.add(context);
@@ -121,7 +122,7 @@ const resumeActiveContext = (gameName: string): boolean => {
   return false;
 };
 
-/** Reuse the prepared context when it is for this game, or when either side names no game. */
+/** Reuse the prepared context for this game, or when either side names no game. */
 const reusePendingContext = (gameName: string | undefined): boolean => {
   if (!pendingContext) return false;
   const isForAnotherGame = !!gameName && !!pendingContext.gameName && pendingContext.gameName !== gameName;
@@ -172,7 +173,7 @@ const hasPreparedEmulatorAudioContext = (gameName: string): boolean => {
 };
 
 const takePreparedEmulatorAudioContext = (gameName: string, options?: AudioContextOptions): AudioContext | null => {
-  // A player asks more than once: EmulatorJS first makes a context only to read its sample rate, and a core can
+  // A player asks more than once. EmulatorJS first makes a context only to read its sample rate, and a core can
   // restart its audio. A context made then, long after the tap, stays suspended on WebKit.
   const active = activeContexts.get(gameName);
   if (active && active.state !== "closed") {
@@ -192,6 +193,8 @@ const takePreparedEmulatorAudioContext = (gameName: string, options?: AudioConte
 
   pendingContext = null;
   activeContexts.set(gameName, context);
+  // The last player of this game can have suspended it while hidden, and a restart needs no tap.
+  resumeContext(context, gameName);
   logger.trace("EmulatorJS claimed the parent-owned audio context", {
     gameName,
     sampleRate: context.sampleRate,
@@ -199,12 +202,13 @@ const takePreparedEmulatorAudioContext = (gameName: string, options?: AudioConte
   return context;
 };
 
-/** Take the context back from a player that is being removed, so the next player of the same game can use it. */
+/** Take the context back from a player being removed. The next player of that game can use it. */
 const releaseEmulatorAudioContext = (gameName: string) => {
   const active = activeContexts.get(gameName);
   if (!active) return;
   activeContexts.delete(gameName);
   if (active.state === "closed") return;
+  restoreLentAudioContextClose(active);
   // A newer pending context came from a later user action, so it wins.
   if (pendingContext) closeContext(active, gameName);
   else pendingContext = { context: active, gameName };
@@ -239,6 +243,7 @@ if (typeof window !== "undefined") {
   audioWindow.__romWeaverEmulatorAudio = {
     hasPrepared: hasPreparedEmulatorAudioContext,
     prepare: prepareEmulatorAudioContext,
+    resume: resumeContext,
     takePrepared: takePreparedEmulatorAudioContext,
   };
   window.addEventListener("pagehide", disposeAllEmulatorAudioContexts, { once: true });

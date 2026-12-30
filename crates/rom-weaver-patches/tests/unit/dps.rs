@@ -199,7 +199,11 @@ fn apply_ignores_source_size_validation_when_requested() {
             &test_context_with_threads(&temp, 1),
         )
         .expect_err("strict mismatch");
-    assert!(strict_error.to_string().contains("source size mismatch"));
+    assert!(
+        strict_error
+            .to_string()
+            .contains("input size mismatch; expected")
+    );
 
     let ignored_report = handler
         .apply(
@@ -1284,10 +1288,14 @@ fn parallel_record_collection_returns_nothing_for_an_empty_target() {
         .build_pool(ThreadCapability::parallel(Some(2)))
         .expect("pool");
     let records = super::collect_dps_records_parallel(
-        &source_path,
-        4,
-        &target_path,
-        0,
+        super::DpsScanFile {
+            path: &source_path,
+            len: 4,
+        },
+        super::DpsScanFile {
+            path: &target_path,
+            len: 0,
+        },
         &pool,
         &CancellationToken::new(),
     )

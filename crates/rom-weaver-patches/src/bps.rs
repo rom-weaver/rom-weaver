@@ -16,7 +16,7 @@ use rom_weaver_core::{
     IoResultExt, OperationContext, OperationFamily, OperationReport, OperationStatus,
     PatchApplyRequest, PatchCapabilities, PatchCreateRequest, PatchHandler, PatchValidateRequest,
     ProbeConfidence, ProgressEvent, Result, RomWeaverError, SharedBlockCacheReader,
-    SharedThreadPool, ThreadCapability,
+    SharedThreadPool, ThreadCapability, patch_checksum_mismatch, patch_size_mismatch,
 };
 use suffix_array::SuffixArray;
 use tracing::{debug, trace};
@@ -430,7 +430,7 @@ fn parse_bps_metadata(path: &Path) -> Result<BpsMetadata> {
         return Err(RomWeaverError::coded(
             rom_weaver_core::ERROR_CODE_PATCH_FILE_CHECKSUM_INVALID,
             format!(
-                "Patch checksum invalid; expected: {patch_checksum:x}, Actual: {actual_patch_checksum:x}"
+                "Patch checksum invalid; expected: {patch_checksum:08x}, Actual: {actual_patch_checksum:08x}"
             ),
         ));
     }
@@ -573,7 +573,7 @@ fn parse_bps_file_with_checksum_validation(
             return Err(RomWeaverError::coded(
                 rom_weaver_core::ERROR_CODE_PATCH_FILE_CHECKSUM_INVALID,
                 format!(
-                    "Patch checksum invalid; expected: {patch_checksum:x}, Actual: {actual_patch_checksum:x}"
+                    "Patch checksum invalid; expected: {patch_checksum:08x}, Actual: {actual_patch_checksum:08x}"
                 ),
             ));
         }
@@ -678,7 +678,7 @@ fn parse_bps_bytes_with_checksum_validation(
             return Err(RomWeaverError::coded(
                 rom_weaver_core::ERROR_CODE_PATCH_FILE_CHECKSUM_INVALID,
                 format!(
-                    "Patch checksum invalid; expected: {patch_checksum:x}, Actual: {actual_patch_checksum:x}"
+                    "Patch checksum invalid; expected: {patch_checksum:08x}, Actual: {actual_patch_checksum:08x}"
                 ),
             ));
         }
@@ -1356,15 +1356,17 @@ impl<'a> BpsCombinedSuffixMatcher<'a> {
     }
 
     fn nearest_legal(&self, rank: usize, direction: isize, output_offset: usize) -> Option<usize> {
-        let mut cursor = rank as isize + direction;
-        while cursor >= 0 && (cursor as usize) < self.sorted.len() {
-            let position = self.sorted[cursor as usize] as usize;
-            if self.is_legal_match_position(position, output_offset) {
-                return Some(position);
-            }
-            cursor += direction;
+        // Iterators rather than a hand-stepped cursor, so the walk cannot fail to end.
+        let legal = |&position: &u32| {
+            let position = position as usize;
+            self.is_legal_match_position(position, output_offset)
+                .then_some(position)
+        };
+        if direction.is_negative() {
+            self.sorted[..rank].iter().rev().find_map(legal)
+        } else {
+            self.sorted[rank + 1..].iter().find_map(legal)
         }
-        None
     }
 
     fn is_legal_match_position(&self, position: usize, output_offset: usize) -> bool {
@@ -2069,9 +2071,7 @@ fn validate_input_file(
 ) -> Result<()> {
     let actual_size = source.seek(SeekFrom::End(0))?;
     if actual_size != expected_size {
-        return Err(RomWeaverError::Validation(format!(
-            "Input size invalid; Expected: {expected_size}, Actual: {actual_size}"
-        )));
+        return Err(patch_size_mismatch("input", expected_size, actual_size));
     }
 
     if !validate_checksum {
@@ -2081,11 +2081,11 @@ fn validate_input_file(
 
     let actual_checksum = crc32_path_cached(source_path, context)?;
     if actual_checksum != expected_checksum {
-        return Err(RomWeaverError::coded(
-            rom_weaver_core::ERROR_CODE_PATCH_CHECKSUM_MISMATCH,
-            format!(
-                "Input checksum invalid; expected: {expected_checksum:x}, Actual: {actual_checksum:x}"
-            ),
+        return Err(patch_checksum_mismatch(
+            "input",
+            "crc32",
+            format_args!("{expected_checksum:08x}"),
+            format_args!("{actual_checksum:08x}"),
         ));
     }
 
@@ -2115,11 +2115,11 @@ fn validate_output_file(
 
     let actual_checksum = crc32_path_cached(output_path, context)?;
     if actual_checksum != expected_checksum {
-        return Err(RomWeaverError::coded(
-            rom_weaver_core::ERROR_CODE_PATCH_CHECKSUM_MISMATCH,
-            format!(
-                "Output checksum invalid; expected: {expected_checksum:x}, Actual: {actual_checksum:x}"
-            ),
+        return Err(patch_checksum_mismatch(
+            "output",
+            "crc32",
+            format_args!("{expected_checksum:08x}"),
+            format_args!("{actual_checksum:08x}"),
         ));
     }
 

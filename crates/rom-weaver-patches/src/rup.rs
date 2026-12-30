@@ -18,6 +18,7 @@ use rom_weaver_core::{
     OperationFamily, OperationReport, PatchApplyDirection, PatchApplyRequest, PatchCapabilities,
     PatchCreateRequest, PatchEndpointSelection, PatchHandler, PatchValidateRequest,
     ProbeConfidence, Result, RomWeaverError, SharedThreadPool, ThreadExecution, UnsupportedOp,
+    patch_checksum_mismatch,
 };
 
 use crate::checksum_validation_suffix;
@@ -659,14 +660,11 @@ fn select_matching_file_for_input<'a>(
             let actual = rup_input_md5_with_progress(&normalized_input.path, context)?;
             let expected = format_md5_hex(file.input_md5(undo));
             if actual != expected {
-                return Err(RomWeaverError::coded(
-                    rom_weaver_core::ERROR_CODE_PATCH_CHECKSUM_MISMATCH,
-                    format!(
-                        "RUP selected {} endpoint checksum mismatch; expected {}, got {}",
-                        if undo { "reverse" } else { "forward" },
-                        expected,
-                        actual
-                    ),
+                return Err(patch_checksum_mismatch(
+                    "input",
+                    if undo { "md5 to undo the patch" } else { "md5" },
+                    expected,
+                    actual,
                 ));
             }
         }
@@ -708,13 +706,28 @@ fn select_matching_file_for_input<'a>(
             // Only needed for this diagnostic - computed lazily so the common
             // (matching) path does not pay a redundant full-file MD5 pass.
             let raw_input_md5 = rup_input_md5_with_progress(input_path, context)?;
-            Err(RomWeaverError::Validation(format!(
-                "RUP input validation failed; no file entry matched input MD5 {}",
-                raw_input_md5
-            )))
+            Err(patch_checksum_mismatch(
+                "input",
+                "md5",
+                expected_rup_inputs(patch),
+                raw_input_md5,
+            ))
         }
         _ => Err(ambiguous_rup_input_error()),
     }
+}
+
+/// A RUP patch takes the original of each variant, or a patched file to undo.
+fn expected_rup_inputs(patch: &ParsedRupPatch) -> String {
+    let list = |undo| {
+        patch
+            .files
+            .iter()
+            .map(|file| format_md5_hex(file.input_md5(undo)))
+            .collect::<Vec<_>>()
+            .join(" or ")
+    };
+    format!("{}, or {} to undo the patch", list(false), list(true))
 }
 
 /// Fixed inputs of one chained apply: the parsed patch, where the first step reads and the last
@@ -902,13 +915,11 @@ fn apply_rup_entry(
         output.seek(SeekFrom::Start(0))?;
         let actual_md5 = md5_open_file(&mut output, context.cancel())?;
         if actual_md5 != expected_md5 {
-            return Err(RomWeaverError::coded(
-                rom_weaver_core::ERROR_CODE_PATCH_CHECKSUM_MISMATCH,
-                format!(
-                    "RUP target checksum mismatch; expected {}, got {}",
-                    format_md5_hex(expected_md5),
-                    format_md5_hex(actual_md5)
-                ),
+            return Err(patch_checksum_mismatch(
+                "output",
+                "md5",
+                format_md5_hex(expected_md5),
+                format_md5_hex(actual_md5),
             ));
         }
     }

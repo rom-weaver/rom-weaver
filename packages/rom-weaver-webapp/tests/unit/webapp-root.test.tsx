@@ -2,11 +2,23 @@
 import http from "node:http";
 import { CHANNEL_BADGE } from "../../src/webapp/build-channel.ts";
 import { APP_VERSION } from "../../src/webapp/build-version.ts";
-import { WORKFLOW_ENTRY_ROUTES, WORKFLOW_SEO_ROUTES, withChannelBadge } from "../../src/webapp/workflow-seo.mjs";
+import {
+  createLocalizedWorkflowRoute,
+  createSocialImageMetadata,
+  WHATS_NEW_ROUTE,
+  WORKFLOW_ENTRY_ROUTES,
+  WORKFLOW_SEO_ROUTES,
+  withChannelBadge,
+} from "../../src/webapp/workflow-seo.mjs";
 import { act, cleanup, fireEvent, render, waitFor, within } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { DOC_PAGE_LOADERS } from "virtual:rom-weaver-docs";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { configureLogger } from "../../src/lib/logging.ts";
+import { readRemotePlay, requestRemoteChoice, takeRemotePlay } from "../../src/lib/remote/remote-play-request.ts";
+import type { LogRecord } from "../../src/types/logging.ts";
 import { preloadCatalog } from "../../src/presentation/localization/index.ts";
+import { useStagedFiles } from "../../src/public/react/staged-files.ts";
 import { createEmptyVitePageUpdateState, getPageUpdateState } from "../../src/webapp/page-update-state.ts";
 import { createServiceWorkerCacheState } from "../../src/webapp/pwa/service-worker-cache-state.ts";
 import { createWebappRootController } from "../../src/webapp/webapp-controller.ts";
@@ -47,6 +59,18 @@ vi.mock("../../src/webapp/pwa/offline-warmup-client.ts", async (importOriginal) 
     ...actual,
     queryOfflineReadyState: mocks.queryOfflineReadyState,
     scheduleOfflineWarmup: mocks.scheduleOfflineWarmup,
+  };
+});
+
+// Records each ROM runtime preload a view schedules, and still schedules it.
+const runtimePreload = vi.hoisted(() => ({ scheduled: vi.fn() }));
+vi.mock("../../src/webapp/browser-runtime-preload.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../src/webapp/browser-runtime-preload.ts")>();
+  return {
+    scheduleBrowserRuntimePreload: (preload: () => void) => {
+      runtimePreload.scheduled();
+      return actual.scheduleBrowserRuntimePreload(preload);
+    },
   };
 });
 
@@ -259,11 +283,18 @@ describe("the workbench shell", () => {
     expect(document.documentElement.dataset.alphaToolsEnabled).toBeDefined();
   });
 
-  it.each(["de", "es", "en"])("marks the document language as %s once the locale is active", async (language) => {
+  it.each([
+    ["de", "de"],
+    ["es", "es"],
+    ["en", "en"],
+    ["pt-br", "pt-BR"],
+    ["id", "id"],
+    ["fr", "fr"],
+  ])("marks the document language as %s once the locale is active", async (language, expected) => {
     document.documentElement.lang = "en";
     await renderRoot({ language });
 
-    expect(document.documentElement.lang).toBe(language);
+    expect(document.documentElement.lang).toBe(expected);
   });
 
   it("keeps a translated guide's language on the page and the interface language on the app", async () => {
@@ -290,6 +321,60 @@ describe("the workbench shell", () => {
     expect(container.querySelector(".not-found-home")?.getAttribute("href")).toBe("/apply-rom-patches");
     expect(container.querySelector("#panel-patcher")).toBeNull();
     expect(container.querySelector(".workbench")?.className).toContain("is-not-found");
+  });
+
+  it("opens the Emulator for a server game chosen on the not-found page", async () => {
+    const { called } = await renderRoot({ notFound: true });
+    const entry = {
+      etag: null,
+      kind: "file" as const,
+      modifiedAt: null,
+      name: "a.nes",
+      path: "a.nes",
+      size: 3,
+      url: "https://host.example/roms/a.nes",
+    };
+    onTestFinished(() => {
+      takeRemotePlay();
+    });
+
+    act(() => requestRemoteChoice(entry));
+    fireEvent.click(await within(document.body).findByRole("button", { name: /Emulate/ }));
+
+    // A new page load would drop the request, so the view changes in this one.
+    expect(called("onSelectView")).toHaveBeenCalledWith("test");
+    expect(readRemotePlay()).toEqual(entry);
+  });
+
+  it("links each place once on the not-found page", async () => {
+    const { container } = await renderRoot({ notFound: true });
+
+    const hrefs = [...container.querySelectorAll(".not-found-page a")].map((link) => link.getAttribute("href"));
+    expect(hrefs).toEqual(["/apply-rom-patches", "/docs", "/rom-emulator", "/docs/faq"]);
+    const toolLink = container.querySelector(".not-found-page .related-row-tool");
+    expect(toolLink?.textContent).toContain("Emulator");
+    expect(toolLink?.getAttribute("href")).toBe("/rom-emulator");
+  });
+
+  it("leads with the docs and Find when a docs address is missing", async () => {
+    window.history.replaceState({}, "", "/docs/nope-page");
+    // The state helper canonicalizes the address to a workflow. A real 404 boot leaves it alone.
+    vi.spyOn(window.history, "replaceState").mockImplementation(() => undefined);
+    const { container } = await renderRoot({ notFound: true });
+
+    const actions = [...container.querySelectorAll(".not-found-actions > *")].map((action) => action.textContent);
+    expect(actions[0]).toBe("Browse docs");
+    expect(actions[1]).toBe("Search");
+    expect(container.querySelector(".not-found-copy")?.textContent).toContain("This guide may have moved");
+    fireEvent.click(container.querySelector(".not-found-search") as HTMLButtonElement);
+    expect(container.querySelector(".find-input")).not.toBeNull();
+  });
+
+  it("names the docs region by the page's own heading", async () => {
+    const { container } = await renderRoot({ currentView: "docs" });
+
+    expect(container.querySelector("#panel-docs")?.getAttribute("aria-labelledby")).toBe("docs-page-title");
+    await waitFor(() => expect(container.querySelector("#panel-docs #docs-page-title h1")).not.toBeNull());
   });
 
   it("links the workflow tabs from a guide page by root-relative path", async () => {
@@ -497,7 +582,7 @@ describe("tab selection", () => {
 
     fireEvent.click(container.querySelector('.dock-tab[data-mode="creator"]') as HTMLAnchorElement);
 
-    expect(called("onSelectView")).toHaveBeenCalledWith("creator");
+    expect(called("onSelectView")).toHaveBeenCalledWith("creator", { leaveEntryPage: true });
   });
 
   it("starts the emulator audio context from the Test tab's own click", async () => {
@@ -522,6 +607,33 @@ describe("tab selection", () => {
     expect(container.querySelector(".guide-nav")).toBeNull();
 
     await waitFor(() => expect(called("onSelectView")).toHaveBeenCalledWith("docs"));
+  });
+});
+
+describe("a guide that fails to load", () => {
+  const StagedTool = () => {
+    useStagedFiles(true);
+    return null;
+  };
+
+  it("keeps the page while a tool the unload guard leaves out holds files", async () => {
+    const slug = "docs/trim-roms-browser";
+    const original = DOC_PAGE_LOADERS[slug];
+    const reload = vi.spyOn(window.location, "reload").mockImplementation(() => undefined);
+    DOC_PAGE_LOADERS[slug] = () => Promise.reject(new TypeError("Failed to fetch dynamically imported module"));
+    onTestFinished(() => {
+      DOC_PAGE_LOADERS[slug] = original;
+    });
+    render(<StagedTool />);
+    window.history.replaceState({}, "", `/${slug}`);
+
+    const { container } = await renderRoot({ currentView: "docs", docsSlug: slug });
+
+    await waitFor(() =>
+      expect(container.querySelector('#panel-docs [role="alert"]')?.textContent).toContain("This guide didn’t load."),
+    );
+    expect(container.querySelector("#panel-docs .docs-article h1")).not.toBeNull();
+    expect(reload).not.toHaveBeenCalled();
   });
 });
 
@@ -824,7 +936,7 @@ describe("the What's new route", () => {
 
     fireEvent.click(navRow(container, "What’s new"));
 
-    await waitFor(() => expect(called("onSelectView")).toHaveBeenCalledWith("whats-new"));
+    await waitFor(() => expect(called("onSelectView")).toHaveBeenCalledWith("whats-new", { leaveEntryPage: true }));
   });
 });
 
@@ -877,6 +989,62 @@ describe("page-level drag and drop", () => {
     });
 
     expect(container.querySelector("#column")?.className).toContain("rw-page-dragging");
+  });
+
+  const dropWeave = (files: File[] = []) =>
+    act(() => {
+      const weave = new File(["{}"], "rom-weaver-weave.json");
+      document.dispatchEvent(fileDragEvent("drop", document.body, [weave, ...files]));
+    });
+
+  it("names a save dropped with a weave on the Emulator", async () => {
+    const { called, container } = await renderRoot({ currentView: "test" });
+    await waitFor(() => expect(container.querySelector("#panel-test h1")).toBeTruthy(), { timeout: 5000 });
+
+    dropWeave([new File(["save"], "release.srm")]);
+
+    await waitFor(() => expect(called("onSelectView")).toHaveBeenCalledWith("patcher"));
+    await waitFor(() =>
+      expect(container.querySelector("#emulator-test-weave-saves")?.textContent).toContain("release.srm"),
+    );
+  });
+
+  it.each([
+    { next: "another weave", drop: () => dropWeave() },
+    {
+      next: "the save on its own",
+      drop: (container: HTMLElement) =>
+        fireEvent.change(container.querySelector("#emulator-test-file-input") as HTMLInputElement, {
+          target: { files: [new File(["save"], "release.srm")] },
+        }),
+    },
+  ])("clears the skipped save notice after $next", async ({ drop }) => {
+    const { container } = await renderRoot({ currentView: "test" });
+    await waitFor(() => expect(container.querySelector("#panel-test h1")).toBeTruthy(), { timeout: 5000 });
+    dropWeave([new File(["save"], "release.srm")]);
+    await waitFor(() => expect(container.querySelector("#emulator-test-weave-saves")).toBeTruthy());
+
+    drop(container);
+
+    await waitFor(() => expect(container.querySelector("#emulator-test-weave-saves")).toBeNull());
+  });
+
+  it("drops a requested weave play once the visitor leaves Apply", async () => {
+    const { called, container, rerenderOnView } = await renderRoot({ currentView: "test" });
+    await preloadWorkflowRoute("patcher");
+    await waitFor(() => expect(container.querySelector("#panel-test h1")).toBeTruthy(), { timeout: 5000 });
+    const notice = "The game starts once the weave is applied.";
+
+    dropWeave();
+    await waitFor(() => expect(called("onSelectView")).toHaveBeenCalledWith("patcher"));
+    rerenderOnView("patcher");
+    await waitFor(() => expect(container.querySelector("#panel-patcher")?.textContent).toContain(notice), {
+      timeout: 5000,
+    });
+    rerenderOnView("test");
+
+    // Checked at once: a weave that fails to read would drop the notice later on its own.
+    expect(container.querySelector("#panel-patcher")?.textContent).not.toContain(notice);
   });
 
   it("ignores a drag that carries no files", async () => {
@@ -971,6 +1139,20 @@ describe("page-level drag and drop", () => {
     await waitFor(() => expect(called("onSelectView")).toHaveBeenCalledWith("extract"), { timeout: 5000 });
   });
 
+  it("opens Compress for an ISO chosen with a translated Convert to CHD guide picker", async () => {
+    const { called, container } = await renderRoot({ currentView: "docs", docsSlug: "docs/es/convert-to-chd" });
+    const input = await waitFor(() => {
+      const found = container.querySelector<HTMLInputElement>(".docs-convert-pick input[type=file]");
+      if (!found) throw new Error("The guide rendered no picker");
+      return found;
+    });
+    await preloadWorkflowRoute("compress");
+
+    fireEvent.change(input, { target: { files: [new File(["disc"], "game.iso")] } });
+
+    await waitFor(() => expect(called("onSelectView")).toHaveBeenCalledWith("compress"), { timeout: 5000 });
+  });
+
   it("leaves a drop inside a workflow drop zone to that zone", async () => {
     const { container } = await renderRoot();
     const zone = container.querySelector(".rw-app .drop");
@@ -1027,6 +1209,38 @@ describe("page-level drag and drop", () => {
       expect(converter?.textContent).toContain("game.sav");
     });
     expect(container.querySelector("#convert-run")).toBeNull();
+  });
+
+  it("opens the save converter for a landing-page save after the visitor picked ROMs and files", async () => {
+    const { container, rerenderOnView } = await renderRoot({ currentView: "convert" });
+    fireEvent.click(await within(container).findByRole("button", { name: "ROMs and files" }));
+    rerenderOnView("home");
+    act(() => {
+      document.dispatchEvent(fileDragEvent("drop", document.body, [new File(["save"], "game.sav")]));
+    });
+    fireEvent.click(await within(container).findByRole("button", { name: /^Convert the save/ }));
+    rerenderOnView("convert");
+    await waitFor(() => {
+      const converter = container.querySelector("#save-converter-input-picker")?.closest(".convert-tool > div");
+      expect(converter?.textContent).toContain("game.sav");
+    });
+    expect(container.querySelector("#convert-run")).toBeNull();
+  });
+
+  it("opens the ROM converter for a landing-page ROM after the visitor picked Saves", async () => {
+    const { container, rerenderOnView } = await renderRoot({ currentView: "convert" });
+    fireEvent.click(await within(container).findByRole("button", { name: "Saves" }));
+    rerenderOnView("home");
+    act(() => {
+      document.dispatchEvent(fileDragEvent("drop", document.body, [new File(["rom"], "game.iso")]));
+    });
+    fireEvent.click(await within(container).findByRole("button", { name: /^Convert/ }));
+    rerenderOnView("convert");
+    await waitFor(() => {
+      const converter = container.querySelector("#save-converter-input-picker")?.closest(".convert-tool > div");
+      expect(converter?.textContent).not.toContain("game.iso");
+      expect(container.querySelector(".convert-tool")?.textContent).toContain("game.iso");
+    });
   });
 
   it("asks whether to edit or play a save dropped alone on the landing page", async () => {
@@ -1192,7 +1406,7 @@ describe("page metadata per view", () => {
       });
       expect(about?.querySelectorAll("p:not(:has(a))")).toHaveLength(3);
       const key = page.workflowEntry ?? page.currentView;
-      expect(about?.querySelectorAll("dt"), key).toHaveLength(questionCounts[key] ?? 2);
+      expect(about?.querySelectorAll("dt"), key).toHaveLength(questionCounts[key] ?? 3);
       expect(about?.querySelector("a[href$='docs/supported-formats']"), key).not.toBeNull();
       headings.push(about?.querySelector("h2")?.textContent);
       root.unmount();
@@ -1219,6 +1433,223 @@ describe("page metadata per view", () => {
     } finally {
       canonical.remove();
       description.remove();
+    }
+  });
+
+  it("updates canonical and social metadata when soft-navigating to What's new", async () => {
+    for (const selector of [
+      'meta[property="og:locale"]',
+      'meta[property="og:locale:alternate"]',
+      'meta[property="article:modified_time"]',
+    ]) {
+      for (const element of document.querySelectorAll(selector)) element.remove();
+    }
+    const title = withChannelBadge(WHATS_NEW_ROUTE.title, CHANNEL_BADGE);
+    const canonical = document.createElement("link");
+    canonical.rel = "canonical";
+    const metaElements = new Map<string, HTMLMetaElement>();
+    const addMeta = (attribute: string, name: string) => {
+      const meta = document.createElement("meta");
+      meta.setAttribute(attribute, name);
+      document.head.append(meta);
+      metaElements.set(`${attribute}:${name}`, meta);
+      return meta;
+    };
+    for (const name of ["description", "twitter:title", "twitter:description"]) addMeta("name", name);
+    for (const name of ["og:title", "og:description", "og:type", "og:url"]) addMeta("property", name);
+    const localeMeta = addMeta("property", "og:locale");
+    localeMeta.content = "es_ES";
+    const alternate = addMeta("property", "og:locale:alternate");
+    alternate.content = "pt_BR";
+    const modified = addMeta("property", "article:modified_time");
+    modified.content = "2026-01-01";
+    for (const [attribute, name] of createSocialImageMetadata(WHATS_NEW_ROUTE.slug, title)) addMeta(attribute, name);
+    document.head.append(canonical);
+    await preloadWorkflowRoute("whats-new");
+    try {
+      const root = await renderRoot({ currentView: "patcher" });
+      expect(canonical.href).toBe("https://rom-weaver.com/apply-rom-patches");
+      expect(metaElements.get("property:og:locale")?.content).toBe("en_US");
+      expect(
+        [...document.querySelectorAll('meta[property="og:locale:alternate"]')].map((meta) =>
+          meta.getAttribute("content"),
+        ),
+      ).toEqual(["es_ES", "de_DE", "pt_BR", "id_ID", "fr_FR"]);
+      expect(document.querySelector('meta[property="article:modified_time"]')).toBeNull();
+      root.rerenderOnView("whats-new");
+      await waitFor(() => expect(document.title).toBe(title));
+
+      expect(canonical.href).toBe("https://rom-weaver.com/whats-new");
+      expect(metaElements.get("property:og:locale")?.content).toBe("en_US");
+      expect(metaElements.get("name:description")?.content).toBe(WHATS_NEW_ROUTE.description);
+      expect(metaElements.get("property:og:type")?.content).toBe("website");
+      expect(metaElements.get("property:og:url")?.content).toBe("https://rom-weaver.com/whats-new");
+      expect(metaElements.get("property:og:title")?.content).toBe(title);
+      expect(metaElements.get("property:og:description")?.content).toBe(WHATS_NEW_ROUTE.description);
+      expect(metaElements.get("name:twitter:title")?.content).toBe(title);
+      expect(metaElements.get("name:twitter:description")?.content).toBe(WHATS_NEW_ROUTE.description);
+      expect(metaElements.get("property:og:image")?.content).toBe("https://rom-weaver.com/social/whats-new.png");
+      expect(metaElements.get("property:og:image:width")?.content).toBe("1200");
+      expect(metaElements.get("property:og:image:height")?.content).toBe("630");
+      expect(metaElements.get("property:og:image:alt")?.content).toBe(title);
+      expect(metaElements.get("name:twitter:image")?.content).toBe("https://rom-weaver.com/social/whats-new.png");
+      expect(metaElements.get("name:twitter:image:alt")?.content).toBe(title);
+    } finally {
+      canonical.remove();
+      for (const meta of metaElements.values()) meta.remove();
+    }
+  });
+
+  it("syncs localized metadata, alternates, and the localized social card on a localized route", async () => {
+    const route = createLocalizedWorkflowRoute(WORKFLOW_SEO_ROUTES.patcher, "es");
+    const title = withChannelBadge(route.title, CHANNEL_BADGE);
+    const canonical = document.createElement("link");
+    canonical.rel = "canonical";
+    const metaElements = new Map<string, HTMLMetaElement>();
+    const addMeta = (attribute: string, name: string) => {
+      const meta = document.createElement("meta");
+      meta.setAttribute(attribute, name);
+      document.head.append(meta);
+      metaElements.set(`${attribute}:${name}`, meta);
+      return meta;
+    };
+    for (const name of ["description", "twitter:title", "twitter:description"]) addMeta("name", name);
+    for (const name of ["og:title", "og:description", "og:type", "og:url"]) addMeta("property", name);
+    const localeMeta = addMeta("property", "og:locale");
+    localeMeta.content = "en_US";
+    for (const [attribute, name] of createSocialImageMetadata(route.slug, title)) addMeta(attribute, name);
+    document.head.append(canonical);
+    window.history.replaceState({}, "", "/es/apply-rom-patches");
+    try {
+      await renderRoot({ currentView: "patcher" });
+      await waitFor(() => expect(document.title).toBe(title));
+
+      expect(metaElements.get("property:og:locale")?.content).toBe("es_ES");
+      expect(
+        [...document.querySelectorAll('meta[property="og:locale:alternate"]')].map((meta) =>
+          meta.getAttribute("content"),
+        ),
+      ).toEqual(["en_US", "de_DE", "pt_BR", "id_ID", "fr_FR"]);
+      expect(metaElements.get("name:description")?.content).toBe(route.description);
+      expect(metaElements.get("property:og:url")?.content).toBe("https://rom-weaver.com/es/apply-rom-patches");
+      expect(canonical.href).toBe("https://rom-weaver.com/es/apply-rom-patches");
+      expect(metaElements.get("property:og:image")?.content).toBe(
+        "https://rom-weaver.com/social/es-apply-rom-patches.png",
+      );
+      expect(metaElements.get("name:twitter:image")?.content).toBe(
+        "https://rom-weaver.com/social/es-apply-rom-patches.png",
+      );
+    } finally {
+      window.history.replaceState({}, "", "/");
+      canonical.remove();
+      for (const meta of metaElements.values()) meta.remove();
+      for (const alternate of document.querySelectorAll('meta[property="og:locale:alternate"]')) alternate.remove();
+    }
+  });
+
+  it("rewrites hreflang links, Markdown discovery, and JSON-LD for a localized route", async () => {
+    const route = createLocalizedWorkflowRoute(WORKFLOW_SEO_ROUTES.patcher, "es");
+    const canonical = document.createElement("link");
+    canonical.rel = "canonical";
+    const oldAlternate = document.createElement("link");
+    oldAlternate.rel = "alternate";
+    oldAlternate.hreflang = "es";
+    oldAlternate.href = "https://rom-weaver.com/es/apply-rom-patches";
+    const oldMarkdown = document.createElement("link");
+    oldMarkdown.rel = "alternate";
+    oldMarkdown.type = "text/markdown";
+    oldMarkdown.href = "/apply-rom-patches.md";
+    const oldStructuredData = document.createElement("script");
+    oldStructuredData.type = "application/ld+json";
+    oldStructuredData.textContent = "{}";
+    document.head.append(canonical, oldAlternate, oldMarkdown, oldStructuredData);
+    window.history.replaceState({}, "", "/es/apply-rom-patches");
+    try {
+      await renderRoot({ currentView: "patcher" });
+      await waitFor(() => expect(document.title).toBe(withChannelBadge(route.title, CHANNEL_BADGE)));
+
+      expect(
+        [...document.querySelectorAll('link[rel="alternate"][hreflang]')].map((link) => [
+          link.getAttribute("hreflang"),
+          link.getAttribute("href"),
+        ]),
+      ).toEqual([
+        ["en", "https://rom-weaver.com/apply-rom-patches"],
+        ["es", "https://rom-weaver.com/es/apply-rom-patches"],
+        ["de", "https://rom-weaver.com/de/apply-rom-patches"],
+        ["pt-BR", "https://rom-weaver.com/pt-br/apply-rom-patches"],
+        ["id", "https://rom-weaver.com/id/apply-rom-patches"],
+        ["fr", "https://rom-weaver.com/fr/apply-rom-patches"],
+        ["x-default", "https://rom-weaver.com/apply-rom-patches"],
+      ]);
+      expect(document.querySelector('link[rel="alternate"][type="text/markdown"]')).toBeNull();
+      const graph = JSON.parse(document.querySelector('script[type="application/ld+json"]')?.textContent ?? "null")[
+        "@graph"
+      ];
+      const application = graph.find((entry: { "@type": string }) => entry["@type"] === "SoftwareApplication");
+      expect(application).toMatchObject({
+        description: route.description,
+        inLanguage: "es",
+        url: "https://rom-weaver.com/es/apply-rom-patches",
+      });
+      expect(canonical.href).toBe("https://rom-weaver.com/es/apply-rom-patches");
+    } finally {
+      window.history.replaceState({}, "", "/");
+      canonical.remove();
+      for (const link of document.querySelectorAll('link[rel="alternate"]')) link.remove();
+      for (const script of document.querySelectorAll('script[type="application/ld+json"]')) script.remove();
+    }
+  });
+
+  it("updates hreflang, JSON-LD, and masthead links when localized routes or locales change", async () => {
+    const patcherRoute = createLocalizedWorkflowRoute(WORKFLOW_SEO_ROUTES.patcher, "es");
+    const creatorRoute = createLocalizedWorkflowRoute(WORKFLOW_SEO_ROUTES.creator, "es");
+    const germanCreatorRoute = createLocalizedWorkflowRoute(WORKFLOW_SEO_ROUTES.creator, "de");
+    const canonical = document.createElement("link");
+    canonical.rel = "canonical";
+    document.head.append(canonical);
+    const readApplication = () => {
+      const graph = JSON.parse(document.querySelector('script[type="application/ld+json"]')?.textContent ?? "null")[
+        "@graph"
+      ];
+      return graph.find((entry: { "@type": string }) => entry["@type"] === "SoftwareApplication");
+    };
+    window.history.replaceState({}, "", "/es/apply-rom-patches");
+    try {
+      const { container, rerenderOnView } = await renderRoot({ currentView: "patcher" });
+      await waitFor(() => expect(document.title).toBe(withChannelBadge(patcherRoute.title, CHANNEL_BADGE)));
+
+      window.history.replaceState({}, "", "/es/create-rom-patch");
+      rerenderOnView("creator");
+      await waitFor(() => expect(document.title).toBe(withChannelBadge(creatorRoute.title, CHANNEL_BADGE)));
+      expect(
+        [...document.querySelectorAll('link[rel="alternate"][hreflang]')].map((link) => [
+          link.getAttribute("hreflang"),
+          link.getAttribute("href"),
+        ]),
+      ).toContainEqual(["es", "https://rom-weaver.com/es/create-rom-patch"]);
+      expect(readApplication()).toMatchObject({
+        description: creatorRoute.description,
+        inLanguage: "es",
+        url: "https://rom-weaver.com/es/create-rom-patch",
+      });
+      expect(container.querySelector('a[href="/es/apply-cheats"]')).not.toBeNull();
+
+      window.history.replaceState({}, "", "/de/create-rom-patch");
+      rerenderOnView("creator");
+      await waitFor(() => expect(document.title).toBe(withChannelBadge(germanCreatorRoute.title, CHANNEL_BADGE)));
+      expect(readApplication()).toMatchObject({
+        description: germanCreatorRoute.description,
+        inLanguage: "de",
+        url: "https://rom-weaver.com/de/create-rom-patch",
+      });
+      expect(canonical.href).toBe("https://rom-weaver.com/de/create-rom-patch");
+      expect(container.querySelector('a[href="/de/apply-cheats"]')).not.toBeNull();
+    } finally {
+      window.history.replaceState({}, "", "/");
+      canonical.remove();
+      for (const link of document.querySelectorAll('link[rel="alternate"]')) link.remove();
+      for (const script of document.querySelectorAll('script[type="application/ld+json"]')) script.remove();
     }
   });
 
@@ -1401,9 +1832,11 @@ describe("idle preloading", () => {
   it("warms the dialogs without the ROM runtime on a guide page", async () => {
     const idle = vi.fn();
     vi.stubGlobal("requestIdleCallback", idle);
+    runtimePreload.scheduled.mockClear();
 
     await renderRoot({ currentView: "docs" });
 
+    expect(runtimePreload.scheduled).not.toHaveBeenCalled();
     expect(idle).toHaveBeenCalledTimes(1);
     expect(idle.mock.calls[0]?.[1]).toEqual({ timeout: 2000 });
     const scheduled = idle.mock.calls[0]?.[0];
@@ -1412,6 +1845,10 @@ describe("idle preloading", () => {
       (scheduled as () => void)();
     });
     vi.unstubAllGlobals();
+
+    cleanup();
+    await renderRoot({ currentView: "patcher" });
+    expect(runtimePreload.scheduled).toHaveBeenCalled();
   });
 
   it("falls back to a timeout when the browser has no idle callback", async () => {
@@ -1429,8 +1866,14 @@ describe("host ingest", () => {
   it("logs a path it cannot resolve instead of throwing", async () => {
     const { ingest } = await import("../../src/webapp/host-ingest.ts");
     await renderRoot();
+    const records: LogRecord[] = [];
+    configureLogger({ sink: (record) => records.push(record) });
+    onTestFinished(() => configureLogger({ sink: null }));
 
     expect(() => ingest(["/work/rom-weaver-imports/missing.sfc"])).not.toThrow();
+    await waitFor(() =>
+      expect(records).toContainEqual(expect.objectContaining({ level: "error", message: "host OPFS ingest failed" })),
+    );
   });
 });
 
@@ -1523,7 +1966,7 @@ describe("development offline status", () => {
     expect(called("onOfflineCopyEnabledChange")).not.toHaveBeenCalled();
     fireEvent.click(container.querySelector('[data-logtab="offline"]') as HTMLButtonElement);
     fireEvent.click(navRow(container, "What’s new"));
-    expect(called("onSelectView")).toHaveBeenCalledWith("whats-new");
+    expect(called("onSelectView")).toHaveBeenCalledWith("whats-new", { leaveEntryPage: true });
   });
 
   it("hides overrides and ignores their URL parameters in production", async () => {

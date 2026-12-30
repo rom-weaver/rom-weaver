@@ -10,6 +10,8 @@ use super::*;
 
 /// The bytes of an SNES internal header, from the title to the vectors the repair checks for.
 pub(super) const SNES_HEADER_BYTES: usize = 0x30;
+/// The bytes before an SNES internal header that hold its extended fields.
+pub(super) const SNES_EXTENDED_HEADER_BYTES: usize = 0x10;
 
 /// Where a LoROM, a HiROM, and an ExHiROM image keep the internal header, and the low nibbles of
 /// the map mode byte that each mapping uses.
@@ -42,8 +44,8 @@ pub(super) fn snes_header_is_plausible(header: &[u8]) -> bool {
     (0x20..=0x3F).contains(&header[0x15]) && (0x07..=0x0D).contains(&header[0x17])
 }
 
-/// Whether an iNES header has text such as "DiskDude!" over all of bytes 7 to 15, which leaves no
-/// upper mapper number. Shorter stamps start later and keep the one in byte 7.
+/// Whether an iNES header has text such as "DiskDude!" over all of bytes 7 to 15. Such a header
+/// has no upper mapper number. Shorter stamps start later and keep the one in byte 7.
 pub(super) fn nes_header_has_text_from_byte_7(header: &[u8]) -> bool {
     header[7..16]
         .iter()
@@ -61,8 +63,8 @@ struct SnesHeaderCandidate {
 }
 
 impl SnesHeaderCandidate {
-    /// `None` unless the title is printable, or the map mode and ROM size byte fit a
-    /// title in Japanese characters.
+    /// `None` unless the title is printable, all three checks pass, or the map mode and ROM size
+    /// byte fit a title in Japanese characters.
     fn new(offset: usize, mapping_nibbles: &[u8], header: &[u8]) -> Option<Self> {
         let map_mode = header[0x15];
         let complement = u16::from_le_bytes([header[0x1C], header[0x1D]]);
@@ -97,8 +99,8 @@ impl SnesHeaderCandidate {
     }
 }
 
-/// The file offset of an SNES image's internal header: the HiROM place unless the LoROM or ExHiROM
-/// place has better evidence, or `None` when none holds a header. `read` returns the
+/// The file offset of an SNES image's internal header. The HiROM place wins unless the LoROM
+/// or ExHiROM place has better evidence. Returns `None` when no place holds a header. `read` returns the
 /// [`SNES_HEADER_BYTES`] at an offset, or `None` past the end of the file.
 pub(super) fn snes_header_offset(
     copier_offset: usize,
@@ -436,6 +438,18 @@ impl CliApp {
         let old_crc1 = Self::read_n64_word_normalized(file, 0x10, order)?;
         let old_crc2 = Self::read_n64_word_normalized(file, 0x14, order)?;
 
+        let (new_crc1, new_crc2) = Self::n64_6102_checksums(file, order)?;
+        Self::write_n64_word_original_order(file, 0x10, new_crc1, order)?;
+        Self::write_n64_word_original_order(file, 0x14, new_crc2, order)?;
+
+        if old_crc1 == new_crc1 && old_crc2 == new_crc2 {
+            Ok(HeaderRepairStatus::MatchedNoChange)
+        } else {
+            Ok(HeaderRepairStatus::Repaired)
+        }
+    }
+
+    fn n64_6102_checksums(file: &mut File, order: N64ByteOrder) -> Result<(u32, u32)> {
         let seed = 0xF8CA4DDCu32;
         let mut t1 = seed;
         let mut t2 = seed;
@@ -464,16 +478,7 @@ impl CliApp {
             t1 = t1.wrapping_add(t5 ^ d);
         }
 
-        let new_crc1 = t6 ^ t4 ^ t3;
-        let new_crc2 = t5 ^ t2 ^ t1;
-        Self::write_n64_word_original_order(file, 0x10, new_crc1, order)?;
-        Self::write_n64_word_original_order(file, 0x14, new_crc2, order)?;
-
-        if old_crc1 == new_crc1 && old_crc2 == new_crc2 {
-            Ok(HeaderRepairStatus::MatchedNoChange)
-        } else {
-            Ok(HeaderRepairStatus::Repaired)
-        }
+        Ok((t6 ^ t4 ^ t3, t5 ^ t2 ^ t1))
     }
 
     pub(super) fn repair_atari_7800_header_file(

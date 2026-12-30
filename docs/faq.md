@@ -16,7 +16,9 @@ Find rom-weaver guides for ROM patching, checksum errors, supported files, priva
   - [Can I share the result?](#can-i-share-the-result)
 - [Applying a patch](#applying-a-patch)
   - [Which page should I use?](#which-page-should-i-use)
+  - [Can I patch a Game Boy Advance, Super Nintendo, Nintendo DS, or PlayStation 1 game?](#can-i-patch-a-game-boy-advance-super-nintendo-nintendo-ds-or-playstation-1-game)
   - [How do I apply a BPS, IPS, UPS, or xdelta patch?](#how-do-i-apply-a-bps-ips-ups-or-xdelta-patch)
+  - [How do I apply a PPF patch?](#how-do-i-apply-a-ppf-patch)
   - [Which patch format should I choose?](#which-patch-format-should-i-choose)
   - [Can I drop a ZIP or 7z without extracting it?](#can-i-drop-a-zip-or-7z-without-extracting-it)
   - [Why does the expected filename not match?](#why-does-the-expected-filename-not-match)
@@ -36,11 +38,14 @@ Find rom-weaver guides for ROM patching, checksum errors, supported files, priva
 - [Identify, prepare, and save](#identify-prepare-and-save)
   - [Why is my ROM unknown?](#why-is-my-rom-unknown)
   - [Can I find a ROM from its checksum without a file?](#can-i-find-a-rom-from-its-checksum-without-a-file)
+  - [How do I calculate a RetroAchievements hash?](#how-do-i-calculate-a-retroachievements-hash)
   - [Can I compress or extract without a patch?](#can-i-compress-or-extract-without-a-patch)
+  - [How do I merge or split BIN/CUE files?](#how-do-i-merge-or-split-bincue-files)
   - [Can I decompress CHD to ISO?](#can-i-decompress-chd-to-iso)
   - [Can I make a trimmed ROM larger again?](#can-i-make-a-trimmed-rom-larger-again)
   - [Can I undo a patch?](#can-i-undo-a-patch)
   - [Can I edit a save state?](#can-i-edit-a-save-state)
+  - [Where are the console save editor guides?](#where-are-the-console-save-editor-guides)
   - [How do I back up my progress?](#how-do-i-back-up-my-progress)
 - [Devices, browsers, and offline](#devices-browsers-and-offline)
   - [Does it work on a phone or tablet?](#does-it-work-on-a-phone-or-tablet)
@@ -96,9 +101,17 @@ Open [Save Editor](https://rom-weaver.com/rom-save-editor) from the app navigati
 
 [How to patch a ROM](how-to/apply-rom-patches.md), or [practise with supplied files](tutorials/first-patch.md).
 
+### Can I patch a Game Boy Advance, Super Nintendo, Nintendo DS, or PlayStation 1 game?
+
+Patch a [Game Boy Advance](how-to/patch-gba-roms-browser.md), [Super Nintendo](how-to/patch-snes-roms-browser.md), [Nintendo DS](how-to/patch-ds-roms-browser.md), or [PlayStation 1](how-to/patch-ps1-games-browser.md) game.
+
 ### How do I apply a BPS, IPS, UPS, or xdelta patch?
 
 [Apply a BPS patch](how-to/apply-bps-patch-browser.md), [an IPS patch](how-to/apply-ips-patch-browser.md), [a UPS patch](how-to/apply-ups-patch-browser.md), or [an xdelta patch](how-to/apply-xdelta-patch-browser.md).
+
+### How do I apply a PPF patch?
+
+[Apply a PPF patch](how-to/apply-ppf-patch-browser.md) to a PS1 or PS2 ISO or BIN/CUE disc.
 
 ### Which patch format should I choose?
 
@@ -183,9 +196,19 @@ Your ROM is not the exact file the patch was made for. The usual causes are the 
 
 [Search ROM checksums by CRC32, MD5, or SHA-1](how-to/search-rom-checksums-browser.md).
 
+### How do I calculate a RetroAchievements hash?
+
+[Calculate and compare a RetroAchievements hash](how-to/retroachievements-hash-browser.md).
+
 ### Can I compress or extract without a patch?
 
-[Extract files in the browser](how-to/extract-files-browser.md) or [compress a ROM in the browser](how-to/convert-roms-browser.md). For disc formats, see [RVZ to ISO](how-to/convert-rvz-to-iso-browser.md) and the [CHD converter](how-to/convert-to-chd-browser.md). For terminal workflows, use [CLI archive commands](how-to/work-with-archives.md).
+[Extract files in the browser](how-to/extract-files-browser.md) or [compress a ROM in the browser](how-to/convert-roms-browser.md). For disc formats, see [RVZ to ISO](how-to/convert-rvz-to-iso-browser.md) and [CHD to ISO, BIN/CUE, or GDI](how-to/extract-chd-browser.md). See [WBFS, GCZ, WIA, or CISO to ISO](how-to/convert-wbfs-to-iso-browser.md) and [CSO or ZSO to ISO](how-to/convert-cso-to-iso-browser.md). See [ECM to BIN](how-to/convert-ecm-to-bin-browser.md) and [extract a PS1 PBP](how-to/extract-pbp-browser.md).
+
+For terminal workflows, use [CLI archive commands](how-to/work-with-archives.md).
+
+### How do I merge or split BIN/CUE files?
+
+[Merge or split BIN/CUE disc images](how-to/merge-bin-cue-browser.md).
 
 ### Can I decompress CHD to ISO?
 
@@ -202,6 +225,10 @@ Your ROM is not the exact file the patch was made for. The usual causes are the 
 ### Can I edit a save state?
 
 [Game saves and unsupported save states](reference/save-editor.md#unsupported-data).
+
+### Where are the console save editor guides?
+
+[GameCube](how-to/edit-gamecube-saves-browser.md), [Nintendo DS](how-to/edit-ds-saves-browser.md), [Nintendo 64](how-to/edit-n64-saves-browser.md), [PlayStation 2](how-to/edit-ps2-saves-browser.md), and [Super Nintendo](how-to/edit-snes-saves-browser.md) saves each have a step-by-step guide.
 
 ### How do I back up my progress?
 
@@ -227,7 +254,12 @@ Your ROM is not the exact file the patch was made for. The usual causes are the 
 
 ### How do I fix a storage, memory, save, or archive error?
 
-Each error has its own steps: [browser storage is full](how-to/browser-settings.md#browser-storage-is-full), [there wasn't enough memory](how-to/browser-settings.md#there-wasnt-enough-memory-to-finish-this), [a save won't load](how-to/browser-settings.md#a-save-wont-load-or-doesnt-appear), and [an archive is damaged or unsupported](how-to/browser-settings.md#this-archive-is-damaged-or-unsupported).
+Each error has its own steps:
+
+- [browser storage is full](how-to/browser-settings.md#browser-storage-is-full)
+- [there wasn't enough memory](how-to/browser-settings.md#there-wasnt-enough-memory-to-finish-this)
+- [a save won't load](how-to/browser-settings.md#a-save-wont-load-or-doesnt-appear)
+- [an archive is damaged or unsupported](how-to/browser-settings.md#this-archive-is-damaged-or-unsupported)
 
 ## CLI and support
 

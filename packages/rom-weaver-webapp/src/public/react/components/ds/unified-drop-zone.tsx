@@ -1,10 +1,13 @@
 import { BookOpen } from "lucide-react";
-import { type ReactNode, useRef, useContext } from "react";
+import { type MouseEvent, type ReactNode, useRef, useContext } from "react";
 import { createLogger } from "../../../../lib/logging.ts";
 import { markDropReceived } from "../../../../lib/perf/op-perf-marks.ts";
 import type { MessageId } from "../../../../presentation/localization/catalog.ts";
 import { resolveAssetUrl } from "../../asset-url.ts";
+import { isFileOnlyAccept } from "../../file-input-accept.ts";
 import { useRomWeaverAssetBaseUrl, useUiLocalizer } from "../../settings-context.tsx";
+import { useServerAddFiles } from "../../use-server-add-files.tsx";
+import { guideLink } from "../../workflow-guides.ts";
 import { FileClaimContext } from "./file-claim-context.tsx";
 import { HeroDetailsContext } from "./hero-details-context.tsx";
 import { DropZone, InfoPopover, StepSection } from "./layout.tsx";
@@ -60,8 +63,8 @@ type UnifiedDropZoneProps = {
   headerExtra?: ReactNode;
   /** Fires at the drop gesture, before files enter routing or staging. */
   onDropStart?: () => void;
-  /** Fires from the file input's user activation, before the picker opens. */
-  onBrowseStart?: () => void;
+  /** Fires from the file input's user activation, before the picker opens. `preventDefault` keeps it closed. */
+  onBrowseStart?: (event: MouseEvent<HTMLInputElement>) => void;
   /** Fires when the page shell took the files, so anything `onDropStart` began can be undone. */
   onDropClaimed?: () => void;
   onFiles: (files: File[]) => void;
@@ -70,16 +73,19 @@ type UnifiedDropZoneProps = {
   afterDropZone?: ReactNode;
   /** Status content rendered inside the step 1 body, above the drop target. */
   beforeDropZone?: ReactNode;
+  /** Replaces the server list in Add files. */
+  renderServerFiles?: (close: () => void) => ReactNode;
 };
 
 const HeroGuideLink = ({ guide }: { guide: WorkflowGuide }) => {
   const localizer = useUiLocalizer();
   const assetBaseUrl = useRomWeaverAssetBaseUrl();
   const href = resolveAssetUrl(assetBaseUrl, guide.path);
+  const { hrefLang, text } = guideLink(guide.path, localizer.message(guide.label), localizer);
   return (
-    <a className="hero-guide" href={href}>
+    <a className="hero-guide" href={href} hrefLang={hrefLang}>
       <BookOpen aria-hidden="true" />
-      {localizer.message(guide.label)}
+      {text}
     </a>
   );
 };
@@ -124,6 +130,16 @@ const HeroHelp = ({
   );
 };
 
+/** The server picker's filter: the zone's own `accept`, else one from the formats it lists. */
+const serverAcceptOf = (accept: string | undefined, supported: readonly SupportedFileGroup[] | undefined) => {
+  if (accept && !isFileOnlyAccept(accept)) return accept;
+  if (!supported?.length) return undefined;
+  return supported
+    .flatMap((group) => group.extensions)
+    .map((extension) => (extension.startsWith(".") ? extension : `.${extension}`))
+    .join(",");
+};
+
 const UnifiedDropZone = ({
   addLabel,
   afterDropZone,
@@ -143,6 +159,7 @@ const UnifiedDropZone = ({
   onDropStart,
   onFiles,
   onboarding,
+  renderServerFiles,
   supported,
   title,
   ...dropZoneProps
@@ -166,6 +183,18 @@ const UnifiedDropZone = ({
     }
     onFiles(files);
   };
+  const server = useServerAddFiles(
+    inputRef,
+    {
+      accept: serverAcceptOf(dropZoneProps.accept, supported),
+      multiple,
+      onPick: (files) => {
+        onDropStart?.();
+        emit(files);
+      },
+    },
+    renderServerFiles,
+  );
   const supportedFormats = supported?.length ? <SupportedFormats groups={supported} /> : null;
   const popover =
     info || supportedFormats ? (
@@ -210,11 +239,15 @@ const UnifiedDropZone = ({
         heroAction={localizer.message("ui.drop.addFiles")}
         inputRef={inputRef}
         multiple={multiple}
-        onBrowseStart={onBrowseStart}
+        onBrowseStart={(event) => {
+          onBrowseStart?.(event);
+          server.onClick(event);
+        }}
         onDropStart={onDropStart}
         onFiles={emit}
       />
       {afterDropZone}
+      {server.dialog}
       {big ? (
         <>
           <HeroHelp

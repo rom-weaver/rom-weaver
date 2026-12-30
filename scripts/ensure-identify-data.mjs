@@ -13,6 +13,8 @@ import {
   GOODTOOLS_LICENSE,
   GOODTOOLS_RELEASE,
   GOODTOOLS_REPOSITORY,
+  HACK_LINKS_FORMAT,
+  HACK_LINKS_SOURCE,
   INDEX_FORMAT,
   IDENTIFY_DATA_POLICY_VERSION,
   LIBRETRO_LICENSE_FILE,
@@ -35,6 +37,7 @@ import {
 } from "./import-libretro-cheats.mjs";
 import { CHECKSUM_ROUTER_FORMAT } from "../packages/rom-weaver-webapp/src/lib/identify/checksum-router.mjs";
 import { TITLE_INDEX_FORMAT } from "../packages/rom-weaver-webapp/src/lib/identify/title-index.mjs";
+import { SERIAL_INDEX_FORMAT } from "../packages/rom-weaver-webapp/src/lib/identify/serial-index.mjs";
 
 const scriptDir = resolve(fileURLToPath(new URL(".", import.meta.url)));
 const rootDir = resolve(scriptDir, "..");
@@ -82,35 +85,38 @@ const hasCurrentCatalog = (dataDir) => {
   return expectedPackNames.every((name) => slugs.has(name.slice(0, -".pack".length)));
 };
 
-// The browser routes a bare checksum through this file, so data built before
-// the router existed - or with a router that no longer matches index.json - is
-// stale and MUST be rebuilt.
-const hasCurrentChecksumRouter = (dataDir, entry) => {
-  if (!entry || entry.format !== CHECKSUM_ROUTER_FORMAT || typeof entry.file !== "string") return false;
+/** Whether `entry` describes the file and Brotli copy that `dataDir` holds. */
+const hasIndexedFile = (dataDir, entry, format) => {
+  if (!entry || entry.format !== format || typeof entry.file !== "string") return false;
   if (!Number.isSafeInteger(entry.rawBytes) || typeof entry.sha256 !== "string") return false;
-  const routerPath = join(dataDir, entry.file);
-  if (!existsSync(routerPath)) return false;
-  const bytes = readFileSync(routerPath);
+  const filePath = join(dataDir, entry.file);
+  if (!existsSync(filePath)) return false;
+  const bytes = readFileSync(filePath);
   if (bytes.length !== entry.rawBytes || sha256(bytes) !== entry.sha256) return false;
   if (!entry.brotliFile) return true;
   const brotliPath = join(dataDir, entry.brotliFile);
   return existsSync(brotliPath) && readFileSync(brotliPath).length === entry.brotliBytes;
 };
 
+// The browser routes a bare checksum through this file. Data without a router
+// that matches index.json MUST be rebuilt.
+const hasCurrentChecksumRouter = (dataDir, entry) => hasIndexedFile(dataDir, entry, CHECKSUM_ROUTER_FORMAT);
+
 // The browser searches every platform's game names through this file, so data
 // built before the title index existed - or with an index that no longer
 // matches index.json - is stale and MUST be rebuilt.
-const hasCurrentTitleIndex = (dataDir, entry) => {
-  if (!entry || entry.format !== TITLE_INDEX_FORMAT || typeof entry.file !== "string") return false;
-  if (!Number.isSafeInteger(entry.rawBytes) || typeof entry.sha256 !== "string") return false;
-  const indexPath = join(dataDir, entry.file);
-  if (!existsSync(indexPath)) return false;
-  const bytes = readFileSync(indexPath);
-  if (bytes.length !== entry.rawBytes || sha256(bytes) !== entry.sha256) return false;
-  if (!entry.brotliFile) return true;
-  const brotliPath = join(dataDir, entry.brotliFile);
-  return existsSync(brotliPath) && readFileSync(brotliPath).length === entry.brotliBytes;
-};
+const hasCurrentTitleIndex = (dataDir, entry) => hasIndexedFile(dataDir, entry, TITLE_INDEX_FORMAT);
+
+// The browser searches game IDs through this file.
+const hasCurrentSerialIndex = (dataDir, entry) => hasIndexedFile(dataDir, entry, SERIAL_INDEX_FORMAT);
+
+const hasCurrentHackLinks = (dataDir, entry) =>
+  hasIndexedFile(dataDir, entry, HACK_LINKS_FORMAT) && entry.sha256 === sha256(readFileSync(HACK_LINKS_SOURCE));
+
+const hasCurrentLookupFiles = (dataDir, index) =>
+  hasCurrentTitleIndex(dataDir, index.titleIndex) &&
+  hasCurrentSerialIndex(dataDir, index.serialIndex) &&
+  hasCurrentHackLinks(dataDir, index.hackLinks);
 
 // Cheat shards are built from the same Libretro archive as the packs, so a data
 // dir that predates them, or whose shard set or bytes drifted, MUST be rebuilt.
@@ -176,7 +182,7 @@ export const hasCurrentData = (dataDir = defaultDataDir) => {
   if (!existsSync(licensePath) || readFileSync(licensePath).length === 0) return false;
   if (!hasCurrentCatalog(dataDir)) return false;
   if (!hasCurrentChecksumRouter(dataDir, index.checksumRoutes)) return false;
-  if (!hasCurrentTitleIndex(dataDir, index.titleIndex)) return false;
+  if (!hasCurrentLookupFiles(dataDir, index)) return false;
   if (!hasCurrentCheats(dataDir, index.cheats)) return false;
   if (!Array.isArray(index.systems)) return false;
   if (

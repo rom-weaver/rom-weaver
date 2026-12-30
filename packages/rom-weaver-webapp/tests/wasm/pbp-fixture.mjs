@@ -20,7 +20,7 @@ export function buildPbpDiscBytes(sectorCount, seed) {
   return bytes;
 }
 
-function buildDiscPsar(discId, iso) {
+function buildDiscPsar(discId, iso, audioStartSector) {
   const sectorCount = iso.length / PBP_SECTOR_BYTES;
   const blockCount = Math.ceil(iso.length / BLOCK_BYTES);
   const padded = new Uint8Array(blockCount * BLOCK_BYTES);
@@ -33,7 +33,7 @@ function buildDiscPsar(discId, iso) {
   psar[0x800 + 2] = 0xa0;
   psar[0x800 + 7] = bcd(1);
   psar[0x80a + 2] = 0xa1;
-  psar[0x80a + 7] = bcd(1);
+  psar[0x80a + 7] = bcd(audioStartSector === undefined ? 1 : 2);
   psar[0x814 + 2] = 0xa2;
   psar[0x814 + 7] = bcd(Math.floor(leadout / (60 * 75)));
   psar[0x814 + 8] = bcd(Math.floor(leadout / 75) % 60);
@@ -44,6 +44,13 @@ function buildDiscPsar(discId, iso) {
   psar[0x81e + 4] = bcd(0);
   psar[0x81e + 5] = bcd(0);
   psar[0x81e + 8] = bcd(2);
+  if (audioStartSector !== undefined) {
+    psar[0x828] = 0x01;
+    psar[0x828 + 2] = bcd(2);
+    psar[0x828 + 3] = bcd(Math.floor(audioStartSector / (60 * 75)));
+    psar[0x828 + 4] = bcd(Math.floor(audioStartSector / 75) % 60);
+    psar[0x828 + 5] = bcd(audioStartSector % 75);
+  }
   for (let block = 0; block < blockCount; block += 1) {
     const entry = INDEX_OFFSET + block * 0x20;
     writeU32(psar, entry, block * BLOCK_BYTES);
@@ -53,9 +60,12 @@ function buildDiscPsar(discId, iso) {
   return psar;
 }
 
-/** Build a PBP holding one PSISOIMG disc, or a PSTITLEIMG bundle when given several. */
+/**
+ * Build a PBP holding one PSISOIMG disc, or a PSTITLEIMG bundle when given several. A disc with
+ * `audioStartSector` (its INDEX 01) has a second, audio track.
+ */
 export function buildPbp(discs) {
-  const payloads = discs.map(({ discId, iso }) => buildDiscPsar(discId, iso));
+  const payloads = discs.map(({ audioStartSector, discId, iso }) => buildDiscPsar(discId, iso, audioStartSector));
   let psar;
   if (payloads.length === 1) {
     [psar] = payloads;

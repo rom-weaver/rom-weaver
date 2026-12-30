@@ -517,7 +517,7 @@ fn identify_rejects_two_values_for_one_algorithm() {
             temp.child("test.pack").path().to_str().expect("pack path"),
             "--json",
         ],
-        1,
+        2,
     );
     let json = parse_single_json_line(&output);
 
@@ -544,7 +544,7 @@ fn identify_rejects_a_size_without_a_hash() {
             "5",
             "--json",
         ],
-        1,
+        2,
     );
     let json = parse_single_json_line(&output);
 
@@ -585,7 +585,7 @@ fn identify_reports_an_unknown_manual_hash() {
 
 #[test]
 fn identify_rejects_an_invalid_hash_length() {
-    let output = command_stdout(&["identify", "--hash", "12345", "--json"], 1);
+    let output = command_stdout(&["identify", "--hash", "12345", "--json"], 2);
     let json = parse_single_json_line(&output);
 
     assert_eq!(json["status"], "failed");
@@ -1186,7 +1186,7 @@ fn identify_hash_rejects_an_unknown_system() {
         &[
             "identify", "--hash", "aaaaaaaa", "--system", "bogus", "--json",
         ],
-        1,
+        2,
     );
     let json = parse_single_json_line(&output);
     assert_eq!(json["status"], "failed");
@@ -1456,4 +1456,65 @@ fn checksum_stdin_preserves_empty_psar_pbp_rom() {
 #[test]
 fn identify_stdin_preserves_empty_psar_pbp_rom() {
     assert_stdin_pbp_rom_resolution("identify");
+}
+
+#[test]
+fn identify_prints_the_hack_links_that_its_json_reports() {
+    let temp = setup_temp_dir();
+    let pack = temp.child("test.pack");
+    fs::write(
+        pack.path(),
+        rwfp1_pack(&[([0xde, 0xad, 0xbe, 0xef], "Fixture Quest (USA)")]),
+    )
+    .expect("pack");
+    let links = temp.child("links.json");
+    fs::write(
+        links.path(),
+        r#"{"format":"rom-weaver-hack-links-v1","hubs":[],"games":[
+            {"id":77,"platforms":["test-system"],"titles":["Fixture Quest"],"hasHacks":true}],
+            "romhackPlaza":[{"url":"https://romhackplaza.org/database?platforms%5B0%5D=34&games%5B0%5D=84","platforms":["test-system"],"titles":["Fixture Quest"],"hasHacks":true}],
+            "gamebanana":[{"id":6449,"platforms":["test-system"],"titles":["Fixture Quest"]}]}"#,
+    )
+    .expect("links");
+    let pack_path = pack.path().to_str().expect("pack path");
+    let links_path = links.path().to_str().expect("links path");
+    let args = [
+        "identify",
+        "--hash",
+        "deadbeef",
+        "--database",
+        pack_path,
+        "--hack-links",
+        links_path,
+    ];
+    let run = |extra: &[&str]| {
+        String::from_utf8(command_stdout(&[&args[..], extra].concat(), 0)).expect("utf8")
+    };
+    let text = run(&[]);
+    assert!(text.contains("Hack links:"), "{text}");
+    assert!(
+        text.contains("https://www.romhacking.net/games/77/"),
+        "{text}"
+    );
+    assert!(
+        text.contains("https://romhackplaza.org/database?platforms%5B0%5D=34&games%5B0%5D=84"),
+        "{text}"
+    );
+    assert!(text.contains("https://gamebanana.com/games/6449"), "{text}");
+    let json = run(&["--json"]);
+    assert!(
+        json.contains(r#""url":"https://www.romhacking.net/games/77/""#),
+        "{json}"
+    );
+    assert!(
+        json.contains(
+            r#""url":"https://romhackplaza.org/database?platforms%5B0%5D=34&games%5B0%5D=84""#
+        ),
+        "{json}"
+    );
+    assert!(
+        json.contains(r#""url":"https://gamebanana.com/games/6449""#),
+        "{json}"
+    );
+    assert!(!json.contains(r#""kind":"search""#), "{json}");
 }

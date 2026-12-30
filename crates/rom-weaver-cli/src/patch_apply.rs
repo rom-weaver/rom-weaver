@@ -350,14 +350,41 @@ pub(super) fn warn_on_rom_name_mismatch(
 /// Snapshot of a resolved apply, captured before `args` moves into the run, so
 /// `--emit-weave` can describe exactly what was applied.
 struct EmitWeaveInputs {
+    force: bool,
     input: PathBuf,
     patches: Vec<PathBuf>,
     steps: Vec<PatchApplyStepMetadata>,
     default_basis: PatchBasisMode,
     output: Option<PathBuf>,
+    output_header: Option<PatchApplyOutputHeaderMode>,
+    /// Filled in after the apply.
+    checks: Result<EmitWeaveChecks>,
+    /// Flags of this run that a weave cannot hold.
+    unrecorded: Vec<&'static str>,
     threads: ThreadBudget,
     /// The cheat selection this run applied, filled in after the apply.
     cheats: Vec<WeaveCheatEntry>,
+}
+
+/// Checksums that `--emit-weave` records, taken from the files a replay compares
+/// them with.
+#[derive(Default)]
+struct EmitWeaveChecks {
+    /// The ROM inside an archive or disc input. A plain ROM has no checks here, since its
+    /// own file is hashed when the weave is written.
+    rom: RecipeRom,
+    /// `algo=hex` tokens of the patched ROM before compression. Empty for a disc, which
+    /// has no single result file to check.
+    output: Vec<String>,
+}
+
+/// The warning for options a replay of the weave at `path` needs but the weave cannot hold.
+pub(crate) fn unrecorded_weave_warning(path: &Path, options: &[&str]) -> String {
+    format!(
+        "the weave `{}` does not record {}; anyone who applies it must pass the same option(s) to get this result",
+        path.display(),
+        options.join(", ")
+    )
 }
 
 impl CliApp {
@@ -404,6 +431,9 @@ impl CliApp {
         if let Some(outcome) = self.plan_dry_run(&command) {
             return outcome;
         }
+        if let Some(outcome) = self.refuse_unwoven_apply_flags(&args) {
+            return outcome;
+        }
         let original_input = args.input.clone();
         if let Some(outcome) =
             self.validate_patch_apply_output_preflight(&args, None, &original_input, None)
@@ -411,17 +441,87 @@ impl CliApp {
             return outcome;
         }
         let force = args.force;
+        let msu1_sources = Self::msu1_source_paths(&args.msu1, msu1_pack.as_ref());
         let report = self.run_patch_apply_resolved(RunPatchApplyResolvedInputs {
             args,
             weave_resolution: None,
             original_input,
             local_weave: None,
-            final_output: &mut None,
+            msu1_sources,
+            products: &mut PatchApplyProducts::default(),
+            emit_checks: None,
             emit_steps: None,
             applied_cheats: &mut Vec::new(),
         });
         let report = Self::plan_msu1_pack_beside_output(report, msu1_pack, force);
         self.finish("patch-apply", report)
+    }
+
+    /// Refuse a cheat flag that a weave without cheats leaves unused. The argument parser refuses
+    /// runs it can judge without reading a weave. Its exit code is the same.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn refuse_unused_cheat_flag(
+        &self,
+        args: &PatchApplyCommand,
+        weave_resolution: Option<&WeaveApplyResolution>,
+    ) -> Option<AppRunOutcome> {
+        let weave_has_cheats =
+            weave_resolution.is_some_and(|resolution| !resolution.cheats.is_empty());
+        let message = args.unused_cheat_flag(weave_has_cheats)?;
+        debug!(message, "patch apply refused an unused cheat flag");
+        let exit_code = 2;
+        let mut report = OperationReport::failed(
+            OperationFamily::Patch,
+            None,
+            "validate",
+            message.to_string(),
+            None,
+        );
+        report.details = Some(json!({
+            "error": {
+                "code": "cli.invalid_arguments",
+                "message": message,
+                "exit_code": exit_code,
+            },
+        }));
+        Some(AppRunOutcome {
+            exit_code,
+            ..self.finish("patch-apply", report)
+        })
+    }
+
+    /// Refuse a planned `--select` that neither the ROM nor a patch archive can use.
+    pub(super) fn plan_patch_apply_select(&self, args: &PatchApplyCommand) -> Result<()> {
+        self.plan_patch_select(
+            &SelectFlag {
+                flag: "--select",
+                select: &args.select,
+                no_extract: args.no_extract,
+            },
+            &args.input,
+            &args.patches,
+            &args.patch_select,
+        )
+    }
+
+    /// [`Self::plan_select`] for a ROM and the patches without a `--patch-select` of their own.
+    pub(super) fn plan_patch_select(
+        &self,
+        selection: &SelectFlag<'_>,
+        input: &Path,
+        patches: &[PathBuf],
+        patch_select: &[String],
+    ) -> Result<()> {
+        let sources = std::iter::once(input)
+            .chain(
+                patches
+                    .iter()
+                    .enumerate()
+                    .filter(|(index, _)| patch_select.get(*index).is_none_or(String::is_empty))
+                    .map(|(_, patch)| patch.as_path()),
+            )
+            .collect::<Vec<_>>();
+        self.plan_select(selection, &sources, false)
     }
 
     pub(super) fn run_patch_apply(&self, args: PatchApplyCommand) -> AppRunOutcome {
@@ -432,7 +532,8 @@ impl CliApp {
                 "validate",
                 "patch apply does not read from stdin; pass a file path".to_string(),
                 None,
-            );
+            )
+            .with_error_code(rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS);
             return self.finish("patch-apply", report);
         }
         if let Some(report) = self.patch_apply_input_failure(&args) {
@@ -510,11 +611,10 @@ impl CliApp {
                 );
             }
         };
-        let msu1_pack = msu1_pack.or_else(|| {
-            weave_resolution
-                .as_mut()
-                .and_then(|weave| weave.msu1.take())
-        });
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(outcome) = self.refuse_unused_cheat_flag(&args, weave_resolution.as_ref()) {
+            return outcome;
+        }
         // Emission and overwrite guards MUST retain the supplied archive after DCP extraction.
         let original_patches = args.patches.clone();
         let zipped_dcp_temp_paths = self.unwrap_zipped_dcp_patch(&mut args, &weave_context);
@@ -527,8 +627,40 @@ impl CliApp {
             Self::cleanup_temp_paths(&zipped_dcp_temp_paths);
             return outcome;
         }
+        let msu1_pack = msu1_pack.or_else(|| {
+            weave_resolution
+                .as_mut()
+                .and_then(|weave| weave.msu1.take())
+        });
+        // Positions without their own `--patch-basis` follow the shared rule, which a
+        // weave may supply.
+        let shared_patch_basis = weave_resolution
+            .as_ref()
+            .map(|resolution| resolution.patch_basis)
+            .unwrap_or(args.default_patch_basis.unwrap_or(PatchBasisMode::Auto));
+        args.inherit_shared_patch_basis(shared_patch_basis);
         let emit_bundle = args.emit_bundle.clone();
+        let recipe_rom_checks = args.recipe_rom_checks.clone();
         let force = args.force;
+        let emit_sources = || {
+            std::iter::once(&original_input)
+                .chain(&local_weave)
+                .chain(&original_patches)
+        };
+        let msu1_sources = Self::msu1_source_paths(&args.msu1, msu1_pack.as_ref());
+        if let Err(error) =
+            Self::ensure_emit_weave_destination(&args, emit_sources(), &msu1_sources)
+        {
+            Self::cleanup_temp_paths(&zipped_dcp_temp_paths);
+            let report = OperationReport::failed_with_error(
+                OperationFamily::Patch,
+                None,
+                "validate",
+                error,
+                weave_context.single_thread_execution(),
+            );
+            return self.finish("patch-apply", report);
+        }
         let mut emit_steps = weave_resolution
             .as_ref()
             .map(|resolution| resolution.steps.clone())
@@ -548,18 +680,20 @@ impl CliApp {
             step.emit_basis = args.patch_basis.get(index).copied();
         }
         let mut emit_inputs = emit_bundle.as_ref().map(|_| EmitWeaveInputs {
+            force,
             input: args.input.clone(),
             patches: original_patches.clone(),
             steps: emit_steps,
-            default_basis: weave_resolution
-                .as_ref()
-                .map(|resolution| resolution.patch_basis)
-                .unwrap_or(args.default_patch_basis.unwrap_or(PatchBasisMode::Auto)),
+            default_basis: shared_patch_basis,
             output: args.output.clone(),
+            output_header: args.output_header,
+            checks: Ok(EmitWeaveChecks::default()),
+            unrecorded: args.unrecorded_weave_options(),
             threads: args.threads,
             cheats: Vec::new(),
         });
-        let mut final_output = None;
+        let mut products = PatchApplyProducts::default();
+        let mut emit_checks = Ok(EmitWeaveChecks::default());
         let mut applied_cheats = Vec::new();
         let weave_warnings = weave_resolution
             .as_ref()
@@ -568,15 +702,40 @@ impl CliApp {
         let mut report = if args.patches.iter().any(|patch| Self::is_dcp_patch(patch)) {
             let mut sources = vec![original_input];
             sources.extend(local_weave);
-            sources.extend(original_patches);
-            self.run_dcp_apply(args, weave_resolution.as_ref(), &sources)
+            sources.extend(msu1_sources);
+            // Only the lookup of a `.dcp` inside an archive reads `--select`.
+            let used_select =
+                !zipped_dcp_temp_paths.is_empty() && args.patch_select.iter().all(String::is_empty);
+            let archives = usize::from(used_select);
+            let patch = original_patches.first().unwrap_or(&args.input);
+            let selection = SelectFlag {
+                flag: "--select",
+                select: &args.select,
+                no_extract: args.no_extract,
+            };
+            match Self::refuse_unused_select(&selection, patch, archives) {
+                Ok(()) => {
+                    sources.extend(original_patches);
+                    self.run_dcp_apply(args, weave_resolution.as_ref(), &sources)
+                }
+                Err(error) => OperationReport::failed_with_error(
+                    OperationFamily::Patch,
+                    None,
+                    "validate",
+                    error,
+                    weave_context.single_thread_execution(),
+                ),
+            }
         } else {
             self.run_patch_apply_resolved(RunPatchApplyResolvedInputs {
                 args,
                 weave_resolution,
                 original_input,
                 local_weave,
-                final_output: &mut final_output,
+                msu1_sources,
+                products: &mut products,
+                emit_checks: (emit_bundle.is_some() || recipe_rom_checks.is_some())
+                    .then_some(&mut emit_checks),
                 emit_steps: emit_inputs.as_mut().map(|inputs| &mut inputs.steps),
                 applied_cheats: &mut applied_cheats,
             })
@@ -585,37 +744,134 @@ impl CliApp {
         Self::append_report_warnings(&mut report, weave_warnings);
         // A failed sidecar MUST preserve the completed ROM and report its warning
         // before the terminal result is emitted.
+        Self::keep_finished_outputs(&report, products.output.as_deref());
         report =
-            self.copy_msu1_pack_beside_output(report, msu1_pack, final_output.as_deref(), force);
-        if let (Some(emit_path), Some(mut inputs)) = (emit_bundle, emit_inputs)
-            && report.status == OperationStatus::Succeeded
-        {
-            inputs.output = final_output.or(inputs.output);
-            inputs.cheats = applied_cheats;
-            match self.emit_apply_weave(&emit_path, inputs) {
-                Ok(result) => {
-                    Self::append_report_warnings(&mut report, result.warnings);
-                    let mut paths = Self::emitted_file_detail_paths(report.details.as_ref());
-                    paths.push(emit_path);
-                    report = Self::attach_emitted_files_details(report, paths, None);
-                }
-                Err(error) => {
-                    tracing::debug!(
-                        %error,
-                        weave = %emit_path.display(),
-                        "apply succeeded but --emit-weave failed",
-                    );
-                    Self::append_report_warnings(
-                        &mut report,
-                        [format!(
-                            "apply succeeded but --emit-weave `{}` failed: {error}",
-                            emit_path.display()
-                        )],
-                    );
-                }
+            self.copy_msu1_pack_beside_output(report, msu1_pack, products.output.as_deref(), force);
+        if report.status == OperationStatus::Succeeded {
+            if let (Some(emit_path), Some(mut inputs)) = (emit_bundle, emit_inputs) {
+                inputs.output = products.output.or(inputs.output);
+                inputs.checks = emit_checks;
+                inputs.cheats = applied_cheats;
+                report = self.append_emitted_weave(report, emit_path, inputs);
+            } else if let Some(slot) = recipe_rom_checks {
+                // The slot is new for each TUI run and only this line fills it.
+                let _ = slot.set(
+                    emit_checks
+                        .map(|checks| checks.rom)
+                        .map_err(|error| error.to_string()),
+                );
             }
         }
         self.finish("patch-apply", report)
+    }
+
+    /// Takes the outputs of a successful apply off the Ctrl-C cleanup list, so a cancel in a
+    /// later step keeps them.
+    fn keep_finished_outputs(report: &OperationReport, final_output: Option<&Path>) {
+        if report.status != OperationStatus::Succeeded {
+            return;
+        }
+        let emitted = Self::emitted_file_detail_paths(report.details.as_ref());
+        for path in emitted.iter().map(PathBuf::as_path).chain(final_output) {
+            rom_weaver_core::complete_in_progress_output(path);
+        }
+    }
+
+    /// Writes the `--emit-weave` file of a finished apply and reports it. A failure keeps
+    /// the ROM and adds a warning.
+    fn append_emitted_weave(
+        &self,
+        mut report: OperationReport,
+        emit_path: PathBuf,
+        mut inputs: EmitWeaveInputs,
+    ) -> OperationReport {
+        let unrecorded = std::mem::take(&mut inputs.unrecorded);
+        let written = Self::emitted_file_detail_paths(report.details.as_ref());
+        match self.emit_apply_weave(&emit_path, &written, inputs) {
+            Ok(result) => {
+                Self::append_report_warnings(&mut report, result.warnings);
+                if !unrecorded.is_empty() {
+                    Self::append_report_warnings(
+                        &mut report,
+                        [unrecorded_weave_warning(&emit_path, &unrecorded)],
+                    );
+                }
+                let mut paths = Self::emitted_file_detail_paths(report.details.as_ref());
+                paths.push(emit_path);
+                report = Self::attach_emitted_files_details(report, paths, None);
+            }
+            Err(error) => {
+                tracing::debug!(
+                    %error,
+                    weave = %emit_path.display(),
+                    "apply succeeded but --emit-weave failed",
+                );
+                Self::append_report_warnings(
+                    &mut report,
+                    [format!(
+                        "apply succeeded but --emit-weave `{}` failed: {error}",
+                        emit_path.display()
+                    )],
+                );
+            }
+        }
+        report
+    }
+
+    /// Check the `--emit-weave` path before any patching: it MUST NOT name a source or the
+    /// output, and an existing file needs `--force`. Writes nothing.
+    pub(super) fn ensure_emit_weave_destination<'a>(
+        args: &PatchApplyCommand,
+        sources: impl IntoIterator<Item = &'a PathBuf>,
+        msu1_sources: &[PathBuf],
+    ) -> Result<()> {
+        let Some(emit_path) = args.emit_bundle.as_deref() else {
+            return Ok(());
+        };
+        if emit_path.is_dir() {
+            return Err(RomWeaverError::Validation(format!(
+                "--emit-weave `{}` is a directory; choose a different path",
+                emit_path.display()
+            )));
+        }
+        if let Some(output) = args.output.as_deref()
+            && super::weave_create::weave_create_outputs_alias_after_parent_checks(
+                emit_path, output,
+            )
+        {
+            return Err(RomWeaverError::usage(
+                "--output and --emit-weave must name different files",
+            ));
+        }
+        let patch_specs = sources
+            .into_iter()
+            .map(|path| WeaveCreatePatchSpec {
+                path: path.clone(),
+                ..WeaveCreatePatchSpec::default()
+            })
+            .collect::<Vec<_>>();
+        let sources = WeaveCreateCommand {
+            rom: Some(args.input.clone()),
+            output: emit_path.to_path_buf(),
+            output_is_emit_weave: true,
+            msu1: msu1_sources.to_vec(),
+            ..WeaveCreateCommand::default()
+        };
+        super::weave_create::ensure_weave_create_sources_preserved(&sources, &patch_specs)?;
+        check_output_available(emit_path, args.force)
+    }
+
+    /// The files an apply MUST NOT replace for its MSU-1 pack: each `--msu1` path (an archive
+    /// is extracted elsewhere, so only this names it) and the pack's own files.
+    pub(super) fn msu1_source_paths(
+        inputs: &[PathBuf],
+        pack: Option<&super::msu1::Msu1Pack>,
+    ) -> Vec<PathBuf> {
+        let pack_files = pack
+            .into_iter()
+            .flat_map(|pack| pack.materialized_files())
+            .map(|(path, _)| path.to_path_buf());
+        inputs.iter().cloned().chain(pack_files).collect()
     }
 
     /// Write a weave describing a just-completed apply. Reuses
@@ -624,11 +880,23 @@ impl CliApp {
     fn emit_apply_weave(
         &self,
         emit_path: &Path,
+        written: &[PathBuf],
         inputs: EmitWeaveInputs,
     ) -> Result<WeaveCreateResult> {
+        // `--force` replaces an older weave, never a file that this run just wrote.
+        if let Some(path) = written
+            .iter()
+            .chain(&inputs.output)
+            .find(|path| paths_refer_to_same_file(path, emit_path))
+        {
+            return Err(RomWeaverError::Validation(format!(
+                "this run wrote `{}`, so the weave needs another path",
+                path.display()
+            )));
+        }
         if inputs.patches.is_empty() && inputs.cheats.is_empty() {
-            return Err(RomWeaverError::Validation(
-                "--emit-weave needs at least one applied --patch or --cheat".to_string(),
+            return Err(RomWeaverError::usage(
+                "--emit-weave needs at least one applied --patch or --cheat",
             ));
         }
         let context = self.context(inputs.threads);
@@ -646,18 +914,11 @@ impl CliApp {
                 ..WeaveCreatePatchSpec::default()
             })
             .collect();
-        let output = inputs.output.as_deref().filter(|path| path.is_file());
-        let output_check = match output {
-            Some(path) => {
-                let algorithms = ["crc32", "md5", "sha1"];
-                checksum_file_values(path, &algorithms, &context)?
-                    .into_iter()
-                    .map(|(algorithm, hex)| format!("{algorithm}={hex}"))
-                    .collect()
-            }
-            None => Vec::new(),
-        };
-        let output_name = output
+        let checks = inputs.checks?;
+        let output_name = inputs
+            .output
+            .as_deref()
+            .filter(|path| path.is_file())
             .and_then(|path| path.file_name())
             .and_then(|name| name.to_str())
             .map(str::to_owned);
@@ -666,8 +927,14 @@ impl CliApp {
             rom: Some(inputs.input),
             output: emit_path.to_path_buf(),
             output_name,
-            output_check,
-            threads: inputs.threads,
+            output_header: inputs.output_header,
+            assume_in: checks.rom.checks,
+            rom_member: checks.rom.member,
+            output_check: checks.output,
+            force: inputs.force,
+            threading: ThreadArgs {
+                threads: inputs.threads,
+            },
             patch_specs,
             cheats: inputs.cheats,
             output_is_emit_weave: true,
@@ -758,20 +1025,37 @@ struct RunPatchApplyLoopInputs<'a> {
 
 #[cfg(not(target_arch = "wasm32"))]
 impl CliApp {
-    /// Runs `patch apply` on plain files as a step of another command: no
-    /// weave lookup, no sidecars, and no terminal report.
-    pub(super) fn run_plain_patch_apply(&self, args: PatchApplyCommand) -> OperationReport {
+    /// Runs `patch apply` on plain files: no weave lookup, no sidecars, and
+    /// no terminal report.
+    pub(super) fn run_plain_patch_apply(
+        &self,
+        args: PatchApplyCommand,
+    ) -> (OperationReport, PatchApplyProducts) {
         let original_input = args.input.clone();
-        self.run_patch_apply_resolved(RunPatchApplyResolvedInputs {
+        let mut products = PatchApplyProducts::default();
+        let report = self.run_patch_apply_resolved(RunPatchApplyResolvedInputs {
             args,
             weave_resolution: None,
             original_input,
             local_weave: None,
-            final_output: &mut None,
+            msu1_sources: Vec::new(),
+            products: &mut products,
+            emit_checks: None,
             emit_steps: None,
             applied_cheats: &mut Vec::new(),
-        })
+        });
+        (report, products)
     }
+}
+
+/// What a `patch apply` run produced beyond its report.
+#[derive(Default)]
+pub(super) struct PatchApplyProducts {
+    /// The file a successful run wrote, whose extension can differ from the requested one.
+    pub(super) output: Option<PathBuf>,
+    /// Why the run chose a header basis or N64 byte order without proof, for notes that are not
+    /// already `warning=` segments of the report label.
+    pub(super) guess_notes: Vec<String>,
 }
 
 struct RunPatchApplyResolvedInputs<'a> {
@@ -779,7 +1063,11 @@ struct RunPatchApplyResolvedInputs<'a> {
     weave_resolution: Option<WeaveApplyResolution>,
     original_input: PathBuf,
     local_weave: Option<PathBuf>,
-    final_output: &'a mut Option<PathBuf>,
+    /// From [`CliApp::msu1_source_paths`].
+    msu1_sources: Vec<PathBuf>,
+    products: &'a mut PatchApplyProducts,
+    /// Filled with the checksums an emitted weave records. `None` skips the hashing.
+    emit_checks: Option<&'a mut Result<EmitWeaveChecks>>,
     emit_steps: Option<&'a mut Vec<PatchApplyStepMetadata>>,
     applied_cheats: &'a mut Vec<WeaveCheatEntry>,
 }

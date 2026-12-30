@@ -49,13 +49,70 @@ fn data_dirs() -> Vec<PathBuf> {
 }
 
 /// Every data tree that can hold `catalog.json`, `index.json`, and `packs/`,
-/// in lookup order: the user install first, then the packaged trees beside the
-/// executable.
+/// in lookup order. The order is the user install, compiled-in data, then
+/// packaged trees beside the executable. A user install from another release
+/// goes last. Otherwise it could hide newer data after an upgrade.
 #[cfg(all(not(target_arch = "wasm32"), feature = "bundled-identify-data"))]
 pub(super) fn data_roots(database_dir: &Path) -> Vec<PathBuf> {
-    let mut roots = vec![database_dir.join(USER_FULL_DATA_DIR)];
-    roots.extend(data_dirs());
+    let user = database_dir.join(USER_FULL_DATA_DIR);
+    let builtin = crate::builtin_data::root();
+    let stale = user_copy_is_stale(
+        installed_release(database_dir).as_deref(),
+        builtin.is_some(),
+    );
+    ordered_roots(user, stale, builtin, data_dirs())
+}
+
+#[cfg(all(
+    not(target_arch = "wasm32"),
+    any(feature = "bundled-identify-data", test)
+))]
+fn ordered_roots(
+    user: PathBuf,
+    stale: bool,
+    builtin: Option<PathBuf>,
+    packaged: Vec<PathBuf>,
+) -> Vec<PathBuf> {
+    let mut roots: Vec<PathBuf> = builtin.into_iter().chain(packaged).collect();
+    if stale {
+        roots.push(user);
+    } else {
+        roots.insert(0, user);
+    }
     roots
+}
+
+/// Names the release that wrote the user install of the full database.
+#[cfg(not(target_arch = "wasm32"))]
+const RELEASE_MARKER: &str = "rom-weaver-version";
+
+#[cfg(not(target_arch = "wasm32"))]
+fn installed_release(database_dir: &Path) -> Option<String> {
+    fs::read_to_string(database_dir.join(USER_FULL_DATA_DIR).join(RELEASE_MARKER))
+        .ok()
+        .map(|version| version.trim().to_string())
+}
+
+/// Installs from before the marker carry none. They count as stale only when
+/// the binary has its own data to use instead.
+#[cfg(not(target_arch = "wasm32"))]
+fn user_copy_is_stale(release: Option<&str>, has_builtin: bool) -> bool {
+    release.map_or(has_builtin, |release| release != env!("CARGO_PKG_VERSION"))
+}
+
+/// Whether another release wrote the user install, so `setup` MUST replace it.
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn user_database_is_outdated(database_dir: &Path) -> bool {
+    user_copy_is_stale(installed_release(database_dir).as_deref(), false)
+}
+
+/// How many packs are compiled into this binary; `None` when it has no data.
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn builtin_packs() -> Option<usize> {
+    let packs = crate::builtin_data::root()?.join("packs");
+    crate::builtin_data::entry_names(&packs)
+        .ok()
+        .map(|names| names.len())
 }
 
 #[cfg(all(not(target_arch = "wasm32"), not(feature = "bundled-identify-data")))]
@@ -112,7 +169,7 @@ pub(super) fn catalog_path(database_dir: &Path) -> Option<PathBuf> {
     data_roots(database_dir)
         .into_iter()
         .map(|root| root.join("catalog.json"))
-        .find(|path| path.is_file())
+        .find(|path| crate::builtin_data::is_file(path))
 }
 
 #[cfg(all(not(target_arch = "wasm32"), feature = "bundled-identify-data"))]
@@ -121,7 +178,26 @@ pub(super) fn pack_path(database_dir: &Path, slug: &str) -> Option<PathBuf> {
     data_roots(database_dir)
         .into_iter()
         .map(|root| root.join("packs").join(&file))
-        .find(|path| path.is_file())
+        .find(|path| crate::builtin_data::is_file(path))
+}
+
+/// The installed ROM hack link data, from `database_dir` or else the default user directory.
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn hack_links_path(database_dir: Option<PathBuf>) -> Option<PathBuf> {
+    let database_dir =
+        database_dir.or_else(|| super::identify_database::default_database_dir().ok())?;
+    data_roots(&database_dir)
+        .into_iter()
+        .map(|root| root.join(HACK_LINKS_FILE))
+        .find(|path| crate::builtin_data::is_file(path))
+}
+
+/// The browser passes the staged file explicitly.
+#[cfg(target_arch = "wasm32")]
+pub(super) fn hack_links_path(
+    _database_dir: Option<std::path::PathBuf>,
+) -> Option<std::path::PathBuf> {
+    None
 }
 
 #[cfg(any(target_arch = "wasm32", not(feature = "bundled-identify-data")))]
@@ -135,23 +211,15 @@ pub(super) fn pack_path(
 #[cfg(all(not(target_arch = "wasm32"), feature = "bundled-identify-data"))]
 pub(super) fn pack_slugs(database_dir: &Path) -> Result<Vec<String>> {
     let mut slugs = Vec::new();
-    let dirs = data_roots(database_dir)
-        .into_iter()
-        .map(|root| root.join("packs"));
-    for dir in dirs.filter(|dir| dir.is_dir()) {
-        for entry in fs::read_dir(&dir).map_err(|error| {
+    for root in data_roots(database_dir) {
+        let dir = root.join("packs");
+        let names = crate::builtin_data::entry_names(&dir).map_err(|error| {
             RomWeaverError::Validation(format!(
                 "failed to read packaged identify data `{}`: {error}",
                 dir.display()
             ))
-        })? {
-            let entry = entry.map_err(|error| {
-                RomWeaverError::Validation(format!(
-                    "failed to read packaged identify data `{}`: {error}",
-                    dir.display()
-                ))
-            })?;
-            let name = entry.file_name().to_string_lossy().into_owned();
+        })?;
+        for name in names {
             if let Some(slug) = name.strip_suffix(".pack.br")
                 && !slugs.iter().any(|existing| existing == slug)
             {
@@ -170,9 +238,9 @@ pub(super) fn pack_slugs(_database_dir: &std::path::Path) -> rom_weaver_core::Re
 
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) fn decompress(path: &Path) -> Result<Vec<u8>> {
-    let compressed_size = fs::metadata(path)?.len();
+    let compressed_size = crate::builtin_data::len(path)?;
     check_pack_size(compressed_size, "compressed")?;
-    let bytes = fs::read(path).map_err(|error| {
+    let bytes = crate::builtin_data::read(path).map_err(|error| {
         RomWeaverError::Validation(format!(
             "failed to read packaged identify pack `{}`: {error}",
             path.display()
@@ -302,13 +370,13 @@ fn pack_index_entry(path: &Path) -> Result<PackIndexEntry> {
         ))
     })?;
     let index_path = root.join("index.json");
-    let index: PackIndex = serde_json::from_slice(&fs::read(&index_path).map_err(|error| {
+    let index_bytes = crate::builtin_data::read(&index_path).map_err(|error| {
         RomWeaverError::Validation(format!(
             "failed to read `{}`: {error}",
             index_path.display()
         ))
-    })?)
-    .map_err(|error| {
+    })?;
+    let index: PackIndex = serde_json::from_slice(&index_bytes).map_err(|error| {
         RomWeaverError::Validation(format!(
             "invalid identify index `{}`: {error}",
             index_path.display()
@@ -447,6 +515,9 @@ fn check_archive_entry_size(size: u64, extracted_bytes: &mut u64) -> Result<()> 
 const LIBRETRO_LICENSE_FILE: &str = "libretro-database-LICENSE";
 
 #[cfg(not(target_arch = "wasm32"))]
+const HACK_LINKS_FILE: &str = "rom-hack-links.json.br";
+
+#[cfg(not(target_arch = "wasm32"))]
 fn archive_directory_allowed(path: &Path) -> bool {
     [
         "share",
@@ -471,6 +542,7 @@ fn archive_relative_path(path: &Path) -> Result<PathBuf> {
     let allowed = relative == Path::new("index.json")
         || relative == Path::new("catalog.json")
         || relative == Path::new(LIBRETRO_LICENSE_FILE)
+        || relative == Path::new(HACK_LINKS_FILE)
         || (relative.parent() == Some(Path::new("packs"))
             && relative
                 .file_name()
@@ -939,6 +1011,10 @@ fn download_archive_bytes(url: &str) -> Result<Vec<u8>> {
     )
 }
 
+/// Help for the `install-group` argument. A test keeps it in step with [`OPTIONAL_GROUPS`].
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) const OPTIONAL_GROUPS_HELP: &str = "Group to install: optional-arcade, optional-computers, optional-engines, optional-mobile, or optional-extended";
+
 /// The optional groups the release publishes archives for.
 #[cfg(not(target_arch = "wasm32"))]
 const OPTIONAL_GROUPS: [&str; 5] = [
@@ -960,7 +1036,7 @@ pub(super) fn install_group(
         local_archive_bytes(path, "identify group archive")?
     } else {
         if !OPTIONAL_GROUPS.contains(&group) {
-            return Err(RomWeaverError::Validation(format!(
+            return Err(RomWeaverError::usage(format!(
                 "unknown identify pack group `{group}`; valid groups: {}",
                 OPTIONAL_GROUPS.join(", ")
             )));
@@ -1017,6 +1093,7 @@ pub(super) fn install_all(database_dir: &Path, from: Option<&Path>) -> Result<us
         let _ = fs::remove_dir_all(&stage);
         return Err(error);
     }
+    fs::write(stage.join(RELEASE_MARKER), env!("CARGO_PKG_VERSION"))?;
     let target = database_dir.join(USER_FULL_DATA_DIR);
     fs::create_dir_all(database_dir)?;
     if backup.exists() {
@@ -1611,6 +1688,30 @@ mod tests {
     }
 
     #[test]
+    fn a_user_install_from_another_release_is_read_last() {
+        let user = PathBuf::from("user");
+        let builtin = Some(PathBuf::from("built-in"));
+        let packaged = vec![PathBuf::from("packaged")];
+        assert_eq!(
+            ordered_roots(user.clone(), false, builtin.clone(), packaged.clone()),
+            ["user", "built-in", "packaged"].map(PathBuf::from)
+        );
+        assert_eq!(
+            ordered_roots(user, true, builtin, packaged),
+            ["built-in", "packaged", "user"].map(PathBuf::from)
+        );
+    }
+
+    #[test]
+    fn a_user_install_is_stale_when_its_release_differs() {
+        let current = env!("CARGO_PKG_VERSION");
+        assert!(!user_copy_is_stale(Some(current), true));
+        assert!(user_copy_is_stale(Some("0.0.1"), false));
+        assert!(user_copy_is_stale(None, true));
+        assert!(!user_copy_is_stale(None, false));
+    }
+
+    #[test]
     fn pack_slugs_lists_the_user_installed_packs_without_duplicates() {
         let temp = assert_fs::TempDir::new().expect("temporary directory");
         let database = temp.path().join("identify");
@@ -1729,6 +1830,9 @@ mod tests {
             .filter_map(|line| line.split("id: \"").nth(1)?.split('"').next())
             .collect();
         assert_eq!(published, OPTIONAL_GROUPS);
+        for group in OPTIONAL_GROUPS {
+            assert!(OPTIONAL_GROUPS_HELP.contains(group), "help omits {group}");
+        }
     }
 
     #[test]

@@ -75,6 +75,8 @@ type RomInputRowState = {
   chdCodecMode?: "dvd" | null;
   cueText?: string;
   gdiText?: string;
+  cueFileName?: string;
+  gdiFileName?: string;
   decompressionTimeMs?: number;
 };
 
@@ -125,6 +127,9 @@ const createEmptyNoticeState = (): NoticeState => ({
   visible: false,
 });
 
+/** The ROM is still being read, so nothing of it can be used yet. */
+const isRomInputLoading = (entry: RomInputRowState) => entry.loading || !!entry.progress;
+
 export type {
   InputProgress,
   InputProgressState,
@@ -134,4 +139,4 @@ export type {
   RomInputRowState,
   StoreController,
 };
-export { createEmptyPatcherUiState };
+export { createEmptyPatcherUiState, isRomInputLoading };

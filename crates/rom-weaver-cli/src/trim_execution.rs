@@ -580,7 +580,7 @@ impl CliApp {
             create_format,
         } = plan
         else {
-            return self.trim_file(source, destination, request);
+            return self.trim_file_into_new_or_staged(source, destination, request);
         };
         if request.dry_run {
             return self.trim_file(source, destination, request);
@@ -606,6 +606,26 @@ impl CliApp {
             debug!(scratch = %scratch.display(), %error, "trim pack scratch cleanup failed");
         }
         result
+    }
+
+    /// [`Self::trim_file`], staged when it replaces an existing file so a failed run keeps that
+    /// file. A failed new output is the caller's to discard.
+    fn trim_file_into_new_or_staged(
+        &self,
+        source: &Path,
+        destination: &Path,
+        request: TrimRequest,
+    ) -> Result<NdsTrimOutcome> {
+        if request.in_place || request.dry_run {
+            return self.trim_file(source, destination, request);
+        }
+        // The staged sibling never matches the source, so check the real destination.
+        Self::validate_trim_destination(source, destination, false)?;
+        let staged = StagedOutput::new(destination)?;
+        let mut outcome = self.trim_file(source, staged.path(), request)?;
+        staged.commit()?;
+        outcome.output_path = destination.to_path_buf();
+        Ok(outcome)
     }
 
     /// Pack `trimmed` into `destination` with `handler`, keeping an existing file at the
@@ -654,6 +674,7 @@ impl CliApp {
                 codec: None,
                 level,
                 parent: None,
+                overwrite: true,
             },
             context,
         )?;
@@ -752,11 +773,13 @@ impl CliApp {
         Self::validate_trim_destination(source, destination, in_place)?;
         if in_place || source == destination {
             let mut input = File::options().read(true).write(true).open(source)?;
-            if target_size < original_size {
-                input.set_len(target_size)?;
-            } else if target_size > original_size {
-                input.seek(SeekFrom::Start(original_size))?;
-                Self::write_padding_bytes(&mut input, target_size - original_size, fill_byte)?;
+            match target_size.cmp(&original_size) {
+                std::cmp::Ordering::Less => input.set_len(target_size)?,
+                std::cmp::Ordering::Greater => {
+                    input.seek(SeekFrom::Start(original_size))?;
+                    Self::write_padding_bytes(&mut input, target_size - original_size, fill_byte)?;
+                }
+                std::cmp::Ordering::Equal => {}
             }
             return Ok(());
         }
@@ -777,9 +800,7 @@ impl CliApp {
                 "trim source ended after {copied} bytes; expected {copy_len} bytes"
             )));
         }
-        if target_size > copy_len {
-            Self::write_padding_bytes(&mut output, target_size - copy_len, fill_byte)?;
-        }
+        Self::write_padding_bytes(&mut output, target_size - copy_len, fill_byte)?;
         output.flush()?;
         Ok(())
     }

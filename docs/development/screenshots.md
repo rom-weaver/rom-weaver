@@ -6,6 +6,7 @@ Documentation images show real app controls with homebrew samples or a generated
 ## Table of contents
 
 - [Screenshot inventory](#screenshot-inventory)
+  - [Captured by hand](#captured-by-hand)
 - [Apply patches](#apply-patches)
   - [Ordered patch stack](#ordered-patch-stack)
   - [Apply output](#apply-output)
@@ -32,7 +33,7 @@ Documentation images show real app controls with homebrew samples or a generated
 | `identify-checks` | [Identify a ROM](../how-to/identify-roms-browser.md) | An unknown homebrew ROM with usable checksums |
 | `cheat-step` | [Use cheats](../how-to/use-browser-cheats.md) | A manual ROM-write step in the patch order |
 | `save-editor` | [Edit a save](../how-to/edit-game-saves.md) | Filtered fields and a checked edit preview |
-| `test-player` | [Test a ROM](../how-to/test-roms-in-browser.md) | The homebrew player and its ROM fingerprint |
+| `test-player` | [Play and test a ROM](../how-to/test-roms-in-browser.md) | The homebrew player and its ROM fingerprint |
 | `patch-bps` | [Apply a BPS patch](../how-to/apply-bps-patch-browser.md) | A BPS patch whose checks match |
 | `patch-ips` | [Apply an IPS patch](../how-to/apply-ips-patch-browser.md) | An IPS patch with nothing to compare |
 | `patch-ups` | [Apply a UPS patch](../how-to/apply-ups-patch-browser.md) | A UPS patch whose checks match |
@@ -44,13 +45,27 @@ Documentation images show real app controls with homebrew samples or a generated
 | `extract-rvz` | [Convert RVZ to ISO](../how-to/convert-rvz-to-iso-browser.md) | An RVZ and its ISO |
 | `extract-z3ds` | [Extract Z3DS](../how-to/extract-z3ds-browser.md) | A ZCCI and its CCI |
 
-Each subject has desktop and mobile captures in light and dark themes. AVIF is the preferred image format; WebP is the fallback. These are delivery variants, not duplicate examples.
+Each subject in this table has desktop and mobile captures in light and dark themes. AVIF is the preferred image format; WebP is the fallback. These are delivery variants, not duplicate examples.
 
 The webapp build deploys only screenshots a docs page shows. Images only the README uses stay in the repository. A release that recaptures them adds nothing to the offline copy.
 
 The manual cheat capture demonstrates the controls, not a useful cheat for the homebrew ROM. The save capture changes a generated Zelda save; it includes no game ROM.
 
-The patch and extract captures use the practice files in `docs/samples/`. The compress captures use the uncompressed originals, which [practice-files.mjs](../../packages/rom-weaver-webapp/scripts/practice-files.mjs) generates. They hold a header and a byte pattern, not a game.
+The extract captures use the practice files in `docs/samples/`. The patch captures use the practice patches there, with a `hello-world.nes` ROM from [first-sample-assets.mjs](../../packages/rom-weaver-webapp/scripts/first-sample-assets.mjs). The compress captures use the uncompressed originals, which [practice-files.mjs](../../packages/rom-weaver-webapp/scripts/practice-files.mjs) generates. They hold a header and a byte pattern, not a game.
+
+### Captured by hand
+
+The capture script does not know these images and leaves them stale. When their controls change, replace the files yourself, then run the [size sync](#regenerate-the-captures).
+
+| Image | Used by |
+| --- | --- |
+| `cheat-apply-cheats-*`, `cheat-identify-*` | [Use cheats](../how-to/use-browser-cheats.md) |
+| `cheat-create-cheats-*` | [README](../../README.md#screenshots) |
+| `checksum-desktop-light`, `checksum-mobile-dark`, `checksum-initial-light` | [Calculate checksums](../how-to/checksum-roms-browser.md) |
+| `checksum-home-light` | [README](../../README.md#screenshots) |
+| `compress-select-files-*` | [Convert ROMs](../how-to/convert-roms-browser.md) |
+| `ppf-undo-restored` | [Undo a PPF patch](../how-to/undo-ppf-browser.md) |
+| `pbp-*` | [PBP verification](emulator-pbp-verification.md) |
 
 ## Apply patches
 

@@ -38,8 +38,8 @@ const DownloadOutputButton = ({
   const summary = state.downloadSummary;
   const kind = summary?.format || extension || localizer.message("ui.common.file");
   const sizeText = formatDownloadSizeText(summary);
-  // Apply & download already saved the file once (or a later tap did), so the button says it
-  // downloads another copy rather than looking like the first download.
+  // The file is already saved after Apply & download or a later tap.
+  // So the button says it downloads another copy.
   const saved = !!state.pendingDownloadSaved;
   return (
     <RunButton

@@ -12,26 +12,37 @@ import { Notice, RunButton } from "../../public/react/components/ds/feedback.tsx
 import { GhostSteps } from "../../public/react/components/ds/ghost-steps.tsx";
 import { StartOverButton } from "../../public/react/components/ds/start-over.tsx";
 import { UnifiedDropZone } from "../../public/react/components/ds/unified-drop-zone.tsx";
-import { IDENTIFY_EXTRA_GUIDES, WORKFLOW_GUIDES } from "../../public/react/workflow-guides.ts";
+import { guideLink, IDENTIFY_EXTRA_GUIDES, WORKFLOW_GUIDES } from "../../public/react/workflow-guides.ts";
 import { RomInputPanels } from "../../public/react/components/ds/rom-input-panels.tsx";
+import { RemoteGameFiles } from "../../public/react/remote-game-files.tsx";
 import {
   compareRomExpectation,
+  discSetProps,
+  expectedChecksFor,
   ROM_LOOKUP_MESSAGES,
   romLookupSource,
   RomExpectationCard,
   RomSearch,
   type RomExpectation,
 } from "../../public/react/components/ds/rom-expectation-card.tsx";
+import { IdentifyHackLinks } from "./identify-hack-links.tsx";
 import { RelatedStrip } from "./related-strip.tsx";
 import {
   WorkflowRomInputStep,
   type WorkflowRomInputStepItem,
 } from "../../public/react/components/ds/workflow-rom-input-step.tsx";
-import { ARCHIVE_FILE_EXTENSIONS, ROM_FILE_EXTENSIONS } from "../../public/react/file-classification.ts";
+import { isUsableDropFile } from "../../public/react/drop-destination.ts";
+import { IDENTIFY_SUPPORTED_FILES } from "../../public/react/page-supported-files.ts";
 import type { PageFileDrop } from "../../public/react/public-types.ts";
 import { resolveAssetUrl } from "../../public/react/asset-url.ts";
 import { useRomWeaverAssetBaseUrl, useUiLocalizer } from "../../public/react/settings-context.tsx";
-import { useRomLookup, type RomLookupResult, type RomLookupSelection } from "../../public/react/use-rom-lookup.ts";
+import {
+  checksForMatch,
+  useRomLookup,
+  type RomLookupResult,
+  type RomLookupSelection,
+} from "../../public/react/use-rom-lookup.ts";
+import { matchedDiscs } from "../../lib/identify/disc-set.ts";
 import { identifyRecordChecks } from "../../lib/identify/identify-record-checks.ts";
 import type { ParsedIdentifyCandidate, ParsedIdentifyResult } from "../../types/identify.ts";
 import type { CheatRomIdentity } from "../../lib/cheats/index.ts";
@@ -53,13 +64,6 @@ type IdentifyEntry = {
 const IDENTIFY_ACTIVITY_KEY = "identify";
 
 const logger = createLogger("identify-form");
-
-/* Derived from the real ingest filters, so a format rom-weaver can actually
-   read is never missing from the ticker and never blocked by an accept rule. */
-const IDENTIFY_SUPPORTED_FILES = [
-  { extensions: ROM_FILE_EXTENSIONS, label: "ROMs" },
-  { extensions: ARCHIVE_FILE_EXTENSIONS, label: "Archives & containers" },
-] as const;
 
 const canStartOverIdentify = (busy: boolean, expectation: unknown, entries: readonly { result?: unknown }[]) =>
   !busy && (!!expectation || entries.some((entry) => !!entry.result));
@@ -144,6 +148,7 @@ const CandidateResult = ({
           expected,
         }}
       />
+      <IdentifyHackLinks matches={candidate.matches} />
       {candidate.sizeBytes === 0 ? null : (
         <IdentifyCheatInspection identity={candidateCheatIdentity(candidate)} label={candidate.path} />
       )}
@@ -186,8 +191,17 @@ const describeExpectation = (
 ): { expectation?: RomExpectation; expectationCheatIdentity?: CheatRomIdentity } => {
   if (!lookup) return {};
   const match = lookup.identification.matches[0];
+  // A search for the whole game is satisfied by any of its discs.
+  const discs = lookup.discs ?? [];
+  const alternates = matchedDiscs(discs, lookup.matchedReleases).size
+    ? []
+    : discs.map((entry) => checksForMatch(entry.match));
   return {
-    expectation: { checks: lookup.checks, source: romLookupSource(lookup.foundBy) },
+    expectation: {
+      checks: lookup.checks,
+      source: romLookupSource(lookup.foundBy),
+      ...(alternates.length ? { alternates } : {}),
+    },
     expectationCheatIdentity: {
       key: `identify:checksum:${Object.entries(lookup.checks.checksums || {})
         .map(([algorithm, value]) => `${algorithm}:${value}`)
@@ -214,9 +228,10 @@ const checkExpectation = ({
 }): { comparableChecks?: RomExpectation["checks"]; verdict?: ExpectationVerdict } => {
   const candidates = only?.result?.candidates;
   if (!(only && candidates?.length === 1 && expectation?.checks) || unavailable) return {};
+  const actual = { checksums: candidates[0]?.checksums, size: only.file.size };
   return {
-    comparableChecks: expectation.checks,
-    verdict: compareRomExpectation(expectation, { checksums: candidates[0]?.checksums, size: only.file.size }),
+    comparableChecks: expectedChecksFor(expectation, actual),
+    verdict: compareRomExpectation(expectation, actual),
   };
 };
 
@@ -237,6 +252,7 @@ const NoMatchNotice = ({ verdict }: { verdict: ParsedIdentifyResult }) => {
     ? verdict
     : (verdict.candidates.find((candidate) => candidate.condition) ?? verdict);
   const condition = conditioned.condition;
+  const guide = guideLink(WORKFLOW_GUIDES.identify.path, localizer.message("ui.identify.noMatchLink"), localizer);
   // A structured condition says why the lookup could not answer, so "no match" would be false.
   return condition ? (
     <Notice level="info">
@@ -246,8 +262,13 @@ const NoMatchNotice = ({ verdict }: { verdict: ParsedIdentifyResult }) => {
   ) : (
     <Notice level="info">
       <b>{localizer.message("ui.identify.noMatchTitle")}</b> {localizer.message("ui.identify.noMatchBody")}{" "}
-      <a href={resolveAssetUrl(assetBaseUrl, "docs/identify-roms-browser")} rel="noreferrer" target="_blank">
-        {localizer.message("ui.identify.noMatchLink")}
+      <a
+        href={resolveAssetUrl(assetBaseUrl, WORKFLOW_GUIDES.identify.path)}
+        hrefLang={guide.hrefLang}
+        rel="noreferrer"
+        target="_blank"
+      >
+        {guide.text}
       </a>
     </Notice>
   );
@@ -449,12 +470,16 @@ const ExpectedRomStep = ({
       emptyState={
         <>
           <RomExpectationCard
+            {...discSetProps(lookup.result)}
             expectation={expectation}
             id={`${containerId}-expected-rom`}
             identification={lookup.result?.identification}
             onRemove={lookup.clear}
             removeLabel="Clear the expected ROM"
-          />
+          >
+            <IdentifyHackLinks matches={lookup.result?.identification.matches ?? []} />
+          </RomExpectationCard>
+          {lookup.result ? <RemoteGameFiles lookup={lookup.result} /> : null}
           {cheatIdentity ? <IdentifyCheatInspection identity={cheatIdentity} /> : null}
           <RomSearch key={searchKey} idPrefix={containerId} localizer={localizer} lookup={lookup} variant="compact" />
         </>
@@ -485,7 +510,7 @@ const IdentifyForm = ({
   pageDrop,
 }: IdentifyFormProps) => {
   const localizer = useUiLocalizer();
-  const romLookup = useRomLookup(ROM_LOOKUP_MESSAGES(localizer));
+  const romLookup = useRomLookup(ROM_LOOKUP_MESSAGES(localizer), { includeHackLinks: true });
   const applyLookupRef = useRef(romLookup.select);
   applyLookupRef.current = romLookup.select;
   useEffect(() => {
@@ -528,6 +553,7 @@ const IdentifyForm = ({
       try {
         const { identifyRom } = await import("../../platform/browser/browser-api.ts");
         const identified = await identifyRom(next, next.name, {
+          includeHackLinks: true,
           onProgress: (progress) => {
             if (live())
               updateEntry(id, { percent: progress.percent ?? null, stage: progress.message || progress.label || "" });
@@ -739,12 +765,17 @@ const IdentifyForm = ({
         <GhostSteps steps={[{ num: "2", title: localizer.message("ui.step.rom") }]} />
       )}
       <StartOverButton disabled={busy} show={canStartOverIdentify(busy, expectation, entries)} />
-      {!busy && isIdentifyAnswered(expectation, result, unavailable) && onSelectTab ? (
+      {!busy &&
+      isIdentifyAnswered(expectation, result, unavailable) &&
+      (!hasFiles || entries.some((entry) => isUsableDropFile("patcher", entry.file.name))) &&
+      onSelectTab ? (
         <RelatedStrip
           entryKey="identify"
           onSelectTab={(view) => {
             if (view === "patcher" && hasFiles && onUseFilesInApply) {
-              onUseFilesInApply(entries.map((entry) => entry.file));
+              onUseFilesInApply(
+                entries.filter((entry) => isUsableDropFile("patcher", entry.file.name)).map((entry) => entry.file),
+              );
               return;
             }
             onSelectTab(view);

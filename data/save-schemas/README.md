@@ -2,7 +2,7 @@
 
 The application defines its save layouts and editing rules as typed Rust under [`crates/rom-weaver-core/src/save/schema/catalog/`](../../crates/rom-weaver-core/src/save/schema/catalog). This directory keeps the source attribution and license for those definitions. It does not contain runtime schema packs.
 
-The default registry includes 2035 profiles: 22 from the original seven game-family definitions and 2013 additional ones. Existing IDs remain stable, including IDs that end in `-schema`. A profile selects one fixed region, slot, player, or storage variant.
+The default registry includes 2035 profiles. 22 come from the original seven game-family definitions, and 2013 are additional. Existing IDs remain stable, including IDs that end in `-schema`. A profile selects one fixed region, slot, player, or storage variant.
 
 | Original catalog module | Games |
 | --- | --- |
@@ -95,124 +95,27 @@ The Generation I and II definitions use Rust loops and shared constructors for r
 
 ## Additional save editors
 
-These profiles require a game-made template. These games are recognized without a game selection:
+These profiles require a game-made template. [Games by platform](../../docs/reference/save-editor.md#games-by-platform) shows which games are recognized without a game selection.
 
-- Animal Crossing: Wild World
-- Animal Crossing: New Leaf
-- Blast Corps (Controller Pak)
-- Breath of Fire III
-- Breath of Fire IV
-- Castlevania (Nintendo 64)
-- Chrono Trigger (Nintendo DS)
-- Crystalis
-- Dragon Quest IV: Chapters of the Chosen
-- Dragon Quest IX: Sentinels of the Starry Skies
-- Dragon Quest Monsters: Joker
-- Dragon Quest Monsters: Joker 2 Professional
-- Dragon Quest V: Hand of the Heavenly Bride
-- Dragon Quest VII: Fragments of the Forgotten Past
-- Dragon Warrior
-- Dragon Warrior III
-- Dragon Warrior IV
-- Dragon Warrior Monsters
-- EarthBound Beginnings / Mother
-- Etrian Odyssey
-- Etrian Odyssey II: Heroes of Lagaard
-- Final Fantasy II (Famicom)
-- Final Fantasy III (Famicom)
-- Final Fantasy III (Nintendo DS)
-- Final Fantasy IV (Nintendo DS)
-- Final Fantasy IV / Final Fantasy II (SNES)
-- Final Fantasy Tactics A2: Grimoire of the Rift
-- Final Fantasy Tactics Advance
-- Final Fantasy V (SNES)
-- Fire Emblem: The Sacred Stones
-- Gex 64: Enter the Gecko
-- Golden Axe Warrior
-- Holy Magic Century
-- Jak and Daxter: The Precursor Legacy
-- Jak II
-- Kirby & The Amazing Mirror
-- Kirby 64: The Crystal Shards
-- Knuckles' Chaotix
-- Landstalker: The Treasures of King Nole
-- Lufia & The Fortress of Doom
-- Majora's Mask
-- Mario & Luigi: Bowser's Inside Story
-- Mario Kart 7
-- Mario Kart DS
-- Mega Man Battle Network
-- Mega Man Battle Network 2
-- Mega Man Battle Network 3
-- Mega Man Battle Network 4
-- Mega Man Battle Network 5
-- Mega Man Battle Network 6
-- Metroid Fusion
-- Metroid II: Return of Samus
-- Metroid: Zero Mission
-- Micro Machines 64 Turbo
-- Mystical Ninja 2
-- New Super Mario Bros.
-- Ogre Battle 64
-- Perfect Dark
-- Persona 3
-- Persona 3 FES
-- Persona 4
-- Phantasy Star II
-- Phantasy Star IV
-- Pokémon Mystery Dungeon: Blue Rescue Team
-- Pokémon Mystery Dungeon: Explorers of Sky
-- Pokémon Mystery Dungeon: Explorers of Time / Darkness
-- Pokémon Mystery Dungeon: Red Rescue Team
-- Pokémon Omega Ruby and Alpha Sapphire
-- Pokémon Pinball
-- Pokémon Pinball: Ruby & Sapphire
-- Pokémon X and Y
-- Ratchet & Clank
-- Ratchet & Clank: Going Commando
-- Ratchet & Clank: Up Your Arsenal
-- Rayman 2
-- Seiken Densetsu 3 / Trials of Mana (SNES)
-- Shining Force CD
-- Shining Force II
-- Shining Force III
-- Shining in the Darkness
-- Shining the Holy Ark
-- Sonic the Hedgehog CD
-- Stranded Kids
-- Super Mario 64 DS
-- Super Mario World 2: Yoshi's Island
-- Sword of Vermilion
-- Tactics Ogre: The Knight of Lodis
-- Tekken 2
-- Tekken 3
-- The Legend of Zelda (NES)
-- The Legend of Zelda: A Link Between Worlds
-- The Legend of Zelda: Spirit Tracks
-- Tomodachi Collection
-- Ultima: Quest of the Avatar
-- WWE SmackDown vs. Raw 2010 (Nintendo DS)
-- Zelda II: The Adventure of Link
-
-Every other profile here requires explicit game selection. They expose only the fields listed here. Checksums and structural validation do not establish that a synthetic save or an arbitrary combination of field values is playable.
+The profiles expose only the fields listed here. Checksums and structural validation do not establish that a synthetic save is playable. Nor do they establish that an arbitrary combination of field values is.
 
 | Games | Profiles | Accepted storage | Editable scope |
 | --- | ---: | --- | --- |
 | Sonic Advance, Sonic Advance 2, Sonic Advance 3 | 3 | Raw 64 KiB GBA Flash | Emerald, character, and menu unlock flags; selected rotating record only |
-| Wario Land 4 | 1 | Raw 8 KiB GBA EEPROM, Europe/USA | Difficulty and medals in occupied files |
-| Konami Krazy Racers | 1 | Raw 8 KiB GBA EEPROM, Europe/USA | Coins and item quantities in occupied files |
+| Wario Land 4 | 1 | Raw 8 KiB GBA EEPROM, Europe/USA | Difficulty, medals, stored money, and the Super Hard Mode unlock in occupied files |
+| Konami Krazy Racers | 1 | Raw 8 KiB GBA EEPROM, Europe/USA | Coins, item quantities, and character unlocks in occupied files |
 | WarioWare, Inc.: Minigame Mania | 1 | Raw 8 KiB GBA EEPROM | Gender and independently stored high scores |
 | Castlevania: Harmony of Dissonance | 1 | Raw 32 KiB GBA SRAM | Gold, experience, level, maximum HP and MP; linked gold and level previews |
 | Advance Wars | 1 | Raw 64 KiB GBA Flash | Points and coins in the selected system record |
 | Golden Sun, Golden Sun: The Lost Age | 6 | Raw 64 KiB GBA Flash | Gold with its preview and step count; fixed file profiles |
-| Kurukuru Kururin | 1 | Raw 32 KiB GBA SRAM | Rank, difficulty, and independent unlocks; selected section only |
+| Kuru Kuru Kururin | 1 | Raw 32 KiB GBA SRAM | Rank, difficulty, and independent unlocks; selected section only |
 | The Legend of Zelda: The Minish Cap | 1 | Raw 8 KiB GBA EEPROM with reversed eight-byte words | Mysterious Shell quantities in occupied files |
 | Sonic Rush | 1 | Raw 8 KiB DS save | Independently stored menu fields in the selected rotating record |
 | Castlevania: Dawn of Sorrow, Castlevania: Order of Ecclesia | 2 | Raw 8 KiB DS save | Gold in occupied files; Dawn of Sorrow also exposes mode unlocks |
 | Game Boy Camera | 1 | Raw 128 KiB Game Boy SRAM | Packed-decimal record counts and Space Fever II/Ball high scores; photo data preserved |
 | Kingdom Hearts: Chain of Memories | 1 | Raw 32 KiB GBA SRAM | Shared Riku Story/Link unlock and title-screen choice/switch |
 | Bomberman 64 | 3 | Canonical 512 B N64 EEPROM | Playtime, hard difficulty, and Rainbow Palace; fixed slot profiles |
-| Super Smash Bros. | 1 | Canonical 32 KiB N64 SRAM | Independent unlocks and arcade score/bonus fields |
+| Super Smash Bros | 1 | Canonical 32 KiB N64 SRAM | Independent unlocks and arcade score/bonus fields |
 | Paper Mario | 4 | Canonical 128 KiB N64 FlashRAM | Coins, Star Pieces, and Star Points; newest occupied record for each file |
 | The Legend of Zelda: Ocarina of Time | 3 | Canonical 32 KiB N64 SRAM | Death count and rupees in the basic wallet range, 0–99; primary/backup recovery and paired writes |
 | Banjo-Kazooie | 3 | Canonical 512 B N64 EEPROM | Eggs, red feathers, and gold feathers; fixed file profiles |
@@ -223,6 +126,7 @@ Every other profile here requires explicit game selection. They expose only the 
 | Mystical Ninja Starring Goemon | 3 | Controller Pak note, or a raw 3,840-byte note | Location, character roster and powers, items, castles, fortune dolls, and visited places in each occupied slot; CRC repair per slot; Europe, USA, and Japan profiles |
 | Mystical Ninja 2 Starring Goemon, Japan | 4 | Canonical 32 KiB N64 SRAM | Sound in the options record; location, character roster, powers, costumes, and per-player stats in each occupied slot; CRC repair per record |
 | Mystical Ninja 2 Starring Goemon, Europe/USA | 8 | Controller Pak note (raw 0x700 or 0x800 bytes, or 32 KiB pak) | Sound and, in Europe, language in the options record; the Japan slot fields in each occupied slot; CRC repair per record |
+| Blast Corps, EEPROM | 1 | Canonical 512 B N64 EEPROM | Name, money, time attack, current level, scientists, vehicles, level medals, communication points, and clear times; derived progression, clear-time words, and checksum rewritten |
 | Blast Corps, Controller Pak | 8 | Four Controller Pak notes, one per slot, Europe/USA or Japan | Name, money, time attack, current level, scientists, vehicles, level medals, and communication points; derived progression and the level's flag words rewritten; per-level times not exposed |
 | Kirby 64: The Crystal Shards | 1 | Three files in a 512-byte or 2 KiB N64 EEPROM | Crystal shards; file checksum |
 | Perfect Dark | 4 | 2 KiB N64 EEPROM, or a Controller Pak note for Europe, USA, or Japan | Agent names and best mission times; file checksums |
@@ -238,7 +142,9 @@ Every other profile here requires explicit game selection. They expose only the 
 | Tekken 3 | 45 | Single-block save in a raw 128 KiB PS1 card, Europe/Australia/USA/Japan | Character, costume, and mode unlocks, arcade completion, Tekken Force, survivor and usage records, and options and key presets; obfuscated payload decoded, checksum repaired |
 | Breath of Fire III | 30 | Single-block save in a raw 128 KiB PS1 card, Europe/USA | Zenny, and each character level, experience, HP, and AP; block checksum |
 | Breath of Fire IV | 45 | Single-block save in a raw 128 KiB PS1 card, Europe/USA/Japan | Zenny, game points, and each character level, experience, HP, and AP; block checksum |
+| Crash Bandicoot | 135 | Single-block save in a raw 128 KiB PS1 card, Europe/USA/Japan; one profile for each of three icon frame counts | Level progress counter, gems, the two bonus-level keys, and effects and music volume; save preview and block checksum repaired |
 | Crash Bandicoot 2: Cortex Strikes Back | 45 | Single-block save in a raw 128 KiB PS1 card, Europe/USA/Japan | Name, lives, wumpa fruit, and Aku Aku masks in four slots; block checksum |
+| Tales of Phantasia | 15 | Single-block save in a raw 128 KiB PS1 card, Japan | New Game +, gald, max hits, playtime, remaining steps, distance traveled, GROOVY Arche high score, options, window colors, and button mapping; both checksums and the save preview repaired. Party, inventory, artes, titles, cooking, and monster book not exposed |
 | Rayman | 45 | Single-block save in a raw 128 KiB PS1 card | Lives and Tings |
 | Castlevania: Symphony of the Night | 60 | Single-block save in a raw 128 KiB PS1 card | Gold with its preview and experience |
 | Grandia | 75 | Single-block save in a raw 128 KiB PS1 card | Gold pieces |
@@ -332,7 +238,9 @@ Every other profile here requires explicit game selection. They expose only the 
 
 Nintendo 64 saves also open from the files emulators write. A Mupen64Plus `.mpk` is four 32 KiB Controller Paks back to back. A libretro Mupen64Plus-Next `.srm` is 296,960 bytes: EEPROM (0x800), four Controller Paks, SRAM (0x8000), and FlashRAM (0x20000) ([`libretro_memory.h`](https://github.com/libretro/mupen64plus-libretro-nx/blob/develop/libretro/libretro_memory.h)). A profile reads and writes only its own device's bytes, in the first pak that holds its note. Every other byte stays as it was. A 32 KiB `.sra` with byte-reversed 32-bit words is read and written back in that order. This applies when it is not valid as stored.
 
-The additional save editors table lists 131 rows and 1,629 profiles. The preceding catalog table describes the original 118 additional profiles. Each PS1 profile selects a product code, region, and card block from 1 through 15. It validates allocation metadata and supports only a complete single-block game save. Gran Turismo is the only multi-block profile. It accepts only five contiguous, ascending blocks. Other multi-block saves and PC ports remain unsupported.
+The additional save editors table lists 134 rows and 1,780 profiles. The preceding catalog table describes the original 118 additional profiles.
+
+Each PS1 profile selects a product code, region, and card block (1 to 15). It validates allocation metadata and supports only a complete single-block game save. Gran Turismo is the only multi-block profile. It accepts only five contiguous, ascending blocks. Other multi-block saves and PC ports remain unsupported.
 
 The existing container layer opens and preserves card wrappers and exports. These are DexDrive and Virtual Game Station card wrappers, and PS3 `.psv` and PSP `.vmp` exports. A PS3 `.psv` export of a single-block save opens like the card wrappers.
 
@@ -348,11 +256,11 @@ Mystical Ninja Starring Goemon covers the Controller Pak note layout from [Game 
 
 The PlayStation role-playing batch adds five titles and 375 profiles. The Silent Hill profiles omit the options section, which the game copies into every Silent Hill block. They expose only populated slots, in the order the game lists them. Resident Evil excludes the Windows port.
 
-Nintendo 64 profiles accept only the stated canonical big-endian byte order. The Minish Cap profile accepts only its stated EEPROM word order. Regional boundaries and omitted fields are recorded in each profile's description.
+In the tables, *canonical* means the console's big-endian byte order. Nintendo 64 EEPROM and Controller Pak saves open only in that order. A 32 KiB SRAM file also opens with each 32-bit word reversed. So does a Majora's Mask FlashRAM file. The SRAM and FlashRAM in a libretro `.srm` open in either order. An edit keeps the file's order. The Minish Cap profile accepts only its stated EEPROM word order. Regional boundaries and omitted fields are recorded in each profile's description.
 
 Most definitions derive from [Game Tools Collection revision `6f5d8064050eec83eb4f2a910743c121a70655c9`](https://github.com/RyudoSynbios/game-tools-collection/tree/6f5d8064050eec83eb4f2a910743c121a70655c9); Mystical Ninja 2 Starring Goemon, CTR: Crash Team Racing, Gran Turismo, Tomb Raider II Starring Lara Croft, Tony Hawk's Skateboarding, and the five PlayStation role-playing titles (Final Fantasy IX, Final Fantasy Tactics, Kagero: Deception II, Resident Evil, and Silent Hill) derive from [revision `15d71340c3f1717745139c2e0774510cd37dfbdd`](https://github.com/RyudoSynbios/game-tools-collection/tree/15d71340c3f1717745139c2e0774510cd37dfbdd). Tekken 2, Tekken 3, Shining Force III, Shining the Holy Ark, Castlevania (Nintendo 64), The Legend of Zelda: Majora's Mask, Holy Magic Century, Rayman 2, Micro Machines 64 Turbo, and the Mystical Ninja 2 and Blast Corps Controller Pak profiles derive from [revision `ea24938c403e5e6b54a14d701b791f654080faa5`](https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5). Each catalog module links its exact source directory. Ocarina of Time backup and checksum behavior follows [zeldaret/oot revision `52a510f379afd143aaa0375be9f1e190369572e1`](https://github.com/zeldaret/oot/blob/52a510f379afd143aaa0375be9f1e190369572e1/src/code/z_sram.c). Final Fantasy VIII's CRC lookup variant follows [Hyne revision `54cc50dc133897b9db45f9deab5167e9d14de0fc`](https://github.com/myst6re/hyne/blob/54cc50dc133897b9db45f9deab5167e9d14de0fc/src/SaveData.cpp); its last table entry differs from the standard CCITT table. Final Fantasy IX's block CRC is CRC-16/MCRF4XX, checked against the [CRC catalogue](https://reveng.sourceforge.io/crc-catalogue/16.htm#crc.cat.crc-16-mcrf4xx).
 
-The Fire Emblem: The Blazing Blade, Azure Dreams, and Castlevania: Portrait of Ruin definitions derive from [Game Tools Collection revision `15d71340c3f1717745139c2e0774510cd37dfbdd`](https://github.com/RyudoSynbios/game-tools-collection/tree/15d71340c3f1717745139c2e0774510cd37dfbdd). Their edits repair each slot's checksum and every save preview copy: Fire Emblem uses a 16-bit word sum and XOR, Azure Dreams the complemented byte sum, and Portrait of Ruin a SHA-1 digest. Portrait of Ruin accepts the raw 64 KiB save, with a DeSmuME .dsv footer preserved by the container layer, but not DUC wrappers, Action Replay headers, or the Castlevania collection save. Shining Force III and Shining the Holy Ark have no profile: their saves sit in Sega Saturn backup RAM files whose data blocks are found by walking a per-file block chain, which the fixed-layout schema cannot express.
+The Fire Emblem: The Blazing Blade, Azure Dreams, and Castlevania: Portrait of Ruin definitions derive from [Game Tools Collection revision `15d71340c3f1717745139c2e0774510cd37dfbdd`](https://github.com/RyudoSynbios/game-tools-collection/tree/15d71340c3f1717745139c2e0774510cd37dfbdd). Their edits repair each slot's checksum and every save preview copy. Fire Emblem uses a 16-bit word sum and XOR. Azure Dreams uses the complemented byte sum, and Portrait of Ruin a SHA-1 digest. Portrait of Ruin accepts the raw 64 KiB save. The container layer preserves a DeSmuME .dsv footer. It does not accept DUC wrappers, Action Replay headers, or the Castlevania collection save.
 
 ## Sources and attribution
 
@@ -397,23 +305,23 @@ The additional handheld, Nintendo 64, and SNES profiles also require explicit se
 
 | Titles | Editable scope |
 | --- | --- |
-| ActRaiser | Master HP, level with its derived experience value, and MP in separate Europe, USA, and Japan profiles |
+| ActRaiser | Master HP, level with its derived experience value, MP, lives, magic, and equipped magic; items; Angel HP and SP; area and Death Heim progression; act scores; and options, in separate Europe, USA, and Japan profiles. Names and city statistics omitted |
 | Final Fight One | Opponents defeated, options, character colors, and character/color values in five ranking records |
 | Super Street Fighter II Turbo Revival | VS points, options, and 13 challenge times |
-| Chrono Trigger | Gold in each of three slots; the first inventory item code is read-only |
+| Chrono Trigger | Gold, save count, Millennial Fair counters, options, button mapping, and party formation in each of three slots; each character's level, experience, tech points, HP, MP, element, and equipment codes; and the New Game+ unlock that all slots share. The first inventory item code is read-only. Inventory, techs, base stats, locations, and progression omitted |
 | Diddy Kong Racing | Adventure Two mode, Wizpig amulet pieces, balloons, name letters, lobby, world race, boss, and T.T. challenge progress, keys, trophies, event and Taj flags in three occupied slots (progress edits recalculate balloon, amulet, and boss counters); unlock flags and options with their nibble checksum; and best time and lap frames with name letters for 47 vehicle records |
 | Donkey Kong Land | Progression, current level, playtime, bomb and boulder flags, 34 unlocked levels, and 80 visited level and bonus-room flags in three slots |
 | F-Zero: Maximum Velocity | Championship clear counts, unlocks, unlocked machine count, options, 16 circuit clears, 160 machine/difficulty/series clears, and 231 ranking times with machines per slot |
 | F-Zero X | Four cup progression values, the Death Race time, five option flags, 600 cup unlock flags, and best lap, place times, and place names in 24 Time Attack records, each with its own checksum (a place name is editable only once that place has a time in the source save; machine, color, and speed-ratio floats are not editable) |
-| Final Fantasy VI | Money and battle speed in each slot; location code is read-only |
+| Final Fantasy VI | Money, steps, play time, battle speed, current party group, and airship in each slot; and each character's level, HP, MP, experience, base stats, party group, and status flags. The location code is read-only. Names, equipment, espers, spells, inventory, and progression omitted |
 | Lylat Wars / Star Fox 64 | Played, completion, and medal flags for 15 planets, sound and language options, and the ten ranking records (name, Arwings, completed missions, and per-mission planet, hits, allies, and medal) |
 | Mario Kart 64 | Mario GP trophies for four cups in four classes, sound mode, and five placings plus the best lap (character and time) for 16 Time Trial courses, with best-record mirrors and all checksums |
 | Mario Party | Coins, stars, items, board records, Mini-Game House and Island state, minigame records, language, and sound; Koopa Troopa space is not editable |
 | Mario Party 2 | Coins, unlocks, board play counts, Mini-Game Land flags with the Driver's Ed unlock rule, Mini-Game Coaster saves, records, language, and sound |
 | Mission: Impossible | Music, sound-effects, audio-mode, screen-ratio, controller configuration, and aiming-mode options in four records; mission location is not editable |
-| Mystic Quest Legend | Money, location code, and hero level in each slot |
+| Mystic Quest Legend | Money, location code, play time, options, item slots, key items, and battlefield rounds in each slot; and the hero's and companion's level, experience, HP, magic points, stats, status, and weapon, armor, and spell ownership. Names, equipment slots, and colors omitted |
 | Pokémon Trading Card Game | Playtime, position, location with both preview copies, eight Master Medals with their total, config, Challenge Machine records, 15 mail slots, and the 228-card album (copies and collection flags with the save-preview album count). Names and decks omitted |
-| Super Punch-Out!! | Losses in eight profiles; wins and championship progression are read-only |
+| Super Punch-Out!! | Total losses, losses in each circuit, and four button mappings in eight profiles; wins and championship progression are read-only |
 | Wario Land 3 | Coins, language, encoded day/night, the first eight sequential power upgrades, events, 100 treasures with the treasure counter, musical coins, Time Attack times, and golf records |
 | The Legend of Zelda: Oracle of Ages and Oracle of Seasons | Mode, linked ID, death count, health, maximum health, heart pieces, rupees, bombchus, Gasha seeds, equipment levels, flute, tradable item, ring box level, message speed, slates (Ages), ore chunks and current season (Seasons), key item, essence, seed, tune/season, and warp flags, and small keys and dungeon items in three slots per title. Rings, item slots, ammunition seed counts, names, and location omitted |
 
@@ -476,13 +384,101 @@ Every profile requires a game-made template; none has a fresh initializer. Final
 
 | Platform | Modules | Titles | Profiles | Accepted storage |
 | --- | --- | ---: | ---: | --- |
-| GameCube | `gamecube_card.rs` (shared runtime), `luigi_s_mansion.rs`, `super_mario_sunshine.rs`, `resident_evil_zero.rs`, `sonic_adventure_2_battle.rs`, `soulcalibur_ii_gamecube.rs`, `timesplitters_2_gamecube.rs`, `super_smash_bros_melee.rs`, `agent_under_fire_gamecube.rs`, `zelda_twilight_princess_gamecube.rs`, `paper_mario_the_thousand_year_door.rs`, `skies_of_arcadia_legends.rs`, `zelda_wind_waker.rs`, `final_fantasy_crystal_chronicles.rs`, `pikmin_slots.rs` (shared by both Pikmin games), `pikmin.rs`, `pikmin_2.rs`, `mario_kart_double_dash.rs`, `mario_party_gamecube.rs` (three titles), `tales_of_symphonia.rs`, `gamecube_current_copy.rs` (shared copy choice), `animal_crossing.rs`, `fire_emblem_path_of_radiance.rs`, `zelda_gamecube_emulated.rs` (three titles), `wave_race_blue_storm.rs`, `zelda_four_swords_adventures.rs`, `phantasy_star_online.rs`, `pokemon_gamecube.rs` (shared by Colosseum and XD), `pokemon_colosseum.rs`, `pokemon_xd.rs`, `pokemon_box.rs`, `super_monkey_ball.rs`, `sonic_adventure.rs` (also Dreamcast), `star_fox_adventures.rs` | 34 | 46 | One `.gci` card file; not a raw card image |
+| GameCube | `gamecube_card.rs` (shared runtime), `luigi_s_mansion.rs`, `super_mario_sunshine.rs`, `resident_evil_zero.rs`, `sonic_adventure_2_battle.rs`, `soulcalibur_ii_gamecube.rs`, `timesplitters_2_gamecube.rs`, `super_smash_bros_melee.rs`, `agent_under_fire_gamecube.rs`, `zelda_twilight_princess_gamecube.rs`, `paper_mario_the_thousand_year_door.rs`, `skies_of_arcadia_legends.rs`, `zelda_wind_waker.rs`, `final_fantasy_crystal_chronicles.rs`, `pikmin_slots.rs` (shared by both Pikmin games), `pikmin.rs`, `pikmin_2.rs`, `mario_kart_double_dash.rs`, `mario_party_gamecube.rs` (three titles), `tales_of_symphonia.rs`, `gamecube_current_copy.rs` (shared copy choice), `animal_crossing.rs`, `fire_emblem_path_of_radiance.rs`, `zelda_gamecube_emulated.rs` (three titles), `wave_race_blue_storm.rs`, `zelda_four_swords_adventures.rs`, `phantasy_star_online.rs`, `pokemon_gamecube.rs` (shared by Colosseum and XD), `pokemon_colosseum.rs`, `pokemon_xd.rs`, `pokemon_box.rs`, `super_monkey_ball.rs`, `sonic_adventure.rs` (also Dreamcast), `star_fox_adventures.rs` | 34 | 46 | One `.gci`, `.gcs`, or MaxDrive `.sav` file, or a `.raw` or `.gcp` memory card image |
 | PlayStation 2 | `ps2_checksum.rs` (shared checksums), `ps2_slots.rs` (shared slot support), `persona_records.rs` (shared Persona records), `ps2_dot_hack.rs`, `ps2_007_agent_under_fire.rs`, `ps2_dead_or_alive_2.rs`, `ps2_devil_may_cry.rs`, `ps2_dragon_ball_z_budokai_tenkaichi_2.rs`, `ps2_dragon_quest_the_journey_of_the_cursed_king.rs`, `ps2_final_fantasy_x.rs`, `ps2_grandia_ii.rs`, `ps2_jak.rs` (two titles), `ps2_kingdom_hearts.rs`, `ps2_kingdom_hearts_ii.rs`, `ps2_persona_3.rs` (two titles), `ps2_persona_4.rs`, `ps2_ratchet_and_clank.rs` (three titles), `ps2_shin_megami_tensei_lucifer_s_call.rs`, `ps2_soulcalibur_ii.rs`, `ps2_the_bouncer.rs`, `ps2_timesplitters_2.rs` | 25 | 43 | One save file from an 8 MiB `.ps2` card (with or without ECC), a `.psu`, or a PS2 `.psv` |
 | Dreamcast | `marvel_vs_capcom_2_new_age_of_heroes.rs`, `sonic_adventure.rs` | 2 | 2 | The game file of a 128 KiB VMU `.bin` or a `.dci` |
 | Wii | `super_mario_galaxy.rs` (two titles), `super_smash_bros_brawl.rs`, `muramasa_the_demon_blade.rs`, `legend_of_zelda_the_twilight_princess_wii.rs`, `dragon_ball_z_budokai_tenkaichi_2_wii.rs` | 6 | 8 | One plain save file |
 | PSP | `half_minute_hero.rs`, `dissidia_012_duodecim_final_fantasy.rs` | 2 | 3 | One plain save file |
 | Nintendo 3DS | `animal_crossing_new_leaf.rs`, `dragon_quest_vii.rs`, `final_fantasy_explorers.rs`, `kid_icarus_uprising.rs`, `kirbys_blowout_blast.rs`, `legend_of_zelda_a_link_between_worlds.rs`, `mario_kart_7.rs`, `pokemon_3ds.rs` (two pairs), `rhythm_heaven_megamix.rs`, `theatrhythm_final_fantasy_curtain_call.rs` | 11 | 12 | One plain save file |
 | PC (Steam) | `rogue_legacy.rs` (manor file) | 1 | 1 | One plain save file |
+
+A GameCube card image can hold several saves of one game. The editor opens and edits only the first, and warns about the others.
+
+The profiles expose only these fields. Checksums are repaired where the game has one.
+
+| Platform | Game | Profiles | Editable scope |
+| --- | --- | ---: | --- |
+| GameCube | 007: Agent Under Fire (GameCube) | 1 | High score and sound effects volume |
+| GameCube | Animal Crossing | 1 | Each resident's wallet, post office savings, and house debt, and the town fruit; a resident who is away is read-only |
+| GameCube | Final Fantasy Crystal Chronicles (GameCube) | 1 | Each character's gil, and artifacts to add |
+| GameCube | Fire Emblem: Path of Radiance | 1 | Gold and bonus experience in each used slot; level, experience, stat bonuses, weapon ranks, and weapon and item uses of the first units in the roster, up to 12 or the first gap |
+| GameCube | Luigi's Mansion | 1 | Health, money, coins, bills, gold bars, and New Game+ count in each used slot |
+| GameCube | Mario Kart: Double Dash!! | 1 | Kart, character, and feature unlocks, Grand Prix results, Time Trial records, and the record name |
+| GameCube | Mario Party 4 | 1 | Board records, total stars, unlocks, and rumble |
+| GameCube | Mario Party 5 | 1 | Board records, total stars, unlocks, and rumble in each file |
+| GameCube | Mario Party 6 | 1 | Star Bank stars, board play counts, and rumble in each file |
+| GameCube | Paper Mario: The Thousand-Year Door | 1 | Coins, level, Star Points, Star Pieces, Shine Sprites, Piantas, and shop points in each used slot |
+| GameCube | Phantasy Star Online Episode I & II | 1 | Each character's meseta, bank meseta, and section ID |
+| GameCube | Pikmin | 1 | Day and the Pikmin stored in the Onions in each played file |
+| GameCube | Pikmin 2 | 1 | Pokos, sprays, and stored Pikmin in each file |
+| GameCube | Pokémon Box: Ruby & Sapphire | 1 | Box names, wallpapers, and the open box |
+| GameCube | Pokémon Colosseum | 1 | Money, Poké Coupons, the bag, and the party's friendship, effort values, and individual values in the newest slot |
+| GameCube | Pokémon XD: Gale of Darkness | 1 | Money, Poké Coupons, the bag, and the party's friendship, effort values, and individual values in the newest slot |
+| GameCube | Resident Evil Zero | 3 | Rebecca's and Billy's health, and playtime |
+| GameCube | Skies of Arcadia Legends | 1 | Playtime, gold, Swashbuckler rating, and each character's level and experience |
+| GameCube | Sonic Adventure 2: Battle | 1 | Lives and total rings in the main save |
+| GameCube | Sonic Adventure DX | 1 | Lives, Action Stage records, Metal Sonic records, and Black Market rings in the main save |
+| GameCube | SoulCalibur II (GameCube) | 3 | Gold and clear count |
+| GameCube | Star Fox Adventures | 1 | Fox's health, magic, scarabs, and Bafomdads in each used slot, and the unlocked cheats |
+| GameCube | Super Mario Sunshine | 1 | Lives in each used slot |
+| GameCube | Super Monkey Ball | 1 | Minigame unlocks, extra continues, Play Points, practice floors, and high scores |
+| GameCube | Super Smash Bros. Melee | 1 | VS record counters and coin statistics |
+| GameCube | Tales of Symphonia | 1 | Gald, GRADE, each character's level and experience, and item counts |
+| GameCube | The Legend of Zelda: Four Swords Adventures | 1 | Cleared levels and stored fairies in each file |
+| GameCube | The Legend of Zelda: Majora's Mask (GameCube) | 2 | Core progress, equipment, quantities, items, masks, bottles, songs, and owl statues in one file |
+| GameCube | The Legend of Zelda: Ocarina of Time (GameCube) | 6 | Death count and 0–99 rupees in one file |
+| GameCube | The Legend of Zelda: Ocarina of Time Master Quest (GameCube) | 3 | Death count and 0–99 rupees in one file |
+| GameCube | The Legend of Zelda: The Wind Waker | 1 | Death count in each used slot |
+| GameCube | The Legend of Zelda: Twilight Princess (GameCube) | 1 | Death count and slingshot seeds in each used slot |
+| GameCube | TimeSplitters 2 (GameCube) | 1 | The profile's game, kill, loss, and destruction counters |
+| GameCube | Wave Race: Blue Storm | 1 | Championship progress, career points, rumble, and volumes in each slot |
+| PlayStation 2 | .hack//Infection | 2 | Progression, parody mode, the Twilight Bracelet, and each party member's experience and money in the used slots |
+| PlayStation 2 | .hack//Mutation | 2 | As for .hack//Infection |
+| PlayStation 2 | .hack//Outbreak | 2 | As for .hack//Infection |
+| PlayStation 2 | .hack//Quarantine | 1 | As for .hack//Infection |
+| PlayStation 2 | 007: Agent Under Fire | 1 | Current mission, rewards, high scores, and medals in eight slots, and the shared options |
+| PlayStation 2 | Dead or Alive 2 | 1 | Playtime, points, games played, and character and menu unlocks |
+| PlayStation 2 | Devil May Cry | 11 | Orbs, clear count, style counters, difficulty, and character in one slot file; character and Easy Automatic unlocks in the system file |
+| PlayStation 2 | Dragon Ball Z: Budokai Tenkaichi 2 | 1 | Zeni and character unlocks |
+| PlayStation 2 | Dragon Quest: Journey of the Cursed King | 1 | Gold, casino tokens, mini medals given, and battle statistics |
+| PlayStation 2 | Final Fantasy X | 1 | Gil and Blitzball wins |
+| PlayStation 2 | Grandia II | 1 | Gold, special coins, magic coins, and character stats |
+| PlayStation 2 | Jak and Daxter: The Precursor Legacy | 1 | Precursor orbs, power cells, and scout flies in each used file |
+| PlayStation 2 | Jak II | 1 | Precursor orbs, skull gems, dark eco, and ammunition in each used file |
+| PlayStation 2 | Kingdom Hearts | 1 | Munny and difficulty |
+| PlayStation 2 | Kingdom Hearts II | 1 | Munny, difficulty, and bonus level |
+| PlayStation 2 | Persona 3 | 2 | Yen, social stats, and levels, experience, HP, and SP |
+| PlayStation 2 | Persona 3 FES | 2 | Yen, social stats, and levels, experience, HP, and SP |
+| PlayStation 2 | Persona 4 | 1 | Yen, social stats, and levels, experience, HP, and SP |
+| PlayStation 2 | Ratchet & Clank | 1 | Bolts and ammunition in each used slot |
+| PlayStation 2 | Ratchet & Clank: Going Commando | 1 | Bolts, raritanium, and ammunition in each used slot |
+| PlayStation 2 | Ratchet & Clank: Up Your Arsenal | 1 | Bolts and weapon experience in each used slot |
+| PlayStation 2 | Shin Megami Tensei: Lucifer's Call | 1 | Macca, difficulty, playtime, Amala Network unlock, and memory options |
+| PlayStation 2 | SoulCalibur II | 4 | Gold and clear count |
+| PlayStation 2 | The Bouncer | 1 | Playtime, bouncer points, and stage, character, and costume unlocks in each used slot |
+| PlayStation 2 | TimeSplitters 2 | 1 | Each profile's game, kill, loss, and destruction counters |
+| Dreamcast | Marvel vs. Capcom 2: New Age of Heroes | 1 | Level, experience, points, stage, and playtime |
+| Dreamcast | Sonic Adventure | 1 | Lives and Action Stage records in each used slot |
+| Wii | Dragon Ball Z: Budokai Tenkaichi 2 (Wii) | 2 | Zeni |
+| Wii | Muramasa: The Demon Blade | 1 | Playtime and save date in each used slot |
+| Wii | Super Mario Galaxy | 1 | Star Bits, deaths, and Luma counts for six galaxies in each used slot |
+| Wii | Super Mario Galaxy 2 | 1 | Star Bits, coins, deaths, and Hungry Luma count in each used slot, and stashed Star Bits |
+| Wii | Super Smash Bros. Brawl | 2 | Coins and Target Smash!! level in `autosv0.bin`; Subspace Emissary high scores in `advsv0.bin` |
+| Wii | The Legend of Zelda: Twilight Princess (Wii) | 1 | Death count in each used slot |
+| PSP | Dissidia 012 Duodecim Final Fantasy | 2 | Playtime, Gil, PP, KP, and rate-up item quantities |
+| PSP | Half-Minute Hero | 1 | Gold, playtime, and Hero 30 clear count and playtime |
+| Nintendo 3DS | Animal Crossing: New Leaf | 2 | Each player's wallet, savings, loan, and island medals; Welcome amiibo adds MEOW coupons |
+| Nintendo 3DS | Dragon Quest VII: Fragments of the Forgotten Past | 1 | Gold, banked gold, casino coins, mini medals, and each character's level, experience, HP, and MP |
+| Nintendo 3DS | Final Fantasy Explorers | 1 | Gil and CP |
+| Nintendo 3DS | Kid Icarus: Uprising | 1 | Held hearts, and hearts offered to Palutena and Viridi |
+| Nintendo 3DS | Kirby's Blowout Blast | 1 | amiibo statues, and each played stage's best score and medal |
+| Nintendo 3DS | Mario Kart 7 | 1 | Coins, StreetPass tags, online wins and losses, and VR points |
+| Nintendo 3DS | Pokémon Omega Ruby and Alpha Sapphire | 1 | Money, Battle Points, and Poké Miles |
+| Nintendo 3DS | Pokémon X and Y | 1 | Money, Battle Points, and Poké Miles |
+| Nintendo 3DS | Rhythm Heaven Megamix | 1 | Coins, Flow Balls, and food items |
+| Nintendo 3DS | The Legend of Zelda: A Link Between Worlds | 1 | Rupees, health, monster parts, and Lost Maiamai found |
+| Nintendo 3DS | Theatrhythm Final Fantasy Curtain Call | 1 | Rhythmia and playtime in each used profile |
+| PC (Steam) | Rogue Legacy (manor file) | 1 | Manor upgrade levels, and NPC and class unlocks |
 
 Shared code: `checked_file.rs` serves the Wii, PSP, Dreamcast, 3DS, and PC modules, and `soulcalibur_ii_cipher.rs` and `timesplitters_2_counters.rs` serve both platforms of those two games.
 
@@ -495,6 +491,4 @@ Not supported:
 - variable-length or serialized PC saves (Bloodstained, Octopath Traveler, and similar)
 - Final Fantasy VII Remake and Rebirth (over 8 MiB)
 - the Rogue Legacy player file
-- raw GameCube card images
-- Fire Emblem: Path of Radiance
 - the Sonic Adventure 2: Battle Chao file

@@ -13,19 +13,20 @@ pub struct PatchCreateCommand {
         not(target_arch = "wasm32"),
         arg(
             long,
-            help = "The changed ROM. Leave out when using --patch or --code, which produce the changed ROM for you"
+            value_name = "PATH",
+            help = "The changed ROM. Leave out when using --patch, --code, or --cheat, which produce the changed ROM for you"
         )
     )]
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional))]
     pub modified: Option<PathBuf>,
-    /// Native-only: `serde(skip)` keeps the wasm wire and the generated
-    /// TypeScript unchanged; the webapp applies and creates in two steps.
+    /// Native-only: `serde(skip)` keeps the wasm wire and generated
+    /// TypeScript unchanged. The webapp applies and creates in two steps.
     #[cfg_attr(
         not(target_arch = "wasm32"),
         arg(
             long = "patch",
-            value_name = "PATH",
+            value_name = "PATCH",
             action = ArgAction::Append,
             help = "Convert this patch to the output format instead of comparing a second ROM. Repeat to merge several, in order; cannot be used with --modified, --code, or --cheat",
             long_help = "\
@@ -49,6 +50,7 @@ on the result of the last. Cannot be used with --modified, --code, or --cheat."
         arg(
             short = 'f',
             long,
+            value_name = "FORMAT",
             help = "Patch format, such as bps, ips, or xdelta [default: from the --output extension]",
             long_help = "\
 Patch format, such as bps, ips, or xdelta.
@@ -58,7 +60,8 @@ Normally you do not need this: the format comes from the --output extension, so
 recognizable patch extension.
 
 Common alternate spellings are accepted, so `xdelta3` works as well as `xdelta`
-and `bsdiff` as well as `bdf`. The CLI guide lists every alias."
+and `bsdiff` as well as `bdf`. Run `rom-weaver formats` for every format, and
+`rom-weaver formats NAME` for its other spellings."
         )
     )]
     #[serde(default)]
@@ -119,7 +122,7 @@ apply and verifies the input, as long as the file name survives."
             long = "assume-in",
             value_name = "ALGO=HEX",
             value_delimiter = ',',
-            value_parser = crate::expect_tokens::validate_expect_token,
+            value_parser = crate::expect_tokens::validate_checksum_token,
             help = "Take the original ROM's checksum on trust rather than reading the file, as in crc32=1234abcd (repeatable, comma-separable)"
         )
     )]
@@ -130,6 +133,8 @@ apply and verifies the input, as long as the file name survives."
         not(target_arch = "wasm32"),
         arg(
             long = "code",
+            value_name = "CODE",
+            help_heading = "Cheats",
             action = ArgAction::Append,
             help = "Build the patch from a Game Genie or GameShark/Pro Action Replay code instead of a second ROM. Repeat for each code; cannot be used with --modified"
         )
@@ -141,7 +146,8 @@ apply and verifies the input, as long as the file name survives."
         not(target_arch = "wasm32"),
         arg(
             long = "code-system",
-            value_name = "SYS",
+            value_name = "SYSTEM",
+            help_heading = "Cheats",
             value_parser = cheat_system_parser,
             help = "Console the --code values are for (nes, snes, genesis, 32x, sms, gamegear, sg1000, gameboy, gameboy-color, gba, psx), when the ROM header does not say"
         )
@@ -153,6 +159,8 @@ apply and verifies the input, as long as the file name survives."
         not(target_arch = "wasm32"),
         arg(
             long = "code-kind",
+            value_name = "KIND",
+            help_heading = "Cheats",
             default_value = "auto",
             help = "Cheat scheme: auto, game-genie, gameshark/par, xploder, pro-action-rocky, gold-finger, game-shark-v1[-raw], or action-replay-v3[-raw]"
         )
@@ -165,23 +173,16 @@ apply and verifies the input, as long as the file name survives."
     #[serde(skip)]
     #[cfg_attr(feature = "typescript-types", ts(skip))]
     pub cheat_selection: CheatSelectionArgs,
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(
-            short = 'j',
-            long,
-            default_value = "auto",
-            value_name = "auto|N",
-            help = THREADS_HELP
-        )
-    )]
-    #[serde(default)]
-    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
-    pub threads: ThreadBudget,
+    #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
+    #[serde(flatten)]
+    #[cfg_attr(feature = "typescript-types", ts(flatten))]
+    pub threading: ThreadArgs,
     #[cfg_attr(
         not(target_arch = "wasm32"),
         arg(
             long = "solid-system",
+            value_name = "SYSTEM",
+            help_heading = "Format-specific options",
             help = "SOLID patches only: console the ROM is for"
         )
     )]
@@ -190,14 +191,24 @@ apply and verifies the input, as long as the file name survives."
     pub solid_system: Option<String>,
     #[cfg_attr(
         not(target_arch = "wasm32"),
-        arg(long = "solid-game", help = "SOLID patches only: name of the game")
+        arg(
+            long = "solid-game",
+            value_name = "NAME",
+            help_heading = "Format-specific options",
+            help = "SOLID patches only: name of the game"
+        )
     )]
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional))]
     pub solid_game: Option<String>,
     #[cfg_attr(
         not(target_arch = "wasm32"),
-        arg(long = "solid-hack", help = "SOLID patches only: name of the hack")
+        arg(
+            long = "solid-hack",
+            value_name = "NAME",
+            help_heading = "Format-specific options",
+            help = "SOLID patches only: name of the hack"
+        )
     )]
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional))]
@@ -206,6 +217,8 @@ apply and verifies the input, as long as the file name survives."
         not(target_arch = "wasm32"),
         arg(
             long = "solid-version",
+            value_name = "VERSION",
+            help_heading = "Format-specific options",
             help = "SOLID patches only: version of the hack. Switches the patch to its extended header"
         )
     )]
@@ -216,6 +229,8 @@ apply and verifies the input, as long as the file name survives."
         not(target_arch = "wasm32"),
         arg(
             long = "solid-author",
+            value_name = "NAME",
+            help_heading = "Format-specific options",
             help = "SOLID patches only: who made the hack. Switches the patch to its extended header"
         )
     )]
@@ -226,6 +241,8 @@ apply and verifies the input, as long as the file name survives."
         not(target_arch = "wasm32"),
         arg(
             long = "solid-contact",
+            value_name = "CONTACT",
+            help_heading = "Format-specific options",
             help = "SOLID patches only: how to reach the author. Switches the patch to its extended header"
         )
     )]
@@ -236,6 +253,8 @@ apply and verifies the input, as long as the file name survives."
         not(target_arch = "wasm32"),
         arg(
             long = "solid-comment",
+            value_name = "TEXT",
+            help_heading = "Format-specific options",
             help = "SOLID patches only: free-form note. Switches the patch to its extended header"
         )
     )]
@@ -246,6 +265,7 @@ apply and verifies the input, as long as the file name survives."
         not(target_arch = "wasm32"),
         arg(
             long = "solid-extended",
+            help_heading = "Format-specific options",
             help = "SOLID patches only: use the extended header even with none of the extended fields filled in"
         )
     )]
@@ -256,6 +276,7 @@ apply and verifies the input, as long as the file name survives."
         not(target_arch = "wasm32"),
         arg(
             long = "ppf-undo",
+            help_heading = "Format-specific options",
             help = "PPF patches only: store the original bytes in each record so `patch undo` can revert the patch"
         )
     )]
@@ -266,6 +287,7 @@ apply and verifies the input, as long as the file name survives."
         not(target_arch = "wasm32"),
         arg(
             long = "xdelta-secondary",
+            help_heading = "Format-specific options",
             default_value = "none",
             value_parser = ["auto", "lzma", "djw", "fgk", "none"],
             help = "xdelta patches only: compress the patch's own contents",
@@ -299,8 +321,8 @@ game assets, and the patch tends to get compressed again downstream anyway."
 
 #[cfg(not(target_arch = "wasm32"))]
 impl PatchCreateCommand {
-    /// A `patch create` run that rewrites `patch` in the format of `output`, with every other
-    /// option at its default.
+    /// A `patch create` command that rewrites `patch` in the format of `output`.
+    /// Every other option keeps its default.
     pub(crate) fn from_patch(original: PathBuf, patch: PathBuf, output: PathBuf) -> Self {
         Self {
             original,
@@ -316,7 +338,7 @@ impl PatchCreateCommand {
             code_system: None,
             code_kind: default_code_kind(),
             cheat_selection: CheatSelectionArgs::default(),
-            threads: ThreadBudget::default(),
+            threading: ThreadArgs::default(),
             solid_system: None,
             solid_game: None,
             solid_hack: None,

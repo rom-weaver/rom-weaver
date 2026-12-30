@@ -81,6 +81,27 @@ export const unexpectedDarwinDependencies = (dependencies) =>
       !dependency.startsWith("/usr/lib/") && !dependency.startsWith("/System/Library/Frameworks/"),
   );
 
+// The newest symbol versions the Linux runtime may ask for. Ubuntu 22.04 and
+// Debian 12 both provide them. Building on a newer system raises what it asks for.
+const linuxNewestSymbols = { GLIBC: "2.35", GLIBCXX: "3.4.30", CXXABI: "1.3.13" };
+
+const newerThan = (version, limit) => {
+  const [a, b] = [version, limit].map((value) => value.split(".").map(Number));
+  for (let index = 0; index < Math.max(a.length, b.length); index += 1) {
+    const difference = (a[index] ?? 0) - (b[index] ?? 0);
+    if (difference !== 0) return difference > 0;
+  }
+  return false;
+};
+
+export const unexpectedLinuxSymbolVersions = (output) => [
+  ...new Set(
+    [...output.matchAll(/\b(GLIBC|GLIBCXX|CXXABI)_(\d+(?:\.\d+)+)\b/g)]
+      .filter(([, library, version]) => newerThan(version, linuxNewestSymbols[library]))
+      .map(([symbol]) => symbol),
+  ),
+];
+
 export const runtimeBinaries = (runtimeDirectory, manifest) =>
   [manifest.retroarch.path, ...manifest.cores.map((core) => core.path)].map((relative) =>
     path.join(runtimeDirectory, relative),
@@ -104,6 +125,12 @@ const main = () => {
     } else if (manifest.platform.startsWith("darwin-")) {
       const output = execFileSync("otool", ["-l", binary], { encoding: "utf8" });
       unexpected = unexpectedDarwinDependencies(parseDarwinDependencies(output));
+    } else {
+      const output = execFileSync("objdump", ["-T", binary], {
+        encoding: "utf8",
+        maxBuffer: 64 * 1024 * 1024,
+      });
+      unexpected = unexpectedLinuxSymbolVersions(output);
     }
     assert.deepEqual(unexpected, [], `${binary} has unpackaged dependencies`);
   }

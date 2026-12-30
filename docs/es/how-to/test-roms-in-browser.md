@@ -1,0 +1,97 @@
+# Jugar y probar ROMs en el navegador
+
+Juega ROMs locales y juegos parcheados en el navegador con el emulador de rom-weaver, sin subidas ni cuenta. Las partidas se quedan en tu navegador.
+
+<!-- START doctoc -->
+## Table of contents
+
+- [Plataformas compatibles](#plataformas-compatibles)
+- [Cargar una ROM](#cargar-una-rom)
+- [Probar un resultado de Aplicar](#probar-un-resultado-de-aplicar)
+- [Partidas y guardado](#partidas-y-guardado)
+- [Exportar y restaurar partidas](#exportar-y-restaurar-partidas)
+- [Pantalla completa y otras funciones](#pantalla-completa-y-otras-funciones)
+- [MSU-1, servidores y almacenamiento](#msu-1-servidores-y-almacenamiento)
+
+<!-- END doctoc -->
+
+## Plataformas compatibles
+
+El emulador del navegador usa EmulatorJS y reproduce juegos de estos sistemas:
+
+- Nintendo: NES, Famicom Disk System, SNES, Game Boy, Game Boy Color, GBA, Virtual Boy, Nintendo 64, DS, 3DS, GameCube y Wii.
+- Sega: Master System, Game Gear, Mega Drive, 32X y Saturn.
+- Atari: 2600, 7800 y Lynx.
+- NEC: PC Engine, TurboGrafx-16 y SuperGrafx.
+- SNK: Neo Geo Pocket y Neo Geo Pocket Color.
+- Bandai: WonderSwan y WonderSwan Color.
+- Sony: PlayStation, PlayStation 2 y PSP.
+
+Para Dreamcast o Sega CD necesitas un emulador de esa plataforma. Que rom-weaver convierta, parchee o identifique una ROM no significa que el reproductor del navegador la admita. La [compatibilidad del emulador del navegador](../../reference/formats.md#browser-emulator-support) (en inglés) lista los límites exactos de plataformas y núcleos.
+
+## Cargar una ROM
+
+1. Abre el [ROM Emulator](https://rom-weaver.com/rom-emulator).
+2. Suelta una ROM en **Load a game** o selecciona esa zona para elegir un archivo.
+3. Si el reproductor muestra **START GAME**, selecciónalo. En dispositivos táctiles puede hacer falta ese toque antes de reproducir.
+4. Usa la barra de control bajo el juego, o encima en un dispositivo táctil. **Menú** pausa el juego y se abre a un lado. Selecciona **Continuar** o **Menú** otra vez para volver.
+
+El menú tiene las secciones **Juego**, **Estados guardados**, **Partida guardada**, **Imagen**, **Captura**, **Controles**, **Trucos** y **Opciones del núcleo**. Un reproductor estrecho elige la sección de una lista. La búsqueda encuentra ajustes en todas ellas.
+
+El juego se pausa con su sonido al cambiar a otra aplicación o pestaña o al bloquear la pantalla, y continúa al volver. En iPhone e iPad conserva el sonido en modo silencioso.
+
+También puedes añadir un ZIP o 7z. rom-weaver muestra el progreso de la extracción y abre una ROM compatible del archivo. Una CHD de PlayStation, Mega Drive o Genesis se abre sin extraerla, como una CHD de PlayStation 2. Una CHD identificada como Sega CD o Mega-CD no tiene núcleo incluido y no se reproduce.
+
+Si necesitas un archivo de práctica, abre el [ROM Emulator guiado](https://rom-weaver.com/rom-emulator?guide=play). Carga una diminuta ROM homebrew de NES de este proyecto.
+
+## Probar un resultado de Aplicar
+
+Para probar una ROM parcheada en línea, envía el resultado de Aplicar directamente al reproductor del navegador:
+
+1. Carga tu ROM y los parches en la [página Aplicar](https://rom-weaver.com/apply-rom-patches).
+2. En **Opciones**, deja **Abrir el emulador después de aplicar** en **Con un botón** (o elige **Automáticamente**) y aplica los parches.
+3. Selecciona **Jugar** cuando Aplicar termine. Si el botón está desactivado porque la plataforma no se puede probar, usa otro emulador o el hardware de destino.
+4. Juega lo suficiente para recorrer el contenido parcheado.
+5. Vuelve a Aplicar y descarga el resultado si aún no lo has hecho.
+
+**Abrir el emulador después de aplicar** puede abrir el emulador automáticamente u ocultar su botón. Aplicar omite la prueba automática en plataformas no compatibles. El botón desactivado nombra la plataforma no admitida.
+
+Una prueba de emulador no demuestra que todas las partes de un parche funcionen. Conserva el original limpio y prueba los caminos importantes en el hardware de destino cuando sea posible. Para confirmar el volcado exacto, usa [Sumas de verificación](../../how-to/checksum-roms-browser.md) o [Identificar](../../how-to/identify-roms-browser.md) (ambos en inglés); que un juego arranque no prueba su suma de verificación.
+
+## Partidas y guardado
+
+**Guardar** en la barra del reproductor guarda un estado en la siguiente ranura libre. Cuando las nueve ranuras están ocupadas, **Guardar** sustituye la ranura resaltada. Selecciona **Cargar** para ver las ranuras como imágenes y elige una para volver a ella. **Deshacer** revierte un guardado, una carga o un borrado.
+
+En **Estados guardados** puedes seleccionar el nombre de una ranura para sustituirla, descargarla o borrarla. **Guardar aquí ahora** fija dónde escribe el siguiente **Guardar**. **Donde lo dejaste** contiene el punto que guardó el último **Detener**. **Cargar un archivo de estado** carga un estado descargado. Las teclas rápidas del emulador usan las mismas ranuras.
+
+La partida del juego (SRAM) se guarda mientras juegas. **Partida guardada** lista las partidas recientes y marca la que está en uso. Selecciona una anterior para reiniciar el juego desde ella. **Partidas a conservar** decide cuántas guarda la lista: 3, 5, 10 o 20. También puedes exportar o importar un archivo de partida allí. PlayStation 2, PSP, GameCube, Wii y Nintendo 3DS no tienen lista: guardan en una tarjeta compartida o en carpetas.
+
+Los estados guardados y la SRAM se quedan en este navegador. Cada partida usa el SHA-1 de la ROM como identidad; por eso la misma ROM encuentra su partida aunque renombres el archivo. Un disco de PlayStation, Saturn o GameCube también encuentra su partida después de comprimirlo o extraerlo, por ejemplo de BIN a CHD o de ISO a RVZ. [IDs de partida del navegador](../../reference/formats.md#browser-save-ids) (en inglés) lista los formatos que comparten partida.
+
+## Exportar y restaurar partidas
+
+Exporta una partida antes de borrar los datos del navegador o cambiar a otro navegador.
+
+1. Carga la ROM en la [página del ROM Emulator](https://rom-weaver.com/rom-emulator).
+2. Crea un estado guardado desde la barra del reproductor o guarda dentro del juego.
+3. Abre **Ajustes** y selecciona **Partidas y almacenamiento**. En un teléfono, abre **Menú** → **Almacenamiento**.
+4. Busca la ROM en **Partidas del emulador**.
+5. Selecciona **Exportar** y conserva el archivo ZIP descargado.
+
+Para restaurar la partida en un navegador que tenga la misma ROM, abre **Ajustes** → **Partidas y almacenamiento**, selecciona **Importar partida**, elige el ZIP exportado de rom-weaver y selecciona **Importar**. Confirma que el nombre de la ROM y el SHA-1 aparecen en **Partidas del emulador** y carga la misma ROM en el emulador. La partida del juego se carga automáticamente; para un estado, selecciona **Cargar** en la barra del reproductor y luego la imagen de la ranura.
+
+**Partidas y almacenamiento** también acepta la exportación JSON sin comprimir anterior. Con **Exportar todas las partidas** guardas todas las partidas. Conserva el ZIP aparte de los datos del navegador. Contiene una copia JSON por juego. Un juego cuya partida no se puede exportar queda fuera y el panel muestra su nombre. Importa el ZIP para restaurar todas las partidas que contiene; la página indica cuántas se importaron. También puedes soltar un ZIP o JSON exportado en cualquier página: **Partidas y almacenamiento** se abre con el archivo listo para importar.
+
+## Pantalla completa y otras funciones
+
+Selecciona **Ampliar** en la barra del reproductor para entrar en pantalla completa, y **Salir** para dejarla. Con un ratón, la barra flota sobre la imagen y se oculta tras 3 segundos sin movimiento. En iPhone e iPad, el botón usa un reproductor de todo el viewport; Safari no ofrece pantalla completa para este contenido. Un reproductor estrecho muestra menos botones; las demás acciones están en **Menú**.
+
+Selecciona **Elegir otra ROM** para sustituir el juego actual. Selecciona **Detener** en la barra del reproductor para parar el juego. rom-weaver guarda tu posición y la partida del juego, y conserva la ROM: selecciona **Continuar** para volver a la misma posición o **Empezar desde el principio** para reiniciar el juego. Después de recargar o cerrar la página, añade la misma ROM para recuperar **Continuar**.
+
+Un juego pausado de más de 128 MiB, como una imagen de disco, se cierra cuando empieza otra acción, por ejemplo Aplicar o Comprimir. También se cierra si añades más de 1 GiB de archivos a la vez en otra página. Un aviso en las otras páginas advierte mientras ese juego está en pausa. La partida del juego se conserva, pero se pierde el progreso desde el último guardado; vuelve a cargar el juego para continuar.
+
+## MSU-1, servidores y almacenamiento
+
+El emulador también admite paquetes de audio MSU-1 para juegos de Super Nintendo, ROMs de una carpeta local y de tu propio servidor, y guardado en servidores WebDAV. Estas funciones, los demás ajustes y cómo resolver un juego que no arranca se explican en la [guía completa](../../how-to/test-roms-in-browser.md) (en inglés).
+
+Si falta espacio o memoria, cierra otras pestañas pesadas, libera espacio en disco o desactiva **Guardar las partidas del emulador en este dispositivo** en **Ajustes**. Los estados y la SRAM nuevos no se guardarán; los existentes siguen en **Partidas y almacenamiento** hasta que los borres.

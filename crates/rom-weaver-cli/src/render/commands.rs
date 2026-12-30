@@ -4,7 +4,8 @@
 use rom_weaver_core::ProgressEvent;
 use serde_json::{Map, Value};
 
-use super::{Surface, humanize_bytes};
+use super::{Surface, human_error_text, humanize_bytes};
+use crate::compress_trim_batch::{trim_failure_parts, trim_failure_summary};
 
 #[derive(Default)]
 pub(super) struct OutputSelection {
@@ -29,7 +30,7 @@ impl OutputSelection {
             Commands::Bundle(WeaveCommands::Create(args)) => Some(args.output.clone()),
             Commands::Save(SaveCommands::Create(args)) => args.output.clone(),
             Commands::Save(SaveCommands::Set(args)) => args.output.clone(),
-            // `n64-files` takes a folder, so every file it writes is news to the caller.
+            // For `n64-files` or several card saves, `-o` is a folder, so every file is listed.
             Commands::Save(SaveCommands::Convert(args)) => args.output.clone(),
             Commands::Patch(PatchCommands::Undo(args)) => Some(args.output.clone()),
             Commands::Header(HeaderCommands::Remove(args)) => Some(args.output.clone()),
@@ -129,9 +130,13 @@ pub(super) fn render_success(
         "patch-validate" => label_line(surface, event),
         "weave-parse" => render_weave_parse(surface, event),
         "checksum" => render_checksum(surface, event, selection),
+        "database" if changes_database(event) => {
+            surface.diagnostics().line(&database_change_line(event));
+        }
         "database" => render_database(surface, event),
         "identify" => render_identify(surface, event),
         "setup" => label_line(&surface.diagnostics(), event),
+        "verify" => render_verify(surface, event),
         "cheat" => render_cheat_list(surface, event),
         "save-identify" => render_save_identify(surface, event),
         "save-inspect" => render_save_inspect(surface, event),
@@ -139,10 +144,49 @@ pub(super) fn render_success(
         "save-get" => label_line(surface, event),
         "save-set" | "save-create" if is_save_preview(event) => render_save_result(surface, event),
         "save-set" | "save-create" if !has_emitted_files(event) => render_no_write(surface, event),
-        "save-set" | "save-create" => render_emitted_files(surface, event, selection),
+        "save-set" | "save-create" => {
+            if is_unchanged_save_copy(event) {
+                render_no_write(surface, event);
+            }
+            render_emitted_files(surface, event, selection);
+        }
         "save-export-schema" => render_save_schema(surface, event),
         _ => render_details_or_label(surface, event),
     }
+}
+
+/// The canonical command, with a space between a command group and its subcommand, as in
+/// `patch apply`. Events join a group and its subcommand with `-`.
+pub(super) fn command_spelling(command: &str) -> String {
+    for group in ["patch", "weave", "save", "header"] {
+        if let Some(subcommand) = command
+            .strip_prefix(group)
+            .and_then(|rest| rest.strip_prefix('-'))
+        {
+            return format!("{group} {subcommand}");
+        }
+    }
+    command.to_string()
+}
+
+/// `setup` and the `database` subcommands that install or remove packs. What they did is a
+/// diagnostic, not a requested result.
+pub(super) fn changes_database(event: &ProgressEvent) -> bool {
+    event.command == "setup"
+        || (event.command == "database"
+            && matches!(
+                event.stage.as_str(),
+                "install-all" | "install-group" | "import" | "remove"
+            ))
+}
+
+/// Whether `render_success` puts this event's result on stderr.
+pub(super) fn states_result_on_stderr(event: &ProgressEvent) -> bool {
+    let reports_change_without_files =
+        matches!(event.command.as_str(), "trim" | "save-set" | "save-create")
+            && !has_emitted_files(event);
+    let is_preview = is_dry_run(event) || is_save_preview(event);
+    changes_database(event) || (reports_change_without_files && !is_preview)
 }
 
 /// One `wrote PATH (size, codec)` diagnostic per emitted file accepted by `include`.
@@ -174,13 +218,14 @@ fn wrote_lines(event: &ProgressEvent, include: impl Fn(&Value) -> bool) -> Vec<S
         .and_then(Value::as_str)
         .or(output_format);
     let kind = codec.map(|codec| format!(", {codec}")).unwrap_or_default();
+    let command = command_spelling(&event.command);
     files
         .iter()
         .filter(|file| include(file))
         .map(|file| {
             let path = emitted_file_path(file);
             let size = size_field(file, "size_bytes");
-            format!("{}: wrote {path} ({size}{kind})", event.command)
+            format!("{command}: wrote {path} ({size}{kind})")
         })
         .collect()
 }
@@ -227,7 +272,7 @@ pub(super) fn render_verbose(surface: &Surface, event: &ProgressEvent) {
     if let Some(elapsed) = event.elapsed_ms {
         diagnostics.line(&format!(
             "{}: finished in {}",
-            event.command,
+            command_spelling(&event.command),
             format_elapsed_ms(elapsed)
         ));
     }
@@ -244,15 +289,17 @@ fn render_verbose_summary(diagnostics: &Surface, event: &ProgressEvent) {
             .and_then(|save| save.get("games"))
             .and_then(Value::as_array)
         {
-            diagnostics.line(&format!("save-list-games: {} game(s)", games.len()));
+            diagnostics.line(&format!("save list-games: {} game(s)", games.len()));
         }
     } else if !event.label.is_empty()
         && !matches!(
             event.command.as_str(),
-            "trim" | "save-set" | "save-create" | "setup"
+            "trim" | "save-set" | "save-create" | "verify"
         )
+        && !changes_database(event)
     {
-        diagnostics.line(&format!("{}: {}", event.command, event.label));
+        let command = command_spelling(&event.command);
+        diagnostics.line(&format!("{command}: {}", event.label));
     }
 }
 
@@ -280,6 +327,81 @@ fn render_verbose_details(diagnostics: &Surface, event: &ProgressEvent) {
             render_object(diagnostics, details);
         }
         _ => {}
+    }
+}
+
+/// What an install, import, update, or removal did. An import names its platform, or counts them.
+fn database_change_line(event: &ProgressEvent) -> String {
+    let details = event.details.as_ref();
+    let list = |key: &str| details.and_then(|details| details.get(key)?.as_array());
+    let Some(imported) = list("imported") else {
+        return event.label.clone();
+    };
+    let games: u64 = imported
+        .iter()
+        .filter_map(|system| system.get("games")?.as_u64())
+        .sum();
+    let mut line = match imported.as_slice() {
+        [system] => format!(
+            "installed the {} pack ({games} game(s))",
+            string_field(system, "platform")
+        ),
+        systems => format!("installed {} packs ({games} game(s))", systems.len()),
+    };
+    let built_in = list("skipped_opengood").map_or(0, Vec::len);
+    if built_in > 0 {
+        line.push_str(&format!(
+            "; left {built_in} platform(s) that rom-weaver already covers"
+        ));
+    }
+    line
+}
+
+/// The verdict, then the size and each SHA-1 once. The label repeats the hashes and the warning.
+fn render_verify(surface: &Surface, event: &ProgressEvent) {
+    let Some(chd) = event
+        .details
+        .as_ref()
+        .and_then(|details| details.get("chd"))
+    else {
+        return label_line(surface, event);
+    };
+    let verified = chd.get("sha1_verified").and_then(Value::as_bool) == Some(true);
+    surface.line(&verify_verdict(event, verified));
+    let mut pairs = vec![("Data size".to_string(), size_field(chd, "logical_bytes"))];
+    let hashes: &[(&str, &str)] = if verified {
+        &[("Data SHA-1", "raw_sha1"), ("Overall SHA-1", "sha1")]
+    } else {
+        &[("Computed data SHA-1", "computed_raw_sha1")]
+    };
+    for (name, key) in hashes.iter().chain(&[("Parent SHA-1", "parent_sha1")]) {
+        if let Some(hash) = nonempty_string_field(chd, key) {
+            pairs.push(((*name).to_string(), hash));
+        }
+    }
+    surface.key_values(&pairs);
+}
+
+/// The label without the warning, which has its own line, and without the hashes. Both cuts are
+/// at the end: a path in the label can hold any text.
+fn verify_verdict(event: &ProgressEvent, verified: bool) -> String {
+    let mut verdict = event.label.as_str();
+    let warnings = event
+        .details
+        .as_ref()
+        .and_then(|details| details.get("warnings")?.as_array());
+    for warning in warnings.into_iter().flatten().filter_map(Value::as_str) {
+        verdict = verdict
+            .strip_suffix(warning)
+            .and_then(|rest| rest.strip_suffix("; warning: "))
+            .unwrap_or(verdict);
+    }
+    match verdict
+        .rsplit_once(" and matched the ")
+        .filter(|_| verified)
+    {
+        Some((head, _)) => format!("{head} and matched the checksums in its header"),
+        None => verdict.to_string(),
     }
 }
 
@@ -338,6 +460,15 @@ fn render_database(surface: &Surface, event: &ProgressEvent) {
 
 fn save_editor_details(event: &ProgressEvent) -> Option<&Value> {
     event.details.as_ref()?.get("save_editor")
+}
+
+/// A `save set` whose values already match, which still writes an explicit output.
+fn is_unchanged_save_copy(event: &ProgressEvent) -> bool {
+    event.command == "save-set"
+        && save_editor_details(event)
+            .and_then(|save| save.pointer("/result/preview/changed"))
+            .and_then(Value::as_bool)
+            == Some(false)
 }
 
 fn render_save_games(surface: &Surface, event: &ProgressEvent) {
@@ -747,10 +878,40 @@ fn render_container(surface: &Surface, event: &ProgressEvent, container: &Value)
     surface.rows(&rows);
 }
 
+/// One `error: PATH: reason` line per file a trim run could not process, then a count for a batch.
+/// `None` when the run stopped before it reached the files.
+pub(super) fn trim_failure_lines(event: &ProgressEvent) -> Option<Vec<String>> {
+    if event.command != "trim" {
+        return None;
+    }
+    let details = event.details.as_ref()?;
+    let failures = details.get("failures")?.as_array()?;
+    let mut lines: Vec<String> = failures
+        .iter()
+        .map(|failure| {
+            let (subject, message) = trim_failure_parts(failure);
+            format!("error: {subject}: {}", human_error_text(message))
+        })
+        .collect();
+    lines.extend(trim_failure_summary(details));
+    Some(lines)
+}
+
 fn render_no_write(surface: &Surface, event: &ProgressEvent) {
+    let command = command_spelling(&event.command);
+    // The warning already names the first five kept outputs.
+    let kept_outputs = event
+        .details
+        .as_ref()
+        .is_some_and(|details| details.get("kept_outputs").is_some());
+    if kept_outputs {
+        return surface
+            .diagnostics()
+            .line(&format!("{command}: no files written"));
+    }
     surface
         .diagnostics()
-        .line(&format!("{}: {}", event.command, event.label));
+        .line(&format!("{command}: {}", event.label));
 }
 
 fn has_emitted_files(event: &ProgressEvent) -> bool {
@@ -891,12 +1052,7 @@ fn append_plan_targets(label: &str, value: Option<&Value>, pairs: &mut Vec<(Stri
 /// A multi-file run renders one block per file, in input order, each led by a `File` line;
 /// a single file renders its block alone.
 fn render_checksum(surface: &Surface, event: &ProgressEvent, selection: &OutputSelection) {
-    let files = event
-        .details
-        .as_ref()
-        .and_then(|details| details.get("files"))
-        .and_then(Value::as_array);
-    let Some(files) = files else {
+    if !has_checksum_files(event) {
         let source = selection
             .checksum_input
             .as_deref()
@@ -911,13 +1067,37 @@ fn render_checksum(surface: &Surface, event: &ProgressEvent, selection: &OutputS
             })
             .map(|source| ("Source".to_string(), source));
         return render_checksum_file(surface, event, source, selection.probe);
-    };
+    }
+    render_checksum_files(surface, event, selection);
+}
+
+fn checksum_files(event: &ProgressEvent) -> Option<&Vec<Value>> {
+    event.details.as_ref()?.get("files")?.as_array()
+}
+
+/// Whether `event` is a `checksum` report on several files.
+pub(super) fn has_checksum_files(event: &ProgressEvent) -> bool {
+    event.command == "checksum" && checksum_files(event).is_some()
+}
+
+/// Renders one block per hashed file and returns the message of each file that failed.
+pub(super) fn render_checksum_files(
+    surface: &Surface,
+    event: &ProgressEvent,
+    selection: &OutputSelection,
+) -> Vec<String> {
+    let mut errors = Vec::new();
+    let mut is_first = true;
     let mut file_event = ProgressEvent {
         details: None,
         ..event.clone()
     };
-    for (index, file) in files.iter().enumerate() {
-        if index > 0 {
+    for file in checksum_files(event).into_iter().flatten() {
+        if let Some(message) = file.pointer("/error/message").and_then(Value::as_str) {
+            errors.push(message.to_string());
+            continue;
+        }
+        if !std::mem::take(&mut is_first) {
             surface.line("");
         }
         file_event.label = file
@@ -935,6 +1115,7 @@ fn render_checksum(surface: &Surface, event: &ProgressEvent, selection: &OutputS
         .map(|source| ("File".to_string(), source));
         render_checksum_file(surface, &file_event, source, selection.probe);
     }
+    errors
 }
 
 /// How `checksum_source` names an input that is not inside an archive.
@@ -1201,6 +1382,37 @@ fn render_identify(surface: &Surface, event: &ProgressEvent) {
         }
     }
     surface.key_values(&qualifiers);
+    // A name search lists candidates and hashes nothing, so its rows stay links-free.
+    let is_name_search = identify
+        .get("checksums")
+        .and_then(Value::as_object)
+        .is_none_or(serde_json::Map::is_empty);
+    if !is_name_search {
+        render_hack_links(surface, matches);
+    }
+}
+
+fn render_hack_links(surface: &Surface, matches: &[Value]) {
+    let mut rows: Vec<Vec<String>> = Vec::new();
+    for link in matches
+        .iter()
+        .filter_map(|entry| entry.get("hack_links").and_then(Value::as_array))
+        .flatten()
+    {
+        let row = vec![
+            string_field(link, "site"),
+            string_field(link, "label"),
+            string_field(link, "url"),
+        ];
+        if !rows.contains(&row) {
+            rows.push(row);
+        }
+    }
+    if rows.is_empty() {
+        return;
+    }
+    surface.line("Hack links:");
+    surface.rows(&rows);
 }
 
 /// One row for each file, then each new name, then the counts in the label.

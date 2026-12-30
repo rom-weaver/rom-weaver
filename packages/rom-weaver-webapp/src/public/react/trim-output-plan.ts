@@ -64,13 +64,19 @@ const ensureTrimmedOutputName = (outputName: string, sourceFileName: string, mod
   return normalizedOutputName;
 };
 
-const resolveTrimExecutionOutputName = (
-  outputName: string,
-  outputFormat: string,
-  sourceFileName: string,
-  settings?: TrimPatchFormSettings,
-  uploadedFileName?: string,
-) => {
+const resolveTrimExecutionOutputName = ({
+  outputName,
+  outputFormat,
+  sourceFileName,
+  settings,
+  uploadedFileName,
+}: {
+  outputName: string;
+  outputFormat: string;
+  sourceFileName: string;
+  settings?: TrimPatchFormSettings;
+  uploadedFileName?: string;
+}) => {
   const normalizedOutputName = sanitizeTypedOutputName(outputName);
   if (!normalizedOutputName) return normalizedOutputName;
   return withOutputExtension(
@@ -252,8 +258,20 @@ const resolveTrimOutputNames = ({
     mode,
   );
   const executionOutputName =
-    resolveTrimExecutionOutputName(resolvedOutputName, outputFormat, sourceFileName, settings, uploadedFileName) ||
-    resolveTrimExecutionOutputName(generatedOutputName, outputFormat, sourceFileName, settings, uploadedFileName);
+    resolveTrimExecutionOutputName({
+      outputName: resolvedOutputName,
+      outputFormat,
+      sourceFileName,
+      settings,
+      uploadedFileName,
+    }) ||
+    resolveTrimExecutionOutputName({
+      outputName: generatedOutputName,
+      outputFormat,
+      sourceFileName,
+      settings,
+      uploadedFileName,
+    });
   return { executionOutputName, resolvedOutputName };
 };
 

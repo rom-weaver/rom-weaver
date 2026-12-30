@@ -307,3 +307,74 @@ fn the_registry_reaches_the_handler_only_through_an_explicit_extract() {
     fs::write(&zip, b"PK\x05\x06\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0").expect("zip fixture");
     assert_eq!(name(registry.probe_for_extract(&zip)), Some("zip"));
 }
+
+#[test]
+fn a_partition_may_be_just_its_own_header() {
+    let mut cia = game();
+    cia.contents.push(content(2, NCCH_HEADER_SIZE, 0x33));
+    let package = read(&cia.bytes()).expect("package");
+    assert_eq!(package.contents[2].size, NCCH_HEADER_SIZE as u64);
+}
+
+#[test]
+fn the_largest_media_unit_exponent_is_accepted() {
+    let mut header = [0_u8; NCCH_HEADER_SIZE];
+    header[0x18E] = MEDIA_UNIT_MAX_SHIFT;
+    assert_eq!(
+        three_ds_media_unit(&header).expect("unit"),
+        MEDIA_UNIT << MEDIA_UNIT_MAX_SHIFT
+    );
+}
+
+#[test]
+fn a_file_of_only_the_header_is_reported_as_cut_short() {
+    let bytes = game().bytes();
+    let error = error_of(&bytes[..CIA_HEADER_SIZE]).to_string();
+    assert!(error.contains("cut short"), "{error}");
+}
+
+#[test]
+fn title_metadata_may_be_exactly_the_size_limit() {
+    let mut bytes = game().bytes();
+    bytes.resize(bytes.len() + TMD_MAX_SIZE as usize, 0);
+    // No contents, so the padded title metadata is the last thing in the file.
+    bytes[0x18..0x20].copy_from_slice(&0_u64.to_le_bytes());
+
+    bytes[0x10..0x14].copy_from_slice(&(TMD_MAX_SIZE as u32).to_le_bytes());
+    let error = error_of(&bytes).to_string();
+    assert!(error.contains("runs past"), "{error}");
+
+    bytes[0x10..0x14].copy_from_slice(&(TMD_MAX_SIZE as u32 + 1).to_le_bytes());
+    let error = error_of(&bytes).to_string();
+    assert!(error.contains("too large"), "{error}");
+}
+
+#[test]
+fn the_cartridge_header_describes_the_package() {
+    let package = read(&game().bytes()).expect("package");
+    let layout = package.cci_layout().expect("layout");
+    let header = package.cci_header(&layout).expect("header");
+    let u32_at = |offset: usize| u32_le(&header, offset).expect("u32");
+    let u64_at = |offset: usize| u64::from_le_bytes(array_at(&header, offset).expect("u64"));
+
+    assert_eq!(header.len(), CCI_HEADER_SIZE);
+    assert_eq!(&header[0x100..0x104], b"NCSD");
+    assert_eq!(u64::from(u32_at(0x104)) * MEDIA_UNIT, CCI_MIN_CARD_SIZE);
+    assert_eq!(u64_at(0x108), GAME_TITLE_ID);
+    assert_eq!([u32_at(0x120), u32_at(0x124)], [0x20, 0x30]);
+    assert_eq!([u32_at(0x128), u32_at(0x12C)], [0x50, 9]);
+    assert_eq!(u64_at(0x190), GAME_TITLE_ID);
+    assert_eq!(u64_at(0x198), GAME_TITLE_ID + (1 << 48));
+    assert_eq!(header[0x18B..0x18E], [1, 1, 1]);
+    assert_eq!(u32_at(CCI_CARD_INFO_OFFSET), u32::MAX);
+    assert_eq!(u64_at(CCI_USED_SIZE_OFFSET), 0xB200);
+    assert_eq!(
+        header[CCI_TITLE_VERSION_OFFSET..][..2],
+        0x0410_u16.to_le_bytes()
+    );
+    assert_eq!(u64_at(CCI_INITIAL_DATA_OFFSET), GAME_TITLE_ID);
+    assert_eq!(
+        header[CCI_NCCH_COPY_OFFSET..][..0x100],
+        package.contents[0].ncch_header[0x100..]
+    );
+}

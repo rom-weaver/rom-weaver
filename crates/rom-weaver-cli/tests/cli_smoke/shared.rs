@@ -334,6 +334,45 @@ pub(crate) fn build_test_gamecube_iso(payload_len: usize) -> Vec<u8> {
     bytes
 }
 
+pub(crate) const TEST_WII_BLOCK_SIZE: usize = 2 * 1024 * 1024;
+
+/// Synthetic Wii ISO of `blocks` 2 MiB blocks, with block 0's partition-group table zeroed.
+/// When `blocks >= 4`, block 1 is zero and block 2 is LFG junk.
+pub(crate) fn build_test_wii_iso(blocks: usize) -> Vec<u8> {
+    let block_size = TEST_WII_BLOCK_SIZE;
+    let mut iso = vec![0u8; blocks * block_size];
+    iso[..6].copy_from_slice(b"RWII01");
+    iso[0x18..0x1C].copy_from_slice(&[0x5D, 0x1C, 0x9E, 0xA3]);
+    let title = b"rom-weaver-wii-test\0";
+    iso[0x20..0x20 + title.len()].copy_from_slice(title);
+    iso[0x60] = 1; // no partition hashes
+    iso[0x61] = 1; // no partition encryption
+    for block in 0..blocks {
+        let start = block * block_size;
+        if blocks >= 4 && block == 1 {
+            continue;
+        }
+        if blocks >= 4 && block == 2 {
+            let mut lfg = rom_weaver_containers::nod::util::lfg::LaggedFibonacci::default();
+            lfg.fill_sector_chunked(
+                &mut iso[start..start + block_size],
+                *b"RWII",
+                0,
+                start as u64,
+            );
+            continue;
+        }
+        let body_start = if block == 0 { 0x440 } else { start };
+        for (offset, byte) in iso[body_start..start + block_size].iter_mut().enumerate() {
+            let position = body_start + offset;
+            if !(0x40000..0x50000).contains(&position) {
+                *byte = ((block * 37 + offset) % 251) as u8;
+            }
+        }
+    }
+    iso
+}
+
 pub(crate) fn write_tar_gz_fixture(entries: &[(&Path, &str)], tar_gz_path: &Path) {
     let output = File::create(tar_gz_path).expect("create tar.gz fixture");
     let encoder = GzEncoder::new(output, DeflateCompression::default());
@@ -1288,4 +1327,31 @@ pub(crate) fn terminal_progress_percent_uses_100_scale_for_core_commands() {
     assert_eq!(patch_apply_terminal["command"], "patch-apply");
     assert_eq!(patch_apply_terminal["status"], "succeeded");
     assert_eq!(patch_apply_terminal["percent"], 100.0);
+}
+
+/// Runs the CLI with every file capped at `limit` bytes, so a longer write fails the way it
+/// does on a full disk.
+#[cfg(unix)]
+pub(crate) fn output_with_file_size_limit(args: &[&str], limit: u64) -> std::process::Output {
+    use std::os::unix::process::CommandExt;
+
+    let mut command = std::process::Command::new(assert_cmd::cargo::cargo_bin!("rom-weaver"));
+    command.args(args);
+    // SAFETY: the closure runs in the forked child before exec and only calls signal and
+    // setrlimit, which are async-signal-safe.
+    unsafe {
+        command.pre_exec(move || {
+            libc::signal(libc::SIGXFSZ, libc::SIG_IGN);
+            let limit = libc::rlimit {
+                rlim_cur: limit,
+                rlim_max: limit,
+            };
+            if libc::setrlimit(libc::RLIMIT_FSIZE, &limit) == 0 {
+                Ok(())
+            } else {
+                Err(std::io::Error::last_os_error())
+            }
+        });
+    }
+    command.output().expect("run rom-weaver")
 }

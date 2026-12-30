@@ -30,15 +30,11 @@ const SLOTS: MarkedSlots = MarkedSlots {
 /// The game adds the slot's words, carrying into the next addition.
 fn checksum(bytes: &[u8], slot: usize) -> u16 {
     let start = slot * SLOT_SIZE;
-    let (sum, _) =
+    carried_word_sum(
         bytes[start..start + CHECKED]
             .chunks_exact(2)
-            .fold((0u16, false), |(sum, carry), word| {
-                let (sum, first) = sum.overflowing_add(u16::from_le_bytes([word[0], word[1]]));
-                let (sum, second) = sum.overflowing_add(u16::from(carry));
-                (sum, first || second)
-            });
-    sum
+            .map(|word| u16::from_le_bytes([word[0], word[1]])),
+    )
 }
 
 fn is_valid(bytes: &[u8], slot: usize) -> bool {

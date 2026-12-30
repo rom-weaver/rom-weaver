@@ -38,11 +38,16 @@ beforeEach(() => {
 
 describe("convertPlayerSave", () => {
   it.each([
+    ["ngp", "ngp"],
+    ["pce", "pce"],
+    ["sega32x", "genesis"],
     ["segaGG", "sms"],
     ["segaMS", "sms"],
     ["segaSaturn", "saturn"],
     ["nds", "nds"],
     ["snes", "snes"],
+    ["vb", "vb"],
+    ["ws", "ws"],
   ])("converts a save for the %s core to its RetroArch save", async (core, system) => {
     const save = file("a.weird");
     const converted = await convertPlayerSave([save], { core });
@@ -50,12 +55,15 @@ describe("convertPlayerSave", () => {
     expect(converted).toEqual({ bytes: new Uint8Array([9]), warnings: ["the clock is gone"] });
   });
 
-  it("gives a Genesis save the start of its ROM, which says how the save chip is wired", async () => {
-    const rom = new Blob([new Uint8Array(0x1000).fill(7)]);
-    await convertPlayerSave([file("a.srm")], { core: "segaMD", rom });
-    const header = convertSaves.mock.calls[0]?.[0].rom as File;
-    expect(await readBytes(header)).toEqual(new Uint8Array(0x200).fill(7));
-  });
+  it.each(["segaMD", "sega32x"])(
+    "gives a %s save the start of its ROM, which says how the save chip is wired",
+    async (core) => {
+      const rom = new Blob([new Uint8Array(0x1000).fill(7)]);
+      await convertPlayerSave([file("a.srm")], { core, rom });
+      const header = convertSaves.mock.calls[0]?.[0].rom as File;
+      expect(await readBytes(header)).toEqual(new Uint8Array(0x200).fill(7));
+    },
+  );
 
   it("adds a PS2 export to the card every PS2 game shares", async () => {
     const card = new Uint8Array([5, 6]);
@@ -103,8 +111,10 @@ describe("convertPlayerSave", () => {
   it("refuses a system that keeps each save as a folder", async () => {
     expect(hasSaveFile("psp")).toBe(false);
     expect(hasSaveFile("3ds")).toBe(false);
+    expect(hasSaveFile("atari2600")).toBe(false);
     await expect(convertPlayerSave([file("a.sav")], { core: "psp" })).rejects.toThrow(/folder of files/);
     await expect(convertPlayerSave([file("a.sav")], { core: "lynx" })).rejects.toThrow(/reads no save files/);
+    await expect(convertPlayerSave([file("a.sav")], { core: "atari2600" })).rejects.toThrow(/reads no save files/);
     expect(convertSaves).not.toHaveBeenCalled();
   });
 });

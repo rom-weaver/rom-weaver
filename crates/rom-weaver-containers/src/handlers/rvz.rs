@@ -27,7 +27,7 @@ impl RvzContainerHandler {
     pub(crate) fn validate_zstd_level(level: i32) -> Result<i8> {
         if !(Self::ZSTD_LEVEL_MIN..=Self::ZSTD_LEVEL_MAX).contains(&level) {
             debug!(level, "rvz rejected an out-of-range zstd level");
-            return Err(RomWeaverError::Validation(format!(
+            return Err(RomWeaverError::usage(format!(
                 "level `{level}` is invalid for {} codec `zstd` (expected {}..={})",
                 RVZ.name,
                 Self::ZSTD_LEVEL_MIN,
@@ -35,7 +35,7 @@ impl RvzContainerHandler {
             )));
         }
         i8::try_from(level).map_err(|_| {
-            RomWeaverError::Validation(format!("{} zstd level `{level}` is out of range", RVZ.name))
+            RomWeaverError::usage(format!("{} zstd level `{level}` is out of range", RVZ.name))
         })
     }
 
@@ -102,39 +102,6 @@ impl RvzContainerHandler {
                 Some(execution),
             );
         }
-    }
-
-    fn maybe_emit_create_progress(
-        context: &OperationContext,
-        total_units: u64,
-        processed_units: u64,
-        last_emitted_percent: &mut u8,
-        execution: &ThreadExecution,
-    ) {
-        if total_units == 0 || processed_units == 0 {
-            return;
-        }
-
-        let percent_bucket = (((processed_units.min(total_units) as u128) * 100)
-            / total_units as u128)
-            .min(100) as u8;
-        if percent_bucket == 0 || percent_bucket >= 100 || percent_bucket <= *last_emitted_percent {
-            return;
-        }
-
-        let start_bucket = last_emitted_percent.saturating_add(1);
-        for bucket in start_bucket..=percent_bucket {
-            emit_container_running_progress(
-                context,
-                "compress",
-                RVZ.name,
-                "create",
-                format!("creating rvz ({bucket}%)"),
-                bucket as f32,
-                Some(execution),
-            );
-        }
-        *last_emitted_percent = percent_bucket;
     }
 
     fn open_disc(&self, source: &Path) -> Result<NodDiscReader> {
@@ -470,12 +437,14 @@ impl ContainerHandlerOperations for RvzContainerHandler {
             &execution,
             context.cancel(),
             |processed_bytes, total| {
-                Self::maybe_emit_create_progress(
+                RVZ_NOD_CORE.maybe_emit_create_progress(
                     context,
-                    total,
-                    processed_bytes,
-                    &mut last_emitted_percent,
-                    &execution,
+                    CreateProgress {
+                        total_units: total,
+                        processed_units: processed_bytes,
+                        last_emitted_percent: &mut last_emitted_percent,
+                        execution: &execution,
+                    },
                 );
             },
         )?;
@@ -519,12 +488,14 @@ impl ContainerHandlerOperations for RvzContainerHandler {
             &execution,
             context.cancel(),
             |processed_bytes, total| {
-                Self::maybe_emit_create_progress(
+                RVZ_NOD_CORE.maybe_emit_create_progress(
                     context,
-                    total,
-                    processed_bytes,
-                    &mut last_emitted_percent,
-                    &execution,
+                    CreateProgress {
+                        total_units: total,
+                        processed_units: processed_bytes,
+                        last_emitted_percent: &mut last_emitted_percent,
+                        execution: &execution,
+                    },
                 );
             },
         )

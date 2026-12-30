@@ -1,6 +1,6 @@
 # 3DS to Z3DS and ZCCI: compress 3DS ROMs online
 
-Compress `.3ds`, `.cci`, `.cxi`, `.cia`, `.3dsx`, or `.app` files locally in your browser. Most types keep a matching extension, such as `.cci` to `.zcci`; `.3ds` also becomes `.zcci`, and `.app` becomes `.zcxi`.
+Compress `.3ds`, `.cci`, `.cxi`, `.cia`, `.3dsx`, or `.app` files in your browser. Most types keep a matching extension; `.3ds` becomes `.zcci` and `.app` becomes `.zcxi`.
 
 Files stay on your device.
 
@@ -46,13 +46,13 @@ If Z3DS is unavailable, check the input extension and keep only one file in **In
     <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/compress-z3ds-mobile-light.avif" width="1170" height="1207">
     <source type="image/avif" srcset="../screenshots/compress-z3ds-desktop-light.avif" width="1770" height="1034">
     <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/compress-z3ds-mobile-light.webp" width="1170" height="1207">
-    <img src="../screenshots/compress-z3ds-desktop-light.webp" alt="Compress with a practice CCI and Z3DS selected in the light theme" width="1770" height="1034">
+    <img src="../screenshots/compress-z3ds-desktop-light.webp" alt="Compress with a practice CCI and Z3DS selected in the light theme" width="1770" height="1034" loading="lazy" decoding="async">
   </picture>
   <picture data-docs-screenshot-theme="dark">
     <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/compress-z3ds-mobile-dark.avif" width="1170" height="1207">
     <source type="image/avif" srcset="../screenshots/compress-z3ds-desktop-dark.avif" width="1770" height="1034">
     <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/compress-z3ds-mobile-dark.webp" width="1170" height="1207">
-    <img src="../screenshots/compress-z3ds-desktop-dark.webp" alt="Compress with a practice CCI and Z3DS selected in the dark theme" width="1770" height="1034">
+    <img src="../screenshots/compress-z3ds-desktop-dark.webp" alt="Compress with a practice CCI and Z3DS selected in the dark theme" width="1770" height="1034" loading="lazy" decoding="async">
   </picture>
   <figcaption>A practice cartridge image with Z3DS selected.</figcaption>
 </figure>
@@ -75,8 +75,10 @@ Extract your new file and check the CCI again. Its SHA-1 is `71a452b2343241da261
 
 Test the compressed file in an emulator that supports its Z3DS subtype. Keep the original until you check the result.
 
-To check the uncompressed bytes, [extract the compressed file](extract-z3ds-browser.md). Compare its checksum with the original through [Identify](identify-roms-browser.md).
+To check the uncompressed bytes, [extract the compressed file](extract-z3ds-browser.md). Compare its checksum with the original in [Checksum file](https://rom-weaver.com/file-checksum).
 
 Keep enough free storage for the original and compressed output. Compression does not decrypt a ROM or convert a CIA package into a cartridge image. To convert one, follow [CIA to CCI](convert-cia-to-cci-browser.md).
+
+To change the game first, [patch the 3DS ROM](patch-3ds-roms-browser.md); Apply can save it compressed.
 
 [Choosing a compression format](../explanation/compression-formats.md#3ds-rom-compression-z3ds) explains Z3DS compatibility. For GameCube and Wii discs, use [ISO to RVZ](convert-to-rvz-browser.md).

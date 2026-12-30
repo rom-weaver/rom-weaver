@@ -32,7 +32,7 @@ pub struct Z3dsSubtypeMetadata {
 
 /// The generic `.z3ds` subtype carries no distinguishing magic; its payload type is
 /// resolved from the underlying magic at extract time (else this row's default). It
-/// comes last because its `3ds` extension is also a CCI alias, and the first match
+/// comes last because its `3ds` extension is also a CCI alias. The first match
 /// names a compressed output.
 pub(crate) const Z3DS_SUBTYPES: &[Z3dsSubtypeMetadata] = &[
     Z3dsSubtypeMetadata {
@@ -43,7 +43,7 @@ pub(crate) const Z3DS_SUBTYPES: &[Z3dsSubtypeMetadata] = &[
     },
     Z3dsSubtypeMetadata {
         underlying_extension: "cci",
-        // Azahar lists and offers to open `.zcci` but not `.z3ds`, so a `.3ds` cartridge
+        // Azahar lists and offers to open `.zcci` but not `.z3ds`. So a `.3ds` cartridge
         // image compresses under the CCI name.
         underlying_aliases: &["3ds"],
         compressed_extension: "zcci",
@@ -663,7 +663,7 @@ impl Z3dsContainerHandler {
     fn resolve_level(&self, codec: Option<&str>, level: Option<i32>) -> Result<i32> {
         let level = level.unwrap_or(Z3DS_DEFAULT_COMPRESSION_LEVEL);
         if !(Z3DS_MIN_COMPRESSION_LEVEL..=Z3DS_MAX_COMPRESSION_LEVEL).contains(&level) {
-            return Err(RomWeaverError::Validation(format!(
+            return Err(RomWeaverError::usage(format!(
                 "z3ds level `{level}` is out of range; expected {}..={}",
                 Z3DS_MIN_COMPRESSION_LEVEL, Z3DS_MAX_COMPRESSION_LEVEL
             )));
@@ -956,7 +956,7 @@ impl Z3dsContainerHandler {
         Ok(threads)
     }
 
-    /// Reserve the heap for a threaded extract whose tasks are single large frames, and return the
+    /// Reserve the heap for a threaded extract whose tasks are single large frames. Return the
     /// threads that fit in it. Smaller frames go through the recycled chunk pool instead.
     fn reserve_large_frame_heap(
         input: &Z3dsExtractInput<'_>,

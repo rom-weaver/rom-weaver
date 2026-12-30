@@ -12,14 +12,16 @@ import { createDocsRouteHtml, DOC_ROUTES, docSourcePath, withDocsBase } from "..
 import { DOC_SOURCES } from "../../src/webapp/docs-routing.mjs";
 import {
   ALPHA_WORKFLOW_ROUTES,
+  createLocalizedWorkflowRoute,
   LEGACY_WORKFLOW_ROUTES,
   WHATS_NEW_ROUTE,
   WORKFLOW_ENTRY_ROUTES,
+  WORKFLOW_LOCALES,
   WORKFLOW_SEO_ROUTES,
 } from "../../src/webapp/workflow-seo.mjs";
 import { copyEmulatorJsAssets } from "./emulatorjs.mjs";
 import { rootDir } from "./paths.mjs";
-import { injectPrerenderedShell, PRERENDER_MOUNT_POINT } from "./prerender-shell.mjs";
+import { injectPrerenderedShell, localizedShellKey, PRERENDER_MOUNT_POINT } from "./prerender-shell.mjs";
 import {
   generatedLicenseAssetSources,
   generatedSampleAssetPaths,
@@ -28,14 +30,15 @@ import {
 } from "./root-static-assets.mjs";
 import { withRoutePreloadLinks } from "./route-preload.mjs";
 import {
+  applyWorkflowLocaleHtml,
   createNotFoundHtml,
   createRobotsSource,
   createSitemapSource,
+  createWhatsNewRouteHtml,
   createWorkflowRouteHtml,
   createWorkflowMarkdown,
   injectLdJson,
   makeNoindexRoute,
-  createPageRouteHtml,
   readDocLastmods,
 } from "./seo-html.mjs";
 
@@ -96,7 +99,7 @@ export const writeWebappStaticAssets = () => {
 /** Writes one channel's route documents, Markdown exports, robots.txt, prod-only sitemap, API catalog and openapi.json. */
 export const writeChannelPages = (
   distDir,
-  { channel, channelLabel, indexHtml, prerenderedShells, routePreloadLinks, siteOrigin },
+  { channel, channelLabel, changelog, indexHtml, prerenderedShells, routePreloadLinks, siteOrigin },
 ) => {
   // `indexHtml` is the built index.html with the channel identity applied and an empty mount point.
   if (!indexHtml.includes(PRERENDER_MOUNT_POINT))
@@ -233,9 +236,53 @@ export const writeChannelPages = (
     WORKFLOW_SEO_ROUTES["save-editor"],
   );
   const whatsNewHtml = withRoutePreloadLinks(
-    createPageRouteHtml(withShell("whats-new"), WHATS_NEW_ROUTE, channel, channelLabel),
+    createWhatsNewRouteHtml({
+      channel,
+      channelLabel,
+      changelog,
+      html: withShell("whats-new"),
+      route: WHATS_NEW_ROUTE,
+    }),
     routePreloadLinks.get("whats-new"),
   );
+  const localizedRouteEntries = [
+    ...Object.entries(WORKFLOW_SEO_ROUTES).map(([view, route]) => ({ route, view })),
+    ...Object.values(WORKFLOW_ENTRY_ROUTES).map((route) => ({ route, view: route.view })),
+  ];
+  const withLocalizedShell = (localeCode, routeSlug, view) => {
+    const shell = prerenderedShells.get(localizedShellKey(localeCode, routeSlug));
+    if (!shell)
+      throw new Error(`rom-weaver-static-assets: no prerendered shell for ${localeCode}/${routeSlug || "home"}`);
+    return stampView(injectPrerenderedShell(indexHtml, shell), view);
+  };
+  for (const locale of WORKFLOW_LOCALES) {
+    for (const { route, view } of localizedRouteEntries) {
+      const localizedRoute = createLocalizedWorkflowRoute(route, locale.code);
+      const shellHtml = withLocalizedShell(locale.code, route.slug, view);
+      const routeHtml = withRoutePreloadLinks(shellHtml, routePreloadLinks.get(view));
+      const localizedHtml = applyWorkflowLocaleHtml(
+        injectLdJson(
+          createWorkflowRouteHtml(routeHtml, localizedRoute, channel, channelLabel),
+          localizedRoute,
+          route.slug === "",
+        ),
+        locale.code,
+      );
+      const localizedSlug = localizedRoute.slug;
+      const baseFor = (directoryIndex) => {
+        const depth = localizedSlug.split("/").length - (directoryIndex ? 0 : 1);
+        return depth === 0 ? "./" : "../".repeat(depth);
+      };
+      const withBase = (html, directoryIndex) =>
+        html.replace("<head>", `<head>\n    <base href="${baseFor(directoryIndex)}" />`);
+      const extensionlessPath = path.join(distDir, `${localizedSlug}.html`);
+      const directoryIndexPath = path.join(distDir, localizedSlug, "index.html");
+      fs.mkdirSync(path.dirname(extensionlessPath), { recursive: true });
+      fs.mkdirSync(path.dirname(directoryIndexPath), { recursive: true });
+      fs.writeFileSync(extensionlessPath, withBase(localizedHtml, false));
+      fs.writeFileSync(directoryIndexPath, withBase(localizedHtml, true));
+    }
+  }
   const docLastmods = readDocLastmods();
   for (const route of DOC_ROUTES) {
     const routeShellHtml = withRoutePreloadLinks(withShell(route.slug), routePreloadLinks.get("docs"));
@@ -287,8 +334,6 @@ export const writeChannelPages = (
         channelLabel,
       ),
     ]),
-    // The old /tools/ URL stays reachable; it canonicalizes to /ppf-undo.
-    ["tools", makeNoindexRoute(ppfUndoHtml, { slug: "ppf-undo" })],
   ]) {
     const routeDir = path.join(distDir, slug);
     fs.mkdirSync(routeDir, { recursive: true });

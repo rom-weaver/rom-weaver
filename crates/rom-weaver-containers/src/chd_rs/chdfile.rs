@@ -146,9 +146,12 @@ impl<F: Read + Seek> Chd<F> {
 }
 
 impl ChdReaderMetadata {
-    /// The CRC-16 that a V5 map stores for each of the first `count` decoded hunks, following
-    /// hunks that repeat an earlier one. `None` when any of them has none: an uncompressed map,
+    /// The CRC-16 a V5 map stores for each of the first `count` decoded hunks. Repeated hunks
+    /// follow the earlier hunk they copy. `None` when any of them has none: an uncompressed map,
     /// a map before V5, or a hunk held by a parent CHD.
+    ///
+    /// The V5 map layout is in
+    /// [chd.cpp](https://github.com/mamedev/mame/blob/74b9fae5a3ca3c99828fe41da154e3c84951414e/src/lib/util/chd.cpp).
     pub(crate) fn stored_hunk_crc16s(&self, count: u32) -> Option<Vec<u16>> {
         (0..count)
             .map(|hunk| self.stored_hunk_crc16(hunk))
@@ -240,8 +243,8 @@ impl<'a, F: Read + Seek> Hunk<'a, F> {
 
     /// Follow a copy-from-self reference to the hunk that stores the data.
     ///
-    /// The references are followed here, and not by reading each hunk in turn, so that
-    /// references that loop return an error instead of overflowing the stack.
+    /// The references are followed here, not by reading each hunk in turn.
+    /// So references that loop return an error instead of overflowing the stack.
     fn self_reference(&mut self, block_off: u64) -> Result<Hunk<'_, F>> {
         let mut hunk_num = block_off as u32;
         for _ in 0..self.inner.header.hunk_count() {
@@ -330,6 +333,52 @@ impl<'a, F: Read + Seek> Hunk<'a, F> {
         }
     }
 
+    /// Reads a V5 hunk that refers to `block_off` units into the parent, across two parent hunks
+    /// when it does not start on a hunk boundary.
+    fn read_v5_parent_reference(
+        &mut self,
+        block_off: u64,
+        comp_buf: &mut Vec<u8>,
+        dest: &mut [u8],
+    ) -> Result<usize> {
+        let hunk_bytes = self.inner.header().hunk_size();
+        let unit_bytes = self.inner.header().unit_bytes();
+        if !hunk_bytes.is_multiple_of(unit_bytes) {
+            return Err(Error::InvalidData);
+        }
+        let units_in_hunk = hunk_bytes / unit_bytes;
+
+        match self.inner.parent.as_deref_mut() {
+            None => Err(Error::RequiresParent),
+            Some(parent) => {
+                let mut buf = vec![0u8; hunk_bytes as usize];
+
+                let mut parent_hunk = parent.hunk(block_off as u32 / units_in_hunk)?;
+                let res_1 = parent_hunk.read_hunk_in(comp_buf, &mut buf)?;
+
+                if block_off.is_multiple_of(units_in_hunk as u64) {
+                    dest.copy_from_slice(&buf);
+                    return Ok(res_1);
+                }
+
+                let remainder_in_hunk = block_off as usize % units_in_hunk as usize;
+                let hunk_split = (units_in_hunk as usize - remainder_in_hunk) * unit_bytes as usize;
+
+                dest[..hunk_split]
+                    .copy_from_slice(&buf[remainder_in_hunk * unit_bytes as usize..][..hunk_split]);
+
+                let mut parent_hunk = parent.hunk((block_off as u32 / units_in_hunk) + 1)?;
+                let _res_2 = parent_hunk.read_hunk_in(comp_buf, &mut buf)?;
+
+                dest[hunk_split..].copy_from_slice(
+                    &buf[..remainder_in_hunk * self.inner.header().unit_bytes() as usize],
+                );
+                // Parent references have no CRC.
+                Ok(hunk_split + remainder_in_hunk * unit_bytes as usize)
+            }
+        }
+    }
+
     fn read_hunk_v5(&mut self, comp_buf: &mut Vec<u8>, dest: &mut [u8]) -> Result<usize> {
         let map_entry = self
             .inner
@@ -372,47 +421,7 @@ impl<'a, F: Read + Seek> Hunk<'a, F> {
                         Ok(res)
                     }
                     CompressionTypeV5::CompressionParent => {
-                        let hunk_bytes = self.inner.header().hunk_size();
-                        let unit_bytes = self.inner.header().unit_bytes();
-                        if !hunk_bytes.is_multiple_of(unit_bytes) {
-                            return Err(Error::InvalidData);
-                        }
-                        let units_in_hunk = hunk_bytes / unit_bytes;
-
-                        match self.inner.parent.as_deref_mut() {
-                            None => Err(Error::RequiresParent),
-                            Some(parent) => {
-                                let mut buf = vec![0u8; hunk_bytes as usize];
-
-                                let mut parent_hunk =
-                                    parent.hunk(block_off as u32 / units_in_hunk)?;
-                                let res_1 = parent_hunk.read_hunk_in(comp_buf, &mut buf)?;
-
-                                if block_off % units_in_hunk as u64 == 0 {
-                                    dest.copy_from_slice(&buf);
-                                    return Ok(res_1);
-                                }
-
-                                let remainder_in_hunk = block_off as usize % units_in_hunk as usize;
-                                let hunk_split = (units_in_hunk as usize - remainder_in_hunk)
-                                    * unit_bytes as usize;
-
-                                dest[..hunk_split].copy_from_slice(
-                                    &buf[remainder_in_hunk * unit_bytes as usize..][..hunk_split],
-                                );
-
-                                let mut parent_hunk =
-                                    parent.hunk((block_off as u32 / units_in_hunk) + 1)?;
-                                let _res_2 = parent_hunk.read_hunk_in(comp_buf, &mut buf)?;
-
-                                dest[hunk_split..].copy_from_slice(
-                                    &buf[..remainder_in_hunk
-                                        * self.inner.header().unit_bytes() as usize],
-                                );
-                                // Parent references have no CRC.
-                                Ok(hunk_split + remainder_in_hunk * unit_bytes as usize)
-                            }
-                        }
+                        self.read_v5_parent_reference(block_off, comp_buf, dest)
                     }
                     _ => Err(Error::UnsupportedFormat),
                 }

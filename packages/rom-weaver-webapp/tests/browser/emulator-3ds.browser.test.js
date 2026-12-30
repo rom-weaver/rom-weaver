@@ -1,6 +1,6 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { createElement } from "react";
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { afterEach, expect, onTestFinished, test } from "vitest";
 import { browserRuntime } from "../../src/platform/browser/workflow-runtime.ts";
 import { disposeEntry, getEmulatorSessionState } from "../../src/public/react/emulator-session-store.ts";
 import { EmulatorTestView } from "../../src/public/react/emulator-test-view.tsx";
@@ -11,17 +11,6 @@ import { selectFileInputs } from "./patcher-test-shared.js";
 /** What the core printed, so a failure says why Azahar did not load the game. */
 const coreLog = [];
 
-// 3DS games load on Test only while alpha tools are on.
-beforeEach(() => {
-  const { dataset } = document.documentElement;
-  const alphaToolsBefore = dataset.alphaToolsEnabled;
-  dataset.alphaToolsEnabled = "true";
-  return () => {
-    if (alphaToolsBefore === undefined) delete dataset.alphaToolsEnabled;
-    else dataset.alphaToolsEnabled = alphaToolsBefore;
-  };
-});
-
 afterEach(() => {
   coreLog.length = 0;
   cleanup();
@@ -29,13 +18,12 @@ afterEach(() => {
 });
 
 const BOOT_TIMEOUT_MS = 90_000;
-/** Frames the core has to run past its start, so a core that starts and then stops still fails. */
+/** Frames the core MUST run past its start, so a core that starts and then stops still fails. */
 const RUNNING_FRAMES = 30;
 
 /**
- * Azahar keeps drawing empty frames after it fails to load a game, so a frame
- * count alone cannot show that the game runs. Its save state stays empty until
- * a game has loaded, and EmulatorJS throws on an empty one.
+ * Azahar keeps drawing empty frames after a failed load. A frame count alone cannot show the game runs.
+ * Its save state stays empty until a game has loaded, and EmulatorJS throws on an empty one.
  */
 const azaharLoadedGame = (emulator) => {
   try {
@@ -57,9 +45,8 @@ const captureCoreLog = (player) => {
 };
 
 /**
- * RetroArch repeats the screen-size line every frame while the player has no
- * size, and Azahar lists its whole save folder at start, so both would bury
- * the lines that say why a game did not load.
+ * RetroArch repeats its screen-size line every frame until the player has a size.
+ * Azahar also lists its whole save folder at start. Both would bury the lines that say why a load failed.
  */
 const LOG_NOISE = /Could not get screen dimensions|\[DIR\]|\/data\/saves\//;
 const LOG_SIGNAL =
@@ -130,14 +117,28 @@ test.each(Object.keys(fixtures))(
   BOOT_TIMEOUT_MS + 30_000,
 );
 
-test.each(["3ds", "zcci"])("Test ROM does not play a .%s game while alpha tools are off", async (extension) => {
-  document.documentElement.dataset.alphaToolsEnabled = "false";
-  const rom = await fixtures[extension]();
-  render(createElement(RomWeaverSettingsProvider, { settings: {} }, createElement(EmulatorTestView)));
-  selectFileInputs(document.getElementById("emulator-test-file-input"), [rom]);
-  await screen.findByText(/No emulator core is available for this file/, {}, { timeout: BOOT_TIMEOUT_MS });
-  expect(getEmulatorSessionState().entries).toHaveLength(0);
-});
+test(
+  "the player repeats the 3DS core's speed line on the page's console",
+  async () => {
+    // The app log records this page's console, not the player frame's.
+    const perfLines = [];
+    const nativeDebug = console.debug;
+    console.debug = (...args) => {
+      if (typeof args[0] === "string" && args[0].startsWith("[azahar-perf]")) perfLines.push(args[0]);
+      nativeDebug.apply(console, args);
+    };
+    onTestFinished(() => {
+      console.debug = nativeDebug;
+    });
+    render(createElement(RomWeaverSettingsProvider, { settings: {} }, createElement(EmulatorTestView)));
+    selectFileInputs(document.getElementById("emulator-test-file-input"), [fixtures["3dsx"]()]);
+    await expect.poll(() => perfLines.length, { timeout: BOOT_TIMEOUT_MS }).toBeGreaterThan(0);
+    expect(perfLines[0]).toMatch(
+      /^\[azahar-perf\] speed \d+% \(\d+\.\d fps\), busy ms\/frame CPU \d+\.\d GPU \d+\.\d audio \d+\.\d, .*, cores \d+$/,
+    );
+  },
+  BOOT_TIMEOUT_MS + 30_000,
+);
 
 test("Test ROM stops an encrypted 3DS game with a message instead of a black screen", async () => {
   const bytes = build3dsCciTestProgram();

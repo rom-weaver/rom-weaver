@@ -1,4 +1,6 @@
-use super::selection_resolution::{SelectionExtract, SelectionResolutionOptions};
+use super::selection_resolution::{
+    ExtractSelectionRequest, SelectionExtract, SelectionResolutionOptions,
+};
 use super::*;
 use rom_weaver_core::{VALIDATION_CODE_EXTRACT_NO_CONTAINER, ValidationCodeError};
 
@@ -77,7 +79,7 @@ impl CliApp {
             no_ignore = args.no_ignore,
             no_nested_extract = args.no_nested_extract,
             force = args.force,
-            threads = %args.threads,
+            threads = %args.threading.threads,
             "starting extract command"
         );
         let ExtractCommand {
@@ -93,7 +95,7 @@ impl CliApp {
             checksum,
             checksum_rom,
             probe,
-            threads,
+            threading: ThreadArgs { threads },
         } = args;
         let kind_filter = Self::archive_entry_kind_filter(rom_filter, patch_filter);
         // `--checksum` hashes every output; `--checksum-rom` hashes only ROM-like outputs and is
@@ -136,21 +138,7 @@ impl CliApp {
             }
         };
         if let Some(parent) = parent.as_deref() {
-            let refusal = self
-                .require_readable_file(
-                    OperationFamily::Container,
-                    None,
-                    parent,
-                    context.single_thread_execution(),
-                )
-                .or_else(|| {
-                    Self::reject_chd_parent_for_non_chd(
-                        "extract",
-                        Some(handler.as_ref()),
-                        Some(parent),
-                        &source,
-                    )
-                });
+            let refusal = self.extract_parent_failure(&source, Some(parent), handler.as_ref());
             if let Some(report) = refusal {
                 remove_created_empty_dirs(&created_dirs);
                 return self.finish("extract", report);
@@ -158,11 +146,11 @@ impl CliApp {
         }
 
         let (extract_split_bin, split_bin_warning) =
-            if split_bin && !handler.descriptor().matches_name("chd") {
+            if split_bin && !Self::honors_split_bin(handler.as_ref()) {
                 (
                     false,
                     Some(format!(
-                        "ignored --split-bin for non-CHD input; matched `{}`",
+                        "ignored --split-bin for non-disc input; matched `{}`",
                         handler.descriptor().name
                     )),
                 )
@@ -202,6 +190,13 @@ impl CliApp {
         self.finish("extract", report)
     }
 
+    /// Whether `--split-bin` changes what `handler` writes.
+    pub(super) fn honors_split_bin(handler: &dyn ContainerHandler) -> bool {
+        ["chd", "cue", "gdi", "pbp"]
+            .iter()
+            .any(|name| handler.descriptor().matches_name(name))
+    }
+
     /// Checks the input and output paths, then finds the container handler for the input.
     fn probe_extract_source(
         &self,
@@ -230,6 +225,21 @@ impl CliApp {
         self.probe_extract_container(source, probe_threads)
     }
 
+    /// The failure for a missing `--parent`, or for an input that is not a CHD that `--parent`
+    /// applies to. A dry run checks it too.
+    pub(super) fn extract_parent_failure(
+        &self,
+        source: &Path,
+        parent: Option<&Path>,
+        handler: &dyn ContainerHandler,
+    ) -> Option<OperationReport> {
+        let parent = parent?;
+        self.require_readable_file(OperationFamily::Container, None, parent, None)
+            .or_else(|| {
+                Self::reject_chd_parent_for_non_chd("extract", Some(handler), Some(parent), source)
+            })
+    }
+
     /// Finds the container handler for a readable extract input.
     pub(super) fn probe_extract_container(
         &self,
@@ -251,6 +261,10 @@ impl CliApp {
             )));
         }
 
+        // `.cue`/`.gdi` are not registered containers, so only `extract` reads them as one.
+        if let Some(handler) = rom_weaver_containers::disc_sheet_extract_handler(source) {
+            return Ok(handler);
+        }
         self.containers.probe_for_extract(source).ok_or_else(|| {
             Box::new(OperationReport::failed(
                 OperationFamily::Container,
@@ -293,18 +307,20 @@ impl CliApp {
         // payload paths instead of every entry: keep unambiguous payloads whole, otherwise prompt the
         // host (the same resolution is applied per nested level during the descent below). This is
         // what lets the browser "just extract" with no separate `list` command.
-        let selections = match self.resolved_extract_selections(
+        let request = ExtractSelectionRequest {
             handler,
-            run.source,
-            selections,
-            SelectionResolutionOptions {
+            source: run.source,
+            raw_selections: selections,
+            options: SelectionResolutionOptions {
                 kind_filter: run.kind_filter,
                 split_bin: run.split_bin,
                 ignore_common_files: run.ignore_common_files,
                 source_label: "extract input",
             },
-            run.context,
-        ) {
+            // The browser's selection dialog has no such choice.
+            offer_all_files: cfg!(not(target_arch = "wasm32")),
+        };
+        let selections = match self.resolved_extract_selections(request, run.context) {
             Ok(selections) => selections,
             Err(error) => {
                 return OperationReport::failed_with_error(
@@ -426,17 +442,21 @@ impl CliApp {
     /// `ingest` so the browser gets identical "just extract the right payload" behavior.
     pub(super) fn resolved_extract_selections(
         &self,
-        handler: &dyn ContainerHandler,
-        source: &Path,
-        raw_selections: Vec<String>,
-        options: SelectionResolutionOptions<'_>,
+        request: ExtractSelectionRequest<'_>,
         context: &OperationContext,
     ) -> Result<Vec<String>> {
+        let ExtractSelectionRequest {
+            handler,
+            source,
+            raw_selections,
+            options,
+            offer_all_files,
+        } = request;
         if !(self.interactive_selection_enabled && raw_selections.is_empty()) {
             return Ok(raw_selections);
         }
-        let resolved =
-            self.resolve_extract_payload_selections(handler, source, options, context)?;
+        let entries = Self::list_selection_entries(handler, source, options.split_bin, context)?;
+        let resolved = self.choose_listed_payloads(&entries, source, options, offer_all_files)?;
         if resolved.is_empty() {
             Ok(raw_selections)
         } else {

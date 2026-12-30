@@ -12,7 +12,11 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
-#[cfg(all(target_os = "linux", target_arch = "x86_64", target_env = "gnu"))]
+mod replaceable;
+
+use replaceable::{ensure_replaceable, replacement_refusal};
+
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 const PLATFORM: &str = "linux-x64-gnu";
 #[cfg(all(target_os = "macos", target_arch = "x86_64"))]
 const PLATFORM: &str = "darwin-x64";
@@ -21,7 +25,7 @@ const PLATFORM: &str = "darwin-arm64";
 #[cfg(all(target_os = "windows", target_arch = "x86_64"))]
 const PLATFORM: &str = "win32-x64";
 #[cfg(not(any(
-    all(target_os = "linux", target_arch = "x86_64", target_env = "gnu"),
+    all(target_os = "linux", target_arch = "x86_64"),
     all(
         target_os = "macos",
         any(target_arch = "x86_64", target_arch = "aarch64")
@@ -52,7 +56,8 @@ enum EmulatorSubcommand {
 
 #[derive(Debug, Args)]
 struct InstallCommand {
-    /// Install a local runtime archive instead of downloading this release's pack.
+    /// Install a local runtime archive instead of downloading this release's pack. Replaces a
+    /// runtime that is already installed.
     #[arg(long, value_name = "FILE", requires = "sha256")]
     archive: Option<PathBuf>,
     /// Expected SHA-256 of the local archive.
@@ -61,6 +66,10 @@ struct InstallCommand {
     /// Install in this directory instead of the versioned user data directory.
     #[arg(long, value_name = "DIR")]
     runtime_dir: Option<PathBuf>,
+    /// Install again over a runtime that is already installed, such as a damaged one. A directory
+    /// that holds other files is not replaced.
+    #[arg(long)]
+    force: bool,
 }
 
 #[derive(Debug)]
@@ -129,8 +138,41 @@ fn invalid(message: impl Into<String>) -> RomWeaverError {
     RomWeaverError::Validation(message.into())
 }
 
+/// The newest glibc the Linux runtime may ask for. A test keeps it equal to the
+/// limit in `scripts/emulator-runtime/verify-dependencies.mjs`.
+const LINUX_RUNTIME_GLIBC: (u32, u32) = (2, 35);
+const LINUX_LOADER: &str = "/lib64/ld-linux-x86-64.so.2";
+const MAX_LIBC_BYTES: u64 = 64 * 1024 * 1024;
+
+/// The version from the banner that every glibc `libc.so.6` carries.
+fn glibc_version(libc: &[u8]) -> Option<(u32, u32)> {
+    const MARKER: &[u8] = b"release version ";
+    let start = libc.windows(MARKER.len()).position(|part| part == MARKER)? + MARKER.len();
+    let banner = libc[start..].get(..16).unwrap_or(&libc[start..]);
+    let mut numbers = banner
+        .split(|byte| !byte.is_ascii_digit())
+        .map(|digits| std::str::from_utf8(digits).ok()?.parse().ok());
+    Some((numbers.next()??, numbers.next()??))
+}
+
+/// The Linux runtime is a glibc program. A static musl CLI also runs on systems
+/// without glibc or with an older one, where that runtime could not start.
+/// A host whose glibc version cannot be read is accepted.
+fn unusable_glibc(loader: &Path, loader_required: bool) -> bool {
+    let Ok(loader) = loader.canonicalize() else {
+        return loader_required;
+    };
+    // glibc installs `libc.so.6` next to its loader.
+    read_bounded(&loader.with_file_name("libc.so.6"), MAX_LIBC_BYTES)
+        .ok()
+        .and_then(|libc| glibc_version(&libc))
+        .is_some_and(|version| version < LINUX_RUNTIME_GLIBC)
+}
+
 fn supported_host() -> Result<()> {
-    if PLATFORM == "unsupported" {
+    let glibc_unusable = cfg!(target_os = "linux")
+        && unusable_glibc(Path::new(LINUX_LOADER), cfg!(target_env = "musl"));
+    if PLATFORM == "unsupported" || glibc_unusable {
         return Err(invalid(
             "native ROM testing supports Linux x64/glibc, macOS x64/arm64, and Windows x64; use browser Test on this host",
         ));
@@ -233,9 +275,7 @@ pub(crate) fn resolve(directory: Option<&Path>) -> Result<EmulatorRuntime> {
         )));
     }
     let root = fs::canonicalize(&directory).io_op(IoOp::Inspect, &directory)?;
-    let manifest_path = checked_file(&root, "manifest.json")?;
-    let manifest: Manifest = serde_json::from_slice(&read_bounded(&manifest_path, 1024 * 1024)?)
-        .map_err(|error| invalid(format!("invalid runtime manifest: {error}")))?;
+    let manifest = read_manifest(&root)?;
     if !matches!(manifest.schema_version, 1 | 2)
         || manifest.platform != PLATFORM
         || manifest.cores.is_empty()
@@ -540,6 +580,45 @@ fn published_digest(checksum: &[u8], archive_name: &str) -> Result<String> {
     Ok(digest.to_owned())
 }
 
+fn read_manifest(root: &Path) -> Result<Manifest> {
+    let path = checked_file(root, "manifest.json")?;
+    serde_json::from_slice(&read_bounded(&path, 1024 * 1024)?)
+        .map_err(|error| invalid(format!("invalid runtime manifest: {error}")))
+}
+
+/// Put the verified runtime from `staging` in place of the one in `directory`. The old one comes
+/// back if that fails.
+fn replace_runtime(staging: &Path, directory: &Path, temporary: &TempPathAllocator) -> Result<()> {
+    let replaced = temporary.next_path("emulator-runtime-replaced", None);
+    fs::rename(directory, &replaced).io_op(IoOp::Write, directory)?;
+    if let Err(error) = fs::rename(staging, directory).io_op(IoOp::Write, directory) {
+        fs::rename(&replaced, directory).io_op(IoOp::Write, directory)?;
+        return Err(error);
+    }
+    tracing::debug!(path = %directory.display(), "replaced the installed emulator runtime");
+    if let Err(error) = fs::remove_dir_all(&replaced) {
+        tracing::warn!(path = %replaced.display(), %error, "failed to remove the replaced emulator runtime");
+    }
+    Ok(())
+}
+
+/// The error for a runtime that is installed and does not verify, with the way to replace it.
+fn unusable_runtime_error(error: RomWeaverError, directory: &Path) -> RomWeaverError {
+    // The new error adds the kind prefix, so the reason goes in without its own.
+    let reason = match error {
+        RomWeaverError::Validation(reason) => reason,
+        other => other.to_string(),
+    };
+    // `--force` is only a way on for a directory that it replaces.
+    match replacement_refusal(directory) {
+        Ok(None) => invalid(format!(
+            "{reason}; run `rom-weaver emulator install --force` to install the runtime again"
+        )),
+        Ok(Some(refusal)) => invalid(format!("{reason}; {refusal}")),
+        Err(error) => invalid(format!("{reason}; {error}")),
+    }
+}
+
 fn install(args: &InstallCommand, dry_run: bool) -> Result<Value> {
     supported_host()?;
     let directory = runtime_directory(args.runtime_dir.as_deref())?;
@@ -551,7 +630,26 @@ fn install(args: &InstallCommand, dry_run: bool) -> Result<Value> {
     if let Some(digest) = &args.sha256
         && !hex_digest(digest, 64)
     {
-        return Err(invalid("--sha256 requires exactly 64 hexadecimal digits"));
+        return Err(RomWeaverError::usage(
+            "--sha256 requires exactly 64 hexadecimal digits",
+        ));
+    }
+    // An explicit archive is an install request, so it replaces an installed runtime, like
+    // `--force`.
+    let reinstall = args.force || args.archive.is_some();
+    let installed = directory.try_exists()?;
+    if installed && reinstall {
+        ensure_replaceable(&directory)?;
+    }
+    if installed && !reinstall {
+        let runtime =
+            resolve(Some(&directory)).map_err(|error| unusable_runtime_error(error, &directory))?;
+        let mut report = runtime_report(&runtime, "Emulator runtime is already installed");
+        if dry_run {
+            report["dry_run"] = json!(true);
+            report["writes"] = json!([]);
+        }
+        return Ok(report);
     }
     if dry_run {
         return Ok(
@@ -560,19 +658,12 @@ fn install(args: &InstallCommand, dry_run: bool) -> Result<Value> {
             "downloads": if args.archive.is_none() { vec![url.clone(), format!("{url}.sha256")] } else { vec![] }}),
         );
     }
-    if directory.try_exists()? {
-        let runtime = resolve(Some(&directory))?;
-        return Ok(runtime_report(
-            &runtime,
-            "Emulator runtime is already installed",
-        ));
-    }
     let (bytes, digest) = if let Some(path) = &args.archive {
         (
             read_bounded(path, MAX_ARCHIVE_BYTES)?,
             args.sha256
                 .clone()
-                .ok_or_else(|| invalid("--archive requires --sha256"))?,
+                .ok_or_else(|| RomWeaverError::usage("--archive requires --sha256"))?,
         )
     } else {
         let checksum = download(&format!("{url}.sha256"), 1024)?;
@@ -584,6 +675,12 @@ fn install(args: &InstallCommand, dry_run: bool) -> Result<Value> {
             "runtime archive SHA-256 does not match; nothing installed",
         ));
     }
+    // Replace the directory a link names, not the link.
+    let directory = if installed {
+        fs::canonicalize(&directory).io_op(IoOp::Inspect, &directory)?
+    } else {
+        directory
+    };
     let parent = directory
         .parent()
         .filter(|path| !path.as_os_str().is_empty())
@@ -591,24 +688,21 @@ fn install(args: &InstallCommand, dry_run: bool) -> Result<Value> {
     fs::create_dir_all(parent).io_op(IoOp::CreateDir, parent)?;
     let temporary = TempPathAllocator::new(parent.to_path_buf());
     let staging = temporary.next_path("emulator-runtime", None);
-    let mut builder = fs::DirBuilder::new();
-    builder.recursive(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::DirBuilderExt;
-        builder.mode(0o700);
-    }
-    builder.create(&staging).io_op(IoOp::CreateDir, &staging)?;
+    rom_weaver_core::create_private_dir_all(&staging).io_op(IoOp::CreateDir, &staging)?;
     unpack(&bytes, &staging)?;
     resolve(Some(&staging))?;
     rom_weaver_core::process_cancellation_token().check()?;
-    if directory.try_exists()? {
-        return Err(invalid(format!(
-            "runtime destination already exists: {}",
-            directory.display()
-        )));
+    if installed {
+        replace_runtime(&staging, &directory, &temporary)?;
+    } else {
+        if directory.try_exists()? {
+            return Err(invalid(format!(
+                "runtime destination already exists: {}",
+                directory.display()
+            )));
+        }
+        fs::rename(&staging, &directory).io_op(IoOp::Write, &directory)?;
     }
-    fs::rename(&staging, &directory).io_op(IoOp::Write, &directory)?;
     let runtime = resolve(Some(&directory))?;
     tracing::info!(path = %runtime.root.display(), "installed emulator runtime");
     Ok(runtime_report(&runtime, "Installed the emulator runtime"))
@@ -644,7 +738,7 @@ pub(crate) fn run(command: &EmulatorCommand, dry_run: bool) -> Result<Value> {
 #[cfg(all(
     test,
     any(
-        all(target_os = "linux", target_arch = "x86_64", target_env = "gnu"),
+        all(target_os = "linux", target_arch = "x86_64"),
         all(
             target_os = "macos",
             any(target_arch = "x86_64", target_arch = "aarch64")

@@ -1,4 +1,5 @@
 import type { N64ByteOrderTarget, RomHeaderInfo } from "../../wasm/generated/rom-weaver-rust-types.d.ts";
+import { getFileNameParts } from "../path-utils.ts";
 import type { RomHeaderEdit } from "../runtime/wasm-rom-header-commands.ts";
 
 /** One header edit the ROM supports, with the name its output gets. */
@@ -10,26 +11,15 @@ const N64_ORDERS: readonly { id: N64ByteOrderTarget; order: NonNullable<RomHeade
   { id: "n64", order: "little-endian" },
 ];
 
-const splitFileName = (fileName: string) => {
-  const dot = fileName.lastIndexOf(".");
-  return dot > 0
-    ? { extension: fileName.slice(dot + 1), stem: fileName.slice(0, dot) }
-    : { extension: "", stem: fileName || "rom" };
-};
-
-const withExtension = (stem: string, extension: string) => (extension ? `${stem}.${extension}` : stem);
-
-/** A new name in another extension, or the same extension with a suffix when that would be the input's own name. */
-const renamed = (fileName: string, extension: string, suffix: string) => {
-  const parts = splitFileName(fileName);
-  return parts.extension.toLowerCase() === extension
-    ? withExtension(`${parts.stem} (${suffix})`, parts.extension)
-    : withExtension(parts.stem, extension);
-};
-
 const suffixed = (fileName: string, suffix: string) => {
-  const parts = splitFileName(fileName);
-  return withExtension(`${parts.stem} (${suffix})`, parts.extension);
+  const { extension, stem } = getFileNameParts(fileName, "rom");
+  return `${stem} (${suffix})${extension}`;
+};
+
+/** A name with the new extension. An input that already has it gets a suffix instead. */
+const renamed = (fileName: string, extension: string, suffix: string) => {
+  const parts = getFileNameParts(fileName, "rom");
+  return parts.extension.toLowerCase() === `.${extension}` ? suffixed(fileName, suffix) : `${parts.stem}.${extension}`;
 };
 
 const STREAM_CODEC_EXTENSION = /(?<!\.tar)\.(?:gz|bz2|xz|zst|lz4)$/i;

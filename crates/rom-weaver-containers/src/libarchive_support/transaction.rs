@@ -5,7 +5,12 @@ use std::{
     fs::{self, DirBuilder, File, OpenOptions},
     io::Write,
     path::{Path, PathBuf},
-    sync::atomic::{AtomicU64, Ordering},
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        mpsc::{self, RecvTimeoutError},
+    },
+    thread,
+    time::Duration,
 };
 
 #[cfg(target_family = "wasm")]
@@ -16,14 +21,18 @@ use std::time::SystemTime;
 use rom_weaver_core::{
     CancellationToken, Result, RomWeaverError, complete_in_progress_output,
     process_cancellation_token, register_in_progress_output, register_live_temp_dir,
-    register_originals_dir, unregister_live_temp_dir, unregister_originals_dir,
-    with_output_creation,
+    register_originals_dir, report_output_creation_progress, unregister_live_temp_dir,
+    unregister_originals_dir, with_output_creation,
 };
 use tracing::trace;
 
 use super::LibarchiveExtractTask;
 #[cfg(target_family = "wasm")]
 use crate::constants::LIBARCHIVE_EXTRACT_IO_BUFFER_BYTES;
+
+/// Time between two looks at a staging removal. It must stay well under the time a forced exit
+/// waits without progress.
+const STAGING_REMOVAL_POLL_INTERVAL: Duration = Duration::from_millis(100);
 
 #[cfg(windows)]
 fn extract_path_metadata_is_link(metadata: &fs::Metadata) -> bool {
@@ -276,7 +285,7 @@ fn install_staged_no_overwrite(staged_path: &Path, destination_path: &Path) -> s
     move_extract_file_create_new(staged_path, destination_path)
 }
 
-/// The original keeps its name until its replacement is renamed over it, so even a killed run
+/// The original keeps its name until its replacement is renamed over it. Even a killed run
 /// leaves a file there. A filesystem without hard links moves it away instead.
 #[cfg(unix)]
 fn backup_extract_output(source: &Path, backup: &Path) -> std::io::Result<()> {
@@ -371,9 +380,9 @@ impl<'a> LibarchiveExtractTransaction<'a> {
         })
     }
 
-    /// Creates the private staging directory with its `new` and `old` directories, and tracks
-    /// them for a forced second Ctrl-C, which skips `Drop`. Only `new` may go with its content.
-    /// `old` holds the user's originals, so it and the staging directory go only when empty.
+    /// Creates the private staging directory with its `new` and `old` directories, tracked for a
+    /// forced second Ctrl-C, which skips `Drop`. Only `new` may go with its content. `old` holds
+    /// the user's originals, so it and the staging directory go only when empty.
     fn create_staging_dirs(
         root_path: &Path,
         format_name: &str,
@@ -604,6 +613,7 @@ impl<'a> LibarchiveExtractTransaction<'a> {
                     backup_path.display()
                 ));
             }
+            report_output_creation_progress();
         }
         for path in self.created_destination_dirs.drain(..).rev() {
             if let Err(error) = fs::remove_dir(&path)
@@ -622,7 +632,8 @@ impl<'a> LibarchiveExtractTransaction<'a> {
     }
 
     /// Installs every decoded file, or puts back what was there. A forced second Ctrl-C waits for
-    /// this, up to a limit, so it does not end the process with some originals moved away.
+    /// this while it keeps reporting progress. That stops the process from ending with some
+    /// originals moved away.
     pub(super) fn commit(&mut self, tasks: &[LibarchiveExtractTask]) -> Result<()> {
         let cancel = process_cancellation_token();
         with_output_creation(&cancel, || {
@@ -667,6 +678,7 @@ impl<'a> LibarchiveExtractTransaction<'a> {
         for task in tasks.iter().filter(|task| !task.is_dir) {
             cancel.check()?;
             self.commit_file(task)?;
+            report_output_creation_progress();
         }
         Ok(())
     }
@@ -677,23 +689,58 @@ impl<'a> LibarchiveExtractTransaction<'a> {
             return;
         }
         self.staging_removed = true;
-        if !self.preserve_staging
-            && let Err(error) = fs::remove_dir_all(&self.staging_dir)
-        {
-            trace!(
-                format = self.format_name,
-                staging_dir = %self.staging_dir.display(),
-                %error,
-                "archive extract staging removal failed"
-            );
-        }
         if !self.preserve_staging {
+            if let Err(error) = remove_dir_all_reporting_progress(
+                &self.staging_dir,
+                [&self.staged_outputs_dir, &self.backup_dir],
+            ) {
+                trace!(
+                    format = self.format_name,
+                    staging_dir = %self.staging_dir.display(),
+                    %error,
+                    "archive extract staging removal failed"
+                );
+            }
             unregister_originals_dir(&self.backup_dir);
         }
         unregister_live_temp_dir(&self.staged_outputs_dir);
         complete_in_progress_output(&self.backup_dir);
         complete_in_progress_output(&self.staging_dir);
     }
+}
+
+/// Removes `dir` with `remove_dir_all`, which never deletes through a link, and reports progress
+/// while `flat_dirs` lose entries, so a forced exit waits for a large removal.
+fn remove_dir_all_reporting_progress(dir: &Path, flat_dirs: [&Path; 2]) -> std::io::Result<()> {
+    // The browser has no forced exit.
+    if cfg!(target_family = "wasm") {
+        return fs::remove_dir_all(dir);
+    }
+    let (removal_running, removal_done) = mpsc::channel::<()>();
+    thread::scope(|scope| {
+        let watcher = thread::Builder::new().spawn_scoped(scope, move || {
+            let mut previous = usize::MAX;
+            while removal_done.recv_timeout(STAGING_REMOVAL_POLL_INTERVAL)
+                == Err(RecvTimeoutError::Timeout)
+            {
+                let remaining = flat_dirs
+                    .iter()
+                    .filter_map(|flat_dir| fs::read_dir(flat_dir).ok())
+                    .map(Iterator::count)
+                    .sum();
+                if remaining < previous {
+                    report_output_creation_progress();
+                }
+                previous = remaining;
+            }
+        });
+        if let Err(error) = watcher {
+            trace!(%error, "archive extract staging removal progress is not reported");
+        }
+        let removal = fs::remove_dir_all(dir);
+        drop(removal_running);
+        removal
+    })
 }
 
 impl Drop for LibarchiveExtractTransaction<'_> {

@@ -22,7 +22,7 @@ pub struct ProbeCommand {
         not(target_arch = "wasm32"),
         arg(
             long = "split-bin",
-            help = "List per-track BIN files for a CD-format CHD"
+            help = "List per-track BIN files for a CD-format CHD or a PBP"
         )
     )]
     #[serde(default)]
@@ -50,7 +50,7 @@ pub struct ProbeCommand {
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
     pub disc_id: bool,
     /// Read a cartridge ROM's internal header into `details.rom_info`. The command line always
-    /// does. Hosts ask for it, because checking the header's checksum reads the whole ROM.
+    /// does. It is opt-in elsewhere, because checking the header's checksum reads the whole ROM.
     #[cfg_attr(not(target_arch = "wasm32"), arg(skip = true))]
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]

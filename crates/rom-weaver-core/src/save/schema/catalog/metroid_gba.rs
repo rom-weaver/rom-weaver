@@ -134,7 +134,7 @@ const ZERO_BEAMS: usize = 0x1a8;
 const ZERO_BEAMS_ACTIVE: usize = 0x1a9;
 const ZERO_SUIT_ITEMS: usize = 0x1aa;
 const ZERO_SUIT_ITEMS_ACTIVE: usize = 0x1ab;
-// The game keeps Plasma Beam, Space Jump, and Gravity Suit off until Samus is fully powered.
+// Plasma Beam, Space Jump, and Gravity Suit stay off until Samus is fully powered.
 const ZERO_UNKNOWN_BEAMS: u8 = 1 << 3;
 const ZERO_UNKNOWN_SUIT_ITEMS: u8 = (1 << 2) | (1 << 5);
 const ZERO_SUPPLIES: [Supply; 4] = [
@@ -312,7 +312,7 @@ fn game((id, name): (&str, &str), records: Records, description: &str) -> GameDe
     }
 }
 
-/// Sum of the record's words with the stored sum read as zero and its complement as all ones.
+/// Sums the record's words. The stored sum counts as zero, and its complement as all ones.
 fn record_checksum(bytes: &[u8], start: usize, length: usize) -> u32 {
     (0..length).step_by(4).fold(0_u32, |sum, offset| {
         sum.wrapping_add(match offset {
@@ -496,7 +496,7 @@ mod tests {
         bytes[at..at + value.len()].copy_from_slice(value);
     }
 
-    // Sums the words as the games do: with the stored sum at 0 and its complement at -1.
+    // Sums the words as the games do. The stored sum counts as 0, and its complement as -1.
     fn seal(record: &mut [u8]) {
         put(record, 0x10, &[0, 0, 0, 0, 0xff, 0xff, 0xff, 0xff]);
         let (mut sum, mut at) = (0_u32, 0);

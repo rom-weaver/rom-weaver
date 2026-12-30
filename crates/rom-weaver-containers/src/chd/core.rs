@@ -32,7 +32,7 @@ impl ChdContainerHandler {
         &self,
         context: &OperationContext,
         execution: &ThreadExecution,
-        command: &'static str,
+        (format, command): (&'static str, &'static str),
         stage: &'static str,
         total_bytes: u64,
         label: String,
@@ -56,7 +56,7 @@ impl ChdContainerHandler {
                 total_bytes,
                 ContainerByteProgress {
                     command,
-                    format: CHD.name,
+                    format,
                     stage,
                     label: label.as_str(),
                     thread_execution: Some(&execution),
@@ -395,8 +395,8 @@ impl ChdContainerHandler {
             )));
         }
         if codecs[0] == ChdCodec::NONE && codecs.len() > 1 {
-            return Err(RomWeaverError::Validation(
-                "chd codec `store` cannot be combined with additional codecs".to_string(),
+            return Err(RomWeaverError::usage(
+                "chd codec `store` cannot be combined with additional codecs",
             ));
         }
         if codecs
@@ -405,9 +405,8 @@ impl ChdContainerHandler {
             .skip(1)
             .any(|(_, codec)| *codec == ChdCodec::AVHUFF)
         {
-            return Err(RomWeaverError::Validation(
-                "chd codec `avhuff` must be the first codec when multiple codecs are provided"
-                    .to_string(),
+            return Err(RomWeaverError::usage(
+                "chd codec `avhuff` must be the first codec when multiple codecs are provided",
             ));
         }
         let primary_codec = codecs[0];
@@ -518,7 +517,7 @@ impl ChdContainerHandler {
     }
 
     pub(super) fn unsupported_codec_error(codec_name: &str) -> RomWeaverError {
-        RomWeaverError::Validation(format!(
+        RomWeaverError::usage(format!(
             "unsupported chd codec `{codec_name}`; {}",
             Self::SUPPORTED_CODEC_CLAUSE
         ))
@@ -557,14 +556,14 @@ impl ChdContainerHandler {
         };
 
         let Some((min, max)) = range else {
-            return Err(RomWeaverError::Validation(format!(
+            return Err(RomWeaverError::usage(format!(
                 "chd codec `{codec_label}` does not accept --level"
             )));
         };
         if (min..=max).contains(&level) {
             Ok(level)
         } else {
-            Err(RomWeaverError::Validation(format!(
+            Err(RomWeaverError::usage(format!(
                 "chd codec `{codec_label}` level `{level}` is out of range; expected {min}..={max}"
             )))
         }
@@ -613,11 +612,11 @@ impl ChdContainerHandler {
         parent: Option<&Path>,
         header: ChdHeader,
         media_kind: ChdMediaKind,
-    ) -> rom_weaver_checksum::RomIdentity {
+    ) -> (rom_weaver_checksum::RomIdentity, Option<String>) {
         let frame_bytes = match media_kind {
             ChdMediaKind::CdRom | ChdMediaKind::GdRom => Some(Self::CD_FRAME_BYTES as usize),
             ChdMediaKind::Raw | ChdMediaKind::HardDisk | ChdMediaKind::Dvd => None,
-            ChdMediaKind::Av => return rom_weaver_checksum::RomIdentity::default(),
+            ChdMediaKind::Av => return Default::default(),
         };
         // With subcode interleaved, the raw prefix must be proportionally larger
         // than the user-data prefix the detector needs.
@@ -663,7 +662,7 @@ impl ChdContainerHandler {
             Ok(prefix) => prefix,
             Err(error) => {
                 trace!(%error, "chd probe: decoded prefix read failed; skipping identity");
-                return rom_weaver_checksum::RomIdentity::default();
+                return Default::default();
             }
         };
         let (user_data, user_total_len, extension) = match frame_bytes {
@@ -696,7 +695,8 @@ impl ChdContainerHandler {
             trace!(detected = ?identity.disc_format, "chd probe: GD-ROM metadata overrides sniffed medium");
             identity.disc_format = Some(rom_weaver_checksum::DiscFormat::GdRom);
         }
-        identity
+        let game_code = rom_weaver_checksum::detect_disc_game_code(&user_data);
+        (identity, game_code)
     }
 
     pub(super) fn header_sha1_hex(&self, header: ChdHeader) -> Option<String> {

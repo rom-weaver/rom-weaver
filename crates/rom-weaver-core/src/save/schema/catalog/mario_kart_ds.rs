@@ -215,7 +215,6 @@ const UNLOCK_FLAGS: [(&str, &str); 24] = [
     ("rob", "R.O.B."),
 ];
 
-/// Returns the key word for word `index` of a section with first key `first`.
 fn key_word(first: usize, index: usize) -> u32 {
     let a = index / (TABLE_B.len() * TABLE_C.len());
     KEY_TABLE[(first + a / TABLE_A.len()) % KEY_TABLE.len()]

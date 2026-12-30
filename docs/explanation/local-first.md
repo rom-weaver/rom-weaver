@@ -36,12 +36,7 @@ Large intermediate files are written to browser-managed local storage while a jo
 
 The browser reads your selected files and produces a separate result. Every browser workflow leaves the selected input unchanged except one: Playlist saving into a folder you allowed it to change.
 
-The **in folder** format of Playlist needs write access to the game's folder, and its **Rename** choice decides what it changes there:
-
-- **Keep the names** adds only the playlist file. The discs keep their names, and the playlist never replaces a file that already exists.
-- **Rename discs and save playlist** renames the original disc and track files in place and rewrites every affected `.cue` and `.gdi` sheet to name the renamed tracks.
-
-The **.zip** format never touches the folder: its **Rename** choice renames copies inside the ZIP. A rename in the folder that stops partway, for example because the tab closed, can leave the folder half renamed; [Make an M3U playlist](../how-to/make-playlist-browser.md#recover-an-interrupted-rename) covers recovery.
+Playlist can add a playlist file to a game folder you open. It can also rename the original disc and track files there. When it renames them, it also rewrites the `.cue` and `.gdi` sheets that name them. A rename that stops partway, for example because the tab closed, can leave the folder half renamed. When it saves a ZIP instead, it only renames copies. [Make an M3U playlist](../how-to/make-playlist-browser.md#rename-the-discs) covers the choices and [recovery](../how-to/make-playlist-browser.md#recover-an-interrupted-rename).
 
 The CLI can modify files when explicitly requested: `trim --in-place` rewrites its source, and `--force` permits overwriting an existing output. [Trim a ROM from the CLI](../how-to/cli-trim.md) documents those choices. A preserved clean original remains useful for later patches.
 

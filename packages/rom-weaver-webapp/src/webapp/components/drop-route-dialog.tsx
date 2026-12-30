@@ -13,6 +13,7 @@ import {
   planDropRedirect,
 } from "../../public/react/drop-destination.ts";
 import { planRomChoices } from "../../public/react/drop-choices.ts";
+import { isPlayableFileName } from "../../public/react/remote-search.ts";
 import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 import type { WebappView } from "../webapp-state-types.ts";
 
@@ -27,7 +28,7 @@ const logger = createLogger("drop-route-dialog");
 
 type DropRouteRequest = {
   chooseDestination?: boolean;
-  /** Set when the files are one disc that converts, such as a cue sheet with its tracks. */
+  /** Set for files forming one convertible disc, such as a cue sheet with tracks. */
   conversion?: ConversionDestination;
   /** Listed names for `files`, index for index; without them each file is judged by name. */
   entries?: DropEntry[];
@@ -36,7 +37,9 @@ type DropRouteRequest = {
   from: WebappView;
   /** Distinguishes requests so each one opens on its first step. */
   id: number;
-  /** `from` can use none of the files, so its page is the last choice rather than one of the jobs. */
+  /** `files` is a file still on the visitor's server, known by name only. */
+  serverFile?: boolean;
+  /** `from` can use none of the files. Its page is the last choice, not one of the jobs. */
   wrongPage?: boolean;
 };
 
@@ -48,7 +51,7 @@ type DropRouteDialogProps = {
   /** The workflow's navigation icon, shown beside its choice. */
   iconFor?: (view: WebappView) => ReactNode;
   /** The nav label of a workflow that has no route-specific name here. */
-  labelFor: (view: WebappView) => string;
+  labelFor: (view: WebappView, localizer: Localizer) => string;
   onCancel: () => void;
   onDeliver: (view: WebappView, files: File[]) => void;
   request: DropRouteRequest;
@@ -72,7 +75,7 @@ const PAGE_NAMES: Partial<Record<WebappView, MessageId>> = {
   weave: "ui.find.weavesApplyPatch",
 };
 
-// One ROM: every job that works for it, each naming what the file ends up as.
+// One ROM: every job that works for it, each naming what the file becomes.
 const askAboutRom = (names: string[], conversion: ConversionDestination | undefined, build: QuestionBuilders) => {
   const isDisc = !!conversion;
   return build.ask(
@@ -93,6 +96,7 @@ const askDestination = (
   if (counts.weaves > 0) {
     return ask("ui.drop.routeWeaveTitle", message("ui.drop.routeWeaveBody"), [
       option("patcher", "ui.drop.noteApplyWeave"),
+      option("test", "ui.drop.notePlayWeave"),
       option("weave", "ui.drop.noteEditWeave"),
     ]);
   }
@@ -171,11 +175,29 @@ const askFromWrongPage = (
   };
 };
 
+/** Asks about a named server file: a weave choice for a lone patch, play first if playable. */
+const askAboutServerFile = (
+  question: RouteQuestion,
+  { counts: { patches, weaves }, name }: { counts: DropCounts; name: string },
+  build: QuestionBuilders,
+): RouteQuestion => {
+  if (patches && !weaves) {
+    return build.ask("ui.drop.routePatchTitle", name, [
+      build.option("patcher", "ui.drop.notePatchApply"),
+      build.option("weave", "ui.drop.notePatchWeave"),
+    ]);
+  }
+  const plays = weaves > 0 || isPlayableFileName(name);
+  const play = question.options.filter((choice) => choice.view === "test" && plays);
+  const rest = question.options.filter((choice) => choice.view !== "test");
+  return { ...question, options: [...play, ...rest], subtitle: name };
+};
+
 const DropRouteDialog = ({ iconFor, labelFor, onCancel, onDeliver, request }: DropRouteDialogProps) => {
   const localizer = useUiLocalizer();
   const page = (view: WebappView) => {
     const id = PAGE_NAMES[view];
-    return id ? localizer.message(id) : labelFor(view);
+    return id ? localizer.message(id) : labelFor(view, localizer);
   };
   const option = (view: WebappView, note: MessageId, label = page(view)): RouteOption => ({
     label,
@@ -192,11 +214,13 @@ const DropRouteDialog = ({ iconFor, labelFor, onCancel, onDeliver, request }: Dr
   };
 
   const entries: DropEntry[] = request.entries ?? request.files.map((file) => ({ name: file.name }));
+  const counts = countDropEntries(entries);
   const usable = (view: WebappView, index: number) =>
     (request.wrongPage && view === request.from) ||
+    // Playing a weave sends all of its files through Apply first.
+    (view === "test" && counts.weaves > 0) ||
     isUsableDropFile(view, entries[index]?.name ?? "", entries[index]?.archiveBucket);
 
-  const counts = countDropEntries(entries);
   const asksDestination = request.chooseDestination || request.from === "home";
   const question = ((): RouteQuestion => {
     if (!asksDestination) return askRedirect(request.from, counts, build);
@@ -206,6 +230,7 @@ const DropRouteDialog = ({ iconFor, labelFor, onCancel, onDeliver, request }: Dr
       request.conversion,
       build,
     );
+    if (request.serverFile) return askAboutServerFile(question, { counts, name: entries[0]?.name ?? "" }, build);
     if (!request.wrongPage) return question;
     const subtitle = localizer.messageCount("ui.drop.wrongPageBody", entries.length);
     return askFromWrongPage(question, request.from, subtitle, build);

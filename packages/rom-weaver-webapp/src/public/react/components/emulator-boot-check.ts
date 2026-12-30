@@ -10,10 +10,10 @@ const MIN_MINORITY_RATIO = 0.001;
 const DEFAULT_TIMEOUT_MS = 15_000;
 /** Dolphin translates game code as it first runs, so a disc can stay black for seconds before its first picture. */
 const DOLPHIN_TIMEOUT_MS = 45_000;
-/** These cores are the largest, run the console's own start-up first, and also translate code as they go. */
-const ALPHA_CORE_TIMEOUT_MS = 90_000;
+/** These cores are the largest. They run the console's own start-up first and translate code as they go. */
+const SLOW_CORE_TIMEOUT_MS = 90_000;
 const bootCheckTimeoutMs = (core: string | undefined): number => {
-  if (core === PS2_CORE || core === N3DS_CORE) return ALPHA_CORE_TIMEOUT_MS;
+  if (core === PS2_CORE || core === N3DS_CORE) return SLOW_CORE_TIMEOUT_MS;
   return core === "dolphin" ? DOLPHIN_TIMEOUT_MS : DEFAULT_TIMEOUT_MS;
 };
 const DEFAULT_MIN_FRAMES = 60;
@@ -183,8 +183,8 @@ const withDeadline = <T>(work: Promise<T>, ms: number, signal?: AbortSignal): Pr
   });
 
 /**
- * `Date.now()` that stands still while the page is hidden. The browser draws no frames for a hidden page, so the
- * game stands still too and that time MUST NOT count against it.
+ * `Date.now()` that stands still while the page is hidden. The browser draws no frames for a hidden page.
+ * The game stands still too, so that time MUST NOT count against it.
  */
 const createVisibleClock = () => {
   const page = typeof document === "undefined" ? undefined : document;
@@ -251,7 +251,10 @@ const captureBootFrame = async (
   return { frames, reason: "blank-frame", samples, status: "blank" };
 };
 
-/** Whether the player or its core has reported that the game cannot start, with the core's detail if it gave one. */
+/**
+ * Whether the player or its core reports that the game cannot start. The core's detail comes back only when the
+ * player did not set `failedToStart`.
+ */
 const readStartFailure = (
   emulator: EmulatorInstance | undefined,
   bootFailureOf: SampleOptions["bootFailureOf"],
@@ -294,7 +297,7 @@ const sampleUntilDeadline = async ({
       samples,
       signal,
     });
-    // A capture that the page was hidden for gets another try, since the clock stood still.
+    // A capture the page was hidden for gets another try, since the clock stood still.
     if (!sample) {
       await sleep(pollIntervalMs, signal);
       continue;

@@ -100,6 +100,7 @@ const getMagicBytes = (source: InputSourceValue, length: number): Uint8Array | n
 };
 
 const hasMagicPrefix = (source: InputSourceValue, magic: readonly number[]) => {
+  if (magic.length === 0) return false;
   const bytes = getMagicBytes(source, magic.length);
   return !!bytes && bytes.length >= magic.length && magic.every((value, index) => bytes[index] === value);
 };

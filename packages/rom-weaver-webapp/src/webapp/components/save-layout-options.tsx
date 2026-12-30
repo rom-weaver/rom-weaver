@@ -183,7 +183,7 @@ export const SaveLayoutOptions = ({
       ) : null}
       {isRomSystem(system) ? (
         <CompanionField
-          accept=".md,.gen,.smd,.bin,application/octet-stream"
+          accept=".md,.gen,.smd,.bin,.32x,application/octet-stream"
           disabled={disabled}
           file={choices.rom}
           id={`${idPrefix}-system-rom`}

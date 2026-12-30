@@ -13,6 +13,11 @@ const renderPicker = (slug: string, onFiles?: (files: File[]) => Promise<void>) 
   );
 
 describe("DocsConvertPicker", () => {
+  it("marks its interface text with the interface language inside a translated guide", () => {
+    const { container } = renderPicker("docs/es/convert-to-rvz");
+    expect(container.querySelector(".docs-convert-pick")?.getAttribute("lang")).toBe("en");
+  });
+
   it.each([
     ["docs/extract-chd", ".chd,.rvz", "Choose a CHD or RVZ file"],
     ["docs/convert-rvz-to-iso", ".chd,.rvz", "Choose a CHD or RVZ file"],
@@ -20,6 +25,11 @@ describe("DocsConvertPicker", () => {
     ["docs/convert-to-rvz", ".gcm,.iso,.wbfs", "Choose an ISO file"],
     ["docs/extract-z3ds", ".z3ds,.z3dsx,.zcci,.zcia,.zcxi", "Choose a Z3DS file"],
     ["docs/convert-cia-to-cci", ".cia", "Choose a CIA file"],
+    ["docs/convert-wbfs-to-iso", ".wbfs,.gcz,.wia,.ciso", "Choose an archive or disc image"],
+    ["docs/convert-ecm-to-bin", ".ecm", "Choose an archive or disc image"],
+    ["docs/convert-cso-to-iso", ".cso,.ciso,.zso", "Choose an archive or disc image"],
+    ["docs/extract-pbp", ".pbp", "Choose an archive or disc image"],
+    ["docs/merge-bin-cue", ".cue,.bin", "Choose an ISO or CUE/BIN disc"],
     ["docs/es/convert-to-chd", ".iso,.cue,.bin", "Choose an ISO or CUE/BIN disc"],
     ["docs/pt-br/convert-to-rvz", ".gcm,.iso,.wbfs", "Choose an ISO file"],
     ["docs/id/extract-z3ds", ".z3ds,.z3dsx,.zcci,.zcia,.zcxi", "Choose a Z3DS file"],
@@ -33,6 +43,7 @@ describe("DocsConvertPicker", () => {
     "docs/trim-roms-browser",
     "docs/identify-roms-browser",
     "docs/checksum-roms-browser",
+    "docs/retroachievements-hash",
     "docs/extract-files-browser",
   ])("takes any file on the %s tool guide", (slug) => {
     const { container } = renderPicker(slug);

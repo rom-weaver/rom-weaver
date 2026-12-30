@@ -1,10 +1,13 @@
 import { ArrowRight, Code, ShieldCheck, WifiOff } from "lucide-react";
 import type { MessageId } from "../../presentation/localization/catalog.ts";
+import type { WorkflowGuide } from "../../public/react/components/ds/unified-drop-zone.tsx";
 import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 import {
   COMPRESS_FORMAT_GUIDES,
   CONVERT_FORMAT_GUIDES,
   EXTRACT_FORMAT_GUIDES,
+  guideLink,
+  localizeGuides,
 } from "../../public/react/workflow-guides.ts";
 import {
   ROM_WEAVER_CHECKSUM_ALGORITHMS,
@@ -44,7 +47,7 @@ const DISC_GUIDES = [
     return compress ? [extract, compress] : [extract];
   }),
   ...CONVERT_FORMAT_GUIDES,
-].map((guide) => ({ label: guide.label, slug: guide.path }));
+];
 
 type HomeTool = {
   beta?: boolean;
@@ -65,33 +68,66 @@ const HOME_TOOLS: readonly HomeTool[] = [
   { body: "ui.home.routeUnknownBody", slug: "identify-rom", swatch: "muted", title: "ui.home.routeUnknown" },
   { body: "ui.home.routeChecksumBody", slug: "file-checksum", swatch: "seam", title: "ui.home.routeChecksum" },
   { body: "ui.home.routeCheatsBody", slug: "apply-cheats", swatch: "weft-3", title: "ui.home.routeCheats" },
-  // The Save Editor is generally available with a Beta chip (BETA_WORKFLOW_VIEWS), never behind the alpha setting.
+  // The Save Editor is generally available with a Beta chip (BETA_WORKFLOW_VIEWS). The alpha setting never gates it.
   { beta: true, body: "ui.home.routeSaveBody", slug: "rom-save-editor", swatch: "weft-1", title: "ui.home.routeSave" },
   { body: "ui.home.routeTrimBody", slug: "trim-rom", swatch: "seam", title: "ui.home.routeTrim" },
   { body: "ui.home.routePlaylistBody", slug: "create-m3u-playlist", swatch: "weft-3", title: "ui.home.routePlaylist" },
 ];
 
-type HomeGuide = { label: MessageId; slug: string };
-
 /** How-to pages for the tools above, grouped by task. */
-const HOME_GUIDE_GROUPS: readonly { guides: readonly HomeGuide[]; title: MessageId }[] = [
+const HOME_GUIDE_GROUPS: readonly { guides: readonly WorkflowGuide[]; title: MessageId }[] = [
   {
     guides: [
-      { label: "ui.home.guideBps", slug: "docs/apply-bps-patch" },
-      { label: "ui.home.guideIps", slug: "docs/apply-ips-patch" },
-      { label: "ui.home.guideUps", slug: "docs/apply-ups-patch" },
-      { label: "ui.home.guideXdelta", slug: "docs/apply-xdelta-patch" },
+      { label: "ui.home.guideBps", path: "docs/apply-bps-patch" },
+      { label: "ui.home.guideIps", path: "docs/apply-ips-patch" },
+      { label: "ui.home.guideUps", path: "docs/apply-ups-patch" },
+      { label: "ui.home.guideXdelta", path: "docs/apply-xdelta-patch" },
+      { label: "ui.hero.patchGbaGuide", path: "docs/patch-gba-roms" },
+      { label: "ui.hero.patchSnesGuide", path: "docs/patch-snes-roms" },
+      { label: "ui.hero.patchDsGuide", path: "docs/patch-ds-roms" },
+      { label: "ui.hero.patchPs1Guide", path: "docs/patch-ps1-games" },
+      { label: "ui.hero.patchPs2Guide", path: "docs/patch-ps2-games" },
+      { label: "ui.hero.patchGcWiiGuide", path: "docs/patch-gamecube-wii-games" },
+      { label: "ui.hero.patch3dsGuide", path: "docs/patch-3ds-roms" },
+      { label: "ui.home.guideComparisons", path: "docs/comparisons" },
     ],
     title: "ui.home.guidesPatching",
   },
-  { guides: DISC_GUIDES, title: "ui.home.guidesConverting" },
   {
     guides: [
-      { label: "ui.home.guideChecksum", slug: "docs/checksum-roms-browser" },
-      { label: "ui.home.guideSearchChecksum", slug: "docs/search-rom-checksums" },
-      { label: "ui.home.guideFixChecksum", slug: "docs/fix-checksum-errors" },
+      ...DISC_GUIDES,
+      { label: "ui.hero.convertWbfsGuide", path: "docs/convert-wbfs-to-iso" },
+      { label: "ui.hero.convertCsoGuide", path: "docs/convert-cso-to-iso" },
+      { label: "ui.hero.extractPbpGuide", path: "docs/extract-pbp" },
+      { label: "ui.hero.mergeBinCueGuide", path: "docs/merge-bin-cue" },
+    ],
+    title: "ui.home.guidesConverting",
+  },
+  {
+    guides: [
+      { label: "ui.home.guideChecksum", path: "docs/checksum-roms-browser" },
+      { label: "ui.home.guideSearchChecksum", path: "docs/search-rom-checksums" },
+      { label: "ui.home.guideFixChecksum", path: "docs/fix-checksum-errors" },
+      { label: "ui.hero.editHeadersGuide", path: "docs/edit-rom-headers" },
+      { label: "ui.hero.raHashGuide", path: "docs/retroachievements-hash" },
     ],
     title: "ui.home.guidesChecksums",
+  },
+  {
+    guides: [
+      { label: "ui.hero.savePokemonGuide", path: "docs/pokemon-save-editor" },
+      { label: "ui.hero.saveZeldaGuide", path: "docs/zelda-save-editor" },
+      { label: "ui.hero.saveGbaGuide", path: "docs/gba-save-editor" },
+      { label: "ui.hero.saveMarioGuide", path: "docs/mario-save-editor" },
+      { label: "ui.hero.savePs1Guide", path: "docs/ps1-save-editor" },
+      { label: "ui.hero.saveGamecubeGuide", path: "docs/gamecube-save-editor" },
+      { label: "ui.hero.saveDsGuide", path: "docs/ds-save-editor" },
+      { label: "ui.hero.saveN64Guide", path: "docs/n64-save-editor" },
+      { label: "ui.hero.savePs2Guide", path: "docs/ps2-save-editor" },
+      { label: "ui.hero.saveSnesGuide", path: "docs/snes-save-editor" },
+      { label: "ui.hero.convertGameSavesGuide", path: "docs/convert-game-saves-browser" },
+    ],
+    title: "ui.home.guidesSaves",
   },
 ];
 
@@ -142,11 +178,16 @@ const HomeRoutes = ({ featuresHref, route }: HomeRoutesProps): React.ReactElemen
           <div key={group.title}>
             <h3>{localizer.message(group.title)}</h3>
             <ul>
-              {group.guides.map((guide) => (
-                <li key={guide.slug}>
-                  <a href={route(guide.slug)}>{localizer.message(guide.label)}</a>
-                </li>
-              ))}
+              {localizeGuides(group.guides, localizer.locale).map((guide) => {
+                const { hrefLang, text } = guideLink(guide.path, localizer.message(guide.label), localizer);
+                return (
+                  <li key={guide.path}>
+                    <a href={route(guide.path)} hrefLang={hrefLang}>
+                      {text}
+                    </a>
+                  </li>
+                );
+              })}
             </ul>
           </div>
         ))}
@@ -180,7 +221,8 @@ const useFormatNotes = (): { compress: string | null; create: string } => {
     ROM_WEAVER_CREATE_PATCH_FORMAT_POLICY.supportedCreateFormats.map((name) => `.${name}`),
   );
   const creatable = APPLY_FORMATS.filter((format) => format.extensions.some((ext) => browserCreateExtensions.has(ext)));
-  const compressible = EXTRACT_FORMATS.filter((format) => format.capabilities.create);
+  // A format without output defaults, such as CSO, can be written by the CLI only.
+  const compressible = EXTRACT_FORMATS.filter((format) => format.capabilities.create && format.defaultOutput);
   return {
     compress:
       compressible.length > 0 && compressible.length < EXTRACT_FORMATS.length

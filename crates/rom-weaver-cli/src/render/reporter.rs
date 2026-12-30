@@ -1,17 +1,18 @@
 //! Human progress uses stderr, independently of the stdout summary style.
 
 use std::collections::HashMap;
+use std::io::IsTerminal;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use indicatif::{ProgressBar, ProgressStyle};
 use rom_weaver_core::{
-    OperationStatus, ProgressEvent, ProgressSink, RomWeaverErrorKind, changes_committed,
-    process_cancellation_token,
+    OperationStatus, ProgressEvent, ProgressSink, changes_committed, process_cancellation_token,
 };
 
 use super::{
-    HumanStyle, Surface, commands, display_text, terminal_supports_progress, write_stderr,
+    HumanStyle, Surface, commands, display_text, human_error_text, human_event_error, next_step,
+    terminal_supports_progress, write_stderr,
 };
 
 struct PlainProgress {
@@ -169,7 +170,7 @@ impl HumanReporter {
     }
 
     fn render_succeeded(&self, event: &ProgressEvent) {
-        if event.command != "setup" || !self.quiet || commands::is_dry_run(event) {
+        if !commands::changes_database(event) || !self.quiet || commands::is_dry_run(event) {
             commands::render_success(&self.surface, event, &self.selection);
         }
         if self.verbose {
@@ -182,6 +183,20 @@ impl HumanReporter {
         }
     }
 
+    /// Whether the terminal lines for this success already say the command finished. If so,
+    /// `COMMAND: complete` would only repeat them.
+    fn result_repeats_completion(&self, event: &ProgressEvent) -> bool {
+        if !self.progress_is_terminal {
+            return false;
+        }
+        let states_verdict_on_stdout = event.command == "verify" && std::io::stdout().is_terminal();
+        if self.verbose || states_verdict_on_stdout {
+            return true;
+        }
+        commands::states_result_on_stderr(event)
+            || !self.output_confirmation_lines(event).is_empty()
+    }
+
     /// Multi-line unsupported labels: only the first line carries the `unsupported:` prefix.
     fn warn_unsupported_lines(&self, label: &str) {
         for (index, line) in label.lines().enumerate() {
@@ -190,6 +205,22 @@ impl HumanReporter {
             } else {
                 self.surface.warn(line);
             }
+        }
+    }
+
+    /// The next step for a failure that has one, and its code with `-v`.
+    fn explain_failure(&self, event: &ProgressEvent) {
+        let diagnostics = self.surface.diagnostics();
+        if let Some(hint) = next_step(event) {
+            diagnostics.line(&format!("hint: {hint}"));
+        }
+        if self.verbose
+            && let Some(code) = event
+                .error_code
+                .as_deref()
+                .or_else(|| event.details.as_ref()?["error"]["code"].as_str())
+        {
+            diagnostics.line(&format!("code: {code}"));
         }
     }
 
@@ -210,32 +241,41 @@ impl HumanReporter {
             }
         }
         match event.status {
+            // The files that could be hashed keep their digests; each other one gets its own error.
+            OperationStatus::Failed if commands::has_checksum_files(event) => {
+                for error in commands::render_checksum_files(&self.surface, event, &self.selection)
+                {
+                    self.surface
+                        .error(&format!("error: {}", human_error_text(&error)));
+                }
+                self.explain_failure(event);
+            }
             OperationStatus::Succeeded => self.render_succeeded(event),
-            OperationStatus::Failed => self
-                .surface
-                .error(&format!("error: {}", human_error_text(&event.label))),
+            OperationStatus::Failed => match commands::trim_failure_lines(event) {
+                Some(lines) => {
+                    lines.iter().for_each(|line| self.surface.error(line));
+                    self.explain_failure(event);
+                }
+                None => {
+                    self.surface
+                        .error(&format!("error: {}", human_event_error(event)));
+                    self.explain_failure(event);
+                }
+            },
             OperationStatus::Unsupported if event.command == "save-identify" => {
                 self.warn_unsupported_lines(&event.label);
             }
-            OperationStatus::Unsupported => self
-                .surface
-                .warn(&format!("unsupported: {}", human_error_text(&event.label))),
+            OperationStatus::Unsupported => {
+                self.surface
+                    .warn(&format!("unsupported: {}", human_event_error(event)));
+                self.explain_failure(event);
+            }
             OperationStatus::Cancelled => self
                 .surface
                 .cancelled(&format!("cancelled: {}", event.label)),
             OperationStatus::Pending | OperationStatus::Running => {}
         }
     }
-}
-
-/// Drop the standard `validation failed: ` prefix, which only repeats the `error:` label. The
-/// event text keeps it because `classify_message` and JSON consumers match on it.
-pub(crate) fn human_error_text(label: &str) -> &str {
-    RomWeaverErrorKind::MESSAGE_PREFIXES
-        .iter()
-        .find(|(_, kind)| *kind == RomWeaverErrorKind::Validation)
-        .and_then(|(prefix, _)| label.strip_prefix(prefix))
-        .map_or(label, str::trim_start)
 }
 
 impl ProgressSink for HumanReporter {
@@ -255,8 +295,12 @@ impl ProgressSink for HumanReporter {
                         .unwrap_or_else(|poisoned| poisoned.into_inner())
                         .is_empty();
                 self.finish_progress();
-                if had_progress && event.status == OperationStatus::Succeeded {
-                    write_stderr(format_args!("{}: complete\n", display_text(&event.command)));
+                if had_progress
+                    && event.status == OperationStatus::Succeeded
+                    && !self.result_repeats_completion(&event)
+                {
+                    let command = commands::command_spelling(&event.command);
+                    write_stderr(format_args!("{}: complete\n", display_text(&command)));
                 }
                 self.render_terminal(&event);
             }

@@ -1,7 +1,7 @@
 //! Converts a persistent save from one emulator or flashcart layout to another.
 //!
-//! Every conversion goes through the raw save bytes. A new wrapper is built from public layouts, or
-//! copied from a template file, so converting back with the original as template returns its bytes.
+//! Every conversion goes through the raw save bytes. A new wrapper is built from public layouts or
+//! copied from a template file. Converting back with the original as template returns its bytes.
 
 use serde::{Deserialize, Serialize};
 use tracing::{debug, trace};
@@ -10,12 +10,14 @@ use ts_rs::TS;
 
 use super::container::{
     SaveContainer, SaveContainerKind, build_desmume_dsv, build_dexdrive_card, build_psp_vmp,
-    build_shark_port_save, build_vgs_card, is_damaged_container, unwrap_save_container,
+    build_shark_port_save, build_vgs_card, is_damaged_container, is_vmu_image,
+    unwrap_save_container,
 };
 use super::convert_cards::{
     gamecube_saves, ps2_card, ps2_directories, ps2_exports, saturn_backup_ram, source_damaged,
     source_unsupported, split_ps1_card,
 };
+use super::formats::MEMORY_CARD_MAGIC as PS2_CARD_MAGIC;
 use super::n64_convert::{self, N64File};
 use super::player::{self, SaveSystem};
 use crate::{Result, RomWeaverError, ValidationCodeError};
@@ -440,6 +442,19 @@ fn convert_single(
     })
 }
 
+/// Refuses a console memory card that no wrapper reader opened, which is not a save chip's bytes.
+fn refuse_whole_card(bytes: &[u8]) -> Result<()> {
+    // Matched by format, because PlayStation 2 cards come in several sizes.
+    let message = if bytes.starts_with(PS2_CARD_MAGIC) {
+        "a PlayStation 2 memory card holds the files of many games, so it has no raw form"
+    } else if is_vmu_image(bytes) {
+        "a Dreamcast VMU image holds the files of many games, so it has no raw form"
+    } else {
+        return Ok(());
+    };
+    Err(convert_error("save_convert_source_unsupported", message))
+}
+
 /// The save chip's bytes from one source file.
 pub(super) struct RawSource {
     pub(super) name: String,
@@ -468,6 +483,7 @@ impl RawSource {
                     "a PlayStation 2 save is a folder of files, so it has no raw form; choose ps2, psu, or retroarch",
                 ));
             }
+            refuse_whole_card(input.bytes)?;
             return Ok(Self {
                 name: SaveLayout::Raw.display_name().into(),
                 kind: None,
@@ -594,11 +610,12 @@ fn wrap(
     };
     match target {
         SaveLayout::Gme | SaveLayout::Vgs | SaveLayout::Vmp => check_ps1_card(&raw)?,
-        SaveLayout::Sps => fit_gba_flash(&mut raw, warnings)?,
+        // A template sets the size its `.sps` takes.
+        SaveLayout::Sps if options.template.is_none() => fit_gba_flash(&mut raw, warnings)?,
         _ => {}
     }
     if let Some(template) = options.template {
-        return wrap_in_template(&raw, kind, template);
+        return wrap_in_template(raw, kind, template, warnings);
     }
     match target {
         SaveLayout::Dsv => build_desmume_dsv(&raw),
@@ -620,7 +637,12 @@ fn wrap(
     }
 }
 
-fn wrap_in_template(raw: &[u8], kind: SaveContainerKind, template: &[u8]) -> Result<Vec<u8>> {
+fn wrap_in_template(
+    mut raw: Vec<u8>,
+    kind: SaveContainerKind,
+    template: &[u8],
+    warnings: &mut Vec<String>,
+) -> Result<Vec<u8>> {
     let container: Option<SaveContainer> = unwrap_save_container(template)
         .map(|(container, _)| container)
         .filter(|container| container.kind() == kind);
@@ -632,6 +654,13 @@ fn wrap_in_template(raw: &[u8], kind: SaveContainerKind, template: &[u8]) -> Res
         ));
     };
     let expected = container.inner_len();
+    // Most `.sps` files hold 32 KiB SRAM in 64 KiB.
+    if kind == SaveContainerKind::SharkPortSave
+        && raw.len() == GBA_SRAM_32K
+        && expected == GBA_FLASH_64K
+    {
+        fit_gba_flash(&mut raw, warnings)?;
+    }
     if raw.len() != expected {
         return Err(RomWeaverError::ValidationCode(
             ValidationCodeError::new("save_convert_size_mismatch")
@@ -640,7 +669,7 @@ fn wrap_in_template(raw: &[u8], kind: SaveContainerKind, template: &[u8]) -> Res
                 .with_field("expected_size", expected),
         ));
     }
-    container.wrap(raw)
+    container.wrap(&raw)
 }
 
 pub(super) fn check_ps1_card(raw: &[u8]) -> Result<()> {
@@ -654,15 +683,13 @@ pub(super) fn check_ps1_card(raw: &[u8]) -> Result<()> {
     ))
 }
 
-/// VBA-M imports `.sps` saves of 64 KiB and up, and writes 32 KiB SRAM as 64 KiB itself.
+/// VBA-M imports `.sps` saves of 64 KiB and up. It writes 32 KiB SRAM as 64 KiB itself.
 fn fit_gba_flash(raw: &mut Vec<u8>, warnings: &mut Vec<String>) -> Result<()> {
     match raw.len() {
         GBA_FLASH_64K | GBA_FLASH_128K => Ok(()),
         GBA_SRAM_32K => {
             raw.resize(GBA_FLASH_64K, DEFAULT_SAVE_FILL);
-            warnings.push(
-                "the 32 KiB save was padded to 64 KiB, the smallest size a .sps holds".into(),
-            );
+            warnings.push("the 32 KiB save was padded to 64 KiB for the .sps".into());
             Ok(())
         }
         size => Err(RomWeaverError::ValidationCode(

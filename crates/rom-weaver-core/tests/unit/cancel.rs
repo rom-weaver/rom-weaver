@@ -179,11 +179,35 @@ mod live_temp_lifecycle {
         ));
     }
 
+    #[test]
+    fn remove_waits_past_its_limit_while_a_creator_reports_progress() {
+        let registry = Arc::new(LiveTempDirs::default());
+        let (started_tx, started_rx) = mpsc::channel();
+        let creator = thread::spawn({
+            let registry = Arc::clone(&registry);
+            move || {
+                let held = registry.creation.read().expect("hold creation gate");
+                started_tx.send(()).expect("announce");
+                let working = Instant::now();
+                while working.elapsed() < FORCED_CLEANUP_LOCK_WAIT * 2 {
+                    registry.progress.fetch_add(1, Ordering::SeqCst);
+                    thread::sleep(Duration::from_millis(50));
+                }
+                drop(held);
+            }
+        });
+        started_rx.recv_timeout(DEADLINE).expect("creator starts");
+        let started = Instant::now();
+        registry.remove();
+        assert!(started.elapsed() >= FORCED_CLEANUP_LOCK_WAIT * 3 / 2);
+        creator.join().expect("creator");
+    }
+
     use std::{
         process::{Command, Stdio},
         sync::{Arc, mpsc},
         thread,
-        time::Duration,
+        time::{Duration, Instant},
     };
 
     use super::*;
@@ -441,7 +465,7 @@ fn a_failed_output_is_discarded_only_when_the_run_created_it() {
 
     assert_eq!(fs::read(&existing).expect("kept output"), b"original");
     assert!(!partial.exists());
-    // The name is free again, so a later cleanup must not touch a file that appears there.
+    // The name is free again. A later cleanup MUST NOT touch a file that appears there.
     fs::write(&partial, b"other").expect("write unrelated file");
     remove_in_progress_outputs();
     assert!(partial.exists());
@@ -479,7 +503,7 @@ impl tracing::Subscriber for RegistryFreeOnEvent {
     fn exit(&self, _: &tracing::span::Id) {}
 }
 
-/// A log write can block on a reader that stopped, and a second Ctrl-C needs the registry.
+/// A log write can block on a stopped reader. A second Ctrl-C then needs the registry.
 #[test]
 fn discarding_an_output_logs_without_holding_the_registry() {
     let _registry = REGISTRY_LOCK

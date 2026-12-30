@@ -1,10 +1,9 @@
-//! `convert --original`: rewrite a patch in another patch format.
-//!
-//! The work is `patch create --patch`, reported as `convert`. This module unpacks an archived
-//! patch and refuses what does not fit a patch.
+//! `convert --original`: rewrite a patch in another format with `patch create --patch`.
+//! It reports as `convert`, unpacks archived patches, and refuses what does not fit a patch.
 
 use rom_weaver_core::paths_refer_to_same_file;
 
+use super::compress_trim_batch::ensure_output_is_not_a_sheet_file;
 use super::convert_command::{COMMAND, ConvertPlan, validation};
 use super::extract_command::{missing_dirs_to_create, remove_created_empty_dirs};
 use super::source_resolution::ConvertPayloadOptions;
@@ -16,7 +15,7 @@ impl CliApp {
         args: &ConvertCommand,
         original: &Path,
     ) -> AppRunOutcome {
-        let context = self.context(args.threads);
+        let context = self.context(args.threading.threads);
         let created_dirs = args
             .output
             .parent()
@@ -34,7 +33,7 @@ impl CliApp {
                 }
                 report
             }
-            Err(error) => Self::convert_patch_failure(args, error, &context),
+            Err(report) => *report,
         };
         if report.status != OperationStatus::Succeeded {
             remove_created_empty_dirs(&created_dirs);
@@ -48,8 +47,9 @@ impl CliApp {
         args: &ConvertCommand,
         original: &Path,
     ) -> std::result::Result<ConvertPlan, Box<OperationReport>> {
-        let context = self.context(args.threads);
-        self.plan_convert_patch_checks(args, original, &context)
+        let context = self.context(args.threading.threads);
+        let resolution = self.check_convert_patch_args(args, original, &context)?;
+        self.plan_convert_patch_checks(args, original, resolution, &context)
             .map_err(|error| Box::new(Self::convert_patch_failure(args, error, &context)))
     }
 
@@ -57,14 +57,24 @@ impl CliApp {
         &self,
         args: &ConvertCommand,
         original: &Path,
+        resolution: FormatResolution,
         context: &OperationContext,
     ) -> Result<ConvertPlan> {
-        let resolution = self.check_convert_patch_args(args, original)?;
         let mut notes = vec![
             "destination write access is not validated during dry run".to_string(),
             "whether the patch fits the ROM is checked only when the conversion runs".to_string(),
         ];
-        if self.convertible_container(&args.input, context)?.is_some() {
+        // A `.dcp` is a ZIP-shaped patch, which only `--select` opens.
+        let is_whole_patch =
+            args.select.is_empty() && is_dcp_patch_name(&args.input.to_string_lossy());
+        let container = if is_whole_patch {
+            None
+        } else {
+            self.convertible_container(&args.input, context)?
+        };
+        if let Some(handler) = container {
+            self.check_convert_input(handler.as_ref(), args, &args.select, context)?;
+            self.check_patch_create_original(original, context)?;
             notes.push(format!(
                 "what `{}` holds is checked only when the conversion runs",
                 args.input.display()
@@ -91,8 +101,19 @@ impl CliApp {
         args: &ConvertCommand,
         original: &Path,
         context: &OperationContext,
+    ) -> std::result::Result<PatchCreateCommand, Box<OperationReport>> {
+        let resolution = self.check_convert_patch_args(args, original, context)?;
+        self.unpack_convert_patch(args, original, &resolution.format, context)
+            .map_err(|error| Box::new(Self::convert_patch_failure(args, error, context)))
+    }
+
+    fn unpack_convert_patch(
+        &self,
+        args: &ConvertCommand,
+        original: &Path,
+        format: &str,
+        context: &OperationContext,
     ) -> Result<PatchCreateCommand> {
-        let resolution = self.check_convert_patch_args(args, original)?;
         let resolved = self.resolve_convert_payload(
             &args.input,
             ConvertPayloadOptions {
@@ -106,11 +127,11 @@ impl CliApp {
         if !unpacked {
             Self::refuse_select_without_archive(args)?;
         }
-        self.check_convert_patch_payload(args, &resolved.source, unpacked, &resolution.format)?;
+        self.check_convert_patch_payload(args, &resolved.source, unpacked, format)?;
         debug!(
             patch = %resolved.source.display(),
             original = %original.display(),
-            format = %resolution.format,
+            format,
             unpacked,
             "convert: rewriting a patch against its ROM"
         );
@@ -124,7 +145,7 @@ impl CliApp {
     ) -> PatchCreateCommand {
         PatchCreateCommand {
             format: args.format.clone(),
-            threads: args.threads,
+            threading: args.threading,
             force: args.force,
             ..PatchCreateCommand::from_patch(original.to_path_buf(), patch, args.output.clone())
         }
@@ -135,6 +156,43 @@ impl CliApp {
         &self,
         args: &ConvertCommand,
         original: &Path,
+        context: &OperationContext,
+    ) -> std::result::Result<FormatResolution, Box<OperationReport>> {
+        let resolution = self
+            .check_convert_patch_files(args, original)
+            .map_err(|error| Box::new(Self::convert_patch_failure(args, error, context)))?;
+        self.check_convert_patch_format(args, &resolution.format, context)?;
+        Ok(resolution)
+    }
+
+    /// Refuses a format that no handler can create, with the report `patch create` gives.
+    fn check_convert_patch_format(
+        &self,
+        args: &ConvertCommand,
+        format: &str,
+        context: &OperationContext,
+    ) -> std::result::Result<(), Box<OperationReport>> {
+        let handler =
+            self.find_patch_create_handler(format.to_string(), &context.single_thread_execution())?;
+        if handler.capabilities().create {
+            return Ok(());
+        }
+        // An apply-only handler refuses `create` in its own words and never reads the request.
+        let request = PatchCreateRequest {
+            original: PathBuf::new(),
+            modified: PathBuf::new(),
+            output: args.output.clone(),
+            format: format.to_string(),
+        };
+        Err(Box::new(handler.create(&request, context).unwrap_or_else(
+            |error| Self::convert_patch_failure(args, error, context),
+        )))
+    }
+
+    fn check_convert_patch_files(
+        &self,
+        args: &ConvertCommand,
+        original: &Path,
     ) -> Result<FormatResolution> {
         if !args.codec.is_empty()
             || args.level.is_some()
@@ -142,7 +200,7 @@ impl CliApp {
             || args.split_bin
             || args.parent.is_some()
         {
-            return Err(validation(
+            return Err(RomWeaverError::usage(
                 "--codec, --level, --rvz-block-size, --split-bin, and --parent do not apply to a patch; leave them out, or leave out --original to convert a ROM or disc image",
             ));
         }
@@ -158,13 +216,14 @@ impl CliApp {
                     path.display()
                 )));
             }
+            ensure_output_is_not_a_sheet_file(path, &args.output)?;
         }
         let resolution = self.resolve_patch_create_format(args.format.as_deref(), &args.output)?;
         check_output_available(&args.output, args.force)?;
         Ok(resolution)
     }
 
-    /// Refuses an input that is not a patch, or is already in the format to write.
+    /// Refuses an input that is not a patch or is already in the output format.
     fn check_convert_patch_payload(
         &self,
         args: &ConvertCommand,
@@ -172,8 +231,8 @@ impl CliApp {
         unpacked: bool,
         format: &str,
     ) -> Result<()> {
-        // `--original` already says the input is a patch, so a signature too weak to prove that
-        // for an unnamed file, such as one from stdin, is enough here.
+        // `--original` already says the input is a patch. So a weak signature is enough
+        // for an unnamed file, such as one from stdin.
         if !self.is_patch_payload(payload) && self.patches.probe_signature(payload).is_none() {
             return Err(validation(format!(
                 "`{}` is not a patch; --original is only for converting a patch, so leave it out",

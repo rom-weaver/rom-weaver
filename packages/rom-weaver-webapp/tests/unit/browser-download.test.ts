@@ -39,7 +39,7 @@ describe("triggerBrowserDownload (iOS standalone PWA share path)", () => {
     const share = vi.fn().mockRejectedValue(new DOMException("no activation", "NotAllowedError"));
     stubIosPwaNavigator({ share });
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click");
-    await expect(triggerBrowserDownload(new Blob(["rom"]), "output.sfc")).resolves.toBeUndefined();
+    await expect(triggerBrowserDownload(new Blob(["rom"]), "output.sfc")).resolves.toBe(false);
     expect(click).not.toHaveBeenCalled();
   });
 
@@ -54,16 +54,14 @@ describe("triggerBrowserDownload (iOS standalone PWA share path)", () => {
   it("does not treat user cancellation as an interactive failure", async () => {
     const share = vi.fn().mockRejectedValue(new DOMException("cancelled", "AbortError"));
     stubIosPwaNavigator({ share });
-    await expect(
-      triggerBrowserDownload(new Blob(["rom"]), "output.sfc", { interactive: true }),
-    ).resolves.toBeUndefined();
+    await expect(triggerBrowserDownload(new Blob(["rom"]), "output.sfc", { interactive: true })).resolves.toBe(false);
   });
 
   it("does not use the dead anchor fallback when share is unavailable", async () => {
     stubIosPwaNavigator({ share: undefined });
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click");
 
-    await expect(triggerBrowserDownload(new Blob(["rom"]), "output.sfc")).resolves.toBeUndefined();
+    await expect(triggerBrowserDownload(new Blob(["rom"]), "output.sfc")).resolves.toBe(false);
     expect(click).not.toHaveBeenCalled();
     await expect(triggerBrowserDownload(new Blob(["rom"]), "output.sfc", { interactive: true })).rejects.toThrow(
       /cannot open a share sheet/,
@@ -75,7 +73,7 @@ describe("triggerBrowserDownload (iOS standalone PWA share path)", () => {
     stubIosPwaNavigator({ canShare: () => false, share });
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click");
 
-    await expect(triggerBrowserDownload(new Blob(["rom"]), "output.sfc")).resolves.toBeUndefined();
+    await expect(triggerBrowserDownload(new Blob(["rom"]), "output.sfc")).resolves.toBe(false);
     expect(share).not.toHaveBeenCalled();
     expect(click).not.toHaveBeenCalled();
   });

@@ -1,6 +1,6 @@
 # Environment variables
 
-This page lists the supported runtime variables and the main developer overrides. Each entry gives its type, default, and source.
+Lists the supported runtime variables, webapp container variables, and main developer overrides. Each entry gives its type, default, and source.
 
 Most runtime unsigned integers are parsed by `rom_weaver_core::env`; the table notes exceptions.
 
@@ -9,6 +9,7 @@ Most runtime unsigned integers are parsed by `rom_weaver_core::env`; the table n
 
 - [Command-scoped configuration](#command-scoped-configuration)
 - [Runtime knobs](#runtime-knobs)
+- [Webapp container server and build](#webapp-container-server-and-build)
 - [Webapp container defaults](#webapp-container-defaults)
 - [Test / build-only knobs](#test--build-only-knobs)
 - [Browser / PWA runtime handles (`window.*` globals)](#browser--pwa-runtime-handles-window-globals)
@@ -37,19 +38,43 @@ The browser OPFS runner likewise has no constructor-level `program`, `argv0`, or
 | `ROM_WEAVER_7Z_MEM_BUDGET_MB` | u64 (MiB) | physical RAM / 2 on Linux/macOS, 1 GiB on wasm, 2 GiB fallback elsewhere | `crates/rom-weaver-containers/src/handlers/sevenz.rs` (raw `std::env::var`) | Memory budget that caps the LZMA2 multi-thread count for 7z create. Invalid text is silently ignored. |
 | `ROM_WEAVER_7Z_ENCODER` | `liblzma` | 7-Zip SDK encoder | `handlers/sevenz.rs` planner and `archive_write_set_format_7zip.c` writer (raw `getenv`) | Selects the seeded parallel-block liblzma LZMA2 encoder for 7z create instead of the default 7-Zip SDK one. Output is slightly smaller than 7zz's, at a large time cost on inputs bigger than the dictionary; any other value keeps the SDK encoder. Native builds only - the wasm build never compiles the SDK encoder in, so it always uses liblzma and ignores this. |
 
+## Webapp container server and build
+
+[Self-hosting](self-hosting.md#docker) covers the procedures.
+
+| Variable | Read by | Default | Purpose |
+| --- | --- | --- | --- |
+| `PORT` | `docker-compose.yml` | `8080` | Host port for HTTP. Ignored when `HTTPS_PORT` is set. |
+| `HTTPS_PORT` | `docker-compose.yml` and the container | unset | Any value makes the container serve HTTPS on its port 8080. Compose also uses the value as the host port. |
+| `HTTPS_CERT_DIR` | `docker-compose.yml` | `./certs` | Host directory mounted read-only at `/certs`. |
+| `HTTPS_CERT`, `HTTPS_KEY` | the container | `/certs/fullchain.pem`, `/certs/privkey.pem` | Certificate and key paths inside the container. Set both or neither. |
+| `BASE_PATH` | the container | `/` | Path prefix that a reverse proxy strips. It changes the 404 page and the built-in storage address. |
+| `PUID`, `PGID` | the container | `1000` | User and group the server runs as. Ignored with `docker run --user`. |
+| `TZ` | the container | UTC | Time zone of the container's logs. |
+| `DATA_DIR` | `docker-compose.yml` | `./rom-weaver-data` | Host folder mounted at `/data`. |
+| `ROM_WEAVER_STORAGE` | the container | `auto` | `auto` serves `/data` over WebDAV when something is mounted there; `on` or `off` overrides it. [Storage](self-hosting.md#store-roms-and-saves-on-the-server) covers it. |
+| `ROM_WEAVER_STORAGE_PASSWORD` | the container | unset | Password for that storage. Unset leaves it open. |
+| `ROM_WEAVER_STORAGE_USERNAME` | the container | `rom-weaver` | User name for that password. Needs `ROM_WEAVER_STORAGE_PASSWORD`. |
+| `ROM_WEAVER_SERVER_URL` | the container | unset | Address of the server visitors start with. [Preset your server](self-hosting.md#preset-your-server) covers it. |
+| `ROM_WEAVER_SERVER_KIND` | the container | `webdav` | `webdav`, `http-index`, or `s3`. Needs `ROM_WEAVER_SERVER_URL`. |
+| `ROM_WEAVER_SERVER_USERNAME` | the container | unset | User name filled in with that server. Public to every visitor. Needs `ROM_WEAVER_SERVER_URL`. |
+| `ROM_WEAVER_SITE_ORIGIN` | `vite.config.mjs`, at build time | `https://rom-weaver.com` | Origin written into generated files such as `llms.txt`. [Build static files from source](self-hosting.md#build-static-files-from-source) lists them. |
+
 ## Webapp container defaults
 
-The webapp Docker image reads these variables at startup and writes them to `host-config/settings.js`, which the app loads before it starts. Each one sets the value that a visitor without a saved choice starts from; a visitor's own saved choice still wins. [Seed default settings](self-hosting.md#seed-default-settings) covers the procedure.
+The webapp Docker image reads these variables at startup and writes them to `host-config/settings.js`. The app loads that file before it starts. Each one sets the value that a visitor without a saved choice starts from; a visitor's own saved choice still wins. [Seed default settings](self-hosting.md#seed-default-settings) covers the procedure.
 
-A settings file at `/etc/rom-weaver/settings.toml`, or at the path in `ROM_WEAVER_SETTINGS_FILE`, takes the same settings in snake_case, such as `byte_units = "binary"`. It holds one `name = value` line per setting, with a quoted string, an integer, or `true` or `false` as the value, and `#` comments; it has no tables or arrays. A variable wins over the same setting in the file. A `ROM_WEAVER_SETTINGS_FILE` that does not exist stops the container.
+A settings file at `/etc/rom-weaver/settings.toml` takes the same settings in snake_case. `ROM_WEAVER_SETTINGS_FILE` can name another path. An example is `byte_units = "binary"`. The file holds one `name = value` line per setting, with a quoted string, an integer, or `true` or `false` as the value, and `#` comments; it has no tables or arrays. A variable wins over the same setting in the file. A `ROM_WEAVER_SETTINGS_FILE` that does not exist stops the container.
 
-Each variable name is `ROM_WEAVER_DEFAULT_` plus the setting in SCREAMING_SNAKE case. As with the CLI's variables, an empty value counts as unset. Booleans accept `true`, `false`, `1`, `0`, `yes`, `no`, `on`, and `off` in any letter case. Codec values use the CLI's `CODEC[:LEVEL]` spelling. The container refuses to start on an unknown `ROM_WEAVER_DEFAULT_` name, a boolean it cannot read, or a value with a control character. The browser checks every other value with the rules it applies to saved settings; it ignores a value they reject, keeps the built-in default, and logs a warning in the browser console.
+Each variable name is `ROM_WEAVER_DEFAULT_` plus the setting in SCREAMING_SNAKE case. As with the CLI's variables, an empty value counts as unset. Booleans accept `true`, `false`, `1`, `0`, `yes`, `no`, `on`, and `off` in any letter case. Codec values use the CLI's `CODEC[:LEVEL]` spelling.
+
+The container refuses to start on an unknown `ROM_WEAVER_DEFAULT_` name, a boolean it cannot read, or a value with a control character. The browser checks every other value with the rules it applies to saved settings. It ignores a value they reject and keeps the built-in default. It logs a warning in the browser console.
 
 | Variable | Settings control | Values | Built-in default |
 | --- | --- | --- | --- |
 | `ROM_WEAVER_DEFAULT_DEFAULT_COMPRESSION` | Download format | `7z/special`, `zip/special`, `special only`, `7z only`, `zip only`, `none` | `zip/special` |
 | `ROM_WEAVER_DEFAULT_ACCENT` | Accent | `madder`, `woad`, `violet`, `verdigris`, `teal`, `plum` | channel accent |
-| `ROM_WEAVER_DEFAULT_LANGUAGE` | Language | `en`, `de`, `es`, `pt-br` | the browser's language |
+| `ROM_WEAVER_DEFAULT_LANGUAGE` | Language | `en`, `de`, `es`, `pt-br`, `id`, `fr` | the browser's language |
 | `ROM_WEAVER_DEFAULT_BYTE_UNITS` | File size units | `decimal`, `binary` | `decimal` |
 | `ROM_WEAVER_DEFAULT_LOG_LEVEL` | Log level | `off`, `error`, `warn`, `info`, `debug`, `trace` | `info` |
 | `ROM_WEAVER_DEFAULT_DETAILED_VIEW_ENABLED` | Show detailed file information | boolean | `false` |
@@ -64,11 +89,11 @@ Each variable name is `ROM_WEAVER_DEFAULT_` plus the setting in SCREAMING_SNAKE 
 | `ROM_WEAVER_DEFAULT_REQUIRE_INPUT_CHECKSUM_MATCH` | Only patch ROMs whose checksum matches | boolean | `true` |
 | `ROM_WEAVER_DEFAULT_WEAVE_PACKAGE` | What a shared weave includes | `patches`, `rom` | `patches` |
 | `ROM_WEAVER_DEFAULT_POST_APPLY_DOWNLOAD_BEHAVIOR` | Download after patching | `auto-show`, `show` | `auto-show` |
-| `ROM_WEAVER_DEFAULT_POST_APPLY_TEST_BEHAVIOR` | Open Test after patching | `show`, `auto-show`, `hide` | `show` |
+| `ROM_WEAVER_DEFAULT_POST_APPLY_TEST_BEHAVIOR` | Open the Emulator after patching | `show`, `auto-show`, `hide` | `show` |
 | `ROM_WEAVER_DEFAULT_VERIFY_BOOT_AFTER_APPLY` | Verify boot after Apply | boolean | `false` |
 | `ROM_WEAVER_DEFAULT_COMPRESSION_PROFILE` | Compression level | `min`, `very-low`, `low`, `medium`, `high`, `very-high`, `max` | `max` |
-| `ROM_WEAVER_DEFAULT_CHD_CREATE_CD_CODECS` | Advanced: CHD CD codecs | comma-separated `cdzs`, `cdlz`, `cdzl`, `cdfl`, each with an optional `:LEVEL` | `cdlz,cdzl,cdfl` |
-| `ROM_WEAVER_DEFAULT_CHD_CREATE_DVD_CODECS` | Advanced: CHD DVD codecs | comma-separated `zstd`, `lzma`, `zlib`, `huff`, `flac`, each with an optional `:LEVEL` | `lzma,zlib,huff,flac` |
+| `ROM_WEAVER_DEFAULT_CHD_CREATE_CD_CODECS` | Advanced: CD codecs (CHD) | comma-separated `cdzs`, `cdlz`, `cdzl`, `cdfl`, each with an optional `:LEVEL` | `cdlz,cdzl,cdfl` |
+| `ROM_WEAVER_DEFAULT_CHD_CREATE_DVD_CODECS` | Advanced: DVD codecs (CHD) | comma-separated `zstd`, `lzma`, `zlib`, `huff`, `flac`, each with an optional `:LEVEL` | `lzma,zlib,huff,flac` |
 | `ROM_WEAVER_DEFAULT_RVZ_CODEC` | Advanced: RVZ codec | `zstd[:LEVEL]` | `zstd` |
 | `ROM_WEAVER_DEFAULT_RVZ_BLOCK_SIZE` | Advanced: RVZ block size | power of two from 32768 bytes | `131072` |
 | `ROM_WEAVER_DEFAULT_SEVEN_ZIP_CODEC` | Advanced: 7z codec | `lzma2[:LEVEL]` | `lzma2` |

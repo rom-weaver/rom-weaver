@@ -32,6 +32,8 @@ import { createLogger } from "../../lib/logging.ts";
 import { triggerBrowserDownload } from "../../platform/browser/browser-download.ts";
 import { DropdownSelect } from "../../public/react/components/ds/dropdown-select.tsx";
 import { Drawer, DrawerReadout } from "../../public/react/components/ds/drawer.tsx";
+import { nextTab } from "../../public/react/components/ds/next-tab.ts";
+import { PHONE_QUERY, useSwipeToClose } from "../../public/react/components/ds/use-swipe-to-close.ts";
 import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 import { listBrowserOpfs } from "../../storage/browser/browser-opfs-cleanup.ts";
 import { LOG_LEVELS, type LogLevel } from "../../types/logging.ts";
@@ -56,6 +58,7 @@ import { setAdvancedSettings, useAdvancedSettings } from "../advanced-settings.t
 import { ADVANCED_SETTINGS_FIELDS, SETTINGS_FIELD_ID_TO_KEY } from "../settings/settings-state.ts";
 import { EmulatorSavesPanel, type EmulatorSaveImportRequest } from "./emulator-saves-panel.tsx";
 import { KeptRomsPanel } from "../../public/react/kept-roms-panel.tsx";
+import { LocalFolderPanel } from "../../public/react/local-folder-panel.tsx";
 import {
   describeWarmupUnit,
   installingRuntimeLabel,
@@ -68,7 +71,7 @@ import {
   RuntimeGlyph,
 } from "./shell.tsx";
 import type { OfflineWarmupDisplayProgress, RuntimeState, WorkflowTab } from "./shell.tsx";
-import { PhoneDock } from "./shell-nav.tsx";
+import { localizeNavLabels, PhoneDock } from "./shell-nav.tsx";
 import type { Localizer } from "../../presentation/localization/index.ts";
 
 /**
@@ -794,15 +797,6 @@ const useSettingsFieldFocus = (active: boolean, focusHint: SettingsFocusHint | n
   }, [active, focusHint]);
 };
 
-/** Roving-tabindex movement across the rail; -1 means the key moves nothing. */
-const nextTabIndex = (key: string, index: number): number => {
-  if (key === "ArrowRight" || key === "ArrowDown") return (index + 1) % DIALOG_TABS.length;
-  if (key === "ArrowLeft" || key === "ArrowUp") return (index + DIALOG_TABS.length - 1) % DIALOG_TABS.length;
-  if (key === "Home") return 0;
-  if (key === "End") return DIALOG_TABS.length - 1;
-  return -1;
-};
-
 const AdvancedSwitch = ({ advanced, id, localizer }: { advanced: boolean; id: string; localizer: Localizer }) => (
   <button
     aria-checked={advanced}
@@ -848,12 +842,11 @@ const ConsoleNav = ({
         aria-orientation="vertical"
         className="console-tabs"
         onKeyDown={(event) => {
-          const next = nextTabIndex(event.key, DIALOG_TABS.indexOf(tab));
-          if (next < 0) return;
+          const next = nextTab(event.key, DIALOG_TABS, tab);
+          if (!next) return;
           event.preventDefault();
-          const nextTab = DIALOG_TABS[next] as LogDialogTab;
-          onSelect(nextTab);
-          tabsRef.current?.querySelector<HTMLButtonElement>(`[data-logtab="${nextTab}"]`)?.focus();
+          onSelect(next);
+          tabsRef.current?.querySelector<HTMLButtonElement>(`[data-logtab="${next}"]`)?.focus();
         }}
         ref={tabsRef}
         role="tablist"
@@ -891,115 +884,6 @@ const ConsoleNav = ({
       </div>
     </nav>
   );
-};
-
-/**
- * Phone only: drag the page's left edge to the right to close, the way a pushed page goes back. The frame follows the finger, and a
- * release past a quarter of the width, or a light flick, finishes the close so
- * a deliberate swipe does not spring back.
- */
-const PHONE_QUERY = "(max-width: 720px), (max-width: 860px) and (max-height: 520px)";
-const SWIPE_HOLD_MS = 80;
-
-type SwipeDrag = {
-  id: number;
-  lastTime: number;
-  lastX: number;
-  on: boolean;
-  velocity: number;
-  x: number;
-  y: number;
-};
-
-const useSwipeToClose = (frameRef: RefObject<HTMLDivElement | null>, onClose: () => void, open: boolean) => {
-  useEffect(() => {
-    const frame = frameRef.current;
-    if (!(open && frame)) return undefined;
-    const phone = window.matchMedia(PHONE_QUERY);
-    let drag: SwipeDrag | null = null;
-    let suppressClick = false;
-    const release = () => {
-      frame.classList.remove("is-dragging");
-      frame.style.removeProperty("transform");
-    };
-    const onDown = (event: PointerEvent) => {
-      suppressClick = false;
-      if (!phone.matches || event.button !== 0) return;
-      const target = event.target as Element | null;
-      if (!target?.closest(".console-edge")) return;
-      drag = {
-        id: event.pointerId,
-        lastTime: event.timeStamp,
-        lastX: event.clientX,
-        on: false,
-        velocity: 0,
-        x: event.clientX,
-        y: event.clientY,
-      };
-    };
-    // False until the finger commits to a sideways move; one that goes further up or down ends the drag.
-    const startSwipe = (current: SwipeDrag, event: PointerEvent, dx: number) => {
-      if (Math.abs(dx) < 8) return false;
-      if (Math.abs(event.clientY - current.y) > Math.abs(dx)) {
-        drag = null;
-        return false;
-      }
-      current.on = true;
-      frame.classList.add("is-dragging");
-      frame.setPointerCapture(current.id);
-      return true;
-    };
-    const onMove = (event: PointerEvent) => {
-      const current = drag;
-      if (!current || event.pointerId !== current.id) return;
-      const dx = event.clientX - current.x;
-      if (!(current.on || startSwipe(current, event, dx))) return;
-      frame.style.transform = `translateX(${Math.max(0, dx)}px)`;
-      const elapsed = event.timeStamp - current.lastTime;
-      if (elapsed > 0) current.velocity = (event.clientX - current.lastX) / elapsed;
-      current.lastX = event.clientX;
-      current.lastTime = event.timeStamp;
-    };
-    const onUp = (event: PointerEvent) => {
-      const current = drag;
-      drag = null;
-      if (!current?.on) return;
-      suppressClick = true;
-      const dx = event.clientX - current.x;
-      // A finger that stops sends no more moves, so a hold before release MUST count as no flick.
-      const velocity = event.timeStamp - current.lastTime > SWIPE_HOLD_MS ? 0 : current.velocity;
-      const closing = dx > 0 && (velocity > 0.25 || (velocity > -0.25 && dx > frame.clientWidth / 4));
-      logger.trace("console swipe released", { closing, dx, velocity });
-      // The page must return to its place even when a discard prompt holds back the close.
-      release();
-      if (!closing) return;
-      // The console unmounts before the browser turns a short flick into a tap. That tap would land
-      // on the page underneath. The detached frame still gets the touchend; cancelling it stops the tap.
-      if (event.pointerType !== "mouse")
-        frame.addEventListener("touchend", (end) => end.preventDefault(), { once: true });
-      onClose();
-    };
-    // A drag that ends over a button must not also press it.
-    const onClickCapture = (event: MouseEvent) => {
-      if (!suppressClick) return;
-      suppressClick = false;
-      event.preventDefault();
-      event.stopPropagation();
-    };
-    frame.addEventListener("pointerdown", onDown);
-    frame.addEventListener("pointermove", onMove);
-    frame.addEventListener("pointerup", onUp);
-    frame.addEventListener("pointercancel", onUp);
-    frame.addEventListener("click", onClickCapture, true);
-    return () => {
-      release();
-      frame.removeEventListener("pointerdown", onDown);
-      frame.removeEventListener("pointermove", onMove);
-      frame.removeEventListener("pointerup", onUp);
-      frame.removeEventListener("pointercancel", onUp);
-      frame.removeEventListener("click", onClickCapture, true);
-    };
-  }, [frameRef, onClose, open]);
 };
 
 /**
@@ -1561,6 +1445,7 @@ const LogsStoragePanel = ({
       <div aria-labelledby="logtab-storage" className="dlg-body storage-body" id="logpanel-storage" role="tabpanel">
         <EmulatorSavesPanel active importRequest={emulatorSaveImport} onImportStarted={onEmulatorSaveImportStarted} />
         <KeptRomsPanel />
+        <LocalFolderPanel compact />
       </div>
     );
   }
@@ -1570,6 +1455,7 @@ const LogsStoragePanel = ({
         <div className="storage-saves">
           <EmulatorSavesPanel active importRequest={emulatorSaveImport} onImportStarted={onEmulatorSaveImportStarted} />
           <KeptRomsPanel />
+          <LocalFolderPanel compact />
         </div>
       ) : null}
       <div className="dlg-subhead">
@@ -1682,7 +1568,7 @@ const OfflinePreviewControl = ({
   </section>
 );
 
-/** What the offline controls show. A preview stands in for the real copy's state, so it reports no work or errors. */
+/** What the offline controls show. A preview replaces the real copy's state. It reports no work or errors. */
 const getOfflineControls = ({
   downloadUnavailable,
   offlineCopy,
@@ -1765,7 +1651,7 @@ const OfflinePanel = ({
   </div>
 );
 
-/** The head over every section: its title, then the actions that belong to it, then Close. */
+/** The head over every section: its title, its actions, then Close. */
 const ConsoleHead = ({
   advanced,
   copyFeedback,
@@ -2227,7 +2113,7 @@ const LogDialog = ({
             navLabel={localizer.message("ui.nav.primary")}
             onSelect={(id) => onSelectDockTab?.(id)}
             onToggleMenu={onClose}
-            tabs={dockTabs}
+            tabs={localizeNavLabels(dockTabs, localizer)}
           />
         ) : null}
       </div>

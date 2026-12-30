@@ -153,13 +153,14 @@ runs:
       run: node scripts/ci/install-system-dependencies.mjs
 
     # Native Linux x86-64 needs a MASM-compatible assembler for the SDK decode loop.
-    # Cross-rs containers keep the portable loop; Windows gets ml64 from VsDevCmd.
+    # The x86-64 musl cross container installs its own (Cross.toml); other cross
+    # containers keep the portable loop. Windows gets ml64 from VsDevCmd.
     - name: Install the x86-64 LZMA assembler
       if: runner.os == 'Linux' && inputs.build != 'cross' && startsWith(inputs.target, 'x86_64-')
       shell: bash
       run: sudo scripts/install-jwasm.sh
 
-    - uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
+    - uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2.91.10
       if: inputs.build == 'cross'
       with:
         tool: cross@0.2.5
@@ -192,11 +193,16 @@ runs:
       # nothing to rustc.
       env:
         MACOSX_DEPLOYMENT_TARGET: ${{ runner.os == 'macOS' && inputs.macos-deployment-target || '' }}
+        # The binary compiles this tree in, so it needs no separate database.
+        ROM_WEAVER_BUILTIN_IDENTIFY_DIR: target/identify-release/builtin/share/rom-weaver/identify/v1
       run: cargo build --locked --release --package rom-weaver-cli --target ${{ inputs.target }}
 
     - name: Build release CLI
       if: inputs.build == 'cross'
       shell: bash
+      # Relative, because cross mounts the workspace at another path (Cross.toml passes it through).
+      env:
+        ROM_WEAVER_BUILTIN_IDENTIFY_DIR: target/identify-release/builtin/share/rom-weaver/identify/v1
       run: cross build --locked --release --package rom-weaver-cli --target ${{ inputs.target }}
 
     # vswhere locates the installed Visual Studio, and VsDevCmd.bat puts the
@@ -210,6 +216,7 @@ runs:
       shell: cmd
       env:
         RUSTFLAGS: -C target-feature=+crt-static
+        ROM_WEAVER_BUILTIN_IDENTIFY_DIR: target/identify-release/builtin/share/rom-weaver/identify/v1
         BINARY: target\${{ inputs.target }}\release\${{ inputs.binary }}
       run: |
         for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath`) do set "VSINSTALL=%%i"

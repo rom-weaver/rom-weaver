@@ -26,9 +26,19 @@ pub(super) struct SelectionResolutionOptions<'a> {
     pub(super) source_label: &'a str,
 }
 
+/// The container and pinned entries to turn into the selections an extract uses.
+pub(super) struct ExtractSelectionRequest<'a> {
+    pub(super) handler: &'a dyn ContainerHandler,
+    pub(super) source: &'a Path,
+    pub(super) raw_selections: Vec<String>,
+    pub(super) options: SelectionResolutionOptions<'a>,
+    /// Adds a last choice that extracts what a run without a prompt does.
+    pub(super) offer_all_files: bool,
+}
+
 /// One selectable unit in a fallback prompt: a single entry, or a loose multi-track disc
 /// (its sheet + tracks) collapsed under one display label that expands to every member.
-struct DiscSelectionGroup {
+pub(super) struct DiscSelectionGroup {
     label: String,
     key: String,
     members: Vec<String>,
@@ -49,6 +59,16 @@ pub(super) enum SoleArchiveRom {
     Cartridge,
     /// A disc sheet with its tracks, which has no cartridge header.
     Disc,
+    /// The archive's only file, which is neither a patch nor named like a ROM.
+    Unlisted,
+}
+
+/// The flags that decide which file of an archive input is read.
+#[derive(Clone, Copy)]
+pub(super) struct RomSelectionFlags<'a> {
+    pub(super) select: &'a [String],
+    pub(super) no_extract: bool,
+    pub(super) no_ignore: bool,
 }
 
 impl CliApp {
@@ -400,6 +420,19 @@ impl CliApp {
         source: &Path,
         options: SelectionResolutionOptions<'_>,
     ) -> Result<Vec<String>> {
+        self.choose_listed_payloads(entries, source, options, false)
+    }
+
+    /// Resolves the payloads to extract, prompting when there are several. `offer_all_files` adds
+    /// a last choice to the single-select prompt. It extracts what a run without a prompt does.
+    /// Choosing it returns an empty selection.
+    pub(super) fn choose_listed_payloads(
+        &self,
+        entries: &[ContainerListEntry],
+        source: &Path,
+        options: SelectionResolutionOptions<'_>,
+        offer_all_files: bool,
+    ) -> Result<Vec<String>> {
         // Collapse the container's entries into the LOGICAL ROMs it carries: a CD/GD-ROM disc
         // (its `.cue`/`.gdi` sheet plus every track) becomes one unit, while each loose ROM stays
         // its own unit. A disc must extract as a whole - sheet + all tracks together - so a chosen
@@ -426,7 +459,7 @@ impl CliApp {
             // unit must be extracted together, not just the cue.
             0 | 1 => Ok(Vec::new()),
             _ => {
-                let prompt_candidates = groups
+                let mut prompt_candidates = groups
                     .iter()
                     .map(|group| PromptCandidate {
                         value: group.label.clone(),
@@ -434,6 +467,9 @@ impl CliApp {
                         size: group.size,
                     })
                     .collect::<Vec<_>>();
+                if offer_all_files && !multi_select {
+                    prompt_candidates.push(Self::all_files_candidate(&groups, options));
+                }
                 let heading = format!(
                     "{source_label} payload selection for `{}` is ambiguous. {choose}:",
                     source.display(),
@@ -460,6 +496,10 @@ impl CliApp {
                         ),
                     ));
                 }
+                if selected_indexes == [groups.len()] {
+                    debug!(source = %source.display(), "user chose to extract all files");
+                    return Ok(Vec::new());
+                }
                 // Expand each chosen logical ROM back to its member files so a disc's sheet + tracks
                 // all extract together.
                 Ok(selected_indexes
@@ -470,13 +510,38 @@ impl CliApp {
         }
     }
 
+    /// The choice that extracts every file. Without a filter, the prompt also lists files that
+    /// extraction skips. The label MUST say when this choice leaves some of them out.
+    fn all_files_candidate(
+        groups: &[DiscSelectionGroup],
+        options: SelectionResolutionOptions<'_>,
+    ) -> PromptCandidate {
+        let skips_listed_files = options.ignore_common_files
+            && groups.iter().any(|group| {
+                group
+                    .members
+                    .iter()
+                    .any(|name| should_ignore_common_container_file(name))
+            });
+        let label = if skips_listed_files {
+            "all files, except notes and other ignored files (--no-ignore keeps them)"
+        } else {
+            "all files"
+        };
+        PromptCandidate {
+            value: label.to_string(),
+            label: label.to_string(),
+            size: None,
+        }
+    }
+
     /// Collapse a container's listed entries into the logical ROMs it carries, applying the
     /// `kind_filter`/common-file ignore rules. A CD/GD-ROM disc (a `.cue`/`.gdi` sheet plus its
     /// track media) becomes one group whose `members` are every file to extract; NFS groups MUST
     /// also retain their parts and key. Detect sheets from the FULL entry list (a sheet that the kind
     /// filter drops from the payload must still anchor its disc) and keep listing order so prompts
     /// match the listing.
-    fn build_logical_payload_groups(
+    pub(super) fn build_logical_payload_groups(
         entries: &[ContainerListEntry],
         kind_filter: ArchiveEntryKindFilter,
         ignore_common_files: bool,
@@ -612,23 +677,23 @@ impl CliApp {
     }
 
     /// Fails for an archive that holds several ROMs when nothing can choose one, from its listing
-    /// and so before anything is extracted, and otherwise says what its one ROM is. Returns `None`
-    /// when the listing is not read or names no ROM. A listing that fails is left to extraction to
-    /// report.
+    /// and so before anything is extracted, and otherwise says what its one ROM is. Also fails for
+    /// several files none of which is named like a ROM or an archive. Returns `None` when the
+    /// listing is not read or does not settle the question. A listing that fails is left to
+    /// extraction to report.
     pub(super) fn require_one_rom_for_header(
         &self,
         source: &Path,
-        select: &[String],
-        no_extract: bool,
-        no_ignore: bool,
+        flags: RomSelectionFlags<'_>,
         context: &OperationContext,
     ) -> Result<Option<SoleArchiveRom>> {
+        let RomSelectionFlags {
+            select,
+            no_extract,
+            no_ignore,
+        } = flags;
         // A `.dcp` is a ZIP-shaped patch, not an archive of ROMs.
-        if no_extract
-            || !select.is_empty()
-            || self.interactive_selection_enabled
-            || is_dcp_patch_name(&source.to_string_lossy())
-        {
+        if no_extract || !select.is_empty() || is_dcp_patch_name(&source.to_string_lossy()) {
             return Ok(None);
         }
         let Some(handler) = self
@@ -660,8 +725,11 @@ impl CliApp {
                 })
                 .map(|group| group.label)
                 .collect();
+        // A person at the prompt chooses among several files.
+        let can_prompt = self.interactive_selection_enabled;
         match roms.as_slice() {
-            [] => Ok(None),
+            [] => self.judge_unlisted_files(source, &entries, !no_ignore),
+            _ if can_prompt => Ok(None),
             [rom] if rom_weaver_core::detect_disc_sheet(Path::new(rom)).is_some() => {
                 Ok(Some(SoleArchiveRom::Disc))
             }
@@ -674,6 +742,55 @@ impl CliApp {
                     &choices.join(", "),
                 ))
             }
+        }
+    }
+
+    /// [`CliApp::require_one_rom_for_header`] for a listing that names no ROM.
+    fn judge_unlisted_files(
+        &self,
+        source: &Path,
+        entries: &[ContainerListEntry],
+        ignore_common_files: bool,
+    ) -> Result<Option<SoleArchiveRom>> {
+        let rom_filter = Self::archive_entry_kind_filter(true, false);
+        // A disabled kind filter keeps the common files, so they are dropped here.
+        let listed: Vec<ContainerListEntry> = entries
+            .iter()
+            .filter(|entry| {
+                !(ignore_common_files && should_ignore_common_container_file(&entry.path))
+            })
+            .cloned()
+            .collect();
+        let files: Vec<String> = Self::build_logical_payload_groups(
+            &listed,
+            ArchiveEntryKindFilter::default(),
+            ignore_common_files,
+        )
+        .into_iter()
+        .map(|group| group.label)
+        .collect();
+        // A nested archive or an extensionless name can still hold the ROM.
+        let may_hold_rom = |name: &String| {
+            self.is_archive_name(Path::new(name))
+                || rom_filter.classify_name(name) != KindFilterNameMatch::Rejected
+        };
+        if files.iter().any(may_hold_rom) {
+            return Ok(None);
+        }
+        match files.as_slice() {
+            [] => Ok(None),
+            [file] => {
+                Ok((!is_patch_filter_candidate_name(file)).then_some(SoleArchiveRom::Unlisted))
+            }
+            _ if self.interactive_selection_enabled => Ok(None),
+            _ => Err(RomWeaverError::no_matching_extract_entries(
+                source,
+                &rom_filter.flag_label(),
+                &format!(
+                    "; candidates: {}. Pass --select <pattern> to choose one",
+                    files.join(", ")
+                ),
+            )),
         }
     }
 

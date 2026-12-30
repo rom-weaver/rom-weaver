@@ -298,6 +298,25 @@ fn probe_shows_snes_header_fields() {
 }
 
 #[test]
+fn probe_reads_the_extended_snes_header_of_an_exhirom_image() {
+    let temp = setup_temp_dir();
+    let mut rom = vec![0xA5_u8; 0x60_0000];
+    let header = 0x40_FFC0;
+    let lorom = snes_lorom();
+    rom[header..header + 0x20].copy_from_slice(&lorom[0x7FC0..0x7FE0]);
+    rom[header + 0x15] = 0x25;
+    rom[header + 0x16] = 0xF3;
+    rom[header - 0x10..header - 0x0A].copy_from_slice(b"01ABCD");
+    rom[header - 1] = 0x10;
+    let input = write_fixture(&temp, "game.sfc", &rom);
+    let json = run_tool(&["probe", "--input", path_str(&input)]);
+    let info = &json["details"]["rom_info"];
+    assert_eq!(info["maker"], "01", "{info}");
+    assert_eq!(info["game_code"], "ABCD", "{info}");
+    assert_eq!(info["cartridge_type"], "ROM+CX4", "{info}");
+}
+
+#[test]
 fn probe_reads_byte_swapped_n64() {
     let temp = setup_temp_dir();
     let input = write_fixture(&temp, "game.v64", &swap_16(&n64_z64()));
@@ -1445,4 +1464,38 @@ fn a_mac_metadata_sheet_is_not_a_second_disc() {
     assert!(label.contains("disc sheet"), "{label}");
     let label = failure_label(&[&repair[..], &["--no-ignore"]].concat());
     assert!(label.contains("ambiguous"), "{label}");
+}
+
+#[test]
+fn header_repair_reads_an_archives_only_file_of_an_unlisted_extension() {
+    let temp = setup_temp_dir();
+    let rom = game_boy_color();
+    let archive = zip_fixture(
+        &temp,
+        "one.zip",
+        &[("game.sgb", &rom), ("readme.txt", b"hello")],
+    );
+    let output = temp.child("out.gb").path().to_path_buf();
+    run_tool(&[
+        "header",
+        "repair",
+        "--input",
+        path_str(&archive),
+        "--output",
+        path_str(&output),
+    ]);
+    assert!(output.exists());
+}
+
+#[test]
+fn an_archive_of_several_files_that_are_not_roms_has_no_entry_to_read() {
+    let temp = setup_temp_dir();
+    let archive = zip_fixture(
+        &temp,
+        "patches.zip",
+        &[("a.ips", ONE_RECORD_IPS), ("b.ips", ONE_RECORD_IPS)],
+    );
+    let label = failure_label(&["probe", "--input", path_str(&archive)]);
+    assert!(label.contains("matched --filter rom"), "{label}");
+    assert!(label.contains("a.ips, b.ips"), "{label}");
 }

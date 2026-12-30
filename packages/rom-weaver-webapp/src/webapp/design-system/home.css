@@ -32,7 +32,7 @@
   text-underline-offset: 3px;
 }
 
-/* Full-width backdrops: the section's own box stays in the content column, its backdrop reaches both edges of the page. */
+/* Full-width backdrops: the section box stays in the content column. The backdrop spans the page. */
 .rw-app .home-hero,
 .rw-app .home-band {
   position: relative;
@@ -287,7 +287,7 @@
   border-radius: 0 4px 4px 0;
   animation: home-loom-weave 900ms cubic-bezier(0.22, 0.8, 0.3, 1) calc(300ms + var(--loom-n) * 520ms) backwards;
 }
-/* The patch chips sit 60px apart and the bands 42px, so the outer bands shift toward the middle one. */
+/* Patch chips sit 60px apart, bands 42px. So the outer bands shift toward the middle one. */
 .rw-app .home-loom-band.home-loom-row-1 {
   translate: 0 18px;
 }
@@ -340,27 +340,31 @@
   color: var(--ink-3);
   text-wrap: pretty;
 }
-/* Narrow: the ROM spans the panel and each patch chip becomes a tab on the left end of its band. */
+/* Narrow: the ROM spans the panel. Each patch chip becomes a tab on its band's left end. */
 @container home-loom (max-width: 520px) {
   .rw-app .home-loom-frame {
     grid-template-rows: none;
     grid-template-columns: minmax(0, 1fr);
     row-gap: 0;
-    padding: 14px;
+    padding: 8px 10px;
   }
   .rw-app .home-loom-patches-key,
   .rw-app .home-loom-threads {
     display: none;
   }
+  .rw-app .home-loom-key,
+  .rw-app .home-loom-beam {
+    font-size: 0.75rem;
+  }
   .rw-app .home-loom-beam {
     grid-column: 1;
   }
   .rw-app .home-loom-top {
-    padding-bottom: 8px;
+    padding-bottom: 3px;
   }
   .rw-app .home-loom-bottom {
     grid-row: 8;
-    padding-top: 8px;
+    padding-top: 3px;
   }
   .rw-app .home-loom-bed {
     grid-area: 2 / 1 / 8;
@@ -370,20 +374,22 @@
     grid-row: calc(var(--loom-n) * 2 + 2);
     grid-column: 1;
     justify-self: start;
-    height: 32px;
-    margin-top: 14px;
+    height: 22px;
+    margin-top: 5px;
+    font-size: 0.72rem;
     background: var(--plate);
     border-right-width: 1px;
     border-left: 6px solid var(--loom-dye);
     border-radius: 0 8px 8px 0;
   }
   .rw-app .home-loom-chip svg {
-    width: 16px;
-    height: 16px;
+    width: 13px;
+    height: 13px;
   }
   .rw-app .home-loom-band {
     grid-row: calc(var(--loom-n) * 2 + 3);
     grid-column: 1;
+    height: 8px;
     border-radius: 0;
     translate: none;
   }
@@ -392,7 +398,7 @@
     translate: none;
   }
   .rw-app .home-loom-band.home-loom-row-3 {
-    margin-bottom: 14px;
+    margin-bottom: 5px;
   }
 }
 
@@ -560,11 +566,6 @@
 .rw-app .home-routes-more {
   font-size: 0.84rem;
   color: var(--ink-3);
-}
-@media (pointer: coarse) {
-  .rw-app .home-guides a {
-    min-height: 44px;
-  }
 }
 
 /* Formats */
@@ -820,8 +821,26 @@
   color: var(--ink-2);
 }
 
-/* Phone: the drop area collapses to one compact dashed box with a full-width button. */
+/* Phone: the drop area collapses to one compact dashed box with a full-width
+   button, and the sections below take less height. Text and links all stay on
+   screen, so search engines, which index the phone layout, read the same page. */
 @container home-page (max-width: 600px) {
+  .rw-app .home-hero-inner {
+    gap: 12px;
+    padding-block: 14px 20px;
+  }
+  .rw-app .home-eyebrow {
+    padding: 0;
+    font-size: 0.75rem;
+    background: none;
+    border: 0;
+  }
+  .rw-app .home-hero h1 {
+    font-size: 28px;
+  }
+  .rw-app .home-lede {
+    font-size: 1rem;
+  }
   .rw-app .home-drop {
     padding: 0;
     background: none;
@@ -830,7 +849,7 @@
   }
   .rw-app .home-main-actions {
     gap: 4px;
-    padding: 14px 14px 4px;
+    padding: 10px 10px 0;
   }
   .rw-app .home-drop-icon,
   .rw-app .home-drop-hint {
@@ -839,11 +858,171 @@
   .rw-app .home-pick {
     width: 100%;
   }
+  .rw-app .home-also {
+    font-size: 0.8125rem;
+  }
+  .rw-app .home-facts {
+    gap: 2px 12px;
+  }
+  .rw-app .home-facts li {
+    gap: 4px;
+    padding: 0;
+    font-size: 0.76rem;
+    background: none;
+  }
+  .rw-app .home-facts svg {
+    width: 12px;
+    height: 12px;
+  }
+  .rw-app .home-loom {
+    gap: 8px;
+  }
+  .rw-app .home-loom-caption {
+    font-size: 0.75rem;
+    line-height: 1.4;
+  }
+
+  .rw-app .home-section {
+    padding-block: 22px;
+  }
+  .rw-app .home-section h2 {
+    font-size: 1.35rem;
+  }
+  .rw-app .home-rail {
+    gap: 10px;
+  }
+  .rw-app .home-blurb {
+    font-size: 0.9375rem;
+  }
+
+  /* Tools: one list of slim rows in place of separate cards. */
+  .rw-app .home-routes .home-blurb {
+    margin-block: 6px 12px;
+  }
+  .rw-app .home-tile-list {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    overflow: hidden;
+    background: var(--plate);
+    border: 1px solid var(--seam);
+    border-radius: var(--r-l);
+  }
+  .rw-app .home-tile {
+    gap: 1px;
+    padding: 8px 12px;
+    line-height: 1.35;
+    border: 0;
+    border-radius: 0;
+  }
+  .rw-app .home-tile-list li + li {
+    border-top: 1px solid var(--seam-soft);
+  }
+  /* The list clips, so the focus ring sits inside the row. */
+  .rw-app .home-tile:focus-visible {
+    outline-offset: -2px;
+  }
+  .rw-app .home-tile-body {
+    font-size: 0.78rem;
+  }
+  .rw-app .home-guides {
+    gap: 12px;
+    margin-block: 14px 8px;
+  }
+  .rw-app .home-guides h3 {
+    margin-bottom: 0;
+  }
+  .rw-app .home-guides ul {
+    gap: 0 14px;
+  }
+  .rw-app .home-guides a {
+    min-height: 32px;
+  }
+
+  .rw-app .home-trust h2 {
+    font-size: 1.5rem;
+    line-height: 1.15;
+  }
+  .rw-app .home-trust .home-blurb {
+    margin-top: 6px;
+    font-size: 0.9375rem;
+  }
+  .rw-app .home-trust-list {
+    gap: 8px;
+    margin-top: 14px;
+  }
+  .rw-app .home-trust-list li {
+    grid-template-columns: 32px minmax(0, 1fr);
+    gap: 2px 12px;
+    padding: 10px 12px;
+  }
+  .rw-app .home-trust-icon {
+    grid-row: 1 / span 2;
+    width: 32px;
+    height: 32px;
+    margin-bottom: 0;
+  }
+  .rw-app .home-trust-icon svg {
+    width: 17px;
+    height: 17px;
+  }
+  .rw-app .home-trust-list h3 {
+    font-size: 1rem;
+  }
+  .rw-app .home-trust-list p {
+    font-size: 0.82rem;
+    line-height: 1.4;
+  }
+
+  .rw-app .home-format-groups {
+    gap: 12px;
+  }
+  .rw-app .home-format-group {
+    gap: 6px;
+  }
+  .rw-app .home-chips {
+    gap: 4px;
+  }
+  .rw-app .home-chips li {
+    padding: 1px 6px;
+    font-size: 0.75rem;
+  }
+  .rw-app .home-format-note {
+    font-size: 0.78rem;
+  }
+
+  .rw-app .home-cli-links {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 16px;
+    margin-top: 0;
+  }
+  .rw-app .home-cli-links a {
+    min-height: 36px;
+    font-size: 0.875rem;
+  }
+  .rw-app .home-cli-links svg {
+    display: none;
+  }
+  .rw-app .home-install {
+    padding: 10px;
+  }
+
+  .rw-app .home-faq summary {
+    min-height: 44px;
+    padding-block: 6px;
+    font-size: 0.9375rem;
+  }
 }
 @container home-page (min-width: 900px) {
   .rw-app .home-rail {
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
     gap: 40px;
     align-items: start;
+  }
+}
+/* After the narrow layout, so touch screens keep full-size targets. */
+@media (pointer: coarse) {
+  .rw-app .home-guides a {
+    min-height: 44px;
   }
 }

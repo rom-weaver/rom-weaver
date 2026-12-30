@@ -19,7 +19,7 @@ pub struct PpfUndoCommand {
         not(target_arch = "wasm32"),
         arg(
             long = "patch",
-            value_name = "PPF",
+            value_name = "PATCH",
             help = "The PPF3 patch that was applied. Must carry undo data; may be an archive"
         )
     )]
@@ -50,7 +50,8 @@ pub struct PpfUndoCommand {
         arg(
             short = 's',
             long,
-            help = "Pick the ROM archive payload by name, folder, or glob (repeatable)"
+            value_name = "GLOB",
+            help = "Pick which file inside the ROM archive to use, by exact name, folder, or glob (repeatable)"
         )
     )]
     #[serde(default)]
@@ -60,7 +61,8 @@ pub struct PpfUndoCommand {
         not(target_arch = "wasm32"),
         arg(
             long,
-            help = "Pick the PPF archive payload by name, folder, or glob (repeatable)"
+            value_name = "GLOB",
+            help = "Pick which file inside the patch archive to use, by exact name, folder, or glob (repeatable)"
         )
     )]
     #[serde(default)]
@@ -85,7 +87,6 @@ pub struct PpfUndoCommand {
         arg(
             long,
             visible_alias = "raw",
-            help_heading = "Basic",
             help = "Write a plain ROM instead of compressing the result"
         )
     )]
@@ -95,14 +96,16 @@ pub struct PpfUndoCommand {
     #[cfg_attr(
         not(target_arch = "wasm32"),
         arg(
+            short = 'f',
             long = "compress-format",
+            value_name = "FORMAT",
             ignore_case = true,
             value_parser = CreateFormatValueParser,
             visible_alias = "format",
-            help_heading = "Basic",
             help = "Format to compress the restored ROM into [default: from the --output extension]",
             long_help = "\
-Format to compress the restored ROM into, such as zip, 7z, chd, rvz, or z3ds.
+Format to compress the restored ROM into, such as zip, 7z, chd, rvz, wbfs, z3ds,
+cso, or zso.
 
 Normally you do not need this: the format comes from the --output extension.
 Pass it when the output name has no usable extension. If it disagrees with the
@@ -116,12 +119,12 @@ a plain ROM instead."
         not(target_arch = "wasm32"),
         arg(
             long = "compress-codec",
+            value_name = "CODEC",
             visible_alias = "codec",
             action = ArgAction::Append,
             value_delimiter = ',',
             ignore_case = true,
             value_parser = CodecValueParser,
-            help_heading = "Basic",
             help = CODEC_HELP,
             long_help = "\
 Compression method for the restored ROM, written as codec or codec:level.
@@ -141,28 +144,19 @@ Without :level, a codec follows the --compress-level profile."
         not(target_arch = "wasm32"),
         arg(
             long = "compress-level",
+            value_name = "LEVEL",
             visible_alias = "level",
             value_enum,
-            help_heading = "Basic",
             help = "How hard to compress: min, very-low, low, medium, high, very-high, or max [default: max]"
         )
     )]
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional))]
     pub compress_level: Option<CompressionLevelProfile>,
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(
-            short = 'j',
-            long,
-            default_value = "auto",
-            value_name = "auto|N",
-            help = THREADS_HELP
-        )
-    )]
-    #[serde(default)]
-    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
-    pub threads: ThreadBudget,
+    #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
+    #[serde(flatten)]
+    #[cfg_attr(feature = "typescript-types", ts(flatten))]
+    pub threading: ThreadArgs,
     #[cfg_attr(
         not(target_arch = "wasm32"),
         arg(

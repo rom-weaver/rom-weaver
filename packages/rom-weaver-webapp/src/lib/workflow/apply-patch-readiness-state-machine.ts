@@ -125,9 +125,8 @@ const createChecksumPreflightVerdict = ({
 };
 
 /**
- * A user-typed expected input CRC32 (8 hex chars; longer hashes are enforced by
- * the engine at apply time) joins the patch's own requirements: it feeds the
- * header auto-resolution and the preflight verdict exactly like a filename token.
+ * A user-typed expected input CRC32 (8 hex chars) joins the patch's own requirements. It feeds header
+ * auto-resolution and the preflight verdict like a filename token. The engine enforces longer hashes at apply time.
  */
 const getUserInputCrc32 = <TSource>(stage: StagedSource<TSource>): string | undefined =>
   stage.state.validateInputChecksum && /^(0x)?[0-9a-f]{8}$/i.test(stage.state.validateInputChecksum.trim())
@@ -135,8 +134,8 @@ const getUserInputCrc32 = <TSource>(stage: StagedSource<TSource>): string | unde
     : undefined;
 
 /**
- * Any declared or embedded source check, in any algorithm, is the patch's own evidence and leaves
- * the layout decision to it (and the engine).
+ * Any declared or embedded source check, in any algorithm, is the patch's own evidence. It leaves the
+ * layout decision to that evidence and the engine.
  */
 const hasDeclaredSourceChecks = <TSource>(stage: StagedSource<TSource>, declaredInputChecks?: string): boolean =>
   !!stage.state.requirements?.hasSourceChecksums ||
@@ -182,7 +181,7 @@ const getN64ModeChecksums = (target: InputAsset, mode: string) =>
         (variant) => (variant.applyCompatibility?.n64ByteOrder || variant.applyCompatibility?.n64_byte_order) === mode,
       )?.checksums;
 
-/** The size of the bytes the patch sees: the file's own size, less a header of known size that is removed. */
+/** The bytes the patch sees: the file size, minus a removed header of known size. */
 const getStagedSize = (target: InputAsset, removedBytes: number | undefined): number | undefined => {
   const rawSize = toFiniteSize(target.size);
   return rawSize !== undefined && removedBytes !== undefined ? rawSize - removedBytes : rawSize;

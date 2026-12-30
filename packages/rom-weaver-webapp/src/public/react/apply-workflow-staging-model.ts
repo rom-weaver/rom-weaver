@@ -189,7 +189,7 @@ const getPatchValidationMessage = (status: string, deep: ApplyWorkflowPatchState
   return "Patch does not provide source requirements";
 };
 
-/** A reversed UPS patch swaps its ends: what it declares as the target is what it reads. */
+/** A reversed UPS patch swaps its ends. Its declared target is what it reads. */
 const getEnforceableRequirementValues = (requirements: ApplyWorkflowPatchState["requirements"], reverse: boolean) =>
   [
     formatPatchValidationValue("in size", reverse ? requirements?.targetSize : requirements?.sourceSize),
@@ -557,6 +557,8 @@ const toStagedInputInfos = (input: ApplyWorkflowInputState | null, originals: Bi
       decompressionTimeMs: resolved.decompressionTimeMs,
       fileName: getStagedInputFileName(resolved, input, originals, index),
       gdiText: resolved.gdiText,
+      cueFileName: resolved.cueFileName,
+      gdiFileName: resolved.gdiFileName,
       groupId: resolved.groupId,
       id: resolved.id,
       identification,

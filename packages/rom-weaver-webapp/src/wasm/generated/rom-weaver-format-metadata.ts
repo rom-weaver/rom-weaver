@@ -629,6 +629,14 @@ export const ROM_WEAVER_COMPRESSION_METADATA = {
       "level": null,
       "profileKind": "none"
     },
+    "lz4": {
+      "aliases": [],
+      "level": {
+        "max": 12,
+        "min": 1
+      },
+      "profileKind": "standard"
+    },
     "lzma": {
       "aliases": [],
       "level": {
@@ -742,6 +750,7 @@ export const ROM_WEAVER_FILE_FILTERS = {
     ".zst",
     ".lz4",
     ".cso",
+    ".zso",
     ".ecm",
     ".ciso",
     ".pbp",
@@ -815,9 +824,12 @@ export const ROM_WEAVER_FILE_FILTERS = {
     ".v64",
     ".nes",
     ".fds",
+    ".unf",
+    ".unif",
     ".sfc",
     ".smc",
     ".bs",
+    ".st",
     ".fig",
     ".swc",
     ".gd3",
@@ -829,8 +841,12 @@ export const ROM_WEAVER_FILE_FILTERS = {
     ".gb",
     ".gbc",
     ".pce",
+    ".sgx",
+    ".a26",
     ".a78",
+    ".cdf",
     ".lnx",
+    ".lyx",
     ".msx",
     ".sms",
     ".gg",
@@ -839,6 +855,12 @@ export const ROM_WEAVER_FILE_FILTERS = {
     ".vboy",
     ".ngp",
     ".ngc",
+    ".ngpc",
+    ".npc",
+    ".ws",
+    ".wsc",
+    ".pc2",
+    ".min",
     ".mx1",
     ".mx2",
     ".j64",
@@ -850,6 +872,7 @@ export const ROM_WEAVER_FILE_FILTERS = {
     ".rom",
     ".chd",
     ".cso",
+    ".zso",
     ".ciso",
     ".ecm",
     ".pbp",
@@ -1238,10 +1261,10 @@ export const ROM_WEAVER_CONTAINER_FORMATS = [
       "ciso"
     ],
     "capabilities": {
-      "create": false,
+      "create": true,
       "createThreads": {
-        "maxThreads": 1,
-        "parallel": false
+        "maxThreads": null,
+        "parallel": true
       },
       "extract": true,
       "extractThreads": {
@@ -1259,12 +1282,14 @@ export const ROM_WEAVER_CONTAINER_FORMATS = [
     "name": "cso"
   },
   {
-    "aliases": [],
+    "aliases": [
+      "ziso"
+    ],
     "capabilities": {
-      "create": false,
+      "create": true,
       "createThreads": {
-        "maxThreads": 1,
-        "parallel": false
+        "maxThreads": null,
+        "parallel": true
       },
       "extract": true,
       "extractThreads": {
@@ -1274,6 +1299,42 @@ export const ROM_WEAVER_CONTAINER_FORMATS = [
       "probeDetails": true
     },
     "defaultOutput": null,
+    "extensions": [
+      ".zso"
+    ],
+    "magic": [],
+    "name": "zso"
+  },
+  {
+    "aliases": [],
+    "capabilities": {
+      "create": true,
+      "createThreads": {
+        "maxThreads": null,
+        "parallel": true
+      },
+      "extract": true,
+      "extractThreads": {
+        "maxThreads": null,
+        "parallel": true
+      },
+      "probeDetails": true
+    },
+    "defaultOutput": {
+      "automaticParentKinds": [],
+      "automaticSourceExtensions": [],
+      "compressionInputExtensions": [
+        "bin",
+        "cue"
+      ],
+      "decompressionInputExtensions": [
+        "pbp"
+      ],
+      "format": "pbp",
+      "label": "PBP",
+      "outputExtension": "pbp",
+      "outputExtensionStrategy": "replace"
+    },
     "extensions": [
       ".pbp"
     ],
@@ -1455,10 +1516,10 @@ export const ROM_WEAVER_CONTAINER_FORMATS = [
   {
     "aliases": [],
     "capabilities": {
-      "create": false,
+      "create": true,
       "createThreads": {
-        "maxThreads": 1,
-        "parallel": false
+        "maxThreads": null,
+        "parallel": true
       },
       "extract": true,
       "extractThreads": {
@@ -1620,7 +1681,7 @@ export const ROM_WEAVER_CONTAINER_FORMATS = [
   {
     "aliases": [],
     "capabilities": {
-      "create": false,
+      "create": true,
       "createThreads": {
         "maxThreads": 1,
         "parallel": false
@@ -1660,6 +1721,7 @@ export const ROM_WEAVER_CONTAINER_FORMAT_ALIASES = {
   "tbz2": "tar.bz2",
   "tgz": "tar.gz",
   "txz": "tar.xz",
+  "ziso": "zso",
   "zstandard": "zst",
   "zstd": "zst"
 } as const;
@@ -1667,6 +1729,7 @@ export const ROM_WEAVER_CONTAINER_FORMAT_ALIASES = {
 export const ROM_WEAVER_CREATE_CONTAINER_FORMATS = [
   "zip",
   "7z",
+  "pbp",
   "chd",
   "rvz",
   "z3ds"
@@ -2761,7 +2824,9 @@ export const ROM_WEAVER_SAVE_FILE_EXTENSIONS = {
     "vms",
     "raw",
     "gcp",
-    "brm"
+    "brm",
+    "ngf",
+    "flash"
   ]
 } as const;
 
@@ -2777,6 +2842,7 @@ export const ROM_WEAVER_ERROR_CODES = {
   "cia.unsupported_title": "UNSUPPORTED_FORMAT",
   "container.not_3ds": "UNSUPPORTED_FORMAT",
   "disc.not_gamecube_wii": "UNSUPPORTED_FORMAT",
+  "disc.not_ps1": "UNSUPPORTED_FORMAT",
   "extract.all_entries_ignored": "COMPRESSION_FAILED",
   "extract.max_depth_exceeded": "ARCHIVE_DEPTH_EXCEEDED",
   "extract.no_container": "UNSUPPORTED_FORMAT",

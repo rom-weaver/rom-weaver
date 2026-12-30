@@ -162,7 +162,7 @@ impl CliApp {
     ) -> Result<CheatSystem> {
         if let Some(id) = override_id.map(str::trim).filter(|id| !id.is_empty()) {
             return CheatSystem::parse(id).ok_or_else(|| {
-                RomWeaverError::Validation(format!(
+                RomWeaverError::usage(format!(
                     "unknown {flag} `{id}`; expected nes, snes, genesis, 32x, sms, gamegear, \
                      sg1000, gameboy, gameboy-color, gba, or psx"
                 ))
@@ -215,7 +215,7 @@ impl CliApp {
                 cheats::decode_auto(&code, system)?
             } else {
                 let kind = CheatKind::parse(kind_id).ok_or_else(|| {
-                    RomWeaverError::Validation(format!(
+                    RomWeaverError::usage(format!(
                         "unknown --code-kind `{kind_id}`; expected auto, game-genie, gameshark, xploder, pro-action-rocky, gold-finger, game-shark-v1[-raw], or action-replay-v3[-raw]"
                     ))
                 })?;
@@ -635,8 +635,7 @@ mod tests {
         }
     }
 
-    /// An IPS32 record at "EEOF" would read back as the end of the patch and drop every
-    /// later write.
+    /// An IPS32 record at "EEOF" would read back as the patch end. Later writes would be lost.
     #[test]
     fn serialize_refuses_the_reserved_ips32_offset() {
         let write = |offset| CheatWrite {

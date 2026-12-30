@@ -1,6 +1,12 @@
 import { getLiteralFileNameExtension, getOutputExtensions } from "../../lib/output/output-name-validation.ts";
-import { type getDefaultCompressionMode, getDefaultCompressionArchive } from "../../public/react/settings-context.tsx";
+import {
+  allowsDefaultCompressionSpecial,
+  type getDefaultCompressionMode,
+  getDefaultCompressionArchive,
+} from "../../public/react/settings-context.tsx";
+import type { ValidatedCompressInput } from "../compress-service.ts";
 import { percentText } from "../extract-service.ts";
+import type { useValidatedInputs } from "../use-validated-inputs.ts";
 
 /** The workbench state of a form that stages files and writes one output. */
 const getFormActivityState = ({
@@ -26,6 +32,38 @@ const getFormActivityState = ({
 const getFallbackArchiveFormat = (mode: ReturnType<typeof getDefaultCompressionMode>): "7z" | "zip" =>
   getDefaultCompressionArchive(mode) === "7z" ? "7z" : "zip";
 
+/**
+ * The formats the staged files allow, with the chosen one or the preferred default. The preferred format
+ * needs the validated files; until they are read, the fallback archive stands.
+ */
+const resolveOutputFormat = <Format extends string>({
+  current,
+  formats = current?.formats ?? [],
+  getDefaultFormat,
+  mode,
+  selectedFormat,
+}: {
+  current: ReturnType<typeof useValidatedInputs<Format>>;
+  /** Defaults to the formats of `current`. */
+  formats?: Format[];
+  getDefaultFormat: (
+    input: ValidatedCompressInput,
+    options: { allowSpecial: boolean; fallback: "7z" | "zip" },
+  ) => Format;
+  mode: ReturnType<typeof getDefaultCompressionMode>;
+  selectedFormat: string;
+}) => {
+  const fallback = getFallbackArchiveFormat(mode);
+  const defaultFormat = current?.validated
+    ? getDefaultFormat(current.validated, { allowSpecial: allowsDefaultCompressionSpecial(mode), fallback })
+    : fallback;
+  return {
+    format: formats.find((value) => value === selectedFormat) || defaultFormat,
+    formats,
+    source: current?.source ?? null,
+  };
+};
+
 /** The output saves the container itself, so its extension leads the typed-name warning. */
 const getContainerOutputExtensions = (files: File[], format: string) => [
   ...getOutputExtensions([], format, { inputFileName: files[0]?.name }),
@@ -42,4 +80,4 @@ const toRunProgress = (
   return { label: progress?.label || fallbackLabel, onCancel, percent, value: percentText(percent) };
 };
 
-export { getContainerOutputExtensions, getFallbackArchiveFormat, getFormActivityState, toRunProgress };
+export { getContainerOutputExtensions, getFormActivityState, resolveOutputFormat, toRunProgress };

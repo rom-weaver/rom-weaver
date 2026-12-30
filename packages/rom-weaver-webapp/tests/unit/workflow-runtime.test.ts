@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { wrapPublicOutput } from "../../src/lib/output/index.ts";
 
 const state = vi.hoisted(() => {
   const browserVfs = {
@@ -37,6 +38,7 @@ const state = vi.hoisted(() => {
       romSource: { extractedPath: "/work/extracted/game.bin", kind: "extracted" },
     })),
     configureSourcePrimitives: vi.fn(),
+    loadHackLinks: vi.fn(async (): Promise<unknown> => undefined),
     createOutputFromBytes: vi.fn(async (_vfs: unknown, bytes: Uint8Array, fileName: string) => ({
       fileName,
       path: "/work/bytes.bin",
@@ -193,6 +195,7 @@ vi.mock("../../src/workers/protocol/browser-opfs-worker-client.ts", () => ({
 vi.mock("../../src/platform/browser/identify-packs.ts", () => ({
   abandonStalledIdentifyDownloads: state.abandonStalledDownloads,
   identifyGroupIdsForHints: state.identifyGroups,
+  loadIdentifyHackLinks: state.loadHackLinks,
   loadIdentifyPackSelection: state.identifySelection,
   selectIdentifySlugs: state.identifySlugs,
 }));
@@ -268,6 +271,12 @@ describe("browser workflow runtime construction and outputs", () => {
     expect(browserRuntime.publicOutput.getSize(output as never)).toBe(7);
     expect(browserRuntime.publicOutput.getStorage(output as never)).toBe("opfs");
   });
+
+  it("reports a public output save that saved nothing", async () => {
+    const output = { fileName: "result.bin", saveAs: vi.fn(async () => false) };
+    await expect(browserRuntime.publicOutput.saveAs(output as never, { interactive: true })).resolves.toBe(false);
+    await expect(wrapPublicOutput(output as never, browserRuntime).saveAs({ interactive: true })).resolves.toBe(false);
+  });
 });
 
 describe("browser ingest and weave runtime", () => {
@@ -327,6 +336,24 @@ describe("browser ingest and weave runtime", () => {
       undefined,
     );
     expect(state.resumeWarmup).toHaveBeenCalled();
+  });
+
+  it("hands staged hack links to an identify run only when the caller asks for them", async () => {
+    const identify = async (includeHackLinks: boolean) => {
+      await browserRuntime.ingest.run({
+        fileName: "game.zip",
+        identify: true,
+        includeHackLinks,
+        source: new Blob(["archive"]),
+      } as never);
+      return state.ingest.mock.calls.at(-1)?.[0];
+    };
+    state.loadHackLinks.mockResolvedValue({ blob: new Blob(["{}"]), fileName: "rom-hack-links.json" });
+
+    const asked = await identify(true);
+    expect(asked?.hackLinksPath).toContain("rom-hack-links.json");
+    expect(asked?.knownInputPaths).toContain(asked?.hackLinksPath);
+    expect((await identify(false))?.hackLinksPath).toBeUndefined();
   });
 
   it.each(["rom.gz", "rom.xz", "rom.bz2", "rom.zst", "rom.lz4"])(

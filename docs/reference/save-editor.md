@@ -5,7 +5,6 @@ The Save Editor changes persistent game save files across supported platforms an
 <!-- START doctoc -->
 ## Table of contents
 
-- [Supported games](#supported-games)
 - [Games by platform](#games-by-platform)
   - [Nintendo Entertainment System](#nintendo-entertainment-system)
   - [Super Nintendo](#super-nintendo)
@@ -28,6 +27,7 @@ The Save Editor changes persistent game save files across supported platforms an
   - [PlayStation](#playstation)
   - [PlayStation Portable](#playstation-portable)
   - [PC (Steam)](#pc-steam)
+- [Original game definitions](#original-game-definitions)
 - [Editable fields](#editable-fields)
 - [Read-only fields](#read-only-fields)
 - [Recognition](#recognition)
@@ -42,40 +42,11 @@ The Save Editor changes persistent game save files across supported platforms an
 
 <!-- END doctoc -->
 
-## Supported games
-
-| Game                                    | Platform         | Input             | Recognition limit                                       |
-| --------------------------------------- | ---------------- | ----------------- | ------------------------------------------------------- |
-| Pokémon Red                             | Game Boy         | Raw 32 KiB SRAM   | Shares its layout with Blue                             |
-| Pokémon Blue                            | Game Boy         | Raw 32 KiB SRAM   | Shares its layout with Red                              |
-| Pokémon Yellow                          | Game Boy         | Raw 32 KiB SRAM   | Uses the stored starter marker                          |
-| Pokémon Gold                            | Game Boy Color   | Raw 32 KiB SRAM   | Shares its layout with Silver                           |
-| Pokémon Silver                          | Game Boy Color   | Raw 32 KiB SRAM   | Shares its layout with Gold                             |
-| Pokémon Crystal                         | Game Boy Color   | Raw 32 KiB SRAM   | English retail layout                                   |
-| Pokémon Ruby                            | Game Boy Advance | Raw 128 KiB Flash | Shares its layout with Sapphire                         |
-| Pokémon Sapphire                        | Game Boy Advance | Raw 128 KiB Flash | Shares its layout with Ruby                             |
-| Pokémon Emerald                         | Game Boy Advance | Raw 128 KiB Flash | English retail layout                                   |
-| Pokémon FireRed                         | Game Boy Advance | Raw 128 KiB Flash | Shares its layout with LeafGreen                        |
-| Pokémon LeafGreen                       | Game Boy Advance | Raw 128 KiB Flash | Shares its layout with FireRed                          |
-| Pokémon Diamond                         | Nintendo DS      | Raw 512 KiB save  | Uses the Diamond/Pearl block layout and profile version |
-| Pokémon Pearl                           | Nintendo DS      | Raw 512 KiB save  | Uses the Diamond/Pearl block layout and profile version |
-| Pokémon Platinum                        | Nintendo DS      | Raw 512 KiB save  | Uses the Platinum block layout and profile version      |
-| Pokémon HeartGold                       | Nintendo DS      | Raw 512 KiB save  | The profile version selects the title                   |
-| Pokémon SoulSilver                      | Nintendo DS      | Raw 512 KiB save  | The profile version selects the title                   |
-| Pokémon Black                           | Nintendo DS      | Raw 512 KiB save  | Stored version and Black/White block checksums          |
-| Pokémon White                           | Nintendo DS      | Raw 512 KiB save  | Stored version and Black/White block checksums          |
-| Pokémon Black 2                         | Nintendo DS      | Raw 512 KiB save  | Stored version and sequel block checksums               |
-| Pokémon White 2                         | Nintendo DS      | Raw 512 KiB save  | Stored version and sequel block checksums               |
-| Super Mario World                       | Super Nintendo   | Raw 2 KiB SRAM    | Needs a valid primary or backup file checksum           |
-| The Legend of Zelda: A Link to the Past | Super Nintendo   | Raw 8 KiB SRAM    | Needs a valid file marker and checksum                  |
-
-The Pokémon handlers cover the English layouts named above. A matching file size alone does not prove support.
-
-The default registry also includes 2013 additional profiles. [Games by platform](#games-by-platform) lists the titles they cover. The [catalog](../../data/save-schemas/README.md) lists their profile counts, exact editable scope, accepted physical variants, and creation support.
+<a id="supported-games"></a>
 
 ## Games by platform
 
-Every title in the default registry, as reported by `save list-games`. A profile is one fixed slot, region, player, or storage variant. **Automatic recognition** says whether a save opens without a game selection. A paired layout, such as Red and Blue, asks which of its two games the save is from. A title marked **No** needs **Choose game profile**.
+Every title in the default registry, as reported by `save list-games`. A profile is one fixed slot, region, player, or storage variant. **Automatic recognition** says whether a save opens without a game selection. A paired layout, such as Red and Blue, covers two games. It asks which one the save is from. A title marked **No** needs **Choose game profile**. The [catalog](../../data/save-schemas/README.md) lists what each game lets you edit.
 
 ### Nintendo Entertainment System
 
@@ -100,11 +71,13 @@ Dragon Warrior does not store the level or the base stats. The game computes the
 
 The Dragon Warrior III and IV profiles cover the USA cartridges. The Famicom versions are not recognized.
 
-The Famicom Final Fantasy games and EarthBound Beginnings also keep a working copy. The editor changes only the save slots. An edit shows after that slot is loaded.
+The Famicom Final Fantasy games and EarthBound Beginnings also keep a working copy that the editor leaves alone. An edit shows after that slot is loaded.
 
 Crystalis and EarthBound Beginnings are untested with a real save.
 
-The Zelda II and Ultima profiles cover the USA cartridges. The Famicom Disk System version of Zelda II is not supported. Zelda II stores no checksum. After the game is finished, its containers, items, and keys are read-only. The game resets them when it loads the file.
+The Zelda II and Ultima profiles cover the USA cartridges. The Famicom Disk System version of Zelda II is not supported.
+
+Zelda II stores no checksum. After the game is finished, its containers, items, and keys are read-only. The game resets them when it loads the file.
 
 ### Super Nintendo
 
@@ -228,7 +201,7 @@ Mega Man Battle Network 1 to 6 cover Europe, USA, and Japan. The third game cove
 
 An edit cannot leave HP above the maximum HP. It cannot leave a subchip above what the save can hold. Chips, folders, items, and story progress stay unchanged.
 
-Battle Network 2 hides HP and maximum HP while Hub Style, which halves them, is equipped. Battle Network 3 to 6 show maximum HP as read-only, because the Navi Customizer sets it.
+Battle Network 2 hides HP and maximum HP while Hub Style is equipped. Hub Style halves them. Battle Network 3 to 6 show maximum HP as read-only, because the Navi Customizer sets it.
 
 ### Nintendo 64
 
@@ -479,37 +452,39 @@ Each profile edits one file of a save. For .hack, it edits the system file joine
 
 An unselected container lists every catalog game that has a complete save in it. A single match opens without a choice. A card that holds one game in several slot directories lists one candidate per directory, as `GAME_ID@DIRECTORY`. `--game GAME_ID@DIRECTORY` selects that directory. A plain `GAME_ID` selects the first. An unknown directory is an error that lists the available ones.
 
-| Game | Profiles |
-| --- | ---: |
-| .hack//Infection | 2 |
-| .hack//Mutation | 2 |
-| .hack//Outbreak | 2 |
-| .hack//Quarantine | 1 |
-| 007: Agent Under Fire | 1 |
-| Dead or Alive 2 | 1 |
-| Devil May Cry | 11 |
-| Dragon Ball Z: Budokai Tenkaichi 2 | 1 |
-| Dragon Quest: Journey of the Cursed King | 1 |
-| Final Fantasy X | 1 |
-| Grandia II | 1 |
-| Jak and Daxter: The Precursor Legacy | 1 |
-| Jak II | 1 |
-| Kingdom Hearts II | 1 |
-| Kingdom Hearts | 1 |
-| Persona 3 FES | 2 |
-| Persona 3 | 2 |
-| Persona 4 | 1 |
-| Ratchet & Clank | 1 |
-| Ratchet & Clank: Going Commando | 1 |
-| Ratchet & Clank: Up Your Arsenal | 1 |
-| Shin Megami Tensei: Lucifer's Call | 1 |
-| SoulCalibur II | 4 |
-| The Bouncer | 1 |
-| TimeSplitters 2 | 1 |
+| Game | Profiles | Automatic recognition |
+| --- | ---: | --- |
+| .hack//Infection | 2 | Yes |
+| .hack//Mutation | 2 | Yes |
+| .hack//Outbreak | 2 | Yes |
+| .hack//Quarantine | 1 | Yes |
+| 007: Agent Under Fire | 1 | Yes |
+| Dead or Alive 2 | 1 | Yes |
+| Devil May Cry | 11 | Yes |
+| Dragon Ball Z: Budokai Tenkaichi 2 | 1 | Yes |
+| Dragon Quest: Journey of the Cursed King | 1 | Yes |
+| Final Fantasy X | 1 | Yes |
+| Grandia II | 1 | Yes |
+| Jak and Daxter: The Precursor Legacy | 1 | Yes |
+| Jak II | 1 | Yes |
+| Kingdom Hearts II | 1 | Yes |
+| Kingdom Hearts | 1 | Yes |
+| Persona 3 FES | 2 | Yes |
+| Persona 3 | 2 | Yes |
+| Persona 4 | 1 | Yes |
+| Ratchet & Clank | 1 | Yes |
+| Ratchet & Clank: Going Commando | 1 | Yes |
+| Ratchet & Clank: Up Your Arsenal | 1 | Yes |
+| Shin Megami Tensei: Lucifer's Call | 1 | Yes |
+| SoulCalibur II | 4 | Yes |
+| The Bouncer | 1 | Yes |
+| TimeSplitters 2 | 1 | Yes |
+
+A save file taken out of its container needs a game selection. The Jak, Persona, and Ratchet & Clank games are exceptions.
 
 Jak and Ratchet & Clank cover Europe and USA. Persona 3 and Persona 3 FES cover Europe, USA, Japan, and Korea. Persona 4 covers USA.
 
-Persona 3, Persona 3 FES, and Persona 4 leave names, personas, skills, items, social links, and the date unchanged. Jak edits only the newer bank. Ratchet & Clank leaves unlock flags and gadgets unchanged.
+The Persona 3, FES, and Persona 4 profiles leave names, personas, skills, items, social links, and the date unchanged. Jak edits only the newer bank. Ratchet & Clank leaves unlock flags and gadgets unchanged.
 
 ### PlayStation
 
@@ -544,7 +519,7 @@ Persona 3, Persona 3 FES, and Persona 4 leave names, personas, skills, items, so
 
 Breath of Fire III covers Europe and USA. Breath of Fire IV and Crash Bandicoot 2 cover Europe, USA, and Japan.
 
-Breath of Fire III and IV leave names, stats, skills, items, and masters unchanged. Crash Bandicoot 2 leaves gems, crystals, and options unchanged.
+Breath of Fire III and IV leave names, skills, items, and masters unchanged. Crash Bandicoot 2 leaves gems, crystals, and options unchanged.
 
 ### PlayStation Portable
 
@@ -559,6 +534,39 @@ Breath of Fire III and IV leave names, stats, skills, items, and masters unchang
 | --- | ---: | --- |
 | Rogue Legacy (manor file) | 1 | No |
 
+## Original game definitions
+
+These 22 games have the original definitions. [Games by platform](#games-by-platform) lists every supported game.
+
+| Game                                    | Platform         | Input             | Recognition limit                                       |
+| --------------------------------------- | ---------------- | ----------------- | ------------------------------------------------------- |
+| Pokémon Red                             | Game Boy         | Raw 32 KiB SRAM   | Shares its layout with Blue                             |
+| Pokémon Blue                            | Game Boy         | Raw 32 KiB SRAM   | Shares its layout with Red                              |
+| Pokémon Yellow                          | Game Boy         | Raw 32 KiB SRAM   | Uses the stored starter marker                          |
+| Pokémon Gold                            | Game Boy Color   | Raw 32 KiB SRAM   | Shares its layout with Silver                           |
+| Pokémon Silver                          | Game Boy Color   | Raw 32 KiB SRAM   | Shares its layout with Gold                             |
+| Pokémon Crystal                         | Game Boy Color   | Raw 32 KiB SRAM   | English retail layout                                   |
+| Pokémon Ruby                            | Game Boy Advance | Raw 128 KiB Flash | Shares its layout with Sapphire                         |
+| Pokémon Sapphire                        | Game Boy Advance | Raw 128 KiB Flash | Shares its layout with Ruby                             |
+| Pokémon Emerald                         | Game Boy Advance | Raw 128 KiB Flash | English retail layout                                   |
+| Pokémon FireRed                         | Game Boy Advance | Raw 128 KiB Flash | Shares its layout with LeafGreen                        |
+| Pokémon LeafGreen                       | Game Boy Advance | Raw 128 KiB Flash | Shares its layout with FireRed                          |
+| Pokémon Diamond                         | Nintendo DS      | Raw 512 KiB save  | Uses the Diamond/Pearl block layout and profile version |
+| Pokémon Pearl                           | Nintendo DS      | Raw 512 KiB save  | Uses the Diamond/Pearl block layout and profile version |
+| Pokémon Platinum                        | Nintendo DS      | Raw 512 KiB save  | Uses the Platinum block layout and profile version      |
+| Pokémon HeartGold                       | Nintendo DS      | Raw 512 KiB save  | The profile version selects the title                   |
+| Pokémon SoulSilver                      | Nintendo DS      | Raw 512 KiB save  | The profile version selects the title                   |
+| Pokémon Black                           | Nintendo DS      | Raw 512 KiB save  | Stored version and Black/White block checksums          |
+| Pokémon White                           | Nintendo DS      | Raw 512 KiB save  | Stored version and Black/White block checksums          |
+| Pokémon Black 2                         | Nintendo DS      | Raw 512 KiB save  | Stored version and sequel block checksums               |
+| Pokémon White 2                         | Nintendo DS      | Raw 512 KiB save  | Stored version and sequel block checksums               |
+| Super Mario World                       | Super Nintendo   | Raw 2 KiB SRAM    | Needs a valid primary or backup file checksum           |
+| The Legend of Zelda: A Link to the Past | Super Nintendo   | Raw 8 KiB SRAM    | Needs a valid file marker and checksum                  |
+
+The Pokémon handlers cover the English layouts named above. A matching file size alone does not prove support.
+
+The default registry also includes 2013 additional profiles. The [catalog](../../data/save-schemas/README.md) lists their editable scope, accepted physical variants, and creation support.
+
 ## Editable fields
 
 | Family                    | Fields                                                                                                                                                                                                                                                                     |
@@ -568,6 +576,7 @@ Breath of Fire III and IV leave names, stats, skills, items, and masters unchang
 | Pokémon Generation III    | Trainer name, both Trainer IDs, gender, money, coins, play time including frames, options, bag and PC item IDs/quantities, eight badges, and all 386 Pokédex owned/seen flags; Emerald adds Battle Points                                                                  |
 | Pokémon Generation IV     | Both Trainer IDs, gender, money, coins, play time, Battle Points, and badges (eight in Diamond/Pearl/Platinum, 16 in HeartGold/SoulSilver)                                                                                                                                 |
 | Pokémon Generation V      | Trainer name, both Trainer IDs, gender, money, play time, Battle Points, eight badges, and inventory item IDs/quantities                                                                                                                                                   |
+| Pokémon Generation VI     | Money, Battle Points, and Poké Miles                                                                                                                                                                                                                                       |
 | Super Mario World         | Each file's 96 level flag bytes, 120 event flags, both players' submaps, animations, coordinates and tile pointers, four Switch Palaces, and exit count                                                                                                                    |
 | Zelda: A Link to the Past | Player name, resources, health, equipment, inventory, bottles, magic, capacity upgrades, dungeon maps/compasses/keys, and progression for each file                                                                                                                        |
 
@@ -668,28 +677,28 @@ Procedures: [Create saves in the browser](../how-to/create-game-saves-browser.md
 
 ## Built-in schema catalog
 
-The application includes every supported game definition in its default registry. The catalog contains 2035 profiles. They are the original Pokémon, Super Mario World, and A Link to the Past definitions and 2013 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. The catalog and its profile counts are in [`data/save-schemas/README.md`](../../data/save-schemas/README.md).
+The application includes every supported game definition in its default registry. The catalog contains 2035 profiles. They are the original Pokémon, Super Mario World, and A Link to the Past definitions. The other 2013 are additional profiles.
 
-The original game families retain automatic recognition. These additional families are also recognized without a game selection, by their Controller Pak note serial, Saturn backup RAM file name, FlashRAM signature and checksum, save signature, save checksums, or PS1 card block:
+Existing IDs remain stable, including IDs that end in `-schema`. The catalog and its profile counts are in [`data/save-schemas/README.md`](../../data/save-schemas/README.md).
 
-- Super Nintendo: Final Fantasy IV, Final Fantasy V, Lufia & The Fortress of Doom, Seiken Densetsu 3, and Yoshi's Island.
-- Game Boy: Metroid II: Return of Samus.
-- Game Boy Color: Dragon Warrior Monsters, Pokémon Pinball, and Stranded Kids.
-- Game Boy Advance: Final Fantasy Tactics Advance, Fire Emblem: The Sacred Stones, Kirby & The Amazing Mirror, Mega Man Battle Network 1 to 6, Metroid Fusion, Metroid: Zero Mission, Pokémon Mystery Dungeon: Red Rescue Team, Pokémon Pinball: Ruby & Sapphire, and Tactics Ogre: The Knight of Lodis.
-- Nintendo 64: Blast Corps (Controller Pak), Castlevania, Gex 64: Enter the Gecko, Holy Magic Century, Kirby 64: The Crystal Shards, Micro Machines 64 Turbo, Mystical Ninja 2 Starring Goemon, Ogre Battle 64: Person of Lordly Caliber, Perfect Dark, Rayman 2: The Great Escape, and The Legend of Zelda: Majora's Mask.
-- Nintendo Entertainment System: Crystalis, Dragon Warrior, Dragon Warrior III, Dragon Warrior IV, EarthBound Beginnings, Final Fantasy II and III (Famicom), The Legend of Zelda, Ultima: Quest of the Avatar, and Zelda II: The Adventure of Link.
-- Nintendo DS: Animal Crossing: Wild World, Chrono Trigger, Dragon Quest IV, Dragon Quest IX, Dragon Quest Monsters: Joker, Dragon Quest Monsters: Joker 2 Professional, Dragon Quest V, Etrian Odyssey I and II, Final Fantasy III, Final Fantasy IV, Final Fantasy Tactics A2, The Legend of Zelda: Spirit Tracks, Mario & Luigi: Bowser's Inside Story, Mario Kart DS, New Super Mario Bros., Pokémon Mystery Dungeon: Blue Rescue Team, Pokémon Mystery Dungeon: Explorers of Sky and Explorers of Time / Darkness, Super Mario 64 DS, Tomodachi Collection, and WWE SmackDown vs. Raw 2010.
-- Sega Genesis: Landstalker, Phantasy Star II, Phantasy Star IV, Shining Force II, Shining in the Darkness, and Sword of Vermilion.
-- Sega CD: Shining Force CD and Sonic the Hedgehog CD.
-- Sega 32X: Knuckles' Chaotix.
-- Sega Master System: Golden Axe Warrior.
-- Sega Saturn: Shining Force III and Shining the Holy Ark.
-- PlayStation: Breath of Fire III, Breath of Fire IV, Tekken 2, and Tekken 3.
-- Nintendo 3DS: Animal Crossing: New Leaf, Dragon Quest VII: Fragments of the Forgotten Past, Mario Kart 7, Pokémon Omega Ruby and Alpha Sapphire, Pokémon X and Y, and The Legend of Zelda: A Link Between Worlds.
+The **Automatic recognition** columns in [Games by platform](#games-by-platform) show which games open without a game selection. The editor recognizes them by one of these:
 
-GameCube, PSP, and Dreamcast titles marked **Yes** in [Games by platform](#games-by-platform) are recognized unselected. So are Super Mario Galaxy, Super Mario Galaxy 2, and Muramasa: The Demon Blade on Wii. They are recognized by game and maker code or by signature and checksums. Super Smash Bros. Brawl, Twilight Princess (Wii), and Budokai Tenkaichi 2 (Wii) need a game selection. A PlayStation 2 card, `.psu`, or `.psv` is recognized by the save files it holds. Final Fantasy Explorers, Kid Icarus: Uprising, Kirby's Blowout Blast, Rhythm Heaven Megamix, Theatrhythm Curtain Call, and Rogue Legacy have no signature and need a game selection.
+- Controller Pak note serial
+- Saturn backup RAM file name
+- FlashRAM signature and checksum
+- save signature
+- save checksums
+- PS1 card block
 
-A file can hold several slots of one game, such as two filled Shining the Holy Ark files, both Majora's Mask files, or two GameCube Ocarina of Time files. Such a file is ambiguous between those slot profiles. Every other additional profile requires explicit game selection.
+GameCube games are recognized by game and maker code. Wii, PSP, and Dreamcast games are recognized by signature and checksums. A PlayStation 2 card, `.psu`, or `.psv` is recognized by the save files it holds. A game with no signature or checksum to check needs a game selection.
+
+A file can hold several slots of one game. Examples are:
+
+- two filled Shining the Holy Ark files
+- both Majora's Mask files
+- two GameCube Ocarina of Time files
+
+Such a file is ambiguous between those slot profiles.
 
 A profile represents one fixed slot, player, region, or storage variant. Profile count is not title count. The browser shows one card per title; a title with several regions or card blocks lists them in a **Region and card block** select beside an **Open** button. A compatible physical format or save size does not make an unrecognized game editable.
 
@@ -713,7 +722,7 @@ The editor removes these wrappers before recognition and puts them back on outpu
 
 | Container                         | Extensions     | Layout                                                      | Checksum             |
 | --------------------------------- | -------------- | ----------------------------------------------------------- | -------------------- |
-| GameShark SP save (SharkPortSave) | `.sps`, `.xps` | Length-prefixed strings, a 28-byte game block, the raw save | Recomputed on output |
+| GameShark SP save (SharkPortSave) | `.sps`, `.xps` | Length-prefixed strings, a 28-byte game block, the raw save. EEPROM saves have each 8 bytes reversed | Recomputed on output |
 | GameShark SP snapshot             | `.gsv`         | 1072-byte header, then the raw save: 128 KiB, or the size its save type gives in a shorter file. EEPROM saves have each 8 bytes reversed | None                 |
 | DeSmuME save                      | `.dsv`         | Raw save, then a 122-byte footer                            | None                 |
 | DexDrive memory card              | `.gme`         | 3904-byte header, 128 KiB raw card                          | None                 |
@@ -753,13 +762,13 @@ A game edits its own file on a GameCube memory card. Every other save on the car
 
 ## Save conversion
 
-`save convert` and [Convert save](https://rom-weaver.com/convert-save) in the browser app write a save in another layout. Conversion reads the file layout only, so it takes saves from games that have no editor. The Save Editor's output step also lists the layouts of the edited save's system.
+`save convert` and [Convert save](https://rom-weaver.com/convert-save) in the browser app write a save in another layout. Conversion reads only the file layout, so it takes saves from games that have no editor. The Save Editor's output step also lists the layouts of the edited save's system.
 
 | Target | `--format` | Browser name | Source | Output |
 | --- | --- | --- | --- | --- |
 | Raw save | `raw` | Raw save | A raw save, or any [container](#save-containers) that holds one, except PS2 and Dreamcast files | The save chip's bytes |
 | DeSmuME save | `dsv` | DeSmuME (.dsv) | As for raw, at 512 bytes, 8 KiB, 32 KiB, 64 KiB, or a power of two from 256 KiB to 64 MiB | Raw save and a 122-byte footer |
-| GameShark SP save | `sps` | GameShark SP save (.sps) | As for raw, at 32, 64, or 128 KiB, and the game's ROM | SharkPortSave with a new checksum |
+| GameShark SP save | `sps` | GameShark SP save (.sps) | As for raw, at 32, 64, or 128 KiB and the game's ROM, or at the size an existing `.sps` holds | SharkPortSave with a new checksum |
 | GameShark SP snapshot | `gsv` | GameShark SP snapshot (.gsv) | As for raw, and an existing `.gsv` | The existing file's header and the new save |
 | DexDrive memory card | `gme` | DexDrive memory card (.gme) | A 128 KiB PlayStation card, raw or wrapped | Card with a DexDrive header |
 | Virtual Game Station memory card | `vgs` | Virtual Game Station card (.mem) | A 128 KiB PlayStation card, raw or wrapped | Card with a 64-byte header |
@@ -791,17 +800,17 @@ The options change the result. The browser has no fill byte option.
 - A smaller size removes a tail of `00` or `ff` bytes. Any other tail is an error unless cutting data is allowed.
 - A round trip returns the raw save's bytes. A wrapper's own header or footer comes back byte for byte only from a template.
 - A new `.dsv` names one of DeSmuME's save chip types. DeSmuME has no 128 KiB type.
-- An `.sps` holds at least 64 KiB, so a 32 KiB save is padded and reported with a warning.
+- A new `.sps` holds at least 64 KiB, so a 32 KiB save is padded and reported with a warning. A template `.sps` sets the size instead.
 - A `.psv`, `.mcs`, or `.psx` source becomes a card that holds only that save.
 - A target that writes one file for each save writes a single file when the source holds one save. Otherwise the CLI writes them into a folder, and the browser packs them into a ZIP.
-- `-1.mpk` to `-4.mpk` at the end of a 32 KiB pak file's name put it in that slot. Paks without a number fill the free slots in order.
+- `-1.mpk` to `-4.mpk` at the end of a 32 KiB pak file's name put it in that slot. Paks without a number fill the free slots in order. Two files with the same number are refused.
 - A save added to a PS2 card replaces the one with the same directory name.
 - A save with a damaged block chain is left out of a split PlayStation or GameCube card, with a warning.
 - A raw save keeps its clock record. Any other single-file target drops it with a warning.
 - `.eep`, `.sra`, `.fla`, and `.mpk` name their Nintendo 64 device. For any other extension, the size and the Controller Pak checksum decide.
-- A combined save marks each device it lacks as blank: `ff` bytes for EEPROM, SRAM, and FlashRAM, and a formatted Controller Pak. Splitting writes no file for a blank device. RetroArch gives each pak a random serial number, so its own `.srm` files always give an `.mpk`.
+- A combined save marks each device it lacks as blank. EEPROM, SRAM, and FlashRAM get `ff` bytes, and a Controller Pak is formatted. Splitting writes no file for a blank device. RetroArch gives each pak a random serial number, so its own `.srm` files always give an `.mpk`.
 - A 512-byte `.eep` is padded to the 2 KiB that Mupen64Plus uses, and splitting returns 2 KiB.
-- Dreamcast VMU files, Saturn cartridge RAM, and emulator save states have no conversion. Neither have PSP, Nintendo 3DS, and Wii saves, which are folders of several files.
+- Dreamcast VMU files and Saturn cartridge RAM have no conversion. Neither do emulator save states, which the CLI does not detect and so treats as raw saves. Neither have PSP, Nintendo 3DS, and Wii saves, which are folders of several files.
 
 ### RetroArch saves
 
@@ -809,18 +818,19 @@ The `retroarch` target writes what each system's RetroArch core reads. The brows
 
 | `--system` | System | Core save |
 | --- | --- | --- |
-| `nes`, `snes`, `gb`, `gba`, `sms` | NES, Super Nintendo, Game Boy and Game Boy Color, Game Boy Advance, Master System and Game Gear | Raw save, `.srm` |
+| `nes`, `snes`, `gb`, `gba`, `sms`, `pce`, `vb`, `ws` | NES, Super Nintendo, Game Boy and Game Boy Color, Game Boy Advance, Master System and Game Gear, PC Engine and TurboGrafx-16, Virtual Boy, WonderSwan and WonderSwan Color | Raw save, `.srm` |
 | `nds` | Nintendo DS | Raw save, `.sav` |
 | `n64` | Nintendo 64 | 296,960-byte Mupen64Plus save, `.srm` |
 | `psx` | PlayStation | Raw 128 KiB card, `.srm` |
 | `ps2` | PlayStation 2 | 8 MiB card with ECC, `.ps2` |
 | `gamecube` | GameCube | One `.gci` for each save |
-| `genesis` | Genesis and Mega Drive | Save RAM at its cartridge addresses, `.srm` |
+| `genesis` | Genesis, Mega Drive, and 32X | Save RAM at its cartridge addresses, `.srm` |
 | `saturn` | Sega Saturn | 64 KiB backup RAM bus dump, `.srm` |
+| `ngp` | Neo Geo Pocket and Color | NeoPop flash save, `.flash` |
 
 - Mupen64Plus stores SRAM and FlashRAM with each 32-bit word reversed. For most games that the editor recognizes, the conversion finds the byte order from the data. Otherwise it keeps the bytes and warns; swap the words if the game finds no save.
 - Some Genesis cartridges wire the save chip to every second byte. With the ROM, a save with its bytes back to back is spread over those addresses. Without the ROM, or when its header does not describe the save chip, the bytes are kept with a warning. A ROM with an `.smd` copier header or in an archive is not read.
-- The Atari Lynx and Atari 7800 cores read no `.srm`, so they have no conversion.
+- The Atari 2600, Atari 7800, and Atari Lynx cores read no `.srm`. They have no conversion.
 - A wrapper of another system is an error. A raw save does not name its system, so it is not checked.
 
 [Convert saves in the browser](../how-to/convert-game-saves-browser.md) and [from the CLI](../how-to/convert-game-saves-cli.md) give the procedures.
@@ -850,16 +860,15 @@ The Mupen64Plus Controller Pak set is Mupen64Plus' own `.mpk`: four 32 KiB Contr
 
 ## Unsupported data
 
-Pokémon generations after V remain unsupported. These saves have no editor:
+Pokémon generations after VI remain unsupported. These saves have no editor:
 
 - variable-length or serialized PC formats (Bloodstained, Octopath Traveler, and similar)
 - Final Fantasy VII Remake and Rebirth (over 8 MiB)
 - the Rogue Legacy player file
-- Fire Emblem: Path of Radiance
 - the Sonic Adventure 2: Battle Chao file
 
-Each Zelda game offers only the fields and physical variants that the catalog lists. In Generation I to V games, the editor does not change party Pokémon or box contents. In Pokémon Colosseum and Pokémon XD, it changes friendship, effort values, and individual values of party Pokémon. Generation IV and V Pokédex data and Generation IV inventory remain unsupported.
+Each Zelda game offers only the fields and physical variants that the catalog lists. In Pokémon Colosseum and Pokémon XD, the editor changes friendship, effort values, and individual values of party Pokémon. In other Generation I to VI games, it does not change party Pokémon or box contents. Generation IV to VI Pokédex data, and Generation IV and VI inventory, remain unsupported.
 
-Fields absent from a game's schema have no editing path; this is not unrestricted byte editing.
+Fields absent from a game's schema have no editing path. This is not unrestricted byte editing.
 
 A physical format match or a removed container does not make a save editable. Only games in the built-in registry have an editor. The browser editor rejects files with emulator save-state extensions such as `.state`, `.st0`, and `.ss0`; export the battery save instead.

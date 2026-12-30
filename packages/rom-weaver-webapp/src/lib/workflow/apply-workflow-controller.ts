@@ -183,6 +183,7 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
   ApplySettings,
   ApplyWorkflowSnapshot
 > {
+  protected override readonly dropsIdleAbort = true;
   private readonly ownedSourceRefCounts = new Map<unknown, number>();
   private readonly retainUncompressedOutput: ApplyWorkflowOptions["retainUncompressedOutput"];
   private disposing = false;
@@ -287,7 +288,7 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
   }
 
   /** Each staged archive that one picked patch replaced, with that patch's source. A host that adds its
-   * patches again MUST add the picked source, or the archive asks for the pick again. */
+   * patches again MUST add the picked source. Otherwise the archive asks for the pick again. */
   getPickedPatchSources(): Map<TSource, TSource> {
     return new Map(this.patches.flatMap(({ pickedFrom, source }) => (pickedFrom ? [[pickedFrom, source]] : [])));
   }
@@ -413,7 +414,8 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
           status: this.inputSession.view.state.status,
         });
       } catch (error) {
-        await (replacementSessionCreated ? this.releaseInputSession() : this.releaseOwnedSources(retainedInputs));
+        if (replacementSessionCreated) await this.releaseInputSession();
+        else await this.releaseOwnedSources(retainedInputs);
         this.inputs = [];
         this.trace("input.set.fail", {
           error,
@@ -504,12 +506,11 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
     });
   }
 
-  /** Read `patches` now, and ask which entries of an archive to use, without adding them to the list.
-   * A host calls this for patches whose own pass waits for the ROM; that pass then adds them with
-   * {@link addPatch} or {@link replacePatchAt}. Patches that never get added MUST be given to
-   * {@link discardPatchesStagedAhead}. */
+  /** Read `patches` now and ask which archive entries to use, without adding them.
+   * {@link addPatch} or {@link replacePatchAt} then adds them without reading them again.
+   * Patches that never get added MUST be given to {@link discardPatchesStagedAhead}. */
   stagePatchesAhead(patches: TSource[]): void {
-    // This only saves time, so a cancelled or disposed workflow leaves the work to the pass.
+    // This is only a head start, so a cancelled or disposed workflow leaves it to the pass.
     if (this.disposed || this.disposing || this.abortController.signal.aborted) return;
     for (const [offset, patch] of patches.entries()) {
       if (this.patchesStagedAhead.has(patch)) continue;
@@ -769,7 +770,7 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
     }
   }
 
-  /** Add the sidecar patches found in one input's archive, asking which to use when there are several. */
+  /** Add the sidecar patches found in one input's archive. Ask which to use when there are several. */
   private async addStageSidecarPatches(
     stage: StagedSource<TSource>,
     sidecarPatches: PreparedSidecarPatch[],
@@ -969,7 +970,7 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
     else clearApplyPatchTarget(stage);
   }
 
-  /** Target the one asset that `member` names; an unknown or ambiguous member leaves the patch without a target. */
+  /** Target the one asset that `member` names. An unknown or ambiguous member leaves the patch without a target. */
   private assignMemberTarget(stage: StagedSource<TSource>, member: string): void {
     const matches = findMemberAssets(member, this.getPatchableInputAssets(), this.getBareMemberRule());
     if (matches.length === 1) assignApplyPatchTarget(stage, matches[0] as InputAsset);
@@ -1170,9 +1171,9 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
 
   async dispose(): Promise<void> {
     if (this.disposed) return;
-    // The `abort` override ignores a cancel while idle, but work that starts from here on MUST be rejected.
+    // `abort` ignores a cancel while idle. Work that starts from here on MUST still be rejected.
     this.disposing = true;
-    super.abort();
+    this.abortController.abort();
     // Abort does not unwind an operation that is already running, and the
     // releases below only cover what this workflow owns right now. Anything an
     // in-flight operation stages after them is left with no owner.
@@ -1215,15 +1216,6 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
           error,
         });
       });
-  }
-
-  /**
-   * A cancel that arrives while no operation is active or queued has nothing to stop; storing it
-   * would reject the next unrelated operation. Disposal still aborts unconditionally.
-   */
-  override abort(reason?: unknown): void {
-    if (!(this.disposed || this.isBusy())) return;
-    super.abort(reason);
   }
 
   private mutate<TValue>(operation: string, callback: () => Promise<TValue>): Promise<TValue> {
@@ -1790,8 +1782,8 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
     this.weaveRomHashAbort = undefined;
   }
 
-  /** Stop staging the current ROM: a newer ROM, or none, replaces it. `setInput` then rejects with
-   * `CANCELLED`. Like `cancelWeaveRomHash`, call this before queueing the change behind that staging. */
+  /** Stop staging the current ROM, which a newer ROM or none replaces; `setInput` rejects with `CANCELLED`.
+   * Like `cancelWeaveRomHash`, call this before queueing the change behind that staging. */
   cancelInputStaging(): void {
     this.inputStageAbort?.abort();
   }
@@ -1989,7 +1981,7 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
       const firstEnabledMoved = await this.updateDisabledPatches(options?.disabledIndexes, bareMemberRuleBefore);
       const { pending, skippedDisabled } = await this.collectPlanEntries(options, firstEnabledMoved);
       const chainsByTarget = groupPlanEntriesByTarget(pending);
-      const unresolvedLayout = await this.fingerprintChains(chainsByTarget, options, weaveRomVerdict);
+      const unresolvedLayout = await this.resolveAndFingerprintChains(chainsByTarget, options, weaveRomVerdict);
       // Plans for targets with no live chain are stale (target removed / patches retargeted);
       // targets whose chain is fully cached keep their still-valid plan (the group call skips).
       deleteTargetsWithoutChain(this.latestChainPlans, chainsByTarget);
@@ -2082,9 +2074,9 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
     return { pending, skippedDisabled };
   }
 
-  /** Stamp every chain with its fingerprint. Returns the patches whose chain layout could not be
-   * resolved; those keep their probe verdict and are not validated in this pass. */
-  private async fingerprintChains(
+  /** Resolve each chain's layout, which can re-run its preflights, then stamp it with its fingerprint. Returns the
+   * patches whose layout could not be resolved. Those keep their probe verdict and are not validated. */
+  private async resolveAndFingerprintChains(
     chainsByTarget: ReadonlyMap<string, PatchPlanEntry<TSource>[]>,
     options: ValidatePatchesOptions | undefined,
     weaveRomVerdict: WeaveRomRunCheck | undefined,

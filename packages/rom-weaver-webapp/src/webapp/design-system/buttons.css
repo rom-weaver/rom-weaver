@@ -70,13 +70,21 @@
 /* The support prompt's phone tap targets, here for the same layer reason. */
 @media (max-width: 999px) {
   .rw-app .support-prompt-actions .btn.slim {
-    height: 44px;
+    height: auto;
+    min-height: 44px;
+    padding-inline: var(--sp-s);
     font-size: 0.86rem;
+    text-align: center;
+    white-space: normal;
   }
-  .rw-app .support-prompt-actions .btn.slim.support-prompt-never {
-    color: var(--ink-2);
-    border-color: var(--seam);
-  }
+}
+/* "Don't ask" reads as a text link, so the two actions stand out. */
+.rw-app .support-prompt-actions .btn.slim.support-prompt-never {
+  color: var(--ink-2);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  background: transparent;
+  border-color: transparent;
 }
 .rw-app .btn.danger {
   color: var(--fault);
@@ -104,7 +112,7 @@
   opacity: 0.45;
   transform: none;
 }
-/* The home hero's picker is the page's one big call to action, and `.btn.lg` is in this layer. */
+/* The home hero's picker is the page's one big call to action. `.btn.lg` is in this layer. */
 .rw-app .btn.home-pick {
   min-height: 54px;
   padding-inline: 34px;
@@ -134,12 +142,6 @@
   font-weight: 700;
   scroll-margin-block-end: calc(var(--dock-h, 0px) + var(--sp-l));
 }
-/* On the Apply step the run button (Apply & download, then Download again) spans the card like
-   the Play it button under it, at every width. */
-.rw-app .apply-output .btn.run {
-  max-width: none;
-}
-
 .rw-app .seg {
   display: inline-flex;
   flex: 0 1 auto;

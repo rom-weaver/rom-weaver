@@ -220,39 +220,42 @@ const runServiceWorkerPhase = async (phase: string, run: () => Promise<unknown>)
   }
 };
 
+/** Copies the COEP mode an older runtime cache stored into `cache`, and returns it. */
+const adoptOlderCoepMode = async (cache: Cache): Promise<Response | undefined> => {
+  const olderRuntimeCaches = (await caches.keys())
+    .filter((name) => name.startsWith(`${MANAGED_CACHE_PREFIX}runtime-`) && name !== RUNTIME_CACHE_NAME)
+    .reverse();
+  for (const name of olderRuntimeCaches) {
+    const stored = await (await caches.open(name)).match(COEP_MODE_URL);
+    if (stored) {
+      await cache.put(COEP_MODE_URL, stored.clone());
+      return stored;
+    }
+  }
+  return undefined;
+};
+
+const hydrateCoepMode = async (): Promise<boolean> => {
+  try {
+    const cache = await caches.open(RUNTIME_CACHE_NAME);
+    const stored = (await cache.match(COEP_MODE_URL)) ?? (await adoptOlderCoepMode(cache));
+    if (stored) {
+      coepCredentialless = (await stored.text()) !== COEP_MODE_REQUIRE_CORP;
+      logServiceWorker("hydrated persisted COEP mode", { coepCredentialless });
+    }
+  } catch (err) {
+    logServiceWorker("COEP mode hydration failed", { error: formatError(err) });
+  } finally {
+    coepModeHydrated = true;
+  }
+  return coepCredentialless;
+};
+
 // Lazily load the persisted COEP mode into the in-memory flag. Only the first call after a (re)spawn
 // touches CacheStorage; later calls return the cached flag, so this is cheap to call per request.
 const ensureCoepModeHydrated = async (): Promise<boolean> => {
   if (coepModeHydrated) return coepCredentialless;
-  if (!coepModeHydration) {
-    coepModeHydration = (async () => {
-      try {
-        const cache = await caches.open(RUNTIME_CACHE_NAME);
-        let stored = await cache.match(COEP_MODE_URL);
-        if (!stored) {
-          const olderRuntimeCaches = (await caches.keys())
-            .filter((name) => name.startsWith(`${MANAGED_CACHE_PREFIX}runtime-`) && name !== RUNTIME_CACHE_NAME)
-            .reverse();
-          for (const name of olderRuntimeCaches) {
-            stored = await (await caches.open(name)).match(COEP_MODE_URL);
-            if (stored) {
-              await cache.put(COEP_MODE_URL, stored.clone());
-              break;
-            }
-          }
-        }
-        if (stored) {
-          coepCredentialless = (await stored.text()) !== COEP_MODE_REQUIRE_CORP;
-          logServiceWorker("hydrated persisted COEP mode", { coepCredentialless });
-        }
-      } catch (err) {
-        logServiceWorker("COEP mode hydration failed", { error: formatError(err) });
-      } finally {
-        coepModeHydrated = true;
-      }
-      return coepCredentialless;
-    })();
-  }
+  if (!coepModeHydration) coepModeHydration = hydrateCoepMode();
   return coepModeHydration;
 };
 
@@ -362,40 +365,42 @@ const precacheEntryPath = (url: string) => new URL(url, self.registration.scope)
 let precacheSizesPromise: Promise<Map<string, InstallWeighted>> | null = null;
 const precacheTransferSizes = createCachedTransferSizeReader();
 
+const isValidSize = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value) && value >= 0;
+
+/** Adds the usable entries of the parsed size file to `sizes`. */
+const collectPrecacheSizes = (sizes: Map<string, InstallWeighted>, parsed: unknown) => {
+  if (!(parsed && typeof parsed === "object")) return;
+  for (const [url, value] of Object.entries(parsed as Record<string, unknown>)) {
+    const { sizeBytes, transferSizeBytes } = (typeof value === "number" ? { sizeBytes: value } : (value ?? {})) as {
+      sizeBytes?: unknown;
+      transferSizeBytes?: unknown;
+    };
+    if (!isValidSize(sizeBytes)) continue;
+    sizes.set(precacheEntryPath(url), {
+      sizeBytes,
+      ...(isValidSize(transferSizeBytes) ? { transferSizeBytes } : {}),
+    });
+  }
+};
+
+const readPrecacheSizes = async (): Promise<Map<string, InstallWeighted>> => {
+  const sizes = new Map<string, InstallWeighted>();
+  try {
+    const response = await fetchForWarmup(PRECACHE_SIZES_URL);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    collectPrecacheSizes(sizes, await response.json());
+  } catch (err) {
+    logServiceWorker("precache sizes unavailable; install progress falls back to entry counts", {
+      error: formatError(err),
+    });
+  }
+  return sizes;
+};
+
 /** Entry path to stored and download sizes, for the entries the build could measure. */
 const loadPrecacheSizes = (): Promise<Map<string, InstallWeighted>> => {
-  if (!precacheSizesPromise) {
-    precacheSizesPromise = (async () => {
-      const sizes = new Map<string, InstallWeighted>();
-      const validSize = (value: unknown): value is number =>
-        typeof value === "number" && Number.isFinite(value) && value >= 0;
-      try {
-        const response = await fetchForWarmup(PRECACHE_SIZES_URL);
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const parsed: unknown = await response.json();
-        if (parsed && typeof parsed === "object") {
-          for (const [url, value] of Object.entries(parsed as Record<string, unknown>)) {
-            const { sizeBytes, transferSizeBytes } = (
-              typeof value === "number" ? { sizeBytes: value } : (value ?? {})
-            ) as {
-              sizeBytes?: unknown;
-              transferSizeBytes?: unknown;
-            };
-            if (!validSize(sizeBytes)) continue;
-            sizes.set(precacheEntryPath(url), {
-              sizeBytes,
-              ...(validSize(transferSizeBytes) ? { transferSizeBytes } : {}),
-            });
-          }
-        }
-      } catch (err) {
-        logServiceWorker("precache sizes unavailable; install progress falls back to entry counts", {
-          error: formatError(err),
-        });
-      }
-      return sizes;
-    })();
-  }
+  if (!precacheSizesPromise) precacheSizesPromise = readPrecacheSizes();
   return precacheSizesPromise;
 };
 
@@ -567,7 +572,8 @@ const precachePlugin: WorkboxPlugin = {
 };
 
 const toCredentiallessNoCorsRequest = (request: Request, credentialless = coepCredentialless) => {
-  if (!credentialless || request.mode !== "no-cors") return request;
+  // COEP `credentialless` affects cross-origin requests only. Same-origin ones keep a sign-in.
+  if (!credentialless || request.mode !== "no-cors" || isSameOriginRequest(new URL(request.url))) return request;
   return new Request(request, { credentials: "omit" });
 };
 
@@ -971,6 +977,24 @@ const serveEmulatorJsAsset = async ({ request, url }: { request: Request; url: U
   return withCrossOriginIsolationHeaders(fetchedResponse, credentialless) || fetchedResponse;
 };
 
+const isStaleEmulatorJsEntry = async (cache: Cache, request: Request, markerUrl: string): Promise<boolean> => {
+  const url = new URL(request.url);
+  if (request.url === markerUrl) {
+    const stored = await cache.match(request);
+    return (await stored?.text()) !== EMULATORJS_REVISION;
+  }
+  if (url.pathname === EMULATORJS_MANIFEST_PATH) {
+    const stored = await cache.match(request);
+    return stored?.headers.get(EMULATORJS_SHA256_HEADER) !== EMULATORJS_REVISION;
+  }
+  const relativePath = emulatorJsRelativePath(url.pathname);
+  if (!relativePath) return false;
+  const expectedSha256 = EMULATORJS_FILES[relativePath];
+  if (!expectedSha256 || url.search) return true;
+  const stored = await cache.match(request);
+  return stored?.headers.get(EMULATORJS_SHA256_HEADER) !== expectedSha256;
+};
+
 /**
  * Remove only EmulatorJS cache entries whose SHA-256 changed, that were removed from the lockfile, or that an
  * older worker stored a second time under a URL with a query.
@@ -981,36 +1005,9 @@ const cleanEmulatorJsCache = async () => {
   const markerUrl = new URL(EMULATORJS_COMPLETE_MARKER_PATH, self.registration.scope).href;
   let removed = 0;
   for (const request of await cache.keys()) {
-    const url = new URL(request.url);
-    if (request.url === markerUrl) {
-      const stored = await cache.match(request);
-      if ((await stored?.text()) !== EMULATORJS_REVISION) {
-        await cache.delete(request);
-        removed += 1;
-      }
-      continue;
-    }
-    if (url.pathname === EMULATORJS_MANIFEST_PATH) {
-      const stored = await cache.match(request);
-      if (stored?.headers.get(EMULATORJS_SHA256_HEADER) !== EMULATORJS_REVISION) {
-        await cache.delete(request);
-        removed += 1;
-      }
-      continue;
-    }
-    const relativePath = emulatorJsRelativePath(url.pathname);
-    if (!relativePath) continue;
-    const expectedSha256 = EMULATORJS_FILES[relativePath];
-    if (!expectedSha256 || url.search) {
-      await cache.delete(request);
-      removed += 1;
-      continue;
-    }
-    const stored = await cache.match(request);
-    if (stored?.headers.get(EMULATORJS_SHA256_HEADER) !== expectedSha256) {
-      await cache.delete(request);
-      removed += 1;
-    }
+    if (!(await isStaleEmulatorJsEntry(cache, request, markerUrl))) continue;
+    await cache.delete(request);
+    removed += 1;
   }
   logServiceWorker("cleaned stale emulatorjs cache entries", { removed });
 };
@@ -1021,12 +1018,16 @@ registerRoute(({ request, url }) => isEmulatorJsAssetRequest(request, url), serv
    explicit group install, or an on-demand single-pack fetch during an identify
    run. Identify requests MUST stay local once cached. The checksum router
    (`identify-checksum-routes.bin`), the title index
-   (`identify-title-index.json`) and the cheat shards
+   (`identify-title-index.json`), the game ID index
+   (`identify-serial-index.json`), the ROM hack links
+   (`identify-rom-hack-links.json`) and the cheat shards
    (`identify-cheats-<slug>.json`) are members of their platform's group and
    take the same path. */
 const isIdentifyPackRequest = (url: URL) =>
   url.origin === self.location.origin &&
-  /\/assets\/identify-(?:.*\.(?:pack|bin)|cheats-.*\.json|title-index\.json)$/u.test(url.pathname);
+  /\/assets\/identify-(?:.*\.(?:pack|bin)|cheats-.*\.json|(?:title-index|serial-index|rom-hack-links)\.json)$/u.test(
+    url.pathname,
+  );
 
 // Use a low-priority fetch hint for background traffic; the browser decides whether to honor it.
 const fetchForWarmup = (input: Request | string, init?: RequestInit) =>
@@ -1208,7 +1209,7 @@ const removeOutgoingBuildFilesWithoutTabs = async (newPageClientId: string | und
 // Download copies the player does not use. `EmulatorJS-Cache` never expires while the player keeps that cache off.
 // `EmulatorJS-states` holds the user's save states and MUST NOT be listed here.
 const EMULATORJS_DOWNLOAD_DATABASES = ["EmulatorJS-core", "EmulatorJS-bios", "EmulatorJS-roms", "EmulatorJS-Cache"];
-// Change this URL when the list changes, so browsers that already ran the cleanup run it again.
+// Change this URL when the list changes, so browsers rerun the cleanup.
 const EMULATORJS_DATABASES_DELETED_URL = new URL(
   "/__rom-weaver-emulatorjs-databases-deleted-2__",
   self.registration.scope,
@@ -1304,6 +1305,75 @@ let coreRefillNeeded = true;
 // A waiting update activates once this worker stops, and each page request restarts it. This reply
 // ends the page's loop until the update takes control. It omits the ready state, which can download.
 const UPDATE_WAITING_REPLY = { enabled: false, ready: false };
+
+/**
+ * Downloads one round of app files, the core ones first, and reports its progress.
+ * Resolves to whether there was anything to download.
+ */
+const pumpAppFiles = async (
+  onInterim: (progress: unknown) => void,
+  shouldContinue: () => boolean,
+): Promise<boolean> => {
+  const baseline = await offlineWarmup.getReadyState();
+  if (coreRefillNeeded) corePrecache.setSizes(await loadPrecacheSizes());
+  let coreCachedBytes = coreRefillNeeded ? (await corePrecache.state()).cachedBytes : 0;
+  let deferredCachedBytes = baseline.deferredCachedBytes ?? 0;
+  const baseCachedBytes = baseline.cachedBytes - coreCachedBytes - deferredCachedBytes;
+  const progress = createOfflineProgressReporter(
+    async () =>
+      offlineWarmup.installProgress.record({
+        ...baseline,
+        cachedBytes: Math.min(baseline.totalBytes, baseCachedBytes + coreCachedBytes + deferredCachedBytes),
+        deferredCachedBytes,
+        ready: false,
+        phase: "precache",
+      }),
+    onInterim,
+    (error) => logServiceWorker("offline progress failed", { error: formatError(error) }),
+  );
+  const cacheRefresh = createCoalescedRefresh(
+    async () => {
+      const state = await offlineWarmup.getReadyState();
+      baseline.cachedFiles = state.cachedFiles;
+      baseline.pendingUnits = state.pendingUnits;
+      baseline.transferredBytes = state.transferredBytes;
+      baseline.transferBytesIncomplete = state.transferBytesIncomplete;
+      await progress.update(true);
+    },
+    (error) => logServiceWorker("offline cache progress failed", { error: formatError(error) }),
+  );
+  const onCached = cacheRefresh.request;
+  let downloaded: boolean;
+  try {
+    downloaded = coreRefillNeeded
+      ? await corePrecache.runNextBatch(
+          (cachedBytes) => {
+            coreCachedBytes = cachedBytes;
+            void progress.update();
+          },
+          onCached,
+          shouldContinue,
+        )
+      : false;
+    if (!downloaded && shouldContinue()) {
+      coreRefillNeeded = false;
+      downloaded = await deferredPrecache.runNextBatch(
+        (cachedBytes) => {
+          deferredCachedBytes = cachedBytes;
+          void progress.update();
+        },
+        onCached,
+        shouldContinue,
+      );
+    }
+  } finally {
+    // Interim messages MUST finish before the final reply closes the page's subscription.
+    await cacheRefresh.settled();
+    await progress.flush();
+  }
+  return downloaded;
+};
+
 const pumpOfflineFiles = (onInterim: (progress: unknown) => void, identifyGroupIds?: string[]) => {
   // A pause MUST stop refilling both active pumps and pumps waiting for cache reads.
   const generation = appPumpGeneration;
@@ -1319,65 +1389,9 @@ const pumpOfflineFiles = (onInterim: (progress: unknown) => void, identifyGroupI
     // Automatic identify requests on data saver must not refill the app or
     // emulator caches before reaching the requested group.
     if (identifyGroupIds) return offlineWarmup.runNextUnit(onInterim, identifyGroupIds);
-    const baseline = await offlineWarmup.getReadyState();
-    if (coreRefillNeeded) corePrecache.setSizes(await loadPrecacheSizes());
-    let coreCachedBytes = coreRefillNeeded ? (await corePrecache.state()).cachedBytes : 0;
-    let deferredCachedBytes = baseline.deferredCachedBytes ?? 0;
-    const baseCachedBytes = baseline.cachedBytes - coreCachedBytes - deferredCachedBytes;
-    const progress = createOfflineProgressReporter(
-      async () =>
-        offlineWarmup.installProgress.record({
-          ...baseline,
-          cachedBytes: Math.min(baseline.totalBytes, baseCachedBytes + coreCachedBytes + deferredCachedBytes),
-          deferredCachedBytes,
-          ready: false,
-          phase: "precache",
-        }),
-      onInterim,
-      (error) => logServiceWorker("offline progress failed", { error: formatError(error) }),
-    );
-    const cacheRefresh = createCoalescedRefresh(
-      async () => {
-        const state = await offlineWarmup.getReadyState();
-        baseline.cachedFiles = state.cachedFiles;
-        baseline.pendingUnits = state.pendingUnits;
-        baseline.transferredBytes = state.transferredBytes;
-        baseline.transferBytesIncomplete = state.transferBytesIncomplete;
-        await progress.update(true);
-      },
-      (error) => logServiceWorker("offline cache progress failed", { error: formatError(error) }),
-    );
-    const onCached = cacheRefresh.request;
     const shouldContinue = () =>
       generation === appPumpGeneration && offlineCopyRequestedEnabled && !self.registration.waiting;
-    let downloaded: boolean;
-    try {
-      downloaded = coreRefillNeeded
-        ? await corePrecache.runNextBatch(
-            (cachedBytes) => {
-              coreCachedBytes = cachedBytes;
-              void progress.update();
-            },
-            onCached,
-            shouldContinue,
-          )
-        : false;
-      if (!downloaded && shouldContinue()) {
-        coreRefillNeeded = false;
-        downloaded = await deferredPrecache.runNextBatch(
-          (cachedBytes) => {
-            deferredCachedBytes = cachedBytes;
-            void progress.update();
-          },
-          onCached,
-          shouldContinue,
-        );
-      }
-    } finally {
-      // Interim messages MUST finish before the final reply closes the page's subscription.
-      await cacheRefresh.settled();
-      await progress.flush();
-    }
+    const downloaded = await pumpAppFiles(onInterim, shouldContinue);
     if (!downloaded && shouldContinue()) return offlineWarmup.runNextUnit(onInterim);
     return offlineWarmup.installProgress.record({
       ...(await offlineWarmup.getReadyState()),
@@ -1556,6 +1570,33 @@ registerRoute(
   },
 );
 
+// index.html loads this deferred script ahead of the app entry, so a stalled request holds the app back.
+// After the timeout, the cached copy answers. With none, the script fails and the app uses what it saved.
+const HOST_SETTINGS_PATH = "/host-config/settings.js";
+
+const serveHostSettings = async ({ event, request, url }: { event: unknown; request: Request; url: URL }) => {
+  const fetching = fetchAndUpdateCache(request).catch((error: unknown) => {
+    logServiceWorker("host settings request failed", { error: formatError(error) });
+    return undefined;
+  });
+  // The fetch keeps running past the timeout, so a slow network still refreshes the cached copy.
+  waitUntilEvent(event, fetching);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => resolve(undefined), NAVIGATION_NETWORK_TIMEOUT_MS);
+  });
+  const response = await Promise.race([fetching, timeout]);
+  clearTimeout(timer);
+  if (response?.ok) return response;
+  return (await matchCachedResponse(request, url)) ?? response ?? Response.error();
+};
+
+registerRoute(
+  ({ request, url }) =>
+    request.method === "GET" && isSameOriginRequest(url) && scopePath(url.pathname) === HOST_SETTINGS_PATH,
+  serveHostSettings,
+);
+
 addPlugins([precachePlugin]);
 precacheAndRoute(INITIAL_MANIFEST, { ignoreURLParametersMatching: [/^sha256$/] });
 cleanupOutdatedCaches();
@@ -1664,17 +1705,12 @@ const replyWithHeartbeat = (replyTo: (response: unknown) => void, work: Promise<
     });
 };
 
-self.addEventListener("message", (event) => {
-  if (!event.data) return;
+type MessageReplies = {
+  replyTo: (response: unknown) => void;
+  settleReply: (work: Promise<unknown>) => void;
+};
 
-  if (event.data.action === COI_COEP_CREDENTIALLESS_ACTION) {
-    const credentialless = event.data.value !== false;
-    logServiceWorker("message received; updating COEP mode", { coepCredentialless: credentialless });
-    // Persist durably (and keep the worker alive until written) so the choice survives a restart.
-    event.waitUntil(persistCoepMode(credentialless));
-    return;
-  }
-
+const createMessageReplies = (event: ExtendableMessageEvent): MessageReplies => {
   const replyTo = (response: unknown) => {
     if (event.ports?.[0]) event.ports[0].postMessage(response);
     else if (event.source && "postMessage" in event.source) event.source.postMessage(response);
@@ -1683,136 +1719,129 @@ self.addEventListener("message", (event) => {
   // other than an interim as the final reply.
   const settleReply = (work: Promise<unknown>) =>
     event.waitUntil(event.data.keepalive === true ? replyWithHeartbeat(replyTo, work) : work.then(replyTo));
+  return { replyTo, settleReply };
+};
 
-  if (event.data.action === "offline-warmup-pause") {
-    appPumpGeneration += 1;
-    logServiceWorker("offline app downloads paused; draining active files");
-    return;
+const updateCoepMode = (event: ExtendableMessageEvent) => {
+  const credentialless = event.data.value !== false;
+  logServiceWorker("message received; updating COEP mode", { coepCredentialless: credentialless });
+  // Persist durably (and keep the worker alive until written) so the choice survives a restart.
+  event.waitUntil(persistCoepMode(credentialless));
+};
+
+const updateOfflineCopyEnabled = (event: ExtendableMessageEvent, { settleReply }: MessageReplies) => {
+  const update = (async () => {
+    const { enabled, docImageFormat } = event.data;
+    if (typeof enabled !== "boolean") throw new Error("Offline copy enabled value must be a boolean");
+    return setOfflineCopyEnabled(
+      enabled,
+      docImageFormat === "avif" || docImageFormat === "webp" ? docImageFormat : undefined,
+    );
+  })().catch((error) => ({
+    action: "offline-copy-state-failed",
+    error: formatError(error),
+  }));
+  settleReply(update);
+};
+
+const startPump = (event: ExtendableMessageEvent, { replyTo, settleReply }: MessageReplies) => {
+  // Interim byte-level events stream over the same reply port while the
+  // unit downloads. The final "offline-warmup-progress" message ends the pump.
+  const identifyGroupIds = Array.isArray(event.data.identifyGroupIds)
+    ? event.data.identifyGroupIds.filter((id: unknown): id is string => typeof id === "string")
+    : undefined;
+  const pump = pumpOfflineFiles(
+    (interim) => replyTo({ action: "offline-warmup-interim", ...(interim as Record<string, unknown>) }),
+    identifyGroupIds,
+  )
+    .then((progress) => ({ action: "offline-warmup-progress", ...progress }))
+    .catch((error) => ({ action: "offline-warmup-failed", error: formatError(error) }));
+  settleReply(pump);
+};
+
+// The worker may have written log lines before a page subscribes. Nobody could
+// take them, so the page asks for the backlog on connect.
+const flushLogsToPage = (event: ExtendableMessageEvent) => {
+  if (event.source && "id" in event.source) sendLaunchTiming(event.source as Client);
+  event.waitUntil(flushServiceWorkerLogs());
+};
+
+const bumpWarmupPriority = (event: ExtendableMessageEvent) => {
+  const target = event.data.target;
+  if (target?.kind === "emulatorjs") offlineWarmup.bumpPriority({ kind: "emulatorjs" });
+  else if (target?.kind === "identify-groups" && Array.isArray(target.groupIds)) {
+    offlineWarmup.bumpPriority({
+      kind: "identify-groups",
+      groupIds: target.groupIds.filter((id: unknown): id is string => typeof id === "string"),
+    });
   }
+};
 
-  if (event.data.action === "set-offline-copy-enabled") {
-    const update = (async () => {
-      const { enabled, docImageFormat } = event.data;
-      if (typeof enabled !== "boolean") throw new Error("Offline copy enabled value must be a boolean");
-      return setOfflineCopyEnabled(
-        enabled,
-        docImageFormat === "avif" || docImageFormat === "webp" ? docImageFormat : undefined,
-      );
-    })().catch((error) => ({
-      action: "offline-copy-state-failed",
+const replyWithReadyState = ({ settleReply }: MessageReplies) => {
+  const query = offlineCopyPolicy
+    .isEnabled()
+    .then(async (enabled) => ({
+      enabled,
+      state: await offlineWarmup.installProgress.attach(await offlineWarmup.getReadyState()),
+    }))
+    .then(({ enabled, state }) => ({
+      action: "offline-ready-state",
+      ...state,
+      enabled,
+      ready: enabled && state.ready,
+    }))
+    .catch((error) => ({ action: "offline-ready-state-failed", error: formatError(error) }));
+  settleReply(query);
+};
+
+const replyWithCachedFiles = (event: ExtendableMessageEvent, { replyTo }: MessageReplies) => {
+  // Measuring sizes reads every cached body. That can outlive the client's
+  // reply deadline on a full offline set. Throttled interim heartbeats reset
+  // that deadline the same way warm-up download progress does.
+  let lastHeartbeat = 0;
+  const query = offlineWarmup
+    .getCachedFiles(() => {
+      const now = Date.now();
+      if (now - lastHeartbeat < 200) return;
+      lastHeartbeat = now;
+      replyTo({ action: "offline-warmup-interim" });
+    })
+    .then((files) => ({ action: "offline-cached-files", files }))
+    .catch((error) => ({ action: "offline-cached-files-failed", error: formatError(error) }));
+  event.waitUntil(query.then(replyTo));
+};
+
+const replyWithIdentifyGroupState = (event: ExtendableMessageEvent, { replyTo }: MessageReplies) => {
+  const query = offlineWarmup
+    .getIdentifyGroupState()
+    .then((groups) => ({ action: "identify-pack-group-state", groups }))
+    .catch((error) => ({ action: "identify-pack-group-state-failed", error: formatError(error) }));
+  event.waitUntil(query.then(replyTo));
+};
+
+const updateIdentifyGroupWanted = (event: ExtendableMessageEvent, { replyTo }: MessageReplies) => {
+  const groupId = typeof event.data.groupId === "string" ? event.data.groupId : "";
+  const update = offlineWarmup
+    .setIdentifyGroupWanted(groupId, event.data.wanted === true)
+    .then((groups) => ({ action: "identify-pack-group-state", groups }))
+    .catch((error) => ({ action: "identify-pack-group-state-failed", error: formatError(error) }));
+  event.waitUntil(update.then(replyTo));
+};
+
+const installRequestedIdentifyGroup = (event: ExtendableMessageEvent, { replyTo }: MessageReplies) => {
+  const groupId = typeof event.data.groupId === "string" ? event.data.groupId : "";
+  const install = offlineWarmup
+    .installIdentifyGroup(groupId)
+    .then((result) => ({ action: "identify-pack-group-installed", ...result }))
+    .catch((error) => ({
+      action: "identify-pack-group-install-failed",
       error: formatError(error),
+      id: groupId,
     }));
-    settleReply(update);
-    return;
-  }
+  event.waitUntil(install.then(replyTo));
+};
 
-  if (event.data.action === "offline-warmup-pump") {
-    // Interim byte-level events stream over the same reply port while the
-    // unit downloads; the final "offline-warmup-progress" message ends the pump.
-    const identifyGroupIds = Array.isArray(event.data.identifyGroupIds)
-      ? event.data.identifyGroupIds.filter((id: unknown): id is string => typeof id === "string")
-      : undefined;
-    const pump = pumpOfflineFiles(
-      (interim) => replyTo({ action: "offline-warmup-interim", ...(interim as Record<string, unknown>) }),
-      identifyGroupIds,
-    )
-      .then((progress) => ({ action: "offline-warmup-progress", ...progress }))
-      .catch((error) => ({ action: "offline-warmup-failed", error: formatError(error) }));
-    settleReply(pump);
-    return;
-  }
-
-  // A page subscribes to the worker's log after the worker may already have
-  // written lines nobody could take, so it asks for the backlog on connect.
-  if (event.data.action === "flush-service-worker-log") {
-    if (event.source && "id" in event.source) sendLaunchTiming(event.source as Client);
-    event.waitUntil(flushServiceWorkerLogs());
-    return;
-  }
-
-  if (event.data.action === "offline-warmup-bump") {
-    const target = event.data.target;
-    if (target?.kind === "emulatorjs") offlineWarmup.bumpPriority({ kind: "emulatorjs" });
-    else if (target?.kind === "identify-groups" && Array.isArray(target.groupIds)) {
-      offlineWarmup.bumpPriority({
-        kind: "identify-groups",
-        groupIds: target.groupIds.filter((id: unknown): id is string => typeof id === "string"),
-      });
-    }
-    return;
-  }
-
-  if (event.data.action === "get-offline-ready-state") {
-    const query = offlineCopyPolicy
-      .isEnabled()
-      .then(async (enabled) => ({
-        enabled,
-        state: await offlineWarmup.installProgress.attach(await offlineWarmup.getReadyState()),
-      }))
-      .then(({ enabled, state }) => ({
-        action: "offline-ready-state",
-        ...state,
-        enabled,
-        ready: enabled && state.ready,
-      }))
-      .catch((error) => ({ action: "offline-ready-state-failed", error: formatError(error) }));
-    settleReply(query);
-    return;
-  }
-
-  if (event.data.action === "get-offline-cached-files") {
-    // Measuring sizes reads every cached body, which can outlive the client's
-    // reply deadline on a full offline set; throttled interim heartbeats reset
-    // that deadline the same way warm-up download progress does.
-    let lastHeartbeat = 0;
-    const query = offlineWarmup
-      .getCachedFiles(() => {
-        const now = Date.now();
-        if (now - lastHeartbeat < 200) return;
-        lastHeartbeat = now;
-        replyTo({ action: "offline-warmup-interim" });
-      })
-      .then((files) => ({ action: "offline-cached-files", files }))
-      .catch((error) => ({ action: "offline-cached-files-failed", error: formatError(error) }));
-    event.waitUntil(query.then(replyTo));
-    return;
-  }
-
-  if (event.data.action === "get-identify-pack-group-state") {
-    const query = offlineWarmup
-      .getIdentifyGroupState()
-      .then((groups) => ({ action: "identify-pack-group-state", groups }))
-      .catch((error) => ({ action: "identify-pack-group-state-failed", error: formatError(error) }));
-    event.waitUntil(query.then(replyTo));
-    return;
-  }
-
-  if (event.data.action === "set-identify-pack-group-wanted") {
-    const groupId = typeof event.data.groupId === "string" ? event.data.groupId : "";
-    const update = offlineWarmup
-      .setIdentifyGroupWanted(groupId, event.data.wanted === true)
-      .then((groups) => ({ action: "identify-pack-group-state", groups }))
-      .catch((error) => ({ action: "identify-pack-group-state-failed", error: formatError(error) }));
-    event.waitUntil(update.then(replyTo));
-    return;
-  }
-
-  if (event.data.action === "install-identify-pack-group") {
-    const groupId = typeof event.data.groupId === "string" ? event.data.groupId : "";
-    const install = offlineWarmup
-      .installIdentifyGroup(groupId)
-      .then((result) => ({ action: "identify-pack-group-installed", ...result }))
-      .catch((error) => ({
-        action: "identify-pack-group-install-failed",
-        error: formatError(error),
-        id: groupId,
-      }));
-    event.waitUntil(install.then(replyTo));
-    return;
-  }
-
-  if (event.data.action !== "get-service-worker-cache-version") return;
-
+const replyWithCacheVersion = ({ replyTo }: MessageReplies) => {
   const response = {
     action: "service-worker-cache-version",
     buildVersion: APP_BUILD_VERSION,
@@ -1823,4 +1852,39 @@ self.addEventListener("message", (event) => {
 
   logServiceWorker("message received; reporting cache version", response);
   replyTo(response);
+};
+
+self.addEventListener("message", (event) => {
+  if (!event.data) return;
+  const replies = createMessageReplies(event);
+  switch (event.data.action) {
+    case COI_COEP_CREDENTIALLESS_ACTION:
+      return updateCoepMode(event);
+    case "offline-warmup-pause":
+      appPumpGeneration += 1;
+      logServiceWorker("offline app downloads paused; draining active files");
+      return;
+    case "set-offline-copy-enabled":
+      return updateOfflineCopyEnabled(event, replies);
+    case "offline-warmup-pump":
+      return startPump(event, replies);
+    case "flush-service-worker-log":
+      return flushLogsToPage(event);
+    case "offline-warmup-bump":
+      return bumpWarmupPriority(event);
+    case "get-offline-ready-state":
+      return replyWithReadyState(replies);
+    case "get-offline-cached-files":
+      return replyWithCachedFiles(event, replies);
+    case "get-identify-pack-group-state":
+      return replyWithIdentifyGroupState(event, replies);
+    case "set-identify-pack-group-wanted":
+      return updateIdentifyGroupWanted(event, replies);
+    case "install-identify-pack-group":
+      return installRequestedIdentifyGroup(event, replies);
+    case "get-service-worker-cache-version":
+      return replyWithCacheVersion(replies);
+    default:
+      return;
+  }
 });

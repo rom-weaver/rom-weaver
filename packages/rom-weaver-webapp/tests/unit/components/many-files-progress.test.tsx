@@ -6,7 +6,7 @@ type Report = (progress: { label: string; percent: number; stage: string }) => v
 const work = vi.hoisted(() => ({ progress: new Map<string, unknown>(), rendered: [] as string[] }));
 const checksums = { crc32: "a1b2c3d4", md5: "0".repeat(32), sha1: "0".repeat(40) };
 
-/** Records each render of a file's result and leaves the rest of the page as it is. */
+/** Records each render of a file's result. The rest of the page is unchanged. */
 vi.mock("../../../src/public/react/components/ds/checksum-list.tsx", async (importOriginal) => {
   const original = await importOriginal<typeof import("../../../src/public/react/components/ds/checksum-list.tsx")>();
   return {

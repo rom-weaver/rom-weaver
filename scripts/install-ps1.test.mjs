@@ -61,10 +61,19 @@ function brotli {
 `;
 };
 
+// A runnable stand-in off Windows. On Windows, the invalid executable fails to start. The
+// installer treats that as a binary without built-in data.
+const OLD_BINARY = "#!/bin/sh\necho old release";
+const BUILT_IN_BINARY = "#!/bin/sh\necho 'dry run: the identify database is built in; nothing to install'";
+const stageBinary = (content) => `Set-Content -Path (Join-Path $stage 'rom-weaver.exe') -Value @'
+${content}
+'@ -NoNewline
+    if (-not $IsWindows) { & chmod +x (Join-Path $stage 'rom-weaver.exe') }`;
+
 // Invoke-WebRequest is stubbed by declaring a function of the same name in the
 // caller's scope: PowerShell resolves functions before cmdlets, and install.ps1
 // runs in a child scope that inherits it.
-const harness = (installDirectory, urlLog, identifyArchive) => `
+const harness = (installDirectory, urlLog, identifyArchive, binary = OLD_BINARY) => `
 $env:ROM_WEAVER_INSTALL_DIR = '${installDirectory}'
 # This test is about the download itself. The provenance branches have their own
 # coverage below, and leaving them live here would reach the real API for a hash
@@ -83,6 +92,9 @@ function Invoke-WebRequest {
       $entry = $archive.CreateEntry('man/rom-weaver.1')
       $writer = [System.IO.StreamWriter]::new($entry.Open())
       try { $writer.Write('man page') } finally { $writer.Dispose() }
+      $entry = $archive.CreateEntry('libretro-database-LICENSE')
+      $writer = [System.IO.StreamWriter]::new($entry.Open())
+      try { $writer.Write('data license') } finally { $writer.Dispose() }
     } finally {
       $archive.Dispose()
     }
@@ -91,7 +103,7 @@ function Invoke-WebRequest {
   } elseif ($Uri -like '*.tar.gz') {
     $stage = Join-Path ([System.IO.Path]::GetTempPath()) ([System.IO.Path]::GetRandomFileName())
     New-Item -ItemType Directory -Path $stage | Out-Null
-    Set-Content -Path (Join-Path $stage 'rom-weaver.exe') -Value 'binary' -NoNewline
+    ${stageBinary(binary)}
     & tar --create --gzip --file $OutFile --directory $stage 'rom-weaver.exe'
     Remove-Item -Recurse -Force $stage
   } else {
@@ -114,7 +126,7 @@ test("installs the binary", { skip: hasPowerShell ? false : "pwsh not available"
     );
 
     const target = join(installDirectory, "rom-weaver.exe");
-    assert.equal(readFileSync(target, "utf8"), "binary");
+    assert.equal(readFileSync(target, "utf8"), OLD_BINARY);
     assert.equal(
       readFileSync(join(installDirectory, "share/rom-weaver/identify/v1/index.json"), "utf8"),
       "{}\n",
@@ -125,6 +137,10 @@ test("installs the binary", { skip: hasPowerShell ? false : "pwsh not available"
     );
     assert.equal(readFileSync(join(installDirectory, "docs/man/rom-weaver.1"), "utf8"), "man page");
     assert.ok(output.includes(`Installed rom-weaver to ${target}`));
+    assert.ok(
+      output.includes(`. "${join(installDirectory, "completions", "rom-weaver.ps1")}"`),
+      "must say how to load the completion",
+    );
     assert.deepEqual(readFileSync(urlLog, "utf8").trim().split("\n"), [
       `https://github.com/rom-weaver/rom-weaver/releases/latest/download/${asset}`,
       "https://github.com/rom-weaver/rom-weaver/releases/latest/download/rom-weaver-cli-assets.zip",
@@ -134,6 +150,53 @@ test("installs the binary", { skip: hasPowerShell ? false : "pwsh not available"
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test(
+  "skips the identify download when the binary has the data built in",
+  { skip: !hasPowerShell ? "pwsh not available" : process.platform === "win32" && "needs a runnable stand-in binary" },
+  () => {
+    const directory = mkdtempSync(join(tmpdir(), "rom-weaver-install-ps1-"));
+    try {
+      const installDirectory = join(directory, "install");
+      const urlLog = join(directory, "urls.log");
+      const output = execFileSync(
+        "pwsh",
+        ["-NoProfile", "-Command", harness(installDirectory, urlLog, createIdentifyArchive(directory), BUILT_IN_BINARY)],
+        { encoding: "utf8" },
+      );
+
+      assert.match(output, /ROM identify data is built in/);
+      assert.doesNotMatch(readFileSync(urlLog, "utf8"), /identify-data/);
+      assert.equal(
+        readFileSync(join(installDirectory, "share/rom-weaver/identify/v1/libretro-database-LICENSE"), "utf8"),
+        "data license",
+      );
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  },
+);
+
+test(
+  "-Help lists the variables without installing",
+  { skip: hasPowerShell ? false : "pwsh not available" },
+  () => {
+    const script = resolve(process.env.INSTALL_PS1_SCRIPT || "install.ps1");
+    for (const option of ["-Help", "--help"]) {
+      const output = execFileSync(
+        "pwsh",
+        [
+          "-NoProfile",
+          "-Command",
+          `function Invoke-WebRequest { throw 'no download may start' }\n& '${script}' ${option}`,
+        ],
+        { encoding: "utf8" },
+      );
+      assert.ok(output.includes("ROM_WEAVER_INSTALL_DIR"), option);
+      assert.ok(output.includes("ROM_WEAVER_SKIP_ATTESTATION=1"), option);
+    }
+  },
+);
 
 // A tampered download used to be caught by the checksum. It is caught by the
 // provenance check now: altered bytes hash to something this repository never
@@ -190,6 +253,9 @@ function Invoke-WebRequest {
       $entry = $archive.CreateEntry('man/rom-weaver.1')
       $writer = [System.IO.StreamWriter]::new($entry.Open())
       try { $writer.Write('man page') } finally { $writer.Dispose() }
+      $entry = $archive.CreateEntry('libretro-database-LICENSE')
+      $writer = [System.IO.StreamWriter]::new($entry.Open())
+      try { $writer.Write('data license') } finally { $writer.Dispose() }
     } finally {
       $archive.Dispose()
     }
@@ -198,7 +264,7 @@ function Invoke-WebRequest {
   } elseif ($Uri -like '*.tar.gz') {
     $stage = Join-Path ([System.IO.Path]::GetTempPath()) ([System.IO.Path]::GetRandomFileName())
     New-Item -ItemType Directory -Path $stage | Out-Null
-    Set-Content -Path (Join-Path $stage 'rom-weaver.exe') -Value 'binary' -NoNewline
+    ${stageBinary(OLD_BINARY)}
     & tar --create --gzip --file $OutFile --directory $stage 'rom-weaver.exe'
     Remove-Item -Recurse -Force $stage
   } else {

@@ -73,7 +73,7 @@ let compiled = false;
 const compileCatalogs = () => {
   // Once per process. The catalogs are process-wide files and Vite instantiates
   // this plugin once per config it loads. The browser-test runner starts one
-  // process per file and sets the variable after its first process compiled them.
+  // process per file group. It sets the variable after its first process compiles them.
   if (compiled || process.env.ROM_WEAVER_LINGUI_CATALOGS_COMPILED === "1") return;
   // @lingui/cli reaches for a `.jiti.js` worker that its published package does
   // not ship whenever NODE_ENV is "test" (node_modules/@lingui/cli/dist/api/

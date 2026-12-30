@@ -7,23 +7,11 @@ pub struct CompressCommand {
     #[cfg_attr(
         not(target_arch = "wasm32"),
         arg(
-            long = "rvz-block-size",
-            value_name = "BYTES",
-            help = "RVZ block size in bytes (power of two, 32768 to 1073741824 (1 GiB); default: 131072)"
-        )
-    )]
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "typescript-types", ts(optional))]
-    pub rvz_block_size: Option<u32>,
-
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(
             short = 'i',
             long = "input",
             required = true,
             value_name = "INPUT",
-            help = "File to put in the archive; repeat for each one. For a disc image, pass the .cue or .gdi alone and its tracks come along"
+            help = "File or folder to put in the archive; repeat for each one. For a disc image, pass the .cue or .gdi alone and its tracks come along"
         )
     )]
     pub input: Vec<PathBuf>,
@@ -36,6 +24,7 @@ pub struct CompressCommand {
         arg(
             short = 'f',
             long,
+            value_name = "FORMAT",
             ignore_case = true,
             value_parser = CreateFormatValueParser,
             help = FORMAT_HELP,
@@ -69,15 +58,28 @@ pub struct CompressCommand {
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
     pub codec: Vec<String>,
-    #[cfg_attr(not(target_arch = "wasm32"), arg(
-        long,
-        value_enum,
-        default_value_t = CompressionLevelProfile::Max,
-        help = "How hard to compress: min, very-low, low, medium, high, very-high, or max"
-    ))]
-    #[serde(default = "default_max_compression_level")]
-    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
-    pub level: CompressionLevelProfile,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            long,
+            value_enum,
+            help = "How hard to compress: min, very-low, low, medium, high, very-high, or max [default: max]"
+        )
+    )]
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript-types", ts(optional))]
+    pub level: Option<CompressionLevelProfile>,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            long = "rvz-block-size",
+            value_name = "BYTES",
+            help = "RVZ block size in bytes (power of two, 32768 to 1073741824 (1 GiB)) [default: 131072]"
+        )
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typescript-types", ts(optional))]
+    pub rvz_block_size: Option<u32>,
     #[cfg_attr(
         not(target_arch = "wasm32"),
         arg(long = "parent", value_name = "CHD", help = CHD_PARENT_CREATE_HELP)
@@ -99,21 +101,8 @@ pub struct CompressCommand {
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
     pub dry_run: bool,
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(
-            short = 'j',
-            long,
-            default_value = "auto",
-            value_name = "auto|N",
-            help = THREADS_HELP
-        )
-    )]
-    #[serde(default)]
-    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
-    pub threads: ThreadBudget,
-}
-
-const fn default_max_compression_level() -> CompressionLevelProfile {
-    CompressionLevelProfile::Max
+    #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
+    #[serde(flatten)]
+    #[cfg_attr(feature = "typescript-types", ts(flatten))]
+    pub threading: ThreadArgs,
 }

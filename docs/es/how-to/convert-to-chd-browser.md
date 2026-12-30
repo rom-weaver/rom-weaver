@@ -16,7 +16,7 @@ Comprime imágenes de disco ISO o BIN/CUE a CHD en tu navegador. Usa este conver
 ## Añadir el disco
 
 1. Abre [Comprimir](https://rom-weaver.com/compress-files?output=chd).
-2. Para un DVD, añade solo el archivo `.iso`. Para un CD o GD-ROM, añade la hoja `.cue` o `.gdi` con todas sus pistas.
+2. Para un DVD, añade solo el archivo `.iso`. Para un CD o GD-ROM, añade la hoja `.cue` o `.gdi` con todas sus pistas. También puedes elegir los archivos con **Elegir un disco ISO o CUE/BIN** en esta página. O suéltalos aquí para abrir Comprimir con ellos.
 3. Deja en **Entradas** solo los archivos de ese disco.
 
 Si la imagen está dentro de un ZIP o 7z, añade el archivo comprimido. Selecciona la ISO o el conjunto CUE/BIN completo y confirma la selección.
@@ -53,5 +53,7 @@ Añade los tres archivos a la vez, incluidas las pistas de audio. No cambies sus
 Reserva espacio para el disco original, el almacenamiento de trabajo del navegador y el CHD. Mantén esta página abierta hasta que termine la descarga.
 
 Prueba el CHD en tu emulador antes de borrar los archivos originales. La compatibilidad depende del emulador y de su versión.
+
+Para cambiar antes un juego de PS2, [parchea el disco (en inglés)](../../how-to/patch-ps2-games-browser.md). Aplicar puede guardarlo como CHD.
 
 Para recuperar los archivos del disco, sigue [Convertir CHD a ISO, BIN/CUE o GDI](extract-chd-browser.md).

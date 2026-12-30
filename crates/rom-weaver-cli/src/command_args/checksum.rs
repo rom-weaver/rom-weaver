@@ -62,6 +62,7 @@ pub struct ChecksumCommand {
         arg(
             short = 's',
             long = "select",
+            value_name = "GLOB",
             help = SELECT_HELP
         )
     )]
@@ -118,7 +119,7 @@ pub struct ChecksumCommand {
             long,
             value_name = "BYTES",
             value_parser = parse_byte_count,
-            help = "How many bytes to hash from --start, in decimal or 0x hexadecimal. Defaults to the rest of the file"
+            help = "How many bytes to hash from --start, in decimal or 0x hexadecimal [default: the rest of the file]"
         )
     )]
     #[cfg_attr(feature = "typescript-types", ts(optional))]
@@ -129,7 +130,7 @@ pub struct ChecksumCommand {
             long = "expect-in",
             value_name = "ALGO=HEX",
             value_delimiter = ',',
-            value_parser = crate::expect_tokens::validate_expect_token,
+            value_parser = crate::expect_tokens::validate_checksum_token,
             help = "Fail unless the hashed bytes have this checksum, as in crc32=1234abcd (repeatable, comma-separable)"
         )
     )]

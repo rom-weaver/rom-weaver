@@ -214,7 +214,7 @@ describe("browser OPFS cleanup", () => {
   });
 
   describe("a tab that opens while another one sweeps", () => {
-    /** The other tab holds the exclusive lock until `finishSweep`, so this tab's lease has to wait for it. */
+    /** The other tab holds the exclusive lock until `finishSweep`. This tab's lease has to wait for it. */
     const lockHeldElsewhere = () => {
       let finishSweep: () => void = () => undefined;
       const swept = new Promise<void>((resolve) => {

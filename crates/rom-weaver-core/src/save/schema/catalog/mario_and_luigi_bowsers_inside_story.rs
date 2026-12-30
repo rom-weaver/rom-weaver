@@ -77,6 +77,11 @@ fn checksum(bytes: &[u8], start: usize) -> u16 {
 }
 
 fn is_valid(bytes: &[u8], start: usize) -> bool {
+    // The checksum of an erased copy matches its erased bytes.
+    let copy = &bytes[start..start + COPY_LENGTH];
+    if copy.iter().all(|&byte| byte == 0xff) {
+        return false;
+    }
     let stored = [bytes[start + CHECKSUM], bytes[start + CHECKSUM + 1]];
     stored == checksum(bytes, start).to_le_bytes()
 }
@@ -282,6 +287,23 @@ mod tests {
             &test_input(bytes),
             &[(field, SaveValue::U32(value))],
         )
+    }
+
+    #[test]
+    fn an_erased_file_is_not_a_save() {
+        let mut bytes = save(PLAYED);
+        for start in [0xfe8, 0xfe8 + SECOND_COPY] {
+            bytes[start..start + COPY_LENGTH].fill(0xff);
+        }
+        let values = test_values(schemas, 0, &bytes);
+        assert!(values.keys().all(|id| id.starts_with("slot_1.")));
+        for start in [0x10, 0x10 + SECOND_COPY] {
+            bytes[start..start + COPY_LENGTH].fill(0xff);
+        }
+        assert_eq!(
+            test_error_code(run(&bytes, "slot_1.coins", 1)),
+            "save_checksum"
+        );
     }
 
     #[test]

@@ -412,8 +412,11 @@ fn create_extract_output_file_separates_overwrite_refusal_from_other_failures() 
         .map(|_| ())
         .expect_err("an existing output must be refused");
     assert!(
-        matches!(&refusal, RomWeaverError::Validation(message)
-            if message.starts_with("refusing to overwrite existing output `")),
+        matches!(&refusal, RomWeaverError::ValidationCode(coded)
+        if coded.code() == "output.exists"
+            && coded.message().is_some_and(|message| {
+                message.starts_with("refusing to overwrite existing output `")
+            })),
         "{refusal}"
     );
     assert!(create_extract_output_file(&existing, true).is_ok());
@@ -1138,7 +1141,7 @@ fn staged_output_replaces_an_existing_file_only_on_commit() {
     assert_eq!(staged.path().parent(), Some(root.as_path()));
     assert_eq!(
         staged.path().file_name().and_then(|name| name.to_str()),
-        Some(".rw-partial-out.7z")
+        Some(".rw-partial-0-out.7z")
     );
     fs::write(staged.path(), b"new").expect("write staged output");
     assert_eq!(fs::read(&output).expect("read original"), b"old");
@@ -1154,7 +1157,7 @@ fn staged_output_replaces_an_existing_file_only_on_commit() {
 fn replace_file_copies_in_place_when_the_target_cannot_be_renamed_over() {
     let root = io_temp_path("staged-replace");
     fs::create_dir_all(&root).expect("create root");
-    let staged = root.join(".rw-partial-out.zip");
+    let staged = root.join(".rw-partial-0-out.zip");
     let target = root.join("out.zip");
 
     // A mount point refuses the rename (EBUSY, or EXDEV across filesystems), so the
@@ -1188,7 +1191,7 @@ fn dropping_a_staged_output_keeps_the_original() {
     let output = root.join("out.chd");
     fs::write(&output, b"old").expect("seed output");
     // Another file already holds the first sibling name; it must survive.
-    let taken = root.join(".rw-partial-out.chd");
+    let taken = root.join(".rw-partial-0-out.chd");
     fs::write(&taken, b"someone else's").expect("seed taken sibling");
 
     let staged = StagedOutput::new(&output).expect("stage over an existing file");
@@ -1200,7 +1203,7 @@ fn dropping_a_staged_output_keeps_the_original() {
     drop(staged);
 
     assert_eq!(fs::read(&output).expect("read original"), b"old");
-    assert_eq!(staged_siblings(&root), vec![".rw-partial-out.chd"]);
+    assert_eq!(staged_siblings(&root), vec![".rw-partial-0-out.chd"]);
     assert_eq!(fs::read(&taken).expect("read taken"), b"someone else's");
 
     fs::remove_dir_all(&root).expect("cleanup");

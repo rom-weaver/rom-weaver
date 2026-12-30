@@ -33,15 +33,12 @@ pub(super) const CHARACTERS: [(&str, &str); 7] = [
 /// the next add and the last carry is dropped.
 /// <https://github.com/dscotton/ct_disassembly/blob/eeae27acdb6565e96d1d796a3d60792c250c0aa1/bank_FF.asm#L1301-L1322>
 fn checksum(bytes: &[u8], base: usize) -> u16 {
-    let (sum, _) = bytes[base..base + SLOT_SIZE].chunks_exact(2).rev().fold(
-        (0u16, false),
-        |(sum, carry), word| {
-            let (sum, word_carry) = sum.overflowing_add(u16::from_le_bytes([word[0], word[1]]));
-            let (sum, carry_in_carry) = sum.overflowing_add(u16::from(carry));
-            (sum, word_carry || carry_in_carry)
-        },
-    );
-    sum
+    carried_word_sum(
+        bytes[base..base + SLOT_SIZE]
+            .chunks_exact(2)
+            .rev()
+            .map(|word| u16::from_le_bytes([word[0], word[1]])),
+    )
 }
 
 fn experience_for_level(level: i64) -> i64 {

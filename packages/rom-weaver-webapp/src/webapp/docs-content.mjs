@@ -1,5 +1,6 @@
 import { Lexer, Marked, Parser, Renderer } from "marked";
 import { docGroupTitle, DOC_SOURCES, mapDocImageUrls, SITE_ORIGIN, siteSamplePath } from "./docs-routing.mjs";
+import { LOCALIZED_TOOL_SLUGS, readWorkflowLocale } from "./workflow-seo.mjs";
 
 // Build-time only. `marked` must never reach a browser weave: the client
 // imports already-rendered HTML from `virtual:rom-weaver-docs` instead. Build
@@ -18,6 +19,7 @@ const REPOSITORY_URL = "https://github.com/rom-weaver/rom-weaver/blob/main";
  *   html: string,
  *   label: string,
  *   locale?: string,
+ *   noindex?: true,
  *   sections: readonly DocSection[],
  *   slug: string,
  *   source: string,
@@ -143,10 +145,24 @@ const createHeadingRenderer = ({ unwrapLinks = false } = {}) => {
  * PR preview keeps the reader on that deployment instead of bouncing them to
  * production.
  *
- * @param {string} href @param {string} slug @param {string} sourceFile
+ * @param {string} href @param {string} [locale]
  */
-const rewriteDocHref = (href, slug, sourceFile) => {
-  if (href.startsWith(`${SITE_ORIGIN}/`)) return href.slice(SITE_ORIGIN.length);
+const localizeSiteHref = (href, locale) => {
+  const prefix = readWorkflowLocale(locale)?.prefix;
+  if (!prefix) return null;
+  const siteUrl = new URL(href);
+  if (siteUrl.pathname === "/") return `/${prefix}${siteUrl.search}${siteUrl.hash}`;
+  const siteSlug = siteUrl.pathname.slice(1);
+  return LOCALIZED_TOOL_SLUGS.has(siteSlug) ? `/${prefix}/${siteSlug}${siteUrl.search}${siteUrl.hash}` : null;
+};
+
+/**
+ * @param {string} href @param {string} slug @param {string} sourceFile @param {string} [locale]
+ */
+const rewriteDocHref = (href, slug, sourceFile, locale) => {
+  if (href.startsWith(`${SITE_ORIGIN}/`)) {
+    return localizeSiteHref(href, locale) ?? href.slice(SITE_ORIGIN.length);
+  }
   if (href.startsWith("#")) return `/${slug}${href}`;
   if (href.startsWith("/")) return href;
   if (/^(?:[a-z]+:|\/\/)/i.test(href)) return href;
@@ -185,10 +201,10 @@ const SECTION_LINK_ICON =
   '<svg aria-hidden="true" class="docs-section-link-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>';
 
 /**
- * @param {string} markdown @param {string} slug @param {string} sourceFile
+ * @param {string} markdown @param {string} slug @param {string} sourceFile @param {string} [locale]
  * @returns {{ html: string, sections: DocSection[] }}
  */
-const renderMarkdown = (markdown, slug, sourceFile) => {
+const renderMarkdown = (markdown, slug, sourceFile, locale) => {
   const seen = new Map();
   /** @type {DocSection[]} */
   const sections = [];
@@ -201,6 +217,10 @@ const renderMarkdown = (markdown, slug, sourceFile) => {
     renderer: {
       html(token) {
         return rewriteRawDocImages(token.text, sourceFile);
+      },
+      image(token) {
+        defaultRenderer.parser = this.parser;
+        return defaultRenderer.image(token).replace("<img ", '<img loading="lazy" decoding="async" ');
       },
       code(token) {
         defaultRenderer.parser = this.parser;
@@ -258,37 +278,55 @@ const renderMarkdown = (markdown, slug, sourceFile) => {
       },
     },
     walkTokens(token) {
-      if (token.type === "link") token.href = rewriteDocHref(token.href, slug, sourceFile);
+      if (token.type === "link") token.href = rewriteDocHref(token.href, slug, sourceFile, locale);
       if (token.type === "image") token.href = rewriteDocImage(token.href, sourceFile);
     },
   });
   return { html: parser.parse(stripDoctoc(markdown, slug === "docs/faq"), { async: false }), sections };
 };
 
-/**
- * @param {{ editable?: false, englishSlug?: string, file: string, group?: string, label: string, locale?: string, slug: string }} source
- * @param {string} markdown
- * @returns {Readonly<DocRoute>}
- */
-const createDocRoute = ({ editable, englishSlug, file, group, label, locale, slug }, markdown) => {
+/** @param {string} markdown @param {string} file */
+const readDocTitle = (markdown, file) => {
   const title = markdown.match(/^#\s+(.+)$/m)?.[1];
   if (!title) throw new Error(`${file} must have one level-one heading`);
+  return title;
+};
+
+/** @param {string} markdown @param {string} file */
+const readDocDescription = (markdown, file) => {
   const paragraph = Lexer.lex(stripDoctoc(markdown, false)).find((token) => token.type === "paragraph");
   const description = paragraph && "tokens" in paragraph && paragraph.tokens ? plainHeading(paragraph.tokens) : "";
   if (!description) throw new Error(`${file} must start with a descriptive paragraph`);
-  const { html, sections } = renderMarkdown(markdown, slug, file);
+  return description;
+};
+
+/** @param {{ editable?: false, englishSlug?: string, locale?: string, metaTitle?: string, noindex?: true }} source */
+const optionalDocRouteFields = ({ editable, englishSlug, locale, metaTitle, noindex }) => ({
+  ...(editable === false ? { editable } : {}),
+  ...(englishSlug ? { englishSlug } : {}),
+  ...(locale ? { locale } : {}),
+  ...(metaTitle ? { metaTitle } : {}),
+  ...(noindex ? { noindex } : {}),
+});
+
+/**
+ * @param {{ editable?: false, englishSlug?: string, file: string, group?: string, label: string, locale?: string, metaTitle?: string, noindex?: true, slug: string }} source
+ * @param {string} markdown
+ * @returns {Readonly<DocRoute>}
+ */
+const createDocRoute = (source, markdown) => {
+  const { file, group, label, slug } = source;
+  const { html, sections } = renderMarkdown(markdown, slug, file, source.locale);
   return Object.freeze({
-    description,
-    ...(editable === false ? { editable } : {}),
-    ...(englishSlug ? { englishSlug } : {}),
-    ...(locale ? { locale } : {}),
+    description: readDocDescription(markdown, file),
+    ...optionalDocRouteFields(source),
     group: group ?? docGroupTitle(file),
     html,
     label,
     sections: Object.freeze(sections),
     slug,
     source: `docs/${file}`,
-    title: stripMarkdown(title),
+    title: stripMarkdown(readDocTitle(markdown, file)),
   });
 };
 

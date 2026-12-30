@@ -1,13 +1,15 @@
 //! Native human results go to stdout; optional progress and diagnostics go to stderr.
 
 mod commands;
+mod errors;
 mod prompt;
 mod reporter;
 
 pub(crate) use commands::format_elapsed_ms;
+pub(crate) use errors::{human_error_text, human_event_error, next_step};
 pub use prompt::StdinPrompter;
 pub use reporter::HumanReporter;
-pub(crate) use reporter::{clear_progress, human_error_text, with_progress_suspended};
+pub(crate) use reporter::{clear_progress, with_progress_suspended};
 
 use std::io::{IsTerminal, Write};
 
@@ -192,6 +194,28 @@ pub(crate) fn write_stderr(arguments: std::fmt::Arguments<'_>) {
     with_progress_suspended(|| {
         let _ = std::io::stderr().lock().write_fmt(arguments);
     });
+}
+
+/// Print the warnings of a report that is not rendered because stdout holds the result itself.
+pub(crate) fn write_report_warnings(
+    event: &rom_weaver_core::ProgressEvent,
+    rewrite: impl Fn(&str) -> String,
+) {
+    let warnings = event
+        .details
+        .as_ref()
+        .and_then(|details| details.get("warnings"))
+        .and_then(serde_json::Value::as_array);
+    for warning in warnings
+        .into_iter()
+        .flatten()
+        .filter_map(serde_json::Value::as_str)
+    {
+        write_stderr(format_args!(
+            "warning: {}\n",
+            display_text(&rewrite(warning))
+        ));
+    }
 }
 
 pub(crate) fn terminal_supports_progress() -> bool {

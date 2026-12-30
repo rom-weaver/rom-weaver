@@ -132,12 +132,14 @@ impl CliApp {
                 );
             }
         };
-        // An archive or disc sheet is resolved to its payload only during the run.
+        // An archive is resolved to its payload only during the run. A disc sheet is compressed as
+        // itself, so it is checked here.
+        let is_disc_sheet = detect_disc_sheet(input).is_some();
         let planned_output = match self.plan_patch_apply_compression(
             output,
             &extension_source,
             &compression_options,
-            (args.no_extract || !unresolved_source).then_some(input),
+            (args.no_extract || !unresolved_source || is_disc_sheet).then_some(input),
         ) {
             Ok(plan) => plan,
             Err(error) => {
@@ -163,6 +165,22 @@ impl CliApp {
                 thread_execution,
             );
         }
+        let mut sources = vec![input.to_path_buf()];
+        sources.extend(patches.iter().cloned());
+        if let Err(error) = Self::validate_patch_apply_dry_run_wbfs(
+            &planned_output_path,
+            planned_output.as_ref(),
+            args.force,
+            &sources,
+        ) {
+            return OperationReport::failed_with_error(
+                OperationFamily::Patch,
+                None,
+                "validate",
+                error,
+                thread_execution,
+            );
+        }
         Self::patch_apply_dry_run_report(
             input,
             patches,
@@ -170,6 +188,24 @@ impl CliApp {
             planned_output.as_ref(),
             thread_execution,
         )
+    }
+
+    fn validate_patch_apply_dry_run_wbfs(
+        planned_output_path: &Path,
+        planned_output: Option<&PatchApplyCompressionPlan>,
+        force: bool,
+        sources: &[PathBuf],
+    ) -> Result<()> {
+        let format = planned_output.map(|plan| plan.format.as_str());
+        Self::ensure_patch_output_preserves_sources(planned_output_path, sources, format)?;
+        if !planned_output.is_some_and(|plan| plan.format.eq_ignore_ascii_case("wbfs")) {
+            return Ok(());
+        }
+        for part in rom_weaver_containers::wbfs_existing_continuation_parts(planned_output_path)? {
+            Self::ensure_patch_output_preserves_sources(&part, sources, format)?;
+        }
+        rom_weaver_containers::wbfs_check_existing_outputs(planned_output_path, force)?;
+        Ok(())
     }
 
     /// The `--dry-run` answer for `patch apply`: the resolved inputs, patch
@@ -206,8 +242,14 @@ impl CliApp {
                 details.insert("format".to_string(), json!(plan.format));
                 details.insert("codec".to_string(), json!(plan.codec));
                 details.insert("level".to_string(), json!(plan.level));
-                if let Some(warning) = &plan.warning {
-                    details.insert("warnings".to_string(), json!([warning]));
+                let warnings: Vec<String> = plan
+                    .warning
+                    .clone()
+                    .into_iter()
+                    .chain(Self::output_loss_warning(&plan.format))
+                    .collect();
+                if !warnings.is_empty() {
+                    details.insert("warnings".to_string(), json!(warnings));
                 }
             }
             None => {

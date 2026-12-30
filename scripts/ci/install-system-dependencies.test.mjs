@@ -5,6 +5,7 @@ import {
   areAptPackagesInstalled,
   findLibclangDir,
   installAptPackages,
+  ubuntuSourceList,
   main,
 } from "./install-system-dependencies.mjs";
 
@@ -32,7 +33,7 @@ test("updates and installs from Ubuntu when an apt package is missing", () => {
     return "cmake version 3.31.0";
   };
 
-  assert.equal(installAptPackages(["cmake", "ninja-build"], run), true);
+  assert.equal(installAptPackages(["cmake", "ninja-build"], run, { exists: () => true }), true);
   const sourceOptions = [
     "-o",
     "Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources",
@@ -71,7 +72,7 @@ test("does not install packages after an Ubuntu index failure", () => {
   };
 
   assert.throws(
-    () => installAptPackages(["cmake"], run, undefined, () => {}),
+    () => installAptPackages(["cmake"], run, { sleep: () => {} }),
     (error) => error === failure,
   );
 });
@@ -96,7 +97,7 @@ function flakyApt(failures) {
 test("retries a timed-out apt update with backoff before installing", () => {
   const { calls, run } = flakyApt({ update: 2 });
   const sleeps = [];
-  assert.equal(installAptPackages(["cmake"], run, undefined, (ms) => sleeps.push(ms)), true);
+  assert.equal(installAptPackages(["cmake"], run, { sleep: (ms) => sleeps.push(ms) }), true);
   assert.deepEqual(calls, ["update", "update", "update", "install"]);
   assert.deepEqual(sleeps, [5_000, 15_000]);
 });
@@ -104,7 +105,7 @@ test("retries a timed-out apt update with backoff before installing", () => {
 test("retries a timed-out apt install without repeating the update", () => {
   const { calls, run } = flakyApt({ install: 1 });
   const sleeps = [];
-  assert.equal(installAptPackages(["cmake"], run, undefined, (ms) => sleeps.push(ms)), true);
+  assert.equal(installAptPackages(["cmake"], run, { sleep: (ms) => sleeps.push(ms) }), true);
   assert.deepEqual(calls, ["update", "install", "install"]);
   assert.deepEqual(sleeps, [5_000]);
 });
@@ -113,7 +114,7 @@ test("gives up after three apt attempts with the last error", () => {
   const { calls, run } = flakyApt({ update: 3 });
   const sleeps = [];
   assert.throws(
-    () => installAptPackages(["cmake"], run, undefined, (ms) => sleeps.push(ms)),
+    () => installAptPackages(["cmake"], run, { sleep: (ms) => sleeps.push(ms) }),
     { code: "ETIMEDOUT" },
   );
   assert.deepEqual(calls, ["update", "update", "update"]);
@@ -170,7 +171,7 @@ test("loadable libclang avoids apt; unusable libclang retains fallback", () => {
     installAptPackages(
       ["libclang-dev"],
       () => assert.fail("APT must not run"),
-      () => "/usr/lib/llvm-18/lib",
+      { libclang: () => "/usr/lib/llvm-18/lib" },
     ),
     false,
   );
@@ -179,7 +180,7 @@ test("loadable libclang avoids apt; unusable libclang retains fallback", () => {
     installAptPackages(
       ["libclang-dev"],
       (command, args) => calls.push([command, args]),
-      () => "",
+      { libclang: () => "" },
     ),
     true,
   );
@@ -237,4 +238,10 @@ test("CMake below libarchive's 3.17 minimum retains package fallback", () => {
   };
   assert.equal(installAptPackages(["cmake"], run), true);
   assert.equal(calls.filter(([command]) => command === "sudo").length, 2);
+});
+
+test("falls back to sources.list where Ubuntu has no deb822 source file", () => {
+  assert.equal(ubuntuSourceList((path) => path === "/etc/apt/sources.list"), "/etc/apt/sources.list");
+  assert.equal(ubuntuSourceList(() => true), "/etc/apt/sources.list.d/ubuntu.sources");
+  assert.equal(ubuntuSourceList(() => false), "/etc/apt/sources.list.d/ubuntu.sources");
 });

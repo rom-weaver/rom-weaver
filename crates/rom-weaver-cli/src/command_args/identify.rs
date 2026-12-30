@@ -59,6 +59,14 @@ pub struct IdentifyCommand {
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
     pub database: Vec<PathBuf>,
+    /// ROM hack link data that the browser stages; the native CLI finds its installed copy.
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(long = "hack-links", value_name = "JSON", hide = true)
+    )]
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript-types", ts(optional))]
+    pub hack_links: Option<PathBuf>,
     #[cfg_attr(
         not(target_arch = "wasm32"),
         arg(long = "system", value_name = "SYSTEM", help = IDENTIFY_SYSTEM_HELP)
@@ -73,7 +81,7 @@ pub struct IdentifyCommand {
             value_name = "QUERY",
             requires = "name_scope",
             conflicts_with_all = ["input", "hash"],
-            help = "Search the database for games whose name matches QUERY, instead of identifying a file or checksum"
+            help = "Search for games whose name matches QUERY, instead of identifying a file or checksum. Needs --system, --database, or --title-index"
         )
     )]
     #[serde(default)]
@@ -106,7 +114,8 @@ pub struct IdentifyCommand {
         not(target_arch = "wasm32"),
         arg(
             long,
-            help = "Assert that identify performs no network access (it never does natively; this flag records the guarantee)"
+            hide = true,
+            help = "Accepted for compatibility; identify never uses the network"
         )
     )]
     #[serde(default)]
@@ -127,7 +136,7 @@ pub struct IdentifyCommand {
         not(target_arch = "wasm32"),
         arg(
             long = "exhaustive-database-search",
-            help = "Search every installed pack instead of only the packs the detected platform routes to"
+            help = "Search every installed pack, not only the ones for the system the ROM looks like"
         )
     )]
     #[serde(default)]
@@ -151,19 +160,10 @@ pub struct IdentifyCommand {
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
     pub no_trim_fix: bool,
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(
-            short = 'j',
-            long,
-            default_value = "auto",
-            value_name = "auto|N",
-            help = THREADS_HELP
-        )
-    )]
-    #[serde(default)]
-    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
-    pub threads: ThreadBudget,
+    #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
+    #[serde(flatten)]
+    #[cfg_attr(feature = "typescript-types", ts(flatten))]
+    pub threading: ThreadArgs,
 }
 
 /// `identify` subcommands. Today only `database`; a plain `identify --input`
@@ -202,7 +202,7 @@ pub enum IdentifyDatabaseCommands {
     #[cfg_attr(
         not(target_arch = "wasm32"),
         command(
-            about = "List every catalog platform, its source, and whether its pack is installed"
+            about = "List every known system, where its data comes from, and whether its pack is installed"
         )
     )]
     List(Box<IdentifyDatabaseDirCommand>),
@@ -231,9 +231,11 @@ pub enum IdentifyDatabaseCommands {
     ImportRedump(Box<IdentifyDatabaseImportCommand>),
     #[cfg_attr(
         not(target_arch = "wasm32"),
-        command(about = "Install the full identify database for this rom-weaver version")
+        command(
+            about = "Install the full identify database for this rom-weaver version, as `setup` does"
+        )
     )]
-    InstallAll(Box<IdentifyDatabaseDirCommand>),
+    InstallAll(Box<SetupCommand>),
     #[cfg_attr(
         not(target_arch = "wasm32"),
         command(about = "Download and install one optional identify pack group")
@@ -251,6 +253,9 @@ pub enum IdentifyDatabaseCommands {
     Update(Box<IdentifyDatabaseUpdateCommand>),
 }
 
+// Used whole by the subcommands that take only `--database-dir`, and flattened
+// into the others. Plain comment on purpose: a `///` doc would set clap about
+// text on the flattening command.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[cfg_attr(not(target_arch = "wasm32"), derive(Args))]
 #[cfg_attr(feature = "typescript-types", derive(TS))]
@@ -260,7 +265,7 @@ pub struct IdentifyDatabaseDirCommand {
         arg(
             long = "database-dir",
             value_name = "DIR",
-            help = "Identify database directory. Defaults to the per-user data directory"
+            help = "Identify database directory [default: the per-user data directory]"
         )
     )]
     #[serde(default)]
@@ -274,20 +279,16 @@ pub struct IdentifyDatabaseDirCommand {
 pub struct IdentifyDatabaseSystemCommand {
     #[cfg_attr(
         not(target_arch = "wasm32"),
-        arg(value_name = "SYSTEM", help = "Canonical platform name or alias")
-    )]
-    pub system: String,
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
         arg(
-            long = "database-dir",
-            value_name = "DIR",
-            help = "Identify database directory. Defaults to the per-user data directory"
+            value_name = "SYSTEM",
+            help = "System name, or a common short name such as psx"
         )
     )]
-    #[serde(default)]
-    #[cfg_attr(feature = "typescript-types", ts(optional))]
-    pub database_dir: Option<PathBuf>,
+    pub system: String,
+    #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
+    #[serde(flatten)]
+    #[cfg_attr(feature = "typescript-types", ts(flatten))]
+    pub directory: IdentifyDatabaseDirCommand,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -299,17 +300,10 @@ pub struct IdentifyDatabaseImportCommand {
         arg(value_name = "ZIP", help = "Local Redump DAT ZIP file to import")
     )]
     pub input: PathBuf,
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(
-            long = "database-dir",
-            value_name = "DIR",
-            help = "Identify database directory. Defaults to the per-user data directory"
-        )
-    )]
-    #[serde(default)]
-    #[cfg_attr(feature = "typescript-types", ts(optional))]
-    pub database_dir: Option<PathBuf>,
+    #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
+    #[serde(flatten)]
+    #[cfg_attr(feature = "typescript-types", ts(flatten))]
+    pub directory: IdentifyDatabaseDirCommand,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -321,7 +315,7 @@ pub struct IdentifyDatabaseInstallCommand {
         arg(
             value_name = "SYSTEM",
             required_unless_present = "all",
-            help = "Canonical platform name or alias"
+            help = "System name, or a common short name such as psx"
         )
     )]
     #[serde(default)]
@@ -332,7 +326,7 @@ pub struct IdentifyDatabaseInstallCommand {
         arg(
             long,
             conflicts_with = "system",
-            help = "Install every platform in the dump"
+            help = "Install every system in the download or --from file"
         )
     )]
     #[serde(default)]
@@ -349,17 +343,10 @@ pub struct IdentifyDatabaseInstallCommand {
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional))]
     pub from: Option<PathBuf>,
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(
-            long = "database-dir",
-            value_name = "DIR",
-            help = "Identify database directory. Defaults to the per-user data directory"
-        )
-    )]
-    #[serde(default)]
-    #[cfg_attr(feature = "typescript-types", ts(optional))]
-    pub database_dir: Option<PathBuf>,
+    #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
+    #[serde(flatten)]
+    #[cfg_attr(feature = "typescript-types", ts(flatten))]
+    pub directory: IdentifyDatabaseDirCommand,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -368,7 +355,7 @@ pub struct IdentifyDatabaseInstallCommand {
 pub struct IdentifyDatabaseGroupCommand {
     #[cfg_attr(
         not(target_arch = "wasm32"),
-        arg(value_name = "GROUP", help = "Optional identify pack group to install")
+        arg(value_name = "GROUP", help = crate::identify_builtin::OPTIONAL_GROUPS_HELP)
     )]
     pub group: String,
     #[cfg_attr(
@@ -382,17 +369,10 @@ pub struct IdentifyDatabaseGroupCommand {
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional))]
     pub from: Option<PathBuf>,
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(
-            long = "database-dir",
-            value_name = "DIR",
-            help = "Identify database directory. Defaults to the per-user data directory"
-        )
-    )]
-    #[serde(default)]
-    #[cfg_attr(feature = "typescript-types", ts(optional))]
-    pub database_dir: Option<PathBuf>,
+    #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
+    #[serde(flatten)]
+    #[cfg_attr(feature = "typescript-types", ts(flatten))]
+    pub directory: IdentifyDatabaseDirCommand,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -403,7 +383,7 @@ pub struct IdentifyDatabaseUpdateCommand {
         not(target_arch = "wasm32"),
         arg(
             value_name = "SYSTEM",
-            help = "Canonical platform name or alias; omit to update every installed pack"
+            help = "System name, or a common short name such as psx; omit to update every installed pack"
         )
     )]
     #[serde(default)]
@@ -420,15 +400,8 @@ pub struct IdentifyDatabaseUpdateCommand {
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional))]
     pub from: Option<PathBuf>,
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(
-            long = "database-dir",
-            value_name = "DIR",
-            help = "Identify database directory. Defaults to the per-user data directory"
-        )
-    )]
-    #[serde(default)]
-    #[cfg_attr(feature = "typescript-types", ts(optional))]
-    pub database_dir: Option<PathBuf>,
+    #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
+    #[serde(flatten)]
+    #[cfg_attr(feature = "typescript-types", ts(flatten))]
+    pub directory: IdentifyDatabaseDirCommand,
 }

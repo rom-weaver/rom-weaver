@@ -40,8 +40,9 @@ const isDamagedPatch = (item: PatchStackItemState): boolean =>
   item.validationState === "invalid" && isPatchFileChecksumFailure(item.validationErrorCode);
 
 /**
- * The failed verdict is about the base ROM, so another ROM is the fix. A damaged or unreadable
- * patch, a DCP fault, and a patch that reads another patch's output keep their own guidance.
+ * The failed verdict is about the base ROM, so another ROM is the fix.
+ * Some failures keep their own guidance: a damaged or unreadable patch,
+ * a Dreamcast (DCP) patch fault, and a patch that reads another patch's output.
  */
 export const isWrongRomPatch = (item: PatchStackItemState): boolean => {
   if (item.validationState !== "invalid" || item.dcp || item.validationUnreadable || isDamagedPatch(item)) return false;
@@ -99,7 +100,8 @@ export const describeWrongRom = ({
   const target = item.targetOptions?.find((option) => option.value === item.targetValue)?.label;
   const addedName = actuals?.name || target || "";
   const addedFacts = describeRomFacts(actuals?.bytes, actuals?.crc32, localizer);
-  // The same name on both sides (a header or a changed copy) says nothing, so the facts join it.
+  // A name that matches on both sides (a header or a changed copy) says nothing.
+  // So the facts join it.
   const sameName = !!needsName && needsName === addedName;
   const withFacts = (name: string, facts: string) => (facts ? `${name}: ${facts}` : name);
   return {

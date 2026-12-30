@@ -86,7 +86,7 @@ test("adding the same ROM again while it loads keeps the first load, and Apply r
   const rom = slowRom();
   addRom(rom);
   await waitForState(() => document.querySelector("[id^='rom-weaver-progress-']"), 5000, 5);
-  // Picking a file again gives a new File object with the same name, size and date.
+  // Picking a file again gives a new File object. Its name, size and date stay the same.
   addRom(new File([rom], rom.name, { lastModified: rom.lastModified }));
 
   await waitForApplyButtonEnabled();

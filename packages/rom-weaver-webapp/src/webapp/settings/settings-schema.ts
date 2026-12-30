@@ -661,11 +661,24 @@ const resolveHostDefaultSettings = (
     }
     provided[key] = coerceHostSettingValue(key, value);
   }
-  restoreStoredCommonChoices(resolved, provided);
-  restoreStoredPostApplyBehavior(resolved, provided, SETTINGS_STORAGE_VERSION);
-  restoreStoredApplySettings(resolved, provided);
-  restoreStoredCompressionSettings(resolved, provided);
-  // Saved settings only clamp the block size, but the dialog requires a power of two; so does a server default.
+  const restoreProvided = (target: SettingsState, values: Record<string, unknown>) => {
+    restoreStoredCommonChoices(target, values);
+    restoreStoredPostApplyBehavior(target, values, SETTINGS_STORAGE_VERSION);
+    restoreStoredApplySettings(target, values);
+    restoreStoredCompressionSettings(target, values);
+  };
+  // Some normalizers throw, and this runs while the page boots, so one bad value must not take the rest with it.
+  for (const [key, value] of Object.entries(provided)) {
+    try {
+      restoreProvided(copyObject(builtIn), { [key]: value });
+    } catch {
+      delete provided[key];
+      ignored.push(key);
+    }
+  }
+  restoreProvided(resolved, provided);
+  // Saved settings only clamp the block size.
+  // The dialog requires a power of two, and so does a server default.
   if ("rvzBlockSize" in provided) {
     try {
       if (parseRvzBlockSize(provided.rvzBlockSize as string | number | null | undefined) === null)
@@ -697,6 +710,32 @@ const applyHostDefaultSettings = (storage?: HostSettingsStorage, global?: unknow
   return settings;
 };
 
+const COMMON_STORED_FIELDS: ReadonlySet<SettingsFieldKey> = new Set<SettingsFieldKey>([
+  "defaultCompression",
+  "accent",
+  "alphaToolsEnabled",
+  "detailedViewEnabled",
+  "emulatorSaveStorageEnabled",
+  "keepTestedRomsEnabled",
+  "onboardingEnabled",
+  "supportPromptEnabled",
+  "offlineCopyEnabled",
+  "language",
+  "byteUnits",
+  "logLevel",
+]);
+
+const hasStoredSettings = (stored: GroupedStoredSettings): boolean =>
+  [
+    stored.common,
+    stored.apply?.compression,
+    stored.apply?.output,
+    stored.apply?.patch,
+    stored.apply?.validation,
+    stored.create?.compression,
+    stored.storage,
+  ].some((group) => Object.keys(group || {}).length > 0);
+
 const serializeSettingsForStorage = (source?: SettingsState | null): string | null => {
   const settings = source || getDefaultSettings();
   const defaultSettings = getDefaultSettings();
@@ -713,23 +752,7 @@ const serializeSettingsForStorage = (source?: SettingsState | null): string | nu
     version: SETTINGS_STORAGE_VERSION,
   };
   const storeSetting = <K extends SettingsFieldKey>(fieldKey: K, value: SettingsState[K]) => {
-    if (fieldKey === "defaultCompression") {
-      (storedSettings.common as Record<string, unknown>)[fieldKey] = value;
-      return;
-    }
-    if (
-      fieldKey === "accent" ||
-      fieldKey === "alphaToolsEnabled" ||
-      fieldKey === "detailedViewEnabled" ||
-      fieldKey === "emulatorSaveStorageEnabled" ||
-      fieldKey === "keepTestedRomsEnabled" ||
-      fieldKey === "onboardingEnabled" ||
-      fieldKey === "supportPromptEnabled" ||
-      fieldKey === "offlineCopyEnabled" ||
-      fieldKey === "language" ||
-      fieldKey === "byteUnits" ||
-      fieldKey === "logLevel"
-    ) {
+    if (COMMON_STORED_FIELDS.has(fieldKey)) {
       (storedSettings.common as Record<string, unknown>)[fieldKey] = value;
       return;
     }
@@ -794,15 +817,7 @@ const serializeSettingsForStorage = (source?: SettingsState | null): string | nu
     }
     if (settings[fieldKey] !== defaultSettings[fieldKey]) storeSetting(fieldKey, settings[fieldKey]);
   }
-  const hasStoredSettings =
-    Object.keys(storedSettings.common || {}).length > 0 ||
-    Object.keys(storedSettings.apply?.compression || {}).length > 0 ||
-    Object.keys(storedSettings.apply?.output || {}).length > 0 ||
-    Object.keys(storedSettings.apply?.patch || {}).length > 0 ||
-    Object.keys(storedSettings.apply?.validation || {}).length > 0 ||
-    Object.keys(storedSettings.create?.compression || {}).length > 0 ||
-    Object.keys(storedSettings.storage || {}).length > 0;
-  return hasStoredSettings ? JSON.stringify(storedSettings) : null;
+  return hasStoredSettings(storedSettings) ? JSON.stringify(storedSettings) : null;
 };
 
 const validateSettingsDraft = (rawDraft: SettingsDraft, currentSettings?: SettingsState | null): SettingsValidation => {

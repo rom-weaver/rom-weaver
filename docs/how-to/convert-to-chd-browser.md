@@ -23,7 +23,9 @@ Compress ISO or BIN/CUE disc images to CHD locally in your browser. Use this CHD
 2. Add the `.iso`, or add the `.cue` or `.gdi` sheet with every referenced track file.
 3. Keep only that disc's files in **Inputs**.
 
-On this page, use **Choose an ISO or CUE/BIN disc**, or drop the disc here. An ISO, or a cue sheet with every track it names, opens Compress. **CHD** is selected once the files can make one. The same holds when you open Compress from this page's links. A different **Output** choice of yours is kept. A single `.bin` also opens Compress, which asks for its `.cue` sheet and every other track. **CHD** is selected once they are all added.
+On this page, use **Choose an ISO or CUE/BIN disc**, or drop the disc here. An ISO, or a cue sheet with every track it names, opens Compress. **CHD** is selected once the files can make one. The same holds when you open Compress from this page's links. A different **Output** choice of yours is kept.
+
+A single `.bin` also opens Compress. It asks for its `.cue` sheet and every other track. **CHD** is selected once they are all added.
 
 For a CD, include the audio tracks. See [Convert a BIN/CUE disc to CHD](#convert-a-bincue-disc-to-chd).
 
@@ -52,13 +54,13 @@ For an image inside ZIP or 7z, add the archive to Compress. Select the ISO or th
     <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/compress-chd-mobile-light.avif" width="1170" height="1382">
     <source type="image/avif" srcset="../screenshots/compress-chd-desktop-light.avif" width="1770" height="1209">
     <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/compress-chd-mobile-light.webp" width="1170" height="1382">
-    <img src="../screenshots/compress-chd-desktop-light.webp" alt="Compress with a cue sheet, its BIN track, and CHD selected in the light theme" width="1770" height="1209">
+    <img src="../screenshots/compress-chd-desktop-light.webp" alt="Compress with a cue sheet, its BIN track, and CHD selected in the light theme" width="1770" height="1209" loading="lazy" decoding="async">
   </picture>
   <picture data-docs-screenshot-theme="dark">
     <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/compress-chd-mobile-dark.avif" width="1170" height="1382">
     <source type="image/avif" srcset="../screenshots/compress-chd-desktop-dark.avif" width="1770" height="1209">
     <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/compress-chd-mobile-dark.webp" width="1170" height="1382">
-    <img src="../screenshots/compress-chd-desktop-dark.webp" alt="Compress with a cue sheet, its BIN track, and CHD selected in the dark theme" width="1770" height="1209">
+    <img src="../screenshots/compress-chd-desktop-dark.webp" alt="Compress with a cue sheet, its BIN track, and CHD selected in the dark theme" width="1770" height="1209" loading="lazy" decoding="async">
   </picture>
   <figcaption>A practice cue sheet and its track, with CHD selected.</figcaption>
 </figure>
@@ -98,5 +100,7 @@ CHD can reduce disc storage while preserving the disc layout. Emulator support v
 Allow space for source, staged tracks, output, and download. Browser quotas and memory vary by device; compression savings are not guaranteed. For repeated memory/storage errors, use [native compression](work-with-archives.md#create-a-chd-from-a-cuebin-set).
 
 Before deleting sources, extract the CHD and test it in your emulator. Compare DVD ISO checksums with [Checksum file](https://rom-weaver.com/file-checksum); compare CD tracks only with matching split/combined layouts. The [synthetic disc tutorial](../tutorials/patch-compressed-disc.md) supplies known bytes for practice.
+
+To change a PS2 game first, [patch the disc](patch-ps2-games-browser.md); Apply can save it as CHD.
 
 To reverse this workflow, follow [Convert CHD to ISO, BIN/CUE, or GDI](extract-chd-browser.md). [Choosing a compression format](../explanation/compression-formats.md) compares CHD with RVZ and archives.

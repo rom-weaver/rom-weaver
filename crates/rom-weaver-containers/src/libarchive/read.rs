@@ -202,15 +202,15 @@ impl ReadArchive {
         }
     }
 
-    /// Skips the rest of the current entry of a compressed tar. The next header would do that too,
-    /// but it decodes all of the entry in one call, which a cancel could not stop.
+    /// Skips the rest of the current entry of a compressed tar. The next header would do that too.
+    /// But it decodes all of the entry in one call, which a cancel could not stop.
     #[cfg(not(target_family = "wasm"))]
     pub(super) fn skip_compressed_entry(
         &mut self,
         cancel: &rom_weaver_core::CancellationToken,
         context: &str,
     ) -> Result<()> {
-        // libarchive knows the format only once it read a header, so there is an entry to skip.
+        // libarchive knows the format only after it reads a header. Then there is an entry to skip.
         if self.format() & ARCHIVE_FORMAT_BASE_MASK != ARCHIVE_FORMAT_TAR
             || unsafe { archive_filter_code(self.as_ptr(), 0) } == sys::ARCHIVE_FILTER_NONE
         {

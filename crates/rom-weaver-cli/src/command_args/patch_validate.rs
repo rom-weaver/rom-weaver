@@ -19,6 +19,7 @@ pub struct PatchValidateCommand {
         arg(
             short = 's',
             long = "select",
+            value_name = "GLOB",
             help = "Pick which file to use when the ROM or a patch is inside an archive, by exact name, folder, or glob (repeatable). --patch-select overrides it for the patch it follows"
         )
     )]
@@ -55,6 +56,7 @@ pub struct PatchValidateCommand {
         not(target_arch = "wasm32"),
         arg(
             long = "patch",
+            value_name = "PATCH",
             required = true,
             help = "Patch to check. Repeat once per patch; they are checked in the order given"
         )
@@ -66,7 +68,6 @@ pub struct PatchValidateCommand {
             long = "patch-select",
             value_name = "GLOB",
             action = clap::ArgAction::Append,
-            help_heading = "Archive/weave",
             help = "Pick which file to use inside the --patch archive before it. Repeatable, one per --patch; falls back to --select"
         )
     )]
@@ -79,7 +80,7 @@ pub struct PatchValidateCommand {
             long = "assume-in",
             value_name = "ALGO=HEX",
             value_delimiter = ',',
-            value_parser = crate::expect_tokens::validate_expect_token,
+            value_parser = crate::expect_tokens::validate_checksum_token,
             help = ASSUME_IN_HELP,
             long_help = ASSUME_IN_LONG_HELP
         )
@@ -172,7 +173,7 @@ the patches, run without --plan."
         arg(
             long = "patch-basis",
             value_enum,
-            help = "Override the preceding --patch input rule: auto, base, or previous"
+            help = "Which ROM the preceding --patch was made from: auto, base, or previous. Overrides --default-patch-basis for that patch only"
         )
     )]
     #[serde(default)]
@@ -217,19 +218,10 @@ Set one input ROM rule for every patch. An individual --patch-basis can override
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
     pub patch_output_check: Vec<String>,
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(
-            short = 'j',
-            long,
-            default_value = "auto",
-            value_name = "auto|N",
-            help = THREADS_HELP
-        )
-    )]
-    #[serde(default)]
-    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
-    pub threads: ThreadBudget,
+    #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
+    #[serde(flatten)]
+    #[cfg_attr(feature = "typescript-types", ts(flatten))]
+    pub threading: ThreadArgs,
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -269,7 +261,8 @@ impl PatchValidateCommand {
                 values,
                 indices,
                 count,
-                PatchBasisMode::Auto,
+                // A patch without its own flag follows the shared rule.
+                self.default_patch_basis.unwrap_or(PatchBasisMode::Auto),
                 &patch_position,
             );
         }

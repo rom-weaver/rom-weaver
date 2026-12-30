@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { planBrowserPlaylist } from "../../../src/platform/browser/browser-playlist-api.ts";
 import { preloadCatalog } from "../../../src/presentation/localization/index.ts";
@@ -10,7 +10,7 @@ import { choose, createZip, dropDiscs, openOptions, zipOutput } from "./playlist
 
 const support = vi.hoisted(() => ({
   canWrite: false,
-  download: vi.fn(async () => undefined),
+  download: vi.fn(async () => true),
   identify: vi.fn(async (_request: { discPath: string }): Promise<{ identification?: unknown; name: string }> => ({
     name: "",
   })),
@@ -641,6 +641,19 @@ describe("PlaylistForm", () => {
         .mocked(planBrowserPlaylist)
         .mock.calls.every(([request]) => request.name === undefined || request.name === "Game"),
     ).toBe(true);
+  });
+
+  it("does not say Downloaded when the visitor dismisses the share sheet", async () => {
+    support.download.mockResolvedValueOnce(false);
+    render(<PlaylistForm onSessionChange={vi.fn()} />);
+    await dropDiscs();
+    choose("Output format", "m3u");
+
+    const download = await readyButton("Download Game.m3u 36 B");
+    await act(async () => fireEvent.click(download));
+
+    expect(support.download).toHaveBeenCalledOnce();
+    expect(screen.queryByText("Downloaded Game.m3u")).toBeNull();
   });
 
   it("downloads the playlist alone as a .m3u, with no Options drawer", async () => {

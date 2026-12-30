@@ -16,7 +16,6 @@ fn report_error_preserves_failed_kind_and_keeps_cancelled_events_untyped() {
 
     report_error(
         &reporter,
-        true,
         "compress",
         "cli.stream",
         &RomWeaverError::Io(io::Error::other("stream failed")),
@@ -32,7 +31,6 @@ fn report_error_preserves_failed_kind_and_keeps_cancelled_events_untyped() {
 
     report_error(
         &reporter,
-        true,
         "compress",
         "cli.stream",
         &RomWeaverError::Cancelled,

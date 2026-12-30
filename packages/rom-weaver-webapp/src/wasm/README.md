@@ -36,7 +36,7 @@ Import the TypeScript sources directly with relative paths, for example:
 
 ## Weave compatibility
 
-The `bundle` command tag, `bundle-parse` and `bundle-create` labels, and bundle argument names remain accepted. Generated declarations retain the `Bundle*` names alongside `Weave*`. JSON reports include both bundle and weave result fields, and validation codes keep their published bundle spellings. The `command` of a `weave` report is `weave-create`, `weave-parse`, or `weave-schema`.
+The `bundle` command tag, `bundle-parse` and `bundle-create` labels, and bundle argument names remain accepted. Generated declarations retain the `Bundle*` names alongside `Weave*`. JSON reports include both bundle and weave result fields. Validation codes keep their published bundle spellings. The `command` of a `weave` report is `weave-create`, `weave-parse`, or `weave-schema`.
 
 The browser workflow runtime retains `runtime.bundle` with its original input and result fields. `runtime.weave` exposes the weave names. Existing React bundle session and export callback props remain accepted.
 

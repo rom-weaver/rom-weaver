@@ -29,6 +29,17 @@ fn disc_id(image: &[u8]) -> Option<String> {
     hasher.finalize()
 }
 
+fn expected_disc_id(track: &[u8]) -> String {
+    disc_id_from_hunk_crcs(track.chunks(RAW_SECTOR_BYTES * 8).map(|sectors| {
+        let hunk = sectors
+            .chunks(RAW_SECTOR_BYTES)
+            .flat_map(|sector| [sector, &[0; 96]].concat())
+            .collect::<Vec<_>>();
+        assert_eq!(hunk.len(), DISC_ID_HUNK_BYTES as usize);
+        State::<CCITT_FALSE>::calculate(&hunk)
+    }))
+}
+
 #[test]
 fn hunk_crc_matches_the_reference_at_every_length() {
     let bytes = (0..700_u32)
@@ -36,7 +47,7 @@ fn hunk_crc_matches_the_reference_at_every_length() {
         .collect::<Vec<_>>();
     for len in [0, 1, 15, 16, 17, 31, 32, 96, 699, 700] {
         assert_eq!(
-            HunkCrc::update(HunkCrc::INIT, &bytes[..len]),
+            HUNK_CRC.checksum(&bytes[..len]),
             State::<CCITT_FALSE>::calculate(&bytes[..len]),
             "{len} bytes"
         );
@@ -46,19 +57,7 @@ fn hunk_crc_matches_the_reference_at_every_length() {
 #[test]
 fn id_is_the_sha1_of_the_crcs_a_chd_stores() {
     let image = data_track(24, None);
-    let crcs = image
-        .chunks(RAW_SECTOR_BYTES * 8)
-        .map(|sectors| {
-            let hunk = sectors
-                .chunks(RAW_SECTOR_BYTES)
-                .flat_map(|sector| [sector, &[0; 96]].concat())
-                .collect::<Vec<_>>();
-            assert_eq!(hunk.len(), DISC_ID_HUNK_BYTES as usize);
-            State::<CCITT_FALSE>::calculate(&hunk)
-        })
-        .collect::<Vec<_>>();
-    assert_eq!(crcs.len(), 3);
-    assert_eq!(disc_id(&image), Some(disc_id_from_hunk_crcs(crcs)));
+    assert_eq!(disc_id(&image), Some(expected_disc_id(&image)));
 }
 
 #[test]
@@ -78,10 +77,12 @@ fn id_does_not_depend_on_chunk_sizes() {
 #[test]
 fn id_ignores_audio_tracks_and_sectors_after_the_volume() {
     let volume = Some(40);
-    let id = disc_id(&data_track(40, volume));
-    assert!(id.is_some());
+    let track = data_track(40, volume);
+    let id = disc_id(&track);
+    assert_eq!(id, Some(expected_disc_id(&track)));
     // The track runs past its volume, as a PlayStation postgap does.
     assert_eq!(disc_id(&data_track(47, volume)), id);
+    assert_eq!(disc_id(&data_track(48, volume)), id);
     assert_eq!(
         disc_id(&[data_track(40, volume), AUDIO.repeat(30)].concat()),
         id
@@ -91,6 +92,12 @@ fn id_ignores_audio_tracks_and_sectors_after_the_volume() {
     assert_eq!(
         disc_id(&[data_track(40, long_volume), AUDIO.repeat(30)].concat()),
         disc_id(&data_track(40, long_volume))
+    );
+    // A volume smaller than the minimum is not believed, so the whole track is hashed.
+    let short_volume_track = data_track(40, Some(23));
+    assert_eq!(
+        disc_id(&short_volume_track),
+        Some(expected_disc_id(&short_volume_track))
     );
 }
 
@@ -126,7 +133,7 @@ fn covered_hunks_stop_at_the_volume_or_the_track() {
     assert_eq!(disc_id_hunks(100, Some(50)), Some(6));
     assert_eq!(disc_id_hunks(50, Some(100)), Some(6));
     assert_eq!(disc_id_hunks(50, None), Some(6));
-    // A volume too small to hold its own descriptor is not believed.
+    // A volume shorter than 24 sectors ends before a whole hunk follows its descriptor.
     assert_eq!(disc_id_hunks(50, Some(23)), Some(6));
     assert_eq!(disc_id_hunks(24, Some(24)), Some(3));
     assert_eq!(disc_id_hunks(23, None), None);
@@ -169,4 +176,17 @@ fn hashing_adds_the_id_only_for_a_cd_image() {
     for row in rows {
         assert_eq!(row.checksums.keys().collect::<Vec<_>>(), ["sha1"]);
     }
+}
+
+#[test]
+fn requesting_only_a_disc_id_streams_nothing_for_a_cartridge() {
+    let algorithms = [DISC_ID_ALGORITHM.to_string()];
+    let mut nes = b"NES\x1a\x02\x01".to_vec();
+    nes.resize(16 + 40_960, 7);
+    let mut engine =
+        crate::StreamingVariantChecksums::new(&algorithms, nes.len() as u64, Some("game.nes"), 4)
+            .expect("engine");
+    engine.update(&nes).expect("update");
+    let output = engine.finalize().expect("finalize");
+    assert!(output.rows.is_empty(), "{:?}", output.rows);
 }

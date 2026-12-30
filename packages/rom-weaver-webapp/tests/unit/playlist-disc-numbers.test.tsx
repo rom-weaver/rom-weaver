@@ -7,8 +7,8 @@ import { PlaylistForm } from "../../src/webapp/components/playlist-form.tsx";
 
 let zipNumbers = [1, 2];
 
-// The planner runs the engine in WASM; this stands in for its two answers: a plain playlist
-// lists the numbered disc first, and a renaming ZIP gives the unnumbered disc number 1.
+// The planner runs the engine in WASM. This stands in for its two answers. A plain playlist lists
+// the numbered disc first. A renaming ZIP gives the unnumbered disc number 1.
 vi.mock("../../src/platform/browser/browser-playlist-api.ts", () => ({
   planBrowserPlaylist: async ({ zip }: BrowserPlaylistPlanRequest) => {
     const [first, second] = zipNumbers;

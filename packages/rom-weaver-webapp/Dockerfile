@@ -90,14 +90,14 @@ ENV PATH="/root/.cargo/bin:/opt/binaryen/bin:${PATH}" \
     CXX_wasm32_wasip1="/opt/wasi-sdk/bin/clang++ --sysroot=/opt/wasi-sdk/share/wasi-sysroot" \
     AR_wasm32_wasip1=/opt/wasi-sdk/bin/llvm-ar \
     RANLIB_wasm32_wasip1=/opt/wasi-sdk/bin/llvm-ranlib \
-    CFLAGS_wasm32_wasip1="-msimd128 -O3 -flto" \
-    CXXFLAGS_wasm32_wasip1="-msimd128 -O3 -flto" \
+    CFLAGS_wasm32_wasip1="-msimd128 -O3 -flto=thin" \
+    CXXFLAGS_wasm32_wasip1="-msimd128 -O3 -flto=thin" \
     CC_wasm32_wasip1_threads=/app/scripts/wasm/wasm32-wasip1-threads-cc.sh \
     CXX_wasm32_wasip1_threads=/app/scripts/wasm/wasm32-wasip1-threads-cxx.sh \
     AR_wasm32_wasip1_threads=/opt/wasi-sdk/bin/llvm-ar \
     RANLIB_wasm32_wasip1_threads=/opt/wasi-sdk/bin/llvm-ranlib \
-    CFLAGS_wasm32_wasip1_threads="-matomics -mbulk-memory -msimd128 -O3 -flto" \
-    CXXFLAGS_wasm32_wasip1_threads="-matomics -mbulk-memory -msimd128 -O3 -flto" \
+    CFLAGS_wasm32_wasip1_threads="-matomics -mbulk-memory -msimd128 -O3 -flto=thin" \
+    CXXFLAGS_wasm32_wasip1_threads="-matomics -mbulk-memory -msimd128 -O3 -flto=thin" \
     BINDGEN_EXTRA_CLANG_ARGS="-isystem /opt/wasi-sdk/share/wasi-sysroot/include/wasm32-wasip1-threads -isystem /opt/wasi-sdk/share/wasi-sysroot/include" \
     CARGO_INCREMENTAL=0 \
     ROM_WEAVER_COMMIT_HASH=docker
@@ -212,45 +212,29 @@ COPY --from=dist / /dist
 COPY packages/rom-weaver-webapp/scripts/compress-static-assets.mjs /usr/local/bin/
 RUN node /usr/local/bin/compress-static-assets.mjs /dist
 
-FROM rust:1.97.1-alpine AS web-server-build
-WORKDIR /usr/src/static-web-server
-# Backport zero-quality filtering and a case-insensitive `Q=` to Static Web Server 2.44.3.
-# https://github.com/static-web-server/static-web-server/pull/778
-# https://www.rfc-editor.org/rfc/rfc9110.html#section-12.4.2
-# Drop this stage once a 2.x release has the fix; the pin gets no security releases.
-ADD --checksum=sha256:1de0dac30443ba60182167ab38827b5eba6bdee8a9c859e1d6bee2fe760e1c49 https://codeload.github.com/static-web-server/static-web-server/tar.gz/501cb7fcb6a01a4e73e6d5f541559e3334c39976 /tmp/static-web-server.tar.gz
-RUN tar -xzf /tmp/static-web-server.tar.gz --strip-components=1 \
-    && sed -i \
-        -e 's/part.strip_prefix("q=")/part.strip_prefix("q=").or_else(|| part.strip_prefix("Q="))/' \
-        -e '/\.filter_map(|v| QualityMeta::try_from(v).ok())/a\            .filter(|meta| meta.quality > 0)' \
-        src/headers_ext/quality_value.rs \
-    && grep -Fx '            .filter(|meta| meta.quality > 0)' src/headers_ext/quality_value.rs \
-    && cargo build --locked --release --features all --bin static-web-server
-
-# Static Web Server runs as a non-root user. It can terminate HTTPS directly.
-FROM ghcr.io/static-web-server/static-web-server:2-alpine AS runtime
-USER root
-# The package version follows the Alpine base image; pinning it would make
-# routine base-image updates fail when the repository rotates package indexes.
-# hadolint ignore=DL3018
-RUN apk add --no-cache openssl
-COPY --from=web-server-build /usr/src/static-web-server/target/release/static-web-server /usr/local/bin/static-web-server
-COPY packages/rom-weaver-webapp/sws.toml /etc/sws.toml
+# nginx serves the app and, over WebDAV, the mounted storage. Ubuntu packages both modules it needs:
+# dav-ext answers folder listings (PROPFIND) and brotli-static serves the build's *.br files.
+FROM ubuntu:24.04 AS runtime
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends \
+      ca-certificates curl libnginx-mod-http-brotli-static libnginx-mod-http-dav-ext nginx openssl tzdata \
+    && rm -rf /var/lib/apt/lists/*
+COPY packages/rom-weaver-webapp/nginx/ /etc/rom-weaver/
 # `--chmod` rather than a following `RUN chmod`, which would copy the script
-# into a second layer. See the sticky-bit caveat in docs/ci.md before reusing
+# into a second layer. See the sticky-bit caveat in docs/development/ci.md before reusing
 # this on a directory: it takes the low nine bits only, which is exactly right
 # for 0755 and lossy for anything setuid or sticky.
 COPY --chmod=0755 packages/rom-weaver-webapp/scripts/docker-entrypoint.sh /usr/local/bin/rom-weaver-docker-entrypoint
 COPY --from=compressed /dist /srv
-# The entrypoint rewrites host-config/settings.js from ROM_WEAVER_DEFAULT_* as the server user, so
-# that one directory is the server's; the rest of /srv stays read-only to it. A brotli sidecar
-# there would keep serving the image's copy, so none may exist.
-RUN static-web-server --version \
+# The entrypoint rewrites host-config/settings.js as the server user, whose ID is known only at startup.
+# So only that directory is writable to it; the rest of /srv stays read-only. A brotli sidecar there
+# would keep serving the image's copy, so there MUST NOT be one.
+RUN nginx -v \
     && { grep -qF '<base href="/" />' /srv/404.html || { echo '/srv/404.html has no <base href="/" /> for the entrypoint to re-root' >&2; exit 1; }; } \
     && grep -qF 'globalThis.ROM_WEAVER_HOST_SETTINGS = {};' /srv/host-config/settings.js \
     && test ! -e /srv/host-config/settings.js.br \
-    && chown sws /srv/host-config /srv/host-config/settings.js
-USER sws
+    && chmod 0777 /srv/host-config \
+    && install -d /data
 EXPOSE 8080
 # Single `$`, not `$$`. Docker performs no build-time expansion here, so the
 # shell receives the text verbatim - and to a POSIX shell `$$` is its own PID,
@@ -261,6 +245,5 @@ EXPOSE 8080
 # Both branches request /health rather than stat-ing the certificate files: a
 # check that only confirms a cert exists stays green after the server dies.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-    CMD if [ -n "${HTTPS_PORT}" ]; then wget --no-check-certificate -qO- https://127.0.0.1:8080/health; else wget -qO- http://127.0.0.1:8080/health; fi
+    CMD if [ -n "${HTTPS_PORT}" ]; then curl -fsSk https://127.0.0.1:8080/health; else curl -fsS http://127.0.0.1:8080/health; fi
 ENTRYPOINT ["/usr/local/bin/rom-weaver-docker-entrypoint"]
-CMD ["--config-file", "/etc/sws.toml"]

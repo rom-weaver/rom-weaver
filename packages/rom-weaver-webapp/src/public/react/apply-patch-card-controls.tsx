@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useListReorder } from "./components/ds/use-list-reorder.ts";
 import { getFileInputAcceptAttributes } from "./file-input-accept.ts";
 import { useUiLocalizer } from "./settings-context.tsx";
+import { useServerAddFiles } from "./use-server-add-files.tsx";
 
 export type ReorderHandleProps = ReturnType<ReturnType<typeof useListReorder>["handleProps"]>;
 
@@ -198,6 +199,14 @@ export const PatchActionsMenu = ({
     onOpenChange(false);
     buttonRef.current?.focus();
   };
+  const server = useServerAddFiles(fileRef, {
+    accept: getFileInputAcceptAttributes().patchReplace,
+    multiple: false,
+    onPick: ([file]) => {
+      close();
+      if (file) onReplace(file);
+    },
+  });
   const rootRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     if (!open) return undefined;
@@ -314,10 +323,12 @@ export const PatchActionsMenu = ({
           close();
           if (file) onReplace(file);
         }}
+        onClick={server.onClick}
         ref={fileRef}
         tabIndex={-1}
         type="file"
       />
+      {server.dialog}
     </div>
   );
 };

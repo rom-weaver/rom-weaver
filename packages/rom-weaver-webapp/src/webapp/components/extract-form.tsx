@@ -1,6 +1,9 @@
 import { Archive, Gamepad, RotateCcw } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { formatByteSize } from "../../presentation/workflow-presentation.ts";
+import { getDiscOrigin, hasSplitChoice } from "../../lib/disc/disc-model.ts";
+import { DiscCard, SplitBinField, SplitBinReadout } from "../../public/react/components/ds/disc-card.tsx";
+import { Drawer } from "../../public/react/components/ds/drawer.tsx";
 import { GhostSteps } from "../../public/react/components/ds/ghost-steps.tsx";
 import { InlineProgress, Notice, RunButton } from "../../public/react/components/ds/feedback.tsx";
 import { StepSection } from "../../public/react/components/ds/layout.tsx";
@@ -8,8 +11,11 @@ import { FinishedNote } from "../../public/react/components/ds/finished-note.tsx
 import { StartOverButton } from "../../public/react/components/ds/start-over.tsx";
 import { SelectionCheckList, type SelectionItem } from "../../public/react/components/ds/selection.tsx";
 import { UnifiedDropZone } from "../../public/react/components/ds/unified-drop-zone.tsx";
+import { useBusyDropNotice } from "../../public/react/use-busy-drop-notice.tsx";
 import { EXTRACT_FORMAT_GUIDES, localizeGuides, WORKFLOW_GUIDES } from "../../public/react/workflow-guides.ts";
 import type { PageFileDrop } from "../../public/react/public-types.ts";
+import { useStagedFiles } from "../../public/react/staged-files.ts";
+import { getBaseFileName } from "../../lib/input/path-utils.ts";
 import { canTestOriginal, testOriginal } from "../../public/react/test-original.ts";
 import type { PublicOutput } from "../../types/workflow-runtime-types.ts";
 import { setWorkbenchActivity } from "../../lib/activity-store.ts";
@@ -23,10 +29,11 @@ import {
   selectExtractSource,
   skippedNotice,
   zipName,
+  isDiscSheet,
 } from "../extract-service.ts";
 import { useExtractSession } from "../use-extract-session.ts";
 import { CiaNotice, useCiaHandoff } from "./cia-handoff.tsx";
-import { ExtractSplitModal } from "./extract-split-modal.tsx";
+import { getFormActivityState } from "./compress-form-state.ts";
 
 type ExtractFormProps = {
   /** Hands a CIA package, which is a ROM rather than an archive, to Convert. */
@@ -35,6 +42,25 @@ type ExtractFormProps = {
 };
 
 const EXTRACT_ACTIVITY_KEY = "extract";
+
+/**
+ * The files to open for `added`. When it holds a track that the waiting sheet names, it joins the sheet and its
+ * earlier tracks, replacing those with the same name.
+ */
+const joinWaitingSheet = (request: {
+  added: File[];
+  companions: File[];
+  discs: ReturnType<typeof useExtractSession>["discs"];
+  source: File | null;
+}): File[] => {
+  const { added, companions, discs, source } = request;
+  if (!source || added.some(isDiscSheet) || !discs.some((disc) => disc.missing.length)) return added;
+  const trackName = (name: string) => getBaseFileName(name).toLowerCase();
+  const referenced = new Set(discs.flatMap((disc) => disc.referenced.map(trackName)));
+  if (!added.some((file) => referenced.has(trackName(file.name)))) return added;
+  const addedNames = new Set(added.map((file) => trackName(file.name)));
+  return [source, ...companions.filter((file) => !addedNames.has(trackName(file.name))), ...added];
+};
 
 // The browser-storage path is the id because two archive entries can share one relative path.
 const toSelectionItem = (output: PublicOutput): SelectionItem => {
@@ -48,24 +74,7 @@ const toSelectionItem = (output: PublicOutput): SelectionItem => {
   };
 };
 
-const getExtractActivityState = ({
-  busy,
-  error,
-  hasOutputs,
-  hasSource,
-}: {
-  busy: boolean;
-  error: string;
-  hasOutputs: boolean;
-  hasSource: boolean;
-}) => {
-  if (busy) return "running";
-  if (error) return "failed";
-  if (hasOutputs) return "done";
-  return hasSource ? "ready" : "idle";
-};
-
-/** The extracted files: the pick list with its downloads, and the ZIP that a download wrote. */
+/** The extracted files: the pick list with its downloads, and the ZIP a download wrote. */
 const ExtractedFiles = ({
   onDownload,
   onDownloadZip,
@@ -128,6 +137,66 @@ const ExtractedFiles = ({
   );
 };
 
+const FileTotals = ({ outputs }: { outputs: PublicOutput[] }) => {
+  const localizer = useUiLocalizer();
+  const totalBytes = outputs.reduce((sum, output) => sum + output.size, 0);
+  return (
+    <>
+      <span className="rb mono">{localizer.messageCount("ui.extract.fileCount", outputs.length)}</span>
+      <span className="rb mono">{formatByteSize(totalBytes)}</span>
+    </>
+  );
+};
+
+/** Offered when a run left no files, unless the disc still misses a track. */
+const RetryExtraction = ({
+  onRetry,
+  session,
+}: {
+  onRetry: () => void;
+  session: ReturnType<typeof useExtractSession>;
+}) => {
+  const localizer = useUiLocalizer();
+  const { busy, discs, outputs } = session;
+  if (busy || outputs.length || discs.some((disc) => disc.missing.length)) return null;
+  return (
+    <RunButton icon={<RotateCcw aria-hidden="true" />} onClick={onRetry}>
+      {localizer.message("ui.extract.again")}
+    </RunButton>
+  );
+};
+
+/** The BIN layout switch of the extracted discs, blocked while one misses a track. */
+const SplitBinDrawer = ({
+  origin,
+  session,
+}: {
+  origin: ReturnType<typeof getDiscOrigin>;
+  session: ReturnType<typeof useExtractSession>;
+}) => {
+  const localizer = useUiLocalizer();
+  const { busy, discs, downloadBusy, split } = session;
+  const missing = discs.some((disc) => disc.missing.length);
+  return (
+    <Drawer
+      bodyClassName="optsbody"
+      className="optsblock outopts"
+      integrated
+      label={localizer.message("ui.output.options")}
+      readouts={<SplitBinReadout split={split && !missing} />}
+    >
+      <SplitBinField
+        blocked={missing ? "tracks" : undefined}
+        disabled={busy || downloadBusy}
+        discs={discs}
+        onChange={(next) => void session.setSplit(next)}
+        origin={origin}
+        split={split && !missing}
+      />
+    </Drawer>
+  );
+};
+
 /** Step 2: the running extraction, then its files and what can be done with them. */
 const ExtractFilesStep = ({
   onDownload,
@@ -143,19 +212,11 @@ const ExtractFilesStep = ({
   source: File;
 }) => {
   const localizer = useUiLocalizer();
-  const { busy, downloadBusy, outputs, progress, splitPrompt } = session;
-  const canRetry = !(busy || outputs.length || splitPrompt);
-  const totalBytes = outputs.reduce((sum, output) => sum + output.size, 0);
+  const { discs, downloadBusy, outputs, progress } = session;
+  const origin = getDiscOrigin(source.name);
   return (
     <StepSection
-      meta={
-        outputs.length ? (
-          <>
-            <span className="rb mono">{localizer.messageCount("ui.extract.fileCount", outputs.length)}</span>
-            <span className="rb mono">{formatByteSize(totalBytes)}</span>
-          </>
-        ) : undefined
-      }
+      meta={outputs.length ? <FileTotals outputs={outputs} /> : undefined}
       num="2"
       title={localizer.message("ui.file.files")}
       woven={outputs.length > 0}
@@ -168,18 +229,47 @@ const ExtractFilesStep = ({
           onCancel={session.cancelRun}
         />
       ) : null}
+      {hasSplitChoice(discs) ? <SplitBinDrawer origin={origin} session={session} /> : null}
       {outputs.length ? (
         <ExtractedFiles onDownload={onDownload} onDownloadZip={onDownloadZip} session={session} source={source} />
       ) : null}
-      {canRetry ? (
-        <RunButton icon={<RotateCcw aria-hidden="true" />} onClick={onRetry}>
-          {localizer.message("ui.extract.again")}
-        </RunButton>
-      ) : null}
+      <RetryExtraction onRetry={onRetry} session={session} />
       <StartOverButton disabled={downloadBusy || !!progress} show={outputs.length > 0 && !progress} />
     </StepSection>
   );
 };
+
+const SkippedFilesNotice = ({
+  file,
+  onDismiss,
+  skipped,
+}: {
+  file: File | null | undefined;
+  onDismiss: () => void;
+  skipped: string[];
+}) => {
+  const localizer = useUiLocalizer();
+  if (!(file && skipped.length)) return null;
+  return (
+    <Notice level="warn" onDismiss={onDismiss}>
+      {skippedNotice(localizer, file, skipped)}
+    </Notice>
+  );
+};
+
+const ExtractDiscCards = ({
+  discs,
+  source,
+}: {
+  discs: ReturnType<typeof useExtractSession>["discs"];
+  source: File;
+}) => (
+  <div className="cards">
+    {discs.map((disc) => (
+      <DiscCard disc={disc} key={`${disc.name}-${disc.sheet.name}`} origin={getDiscOrigin(source.name)} />
+    ))}
+  </div>
+);
 
 const ExtractForm = ({ onUseFilesInConvert, pageDrop }: ExtractFormProps) => {
   const localizer = useUiLocalizer();
@@ -189,16 +279,21 @@ const ExtractForm = ({ onUseFilesInConvert, pageDrop }: ExtractFormProps) => {
   const cia = useCiaHandoff(onUseFilesInConvert);
   const { setFile: setCiaFile } = cia;
   const session = useExtractSession(localizer);
-  const { busy, downloadBusy, error, outputs, progress, reset, setError, splitPrompt, startExtract, writtenZip } =
+  const { busy, discs, downloadBusy, error, extract, isStopping, outputs, progress, reset, setError, writtenZip } =
     session;
+  const { busyDropNotice, refuseDrop } = useBusyDropNotice(busy);
   const handledDropRef = useRef(0);
 
   const stageFiles = useCallback(
-    (files: File[]) => {
-      const selection = selectExtractSource(files);
+    (added: File[]) => {
+      const selection = selectExtractSource(joinWaitingSheet({ added, companions: companionFiles, discs, source }));
       if (!selection) return;
       if (downloadBusy) {
         setError(localizer.message("ui.extract.waitForDownload"));
+        return;
+      }
+      if (busy && !isStopping()) {
+        refuseDrop();
         return;
       }
       reset();
@@ -211,9 +306,22 @@ const ExtractForm = ({ onUseFilesInConvert, pageDrop }: ExtractFormProps) => {
       setCiaFile(null);
       setSource(selection.file);
       setCompanionFiles(selection.companions);
-      void startExtract(selection.file, selection.companions);
+      void extract(selection.file, selection.companions);
     },
-    [downloadBusy, localizer, reset, setCiaFile, setError, startExtract],
+    [
+      busy,
+      companionFiles,
+      discs,
+      downloadBusy,
+      extract,
+      isStopping,
+      localizer,
+      refuseDrop,
+      reset,
+      setCiaFile,
+      setError,
+      source,
+    ],
   );
 
   useEffect(() => {
@@ -224,7 +332,13 @@ const ExtractForm = ({ onUseFilesInConvert, pageDrop }: ExtractFormProps) => {
   }, [pageDrop, stageFiles]);
 
   useEffect(() => {
-    const state = getExtractActivityState({ busy, error, hasOutputs: outputs.length > 0, hasSource: !!source });
+    const state = getFormActivityState({
+      busy,
+      failed: !!error,
+      hasFiles: !!source,
+      hasOutput: outputs.length > 0,
+      staging: false,
+    });
     setWorkbenchActivity(EXTRACT_ACTIVITY_KEY, { saving: downloadBusy && !busy, state });
   }, [busy, downloadBusy, error, outputs.length, source]);
   useEffect(() => () => setWorkbenchActivity(EXTRACT_ACTIVITY_KEY, { state: "idle" }), []);
@@ -233,6 +347,7 @@ const ExtractForm = ({ onUseFilesInConvert, pageDrop }: ExtractFormProps) => {
   const downloadZip = () => (source ? session.downloadZip(zipName(source)) : undefined);
 
   const usedFile = source ?? cia.file;
+  useStagedFiles(!!usedFile);
   const totalBytes = outputs.reduce((sum, output) => sum + output.size, 0);
   useAgentWorkflow("extract", {
     getState: () => ({
@@ -244,7 +359,7 @@ const ExtractForm = ({ onUseFilesInConvert, pageDrop }: ExtractFormProps) => {
       zipReady: !!writtenZip,
       error: error || cia.message || null,
       skippedFiles: skipped,
-      splitChoiceRequired: !!splitPrompt,
+      splitBinByTrack: session.split,
       outputs: outputs.map((output) => ({
         id: output.path,
         fileName: output.fileName,
@@ -255,9 +370,9 @@ const ExtractForm = ({ onUseFilesInConvert, pageDrop }: ExtractFormProps) => {
     }),
     actions: {
       retry: {
-        description: "Extract the source again with the current track-layout flow.",
-        enabled: !!source && !busy && !downloadBusy && !splitPrompt,
-        execute: () => (source ? startExtract(source, companionFiles) : undefined),
+        description: "Extract the source again with the current BIN layout.",
+        enabled: !!source && !busy && !downloadBusy,
+        execute: () => (source ? extract(source, companionFiles) : undefined),
       },
       downloadAll: {
         description: "Download every extracted output, using a ZIP when needed.",
@@ -296,11 +411,12 @@ const ExtractForm = ({ onUseFilesInConvert, pageDrop }: ExtractFormProps) => {
         onFiles={stageFiles}
         title={localizer.message("ui.extract.archive")}
       />
+      {discs.length && source ? <ExtractDiscCards discs={discs} source={source} /> : null}
       {source ? (
         <ExtractFilesStep
           onDownload={(ids) => void download(ids)}
           onDownloadZip={() => void downloadZip()}
-          onRetry={() => void startExtract(source, companionFiles)}
+          onRetry={() => void extract(source, companionFiles)}
           session={session}
           source={source}
         />
@@ -308,11 +424,8 @@ const ExtractForm = ({ onUseFilesInConvert, pageDrop }: ExtractFormProps) => {
         <GhostSteps steps={[{ num: "2", title: localizer.message("ui.file.files") }]} />
       )}
       <CiaNotice handoff={cia} />
-      {usedFile && skipped.length ? (
-        <Notice level="warn" onDismiss={() => setSkipped([])}>
-          {skippedNotice(localizer, usedFile, skipped)}
-        </Notice>
-      ) : null}
+      {busyDropNotice}
+      <SkippedFilesNotice file={usedFile} onDismiss={() => setSkipped([])} skipped={skipped} />
       {session.warnings.map((warning) => (
         <Notice key={warning} level="warn">
           {warning}
@@ -322,16 +435,11 @@ const ExtractForm = ({ onUseFilesInConvert, pageDrop }: ExtractFormProps) => {
         <Notice
           level="error"
           onDismiss={() => setError("")}
-          onRetry={source ? () => void startExtract(source, companionFiles) : undefined}
+          onRetry={source ? () => void extract(source, companionFiles) : undefined}
         >
           {error}
         </Notice>
       ) : null}
-      <ExtractSplitModal
-        file={splitPrompt}
-        onCancel={session.cancelSplitPrompt}
-        onChoose={(file, splitBin) => void session.extract(file, splitBin)}
-      />
     </section>
   );
 };

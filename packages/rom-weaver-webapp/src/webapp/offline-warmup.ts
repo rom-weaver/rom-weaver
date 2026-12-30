@@ -166,15 +166,15 @@ const EMULATORJS_COMPLETE_MARKER_PATH = "/__rom-weaver-emulatorjs-complete__";
 const EMULATORJS_SHA256_HEADER = "x-rom-weaver-emulatorjs-sha256";
 const INSTALL_START_PATH = "/__rom-weaver-install-start__";
 
-/** Revision token for the full EmulatorJS asset set; changes whenever version or any locked file digest changes.
- * It is stored in a response header, so it MUST NOT contain line breaks. */
+/** Revision token for the full EmulatorJS asset set. It changes when the version or any locked
+ * file digest changes. It is stored in a response header, so it MUST NOT contain line breaks. */
 const emulatorJsRevisionOf = (version: string, files?: Readonly<Record<string, string>>): string => {
   const entries = files ? Object.entries(files).sort(([left], [right]) => left.localeCompare(right)) : [];
   if (entries.length === 0) return version;
   return [version, ...entries.map(([path, sha256]) => `${path}:${sha256}`)].join(" ");
 };
 
-/** Stamp a response with the locked EmulatorJS SHA-256 so activation and fetches can detect per-file updates. */
+/** Stamp a response with the locked EmulatorJS SHA-256. That lets activation and fetches detect per-file updates. */
 const withEmulatorJsSha256 = (response: Response, sha256: string | undefined): Response => {
   if (!sha256 || response.status === 0) return response;
   const headers = new Headers(response.headers);
@@ -358,27 +358,43 @@ const createOfflineWarmup = ({
   // group attempt's failure budget before the packs behind them are tried.
   const failedPackUrls = new Set<string>();
 
+  /** Whether offline copies are still enabled and no reset or disable happened since `generation`. */
+  const isCurrentGeneration = async (generation: number | undefined) =>
+    !policy || (generation === policy.token() && (await policy.isEnabled()));
+
+  /** Runs a cache write. Returns false when the offline copy was turned off or reset since `generation`. */
+  const writeForGeneration = async (write: () => Promise<unknown>, generation: number | undefined) => {
+    if (policy) return policy.write(write, generation);
+    await write();
+    return true;
+  };
+
+  const readCurrentStoredManifest = async (cache: Cache): Promise<EmulatorJsManifest | null> => {
+    const stored = await cache.match(emulatorJsManifestUrl);
+    if (!stored) return null;
+    const manifest = parseEmulatorJsManifest(await stored.json());
+    return isStoredManifestCurrent(manifest, stored) ? manifest : null;
+  };
+
+  const resolveEmulatorJsManifest = async (): Promise<EmulatorJsManifest> => {
+    const cache = await caches.open(emulatorJsCacheName);
+    const current = await readCurrentStoredManifest(cache);
+    if (current) return current;
+    if (policy && !(await policy.isEnabled())) throw new Error("Offline copy is disabled");
+    const generation = policy?.token();
+    const response = await fetchForWarmup(emulatorJsManifestUrl);
+    if (!response.ok) throw new Error(`EmulatorJS manifest request failed with HTTP ${response.status}`);
+    const manifest = parseEmulatorJsManifest(await response.json());
+    if (manifest.version !== emulatorJsVersion)
+      throw new Error("EmulatorJS manifest version does not match this worker");
+    const manifestResponse = withEmulatorJsSha256(Response.json(manifest), emulatorJsRevision);
+    await writeForGeneration(() => cache.put(emulatorJsManifestUrl, manifestResponse), generation);
+    return manifest;
+  };
+
   const loadEmulatorJsManifest = (): Promise<EmulatorJsManifest> => {
     if (!manifestPromise) {
-      const pending = (async () => {
-        const cache = await caches.open(emulatorJsCacheName);
-        const stored = await cache.match(emulatorJsManifestUrl);
-        if (stored) {
-          const manifest = parseEmulatorJsManifest(await stored.json());
-          if (isStoredManifestCurrent(manifest, stored)) return manifest;
-        }
-        if (policy && !(await policy.isEnabled())) throw new Error("Offline copy is disabled");
-        const generation = policy?.token();
-        const response = await fetchForWarmup(emulatorJsManifestUrl);
-        if (!response.ok) throw new Error(`EmulatorJS manifest request failed with HTTP ${response.status}`);
-        const manifest = parseEmulatorJsManifest(await response.json());
-        if (manifest.version !== emulatorJsVersion)
-          throw new Error("EmulatorJS manifest version does not match this worker");
-        const manifestResponse = withEmulatorJsSha256(Response.json(manifest), emulatorJsRevision);
-        if (policy) await policy.write(() => cache.put(emulatorJsManifestUrl, manifestResponse), generation);
-        else await cache.put(emulatorJsManifestUrl, manifestResponse);
-        return manifest;
-      })();
+      const pending = resolveEmulatorJsManifest();
       const tracked = pending.catch((error) => {
         if (manifestPromise === tracked) manifestPromise = null;
         throw error;
@@ -449,7 +465,7 @@ const createOfflineWarmup = ({
     await cache.delete(optionalGroupMarkerUrl(scope, group.id));
   };
 
-  // A pack URL holds its checksum, so a changed pack is cached beside the one it replaces.
+  // A pack URL holds its checksum. A changed pack is cached beside the one it replaces.
   const removeOutdatedIdentifyPacks = async () => {
     const cache = await caches.open(identifyOptionalCacheName);
     const listed = new Set([wantedUrl]);
@@ -499,6 +515,19 @@ const createOfflineWarmup = ({
   const groupInstallBytes = (group: IdentifyOptionalPackGroup) =>
     group.packs.reduce((sum, pack) => sum + (installWeight(pack) ?? 0), 0);
 
+  const missingEmulatorJsUnits = async (cache: Cache): Promise<WarmupUnit[]> => {
+    const [manifest, cachedUrls] = await Promise.all([loadEmulatorJsManifest(), cachedRequestUrls(cache)]);
+    return manifest.files
+      .filter((file) => !cachedUrls.has(emulatorJsAssetUrl(file.path)))
+      .map((file) => ({
+        kind: "emulatorjs-file",
+        path: file.path,
+        sha256: expectedEmulatorJsSha256(file.path, file.sha256),
+        sizeBytes: file.sizeBytes,
+        transferSizeBytes: file.transferSizeBytes,
+      }));
+  };
+
   const buildQueue = async (): Promise<WarmupUnit[]> => {
     if (policy && !(await policy.isEnabled())) return [];
     const units: WarmupUnit[] = [];
@@ -515,21 +544,8 @@ const createOfflineWarmup = ({
     for (const [index, group] of identifyOptionalGroups.entries()) {
       if (!installedGroups[index] && isGroupWanted(group, wanted)) units.push({ kind: "identify-group", group });
     }
-    if (!emulatorJsReady) {
-      const [manifest, cachedUrls] = await Promise.all([loadEmulatorJsManifest(), cachedRequestUrls(emulatorJsCache)]);
-      for (const file of manifest.files) {
-        if (!cachedUrls.has(emulatorJsAssetUrl(file.path))) {
-          units.push({
-            kind: "emulatorjs-file",
-            path: file.path,
-            sha256: expectedEmulatorJsSha256(file.path, file.sha256),
-            sizeBytes: file.sizeBytes,
-            transferSizeBytes: file.transferSizeBytes,
-          });
-        }
-      }
-      // Runtime requests can cache every file before this marker exists. An empty pump writes the marker.
-    }
+    // Runtime requests can cache every file before this marker exists. An empty pump writes the marker.
+    if (!emulatorJsReady) units.push(...(await missingEmulatorJsUnits(emulatorJsCache)));
     return units;
   };
 
@@ -557,6 +573,109 @@ const createOfflineWarmup = ({
     log,
     startUrl: new URL(`${INSTALL_START_PATH}?build=${encodeURIComponent(precacheVersion)}`, scope).href,
   });
+
+  const createReadyTally = () => ({
+    cachedBytes: 0,
+    cachedFiles: 0,
+    deferredCachedBytes: undefined as number | undefined,
+    pendingUnits: 0,
+    totalBytes: 0,
+    totalFiles: 0,
+    transferBytesIncomplete: false,
+    transferMeasurements: [] as Array<Promise<void>>,
+    transferredBytes: 0,
+  });
+  type ReadyTally = ReturnType<typeof createReadyTally>;
+
+  const measureTransfer = (tally: ReadyTally, cache: Cache, url: string, decodedSize?: number) => {
+    tally.transferMeasurements.push(
+      transferSizes.read(cache, url, decodedSize).then((size) => {
+        if (size === null) tally.transferBytesIncomplete = true;
+        else tally.transferredBytes += size;
+      }),
+    );
+  };
+
+  const tallyPrecache = async (tally: ReadyTally, readPrecacheState: NonNullable<typeof precacheState>) => {
+    try {
+      const precache = await readPrecacheState();
+      tally.totalBytes += precache.totalBytes;
+      tally.cachedBytes += precache.cachedBytes;
+      tally.deferredCachedBytes = precache.deferredCachedBytes;
+      tally.totalFiles += precache.totalFiles;
+      tally.cachedFiles += precache.cachedFiles;
+      tally.transferredBytes += precache.transferredBytes ?? 0;
+      tally.transferBytesIncomplete ||=
+        precache.transferBytesIncomplete === true ||
+        (precache.cachedFiles > 0 && precache.transferredBytes === undefined);
+      tally.pendingUnits += Math.max(0, precache.totalFiles - precache.cachedFiles);
+    } catch (error) {
+      tally.pendingUnits += 1;
+      tally.transferBytesIncomplete = true;
+      // The app's own bytes drop out of the totals; the warm-up share still reports.
+      log("precache state unavailable for ready state", {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  };
+
+  const tallyEmulatorJs = async (
+    tally: ReadyTally,
+    { cache, cachedUrls, ready }: { cache: Cache; cachedUrls: ReadonlySet<string>; ready: boolean },
+  ) => {
+    try {
+      const manifest = await loadEmulatorJsManifest();
+      const manifestBytes = manifest.files.reduce((sum, file) => sum + (installWeight(file) ?? 0), 0);
+      for (const file of manifest.files) {
+        const url = emulatorJsAssetUrl(file.path);
+        if (ready || cachedUrls.has(url)) measureTransfer(tally, cache, url, file.sizeBytes);
+      }
+      tally.totalBytes += manifestBytes;
+      tally.totalFiles += manifest.files.length;
+      if (ready) {
+        tally.cachedBytes += manifestBytes;
+        tally.cachedFiles += manifest.files.length;
+      } else {
+        const cached = cachedEmulatorJsState(cachedUrls, manifest);
+        tally.cachedBytes += cached.bytes;
+        tally.cachedFiles += cached.files;
+        tally.pendingUnits += manifest.files.length;
+        // A missing marker remains pending even when every file is cached. The next pump marks the set ready.
+      }
+    } catch (error) {
+      // Offline with no cached manifest: readiness cannot improve right now.
+      // Report not-ready without byte totals for the emulatorjs share.
+      tally.transferBytesIncomplete = true;
+      if (!ready) tally.pendingUnits += 1;
+      log("emulatorjs manifest unavailable for ready state", {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  };
+
+  const tallyIdentifyGroup = (
+    tally: ReadyTally,
+    group: IdentifyOptionalPackGroup,
+    { cache, cachedUrls, installed }: { cache: Cache; cachedUrls: ReadonlySet<string>; installed: boolean },
+  ) => {
+    for (const pack of group.packs) {
+      const url = new URL(pack.url, scope).href;
+      if (installed || cachedUrls.has(url)) measureTransfer(tally, cache, url, pack.sizeBytes);
+    }
+    tally.totalBytes += groupInstallBytes(group);
+    tally.totalFiles += group.packs.length;
+    if (installed) {
+      tally.cachedBytes += groupInstallBytes(group);
+      tally.cachedFiles += group.packs.length;
+    } else {
+      // Count packs cached by an interrupted install or an on-demand fetch.
+      const cached = cachedGroupState(cachedUrls, group);
+      tally.cachedBytes += cached.bytes;
+      tally.cachedFiles += cached.files;
+      tally.pendingUnits += 1;
+    }
+  };
+
   const getReadyState = async (): Promise<OfflineReadyState> => {
     const [emulatorJsCache, identifyCache] = await Promise.all([
       caches.open(emulatorJsCacheName),
@@ -570,106 +689,31 @@ const createOfflineWarmup = ({
       cachedRequestUrls(emulatorJsCache),
       cachedRequestUrls(identifyCache),
     ]);
-    let totalBytes = 0;
-    let cachedBytes = 0;
-    let totalFiles = 0;
-    let cachedFiles = 0;
-    let pendingUnits = 0;
-    let transferredBytes = 0;
-    let deferredCachedBytes: number | undefined;
-    let transferBytesIncomplete = false;
-    const transferMeasurements: Array<Promise<void>> = [];
-    const measureTransfer = (cache: Cache, url: string, decodedSize?: number) => {
-      transferMeasurements.push(
-        transferSizes.read(cache, url, decodedSize).then((size) => {
-          if (size === null) transferBytesIncomplete = true;
-          else transferredBytes += size;
-        }),
-      );
-    };
-    if (precacheState) {
-      try {
-        const precache = await precacheState();
-        totalBytes += precache.totalBytes;
-        cachedBytes += precache.cachedBytes;
-        deferredCachedBytes = precache.deferredCachedBytes;
-        totalFiles += precache.totalFiles;
-        cachedFiles += precache.cachedFiles;
-        transferredBytes += precache.transferredBytes ?? 0;
-        transferBytesIncomplete ||=
-          precache.transferBytesIncomplete === true ||
-          (precache.cachedFiles > 0 && precache.transferredBytes === undefined);
-        pendingUnits += Math.max(0, precache.totalFiles - precache.cachedFiles);
-      } catch (error) {
-        pendingUnits += 1;
-        transferBytesIncomplete = true;
-        // The app's own bytes drop out of the totals; the warm-up share still reports.
-        log("precache state unavailable for ready state", {
-          error: error instanceof Error ? error.message : String(error),
-        });
-      }
-    }
-    try {
-      const manifest = await loadEmulatorJsManifest();
-      const manifestBytes = manifest.files.reduce((sum, file) => sum + (installWeight(file) ?? 0), 0);
-      for (const file of manifest.files) {
-        const url = emulatorJsAssetUrl(file.path);
-        if (emulatorJsReady || cachedEmulatorJsUrls.has(url)) measureTransfer(emulatorJsCache, url, file.sizeBytes);
-      }
-      totalBytes += manifestBytes;
-      totalFiles += manifest.files.length;
-      if (emulatorJsReady) {
-        cachedBytes += manifestBytes;
-        cachedFiles += manifest.files.length;
-      } else {
-        const cached = cachedEmulatorJsState(cachedEmulatorJsUrls || new Set(), manifest);
-        cachedBytes += cached.bytes;
-        cachedFiles += cached.files;
-        pendingUnits += manifest.files.length;
-        // A missing marker remains pending even when every file is cached. The next pump marks the set ready.
-      }
-    } catch (error) {
-      // Offline with no cached manifest: readiness cannot improve right now.
-      // Report not-ready without byte totals for the emulatorjs share.
-      transferBytesIncomplete = true;
-      if (!emulatorJsReady) pendingUnits += 1;
-      log("emulatorjs manifest unavailable for ready state", {
-        error: error instanceof Error ? error.message : String(error),
-      });
-    }
+    const tally = createReadyTally();
+    if (precacheState) await tallyPrecache(tally, precacheState);
+    await tallyEmulatorJs(tally, { cache: emulatorJsCache, cachedUrls: cachedEmulatorJsUrls, ready: emulatorJsReady });
     const wanted = await readWantedGroupIds(identifyCache, installedGroups);
     for (const [index, group] of identifyOptionalGroups.entries()) {
       // Only selected groups count toward offline readiness. On-demand cached packs remain outside these totals.
       if (!isGroupWanted(group, wanted)) continue;
-      for (const pack of group.packs) {
-        const url = new URL(pack.url, scope).href;
-        if (installedGroups[index] || cachedIdentifyUrls.has(url)) measureTransfer(identifyCache, url, pack.sizeBytes);
-      }
-      totalBytes += groupInstallBytes(group);
-      totalFiles += group.packs.length;
-      if (installedGroups[index]) {
-        cachedBytes += groupInstallBytes(group);
-        cachedFiles += group.packs.length;
-      } else {
-        // Count packs cached by an interrupted install or an on-demand fetch.
-        const cached = cachedGroupState(cachedIdentifyUrls || new Set(), group);
-        cachedBytes += cached.bytes;
-        cachedFiles += cached.files;
-        pendingUnits += 1;
-      }
+      tallyIdentifyGroup(tally, group, {
+        cache: identifyCache,
+        cachedUrls: cachedIdentifyUrls,
+        installed: installedGroups[index] ?? false,
+      });
     }
-    const ready = emulatorJsReady && pendingUnits === 0;
-    await Promise.all(transferMeasurements);
+    const ready = emulatorJsReady && tally.pendingUnits === 0;
+    await Promise.all(tally.transferMeasurements);
     return {
-      cachedBytes,
-      ...(deferredCachedBytes === undefined ? {} : { deferredCachedBytes }),
-      cachedFiles,
-      pendingUnits,
+      cachedBytes: tally.cachedBytes,
+      ...(tally.deferredCachedBytes === undefined ? {} : { deferredCachedBytes: tally.deferredCachedBytes }),
+      cachedFiles: tally.cachedFiles,
+      pendingUnits: tally.pendingUnits,
       ready,
-      totalBytes,
-      totalFiles,
-      transferredBytes,
-      transferBytesIncomplete,
+      totalBytes: tally.totalBytes,
+      totalFiles: tally.totalFiles,
+      transferredBytes: tally.transferredBytes,
+      transferBytesIncomplete: tally.transferBytesIncomplete,
     };
   };
 
@@ -697,6 +741,80 @@ const createOfflineWarmup = ({
     return files.sort((left, right) => left.url.localeCompare(right.url));
   };
 
+  type GroupInstall = {
+    cache: Cache;
+    failedPacks: number;
+    fetcher: WarmupFetcher;
+    firstFailure?: { error: unknown };
+    generation: number | undefined;
+    group: IdentifyOptionalPackGroup;
+    onBytes?: (delta: number) => void;
+    onCached?: () => void;
+  };
+
+  /** Downloads and verifies one pack. Records a failure on `install` and returns null instead of throwing. */
+  const downloadGroupPack = async (install: GroupInstall, pack: IdentifyOptionalPack) => {
+    try {
+      return await fetchVerifiedPack(pack, scope, install.fetcher, install.onBytes, log);
+    } catch (error) {
+      log("identify pack failed", {
+        error: error instanceof Error ? error.message : String(error),
+        group: install.group.id,
+        url: pack.url,
+      });
+      failedPackUrls.add(pack.url);
+      install.firstFailure ??= { error };
+      install.failedPacks += 1;
+      return null;
+    }
+  };
+
+  /** Caches one pack unless it is already stored. Returns false when the offline copy was turned off or reset. */
+  const installGroupPack = async (install: GroupInstall, pack: IdentifyOptionalPack): Promise<boolean> => {
+    const { cache, generation, onBytes, onCached } = install;
+    if (!(await isCurrentGeneration(generation))) return false;
+    if (await cache.match(new URL(pack.url, scope).href)) {
+      // Credit cached packs so a resumed group reports continuous progress.
+      onBytes?.(installWeight(pack) ?? 0);
+      onCached?.();
+      return true;
+    }
+    if (!(await isCurrentGeneration(generation))) return false;
+    const verified = await downloadGroupPack(install, pack);
+    if (!verified) return true;
+    failedPackUrls.delete(pack.url);
+    const { request, response } = verified;
+    if (!(await writeForGeneration(() => cacheWithDownloadLog(cache, request, response, log), generation)))
+      return false;
+    transferSizes.forget(request.url);
+    onCached?.();
+    return true;
+  };
+
+  /** Installs the packs in order. Returns false when the offline copy was turned off or reset. */
+  const installGroupPacks = async (install: GroupInstall): Promise<boolean> => {
+    const { group } = install;
+    const packs = [...group.packs].sort(
+      (left, right) => Number(failedPackUrls.has(left.url)) - Number(failedPackUrls.has(right.url)),
+    );
+    // Group installs MUST stay sequential. That keeps a low-priority warmup from opening one connection per pack.
+    for (const pack of packs) {
+      if (!(await installGroupPack(install, pack))) return false;
+      if (install.failedPacks >= MAX_GROUP_PACK_FAILURES) {
+        log("identify group install stopped after repeated pack failures", {
+          failedPacks: install.failedPacks,
+          group: group.id,
+        });
+        break;
+      }
+    }
+    return true;
+  };
+
+  const removeGroupFromQueue = (groupId: string) => {
+    if (queue) queue = queue.filter((unit) => !(unit.kind === "identify-group" && unit.group.id === groupId));
+  };
+
   const installGroupWith = async (
     fetcher: WarmupFetcher,
     groupId: string,
@@ -711,57 +829,15 @@ const createOfflineWarmup = ({
     // One failed pack must not keep the rest of the group from downloading. The group still fails
     // after the loop, so it is not marked installed and retries only the packs it is missing. A
     // storage error is systemic (quota, cache failure), so it throws at once instead.
-    let firstFailure: { error: unknown } | undefined;
-    let failedPacks = 0;
-    const packs = [...group.packs].sort(
-      (left, right) => Number(failedPackUrls.has(left.url)) - Number(failedPackUrls.has(right.url)),
+    const install: GroupInstall = { cache, failedPacks: 0, fetcher, generation, group, onBytes, onCached };
+    if (!(await installGroupPacks(install))) return null;
+    if (install.firstFailure) throw install.firstFailure.error;
+    const marked = await writeForGeneration(
+      () => cache.put(optionalGroupMarkerUrl(scope, group.id), new Response(optionalGroupRevision(group))),
+      generation,
     );
-    // Group installs MUST stay sequential so a low-priority warmup does not open one connection per pack.
-    for (const pack of packs) {
-      if (policy && (generation !== policy.token() || !(await policy.isEnabled()))) return null;
-      if (await cache.match(new URL(pack.url, scope).href)) {
-        // Credit cached packs so a resumed group reports continuous progress.
-        onBytes?.(installWeight(pack) ?? 0);
-        onCached?.();
-        continue;
-      }
-      if (policy && (generation !== policy.token() || !(await policy.isEnabled()))) return null;
-      let verified: Awaited<ReturnType<typeof fetchVerifiedPack>>;
-      try {
-        verified = await fetchVerifiedPack(pack, scope, fetcher, onBytes, log);
-      } catch (error) {
-        log("identify pack failed", {
-          error: error instanceof Error ? error.message : String(error),
-          group: group.id,
-          url: pack.url,
-        });
-        failedPackUrls.add(pack.url);
-        firstFailure ??= { error };
-        failedPacks += 1;
-        if (failedPacks >= MAX_GROUP_PACK_FAILURES) {
-          log("identify group install stopped after repeated pack failures", { failedPacks, group: group.id });
-          break;
-        }
-        continue;
-      }
-      failedPackUrls.delete(pack.url);
-      const { request, response } = verified;
-      const stored = policy
-        ? await policy.write(() => cacheWithDownloadLog(cache, request, response, log), generation)
-        : (await cacheWithDownloadLog(cache, request, response, log), true);
-      if (!stored) return null;
-      transferSizes.forget(request.url);
-      onCached?.();
-    }
-    if (firstFailure) throw firstFailure.error;
-    const marked = policy
-      ? await policy.write(
-          () => cache.put(optionalGroupMarkerUrl(scope, group.id), new Response(optionalGroupRevision(group))),
-          generation,
-        )
-      : (await cache.put(optionalGroupMarkerUrl(scope, group.id), new Response(optionalGroupRevision(group))), true);
     if (!marked) return null;
-    if (queue) queue = queue.filter((unit) => !(unit.kind === "identify-group" && unit.group.id === group.id));
+    removeGroupFromQueue(group.id);
     return { id: group.id, installed: true as const, label: group.label, packs: group.packs.length };
   };
 
@@ -810,7 +886,7 @@ const createOfflineWarmup = ({
     await writeWantedGroupIds(cache, wanted);
     if (!isWanted) {
       await removeGroupFromCache(cache, group);
-      if (queue) queue = queue.filter((unit) => !(unit.kind === "identify-group" && unit.group.id === groupId));
+      removeGroupFromQueue(groupId);
     } else if (queue && !queue.some((unit) => unit.kind === "identify-group" && unit.group.id === groupId)) {
       queue = [...queue, { group, kind: "identify-group" }];
     }
@@ -832,17 +908,15 @@ const createOfflineWarmup = ({
       onBytes?.(installWeight(unit) ?? 0);
       return true;
     }
-    if (policy && (generation !== policy.token() || !(await policy.isEnabled()))) return false;
+    if (!(await isCurrentGeneration(generation))) return false;
     const response = await fetchForWarmup(url);
     if (!response.ok) throw new Error(`EmulatorJS warm-up download failed with HTTP ${response.status}: ${unit.path}`);
     const buffer = await readWithByteProgress(response, weightedByteProgress(unit, onBytes));
-    // Stamp the headers first, so the cached body is the buffer and not a stream read from it.
-    // In headless Chrome, Cache.put failed on every try for the streamed 10.9 MB ppsspp-assets.zip.
+    // Stamp the headers first, so the cache stores the buffer, not a stream.
+    // Headless Chrome's Cache.put can fail on a large streamed body.
     const stamped = withEmulatorJsSha256(new Response(null, response), expectedSha256);
     const cachedResponse = bufferedResponse(stamped, buffer, encodedSizeOf(url));
-    const stored = policy
-      ? await policy.write(() => cacheWithDownloadLog(cache, url, cachedResponse, log), generation)
-      : (await cacheWithDownloadLog(cache, url, cachedResponse, log), true);
+    const stored = await writeForGeneration(() => cacheWithDownloadLog(cache, url, cachedResponse, log), generation);
     if (!stored) return false;
     transferSizes.forget(url);
     return true;
@@ -866,21 +940,26 @@ const createOfflineWarmup = ({
     log("emulatorjs warm-up complete", { version: emulatorJsVersion });
   };
 
+  const cachedEmulatorJsUnitState = async (units: WarmupUnit[]): Promise<{ bytes: number; files: number }> => {
+    let bytes = 0;
+    let files = 0;
+    if (!units.some((unit) => unit.kind === "emulatorjs-file")) return { bytes, files };
+    const cachedUrls = await cachedRequestUrls(await caches.open(emulatorJsCacheName));
+    for (const unit of units) {
+      if (unit.kind === "emulatorjs-file" && cachedUrls.has(emulatorJsAssetUrl(unit.path))) {
+        bytes += installWeight(unit) ?? 0;
+        files += 1;
+      }
+    }
+    return { bytes, files };
+  };
+
   /** Download callbacks credit cached files through onBytes. Interim math MUST
    * subtract them from its baseline to prevent double counting and percentage overshoot. */
   /** Weight of the units' files already cached, and how many EmulatorJS files that is. */
   const cachedUnitState = async (units: WarmupUnit[]): Promise<{ bytes: number; files: number }> => {
-    let bytes = 0;
-    let files = 0;
-    if (units.some((unit) => unit.kind === "emulatorjs-file")) {
-      const cachedUrls = await cachedRequestUrls(await caches.open(emulatorJsCacheName));
-      for (const unit of units) {
-        if (unit.kind === "emulatorjs-file" && cachedUrls.has(emulatorJsAssetUrl(unit.path))) {
-          bytes += installWeight(unit) ?? 0;
-          files += 1;
-        }
-      }
-    }
+    const { bytes: emulatorJsBytes, files } = await cachedEmulatorJsUnitState(units);
+    let bytes = emulatorJsBytes;
     for (const unit of units) {
       if (unit.kind !== "identify-group") continue;
       const cachedUrls = await cachedRequestUrls(await caches.open(identifyOptionalCacheName));

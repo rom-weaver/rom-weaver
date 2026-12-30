@@ -1,6 +1,6 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import type { BrowserSaveConvertInput } from "../platform/browser/browser-save-convert-api.ts";
-import { triggerBrowserDownload } from "../platform/browser/browser-download.ts";
+import { saveExportedFile, savesToServer } from "../lib/remote/save-export.ts";
 import { useRomWeaverSettings } from "../public/react/settings-context.tsx";
 import { readRuntimeOutputBlob } from "../storage/vfs/runtime-output.ts";
 import type { PublicOutput } from "../types/workflow-runtime-types.ts";
@@ -20,13 +20,34 @@ type SaveDownloadInput = {
   saveName: string;
 };
 
-const fileOutput = (file: File): KeptOutput => ({
+/** Told whether each export reached the server or the device. */
+type Delivery = (delivered: boolean) => void;
+
+const fileOutput = (file: File, onDelivery: Delivery): KeptOutput => ({
   dispose: async () => undefined,
   fileName: file.name,
   saveAs: async (options) => {
-    await triggerBrowserDownload(file, options?.fileName ?? file.name, { interactive: options?.interactive });
+    const interactive = options?.interactive;
+    onDelivery(await saveExportedFile(file, options?.fileName ?? file.name, { interactive }));
   },
   size: file.size,
+});
+
+/** A written output goes to the server when one is set up. Otherwise it downloads as usual. */
+const routedOutput = (output: KeptOutput | PublicOutput, onDelivery: Delivery): KeptOutput => ({
+  dispose: () => output.dispose(),
+  fileName: output.fileName,
+  prepareDownload: output.prepareDownload && (async () => output.prepareDownload?.()),
+  saveAs: async (options) => {
+    // Read the server before any await: an iOS download MUST keep its tap.
+    if (!savesToServer()) {
+      onDelivery((await (options ? output.saveAs(options) : output.saveAs())) !== false);
+      return;
+    }
+    const blob = await readRuntimeOutputBlob(output as PublicOutput);
+    onDelivery(await saveExportedFile(blob, options?.fileName ?? output.fileName));
+  },
+  size: output.size,
 });
 
 /**
@@ -38,6 +59,10 @@ export function useSaveDownload({ compression, conversion, outputName, saveName 
   const settings = useRomWeaverSettings();
   const { disposeZip: freeZip, keptZip, saveKeptZip, writeZip, zipAbortRef } = useKeptZip<KeptOutput>();
   const [warnings, setWarnings] = useState<string[]>([]);
+  const deliveredRef = useRef(true);
+  const onDelivery = useCallback((delivered: boolean) => {
+    deliveredRef.current = delivered;
+  }, []);
 
   /** Frees the kept archive and stops one still being packed. */
   const disposeZip = useCallback(() => {
@@ -63,23 +88,33 @@ export function useSaveDownload({ compression, conversion, outputName, saveName 
     const save = new File([await readRuntimeOutputBlob(written)], saveName, { type: "application/octet-stream" });
     const files = await convertSave(save, signal);
     const [single, ...others] = files;
-    if (single && !others.length && compression === "none") return fileOutput(single);
+    if (single && !others.length && compression === "none") return fileOutput(single, onDelivery);
     // A card can hold several saves, and one download holds them all.
-    return packSaveFiles(files, { compression: compression === "none" ? "zip" : compression, outputName, settings });
+    const packed = await packSaveFiles(files, {
+      compression: compression === "none" ? "zip" : compression,
+      outputName,
+      settings,
+    });
+    return routedOutput(packed, onDelivery);
   };
 
   const isPackaged = compression !== "none" || conversion !== undefined;
 
-  const publish = async (written: PublicOutput) => {
-    if (!isPackaged) {
-      await written.saveAs();
-      return;
-    }
-    await writeZip({ write: (signal) => packageSave(written, signal) });
+  /** Both resolve to false when the person closed the server choice without saving. */
+  const publish = async (written: PublicOutput): Promise<boolean> => {
+    deliveredRef.current = true;
+    if (isPackaged) await writeZip({ write: (signal) => packageSave(written, signal) });
+    else await routedOutput(written, onDelivery).saveAs();
+    return deliveredRef.current;
   };
 
   /** What the Download tap saves: the written save, or its archive once packed. */
-  const download = (written: PublicOutput) => saveKeptZip(isPackaged ? (keptZip ?? written) : written);
+  const download = async (written: PublicOutput): Promise<boolean> => {
+    deliveredRef.current = true;
+    const kept = isPackaged ? keptZip : null;
+    await saveKeptZip(kept ?? routedOutput(written, onDelivery));
+    return deliveredRef.current;
+  };
 
   return {
     disposeZip,

@@ -1,6 +1,6 @@
 //! Pokémon XD: Gale of Darkness (GameCube `.gci`, USA, Europe, and Japan).
 //!
-//! Two save slots follow a 0x6000-byte header. Each slot is encrypted with its own four keys and
+//! Two save slots follow a 0x6000-byte header. Each slot is encrypted with its own four keys. It
 //! keeps 16 sections in an order that changes from save to save.
 //! The codec shows the trainer section first, so fields have fixed offsets.
 //! The encryption, checksums, and offsets follow PKHeX
@@ -9,8 +9,8 @@
 //! and [`SAV3XD.cs`](https://github.com/kwsch/PKHeX/blob/393742353e7f679f5be8838b30acfd362e05bf98/PKHeX.Core/Saves/SAV3XD.cs).
 //! The Japanese header checksum offset comes from a real save, not from PKHeX.
 
-use super::gamecube_card::{self, Region, be32};
-use super::pokemon_gamecube::{self, Pouch, Record, Slots, Title, u16_at};
+use super::gamecube_card::{self, Region, be16, be32};
+use super::pokemon_gamecube::{self, Pouch, Record, Slots, Title};
 use super::*;
 
 const SIZE: usize = gamecube_card::file_size(43);
@@ -104,14 +104,15 @@ static TITLE: Title = Title {
     scratch: SIZE,
 };
 
-/// Each section's offset and length with its gap, when the 16 sections fill one run without overlap.
+/// Each section's offset and length with its gap.
+/// `None` unless the 16 sections fill one run without overlap.
 fn sections(slot: &[u8]) -> Option<[(usize, usize); SECTION_COUNT]> {
     let sections: [(usize, usize); SECTION_COUNT] = std::array::from_fn(|index| {
         let offset = SECTION_OFFSETS + index * 4;
         // The low half of an offset comes first.
-        let low = usize::from(u16_at(slot, offset));
-        let high = usize::from(u16_at(slot, offset + 2));
-        let length = usize::from(u16_at(slot, SECTION_LENGTHS + index * 2));
+        let low = usize::from(be16(slot, offset));
+        let high = usize::from(be16(slot, offset + 2));
+        let length = usize::from(be16(slot, SECTION_LENGTHS + index * 2));
         (
             high << 16 | low,
             length.next_multiple_of(SECTION_ALIGNMENT) + SECTION_GAP,
@@ -126,7 +127,7 @@ fn sections(slot: &[u8]) -> Option<[(usize, usize); SECTION_COUNT]> {
         }
         end += length;
     }
-    let has_trainer = u16_at(slot, SECTION_LENGTHS + TRAINER_SECTION * 2) == TRAINER_LENGTH;
+    let has_trainer = be16(slot, SECTION_LENGTHS + TRAINER_SECTION * 2) == TRAINER_LENGTH;
     (has_trainer && end <= ENCRYPTED.end - SECTIONS_START).then_some(sections)
 }
 
@@ -152,10 +153,10 @@ fn reorder(slot: &mut [u8], to_shown_order: bool) {
 
 /// Adds or subtracts the four keys word by word, mixing the keys after every four words.
 fn cipher(slot: &mut [u8], step: fn(u16, u16) -> u16) {
-    let mut keys: [u16; 4] = std::array::from_fn(|index| u16_at(slot, KEYS + index * 2));
+    let mut keys: [u16; 4] = std::array::from_fn(|index| be16(slot, KEYS + index * 2));
     for block in slot[ENCRYPTED].chunks_exact_mut(8) {
         for (word, key) in block.chunks_exact_mut(2).zip(keys) {
-            let value = step(u16_at(word, 0), key);
+            let value = step(be16(word, 0), key);
             word.copy_from_slice(&value.to_be_bytes());
         }
         keys = next_keys(keys);
@@ -193,7 +194,7 @@ fn encode(slots: &mut [u8]) {
 
 /// The header checksum's offset in a decrypted slot.
 fn header_checksum_offset(slot: &[u8]) -> usize {
-    let shadow_length = usize::from(u16_at(slot, SECTION_LENGTHS + SHADOW_SECTION * 2));
+    let shadow_length = usize::from(be16(slot, SECTION_LENGTHS + SHADOW_SECTION * 2));
     let in_configuration = if shadow_length == JAPANESE_SHADOW_LENGTH {
         0x34
     } else {
@@ -219,7 +220,7 @@ fn body_checksum(slot: &[u8]) -> [u32; 4] {
         .chunks_exact(SUMMED_PART)
         .map(|part| {
             part.chunks_exact(2)
-                .map(|word| u32::from(u16_at(word, 0)))
+                .map(|word| u32::from(be16(word, 0)))
                 .fold(0, u32::wrapping_add)
                 .rotate_left(16)
         });
@@ -464,7 +465,7 @@ mod tests {
     fn a_japanese_save_keeps_its_header_checksum_four_bytes_earlier() {
         let mut japanese = plain();
         put(&mut japanese, 0x2e, 2, 0x1e00);
-        // Keep the table consistent with the shorter section.
+        // The section table MUST stay consistent with the shorter section.
         let mut bytes = fixture(b"GXXJ01\xff", SIZE);
         let mut shift = 0;
         for index in ORDER {

@@ -12,7 +12,7 @@ import type { NoticeState, PatcherSectionNoticeKey, PatcherUiState, StoreControl
 type ApplyPatchFormSettings = ApplySettings;
 type ApplyPatchFormMode = "apply" | "weave" | "bundle" | "create";
 type BinarySource = File | FileSystemFileHandle;
-/** A ROM from a link can arrive long after the page opened, so it MUST NOT replace one the visitor added since. */
+/** A link's ROM can arrive long after the page opens. It MUST NOT replace a ROM the visitor added since. */
 type LinkedRom = {
   file: File;
   /** The form keeps the visitor's ROM and does not use this one. */
@@ -26,6 +26,10 @@ type PageFileDrop = {
   linkedRom?: LinkedRom;
   /** The container the drop asks Compress to select once its files can make one. */
   requestedFormat?: string;
+  /** The drop holds a weave to apply and open in the Emulator. */
+  playWeave?: boolean;
+  /** The Convert page's converter the visitor asked for, which wins over the one they last picked. */
+  convertMode?: "files" | "saves";
 };
 type StartupState = {
   status: "loading" | "ready" | "error";
@@ -40,6 +44,8 @@ type PatcherUiController = StoreController<PatcherUiState> & {
   provideRomInputFile?: (file: BinarySource | null) => void;
   provideRomInputFiles?: (files: FileList | BinarySource[] | null) => void;
   removeRomInput?: (id: string) => void;
+  /** Take back the ROM just added, bringing back the one it replaced. */
+  undoRomInput?: () => void;
   toggleRomInputChecksums?: (id: string, open?: boolean) => void;
   providePatchInputFiles?: (fileList: FileList | BinarySource[] | null) => void;
   setChecksumOverride?: (checked: boolean) => void;
@@ -53,6 +59,8 @@ type PatcherStackController = StoreController<PatchStackState> & {
   removeItem: (index: number) => void;
   /** Swap one staged patch for a new file in place, keeping its slot metadata. */
   replaceItem: (index: number, source: BinarySource) => void;
+  /** Take back the patch just added at this slot, bringing back the one it replaced. */
+  undoItem: (index: number) => void;
   setPatchTarget?: (index: number, targetInputId: string) => void;
   setPatchOption?: (
     index: number,
@@ -82,6 +90,7 @@ type PatcherOutputController = StoreController<PatcherOutputState> & {
   setOutputCompression: (value: string) => void;
   /** ROM copier-header handling on the patched output (auto|keep|strip). */
   setOutputHeader?: (value: "auto" | "keep" | "strip") => void;
+  setOutputSplitBin?: (split: boolean) => void;
   /** Apply a per-job compression override (settings key → value) from the output Options panel. */
   setOutputCompressOption?: (key: string, value: string, updates?: Record<string, string>) => void;
   runPrimaryAction: () => void;
@@ -116,6 +125,10 @@ type ApplyPatchFormProps = {
   onInputsChange?: (inputs: BinarySource[]) => void;
   onPatchesChange?: (patches: BinarySource[]) => void;
   onSelectView?: (view: "test") => void;
+  /** False while another page is shown, which drops a requested weave play. */
+  onScreen?: boolean;
+  /** A weave to play would land on another weave. The shell then starts Apply over and delivers it again. */
+  onReplaceWeaveToPlay?: (files: File[]) => void;
   /** The nav's own tab-switch handler, threaded down for the result's related-links strip. */
   onSelectTab?: (id: string) => void;
   onSettingsChange?: (settings: ApplyPatchFormSettings) => void;

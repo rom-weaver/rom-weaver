@@ -236,7 +236,7 @@ class PreparedWasiPreopenDirectory extends wasiShim.PreopenDirectory {
     return this.withMountDirectory(opened, pathStr);
   }
 
-  /** Handle an open of a path with no entry: create the entry if O_CREAT asks for it, else return the errno. */
+  /** Handle an open of a path with no entry. Create the entry when O_CREAT asks for it, otherwise return the errno. */
   private createMissingEntry(pathStr: string, guestPath: string, oflags: number): wasiShim.Inode | number {
     if ((oflags & wasiShim.wasi.OFLAGS_CREAT) !== wasiShim.wasi.OFLAGS_CREAT) {
       if (this.tracedMissingOpens < MAX_TRACED_MISSING_OPENS) {

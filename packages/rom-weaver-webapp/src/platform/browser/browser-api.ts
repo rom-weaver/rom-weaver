@@ -4,6 +4,7 @@ import {
   loadIdentifyPackForPlatform,
   loadIdentifyTitleIndex,
   mapIdentifyTitleSearchMatches,
+  searchIdentifySerials,
 } from "./identify-packs.ts";
 import {
   invokeRomWeaverIdentifyHashWorker,
@@ -20,6 +21,7 @@ import { ApplyWorkflowController } from "../../lib/workflow/apply-workflow-contr
 import { CreateWorkflowController } from "../../lib/workflow/create-workflow-controller.ts";
 import { ChecksumWorkflowController } from "../../lib/workflow/checksum-workflow-controller.ts";
 import { TrimWorkflowController } from "../../lib/workflow/trim-workflow-controller.ts";
+import { normalizeTitle } from "../../lib/identify/title-index.mjs";
 import { aggregateIdentifyStatus, hasIdentifiedRom } from "../../types/identify.ts";
 import type {
   ParsedIdentifyCandidate,
@@ -39,10 +41,11 @@ import { getDefaultBrowserThreadCount } from "../shared/compression-options.ts";
 import { createPublicSourcesValidator, createPublicSourceValidator } from "../shared/public-source-validation.ts";
 import { configureBrowserAssetBaseUrl } from "./browser-asset-base.ts";
 import { waitForIdentifyDownload } from "./bounded-identify-wait.ts";
-import { prepareDiscEmulatorBundle } from "./emulator-disc-bundle.ts";
+import { stageHackLinks } from "./stage-hack-links.ts";
+import { type DiscBundleSheet, prepareDiscEmulatorBundle } from "./emulator-disc-bundle.ts";
 import { preparePbpEmulatorBundle } from "./emulator-pbp-bundle.ts";
 import { scheduleBrowserRuntimeWarmupExtraction } from "./browser-runtime-warmup.ts";
-import { readRuntimeOutputRange } from "../../storage/vfs/runtime-output.ts";
+import { createRuntimeOutputFromVfs, readRuntimeOutputRange } from "../../storage/vfs/runtime-output.ts";
 // The public browser API is itself lazy-loaded by workflow routes. Keep the
 // heavy workflow runtime behind that boundary so importing the API types and
 // route shell does not make the runner part of the shared initial graph.
@@ -117,8 +120,12 @@ type BrowserIngestRomOptions = {
   identify?: boolean;
   identifyAllRomEntries?: boolean;
   identifyBounded?: boolean;
+  /** Report ROM hack website links with each match. Only a page that shows them SHOULD ask. */
+  includeHackLinks?: boolean;
   interactiveSelectionEnabled?: boolean;
   preserveNestedFormats?: string[];
+  /** Extract only these archive entries. A name with `*`, `?`, brackets or braces also matches as a pattern. */
+  select?: string[];
   /** For a multi-track CD: one BIN per track (true) or one merged BIN (false). Omit to ask. */
   splitBin?: boolean;
   onProgress?: Parameters<NonNullable<NonNullable<typeof browserRuntime.ingest>["run"]>>[0]["onProgress"];
@@ -137,8 +144,10 @@ const ingestRom = async (source: Blob, fileName: string, options: BrowserIngestR
     identify: options.identify,
     identifyAllRomEntries: options.identifyAllRomEntries,
     identifyBounded: options.identifyBounded,
+    includeHackLinks: options.includeHackLinks,
     interactiveSelectionEnabled: options.interactiveSelectionEnabled,
     preserveNestedFormats: options.preserveNestedFormats,
+    select: options.select,
     splitBin: options.splitBin,
     onProgress: options.onProgress,
     signal: options.signal,
@@ -157,17 +166,10 @@ const prepareEmulatorPbp = async (
 };
 
 const prepareEmulatorDisc = (
-  cue: PublicOutput,
-  tracks: readonly PublicOutput[],
+  sheet: DiscBundleSheet,
   name: string,
   options: Pick<BrowserIngestRomOptions, "onProgress" | "signal"> = {},
-) =>
-  prepareDiscEmulatorBundle(
-    cue.path,
-    tracks.map(({ path }) => path),
-    name,
-    options,
-  );
+) => prepareDiscEmulatorBundle(sheet, name, options);
 
 type BrowserProbeRomOptions = Partial<
   Pick<NonNullable<CompressionProbeInput["options"]>, "discId" | "onProgress" | "signal">
@@ -269,6 +271,8 @@ const identifyRom = async (
 };
 
 type BrowserIdentifyHashOptions = {
+  /** Report ROM hack website links with each match. Only a page that shows them SHOULD ask. */
+  includeHackLinks?: boolean;
   onProgress?: (progress: { label?: string; message?: string; percent?: number | null }) => void;
   signal?: AbortSignal;
 };
@@ -361,9 +365,16 @@ const identifyChecks = async (
     })),
   );
   try {
+    const databasePaths = staged.map((entry) => entry.filePath);
+    const hackLinks = await stageHackLinks(workerIo, {
+      includeHackLinks: options.includeHackLinks,
+      signal: options.signal,
+    });
+    staged.push(...hackLinks);
     const result = await invokeRomWeaverIdentifyHashWorker(
       {
-        databasePaths: staged.map((entry) => entry.filePath),
+        databasePaths,
+        hackLinksPath: hackLinks[0]?.filePath,
         hash: hashes,
         knownInputPaths: staged.map((entry) => entry.filePath),
         signal: options.signal,
@@ -384,6 +395,23 @@ type BrowserIdentifyTitle = {
   name: string;
   platform: string;
   slug: string;
+  /** The game ID that found this title. */
+  serial?: string;
+  /** With `serial`, the releases of this title that carry it. */
+  releases?: string[];
+};
+
+/**
+ * One list from the ID and name searches, without the name row an ID row repeats. Text with a
+ * digit is an ID first. A plain word, such as a four-letter code, comes after the names that match it.
+ */
+const mergeTitleHits = (query: string, byId: BrowserIdentifyTitle[], byName: BrowserIdentifyTitle[]) => {
+  const key = (title: BrowserIdentifyTitle) => `${title.slug}\0${title.name}`;
+  const found = new Set(byId.map(key));
+  const names = byName.filter((title) => !found.has(key(title)));
+  const wanted = normalizeTitle(query);
+  const namesFirst = !/\d/u.test(query) && names.some((title) => normalizeTitle(title.name).includes(wanted));
+  return namesFirst ? [...names, ...byId] : [...byId, ...names];
 };
 
 type BrowserIdentifyTitleSearch =
@@ -434,9 +462,16 @@ const identifyName = async (
     },
   ]);
   try {
+    const databasePaths = staged.map((entry) => entry.filePath);
+    const hackLinks = await stageHackLinks(workerIo, {
+      includeHackLinks: options.includeHackLinks,
+      signal: options.signal,
+    });
+    staged.push(...hackLinks);
     const result = await invokeRomWeaverIdentifyNameWorker(
       {
-        databasePaths: staged.map((entry) => entry.filePath),
+        databasePaths,
+        hackLinksPath: hackLinks[0]?.filePath,
         knownInputPaths: staged.map((entry) => entry.filePath),
         name: normalized,
         signal: options.signal,
@@ -462,6 +497,37 @@ const identifyName = async (
   }
 };
 
+type BrowserIdentifyIdSearch = { titles: BrowserIdentifyTitle[]; unavailableReason: string };
+
+/** The titles a typed game ID names. An unloadable ID index is reported, never thrown. */
+const searchTitlesById = async (name: string, signal?: AbortSignal): Promise<BrowserIdentifyIdSearch> => {
+  try {
+    return { titles: await waitForIdentifyDownload(searchIdentifySerials(name), signal), unavailableReason: "" };
+  } catch (error) {
+    if (!(error instanceof IdentifyDataUnavailableError)) throw error;
+    return { titles: [], unavailableReason: error.message };
+  }
+};
+
+/** Names still answer without the ID index. Only an empty answer has to say the IDs were never searched. */
+const titleSearchAnswer = ({
+  byId,
+  byName,
+  limit,
+  name,
+}: {
+  byId: BrowserIdentifyIdSearch;
+  byName: BrowserIdentifyTitle[];
+  limit: number | undefined;
+  name: string;
+}): BrowserIdentifyTitleSearch => {
+  const titles = mergeTitleHits(name, byId.titles, byName);
+  if (!titles.length && byId.unavailableReason) {
+    return { status: "unavailable", titles: [], unavailableReason: byId.unavailableReason };
+  }
+  return { status: "ok", titles: titles.slice(0, limit ?? titles.length) };
+};
+
 /**
  * Search every platform's validated title index through WASM. The index stays
  * a raw staged file so Rust owns normalization, scoring, and result ordering.
@@ -481,6 +547,7 @@ const identifyTitles = async (
     if (!(error instanceof IdentifyDataUnavailableError)) throw error;
     return { status: "unavailable", titles: [], unavailableReason: error.message };
   }
+  const byId = await searchTitlesById(name, options.signal);
   options.signal?.throwIfAborted();
   const staged = await workerIo.stageSource({
     fallbackFileName: titleIndex.fileName,
@@ -500,7 +567,8 @@ const identifyTitles = async (
       },
       options.onProgress,
     );
-    return { status: "ok", titles: await mapIdentifyTitleSearchMatches(result.matches) };
+    const byName = await mapIdentifyTitleSearchMatches(result.matches);
+    return titleSearchAnswer({ byId, byName, limit: options.limit, name });
   } catch (error) {
     if (!(error instanceof IdentifyDataUnavailableError)) throw error;
     return { status: "unavailable", titles: [], unavailableReason: error.message };
@@ -521,7 +589,7 @@ const getIngestOutputBlob = async (
   return adapter.getBlob(output);
 };
 
-/** Up to `length` bytes of an ingest output from `offset`, such as a header, without copying the whole file. */
+/** Up to `length` bytes of an ingest output from `offset`, such as a header. No copy of the whole file is made. */
 const readIngestOutputRange = (output: PublicOutput, offset: number, length: number) =>
   readRuntimeOutputRange(output, offset, length);
 
@@ -616,14 +684,24 @@ const createPpfUndoArchive = async ({
 };
 
 /** Compress the restored ROM into a ROM-specific container, then drop the uncompressed file. */
+const patchFileFromPpfUndoFile = async (file: PpfUndoResult["files"][number]) => {
+  const output = await createRuntimeOutputFromVfs(browserRuntime.vfs, file.path, file.fileName, {
+    checksums: file.checksums,
+    size: file.sizeBytes,
+  });
+  return createPatchFileFromRuntimeOutput(output, file.fileName);
+};
+
 const compressPpfUndoOutput = async ({
   compression,
+  files,
   metadata,
   options,
   raw,
   target,
 }: {
   compression: string;
+  files: PpfUndoResult["files"];
   metadata: SourceMetadata | undefined;
   options: PpfUndoOutputOptions;
   raw: PublicOutput;
@@ -632,10 +710,26 @@ const compressPpfUndoOutput = async ({
   try {
     const patchFile = await createPatchFileFromRuntimeOutput(raw, raw.fileName);
     patchFile.metadata = { ...patchFile.metadata, ...metadata, ...(target ? { cuePath: raw.path } : {}) };
+    const cueEntry = files.find((file) => /\.cue$/i.test(file.fileName));
+    const sheetFile = cueEntry?.path ?? raw.path;
+    const pbpImageFiles =
+      compression === "pbp"
+        ? await Promise.all(
+            files
+              .filter((file) => file.path !== sheetFile && !/\.(cue|gdi)$/i.test(file.fileName))
+              .map(async (file) => ({ fileName: file.fileName, file: await patchFileFromPpfUndoFile(file) })),
+          )
+        : undefined;
+    const sheetPatchFile =
+      cueEntry && cueEntry.path !== raw.path ? await patchFileFromPpfUndoFile(cueEntry) : patchFile;
+    if (sheetPatchFile !== patchFile) {
+      sheetPatchFile.metadata = { ...sheetPatchFile.metadata, ...metadata, ...(target ? { cuePath: raw.path } : {}) };
+    }
     const compressed = await createSingleFileRomSpecificOutput({
       compression: compression as RomSpecificCompressionFormat,
-      outputFile: patchFile,
+      outputFile: sheetPatchFile,
       options,
+      pbpImageFiles,
       runtime: browserRuntime,
     });
     if (!compressed) throw new Error(`Compression format ${compression} is unavailable for this ROM`);
@@ -712,7 +806,7 @@ const undoPpf = async ({
       "PPF undo did not return a restored ROM",
     );
     if (compression === "none") return raw;
-    return await compressPpfUndoOutput({ compression, metadata, options, raw, target });
+    return await compressPpfUndoOutput({ compression, files: result.files, metadata, options, raw, target });
   } finally {
     await Promise.all(staged.map((source) => source.cleanup().catch(() => undefined)));
   }

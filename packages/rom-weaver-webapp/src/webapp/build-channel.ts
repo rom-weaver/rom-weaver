@@ -50,4 +50,6 @@ logger.debug("Resolved build channel", {
   label: ACTIVE_CHANNEL_LABEL,
 });
 
-export { CHANNEL_BADGE, DEFAULT_CHANNEL_ACCENT };
+const IS_PRODUCTION_CHANNEL = ACTIVE_CHANNEL === "prod";
+
+export { CHANNEL_BADGE, DEFAULT_CHANNEL_ACCENT, IS_PRODUCTION_CHANNEL };

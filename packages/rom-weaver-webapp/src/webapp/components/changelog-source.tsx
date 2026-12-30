@@ -70,13 +70,7 @@ const readReleaseChangelog = (value: unknown): ReleaseChangelog | undefined => {
   return hasNotes && hasMeta ? release : undefined;
 };
 
-const fetchChangelog = async (): Promise<{ entries: ChangelogEntry[]; release?: ReleaseChangelog }> => {
-  // The update banner fetches from any route, and soft navigation moves the
-  // document's base into it (`/docs/about` has no changelog), so resolve
-  // against the app base.
-  const response = await fetch(new URL(`changelog.json?t=${Date.now()}`, readAppBaseUrl()), { cache: "no-store" });
-  if (!response.ok) throw new Error(`changelog fetch failed: ${response.status}`);
-  const data: unknown = await response.json();
+const parseChangelogData = (data: unknown): { entries: ChangelogEntry[]; release?: ReleaseChangelog } => {
   if (!Array.isArray(data)) throw new Error("changelog is not an array");
   const entries = data.filter(
     (entry): entry is ChangelogEntry =>
@@ -85,6 +79,15 @@ const fetchChangelog = async (): Promise<{ entries: ChangelogEntry[]; release?: 
   // A subject-less entry is the placeholder a git-less build uses to carry the
   // release notes; it is not a commit, so keep it out of the commit list.
   return { entries: entries.filter((entry) => entry.subject), release: readReleaseChangelog(entries[0]?.release) };
+};
+
+const fetchChangelog = async (): Promise<{ entries: ChangelogEntry[]; release?: ReleaseChangelog }> => {
+  // The update banner fetches from any route, and soft navigation moves the
+  // document's base into it (`/docs/about` has no changelog), so resolve
+  // against the app base.
+  const response = await fetch(new URL(`changelog.json?t=${Date.now()}`, readAppBaseUrl()), { cache: "no-store" });
+  if (!response.ok) throw new Error(`changelog fetch failed: ${response.status}`);
+  return parseChangelogData(await response.json());
 };
 
 // Conventional-commit subject, the same shape release-please reads when it
@@ -272,6 +275,7 @@ export {
   commitGroups,
   fetchChangelog,
   HIGHLIGHTS_TITLE,
+  parseChangelogData,
   ReleaseDate,
   ReleaseGroups,
   releaseTagUrl,

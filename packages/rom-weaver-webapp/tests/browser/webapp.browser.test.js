@@ -556,7 +556,7 @@ test.each([
   document.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: transfer }));
 
   await expect.element(page.getByRole("dialog", { name: "What do you want to do with this weave?" })).toBeVisible();
-  await expect.element(page.getByRole("button", { name: /Emulate/ })).not.toBeInTheDocument();
+  await expect.element(page.getByRole("button", { name: /Emulate/ })).toBeVisible();
   await expect.poll(() => document.querySelector("#column")?.classList.contains("rw-drop-routing")).toBe(false);
   await page.getByRole("button", { name: new RegExp(destination) }).click();
 
@@ -667,7 +667,7 @@ test("language links stay clickable after switching guide languages", async () =
   const article = document.querySelector('article[lang="id"]');
   await Promise.all(article.getAnimations().map((animation) => animation.finished));
   const links = document.querySelectorAll('nav[aria-label="Languages"] a');
-  expect(links).toHaveLength(3);
+  expect(links).toHaveLength(5);
   for (const link of links) expectClickableLink(link);
 });
 
@@ -678,7 +678,7 @@ test("Docs topic headings keep their width and wrapping when expanded", async ()
   await page.viewport(1280, 1200);
   const nav = document.querySelector(".side-rail .guide-nav");
   expect(nav.querySelectorAll(":scope > .guide-nav-list a")).toHaveLength(2);
-  expect(nav.querySelector(".guide-shelf-title")?.textContent).toBe("Walkthroughs");
+  expect(nav.querySelector(".guide-shelf-title")?.textContent).toBe("Tutorials");
   // Shelf names read as sentence case, the same as the phone drawer rows.
   expect(getComputedStyle(nav.querySelector(".guide-shelf-title")).textTransform).toBe("none");
   expect(nav.querySelectorAll(".guide-branch")).toHaveLength(0);
@@ -794,6 +794,46 @@ test("mobile Docs docks one docs bar on the workflow dock and opens everything f
   await expect.poll(() => bar.getClientRects().length).toBe(0);
   expect(document.querySelector(".side-nav .docs-rail-back")?.getAttribute("aria-label")).toBe("Back to tools");
   await page.viewport(1280, 900);
+});
+
+test("the Menu search bar stays clear of the tiles and the dock above the keyboard", async () => {
+  await page.viewport(390, 844);
+  mountWebappRoot({ initialView: "home" });
+  const sheet = await openMenuSheet();
+  const { style } = document.documentElement;
+  const edges = (selector) => sheet.querySelector(selector).getBoundingClientRect();
+  const expectClear = () => {
+    expect(edges(".menu-sheet-body").bottom).toBeLessThanOrEqual(edges(".find-palette").top + 0.5);
+    expect(edges(".find-box").top).toBeGreaterThan(edges(".find-palette").top);
+  };
+  expectClear();
+  try {
+    // An iOS pan leaves an inset smaller than the dock.
+    style.setProperty("--keyboard-inset", "20px");
+    style.setProperty("--keyboard-view-height", "460px");
+    expect(sheet.getBoundingClientRect().bottom).toBeCloseTo(window.innerHeight - 20, 0);
+    expect(sheet.getBoundingClientRect().height).toBeLessThanOrEqual(460.5);
+    expectClear();
+  } finally {
+    style.removeProperty("--keyboard-inset");
+    style.removeProperty("--keyboard-view-height");
+  }
+});
+
+test("an open Find moves to the Menu Find box when the window narrows past the top bar", async () => {
+  await page.viewport(1180, 800);
+  mountWebappRoot({ initialView: "home" });
+  await expect.poll(() => document.querySelector(".topbar-find")).toBeTruthy();
+  document.querySelector(".topbar-find").click();
+  await expect.poll(() => document.activeElement?.closest(".topbar-find-wrap")).toBeTruthy();
+  try {
+    await page.viewport(820, 800);
+    await expect.poll(() => document.querySelector(".topbar-find").getAttribute("aria-expanded")).toBe("false");
+    await expect.poll(() => document.activeElement?.closest("#menu-sheet .find-box")).toBeTruthy();
+    expect(document.getElementById("menu-sheet").hidden).toBe(false);
+  } finally {
+    await page.viewport(1280, 900);
+  }
 });
 
 const dropOnPage = async (fileName) => {
@@ -931,7 +971,7 @@ test("each view word picks its own view, and pressing the current word changes n
       .elementFromPoint(x, y)
       .dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, clientX: x, clientY: y, detail: 1 }));
   };
-  // The input the words replace takes no room, so they fill the control from edge to edge.
+  // The replaced input takes no room, so the words fill the control edge to edge.
   const control = document.querySelector("#panel-patcher .view-switch").getBoundingClientRect();
   expect(word("Simple").getBoundingClientRect().left - control.left).toBeLessThanOrEqual(3);
   expect(control.right - word("Detailed").getBoundingClientRect().right).toBeLessThanOrEqual(3);

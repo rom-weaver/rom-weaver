@@ -951,7 +951,7 @@ fn patch_create_rejects_solid_metadata_when_it_cannot_be_used() {
             "NDS",
             "--jsonl",
         ],
-        1,
+        2,
     );
     assert!(
         non_solid["label"]
@@ -973,7 +973,7 @@ fn patch_create_rejects_solid_metadata_when_it_cannot_be_used() {
             "rom-weaver",
             "--jsonl",
         ],
-        1,
+        2,
     );
     assert!(
         plan["label"]
@@ -1046,7 +1046,7 @@ fn patch_create_rejects_xdelta_secondary_for_formats_that_cannot_use_it() {
         if let Some(format) = format {
             args.extend(["--format", format]);
         }
-        let json = run_single_json_event(&args, 1);
+        let json = run_single_json_event(&args, 2);
         assert_eq!(json["status"], "failed", "{format:?} {name}: {json}");
         assert_eq!(json["stage"], "validate", "{format:?} {name}");
         assert!(
@@ -1783,7 +1783,7 @@ fn patch_apply_can_ignore_checksum_validation_for_bps() {
         "update.bps",
         &patch,
         "BPS",
-        "Input checksum invalid",
+        "input checksum mismatch for crc32; expected",
         b"hello new world",
     );
 }
@@ -1797,7 +1797,7 @@ fn patch_apply_can_ignore_checksum_validation_for_dps() {
         "update.dps",
         &patch,
         "DPS",
-        "source size mismatch",
+        "input size mismatch; expected",
         b"hello new world + dps",
     );
 }
@@ -2108,7 +2108,7 @@ fn patch_create_label_for_format(temp: &TempDir, format: &str) -> String {
             format,
             "--jsonl",
         ],
-        1,
+        2,
     );
     let json = parse_single_json_line(&output);
     assert_eq!(json["status"], "failed");
@@ -2293,6 +2293,82 @@ fn patch_apply_z3ds_compression_uses_matching_container_suffix() {
             temp.child(format!("patched-{input_extension}.{compressed_extension}"));
         assert!(compressed_path.path().exists());
         assert_emitted_file(&apply_json, compressed_path.path(), Some("archive"));
+    }
+}
+
+#[test]
+fn patch_apply_names_a_compressed_3ds_file_by_its_content() {
+    let cartridge = |magic: &[u8]| {
+        let mut bytes = vec![0_u8; 0x104];
+        bytes[0x100..].copy_from_slice(magic);
+        bytes
+    };
+    let mut cia = vec![0x20, 0x20, 0, 0];
+    cia.resize(0x104, 0);
+    let mut homebrew = b"3DSX".to_vec();
+    homebrew.resize(0x104, 0);
+    for (head, compressed, extracted) in [
+        (cartridge(b"NCSD"), "patched.zcci", "patched.cci"),
+        (cartridge(b"NCCH"), "patched.zcxi", "patched.cxi"),
+        (cia, "patched.zcia", "patched.cia"),
+        (homebrew, "patched.z3dsx", "patched.3dsx"),
+    ] {
+        let temp = setup_temp_dir();
+        let original = temp.child("game.3ds");
+        let modified = temp.child("changed.3ds");
+        let patch = temp.child("update.bps");
+        fs::write(original.path(), [&head[..], b"hello old world"].concat()).expect("fixture");
+        fs::write(modified.path(), [&head[..], b"hello new world"].concat()).expect("fixture");
+        command_stdout(
+            &[
+                "patch",
+                "create",
+                "--original",
+                original.path().to_str().expect("path"),
+                "--modified",
+                modified.path().to_str().expect("path"),
+                "--format",
+                "bps",
+                "--output",
+                patch.path().to_str().expect("path"),
+                "--jsonl",
+            ],
+            0,
+        );
+
+        command_stdout(
+            &[
+                "patch",
+                "apply",
+                "--input",
+                original.path().to_str().expect("path"),
+                "--patch",
+                patch.path().to_str().expect("path"),
+                "--output",
+                temp.child("patched").path().to_str().expect("path"),
+                "--compress-format",
+                "z3ds",
+                "--jsonl",
+            ],
+            0,
+        );
+
+        let out_dir = temp.child("extracted");
+        command_stdout(
+            &[
+                "extract",
+                "--input",
+                temp.child(compressed).path().to_str().expect("path"),
+                "--output",
+                out_dir.path().to_str().expect("path"),
+                "--jsonl",
+            ],
+            0,
+        );
+        assert_eq!(
+            fs::read(out_dir.child(extracted).path()).expect(extracted),
+            fs::read(modified.path()).expect("modified"),
+        );
     }
 }
 
@@ -2628,15 +2704,16 @@ fn patch_apply_no_extract_checks_an_archive_input_in_a_dry_run() {
         0,
     );
 
-    let cases: [(&str, &[&str], &str); 2] = [
-        ("out.z3ds", &["--format", "z3ds"], "is not a 3DS image"),
+    let cases: [(&str, &[&str], &str, i32); 2] = [
+        ("out.z3ds", &["--format", "z3ds"], "is not a 3DS image", 1),
         (
             "out.bin",
             &[],
             "neither a registered container nor the selected ROM leaf extension",
+            2,
         ),
     ];
-    for (name, extra_args, expected) in cases {
+    for (name, extra_args, expected, code) in cases {
         for dry_run in [true, false] {
             let output = temp.child(name);
             let mut args = vec![
@@ -2655,7 +2732,7 @@ fn patch_apply_no_extract_checks_an_archive_input_in_a_dry_run() {
             if dry_run {
                 args.push("--dry-run");
             }
-            let json = parse_single_json_line(&command_stdout(&args, 1));
+            let json = parse_single_json_line(&command_stdout(&args, code));
             assert_eq!(json["status"], "failed", "{name} dry_run={dry_run}");
             let label = json["label"].as_str().expect("label");
             assert!(
@@ -2829,6 +2906,118 @@ fn patch_apply_emit_weave_records_appended_output_extension() {
     assert!(temp.child("custom-output.zip").path().is_file());
 }
 
+/// A weave's checks describe raw ROMs. A compressed input or output MUST NOT add its
+/// container checksum to the emitted weave.
+#[test]
+fn patch_apply_emit_weave_replays_when_the_input_or_output_is_an_archive() {
+    let temp = setup_temp_dir();
+    let (original, patch) = make_bps_patch_fixture(&temp);
+    let archive = temp.child("game.zip");
+    command_stdout(
+        &[
+            "compress",
+            "--input",
+            original.path().to_str().expect("path"),
+            "--output",
+            archive.path().to_str().expect("path"),
+            "--json",
+        ],
+        0,
+    );
+    for (case, input, output, extra) in [
+        ("zip-output", &original, "zip-output.zip", None),
+        (
+            "zip-input",
+            &archive,
+            "zip-input.bin",
+            Some("--no-compress"),
+        ),
+    ] {
+        let weave = temp.child(format!("{case}.json"));
+        let output = temp.child(output);
+        let replay = temp.child(format!("{case}-replay.bin"));
+        let mut args = vec![
+            "patch",
+            "apply",
+            "--input",
+            input.path().to_str().expect("path"),
+            "--patch",
+            patch.path().to_str().expect("path"),
+            "--output",
+            output.path().to_str().expect("path"),
+            "--emit-weave",
+            weave.path().to_str().expect("path"),
+            "--json",
+        ];
+        args.extend(extra);
+        let events = String::from_utf8(command_stdout(&args, 0)).expect("UTF-8 report");
+        assert!(!events.contains("does not record"), "{case}: {events}");
+
+        let emitted = fs::read_to_string(weave.path()).expect("emitted weave");
+        for rom in [b"hello old world", b"hello new world"] {
+            let checksum = format!("{:08x}", crc32fast::hash(rom));
+            assert!(emitted.contains(&checksum), "{case}: {emitted}");
+        }
+
+        command_stdout(
+            &[
+                "patch",
+                "apply",
+                "--input",
+                weave.path().to_str().expect("path"),
+                "--output",
+                replay.path().to_str().expect("path"),
+                "--no-compress",
+                "--json",
+            ],
+            0,
+        );
+        assert_eq!(
+            fs::read(replay.path()).expect("replayed ROM"),
+            b"hello new world",
+            "{case}"
+        );
+    }
+}
+
+#[test]
+fn patch_apply_emit_weave_records_the_output_header_and_names_what_it_cannot_record() {
+    let temp = setup_temp_dir();
+    let (original, patch) = make_bps_patch_fixture(&temp);
+    let weave = temp.child("recipe.json");
+    let output = temp.child("out.bin");
+    let events = String::from_utf8(command_stdout(
+        &[
+            "patch",
+            "apply",
+            "--input",
+            original.path().to_str().expect("path"),
+            "--patch",
+            patch.path().to_str().expect("path"),
+            "--output",
+            output.path().to_str().expect("path"),
+            "--no-compress",
+            "--output-header",
+            "keep",
+            "--n64-byte-order",
+            "keep",
+            "--ignore-checksum-validation",
+            "--emit-weave",
+            weave.path().to_str().expect("path"),
+            "--json",
+        ],
+        0,
+    ))
+    .expect("UTF-8 report");
+    assert!(
+        events.contains("does not record --n64-byte-order, --ignore-checksum-validation;"),
+        "{events}"
+    );
+    let emitted: Value = serde_json::from_slice(&fs::read(weave.path()).expect("weave bytes"))
+        .expect("valid emitted weave");
+    assert_eq!(emitted["output"]["header"], "keep");
+}
+
 #[test]
 fn patch_apply_rejects_invalid_codec_before_patching() {
     let temp = setup_temp_dir();
@@ -2851,7 +3040,7 @@ fn patch_apply_rejects_invalid_codec_before_patching() {
             "not-a-codec",
             "--jsonl",
         ],
-        1,
+        2,
     ));
     assert_eq!(apply_json["command"], "patch-apply");
     assert_eq!(apply_json["status"], "failed");
@@ -2924,7 +3113,7 @@ fn patch_apply_rejects_invalid_chd_codec_combination_before_patching() {
             "zstd,avhuff",
             "--jsonl",
         ],
-        1,
+        2,
     ));
     assert_eq!(apply_json["command"], "patch-apply");
     assert_eq!(apply_json["status"], "failed");
@@ -2963,7 +3152,7 @@ fn patch_apply_rejects_unknown_or_ambiguous_output_extensions() {
                 output.path().to_str().expect("path"),
                 "--jsonl",
             ],
-            1,
+            2,
         ));
         assert_eq!(apply_json["command"], "patch-apply");
         assert_eq!(apply_json["status"], "failed");
@@ -3093,7 +3282,7 @@ fn patch_apply_rejects_extensionless_output_without_format() {
             output_base.path().to_str().expect("path"),
             "--jsonl",
         ],
-        1,
+        2,
     );
     let apply_json = parse_single_json_line(&apply_output);
     assert_eq!(apply_json["command"], "patch-apply");
@@ -3143,7 +3332,7 @@ fn patch_apply_compress_format_overrides_mismatched_extension_with_warning() {
 fn patch_apply_rejects_extract_only_output_extension() {
     let temp = setup_temp_dir();
     let (original, patch) = make_bps_patch_fixture(&temp);
-    let output_base = temp.child("patched.cso");
+    let output_base = temp.child("patched.wia");
 
     let apply_output = command_stdout(
         &[
@@ -3157,7 +3346,7 @@ fn patch_apply_rejects_extract_only_output_extension() {
             output_base.path().to_str().expect("path"),
             "--jsonl",
         ],
-        1,
+        2,
     );
     let apply_json = parse_single_json_line(&apply_output);
     assert_eq!(apply_json["command"], "patch-apply");
@@ -3273,7 +3462,7 @@ fn patch_apply_rejects_no_compress_with_compress_flags() {
             "zip",
             "--jsonl",
         ],
-        1,
+        2,
     );
     let apply_json = parse_single_json_line(&apply_output);
     assert_eq!(apply_json["command"], "patch-apply");
@@ -4218,7 +4407,7 @@ fn patch_create_reports_pds_as_explicitly_unsupported() {
             temp.child("output.pds").path().to_str().expect("path"),
             "--jsonl",
         ],
-        1,
+        2,
     );
 
     let json = parse_single_json_line(&output);
@@ -5998,7 +6187,7 @@ fn patch_apply_repair_checksum_writes_no_snes_checksum_into_another_system() {
             rom_with_snes_titles(0x2_0000, &[(0x8000, b"\x01CD001\x01")]),
         ),
     ];
-    // The same ROMs with an extension that names no system, so only the header can stop the write.
+    // The same ROMs with an extension that names no system. Only the header can stop the write.
     let headers_only = roms
         .iter()
         .filter(|(name, _)| {
@@ -8840,7 +9029,7 @@ fn patch_validate_rejects_apsgba_checksum_mismatch() {
         json["label"]
             .as_str()
             .expect("label")
-            .contains("Source checksum invalid")
+            .contains("input checksum mismatch for crc16 at offset")
     );
 }
 
@@ -10649,7 +10838,7 @@ fn patch_apply_declared_basis_previous_overrides_base_inference() {
         json["label"]
             .as_str()
             .expect("label")
-            .contains("Input checksum invalid")
+            .contains("input checksum mismatch for crc32; expected")
     );
 }
 
@@ -11096,7 +11285,7 @@ fn probe_reports_pds_as_explicitly_unsupported() {
             temp.child("legacy.pds").path().to_str().expect("path"),
             "--jsonl",
         ],
-        1,
+        2,
     );
 
     let json = parse_single_json_line(&output);
@@ -11161,7 +11350,7 @@ fn patch_create_rejects_extensionless_output_without_format() {
             patch.path().to_str().expect("path"),
             "--jsonl",
         ],
-        1,
+        2,
     );
     let json = parse_single_json_line(&output);
     assert_eq!(json["command"], "patch-create");
@@ -13757,7 +13946,7 @@ fn patch_validate_explains_that_stdin_input_is_unsupported() {
             patch.path().to_str().expect("patch path"),
             "--json",
         ],
-        1,
+        2,
     );
     assert_eq!(
         json["label"],
@@ -13784,7 +13973,7 @@ fn patch_apply_explains_that_stdin_input_is_unsupported() {
             "--json",
         ];
         args.extend_from_slice(extra);
-        let json = run_single_json_event(&args, 1);
+        let json = run_single_json_event(&args, 2);
         assert_eq!(
             json["label"],
             "patch apply does not read from stdin; pass a file path"
@@ -14304,6 +14493,88 @@ fn default_patch_basis_base_checks_a_step_input_against_the_base_rom_in_apply_an
     }
 }
 
+/// One `--patch-basis` MUST NOT cancel `--default-patch-basis` for the other patches.
+#[test]
+fn a_patch_without_its_own_basis_keeps_the_shared_rule_in_apply_and_validate() {
+    let temp = setup_temp_dir();
+    let (rom, first, second) = write_zero_rom_and_two_ips(&temp, "base.bin");
+    let output = temp.child("out.bin");
+    let rom = rom.to_str().expect("path");
+    let first = first.to_str().expect("path");
+    let second = second.to_str().expect("path");
+    let out = output.path().to_str().expect("path");
+    // As above: base ROM 758d6336 passes. The intermediate fab84ea3 fails only
+    // while the second patch keeps the shared base rule.
+    for (check, code) in [("crc32=758d6336", 0), ("crc32=fab84ea3", 1)] {
+        let chain = [
+            "--input",
+            rom,
+            "--patch",
+            first,
+            "--patch-basis",
+            "base",
+            "--patch",
+            second,
+            "--patch-input-check",
+            check,
+            "--default-patch-basis",
+            "base",
+        ];
+        let mut apply = vec!["patch", "apply"];
+        apply.extend(chain);
+        apply.extend(["--no-compress", "--force", "-o", out]);
+        command_output_with_env(&apply, &[], code);
+        let mut validate = vec!["patch", "validate"];
+        validate.extend(chain);
+        command_output_with_env(&validate, &[], code);
+    }
+}
+
+/// The shared rule can also come from a weave whose patch list `--patch` replaces.
+#[test]
+fn a_patch_without_its_own_basis_keeps_the_shared_rule_of_a_weave() {
+    let temp = setup_temp_dir();
+    let (rom, first, second) = write_zero_rom_and_two_ips(&temp, "base.bin");
+    let weave = temp.child("recipe.json");
+    weave
+        .write_str(
+            r#"{
+                "version": 2,
+                "patchBasis": "base",
+                "rom": { "path": "base.bin" },
+                "patches": [{ "path": "first.ips" }]
+            }"#,
+        )
+        .expect("weave fixture");
+    let output = temp.child("out.bin");
+    for (check, code) in [("crc32=758d6336", 0), ("crc32=fab84ea3", 1)] {
+        command_output_with_env(
+            &[
+                "patch",
+                "apply",
+                "--input",
+                rom.to_str().expect("path"),
+                "--weave",
+                weave.path().to_str().expect("path"),
+                "--patch",
+                first.to_str().expect("path"),
+                "--patch-basis",
+                "base",
+                "--patch",
+                second.to_str().expect("path"),
+                "--patch-input-check",
+                check,
+                "--no-compress",
+                "--force",
+                "-o",
+                output.path().to_str().expect("path"),
+            ],
+            &[],
+            code,
+        );
+    }
+}
+
 #[test]
 fn patch_validate_accepts_and_enforces_size_checks_like_apply() {
     let temp = setup_temp_dir();
@@ -14540,7 +14811,7 @@ fn patch_checks_reject_min_size_in_apply_and_validate() {
             "min-size=10",
         ];
         for args in [apply.as_slice(), validate.as_slice()] {
-            let stderr = command_output_with_env(args, &[], 1).stderr;
+            let stderr = command_output_with_env(args, &[], 2).stderr;
             let stderr = String::from_utf8_lossy(&stderr);
             assert!(
                 stderr.contains(&format!("{flag} does not accept min-size=N")),
@@ -14879,12 +15150,16 @@ fn corrupt_solid_patch_fails_apply_without_output_and_fails_validate() {
         let result = Command::cargo_bin("rom-weaver")
             .expect("binary")
             .args(&args)
+            .arg("-v")
             .assert()
             .code(1)
             .get_output()
             .clone();
         let stderr = String::from_utf8_lossy(&result.stderr);
-        assert!(stderr.contains("patch.output_size_implausible"), "{stderr}");
+        assert!(
+            stderr.contains("code: patch.output_size_implausible"),
+            "{stderr}"
+        );
         assert!(!output.path().exists(), "{args:?} left an output");
     }
 }
@@ -15518,9 +15793,10 @@ fn patch_apply_ups_size_change_rejects_wrong_base_with_base_basis() {
         1,
     );
     assert!(
-        events.iter().any(|e| e["label"].as_str().is_some_and(|l| l
-            .contains("input checks do not match")
-            || l.contains("UPS input validation"))),
+        events.iter().any(|e| e["label"]
+            .as_str()
+            .is_some_and(|l| l.contains("input checks do not match")
+                || l.contains("input checksum mismatch for crc32; expected"))),
         "{events:?}"
     );
     assert!(!output.path().exists());
@@ -16053,7 +16329,7 @@ fn patch_apply_rejects_compress_level_with_no_compress() {
             output.path().to_str().expect("path"),
             "--jsonl",
         ],
-        1,
+        2,
     );
     let label = event["label"].as_str().expect("label");
     assert!(
@@ -16105,7 +16381,10 @@ fn code_system_is_validated_by_clap_and_lists_every_cheat_system() {
     for subcommand in ["apply", "create"] {
         let help = command_stdout(&["patch", subcommand, "--help"], 0);
         let help = String::from_utf8_lossy(&help);
-        assert!(help.contains("--code-system <SYS>"), "{subcommand}: {help}");
+        assert!(
+            help.contains("--code-system <SYSTEM>"),
+            "{subcommand}: {help}"
+        );
         assert!(help.contains("gameboy-color"), "{subcommand}: {help}");
     }
 }

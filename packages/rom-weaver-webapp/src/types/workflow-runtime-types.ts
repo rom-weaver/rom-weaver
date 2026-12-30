@@ -73,6 +73,8 @@ type WorkflowRuntimeHooks = {
 
 type UncompressedOutputRetentionRequest = {
   fileName: string;
+  /** SHA-1 of the ROM that the patches were applied to, when it is known. */
+  inputSha1?: string;
   output: Pick<VfsOutputRef, "mediaType" | "path" | "size" | "vfs">;
   platform?: string;
   retain: () => Promise<RetainedRuntimeOutput>;
@@ -232,7 +234,7 @@ type CompressionWorkflowOptions = {
   chdSplitBin?: boolean;
   /** Probe only: also report which members a trim would extract (`probe --trim-members`). */
   trimMembers?: boolean;
-  /** Probe only: also read the disc ID that every container of the same disc shares (`probe --disc-id`). */
+  /** Probe only. Also read the disc ID that all containers of a disc share (`probe --disc-id`). */
   discId?: boolean;
   romFilter?: boolean;
   patchFilter?: boolean;
@@ -317,8 +319,22 @@ type CompressionCreateZ3dsOptions = {
   underlyingMagic?: string | null;
 };
 
+type CompressionCreatePbpDiscInput = {
+  fileName: string;
+  imageFiles: CompressionCreateImageFileInput[];
+  sheet: SourceRef;
+};
+
+type CompressionCreatePbpOptions = {
+  compressionProfile?: CompressionProfile;
+  discs?: CompressionCreatePbpDiscInput[];
+  imageFiles?: CompressionCreateImageFileInput[];
+  sourceFileName?: string | null;
+};
+
 type CompressionCreateRomSpecificOptions = {
   chd?: CompressionCreateChdOptions;
+  pbp?: CompressionCreatePbpOptions;
   rvz?: CompressionCreateRvzOptions;
   z3ds?: CompressionCreateZ3dsOptions;
 };
@@ -350,7 +366,7 @@ type CompressionProbeResult = {
   chdCreateMode?: string;
   /** Six-character disc ID read from a GameCube or Wii disc header. */
   gameId?: string;
-  /** With `discId`: 40 hex digits, the same for this disc's plain image and its compressed containers. */
+  /** With `discId`: 40 hex digits. Same for this disc's plain image and compressed containers. */
   discId?: string;
   /** Digests read from a CHD header, without decompressing the payload. */
   chd?: { rawSha1?: string; sha1?: string };

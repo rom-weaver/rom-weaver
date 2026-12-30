@@ -48,9 +48,10 @@ const writeCachedHostSettings = (storage: HostSettingsStorage, source: HostSetti
 };
 
 /**
- * The raw defaults the server seeds. A loaded `host-config/settings.js` always defines the global,
- * `{}` when the server seeds nothing, so a missing global means the script could not load (offline)
- * and the last copy this browser saw stands in.
+ * The raw defaults the server seeds.
+ * A loaded `host-config/settings.js` always defines the global, as `{}` when the server seeds nothing.
+ * A missing global means the script could not load (offline).
+ * The last copy this browser saw then stands in.
  */
 const readHostSettingsSource = (
   storage: HostSettingsStorage,

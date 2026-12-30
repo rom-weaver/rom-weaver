@@ -40,14 +40,15 @@ const parseMsu1Plan = (value: unknown): Msu1PackPlan => {
   const files = Array.isArray(plan?.files) ? plan.files.map(asRecord) : null;
   const hasNames = typeof plan?.name === "string" && typeof plan.pack_name === "string";
   const hasTrackLists = isNumberArray(plan?.missing_tracks) && isNumberArray(plan?.bad_tracks);
+  const hasLists = hasTrackLists && Array.isArray(plan?.skipped);
   const hasFiles = typeof plan?.has_data_file === "boolean" && files?.every(isPlannedFile);
-  if (!(plan && hasNames && hasTrackLists && hasFiles)) {
+  if (!(plan && hasNames && hasLists && hasFiles)) {
     throw new Error("The MSU-1 pack plan is missing or malformed.");
   }
   return plan as unknown as Msu1PackPlan;
 };
 
-/** Plan renaming an MSU-1 pack with the engine's `tools msu1` dry run, which reads only track headers. */
+/** Plan renaming an MSU-1 pack with the engine's `tools msu1` dry run. It reads only track headers. */
 const invokeRomWeaverMsu1Plan = async (input: RuntimeMsu1PlanInput): Promise<Msu1PackPlan> => {
   const command = createRomWeaverCommand("tools-msu1", {
     input: input.inputs,

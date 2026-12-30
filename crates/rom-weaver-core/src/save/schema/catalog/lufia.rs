@@ -56,11 +56,11 @@ fn character_fields(slot: usize, index: usize) -> Vec<FieldDefinition> {
     let start = slot * SLOT_SIZE;
     let (id, name) = CHARACTERS[index];
     let field = |part: &str, label: &str, offset: usize, storage: Storage| {
-        catalog_field(
-            &format!("slot_{}.{id}.{part}", slot + 1),
-            &format!("Slot {} {name} {label}", slot + 1),
-            start + offset,
-            storage,
+        SLOTS.field(
+            slot,
+            &format!("{id}.{part}"),
+            &format!("{name} {label}"),
+            (start + offset, storage),
         )
     };
     let fields = vec![

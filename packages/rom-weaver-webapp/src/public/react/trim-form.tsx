@@ -60,6 +60,7 @@ import {
   routeSingleRom,
   selectRomDropCandidate,
 } from "./unified-drop-routing.ts";
+import { useBusyDropNotice } from "./use-busy-drop-notice.tsx";
 import { useRunIdentifiedTitle } from "./use-run-identified-title.ts";
 import { getReactBinarySourceFileName } from "./workflow-adapters.ts";
 import {
@@ -378,6 +379,76 @@ const renderDropNotice = (routing: PendingTrimDrop | null, localizer: ReturnType
 
 const formatRunTiming = (elapsedMs: number | null) => formatOptionalElapsedMs(elapsedMs ?? undefined);
 
+/** The output format and names the staged ROM and the settings resolve to. */
+const useTrimOutput = ({
+  busy,
+  configuredFormat,
+  configuredSettings,
+  hasOutput,
+  isFormatEdited,
+  mode,
+  pickedFormat,
+  settings,
+  source,
+  sourceState,
+  typedOutputName,
+}: {
+  busy: boolean;
+  configuredFormat: TrimPatchFormProps["outputFormat"];
+  configuredSettings: Parameters<typeof getCreateSettingsOutputName>[0];
+  hasOutput: boolean;
+  isFormatEdited: boolean;
+  mode: ReturnType<typeof resolveTrimMode>;
+  pickedFormat: string;
+  settings: TrimPatchFormSettings;
+  source: BinarySource | null;
+  sourceState: TrimWorkflowSourceState | null;
+  typedOutputName: string;
+}) => {
+  const sourceFileName = getReactBinarySourceFileName(source, "ROM");
+  const resolvedSourceFileName = sourceState?.fileName || sourceFileName;
+  const requestedConfiguredFormat = getRequestedOutputFormat({
+    configuredFormat,
+    isEdited: isFormatEdited,
+    pickedFormat,
+  });
+  const { isOfferedOutputFormat, rawOutputFormat, resolvedOutputFormat, xisoInput } = resolveTrimOutputPlan({
+    requestedFormat: requestedConfiguredFormat,
+    settings,
+    sourceFileName: resolvedSourceFileName,
+    sourceState,
+  });
+  const configuredOutputName = getCreateSettingsOutputName(configuredSettings);
+  const identifiedOutputTitle = useRunIdentifiedTitle(
+    identifiedOutputBaseName(sourceState?.identification),
+    busy || hasOutput,
+  );
+  const useIdentifiedOutputName = settings.output?.identifiedName !== false;
+  const { executionOutputName, resolvedOutputName } = resolveTrimOutputNames({
+    configuredOutputName,
+    identifiedTitle: useIdentifiedOutputName ? identifiedOutputTitle : null,
+    mode,
+    outputFormat: resolvedOutputFormat,
+    settings,
+    source,
+    sourceFileName: resolvedSourceFileName,
+    typedOutputName,
+    uploadedFileName: sourceFileName,
+  });
+  return {
+    executionOutputName,
+    identifiedOutputTitle,
+    isOfferedOutputFormat,
+    rawOutputFormat,
+    resolvedOutputFormat,
+    resolvedOutputName,
+    resolvedSourceFileName,
+    sourceFileName,
+    useIdentifiedOutputName,
+    xisoInput,
+  };
+};
+
 function TrimPatchForm(props: TrimPatchFormProps) {
   const internalProps = props as InternalTrimPatchFormProps;
   const trimWorkflowOverride = internalProps.trimWorkflow;
@@ -504,39 +575,33 @@ function TrimPatchForm(props: TrimPatchFormProps) {
     sourceState,
     trimQueued,
   });
-  const sourceFileName = getReactBinarySourceFileName(source, "ROM");
-  const resolvedSourceFileName = sourceState?.fileName || sourceFileName;
-  const requestedConfiguredFormat = getRequestedOutputFormat({
+  const {
+    executionOutputName,
+    isOfferedOutputFormat,
+    rawOutputFormat,
+    resolvedOutputFormat,
+    resolvedOutputName,
+    resolvedSourceFileName,
+    sourceFileName,
+    useIdentifiedOutputName,
+    identifiedOutputTitle,
+    xisoInput,
+  } = useTrimOutput({
+    busy,
     configuredFormat: props.outputFormat,
-    isEdited: outputFormatEdited,
-    pickedFormat: internalOutputFormat,
-  });
-  const { isOfferedOutputFormat, rawOutputFormat, resolvedOutputFormat, xisoInput } = resolveTrimOutputPlan({
-    requestedFormat: requestedConfiguredFormat,
-    settings,
-    sourceFileName: resolvedSourceFileName,
-    sourceState,
-  });
-  const configuredOutputName = getCreateSettingsOutputName(props.settings || props.defaultSettings || providerSettings);
-  const identifiedOutputTitle = useRunIdentifiedTitle(
-    identifiedOutputBaseName(sourceState?.identification),
-    busy || !!completedOutput,
-  );
-  const useIdentifiedOutputName = settings.output?.identifiedName !== false;
-  const { executionOutputName, resolvedOutputName } = resolveTrimOutputNames({
-    configuredOutputName,
-    identifiedTitle: useIdentifiedOutputName ? identifiedOutputTitle : null,
+    configuredSettings: props.settings || props.defaultSettings || providerSettings,
+    hasOutput: !!completedOutput,
+    isFormatEdited: outputFormatEdited,
     mode,
-    outputFormat: resolvedOutputFormat,
+    pickedFormat: internalOutputFormat,
     settings,
     source,
-    sourceFileName: resolvedSourceFileName,
+    sourceState,
     typedOutputName: outputName,
-    uploadedFileName: sourceFileName,
   });
   const latestStagingSettingsKey = createSettingsDependencyKey({ input: settings.input });
-  // Each run sends its own threads and log level, so they never restage the ROM. A change to a setting
-  // that does waits until the active run ends, because restaging stops the run.
+  // Each run sends its own threads and log level, so they never restage the ROM. A restaging
+  // setting applies only after the active run ends. Restaging would stop that run.
   const stagingSettingsKeyRef = useRef(latestStagingSettingsKey);
   if (!busy) stagingSettingsKeyRef.current = latestStagingSettingsKey;
   const stagingSettingsKey = stagingSettingsKeyRef.current;
@@ -607,7 +672,13 @@ function TrimPatchForm(props: TrimPatchFormProps) {
   // Single-bucket unified routing: ask which ROM to use when several are dropped;
   // report patches when they have no bucket on Trim. See routeSingleRom.
   const handledPageDropIdRef = useRef<number | null>(null);
+  const { busyDropNotice, refuseDrop } = useBusyDropNotice(busy);
   const handleUnifiedDrop = (files: File[]) => {
+    // Clearing the ROM or cancelling already stopped the run. So a new ROM need not wait for it.
+    if (busy && source && !activeAbortControllerRef.current?.signal.aborted) {
+      refuseDrop();
+      return;
+    }
     const routed = routeSingleRom(files);
     if (routed.roms.length > 1) {
       setDropNoticeRouting(null);
@@ -1156,7 +1227,12 @@ function TrimPatchForm(props: TrimPatchFormProps) {
     dropZone: {
       accept: getFileInputAcceptAttributes().unifiedRom,
       addLabel: "Replace the ROM",
-      afterDropZone: renderDropNotice(dropNoticeRouting, localizer),
+      afterDropZone: (
+        <>
+          {busyDropNotice}
+          {renderDropNotice(dropNoticeRouting, localizer)}
+        </>
+      ),
       big: trimSourceEmpty,
       disabled: formDisabled,
       heroLabel: "Drop or click to add a ROM to trim",

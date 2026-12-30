@@ -118,7 +118,7 @@ pub struct ChdHeader {
 }
 
 /// Lowercase hex of a CHD SHA-1, as chdman prints it.
-fn hex_sha1(sha1: [u8; 20]) -> String {
+pub(crate) fn hex_sha1(sha1: [u8; 20]) -> String {
     sha1.iter()
         .map(|byte| format!("{byte:02x}"))
         .collect::<String>()
@@ -167,4 +167,5 @@ fn push_finalized_extract_checksum_with_tracks(
 
 mod handler;
 
-pub use handler::ChdContainerHandler;
+pub use handler::{ChdContainerHandler, disc_sheet_extract_handler};
+pub(crate) use handler::{DiscTrack, DiscTrackMode, split_cue_disc};

@@ -14,9 +14,10 @@ if (!process.argv[2] || !fs.statSync(cli, { throwIfNoEntry: false })?.isFile()) 
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), "rom-weaver-platform-"));
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const sha256 = (bytes) => crypto.createHash("sha256").update(bytes).digest("hex");
-const run = (args) => {
+const run = (args, env = process.env) => {
   const result = childProcess.spawnSync(cli, ["--no-progress", ...args], {
     encoding: "utf8",
+    env,
     windowsHide: true,
   });
   if (result.error) throw result.error;
@@ -101,6 +102,17 @@ try {
   const checksumOutput = run(["checksum", "--input", input, "--algo", "sha256", "--json"]);
   const checksum = JSON.parse(checksumOutput.trim()).details.checksums.sha256;
   assert.equal(checksum, sha256(payload));
+
+  // A release binary carries the identify data. An empty data directory and no
+  // network call leave only the compiled-in copy.
+  const builtInOnly = { ...process.env, ROM_WEAVER_DATA_DIR: path.join(temp, "data") };
+  const setup = run(["setup", "--json"], builtInOnly);
+  assert.equal(JSON.parse(setup.trim()).details.built_in, true, "identify data is built in");
+  // The install scripts skip the data download when a dry run says this.
+  assert.match(run(["setup", "--dry-run", "--json"]), /identify database is built in/u);
+  // A lookup reads a compressed pack out of the compiled-in data, which `setup` does not.
+  // The checksum is Super Mario Bros. (World) without its iNES header.
+  assert.match(run(["identify", "--hash", "3337ec46", "--json"], builtInOnly), /Super Mario Bros/u);
 
   for (const format of ["zip", "7z"]) {
     const archive = path.join(temp, `archive.${format}`);

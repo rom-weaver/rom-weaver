@@ -211,3 +211,26 @@ test("release_pr is true only for a pull request from the release branch", (t) =
     assert.equal(outputs.release_pr, expected, `${eventName} ${headRef}`);
   }
 });
+
+test("a job-only ci.yml edit is scoped in the pull request diff and in the diff since the green run", (t) => {
+  const repo = history(t);
+  const commit = (run) => {
+    mkdirSync(join(repo.cwd, ".github", "workflows"), { recursive: true });
+    writeFileSync(
+      join(repo.cwd, ".github", "workflows", "ci.yml"),
+      `name: CI\njobs:\n  deploy:\n    runs-on: x\n    steps:\n      - run: ${run}\n`,
+    );
+    git(repo.cwd, "add", "-A");
+    git(repo.cwd, "commit", "-q", "-m", run);
+    return git(repo.cwd, "rev-parse", "HEAD");
+  };
+  const base = commit("one");
+  assert.equal(classify({ ...repo, base, head: commit("two") }).outputs.rust, "false");
+
+  git(repo.cwd, "reset", "-q", "--hard", base);
+  writeFileSync(join(repo.cwd, "crates", "rom-weaver-core", "src", "lib.rs"), "// more\n");
+  git(repo.cwd, "commit", "-q", "-am", "rust");
+  const prior = git(repo.cwd, "rev-parse", "HEAD");
+  const { outputs } = classify({ ...repo, base, head: commit("three"), usePrior: prior });
+  assert.equal(outputs.rust, "false");
+});

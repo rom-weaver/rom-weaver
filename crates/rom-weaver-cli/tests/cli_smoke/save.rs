@@ -1,4 +1,4 @@
-use super::shared::*;
+use super::{msu1::sorted_names, shared::*};
 
 #[allow(dead_code)] // quality-reason: the shared builder also serves tests that read real saves
 #[path = "../../../rom-weaver-core/tests/unit/ps2_fixtures.rs"]
@@ -570,13 +570,14 @@ fn save_commands_name_an_unknown_game_and_point_to_list_games() {
         let result = Command::cargo_bin("rom-weaver")
             .expect("binary")
             .args(&args)
+            .arg("-v")
             .assert()
-            .code(1);
+            .code(2);
         let stderr = String::from_utf8_lossy(&result.get_output().stderr).into_owned();
-        assert!(stderr.contains("game=nope"), "{args:?}: {stderr}");
+        assert!(stderr.contains("`nope`"), "{args:?}: {stderr}");
         assert!(stderr.contains("save list-games"), "{args:?}: {stderr}");
         assert!(
-            stderr.contains("[save_game_unsupported]"),
+            stderr.contains("code: save_game_unsupported"),
             "{args:?}: {stderr}"
         );
         assert!(!output.path().exists());
@@ -657,7 +658,7 @@ fn alttp_fixture() -> Vec<u8> {
     bytes
 }
 
-fn pokemon_gen1_fixture() -> Vec<u8> {
+pub(crate) fn pokemon_gen1_fixture() -> Vec<u8> {
     let mut bytes = vec![0u8; 0x8000];
     bytes[0x2598..0x259c].copy_from_slice(&[0x80, 0x81, 0x82, 0x50]);
     bytes[0x25f6..0x25fa].copy_from_slice(&[0x86, 0x80, 0x93, 0x50]);
@@ -741,7 +742,7 @@ fn save_identify_reports_an_unknown_game_as_unrecognized_while_inspect_fails() {
             "no-such-game",
             "--json",
         ],
-        1,
+        2,
     );
     assert_eq!(inspect["status"], "failed");
 }
@@ -953,7 +954,7 @@ fn save_set_failure_to_stdout_writes_no_bytes_and_keeps_the_source() {
             "--output",
             "-",
         ],
-        1,
+        2,
     );
 
     assert!(stdout.is_empty(), "a failed edit must not write stdout");
@@ -1031,7 +1032,7 @@ fn save_set_rejects_bad_values_and_source_collisions() {
             "trainer.money=1000000",
             "--json",
         ],
-        1,
+        2,
     );
     assert_eq!(invalid["status"], "failed");
     assert!(
@@ -1117,7 +1118,7 @@ fn save_set_rejects_late_invalid_assignments_atomically_and_can_retry() {
                 "--force",
                 "--json",
             ],
-            1,
+            2,
         );
         assert_eq!(report["status"], "failed");
         assert!(report["label"].as_str().unwrap().contains(code), "{report}");
@@ -1298,7 +1299,7 @@ fn save_create_generates_zelda_and_requires_a_pokemon_template() {
             red.path().to_str().unwrap(),
             "--json",
         ],
-        1,
+        2,
     );
     assert_eq!(rejected["status"], "failed");
     assert_eq!(
@@ -1425,7 +1426,7 @@ fn save_create_templates_copy_edit_wrapped_data_and_reject_collisions() {
             temp.child("invalid-output.sav").path().to_str().unwrap(),
             "--json",
         ],
-        1,
+        2,
     );
     assert_eq!(invalid_result["status"], "failed");
 }
@@ -1723,7 +1724,7 @@ fn save_set_reports_an_out_of_range_integer() {
             "--dry-run",
             "--json",
         ],
-        1,
+        2,
     );
     assert!(report.to_string().contains("out of range"), "{report}");
 }
@@ -1781,7 +1782,7 @@ fn save_inspect_reports_integrity_failure_for_a_chosen_game_with_bad_checksums()
             "pokemon-emerald",
             "--json",
         ],
-        1,
+        2,
     );
     assert_eq!(json["status"], "failed");
     let label = json["label"].as_str().unwrap();
@@ -1879,20 +1880,11 @@ fn save_field(save: &Path, field: &str) -> String {
         .to_string()
 }
 
-fn files_in(directory: &Path) -> Vec<String> {
-    let mut names = fs::read_dir(directory)
-        .unwrap()
-        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
-        .collect::<Vec<_>>();
-    names.sort();
-    names
-}
-
 #[test]
 fn save_set_writes_the_yes_no_and_choice_values_it_was_given() {
     let temp = setup_temp_dir();
     let mut source = write_new_zelda_save(&temp, "start.srm");
-    // Each step edits the last step's file, so every value has to flip a stored one.
+    // Each step edits the previous file, so every value has to flip a stored one.
     for (step, (assignment, expected)) in [
         ("slot_1.inventory.hookshot=YES", "true"),
         ("slot_1.inventory.hookshot=no", "false"),
@@ -1946,13 +1938,13 @@ fn save_set_refuses_an_unclear_value_and_writes_nothing() {
                 assignment,
                 "--json",
             ],
-            1,
+            2,
         );
         assert_eq!(
             report["details"]["save_editor"]["error"]["code"], code,
             "{assignment}: {report}"
         );
-        assert_eq!(files_in(temp.path()), ["start.srm"], "{assignment}");
+        assert_eq!(sorted_names(temp.path()), ["start.srm"], "{assignment}");
         assert_eq!(fs::read(&source).unwrap(), original);
     }
 }
@@ -1988,7 +1980,7 @@ fn save_set_names_each_new_edit_without_replacing_an_earlier_one() {
         "11"
     );
     assert_eq!(
-        files_in(temp.path()),
+        sorted_names(temp.path()),
         [
             "start-edited-1.srm",
             "start-edited-2.srm",
@@ -2034,12 +2026,12 @@ fn save_set_refuses_a_save_it_cannot_read_and_writes_nothing() {
         if let Some(game) = game {
             args.extend(["--game", game]);
         }
-        let report = run_single_json_event(&args, 1);
+        let report = run_single_json_event(&args, 2);
         let label = report["label"].as_str().unwrap();
         assert_eq!(report["status"], "failed", "{name}");
         assert_eq!(report["stage"], "recognize", "{name}");
         assert!(label.contains(reason), "{name}: {label}");
-        assert_eq!(files_in(temp.path()), ["damaged.srm", "unknown.sav"]);
+        assert_eq!(sorted_names(temp.path()), ["damaged.srm", "unknown.sav"]);
         assert_eq!(&fs::read(&save).unwrap(), contents);
     }
 }
@@ -2065,8 +2057,8 @@ fn save_set_refuses_a_folder_as_its_output_and_keeps_what_is_inside() {
         1,
     );
     assert_eq!(report["status"], "failed");
-    assert_eq!(files_in(temp.path()), ["saves", "start.srm"]);
-    assert_eq!(files_in(&folder), ["other.srm"]);
+    assert_eq!(sorted_names(temp.path()), ["saves", "start.srm"]);
+    assert_eq!(sorted_names(&folder), ["other.srm"]);
     assert_eq!(fs::read(folder.join("other.srm")).unwrap(), b"another save");
 }
 
@@ -2089,6 +2081,97 @@ fn save_set_leaves_only_the_finished_file_beside_the_source() {
         args.extend(force);
         run_single_json_event(&args, 0);
         assert_eq!(save_field(&output, "slot_1.resources.rupees"), rupees);
-        assert_eq!(files_in(temp.path()), ["done.srm", "start.srm"]);
+        assert_eq!(sorted_names(temp.path()), ["done.srm", "start.srm"]);
     }
+}
+
+#[test]
+fn save_create_stdout_matches_file_output_and_writes_no_dash_file() {
+    let temp = setup_temp_dir();
+    let output = temp.child("fresh.srm");
+    let run = |target: &str, extra: &[&str], code: i32| {
+        Command::cargo_bin("rom-weaver")
+            .expect("binary")
+            .current_dir(temp.path())
+            .args([
+                "save",
+                "create",
+                "--game",
+                "super-mario-world",
+                "slot_1.progress.exits_completed=1",
+                "-o",
+                target,
+            ])
+            .args(extra)
+            .assert()
+            .code(code)
+            .get_output()
+            .clone()
+    };
+    run(output.path().to_str().expect("path"), &[], 0);
+    assert_eq!(
+        run("-", &[], 0).stdout,
+        fs::read(output.path()).expect("file output")
+    );
+    assert!(run("-", &["--dry-run"], 2).stdout.is_empty());
+    assert!(!temp.child("-").path().exists());
+}
+
+#[test]
+fn save_set_writes_an_explicit_output_when_the_values_already_match() {
+    let temp = setup_temp_dir();
+    let save = write_fixture(&temp);
+    let output = temp.child("out.sav");
+    let args = |target: &Path, extra: &[&'static str]| -> Vec<String> {
+        [
+            "save",
+            "set",
+            save.to_str().expect("save path"),
+            "trainer.money=5000",
+            "-o",
+            target.to_str().expect("output path"),
+            "--json",
+        ]
+        .into_iter()
+        .chain(extra.iter().copied())
+        .map(str::to_owned)
+        .collect()
+    };
+    let run = |target: &Path, extra: &[&'static str], code: i32| {
+        let args = args(target, extra);
+        run_single_json_event(&args.iter().map(String::as_str).collect::<Vec<_>>(), code)
+    };
+
+    let set = run(output.path(), &[], 0);
+    assert_eq!(
+        set["details"]["save_editor"]["result"]["preview"]["changed"],
+        false
+    );
+    assert_emitted_file(&set, output.path(), Some("game-save"));
+    assert_eq!(
+        fs::read(output.path()).expect("output"),
+        fs::read(&save).expect("source")
+    );
+
+    // The output rules are the ones a changed save has.
+    fs::write(output.path(), b"keep").expect("occupied");
+    run(output.path(), &[], 1);
+    assert_eq!(fs::read(output.path()).expect("kept"), b"keep");
+    run(output.path(), &["--force"], 0);
+    assert_eq!(fs::read(output.path()).expect("output"), emerald_fixture());
+    let source = run(&save, &["--force"], 1);
+    assert_eq!(source["details"]["error"]["code"], "save_output_is_source");
+
+    // Without an output there is nothing to copy.
+    let before = fs::read_dir(temp.path()).expect("dir").count();
+    command_stdout(
+        &[
+            "save",
+            "set",
+            save.to_str().expect("save path"),
+            "trainer.money=5000",
+        ],
+        0,
+    );
+    assert_eq!(fs::read_dir(temp.path()).expect("dir").count(), before);
 }

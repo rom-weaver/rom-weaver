@@ -1,6 +1,11 @@
-import type { InputAsset } from "../input/input-assets.ts";
+import type { ChecksumVariant } from "../../types/checksum.ts";
+import { getPrimaryInputAsset, type InputAsset } from "../input/input-assets.ts";
 import {
   type calculateStandardInputChecksumsForFile,
+  cloneChecksumVariants,
+  cloneIdentification,
+  cloneRomType,
+  getInputAssetChecksums,
   getPatchFilePrecomputedChecksums,
   getPatchFilePrecomputedChecksumVariants,
   getPatchFilePrecomputedIdentification,
@@ -10,7 +15,7 @@ import {
 
 type CalculatedChecksums = Awaited<ReturnType<typeof calculateStandardInputChecksumsForFile>>;
 
-/** Store the checksums that staging already computed; false when the file has none and must be hashed. */
+/** Store the checksums that staging already computed. Returns false when the file has none and must be hashed. */
 const storePrecomputedChecksums = (
   asset: InputAsset,
   checksumTimeMs: number,
@@ -28,7 +33,7 @@ const storePrecomputedChecksums = (
   return true;
 };
 
-/** Store a finished checksum run. The caller stores `romProbe`, which only some workflows keep. */
+/** Store a finished checksum run, except `romProbe`, which only some workflows keep. */
 const storeCalculatedChecksums = (asset: InputAsset, result: CalculatedChecksums, startedAt: number): void => {
   asset.checksums = result.checksums;
   asset.checksumVariants = result.variants;
@@ -37,4 +42,26 @@ const storeCalculatedChecksums = (asset: InputAsset, result: CalculatedChecksums
   asset.checksumTimeMs = Date.now() - startedAt;
 };
 
-export { storeCalculatedChecksums, storePrecomputedChecksums };
+/** Show the primary asset's checksums on its stage; returns that asset, or undefined when it has none. */
+const syncPrimaryAssetChecksums = (
+  state: {
+    checksums?: Record<string, string>;
+    checksumTimeMs?: number;
+    checksumVariants?: ChecksumVariant[];
+    identification?: ReturnType<typeof cloneIdentification>;
+    romType?: ReturnType<typeof cloneRomType>;
+  },
+  assets: InputAsset[],
+): InputAsset | undefined => {
+  const primaryAsset = getPrimaryInputAsset(assets);
+  const primaryChecksums = getInputAssetChecksums(primaryAsset);
+  if (!primaryChecksums) return undefined;
+  state.checksums = primaryChecksums;
+  state.checksumVariants = cloneChecksumVariants(primaryAsset?.checksumVariants);
+  state.identification = cloneIdentification(primaryAsset?.identification);
+  state.checksumTimeMs = primaryAsset?.checksumTimeMs;
+  state.romType = cloneRomType(primaryAsset?.romType);
+  return primaryAsset;
+};
+
+export { storeCalculatedChecksums, storePrecomputedChecksums, syncPrimaryAssetChecksums };

@@ -69,6 +69,7 @@ type RuntimeWorkerSourceScope =
   | "create-patch"
   | "disc-input"
   | "patch-validate"
+  | "pbp"
   | "rvz"
   | "z3ds";
 
@@ -140,13 +141,14 @@ type RuntimePublicOutputAdapter = {
   getFile?: (output: PublicOutput) => Promise<Blob>;
   getSize: (output: PublicOutput) => number | undefined;
   getStorage: (output: PublicOutput) => OutputStorageKind;
-  saveAs: (output: PublicOutput, destination?: unknown) => Promise<void>;
+  saveAs: (output: PublicOutput, destination?: unknown) => Promise<unknown>;
 };
 
 type RuntimeArchiveCreateInput = Extract<CompressionCreateInput, { entries: unknown }>;
 type RuntimeRomSpecificCreateInputBase = Extract<CompressionCreateInput, { source: unknown }>;
 type RuntimeRomSpecificCreateOptions = NonNullable<RuntimeRomSpecificCreateInputBase["romSpecific"]>;
 type RuntimeRomSpecificCreateChdOptions = NonNullable<RuntimeRomSpecificCreateOptions["chd"]>;
+type RuntimeRomSpecificCreatePbpOptions = NonNullable<RuntimeRomSpecificCreateOptions["pbp"]>;
 type RuntimeRomSpecificCreateRvzOptions = NonNullable<RuntimeRomSpecificCreateOptions["rvz"]>;
 type RuntimeRomSpecificCreateZ3dsOptions = NonNullable<RuntimeRomSpecificCreateOptions["z3ds"]>;
 
@@ -174,6 +176,16 @@ type RuntimeRomSpecificCreateChdInput = RuntimeRomSpecificHooks & {
   outputName: RuntimeRomSpecificCreateInputBase["outputName"];
   source: RuntimeRomSpecificCreateInputBase["source"];
   sourceMode?: RuntimeRomSpecificCreateChdOptions["sourceMode"];
+};
+
+type RuntimeRomSpecificCreatePbpInput = RuntimeRomSpecificHooks & {
+  compressionProfile?: RuntimeRomSpecificCreatePbpOptions["compressionProfile"];
+  discs?: RuntimeRomSpecificCreatePbpOptions["discs"];
+  fileName?: RuntimeRomSpecificCreateInputBase["fileName"];
+  imageFiles?: RuntimeRomSpecificCreatePbpOptions["imageFiles"];
+  outputName: RuntimeRomSpecificCreateInputBase["outputName"];
+  source: RuntimeRomSpecificCreateInputBase["source"];
+  sourceFileName?: RuntimeRomSpecificCreatePbpOptions["sourceFileName"];
 };
 
 type RuntimeRomSpecificCreateRvzInput = RuntimeRomSpecificHooks & {
@@ -560,6 +572,8 @@ type WorkflowRuntimeIngest = {
      * archive reports one result per member instead of cancelling on the prompt.
      */
     identifyAllRomEntries?: boolean;
+    /** Report ROM hack website links with each match. */
+    includeHackLinks?: boolean;
     /**
      * Bound the optional identify-data wait (default true) so a stalled lookup cannot block local
      * checksums or queued Apply. The standalone Identify workflow sets false: its result IS the
@@ -786,6 +800,7 @@ export type {
   RuntimePatchWorkerProgress,
   RuntimePublicOutputAdapter,
   RuntimeRomSpecificCreateChdInput,
+  RuntimeRomSpecificCreatePbpInput,
   RuntimeRomSpecificCreateRvzInput,
   RuntimeRomSpecificCreateZ3dsInput,
   RuntimeRomSpecificExtractChdInput,

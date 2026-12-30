@@ -38,7 +38,7 @@ For this tutorial, choose **Continue** without adding anything. The guide moves 
 
 The guide points at three more parts of the Apply page. Each tip has a **Try it** line with one thing to do. Use **Continue** to move on, then **Done** to close the guide.
 
-1. **Check your original ROM** frames the **ROM** card, which lists the file's checksums, and lifts the **Simple/Detailed** switch beside it. It fills in the active view. Choose **Detailed** and the card gains **Files** and **Identify** drawers; choose **Simple** to keep one **Checks** drawer per file. Either view works for this tutorial.
+1. **Check your original ROM** frames the **ROM** card, which lists the file's checksums, and lifts the **Simple/Detailed** switch beside it. It fills in the active view. Choose **Detailed** to add the **Files** and **Identify** drawers. Choose **Simple** to keep one **Checks** drawer per file. Either view works for this tutorial.
 2. **Patches and cheats** shows two independent changes. One changes `HELLO` to `ROM`. The other changes `WORLD` to `WEAVER`. Cheats join the same list from **Add cheats to the patch order**; leave every cheat off to preserve this tutorial's expected output.
 3. **Apply & download** names the output controls you use in the next step.
 
@@ -63,9 +63,9 @@ Your browser downloads a new ROM. The sample ROM you started from is untouched.
 
 ## Step 4: check that you got the right bytes
 
-1. Keep the downloaded ROM, then open [Identify](https://rom-weaver.com/identify-rom).
-2. Add the downloaded ROM and wait for checksumming to finish.
-3. Open **Checks** on its ROM card and compare its SHA-1 with the value below.
+1. Keep the downloaded ROM, then open [Checksum file](https://rom-weaver.com/file-checksum).
+2. Add the downloaded ROM and wait for **Checksums** to show the results.
+3. Paste the SHA-1 below into **Compare with an expected checksum**. Read the result under the field.
 
 The finished sample displays `ROM WEAVER`. Its SHA-1 is:
 
@@ -73,7 +73,7 @@ The finished sample displays `ROM WEAVER`. Its SHA-1 is:
 844b844c845dc99aa4f13a83b6c9cf639684ae8a
 ```
 
-For a tool that reports SHA-256, the same file has this value:
+To check SHA-256 instead, select **SHA-256** on the same page, then **Calculate SHA-256**. The same file has this value:
 
 ```text
 7ac8001dcbcbff45cd5cebb5b0655192021fbbdf27533aa961347194ab3e836e

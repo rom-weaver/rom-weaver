@@ -1,9 +1,11 @@
 import { createTiming, formatTiming } from "../../storage/shared/timing.ts";
 import type { ParsedWeaveChecks } from "../../types/weave.ts";
+import { readApplyCardDiscs, readApplyDiscOrigin } from "./apply-disc-options.ts";
+import { DiscTracks } from "./components/ds/disc-card.tsx";
 import { StageStatus, stageBarValue, stagePercent, stageStatusLabel } from "./components/ds/staging-meta.tsx";
 import { IDENTIFY_STATUS_LABEL } from "../../presentation/identify-status.ts";
 import { identifyRecordChecks } from "../../lib/identify/identify-record-checks.ts";
-import { canTestOriginal } from "./test-original.ts";
+import { canTestOriginal, type PickedEntry, toPickedEntry } from "./test-original.ts";
 import { abbreviatePlatform } from "../../presentation/platform-abbreviations.ts";
 import type { WorkflowRomInputStepItem } from "./components/ds/workflow-rom-input-step.tsx";
 import type { PatcherUiController } from "./patcher-form.ts";
@@ -32,7 +34,10 @@ const testButtonProps = (deps: RomRowDeps, romInput: RomInputRowState, index: nu
   deps.onTestOriginal &&
   !staging &&
   canTestOriginal(romInput.info.romType?.platform, romInput.info.fileName || romInput.info.archiveName)
-    ? { onTest: () => deps.onTestOriginal?.(index), testLabel: deps.localizer.message("ui.apply.testOriginal") }
+    ? {
+        onTest: () => deps.onTestOriginal?.(index, toPickedEntry(romInput.archivePathEntries, romInput.info.sha1)),
+        testLabel: deps.localizer.message("ui.apply.testOriginal"),
+      }
     : {};
 /** Dependencies threaded into the ROM-row renderers. */
 export type RomRowDeps = {
@@ -40,7 +45,7 @@ export type RomRowDeps = {
   localizer: ReturnType<typeof useUiLocalizer>;
   romInputs: RomInputRowState[];
   /** Opens the ROM at this position in the Test tab, as loaded. */
-  onTestOriginal: ((index: number) => void) | undefined;
+  onTestOriginal: ((index: number, picked: PickedEntry) => void) | undefined;
   verificationStates: Map<string, "bad" | "ok">;
   ui: PatcherUiController;
   /** The weave's expected base-ROM checks - an "Expected" group with match
@@ -57,7 +62,7 @@ export type RomRowDeps = {
  * row per .bin track) sharing a `groupId`. Collapse each such group into one
  * "disc" entry; rows without a groupId (and lone groups) render individually.
  */
-type RomInputGroup =
+export type RomInputGroup =
   | { kind: "single"; row: RomInputRowState; index: number }
   | { kind: "disc"; rows: Array<{ row: RomInputRowState; index: number }> };
 
@@ -103,6 +108,11 @@ const resolveRomStaging = (romInput: RomInputRowState) => {
       ? toWorkflowChecksumProgressProps(romInput.progress)
       : toWorkflowFileProgressProps(romInput.progress);
   return { percent: stagePercent(stagingProps), staging, stagingPhase };
+};
+
+const renderDiscTracks = (rows: RomInputRowState[]) => {
+  const [disc] = readApplyCardDiscs(rows);
+  return disc ? <DiscTracks disc={disc} origin={readApplyDiscOrigin(rows)} /> : undefined;
 };
 
 /** A disc track lists its sheet alongside the track itself; other ROMs list nothing. */
@@ -222,6 +232,7 @@ export const renderRomInputRow = (
   const matchedTitle = !staging && identification?.status === "matched" ? identification : undefined;
   return {
     card: {
+      children: renderDiscTracks([romInput]),
       extract: {
         fileEntries,
         fileName: romInput.info.fileName,
@@ -291,9 +302,12 @@ const discGroupDisplayName = (
   localizer: ReturnType<typeof useUiLocalizer>,
 ): string => {
   const archiveFileName = groupRows.find((row) => row.archivePathEntries?.length)?.archivePathEntries?.[0]?.fileName;
+  const sheetFileName =
+    groupRows.find((row) => row.gdiFileName)?.gdiFileName || groupRows.find((row) => row.cueFileName)?.cueFileName;
   return (
     (archiveFileName && discDisplayName(archiveFileName)) ||
     (cueRow?.info.fileName && discDisplayName(cueRow.info.fileName)) ||
+    (sheetFileName && discDisplayName(sheetFileName)) ||
     (firstTrackName ? discDisplayName(firstTrackName) : localizer.message("ui.apply.disc"))
   );
 };
@@ -431,6 +445,7 @@ export const renderDiscGroup = (
   const discIdentification = groupRows.find((row) => row.info.identification)?.info.identification;
   return {
     card: {
+      children: renderDiscTracks(groupRows),
       extract: {
         fileName: discName,
         fileEntries,

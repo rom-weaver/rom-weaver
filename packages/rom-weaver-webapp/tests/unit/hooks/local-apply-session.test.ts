@@ -3,7 +3,13 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type { LocalApplyPatchFormSessionOptions } from "../../../src/public/react/apply-session-types.ts";
-import { addEntry, disposeEntry, getEmulatorSessionState } from "../../../src/public/react/emulator-session-store.ts";
+import {
+  addEntry,
+  disposeEntry,
+  getApplyEntry,
+  getEmulatorSessionState,
+  offerApplyEntry,
+} from "../../../src/public/react/emulator-session-store.ts";
 import { startOpenRequest } from "../../../src/public/react/emulator-open-request.ts";
 import { getBinarySourceListStableIds } from "../../../src/public/react/input-session-helpers.ts";
 import type { BinarySource } from "../../../src/public/react/patcher-form.ts";
@@ -335,6 +341,56 @@ describe("useLocalApplyPatchFormSession apply flow", () => {
     });
   });
 
+  it("does not offer the download again when the save saved nothing", async () => {
+    const downloadOutput = vi.fn(async () => false);
+    const { result } = renderSession({ downloadOutput });
+    await act(async () => {
+      await result.current.localOutputController.runPrimaryAction();
+    });
+    expect(downloadOutput).toHaveBeenCalled();
+    expect(result.current.localOutputController.getState().pendingDownloadSaved).toBe(false);
+  });
+
+  // Stands in for the workflow keeping the uncompressed ROM for Test before it compresses.
+  const retainRom = () =>
+    offerApplyEntry({ core: "snes9x", fileName: "rom.patched.sfc", platform: "snes", sizeBytes: 512 });
+
+  it.each([
+    ["before", true],
+    ["after", false],
+  ])("drops the Test ROM a stopped run kept %s the stop", async (_when, keptBeforeStop) => {
+    let stopRun: () => void = () => undefined;
+    const applyPatches = vi
+      .fn<LocalApplyPatchFormSessionOptions["applyPatches"]>()
+      .mockImplementationOnce(
+        () =>
+          new Promise((_resolve, reject) => {
+            if (keptBeforeStop) retainRom();
+            stopRun = () => {
+              if (!keptBeforeStop) retainRom();
+              reject(Object.assign(new Error("cancelled"), { code: "CANCELLED" }));
+            };
+          }),
+      )
+      .mockImplementation(async () => applyResult());
+    const { result } = renderSession({ applyPatches });
+    let firstRun: Promise<unknown> = Promise.resolve();
+    await act(async () => {
+      firstRun = Promise.resolve(result.current.localOutputController.runPrimaryAction());
+    });
+    await act(async () => {
+      result.current.localOutputController.cancelPrimaryAction();
+      stopRun();
+      await firstRun;
+    });
+
+    await act(async () => {
+      await result.current.localOutputController.runPrimaryAction();
+    });
+    expect(applyPatches).toHaveBeenCalledTimes(2);
+    expect(getApplyEntry()).toBeUndefined();
+  });
+
   it("invalidates a completed output without applying when patch enablement changes", async () => {
     const patches = [source("a.ips"), source("b.ips")];
     const initialDisabledPatchIds = new Set<string>();
@@ -563,7 +619,7 @@ describe("useLocalApplyPatchFormSession apply flow", () => {
   });
 
   describe("the automatic open after a run", () => {
-    /** A run whose result the Emulator already holds, so opening it only takes a switch to it. */
+    /** The Emulator already holds this run's result, so opening it only takes a switch. */
     const renderRun = (overrides: Partial<LocalApplyPatchFormSessionOptions> = {}) => {
       let finishApply: () => void = () => undefined;
       const applyPatches = vi.fn(

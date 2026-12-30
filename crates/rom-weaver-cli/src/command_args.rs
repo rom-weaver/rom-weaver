@@ -47,6 +47,7 @@ mod rename;
 mod rom_header;
 mod save;
 mod setup;
+mod threading;
 mod trim;
 #[cfg(not(target_arch = "wasm32"))]
 mod value_parsers;
@@ -80,6 +81,7 @@ pub use rename::*;
 pub use rom_header::*;
 pub use save::*;
 pub use setup::*;
+pub use threading::*;
 pub use trim::*;
 #[cfg(not(target_arch = "wasm32"))]
 pub use value_parsers::*;

@@ -21,9 +21,10 @@ impl<F: Read + Seek> Chd<F> {
         self.overall_sha1_for_raw(raw_sha1)
     }
 
-    /// Computes the overall SHA1 the CHD would carry if its data hashed to `raw_sha1`, from
-    /// its checksummed metadata. Verification passes the SHA1 of the decoded data here, so a
-    /// header whose data SHA1 is right but whose metadata changed still fails.
+    /// Computes the overall SHA1 the CHD would carry if its data hashed to `raw_sha1`.
+    /// It uses the CHD's checksummed metadata.
+    /// Verification passes the decoded data's SHA1, so changed metadata still fails.
+    /// This holds even when the header's data SHA1 is right.
     ///
     /// As with [`overall_sha1`](Chd::overall_sha1), V3 CHDs exclude metadata.
     pub fn overall_sha1_for_raw(&mut self, raw_sha1: [u8; 20]) -> Result<[u8; 20]> {

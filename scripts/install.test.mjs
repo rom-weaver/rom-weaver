@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { brotliCompressSync } from "node:zlib";
 import {
   chmodSync,
@@ -7,6 +7,7 @@ import {
   mkdtempSync,
   mkdirSync,
   readFileSync,
+  readdirSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -32,15 +33,16 @@ const createDocsArchive = (directory) => {
   writeFileSync(join(source, "completions", "_rom-weaver"), "zsh completion\n");
   writeFileSync(join(source, "completions", "rom-weaver.fish"), "fish completion\n");
   writeFileSync(join(source, "completions", "rom-weaver.elv"), "elvish completion\n");
+  writeFileSync(join(source, "libretro-database-LICENSE"), "data license\n");
   const archive = join(directory, "cli-assets.tar.gz");
-  execFileSync("tar", ["-czf", archive, "-C", source, "man", "completions"]);
+  execFileSync("tar", ["-czf", archive, "-C", source, "man", "completions", "libretro-database-LICENSE"]);
   return archive;
 };
 
-const createBinaryArchive = (directory) => {
+const createBinaryArchive = (directory, content = "binary\n") => {
   const source = join(directory, "binary-source");
   mkdirSync(source, { recursive: true });
-  writeFileSync(join(source, "rom-weaver"), "binary\n");
+  writeExecutable(join(source, "rom-weaver"), content);
   const archive = join(directory, "binary-asset.tar.gz");
   execFileSync("tar", ["-czf", archive, "-C", source, "rom-weaver"]);
   return archive;
@@ -181,6 +183,58 @@ const runInstall = (directory, bin, environment = {}) => {
   );
 };
 
+test("--help lists the variables and an unknown option stops, without installing", () => {
+  const directory = mkdtempSync(join(tmpdir(), "rom-weaver-install-args-"));
+  try {
+    const bin = setUpDarwinInstall(directory);
+    const run = (option) =>
+      spawnSync("/bin/sh", [resolve(process.env.INSTALL_SCRIPT || "install.sh"), option], {
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          CURL_LOG: join(directory, "curl.log"),
+          HOME: directory,
+          PATH: `${bin}:/usr/bin:/bin`,
+        },
+      });
+
+    const help = run("--help");
+    assert.equal(help.status, 0, help.stderr);
+    for (const name of [
+      "ROM_WEAVER_VERSION",
+      "ROM_WEAVER_INSTALL_DIR",
+      "ROM_WEAVER_SKIP_ATTESTATION",
+      "ROM_WEAVER_REQUIRE_ATTESTATION",
+    ]) {
+      assert.ok(help.stdout.includes(name), `${name} missing from --help`);
+    }
+
+    const unknown = run("--version");
+    assert.equal(unknown.status, 2);
+    assert.match(unknown.stderr, /unknown install option --version/);
+    assert.ok(!existsSync(join(directory, "curl.log")), "no download may start");
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("skips the identify download when the binary has the data built in", () => {
+  const directory = mkdtempSync(join(tmpdir(), "rom-weaver-install-"));
+  try {
+    const bin = setUpDarwinInstall(directory);
+    createBinaryArchive(directory, "#!/bin/sh\necho 'dry run: the identify database is built in; nothing to install'\n");
+
+    const output = runInstall(directory, bin);
+
+    assert.match(output, /ROM identify data is built in/);
+    assert.doesNotMatch(readFileSync(join(directory, "curl.log"), "utf8"), /identify-data/);
+    const data = join(directory, "install", "share/rom-weaver/identify/v1");
+    assert.deepEqual(readdirSync(data), ["libretro-database-LICENSE"]);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test("installs the binary for the host platform", () => {
   const directory = mkdtempSync(join(tmpdir(), "rom-weaver-install-"));
   try {
@@ -235,7 +289,7 @@ test("installs the binary for the host platform", () => {
   }
 });
 
-test("selects Linux musl assets by architecture", () => {
+test("selects the static Linux musl assets by architecture, even on glibc", () => {
   for (const [machine, platform] of [
     ["aarch64", "linux-arm64-musl"],
     ["i686", "linux-ia32-musl"],
@@ -259,8 +313,8 @@ case "$1" in
 esac
 `,
       );
-      writeExecutable(join(bin, "getconf"), "#!/bin/sh\nexit 1\n");
-      writeExecutable(join(bin, "ldd"), "#!/bin/sh\necho 'musl libc' >&2\n");
+      writeExecutable(join(bin, "getconf"), "#!/bin/sh\necho 'glibc 2.39'\n");
+      writeExecutable(join(bin, "ldd"), "#!/bin/sh\necho 'ldd (GNU libc) 2.39'\n");
       writeExecutable(
         join(bin, "curl"),
         `#!/bin/sh
@@ -344,6 +398,8 @@ const expectRefusal = (directory, run) => {
   assert.ok(output !== undefined, "expected install.sh to exit non-zero");
   assert.match(output, /refusing to install/);
   assert.match(output, /ROM_WEAVER_SKIP_ATTESTATION=1/);
+  // The variable belongs on `sh`: before `curl` it never reaches the script.
+  assert.match(output, /install\.sh \| ROM_WEAVER_SKIP_ATTESTATION=1 sh/);
   assert.ok(
     !existsSync(join(directory, "install", "rom-weaver")),
     "refused install must leave no binary",
@@ -609,6 +665,32 @@ for (const strict of [false, true]) {
         existsSync(join(directory, ".local/share/bash-completion/completions/rom-weaver")),
         !strict,
       );
+    });
+  });
+}
+
+// A binary stand-in that logs its arguments, so tests can see what the
+// installer ran. `status` is what it exits with.
+const createRecordingBinaryArchive = (directory, status) => {
+  const source = join(directory, "recording-source");
+  mkdirSync(source, { recursive: true });
+  writeExecutable(join(source, "rom-weaver"), `#!/bin/sh\necho "$@" >> "$HOME/binary.log"\nexit ${status}\n`);
+  execFileSync("tar", ["-czf", join(directory, "binary-asset.tar.gz"), "-C", source, "rom-weaver"]);
+};
+
+for (const [name, environment, status, expected] of [
+  ["leaves the emulator runtime out unless asked", {}, 0, "setup --dry-run --json\n"],
+  ["installs the emulator runtime when asked", { ROM_WEAVER_WITH_EMULATOR: "1" }, 0, "setup --dry-run --json\nemulator install\n"],
+  ["keeps the install when the emulator runtime fails", { ROM_WEAVER_WITH_EMULATOR: "1" }, 1, "setup --dry-run --json\nemulator install\n"],
+]) {
+  test(name, () => {
+    withInstall({}, (directory, bin) => {
+      createRecordingBinaryArchive(directory, status);
+      const output = runInstall(directory, bin, environment);
+      const log = join(directory, "binary.log");
+      assert.equal(existsSync(log) ? readFileSync(log, "utf8") : "", expected);
+      assert.equal(/emulator runtime was not installed/.test(output), status !== 0);
+      assert.match(output, /Installed rom-weaver to/);
     });
   });
 }

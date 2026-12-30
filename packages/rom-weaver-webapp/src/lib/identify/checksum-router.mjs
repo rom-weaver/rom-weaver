@@ -163,10 +163,10 @@ const bigAt = (array, index) => array[index] ?? 0n;
 
 /**
  * Fill `reverseOrder` with the key hashes, grouped by their leading block bits.
- * @param {bigint[]} identities @param {bigint} seed @param {number} blockBits
- * @param {Uint32Array} startPos @param {BigUint64Array} reverseOrder
+ * @param {bigint[]} identities @param {bigint} seed
+ * @param {{ blockBits: number; startPos: Uint32Array; reverseOrder: BigUint64Array }} buffers
  */
-const orderHashesByBlock = (identities, seed, blockBits, startPos, reverseOrder) => {
+const orderHashesByBlock = (identities, seed, { blockBits, startPos, reverseOrder }) => {
   const block = 1 << blockBits;
   const size = identities.length;
   for (let i = 0; i < block; i += 1) startPos[i] = Number((BigInt(i) * BigInt(size)) >> BigInt(blockBits));
@@ -202,9 +202,8 @@ const addHashesToSlots = ({ size, reverseOrder, t2count, t2hash }, { segmentLeng
 };
 
 /**
- * Peel slots that hold a single hash until none is left, recording the order in
- * `reverseOrder` and `reverseH`. Returns how many hashes were peeled; the
- * construction succeeded only when that is all of them.
+ * Peel slots that hold one hash until none is left, recording `reverseOrder` and `reverseH`. Returns
+ * the number of hashes peeled. Construction succeeded only if that is all of them.
  * @param {ConstructionState} state @param {FilterGeometry} geometry
  */
 const peelSlots = (
@@ -239,8 +238,8 @@ const peelSlots = (
 };
 
 /**
- * Set the fingerprints in reverse peeling order, so each key's own slot is
- * written after the two slots it depends on.
+ * Set the fingerprints in reverse peeling order.
+ * Each key's own slot is then written after the two slots it depends on.
  * @param {ConstructionState} state @param {FilterGeometry} geometry @param {Uint8Array} fingerprints
  */
 const assignFingerprints = ({ size, reverseOrder, reverseH }, { segmentLength, segmentCountLength }, fingerprints) => {
@@ -291,7 +290,7 @@ const buildPackFilter = (slug, keys) => {
     reverseOrder[size] = 1n;
     t2count.fill(0);
     t2hash.fill(0n);
-    orderHashesByBlock(identities, seed, blockBits, startPos, reverseOrder);
+    orderHashesByBlock(identities, seed, { blockBits, startPos, reverseOrder });
     if (!addHashesToSlots(state, geometry)) continue;
     if (peelSlots(state, geometry) !== size) continue;
     assignFingerprints(state, geometry, fingerprints);
@@ -374,30 +373,54 @@ const encodeChecksumRouter = (packs) => {
 const invalid = (message) => new Error(`checksum router is invalid: ${message}`);
 
 /**
+ * Read the length-prefixed slug at `start`, leaving room for the fixed header
+ * that follows it. `end` is the offset after the slug.
+ * @param {Uint8Array} data @param {DataView} view @param {number} start @param {TextDecoder} decoder
+ * @returns {{ slug: string; end: number }}
+ */
+const readPackSlug = (data, view, start, decoder) => {
+  if (start + 2 > data.length) throw invalid("truncated pack header");
+  const slugLength = view.getUint16(start, true);
+  const offset = start + 2;
+  if (slugLength === 0 || slugLength > MAX_SLUG_BYTES || offset + slugLength + 24 > data.length) {
+    throw invalid("truncated pack slug");
+  }
+  const end = offset + slugLength;
+  try {
+    return { slug: decoder.decode(data.subarray(offset, end)), end };
+  } catch {
+    throw invalid("pack slug is not UTF-8");
+  }
+};
+
+/**
+ * Throw unless every slot index the batch can produce exists: h0 < segmentCountLength, h2 < h0 + 3 * segmentLength.
+ * @param {PackFilter} pack
+ */
+const checkSlotLayout = ({ slug, keyCount, segmentLength, segmentCountLength, fingerprints }) => {
+  const arrayLength = fingerprints.length;
+  if (
+    segmentCountLength % segmentLength !== 0 ||
+    arrayLength % segmentLength !== 0 ||
+    segmentCountLength + 2 * segmentLength > arrayLength
+  ) {
+    throw invalid(`${slug}: segment layout`);
+  }
+  if (keyCount > 0 && arrayLength === 0) throw invalid(`${slug}: empty filter with keys`);
+};
+
+/**
  * Read the pack that starts at `start`, checking every bound. `end` is the
  * offset after its fingerprints.
  * @param {Uint8Array} data
  * @param {DataView} view
  * @param {number} start
- * @param {TextDecoder} decoder
- * @param {Set<string>} seen slugs read so far; this pack's slug is added
+ * @param {{ decoder: TextDecoder; seen: Set<string> }} reader `seen` holds the slugs read so far; this pack's is added
  * @returns {{ pack: PackFilter; end: number }}
  */
-const readPackFilter = (data, view, start, decoder, seen) => {
-  let offset = start;
-  if (offset + 2 > data.length) throw invalid("truncated pack header");
-  const slugLength = view.getUint16(offset, true);
-  offset += 2;
-  if (slugLength === 0 || slugLength > MAX_SLUG_BYTES || offset + slugLength + 24 > data.length) {
-    throw invalid("truncated pack slug");
-  }
-  let slug;
-  try {
-    slug = decoder.decode(data.subarray(offset, offset + slugLength));
-  } catch {
-    throw invalid("pack slug is not UTF-8");
-  }
-  offset += slugLength;
+const readPackFilter = (data, view, start, { decoder, seen }) => {
+  const { slug, end: slugEnd } = readPackSlug(data, view, start, decoder);
+  let offset = slugEnd;
   if (seen.has(slug)) throw invalid(`duplicate pack ${slug}`);
   seen.add(slug);
   const keyCount = view.getUint32(offset, true);
@@ -412,18 +435,10 @@ const readPackFilter = (data, view, start, decoder, seen) => {
   offset += 4;
   if (segmentLength === 0 || (segmentLength & (segmentLength - 1)) !== 0) throw invalid(`${slug}: segment length`);
   if (arrayLength > MAX_ARRAY_LENGTH || offset + arrayLength > data.length) throw invalid(`${slug}: truncated`);
-  // Every slot index the batch can produce MUST exist: h0 < segmentCountLength, h2 < h0 + 3 * segmentLength.
-  if (
-    segmentCountLength % segmentLength !== 0 ||
-    arrayLength % segmentLength !== 0 ||
-    segmentCountLength + 2 * segmentLength > arrayLength
-  ) {
-    throw invalid(`${slug}: segment layout`);
-  }
-  if (keyCount > 0 && arrayLength === 0) throw invalid(`${slug}: empty filter with keys`);
   const fingerprints = data.slice(offset, offset + arrayLength);
-  offset += arrayLength;
-  return { pack: { slug, keyCount, seed, segmentLength, segmentCountLength, fingerprints }, end: offset };
+  const pack = { slug, keyCount, seed, segmentLength, segmentCountLength, fingerprints };
+  checkSlotLayout(pack);
+  return { pack, end: offset + arrayLength };
 };
 
 /**
@@ -445,7 +460,7 @@ const parseChecksumRouter = (bytes) => {
   const packs = [];
   const seen = new Set();
   for (let i = 0; i < packCount; i += 1) {
-    const { pack, end } = readPackFilter(data, view, offset, decoder, seen);
+    const { pack, end } = readPackFilter(data, view, offset, { decoder, seen });
     packs.push(pack);
     offset = end;
   }

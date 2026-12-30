@@ -677,6 +677,24 @@ describe("CreatePatchForm", () => {
     expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
 
+  it("hands the companion files of the original to Apply with it", async () => {
+    vi.mocked(listDroppedArchiveEntryNames).mockResolvedValue(["disc.iso"]);
+    const onTryPatch = vi.fn();
+    const { container } = renderForm(withSeams({ onTryPatch }));
+    const original = new File(["original"], "hif_000000.nfs");
+    const key = new File(["key"], "htk.bin");
+    await upload(container, [original, key, new File(["modified"], "modified.iso")]);
+    const create = () => container.querySelector("#patch-builder-button-create") as HTMLButtonElement;
+    await vi.waitFor(() => expect(create()?.disabled).toBe(false));
+    await act(async () => fireEvent.click(create()));
+    await vi.waitFor(() => expect(container.querySelector("#patch-builder-button-try")).not.toBeNull());
+    await act(async () => fireEvent.click(container.querySelector("#patch-builder-button-try") as HTMLButtonElement));
+    await vi.waitFor(() => expect(onTryPatch).toHaveBeenCalledOnce());
+    const [[files]] = onTryPatch.mock.calls as [[File[]]];
+    expect(files.map((file) => file.name).slice(0, -1)).toEqual([original.name, key.name]);
+    expect(files.at(-1)?.name).toMatch(/\.bps$/);
+  });
+
   it("reports ambiguous NFS sets without crashing or assigning a source", async () => {
     vi.mocked(listDroppedArchiveEntryNames).mockResolvedValue(["disc.iso"]);
     const onError = vi.fn();

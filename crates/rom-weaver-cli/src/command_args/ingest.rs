@@ -31,17 +31,26 @@ pub struct IngestCommand {
             long = "database",
             value_name = "PACK",
             action = ArgAction::Append,
-            help = "RWFP1 identify pack, raw or Brotli, for ROM titles (repeatable; native defaults to built-in data)"
+            help = "Identify pack file (.pack or .pack.br) for ROM titles (repeatable; native defaults to built-in data)"
         )
     )]
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
     pub database: Vec<PathBuf>,
+    /// ROM hack link data that the browser stages; the native CLI finds its installed copy.
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(long = "hack-links", value_name = "JSON", hide = true)
+    )]
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript-types", ts(optional))]
+    pub hack_links: Option<PathBuf>,
     #[cfg_attr(
         not(target_arch = "wasm32"),
         arg(
             short = 's',
             long = "select",
+            value_name = "GLOB",
             help = "Pick which ROM to use when the archive holds more than one, by exact name, folder, or glob (repeatable)"
         )
     )]
@@ -98,7 +107,7 @@ pub struct IngestCommand {
             long = "split-bin",
             num_args = 0..=1,
             default_missing_value = "true",
-            help = "For a multi-track CD-format CHD, write one BIN per track (--split-bin) or one merged BIN (--split-bin false). Omit to be asked"
+            help = "Write one BIN per track (--split-bin) or one merged BIN (--split-bin false) from a CD-format CHD or a PBP. Omit to be asked about a multi-track CHD"
         )
     )]
     #[serde(default)]
@@ -107,6 +116,7 @@ pub struct IngestCommand {
     #[cfg_attr(
         not(target_arch = "wasm32"),
         arg(
+            short = 'a',
             long = "checksum",
             visible_alias = "algo",
             value_name = "ALGO",
@@ -130,17 +140,8 @@ pub struct IngestCommand {
     #[serde(skip)]
     #[cfg_attr(feature = "typescript-types", ts(skip))]
     pub force: bool,
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(
-            short = 'j',
-            long,
-            default_value = "auto",
-            value_name = "auto|N",
-            help = THREADS_HELP
-        )
-    )]
-    #[serde(default)]
-    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
-    pub threads: ThreadBudget,
+    #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
+    #[serde(flatten)]
+    #[cfg_attr(feature = "typescript-types", ts(flatten))]
+    pub threading: ThreadArgs,
 }

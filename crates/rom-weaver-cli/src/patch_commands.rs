@@ -647,19 +647,19 @@ impl CliApp {
         for raw in values {
             let trimmed = raw.trim();
             if trimmed.is_empty() {
-                return Err(RomWeaverError::Validation(format!(
+                return Err(RomWeaverError::usage(format!(
                     "{flag_name} value cannot be empty; expected ALGO=HEX"
                 )));
             }
             let (algorithm_raw, checksum_raw) = trimmed.split_once('=').ok_or_else(|| {
-                RomWeaverError::Validation(format!(
+                RomWeaverError::usage(format!(
                     "{flag_name} value `{trimmed}` is invalid; expected ALGO=HEX"
                 ))
             })?;
 
             let algorithm = algorithm_raw.trim().to_ascii_lowercase();
             if algorithm.is_empty() {
-                return Err(RomWeaverError::Validation(format!(
+                return Err(RomWeaverError::usage(format!(
                     "{flag_name} value `{trimmed}` is invalid; checksum algorithm is missing before `=`"
                 )));
             }
@@ -667,7 +667,7 @@ impl CliApp {
                 .iter()
                 .any(|supported| supported.eq_ignore_ascii_case(&algorithm))
             {
-                return Err(RomWeaverError::Validation(format!(
+                return Err(RomWeaverError::usage(format!(
                     "{flag_name} uses {}",
                     unsupported_checksum_algorithm_message(algorithm_raw.trim())
                 )));
@@ -675,7 +675,7 @@ impl CliApp {
 
             let checksum = checksum_raw.trim();
             if checksum.is_empty() {
-                return Err(RomWeaverError::Validation(format!(
+                return Err(RomWeaverError::usage(format!(
                     "{flag_name} value `{trimmed}` is invalid; checksum value is missing after `=`"
                 )));
             }
@@ -685,18 +685,18 @@ impl CliApp {
                 .unwrap_or(checksum)
                 .to_ascii_lowercase();
             if !checksum.bytes().all(|byte| byte.is_ascii_hexdigit()) {
-                return Err(RomWeaverError::Validation(format!(
+                return Err(RomWeaverError::usage(format!(
                     "{flag_name} value `{trimmed}` is invalid; checksum must be hexadecimal"
                 )));
             }
             let Some(expected_hex_len) = rom_weaver_checksum::checksum_hex_len(&algorithm) else {
-                return Err(RomWeaverError::Validation(format!(
+                return Err(RomWeaverError::usage(format!(
                     "{flag_name} uses {}",
                     unsupported_checksum_algorithm_message(algorithm_raw.trim())
                 )));
             };
             if checksum.len() != expected_hex_len {
-                return Err(RomWeaverError::Validation(format!(
+                return Err(RomWeaverError::usage(format!(
                     "{flag_name} value `{trimmed}` is invalid; `{}` expects {expected_hex_len} hex characters, got {}",
                     algorithm,
                     checksum.len()
@@ -705,7 +705,7 @@ impl CliApp {
 
             match parsed.get(&algorithm) {
                 Some(existing) if existing != &checksum => {
-                    return Err(RomWeaverError::Validation(format!(
+                    return Err(RomWeaverError::usage(format!(
                         "{flag_name} provides conflicting values for `{algorithm}`"
                     )));
                 }
@@ -749,11 +749,11 @@ impl CliApp {
                 )));
             };
             if actual_value != expected_value {
-                return Err(RomWeaverError::coded(
-                    rom_weaver_core::ERROR_CODE_PATCH_CHECKSUM_MISMATCH,
-                    format!(
-                        "{scope} checksum mismatch for {algorithm}; expected {expected_value}, actual {actual_value}"
-                    ),
+                return Err(rom_weaver_core::patch_checksum_mismatch(
+                    scope,
+                    algorithm,
+                    expected_value,
+                    actual_value,
                 ));
             }
         }
@@ -764,6 +764,55 @@ impl CliApp {
             .collect::<Vec<_>>()
             .join(", ");
         Ok(format!("{scope} checksum(s) verified ({rendered})"))
+    }
+
+    /// Name the ROM and the rejecting patch in a failed checksum or size comparison. The
+    /// handlers read extracted and converted copies, so only the caller knows the user's paths.
+    pub(super) fn name_mismatched_files(
+        mut report: OperationReport,
+        rom: &Path,
+        patches: &[PathBuf],
+    ) -> OperationReport {
+        // The browser shows both names beside the message, and its own paths mean nothing there.
+        if cfg!(target_arch = "wasm32")
+            || report.status == OperationStatus::Succeeded
+            || !matches!(
+                report.error_code.as_deref(),
+                Some(
+                    rom_weaver_core::ERROR_CODE_PATCH_CHECKSUM_MISMATCH
+                        | rom_weaver_core::ERROR_CODE_PATCH_SIZE_MISMATCH
+                        | "DPS_SOURCE_SIZE_MISMATCH"
+                        | "HDIFF_SOURCE_SIZE_MISMATCH"
+                        | "SOLID_SOURCE_MD5_MISMATCH"
+                )
+            )
+        {
+            return report;
+        }
+        let prefix = "validation failed: ";
+        let (prefix, message) = match report.label.strip_prefix(prefix) {
+            Some(message) => (prefix, message),
+            None => ("", report.label.as_str()),
+        };
+        let rom = rom.display();
+        let subject = match patches {
+            // A report without a format concerns an expectation from the command line or a weave.
+            [patch] if report.format.is_some() => {
+                let patch = super::weave_apply::weave_display_path(patch).display();
+                if message.starts_with("output ") {
+                    format!("`{rom}` patched with `{patch}`")
+                } else {
+                    format!("`{rom}` does not match `{patch}`")
+                }
+            }
+            // Only the first patch of a chain reads the ROM itself.
+            _ if message.starts_with("patch ") && !message.starts_with("patch 1/") => {
+                return report;
+            }
+            _ => format!("`{rom}`"),
+        };
+        report.label = format!("{prefix}{subject}: {message}");
+        report
     }
 
     /// Checks `source` against size expectations; `side` (`input` or `output`) names which end of
@@ -778,16 +827,21 @@ impl CliApp {
         if let Some(expected) = expected_size
             && actual_size != expected
         {
-            return Err(RomWeaverError::Validation(format!(
-                "{side} size mismatch; expected {expected} byte(s), actual {actual_size}"
-            )));
+            return Err(rom_weaver_core::patch_size_mismatch(
+                side,
+                expected,
+                actual_size,
+            ));
         }
         if let Some(minimum) = minimum_size
             && actual_size < minimum
         {
-            return Err(RomWeaverError::Validation(format!(
-                "{side} size is below required minimum; expected at least {minimum} byte(s), actual {actual_size}"
-            )));
+            return Err(RomWeaverError::coded(
+                rom_weaver_core::ERROR_CODE_PATCH_SIZE_MISMATCH,
+                format!(
+                    "{side} size is below required minimum; expected at least {minimum} byte(s), actual {actual_size}"
+                ),
+            ));
         }
 
         let mut labels = Vec::new();

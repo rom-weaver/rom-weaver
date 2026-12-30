@@ -1,7 +1,7 @@
 use std::{
     sync::{
         Arc, Mutex, OnceLock, RwLock,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
     },
     time::{Duration, Instant},
 };
@@ -92,8 +92,8 @@ pub fn complete_in_progress_output(path: &std::path::Path) {
     }
 }
 
-/// Delete one registered output after its writer failed, so no broken file keeps the final
-/// name. A path that is not registered existed before the run, so it stays.
+/// Delete one registered output whose writer failed, so no broken file keeps its name.
+/// A path that is not registered existed before the run, so it stays.
 pub fn discard_in_progress_output(path: &std::path::Path) {
     let result = {
         let Ok(mut paths) = in_progress_outputs().lock() else {
@@ -127,13 +127,15 @@ pub fn remove_in_progress_outputs() {
     }
 }
 
-/// Longest a forced exit waits for in-flight output creation before cleaning up anyway.
+/// Longest a forced exit waits for in-flight output creation that reports no progress before
+/// cleaning up anyway.
 const FORCED_CLEANUP_LOCK_WAIT: Duration = Duration::from_secs(1);
 
 #[derive(Default)]
 struct LiveTempDirs {
     creation: RwLock<()>,
     closed: AtomicBool,
+    progress: AtomicU64,
     paths: Mutex<Vec<std::path::PathBuf>>,
 }
 
@@ -171,14 +173,19 @@ impl LiveTempDirs {
     }
 
     fn write_bounded(&self, wait: Duration) -> Option<std::sync::RwLockWriteGuard<'_, ()>> {
-        let deadline = Instant::now() + wait;
+        let mut deadline = Instant::now() + wait;
+        let mut progress = self.progress.load(Ordering::SeqCst);
         loop {
             match self.creation.try_write() {
                 Ok(guard) => return Some(guard),
                 Err(std::sync::TryLockError::Poisoned(error)) => return Some(error.into_inner()),
                 Err(std::sync::TryLockError::WouldBlock) => {}
             }
-            if Instant::now() >= deadline {
+            let latest = self.progress.load(Ordering::SeqCst);
+            if latest != progress {
+                progress = latest;
+                deadline = Instant::now() + wait;
+            } else if Instant::now() >= deadline {
                 return None;
             }
             std::thread::sleep(Duration::from_millis(5));
@@ -227,6 +234,12 @@ pub fn with_output_creation<T>(
         return create();
     }
     live_temp_dirs().with_creation(cancel, create)
+}
+
+/// Report that work inside [`with_output_creation`] moved one step on. A forced exit gives up
+/// waiting for that work only when it stops reporting steps.
+pub fn report_output_creation_progress() {
+    live_temp_dirs().progress.fetch_add(1, Ordering::SeqCst);
 }
 
 /// Track a temp directory or file owned by a live guard (`TempPathAllocator`, staging dir, stdin spool), so a process that must leave

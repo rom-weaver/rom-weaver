@@ -23,7 +23,7 @@ const getGameName = (plan: BrowserPlaylistPlan | null) => plan?.file_name.replac
 
 /**
  * The listed discs with the numbers the page labels them with, in that order. An output that
- * renames gives each disc its new number; otherwise discs are numbered by position.
+ * renames gives each disc its new number. Otherwise, discs are numbered by position.
  */
 const getNumberedDiscs = (plan: BrowserPlaylistPlan | null, outputPlan: BrowserPlaylistPlan | null) => {
   const discs = plan?.discs ?? [];

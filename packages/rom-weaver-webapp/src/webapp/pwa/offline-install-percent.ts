@@ -5,7 +5,7 @@ type OfflineInstallCounts = {
   cachedBytes: number;
   cachedFiles?: number;
   fileTail?: OfflineInstallTail;
-  /** Files' worth of downloads not yet in `cachedFiles`, such as 0.5 for one file half downloaded. */
+  /** Files' worth of downloads not yet in `cachedFiles`, such as 0.5 for a half-downloaded file. */
   partialFiles?: number;
   totalBytes: number;
   totalFiles?: number;
@@ -29,8 +29,8 @@ const FILE_PACED_TAIL_START = 0.9;
 /**
  * Whole percent of an incomplete install, capped at 99; null when no total is known.
  * Paced by `installFraction` until `fileTail` is set.
- * Then paced by files cached since the tail began, plus `partialFiles` so one large download still moves it,
- * never ahead of `installFraction`.
+ * Then paced by files cached since the tail began, never ahead of `installFraction`.
+ * `partialFiles` counts too, so one large download still moves it.
  * Entry counts are the fallback without a byte total.
  */
 const offlineInstallPercent = (counts: OfflineInstallCounts) => {
@@ -126,6 +126,15 @@ const createOfflineInstallProgressTracker = ({
     await loadStart();
     return withTail(sinceStart(state));
   };
+  /** Sets the start to `state` when there is none yet. Lowers it when `state` is below it. */
+  const lowerStartTo = (state: InstallCounts) => {
+    const isBelowStart = start && (state.cachedBytes < start.cachedBytes || state.cachedFiles < start.cachedFiles);
+    if (start && !isBelowStart) return;
+    setStart({
+      cachedBytes: Math.min(state.cachedBytes, start?.cachedBytes ?? state.cachedBytes),
+      cachedFiles: Math.min(state.cachedFiles, start?.cachedFiles ?? state.cachedFiles),
+    });
+  };
   const record = async <T extends InstallCounts>(state: T): Promise<T & { fileTail?: OfflineInstallTail }> => {
     await loadStart();
     if (isInstallComplete(state)) {
@@ -133,13 +142,7 @@ const createOfflineInstallProgressTracker = ({
       tail = null;
       return state;
     }
-    const isBelowStart = start && (state.cachedBytes < start.cachedBytes || state.cachedFiles < start.cachedFiles);
-    if (!start || isBelowStart) {
-      setStart({
-        cachedBytes: Math.min(state.cachedBytes, start?.cachedBytes ?? state.cachedBytes),
-        cachedFiles: Math.min(state.cachedFiles, start?.cachedFiles ?? state.cachedFiles),
-      });
-    }
+    lowerStartTo(state);
     const shifted = sinceStart(state);
     const { cachedFiles, totalFiles } = shifted;
     const fraction = fractionOf(shifted);

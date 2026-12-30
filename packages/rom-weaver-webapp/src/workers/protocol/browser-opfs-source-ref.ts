@@ -7,6 +7,10 @@ import {
   getNamedSourceSize,
 } from "../../storage/shared/binary/source-file-utils.ts";
 import { getBinarySourceTraceKind } from "../../storage/shared/binary/source-shared.ts";
+import {
+  createVisibleCollisionFileName,
+  normalizeVirtualFileName,
+} from "../../storage/shared/file-name-normalization.ts";
 import type { LogRecord } from "../../types/logging.ts";
 import type { WorkerStorageBucket } from "../shared/worker-storage/storage-layout.ts";
 import { getWorkerStorageBucketPath, WORKER_OPFS_MOUNTPOINT } from "../shared/worker-storage/storage-layout.ts";
@@ -57,16 +61,6 @@ const toFileLike = (source: Blob, fileName: string): File => {
   });
 };
 
-const LEADING_DOTS_REGEX = /^\.+/;
-const PATH_SEPARATOR_REGEX = /[\\/]+/g;
-// Build C0/C1 control ranges with String.fromCharCode because the regex-literal lint rule forbids control bytes.
-const CONTROL_FILE_CHARS_REGEX = new RegExp(
-  `[${String.fromCharCode(0x00)}-${String.fromCharCode(0x1f)}${String.fromCharCode(0x7f)}-${String.fromCharCode(0x9f)}]+`,
-  "g",
-);
-// `:` is kept: Rust reads `[md5:...]`-style tokens from the mounted file name (patch_filename_checksum.rs).
-const RESERVED_FILE_CHARS_REGEX = /[*?"<>|]+/g;
-const EDGE_WHITESPACE_OR_UNDERSCORES_REGEX = /^[_\s]+|[_\s]+$/g;
 const TRAILING_SLASHES_REGEX = /\/+$/;
 // Virtual input names remain reserved until their source references are cleaned up.
 const allocatedVirtualInputPaths = new Set<string>();
@@ -107,29 +101,6 @@ const getStagedInputMs = (paths: Iterable<string>): number | undefined => {
     }
   }
   return found ? total : undefined;
-};
-
-const normalizeVirtualFileName = (fileName: string | null | undefined, fallback = "input.bin") =>
-  String(fileName || fallback)
-    .replace(PATH_SEPARATOR_REGEX, "_")
-    .replace(CONTROL_FILE_CHARS_REGEX, "_")
-    .replace(RESERVED_FILE_CHARS_REGEX, "_")
-    .replace(LEADING_DOTS_REGEX, "")
-    .replace(EDGE_WHITESPACE_OR_UNDERSCORES_REGEX, "") || fallback;
-
-const splitVisibleFileName = (fileName: string) => {
-  const dotIndex = fileName.lastIndexOf(".");
-  if (dotIndex <= 0) return { extension: "", stem: fileName };
-  return {
-    extension: fileName.slice(dotIndex),
-    stem: fileName.slice(0, dotIndex),
-  };
-};
-
-const createVisibleCollisionFileName = (fileName: string, suffixIndex: number) => {
-  if (suffixIndex <= 1) return fileName;
-  const { extension, stem } = splitVisibleFileName(fileName);
-  return `${stem}-${suffixIndex}${extension}`;
 };
 
 // Allocate the bare name or smallest free `name-N`. Cleanup reclaims names only
@@ -200,7 +171,7 @@ const getSourceFilePath = (directSource: unknown, source: unknown): string =>
   getStringRecordValue(directSource, "filePath") ||
   getStringRecordValue(source, "filePath");
 
-/** Turn a file handle or Blob into the File to register, or null when the source has neither. */
+/** Turn a file handle or Blob into the File to register. Return null when the source has neither. */
 const resolveVirtualSource = async ({
   blob,
   fallbackFileName,
@@ -213,7 +184,7 @@ const resolveVirtualSource = async ({
   fileHandle: ReturnType<typeof getBrowserSourceHandle>;
   fileName: string;
   trace: BrowserOpfsSourceTraceContext | undefined;
-}): Promise<{ virtualSize: number; virtualSource: File } | null> => {
+}): Promise<File | null> => {
   if (fileHandle) {
     const sourceFile = await fileHandle.getFile();
     const virtualSource = toFileLike(sourceFile, fileName || fallbackFileName);
@@ -221,7 +192,7 @@ const resolveVirtualSource = async ({
       fileName: sourceFile.name || fileName || fallbackFileName,
       size: sourceFile.size,
     });
-    return { virtualSize: sourceFile.size, virtualSource };
+    return virtualSource;
   }
   if (blob) {
     const resolvedFileName = fileName || fallbackFileName;
@@ -231,7 +202,7 @@ const resolveVirtualSource = async ({
       size: blob.size,
       sourceKind: getBrowserSourceTraceKind(blob),
     });
-    return { virtualSize: blob.size, virtualSource };
+    return virtualSource;
   }
   return null;
 };
@@ -274,14 +245,14 @@ const createBrowserOpfsSourceRef = async (
   }
   const fileHandle = getBrowserSourceHandle(directSource) || getBrowserSourceHandle(source);
   const blob = getBrowserSourceBlob(directSource) || getBrowserSourceBlob(source);
-  const resolvedSource = await resolveVirtualSource({
+  const virtualSource = await resolveVirtualSource({
     blob,
     fallbackFileName,
     fileHandle,
     fileName,
     trace: options.trace,
   });
-  if (!resolvedSource) {
+  if (!virtualSource) {
     emitBrowserSourceRefTrace(options.trace, "source ref unsupported", {
       directSourceKind: getBrowserSourceTraceKind(directSource),
       fallbackFileName,
@@ -290,7 +261,6 @@ const createBrowserOpfsSourceRef = async (
     });
     throw new Error("Browser worker inputs must be File, Blob, FileSystemFileHandle, or OPFS path values");
   }
-  const { virtualSize, virtualSource } = resolvedSource;
 
   const virtualFileName = normalizeVirtualFileName(fileName || fallbackFileName, fallbackFileName || "input.bin");
   const virtualPath = createVirtualInputPath(options, virtualFileName);
@@ -301,11 +271,10 @@ const createBrowserOpfsSourceRef = async (
   // parallel; small inputs avoid its per-read SAB round trips. Preloading the
   // whole input into shared memory is faster but can OOM memory-constrained iOS.
   // OPFS-backed inputs return above and never use either Blob path.
-  const inputBytes = typeof virtualSize === "number" && Number.isFinite(virtualSize) ? virtualSize : virtualSource.size;
-  const useProxyHandle = isWebKitInputRuntime() && inputBytes >= PROXY_HANDLE_INPUT_MIN_BYTES;
+  const useProxyHandle = isWebKitInputRuntime() && virtualSource.size >= PROXY_HANDLE_INPUT_MIN_BYTES;
   emitBrowserSourceRefTrace(options.trace, "registering virtual input", {
     fileName: virtualFileName,
-    size: virtualSize,
+    size: virtualSource.size,
     sourceKind: getBrowserSourceTraceKind(virtualSource),
     useProxyHandle,
     virtualPath,
@@ -324,7 +293,7 @@ const createBrowserOpfsSourceRef = async (
   }
   emitBrowserSourceRefTrace(options.trace, "registered virtual input", {
     fileName: virtualFileName,
-    size: virtualSize,
+    size: virtualSource.size,
     virtualPath,
   });
   return {
@@ -335,7 +304,7 @@ const createBrowserOpfsSourceRef = async (
     fileName: virtualFileName,
     filePath: virtualPath,
     kind: "path",
-    size: virtualSize,
+    size: virtualSource.size,
     storageKind: "opfs",
     virtual: true,
   };

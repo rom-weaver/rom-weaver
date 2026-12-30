@@ -90,7 +90,7 @@ Patterns that matter when touching this code:
 - **Browser thread budgets.** "auto" is resolved on the JS side (`packages/rom-weaver-webapp/src/wasm/workers/browser-thread-budget.ts` and the React `toThreadBudget` path) before it reaches wasm - the wasm fallback is a fixed 4 threads, so passing "auto" through literally caps throughput.
 - **One budget for decode and checksum threads under wasm.** A browser WASI pool is bounded and cannot grow, so CHD extracts fit the decode wave and the per-output checksum workers into a 16-thread pool budget (`split_disc_threads` in `crates/rom-weaver-containers/src/extract_support.rs`). Multi-output extracts (GD-ROM, split CD) split the operation's thread budget between the two; single-output extracts (single-bin CD, raw) keep the requested decode threads and give some up only when decode plus checksum workers would pass the pool budget, because a smaller decode wave at low thread counts costs more than it saves. CSO, PBP, and z3ds extracts use the same 16-thread limit for their decoders and checksum workers. Native hosts keep the full budget for decode. CHD decode spawns its workers with `Builder::spawn_scoped` and decodes a chunk inline when the pool refuses a thread, because a panicking `Scope::spawn` leaves the runner unanswered.
 - **Byte-identical parity.** Compression outputs are validated against reference tools (chdman, dolphin-tool). Performance changes to encode paths must keep outputs byte-identical; tests assert this.
-- **Expect refused spawns under wasm.** An outer extract, the extract nested in it, and the parked rayon pool can together want more threads than the browser pool holds. A section that can finish with fewer workers MUST build them with `worker_builder` (`crates/rom-weaver-core/src/threads.rs`), carry on with the ones that started, and run inline when none did. Debug builds refuse on demand through `ROM_WEAVER_TEST_WORKER_LIMIT`.
+- **Expect refused spawns under wasm.** An outer extract, its nested extract, and the parked rayon pool can want more threads than the browser pool holds. A section that can finish with fewer workers MUST build them with `worker_builder` (`crates/rom-weaver-core/src/threads.rs`). It carries on with the ones that started, and runs inline when none did. Debug builds refuse on demand through `ROM_WEAVER_TEST_WORKER_LIMIT`.
 - **Reserve the heap before spawning under wasm.** V8 does not synchronize a shared `memory.grow` with the memory size other threads have cached, so a `memory.fill` or `memory.copy` on pages another thread just grew traps "memory access out of bounds" and the trapped thread wedges the run. `ordered_streaming_compress` and CHD decode call `reserve_parallel_heap` (`crates/rom-weaver-core/src/parallel_heap.rs`) on the coordinating thread before their workers start; a new threaded section that allocates while siblings run needs the same.
 
 `docs/development/browser-concurrency.md` covers the browser-side concurrency rules in more depth.
@@ -155,7 +155,7 @@ Some dumps carry a copier header the patch author may or may not have included (
 
 The browser uses the engine's checksum variants to resolve headers without re-hashing. A `remove-header` row carries `transforms.removeHeader`, including `strippedBytes`, `retainOnOutput`, and the extension pair. When `lib/workflow/apply-header-resolution.ts` proves a headerless basis, staging strips the header and sends `removeHeader`. Otherwise it sends `auto`, including for the first patch, so the engine can infer the basis. The download filename follows the path the engine emits, including any extension change.
 
-`resolveApplyHeaderMode` returns `decided: false` when the browser cannot prove the basis. The header control shows **Automatic** through `formatHeaderAutoLabel` because the engine must resolve the result during apply.
+`resolveApplyHeaderMode` returns `decided: false` when the browser cannot prove the basis. The header control shows **Automatic** through `formatHeaderAutoLabel`. The engine must resolve the result during apply.
 
 ## Dreamcast `.dcp` patches (the filesystem-level apply path)
 
@@ -202,7 +202,7 @@ The [webapp integration guide](../hosting/webapp-integration.md) documents URL a
 
 - **Save engine.** `crates/rom-weaver-core/src/save/` owns save containers, formats, the typed schema catalog, and layout conversion. The CLI `save` command and the browser Save Editor use the same Rust handlers. See [Save Editor development](save-editor.md).
 - **Identify.** `scripts/build-identify-index.mjs` builds RWFP1 packs from pinned Libretro and OpenGood data. The CLI (`identify_command.rs`, `identify_database.rs`) and the webapp read the same Brotli assets. See [ROM identify data](identify-data.md).
-- **Emulation.** `rom-weaver test` boots a ROM with a separate RetroArch and libretro runtime that the CLI does not embed; its code is in `rom_test` and `emulator_runtime` in `crates/rom-weaver-cli`. The webapp's Emulator page runs self-hosted EmulatorJS cores. See [Native emulator runtime](emulator-runtime.md).
+- **Emulation.** `rom-weaver test` boots a ROM with a separate RetroArch and libretro runtime that the CLI does not embed. Its code is in `rom_test` and `emulator_runtime` in `crates/rom-weaver-cli`. The webapp's Emulator page runs self-hosted EmulatorJS cores. See [Native emulator runtime](emulator-runtime.md).
 - **MCP and discovery.** `packages/rom-weaver-webapp/functions/` holds the Cloudflare Pages Functions. `mcp.js` passes requests to `src/webapp/mcp-server.mjs`, which only searches the documentation and lists formats. Static and Docker deployments do not serve it.
 
 ## Build graph
@@ -227,7 +227,7 @@ The React webapp's presentation layer uses the "loom workbench" design language 
   - the collapsible drawer (`drawer.tsx`, the `.cks` grid-rows pattern; replaces `<details>`), file cards, checksum rows (the whole row is the copy control), the weave meter + recessed progress panels, the step 1 Inputs hero/add-row drop zone, and the `needs-input` directives that point empty sections back to step 1.
 - **Steps.** Every workflow renders numbered loom stages: `1 Inputs`, then per-mode sections (apply: ROM/Patches/Apply; create: Original/Modified/Patch; trim: ROM/Trim).
 - **Theming.** `<html data-theme>` via `packages/rom-weaver-webapp/src/webapp/theme.ts`; the toggle plays the circle-wipe view transition and updates `<meta name="theme-color">`.
-- **Localization.** UI chrome strings live in the `ui.*` namespace of `packages/rom-weaver-webapp/src/presentation/localization/catalog.ts` (de/en/es/pt-br) and are consumed via `useUiLocalizer()` (settings `language` → `createBrowserLocalizer`). Plural ids end in `.one`/`.other` and resolve via `Localizer.messageCount`. The translations themselves live in the `.po` files under `localization/locales/`, which are the source of truth; the `.ts` catalogs beside them are compiled output, untracked, and rebuilt by a Vite plugin on every dev, build, preview, and vitest run. Only the English catalog is in the main bundle; every other locale is its own chunk, fetched the first time the locale resolves. The boot gate in `webapp.ts` preloads the active locale so the first render is translated, and `useUiLocalizer()` re-issues the localizer when a catalog lands. A test that reads translated text synchronously calls `preloadCatalog(locale)` first.
+- **Localization.** English UI strings live in `packages/rom-weaver-webapp/src/presentation/localization/messages.ts`, with the chrome under `ui.*` ids. Code consumes them via `useUiLocalizer()` (settings `language` → `createBrowserLocalizer`). Plurals are ICU `{count, plural, ...}` messages resolved by `Localizer.messageCount`. `lingui extract` copies the English into `en.po`. The translations live only in the other `.po` files under `localization/locales/`. German and Spanish are complete; a missing Brazilian Portuguese, Indonesian, or French message compiles to English. The [development guide](development.md#translations) covers updating them. The `.ts` catalogs beside them are untracked compiled output. A Vite plugin rebuilds them on every dev, build, preview, and vitest run. Only the English catalog is in the main bundle. Every other locale is its own chunk, fetched the first time the locale resolves. The boot gate in `webapp.ts` preloads the active locale so the first render is translated. `useUiLocalizer()` re-issues the localizer when a catalog lands. A test that reads translated text synchronously calls `preloadCatalog(locale)` first.
 - **Test hooks.** Browser tests rely on the `rom-weaver-*` element ids and a few structural classes (`.card`/`.file`, `.ck`/`.ck-k`/`.ck-v`, `.meter`/`.track`, `.outopts .cks-head`, `.rw-modal.select-modal .seltree`); keep them when touching the markup.
 
 ## Testing
@@ -242,7 +242,17 @@ The React webapp's presentation layer uses the "loom workbench" design language 
 
 The live app's axe-core audit runs from `packages/rom-weaver-webapp/scripts/run-webapp-e2e.mjs` against the served production build and covers every workflow tab plus Settings, candidate selection, reset confirmation, patch editing and reordering, and every guided Apply/Create step in both themes at desktop and mobile sizes. The Chromium pass also unions CSS usage across those states and enforces the unused-byte budget in `packages/rom-weaver-webapp/performance-budgets.json`; WebKit runs the same accessibility states without Chromium-only CSS coverage.
 
-CI (`.github/workflows/ci.yml`) runs fmt, clippy `-D warnings`, typegen drift checks, wasm-target checks, the Rust test suite, the WASM build, and the repository/webapp lint, test, and build gates. Jobs are selected by change classification; main and release paths run the full matrix. `.config/lefthook.yml` selects workspace-wide formatting, static-analysis, typegen, dependency-policy, and WASM checks from staged paths. It does not replace the full CI test and build suite.
+CI (`.github/workflows/ci.yml`) runs these checks:
+
+- fmt
+- clippy `-D warnings`
+- typegen drift checks
+- wasm-target checks
+- the Rust test suite
+- the WASM build
+- the repository/webapp lint, test, and build gates
+
+Jobs are selected by change classification. Pushes to `main` skip the full native tier and WebKit E2E. The nightly schedule, manual runs, and the release pull request cover them ([CI jobs](ci.md#jobs)). `.config/lefthook.yml` selects workspace-wide formatting, static-analysis, typegen, dependency-policy, and WASM checks from staged paths. It does not replace the full CI test and build suite.
 
 ## Other docs
 

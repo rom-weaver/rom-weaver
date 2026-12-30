@@ -17,31 +17,29 @@ use tracing::trace;
 
 use crate::{
     Commands, HeaderCommands, PatchCommands, Result, RomWeaverError, RunCommandOptions,
-    SaveCommands, SaveConvertCommand, run_command_outcome,
+    SaveCommands, SaveConvertCommand, WeaveCommands, run_command_outcome,
 };
 
+/// Adds the `-` forms and `--stdin-name` to the native help. The notes extend each flag's own
+/// help, so what the flag means is written once, on the argument.
 pub(crate) fn decorate(command: clap::Command) -> clap::Command {
     let command = [
-        ("extract", "Output directory; - writes the one extracted file to stdout"),
-        ("compress", "Output path; - writes the result to stdout (requires --format)"),
-        ("convert", "Output path; its extension sets the format. - writes the result to stdout (requires --format)"),
+        ("extract", "- writes the one extracted file to stdout"),
+        ("compress", "- writes the result to stdout (requires --format)"),
+        ("convert", "- writes the result to stdout (requires --format)"),
     ]
     .into_iter()
-    .fold(command, |command, (name, output_help)| {
+    .fold(command, |command, (name, output_note)| {
         command.mut_subcommand(name, |command| {
             command
                 .arg(clap::Arg::new("stdin_name").long("stdin-name").value_name("NAME")
-                    .help("Filename for input - (default: stdin.bin); one filename, no directories"))
-                .mut_arg("input", |arg| arg.help("Input path; - reads stdin using a temporary file"))
-                .mut_arg("output", |arg| arg.help(output_help))
+                    .help("Filename for input -; one filename, no directories [default: stdin.bin]"))
+                .mut_arg("input", |arg| append_help(arg, "- reads stdin using a temporary file"))
+                .mut_arg("output", |arg| append_help(arg, output_note))
         })
     });
     command
-        .mut_subcommand("trim", |command| {
-            command.mut_arg("output", |arg| {
-                arg.help("Output path; - writes one completed binary file to stdout. Only valid with a single trimmable input")
-            })
-        })
+        .mut_subcommand("trim", decorate_output)
         .mut_subcommand("legacy-weave-apply", decorate_output)
         .mut_subcommand("patch", |command| {
             command
@@ -55,8 +53,20 @@ pub(crate) fn decorate(command: clap::Command) -> clap::Command {
                 .mut_subcommand("add", decorate_output)
                 .mut_subcommand("repair", decorate_output)
         })
+        .mut_subcommand("weave", |command| {
+            command.mut_subcommand("create", |command| {
+                command.mut_arg("output", |arg| {
+                    arg.help("Where to write the weave, or - for stdout. Name it rom-weaver-weave.json, or add .gz or .zst to compress it")
+                })
+            })
+        })
         .mut_subcommand("save", |command| {
             command
+                .mut_subcommand("create", |command| {
+                    command.mut_arg("output", |arg| {
+                        arg.help("Where to write the new save, or - for stdout. Required unless --dry-run is used")
+                    })
+                })
                 .mut_subcommand("set", decorate_output)
                 .mut_subcommand("convert", |command| {
                     command.mut_arg("output", |arg| {
@@ -71,8 +81,14 @@ pub(crate) fn decorate(command: clap::Command) -> clap::Command {
 
 fn decorate_output(command: clap::Command) -> clap::Command {
     command.mut_arg("output", |arg| {
-        arg.help("Output path; - writes one completed binary file to stdout")
+        append_help(arg, "- writes one completed binary file to stdout")
     })
+}
+
+/// Adds the stream note after the command's help, which says what the path is for.
+fn append_help(arg: clap::Arg, note: &str) -> clap::Arg {
+    let help = arg.get_help().map(ToString::to_string).unwrap_or_default();
+    arg.help(format!("{help}. {note}"))
 }
 
 /// A memory card can hold several saves, so standard output might not take them all.
@@ -109,6 +125,10 @@ fn stdout_requested(command: &Commands) -> bool {
         }
         Commands::Trim(args) => args.output.as_deref() == Some(Path::new("-")),
         Commands::Save(SaveCommands::Set(args)) => args.output.as_deref() == Some(Path::new("-")),
+        Commands::Save(SaveCommands::Create(args)) => {
+            args.output.as_deref() == Some(Path::new("-"))
+        }
+        Commands::Bundle(WeaveCommands::Create(args)) => args.output == Path::new("-"),
         Commands::Save(SaveCommands::Convert(args)) => {
             args.output.as_deref() == Some(Path::new("-"))
         }
@@ -133,14 +153,7 @@ pub(crate) fn run(
 ) -> ExitCode {
     let command_name = crate::CliApp::command_name(&command);
     if let Err(error) = validate(&command, &options, stdin_name) {
-        report_error(
-            &reporter,
-            options.json,
-            command_name,
-            "cli.invalid_stream",
-            &error,
-            2,
-        );
+        report_error(&reporter, command_name, "cli.invalid_stream", &error, 2);
         return ExitCode::from(2);
     }
     crate::init_logging(options.log_level, options.dep_trace, options.json);
@@ -153,43 +166,28 @@ pub(crate) fn run(
     ) {
         Ok(status) => status,
         Err(error) => {
-            report_error(
-                &reporter,
-                options.json,
-                command_name,
-                "cli.stream",
-                &error,
-                1,
-            );
-            ExitCode::FAILURE
+            let status = rom_weaver_core::failure_exit_code(Some(error.kind()), error.code());
+            report_error(&reporter, command_name, "cli.stream", &error, status);
+            ExitCode::from(status)
         }
     }
 }
 
 fn report_error(
     reporter: &Arc<dyn ProgressSink>,
-    json: bool,
     command: &str,
     code: &str,
     error: &RomWeaverError,
     status: u8,
 ) {
-    if json {
-        let mut event =
-            crate::native_output::error_event(command, "stream", code, &error.to_string(), status);
-        if event.status == OperationStatus::Failed {
-            event.error_kind = Some(error.kind());
-            event.error_code = error.code().map(str::to_owned);
-            event.error_fields = error.fields_json();
-        }
-        reporter.emit(event);
-    } else {
-        let message = error.to_string();
-        crate::render::write_stderr(format_args!(
-            "error: {}\n",
-            crate::render::display_text(crate::render::human_error_text(&message))
-        ));
+    let mut event =
+        crate::native_output::error_event(command, "stream", code, &error.to_string(), status);
+    if event.status == OperationStatus::Failed {
+        event.error_kind = Some(error.kind());
+        event.error_code = error.code().map(str::to_owned);
+        event.error_fields = error.fields_json();
     }
+    reporter.emit(event);
 }
 
 #[cfg(test)]
@@ -230,7 +228,9 @@ fn validate(command: &Commands, options: &RunCommandOptions, name: Option<&str>)
             "output - cannot be combined with --json, --jsonl, or --dry-run",
         ));
     }
-    if io::stdout().is_terminal() {
+    // A weave is JSON text, which a terminal can show.
+    let writes_text = matches!(command, Commands::Bundle(WeaveCommands::Create(_)));
+    if !writes_text && io::stdout().is_terminal() {
         return Err(invalid(
             "refusing to write binary data to a terminal; redirect stdout or use an output path",
         ));
@@ -244,7 +244,41 @@ fn validate(command: &Commands, options: &RunCommandOptions, name: Option<&str>)
         Commands::Convert(args) if is_missing_format(args.format.as_deref()) => {
             return Err(invalid("convert output - requires --format FORMAT"));
         }
-        Commands::Patch(PatchCommands::Create(args)) => {
+        Commands::Patch(patch) => validate_patch_stdout(patch)?,
+        Commands::Trim(args) if args.in_place || args.extension.is_some() => {
+            return Err(invalid(
+                "trim output - cannot use --in-place or --extension",
+            ));
+        }
+        Commands::Save(SaveCommands::Set(args)) if args.dry_run => {
+            return Err(invalid("output - cannot be combined with --dry-run"));
+        }
+        Commands::Save(SaveCommands::Create(args)) if args.dry_run => {
+            return Err(invalid("output - cannot be combined with --dry-run"));
+        }
+        Commands::Bundle(WeaveCommands::Create(args)) if args.bundle.is_some() => {
+            return Err(invalid(
+                "weave create output - cannot use --weave, which writes a second file",
+            ));
+        }
+        Commands::Save(SaveCommands::Convert(args)) if args.format == SaveLayout::N64Files => {
+            return Err(invalid(
+                "n64-files writes several files; output - takes one",
+            ));
+        }
+        Commands::Save(SaveCommands::Convert(args)) if writes_one_file_per_save(args) => {
+            return Err(invalid(
+                "this format writes one file per save; output - takes one",
+            ));
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+fn validate_patch_stdout(command: &PatchCommands) -> Result<()> {
+    match command {
+        PatchCommands::Create(args) => {
             if args.plan || args.checksum_name {
                 return Err(invalid(
                     "patch create output - cannot use --plan or --checksum-name",
@@ -254,7 +288,7 @@ fn validate(command: &Commands, options: &RunCommandOptions, name: Option<&str>)
                 return Err(invalid("patch create output - requires --format FORMAT"));
             }
         }
-        Commands::Patch(PatchCommands::Apply(args)) => {
+        PatchCommands::Apply(args) => {
             if args.tui || args.emit_bundle.is_some() || !args.msu1.is_empty() {
                 return Err(invalid(
                     "patch apply output - cannot use --tui, --emit-weave, or --msu1",
@@ -266,29 +300,9 @@ fn validate(command: &Commands, options: &RunCommandOptions, name: Option<&str>)
                 ));
             }
         }
-        Commands::Patch(PatchCommands::Undo(args)) => {
-            if !args.no_compress && args.compress_format.is_none() {
-                return Err(invalid(
-                    "PPF undo output - requires --no-compress or --compress-format FORMAT",
-                ));
-            }
-        }
-        Commands::Trim(args) if args.in_place || args.extension.is_some() => {
+        PatchCommands::Undo(args) if !args.no_compress && args.compress_format.is_none() => {
             return Err(invalid(
-                "trim output - cannot use --in-place or --extension",
-            ));
-        }
-        Commands::Save(SaveCommands::Set(args)) if args.dry_run => {
-            return Err(invalid("output - cannot be combined with --dry-run"));
-        }
-        Commands::Save(SaveCommands::Convert(args)) if args.format == SaveLayout::N64Files => {
-            return Err(invalid(
-                "n64-files writes several files; output - takes one",
-            ));
-        }
-        Commands::Save(SaveCommands::Convert(args)) if writes_one_file_per_save(args) => {
-            return Err(invalid(
-                "this format writes one file per save; output - takes one",
+                "patch undo output - requires --no-compress or --compress-format FORMAT",
             ));
         }
         _ => {}
@@ -307,6 +321,7 @@ fn run_staged(
     let stdin = stdin_count(&command) != 0;
     let staging = StagingDir::new()?;
     let mut reporter = reporter;
+    let mut staged_input = None;
     if stdin {
         let input_dir = staging.0.join("input");
         fs::create_dir(&input_dir)?;
@@ -316,6 +331,7 @@ fn run_staged(
         crate::stdin_input::copy_stdin(&mut output)?;
         drop(output);
         // The staged copy is an internal detail; reports name it `stdin`.
+        staged_input = Some(path.display().to_string());
         reporter = Arc::new(StdinPathSink {
             inner: reporter,
             staged: path.display().to_string(),
@@ -344,17 +360,14 @@ fn run_staged(
     fs::create_dir(&out_dir)?;
     let payload = out_dir.join("payload");
     let mut fallback = None;
-    let mut unchanged_save = None;
-    let reports_repair_warnings = match &command {
-        Commands::Header(HeaderCommands::Repair(_)) => true,
-        Commands::Patch(PatchCommands::Apply(args)) => args.repair_checksum,
-        _ => false,
-    };
     match &mut command {
         Commands::Extract(args) => args.output = out_dir.clone(),
         Commands::Compress(args) => args.output = payload.clone(),
         Commands::Convert(args) => args.output = payload.clone(),
-        Commands::Patch(PatchCommands::Apply(args)) => args.output = Some(payload.clone()),
+        Commands::Patch(PatchCommands::Apply(args)) => {
+            args.output = Some(payload.clone());
+            args.writes_stdout = binary_stdout;
+        }
         Commands::Patch(PatchCommands::Create(args)) => {
             args.output = Some(payload.clone());
             fallback = Some(payload.clone());
@@ -367,9 +380,12 @@ fn run_staged(
         Commands::Header(HeaderCommands::Add(args)) => args.output = payload.clone(),
         Commands::Header(HeaderCommands::Repair(args)) => args.output = payload.clone(),
         Commands::Save(SaveCommands::Set(args)) => {
-            unchanged_save = Some(args.input.clone());
             args.output = Some(payload.clone());
-            fallback = Some(payload.clone());
+        }
+        Commands::Save(SaveCommands::Create(args)) => args.output = Some(payload.clone()),
+        // This name writes plain JSON and draws no warning about the file name.
+        Commands::Bundle(WeaveCommands::Create(args)) => {
+            args.output = out_dir.join("rom-weaver-weave.json");
         }
         Commands::Save(SaveCommands::Convert(args)) => {
             args.output = Some(payload.clone());
@@ -391,35 +407,12 @@ fn run_staged(
         return Ok(ExitCode::from(outcome.exit_code));
     }
     let terminal = terminal.lock().unwrap_or_else(|error| error.into_inner());
-    // The success report is withheld to keep stdout for the ROM, so its warnings go to stderr.
-    if reports_repair_warnings {
-        let warnings = terminal
-            .as_ref()
-            .and_then(|event: &ProgressEvent| event.details.as_ref())
-            .and_then(|details| details.get("warnings"))
-            .and_then(serde_json::Value::as_array);
-        for warning in warnings
-            .into_iter()
-            .flatten()
-            .filter_map(serde_json::Value::as_str)
-        {
-            crate::render::write_stderr(format_args!(
-                "warning: {}\n",
-                crate::render::display_text(warning)
-            ));
-        }
-    }
-    if let Some(input) = unchanged_save
-        && terminal
-            .as_ref()
-            .and_then(|event: &ProgressEvent| event.details.as_ref())
-            .and_then(|details| details.pointer("/save_editor/result/preview/changed"))
-            .and_then(serde_json::Value::as_bool)
-            == Some(false)
-    {
-        let mut source = File::open(input)?;
-        let mut output = File::create_new(&payload)?;
-        copy_cancelable(&mut source, &mut output, &process_cancellation_token())?;
+    // The success report is withheld to keep stdout for the output. Its warnings go to stderr.
+    if let Some(event) = terminal.as_ref() {
+        crate::render::write_report_warnings(event, |warning| match &staged_input {
+            Some(staged) => warning.replace(staged, "stdin"),
+            None => warning.to_owned(),
+        });
     }
     let fallback_files = fallback.map(|path| vec![serde_json::json!({ "path": path })]);
     let files = terminal
@@ -581,7 +574,9 @@ impl ProgressSink for BinaryProgressSink {
                     | "patch-create"
                     | "trim"
                     | "save-set"
+                    | "save-create"
                     | "save-convert"
+                    | "weave-create"
                     | "patch-undo"
                     | "header-remove"
                     | "header-add"

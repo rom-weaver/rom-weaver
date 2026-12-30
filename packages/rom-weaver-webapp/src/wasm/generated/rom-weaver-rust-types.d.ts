@@ -384,7 +384,7 @@ export type PatchValidationPlan = { plan: boolean, per_patch: Array<PatchPlanVer
 export type ProbeCommand = { input: string, split_bin?: boolean, trim_members?: boolean, disc_id?: boolean,
 /**
  * Read a cartridge ROM's internal header into `details.rom_info`. The command line always
- * does. Hosts ask for it, because checking the header's checksum reads the whole ROM.
+ * does. It is opt-in elsewhere, because checking the header's checksum reads the whole ROM.
  */
 rom_info?: boolean, parent?: string, select?: Array<string>, filter?: Array<FilterKind>, no_extract?: boolean, no_ignore?: boolean, };
 
@@ -406,9 +406,17 @@ alternate_names?: Array<string>,
  * partial check (a patch's source crc32, say) reads every other checksum
  * and the size from here.
  */
-expected_components?: Array<IdentifyComponent>, game_id?: string, region?: string, language?: string, disc_number?: number, revision?: string, parent?: string, };
+expected_components?: Array<IdentifyComponent>,
+/**
+ * ROM hack website pages for this title: direct pages, or searches when none is known.
+ */
+hack_links?: Array<IdentifyHackLink>, game_id?: string, region?: string, language?: string, disc_number?: number, revision?: string, parent?: string, };
 
 export type IdentifyProvenance = { source: string, source_name?: string, source_url?: string, source_commit?: string, license?: string, };
+
+export type IdentifyHackLink = { site: string, label: string, url: string, kind: IdentifyHackLinkKind, };
+
+export type IdentifyHackLinkKind = "direct" | "search";
 
 export type IdentifyLookupResult = { status: IdentifyStatus, matches: Array<IdentifyTitleMatch>, };
 
@@ -472,6 +480,8 @@ export type IdentifyTitleSearchResult = { matches: Array<IdentifyTitleSearchMatc
 
 export type IdentifyDatabaseDirCommand = { database_dir?: string, };
 
+export type SetupCommand = { database_dir?: string, from?: string, force?: boolean, };
+
 export type IdentifyDatabaseSystemCommand = { system: string, database_dir?: string, };
 
 export type IdentifyDatabaseGroupCommand = { group: string, from?: string, database_dir?: string, };
@@ -482,13 +492,21 @@ export type IdentifyDatabaseInstallCommand = { system?: string, all?: boolean, f
 
 export type IdentifyDatabaseUpdateCommand = { system?: string, from?: string, database_dir?: string, };
 
-export type IdentifyDatabaseCommands = { "type": "list", "args": IdentifyDatabaseDirCommand } | { "type": "status", "args": IdentifyDatabaseDirCommand } | { "type": "path", "args": IdentifyDatabaseDirCommand } | { "type": "remove", "args": IdentifyDatabaseSystemCommand } | { "type": "import-redump", "args": IdentifyDatabaseImportCommand } | { "type": "install-all", "args": IdentifyDatabaseDirCommand } | { "type": "install-group", "args": IdentifyDatabaseGroupCommand } | { "type": "install", "args": IdentifyDatabaseInstallCommand } | { "type": "update", "args": IdentifyDatabaseUpdateCommand };
+export type IdentifyDatabaseCommands = { "type": "list", "args": IdentifyDatabaseDirCommand } | { "type": "status", "args": IdentifyDatabaseDirCommand } | { "type": "path", "args": IdentifyDatabaseDirCommand } | { "type": "remove", "args": IdentifyDatabaseSystemCommand } | { "type": "import-redump", "args": IdentifyDatabaseImportCommand } | { "type": "install-all", "args": SetupCommand } | { "type": "install-group", "args": IdentifyDatabaseGroupCommand } | { "type": "install", "args": IdentifyDatabaseInstallCommand } | { "type": "update", "args": IdentifyDatabaseUpdateCommand };
 
 export type IdentifySubcommands = { "type": "database", "args": IdentifyDatabaseCommands };
 
-export type IdentifyCommand = { input?: string, hash?: Array<string>, size?: bigint, database?: Array<string>, system?: string, name?: string, title_index?: string, limit?: number, offline?: boolean, database_dir?: string, exhaustive_database_search?: boolean, subcommand?: IdentifySubcommands, no_trim_fix?: boolean, threads?: ThreadBudget, select?: Array<string>, filter?: Array<FilterKind>, no_extract?: boolean, no_ignore?: boolean, };
+export type IdentifyCommand = { input?: string, hash?: Array<string>, size?: bigint, database?: Array<string>,
+/**
+ * ROM hack link data that the browser stages; the native CLI finds its installed copy.
+ */
+hack_links?: string, system?: string, name?: string, title_index?: string, limit?: number, offline?: boolean, database_dir?: string, exhaustive_database_search?: boolean, subcommand?: IdentifySubcommands, no_trim_fix?: boolean, select?: Array<string>, filter?: Array<FilterKind>, no_extract?: boolean, no_ignore?: boolean, threads?: ThreadBudget, };
 
-export type IngestCommand = { input: string, output: string, database?: Array<string>, select?: Array<string>,
+export type IngestCommand = { input: string, output: string, database?: Array<string>,
+/**
+ * ROM hack link data that the browser stages; the native CLI finds its installed copy.
+ */
+hack_links?: string, select?: Array<string>,
 /**
  * Optional loose patch names to match against `source` without ingesting it. This keeps the
  * browser's sibling-sidecar lookup on the ingest command surface while reusing Rust's matcher.
@@ -516,14 +534,14 @@ records: Array<CheatRecord>,
  */
 exportPatches?: boolean, };
 
-export type CompressCommand = { rvz_block_size?: number, input: Array<string>, entry_names?: Array<string>, format?: string, output: string, codec?: Array<string>, level?: CompressionLevelProfile, parent?: string, force?: boolean, dry_run?: boolean, threads?: ThreadBudget, };
+export type CompressCommand = { input: Array<string>, entry_names?: Array<string>, format?: string, output: string, codec?: Array<string>, level?: CompressionLevelProfile, rvz_block_size?: number, parent?: string, force?: boolean, dry_run?: boolean, threads?: ThreadBudget, };
 
 export type TrimCommand = { input: Array<string>, output?: string, extension?: string, in_place?: boolean, dry_run?: boolean, revert?: boolean, recursive?: boolean, filter?: Array<FilterKind>,
 /**
  * `--filter` has no "off" value, so this stays the visible way to disable
  * the ROM filter entirely (and keeps older scripts working).
  */
-rom_filter?: boolean, no_extract?: boolean, revert_marker?: boolean, threads?: ThreadBudget, force?: boolean, };
+rom_filter?: boolean, no_extract?: boolean, select?: Array<string>, revert_marker?: boolean, force?: boolean, threads?: ThreadBudget, };
 
 export type PatchApplyCommand = { input: string, select?: Array<string>, target?: string, filter?: Array<FilterKind>, no_extract?: boolean, no_ignore?: boolean, patches?: Array<string>, patch_select?: Array<string>, output?: string, weave?: string, with_patches?: Array<string>, without_patches?: Array<string>, without_cheats?: boolean, no_compress?: boolean, compress_format?: string, compress_codec?: Array<string>, compress_level?: CompressionLevelProfile, assume_in?: Array<string>, expect_in?: Array<string>, patch_header?: Array<PatchApplyHeaderMode>, patch_basis?: Array<PatchBasisMode>,
 /**
@@ -565,11 +583,11 @@ export type PatchValidateCommand = { input: string, select?: Array<string>, filt
  */
 strip_header?: boolean, n64_byte_order?: PatchN64ByteOrderMode, ignore_checksum_validation?: boolean, independent?: boolean, plan?: boolean, patch_basis?: Array<PatchBasisMode>, default_patch_basis?: PatchBasisMode, patch_input_check?: Array<string>, patch_output_check?: Array<string>, threads?: ThreadBudget, };
 
-export type PatchCreateCommand = { original: string, modified?: string, format?: string, output?: string, plan?: boolean, ignore_checksum_validation?: boolean, checksum_name?: boolean, assume_in?: Array<string>, codes?: Array<string>, code_system?: string, code_kind?: string, threads?: ThreadBudget, solid_system?: string, solid_game?: string, solid_hack?: string, solid_version?: string, solid_author?: string, solid_contact?: string, solid_comment?: string, solid_extended?: boolean, ppf_undo?: boolean, xdelta_secondary?: string, force?: boolean, };
+export type PatchCreateCommand = { original: string, modified?: string, format?: string, output?: string, plan?: boolean, ignore_checksum_validation?: boolean, checksum_name?: boolean, assume_in?: Array<string>, codes?: Array<string>, code_system?: string, code_kind?: string, solid_system?: string, solid_game?: string, solid_hack?: string, solid_version?: string, solid_author?: string, solid_contact?: string, solid_comment?: string, solid_extended?: boolean, ppf_undo?: boolean, xdelta_secondary?: string, force?: boolean, threads?: ThreadBudget, };
 
 export type PatchCommands = { "type": "apply", "args": PatchApplyCommand } | { "type": "validate", "args": PatchValidateCommand } | { "type": "create", "args": PatchCreateCommand } | { "type": "undo", "args": PpfUndoCommand };
 
-export type PpfUndoCommand = { rom: string, patch: string, output: string, target?: string, select?: Array<string>, patch_select?: Array<string>, no_extract?: boolean, no_ignore?: boolean, no_compress?: boolean, compress_format?: string, compress_codec?: Array<string>, compress_level?: CompressionLevelProfile, threads?: ThreadBudget, force?: boolean, };
+export type PpfUndoCommand = { rom: string, patch: string, output: string, target?: string, select?: Array<string>, patch_select?: Array<string>, no_extract?: boolean, no_ignore?: boolean, no_compress?: boolean, compress_format?: string, compress_codec?: Array<string>, compress_level?: CompressionLevelProfile, force?: boolean, threads?: ThreadBudget, };
 
 export type ChdVerifyCommand = { input: string, parent?: string, threads?: ThreadBudget, };
 
@@ -623,9 +641,13 @@ bad_tracks: Array<number>,
 /**
  * Input files that are not part of the pack.
  */
-ignored: Array<string>, };
+ignored: Array<string>,
+/**
+ * The `ignored` files that look like pack files, which the user is told about.
+ */
+skipped: Array<string>, };
 
-export type LplCommand = { input: Array<string>, output: string, threads?: ThreadBudget, db_name?: string, path_prefix?: string, allow_unidentified?: boolean, database?: Array<string>, system?: string, database_dir?: string, };
+export type LplCommand = { input: Array<string>, output: string, force?: boolean, db_name?: string, path_prefix?: string, allow_unidentified?: boolean, database?: Array<string>, system?: string, database_dir?: string, threads?: ThreadBudget, };
 
 export type RetroArchPlaylistItem = {
 /**
@@ -651,7 +673,7 @@ export type PlaylistCommand = {
 /**
  * Browser inputs MUST map original logical paths to their staged paths explicitly.
  */
-staged_paths?: { [key in string]: string }, input: Array<string>, output?: string, name?: string, layout?: PlaylistLayout, mode?: TransferMode, rename?: boolean, compress?: boolean, codec?: string, no_sort?: boolean, flat?: boolean,
+staged_paths?: { [key in string]: string }, input: Array<string>, output?: string, name?: string, layout?: PlaylistLayout, mode?: TransferMode, rename?: boolean, compress?: boolean, codec?: string, no_sort?: boolean, flat?: boolean, force?: boolean,
 /**
  * Plan renaming the discs `<game> (Disc N)` where they are, for the browser to carry out.
  * Only a dry run accepts it.
@@ -734,13 +756,13 @@ export type BlankCopierHeader = "snes" | "pce";
 
 export type N64ByteOrderTarget = "z64" | "v64" | "n64";
 
-export type HeaderRemoveCommand = { input: string, output: string, select?: Array<string>, no_extract?: boolean, no_ignore?: boolean, threads?: ThreadBudget, force?: boolean, };
+export type HeaderRemoveCommand = { input: string, output: string, select?: Array<string>, no_extract?: boolean, no_ignore?: boolean, force?: boolean, threads?: ThreadBudget, };
 
-export type HeaderAddCommand = { input: string, output: string, from?: string, blank?: BlankCopierHeader, select?: Array<string>, no_extract?: boolean, no_ignore?: boolean, threads?: ThreadBudget, force?: boolean, };
+export type HeaderAddCommand = { input: string, output: string, from?: string, blank?: BlankCopierHeader, select?: Array<string>, no_extract?: boolean, no_ignore?: boolean, force?: boolean, threads?: ThreadBudget, };
 
-export type N64ByteOrderCommand = { input: string, output: string, to: N64ByteOrderTarget, select?: Array<string>, no_extract?: boolean, no_ignore?: boolean, threads?: ThreadBudget, force?: boolean, };
+export type N64ByteOrderCommand = { input: string, output: string, to: N64ByteOrderTarget, select?: Array<string>, no_extract?: boolean, no_ignore?: boolean, force?: boolean, threads?: ThreadBudget, };
 
-export type HeaderRepairCommand = { input: string, output: string, select?: Array<string>, no_extract?: boolean, no_ignore?: boolean, threads?: ThreadBudget, force?: boolean, };
+export type HeaderRepairCommand = { input: string, output: string, select?: Array<string>, no_extract?: boolean, no_ignore?: boolean, force?: boolean, threads?: ThreadBudget, };
 
 export type HeaderCommands = { "type": "remove", "args": HeaderRemoveCommand } | { "type": "add", "args": HeaderAddCommand } | { "type": "repair", "args": HeaderRepairCommand } | { "type": "n64-byte-order", "args": N64ByteOrderCommand };
 
@@ -776,7 +798,7 @@ export type RomHeaderInfo = {
 /**
  * Stable system id: `nes`, `fds`, `snes`, `game-boy`, `game-boy-color`, `gba`, `n64`, `nds`,
  * `mega-drive`, `master-system`, `game-gear`, `atari-7800`, `atari-lynx`,
- * `neo-geo-pocket`, `neo-geo-pocket-color` or `virtual-boy`.
+ * `neo-geo-pocket`, `neo-geo-pocket-color`, `pc-engine` or `virtual-boy`.
  */
 system: string, system_name: string,
 /**
@@ -876,17 +898,17 @@ export type SaveCreateCommand = { game?: string, template?: string, assignments?
 
 export type SaveListGamesCommand = Record<symbol, never>;
 
-export type SaveInspectCommand = { input: string, game?: string, rom_sha1?: string, raw_save?: boolean, };
+export type SaveInspectCommand = { input: string, raw_save?: boolean, game?: string, rom_sha1?: string, };
 
 export type SaveGetCommand = { input: string, field: string, game?: string, rom_sha1?: string, };
 
-export type SaveSetCommand = { input: string, assignments: Array<string>, output?: string, game?: string, rom_sha1?: string, dry_run?: boolean, force?: boolean, };
+export type SaveSetCommand = { input: string, assignments: Array<string>, output?: string, dry_run?: boolean, force?: boolean, game?: string, rom_sha1?: string, };
 
 export type SaveExportSchemaCommand = { input?: string, game?: string, rom_sha1?: string, };
 
 export type SaveLayout = "raw" | "dsv" | "sps" | "gsv" | "gme" | "vgs" | "vmp" | "n64-srm" | "n64-files" | "mcs" | "psv" | "ps2" | "psu" | "gci" | "saturn-32k" | "saturn-64k" | "retroarch";
 
-export type SaveSystem = "nes" | "snes" | "gb" | "gba" | "nds" | "n64" | "psx" | "ps2" | "saturn" | "genesis" | "sms" | "gamecube";
+export type SaveSystem = "nes" | "snes" | "gb" | "gba" | "nds" | "n64" | "psx" | "ps2" | "saturn" | "genesis" | "sms" | "gamecube" | "pce" | "vb" | "ngp" | "ws";
 
 export type SaveConvertCommand = { input: Array<string>, format: SaveLayout, system?: SaveSystem, output?: string, size?: number, fill?: number, truncate?: boolean, swap_words?: boolean, split_paks?: boolean, template?: string, rom?: string, force?: boolean, };
 
@@ -1141,7 +1163,7 @@ output_checks?: WeaveChecks | null,
  */
 warnings: Array<string>, };
 
-export type WeaveParseCommand = { input: string, select?: Array<string>, filter?: Array<FilterKind>, no_extract?: boolean, output?: string, threads?: ThreadBudget, };
+export type WeaveParseCommand = { input: string, select?: Array<string>, filter?: Array<FilterKind>, no_extract?: boolean, output?: string, force?: boolean, threads?: ThreadBudget, };
 
 export type WeaveCreateCommand = { rom?: string,
 /**
@@ -1172,7 +1194,7 @@ cheats?: Array<WeaveCheatEntry>, output: string, weave?: string, msu1?: Array<st
 /**
  * Optional packaged ROM payload. Checks are still calculated from `rom`.
  */
-weave_rom?: string, no_weave_rom?: boolean, checksum?: Array<string>, threads?: ThreadBudget, force?: boolean, };
+weave_rom?: string, no_weave_rom?: boolean, checksum?: Array<string>, force?: boolean, threads?: ThreadBudget, };
 
 export type WeaveCreateResult = { weave_path: string, archive_path?: string | null,
 /**
@@ -1182,7 +1204,7 @@ weave: RomWeaverWeave, warnings: Array<string>, };
 
 export type WeaveCommands = { "type": "create", "args": WeaveCreateCommand } | { "type": "parse", "args": WeaveParseCommand };
 
-export type PlanExtractBatchCommand = { job_sizes?: Array<bigint>, threads?: ThreadBudget, max_concurrency?: number | null, total_memory_bytes?: bigint | null, memory_ceiling_bytes?: bigint | null, };
+export type PlanExtractBatchCommand = { job_sizes?: Array<bigint>, max_concurrency?: number | null, total_memory_bytes?: bigint | null, memory_ceiling_bytes?: bigint | null, threads?: ThreadBudget, };
 
 export type CommandResultDetails = { ingest?: IngestResult | null, identify?: IdentifyResult | null, identifyTitles?: IdentifyTitleSearchResult | null, cheats?: CheatCommandResult | null,
 /**

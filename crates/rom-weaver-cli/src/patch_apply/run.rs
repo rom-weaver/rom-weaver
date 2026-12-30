@@ -18,6 +18,7 @@ struct PatchApplyRun {
     weave_resolution: Option<WeaveApplyResolution>,
     original_input: PathBuf,
     local_weave: Option<PathBuf>,
+    msu1_sources: Vec<PathBuf>,
     patch_step_metadata: Vec<PatchApplyStepMetadata>,
     weave_step_metadata_selected: bool,
     direct_has_step_selectors: bool,
@@ -64,8 +65,13 @@ struct PatchApplyRun {
     #[cfg(not(target_arch = "wasm32"))]
     skipped_weave_cheats: Vec<SkippedWeaveCheat>,
     cheat_summary: Option<CheatApplySummary>,
+    hash_for_emit: bool,
+    // Set when the input resolved through exactly one archive.
+    input_extract_dir: Option<PathBuf>,
     // Set by `publish_patch_apply_output` when the run succeeds.
     terminal_output: Option<PathBuf>,
+    guess_notes: Vec<String>,
+    emit_checks: Option<Result<EmitWeaveChecks>>,
 }
 
 impl PatchApplyRun {
@@ -81,6 +87,7 @@ impl PatchApplyRun {
         ];
         sources.extend(self.local_weave.iter().cloned());
         sources.extend(self.args.patches.iter().cloned());
+        sources.extend(self.msu1_sources.iter().cloned());
         sources.extend(self.rom_member_inputs.values().cloned());
         for patch in &self.resolved_patches {
             sources.extend([patch.source.clone(), patch.resolved.clone()]);
@@ -107,7 +114,7 @@ impl PatchApplyRun {
         for step in steps {
             sources.extend([step.patch.source.clone(), step.patch.resolved.clone()]);
         }
-        CliApp::ensure_patch_output_preserves_sources(&self.output, &sources)
+        CliApp::ensure_patch_output_preserves_sources(&self.output, &sources, None)
             .and_then(|()| ensure_output_available(&self.output, self.args.force))
             .map_err(|error| self.fail_error("validate", error))
     }
@@ -165,6 +172,13 @@ struct PatchApplyOutputPaths {
     disc_track_overrides: Vec<CreateInputOverride>,
 }
 
+/// Destination and staged sources for publishing an inferred patch output.
+struct PatchApplyInferredPublish<'a> {
+    destination: &'a mut PathBuf,
+    source: &'a Path,
+    compressed_parts: Option<&'a [PathBuf]>,
+}
+
 impl CliApp {
     /// The body of `patch apply` after weave resolution: `args` is a plain,
     /// fully-merged command.
@@ -172,12 +186,35 @@ impl CliApp {
         &self,
         inputs: RunPatchApplyResolvedInputs<'_>,
     ) -> OperationReport {
+        let rom = inputs.original_input.clone();
+        let downloaded_names = inputs
+            .weave_resolution
+            .as_ref()
+            .map(|resolution| &resolution.downloaded_patch_names);
+        let patches: Vec<PathBuf> = inputs
+            .args
+            .patches
+            .iter()
+            .map(|patch| {
+                downloaded_names
+                    .and_then(|names| names.get(patch))
+                    .unwrap_or(patch)
+                    .clone()
+            })
+            .collect();
+        let report = self.run_resolved_chain(inputs);
+        Self::name_mismatched_files(report, &rom, &patches)
+    }
+
+    fn run_resolved_chain(&self, inputs: RunPatchApplyResolvedInputs<'_>) -> OperationReport {
         let RunPatchApplyResolvedInputs {
             args,
             weave_resolution,
             original_input,
             local_weave,
-            final_output,
+            msu1_sources,
+            products,
+            emit_checks,
             emit_steps,
             applied_cheats,
         } = inputs;
@@ -190,18 +227,25 @@ impl CliApp {
             Ok(run) => run,
             Err(report) => return *report,
         };
+        run.msu1_sources = msu1_sources;
+        run.hash_for_emit = emit_checks.is_some();
         if let Err(report) = self
             .resolve_patch_apply_route(&mut run)
             .and_then(|()| self.resolve_patch_apply_target(&mut run))
             .and_then(|()| self.resolve_patch_apply_rom_members(&mut run))
             .and_then(|()| self.resolve_patch_apply_patches(&mut run, applied_cheats))
             .and_then(|()| Self::validate_patch_apply_disc_destinations(&run))
-            .and_then(|()| self.validate_patch_apply_z3ds_input(&run))
+            .and_then(|()| self.validate_patch_apply_compression_input(&run))
         {
             return *report;
         }
         let report = self.patch_apply_run_report(&mut run, emit_steps);
-        Self::finish_patch_apply_run(report, run, final_output)
+        if let Some(target) = emit_checks
+            && let Some(checks) = run.emit_checks.take()
+        {
+            *target = checks;
+        }
+        Self::finish_patch_apply_run(report, run, products)
     }
 
     fn validate_patch_apply_disc_destinations(
@@ -223,20 +267,21 @@ impl CliApp {
         .map_err(|error| run.fail_error("validate", error))
     }
 
-    /// Reject a z3ds output for a non-3DS input before any patch work, as `compress` and the dry
-    /// run do. A disc run compresses a sheet, which z3ds never accepts.
-    fn validate_patch_apply_z3ds_input(
+    /// Rejects a z3ds, CSO, or ZSO output that cannot store the input before any patch work, as
+    /// `compress` and the dry run do. A disc run compresses its sheet, which none of them accepts.
+    fn validate_patch_apply_compression_input(
         &self,
         run: &PatchApplyRun,
     ) -> std::result::Result<(), Box<OperationReport>> {
-        if run.is_disc() {
-            return Ok(());
-        }
+        let compressed_input = run
+            .disc_context
+            .as_ref()
+            .map_or(run.resolved_input.as_path(), DiscContext::sheet_path);
         self.plan_patch_apply_compression(
             &run.output,
             &run.resolved_input,
             &run.compression_options,
-            Some(&run.resolved_input),
+            Some(compressed_input),
         )
         .map(|_plan| ())
         .map_err(|error| run.fail_error("compress", error))
@@ -345,6 +390,7 @@ impl CliApp {
             weave_resolution,
             original_input,
             local_weave,
+            msu1_sources: Vec::new(),
             patch_step_metadata,
             weave_step_metadata_selected,
             direct_has_step_selectors,
@@ -385,7 +431,11 @@ impl CliApp {
             #[cfg(not(target_arch = "wasm32"))]
             skipped_weave_cheats: Vec::new(),
             cheat_summary: None,
+            hash_for_emit: false,
+            input_extract_dir: None,
             terminal_output: None,
+            guess_notes: Vec::new(),
+            emit_checks: None,
         })
     }
 
@@ -444,6 +494,20 @@ impl CliApp {
                     patches.push(json!(format!("device code: {}", run.args.codes.join(", "))));
                 }
             }
+            // The plan's output can differ from `--output`, so check the path it settled on.
+            if let Some(output) = report
+                .details
+                .as_ref()
+                .and_then(|details| details.get("output"))
+                .and_then(Value::as_str)
+                && let Err(error) = Self::ensure_patch_output_preserves_sources(
+                    Path::new(output),
+                    &run.msu1_sources,
+                    None,
+                )
+            {
+                report = *run.fail_error("validate", error);
+            }
             return Err(Box::new(report));
         }
         run.disc_context = self.resolve_patch_apply_disc(PatchApplyDiscInputs {
@@ -481,7 +545,7 @@ impl CliApp {
         if run.args.patches.is_empty() && !run.has_cheats {
             return Err(run.fail(
                     "validate",
-                    "patch apply requires at least one --patch file, --code, or RetroArch-style sidecar patch inside the input archive".to_string(),
+                    "patch apply requires at least one --patch file, --code, --cheat, or RetroArch-style sidecar patch inside the input archive".to_string(),
                 ));
         }
         // Input-check precedence is CLI > weave > file name; any conflict
@@ -771,6 +835,10 @@ impl CliApp {
             run.context
                 .seed_checksums(&run.resolved_input, &run.cached_input_checksums);
         }
+        run.input_extract_dir = input_cleanup_paths
+            .first()
+            .filter(|_| extracted_archives == 1)
+            .cloned();
         run.temp_paths = input_cleanup_paths;
         // Hashing the ROM waits until the cheap output and access checks pass.
         (run.weave_rom_check_labels, run.weave_rom_form) = Self::verify_weave_rom_checks(run)
@@ -971,6 +1039,7 @@ impl CliApp {
         let ResolvedPatchList {
             patches: resolved_patches,
             extracted_notes: extracted_patch_notes,
+            used_select,
         } = self
             .resolve_patches(
                 &run.args.patches,
@@ -995,6 +1064,31 @@ impl CliApp {
             .map_err(|error| run.fail_error("prepare", error))?;
         run.resolved_patches = resolved_patches;
         run.extracted_patch_notes = extracted_patch_notes;
+        // `--select` applies to the ROM and to each patch archive, so one use is enough. A ROM
+        // the weave names by member is picked without it.
+        let input_ignores_select = run
+            .weave_resolution
+            .as_ref()
+            .is_some_and(|resolution| resolution.rom_member.is_some());
+        let input_archives = if input_ignores_select {
+            0
+        } else {
+            run.extracted_archives
+        };
+        if !used_select
+            && let Err(error) = Self::refuse_unused_select(
+                &SelectFlag {
+                    flag: "--select",
+                    select: &run.args.select,
+                    no_extract: run.args.no_extract,
+                },
+                &run.args.input,
+                input_archives,
+            )
+        {
+            Self::cleanup_temp_paths(&run.temp_paths);
+            return Err(run.fail_error("prepare", error));
+        }
         if let Err(report) = validate_resolved_patch_apply_step_metadata(
             &run.patch_step_metadata,
             run.resolved_patches.len(),
@@ -1105,7 +1199,7 @@ impl CliApp {
                 OperationFamily::Patch,
                 None,
                 "validate",
-                "at least one --patch value or --code is required",
+                "at least one --patch, --code, or --cheat is required",
                 run.probe_threads.clone(),
             )
         } else {
@@ -1226,6 +1320,7 @@ impl CliApp {
             chain_header_modes,
             chain_n64_modes,
             checksum_verification_labels,
+            guess_notes,
             apply_input,
             header_state,
             n64_order,
@@ -1245,6 +1340,7 @@ impl CliApp {
             context: &run.context,
             temp_paths: &mut run.temp_paths,
         })?;
+        run.guess_notes = guess_notes;
         let (add_header, strip_output_header) = Self::resolve_patch_apply_output_header(
             &header_state,
             run.output_header_mode,
@@ -1520,7 +1616,7 @@ impl CliApp {
             paths.disc_track_overrides = self
                 .disc_track_overrides(disc, &chain.disc_track_replacements)
                 .map_err(|error| failed(report.format.clone(), "prepare", error))?;
-            paths.raw_ready_output = self.primary_disc_sheet(disc).to_path_buf();
+            paths.raw_ready_output = disc.sheet_path().to_path_buf();
             return Ok(());
         }
         let staged_sheet = self
@@ -1582,50 +1678,26 @@ impl CliApp {
             return *error_report;
         }
 
-        if report.status == OperationStatus::Succeeded
-            && !run.output_was_inferred
-            && !run.compression_options.enabled
-            && !run.is_disc()
-            && raw_ready_output != run.output
-            && let Err(error) =
-                Self::copy_with_optional_header(&raw_ready_output, &run.output, None)
+        if let Err(error) =
+            Self::publish_direct_patch_apply_raw_output(report.status, run, &raw_ready_output)
         {
             return *run.fail_error("publish", error);
         }
 
-        if report.status == OperationStatus::Succeeded && run.compression_options.enabled {
-            let plan = match self.resolve_guarded_patch_apply_compression_plan(
-                &run.output,
-                &run.resolved_input,
-                &run.compression_options,
-                run.args.force,
-                report.format.clone(),
-                &run.context,
-            ) {
-                Ok(plan) => plan,
-                Err(error_report) => return *error_report,
-            };
-            // Explicit compression writes directly to its extension-adjusted
-            // destination. Inferred outputs instead use private staging and
-            // no-clobber publication with suffix retry.
-            if !run.output_was_inferred {
-                let mut sources = run.source_paths();
-                // Chain planning has already consumed run.resolved_patches.
-                for step in &chain.patch_steps {
-                    sources.extend([step.patch.source.clone(), step.patch.resolved.clone()]);
-                }
-                if let Err(error) =
-                    Self::ensure_patch_output_preserves_sources(&plan.output_path, &sources)
-                {
-                    return *run.fail_error("compress", error);
-                }
-            }
+        if report.status == OperationStatus::Succeeded && run.hash_for_emit {
+            run.emit_checks = Some(self.emit_weave_checks(run, &raw_ready_output));
         }
+
+        if let Err(error_report) = self.preflight_patch_apply_compression(run, chain, &report) {
+            return *error_report;
+        }
+        let mut compressed_output_paths: Option<Vec<PathBuf>> = None;
         if let Some(error_report) = self.compress_patch_apply_output(PatchApplyCompressionInputs {
             report: &mut report,
             compression_options: &run.compression_options,
             output: &run.output,
             output_was_inferred: run.output_was_inferred,
+            force: run.args.force,
             resolved_input: &run.resolved_input,
             is_disc: run.is_disc(),
             raw_ready_output: &raw_ready_output,
@@ -1634,45 +1706,233 @@ impl CliApp {
             temp_paths: &mut run.temp_paths,
             terminal_output_path: &mut terminal_output_path,
             terminal_output_source: &mut terminal_output_source,
+            compressed_output_paths: &mut compressed_output_paths,
         }) {
             return error_report;
         }
 
-        if let Err(error) = Self::publish_inferred_patch_apply_output_if_needed(
-            run.output_was_inferred,
-            report.status,
-            &terminal_output_source,
-            &mut terminal_output_path,
-            &run.args.input,
+        let published_parts = match Self::publish_inferred_patch_apply_outputs(
+            run,
+            &report,
+            PatchApplyInferredPublish {
+                destination: &mut terminal_output_path,
+                source: &terminal_output_source,
+                compressed_parts: compressed_output_paths.as_deref(),
+            },
         ) {
-            return OperationReport::failed_with_error(
+            Ok(parts) => parts,
+            Err(error_report) => return *error_report,
+        };
+        run.terminal_output =
+            (report.status == OperationStatus::Succeeded).then(|| terminal_output_path.clone());
+
+        let kind_hint = run.compression_options.enabled.then_some("archive");
+        let emitted_paths = Self::patch_apply_emitted_paths(
+            run,
+            &terminal_output_path,
+            published_parts,
+            compressed_output_paths.as_deref(),
+        );
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            report = Self::protect_patch_apply_recipe_paths(run, chain, report, &emitted_paths);
+        }
+        Self::attach_emitted_files_details(report, emitted_paths, kind_hint)
+    }
+
+    fn publish_direct_patch_apply_raw_output(
+        status: OperationStatus,
+        run: &PatchApplyRun,
+        raw_ready_output: &Path,
+    ) -> Result<()> {
+        if status != OperationStatus::Succeeded {
+            return Ok(());
+        }
+        if run.output_was_inferred
+            || run.compression_options.enabled
+            || run.is_disc()
+            || raw_ready_output == run.output
+        {
+            return Ok(());
+        }
+        Self::copy_with_optional_header(raw_ready_output, &run.output, None)
+    }
+
+    fn preflight_patch_apply_compression(
+        &self,
+        run: &PatchApplyRun,
+        chain: &PatchApplyChain,
+        report: &OperationReport,
+    ) -> std::result::Result<(), Box<OperationReport>> {
+        if report.status != OperationStatus::Succeeded || !run.compression_options.enabled {
+            return Ok(());
+        }
+        let plan = self.resolve_guarded_patch_apply_compression_plan(
+            &run.output,
+            &run.resolved_input,
+            &run.compression_options,
+            run.args.force,
+            report.format.clone(),
+            &run.context,
+        )?;
+        // Explicit compression writes directly to its extension-adjusted destination. Inferred
+        // outputs instead use private staging and no-clobber publication with suffix retry.
+        if run.output_was_inferred {
+            return Ok(());
+        }
+        let mut sources = run.source_paths();
+        // Chain planning has already consumed run.resolved_patches.
+        for step in &chain.patch_steps {
+            sources.extend([step.patch.source.clone(), step.patch.resolved.clone()]);
+        }
+        Self::ensure_patch_apply_compression_output_preserves_sources(&plan, &sources)
+            .map_err(|error| run.fail_error("compress", error))
+    }
+
+    fn ensure_patch_apply_compression_output_preserves_sources(
+        plan: &PatchApplyCompressionPlan,
+        sources: &[PathBuf],
+    ) -> Result<()> {
+        let format = Some(plan.format.as_str());
+        Self::ensure_patch_output_preserves_sources(&plan.output_path, sources, format)?;
+        if !plan.format.eq_ignore_ascii_case("wbfs") {
+            return Ok(());
+        }
+        for part in rom_weaver_containers::wbfs_existing_continuation_parts(&plan.output_path)? {
+            Self::ensure_patch_output_preserves_sources(&part, sources, format)?;
+        }
+        Ok(())
+    }
+
+    fn publish_inferred_patch_apply_outputs(
+        run: &PatchApplyRun,
+        report: &OperationReport,
+        publish: PatchApplyInferredPublish<'_>,
+    ) -> std::result::Result<Option<Vec<PathBuf>>, Box<OperationReport>> {
+        let PatchApplyInferredPublish {
+            destination,
+            source,
+            compressed_parts,
+        } = publish;
+        if !run.output_was_inferred || report.status != OperationStatus::Succeeded {
+            return Ok(None);
+        }
+        let publish_error = |error: RomWeaverError| {
+            Box::new(OperationReport::failed_with_error(
                 OperationFamily::Patch,
                 report.format.clone(),
                 "publish",
                 error,
                 run.context.single_thread_execution(),
-            );
-        }
-        run.terminal_output =
-            (report.status == OperationStatus::Succeeded).then(|| terminal_output_path.clone());
-
-        let kind_hint = run.compression_options.enabled.then_some("archive");
-        let emitted_paths = match run.disc_context.as_ref() {
-            Some(disc) if !run.compression_options.enabled => {
-                Self::disc_output_paths(disc, &terminal_output_path)
-            }
-            _ => vec![terminal_output_path],
+            ))
         };
-        #[cfg(not(target_arch = "wasm32"))]
-        if run.args.tui {
-            let mut protected_paths = run.source_paths();
-            for step in &chain.patch_steps {
-                protected_paths.extend([step.patch.source.clone(), step.patch.resolved.clone()]);
-            }
-            protected_paths.extend(emitted_paths.iter().cloned());
-            report = crate::interactive::protect_recipe_paths(report, &protected_paths);
+        if let Some(parts) = compressed_parts.filter(|parts| parts.len() > 1) {
+            return Self::publish_inferred_patch_apply_output_parts(
+                parts,
+                destination,
+                &run.args.input,
+            )
+            .map(Some)
+            .map_err(publish_error);
         }
-        Self::attach_emitted_files_details(report, emitted_paths, kind_hint)
+        Self::publish_inferred_patch_apply_output(source, destination, &run.args.input)
+            .map_err(publish_error)?;
+        Ok(None)
+    }
+
+    fn patch_apply_emitted_paths(
+        run: &PatchApplyRun,
+        terminal_output_path: &Path,
+        published_parts: Option<Vec<PathBuf>>,
+        compressed_output_paths: Option<&[PathBuf]>,
+    ) -> Vec<PathBuf> {
+        if let Some(parts) = published_parts {
+            return parts;
+        }
+        if let Some(parts) = compressed_output_paths.filter(|_| !run.output_was_inferred) {
+            return parts.to_vec();
+        }
+        if !run.compression_options.enabled
+            && let Some(disc) = run.disc_context.as_ref()
+        {
+            return Self::disc_output_paths(disc, terminal_output_path);
+        }
+        vec![terminal_output_path.to_path_buf()]
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn protect_patch_apply_recipe_paths(
+        run: &PatchApplyRun,
+        chain: &PatchApplyChain,
+        report: OperationReport,
+        emitted_paths: &[PathBuf],
+    ) -> OperationReport {
+        if !run.args.tui {
+            return report;
+        }
+        let mut protected_paths = run.source_paths();
+        for step in &chain.patch_steps {
+            protected_paths.extend([step.patch.source.clone(), step.patch.resolved.clone()]);
+        }
+        protected_paths.extend(emitted_paths.iter().cloned());
+        crate::interactive::protect_recipe_paths(report, &protected_paths)
+    }
+
+    /// Hash the files a replay of the emitted weave checks. One is the ROM an archive
+    /// or disc input resolved to. The other is the patched ROM before any compression.
+    fn emit_weave_checks(&self, run: &PatchApplyRun, raw_output: &Path) -> Result<EmitWeaveChecks> {
+        let hash = |path: &Path| -> Result<Vec<String>> {
+            trace!(path = %path.display(), "hashing a file for the emitted weave");
+            let values = checksum_file_values(path, &["crc32", "md5", "sha1"], &run.context)?;
+            Ok(values
+                .into_iter()
+                .map(|(algorithm, hex)| format!("{algorithm}={hex}"))
+                .collect())
+        };
+        let mut checks = EmitWeaveChecks::default();
+        if !paths_refer_to_same_file(&run.args.input, &run.resolved_input) {
+            checks.rom.checks = hash(&run.resolved_input)?;
+            let size = fs::metadata(&run.resolved_input)?.len();
+            checks.rom.checks.push(format!("size={size}"));
+        }
+        checks.rom.member = self.picked_rom_member(run)?;
+        // Only `--emit-weave` records the output's checksums.
+        if !run.is_disc() && run.args.emit_bundle.is_some() {
+            checks.output = hash(raw_output)?;
+        }
+        Ok(checks)
+    }
+
+    /// The archive member picked at the ROM selection prompt, which a replay cannot show.
+    /// `None` when there was no choice, or when the name alone would not select it again.
+    fn picked_rom_member(&self, run: &PatchApplyRun) -> Result<Option<String>> {
+        let prompted = self.interactive_selection_enabled && run.args.select.is_empty();
+        let Some(extract_dir) = run.input_extract_dir.as_deref().filter(|_| prompted) else {
+            return Ok(None);
+        };
+        let (Some(handler), Ok(relative)) = (
+            self.container_handler(&run.args.input),
+            run.resolved_input.strip_prefix(extract_dir),
+        ) else {
+            return Ok(None);
+        };
+        let entries =
+            Self::list_selection_entries(handler.as_ref(), &run.args.input, false, &run.context)?;
+        let groups = Self::build_logical_payload_groups(
+            &entries,
+            run.input_kind_filter,
+            !run.args.no_ignore,
+        );
+        if groups.len() < 2 {
+            return Ok(None);
+        }
+        let member = normalize_archive_name(&relative.to_string_lossy());
+        let mut matcher = SelectionMatcher::new(std::slice::from_ref(&member));
+        let matches = entries
+            .iter()
+            .filter(|entry| matcher.matches(&entry.path))
+            .count();
+        Ok((matches == 1).then_some(member))
     }
 
     /// Add the run-wide warnings and cheat notes to the report, hand the
@@ -1680,7 +1940,7 @@ impl CliApp {
     fn finish_patch_apply_run(
         mut report: OperationReport,
         run: PatchApplyRun,
-        final_output: &mut Option<PathBuf>,
+        products: &mut PatchApplyProducts,
     ) -> OperationReport {
         Self::append_report_warnings(&mut report, run.name_warning);
         if report.status == OperationStatus::Succeeded
@@ -1713,7 +1973,8 @@ impl CliApp {
             );
         }
 
-        *final_output = run.terminal_output;
+        products.output = run.terminal_output;
+        products.guess_notes = run.guess_notes;
         Self::cleanup_temp_paths(&run.temp_paths);
         report
     }

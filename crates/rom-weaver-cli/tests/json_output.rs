@@ -151,16 +151,80 @@ fn generated_assets_and_early_exits_honor_json() {
     }
 }
 
-/// A second Ctrl-C ends a run whose reader stopped reading, also when stderr goes to that reader.
+/// A pipe with no room left, so the first write to it blocks. Returns the read and write ends.
 #[cfg(target_os = "linux")]
-#[test]
-fn a_second_ctrl_c_ends_a_run_whose_reader_stopped_reading() {
+fn full_pipe() -> (std::os::fd::OwnedFd, std::fs::File) {
     use std::fs::File;
     use std::io::Write;
     use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
+
+    let mut ends = [0; 2];
+    // SAFETY: `ends` holds the two descriptors pipe() writes.
+    assert_eq!(unsafe { libc::pipe(ends.as_mut_ptr()) }, 0);
+    // SAFETY: both descriptors are open and owned by nothing else.
+    let (reader, write_end) =
+        unsafe { (OwnedFd::from_raw_fd(ends[0]), OwnedFd::from_raw_fd(ends[1])) };
+    let mut writer = File::from(write_end);
+    let set_flags = |file: &File, flags: libc::c_int| {
+        // SAFETY: the descriptor is open for as long as `file` lives.
+        assert!(unsafe { libc::fcntl(file.as_raw_fd(), libc::F_SETFL, flags) } >= 0);
+    };
+    set_flags(&writer, libc::O_NONBLOCK);
+    for size in [4096, 1] {
+        while writer.write(&vec![b' '; size]).is_ok() {}
+    }
+    set_flags(&writer, 0);
+    (reader, writer)
+}
+
+/// Wait until the process handles SIGINT. Without its handler the first signal would end it.
+#[cfg(target_os = "linux")]
+fn wait_for_ctrl_c_handler(pid: u32) {
+    use std::time::{Duration, Instant};
+
+    // `SigCgt` is the mask of handled signals, and bit 1 is SIGINT.
+    let handles_ctrl_c = || {
+        let status = fs::read_to_string(format!("/proc/{pid}/status")).expect("proc");
+        let mask = status
+            .lines()
+            .find_map(|line| line.strip_prefix("SigCgt:"))
+            .expect("signal mask");
+        u64::from_str_radix(mask.trim(), 16).expect("hex mask") & 0b10 != 0
+    };
+    let deadline = Instant::now() + Duration::from_secs(60);
+    while !handles_ctrl_c() {
+        assert!(Instant::now() < deadline, "the run never got its handler");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+/// The exit status of `child`, or `None` after killing it because it outlived `timeout`.
+#[cfg(target_os = "linux")]
+fn wait_or_kill(
+    child: &mut std::process::Child,
+    timeout: std::time::Duration,
+) -> Option<std::process::ExitStatus> {
+    let deadline = std::time::Instant::now() + timeout;
+    loop {
+        if let Some(status) = child.try_wait().expect("status") {
+            return Some(status);
+        }
+        if std::time::Instant::now() > deadline {
+            child.kill().expect("stop the stuck run");
+            child.wait().expect("wait");
+            return None;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+}
+
+/// A second Ctrl-C ends a run whose reader stopped reading. This holds when stderr goes there too.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_second_ctrl_c_ends_a_run_whose_reader_stopped_reading() {
     use std::os::unix::process::CommandExt;
     use std::process::Stdio;
-    use std::time::{Duration, Instant};
+    use std::time::Duration;
 
     let temp = TempDir::new().expect("temp directory");
     let input = temp.child("game.bin");
@@ -171,24 +235,7 @@ fn a_second_ctrl_c_ends_a_run_whose_reader_stopped_reading() {
         ("--jsonl", true),
         ("-vvv", true),
     ] {
-        let mut ends = [0; 2];
-        // SAFETY: `ends` holds the two descriptors pipe() writes.
-        assert_eq!(unsafe { libc::pipe(ends.as_mut_ptr()) }, 0);
-        // SAFETY: both descriptors are open and owned by nothing else.
-        let (_reader, write_end) =
-            unsafe { (OwnedFd::from_raw_fd(ends[0]), OwnedFd::from_raw_fd(ends[1])) };
-        let mut writer = File::from(write_end);
-        let set_flags = |file: &File, flags: libc::c_int| {
-            // SAFETY: the descriptor is open for as long as `file` lives.
-            assert!(unsafe { libc::fcntl(file.as_raw_fd(), libc::F_SETFL, flags) } >= 0);
-        };
-        // Fill the pipe, so the first write of the run already blocks.
-        set_flags(&writer, libc::O_NONBLOCK);
-        for size in [4096, 1] {
-            while writer.write(&vec![b' '; size]).is_ok() {}
-        }
-        set_flags(&writer, 0);
-
+        let (_reader, writer) = full_pipe();
         let mut command = std::process::Command::new(assert_cmd::cargo::cargo_bin!("rom-weaver"));
         command
             .arg("checksum")
@@ -209,39 +256,14 @@ fn a_second_ctrl_c_ends_a_run_whose_reader_stopped_reading() {
             });
         }
         let mut child = command.spawn().expect("spawn checksum");
-        // Without its handler the first signal would end the run. `SigCgt` is the mask of handled
-        // signals, and bit 1 is SIGINT.
-        let handles_ctrl_c = || {
-            let status = fs::read_to_string(format!("/proc/{}/status", child.id())).expect("proc");
-            let mask = status
-                .lines()
-                .find_map(|line| line.strip_prefix("SigCgt:"))
-                .expect("signal mask");
-            u64::from_str_radix(mask.trim(), 16).expect("hex mask") & 0b10 != 0
-        };
-        let deadline = Instant::now() + Duration::from_secs(60);
-        while !handles_ctrl_c() {
-            assert!(Instant::now() < deadline, "the run never got its handler");
-            std::thread::sleep(Duration::from_millis(5));
-        }
+        wait_for_ctrl_c_handler(child.id());
         for _ in 0..2 {
             // SAFETY: the child is not reaped yet and SIGINT is a valid signal.
             unsafe { libc::kill(child.id() as i32, libc::SIGINT) };
             std::thread::sleep(Duration::from_millis(100));
         }
 
-        let deadline = Instant::now() + Duration::from_secs(20);
-        let status = loop {
-            if let Some(status) = child.try_wait().expect("status") {
-                break Some(status);
-            }
-            if Instant::now() > deadline {
-                child.kill().expect("stop the stuck run");
-                child.wait().expect("wait");
-                break None;
-            }
-            std::thread::sleep(Duration::from_millis(10));
-        };
+        let status = wait_or_kill(&mut child, Duration::from_secs(20));
         let status = status.unwrap_or_else(|| {
             panic!("two Ctrl-C did not end {mode}, stderr stalled: {stderr_stalls}")
         });

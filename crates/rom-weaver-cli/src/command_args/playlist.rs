@@ -14,7 +14,7 @@ pub struct LplOptions {
         arg(
             long,
             value_name = "NAME",
-            help = "The RetroArch database the games belong to, such as `Nintendo - Super Nintendo Entertainment System`. Defaults to the --output file name"
+            help = "The RetroArch database the games belong to, such as `Nintendo - Super Nintendo Entertainment System` [default: the --output file name]"
         )
     )]
     #[serde(default)]
@@ -25,7 +25,7 @@ pub struct LplOptions {
         arg(
             long,
             value_name = "DIR",
-            help = "The folder that holds the games on the device that runs RetroArch, such as `/storage/roms/snes`. Each entry is DIR and the file name. Defaults to each file's full path on this computer"
+            help = "The folder that holds the games on the device that runs RetroArch, such as `/storage/roms/snes`. Each entry is DIR and the file name [default: each file's full path on this computer]"
         )
     )]
     #[serde(default)]
@@ -98,23 +98,24 @@ pub struct LplCommand {
         )
     )]
     pub output: PathBuf,
-    #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
-    #[serde(flatten)]
-    #[cfg_attr(feature = "typescript-types", ts(flatten))]
-    pub lpl: LplOptions,
     #[cfg_attr(
         not(target_arch = "wasm32"),
         arg(
-            short = 'j',
             long,
-            default_value = "auto",
-            value_name = "auto|N",
-            help = THREADS_HELP
+            help = "Overwrite the output file if it already exists (without this, the command stops instead)"
         )
     )]
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
-    pub threads: ThreadBudget,
+    pub force: bool,
+    #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
+    #[serde(flatten)]
+    #[cfg_attr(feature = "typescript-types", ts(flatten))]
+    pub lpl: LplOptions,
+    #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
+    #[serde(flatten)]
+    #[cfg_attr(feature = "typescript-types", ts(flatten))]
+    pub threading: ThreadArgs,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -143,7 +144,7 @@ pub struct PlaylistCommand {
             short,
             long,
             value_name = "PATH",
-            help = "Where to write: a .m3u playlist, a .zip holding the playlist and its discs, a folder to put them in (see --mode), or a .lpl RetroArch playlist of games. Defaults to `<game>.m3u` beside the first disc"
+            help = "Where to write: a .m3u playlist, a .zip holding the playlist and its discs, a folder to put them in (see --mode), or a .lpl RetroArch playlist of games [default: `<game>.m3u` beside the first disc]"
         )
     )]
     #[serde(default)]
@@ -154,7 +155,7 @@ pub struct PlaylistCommand {
         arg(
             long,
             value_name = "GAME",
-            help = "The game's name, for the playlist, its folder, and renamed discs. Defaults to the .zip name, else the first disc's name without its disc number"
+            help = "The game's name, for the playlist, its folder, and renamed discs [default: the .zip name, else the first disc's name without its disc number]"
         )
     )]
     #[serde(default)]
@@ -165,7 +166,7 @@ pub struct PlaylistCommand {
         arg(
             long,
             value_enum,
-            help = "How a .zip or folder output arranges the playlist and discs. Defaults to flat"
+            help = "How a .zip or folder output arranges the playlist and discs [default: flat]"
         )
     )]
     #[serde(default)]
@@ -207,7 +208,7 @@ pub struct PlaylistCommand {
         arg(
             long,
             value_name = "CODEC",
-            help = "Compression of a .zip output: store, deflate, or zstd. Defaults to deflate"
+            help = "Compression of a .zip output: store, deflate, or zstd [default: deflate]"
         )
     )]
     #[serde(default)]
@@ -233,6 +234,16 @@ pub struct PlaylistCommand {
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
     pub flat: bool,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            long,
+            help = "Overwrite files that already exist (without this, the command stops instead). An original disc file is never overwritten by a copy"
+        )
+    )]
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
+    pub force: bool,
     /// Plan renaming the discs `<game> (Disc N)` where they are, for the browser to carry out.
     /// Only a dry run accepts it.
     #[cfg_attr(not(target_arch = "wasm32"), arg(skip))]
@@ -257,7 +268,7 @@ pub struct PlaylistCommand {
     #[serde(flatten)]
     #[cfg_attr(feature = "typescript-types", ts(flatten))]
     pub lpl: LplOptions,
-    /// The command was spelled `tools lpl`, so it writes a `.lpl` playlist and nothing else.
+    /// Set for the hidden `tools lpl` spelling. Such a run writes only a `.lpl` playlist.
     #[cfg_attr(not(target_arch = "wasm32"), arg(skip))]
     #[serde(skip)]
     #[cfg_attr(feature = "typescript-types", ts(skip))]
@@ -269,8 +280,9 @@ impl From<LplCommand> for PlaylistCommand {
         Self {
             input: command.input,
             output: Some(command.output),
+            force: command.force,
             lpl: command.lpl,
-            threads: command.threads,
+            threads: command.threading.threads,
             from_tools_lpl: true,
             ..Self::default()
         }

@@ -6,18 +6,17 @@ import { join } from "../../public/react/components/ds/cx.ts";
 import { prefersReducedMotion } from "../../public/react/components/ds/flat-transition.ts";
 import { useRomWeaverSettings, useUiLocalizer } from "../../public/react/settings-context.tsx";
 import { BannerDismissButton, useReturnFocus } from "./shell.tsx";
-import type { MessageId } from "../../presentation/localization/catalog.ts";
-import { SUPPORT_OPTIONS, type SupportOptionId } from "./support-options.ts";
+import { PROMPT_OPTIONS, type SupportOptionId } from "./support-options.ts";
 
 const logger = createLogger("support-prompt");
 
-// Set once the reader picks "Don't ask" or follows either link; it never returns after that,
-// until the Settings switch is turned back on.
+// Set once the reader picks "Don't ask" or follows either link. The prompt then stays
+// hidden until the Settings switch is turned back on.
 const SUPPORT_PROMPT_DONE_STORAGE_KEY = "rom-weaver-support-prompt-done";
 
 /**
- * "Don't ask" also turns off the supportPromptEnabled setting (webapp.ts listens), so the
- * Settings switch shows it as off and can bring it back.
+ * "Don't ask" also turns off supportPromptEnabled (webapp.ts listens). The Settings
+ * switch then shows it as off and can bring it back.
  */
 const SUPPORT_PROMPT_OFF_EVENT = "rom-weaver:support-prompt-off";
 
@@ -60,21 +59,10 @@ const writeSupportPromptDone = (reason: SupportPromptDoneReason) => {
   }
 };
 
-// The card keeps two short-label links, so they fit one row on most phones.
-// Monthly sponsoring is in the Support dialog.
-const PROMPT_LABELS: Partial<Record<SupportOptionId, MessageId>> = {
-  kofi: "ui.support.coffeeShort",
-  star: "ui.support.starShort",
-};
-const PROMPT_OPTIONS = SUPPORT_OPTIONS.flatMap((option) => {
-  const label = PROMPT_LABELS[option.id];
-  return label ? [{ ...option, label }] : [];
-});
-
 /**
- * The slot under the download the finished run offers (output-card.tsx), so the prompt lands
- * where the reader is already looking. A card that offers a download wins; a workflow with no
- * visible output card gets none, and the prompt floats instead.
+ * The slot under the finished run's download (output-card.tsx), where the reader already
+ * looks. A card that offers a download wins. A workflow with no visible output card
+ * gets none, and the prompt floats instead.
  */
 const findInlineSlot = (): HTMLElement | null => {
   if (typeof document === "undefined") return null;
@@ -147,9 +135,9 @@ const SupportPrompt = () => {
       ref={ref}
     >
       <p className="support-prompt-text">
-        <span aria-hidden="true">🎉</span>{" "}
-        <span className="support-prompt-detail-wide">{localizer.message("ui.support.promptDetail")}</span>
-        <span className="support-prompt-detail-narrow">{localizer.message("ui.support.promptDetailShort")}</span>
+        <b>{localizer.message("ui.support.promptTitle")}</b>{" "}
+        <span className="support-prompt-detail-wide">{localizer.message("ui.support.promptDetail")} </span>
+        {localizer.message("ui.support.promptDetailShort")}
       </p>
       <div className="support-prompt-actions">
         {PROMPT_OPTIONS.map((option, index) => (

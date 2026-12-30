@@ -2,11 +2,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createEmulatorDocument } from "../../src/public/react/components/emulator-document.ts";
 import {
+  adoptEmulatorSave,
   deleteEmulatorSave,
   importEmulatorSavePart,
   importPs2MemoryCard,
   PS2_MEMORY_CARD_ID,
   readEmulatorSave,
+  readEmulatorStateSlotData,
 } from "../../src/storage/browser/emulator-saves.ts";
 import { attachPlayer, createMemoryIndexedDb } from "./emulator-player-fixture.ts";
 
@@ -25,15 +27,16 @@ const stored = async (gameId = SHA1) => {
   return sram && Array.from(sram.subarray(0, 2));
 };
 
-/** The game running in its own browser tab: a second copy of the storage module over the same database. */
+/** The game running in its own browser tab. A second copy of the storage module over one database stands for it. */
 const openTab = async ({
   core = "snes",
   hideAtStart = false,
   onReadFailed = undefined as (() => void) | undefined,
+  prepare = undefined as ((player: ReturnType<typeof attachPlayer>) => void) | undefined,
   saveId = SHA1,
 } = {}) => {
   vi.resetModules();
-  const { registerEmulatorSaveBridge } = await import("../../src/storage/browser/emulator-saves.ts");
+  const storage = await import("../../src/storage/browser/emulator-saves.ts");
   const frame = document.createElement("iframe");
   frame.srcdoc = createEmulatorDocument("/emulatorjs/data/", "blob:game", saveId, core, {
     gameLabel: "game.sfc",
@@ -41,7 +44,8 @@ const openTab = async ({
   });
   document.body.append(frame);
   const player = attachPlayer(frame, BLANK);
-  const stop = registerEmulatorSaveBridge(frame, saveId, { onReadFailed });
+  prepare?.(player);
+  const stop = storage.registerEmulatorSaveBridge(frame, saveId, { onReadFailed });
   const sendVisibility = (kind: string) =>
     frame.contentWindow?.postMessage({ gameId: saveId, kind, source: "rom-weaver-emulator" }, "*");
   const loadSave = async () => {
@@ -60,6 +64,7 @@ const openTab = async ({
       await settle();
     },
     loadSave,
+    storage,
     stop: async () => {
       stop();
       frame.remove();
@@ -82,6 +87,55 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe("an undone copy of another version's save", () => {
+  const playCopy = async () => {
+    const from = "b".repeat(40);
+    await importEmulatorSavePart({ data: new Uint8Array([1, 2]), part: "sram", sha1: from });
+    const player = await openTab();
+    const copied = await player.storage.copyEmulatorSaveSram({ from, label: "game.sfc", to: SHA1 });
+    await player.loadSave();
+    expect(Array.from(player.memory())).toEqual([1, 2]);
+    return { copied, player };
+  };
+
+  it("does not come back when the game that played it stops", async () => {
+    const { copied, player } = await playCopy();
+    player.saveInGame([3, 4]);
+    await player.storage.undoEmulatorSaveCopy(copied);
+    await player.stop();
+    expect([await stored(), await stored(COPY)]).toEqual([undefined, [3, 4]]);
+  });
+
+  it("does not keep the restarted game from saving", async () => {
+    const { copied, player } = await playCopy();
+    await player.storage.undoEmulatorSaveCopy(copied);
+    await player.loadSave();
+    player.saveInGame([5, 6]);
+    await player.hide();
+    expect([await stored(), await stored(COPY)]).toEqual([[5, 6], undefined]);
+  });
+});
+
+describe("a stored save that the emulator could not load", () => {
+  it("stays when the visitor presses Save File", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    await importSave([1, 2]);
+    const player = await openTab({
+      prepare: ({ gameManager }) => {
+        gameManager.FS.writeFile = () => {
+          throw new Error("FS error");
+        };
+      },
+    });
+    expect(player.posted("sram-load-failed")).toHaveLength(1);
+    // The blank game has run and holds memory that is not the stored save.
+    player.saveInGame([9, 8]);
+    player.pressSaveFile();
+    await settle();
+    expect([await stored(), await stored(COPY)]).toEqual([[1, 2], undefined]);
+  });
+});
+
 describe("a stored save that changed while its game ran", () => {
   it("stays when a tab whose game saved nothing is hidden", async () => {
     await importSave([1, 2]);
@@ -98,6 +152,65 @@ describe("a stored save that changed while its game ran", () => {
     await idle.stop();
     expect(await stored()).toEqual([5, 6]);
     expect(await stored(COPY)).toBeUndefined();
+  });
+
+  it("tells the views of the game that its saves now go to a copy", async () => {
+    await importSave([1, 2]);
+    const played = await openTab();
+    await importSave([5, 6]);
+    const announced: string[] = [];
+    const listen = (event: Event) => announced.push((event as CustomEvent<{ gameId: string }>).detail.gameId);
+    window.addEventListener("rom-weaver-emulator-saves-changed", listen);
+    played.saveInGame([3, 4]);
+    await played.hide();
+    window.removeEventListener("rom-weaver-emulator-saves-changed", listen);
+    expect(announced).toContain(SHA1);
+    expect(played.storage.getRunningSaveId(SHA1)).toBe(COPY);
+    await played.stop();
+    expect(played.storage.getRunningSaveId(SHA1)).toBe(SHA1);
+  });
+
+  it("reads no other game's records once the copy lists only saves of its own", async () => {
+    const other = "c".repeat(40);
+    await importEmulatorSavePart({ data: new Uint8Array([7, 1]), part: "sram", sha1: other });
+    await importSave([1, 2]);
+    const played = await openTab();
+    played.storage.setEmulatorRecentSaveLimit(3);
+    await importSave([5, 6]);
+    const saveInGame = async (value: number) => {
+      played.saveInGame([value, 0]);
+      played.check();
+      await settle();
+      played.check();
+      await settle();
+    };
+    for (const value of [10, 11, 12, 13]) await saveInGame(value);
+    database.reads.length = 0;
+    await saveInGame(14);
+    const listed = await played.storage.listEmulatorRecentSaves(COPY);
+    expect(listed.map((save) => save.data[0])).toEqual([14, 13, 12]);
+    expect(database.reads.filter(({ key }) => key === other)).toEqual([]);
+  });
+
+  it("keeps the save states of a save that moved to its shared ID when the copy is deleted", async () => {
+    const shared = "disc-shared";
+    await importSave([1, 2]);
+    const played = await openTab();
+    await played.storage.saveEmulatorStateSlot({
+      data: new Uint8Array([7]),
+      gameId: SHA1,
+      gameName: SHA1,
+      label: "game.sfc",
+      slot: 2,
+    });
+    await importSave([5, 6]);
+    played.saveInGame([3, 4]);
+    await played.stop();
+    expect(await stored(COPY)).toEqual([3, 4]);
+
+    expect(await adoptEmulatorSave(shared, [SHA1])).toBe(shared);
+    await deleteEmulatorSave(COPY);
+    expect(Array.from((await readEmulatorStateSlotData(shared, 2))?.data ?? [])).toEqual([7]);
   });
 
   it("stays when the running game saves too, and that save goes to one copy beside it", async () => {
@@ -223,8 +336,10 @@ describe("a stored save that only its own game changes", () => {
   it("takes the first real save after another tab stored blank memory", async () => {
     const idle = await openTab();
     const player = await openTab();
+    // Only memory that a game changed is stored, so this one erases it to another value.
+    idle.saveInGame([0, 0]);
     await idle.hide();
-    expect(await stored()).toEqual(BLANK);
+    expect(await stored()).toEqual([0, 0]);
     player.saveInGame([3, 4]);
     await player.hide();
     await idle.hide();
@@ -233,7 +348,7 @@ describe("a stored save that only its own game changes", () => {
 });
 
 describe("a stored save that could not be read as its game started", () => {
-  /** Storage fails for as long as the page keeps trying to read the save, then works again. */
+  /** Storage fails through every read retry, then works again. */
   const openUnread = async (options: Parameters<typeof openTab>[0] = {}) => {
     const onReadFailed = vi.fn();
     database.failOpens(Number.POSITIVE_INFINITY);

@@ -6,6 +6,8 @@ import type { ApplyWorkflowResult, ProgressEvent } from "../../types/workflow-ru
 import type { ApplyPatchFormProps, ApplyPatchFormSettings, BinarySource } from "./patcher-form.ts";
 import type { createOutputSizeSummary } from "./patcher-presentation.ts";
 import type { InputProgress, RomInputRowState } from "./patcher-ui-state.ts";
+import type { MutableRefObject } from "react";
+import type { PlayRequest } from "./use-apply-download-orchestration.ts";
 
 type ArchivePathEntry = {
   fileName: string;
@@ -48,6 +50,8 @@ type StagedInputInfo = {
   splitBinAvailable?: boolean;
   cueText?: string;
   gdiText?: string;
+  cueFileName?: string;
+  gdiFileName?: string;
   wasDecompressed?: boolean;
   validationActualValue?: string;
   validationLabel?: string;
@@ -186,13 +190,11 @@ type LocalApplyPatchFormSessionOptions = Pick<
       onProgress: (event: ProgressEvent) => void;
     };
   }) => Promise<ApplyWorkflowResult>;
-  downloadOutput: (
-    result: ApplyWorkflowResult,
-    fileName?: string,
-    options?: { interactive?: boolean },
-  ) => void | Promise<void>;
+  downloadOutput: (result: ApplyWorkflowResult, fileName?: string, options?: { interactive?: boolean }) => unknown;
   applyReady?: boolean;
   applyDisabled?: boolean;
+  /** Set while a weave waits to be played; see `useWeavePlay`. */
+  playRequestRef?: MutableRefObject<PlayRequest | null>;
   applyValidationError?: string;
   resolvedOutputCompression?: CompressionFormat;
   resolvedOutputName?: string;

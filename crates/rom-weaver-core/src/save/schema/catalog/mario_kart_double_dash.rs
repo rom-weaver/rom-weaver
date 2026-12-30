@@ -116,7 +116,7 @@ const COURSES: [(&str, &str); 16] = [
 ];
 
 /// XORs each record word with the output of the game's linear congruential generator.
-/// The seed is the key near the block's end, so a second call restores the input.
+/// The seed is the key near the block's end. A second call restores the input.
 fn scramble(copies: &mut [u8]) {
     for block in copies.chunks_exact_mut(BLOCK) {
         let mut state = u32::from(u16::from_be_bytes([

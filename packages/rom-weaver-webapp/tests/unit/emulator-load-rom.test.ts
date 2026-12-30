@@ -1,11 +1,14 @@
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { buildPbp, buildPbpDiscBytes } from "../wasm/pbp-fixture.mjs";
+import { testOriginal } from "../../src/public/react/test-original.ts";
+import { DISC_ID_ALGORITHM } from "../../src/lib/disc-id.ts";
 import type { WorkflowProgress } from "../../src/platform/browser/browser-api.ts";
 import {
   loadEmulatorRom,
   pickEmulatorRomOutput,
   renameRomToOutput,
 } from "../../src/public/react/components/emulator-load-rom.ts";
+import { getEmulatorJsCore } from "../../src/public/react/components/emulatorjs.ts";
 
 const workflowMocks = vi.hoisted(() => ({
   getIngestOutputBlob: vi.fn(async (_output: { fileName: string }) => new Blob(["game"])),
@@ -121,17 +124,87 @@ it("releases the stored member when the load fails after extraction", async () =
   expect(workflowMocks.outputDispose).toHaveBeenCalledOnce();
 });
 
-it("uses ingest to checksum a bare playable ROM in place", async () => {
-  workflowMocks.ingestRom.mockResolvedValueOnce({
-    outputs: [],
-    result: { assets: [{ checksums: { sha1: "b".repeat(40) }, copiedInPlace: true }] },
-  });
+it("hashes a plain cartridge ROM directly without calling ingestRom", async () => {
   const blob = new Blob(["game"]);
+  const digest = await crypto.subtle.digest("SHA-1", await blob.arrayBuffer());
+  const expected = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 
   await expect(loadEmulatorRom(blob, "game.nes")).resolves.toEqual({
     blob,
-    checksum: "b".repeat(40),
+    checksum: expected,
     fileName: "game.nes",
+    platform: "Nintendo Entertainment System",
+  });
+  expect(workflowMocks.ingestRom).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["game.a26", "Atari 2600", "atari2600"],
+  ["game.a78", "Atari 7800", "atari7800"],
+  ["game.fds", "Nintendo Famicom Disk System", "nes"],
+  ["game.gb", "Nintendo Game Boy", "gb"],
+  ["game.gba", "Nintendo Game Boy Advance", "gba"],
+  ["game.gbc", "Nintendo Game Boy Color", "gb"],
+  ["game.gg", "Sega Game Gear", "segaGG"],
+  ["game.lnx", "Atari Lynx", "lynx"],
+  ["game.md", "Sega Mega Drive _ Genesis", "segaMD"],
+  ["game.n64", "Nintendo 64", "n64"],
+  ["game.nds", "Nintendo DS", "nds"],
+  ["game.nes", "Nintendo Entertainment System", "nes"],
+  ["game.ngc", "Neo Geo Pocket Color", "ngp"],
+  ["game.ngp", "Neo Geo Pocket", "ngp"],
+  ["game.pce", "TurboGrafx-16_PC Engine", "pce"],
+  ["game.sfc", "Nintendo Super Nintendo Entertainment System", "snes"],
+  ["game.sms", "Sega Master System", "segaMS"],
+  ["game.vb", "Nintendo Virtual Boy", "vb"],
+  ["game.ws", "WonderSwan", "ws"],
+  ["game.wsc", "WonderSwan Color", "ws"],
+])("names the system of %s without ingest and keeps its core", async (fileName, platform, core) => {
+  const loaded = await loadEmulatorRom(new Blob(["game"]), fileName);
+  expect(loaded.platform).toBe(platform);
+  expect(getEmulatorJsCore(loaded.platform, loaded.fileName)).toBe(core);
+  expect(workflowMocks.ingestRom).not.toHaveBeenCalled();
+});
+
+describe("Sega 32X cartridge detection", () => {
+  const consoleHeader = (name: string) => {
+    const bytes = new Uint8Array(0x200);
+    bytes.set(new TextEncoder().encode(name), 0x100);
+    return bytes;
+  };
+
+  it.each(["game.md", "game.gen"])("routes a 32X ROM named %s to the 32X core", async (fileName) => {
+    const loaded = await loadEmulatorRom(new Blob([consoleHeader("SEGA 32X")]), fileName);
+
+    expect(loaded.platform).toBe("Sega 32X");
+    expect(getEmulatorJsCore(loaded.platform, loaded.fileName)).toBe("sega32x");
+  });
+
+  it("routes an ingested 32X ROM named .bin to the 32X core", async () => {
+    workflowMocks.ingestRom.mockResolvedValueOnce({
+      outputs: [],
+      result: {
+        assets: [
+          {
+            checksums: { sha1: "b".repeat(40) },
+            copiedInPlace: true,
+            platform: "Sega Mega Drive _ Genesis",
+          },
+        ],
+      },
+    });
+
+    const loaded = await loadEmulatorRom(new Blob([consoleHeader("SEGA 32X")]), "game.bin");
+
+    expect(loaded.platform).toBe("Sega 32X");
+    expect(getEmulatorJsCore(loaded.platform, loaded.fileName)).toBe("sega32x");
+  });
+
+  it("keeps a Mega Drive ROM named .md on the Mega Drive core", async () => {
+    const loaded = await loadEmulatorRom(new Blob([consoleHeader("SEGA GENESIS")]), "game.md");
+
+    expect(loaded.platform).toBe("Sega Mega Drive _ Genesis");
+    expect(getEmulatorJsCore(loaded.platform, loaded.fileName)).toBe("segaMD");
   });
 });
 
@@ -228,6 +301,29 @@ describe("CHD disc images", () => {
     );
   };
 
+  it("uses the second disc's cue to name its picked 2048-byte track an ISO", async () => {
+    const zip = new File(["zip"], "discs.zip");
+    const sha1 = "b".repeat(40);
+    await testOriginal(zip, { sha1 });
+    const disc = { dispose: workflowMocks.outputDispose };
+    workflowMocks.ingestRom.mockResolvedValueOnce({
+      outputs: [
+        { ...disc, fileName: "First.cue" },
+        { ...disc, fileName: "First.bin", checksums: { sha1: "a".repeat(40) } },
+        { ...disc, fileName: "Second.cue" },
+        { ...disc, fileName: "Second.bin", checksums: { sha1 } },
+      ],
+      result: { assets: [{ copiedInPlace: false }] },
+    });
+    workflowMocks.getIngestOutputBlob.mockImplementation(async ({ fileName }) => {
+      if (fileName === "First.cue") return new Blob(['FILE "First.bin" BINARY\n  TRACK 01 MODE1/2352\n']);
+      if (fileName === "Second.cue") return new Blob(['FILE "Second.bin" BINARY\n  TRACK 01 MODE1/2048\n']);
+      return new Blob(["disc"]);
+    });
+
+    await expect(loadEmulatorRom(zip, zip.name)).resolves.toMatchObject({ fileName: "Second.iso" });
+  });
+
   it("names an extracted 2048-byte-sector disc an ISO", async () => {
     extractDisc('FILE "Game.bin" BINARY\r\n  TRACK 01 MODE1/2048\r\n    INDEX 01 00:00:00\r\n');
 
@@ -247,10 +343,10 @@ describe("CHD disc images", () => {
     await expect(loadEmulatorRom(new Blob(["chd"]), "game.chd")).resolves.toMatchObject({ fileName: "Game.bin" });
   });
 
-  it("keeps the BIN name for a PlayStation cue with several tracks", async () => {
+  it("keeps the BIN name for a PSP cue with several tracks", async () => {
     extractDisc(
       'FILE "Game.bin" BINARY\n  TRACK 01 MODE1/2048\n    INDEX 01 00:00:00\n  TRACK 02 AUDIO\n    INDEX 01 00:02:00\n',
-      "Sony PlayStation",
+      "Sony Playstation Portable",
     );
 
     await expect(loadEmulatorRom(new Blob(["zip"]), "game.zip")).resolves.toMatchObject({ fileName: "Game.bin" });
@@ -293,7 +389,7 @@ describe("CHD disc images", () => {
     const disc = (stored: string, size: number, sha1: string) => ({
       checksums: { sha1 },
       dispose: workflowMocks.outputDispose,
-      // As the engine reports them: a split disc's first track loses "(Track 1)" from its name, not from its file.
+      // As the engine reports them: a split disc's first track name drops "(Track 1)", its file keeps it.
       fileName: stored.replace(" (Track 1)", ""),
       path: `/work/${stored}`,
       size,
@@ -324,9 +420,149 @@ describe("CHD disc images", () => {
     expect(loaded.blob).toBe(bundle);
     // The earlier save of this file is still found under its first track file's SHA-1.
     await expect(loaded.saveIds?.()).resolves.toEqual(["1".repeat(40), discId]);
-    expect(workflowMocks.prepareEmulatorDisc).toHaveBeenCalledWith(cue, tracks, discId, expect.anything());
+    expect(workflowMocks.prepareEmulatorDisc).toHaveBeenCalledWith(
+      expect.objectContaining({ fileName: "Game.cue" }),
+      discId,
+      expect.anything(),
+    );
     // The ZIP holds copies, so every extracted file is gone.
     expect(workflowMocks.outputDispose).toHaveBeenCalledTimes(bins.length + 1);
+  });
+
+  const loadSaturn = async (cueSheet: string, paths: readonly string[]) => {
+    const output = (path: string) => ({
+      checksums: { sha1: "1".repeat(40) },
+      dispose: workflowMocks.outputDispose,
+      fileName: path.slice(path.lastIndexOf("/") + 1),
+      path,
+      romType: { platform: "Sega Saturn" },
+      size: 1,
+    });
+    workflowMocks.ingestRom.mockResolvedValueOnce({
+      outputs: paths.map(output),
+      result: { assets: [{ copiedInPlace: false }] },
+    });
+    workflowMocks.getIngestOutputBlob.mockImplementation(async () => new Blob([cueSheet]));
+    workflowMocks.prepareEmulatorDisc.mockResolvedValueOnce({ blob: new Blob(["zip"]) });
+    return loadEmulatorRom(new Blob(["zip"]), "game.zip");
+  };
+  const twoTracks = (first: string, second: string) =>
+    saturnCue([
+      [first, "MODE1/2352"],
+      [second, "AUDIO"],
+    ]);
+
+  it.each([
+    ["a Windows path", "C:\\rips\\Game (Track 1).bin", "/work/disc/Game (Track 1).bin", "Game (Track 1).bin"],
+    ["a parent folder", "..\\other\\Game (Track 1).bin", "/work/disc/Game (Track 1).bin", "Game (Track 1).bin"],
+    ["another folder", "Game (Track 1).bin", "/work/tracks/Game (Track 1).bin", "Game (Track 1).bin"],
+    ["its own subfolder", "data\\Game (Track 1).bin", "/work/disc/data/Game (Track 1).bin", "data/Game (Track 1).bin"],
+  ])("renames the cue reference when it names %s", async (_label, reference, stored, sheetName) => {
+    await loadSaturn(twoTracks(reference, "game (track 2).BIN"), [
+      stored,
+      "/work/disc/Game (Track 2).bin",
+      "/work/disc/Game.cue",
+    ]);
+
+    const [sheet] = workflowMocks.prepareEmulatorDisc.mock.calls[0] ?? [];
+    expect(sheet.trackPaths).toEqual({
+      [sheetName]: stored,
+      "Game (Track 2).bin": "/work/disc/Game (Track 2).bin",
+    });
+    expect(sheet.text).toContain(`FILE "${sheetName}" BINARY\n`);
+    expect(sheet.text).toContain('FILE "Game (Track 2).bin" BINARY\n');
+  });
+
+  it("takes the tracks beside the sheet when another folder holds the same names", async () => {
+    await loadSaturn(twoTracks("1.bin", "2.bin"), [
+      "/work/a/1.bin",
+      "/work/a/2.bin",
+      "/work/a/Game.cue",
+      "/work/b/1.bin",
+      "/work/b/2.bin",
+    ]);
+
+    const [sheet] = workflowMocks.prepareEmulatorDisc.mock.calls[0] ?? [];
+    expect(sheet.trackPaths).toEqual({ "1.bin": "/work/a/1.bin", "2.bin": "/work/a/2.bin" });
+  });
+
+  it.each([
+    ["several files share a base name", "C:\\x\\1.bin", "2.bin", ["/work/a/1.bin", "/work/b/1.bin"]],
+    ["two references share one file", "C:\\x\\1.bin", "C:\\y\\1.bin", ["/work/a/1.bin"]],
+    ["two tracks would share a name", "../a/1.bin", "../b/1.bin", ["/work/a/1.bin", "/work/b/1.bin"]],
+  ])("plays the data BIN when %s", async (_label, first, second, bins) => {
+    await loadSaturn(twoTracks(first, second), [...bins, "/work/disc/2.bin", "/work/disc/Game.cue"]);
+
+    expect(workflowMocks.prepareEmulatorDisc).not.toHaveBeenCalled();
+  });
+
+  it("reads the game code of a two-track disc from its data track before packing it", async () => {
+    const data = new Uint8Array(2352);
+    data.set([0, ...Array<number>(10).fill(0xff), 0, 0, 2, 0, 1]);
+    data.set(new TextEncoder().encode("SEGA SEGASATURN SEGA ENTERPRISESMK-81009  V1.000"), 16);
+    const disc = (fileName: string, size: number) => ({
+      checksums: { sha1: "1".repeat(40), [DISC_ID_ALGORITHM]: "d".repeat(40) },
+      dispose: workflowMocks.outputDispose,
+      fileName,
+      path: `/work/${fileName}`,
+      romType: { platform: "Sega Saturn" },
+      size,
+    });
+    const tracks = [disc("Game (Track 1).bin", 2352), disc("Game (Track 2).bin", 2352)];
+    const cue = disc("Game.cue", 100);
+    workflowMocks.ingestRom.mockResolvedValueOnce({
+      outputs: [...tracks, cue],
+      result: { assets: [{ copiedInPlace: false }] },
+    });
+    const cueSheet = tracks
+      .map(
+        ({ fileName }, index) => `FILE "${fileName}" BINARY\n  TRACK 0${index + 1} ${index ? "AUDIO" : "MODE1/2352"}\n`,
+      )
+      .join("");
+    workflowMocks.getIngestOutputBlob
+      .mockResolvedValueOnce(new Blob([cueSheet]))
+      .mockResolvedValueOnce(new Blob([cueSheet]));
+    workflowMocks.getIngestOutputFile.mockResolvedValueOnce(new File([data], "Game (Track 1).bin"));
+    workflowMocks.prepareEmulatorDisc.mockResolvedValueOnce({ blob: new Blob(["zip"]) });
+
+    const loaded = await loadEmulatorRom(new Blob(["chd"]), "game.chd");
+
+    expect(loaded.gameCode).toBe("MK-81009");
+    expect(workflowMocks.getIngestOutputFile).toHaveBeenCalledWith(tracks[0]);
+  });
+
+  it("plays a zipped PlayStation disc with audio tracks as a ZIP of its cue sheet and tracks", async () => {
+    const discId = "d".repeat(40);
+    const disc = (fileName: string, size: number, sha1: string) => ({
+      checksums: { sha1, [DISC_ID_ALGORITHM]: discId },
+      dispose: workflowMocks.outputDispose,
+      fileName,
+      path: `/work/${fileName}`,
+      romType: { platform: "Sony PlayStation" },
+      size,
+    });
+    const cue = disc("Game.cue", 100, "9".repeat(40));
+    const tracks = [disc("Game.bin", 2352, "1".repeat(40))];
+    const cueSheet = 'FILE "Game.bin" BINARY\n  TRACK 01 MODE2/2352\n  TRACK 02 AUDIO\n';
+    workflowMocks.ingestRom.mockResolvedValueOnce({
+      outputs: [...tracks, cue],
+      result: { assets: [{ copiedInPlace: false }] },
+    });
+    workflowMocks.getIngestOutputBlob
+      .mockResolvedValueOnce(new Blob([cueSheet]))
+      .mockResolvedValueOnce(new Blob([cueSheet]));
+    workflowMocks.prepareEmulatorDisc.mockResolvedValueOnce({ blob: new Blob(["zip"]) });
+
+    await expect(loadEmulatorRom(new Blob(["zip"]), "game.zip")).resolves.toMatchObject({
+      checksum: discId,
+      fileName: "game.zip",
+      platform: "Sony PlayStation",
+    });
+    expect(workflowMocks.prepareEmulatorDisc).toHaveBeenCalledWith(
+      expect.objectContaining({ fileName: "Game.cue" }),
+      discId,
+      expect.anything(),
+    );
   });
 
   it("extracts a CHD the probe could not name a platform for", async () => {
@@ -393,6 +629,22 @@ describe("CHD disc images", () => {
 });
 
 describe("pickEmulatorRomOutput", () => {
+  const archiveOutput = (path: string, sha1: string) =>
+    ({ checksums: { sha1 }, fileName: path.split("/").pop(), path: `/work/out/${path}` }) as unknown as ArchiveOutput;
+  const outputs = [
+    archiveOutput("EU/game.nes", "a".repeat(40)),
+    archiveOutput("US/game.nes", "b".repeat(40)),
+    archiveOutput("disc.cue", "c".repeat(40)),
+  ];
+
+  it.each([
+    { label: "checksum", picked: { sha1: "b".repeat(40) } },
+    { label: "path in the archive", picked: { entryPath: "US/game.nes" } },
+    { label: "path when no checksum matches", picked: { entryPath: "US/game.nes", sha1: "d".repeat(40) } },
+  ])("plays the pick found by its $label, even beside a disc sheet", ({ picked }) => {
+    expect(pickEmulatorRomOutput(outputs, picked)).toBe(outputs[1]);
+  });
+
   it("throws when the archive produced no files", () => {
     expect(() => pickEmulatorRomOutput([])).toThrow("did not produce any files");
   });
@@ -694,14 +946,6 @@ it("leaves archive ROM selection interactive and uses the first returned ROM", a
 });
 
 describe("Z3DS 3DS files", () => {
-  // 3DS games play only while alpha tools are on.
-  beforeEach(() => {
-    vi.stubGlobal("document", { documentElement: { dataset: { alphaToolsEnabled: "true" } } });
-    return () => {
-      vi.unstubAllGlobals();
-    };
-  });
-
   const ingestPayload = (fileName: string) =>
     workflowMocks.ingestRom.mockResolvedValueOnce({
       outputs: [
@@ -753,14 +997,6 @@ describe("Z3DS 3DS files", () => {
 });
 
 describe("encrypted 3DS games", () => {
-  // 3DS games play only while alpha tools are on.
-  beforeEach(() => {
-    vi.stubGlobal("document", { documentElement: { dataset: { alphaToolsEnabled: "true" } } });
-    return () => {
-      vi.unstubAllGlobals();
-    };
-  });
-
   /** A cartridge image whose one partition's NCCH header carries the no-crypto flag only when decrypted. */
   const cartridge = (encrypted: boolean) => {
     const bytes = new Uint8Array(0x4200);
@@ -875,16 +1111,54 @@ describe("GameCube and Wii discs", () => {
     });
   });
 
-  it("does not extract a Wii RVZ either, so Test can refuse it by platform", async () => {
+  it("does not extract a Wii RVZ either, so Test picks its core by platform", async () => {
     workflowMocks.probeRom.mockResolvedValue(discProbe("Nintendo Wii"));
     await expect(loadEmulatorRom(new Blob(["disc"]), "wii.rvz")).resolves.toMatchObject({ platform: "Nintendo Wii" });
     expect(workflowMocks.ingestRom).not.toHaveBeenCalled();
   });
 
-  it("hashes a PlayStation ISO as before", async () => {
-    workflowMocks.probeRom.mockResolvedValue({ entries: [], gameId: "SLUS00001", platform: "Sony PlayStation" });
-    await loadEmulatorRom(new Blob(["disc"]), "psx.iso");
-    expect(workflowMocks.ingestRom).toHaveBeenCalledOnce();
+  it("uses the unified direct-disc path for a PlayStation ISO without calling ingestRom", async () => {
+    workflowMocks.probeRom.mockResolvedValue({
+      discId: "8".repeat(40),
+      entries: [],
+      gameId: "SLUS00001",
+      platform: "Sony PlayStation",
+    });
+    await expect(loadEmulatorRom(new Blob(["disc"]), "psx.iso")).resolves.toMatchObject({
+      checksum: "8".repeat(40),
+      fileName: "psx.iso",
+      gameCode: "SLUS00001",
+      platform: "Sony PlayStation",
+    });
+    expect(workflowMocks.ingestRom).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["Sony Playstation Portable", "ULUS10000"],
+    ["Sony PlayStation 2", "SLUS-20062"],
+  ])("keeps the full SHA-1 as the save ID of a %s ISO", async (platform, gameId) => {
+    const sha1 = "b".repeat(40);
+    const blob = new Blob(["disc"]);
+    workflowMocks.probeRom.mockResolvedValue({ entries: [], gameId, platform });
+    workflowMocks.ingestRom.mockResolvedValueOnce({
+      outputs: [],
+      result: { assets: [{ checksums: { sha1 }, copiedInPlace: true, platform }] },
+    });
+
+    const loaded = await loadEmulatorRom(blob, "game.iso");
+
+    expect(loaded).toMatchObject({ blob, checksum: sha1, fileName: "game.iso", platform });
+    expect(loaded.saveIds).toBeUndefined();
+    // A save from the build that named these images by samples is still looked up.
+    expect(resolveSaveId).toHaveBeenCalledExactlyOnceWith(sha1, expect.any(Function), { keepShared: true });
+    const sampled = await crypto.subtle.digest(
+      "SHA-1",
+      await new Blob([`${gameId}:${blob.size}:`, blob]).arrayBuffer(),
+    );
+    const readIds = resolveSaveId.mock.calls[0]?.[1] as () => Promise<string[]>;
+    await expect(readIds()).resolves.toEqual([
+      Array.from(new Uint8Array(sampled), (byte) => byte.toString(16).padStart(2, "0")).join(""),
+    ]);
   });
 
   it("loads an ISO the usual way when the probe cannot read it", async () => {
@@ -936,7 +1210,7 @@ describe("one save for every format of a disc", () => {
     expect(workflowMocks.probeRom.mock.calls[0]?.[2]).toMatchObject({ discId: true });
   });
 
-  it.each(["game.nes", "game.z3ds", "game.zcci"])("hashes %s as before, because it cannot hold a CD", async (name) => {
+  it.each(["game.z3ds", "game.zcci"])("hashes %s as before, because it cannot hold a CD", async (name) => {
     await loadEmulatorRom(new Blob(["game"]), name);
     expect(workflowMocks.ingestRom.mock.calls[0]?.[2]).toMatchObject({ checksumAlgorithms: ["sha1"] });
   });

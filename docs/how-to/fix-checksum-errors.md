@@ -1,10 +1,12 @@
-# Fix source ROM checksum mismatch: RomPatcher.js
+# Fix a source ROM checksum mismatch
 
-A source ROM checksum mismatch means your ROM is not the file the patch expects: usually the wrong region or revision, a header, or an already patched copy.
+Fix `Source ROM checksum mismatch` (RomPatcher.js) or `target window checksum mismatch` (xdelta): check the expected CRC32 (FireRed v1.0/v1.1) or header mismatch.
 
 Find the cause, then fix the input. **Patch it anyway** skips the check; it does not repair the ROM.
 
 <a id="fix-a-rom-checksum-mismatch-in-the-browser"></a>
+
+<a id="fix-source-rom-checksum-mismatch-rompatcherjs"></a>
 
 <!-- START doctoc -->
 ## Table of contents
@@ -24,7 +26,7 @@ Find the cause, then fix the input. **Patch it anyway** skips the check; it does
 
 ## What does the warning mean?
 
-Apply reports it as **This patch needs a different ROM**, and names the ROM the patch needs when its database lists it. Other patchers word it differently: RomPatcher.js shows `Source ROM checksum mismatch`, and xdelta3 shows `target window checksum mismatch`. Each usually means the wrong starting file.
+Apply reports it as **This patch needs a different ROM**. It names the ROM the patch needs when its database lists it. Other patchers word it differently: RomPatcher.js shows `Source ROM checksum mismatch`, and xdelta3 shows `target window checksum mismatch`. Each usually means the wrong starting file.
 
 The checked bytes differ from the expected file. Compare the same algorithm in [Checksum file](https://rom-weaver.com/file-checksum). BPS/UPS carry checks; for IPS, use the author's notes. [Checksums versus filenames](../explanation/how-patching-works.md#what-a-checksum-proves-and-what-a-filename-does-not) explains the evidence.
 
@@ -46,7 +48,7 @@ For IPS, xdelta, and other formats, take the expected checksum from the author's
 
 Open the cards' **Checks**. A different filename is advisory if size and checksums match. A size or checksum mismatch needs investigation.
 
-Apply stops on a mismatch while **Only patch ROMs whose checksum matches** is on in **Settings**, which it is by default. To patch one time anyway, select **Patch it anyway** on the card and confirm. **Always patch anyway, for every patch** in that confirmation turns the setting off.
+Apply stops on a mismatch while **Only patch ROMs whose checksum matches** is on. That **Settings** option is on by default. To patch one time anyway, select **Patch it anyway** on the card and confirm. **Always patch anyway, for every patch** in that confirmation turns the setting off.
 
 ## Check these causes in order
 
@@ -61,7 +63,7 @@ Use the documented release. Similar filenames or title screens cannot prove iden
 
 ## Wrong file inside an archive
 
-Inspect the card's file list. Choose the expected ROM or track, not simply the largest BIN. Keep CUE/GDI sheets and companion tracks together. Remove and re-add the archive to correct a selection.
+Switch to **Detailed**, then open **Files** on the ROM card. Choose the expected ROM or track, not simply the largest BIN. Keep CUE/GDI sheets and companion tracks together. Remove and re-add the archive to correct a selection.
 
 ## Cartridge header differences
 
@@ -73,7 +75,7 @@ A copier header, often 512 bytes, changes offsets and checksums. Keep automatic 
 
 ## Wrong patch order
 
-If the first patch passes but the next fails, check each input selector and **Checks**. A dependent patch must follow the result it expects; **Original ROM** reads the clean source. Restore the author's order and required switches. Use only tested optional combinations.
+The first patch may pass while the next fails. Then check **Applies to** and **Checks** on each patch. A dependent patch must follow the result it expects; **Original ROM** reads the clean source. Restore the author's order and required switches. Use only tested optional combinations.
 
 ## Already modified files
 

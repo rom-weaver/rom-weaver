@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ConvertForm } from "../../../src/webapp/components/convert-form.tsx";
 
-const runtime = vi.hoisted(() => ({ create: vi.fn(), extract: vi.fn(), probe: vi.fn() }));
+const runtime = vi.hoisted(() => ({ create: vi.fn(), extract: vi.fn(), probe: vi.fn(async () => undefined) }));
 const service = vi.hoisted(() => ({ compressFiles: vi.fn() }));
 vi.mock("../../../src/platform/browser/workflow-runtime.ts", () => ({ browserRuntime: { compression: runtime } }));
 vi.mock("../../../src/webapp/compress-service.ts", async (importOriginal) => ({
@@ -126,21 +126,30 @@ describe("ConvertForm", () => {
   describe("files dropped on the page", () => {
     const drop = (id: number, name: string) => ({ files: [new File([name], name)], id, onConsumed: vi.fn() });
 
-    it("stops a run and adds the file to the next one", async () => {
-      const late = output("late.zip");
+    it("keeps the run going and says to add the file again", async () => {
+      const waitToAdd = "Wait for this to finish, then add the files again.";
       let finish: (value: unknown) => void = () => undefined;
       service.compressFiles.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
       const { rerender, unmount } = render(<ConvertForm pageDrop={drop(1, "one.sfc")} />);
       await ready();
       fireEvent.click(runButton());
       await waitFor(() => expect(service.compressFiles).toHaveBeenCalledOnce());
-      rerender(<ConvertForm pageDrop={drop(2, "two.sfc")} />);
-      expect(service.compressFiles.mock.calls[0]?.[1].signal.aborted).toBe(true);
-      expect(await screen.findByText("two.sfc")).toBeTruthy();
+      const refused = drop(2, "two.sfc");
+      rerender(<ConvertForm pageDrop={refused} />);
+      expect(await screen.findByText(waitToAdd)).toBeTruthy();
+      expect(refused.onConsumed).toHaveBeenCalledOnce();
+      expect(service.compressFiles.mock.calls[0]?.[1].signal.aborted).toBe(false);
+      expect(screen.queryByText("two.sfc")).toBeNull();
 
-      await act(async () => finish(late));
-      expect(late.saveAs).not.toHaveBeenCalled();
-      expect(late.dispose).toHaveBeenCalledOnce();
+      const finished = output("one.zip");
+      await act(async () => finish(finished));
+      expect(await screen.findByText("Done. one.zip is in your downloads.")).toBeTruthy();
+      expect(finished.saveAs).toHaveBeenCalledOnce();
+      expect(finished.dispose).not.toHaveBeenCalled();
+      expect(screen.queryByText(waitToAdd)).toBeNull();
+
+      rerender(<ConvertForm pageDrop={drop(3, "two.sfc")} />);
+      expect(await screen.findByText("two.sfc")).toBeTruthy();
       service.compressFiles.mockResolvedValueOnce(output("both.zip"));
       await ready();
       fireEvent.click(runButton());
@@ -189,6 +198,122 @@ describe("ConvertForm", () => {
       expect(saving.dispose).toHaveBeenCalledOnce();
       unmount();
     });
+  });
+
+  it("converts a PlayStation 1 CUE disc to PBP without rewriting its tracks", async () => {
+    const compressed = output("game.pbp");
+    service.compressFiles.mockResolvedValue(compressed);
+    const { unmount } = render(<ConvertForm />);
+    const cue = new File(['FILE "track.bin" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n'], "game.cue");
+    const track = new File([new Uint8Array(2352)], "track.bin");
+    addFiles([cue, track]);
+    await ready();
+    const format = screen.getByRole("combobox", { name: "Output format" }) as HTMLSelectElement;
+    await waitFor(() => expect(Array.from(format.options, (option) => option.value)).toContain("pbp"));
+    chooseFormat("pbp");
+    fireEvent.click(runButton());
+    await screen.findByRole("button", { name: "Download game.pbp again" });
+    expect(service.compressFiles).toHaveBeenCalledWith(
+      [expect.objectContaining({ name: "game.cue" }), expect.objectContaining({ name: "track.bin" })],
+      expect.objectContaining({ output: expect.objectContaining({ compression: "pbp", outputName: "game" }) }),
+      expect.anything(),
+      undefined,
+    );
+    expect(runtime.extract).not.toHaveBeenCalled();
+    unmount();
+  });
+
+  it("converts a PlayStation 1 disc in a container to PBP", async () => {
+    const compressed = output("game.pbp");
+    service.compressFiles.mockResolvedValue(compressed);
+    const cueText = 'FILE "game.bin" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n';
+    const extracted = (fileName: string, contents: string | Uint8Array) => {
+      const stored = new File([contents], fileName);
+      return {
+        ...output(fileName),
+        vfs: { getFile: vi.fn(async () => stored) },
+      };
+    };
+    runtime.probe.mockImplementationOnce(async () => ({ entries: [{ filename: "game.cue" }] }) as never);
+    runtime.extract.mockResolvedValueOnce({
+      outputs: [extracted("game.cue", cueText), extracted("game.bin", new Uint8Array(2352))],
+    });
+    const { unmount } = render(<ConvertForm />);
+    addFiles([new File(["chd"], "game.chd")]);
+    await ready();
+    const format = screen.getByRole("combobox", { name: "Output format" }) as HTMLSelectElement;
+    await waitFor(() => expect(Array.from(format.options, (option) => option.value)).toContain("pbp"));
+    chooseFormat("pbp");
+    fireEvent.click(runButton());
+    await screen.findByRole("button", { name: "Download game.pbp again" });
+    expect(service.compressFiles).toHaveBeenCalledWith(
+      [expect.objectContaining({ name: "game.cue" }), expect.objectContaining({ name: "game.bin" })],
+      expect.objectContaining({ output: expect.objectContaining({ compression: "pbp", outputName: "game" }) }),
+      expect.anything(),
+      undefined,
+    );
+    unmount();
+  });
+
+  it.each([
+    ["fails", () => runtime.extract.mockRejectedValueOnce(new Error("broken disc")), async () => undefined],
+    [
+      "is cancelled",
+      () =>
+        runtime.extract.mockImplementationOnce(
+          ({ options }: { options: { signal: AbortSignal } }) =>
+            new Promise((_resolve, reject) =>
+              options.signal.addEventListener("abort", () =>
+                reject(new DOMException("Extraction cancelled", "AbortError")),
+              ),
+            ),
+        ),
+      async () => {
+        fireEvent.click(await screen.findByRole("button", { name: /cancel/i }));
+      },
+    ],
+  ])("shows a disc container again, and Run retries it, when its unpack %s", async (_name, arrange, interrupt) => {
+    runtime.probe.mockImplementationOnce(async () => ({ entries: [{ filename: "game.cue" }] }) as never);
+    arrange();
+    const { unmount } = render(<ConvertForm />);
+    addFiles([new File(["zip"], "game.zip")]);
+    await waitFor(() => expect(runtime.extract).toHaveBeenCalledOnce());
+    await interrupt();
+
+    expect(await screen.findByRole("button", { name: "Remove game.zip" })).toBeTruthy();
+    chooseFormat("raw");
+    await ready();
+    runtime.extract.mockResolvedValueOnce({ outputs: [output("game.iso")] });
+    fireEvent.click(runButton());
+    await waitFor(() => expect(runtime.extract).toHaveBeenCalledTimes(2));
+    unmount();
+  });
+
+  it("leaves a container's unrelated files out of a CHD", async () => {
+    service.compressFiles.mockResolvedValue(output("game.chd"));
+    const cueText = 'FILE "game.bin" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n';
+    const extracted = (fileName: string, contents: string | Uint8Array) => ({
+      ...output(fileName),
+      vfs: { getFile: vi.fn(async () => new File([contents], fileName)) },
+    });
+    runtime.probe.mockImplementationOnce(async () => ({ entries: [{ filename: "game.cue" }] }) as never);
+    runtime.extract.mockResolvedValueOnce({
+      outputs: [
+        extracted("game.cue", cueText),
+        extracted("game.bin", new Uint8Array(2352)),
+        extracted("readme.txt", "hello"),
+      ],
+    });
+    const { unmount } = render(<ConvertForm />);
+    addFiles([new File(["zip"], "game.zip")]);
+    await ready();
+    const format = screen.getByRole("combobox", { name: "Output format" }) as HTMLSelectElement;
+    await waitFor(() => expect(Array.from(format.options, (option) => option.value)).toContain("chd"));
+    chooseFormat("chd");
+    fireEvent.click(runButton());
+    await screen.findByRole("button", { name: "Download game.chd again" });
+    expect(service.compressFiles.mock.calls[0]?.[0].map((file: File) => file.name)).toEqual(["game.cue", "game.bin"]);
+    unmount();
   });
 
   it("offers Create for a staged patch, and still packs it", async () => {

@@ -54,6 +54,33 @@ const run = (command, args, options = {}) => {
 
 const sha256File = (file) => createHash("sha256").update(readFileSync(file)).digest("hex");
 
+const verifyBrotliPair = (rawPath, brotliPath, label) => {
+  if (!existsSync(brotliPath)) {
+    throw new Error(`${brotliPath} is missing; rebuild the identify data with Brotli sidecars`);
+  }
+  let decompressed;
+  try {
+    decompressed = brotliDecompressSync(readFileSync(brotliPath));
+  } catch (error) {
+    throw new Error(`${brotliPath} is not valid Brotli: ${error.message}`);
+  }
+  if (!decompressed.equals(readFileSync(rawPath))) {
+    throw new Error(`${brotliPath} does not match ${label}`);
+  }
+};
+
+const verifyHackLinks = (input, hackLinks) => {
+  if (!hackLinks) return;
+  if (basename(hackLinks.file) !== hackLinks.file) {
+    throw new Error(`unsafe identify hack link path: ${hackLinks.file}`);
+  }
+  const inputLinks = join(input, hackLinks.file);
+  if (sha256File(inputLinks) !== hackLinks.sha256) {
+    throw new Error(`${hackLinks.file} does not match index.json`);
+  }
+  verifyBrotliPair(inputLinks, `${inputLinks}.br`, hackLinks.file);
+};
+
 // `tree: true` writes only the `share` trees and skips the `.tar.br` archives.
 // The archive step shells out to GNU tar (`--sort`, `--mtime`), so it runs
 // only on Linux; the trees are pure node and build on every runner.
@@ -106,20 +133,6 @@ export const buildIdentifyReleaseData = (options) => {
     });
   // Cheat shards ride in the group that owns their platform's pack, so one
   // group install brings both. The release tree keeps only the Brotli copy.
-  const verifyBrotliPair = (rawPath, brotliPath, label) => {
-    if (!existsSync(brotliPath)) {
-      throw new Error(`${brotliPath} is missing; rebuild the identify data with Brotli sidecars`);
-    }
-    let decompressed;
-    try {
-      decompressed = brotliDecompressSync(readFileSync(brotliPath));
-    } catch (error) {
-      throw new Error(`${brotliPath} is not valid Brotli: ${error.message}`);
-    }
-    if (!decompressed.equals(readFileSync(rawPath))) {
-      throw new Error(`${brotliPath} does not match ${label}`);
-    }
-  };
   const allCheats = (Array.isArray(index.cheats) ? [...index.cheats] : [])
     .sort((left, right) => compare(left.slug, right.slug))
     .map((entry) => {
@@ -133,6 +146,8 @@ export const buildIdentifyReleaseData = (options) => {
       verifyBrotliPair(inputShard, `${inputShard}.br`, entry.file);
       return { ...entry, brotliFile: `cheats/${entry.slug}.json.br` };
     });
+  const { hackLinks } = index;
+  verifyHackLinks(input, hackLinks);
   // CC-BY-SA requires the license text to travel with the adapted data, so
   // every archive carries the copy the build placed in the data dir.
   const licenseFile = index.sources?.libretro?.licenseFile;
@@ -164,7 +179,7 @@ export const buildIdentifyReleaseData = (options) => {
       }
     }
   }
-  const buildArchive = (group, archivePath, treeRoot) => {
+  const buildArchive = (group, archivePath, treeRoot, onlyTree = treeOnly) => {
     const dataDir = join(treeRoot, dataRelativeDir);
     const packsDir = join(dataDir, "packs");
     mkdirSync(packsDir, { recursive: true });
@@ -197,10 +212,27 @@ export const buildIdentifyReleaseData = (options) => {
       });
     copyFileSync(join(input, licenseFile), join(dataDir, licenseFile));
     const archiveGroups = group.default ? groups : [group];
-    // The checksum router and the title index are browser-only; a release
-    // archive never carries either.
-    const { checksumRoutes: _checksumRoutes, titleIndex: _titleIndex, ...indexWithoutRouter } = index;
-    const groupIndex = { ...indexWithoutRouter, cheats, groups: archiveGroups, systems };
+    // The checksum router, title index, and game ID index are browser-only. A
+    // release archive never carries them.
+    const {
+      checksumRoutes: _checksumRoutes,
+      hackLinks: _hackLinks,
+      titleIndex: _titleIndex,
+      serialIndex: _serialIndex,
+      ...indexWithoutRouter
+    } = index;
+    // The links cover every platform, so only the default archive carries them.
+    const carriesHackLinks = Boolean(hackLinks && group.default);
+    if (carriesHackLinks) {
+      copyFileSync(join(input, `${hackLinks.file}.br`), join(dataDir, `${hackLinks.file}.br`));
+    }
+    const groupIndex = {
+      ...indexWithoutRouter,
+      ...(carriesHackLinks ? { hackLinks } : {}),
+      cheats,
+      groups: archiveGroups,
+      systems,
+    };
     const groupCatalog = Array.isArray(catalog.platforms)
       ? {
           ...catalog,
@@ -209,7 +241,7 @@ export const buildIdentifyReleaseData = (options) => {
       : catalog;
     writeFileSync(join(dataDir, "catalog.json"), `${JSON.stringify(groupCatalog, null, 2)}\n`);
     writeFileSync(join(dataDir, "index.json"), `${JSON.stringify(groupIndex, null, 2)}\n`);
-    if (treeOnly) {
+    if (onlyTree) {
       return { archive: null, dataDir, group: group.id, sha256: null, systems: systems.length };
     }
     mkdirSync(dirname(archivePath), { recursive: true });
@@ -262,7 +294,15 @@ export const buildIdentifyReleaseData = (options) => {
         join(out, `optional-${group.id}`),
       ),
     );
-  return { ...primary, optional };
+  // Release binaries compile this tree in (crates/rom-weaver-cli/build.rs). It
+  // holds every system, including the optional groups.
+  const builtin = buildArchive(
+    { ...defaultGroup, systems: allSystems.map(({ slug }) => slug) },
+    null,
+    join(out, "builtin"),
+    true,
+  );
+  return { ...primary, builtin: builtin.dataDir, optional };
 };
 
 export const main = (argv = process.argv.slice(2)) => {

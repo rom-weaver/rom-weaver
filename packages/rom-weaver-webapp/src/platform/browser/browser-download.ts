@@ -18,8 +18,9 @@ const isIosStandalonePwa = (): boolean => {
 };
 
 /**
- * Whether a finished file reaches the device's downloads without a tap. An installed iOS app saves
- * only from a fresh tap on the share sheet, so a form there MUST NOT say that the file was saved.
+ * Whether a finished file reaches the device's downloads without a tap.
+ * An installed iOS app saves only from a fresh tap on the share sheet.
+ * A form there MUST NOT say that the file was saved.
  */
 const savesWithoutTap = (): boolean => !isIosStandalonePwa();
 
@@ -51,12 +52,16 @@ const logShareFailure = (error: unknown, fileName: string, options?: BrowserDown
 // never fall back to the dead-end preview. Automatic downloads may lack live
 // user activation, so non-interactive failures leave the download button armed;
 // interactive failures surface to the UI unless the user cancelled.
-const tryWebKitShare = async (blob: Blob, fileName?: string, options?: BrowserDownloadOptions): Promise<boolean> => {
-  if (!isIosStandalonePwa()) return false;
+const tryWebKitShare = async (
+  blob: Blob,
+  fileName?: string,
+  options?: BrowserDownloadOptions,
+): Promise<"anchor" | "shared" | "unsaved"> => {
+  if (!isIosStandalonePwa()) return "anchor";
   if (typeof navigator.share !== "function") {
     throwInteractiveShareError("This iOS installation cannot open a share sheet to save the file.", options);
     logger.warn("iOS standalone PWA cannot save because navigator.share is unavailable");
-    return true;
+    return "unsaved";
   }
   const file = new File([blob], fileName || "download", { type: blob.type || "application/octet-stream" });
   if (typeof navigator.canShare === "function" && !navigator.canShare({ files: [file] })) {
@@ -66,7 +71,7 @@ const tryWebKitShare = async (blob: Blob, fileName?: string, options?: BrowserDo
       size: file.size,
       type: file.type,
     });
-    return true;
+    return "unsaved";
   }
   logger.debug("opening iOS share sheet for output", {
     fileName: file.name,
@@ -81,8 +86,9 @@ const tryWebKitShare = async (blob: Blob, fileName?: string, options?: BrowserDo
     // error. On iOS the anchor fallback only previews, never saves, so there is
     // nothing better to do - the armed "Download output" button remains for a real tap.
     logShareFailure(error, file.name, options);
+    return "unsaved";
   }
-  return true;
+  return "shared";
 };
 
 // WebKit starts the anchor's download asynchronously after the click; revoking on
@@ -106,14 +112,16 @@ const triggerAnchorDownload = (blob: Blob, resolvedFileName: string | undefined)
   }, REVOKE_OBJECT_URL_DELAY_MS);
 };
 
+/** Resolves to false when nothing was saved: the share sheet was dismissed, refused, or unavailable. */
 const triggerBrowserDownload = async (
   data: BlobPart,
   fileName?: string,
   options?: BrowserDownloadOptions,
-): Promise<void> => {
+): Promise<boolean> => {
   const blob = data instanceof Blob ? data : new Blob([data], { type: "application/octet-stream" });
-  if (await tryWebKitShare(blob, fileName, options)) return;
-  triggerAnchorDownload(blob, fileName);
+  const outcome = await tryWebKitShare(blob, fileName, options);
+  if (outcome === "anchor") triggerAnchorDownload(blob, fileName);
+  return outcome !== "unsaved";
 };
 
 export { savesWithoutTap, triggerBrowserDownload };

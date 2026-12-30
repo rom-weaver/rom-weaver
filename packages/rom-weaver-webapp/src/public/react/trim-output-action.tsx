@@ -4,7 +4,7 @@ import type { BrowserSaveDestination } from "../../platform/browser/browser-api.
 import { formatByteSize } from "../../presentation/workflow-presentation.ts";
 import type { FileProgressProps } from "./components/ds/feedback.tsx";
 import { InfoPopover } from "./components/ds/layout.tsx";
-import { OutputRunAction } from "./components/ds/workflow-output-step.tsx";
+import { getOutputRunProgress, OutputRunAction } from "./components/ds/workflow-output-step.tsx";
 import { getSourceExtension } from "./trim-output-plan.ts";
 
 /** The Trim output step's run button, with its download summary, and the options help beside it. */
@@ -15,7 +15,7 @@ type CompletedTrimOutput = {
   rawSize?: number;
   /** A save has started, so the file is in the downloads where the browser allows it. */
   saveStarted?: boolean;
-  saveAs: (destination?: BrowserSaveDestination) => Promise<void>;
+  saveAs: (destination?: BrowserSaveDestination) => Promise<unknown>;
   size?: number;
 };
 
@@ -23,32 +23,6 @@ const getRunIcon = ({ busy, completed, mode }: { busy: boolean; completed: boole
   if (completed) return <Download aria-hidden="true" />;
   if (busy) return undefined;
   return mode === "restore" ? <Undo2 aria-hidden="true" /> : <Scissors aria-hidden="true" />;
-};
-
-const getRunProgress = ({
-  busy,
-  mode,
-  onCancel,
-  progressProps,
-  progressStage,
-  queued,
-  waitingProgressProps,
-}: {
-  busy: boolean;
-  mode: TrimMode;
-  onCancel: () => void;
-  progressProps: FileProgressProps | null;
-  progressStage?: string;
-  queued: boolean;
-  waitingProgressProps: FileProgressProps | null;
-}): FileProgressProps | null => {
-  const action = mode === "restore" ? "restore" : "trim";
-  if (queued) {
-    return waitingProgressProps ? { ...waitingProgressProps, cancelLabel: `Cancel queued ${action}`, onCancel } : null;
-  }
-  return busy && progressProps && progressStage !== "input"
-    ? { ...progressProps, cancelLabel: `Cancel ${action}`, onCancel }
-    : null;
 };
 
 const TrimOutputAction = ({
@@ -82,13 +56,13 @@ const TrimOutputAction = ({
     disabled={disabled}
     download={
       completedOutput
-        ? getCompletedDownloadMeta(
-            completedOutput.fileName,
-            completedOutput.size,
-            completedOutput.inputSize ?? sourceInputSize,
-            completedOutput.rawSize,
+        ? getCompletedDownloadMeta({
+            fileName: completedOutput.fileName,
+            inputSize: completedOutput.inputSize ?? sourceInputSize,
             mode,
-          )
+            rawSize: completedOutput.rawSize,
+            size: completedOutput.size,
+          })
         : undefined
     }
     finished={
@@ -97,13 +71,14 @@ const TrimOutputAction = ({
     icon={getRunIcon({ busy, completed: !!completedOutput, mode })}
     id="trim-builder-button-run"
     onClick={completedOutput ? onDownload : onRun}
-    progress={getRunProgress({
+    progress={getOutputRunProgress({
       busy,
-      mode,
+      cancelLabel: `Cancel ${mode === "restore" ? "restore" : "trim"}`,
+      isReadingInput: progressStage === "input",
       onCancel: onCancelProgress,
       progressProps,
-      progressStage,
       queued,
+      queuedCancelLabel: `Cancel queued ${mode === "restore" ? "restore" : "trim"}`,
       waitingProgressProps,
     })}
   >
@@ -143,13 +118,19 @@ const TrimOutputInfo = ({ restoreAvailable }: { restoreAvailable: boolean }) => 
 
 const getFiniteSize = (size?: number | null) => (typeof size === "number" && Number.isFinite(size) ? size : undefined);
 
-const getCompletedDownloadMeta = (
-  fileName: string,
-  size?: number | null,
-  inputSize?: number | null,
-  rawSize?: number | null,
-  mode: TrimMode = "trim",
-) => {
+const getCompletedDownloadMeta = ({
+  fileName,
+  inputSize,
+  mode,
+  rawSize,
+  size,
+}: {
+  fileName: string;
+  inputSize?: number | null;
+  mode: TrimMode;
+  rawSize?: number | null;
+  size?: number | null;
+}) => {
   const outputSize = getFiniteSize(size);
   const sourceSize = getFiniteSize(inputSize);
   const trimmedSize = getFiniteSize(rawSize) ?? outputSize;

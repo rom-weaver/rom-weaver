@@ -1,4 +1,4 @@
-use super::ps2_slots::{checksum_store, slot_field, slot_group, u32_at};
+use super::ps2_slots::{checksum_store, slot_field, slot_group};
 use super::*;
 
 // Section checksums and the value offsets follow Slim's Editor (GPL-3.0, facts only).
@@ -8,6 +8,9 @@ use super::*;
 // Each section has a u32 length, a u32 checksum, and tagged blocks. Each block has a u32 type and
 // length.
 // Ammunition and experience are arrays indexed by the item's number.
+// Going Commando weapons that do not level up use the limits on which Slim's Editor and
+// https://ratchet-galaxy.com/en/games/ps2/ratchet-and-clank-going-commando/inventory/weapons agree.
+// The others accept up to MAX_AMMO, because the sources do not agree on an upgraded limit.
 const FIRST_SECTION: usize = 8;
 const SECTION_HEADER: usize = 8;
 const GLOBAL_DATA: usize = FIRST_SECTION + SECTION_HEADER;
@@ -27,8 +30,8 @@ impl Block {
         self.header + 8
     }
     fn present(&self, save: &[u8]) -> bool {
-        u32_at(save, self.header) == self.kind
-            && u32_at(save, self.header + 4) as usize == self.length
+        layout::read_u32(save, self.header) == self.kind
+            && layout::read_u32(save, self.header + 4) as usize == self.length
     }
 }
 
@@ -130,11 +133,11 @@ const GOING_COMMANDO: Game = Game {
             prefix: "ammo_",
             suffix: " ammo",
             items: &[
-                ("clank_zapper", "Clank Zapper", 9, MAX_AMMO),
-                ("bomb_glove", "Bomb Glove", 12, MAX_AMMO),
-                ("visibomb", "Visibomb Gun", 14, MAX_AMMO),
-                ("decoy_glove", "Decoy Glove", 17, MAX_AMMO),
-                ("tesla_claw", "Tesla Claw", 18, MAX_AMMO),
+                ("clank_zapper", "Clank Zapper", 9, 30),
+                ("bomb_glove", "Bomb Glove", 12, 40),
+                ("visibomb", "Visibomb Gun", 14, 20),
+                ("decoy_glove", "Decoy Glove", 17, 20),
+                ("tesla_claw", "Tesla Claw", 18, 300),
                 ("chopper", "Chopper", 22, MAX_AMMO),
                 ("pulse_rifle", "Pulse Rifle", 23, MAX_AMMO),
                 ("seeker_gun", "Seeker Gun", 24, MAX_AMMO),
@@ -148,8 +151,8 @@ const GOING_COMMANDO: Game = Game {
                 ("spiderbot_glove", "Spiderbot Glove", 32, MAX_AMMO),
                 ("bouncer", "Bouncer", 37, MAX_AMMO),
                 ("miniturret_glove", "Miniturret Glove", 41, MAX_AMMO),
-                ("zodiac", "Zodiac", 43, MAX_AMMO),
-                ("ryno_ii", "RYNO II", 44, MAX_AMMO),
+                ("zodiac", "Zodiac", 43, 4),
+                ("ryno_ii", "RYNO II", 44, 100),
                 ("shield_charger", "Shield Charger", 45, MAX_AMMO),
             ],
         },
@@ -222,12 +225,14 @@ fn checksum(data: &[u8]) -> u32 {
 /// Whether `slot` is a used slot file whose global section passes its checksum.
 fn slot_valid(file: &[u8], game: &Game) -> bool {
     let length = game.global_size - SECTION_HEADER;
-    u32_at(file, 0) as usize == game.global_size
-        && u32_at(file, 4) as usize == game.level_size
-        && u32_at(file, FIRST_SECTION) as usize == length
+    let sizes_match = layout::read_u32(file, 0) as usize == game.global_size
+        && layout::read_u32(file, 4) as usize == game.level_size
+        && layout::read_u32(file, FIRST_SECTION) as usize == length;
+    sizes_match
         && game.arrays.iter().all(|array| array.block.present(file))
-        && u32_at(file, PLANET + 8) != UNUSED
-        && u32_at(file, FIRST_SECTION + 4) == checksum(&file[GLOBAL_DATA..GLOBAL_DATA + length])
+        && layout::read_u32(file, PLANET + 8) != UNUSED
+        && layout::read_u32(file, FIRST_SECTION + 4)
+            == checksum(&file[GLOBAL_DATA..GLOBAL_DATA + length])
 }
 
 fn add_slot(definition: &mut GameDefinition, game: &'static Game, slot: usize) {
@@ -280,7 +285,8 @@ fn definition(game: &'static Game) -> GameDefinition {
         "ratchet_and_clank_slot",
         "the memory card has no used save slot of this game with a valid checksum",
         move |bytes| {
-            (0..game.slots).any(|slot| u32_at(bytes, slot * size) as usize == game.global_size)
+            (0..game.slots)
+                .any(|slot| layout::read_u32(bytes, slot * size) as usize == game.global_size)
         },
     );
     let mut runtime = recognized_runtime(used);
@@ -423,8 +429,11 @@ mod tests {
                 &[
                     ("bolts", 0x24, 99_999_999),
                     ("raritanium", 0x28, 999_999),
-                    ("ammo_clank_zapper", 0x1cc, 999),
+                    ("ammo_clank_zapper", 0x1cc, 30),
+                    ("ammo_tesla_claw", 0x1f0, 300),
+                    ("ammo_zodiac", 0x254, 4),
                     ("ammo_shield_charger", 0x25c, 999),
+                    ("ammo_ryno_ii", 0x258, 100),
                 ],
             ),
             (
@@ -453,6 +462,17 @@ mod tests {
                 }
             }
         }
+    }
+
+    // An earlier editor or a cheat can leave a count above its limit.
+    #[test]
+    fn an_unedited_count_above_its_limit_is_kept() {
+        let shape = &SHAPES[1];
+        let mut bytes = save(shape);
+        put(&mut bytes, 0x254, 999);
+        seal(&mut bytes[..shape.2]);
+        let output = run(shape.0, &bytes, &[("slot_1.bolts", 7)]).unwrap();
+        assert_eq!(output[0x254..0x258], 999u32.to_le_bytes());
     }
 
     #[test]

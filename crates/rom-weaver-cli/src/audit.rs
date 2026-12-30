@@ -619,6 +619,7 @@ impl CliApp {
             database: args.database.clone(),
             system: args.system.clone(),
             database_dir: args.database_dir.clone(),
+            hack_links: None,
             exhaustive_database_search: false,
         })?;
         packs.require_installed_pack().map_err(failed)?;

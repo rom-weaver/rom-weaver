@@ -179,6 +179,7 @@ fn identify_args(input: Option<PathBuf>, database: Vec<PathBuf>) -> IdentifyComm
         system: None,
         name: None,
         title_index: None,
+        hack_links: None,
         limit: None,
         offline: false,
         database_dir: None,
@@ -186,7 +187,9 @@ fn identify_args(input: Option<PathBuf>, database: Vec<PathBuf>) -> IdentifyComm
         subcommand: None,
         selection: ArchiveSelectionArgs::default(),
         no_trim_fix: false,
-        threads: ThreadBudget::Fixed(1),
+        threading: ThreadArgs {
+            threads: ThreadBudget::Fixed(1),
+        },
     }
 }
 
@@ -237,6 +240,7 @@ fn title_match(name: &str, platform: &str, variant: &str) -> IdentifyTitleMatch 
         provenance: Vec::new(),
         legacy_variant: false,
         dump_tags: Vec::new(),
+        hack_links: Vec::new(),
         alternate_names: Vec::new(),
         expected_components: Vec::new(),
         game_id: None,
@@ -605,7 +609,7 @@ fn merged_matches_keeps_the_best_quality_and_merges_repeat_hits() {
 // ---------------------------------------------------------------------------
 
 fn load_error(paths: &[PathBuf]) -> String {
-    match IdentifyDatabaseSet::load(paths) {
+    match IdentifyDatabaseSet::load(paths, None) {
         Ok(_) => panic!("the pack list was expected to fail loading"),
         Err(error) => error.to_string(),
     }
@@ -636,7 +640,7 @@ fn database_set_resolves_variants_and_routes_a_sizeless_lookup() {
         ),
     )
     .expect("pack fixture");
-    let set = IdentifyDatabaseSet::load(&[path])
+    let set = IdentifyDatabaseSet::load(&[path], None)
         .expect("pack loads")
         .expect("an explicit pack list is never empty");
 
@@ -675,7 +679,7 @@ fn database_set_resolves_a_multi_component_fingerprint() {
         ),
     )
     .expect("pack fixture");
-    let set = IdentifyDatabaseSet::load(&[path])
+    let set = IdentifyDatabaseSet::load(&[path], None)
         .expect("pack loads")
         .expect("an explicit pack list is never empty");
     let fingerprint = ArtifactFingerprint::from_single_blob(16, Some("aabbccdd"), None, None);
@@ -699,7 +703,7 @@ fn database_set_resolve_source_uses_the_embedded_crc_and_filename_hashes() {
         ),
     )
     .expect("pack fixture");
-    let set = IdentifyDatabaseSet::load(&[path])
+    let set = IdentifyDatabaseSet::load(&[path], None)
         .expect("pack loads")
         .expect("an explicit pack list is never empty");
 
@@ -1104,6 +1108,27 @@ fn identify_matches_a_file_against_an_explicit_pack() {
 
 fn rom_display(details: &Value) -> String {
     details["input"].as_str().expect("input path").to_string()
+}
+
+#[test]
+fn identify_reports_that_no_database_is_available() {
+    let temp = assert_fs::TempDir::new().expect("temporary directory");
+    let rom = temp.path().join("rom.bin");
+    fs::write(&rom, vec![0x44_u8; 48]).expect("rom fixture");
+
+    let (app, sink) = recording_app();
+    let mut args = identify_args(Some(rom), Vec::new());
+    args.database_dir = Some(temp.path().join("empty"));
+    assert_eq!(app.run_identify(args).status, OperationStatus::Succeeded);
+
+    let details = identify_details(&sink);
+    assert_eq!(details["status"], json!("unknown"));
+    assert_eq!(details["condition"], json!("database_required"));
+    let hint = details["hint"]
+        .as_str()
+        .expect("a hint accompanies the condition");
+    assert!(hint.contains("`rom-weaver setup`"), "{hint}");
+    assert_eq!(last_label(&sink), "no identify database is available");
 }
 
 #[test]

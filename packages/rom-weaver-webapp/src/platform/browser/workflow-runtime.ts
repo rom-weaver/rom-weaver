@@ -60,8 +60,10 @@ import { triggerBrowserDownload } from "./browser-download.ts";
 import type { ParsedIngestRomAsset } from "../../types/ingest.ts";
 import type { BrowserIdentifyPack } from "./identify-packs.ts";
 import { createBrowserRuntimeVfsIo } from "./browser-runtime-vfs.ts";
+import { stageHackLinks } from "./stage-hack-links.ts";
 import { createBrowserArchiveRuntime, stageArchiveInputs } from "./workflow-runtime-archive.ts";
 import { createBrowserChdRuntime, stripPrimaryChdTrackSuffix } from "./workflow-runtime-chd.ts";
+import { createBrowserPbpRuntime } from "./workflow-runtime-pbp.ts";
 import { createBrowserDcpApply } from "./workflow-runtime-dcp.ts";
 import { createBrowserDiscFormatsRuntime } from "./workflow-runtime-disc-formats.ts";
 import { browserVfs } from "./workflow-runtime-vfs-cleanup.ts";
@@ -155,13 +157,12 @@ const createBrowserPublicOutputAdapter = (): RuntimePublicOutputAdapter => ({
     const fileName = getBrowserDestinationFileName(destination);
     const interactive = getBrowserDestinationInteractive(destination);
     if (fileHandle || fileName || interactive || destination == null) {
-      await output.saveAs(
+      return output.saveAs(
         fileHandle || (fileName || interactive ? { fileName: fileName || undefined, interactive } : undefined),
       );
-      return;
     }
     const blob = await readRuntimeOutputBlob(output);
-    await triggerBrowserDownload(blob, output.fileName);
+    return triggerBrowserDownload(blob, output.fileName);
   },
 });
 
@@ -278,16 +279,16 @@ const prepareIngestIdentify = async ({
     void identifyGroupIdsForHints(hints).then((groupIds) => {
       if (groupIds.length) bumpOfflineWarmupPriority({ groupIds, kind: "identify-groups" });
     });
-    let selection: Awaited<ReturnType<typeof loadIdentifyPackSelection>>;
-    const selectedSlugs = selectIdentifySlugs(hints);
-    const extensionSelectionStillApplies = extensionSelection && selectsSameSlugs(extensionSlugs, selectedSlugs);
-    if (extensionSelectionStillApplies) {
-      const settled = await bounded(extensionSelection);
-      if ("error" in settled) throw settled.error;
-      selection = settled.selection;
-    } else {
-      selection = await bounded(loadIdentifyPackSelection(hints, reportSelectedPlatforms));
-    }
+    const loadSelection = async () => {
+      const selectedSlugs = selectIdentifySlugs(hints);
+      if (extensionSelection && selectsSameSlugs(extensionSlugs, selectedSlugs)) {
+        const settled = await bounded(extensionSelection);
+        if ("error" in settled) throw settled.error;
+        return settled.selection;
+      }
+      return await bounded(loadIdentifyPackSelection(hints, reportSelectedPlatforms));
+    };
+    const selection = await loadSelection();
     return {
       entryNames,
       packs: selection.packs,
@@ -436,6 +437,16 @@ const toIngestWorkerOutput = (
   };
 };
 
+const getIdentifySelection = (identifyAll: boolean | undefined, select: string[] | undefined, entryNames: string[]) =>
+  identifyAll && !select?.length ? entryNames : [];
+
+/** The identify packs to read and the input's name. Each is left out when there is none. */
+const toIngestNameOptions = (packs: Array<{ filePath: string }>, fileName: string | undefined) => ({
+  ...(packs.length ? { databasePaths: packs.map((entry) => entry.filePath) } : {}),
+  // The caller's name, not `stagedSource.fileName`: staging rewrites `:` to `_`.
+  ...(fileName ? { inputName: fileName } : {}),
+});
+
 // Ingest a staged source and adopt extracted leaves as path-backed outputs. Bare ROMs are checksummed
 // in place and produce no output leaf.
 const createBrowserIngestRuntime = (workerIo: RuntimeWorkerIo): WorkflowRuntime["ingest"] => ({
@@ -446,6 +457,7 @@ const createBrowserIngestRuntime = (workerIo: RuntimeWorkerIo): WorkflowRuntime[
     checksumAlgorithms,
     identify,
     identifyAllRomEntries,
+    includeHackLinks,
     identifyBounded,
     preserveNestedFormats,
     select,
@@ -479,9 +491,11 @@ const createBrowserIngestRuntime = (workerIo: RuntimeWorkerIo): WorkflowRuntime[
       /* Identifying an archive must answer for EVERY ROM member, so the selection
        is made here instead of being left to the interactive host prompt - which
        an identify run has no answer for and would cancel. */
-      const identifySelection = identifyAllRomEntries && !select?.length ? identifyPacks.entryNames : [];
+      const identifySelection = getIdentifySelection(identifyAllRomEntries, select, identifyPacks.entryNames);
       const stagedPacks = await stageIdentifyPacks(workerIo, identifyPacks.packs, { logLevel, onLog });
       staged.push(...stagedPacks);
+      const hackLinks = stagedPacks.length ? await stageHackLinks(workerIo, { includeHackLinks, signal }) : [];
+      staged.push(...hackLinks);
       const result = await invokeRomWeaverIngestWorker(
         {
           preserveNestedFormats,
@@ -489,9 +503,8 @@ const createBrowserIngestRuntime = (workerIo: RuntimeWorkerIo): WorkflowRuntime[
             { checksumAlgorithms, interactiveSelectionEnabled, select, splitBin },
             identifySelection,
           ),
-          ...(stagedPacks.length ? { databasePaths: stagedPacks.map((entry) => entry.filePath) } : {}),
-          // The caller's name, not `stagedSource.fileName`: staging rewrites `:` to `_`.
-          ...(fileName ? { inputName: fileName } : {}),
+          ...toIngestNameOptions(stagedPacks, fileName),
+          hackLinksPath: hackLinks[0]?.filePath,
           knownInputPaths: staged.map((entry) => entry.filePath),
           logLevel,
           outDirPath: outputScope.rootPath,
@@ -553,9 +566,9 @@ const createBrowserIngestRuntime = (workerIo: RuntimeWorkerIo): WorkflowRuntime[
   },
 });
 
-type WeaveParseResult = Awaited<ReturnType<typeof invokeRomWeaverWeaveParseWorker>>;
+type WeaveParseWorkerResult = Awaited<ReturnType<typeof invokeRomWeaverWeaveParseWorker>>;
 
-const collectExtractedPaths = (result: WeaveParseResult): Set<string> => {
+const collectExtractedPaths = (result: WeaveParseWorkerResult): Set<string> => {
   const extractedPaths = new Set<string>();
   if (result.romSource?.kind === "extracted") extractedPaths.add(result.romSource.extractedPath);
   for (const patchSource of result.patchSources) {
@@ -751,6 +764,7 @@ const createBrowserWeaveRuntime = (
 
 const createBrowserRomSpecificRuntime = (workerIo: RuntimeWorkerIo): RomSpecificRuntimeAdapter => ({
   ...createBrowserChdRuntime(workerIo),
+  ...createBrowserPbpRuntime(workerIo),
   ...createBrowserDiscFormatsRuntime(workerIo),
 });
 

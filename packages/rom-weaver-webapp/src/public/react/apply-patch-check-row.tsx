@@ -79,7 +79,7 @@ const CheckNote = ({
   ) : null;
 };
 
-/** Moves focus into the field when it mounts for an "Add check" or because the user opened it. */
+/** Moves focus into the field on mount, for "Add check" or a row the user opened. */
 const useFieldFocusHandoff = (focusOnMount: boolean | undefined) => {
   /* The ref callback is a fresh identity every render, so React detaches and
      reattaches it each time. Without this latch the handoff would re-focus on

@@ -165,7 +165,10 @@ fn a_damaged_nocash_save_is_not_a_container() {
     let past_the_end = nocash(0, &[8], &[1, 2, 3]);
     let empty = nocash(0, &[0], &[]);
     let unknown_method = nocash(2, &[1, 1], &[0]);
+    let mut wrong_block = nocash(0, &[2], &[1, 2]);
+    wrong_block[0x40..0x44].copy_from_slice(b"XRAM");
     for file in [
+        wrong_block,
         no_end,
         too_long,
         too_short,
@@ -395,6 +398,45 @@ fn a_cut_wrapper_is_an_error_and_not_a_raw_save() {
 }
 
 #[test]
+fn a_whole_console_card_has_no_raw_form() {
+    const PS2_MAGIC: &[u8] = b"Sony PS2 Memory Card Format ";
+    // A sound blank 8 MiB card, then magic-only cards: 8 MiB, 16 MiB, and 16 MiB with spare bytes.
+    let mut cards = vec![ps2_fixtures::build(Container::CardEcc, &[])];
+    for size in [8192 * KIB, 16384 * KIB, 16896 * KIB] {
+        let mut card = vec![0u8; size];
+        card[..PS2_MAGIC.len()].copy_from_slice(PS2_MAGIC);
+        cards.push(card);
+    }
+    // A formatted VMU: 16 0x55 bytes open the last block, then the FAT and directory places.
+    let mut vmu = vec![0u8; 128 * KIB];
+    let root = 255 * 512;
+    vmu[root..root + 16].fill(0x55);
+    for (offset, block) in [(0x46, 254u16), (0x48, 1), (0x4a, 253), (0x4c, 13)] {
+        vmu[root + offset..root + offset + 2].copy_from_slice(&block.to_le_bytes());
+    }
+    cards.push(vmu);
+    for card in &cards {
+        let code = error_code(convert("a.bin", card, &to(SaveLayout::Raw)));
+        // An 8 MiB card without spare bytes is read as a PlayStation 2 card, and this one is blank.
+        let expected = if card.len() == 8192 * KIB {
+            "save_convert_source_damaged"
+        } else {
+            "save_convert_source_unsupported"
+        };
+        assert_eq!(code, expected, "{} bytes", card.len());
+    }
+}
+
+#[test]
+fn a_gba_flash_save_of_vmu_size_still_converts() {
+    // The second one is a flash test pattern, whose 0x55 bytes cover the VMU root magic.
+    for flash in [pattern(128 * KIB, 71), vec![0x55; 128 * KIB]] {
+        let converted = convert("a.sav", &flash, &to(SaveLayout::Raw)).unwrap();
+        assert_eq!(converted.outputs[0].bytes, flash);
+    }
+}
+
+#[test]
 fn an_eeprom_snapshot_converts_to_the_games_byte_order_and_back() {
     let save = pattern(512, 7);
     let mut gsv = vec![0u8; 0x430];
@@ -411,6 +453,66 @@ fn an_eeprom_snapshot_converts_to_the_games_byte_order_and_back() {
     };
     let back = convert("a.srm", &save, &options).unwrap();
     assert_eq!(back.outputs[0].bytes, gsv);
+}
+
+/// A `.sps` with empty title, date, and notes strings, checksummed as mGBA's `sharkport.c` does.
+fn shark_port(data: &[u8]) -> Vec<u8> {
+    let payload = [&[0u8; 0x1c][..], data].concat();
+    let checksum = payload.iter().fold(0u32, |sum, byte| {
+        sum.wrapping_add((i32::from(*byte as i8) << (sum % 24)) as u32)
+    });
+    let mut file = 13u32.to_le_bytes().to_vec();
+    file.extend_from_slice(b"SharkPortSave");
+    file.extend_from_slice(&0x000f_0000u32.to_le_bytes());
+    file.extend_from_slice(&[0; 12]);
+    file.extend_from_slice(&(payload.len() as u32).to_le_bytes());
+    file.extend_from_slice(&payload);
+    file.extend_from_slice(&checksum.to_le_bytes());
+    file
+}
+
+#[test]
+fn an_eeprom_shark_port_save_converts_to_the_games_byte_order_and_back() {
+    for size in [512, 8 * KIB] {
+        let save = pattern(size, 7);
+        let stored: Vec<u8> = save
+            .chunks_exact(8)
+            .flat_map(|block| block.iter().rev().copied())
+            .collect();
+        let sps = shark_port(&stored);
+
+        let out = convert("a.sps", &sps, &to(SaveLayout::Raw)).unwrap();
+        assert_eq!(out.outputs[0].bytes, save);
+        let options = SaveConvertOptions {
+            template: Some(&sps),
+            ..to(SaveLayout::Sps)
+        };
+        let back = convert("a.sav", &save, &options).unwrap();
+        assert_eq!(back.outputs[0].bytes, sps);
+
+        // An edit changes its own byte and the checksum, nothing else.
+        let (container, mut inner) = unwrap_save_container(&sps).unwrap();
+        inner[8] ^= 0xff;
+        let mut edited = stored;
+        edited[15] ^= 0xff;
+        assert_eq!(container.wrap(&inner).unwrap(), shark_port(&edited));
+    }
+}
+
+#[test]
+fn a_shark_port_template_sets_the_size_of_the_save_it_takes() {
+    let save = pattern(32 * KIB, 8);
+    let same = shark_port(&save);
+    let padded = shark_port(&[&save[..], &[0xff; 32 * KIB]].concat());
+    for (template, warnings) in [(same, 0), (padded, 1)] {
+        let options = SaveConvertOptions {
+            template: Some(&template),
+            ..to(SaveLayout::Sps)
+        };
+        let out = convert("a.sav", &save, &options).unwrap();
+        assert_eq!(out.outputs[0].bytes, template);
+        assert_eq!(out.warnings.len(), warnings);
+    }
 }
 
 #[test]
@@ -1073,6 +1175,9 @@ fn each_core_gets_its_own_file_from_any_wrapper() {
         SaveSystem::Gb,
         SaveSystem::Gba,
         SaveSystem::Sms,
+        SaveSystem::Pce,
+        SaveSystem::Vb,
+        SaveSystem::Ws,
     ] {
         let converted = convert("a.srm", &compressed, &for_core(system)).unwrap();
         assert_eq!(suffixes(&converted), [".srm"], "{}", system.id());
@@ -1080,6 +1185,22 @@ fn each_core_gets_its_own_file_from_any_wrapper() {
     }
     let ds = convert("a.srm", &compressed, &for_core(SaveSystem::Nds)).unwrap();
     assert_eq!(suffixes(&ds), [".sav"]);
+
+    let mut ngp_flash = Vec::new();
+    ngp_flash.extend_from_slice(&0x0053u16.to_le_bytes());
+    ngp_flash.extend_from_slice(&1u16.to_le_bytes());
+    ngp_flash.extend_from_slice(&20u32.to_le_bytes());
+    ngp_flash.extend_from_slice(&0x1f0000u32.to_le_bytes());
+    ngp_flash.extend_from_slice(&4u16.to_le_bytes());
+    ngp_flash.extend_from_slice(&[0, 0]);
+    ngp_flash.extend_from_slice(&[1, 2, 3, 4]);
+    let ngp = convert("a.ngf", &ngp_flash, &for_core(SaveSystem::Ngp)).unwrap();
+    assert_eq!(suffixes(&ngp), [".flash"]);
+    assert_eq!(ngp.outputs[0].bytes, ngp_flash);
+    assert_eq!(
+        error_code(convert("a.ngf", &[0; 16], &for_core(SaveSystem::Ngp))),
+        "save_convert_not_ngp_flash"
+    );
 
     let mcs = [ps1_frame(1), ps1_save(1, 83)].concat();
     let card = convert("a.mcs", &mcs, &for_core(SaveSystem::Psx)).unwrap();
@@ -1186,4 +1307,37 @@ fn an_option_a_card_layout_ignores_is_an_error() {
             "save_convert_option_unused"
         );
     }
+}
+
+#[test]
+fn a_packed_nocash_save_must_state_a_size_within_the_limit() {
+    let empty = nocash(1, &[1, 0], &[0]);
+    assert!(unwrap_save_container(&empty).is_none());
+
+    // Long runs of zeroes up to exactly the largest save that converts.
+    let limit = super::convert::MAX_CONVERTED_SAVE_SIZE;
+    let mut packed = Vec::new();
+    let mut left = limit;
+    while left > 0 {
+        let count = left.min(usize::from(u16::MAX));
+        packed.extend([0x80, 0]);
+        packed.extend((count as u16).to_le_bytes());
+        left -= count;
+    }
+    packed.push(0);
+    let file = nocash(1, &[packed.len() as u32, limit as u32], &packed);
+
+    let (container, inner) = unwrap(&file);
+
+    assert_eq!(container.kind(), SaveContainerKind::NoCashGba);
+    assert_eq!(inner.len(), limit);
+}
+
+#[test]
+fn game_boy_battery_saves_cover_every_cartridge_ram_size() {
+    let sizes: Vec<usize> = super::formats::all_save_formats()
+        .filter(|format| format.platform == "game-boy")
+        .flat_map(|format| format.supported_sizes.iter().copied())
+        .collect();
+    assert_eq!(sizes, [512, 2048, 8192, 32768, 131072]);
 }

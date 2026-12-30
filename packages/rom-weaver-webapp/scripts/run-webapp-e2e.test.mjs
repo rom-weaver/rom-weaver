@@ -93,6 +93,7 @@ describe("resolveE2EShard", () => {
     assert.equal(resolveE2EShard(["--a11y-app"]), "a11y-app");
     assert.equal(resolveE2EShard(["--docs-journeys"]), "docs-journeys");
     assert.equal(resolveE2EShard(["--links"]), "links");
+    assert.equal(resolveE2EShard(["--links-journeys"]), "links-journeys");
     assert.equal(resolveE2EShard(["--journeys"]), "journeys");
     assert.equal(resolveE2EShard(["--journeys-raw"]), "journeys-raw");
     assert.equal(resolveE2EShard(["--journeys-archive"]), "journeys-archive");
@@ -101,7 +102,7 @@ describe("resolveE2EShard", () => {
   it("rejects incompatible shard flags", () => {
     assert.throws(
       () => resolveE2EShard(["--a11y", "--journeys-raw"]),
-      /Use only one E2E shard: --a11y, --a11y-app, --docs-journeys, --links, --journeys, --journeys-raw, or --journeys-archive/,
+      /Use only one E2E shard: --a11y, --a11y-app, --docs-journeys, --links, --links-journeys, --journeys, --journeys-raw, or --journeys-archive/,
     );
   });
 });
@@ -127,6 +128,18 @@ describe("resolveE2EPhases", () => {
 
     assert.deepEqual(matrix, ["a11y-app", "docs-journeys"]);
     assert.deepEqual(sorted(matrix.flatMap((shard) => [...resolveE2EPhases(shard, "webkit")])), WEBKIT_PHASES);
+  });
+
+  it("splits a Chromium run into the two legs the CI matrix names", () => {
+    const workflow = readFileSync(new URL("../../../.github/workflows/ci.yml", import.meta.url), "utf8");
+    const job = workflow.slice(workflow.indexOf("  webapp-e2e:"));
+    const matrix = job.match(/shard: \[([^\]]+)\]/u)[1].split(", ");
+    const legs = matrix.map((shard) => resolveE2EPhases(shard, "chromium"));
+
+    assert.deepEqual(matrix, ["a11y", "links-journeys"]);
+    assert.deepEqual(sorted(legs.flatMap((phases) => [...phases])), sorted(resolveE2EPhases("all", "chromium")));
+    // The CSS coverage budget runs only in a leg that has both audits.
+    assert.ok(legs.some((phases) => phases.has("accessibility") && phases.has("docs")));
   });
 
   it("keeps the Chromium phases of the existing shards", () => {
@@ -392,6 +405,7 @@ describe("sha256", () => {
   it("is deterministic for the same input", () => {
     const bytes = Uint8Array.from([1, 2, 3, 4]);
     assert.equal(sha256(bytes), sha256(bytes));
+    assert.equal(sha256(bytes), "9f64a747e1b97f131fabb6b447296c9b6f0201e79fb3c5356e6c77e89b6a806a");
   });
 });
 

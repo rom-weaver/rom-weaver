@@ -12,7 +12,11 @@ import { CREATE_ARCHIVE_COMPRESSION_FORMATS } from "../compression/container-for
 import { getCreatePatchFormatsForSizes, normalizeCreatePatchFormat } from "../create/patch-format-limits.ts";
 import { runCreateWorkflow } from "../create/workflow.ts";
 import { reidentifyAssetWhenLoaded } from "./apply-input-checksums.ts";
-import { storeCalculatedChecksums, storePrecomputedChecksums } from "./asset-checksum-results.ts";
+import {
+  storeCalculatedChecksums,
+  storePrecomputedChecksums,
+  syncPrimaryAssetChecksums,
+} from "./asset-checksum-results.ts";
 import { RomWeaverError, withAbortSignal } from "../errors.ts";
 import { getPrimaryInputAsset, type InputAsset, isChecksummableInputAsset } from "../input/input-assets.ts";
 import { getFileNameWithoutExtension } from "../input/path-utils.ts";
@@ -27,7 +31,6 @@ import {
   cloneChecksumVariants,
   cloneIdentification,
   cloneRomType,
-  getInputAssetChecksums,
   type StandardWorkflowChecksums,
 } from "./staged-source-checksums.ts";
 
@@ -113,6 +116,7 @@ class CreateWorkflowController<TSource, TDestination> extends BaseWorkflowContro
   CreateSettings,
   CreateWorkflowSnapshot
 > {
+  protected override readonly dropsIdleAbort = true;
   private readonly sourceStages: StagedRomSourceController<TSource, InternalSourceState>;
   private patchType?: PatchFormat | string;
   private outputName = "";
@@ -263,15 +267,6 @@ class CreateWorkflowController<TSource, TDestination> extends BaseWorkflowContro
     });
   }
 
-  /**
-   * A cancel that arrives while no operation is active or queued has nothing to stop; storing it
-   * would reject the next unrelated operation. Disposal still aborts unconditionally.
-   */
-  override abort(reason?: unknown): void {
-    if (!(this.disposed || this.isBusy())) return;
-    super.abort(reason);
-  }
-
   async dispose(): Promise<void> {
     if (this.disposed) return;
     this.disposed = true;
@@ -358,7 +353,7 @@ class CreateWorkflowController<TSource, TDestination> extends BaseWorkflowContro
       if (!(stage && stage.state.status === "ready" && stage.preparedInputAssets?.[0]?.file)) continue;
       const assets = stage.preparedInputAssets || [];
       await this.checksumStageAssets(session, stage, index, assets);
-      this.syncStageChecksums(stage, assets);
+      syncPrimaryAssetChecksums(stage.state, assets);
     }
     if (session.synthetic) this.syncSourceSessionView(session);
   }
@@ -393,19 +388,6 @@ class CreateWorkflowController<TSource, TDestination> extends BaseWorkflowContro
       storeCalculatedChecksums(asset, checksumResult, checksumStartedAt);
       asset.romProbe = checksumResult.romProbe;
       if (checksumResult.identifyRetry) reidentify(checksumResult.identifyRetry);
-    }
-  }
-
-  /** Show the primary asset's checksums on the stage's own card. */
-  private syncStageChecksums(stage: StagedSource<TSource>, assets: InputAsset[]) {
-    const primaryAsset = getPrimaryInputAsset(assets);
-    const primaryChecksums = getInputAssetChecksums(primaryAsset);
-    if (primaryChecksums) {
-      stage.state.checksums = primaryChecksums;
-      stage.state.checksumVariants = cloneChecksumVariants(primaryAsset?.checksumVariants);
-      stage.state.checksumTimeMs = primaryAsset?.checksumTimeMs;
-      stage.state.identification = cloneIdentification(primaryAsset?.identification);
-      stage.state.romType = cloneRomType(primaryAsset?.romType);
     }
   }
 

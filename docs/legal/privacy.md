@@ -27,13 +27,16 @@ Files stay in browser memory or browser storage while you work, and are gone onc
 
 The app keeps a few things locally so it works across reloads and can handle files too big to hold in memory:
 
-- **Local storage**: your preferences, such as theme and settings, plus update state and a short recent log.
-- **Session storage**: coordinates service-worker, update, and security-mode reloads, and the docs shelf state for the current tab. It counts an update's reloads of a hidden tab, at most three per tab session.
+- **Local storage**: your preferences, such as theme and settings. It also holds update state, and current and previous session logs. A log can include file names. If you connect your own server, its address and your user name. A host may preset a server. Then its type, address, user name, and save folder. For each server file kept in your browser, also its address, size, and date.
+- **Session storage**: your server's password, if you entered one, until the tab closes. It also coordinates service-worker, update, and security-mode reloads. It holds the docs shelf state for the current tab. It counts an update's reloads of a hidden tab, at most three per tab session.
 - **Cache storage**: the app's own files, so it loads fast and works offline.
-- **IndexedDB**: emulator save states, SRAM, and the kept-ROM index. Saves and kept ROMs share the ROM's SHA-1 key. File names are display labels. The app does not store a play history.
+- **IndexedDB**: emulator save states, SRAM, and the kept-ROM index. Saves and kept ROMs use the game's [save ID](../reference/formats.md#browser-save-ids). For most systems, that is the ROM's SHA-1. All PlayStation 2 games share one memory card. Exporting or deleting that save therefore affects every one of them. A save can also record the game code or title from the ROM. File names are display labels. The app does not store a play history.
 - **Origin Private File System**: temporary working files and outputs, plus ROMs explicitly kept from the Emulator.
+- **Local folder** (Chromium-based browsers): IndexedDB stores the chosen local folder's handle and name, and any saves subfolder's handle and name. Sync metadata includes mapped file names, sizes, and SHA-256 hashes.
 
-**Keep tested ROMs on this device** is off by default. When enabled, it keeps original files played in the Emulator, including compressed archives. Apply outputs and created patches are excluded. Turning it off stops new copies; existing copies remain until you delete them. Failed copies do not stop the game.
+For local folders, the app reads folder entries when you choose, refresh, or reconnect a folder, and when the Emulator panel opens while folder access is already granted. It reads a ROM when you play it. It reads or writes save files only when a chosen saves subfolder has sync enabled.
+
+**Keep tested ROMs on this device** is off by default. When enabled, it keeps original files played in the Emulator, including compressed archives. ROMs you play from your own server are kept even when it is off. Apply outputs and created patches are excluded. Turning it off stops new copies; existing copies remain until you delete them. Failed copies do not stop the game.
 
 Enabling ROM keeping requests persistent browser storage for saves and ROMs. The protection control in **Saves & storage** makes the same request. A browser can decline it. Clearing site data still removes everything.
 
@@ -51,9 +54,17 @@ There are no analytics, advertising, or tracking scripts in the deployed app.
 
 If you open a sample workflow, a weave from a URL, or any other remote file, your browser fetches that one thing from wherever it lives, and that server sees the same ordinary request information.
 
+If you connect your own server, your browser contacts it only when you browse, search, play, open a file, or save to it. That includes opening **Add files** on any page. With alpha tools on, it also includes exporting a save with a WebDAV server set up. A search reads the names of all your folders and files. It keeps them in memory until you reload the page. The user name and password go to that server and nowhere else.
+
 ## Browser agents and MCP
 
-A browser agent that uses WebMCP can read the open workflow's state. That includes the names and sizes of the files you added, checksums, and identification results. It cannot read file contents or choose files for you. What the agent's provider does with that information depends on the provider's terms.
+A browser agent that uses WebMCP can read the open workflow's state. Depending on the workflow, that includes:
+
+- The names and sizes of the files you added, checksums, identification results, and results of the work.
+- The values of the visible form fields, such as an output name or pasted cheat codes. Password fields are left out.
+- In the Save Editor, every value decoded from the open save. Examples are player names, trainer IDs, money, and inventory. It also includes the names and sizes of the Emulator saves that the page lists.
+
+The agent can change visible form fields. Other actions, such as a run or a download, wait for your approval in a dialog. The agent cannot read a file's raw bytes or choose files for you. What the agent's provider does with the information depends on the provider's terms.
 
 An MCP client that connects to `rom-weaver.com/mcp` sends its search queries to that endpoint. The endpoint cannot reach your files. [Use MCP and browser agents](../how-to/use-mcp.md) describes both.
 

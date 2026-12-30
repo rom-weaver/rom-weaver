@@ -10,6 +10,7 @@ import { identifiedOutputBaseName } from "../../presentation/identify-title.ts";
 import { createBrowserLocalizer } from "../../presentation/localization/index.ts";
 import type { CompressionFormat } from "../../types/settings.ts";
 import type { ApplyWorkflowResult } from "../../types/workflow-runtime-types.ts";
+import { isSameKeyList } from "./key-list.ts";
 import { inertOutputController, inertStackController, useLiveStoreController } from "./apply-session-controllers.ts";
 import {
   createRomInputRow,
@@ -43,7 +44,7 @@ import {
   toError,
 } from "./patcher-form-session-utils.ts";
 import { createOutputSizeSummary } from "./patcher-presentation.ts";
-import type { InputProgress, NoticeState, RomInputRowState } from "./patcher-ui-state.ts";
+import { type InputProgress, isRomInputLoading, type NoticeState, type RomInputRowState } from "./patcher-ui-state.ts";
 import {
   buildNoticeViewState,
   buildOutputViewState,
@@ -108,9 +109,8 @@ const getSectionNotices = ({
 type ManualNameNote = { manual: boolean; result: ApplyWorkflowResult };
 
 /**
- * Whether the pending result was run under a manual name. Noted when a result is first seen, before
- * the name can be cleared. A manually named run's resolved/result name must not leak back in as the
- * automatic name afterwards.
+ * Whether the pending result ran under a manual name. Noted when first seen, before the name can be cleared.
+ * A manually named run's resolved/result name MUST NOT leak back in as the automatic name afterwards.
  */
 const noteManuallyNamedResult = (
   noteRef: MutableRefObject<ManualNameNote | null>,
@@ -146,7 +146,7 @@ const getPatchVerdicts = (infos: StagedInputInfo[], strictInputChecksumValidatio
     checksumOverrideNamesDamagedPatch:
       hasStrictInputChecksumMismatch &&
       mismatches.every((info) => isPatchFileChecksumFailure(info.validationErrorCode)),
-    // A DCP fault has no "Apply anyway" override, so the blocked reason must not offer one.
+    // A DCP fault has no "Apply anyway" override, so the blocked reason MUST NOT offer one.
     dcpPatchBlocked: infos.some((info) => info.dcp && info.validationState === "invalid"),
     hasStrictInputChecksumMismatch,
     patchValidationBlocked: infos.some(
@@ -159,10 +159,7 @@ const hasStagingProgress = (
   patchProgress: InputProgress | null,
   patchProgressByKey: Record<string, InputProgress>,
   romInputs: RomInputRowState[],
-) =>
-  !!patchProgress ||
-  Object.keys(patchProgressByKey).length > 0 ||
-  romInputs.some((entry) => entry.loading || !!entry.progress);
+) => !!patchProgress || Object.keys(patchProgressByKey).length > 0 || romInputs.some(isRomInputLoading);
 
 type RomInputRowPatch = Omit<Partial<RomInputRowState>, "info"> & { info?: Partial<RomInputRowState["info"]> };
 
@@ -208,7 +205,7 @@ const findRomInputRow = (rows: RomInputRowState[], rowId: string, order: number 
   rows.find((entry) => entry.id === rowId) ||
   (typeof order === "number" ? rows.find((entry) => entry.order === order) : undefined);
 
-/** Fold a staging update into its row, or add the row when the list has none for it yet. */
+/** Fold a staging update into its row. Add the row when the list has none for it yet. */
 const mergeRomInputRow = (
   current: RomInputRowState[],
   rowId: string,
@@ -228,9 +225,9 @@ const mergeRomInputRow = (
   const nextRow = createRomInputRow({
     ...existing,
     ...patch,
-    // Detail-less ticks (`probe-identity`, `probe-variant-plan`) parse to an empty array, not
-    // undefined, so `??` would blank a resolved archive path for a frame. Only a non-empty
-    // parse replaces it - matching how `archiveName` falls through on "".
+    // Detail-less ticks (`probe-identity`, `probe-variant-plan`) parse to an empty array, not undefined.
+    // So `??` would blank a resolved archive path for a frame. Only a non-empty parse replaces it,
+    // matching how `archiveName` falls through on "".
     archivePathEntries: info.parentCompressions?.length
       ? info.parentCompressions
       : ((patch as Partial<RomInputRowState>).archivePathEntries ?? existing.archivePathEntries),
@@ -249,9 +246,6 @@ const mergeRomInputRow = (
   return sortRomInputs([...remaining, nextRow]);
 };
 
-const sameKeyList = (left: readonly string[], right: readonly string[]) =>
-  left.length === right.length && left.every((key, index) => key === right[index]);
-
 type StageSync = { inputs: BinarySource[]; keys: string[]; settingsKey: string };
 type PatchStagePlan =
   | { kind: "unchanged" }
@@ -266,20 +260,20 @@ type PatchStagePlan =
 
 const planPatchStage = (previous: StageSync, current: StageSync): PatchStagePlan => {
   const inputsChanged = !sameBinarySourceLists(previous.inputs, current.inputs);
-  const patchesChanged = !sameKeyList(previous.keys, current.keys);
+  const patchesChanged = !isSameKeyList(previous.keys, current.keys);
   const settingsChanged = previous.settingsKey !== current.settingsKey;
   const stageAll: PatchStagePlan = { freshFromIndex: 0, kind: "stage" };
   if (settingsChanged) return stageAll;
   if (inputsChanged) return patchesChanged ? stageAll : { kind: "input-only" };
   if (!patchesChanged) return { kind: "unchanged" };
 
-  // Reordering and removing patches only rearrange/drop files already staged in OPFS;
-  // as long as no current patch is new, there is nothing to (re-)stage - just record order.
+  // Reordering and removing patches only rearrange or drop files already staged in the Origin Private
+  // File System (OPFS). With no new patch, nothing needs staging, so only the order is recorded.
   const previousPatchKeys = new Set(previous.keys);
   if (current.keys.every((key) => previousPatchKeys.has(key))) return { kind: "rearranged" };
-  // A single in-place replace (same length, exactly one slot swapped): re-stage just that
-  // slot so the untouched cards keep their resolved state + verdicts. Multi-slot swaps fall
-  // back to the full re-stage (matching the controller's clear-and-re-add).
+  // A single in-place replace (same length, one slot swapped) re-stages only that slot. The untouched
+  // cards keep their resolved state and verdicts. Multi-slot swaps re-stage everything, matching the
+  // controller's clear-and-re-add.
   if (current.keys.length === previous.keys.length) {
     const replaced = current.keys.flatMap((key, index) => (key === previous.keys[index] ? [] : [index]));
     const [index] = replaced;
@@ -334,6 +328,7 @@ const useLocalApplyPatchFormSession = ({
   validatePatches,
   setPatchTarget,
   setPatchOption,
+  playRequestRef,
 }: LocalApplyPatchFormSessionOptions) => {
   const [internalInputs, setInternalInputs] = useState(defaultInputs);
   const [internalPatches, setInternalPatches] = useState(defaultPatches);
@@ -389,16 +384,10 @@ const useLocalApplyPatchFormSession = ({
   const [applyQueued, setApplyQueued] = useState(false);
   const [patchValidationPending, setPatchValidationPending] = useState(false);
   const [patchChangePending, setPatchChangePending] = useState(false);
-  const ownsApplyOutputRef = useRef(false);
-  const { disposeActiveCleanup: disposeActiveOutputCleanup, rememberActiveCleanup: rawRememberActiveOutputCleanup } =
+  // A run can keep its ROM for Test and then stop or fail, so the form owns the Test entry from the first run on.
+  const hasRunApplyRef = useRef(false);
+  const { disposeActiveCleanup: disposeActiveOutputCleanup, rememberActiveCleanup: rememberActiveOutputCleanup } =
     useDisposableCleanup();
-  const rememberActiveOutputCleanup = useCallback(
-    (cleanup: (() => void | Promise<void>) | null | undefined) => {
-      ownsApplyOutputRef.current = Boolean(cleanup);
-      rawRememberActiveOutputCleanup(cleanup);
-    },
-    [rawRememberActiveOutputCleanup],
-  );
   const { abortActiveOperation, activeAbortControllerRef, rememberAbortController } = useActiveAbortController();
   const pendingDownloadFileNameRef = useRef<string | null>(null);
   const pendingDownloadResultRef = useRef<ApplyWorkflowResult | null>(null);
@@ -674,10 +663,7 @@ const useLocalApplyPatchFormSession = ({
   const disposeActiveOutput = useCallback(() => {
     clearPendingDownload();
     disposeActiveOutputCleanup();
-    if (ownsApplyOutputRef.current) {
-      ownsApplyOutputRef.current = false;
-      clearApplyEntries();
-    }
+    if (hasRunApplyRef.current) clearApplyEntries();
   }, [clearPendingDownload, disposeActiveOutputCleanup]);
 
   const clearActiveApplyProgress = useCallback(() => {
@@ -982,8 +968,8 @@ const useLocalApplyPatchFormSession = ({
     (nextInputs: BinarySource[]) => {
       setChecksumOverride("off");
       retireOutput();
-      // The same ROM added again is not staged again, so its patch checks and the staging pass that may
-      // still be loading it MUST stay current: nothing else would finish the row or let Apply start.
+      // The same ROM added again is not staged again. So its patch checks and any staging pass still
+      // loading it MUST stay current. Nothing else would finish the row or let Apply start.
       const sameInputs = sameBinarySourceLists(nextInputs, effectiveInputs);
       if (!sameInputs) {
         inputStageMachine.nextRunGeneration();
@@ -1270,7 +1256,7 @@ const useLocalApplyPatchFormSession = ({
     if (
       stageInput &&
       effectiveInputs.length > 0 &&
-      (!sameKeyList(inputStageSyncRef.current.keys, currentInputKeys) ||
+      (!isSameKeyList(inputStageSyncRef.current.keys, currentInputKeys) ||
         inputStageSyncRef.current.settingsKey !== stageSettingsKey)
     ) {
       setInputStaging(true);
@@ -1301,7 +1287,7 @@ const useLocalApplyPatchFormSession = ({
     };
     const syncInputStage = () => {
       const previousSync = inputStageSyncRef.current;
-      const inputsChanged = !sameKeyList(previousSync.keys, currentInputKeys);
+      const inputsChanged = !isSameKeyList(previousSync.keys, currentInputKeys);
       const settingsChanged = previousSync.settingsKey !== stageSettingsKey;
       if (!effectiveInputs.length) {
         const shouldClearStagedInput = previousSync.inputs.length > 0;
@@ -1472,14 +1458,21 @@ const useLocalApplyPatchFormSession = ({
     }),
     [patchStackActions, localStackStoreController],
   );
-  // Every save of the pending output - the automatic one after Apply and each later tap - marks it
-  // saved, so the button can say "Download again" instead of looking like the first download.
+  // Each save of the pending output marks it saved, so the button can say "Download again".
+  // That includes the automatic save after Apply and each later tap.
   const downloadOutputAndMarkSaved = useCallback<typeof downloadOutput>(
     async (result, fileName, options) => {
-      await downloadOutput(result, fileName, options);
-      if (pendingDownloadResultRef.current === result) setPendingDownloadSaved(true);
+      const saved = await downloadOutput(result, fileName, options);
+      if (saved !== false && pendingDownloadResultRef.current === result) setPendingDownloadSaved(true);
     },
     [downloadOutput, setPendingDownloadSaved],
+  );
+  const applyPatchesAndClaimOutput = useCallback<typeof applyPatches>(
+    (input) => {
+      hasRunApplyRef.current = true;
+      return applyPatches(input);
+    },
+    [applyPatches],
   );
   const applyDownloadOrchestration = useApplyDownloadOrchestration({
     lifecycle: {
@@ -1495,6 +1488,7 @@ const useLocalApplyPatchFormSession = ({
       rememberActiveOutputCleanup,
       resetCompletedOutputState,
       setApplyQueued,
+      playRequestRef,
       markChecksumOverrideUsed,
       setPendingDownloadReadyFileName,
       selectTestView: onSelectView ? () => onSelectView("test") : undefined,
@@ -1528,7 +1522,13 @@ const useLocalApplyPatchFormSession = ({
       resolvedThreads,
     },
     session,
-    workflow: { applyPatches, downloadOutput: downloadOutputAndMarkSaved, onApplyComplete, onError, onProgress },
+    workflow: {
+      applyPatches: applyPatchesAndClaimOutput,
+      downloadOutput: downloadOutputAndMarkSaved,
+      onApplyComplete,
+      onError,
+      onProgress,
+    },
   });
   const localOutputController = useMemo(
     () => ({
@@ -1595,6 +1595,9 @@ const useLocalApplyPatchFormSession = ({
           ...activeSettings,
           output: { ...activeSettings.output, header: value },
         });
+      },
+      setOutputSplitBin: (split: boolean) => {
+        updateSettings({ ...activeSettings, output: { ...activeSettings.output, splitBin: split } });
       },
       subscribe: localOutputStoreController.subscribe,
     }),

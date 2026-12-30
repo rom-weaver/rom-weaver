@@ -125,13 +125,13 @@ rom-weaver patch create \
 
 ## Use the cheat database instead of typing codes
 
-Install the shards once:
+Release binaries have the database built in. With a source build such as `cargo install`, install the shards once:
 
 ```bash
 rom-weaver setup
 ```
 
-That puts them in `cheats` beside the identify packs, which is where every cheat flag looks by default. `--cheat-database DIR` and `$ROM_WEAVER_CHEAT_DATABASE` point somewhere else.
+That puts them in `cheats` beside the identify packs. Every cheat flag finds the built-in or installed shards by default. `--cheat-database DIR` and `$ROM_WEAVER_CHEAT_DATABASE` point somewhere else.
 
 See what the database has for a ROM:
 
@@ -161,7 +161,7 @@ Two `rom` cheats that write different values to the same byte fail with `cheat_w
 rom-weaver patch create --original game.nes --cheat "Infinite lives" --output cheats.ips
 ```
 
-Only `rom` entries can go in a patch. Select each entry with `--cheat`; repeat the flag for several entries. The report names selected entries it cannot bake in `details.skipped_cheats`. Without `--cheat`, provide `--modified` or `--code`.
+Only `rom` entries can go in a patch. Select each entry with `--cheat`; repeat the flag for several entries. The report names selected entries it cannot bake in `details.skipped_cheats`. Without `--cheat`, provide `--modified`, `--patch`, or `--code`.
 
 ## Prove what you produced
 

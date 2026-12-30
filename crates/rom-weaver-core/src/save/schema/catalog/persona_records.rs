@@ -1,8 +1,8 @@
-use super::rules::{Check, ReadValue, Scalar, Store};
+use super::rules::{Check, Store};
 use super::*;
 use tracing::trace;
 
-// Persona 3 and Persona 4 save files hold a summary and then a stream of records.
+// Persona 3 and Persona 4 save files hold a summary, then a stream of records.
 // Each record is a u32 tag, a u32 length, and the data. The last record has tag 0x2000.
 // Its single byte is the byte sum of all earlier records. Four 0xFF bytes follow it.
 // The summary ends with the byte sum from byte 4 to that checksum. One zero byte follows.
@@ -31,10 +31,14 @@ fn records_reach_end(bytes: &[u8], start: usize) -> bool {
         let Some(length) = u32_at(bytes, offset + 4) else {
             return false;
         };
-        if length == 0 || u32_at(bytes, offset) == Some(END_TAG) {
+        // The record MUST end by `end`. `8 + length` can overflow a 32-bit `usize`.
+        let fits = (end - offset)
+            .checked_sub(8)
+            .is_some_and(|room| length as usize <= room);
+        if !fits || length == 0 || u32_at(bytes, offset) == Some(END_TAG) {
             return false;
         }
-        offset = offset.saturating_add(8 + length as usize);
+        offset += 8 + length as usize;
     }
     offset == end
 }
@@ -42,27 +46,23 @@ fn records_reach_end(bytes: &[u8], start: usize) -> bool {
 fn valid(bytes: &[u8], summary_checksum: usize) -> bool {
     let start = summary_checksum + 2;
     let end = bytes.len() - END_SIZE;
-    let ok = bytes[summary_checksum] == byte_sum(&bytes[SUMMARY_START..summary_checksum])
-        && bytes[summary_checksum + 1] == 0
-        && records_reach_end(bytes, start)
-        && u32_at(bytes, end) == Some(END_TAG)
+    let summary_ok = bytes[summary_checksum] == byte_sum(&bytes[SUMMARY_START..summary_checksum])
+        && bytes[summary_checksum + 1] == 0;
+    let end_record_ok = u32_at(bytes, end) == Some(END_TAG)
         && u32_at(bytes, end + 4) == Some(1)
-        && bytes[end + 8] == byte_sum(&bytes[start..end])
         && bytes[end + 9..] == [0xff; 4];
+    let ok = summary_ok
+        && end_record_ok
+        && records_reach_end(bytes, start)
+        && bytes[end + 8] == byte_sum(&bytes[start..end]);
     trace!(summary_checksum, ok, "checked Persona save records");
     ok
 }
 
 fn checksum_store(offset: usize, range: std::ops::Range<usize>) -> Store {
-    Store {
-        when: None,
-        destination: Scalar {
-            offset,
-            storage: Storage::U8,
-            mask: None,
-        },
-        value: ReadValue::new(move |bytes| Ok(byte_sum(&bytes[range.clone()]).into())),
-    }
+    byte_store(offset, None, move |bytes| {
+        byte_sum(&bytes[range.clone()]).into()
+    })
 }
 
 /// Recognizes a save by its records and both checksums, and rewrites the checksums after edits.

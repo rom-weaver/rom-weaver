@@ -1,6 +1,6 @@
 # How to edit Pokémon saves online
 
-Edit a Pokémon save from Generation I to VI with rom-weaver's [Save Editor](https://rom-weaver.com/rom-save-editor). Generations I to V edit trainer details, money, and badges. Generation VI edits money, Battle Points, and Poké Miles only.
+Edit Generation I to VI [Pokémon saves](https://rom-weaver.com/rom-save-editor). Generations I to V edit trainers, money, and badges. Generation VI edits money, Battle Points, and Poké Miles only.
 
 Items and Pokédex flags depend on the generation. Files stay on your device.
 
@@ -24,7 +24,7 @@ Items and Pokédex flags depend on the generation. Files stay on your device.
 - Nintendo DS: Diamond, Pearl, Platinum, HeartGold, SoulSilver, Black, White, Black 2, and White 2.
 - Nintendo 3DS: X, Y, Omega Ruby, and Alpha Sapphire.
 
-For these games, the editor reads the English retail layouts. It cannot change their party Pokémon or box contents. [Editable fields](../reference/save-editor.md#editable-fields) lists what each generation exposes. Generation IV has no Pokédex or inventory fields. Generation VI has money, Battle Points, and Poké Miles only.
+For these games, the editor reads the English retail layouts. It cannot change their party Pokémon or box contents. [Editable fields](../reference/save-editor.md#editable-fields) lists what each generation exposes. Generation IV has no Pokédex or inventory fields.
 
 The Mystery Dungeon games, Pokémon Trading Card Game, and Pokémon Snap have their own profiles. So do the GameCube games Pokémon Colosseum, Pokémon XD, and Pokémon Box. See [Games by platform](../reference/save-editor.md#games-by-platform).
 
@@ -37,19 +37,21 @@ The Mystery Dungeon games, Pokémon Trading Card Game, and Pokémon Snap have th
 
 ## Edit the save
 
+To open a save from the built-in Emulator, see [Other ways to open a save](edit-game-saves.md#other-ways-to-open-a-save). It also covers picking the game before you add the file.
+
 1. Open [Save Editor](https://rom-weaver.com/rom-save-editor).
 2. Add the save file.
 3. Choose the game if the editor asks. Red and Blue share one layout. So do Gold and Silver, Ruby and Sapphire, and FireRed and LeafGreen.
 4. Check the integrity result. If checks block editing, restore a known-good backup.
 5. Use **Find a property** to find a field, such as money or a badge.
 6. Change the fields, then select **Preview changes**.
-7. Select **Write edited copy**, then **Download edited copy**.
+7. Select **Write edited copy**. If the file did not save, select **Download edited copy**.
 
 The editor repairs the save's checksums. Your original file stays unchanged.
 
 ## Test the edited save
 
-Load the copy in your emulator, or select **Choose ROM and test** to play it in the browser. [Test the edited copy](edit-game-saves.md#test-the-edited-copy) covers both.
+Load the copy in your emulator. Or select **Choose ROM and test** to play it in the browser. [Test the edited copy](edit-game-saves.md#test-the-edited-copy) covers both.
 
 ## Can I edit a ROM hack save?
 

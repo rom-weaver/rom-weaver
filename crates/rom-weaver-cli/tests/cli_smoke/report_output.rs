@@ -47,7 +47,7 @@ fn report_output_extract_preserves_warnings_and_emitted_files() {
         result["details"]["warnings"][0]
             .as_str()
             .expect("split-bin warning")
-            .contains("ignored --split-bin for non-CHD input")
+            .contains("ignored --split-bin for non-disc input")
     );
     let files = emitted_paths(&result);
     assert_eq!(
@@ -121,7 +121,7 @@ fn report_output_apply_reports_failed_weave_sidecar_before_terminal_success() {
     let input = temp.child("game.bin");
     let patch = temp.child("change.ips");
     let output = temp.child("patched.bin");
-    let blocked_weave = temp.child("weave-directory");
+    let blocked_weave = temp.child("not-a-directory/weave.json");
     fs::write(input.path(), b"hello world").expect("input fixture");
     fs::write(
         patch.path(),
@@ -134,7 +134,7 @@ fn report_output_apply_reports_failed_weave_sidecar_before_terminal_success() {
         ),
     )
     .expect("patch fixture");
-    fs::create_dir(blocked_weave.path()).expect("blocked weave destination");
+    fs::write(temp.child("not-a-directory").path(), b"file").expect("blocked weave parent");
     let result = report(&[
         "patch",
         "apply",
@@ -185,31 +185,32 @@ fn report_output_apply_emit_weave_source_overwrite_names_emit_weave_flag() {
     )
     .expect("patch fixture");
     let original = fs::read(patch.path()).expect("patch bytes");
-    let result = report(&[
-        "patch",
-        "apply",
-        "-i",
-        input.path().to_str().expect("input path"),
-        "--patch",
-        patch.path().to_str().expect("patch path"),
-        "-o",
-        output.path().to_str().expect("output path"),
-        "--no-compress",
-        "--emit-weave",
-        patch.path().to_str().expect("patch path"),
-        "--force",
-        "--json",
-    ]);
-    assert_eq!(result["status"], "succeeded");
+    let result = run_single_json_event(
+        &[
+            "patch",
+            "apply",
+            "-i",
+            input.path().to_str().expect("input path"),
+            "--patch",
+            patch.path().to_str().expect("patch path"),
+            "-o",
+            output.path().to_str().expect("output path"),
+            "--no-compress",
+            "--emit-weave",
+            patch.path().to_str().expect("patch path"),
+            "--force",
+            "--json",
+        ],
+        1,
+    );
+    assert_eq!(result["status"], "failed");
     assert_eq!(fs::read(patch.path()).expect("patch remains"), original);
+    assert!(!output.path().exists(), "the check runs before patching");
     assert!(
-        result["details"]["warnings"]
-            .as_array()
-            .expect("warnings")
-            .iter()
-            .any(|warning| warning.as_str().is_some_and(|warning| {
-                warning.contains("--emit-weave must not overwrite source")
-            })),
+        result["label"]
+            .as_str()
+            .expect("label")
+            .contains("--emit-weave must not overwrite source"),
         "{result}"
     );
 }
@@ -444,7 +445,7 @@ fn human_results_save_list_games_verbose_summarizes_without_repeating_the_listin
     let games = stdout.lines().count();
     assert!(games > 1, "{stdout}");
     assert!(
-        stderr.contains(&format!("save-list-games: {games} game(s)")),
+        stderr.contains(&format!("save list-games: {games} game(s)")),
         "{stderr}"
     );
     assert!(stderr.len() < 200, "{} bytes of stderr", stderr.len());

@@ -45,7 +45,7 @@ impl CliApp {
             default_patch_basis = ?args.default_patch_basis,
             patch_input_checks = args.patch_input_check.len(),
             patch_output_checks = args.patch_output_check.len(),
-            threads = %args.threads,
+            threads = %args.threading.threads,
             "starting patch-validate command"
         );
         if args.input == Path::new("-") {
@@ -56,7 +56,8 @@ impl CliApp {
                 "validate",
                 "patch validate does not read from stdin; pass a file path".to_string(),
                 None,
-            );
+            )
+            .with_error_code(rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS);
             return self.finish("patch-validate", report);
         }
         if let Some(report) = Self::unseekable_rom_input_failure("patch validate", &args.input) {
@@ -82,7 +83,7 @@ impl CliApp {
             default_patch_basis,
             patch_input_check,
             patch_output_check,
-            threads,
+            threading: ThreadArgs { threads },
         } = args;
         let input_kind_filter = Self::archive_entry_kind_filter(rom_filter, false);
         let patch_kind_filter = Self::archive_entry_kind_filter(false, patch_filter);
@@ -170,6 +171,7 @@ impl CliApp {
                 "at least one --patch value is required".to_string(),
                 probe_threads.clone(),
             )
+            .with_error_code(rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS)
         } else {
             self.validate_resolved_patches(
                 PatchValidateRun {
@@ -200,6 +202,7 @@ impl CliApp {
         };
 
         Self::cleanup_temp_paths(&temp_paths);
+        let report = Self::name_mismatched_files(report, &input, &patches);
         self.finish("patch-validate", report)
     }
 
@@ -278,6 +281,22 @@ impl CliApp {
             },
             &mut temp_paths,
         )?;
+        // `--select` applies to the input and to each patch archive, so one use is enough.
+        let selection = SelectFlag {
+            flag: "--select",
+            select: args.select,
+            no_extract: args.no_extract,
+        };
+        if !resolved_patches.used_select
+            && let Err(error) = Self::refuse_unused_select(
+                &selection,
+                args.input,
+                resolved_input.extracted_archives,
+            )
+        {
+            Self::cleanup_temp_paths(&temp_paths);
+            return Err(error);
+        }
         Ok((resolved_input, resolved_patches, temp_paths))
     }
 
@@ -692,8 +711,8 @@ struct PatchValidateSourceArgs<'a> {
 }
 
 /// Resolved inputs and flags for one `patch validate` run.
-/// The input validation reads, the N64 byte order it was put in, and why `--patch-header auto`
-/// stripped the header on evidence short of a checksum.
+/// The file validation reads, its N64 byte-order change, and any header-strip reason. That reason
+/// says why `--patch-header auto` stripped the header on evidence short of a checksum.
 type PreparedValidateInput = (PathBuf, Option<N64ByteOrderTransform>, Option<String>);
 
 struct PatchValidateRun {

@@ -65,6 +65,8 @@ type WeaveApplySessionPlan = {
   /** The weave's own `rom.checks`: the run's expected ROM, whatever the first patch declares. */
   romChecks?: ParsedWeaveChecks;
   outputDefaults: WeaveOutputDefaults;
+  /** The weave records cheat selections, which this app leaves for the visitor to pick. */
+  recordsCheats?: boolean;
 };
 
 /** A plan entry decorated with the acquired file's name (the drop-pipeline matching key). */
@@ -154,7 +156,7 @@ const weaveSessionDefaults = (
   weave: ParsedWeave,
 ): Pick<
   WeaveApplySessionPlan,
-  "chainEndpointChecks" | "romChecks" | "romMember" | "name" | "patchBasis" | "outputDefaults"
+  "chainEndpointChecks" | "romChecks" | "romMember" | "name" | "patchBasis" | "outputDefaults" | "recordsCheats"
 > => {
   const name = weaveSessionDisplayName(weave);
   const romChecks = weave.rom?.checks;
@@ -162,6 +164,7 @@ const weaveSessionDefaults = (
     chainEndpointChecks: weaveChainEndpointChecks(weave),
     ...(romChecks ? { romChecks } : {}),
     ...(weave.rom?.member ? { romMember: weave.rom.member } : {}),
+    ...(weave.recordsCheats ? { recordsCheats: true } : {}),
     patchBasis: weave.version >= 2 ? weave.patchBasis || "auto" : "auto",
     ...(name ? { name } : {}),
     outputDefaults: {

@@ -27,7 +27,7 @@ A ZIP or 7z that holds either file works as it is.
 1. Open [Apply](https://rom-weaver.com/apply-rom-patches).
 2. Drop the ROM and the `.bps` file into **Inputs**, or choose **Add files**.
 3. Wait for **Checksumming** to finish.
-4. Read the **Checks** line on the patch card. It should show **BPS** and a check mark.
+4. Read the **Checks** line on the patch card. It should show a check mark. In **Simple** view it also shows **BPS**.
 5. Choose **Apply & download** and save the patched ROM.
 
 The download is named after the ROM and the patch, such as `game [hack].sfc`. Your original ROM stays unchanged. [Choose the output and apply](apply-rom-patches.md#choose-the-output-and-apply) covers the filename, ZIP or 7z output, and other options.
@@ -37,13 +37,13 @@ The download is named after the ROM and the patch, such as `game [hack].sfc`. Yo
     <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/patch-bps-mobile-light.avif" width="1170" height="1036">
     <source type="image/avif" srcset="../screenshots/patch-bps-desktop-light.avif" width="1770" height="839">
     <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/patch-bps-mobile-light.webp" width="1170" height="1036">
-    <img src="../screenshots/patch-bps-desktop-light.webp" alt="Apply patch card for a BPS patch whose checks match the ROM in the light theme" width="1770" height="839">
+    <img src="../screenshots/patch-bps-desktop-light.webp" alt="Apply patch card for a BPS patch whose checks match the ROM in the light theme" width="1770" height="839" loading="lazy" decoding="async">
   </picture>
   <picture data-docs-screenshot-theme="dark">
     <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/patch-bps-mobile-dark.avif" width="1170" height="1036">
     <source type="image/avif" srcset="../screenshots/patch-bps-desktop-dark.avif" width="1770" height="704">
     <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/patch-bps-mobile-dark.webp" width="1170" height="1036">
-    <img src="../screenshots/patch-bps-desktop-dark.webp" alt="Apply patch card for a BPS patch whose checks match the ROM in the dark theme" width="1770" height="704">
+    <img src="../screenshots/patch-bps-desktop-dark.webp" alt="Apply patch card for a BPS patch whose checks match the ROM in the dark theme" width="1770" height="704" loading="lazy" decoding="async">
   </picture>
   <figcaption>A BPS patch with matching checks, ready to apply.</figcaption>
 </figure>
@@ -64,7 +64,7 @@ Apply compares the patched ROM last, and stops with an error if it differs.
 
 ## If the checks fail
 
-With the wrong ROM, the patch card says **This patch needs a different ROM**. It names the ROM the patch needs and the one you added. **Apply & download** stays blocked. To compare the values yourself, open **Checks** on the ROM card: **Computed** is your ROM, and **Expected** is what the patch wants.
+With the wrong ROM, the patch card says **This patch needs a different ROM**. It names the ROM the patch needs and the one you added. **Apply & download** stays blocked. To compare the values yourself, open **Checks** on the ROM card. **Computed** is your ROM; **Expected** is what the patch wants.
 
 The usual causes are the wrong region or revision, or a copy that is already patched. Tap **Choose another ROM** and pick the right one; it replaces the wrong one. [Fix a source ROM checksum mismatch](fix-checksum-errors.md) covers each cause in order.
 

@@ -13,7 +13,10 @@ use super::rom_header_info::{
 };
 use super::*;
 use crate::header_detection_and_finalize::pce_header_removal_note;
-use crate::header_repair_systems::{SNES_HEADER_BYTES, snes_exhirom_header_offset};
+use crate::header_repair_systems::{
+    SNES_EXTENDED_HEADER_BYTES, SNES_HEADER_BYTES, snes_exhirom_header_offset,
+};
+use crate::selection_resolution::{RomSelectionFlags, SoleArchiveRom};
 use rom_weaver_core::ERROR_CODE_NO_ROM_HEADER;
 
 const HEADER_REMOVE_COMMAND: &str = "header-remove";
@@ -181,7 +184,7 @@ impl CliApp {
         report.details = Some(Value::Object(details));
     }
 
-    /// Reads the header of the ROM at `path` and checks its stored checksum, or returns `None`
+    /// Reads the header of the ROM at `path` and checks its stored checksum. Returns `None`
     /// when no supported system's header is there. `path`'s extension guides detection, as it
     /// does for `patch apply`.
     fn inspect_rom_header(
@@ -283,12 +286,17 @@ impl CliApp {
             };
         let exhirom_offset = snes_exhirom_header_offset(len);
         let snes_exhirom_header = if len >= (exhirom_offset + SNES_HEADER_BYTES) as u64 {
-            file.seek(SeekFrom::Start(exhirom_offset as u64))?;
-            Some(rom_weaver_core::read_up_to(&mut file, SNES_HEADER_BYTES)?)
+            file.seek(SeekFrom::Start(
+                (exhirom_offset - SNES_EXTENDED_HEADER_BYTES) as u64,
+            ))?;
+            Some(rom_weaver_core::read_up_to(
+                &mut file,
+                SNES_EXTENDED_HEADER_BYTES + SNES_HEADER_BYTES,
+            )?)
         } else {
             None
         };
-        let extension = Self::dotted_extension(path);
+        let extension = Self::header_extension(path);
         Ok(parse_rom_header(&RomHeaderSource {
             prefix: &prefix,
             tail: &tail,
@@ -297,13 +305,6 @@ impl CliApp {
             gba_save_marker,
             snes_exhirom_header: snes_exhirom_header.as_deref(),
         }))
-    }
-
-    /// `path`'s extension with its dot, lowercased, as header detection takes it.
-    fn dotted_extension(path: &Path) -> Option<String> {
-        path.extension()
-            .and_then(|value| value.to_str())
-            .map(|value| format!(".{}", value.to_ascii_lowercase()))
     }
 
     /// The save library a GBA ROM links, found by reading the whole file in overlapping chunks.
@@ -397,14 +398,7 @@ impl CliApp {
         temp_paths: &mut Vec<PathBuf>,
         transform: impl FnOnce(&Path, &Path) -> Result<HeaderToolResult>,
     ) -> Result<OperationReport> {
-        let resolved = self.resolve_header_tool_input(
-            request.command,
-            request.input,
-            request.select,
-            (request.no_extract, request.no_ignore),
-            context,
-            temp_paths,
-        )?;
+        let resolved = self.resolve_header_tool_input(request, context, temp_paths)?;
         if rom_weaver_core::paths_refer_to_same_file(&resolved.path, request.output) {
             return Err(RomWeaverError::Validation(format!(
                 "--output and `{}` resolve to the same file; choose a different --output path",
@@ -479,15 +473,26 @@ impl CliApp {
     /// Extracts the ROM from an archive input, as `patch apply` does, unless `--no-extract`.
     fn resolve_header_tool_input(
         &self,
-        command: &'static str,
-        input: &Path,
-        select: &[String],
-        (no_extract, no_ignore): (bool, bool),
+        request: &HeaderToolRequest<'_>,
         context: &OperationContext,
         temp_paths: &mut Vec<PathBuf>,
     ) -> Result<ResolvedHeaderToolInput> {
-        // The extraction's own ROM filter picks the one ROM, so only the refusal matters here.
-        self.require_one_rom_for_header(input, select, no_extract, no_ignore, context)?;
+        let &HeaderToolRequest {
+            command,
+            input,
+            select,
+            no_extract,
+            no_ignore,
+            ..
+        } = request;
+        let flags = RomSelectionFlags {
+            select,
+            no_extract,
+            no_ignore,
+        };
+        // The extraction's own ROM filter picks the one ROM. An unlisted sole file would fail it.
+        let sole_rom = self.require_one_rom_for_header(input, flags, context)?;
+        let rom_filter = sole_rom != Some(SoleArchiveRom::Unlisted);
         let resolved = self.resolve_source_with_auto_extract(
             input,
             select,
@@ -502,10 +507,19 @@ impl CliApp {
             AutoExtractResolutionFlags {
                 no_extract,
                 no_ignore,
-                kind_filter: Self::archive_entry_kind_filter(true, false),
+                kind_filter: Self::archive_entry_kind_filter(rom_filter, false),
                 stop_on_single_payload_codec: false,
             },
             true,
+        )?;
+        Self::refuse_unused_select(
+            &SelectFlag {
+                flag: "--select",
+                select,
+                no_extract,
+            },
+            input,
+            resolved.extracted_archives,
         )?;
         let member = resolved
             .cleanup_paths
@@ -550,11 +564,11 @@ impl CliApp {
             command: HEADER_REMOVE_COMMAND,
             input: &args.input,
             output: &args.output,
-            select: &args.select,
-            no_extract: args.no_extract,
-            no_ignore: args.no_ignore,
-            threads: args.threads,
-            force: args.force,
+            select: &args.common.select,
+            no_extract: args.common.no_extract,
+            no_ignore: args.common.no_ignore,
+            threads: args.common.threading.threads,
+            force: args.common.force,
         };
         self.run_header_tool(&request, &[], |input, staged| {
             let header = Self::detect_editable_rom_header(input)?;
@@ -563,7 +577,7 @@ impl CliApp {
             Self::copy_skipping_prefix(input, staged, bytes as u64)?;
             let kind = super::rom_header_info::removable_header_kind_for(
                 header.header,
-                Self::dotted_extension(input).as_deref(),
+                Self::header_extension(input).as_deref(),
             );
             Ok(HeaderToolResult {
                 stage: "strip",
@@ -579,11 +593,11 @@ impl CliApp {
             command: HEADER_ADD_COMMAND,
             input: &args.input,
             output: &args.output,
-            select: &args.select,
-            no_extract: args.no_extract,
-            no_ignore: args.no_ignore,
-            threads: args.threads,
-            force: args.force,
+            select: &args.common.select,
+            no_extract: args.common.no_extract,
+            no_ignore: args.common.no_ignore,
+            threads: args.common.threading.threads,
+            force: args.common.force,
         };
         let from = args.from.clone();
         let blank = args.blank;
@@ -591,9 +605,9 @@ impl CliApp {
         self.run_header_tool(&request, &extra, |input, staged| {
             if let Ok(existing) = Self::detect_editable_rom_header(input) {
                 return Err(RomWeaverError::Validation(format!(
-                    "`{}` already has a {} header; remove it first with `header remove`",
+                    "`{}` already has a removable header ({}); remove it first with `header remove`",
                     input.display(),
-                    super::rom_header_info::removable_header_kind_for(existing.header, Self::dotted_extension(input).as_deref())
+                    super::rom_header_info::removable_header_kind_for(existing.header, Self::header_extension(input).as_deref())
                 )));
             }
             let (header, kind, source) = match (&from, blank) {
@@ -606,7 +620,7 @@ impl CliApp {
                         .read_exact(&mut header)?;
                     (
                         header,
-                        super::rom_header_info::removable_header_kind_for(matched.header, Self::dotted_extension(from).as_deref()),
+                        super::rom_header_info::removable_header_kind_for(matched.header, Self::header_extension(from).as_deref()),
                         json!(from.display().to_string()),
                     )
                 }
@@ -617,8 +631,8 @@ impl CliApp {
                     (vec![0_u8; ROM_HEADER_BYTES], "pce-copier", json!("blank"))
                 }
                 (None, None) => {
-                    return Err(RomWeaverError::Validation(
-                        "header add needs --from ROM or --blank snes|pce".to_string(),
+                    return Err(RomWeaverError::usage(
+                        "header add needs --from ROM or --blank snes|pce",
                     ));
                 }
             };
@@ -647,11 +661,11 @@ impl CliApp {
             command: N64_BYTE_ORDER_COMMAND,
             input: &args.input,
             output: &args.output,
-            select: &args.select,
-            no_extract: args.no_extract,
-            no_ignore: args.no_ignore,
-            threads: args.threads,
-            force: args.force,
+            select: &args.common.select,
+            no_extract: args.common.no_extract,
+            no_ignore: args.common.no_ignore,
+            threads: args.common.threading.threads,
+            force: args.common.force,
         };
         let target = args.to;
         self.run_header_tool(&request, &[], |input, staged| {
@@ -693,11 +707,11 @@ impl CliApp {
             command: HEADER_REPAIR_COMMAND,
             input: &args.input,
             output: &args.output,
-            select: &args.select,
-            no_extract: args.no_extract,
-            no_ignore: args.no_ignore,
-            threads: args.threads,
-            force: args.force,
+            select: &args.common.select,
+            no_extract: args.common.no_extract,
+            no_ignore: args.common.no_ignore,
+            threads: args.common.threading.threads,
+            force: args.common.force,
         };
         self.run_header_tool(&request, &[], |input, staged| {
             refuse_empty_input(input, "repaired")?;

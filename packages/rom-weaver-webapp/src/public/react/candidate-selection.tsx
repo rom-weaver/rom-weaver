@@ -38,17 +38,16 @@ const toSelectionItem = (
   isPatchRole: boolean,
 ): SelectionItem => {
   const primaryLabel = candidate.type === "file" ? candidate.fileName : candidate.label;
-  // breadcrumbs are [archive, …folders/nested-archives, ] - the first segment is the
-  // source archive (shown as a sub-heading), the rest is the folder path within it
-  // (folded into the name so the entry reads "folder › patch").
+  // The first breadcrumb is the source archive, shown as a sub-heading. The rest is the folder path,
+  // joined into the name so the entry reads "folder › patch".
   const breadcrumbs = stripOperationScopeChain(
     (candidate.breadcrumbs || []).map((segment) => segment.trim()).filter(Boolean),
     (segment) => segment,
   );
   const [archiveLabel, ...folderSegments] = breadcrumbs;
   const nameWithFolder = folderSegments.length ? `${folderSegments.join(" › ")} › ${primaryLabel}` : primaryLabel;
-  // The same-named "replace from archive" default: pre-checked in the picker and tagged so the eye
-  // lands on it, while every candidate stays selectable.
+  // The same-named "replace from archive" default is pre-checked and tagged so the eye lands on it.
+  // Every candidate stays selectable.
   const defaultSelected = candidate.type === "file" && candidate.defaultSelected;
   return {
     defaultSelected: defaultSelected || undefined,
@@ -98,7 +97,11 @@ function CandidateSelectionDialog({
   const items = displayItems.map((displayItem) => toSelectionItem(displayItem, isPatchRole));
   const keepSource =
     request.keepSourceLabel && onKeepSource
-      ? { label: request.keepSourceLabel, onSubmit: onKeepSource, submitLabel: "Add archive" }
+      ? {
+          label: request.keepSourceLabel,
+          onSubmit: onKeepSource,
+          submitLabel: localizer.message("ui.select.addArchive"),
+        }
       : undefined;
   // The keep-source switch lives in the checklist footer, so it forces the checklist for one entry too.
   const multiSelect = !!request.multiSelect && (selectableCount > 1 || !!keepSource);
@@ -124,10 +127,9 @@ function CandidateSelectionDialog({
           keepSource={keepSource}
           onCancel={onCancel}
           onSubmit={onSelectMany}
-          submitLabel={(count) => {
-            if (!isPatchRole) return count === 1 ? "Add 1 file" : `Add ${count} files`;
-            return count === 1 ? "Add 1 patch" : `Add ${count} patches`;
-          }}
+          submitLabel={(count) =>
+            localizer.messageCount(isPatchRole ? "ui.select.addPatches" : "ui.select.addFiles", count)
+          }
         />
       ) : (
         <SelectionTree items={items} onSelect={onSelect} />

@@ -3,14 +3,14 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { DOC_PAGE_LOADERS, DOC_ROUTES } from "virtual:rom-weaver-docs";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createDocRoute } from "../../src/webapp/docs-content.mjs";
-import { DocsPage, preloadDocsHtml } from "../../src/webapp/docs-page.tsx";
+import { DocsArticleContent, DocsPage, preloadDocsHtml } from "../../src/webapp/docs-page.tsx";
 import { Masthead } from "../../src/webapp/components/shell.tsx";
 import { preloadWorkflowRoute } from "../../src/webapp/workflow-routes.tsx";
 import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
 import { DocsNavigation } from "../../src/webapp/docs-navigation.tsx";
 import { SITE_ORIGIN, ENGLISH_DOC_SOURCES } from "../../src/webapp/docs-routing.mjs";
 import { navigatorWith } from "./navigator-test-utils.ts";
-import { preloadCatalog } from "../../src/presentation/localization/index.ts";
+import { createLocalizer, preloadCatalog } from "../../src/presentation/localization/index.ts";
 
 const appBase = vi.hoisted(() => ({ path: "/" }));
 vi.mock("../../src/webapp/app-base.ts", () => ({
@@ -25,6 +25,8 @@ beforeAll(async () => {
   await Promise.all([preloadCatalog("es"), preloadCatalog("de")]);
   await preloadWorkflowRoute("docs");
   await Promise.all(DOC_ROUTES.map((route) => preloadDocsHtml(route.slug)));
+  // Find imports the search text on the first search, which under load takes longer than `waitFor` allows.
+  await import("virtual:rom-weaver-docs-search");
 });
 
 const docsShell = (slug: string, currentTab = "docs", language = "en") => (
@@ -66,12 +68,15 @@ const routeFor = (slug: string) => {
 const ENGLISH_DOC_ROUTES = DOC_ROUTES.filter((route) => !route.locale);
 const shelfTitles = [...new Set(ENGLISH_DOC_ROUTES.map((route) => route.group))];
 const navShelfTitles = [
-  "Walkthroughs",
+  "Tutorials",
   "Patching & weaves",
+  "Patch by console",
   "ROM checks",
+  "Play & test",
   "Conversion & files",
   "Disc images & playlists",
-  "Saves",
+  "Edit saves",
+  "Create & convert saves",
   "Cheats",
   "Setup & offline",
   "Troubleshooting",
@@ -138,10 +143,14 @@ describe("DocsPage", () => {
     expect(document.querySelector('link[rel="canonical"]')?.getAttribute("href")).toBe("https://rom-weaver.com/docs");
   });
 
-  it("does not render the guided sample CTA", () => {
+  it("does not render the guided sample CTA", async () => {
     render(<DocsPage active slug="docs" />);
+    await vi.waitFor(() => expect(document.querySelector(".docs-article h1")).toBeTruthy());
 
     expect(document.querySelector(".docs-cta")).toBeNull();
+    // The removed call to action was a "Try rom-weaver" block of guided-run buttons.
+    expect(screen.queryByRole("heading", { name: "Try rom-weaver" })).toBeNull();
+    expect(document.querySelector('a.btn[href*="guide="]')).toBeNull();
     expect(screen.queryByRole("link", { name: "Guided Apply" })).toBeNull();
   });
 
@@ -476,8 +485,8 @@ Fixture description.
       const image = picture.querySelector("img");
       const sources = [...picture.querySelectorAll("source")];
       expect(image?.getAttribute("src")).toMatch(/\.webp$/);
-      expect(image?.getAttribute("loading")).toBeNull();
-      expect(image?.getAttribute("decoding")).toBeNull();
+      expect(image?.getAttribute("loading")).toBe("lazy");
+      expect(image?.getAttribute("decoding")).toBe("async");
       expect(Number(image?.getAttribute("width"))).toBeGreaterThan(0);
       expect(Number(image?.getAttribute("height"))).toBeGreaterThan(0);
       expect(sources.map((source) => source.getAttribute("type"))).toContain("image/avif");
@@ -560,12 +569,12 @@ Fixture description.
     expect(shelves.every((shelf) => shelf.open)).toBe(true);
   });
 
-  it("switches every task shelf between browser and terminal guides", async () => {
+  it("switches every task shelf between browser and CLI guides", async () => {
     render(<DocsNavigation currentSlug="docs/cli-apply" />);
     const nav = document.querySelector(".guide-nav") as HTMLElement;
-    const terminal = screen.getByRole("button", { name: "Terminal" });
+    const terminal = screen.getByRole("button", { name: "CLI" });
     const browser = screen.getByRole("button", { name: "Browser" });
-    // Opening a terminal guide moves the switch to it, so the current page is always listed.
+    // Opening a CLI guide moves the switch to it. The current page stays listed.
     await vi.waitFor(() => expect(terminal.getAttribute("aria-pressed")).toBe("true"));
     const hrefs = () =>
       [...nav.querySelectorAll(".guide-nav-list a")].map((link) => link.getAttribute("href") ?? "").sort();
@@ -593,11 +602,11 @@ Fixture description.
   it("remembers the audience choice between pages", async () => {
     const { unmount } = render(<DocsNavigation currentSlug="docs" />);
     expect(screen.getByRole("button", { name: "Browser" }).getAttribute("aria-pressed")).toBe("true");
-    fireEvent.click(screen.getByRole("button", { name: "Terminal" }));
+    fireEvent.click(screen.getByRole("button", { name: "CLI" }));
     unmount();
     render(<DocsNavigation currentSlug="docs/faq" />);
     await vi.waitFor(() =>
-      expect(screen.getByRole("button", { name: "Terminal" }).getAttribute("aria-pressed")).toBe("true"),
+      expect(screen.getByRole("button", { name: "CLI" }).getAttribute("aria-pressed")).toBe("true"),
     );
     expect(document.querySelector('a[href="/docs/cli-apply"]')).toBeTruthy();
   });
@@ -867,16 +876,50 @@ Fixture description.
   });
 
   it("ends a guide with the steps either side of it, and the way back up", () => {
-    const index = ENGLISH_DOC_ROUTES.findIndex((route) => route.slug === "docs/apply-rom-patches");
     render(<DocsPage active slug="docs/apply-rom-patches" />);
 
     const onward = document.querySelector(".docs-onward");
     const steps = Array.from(onward?.querySelectorAll<HTMLAnchorElement>(".docs-step") ?? []);
+    // The guide before it in route order is a CLI tutorial. The browser sidebar does not list it.
     expect(steps.map((step) => step.getAttribute("href"))).toEqual([
-      `/${ENGLISH_DOC_ROUTES[index - 1]?.slug}`,
-      `/${ENGLISH_DOC_ROUTES[index + 1]?.slug}`,
+      "/docs/patch-compressed-disc",
+      "/docs/apply-bps-patch",
     ]);
     expect(onward?.querySelector(".docs-to-top")).toBeTruthy();
+  });
+
+  it.each([
+    ["docs/cli-get-started", ["/docs/faq", "/docs/cli-apply"]],
+    ["docs/create-game-saves-browser", ["/docs/snes-save-editor", "/docs/convert-game-saves-browser"]],
+  ])("follows the sidebar's order for one audience from %s", (slug, hrefs) => {
+    render(<DocsPage active slug={slug} />);
+    const steps = [...document.querySelectorAll<HTMLAnchorElement>(".docs-onward .docs-step")];
+    expect(steps.map((step) => step.getAttribute("href"))).toEqual(hrefs);
+  });
+
+  it("names the page's heading for its region and labels the language links in view", () => {
+    render(<DocsPage active slug="docs/extract-chd" />);
+    expect(document.getElementById("docs-page-title")?.textContent).toBe(
+      document.querySelector(".docs-article h1")?.textContent,
+    );
+    expect(screen.getByRole("navigation", { name: "Languages" }).textContent).toMatch(/^Languages:/);
+  });
+
+  it("marks the English guide in the sidebar while a translation is open", () => {
+    render(<DocsNavigation currentSlug="docs/es/extract-chd" />);
+    const current = [...document.querySelectorAll(".guide-nav a[aria-current]")];
+    expect(current.map((link) => [link.getAttribute("href"), link.getAttribute("aria-current")])).toEqual([
+      ["/docs/extract-chd", "true"],
+    ]);
+  });
+
+  it("takes the docs furniture from the chosen language's catalog", () => {
+    render(docsShell("docs/es/extract-chd", "docs", "es"));
+    const spanish = createLocalizer("es");
+    expect(document.querySelector(".docs-to-top")?.textContent).toBe(spanish.message("ui.docs.backToTop"));
+    expect(document.querySelector(".docs-source-link")?.textContent).toBe(spanish.message("ui.docs.suggestChanges"));
+    expect(document.querySelector(".warp-rail a")?.textContent).toBe(spanish.message("ui.docs.introduction"));
+    expect(document.querySelector(".guide-shelf-title")?.textContent).toBe(spanish.message("ui.docs.shelf.tutorials"));
   });
 
   it("links an English guide to its Portuguese translation and back, marking the article language", () => {
@@ -890,11 +933,16 @@ Fixture description.
     const toIndonesian = english.getByRole("link", { name: "Bahasa Indonesia" });
     expect(toIndonesian.getAttribute("href")).toBe("/docs/id/extract-chd");
     expect(toIndonesian.getAttribute("hreflang")).toBe("id");
+    const toFrench = english.getByRole("link", { name: "Français" });
+    expect(toFrench.getAttribute("href")).toBe("/docs/fr/extract-chd");
+    expect(toFrench.getAttribute("hreflang")).toBe("fr");
     expect(document.querySelector(".docs-article")?.hasAttribute("lang")).toBe(false);
+    expect(document.querySelector(".docs-article")?.getAttribute("translate")).toBe("yes");
     english.unmount();
 
     const portuguese = render(<DocsPage active slug="docs/pt-br/extract-chd" />);
     expect(document.querySelector(".docs-article")?.getAttribute("lang")).toBe("pt-BR");
+    expect(document.querySelector(".docs-article")?.getAttribute("translate")).toBe("yes");
     expect(document.querySelector(".docs-tools")?.getAttribute("lang")).toMatch(/^en(?:-|$)/i);
     expect(portuguese.getByRole("heading", { level: 1 }).textContent).toContain("Converter CHD em ISO");
     expect(portuguese.getByRole("link", { name: "English" }).getAttribute("href")).toBe("/docs/extract-chd");
@@ -908,6 +956,37 @@ Fixture description.
   it("offers no language links on a guide without a translation", () => {
     const view = render(<DocsPage active slug="docs/faq" />);
     expect(view.queryByRole("navigation", { name: "Languages" })).toBeNull();
+  });
+
+  it("updates locale tags and drops stale guide metadata when soft-navigating", async () => {
+    document.head.insertAdjacentHTML(
+      "beforeend",
+      '<meta property="og:locale" content="en_US" /><meta property="og:locale:alternate" content="pt_BR" /><meta property="og:locale:alternate" content="es_ES" /><meta property="og:locale:alternate" content="id_ID" /><meta property="og:locale:alternate" content="de_DE" /><meta property="og:locale:alternate" content="fr_FR" /><meta property="article:modified_time" content="2026-01-01" />',
+    );
+    const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    if (!canonical) throw new Error("test head has no canonical link");
+    canonical.href = "https://rom-weaver.com/docs/extract-chd";
+    const { rerender } = render(<DocsPage active slug="docs/extract-chd" />);
+    await vi.waitFor(() =>
+      expect(document.querySelector<HTMLMetaElement>('meta[property="og:locale"]')?.content).toBe("en_US"),
+    );
+    expect(
+      [...document.querySelectorAll<HTMLMetaElement>('meta[property="og:locale:alternate"]')].map(
+        (element) => element.content,
+      ),
+    ).toEqual(["pt_BR", "es_ES", "id_ID", "de_DE", "fr_FR"]);
+    expect(document.querySelector('meta[property="article:modified_time"]')).not.toBeNull();
+
+    rerender(<DocsPage active slug="docs/es/extract-chd" />);
+    await vi.waitFor(() =>
+      expect(document.querySelector<HTMLMetaElement>('meta[property="og:locale"]')?.content).toBe("es_ES"),
+    );
+    expect(
+      [...document.querySelectorAll<HTMLMetaElement>('meta[property="og:locale:alternate"]')].map(
+        (element) => element.content,
+      ),
+    ).toEqual(["en_US", "pt_BR", "id_ID", "de_DE", "fr_FR"]);
+    expect(document.querySelector('meta[property="article:modified_time"]')).toBeNull();
   });
 
   it("moves focus to the main landmark when a pager link is followed", async () => {
@@ -1038,9 +1117,11 @@ Fixture description.
     const footer = document.querySelector(".docs-footer");
     const strip = footer?.querySelector("nav.related-strip");
     expect(strip).not.toBeNull();
-    const toolButton = strip?.querySelector(".related-row-tool") as HTMLButtonElement;
-    expect(toolButton.textContent).toContain("Trim ROMs");
-    fireEvent.click(toolButton);
+    const toolLink = strip?.querySelector(".related-row-tool") as HTMLAnchorElement;
+    expect(toolLink.tagName).toBe("A");
+    expect(toolLink.getAttribute("href")).toBe("/trim-rom");
+    expect(toolLink.textContent).toContain("Trim ROMs");
+    fireEvent.click(toolLink);
     expect(onSelectTab).toHaveBeenCalledWith("trim");
   });
 
@@ -1057,17 +1138,20 @@ Fixture description.
     ["docs/identify-roms-browser", "identify", "/identify-rom", "Identify ROMs"],
     ["docs/search-rom-checksums", "identify", "/identify-rom", "Identify ROMs"],
     ["docs/checksum-roms-browser", "checksum", "/file-checksum", "Calculate ROM checksums"],
-    ["docs/convert-to-chd", "compress", "/compress-files?output=chd", "Compress and convert ROMs"],
-    ["docs/convert-rvz-to-iso", "extract", "/extract-files", "Extract and convert ROMs"],
-    ["docs/id/convert-to-chd", "compress", "/compress-files?output=chd", "Compress and convert ROMs"],
-    ["docs/id/extract-chd", "extract", "/extract-files", "Extract and convert ROMs"],
-    ["docs/pt-br/convert-rvz-to-iso", "extract", "/extract-files", "Extract and convert ROMs"],
+    ["docs/convert-to-chd", "compress", "/compress-files?output=chd", "Compress files"],
+    ["docs/convert-rvz-to-iso", "extract", "/extract-files", "Extract files"],
+    ["docs/id/convert-to-chd", "compress", "/id/compress-files?output=chd", "Compress files"],
+    ["docs/id/extract-chd", "extract", "/id/extract-files", "Extract files"],
+    ["docs/fr/extract-chd", "extract", "/fr/extract-files", "Extract files"],
+    ["docs/pt-br/convert-rvz-to-iso", "extract", "/pt-br/extract-files", "Extract files"],
+    ["docs/es/extract-chd", "extract", "/es/extract-files", "Extract files"],
+    ["docs/de/convert-to-chd", "compress", "/de/compress-files?output=chd", "Compress files"],
     ["docs/convert-files-browser", "convert", "/convert-files", "Convert ROMs and disc images"],
     ["docs/convert-game-saves-browser", "convert", "/convert-save", "Convert a game save"],
     ["docs/convert-cia-to-cci", "convert", "/convert-files", "Convert ROMs and disc images"],
     ["docs/play-roms", "test", "/rom-emulator", "Play ROMs"],
     ["docs/trim-roms-browser", "trim", "/trim-rom", "Trim ROMs"],
-    ["docs/edit-gen3-saves", "save-editor", "/rom-save-editor", "Edit game saves"],
+    ["docs/edit-game-saves", "save-editor", "/rom-save-editor", "Edit game saves"],
     ["docs/undo-ppf-browser", "ppf-undo", "/ppf-undo", "Undo PPF patches"],
     ["docs/make-playlist-browser", "playlist", "/create-m3u-playlist", "Make disc playlists"],
     ["docs/get-started", "patcher", "/apply-rom-patches", "Apply ROM patches"],
@@ -1093,6 +1177,52 @@ Fixture description.
     }
   });
 
+  it.each([
+    ["docs/extract-z3ds", "/docs/convert-cia-to-cci"],
+    ["docs/es/extract-z3ds", "/docs/es/convert-cia-to-cci"],
+    ["docs/pt-br/extract-z3ds", "/docs/pt-br/convert-cia-to-cci"],
+    ["docs/id/extract-z3ds", "/docs/id/convert-cia-to-cci"],
+    ["docs/de/extract-z3ds", "/docs/de/convert-cia-to-cci"],
+  ])("explains which 3DS files need conversion before the picker on %s", (slug, conversionHref) => {
+    render(<DocsPage active slug={slug} />);
+    const article = screen.getByRole("article");
+    const intro = article.querySelector("p");
+    if (!intro) throw new Error(`Missing introduction on ${slug}`);
+    const picker = within(article).getByLabelText("Choose a Z3DS file");
+    const fragments = article.querySelectorAll("[data-docs-markdown]");
+    expect(fragments[1]?.hasAttribute("data-docs-standfirst")).toBe(true);
+    expect(fragments[2]?.hasAttribute("data-docs-standfirst")).toBe(false);
+    expect(intro.querySelector(`a[href="${conversionHref}"]`)).toBeTruthy();
+    expect(intro.compareDocumentPosition(picker) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it.each([
+    ["has no introduction paragraph", '<h1>Z3DS guide</h1>\n<ul aria-label="Steps">\n<li>Step one</li>\n</ul>'],
+    [
+      "introduces the list before its paragraph",
+      '<h1>Z3DS guide</h1>\n<ul aria-label="Steps">\n<li>Step one</li>\n</ul>\n<p>Later paragraph</p>',
+    ],
+  ])("keeps the 3DS picker below the heading when the guide %s", (_label, html) => {
+    const { container } = render(<DocsArticleContent html={html} slug="docs/extract-z3ds" />);
+    const heading = screen.getByRole("heading", { level: 1, name: "Z3DS guide" });
+    const picker = screen.getByLabelText("Choose a Z3DS file");
+    const list = screen.getByRole("list", { name: "Steps" });
+    expect(heading.compareDocumentPosition(picker) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(picker.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(container.textContent?.match(/Z3DS guide/g)).toHaveLength(1);
+    const fragments = container.querySelectorAll("[data-docs-markdown]");
+    expect(fragments[0]?.hasAttribute("data-docs-standfirst")).toBe(false);
+    expect(fragments[1]?.hasAttribute("data-docs-standfirst")).toBe(true);
+  });
+
+  it("keeps the standfirst on the content fragment of a normal guide", () => {
+    const { container } = render(<DocsArticleContent html="<h1>Title</h1><p>Introduction</p>" slug="docs/other" />);
+    const fragments = container.querySelectorAll("[data-docs-markdown]");
+    expect(fragments).toHaveLength(2);
+    expect(fragments[0]?.hasAttribute("data-docs-standfirst")).toBe(false);
+    expect(fragments[1]?.hasAttribute("data-docs-standfirst")).toBe(true);
+  });
+
   it("offers the sample files link right after the Apply link on the patching guide only", () => {
     const { rerender } = render(<DocsPage active slug="docs/apply-rom-patches" />);
     const links = [...document.querySelectorAll(".docs-tools a")];
@@ -1104,6 +1234,13 @@ Fixture description.
 
     rerender(<DocsPage active slug="docs/apply-bps-patch" />);
     expect(screen.queryByRole("link", { name: "Try with sample files" })).toBeNull();
+  });
+
+  it("localizes the sample practice link on a translated Apply guide", () => {
+    render(<DocsPage active slug="docs/es/apply-rom-patches" />);
+    expect(document.querySelector(".docs-tools .docs-tool-sample")?.getAttribute("href")).toBe(
+      "/es/apply-rom-patches?guide=apply-sample",
+    );
   });
 
   it("points both cheat guide shortcuts and footer links to task pages", () => {

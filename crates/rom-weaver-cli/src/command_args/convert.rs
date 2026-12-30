@@ -42,6 +42,7 @@ included. To merge several patches into one, use `patch create --patch`."
     #[arg(
         short = 's',
         long = "select",
+        value_name = "GLOB",
         help = "Convert only this file from an archive, by exact name, folder, or glob (repeatable)"
     )]
     #[serde(default)]
@@ -51,7 +52,7 @@ included. To merge several patches into one, use `patch create --patch`."
     pub no_ignore: bool,
     #[arg(
         long,
-        help = "Write a CD as a CUE plus one Redump-style `<name> (Track N).bin` per track, rather than one merged BIN. Applies to CHD input"
+        help = "Write a CD as a CUE plus one Redump-style `<name> (Track N).bin` per track, rather than one merged BIN. Applies to CHD and PBP input"
     )]
     #[serde(default)]
     pub split_bin: bool,
@@ -79,7 +80,7 @@ included. To merge several patches into one, use `patch create --patch`."
     #[arg(
         long = "rvz-block-size",
         value_name = "BYTES",
-        help = "RVZ block size in bytes (power of two, 32768 to 1073741824 (1 GiB); default: 131072)"
+        help = "RVZ block size in bytes (power of two, 32768 to 1073741824 (1 GiB)) [default: 131072]"
     )]
     #[serde(default)]
     pub rvz_block_size: Option<u32>,
@@ -89,13 +90,7 @@ included. To merge several patches into one, use `patch create --patch`."
     )]
     #[serde(default)]
     pub force: bool,
-    #[arg(
-        short = 'j',
-        long,
-        default_value = "auto",
-        value_name = "auto|N",
-        help = THREADS_HELP
-    )]
-    #[serde(default)]
-    pub threads: ThreadBudget,
+    #[command(flatten)]
+    #[serde(flatten)]
+    pub threading: ThreadArgs,
 }

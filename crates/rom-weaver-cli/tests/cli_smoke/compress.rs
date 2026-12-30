@@ -176,7 +176,7 @@ fn assert_compress_extract_only_rejection(format: &str, output_name: &str) {
             output_path.path().to_str().expect("path"),
             "--jsonl",
         ],
-        1,
+        2,
     );
 
     let json = parse_single_json_line(&output);
@@ -200,15 +200,46 @@ fn compress_gcz_rejects_extract_only_output() {
 }
 
 #[test]
-fn compress_wbfs_rejects_create_but_extract_round_trips() {
+fn wbfs_compress_and_extract_round_trips() {
     let temp = setup_temp_dir();
-    let iso_bytes = build_test_gamecube_iso(0x7000);
-    let iso_path = temp.child("disc.iso");
-    fs::write(iso_path.path(), &iso_bytes).expect("iso fixture");
-    let wbfs_path = temp.child("disc.wbfs");
+    let wii_bytes = build_test_wii_iso(4);
+    let wii_path = temp.child("wii.iso");
+    fs::write(wii_path.path(), &wii_bytes).expect("wii iso fixture");
+    let wbfs_path = temp.child("wii.wbfs");
 
-    assert_compress_extract_only_rejection("wbfs", "out.wbfs");
-    write_wbfs_fixture_from_iso(iso_path.path(), wbfs_path.path());
+    let compress_output = command_stdout(
+        &[
+            "compress",
+            "--input",
+            wii_path.path().to_str().expect("path"),
+            "--format",
+            "wbfs",
+            "--output",
+            wbfs_path.path().to_str().expect("path"),
+            "--threads",
+            "8",
+            "--jsonl",
+        ],
+        0,
+    );
+    let compress_events = parse_json_lines(&compress_output);
+    assert_running_percent_event(&compress_events, "compress", "wbfs");
+    let compress_json = compress_events.last().expect("compress terminal event");
+    assert_eq!(compress_json["command"], "compress");
+    assert_eq!(compress_json["family"], "container");
+    assert_eq!(compress_json["format"], "wbfs");
+    assert_eq!(compress_json["status"], "succeeded");
+    assert_emitted_file(compress_json, wbfs_path.path(), Some("archive"));
+    let emitted = compress_json["details"]["emitted_files"]
+        .as_array()
+        .expect("emitted_files array");
+    assert_eq!(emitted.len(), 1);
+    let wbfs_len = fs::metadata(wbfs_path.path()).expect("wbfs metadata").len();
+    assert!(
+        wbfs_len < wii_bytes.len() as u64,
+        "expected compressed WBFS ({wbfs_len}) smaller than the Wii ISO ({})",
+        wii_bytes.len()
+    );
 
     let out_dir = temp.child("extract");
     let extract_output = command_stdout(
@@ -224,7 +255,6 @@ fn compress_wbfs_rejects_create_but_extract_round_trips() {
         ],
         0,
     );
-
     let extract_events = parse_json_lines(&extract_output);
     assert_running_percent_event(&extract_events, "extract", "wbfs");
     let extract_json = extract_events.last().expect("extract terminal event");
@@ -236,9 +266,61 @@ fn compress_wbfs_rejects_create_but_extract_round_trips() {
     assert_eq!(extract_json["used_parallelism"], true);
     assert_eq!(extract_json["status"], "succeeded");
     assert_eq!(
-        fs::read(out_dir.child("disc.iso").path()).expect("extracted iso"),
-        iso_bytes
+        fs::read(out_dir.child("wii.iso").path()).expect("extracted iso"),
+        wii_bytes
     );
+
+    // GameCube WBFS images extract byte for byte.
+    let gc_bytes = build_test_gamecube_iso(0x7000);
+    let gc_iso = temp.child("disc.iso");
+    fs::write(gc_iso.path(), &gc_bytes).expect("gc iso fixture");
+    let gc_wbfs = temp.child("disc.wbfs");
+    write_wbfs_fixture_from_iso(gc_iso.path(), gc_wbfs.path());
+    let gc_out = temp.child("gc-extract");
+    let gc_extract = command_stdout(
+        &[
+            "extract",
+            "--input",
+            gc_wbfs.path().to_str().expect("path"),
+            "--output",
+            gc_out.path().to_str().expect("path"),
+            "--jsonl",
+        ],
+        0,
+    );
+    let gc_json = parse_single_json_line(&gc_extract);
+    assert_eq!(gc_json["format"], "wbfs");
+    assert_eq!(gc_json["status"], "succeeded");
+    assert_eq!(
+        fs::read(gc_out.child("disc.iso").path()).expect("extracted gc iso"),
+        gc_bytes
+    );
+
+    // GameCube ISO images are not written as WBFS.
+    let refused_wbfs = temp.child("refused.wbfs");
+    let refused_output = command_stdout(
+        &[
+            "compress",
+            "--input",
+            gc_iso.path().to_str().expect("path"),
+            "--format",
+            "wbfs",
+            "--output",
+            refused_wbfs.path().to_str().expect("path"),
+            "--jsonl",
+        ],
+        1,
+    );
+    let refused_json = parse_single_json_line(&refused_output);
+    assert_eq!(refused_json["status"], "failed");
+    assert!(
+        refused_json["label"]
+            .as_str()
+            .expect("label")
+            .contains("GameCube disc image, not a Wii disc image"),
+        "{refused_json}"
+    );
+    assert!(!refused_wbfs.path().exists());
 }
 
 #[test]
@@ -316,8 +398,93 @@ fn gamecube_ciso_extracts_and_converts_byte_exact() {
 }
 
 #[test]
-fn compress_cso_rejects_extract_only_output() {
-    assert_compress_extract_only_rejection("cso", "out.cso");
+fn cso_and_zso_compress_probe_and_extract_round_trip() {
+    let temp = setup_temp_dir();
+    let mut iso = pseudo_random_bytes(300 * 2048, 11);
+    iso[2048..200 * 2048].fill(0x33);
+    fs::write(temp.child("game.iso").path(), &iso).expect("fixture");
+    for (format, codec, level) in [("cso", "deflate", 9), ("zso", "lz4", 12)] {
+        let output = temp.child(format!("game.{format}"));
+        let events = parse_json_lines(&command_stdout(
+            &[
+                "compress",
+                "--input",
+                temp.child("game.iso").path().to_str().expect("path"),
+                "--output",
+                output.path().to_str().expect("path"),
+                "--jsonl",
+            ],
+            0,
+        ));
+        assert_running_percent_event(&events, "compress", format);
+        let report = events.last().expect("terminal event");
+        assert_eq!(report["status"], "succeeded", "{report}");
+        assert_eq!(report["format"], format);
+        // The default profile is the codec's highest level.
+        assert_eq!(report["details"]["compression"]["codec"], codec);
+        assert_eq!(report["details"]["compression"]["level"], level);
+        let len = fs::metadata(output.path()).expect("output").len();
+        assert!(len < iso.len() as u64 / 2, "{format}: {len} bytes");
+
+        let probe = parse_single_json_line(&command_stdout(
+            &[
+                "probe",
+                "--input",
+                output.path().to_str().expect("path"),
+                "--no-extract",
+                "--jsonl",
+            ],
+            0,
+        ));
+        assert_eq!(probe["format"], format, "{probe}");
+        assert!(
+            probe["label"]
+                .as_str()
+                .expect("label")
+                .contains(&format!("{} bytes uncompressed", iso.len())),
+            "{probe}"
+        );
+
+        let out_dir = temp.child(format!("extract-{format}"));
+        command_stdout(
+            &[
+                "extract",
+                "--input",
+                output.path().to_str().expect("path"),
+                "--output",
+                out_dir.path().to_str().expect("path"),
+            ],
+            0,
+        );
+        assert_eq!(
+            fs::read(out_dir.child("game.iso").path()).expect("extracted"),
+            iso
+        );
+    }
+}
+
+#[test]
+fn compress_pbp_rejects_non_ps1_input() {
+    let temp = setup_temp_dir();
+    let input = temp.child("plain.bin");
+    fs::write(input.path(), vec![0x5Au8; 8192]).expect("plain input");
+    let output = temp.child("out.pbp");
+    let stdout = command_stdout(
+        &[
+            "compress",
+            "--input",
+            input.path().to_str().expect("input path"),
+            "--format",
+            "pbp",
+            "--output",
+            output.path().to_str().expect("output path"),
+            "--jsonl",
+        ],
+        1,
+    );
+    let terminal = parse_json_lines(&stdout).pop().expect("terminal event");
+    assert_eq!(terminal["error_code"], "disc.not_ps1");
+    assert!(!output.path().exists());
 }
 
 #[test]
@@ -476,7 +643,7 @@ fn compress_rejects_unregistered_output_format() {
             temp.child("out.bin").path().to_str().expect("path"),
             "--jsonl",
         ],
-        1,
+        2,
     );
 
     let json = parse_single_json_line(&output);
@@ -508,7 +675,7 @@ fn compress_suggests_the_closest_output_format_for_a_typo() {
             temp.child("out.chd").path().to_str().expect("path"),
             "--jsonl",
         ],
-        1,
+        2,
     );
 
     let json = parse_single_json_line(&output);
@@ -708,7 +875,7 @@ fn compress_without_format_rejects_extensionless_output() {
             output_path.path().to_str().expect("path"),
             "--jsonl",
         ],
-        1,
+        2,
     );
 
     let json = parse_single_json_line(&output);
@@ -727,7 +894,7 @@ fn compress_without_format_rejects_extensionless_output() {
 fn compress_without_format_rejects_extract_only_output_extension() {
     let temp = setup_temp_dir();
     fs::write(temp.child("source.bin").path(), b"payload").expect("fixture");
-    let output_path = temp.child("out.cso");
+    let output_path = temp.child("out.wia");
 
     let output = command_stdout(
         &[
@@ -738,7 +905,7 @@ fn compress_without_format_rejects_extract_only_output_extension() {
             output_path.path().to_str().expect("path"),
             "--jsonl",
         ],
-        1,
+        2,
     );
 
     let json = parse_single_json_line(&output);
@@ -775,7 +942,7 @@ fn compress_rejects_auto_format_keyword() {
             output_path.path().to_str().expect("path"),
             "--jsonl",
         ],
-        1,
+        2,
     );
 
     let json = parse_single_json_line(&output);
@@ -805,7 +972,7 @@ fn compress_without_format_rejects_unsupported_output_extension() {
             temp.child("out.auto").path().to_str().expect("path"),
             "--jsonl",
         ],
-        1,
+        2,
     );
 
     let json = parse_single_json_line(&output);
@@ -833,7 +1000,7 @@ fn compress_rejects_wua_output_format() {
             temp.child("out.wua").path().to_str().expect("path"),
             "--jsonl",
         ],
-        1,
+        2,
     );
 
     let json = parse_single_json_line(&output);
@@ -869,7 +1036,7 @@ fn compress_rejects_invalid_codec_level_value() {
             "deflate:fast",
             "--jsonl",
         ],
-        1,
+        2,
     );
 
     let json = parse_single_json_line(&output);
@@ -1868,7 +2035,8 @@ fn compress_named_inputs_reject_invalid_names_and_formats() {
     let source = temp.child("source.bin");
     source.write_str("payload").expect("fixture");
     for format in ["zip", "7z"] {
-        for names in [vec!["../escape.bin"], vec!["one.bin", "two.bin"]] {
+        // A name count that differs from the input count is a command-line mistake.
+        for (names, exit_code) in [(vec!["../escape.bin"], 1), (vec!["one.bin", "two.bin"], 2)] {
             let archive = temp.child(format!("invalid.{format}"));
             let mut args = vec![
                 "compress",
@@ -1883,7 +2051,7 @@ fn compress_named_inputs_reject_invalid_names_and_formats() {
             for name in names {
                 args.extend(["--entry-name", name]);
             }
-            isolated_json_event(&temp, &args, 1);
+            isolated_json_event(&temp, &args, exit_code);
             assert!(!archive.path().exists());
         }
     }
@@ -1902,7 +2070,7 @@ fn compress_named_inputs_reject_invalid_names_and_formats() {
             "-o",
             archive.path().to_str().expect("archive path"),
         ],
-        1,
+        2,
     );
     assert!(
         terminal["label"]
@@ -1966,7 +2134,7 @@ fn compress_rvz_block_size_rejects_invalid_or_wrong_format_before_output() {
                 })).expect("typed request");
                 assert_eq!(
                     rom_weaver_app::run_request(request, false),
-                    std::process::ExitCode::FAILURE,
+                    std::process::ExitCode::from(2),
                     "must reject {size} with {format}, dry_run={dry_run}"
                 );
                 assert!(
@@ -1986,7 +2154,7 @@ fn compress_rvz_block_size_rejects_invalid_or_wrong_format_before_output() {
     .expect("typed request");
     assert_eq!(
         rom_weaver_app::run_request(request, false),
-        std::process::ExitCode::FAILURE
+        std::process::ExitCode::from(2)
     );
     assert_eq!(
         fs::read(output.path()).expect("existing output"),
@@ -2126,9 +2294,9 @@ fn compress_rvz_block_size_dry_run_matches_created_size() {
     }
 }
 
-/// `compress --dry-run` runs the codec, level, and input-medium checks the real run runs, so a
-/// request the real run rejects fails the same way (same label, exit 1) instead of reporting
-/// "would write".
+/// `compress --dry-run` runs the codec, level, and input-medium checks the real run runs.
+/// A rejected request fails as the real run does, with the same label and exit code. It does not
+/// report "would write".
 #[test]
 fn compress_dry_run_fails_exactly_where_the_real_run_fails() {
     let temp = setup_temp_dir();
@@ -2144,22 +2312,22 @@ fn compress_dry_run_fails_exactly_where_the_real_run_fails() {
     three_ds[0x100..0x104].copy_from_slice(b"NCSD");
     fs::write(temp.child("game.3ds").path(), three_ds).expect("3ds fixture");
 
-    let cases: [(&str, &str, &[&str]); 13] = [
-        ("data.cue", "chd", &["--codec", "deflate"]),
-        ("gc.iso", "rvz", &["--codec", "zstd:-8"]),
-        ("data.bin", "zip", &["--codec", "bogus"]),
-        ("data.bin", "zip", &["--codec", "lzma2"]),
-        ("data.bin", "zip", &["--codec", "zstd:99"]),
-        ("data.bin", "7z", &["--codec", "bogus"]),
-        ("data.bin", "7z", &["--codec", "lzma2:99"]),
-        ("data.bin", "z3ds", &["--codec", "bogus"]),
-        ("data.bin", "z3ds", &["--codec", "zstd:99"]),
-        ("data.bin", "z3ds", &[]),
-        ("dvd.iso", "rvz", &[]),
-        ("data.bin", "rvz", &["--codec", "zstd"]),
-        ("data.bin", "rvz", &["--rvz-block-size", "1000"]),
+    let cases: [(&str, &str, &[&str], i32); 13] = [
+        ("data.cue", "chd", &["--codec", "deflate"], 2),
+        ("gc.iso", "rvz", &["--codec", "zstd:-8"], 2),
+        ("data.bin", "zip", &["--codec", "bogus"], 2),
+        ("data.bin", "zip", &["--codec", "lzma2"], 2),
+        ("data.bin", "zip", &["--codec", "zstd:99"], 2),
+        ("data.bin", "7z", &["--codec", "bogus"], 2),
+        ("data.bin", "7z", &["--codec", "lzma2:99"], 2),
+        ("data.bin", "z3ds", &["--codec", "bogus"], 2),
+        ("data.bin", "z3ds", &["--codec", "zstd:99"], 2),
+        ("data.bin", "z3ds", &[], 1),
+        ("dvd.iso", "rvz", &[], 1),
+        ("data.bin", "rvz", &["--codec", "zstd"], 1),
+        ("data.bin", "rvz", &["--rvz-block-size", "1000"], 2),
     ];
-    for (index, (input, extension, extra)) in cases.iter().enumerate() {
+    for (index, (input, extension, extra, code)) in cases.iter().enumerate() {
         let run = |dry_run: bool| {
             let output = temp.child(format!("out-{index}-{dry_run}.{extension}"));
             let input_path = temp.child(input).path().to_str().expect("path").to_owned();
@@ -2170,7 +2338,7 @@ fn compress_dry_run_fails_exactly_where_the_real_run_fails() {
                 args.push("--dry-run");
             }
             args.push("--json");
-            let terminal = parse_single_json_line(&command_stdout(&args, 1));
+            let terminal = parse_single_json_line(&command_stdout(&args, *code));
             assert!(
                 !output.path().exists(),
                 "{input} -> {extension} wrote output"
@@ -2297,35 +2465,8 @@ fn compress_create_failure_names_the_output_path_for_every_create_format() {
     }
 }
 
-/// Runs the CLI with every file capped at `limit` bytes, so a longer write fails the way it
-/// does on a full disk.
-#[cfg(target_os = "linux")]
-fn output_with_file_size_limit(args: &[&str], limit: u64) -> std::process::Output {
-    use std::os::unix::process::CommandExt;
-
-    let mut command = std::process::Command::new(assert_cmd::cargo::cargo_bin!("rom-weaver"));
-    command.args(args);
-    // SAFETY: the closure runs in the forked child before exec and only calls signal and
-    // setrlimit, which are async-signal-safe.
-    unsafe {
-        command.pre_exec(move || {
-            libc::signal(libc::SIGXFSZ, libc::SIG_IGN);
-            let limit = libc::rlimit {
-                rlim_cur: limit,
-                rlim_max: limit,
-            };
-            if libc::setrlimit(libc::RLIMIT_FSIZE, &limit) == 0 {
-                Ok(())
-            } else {
-                Err(std::io::Error::last_os_error())
-            }
-        });
-    }
-    command.output().expect("run rom-weaver")
-}
-
-/// A create that runs out of disk leaves no broken file under the final name, and `--force`
-/// keeps the file it was going to replace.
+/// A create that runs out of disk leaves no broken file under the final name.
+/// `--force` keeps the file it was going to replace.
 #[cfg(target_os = "linux")]
 #[test]
 fn a_full_disk_leaves_no_broken_output_under_the_final_name() {
@@ -2427,8 +2568,8 @@ fn a_full_disk_leaves_no_broken_output_under_the_final_name() {
     );
 }
 
-/// SOLID and DPS patches store their own file name, so building a replacement elsewhere first must
-/// not change what is stored.
+/// SOLID and DPS patches store their own file name.
+/// Building a replacement elsewhere first MUST NOT change it.
 #[test]
 fn a_forced_patch_create_stores_the_name_of_the_final_file() {
     let temp = setup_temp_dir();
@@ -2472,8 +2613,8 @@ fn a_forced_patch_create_stores_the_name_of_the_final_file() {
     }
 }
 
-/// A forced `patch create` over a file that a rename would change writes it in place: the hard
-/// link, its mode, and the name that SOLID and DPS store all stay.
+/// A forced `patch create` writes in place when a rename would change the file.
+/// The hard link, the mode, and the name that SOLID and DPS store all stay.
 #[cfg(unix)]
 #[test]
 fn a_forced_patch_create_keeps_the_links_and_mode_of_the_old_patch() {

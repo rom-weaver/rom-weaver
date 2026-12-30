@@ -3035,33 +3035,9 @@ fn probe_no_extract_reports_the_xbox_platform_for_an_xiso() {
 
 /// A ZIP of `entries`, in memory.
 fn zip_of(entries: &[(&str, &[u8])]) -> Vec<u8> {
-    use rom_weaver_containers::libarchive::{
-        EntryFileType, EntrySpec, WriteArchive, WriteFilter, WriteFormat,
-    };
     let temp = setup_temp_dir();
     let path = temp.child("fixture.zip").path().to_path_buf();
-    let mut archive = WriteArchive::new("fixture").expect("zip writer");
-    archive
-        .set_format(WriteFormat::Zip, "fixture")
-        .expect("zip format");
-    archive
-        .add_filter(WriteFilter::None, "fixture")
-        .expect("no filter");
-    archive
-        .open_filename(&path, "fixture", "fixture")
-        .expect("zip output");
-    for (name, bytes) in entries {
-        let spec = EntrySpec {
-            pathname: name,
-            file_type: EntryFileType::Regular,
-            perm: 0o644,
-            size: bytes.len() as u64,
-        };
-        archive.start_entry(spec, "fixture").expect("zip entry");
-        archive.write_data_all(bytes, "fixture").expect("zip data");
-        archive.finish_entry("fixture").expect("zip finish entry");
-    }
-    archive.close("fixture", "fixture").expect("zip close");
+    super::msu1::write_zip(&path, entries);
     fs::read(&path).expect("read zip")
 }
 
@@ -3085,7 +3061,7 @@ fn extract_bytes(temp: &TempDir, archive: &[u8], expected_code: i32) -> Value {
     report
 }
 
-/// A damaged inner archive MUST fail the run: skipping it would report success with a ROM missing.
+/// A damaged inner archive MUST fail the run. Skipping it would report success with a ROM missing.
 #[test]
 fn extract_fails_when_a_nested_archive_is_damaged() {
     let temp = setup_temp_dir();
@@ -3191,8 +3167,8 @@ fn ingest_leaves_no_empty_folder_for_a_nested_archive_with_nothing_to_use() {
     assert!(!out.child("manual").path().exists());
 }
 
-/// Ctrl-C while a forced extract replaces files puts every original back, and a second one does
-/// not end the run with a file missing or its hidden folder left behind.
+/// Ctrl-C while a forced extract replaces files puts every original back. A second Ctrl-C leaves
+/// no file missing and no hidden folder behind.
 #[cfg(unix)]
 #[test]
 fn ctrl_c_while_replacing_files_keeps_every_original() {

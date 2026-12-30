@@ -34,11 +34,12 @@ const setUp = (sheetName: string, sheetText: string, trackNames: string[], track
     stageSources: vi.fn(async () => paths.map((filePath, index) => ({ cleanup: cleanups[index], filePath }))),
   };
   const source = (fileName: string) => ({ fileName, source: new File([], fileName) });
-  const apply = () =>
+  const apply = (overrides: Record<string, unknown> = {}) =>
     createBrowserDcpApply(workerIo as never)({
       patch: { patchFile: new File([], "fix.dcp"), patchFileName: "fix.dcp" },
       sheet: source(sheetName),
       tracks: trackNames.map(source),
+      ...overrides,
     } as never);
   return { apply, cleanups, workerIo };
 };
@@ -135,5 +136,140 @@ describe("applying a DCP patch in the browser", () => {
     await expect(apply()).rejects.toThrow("the patch is for another disc");
     expect(mocks.removeManagedOpfsPath).toHaveBeenCalledOnce();
     for (const cleanup of cleanups) expect(cleanup).toHaveBeenCalledOnce();
+  });
+
+  it("stages the sheet, every track, and the patch for the apply run", async () => {
+    mocks.runJson.mockResolvedValue(rebuilt("/staged/b.bin"));
+    const { apply, workerIo } = setUp(
+      "game.gdi",
+      GDI,
+      ["track01.bin", "track 03.bin"],
+      ["/staged/a.bin", "/staged/b.bin"],
+    );
+    const files = ["game.gdi", "track01.bin", "track 03.bin", "fix.dcp"].map((name) => new File([], name));
+    const [sheet, first, second, patchFile] = files;
+    const onLog = vi.fn();
+    await apply({
+      logLevel: "debug",
+      onLog,
+      patch: { patchFile },
+      sheet: { fileName: "game.gdi", source: sheet },
+      tracks: [
+        { fileName: "track01.bin", source: first },
+        { fileName: "track 03.bin", source: second },
+      ],
+    });
+
+    const requests = (workerIo.stageSources.mock.calls as unknown as Array<[Array<Record<string, unknown>>]>)[0]?.[0];
+    const common = { scope: "apply", trace: { logLevel: "debug", onLog } };
+    expect(requests).toEqual([
+      { ...common, fallbackFileName: "game.gdi", pathPrefix: expect.any(String), source: sheet },
+      { ...common, fallbackFileName: "track01.bin", pathPrefix: expect.any(String), source: first },
+      { ...common, fallbackFileName: "track 03.bin", pathPrefix: expect.any(String), source: second },
+      {
+        ...common,
+        // A patch without a name of its own is staged as `patch.dcp`.
+        fallbackFileName: "patch.dcp",
+        pathBucket: "patches",
+        pathPrefix: expect.any(String),
+        source: patchFile,
+      },
+    ]);
+    // Each input needs a prefix of its own, or two of them could be staged at one path.
+    const prefixes = requests?.map((request) => request.pathPrefix);
+    expect(prefixes?.every(Boolean)).toBe(true);
+    expect(new Set(prefixes).size).toBe(4);
+  });
+
+  it("stages a named patch under its own name", async () => {
+    mocks.runJson.mockResolvedValue(rebuilt("/staged/a.bin"));
+    const { apply, workerIo } = setUp("game.gdi", GDI, ["track01.bin"], ["/staged/a.bin"]);
+    await apply();
+    const requests = (workerIo.stageSources.mock.calls as unknown as Array<[Array<Record<string, unknown>>]>)[0]?.[0];
+    expect(requests?.at(-1)).toMatchObject({ fallbackFileName: "fix.dcp" });
+  });
+
+  it("asks for a raw track in its own folder and lists every staged input for the run", async () => {
+    mocks.runJson.mockResolvedValue(rebuilt("/staged/b.bin"));
+    const { apply } = setUp("game.gdi", GDI, ["track01.bin", "track 03.bin"], ["/staged/a.bin", "/staged/b.bin"]);
+    const { signal } = new AbortController();
+    await apply({ signal });
+    const run = mocks.runJson.mock.calls[0] as unknown as [{ args: { args: Record<string, string> } }, unknown];
+    const { args } = run[0].args;
+    // Only `--no-compress` with a `.bin` output makes the engine write the track by itself.
+    expect(args?.output).toMatch(/^\/work\/operations\/[0-9a-f-]+\/[^/]+\.bin$/);
+    expect(args?.filter).toEqual(["rom", "patch"]);
+    expect(run[1]).toMatchObject({
+      invalidateMountCacheBeforeRun: true,
+      knownInputPaths: [args?.input, "/staged/fix.dcp", "/staged/a.bin", "/staged/b.bin"],
+      signal,
+    });
+  });
+
+  it("treats only a name that ends in .gdi as a GDI sheet", async () => {
+    mocks.runJson.mockResolvedValue(rebuilt("/staged/a.bin"));
+    const { apply } = setUp("game.gdi.cue", 'FILE "track01.bin" BINARY\n', ["track01.bin"], ["/staged/a.bin"]);
+    await apply();
+    const sheetPath = mocks.runJson.mock.calls[0]?.[0].args.args.input;
+    expect(sheetPath).toMatch(/\/game\.gdi\.cue$/);
+    expect(mocks.files.get(sheetPath)).toContain('FILE "/staged/a.bin" BINARY');
+  });
+
+  it("names the copy of a nameless sheet as a CUE", async () => {
+    mocks.runJson.mockResolvedValue(rebuilt("/staged/a.bin"));
+    const { apply } = setUp("", 'FILE "track01.bin" BINARY\n', ["track01.bin"], ["/staged/a.bin"]);
+    await apply();
+    expect(mocks.runJson.mock.calls[0]?.[0].args.args.input).toMatch(/\/[^/]+\.cue$/);
+  });
+
+  it.each([
+    ["nothing", 0],
+    ["only the sheet", 1],
+  ])("stops before the engine runs when the worker staged %s", async (_name, count) => {
+    const { apply, cleanups, workerIo } = setUp("game.gdi", GDI, ["track01.bin"], ["/staged/a.bin"]);
+    const staged = await workerIo.stageSources();
+    workerIo.stageSources.mockResolvedValue(staged.slice(0, count));
+    await expect(apply()).rejects.toThrow("DCP apply inputs were not staged");
+    expect(mocks.runJson).not.toHaveBeenCalled();
+    expect(mocks.removeManagedOpfsPath).toHaveBeenCalledOnce();
+    expect(cleanups.map((cleanup) => cleanup.mock.calls.length)).toEqual(count ? [1, 0, 0] : [0, 0, 0]);
+  });
+
+  it.each([
+    ["no details", undefined],
+    ["no rebuilt track", { warnings: [] }],
+    ["a path that is not text", { dcp_data_track: { path: 5 } }],
+  ])("refuses a result with %s", async (_name, details) => {
+    mocks.runJson.mockResolvedValue({
+      events: [{ details, status: "succeeded" }],
+      exitCode: 0,
+      ok: true,
+      stderr: "",
+    });
+    const { apply } = setUp("game.gdi", GDI, ["track01.bin"], ["/staged/a.bin"]);
+    await expect(apply()).rejects.toThrow("DCP apply rebuilt an unknown track: (none reported)");
+  });
+
+  it.each([
+    ["a failed run that exits with 0", false, 0],
+    ["a run that exits with an error code", true, 1],
+  ])("fails on %s", async (_name, ok, exitCode) => {
+    mocks.runJson.mockResolvedValue({ ...rebuilt("/staged/a.bin"), exitCode, ok });
+    const { apply, workerIo } = setUp("game.gdi", GDI, ["track01.bin"], ["/staged/a.bin"]);
+    await expect(apply()).rejects.toThrow();
+    expect(workerIo.createWorkerOutput).not.toHaveBeenCalled();
+  });
+
+  it("reads the track from the path it asked for when the engine lists no file", async () => {
+    mocks.runJson.mockResolvedValue({
+      ...rebuilt(undefined),
+      events: [{ details: { dcp_data_track: { path: "/staged/a.bin" } }, status: "succeeded" }],
+    });
+    const { apply, workerIo } = setUp("game.gdi", GDI, ["track01.bin"], ["/staged/a.bin"]);
+    await apply();
+    expect(workerIo.createWorkerOutput.mock.calls[0]?.[0]).toMatchObject({
+      filePath: mocks.runJson.mock.calls[0]?.[0].args.args.output,
+      size: undefined,
+    });
   });
 });

@@ -113,7 +113,11 @@ fn apply_rejects_inputs_that_match_neither_side() {
         )
         .expect_err("apply should fail");
 
-    assert!(error.to_string().contains("UPS input validation failed"));
+    assert!(
+        error
+            .to_string()
+            .contains("input checksum mismatch for crc32; expected")
+    );
 }
 
 #[test]
@@ -601,7 +605,11 @@ fn validate_rejects_an_input_that_matches_neither_side() {
             &test_context_with_threads(&temp, 1),
         )
         .expect_err("an unrelated input must be rejected");
-    assert!(error.to_string().contains("UPS input validation failed"));
+    assert!(
+        error
+            .to_string()
+            .contains("input checksum mismatch for crc32; expected")
+    );
 }
 
 /// Records (as raw patch bytes) whose xor bytes run past or start beyond the
@@ -753,7 +761,11 @@ fn apply_without_source_checks_falls_back_to_the_matching_size() {
             &test_context_with_threads(&temp, 1),
         )
         .expect_err("a checksum mismatch must be rejected by default");
-    assert!(error.to_string().contains("UPS input validation failed"));
+    assert!(
+        error
+            .to_string()
+            .contains("input checksum mismatch for crc32; expected")
+    );
 
     // With checksum validation off, the size match alone selects the forward
     // direction and the patch's xor records apply to the mismatched input.
@@ -810,7 +822,9 @@ fn apply_rejects_an_output_that_misses_the_declared_target_checksum() {
         )
         .expect_err("a wrong target checksum must be rejected");
     assert!(
-        error.to_string().contains("Output checksum invalid"),
+        error
+            .to_string()
+            .contains("output checksum mismatch for crc32; expected"),
         "unexpected error: {error}"
     );
 }

@@ -69,20 +69,8 @@ impl Slot {
         self.block.start + CHARACTERS + member * CHARACTER_LENGTH
     }
 
-    pub(super) fn field(
-        self,
-        (id, label): (&str, &str),
-        (offset, storage): (usize, Storage),
-    ) -> FieldDefinition {
-        let number = self.number;
-        let mut field = catalog_field(
-            &format!("slot_{number}.{id}"),
-            &format!("Slot {number}: {label}"),
-            offset,
-            storage,
-        );
-        field.behavior.present_when = Some(self.block.when_intact());
-        field
+    pub(super) fn field(self, name: (&str, &str), place: (usize, Storage)) -> FieldDefinition {
+        numbered_slot_field(self.number, name, place, self.block.when_intact())
     }
 }
 

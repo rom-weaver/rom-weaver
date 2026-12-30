@@ -131,7 +131,7 @@ fn normalize_into(text: &str, out: &mut String) {
     }
 }
 
-fn normalize(text: &str) -> String {
+pub(super) fn normalize(text: &str) -> String {
     let mut out = String::new();
     normalize_into(text, &mut out);
     out
@@ -447,8 +447,8 @@ impl NameQuery {
             .map(QueryToken::new)
             .collect();
         if tokens.is_empty() {
-            return Err(RomWeaverError::Validation(
-                "--name needs at least one letter or digit to search for".to_string(),
+            return Err(RomWeaverError::usage(
+                "--name needs at least one letter or digit to search for",
             ));
         }
         trace!(tokens = ?tokens, "parsed identify name query");

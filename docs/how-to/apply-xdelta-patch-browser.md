@@ -25,7 +25,7 @@ Apply an xdelta patch to a ROM or disc image online with rom-weaver's [Apply](ht
 1. Open [Apply](https://rom-weaver.com/apply-rom-patches).
 2. Drop the ROM or disc image and the patch into **Inputs**, or choose **Add files**.
 3. Wait for **Checksumming** to finish. If asked, choose the entry the author names.
-4. [Check the source file](#check-the-source-file). The patch card's **Checks** line shows **XDELTA** or **VCDIFF**, and a check circle or **Ready, not checked**.
+4. [Check the source file](#check-the-source-file). The patch card's **Checks** line shows a check circle or **Ready, not checked**. In **Simple** view it also shows **XDELTA** or **VCDIFF**.
 5. Choose **Apply & download** and save the result.
 
 The download is named after the source file and the patch, such as `game [hack].bin`. Your original file stays unchanged.
@@ -35,13 +35,13 @@ The download is named after the source file and the patch, such as `game [hack].
     <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/patch-xdelta-mobile-light.avif" width="1170" height="1036">
     <source type="image/avif" srcset="../screenshots/patch-xdelta-desktop-light.avif" width="1770" height="704">
     <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/patch-xdelta-mobile-light.webp" width="1170" height="1036">
-    <img src="../screenshots/patch-xdelta-desktop-light.webp" alt="Apply patch card for an xdelta patch in the light theme" width="1770" height="704">
+    <img src="../screenshots/patch-xdelta-desktop-light.webp" alt="Apply patch card for an xdelta patch in the light theme" width="1770" height="704" loading="lazy" decoding="async">
   </picture>
   <picture data-docs-screenshot-theme="dark">
     <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/patch-xdelta-mobile-dark.avif" width="1170" height="861">
     <source type="image/avif" srcset="../screenshots/patch-xdelta-desktop-dark.avif" width="1770" height="839">
     <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/patch-xdelta-mobile-dark.webp" width="1170" height="861">
-    <img src="../screenshots/patch-xdelta-desktop-dark.webp" alt="Apply patch card for an xdelta patch in the dark theme" width="1770" height="839">
+    <img src="../screenshots/patch-xdelta-desktop-dark.webp" alt="Apply patch card for an xdelta patch in the dark theme" width="1770" height="839" loading="lazy" decoding="async">
   </picture>
   <figcaption>An xdelta patch card after its checks finish.</figcaption>
 </figure>
@@ -51,16 +51,16 @@ The download is named after the source file and the patch, such as `game [hack].
 An xdelta patch has no fixed checksum of the file it expects unless the author used xdelta3's armor option. What it catches depends on how the author made it.
 
 - A patch made with the armor option records a BLAKE3 digest of the source. A wrong source fails with a `source file BLAKE3 mismatch` message, and **Apply & download** is blocked.
-- A patch with window checksums catches a wrong source. The card shows **This patch needs a different ROM** with a `target window checksum mismatch` message, and **Apply & download** is blocked.
+- A patch with window checksums catches a wrong source. The card shows **This patch needs a different ROM**. Its message is `target window checksum mismatch`, and **Apply & download** is blocked.
 - A patch with neither applies to a wrong source without a warning.
 
-For patches without armor, **Ready, not checked** means the patch only applies, so compare the author's checksum yourself. Add it as an input check on the patch card, as in [Check the ROM yourself](apply-ips-patch-browser.md#check-the-rom-yourself). A wrong file then fails the check.
+For patches without armor, **Ready, not checked** means the patch only applies. Compare the author's checksum yourself. Add it as an input check on the patch card, as in [Check the ROM yourself](apply-ips-patch-browser.md#check-the-rom-yourself). A wrong file then fails the check.
 
 After a failed check, [Fix a source ROM checksum mismatch](fix-checksum-errors.md) lists the causes. A fresh file dropped into **Inputs** replaces the wrong one.
 
 ## Try it with practice files
 
-1. Save [hello-world.nes](https://rom-weaver.com/hello-world.nes), a small homebrew ROM, and [hello-to-rom.xdelta](../samples/practice-patches/hello-to-rom.xdelta), a 88-byte patch.
+1. Save [hello-world.nes](https://rom-weaver.com/hello-world.nes), a small homebrew ROM, and [hello-to-rom.xdelta](../samples/practice-patches/hello-to-rom.xdelta), an 88-byte patch.
 2. Add both to [Apply](https://rom-weaver.com/apply-rom-patches).
 3. Compare the ROM card's CRC32 with `3e30b9b3`.
 4. Choose **Apply & download**.
@@ -68,6 +68,8 @@ After a failed check, [Fix a source ROM checksum mismatch](fix-checksum-errors.m
 The game's message changes from `HELLO WORLD` to `ROM WORLD`. The patched ROM is still 24,592 bytes. Its SHA-1 in [Checksum file](https://rom-weaver.com/file-checksum) is `888a122bc19f2146fb459420f99166b3649a7029`.
 
 ## Patch a disc image
+
+Files and output formats differ by console. See how to patch a [GameCube or Wii](patch-gamecube-wii-games-browser.md) or [PS2](patch-ps2-games-browser.md) game. For a 3DS cartridge image, see [Patch a 3DS ROM](patch-3ds-roms-browser.md).
 
 A disc patch fits one exact image layout. Add the files the author names:
 

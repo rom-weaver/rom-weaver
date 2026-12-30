@@ -12,6 +12,7 @@ The [Save Editor support reference](../reference/save-editor.md) lists the exact
 - [Check the input file](#check-the-input-file)
 - [Console saves](#console-saves)
 - [Use the browser](#use-the-browser)
+  - [Other ways to open a save](#other-ways-to-open-a-save)
 - [Test the edited copy](#test-the-edited-copy)
 - [Read the recognition result](#read-the-recognition-result)
 - [Understand the safety checks](#understand-the-safety-checks)
@@ -36,7 +37,7 @@ Some consoles keep saves in a card or a folder rather than one battery file.
 
 | Console | Add this | Notes |
 | --- | --- | --- |
-| GameCube | One save exported as a `.gci` file | A raw memory card image does not open. |
+| GameCube | One save as a `.gci`, `.gcs`, or MaxDrive `.sav` file, or a raw `.raw` or `.gcp` memory card | On a card with several files of one game, the editor opens the first and warns you. [Convert the card](convert-game-saves-browser.md) to `.gci` files to edit the others. |
 | PlayStation 2 | A `.ps2` memory card, a `.psu`, or a PS2 `.psv` | An edited `.psv` keeps its old signature and needs re-signing. The editor warns you. |
 | PSP | The game's decrypted `SAVEDATA` data file | The editor does not decrypt saves. |
 | Wii | The decrypted data file from the save, such as `GameData.bin` or `zeldaTp.dat` | The console-encrypted `data.bin` does not open. Some games ask you to choose a game profile. |
@@ -60,16 +61,28 @@ Filtering does not discard changes in hidden fields. Use [Create game saves](cre
     <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/save-editor-mobile-light.avif" width="1170" height="3378">
     <source type="image/avif" srcset="../screenshots/save-editor-desktop-light.avif" width="1770" height="2257">
     <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/save-editor-mobile-light.webp" width="1170" height="3378">
-    <img src="../screenshots/save-editor-desktop-light.webp" alt="Save Editor filtered to the player name with a checked LINK to HERO change in the light theme" width="1770" height="2257">
+    <img src="../screenshots/save-editor-desktop-light.webp" alt="Save Editor filtered to the player name with a checked LINK to HERO change in the light theme" width="1770" height="2257" loading="lazy" decoding="async">
   </picture>
   <picture data-docs-screenshot-theme="dark">
     <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/save-editor-mobile-dark.avif" width="1170" height="3378">
     <source type="image/avif" srcset="../screenshots/save-editor-desktop-dark.avif" width="1770" height="2257">
     <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/save-editor-mobile-dark.webp" width="1170" height="3378">
-    <img src="../screenshots/save-editor-desktop-dark.webp" alt="Save Editor filtered to the player name with a checked LINK to HERO change in the dark theme" width="1770" height="2257">
+    <img src="../screenshots/save-editor-desktop-dark.webp" alt="Save Editor filtered to the player name with a checked LINK to HERO change in the dark theme" width="1770" height="2257" loading="lazy" decoding="async">
   </picture>
   <figcaption>A generated Zelda save, filtered to one property, with an edit preview. The original stays unchanged.</figcaption>
 </figure>
+
+### Other ways to open a save
+
+If you played the game in rom-weaver's Emulator, you do not need to export its save. Under **Emulator saves**, below the drop zone, select the game.
+
+To pick the game before you add its save:
+
+1. Select the **Find & browse** tab above the drop zone. Type in **Search games** or pick a system.
+2. Select the game's card, or its file button. For a game with several regions or card blocks, pick one from the list on the card. Then select **Open**.
+3. Drop your save when the page asks for it. It opens with the game you picked.
+
+A few games open a [new save](create-game-saves-browser.md) instead of asking for yours. For those, use the **Drop a save** tab.
 
 ## Test the edited copy
 
@@ -89,7 +102,7 @@ For another emulator, back up its current save, then import the downloaded copy 
 
 Choose the correct game when recognition is ambiguous. Do not force a different title to make an unsupported save appear editable.
 
-For a catalog profile, select **Choose game profile** and choose the matching game, region, and slot. Select **Open profile** to check it. Opening another profile clears pending edits. The original file stays unchanged.
+For a catalog profile, select **Choose game profile** and choose the matching game, region, and slot. Select **Open profile** to check it. With pending edits, the editor asks before opening another profile, since that clears them. The original file stays unchanged.
 
 The [recognition reference](../reference/save-editor.md#recognition) describes paired layouts and the result values.
 
@@ -114,6 +127,7 @@ Keep a separate original backup. If the edited copy fails to load, restore it an
 ## Related
 
 - Game guides: [Pokémon](edit-pokemon-saves-browser.md), [Zelda](edit-zelda-saves-browser.md), [Game Boy Advance](edit-gba-saves-browser.md), [Mario](edit-mario-saves-browser.md), and [PS1 memory cards](edit-ps1-saves-browser.md).
-- [Test a ROM](test-roms-in-browser.md): game saves, save states, and backups.
+- Console guides: [GameCube](edit-gamecube-saves-browser.md), [Nintendo DS](edit-ds-saves-browser.md), [Nintendo 64](edit-n64-saves-browser.md), [PS2 memory cards](edit-ps2-saves-browser.md), and [Super Nintendo](edit-snes-saves-browser.md).
+- [Play and test a ROM](test-roms-in-browser.md): game saves, save states, and backups.
 - [Save Editor support](../reference/save-editor.md): exact limits and integrity rules.
 - [Save Editor development](../development/save-editor.md): handler architecture and contributor flow.

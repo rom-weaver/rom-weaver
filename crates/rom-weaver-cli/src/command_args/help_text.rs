@@ -9,7 +9,12 @@ pub const CHD_PARENT_CREATE_HELP: &str = "Write a differential CHD that stores o
 pub const SELECT_HELP: &str =
     "Pick which file inside the archive to use, by exact name, folder, or glob (repeatable)";
 
-pub const FILTER_HELP: &str = "Consider only files that look like a rom or a patch, judged by extension (repeatable, comma-separable)";
+/// [`SELECT_HELP`] for a command that takes the flag once.
+#[cfg(not(target_arch = "wasm32"))]
+pub const SELECT_ONE_HELP: &str =
+    "Pick which file inside the archive to use, by exact name, folder, or glob";
+
+pub const FILTER_HELP: &str = "Consider only files that look like a ROM or a patch, judged by extension (repeatable, comma-separable)";
 
 pub const NO_IGNORE_HELP: &str = "Also consider files normally skipped inside archives: readmes, images, checksum sidecars, and OS clutter such as .DS_Store";
 
@@ -18,23 +23,23 @@ pub const THREADS_HELP: &str =
 
 /// `compress` and `patch apply` both choose an output container, so the format
 /// and codec flags say the same thing in both places.
-pub const FORMAT_HELP: &str =
-    "Output format, such as zip, 7z, chd, rvz, or z3ds [default: from the --output extension]";
+pub const FORMAT_HELP: &str = "Output format, such as zip, 7z, chd, pbp, rvz, wbfs, z3ds, cso, or zso [default: from the --output extension]";
 
 pub const FORMAT_LONG_HELP: &str = "\
-Output format, such as zip, 7z, chd, rvz, or z3ds.
+Output format, such as zip, 7z, chd, pbp, rvz, wbfs, z3ds, cso, or zso.
 
 Normally you do not need this: the format comes from the --output extension.
 Pass it when the output name has no usable extension. If it disagrees with the
 extension, this flag wins and a warning is printed.
 
 Common alternate spellings are accepted, so `7zip` works as well as `7z` and
-`3ds` as well as `z3ds`. The CLI guide lists every alias.";
+`3ds` as well as `z3ds`. Run `rom-weaver formats` for every format, and
+`rom-weaver formats NAME` for its other spellings.";
 
 /// `convert` also writes uncompressed outputs, so its format names are wider than `compress`'s.
 pub const CONVERT_FORMAT_LONG_HELP: &str = "\
-Output format: zip, 7z, chd, rvz, z3ds, or the extension of an uncompressed
-output such as iso, gcm, cue, gdi, cci, or z64.
+Output format: zip, 7z, chd, pbp, rvz, wbfs, z3ds, cso, zso, or the extension of an
+uncompressed output such as iso, gcm, cue, gdi, cci, or z64.
 
 Normally you do not need this: the format comes from the --output extension.
 Pass it when the output name has no usable extension. If it disagrees with the
@@ -56,7 +61,7 @@ this is only for overriding that choice. CHD takes a list, tried in order:
 Without :level, a codec follows the --level profile.
 
 Only the codec names a format actually supports are accepted; there are no
-cross-format synonyms. The CLI guide lists them per format.";
+cross-format synonyms. Run `rom-weaver formats` for the list per format.";
 
 /// `--assume-in` means the same thing on apply, validate, and create: trust
 /// this checksum rather than reading the file to compute it.
@@ -71,6 +76,7 @@ full read of a large ROM. It does not verify anything. To check a ROM against a
 checksum, use --expect-in.";
 
 pub(super) const IDENTIFY_DATABASE_HELP: &str =
-    "RWFP1 identify pack, raw or Brotli, to search instead of the built-in data (repeatable)";
-pub(super) const IDENTIFY_SYSTEM_HELP: &str = "Search only this system's pack. Takes a canonical platform name or a common alias (e.g. `snes`, `psx`)";
-pub(super) const IDENTIFY_DATABASE_DIR_HELP: &str = "Directory of installed identify packs (*.pack plus optional catalog.json). Defaults to the per-user data directory";
+    "Identify pack file (.pack or .pack.br) to search instead of the built-in data (repeatable)";
+pub(super) const IDENTIFY_SYSTEM_HELP: &str =
+    "Search only this system. Takes its full name or a common short name, such as `snes` or `psx`";
+pub(super) const IDENTIFY_DATABASE_DIR_HELP: &str = "Directory of installed identify packs (.pack files and an optional catalog.json). Defaults to the per-user data directory";

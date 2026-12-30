@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { RomWeaverSettingsProvider } from "../../../src/public/react/settings-context.tsx";
 import { Masthead } from "../../../src/webapp/components/shell.tsx";
 import type { WorkflowTab } from "../../../src/webapp/components/shell.tsx";
@@ -12,6 +12,9 @@ const identifyMocks = vi.hoisted(() => ({
 }));
 
 vi.mock("../../../src/lib/apply/expected-rom-lookup.ts", () => identifyMocks);
+
+// Find imports the guide index on the first search, which under load takes longer than `waitFor` allows.
+beforeAll(() => Promise.all([import("virtual:rom-weaver-docs"), import("virtual:rom-weaver-docs-search")]));
 
 afterEach(() => {
   cleanup();
@@ -159,6 +162,39 @@ describe("Find", () => {
     fireEvent.keyDown(findInput(container), { key: "Enter" });
 
     expect(onSelectTab).toHaveBeenCalledWith("creator");
+    expect(container.querySelector(".find-palette")).toBeNull();
+  });
+
+  it("offers the docs when nothing matches", () => {
+    const { container } = render(withSettings(<Masthead {...props} />));
+    fireEvent.click(container.querySelector(".topbar-find") as HTMLButtonElement);
+    fireEvent.change(findInput(container), { target: { value: "zzqqxx" } });
+    const link = container.querySelector(".find-empty a");
+    expect(link?.textContent).toBe("Browse docs");
+    expect(link?.getAttribute("href")).toBe("/docs");
+    fireEvent.click(link as HTMLAnchorElement);
+    expect(container.querySelector(".find-palette")).toBeNull();
+  });
+
+  it("opens an entry page such as Apply cheats by its own link", () => {
+    const onSelectTab = vi.fn();
+    const { container } = render(
+      withSettings(
+        <Masthead
+          {...props}
+          entryLinks={[
+            { href: "/apply-cheats", icon: <svg aria-hidden="true" />, id: "apply-cheats", label: "Apply cheats" },
+          ]}
+          onSelectTab={onSelectTab}
+        />,
+      ),
+    );
+    fireEvent.click(container.querySelector(".topbar-find") as HTMLButtonElement);
+    fireEvent.change(findInput(container), { target: { value: "game genie" } });
+    const option = container.querySelector('.find-results a[role="option"]') as HTMLAnchorElement;
+    expect(option.getAttribute("href")).toBe("/apply-cheats");
+    fireEvent.click(option);
+    expect(onSelectTab).not.toHaveBeenCalled();
     expect(container.querySelector(".find-palette")).toBeNull();
   });
 

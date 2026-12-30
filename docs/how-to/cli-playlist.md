@@ -31,7 +31,7 @@ The command orders the discs by the number in names such as `Disc 1`, `(Disc 2)`
 
 Leave out `-o` to write the playlist beside the first disc. It takes the disc's name without the disc number, such as `Game.m3u`.
 
-It never overwrites an existing output.
+It stops when the output already exists; add `--force` to replace it.
 
 Most emulators name save files after the playlist. Saves made while playing one disc directly keep that disc's name, so rename them to match the playlist.
 
@@ -55,9 +55,9 @@ rom-weaver playlist \
   -o roms/psx/ --layout folder
 ```
 
-This writes the playlist and copies the discs and their track files into `roms/psx/Game/`; add `--mode move` to move them instead. It also makes any missing folder. Use `folder` for MinUI and muOS, `m3u-folder` for ES-DE and RetroDECK, and the default `flat` for RetroArch and Batocera. The [CLI reference](../reference/cli.md#playlist) shows where each layout puts the files.
+This writes the playlist and copies the discs and their track files into `roms/psx/Game/`. Add `--mode move` to move them instead. It also makes any missing folder. Use `folder` for MinUI and muOS, `m3u-folder` for ES-DE and RetroDECK, and the default `flat` for RetroArch and Batocera. The [CLI reference](../reference/cli.md#playlist) shows where each layout puts the files.
 
-`--mode hardlink` gives each file a second name without copying its data. `--mode` needs a folder output or `--rename`. The command stops before changing anything when a file it would write already exists.
+`--mode hardlink` gives each file a second name without copying its data. `--mode` needs a folder output, a ZIP output (which only copies), or `--rename`. The command stops before changing anything when a file it would write already exists.
 
 ## Bundle the discs in a ZIP
 

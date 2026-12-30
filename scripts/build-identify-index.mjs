@@ -34,6 +34,11 @@ import {
   routeChecksums,
 } from "../packages/rom-weaver-webapp/src/lib/identify/checksum-router.mjs";
 import {
+  encodeSerialIndex,
+  parseSerialIndex,
+  SERIAL_INDEX_FORMAT,
+} from "../packages/rom-weaver-webapp/src/lib/identify/serial-index.mjs";
+import {
   baseTitle,
   encodeTitleIndex,
   normalizeTitle,
@@ -1196,6 +1201,19 @@ function xmlGameMetadata(chunk, attributes) {
   return metadata;
 }
 
+// Disc serials and cartridge game codes, from the game block and its roms.
+function serialsOf(game) {
+  return unionSerials(
+    [game.metadata.serial],
+    game.roms.map((rom) => rom.serial),
+  );
+}
+
+function unionSerials(...lists) {
+  const serials = lists.flatMap((list) => list ?? []).map((value) => String(value ?? "").trim());
+  return [...new Set(serials.filter(Boolean))].sort();
+}
+
 export function parseLibretroGames(text, platform, sourcePath) {
   const parsed = parseClrMameProDat(text);
   const innerSource = innerLibretroSource(sourcePath);
@@ -1234,6 +1252,7 @@ export function parseLibretroGames(text, platform, sourcePath) {
         provenance: [provenance],
         region: game.metadata.region,
         revision: game.metadata.version ?? game.metadata.release,
+        serials: serialsOf(game),
         source: "libretro",
         upstreamSource: innerSource,
       }))
@@ -1448,6 +1467,7 @@ export function mergeLibretroGames(lowerPriorityGames, higherPriorityGames) {
         ),
     );
     Object.assign(owner, game, {
+      serials: unionSerials(owner.serials, game.serials),
       components: [
         ...game.components.map((component, ordinal) => ({ ...component, ordinal })),
         ...retained.map((component, ordinal) => ({
@@ -2391,6 +2411,10 @@ async function writeChecksumRouter(filters, samples, options) {
 }
 
 const TITLE_INDEX_FILE = "title-index.json";
+const SERIAL_INDEX_FILE = "serial-index.json";
+const HACK_LINKS_FILE = "rom-hack-links.json";
+export const HACK_LINKS_FORMAT = "rom-weaver-hack-links-v1";
+export const HACK_LINKS_SOURCE = fileURLToPath(new URL("../data/rom-hack-links.json", import.meta.url));
 // Self-test sample per pack. A base title the index dropped means the search
 // would hide games, so the build MUST fail instead of shipping it.
 const TITLE_INDEX_SAMPLE = 32;
@@ -2413,6 +2437,49 @@ function collectTitles(games) {
   return [...titles];
 }
 
+// Every release in a pack that records a game ID.
+function collectSerials(games) {
+  return games
+    .filter((game) => game.serials?.length)
+    .map((game) => ({ name: game.name, serials: game.serials }));
+}
+
+/** Writes one data file with its optional Brotli copy and returns its `index.json` entry. */
+async function writeIndexedFile({ file, format, bytes }, options) {
+  const outPath = path.join(options.outPath, file);
+  await writeFile(outPath, bytes);
+  const entry = {
+    format,
+    file,
+    rawBytes: bytes.length,
+    sha256: crypto.createHash("sha256").update(bytes).digest("hex"),
+  };
+  if (!options.brotli) return entry;
+  const compressionStarted = performance.now();
+  const { compressed, cached } = await brotliCompressBufferCached(bytes, {
+    parameterProfile: "default",
+    quality: options.brotliQuality,
+    cacheDir: path.join(options.cacheDir, "brotli"),
+  });
+  console.error(
+    `[identify] ${file}: brotli ${cached ? "cache hit" : "compressed"} in ${Math.round(performance.now() - compressionStarted)} ms`,
+  );
+  await writeFile(`${outPath}.br`, compressed);
+  entry.brotliFile = `${file}.br`;
+  entry.brotliBytes = compressed.length;
+  return entry;
+}
+
+/** Ships the committed ROM hack links. `scripts/import-rom-hack-links.mjs` writes their source file. */
+async function writeHackLinks(options) {
+  const bytes = await readFile(HACK_LINKS_SOURCE);
+  const { format, games } = JSON.parse(bytes.toString("utf8"));
+  if (format !== HACK_LINKS_FORMAT) throw new Error(`${HACK_LINKS_SOURCE} has format ${format}`);
+  const entry = await writeIndexedFile({ file: HACK_LINKS_FILE, format, bytes }, options);
+  entry.games = games.length;
+  return entry;
+}
+
 async function writeTitleIndex(entries, samples, systems, options) {
   const encoded = JSON.parse(encodeTitleIndex(entries));
   const defaults = new Set(
@@ -2433,34 +2500,32 @@ async function writeTitleIndex(entries, samples, systems, options) {
       }
     }
   }
-  const outPath = path.join(options.outPath, TITLE_INDEX_FILE);
-  await writeFile(outPath, bytes);
-  const entry = {
-    format: TITLE_INDEX_FORMAT,
-    file: TITLE_INDEX_FILE,
-    rawBytes: bytes.length,
-    sha256: crypto.createHash("sha256").update(bytes).digest("hex"),
-    titles: index.titles.length,
-    packs: index.packs.length,
-  };
-  if (options.brotli) {
-    const compressionStarted = performance.now();
-    const { compressed, cached } = await brotliCompressBufferCached(bytes, {
-      parameterProfile: "default",
-      quality: options.brotliQuality,
-      cacheDir: path.join(options.cacheDir, "brotli"),
-    });
-    console.error(
-      `[identify] ${path.basename(outPath)}: brotli ${cached ? "cache hit" : "compressed"} in ${Math.round(performance.now() - compressionStarted)} ms`,
-    );
-    await writeFile(`${outPath}.br`, compressed);
-    entry.brotliFile = `${TITLE_INDEX_FILE}.br`;
-    entry.brotliBytes = compressed.length;
-  }
+  const entry = await writeIndexedFile(
+    { file: TITLE_INDEX_FILE, format: TITLE_INDEX_FORMAT, bytes },
+    options,
+  );
+  entry.titles = index.titles.length;
+  entry.packs = index.packs.length;
   console.error(
     `[identify] wrote ${TITLE_INDEX_FILE} (${formatBytes(entry.rawBytes)}` +
       `${entry.brotliBytes ? `, br ${formatBytes(entry.brotliBytes)}` : ""}` +
       `, ${entry.titles} title(s), ${entry.packs} pack(s))`,
+  );
+  return entry;
+}
+
+async function writeSerialIndex(packs, options) {
+  const text = encodeSerialIndex(packs);
+  const ids = parseSerialIndex(text).releases.size;
+  const bytes = Buffer.from(text, "utf8");
+  const entry = await writeIndexedFile(
+    { file: SERIAL_INDEX_FILE, format: SERIAL_INDEX_FORMAT, bytes },
+    options,
+  );
+  entry.ids = ids;
+  console.error(
+    `[identify] wrote ${SERIAL_INDEX_FILE} (${formatBytes(entry.rawBytes)}` +
+      `${entry.brotliBytes ? `, br ${formatBytes(entry.brotliBytes)}` : ""}, ${ids} ID(s))`,
   );
   return entry;
 }
@@ -2603,6 +2668,7 @@ async function buildSelectedPlatforms(selected, options, paths) {
           routerSample: { slug: system.slug, keys: sampleRouterKeys(keys) },
           titleEntries: titles.map((name) => ({ name, slugs: [system.slug] })),
           titleSample: { slug: system.slug, titles: sampleTitles(titles) },
+          serialPack: { slug: system.slug, releases: collectSerials(games.games) },
         };
         console.error(
           `[identify] ${platform}: complete in ${Math.round(performance.now() - started)} ms`,
@@ -2698,6 +2764,11 @@ export async function main(argv = process.argv.slice(2)) {
   const titleSamples = built.map((entry) => entry.titleSample);
   const checksumRoutes = await writeChecksumRouter(routerFilters, routerSamples, options);
   const titleIndex = await writeTitleIndex(titleEntries, titleSamples, systems, options);
+  const serialIndex = await writeSerialIndex(
+    built.map((entry) => entry.serialPack),
+    options,
+  );
+  const hackLinks = await writeHackLinks(options);
 
   // The catalog always lists every configured platform. The pack itself may be
   // absent when this invocation built a subset, so clients can still resolve a
@@ -2740,6 +2811,8 @@ export async function main(argv = process.argv.slice(2)) {
     format: INDEX_FORMAT,
     checksumRoutes,
     titleIndex,
+    serialIndex,
+    hackLinks,
     hashStrategy: "crc-primary-md5-sha1-fallback-per-system",
     catalog: "catalog.json",
     sources: {

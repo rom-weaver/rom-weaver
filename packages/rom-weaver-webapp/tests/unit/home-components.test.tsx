@@ -61,6 +61,53 @@ describe("HomePage", () => {
     expect(guides?.querySelector("a[href='/tools/docs/extract-z3ds']")?.textContent).toBe("Z3DS to 3DS guide");
     expect(guides?.querySelector("a[href='/tools/docs/convert-to-z3ds']")?.textContent).toBe("3DS to Z3DS guide");
     expect(guides?.querySelector("a[href='/tools/docs/convert-cia-to-cci']")?.textContent).toBe("CIA to CCI guide");
+    expect(guides?.querySelector("a[href='/tools/docs/patch-ps2-games']")?.textContent).toBe("Patch PS2 games");
+    expect(guides?.querySelector("a[href='/tools/docs/patch-gamecube-wii-games']")?.textContent).toBe(
+      "Patch GameCube and Wii games",
+    );
+    expect(guides?.querySelector("a[href='/tools/docs/patch-3ds-roms']")?.textContent).toBe("Patch Nintendo 3DS ROMs");
+    expect(guides?.querySelector("a[href='/tools/docs/patch-gba-roms']")?.textContent).toBe(
+      "Patch Game Boy Advance ROMs",
+    );
+    expect(guides?.querySelector("a[href='/tools/docs/patch-snes-roms']")?.textContent).toBe("Patch SNES ROMs");
+    expect(guides?.querySelector("a[href='/tools/docs/patch-ds-roms']")?.textContent).toBe("Patch Nintendo DS ROMs");
+    expect(guides?.querySelector("a[href='/tools/docs/patch-ps1-games']")?.textContent).toBe(
+      "Patch PlayStation 1 games",
+    );
+    expect(guides?.querySelector("a[href='/tools/docs/convert-wbfs-to-iso']")?.textContent).toBe(
+      "WBFS, GCZ, or WIA to ISO",
+    );
+    expect(guides?.querySelector("a[href='/tools/docs/convert-cso-to-iso']")?.textContent).toBe(
+      "Decompress CSO to ISO",
+    );
+    expect(guides?.querySelector("a[href='/tools/docs/extract-pbp']")?.textContent).toBe("Extract PlayStation PBP");
+    expect(guides?.querySelector("a[href='/tools/docs/merge-bin-cue']")?.textContent).toBe("Merge or split BIN/CUE");
+    expect(guides?.querySelector("a[href='/tools/docs/retroachievements-hash']")?.textContent).toBe(
+      "Calculate a RetroAchievements hash",
+    );
+    expect(guides?.querySelector("a[href='/tools/docs/gamecube-save-editor']")?.textContent).toBe(
+      "Edit GameCube saves",
+    );
+    expect(guides?.querySelector("a[href='/tools/docs/ds-save-editor']")?.textContent).toBe("Edit Nintendo DS saves");
+    expect(guides?.querySelector("a[href='/tools/docs/n64-save-editor']")?.textContent).toBe("Edit Nintendo 64 saves");
+    expect(guides?.querySelector("a[href='/tools/docs/ps2-save-editor']")?.textContent).toBe(
+      "Edit PS2 memory card saves",
+    );
+    expect(guides?.querySelector("a[href='/tools/docs/snes-save-editor']")?.textContent).toBe(
+      "Edit Super Nintendo saves",
+    );
+    expect(guides?.querySelector("a[href='/tools/docs/comparisons']")?.textContent).toBe("Compare with other tools");
+    expect(guides?.querySelector("a[href='/tools/docs/edit-rom-headers']")?.textContent).toBe("Edit ROM headers");
+    expect(guides?.querySelector("a[href='/tools/docs/pokemon-save-editor']")?.textContent).toBe("Edit Pokémon saves");
+    expect(guides?.querySelector("a[href='/tools/docs/convert-game-saves-browser']")?.textContent).toBe(
+      "Convert game saves",
+    );
+    expect(Array.from(guides?.querySelectorAll("h3") ?? [], (heading) => heading.textContent)).toEqual([
+      "Patching guides",
+      "Converting guides",
+      "Checksum guides",
+      "Save editing guides",
+    ]);
     const offline = container.querySelector("a[href='/tools/docs/browser-settings#prepare-for-offline-use']");
     expect(offline?.textContent).toBe("Prepare for offline use");
     expect(offline?.parentElement?.textContent).toContain("separate downloads");
@@ -124,7 +171,7 @@ describe("HomePage", () => {
     expect(container.querySelector("a[href='/tools/docs/features']")?.textContent).toContain("See what");
     expect(container.querySelector("a[href='/tools/docs/faq']")).not.toBeNull();
     const formatHeadings = Array.from(container.querySelectorAll(".home-format-group h3"), (item) => item.textContent);
-    expect(formatHeadings).toEqual(["20 patch formats", "27 archive and disc formats", "8 checksum types"]);
+    expect(formatHeadings).toEqual(["20 patch formats", "28 archive and disc formats", "8 checksum types"]);
     const patchChips = Array.from(
       container.querySelectorAll(".home-format-group:first-child .home-chips li"),
       (chip) => chip.textContent,
@@ -136,7 +183,7 @@ describe("HomePage", () => {
       "Create can write 10 of these formats: .ips, .bps, .ups, .xdelta, .aps, .rup, .ppf, .ebp, .bdf, and .mod.",
     );
     expect(container.querySelector(".home-format-group:nth-child(2) .home-format-note")?.textContent).toBe(
-      "Compress can write .zip, .7z, .chd, .rvz, and .z3ds. The rest are extract-only.",
+      "Compress can write .zip, .7z, .pbp, .chd, .rvz, and .z3ds. The rest are extract-only.",
     );
     expect(container.querySelectorAll(".home-faq details")).toHaveLength(8);
     expect(container.querySelector(".home-about h2")?.textContent).toBe("What is rom-weaver?");
@@ -254,6 +301,25 @@ describe("HomePage", () => {
     );
     expect(container.querySelector(".home-tile")?.getAttribute("href")).toBe("/apply-rom-patches");
     expect(container.querySelector("a[href='/create-rom-patch']")).toBeTruthy();
+  });
+
+  it("opens a translated guide where one exists and names the English ones", () => {
+    const { container } = render(
+      <RomWeaverSettingsProvider settings={{ language: "es" }}>
+        <HomePage baseUrl="https://example.com/" />
+      </RomWeaverSettingsProvider>,
+    );
+    expect(container.querySelector('.home-guides a[href="/docs/es/extract-chd"]')?.hasAttribute("hreflang")).toBe(
+      false,
+    );
+    expect(container.querySelector('.home-guides a[href="/docs/extract-chd"]')).toBeNull();
+    expect(container.querySelector('.home-guides a[href="/docs/es/apply-bps-patch"]')?.hasAttribute("hreflang")).toBe(
+      false,
+    );
+    expect(container.querySelector('.home-guides a[href="/docs/apply-bps-patch"]')).toBeNull();
+    expect(container.querySelector('.home-guides a[href="/docs/apply-ups-patch"]')?.getAttribute("hreflang")).toBe(
+      "en",
+    );
   });
 
   it("updates homepage copy and workflow names when the language changes", () => {

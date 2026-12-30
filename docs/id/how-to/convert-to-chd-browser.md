@@ -2,6 +2,8 @@
 
 Kompres ISO atau BIN/CUE menjadi CHD langsung di browser. Anda tidak perlu membuat akun atau mengunggah berkas.
 
+Antarmuka aplikasi belum tersedia dalam bahasa Indonesia. Karena itu, nama tombol di bawah ini ditulis dalam bahasa Inggris seperti yang tampil di layar.
+
 <!-- START doctoc -->
 ## Table of contents
 
@@ -15,9 +17,11 @@ Kompres ISO atau BIN/CUE menjadi CHD langsung di browser. Anda tidak perlu membu
 
 ## Tambahkan satu cakram
 
-1. Buka [Compress](https://rom-weaver.com/compress-files).
-2. Untuk DVD, tambahkan berkas `.iso` saja. Untuk CD atau GD-ROM, tambahkan berkas `.cue` atau `.gdi` beserta semua treknya.
+1. Buka [Compress](https://rom-weaver.com/compress-files?output=chd).
+2. Untuk DVD, tambahkan berkas `.iso` saja. Untuk CD atau GD-ROM, tambahkan berkas `.cue` atau `.gdi` beserta semua treknya. Anda juga dapat memilih berkas dengan **Choose an ISO or CUE/BIN disc** di halaman ini. Atau letakkan di sini untuk membukanya di Compress.
 3. Pastikan bagian **Inputs** hanya berisi berkas dari satu cakram.
+
+Jika Anda membuka Compress dari halaman ini, **CHD** terpilih otomatis setelah berkasnya memenuhi syarat. Pilihan **Output** lain yang Anda buat tetap dipertahankan.
 
 Jika berkas masih dalam ZIP atau 7z, tambahkan arsip tersebut. Pilih ISO atau seluruh berkas CUE dan BIN untuk satu cakram. Pilih **Add 1 file** atau **Add N files** sesuai jumlah berkas.
 
@@ -52,5 +56,7 @@ Untuk satu ISO, ukuran berkas harus kelipatan 2.048 atau 2.352 bita. Jika ukuran
 Sediakan ruang untuk berkas asli, trek sementara, hasil kompresi, dan salinan yang diunduh. Besarnya penghematan ruang bergantung pada isi cakram. Jika memori atau ruang penyimpanan sering habis, coba [kompresi lokal](../../how-to/work-with-archives.md#create-a-chd-from-a-cuebin-set) (bahasa Inggris).
 
 Dukungan CHD bergantung pada sistem dan versi emulator. [Ekstrak kembali CHD](extract-chd-browser.md) dan uji gim di emulator sebelum menghapus berkas asli.
+
+Untuk mengubah gim PS2 lebih dulu, [terapkan patch pada cakramnya](../../how-to/patch-ps2-games-browser.md) (bahasa Inggris). Apply dapat menyimpan hasilnya sebagai CHD.
 
 Untuk DVD, bandingkan checksum kedua ISO dengan [Checksum](https://rom-weaver.com/file-checksum). Untuk CD, bandingkan trek hanya jika kedua hasil memakai pembagian berkas BIN yang sama. Anda juga dapat mencoba [latihan dengan cakram contoh](../../tutorials/patch-compressed-disc.md) (bahasa Inggris).

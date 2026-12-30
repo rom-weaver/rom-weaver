@@ -27,7 +27,7 @@ const MUSIC: usize = 0x2f6;
 const MAPS: usize = 0x2fa;
 const VITALITY: usize = 0x2fe;
 
-// A shard's bit is the index the boss passes to the game when it drops the shard.
+// The boss passes the shard's bit index to the game when it drops the shard.
 const SHARD_BOSSES: [&str; 8] = [
     "Kracko",
     "King Golem",

@@ -34,8 +34,8 @@ pub(super) fn stem_of(file_name: &str) -> &str {
 /// Recognizes `Disc 1`, `(Disc 2)`, `[Disk 3]`, `CD1`, `Disc_4`, and the
 /// `.disc02` suffix rom-weaver writes when it extracts a multi-disc PBP. The
 /// keyword must start a word, so `Abcd1` is not a disc. A `Disc` or `Disk`
-/// marker wins over a `CD` one, and a `CD` followed by 32, as in the
-/// platform tags `CD32`, `CD-32`, and `CD 32X`, is not a marker.
+/// marker wins over a `CD` one. A `CD` followed by 32 is not a marker,
+/// as in the platform tags `CD32`, `CD-32`, and `CD 32X`.
 fn disc_marker(stem: &str) -> Option<(Range<usize>, u32)> {
     let lowered = stem.to_ascii_lowercase();
     let bytes = lowered.as_bytes();
@@ -134,6 +134,26 @@ pub(super) fn checked_game_name(name: &str) -> Option<String> {
             .any(|c| c.is_control() || matches!(c, '/' | '\\' | '"'))
         && !opens_a_stream(name);
     valid.then(|| name.to_string())
+}
+
+/// Whether `name` has a drive prefix, a root, or a `..` part. Both `/` and `\` separate, and the
+/// string is parsed here because `Path` follows the host's rules.
+pub(super) fn leaves_folder(name: &str) -> bool {
+    let name = name.replace('\\', "/");
+    let has_drive = matches!(name.as_bytes(), [letter, b':', ..] if letter.is_ascii_alphabetic());
+    has_drive || name.starts_with('/') || name.split('/').any(|part| part == "..")
+}
+
+/// Refuse a track name that leaves the sheet's folder, as a downloaded sheet could use it to read
+/// any file.
+pub(super) fn refuse_reference_outside_folder(sheet: &Path, reference: &str) -> Result<()> {
+    if !leaves_folder(reference) {
+        return Ok(());
+    }
+    Err(RomWeaverError::Validation(format!(
+        "`{}` names `{reference}`, which is outside the sheet's folder",
+        sheet.display()
+    )))
 }
 
 fn sheet_track_path(
@@ -279,9 +299,8 @@ pub(super) fn names_folder(path: &Path) -> bool {
 impl PlaylistOutput {
     fn from_path(path: &Path) -> Result<Self> {
         if path == Path::new("-") {
-            return Err(RomWeaverError::Validation(
-                "playlist cannot write to stdout; give a .m3u, .zip, or folder --output"
-                    .to_string(),
+            return Err(RomWeaverError::usage(
+                "playlist cannot write to stdout; give a .m3u, .zip, or folder --output",
             ));
         }
         if names_folder(path) {
@@ -295,7 +314,7 @@ impl PlaylistOutput {
             Some("m3u" | "m3u8") => Ok(Self::M3u),
             Some("zip") => Ok(Self::Zip),
             None => Ok(Self::Folder),
-            Some(_) => Err(RomWeaverError::Validation(format!(
+            Some(_) => Err(RomWeaverError::usage(format!(
                 "playlist --output `{}` must end in .m3u (playlist alone) or .zip (playlist with its discs) or .lpl (RetroArch), or name a folder; end a folder path with `/`",
                 path.display()
             ))),
@@ -335,7 +354,7 @@ impl PlaylistCommand {
                 ("--database-dir", self.lpl.database_dir.is_some()),
             ];
             if let Some((flag, _)) = lpl_flags.iter().find(|(_, given)| *given) {
-                return Err(RomWeaverError::Validation(format!(
+                return Err(RomWeaverError::usage(format!(
                     "{flag} applies only to a .lpl --output"
                 )));
             }
@@ -352,15 +371,18 @@ impl PlaylistCommand {
             ("--flat", self.flat),
         ];
         if let Some((flag, _)) = disc_flags.iter().find(|(_, given)| *given) {
-            return Err(RomWeaverError::Validation(format!(
+            return Err(RomWeaverError::usage(format!(
                 "{flag} applies only to a .m3u, .zip, or folder output, not a .lpl playlist"
             )));
         }
         Ok(Some(LplCommand {
             input: self.input.clone(),
             output: output.clone(),
+            force: self.force,
             lpl: self.lpl.clone(),
-            threads: self.threads,
+            threading: ThreadArgs {
+                threads: self.threads,
+            },
         }))
     }
 }
@@ -466,13 +488,8 @@ fn plan_playlist(
             }
             for reference in refs.referenced_files {
                 let archive_name = reference.replace('\\', "/");
-                let escapes = Path::new(&archive_name).is_absolute()
-                    || archive_name.split('/').any(|part| part == "..");
-                if escapes && bundle {
-                    return Err(RomWeaverError::Validation(format!(
-                        "`{}` names `{reference}`, which is outside the sheet's folder",
-                        input.display()
-                    )));
+                if bundle {
+                    refuse_reference_outside_folder(input, &reference)?;
                 }
                 let Some(source) = sheet_track_path(sheet_dir, &archive_name, staged_paths) else {
                     if bundle {
@@ -531,7 +548,7 @@ fn plan_playlist(
     Ok(discs)
 }
 
-/// A disc or ROM and the files it needs beside it, each as (source, name beside the disc).
+/// A disc or ROM and the files it needs beside it. Each is (source, name beside the disc).
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) struct DiscFiles {
     /// The disc sheet's text naming its renamed tracks; `None` when nothing was renamed or the
@@ -737,8 +754,8 @@ fn compressed_disc_source(disc: &PlannedDisc, format: DiscFormat) -> Result<Bund
     }))
 }
 
-/// The number each disc takes under `--rename`: the one in its name, else the lowest number no
-/// disc's name holds, in playlist order.
+/// Under `--rename`, each disc takes the number in its name. Otherwise it takes the lowest number
+/// no disc's name holds, in playlist order.
 fn disc_numbers(discs: &[PlannedDisc]) -> Result<Vec<u32>> {
     let named: Vec<Option<u32>> = discs
         .iter()
@@ -1105,7 +1122,7 @@ fn resolve_game_name(
 ) -> Result<String> {
     match (&args.name, &args.output) {
         (Some(name), _) => checked_game_name(name).ok_or_else(|| {
-            RomWeaverError::Validation(format!(
+            RomWeaverError::usage(format!(
                 "--name `{name}` cannot name a file; leave out `/`, `\\`, `\"`, and on Windows `:`"
             ))
         }),
@@ -1115,7 +1132,7 @@ fn resolve_game_name(
                 |stem| stem.to_string_lossy().into_owned(),
             );
             if opens_a_stream(&name) {
-                return Err(RomWeaverError::Validation(format!(
+                return Err(RomWeaverError::usage(format!(
                     "output name `{name}` cannot name a file on Windows; leave out `:`"
                 )));
             }
@@ -1139,9 +1156,8 @@ fn plan_rename_in_place(args: &PlaylistCommand) -> Result<PlaylistJob> {
     let copies_discs =
         args.layout.unwrap_or_default() != PlaylistLayout::Flat || args.rename || args.compress;
     if args.output.is_some() || copies_discs || args.flat {
-        return Err(RomWeaverError::Validation(
-            "renaming in place writes the playlist beside the discs; drop --output, --layout, --rename, --compress, and --flat"
-                .to_string(),
+        return Err(RomWeaverError::usage(
+            "renaming in place writes the playlist beside the discs; drop --output, --layout, --rename, --compress, and --flat",
         ));
     }
     check_inputs_are_files("playlist", &args.input)?;
@@ -1382,7 +1398,7 @@ pub(super) fn plan_job(
                 .map_or(RenamedPlaylist::Named, RenamedPlaylist::At),
             flat: args.flat,
             mode,
-            force: None,
+            force: Some(args.force),
         });
     }
     let output = args.output.clone().unwrap_or_else(|| {
@@ -1393,7 +1409,7 @@ pub(super) fn plan_job(
             .join(format!("{game}.m3u"))
     });
     if kind != PlaylistOutput::Folder {
-        check_file_output_is_free(&args.input, &output)?;
+        check_file_output_is_free(&args.input, &output, args.force)?;
     }
     let (lines, entries) = if kind == PlaylistOutput::M3u {
         (m3u_lines(args, &discs, &output)?, Vec::new())
@@ -1421,7 +1437,8 @@ pub(super) fn plan_job(
         PlaylistOutput::Folder => entry_ops(&entries, Some(&output))?,
         PlaylistOutput::Zip => Vec::new(),
     };
-    relocate::check(&mut ops, mode, None)?;
+    relocate::check(&mut ops, mode, Some(args.force))?;
+    check_no_unlisted_track_is_replaced(&discs, &ops)?;
     debug!(
         ?kind,
         ?mode,
@@ -1455,9 +1472,8 @@ pub(super) fn plan_job(
 fn checked_mode(args: &PlaylistCommand, kind: PlaylistOutput) -> Result<TransferMode> {
     if kind == PlaylistOutput::Zip || args.compress {
         if matches!(args.mode, Some(TransferMode::Move | TransferMode::Hardlink)) {
-            return Err(RomWeaverError::Validation(
-                "a .zip --output and --compress write new files and leave the originals; drop --mode or pass --mode copy"
-                    .to_string(),
+            return Err(RomWeaverError::usage(
+                "a .zip --output and --compress write new files and leave the originals; drop --mode or pass --mode copy",
             ));
         }
         return Ok(TransferMode::Copy);
@@ -1465,9 +1481,8 @@ fn checked_mode(args: &PlaylistCommand, kind: PlaylistOutput) -> Result<Transfer
     // A lone playlist leaves the discs where they are.
     if kind == PlaylistOutput::M3u && !args.rename {
         if args.mode.is_some() {
-            return Err(RomWeaverError::Validation(
-                "--mode has nothing to move, copy, or link for a .m3u playlist; add --rename or a folder --output, or drop --mode"
-                    .to_string(),
+            return Err(RomWeaverError::usage(
+                "--mode has nothing to move, copy, or link for a .m3u playlist; add --rename or a folder --output, or drop --mode",
             ));
         }
         return Ok(TransferMode::Copy);
@@ -1539,7 +1554,7 @@ pub(super) fn plan_rename_command(
     mode: TransferMode,
 ) -> Result<PlaylistJob> {
     let game = checked_game_name(game).ok_or_else(|| {
-        RomWeaverError::Validation(format!(
+        RomWeaverError::usage(format!(
             "`{game}` cannot name a file; leave out `/`, `\\`, `\"`, and on Windows `:`"
         ))
     })?;
@@ -1578,8 +1593,8 @@ fn track_set_name(path: &Path) -> String {
     numbered.map_or(stem, |(name, _)| name).to_string()
 }
 
-/// Refuse to replace a file in a disc's folder that is named like the disc or its tracks, but that
-/// the sheet does not list: it may be a track the sheet lost. `--force` does not lift this.
+/// Refuse to replace an unlisted file in a disc's folder that is named like the disc or its tracks.
+/// It may be a track the sheet lost. `--force` does not lift this.
 fn check_no_unlisted_track_is_replaced(discs: &[PlannedDisc], ops: &[FileOp]) -> Result<()> {
     for disc in discs {
         let tracks: Vec<&Path> = disc
@@ -1735,26 +1750,29 @@ fn checked_output_kind(args: &PlaylistCommand) -> Result<PlaylistOutput> {
     if kind == PlaylistOutput::M3u
         && (args.layout.unwrap_or_default() != PlaylistLayout::Flat || args.compress)
     {
-        return Err(RomWeaverError::Validation(
-            "--layout and --compress copy the discs, so they need a .zip or folder --output"
-                .to_string(),
+        return Err(RomWeaverError::usage(
+            "--layout and --compress copy the discs, so they need a .zip or folder --output",
         ));
     }
     if kind != PlaylistOutput::Zip && args.codec.is_some() {
-        return Err(RomWeaverError::Validation(
-            "--codec sets a .zip's compression, so it needs a .zip --output".to_string(),
+        return Err(RomWeaverError::usage(
+            "--codec sets a .zip's compression, so it needs a .zip --output",
         ));
     }
     if kind == PlaylistOutput::M3u && args.output.is_some() && args.name.is_some() {
-        return Err(RomWeaverError::Validation(
-            "the .m3u --output already names the playlist; drop --name".to_string(),
+        return Err(RomWeaverError::usage(
+            "the .m3u --output already names the playlist; drop --name",
         ));
     }
     Ok(kind)
 }
 
-/// Refuse a file output that is one of the inputs or already exists.
-pub(super) fn check_file_output_is_free(inputs: &[PathBuf], output: &Path) -> Result<()> {
+/// Refuse a file output that is one of the inputs, or that already exists without `--force`.
+pub(super) fn check_file_output_is_free(
+    inputs: &[PathBuf],
+    output: &Path,
+    force: bool,
+) -> Result<()> {
     if let Some(input) = inputs
         .iter()
         .find(|input| rom_weaver_core::paths_refer_to_same_file(input, output))
@@ -1764,14 +1782,7 @@ pub(super) fn check_file_output_is_free(inputs: &[PathBuf], output: &Path) -> Re
             input.display()
         )));
     }
-    match fs::symlink_metadata(output) {
-        Ok(_) => Err(RomWeaverError::Validation(format!(
-            "refusing to overwrite existing output `{}`; choose a different --output path",
-            output.display()
-        ))),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(error.into()),
-    }
+    CliApp::check_tool_output_available(output, force)
 }
 
 /// The playlist lines of a lone `.m3u`: each disc's file name with `--flat`, else its path
@@ -1876,6 +1887,41 @@ impl Drop for DiscInput {
     }
 }
 
+/// Write a file output through `write`. With `force` a file already there stays as it was until
+/// the new one is complete. A cancelled run removes a new file; `write` removes one it could not
+/// finish.
+pub(super) fn write_file_output(
+    output: &Path,
+    force: bool,
+    write: impl FnOnce(&Path) -> Result<()>,
+) -> Result<()> {
+    if fs::symlink_metadata(output).is_ok() {
+        // Checked again, because the file can appear after the plan.
+        CliApp::check_tool_output_available(output, force)?;
+    }
+    write_staged_output(output, write)?;
+    rom_weaver_core::complete_in_progress_output(output);
+    Ok(())
+}
+
+/// Write `output` through `write`, keeping an existing file until the new one is complete. A new
+/// file stays registered for cancel cleanup, so the caller decides when it is finished.
+pub(super) fn write_staged_output(
+    output: &Path,
+    write: impl FnOnce(&Path) -> Result<()>,
+) -> Result<()> {
+    let staged = StagedOutput::new(output)?;
+    if fs::symlink_metadata(output).is_err() {
+        rom_weaver_core::register_in_progress_output(output);
+    }
+    debug!(output = %output.display(), staged = staged.is_staged(), "writing output");
+    write(staged.path())?;
+    // A Ctrl-C after the last write ends the run, and the registry removes a new output. So a
+    // cancelled run never keeps it.
+    rom_weaver_core::process_cancellation_token().check()?;
+    staged.commit()
+}
+
 pub(super) fn playlist_failure(error: RomWeaverError) -> OperationReport {
     OperationReport::failed_with_error(
         OperationFamily::Command,
@@ -1938,13 +1984,16 @@ impl CliApp {
         }
         let mut warnings = Vec::new();
         if job.kind == PlaylistOutput::Zip {
-            // `plan_job` refused an existing output, so a cancelled run may remove this one.
-            rom_weaver_core::register_in_progress_output(&job.output);
-            self.write_playlist_zip(&job, args.codec.clone(), args.threads)?;
-            // A Ctrl-C after the last write ends the run here, and the registry removes the
-            // output, so a cancelled run never keeps it.
-            rom_weaver_core::process_cancellation_token().check()?;
-            rom_weaver_core::complete_in_progress_output(&job.output);
+            write_file_output(&job.output, args.force, |output| {
+                let is_new = fs::symlink_metadata(output).is_err();
+                let written =
+                    self.write_playlist_zip(&job, output, args.codec.clone(), args.threads);
+                if written.is_err() && is_new {
+                    // Nothing was here before, so this is the run's partial ZIP.
+                    let _ = fs::remove_file(output);
+                }
+                written
+            })?;
         } else {
             let context = self.context(args.threads);
             let compress_disc = |index: usize, target: &Path| match &job.entries[index].source {
@@ -2009,6 +2058,7 @@ impl CliApp {
             level: None,
             rvz_block_size: None,
             parent: None,
+            overwrite: false,
         };
         handler.validate_create(&request, &self.context(ThreadBudget::default()))
     }
@@ -2081,6 +2131,7 @@ impl CliApp {
             level,
             rvz_block_size: None,
             parent: None,
+            overwrite: true,
         }
     }
 
@@ -2119,6 +2170,7 @@ impl CliApp {
     fn write_playlist_zip(
         &self,
         job: &PlaylistJob,
+        output: &Path,
         codec: Option<String>,
         threads: ThreadBudget,
     ) -> Result<()> {
@@ -2158,21 +2210,18 @@ impl CliApp {
             let request = ContainerCreateRequest {
                 inputs,
                 archive_names: Some(job.entries.iter().map(|entry| entry.path.clone()).collect()),
-                output: job.output.clone(),
+                output: output.to_path_buf(),
                 format: handler.descriptor().name.to_string(),
                 codec,
                 level: None,
                 rvz_block_size: None,
                 parent: None,
+                overwrite: true,
             };
             handler.create(&request, &context).map(|_| ())
         })();
         for path in &staged {
             let _ = fs::remove_file(path);
-        }
-        if result.is_err() {
-            // `plan_job` refused an existing output, so a file here is this run's partial ZIP.
-            let _ = fs::remove_file(&job.output);
         }
         result
     }

@@ -27,7 +27,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # A dispatched release MUST target a commit with a successful main CI run.
+  # A dispatched release MUST target a commit whose main CI run passed `CI gate`. The run's own
+  # conclusion also covers advisory jobs, so one that times out cancels a run that passed.
   # Check the exact SHA because main can advance while this workflow waits.
   verify-main-ci:
     name: Verify main CI
@@ -39,7 +40,7 @@ jobs:
       actions: write
       contents: read
     steps:
-      - name: Wait for successful main CI run
+      - name: Wait for successful main CI gate
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
@@ -49,17 +50,24 @@ jobs:
           started=
           for attempt in {1..360}; do
             response=$(gh api "repos/$REPOSITORY/actions/workflows/ci.yml/runs?branch=main&head_sha=$TARGET_SHA&per_page=100")
-            IFS=$'\t' read -r run_state conclusion url <<< "$(
-              jq --arg sha "$TARGET_SHA" -r '[.workflow_runs[] | select(.head_branch == "main" and .head_sha == $sha and (.event == "push" or .event == "workflow_dispatch"))] | sort_by(.created_at) | last // {} | [.status // "", .conclusion // "", .html_url // ""] | @tsv' <<< "$response"
+            IFS=$'\t' read -r run_state run_id url <<< "$(
+              jq --arg sha "$TARGET_SHA" -r '[.workflow_runs[] | select(.head_branch == "main" and .head_sha == $sha and (.event == "push" or .event == "workflow_dispatch"))] | sort_by(.created_at) | last // {} | [.status // "", .id // "", .html_url // ""] | @tsv' <<< "$response"
             )"
 
-            if [[ "$run_state" == completed ]]; then
-              if [[ "$conclusion" == success ]]; then
-                echo "CI passed for $TARGET_SHA: $url"
+            if [[ -n "$run_state" ]]; then
+              gate=$(gh api --paginate "repos/$REPOSITORY/actions/runs/$run_id/jobs?per_page=100" --jq '.jobs[] | select(.name == "CI gate" and .status == "completed") | .conclusion')
+              if [[ "$gate" == success ]]; then
+                echo "CI gate passed for $TARGET_SHA: $url"
                 exit 0
               fi
-              echo "::error::CI for $TARGET_SHA concluded $conclusion: $url"
-              exit 1
+              if [[ -n "$gate" ]]; then
+                echo "::error::CI gate for $TARGET_SHA concluded $gate: $url"
+                exit 1
+              fi
+              if [[ "$run_state" == completed ]]; then
+                echo "::error::CI for $TARGET_SHA ended without a finished CI gate job: $url"
+                exit 1
+              fi
             fi
 
             if [[ -n "$run_state" ]]; then
@@ -74,7 +82,7 @@ jobs:
                   exit 1
                 fi
                 # A new run cancels a queued main run, which may still have to publish.
-                active=$(gh api "repos/$REPOSITORY/actions/workflows/ci.yml/runs?branch=main&per_page=20" --jq '[.workflow_runs[] | select(.status != "completed")] | length')
+                active=$(gh api "repos/$REPOSITORY/actions/workflows/ci.yml/runs?branch=main&per_page=20" --jq '[.workflow_runs[] | select(.status != "completed" and (.event == "push" or .event == "workflow_dispatch"))] | length')
                 if [[ -z "$started" && "$active" == 0 ]]; then
                   gh workflow run ci.yml --repo "$REPOSITORY" --ref main
                   started=1
@@ -123,6 +131,15 @@ jobs:
       # binaries and the WASM module are reused only when attested by this pull request's CI run.
       artifact_pr: ${{ steps.artifact-sha.outputs.pr }}
     steps:
+      - name: Record the main commit before Release Please
+        id: notes-base
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
       - id: release
         uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5
         with:
@@ -132,6 +149,32 @@ jobs:
           # Release Please creates releases only for merged, untagged release commits.
           # An empty pull-request input uses Release Please's commit-derived version.
           release-as: ${{ inputs.release_as }}
+
+      # Release Please parents its commit on the tip of main at push time, which can include a merge
+      # made after it collected the notes. `Release Notes Current` fails a branch with the marker
+      # commit. The body edit makes the next run rewrite the branch even if its notes do not change.
+      - name: Reject release notes that a merge outran
+        if: steps.release.outputs.pr
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+          NOTES_BASE: ${{ steps.notes-base.outputs.sha }}
+          RELEASE_CREATED: ${{ steps.release.outputs.release_created }}
+          NUMBER: ${{ steps.release.outputs.pr && fromJSON(steps.release.outputs.pr).number || '' }}
+          BRANCH: ${{ steps.release.outputs.pr && fromJSON(steps.release.outputs.pr).headBranchName || '' }}
+        run: |
+          set -euo pipefail
+          commit=$(gh api "repos/$GITHUB_REPOSITORY/commits/$BRANCH" --jq '[.sha, .commit.tree.sha, .parents[0].sha] | @tsv')
+          IFS=$'\t' read -r head tree parent <<< "$commit"
+          if [[ "$parent" == "$NOTES_BASE" ]]; then exit 0; fi
+          marker=$(gh api "repos/$GITHUB_REPOSITORY/git/commits" -f message="chore(release): mark stale release notes" -f tree="$tree" -f "parents[]=$head" --jq .sha)
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/$BRANCH" -f sha="$marker" --silent
+          body=$(gh pr view "$NUMBER" --repo "$GITHUB_REPOSITORY" --json body --jq .body)
+          gh pr edit "$NUMBER" --repo "$GITHUB_REPOSITORY" --body "$body"$'\n\n<!-- release-notes-stale -->'
+          message="main moved while Release Please wrote the notes; run the Release workflow again with the same inputs"
+          # A failure here would skip the publishers of a draft that this run also created.
+          if [[ "$RELEASE_CREATED" == true ]]; then echo "::warning::$message"; exit 0; fi
+          echo "::error::$message"
+          exit 1
 
       # Release Please labels the pull request when it creates the draft, then ignores it. A rerun of
       # this job would then skip every publisher and pass.
@@ -272,7 +315,7 @@ jobs:
         id: screenshot-ci
         env:
           GH_TOKEN: ${{ github.token }}
-          # Resolve the artifact from the dispatch commit's successful CI run.
+          # Resolve the artifact from the dispatch commit's successful CI run, if it has one.
           # The checkout now points at the release branch, which can have a different SHA.
           TARGET_SHA: ${{ github.sha }}
         run: node scripts/ci/resolve-wasm-run.mjs
@@ -519,7 +562,7 @@ jobs:
 
       # Same version as the .config/mise.toml pin; this job cannot use mise.
       - name: Install cargo-semver-checks
-        uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
+        uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2.91.10
         with:
           tool: cargo-semver-checks@0.46.0
 
@@ -923,6 +966,10 @@ jobs:
           path: target/emulator-release
           merge-multiple: true
 
+      # Every platform packages the same sources, so the release carries one copy.
+      - name: Merge the emulator source archives
+        run: scripts/ci/merge-emulator-sources.sh target/emulator-release
+
       - name: Upload emulator runtime release assets
         env:
           GH_TOKEN: ${{ github.token }}
@@ -1003,7 +1050,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir checksums
-          for platform in darwin-arm64 darwin-x64 linux-arm64-musl linux-x64-gnu; do
+          for platform in darwin-arm64 darwin-x64 linux-arm64-musl linux-x64-musl; do
             asset="rom-weaver-$platform.tar.gz"
             curl --fail --location --retry 5 --retry-delay 2 --output "$asset" \
               "https://github.com/$GITHUB_REPOSITORY/releases/download/v${{ needs.release.outputs.version }}/$asset"
@@ -1015,11 +1062,6 @@ jobs:
           printf '%s  rom-weaver-cli-assets.tar.gz\n' \
             "$(sha256sum rom-weaver-cli-assets.tar.gz | cut -d ' ' -f 1)" > \
             checksums/rom-weaver-cli-assets.tar.gz.sha256
-          curl --fail --location --retry 5 --retry-delay 2 --output rom-weaver-identify-data.tar.br \
-            "https://github.com/$GITHUB_REPOSITORY/releases/download/v${{ needs.release.outputs.version }}/rom-weaver-identify-data.tar.br"
-          printf '%s  rom-weaver-identify-data.tar.br\n' \
-            "$(sha256sum rom-weaver-identify-data.tar.br | cut -d ' ' -f 1)" > \
-            checksums/rom-weaver-identify-data.tar.br.sha256
           curl --fail --location --retry 5 --retry-delay 2 --output rom-weaver-cli-assets.zip \
             "https://github.com/$GITHUB_REPOSITORY/releases/download/v${{ needs.release.outputs.version }}/rom-weaver-cli-assets.zip"
           printf '%s  rom-weaver-cli-assets.zip\n' \
@@ -1083,7 +1125,7 @@ jobs:
             printf '%s  %s\n' "$(sha256sum "$asset" | cut -d ' ' -f 1)" "$asset" > \
               "checksums/$asset.sha256"
           done
-          for asset in rom-weaver-identify-data.tar.br rom-weaver-cli-assets.zip; do
+          for asset in rom-weaver-cli-assets.zip; do
             curl --fail --location --retry 5 --retry-delay 2 --output "$asset" \
               "https://github.com/$GITHUB_REPOSITORY/releases/download/v${{ needs.release.outputs.version }}/$asset"
             printf '%s  %s\n' "$(sha256sum "$asset" | cut -d ' ' -f 1)" "$asset" > \
@@ -1130,7 +1172,7 @@ jobs:
       contents: read
     steps:
       - name: Install Komac
-        uses: taiki-e/install-action@v2.91.7
+        uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2.91.10
         with:
           tool: komac@2.17.2
 

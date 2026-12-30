@@ -15,9 +15,9 @@ type RunnerLease<TRunner> = {
   /** Flag this runner for disposal (not reuse) when released. */
   markStale(): void;
   /**
-   * Record the working-set estimate of an operation this runner ran. Each run gets its own WASM memory, but a
-   * large run's memory can wait for garbage collection in the runner's workers, so `trimIdle` prefers to keep a
-   * runner whose largest workload stayed small.
+   * Record the working-set estimate of an operation this runner ran. Each run gets its own WASM memory.
+   * A large run's memory can wait for garbage collection in the runner's workers.
+   * So `trimIdle` prefers to keep a runner whose largest workload stayed small.
    */
   noteWorkload(bytes: number): void;
   /** Immediately drop this runner from the pool and hard-terminate it (abort / out-of-memory path). */
@@ -41,9 +41,9 @@ export type RunnerPool<TRunner, TCreateOptions = void> = {
    */
   disposeIdle(): Promise<void>;
   /**
-   * Dispose idle runners down to `keep`, without resetting the pool. Kept runners are the lightest:
-   * runners whose largest workload stayed under `heavyWorkloadBytes` come first, most recently used
-   * first (warm JIT and caches), then heavy runners by ascending largest workload.
+   * Dispose idle runners down to `keep`, without resetting the pool. Kept runners are the lightest.
+   * First come runners whose largest workload stayed under `heavyWorkloadBytes`, most recently used first
+   * (warm JIT and caches). Then come heavy runners, by ascending largest workload.
    */
   trimIdle(keep: number): Promise<void>;
   readonly idleCount: number;
@@ -54,8 +54,8 @@ type RunnerPoolOptions<TRunner, TCreateOptions> = {
   /** Soft cap on warm idle runners kept for reuse. Extra runners are disposed on release. */
   maxIdle: number;
   /**
-   * Workloads (see `noteWorkload`) at or above this size mark a runner as heavy, so `trimIdle` keeps it
-   * only when no light runner is idle. Defaults to treating every runner as light.
+   * Workloads (see `noteWorkload`) at or above this size mark a runner as heavy. `trimIdle` keeps a heavy
+   * runner only when no light runner is idle. Defaults to treating every runner as light.
    */
   heavyWorkloadBytes?: number;
   create: (createOptions?: TCreateOptions) => Promise<TRunner>;

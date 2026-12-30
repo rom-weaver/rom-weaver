@@ -8,8 +8,9 @@ const watchOpenRequests = (): (() => boolean) => {
 };
 
 /**
- * Call this as the visitor asks to open a game. Reading and unpacking one can take minutes, so MUST check the
- * returned function before the game goes into the Emulator: it is false once a newer game was asked for.
+ * Call this as the visitor asks to open a game. Reading and unpacking one can take minutes. Callers
+ * MUST check the returned function before the game enters the Emulator. It is false once a newer
+ * game was asked for.
  * `onOvertaken` runs at that moment, even when this request has already ended.
  */
 const startOpenRequest = (onOvertaken?: () => void): (() => boolean) => {

@@ -10,9 +10,11 @@ ROMWeaver builds deterministic RWFP1 packs from pinned Libretro and OpenGood dat
 - [RWFP1 records](#rwfp1-records)
 - [Checksum router](#checksum-router)
 - [Title index](#title-index)
+- [Game ID index](#game-id-index)
 - [Browser installation](#browser-installation)
 - [Native installation](#native-installation)
 - [Cheat shards](#cheat-shards)
+- [ROM hack links](#rom-hack-links)
 - [Determinism and provenance](#determinism-and-provenance)
 - [Pack integrity](#pack-integrity)
 
@@ -88,9 +90,17 @@ The browser verifies and stages the index for the WASM `identify --name --title-
 
 The native CLI can read an explicit title-index file through the same command. Packaged CLI data does not include that index: `scripts/build-identify-release-data.mjs` removes `titleIndex` from every release index.
 
+## Game ID index
+
+`serial-index.json` maps disc serials and cartridge game codes from the Libretro databases to releases. A search for `SLUS-00594` or `BPEE` finds a game without a ROM or a platform. Only platforms and records with a `serial` field are listed. The file is JSON: `{"format": "rom-weaver-identify-serial-index-v1", "packs": [[slug, [[releaseName, serial, ...], ...]], ...]}`, with one entry per pack, sorted so a rebuild over the same records is byte-identical. The shared builder and reader live in `packages/rom-weaver-webapp/src/lib/identify/serial-index.mjs`, and `index.json` records the file under `serialIndex`.
+
+A lookup ignores case and punctuation. It also accepts the four-character code inside a Nintendo serial (`GALE` or `GALE01` for `DL-DOL-GALE-USA`) and a PlayStation serial without its disc suffix. The browser reads the file only for text that could be an ID. That is text with a digit, a Nintendo prefix, or a single four-character word. A match lists the game first, then only the releases that carry the ID.
+
+The index is browser data only. `scripts/build-identify-release-data.mjs` removes `serialIndex` from every release index.
+
 ## Browser installation
 
-The web build emits each pack as a Brotli static asset. The service worker precaches `index.json` and `catalog.json` with the app under one service-worker revision. Packs, the checksum router, and the title index are not precached: the background warm-up downloads the default group, which includes the router and the title index, and the optional groups the user has ticked in Settings.
+The web build emits each pack as a Brotli static asset. The service worker precaches `index.json` and `catalog.json` with the app under one service-worker revision. Packs, the checksum router, the title index, and the game ID index are not precached. The background warm-up downloads the default group, which includes the router and both indexes. It also downloads the optional groups the user ticked in Settings.
 
 The Settings page can install a complete optional group. The service worker checks every pack before it marks the group as installed.
 
@@ -104,7 +114,11 @@ An identify run that needs a pack outside the installed groups fetches that sing
 
 Release archives, npm platform packages, Homebrew, Scoop, and container images install the same static tree under `share/rom-weaver/identify/v1`. The CLI decompresses only the packs it reads.
 
-The default `bundled-identify-data` feature enables the packaged default data. Builds without it ignore packaged packs.
+Release binaries also compile a tree in. `build-identify-release-data.mjs` writes `target/identify-release/builtin/`, with every system and optional group. `crates/rom-weaver-cli/build.rs` embeds the tree that `ROM_WEAVER_BUILTIN_IDENTIFY_DIR` names. A build without that variable, such as `cargo install`, embeds nothing.
+
+The CLI reads a per-user `full-v1/` install first. Next come the built-in tree, then the tree beside the executable. A `full-v1/` install that another release wrote is read last.
+
+The default `bundled-identify-data` feature enables the built-in and packaged data. Builds without it ignore both.
 
 `database install-group` downloads or imports one optional group. It merges the group into the local database. It does not remove other installed groups.
 
@@ -123,6 +137,30 @@ The webapp stages `assets/identify-cheats-<slug>.json` and its `.br` sidecar. Ea
 The CLI release tree stores shards under `cheats/<slug>.json.br`. The `database install-group` command installs them beside the packs. The `database remove` command deletes them with the packs.
 
 To add a platform, add a `CHEAT_PLATFORMS` entry whose key is an identify platform name and whose `cheatSystem` is a Rust `CheatSystem` identifier. Every cheat platform needs a Rust `CheatSystem` decoder.
+
+## ROM hack links
+
+`data/rom-hack-links.json` maps games to Romhacking.net, ROMhack Plaza, GameBanana, and franchise sites from `data/rom-hack-links-seed.json`. It is committed so offline and CI builds need no dump or network access.
+
+Rebuild from a Romhacking.net dump and live GameBanana `apiv11` data:
+
+```bash
+node scripts/import-rom-hack-links.mjs romhacking.sql.zip
+```
+
+Apply offline snapshots while keeping existing Romhacking.net entries:
+
+```bash
+node scripts/import-rom-hack-links.mjs --gamebanana gamebanana.json --romhackplaza romhackplaza.json --offline
+```
+
+GameBanana records carry no platform field. The importer resolves each platform from an explicit console tag in the title, a Romhacking.net match, or a single-console retail match in `--identify-dir`.
+
+ROMhack Plaza web pages sit behind Cloudflare, and its API needs a Bearer token (`--romhackplaza-token` or `ROMHACKPLAZA_API_TOKEN`). Pass a JSON or sitemap snapshot with `--romhackplaza` for offline runs. If a remote fetch fails, the importer warns and keeps existing entries unless `--strict-remote` is set.
+
+The identify build copies `data/rom-hack-links.json` beside the packs and compresses it. It records the file in `index.json` under `hackLinks`. The webapp downloads it with the default group. The CLI release tree stores `rom-hack-links.json.br` in the default archive only.
+
+Rust matches Romhacking.net entries by CRC32 or SHA-1 first. It then matches Romhacking.net, ROMhack Plaza, GameBanana, and hubs by platform and normalized title. Titles with no direct match get search links on Romhacking.net and ROMhack Plaza. Missing link data uses the same search links. A hash that two games share is dropped.
 
 ## Determinism and provenance
 

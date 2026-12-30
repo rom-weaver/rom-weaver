@@ -142,8 +142,6 @@ impl CliApp {
 pub(crate) struct PatchCreateCheatRequest<'a> {
     pub original: &'a Path,
     pub selection: &'a CheatSelectionArgs,
-    /// True when `--modified` or `--code` was also given, which `--cheat` rejects.
-    pub has_other_source: bool,
     pub context: &'a OperationContext,
 }
 
@@ -193,14 +191,8 @@ impl CliApp {
         let PatchCreateCheatRequest {
             original,
             selection: args,
-            has_other_source,
             context,
         } = request;
-        if has_other_source {
-            return Err(RomWeaverError::Validation(
-                "--cheat cannot be combined with --modified or --code".to_string(),
-            ));
-        }
         let resolved = self.resolve_cheat_selection(original, args, context)?;
         // No `--cheat` means "use every cheat the matched game holds".
         let source = if args.cheats.is_empty() {

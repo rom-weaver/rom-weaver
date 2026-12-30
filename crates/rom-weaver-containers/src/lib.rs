@@ -25,6 +25,8 @@ mod extract_support;
 mod formats;
 pub mod libarchive;
 mod libarchive_support;
+#[cfg(all(target_arch = "wasm32", target_os = "wasi"))]
+mod lz4_wasm_shim;
 pub mod nod;
 #[cfg(test)]
 pub(crate) mod test_support;
@@ -34,6 +36,8 @@ pub mod xdvdfs;
 use self::chd::ChdCodec;
 #[cfg(test)]
 use self::chd::ChdContainerHandler;
+pub use self::chd::disc_sheet_extract_handler;
+use self::chd::split_cue_disc;
 use crate::libarchive::{
     ReadFilter as LibarchiveReadFilter, RegularArchiveProbeFormat as LibarchiveProbeFormat,
     WriteFilter as LibarchiveCreateFilter, WriteFormat as LibarchiveCreateFormat,
@@ -119,6 +123,7 @@ const ZSTD_SIGNATURE: [u8; 4] = [0x28, 0xB5, 0x2F, 0xFD];
 const LZ4_SIGNATURE: [u8; 4] = [0x04, 0x22, 0x4D, 0x18];
 const LZ4_LEGACY_SIGNATURE: [u8; 4] = [0x02, 0x21, 0x4C, 0x18];
 const CSO_SIGNATURE: [u8; 4] = *b"CISO";
+const ZSO_SIGNATURE: [u8; 4] = *b"ZISO";
 const PBP_SIGNATURE: [u8; 4] = [0x00, b'P', b'B', b'P'];
 
 fn supported_codec_clause(supported_codecs: &[&str]) -> String {
@@ -135,7 +140,7 @@ fn unsupported_create_codec_error(
     codec_name: &str,
     supported_codecs: &[&str],
 ) -> RomWeaverError {
-    RomWeaverError::Validation(format!(
+    RomWeaverError::usage(format!(
         "unsupported {format_name} codec `{codec_name}`; {}",
         supported_codec_clause(supported_codecs)
     ))
@@ -202,7 +207,10 @@ pub(crate) use stream::{StreamCompression, StreamContainerHandler};
 
 #[path = "handlers/cso.rs"]
 mod cso;
-pub(crate) use cso::CsoContainerHandler;
+pub(crate) use cso::{CsoContainerHandler, CsoKind};
+
+#[path = "handlers/cso_create.rs"]
+mod cso_create;
 
 #[path = "handlers/sevenz.rs"]
 mod sevenz;
@@ -224,8 +232,13 @@ pub(crate) use rar::RarContainerHandler;
 mod pbp;
 pub(crate) use pbp::PbpContainerHandler;
 
+#[path = "handlers/pbp_create.rs"]
+mod pbp_create;
+pub use pbp_create::cue_is_pbp_compatible;
+
 #[path = "handlers/xiso.rs"]
 mod xiso;
+pub use xiso::XISO_REBUILD_WARNING;
 pub(crate) use xiso::XisoContainerHandler;
 
 #[path = "handlers/nod_shared.rs"]
@@ -233,7 +246,7 @@ mod nod_shared;
 #[cfg(test)]
 pub(crate) use nod_shared::write_disc_header_details;
 pub use nod_shared::write_raw_disc_header_details;
-pub(crate) use nod_shared::{NodHandlerCore, attach_integrity_warnings};
+pub(crate) use nod_shared::{CreateProgress, NodHandlerCore, attach_integrity_warnings};
 
 #[path = "handlers/gc_ciso.rs"]
 mod gc_ciso;
@@ -257,6 +270,12 @@ pub(crate) use nfs::NfsContainerHandler;
 #[path = "handlers/wbfs.rs"]
 mod wbfs;
 pub(crate) use wbfs::WbfsContainerHandler;
+pub use wbfs::{
+    WBFS_FAT32_SPLIT_SIZE, is_split_disc_collision, wbfs_check_existing_outputs,
+    wbfs_declared_continuation_parts, wbfs_ensure_existing_parts_accounted,
+    wbfs_existing_continuation_parts, wbfs_planned_part_paths, wbfs_split_part_path,
+    wbfs_split_size,
+};
 
 #[path = "handlers/rvz.rs"]
 mod rvz;

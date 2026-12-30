@@ -113,17 +113,17 @@ const isLighthouseInput = (path) =>
     !path.endsWith(".test.mjs") &&
     !ROOT_LEAF_SCRIPT.test(path)) ||
   path.startsWith("design/") ||
-  /^(?:Cargo\.(?:toml|lock)|package(?:-lock)?\.json)$/.test(path);
+  /^(?:data\/rom-hack-links\.json|Cargo\.(?:toml|lock)|package(?:-lock)?\.json)$/.test(path);
 
 // Webapp files whose behaviour is WebKit-specific: the OPFS runtime and browser
 // storage that Linux WebKit cannot exercise, the WebKit platform shim, the E2E
 // runner itself, and the manifest and lockfile that pin Playwright's WebKit
 // build. On a pull request, WebKit E2E runs only when one of these changed.
-// Every other change gets WebKit on the push to `main` and on the release pull
+// Every other change gets WebKit on the nightly and on the release pull
 // request, so a macOS runner shortage cannot hold a pull request that WebKit
 // rarely judges differently from Chromium.
 const WEBKIT_PULL_REQUEST_INPUT =
-  /^(?:src\/wasm\/browser-opfs-[^/]+$|src\/storage\/browser\/|src\/platform\/shared\/webkit-runtime\.ts$|scripts\/run-webapp-e2e\.mjs$|package(?:-lock)?\.json$)/;
+  /^(?:src\/(?:wasm|workers)\/(?:[^/]+\/)*[^/]*opfs[^/]*$|src\/wasm\/kept-rom-file-worker\.ts$|src\/storage\/browser\/|src\/platform\/shared\/webkit-runtime\.ts$|scripts\/run-webapp-e2e\.mjs$|package(?:-lock)?\.json$)/;
 const isWebkitPullRequestInput = (path) =>
   path.startsWith(WEBAPP_PACKAGE) && WEBKIT_PULL_REQUEST_INPUT.test(path.slice(WEBAPP_PACKAGE.length));
 
@@ -147,6 +147,7 @@ const WASM_RUNTIME_SUPPORT = new Set([
   "packages/rom-weaver-webapp/src/lib/errors.ts",
   "packages/rom-weaver-webapp/src/lib/identify/checksum-router.mjs",
   "packages/rom-weaver-webapp/src/lib/identify/identify-catalog.ts",
+  "packages/rom-weaver-webapp/src/lib/identify/serial-index.mjs",
   "packages/rom-weaver-webapp/src/lib/identify/sha256-hex.ts",
   "packages/rom-weaver-webapp/src/lib/identify/title-index.mjs",
   "packages/rom-weaver-webapp/src/lib/input/input-assets.ts",
@@ -166,6 +167,8 @@ const WASM_RUNTIME_SUPPORT = new Set([
   "packages/rom-weaver-webapp/src/presentation/localization/locales/de.ts",
   "packages/rom-weaver-webapp/src/presentation/localization/locales/en.ts",
   "packages/rom-weaver-webapp/src/presentation/localization/locales/es.ts",
+  "packages/rom-weaver-webapp/src/presentation/localization/locales/fr.ts",
+  "packages/rom-weaver-webapp/src/presentation/localization/locales/id.ts",
   "packages/rom-weaver-webapp/src/presentation/localization/locales/pt-br.ts",
   "packages/rom-weaver-webapp/src/webapp/build-version.ts",
   "packages/rom-weaver-webapp/src/webapp/components/save-platform.ts",
@@ -281,10 +284,10 @@ function ciDockerJobInputs(commit) {
 
 // `ci.yml` jobs whose own lines a pull request can test without every stack.
 // The emulator jobs classify like `emulator-runtime.yml`, so the emulator legs
-// run. `deploy` follows `wasm`, which every same-repository pull request already
-// runs, so it needs only the repo lint any workflow edit selects. An edit
-// anywhere else (the lines before `jobs:`, `changes`, `gate`, a shared job, or a
-// job added, removed or renamed) keeps `ci.yml` selecting everything.
+// run. `deploy` follows `wasm`, which every same-repository pull request runs.
+// So it needs only the repo lint any workflow edit selects. An edit elsewhere
+// keeps `ci.yml` selecting everything: the lines before `jobs:`, `changes`,
+// `gate`, a shared job, or a job added, removed or renamed.
 const SCOPED_CI_JOBS = new Set(["emulator-runtime", "emulator-runtime-attest", "emulator-runtime-publish", "deploy"]);
 
 // The lines before `jobs:` and each job's lines up to the next job key; comments
@@ -350,6 +353,14 @@ export function changedPathsBetween(base, head, cwd) {
     .filter(Boolean);
 }
 
+const RUST_ONLY_INPUTS = new Set([
+  "Cross.toml",
+  "docs/reference/cli.md",
+  "packages/rom-weaver-alias/package.json",
+  "scripts/ci/cli-platform-matrix.mjs",
+  "scripts/install-jwasm.sh",
+]);
+
 // Only ordinary pull requests narrow checks; missing event names and release pull requests preserve the full selected matrix.
 // The event default MUST agree with scripts/ci/cli-platform-matrix.mjs.
 export function classifyChanges(paths, all = false, eventName = undefined, headRef = undefined) {
@@ -374,11 +385,11 @@ export function classifyChanges(paths, all = false, eventName = undefined, headR
     result.webapp = false;
     result.wasm_runtime = false;
     if (
-      // Not `emulator-runtime.yml`: only the `emulator-runtime` job calls it (and the
-      // release, whose pull request selects everything), so it selects that job and
-      // repo lint rather than every stack.
+      // Not `emulator-runtime.yml`. Its only callers are the `emulator-runtime` job
+      // and the release. The release pull request selects everything. So an edit
+      // selects that job and repo lint, not every stack.
       /^\.github\/workflows\/(?:ci|coverage)\.yml$/.test(path) ||
-      /^\.github\/actions\/(?:setup-build-env|cargo-profile-hash|wasm-cache|webapp-build-cache)\//.test(path) ||
+      /^\.github\/actions\/(?:setup-build-env|cargo-profile-hash|wasm-build|wasm-cache|webapp-build-cache)\//.test(path) ||
       path.startsWith(".cargo/") ||
       path === ".config/lefthook.yml" ||
       path === ".config/mise.toml" ||
@@ -414,7 +425,7 @@ export function classifyChanges(paths, all = false, eventName = undefined, headR
     }
 
     if (
-      /^(?:Cargo\.toml|Cargo\.lock|\.config\/deny\.toml|package\.json|package-lock\.json)$/.test(
+      /^(?:data\/rom-hack-links(?:-seed)?\.json|Cargo\.toml|Cargo\.lock|\.config\/deny\.toml|package\.json|package-lock\.json)$/.test(
         path,
       ) ||
       /^\.github\/workflows\/(?:npm-build|npm-publish|release)\.yml$/.test(path) ||
@@ -430,14 +441,10 @@ export function classifyChanges(paths, all = false, eventName = undefined, headR
       result.webapp = true;
     }
 
-    if (
-      path === "scripts/ci/cli-platform-matrix.mjs" ||
-      path === "packages/rom-weaver-alias/package.json" ||
-      // Rust tests read these: patches vcdiff and cli_smoke trim fixtures, and
-      // the CLI reference paragraph cli_smoke compares with `extract --help`.
-      path.startsWith("tests/fixtures/") ||
-      path === "docs/reference/cli.md"
-    )
+    // The cross-built CLI targets read Cross.toml and install-jwasm.sh. Rust tests read
+    // the rest: patches vcdiff and cli_smoke trim fixtures, and the CLI reference
+    // paragraph cli_smoke compares with `extract --help`.
+    if (RUST_ONLY_INPUTS.has(path) || path.startsWith("tests/fixtures/"))
       result.rust = true;
     if (path.startsWith("fuzz/")) {
       result.rust_lint = true;
@@ -517,7 +524,7 @@ export function classifyChanges(paths, all = false, eventName = undefined, headR
     }
     if (
       path === "packages/rom-weaver-webapp/Dockerfile" ||
-      path === "packages/rom-weaver-webapp/sws.toml" ||
+      path.startsWith("packages/rom-weaver-webapp/nginx/") ||
       path === "packages/rom-weaver-webapp/scripts/docker-entrypoint.sh" ||
       path === "docs/hosting/self-hosting.md" ||
       path === "packages/rom-weaver-webapp/scripts/compress-static-assets.mjs"
@@ -554,6 +561,7 @@ export function classifyChanges(paths, all = false, eventName = undefined, headR
       path.startsWith(".github/workflows/") ||
       path.startsWith(".github/actions/") ||
       /^\.github\/.*\.(?:yml|yaml)$/.test(path) ||
+      path === "data/rom-hack-links.json" ||
       path === ".config/hadolint.yaml" ||
       path === ".oxlintrc.json" ||
       path === "package.json" ||
@@ -594,9 +602,9 @@ export function classifyChanges(paths, all = false, eventName = undefined, headR
   result.webapp_browser =
     result.webapp &&
     (eventName !== "pull_request" || browserInput || result.wasm_runtime || result.full);
-  // A push to main never runs it: main pushes queue one at a time, so a WebKit
-  // leg waiting for one of the 5 macOS runners held every later push behind it.
-  // The nightly runs it for any webapp change since the last green nightly.
+  // Main pushes never run it. They queue one at a time, so a WebKit leg waiting
+  // for one of the 5 macOS runners would hold later pushes. The nightly runs it
+  // for any webapp change since the last green nightly.
   result.webkit_e2e =
     eventName !== "push" &&
     result.webapp_browser &&

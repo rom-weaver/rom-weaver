@@ -969,8 +969,8 @@ fn compress_to_zip(inputs: &[&Path], archive: &Path) {
     command_stdout(&args, 0);
 }
 
-/// An extracted ROM reuses the checksums that extraction made: every variant a loose file has, and
-/// no second read.
+/// An extracted ROM reuses the checksums that extraction made. It gets every variant a loose file
+/// has, with no second read.
 #[test]
 fn ingest_archived_rom_keeps_every_checksum_variant_without_another_read() {
     let temp = setup_temp_dir();
@@ -1867,7 +1867,12 @@ fn ingest_rejects_unsupported_checksum_algorithm() {
         message.contains("invalid value 'not-a-real-algo'"),
         "{message}"
     );
-    assert!(message.contains("crc32"), "{message}");
+    assert!(
+        report["error"]["valid_values"]
+            .as_array()
+            .is_some_and(|values| values.contains(&serde_json::json!("crc32"))),
+        "{report}"
+    );
     assert!(assert.get_output().stderr.is_empty());
 }
 
@@ -2374,6 +2379,28 @@ fn ingest_reports_a_zipped_dcp_as_one_patch_leaf() {
         patch_file_names(ingest),
         [("game.dcp".to_string(), "dcp".to_string())]
     );
+}
+
+#[test]
+fn ingest_dry_run_accepts_a_dcp_with_an_occupied_output() {
+    let temp = setup_temp_dir();
+    let dcp = write_dcp(&temp, "game.dcp");
+    let occupied = temp.child("occupied");
+    fs::create_dir(occupied.path()).expect("output dir");
+    fs::write(occupied.child("keep.txt").path(), b"keep").expect("existing file");
+    let report = run_single_json_event(
+        &[
+            "ingest",
+            "--input",
+            dcp.to_str().expect("path"),
+            "--output",
+            occupied.path().to_str().expect("path"),
+            "--dry-run",
+            "--json",
+        ],
+        0,
+    );
+    assert_eq!(report["details"]["dry_run"], true);
 }
 
 /// A ROM bundle zip holding a disc plus a `.dcp` ingests its ROM and reports the `.dcp` as a patch

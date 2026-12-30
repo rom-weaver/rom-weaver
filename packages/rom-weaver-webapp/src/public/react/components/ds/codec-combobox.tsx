@@ -121,7 +121,7 @@ const applyCodecSelection = (
   };
 };
 
-/** The part of the page on screen, which a phone keyboard or pinch zoom makes smaller than the window. */
+/** The part of the page on screen. A phone keyboard or pinch zoom makes it smaller than the window. */
 const getVisibleViewport = () => {
   const viewport = globalThis.visualViewport;
   return {
@@ -132,7 +132,7 @@ const getVisibleViewport = () => {
   };
 };
 
-/** The lowest the list may reach under the field: the viewport's end, or the first action button below the field. */
+/** The lowest the list may reach under the field: the viewport's end, or the first action button below. */
 const getBelowBoundary = (rect: DOMRect, viewportHeight: number): number => {
   let belowBoundary = viewportHeight - DROPDOWN_MARGIN;
   if (typeof document === "undefined") return belowBoundary;
@@ -146,7 +146,7 @@ const getBelowBoundary = (rect: DOMRect, viewportHeight: number): number => {
   return belowBoundary;
 };
 
-/** Where the option list goes for a field at `rect`, and how tall it may be. */
+/** Where the option list goes for a field at `rect`, and its height limit. */
 const layOutDropdown = (
   rect: DOMRect,
   optionCount: number,
@@ -187,13 +187,12 @@ const layOutDropdown = (
 
 const isInVisibleViewport = (rect: DOMRect | undefined): boolean => {
   const viewport = getVisibleViewport();
-  return (
-    !!rect &&
-    rect.top >= viewport.top + DROPDOWN_MARGIN &&
-    rect.bottom <= viewport.top + viewport.height - DROPDOWN_MARGIN &&
-    rect.left >= viewport.left + DROPDOWN_MARGIN &&
-    rect.right <= viewport.left + viewport.width - DROPDOWN_MARGIN
-  );
+  if (!rect) return false;
+  const fitsVertically =
+    rect.top >= viewport.top + DROPDOWN_MARGIN && rect.bottom <= viewport.top + viewport.height - DROPDOWN_MARGIN;
+  const fitsHorizontally =
+    rect.left >= viewport.left + DROPDOWN_MARGIN && rect.right <= viewport.left + viewport.width - DROPDOWN_MARGIN;
+  return fitsVertically && fitsHorizontally;
 };
 
 const getDropdownStyle = (frame: DropdownFrame | null): CSSProperties | undefined =>

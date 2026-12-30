@@ -53,13 +53,16 @@ impl From<FieldBehavior> for StoredBehavior {
             value_override: behavior.value_override,
             unknown_choice: behavior.unknown_choice,
         };
-        let is_used = rare.read.is_some()
-            || rare.xor.is_some()
-            || rare.text_codec.is_some()
-            || rare.format.is_some()
-            || rare.presentation.is_some()
-            || rare.value_override.is_some()
-            || rare.unknown_choice.is_some();
+        let is_used = [
+            rare.read.is_some(),
+            rare.xor.is_some(),
+            rare.text_codec.is_some(),
+            rare.format.is_some(),
+            rare.presentation.is_some(),
+            rare.value_override.is_some(),
+            rare.unknown_choice.is_some(),
+        ]
+        .contains(&true);
         Self {
             group: behavior.group.map(String::into_boxed_str),
             present_when: behavior.present_when,
@@ -251,6 +254,17 @@ impl FieldSchema {
             .map(|predicate| predicate.test(bytes))
             .transpose()
             .map(|value| value.unwrap_or(true))
+    }
+
+    /// Whether `stored`, read back after writing `requested`, holds that value.
+    /// A codec alias reads back as the character it is stored as.
+    pub(super) fn reads_back(&self, requested: &SaveValue, stored: &SaveValue) -> bool {
+        match (requested, stored, &self.codec) {
+            (SaveValue::Text(requested), SaveValue::Text(stored), Some(codec)) => {
+                codec.canonical(requested) == stored.as_str()
+            }
+            _ => requested == stored,
+        }
     }
 
     pub(super) fn bind_codec(

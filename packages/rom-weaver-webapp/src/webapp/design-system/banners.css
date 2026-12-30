@@ -229,52 +229,48 @@
     border-color: color-mix(in oklab, var(--thread) 60%, var(--seam));
   }
 }
-/* The slot adds no box of its own, so the card takes the output card's gap. */
+/* The slot adds no box, so the card takes the output card's gap. */
 .rw-app .support-prompt-slot {
   display: contents;
 }
+/* Inline, the prompt is part of the output card: only a dashed line sets it off. */
 .rw-app .support-prompt.is-inline {
   --support-prompt-from: -8px;
   position: relative;
   inset: auto;
   z-index: auto;
-  display: flex;
-  gap: var(--sp-s);
-  align-items: center;
   inline-size: auto;
-  padding: var(--sp-s) var(--sp-s) var(--sp-s) var(--sp-m);
+  padding: var(--sp-m) 6px 0;
   scroll-margin-block-end: calc(var(--dock-h, 0px) + var(--sp-m));
-  border-color: color-mix(in oklab, var(--thread) 45%, var(--seam));
+  background: none;
+  border: 0;
+  border-block-start: 2px dashed color-mix(in oklab, var(--thread) 55%, var(--seam));
+  border-radius: 0;
   box-shadow: none;
 }
-.rw-app .support-prompt.is-inline .support-prompt-text {
-  flex: 1 1 auto;
-  min-width: 0;
-  font-size: 0.84rem;
-  line-height: 1.3;
-}
-.rw-app .support-prompt.is-inline .support-prompt-actions {
-  flex: none;
-  flex-wrap: nowrap;
-  gap: 6px;
-  align-items: center;
-}
-.rw-app .support-prompt-detail-narrow {
-  display: none;
-}
 .rw-app .support-prompt-text {
+  grid-row: 1;
+  grid-column: 1;
   margin: 0;
   font-size: 0.88rem;
   line-height: 1.45;
+  color: var(--ink-2);
 }
 .rw-app .support-prompt-text b {
+  display: block;
+  font-size: 0.98rem;
   font-weight: 650;
+  color: var(--ink);
 }
 .rw-app .support-prompt-actions {
   display: flex;
   flex-wrap: wrap;
-  grid-column: 1;
+  grid-column: 1 / -1;
   gap: var(--sp-s);
+  align-items: center;
+}
+.rw-app .support-prompt-actions .support-prompt-never {
+  margin-inline-start: auto;
 }
 .rw-app .support-prompt-actions .btn {
   flex: none;
@@ -288,30 +284,16 @@
   grid-row: 1;
   grid-column: 2;
 }
-/* Phones: 2 tight rows with short copy, top-right dismiss, and 1-row actions. */
 @media (max-width: 999px) {
   .rw-app .support-prompt-detail-wide {
     display: none;
-  }
-  .rw-app .support-prompt-detail-narrow {
-    display: inline;
-  }
-  .rw-app .support-prompt.is-inline {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 5px var(--sp-s);
-    align-items: center;
-    padding: 7px var(--sp-s) 7px 10px;
   }
   .rw-app .support-prompt-text {
     font-size: 0.82rem;
     line-height: 1.25;
   }
   .rw-app .support-prompt-actions {
-    flex-wrap: nowrap;
-    grid-column: 1 / -1;
     gap: 6px;
-    align-items: center;
   }
   .rw-app .support-prompt-actions .btn {
     flex: 1 1 auto;
@@ -319,15 +301,6 @@
   .rw-app .support-prompt-actions .support-prompt-never {
     flex: none;
   }
-}
-@media (max-width: 360px) {
-  .rw-app .support-prompt-actions {
-    flex-wrap: wrap;
-  }
-}
-/* Must follow .is-inline (and its media query) so a dismissed inline prompt collapses out of flow. */
-.rw-app .support-prompt.is-inline[hidden] {
-  display: none;
 }
 /* The star twinkles once after the card lands. */
 .rw-app .support-prompt.is-open .support-prompt-star svg {

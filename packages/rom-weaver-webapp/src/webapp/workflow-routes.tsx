@@ -28,7 +28,9 @@ type WorkflowRouteProps = {
   convert: ConvertToolProps;
   docs: {
     active: boolean;
+    holdsWork?: () => boolean;
     onConvertFiles?: (files: File[]) => Promise<void>;
+    onReload?: () => void;
     onSelectTab?: (id: string) => void;
     slug: string;
   };
@@ -39,6 +41,9 @@ type WorkflowRouteProps = {
   test: {
     active?: boolean;
     pageDrop?: import("../public/react/public-types.ts").PageFileDrop | null;
+    onPlayWeave?: (files: File[]) => void;
+    skippedSaves?: string[];
+    onDismissSkippedSaves?: () => void;
   };
   "ppf-undo": PpfUndoFormProps;
   playlist: PlaylistFormProps;

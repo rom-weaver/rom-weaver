@@ -1142,7 +1142,7 @@ fn extract_split_bin_non_chd_is_ignored_with_warning() {
         json["label"]
             .as_str()
             .expect("label")
-            .contains("ignored --split-bin for non-CHD input")
+            .contains("ignored --split-bin for non-disc input")
     );
     assert_eq!(
         fs::read(out_dir.child("disc.iso").path()).expect("extract"),
@@ -1551,6 +1551,7 @@ fn chd_probe_names_the_platform_of_a_cd_chd_with_cooked_sectors() {
         probe.contains(r#""platform":"Sony PlayStation 2""#),
         "{probe}"
     );
+    assert!(probe.contains(r#""game_id":"SLUS-20001""#), "{probe}");
 }
 
 #[test]
@@ -2326,7 +2327,7 @@ fn chd_compress_rejects_level_for_huffman_codec() {
             "huffman:3",
             "--jsonl",
         ],
-        1,
+        2,
     );
 
     let json = parse_single_json_line(&output);
@@ -2360,7 +2361,7 @@ fn chd_compress_rejects_other_formats_codec_names() {
                 codec,
                 "--jsonl",
             ],
-            1,
+            2,
         );
 
         let json = parse_single_json_line(&output);
@@ -2394,7 +2395,7 @@ fn chd_compress_rejects_level_for_avhuff_codec() {
             "avhu:3",
             "--jsonl",
         ],
-        1,
+        2,
     );
 
     let json = parse_single_json_line(&output);
@@ -3167,7 +3168,7 @@ fn chd_compress_accepts_advertised_level_range_and_min_profile_for_every_codec()
                         codec_arg.as_str(),
                         "--quiet",
                     ],
-                    1,
+                    2,
                 );
                 assert!(!out.path().exists(), "{codec_arg} must be rejected");
             }
@@ -3601,8 +3602,8 @@ fn compress_raw_chd(input: &Path, output: &Path, parent: Option<&Path>) -> Value
     events.last().cloned().expect("terminal event")
 }
 
-/// Writes a base disc and a modified copy that differs in a few places, then
-/// compresses the base as a parent CHD and the copy as a differential child.
+/// Writes a base disc and a modified copy that differs in a few places.
+/// Compresses the base as a parent CHD and the copy as a differential child.
 fn write_parent_child_pair(temp: &TempDir) -> (Vec<u8>, std::path::PathBuf, std::path::PathBuf) {
     let base = (0..262_144)
         .map(|index| ((index / 7) % 241) as u8)
@@ -3699,6 +3700,115 @@ fn chd_differential_child_without_parent_explains_what_is_missing() {
     let label = json["label"].as_str().expect("label");
     assert!(label.contains("differential chd"), "{label}");
     assert!(label.contains("--parent"), "{label}");
+
+    // A dry run refuses it too, and a command without --parent says which commands have it.
+    for args in [
+        &[
+            "extract",
+            "--input",
+            path_str(&child),
+            "--output",
+            path_str(temp.child("out").path()),
+            "--dry-run",
+        ][..],
+        &["checksum", "--input", path_str(&child)][..],
+    ] {
+        let events = run_json_events(&[args, &["--jsonl"]].concat(), 1);
+        let label = events.last().expect("terminal")["label"].to_string();
+        assert!(
+            label.contains("with --parent to `extract`, `convert`, or `verify`"),
+            "{label}"
+        );
+    }
+
+    let zip = temp.child("out.zip").path().to_path_buf();
+    for dry_run in [false, true] {
+        let mut args = vec![
+            "convert",
+            "--input",
+            path_str(&child),
+            "--output",
+            path_str(&zip),
+            "--jsonl",
+        ];
+        if dry_run {
+            args.push("--dry-run");
+        }
+        let events = run_json_events(&args, 1);
+        let label = events.last().expect("terminal")["label"].to_string();
+        assert!(label.contains("--parent"), "{args:?}: {label}");
+        assert!(!zip.exists());
+    }
+}
+
+#[test]
+fn compress_refuses_a_differential_parent_and_keeps_the_output() {
+    let temp = setup_temp_dir();
+    let (_, _, child) = write_parent_child_pair(&temp);
+    let input = temp.child("base.bin").path().to_path_buf();
+    let output = temp.child("out.chd").path().to_path_buf();
+    fs::write(&output, b"keep me").expect("existing output");
+
+    for dry_run in [false, true] {
+        let mut args = vec![
+            "compress",
+            "--input",
+            path_str(&input),
+            "--format",
+            "chd",
+            "--output",
+            path_str(&output),
+            "--parent",
+            path_str(&child),
+            "--force",
+            "--jsonl",
+        ];
+        if dry_run {
+            args.push("--dry-run");
+        }
+        let events = run_json_events(&args, 1);
+        let label = events.last().expect("terminal")["label"].to_string();
+        assert!(label.contains("is itself a differential chd"), "{label}");
+        assert_eq!(fs::read(&output).expect("output"), b"keep me");
+    }
+}
+
+#[test]
+fn compress_dry_run_refuses_the_parents_the_real_run_refuses() {
+    let temp = setup_temp_dir();
+    let (_, parent, _) = write_parent_child_pair(&temp);
+    let input = temp.child("base.bin").path().to_path_buf();
+    let output = temp.child("out.chd").path().to_path_buf();
+    let not_chd = input.clone();
+    for (parent, codec, code, expected) in [
+        (&not_chd, None, 1, "failed to open parent chd"),
+        (&parent, Some("store"), 2, "parent"),
+    ] {
+        for dry_run in [false, true] {
+            let mut args = vec![
+                "compress",
+                "--input",
+                path_str(&input),
+                "--format",
+                "chd",
+                "--output",
+                path_str(&output),
+                "--parent",
+                path_str(parent),
+                "--force",
+                "--jsonl",
+            ];
+            if let Some(codec) = codec {
+                args.extend(["--codec", codec]);
+            }
+            if dry_run {
+                args.push("--dry-run");
+            }
+            let events = run_json_events(&args, code);
+            let label = events.last().expect("terminal")["label"].to_string();
+            assert!(label.contains(expected), "{args:?}: {label}");
+        }
+    }
 }
 
 #[test]
@@ -3768,7 +3878,7 @@ fn chd_parent_flag_requires_chd_input_and_output() {
             path_str(&parent),
             "--jsonl",
         ],
-        1,
+        2,
     );
     let json = parse_json_lines(&zip_output).pop().expect("terminal event");
     assert_eq!(json["status"], "failed");
@@ -3812,6 +3922,61 @@ fn tools_chd_verify_passes_intact_chds_and_children_with_their_parent() {
     .pop()
     .expect("terminal event");
     assert_eq!(child_json["status"], "succeeded");
+}
+
+#[test]
+fn verify_prints_the_verdict_size_and_each_hash_once() {
+    let temp = setup_temp_dir();
+    let (_, parent, child) = write_parent_child_pair(&temp);
+    let details = |args: &[&str]| {
+        run_json_events(&[args, &["--jsonl"]].concat(), 0)
+            .pop()
+            .expect("terminal event")["details"]["chd"]
+            .clone()
+    };
+    let child_args = ["verify", path_str(&child), "--parent", path_str(&parent)];
+    let chd = details(&child_args);
+    let output = command_output_with_env(&[&child_args[..], &["-v"]].concat(), &[], 0);
+    let stdout = String::from_utf8(output.stdout).expect("UTF-8 output");
+    let lines = stdout.lines().collect::<Vec<_>>();
+    assert_eq!(lines.len(), 5, "{stdout}");
+    assert_eq!(
+        lines[0],
+        format!(
+            "`{}` is intact: decoded all {} hunks and matched the checksums in its header",
+            child.display(),
+            chd["hunks"]
+        )
+    );
+    assert!(lines[1].starts_with("Data size "), "{stdout}");
+    for (line, name, key) in [
+        (lines[2], "Data SHA-1", "raw_sha1"),
+        (lines[3], "Overall SHA-1", "sha1"),
+        (lines[4], "Parent SHA-1", "parent_sha1"),
+    ] {
+        let hash = chd[key].as_str().expect("hash");
+        assert!(line.starts_with(name) && line.ends_with(hash), "{stdout}");
+        assert_eq!(stdout.matches(hash).count(), 1, "{stdout}");
+    }
+    let stderr = String::from_utf8(output.stderr).expect("UTF-8 diagnostics");
+    assert!(!stderr.contains("is intact"), "{stderr}");
+}
+
+#[test]
+fn verify_of_a_chd_without_checksums_warns_once() {
+    let temp = setup_temp_dir();
+    let (_, parent, _) = write_parent_child_pair(&temp);
+    let mut bytes = fs::read(&parent).expect("chd bytes");
+    // The v5 header keeps the data sha1 at 64..84 and the overall sha1 at 84..104.
+    bytes[64..104].fill(0);
+    fs::write(&parent, &bytes).expect("chd without checksums");
+    let output = command_output_with_env(&["verify", path_str(&parent)], &[], 0);
+    let stdout = String::from_utf8(output.stdout).expect("UTF-8 output");
+    let stderr = String::from_utf8(output.stderr).expect("UTF-8 diagnostics");
+    assert!(!stdout.contains("warning"), "{stdout}");
+    assert!(stdout.contains("Computed data SHA-1  "), "{stdout}");
+    assert_eq!(stdout.lines().count(), 3, "{stdout}");
+    assert_eq!(stderr.matches("warning: ").count(), 1, "{stderr}");
 }
 
 #[test]
@@ -3956,6 +4121,78 @@ fn convert_takes_the_parent_of_a_differential_child() {
         .find(|path| path.is_file())
         .expect("extracted file");
     assert_eq!(fs::read(restored).expect("restored"), modified);
+}
+
+#[test]
+fn compress_and_convert_refuse_to_write_over_the_parent() {
+    let temp = setup_temp_dir();
+    let (_, parent, child) = write_parent_child_pair(&temp);
+    let hard_link = temp.child("linked.chd").path().to_path_buf();
+    fs::hard_link(&parent, &hard_link).expect("hard link");
+    let input = temp.child("base.bin").path().to_path_buf();
+    // A sheet output also writes a track beside it, so a parent with that name is at risk too.
+    let track = temp.child("disc.bin").path().to_path_buf();
+    let cue = temp.child("disc.cue").path().to_path_buf();
+    let iso = temp.child("base.iso").path().to_path_buf();
+    fs::copy(&input, &iso).expect("iso");
+    let iso_parent = temp.child("iso-parent.chd").path().to_path_buf();
+    compress_raw_chd(&iso, &iso_parent, None);
+    let iso_child = temp.child("iso-child.chd").path().to_path_buf();
+    compress_raw_chd(&iso, &iso_child, Some(&iso_parent));
+    fs::copy(&iso_parent, &track).expect("track-named parent");
+
+    let refused = |args: &[&str], parent: &Path, dry_runs: &[bool]| {
+        let original = fs::read(parent).expect("parent");
+        for &dry_run in dry_runs {
+            let mut args = args.to_vec();
+            args.extend(["--parent", path_str(parent), "--force", "--jsonl"]);
+            if dry_run {
+                args.push("--dry-run");
+            }
+            let events = run_json_events(&args, 1);
+            let label = events.last().expect("terminal")["label"].to_string();
+            assert!(
+                label.contains("both the parent CHD and an output"),
+                "{label}"
+            );
+            assert_eq!(fs::read(parent).expect("parent"), original, "{args:?}");
+        }
+    };
+    for output in [&parent, &hard_link] {
+        let output = path_str(output);
+        refused(
+            &[
+                "compress",
+                "--input",
+                path_str(&input),
+                "--format",
+                "chd",
+                "--output",
+                output,
+            ],
+            &parent,
+            &[false, true],
+        );
+        refused(
+            &["convert", "--input", path_str(&child), "--output", output],
+            &parent,
+            &[false, true],
+        );
+    }
+    // A dry run does not read the CHD, so it cannot name the track.
+    refused(
+        &[
+            "convert",
+            "--input",
+            path_str(&iso_child),
+            "--output",
+            path_str(&cue),
+            "--format",
+            "cue",
+        ],
+        &track,
+        &[false],
+    );
 }
 
 #[test]

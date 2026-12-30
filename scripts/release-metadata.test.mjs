@@ -81,16 +81,17 @@ test("published npm package manifests include release discovery keywords", () =>
   }
 });
 
-test("platform npm packages include the external identify data", () => {
+test("platform npm packages leave the identify data to the binary", () => {
   const rootPackage = readJson("package.json");
 
   for (const name of Object.keys(rootPackage.optionalDependencies)) {
     const packagePath = `packages/rom-weaver-cli-platforms/${name.replace("@rom-weaver/", "")}/package.json`;
     const platformPackage = readJson(packagePath);
     assert.ok(
-      platformPackage.files.includes("share/rom-weaver/identify/v1/**"),
-      `${name} does not include the identify data`,
+      !platformPackage.files.some((file) => file.startsWith("share/")),
+      `${name} ships a second copy of the identify data`,
     );
+    assert.ok(platformPackage.files.includes("third_party/licenses/**"), `${name} drops the data license`);
   }
 });
 

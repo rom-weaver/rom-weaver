@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-/** EmulatorJS itself failing to load: the real frame script, and what the Emulator page says about it. */
+/** EmulatorJS itself failing to load. Covers the real frame script and what the Emulator page says about it. */
 import { runInNewContext } from "node:vm";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -21,7 +21,7 @@ const SHA1 = "a".repeat(40);
 const FAILED = "The emulator could not be loaded.";
 const SLOW = "The emulator is taking a long time to load.";
 
-/** Runs the script of a player's frame that watches the load, and collects what it tells the page. */
+/** Runs the script of a player's frame that watches the load. Collects what it tells the page. */
 const watchLoad = (html = createEmulatorDocument("/emulatorjs/data/", "blob:game", SHA1, "nes", { saveId: SHA1 })) => {
   const start = html.lastIndexOf("(() => {", html.indexOf("'player-load-failed'"));
   // `loader.js` itself comes after it.

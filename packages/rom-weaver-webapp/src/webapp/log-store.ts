@@ -38,11 +38,11 @@ const listeners = new Set<() => void>();
 // Boot moves currentLog to lastLog before the new session starts.
 const CURRENT_LOG_STORAGE_KEY = "currentLog";
 const LAST_LOG_STORAGE_KEY = "lastLog";
-// Bound the persisted JSON, dropping the oldest entries first. Browsers give a site about 5 million characters, which
-// two sessions' logs share with the settings.
+// Bound the persisted JSON, dropping the oldest entries first. Browsers give a site about 5 million characters.
+// Two sessions' logs share them with the settings.
 const PERSIST_MAX_CHARS = 1_500_000;
 // Each write stores the whole log again, on the main thread. The next one waits this many times as long as the last
-// one took, so a long log cannot take more than about a tenth of the page's time.
+// one took. A long log then takes at most about a tenth of the page's time.
 const PERSIST_WAIT_FACTOR = 10;
 
 const readLocalStorage = (key: string): string | null => {
@@ -105,7 +105,7 @@ let persistChars = 0;
 let nextPersistAt = 0;
 let persistTimer: ReturnType<typeof setTimeout> | undefined;
 
-/** Logging MUST NOT throw into its caller, so details that JSON cannot hold are left out. */
+/** Logging MUST NOT throw into its caller. Details that JSON cannot hold are left out. */
 const toPersistLine = (entry: LogStoreEntry): string => {
   try {
     return JSON.stringify(entry);

@@ -49,6 +49,8 @@ The Oracle games do not expose item slots, seed counts, names, or location. [Sav
 
 ## Edit the save
 
+To open a save from the built-in Emulator, see [Other ways to open a save](edit-game-saves.md#other-ways-to-open-a-save). It also covers picking the game before you add the file.
+
 1. Open [Save Editor](https://rom-weaver.com/rom-save-editor).
 2. Add the save file. These games open without a game choice:
    - The Legend of Zelda
@@ -66,7 +68,7 @@ The Oracle games do not expose item slots, seed counts, names, or location. [Sav
 3. For the other games, select **Choose game profile**. Pick the game and the slot you saved in, such as **The Legend of Zelda: Oracle of Ages — Slot 1**. Then select **Open profile**.
 4. Check the integrity result. If checks block editing, restore a known-good backup.
 5. Change the fields, then select **Preview changes**.
-6. Select **Write edited copy**, then **Download edited copy**.
+6. Select **Write edited copy**. If the file did not save, select **Download edited copy**.
 
 Your original file stays unchanged. An empty slot cannot be edited; open the slot that holds your file.
 
@@ -76,7 +78,7 @@ Your original file stays unchanged. An empty slot cannot be edited; open the slo
 
 ## Test the edited save
 
-Load the copy in your emulator, or select **Choose ROM and test** to play it in the browser. [Test the edited copy](edit-game-saves.md#test-the-edited-copy) covers both.
+Load the copy in your emulator. Or select **Choose ROM and test** to play it in the browser. [Test the edited copy](edit-game-saves.md#test-the-edited-copy) covers both.
 
 ## Related
 

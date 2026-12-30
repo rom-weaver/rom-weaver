@@ -127,7 +127,10 @@ const DEFAULT_HDIFF_FIXTURE_URLS = {
 };
 const PATCH_CREATE_FORMAT_ALIASES = ROM_WEAVER_CREATE_PATCH_FORMAT_POLICY.aliases as Readonly<Record<string, string>>;
 const CONTAINER_CREATE_SPECIAL_FAILURE_EXPECTATIONS = new Map<string, RegExp>([
+  ["pbp", /PlayStation 1 Mode 2\/2352 CD images/i],
   ["rvz", /not a GameCube or Wii disc image/i],
+  ["wbfs", /not a Wii disc image/i],
+  ["xiso", /not an Xbox XDVDFS image/i],
 ]);
 const BROWSER_FORMAT_MATRIX_CONTAINER_ROUND_TRIP_FORMATS = ROM_WEAVER_CONTAINER_FORMATS.filter(
   (format) => format.capabilities.create && !CONTAINER_CREATE_SPECIAL_FAILURE_EXPECTATIONS.has(format.name),
@@ -486,7 +489,7 @@ type PatchFormatCaseContext = {
   threads: 1 | 2 | "auto";
 };
 
-/** Create a patch in one format and apply it, or check that the format fails the way it is expected to. */
+/** Create and apply a patch in one format, or check that it fails as expected. */
 const runPatchFormatCase = async (context: PatchFormatCaseContext) => {
   const { dir, expectations, format, inputs, runCommand, threads } = context;
   const { modified, modifiedPath, original, originalPath } = inputs;
@@ -572,13 +575,8 @@ const assertXdeltaApplyProgress = (events: readonly RomWeaverRunJsonEvent[]) => 
   for (const event of events) {
     const format = String(event?.format || "").toLowerCase();
     const percent = typeof event?.percent === "number" ? event.percent : null;
-    if (
-      event.command === "patch-apply" &&
-      event.status === "running" &&
-      event.stage === "apply" &&
-      format === "xdelta" &&
-      percent !== null
-    )
+    const isXdeltaApplyStage = event.command === "patch-apply" && event.stage === "apply" && format === "xdelta";
+    if (isXdeltaApplyStage && event.status === "running" && percent !== null)
       assert(
         percent >= 0 && percent < 100,
         `xdelta patch-apply running apply progress should stay below completion, got ${percent}`,

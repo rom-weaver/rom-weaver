@@ -5,8 +5,10 @@ const dispose = vi.fn();
 const stageSource = vi.fn();
 const stageSources = vi.fn();
 const loadIdentifyPackSelection = vi.fn();
+const loadIdentifyHackLinks = vi.fn(async (): Promise<unknown> => undefined);
 const loadIdentifyTitleIndex = vi.fn();
 const mapIdentifyTitleSearchMatches = vi.fn();
+const searchIdentifySerials = vi.fn(async (): Promise<unknown[]> => []);
 const invokeRomWeaverIdentifyHashWorker = vi.fn();
 const invokeRomWeaverIdentifyTitlesWorker = vi.fn();
 
@@ -21,9 +23,11 @@ class IdentifyDataUnavailableError extends Error {}
 
 vi.mock("../../src/platform/browser/identify-packs.ts", () => ({
   IdentifyDataUnavailableError,
+  loadIdentifyHackLinks,
   loadIdentifyPackSelection,
   loadIdentifyTitleIndex,
   mapIdentifyTitleSearchMatches,
+  searchIdentifySerials,
 }));
 
 vi.mock("../../src/lib/runtime/wasm-command-runtime.ts", () => ({
@@ -259,6 +263,53 @@ describe("identifyRom", () => {
 });
 
 describe("identifyChecks", () => {
+  it("does not load hack links for a caller that shows none", async () => {
+    loadIdentifyHackLinks.mockClear();
+    loadIdentifyPackSelection.mockResolvedValue({ packs: [{ blob: new Blob(["p"]), fileName: "1.pack" }] });
+    stageSources.mockResolvedValueOnce([{ cleanup: vi.fn().mockResolvedValue(undefined), filePath: "/db/1.pack" }]);
+    invokeRomWeaverIdentifyHashWorker.mockResolvedValue({ matches: [match("Known Game (USA)")], status: "matched" });
+
+    await identifyChecks({ checksums: { crc32: "deadbeef" } });
+
+    expect(loadIdentifyHackLinks).not.toHaveBeenCalled();
+  });
+
+  it("answers without hack links when their download stalls", async () => {
+    vi.useFakeTimers();
+    try {
+      loadIdentifyPackSelection.mockResolvedValue({ packs: [{ blob: new Blob(["p"]), fileName: "1.pack" }] });
+      loadIdentifyHackLinks.mockReturnValueOnce(new Promise(() => undefined));
+      stageSources.mockResolvedValueOnce([{ cleanup: vi.fn().mockResolvedValue(undefined), filePath: "/db/1.pack" }]);
+      invokeRomWeaverIdentifyHashWorker.mockResolvedValue({ matches: [match("Known Game (USA)")], status: "matched" });
+
+      const lookup = identifyChecks({ checksums: { crc32: "deadbeef" } }, { includeHackLinks: true });
+      await vi.advanceTimersByTimeAsync(5000);
+
+      await expect(lookup).resolves.toMatchObject({ status: "matched" });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("hands the staged hack links to the command apart from the database packs", async () => {
+    const cleanup = vi.fn().mockResolvedValue(undefined);
+    loadIdentifyPackSelection.mockResolvedValue({ packs: [{ blob: new Blob(["p"]), fileName: "1.pack" }] });
+    loadIdentifyHackLinks.mockResolvedValueOnce({ blob: new Blob(["{}"]), fileName: "rom-hack-links.json" });
+    stageSources
+      .mockResolvedValueOnce([{ cleanup, filePath: "/db/1.pack" }])
+      .mockResolvedValueOnce([{ cleanup, filePath: "/db/rom-hack-links.json" }]);
+    invokeRomWeaverIdentifyHashWorker.mockResolvedValue({ matches: [match("Known Game (USA)")], status: "matched" });
+
+    await identifyChecks({ checksums: { crc32: "deadbeef" } }, { includeHackLinks: true });
+
+    expect(invokeRomWeaverIdentifyHashWorker.mock.calls[0]?.[0]).toMatchObject({
+      databasePaths: ["/db/1.pack"],
+      hackLinksPath: "/db/rom-hack-links.json",
+      knownInputPaths: ["/db/1.pack", "/db/rom-hack-links.json"],
+    });
+    expect(cleanup).toHaveBeenCalledTimes(2);
+  });
+
   it("hands the checksums to the pack selection and stages only what it returns", async () => {
     loadIdentifyPackSelection.mockResolvedValue({
       packs: [{ blob: new Blob(["pack"]), fileName: "sony-playstation.pack", platform: "Sony PlayStation" }],
@@ -419,6 +470,35 @@ describe("identifyTitles", () => {
 
     await expect(identifyTitles("sonic")).rejects.toThrow("bad index");
     expect(cleanup).toHaveBeenCalledOnce();
+  });
+
+  it("lists a game ID's releases before the names and drops the repeated row", async () => {
+    loadIdentifyTitleIndex.mockResolvedValue({ blob: new Blob(["index"]), fileName: "title-index.json" });
+    stageSource.mockResolvedValue({ cleanup: vi.fn().mockResolvedValue(undefined), filePath: "/db/title-index.json" });
+    invokeRomWeaverIdentifyTitlesWorker.mockResolvedValue({ matches: [] });
+    const byName = [
+      { name: "Metal Gear Solid", platform: "Sony PlayStation", slug: "sony-playstation" },
+      { name: "Metal Gear", platform: "MSX", slug: "msx" },
+    ];
+    const byId = { ...byName[0], releases: ["Metal Gear Solid (USA) (Disc 1)"], serial: "SLUS-00594" };
+    mapIdentifyTitleSearchMatches.mockResolvedValue(byName);
+    searchIdentifySerials.mockResolvedValueOnce([byId]);
+
+    await expect(identifyTitles("SLUS-00594")).resolves.toEqual({ status: "ok", titles: [byId, byName[1]] });
+  });
+
+  it("does not report no match when the game ID index could not load", async () => {
+    loadIdentifyTitleIndex.mockResolvedValue({ blob: new Blob(["index"]), fileName: "title-index.json" });
+    stageSource.mockResolvedValue({ cleanup: vi.fn().mockResolvedValue(undefined), filePath: "/db/title-index.json" });
+    invokeRomWeaverIdentifyTitlesWorker.mockResolvedValue({ matches: [] });
+    mapIdentifyTitleSearchMatches.mockResolvedValue([]);
+    searchIdentifySerials.mockRejectedValueOnce(new IdentifyDataUnavailableError("game ID index is invalid"));
+
+    await expect(identifyTitles("SLUS-00594")).resolves.toEqual({
+      status: "unavailable",
+      titles: [],
+      unavailableReason: "game ID index is invalid",
+    });
   });
 
   it("reports a title-index load failure as unavailable", async () => {

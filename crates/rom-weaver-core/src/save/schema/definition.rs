@@ -41,7 +41,7 @@ impl FieldDefinition {
         self.mask = Some(value);
         self
     }
-    /// Sets the behavior. The group, text codec, and presentation set earlier stay unless
+    /// The group, text codec, and presentation set earlier stay unless
     /// `behavior` sets its own.
     pub fn behavior(mut self, mut behavior: field::FieldBehavior) -> Self {
         let earlier = self.behavior;

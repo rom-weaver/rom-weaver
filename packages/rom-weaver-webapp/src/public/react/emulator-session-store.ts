@@ -4,7 +4,6 @@ import type { BrowserMsu1Plan } from "../../platform/browser/browser-msu1-api.ts
 import type { RetainedRuntimeOutput } from "../../storage/vfs/types.ts";
 import { clearEmulatorSavePreview, PS2_MEMORY_CARD_ID } from "../../storage/browser/emulator-saves.ts";
 import { createStore } from "../../webapp/vanilla-store.ts";
-import { loadEmulatorRom, releaseLoadedEmulatorRom } from "./components/emulator-load-rom.ts";
 import { PS2_CORE } from "./components/emulatorjs.ts";
 
 type EmulatorSessionSource = "apply" | "local";
@@ -12,7 +11,7 @@ type EmulatorSessionSource = "apply" | "local";
 type EmulatorSessionEntry = {
   /** Names the game's save. Usually the ROM's SHA-1; see `saveIds`. */
   checksum?: string;
-  /** Set for a disc whose formats share a save: every ID of this file's saves, its own first. */
+  /** Set for a disc whose formats share a save. Lists every ID of this file's saves, its own first. */
   saveIds?: () => Promise<string[]>;
   id: string;
   fileName: string;
@@ -26,7 +25,13 @@ type EmulatorSessionEntry = {
   sizeBytes: number;
   expandedSizeBytes?: number;
   savePreviewRevision?: number;
+  /** See `LoadedEmulatorRom.gameCode`. */
+  gameCode?: string;
+  /** SHA-1 of the ROM that Apply patched to make this one. */
+  sourceSha1?: string;
   pendingMsu1Files?: File[];
+  /** The pack files that Apply last gave this entry. */
+  applyMsu1Files?: File[];
   msu1Pack?: BrowserMsu1Plan;
   /**
    * The playable bytes. The player mints a fresh object URL per mount from
@@ -61,8 +66,8 @@ const disposeMsu1Pack = (pack: BrowserMsu1Plan | undefined) => {
 };
 
 const disposeEntryResources = (entry: EmulatorSessionEntry, { currentGameId }: EmulatorSessionState) => {
-  // An entry that waits beside the current game MUST leave that game's preview alone, or the preview's saves
-  // would be stored over the real one.
+  // An entry waiting beside the current game MUST leave that game's preview alone.
+  // Otherwise the preview's saves would be stored over the real one.
   if (entry.id === currentGameId) {
     if (entry.core === PS2_CORE) clearEmulatorSavePreview(PS2_MEMORY_CARD_ID);
     else if (entry.checksum) clearEmulatorSavePreview(entry.checksum);
@@ -80,6 +85,9 @@ const setMsu1Files = (id: string, files: File[]) => {
   }));
 };
 
+const isSameFiles = (held: File[] | undefined, files: File[] | undefined) =>
+  held?.length === files?.length && (files ?? []).every((file, index) => file === held?.[index]);
+
 const finishMsu1Pack = (id: string, files: File[], pack?: BrowserMsu1Plan) => {
   let accepted = false;
   store.setState((state) => ({
@@ -87,7 +95,14 @@ const finishMsu1Pack = (id: string, files: File[], pack?: BrowserMsu1Plan) => {
       if (entry.id !== id || entry.pendingMsu1Files !== files) return entry;
       accepted = true;
       if (pack) disposeMsu1Pack(entry.msu1Pack);
-      return { ...entry, pendingMsu1Files: undefined, msu1Pack: pack ?? entry.msu1Pack };
+      // A pack that could not be read is read again the next time Apply gives the same files.
+      const isFailedApplyPack = !pack && isSameFiles(entry.applyMsu1Files, files);
+      return {
+        ...entry,
+        applyMsu1Files: isFailedApplyPack ? undefined : entry.applyMsu1Files,
+        pendingMsu1Files: undefined,
+        msu1Pack: pack ?? entry.msu1Pack,
+      };
     }),
   }));
   return accepted;
@@ -100,6 +115,17 @@ const removeMsu1Pack = (id: string) => {
       disposeMsu1Pack(entry.msu1Pack);
       return { ...entry, pendingMsu1Files: undefined, msu1Pack: undefined };
     }),
+  }));
+};
+
+/** Gives the entry the pack that Apply has now. The same files leave a running game as it is. */
+const applyMsu1Pack = (id: string, files: File[] | undefined) => {
+  const previous = store.getState().entries.find((entry) => entry.id === id)?.applyMsu1Files;
+  if (isSameFiles(previous, files)) return;
+  if (files) setMsu1Files(id, files);
+  else removeMsu1Pack(id);
+  store.setState((state) => ({
+    entries: state.entries.map((entry) => (entry.id === id ? { ...entry, applyMsu1Files: files } : entry)),
   }));
 };
 
@@ -124,8 +150,8 @@ const addEntry = (entry: EmulatorSessionEntry) => {
 let offerCounter = 0;
 
 /**
- * Keep a finished Apply result ready for Test. It becomes the current game only when no other game is open, so a
- * run that finishes never closes the game being played.
+ * Keep a finished Apply result ready for Test. It becomes the current game only if none is open.
+ * So a finished run never closes the game being played.
  */
 const offerApplyEntry = (entry: Omit<EmulatorSessionEntry, "id" | "offered" | "source">) => {
   offerCounter += 1;
@@ -151,8 +177,10 @@ const prepareEntry = async (id: string): Promise<Blob | null> => {
   if (!entry) return null;
   if (entry.blob) return entry.blob;
   if (!entry.artifact) return null;
-  // The retained output lives until the entry is disposed, so the player can read it from storage without a copy.
+  // The retained output lives until the entry is disposed. The player reads it from storage, not a copy.
   const blob = entry.artifact.getFile ? await entry.artifact.getFile() : await entry.artifact.getBlob();
+  // The app shell reads this store, so this file MUST NOT statically import the ROM loader.
+  const { loadEmulatorRom, releaseLoadedEmulatorRom } = await import("./components/emulator-load-rom.ts");
   const loaded = await loadEmulatorRom(blob, entry.fileName);
   // A prepared disc bundle MUST replace its source so EmulatorJS can load the generated playlist.
   const usesLoaded = loaded.expandedSizeBytes !== undefined;
@@ -172,6 +200,7 @@ const prepareEntry = async (id: string): Promise<Blob | null> => {
               blob: preparedBlob,
               checksum: loaded.checksum,
               saveIds: loaded.saveIds,
+              gameCode: loaded.gameCode,
               ...(usesLoaded && loaded.release ? { releaseRom: loaded.release } : {}),
               ...(loaded.expandedSizeBytes === undefined
                 ? {}
@@ -291,6 +320,7 @@ const getEmulatorSessionState = () => store.getState();
 export type { EmulatorSessionEntry };
 export {
   addEntry,
+  applyMsu1Pack,
   clearApplyEntries,
   dismissClosedGameNotice,
   disposeAllEntries,

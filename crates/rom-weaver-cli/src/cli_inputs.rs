@@ -48,7 +48,9 @@ pub(crate) fn decorate(command: Command) -> Command {
         })
         .mut_subcommand("playlist", |playlist| {
             decorate_many(playlist).mut_arg(FILE, |file| {
-                file.help("A game file; an alternative to -i, --input for a .lpl --output")
+                // The .lpl flags set the command's current heading, which a new arg would take.
+                file.help_heading(None)
+                    .help("A game file; an alternative to -i, --input for a .lpl --output")
             })
         })
         // Patches stay behind --patch so their order reads clearly; only the ROM
@@ -161,7 +163,7 @@ fn decorate_scalar(command: Command) -> Command {
         .group(input_forms())
 }
 
-/// `checksum` takes repeated `-i, --input`, or one or more `FILE`s (as a shell glob expands them).
+/// `checksum` takes repeated `-i, --input`, or `FILE`s as a shell glob expands them.
 fn decorate_checksum(command: Command) -> Command {
     let command = decorate_scalar(command).mut_arg("input", |arg| {
         arg.action(ArgAction::Append)

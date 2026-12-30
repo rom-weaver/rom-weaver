@@ -1491,6 +1491,7 @@ fn create_request(input: &Path, output: &Path) -> ContainerCreateRequest {
         codec: None,
         level: None,
         parent: None,
+        overwrite: false,
     }
 }
 
@@ -1829,6 +1830,7 @@ fn extract_cd_rejects_a_chd_whose_units_are_not_cd_frames() {
                 codec: None,
                 level: None,
                 parent: None,
+                overwrite: false,
             },
             &test_context(&dir),
         )
@@ -2006,4 +2008,75 @@ fn parse_cue_file_splits_a_shared_file_with_mixed_sector_sizes_like_chdman() {
         .map(|track| (track.file_offset_bytes, track.frames - track.pad_frames))
         .collect();
     assert_eq!(spans, [(0, 3), (3 * 2048, 2)]);
+}
+
+#[test]
+fn parse_disc_input_needs_a_whole_non_empty_biased_root_past_the_descriptors() {
+    for (label, root_sector, data_len) in [
+        ("empty root", 18_usize, 0_u32),
+        ("root length that is not whole sectors", 18, 1000),
+        ("root inside the volume descriptors", 10, 2048),
+    ] {
+        let dir = scratch_dir(&format!("gd-root-{root_sector}-{data_len}"));
+        let mut bytes = iso_disc_track(45000, b"");
+        let extent = 45000 + root_sector as u32;
+        let root = iso_root_record(extent, data_len, 0);
+        bytes[16 * 2048 + 156..16 * 2048 + 190].copy_from_slice(&root);
+        let at = root_sector * 2048;
+        bytes[at..at + 34].copy_from_slice(&root);
+        bytes[at + 34..at + 68].copy_from_slice(&iso_root_record(extent, data_len, 1));
+        write_file(&dir, "game.bin", &bytes);
+        let cue = write_file(
+            &dir,
+            "game.cue",
+            b"FILE \"game.bin\" BINARY\nTRACK 01 MODE1/2048\nINDEX 01 00:00:00\n",
+        );
+
+        assert_eq!(
+            ChdContainerHandler
+                .parse_disc_input(&cue)
+                .expect("parse as CD")
+                .kind,
+            DiscKind::CdRom,
+            "{label}"
+        );
+    }
+}
+
+#[test]
+fn gd_iso_root_record_rejects_extended_attributes() {
+    let mut record = iso_root_record(45018, 2048, 0);
+    assert_eq!(
+        ChdContainerHandler::gd_iso_root_record(&record, 0),
+        Some((45018, 2048))
+    );
+
+    record[1] = 1;
+
+    assert_eq!(ChdContainerHandler::gd_iso_root_record(&record, 0), None);
+}
+
+#[test]
+fn synthesized_gd_keeps_only_a_real_pregap_of_the_first_track() {
+    // (pregap frames, pregap has data) for track 1.
+    for (pregap_frames, pregap_has_data) in [(150, false), (0, true), (0, false)] {
+        let mut first = track(1, DiscTrackMode::Mode1Raw, 600, 0);
+        first.pregap_frames = pregap_frames;
+        first.pregap_has_data = pregap_has_data;
+        let mut high = track(2, DiscTrackMode::Mode1Raw, 600, 0);
+        high.pregap_has_data = true;
+
+        let layout = ChdContainerHandler
+            .synthesize_gd_from_cue_tracks(vec![first, high], 2)
+            .expect("synthesize a GD layout");
+
+        let case = format!("pregap {pregap_frames}, data {pregap_has_data}");
+        assert_eq!(layout.tracks[0].pregap_frames, pregap_frames, "{case}");
+        assert_eq!(
+            layout.tracks[0].pgtype_track_mode, pregap_has_data,
+            "{case}"
+        );
+        assert_eq!(layout.tracks[1].pregap_frames, 0, "{case}");
+        assert!(!layout.tracks[1].pgtype_track_mode, "{case}");
+    }
 }

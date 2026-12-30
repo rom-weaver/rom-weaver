@@ -18,7 +18,7 @@ The install scripts run the first check automatically; use this page to verify a
 Hash the file and query GitHub for this repository's SLSA build provenance for those bytes. This uses `curl` and a SHA-256 tool. It checks for a provenance record through GitHub's API; it does not validate the signature or restrict the signer to a particular workflow:
 
 ```bash
-file=rom-weaver-linux-x64-gnu.tar.gz
+file=rom-weaver-linux-x64-musl.tar.gz
 
 # macOS ships shasum rather than sha256sum. Probe the command because a failed
 # command in this pipeline can still leave the pipeline with a zero status.
@@ -71,7 +71,7 @@ An asset from a release cut before provenance was added correctly reports NOT VE
 The queries above trust GitHub's API response over TLS. To validate the attestation signature and identity, use `gh` with the repository restriction. Sign in to `gh` before these network lookups:
 
 ```bash
-gh attestation verify rom-weaver-linux-x64-gnu.tar.gz --repo rom-weaver/rom-weaver
+gh attestation verify rom-weaver-linux-x64-musl.tar.gz --repo rom-weaver/rom-weaver
 gh attestation verify oci://ghcr.io/rom-weaver/rom-weaver-cli:latest \
   --repo rom-weaver/rom-weaver
 ```
@@ -94,9 +94,9 @@ The install scripts run the digest query against the file they just downloaded. 
 | Nothing attested them - empty response or HTTP 404 | **refuses** |
 | The check could not run - offline, rate-limited, 5xx | warns, installs |
 
-The identify data and documentation archives get the same query, after it installs the binary:
+The documentation archive gets the same query, after the script installs the binary. The identify data gets the same query when the script downloads it. That happens only for an older release whose binary lacks it:
 
-- A definite negative for the identify data skips the data and keeps the install going. Run `rom-weaver setup` to add it.
+- A definite negative for the identify data skips it and keeps the install going. Run `rom-weaver setup` to install it.
 - A definite negative for the documentation archive stops the script, with the binary already installed.
 
 [Why an unanswered check installs anyway](../explanation/release-provenance.md#why-an-unanswered-check-installs-anyway) covers the reasoning behind that last row. Every refusal prints the way past it:
@@ -109,4 +109,12 @@ sh -c 'curl -fsSL \
 
 The assignment belongs on `sh`, not on `curl`: putting it at the front of the pipeline sets it for the download and not for the script that reads the variable, so the install refuses again.
 
-Going the other way, `ROM_WEAVER_REQUIRE_ATTESTATION=1` promotes the could-not-run warning to a refusal too, so a binary that could not be verified is not installed. Identify data that could not be verified is skipped, and an unverified documentation archive stops the script.
+In PowerShell, set the variable in the session, then run the script again:
+
+```powershell
+$env:ROM_WEAVER_SKIP_ATTESTATION = '1'
+irm https://raw.githubusercontent.com/rom-weaver/rom-weaver/main/install.ps1 | iex
+Remove-Item Env:ROM_WEAVER_SKIP_ATTESTATION
+```
+
+Setting `ROM_WEAVER_REQUIRE_ATTESTATION=1` also turns the could-not-run warning into a refusal. A binary that could not be verified is then not installed. Identify data that could not be verified is skipped, and an unverified documentation archive stops the script.

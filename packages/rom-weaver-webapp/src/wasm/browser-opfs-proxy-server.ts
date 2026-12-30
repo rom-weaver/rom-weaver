@@ -246,7 +246,7 @@ class OpfsProxyServer {
     return Boolean(this.shutdownControl && Atomics.load(this.shutdownControl, 0) > 0);
   }
 
-  /** Claim each slot with a pending request just before it is serviced, until the server stops. */
+  /** Claim each slot with a pending request just before servicing it, until the server stops. */
   private *claimRequestedSlots(slots: Iterable<OpfsProxyChannelSlot>): Generator<OpfsProxyChannelSlot, void> {
     for (const slot of slots) {
       if (!this.running || this.isShutdownRequested()) return;

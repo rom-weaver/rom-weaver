@@ -76,7 +76,11 @@ test("Test ROM plays loose and archived MSU-1 files in Snes9x and drops them on 
   await expect.poll(backdrop).toBe("red");
 
   const archive = await browserRuntime.compression.create({
-    entries: [data, track].map((file) => ({ file, fileName: file.name })),
+    // The last entry is what Finder adds to a ZIP.
+    entries: [
+      ...[data, track].map((file) => ({ file, fileName: file.name })),
+      { file: data, fileName: `__MACOSX/._${data.name}` },
+    ],
     format: "zip",
     options: { outputName: "Soundtrack.zip", threads: 1 },
   });
@@ -86,6 +90,13 @@ test("Test ROM plays loose and archived MSU-1 files in Snes9x and drops them on 
     selectFileInputs(picker, [pack]);
     await expect.poll(backdrop).toBe("green");
     expect(currentPlayer().EJS_gameName).toBe(stem);
+
+    // A pack that cannot be read leaves the running game as it is.
+    const running = currentPlayer();
+    selectFileInputs(picker, [new File(["not a ZIP"], "Broken.zip")]);
+    await expect.poll(() => screen.queryByRole("alert")?.textContent, { timeout: 30_000 }).toBeTruthy();
+    expect(currentPlayer()).toBe(running);
+    await expect.poll(backdrop).toBe("green");
   } finally {
     await archive.output.dispose();
   }

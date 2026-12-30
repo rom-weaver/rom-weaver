@@ -12,7 +12,15 @@ ActRaiser, Chrono Trigger, Donkey Kong Country, Donkey Kong Country 2: Diddy's K
 
 Sonic 3, Shining Force, and Soleil also use Game Tools Collection revision [`8fb075e7c130da9e72c3c46ec8efa447a252ad88`](https://github.com/RyudoSynbios/game-tools-collection/tree/8fb075e7c130da9e72c3c46ec8efa447a252ad88). Sonic 3 checksum and block rules follow [jcfields/sonic3-save-editor](https://gitlab.com/jcfields/sonic3-save-editor/-/blob/8b740b670ff8e46f7c35ff8fac98169efccfe3b9/save%20format.md).
 
-All profiles in these modules require explicit selection. Fresh-capable: Super Mario 64 Mario A, Mario Kart 64, and GoldenEye 007 File 1. Every other profile also needs a game-made template. Their definitions expose only the fields whose write and integrity rules are implemented. Omitted game data is not editable.
+The Game Tools Collection profiles named above require explicit selection. Many modules described below are recognized without one. [Games by platform](../../../../../../docs/reference/save-editor.md#games-by-platform) marks each game. Seven profiles can create a fresh save:
+
+- Super Mario World: the original definition and File 1
+- A Link to the Past: the original definition and File 1
+- Super Mario 64 Mario A
+- Mario Kart 64
+- GoldenEye 007 File 1
+
+Every other profile needs a game-made template. Their definitions expose only the fields whose write and integrity rules are implemented. Omitted game data is not editable.
 
 The Castlevania GBA, 1080° Snowboarding, Wario Land II, Yoshi's Story, and Link's Awakening modules also use revision `75ce8f848b628f202c50daa75d95dda58eb1f3a5`. Their module comments and the [source catalog](../../../../../../data/save-schemas/README.md) identify the layouts and write rules.
 
@@ -100,7 +108,7 @@ Super Mario 64 DS follows facts from [sm64ds-decomp](https://github.com/tangosde
 
 Sonic the Hedgehog CD follows the [save format notes](https://github.com/jcfieldsdev/sonic-cd-save-editor/blob/e43b4ac93d0b3975acf645f259424314e002c067/CD%20save%20format.md) of sonic-cd-save-editor. The backup RAM directory follows facts from [save-file-converter](https://github.com/euan-forrester/save-file-converter/tree/cbb550b59068227c7b53bb055e3c1e2d5b0531d2). No code is copied.
 
-Pikmin follows facts from [pikmin](https://github.com/projectPiki/pikmin/tree/9a2163626a269ae7c699fc195cf91a5ca791044d), Pikmin 2 from [pikmin2](https://github.com/projectPiki/pikmin2/tree/33278d4d1bae66b2acad12e02b9dfb9e84350285), and Mario Kart: Double Dash!! from [mkdd](https://github.com/doldecomp/mkdd/tree/0c3baef1ba96867f4ebbcdde02f7a43624224a85). No code is copied.
+Pikmin follows facts from [pikmin](https://github.com/projectPiki/pikmin/tree/9a2163626a269ae7c699fc195cf91a5ca791044d) and Pikmin 2 from [pikmin2](https://github.com/projectPiki/pikmin2/tree/33278d4d1bae66b2acad12e02b9dfb9e84350285). Mario Kart: Double Dash!! follows its [decompilation](https://github.com/doldecomp/mkdd/tree/0c3baef1ba96867f4ebbcdde02f7a43624224a85). No code is copied.
 
 Mario Party 4 follows facts from [marioparty4](https://github.com/mariopartyrd/marioparty4/tree/5b01c79b4910525e3fc5aa312eddd6d014e7f337), and Mario Party 5 from [marioparty5](https://github.com/mariopartyrd/marioparty5/tree/721f6ce7d0faf2f70f75e744665b060d184442dd). No code is copied.
 
@@ -114,7 +122,7 @@ Sonic Adventure and Sonic Adventure DX follow [Robert Hart's format notes](https
 
 Star Fox Adventures follows facts from [SFA-Decomp](https://github.com/zcanann/SFA-Decomp/tree/0c78175e0e339e2acf0ee2c9631c93c745075c6a), and Wave Race: Blue Storm from [wrbs-decomp](https://github.com/stuffed9/wrbs-decomp/tree/ea9b3586b5e47b93be7570286ebd75f8e097d625). No code is copied.
 
-The Legend of Zelda: Four Swords Adventures follows facts from [fsa](https://github.com/sh1ftmaker/fsa/tree/149e2d9990acaa898074eb3afae0f925060b040e), and Phantasy Star Online from [newserv](https://github.com/fuzziqersoftware/newserv/tree/4443ae975a291571f0cb8c5a99912eeaa2381d42). No code is copied.
+The Legend of Zelda: Four Swords Adventures follows facts from [fsa](https://github.com/sh1ftmaker/fsa/tree/149e2d9990acaa898074eb3afae0f925060b040e). Phantasy Star Online follows facts from [newserv](https://github.com/fuzziqersoftware/newserv/tree/4443ae975a291571f0cb8c5a99912eeaa2381d42). No code is copied.
 
 The Pokémon Mystery Dungeon: Explorers games follow facts from [SkyEditor](https://github.com/evandixon/SkyEditor.SaveEditor/tree/b351a59), [universal-save-editor](https://github.com/Lucasifium/universal-save-editor/tree/eb1c3d35b489c04e5fcd05b004aba149c754f937), [pmdsky-debug](https://github.com/UsernameFodder/pmdsky-debug/tree/f26d4835ffb3db4a27298b1fbbf260737b5ab239), and [pmd-sky](https://github.com/pret/pmd-sky/tree/0952645cc9ef21b19945f9c1fd36499704dabd81). Blue Rescue Team follows pmd-red for its layout. SkyEditor gives its USA and Europe differences and character codes. No code is copied.
 
@@ -181,8 +189,6 @@ Castlevania (Nintendo 64, Europe and USA) and The Legend of Zelda: Majora's Mask
 Holy Magic Century, Rayman 2, and Micro Machines 64 Turbo use revision [`ea24938c403e5e6b54a14d701b791f654080faa5`](https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/templates) of the same source and read their saves from Controller Pak notes. The shared Controller Pak slot mechanism joins one note per slot. Holy Magic Century omits the spirit and chest flags because they exceed the 4096-field limit. The note sizes for Rayman 2 and Micro Machines 64 Turbo are inferred from the upstream layout.
 
 The Mystical Ninja 2 USA and Europe and Blast Corps Controller Pak profiles use revision [`ea24938c403e5e6b54a14d701b791f654080faa5`](https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5/src/lib/templates) of the same source. The Mystical Ninja 2 note sizes are inferred from the slot layout. Blast Corps exposes the general and level fields and rewrites the level flag words on medal edits; the per-level pak times are not ported.
-
-Gex 64 is not included because its fields are password-encoded.
 
 The GameCube, PlayStation 2, Dreamcast, Wii, PSP, Nintendo 3DS, and PC modules use revision [`ea24938c403e5e6b54a14d701b791f654080faa5`](https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5). Each module comment links its `saveEditor` directory, and the [source catalog](../../../../../../data/save-schemas/README.md#gamecube-playstation-2-and-other-platform-profiles) lists the modules, profile counts, and accepted storage. These profiles require explicit selection or container recognition and a game-made template.
 
