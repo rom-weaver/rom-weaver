@@ -251,6 +251,31 @@ describe("Stop", () => {
     expect(screen.getByRole("button", { hidden: true, name: "Start from the beginning" })).toBeTruthy();
   });
 
+  it.each([
+    [
+      "written",
+      () => {
+        failStopWrite.reason = new Error("full");
+        return undefined;
+      },
+    ],
+    [
+      "taken",
+      () => () => {
+        throw new Error("no state");
+      },
+    ],
+  ])("marks the earlier place outdated when a new one cannot be %s", async (_case, fail) => {
+    await saveEmulatorStopState({ data: new Uint8Array([9]), gameId: SHA1, gameName: SHA1, label: "game.sfc" });
+    openView();
+    fireEvent.click(await screen.findByRole("button", { hidden: true, name: "Start from the beginning" }));
+    const { player } = await play(fail());
+    player.saveInGame([2, 3]);
+    pressStop();
+    expect(await screen.findByText(/Your place could not be saved/)).toBeTruthy();
+    expect((await readEmulatorSave(SHA1))?.stop?.outdated).toBe(true);
+  });
+
   it("keeps the game running when its in-game save cannot be stored, until Stop is pressed again", async () => {
     openView();
     const { frame, player } = await play();
