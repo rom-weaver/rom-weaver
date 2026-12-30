@@ -43,7 +43,7 @@ ZIP and 7z accept arbitrary file sets. CHD accepts CD, GD-ROM, and DVD disc imag
 
 1. Choose ZIP, 7z, CHD, CSO, ZSO, PBP, RVZ, or Z3DS.
 2. Enter the output filename without its extension.
-3. Open **Options** to change the codec or compression level. CSO and ZSO have neither setting.
+3. Open **Options** to change the codec or compression level. CSO and ZSO have a level setting but no codec setting.
 4. Select **Compress & download**. The output downloads when it is ready. For another copy, select **Download again**.
 
 ZIP and 7z output merge a multi-track CUE or GDI disc into one BIN and a CUE. For one BIN per track, turn on **Split BIN by track** in **Options**. See [merge or split BIN/CUE disc images](merge-bin-cue-browser.md). CHD and PBP read the disc as it is and have no split switch. A PBP keeps the added disc order for multi-disc games.
