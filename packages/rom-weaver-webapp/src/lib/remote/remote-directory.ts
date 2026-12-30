@@ -4,7 +4,7 @@
  */
 
 import { createLogger } from "../logging.ts";
-import { RemoteFetchError } from "./remote-file-fetch.ts";
+import { RemoteFetchError, openRemoteResponse } from "./remote-file-fetch.ts";
 
 const logger = createLogger("remote-directory");
 
@@ -326,24 +326,24 @@ const readRemoteFile = async (
   url: string,
   { maxBytes, signal }: { maxBytes: number; signal?: AbortSignal },
 ): Promise<Uint8Array | null> => {
-  const headers = new Headers();
-  if (source.authorization) headers.set("Authorization", source.authorization);
+  let response: Response;
   try {
-    const response = await fetch(url, { cache: "no-store", credentials: "omit", headers, mode: "cors", signal });
-    if (response.status === 404) return null;
-    if (!response.ok) {
-      throw new RemoteFetchError("http", url, `download failed with HTTP ${response.status}`, response.status);
-    }
-    const tooLarge = () => new RemoteFetchError("too-large", url, "the file on the server is too large");
-    if (Number(response.headers.get("Content-Length")) > maxBytes) throw tooLarge();
-    const bytes = new Uint8Array(await response.arrayBuffer());
-    if (bytes.byteLength > maxBytes) throw tooLarge();
-    return bytes;
+    response = await openRemoteResponse(url, signal, source.authorization);
   } catch (error) {
-    if (error instanceof RemoteFetchError) throw error;
+    if (error instanceof RemoteFetchError && error.status === 404) return null;
+    throw error;
+  }
+  const tooLarge = () => new RemoteFetchError("too-large", url, "the file on the server is too large");
+  if (Number(response.headers.get("Content-Length")) > maxBytes) throw tooLarge();
+  let bytes: Uint8Array;
+  try {
+    bytes = new Uint8Array(await response.arrayBuffer());
+  } catch (error) {
     if (signal?.aborted) throw new RemoteFetchError("aborted", url, "download aborted");
     throw new RemoteFetchError("blocked", url, `the host did not allow the download: ${String(error)}`);
   }
+  if (bytes.byteLength > maxBytes) throw tooLarge();
+  return bytes;
 };
 
 /**

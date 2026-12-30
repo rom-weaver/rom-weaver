@@ -33,6 +33,7 @@ import {
   useEmulatorSession,
   type EmulatorSessionEntry,
 } from "./emulator-session-store.ts";
+import { reconcileRemoteLaunch } from "./remote-launch-sync.ts";
 import { createEmulatorGameIdentity } from "./components/emulator-document.ts";
 import { EmulatorPlayerArea, PlayerHeaderButtons } from "./emulator-player.tsx";
 import { usePlayerToast } from "./emulator-player-toast.tsx";
@@ -101,7 +102,7 @@ import { useRomWeaverAssetBaseUrl, useRomWeaverSettings, useUiLocalizer } from "
 import { getErrorCode } from "../../presentation/errors.ts";
 import type { RemoteEntry } from "../../lib/remote/remote-directory.ts";
 import { rememberRemoteKept } from "../../lib/remote/remote-kept.ts";
-import { isSaveSyncEnabled, readSaveSyncNotice, subscribeSaveSyncNotice } from "../../lib/remote/save-sync-state.ts";
+import { readSaveSyncNotice, subscribeSaveSyncNotice } from "../../lib/remote/save-sync-state.ts";
 import { keepTestRom } from "../../storage/browser/kept-roms.ts";
 import type { LocalFolderRomEntry } from "../../storage/browser/local-folder-index.ts";
 import { reconcileLocalFolderSavesOnLaunch } from "../../storage/browser/local-folder-save-sync.ts";
@@ -187,21 +188,6 @@ const reconcileLocalFolderLaunch = async (
     saveId: target.saveId,
     stemCollision: localEntry.stemCollision,
   });
-  stopIfCancelled();
-};
-
-/** Loaded only with sync on. A failure to load it MUST NOT stop the game. */
-const reconcileRemoteLaunch = async (
-  target: { core: string; fileName: string; saveId: string },
-  stopIfCancelled: () => void,
-): Promise<void> => {
-  if (!isSaveSyncEnabled()) return;
-  try {
-    const { syncRemoteSavesOnLaunch } = await import("../../storage/browser/remote-save-sync.ts");
-    await syncRemoteSavesOnLaunch({ core: target.core, name: target.fileName, saveId: target.saveId });
-  } catch (error) {
-    console.warn("[save-sync] could not sync before the game started", error);
-  }
   stopIfCancelled();
 };
 
@@ -1093,7 +1079,8 @@ const EmulatorTestView = ({
           { core, fileName: loaded.fileName, saveId: loadedSaveId },
           stopIfCancelled,
         );
-        await reconcileRemoteLaunch({ core, fileName: loaded.fileName, saveId: loadedSaveId }, stopIfCancelled);
+        await reconcileRemoteLaunch({ core, fileName: loaded.fileName, saveId: loadedSaveId });
+        stopIfCancelled();
         const held = await readPendingTestSaves();
         stopIfCancelled();
         const saveCore = getSaveTargetCore(core, loaded.platform);

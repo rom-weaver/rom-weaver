@@ -10,6 +10,7 @@ import {
   applyMsu1Pack,
 } from "./emulator-session-store.ts";
 import { prepareEmulatorAudioContext, requestEmulatorStartFromUserAction } from "./emulator-audio-context.ts";
+import { syncEntryBeforeLaunch } from "./remote-launch-sync.ts";
 import { createEmulatorGameIdentity } from "./components/emulator-document.ts";
 import { loadEmulatorRom, releaseLoadedEmulatorRom, renameRomToOutput } from "./components/emulator-load-rom.ts";
 import { loadedRomStorageFields } from "./components/loaded-rom-entry.ts";
@@ -97,15 +98,20 @@ export const EmulatorJsAction = ({
     );
   }
   const packFiles = core === "snes" && msu1Files?.length ? msu1Files : undefined;
-  /** Starts the game that Apply already kept for Test. */
-  const startRetainedEntry = (retained: ReturnType<typeof findRetainedEntry>) => {
+  /** Starts a game kept for Test, after its saves are in step with the server. */
+  const startRetainedEntry = async (
+    retained: ReturnType<typeof findRetainedEntry>,
+    request: ReturnType<typeof beginOpen>,
+  ) => {
     if (!retained?.checksum) throw new Error(localizer.message("ui.apply.emulator.missingChecksum"));
     const { gameName } = createEmulatorGameIdentity({
       checksum: retained.checksum,
       core: retained.core,
       fileName: retained.fileName,
     });
+    // Audio is unlocked here, while the click still counts.
     prepareEmulatorAudioContext(gameName);
+    if (!(await syncEntryBeforeLaunch(retained, request.isNewest))) return;
     applyMsu1Pack(retained.id, packFiles);
     setCurrentGame(retained.id);
     requestEmulatorStartFromUserAction(gameName);
@@ -116,14 +122,14 @@ export const EmulatorJsAction = ({
     try {
       const retained = findRetainedEntry(fileName);
       if (retained?.checksum) {
-        startRetainedEntry(retained);
+        await startRetainedEntry(retained, request);
         return;
       }
       if (retained) {
         prepareEmulatorAudioContext();
         releaseLargeEntries();
         await prepareEntry(retained.id);
-        if (request.isNewest()) startRetainedEntry(findRetainedEntry(fileName));
+        if (request.isNewest()) await startRetainedEntry(findRetainedEntry(fileName), request);
         return;
       }
       prepareEmulatorAudioContext();
@@ -149,11 +155,7 @@ export const EmulatorJsAction = ({
         source: "apply" as const,
       };
       addEntry(entry);
-      const { gameName } = createEmulatorGameIdentity(entry);
-      prepareEmulatorAudioContext(gameName);
-      setCurrentGame(output.id);
-      requestEmulatorStartFromUserAction(gameName);
-      onSelectView?.("test");
+      await startRetainedEntry(entry, request);
     } catch (reason) {
       request.fail(getPrepareErrorMessage(reason, localizer));
     } finally {

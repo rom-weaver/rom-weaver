@@ -54,7 +54,7 @@ There are no analytics, advertising, or tracking scripts in the deployed app.
 
 If you open a sample workflow, a weave from a URL, or any other remote file, your browser fetches that one thing from wherever it lives, and that server sees the same ordinary request information.
 
-If you connect your own server, your browser contacts it only when you browse, search, play, open a file, or save to it. That includes opening **Add files** on any page. With alpha tools on, it also includes exporting a save with a WebDAV server set up. With save sync turned on, your browser also contacts the server when you start a game, store a save, change an emulator setting, or select **Sync now**. It reads and writes copies of your saves, save states, and emulator settings there. A search reads the names of all your folders and files. It keeps them in memory until you reload the page. The user name and password go to that server and nowhere else.
+If you connect your own server, your browser contacts it only when you browse, search, play, open a file, or save to it. That includes opening **Add files** on any page. With alpha tools on, it also includes exporting a save with a WebDAV server set up. With save sync turned on, your browser also contacts the server when you turn it on, start a game, store a save, change an emulator setting, or select **Sync now**. It reads and writes copies of your saves, save states, and emulator settings there. A search reads the names of all your folders and files. It keeps them in memory until you reload the page. The user name and password go to that server and nowhere else.
 
 ## Browser agents and MCP
 

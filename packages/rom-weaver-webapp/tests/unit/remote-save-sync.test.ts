@@ -11,11 +11,13 @@ import {
 } from "../../src/lib/remote/save-sync-state.ts";
 import {
   configureEmulatorSaveStorage,
+  copyEmulatorSaveSram,
   deleteEmulatorStateSlot,
   readEmulatorSave,
   readEmulatorStateSlot,
   saveEmulatorSram,
   saveEmulatorStateSlot,
+  undoEmulatorSaveCopy,
 } from "../../src/storage/browser/emulator-saves.ts";
 import {
   readEmulatorSettings,
@@ -23,7 +25,6 @@ import {
   setEmulatorAudio,
 } from "../../src/storage/browser/emulator-settings.ts";
 import {
-  decideSync,
   flushRemoteSaveSync,
   stopRemoteSaveSync,
   syncAllRemoteSaves,
@@ -127,25 +128,6 @@ afterEach(async () => {
   resetEmulatorSettingsCacheForTests();
   vi.unstubAllGlobals();
   delete document.documentElement.dataset.alphaToolsEnabled;
-});
-
-describe("deciding which copy to keep", () => {
-  const cursor = { sha256: "old", stamp: null };
-  it.each([
-    [null, null, undefined, "none"],
-    ["a", null, cursor, "push"],
-    [null, "a", undefined, "pull"],
-    [null, "old", cursor, "pull"],
-    [null, "old", { ...cursor, deleted: true as const }, "none"],
-    [null, "new", { ...cursor, deleted: true as const }, "pull"],
-    ["a", "a", undefined, "record"],
-    ["a", "old", cursor, "push"],
-    ["old", "a", cursor, "pull"],
-    ["a", "b", cursor, "conflict"],
-    ["a", "b", undefined, "conflict"],
-  ])("here %s and server %s", (local, server, seen, decision) => {
-    expect(decideSync(local, server, seen)).toBe(decision);
-  });
 });
 
 describe("syncing with a WebDAV server", () => {
@@ -273,5 +255,84 @@ describe("syncing with a WebDAV server", () => {
     await syncAllRemoteSaves();
     expect(writes).toEqual([]);
     expect(readSaveSyncNotice()).toMatchObject({ kind: "error", messageId: "ui.saveSync.unreadable" });
+  });
+
+  it("keeps an undone copy from coming back", async () => {
+    const [from, to] = [newSaveId(), newSaveId()];
+    await storeSram(from, "other");
+    await launch(to);
+    const copy = await copyEmulatorSaveSram({ from, label: "Game", to });
+    await flushRemoteSaveSync();
+    await undoEmulatorSaveCopy(copy);
+    await flushRemoteSaveSync();
+    await launch(to);
+    expect(await localSram(to)).toBeUndefined();
+  });
+
+  it("takes a PlayStation card that was erased on another device", async () => {
+    const saveId = newSaveId();
+    const card = (firstBlock: number) => {
+      const value = new Uint8Array(128 * 1024);
+      value.set([0x4d, 0x43]);
+      value[128] = firstBlock;
+      return value;
+    };
+    await saveEmulatorSram({ data: card(0x51), gameId: saveId, gameName: saveId, label: "Game" });
+    await syncRemoteSavesOnLaunch({ core: "psx", name: "Game.cue", saveId });
+    files.set(remote(saveId, "save.srm"), card(0xa1));
+    writes.length = 0;
+    await syncRemoteSavesOnLaunch({ core: "psx", name: "Game.cue", saveId });
+    expect(writes).toEqual([]);
+    expect((await readEmulatorSave(saveId))?.sram?.[128]).toBe(0xa1);
+  });
+
+  it("syncs the other files when one fails", async () => {
+    const [broken, fine] = [newSaveId(), newSaveId()];
+    await storeSram(broken, "one");
+    await storeSram(fine, "two");
+    vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) =>
+      init?.method === "PUT" && String(input).includes(broken)
+        ? Promise.resolve(new Response(null, { status: 500 }))
+        : serve(input, init),
+    );
+    await syncAllRemoteSaves();
+    expect(text(files.get(remote(fine, "save.srm")))).toBe("two");
+    expect(readSaveSyncNotice()?.kind).toBe("error");
+  });
+
+  it("leaves the save of the game in the player alone", async () => {
+    const saveId = await diverge();
+    files.set(remote(saveId, "save.srm"), bytes("first"));
+    await syncAllRemoteSaves();
+    files.set(remote(saveId, "save.srm"), bytes("newer"));
+    await syncAllRemoteSaves({ runningSaveId: saveId });
+    expect(await localSram(saveId)).toBe("device");
+    await syncAllRemoteSaves();
+    expect(await localSram(saveId)).toBe("newer");
+  });
+
+  it("starts a game after 20 seconds while another sync still waits for the server", async () => {
+    const saveId = newSaveId();
+    await storeSram(saveId, "device");
+    let release: () => void = () => undefined;
+    const stalled = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      await stalled;
+      return serve(input, init);
+    });
+    const deadline = new AbortController();
+    const timeout = vi
+      .spyOn(AbortSignal, "timeout")
+      .mockImplementation((ms) => (ms === 20_000 ? deadline.signal : new AbortController().signal));
+    const first = syncAllRemoteSaves();
+    const second = launch(saveId);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    deadline.abort();
+    await second;
+    release();
+    await first;
+    timeout.mockRestore();
   });
 });

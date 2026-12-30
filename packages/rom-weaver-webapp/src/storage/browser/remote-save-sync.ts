@@ -1,13 +1,13 @@
 /**
  * Keeps in-game saves, save states, and emulator settings the same here and on the visitor's WebDAV server.
  *
- * Every file has a cursor: its contents when both copies last agreed. Only the side that changed since then
- * overwrites the other. When both changed, nothing is written until the visitor picks a copy, and the other one
- * stays on the server under a conflict name. The server is read right before each write.
+ * Every file has a cursor: the SHA-256 of its contents when both copies last agreed. Only the side that changed since
+ * then overwrites the other. When both changed, nothing is written until the visitor picks a copy, and the other one
+ * stays on the server under a conflict name. Each folder is listed once per sync run, so a change another device
+ * makes after that listing is not seen before this device writes.
  */
 
 import { createLogger } from "../../lib/logging.ts";
-import { sha256Hex } from "../../lib/identify/sha256-hex.ts";
 import {
   listRemoteFolder,
   makeRemoteFolders,
@@ -34,7 +34,6 @@ import {
   isEmptySram,
   isEmulatorSaveStorageEnabled,
   isErasedPsxCard,
-  isPs2MemoryCard,
   listEmulatorSaveSha1s,
   PS2_MEMORY_CARD_ID,
   readEmulatorSave,
@@ -53,7 +52,14 @@ import {
 } from "./emulator-settings.ts";
 import { createDefaultEmulatorSettingsStore, parseEmulatorSettingsExport } from "./emulator-settings-schema.ts";
 import { EMULATOR_STATE_SLOTS } from "./emulator-state-slots.ts";
-import { coreSyncsSram, formatConflictFileName, formatSaveFileName } from "./local-folder-save-sync.ts";
+import {
+  coreSyncsSram,
+  formatConflictFileName,
+  formatConflictStamp,
+  formatSaveFileName,
+  hashBytes,
+  isValidDiskSram,
+} from "./local-folder-save-sync.ts";
 
 const logger = createLogger("remote-save-sync");
 const LOCK_NAME = "rom-weaver-remote-save-sync";
@@ -85,6 +91,8 @@ type SyncItem = {
   digest: (bytes: Uint8Array) => Promise<string>;
 };
 
+const itemKey = ({ folder, fileName }: SyncItem) => `${folder}${fileName}`;
+
 type SyncDecision = "none" | "record" | "push" | "pull" | "conflict";
 
 /** Which copy changed since both last agreed. */
@@ -95,8 +103,6 @@ const decideSync = (local: string | null, server: string | null, cursor: SyncCur
   if (cursor?.sha256 === server) return "push";
   return cursor?.sha256 === local ? "pull" : "conflict";
 };
-
-const hashBytes = (bytes: Uint8Array): Promise<string> => sha256Hex(new Uint8Array(bytes));
 
 const sortKeys = (value: unknown): unknown => {
   if (Array.isArray(value)) return value.map(sortKeys);
@@ -155,7 +161,7 @@ const withPull = async (saveId: string, action: () => Promise<unknown>) => {
 
 const inspectSram = (saveId: string, bytes: Uint8Array): ReturnType<SyncItem["inspect"]> => {
   if (bytes.byteLength === 0 || isEmptySram(bytes)) return "blank";
-  return saveId === PS2_MEMORY_CARD_ID && !isPs2MemoryCard(bytes) ? "foreign" : "ok";
+  return isValidDiskSram(saveId, bytes) ? "ok" : "foreign";
 };
 
 const sramItem = (saveId: string, name: string | undefined): SyncItem => {
@@ -211,12 +217,15 @@ const gameItems = (saveId: string, { name, sram }: { name?: string; sram: boolea
   return items;
 };
 
-const openConnection = (timeoutMs: number) => {
+/** Without `deadline`, each request gets its own time limit, so a large library does not run out of one. */
+const openConnection = (deadline?: AbortSignal) => {
   const server = readSyncServer();
   if (!(server && isSaveSyncEnabled())) return null;
   return {
     root: syncFolderPath(server),
-    signal: AbortSignal.timeout(timeoutMs),
+    get signal() {
+      return deadline ?? AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+    },
     source: {
       authorization: remoteAuthorization(server, readRemotePassword()),
       kind: server.kind,
@@ -253,16 +262,14 @@ const upload = async (
   await writeRemoteFile(connection.source, { data: new Blob([new Uint8Array(bytes)]), name, path }, connection.signal);
 };
 
-const conflictStamp = () => new Date().toISOString().replace(/[-:]/g, "").replace("T", "-").replace(/\..*$/, "");
-
 type ItemResult =
   | { status: "same" | "pushed" | "pulled" | "foreign" }
   | { status: "conflict"; conflict: SaveSyncConflict };
 
 /**
  * What tells one version of a server file from the next without reading it: the ETag. The container's own storage
- * gives none. There a large save state goes by its date and size. A small file is read each time, as two writes in
- * one second keep both.
+ * gives none. There a save state goes by its date
+ * and size. Other files are read each time, as two writes in one second can share a date.
  */
 const versionStamp = ({ part }: SyncItem, { etag, modifiedAt, size }: RemoteEntry): string | null => {
   if (etag) return etag;
@@ -294,7 +301,9 @@ const readServerCopy = async (task: ItemTask): Promise<ServerCopy> => {
   if (!bytes) return { sha: null };
   const kind = item.inspect(bytes);
   if (kind === "foreign") return { foreign: true, sha: null };
-  return kind === "ok" ? { bytes, sha: await item.digest(bytes) } : { bytes, sha: null };
+  // A card erased in-game on another device is a change, as it is here.
+  const counts = kind === "ok" || Boolean(cursor && item.part === "sram" && isErasedPsxCard(bytes));
+  return { bytes, sha: counts ? await item.digest(bytes) : null };
 };
 
 const agreed = ({ entry, item, key }: ItemTask, sha256: string) =>
@@ -324,7 +333,7 @@ const settleConflict = async (
   const { connection, entry, item, key, listing } = task;
   const dropped = keep === "device" ? server.bytes : local?.bytes;
   if (keep && local && server.bytes && dropped) {
-    const name = item.conflictFileName(conflictStamp());
+    const name = item.conflictFileName(formatConflictStamp());
     await upload(connection, listing, { bytes: dropped, folder: item.folder, name });
     return keep === "device" ? sendLocal(task, local) : takeServer(task, server);
   }
@@ -347,12 +356,11 @@ const readLocalCopy = async ({ cursor, item }: ItemTask): Promise<LocalCopy> => 
  * conflict.
  */
 const syncItem = async (
-  connection: Connection,
-  listing: Listing,
-  item: SyncItem,
+  file: Pick<ItemTask, "connection" | "listing" | "item">,
   { pull, keep }: { pull: boolean; keep?: "device" | "server" },
 ): Promise<ItemResult> => {
-  const key = `${item.folder}${item.fileName}`;
+  const { connection, listing, item } = file;
+  const key = itemKey(item);
   const entry = listing.files.get(item.fileName);
   const task: ItemTask = { connection, cursor: readSyncCursor(key), entry, item, key, listing };
   const server = await readServerCopy(task);
@@ -368,39 +376,72 @@ const syncItem = async (
 
 type SyncSummary = {
   conflicts: SaveSyncConflict[];
-  pulled: number;
   foreign: string[];
+  /** The first file that could not be synced. The others still were. */
+  failure?: unknown;
+};
+
+type SyncOptions = {
+  keep?: "device" | "server";
+  pull: boolean;
+  /** A game in the player, whose saves must not be replaced under it. */
+  runningSaveId?: string;
+};
+
+/** A failure that every later file would meet too, so the run stops at it. */
+const endsRun = (error: unknown) => {
+  if (!(error instanceof RemoteFetchError)) return false;
+  const unreachable = error.kind === "aborted" || error.kind === "blocked";
+  const refused = error.status === 401 || error.status === 403;
+  return unreachable || refused;
 };
 
 const syncItems = async (
   connection: Connection,
   items: readonly SyncItem[],
-  options: { pull: boolean; keep?: "device" | "server" },
+  { keep, pull, runningSaveId }: SyncOptions,
 ): Promise<SyncSummary> => {
-  const summary: SyncSummary = { conflicts: [], foreign: [], pulled: 0 };
+  const summary: SyncSummary = { conflicts: [], foreign: [] };
   const listings = new Map<string, Listing>();
   for (const item of items) {
-    let listing = listings.get(item.folder);
-    if (!listing) {
-      listing = await listSyncFolder(connection, item.folder);
-      listings.set(item.folder, listing);
+    try {
+      let listing = listings.get(item.folder);
+      if (!listing) {
+        listing = await listSyncFolder(connection, item.folder);
+        listings.set(item.folder, listing);
+      }
+      const running = runningSaveId !== undefined && item.saveId === runningSaveId;
+      const result = await syncItem({ connection, item, listing }, { keep, pull: pull && !running });
+      if (result.status === "conflict") summary.conflicts.push(result.conflict);
+      if (result.status === "foreign") summary.foreign.push(itemKey(item));
+    } catch (error) {
+      if (endsRun(error)) throw error;
+      logger.warn("could not sync a file", { error: String(error), file: itemKey(item) });
+      summary.failure ??= error;
     }
-    const result = await syncItem(connection, listing, item, options);
-    if (result.status === "conflict") summary.conflicts.push(result.conflict);
-    if (result.status === "pulled") summary.pulled += 1;
-    if (result.status === "foreign") summary.foreign.push(`${item.folder}${item.fileName}`);
   }
   return summary;
 };
 
 let chain: Promise<unknown> = Promise.resolve();
 
-/** One sync at a time, across tabs where the browser has locks. */
-const inTurn = <T>(action: () => Promise<T>): Promise<T> => {
-  if (globalThis.navigator?.locks) return navigator.locks.request(LOCK_NAME, action) as Promise<T>;
-  const next = chain.then(action, action);
+/** One sync at a time, across tabs where the browser has locks. `deadline` also ends the wait for a turn. */
+const inTurn = <T>(action: () => Promise<T>, deadline?: AbortSignal): Promise<T> => {
+  if (globalThis.navigator?.locks) {
+    const options = deadline ? { signal: deadline } : {};
+    return navigator.locks.request(LOCK_NAME, options, action) as Promise<T>;
+  }
+  const guarded = () => {
+    deadline?.throwIfAborted();
+    return action();
+  };
+  const next = chain.then(guarded, guarded);
   chain = next.catch(() => undefined);
-  return next;
+  if (!deadline) return next;
+  const expired = new Promise<never>((_resolve, reject) => {
+    deadline.addEventListener("abort", () => reject(deadline.reason), { once: true });
+  });
+  return Promise.race([next, expired]);
 };
 
 const reportFailure = (error: unknown, saveId?: string) => {
@@ -413,8 +454,12 @@ const reportFailure = (error: unknown, saveId?: string) => {
   });
 };
 
-const reportSummary = ({ conflicts, foreign }: SyncSummary, saveId?: string): boolean => {
+const reportSummary = ({ conflicts, failure, foreign }: SyncSummary, saveId?: string): boolean => {
   const [fileName] = foreign;
+  if (failure && !conflicts.length) {
+    reportFailure(failure, saveId);
+    return false;
+  }
   if (conflicts.length) publishSaveSyncNotice({ kind: "conflict", messageId: "ui.saveSync.skipped", saveId });
   else if (fileName) {
     publishSaveSyncNotice({ kind: "error", messageId: "ui.saveSync.unreadable", saveId, values: { fileName } });
@@ -423,43 +468,48 @@ const reportSummary = ({ conflicts, foreign }: SyncSummary, saveId?: string): bo
 };
 
 /** Syncs `items`, then asks about the ones where both copies changed. */
-const syncAndAsk = async (items: readonly SyncItem[], timeoutMs: number): Promise<SyncSummary | null> => {
-  const run = (subset: readonly SyncItem[], keep?: "device" | "server") =>
-    inTurn(async () => {
-      // Opened inside the turn, so the time limit does not run while another sync holds it.
-      const connection = openConnection(timeoutMs);
-      return connection ? syncItems(connection, subset, { keep, pull: true }) : null;
-    });
-  const summary = await run(items);
+const syncAndAsk = async (
+  items: readonly SyncItem[],
+  { launch, runningSaveId }: { launch?: boolean; runningSaveId?: string },
+): Promise<SyncSummary | null> => {
+  const run = (subset: readonly SyncItem[], options: SyncOptions) => {
+    // A game start has one limit for the wait and every request. It starts again after the visitor answers.
+    const deadline = launch ? AbortSignal.timeout(LAUNCH_TIMEOUT_MS) : undefined;
+    return inTurn(async () => {
+      const connection = openConnection(deadline);
+      return connection ? syncItems(connection, subset, options) : null;
+    }, deadline);
+  };
+  const summary = await run(items, { pull: true, runningSaveId });
   if (!summary?.conflicts.length) return summary;
   const choice = await askSaveSyncChoice(summary.conflicts);
   if (choice === "later") return summary;
   const keys = new Set(summary.conflicts.map((conflict) => conflict.key));
   const settled = await run(
-    items.filter((item) => keys.has(`${item.folder}${item.fileName}`)),
-    choice,
+    items.filter((item) => keys.has(itemKey(item))),
+    { keep: choice, pull: true },
   );
   if (!settled) return summary;
-  return { conflicts: settled.conflicts, foreign: summary.foreign, pulled: summary.pulled + settled.pulled };
+  return { conflicts: settled.conflicts, failure: summary.failure ?? settled.failure, foreign: summary.foreign };
 };
 
 const waiting = new Set<string>();
 
 /** Sends a change made here. A change that is already queued is read once, when its turn comes. */
 const queuePush = (item: SyncItem): Promise<void> => {
-  const key = `${item.folder}${item.fileName}`;
+  const key = itemKey(item);
   if (waiting.has(key)) return Promise.resolve();
   waiting.add(key);
   return inTurn(async () => {
     waiting.delete(key);
-    const connection = openConnection(REQUEST_TIMEOUT_MS);
+    const connection = openConnection();
     if (connection) reportSummary(await syncItems(connection, [item], { pull: false }), item.saveId);
   }).catch((error) => reportFailure(error, item.saveId));
 };
 
-const markSlotDeleted = (saveId: string, slot: number) => {
-  const item = stateItem(saveId, slot, undefined);
-  const key = `${item.folder}${item.fileName}`;
+/** Keeps the server's copy of something removed here from being pulled back. */
+const markDeleted = (item: SyncItem) => {
+  const key = itemKey(item);
   return inTurn(async () => {
     const cursor = readSyncCursor(key);
     if (cursor) writeSyncCursor(key, { ...cursor, deleted: true });
@@ -475,7 +525,8 @@ const handleSaveEvent = (event: EmulatorSaveSyncEvent) => {
   if (event.kind === "sram") void queuePush(sramItem(event.gameId, undefined));
   else if (event.kind === "state") {
     if (event.gameId !== PS2_MEMORY_CARD_ID) void queuePush(stateItem(event.gameId, event.slot, undefined));
-  } else void markSlotDeleted(event.gameId, event.slot);
+  } else if (event.kind === "sram-removed") void markDeleted(sramItem(event.gameId, undefined));
+  else void markDeleted(stateItem(event.gameId, event.slot, undefined));
 };
 
 let settingsTimer: ReturnType<typeof setTimeout> | undefined;
@@ -527,7 +578,7 @@ const syncRemoteSavesOnLaunch = async ({
     await waitForPendingEmulatorSave();
     const saves = isEmulatorSaveStorageEnabled() ? gameItems(saveId, { name, sram: coreSyncsSram(core) }) : [];
     // Settings and the in-game save go first, so a slow server runs out of time on save states rather than them.
-    const summary = await syncAndAsk([settingsItem(), ...saves], LAUNCH_TIMEOUT_MS);
+    const summary = await syncAndAsk([settingsItem(), ...saves], { launch: true });
     if (summary) reportSummary(summary, saveId);
   } catch (error) {
     reportFailure(error, saveId);
@@ -535,7 +586,7 @@ const syncRemoteSavesOnLaunch = async ({
 };
 
 /** Syncs the settings and every game with a save on this device. */
-const syncAllRemoteSaves = async (): Promise<void> => {
+const syncAllRemoteSaves = async ({ runningSaveId }: { runningSaveId?: string } = {}): Promise<void> => {
   if (!isSaveSyncEnabled()) return;
   startRemoteSaveSync();
   try {
@@ -547,7 +598,7 @@ const syncAllRemoteSaves = async (): Promise<void> => {
         if (record) items.push(...gameItems(saveId, { name: record.label, sram: true }));
       }
     }
-    const summary = await syncAndAsk([settingsItem(), ...items], REQUEST_TIMEOUT_MS);
+    const summary = await syncAndAsk([settingsItem(), ...items], { runningSaveId });
     if (summary && reportSummary(summary)) {
       publishSaveSyncNotice({ kind: "synced", messageId: "ui.saveSync.synced" });
     }
@@ -556,11 +607,4 @@ const syncAllRemoteSaves = async (): Promise<void> => {
   }
 };
 
-export {
-  decideSync,
-  flushRemoteSaveSync,
-  startRemoteSaveSync,
-  stopRemoteSaveSync,
-  syncAllRemoteSaves,
-  syncRemoteSavesOnLaunch,
-};
+export { flushRemoteSaveSync, startRemoteSaveSync, stopRemoteSaveSync, syncAllRemoteSaves, syncRemoteSavesOnLaunch };

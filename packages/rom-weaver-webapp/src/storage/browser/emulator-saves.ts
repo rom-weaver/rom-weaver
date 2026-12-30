@@ -1007,6 +1007,8 @@ const undoEmulatorSaveCopy = async ({ gameId, previous }: EmulatorSaveCopy): Pro
   undoneCopies.add(gameId);
   clearEmulatorSavePreview(gameId);
   announceSaves(gameId);
+  // Before the restored blank card, which a sync that counts it sends after this.
+  if (!restoredSram || isEmptySram(new Uint8Array(restoredSram))) notifySaveSync({ gameId, kind: "sram-removed" });
   if (restoredSram) notifySaveSync({ data: new Uint8Array(restoredSram), gameId, kind: "sram" });
 };
 
@@ -2236,6 +2238,7 @@ type EmulatorSaveSyncEvent =
   | { kind: "adopted"; fromGameId: string; toGameId: string }
   | { kind: "sram"; gameId: string; data: Uint8Array }
   | { kind: "sram-conflict"; gameId: string }
+  | { kind: "sram-removed"; gameId: string }
   | { kind: "state"; gameId: string; slot: number; data: Uint8Array }
   | { kind: "state-deleted"; gameId: string; slot: number };
 
