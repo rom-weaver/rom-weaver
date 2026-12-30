@@ -82,6 +82,23 @@ pub struct IdentifyPlatformCatalogEntry {
     pub canonicalization_version: u32,
 }
 
+impl IdentifyPlatformCatalogEntry {
+    /// Whether both entries describe one platform: they name the same pack or share a name.
+    /// Sources spell a platform differently ("Atari - Jaguar CD" against "Atari Jaguar CD
+    /// Interactive Multimedia System"), and a catalog rejects a name claimed twice.
+    pub fn is_same_platform(&self, other: &Self) -> bool {
+        let names = |entry: &Self| {
+            std::iter::once(&entry.canonical_platform)
+                .chain(&entry.aliases)
+                .map(|name| normalize_platform_name(name))
+                .collect::<Vec<_>>()
+        };
+        let other_names = names(other);
+        self.pack_slug == other.pack_slug
+            || names(self).iter().any(|name| other_names.contains(name))
+    }
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct CatalogFile {
