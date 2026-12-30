@@ -110,11 +110,13 @@
     ],
     "Commodore Amiga CD32": [
       "amiga cd32",
-      "cd32"
+      "cd32",
+      "commodore cd32"
     ],
     "Commodore Amiga CDTV": [
       "amiga cdtv",
-      "cdtv"
+      "cdtv",
+      "commodore cdtv"
     ],
     "Fujitsu FM Towns series": [
       "fm towns"
@@ -189,11 +191,13 @@
     ],
     "NEC PC-98 series": [
       "pc-98",
-      "pc98"
+      "pc98",
+      "nec pc-98"
     ],
     "NEC PC-FX & PC-FXGA": [
       "pc-fx",
-      "pcfx"
+      "pcfx",
+      "nec pc-fx"
     ],
     "Namco - Sega - Nintendo Triforce": [
       "triforce"
@@ -205,7 +209,8 @@
       "neo geo cd",
       "ngcd",
       "neogeocd",
-      "neocd"
+      "neocd",
+      "snk neo geo cd"
     ],
     "Neo Geo Pocket": [
       "ngp"
@@ -346,7 +351,8 @@
       "palm"
     ],
     "Panasonic 3DO Interactive Multiplayer": [
-      "3do"
+      "3do",
+      "the 3do company 3do"
     ],
     "Philips CD-i": [
       "cd-i",

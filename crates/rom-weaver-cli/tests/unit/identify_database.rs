@@ -591,6 +591,19 @@ fn redump_platform_and_endpoint_lookups_normalize_the_system_name() {
         canonical_redump_platform("Nintendo GameCube"),
         Some("Nintendo GameCube")
     );
+    for (group_name, redump_name) in [
+        ("Commodore - CD32", "Commodore Amiga CD32"),
+        ("Commodore - CDTV", "Commodore Amiga CDTV"),
+        ("NEC - PC-98", "NEC PC-98 series"),
+        ("NEC - PC-FX", "NEC PC-FX & PC-FXGA"),
+        (
+            "The 3DO Company - 3DO",
+            "Panasonic 3DO Interactive Multiplayer",
+        ),
+        ("SNK - Neo Geo CD", "Neo Geo CD"),
+    ] {
+        assert_eq!(canonical_redump_platform(group_name), Some(redump_name));
+    }
     assert_eq!(canonical_redump_platform("Not A System"), None);
     assert_eq!(redump_endpoint("Sony PlayStation"), Some("psx"));
     assert_eq!(redump_endpoint("Nintendo Wii"), Some("wii"));
