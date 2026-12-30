@@ -38,7 +38,7 @@ Pour les images de disque dur ou BIN brut, choisissez **CHD** comme sortie d'**A
 1. Dans **Sortie**, choisissez **CHD**.
 2. Gardez le nom devant `.chd` ou saisissez un nouveau nom sans extension.
 3. Gardez les codecs par défaut, ou ouvrez **Options** pour modifier les réglages de compression.
-4. Sélectionnez **Compresser** et attendez le résultat.
+4. Sélectionnez **Compresser et télécharger** et attendez le résultat.
 5. Le fichier `.chd` se télécharge dès qu'il est prêt. S'il n'a pas été enregistré, sélectionnez le bouton **Télécharger**.
 
 Le sélecteur de sortie ne propose CHD que pour des entrées de disque compatibles. Changer une extension ne convertit pas le disque.
@@ -53,7 +53,7 @@ Un dump CD comporte souvent une feuille `.cue` et un fichier `.bin` par piste. U
 - `game (Track 1).bin`
 - `game (Track 2).bin`
 
-Ajoutez les trois fichiers dans **Entrées** et choisissez **CHD**. Saisissez `game` comme nom de sortie, puis sélectionnez **Compresser**. Les deux pistes se téléchargent dans `game.chd`.
+Ajoutez les trois fichiers dans **Entrées** et choisissez **CHD**. Saisissez `game` comme nom de sortie, puis sélectionnez **Compresser et télécharger**. Les deux pistes se téléchargent dans `game.chd`.
 
 Si la feuille nomme un seul `.bin`, ajoutez seulement ce fichier et le `.cue`.
 

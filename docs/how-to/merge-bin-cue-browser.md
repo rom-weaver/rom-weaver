@@ -21,7 +21,7 @@ Use **Split BIN by track** in Convert, Compress, or Extract. Off, a multi-track 
 2. Under **ROMs and files**, add the `.cue` sheet and every `.bin` track it names. Or use **Choose an ISO or CUE/BIN disc** on this page. You can also drop them here.
 3. In **Output**, choose **.bin/.cue**.
 4. Open **Options**. Leave **Split BIN by track** off to merge BIN tracks into one BIN. Leave it on to write one BIN per track. This also works when the `.cue` names one multi-track BIN.
-5. Select **Convert**. The CUE and BIN files download together as one ZIP. If it did not save, select the **Download** button. Select **Download again** for another copy.
+5. Select **Convert & download**. The CUE and BIN files download together as one ZIP. If it did not save, select the **Download** button. Select **Download again** for another copy.
 
 The output sheet takes its name from the input CUE. Convert writes one loose disc per run; process several discs in separate runs.
 
@@ -31,7 +31,7 @@ The output sheet takes its name from the input CUE. Convert writes one loose dis
 2. Add the `.cue` or `.gdi` sheet with every track file it names.
 3. In **Output**, choose `.zip` or `.7z`. These rewrite a multi-track CUE or GDI disc by default. The default layout is one BIN and a CUE.
 4. Open **Options**. Leave **Split BIN by track** off for one BIN and a CUE. Turn it on for one BIN per track. A GDI then stays a GDI with its track files.
-5. Select **Compress** and save the archive when it downloads. Unpack it before opening the disc.
+5. Select **Compress & download** and save the archive when it downloads. Unpack it before opening the disc.
 
 If the input already has the chosen layout, Compress keeps its file names.
 

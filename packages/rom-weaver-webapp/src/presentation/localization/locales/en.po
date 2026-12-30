@@ -3025,6 +3025,11 @@ msgstr "Compress"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.compress.runDownload"
+msgstr "Compress & download"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.containerCompressNote"
 msgstr "Compress can write {formats}. The rest are extract-only."
 
@@ -3177,6 +3182,11 @@ msgstr "Convert"
 #: src/presentation/localization/messages.ts
 msgid "ui.nav.short.convert"
 msgstr "Convert"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.runDownload"
+msgstr "Convert & download"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

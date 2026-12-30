@@ -31,7 +31,7 @@ For split Wii Backup File System (WBFS) discs on FAT32, add the `.wbfs` file. In
 1. In **Output**, pick a format. A raw file lists the formats it can be compressed to. A compressed file or archive lists **Raw / extracted**. A `.cia` file starts on [**CCI**](convert-cia-to-cci-browser.md).
 2. Change the output filename if you want.
 3. For a compressed format, open **Options** to change the codec or level.
-4. Select **Convert**.
+4. Select **Convert & download**.
 
 To change a patch's format, such as IPS to BPS, choose **Open in Create**. Then [convert the patch](convert-patch-format-browser.md) with its original ROM. Convert itself only packs a patch into ZIP or 7z.
 

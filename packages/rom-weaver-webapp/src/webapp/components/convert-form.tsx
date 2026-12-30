@@ -7,6 +7,7 @@ import { getFileNameWithoutExtension } from "../../lib/input/path-utils.ts";
 import { getLiteralFileNameExtension } from "../../lib/output/output-name-validation.ts";
 import { sanitizeTypedOutputName } from "../../lib/path-utils.ts";
 import type { Localizer } from "../../presentation/localization/index.ts";
+import { savesWithoutTap } from "../../platform/browser/browser-download.ts";
 import { formatByteSize } from "../../presentation/workflow-presentation.ts";
 import { buildOutputCompressionPanel } from "../../public/react/components/ds/compress-panel.tsx";
 import {
@@ -312,7 +313,7 @@ const ConvertOutputStep = ({
               busy || progress ? toRunProgress(progress, localizer.message("ui.convert.running"), onCancel) : undefined
             }
           >
-            {localizer.message("ui.convert.run")}
+            {localizer.message(savesWithoutTap() ? "ui.convert.runDownload" : "ui.convert.run")}
           </OutputRunAction>
         </>
       }

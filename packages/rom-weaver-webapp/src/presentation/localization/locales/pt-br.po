@@ -2929,6 +2929,11 @@ msgstr "Compactar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.compress.runDownload"
+msgstr "Compactar e baixar"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.containerCompressNote"
 msgstr "O Compactar grava {formats}. Os demais são só para extração."
 
@@ -3081,6 +3086,11 @@ msgstr "Converter"
 #: src/presentation/localization/messages.ts
 msgid "ui.nav.short.convert"
 msgstr "Converter"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.runDownload"
+msgstr "Converter e baixar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

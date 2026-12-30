@@ -42,7 +42,7 @@ Jika hanya ada satu BIN tanpa CUE, rom-weaver [memeriksa isinya](../../reference
 1. Di bagian **Output**, pilih **CHD**.
 2. Biarkan nama di sebelah `.chd` atau masukkan nama baru tanpa ekstensi. Misalnya, ketik `gim` untuk menghasilkan `gim.chd`.
 3. Gunakan pengaturan bawaan atau buka **Options** untuk memilih metode kompresi.
-4. Pilih **Compress** dan tunggu hingga proses selesai.
+4. Pilih **Compress & download** dan tunggu hingga proses selesai.
 5. Berkas `.chd` terunduh saat sudah siap. Jika tidak tersimpan, pilih tombol **Download**.
 
 ## Jika pilihan CHD tidak tersedia

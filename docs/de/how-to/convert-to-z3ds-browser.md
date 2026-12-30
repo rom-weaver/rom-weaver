@@ -26,7 +26,7 @@ Für eine ROM in ZIP, 7z oder einer bereits komprimierten 3DS-Datei füge diese 
 1. Wähle in **Ausgabe** den Eintrag **Z3DS**.
 2. Gib den Ausgabedateinamen ohne Endung ein.
 3. Behalte die Standard-Komprimierungsstufe bei oder öffne **Optionen**, um sie zu ändern.
-4. Wähle **Komprimieren** und warte auf das Ergebnis.
+4. Wähle **Komprimieren und herunterladen** und warte auf das Ergebnis.
 5. Die komprimierte Datei wird heruntergeladen, sobald sie fertig ist. Falls sie nicht gespeichert wurde, wähle **Herunterladen**.
 
 Die Z3DS-Option deckt alle unterstützten 3DS-Untertypen ab. Beispielsweise wird aus einer `.cia`-Eingabe die Datei `.zcia`, aus `.3dsx` wird `.z3dsx`.

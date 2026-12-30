@@ -95,6 +95,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.workflow.startOverTitle": msg({ id: "ui.workflow.startOverTitle", message: "Clear this page?" }),
   "ui.compress.run": msg({ id: "ui.compress.run", message: "Compress" }),
+  "ui.compress.runDownload": msg({ id: "ui.compress.runDownload", message: "Compress & download" }),
   "ui.hero.convertThesis": msg({ id: "ui.hero.convertThesis", message: "Convert ROMs and disc images in one step." }),
   "ui.hero.convertDescription": msg({
     id: "ui.hero.convertDescription",
@@ -118,6 +119,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.convert.patchAction": msg({ id: "ui.convert.patchAction", message: "Open in Create" }),
   "ui.convert.run": msg({ id: "ui.convert.run", message: "Convert" }),
+  "ui.convert.runDownload": msg({ id: "ui.convert.runDownload", message: "Convert & download" }),
   "ui.selection.selectAll": msg({ id: "ui.selection.selectAll", message: "Select all" }),
   "ui.selection.clearAll": msg({ id: "ui.selection.clearAll", message: "Clear all" }),
   "ui.selection.count": msg({ id: "ui.selection.count", message: "{selected} of {total} selected" }),

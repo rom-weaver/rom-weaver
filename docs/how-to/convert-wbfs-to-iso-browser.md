@@ -32,7 +32,7 @@ GameCube `.ciso` shares its extension with PSP CSO. The two use different layout
 1. Open [Convert](https://rom-weaver.com/convert-files).
 2. Under **ROMs and files**, add one `.wbfs`, `.gcz`, `.wia`, or GameCube `.ciso` file.
 3. In **Output**, keep **Raw / extracted** for an ISO. Change the filename if you want.
-4. Select **Convert**. The `.iso` downloads when it is ready. If it did not save, select the **Download** button.
+4. Select **Convert & download**. The `.iso` downloads when it is ready. If it did not save, select the **Download** button.
 
 For a whole `.wbfs` file, **Output** also offers `.rvz`. Convert does not chain steps. To turn a `.gcz`, `.wia`, or GameCube `.ciso` into RVZ, extract its ISO first. Then compress the ISO.
 
@@ -41,10 +41,10 @@ For a whole `.wbfs` file, **Output** also offers `.rvz`. Convert does not chain 
 1. Open [Compress](https://rom-weaver.com/compress-files) or [Convert](https://rom-weaver.com/convert-files).
 2. Add the extracted ISO.
 3. In **Output**, choose `.rvz`. An ISO offers `.rvz` only for a GameCube or Wii disc, including a trimmed ISO.
-4. Enter a filename if you want. Keep the compression settings, or open **Options** to change them. Then select **Compress** or **Convert**.
+4. Enter a filename if you want. Keep the compression settings, or open **Options** to change them. Then select **Compress & download** or **Convert & download**.
 5. Save the `.rvz` when the download finishes.
 
-A whole `.wbfs` can go straight to RVZ in Convert. Add it, choose `.rvz`, and select **Convert**. Convert offers `.rvz` for a whole `.wbfs` by extension. It reports an error if the file is not a valid WBFS disc.
+A whole `.wbfs` can go straight to RVZ in Convert. Add it, choose `.rvz`, and select **Convert & download**. Convert offers `.rvz` for a whole `.wbfs` by extension. It reports an error if the file is not a valid WBFS disc.
 
 In Compress, `.wbfs`, `.gcz`, `.wia`, and GameCube `.ciso` open like archives. Select the disc entry and choose **Add 1 file**, not **Keep packed**. Then choose `.rvz`. A split `.wbfs` set must first become an ISO.
 

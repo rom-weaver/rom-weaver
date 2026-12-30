@@ -30,7 +30,7 @@ Pour un disque dans ZIP, 7z ou un autre conteneur pris en charge, ajoutez le con
 1. Dans **Sortie**, choisissez **RVZ**.
 2. Saisissez le nom de sortie sans son extension.
 3. Gardez les réglages de compression par défaut, ou ouvrez **Options** pour changer le niveau ou la taille de bloc.
-4. Sélectionnez **Compresser** et attendez le résultat.
+4. Sélectionnez **Compresser et télécharger** et attendez le résultat.
 5. Le fichier `.rvz` se télécharge dès qu'il est prêt. S'il n'a pas été enregistré, sélectionnez le bouton **Télécharger**.
 
 La taille de bloc est de 131072 octets par défaut. Saisissez une puissance de deux entre 32768 et 1073741824 octets, par exemple 32768, 65536 ou 1048576. Les valeurs invalides affichent une erreur avant le début de la compression.

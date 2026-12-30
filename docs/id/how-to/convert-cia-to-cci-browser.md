@@ -19,7 +19,7 @@ Antarmuka aplikasi belum tersedia dalam bahasa Indonesia. Karena itu, nama tombo
 1. Buka [Convert](https://rom-weaver.com/convert-files).
 2. Tambahkan satu berkas `.cia`. Anda juga dapat meletakkannya di sini atau memakai **Choose a CIA file** di halaman ini.
 3. Di bagian **Output**, pertahankan **CCI**. Ubah nama berkas jika diinginkan.
-4. Pilih **Convert**.
+4. Pilih **Convert & download**.
 5. Berkas `.cci` terunduh saat sudah siap. Jika tidak tersimpan, pilih tombol **Download**.
 
 Untuk menyimpan `.cia` itu sendiri dalam berkas yang lebih kecil, pilih **.zcia**. Itu tidak membuat citra kartrid.

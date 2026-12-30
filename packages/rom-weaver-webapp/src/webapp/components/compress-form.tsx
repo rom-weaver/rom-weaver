@@ -7,6 +7,7 @@ import type { Disc } from "../../lib/disc/disc-model.ts";
 import { getFileNameWithoutExtension } from "../../lib/input/path-utils.ts";
 import { sanitizeTypedOutputName } from "../../lib/path-utils.ts";
 import { describeAgentSource, useAgentWorkflow } from "../agent/workflow-registry.ts";
+import { savesWithoutTap } from "../../platform/browser/browser-download.ts";
 import { formatByteSize } from "../../presentation/workflow-presentation.ts";
 import { buildOutputCompressionPanel } from "../../public/react/components/ds/compress-panel.tsx";
 import { Notice } from "../../public/react/components/ds/feedback.tsx";
@@ -194,7 +195,7 @@ const CompressOutputStep = ({
             onClick={() => (output ? void download() : onRun())}
             progress={busy ? toRunProgress(progress, localizer.message("ui.compress.running"), cancel) : undefined}
           >
-            {localizer.message("ui.compress.run")}
+            {localizer.message(savesWithoutTap() ? "ui.compress.runDownload" : "ui.compress.run")}
           </OutputRunAction>
         </>
       }

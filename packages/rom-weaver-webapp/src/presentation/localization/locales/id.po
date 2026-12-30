@@ -2910,6 +2910,11 @@ msgstr "Kompres"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.compress.runDownload"
+msgstr "Kompres & unduh"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.containerCompressNote"
 msgstr ""
 
@@ -3062,6 +3067,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.nav.short.convert"
 msgstr "Konversi"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.runDownload"
+msgstr "Konversi & unduh"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

@@ -36,7 +36,9 @@ const addFiles = (files: File[]) => {
 };
 const ready = async () =>
   waitFor(() =>
-    expect((screen.getByRole("button", { name: "Compress", exact: true }) as HTMLButtonElement).disabled).toBe(false),
+    expect(
+      (screen.getByRole("button", { name: "Compress & download", exact: true }) as HTMLButtonElement).disabled,
+    ).toBe(false),
   );
 
 describe("CompressForm", () => {
@@ -60,7 +62,7 @@ describe("CompressForm", () => {
     // CHD reads the disc as it is; ZIP writes it first.
     fireEvent.change(screen.getByRole("combobox", { name: "Output format" }), { target: { value: "zip" } });
     await ready();
-    fireEvent.click(screen.getByRole("button", { name: "Compress", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Compress & download", exact: true }));
     expect(await screen.findByRole("button", { name: /cancel/i })).toBeTruthy();
 
     await waitFor(() => expect(signal).toBeDefined());
@@ -78,6 +80,24 @@ describe("CompressForm", () => {
     expect(service.compressFiles).not.toHaveBeenCalled();
   });
 
+  // An installed iOS app saves only from a tap on the finished file.
+  it("promises no download on the run button of an installed iOS app", async () => {
+    vi.stubGlobal("navigator", {
+      maxTouchPoints: 5,
+      platform: "iPhone",
+      standalone: true,
+      userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)",
+    });
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    render(<CompressForm />);
+    addFiles([new File(["rom"], "game.sfc")]);
+
+    expect(await screen.findByRole("button", { name: "Compress", exact: true })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Compress & download" })).toBeNull();
+  });
+
   it("stages files, uses the shared options, and retains output until the input changes", async () => {
     const output = makeOutput();
     service.compressFiles.mockResolvedValue(output);
@@ -93,7 +113,7 @@ describe("CompressForm", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Compression level", exact: true }), {
       target: { value: "low" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Compress", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Compress & download", exact: true }));
     // The run saves by itself. Its tap is too old for an iOS share sheet, so this save is not interactive (#1893).
     expect(await screen.findByText("Done. release.zip is in your downloads.")).toBeTruthy();
     expect(output.saveAs.mock.calls).toEqual([[{ fileName: "release.zip" }]]);
@@ -129,7 +149,7 @@ describe("CompressForm", () => {
       service.compressFiles.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
       const { rerender, unmount } = render(<CompressForm pageDrop={drop(1, "one.sfc")} />);
       await ready();
-      fireEvent.click(screen.getByRole("button", { name: "Compress", exact: true }));
+      fireEvent.click(screen.getByRole("button", { name: "Compress & download", exact: true }));
       await waitFor(() => expect(service.compressFiles).toHaveBeenCalledOnce());
       const refused = drop(2, "two.sfc");
       rerender(<CompressForm pageDrop={refused} />);
@@ -149,7 +169,7 @@ describe("CompressForm", () => {
       expect(await screen.findByText("two.sfc")).toBeTruthy();
       service.compressFiles.mockResolvedValueOnce(makeOutput("both.zip"));
       await ready();
-      fireEvent.click(screen.getByRole("button", { name: "Compress", exact: true }));
+      fireEvent.click(screen.getByRole("button", { name: "Compress & download", exact: true }));
       await screen.findByText("Done. both.zip is in your downloads.");
       expect(service.compressFiles.mock.calls[1]?.[0].map((file: File) => file.name)).toEqual(["one.sfc", "two.sfc"]);
       unmount();
@@ -160,7 +180,7 @@ describe("CompressForm", () => {
       service.compressFiles.mockResolvedValueOnce(saving);
       const { rerender, unmount } = render(<CompressForm pageDrop={drop(1, "one.sfc")} />);
       await ready();
-      fireEvent.click(screen.getByRole("button", { name: "Compress", exact: true }));
+      fireEvent.click(screen.getByRole("button", { name: "Compress & download", exact: true }));
       const again = await screen.findByRole("button", { name: "Download one.zip again" });
       let saved: () => void = () => undefined;
       saving.saveAs.mockReturnValueOnce(new Promise<undefined>((resolve) => (saved = () => resolve(undefined))));
@@ -180,7 +200,7 @@ describe("CompressForm", () => {
       service.compressFiles.mockResolvedValueOnce(saving);
       const { rerender, unmount } = render(<CompressForm pageDrop={drop(1, "one.sfc")} />);
       await ready();
-      fireEvent.click(screen.getByRole("button", { name: "Compress", exact: true }));
+      fireEvent.click(screen.getByRole("button", { name: "Compress & download", exact: true }));
       await waitFor(() => expect(saving.saveAs).toHaveBeenCalledOnce());
       rerender(<CompressForm pageDrop={drop(2, "two.sfc")} />);
       expect(saving.dispose).not.toHaveBeenCalled();
@@ -212,7 +232,7 @@ describe("CompressForm", () => {
     const { unmount } = render(<CompressForm />);
     addFiles([new File(["rom"], "game.sfc")]);
     await ready();
-    fireEvent.click(screen.getByRole("button", { name: "Compress", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Compress & download", exact: true }));
     const download = await screen.findByRole("button", { name: /Download/ });
     // The form reports the finish in an effect that can run after the button appears.
     await waitFor(() => expect(finished).toHaveBeenCalledOnce());
@@ -239,7 +259,7 @@ describe("CompressForm", () => {
     render(<CompressForm />);
     addFiles([new File(["rom"], "game.sfc")]);
     await ready();
-    fireEvent.click(screen.getByRole("button", { name: "Compress", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Compress & download", exact: true }));
     expect(await screen.findByText("40%")).toBeTruthy();
     expect(screen.getByText("runtime details")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /cancel/i }));
@@ -279,7 +299,7 @@ describe("CompressForm", () => {
       render(<CompressForm />);
       addFiles([new File(["rom"], "game.sfc")]);
       await ready();
-      fireEvent.click(screen.getByRole("button", { name: "Compress", exact: true }));
+      fireEvent.click(screen.getByRole("button", { name: "Compress & download", exact: true }));
       const alert = await screen.findByRole("alert");
       expect(alert.textContent).toContain(message);
       expect(alert.textContent).not.toContain(engineText);
@@ -298,7 +318,7 @@ describe("CompressForm", () => {
     const { unmount } = render(<CompressForm />);
     addFiles([new File(["rom"], "game.sfc")]);
     await ready();
-    fireEvent.click(screen.getByRole("button", { name: "Compress", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Compress & download", exact: true }));
     await waitFor(() => expect(service.compressFiles).toHaveBeenCalledOnce());
     const signal = service.compressFiles.mock.calls[0]?.[1].signal as AbortSignal;
     unmount();
@@ -333,7 +353,7 @@ describe("CompressForm", () => {
       addFiles([new File(["rom"], "game.sfc")]);
       await ready();
       expect(screen.queryByRole("button", { name: "Clear and start over" })).toBeNull();
-      fireEvent.click(screen.getByRole("button", { name: "Compress", exact: true }));
+      fireEvent.click(screen.getByRole("button", { name: "Compress & download", exact: true }));
       await screen.findByRole("button", { name: /Download/ });
       const startOverButton = screen.getByRole("button", { name: "Clear and start over" });
       fireEvent.click(startOverButton);
@@ -502,7 +522,7 @@ describe("CompressForm", () => {
       ]);
       await ready();
       fireEvent.change(screen.getByRole("combobox", { name: "Output format" }), { target: { value: "pbp" } });
-      fireEvent.click(screen.getByRole("button", { name: "Compress", exact: true }));
+      fireEvent.click(screen.getByRole("button", { name: "Compress & download", exact: true }));
       await screen.findByText("Done. disc1.pbp is in your downloads.");
       expect(discRewrite.layOutDiscFiles).not.toHaveBeenCalled();
       expect(service.compressFiles).toHaveBeenCalledWith(
