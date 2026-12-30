@@ -1715,7 +1715,7 @@ describe("offline warm-up progress", () => {
   });
 });
 
-describe("the settings draft flow", () => {
+describe("the settings flow", () => {
   const openSettings = (container: HTMLElement) => {
     fireEvent.click(container.querySelector(".topbar-tools .settings-tool") as HTMLButtonElement);
     return waitFor(() => {
@@ -1743,7 +1743,7 @@ describe("the settings draft flow", () => {
     expect(called("onSelectView")).toHaveBeenCalledWith("patcher", { leaveEntryPage: true });
   });
 
-  it("re-stages the draft when the dialog's own Settings tab is chosen", async () => {
+  it("refreshes the fields when the dialog's own Settings tab is chosen", async () => {
     const { called, container } = await renderRoot({ settingsDialogOpen: true });
     await openSettings(container);
     const before = called("onOpenSettings").mock.calls.length;
@@ -1754,18 +1754,18 @@ describe("the settings draft flow", () => {
     expect(called("onOpenSettings").mock.calls.length).toBe(before + 1);
   });
 
-  it("runs the discard flow instead of closing the dialog outright", async () => {
+  it("closes through the settings controller rather than outright", async () => {
     const { called, container } = await renderRoot({ settingsDialogOpen: true });
     const dialog = await openSettings(container);
 
     fireEvent.keyDown(dialog, { key: "Escape" });
 
     expect(called("onCloseSettings")).toHaveBeenCalledTimes(1);
-    // The dialog stays up until the controller actually clears the draft.
+    // The dialog stays up until the controller actually closes the settings.
     expect(container.querySelector("dialog.log-dlg")).not.toBeNull();
   });
 
-  it("closes the dialog straight away when no draft is staged", async () => {
+  it("closes the dialog straight away when the settings are not open", async () => {
     const { called, container } = await renderRoot();
     fireEvent.click(container.querySelector(".desktop-runtime .sub-status") as HTMLButtonElement);
     const dialog = await waitFor(() => container.querySelector("dialog.log-dlg") as HTMLDialogElement);
@@ -1776,23 +1776,7 @@ describe("the settings draft flow", () => {
     await waitFor(() => expect(container.querySelector("dialog.log-dlg")).toBeNull());
   });
 
-  it("saves the draft from the dialog's Save control", async () => {
-    const { called, container } = await renderRoot({ settingsDialogOpen: true });
-    await openSettings(container);
-
-    const save = await waitFor(() => {
-      const button = Array.from(container.querySelectorAll<HTMLButtonElement>("button")).find(
-        (entry) => entry.textContent?.trim() === "Save",
-      );
-      if (!button) throw new Error("The settings tab rendered no Save control");
-      return button;
-    });
-    fireEvent.click(save);
-
-    expect(called("onSaveClose")).toHaveBeenCalledTimes(1);
-  });
-
-  it("applies an accent chosen in the dialog at once while other fields stay drafts", async () => {
+  it("sends an accent chosen in the dialog to its own action and other fields as edits", async () => {
     const { called, container } = await renderRoot({ settingsDialogOpen: true });
     await openSettings(container);
     const chip = await waitFor(() => {

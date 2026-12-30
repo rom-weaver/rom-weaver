@@ -16,9 +16,8 @@ let root;
 
 const SettingsHarness = () => {
   const [open, setOpen] = useState(false);
-  const [dirty, setDirty] = useState(false);
+  const [detailed, setDetailed] = useState(false);
   const [confirm, setConfirm] = useState(false);
-  const close = () => (dirty ? setConfirm(true) : setOpen(false));
   return createElement(
     "div",
     { className: "rw-app" },
@@ -27,29 +26,29 @@ const SettingsHarness = () => {
       ? createElement(LogDialog, {
           dockTabs: [{ dock: true, group: "patch", href: "#", icon: null, id: "apply", label: "Apply" }],
           initialTab: "settings",
-          onClose: close,
+          onClose: () => setOpen(false),
           onLevelChange: () => undefined,
+          onRestoreDefaults: () => setConfirm(true),
           open,
           settingsPanel: createElement("input", {
             "aria-label": "Detailed information",
-            checked: dirty,
-            onChange: (event) => setDirty(event.target.checked),
+            checked: detailed,
+            onChange: (event) => setDetailed(event.target.checked),
             type: "checkbox",
           }),
         })
       : null,
     createElement(ConfirmDialog, {
-      body: "Your saved settings will be kept.",
-      cancelLabel: "Keep editing",
-      confirmLabel: "Discard changes",
+      body: "The settings here return to their defaults.",
+      cancelLabel: "Cancel",
+      confirmLabel: "Reset settings",
       onCancel: () => setConfirm(false),
       onConfirm: () => {
         setConfirm(false);
-        setDirty(false);
-        setOpen(false);
+        setDetailed(false);
       },
       open: confirm,
-      title: "Discard settings changes?",
+      title: "Reset settings?",
     }),
   );
 };
@@ -67,7 +66,7 @@ afterEach(async () => {
 });
 
 const settings = () => page.getByRole("dialog", { name: "Settings", exact: true });
-const confirmation = () => page.getByRole("dialog", { name: "Discard settings changes?", exact: true });
+const confirmation = () => page.getByRole("dialog", { name: "Reset settings?", exact: true });
 
 const SettingsPanelHarness = ({ language = "en" }) => {
   const [draftSettings, setDraftSettings] = useState(() => ({ ...getDefaultSettings(), language }));
@@ -272,47 +271,58 @@ test("Settings help does not intercept adjacent field edges", async () => {
 });
 
 for (const method of ["Close", "Escape"]) {
-  test(`dirty Settings ${method} keeps its confirmation interactive in the native top layer`, async () => {
+  test(`changed Settings closes on ${method} without asking`, async () => {
     const opener = page.getByRole("button", { name: "Open Settings", exact: true });
     await opener.click();
     await page.getByRole("checkbox", { name: "Detailed information" }).click();
-    const close = settings().getByRole("button", { name: "Close", exact: true });
-    if (method === "Close") await close.click();
+    if (method === "Close") await settings().getByRole("button", { name: "Close", exact: true }).click();
     else await userEvent.keyboard("{Escape}");
 
-    await expect.element(confirmation()).toBeVisible();
-    const native = document.querySelector("dialog:modal");
-    const overlay = document.querySelector(".rw-modal");
-    expect(native.contains(overlay), "confirmation must share the native dialog's top layer").toBe(true);
-    expect(native.inert).toBe(false);
-    await expect.poll(() => overlay.contains(document.activeElement)).toBe(true);
-    await userEvent.keyboard("{Tab}");
-    await expect.element(confirmation().getByRole("button", { name: "Keep editing" })).toHaveFocus();
-    await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
-    await expect.element(confirmation().getByRole("button", { name: "Discard changes" })).toHaveFocus();
-
-    await confirmation().getByRole("button", { name: "Keep editing" }).click();
-    await expect.element(confirmation()).not.toBeInTheDocument();
-    await expect.element(settings()).toBeVisible();
-    await expect.element(page.getByRole("checkbox", { name: "Detailed information" })).toBeChecked();
-    await expect.poll(() => native.contains(document.activeElement)).toBe(true);
-    expect(native.querySelector(".dlg-frame").inert).toBe(false);
-
-    await close.click();
-    await expect.element(confirmation()).toBeVisible();
-    await userEvent.keyboard("{Escape}");
-    await expect.element(confirmation()).not.toBeInTheDocument();
-    await expect.element(settings()).toBeVisible();
-    await expect.element(close).toHaveFocus();
-
-    await close.click();
-    await confirmation().getByRole("button", { name: "Discard changes" }).click();
     await expect.element(settings()).not.toBeInTheDocument();
+    await expect.element(confirmation()).not.toBeInTheDocument();
     await expect.element(opener).toHaveFocus();
     await opener.click();
-    await expect.element(page.getByRole("checkbox", { name: "Detailed information" })).not.toBeChecked();
+    await expect.element(page.getByRole("checkbox", { name: "Detailed information" })).toBeChecked();
   });
 }
+
+test("Defaults keeps its confirmation interactive in the native top layer", async () => {
+  await page.getByRole("button", { name: "Open Settings", exact: true }).click();
+  await page.getByRole("checkbox", { name: "Detailed information" }).click();
+  const defaults = settings().getByRole("button", { name: "Defaults", exact: true });
+  await defaults.click();
+
+  await expect.element(confirmation()).toBeVisible();
+  const native = document.querySelector("dialog:modal");
+  const overlay = document.querySelector(".rw-modal");
+  expect(native.contains(overlay), "confirmation must share the native dialog's top layer").toBe(true);
+  expect(native.inert).toBe(false);
+  await expect.poll(() => overlay.contains(document.activeElement)).toBe(true);
+  await userEvent.keyboard("{Tab}");
+  await expect.element(confirmation().getByRole("button", { name: "Cancel" })).toHaveFocus();
+  await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+  await expect.element(confirmation().getByRole("button", { name: "Reset settings" })).toHaveFocus();
+
+  await confirmation().getByRole("button", { name: "Cancel" }).click();
+  await expect.element(confirmation()).not.toBeInTheDocument();
+  await expect.element(settings()).toBeVisible();
+  await expect.element(page.getByRole("checkbox", { name: "Detailed information" })).toBeChecked();
+  await expect.poll(() => native.contains(document.activeElement)).toBe(true);
+  expect(native.querySelector(".dlg-frame").inert).toBe(false);
+
+  await defaults.click();
+  await expect.element(confirmation()).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(confirmation()).not.toBeInTheDocument();
+  await expect.element(settings()).toBeVisible();
+  await expect.element(defaults).toHaveFocus();
+
+  await defaults.click();
+  await confirmation().getByRole("button", { name: "Reset settings" }).click();
+  await expect.element(confirmation()).not.toBeInTheDocument();
+  await expect.element(settings()).toBeVisible();
+  await expect.element(page.getByRole("checkbox", { name: "Detailed information" })).not.toBeChecked();
+});
 
 // Records every transform the page takes, so a close that animates first is caught.
 const watchTransforms = (frame) => {
@@ -327,33 +337,18 @@ const watchTransforms = (frame) => {
 };
 const nextFrame = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
-test("Close on a phone leaves the page in place while it opens the discard prompt", async () => {
+test("Defaults on a phone leaves the page in place while it asks", async () => {
   await page.viewport(390, 800);
   await page.getByRole("button", { name: "Open Settings" }).click();
   const transforms = watchTransforms(document.querySelector(".dlg-frame"));
 
-  await page.getByRole("checkbox", { name: "Detailed information" }).click();
-  await settings().getByRole("button", { name: "Close", exact: true }).last().click();
+  await settings().getByRole("button", { name: "Defaults", exact: true }).click();
   await expect.element(confirmation()).toBeVisible();
   await expect.element(settings()).toBeVisible();
   expect(transforms()).toEqual([]);
 });
 
-test("Discarding on a phone closes the page with no animation", async () => {
-  await page.viewport(390, 800);
-  await page.getByRole("button", { name: "Open Settings" }).click();
-  const transforms = watchTransforms(document.querySelector(".dlg-frame"));
-
-  await page.getByRole("checkbox", { name: "Detailed information" }).click();
-  await settings().getByRole("button", { name: "Close", exact: true }).last().click();
-  await expect.element(confirmation()).toBeVisible();
-  confirmation().getByRole("button", { name: "Discard changes" }).element().click();
-  await nextFrame();
-  expect(document.querySelector(".log-dlg")).toBeNull();
-  expect(transforms()).toEqual([]);
-});
-
-test("Close on a phone with nothing to discard closes the page with no animation", async () => {
+test("Close on a phone closes the page with no animation", async () => {
   await page.viewport(390, 800);
   await page.getByRole("button", { name: "Open Settings" }).click();
   const transforms = watchTransforms(document.querySelector(".dlg-frame"));
