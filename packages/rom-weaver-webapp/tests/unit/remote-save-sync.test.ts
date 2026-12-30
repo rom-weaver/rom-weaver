@@ -14,6 +14,7 @@ import {
   copyEmulatorSaveSram,
   deleteEmulatorStateSlot,
   readEmulatorSave,
+  saveEmulatorStopState,
   readEmulatorStateSlot,
   saveEmulatorSram,
   saveEmulatorStateSlot,
@@ -192,6 +193,18 @@ describe("syncing with a WebDAV server", () => {
     await storeSram(saveId, "played");
     await flushRemoteSaveSync();
     expect(text(files.get(remote(saveId, "save.srm")))).toBe("played");
+  });
+
+  it("marks the place kept by Stop as older once a newer save arrives", async () => {
+    const saveId = newSaveId();
+    await storeSram(saveId, "first");
+    await launch(saveId);
+    await saveEmulatorStopState({ data: bytes("first"), gameId: saveId, gameName: saveId, label: "Game" });
+    await launch(saveId);
+    expect((await readEmulatorSave(saveId))?.stop?.outdated).toBeUndefined();
+    files.set(remote(saveId, "save.srm"), bytes("second"));
+    await launch(saveId);
+    expect((await readEmulatorSave(saveId))?.stop?.outdated).toBe(true);
   });
 
   it("does not overwrite a server copy that changed during play", async () => {

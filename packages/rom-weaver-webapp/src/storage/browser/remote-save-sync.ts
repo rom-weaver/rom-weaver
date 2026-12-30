@@ -32,6 +32,7 @@ import {
   isErasedPsxCard,
   isEmulatorSaveInPlayer,
   listEmulatorSaveSha1s,
+  markEmulatorStopStateOutdated,
   PS2_MEMORY_CARD_ID,
   readEmulatorSave,
   readEmulatorStateSlot,
@@ -182,9 +183,14 @@ const sramItem = (saveId: string, name: string | undefined): SyncItem => {
     saveId,
     writeLocal: (bytes) =>
       withPull(saveId, async () => {
-        if (saveId === PS2_MEMORY_CARD_ID) return importPs2MemoryCard(bytes);
+        if (saveId === PS2_MEMORY_CARD_ID) {
+          await importPs2MemoryCard(bytes);
+          return;
+        }
         const label = (await readEmulatorSave(saveId))?.label || name || saveId;
-        return saveEmulatorSram({ data: bytes, gameId: saveId, gameName: saveId, label });
+        await saveEmulatorSram({ data: bytes, gameId: saveId, gameName: saveId, label });
+        // A stored place holds the save memory from before this one.
+        await markEmulatorStopStateOutdated(saveId);
       }),
   };
 };

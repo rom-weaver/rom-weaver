@@ -7,9 +7,11 @@ import {
   flushEmulatorPlayerSave,
   importEmulatorSavePart,
   listEmulatorRecentSaves,
+  markEmulatorStopStateOutdated,
   readEmulatorSave,
   registerEmulatorSaveBridge,
   replaceEmulatorSaveSram,
+  saveEmulatorStopState,
   setEmulatorSavePreview,
 } from "../../src/storage/browser/emulator-saves.ts";
 import { attachPlayer, createMemoryIndexedDb } from "./emulator-player-fixture.ts";
@@ -304,6 +306,19 @@ describe("a Resume", () => {
     player.runFrame();
     expect(player.posted("resumed")).toHaveLength(1);
     expect(player.canStop()).toBe(true);
+  });
+
+  it("of a place older than the stored save keeps what it saves apart", async () => {
+    await importSave([1, 2]);
+    await saveEmulatorStopState({ data: new Uint8Array([1, 2]), gameId: SHA1, gameName: SHA1, label: "game.sfc" });
+    await importSave([9, 8]);
+    await markEmulatorStopStateOutdated(SHA1);
+    const player = await play({ takeResumeState: () => new Uint8Array([1, 2]) });
+    await player.checks(2);
+    player.saveInGame([3, 4]);
+    await player.checks(2);
+    expect(await stored()).toEqual([9, 8]);
+    expect(await stored(`${SHA1}-conflict`)).toEqual([3, 4]);
   });
 
   it("is refused a stop state before the stored save is loaded, and during a save preview", async () => {

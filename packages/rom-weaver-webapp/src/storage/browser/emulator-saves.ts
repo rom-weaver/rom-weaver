@@ -109,7 +109,13 @@ type EmulatorRecentSaveMeta = { key: string; savedAt: number; copied?: true };
 type EmulatorRecentSave = EmulatorRecentSaveMeta & { data: Uint8Array; inUse: boolean };
 
 /** The state that Stop took, kept apart from the numbered slots until the next Stop. */
-type EmulatorStopStateMeta = { key: string; savedAt: number; size: number };
+type EmulatorStopStateMeta = {
+  key: string;
+  savedAt: number;
+  size: number;
+  /** A sync replaced the in-game save after this place was taken. */
+  outdated?: true;
+};
 
 type EmulatorStopState = { data: Uint8Array; thumbnail?: Uint8Array; savedAt: number };
 
@@ -445,7 +451,12 @@ const normalizeRecent = (value: unknown): EmulatorRecentSaveMeta[] => {
 const normalizeStop = (value: unknown): EmulatorStopStateMeta | undefined => {
   const meta = (value || {}) as Partial<EmulatorStopStateMeta>;
   if (typeof meta.key !== "string") return undefined;
-  return { key: meta.key, savedAt: Number(meta.savedAt) || 0, size: Number(meta.size) || 0 };
+  return {
+    key: meta.key,
+    savedAt: Number(meta.savedAt) || 0,
+    size: Number(meta.size) || 0,
+    ...(meta.outdated === true ? { outdated: true } : {}),
+  };
 };
 
 /** The keys that a record holds in the state store. */
@@ -1315,6 +1326,19 @@ const saveEmulatorStopState = async (update: EmulatorSaveUpdate & { thumbnail?: 
   announceStates(gameId);
 };
 
+/** Call this after a sync replaced the in-game save. A Resume of the stored place then keeps its save apart. */
+const markEmulatorStopStateOutdated = async (gameId: string): Promise<void> => {
+  await readEmulatorSave(gameId);
+  await runStateTransaction(({ games }) => {
+    const request = games.get(gameId);
+    request.onsuccess = () => {
+      const previous = normalizeRecord(request.result);
+      if (!previous?.stop) return;
+      games.put(copyRecord({ ...previous, stop: { ...previous.stop, outdated: true } }), gameId);
+    };
+  });
+};
+
 const readEmulatorStopState = async (gameId: string): Promise<EmulatorStopState | undefined> => {
   const meta = (await readEmulatorSave(gameId))?.stop;
   const blob = await readStateBlob(meta?.key);
@@ -1994,6 +2018,8 @@ type EmulatorSaveSession = {
   stored?: { sram?: Uint8Array };
   /** This player changed the stored SRAM and has not put it on the recent list. */
   isUnlisted?: boolean;
+  /** The player resumed a place older than the stored save, so what it holds MUST NOT replace that save. */
+  keepsApart?: boolean;
   /** Where this player's saves go once something else has changed the game's stored save. */
   conflictId?: string;
   /** The player's latest write, which can still be running when the player is removed. */
@@ -2219,6 +2245,10 @@ const createSramUpdate = ({ gameId, gameLabel, gameName }: EmulatorSaveMessage, 
 
 const isSameSram = (sram: Uint8Array, other: Uint8Array | undefined) => !!other && bytesEqual(sram, other);
 
+/** What the player's SRAM counts as having loaded. Nothing after an older place, until a conflicting copy takes its saves. */
+const readLoadedSram = ({ keepsApart, conflictId }: EmulatorSaveSession, stored: { sram?: Uint8Array }) =>
+  keepsApart && !conflictId ? undefined : stored.sram;
+
 /** Where a player's SRAM goes, given what storage holds now and what the player last read or wrote. */
 const choosePlayerSramTarget = (
   data: Uint8Array,
@@ -2316,7 +2346,8 @@ const storePlayerSram = async (message: EmulatorSaveMessage, data: Uint8Array, s
     const request = stores.games.get(saveId);
     request.onsuccess = () => {
       const previous = normalizeRecord(request.result);
-      const target = choosePlayerSramTarget(data, { current: previous?.sram, isUndone, loaded: stored.sram });
+      const loaded = readLoadedSram(session, stored);
+      const target = choosePlayerSramTarget(data, { current: previous?.sram, isUndone, loaded });
       outcome = target;
       isRefused = target === "refused";
       if (target === "save") {
@@ -2471,9 +2502,23 @@ const flushEmulatorPlayerSave = async (gameId: string): Promise<void> => {
   await write;
 };
 
-const sendResumeState = (session: EmulatorSaveSession) => {
+/** Whether `data` is the stored place of a game whose in-game save was replaced since it was taken. */
+const isOutdatedPlace = async (gameId: string, data: Uint8Array): Promise<boolean> => {
+  try {
+    if (!(await readEmulatorSave(gameId))?.stop?.outdated) return false;
+    const place = await readEmulatorStopState(gameId);
+    return !!place && isSameSram(place.data, data);
+  } catch (error) {
+    logger.warn("could not check the age of the stored place", { gameId, message: String(error) });
+    return false;
+  }
+};
+
+const sendResumeState = async (session: EmulatorSaveSession) => {
   const data = copyBytes(session.events.takeResumeState?.());
   if (!data) return;
+  // Loading it brings the older save memory back.
+  if (await isOutdatedPlace(session.gameId, data)) session.keepsApart = true;
   postToSession(session, { data, gameId: session.gameId, kind: "load-state", resume: true, source: MESSAGE_SOURCE });
 };
 
@@ -2493,7 +2538,7 @@ const handleSaveMessage = async (event: MessageEvent<unknown>, session: Emulator
   if (kind === "settle-sram") await storePlayerSave(event.data, session);
   if (kind === "request-load-sram") {
     await answerSaveRequest(session, "load-sram", { history: event.data.history });
-    sendResumeState(session);
+    await sendResumeState(session);
   }
   if (kind === "request-load-state") {
     await answerSaveRequest(session, "load-state", {
@@ -2584,6 +2629,7 @@ export {
   setEmulatorRecentSaveLimit,
   deleteEmulatorStateSlot,
   listEmulatorStateSlots,
+  markEmulatorStopStateOutdated,
   loadEmulatorSaveSlots,
   adoptEmulatorSave,
   isPs2MemoryCard,
