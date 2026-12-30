@@ -23,14 +23,15 @@ export type PickedEntry = {
   sha1?: string;
 };
 
-/** Reads the pick from a staged ROM's extraction chain: the archive, then the entry taken from it. */
+/** Reads the pick from a staged ROM's extraction chain: only a direct ROM leaf proves its archive path. */
 export const toPickedEntry = (
   chain: ReadonlyArray<{ fileName: string; kind?: string }> | undefined,
   sha1: string | undefined,
 ): PickedEntry => {
   // A lone CHD or RVZ also has a chain, but its second level names a track, not an archive entry.
   const isArchive = /^(?:zip|7z|rar|tar)/i.test(chain?.[0]?.kind ?? "");
-  const entryPath = isArchive ? chain?.[1]?.fileName : undefined;
+  // Extraction steps include sibling containers. With any such step, match by checksum instead.
+  const entryPath = isArchive && chain?.[1]?.kind === "rom" ? chain[1].fileName : undefined;
   return { ...(entryPath ? { entryPath } : {}), ...(sha1 ? { sha1 } : {}) };
 };
 

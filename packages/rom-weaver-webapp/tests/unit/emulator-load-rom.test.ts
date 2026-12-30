@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { buildPbp, buildPbpDiscBytes } from "../wasm/pbp-fixture.mjs";
+import { testOriginal } from "../../src/public/react/test-original.ts";
 import { DISC_ID_ALGORITHM } from "../../src/lib/disc-id.ts";
 import type { WorkflowProgress } from "../../src/platform/browser/browser-api.ts";
 import {
@@ -299,6 +300,29 @@ describe("CHD disc images", () => {
       async (extracted) => new Blob([extracted.fileName === "Game.cue" ? cueSheet : "disc"]),
     );
   };
+
+  it("uses the second disc's cue to name its picked 2048-byte track an ISO", async () => {
+    const zip = new File(["zip"], "discs.zip");
+    const sha1 = "b".repeat(40);
+    await testOriginal(zip, { sha1 });
+    const disc = { dispose: workflowMocks.outputDispose };
+    workflowMocks.ingestRom.mockResolvedValueOnce({
+      outputs: [
+        { ...disc, fileName: "First.cue" },
+        { ...disc, fileName: "First.bin", checksums: { sha1: "a".repeat(40) } },
+        { ...disc, fileName: "Second.cue" },
+        { ...disc, fileName: "Second.bin", checksums: { sha1 } },
+      ],
+      result: { assets: [{ copiedInPlace: false }] },
+    });
+    workflowMocks.getIngestOutputBlob.mockImplementation(async ({ fileName }) => {
+      if (fileName === "First.cue") return new Blob(['FILE "First.bin" BINARY\n  TRACK 01 MODE1/2352\n']);
+      if (fileName === "Second.cue") return new Blob(['FILE "Second.bin" BINARY\n  TRACK 01 MODE1/2048\n']);
+      return new Blob(["disc"]);
+    });
+
+    await expect(loadEmulatorRom(zip, zip.name)).resolves.toMatchObject({ fileName: "Second.iso" });
+  });
 
   it("names an extracted 2048-byte-sector disc an ISO", async () => {
     extractDisc('FILE "Game.bin" BINARY\r\n  TRACK 01 MODE1/2048\r\n    INDEX 01 00:00:00\r\n');

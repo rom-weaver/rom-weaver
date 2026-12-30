@@ -118,3 +118,28 @@ test.each([
   await testOriginal(zip, { sha1: await sha1Of(bytes), ...(entryPath ? { entryPath } : {}) });
   await expectPlayed(zip, bytes);
 });
+
+test.each([
+  ["beside", false],
+  ["inside", true],
+])("Test on Create plays a ROM %s a nested ZIP", { timeout: 180000 }, async (_label, nested) => {
+  const rom = nesEntry("game.nes", 3);
+  const inner = await zipEntriesToFile(nested ? [rom] : [fileOf("readme.txt", "extras")], "extras.zip");
+  const entries = [fileOf("extras.zip", inner)];
+  if (!nested) entries.unshift(rom);
+  const zip = await zipEntriesToFile(entries, "release.zip");
+  const handed = [];
+  const unregister = setTestOriginalHandler((files) => handed.push(...files));
+  try {
+    mount(createElement(CreatePatchForm));
+    const inputId = "patch-builder-input-file-unified";
+    await expect.poll(() => document.getElementById(inputId)).not.toBeNull();
+    selectFileInput(document.getElementById(inputId), zip);
+    await expect.poll(() => document.querySelector(".test-original"), { timeout: 60000 }).not.toBeNull();
+    document.querySelector(".test-original").click();
+    await expect.poll(() => handed.length).toBe(1);
+    await expectPlayed(handed[0], rom.file);
+  } finally {
+    unregister();
+  }
+});

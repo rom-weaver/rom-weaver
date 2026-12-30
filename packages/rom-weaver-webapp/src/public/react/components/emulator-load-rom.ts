@@ -5,6 +5,7 @@ import {
 import { DISC_ID_ALGORITHM } from "../../../lib/disc-id.ts";
 import type { WorkflowProgress } from "../../../platform/browser/browser-api.ts";
 import { createCleanupOnce } from "../../../storage/shared/disposal.ts";
+import { needsDiscCompanions } from "../disc-file-names.ts";
 import { isRomFileName } from "../file-classification.ts";
 import { readEmulatorGameCode } from "./emulator-game-key.ts";
 import { baseName, parseCueSheet, resolveCueSheet } from "./emulator-cue-sheet.ts";
@@ -750,7 +751,7 @@ const readEmulatorRom = async (
   const picked = getPickedEntry(blob);
   // A track or sheet extracted alone loses the rest of its disc, so those picks extract everything.
   const entryPath = picked?.entryPath;
-  const select = entryPath && !/\.(?:bin|img|raw|wav|cue|gdi)$/i.test(entryPath) ? [entryPath] : undefined;
+  const select = entryPath && !needsDiscCompanions(entryPath) ? [entryPath] : undefined;
   const { chd, loaded, sampledId } = await loadWithoutIngest({ api, blob, fileName, onProgress, options });
   if (loaded) return loaded;
   const { outputs, result } = await api.ingestRom(blob, fileName, {
