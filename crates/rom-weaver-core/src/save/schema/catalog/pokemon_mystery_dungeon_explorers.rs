@@ -1,8 +1,6 @@
 //! Pokémon Mystery Dungeon: Explorers of Sky, and Explorers of Time / Darkness.
 //!
-//! The save holds two copies of one record. Each record starts with the sum of its other
-//! 32-bit words, then a signature. The first copy whose sum matches is read. Values are bit
-//! fields, least significant bit first. A separate quicksave is never changed.
+//! The save holds two copies of one record. The first copy whose sum matches is read.
 //!
 //! Facts only:
 //! - Record offsets, sums, and team name:
@@ -23,6 +21,7 @@ use tracing::debug;
 const SAVE_SIZE: usize = 0x20000;
 const SIGNATURE_OFFSET: usize = 4;
 const GROUP: &str = "save";
+// Values are bit fields, least significant bit first.
 const MONEY_BITS: usize = 24;
 const MONEY_MAXIMUM: i64 = 99_999;
 const SAVINGS_MAXIMUM: i64 = 9_999_999;
@@ -83,6 +82,7 @@ impl Release {
         le_word_sum(&bytes[start + 4..start + self.record_length])
     }
 
+    /// Each record starts with the sum of its other 32-bit words, then a signature.
     fn is_valid(&self, bytes: &[u8], start: usize) -> bool {
         bytes[start + SIGNATURE_OFFSET..].starts_with(self.signature)
             && layout::read_u32(bytes, start) == self.word_sum(bytes, start)
@@ -109,6 +109,7 @@ fn game(release: &'static Release) -> GameDefinition {
             move |bytes, start| release.is_valid(bytes, start),
         )],
     });
+    // A separate quicksave is never changed.
     runtime.after_edit = vec![
         team_name::refuse_blank(release.team_name),
         rules::Store::new(scalar(0, Storage::U32Le), move |bytes| {

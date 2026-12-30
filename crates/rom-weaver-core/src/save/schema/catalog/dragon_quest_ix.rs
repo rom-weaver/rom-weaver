@@ -1,9 +1,4 @@
-//! Dragon Quest IX: Sentinels of the Starry Skies.
-//!
-//! The 64 KiB save holds two slots of 32 KiB. Only the first starts with the file magic.
-//! Slot 1 holds the adventure log. Slot 2 holds a second copy of it. A quick save replaces
-//! that copy. The title screen loads a quick save before the log. Each slot has three CRC-32
-//! checksums. Characters are 572-byte records, standby members first, then the party.
+//! Dragon Quest IX: Sentinels of the Starry Skies, a 64 KiB save with two 32 KiB slots.
 //!
 //! Facts only:
 //! - Offsets, checksum ranges, name characters, and limits:
@@ -19,13 +14,14 @@ const SAVE_SIZE: usize = 0x1_0000;
 const SLOT_SIZE: usize = 0x8000;
 const MAGIC: &[u8] = b"DRAGON QUEST IX\0";
 /// The used part of a slot, after the bytes that hold the file magic.
+/// Only the first slot starts with that magic.
 const DATA_START: usize = MAGIC.len();
 const DATA_END: usize = 0x6fe4;
 const DATA_LENGTH: usize = DATA_END - DATA_START;
 const QUICK_SAVE_FLAG: usize = 0x14;
 const EXISTS_FLAG: usize = 0x15;
 const VERSION: (usize, &[u8]) = (0x18, b"save013\0");
-/// Stored offset and covered range of each checksum.
+/// Stored offset and covered range of each slot's three CRC-32 checksums.
 const CHECKSUMS: [(usize, usize, usize); 3] = [
     (0x10, 0x14, 0x24),
     (0x24, 0x28, 0x84),
@@ -78,7 +74,8 @@ pub(in crate::save) fn schemas() -> Vec<SchemaSaveHandler> {
     )
 }
 
-/// What a slot holds.
+/// What a slot holds. Slot 1 holds the adventure log, and slot 2 a second copy of it. A quick
+/// save replaces that copy. The title screen loads a quick save before the log.
 #[derive(Clone, Copy, PartialEq)]
 enum SlotKind {
     AdventureLog,
@@ -213,6 +210,7 @@ fn game() -> GameDefinition {
     game
 }
 
+/// Characters are 572-byte records, standby members first, then the party.
 fn character(index: usize) -> usize {
     CHARACTERS + index * CHARACTER_LENGTH
 }

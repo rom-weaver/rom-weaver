@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 
-// The WebKit E2E group of the `gate` job. GitHub often has no free macOS runner: it leaves the
-// job queued for 15 minutes or more, then cancels it. The gate therefore does not list
-// `webapp-webkit-e2e` in `needs`, which would wait for all of that, and reads the legs here.
+// The WebKit E2E group of the `gate` job. GitHub often has no free macOS runner. It leaves the
+// job queued for 15 minutes or more, then cancels it. So the gate omits `webapp-webkit-e2e` from
+// `needs`. Listing it there would wait for all of that. The gate reads the legs here instead.
 //
-// A leg that got a runner MUST pass on every event: this waits for its verdict. A leg that got
-// no runner fails the gate too, except on an ordinary pull request. There it passes with a
-// warning once it has waited QUEUE_GRACE_MS, and the nightly runs WebKit for the merged change.
+// A leg that got a runner MUST pass on every event: this waits for its verdict. A leg with no
+// runner fails the gate too, except on an ordinary pull request. There it passes with a warning
+// once it has waited QUEUE_GRACE_MS. The nightly runs WebKit for the merged change.
 //
 // Usage: node scripts/ci/assert-webkit-jobs.mjs <changes-result> <selected> <needs-runner> <leg>...
 //   needs-runner  "true" when a leg without a runner MUST fail
@@ -19,11 +19,10 @@ import { pathToFileURL } from "node:url";
 
 import { createGitHubApi } from "./github-api.mjs";
 
-// Counted from the moment the leg entered the queue. Most legs start at once, and the gate's
-// other jobs run for about four minutes after that, so this seldom delays a pull request.
+// Counted from the moment the leg entered the queue.
 export const QUEUE_GRACE_MS = 5 * 60_000;
 export const POLL_MS = 15_000;
-// The job list can trail the run by a few seconds.
+// The job list can lag the run.
 export const MISSING_GRACE_MS = 60_000;
 // One failed request MUST NOT decide the gate; this many in a row do.
 const MAX_REQUEST_FAILURES = 4;

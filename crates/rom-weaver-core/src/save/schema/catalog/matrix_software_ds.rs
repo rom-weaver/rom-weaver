@@ -1,8 +1,4 @@
-//! The slot format of the Nintendo DS Final Fantasy III and IV.
-//!
-//! A raw 64 KiB save holds three slots. Each slot starts with a game magic.
-//! It stores the sum of the little-endian words from offset 0x30 to its end.
-//! An edit rewrites the sum of a valid slot. A damaged or empty slot keeps its bytes.
+//! The slot format of the Nintendo DS Final Fantasy III and IV: three slots in a 64 KiB save.
 
 use super::*;
 use tracing::debug;
@@ -13,6 +9,8 @@ const STORED_SUM: usize = 0x1c;
 const SIZE_WORD: usize = 0x20;
 pub(super) const DATA: usize = 0x30;
 
+/// Each slot starts with a game magic. It stores the sum of the little-endian words from offset
+/// 0x30 to its end.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Format {
     pub(super) magic: &'static [u8],
@@ -63,6 +61,7 @@ impl Format {
     }
 
     /// The runtime that recognizes a save with a valid slot and repairs sums after `after_edit`.
+    /// An edit rewrites the sum of a valid slot. A damaged or empty slot keeps its bytes.
     pub(super) fn runtime(self, after_edit: Vec<rules::Store>) -> runtime::Runtime {
         let mut runtime = recognized_runtime(rules::Check::new(
             "save_checksum",

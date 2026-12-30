@@ -1,9 +1,6 @@
 //! Animal Crossing: Wild World, USA and Europe.
 //!
-//! A raw 256 KiB save stores the town block twice, one copy after the other. The 16-bit words of
-//! each copy sum to zero. With two good copies, the game loads the second when their serial bytes
-//! match. Otherwise it loads the first. The inner checksums and the letter storage cover no field
-//! here.
+//! A raw 256 KiB save stores the town block twice, one copy after the other.
 //!
 //! Facts only:
 //! - The copy choice: `boot_screen.c` and `card_save.c` in
@@ -62,7 +59,7 @@ const NAME_GLYPHS: &[(u32, &str)] = &[
     (0xd9, "\u{bf}\u{d7}\u{f7}\u{1f4a7}\u{2605}\u{2764}\u{266a}"),
 ];
 
-/// The sum of the little-endian words.
+/// The sum of the little-endian words. Each town copy's words sum to zero.
 fn word_sum(block: &[u8]) -> u16 {
     block.chunks_exact(2).fold(0, |sum, word| {
         sum.wrapping_add(u16::from_le_bytes([word[0], word[1]]))
@@ -77,7 +74,8 @@ fn is_valid(bytes: &[u8], start: usize) -> bool {
         && word_sum(&bytes[start..start + BLOCK]) == 0
 }
 
-/// Reads the copy that the game loads and writes both.
+/// Reads the copy that the game loads and writes both. With two good copies, the game loads the
+/// second when their serial bytes match. Otherwise it loads the first.
 fn town_group() -> layout::Group {
     let mut group = backed_up_group("town".into(), &[0, BLOCK], BLOCK, is_valid);
     if let layout::Copies::Fixed { candidates } = &mut group.copies {
@@ -92,6 +90,7 @@ fn town_group() -> layout::Group {
 }
 
 /// Recomputes the checksum of the loaded copy. MUST run after every other store.
+/// The inner checksums and the letter storage cover no field here.
 fn checksum_store() -> rules::Store {
     let destination = scalar(CHECKSUM, Storage::U16Le);
     rules::Store {
