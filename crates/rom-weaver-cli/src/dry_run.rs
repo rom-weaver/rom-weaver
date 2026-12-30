@@ -664,17 +664,33 @@ impl CliApp {
         }
         // --checksum-name renames the output after hashing the original, so only a name the
         // run writes as given is checked.
-        if !args.checksum_name
-            && let Some(outcome) = self.plan_available_outputs(
-                command,
-                OperationFamily::Patch,
-                &args.output,
-                args.force,
-            )
-        {
+        if args.checksum_name {
+            return None;
+        }
+        if let Some(outcome) = self.plan_patch_create_track_refusal(args) {
             return Some(outcome);
         }
-        None
+        self.plan_available_outputs(command, OperationFamily::Patch, &args.output, args.force)
+    }
+
+    /// Refuses an output that is a track of an input disc sheet.
+    fn plan_patch_create_track_refusal(&self, args: &PatchCreateCommand) -> Option<AppRunOutcome> {
+        let output = args.output.as_ref()?;
+        let error = std::iter::once(&args.original)
+            .chain(args.modified.as_ref())
+            .find_map(|input| {
+                super::compress_trim_batch::ensure_output_is_not_a_sheet_file(input, output).err()
+            })?;
+        Some(self.finish(
+            "patch-create",
+            OperationReport::failed_with_error(
+                OperationFamily::Patch,
+                None,
+                "validate",
+                error,
+                None,
+            ),
+        ))
     }
 
     /// Refuses a format-specific option that the output format cannot take.

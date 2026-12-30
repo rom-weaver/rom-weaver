@@ -1,5 +1,6 @@
+use super::patch_apply_disc::disc_source_paths;
 use super::*;
-use rom_weaver_core::{enumerate_disc_sheet_file_names, paths_refer_to_same_file};
+use rom_weaver_core::paths_refer_to_same_file;
 
 struct TrimBatchConfig<'a> {
     explicit_output: Option<&'a Path>,
@@ -2190,34 +2191,14 @@ fn push_sheet_references(
         .iter()
         .filter(|input| detect_disc_sheet(input).is_some())
     {
-        match disc_sheet_files(input) {
-            Ok(files) => pending.extend(files),
+        match disc_source_paths(input) {
+            Ok(files) => pending.extend(files.into_iter().flatten()),
             Err(error) if reads_tracks => return Err(error),
             // The other formats store the sheet as it is, so one that cannot be parsed is fine.
             Err(error) => trace!(sheet = %input.display(), %error, "sheet names no tracks"),
         }
     }
     Ok(())
-}
-
-/// The files a `.cue`/`.gdi` names, plus the sheet of the other kind beside it and its files.
-fn disc_sheet_files(sheet: &Path) -> Result<Vec<PathBuf>> {
-    let other_extension = match detect_disc_sheet(sheet) {
-        Some(DiscSheetKind::Cue) => "gdi",
-        _ => "cue",
-    };
-    let neighbor = Some(sheet.with_extension(other_extension)).filter(|path| path.is_file());
-    let mut files = Vec::new();
-    for sheet in std::iter::once(sheet).chain(neighbor.as_deref()) {
-        let parent = sheet.parent().unwrap_or_else(|| Path::new("."));
-        files.extend(
-            enumerate_disc_sheet_file_names(sheet)?
-                .into_iter()
-                .map(|name| parent.join(name.replace('\\', "/"))),
-        );
-    }
-    files.extend(neighbor);
-    Ok(files)
 }
 
 /// The refusal for an output that is also a file the conversion reads.
@@ -2233,8 +2214,9 @@ pub(super) fn ensure_output_is_not_a_sheet_file(input: &Path, output: &Path) -> 
     if detect_disc_sheet(input).is_none() || !output.exists() {
         return Ok(());
     }
-    if disc_sheet_files(input)?
+    if disc_source_paths(input)?
         .iter()
+        .flatten()
         .any(|file| paths_refer_to_same_file(file, output))
     {
         return Err(source_track_is_output(output));

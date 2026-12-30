@@ -199,26 +199,43 @@ fn discover_disc_files(input: &Path, kind: DiscSheetKind) -> Result<(Vec<PathBuf
     Ok((sheet_paths, files))
 }
 
+/// Every file a `.cue`/`.gdi` input stands for, so no output replaces one: the sheet, the sheet of
+/// the other kind beside it, and the files both name. `None` when `input` is not a sheet file.
+///
+/// A neighbor that cannot be parsed names no files; a run that reads it reports the error itself.
 pub(super) fn disc_source_paths(input: &Path) -> Result<Option<Vec<PathBuf>>> {
     let Some(kind) = detect_disc_sheet(input).filter(|_| input.is_file()) else {
         return Ok(None);
     };
-    let mut sheets = vec![input.to_path_buf()];
-    if kind == DiscSheetKind::Cue
-        && let Some(gdi) = sibling_gdi_path(input)
-    {
-        sheets.push(gdi);
+    let neighbor = input.with_extension(match kind {
+        DiscSheetKind::Cue => "gdi",
+        DiscSheetKind::Gdi => "cue",
+    });
+    let neighbor = Some(neighbor).filter(|path| path.is_file());
+    let mut sources = sheet_and_named_files(input)?;
+    if let Some(neighbor) = neighbor {
+        match sheet_and_named_files(&neighbor) {
+            Ok(files) => sources.extend(files),
+            Err(error) => {
+                trace!(sheet = %neighbor.display(), %error, "neighbor sheet names no files");
+                sources.push(neighbor);
+            }
+        }
     }
-    let mut sources = sheets.clone();
-    for sheet in &sheets {
-        sources.extend(
-            rom_weaver_core::enumerate_disc_sheet_file_names(sheet)?
-                .into_iter()
-                .map(|name| sheet_directory(sheet).join(name)),
-        );
-    }
-    trace!(input = %input.display(), sheets = sheets.len(), sources = sources.len(), "enumerated disc source paths");
+    trace!(input = %input.display(), sources = sources.len(), "enumerated disc source paths");
     Ok(Some(sources))
+}
+
+/// A name with `\` is kept both as written and as a folder path, since either can be the file.
+fn sheet_and_named_files(sheet: &Path) -> Result<Vec<PathBuf>> {
+    let mut files = vec![sheet.to_path_buf()];
+    for name in rom_weaver_core::enumerate_disc_sheet_file_names(sheet)? {
+        if name.contains('\\') {
+            files.push(sheet_directory(sheet).join(name.replace('\\', "/")));
+        }
+        files.push(sheet_directory(sheet).join(name));
+    }
+    Ok(files)
 }
 
 impl CliApp {

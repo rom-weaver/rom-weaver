@@ -34,6 +34,22 @@ fn find_entry<'a>(entries: &'a [String], name: &str) -> Option<&'a String> {
     })
 }
 
+/// A GD-ROM can come with both sheets, and each names its own tracks.
+fn neighbor_sheets(entries: &[String], sheets: &[String]) -> Vec<String> {
+    sheets
+        .iter()
+        .filter_map(|sheet| {
+            let other = match detect_disc_sheet(Path::new(sheet)) {
+                Some(DiscSheetKind::Cue) => "gdi",
+                _ => "cue",
+            };
+            let neighbor = Path::new(sheet).with_extension(other);
+            find_entry(entries, neighbor.to_str()?).cloned()
+        })
+        .filter(|neighbor| !sheets.contains(neighbor))
+        .collect()
+}
+
 impl CliApp {
     /// Adds the files each `--select`ed `.cue`/`.gdi` names, so the unpacked disc is complete.
     pub(super) fn select_sheet_files(
@@ -68,24 +84,14 @@ impl CliApp {
         let mut sheets: Vec<String> = entries
             .iter()
             .filter(|entry| matcher.matches(entry) && detect_disc_sheet(Path::new(entry)).is_some())
+            // An ignored sheet, such as macOS metadata, need not parse.
+            .filter(|entry| args.no_ignore || !should_ignore_common_container_file(entry))
             .cloned()
             .collect();
         if sheets.is_empty() {
             return Ok(selection);
         }
-        // A GD-ROM can come with both sheets, and each names its own tracks.
-        let neighbors: Vec<String> = sheets
-            .iter()
-            .filter_map(|sheet| {
-                let other = match detect_disc_sheet(Path::new(sheet)) {
-                    Some(DiscSheetKind::Cue) => "gdi",
-                    _ => "cue",
-                };
-                let neighbor = Path::new(sheet).with_extension(other);
-                find_entry(&entries, neighbor.to_str()?).cloned()
-            })
-            .filter(|neighbor| !sheets.contains(neighbor))
-            .collect();
+        let neighbors = neighbor_sheets(&entries, &sheets);
         sheets.extend(neighbors);
 
         let out_dir = context.temp_paths().next_path("convert-sheet", None);

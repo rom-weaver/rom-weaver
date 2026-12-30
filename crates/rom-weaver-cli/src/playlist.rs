@@ -136,11 +136,18 @@ fn checked_game_name(name: &str) -> Option<String> {
     valid.then(|| name.to_string())
 }
 
-/// Refuse a track name that is absolute or climbs with `..`, as a downloaded sheet could use it
-/// to read any file.
+/// Whether `name` has a drive prefix, a root, or a `..` part. Both `/` and `\` separate, and the
+/// string is parsed here because `Path` follows the host's rules.
+pub(super) fn leaves_folder(name: &str) -> bool {
+    let name = name.replace('\\', "/");
+    let has_drive = matches!(name.as_bytes(), [letter, b':', ..] if letter.is_ascii_alphabetic());
+    has_drive || name.starts_with('/') || name.split('/').any(|part| part == "..")
+}
+
+/// Refuse a track name that leaves the sheet's folder, as a downloaded sheet could use it to read
+/// any file.
 pub(super) fn refuse_reference_outside_folder(sheet: &Path, reference: &str) -> Result<()> {
-    let name = reference.replace('\\', "/");
-    if !Path::new(&name).is_absolute() && !name.split('/').any(|part| part == "..") {
+    if !leaves_folder(reference) {
         return Ok(());
     }
     Err(RomWeaverError::Validation(format!(

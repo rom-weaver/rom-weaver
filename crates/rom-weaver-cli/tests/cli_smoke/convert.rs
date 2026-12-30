@@ -1234,7 +1234,7 @@ fn a_sheet_from_an_archive_cannot_read_files_outside_it() {
     let temp = setup_temp_dir();
     let secret = temp.child("secret");
     fs::write(secret.path(), cd_iso(20)).expect("secret");
-    for reference in [text(secret.path()), "../secret"] {
+    for reference in [text(secret.path()), "../secret", "C:secret"] {
         let zip = temp.child("evil.zip");
         let sheet =
             format!("FILE \"{reference}\" BINARY\n  TRACK 01 MODE1/2048\n    INDEX 01 00:00:00\n");
@@ -1293,4 +1293,147 @@ fn select_is_refused_when_the_input_could_be_decoded_directly() {
         &["--select", "foo"],
         (1, "picks a file inside an archive"),
     );
+}
+
+#[test]
+fn a_select_skips_an_ignored_disc_sheet_unless_no_ignore_is_set() {
+    let temp = setup_temp_dir();
+    let iso = cd_iso(20);
+    let sheet = b"FILE \"Game.bin\" BINARY\n  TRACK 01 MODE1/2048\n    INDEX 01 00:00:00\n";
+    let zip = temp.child("mac.zip");
+    write_zip(
+        zip.path(),
+        &[
+            ("disc/Game.cue", sheet.as_slice()),
+            ("disc/Game.bin", &iso),
+            ("disc/._Game.cue", b"\x00\x05\x16\x07\xff\xfe"),
+        ],
+    );
+    let out = temp.child("out.chd");
+    convert(zip.path(), out.path(), &["--select", "disc"], 0);
+    convert(
+        zip.path(),
+        temp.child("all.chd").path(),
+        &["--select", "disc", "--no-ignore"],
+        1,
+    );
+}
+
+#[test]
+fn force_patch_creation_never_replaces_a_track_the_original_sheet_names() {
+    let temp = setup_temp_dir();
+    let cue = write_cue(&temp, "game", "MODE1/2048", &cd_iso(20));
+    let hack = write_cue(&temp, "hack", "MODE1/2352", &cd_iso(20));
+    let track = temp.child("game.bin");
+    let create = |dry_run: bool| {
+        let mut args = vec![
+            "patch",
+            "create",
+            "--original",
+            text(&cue),
+            "--modified",
+            text(&hack),
+            "--format",
+            "ips",
+            "--output",
+            text(track.path()),
+            "--force",
+            "--json",
+        ];
+        if dry_run {
+            args.push("--dry-run");
+        }
+        parse_single_json_line(&command_stdout(&args, 1))
+    };
+    for dry_run in [false, true] {
+        let label = create(dry_run)["label"].to_string();
+        assert!(
+            label.contains("both a source track and an output"),
+            "dry_run={dry_run}: {label}"
+        );
+        assert_eq!(fs::read(track.path()).expect("track"), cd_iso(20));
+    }
+
+    let patch = temp.child("cue.ips");
+    command_stdout(
+        &[
+            "patch",
+            "create",
+            "--original",
+            text(&cue),
+            "--modified",
+            text(&hack),
+            "--output",
+            text(patch.path()),
+        ],
+        0,
+    );
+    keeps_track(
+        patch.path(),
+        track.path(),
+        &["--original", text(&cue), "--format", "bps"],
+        track.path(),
+    );
+}
+
+#[test]
+fn a_broken_neighbor_sheet_neither_drops_protection_nor_fails_the_run() {
+    let temp = setup_temp_dir();
+    let cue = write_cue(&temp, "game", "MODE1/2048", &cd_iso(20));
+    let track = temp.child("game.bin");
+    fs::write(temp.child("game.gdi").path(), "x").expect("gdi");
+    keeps_track(&cue, track.path(), &["--format", "zip"], track.path());
+    command_stdout(
+        &[
+            "compress",
+            "--input",
+            text(&cue),
+            "--output",
+            text(track.path()),
+            "--format",
+            "zip",
+            "--force",
+        ],
+        1,
+    );
+    assert_eq!(fs::read(track.path()).expect("track"), cd_iso(20));
+
+    fs::write(temp.child("disc.data").path(), cd_iso(20)).expect("data");
+    let gdi = temp.child("disc.gdi");
+    fs::write(gdi.path(), "1\n1 0 4 2048 disc.data 0\n").expect("gdi");
+    fs::write(temp.child("disc.cue").path(), b"\xff\xfe").expect("cue");
+    let chd = temp.child("disc.chd");
+    fs::write(chd.path(), "old").expect("old");
+    command_stdout(
+        &[
+            "compress",
+            "--input",
+            text(gdi.path()),
+            "--output",
+            text(chd.path()),
+            "--force",
+        ],
+        0,
+    );
+    convert(gdi.path(), chd.path(), &["--force"], 0);
+}
+
+#[test]
+fn an_ambiguous_inner_archive_does_not_suggest_select() {
+    let temp = setup_temp_dir();
+    let iso = cd_iso(20);
+    let pack = temp.child("pack.zip");
+    write_zip(pack.path(), &[("a.iso", &iso), ("b.iso", &iso)]);
+    let outer = temp.child("outer.zip");
+    write_zip(
+        outer.path(),
+        &[("pack.zip", &fs::read(pack.path()).expect("pack"))],
+    );
+    let label =
+        |input: &Path| convert(input, temp.child("out.chd").path(), &[], 1)["label"].to_string();
+    let inner = label(outer.path());
+    assert!(inner.contains("Extract `pack.zip` first"), "{inner}");
+    assert!(!inner.contains("--select"), "{inner}");
+    let top = label(pack.path());
+    assert!(top.contains("Pass --select"), "{top}");
 }

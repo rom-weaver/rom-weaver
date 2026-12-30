@@ -1,5 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::{Component, Path};
+use std::path::Path;
 
 use rom_weaver_containers::libarchive::{
     RegularArchiveProbeFormat, SelectedRegularArchiveEntry, list_regular_archive_entries,
@@ -8,6 +8,7 @@ use rom_weaver_containers::libarchive::{
 };
 use rom_weaver_core::{TempPathAllocator, copy_cancelable, process_cancellation_token};
 
+use super::super::playlist::leaves_folder;
 use super::{
     DATA_EXTENSION, IoOp, IoResultExt, PackFile, Result, RomWeaverError, fs, parse_track_name,
     stem_with_extension,
@@ -24,15 +25,7 @@ pub(crate) fn is_pack_archive(path: &Path) -> bool {
 }
 
 fn check_entry_path(name: &str) -> Result<()> {
-    let normalized = name.replace('\\', "/");
-    let path = Path::new(&normalized);
-    let has_unsafe_component = path.components().any(|component| {
-        matches!(
-            component,
-            Component::Prefix(_) | Component::RootDir | Component::ParentDir
-        )
-    });
-    if has_unsafe_component || name.chars().any(|ch| ch == ':' || ch.is_control()) {
+    if leaves_folder(name) || name.chars().any(|ch| ch == ':' || ch.is_control()) {
         return Err(RomWeaverError::Validation(format!(
             "unsafe entry path: `{name}`"
         )));

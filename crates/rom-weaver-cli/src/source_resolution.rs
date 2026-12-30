@@ -702,8 +702,14 @@ impl CliApp {
                 "auto-extract archive extraction completed"
             );
 
-            let selected_candidate =
-                self.resolve_auto_extract_candidate(&current_source, &out_dir, options)?;
+            // `depth` counts the archives unpacked so far, this one included.
+            let select_reaches = depth == 1 || !options.select_top_level_only;
+            let selected_candidate = self.resolve_auto_extract_candidate(
+                &current_source,
+                &out_dir,
+                options,
+                select_reaches,
+            )?;
             trace!(
                 source = %current_source.display(),
                 selected = %selected_candidate.display_name,
@@ -735,6 +741,7 @@ impl CliApp {
         current_source: &Path,
         out_dir: &Path,
         options: AutoExtractResolutionOptions<'_>,
+        select_reaches: bool,
     ) -> Result<ChecksumExtractCandidate> {
         let labels = options.labels;
         let select = options.select;
@@ -755,6 +762,7 @@ impl CliApp {
                 current_source,
                 candidates,
                 labels.source_label,
+                select_reaches,
             );
         }
         trace!(
@@ -790,7 +798,12 @@ impl CliApp {
                 options.kind_filter,
             )?
         };
-        self.select_auto_extract_candidate(current_source, candidates, labels.source_label)
+        self.select_auto_extract_candidate(
+            current_source,
+            candidates,
+            labels.source_label,
+            select_reaches,
+        )
     }
 
     /// The handler that reads `source` as an archive or disc container.
@@ -1079,6 +1092,7 @@ impl CliApp {
         current_source: &Path,
         candidates: Vec<ChecksumExtractCandidate>,
         source_label: &str,
+        select_reaches: bool,
     ) -> Result<ChecksumExtractCandidate> {
         if candidates.len() == 1 {
             return candidates.into_iter().next().ok_or_else(|| {
@@ -1123,10 +1137,19 @@ impl CliApp {
             candidates = %choices,
             "auto-extract failed: ambiguous candidates without interactive selection"
         );
-        Err(Self::ambiguous_payload_error(
+        if select_reaches {
+            return Err(Self::ambiguous_payload_error(
+                current_source,
+                source_label,
+                &choices,
+            ));
+        }
+        let name = playlist::file_name_of(current_source);
+        Err(Self::ambiguity_error(
             current_source,
-            source_label,
-            &choices,
+            format!(
+                "{source_label} payload resolution is ambiguous for `{name}`; candidates: {choices}. Extract `{name}` first, then pass the file you want"
+            ),
         ))
     }
 
@@ -1136,14 +1159,21 @@ impl CliApp {
         source_label: &str,
         choices: &str,
     ) -> RomWeaverError {
+        Self::ambiguity_error(
+            source,
+            format!(
+                "{source_label} payload resolution is ambiguous for `{}`; candidates: {choices}. Pass --select <pattern> to choose one payload",
+                source.display()
+            ),
+        )
+    }
+
+    fn ambiguity_error(source: &Path, message: String) -> RomWeaverError {
         RomWeaverError::ValidationCode(
             rom_weaver_core::ValidationCodeError::new(
                 rom_weaver_core::ERROR_CODE_EXTRACT_AMBIGUOUS_ENTRIES,
             )
-            .with_message(format!(
-                "{source_label} payload resolution is ambiguous for `{}`; candidates: {choices}. Pass --select <pattern> to choose one payload",
-                source.display()
-            ))
+            .with_message(message)
             .with_field("path", source.display().to_string()),
         )
     }
