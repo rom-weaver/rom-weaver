@@ -133,6 +133,10 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message:
       "For NFS, select the hif_*.nfs parts and htk.bin together. For a split WBFS, select the .wbfs and every .wbf1, .wbf2, ... part together.",
   }),
+  "ui.convert.usedGdi": msg({
+    id: "ui.convert.usedGdi",
+    message: "Used {gdi} instead of {cue} to keep the track positions.",
+  }),
   "ui.extract.skipped": msg({
     id: "ui.extract.skipped",
     message:

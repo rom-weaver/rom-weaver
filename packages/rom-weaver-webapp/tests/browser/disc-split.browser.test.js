@@ -399,3 +399,53 @@ test("Convert keeps the folders of two discs that share file names in a ZIP", as
     root.unmount();
   }
 });
+
+test("Convert uses the GDI in a ZIP with two sheets for one disc", async () => {
+  const gdi = new File(["1\n1 0 4 2352 gd.bin 0\n"], "Night.gdi");
+  const files = [cue(), track(1, 3), track(2, 2), gdi, new File([new Uint8Array(SECTOR)], "gd.bin")];
+  const zip = await zipEntriesToFile(
+    files.map((file) => ({ file, fileName: file.name })),
+    "Night.zip",
+  );
+  const root = mount(createElement(ConvertForm));
+  try {
+    await stage("#convert-input-picker", [zip]);
+    expect(document.querySelectorAll(".disc-card")).toHaveLength(1);
+    expect(document.body.textContent).toContain("Used Night.gdi instead of Night.cue");
+    await chooseFormat("#convert-container", "zip");
+    const run = () => document.querySelector("#convert-run");
+    await expect.poll(() => run()?.disabled).toBe(false);
+    run().click();
+    await expect.poll(() => run()?.textContent ?? "", { timeout: 60000 }).toContain("Download");
+    run().id = "convert-download";
+    const entries = await readZip("#convert-download");
+    expect(entries.map((entry) => entry.fileName).sort()).toEqual(["Night.gdi", "gd.bin"]);
+  } finally {
+    root.unmount();
+  }
+});
+
+test("Convert writes CHD from a ZIP whose differently named sheets share a track", async () => {
+  const gdi = new File(['2\n1 0 4 2352 "Night (Track 1).bin" 0\n2 4 4 2048 gd.bin 0\n'], "Day.gdi");
+  // macOS adds a metadata twin for each file.
+  const twins = [gdi, cue()].map(({ name }) => new File([new Uint8Array([0, 5, 22, 7])], `__MACOSX/._${name}`));
+  const files = [gdi, cue(), track(1, 4), track(2, 2), new File([new Uint8Array(4 * 2048)], "gd.bin"), ...twins];
+  const zip = await zipEntriesToFile(
+    files.map((file) => ({ file, fileName: file.name })),
+    "Day.zip",
+  );
+  const root = mount(createElement(ConvertForm));
+  try {
+    await stage("#convert-input-picker", [zip]);
+    await chooseFormat("#convert-container", "chd");
+    const run = () => document.querySelector("#convert-run");
+    await expect.poll(() => run()?.disabled).toBe(false);
+    run().click();
+    await expect.poll(() => run()?.textContent ?? "", { timeout: 15000 }).toContain("Download");
+    run().id = "convert-download";
+    const saved = await commands.clickAndReadDownload("#convert-download");
+    expect(atob(saved.contentBase64).slice(0, 8)).toBe("MComprHD");
+  } finally {
+    root.unmount();
+  }
+});
