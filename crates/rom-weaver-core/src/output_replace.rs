@@ -3,8 +3,6 @@
 
 use std::{fs::Metadata, path::Path};
 
-pub(crate) use platform::free_bytes;
-
 /// Why renaming a new file over `target` would lose something that writing `target`
 /// in place keeps, or `None` when it loses nothing. `fresh` is a new, empty file in the
 /// same directory; it shows the owner, group, and attributes a new file gets there.
@@ -178,23 +176,6 @@ mod platform {
         len
     }
 
-    /// Bytes an unprivileged writer can still use on the volume holding `dir`.
-    pub(crate) fn free_bytes(dir: &Path) -> Option<u64> {
-        let dir = c_path(dir)?;
-        let mut stats = std::mem::MaybeUninit::<libc::statvfs>::uninit();
-        // SAFETY: `dir` is a valid C string and `stats` is valid for one `statvfs`.
-        if unsafe { libc::statvfs(dir.as_ptr(), stats.as_mut_ptr()) } != 0 {
-            return None;
-        }
-        // SAFETY: a successful `statvfs` filled `stats`.
-        let stats = unsafe { stats.assume_init() };
-        // A filesystem that does not report its size, such as some FUSE mounts, fills in zeros.
-        if stats.f_blocks == 0 {
-            return None;
-        }
-        Some(widen(stats.f_bavail).saturating_mul(widen(stats.f_frsize)))
-    }
-
     /// What macOS keeps outside the extended attributes it lists: ACLs and file flags.
     #[cfg(target_os = "macos")]
     mod macos {
@@ -262,20 +243,11 @@ mod platform {
             }
         }
     }
-
-    /// `statvfs` field widths differ by platform; some are already `u64`.
-    fn widen(value: impl Into<u64>) -> u64 {
-        value.into()
-    }
 }
 
 #[cfg(not(all(unix, not(target_family = "wasm"))))]
 mod platform {
     use std::{fs::Metadata, path::Path};
-
-    pub(crate) fn free_bytes(_dir: &Path) -> Option<u64> {
-        None
-    }
 
     pub(super) fn rename_would_lose(
         _target: &Path,
