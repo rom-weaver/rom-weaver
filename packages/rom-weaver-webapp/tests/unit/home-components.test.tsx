@@ -1,3 +1,5 @@
+import { DropZone } from "../../src/public/react/components/ds/layout.tsx";
+import { MenuRows } from "../../src/public/react/emulator-menu-row.tsx";
 // @vitest-environment happy-dom
 import { fireEvent, render, waitFor } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
@@ -283,6 +285,29 @@ describe("HomePage", () => {
           "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1",
       }),
     );
+    const pickers = render(
+      <RomWeaverSettingsProvider settings={{ language: "en" }}>
+        <DropZone label="Add files" onFiles={vi.fn()} />
+        <DropZone label="Limited" accept=".gba" onFiles={vi.fn()} />
+        <MenuRows
+          rows={[
+            {
+              key: "save",
+              tab: "save",
+              label: "Save",
+              ejsName: "Save",
+              control: { kind: "file", text: "Import", onFile: vi.fn() },
+            },
+          ]}
+          stopped={false}
+          onOpenTab={vi.fn()}
+        />
+      </RomWeaverSettingsProvider>,
+    );
+    const inputs = pickers.container.querySelectorAll<HTMLInputElement>('input[type="file"]');
+    expect(inputs[0]?.accept).toContain("application/octet-stream");
+    expect(inputs[1]?.accept).toBe(".gba");
+    expect(inputs[2]?.accept).toContain("application/octet-stream");
     const { container } = render(
       <RomWeaverSettingsProvider settings={{ language: "en" }}>
         <HomePage baseUrl="https://example.com/" />

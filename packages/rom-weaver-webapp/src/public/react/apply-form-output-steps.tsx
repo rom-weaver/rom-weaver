@@ -1,3 +1,4 @@
+import { SendFilesButton } from "./send-files-button.tsx";
 import type { ReactNode } from "react";
 import { getLiteralFileNameExtension, getOutputExtensions } from "../../lib/output/output-name-validation.ts";
 import { RelatedStrip } from "../../webapp/components/related-strip.tsx";
@@ -162,7 +163,11 @@ const CombinedPatchJob = ({ combinedPatch, combinedPatchNeedsRom }: OutputJobs) 
   const localizer = useUiLocalizer();
   if (!combinedPatch) return null;
   return (
-    <SecondaryOutputJob id="rom-weaver-combined-patch-job" label={localizer.message("ui.combinedPatch.downloadTitle")}>
+    <SecondaryOutputJob
+      id="rom-weaver-combined-patch-job"
+      label={{ full: localizer.message("ui.result.combinedPatch"), short: localizer.message("ui.result.combined") }}
+      title={localizer.message("ui.combinedPatch.downloadTitle")}
+    >
       {combinedPatchNeedsRom ? <CombinedPatchRomNotice /> : null}
       <OutputCard {...combinedPatch.outputProps} />
     </SecondaryOutputJob>
@@ -194,9 +199,10 @@ const WeavePageOutputStep = (jobs: OutputJobs) => {
         weaveExport.setFormat(value);
         controller.setOutputCompression(value);
       }}
-      secondary={
+      originals={jobs.combinedPatch?.originals ?? []}
+      startOver={<StartOverButton disabled={disabled} show={weaveExport.downloadable && !weaveExport.busy} />}
+      jobs={
         <>
-          <StartOverButton disabled={disabled} show={weaveExport.downloadable && !weaveExport.busy} />
           <RomDownloadJob {...jobs} />
           <CombinedPatchJob {...jobs} />
           <Msu1Job {...jobs} />
@@ -229,9 +235,9 @@ const ApplyPageOutputStep = (jobs: OutputJobs) => {
       meta={renderApplyTimingMeta(applyDone, localizer, outputState.applyTiming, outputState.compressTiming)}
       notice={notice}
       num="4"
-      secondary={
+      startOver={<StartOverButton disabled={disabled} show={applyDone && !running} />}
+      jobs={
         <>
-          <StartOverButton disabled={disabled} show={applyDone && !running} />
           {weaveJob ? <WeaveSecondaryJob {...weaveJob} /> : null}
           <CombinedPatchJob {...jobs} />
           <Msu1Job {...jobs} />
@@ -255,9 +261,20 @@ const CreatePageOutputStep = (jobs: OutputJobs) => {
       title={localizer.message("ui.combinedPatch.title")}
       id="rom-weaver-combined-patch-output"
       notice={combinedPatchNeedsRom ? <CombinedPatchRomNotice /> : undefined}
-      secondary={
+      next={
+        combinedPatch.output && !combinedPatch.busy ? (
+          <SendFilesButton
+            disabled={disabled}
+            files={[...combinedPatch.originals, combinedPatch.output]}
+            label={{ full: localizer.message("ui.finished.tryPatch") }}
+            needsFreeApply
+            view="patcher"
+          />
+        ) : null
+      }
+      startOver={<StartOverButton disabled={disabled} show={combinedPatch.done && !combinedPatch.busy} />}
+      jobs={
         <>
-          <StartOverButton disabled={disabled} show={combinedPatch.done && !combinedPatch.busy} />
           <RomDownloadJob {...jobs} label={localizer.message("ui.secondary.downloadRom")} />
           {weaveJob ? <WeaveSecondaryJob {...weaveJob} /> : null}
         </>

@@ -60,7 +60,7 @@ ZIP and 7z output merge a multi-track CUE or GDI disc into one BIN and a CUE. Fo
 
 The format picker offers outputs that match the selected inputs. Renaming a filename extension does not convert its contents.
 
-Select **Clear and start over** to clear staged files and output while keeping saved settings.
+Select **Clear** to clear staged files and output while keeping saved settings.
 
 Compress does not apply patches. Use [Apply](apply-rom-patches.md) when you need to change ROM contents.
 

@@ -1,6 +1,13 @@
+import { createElement } from "react";
 import { describe, expect, it } from "vitest";
 import { browserRuntime } from "../../src/platform/browser/workflow-runtime.ts";
 import { loadEmulatorRom } from "../../src/public/react/components/emulator-load-rom.ts";
+import { disposeEntry, getEmulatorSessionState } from "../../src/public/react/emulator-session-store.ts";
+import { EmulatorTestView } from "../../src/public/react/emulator-test-view.tsx";
+import { directoryRecord } from "./emulator-core-fixtures.js";
+import { installPatcherTestHooks, mount, selectFileInput } from "./patcher-test-shared.js";
+
+installPatcherTestHooks();
 
 // A made-up two-track disc, extracted and bundled here by the real engine.
 const RAW_SECTOR_BYTES = 2352;
@@ -58,21 +65,23 @@ const compress = async (request, name) => {
   }
 };
 
-const toChd = ({ buildData, mode }) =>
+const toCdChd = (binFiles, cue) =>
   compress(
     {
       format: "chd",
       romSpecific: {
         chd: {
-          imageFiles: bins(buildData).map((bin) => ({ fileName: bin.name, source: bin })),
+          imageFiles: binFiles.map((bin) => ({ fileName: bin.name, source: bin })),
           mode: "cd",
           sourceMode: "cd",
         },
       },
-      source: cueFile(mode),
+      source: cue,
     },
     "disc.chd",
   );
+
+const toChd = ({ buildData, mode }) => toCdChd(bins(buildData), cueFile(mode));
 
 const toZip = (files) =>
   compress({ entries: files.map((file) => ({ file, fileName: file.name })), format: "zip" }, "disc.zip");
@@ -133,6 +142,74 @@ describe.each(cases)("a %s disc with an audio track, from %s", (platform, _sourc
     }
   }, 60_000);
 });
+
+const COOKED_SECTOR_BYTES = 2048;
+
+/** A one-track disc of 2048-byte sectors, which a CD CHD keeps as MODE1/2048. */
+const toCookedSaturnChd = () => {
+  const bytes = new Uint8Array(SECTORS * COOKED_SECTOR_BYTES);
+  bytes.set(new TextEncoder().encode("SEGA SEGASATURN "));
+  const cue = new File(['FILE "disc.bin" BINARY\n  TRACK 01 MODE1/2048\n    INDEX 01 00:00:00\n'], "disc.cue");
+  return toCdChd([new File([bytes], "disc.bin")], cue);
+};
+
+/** A PSP image, known by the `PSP_GAME` folder in its root, as `chdman createdvd` would store it. */
+const toPspDvdChd = () => {
+  const bytes = new Uint8Array(SECTORS * COOKED_SECTOR_BYTES);
+  const view = new DataView(bytes.buffer);
+  const text = (offset, value) => bytes.set(new TextEncoder().encode(value), offset);
+  const directory = (offset, name) => {
+    const record = directoryRecord(name, 20, COOKED_SECTOR_BYTES);
+    record[25] = 2;
+    bytes.set(record, offset);
+  };
+  const descriptor = 16 * COOKED_SECTOR_BYTES;
+  text(descriptor, "\u0001CD001\u0001");
+  text(descriptor + 8, "PSP GAME");
+  view.setUint32(descriptor + 80, SECTORS, true);
+  view.setUint16(descriptor + 128, COOKED_SECTOR_BYTES, true);
+  directory(descriptor + 156, "\0");
+  directory(20 * COOKED_SECTOR_BYTES, "PSP_GAME");
+  return compress(
+    { format: "chd", romSpecific: { chd: { mode: "dvd", sourceMode: "dvd" } }, source: new File([bytes], "disc.iso") },
+    "disc.chd",
+  );
+};
+
+it.each([
+  ["a DVD CHD of a PSP game", toPspDvdChd, "Sony Playstation Portable"],
+  ["a CD CHD of one MODE1/2048 track", toCookedSaturnChd, "Sega Saturn"],
+])(
+  "%s reaches the player as an ISO",
+  async (_label, build, platform) => {
+    const file = await build();
+    const loaded = await loadEmulatorRom(file, file.name);
+    try {
+      expect(loaded.platform).toBe(platform);
+      expect(loaded.fileName).toMatch(/\.iso$/);
+      expect(loaded.blob.size).toBe(SECTORS * COOKED_SECTOR_BYTES);
+    } finally {
+      await loaded.release?.();
+    }
+  },
+  60_000,
+);
+
+it("the Emulator page splits a CHD on its own into tracks without asking", async () => {
+  mount(createElement(EmulatorTestView));
+  const input = () => document.getElementById("emulator-test-file-input");
+  await expect.poll(input).not.toBeNull();
+  selectFileInput(input(), await toChd(saturn));
+  const dialog = () => document.querySelector(".select-modal");
+  const entry = () => getEmulatorSessionState().entries[0];
+  try {
+    await expect.poll(() => Boolean(entry() || dialog()), { timeout: 30_000 }).toBe(true);
+    expect(dialog()).toBeNull();
+    expect(entry().fileName).toBe("disc.zip");
+  } finally {
+    for (const { id } of getEmulatorSessionState().entries) disposeEntry(id);
+  }
+}, 60_000);
 
 const TRACK_NAMES = ["Game (Track 1).bin", "Game (Track 2).bin"];
 const sheetNaming = (prefix) =>

@@ -24,7 +24,7 @@ import {
   readEmulatorSave,
   setEmulatorSavePreview,
 } from "../../../src/storage/browser/emulator-saves.ts";
-import { attachPlayer, createMemoryIndexedDb } from "../emulator-player-fixture.ts";
+import { attachPlayer, createMemoryIndexedDb, settle as settleTurns } from "../emulator-player-fixture.ts";
 
 const planPack = vi.hoisted(() => vi.fn());
 
@@ -68,7 +68,7 @@ const store = (bytes: number[]) =>
 const stored = async (gameId = SHA1) => Array.from((await readEmulatorSave(gameId))?.sram ?? []);
 const findFrame = async (fileName = "game.sfc") =>
   (await screen.findByTitle(`EmulatorJS test for ${fileName}`)) as HTMLIFrameElement;
-const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 60)));
+const settle = () => act(() => settleTurns());
 const stop = () => fireEvent.click(screen.getByRole("button", { hidden: true, name: "Stop" }));
 
 /** A game that is running with its stored save. */
@@ -125,13 +125,12 @@ describe("the in-game save of a player that is removed", () => {
     addEntry(entry({ sizeBytes, ...(attached ? { msu1Pack: msu1Pack() } : {}) }));
     const view = openView();
     const { frame, player } = await play();
-    expect(player.memory()).toEqual(new Uint8Array([1, 1]));
+    await waitFor(() => expect(player.memory()).toEqual(new Uint8Array([1, 1])));
 
     player.saveInGame([2, 3]);
     await leave(view);
     await waitFor(() => expect(frame.isConnected).toBe(false));
-    await settle();
-    expect(await stored()).toEqual([2, 3]);
+    await waitFor(async () => expect(await stored()).toEqual([2, 3]));
   });
 
   it("stays running while a pack is read, and after a pack that cannot be read", async () => {
@@ -162,8 +161,7 @@ describe("the in-game save of a player that is removed", () => {
     act(() => addEntry(entry({ id: "again" })));
     (await play()).player.saveInGame([2, 3]);
     stop();
-    await settle();
-    expect(await readEmulatorSave(SHA1)).toMatchObject({ label: "game.sfc" });
+    await waitFor(async () => expect(await readEmulatorSave(SHA1)).toMatchObject({ label: "game.sfc" }));
     expect(await stored()).toEqual([2, 3]);
   });
 
@@ -214,8 +212,9 @@ describe("the in-game save of a player that is removed", () => {
       player.saveInGame(card(2));
       storage.delayNextOpen(200);
       stop();
-      // The write takes the slow request here, and the read comes while it waits.
-      await new Promise((resolve) => setTimeout(resolve, 20));
+      // The write takes the slow request here. The read comes while it waits, once the player is gone.
+      await waitFor(() => expect(storage.pendingDelays()).toBe(0));
+      expect(screen.queryByTitle("EmulatorJS test for game.iso")).toBeNull();
       expect((await readCurrentPs2MemoryCard())?.at(-1)).toBe(2);
       setEmulatorSavePreview("ps2-memory-card", card(3));
       expect((await readCurrentPs2MemoryCard())?.at(-1)).toBe(3);
@@ -268,9 +267,10 @@ describe("a save that could not be stored", () => {
     await settle();
     expect(screen.queryByText(notice)).toBeTruthy();
     save(kind);
-    await settle();
-    expect(screen.queryByText(notice)).toBeNull();
-    expect(await readEmulatorSave(SHA1)).toMatchObject({ sram: new Uint8Array([2, 3]), state: new Uint8Array([9]) });
+    await waitFor(() => expect(screen.queryByText(notice)).toBeNull());
+    await waitFor(async () =>
+      expect(await readEmulatorSave(SHA1)).toMatchObject({ sram: new Uint8Array([2, 3]), state: new Uint8Array([9]) }),
+    );
   });
 
   it("is not reported while saves are stored", async () => {
@@ -281,8 +281,10 @@ describe("a save that could not be stored", () => {
     player.gameManager.saveSaveFiles();
     saveState(frame);
     stop();
+    await waitFor(async () =>
+      expect(await readEmulatorSave(SHA1)).toMatchObject({ sram: new Uint8Array([2, 3]), state: new Uint8Array([9]) }),
+    );
     await settle();
-    expect(await readEmulatorSave(SHA1)).toMatchObject({ sram: new Uint8Array([2, 3]), state: new Uint8Array([9]) });
     expect(screen.queryByText(notice)).toBeNull();
   });
 });
@@ -338,7 +340,7 @@ describe("a stored save when a player is removed", () => {
     await openGame();
     setEmulatorSavePreview(SHA1, new Uint8Array([4, 5]));
     const { player } = await play();
-    expect(player.memory()).toEqual(new Uint8Array([4, 5]));
+    await waitFor(() => expect(player.memory()).toEqual(new Uint8Array([4, 5])));
     player.saveInGame([2, 3]);
     stop();
     await settle();
@@ -358,11 +360,12 @@ describe("a stored save when a player is removed", () => {
     await settle();
     player.saveInGame([3, 4]);
     stop();
-    await settle();
-    expect([await stored(), await stored(`${SHA1}-conflict`)]).toEqual([
-      [7, 8],
-      [3, 4],
-    ]);
+    await waitFor(async () =>
+      expect([await stored(), await stored(`${SHA1}-conflict`)]).toEqual([
+        [7, 8],
+        [3, 4],
+      ]),
+    );
   });
 
   it("stays when it could not be read, and the visitor is told until the game opens again with it", async () => {
@@ -376,14 +379,16 @@ describe("a stored save when a player is removed", () => {
     await settle();
     player.saveInGame([2, 3]);
     stop();
-    await settle();
-    expect([await stored(), await stored(`${SHA1}-conflict`)]).toEqual([
-      [7, 8],
-      [2, 3],
-    ]);
+    await waitFor(async () =>
+      expect([await stored(), await stored(`${SHA1}-conflict`)]).toEqual([
+        [7, 8],
+        [2, 3],
+      ]),
+    );
 
     act(() => addEntry(entry({ id: "again" })));
-    expect((await play()).player.memory()).toEqual(new Uint8Array([7, 8]));
+    const again = (await play()).player;
+    await waitFor(() => expect(again.memory()).toEqual(new Uint8Array([7, 8])));
     expect(screen.queryByText(notice)).toBeNull();
   });
 

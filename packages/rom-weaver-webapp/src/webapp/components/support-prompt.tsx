@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { subscribeWorkbenchRunFinish, subscribeWorkbenchRunStart } from "../../lib/activity-store.ts";
 import { createLogger } from "../../lib/logging.ts";
 import { join } from "../../public/react/components/ds/cx.ts";
+import { FitLabel } from "../../public/react/components/ds/fit-label.tsx";
 import { prefersReducedMotion } from "../../public/react/components/ds/flat-transition.ts";
 import { useRomWeaverSettings, useUiLocalizer } from "../../public/react/settings-context.tsx";
 import { BannerDismissButton, useReturnFocus } from "./shell.tsx";
@@ -70,7 +71,13 @@ const findInlineSlot = (): HTMLElement | null => {
     const card = slot.parentElement;
     return Boolean(card && card.getClientRects().length > 0 && !card.closest("[hidden], [inert]"));
   });
-  return visible.find((slot) => slot.parentElement?.querySelector(".download-btn")) ?? visible[0] ?? null;
+  return (
+    visible.find((slot) =>
+      slot.parentElement?.querySelector(":scope > .result-actions :is(.download-btn, .weave-share[data-downloadable])"),
+    ) ??
+    visible[0] ??
+    null
+  );
 };
 
 /**
@@ -150,7 +157,10 @@ const SupportPrompt = () => {
             target="_blank"
           >
             <option.icon aria-hidden="true" />
-            {localizer.message(option.label)}
+            <FitLabel
+              full={localizer.message(option.label)}
+              short={option.shortLabel ? localizer.message(option.shortLabel) : undefined}
+            />
           </a>
         ))}
         <button className="btn slim ghost support-prompt-never" onClick={() => finish("never")} type="button">

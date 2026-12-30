@@ -272,7 +272,12 @@ export const IdentifyRomHeaderJob = ({ files }: { files: readonly RomHeaderFile[
   }, []);
 
   return (
-    <SecondaryOutputJob id="rom-weaver-rom-header-job" label={localizer.message("ui.romHeader.title")} onOpen={onOpen}>
+    <SecondaryOutputJob
+      id="rom-weaver-rom-header-job"
+      label={{ full: localizer.message("ui.romHeader.title") }}
+      onOpen={onOpen}
+      title={localizer.message("ui.romHeader.title")}
+    >
       <p>{localizer.message("ui.romHeader.description")}</p>
       <div className="ckrows rom-header-fields">
         {files.map(({ file, id }) => (

@@ -94,12 +94,7 @@ const CreatePatchFormView = ({
           <WorkflowRomInputStep {...modifiedStep} />
           <WorkflowOutputStep
             {...output}
-            secondary={
-              <>
-                {output.secondary}
-                <StartOverButton disabled={output.disabled} show={Boolean(done)} />
-              </>
-            }
+            startOver={<StartOverButton disabled={output.disabled} show={Boolean(done)} />}
           />
           {done && onSelectTab ? <RelatedStrip entryKey="creator" onSelectTab={onSelectTab} /> : null}
         </>

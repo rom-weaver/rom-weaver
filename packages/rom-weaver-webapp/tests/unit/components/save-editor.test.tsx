@@ -254,7 +254,7 @@ describe("SaveEditor", () => {
     const { container } = render(<SaveEditor onSessionChange={vi.fn()} onSelectTab={vi.fn()} />);
     await chooseFile();
     expect(container.querySelector(".notice.warn")?.textContent).toContain("Game.sfc does not match this save");
-    expect(screen.queryByRole("button", { name: "Test save in ROM" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Play with this save/ })).toBeNull();
 
     cleanup();
     useEmulatorSession.mockReturnValue({
@@ -263,7 +263,7 @@ describe("SaveEditor", () => {
     });
     render(<SaveEditor onSessionChange={vi.fn()} onSelectTab={vi.fn()} />);
     await chooseFile();
-    expect(await screen.findByRole("button", { name: "Test save in ROM" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: /^Play with this save/ })).toBeTruthy();
   });
   it("tests the raw bytes of a wrapped save in the ROM on Test", async () => {
     const checksum = "a".repeat(40);
@@ -284,9 +284,9 @@ describe("SaveEditor", () => {
       target: { files: [new File([new Uint8Array([9, 9, 1, 2, 3, 4])], "save.sps")] },
     });
     await waitFor(() =>
-      expect((screen.getByRole("button", { name: "Test save in ROM" }) as HTMLButtonElement).disabled).toBe(false),
+      expect((screen.getByRole("button", { name: /^Play with this save/ }) as HTMLButtonElement).disabled).toBe(false),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Test save in ROM" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Play with this save/ }));
     await waitFor(() => expect(clearPendingTestSave).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(setEmulatorSavePreview).toHaveBeenCalledWith(checksum, new Uint8Array([1, 2, 3, 4])));
     expect(convertSaves).toHaveBeenLastCalledWith(
@@ -311,7 +311,7 @@ describe("SaveEditor", () => {
     convertSaves.mockResolvedValueOnce({ files: [new File([new Uint8Array(0x2040)], "save.gci")], warnings: [] });
     render(<SaveEditor onSessionChange={vi.fn()} onSelectTab={vi.fn()} />);
     await chooseFile("save.gcs");
-    fireEvent.click(await screen.findByRole("button", { name: "Test save in ROM" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Play with this save/ }));
     await waitFor(() => expect(restartCurrentGameWithSave).toHaveBeenCalledWith("rom-1"));
     expect(stageEmulatorCardFiles).toHaveBeenCalledWith(
       checksum,
@@ -327,7 +327,7 @@ describe("SaveEditor", () => {
     const onSelectTab = vi.fn();
     render(<SaveEditor onSessionChange={vi.fn()} onSelectTab={onSelectTab} />);
     await chooseFile("save.psv");
-    fireEvent.click(screen.getByRole("button", { name: "Choose ROM and test" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Choose ROM and test/ }));
     await waitFor(() => expect(stagePendingTestSave).toHaveBeenCalledTimes(1));
     expect(stagePendingTestSave.mock.calls[0][0].data).toMatchObject({ name: "save.psv", size: 4 });
     expect(onSelectTab).toHaveBeenCalledWith("test");
@@ -339,7 +339,7 @@ describe("SaveEditor", () => {
     const onSelectTab = vi.fn();
     render(<SaveEditor onSessionChange={vi.fn()} onSelectTab={onSelectTab} />);
     await chooseFile();
-    fireEvent.click(screen.getByRole("button", { name: "Choose ROM and test" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Choose ROM and test/ }));
     await waitFor(() =>
       expect(stagePendingTestSave).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -378,7 +378,7 @@ describe("SaveEditor", () => {
       />
     );
     const { rerender } = render(form(1, "old.sav"));
-    const test = (await screen.findByRole("button", { name: "Test save in ROM" })) as HTMLButtonElement;
+    const test = (await screen.findByRole("button", { name: /^Play with this save/ })) as HTMLButtonElement;
     await waitFor(() => expect(test.disabled).toBe(false));
     if (state === "edited") fireEvent.change(screen.getByLabelText("Name"), { target: { value: "MAY" } });
     fireEvent.click(test);
@@ -401,7 +401,7 @@ describe("SaveEditor", () => {
         recognition: { candidates: [{ identity: { id: "pokemon-ruby" } }], outcome: { recognized: {} } },
       }),
     );
-    const testAgain = (await screen.findByRole("button", { name: "Test save in ROM" })) as HTMLButtonElement;
+    const testAgain = (await screen.findByRole("button", { name: /^Play with this save/ })) as HTMLButtonElement;
     await waitFor(() => expect(testAgain.disabled).toBe(false));
     fireEvent.click(testAgain);
     await waitFor(() => expect(convertSaves).toHaveBeenCalledTimes(2));
@@ -997,7 +997,7 @@ describe("SaveEditor", () => {
     expect(container.querySelector(".save-editor-field.is-changed")).not.toBeNull();
     expect(container.querySelector(".save-editor-field.is-written")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Write edited copy" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Download edited copy" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Download edited copy/ }));
     await waitFor(() => expect(screen.getByText("Downloaded. Was ASH")).toBeTruthy());
     expect(container.querySelector(".save-editor-field.is-written")).not.toBeNull();
   });
@@ -1055,7 +1055,7 @@ describe("SaveEditor", () => {
     fireEvent.click(screen.getByRole("button", { name: "Write edited copy" }));
     await waitFor(() => expect(written.saveAs).toHaveBeenCalledTimes(1));
     expect(written.saveAs).toHaveBeenLastCalledWith();
-    fireEvent.click(await screen.findByRole("button", { name: "Download edited copy" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Download edited copy/ }));
     expect(written.saveAs).toHaveBeenCalledTimes(2);
     expect(written.saveAs).toHaveBeenLastCalledWith({ fileName: "edited.sav", interactive: true });
   });
@@ -1092,7 +1092,7 @@ describe("SaveEditor", () => {
     expect(options).toMatchObject({ baseName: "game-edited", format: "gsv", template });
     expect(await screen.findByText("the save was padded")).toBeTruthy();
     expect(written.saveAs).not.toHaveBeenCalled();
-    fireEvent.click(await screen.findByRole("button", { name: "Download edited copy" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Download edited copy/ }));
     expect(triggerBrowserDownload).toHaveBeenLastCalledWith(expect.any(File), "game-edited.gsv", {
       interactive: true,
     });
@@ -1115,7 +1115,7 @@ describe("SaveEditor", () => {
     expect(written.saveAs).not.toHaveBeenCalled();
     expect(archive.dispose).not.toHaveBeenCalled();
     // The download is its own tap, and saveAs MUST be the first thing it awaits (#1893).
-    fireEvent.click(await screen.findByRole("button", { name: "Download edited copy" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Download edited copy/ }));
     expect(archive.saveAs).toHaveBeenCalledTimes(2);
     expect(archive.saveAs).toHaveBeenLastCalledWith({ fileName: "archive.zip", interactive: true });
     expect(written.saveAs).not.toHaveBeenCalled();
@@ -1133,7 +1133,7 @@ describe("SaveEditor", () => {
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "MAY" } });
     fireEvent.change(screen.getByLabelText("Compression"), { target: { value: "zip" } });
     fireEvent.click(screen.getByRole("button", { name: "Write edited copy" }));
-    await screen.findByRole("button", { name: "Download edited copy" });
+    await screen.findByRole("button", { name: /^Download edited copy/ });
     fireEvent.change(screen.getByLabelText("Compression"), { target: { value: "7z" } });
     await waitFor(() => expect(zip.dispose).toHaveBeenCalled());
     expect(written.dispose).not.toHaveBeenCalled();
@@ -1143,7 +1143,7 @@ describe("SaveEditor", () => {
     await waitFor(() => expect(sevenZip.saveAs).toHaveBeenCalledTimes(1));
     expect(setSaveFields).toHaveBeenCalledTimes(1);
     expect(compressFiles.mock.calls[1][1].output).toEqual(expect.objectContaining({ compression: "7z" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Download edited copy" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Download edited copy/ }));
     expect(sevenZip.saveAs).toHaveBeenLastCalledWith({ fileName: "archive.7z", interactive: true });
     expect(zip.saveAs).toHaveBeenCalledTimes(1);
   });
@@ -1158,7 +1158,7 @@ describe("SaveEditor", () => {
     render(<SaveEditor onSessionChange={vi.fn()} onSelectTab={vi.fn()} />);
     await chooseFile();
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "MAY" } });
-    fireEvent.click(screen.getByRole("button", { name: "Choose ROM and test" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Choose ROM and test/ }));
     await waitFor(() => expect(stagePendingTestSave).toHaveBeenCalled());
     fireEvent.change(screen.getByLabelText("Compression"), { target: { value: "zip" } });
     fireEvent.click(screen.getByRole("button", { name: "Write edited copy" }));
@@ -1183,7 +1183,7 @@ describe("SaveEditor", () => {
     const { container } = render(<SaveEditor onSessionChange={vi.fn()} onSelectTab={vi.fn()} />);
     await chooseFile();
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "MAY" } });
-    fireEvent.click(screen.getByRole("button", { name: "Choose ROM and test" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Choose ROM and test/ }));
     await waitFor(() => expect(stagePendingTestSave).toHaveBeenCalled());
     expect(screen.getByText("Was ASH")).toBeTruthy();
     expect(screen.queryByText(/Downloaded/)).toBeNull();
@@ -1599,7 +1599,7 @@ describe("SaveEditor", () => {
       await chooseFile();
       edit();
       fireEvent.click(screen.getByRole("button", { name: "Write edited copy" }));
-      await screen.findByRole("button", { name: "Download edited copy" });
+      await screen.findByRole("button", { name: /^Download edited copy/ });
       await waitFor(() => expect(nameBox()?.disabled).toBe(false));
 
       fireEvent.change(screen.getByLabelText("Name"), { target: { value: "BRO" } });

@@ -128,6 +128,8 @@ type WorkbenchActivityOptions = {
   busy: boolean;
   queued: boolean;
   completed: boolean;
+  /** The run only saves its finished output again, so it is not reported as a new run. */
+  saving?: boolean;
 };
 
 /**
@@ -137,12 +139,15 @@ type WorkbenchActivityOptions = {
  * the caller's stable workflow id so each mounted form owns its own activity slot
  * - a sibling form mounting/settling can no longer clobber a live run.
  */
-const useWorkbenchActivity = (workflowId: string, { busy, queued, completed }: WorkbenchActivityOptions) => {
+const useWorkbenchActivity = (
+  workflowId: string,
+  { busy, queued, completed, saving = false }: WorkbenchActivityOptions,
+) => {
   useEffect(() => {
-    if (busy || queued) setWorkbenchActivity(workflowId, { state: "running" });
+    if (busy || queued) setWorkbenchActivity(workflowId, { saving, state: "running" });
     else if (completed) setWorkbenchActivity(workflowId, { state: "done" });
     else setWorkbenchActivity(workflowId, { state: "idle" });
-  }, [workflowId, busy, queued, completed]);
+  }, [workflowId, busy, queued, completed, saving]);
   useEffect(
     () => () => {
       setWorkbenchActivity(workflowId, { state: "idle" });

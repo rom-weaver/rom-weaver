@@ -201,7 +201,7 @@ export function featureCases() {
         const expected = read(path.join(BLOBS, "chain-final.bin"));
         const exported = await drive(h, async (page) => {
           await stageAndSettle(page, [path.join(BLOBS, "base.bin"), ...jsChain]);
-          await page.getByText("Download a combined patch").click();
+          await page.locator("#rom-weaver-combined-patch-job > .weave-job > .cks-head").click();
           await page.locator("#rom-weaver-combined-patch-format").selectOption(format);
           await page.waitForTimeout(500);
           // "Create patch & download" builds the patch; when it does not download by itself the same
@@ -259,7 +259,7 @@ export function featureCases() {
         const expected = read(path.join(BLOBS, "chain-final.bin"));
         const exported = await drive(h, async (page) => {
           await stageAndSettle(page, [path.join(BLOBS, "base.bin"), ...jsChain]);
-          await page.getByText("Download the weave").click();
+          await page.locator("#rom-weaver-weave-job > .weave-job > .cks-head").click();
           const toggle = page.locator("#rom-weaver-weave-export-weave-rom");
           if ((await toggle.count()) && (await toggle.isChecked()) !== withRom)
             await toggle.evaluate((element) => element.click());

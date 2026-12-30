@@ -22,7 +22,7 @@ describe("StartOverButton", () => {
         <StartOverButton show />
       </StartOverProvider>,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Clear and start over" }));
+    fireEvent.click(screen.getByRole("button", { name: "Clear Starts over" }));
     return { dialog: within(screen.getByRole("dialog")), onStartOver };
   };
 
@@ -48,7 +48,7 @@ describe("StartOverButton", () => {
         <StartOverButton show />
       </StartOverProvider>,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Clear and start over" }));
+    fireEvent.click(screen.getByRole("button", { name: "Clear Starts over" }));
     expect(screen.getByRole("dialog")).toBeTruthy();
 
     rerender(
