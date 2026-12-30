@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::{
     borrow::Cow,
     fs::{self, File},
-    io::{self, BufRead, BufReader, BufWriter, Cursor, Read, Seek, SeekFrom, Write},
+    io::{self, BufReader, BufWriter, Cursor, Read, Seek, SeekFrom, Write},
     path::{Path, PathBuf},
     sync::{
         Arc,

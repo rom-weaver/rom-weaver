@@ -866,16 +866,12 @@ impl ChdContainerHandler {
 
     pub(super) fn parse_gdi_file(&self, path: &Path) -> Result<DiscLayout> {
         let gdi_dir = path.parent().unwrap_or_else(|| Path::new("."));
-        let mut gdi_reader = BufReader::new(File::open(path)?);
-        let mut raw_line = String::new();
+        let text = fs::read_to_string(path)?;
+        let (_, lines) = split_byte_order_mark(&text);
         let mut track_count = None::<usize>;
         let mut tracks = Vec::new();
-        loop {
-            raw_line.clear();
-            if gdi_reader.read_line(&mut raw_line)? == 0 {
-                break;
-            }
-            let line = raw_line.trim();
+        for line in lines.lines() {
+            let line = line.trim();
             if line.is_empty() {
                 continue;
             }

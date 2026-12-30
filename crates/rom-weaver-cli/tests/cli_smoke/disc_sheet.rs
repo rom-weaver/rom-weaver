@@ -190,7 +190,24 @@ fn gd_cue_with_a_byte_order_mark_compresses_and_extracts_as_gd() {
     let cue = String::from_utf8(read(&temp, "merged/disc.cue")).expect("cue");
     assert!(cue.starts_with("REM SINGLE-DENSITY AREA\n"), "{cue}");
     // Only a GD-ROM CHD extracts to a GDI.
-    assert!(temp.child("from-chd/disc.gdi").path().is_file());
+    let gdi = read(&temp, "from-chd/disc.gdi");
+    write(
+        &temp,
+        "from-chd/disc.gdi",
+        &["\u{feff}".as_bytes(), &gdi].concat(),
+    );
+    command_stdout(
+        &[
+            "compress",
+            "--input",
+            &path_of(&temp, "from-chd/disc.gdi"),
+            "--format",
+            "chd",
+            "--output",
+            &path_of(&temp, "again.chd"),
+        ],
+        0,
+    );
 }
 
 #[test]

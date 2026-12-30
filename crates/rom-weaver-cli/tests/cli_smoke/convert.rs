@@ -1510,7 +1510,13 @@ fn converting_an_archived_gd_cue_adds_the_opening_marker_once() {
         ("marked", marked.clone(), header),
         ("offset", offset, "REM note\nREM SINGLE-DENSITY AREA\n"),
         ("bom", format!("\u{feff}{sheet}"), header),
-        ("spaced", spaced, "REM \t single-density area 1\nFILE"),
+        ("spaced", spaced, "REM SINGLE-DENSITY AREA\nFILE"),
+        ("bom-marked", format!("\u{feff}{marked}"), header),
+        (
+            "lower-high",
+            sheet.replace("REM HIGH-DENSITY AREA", "rem high-density area"),
+            header,
+        ),
         (
             "spaced-high",
             sheet.replace("REM HIGH", "REM \t HIGH"),
@@ -1531,5 +1537,6 @@ fn converting_an_archived_gd_cue_adds_the_opening_marker_once() {
         assert!(cue.starts_with(start), "{name}: {cue}");
         let markers = cue.to_ascii_uppercase().matches("SINGLE-DENSITY").count();
         assert_eq!(markers, 1, "{name}: {cue}");
+        assert!(cue.contains("HIGH-DENSITY AREA"), "{name}: {cue}");
     }
 }
