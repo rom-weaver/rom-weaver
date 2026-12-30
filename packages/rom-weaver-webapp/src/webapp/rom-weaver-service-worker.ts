@@ -580,7 +580,15 @@ const toCredentiallessNoCorsRequest = (request: Request, credentialless = coepCr
 // A navigation's `preload` is the browser's own request for it; fetch only when it produced no response.
 const fetchAndUpdateCache = async (
   request: Request,
-  { onHeaders, preload }: { onHeaders?: (response: Response) => void; preload?: Promise<Response | undefined> } = {},
+  {
+    keepCredentials = false,
+    onHeaders,
+    preload,
+  }: {
+    keepCredentials?: boolean;
+    onHeaders?: (response: Response) => void;
+    preload?: Promise<Response | undefined>;
+  } = {},
 ): Promise<Response> => {
   const credentialless = await ensureCoepModeHydrated();
   const generation = offlineCopyPolicy.token();
@@ -588,7 +596,11 @@ const fetchAndUpdateCache = async (
   if (preloaded) logServiceWorker("navigation preload answered", { status: preloaded.status, url: request.url });
   const fetchedResponse =
     preloaded ??
-    (await fetchWithDownloadLog(toCredentiallessNoCorsRequest(request, credentialless), undefined, logServiceWorker));
+    (await fetchWithDownloadLog(
+      toCredentiallessNoCorsRequest(request, credentialless && !keepCredentials),
+      undefined,
+      logServiceWorker,
+    ));
   onHeaders?.(fetchedResponse);
   // Cache the network response without its isolation headers: the stored entry then carries the
   // server's true headers, so a later COEP-mode flip re-stamps it correctly at serve time instead
@@ -1570,24 +1582,26 @@ registerRoute(
 );
 
 // index.html loads this deferred script ahead of the app entry, so a stalled request holds the app back.
-// After the timeout the last cached copy answers, else an error, so the page uses the defaults it saved.
+// With a cached copy, that copy answers after the timeout. With none, the request waits for the network.
+// It keeps the page's credentials, which a self-hosted copy behind a sign-in needs.
 const HOST_SETTINGS_PATH = "/host-config/settings.js";
 
 const serveHostSettings = async ({ event, request, url }: { event: unknown; request: Request; url: URL }) => {
-  const fetching = fetchAndUpdateCache(request).catch((error: unknown) => {
+  const fetching = fetchAndUpdateCache(request, { keepCredentials: true }).catch((error: unknown) => {
     logServiceWorker("host settings request failed", { error: formatError(error) });
     return undefined;
   });
   // The fetch keeps running past the timeout, so a slow network still refreshes the cached copy.
   waitUntilEvent(event, fetching);
+  const cached = await matchCachedResponse(request, url);
+  if (!cached) return (await fetching) ?? Response.error();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<undefined>((resolve) => {
     timer = setTimeout(() => resolve(undefined), NAVIGATION_NETWORK_TIMEOUT_MS);
   });
   const response = await Promise.race([fetching, timeout]);
   clearTimeout(timer);
-  if (response?.ok) return response;
-  return (await matchCachedResponse(request, url)) ?? response ?? Response.error();
+  return response?.ok ? response : cached;
 };
 
 registerRoute(

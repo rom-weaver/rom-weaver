@@ -286,19 +286,19 @@ const createWarmupStub = (): WarmupStub => ({
 
 type FetchStub = {
   calls: Array<{ credentials: string; init?: RequestInit; url: string }>;
-  handlers: Map<string, () => Response>;
+  handlers: Map<string, (input: Request | string) => Response>;
   stub: ReturnType<typeof vi.fn>;
 };
 
 const createFetchStub = (): FetchStub => {
   const calls: FetchStub["calls"] = [];
-  const handlers = new Map<string, () => Response>();
+  const handlers = new Map<string, (input: Request | string) => Response>();
   const stub = vi.fn(async (input: Request | string, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input.url;
     calls.push({ credentials: typeof input === "string" ? "" : input.credentials, init, url });
     const handler = handlers.get(url);
     if (!handler) throw new TypeError(`Failed to fetch ${url}`);
-    return handler();
+    return handler(input);
   });
   return { calls, handlers, stub };
 };
@@ -3830,26 +3830,44 @@ describe("BIOS HEAD route", () => {
 
 describe("host settings script", () => {
   const SETTINGS_URL = `${APP_ORIGIN}/host-config/settings.js`;
-  const requestSettings = async (cached?: string) => {
+  const requestSettings = async (
+    respond: (request: Request) => Promise<Response>,
+    { cached }: { cached?: string } = {},
+  ) => {
     const harness = await loadWorker();
     if (cached) {
       const runtime = await harness.cacheStorage.open(RUNTIME_CACHE_NAME);
       await runtime.put(SETTINGS_URL, new Response(cached));
     }
-    harness.fetchStub.handlers.set(SETTINGS_URL, () => new Promise<Response>(() => undefined));
+    harness.fetchStub.handlers.set(SETTINGS_URL, respond);
     // Registered last. Under the dev server the earlier network-first route takes every script.
     const route = requireRoute(7);
     vi.useFakeTimers();
-    const pending = routed(harness, route, new Request(SETTINGS_URL));
-    await vi.advanceTimersByTimeAsync(3500);
+    // The mode and credentials of the page's own <script src> request.
+    const pending = routed(harness, route, new Request(SETTINGS_URL, { credentials: "include", mode: "no-cors" }));
+    // Well past the 3.5 s limit.
+    await vi.advanceTimersByTimeAsync(10_000);
     return pending;
   };
+  const stall = () => new Promise<Response>(() => undefined);
 
   it("answers a stalled request with the cached copy", async () => {
-    await expect((await requestSettings("cached settings")).text()).resolves.toBe("cached settings");
+    await expect((await requestSettings(stall, { cached: "cached settings" })).text()).resolves.toBe("cached settings");
   });
 
-  it("fails a stalled request with no cached copy, so the page uses the defaults it saved", async () => {
-    expect((await requestSettings()).type).toBe("error");
+  it("waits past the time limit for the network when there is no cached copy", async () => {
+    const slow = () =>
+      new Promise<Response>((resolve) => {
+        setTimeout(() => resolve(new Response("slow settings")), 8000);
+      });
+    await expect((await requestSettings(slow)).text()).resolves.toBe("slow settings");
+  });
+
+  it("keeps the page's credentials, so a signed-in self-hosted copy gets its settings", async () => {
+    const signedInOnly = async (request: Request | string) =>
+      typeof request !== "string" && request.credentials === "include"
+        ? new Response("settings")
+        : new Response("sign in", { status: 401 });
+    expect((await requestSettings(signedInOnly)).status).toBe(200);
   });
 });

@@ -3720,6 +3720,57 @@ fn chd_differential_child_without_parent_explains_what_is_missing() {
             "{label}"
         );
     }
+
+    let zip = temp.child("out.zip").path().to_path_buf();
+    for dry_run in [false, true] {
+        let mut args = vec![
+            "convert",
+            "--input",
+            path_str(&child),
+            "--output",
+            path_str(&zip),
+            "--jsonl",
+        ];
+        if dry_run {
+            args.push("--dry-run");
+        }
+        let events = run_json_events(&args, 1);
+        let label = events.last().expect("terminal")["label"].to_string();
+        assert!(label.contains("--parent"), "{args:?}: {label}");
+        assert!(!zip.exists());
+    }
+}
+
+#[test]
+fn compress_refuses_a_differential_parent_and_keeps_the_output() {
+    let temp = setup_temp_dir();
+    let (_, _, child) = write_parent_child_pair(&temp);
+    let input = temp.child("base.bin").path().to_path_buf();
+    let output = temp.child("out.chd").path().to_path_buf();
+    fs::write(&output, b"keep me").expect("existing output");
+
+    for dry_run in [false, true] {
+        let mut args = vec![
+            "compress",
+            "--input",
+            path_str(&input),
+            "--format",
+            "chd",
+            "--output",
+            path_str(&output),
+            "--parent",
+            path_str(&child),
+            "--force",
+            "--jsonl",
+        ];
+        if dry_run {
+            args.push("--dry-run");
+        }
+        let events = run_json_events(&args, 1);
+        let label = events.last().expect("terminal")["label"].to_string();
+        assert!(label.contains("is itself a differential chd"), "{label}");
+        assert_eq!(fs::read(&output).expect("output"), b"keep me");
+    }
 }
 
 #[test]

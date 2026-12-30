@@ -158,8 +158,8 @@ impl ChdContainerHandler {
         fits.then_some((hunk_bytes, unit_bytes))
     }
 
-    /// Opens the parent of a differential create, which must have a SHA-1 and the same
-    /// unit and hunk sizes as the child.
+    /// Opens the parent of a differential create, which must not be differential itself and must
+    /// have a SHA-1 and the same unit and hunk sizes as the child.
     pub(super) fn open_create_parent(
         &self,
         parent_source: &Path,
@@ -173,6 +173,12 @@ impl ChdContainerHandler {
             ))
         })?;
         let parent_header = parent.header();
+        if parent_header.has_parent() {
+            return Err(RomWeaverError::Validation(format!(
+                "parent chd `{}` is itself a differential chd, which is not supported as a parent",
+                parent_source.display()
+            )));
+        }
         if parent_header.sha1().is_none() {
             return Err(RomWeaverError::Validation(format!(
                 "parent chd `{}` does not expose a sha1 in its header",
