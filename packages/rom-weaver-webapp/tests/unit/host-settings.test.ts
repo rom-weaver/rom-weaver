@@ -135,7 +135,8 @@ describe("applyHostDefaultSettings", () => {
 
   it("reads saved settings over the built-in defaults for the hydration render", () => {
     applyHostDefaultSettings(makeStorage(), { threads: "2" });
-    // index.html paints the thread count from saved settings alone, so hydration must not see the seeded count.
+    // index.html paints the thread count from saved settings alone.
+    // So hydration MUST NOT see the seeded count.
     expect(loadSettings(makeStorage(), getBuiltInDefaultSettings()).threads).toBe("auto");
     const saved = JSON.stringify({ apply: { compression: { threads: 3 } }, version: SETTINGS_STORAGE_VERSION });
     expect(

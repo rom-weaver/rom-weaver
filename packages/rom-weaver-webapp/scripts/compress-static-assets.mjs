@@ -36,8 +36,8 @@ const SKIP_COMPRESSION_EXTENSIONS = new Set([
   ".zst",
 ]);
 
-// The container rewrites host-config/settings.js at startup, and a sidecar built from the
-// image's copy would keep serving the old defaults to every client that accepts brotli.
+// The container rewrites host-config/settings.js at startup.
+// A sidecar built from the image's copy would serve old defaults to every brotli client.
 const SKIP_COMPRESSION_DIRECTORIES = new Set(["host-config"]);
 
 const writeIfSmaller = (filePath, compressed, source) => {

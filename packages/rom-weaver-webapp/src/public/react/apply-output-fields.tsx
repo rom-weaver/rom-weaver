@@ -379,7 +379,7 @@ export const ApplyOutputAction = ({
   outputState: PatcherOutputState;
   uiController: PatcherUiController;
   uiState: ReturnType<PatcherUiController["getState"]>;
-  /** A patch card already explains the wrong ROM and offers the way on, so this step stays quiet. */
+  /** A patch card already explains the wrong ROM and offers the way on. This step stays quiet. */
   wrongRomOnCard?: boolean;
 }) => {
   const settings = useRomWeaverSettings();

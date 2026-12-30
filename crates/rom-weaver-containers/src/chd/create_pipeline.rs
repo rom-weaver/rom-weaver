@@ -128,11 +128,12 @@ impl ChdContainerHandler {
             .unwrap_or_else(|| (self.hunk_bytes(create_kind), self.unit_bytes(create_kind)))
     }
 
-    /// A raw image has no fixed sector size, so a differential raw CHD takes its hunk and unit
-    /// size from the parent, as `chdman createraw --outputparent` children must match them. This
-    /// lets a child be written against a parent made with any `chdman createraw --unitsize`.
-    /// `None` keeps the default geometry: other media fix their own, and a parent whose unit
-    /// does not divide the input (or that cannot be read) is reported by the parent check.
+    /// A raw image has no fixed sector size.
+    /// So a differential raw CHD takes its hunk and unit size from the parent.
+    /// `chdman createraw --outputparent` children MUST match them.
+    /// This allows a parent made with any `chdman createraw --unitsize`.
+    /// `None` keeps the default geometry. Other media fix their own.
+    /// The parent check reports an unreadable parent, or a unit that does not divide the input.
     fn raw_geometry_from_parent(
         create_kind: &ChdCreateKind,
         parent_source: &Path,

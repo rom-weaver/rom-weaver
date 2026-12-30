@@ -677,7 +677,8 @@ const resolveHostDefaultSettings = (
     }
   }
   restoreProvided(resolved, provided);
-  // Saved settings only clamp the block size, but the dialog requires a power of two; so does a server default.
+  // Saved settings only clamp the block size.
+  // The dialog requires a power of two, and so does a server default.
   if ("rvzBlockSize" in provided) {
     try {
       if (parseRvzBlockSize(provided.rvzBlockSize as string | number | null | undefined) === null)

@@ -491,7 +491,7 @@ impl CliApp {
         context: &OperationContext,
     ) -> Result<()> {
         // The CHD check also refuses a differential child without --parent, so it always runs.
-        if  select.is_empty() && handler.descriptor().name != "chd" {
+        if select.is_empty() && handler.descriptor().name != "chd" {
             return Ok(());
         }
         handler.validate_extract(

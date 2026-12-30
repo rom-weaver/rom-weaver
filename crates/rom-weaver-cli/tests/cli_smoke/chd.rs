@@ -3602,8 +3602,8 @@ fn compress_raw_chd(input: &Path, output: &Path, parent: Option<&Path>) -> Value
     events.last().cloned().expect("terminal event")
 }
 
-/// Writes a base disc and a modified copy that differs in a few places, then
-/// compresses the base as a parent CHD and the copy as a differential child.
+/// Writes a base disc and a modified copy that differs in a few places.
+/// Compresses the base as a parent CHD and the copy as a differential child.
 fn write_parent_child_pair(temp: &TempDir) -> (Vec<u8>, std::path::PathBuf, std::path::PathBuf) {
     let base = (0..262_144)
         .map(|index| ((index / 7) % 241) as u8)
