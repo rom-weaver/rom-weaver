@@ -6,6 +6,7 @@ import {
   adoptEmulatorSave,
   clearEmulatorSavePreview,
   configureEmulatorSaveStorage,
+  createEmulatorSaveExport,
   deleteEmulatorStateSlot,
   importEmulatorSave,
   listEmulatorSaves,
@@ -1045,6 +1046,28 @@ describe("disk write-back", () => {
     await flushLocalFolderSyncQueue(saveId);
     expect(textOf(saves.readFile("game.srm"))).toBe("sram-v3");
     expect(saves.entryNames().filter((name) => name.includes(".conflict-"))).toEqual([]);
+  });
+
+  it("syncs a state-only backup without rewriting the in-game save", async () => {
+    const gameId = newSaveId();
+    const game = { gameId, gameName: gameId, label: "Game" };
+    const sram = text("local-progress");
+    await writeMeta(gameId);
+    ensureLocalFolderSaveSyncStarted();
+    await saveEmulatorSram({ ...game, data: sram });
+    await flushLocalFolderSyncQueue(gameId);
+    const cursor = (await readLocalFolderSyncMeta(gameId))?.sram;
+    expect(cursor?.size).toBe(sram.byteLength);
+    const handle = saves.getFileNode("game.srm")?.handle as FileSystemFileHandle;
+    const writes = vi.spyOn(handle, "createWritable");
+
+    await importEmulatorSave(createEmulatorSaveExport({ ...game, state: text("state"), updatedAt: 1 }).blob);
+    await flushLocalFolderSyncQueue(gameId);
+    expect(textOf(saves.readFile("game.slot1.state"))).toBe("state");
+    expect(writes).not.toHaveBeenCalled();
+    expect(saves.readFile("game.srm")).toEqual(sram);
+    expect((await readLocalFolderSyncMeta(gameId))?.sram).toEqual(cursor);
+    expect((await readEmulatorSave(gameId))?.sram).toEqual(sram);
   });
 
   it("keeps the synced slot 1 disk file when a slotless SRAM-only backup replaces the game save", async () => {

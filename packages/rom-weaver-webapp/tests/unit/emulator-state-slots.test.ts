@@ -5,6 +5,7 @@ import {
   deleteEmulatorStateSlot,
   importEmulatorSave,
   importEmulatorSavePart,
+  listEmulatorRecentSaves,
   listEmulatorSaves,
   listEmulatorStateSlots,
   loadEmulatorSaveSlots,
@@ -236,6 +237,35 @@ describe("emulator state slots", () => {
     expect(legacy.version).toBe(3);
     await importEmulatorSave(new Blob([JSON.stringify(legacy)]));
     expect((await listEmulatorSaves()).find((save) => save.gameId === conflictId)?.state).toEqual(state);
+  });
+
+  const localSave = { ...backup, sram: new Uint8Array([9, 0]) };
+
+  it.each(["ordinary", "version 1", "conflicting"])("keeps local SRAM for a state-only backup (%s)", async (kind) => {
+    stores.get("games")?.set(gameId, localSave);
+    const state = new Uint8Array([2, 3]);
+    const id = kind === "conflicting" ? gameId + "-conflict" : gameId;
+    const { blob } = createEmulatorSaveExport({
+      ...backup,
+      gameId: id,
+      sram: undefined,
+      state,
+      slotData: [{ slot: 1, savedAt: 42 }],
+    });
+    const legacy = { ...JSON.parse(await blob.text()), version: 1, slots: undefined };
+    await importEmulatorSave(kind === "version 1" ? new Blob([JSON.stringify(legacy)]) : blob);
+    expect(await record()).toMatchObject({ state, sram: localSave.sram, updatedAt: localSave.updatedAt });
+    expect(await listEmulatorRecentSaves(gameId)).toEqual([]);
+  });
+
+  it("lists the old in-game save when the backup replaces it", async () => {
+    stores.get("games")?.set(gameId, localSave);
+    const sram = new Uint8Array([4, 5]);
+    await importEmulatorSave(createEmulatorSaveExport({ ...backup, sram }).blob);
+    expect((await record())?.sram).toEqual(sram);
+    expect(await listEmulatorRecentSaves(gameId)).toMatchObject([
+      { data: localSave.sram, savedAt: localSave.updatedAt },
+    ]);
   });
 
   it("keeps the game key of the record an import replaces", async () => {
