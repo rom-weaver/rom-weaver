@@ -115,8 +115,6 @@ type EmulatorStopStateMeta = {
   size: number;
   /** A sync replaced the in-game save after this place was taken. */
   outdated?: true;
-  /** The conflicting copy that took the saves of the player that stopped here. */
-  conflictId?: string;
 };
 
 type EmulatorStopState = { data: Uint8Array; thumbnail?: Uint8Array; savedAt: number };
@@ -458,7 +456,6 @@ const normalizeStop = (value: unknown): EmulatorStopStateMeta | undefined => {
     savedAt: Number(meta.savedAt) || 0,
     size: Number(meta.size) || 0,
     ...(meta.outdated === true ? { outdated: true } : {}),
-    ...(typeof meta.conflictId === "string" ? { conflictId: meta.conflictId } : {}),
   };
 };
 
@@ -552,13 +549,18 @@ const storeConflict = (
   store: IDBObjectStore,
   baseId: string,
   record: EmulatorSaveRecord,
-  onStored?: OnStored,
+  { onStored, reusesSameSram }: { onStored?: OnStored; reusesSameSram?: boolean } = {},
 ): void => {
   const storeAt = (index: number) => {
     const gameId = `${baseId}-conflict${index ? `-${index}` : ""}`;
     const request = store.get(gameId);
     request.onsuccess = () => {
       if (request.result !== undefined) {
+        // A copy that already holds these bytes takes this player's saves, and stays as it is.
+        if (reusesSameSram && record.sram && isSameSram(record.sram, normalizeRecord(request.result)?.sram)) {
+          onStored?.(gameId);
+          return;
+        }
         storeAt(index + 1);
         return;
       }
@@ -1332,7 +1334,6 @@ const saveEmulatorStopState = async (update: EmulatorSaveUpdate & { thumbnail?: 
         savedAt,
         size: data.byteLength,
         ...(isOutdated ? { outdated: true } : {}),
-        ...(session?.conflictId ? { conflictId: session.conflictId } : {}),
       };
       games.put(copyRecord({ ...previous, gameId, gameName, label, stop, updatedAt: savedAt }), gameId);
       deleteUnreferenced({ blobs: states, games }, { gameId, keys: previous?.stop ? [previous.stop.key] : [] });
@@ -2092,7 +2093,7 @@ const setAsidePs2MemoryCard = async (): Promise<void> => {
       if (!card?.sram || card.sram.byteLength === PS2_MEMORY_CARD_BYTES) return;
       const gameName = `${PS2_MEMORY_CARD_ID}-conflict`;
       const aside = { ...card, gameName, label: `${PS2_MEMORY_CARD_LABEL} (wrong size)` };
-      storeConflict(store, PS2_MEMORY_CARD_ID, aside, () => store.delete(PS2_MEMORY_CARD_ID));
+      storeConflict(store, PS2_MEMORY_CARD_ID, aside, { onStored: () => store.delete(PS2_MEMORY_CARD_ID) });
     };
   });
 };
@@ -2372,9 +2373,10 @@ const storePlayerSram = async (message: EmulatorSaveMessage, data: Uint8Array, s
       }
       if (target === "conflict") {
         // The copy shares the current states until either record replaces them.
-        storeConflict(stores.games, gameId, { ...previous, ...copy }, (storedId) => {
+        const onStored = (storedId: string) => {
           nextConflictId = storedId;
-        });
+        };
+        storeConflict(stores.games, gameId, { ...previous, ...copy }, { onStored, reusesSameSram: true });
       }
     };
   });
@@ -2529,21 +2531,11 @@ const isOutdatedPlace = async (gameId: string, data: Uint8Array): Promise<boolea
   }
 };
 
-/** Keeps the saves of a player that loads an outdated place apart, in the copy that place already has if any. */
-const keepSessionApart = async (session: EmulatorSaveSession) => {
-  session.keepsApart = true;
-  const conflictId = (await readEmulatorSave(session.gameId))?.stop?.conflictId;
-  const sram = conflictId ? (await readEmulatorSave(conflictId))?.sram : undefined;
-  if (!sram) return;
-  session.conflictId = conflictId;
-  session.stored = { sram };
-};
-
 /** Call this before a running player loads the stored place, so an outdated one keeps its save apart. */
 const keepEmulatorPlaceApart = async (gameId: string, data: Uint8Array): Promise<boolean> => {
   const session = players.get(gameId);
   if (!(session && (await isOutdatedPlace(gameId, data)))) return false;
-  await keepSessionApart(session);
+  session.keepsApart = true;
   return true;
 };
 
@@ -2551,7 +2543,7 @@ const sendResumeState = async (session: EmulatorSaveSession) => {
   const data = copyBytes(session.events.takeResumeState?.());
   if (!data) return;
   // Loading it brings the older save memory back.
-  if (await isOutdatedPlace(session.gameId, data)) await keepSessionApart(session);
+  if (await isOutdatedPlace(session.gameId, data)) session.keepsApart = true;
   postToSession(session, { data, gameId: session.gameId, kind: "load-state", resume: true, source: MESSAGE_SOURCE });
 };
 

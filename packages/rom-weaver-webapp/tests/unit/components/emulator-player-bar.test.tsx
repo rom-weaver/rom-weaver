@@ -637,6 +637,9 @@ describe("player menu save states", () => {
     saved.stopState.mockResolvedValue({ data: new Uint8Array([3]), savedAt: stored.savedAt });
     saved.keepApart.mockResolvedValueOnce(true);
     const bar = startBar({ storageEnabled: true });
+    (bar.frame.contentWindow as Window & Record<string, unknown>).__romWeaverTakeStopState = () => ({
+      data: new Uint8Array([4]),
+    });
     press("button", "Load a save state");
     await waitFor(() => expect(screen.getByText("Where you stopped")).toBeTruthy());
     press("button", "Load");
