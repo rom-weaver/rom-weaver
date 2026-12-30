@@ -159,16 +159,12 @@ if [ "$base_path" != "/" ]; then
   echo "BASE_PATH=$base_path: the 404 page keeps its links inside $base_path; the proxy must strip that prefix" >&2
 fi
 
-# Visitors start from the settings this container seeds; a visitor's own saved choice still wins.
-# Two sources, with the variables winning over the file:
-# - /etc/rom-weaver/settings.toml (or ROM_WEAVER_SETTINGS_FILE): one `snake_case_setting = value`
-#   per line, a TOML subset of strings, integers and booleans.
-# - ROM_WEAVER_DEFAULT_* in the CLI's environment style: ROM_WEAVER_ plus the setting in
-#   SCREAMING_SNAKE case, and an empty value counts as unset.
-# The app reads them from host-config/settings.js, which loads before the bundle. The keys MUST
-# match SETTINGS_FIELD_ORDER in src/webapp/settings/settings-metadata.ts (pinned by
-# scripts/docker-entrypoint.test.mjs); a trailing ? marks a boolean. The app validates every other
-# value as it validates saved settings.
+# Seeds visitor defaults from settings.toml and ROM_WEAVER_DEFAULT_*; the variables win.
+# A visitor's own saved choice still wins. docs/hosting/env-vars.md gives both syntaxes.
+# The app reads host-config/settings.js, which loads before the bundle.
+# The keys MUST match SETTINGS_FIELD_ORDER in src/webapp/settings/settings-metadata.ts
+# (pinned by scripts/docker-entrypoint.test.mjs). A trailing ? marks a boolean.
+# The app validates every other value as it validates saved settings.
 host_setting_fields='defaultCompression accent language byteUnits logLevel detailedViewEnabled?
 alphaToolsEnabled? emulatorSaveStorageEnabled? keepTestedRomsEnabled? offlineCopyEnabled?
 onboardingEnabled? supportPromptEnabled? fixChecksum? identifiedOutputName? requireInputChecksumMatch?
@@ -273,6 +269,8 @@ BEGIN {
   if (file != "") {
     while ((read = (getline raw < file)) > 0) {
       line_number++
+      # Windows editors can start the file with a UTF-8 byte order mark.
+      if (line_number == 1) sub(/^\357\273\277/, "", raw)
       sub(/\r$/, "", raw)
       text = trim(raw)
       if (text == "" || substr(text, 1, 1) == "#") continue
@@ -432,8 +430,8 @@ BEGIN {
   print "{\"kind\":" json_string(kind) ",\"rootUrl\":" json_string(url) ",\"username\":" json_string(user) "}"
 }')
 
-# Try the write rather than test -w: busybox test only checks permission bits, so it calls a
-# directory on a --read-only root writable.
+# Try the write rather than `test -w`. Busybox `test` only checks permission bits.
+# So a directory on a --read-only root looks writable to it.
 if host_settings_tmp=$(mktemp "$host_config_dir/.settings.js.XXXXXX" 2>/dev/null) &&
   {
     printf '%s\n' \

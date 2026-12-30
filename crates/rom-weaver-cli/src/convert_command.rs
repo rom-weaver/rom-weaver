@@ -16,7 +16,7 @@ use rom_weaver_core::{
 
 use super::compress_trim_batch::{
     CompressPlan, ensure_compress_preserves_inputs, ensure_output_is_not_a_sheet_file,
-    is_xdvdfs_image, source_track_is_output,
+    ensure_output_is_not_parent, is_xdvdfs_image, source_track_is_output,
 };
 use super::compression_planning::is_gamecube_or_wii;
 use super::convert_iso::{IsoTrack, iso_track, write_iso};
@@ -385,7 +385,7 @@ impl CliApp {
         {
             rom_weaver_containers::wbfs_check_existing_outputs(&run.args.output, run.args.force)?;
         }
-        self.check_convert_selection(handler, run.args, &run.select, run.context)?;
+        self.check_convert_input(handler, run.args, &run.select, run.context)?;
         self.plan_lone_track_clash(handler, run)?;
         if !run.target.is_archive() {
             plan.notes.push(format!(
@@ -483,14 +483,15 @@ impl CliApp {
     }
 
     /// Fail a plan whose `--select` patterns match nothing in the input, without unpacking it.
-    pub(super) fn check_convert_selection(
+    pub(super) fn check_convert_input(
         &self,
         handler: &dyn ContainerHandler,
         args: &ConvertCommand,
         select: &[String],
         context: &OperationContext,
     ) -> Result<()> {
-        if select.is_empty() {
+        // The CHD check also refuses a differential child without --parent, so it always runs.
+        if select.is_empty() && handler.descriptor().name != "chd" {
             return Ok(());
         }
         handler.validate_extract(
@@ -585,6 +586,8 @@ impl CliApp {
                 )),
             ));
         }
+        ensure_output_is_not_parent(args.parent.as_deref(), &args.output)
+            .map_err(|error| fail(format.clone(), error))?;
         ensure_output_is_not_a_sheet_file(&args.input, &args.output)
             .and_then(|()| check_output_available(&args.output, args.force))
             .map_err(|error| fail(format.clone(), error))?;
@@ -1384,6 +1387,7 @@ impl CliApp {
         let output = &run.args.output;
         Self::refuse_disc_set_clashes(&tracks, output)?;
         for (_, track) in &tracks {
+            ensure_output_is_not_parent(run.args.parent.as_deref(), track)?;
             ensure_output_available(track, run.args.force)?;
         }
         let mut written = Vec::with_capacity(tracks.len() + 1);

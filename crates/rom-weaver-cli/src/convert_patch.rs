@@ -73,7 +73,7 @@ impl CliApp {
             self.convertible_container(&args.input, context)?
         };
         if let Some(handler) = container {
-            self.check_convert_selection(handler.as_ref(), args, &args.select, context)?;
+            self.check_convert_input(handler.as_ref(), args, &args.select, context)?;
             self.check_patch_create_original(original, context)?;
             notes.push(format!(
                 "what `{}` holds is checked only when the conversion runs",

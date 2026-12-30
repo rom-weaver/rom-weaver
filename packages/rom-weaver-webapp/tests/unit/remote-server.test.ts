@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   readRemoteSaveFolder,
   readRemoteServer,
@@ -13,6 +13,7 @@ const own = { kind: "s3", rootUrl: "https://bucket.example/", username: "" } as 
 describe("a server preset by the host", () => {
   afterEach(() => {
     globalThis.ROM_WEAVER_HOST_SERVER = undefined;
+    globalThis.ROM_WEAVER_HOST_SETTINGS = undefined;
     localStorage.clear();
     sessionStorage.clear();
   });
@@ -50,6 +51,26 @@ describe("a server preset by the host", () => {
     expect(readRemoteSaveFolder(own)).toBe("");
     rememberRemoteSaveFolder(preset, "");
     expect(readRemoteSaveFolder(preset)).toBe("");
+  });
+
+  it("survives a load where settings.js failed", async () => {
+    globalThis.ROM_WEAVER_HOST_SERVER = { ...preset, password: "secret", saveFolder: "saves/" };
+    vi.resetModules();
+    await import("../../src/lib/remote/remote-server.ts");
+    expect(localStorage.getItem("rom-weaver-host-server")).not.toContain("secret");
+    globalThis.ROM_WEAVER_HOST_SERVER = undefined;
+    expect(readRemoteServer()).toEqual(preset);
+    expect(readRemoteSaveFolder(preset)).toBe("saves/");
+  });
+
+  it("is forgotten after settings.js loads without it", () => {
+    globalThis.ROM_WEAVER_HOST_SERVER = preset;
+    readRemoteServer();
+    globalThis.ROM_WEAVER_HOST_SERVER = undefined;
+    globalThis.ROM_WEAVER_HOST_SETTINGS = {};
+    expect(readRemoteServer()).toBeNull();
+    globalThis.ROM_WEAVER_HOST_SETTINGS = undefined;
+    expect(readRemoteServer()).toBeNull();
   });
 
   it("is ignored when it is not a usable address", () => {

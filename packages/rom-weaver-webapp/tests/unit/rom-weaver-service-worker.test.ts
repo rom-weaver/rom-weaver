@@ -286,19 +286,19 @@ const createWarmupStub = (): WarmupStub => ({
 
 type FetchStub = {
   calls: Array<{ credentials: string; init?: RequestInit; url: string }>;
-  handlers: Map<string, () => Response>;
+  handlers: Map<string, (input: Request | string) => Response>;
   stub: ReturnType<typeof vi.fn>;
 };
 
 const createFetchStub = (): FetchStub => {
   const calls: FetchStub["calls"] = [];
-  const handlers = new Map<string, () => Response>();
+  const handlers = new Map<string, (input: Request | string) => Response>();
   const stub = vi.fn(async (input: Request | string, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input.url;
     calls.push({ credentials: typeof input === "string" ? "" : input.credentials, init, url });
     const handler = handlers.get(url);
     if (!handler) throw new TypeError(`Failed to fetch ${url}`);
-    return handler();
+    return handler(input);
   });
   return { calls, handlers, stub };
 };
@@ -809,7 +809,7 @@ describe("service worker bootstrap", () => {
   it("registers the runtime and deferred routes, the precache plugin and the warm-up", async () => {
     const harness = await loadWorker();
 
-    expect(hoisted.routes).toHaveLength(7);
+    expect(hoisted.routes).toHaveLength(8);
     expect(hoisted.precacheAndRoute).toHaveBeenCalledWith(DEFAULT_MANIFEST, {
       ignoreURLParametersMatching: [/^sha256$/],
     });
@@ -2225,7 +2225,22 @@ describe("EmulatorJS route", () => {
     expect(response.headers.get("Cross-Origin-Embedder-Policy")).toBe("credentialless");
   });
 
-  it("downloads and caches a missing EmulatorJS asset with omitted credentials", async () => {
+  it.each([
+    ["keeps", "a same-origin", APP_ORIGIN, "same-origin"],
+    ["omits", "a cross-origin", "https://cdn.example", "omit"],
+  ])("%s the credentials of %s no-cors request", async (_verb, _kind, origin, credentials) => {
+    const harness = await loadWorker();
+    const url = `${origin}/emulatorjs/data/core.wasm`;
+    harness.fetchStub.handlers.set(url, () => new Response("core", { status: 200 }));
+
+    // The handler alone: the route itself matches same-origin requests only.
+    const request = new Request(url, { mode: "no-cors" });
+    await harness.emulatorJsRoute.handler({ request, url: new URL(url) });
+
+    expect(harness.fetchStub.calls[0]?.credentials).toBe(credentials);
+  });
+
+  it("downloads and caches a missing EmulatorJS asset", async () => {
     const harness = await loadWorker();
     harness.fetchStub.handlers.set(
       `${APP_ORIGIN}/emulatorjs/data/core.wasm`,
@@ -2239,7 +2254,6 @@ describe("EmulatorJS route", () => {
     );
 
     expect(response.status).toBe(200);
-    expect(harness.fetchStub.calls[0]?.credentials).toBe("omit");
     expect(harness.cacheStorage.caches.get(EMULATORJS_CACHE_NAME)?.entries.size).toBe(1);
   });
 
@@ -3825,5 +3839,45 @@ describe("BIOS HEAD route", () => {
 
     expect(route.match({ request: new Request(BIOS_URL), url: new URL(BIOS_URL) })).toBe(false);
     expect(route.match({ request: head(other), url: new URL(other) })).toBe(false);
+  });
+});
+
+describe("host settings script", () => {
+  const SETTINGS_URL = `${APP_ORIGIN}/host-config/settings.js`;
+  const requestSettings = async (
+    respond: (request: Request) => Promise<Response>,
+    { cached }: { cached?: string } = {},
+  ) => {
+    const harness = await loadWorker();
+    if (cached) {
+      const runtime = await harness.cacheStorage.open(RUNTIME_CACHE_NAME);
+      await runtime.put(SETTINGS_URL, new Response(cached));
+    }
+    harness.fetchStub.handlers.set(SETTINGS_URL, respond);
+    // Registered last. Under the dev server the earlier network-first route takes every script.
+    const route = requireRoute(7);
+    vi.useFakeTimers();
+    // The mode and credentials of the page's own <script src> request.
+    const pending = routed(harness, route, new Request(SETTINGS_URL, { credentials: "include", mode: "no-cors" }));
+    // Well past the 3.5 s limit.
+    await vi.advanceTimersByTimeAsync(10_000);
+    return pending;
+  };
+  const stall = () => new Promise<Response>(() => undefined);
+
+  it("answers a stalled request with the cached copy", async () => {
+    await expect((await requestSettings(stall, { cached: "cached settings" })).text()).resolves.toBe("cached settings");
+  });
+
+  it("fails a stalled request after the time limit when there is no cached copy", async () => {
+    expect((await requestSettings(stall)).type).toBe("error");
+  });
+
+  it("keeps the page's credentials, so a signed-in self-hosted copy gets its settings", async () => {
+    const signedInOnly = async (request: Request | string) =>
+      typeof request !== "string" && request.credentials === "include"
+        ? new Response("settings")
+        : new Response("sign in", { status: 401 });
+    expect((await requestSettings(signedInOnly)).status).toBe(200);
   });
 });

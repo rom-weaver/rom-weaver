@@ -241,8 +241,8 @@ pub struct ContainerProbeRequest {
     /// Only CHD CD listing honors this; other containers ignore it. Probe ignores it entirely.
     pub split_bin: bool,
     /// Parent CHD of a differential (parented) CHD source, as on [`ContainerExtractRequest`].
-    /// Only the CHD probe reads it, to decode the hunks the child shares with its parent; listing
-    /// needs only the header and metadata, so other callers leave it `None`.
+    /// Only the CHD probe reads it, to decode hunks the child shares with its parent.
+    /// Listing needs only the header and metadata, so other callers leave it `None`.
     pub parent: Option<PathBuf>,
 }
 

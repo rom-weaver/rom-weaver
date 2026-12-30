@@ -302,8 +302,8 @@ impl CliApp {
         Self::append_recommended_compress_label(report, recommendation)
     }
 
-    /// `--parent` names the parent of a differential CHD, so it is refused for any other input
-    /// rather than silently ignored.
+    /// `--parent` names a differential CHD's parent.
+    /// Other inputs are refused, not silently ignored.
     pub(super) fn reject_chd_parent_for_non_chd(
         command: &str,
         handler: Option<&dyn ContainerHandler>,

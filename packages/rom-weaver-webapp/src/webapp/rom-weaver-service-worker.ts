@@ -572,7 +572,8 @@ const precachePlugin: WorkboxPlugin = {
 };
 
 const toCredentiallessNoCorsRequest = (request: Request, credentialless = coepCredentialless) => {
-  if (!credentialless || request.mode !== "no-cors") return request;
+  // COEP `credentialless` affects cross-origin requests only. Same-origin ones keep a sign-in.
+  if (!credentialless || request.mode !== "no-cors" || isSameOriginRequest(new URL(request.url))) return request;
   return new Request(request, { credentials: "omit" });
 };
 
@@ -1567,6 +1568,33 @@ registerRoute(
     const response = kept ?? (await fetchOutgoingBuildFile(request));
     return withCrossOriginIsolationHeaders(response, credentialless) || response;
   },
+);
+
+// index.html loads this deferred script ahead of the app entry, so a stalled request holds the app back.
+// After the timeout, the cached copy answers. With none, the script fails and the app uses what it saved.
+const HOST_SETTINGS_PATH = "/host-config/settings.js";
+
+const serveHostSettings = async ({ event, request, url }: { event: unknown; request: Request; url: URL }) => {
+  const fetching = fetchAndUpdateCache(request).catch((error: unknown) => {
+    logServiceWorker("host settings request failed", { error: formatError(error) });
+    return undefined;
+  });
+  // The fetch keeps running past the timeout, so a slow network still refreshes the cached copy.
+  waitUntilEvent(event, fetching);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => resolve(undefined), NAVIGATION_NETWORK_TIMEOUT_MS);
+  });
+  const response = await Promise.race([fetching, timeout]);
+  clearTimeout(timer);
+  if (response?.ok) return response;
+  return (await matchCachedResponse(request, url)) ?? response ?? Response.error();
+};
+
+registerRoute(
+  ({ request, url }) =>
+    request.method === "GET" && isSameOriginRequest(url) && scopePath(url.pathname) === HOST_SETTINGS_PATH,
+  serveHostSettings,
 );
 
 addPlugins([precachePlugin]);

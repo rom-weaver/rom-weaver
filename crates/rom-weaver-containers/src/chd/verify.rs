@@ -7,14 +7,15 @@ const RAW_SHA1_LABEL: &str = "data sha1";
 const OVERALL_SHA1_LABEL: &str = "overall sha1";
 
 impl ChdContainerHandler {
-    /// Checks a CHD's integrity without extracting it: every hunk is decoded (which also checks
-    /// each compressed hunk's stored CRC), the decoded data is hashed and compared with the
-    /// header's data SHA-1, and the overall SHA-1 (data plus checksummed metadata) is compared
-    /// with the header's SHA-1. A differential CHD needs its `parent`.
+    /// Checks a CHD without extracting it; a differential CHD needs its `parent`.
     ///
-    /// A corrupt hunk, a hunk that fails to decode, or a SHA-1 mismatch is an error naming what
-    /// failed. A CHD whose header stores no SHA-1 (chdman leaves them empty in uncompressed
-    /// CHDs) can only have its hunks decoded; that passes with a warning.
+    /// Decodes every hunk, which also checks each compressed hunk's stored CRC.
+    /// Compares the decoded data's hash with the header's data SHA-1.
+    /// Compares the overall SHA-1 (data plus checksummed metadata) with the header's SHA-1.
+    ///
+    /// A corrupt or undecodable hunk, or a SHA-1 mismatch, is an error naming what failed.
+    /// Without a stored SHA-1, only decoding is possible, which passes with a warning.
+    /// chdman leaves the SHA-1s empty in uncompressed CHDs.
     pub fn verify(
         &self,
         source: &Path,

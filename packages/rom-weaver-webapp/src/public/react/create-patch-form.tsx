@@ -101,14 +101,14 @@ import {
 import { deriveWorkflowRunTiming, useWorkflowRunLifecycle } from "./workflow-run-lifecycle.ts";
 import { useAgentWorkflow } from "../../webapp/agent/workflow-registry.ts";
 
+/** Apply takes a copy in memory, so a very large patch is left to the ordinary download. */
+const MAX_TRY_PATCH_BYTES = 64 * 1024 * 1024;
+
 /**
  * What the staging effect has to redo this pass. Settings changes rebuild the
  * workflow outright; clearing either source does too, since the surviving one
  * has to be re-staged against a fresh workflow.
  */
-/** Apply takes a copy in memory, so a very large patch is left to the ordinary download. */
-const MAX_TRY_PATCH_BYTES = 64 * 1024 * 1024;
-
 const resolveCreateStagingPlan = (
   previousSync: { modifiedKey: string; originalKey: string; settingsKey: string },
   next: {
@@ -1185,7 +1185,7 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
     if (!(completedOutput?.getBlob && original instanceof File)) return;
     try {
       const bytes = await (await completedOutput.getBlob()).arrayBuffer();
-      props.onTryPatch?.([original, new File([bytes], completedOutput.fileName)]);
+      props.onTryPatch?.([...(sourceGroups.get(original) || [original]), new File([bytes], completedOutput.fileName)]);
     } catch (error) {
       setOutputWorkflowMessage(error instanceof Error ? error : new Error(String(error)));
     }

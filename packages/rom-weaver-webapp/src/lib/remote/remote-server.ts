@@ -11,6 +11,8 @@ const logger = createLogger("remote-server");
 const SERVER_STORAGE_KEY = "rom-weaver-remote-server";
 const PASSWORD_STORAGE_KEY = "rom-weaver-remote-server-password";
 const SAVE_FOLDER_STORAGE_KEY = "rom-weaver-remote-save-folder";
+// The last preset server this browser saw, for visits where host-config/settings.js cannot load.
+const HOST_SERVER_CACHE_KEY = "rom-weaver-host-server";
 const REMOTE_SOURCE_KINDS: readonly RemoteSourceKind[] = ["webdav", "http-index", "s3"];
 
 type RemoteServer = { kind: RemoteSourceKind; rootUrl: string; username: string };
@@ -51,22 +53,49 @@ const parseRemoteServer = (value: unknown): RemoteServer | null => {
   return { kind, rootUrl, username };
 };
 
-/**
- * The server a self-hosted copy presets for its visitors, set by host-config/settings.js. A path such
- * as `/storage/` is on the app's own host: the storage built into the container.
- */
-const readHostServer = (): RemoteServer | null => {
-  const server = parseRemoteServer(globalThis.ROM_WEAVER_HOST_SERVER);
+const parseHostServer = (value: unknown): RemoteServer | null => {
+  const server = parseRemoteServer(value);
   if (!server) return null;
   const onThisHost = /^\/(?![/\\])/.test(server.rootUrl);
   const rootUrl = onThisHost ? new URL(server.rootUrl, window.location.origin).href : server.rootUrl;
   return isRemoteServerAddress(rootUrl) ? { ...server, rootUrl } : null;
 };
 
+/**
+ * The preset as host-config/settings.js gives it. A loaded script always defines the settings global,
+ * so both globals missing means it could not load, and the last copy this browser saw stands in.
+ * Only a usable preset's public fields are kept, never a password.
+ */
+const readHostServerSource = (): unknown => {
+  const source: unknown = globalThis.ROM_WEAVER_HOST_SERVER;
+  try {
+    if (source === undefined && globalThis.ROM_WEAVER_HOST_SETTINGS === undefined) {
+      return JSON.parse(localStorage.getItem(HOST_SERVER_CACHE_KEY) ?? "null");
+    }
+    if (parseHostServer(source)) {
+      const { kind, rootUrl, username, saveFolder } = source as Record<string, unknown>;
+      localStorage.setItem(HOST_SERVER_CACHE_KEY, JSON.stringify({ kind, rootUrl, username, saveFolder }));
+    } else localStorage.removeItem(HOST_SERVER_CACHE_KEY);
+  } catch (error) {
+    logger.debug("preset server could not be kept", { error: String(error) });
+  }
+  return source;
+};
+
+/**
+ * The server a self-hosted copy presets for its visitors, set by host-config/settings.js. A path such
+ * as `/storage/` is on the app's own host: the storage built into the container.
+ */
+const readHostServer = (): RemoteServer | null => parseHostServer(readHostServerSource());
+
+// Each load updates the saved copy, even when nothing asks for the server.
+readHostServerSource();
+
 /** The folder of the preset server that takes saves, until the visitor saves somewhere else. */
 const readHostSaveFolder = (server: RemoteServer): string => {
-  if (readHostServer()?.rootUrl !== server.rootUrl) return "";
-  const { saveFolder } = globalThis.ROM_WEAVER_HOST_SERVER as { saveFolder?: unknown };
+  const source = readHostServerSource();
+  if (parseHostServer(source)?.rootUrl !== server.rootUrl) return "";
+  const { saveFolder } = source as { saveFolder?: unknown };
   return typeof saveFolder === "string" ? saveFolder : "";
 };
 

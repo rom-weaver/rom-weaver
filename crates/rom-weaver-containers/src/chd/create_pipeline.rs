@@ -116,11 +116,24 @@ impl ChdContainerHandler {
         })
     }
 
-    /// A raw image has no fixed sector size, so a differential raw CHD takes its hunk and unit
-    /// size from the parent, as `chdman createraw --outputparent` children must match them. This
-    /// lets a child be written against a parent made with any `chdman createraw --unitsize`.
-    /// `None` keeps the default geometry: other media fix their own, and a parent whose unit
-    /// does not divide the input (or that cannot be read) is reported by the parent check.
+    /// The `(hunk, unit)` sizes of a compressed create.
+    pub(super) fn create_geometry(
+        &self,
+        create_kind: &ChdCreateKind,
+        parent_source: Option<&Path>,
+        logical_bytes: u64,
+    ) -> (u32, u32) {
+        parent_source
+            .and_then(|parent| Self::raw_geometry_from_parent(create_kind, parent, logical_bytes))
+            .unwrap_or_else(|| (self.hunk_bytes(create_kind), self.unit_bytes(create_kind)))
+    }
+
+    /// A raw image has no fixed sector size.
+    /// So a differential raw CHD takes its hunk and unit size from the parent.
+    /// `chdman createraw --outputparent` children MUST match them.
+    /// This allows a parent made with any `chdman createraw --unitsize`.
+    /// `None` keeps the default geometry. Other media fix their own.
+    /// The parent check reports an unreadable parent, or a unit that does not divide the input.
     fn raw_geometry_from_parent(
         create_kind: &ChdCreateKind,
         parent_source: &Path,
@@ -146,8 +159,8 @@ impl ChdContainerHandler {
         fits.then_some((hunk_bytes, unit_bytes))
     }
 
-    /// Opens the parent of a differential create, which must have a SHA-1 and the same
-    /// unit and hunk sizes as the child.
+    /// Opens the parent of a differential create, which must not be differential itself and must
+    /// have a SHA-1 and the same unit and hunk sizes as the child.
     pub(super) fn open_create_parent(
         &self,
         parent_source: &Path,
@@ -161,6 +174,12 @@ impl ChdContainerHandler {
             ))
         })?;
         let parent_header = parent.header();
+        if parent_header.has_parent() {
+            return Err(RomWeaverError::Validation(format!(
+                "parent chd `{}` is itself a differential chd, which is not supported as a parent",
+                parent_source.display()
+            )));
+        }
         if parent_header.sha1().is_none() {
             return Err(RomWeaverError::Validation(format!(
                 "parent chd `{}` does not expose a sha1 in its header",
@@ -249,9 +268,8 @@ impl ChdContainerHandler {
             ));
         };
 
-        let (hunk_bytes, unit_bytes) = parent_source
-            .and_then(|parent| Self::raw_geometry_from_parent(create_kind, parent, logical_bytes))
-            .unwrap_or_else(|| (self.hunk_bytes(create_kind), self.unit_bytes(create_kind)));
+        let (hunk_bytes, unit_bytes) =
+            self.create_geometry(create_kind, parent_source, logical_bytes);
         let hunk_count = Self::create_hunk_count(hunk_bytes, unit_bytes, logical_bytes)?;
         let hunk_count_usize = usize::try_from(hunk_count).map_err(|_| {
             RomWeaverError::Validation("CHD hunk count exceeded addressable memory".to_string())

@@ -18,8 +18,9 @@ const isIosStandalonePwa = (): boolean => {
 };
 
 /**
- * Whether a finished file reaches the device's downloads without a tap. An installed iOS app saves
- * only from a fresh tap on the share sheet, so a form there MUST NOT say that the file was saved.
+ * Whether a finished file reaches the device's downloads without a tap.
+ * An installed iOS app saves only from a fresh tap on the share sheet.
+ * A form there MUST NOT say that the file was saved.
  */
 const savesWithoutTap = (): boolean => !isIosStandalonePwa();
 
