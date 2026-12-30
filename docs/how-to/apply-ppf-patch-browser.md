@@ -67,7 +67,7 @@ A PPF3 patch can store the original bytes it replaces. If it includes that undo 
 
 ## Test the patched game
 
-After Apply finishes, choose **Play it** to test the result in the browser Emulator, or open the saved file in your PlayStation emulator. [Test an Apply result](test-roms-in-browser.md#test-an-apply-result) explains what that test does and does not prove. Confirm the tracks or ISO match the author's expected output checksum when they publish one.
+After Apply finishes, choose **Play it** to test the result in the browser Emulator, or open the saved file in your PlayStation emulator. [Test an Apply result](test-patched-roms-browser.md#test-an-apply-result) explains what that test does and does not prove. Confirm the tracks or ISO match the author's expected output checksum when they publish one.
 
 ## Related
 

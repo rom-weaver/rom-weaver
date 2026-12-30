@@ -615,6 +615,11 @@ msgstr "{fileName} is paused in the Emulator."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saveSync.unreadable"
+msgstr "{fileName} on your server is not a file this app can use, so it was left as it is."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.test.closedGame.summary"
 msgstr "{fileName} was closed to free memory."
 
@@ -2285,6 +2290,11 @@ msgstr "Change system"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saveSync.conflictServerTime"
+msgstr "Changed on your server {date}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.create.changes"
 msgstr "Changes"
 
@@ -3455,6 +3465,11 @@ msgstr "Could not sync {fileName} to your saves folder."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saveSync.failed"
+msgstr "Could not sync with your server."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.test.saveOffer.undoFailed"
 msgstr "Could not undo the copy."
 
@@ -4580,6 +4595,11 @@ msgstr "Emulator saves and the files this browser keeps."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saveSync.conflictSettings"
+msgstr "Emulator settings"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.kindSettings"
 msgstr "Emulator settings"
 
@@ -5605,6 +5625,16 @@ msgstr "In-game save stored just now"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saveSync.conflictSram"
+msgstr "In-game save: {game}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saveSync.note"
+msgstr "In-game saves, save states, and emulator settings are copied to {folder} on your server."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.include"
 msgstr "Include {name}"
 
@@ -5837,6 +5867,11 @@ msgstr "Keep the ROMs here. The patches are ignored."
 #: src/presentation/localization/messages.ts
 msgid "ui.settings.identifyPacksNote"
 msgstr "Keep these offline. Databases that are off still download when a ROM needs them. Turning one off removes its cached copy."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saveSync.keepDevice"
+msgstr "Keep this device's"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6877,6 +6912,16 @@ msgstr "Not in the browser. Any result downloads as a new file."
 #: src/presentation/localization/messages.ts
 msgid "ui.identify.noMatchBody"
 msgstr "Not in the identification data. Unknown does not mean corrupt: it may be homebrew, modified, or an unlisted revision. Its checksums are below."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saveSync.later"
+msgstr "Not now"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saveSync.skipped"
+msgstr "Not synced, because your server has a different copy. Start the game again or select Sync now to choose."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9290,6 +9335,11 @@ msgstr "Save state"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saveSync.conflictState"
+msgstr "Save state {slot}: {game}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.sizes"
 msgstr "Save state {state}, in-game save {sram}"
 
@@ -9402,6 +9452,11 @@ msgstr "Saves & storage"
 #: src/presentation/localization/messages.ts
 msgid "ui.player.setting.stopNote"
 msgstr "Saves a state by itself"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saveSync.synced"
+msgstr "Saves and settings are in sync with your server."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10260,8 +10315,23 @@ msgstr "Sync now"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saveSync.now"
+msgstr "Sync now"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saveSync.label"
+msgstr "Sync saves and emulator settings"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.localFolder.savesSync"
 msgstr "Sync saves with this folder"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saveSync.syncing"
+msgstr "Syncing…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10980,6 +11050,11 @@ msgstr "This device"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saveSync.conflictNote"
+msgstr "This device and your server have different copies. The one you do not keep stays on your server as a conflict file."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.loadFailed.dialogTitle"
 msgstr "This didn’t open"
 
@@ -11535,6 +11610,11 @@ msgstr "Use these in Apply"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saveSync.keepServer"
+msgstr "Use the server's"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.combinedPatch.romChoice.title"
 msgstr "Use this ROM as"
 
@@ -11925,6 +12005,11 @@ msgstr "Which checksums can I calculate?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saveSync.conflictTitle"
+msgstr "Which copy do you want to keep?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.about.saveEditorGamesQuestion"
 msgstr "Which games can the Save Editor edit?"
 
@@ -12297,6 +12382,11 @@ msgstr "Your server does not allow writing to this folder."
 #: src/presentation/localization/messages.ts
 msgid "ui.remoteSave.error.full"
 msgstr "Your server is out of space."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saveSync.denied"
+msgstr "Your server refused the sign-in. Check the user name and password in Settings."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

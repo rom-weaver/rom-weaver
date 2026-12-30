@@ -2,13 +2,11 @@
 
 Patch a supplied homebrew ROM in your browser, then check the result. You need no install, no account, and no files of your own.
 
-The guide supplies the sample files when you ask for them; it does not load anything on its own.
-
 <!-- START doctoc -->
 ## Table of contents
 
 - [What you are about to do](#what-you-are-about-to-do)
-- [Step 1: open the guide and add the practice files](#step-1-open-the-guide-and-add-the-practice-files)
+- [Step 1: load the practice files](#step-1-load-the-practice-files)
 - [Step 2: look at what you added](#step-2-look-at-what-you-added)
 - [Step 3: apply the patches](#step-3-apply-the-patches)
 - [Step 4: check that you got the right bytes](#step-4-check-that-you-got-the-right-bytes)
@@ -26,13 +24,17 @@ A patch is a small file that describes changes to one exact version of a game. r
 
 That is all you need to know to start. [How patching works](../explanation/how-patching-works.md) explains the rest once you have seen it happen.
 
-## Step 1: open the guide and add the practice files
+<a id="step-1-open-the-guide-and-add-the-practice-files"></a>
 
-Open [guided Apply Patches](https://rom-weaver.com/apply-rom-patches?guide=apply). On the plain [Apply Patches](https://rom-weaver.com/apply-rom-patches) page, the same guide is **Patch a practice ROM** › **Start a practice run** under the empty drop zone.
+## Step 1: load the practice files
 
-The guide opens on **Add your files**, the drop area every file goes through. It lists the ways in (on a phone, choose **More** on the guide card to see them): drop files or a whole folder, drop a ZIP, 7z, or weave, or choose **Add files** to pick them.
+1. Open [guided Apply](https://rom-weaver.com/apply-rom-patches?guide=apply).
+2. Choose **Continue** without adding anything.
+3. Choose **Continue** again.
 
-For this tutorial, choose **Continue** without adding anything. The guide moves to **Or identify your original ROM**, the search under the drop area for a game you know but have no file for. The homebrew sample has no public database entry, so choose **Continue** again. That loads the practice files, a tiny homebrew NES ROM and two patches written for this guide, and moves to the next tip. To add them the way you would add your own, choose **Download first-weave.zip** on the guide card instead (under **More** on a phone), then drop the ZIP on the drop area and choose **Continue**. Nothing is uploaded, and no commercial game data is involved.
+A tiny homebrew NES ROM and two patches appear, and the guide moves to its next tip. Nothing is uploaded, and no commercial game data is involved.
+
+**To add them by hand instead,** choose **Download first-weave.zip** on the guide card, then drop the ZIP on the drop area and choose **Continue**. On a phone, the button is under **More**.
 
 ## Step 2: look at what you added
 
@@ -105,7 +107,8 @@ These guides label the sample as practice. The checksum above is still the resul
 
 This tutorial is written against the guided sample, so the usual surprises have simple causes:
 
-- **The page was empty when it opened.** That is expected: the guide waits for you to add files. Choose **Continue** twice on the guide card to use the practice files. If no guide card appeared, the guide runs from the `?guide=apply` part of the link. Open [guided Apply Patches](https://rom-weaver.com/apply-rom-patches?guide=apply) again rather than the plain Apply Patches page.
+- **The page was empty when it opened.** That is expected: the guide waits for you to add files. Choose **Continue** twice on the guide card to use the practice files.
+- **No guide card appeared.** Open [guided Apply](https://rom-weaver.com/apply-rom-patches?guide=apply) again from this link. On the plain [Apply](https://rom-weaver.com/apply-rom-patches) page, the same guide is **Patch a practice ROM** › **Start a practice run** under the empty drop zone.
 - **The button was greyed out.** Every file has to finish reading and checksumming first. The notice nearest the disabled button always says what it is still waiting for.
 - **The patches were in the other order.** That is valid for this sample. Both patches target the original ROM, so either order produces the same result.
 - **Your checksum did not match.** Confirm you applied both patches and that you are hashing the downloaded file rather than the sample you started from.

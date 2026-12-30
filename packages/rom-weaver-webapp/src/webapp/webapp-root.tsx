@@ -103,6 +103,7 @@ import { type ClaimFiles, FileClaimContext } from "../public/react/components/ds
 import { HeroDetailsContext } from "../public/react/components/ds/hero-details-context.tsx";
 import { type SendFiles, SendFilesContext } from "../public/react/send-files-context.tsx";
 import { ServerFilesContext } from "../public/react/components/ds/server-files-context.tsx";
+import { SaveSyncHost } from "../public/react/save-sync-host.tsx";
 import { SaveToServerHost } from "../public/react/save-to-server-host.tsx";
 import { SERVER_FILES } from "../public/react/server-files.tsx";
 import { WorkflowAbout } from "./components/workflow-about.tsx";
@@ -1879,6 +1880,7 @@ function WebappRoot({
           </div>
           <ActivityFinishMarker />
           <SaveToServerHost />
+          <SaveSyncHost />
           {logOpen ? (
             <ServerFilesContext.Provider value={SERVER_FILES}>
               <LazyDialog area="console" onClose={closeDialog} onReload={reloadAfterLoadFailure} source={LOG_DIALOG}>

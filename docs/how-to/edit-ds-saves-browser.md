@@ -1,21 +1,62 @@
 # How to edit Nintendo DS saves online
 
-Edit a Nintendo DS save with rom-weaver's [Save Editor](https://rom-weaver.com/rom-save-editor). Open raw `.sav`, DeSmuME `.dsv`, or Action Replay files and download a checked copy.
+Change a Nintendo DS save in your browser and download a checked copy. The checksums are repaired and your original stays unchanged.
 
-The editor repairs game checksums and leaves your original file unchanged.
+It works with 36 games, including Pokémon, Dragon Quest, Final Fantasy, Castlevania, and Mario Kart DS. [See which games work](#which-games-work).
+
+You need the game's own save file: `.sav`, `.dsv`, `.duc`, or `.dss`. An emulator save state does not work.
 
 <!-- START doctoc -->
 ## Table of contents
 
+- [Edit the save](#edit-the-save)
+- [Troubleshooting](#troubleshooting)
+- [Convert and test saves](#convert-and-test-saves)
+- [What do you need?](#what-do-you-need)
 - [Which games work?](#which-games-work)
 - [Save sizes and containers](#save-sizes-and-containers)
-- [What do you need?](#what-do-you-need)
-- [Edit the save](#edit-the-save)
-- [Convert and test saves](#convert-and-test-saves)
-- [Troubleshooting](#troubleshooting)
 - [Related](#related)
 
 <!-- END doctoc -->
+
+## Edit the save
+
+1. Open [Save Editor](https://rom-weaver.com/rom-save-editor) and add the save. Played it in the Emulator here? [Open it from there](edit-game-saves.md#other-ways-to-open-a-save).
+2. If it asks, select **Choose game profile**, pick the game and profile, then select **Open profile**. The three Castlevania games, Solatorobo, and Sonic Rush always ask.
+3. Check the integrity result and any warnings. If it blocks editing, go back to a good backup.
+4. Use **Find a property** to find a field, and change it.
+5. Select **Preview changes**, then **Write edited copy**. If the file did not save, select **Download edited copy**.
+
+The editor recalculates the checksums of the data you change.
+
+## Troubleshooting
+
+| What you see | What to do |
+| --- | --- |
+| An Action Replay `.dst` file | `.dst` files are not supported. Use a raw `.sav`, a DeSmuME `.dsv`, or an Action Replay `.duc` or `.dss` file. |
+| **The game could not be identified.** | Pick a listed game with **Choose game profile** if you know it, or check that the save comes from a supported title and region. An unsupported game stays unsupported. |
+| A warning about a DeSmuME footer | The footer's padded size disagrees with the file. Check that you added the game's complete save; the editor warns but does not reject it. |
+| Dragon Quest IV, Dragon Quest Monsters: Joker, or a regional save did not recognize automatically | These games have regional or paired profiles. Select **Choose game profile** and choose the matching region or profile. Joker offers both profiles when monster names fit both. |
+| The game lists an unexpected size in an unsupported result | That guess comes from the file size and does not make the save editable. Check the [supported sizes](#save-sizes-and-containers). |
+| Integrity checks fail | Restore a known-good backup. The editor does not repair damaged sections. |
+
+## Convert and test saves
+
+To move a save between DeSmuME and a flashcart or emulator, use [Convert save](https://rom-weaver.com/convert-save):
+
+1. Add a raw `.sav` and choose **DeSmuME (.dsv)**, or add a `.dsv` and choose **Raw save**.
+2. If DeSmuME has no save chip of that size, set **Save size** to the game's save chip size.
+3. Select **Convert** and download the result.
+
+[Convert game saves](convert-game-saves-browser.md#move-a-ds-save-between-desmume-and-a-flashcart) covers the remaining options and size rules.
+
+After editing, test the copy with **Choose ROM and test** or your own emulator. [Test the edited copy](edit-game-saves.md#test-the-edited-copy) covers both.
+
+## What do you need?
+
+- The game's battery save. Export it from your emulator; an emulator save state does not work.
+- For a `.dsv`, the DeSmuME save file with its footer. For an Action Replay save, the `.duc` or `.dss` file.
+- A save from the game's own region and revision. A matching size alone does not prove a save is supported.
 
 ## Which games work?
 
@@ -60,48 +101,6 @@ Automatically recognized games except Pokémon Generation IV and V accept these 
 - 1 MiB: Spirit Tracks.
 
 Pokémon Diamond, Pearl, Platinum, HeartGold, SoulSilver, Black, White, Black 2, and White 2 use raw 512 KiB saves.
-
-## What do you need?
-
-- The game's battery save. Export it from your emulator; an emulator save state does not work.
-- For a `.dsv`, the DeSmuME save file with its footer. For an Action Replay save, the `.duc` or `.dss` file.
-- A save from the game's own region and revision. A matching size alone does not prove a save is supported.
-
-## Edit the save
-
-To open an Emulator save or pick the game first, see [Other ways to open a save](edit-game-saves.md#other-ways-to-open-a-save).
-
-1. Open [Save Editor](https://rom-weaver.com/rom-save-editor).
-2. Add the save file. Most DS games open without a game choice. Castlevania: Dawn of Sorrow, Portrait of Ruin, Order of Ecclesia, Solatorobo, and Sonic Rush need a game choice.
-3. If recognition asks, select **Choose game profile**, pick the game and profile, then select **Open profile**.
-4. Check the integrity result and any warnings. Invalid checksums block editing.
-5. Use **Find a property** to find a field, change it, then select **Preview changes**.
-6. Select **Write edited copy**. If the file did not save, select **Download edited copy**.
-
-The editor recalculates the checksums of the data you change.
-
-## Convert and test saves
-
-To move a save between DeSmuME and a flashcart or emulator, use [Convert save](https://rom-weaver.com/convert-save):
-
-1. Add a raw `.sav` and choose **DeSmuME (.dsv)**, or add a `.dsv` and choose **Raw save**.
-2. If DeSmuME has no save chip of that size, set **Save size** to the game's save chip size.
-3. Select **Convert** and download the result.
-
-[Convert game saves](convert-game-saves-browser.md#move-a-ds-save-between-desmume-and-a-flashcart) covers the remaining options and size rules.
-
-After editing, test the copy with **Choose ROM and test** or your own emulator. [Test the edited copy](edit-game-saves.md#test-the-edited-copy) covers both.
-
-## Troubleshooting
-
-| What you see | What to do |
-| --- | --- |
-| An Action Replay `.dst` file | `.dst` files are not supported. Use a raw `.sav`, a DeSmuME `.dsv`, or an Action Replay `.duc` or `.dss` file. |
-| **The game could not be identified.** | Pick a listed game with **Choose game profile** if you know it, or check that the save comes from a supported title and region. An unsupported game stays unsupported. |
-| A warning about a DeSmuME footer | The footer's padded size disagrees with the file. Check that you added the game's complete save; the editor warns but does not reject it. |
-| Dragon Quest IV, Dragon Quest Monsters: Joker, or a regional save did not recognize automatically | These games have regional or paired profiles. Select **Choose game profile** and choose the matching region or profile. Joker offers both profiles when monster names fit both. |
-| The game lists an unexpected size in an unsupported result | That guess comes from the file size and does not make the save editable. Check the [supported sizes](#save-sizes-and-containers). |
-| Integrity checks fail | Restore a known-good backup. The editor does not repair damaged sections. |
 
 ## Related
 

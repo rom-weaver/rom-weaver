@@ -74,7 +74,7 @@ After Apply finishes, select **Play it** to test the result in the browser Emula
 
 For a SNES ROM, the Emulator accepts an MSU-1 pack under **Play** → **Add MSU-1 pack**. Add the `.msu` file and `.pcm` tracks together, or one ZIP or `.msu1` archive. Wait for **MSU-1 pack attached**, then play a scene with its music.
 
-**Verify boot after Apply** under **Options** or in Settings checks for a picture. It reports **Boots**, **Blank or crashed**, or **Timed out**. [Test an Apply result](test-roms-in-browser.md#test-an-apply-result) explains what the test proves.
+**Verify boot after Apply** under **Options** or in Settings checks for a picture. It reports **Boots**, **Blank or crashed**, or **Timed out**. [Test an Apply result](test-patched-roms-browser.md#test-an-apply-result) explains what the test proves.
 
 ## Troubleshooting
 

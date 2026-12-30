@@ -66,9 +66,9 @@ Apply recognizes the Nintendo DS header. **Repair the header checksum** in Setti
 
 After Apply finishes, select **Play it** to test the result in the browser Emulator. Set **Open the Emulator after patching** under **Options** to **With a button** or **Automatically** to choose when the button appears. Nintendo DS is supported by the browser emulator.
 
-When the original game has an Emulator save and the patched ROM has none, it offers **Copy save**. The offer matches ROMs by game code without the region letter. [Start a hack with the original game's save](test-roms-in-browser.md#start-a-hack-with-the-original-games-save) explains the offer and its undo.
+When the original game has an Emulator save and the patched ROM has none, it offers **Copy save**. The offer matches ROMs by game code without the region letter. [Start a hack with the original game's save](emulator-saves-browser.md#start-a-hack-with-the-original-games-save) explains the offer and its undo.
 
-Under **Options** or in Settings, **Verify boot after Apply** checks for a picture. It reports **Boots**, **Blank or crashed**, or **Timed out**. [Test an Apply result](test-roms-in-browser.md#test-an-apply-result) explains what it proves.
+Under **Options** or in Settings, **Verify boot after Apply** checks for a picture. It reports **Boots**, **Blank or crashed**, or **Timed out**. [Test an Apply result](test-patched-roms-browser.md#test-an-apply-result) explains what it proves.
 
 ## Troubleshooting
 
@@ -89,5 +89,6 @@ Under **Options** or in Settings, **Verify boot after Apply** checks for a pictu
 - [Trim a ROM](trim-roms-browser.md): trim an NDS ROM or restore its padding.
 - [Fix a source ROM checksum mismatch](fix-checksum-errors.md): region, revision, trim, and header causes.
 - [Edit Nintendo DS saves](edit-ds-saves-browser.md): change a DS save file.
-- [Play and test ROMs](test-roms-in-browser.md): Emulator controls and saves.
+- [Play and test ROMs](test-roms-in-browser.md): Emulator controls and settings.
+- [Save, load, and back up emulator saves](emulator-saves-browser.md): save states, imports, and exports.
 - [Apply patches with the CLI](cli-apply.md): the same work from a terminal.

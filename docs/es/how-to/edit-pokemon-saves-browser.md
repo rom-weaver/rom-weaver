@@ -5,26 +5,14 @@ Edita partidas de Pokémon (generaciones I a VI). Las generaciones I a V cambian
 <!-- START doctoc -->
 ## Table of contents
 
-- [¿Qué juegos funcionan?](#qu%C3%A9-juegos-funcionan)
 - [Qué necesitas](#qu%C3%A9-necesitas)
 - [Editar la partida](#editar-la-partida)
 - [Probar la partida editada](#probar-la-partida-editada)
 - [¿Puedo editar la partida de un ROM hack?](#puedo-editar-la-partida-de-un-rom-hack)
+- [¿Qué juegos funcionan?](#qu%C3%A9-juegos-funcionan)
 - [Relacionado](#relacionado)
 
 <!-- END doctoc -->
-
-## ¿Qué juegos funcionan?
-
-- Game Boy: Rojo, Azul y Amarillo.
-- Game Boy Color: Oro, Plata y Cristal.
-- Game Boy Advance: Rubí, Zafiro, Esmeralda, Rojo Fuego y Verde Hoja.
-- Nintendo DS: Diamante, Perla, Platino, HeartGold, SoulSilver, Negro, Blanco, Negro 2 y Blanco 2.
-- Nintendo 3DS: X, Y, Rubí Omega y Zafiro Alfa.
-
-Para estos juegos, el editor lee los formatos minoristas en inglés. No puede cambiar los Pokémon del equipo ni de las cajas. [Campos editables](../../reference/save-editor.md#editable-fields) (en inglés) lista lo que expone cada generación. La generación IV no tiene campos de Pokédex ni de inventario. La generación VI solo tiene dinero, puntos de batalla y Poké Millas.
-
-Los juegos de Pokémon Mundo Misterioso, Pokémon Trading Card Game y Pokémon Snap tienen sus propios perfiles. También los juegos de GameCube Pokémon Colosseum, Pokémon XD y Pokémon Box. Consulta [Juegos por plataforma](../../reference/save-editor.md#games-by-platform) (en inglés).
 
 ## Qué necesitas
 
@@ -54,6 +42,18 @@ Carga la copia en tu emulador o selecciona **Elegir ROM y probar** para jugarla 
 ## ¿Puedo editar la partida de un ROM hack?
 
 El editor solo lista juegos minoristas. La partida de un hack se abre solo si pasa las comprobaciones del juego minorista. Pasarlas no demuestra que el hack use las mismas ubicaciones de datos. Prueba la copia editada antes de confiar en ella.
+
+## ¿Qué juegos funcionan?
+
+- Game Boy: Rojo, Azul y Amarillo.
+- Game Boy Color: Oro, Plata y Cristal.
+- Game Boy Advance: Rubí, Zafiro, Esmeralda, Rojo Fuego y Verde Hoja.
+- Nintendo DS: Diamante, Perla, Platino, HeartGold, SoulSilver, Negro, Blanco, Negro 2 y Blanco 2.
+- Nintendo 3DS: X, Y, Rubí Omega y Zafiro Alfa.
+
+Para estos juegos, el editor lee los formatos minoristas en inglés. No puede cambiar los Pokémon del equipo ni de las cajas. [Campos editables](../../reference/save-editor.md#editable-fields) (en inglés) lista lo que expone cada generación. La generación IV no tiene campos de Pokédex ni de inventario. La generación VI solo tiene dinero, puntos de batalla y Poké Millas.
+
+Los juegos de Pokémon Mundo Misterioso, Pokémon Trading Card Game y Pokémon Snap tienen sus propios perfiles. También los juegos de GameCube Pokémon Colosseum, Pokémon XD y Pokémon Box. Consulta [Juegos por plataforma](../../reference/save-editor.md#games-by-platform) (en inglés).
 
 ## Relacionado
 

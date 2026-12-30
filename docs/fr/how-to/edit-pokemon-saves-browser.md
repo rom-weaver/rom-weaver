@@ -7,26 +7,14 @@ Les objets et les drapeaux du Pokédex dépendent de la génération. Les fichie
 <!-- START doctoc -->
 ## Table of contents
 
-- [Quels jeux sont pris en charge ?](#quels-jeux-sont-pris-en-charge-)
 - [Ce qu'il vous faut](#ce-quil-vous-faut)
 - [Modifier la sauvegarde](#modifier-la-sauvegarde)
 - [Tester la sauvegarde modifiée](#tester-la-sauvegarde-modifi%C3%A9e)
 - [Puis-je modifier la sauvegarde d'un ROM hack ?](#puis-je-modifier-la-sauvegarde-dun-rom-hack-)
+- [Quels jeux sont pris en charge ?](#quels-jeux-sont-pris-en-charge-)
 - [Voir aussi](#voir-aussi)
 
 <!-- END doctoc -->
-
-## Quels jeux sont pris en charge ?
-
-- Game Boy : Rouge, Bleu et Jaune.
-- Game Boy Color : Or, Argent et Cristal.
-- Game Boy Advance : Rubis, Saphir, Émeraude, Rouge Feu et Vert Feuille.
-- Nintendo DS : Diamant, Perle, Platine, HeartGold, SoulSilver, Noir, Blanc, Noir 2 et Blanc 2.
-- Nintendo 3DS : X, Y, Rubis Oméga et Saphir Alpha.
-
-Pour ces jeux, l'éditeur lit les structures des versions commerciales anglaises. Il ne peut pas modifier les Pokémon de l'équipe ni le contenu des boîtes. [Champs modifiables](../../reference/save-editor.md#editable-fields) liste ce que chaque génération expose. La génération IV n'a pas de champs Pokédex ou inventaire. La génération VI ne modifie que l'argent, les Points de combat et les Poké Miles.
-
-Les jeux Donjon Mystère, le Jeu de cartes Pokémon et Pokémon Snap ont leurs propres profils. C'est aussi le cas des jeux GameCube Pokémon Colosseum, Pokémon XD et Pokémon Box. Voir [Jeux par plateforme](../../reference/save-editor.md#games-by-platform).
 
 ## Ce qu'il vous faut
 
@@ -56,6 +44,18 @@ Chargez la copie dans votre émulateur, ou sélectionnez **Choisir une ROM et te
 ## Puis-je modifier la sauvegarde d'un ROM hack ?
 
 L'éditeur ne liste que les jeux commerciaux. Une sauvegarde de hack s'ouvre seulement si elle passe les vérifications du jeu commercial. Les réussir ne prouve pas que le hack utilise les mêmes emplacements de données. Testez la copie modifiée avant de vous y fier.
+
+## Quels jeux sont pris en charge ?
+
+- Game Boy : Rouge, Bleu et Jaune.
+- Game Boy Color : Or, Argent et Cristal.
+- Game Boy Advance : Rubis, Saphir, Émeraude, Rouge Feu et Vert Feuille.
+- Nintendo DS : Diamant, Perle, Platine, HeartGold, SoulSilver, Noir, Blanc, Noir 2 et Blanc 2.
+- Nintendo 3DS : X, Y, Rubis Oméga et Saphir Alpha.
+
+Pour ces jeux, l'éditeur lit les structures des versions commerciales anglaises. Il ne peut pas modifier les Pokémon de l'équipe ni le contenu des boîtes. [Champs modifiables](../../reference/save-editor.md#editable-fields) liste ce que chaque génération expose. La génération IV n'a pas de champs Pokédex ou inventaire. La génération VI ne modifie que l'argent, les Points de combat et les Poké Miles.
+
+Les jeux Donjon Mystère, le Jeu de cartes Pokémon et Pokémon Snap ont leurs propres profils. C'est aussi le cas des jeux GameCube Pokémon Colosseum, Pokémon XD et Pokémon Box. Voir [Jeux par plateforme](../../reference/save-editor.md#games-by-platform).
 
 ## Voir aussi
 

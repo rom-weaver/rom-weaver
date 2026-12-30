@@ -5,26 +5,14 @@ Bearbeite Pokémon-Spielstände der Generationen I bis VI. Generationen I bis V:
 <!-- START doctoc -->
 ## Table of contents
 
-- [Welche Spiele werden unterstützt?](#welche-spiele-werden-unterst%C3%BCtzt)
 - [Was du brauchst](#was-du-brauchst)
 - [Spielstand bearbeiten](#spielstand-bearbeiten)
 - [Bearbeiteten Spielstand testen](#bearbeiteten-spielstand-testen)
 - [Kann ich einen ROM-Hack-Spielstand bearbeiten?](#kann-ich-einen-rom-hack-spielstand-bearbeiten)
+- [Welche Spiele werden unterstützt?](#welche-spiele-werden-unterst%C3%BCtzt)
 - [Verwandte Themen](#verwandte-themen)
 
 <!-- END doctoc -->
-
-## Welche Spiele werden unterstützt?
-
-- Game Boy: Rote Edition, Blaue Edition und Gelbe Edition.
-- Game Boy Color: Goldene Edition, Silberne Edition und Kristall-Edition.
-- Game Boy Advance: Rubin-, Saphir-, Smaragd-, Feuerrote und Blattgrüne Edition.
-- Nintendo DS: Diamant-, Perl-, Platin-, HeartGold-, SoulSilver-, Schwarz-, Weiß-, Schwarz 2 und Weiß 2.
-- Nintendo 3DS: X, Y, Omega Rubin und Alpha Saphir.
-
-Für diese Spiele liest der Editor die englischen Handels-Layouts. Er kann weder Pokémon im Team noch im Boxensystem ändern. [Bearbeitbare Felder](../../reference/save-editor.md#editable-fields) (auf Englisch) listet auf, was jede Generation anbietet. Generation IV hat keine Pokédex- oder Inventarfelder. Generation VI hat nur Geld, Kampfpunkte und Poké-Meilen.
-
-Die Mystery-Dungeon-Spiele, das Pokémon-Sammelkartenspiel und Pokémon Snap haben eigene Profile. Das gilt auch für die GameCube-Spiele Pokémon Colosseum, Pokémon XD und Pokémon Box. Siehe [Spiele nach Plattform](../../reference/save-editor.md#games-by-platform) (auf Englisch).
 
 ## Was du brauchst
 
@@ -54,6 +42,18 @@ Lade die Kopie in deinen Emulator oder wähle **ROM wählen und testen**, um sie
 ## Kann ich einen ROM-Hack-Spielstand bearbeiten?
 
 Der Editor listet nur Handels-Spiele auf. Ein Hack-Spielstand öffnet sich nur, wenn er die Prüfungen des Handels-Spiels besteht. Das Bestehen beweist nicht, dass der Hack dieselben Datenspeicherorte nutzt. Teste die bearbeitete Kopie, bevor du dich darauf verlässt.
+
+## Welche Spiele werden unterstützt?
+
+- Game Boy: Rote Edition, Blaue Edition und Gelbe Edition.
+- Game Boy Color: Goldene Edition, Silberne Edition und Kristall-Edition.
+- Game Boy Advance: Rubin-, Saphir-, Smaragd-, Feuerrote und Blattgrüne Edition.
+- Nintendo DS: Diamant-, Perl-, Platin-, HeartGold-, SoulSilver-, Schwarz-, Weiß-, Schwarz 2 und Weiß 2.
+- Nintendo 3DS: X, Y, Omega Rubin und Alpha Saphir.
+
+Für diese Spiele liest der Editor die englischen Handels-Layouts. Er kann weder Pokémon im Team noch im Boxensystem ändern. [Bearbeitbare Felder](../../reference/save-editor.md#editable-fields) (auf Englisch) listet auf, was jede Generation anbietet. Generation IV hat keine Pokédex- oder Inventarfelder. Generation VI hat nur Geld, Kampfpunkte und Poké-Meilen.
+
+Die Mystery-Dungeon-Spiele, das Pokémon-Sammelkartenspiel und Pokémon Snap haben eigene Profile. Das gilt auch für die GameCube-Spiele Pokémon Colosseum, Pokémon XD und Pokémon Box. Siehe [Spiele nach Plattform](../../reference/save-editor.md#games-by-platform) (auf Englisch).
 
 ## Verwandte Themen
 

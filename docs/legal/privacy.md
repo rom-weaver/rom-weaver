@@ -27,7 +27,7 @@ Files stay in browser memory or browser storage while you work, and are gone onc
 
 The app keeps a few things locally so it works across reloads and can handle files too big to hold in memory:
 
-- **Local storage**: your preferences, such as theme and settings. It also holds update state, and current and previous session logs. A log can include file names. If you connect your own server, its address and your user name. A host may preset a server. Then its type, address, user name, and save folder. For each server file you keep, the browser stores its address, size, date, and the server’s version label (ETag), if provided.
+- **Local storage**: your preferences, such as theme and settings. It also holds update state, and current and previous session logs. A log can include file names. If you connect your own server, its address and your user name. A host may preset a server. Then its type, address, user name, and save folder. For each server file you keep, the browser stores its address, size, date, and the server’s version label (ETag), if provided. With save sync on, a checksum of each synced file.
 - **Session storage**: your server's password, if you entered one, until the tab closes. It also coordinates service-worker, update, and security-mode reloads. It holds the docs shelf state for the current tab. It counts an update's reloads of a hidden tab, at most three per tab session.
 - **Cache storage**: the app's own files, so it loads fast and works offline.
 - **IndexedDB**: emulator save states, SRAM, and the kept-ROM index. Saves and kept ROMs use the game's [save ID](../reference/formats.md#browser-save-ids). For most systems, that is the ROM's SHA-1. All PlayStation 2 games share one memory card. Exporting or deleting that save therefore affects every one of them. A save can also record the game code or title from the ROM. File names are display labels. The app does not store a play history.
@@ -54,7 +54,17 @@ There are no analytics, advertising, or tracking scripts in the deployed app.
 
 If you open a sample workflow, a weave from a URL, or any other remote file, your browser fetches that one thing from wherever it lives, and that server sees the same ordinary request information.
 
-If you connect your own server, your browser contacts it only when you browse, search, play, open a file, or save to it. That includes opening **Add files** on any page. With alpha tools on, it also includes exporting a save with a WebDAV server set up. A search reads the names of all your folders and files. It keeps them in memory until you reload the page. The user name and password go to that server and nowhere else.
+If you connect your own server, your browser contacts it only when you browse, search, play, open a file, or save to it. That includes opening **Add files** on any page. With alpha tools on, it also includes exporting a save with a WebDAV server set up. With save sync on, your browser also contacts the server when you:
+
+- turn it on
+- start a game
+- store a save
+- change an emulator setting
+- select **Sync now**
+
+It reads and writes copies of your saves, save states, and emulator settings there.
+
+A search reads the names of all your folders and files. It keeps them in memory until you reload the page. The user name and password go to that server and nowhere else.
 
 ## Browser agents and MCP
 
