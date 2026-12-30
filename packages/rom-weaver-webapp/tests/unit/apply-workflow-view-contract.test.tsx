@@ -635,8 +635,12 @@ describe("apply workflow view - empty bench", () => {
     await waitFor(() => expect(dialog.hasAttribute("data-moving")).toBe(false));
     expect(dialog.textContent).toContain("Or identify your original ROM");
     await waitFor(() =>
-      expect(container.querySelector(".identify-search")?.classList.contains("sample-tutorial-target")).toBe(true),
+      expect(container.querySelector("#rom-weaver-row-file-rom")?.classList.contains("sample-tutorial-target")).toBe(
+        true,
+      ),
     );
+    // With a patch in, the search sits in the ROM step, so the card frames that.
+    expect(container.querySelector("#rom-weaver-row-file-rom .identify-search")).not.toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
     // Continue there loads the practice files.
     fireEvent.click(within(dialog).getByRole("button", { name: "Continue" }));

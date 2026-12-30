@@ -297,7 +297,8 @@ const resolveOutputHeaderOptions = (romInputs: RomInputRowState[]) => {
         candidate.applyCompatibility?.removeHeader === true || candidate.applyCompatibility?.strip_header === true,
     );
   const transform = variant?.transforms?.removeHeader as
-    { headeredExtension?: string; headerlessExtension?: string; retainOnOutput?: boolean } | undefined;
+    | { headeredExtension?: string; headerlessExtension?: string; retainOnOutput?: boolean }
+    | undefined;
   return {
     headeredExtension: transform?.headeredExtension,
     headerlessExtension: transform?.headerlessExtension,
