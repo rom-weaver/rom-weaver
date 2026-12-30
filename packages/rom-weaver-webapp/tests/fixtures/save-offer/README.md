@@ -13,4 +13,4 @@ To see the Emulator page offer a save to a hack:
 1. Open the Emulator page in a browser profile that has no saves for these games.
 2. Add `moon-keep.gb`, then add `moon-keep.sav`.
 3. Add `moon-keep-hard-mode.gb`. The offer shows above the player.
-4. To see the question before it replaces a save, add `moon-keep.sav` again, then select **Copy save**.
+4. Add `moon-keep.sav` again. Then select **Copy save** to see the question before it replaces a save.

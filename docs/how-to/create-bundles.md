@@ -109,7 +109,7 @@ Test the actual archive you will publish:
 
 Test rejection too: add a harmless wrong sample file and confirm the weave requests the matching ROM instead of producing output.
 
-For a weave with an MSU-1 pack, check the pack after reopening the archive. Open **Rename an MSU-1 audio pack** and confirm that its track count matches the pack and that it lists no missing or damaged tracks. Then open the result in the Emulator, confirm **MSU-1 pack attached**, and listen to a scene that uses a track from the pack. The attached status shows only that the files arrived; listening shows that they play.
+For a weave with an MSU-1 pack, check the pack after reopening the archive. Open **Rename an MSU-1 audio pack**. Confirm that its track count matches the pack and that it lists no missing or damaged tracks. Then open the result in the Emulator, confirm **MSU-1 pack attached**, and listen to a scene that uses a track from the pack. The attached status shows only that the files arrived; listening shows that they play.
 
 Compare the same checksum algorithm on both files. Playing tests only the paths you exercise, not every patch combination.
 

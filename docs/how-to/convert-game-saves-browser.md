@@ -32,7 +32,7 @@ The [conversion reference](../reference/save-editor.md#save-conversion) lists ev
 1. Add the DeSmuME `.dsv` and choose **Raw save**. The download is the `.sav` that a flashcart or another emulator reads.
 2. To go back, add the `.sav` and choose **DeSmuME (.dsv)**.
 
-If DeSmuME has no save chip of that size, set **Save size** to the size of the game's save chip.
+DeSmuME accepts only its own save chip sizes. If your file has another size, set **Save size** to the size of the game's save chip.
 
 ## Convert Nintendo 64 saves
 
@@ -40,7 +40,7 @@ If DeSmuME has no save chip of that size, set **Save size** to the size of the g
 2. If the files come from a flashcart or a cartridge dump, turn on **Swap byte order between flashcart and emulator**.
 3. Select **Convert**.
 
-To go back, add the `.srm`. **Separate Nintendo 64 files** is already selected, and the files download as a ZIP. For a flashcart, turn on both **Swap byte order between flashcart and emulator** and **Write one file per Controller Pak**.
+To go back, add the `.srm`. **Separate Nintendo 64 files** is already selected, and the files download as a ZIP. For a flashcart, turn on **Swap byte order between flashcart and emulator**. Also turn on **Write one file per Controller Pak**.
 
 A DexDrive `.n64` file has the extension of a ROM, so the page moves it to **ROMs and files**. Select **Saves** before you add it.
 
@@ -73,10 +73,10 @@ You can skip this step for the [ROM Emulator](test-roms-in-browser.md#load-a-sav
 2. Set **Save size** to the size the flashcart expects.
 3. Select **Convert**. A larger size is padded. A smaller size only removes unused space.
 
-If the bytes past the new size hold data, the conversion stops. Check that you picked the right size. Turn on **Cut data that doesn't fit** only to drop data that you know is extra, such as a clock record that an emulator adds.
+If the bytes past the new size hold data, the conversion stops. Check that you picked the right size. Turn on **Cut data that doesn't fit** only to drop data you know is extra, such as a clock record that an emulator adds.
 
 ## Check the converted save
 
-Keep the original save. Load the converted file in the target emulator or flashcart and check your progress before you replace anything.
+Keep the original save. Load the converted file in the target emulator or flashcart. Check your progress before you replace anything.
 
 For terminal commands, use [Convert game saves with the CLI](convert-game-saves-cli.md).

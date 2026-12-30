@@ -50,7 +50,7 @@ If you need a practice file, open [guided ROM Emulator](https://rom-weaver.com/r
 ## Check platform support
 
 1. Check [browser emulator support](../reference/formats.md#browser-emulator-support) for your game's platform and the bundled core limitations.
-2. For Dreamcast or Sega CD games, use an emulator for that platform. Converting, patching, or identifying a ROM in rom-weaver does not mean the browser player supports it.
+2. For Dreamcast or Sega CD games, use an emulator for that platform. Converting, patching, or identifying a ROM does not mean the browser player supports it.
 3. Keep the original ROM and use a copy when testing a patch.
 
 ## Load a ROM
@@ -70,7 +70,7 @@ A Sony PlayStation, Sega Mega Drive, or Genesis CHD opens without extraction. So
 
 A CHD for any other platform, including Saturn, is extracted first. A `.chd` inside a ZIP or 7z archive works too. It is extracted into one track file, except a PlayStation 2 CHD.
 
-A PlayStation or Saturn disc with more than one track reaches the player as a ZIP of its cue sheet and tracks when it has to be extracted, such as from an archive. The core needs the cue sheet to find the CD audio. The player unpacks the ZIP into memory, so such a disc needs more memory than a single-track one.
+A PlayStation or Saturn disc with more than one track sometimes has to be extracted, such as from an archive. It then reaches the player as a ZIP of its cue sheet and tracks. The core needs the cue sheet to find the CD audio. The player unpacks the ZIP into memory. Such a disc needs more memory than a single-track one.
 
 A GameCube game runs on the Dolphin core. Add its disc image or DOL file; [Browser emulator support](../reference/formats.md#browser-emulator-support) lists the accepted formats and limits.
 
@@ -171,7 +171,7 @@ An emulator test does not prove that every part of a patch works. Keep the clean
 | --- | --- |
 | **Boots** | The game drew a picture. |
 | **Blank or crashed** | The game drew only a flat screen until the time ran out, or the emulator could not start it. For GameCube, the Dolphin core's own failure message appears under the result. |
-| **Timed out** | The check did not get a frame to judge within 15 seconds, 45 seconds for GameCube, or 90 seconds for PlayStation 2 and Nintendo 3DS. Time that the page is hidden does not count. |
+| **Timed out** | The check got no frame to judge in time. The limit is 15 seconds: 45 for GameCube, 90 for PlayStation 2 and Nintendo 3DS. Time that the page is hidden does not count. |
 
 The check starts the result in a hidden emulator and looks at its frames. It does not play sound or change your saves. For **Blank or crashed** or **Timed out**, open the result in the Emulator to look at it yourself.
 
@@ -241,7 +241,7 @@ Save states and SRAM stay in this browser.
 
 To use rewind, select **Menu**, turn **Rewind** on under **Play**, and select **Restart to apply**. Hold the rewind button in the player bar, or in **Play**, to go back.
 
-Each save uses the ROM's SHA-1 checksum as its identity. The record also stores the file name as a display name. Thus, the same ROM finds its save after you rename the file. A PlayStation, Saturn, or GameCube disc also finds its save after you compress or extract it, for example from BIN to CHD or from ISO to RVZ. See [Browser save IDs](../reference/formats.md#browser-save-ids) for the formats that share a save.
+Each save uses the ROM's SHA-1 checksum as its identity. The record also stores the file name as a display name. Thus, the same ROM finds its save after you rename the file. A PlayStation, Saturn, or GameCube disc also finds its save after you compress or extract it. Examples are BIN to CHD and ISO to RVZ. See [Browser save IDs](../reference/formats.md#browser-save-ids) for the formats that share a save.
 
 The panel above EmulatorJS shows the current file name and complete SHA-1, or the save ID of a disc. **Saves & storage** shows the same value as a ROM fingerprint. You only need these values when you troubleshoot a save mismatch.
 
@@ -255,7 +255,7 @@ While the game is stopped, **Load** and **Menu** still open. Picking a state or 
 
 ### Start a hack with the original game's save
 
-A hack, another revision, or another region of a game is a different ROM, so it has a save of its own. When you load a ROM that has no in-game save and another version of the game has one, the Emulator offers to copy it:
+A hack, another revision, or another region of a game is a different ROM. It has a save of its own. When you load a ROM that has no in-game save and another version of the game has one, the Emulator offers to copy it:
 
 1. Load the hack or the other version in the Emulator.
 2. Select **Copy save** beside the save that you want to start with. The game restarts with the copy.
@@ -263,13 +263,13 @@ A hack, another revision, or another region of a game is a different ROM, so it 
 
 If you dismiss the offer, or later, copy from **Menu**, then **In-game save**.
 
-The save that you copy from stays as it is, and later progress in one version does not change the other. A copy may not work when the versions store their saves differently, so check the game's Continue menu. Save states are not copied, because a state fits only the ROM that made it.
+The save that you copy from stays as it is. Later progress in one version does not change the other. A copy may not work when the versions store their saves differently, so check the game's Continue menu. Save states are not copied, because a state fits only the ROM that made it.
 
 A copy does not delete any save. Saves stored before it, or between it and **Undo**, stay in the game's recent saves. See [Versions of a game](../reference/formats.md#versions-of-a-game) for how rom-weaver recognizes them.
 
 ## Load a save from another emulator
 
-1. Drop the save in the Emulator, or on the home page and select **Play with it**. You can drop its ROM with it; the home page then opens the Emulator without asking.
+1. Drop the save in the Emulator. Or drop it on the home page and select **Play with it**. You can drop its ROM with it. The home page then opens the Emulator without asking.
 2. If you dropped the save alone, add the ROM for that game in the Emulator, unless the game is already loaded.
 3. Check your progress in the game's own load menu.
 
@@ -325,11 +325,11 @@ You can also drop an exported ZIP or JSON file on any page. **Saves & storage** 
 
 An import replaces the stored save for that ROM. When one exists, the import form names it and when it last changed, so you can export it first.
 
-When a game saves after another tab or an import changed its stored save, rom-weaver keeps both. The changed save stays, and the game's own save is listed beside it as a **conflicting copy**. The next play uses the stored save. To use the copy instead, select **Export** beside it, then import that file. PlayStation 2 games share one memory card, so two of them open in two tabs can do this too.
+When a game saves after another tab or an import changed its stored save, rom-weaver keeps both. The changed save stays. The game's own save is listed beside it as a **conflicting copy**. The next play uses the stored save. To use the copy instead, select **Export** beside it, then import that file. PlayStation 2 games share one memory card. Two of them open in two tabs can do this too.
 
-If the stored save cannot be read when a game starts, the page says so and the game starts without it. The stored save stays, and a new in-game save goes to a conflicting copy. A new save state still replaces the stored one.
+If the stored save cannot be read when a game starts, the page says so. The game then starts without it. The stored save stays, and a new in-game save goes to a conflicting copy. A new save state still replaces the stored one.
 
-A stored PlayStation 2 card of the wrong size cannot be used. When a game starts, the card is kept in **Saves & storage** as **PlayStation 2 memory card (wrong size)**, and the game starts with a blank card that saves as usual. The page says so.
+A stored PlayStation 2 card of the wrong size cannot be used. When a game starts, the card is kept in **Saves & storage** as **PlayStation 2 memory card (wrong size)**. The game then starts with a blank card that saves as usual. The page says so.
 
 To import a raw SRAM or save-state file:
 
@@ -471,7 +471,7 @@ Use the **Delete** action in **Saves & storage** to remove one game's saves. It 
 - **No emulator core for this system:** check [browser emulator support](../reference/formats.md#browser-emulator-support).
 - **WebGL 2 is required:** enable hardware acceleration or use a browser that supports WebGL 2.
 - **An archive does not load:** extract it yourself, then add the ROM file. See [This archive is damaged or unsupported](browser-settings.md#this-archive-is-damaged-or-unsupported).
-- **A save does not appear:** load the same ROM. rom-weaver uses the ROM's SHA-1 checksum, or a disc's save ID, to find its saves. See [A save won't load or doesn't appear](browser-settings.md#a-save-wont-load-or-doesnt-appear).
+- **A save does not appear:** load the same ROM. rom-weaver finds saves by the ROM's SHA-1 checksum, or by a disc's save ID. See [A save won't load or doesn't appear](browser-settings.md#a-save-wont-load-or-doesnt-appear).
 - **An imported save does not load:** confirm that its value matches the ROM shown in **Saves & storage**.
 - **The player has no sound on iPhone or iPad:** start the game inside the player. Safari requires that direct tap before it enables audio.
 

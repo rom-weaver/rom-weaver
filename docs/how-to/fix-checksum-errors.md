@@ -26,7 +26,7 @@ Find the cause, then fix the input. **Patch it anyway** skips the check; it does
 
 ## What does the warning mean?
 
-Apply reports it as **This patch needs a different ROM**, and names the ROM the patch needs when its database lists it. Other patchers word it differently: RomPatcher.js shows `Source ROM checksum mismatch`, and xdelta3 shows `target window checksum mismatch`. Each usually means the wrong starting file.
+Apply reports it as **This patch needs a different ROM**. It names the ROM the patch needs when its database lists it. Other patchers word it differently: RomPatcher.js shows `Source ROM checksum mismatch`, and xdelta3 shows `target window checksum mismatch`. Each usually means the wrong starting file.
 
 The checked bytes differ from the expected file. Compare the same algorithm in [Checksum file](https://rom-weaver.com/file-checksum). BPS/UPS carry checks; for IPS, use the author's notes. [Checksums versus filenames](../explanation/how-patching-works.md#what-a-checksum-proves-and-what-a-filename-does-not) explains the evidence.
 
@@ -48,7 +48,7 @@ For IPS, xdelta, and other formats, take the expected checksum from the author's
 
 Open the cards' **Checks**. A different filename is advisory if size and checksums match. A size or checksum mismatch needs investigation.
 
-Apply stops on a mismatch while **Only patch ROMs whose checksum matches** is on in **Settings**, which it is by default. To patch one time anyway, select **Patch it anyway** on the card and confirm. **Always patch anyway, for every patch** in that confirmation turns the setting off.
+Apply stops on a mismatch while **Only patch ROMs whose checksum matches** is on. That **Settings** option is on by default. To patch one time anyway, select **Patch it anyway** on the card and confirm. **Always patch anyway, for every patch** in that confirmation turns the setting off.
 
 ## Check these causes in order
 

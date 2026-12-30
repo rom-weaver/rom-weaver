@@ -4,7 +4,7 @@ Convert ISO, BIN/CUE, CHD, RVZ, Z3DS, and WBFS files. Turn CIA into CCI, or conv
 
 It also extracts those formats and archives into raw files.
 
-The same page converts game saves: select **Saves** above the drop zone, then follow [Convert game saves](convert-game-saves-browser.md).
+The same page converts game saves: select **Saves** above the drop zone. Then follow [Convert game saves](convert-game-saves-browser.md).
 
 Use [Compress](convert-roms-browser.md) to select archive entries or bundle files into ZIP or 7z. Use [Extract](extract-files-browser.md) to choose which extracted files to download.
 
@@ -33,7 +33,7 @@ For split Wii Backup File System (WBFS) discs on FAT32, add the `.wbfs` file. In
 3. For a compressed format, open **Options** to change the codec or level.
 4. Select **Convert**.
 
-To change a patch's format, such as IPS to BPS, choose **Open in Create** and [convert the patch](convert-patch-format-browser.md) with its original ROM. Convert itself only packs a patch into ZIP or 7z.
+To change a patch's format, such as IPS to BPS, choose **Open in Create**. Then [convert the patch](convert-patch-format-browser.md) with its original ROM. Convert itself only packs a patch into ZIP or 7z.
 
 For multi-track BIN/CUE, ZIP, or 7z output, **Options** has a **Split BIN by track** switch. See [merge or split BIN/CUE disc images](merge-bin-cue-browser.md).
 

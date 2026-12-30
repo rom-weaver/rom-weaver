@@ -78,7 +78,7 @@ Your original file stays unchanged. An empty slot cannot be edited; open the slo
 
 ## Test the edited save
 
-Load the copy in your emulator, or select **Choose ROM and test** to play it in the browser. [Test the edited copy](edit-game-saves.md#test-the-edited-copy) covers both.
+Load the copy in your emulator. Or select **Choose ROM and test** to play it in the browser. [Test the edited copy](edit-game-saves.md#test-the-edited-copy) covers both.
 
 ## Related
 

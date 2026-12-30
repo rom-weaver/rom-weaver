@@ -42,16 +42,16 @@ Select the information button beside a setting to read what it does.
 
 The ones most likely to change a result:
 
-- **Only patch ROMs whose checksum matches** (on by default) stops Apply when a patch was made for a different ROM.
+- **Only patch ROMs whose checksum matches** is on by default. It stops Apply when a patch was made for a different ROM.
 - **Repair the header checksum** (off by default) corrects the checksum stored inside the patched game, for systems that have one.
 - **Name outputs after the identified title** (on by default) uses the identified game name. Turn it off to name outputs after the input file.
-- **Verify boot after Apply** (off by default) boots the result in a hidden emulator, for systems the Emulator can play.
+- **Verify boot after Apply** is off by default. It boots the result in a hidden emulator, for systems the Emulator can play.
 - **Keep tested ROMs on this device** (off by default) keeps a copy of each ROM you play in the Emulator.
 - **Enable alpha tools** (off by default) adds [saving exported saves to a WebDAV server](test-roms-in-browser.md#keep-saves-on-your-own-server).
 
-**Show practice-run links** adds links such as **Patch a practice ROM** below empty drop zones for [practice runs](../reference/guided-runs.md). **Ask for support after a run** shows a small card under the download after a successful run, with links to buy a coffee or star the project; turning it off, or choosing **Don’t ask** on the card, stops it. **Advanced** shows **Threads**, the codecs, and the RVZ block size. Keep automatic thread selection unless limiting resources.
+**Show practice-run links** adds links such as **Patch a practice ROM** below empty drop zones for [practice runs](../reference/guided-runs.md). **Ask for support after a run** shows a small card after a successful run, under the download when the workflow has one. The card links to buying a coffee or starring the project. Turning it off, or choosing **Don’t ask** on the card, stops it. **Advanced** shows **Threads**, the codecs, and the RVZ block size. Keep automatic thread selection unless limiting resources.
 
-A self-hosted copy can choose other starting values; your saved changes still apply there, and **Defaults** returns to that copy's values.
+A self-hosted copy can choose other starting values. Your saved changes still apply there, and **Defaults** returns to that copy's values.
 
 Apart from **Enable alpha tools**, no setting hides or unlocks a feature. The Save Editor's **Beta** badge marks a newer tool that is open to everyone.
 
@@ -73,7 +73,7 @@ Before relying on offline use, disconnect, reopen rom-weaver, and run a small lo
 
 Remote weaves need network access unless their files are local. Browser storage eviction can remove cached assets.
 
-[Offline behavior](../explanation/local-first.md#offline) explains these limits. [Test a ROM](test-roms-in-browser.md) covers emulator controls.
+[Offline behavior](../explanation/local-first.md#offline) explains these limits. [Play and test a ROM](test-roms-in-browser.md) covers emulator controls.
 
 ## Back up saves and manage storage
 
@@ -87,7 +87,7 @@ See [Privacy](../legal/privacy.md) for stored data and [Webapp status](../hostin
 
 ## Fix storage, memory, save, and archive errors
 
-Paste an error into **Find** to reach its steps here. Storage and memory are different limits. Storage is the disk space the browser lets rom-weaver keep between jobs. Memory is what a job holds while it runs. Freeing storage does not fix a memory error.
+Paste an error into **Find** to reach its steps here. Storage is the disk space the browser lets rom-weaver keep between jobs. Memory is what a job holds while it runs. Freeing storage does not fix a memory error.
 
 ### Browser storage is full
 
@@ -98,7 +98,7 @@ The job's error reads "Couldn't save the result. Free up storage, or choose a fo
 3. Clear any **Optional ROM databases** selection you do not use. You can download it again later.
 4. Close **Saves & storage**, then select **Try again**.
 
-If you saved into a folder, choose one the browser can write to, or download the result instead. Free disk space on the device too, because browsers base their storage limit on it. Before you clear site data, [export your saves](test-roms-in-browser.md#export-and-restore-a-save): clearing site data removes saves, kept ROMs, and the offline copy. See [Keep tested ROMs across visits](test-roms-in-browser.md#keep-tested-roms-across-visits) for how kept ROMs use storage.
+If you saved into a folder, choose one the browser can write to, or download the result instead. Free disk space on the device too, because browsers base their storage limit on it. Before you clear site data, [export your saves](test-roms-in-browser.md#export-and-restore-a-save): clearing it removes saves, kept ROMs, and the offline copy. See [Keep tested ROMs across visits](test-roms-in-browser.md#keep-tested-roms-across-visits) for how kept ROMs use storage.
 
 ### There wasn't enough memory to finish this
 
@@ -108,15 +108,15 @@ The browser ran out of memory during the job, so it stopped before writing a res
 2. Reload rom-weaver, then run the job again.
 3. On a phone or tablet, try a computer. Mobile browsers allow a page less memory.
 
-If the error keeps coming back for the same file, use the [native CLI](../tutorials/cli-first-weave.md), which is not bound by a browser tab's memory limit.
+If the error keeps coming back for the same file, use the native [command-line interface (CLI)](../tutorials/cli-first-weave.md), which is not bound by a browser tab's memory limit.
 
 ### A save won't load or doesn't appear
 
-rom-weaver finds a save by the ROM's SHA-1 checksum, not its file name. A patched, trimmed, or differently dumped ROM has another SHA-1, so it does not find the original ROM's save. PlayStation, Saturn, and GameCube discs use a save ID instead, which [most formats of a disc share](../reference/formats.md#browser-save-ids).
+rom-weaver finds a save by the ROM's Secure Hash Algorithm 1 (SHA-1) checksum, not its file name. A patched, trimmed, or differently dumped ROM has another SHA-1. It does not find the original ROM's save. PlayStation, Saturn, and GameCube discs use a save ID instead, which [most formats of a disc share](../reference/formats.md#browser-save-ids).
 
 1. Load the ROM in the Emulator. The panel above the player shows its file name and SHA-1, or its save ID for a disc.
 2. Open **Settings**, then **Saves & storage** (on a phone, **Menu** → **Storage**). Compare that value with each save's ROM fingerprint.
-3. If no fingerprint matches, load the exact ROM you played before, or [import the save](test-roms-in-browser.md#export-and-restore-a-save) with the value shown for the ROM you load now.
+3. If no fingerprint matches, load the exact ROM you played before. Or [import the save](test-roms-in-browser.md#export-and-restore-a-save) with the value shown for the ROM you load now.
 
 New saves are not stored while **Store emulator saves on this device** is off. A save dropped without its ROM waits in the Emulator until you add a ROM for the same system.
 

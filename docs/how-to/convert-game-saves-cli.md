@@ -53,7 +53,7 @@ Split it again into a folder:
 rom-weaver save convert game.srm --format n64-files -o saves/
 ```
 
-Flashcarts store SRAM and FlashRAM in the other byte order and use one file per Controller Pak. Add `--swap-words` in both directions, and `--split-paks` when you split:
+Flashcarts store SRAM and FlashRAM in the other byte order. They use one file per Controller Pak. Add `--swap-words` in both directions, and `--split-paks` when you split:
 
 ```bash
 rom-weaver save convert game.sra --format n64-srm --swap-words -o game.srm
@@ -136,7 +136,7 @@ Set the size that the flashcart expects. Padding uses `ff` bytes unless `--fill`
 rom-weaver save convert game.sav --format raw --size 128K -o padded.sav
 ```
 
-A smaller size only removes unused space. If the bytes past the new size hold data, the command stops with `save_convert_data_loss`. Check the size first. Add `--truncate` only to drop data that you know is extra, such as a clock record that an emulator adds.
+A smaller size only removes unused space. If the bytes past the new size hold data, the command stops with `save_convert_data_loss`. Check the size first. Add `--truncate` only to drop data you know is extra, such as a clock record that an emulator adds.
 
 ## Check the converted save
 
@@ -146,6 +146,6 @@ Preview the output files without writing them:
 rom-weaver save convert game.srm --format n64-files -o preview/ --dry-run
 ```
 
-Keep the original save. Load the converted file in the target emulator or flashcart and check your progress before you replace anything.
+Keep the original save. Load the converted file in the target emulator or flashcart. Check your progress before you replace anything.
 
 For browser steps, use [Convert game saves in the browser](convert-game-saves-browser.md).

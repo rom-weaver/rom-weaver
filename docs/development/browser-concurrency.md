@@ -4,7 +4,7 @@ rom-weaver runs its WASM engine in a dedicated worker. That engine can start mor
 
 Both protocols require a cross-origin-isolated page, `SharedArrayBuffer`, and `Atomics`. This page describes the contract. The TypeScript constants remain the source of truth.
 
-A device that sleeps stops both sides of a wait, so sleep MUST NOT use up a time limit. When a wait slice runs at least one second longer than requested, `measureSleepDuringWait` treats the excess as sleep, and the deadline moves by that much. This covers thread startup, waits for a free worker, and the OPFS proxy client. Limits that are plain timers, such as worker shell readiness and command teardown, do not detect sleep.
+A device that sleeps stops both sides of a wait. Sleep MUST NOT use up a time limit. A wait slice that overruns by one second or more counts as sleep. `measureSleepDuringWait` then moves the deadline by the excess. This covers thread startup, waits for a free worker, and the OPFS proxy client. Plain timers, such as worker shell readiness and command teardown, do not detect sleep.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -53,7 +53,9 @@ The caller writes the thread ID and argument, stores `REQUESTED`, and wakes the 
 
 ### Trapped threads
 
-A trap ends one WASI thread, or the engine itself, without waking the threads that wait on it. The runner worker then blocks for good, so the page has to learn of the trap another way. A trapped thread posts an `error` message on the run's stream channel. When the engine traps beside running threads, the runner posts the same message to its client before it waits for them. Either message rejects the run with a `rom-weaver engine crashed` error, and the command pool discards the runner.
+A trap ends one WASI thread, or the engine itself, without waking the threads that wait on it. The runner worker then blocks for good, so the page has to learn of the trap another way.
+
+A trapped thread posts an `error` message on the run's stream channel. If the engine traps while threads run, the runner posts that message to its client first. It then waits for them. Either message rejects the run with a `rom-weaver engine crashed` error, and the command pool discards the runner.
 
 ### Nested spawns
 

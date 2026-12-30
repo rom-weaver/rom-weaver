@@ -64,7 +64,7 @@ Apply compares the patched ROM last, and stops with an error if it differs.
 
 ## If the checks fail
 
-With the wrong ROM, the patch card says **This patch needs a different ROM**. It names the ROM the patch needs and the one you added. **Apply & download** stays blocked. To compare the values yourself, open **Checks** on the ROM card: **Computed** is your ROM, and **Expected** is what the patch wants.
+With the wrong ROM, the patch card says **This patch needs a different ROM**. It names the ROM the patch needs and the one you added. **Apply & download** stays blocked. To compare the values yourself, open **Checks** on the ROM card. **Computed** is your ROM; **Expected** is what the patch wants.
 
 The usual causes are the wrong region or revision, or a copy that is already patched. Tap **Choose another ROM** and pick the right one; it replaces the wrong one. [Fix a source ROM checksum mismatch](fix-checksum-errors.md) covers each cause in order.
 

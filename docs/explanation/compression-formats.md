@@ -65,7 +65,9 @@ A compressed disc image such as CHD or RVZ is a purpose-built container for one 
 
 ## Compressed disc images: CHD, PBP, RVZ, CSO, and ZSO
 
-**CHD** is a purpose-built container for media images. The official [chdman documentation](https://docs.mamedev.org/tools/chdman.html) covers raw, hard-disk, CD, and DVD images. rom-weaver creates CHD from `.cue`, `.gdi`, `.iso`, and `.bin` disc images, and from raw and hard-disk images. A/V CHD creation needs the CLI. The [formats reference](../reference/formats.md) lists the input rules. Use the [browser CHD guide](../how-to/convert-to-chd-browser.md) or the [CLI archive guide](../how-to/work-with-archives.md#compress-a-rom-or-disc-image-instead).
+**CHD** is a purpose-built container for media images. The official [chdman documentation](https://docs.mamedev.org/tools/chdman.html) covers raw, hard-disk, CD, and DVD images. rom-weaver creates CHD from disc images (`.cue`, `.gdi`, `.iso`, `.bin`), raw images, and hard-disk images.
+
+A/V CHD creation needs the CLI. The [formats reference](../reference/formats.md) lists the input rules. Use the [browser CHD guide](../how-to/convert-to-chd-browser.md) or the [CLI archive guide](../how-to/work-with-archives.md#compress-a-rom-or-disc-image-instead).
 
 Browser extraction: [Decompress CHD to ISO, BIN/CUE, or GDI](../how-to/extract-chd-browser.md).
 
@@ -77,7 +79,9 @@ Browser procedures: [Convert ISO to RVZ](../how-to/convert-to-rvz-browser.md) an
 
 rom-weaver's parity suite checks that chdman and dolphin-tool can extract its CHD and RVZ outputs byte for byte, and that rom-weaver can extract the reference tools' outputs. The compressed container bytes and sizes may differ.
 
-**CSO** and **ZSO** hold one `.iso` as small blocks, each compressed on its own, so a player can read any sector without decompressing the disc. CSO uses deflate and is common for PSP games; [PPSSPP](https://www.ppsspp.org/) reads it directly. ZSO uses LZ4, which takes more space but needs far less work to read. That suits a PlayStation 2 running [Open PS2 Loader](https://github.com/ps2homebrew/Open-PS2-Loader). Neither has room for audio tracks, so a CD with several tracks belongs in a CHD. CHD usually makes smaller files when the emulator supports it. The CLI creates both; the browser only reads them.
+**CSO** and **ZSO** hold one `.iso` as small, separately compressed blocks. A player can read any sector without decompressing the disc. CSO uses deflate and is common for PSP games; [PPSSPP](https://www.ppsspp.org/) reads it directly. ZSO uses LZ4, which takes more space but needs far less work to read. That suits a PlayStation 2 running [Open PS2 Loader](https://github.com/ps2homebrew/Open-PS2-Loader).
+
+Neither has room for audio tracks. A CD with several tracks belongs in a CHD. CHD usually makes smaller files when the emulator supports it. The CLI creates both; the browser only reads them.
 
 **WBFS** stores one Wii disc without unused zero and junk blocks. USB loaders such as USB Loader GX run it from a USB drive or SD card. WBFS is not compressed. Outputs larger than 4 GiB minus 32 KiB split into `.wbfs`, `.wbf1`, ... for FAT32. Use RVZ instead for Dolphin or GameCube discs. The CLI creates WBFS; the browser only reads it.
 

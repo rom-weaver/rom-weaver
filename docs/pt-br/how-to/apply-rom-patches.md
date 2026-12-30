@@ -22,7 +22,7 @@ Aplique uma tradução, um ROM hack ou outro patch no navegador com este [aplica
 3. Aguarde o fim de **Calculando checksums** e abra **Verificações** no cartão do patch.
 4. Escolha **Aplicar e baixar** e salve a ROM modificada.
 
-Sua ROM original não é alterada. Um arquivo `.bps`, `.ips` ou `.ups` é um patch, não um jogo: o emulador só abre a ROM criada depois da aplicação.
+Sua ROM original não é alterada. Um arquivo `.bps`, `.ips` ou `.ups` é um patch, não um jogo. O emulador só abre a ROM criada depois da aplicação.
 
 Ainda não tem arquivos? Abra a [prática guiada](https://rom-weaver.com/apply-rom-patches?guide=apply) e pressione **Continuar** duas vezes para carregar uma ROM homebrew e dois patches.
 
@@ -35,7 +35,7 @@ Um ZIP, 7z ou RAR com qualquer um dos dois funciona sem descompactar antes.
 
 Se o jogo for de GameCube, Wii, PS2, 3DS, Game Boy Advance, Super Nintendo, Nintendo DS ou PlayStation 1, veja o guia do seu console (em inglês): [GameCube e Wii](../../how-to/patch-gamecube-wii-games-browser.md), [PS2](../../how-to/patch-ps2-games-browser.md), [3DS](../../how-to/patch-3ds-roms-browser.md), [Game Boy Advance](../../how-to/patch-gba-roms-browser.md), [Super Nintendo](../../how-to/patch-snes-roms-browser.md), [Nintendo DS](../../how-to/patch-ds-roms-browser.md) ou [PlayStation 1](../../how-to/patch-ps1-games-browser.md). Um dump criptografado de 3DS e um descriptografado são arquivos diferentes. Um patch feito para um não funciona no outro.
 
-Confira nas notas do autor a região, a revisão, o checksum e se a ROM deve ter cabeçalho. Compare o checksum, não o nome do arquivo.
+Confira nas notas do autor a região, a revisão e o checksum. Veja também se a ROM deve ter cabeçalho. Compare o checksum, não o nome do arquivo.
 
 ## O que cada formato verifica
 
@@ -78,4 +78,4 @@ Se o cartão mostrar **O arquivo de patch está danificado**, baixe o patch de n
 
 Escolha **Jogar** para testar a ROM modificada no navegador ou abra-a no seu emulador. Teste as partes que o patch altera: chegar à tela de título não prova que tudo funciona.
 
-O [guia completo (em inglês)](../../how-to/apply-rom-patches.md) cobre trapaças, patches de Dreamcast, áudio MSU-1 e a criação de um patch combinado.
+O [guia completo (em inglês)](../../how-to/apply-rom-patches.md) cobre trapaças, patches de Dreamcast e áudio MSU-1. Ele também explica como criar um patch combinado.

@@ -2,7 +2,7 @@
 
 The application defines its save layouts and editing rules as typed Rust under [`crates/rom-weaver-core/src/save/schema/catalog/`](../../crates/rom-weaver-core/src/save/schema/catalog). This directory keeps the source attribution and license for those definitions. It does not contain runtime schema packs.
 
-The default registry includes 2035 profiles: 22 from the original seven game-family definitions and 2013 additional ones. Existing IDs remain stable, including IDs that end in `-schema`. A profile selects one fixed region, slot, player, or storage variant.
+The default registry includes 2035 profiles. 22 come from the original seven game-family definitions, and 2013 are additional. Existing IDs remain stable, including IDs that end in `-schema`. A profile selects one fixed region, slot, player, or storage variant.
 
 | Original catalog module | Games |
 | --- | --- |
@@ -238,7 +238,9 @@ The profiles expose only the fields listed here. Checksums and structural valida
 
 Nintendo 64 saves also open from the files emulators write. A Mupen64Plus `.mpk` is four 32 KiB Controller Paks back to back. A libretro Mupen64Plus-Next `.srm` is 296,960 bytes: EEPROM (0x800), four Controller Paks, SRAM (0x8000), and FlashRAM (0x20000) ([`libretro_memory.h`](https://github.com/libretro/mupen64plus-libretro-nx/blob/develop/libretro/libretro_memory.h)). A profile reads and writes only its own device's bytes, in the first pak that holds its note. Every other byte stays as it was. A 32 KiB `.sra` with byte-reversed 32-bit words is read and written back in that order. This applies when it is not valid as stored.
 
-The additional save editors table lists 134 rows and 1,780 profiles. The preceding catalog table describes the original 118 additional profiles. Each PS1 profile selects a product code, region, and card block from 1 through 15. It validates allocation metadata and supports only a complete single-block game save. Gran Turismo is the only multi-block profile. It accepts only five contiguous, ascending blocks. Other multi-block saves and PC ports remain unsupported.
+The additional save editors table lists 134 rows and 1,780 profiles. The preceding catalog table describes the original 118 additional profiles.
+
+Each PS1 profile selects a product code, region, and card block (1 to 15). It validates allocation metadata and supports only a complete single-block game save. Gran Turismo is the only multi-block profile. It accepts only five contiguous, ascending blocks. Other multi-block saves and PC ports remain unsupported.
 
 The existing container layer opens and preserves card wrappers and exports. These are DexDrive and Virtual Game Station card wrappers, and PS3 `.psv` and PSP `.vmp` exports. A PS3 `.psv` export of a single-block save opens like the card wrappers.
 

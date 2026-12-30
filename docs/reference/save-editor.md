@@ -71,11 +71,13 @@ Dragon Warrior does not store the level or the base stats. The game computes the
 
 The Dragon Warrior III and IV profiles cover the USA cartridges. The Famicom versions are not recognized.
 
-The Famicom Final Fantasy games and EarthBound Beginnings also keep a working copy. The editor changes only the save slots. An edit shows after that slot is loaded.
+The Famicom Final Fantasy games and EarthBound Beginnings also keep a working copy that the editor leaves alone. An edit shows after that slot is loaded.
 
 Crystalis and EarthBound Beginnings are untested with a real save.
 
-The Zelda II and Ultima profiles cover the USA cartridges. The Famicom Disk System version of Zelda II is not supported. Zelda II stores no checksum. After the game is finished, its containers, items, and keys are read-only. The game resets them when it loads the file.
+The Zelda II and Ultima profiles cover the USA cartridges. The Famicom Disk System version of Zelda II is not supported.
+
+Zelda II stores no checksum. After the game is finished, its containers, items, and keys are read-only. The game resets them when it loads the file.
 
 ### Super Nintendo
 
@@ -199,7 +201,7 @@ Mega Man Battle Network 1 to 6 cover Europe, USA, and Japan. The third game cove
 
 An edit cannot leave HP above the maximum HP. It cannot leave a subchip above what the save can hold. Chips, folders, items, and story progress stay unchanged.
 
-Battle Network 2 hides HP and maximum HP while Hub Style, which halves them, is equipped. Battle Network 3 to 6 show maximum HP as read-only, because the Navi Customizer sets it.
+Battle Network 2 hides HP and maximum HP while Hub Style is equipped. Hub Style halves them. Battle Network 3 to 6 show maximum HP as read-only, because the Navi Customizer sets it.
 
 ### Nintendo 64
 
@@ -482,7 +484,7 @@ A save file taken out of its container needs a game selection. The Jak, Persona,
 
 Jak and Ratchet & Clank cover Europe and USA. Persona 3 and Persona 3 FES cover Europe, USA, Japan, and Korea. Persona 4 covers USA.
 
-Persona 3, Persona 3 FES, and Persona 4 leave names, personas, skills, items, social links, and the date unchanged. Jak edits only the newer bank. Ratchet & Clank leaves unlock flags and gadgets unchanged.
+The Persona 3, FES, and Persona 4 profiles leave names, personas, skills, items, social links, and the date unchanged. Jak edits only the newer bank. Ratchet & Clank leaves unlock flags and gadgets unchanged.
 
 ### PlayStation
 
@@ -517,7 +519,7 @@ Persona 3, Persona 3 FES, and Persona 4 leave names, personas, skills, items, so
 
 Breath of Fire III covers Europe and USA. Breath of Fire IV and Crash Bandicoot 2 cover Europe, USA, and Japan.
 
-Breath of Fire III and IV leave names, stats, skills, items, and masters unchanged. Crash Bandicoot 2 leaves gems, crystals, and options unchanged.
+Breath of Fire III and IV leave names, skills, items, and masters unchanged. Crash Bandicoot 2 leaves gems, crystals, and options unchanged.
 
 ### PlayStation Portable
 
@@ -675,7 +677,9 @@ Procedures: [Create saves in the browser](../how-to/create-game-saves-browser.md
 
 ## Built-in schema catalog
 
-The application includes every supported game definition in its default registry. The catalog contains 2035 profiles. They are the original Pokémon, Super Mario World, and A Link to the Past definitions and 2013 additional profiles. Existing IDs remain stable, including IDs that end in `-schema`. The catalog and its profile counts are in [`data/save-schemas/README.md`](../../data/save-schemas/README.md).
+The application includes every supported game definition in its default registry. The catalog contains 2035 profiles. They are the original Pokémon, Super Mario World, and A Link to the Past definitions. The other 2013 are additional profiles.
+
+Existing IDs remain stable, including IDs that end in `-schema`. The catalog and its profile counts are in [`data/save-schemas/README.md`](../../data/save-schemas/README.md).
 
 The **Automatic recognition** columns in [Games by platform](#games-by-platform) show which games open without a game selection. The editor recognizes them by one of these:
 
@@ -688,7 +692,13 @@ The **Automatic recognition** columns in [Games by platform](#games-by-platform)
 
 GameCube games are recognized by game and maker code. Wii, PSP, and Dreamcast games are recognized by signature and checksums. A PlayStation 2 card, `.psu`, or `.psv` is recognized by the save files it holds. A game with no signature or checksum to check needs a game selection.
 
-A file can hold several slots of one game. Examples are two filled Shining the Holy Ark files, both Majora's Mask files, or two GameCube Ocarina of Time files. Such a file is ambiguous between those slot profiles.
+A file can hold several slots of one game. Examples are:
+
+- two filled Shining the Holy Ark files
+- both Majora's Mask files
+- two GameCube Ocarina of Time files
+
+Such a file is ambiguous between those slot profiles.
 
 A profile represents one fixed slot, player, region, or storage variant. Profile count is not title count. The browser shows one card per title; a title with several regions or card blocks lists them in a **Region and card block** select beside an **Open** button. A compatible physical format or save size does not make an unrecognized game editable.
 
@@ -752,7 +762,7 @@ A game edits its own file on a GameCube memory card. Every other save on the car
 
 ## Save conversion
 
-`save convert` and [Convert save](https://rom-weaver.com/convert-save) in the browser app write a save in another layout. Conversion reads the file layout only, so it takes saves from games that have no editor. The Save Editor's output step also lists the layouts of the edited save's system.
+`save convert` and [Convert save](https://rom-weaver.com/convert-save) in the browser app write a save in another layout. Conversion reads only the file layout, so it takes saves from games that have no editor. The Save Editor's output step also lists the layouts of the edited save's system.
 
 | Target | `--format` | Browser name | Source | Output |
 | --- | --- | --- | --- | --- |
@@ -798,7 +808,7 @@ The options change the result. The browser has no fill byte option.
 - A save with a damaged block chain is left out of a split PlayStation or GameCube card, with a warning.
 - A raw save keeps its clock record. Any other single-file target drops it with a warning.
 - `.eep`, `.sra`, `.fla`, and `.mpk` name their Nintendo 64 device. For any other extension, the size and the Controller Pak checksum decide.
-- A combined save marks each device it lacks as blank: `ff` bytes for EEPROM, SRAM, and FlashRAM, and a formatted Controller Pak. Splitting writes no file for a blank device. RetroArch gives each pak a random serial number, so its own `.srm` files always give an `.mpk`.
+- A combined save marks each device it lacks as blank. EEPROM, SRAM, and FlashRAM get `ff` bytes, and a Controller Pak is formatted. Splitting writes no file for a blank device. RetroArch gives each pak a random serial number, so its own `.srm` files always give an `.mpk`.
 - A 512-byte `.eep` is padded to the 2 KiB that Mupen64Plus uses, and splitting returns 2 KiB.
 - Dreamcast VMU files and Saturn cartridge RAM have no conversion. Neither do emulator save states, which the CLI does not detect and so treats as raw saves. Neither have PSP, Nintendo 3DS, and Wii saves, which are folders of several files.
 
@@ -857,8 +867,8 @@ Pokémon generations after VI remain unsupported. These saves have no editor:
 - the Rogue Legacy player file
 - the Sonic Adventure 2: Battle Chao file
 
-Each Zelda game offers only the fields and physical variants that the catalog lists. In Generation I to VI games, the editor does not change party Pokémon or box contents. In Pokémon Colosseum and Pokémon XD, it changes friendship, effort values, and individual values of party Pokémon. Generation IV to VI Pokédex data, and Generation IV and VI inventory, remain unsupported.
+Each Zelda game offers only the fields and physical variants that the catalog lists. In Pokémon Colosseum and Pokémon XD, the editor changes friendship, effort values, and individual values of party Pokémon. In other Generation I to VI games, it does not change party Pokémon or box contents. Generation IV to VI Pokédex data, and Generation IV and VI inventory, remain unsupported.
 
-Fields absent from a game's schema have no editing path; this is not unrestricted byte editing.
+Fields absent from a game's schema have no editing path. This is not unrestricted byte editing.
 
 A physical format match or a removed container does not make a save editable. Only games in the built-in registry have an editor. The browser editor rejects files with emulator save-state extensions such as `.state`, `.st0`, and `.ss0`; export the battery save instead.

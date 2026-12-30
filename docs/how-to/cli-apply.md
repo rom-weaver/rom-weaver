@@ -50,7 +50,7 @@ Formats that carry their own checksums are verified strictly, so a wrong origina
 
 ## Patch one track of a disc
 
-Pass the `.cue` or `.gdi` sheet as the input. Keep every track it names beside it. When the disc has several tracks and the patch cannot pick one by its checksum, name the track with `--target`:
+Pass the `.cue` or `.gdi` sheet as the input. Keep every track it names beside it. With several tracks, the patch may not pick one by checksum. Then name the track with `--target`:
 
 ```sh
 rom-weaver patch apply --input game.cue --patch translation.ppf \

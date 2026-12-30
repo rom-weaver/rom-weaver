@@ -108,7 +108,7 @@ Super Mario 64 DS follows facts from [sm64ds-decomp](https://github.com/tangosde
 
 Sonic the Hedgehog CD follows the [save format notes](https://github.com/jcfieldsdev/sonic-cd-save-editor/blob/e43b4ac93d0b3975acf645f259424314e002c067/CD%20save%20format.md) of sonic-cd-save-editor. The backup RAM directory follows facts from [save-file-converter](https://github.com/euan-forrester/save-file-converter/tree/cbb550b59068227c7b53bb055e3c1e2d5b0531d2). No code is copied.
 
-Pikmin follows facts from [pikmin](https://github.com/projectPiki/pikmin/tree/9a2163626a269ae7c699fc195cf91a5ca791044d), Pikmin 2 from [pikmin2](https://github.com/projectPiki/pikmin2/tree/33278d4d1bae66b2acad12e02b9dfb9e84350285), and Mario Kart: Double Dash!! from [mkdd](https://github.com/doldecomp/mkdd/tree/0c3baef1ba96867f4ebbcdde02f7a43624224a85). No code is copied.
+Pikmin follows facts from [pikmin](https://github.com/projectPiki/pikmin/tree/9a2163626a269ae7c699fc195cf91a5ca791044d) and Pikmin 2 from [pikmin2](https://github.com/projectPiki/pikmin2/tree/33278d4d1bae66b2acad12e02b9dfb9e84350285). Mario Kart: Double Dash!! follows its [decompilation](https://github.com/doldecomp/mkdd/tree/0c3baef1ba96867f4ebbcdde02f7a43624224a85). No code is copied.
 
 Mario Party 4 follows facts from [marioparty4](https://github.com/mariopartyrd/marioparty4/tree/5b01c79b4910525e3fc5aa312eddd6d014e7f337), and Mario Party 5 from [marioparty5](https://github.com/mariopartyrd/marioparty5/tree/721f6ce7d0faf2f70f75e744665b060d184442dd). No code is copied.
 
@@ -122,7 +122,7 @@ Sonic Adventure and Sonic Adventure DX follow [Robert Hart's format notes](https
 
 Star Fox Adventures follows facts from [SFA-Decomp](https://github.com/zcanann/SFA-Decomp/tree/0c78175e0e339e2acf0ee2c9631c93c745075c6a), and Wave Race: Blue Storm from [wrbs-decomp](https://github.com/stuffed9/wrbs-decomp/tree/ea9b3586b5e47b93be7570286ebd75f8e097d625). No code is copied.
 
-The Legend of Zelda: Four Swords Adventures follows facts from [fsa](https://github.com/sh1ftmaker/fsa/tree/149e2d9990acaa898074eb3afae0f925060b040e), and Phantasy Star Online from [newserv](https://github.com/fuzziqersoftware/newserv/tree/4443ae975a291571f0cb8c5a99912eeaa2381d42). No code is copied.
+The Legend of Zelda: Four Swords Adventures follows facts from [fsa](https://github.com/sh1ftmaker/fsa/tree/149e2d9990acaa898074eb3afae0f925060b040e). Phantasy Star Online follows facts from [newserv](https://github.com/fuzziqersoftware/newserv/tree/4443ae975a291571f0cb8c5a99912eeaa2381d42). No code is copied.
 
 The Pokémon Mystery Dungeon: Explorers games follow facts from [SkyEditor](https://github.com/evandixon/SkyEditor.SaveEditor/tree/b351a59), [universal-save-editor](https://github.com/Lucasifium/universal-save-editor/tree/eb1c3d35b489c04e5fcd05b004aba149c754f937), [pmdsky-debug](https://github.com/UsernameFodder/pmdsky-debug/tree/f26d4835ffb3db4a27298b1fbbf260737b5ab239), and [pmd-sky](https://github.com/pret/pmd-sky/tree/0952645cc9ef21b19945f9c1fd36499704dabd81). Blue Rescue Team follows pmd-red for its layout. SkyEditor gives its USA and Europe differences and character codes. No code is copied.
 

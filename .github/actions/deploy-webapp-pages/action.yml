@@ -139,7 +139,7 @@ runs:
         name: webapp-stamp-templates
         path: packages/rom-weaver-webapp/build/channel-stamp
 
-    # Rewrites only the channel's files. dist/assets stays the bytes E2E and Lighthouse tested.
+    # Rewrites only the channel's files. In dist/assets, only the offline page pack differs from the tested bytes.
     - name: Stamp webapp for channel
       if: inputs.bundle == 'artifact' || steps.reuse.outputs.reuse == 'true'
       shell: bash

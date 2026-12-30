@@ -43,7 +43,7 @@ This crate ships the `rom-weaver` binary and the shared `rom_weaver_app` command
 - **Checksum and verify.** CRC-32, CRC-32C, CRC-16, Adler-32, MD5, SHA-1, SHA-256, and BLAKE3, with copier-header detection and header-aware checksum variants. `verify` checks a CHD against its stored checksums.
 - **Trim and restore.** Trimming for NDS, GBA, 3DS, and XISO. GameCube/Wii discs are not trimmed; `compress` converts them to RVZ. NDS, GBA, and 3DS support padding restoration. An opt-in footer stores the original size and a fill byte; it does not store removed data.
 - **Convert.** `convert` turns a ROM, disc image, archive, or patch into another format.
-- **Headers, names, and playlists.** Remove, add, or repair ROM headers, rename discs and MSU-1 packs, and write `.m3u` or RetroArch playlists.
+- **Headers, names, and playlists.** Remove, add, or repair ROM headers. Rename discs and MSU-1 packs. Write `.m3u` or RetroArch playlists.
 - **Edit saves.** `save` reads, edits, converts, and creates supported game saves.
 - **Share workflows.** `rom-weaver-weave.json` weaves pin patch order, checksums, and output naming so others can replay the exact workflow.
 - **Scriptable.** `--json` emits one complete result document and `--jsonl` emits line-delimited events; generated assets use result details in JSON modes.
@@ -110,7 +110,13 @@ rom-weaver compress --input game.cue --output game.chd
 rom-weaver probe --input game.chd --json
 ```
 
-A few commands and flags answer to more than one name: `rom-weaver weave --input ...` is a compatibility spelling of `patch apply` (`weave create`, `weave parse`, and `weave schema` manage weave recipes), `inspect` is an alias for `probe`, and `trim --untrim`/`--restore` for `trim --revert`. Format names have alternates too, so `--format 7zip` and `--format 7z` are the same. The [CLI guide](https://rom-weaver.com/docs/cli#alternate-names) lists them all.
+Some commands and flags have alternate names:
+
+- `rom-weaver weave --input ...` is a compatibility spelling of `patch apply`. `weave create`, `weave parse`, and `weave schema` manage weave recipes.
+- `inspect` is an alias for `probe`.
+- `trim --untrim` and `trim --restore` are aliases for `trim --revert`.
+
+Format names have alternates too, so `--format 7zip` and `--format 7z` are the same. The [CLI guide](https://rom-weaver.com/docs/cli#alternate-names) lists them all.
 
 DCP patches rebuild a GD-ROM filesystem. DCP does not support `--expect-in`, `--expect-out`, `--patch-input-check`, or `--patch-output-check`. These guards fail before output is written. This includes archive-wrapped patches. It also applies when the disc file's checksum matches.
 

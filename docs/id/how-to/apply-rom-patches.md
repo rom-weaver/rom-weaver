@@ -24,7 +24,7 @@ Antarmuka aplikasi belum tersedia dalam bahasa Indonesia. Karena itu, nama tombo
 3. Tunggu sampai **Checksumming** selesai, lalu buka **Checks** di kartu patch.
 4. Pilih **Apply & download**, lalu simpan ROM hasilnya.
 
-ROM asli Anda tidak berubah. Berkas `.bps`, `.ips`, atau `.ups` adalah patch, bukan gim: emulator hanya dapat membuka ROM yang dihasilkan setelah patch diterapkan.
+ROM asli Anda tidak berubah. Berkas `.bps`, `.ips`, atau `.ups` adalah patch, bukan gim. Emulator hanya dapat membuka ROM yang dihasilkan setelah patch diterapkan.
 
 Belum punya berkas? Buka [latihan terpandu](https://rom-weaver.com/apply-rom-patches?guide=apply), lalu tekan **Continue** dua kali untuk memuat ROM homebrew dan dua patch.
 

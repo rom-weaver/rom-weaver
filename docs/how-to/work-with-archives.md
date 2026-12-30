@@ -82,7 +82,7 @@ rom-weaver compress --input my-release --output my-release.zip
 
 ZIP accepts `store`, `deflate`, or `zstd`; 7z uses LZMA2. Pass `--codec` to choose, or leave it out for the default.
 
-Those two are the only general-purpose archive formats rom-weaver can create. ZIPX, RAR, TAR and its variants, Gzip, Bzip2, XZ, Zstandard, and LZ4 can be opened but not written, so converting *into* one of them is not possible.
+Those two are the only general-purpose archive formats rom-weaver can create. ZIPX, RAR, TAR and its variants, Gzip, Bzip2, XZ, Zstandard, and LZ4 can be opened but not written. Converting *into* one of them is not possible.
 
 ## Convert a ROM or disc image
 
@@ -92,7 +92,7 @@ Name the file you have and the file you want. The output extension sets the form
 rom-weaver convert game.cso --output game.chd
 ```
 
-The input can be compressed, or inside an archive. rom-weaver unpacks it to a temporary directory, writes the new format, and leaves the input as it was. More examples:
+The input can be compressed, or inside an archive. rom-weaver unpacks it to a temporary directory and writes the new format. The input stays unchanged. More examples:
 
 ```sh
 rom-weaver convert game.wbfs --output game.rvz
@@ -128,14 +128,14 @@ Keep the CUE and BIN files together until the command finishes. The output CHD c
 
 ### Create a CSO or ZSO from an ISO
 
-Use CSO for PSP games in PPSSPP, and ZSO for PlayStation 2 games in Open PS2 Loader:
+Use CSO for PSP games in PPSSPP. Use ZSO for PlayStation 2 games in Open PS2 Loader:
 
 ```sh
 rom-weaver compress --input psp-game.iso --output psp-game.cso
 rom-weaver compress --input ps2-game.iso --output ps2-game.zso
 ```
 
-If the disc is a CUE and BIN with one data track, use `convert` with the `.cue` instead. To get the ISO back, extract the file:
+For a CUE and BIN with one data track, use `convert` with the `.cue` instead. To get the ISO back, extract the file:
 
 ```sh
 rom-weaver extract --input psp-game.cso --output psp-files

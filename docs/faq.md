@@ -249,7 +249,12 @@ For terminal workflows, use [CLI archive commands](how-to/work-with-archives.md)
 
 ### How do I fix a storage, memory, save, or archive error?
 
-Each error has its own steps: [browser storage is full](how-to/browser-settings.md#browser-storage-is-full), [there wasn't enough memory](how-to/browser-settings.md#there-wasnt-enough-memory-to-finish-this), [a save won't load](how-to/browser-settings.md#a-save-wont-load-or-doesnt-appear), and [an archive is damaged or unsupported](how-to/browser-settings.md#this-archive-is-damaged-or-unsupported).
+Each error has its own steps:
+
+- [browser storage is full](how-to/browser-settings.md#browser-storage-is-full)
+- [there wasn't enough memory](how-to/browser-settings.md#there-wasnt-enough-memory-to-finish-this)
+- [a save won't load](how-to/browser-settings.md#a-save-wont-load-or-doesnt-appear)
+- [an archive is damaged or unsupported](how-to/browser-settings.md#this-archive-is-damaged-or-unsupported)
 
 ## CLI and support
 
