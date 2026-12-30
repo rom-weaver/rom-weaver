@@ -1,8 +1,8 @@
 //! Fire Emblem: Path of Radiance (GameCube `.gci`, Europe, USA, and Japan).
 //!
-//! The file holds six 0x4000-byte records that rotate among five save slots, then two suspend
-//! records. A record names its slot and counts up on each save, so the newest valid record of a
-//! slot is that slot. A CRC-32 covers each record.
+//! The file holds six 0x4000-byte records that rotate among five save slots. Two suspend records
+//! follow. A record names its slot and counts up on each save. The newest valid record of a slot
+//! is that slot. A CRC-32 covers each record.
 //!
 //! Layout and character names:
 //! <https://github.com/RyudoSynbios/game-tools-collection/tree/40a7dbc6b3b34c05e06141f5312acacc8efbf434/src/lib/templates/fire-emblem-path-of-radiance/saveEditor>
@@ -28,7 +28,7 @@ const GOLD: usize = 0xd4;
 const BONUS_EXPERIENCE: usize = 0xd8;
 const FILE_SIZE: usize = gamecube_card::file_size(19);
 
-/// The roster stores a present unit in [`UNIT_LENGTH`] bytes and an empty entry in two zero bytes.
+/// In the roster, a present unit takes [`UNIT_LENGTH`] bytes. An empty entry takes two zero bytes.
 /// A unit therefore has a fixed offset only while every entry before it is present.
 const ROSTER: usize = 0x2f8;
 const UNIT_LENGTH: usize = 0x8f;

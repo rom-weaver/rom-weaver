@@ -1,6 +1,6 @@
 //! Pokémon XD: Gale of Darkness (GameCube `.gci`, USA, Europe, and Japan).
 //!
-//! Two save slots follow a 0x6000-byte header. Each slot is encrypted with its own four keys and
+//! Two save slots follow a 0x6000-byte header. Each slot is encrypted with its own four keys. It
 //! keeps 16 sections in an order that changes from save to save.
 //! The codec shows the trainer section first, so fields have fixed offsets.
 //! The encryption, checksums, and offsets follow PKHeX
@@ -104,7 +104,8 @@ static TITLE: Title = Title {
     scratch: SIZE,
 };
 
-/// Each section's offset and length with its gap, when the 16 sections fill one run without overlap.
+/// Each section's offset and length with its gap.
+/// `None` unless the 16 sections fill one run without overlap.
 fn sections(slot: &[u8]) -> Option<[(usize, usize); SECTION_COUNT]> {
     let sections: [(usize, usize); SECTION_COUNT] = std::array::from_fn(|index| {
         let offset = SECTION_OFFSETS + index * 4;
@@ -464,7 +465,7 @@ mod tests {
     fn a_japanese_save_keeps_its_header_checksum_four_bytes_earlier() {
         let mut japanese = plain();
         put(&mut japanese, 0x2e, 2, 0x1e00);
-        // Keep the table consistent with the shorter section.
+        // The section table MUST stay consistent with the shorter section.
         let mut bytes = fixture(b"GXXJ01\xff", SIZE);
         let mut shift = 0;
         for index in ORDER {

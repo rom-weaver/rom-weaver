@@ -6,7 +6,7 @@
 //! `src/PSOEncryption.cc`, `src/PlayerInventory.hh`, `src/LevelTable.hh`, and
 //! `src/StaticGameData.cc`. No code was copied.
 //!
-//! The game derives the outer key from its system file, which is not part of this `.gci`.
+//! The game derives the outer key from its system file, which this `.gci` lacks.
 //! Every stream word is linear in the key, and the serial number is padded with zeros.
 //! So one zero word yields the key from the character file alone.
 

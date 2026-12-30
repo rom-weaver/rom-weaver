@@ -18,7 +18,7 @@ const HASH_LENGTH: usize = 20;
 /// The first 0x18 bytes of a slot stay in plain text.
 const PLAIN_HEADER: usize = 0x18;
 const HEADER_CHECKSUM: usize = 0x0c;
-/// The body hash is the slot's last 20 bytes, and it skips the 20 bytes before itself too.
+/// The body hash is the slot's last 20 bytes. It also skips the 20 bytes before itself.
 const HASHED_LENGTH: usize = SLOT_LENGTH - 2 * HASH_LENGTH;
 const BODY_HASH: usize = SLOT_LENGTH - HASH_LENGTH;
 
@@ -89,7 +89,7 @@ static TITLE: Title = Title {
     scratch: SIZE,
 };
 
-/// The body cipher: each 20-byte block is XORed with the SHA-1 of the encrypted block before it.
+/// The body cipher XORs each 20-byte block with the SHA-1 of the previous encrypted block.
 /// The first key is the inverse of the body hash. A last partial block stays unchanged.
 fn cipher(slot: &mut [u8], decrypting: bool) {
     let mut key = [0; HASH_LENGTH];

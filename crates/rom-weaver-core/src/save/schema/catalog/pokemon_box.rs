@@ -1,6 +1,6 @@
 //! Pokémon Box: Ruby & Sapphire (GameCube `.gci`, USA and Europe).
 //!
-//! Two sets of 23 blocks hold the storage system, and each save writes the older set.
+//! Two sets of 23 blocks hold the storage system. Each save writes the older set.
 //! A block is a checksum, its number, the save count, and 0x1ff0 bytes of data.
 //! The layout follows PKHeX
 //! [`SAV3RSBox.cs`](https://github.com/kwsch/PKHeX/blob/393742353e7f679f5be8838b30acfd362e05bf98/PKHeX.Core/Saves/SAV3RSBox.cs)
@@ -21,7 +21,7 @@ const BLOCK_DATA: usize = 0x0c;
 const BLOCK_DATA_LENGTH: usize = 0x1ff0;
 /// The checksum at the start of a block covers the bytes from 4 up to here.
 const CHECKED_END: usize = 0x1ffc;
-/// Box names start at this offset of the storage data, the joined data of blocks 0 to 22.
+/// Box names start at this offset of the storage data. Storage data joins blocks 0 to 22.
 const NAMES: usize = 0x1ec38;
 const BOXES: usize = 25;
 /// Eight characters and the terminator.
@@ -211,7 +211,7 @@ fn name_codec() -> text::TextCodec {
     codec.max_chars = usize::from(NAME_LENGTH) - 1;
     codec.max_units = Some(usize::from(NAME_LENGTH) - 1);
     codec.fill = 0xff;
-    // An unknown byte must not be saved back as another character.
+    // An unknown byte MUST NOT be saved back as another character.
     codec.decode_invalid = text::DecodeInvalid::Replacement {
         character: char::REPLACEMENT_CHARACTER,
     };

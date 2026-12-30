@@ -1,6 +1,6 @@
 //! GameCube games whose current copy is shown past the end of the file.
 //!
-//! A layout group with no valid copy then reads as zeros, never as a damaged copy.
+//! A layout group with no valid copy reads as zeros, not as a damaged copy.
 
 use super::gamecube_card::{self, Spec};
 use super::*;

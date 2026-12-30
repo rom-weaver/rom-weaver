@@ -38,7 +38,7 @@ pub(super) struct Record {
     pub iv: Storage,
 }
 
-/// One bag pouch: its field group, its offset in the bag, its entries, and its highest count.
+/// One bag pouch: its field group, offset in the bag, entries, and highest count.
 pub(super) struct Pouch {
     pub group: &'static str,
     pub offset: usize,
@@ -350,7 +350,7 @@ impl Bag {
         Ok(list)
     }
 
-    /// Plans every pouch in the scratch room, copies the plan into the bag, then clears the room.
+    /// Plans every pouch in the scratch room. Copies the plan into the bag, then clears the room.
     /// The plan MUST be complete before the bag changes.
     fn stores(self: &Arc<Self>) -> Vec<Store> {
         let mut plans = Vec::new();
@@ -514,7 +514,7 @@ fn edit_stores(title: &'static Title) -> Vec<Store> {
     stores
 }
 
-/// The save slots of a game: `count` slots of `length` bytes from `first`, each with a
+/// The save slots of a game: `count` slots of `length` bytes from `first`. Each has a
 /// big-endian save counter at offset 4. The codec works on all slots at once.
 pub(super) struct Slots {
     pub first: usize,

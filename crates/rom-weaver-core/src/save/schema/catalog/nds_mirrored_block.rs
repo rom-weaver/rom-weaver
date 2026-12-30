@@ -123,6 +123,7 @@ pub(super) mod test_support {
     pub(in super::super) fn write_block(bytes: &mut [u8], block: Block, data: &[u8]) {
         assert_eq!(data.len(), block.data_length);
         let mut sum: u32 = block.magic.iter().map(|&byte| u32::from(byte)).sum();
+        // Rotates the 16-bit sum left by one bit, then XORs in the byte.
         for &byte in data {
             sum = ((sum * 2) % 0x10000 + sum / 0x8000) ^ u32::from(byte);
         }

@@ -1,6 +1,6 @@
 //! Pikmin and Pikmin 2 keep three save files in four interchangeable card blocks.
 //!
-//! The block that holds a file changes on every save: the game loads the block with the file's
+//! The block that holds a file changes on every save. The game loads the block with the file's
 //! number and the highest save count. Each block ends in its checksum.
 
 use super::gamecube_card::{self, be32};

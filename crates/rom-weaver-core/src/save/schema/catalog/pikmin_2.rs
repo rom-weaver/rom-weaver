@@ -14,7 +14,7 @@ const FILE_LENGTH: usize = 0xc000;
 // Offsets within a save-file block: the summary shown on the file select screen.
 const SUMMARY_RED: usize = 0x18;
 const SUMMARY_POKOS: usize = 0x2c;
-/// Nonzero while the file was saved inside a cave; the summary then counts the cave squad.
+/// Nonzero when the file was saved inside a cave. The summary then counts the cave squad.
 const SUMMARY_CAVE: usize = 0x34;
 // Offsets within a save-file block: the game data.
 const VERSION: usize = 0x40;
@@ -180,7 +180,6 @@ mod tests {
         put(save, start + length - 4, 4, value);
     }
 
-    /// Writes a file of `slot` with `count` saves into `index`.
     /// Every color but white is in storage.
     fn write_file(save: &mut [u8], index: usize, slot: u8, count: u32) {
         let start = block(index);
@@ -198,7 +197,7 @@ mod tests {
         seal(save, start, 0xc000);
     }
 
-    /// File 1 is newest in block 2, file 2 is in block 1, and file 3 was deleted.
+    /// File 1 is newest in block 2. File 2 is in block 1. File 3 was deleted.
     fn input() -> Vec<u8> {
         let mut save = fixture(b"GPVE01\xff", SIZE);
         write_file(&mut save, 0, 0, 5);
