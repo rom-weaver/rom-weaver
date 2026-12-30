@@ -1,6 +1,6 @@
 # Test a patched ROM in your browser
 
-Open a patched ROM in the browser emulator before you download it, or have rom-weaver check that the game still starts after patching.
+Open a patched ROM in the browser emulator before you download it. Or have rom-weaver check that the game still starts after patching.
 
 <!-- START doctoc -->
 ## Table of contents

@@ -1,6 +1,6 @@
 # Save, load, and back up emulator saves
 
-Save your place in the browser emulator, load a save from another emulator, and export a backup before you clear your browser or switch devices.
+Save your place in the browser emulator, or load a save from another one. Export a backup before you clear your browser or switch devices.
 
 Saves stay in this browser unless you export or sync them. To change what is inside a save, use the [Save Editor](edit-game-saves.md).
 
@@ -161,7 +161,7 @@ Saving to a server is an alpha feature and is off by default. To try it, open **
 
 The next export opens in the same folder. To load a save, use **Import** in the player's menu. In **Saves & storage**, use **Import save**. You can also use **Add files**, then pick the file from your server.
 
-Saving needs the server to allow the `PUT` method with CORS, in addition to the methods and headers in [Let the site read your server](play-roms-from-folder-or-server.md#let-the-site-read-your-server). Create the folder on the server first; exporting a save does not make folders.
+To save, the server must also allow the `PUT` method with CORS. [Let the site read your server](play-roms-from-folder-or-server.md#let-the-site-read-your-server) lists the other methods and headers. Create the folder on the server first; exporting a save does not make folders.
 
 ### Sync saves and settings
 

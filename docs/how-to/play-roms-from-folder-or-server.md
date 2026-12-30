@@ -1,6 +1,6 @@
 # Play ROMs from a folder or your own server
 
-Play your ROM library in the browser emulator from a folder on your device or a server you run, without picking each game's file again.
+Play your ROM library in the browser emulator without picking each game's file again. Use a folder on your device or a server you run.
 
 Playing from a folder needs a Chromium-based browser. For one game at a time, [load a ROM](test-roms-in-browser.md#load-a-rom).
 
