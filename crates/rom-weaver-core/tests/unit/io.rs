@@ -1264,6 +1264,29 @@ fn staged_output_keeps_the_replaced_files_permissions() {
     fs::remove_dir_all(&root).expect("cleanup");
 }
 
+#[test]
+fn staged_output_refuses_low_space_without_touching_the_original() {
+    let root = io_temp_path("staged-space");
+    fs::create_dir_all(&root).expect("create root");
+    let output = root.join("plain.zip");
+    fs::write(&output, b"old").expect("seed output");
+    let error = StagedOutput::with_free_space(&output, |_| Some(2)).expect_err("refuse");
+    assert_eq!(error.code(), Some("io.storage_full"));
+    let message = error.to_string();
+    assert!(message.contains(&output.display().to_string()));
+    assert!(message.contains("3 bytes needed, 2 bytes free"));
+    assert_eq!(fs::read(&output).expect("original"), b"old");
+    assert_eq!(fs::read_dir(&root).expect("directory").count(), 1);
+    for free in [Some(3), None] {
+        assert!(
+            StagedOutput::with_free_space(&output, |_| free)
+                .expect("stage")
+                .is_staged()
+        );
+    }
+    fs::remove_dir_all(&root).expect("cleanup");
+}
+
 #[cfg(unix)]
 #[test]
 fn staged_output_writes_in_place_when_a_rename_would_lose_something() {
@@ -1277,6 +1300,11 @@ fn staged_output_writes_in_place_when_a_rename_would_lose_something() {
     let staged = StagedOutput::new(&linked).expect("stage");
     assert!(!staged.is_staged());
     assert_eq!(staged.path(), linked);
+    assert!(
+        !StagedOutput::with_free_space(&linked, |_| Some(0))
+            .expect("write through hard link")
+            .is_staged()
+    );
 
     // A plain file in the same directory is still staged.
     let plain = root.join("plain.zip");
