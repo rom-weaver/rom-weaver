@@ -93,8 +93,9 @@ readHostServerSource();
 
 /** The folder of the preset server that takes saves, until the visitor saves somewhere else. */
 const readHostSaveFolder = (server: RemoteServer): string => {
-  if (readHostServer()?.rootUrl !== server.rootUrl) return "";
-  const { saveFolder } = readHostServerSource() as { saveFolder?: unknown };
+  const source = readHostServerSource();
+  if (parseHostServer(source)?.rootUrl !== server.rootUrl) return "";
+  const { saveFolder } = source as { saveFolder?: unknown };
   return typeof saveFolder === "string" ? saveFolder : "";
 };
 
