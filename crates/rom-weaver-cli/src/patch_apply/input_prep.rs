@@ -329,25 +329,31 @@ impl CliApp {
                 || inputs.repair_checksum
                 || inputs.any_explicit_n64_transform)
         {
-            return Err(Box::new(OperationReport::failed(
+            let report = OperationReport::failed(
                 OperationFamily::Patch,
                 None,
                 "validate",
                 "disc patch apply (.cue/.gdi input) cannot be combined with --patch-header strip, --output-header, --repair-checksum, or --n64-byte-order",
                 inputs.context.single_thread_execution(),
-            )));
+            );
+            return Err(Box::new(
+                report.with_error_code(rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS),
+            ));
         }
         // A disc reassembles into multiple track files (or a CHD), not a single
         // checksummable artifact, so --expect-out could never reflect the
         // patched disc; reject rather than fail validate misleadingly.
         if disc.is_some() && inputs.has_expected_output_checksums {
-            return Err(Box::new(OperationReport::failed(
+            let report = OperationReport::failed(
                 OperationFamily::Patch,
                 None,
                 "validate",
                 "disc patch apply (.cue/.gdi input) cannot be combined with --expect-out; the reassembled disc is emitted as multiple track files (or a CHD), not a single checksummable output",
                 inputs.context.single_thread_execution(),
-            )));
+            );
+            return Err(Box::new(
+                report.with_error_code(rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS),
+            ));
         }
         Ok(disc)
     }

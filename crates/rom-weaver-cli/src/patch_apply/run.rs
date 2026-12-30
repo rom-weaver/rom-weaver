@@ -362,13 +362,16 @@ impl CliApp {
             ))
         };
         if has_manual_cheats && (any_explicit_strip || any_explicit_n64_transform) {
-            return Err(Box::new(OperationReport::failed(
-                    OperationFamily::Patch,
-                    None,
-                    "validate",
-                    "--code cannot be combined with --patch-header strip or --n64-byte-order; cheat offsets are computed against the original ROM bytes".to_string(),
-                    probe_threads.clone(),
-                )));
+            let report = OperationReport::failed(
+                OperationFamily::Patch,
+                None,
+                "validate",
+                "--code cannot be combined with --patch-header strip or --n64-byte-order; cheat offsets are computed against the original ROM bytes",
+                probe_threads.clone(),
+            );
+            return Err(Box::new(
+                report.with_error_code(rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS),
+            ));
         }
         let ParsedPatchApplyInputs {
             compression_options,
