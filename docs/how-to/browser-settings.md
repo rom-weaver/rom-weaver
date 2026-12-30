@@ -49,7 +49,7 @@ The ones most likely to change a result:
 - **Name outputs after the identified title** (on by default) uses the identified game name. Turn it off to name outputs after the input file.
 - **Verify boot after Apply** is off by default. It boots the result in a hidden emulator, for systems the Emulator can play.
 - **Keep tested ROMs on this device** (off by default) keeps a copy of each ROM you play in the Emulator.
-- **Enable alpha tools** (off by default) adds [saving exported saves to a WebDAV server](test-roms-in-browser.md#keep-saves-on-your-own-server).
+- **Enable alpha tools** (off by default) adds [saving exported saves to a WebDAV server](emulator-saves-browser.md#keep-saves-on-your-own-server).
 
 **Show practice-run links** adds links such as **Patch a practice ROM** below empty drop zones for [practice runs](../reference/guided-runs.md). **Ask for support after a run** shows a small card after a successful run, under the download when the workflow has one. The card links to buying a coffee or starring the project. Turning it off, or choosing **Don’t ask** on the card, stops it. **Advanced** shows **Threads**, the codecs, and the RVZ block size. Keep automatic thread selection unless limiting resources.
 
@@ -81,7 +81,7 @@ Remote weaves need network access unless their files are local. Browser storage 
 
 ## Back up saves and manage storage
 
-Before clearing site data, [export emulator saves](test-roms-in-browser.md#export-and-restore-a-save). **Export saves & settings** backs up saves and emulator settings together.
+Before clearing site data, [export emulator saves](emulator-saves-browser.md#export-and-restore-a-save). **Export saves & settings** backs up saves and emulator settings together.
 
 Inspect saves in **Saves & storage** (on a phone, **Menu** → **Storage**). Enable **Advanced** to include working files. Clear an **Optional ROM databases** selection in Settings to remove that group's cached data.
 
@@ -102,7 +102,7 @@ The job's error reads "Couldn't save the result. Free up storage, or choose a fo
 3. Clear any **Optional ROM databases** selection you do not use. You can download it again later.
 4. Close **Saves & storage**, then select **Try again**.
 
-If you saved into a folder, choose one the browser can write to, or download the result instead. Free disk space on the device too, because browsers base their storage limit on it. Before you clear site data, [export your saves](test-roms-in-browser.md#export-and-restore-a-save): clearing it removes saves, kept ROMs, and the offline copy. See [Keep tested ROMs across visits](test-roms-in-browser.md#keep-tested-roms-across-visits) for how kept ROMs use storage.
+If you saved into a folder, choose one the browser can write to, or download the result instead. Free disk space on the device too, because browsers base their storage limit on it. Before you clear site data, [export your saves](emulator-saves-browser.md#export-and-restore-a-save): clearing it removes saves, kept ROMs, and the offline copy. See [Keep tested ROMs across visits](play-roms-from-folder-or-server.md#keep-tested-roms-across-visits) for how kept ROMs use storage.
 
 ### There wasn't enough memory to finish this
 
@@ -120,7 +120,7 @@ rom-weaver finds a save by the ROM's Secure Hash Algorithm 1 (SHA-1) checksum, n
 
 1. Load the ROM in the Emulator. The panel above the player shows its file name and SHA-1, or its save ID for a disc.
 2. Open **Settings**, then **Saves & storage** (on a phone, **Menu** → **Storage**). Compare that value with each save's ROM fingerprint.
-3. If no fingerprint matches, load the exact ROM you played before. Or [import the save](test-roms-in-browser.md#export-and-restore-a-save) with the value shown for the ROM you load now.
+3. If no fingerprint matches, load the exact ROM you played before. Or [import the save](emulator-saves-browser.md#export-and-restore-a-save) with the value shown for the ROM you load now.
 
 New saves are not stored while **Store emulator saves on this device** is off. A save dropped without its ROM waits in the Emulator until you add a ROM for the same system.
 

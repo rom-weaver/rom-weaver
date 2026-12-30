@@ -2497,6 +2497,43 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message: "Your server does not allow writing to this folder.",
   }),
   "ui.remoteSave.error.full": msg({ id: "ui.remoteSave.error.full", message: "Your server is out of space." }),
+  "ui.saveSync.label": msg({ id: "ui.saveSync.label", message: "Sync saves and emulator settings" }),
+  "ui.saveSync.note": msg({
+    id: "ui.saveSync.note",
+    message: "In-game saves, save states, and emulator settings are copied to {folder} on your server.",
+  }),
+  "ui.saveSync.now": msg({ id: "ui.saveSync.now", message: "Sync now" }),
+  "ui.saveSync.syncing": msg({ id: "ui.saveSync.syncing", message: "Syncing…" }),
+  "ui.saveSync.synced": msg({ id: "ui.saveSync.synced", message: "Saves and settings are in sync with your server." }),
+  "ui.saveSync.failed": msg({ id: "ui.saveSync.failed", message: "Could not sync with your server." }),
+  "ui.saveSync.denied": msg({
+    id: "ui.saveSync.denied",
+    message: "Your server refused the sign-in. Check the user name and password in Settings.",
+  }),
+  "ui.saveSync.skipped": msg({
+    id: "ui.saveSync.skipped",
+    message: "Not synced, because your server has a different copy. Start the game again or select Sync now to choose.",
+  }),
+  "ui.saveSync.unreadable": msg({
+    id: "ui.saveSync.unreadable",
+    message: "{fileName} on your server is not a file this app can use, so it was left as it is.",
+  }),
+  "ui.saveSync.conflictTitle": msg({ id: "ui.saveSync.conflictTitle", message: "Which copy do you want to keep?" }),
+  "ui.saveSync.conflictNote": msg({
+    id: "ui.saveSync.conflictNote",
+    message:
+      "This device and your server have different copies. The one you do not keep stays on your server as a conflict file.",
+  }),
+  "ui.saveSync.conflictSram": msg({ id: "ui.saveSync.conflictSram", message: "In-game save: {game}" }),
+  "ui.saveSync.conflictState": msg({ id: "ui.saveSync.conflictState", message: "Save state {slot}: {game}" }),
+  "ui.saveSync.conflictSettings": msg({ id: "ui.saveSync.conflictSettings", message: "Emulator settings" }),
+  "ui.saveSync.conflictServerTime": msg({
+    id: "ui.saveSync.conflictServerTime",
+    message: "Changed on your server {date}",
+  }),
+  "ui.saveSync.keepDevice": msg({ id: "ui.saveSync.keepDevice", message: "Keep this device's" }),
+  "ui.saveSync.keepServer": msg({ id: "ui.saveSync.keepServer", message: "Use the server's" }),
+  "ui.saveSync.later": msg({ id: "ui.saveSync.later", message: "Not now" }),
   "ui.remoteLibrary.title": msg({ id: "ui.remoteLibrary.title", message: "Your server" }),
   "ui.remoteLibrary.edit": msg({ id: "ui.remoteLibrary.edit", message: "Change server" }),
   "ui.remoteLibrary.forget": msg({ id: "ui.remoteLibrary.forget", message: "Forget server" }),
