@@ -12,8 +12,9 @@ import { formatCodedErrorForDisplay } from "../../presentation/errors.ts";
 import { Notice } from "./components/ds/feedback.tsx";
 import type { OutputCardProps } from "./components/ds/output-card.tsx";
 import { OutputRunAction } from "./components/ds/workflow-output-step.tsx";
-import { releaseLargeEntries } from "./emulator-session-store.ts";
 import { resolveCreateExecutionOutputName } from "./create-patch-output-model.ts";
+import { FitLabel } from "./components/ds/fit-label.tsx";
+import { releaseLargeEntries } from "./emulator-session-store.ts";
 import { useUiLocalizer } from "./settings-context.tsx";
 import { createWorkflowFormProgress, toWorkflowFileProgressProps } from "./workflow-run-hooks.ts";
 import type { WorkflowFormProgressState } from "./workflow-run-hooks.ts";
@@ -94,7 +95,17 @@ const CombinedPatchProgress = ({
   );
 };
 
+const CombinedPatchLabel = ({ isDone }: { isDone: boolean }) => {
+  const localizer = useUiLocalizer();
+  return isDone ? (
+    <FitLabel full={localizer.message("ui.combinedPatch.download")} short={localizer.message("ui.common.download")} />
+  ) : (
+    localizer.message("ui.combinedPatch.create")
+  );
+};
+
 const useCombinedPatch = ({
+  original,
   run,
   revision,
   name,
@@ -112,6 +123,8 @@ const useCombinedPatch = ({
   onComplete,
   onError,
 }: {
+  /** The ROM the patches apply to, handed on with the finished patch. */
+  original?: unknown;
   run: CombinedPatchRunner;
   revision: string;
   name: string;
@@ -147,6 +160,7 @@ const useCombinedPatch = ({
     onPatchTypeChange?.(value);
   };
   const [busy, setBusy] = useState(false);
+  const [isSavingAgain, setIsSavingAgain] = useState(false);
   const [error, setError] = useState("");
   const [progress, setProgress] = useState<WorkflowFormProgressState | null>(null);
   const [completed, setCompleted] = useState<BrowserCreateResult | null>(null);
@@ -195,7 +209,7 @@ const useCombinedPatch = ({
   }, [disposeOutput, revision, settingsSignature]);
   /** Run the job and keep its output. Drop it and answer null when another run replaced this one. */
   const createOutput = async (signal: AbortSignal, isCurrent: () => boolean) => {
-    // This run publishes no workbench activity, so it closes a paused disc-sized Test game itself.
+    // The run start reported below closes a paused disc-sized game only after a render. Free its memory first.
     releaseLargeEntries({ announce: true });
     const result = await run({
       settings: executionSettings,
@@ -234,6 +248,7 @@ const useCombinedPatch = ({
     setRunName(name);
     setRunSizes(formatSizes);
     setBusy(true);
+    setIsSavingAgain(output.current !== null);
     setError("");
     const isCurrent = () => !abortController.signal.aborted && currentGeneration === generation.current;
     try {
@@ -278,16 +293,17 @@ const useCombinedPatch = ({
             icon={<FileDiff aria-hidden="true" />}
             onClick={() => void runPatch()}
           >
-            {localizer.message(completed ? "ui.combinedPatch.download" : "ui.combinedPatch.create")}
+            <CombinedPatchLabel isDone={!!completed} />
           </OutputRunAction>
         )}
       </>
     ),
   };
-  useWorkbenchActivity(useId(), { busy, completed: Boolean(completed), queued: false });
+  useWorkbenchActivity(useId(), { busy, completed: Boolean(completed), queued: false, saving: isSavingAgain });
   return {
     busy,
     done: Boolean(completed),
+    original: original instanceof File ? original : undefined,
     output: completed?.output,
     outputProps,
     run: runPatch,

@@ -63,7 +63,7 @@ it("inspects raw cheat records without selection or mutation controls", async ()
     </div>,
   );
 
-  fireEvent.click(view.getByRole("button", { name: "View cheats" }));
+  fireEvent.click(view.getByRole("button", { name: /^View cheats/ }));
   expect(await view.findByText("Infinite lives")).toBeTruthy();
   expect(view.queryByRole("button", { name: /Add Infinite lives/u })).toBeNull();
   expect(view.queryByRole("button", { name: /Remove Infinite lives/u })).toBeNull();
@@ -87,7 +87,7 @@ it("does not load the cheat shard until the inspection opens", async () => {
   );
 
   expect(loadShard).not.toHaveBeenCalled();
-  fireEvent.click(view.getByRole("button", { name: "View cheats" }));
+  fireEvent.click(view.getByRole("button", { name: /^View cheats/ }));
   expect(await view.findByText("Infinite lives")).toBeTruthy();
   expect(loadShard).toHaveBeenCalledTimes(1);
 });

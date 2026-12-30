@@ -8235,6 +8235,11 @@ msgstr "Raw save size"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.result.viewCheatsNote"
+msgstr "Read only"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.hero.applyGuide"
 msgstr "Read the Apply guide"
 
@@ -11607,6 +11612,11 @@ msgstr "Video & speed"
 #: src/presentation/localization/messages.ts
 msgid "ui.player.setting.videoQuality"
 msgstr "Video quality"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.viewCheats"
+msgstr "View cheats"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

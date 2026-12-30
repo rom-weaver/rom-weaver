@@ -69,10 +69,12 @@ const findInlineSlot = (): HTMLElement | null => {
   if (typeof document === "undefined") return null;
   const visible = [...document.querySelectorAll<HTMLElement>(".support-prompt-slot")].filter((slot) => {
     const card = slot.parentElement;
-    return Boolean(card && card.getClientRects().length > 0 && !card.closest("[hidden], [inert]"));
+    return Boolean(card && card.getClientRects().length > 0 && !card.closest("[hidden], [inert], .cks:not(.is-open)"));
   });
   return (
-    visible.find((slot) => slot.parentElement?.querySelector(":scope > .result-actions .download-btn")) ??
+    visible.find((slot) =>
+      slot.parentElement?.querySelector(":scope > .result-actions :is(.download-btn, .weave-share[data-downloadable])"),
+    ) ??
     visible[0] ??
     null
   );

@@ -2,11 +2,13 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { subscribeWorkbenchRunFinish } from "../../../src/lib/activity-store.ts";
 import { SecondaryOutputJob } from "../../../src/public/react/apply-output-fields.tsx";
 import { ResultCard } from "../../../src/public/react/components/ds/result-actions.tsx";
 import { SendFilesButton, UseInApplyButton } from "../../../src/public/react/send-files-button.tsx";
 import { SendFilesContext } from "../../../src/public/react/send-files-context.tsx";
 import { RomWeaverSettingsProvider } from "../../../src/public/react/settings-context.tsx";
+import { useWorkbenchActivity } from "../../../src/public/react/workflow-form-effects.ts";
 
 afterEach(cleanup);
 
@@ -47,6 +49,24 @@ describe("ResultCard", () => {
     expect(expanded()).toEqual(["true", "false"]);
     fireEvent.click(screen.getByRole("button", { name: "Two" }));
     expect(expanded()).toEqual(["false", "true"]);
+  });
+});
+
+describe("a finished output saved again", () => {
+  it("does not count as a new run", () => {
+    const finished = vi.fn();
+    const stop = subscribeWorkbenchRunFinish(finished);
+    const Run = (props: { busy: boolean; saving?: boolean }) => {
+      useWorkbenchActivity("save-again", { ...props, completed: true, queued: false });
+      return null;
+    };
+    const { rerender } = render(<Run busy />);
+    rerender(<Run busy={false} />);
+    expect(finished).toHaveBeenCalledOnce();
+    rerender(<Run busy saving />);
+    rerender(<Run busy={false} />);
+    expect(finished).toHaveBeenCalledOnce();
+    stop();
   });
 });
 

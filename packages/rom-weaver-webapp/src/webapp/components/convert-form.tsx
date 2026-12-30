@@ -183,6 +183,20 @@ const describeConvertOutput = (
 
 type CompressRun = ReturnType<typeof useCompressRun>;
 
+/** A disc is unpacked as soon as it is added, so its tracks count only once they are the result. */
+const getFinishedOutputs = ({
+  compressRun,
+  extractOutputs,
+  hasOutput,
+}: {
+  compressRun: CompressRun;
+  extractOutputs: PublicOutput[];
+  hasOutput: boolean;
+}): PublicOutput[] => {
+  if (compressRun.output) return [compressRun.output];
+  return hasOutput ? extractOutputs : [];
+};
+
 const describeConvertRun = (request: {
   compressRun: CompressRun;
   container: ReturnType<typeof useConvertDisc>["container"];
@@ -291,7 +305,7 @@ const ConvertOutputStep = ({
   onFileNameChange: (value: string) => void;
   onFormatChange: (value: string) => void;
   onRun: () => void;
-  outputs: readonly (PublicOutput | null)[];
+  outputs: readonly PublicOutput[];
   panel: ReturnType<typeof buildCompressPanel> | null;
   progress: Parameters<typeof toRunProgress>[0];
   /** The chosen format cannot run yet, while the other settings stay editable. */
@@ -746,7 +760,7 @@ const ConvertForm = ({
               setSelectedFormat(value);
             }}
             onRun={() => void run()}
-            outputs={[compressRun.output, ...extractOutputs]}
+            outputs={getFinishedOutputs({ compressRun, extractOutputs, hasOutput })}
             runBlocked={needsCue}
             panel={panel}
             progress={progress}

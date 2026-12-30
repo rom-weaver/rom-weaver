@@ -796,12 +796,27 @@ const resolveCreatorEntry = (
 const urlSessionRequest = (urlSession: WebappRootProps["urlSession"], notFound: boolean) =>
   notFound ? null : (urlSession?.request ?? null);
 
-const isApplyBenchEmpty = ({ patcherSession }: WebappRootProps["state"]) =>
-  !(patcherSession.romFilePresent || patcherSession.patchCount);
-
-// Weave reports into Apply's session, so an Apply page that never opened is free whatever that says.
-const isApplyFree = (visited: readonly WebappView[], state: WebappRootProps["state"]) =>
-  !visited.includes("patcher") || isApplyBenchEmpty(state);
+/** What the Apply page holds. The stored patcher session cannot tell, because Weave writes to it too. */
+const useApplyBench = (actions: WebappRootProps["actions"]) => {
+  const [romCount, setRomCount] = useState(0);
+  const [patchCount, setPatchCount] = useState(0);
+  const { onPatcherInputsChange, onPatcherPatchesChange } = actions;
+  const onInputsChange = useCallback<typeof onPatcherInputsChange>(
+    (inputs) => {
+      setRomCount(inputs.length);
+      onPatcherInputsChange(inputs);
+    },
+    [onPatcherInputsChange],
+  );
+  const onPatchesChange = useCallback<typeof onPatcherPatchesChange>(
+    (patches) => {
+      setPatchCount(patches.length);
+      onPatcherPatchesChange(patches);
+    },
+    [onPatcherPatchesChange],
+  );
+  return { isEmpty: !(romCount || patchCount), onInputsChange, onPatchesChange };
+};
 
 const renderAgentApproval = (dialog: WebappRootProps["agentApprovalDialog"]) =>
   dialog ? (
@@ -891,6 +906,7 @@ function WebappRoot({
   // finished outputs) in component state, so unmounting on tab switch would
   // silently discard the user's work. Each form mounts on first visit and then
   // stays mounted but hidden, which preserves state across tab switches.
+  const applyBench = useApplyBench(actions);
   const [visitedViews, setVisitedViews] = useState<readonly WebappView[]>([state.currentView]);
   const [identifyLookupRequest, setIdentifyLookupRequest] = useState<{
     id: number;
@@ -1179,10 +1195,9 @@ function WebappRoot({
     },
     [actions, enqueuePageDrop, notFound],
   );
-  const applyIsFree = isApplyFree(visitedViews, state);
   const sendFiles = useMemo<SendFiles>(
-    () => ({ applyIsFree, send: (view, files) => void deliverDrop(view, files) }),
-    [applyIsFree, deliverDrop],
+    () => ({ applyIsFree: applyBench.isEmpty, send: (view, files) => void deliverDrop(view, files) }),
+    [applyBench.isEmpty, deliverDrop],
   );
   // A 404 page's tab switch loads a new page, which would drop the server game asked for.
   const selectRemoteFileTab = useCallback(
@@ -1700,8 +1715,8 @@ function WebappRoot({
                           weaveSession={weaveSession}
                           onAlwaysPatchAnyway={actions.onAlwaysPatchAnyway}
                           onWeavePackageChange={actions.onPatcherWeavePackageChange}
-                          onInputsChange={actions.onPatcherInputsChange}
-                          onPatchesChange={actions.onPatcherPatchesChange}
+                          onInputsChange={applyBench.onInputsChange}
+                          onPatchesChange={applyBench.onPatchesChange}
                           onSelectTab={handleSelectTab}
                           onSelectView={() => handleSelectTab("test")}
                           onReplaceWeaveToPlay={(files) => {
@@ -1741,7 +1756,7 @@ function WebappRoot({
                           onSettingsChange={actions.onCreatorSettingsChange}
                           onTryPatch={
                             // Apply adds to the files it holds. A patch is therefore only tried on an empty bench.
-                            isApplyBenchEmpty(state) ? (files) => void deliverDrop("patcher", files) : undefined
+                            applyBench.isEmpty ? (files) => void deliverDrop("patcher", files) : undefined
                           }
                           pageDrop={pageDropFor("creator")}
                         />,

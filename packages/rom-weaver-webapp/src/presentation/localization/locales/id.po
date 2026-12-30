@@ -7965,6 +7965,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.result.viewCheatsNote"
+msgstr "Hanya baca"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.hero.applyGuide"
 msgstr "Baca panduan Terapkan"
 
@@ -11337,6 +11342,11 @@ msgstr "Video & kecepatan"
 #: src/presentation/localization/messages.ts
 msgid "ui.player.setting.videoQuality"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.viewCheats"
+msgstr "Lihat cheat"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

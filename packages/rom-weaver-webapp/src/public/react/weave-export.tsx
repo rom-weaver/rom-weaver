@@ -493,6 +493,7 @@ const useWeaveExport = ({
 }: UseWeaveExportOptions) => {
   const resolvedInitialFormat = initialFormat === "7z" ? "7z" : "zip";
   const [busy, setBusy] = useState(false);
+  const [isSavingAgain, setIsSavingAgain] = useState(false);
   const [error, setError] = useState("");
   const [format, setFormat] = useState(resolvedInitialFormat);
   const [weaveRom, setWeaveRom] = useState(initialWeaveRom);
@@ -534,6 +535,7 @@ const useWeaveExport = ({
     if (!output || runningRef.current) return;
     runningRef.current = true;
     setBusy(true);
+    setIsSavingAgain(true);
     setError("");
     setProgress(createDownloadProgress(output));
     try {
@@ -545,6 +547,7 @@ const useWeaveExport = ({
       runningRef.current = false;
       setProgress(null);
       setBusy(false);
+      setIsSavingAgain(false);
     }
   }, []);
 
@@ -762,7 +765,7 @@ const useWeaveExport = ({
     [],
   );
 
-  useWorkbenchActivity(useId(), { busy, completed: downloadableOutput !== null, queued: false });
+  useWorkbenchActivity(useId(), { busy, completed: downloadableOutput !== null, queued: false, saving: isSavingAgain });
   return {
     msu1: msu1Files?.length
       ? {

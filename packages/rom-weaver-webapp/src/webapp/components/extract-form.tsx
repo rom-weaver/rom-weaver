@@ -107,7 +107,7 @@ const ExtractedFiles = ({
         items={outputs.map(toSelectionItem)}
         onSelectionChange={session.choose}
         onSubmit={onDownload}
-        renderSubmit={(submit) => (
+        renderSubmit={(submit, selectedIds) => (
           <ResultCard
             action={
               <>
@@ -128,7 +128,12 @@ const ExtractedFiles = ({
                 ) : null}
               </>
             }
-            next={<UseInApplyButton disabled={downloadBusy} files={outputs} />}
+            next={
+              <UseInApplyButton
+                disabled={downloadBusy}
+                files={outputs.filter((output) => selectedIds.includes(output.path))}
+              />
+            }
             startOver={<StartOverButton disabled={downloadBusy || !!session.progress} show={!session.progress} />}
           />
         )}

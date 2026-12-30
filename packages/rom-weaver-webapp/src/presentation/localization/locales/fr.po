@@ -7965,6 +7965,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.result.viewCheatsNote"
+msgstr "Lecture seule"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.hero.applyGuide"
 msgstr "Lire le guide Appliquer"
 
@@ -11337,6 +11342,11 @@ msgstr "Vidéo et vitesse"
 #: src/presentation/localization/messages.ts
 msgid "ui.player.setting.videoQuality"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.viewCheats"
+msgstr "Voir les triches"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

@@ -8,12 +8,9 @@ import { getEmulatorJsCore } from "./components/emulatorjs.ts";
 import { ResultButton } from "./components/ds/result-actions.tsx";
 import { isUsableDropFile } from "./drop-destination.ts";
 import { SendFilesContext, type SendTarget } from "./send-files-context.tsx";
+import { copyOutputToFile, MAX_SENT_BYTES, type SendableOutput } from "./sent-file.ts";
 import { useUiLocalizer } from "./settings-context.tsx";
 
-/** The other tool gets a copy in memory, so a very large output is left to the ordinary download. */
-const MAX_SENT_BYTES = 64 * 1024 * 1024;
-
-type SendableOutput = { fileName: string; getBlob?: () => Promise<Blob>; size?: number };
 type Sendable = File | PublicOutput | SendableOutput;
 
 const nameOf = (item: Sendable) => (item instanceof File ? item.name : item.fileName);
@@ -22,18 +19,6 @@ const canSend = (view: SendTarget, item: Sendable, romName = nameOf(item)) =>
   isUsableDropFile(view, nameOf(item)) &&
   (view !== "test" || !!getEmulatorJsCore(undefined, romName)) &&
   (item instanceof File || "getBlob" in item || "path" in item);
-
-const readOutput = async (item: PublicOutput | SendableOutput): Promise<Blob> => {
-  if ("getBlob" in item && item.getBlob) return item.getBlob();
-  if (!("path" in item)) throw new Error(`No data is available for ${item.fileName}`);
-  // Loaded on use, as the forms that make these outputs have it already.
-  const { getIngestOutputBlob } = await import("../../platform/browser/browser-api.ts");
-  return getIngestOutputBlob(item);
-};
-
-/** Copies an output, because its form frees it as soon as an input or option changes. */
-const toFile = async (item: Sendable): Promise<File> =>
-  item instanceof File ? item : new File([await (await readOutput(item)).arrayBuffer()], item.fileName);
 
 const TARGETS: Record<SendTarget, { icon: ReactNode; note: MessageId; shortNote: MessageId }> = {
   patcher: { icon: <Stamp aria-hidden="true" />, note: "ui.result.opensApply", shortNote: "ui.result.inApply" },
@@ -81,7 +66,9 @@ const SendFilesButton = ({ disabled, files, label, needsFreeApply, note, romName
     setBusy(true);
     setError("");
     try {
-      const sent = await Promise.all(usable.map(toFile));
+      const sent = await Promise.all(
+        usable.map(async (item) => (item instanceof File ? item : copyOutputToFile(item))),
+      );
       // The result changed while it was copied, so these files are no longer on screen.
       if (currentKey.current === key) shell.send(view, sent);
     } catch (reason) {

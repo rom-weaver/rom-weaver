@@ -3867,6 +3867,8 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.result.tryWeave": msg({ id: "ui.result.tryWeave", message: "Try the weave" }),
   "ui.result.useFilesInApply": msg({ id: "ui.result.useFilesInApply", message: "Use these in Apply" }),
   "ui.result.useInApply": msg({ id: "ui.result.useInApply", message: "Use in Apply" }),
+  "ui.result.viewCheats": msg({ id: "ui.result.viewCheats", message: "View cheats" }),
+  "ui.result.viewCheatsNote": msg({ id: "ui.result.viewCheatsNote", message: "Read only" }),
   "ui.result.weaveFile": msg({ id: "ui.result.weaveFile", message: "Weave file" }),
   "ui.result.download": msg({ id: "ui.result.download", message: "Download" }),
   "ui.rom.baseConflict": msg({

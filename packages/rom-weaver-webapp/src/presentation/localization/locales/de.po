@@ -8235,6 +8235,11 @@ msgstr "Größe des rohen Spielstands"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.result.viewCheatsNote"
+msgstr "Nur ansehen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.hero.applyGuide"
 msgstr "Anleitung zum Anwenden lesen"
 
@@ -11607,6 +11612,11 @@ msgstr "Video & Geschwindigkeit"
 #: src/presentation/localization/messages.ts
 msgid "ui.player.setting.videoQuality"
 msgstr "Videoqualität"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.viewCheats"
+msgstr "Cheats ansehen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

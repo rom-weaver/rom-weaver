@@ -8139,6 +8139,11 @@ msgstr "Tamanho do save bruto"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.result.viewCheatsNote"
+msgstr "Somente leitura"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.hero.applyGuide"
 msgstr "Leia o guia do Aplicar"
 
@@ -11511,6 +11516,11 @@ msgstr "Vídeo e velocidade"
 #: src/presentation/localization/messages.ts
 msgid "ui.player.setting.videoQuality"
 msgstr "Qualidade do vídeo"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.viewCheats"
+msgstr "Ver trapaças"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

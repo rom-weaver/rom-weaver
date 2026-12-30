@@ -111,11 +111,14 @@ const candidateCheatIdentity = (candidate: ParsedIdentifyCandidate): CheatRomIde
 const CandidateResult = ({
   candidate,
   expected,
+  isLone,
   showMemberPath,
 }: {
   candidate: ParsedIdentifyCandidate;
   /** A pasted-checksum expectation, so the staged card carries its match marks. */
   expected?: { checksums?: Record<string, string>; size?: number };
+  /** The only ROM on the page, whose cheats open from the main buttons instead. */
+  isLone: boolean;
   showMemberPath: boolean;
 }) => {
   // A matched record completes the drawer: a pasted checksum computes one
@@ -148,7 +151,7 @@ const CandidateResult = ({
         }}
       />
       <IdentifyHackLinks matches={candidate.matches} />
-      {candidate.sizeBytes === 0 ? null : (
+      {isLone || candidate.sizeBytes === 0 ? null : (
         <IdentifyCheatInspection identity={candidateCheatIdentity(candidate)} label={candidate.path} />
       )}
     </>
@@ -338,6 +341,7 @@ const EntryCandidates = ({
       <MemoCandidateResult
         candidate={candidate}
         {...(comparableChecks ? { expected: comparableChecks } : {})}
+        isLone={lone && result.candidates.length === 1}
         key={candidate.path}
         showMemberPath={!!result.archiveName}
       />
@@ -450,14 +454,12 @@ const IdentifyRomStep = ({
    hold it; the ROM that verifies it is added in step 1 like any other
    input. The search stays under the card as the refine row until then. */
 const ExpectedRomStep = ({
-  cheatIdentity,
   containerId,
   expectation,
   lookup,
   result,
   searchKey,
 }: {
-  cheatIdentity: CheatRomIdentity | undefined;
   containerId: string;
   expectation: RomExpectation;
   lookup: ReturnType<typeof useRomLookup>;
@@ -481,7 +483,6 @@ const ExpectedRomStep = ({
             <IdentifyHackLinks matches={lookup.result?.identification.matches ?? []} />
           </RomExpectationCard>
           {lookup.result ? <RemoteGameFiles lookup={lookup.result} /> : null}
-          {cheatIdentity ? <IdentifyCheatInspection identity={cheatIdentity} /> : null}
           <RomSearch key={searchKey} idPrefix={containerId} localizer={localizer} lookup={lookup} variant="compact" />
         </>
       }
@@ -497,8 +498,17 @@ const isIdentifyAnswered = (expectation: unknown, result: unknown, unavailable: 
   !!expectation || (!!result && !unavailable);
 
 /** Takes the answer to Apply. A checksum match has no file, and the app shell carries that match itself. */
-const IdentifyNext = ({ files, onSelectTab }: { files: File[]; onSelectTab?: (id: string) => void }) => {
+const IdentifyNext = ({
+  files,
+  onSelectTab,
+  show,
+}: {
+  files: File[];
+  onSelectTab?: (id: string) => void;
+  show: boolean;
+}) => {
   const localizer = useUiLocalizer();
+  if (!show) return null;
   if (files.length) {
     return <UseInApplyButton files={files} note={{ full: localizer.message("ui.related.hintCarriesSelection") }} />;
   }
@@ -516,6 +526,21 @@ const IdentifyNext = ({ files, onSelectTab }: { files: File[]; onSelectTab?: (id
     />
   );
 };
+
+/** The one ROM the page answers for: the lone file's only candidate, or the checksum match. */
+const getLoneCheatIdentity = (
+  only: IdentifyEntry | undefined,
+  hasFiles: boolean,
+  expectationIdentity: CheatRomIdentity | undefined,
+) => {
+  if (!hasFiles) return expectationIdentity;
+  const candidates = only?.result?.status === "unavailable" ? undefined : only?.result?.candidates;
+  const candidate = candidates?.length === 1 ? candidates[0] : undefined;
+  return candidate && candidate.sizeBytes !== 0 ? candidateCheatIdentity(candidate) : undefined;
+};
+
+const LoneCheatInspection = ({ identity }: { identity: CheatRomIdentity | undefined }) =>
+  identity ? <IdentifyCheatInspection identity={identity} key={identity.key} /> : null;
 
 const getAddLabel = (hasFiles: boolean, hasExpectation: boolean) => {
   if (hasFiles) return "Replace the ROMs";
@@ -741,7 +766,10 @@ const IdentifyForm = ({
         ) : null
       }
       next={
-        canUseInApply ? <IdentifyNext files={entries.map((entry) => entry.file)} onSelectTab={onSelectTab} /> : null
+        <>
+          <IdentifyNext files={entries.map((entry) => entry.file)} onSelectTab={onSelectTab} show={canUseInApply} />
+          <LoneCheatInspection identity={getLoneCheatIdentity(only, hasFiles, expectationCheatIdentity)} />
+        </>
       }
       startOver={<StartOverButton disabled={busy} show={canStartOverIdentify(busy, expectation, entries)} />}
     />
@@ -795,7 +823,6 @@ const IdentifyForm = ({
         />
       ) : expectation ? (
         <ExpectedRomStep
-          cheatIdentity={expectationCheatIdentity}
           containerId={containerId}
           expectation={expectation}
           lookup={romLookup}

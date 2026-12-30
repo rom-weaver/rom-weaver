@@ -8235,6 +8235,11 @@ msgstr "Tamaño de la partida sin procesar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.result.viewCheatsNote"
+msgstr "Solo lectura"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.hero.applyGuide"
 msgstr "Lee la guía de Aplicar"
 
@@ -11607,6 +11612,11 @@ msgstr "Video y velocidad"
 #: src/presentation/localization/messages.ts
 msgid "ui.player.setting.videoQuality"
 msgstr "Calidad de video"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.viewCheats"
+msgstr "Ver trucos"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

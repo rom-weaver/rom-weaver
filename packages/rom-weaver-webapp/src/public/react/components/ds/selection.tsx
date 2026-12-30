@@ -93,7 +93,7 @@ const SelectionCheckList = ({
   onSelectionChange?: (ids: string[]) => void;
   onSubmit: (ids: string[]) => void;
   /** Places the submit button in the caller's own layout, below the list. */
-  renderSubmit?: (submit: ReactNode) => ReactNode;
+  renderSubmit?: (submit: ReactNode, selectedIds: string[]) => ReactNode;
   submitLabel?: (count: number) => string;
 }) => {
   const [keeping, setKeeping] = useState(false);
@@ -193,7 +193,7 @@ const SelectionCheckList = ({
           submit
         )}
       </div>
-      {renderSubmit?.(submit)}
+      {renderSubmit?.(submit, selectedIds)}
     </div>
   );
 };

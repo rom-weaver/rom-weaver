@@ -91,7 +91,7 @@ const ResultSections = ({ action, jobs, next, startOver }: ResultSectionsProps) 
   );
 };
 
-/** The result card of a tool that writes no file, so has no output card to hold these. */
+/** The end of a result that has no output card. */
 const ResultCard = (sections: ResultSectionsProps) => (
   <div className="card outcard result-card">
     <ResultSections {...sections} />

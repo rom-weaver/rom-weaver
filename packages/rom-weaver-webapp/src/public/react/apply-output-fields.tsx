@@ -543,6 +543,7 @@ export const WeaveOutputStep = ({
   onFormatChange,
   combinedCheats,
   jobs,
+  original,
   startOver,
 }: {
   weaveActionLabel: string;
@@ -555,6 +556,8 @@ export const WeaveOutputStep = ({
   onFormatChange: (value: string) => void;
   combinedCheats?: boolean;
   jobs: ReactNode;
+  /** The ROM the weave was made for, handed on with a weave that does not hold it. */
+  original?: File;
   startOver: ReactNode;
 }) => {
   const localizer = useUiLocalizer();
@@ -598,7 +601,7 @@ export const WeaveOutputStep = ({
         weaveExport.output && !weaveExport.busy ? (
           <SendFilesButton
             disabled={disabled}
-            files={[weaveExport.output]}
+            files={[weaveExport.weaveRom ? null : original, weaveExport.output]}
             label={{ full: localizer.message("ui.result.tryWeave") }}
             needsFreeApply
             view="patcher"
