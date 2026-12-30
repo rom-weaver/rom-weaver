@@ -126,6 +126,7 @@ If rom-weaver helps you, [a GitHub star or a coffee](legal/support.md) keeps it 
 
 - [Guided practice runs](reference/guided-runs.md): every guided run in the app, its steps, and its files.
 - [Patch a compressed CHD disc](tutorials/patch-compressed-disc.md): apply two supplied patches and check the result.
+- Guided runs in the app: [Apply](https://rom-weaver.com/apply-rom-patches?guide=apply), [Create](https://rom-weaver.com/create-rom-patch?guide=create), [Weave](https://rom-weaver.com/weave-rom-patches?guide=weave), [ROM Emulator](https://rom-weaver.com/rom-emulator?guide=play), and cheats in [Apply](https://rom-weaver.com/apply-rom-patches?guide=apply-cheats) or [Create](https://rom-weaver.com/create-rom-patch?guide=create-cheats)
 
 </details>
 
