@@ -6750,6 +6750,11 @@ msgstr "Ninguno de estos parches sirve para esta ROM. Elige la ROM para la que s
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.checksum.notAvailable"
+msgstr "No disponible"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patchChecks.unknown"
 msgstr "Aún no comprobado"
 
@@ -10827,6 +10832,11 @@ msgstr "Este dispositivo"
 #: src/presentation/localization/messages.ts
 msgid "ui.loadFailed.dialogTitle"
 msgstr "No se pudo abrir"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.checksum.md5Mismatch"
+msgstr "El archivo no coincide con el MD5 introducido. El valor podría ser un hash de RetroAchievements. Calcula RA para comprobarlo."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

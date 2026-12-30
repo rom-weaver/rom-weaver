@@ -1024,8 +1024,18 @@
 /* pending checksum value - invisible text the exact char length of the eventual
    hash (so width + break-all wrapping match it), painted as a shimmering orange
    bar; box-decoration-break makes each wrapped line carry the fill. */
-.rw-app .ck.pending {
+.rw-app .ck.pending,
+.rw-app .ck.static {
   cursor: default;
+}
+/* A row with nothing to copy takes no hover or press tint. */
+@media (hover: hover) {
+  .rw-app .ck.static:hover {
+    background: transparent;
+  }
+}
+.rw-app .ck.static:active {
+  background: transparent;
 }
 .rw-app .ck.pending .copy {
   opacity: 0;

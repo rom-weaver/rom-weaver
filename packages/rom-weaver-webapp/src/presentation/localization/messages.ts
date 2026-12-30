@@ -3091,6 +3091,12 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.select.addPatches",
     message: "{count, plural, one {Add # patch} other {Add # patches}}",
   }),
+  "ui.checksum.notAvailable": msg({ id: "ui.checksum.notAvailable", message: "Not available" }),
+  "ui.checksum.md5Mismatch": msg({
+    id: "ui.checksum.md5Mismatch",
+    message:
+      "This file does not match the MD5 you entered. The value may be a RetroAchievements hash. Calculate RA to check.",
+  }),
   "ui.checksum.compareLabel": msg({ id: "ui.checksum.compareLabel", message: "Compare with an expected checksum" }),
   "ui.checksum.comparePlaceholder": msg({
     id: "ui.checksum.comparePlaceholder",

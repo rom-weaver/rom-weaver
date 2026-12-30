@@ -298,12 +298,14 @@ describe("ChecksumForm", () => {
     addRom();
     await screen.findAllByText(CRC32);
 
+    fireEvent.change(screen.getByLabelText("Compare with an expected checksum"), { target: { value: raHash } });
+    expect(screen.getByText(/This file does not match the MD5.*RetroAchievements/)).toBeTruthy();
+    expect(document.querySelector("#checksum-results.is-fault")).toBeTruthy();
     fireEvent.click(screen.getByLabelText("RA"));
     fireEvent.click(await screen.findByRole("button", { name: "Calculate RA" }));
 
     await waitFor(() => expect(workflow.calculate).toHaveBeenCalledWith(["crc32", "md5", "sha1", "ra"]));
     expect(await screen.findByText(raHash)).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Compare with an expected checksum"), { target: { value: raHash } });
     expect(screen.getByText(/^Match:/)).toBeTruthy();
   });
 
@@ -312,7 +314,14 @@ describe("ChecksumForm", () => {
     const warning = "ra was not computed: no RetroAchievements platform was detected for this input";
     workflow.calculate.mockResolvedValue({
       ...staged,
-      files: [{ ...staged.files[0], uncomputedAlgorithms: ["ra"], warnings: [warning] }],
+      files: [
+        {
+          ...staged.files[0],
+          checksumVariants: [{ checksums: { crc32: CRC32 }, id: "big-endian", label: "N64 byte order: big-endian" }],
+          uncomputedAlgorithms: ["ra"],
+          warnings: [warning],
+        },
+      ],
     });
     render(<ChecksumForm />);
     addRom();
@@ -322,6 +331,7 @@ describe("ChecksumForm", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Calculate RA" }));
 
     expect(await screen.findByText(warning)).toBeTruthy();
+    expect(screen.getByText("Not available")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Calculate/ })).toBeNull();
     expect(document.querySelector(".card.file.bad")).toBeNull();
     expect(document.querySelector("#checksum-source.is-fault")).toBeNull();
@@ -332,6 +342,13 @@ describe("ChecksumForm", () => {
     expect(screen.getByText(/RA could not be calculated for every file/)).toBeTruthy();
     expect(document.querySelector("#checksum-results.is-fault")).toBeNull();
     expect(screen.queryByText(/This is not the expected file/)).toBeNull();
+
+    workflow.calculate.mockReturnValue(new Promise(() => undefined));
+    fireEvent.click(screen.getByLabelText("SHA-256"));
+    fireEvent.click(await screen.findByRole("button", { name: "Calculate SHA-256" }));
+    await waitFor(() => expect(document.querySelector(".ck.pending")).toBeTruthy());
+    const raRows = [...document.querySelectorAll(".ck-k")].filter((label) => label.textContent === "RA");
+    expect(raRows).toHaveLength(1);
   });
 
   it("does not match a checksum whose algorithm is switched off", async () => {
