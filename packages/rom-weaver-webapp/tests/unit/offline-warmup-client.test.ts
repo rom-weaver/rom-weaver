@@ -826,6 +826,16 @@ describe("offline warm-up client", () => {
 
   it("logs measured pump and idle waits with decoded progress totals", async () => {
     vi.stubGlobal("requestIdleCallback", undefined);
+    // The test's clock moves by each timer's delay when it fires, so the measured waits are exact.
+    let now = 1_000;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
+    const realSetTimeout = globalThis.setTimeout;
+    vi.stubGlobal("setTimeout", (callback: () => void, ms = 0) =>
+      realSetTimeout(() => {
+        now += ms;
+        callback();
+      }, ms),
+    );
     const replies = [
       progressReply({ cachedFiles: 1, totalFiles: 2, transferredBytes: 123 }),
       progressReply({ cachedBytes: 2, cachedFiles: 2, pendingUnits: 0, ready: true, totalFiles: 2 }),
@@ -848,7 +858,10 @@ describe("offline warm-up client", () => {
       idleDelayMs: 20,
       navigator: { connection: { downlink: 3, effectiveType: "3g", rtt: 300 }, serviceWorker },
     });
-    await flush(90);
+    await vi.waitFor(() =>
+      expect(sink.mock.calls.filter(([record]) => record.message === "offline warm-up pump completed")).toHaveLength(2),
+    );
+    clock.mockRestore();
 
     const logs = sink.mock.calls.map(([record]) => record);
     expect(logs.find(({ message }) => message === "offline warm-up scheduler started")?.details).toMatchObject({
@@ -874,11 +887,9 @@ describe("offline warm-up client", () => {
       totalFiles: 2,
       unit: "emulatorjs:loader.js",
     });
-    expect(completions[0]?.details?.durationMs).toBeGreaterThanOrEqual(10);
-    expect(
-      logs.find(({ message }) => message === "offline warm-up idle wait ended")?.details?.durationMs,
-    ).toBeGreaterThanOrEqual(15);
-    expect(requests[1]?.details?.sincePreviousPumpMs).toBeGreaterThanOrEqual(15);
+    expect(completions[0]?.details?.durationMs).toBe(12);
+    expect(logs.find(({ message }) => message === "offline warm-up idle wait ended")?.details?.durationMs).toBe(20);
+    expect(requests[1]?.details?.sincePreviousPumpMs).toBe(20);
     expect(completions[0]?.details).not.toHaveProperty("networkMbps");
   });
 
