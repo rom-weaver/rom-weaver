@@ -1,6 +1,6 @@
 # Convertir RVZ a ISO online
 
-Extrae una imagen de disco RVZ de GameCube o Wii a ISO en tu navegador. Usa este conversor de RVZ a ISO sin subir tu disco.
+Convierte una imagen de disco RVZ de GameCube o Wii a ISO en tu navegador sin instalar Dolphin. Usa este conversor de RVZ a ISO sin subir tu disco.
 
 <!-- START doctoc -->
 ## Table of contents

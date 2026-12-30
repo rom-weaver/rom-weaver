@@ -48,6 +48,9 @@ const RELATED_LINKS: Record<string, RelatedEntry> = {
   "docs/apply-xdelta-patch": {
     tools: [{ labelId: "ui.docs.toolApply", view: "patcher" }],
   },
+  "docs/apply-ppf-patch": {
+    tools: [{ labelId: "ui.docs.toolApply", view: "patcher" }],
+  },
   "docs/patch-gamecube-wii-games": {
     tools: [{ labelId: "ui.docs.toolApply", view: "patcher" }],
   },

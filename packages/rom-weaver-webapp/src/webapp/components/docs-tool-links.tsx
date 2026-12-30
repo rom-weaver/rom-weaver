@@ -12,7 +12,7 @@ import {
 } from "../app-routes.ts";
 import { useAppBaseUrl } from "../use-app-base-url.ts";
 
-const DocsToolLinks = ({ slug }: { slug: string }) => {
+const DocsToolLinks = ({ locale, slug }: { locale?: string; slug: string }) => {
   const localizer = useUiLocalizer();
   const appBaseUrl = useAppBaseUrl();
   const tools = RELATED_LINKS[slug]?.tools ?? [];
@@ -31,7 +31,10 @@ const DocsToolLinks = ({ slug }: { slug: string }) => {
                 <a
                   className="btn ghost docs-tool"
                   href={appendRequestedOutput(
-                    appendCreatorMode(appPathHref(tool.entry ?? VIEW_TO_ROUTE_SLUG[tool.view], appBaseUrl), tool.mode),
+                    appendCreatorMode(
+                      appPathHref(tool.entry ?? VIEW_TO_ROUTE_SLUG[tool.view], appBaseUrl, locale),
+                      tool.mode,
+                    ),
                     tool.output,
                   )}
                 >
@@ -43,7 +46,7 @@ const DocsToolLinks = ({ slug }: { slug: string }) => {
                 <li data-alpha={alpha}>
                   <a
                     className="btn ghost docs-tool docs-tool-sample"
-                    href={resolveGuidedSampleHref(appBaseUrl, tool.sample.guide)}
+                    href={resolveGuidedSampleHref(appBaseUrl, tool.sample.guide, locale)}
                   >
                     {localizer.message(tool.sample.labelId)}
                     <ArrowRight aria-hidden="true" size={14} />

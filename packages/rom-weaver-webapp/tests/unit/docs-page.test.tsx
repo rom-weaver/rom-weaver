@@ -1139,7 +1139,9 @@ Fixture description.
     ["docs/convert-rvz-to-iso", "extract", "/extract-files", "Extract files"],
     ["docs/id/convert-to-chd", "compress", "/compress-files?output=chd", "Compress files"],
     ["docs/id/extract-chd", "extract", "/extract-files", "Extract files"],
-    ["docs/pt-br/convert-rvz-to-iso", "extract", "/extract-files", "Extract files"],
+    ["docs/pt-br/convert-rvz-to-iso", "extract", "/pt-br/extract-files", "Extract files"],
+    ["docs/es/extract-chd", "extract", "/es/extract-files", "Extract files"],
+    ["docs/de/convert-to-chd", "compress", "/de/compress-files?output=chd", "Compress files"],
     ["docs/convert-files-browser", "convert", "/convert-files", "Convert ROMs and disc images"],
     ["docs/convert-game-saves-browser", "convert", "/convert-save", "Convert a game save"],
     ["docs/convert-cia-to-cci", "convert", "/convert-files", "Convert ROMs and disc images"],
@@ -1228,6 +1230,13 @@ Fixture description.
 
     rerender(<DocsPage active slug="docs/apply-bps-patch" />);
     expect(screen.queryByRole("link", { name: "Try with sample files" })).toBeNull();
+  });
+
+  it("localizes the sample practice link on a translated Apply guide", () => {
+    render(<DocsPage active slug="docs/es/apply-rom-patches" />);
+    expect(document.querySelector(".docs-tools .docs-tool-sample")?.getAttribute("href")).toBe(
+      "/es/apply-rom-patches?guide=apply-sample",
+    );
   });
 
   it("points both cheat guide shortcuts and footer links to task pages", () => {

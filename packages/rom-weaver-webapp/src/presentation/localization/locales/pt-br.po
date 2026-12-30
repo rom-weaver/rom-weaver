@@ -1424,6 +1424,11 @@ msgstr "Aplicar um patch"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.applyPpfGuide"
+msgstr "Aplicar um patch PPF"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.hero.applyUpsGuide"
 msgstr "Aplicar um patch UPS"
 

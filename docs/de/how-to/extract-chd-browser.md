@@ -1,6 +1,6 @@
 # CHD in ISO, BIN/CUE oder GDI umwandeln
 
-Entpacke eine CHD-Datei mit diesem CHD-zu-ISO-Konverter direkt im Browser, ohne Upload. DVDs ergeben ISO, CDs und Dreamcast-GD-ROMs ergeben BIN/CUE.
+Entpacke CHD direkt im Browser, ohne Upload. DVDs ergeben ISO, CDs BIN/CUE. Dreamcast-GD-ROMs ergeben BIN/CUE oder per **BIN nach Track aufteilen** GDI.
 
 <!-- START doctoc -->
 ## Table of contents

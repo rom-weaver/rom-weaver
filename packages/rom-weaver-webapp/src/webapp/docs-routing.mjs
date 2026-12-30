@@ -109,6 +109,12 @@ const DOC_SOURCES = Object.freeze([
   }),
   Object.freeze({
     audience: "browser",
+    file: "how-to/apply-ppf-patch-browser.md",
+    label: "Apply a PPF patch (browser)",
+    slug: "docs/apply-ppf-patch",
+  }),
+  Object.freeze({
+    audience: "browser",
     file: "how-to/patch-gamecube-wii-games-browser.md",
     label: "Patch a GameCube or Wii game (browser)",
     slug: "docs/patch-gamecube-wii-games",
@@ -293,6 +299,7 @@ const DOC_SOURCES = Object.freeze([
     audience: "browser",
     file: "how-to/extract-z3ds-browser.md",
     label: "Extract Z3DS files (browser)",
+    metaTitle: "Z3DS, ZCCI, .3ds & .cci to CCI online",
     slug: "docs/extract-z3ds",
   }),
   Object.freeze({
@@ -1154,6 +1161,7 @@ const HOW_TO_NAVIGATION_GROUPS = Object.freeze({
   "docs/apply-ips-patch": "Patching & weaves",
   "docs/apply-ups-patch": "Patching & weaves",
   "docs/apply-xdelta-patch": "Patching & weaves",
+  "docs/apply-ppf-patch": "Patching & weaves",
   "docs/apply-rom-patches": "Patching & weaves",
   "docs/bake-cheat-codes": "Cheats",
   "docs/browser-settings": "Setup & offline",

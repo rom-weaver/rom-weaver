@@ -105,6 +105,7 @@ const APPLY_FORMAT_GUIDES = [
   { path: "docs/apply-ips-patch", label: "ui.hero.applyIpsGuide" },
   { path: "docs/apply-ups-patch", label: "ui.hero.applyUpsGuide" },
   { path: "docs/apply-xdelta-patch", label: "ui.hero.applyXdeltaGuide" },
+  { path: "docs/apply-ppf-patch", label: "ui.hero.applyPpfGuide" },
   { path: "docs/patch-gamecube-wii-games", label: "ui.hero.patchGcWiiGuide" },
   { path: "docs/patch-ps2-games", label: "ui.hero.patchPs2Guide" },
   { path: "docs/patch-3ds-roms", label: "ui.hero.patch3dsGuide" },

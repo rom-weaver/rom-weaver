@@ -3161,6 +3161,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.hero.applyIpsGuide": msg({ id: "ui.hero.applyIpsGuide", message: "Apply an IPS patch" }),
   "ui.hero.applyUpsGuide": msg({ id: "ui.hero.applyUpsGuide", message: "Apply a UPS patch" }),
   "ui.hero.applyXdeltaGuide": msg({ id: "ui.hero.applyXdeltaGuide", message: "Apply an xdelta patch" }),
+  "ui.hero.applyPpfGuide": msg({ id: "ui.hero.applyPpfGuide", message: "Apply a PPF patch" }),
   "ui.hero.cheatsGuide": msg({ id: "ui.hero.cheatsGuide", message: "Read the cheat codes guide" }),
   "ui.hero.checksumGuide": msg({ id: "ui.hero.checksumGuide", message: "Read the Checksum guide" }),
   "ui.hero.weaveDescription": msg({

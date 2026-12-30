@@ -271,6 +271,20 @@ test("every workflow lastmod source path exists on disk and covers every indexed
   }
 });
 
+test("translated guides link to localized tool routes and leave other links alone", () => {
+  const htmlOf = (slug) => DOC_ROUTES.find((route) => route.slug === slug)?.html ?? "";
+  const spanishApply = htmlOf("docs/es/apply-rom-patches");
+  assert.ok(spanishApply.includes('href="/es/apply-rom-patches"'), "Spanish Apply link");
+  assert.ok(!spanishApply.includes('href="/apply-rom-patches"'), "Spanish Apply must not link English tool");
+  assert.ok(spanishApply.includes('href="/es/apply-rom-patches?guide=apply"'), "Spanish guided Apply query");
+  assert.ok(spanishApply.includes('href="/es/file-checksum"'), "Spanish checksum tool link");
+  assert.ok(spanishApply.includes('href="/docs/apply-ppf-patch"'), "Spanish guide links English PPF guide");
+  assert.ok(htmlOf("docs/es/apply-bps-patch").includes('href="/hello-world.nes"'), "Spanish sample link stays global");
+  assert.ok(htmlOf("docs/pt-br/extract-z3ds").includes('href="/pt-br/extract-files"'), "Portuguese Extract link");
+  assert.ok(htmlOf("docs/de/convert-to-chd").includes('href="/de/compress-files?output=chd"'), "German Compress link");
+  assert.ok(htmlOf("docs/id/extract-z3ds").includes('href="/extract-files"'), "Indonesian stays unprefixed");
+});
+
 test("public workflow descriptions advertise standard cheat capabilities", () => {
   assert.ok(WORKFLOW_SEO_ROUTES.patcher.description.includes("Add supported cheat codes"));
   assert.ok(WORKFLOW_SEO_ROUTES.patcher.description.includes("Try sample files"));

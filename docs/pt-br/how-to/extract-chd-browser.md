@@ -2,7 +2,7 @@
 
 Descompacte um CHD localmente no navegador com este conversor de CHD para ISO, sem enviar o disco para lugar nenhum.
 
-DVDs geram ISO, CDs geram BIN/CUE e GD-ROMs do Dreamcast geram GDI com as trilhas.
+DVDs geram ISO, CDs geram BIN/CUE. GD-ROMs do Dreamcast geram BIN/CUE por padrão, ou GDI com **Dividir BIN por faixa**.
 
 <!-- START doctoc -->
 ## Table of contents

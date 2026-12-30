@@ -1,6 +1,6 @@
 # Corrigir erros de checksum de uma ROM
 
-Um erro de checksum significa que sua ROM não é o arquivo esperado pelo patch: geralmente é outra região ou revisão, um cabeçalho ou uma cópia já modificada.
+Corrija Source ROM checksum mismatch (RomPatcher.js) ou target window checksum mismatch (xdelta): confira o CRC32 esperado ou o cabeçalho.
 
 <!-- START doctoc -->
 ## Table of contents

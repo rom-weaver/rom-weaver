@@ -1,5 +1,6 @@
 import { Lexer, Marked, Parser, Renderer } from "marked";
 import { docGroupTitle, DOC_SOURCES, mapDocImageUrls, SITE_ORIGIN, siteSamplePath } from "./docs-routing.mjs";
+import { LOCALIZED_TOOL_SLUGS, readWorkflowLocale } from "./workflow-seo.mjs";
 
 // Build-time only. `marked` must never reach a browser weave: the client
 // imports already-rendered HTML from `virtual:rom-weaver-docs` instead. Build
@@ -144,10 +145,24 @@ const createHeadingRenderer = ({ unwrapLinks = false } = {}) => {
  * PR preview keeps the reader on that deployment instead of bouncing them to
  * production.
  *
- * @param {string} href @param {string} slug @param {string} sourceFile
+ * @param {string} href @param {string} [locale]
  */
-const rewriteDocHref = (href, slug, sourceFile) => {
-  if (href.startsWith(`${SITE_ORIGIN}/`)) return href.slice(SITE_ORIGIN.length);
+const localizeSiteHref = (href, locale) => {
+  const prefix = readWorkflowLocale(locale)?.prefix;
+  if (!prefix) return null;
+  const siteUrl = new URL(href);
+  if (siteUrl.pathname === "/") return `/${prefix}${siteUrl.search}${siteUrl.hash}`;
+  const siteSlug = siteUrl.pathname.slice(1);
+  return LOCALIZED_TOOL_SLUGS.has(siteSlug) ? `/${prefix}/${siteSlug}${siteUrl.search}${siteUrl.hash}` : null;
+};
+
+/**
+ * @param {string} href @param {string} slug @param {string} sourceFile @param {string} [locale]
+ */
+const rewriteDocHref = (href, slug, sourceFile, locale) => {
+  if (href.startsWith(`${SITE_ORIGIN}/`)) {
+    return localizeSiteHref(href, locale) ?? href.slice(SITE_ORIGIN.length);
+  }
   if (href.startsWith("#")) return `/${slug}${href}`;
   if (href.startsWith("/")) return href;
   if (/^(?:[a-z]+:|\/\/)/i.test(href)) return href;
@@ -186,10 +201,10 @@ const SECTION_LINK_ICON =
   '<svg aria-hidden="true" class="docs-section-link-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>';
 
 /**
- * @param {string} markdown @param {string} slug @param {string} sourceFile
+ * @param {string} markdown @param {string} slug @param {string} sourceFile @param {string} [locale]
  * @returns {{ html: string, sections: DocSection[] }}
  */
-const renderMarkdown = (markdown, slug, sourceFile) => {
+const renderMarkdown = (markdown, slug, sourceFile, locale) => {
   const seen = new Map();
   /** @type {DocSection[]} */
   const sections = [];
@@ -263,7 +278,7 @@ const renderMarkdown = (markdown, slug, sourceFile) => {
       },
     },
     walkTokens(token) {
-      if (token.type === "link") token.href = rewriteDocHref(token.href, slug, sourceFile);
+      if (token.type === "link") token.href = rewriteDocHref(token.href, slug, sourceFile, locale);
       if (token.type === "image") token.href = rewriteDocImage(token.href, sourceFile);
     },
   });
@@ -301,7 +316,7 @@ const optionalDocRouteFields = ({ editable, englishSlug, locale, metaTitle, noin
  */
 const createDocRoute = (source, markdown) => {
   const { file, group, label, slug } = source;
-  const { html, sections } = renderMarkdown(markdown, slug, file);
+  const { html, sections } = renderMarkdown(markdown, slug, file, source.locale);
   return Object.freeze({
     description: readDocDescription(markdown, file),
     ...optionalDocRouteFields(source),
