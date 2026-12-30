@@ -9795,6 +9795,11 @@ msgstr "Mostrar sumas de verificación"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.identify.useGame"
+msgstr "Usar este juego"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.docs.showCli"
 msgstr "Mostrar guías de la CLI"
 

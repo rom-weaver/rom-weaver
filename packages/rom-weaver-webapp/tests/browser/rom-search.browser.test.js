@@ -435,3 +435,20 @@ test("a phone lists the answer above the box, where the keyboard cannot cover it
     await page.viewport(1280, 900);
   }
 });
+
+test("a phone shows a checksum's one match under the box, with a button that uses it", async () => {
+  lookupExpectedRom.mockResolvedValue({ matches: [FUSION_USA], status: "matched" });
+  await page.viewport(390, 844);
+  try {
+    submit("D7AE93DF");
+    await waitFor(() => getResults().length === 1);
+    const list = document.querySelector(".identify-search-results");
+    expect(list.getBoundingClientRect().top).toBeGreaterThanOrEqual(getInput().getBoundingClientRect().bottom);
+    const use = document.querySelector(".identify-search-use");
+    expect(use.textContent).toBe("Use this game");
+    use.click();
+    await waitFor(() => document.querySelector("#rom-weaver-weave-rom-expectation") !== null);
+  } finally {
+    await page.viewport(1280, 900);
+  }
+});

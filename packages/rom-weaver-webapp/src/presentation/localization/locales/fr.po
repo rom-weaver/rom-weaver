@@ -9500,6 +9500,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.identify.useGame"
+msgstr "Utiliser ce jeu"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.docs.showCli"
 msgstr "Afficher les guides CLI"
 

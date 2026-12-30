@@ -3768,6 +3768,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.identify.headeredRom": msg({ id: "ui.identify.headeredRom", message: "Headered ROM" }),
   "ui.identify.hideChecksums": msg({ id: "ui.identify.hideChecksums", message: "Hide checksums" }),
   "ui.identify.showChecksums": msg({ id: "ui.identify.showChecksums", message: "Show checksums" }),
+  "ui.identify.useGame": msg({ id: "ui.identify.useGame", message: "Use this game" }),
   "ui.identify.unheaderedRom": msg({ id: "ui.identify.unheaderedRom", message: "Unheadered ROM" }),
   "ui.identify.versionsBack": msg({ id: "ui.identify.versionsBack", message: "Other games" }),
   "ui.identify.versionsNoMatch": msg({

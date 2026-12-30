@@ -1001,6 +1001,32 @@
   font-weight: 400;
   overflow-wrap: anywhere;
 }
+/* One release: a plain row with its own button, and the checksum switch after it. */
+.rw-app .identify-search--single .identify-search-results {
+  max-height: none;
+  background: transparent;
+  border: 0;
+}
+.rw-app .identify-search--single .identify-search-result-btn {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--sp-2xs) var(--sp-m);
+  align-items: center;
+  padding: var(--sp-xs) 0;
+}
+.rw-app .identify-search--single .identify-search-result-btn > * {
+  grid-column: 1;
+}
+.rw-app .identify-search--single .identify-search-result-btn > .identify-search-use {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+}
+.rw-app .identify-search--single .identify-search-result-btn--selected {
+  background: transparent;
+}
+.rw-app .identify-search--single .identify-search-checks-option {
+  order: 1;
+}
 @media (hover: hover) {
   .rw-app .identify-search-result-btn:hover {
     background: var(--plate-2);

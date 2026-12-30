@@ -9795,6 +9795,11 @@ msgstr "Prüfsummen anzeigen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.identify.useGame"
+msgstr "Dieses Spiel verwenden"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.docs.showCli"
 msgstr "CLI-Anleitungen anzeigen"
 

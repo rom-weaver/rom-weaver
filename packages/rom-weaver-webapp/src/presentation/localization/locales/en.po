@@ -9790,6 +9790,11 @@ msgstr "Show checksums"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.identify.useGame"
+msgstr "Use this game"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.docs.showCli"
 msgstr "Show CLI guides"
 

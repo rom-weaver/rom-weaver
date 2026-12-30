@@ -530,12 +530,15 @@ const RomVersionRow = ({
   buttonRef,
   id,
   onChoose,
+  only,
   releases,
   selected,
   showChecksums,
 }: {
   buttonRef?: (button: HTMLButtonElement | null) => void;
   id?: string;
+  /** The one release found: its row says what pressing it does. */
+  only: boolean;
   /** One release, or the same release of each disc of a game. */
   releases: ParsedIdentifyTitleMatch[];
   onChoose: () => void;
@@ -555,6 +558,9 @@ const RomVersionRow = ({
         type="button"
       >
         <RomSearchResultSummary kind="version" match={match} {...(discs ? { discs } : {})} />
+        {only ? (
+          <span className="btn primary identify-search-use">{localizer.message("ui.identify.useGame")}</span>
+        ) : null}
       </button>
       {showChecksums
         ? releases.map((release, index) => (
@@ -644,38 +650,42 @@ const RomVersionResults = ({
   selectedIndex,
   setShowChecksums,
   showChecksums,
-}: RomResultListProps & { setShowChecksums: (show: boolean) => void; showChecksums: boolean }) => (
-  <>
-    <label className="identify-search-checks-option">
-      <input
-        checked={showChecksums}
-        onChange={(event) => setShowChecksums(event.currentTarget.checked)}
-        type="checkbox"
-      />
-      {localizer.message("ui.identify.showChecksums")}
-    </label>
-    <div
-      aria-label={localizer.message("ui.identify.versionResultsList")}
-      className="identify-search-results"
-      id={listId}
-      role="listbox"
-    >
-      {groupDiscReleases(lookup.versions).map((releases, index) => (
-        <RomVersionRow
-          buttonRef={(button) => {
-            buttonsRef.current[index] = button;
-          }}
-          id={`${listId}-${index}`}
-          key={versionKey(releases[0] as ParsedIdentifyTitleMatch)}
-          onChoose={() => lookup.choose(releases[0] as ParsedIdentifyTitleMatch)}
-          releases={releases}
-          selected={selectedIndex === index}
-          showChecksums={showChecksums}
+}: RomResultListProps & { setShowChecksums: (show: boolean) => void; showChecksums: boolean }) => {
+  const rows = groupDiscReleases(lookup.versions);
+  return (
+    <>
+      <label className="identify-search-checks-option">
+        <input
+          checked={showChecksums}
+          onChange={(event) => setShowChecksums(event.currentTarget.checked)}
+          type="checkbox"
         />
-      ))}
-    </div>
-  </>
-);
+        {localizer.message("ui.identify.showChecksums")}
+      </label>
+      <div
+        aria-label={localizer.message("ui.identify.versionResultsList")}
+        className="identify-search-results"
+        id={listId}
+        role="listbox"
+      >
+        {rows.map((releases, index) => (
+          <RomVersionRow
+            buttonRef={(button) => {
+              buttonsRef.current[index] = button;
+            }}
+            id={`${listId}-${index}`}
+            key={versionKey(releases[0] as ParsedIdentifyTitleMatch)}
+            onChoose={() => lookup.choose(releases[0] as ParsedIdentifyTitleMatch)}
+            only={rows.length === 1}
+            releases={releases}
+            selected={selectedIndex === index}
+            showChecksums={showChecksums}
+          />
+        ))}
+      </div>
+    </>
+  );
+};
 
 /** The first `visibleCount` titles the search found, with the button that shows more. */
 const RomTitleResults = ({
@@ -757,7 +767,8 @@ const RomSearchResults = ({
  * the island beside the empty ROM prompt. The `compact` variant refines an
  * existing expectation. A name search lists titles, then the releases of the
  * chosen title, under the row - above it on a phone, where the keyboard would
- * cover anything below (phone-dock.css); a checksum answers directly.
+ * cover a list below (phone-dock.css). One release, the usual answer to a
+ * checksum, is short enough to stay under the row everywhere.
  */
 const RomSearch = ({
   idPrefix = "rom-weaver-rom",
@@ -857,7 +868,9 @@ const RomSearch = ({
   return (
     <form
       aria-busy={lookup.busy || undefined}
-      className={`identify-search identify-search--${variant}`}
+      className={`identify-search identify-search--${variant}${
+        resultKind === "version" && resultCount === 1 ? " identify-search--single" : ""
+      }`}
       id={`${inputId}-form`}
       onSubmit={(event) => {
         event.preventDefault();
