@@ -4793,7 +4793,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.about.compressFormatsAnswer": msg({
     id: "ui.about.compressFormatsAnswer",
     message:
-      "Compress writes ZIP, 7z, CHD, PBP, RVZ, and Z3DS, depending on the added files. A supported input is not necessarily a supported output.",
+      "Compress writes ZIP, 7z, CHD, CSO, ZSO, PBP, RVZ, and Z3DS, depending on the added files. A supported input is not necessarily a supported output.",
   }),
   "ui.about.compressUnpackQuestion": msg({
     id: "ui.about.compressUnpackQuestion",

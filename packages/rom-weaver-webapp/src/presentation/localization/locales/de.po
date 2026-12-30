@@ -3071,7 +3071,7 @@ msgstr "Zu CHD oder RVZ komprimieren"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.compressFormatsAnswer"
-msgstr "Komprimieren schreibt ZIP, 7z, CHD, PBP, RVZ und Z3DS, je nach den hinzugefügten Dateien. Eine unterstützte Eingabe ist nicht unbedingt eine unterstützte Ausgabe."
+msgstr "Komprimieren schreibt ZIP, 7z, CHD, CSO, ZSO, PBP, RVZ und Z3DS, je nach den hinzugefügten Dateien. Eine unterstützte Eingabe ist nicht unbedingt eine unterstützte Ausgabe."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

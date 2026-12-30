@@ -153,7 +153,7 @@ describe("HomePage", () => {
       "Create can write 10 of these formats: .ips, .bps, .ups, .xdelta, .aps, .rup, .ppf, .ebp, .bdf, and .mod.",
     );
     expect(container.querySelector(".home-format-group:nth-child(2) .home-format-note")?.textContent).toBe(
-      "Compress can write .zip, .7z, .pbp, .chd, .rvz, and .z3ds. The rest are extract-only.",
+      "Compress can write .zip, .7z, .cso, .zso, .pbp, .chd, .rvz, and .z3ds. The rest are extract-only.",
     );
     expect(container.querySelectorAll(".home-faq details")).toHaveLength(8);
     expect(container.querySelector(".home-about h2")?.textContent).toBe("What is rom-weaver?");

@@ -3071,7 +3071,7 @@ msgstr "Comprimir a CHD o RVZ"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.compressFormatsAnswer"
-msgstr "Comprimir crea ZIP, 7z, CHD, PBP, RVZ y Z3DS, según los archivos añadidos. Una entrada compatible no es necesariamente una salida compatible."
+msgstr "Comprimir crea ZIP, 7z, CHD, CSO, ZSO, PBP, RVZ y Z3DS, según los archivos añadidos. Una entrada compatible no es necesariamente una salida compatible."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

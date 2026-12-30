@@ -2975,7 +2975,7 @@ msgstr "Compactar em CHD ou RVZ"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.compressFormatsAnswer"
-msgstr "O Compactar cria ZIP, 7z, CHD, PBP, RVZ e Z3DS, conforme os arquivos adicionados. Uma entrada compatível não é necessariamente uma saída compatível."
+msgstr "O Compactar cria ZIP, 7z, CHD, CSO, ZSO, PBP, RVZ e Z3DS, conforme os arquivos adicionados. Uma entrada compatível não é necessariamente uma saída compatível."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
