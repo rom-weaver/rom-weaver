@@ -435,7 +435,7 @@ describe("apply controller selection and staging internals", () => {
     controller.addFannedOutPatch = add;
     controller.emitProgress({
       details: {
-        patch_manifest: { patches: [{ file_name: "a.ips" }, { file_name: "b.ips" }, { file_name: "a.ips" }] },
+        patch_manifest: { patches: ["a.ips", "b.ips", "a.ips"].map((name) => ({ file_name: name, leaf_path: name })) },
         sourceId: "input-1",
       },
       hasProgress: true,

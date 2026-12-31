@@ -422,7 +422,7 @@ impl CliApp {
             require_decodable_nfs: false,
             context: run.context,
         }) {
-            Ok((leaves, nested_count)) => {
+            Ok((leaves, nested_count, _unpacked_dirs)) => {
                 if nested_count > 0 {
                     report.label = format!(
                         "{}; recursively extracted {nested_count} nested container(s)",
@@ -479,7 +479,7 @@ impl CliApp {
     pub(super) fn assemble_extracted_leaves(
         &self,
         inputs: AssembleExtractedLeavesInputs<'_>,
-    ) -> Result<(Vec<Value>, usize)> {
+    ) -> Result<(Vec<Value>, usize, crate::nested_extract::UnpackedDirs)> {
         let AssembleExtractedLeavesInputs {
             format_name,
             source,
@@ -525,6 +525,7 @@ impl CliApp {
         let mut unreadable_nfs = None;
         let mut descended: HashSet<String> = HashSet::new();
         let mut nested_count = 0usize;
+        let mut unpacked_dirs = Vec::new();
         if !no_nested_extract {
             self.emit_running(
                 OperationLabel {
@@ -551,6 +552,7 @@ impl CliApp {
             descended = outcome.descended;
             nested_count = outcome.count;
             all_emitted_details.extend(outcome.emitted_details);
+            unpacked_dirs = outcome.unpacked_dirs;
             unreadable_nfs = outcome.unreadable_nfs;
         }
         let consumed_nfs_members = if discard_consumed_nfs_companions {
@@ -590,7 +592,7 @@ impl CliApp {
         // Fold disc structure (sheet text + per-track grouping) into the leaves so the host renders a
         // multi-track disc as one card without re-parsing the cue/gdi itself.
         let leaves = Self::attach_disc_group_details(leaves);
-        Ok((leaves, nested_count))
+        Ok((leaves, nested_count, unpacked_dirs))
     }
 
     fn is_nfs_dump_leaf(leaf: &Value) -> bool {
