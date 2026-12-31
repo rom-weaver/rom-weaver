@@ -734,6 +734,7 @@ describe("player menu save states", () => {
     ["slot-loaded", true, "Loaded slot 2"],
     ["slot-empty", true, "Slot 2 is empty"],
     ["slot-chosen", true, "Slot 2"],
+    ["slot-load-failed", true, "Slot 2 could not be loaded."],
     ["save-state", false, "Saved to slot 2"],
   ])("says what a state hotkey did: %s", async (kind, storageEnabled, text) => {
     const bar = startBar({ storageEnabled });

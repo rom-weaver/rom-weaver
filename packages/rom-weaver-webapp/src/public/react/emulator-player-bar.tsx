@@ -60,7 +60,7 @@ type FrameMessage = {
   change?: EmulatorSettingsChange;
   /** Inputs that the keyboard or a gamepad holds. */
   inputs?: number[];
-  /** The save state slot that a hotkey used. */
+  /** The save state slot that a save or a hotkey used. */
   slot?: number;
 };
 
@@ -404,6 +404,7 @@ const EmulatorPlayerBar = ({
       ["slot-chosen", ({ slot = 1 }) => showToast(localizer.message("ui.player.slot", { slot }))],
       ["slot-empty", ({ slot = 1 }) => showToast(localizer.message("ui.player.slotEmpty", { slot }))],
       ["slot-loaded", ({ slot = 1 }) => showToast(localizer.message("ui.player.loadedSlot", { slot }))],
+      ["slot-load-failed", ({ slot = 1 }) => showToast(localizer.message("ui.player.loadSlotFailed", { slot }))],
       ["resumed", () => showToast(localizer.message("ui.player.resumed"))],
       ["resume-failed", () => showToast(localizer.message("ui.player.resumeFailed"))],
       [
