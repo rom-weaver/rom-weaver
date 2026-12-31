@@ -400,7 +400,7 @@ const captureRows = (context: MenuContext, settings: SettingPicker): MenuRow[] =
   const shot = text("ui.player.group.screenshot");
   const recording = text("ui.player.group.recording");
   const at = (group: string, label: MessageId): Placement => ({ group, label: text(label), tab: "capture" });
-  // Built even when left out below: a setting that no section picks shows up in the core section.
+  // Build the rows even when left out, or their settings land in the core section.
   const recordingRows: MenuRow[] = [
     {
       control: { checked: player?.recording === true, kind: "toggle", onChange: (on) => send("record", on) },
