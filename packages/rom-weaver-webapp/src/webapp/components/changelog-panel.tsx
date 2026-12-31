@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createLogger } from "../../lib/logging.ts";
 import type { Localizer } from "../../presentation/localization/index.ts";
-import { APP_VERSION, COMMITS_SINCE_VERSION } from "../build-version.ts";
+import { COMMITS_AHEAD } from "../build-channel.ts";
+import { APP_VERSION } from "../build-version.ts";
 import { isNewRelease, type UpdatedSince } from "../last-seen-version.ts";
 import {
   type ChangelogEntry,
@@ -51,12 +52,6 @@ const readInitialChangelog = (): FetchState => {
     ? { status: "loading" }
     : parseEmbeddedChangelog(globalThis.__ROM_WEAVER_CHANGELOG__);
 };
-
-// The build tag's `+N`: commits made after the version this build claims. They
-// are the newest N in the log, since the log is newest-first and the release
-// commit sits directly under them. The count comes from the build rather than
-// from the log's length, which is only where the emitter capped it.
-const AHEAD_COUNT = typeof COMMITS_SINCE_VERSION === "number" && COMMITS_SINCE_VERSION > 0 ? COMMITS_SINCE_VERSION : 0;
 
 // The range from the release listed just below this one; the oldest listed release has none.
 const previousNoteRange = (notes: ReleaseNote[], index: number): CompareRange | undefined => {
@@ -163,12 +158,14 @@ const ChangelogPanel = ({
   }
 
   const repositoryUrl = state.release?.repositoryUrl ?? REPOSITORY_URL;
-  const unreleased = state.entries.slice(0, AHEAD_COUNT);
+  // The newest commits in the log are the ones ahead of the release. The count comes from
+  // the build, because the emitter caps the log's length.
+  const unreleased = state.entries.slice(0, COMMITS_AHEAD);
   // Commits older than the ahead window belong to versions already released. A
   // release build describes those properly in its notes; a build without them
   // would otherwise drop the rest of the fetched log on the floor, so it keeps
   // them under one honest heading instead.
-  const earlier = state.release ? [] : state.entries.slice(AHEAD_COUNT);
+  const earlier = state.release ? [] : state.entries.slice(COMMITS_AHEAD);
   const notes = state.release?.notes ?? [];
   const moreUrl = state.release?.changelogUrl ?? `${repositoryUrl}/commits/main`;
 
@@ -184,7 +181,7 @@ const ChangelogPanel = ({
           locale={localizer.locale}
           note={`since v${APP_VERSION}`}
           repositoryUrl={repositoryUrl}
-          title={`Unreleased · +${AHEAD_COUNT}`}
+          title={`Unreleased · +${COMMITS_AHEAD}`}
         />
       ) : null}
       {notes.map((note, index) => {

@@ -8,7 +8,7 @@ export const channelBadgeFor = (channel, label) => (channel === "prod" ? "" : la
 export const channelSuffix = (channelBadge) => CHANNEL_SUFFIXES[channelBadge?.toLowerCase() ?? ""] ?? "";
 
 /** @param {number | null | undefined} commitsSinceVersion */
-const commitDistance = (commitsSinceVersion) =>
+export const commitDistance = (commitsSinceVersion) =>
   typeof commitsSinceVersion === "number" && Number.isInteger(commitsSinceVersion) && commitsSinceVersion > 0
     ? commitsSinceVersion
     : 0;
