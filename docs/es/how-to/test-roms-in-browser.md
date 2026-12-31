@@ -64,6 +64,8 @@ rom-weaver guarda dos tipos de progreso: **estados guardados** (instantáneas de
 
 **Guardar** en la barra del reproductor guarda un estado en la siguiente ranura libre. Cuando las nueve ranuras están ocupadas, **Guardar** sustituye la ranura resaltada. Selecciona **Cargar** para ver las ranuras como imágenes y elige una para volver a ella. **Deshacer** revierte un guardado, una carga o un borrado.
 
+Un mensaje con **Deshacer** permanece hasta que lo cierras, haces otra cosa que se puede deshacer o guardas encima de la ranura que restaura. **Deshacer** después de una carga o un reinicio descarta el progreso hecho desde entonces.
+
 Nota: rom-weaver 0.30.0 actualizó sus motores de emulación (núcleos), por lo que los estados guardados de una versión anterior pueden no cargar, aunque las partidas guardadas dentro del juego no se ven afectadas.
 
 En **Estados guardados** puedes seleccionar el nombre de una ranura para sustituirla, descargarla o borrarla. **Guardar aquí ahora** fija dónde escribe el siguiente **Guardar**. **Donde lo dejaste** contiene el punto que guardó el último **Detener**. **Cargar un archivo de estado** carga un estado descargado. Las teclas rápidas del emulador usan las mismas ranuras.

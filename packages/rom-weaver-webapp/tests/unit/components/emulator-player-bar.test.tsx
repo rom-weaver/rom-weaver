@@ -297,6 +297,17 @@ describe("player bar", () => {
     expect(bar.sent.at(-1)).toMatchObject({ data: state, kind: "load-state" });
   });
 
+  it("starts a stopped game again where Undo leads", () => {
+    const bar = startBar();
+    const state = new Uint8Array([4]);
+    (bar.frame.contentWindow as Window & Record<string, unknown>).__romWeaverTakeStopState = () => ({ data: state });
+    press("button", "Restart");
+    // Stop takes the player's frame away.
+    Object.defineProperty(bar.game.frameRef, "current", { value: null });
+    press("button", "Undo");
+    expect(bar.game.resumeWith).toHaveBeenCalledExactlyOnceWith(state);
+  });
+
   it("saves to the free slot, and Undo takes that save away again", async () => {
     listEmulatorStateSlots.mockResolvedValue([{ savedAt: 1, size: 1, slot: 1 }]);
     const bar = startBar({ storageEnabled: true });
@@ -310,6 +321,43 @@ describe("player bar", () => {
     expect(screen.getByText("Saved to slot 2")).toBeTruthy();
     press("button", "Undo");
     await waitFor(() => expect(deleteEmulatorStateSlot).toHaveBeenCalledWith("game", 2));
+  });
+
+  const announceStored = (detail: { slot?: number }) =>
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent("rom-weaver-emulator-states-changed", { detail: { gameId: "game", ok: true, ...detail } }),
+      );
+    });
+
+  it.each([
+    { kept: false, slot: 2 },
+    { kept: true, slot: 3 },
+  ])("after a hotkey save to slot $slot, keeps the Undo of a save to slot 2: $kept", async ({ kept, slot }) => {
+    listEmulatorStateSlots.mockResolvedValue([{ savedAt: 1, size: 1, slot: 1 }]);
+    const bar = startBar({ storageEnabled: true });
+    press("button", "Save state to slot 1");
+    await waitFor(() => expect(bar.sent.at(-1)).toMatchObject({ command: "save-state", value: 2 }));
+    announceStored({ slot: 2 });
+    vi.useFakeTimers();
+    try {
+      announceStored({ slot });
+      expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+      act(() => {
+        vi.advanceTimersByTime(10_000);
+      });
+      expect(Boolean(screen.queryByRole("button", { name: "Undo" }))).toBe(kept);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("lists the slots again when another player bar changed them", async () => {
+    startBar({ storageEnabled: true });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save state to slot 1" })).toBeTruthy());
+    listEmulatorStateSlots.mockResolvedValue([{ savedAt: 1, size: 1, slot: 1 }]);
+    announceStored({});
+    expect(await screen.findByRole("button", { name: "Save state to slot 2" })).toBeTruthy();
   });
 
   it("says nothing about the state that Stop keeps outside the slots", () => {

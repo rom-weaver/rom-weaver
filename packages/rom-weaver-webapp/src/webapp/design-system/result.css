@@ -170,15 +170,8 @@
 }
 /* The negative margin keeps the larger tap area from making the row taller. */
 .rw-app .emulator-save-status > button {
-  width: 44px;
   height: 36px;
   margin-block: -9px;
-  color: var(--ink-2);
-  border-radius: var(--r-s);
-}
-.rw-app .emulator-save-status > button svg {
-  width: 18px;
-  height: 18px;
 }
 /* A see-through row over the top of the game. The blur keeps the game's own text from mixing with the words. */
 .rw-app .emulator-save-offer {
@@ -582,6 +575,18 @@
 .rw-app .emulator-toast-card .btn {
   flex: none;
   height: 44px;
+}
+.rw-app .emulator-toast-card .emulator-pending-discard {
+  height: 44px;
+}
+.rw-app :is(.emulator-save-status, .emulator-toast-card) > .emulator-pending-discard {
+  width: 44px;
+  color: var(--ink-2);
+  border-radius: var(--r-s);
+}
+.rw-app :is(.emulator-save-status, .emulator-toast-card) > .emulator-pending-discard svg {
+  width: 18px;
+  height: 18px;
 }
 @container emulator-player (max-width: 340px) {
   .rw-app .emulator-bar {

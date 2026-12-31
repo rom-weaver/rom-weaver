@@ -31,7 +31,7 @@ import { prepareEmulatorAudioContext } from "./emulator-audio-context.ts";
 import { useCloseConfirm } from "./emulator-close-confirm.tsx";
 import { EmulatorPlayerBar } from "./emulator-player-bar.tsx";
 import { padSystem, type PadSystem } from "./emulator-pad-layouts.ts";
-import { PlayerToastView, type usePlayerToast } from "./emulator-player-toast.tsx";
+import { PlayerToastView, useIsToastBehindMenu, type usePlayerToast } from "./emulator-player-toast.tsx";
 import { PlayerTitleRow } from "./emulator-player-title.tsx";
 import type { EmulatorSessionEntry } from "./emulator-session-store.ts";
 import type { useStoppedGame } from "./emulator-stopped-game.ts";
@@ -281,6 +281,7 @@ const EmulatorPlayer = ({
     mounted,
   );
   const menuState = usePlayerMenu(playerKey, identity.saveId);
+  const isToastBehindMenu = useIsToastBehindMenu(Boolean(menuState.menu), playerToast.toast);
   const [menuHost, setMenuHost] = useState<HTMLDivElement | null>(null);
   const [padHost, setPadHost] = useState<HTMLDivElement | null>(null);
   const { stopped, stopKey } = stoppedGame;
@@ -360,7 +361,11 @@ const EmulatorPlayer = ({
           {/* A message lies just under the copy row, so it never moves a button. */}
           <div className="emulator-player-notes">
             <div className="emulator-offer-slot" ref={offerSlotRef} />
-            <PlayerToastView onDone={playerToast.hideToast} toast={playerToast.toast} />
+            <PlayerToastView
+              isBehindMenu={isToastBehindMenu}
+              onDone={playerToast.hideToast}
+              toast={playerToast.toast}
+            />
           </div>
           <div className="emulator-menu-host" ref={setMenuHost} />
         </div>

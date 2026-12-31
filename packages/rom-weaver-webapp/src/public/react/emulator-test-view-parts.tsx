@@ -6,11 +6,13 @@ import type { PendingTestSave } from "../../storage/browser/emulator-saves.ts";
 import { ChecksumRow } from "./components/ds/checksum-list.tsx";
 import { join } from "./components/ds/cx.ts";
 import { FileProgress, Notice } from "./components/ds/feedback.tsx";
+import { EmulatorDismissButton } from "./components/emulator-dismiss-button.tsx";
 import { dismissClosedGameNotice, type EmulatorSessionEntry, removeMsu1Pack } from "./emulator-session-store.ts";
 import { useUiLocalizer } from "./settings-context.tsx";
 import { useServerAddFiles } from "./use-server-add-files.tsx";
 import { StorageFullRecovery } from "./storage-full-recovery.tsx";
 import type { SaveLoadStatus } from "./use-emulator-save-report.ts";
+import { useTimedDismiss } from "./use-timed-dismiss.ts";
 
 type EmulatorError = {
   blocksPlayer?: boolean;
@@ -310,12 +312,15 @@ const Msu1Controls = ({
 const SaveLoadMessage = ({
   message,
 }: {
-  message: { dismiss: () => void; status: SaveLoadStatus; text: string } | undefined;
+  message: { closesItself: boolean; dismiss: () => void; status: SaveLoadStatus; text: string } | undefined;
 }) => {
-  const localizer = useUiLocalizer();
+  const rowRef = useTimedDismiss<HTMLDivElement>(
+    () => message?.dismiss(),
+    message?.closesItself ? message.text : undefined,
+  );
   if (!message) return null;
   return (
-    <div className="emulator-save-status">
+    <div className="emulator-save-status" ref={rowRef}>
       <p
         className={join(
           "save-status",
@@ -326,15 +331,7 @@ const SaveLoadMessage = ({
       >
         {message.text}
       </p>
-      <button
-        aria-label={localizer.message("ui.common.dismiss")}
-        className="emulator-pending-discard"
-        onClick={message.dismiss}
-        title={localizer.message("ui.common.dismiss")}
-        type="button"
-      >
-        <X aria-hidden="true" />
-      </button>
+      <EmulatorDismissButton onDismiss={message.dismiss} />
     </div>
   );
 };

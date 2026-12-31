@@ -64,6 +64,8 @@ rom-weaver speichert zwei Arten von Fortschritt: **Speicherstände** (sofortige 
 
 **Sichern** in der Player-Leiste speichert einen Speicherstand im nächsten freien Slot. Sind alle neun Slots belegt, ersetzt **Sichern** den umrandeten Slot. Wähle **Laden**, um die Slots als Bilder zu sehen und einen zum Zurückspringen auszuwählen. Mit **Rückgängig** nimmst du einen Speicher-, Lade- oder Löschvorgang zurück.
 
+Eine Meldung mit **Rückgängig** bleibt, bis du sie schließt, etwas anderes tust, das sich rückgängig machen lässt, oder den Slot überschreibst, den sie wiederherstellt. **Rückgängig** nach dem Laden oder einem Neustart verwirft den Fortschritt seitdem.
+
 Hinweis: rom-weaver 0.30.0 hat seine Emulator-Engines (Cores) aktualisiert; Speicherstände einer älteren Version laden daher möglicherweise nicht, im Spiel selbst gespeicherte Spielstände sind jedoch nicht betroffen.
 
 Unter **Speicherstände** kannst du den Namen eines Slots wählen, um ihn zu ersetzen, herunterzuladen oder zu löschen. **Als Nächstes hier** legt fest, wohin der nächste Speichervorgang schreibt. Der Eintrag **Wo du gestoppt hast** hält die Stelle, die zuletzt mit **Stopp** gesichert wurde. Mit **Speicherstand-Datei laden** lädst du einen heruntergeladenen Stand. Die Hotkeys des Emulators nutzen dieselben Slots.

@@ -111,7 +111,7 @@ The game pauses when you switch away or lock the screen, and carries on when you
 | Saturn | Starts with the 4 MB RAM expansion cartridge inserted. For broken graphics or a freeze, see [Saturn memory cartridge](#saturn-memory-cartridge). |
 | Sega CD, Dreamcast | These do not play here. Use an emulator for that console. |
 
-Beta games may run slowly or not work. The player shows a notice over the picture until you dismiss it. [Browser emulator support](../reference/formats.md#browser-emulator-support) lists every console, its file formats, and its limits. Converting, patching, or identifying a ROM does not mean the player supports it.
+Beta games may run slowly or not work. The player shows a notice over the picture. It closes after 10 seconds, or later if you are using it. [Browser emulator support](../reference/formats.md#browser-emulator-support) lists every console, its file formats, and its limits. Converting, patching, or identifying a ROM does not mean the player supports it.
 
 ### Play from a CHD
 

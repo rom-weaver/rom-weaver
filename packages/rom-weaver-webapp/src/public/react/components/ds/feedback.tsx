@@ -1,5 +1,5 @@
 import { CircleX, Info, TriangleAlert, X } from "lucide-react";
-import type { CSSProperties, ReactNode, RefObject } from "react";
+import type { CSSProperties, ReactNode, Ref, RefObject } from "react";
 import { useEffect, useRef } from "react";
 import { usePressThroughLayoutShift } from "../../../../presentation/react/use-press-through-layout-shift.ts";
 import { useUiLocalizer } from "../../settings-context.tsx";
@@ -23,6 +23,7 @@ const Notice = ({
   dismissLabel,
   onDismiss,
   onRetry,
+  ref,
 }: {
   level: NoticeLevel;
   id?: string;
@@ -31,12 +32,13 @@ const Notice = ({
   dismissLabel?: string;
   onDismiss?: () => void;
   onRetry?: () => void;
+  ref?: Ref<HTMLDivElement>;
 }) => {
   const localizer = useUiLocalizer();
   const resolvedDismissLabel = dismissLabel ?? localizer.message("ui.common.dismiss");
   const Icon = level === "error" ? CircleX : level === "info" ? Info : TriangleAlert;
   return (
-    <div className={join("notice", level, className)} id={id} role={level === "error" ? "alert" : "status"}>
+    <div className={join("notice", level, className)} id={id} ref={ref} role={level === "error" ? "alert" : "status"}>
       <Icon aria-hidden="true" />
       <span className="body notice-copy">
         {children}

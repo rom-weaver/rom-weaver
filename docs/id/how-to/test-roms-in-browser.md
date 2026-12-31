@@ -64,6 +64,8 @@ rom-weaver menyimpan dua jenis kemajuan: **save state** (potret instan emulator 
 
 **Save** di bilah pemutar menyimpan save state ke slot kosong berikutnya. Saat kesembilan slot terisi, **Save** menggantikan slot yang bergaris tepi. Pilih **Load** untuk melihat slot sebagai gambar dan pilih satu untuk melompat kembali ke sana. **Undo** membatalkan penyimpanan, pemuatan, atau penghapusan.
 
+Pesan dengan **Undo** tetap tampil sampai Anda menutupnya, melakukan hal lain yang dapat dibatalkan, atau menimpa slot yang dipulihkannya. **Undo** setelah memuat atau memulai ulang membuang kemajuan sejak saat itu.
+
 Catatan: rom-weaver 0.30.0 memperbarui mesin emulator (core)-nya, sehingga save state dari versi sebelumnya mungkin tidak dapat dimuat, meskipun save dalam gim tidak terpengaruh.
 
 Di **Save states**, pilih nama slot untuk mengganti, mengunduh, atau menghapusnya. **Save here next** membuat **Save** berikutnya menulis di slot kosong itu. **Where you stopped** menyimpan posisi yang disimpan oleh **Stop** terakhir. **Load a state file** memuat state yang diunduh. Tombol pintas emulator memakai slot yang sama.

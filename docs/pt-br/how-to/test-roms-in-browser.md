@@ -64,6 +64,8 @@ O rom-weaver guarda dois tipos de progresso: **save states** (capturas instantâ
 
 **Salvar** na barra do player guarda um save state no próximo slot livre. Quando os nove slots estão ocupados, **Salvar** substitui o slot contornado. Selecione **Abrir** para ver os slots como imagens e escolha uma imagem para voltar a ela. **Desfazer** reverte uma gravação, abertura ou exclusão.
 
+Uma mensagem com **Desfazer** fica até você fechá-la, fazer outra coisa que possa ser desfeita ou salvar por cima do slot que ela restaura. **Desfazer** depois de abrir um save state ou reiniciar descarta o progresso feito desde então.
+
 Observação: o rom-weaver 0.30.0 atualizou seus motores de emulador (cores), então save states de uma versão anterior podem não carregar, mas os saves feitos dentro do jogo não são afetados.
 
 Em **Estados salvos**, você pode selecionar o nome de um slot para substituí-lo, baixá-lo ou excluí-lo. **Salvar aqui depois** define onde a próxima gravação escreve. **Onde você parou** guarda o ponto salvo pelo último **Parar**. **Carregar um arquivo de estado** carrega um estado baixado. Os atalhos do emulador usam os mesmos slots.

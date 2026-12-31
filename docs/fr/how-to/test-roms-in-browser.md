@@ -64,6 +64,8 @@ rom-weaver conserve deux types de progression : les **états de sauvegarde** (in
 
 **Save** dans la barre du lecteur stocke un état de sauvegarde dans le prochain emplacement libre. Quand les neuf emplacements sont utilisés, **Save** remplace l'emplacement encadré. Sélectionnez **Load** pour voir les emplacements en images et en choisir une pour y revenir. **Undo** annule une sauvegarde, un chargement ou une suppression.
 
+Un message avec **Undo** reste affiché jusqu'à ce que vous le fermiez, fassiez une autre action annulable ou enregistriez par-dessus l'emplacement qu'il restaure. **Undo** après un chargement ou un redémarrage supprime la progression faite depuis.
+
 Remarque : rom-weaver 0.30.0 a mis à jour ses moteurs d'émulation (cœurs) ; les états de sauvegarde d'une version antérieure peuvent donc ne pas se charger, mais les sauvegardes en jeu ne sont pas affectées.
 
 Dans **Save states**, sélectionnez le nom d'un emplacement pour le remplacer, le télécharger ou le supprimer. **Save here next** définit où écrira la prochaine sauvegarde. L'entrée **Where you stopped** conserve la position du dernier **Stop**. **Load a state file** charge un état téléchargé. Les raccourcis de l'émulateur utilisent les mêmes emplacements.
