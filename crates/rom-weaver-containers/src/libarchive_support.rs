@@ -27,13 +27,13 @@ use crate::libarchive::{
 use rayon::prelude::*;
 use rom_weaver_core::{
     ArchiveEntryKindFilter, CancellationToken, ContainerByteProgress, ContainerCreateRequest,
-    ContainerExtractRequest, ContainerListEntry, KindFilterNameMatch, OperationContext,
-    OperationFamily, OperationReport, ProbeConfidence, Result, RomWeaverError, SelectionMatcher,
-    SharedThreadPool, ThreadCapability, ThreadExecution, bounded_items_for_threads,
-    check_output_available, create_extract_output_file, decode_memory_budget_bytes,
-    emit_container_running_progress, maybe_emit_container_byte_progress, normalize_archive_name,
-    select_kind_filter_matches, should_ignore_common_container_file, with_output_creation,
-    worker_builder,
+    ContainerExtractRequest, ContainerListEntry, FileNameRule, KindFilterNameMatch,
+    OperationContext, OperationFamily, OperationReport, ProbeConfidence, Result, RomWeaverError,
+    SelectionMatcher, SharedThreadPool, ThreadCapability, ThreadExecution,
+    bounded_items_for_threads, check_output_available, create_extract_output_file,
+    decode_memory_budget_bytes, emit_container_running_progress,
+    maybe_emit_container_byte_progress, normalize_archive_name, select_kind_filter_matches,
+    should_ignore_common_container_file, with_output_creation, worker_builder,
 };
 use tracing::{debug, trace};
 
@@ -1038,9 +1038,16 @@ struct LibarchiveOpenExtractOutput {
     writer: BufWriter<File>,
 }
 
+/// Where an extract writes, and the rule for the names it writes there.
+#[derive(Clone, Copy)]
+struct ExtractDestination<'a> {
+    out_dir: &'a Path,
+    rule: Option<FileNameRule>,
+}
+
 fn build_libarchive_extract_tasks(
     source: &Path,
-    out_dir: &Path,
+    destination: ExtractDestination<'_>,
     selections: &[String],
     kind_filter: ArchiveEntryKindFilter,
     ignore_common_files: bool,
@@ -1068,9 +1075,9 @@ fn build_libarchive_extract_tasks(
             ignored_count = ignored_count.saturating_add(1);
             continue;
         }
-        let relative = sanitize_archive_relative_path_from_str(&entry_path)?;
+        let relative = sanitize_archive_relative_path_from_str(&entry_path, destination.rule)?;
         let is_dir = entry.is_dir;
-        let output_path = out_dir.join(&relative);
+        let output_path = destination.out_dir.join(&relative);
         let task = LibarchiveExtractTask {
             index: entry.index,
             archive_name: archive_name.clone(),
@@ -2026,7 +2033,10 @@ fn plan_libarchive_extract(
 ) -> Result<Vec<LibarchiveExtractTask>> {
     let mut tasks = build_libarchive_extract_tasks(
         &request.source,
-        &request.out_dir,
+        ExtractDestination {
+            out_dir: &request.out_dir,
+            rule: context.file_name_rule(),
+        },
         &request.selections,
         request.kind_filter,
         request.ignore_common_files,
@@ -2034,7 +2044,7 @@ fn plan_libarchive_extract(
         format_name,
     )?;
     if let Some(rule) = context.file_name_rule() {
-        clean_names::clean_task_names(&mut tasks, &request.out_dir, rule);
+        clean_names::separate_task_names(&mut tasks, &request.out_dir, rule);
     }
     Ok(tasks)
 }
@@ -3008,6 +3018,13 @@ mod tests {
         }
     }
 
+    fn kept_names(out_dir: &Path) -> ExtractDestination<'_> {
+        ExtractDestination {
+            out_dir,
+            rule: None,
+        }
+    }
+
     fn task_names(tasks: &[LibarchiveExtractTask]) -> Vec<String> {
         tasks.iter().map(|task| task.archive_name.clone()).collect()
     }
@@ -3193,7 +3210,7 @@ mod tests {
 
         let payload_only = build_libarchive_extract_tasks(
             &archive,
-            &out_dir,
+            kept_names(&out_dir),
             &[],
             rom_filter,
             false,
@@ -3203,9 +3220,16 @@ mod tests {
         .expect("plan a rom-filtered extract");
         assert_eq!(task_names(&payload_only), vec!["game.bin".to_string()]);
 
-        let nested =
-            build_libarchive_extract_tasks(&archive, &out_dir, &[], rom_filter, false, true, "zip")
-                .expect("plan a nested rom-filtered extract");
+        let nested = build_libarchive_extract_tasks(
+            &archive,
+            kept_names(&out_dir),
+            &[],
+            rom_filter,
+            false,
+            true,
+            "zip",
+        )
+        .expect("plan a nested rom-filtered extract");
         assert_eq!(
             task_names(&nested),
             vec!["game.bin".to_string(), "nested.zip".to_string()]
@@ -3213,7 +3237,7 @@ mod tests {
 
         let fallback = build_libarchive_extract_tasks(
             &archive,
-            &out_dir,
+            kept_names(&out_dir),
             &[],
             patch_filter,
             false,
@@ -3251,7 +3275,7 @@ mod tests {
         ] {
             let tasks = build_libarchive_extract_tasks(
                 &archive,
-                &out_dir,
+                kept_names(&out_dir),
                 &[],
                 filter,
                 false,
@@ -3266,7 +3290,7 @@ mod tests {
             );
             let tasks = build_libarchive_extract_tasks(
                 &unnamed_only,
-                &out_dir,
+                kept_names(&out_dir),
                 &[],
                 filter,
                 false,
@@ -3290,7 +3314,7 @@ mod tests {
 
         let error = build_libarchive_extract_tasks(
             &archive,
-            &dir.join("out"),
+            kept_names(&dir.join("out")),
             &[],
             ArchiveEntryKindFilter::new(false, true),
             false,
@@ -3313,7 +3337,7 @@ mod tests {
 
         let error = build_libarchive_extract_tasks(
             &archive,
-            &dir.join("out"),
+            kept_names(&dir.join("out")),
             &[],
             ArchiveEntryKindFilter::default(),
             true,

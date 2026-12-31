@@ -1,5 +1,3 @@
-use std::path::{Path, PathBuf};
-
 use serde::Deserialize;
 
 use super::{FileNameRule, NAME_BYTE_LIMIT, number_file_name};
@@ -76,9 +74,11 @@ fn a_replacement_must_fit_in_a_file_name() {
 fn a_path_keeps_its_folders_and_a_name_with_nothing_left_gets_a_placeholder() {
     let rule = FileNameRule::default();
     assert_eq!(
-        rule.clean_path(Path::new("Vol. 1: A./???/b*.bin")),
-        ["Vol. 1 - A", "_", "b.bin"].iter().collect::<PathBuf>()
+        rule.clean_path("Vol. 1: A./???/b*.bin"),
+        "Vol. 1 - A/_/b.bin"
     );
+    assert_eq!(rule.clean_path("A: B/C:d.bin"), "A - B/C - d.bin");
+    assert_eq!(rule.clean_path("/./a?/../b"), "/./a/../b");
 }
 
 #[test]

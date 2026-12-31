@@ -4,8 +4,6 @@
 //! The web app has the same rule in `lib/file-name-rule.ts`, because it names files before the
 //! WebAssembly module loads. Both MUST pass `tests/fixtures/file-name-rule.json`.
 
-use std::path::{Component, Path, PathBuf};
-
 /// Longest name most filesystems take, in UTF-8 bytes.
 const NAME_BYTE_LIMIT: usize = 255;
 /// A longer "extension" is part of the title, as in `Vol. 2 The Long Way Home`.
@@ -58,16 +56,18 @@ impl FileNameRule {
         }
     }
 
-    /// The relative `path` with each of its names cleaned.
-    pub fn clean_path(&self, path: &Path) -> PathBuf {
-        path.components()
-            .map(|component| match component {
-                Component::Normal(name) => {
-                    PathBuf::from(self.clean_or_placeholder(&name.to_string_lossy()))
-                }
-                other => PathBuf::from(other.as_os_str()),
+    /// The `/`-separated `path` with each of its names cleaned. It is text and not a `Path`, which
+    /// on Windows reads the start of `A: B` as a drive. `.`, `..`, and a leading `/` stay for the
+    /// caller to check.
+    pub fn clean_path(&self, path: &str) -> String {
+        let names: Vec<String> = path
+            .split('/')
+            .map(|name| match name {
+                "" | "." | ".." => name.to_string(),
+                _ => self.clean_or_placeholder(name),
             })
-            .collect()
+            .collect();
+        names.join("/")
     }
 
     fn placeholder(&self) -> char {

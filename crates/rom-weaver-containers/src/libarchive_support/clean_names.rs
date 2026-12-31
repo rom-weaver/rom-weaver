@@ -24,41 +24,33 @@ fn folded(path: &Path) -> String {
     path.to_string_lossy().to_lowercase()
 }
 
-/// Give each task whose archive name a filesystem could refuse a clean destination. Two names that
-/// become the same stay two files: the later one is numbered.
-pub(super) fn clean_task_names(
+/// Keep two entries whose clean names are the same as two files: the later one is numbered. An entry
+/// whose archive name was fine keeps it.
+pub(super) fn separate_task_names(
     tasks: &mut [LibarchiveExtractTask],
     out_dir: &Path,
     rule: FileNameRule,
 ) {
-    let cleaned: Vec<PathBuf> = tasks
-        .iter()
-        .map(|task| rule.clean_path(&task.relative_path))
-        .collect();
     let mut taken = HashSet::new();
-    for (task, path) in tasks.iter().zip(&cleaned) {
+    for task in tasks.iter() {
         // Folders may merge, but a file cannot take a folder's name.
-        taken.extend(path.ancestors().skip(1).map(folded));
-        if task.is_dir || *path == task.relative_path {
-            taken.insert(folded(path));
+        taken.extend(task.relative_path.ancestors().skip(1).map(folded));
+        if old_name(task, rule).is_none() {
+            taken.insert(folded(&task.relative_path));
         }
     }
     // An archive can hold one name twice. Both keep one destination, which the extract then
     // refuses or replaces as it does for any other name.
-    let mut renamed: HashMap<PathBuf, PathBuf> = HashMap::new();
-    for (task, path) in tasks.iter_mut().zip(cleaned) {
-        if path == task.relative_path {
+    let mut renamed: HashMap<String, PathBuf> = HashMap::new();
+    for task in tasks {
+        if old_name(task, rule).is_none() {
             continue;
         }
-        let path = if task.is_dir {
-            path
-        } else {
-            renamed
-                .entry(task.relative_path.clone())
-                .or_insert_with(|| free_name(path, &mut taken))
-                .clone()
-        };
-        debug!(from = %task.relative_path.display(), to = %path.display(), "cleaned archive entry name");
+        let path = renamed
+            .entry(task.archive_name.clone())
+            .or_insert_with(|| free_name(task.relative_path.clone(), &mut taken))
+            .clone();
+        debug!(from = %task.archive_name, to = %path.display(), "cleaned archive entry name");
         task.output_path = out_dir.join(&path);
         task.write_path.clone_from(&task.output_path);
         task.relative_path = path;
@@ -78,8 +70,8 @@ fn free_name(path: PathBuf, taken: &mut HashSet<String>) -> PathBuf {
 
 /// The archive's own name for the file `task` writes, when the rule changed it.
 fn old_name(task: &LibarchiveExtractTask, rule: FileNameRule) -> Option<&str> {
-    let name = Path::new(&task.archive_name);
-    (!task.is_dir && rule.clean_path(name) != name).then_some(task.archive_name.as_str())
+    let name = task.archive_name.as_str();
+    (!task.is_dir && rule.clean_path(name) != name).then_some(name)
 }
 
 /// Says that files were renamed, with the first one as the example.

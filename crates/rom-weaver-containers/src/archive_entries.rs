@@ -1,10 +1,11 @@
 use std::{
     collections::HashSet,
+    ffi::OsStr,
     fs, io,
     path::{Component, Path, PathBuf},
 };
 
-use rom_weaver_core::{ContainerCreateRequest, Result, RomWeaverError};
+use rom_weaver_core::{ContainerCreateRequest, FileNameRule, Result, RomWeaverError};
 
 #[derive(Clone, Debug)]
 pub(crate) struct ArchiveInputEntry {
@@ -13,19 +14,38 @@ pub(crate) struct ArchiveInputEntry {
     pub(crate) is_dir: bool,
 }
 
-pub(crate) fn sanitize_archive_relative_path_from_str(name: &str) -> Result<PathBuf> {
-    let normalized = name.replace('\\', "/");
+/// Where the entry `name` goes inside the output folder, under names cleaned by `rule`. Refuses a
+/// path that leaves that folder.
+pub(crate) fn sanitize_archive_relative_path_from_str(
+    name: &str,
+    rule: Option<FileNameRule>,
+) -> Result<PathBuf> {
+    let mut normalized = name.replace('\\', "/");
+    if let Some(rule) = rule {
+        normalized = rule.clean_path(&normalized);
+    }
     let path = Path::new(&normalized);
     sanitize_archive_relative_path(path)
+}
+
+fn has_drive(name: &OsStr) -> bool {
+    matches!(
+        Path::new(name).components().next(),
+        Some(Component::Prefix(_))
+    )
 }
 
 fn sanitize_archive_relative_path(path: &Path) -> Result<PathBuf> {
     let mut sanitized = PathBuf::new();
     for component in path.components() {
         match component {
-            Component::Normal(value) => sanitized.push(value),
+            // On Windows, pushing `C:x` would drop the folders before it.
+            Component::Normal(value) if !has_drive(value) => sanitized.push(value),
             Component::CurDir => {}
-            Component::Prefix(_) | Component::RootDir | Component::ParentDir => {
+            Component::Normal(_)
+            | Component::Prefix(_)
+            | Component::RootDir
+            | Component::ParentDir => {
                 return Err(RomWeaverError::Validation(format!(
                     "archive entry path is not safe for extraction: `{}`",
                     path.display()
@@ -112,7 +132,7 @@ pub(crate) fn collect_named_archive_inputs(
                 )));
             }
             let archive_name =
-                archive_path_to_name(&sanitize_archive_relative_path_from_str(name)?)?;
+                archive_path_to_name(&sanitize_archive_relative_path_from_str(name, None)?)?;
             if !seen.insert(archive_name.clone()) {
                 return Err(RomWeaverError::Validation(format!(
                     "duplicate archive entry name: `{archive_name}`"

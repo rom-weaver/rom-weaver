@@ -50,6 +50,7 @@ fn extract_cleans_names_and_the_sheets_that_use_them() {
             ("fix [crc32:1a2b3c4d].ips", b"PATCHEOF"),
             ("CON.bin", b"con"),
             ("fine.bin", b"fine"),
+            ("X: Y.bin", b"one letter, like a Windows drive"),
         ],
     );
     let out = temp.path().join("out");
@@ -72,6 +73,7 @@ fn extract_cleans_names_and_the_sheets_that_use_them() {
             "Disc - 1/Zelda - A.bin",
             "Disc - 1/Zelda - A.cue",
             "Disc - 1/list.m3u",
+            "X - Y.bin",
             "fine.bin",
             "fix [crc32=1a2b3c4d].ips",
         ]
@@ -82,7 +84,7 @@ fn extract_cleans_names_and_the_sheets_that_use_them() {
     assert_eq!(read(folder.join("list.m3u")), "Zelda - A.cue\n");
     let warnings = report["details"]["warnings"].to_string();
     assert!(
-        warnings.contains("renamed 5 files whose names Windows or an SD card would refuse"),
+        warnings.contains("renamed 6 files whose names Windows or an SD card would refuse"),
         "{report}"
     );
     // The reported checksum is of the sheet as written.

@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use super::*;
 
 fn task(index: usize, name: &str, is_dir: bool) -> LibarchiveExtractTask {
-    let path = PathBuf::from(name);
+    let path = PathBuf::from(FileNameRule::default().clean_path(name));
     LibarchiveExtractTask {
         index,
         archive_name: name.to_string(),
@@ -23,7 +23,7 @@ fn clean(names: &[&str]) -> Vec<String> {
         .enumerate()
         .map(|(index, name)| task(index, name.trim_end_matches('/'), name.ends_with('/')))
         .collect();
-    clean_task_names(&mut tasks, Path::new("out"), FileNameRule::default());
+    separate_task_names(&mut tasks, Path::new("out"), FileNameRule::default());
     tasks
         .iter()
         .map(|task| {
@@ -37,8 +37,8 @@ fn clean(names: &[&str]) -> Vec<String> {
 #[test]
 fn only_names_a_filesystem_refuses_change() {
     assert_eq!(
-        clean(&["A: B/", "A: B/c?.bin", "A  b.bin", "CON"]),
-        ["A - B", "A - B/c.bin", "A  b.bin", "CON_"]
+        clean(&["A: B/", "A: B/c?.bin", "A  b.bin", "CON", "X:y.bin"]),
+        ["A - B", "A - B/c.bin", "A  b.bin", "CON_", "X - y.bin"]
     );
 }
 
@@ -70,7 +70,7 @@ fn a_warning_names_one_renamed_file_and_counts_the_rest() {
             .enumerate()
             .map(|(index, name)| task(index, name, false))
             .collect();
-        clean_task_names(&mut tasks, Path::new("out"), rule);
+        separate_task_names(&mut tasks, Path::new("out"), rule);
         renamed_files_warning(&tasks, rule)
     };
     assert_eq!(warn(&["a.bin", " b.bin"]), None);
