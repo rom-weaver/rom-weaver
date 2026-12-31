@@ -302,6 +302,7 @@ const useCombinedPatch = ({
   useWorkbenchActivity(useId(), {
     busy,
     completed: Boolean(completed),
+    failed: !!error,
     queued: false,
     saving: isSavingAgain,
     tool: "combined patch",

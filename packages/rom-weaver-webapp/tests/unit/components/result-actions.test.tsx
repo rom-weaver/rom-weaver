@@ -57,7 +57,7 @@ describe("a finished output saved again", () => {
     const finished = vi.fn();
     const stop = subscribeWorkbenchRunFinish(finished);
     const Run = (props: { busy: boolean; saving?: boolean }) => {
-      useWorkbenchActivity("save-again", { ...props, completed: true, queued: false, tool: "trim" });
+      useWorkbenchActivity("save-again", { ...props, completed: true, failed: false, queued: false, tool: "trim" });
       return null;
     };
     const { rerender } = render(<Run busy />);

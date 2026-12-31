@@ -1364,6 +1364,7 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
   useWorkbenchActivity(workflowIdRef.current, {
     busy,
     completed: !!completedOutput,
+    failed: !!message,
     queued: createQueued,
     tool: "create patch",
   });

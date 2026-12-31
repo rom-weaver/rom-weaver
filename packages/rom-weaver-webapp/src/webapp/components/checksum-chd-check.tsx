@@ -52,6 +52,7 @@ const ChecksumChdCheck = ({ file }: { file: File }) => {
   useWorkbenchActivity(workflowIdRef.current, {
     busy: running,
     completed: state.status === "done",
+    failed: state.status === "failed" || state.status === "unchecked",
     queued: false,
     tool: "chd check",
   });

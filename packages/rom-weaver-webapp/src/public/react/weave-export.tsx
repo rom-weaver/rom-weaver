@@ -768,6 +768,7 @@ const useWeaveExport = ({
   useWorkbenchActivity(useId(), {
     busy,
     completed: downloadableOutput !== null,
+    failed: !!error,
     queued: false,
     saving: isSavingAgain,
     tool: "weave",

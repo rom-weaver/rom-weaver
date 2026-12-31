@@ -164,6 +164,16 @@ describe("activity store", () => {
     return steps;
   };
 
+  it("logs only the start of a save while the state changes under it", () => {
+    const tool = "extract";
+    const steps = collectSteps(() => {
+      setWorkbenchActivity("extract", { saving: true, state: "done", tool });
+      setWorkbenchActivity("extract", { saving: true, state: "failed", tool });
+      setWorkbenchActivity("extract", { state: "idle" });
+    });
+    expect(steps).toEqual(["run: extract: saving the output"]);
+  });
+
   it("logs each step of a run, without its stage text or the visitor's own edits", () => {
     const tool = "extract";
     const steps = collectSteps(() => {

@@ -11,6 +11,7 @@ import {
   getEmulatorSessionState,
 } from "../../src/public/react/emulator-session-store.ts";
 import { useCombinedPatch } from "../../src/public/react/use-combined-patch.tsx";
+import { recordRunSteps } from "./run-steps.ts";
 
 vi.mock("../../src/public/react/settings-context.tsx", () => ({
   useUiLocalizer: () => ({ message: (key: string) => key }),
@@ -200,6 +201,25 @@ describe("useCombinedPatch", () => {
       await running;
     });
     expect(patch.downloaded).toEqual([[...patch.bytes]]);
+  });
+
+  it("logs a failed download as a failed run", async () => {
+    const patch = createdPatch();
+    vi.mocked(patch.result.output.saveAs).mockRejectedValueOnce(new Error("download failed"));
+    const created = deferred<BrowserCreateResult>();
+    const run = vi.fn<Options["run"]>(() => created.promise);
+    const log = recordRunSteps();
+    const { result } = renderHook(() => useCombinedPatch(options(run)));
+    let running = Promise.resolve();
+    await act(async () => {
+      running = result.current.run();
+    });
+    await act(async () => {
+      created.resolve(patch.result);
+      await running;
+    });
+    expect(log.steps).toEqual(["combined patch: running", "combined patch: failed"]);
+    log.stop();
   });
 
   it("keeps a created patch after download failure and retries without creating it again", async () => {

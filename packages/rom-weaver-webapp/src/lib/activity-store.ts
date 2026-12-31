@@ -23,6 +23,8 @@ type WorkbenchActivityUpdate = Partial<WorkbenchActivity> & {
   state: WorkbenchActivityState;
   /** The staging is a download, so the logged step says so. */
   downloading?: boolean;
+  /** The run that ends with this update failed. Only the logged step reads it. */
+  failed?: boolean;
 };
 
 const logger = createLogger("activity-store");
@@ -79,7 +81,10 @@ const RUN_STEPS = { done: "done", failed: "failed", running: "running", staging:
 /** The step the log records for this change, if any. */
 const describeRunStep = (previous: WorkbenchActivity | undefined, next: WorkbenchActivityUpdate) => {
   // Checked first: saving a finished output again can leave the state at done.
-  if (next.saving && !previous?.saving) return "saving the output";
+  // A form can change its state under a save, so only the start of the save is a step.
+  if (next.saving) return previous?.saving ? null : "saving the output";
+  // Some forms settle a failed run at done or idle, so the flag outranks the state.
+  if (next.failed && previous?.state === "running") return RUN_STEPS.failed;
   // Idle and ready follow from the visitor's own edits. The other states read, write or finish something.
   if (next.state === previous?.state || next.state === "idle" || next.state === "ready") return null;
   return next.downloading ? "downloading" : RUN_STEPS[next.state];

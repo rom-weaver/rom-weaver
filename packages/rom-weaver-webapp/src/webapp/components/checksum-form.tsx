@@ -837,6 +837,7 @@ const ChecksumForm = ({ pageDrop }: ChecksumFormProps) => {
     tool: "checksum",
     busy,
     completed: files.length > 0,
+    failed: errors.length > 0,
     queued: false,
   });
 

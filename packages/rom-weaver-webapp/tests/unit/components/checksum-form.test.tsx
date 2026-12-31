@@ -4,6 +4,7 @@ import { getAgentWorkflow } from "../../../src/webapp/agent/workflow-registry.ts
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { RomWeaverSettingsProvider } from "../../../src/public/react/settings-context.tsx";
 import { ChecksumForm } from "../../../src/webapp/components/checksum-form.tsx";
+import { recordRunSteps } from "../run-steps.ts";
 
 const CRC32 = "a1b2c3d4";
 const SHA256 = "5".repeat(64);
@@ -66,6 +67,18 @@ describe("ChecksumForm", () => {
     expect((screen.getByLabelText("CRC32") as HTMLInputElement).checked).toBe(true);
     expect(screen.getByLabelText("SHA-256")).toBeTruthy();
     expect(screen.getByLabelText("Drop a file to checksum it").getAttribute("accept")).toBeNull();
+  });
+
+  it("logs a calculation that fails as a failed run", async () => {
+    workflow.calculate.mockRejectedValue(new Error("The engine failed"));
+    render(<ChecksumForm />);
+    const log = recordRunSteps();
+    addRom();
+    fireEvent.click(await screen.findByLabelText("SHA-256"));
+    fireEvent.click(await screen.findByRole("button", { name: /calculate/i }));
+    await screen.findByText(/The engine failed/);
+    expect(log.steps.at(-1)).toBe("checksum: failed");
+    log.stop();
   });
 
   it("shows the staged checksums and calculates a newly selected algorithm", async () => {
