@@ -299,6 +299,21 @@ describe("createWebappRootController over the vanilla store", () => {
     expect(listener).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["zipCodec", "zs"],
+    ["chdCreateCdCodecs", "cdlz:"],
+  ] as const)("keeps the saved %s while its text is not valid", (field, text) => {
+    const controller = createController();
+    controller.openSettings();
+    const saved = controller.getState().settings[field];
+
+    controller.updateDraftSetting(field, text);
+
+    expect(controller.getState().draftSettings[field]).toBe(text);
+    expect(controller.getState().settings[field]).toBe(saved);
+    expect(controller.getState().validation.invalidFields).toHaveLength(1);
+  });
+
   it("commits and persists a language change", () => {
     const controller = createController();
     controller.setLanguage("de");

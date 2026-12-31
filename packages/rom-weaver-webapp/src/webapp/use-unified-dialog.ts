@@ -4,6 +4,7 @@ import { OPEN_SETTINGS_EVENT } from "../lib/remote/remote-server.ts";
 import { requestPersistentStorage } from "../storage/browser/persistent-storage.ts";
 import type { LogDialogTab, SettingsFocusHint } from "./components/log-dialog.tsx";
 import type { WebappRootProps } from "./webapp-root-types.ts";
+import { CONSOLE_HASH_PREFIX } from "./console-route-rebase.ts";
 
 const logger = createLogger("webapp-root");
 
@@ -16,21 +17,9 @@ const loadSettingsPanel = () => import("./webapp-settings.tsx").then((module) =>
  * `history.state`, says which section an entry shows: route changes copy
  * `history.state` onto the next page's entry, but never the hash.
  */
-const CONSOLE_HASH_PREFIX = "#console-";
 const CONSOLE_TABS: readonly LogDialogTab[] = ["settings", "offline", "storage", "logs", "about"];
 /** How many console entries sit on top of the page the console opened over. */
 const CONSOLE_DEPTH_KEY = "romWeaverConsoleDepth";
-/** History state key for the page URL the console opened over. A locale route change rebases that entry from it. */
-const CONSOLE_OPENER_URL_KEY = "romWeaverConsoleOpenerUrl";
-let pendingConsoleRouteRebase: string | null = null;
-
-/** The URL to restore when a console closes after changing the page's localized route. */
-const consumePendingConsoleRouteRebase = () => {
-  const href = pendingConsoleRouteRebase;
-  pendingConsoleRouteRebase = null;
-  return href;
-};
-
 const readConsoleHashTab = (): LogDialogTab | null => {
   if (typeof window === "undefined" || !window.location.hash.startsWith(CONSOLE_HASH_PREFIX)) return null;
   const tab = window.location.hash.slice(CONSOLE_HASH_PREFIX.length) as LogDialogTab;
@@ -40,16 +29,6 @@ const readConsoleHashTab = (): LogDialogTab | null => {
 const readConsoleDepth = () => {
   const depth = (window.history.state as Record<string, unknown> | null)?.[CONSOLE_DEPTH_KEY];
   return typeof depth === "number" && depth > 0 ? depth : 0;
-};
-
-const readConsoleOpenerUrl = (): URL | null => {
-  const opener = (window.history.state as Record<string, unknown> | null)?.[CONSOLE_OPENER_URL_KEY];
-  if (typeof opener !== "string") return null;
-  try {
-    return new URL(opener, window.location.origin);
-  } catch {
-    return null;
-  }
 };
 
 const pushConsoleEntry = (tab: LogDialogTab) => {
@@ -63,9 +42,6 @@ const pushConsoleEntry = (tab: LogDialogTab) => {
     ...(window.history.state as object | null),
     [CONSOLE_DEPTH_KEY]: depth,
   };
-  if (!current) {
-    state[CONSOLE_OPENER_URL_KEY] = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-  }
   window.history.pushState(state, "", url);
   logger.trace("console history entry", { depth, tab });
 };
@@ -75,17 +51,6 @@ const leaveConsoleHistory = () => {
   if (typeof window === "undefined" || !readConsoleHashTab()) return;
   const depth = readConsoleDepth();
   if (depth > 0) {
-    const currentUrl = new URL(window.location.href);
-    const openerUrl = readConsoleOpenerUrl();
-    const routeChanged =
-      openerUrl !== null && (openerUrl.pathname !== currentUrl.pathname || openerUrl.search !== currentUrl.search);
-    if (routeChanged && openerUrl) {
-      // A language change replaced the current entry's URL. Rebase the opener
-      // entry on the next popstate, so it keeps the new locale.
-      const rebasedUrl = new URL(currentUrl.href);
-      rebasedUrl.hash = openerUrl.hash;
-      pendingConsoleRouteRebase = `${rebasedUrl.pathname}${rebasedUrl.search}${rebasedUrl.hash}`;
-    }
     const opener = document.activeElement;
     // History traversal MUST finish fragment focus before the console restores its opener.
     window.addEventListener(
@@ -244,4 +209,4 @@ const useUnifiedDialog = (actions: WebappRootProps["actions"], state: WebappRoot
   };
 };
 
-export { consumePendingConsoleRouteRebase, loadLogDialog, loadSettingsPanel, useUnifiedDialog };
+export { loadLogDialog, loadSettingsPanel, useUnifiedDialog };

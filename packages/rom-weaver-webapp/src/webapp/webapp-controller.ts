@@ -4,6 +4,7 @@ import {
   readWorkflowLocaleFromPathname,
   WORKFLOW_ENTRY_ROUTES,
 } from "./workflow-seo.mjs";
+import { CONSOLE_HASH_PREFIX, deferConsoleRouteRebase } from "./console-route-rebase.ts";
 import { applyAccent } from "./accent.ts";
 import {
   copySettings,
@@ -18,6 +19,7 @@ import {
   type SettingsState,
   serializeSettingsForStorage,
   validateSettingsDraft,
+  SETTINGS_FIELD_ID_TO_KEY,
 } from "./settings/settings-state.ts";
 import { setThemePreference } from "./theme.ts";
 import { APP_BASE_PATH } from "./app-base.ts";
@@ -119,7 +121,10 @@ const writeLanguageRouteToPath = (
   const nextUrl = new URL(localizedWorkflowSlug(slug, language), readAppBaseUrl());
   nextUrl.search = window.location.search;
   const currentUrl = new URL(window.location.href);
-  if (currentUrl.hash.startsWith("#console-")) nextUrl.hash = currentUrl.hash;
+  if (currentUrl.hash.startsWith(CONSOLE_HASH_PREFIX)) {
+    nextUrl.hash = currentUrl.hash;
+    deferConsoleRouteRebase(nextUrl.pathname);
+  }
   if (nextUrl.href === currentUrl.href) return;
   window.history.replaceState(window.history.state, "", nextUrl);
 };
@@ -711,7 +716,17 @@ const createWebappRootController = (options: ControllerOptions) => {
           : { ...currentDraft, [field]: value };
       const validation = validateSettingsDraft(nextDraft, state.settings);
       // A field that is not valid keeps its saved value there, so the others still save.
-      saveSettingsNow(validation.settings, nextDraft, validation.messages.length ? validation : emptyValidation());
+      const keptValues = Object.fromEntries(
+        validation.invalidFields.map((fieldId) => {
+          const key = SETTINGS_FIELD_ID_TO_KEY[fieldId] as keyof typeof state.settings;
+          return [key, state.settings[key]];
+        }),
+      );
+      saveSettingsNow(
+        { ...validation.settings, ...keptValues },
+        nextDraft,
+        validation.messages.length ? validation : emptyValidation(),
+      );
     },
   };
 };

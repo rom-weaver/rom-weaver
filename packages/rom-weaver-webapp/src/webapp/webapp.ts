@@ -58,7 +58,7 @@ import { readUrlSessionRequest } from "./url-session/url-session-request.ts";
 import { createWebappRootController } from "./webapp-controller.ts";
 import { readPwaState } from "./components/shell.tsx";
 import { getSoftNavigationUrl } from "./soft-navigation.ts";
-import { consumePendingConsoleRouteRebase } from "./use-unified-dialog.ts";
+import { rebasePoppedConsoleRoute } from "./console-route-rebase.ts";
 import { resolveThreads, selectViewWithTransition, WebappRoot } from "./webapp-root.tsx";
 import { preloadDocsRouteHtml, preloadWorkflowRoute } from "./workflow-routes.tsx";
 import {
@@ -641,7 +641,11 @@ const renderWebappRoot = (): undefined => {
   const webappRoot = createElement(WebappClientRoot, {
     actions: {
       onCancelConfirmation: () => closeConfirmationDialog(false),
-      onCloseSettings: () => webappController.closeSettings(),
+      onCloseSettings: () => {
+        // Back closes Settings under an open question, which must not stay answerable.
+        if (resolvePendingConfirmation) closeConfirmationDialog(false);
+        webappController.closeSettings();
+      },
       onAccentChange: (accent) => webappController.setAccent(accent),
       onConfirmConfirmation: () => closeConfirmationDialog(true),
       onConfirmExternalNavigation: async () => {
@@ -866,8 +870,7 @@ if (typeof window !== "undefined" && typeof window.addEventListener === "functio
   // Back/forward carries the browser's own scroll restoration; only a click
   // decides where the reader lands.
   window.addEventListener("popstate", () => {
-    const rebasedUrl = consumePendingConsoleRouteRebase();
-    if (rebasedUrl) window.history.replaceState(window.history.state, "", rebasedUrl);
+    rebasePoppedConsoleRoute();
     syncRouteFromUrl();
   });
   document.addEventListener("click", (event) => {
