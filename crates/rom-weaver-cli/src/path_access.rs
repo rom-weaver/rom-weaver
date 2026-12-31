@@ -260,6 +260,31 @@ pub(super) fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), RomWeaverErr
     })
 }
 
+/// The error for a replacement that could not go to `target`, after moving `backup` back there.
+/// When the move back fails too, the message says where the old file is.
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn restore_backup(
+    backup: &Path,
+    target: &Path,
+    replace_error: std::io::Error,
+) -> RomWeaverError {
+    let error = match fs::rename(backup, target) {
+        Ok(()) => replace_error,
+        Err(restore_error) => {
+            tracing::warn!(backup = %backup.display(), target = %target.display(), %restore_error, "could not put the old file back");
+            // The kind stays, because it sets the error code and the exit code.
+            std::io::Error::new(
+                replace_error.kind(),
+                format!(
+                    "{replace_error}; the old version could not be put back ({restore_error}) and is now at `{}`",
+                    backup.display()
+                ),
+            )
+        }
+    };
+    RomWeaverError::io_path(rom_weaver_core::IoOp::Write, target, error)
+}
+
 #[cfg(test)]
 #[path = "../tests/unit/path_access.rs"]
 mod tests;
