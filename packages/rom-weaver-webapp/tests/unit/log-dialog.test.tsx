@@ -299,7 +299,7 @@ describe("previous session view", () => {
   });
 });
 
-/** The app, browser and device lines that open an exported log end at the first empty line. */
+/** The header ends at the first empty line of an exported log. */
 const splitExport = (text: unknown) => {
   const [header = "", ...body] = String(text).split("\n\n");
   return { body: body.join("\n\n"), header };

@@ -26,7 +26,6 @@ const COMMITS_SINCE_VERSION = stampedBuildInfo?.commitsSinceVersion ?? null;
 const GIT_BRANCH = stampedBuildInfo?.gitBranch ?? "";
 const DIRTY_HASH = stampedBuildInfo?.dirtyHash ?? "";
 
-/** The 8-character commit, with `*` for a dirty build; "" when the build has no commit. */
 const COMMIT_LABEL = COMMIT_HASH ? `${COMMIT_HASH.slice(0, 8)}${DIRTY_HASH ? "*" : ""}` : "";
 
 const formatBuildVersion = ({ commitHash, dirtyHash, version, versionBranch, versionIsTagged }: BuildInfo) => {

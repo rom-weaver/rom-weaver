@@ -20,8 +20,8 @@ const describeLastVisit = (startedAt: string | undefined) => [
 ];
 
 /**
- * The lines that open a copied or downloaded log. People paste them in public bug reports. They MUST hold no address,
- * file name, or setting that is private: of the page's address, only the path is given.
+ * Lines that open a copied or downloaded log, which people paste in public bug reports.
+ * They MUST hold no private address, file name, or setting; only the page's path appears.
  */
 const formatLogReportHeader = ({
   lastVisit = false,
