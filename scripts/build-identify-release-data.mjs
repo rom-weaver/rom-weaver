@@ -19,6 +19,7 @@ import { resolveIdentifyPackGroups } from "./identify-pack-groups.mjs";
 import { brotliCompressFile } from "./wasm/brotli-compress.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const { version: release } = JSON.parse(readFileSync(join(repoRoot, "package.json"), "utf8"));
 const defaultInput = join(repoRoot, "crates", "rom-weaver-cli", "data", "identify", "v1");
 const defaultOut = join(repoRoot, "target", "identify-release");
 const defaultArchive = join(repoRoot, "target", "rom-weaver-identify-data.tar.br");
@@ -194,6 +195,7 @@ export const buildIdentifyReleaseData = (options) => {
         const compressedBytes = statSync(outputPack).size;
         return {
           ...system,
+          release,
           brotliBytes: compressedBytes,
           brotliSha256: sha256File(outputPack),
         };

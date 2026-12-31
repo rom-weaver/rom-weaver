@@ -280,13 +280,23 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-#~ msgid "ui.support.coffeeShort"
-#~ msgstr "Coffee"
+#~ msgid "ui.support.starShort"
+#~ msgstr "Star"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-#~ msgid "ui.support.starShort"
-#~ msgstr "Star"
+#~ msgid "ui.related.kindGuide"
+#~ msgstr "Guide"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.weaveExport.optional"
+#~ msgstr "optional"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.related.kindTool"
+#~ msgstr "Tool"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -602,6 +612,11 @@ msgstr "{fileName} is already in this folder."
 #: src/presentation/localization/messages.ts
 msgid "ui.pausedGame.title"
 msgstr "{fileName} is paused in the Emulator."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saveSync.unreadable"
+msgstr "{fileName} on your server is not a file this app can use, so it was left as it is."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1347,6 +1362,11 @@ msgstr "Add your modified ROM"
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.needsPatches"
 msgstr "Add your patch files"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.needsPatchesOptional"
+msgstr "Add your patch files (optional)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2270,6 +2290,11 @@ msgstr "Change system"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saveSync.conflictServerTime"
+msgstr "Changed on your server {date}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.create.changes"
 msgstr "Changes"
 
@@ -2317,6 +2342,11 @@ msgstr "Cheat {position}. Drag or use arrow keys to reorder."
 #: src/presentation/localization/messages.ts
 msgid "ui.cheats.cheatCode"
 msgstr "Cheat code"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.cheatDatabase"
+msgstr "Cheat database"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2810,6 +2840,11 @@ msgstr "Clear"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.result.clear"
+msgstr "Clear"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.clearAll"
 msgstr "Clear"
 
@@ -2925,6 +2960,11 @@ msgstr "Codecs, threads, raw file lists"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.support.coffeeShort"
+msgstr "Coffee"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.combinedPatch.description"
 msgstr "Combine the enabled patches and cheats into one patch for the original ROM."
 
@@ -2932,6 +2972,16 @@ msgstr "Combine the enabled patches and cheats into one patch for the original R
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.noteCreateMixed"
 msgstr "Combine the patches into one patch for the original ROM."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.combined"
+msgstr "Combined"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.combinedPatch"
+msgstr "Combined patch"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3025,6 +3075,11 @@ msgstr "Compress"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.compress.runDownload"
+msgstr "Compress & download"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.containerCompressNote"
 msgstr "Compress can write {formats}. The rest are extract-only."
 
@@ -3076,7 +3131,7 @@ msgstr "Compress to CHD or RVZ"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.compressFormatsAnswer"
-msgstr "Compress writes ZIP, 7z, CHD, PBP, RVZ, and Z3DS, depending on the added files. A supported input is not necessarily a supported output."
+msgstr "Compress writes ZIP, 7z, CHD, CSO, ZSO, PBP, RVZ, and Z3DS, depending on the added files. A supported input is not necessarily a supported output."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3177,6 +3232,11 @@ msgstr "Convert"
 #: src/presentation/localization/messages.ts
 msgid "ui.nav.short.convert"
 msgstr "Convert"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.runDownload"
+msgstr "Convert & download"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3402,6 +3462,11 @@ msgstr "Could not resume. The game started from your in-game save."
 #: src/presentation/localization/messages.ts
 msgid "ui.localFolder.sync.writeFailed"
 msgstr "Could not sync {fileName} to your saves folder."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saveSync.failed"
+msgstr "Could not sync with your server."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4320,6 +4385,11 @@ msgstr "Edit {check} check"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.editCheat"
+msgstr "Edit {name}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.routeSaveBody"
 msgstr "Edit a game save in the browser and download it with every checksum recalculated."
 
@@ -4332,6 +4402,11 @@ msgstr "Edit a game save in the browser and download it with every checksum reca
 #: src/presentation/localization/messages.ts
 msgid "ui.home.routeSave"
 msgstr "Edit a save"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.editCheatTitle"
+msgstr "Edit cheat"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4400,6 +4475,11 @@ msgstr "Edit ROM headers"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.result.editSaveShort"
+msgstr "Edit save"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.docs.shelf.saves"
 msgstr "Edit saves"
 
@@ -4417,6 +4497,11 @@ msgstr "Edit the patch recipe and share a weave."
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.choiceEditSave"
 msgstr "Edit the save"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.editSave"
+msgstr "Edit this save"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4507,6 +4592,11 @@ msgstr "Emulator saves"
 #: src/presentation/localization/messages.ts
 msgid "ui.console.storageDescription"
 msgstr "Emulator saves and the files this browser keeps."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saveSync.conflictSettings"
+msgstr "Emulator settings"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5235,11 +5325,6 @@ msgstr "Guide"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.related.kindGuide"
-msgstr "Guide"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.docs.guidePages"
 msgstr "Guide pages"
 
@@ -5490,6 +5575,16 @@ msgstr "Importing replaces the stored saves for {count} games. Export all saves 
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.result.inApply"
+msgstr "In Apply"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.inEmulator"
+msgstr "In Emulator"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.playlist.formatFolder"
 msgstr "in folder"
 
@@ -5502,6 +5597,11 @@ msgstr "In fullscreen, show the bar when the mouse moves"
 #: src/presentation/localization/messages.ts
 msgid "ui.playlist.readoutInPlace"
 msgstr "In place"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.inSaveEditor"
+msgstr "In Save Editor"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5522,6 +5622,16 @@ msgstr "In-game save stored {age}"
 #: src/presentation/localization/messages.ts
 msgid "ui.player.saveStoredJustNow"
 msgstr "In-game save stored just now"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saveSync.conflictSram"
+msgstr "In-game save: {game}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saveSync.note"
+msgstr "In-game saves, save states, and emulator settings are copied to {folder} on your server."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5760,6 +5870,11 @@ msgstr "Keep these offline. Databases that are off still download when a ROM nee
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saveSync.keepDevice"
+msgstr "Keep this device's"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.titleEmphasis"
 msgstr "Keep your files on your device."
 
@@ -5767,6 +5882,16 @@ msgstr "Keep your files on your device."
 #: src/presentation/localization/messages.ts
 msgid "settings.keepTestedRomsHelp"
 msgstr "Keeps a copy of each ROM you play in the Emulator, so you can open it again without adding the file. Turning this off keeps the copies you already have."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.keepsFiles"
+msgstr "Keeps the files"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.keepsFile"
+msgstr "Keeps this file"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6355,6 +6480,11 @@ msgstr "More than one ROM was dropped"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.result.more"
+msgstr "More with this file"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.mostUsed"
 msgstr "most used"
 
@@ -6377,6 +6507,11 @@ msgstr "Move up"
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.moveUp"
 msgstr "Move up"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.msu1"
+msgstr "MSU-1 audio pack"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6595,6 +6730,11 @@ msgstr "No files yet?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.cheatNoGame"
+msgstr "No game in the {platform} cheat database matches this ROM. Choose a game below."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.cheats.warn.noMatch"
 msgstr "No game in the {platform} cheat database matches this ROM. Identify the game above. A game you choose by hand may not match this ROM's revision."
 
@@ -6772,6 +6912,16 @@ msgstr "Not in the browser. Any result downloads as a new file."
 #: src/presentation/localization/messages.ts
 msgid "ui.identify.noMatchBody"
 msgstr "Not in the identification data. Unknown does not mean corrupt: it may be homebrew, modified, or an unlisted revision. Its checksums are below."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saveSync.later"
+msgstr "Not now"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saveSync.skipped"
+msgstr "Not synced, because your server has a different copy. Start the game again or select Sync now to choose."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7140,13 +7290,23 @@ msgstr "Opening {page}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.related.hintGuide"
-msgstr "Opens the guide"
+msgid "ui.result.opensApply"
+msgstr "Opens in Apply"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.weaveExport.optional"
-msgstr "optional"
+msgid "ui.result.opensEmulator"
+msgstr "Opens in Emulator"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.opensSaveEditor"
+msgstr "Opens in Save Editor"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.related.hintGuide"
+msgstr "Opens the guide"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7545,6 +7705,11 @@ msgstr "Patched {format}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.result.patchedRom"
+msgstr "Patched ROM"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.cheats.outputSummary"
 msgstr "Patched ROM: includes patches and {count, plural, one {# cheat written into the ROM} other {# cheats written into the ROM}}."
 
@@ -7815,6 +7980,11 @@ msgstr "Play ROMs from a folder on this device without copying them into browser
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.result.playSave"
+msgstr "Play save"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.routeTestBody"
 msgstr "Play supported games in this tab before you save anything."
 
@@ -7827,6 +7997,11 @@ msgstr "Play the ROM unpatched. The patches are left out."
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.choicePlaySave"
 msgstr "Play with it"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.testInRom"
+msgstr "Play with this save"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8127,6 +8302,11 @@ msgstr "Raw save"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.rawSaveSize"
 msgstr "Raw save size"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.viewCheatsNote"
+msgstr "Read only"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8755,6 +8935,11 @@ msgstr "RetroArch lists each game in the playlist under the name Identify found.
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.result.playlist"
+msgstr "RetroArch playlist"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.convert.layout.retroarch"
 msgstr "RetroArch save, by system"
 
@@ -9045,6 +9230,11 @@ msgstr "Save changes for"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.saveCheat"
+msgstr "Save cheat"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.integrity.valid"
 msgstr "Save data checks out"
 
@@ -9147,6 +9337,11 @@ msgstr "Save source"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.kindState"
 msgstr "Save state"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saveSync.conflictState"
+msgstr "Save state {slot}: {game}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9262,6 +9457,11 @@ msgstr "Saves & storage"
 #: src/presentation/localization/messages.ts
 msgid "ui.player.setting.stopNote"
 msgstr "Saves a state by itself"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saveSync.synced"
+msgstr "Saves and settings are in sync with your server."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9895,6 +10095,11 @@ msgstr "Starting another action, or adding more than 1 GiB of files, closes it t
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.result.clearNote"
+msgstr "Starts over"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.log.tabStatus"
 msgstr "Status"
 
@@ -10110,8 +10315,23 @@ msgstr "Sync now"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saveSync.now"
+msgstr "Sync now"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saveSync.label"
+msgstr "Sync saves and emulator settings"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.localFolder.savesSync"
 msgstr "Sync saves with this folder"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saveSync.syncing"
+msgstr "Syncing…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10222,11 +10442,6 @@ msgstr "Test"
 #: src/presentation/localization/messages.ts
 msgid "ui.file.test"
 msgstr "Test ROM"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.saves.editor.testInRom"
-msgstr "Test save in ROM"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10835,6 +11050,11 @@ msgstr "This device"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saveSync.conflictNote"
+msgstr "This device and your server have different copies. The one you do not keep stays on your server as a conflict file."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.loadFailed.dialogTitle"
 msgstr "This didn’t open"
 
@@ -11035,11 +11255,6 @@ msgstr "Tool"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.related.kindTool"
-msgstr "Tool"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.docs.tools"
 msgstr "Tools for this guide"
 
@@ -11177,6 +11392,11 @@ msgstr "Try it"
 #: src/presentation/localization/messages.ts
 msgid "ui.finished.tryPatch"
 msgstr "Try the patch"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.tryWeave"
+msgstr "Try the weave"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11375,8 +11595,23 @@ msgstr "Use duplicate ROMs?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.result.useInApply"
+msgstr "Use in Apply"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.about.extractBody3"
 msgstr "Use it when an emulator, disc tool, or patch needs the uncompressed image. To compress files instead, use Compress."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.useFilesInApply"
+msgstr "Use these in Apply"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saveSync.keepServer"
+msgstr "Use the server's"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11387,6 +11622,11 @@ msgstr "Use this ROM as"
 #: src/presentation/localization/messages.ts
 msgid "ui.related.useRomInApply"
 msgstr "Use this ROM in Apply"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.usedGdi"
+msgstr "Used {gdi} instead of {cue} to keep the track positions."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11487,6 +11727,11 @@ msgstr "Video & speed"
 #: src/presentation/localization/messages.ts
 msgid "ui.player.setting.videoQuality"
 msgstr "Video quality"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.viewCheats"
+msgstr "View cheats"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11592,6 +11837,11 @@ msgstr "Weave + patches"
 #: src/presentation/localization/messages.ts
 msgid "ui.settings.option.weavePackage.rom"
 msgstr "Weave + ROM + patches"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.weaveFile"
+msgstr "Weave file"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11752,6 +12002,11 @@ msgstr "Where you stopped"
 #: src/presentation/localization/messages.ts
 msgid "ui.about.checksumAlgorithmsQuestion"
 msgstr "Which checksums can I calculate?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saveSync.conflictTitle"
+msgstr "Which copy do you want to keep?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -12130,6 +12385,11 @@ msgstr "Your server is out of space."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saveSync.denied"
+msgstr "Your server refused the sign-in. Check the user name and password in Settings."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.compress.z3dsNeeds3ds"
 msgstr "Z3DS only stores Nintendo 3DS files, and {name} is not one. Choose another output format."
 
@@ -12162,3 +12422,38 @@ msgstr "ZIP downloads are not available in this browser."
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.archives"
 msgstr "ZIP, 7z and weaves"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.checksum.chdCheck"
+msgstr "Check CHD"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.checksum.chdCheckCancel"
+msgstr "Cancel CHD check"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.checksum.chdCheckRunning"
+msgstr "Checking {name}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.checksum.chdCheckPassed"
+msgstr "{name} is intact. Its data matches the SHA-1 in its header."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.checksum.chdCheckNotRun"
+msgstr "{name} could not be checked. {reason}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.checksum.chdCheckNoSha"
+msgstr "{name} can be read, but it stores no SHA-1 to compare its data with."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.checksum.chdCheckFailed"
+msgstr "{name} failed the check. {reason}"

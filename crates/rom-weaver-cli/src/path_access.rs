@@ -61,12 +61,7 @@ pub(super) fn check_readable(path: &Path) -> Result<(), PathAccessError> {
 /// registered for removal if the run is cancelled.
 pub(super) fn check_writable_dir(directory: &Path) -> Result<(), RomWeaverError> {
     if !directory.exists() {
-        // Registered before they exist, outermost first, so a cancelled run removes them (when
-        // still empty) after the outputs they hold.
-        let created_dirs = crate::extract_command::missing_dirs_to_create(directory);
-        for dir in created_dirs.iter().rev() {
-            rom_weaver_core::register_in_progress_output(dir);
-        }
+        let created_dirs = crate::extract_command::register_missing_dirs(directory);
         if let Err(error) = fs::create_dir_all(directory) {
             return Err(denied_error(IoOp::CreateDir, directory, error));
         }

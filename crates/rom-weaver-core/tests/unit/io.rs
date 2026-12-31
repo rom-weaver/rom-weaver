@@ -1264,6 +1264,32 @@ fn staged_output_keeps_the_replaced_files_permissions() {
     fs::remove_dir_all(&root).expect("cleanup");
 }
 
+#[test]
+fn staged_output_refuses_a_full_volume_without_touching_the_original() {
+    let root = io_temp_path("staged-space");
+    fs::create_dir_all(&root).expect("create root");
+    let output = root.join("plain.zip");
+    fs::write(&output, b"old").expect("seed output");
+    let error =
+        StagedOutput::with_sibling(&output, |_| Err(std::io::ErrorKind::StorageFull.into()))
+            .expect_err("refuse");
+    assert_eq!(error.code(), Some("io.storage_full"));
+    assert!(error.to_string().contains(&output.display().to_string()));
+    StagedOutput::with_sibling(&output, |_| Err(std::io::ErrorKind::QuotaExceeded.into()))
+        .expect_err("refuse a full quota");
+
+    let staged = StagedOutput::new(&output).expect("stage");
+    fs::write(staged.path(), b"new").expect("write sibling");
+    staged.sync().expect("sync");
+    let error = staged
+        .commit_with(|_| Err(std::io::ErrorKind::StorageFull.into()))
+        .expect_err("refuse a late full disk");
+    assert_eq!(error.code(), Some("io.storage_full"));
+    assert_eq!(fs::read(&output).expect("original"), b"old");
+    assert_eq!(fs::read_dir(&root).expect("directory").count(), 1);
+    fs::remove_dir_all(&root).expect("cleanup");
+}
+
 #[cfg(unix)]
 #[test]
 fn staged_output_writes_in_place_when_a_rename_would_lose_something() {

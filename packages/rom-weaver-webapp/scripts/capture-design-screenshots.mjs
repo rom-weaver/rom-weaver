@@ -168,7 +168,7 @@ const prepareFormatCase = async (page, { name, samples, target }) => {
     await page.getByRole("button", { name: /^Download \d+ files?/ }).waitFor();
   } else {
     // The button renders disabled, with no format, while the file is still staging.
-    await page.getByRole("button", { name: "Compress", disabled: false, exact: true }).waitFor();
+    await page.getByRole("button", { name: "Compress & download", disabled: false, exact: true }).waitFor();
     // The format picker selects the disc's own format once the file is read.
     await page.waitForFunction(
       (format) => [...document.querySelectorAll("#compress-container select")].some(({ value }) => value === format),

@@ -184,6 +184,20 @@ describe("sources that already have an OPFS path", () => {
     expect(state.registrations).toEqual([]);
   });
 
+  it("names a source that has only a path with the fallback", async () => {
+    const ref = await createBrowserOpfsSourceRef({ filePath: "/work/x" }, "fallback.bin", options());
+    expect(ref.fileName).toBe("fallback.bin");
+  });
+
+  it.each([
+    ["is missing", null],
+    ["cannot be read", { getFile: () => Promise.reject(new Error("gone")) } as unknown as FileSystemFileHandle],
+  ])("leaves the size out when the file %s", async (_name, handle) => {
+    vi.mocked(getManagedOpfsFileHandle).mockResolvedValueOnce(handle);
+    const ref = await createBrowserOpfsSourceRef("/work/game.bin", "fallback.bin", options());
+    expect(ref).toMatchObject({ filePath: "/work/game.bin", size: undefined });
+  });
+
   it("leaves the size out when the file cannot be opened", async () => {
     vi.mocked(getManagedOpfsFileHandle).mockRejectedValueOnce(new Error("gone"));
     const ref = await createBrowserOpfsSourceRef("/work/game.bin", "fallback.bin", options());
@@ -195,6 +209,7 @@ describe("sources that already have an OPFS path", () => {
     ["a blank string", "  "],
     ["a record with a blank path", { filePath: "  " }],
     ["a record with a path that is not text", { filePath: 5 }],
+    ["a function with a path", Object.assign(() => undefined, { filePath: "/work/game.bin" })],
   ])("refuses %s", async (_name, source) => {
     await expect(createBrowserOpfsSourceRef(source, "fallback.bin", options())).rejects.toThrow(UNSUPPORTED);
   });
@@ -216,6 +231,14 @@ describe("the File registered for a virtual input", () => {
     expect(file).toBeInstanceOf(File);
     expect(file).toMatchObject({ lastModified: 17, name: "game.bin", type: "application/x-rom" });
     expect(await file.text()).toBe("data");
+    await ref.cleanup();
+  });
+
+  it("ignores a Blob date that is not a number", async () => {
+    const blob = Object.assign(new Blob(["data"]), { lastModified: "17" });
+    const before = Date.now();
+    const ref = await createBrowserOpfsSourceRef({ blob, name: "game.bin" }, "fallback.bin", options());
+    expect(registeredFile().lastModified).toBeGreaterThanOrEqual(before);
     await ref.cleanup();
   });
 
@@ -283,6 +306,24 @@ describe("virtual input paths", () => {
     await ref.cleanup();
   });
 
+  it("take the smallest free number for a repeated name, whatever other names are live", async () => {
+    const create = (name: string) => createBrowserOpfsSourceRef(new File(["data"], name), "", options());
+    const other = await create("other.bin");
+    const first = await create("game.bin");
+    const second = await create("game.bin");
+    const third = await create("game.bin");
+    expect([other, first, second, third].map((ref) => ref.filePath)).toEqual([
+      "/work/other.bin",
+      "/work/game.bin",
+      "/work/game-2.bin",
+      "/work/game-3.bin",
+    ]);
+    await second.cleanup();
+    const reused = await create("game.bin");
+    expect(reused.filePath).toBe("/work/game-2.bin");
+    await Promise.all([other, first, third, reused].map((ref) => ref.cleanup()));
+  });
+
   it("have no extra folder when the prefix has no usable characters", async () => {
     const ref = await createBrowserOpfsSourceRef(
       new File(["data"], "game.bin"),
@@ -345,4 +386,78 @@ it("sends its trace records to the caller's log at the caller's level", async ()
   expect(emitTraceLog).toHaveBeenCalled();
   for (const [context] of vi.mocked(emitTraceLog).mock.calls)
     expect(context).toMatchObject({ logLevel: "trace", onLog });
+});
+
+describe("trace records", () => {
+  /** The message and details of every trace record sent while creating a source reference. */
+  const traceOf = async (source: unknown, fallbackFileName = "fallback.bin") => {
+    vi.mocked(emitTraceLog).mockClear();
+    const ref = await createBrowserOpfsSourceRef(source, fallbackFileName, options()).catch(() => null);
+    await ref?.cleanup();
+    const { calls } = vi.mocked(emitTraceLog).mock;
+    expect(calls.map(([context]) => context.namespace)).toEqual(calls.map(() => "runtime:browser-opfs-source-ref"));
+    return calls.map(([, message, details]) => [message, details]);
+  };
+
+  it("describe a path that is read in place", async () => {
+    expect(await traceOf({ data: "/work/game.bin", size: 12 })).toEqual([
+      [
+        "create source ref started",
+        {
+          directSourceKind: "path-string",
+          fallbackFileName: "fallback.bin",
+          fileName: "game.bin",
+          pathPrefix: "session/input",
+          sizeHint: 12,
+          sourceKind: "object",
+        },
+      ],
+      [
+        "[perf] using existing OPFS path source (no staging needed)",
+        { fileName: "game.bin", filePath: "/work/game.bin", sizeHint: 12, stagingMs: 0 },
+      ],
+    ]);
+  });
+
+  it("describe a Blob and its registration", async () => {
+    const records = await traceOf({ blob: new Blob(["data"]), name: "game.bin" });
+    expect(records.slice(1)).toEqual([
+      ["using Blob source", { fileName: "game.bin", size: 4, sourceKind: "blob" }],
+      [
+        "registering virtual input",
+        {
+          fileName: "game.bin",
+          size: 4,
+          sourceKind: "file",
+          useProxyHandle: false,
+          virtualPath: "/work/game.bin",
+        },
+      ],
+      ["registered virtual input", { fileName: "game.bin", size: 4, virtualPath: "/work/game.bin" }],
+    ]);
+  });
+
+  it.each([
+    ["its own name", new File(["data"], "disk.bin"), "game.bin", "disk.bin"],
+    ["the source's name when the file has none", new Blob(["data"]), "game.bin", "game.bin"],
+    ["the fallback when nothing has a name", new Blob(["data"]), " ", "fallback.bin"],
+  ])("give a file handle %s", async (_name, file, name, fileName) => {
+    const records = await traceOf({ handle: { getFile: async () => file }, name });
+    expect(records[1]).toEqual(["using FileSystemFileHandle source", { fileName, size: 4 }]);
+  });
+
+  it("describe a source that is refused", async () => {
+    const records = await traceOf({ data: { note: "no bytes" }, name: "game.bin" });
+    expect(records.slice(1)).toEqual([
+      [
+        "source ref unsupported",
+        {
+          directSourceKind: "object",
+          fallbackFileName: "fallback.bin",
+          fileName: "game.bin",
+          sourceKind: "object",
+        },
+      ],
+    ]);
+  });
 });

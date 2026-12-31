@@ -1,12 +1,15 @@
 # Use cheats in the browser
 
-Add supported cheat codes with [Apply cheat codes](https://rom-weaver.com/apply-cheats). The output ROM contains the changes; it does not need a running cheat engine.
+Bake supported cheat codes directly into a ROM file with [Apply cheat codes](https://rom-weaver.com/apply-cheats) for real hardware or any emulator.
+
+The cheats stay active without turning them on each time. To toggle temporary cheats while playing without changing the ROM, use the Emulator's **Cheats** menu instead.
 
 The same cheat picker is available in Apply and Create. Identify lets you inspect known codes without changing a ROM.
 
 <!-- START doctoc -->
 ## Table of contents
 
+- [Use cheats while you play](#use-cheats-while-you-play)
 - [Add cheats to a ROM](#add-cheats-to-a-rom)
 - [Add a code manually](#add-a-code-manually)
 - [Save a ROM cheat as a patch](#save-a-rom-cheat-as-a-patch)
@@ -16,11 +19,24 @@ The same cheat picker is available in Apply and Create. Identify lets you inspec
 
 <!-- END doctoc -->
 
+## Use cheats while you play
+
+The player can switch cheats on in a running game without changing the ROM.
+
+1. [Load a ROM in the player](test-roms-in-browser.md#load-a-rom).
+2. Select **Cheats** on the player's bar.
+3. Under **Cheat database**, choose the game if the player asks.
+4. Search the list and select the cheats you want.
+
+To enter your own code, fill in **Name** and **Code**, then select **Add cheat**. The pencil button on a cheat changes it.
+
+The player keeps your cheats for each ROM by its SHA-1. It also keeps the game you picked by hand. Some codes need the game to restart before they take effect or stop.
+
+For SNES and Genesis games, the player does not list database codes longer than 255 characters. These cores cannot hold them.
+
 ## Add cheats to a ROM
 
-The [guided Apply cheats tour](https://rom-weaver.com/apply-rom-patches?guide=apply-cheats) uses a supplied homebrew ROM and a working practice code.
-
-The picker includes **Make the greeting start with M** (`80970D`) and **Change the background color** (`8077300F`). These are practice codes for the supplied homebrew ROM only.
+To try a sample walkthrough first, follow the [guided Apply cheats tour](https://rom-weaver.com/apply-rom-patches?guide=apply-cheats).
 
 <figure class="docs-screenshot">
   <picture>
@@ -33,18 +49,18 @@ The picker includes **Make the greeting start with M** (`80970D`) and **Change t
 </figure>
 
 1. Open [Apply cheat codes](https://rom-weaver.com/apply-cheats) and add the original ROM.
-2. In **Patches & Cheats**, select **Add cheats to the patch order**.
+2. In **Patches & Cheats**, select **Add cheats**.
 3. Choose the system and game if the dialog asks.
 4. Search the list and add the cheats you want.
 5. Close the dialog and check the selected cheats in the patch order.
 6. Move each cheat before or after the patches that it must use.
 7. Choose **Apply & download** and save the output ROM.
 
-Check the game and revision yourself when the database only matches a title. A title match is not an exact ROM match.
+Check the game and revision yourself when the database only matches a title. A title match does not guarantee an exact ROM match.
 
-Unsupported codes show a reason and cannot be selected. Resolve reported write conflicts before Apply; do not assume the last code wins.
+Unsupported codes show a reason and cannot be selected. If two cheats try to change the same spot in the ROM, rom-weaver reports a conflict; turn one off before applying instead of assuming the last code wins.
 
-Use each card's inclusion control to leave a step out without removing it. Patch and cheat order both affect the result.
+Use each card's checkbox to turn a cheat or patch off without removing it. Patch and cheat order both affect the result.
 
 <figure class="docs-screenshot">
   <picture data-docs-screenshot-theme="light">
@@ -64,15 +80,15 @@ Use each card's inclusion control to leave a step out without removing it. Patch
 
 ## Add a code manually
 
-1. Open **Add cheats to the patch order**, then **Add code manually**.
+1. Open **Add cheats**, then **Add code manually**.
 2. Enter the code and an optional description.
 3. Keep automatic system and code-type detection, or select an override.
-4. Select **Check code**, then read the detected system, code type, and delivery result.
-5. Add the code when the result matches your game.
+4. Select **Check code**, then read the detected system, code type, and whether it says **Written into the ROM** (or why it cannot be).
+5. Select **Add this cheat** when the result matches your game.
 
-Select Pro Action Rocky explicitly for an eight-digit NES code. For a GBA code, select the exact GameShark or Action Replay version. Select a `raw` version only for an already decrypted block. Keep all lines of a versioned GBA block together.
+Select **Pro Action Rocky** explicitly for an eight-digit NES code. For a GBA code, pick the exact GameShark or Action Replay version—only pick a `raw` option if the code is already unencrypted (decrypted), and keep all lines of a multi-line GBA code together.
 
-Codes with unresolved `?` or `X` placeholders cannot be added. Gold Finger `XX` trailing data slots are valid unused bytes. Codes that need live game memory cannot become ROM changes.
+Codes with unfinished `?` or `X` placeholders cannot be added (though `XX` at the end of a Gold Finger code is valid padding). Codes that need live game memory while a game runs—such as infinite-health codes—cannot be baked into a ROM file; use the Emulator's **Cheats** menu for those instead.
 
 ## Save a ROM cheat as a patch
 

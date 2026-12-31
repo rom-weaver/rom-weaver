@@ -65,6 +65,21 @@ describe("searching the server browser", () => {
   const search = (text: string) =>
     fireEvent.change(screen.getByRole("searchbox", { name: "Search all folders" }), { target: { value: text } });
 
+  it("downloads search ticks in folder-list name order, not in result order", async () => {
+    const files = [entry("nes/a.bin"), entry("z.nes")];
+    directory.listRemoteFiles.mockResolvedValue({ ...tree, files });
+    fetchRemoteFile.mockResolvedValue({ cleanup: vi.fn(), file: new File(["ROM"], "game") });
+    render(withSettings(<RemoteLibraryPanel picker={{ multiple: true, onPick: vi.fn() }} />));
+
+    search("nes");
+    fireEvent.click(await screen.findByRole("button", { name: "Select a.bin" }));
+    fireEvent.click(screen.getByRole("button", { name: "Select z.nes" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add 2 files" }));
+
+    await waitFor(() => expect(fetchRemoteFile).toHaveBeenCalledTimes(2));
+    expect(fetchRemoteFile.mock.calls.map(([url]) => url)).toEqual([files[0].url, files[1].url]);
+  });
+
   it("reads every folder once and plays a match", async () => {
     const file = new File(["ROM"], "Contra (USA).nes");
     fetchRemoteFile.mockResolvedValue({ cleanup: vi.fn(async () => undefined), file });

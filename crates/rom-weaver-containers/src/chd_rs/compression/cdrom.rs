@@ -207,7 +207,7 @@ impl<Engine: CodecImplementation, SubEngine: CodecImplementation> CodecImplement
         // Extract compressed length of base
         let sector_compressed_len = header[ecc_bytes..]
             .iter()
-            .fold(0, |len, &byte| len << 8 | byte as usize);
+            .fold(0, |len, &byte| len * 256 + byte as usize);
         let (sector_data, subcode_data) = data
             .split_at_checked(sector_compressed_len)
             .ok_or(Error::DecompressionError)?;

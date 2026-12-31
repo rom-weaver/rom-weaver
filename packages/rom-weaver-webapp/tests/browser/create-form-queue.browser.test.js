@@ -70,7 +70,7 @@ const selectFileInput = (input, file) => {
   input.dispatchEvent(new Event("change", { bubbles: true }));
 };
 
-const getOutputWaitingText = () => document.querySelector(".outcard > .fileprog")?.textContent || "";
+const getOutputWaitingText = () => document.querySelector(".outcard .result-actions .fileprog")?.textContent || "";
 
 const clickCandidateSelectionOption = async (label) => {
   await expect.poll(() => document.querySelector(".rw-modal.select-modal")?.textContent || "").toContain(label);

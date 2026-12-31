@@ -84,6 +84,7 @@ const startMenu = ({
       emulator,
       Event,
       MouseEvent,
+      TextEncoder,
       onCheatsChanged,
       onControlsChanged,
       window,
@@ -186,6 +187,44 @@ describe("player menu frame script", () => {
     menu.commands["cheat-remove"]?.(1);
     expect(menu.read().cheats.map((cheat) => cheat.name)).toEqual(["Built in"]);
     expect(emulator.cheatChanged).toHaveBeenCalledWith(false, "BBBB", 1);
+  });
+
+  it("gives the core only the enabled cheats after a change", () => {
+    const { emulator, menu } = startMenu();
+    const resetCheat = vi.fn();
+    Object.assign(emulator, { gameManager: { resetCheat } });
+    menu.commands["cheat-add"]?.({ code: "BBBB", name: "Lives" });
+    menu.commands["cheat-add"]?.({ code: "CCCC", name: "Speed" });
+    emulator.cheatChanged.mockClear();
+    menu.commands["cheat-toggle"]?.({ index: 1, value: false });
+    expect(resetCheat).toHaveBeenCalled();
+    expect(emulator.cheatChanged.mock.calls.at(-1)).toEqual([true, "CCCC", 0]);
+    expect(emulator.cheatChanged).not.toHaveBeenCalledWith(true, "AAAA", 0);
+  });
+
+  it.each(["8000000000FF", "8000000 00FF", "80000000  00FF", "800B1234\u00a000FF"])(
+    "gives the core the code %j, which it cannot read, after the ones it can",
+    (unread) => {
+      const { emulator, menu } = startMenu();
+      Object.assign(emulator, { gameManager: { resetCheat: vi.fn() } });
+      menu.commands["cheat-add"]?.({ code: unread, name: "Unread" });
+      emulator.cheatChanged.mockClear();
+      menu.commands["cheat-add"]?.({ code: "80000000+00FF", name: "Lives" });
+      const order = emulator.cheatChanged.mock.calls.filter(([enabled]) => enabled).map(([, code]) => code);
+      expect(order.slice(-2)).toEqual(["80000000+00FF", unread]);
+    },
+  );
+
+  it("edits a cheat, but not a built-in one", () => {
+    const { emulator, menu } = startMenu();
+    menu.commands["cheat-add"]?.({ code: "BBBB", name: "Lives" });
+    menu.commands["cheat-update"]?.({ code: "ZZZZ", index: 0, name: "Changed" });
+    menu.commands["cheat-update"]?.({ code: "CCCC", index: 1, name: "More lives" });
+    expect(menu.read().cheats.map((cheat) => [cheat.name, cheat.code])).toEqual([
+      ["Built in", "AAAA"],
+      ["More lives", "CCCC"],
+    ]);
+    expect(emulator.saveSettings).toHaveBeenCalled();
   });
 
   it("reads core option defaults for the settings catalog", () => {

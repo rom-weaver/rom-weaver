@@ -50,7 +50,7 @@ test("changing the cheat list retires a finished apply result", async () => {
   await expect.poll(() => document.querySelector('[aria-label="Practice run steps"]')).not.toBeNull();
   selectFileInput(document.getElementById("rom-weaver-input-file-unified"), await loadFixtureFile(NES_ROM));
 
-  await clickButtonByText("Add cheats to the patch order");
+  await clickButtonByText("Add cheats");
   await addPracticeCheat("Make the greeting start with M");
   await waitForApplyButtonEnabled();
   await clickApplyButton();

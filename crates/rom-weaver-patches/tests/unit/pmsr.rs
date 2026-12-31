@@ -188,6 +188,32 @@ fn create_uses_parallel_threads_for_large_input() {
 }
 
 #[test]
+fn create_scans_in_four_mebibyte_chunks() {
+    let temp = TestDir::new();
+    let source_path = temp.child("source.bin");
+    let target_path = temp.child("target.bin");
+
+    // Written out, so a change of the chunk size changes how many threads this gets.
+    let len = 4 * 1024 * 1024 + 64;
+    fs::write(&source_path, vec![0u8; len]).expect("fixture");
+    fs::write(&target_path, vec![0x5Au8; len]).expect("fixture");
+
+    let report = PmsrPatchHandler::new(&MOD)
+        .create(
+            &PatchCreateRequest {
+                original: source_path,
+                modified: target_path,
+                output: temp.child("update.mod"),
+                format: "MOD".into(),
+            },
+            &test_context_with_threads(&temp, 8),
+        )
+        .expect("create");
+    let execution = report.thread_execution.expect("thread execution");
+    assert_eq!(execution.effective_threads, 2);
+}
+
+#[test]
 fn apply_uses_parallel_threads_for_non_overlapping_records() {
     finishes_within_deadline(|| {
         let temp = TestDir::new();

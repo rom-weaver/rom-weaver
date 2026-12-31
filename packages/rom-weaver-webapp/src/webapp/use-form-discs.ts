@@ -5,20 +5,30 @@ type FormDiscs = { discs: Disc<File>[]; files: File[] };
 
 const NO_DISCS: Disc<File>[] = [];
 
-/** The discs that loose CUE or GDI sets among the staged files describe. */
-const useFormDiscs = (files: File[]): Disc<File>[] => {
+/** Discs that staged loose CUE or GDI sets describe, or undefined while sheets are read. */
+const useReadDiscs = (files: File[]): Disc<File>[] | undefined => {
   const [read, setRead] = useState<FormDiscs | null>(null);
+  const hasSheet = files.some((file) => isDiscSheetName(file.name));
   useEffect(() => {
     let isCurrent = true;
-    if (!files.some((file) => isDiscSheetName(file.name))) return;
-    void readDiscSets(files).then(({ discs }) => {
+    if (!hasSheet) return;
+    const finish = (discs: Disc<File>[]) => {
       if (isCurrent) setRead({ discs, files });
-    });
+    };
+    // Validation reports a sheet that cannot be read.
+    void readDiscSets(files).then(
+      ({ discs }) => finish(discs),
+      () => finish(NO_DISCS),
+    );
     return () => {
       isCurrent = false;
     };
-  }, [files]);
-  return read?.files === files ? read.discs : NO_DISCS;
+  }, [files, hasSheet]);
+  if (!hasSheet) return NO_DISCS;
+  return read?.files === files ? read.discs : undefined;
 };
 
-export { useFormDiscs };
+/** The discs among the staged files. Empty while the sheets are read. */
+const useFormDiscs = (files: File[]): Disc<File>[] => useReadDiscs(files) ?? NO_DISCS;
+
+export { useFormDiscs, useReadDiscs };

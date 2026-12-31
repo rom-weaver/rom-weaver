@@ -1,6 +1,6 @@
 # Convertir ISO ou BIN/CUE en CHD en ligne
 
-Compressez des images de disque ISO ou BIN/CUE en CHD localement dans votre navigateur. Utilisez ce convertisseur CHD sans envoi ni compte.
+Compressez des images de disque ISO, BIN/CUE ou GDI en CHD localement dans votre navigateur. Votre disque reste sur votre appareil, sans envoi ni compte.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -15,72 +15,66 @@ Compressez des images de disque ISO ou BIN/CUE en CHD localement dans votre navi
 
 ## Ajouter le disque
 
+Pour commencer directement ici, sélectionnez **Choisir un disque ISO ou CUE/BIN** sur cette page, ou déposez les fichiers de votre disque sur la page. Ce sélecteur filtre les fichiers `.iso`, `.cue` et `.bin`. Pour un disque `.gdi`, déposez le `.gdi` et tous ses fichiers de pistes sur cette page, ou ajoutez-les directement dans Compresser.
+
 1. Ouvrez [Compresser](https://rom-weaver.com/compress-files?output=chd).
-2. Ajoutez le `.iso`, ou le `.cue` ou `.gdi` avec toutes les pistes référencées.
+2. Ajoutez votre `.iso`, ou ajoutez la feuille `.cue` ou `.gdi` avec chaque fichier de piste qu'elle liste.
 3. Gardez uniquement les fichiers de ce disque dans **Entrées**.
 
-Sur cette page, utilisez **Choisir un disque ISO ou CUE/BIN**, ou déposez le disque ici. Une ISO, ou une feuille cue avec toutes les pistes qu'elle nomme, ouvre Compresser. **CHD** est sélectionné dès que les fichiers permettent d'en créer un. Il en va de même lorsque vous ouvrez Compresser depuis les liens de cette page. Un autre choix de **Sortie** de votre part est conservé.
+Vous pouvez aussi ajouter directement une archive `.zip` ou `.7z` sans la décompresser d'abord. Sélectionnez l'ISO ou l'ensemble CUE/BIN complet à l'intérieur, puis sélectionnez **Ajouter 1 fichier** (ou **Ajouter 2 fichiers**, etc.).
 
-Un seul `.bin` ouvre aussi Compresser. L'application demande sa feuille `.cue` et toutes les autres pistes. **CHD** est sélectionné dès qu'elles sont toutes ajoutées.
+Si vous ajoutez un seul fichier `.bin`, Compresser demande sa feuille `.cue` et tout autre fichier de piste. Une fois tous les fichiers nécessaires dans **Entrées**, Compresser sélectionne `.chd` automatiquement, sauf si vous avez déjà choisi un autre format.
 
-Pour un CD, incluez les pistes audio. Voir [Convertir un disque BIN/CUE en CHD](#convertir-un-disque-bincue-en-chd).
-
-Pour une ISO ou un BIN seul, **CHD** exige des secteurs entiers de 2048 ou 2352 octets. Un BIN seul doit aussi passer la [vérification de contenu CD](../../reference/formats.md#container-and-compression-formats). Un BIN de cartouche ne propose que **ZIP** et **7z**. Renommer BIN en ISO ne convertit pas les secteurs.
-
-Si la taille de l'ISO échoue à cette vérification, vous pouvez tout de même choisir **ZIP** ou **7z**. Les images GameCube et Wii reconnues proposent aussi **RVZ**, même rognées.
-
-**Compresser** ne crée des CHD qu'à partir d'images CD, GD-ROM et DVD. Les autres extensions d'image de disque peuvent aller dans des archives **ZIP** ou **7z**.
-
-Pour les images de disque dur ou BIN brut, choisissez **CHD** comme sortie d'**Appliquer** ou **Weave**. Pour d'autres entrées, voir [la compression native](../../how-to/work-with-archives.md#compress-a-rom-or-disc-image-instead) et la [référence des formats](../../reference/formats.md).
+Pour un CD avec musique ou dialogues, veillez à inclure toutes les pistes audio. Voir [Convertir un disque BIN/CUE en CHD](#convertir-un-disque-bincue-en-chd) ci-dessous.
 
 ## Créer le CHD
 
-1. Dans **Sortie**, choisissez **CHD**.
-2. Gardez le nom devant `.chd` ou saisissez un nouveau nom sans extension.
-3. Gardez les codecs par défaut, ou ouvrez **Options** pour modifier les réglages de compression.
-4. Sélectionnez **Compresser** et attendez le résultat.
-5. Le fichier `.chd` se télécharge dès qu'il est prêt. S'il n'a pas été enregistré, sélectionnez le bouton **Télécharger**.
+1. Dans **Sortie**, vérifiez que `.chd` est sélectionné dans la liste déroulante de format.
+2. Gardez le nom devant `.chd`, ou saisissez un nouveau nom sans l'extension.
+3. Gardez les réglages par défaut, ou ouvrez **Options** pour ajuster la compression.
+4. Sélectionnez **Compresser et télécharger** et attendez la fin de l'opération.
+5. Votre fichier `.chd` se télécharge dès qu'il est prêt. S'il n'a pas été enregistré, sélectionnez **Download again** (ou le bouton de téléchargement du fichier).
 
-Le sélecteur de sortie ne propose CHD que pour des entrées de disque compatibles. Changer une extension ne convertit pas le disque.
+CHD ne fonctionne qu'avec des images complètes de CD, GD-ROM Dreamcast ou DVD, pas avec des fichiers de cartouche ni des fichiers `.bin` renommés. **Sortie** ne propose `.chd` que lorsque **Entrées** contient un disque compatible. Les autres entrées proposent `.zip` ou `.7z` (et `.rvz` pour les disques GameCube ou Wii, même rognés).
 
-Pour une image dans ZIP ou 7z, ajoutez l'archive à Compresser. Sélectionnez l'ISO ou l'ensemble CUE/BIN complet, puis sélectionnez **Ajouter N fichiers**.
+Pour les images de disque dur ou `.bin` brutes, choisissez plutôt `.chd` comme sortie d'**Appliquer** ou **Weave**. Pour d'autres types d'entrées, voir [la compression native](../../how-to/work-with-archives.md#compress-a-rom-or-disc-image-instead) et la [référence des formats](../../reference/formats.md#container-and-compression-formats).
 
 ## Convertir un disque BIN/CUE en CHD
 
-Un dump CD comporte souvent une feuille `.cue` et un fichier `.bin` par piste. Un disque à deux pistes ressemble à ceci :
+Une feuille cue (`.cue`) est un fichier texte brut qui liste les noms et l'ordre des pistes d'un disque. Un dump CD à deux pistes ressemble souvent à ceci :
 
 - `game.cue`
 - `game (Track 1).bin`
 - `game (Track 2).bin`
 
-Ajoutez les trois fichiers dans **Entrées** et choisissez **CHD**. Saisissez `game` comme nom de sortie, puis sélectionnez **Compresser**. Les deux pistes se téléchargent dans `game.chd`.
+Ajoutez les trois fichiers dans **Entrées** et choisissez `.chd`. Saisissez `game` comme nom de sortie, puis sélectionnez **Compresser et télécharger**. Les deux pistes sont regroupées dans `game.chd`.
 
-Si la feuille nomme un seul `.bin`, ajoutez seulement ce fichier et le `.cue`.
+Si la feuille cue ne liste qu'un seul fichier `.bin`, ajoutez seulement ce `.bin` et le `.cue`.
 
-La feuille cue nomme et ordonne les pistes. Si **CHD** manque, vérifiez les fichiers dans **Entrées**.
+Si `.chd` manque dans **Sortie**, vérifiez les fichiers dans **Entrées**.
 
-- Ajoutez chaque piste nommée par la feuille cue.
-- Rétablissez le nom indiqué dans la feuille pour toute piste renommée. La correspondance ignore la casse et les dossiers.
-- Renommez les pistes qui partagent un nom de base et mettez la feuille à jour.
-- Retirez une seconde feuille et tout fichier que la feuille ne nomme pas.
-- Ajoutez le `.cue` lorsque vous n'avez ajouté qu'un `.bin`.
+- Ajoutez chaque fichier de piste listé dans la feuille cue.
+- Rétablissez pour toute piste renommée le nom exact indiqué dans le fichier `.cue` (la casse et les dossiers n'ont pas d'importance).
+- Si deux pistes partagent un nom de base, renommez-les et ouvrez le fichier `.cue` dans le Bloc-notes ou TextEdit pour mettre à jour les noms `.bin` listés afin qu'ils correspondent.
+- Retirez toute feuille `.cue` en trop ou tout fichier non listé par la feuille.
+- Ajoutez la feuille `.cue` si vous n'avez ajouté qu'un fichier `.bin`.
 
 ## Si la conversion échoue
 
 | Ce que vous voyez | Que faire |
 | --- | --- |
-| **CHD** manque dans **Sortie** | Pour un CD, vérifiez la [feuille cue et ses pistes](#convertir-un-disque-bincue-en-chd). Pour une ISO, la taille doit être un nombre entier de secteurs de 2048 ou 2352 octets : une copie incomplète peut échouer. |
-| Un `.bin` ne propose que **ZIP** et **7z** | Ajoutez sa feuille `.cue`. Un BIN de cartouche ne peut pas devenir un CHD. |
+| `.chd` manque dans **Sortie** | Pour un CD, vérifiez la [feuille cue et ses pistes](#convertir-un-disque-bincue-en-chd). Pour une ISO ou un BIN seul, le fichier doit être une image de disque complète (un nombre entier de secteurs de 2048 ou 2352 octets) et passer la vérification de disque dans la [référence des formats](../../reference/formats.md#container-and-compression-formats). Renommer un `.bin` en `.iso` ne le convertit pas. |
+| Un `.bin` ne propose que `.zip` et `.7z` | Ajoutez sa feuille `.cue`. Les fichiers `.bin` de cartouche ne peuvent pas devenir un CHD. |
 | La page manque de mémoire ou d'espace | Fermez les autres onglets lourds et libérez de l'espace disque, ou utilisez [la compression native](../../how-to/work-with-archives.md#create-a-chd-from-a-cuebin-set). |
 
 ## Vérifier la compatibilité et l'espace
 
-CHD peut réduire l'espace du disque tout en conservant sa disposition. La prise en charge par les émulateurs varie selon le système et la version.
+CHD réduit la taille des fichiers de disque tout en conservant toute la disposition du disque. La prise en charge par les émulateurs varie selon la console et la version de l'émulateur.
 
-Prévoyez de l'espace pour la source, les pistes intermédiaires, la sortie et le téléchargement. Les quotas et la mémoire du navigateur varient selon l'appareil ; les gains de compression ne sont pas garantis. En cas d'erreurs mémoire/espace répétées, utilisez [la compression native](../../how-to/work-with-archives.md#create-a-chd-from-a-cuebin-set).
+Laissez de l'espace libre sur votre appareil pour les fichiers source, l'espace de travail du navigateur, le fichier de sortie et le téléchargement. Les limites de stockage et la mémoire du navigateur varient selon l'appareil, et le gain de place n'est pas garanti. En cas d'erreurs répétées de mémoire ou de stockage, utilisez [la compression native](../../how-to/work-with-archives.md#create-a-chd-from-a-cuebin-set).
 
-Avant de supprimer les sources, extrayez le CHD et testez-le dans votre émulateur. Comparez les sommes des ISO DVD avec [Checksum](https://rom-weaver.com/file-checksum) ; ne comparez les pistes CD qu'avec des dispositions découpées ou fusionnées identiques. Le [tutoriel du disque synthétique](../../tutorials/patch-compressed-disc.md) fournit des octets connus pour s'entraîner.
+Avant de supprimer votre disque d'origine, testez le `.chd` dans votre émulateur. Vous pouvez aussi l'extraire et comparer les sommes de contrôle ISO DVD (empreintes numériques) dans [Checksum de fichier](https://rom-weaver.com/file-checksum). Ne comparez les sommes de pistes CD que lorsque les deux copies utilisent la même disposition de pistes (un `.bin` combiné contre des fichiers `.bin` séparés par piste).
 
-Pour modifier d'abord un jeu PS2, [patchez le disque](../../how-to/patch-ps2-games-browser.md) ; Appliquer peut l'enregistrer en CHD.
+Pour tester d'abord le processus sans risque, essayez le [tutoriel du disque synthétique](../../tutorials/patch-compressed-disc.md). Pour patcher un jeu PS2 avant de compresser, [patchez le disque](../../how-to/patch-ps2-games-browser.md) et choisissez `.chd` en sortie.
 
-Pour l'inverse, suivez [Convertir CHD en ISO, BIN/CUE ou GDI](extract-chd-browser.md). [Choisir un format de compression](../../explanation/compression-formats.md) compare CHD avec RVZ et les archives.
+Pour décompresser un CHD plus tard, suivez [Convertir CHD en ISO, BIN/CUE ou GDI](extract-chd-browser.md). [Choisir un format de compression](../../explanation/compression-formats.md) compare CHD avec RVZ et les archives.

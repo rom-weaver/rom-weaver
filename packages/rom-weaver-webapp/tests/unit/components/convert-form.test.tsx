@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { ConvertForm } from "../../../src/webapp/components/convert-form.tsx";
 
 const runtime = vi.hoisted(() => ({ create: vi.fn(), extract: vi.fn(), probe: vi.fn(async () => undefined) }));
@@ -25,7 +25,7 @@ const addFiles = (files: File[]) => {
   if (!picker) throw new Error("Convert file picker is missing");
   fireEvent.change(picker, { target: { files } });
 };
-const runButton = () => screen.getByRole("button", { name: "Convert" }) as HTMLButtonElement;
+const runButton = () => screen.getByRole("button", { name: "Convert & download" }) as HTMLButtonElement;
 const ready = () => waitFor(() => expect(runButton().disabled).toBe(false));
 const chooseFormat = (value: string) =>
   fireEvent.change(screen.getByRole("combobox", { name: "Output format" }), { target: { value } });
@@ -314,6 +314,24 @@ describe("ConvertForm", () => {
     await screen.findByRole("button", { name: "Download game.chd again" });
     expect(service.compressFiles.mock.calls[0]?.[0].map((file: File) => file.name)).toEqual(["game.cue", "game.bin"]);
     unmount();
+  });
+
+  // An installed iOS app saves only from a tap on the finished file.
+  it("promises no download on the run button of an installed iOS app", async () => {
+    vi.stubGlobal("navigator", {
+      maxTouchPoints: 5,
+      platform: "iPhone",
+      standalone: true,
+      userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)",
+    });
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    render(<ConvertForm />);
+    addFiles([new File(["rom"], "game.sfc")]);
+
+    expect(await screen.findByRole("button", { name: "Convert", exact: true })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Convert & download" })).toBeNull();
   });
 
   it("offers Create for a staged patch, and still packs it", async () => {

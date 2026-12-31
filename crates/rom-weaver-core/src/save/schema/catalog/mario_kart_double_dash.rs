@@ -1,5 +1,6 @@
-//! Mario Kart: Double Dash!! (GameCube `.gci`, Europe, USA, and Japan).
+//! Mario Kart: Double Dash!! (GameCube `.gci`, Europe and USA).
 //!
+//! The decompilation lists MarioClub_us and Release_eu in configure.py.
 //! Layout, checksum, scramble, and unlock bits follow the CC0 [mkdd decompilation](https://github.com/doldecomp/mkdd/tree/0c3baef1ba96867f4ebbcdde02f7a43624224a85):
 //! [`SystemFile`](https://github.com/doldecomp/mkdd/blob/0c3baef1ba96867f4ebbcdde02f7a43624224a85/src/Osako/SystemFile.cpp) and
 //! [`SystemRecord`](https://github.com/doldecomp/mkdd/blob/0c3baef1ba96867f4ebbcdde02f7a43624224a85/include/Osako/SystemRecord.h).
@@ -43,8 +44,8 @@ const GROUP: &str = "record";
 static SPEC: gamecube_card::Spec = gamecube_card::Spec {
     id: "mario-kart-double-dash",
     title: "Mario Kart: Double Dash!!",
-    description: "Edits unlocked karts and features, Grand Prix results, Time Trial records, and the record name in the current copy of a GameCube .gci system file and repairs its checksum. Europe, USA, and Japan.",
-    prefixes: &[b"GM4P01\xff", b"GM4E01\xff", b"GM4J01\xff"],
+    description: "Edits unlocked karts and features, Grand Prix results, Time Trial records, and the record name in the current copy of a GameCube .gci system file and repairs its checksum. Europe and USA.",
+    prefixes: &[b"GM4P01\xff", b"GM4E01\xff"],
     size: gamecube_card::file_size(3),
     extra: None,
 };
@@ -635,6 +636,11 @@ mod tests {
     fn unproven_files_are_refused() {
         let valid = scrambled(plain());
         assert!(recognized(schemas, ID, &valid));
+        let mut regional = valid.clone();
+        regional[..6].copy_from_slice(b"GM4P01");
+        assert!(recognized(schemas, ID, &regional));
+        regional[..6].copy_from_slice(b"GM4J01");
+        assert!(!recognized(schemas, ID, &regional));
         for damage in [&[0x100][..], &[FIRST + 0x100, SECOND + 0x100], &[0]] {
             let mut bytes = valid.clone();
             for &offset in damage {

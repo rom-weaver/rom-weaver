@@ -1,8 +1,10 @@
 # Convert WBFS, GCZ, WIA, or CISO to ISO
 
-Decompress Wii and GameCube WBFS, GCZ, WIA, and CISO discs to ISO in your browser. Then compress the ISO to RVZ. Files stay on your device.
+Unpack Wii and GameCube WBFS, GCZ, WIA, and CISO disc files to ISO locally in your browser. Files stay on your device.
 
-These containers hold one GameCube or Wii disc. Extract writes the raw `.iso` without uploading it. Convert writes an ISO too, or RVZ from a whole `.wbfs`. For other inputs, use [Extract files](extract-files-browser.md) or [Convert files](convert-files-browser.md).
+- Split `.wbfs` + `.wbf1` set? Use [Extract](#extract-the-iso) first to get an `.iso`.
+- Single unsplit `.wbfs` straight to `.rvz`? Use [Convert](#convert-to-iso-instead) (or [Compress](#compress-to-rvz)).
+- Single `.gcz`, `.wia`, or GameCube `.ciso`? Use [Extract](#extract-the-iso) or [Convert](#convert-to-iso-instead) to get an `.iso`, then compress to `.rvz`.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -17,57 +19,60 @@ These containers hold one GameCube or Wii disc. Extract writes the raw `.iso` wi
 
 ## Extract the ISO
 
+For one single `.wbfs`, `.gcz`, `.wia`, or GameCube `.ciso` file, select **Choose an archive or disc image** on this page, or drop the file onto the page. That picker only selects one file, so if your game is a split `.wbfs` + `.wbf1` set, open [Extract](https://rom-weaver.com/extract-files) directly instead.
+
 1. Open [Extract](https://rom-weaver.com/extract-files).
-2. Add one `.wbfs`, `.gcz`, `.wia`, or GameCube `.ciso` file to **Archive**. Use **Choose an archive or disc image** on this page, or drop the file here.
-3. For a split FAT32 `.wbfs` set, add the `.wbfs` file. Add the `.wbf1`, `.wbf2`, … parts in that selection or drop on the Extract page. Extract joins the parts. The guide picker on this page takes one file.
-4. Wait until **Files** shows `<name>.iso`, using the source filename as the stem.
-5. Keep the ISO selected, select **Download 1 file**, and save the `.iso` file.
+2. Add one `.wbfs`, `.gcz`, `.wia`, or GameCube `.ciso` file to **Archive**.
+3. For a split FAT32 `.wbfs` set, select or drop the `.wbfs` file together with all `.wbf1`, `.wbf2`, … parts at the same time so Extract can join them.
+4. Wait until **Files** shows `<name>.iso`, keeping your source filename (with `.iso` at the end).
+5. Keep the ISO checked, select **Download 1 file**, and save the `.iso`.
 
-Extract accepts one disc per run. Add another file only after the download finishes. Split WBFS sets work in Extract; other browser workflows take a single `.wbfs` file.
+Extract handles one disc per run. Wait until your download finishes before adding another file. Split WBFS sets only work in Extract; other browser tools take a single unsplit `.wbfs` file.
 
-GameCube `.ciso` shares its extension with PSP CSO. The two use different layouts, and rom-weaver detects the layout from the file header. A PSP CSO belongs in [Decompress CSO or ZSO to ISO](convert-cso-to-iso-browser.md).
+GameCube `.ciso` shares its file extension with PSP CSO. rom-weaver checks the inside of the file automatically to tell them apart. If you have a PSP `.ciso`, use [Decompress CSO or ZSO to ISO](convert-cso-to-iso-browser.md).
 
 ## Convert to ISO instead
 
 1. Open [Convert](https://rom-weaver.com/convert-files).
-2. Under **ROMs and files**, add one `.wbfs`, `.gcz`, `.wia`, or GameCube `.ciso` file.
-3. In **Output**, keep **Raw / extracted** for an ISO. Change the filename if you want.
-4. Select **Convert**. The `.iso` downloads when it is ready. If it did not save, select the **Download** button.
+2. Make sure **ROMs and files** is selected, then add one single unsplit `.wbfs`, `.gcz`, `.wia`, or GameCube `.ciso` file to **Inputs**.
+3. In **Output**, keep **Raw / extracted** for an `.iso` (or choose `.rvz` for a single unsplit `.wbfs`). Change the filename if you want.
+4. Select **Convert & download**.
+5. Your file downloads when ready. If it did not save, select **Download again** (or the filename download button).
 
-For a whole `.wbfs` file, **Output** also offers `.rvz`. Convert does not chain steps. To turn a `.gcz`, `.wia`, or GameCube `.ciso` into RVZ, extract its ISO first. Then compress the ISO.
+Convert runs one step at a time. To turn a `.gcz`, `.wia`, or GameCube `.ciso` into `.rvz`, unpack its `.iso` first, then compress that `.iso`.
 
 ## Compress to RVZ
 
 1. Open [Compress](https://rom-weaver.com/compress-files) or [Convert](https://rom-weaver.com/convert-files).
-2. Add the extracted ISO.
-3. In **Output**, choose `.rvz`. An ISO offers `.rvz` only for a GameCube or Wii disc, including a trimmed ISO.
-4. Enter a filename if you want. Keep the compression settings, or open **Options** to change them. Then select **Compress** or **Convert**.
-5. Save the `.rvz` when the download finishes.
+2. Add your unpacked `.iso` (or one single unsplit `.wbfs` in Convert).
+3. In **Output**, choose `.rvz`. (Only GameCube and Wii discs offer `.rvz`, including trimmed ISOs.)
+4. Enter a filename without the extension if you want. Keep the default settings, or open **Options** to adjust them.
+5. Select **Compress & download** or **Convert & download**, then save the `.rvz` when ready. If it did not save, select **Download again** (or the filename download button).
 
-A whole `.wbfs` can go straight to RVZ in Convert. Add it, choose `.rvz`, and select **Convert**. Convert offers `.rvz` for a whole `.wbfs` by extension. It reports an error if the file is not a valid WBFS disc.
+Convert shows `.rvz` whenever you add a single unsplit `.wbfs` file, and checks whether the disc is valid when it runs.
 
-In Compress, `.wbfs`, `.gcz`, `.wia`, and GameCube `.ciso` open like archives. Select the disc entry and choose **Add 1 file**, not **Keep packed**. Then choose `.rvz`. A split `.wbfs` set must first become an ISO.
+In Compress, `.wbfs`, `.gcz`, `.wia`, and GameCube `.ciso` open like archives. Select the disc entry and select **Add 1 file** (not **Keep packed**), then choose `.rvz`. A split `.wbfs` set must be unpacked to `.iso` first.
 
-See [Convert ISO to RVZ](convert-to-rvz-browser.md) for block sizes and compression options.
+See [Convert ISO to RVZ](convert-to-rvz-browser.md) for compression options and block size limits.
 
 ## If the conversion fails
 
 | What you see | What to do |
 | --- | --- |
-| **is not an archive or disc image that Extract can open** | Extract does not recognise a supported disc container. Check that it is `.wbfs`, `.gcz`, `.wia`, or a GameCube `.ciso`. A PSP `.ciso` belongs on the [CSO and ZSO page](convert-cso-to-iso-browser.md). Get the original file if the name is right. |
-| The page reports **failed to open wbfs source** (or `gcz`, `wia`, or `gc-ciso`) with a disc format error such as **Unknown disc format** or **Invalid disc header** | The file is not a valid container of that type. It is incomplete or damaged. Compare its size with the source. Then copy or download it again. |
-| **is shorter than its WBFS header says** | A split set is missing a part. Add the `.wbfs` file and every `.wbf1`, `.wbf2`, … part together. Use one selection or drop. |
-| **and its parts are longer than its WBFS header says** | Remove any `.wbf` part that does not belong to this set, then extract again. |
-| **Only single WBFS discs are supported** | The file is a whole WBFS drive image with several games. Extract accepts one game per `.wbfs`; get a single-game dump. |
-| `.rvz` is missing from **Output** | Use a single extracted ISO, or a whole disc container in Compress without **Keep packed**. The file must be a GameCube or Wii disc. A split `.wbfs` set must become an ISO first. |
+| **is not an archive or disc image that Extract can open** | Extract does not recognize the file inside. Make sure it is `.wbfs`, `.gcz`, `.wia`, or GameCube `.ciso`. A PSP `.ciso` belongs on the [CSO and ZSO page](convert-cso-to-iso-browser.md). |
+| **failed to open wbfs source** (or `gcz`, `wia`, or `gc-ciso`) with **Unknown disc format** or **Invalid disc header** | The file is incomplete, damaged, or not a valid disc of that type. Compare its size with your source and copy or download it again. |
+| **is shorter than its WBFS header says** | A split set is missing a part. Select or drop the `.wbfs` file and every `.wbf1`, `.wbf2`, … part together in one step. |
+| **and its parts are longer than its WBFS header says** | Remove any `.wbf` part from another game, then extract again. |
+| **Only single WBFS discs are supported** | The file is a multi-game WBFS drive backup. Extract handles one game per `.wbfs` file, so use a file that holds only one game. |
+| `.rvz` is missing from **Output** | Use a single unpacked GameCube or Wii `.iso`, or add the disc inside a single container via **Add 1 file** in Compress (not **Keep packed**). A split `.wbfs` set must become an `.iso` first. |
 | The page runs out of memory or storage | Close other heavy tabs and free disk space, or use [native compression](work-with-archives.md#compress-a-rom-or-disc-image-instead). |
 
 ## Check the result
 
-Add the extracted `.iso` to [Checksum file](https://rom-weaver.com/file-checksum). Compare its checksum with the expected GameCube or Wii dump. Do not compare it with the `.wbfs`, `.gcz`, `.wia`, or `.ciso` hash.
+Add the unpacked `.iso` to [Checksum file](https://rom-weaver.com/file-checksum). Compare its checksum (digital fingerprint) with the expected GameCube or Wii game checksum, not with the `.wbfs`, `.gcz`, `.wia`, or `.ciso` file's checksum.
 
-With **Auto extract** checked, Checksum file reads the ISO inside a single container too. Clear it to checksum the container file itself. For a split WBFS set, checksum the extracted ISO.
+With **Auto extract** checked, Checksum file also reads the `.iso` inside a single container file. Uncheck **Auto extract** to check the container file itself. For a split WBFS set, check the unpacked `.iso`.
 
-Keep the source until you test the ISO in your emulator. If you compressed to RVZ, [decompress the RVZ back to ISO](convert-rvz-to-iso-browser.md). Compare the two ISO checksums. RVZ is lossless, so they match.
+Keep your original file until you test the `.iso` in your emulator. If you compressed to `.rvz`, you can [unpack the RVZ back to ISO](convert-rvz-to-iso-browser.md) and compare both ISO checksums—RVZ is lossless, so they will match.
 
-To change the game, follow [Patch a GameCube or Wii game](patch-gamecube-wii-games-browser.md). The [container table](../reference/formats.md#container-and-compression-formats) lists every supported disc container. [Choosing a compression format](../explanation/compression-formats.md) compares RVZ with CHD and archives.
+To patch the game, follow [Patch a GameCube or Wii game](patch-gamecube-wii-games-browser.md). For other inputs, see [Extract files](extract-files-browser.md) or [Convert files](convert-files-browser.md). The [container table](../reference/formats.md#container-and-compression-formats) lists every supported disc format, and [Choosing a compression format](../explanation/compression-formats.md) compares RVZ with CHD and archives.

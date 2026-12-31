@@ -69,7 +69,7 @@ Find rom-weaver guides for ROM patching, checksum errors, supported files, priva
 
 ### Can I try it without a game file?
 
-[Your first patch with supplied homebrew files](tutorials/first-patch.md), or any of the [guided practice runs](reference/guided-runs.md).
+Yes. [Your first patch](tutorials/first-patch.md) uses supplied homebrew (free, community-made) test files, and so does every [guided practice run](reference/guided-runs.md).
 
 <a id="where-are-save-editor-and-make-playlist"></a>
 
@@ -81,15 +81,15 @@ Open [Save Editor](https://rom-weaver.com/rom-save-editor) from the app navigati
 
 ### Are my ROMs or patches uploaded?
 
-[Files and network requests](legal/privacy.md#what-happens-to-your-files).
+No. Your browser does the work, and your files are not sent to a rom-weaver server. [What happens to your files](legal/privacy.md#what-happens-to-your-files) covers storage and downloads.
 
 ### Does rom-weaver include games?
 
-[Games, patches, and the supplied homebrew samples](explanation/how-patching-works.md#a-patch-is-not-a-game).
+No. You supply your own games. It includes only small homebrew (free, community-made) practice files. See [a patch is not a game](explanation/how-patching-works.md#a-patch-is-not-a-game).
 
 ### Will it overwrite my original?
 
-[When the browser or CLI changes your original files](explanation/local-first.md#when-your-original-files-change), including Playlist renaming discs in a folder.
+No, with one exception: Playlist can rename discs in a folder you let it change. The CLI changes or moves originals only when you run `rename` (unless you pass `--mode copy` or `--mode hardlink`), `playlist --rename` or `playlist --mode move`, or when you pass `--in-place` or `--force`. [When your original files change](explanation/local-first.md#when-your-original-files-change) has the details.
 
 ### Can I share the result?
 
@@ -119,7 +119,7 @@ Patch a [Game Boy Advance](how-to/patch-gba-roms-browser.md), [Super Nintendo](h
 
 ### Can I drop a ZIP or 7z without extracting it?
 
-[Add archives in the browser](how-to/apply-rom-patches.md#add-the-files), or [work with archives from the CLI](how-to/work-with-archives.md).
+Yes, and RAR too. [Add the archive in the browser](how-to/apply-rom-patches.md#add-the-files), or [work with archives from the CLI](how-to/work-with-archives.md).
 
 ### Why does the expected filename not match?
 
@@ -129,24 +129,24 @@ Patch a [Game Boy Advance](how-to/patch-gba-roms-browser.md), [Super Nintendo](h
 
 ### What does a source ROM checksum mismatch mean?
 
-<!-- The one FAQ answer, an exception to the link-only rule: search results
-     show this entry for the error text, so it answers before it links. -->
+<!-- Not a yes-or-no question, but search results show this entry for the
+     error text, so it answers before it links. -->
 
-Your ROM is not the exact file the patch was made for. The usual causes are the wrong region or revision, a header, or a copy that is already patched. Work through [Fix a source ROM checksum mismatch](how-to/fix-checksum-errors.md).
+Your ROM is not the exact file the patch was made for (its digital fingerprint, or checksum, does not match). The usual causes are the wrong region or revision, extra header bytes, or a copy that is already patched. Work through [Fix a source ROM checksum mismatch](how-to/fix-checksum-errors.md).
 
 ### Does patch order matter?
 
-[Why patch order matters](explanation/how-patching-works.md#why-patch-order-matters).
+Yes. A later patch can overwrite an earlier one, and some patches need another one's result. Follow the author's order, or use a weave that records it. See [why patch order matters](explanation/how-patching-works.md#why-patch-order-matters).
 
 ### Why is Apply and Download disabled?
 
-[Check why Apply is unavailable](how-to/apply-rom-patches.md#choose-the-output-and-apply).
+[Check why Apply & download is disabled](how-to/apply-rom-patches.md#choose-the-output-and-apply).
 
 ## Creating a patch
 
 ### What are Original and Modified?
 
-[Original and Modified](how-to/create-rom-patches.md).
+[Original and Modified](how-to/create-rom-patches.md#add-original-and-modified).
 
 ### How do I know the patch really works?
 
@@ -158,7 +158,7 @@ Your ROM is not the exact file the patch was made for. The usual causes are the 
 
 ### Can I convert a BPS patch to IPS?
 
-[Convert BPS to IPS and other patch formats](how-to/convert-patch-format-browser.md).
+Yes, with the original ROM it was made for. [Convert a patch format](how-to/convert-patch-format-browser.md).
 
 <a id="bundles"></a>
 
@@ -174,7 +174,7 @@ Your ROM is not the exact file the patch was made for. The usual causes are the 
 
 ### Does a weave contain the ROM?
 
-[What a weave contains](explanation/bundles.md#what-it-is-not).
+A patch-only weave does not. It records checksums, and each person adds their own matching ROM. A weave can include the ROM, but that does not give anyone the right to share it. See [what a weave is not](explanation/bundles.md#what-it-is-not).
 
 ### How do I make one?
 
@@ -184,7 +184,7 @@ Your ROM is not the exact file the patch was made for. The usual causes are the 
 
 ### Can a link open my hosted weave?
 
-[Open a hosted weave](how-to/create-bundles.md#open-a-hosted-bundle-in-apply).
+Yes. See how to [open a hosted weave](how-to/create-bundles.md#open-a-hosted-bundle-in-apply).
 
 ## Identify, prepare, and save
 
@@ -194,11 +194,11 @@ Your ROM is not the exact file the patch was made for. The usual causes are the 
 
 ### Can I find a ROM from its checksum without a file?
 
-[Search ROM checksums by CRC32, MD5, or SHA-1](how-to/search-rom-checksums-browser.md).
+Yes, with a CRC32, MD5, or SHA-1. [Search ROM checksums](how-to/search-rom-checksums-browser.md).
 
 ### How do I calculate a RetroAchievements hash?
 
-[Calculate and compare a RetroAchievements hash](how-to/retroachievements-hash-browser.md).
+[Calculate and compare a RetroAchievements hash](how-to/retroachievements-hash-browser.md) (the game fingerprint RetroAchievements checks).
 
 ### Can I compress or extract without a patch?
 
@@ -212,41 +212,41 @@ For terminal workflows, use [CLI archive commands](how-to/work-with-archives.md)
 
 ### Can I decompress CHD to ISO?
 
-[Convert CHD to ISO, BIN/CUE, or GDI](how-to/extract-chd-browser.md).
+Yes, if it holds a DVD. A CD comes out as BIN/CUE, and a Dreamcast disc as BIN/CUE or GDI. [Extract the CHD](how-to/extract-chd-browser.md).
 
 ### Can I make a trimmed ROM larger again?
 
-[Restoration limits](reference/formats.md#trim-support) and [the CLI procedure](how-to/cli-trim.md#put-the-padding-back).
+Only for supported formats where unused filler bytes (padding) were removed from the end. See [restoration limits](reference/formats.md#trim-support) and [the CLI procedure](how-to/cli-trim.md#put-the-padding-back).
 
 ### Can I undo a patch?
 
-[Undo a PPF3 patch with undo data](how-to/undo-ppf-browser.md).
+Only a PPF3 patch that includes undo data. [Undo it](how-to/undo-ppf-browser.md). For any other patch, go back to your original ROM.
 
 ### Can I edit a save state?
 
-[Game saves and unsupported save states](reference/save-editor.md#unsupported-data).
+No. Save inside the game and edit that save instead. See [unsupported data](reference/save-editor.md#unsupported-data).
 
 ### Where are the console save editor guides?
 
-[GameCube](how-to/edit-gamecube-saves-browser.md), [Nintendo DS](how-to/edit-ds-saves-browser.md), [Nintendo 64](how-to/edit-n64-saves-browser.md), [PlayStation 2](how-to/edit-ps2-saves-browser.md), and [Super Nintendo](how-to/edit-snes-saves-browser.md) saves each have a step-by-step guide.
+[Game Boy Advance](how-to/edit-gba-saves-browser.md), [GameCube](how-to/edit-gamecube-saves-browser.md), [Nintendo DS](how-to/edit-ds-saves-browser.md), [Nintendo 64](how-to/edit-n64-saves-browser.md), [PlayStation 1](how-to/edit-ps1-saves-browser.md), [PlayStation 2](how-to/edit-ps2-saves-browser.md), and [Super Nintendo](how-to/edit-snes-saves-browser.md) saves each have a step-by-step guide.
 
 ### How do I back up my progress?
 
-[Export and restore emulator saves](how-to/test-roms-in-browser.md#export-and-restore-a-save).
+[Export and restore emulator saves](how-to/emulator-saves-browser.md#export-and-restore-a-save).
 
 ## Devices, browsers, and offline
 
 ### Does it work on a phone or tablet?
 
-[Browser memory, storage, and capability limits](explanation/local-first.md#what-this-costs-you).
+Yes, in current mobile browsers. A large disc image can run out of memory or storage, so use a computer or the CLI for those. See the [browser limits](explanation/local-first.md#what-this-costs-you).
 
 ### Does it work offline?
 
-[Prepare for offline use](how-to/browser-settings.md#prepare-for-offline-use) and [offline limits](explanation/local-first.md#offline).
+Yes, once the offline copy has finished downloading. That is on by default. See how to [prepare for offline use](how-to/browser-settings.md#prepare-for-offline-use) and the [offline limits](explanation/local-first.md#offline).
 
 ### Which browser should I use?
 
-[Browser capabilities and limits](explanation/local-first.md#what-this-costs-you).
+Any of the last two major versions of Chrome, Edge, Firefox, or Safari. See the [browser limits](explanation/local-first.md#what-this-costs-you).
 
 ### Can I change the theme?
 

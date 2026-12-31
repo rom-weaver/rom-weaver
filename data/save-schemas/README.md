@@ -403,9 +403,9 @@ The profiles expose only these fields. Checksums are repaired where the game has
 | GameCube | Final Fantasy Crystal Chronicles (GameCube) | 1 | Each character's gil, and artifacts to add |
 | GameCube | Fire Emblem: Path of Radiance | 1 | Gold and bonus experience in each used slot; level, experience, stat bonuses, weapon ranks, and weapon and item uses of the first units in the roster, up to 12 or the first gap |
 | GameCube | Luigi's Mansion | 1 | Health, money, coins, bills, gold bars, and New Game+ count in each used slot |
-| GameCube | Mario Kart: Double Dash!! | 1 | Kart, character, and feature unlocks, Grand Prix results, Time Trial records, and the record name |
+| GameCube | Mario Kart: Double Dash!! (Europe and USA) | 1 | Kart, character, and feature unlocks, Grand Prix results, Time Trial records, and the record name |
 | GameCube | Mario Party 4 | 1 | Board records, total stars, unlocks, and rumble |
-| GameCube | Mario Party 5 | 1 | Board records, total stars, unlocks, and rumble in each file |
+| GameCube | Mario Party 5 (USA) | 1 | Board records, total stars, unlocks, and rumble in each file |
 | GameCube | Mario Party 6 | 1 | Star Bank stars, board play counts, and rumble in each file |
 | GameCube | Paper Mario: The Thousand-Year Door | 1 | Coins, level, Star Points, Star Pieces, Shine Sprites, Piantas, and shop points in each used slot |
 | GameCube | Phantasy Star Online Episode I & II | 1 | Each character's meseta, bank meseta, and section ID |
@@ -423,7 +423,7 @@ The profiles expose only these fields. Checksums are repaired where the game has
 | GameCube | Super Mario Sunshine | 1 | Lives in each used slot |
 | GameCube | Super Monkey Ball | 1 | Minigame unlocks, extra continues, Play Points, practice floors, and high scores |
 | GameCube | Super Smash Bros. Melee | 1 | VS record counters and coin statistics |
-| GameCube | Tales of Symphonia | 1 | Gald, GRADE, each character's level and experience, and item counts |
+| GameCube | Tales of Symphonia (USA) | 1 | Gald, GRADE, each character's level and experience, and item counts |
 | GameCube | The Legend of Zelda: Four Swords Adventures | 1 | Cleared levels and stored fairies in each file |
 | GameCube | The Legend of Zelda: Majora's Mask (GameCube) | 2 | Core progress, equipment, quantities, items, masks, bottles, songs, and owl statues in one file |
 | GameCube | The Legend of Zelda: Ocarina of Time (GameCube) | 6 | Death count and 0–99 rupees in one file |

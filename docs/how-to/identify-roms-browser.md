@@ -1,12 +1,10 @@
 # Identify a ROM by checksum in the browser
 
-Use the browser ROM identifier to identify a ROM by checksum. Find its recorded game name, region, and revision when the identification data contains a match.
-
-Your file stays on your device.
+Use the browser ROM identifier to find a game's recorded name, region, and revision from its checksum (file fingerprint). Your file stays on your device.
 
 Already have a hash? [Search ROM checksums](search-rom-checksums-browser.md) without adding a file.
 
-Choose [Checksum](checksum-roms-browser.md) to calculate a file's hash and compare it with a published value. Choose the [Emulator](test-roms-in-browser.md) to run a supported game; successful playback does not establish that it is the exact ROM a patch requires.
+Use [Checksum](checksum-roms-browser.md) to compare a file against a published hash. Use the [Emulator](test-roms-in-browser.md) to test playback—a game starting does not prove it is the exact ROM a patch needs.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -23,17 +21,17 @@ Choose [Checksum](checksum-roms-browser.md) to calculate a file's hash and compa
 ## Identify a file
 
 1. Open [Identify](https://rom-weaver.com/identify-rom).
-2. Add one or more ROMs or supported archives, or choose them with **Choose ROMs or archives** on this page, or drop them here to open Identify with them. Each file gets its own result.
+2. Drop one or more ROMs or archives onto the page, or select **Choose ROMs or archives**. Each file gets its own result.
 3. Wait for identification to finish.
-4. Read the result on the ROM card. Its **Checks** drawer lists the checksums; switch from **Simple** to **Detailed** to add the **Identify** drawer. The switch shows both names and fills in the active one.
+4. Read the result on your ROM's card. Open **Checks** to see its checksums, or use the **Simple / Detailed** switch at the top of the panel (or in **Settings**) to turn on **Detailed** view and open the **Identify** section.
 
-An archive can produce several results. Each result names its member so you can tell which ROM it describes.
+An archive can produce several results. Each result shows the file's path inside the archive so you can tell which ROM it describes.
 
-An unknown ROM shows one neutral **No match** notice above its card, with its checksums still listed. It means no matching checksum was found in the available data. It does not prove that your file is corrupt. Homebrew, modified ROMs, and unlisted releases can be unknown.
+An unknown ROM shows a **No match** notice with its checksums still listed. That only means no matching record was found. It does not prove that your file is corrupt. Homebrew, modified ROMs, and unlisted releases often have no match.
 
-The card of a matched ROM also has a **ROM hack websites** section, closed by default. Its header has an icon for each link, and opening it shows one named row for each link. The links go to pages about that game. When no page is known, the section is named **Search for ROM hacks**. The links open site searches, and each carries a magnifier. The links open in a new tab.
+Matched games also include a **ROM hack websites** section (or **Search for ROM hacks** when no direct game page is listed) with links to pages or site searches for that game.
 
-If several records share the checksums, read every candidate. If identification data could not load, check your connection and select **Retry identification**. When only some ROMs in an archive could not be classified, the matched ones still show their results, and Retry identification runs the archive again.
+If several records share the same checksum, read every candidate. If identification data could not load, check your connection and select **Retry identification**. When only some ROMs in an archive could not be matched, the matched ones still appear, and **Retry identification** runs the archive again.
 
 <figure class="docs-screenshot">
   <picture data-docs-screenshot-theme="light">
@@ -66,25 +64,25 @@ This view is for inspection. It includes checksum-only matches and candidates fo
 
 ## Read a ROM header or write a fixed copy
 
-Open **ROM header** below the results to read a ROM's own header. To change one, see [Add or remove a ROM header](edit-rom-headers-browser.md).
+Open **ROM header** below the results to inspect a ROM's internal header (the info block stored inside the game file, like its title and region). To change one, see [Add or remove a ROM header](edit-rom-headers-browser.md).
 
 ## Make a RetroArch playlist
 
 1. Add the ROMs for one system and wait for Identify to finish.
-2. Open **Make a RetroArch playlist** below the results.
-3. Enter the **Database name**: RetroArch's name for the system, such as `Nintendo - Super Nintendo Entertainment System`. The playlist file takes this name.
-4. Enter the **Folder on the device**: the folder these files are in on the device that runs RetroArch, such as `/storage/roms/snes`.
-5. Select **Download `<database name>.lpl`**, then copy the `.lpl` file into RetroArch's playlists folder.
+2. Open **RetroArch playlist** below the results.
+3. Enter the **Database name** using RetroArch's system name, such as `Nintendo - Super Nintendo Entertainment System`. The playlist file uses this name.
+4. Enter the **Folder on the device** where these files live on your RetroArch device, such as `/storage/roms/snes`.
+5. Wait until the button changes from **Download playlist** to **Download `<database name>.lpl`**, then select it and copy the file into RetroArch's playlists folder.
 
-Each game appears under the name Identify found. Identify cannot name a file with no match. It also cannot name one with differently named matches, or one without exactly one ROM. The drawer lists those files and keeps the download off. Select **Replace the ROMs** and add the files without them, or select **List them under their file names**.
+Each matched game appears under the name Identify found. Identify cannot name a file with no match, conflicting game names, or an archive that holds more than one ROM. The playlist box lists those files and keeps the download disabled. Either remove them with each card's remove button, select **Replace the ROMs** at the top of the page to add only matched files, or check **List it under its file name** (or **List them under their file names**).
 
 ## Compare a checksum
 
-Open **Checks** on the ROM card. Compare the same algorithm with the value in the patch author's notes. Select a checksum row to copy it.
+Open **Checks** on the ROM card and compare the matching algorithm with the value in the patch's readme. Select any checksum row to copy it.
 
 For an archive, these checks describe the ROM inside it. A checksum for the ZIP itself is different.
 
-Some cards include variants, such as a ROM without its copier header. Compare the form the author specifies. If the values differ, follow [Fix a checksum error](fix-checksum-errors.md).
+Some cards also list variants, such as a copy without its copier header (an extra 512-byte header added by old cartridge backup devices). Compare the exact form the patch author specifies. If the values differ, follow [Fix a checksum error](fix-checksum-errors.md).
 
 For SHA-256 and other algorithms, or to compare a pasted value automatically, use [Checksum a ROM](checksum-roms-browser.md).
 

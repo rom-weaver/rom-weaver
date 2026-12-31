@@ -389,7 +389,7 @@ impl ContainerHandlerOperations for StreamContainerHandler {
                 &request.source,
                 self.descriptor.name,
                 filter,
-                64 * 1024,
+                0x1_0000,
                 |reader| Ok(rom_weaver_core::read_up_to(reader, max_len)?),
             )?,
             None => {

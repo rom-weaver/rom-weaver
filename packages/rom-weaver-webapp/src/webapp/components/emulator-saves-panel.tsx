@@ -19,6 +19,7 @@ import {
   deleteEmulatorStateSlot,
   importEmulatorSavePart,
   importPs2MemoryCard,
+  importReplacesStoredData,
   listEmulatorSaves,
   loadEmulatorSaveSlots,
   PS2_MEMORY_CARD_ID,
@@ -94,7 +95,7 @@ const extraSlots = (save: EmulatorSaveRecord) => save.slots?.filter((meta) => me
 const readForExport = async (gameId: string) => {
   const save = await readEmulatorSave(gameId);
   if (!(save && hasExportableSave(save))) throw new Error(NO_EXPORTABLE_SAVES_ERROR);
-  return extraSlots(save).length ? loadEmulatorSaveSlots(save) : save;
+  return loadEmulatorSaveSlots(save);
 };
 
 /** Raw SRAM and save states belong to one ROM, named by its SHA-1. */
@@ -195,10 +196,12 @@ type BackedUpEntryLookup = { includesSettings: boolean; save?: EmulatorSaveRecor
 const lookupBackedUpEntry = async (backup: EmulatorSaveBackup): Promise<BackedUpEntryLookup> => {
   const parsed = await parseEmulatorSaveBackup(backup);
   if (parsed.kind === "settings") return { includesSettings: true };
-  return { includesSettings: false, save: await readEmulatorSave(parsed.save.gameId) };
+  const stored = await readEmulatorSave(parsed.save.gameId);
+  const replaced = stored && importReplacesStoredData(stored, parsed.save);
+  return { includesSettings: false, save: replaced ? stored : undefined };
 };
 
-/** The stored saves a file's backups match, and whether it carries settings. Import reports unreadable backups. */
+/** The stored saves a file's backups would replace, and whether it carries settings. Import reports unreadable backups. */
 const findBackedUpSaves = async (file: File): Promise<SaveImportPreview> => {
   const backups = await readSaveBackups(file);
   const found = await Promise.allSettled(backups.map(lookupBackedUpEntry));

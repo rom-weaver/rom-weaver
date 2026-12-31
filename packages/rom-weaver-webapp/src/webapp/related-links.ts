@@ -99,6 +99,15 @@ const RELATED_LINKS: Record<string, RelatedEntry> = {
   "docs/play-roms": {
     tools: [{ labelId: "ui.docs.toolTest", view: "test" }],
   },
+  "docs/emulator-saves": {
+    tools: [{ labelId: "ui.docs.toolTest", view: "test" }],
+  },
+  "docs/play-from-folder-or-server": {
+    tools: [{ labelId: "ui.docs.toolTest", view: "test" }],
+  },
+  "docs/test-patched-roms": {
+    tools: [{ labelId: "ui.docs.toolApply", view: "patcher" }],
+  },
   "docs/checksum-roms-browser": {
     tools: [{ labelId: "ui.docs.toolChecksum", view: "checksum" }],
   },
@@ -223,15 +232,6 @@ const RELATED_LINKS: Record<string, RelatedEntry> = {
     // The page's own buttons already link Apply and the docs home.
     guide: { slug: "docs/faq" },
     tools: [{ labelId: "ui.related.testTool", view: "test" }],
-  },
-  identify: {
-    tools: [
-      {
-        hintId: "ui.related.hintCarriesSelection",
-        labelId: "ui.related.useRomInApply",
-        view: "patcher",
-      },
-    ],
   },
 };
 

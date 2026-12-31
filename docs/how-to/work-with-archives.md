@@ -9,7 +9,6 @@ For the browser, use [Extract files](extract-files-browser.md) or [Compress](con
 
 - [Extract an archive](#extract-an-archive)
 - [Convert one archive format to another](#convert-one-archive-format-to-another)
-- [Use an archive pipeline](#use-an-archive-pipeline)
 - [Create a ZIP or 7z](#create-a-zip-or-7z)
 - [Convert a ROM or disc image](#convert-a-rom-or-disc-image)
 - [Compress a ROM or disc image instead](#compress-a-rom-or-disc-image-instead)
@@ -23,6 +22,7 @@ For the browser, use [Extract files](extract-files-browser.md) or [Compress](con
   - [Check a CHD](#check-a-chd)
   - [Extract an ISO from RVZ](#extract-an-iso-from-rvz)
   - [Convert a 3DS CIA to CCI](#convert-a-3ds-cia-to-cci)
+- [Use an archive pipeline](#use-an-archive-pipeline)
 - [Look up what is supported](#look-up-what-is-supported)
 
 <!-- END doctoc -->
@@ -33,7 +33,7 @@ For the browser, use [Extract files](extract-files-browser.md) or [Compress](con
 rom-weaver extract --input patches.7z --output extracted-patches
 ```
 
-Gzip, Bzip2, XZ, Zstandard, and LZ4 inputs each contain one compressed stream. rom-weaver writes the decoded file inside the output directory. If that file is an archive, nested extraction continues unless you pass `--no-nested-extract`.
+Single-file compressed formats (`.gz`, `.bz2`, `.xz`, `.zst`, `.lz4`) unpack the file inside. If that file is itself an archive (like `.tar.gz`), `rom-weaver` unpacks it too unless you add `--no-nested-extract`.
 
 ## Convert one archive format to another
 
@@ -41,38 +41,7 @@ Gzip, Bzip2, XZ, Zstandard, and LZ4 inputs each contain one compressed stream. r
 rom-weaver convert patches.rar --output patches.7z
 ```
 
-The new archive holds every file the old one did, under the same paths. To convert into a disc or ROM format instead, see [Convert a ROM or disc image](#convert-a-rom-or-disc-image).
-
-## Use an archive pipeline
-
-Write one extracted member to stdout:
-
-```sh
-rom-weaver extract games.zip --select game.nes -o - > game.nes
-```
-
-Use a new destination: the shell opens `game.nes` before extraction starts. Never redirect onto the input archive.
-
-In Bash, enable pipeline failure reporting, then convert a single-file archive without managing an intermediate file:
-
-```sh
-set -o pipefail
-rom-weaver extract game.zip -o - | rom-weaver compress - -f 7z -o game.7z
-```
-
-The new archive names the piped file `stdin.bin`. To keep the ROM filename, supply `--stdin-name`:
-
-```sh
-rom-weaver compress - --stdin-name game.nes -o game.7z < game.nes
-```
-
-To send compressed bytes to another tool, give an explicit format:
-
-```sh
-rom-weaver compress game.nes -f zip -o - | rom-weaver checksum - --digest -a sha1
-```
-
-`checksum` opens the ZIP automatically, so this checks the ROM bytes. Add `--no-extract` to checksum the ZIP bytes. See the [binary pipeline reference](../reference/cli.md#binary-pipelines) for temporary disk use and output restrictions.
+The new archive keeps every file and folder from the old one. To convert into a disc or ROM format instead, see [Convert a ROM or disc image](#convert-a-rom-or-disc-image).
 
 ## Create a ZIP or 7z
 
@@ -82,7 +51,7 @@ rom-weaver compress --input my-release --output my-release.zip
 
 ZIP accepts `store`, `deflate`, or `zstd`; 7z uses LZMA2. Pass `--codec` to choose, or leave it out for the default.
 
-Those two are the only general-purpose archive formats rom-weaver can create. ZIPX, RAR, TAR and its variants, Gzip, Bzip2, XZ, Zstandard, and LZ4 can be opened but not written. Converting *into* one of them is not possible.
+Those two are the only general-purpose archive formats `rom-weaver` can create. ZIPX, RAR, TAR and its variants, Gzip, Bzip2, XZ, Zstandard, and LZ4 can be opened but not written, so converting *into* them is not possible.
 
 ## Convert a ROM or disc image
 
@@ -92,7 +61,7 @@ Name the file you have and the file you want. The output extension sets the form
 rom-weaver convert game.cso --output game.chd
 ```
 
-The input can be compressed, or inside an archive. rom-weaver unpacks it to a temporary directory and writes the new format. The input stays unchanged. More examples:
+The input can be compressed or inside an archive. `rom-weaver` unpacks it to a temporary folder and writes the new format without changing the input. More examples:
 
 ```sh
 rom-weaver convert game.wbfs --output game.rvz
@@ -107,24 +76,27 @@ If an archive holds more than one ROM, pick one with `--select`:
 rom-weaver convert collection.7z --select 'Game (USA).cue' --output game.chd
 ```
 
-A conversion that makes no sense stops and lists the formats the file can become. The [convert reference](../reference/cli.md#convert) has every output and what it accepts. To change a patch's format, see [Convert a patch to another format](cli-create.md#convert-a-patch-to-another-format).
+If a conversion is not supported for that file, the command stops and lists the formats it can become. The [convert reference](../reference/cli.md#convert) lists every output and what it accepts. To change a patch's format, see [Convert a patch to another format](cli-create.md#convert-a-patch-to-another-format).
 
 ## Compress a ROM or disc image instead
 
-An archive is not the same thing as a compressed disc image. For a smaller file that an emulator or console loader boots, use one of these instead of a ZIP:
+An archive is not the same as a compressed disc image. For a smaller file that an emulator or console loader can run directly, use one of these instead of a ZIP:
 
-- CHD, RVZ, WBFS, Z3DS, CSO, or ZSO
-- A trim
+- CHD (CD/DVD consoles such as PS1, PS2, Dreamcast, Saturn, and Sega CD)
+- RVZ or WBFS (GameCube and Wii)
+- Z3DS (Nintendo 3DS)
+- CSO (PSP) or ZSO (PlayStation 2)
+- A trim (cartridge ROMs such as GBA, DS, and 3DS)
 
 ### Create a CHD from a CUE/BIN set
 
-Pass the `.cue` sheet, not the `.bin` tracks. rom-weaver reads the track files named by the sheet and writes one CHD:
+Pass the `.cue` sheet (a text file listing the disc's tracks), not the `.bin` tracks. `rom-weaver` reads the track files listed in the sheet and writes one CHD:
 
 ```sh
 rom-weaver compress --input disc.cue --output disc.chd
 ```
 
-Keep the CUE and BIN files together until the command finishes. The output CHD contains the disc tracks, so it replaces the set only when the emulator you use supports CHD.
+Keep the `.cue` and `.bin` files in the same folder until the command finishes. The output CHD holds all disc tracks, so replace the original files only if your emulator supports CHD.
 
 ### Create a CSO or ZSO from an ISO
 
@@ -135,13 +107,13 @@ rom-weaver compress --input psp-game.iso --output psp-game.cso
 rom-weaver compress --input ps2-game.iso --output ps2-game.zso
 ```
 
-For a CUE and BIN with one data track, use `convert` with the `.cue` instead. To get the ISO back, extract the file:
+Only single-track `.iso` discs work with CSO or ZSO—multi-track CDs with audio tracks must use CHD instead (convert from the `.cue` sheet). To get the ISO back, extract the file:
 
 ```sh
 rom-weaver extract --input psp-game.cso --output psp-files
 ```
 
-[CSO and ZSO output](../reference/formats.md#cso-and-zso-output) lists the block sizes, levels, and limits.
+[CSO and ZSO output](../reference/formats.md#cso-and-zso-output) lists block sizes, compression levels, and limits.
 
 ### Create a WBFS from a Wii disc
 
@@ -157,7 +129,7 @@ To convert directly from an RVZ, WIA, GCZ, or zipped Wii disc instead, use `conv
 rom-weaver convert wii-game.rvz --output RSBE01.wbfs
 ```
 
-Outputs larger than 4 GiB minus 32 KiB split into `.wbfs`, `.wbf1`, ... for FAT32. Keep all parts together in the same folder. To get the ISO back, extract the `.wbfs`:
+Outputs larger than 4 GiB minus 32 KiB automatically split into `.wbfs`, `.wbf1`, ... for FAT32 drives. Keep all parts together in the same folder. To get the ISO back, extract the `.wbfs`:
 
 ```sh
 rom-weaver extract --input RSBE01.wbfs --output wii-files
@@ -165,21 +137,21 @@ rom-weaver extract --input RSBE01.wbfs --output wii-files
 
 ### Extract a CHD
 
-Extract the CHD to a new directory:
+Extract a CHD to a new folder:
 
 ```sh
 rom-weaver extract --input disc.chd --output disc-files
 ```
 
-The disc inside the CHD decides which files you get. The names come from the CHD filename:
+The disc inside the CHD decides which files you get, named after the CHD filename:
 
 | Disc | Files in `disc-files` |
 | --- | --- |
 | DVD | `disc.iso` |
-| CD | `disc.cue` and one `disc.bin` that holds every track |
+| CD | `disc.cue` and one `disc.bin` holding every track |
 | Dreamcast GD-ROM | `disc.gdi` and one `disc (Track N).bin` per track |
 
-For a CD, this matches Extract in the browser with **Split BIN by track** off. To get one BIN per track, add `--split-bin`:
+For a CD, this writes a `.cue` and one merged `.bin` file by default. Add `--split-bin` to write one `.bin` file per track instead:
 
 ```sh
 rom-weaver extract --input disc.chd --split-bin --output disc-tracks
@@ -187,86 +159,117 @@ rom-weaver extract --input disc.chd --split-bin --output disc-tracks
 
 This writes `disc.cue`, `disc (Track 1).bin`, `disc (Track 2).bin`, and so on. `--split-bin` works only on CD CHDs; see the [CLI reference](../reference/cli.md#reaching-inside-archives).
 
-Keep the CUE or GDI sheet in the same folder as its BIN files, and open the sheet in your emulator.
+Keep the `.cue` or `.gdi` sheet in the same folder as its `.bin` files, and open the sheet in your emulator.
 
-To check either command, extract the [practice disc](../samples/compressed-disc/practice-disc.chd). It is a CD with one track, so you get one BIN of 32,768 bytes with SHA-1 `ba1af47af57aed5590c30358f4b7dc247cf26e94`.
+To test either command, extract the [practice disc](../samples/compressed-disc/practice-disc.chd). It is a single-track CD, so you get one `.bin` of 32,768 bytes with SHA-1 `ba1af47af57aed5590c30358f4b7dc247cf26e94`.
 
 ### Merge or split a CUE or GDI disc
 
-Pass the sheet to `extract`, with its BIN files in the same folder. This writes one BIN and a CUE:
+Pass the `.cue` or `.gdi` sheet to `extract`, with its `.bin` files in the same folder, to merge the tracks into one `.bin` and a `.cue`:
 
 ```sh
 rom-weaver extract --input disc.cue --output merged
 ```
 
-To write one BIN per track instead, add `--split-bin`:
+Add `--split-bin` to write one `.bin` file per track instead:
 
 ```sh
 rom-weaver extract --input disc.cue --split-bin --output tracks
 ```
 
-The files take the sheet's name, and your source files stay as they are. A `.gdi` input gives a CUE when merged and stays a GDI when split. Some Dreamcast emulators may only load a GDI with one file per track.
+The output files take the sheet's name, and your source files stay untouched. A `.gdi` input becomes a `.cue` when merged and stays a `.gdi` when split (some Dreamcast emulators only load `.gdi` discs with one file per track).
 
-A CUE with several tracks in one BIN needs `INDEX 00` lines for audio-track gaps. Without them, each gap stays at the end of the previous track. The split files may then not match Redump checksums.
+To split a multi-track CUE/BIN disc into separate track files that match Redump verification databases, the `.cue` file needs `INDEX 00` pre-gap markers (lines marking silent gaps before audio tracks). Without them, each gap stays at the end of the previous track and the split checksums may not match Redump.
 
 ### Extract a PlayStation PBP
 
-A PS1 `.pbp` extracts to a CUE and one BIN:
+A PlayStation 1 `.pbp` extracts to a `.cue` and one `.bin`:
 
 ```sh
 rom-weaver extract --input game.pbp --output game-disc
 ```
 
-Add `--split-bin` to get one BIN per track, named `game (Track 1).bin` and so on. A PBP with several discs gives one set per disc: `game.disc01`, `game.disc02`, and so on.
+Add `--split-bin` to get one `.bin` per track, named `game (Track 1).bin` and so on. A multi-disc PBP writes one set per disc: `game.disc01`, `game.disc02`, and so on.
 
 ### Create a PlayStation PBP
 
-Compress one PlayStation 1 CUE/BIN disc to a PBP:
+Compress one PlayStation 1 CUE/BIN disc to a `.pbp`:
 
 ```sh
 rom-weaver compress --input disc.cue --format pbp --output game.pbp
 ```
 
-For a multi-disc game, pass each disc's CUE sheet in disc order:
+For a multi-disc game, pass each disc's `.cue` sheet in disc order:
 
 ```sh
 rom-weaver compress --input disc1.cue --input disc2.cue --format pbp --output game.pbp
 ```
 
-Each input must be a raw MODE2/2352 PlayStation 1 disc. A `.cue` needs a MODE2/2352 track 1 and only AUDIO tracks after it. A `.cue` also needs every referenced track file. A raw `.bin` must also be identified as PlayStation 1. PBP holds one to five discs.
+Use standard PlayStation 1 `.cue`/`.bin` disc images (one data track followed only by audio tracks, with all referenced `.bin` files present). If your game is in `.chd` or `.pbp` format, convert it back to `.cue`/`.bin` first. A single `.bin` must be recognized as PlayStation 1. PBP holds one to five discs.
 
 ### Check a CHD
 
-Check that a CHD still matches the checksums stored in its header. This writes no file:
+Check that a CHD still matches the checksums stored in its header without writing any files:
 
 ```sh
 rom-weaver verify --input disc.chd
 ```
 
-A differential CHD also needs its parent: add `--parent parent.chd`. See [`verify`](../reference/cli.md#verify) for what a failure reports.
+A differential CHD (one that only stores changes from a base disc) also needs its parent file: add `--parent parent.chd`. See [`verify`](../reference/cli.md#verify) for what a failure reports.
 
 ### Extract an ISO from RVZ
 
-Convert the RVZ to an ISO:
+Convert an RVZ back to an uncompressed ISO:
 
 ```sh
 rom-weaver convert game.rvz --output game.iso
 ```
 
-Use RVZ for Dolphin-compatible GameCube and Wii libraries; use the ISO when another tool requires an uncompressed disc image.
+Use RVZ for Dolphin-compatible GameCube and Wii libraries, and ISO when another tool needs an uncompressed disc image.
 
 ### Convert a 3DS CIA to CCI
 
-Convert a decrypted `.cia` package to a `.cci` cartridge image:
+Convert a decrypted `.cia` (an installable 3DS package) to a `.cci` cartridge image (often renamed `.3ds` so emulators run it directly):
 
 ```sh
 rom-weaver convert game.cia --output game.cci
 ```
 
-Encrypted packages, updates, and downloadable content fail with an error that names the reason. The [format reference](../reference/formats.md#cia-to-cci) lists the limits.
+Encrypted packages, updates, and DLC fail with an error naming the reason. The [format reference](../reference/formats.md#cia-to-cci) lists the limits.
 
-See [Choosing a compression format](../explanation/compression-formats.md) for which container fits which platform and when trimming beats compressing.
+See [Choosing a compression format](../explanation/compression-formats.md) for which container fits which console and when trimming beats compressing.
+
+## Use an archive pipeline
+
+Write one extracted file to stdout:
+
+```sh
+rom-weaver extract games.zip --select game.nes -o - > game.nes
+```
+
+Use a new output filename—the shell opens `game.nes` before extraction starts, so never redirect onto the input archive.
+
+In Bash, enable `pipefail` so errors stop the pipeline, then repack a single-file archive without creating a temporary file:
+
+```sh
+set -o pipefail
+rom-weaver extract game.zip -o - | rom-weaver compress - -f 7z -o game.7z
+```
+
+The new archive names the piped file `stdin.bin`. Pass `--stdin-name` to keep the original ROM filename:
+
+```sh
+rom-weaver compress - --stdin-name game.nes -o game.7z < game.nes
+```
+
+To pipe compressed bytes to another command, specify the format with `-f`:
+
+```sh
+rom-weaver compress game.nes -f zip -o - | rom-weaver checksum - --digest -a sha1
+```
+
+`checksum` opens the ZIP automatically, so this hashes the ROM bytes inside. Add `--no-extract` to hash the ZIP file itself. See the [binary pipeline reference](../reference/cli.md#binary-pipelines) for temporary disk space and output rules.
 
 ## Look up what is supported
 
-[Supported formats](../reference/formats.md#container-and-compression-formats) is the authoritative table: every container, its aliases and extensions, whether rom-weaver can probe, extract, or create it, and the `--codec` values each output accepts. It covers the specialized disc and ROM containers this page leaves out.
+[Supported formats](../reference/formats.md#container-and-compression-formats) is the complete reference table: every container, its aliases and extensions, whether `rom-weaver` can probe, extract, or create it, and the `--codec` values each format accepts.

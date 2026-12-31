@@ -1,6 +1,6 @@
 # Jogar e testar ROMs no navegador
 
-Jogue ROMs locais e jogos com patch no navegador com o emulador do rom-weaver, sem uploads nem conta. Os saves ficam no seu navegador.
+Jogue ROMs locais e jogos com patch no navegador com o emulador integrado do rom-weaver, sem envios nem conta. Os saves ficam no seu navegador.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -17,7 +17,7 @@ Jogue ROMs locais e jogos com patch no navegador com o emulador do rom-weaver, s
 
 ## Plataformas compatíveis
 
-O emulador do navegador usa o EmulatorJS e joga games destes sistemas:
+O emulador do navegador roda jogos destes sistemas:
 
 - Nintendo: NES, Famicom Disk System, SNES, Game Boy, Game Boy Color, GBA, Virtual Boy, Nintendo 64, DS, 3DS, GameCube e Wii.
 - Sega: Master System, Game Gear, Mega Drive, 32X e Saturn.
@@ -32,15 +32,15 @@ Para Dreamcast ou Sega CD, você precisa de um emulador dessa plataforma. Conver
 ## Carregar uma ROM
 
 1. Abra o [ROM Emulator](https://rom-weaver.com/rom-emulator).
-2. Solte uma ROM em **Load a game** ou selecione essa área para escolher um arquivo.
-3. Se o player mostrar **START GAME**, selecione-o. Em dispositivos de toque, esse toque pode ser necessário antes da reprodução começar.
-4. Use a barra de controle abaixo do jogo, ou acima dele em um dispositivo de toque. **Menu** pausa o jogo e abre ao lado dele. Selecione **Continuar**, ou **Menu** de novo, para voltar.
+2. Solte uma ROM em **Load a game** ou selecione essa área para escolher um arquivo. Um ZIP ou 7z também funciona — se contiver vários jogos, escolha um. Uma folha `.cue` e seus arquivos de trilha `.bin` contam como uma única opção.
+3. Se o player mostrar **START GAME**, selecione-o.
+4. Use a barra de controle ao lado do jogo para salvar, abrir ou entrar no **Menu**. O Menu pausa o jogo. Selecione **Continuar** para voltar.
 
-O menu tem as seções **Jogo**, **Estados salvos**, **Jogo salvo**, **Imagem**, **Captura**, **Controles**, **Trapaças** e **Opções do core**. Um player estreito escolhe a seção em uma lista. A busca encontra ajustes em todas elas.
+O jogo pausa quando você sai da página ou bloqueia a tela, e continua ao voltar. Se o Safari ficar sem som depois disso, toque uma vez. No iPhone e no iPad, o jogo mantém o som no modo silencioso.
 
-O jogo pausa com o som quando você muda para outro app ou aba ou bloqueia a tela, e continua ao voltar. No iPhone e no iPad, mantém o som no modo silencioso.
+**Menu** tem as seções **Jogo**, **Estados salvos**, **Jogo salvo**, **Imagem**, **Captura**, **Controles**, **Trapaças** e **Opções do core**. **Buscar opção** pesquisa em todas elas.
 
-Você também pode adicionar um arquivo ZIP ou 7z. O rom-weaver mostra o progresso da extração e abre uma ROM compatível do arquivo. Um CHD de PlayStation, Mega Drive ou Genesis abre sem extração, assim como um CHD de PlayStation 2. Um CHD identificado como Sega CD ou Mega-CD não tem núcleo incluído e não é jogado.
+CHDs de PlayStation, PlayStation 2 e Mega Drive (Genesis) abrem diretamente; CHDs de outros consoles, incluindo Saturn, são extraídos primeiro. Um CHD identificado como Sega CD ou Mega-CD não tem núcleo incluído e não roda aqui.
 
 Se precisar de um arquivo de prática, abra o [ROM Emulator guiado](https://rom-weaver.com/rom-emulator?guide=play). Ele carrega uma ROM homebrew pequena de NES deste projeto.
 
@@ -54,13 +54,17 @@ Para testar uma ROM com patch online, envie o resultado do Aplicar direto para o
 4. Jogue o suficiente para exercitar o conteúdo modificado.
 5. Volte ao Aplicar e baixe o resultado se ainda não baixou.
 
-**Abrir o emulador depois de aplicar** pode abrir o emulador automaticamente ou ocultar o botão dele. O Aplicar pula o teste automático em plataformas não compatíveis. O botão desativado nomeia a plataforma não suportada.
+**Abrir o emulador depois de aplicar** pode abrir o emulador automaticamente ou ocultar o botão dele. O Aplicar pula o teste automático em plataformas não compatíveis. O botão desativado nomeia a plataforma não suportada. Use **Baixar depois de aplicar** para escolher se o Aplicar baixa o resultado automaticamente.
 
 Um teste de emulador não prova que todas as partes de um patch funcionam. Mantenha o original limpo e teste os caminhos importantes no hardware de destino quando possível. Para confirmar o dump exato, use [Checksum de arquivo](../../how-to/checksum-roms-browser.md) ou [Identificar](../../how-to/identify-roms-browser.md) (ambos em inglês); um jogo que inicia não prova o checksum.
 
 ## Saves e gravação
 
+O rom-weaver guarda dois tipos de progresso: **save states** (capturas instantâneas do emulador no seu momento exato) e **saves do jogo** (saves feitos dentro do próprio jogo, muitas vezes chamados de SRAM).
+
 **Salvar** na barra do player guarda um save state no próximo slot livre. Quando os nove slots estão ocupados, **Salvar** substitui o slot contornado. Selecione **Abrir** para ver os slots como imagens e escolha uma imagem para voltar a ela. **Desfazer** reverte uma gravação, abertura ou exclusão.
+
+Observação: o rom-weaver 0.30.0 atualizou seus motores de emulador (cores), então save states de uma versão anterior podem não carregar, mas os saves feitos dentro do jogo não são afetados.
 
 Em **Estados salvos**, você pode selecionar o nome de um slot para substituí-lo, baixá-lo ou excluí-lo. **Salvar aqui depois** define onde a próxima gravação escreve. **Onde você parou** guarda o ponto salvo pelo último **Parar**. **Carregar um arquivo de estado** carrega um estado baixado. Os atalhos do emulador usam os mesmos slots.
 
@@ -70,7 +74,7 @@ Save states e SRAM ficam neste navegador. Cada save usa o SHA-1 da ROM como iden
 
 ## Exportar e restaurar saves
 
-Exporte um save antes de limpar os dados do navegador ou mudar para outro navegador.
+Exporte um save antes de limpar os dados do navegador ou mudar para outro navegador. Os saves feitos dentro dos jogos de Nintendo 3DS ficam em pastas e não aparecem em **Saves do emulador**.
 
 1. Carregue a ROM na [página do ROM Emulator](https://rom-weaver.com/rom-emulator).
 2. Crie um save state pela barra do player ou salve dentro do jogo.
@@ -80,7 +84,9 @@ Exporte um save antes de limpar os dados do navegador ou mudar para outro navega
 
 Para restaurar o save em um navegador que tenha a mesma ROM, abra **Configurações** → **Saves e armazenamento**, selecione **Importar save**, escolha o ZIP exportado pelo rom-weaver e selecione **Importar**. Confirme que o nome da ROM e o SHA-1 aparecem em **Saves do emulador** e carregue a mesma ROM no emulador. O save do jogo carrega automaticamente; para um save state, selecione **Abrir** na barra do player e depois a imagem do slot.
 
-**Saves e armazenamento** também aceita a exportação JSON sem compressão mais antiga. Com **Exportar todos os saves**, você guarda todos os saves. Mantenha o ZIP separado dos dados do navegador. Ele contém um backup JSON por jogo. Um jogo cujo save não pode ser exportado fica de fora, e o painel mostra o nome dele. Importe o ZIP para restaurar todos os saves dele; a página diz quantos foram importados. Você também pode soltar um ZIP ou JSON exportado em qualquer página: **Saves e armazenamento** abre com o arquivo pronto para importar.
+Um backup só substitui o save do jogo se contiver um. Se contiver apenas save states, o save do jogo é mantido. Os slots ausentes do backup também permanecem neste dispositivo. Isso vale para cópias em conflito: para cada slot já neste dispositivo, o estado mais recente vence (e se faltar o horário de salvamento em um dos dois, o dispositivo mantém o estado local).
+
+**Saves e armazenamento** também aceita a exportação JSON sem compressão mais antiga. Para fazer backup de todos os jogos, selecione **Exportar saves e configurações** (sem ajustes personalizados do emulador, o botão mostra **Exportar todos os saves**). O ZIP guarda um backup JSON por jogo, além de configurações, controles, substituições e trapaças; jogos que não podem ser exportados ficam de fora e o painel mostra o nome deles. Você também pode soltar um ZIP ou JSON exportado em qualquer página: **Saves e armazenamento** abre com o arquivo pronto para importar.
 
 ## Tela cheia e outros recursos
 

@@ -1,3 +1,5 @@
+import { useCandidateSelection } from "./candidate-selection.tsx";
+import { useInputSelectionHandler } from "./input-selection-handler.ts";
 import { describeAgentSource, useAgentWorkflow } from "../../webapp/agent/workflow-registry.ts";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { setWorkbenchActivity } from "../../lib/activity-store.ts";
@@ -33,6 +35,8 @@ import {
   useEmulatorSession,
   type EmulatorSessionEntry,
 } from "./emulator-session-store.ts";
+import { RemoteLaunchNotice } from "./remote-launch-notice.tsx";
+import { reconcileRemoteLaunch, useRemoteLaunchSync } from "./remote-launch-sync.ts";
 import { createEmulatorGameIdentity } from "./components/emulator-document.ts";
 import { EmulatorPlayerArea, PlayerHeaderButtons } from "./emulator-player.tsx";
 import { usePlayerToast } from "./emulator-player-toast.tsx";
@@ -101,6 +105,7 @@ import { useRomWeaverAssetBaseUrl, useRomWeaverSettings, useUiLocalizer } from "
 import { getErrorCode } from "../../presentation/errors.ts";
 import type { RemoteEntry } from "../../lib/remote/remote-directory.ts";
 import { rememberRemoteKept } from "../../lib/remote/remote-kept.ts";
+import { readSaveSyncNotice, subscribeSaveSyncNotice } from "../../lib/remote/save-sync-state.ts";
 import { keepTestRom } from "../../storage/browser/kept-roms.ts";
 import type { LocalFolderRomEntry } from "../../storage/browser/local-folder-index.ts";
 import { reconcileLocalFolderSavesOnLaunch } from "../../storage/browser/local-folder-save-sync.ts";
@@ -125,6 +130,8 @@ const TEST_SAMPLE_ASSET = "hello-world.nes";
 const TEST_ACTIVITY_KEY = "test";
 /** `failedSave` of the report that Stop left the game running. */
 const STOP_FAILURE = "stop";
+/** Longest age at which a sync failure is still shown to a mounting player. */
+const SYNC_NOTICE_FRESH_MS = 30_000;
 const isMsu1Sidecar = (file: File) => /\.(msu|pcm|msu1)$/i.test(file.name);
 
 const shouldKeepRom = (keepingEnabled: boolean, alwaysKept: Pick<WeakSet<File>, "has">, file: File) =>
@@ -708,7 +715,27 @@ const EmulatorTestView = ({
   // What to tell the running game's player about the stored save it did not start with.
   const [saveNotice, setSaveNotice] = useState<{ saveId: string; kind: keyof typeof SAVE_NOTICES }>();
   const saveId = currentIdentity?.saveId;
+  const remoteLaunch = useRemoteLaunchSync({
+    core: coreOfGame(currentGame),
+    entryId: currentGame?.id,
+    fileName: currentGame?.fileName,
+    saveId,
+  });
+  const { markSynced: markLaunchSynced } = remoteLaunch;
   const playerToast = usePlayerToast(saveId);
+  // A ref, because a language change MUST NOT register the running player again.
+  const localizerRef = useLatestRef(localizer);
+  const { showToast } = playerToast;
+  // A save that did not sync, whether while playing or just before this player mounted.
+  useEffect(() => {
+    const show = () => {
+      const notice = readSaveSyncNotice();
+      if (!(notice && saveId) || notice.saveId !== saveId || Date.now() - notice.at > SYNC_NOTICE_FRESH_MS) return;
+      showToast(localizerRef.current.message(notice.messageId, notice.values));
+    };
+    show();
+    return subscribeSaveSyncNotice(show);
+  }, [localizerRef, saveId, showToast]);
   const romSha1 = currentIdentity?.checksum;
   const currentGameName = currentIdentity?.gameName;
   const pendingMsu1Files = currentGame?.pendingMsu1Files;
@@ -775,8 +802,6 @@ const EmulatorTestView = ({
     window.addEventListener("message", coreError);
     return () => window.removeEventListener("message", coreError);
   }, [saveId]);
-  // A ref, because a language change MUST NOT register the running player again.
-  const localizerRef = useLatestRef(localizer);
   // A ref, because the stopped game is read further down, after the player's state.
   const takeResumeStateRef = useRef<(entryId: string | undefined) => Uint8Array | undefined>(undefined);
   const registerPlayerFrame = useCallback(
@@ -952,6 +977,21 @@ const EmulatorTestView = ({
     setLoadProgress(null);
   }, []);
 
+  const { cancelSelection, candidateSelectionDialog, selectFile } = useCandidateSelection({
+    onCancelSelection: stopLoading,
+  });
+  // Only a ZIP with no ROM asks for several entries. Taking them all, unasked, leaves the load to report that,
+  // where declining would report a cancelled selection.
+  useInputSelectionHandler(
+    "test",
+    (request) => {
+      if (!request.multiSelect) return selectFile(request);
+      const ids = request.candidates.map((candidate) => candidate.id);
+      return Promise.resolve({ id: ids[0] as string, ids });
+    },
+    active,
+  );
+
   const handleFiles = useCallback(
     async (
       files: File[],
@@ -975,6 +1015,8 @@ const EmulatorTestView = ({
         });
         return false;
       }
+      // A dialog left open for the earlier load would cancel this one when closed.
+      cancelSelection();
       loadAbortControllerRef.current?.abort();
       const abortController = new AbortController();
       loadAbortControllerRef.current = abortController;
@@ -1064,6 +1106,9 @@ const EmulatorTestView = ({
           { core, fileName: loaded.fileName, saveId: loadedSaveId },
           stopIfCancelled,
         );
+        await reconcileRemoteLaunch({ core, fileName: loaded.fileName, saveId: loadedSaveId });
+        stopIfCancelled();
+        markLaunchSynced(entry.id);
         const held = await readPendingTestSaves();
         stopIfCancelled();
         const saveCore = getSaveTargetCore(core, loaded.platform);
@@ -1104,7 +1149,7 @@ const EmulatorTestView = ({
         endLoad();
       }
     },
-    [loadedGameRef, localizer, setPreviewOnlyGameId, setSaveWarnings, stopLoading],
+    [cancelSelection, loadedGameRef, localizer, markLaunchSynced, setPreviewOnlyGameId, setSaveWarnings, stopLoading],
   );
   // A drop can carry a ROM and its battery save together; the save rides along with the ROM.
   // A save dropped alone waits for the next ROM, like a save the Save editor hands over. It survives a
@@ -1340,6 +1385,7 @@ const EmulatorTestView = ({
     restartCurrentGameWithSave(entryId);
   };
   const unloadGame = () => {
+    cancelSelection();
     loadAbortControllerRef.current?.abort();
     loadAbortControllerRef.current = null;
     if (currentGame) disposeEntry(currentGame.id);
@@ -1349,7 +1395,7 @@ const EmulatorTestView = ({
     setLoadProgress(null);
   };
 
-  const stoppedGame = useStoppedGame({
+  const stoppedPlayer = useStoppedGame({
     busy,
     checksum: romSha1,
     core: currentGame?.core,
@@ -1371,6 +1417,8 @@ const EmulatorTestView = ({
     saveId,
     storageEnabled,
   });
+  // The player waits for both: the stopped view's lookup and the server's saves.
+  const stoppedGame = remoteLaunch.gate(stoppedPlayer);
   const { stop: stopGame } = stoppedGame;
   takeResumeStateRef.current = stoppedGame.takeResumeState;
 
@@ -1487,6 +1535,7 @@ const EmulatorTestView = ({
 
   return (
     <div className="emulator-test-view">
+      {candidateSelectionDialog}
       {sampleTutorialActive ? (
         <SampleTutorial
           download={{ href: resolveAssetUrl(assetBaseUrl, TEST_SAMPLE_ASSET), name: TEST_SAMPLE_ASSET }}
@@ -1628,12 +1677,13 @@ const EmulatorTestView = ({
                 menuSlot={copySlot}
                 onDismissed={() => playerToast.showToast(localizer.message("ui.player.copyFromMenu"))}
                 playerFrame={offerSlot}
-                saveId={saveId}
+                saveId={remoteLaunch.syncedSaveId}
               />
               <SaveStorageOffNotice storageEnabled={settings.emulatorSaveStorageEnabled !== false} />
               <SaveLoadMessage message={saveReport.saveMessage} />
               <SaveWarningsNotice warnings={saveReport.shownSaveWarnings} />
               <PlayerLoadNotice status={playerLoad} />
+              <RemoteLaunchNotice syncing={remoteLaunch.syncing} />
               <EmulatorPlayerArea
                 blocked={webglBlocked}
                 core={currentCore}

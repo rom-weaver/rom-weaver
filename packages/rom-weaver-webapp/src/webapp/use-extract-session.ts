@@ -83,6 +83,11 @@ const layOutExtractedSet = async (
   return { base, created: layout.created, discs, layoutWarnings: layout.warnings, outputs: layout.outputs, split };
 };
 
+type SelectDisc = (
+  localizer: Localizer,
+  outputs: PublicOutput[],
+) => Promise<{ outputs: PublicOutput[]; warnings: string[] } | undefined>;
+
 type WrittenSet = { set: ExtractedSet; warnings: string[] };
 
 /** The files a source extracts to, in the chosen BIN layout. Null once a newer run replaced this one. */
@@ -90,6 +95,7 @@ const writeExtractedSet = async (
   localizer: Localizer,
   request: Parameters<typeof extractFile>[1],
   isStale: () => boolean,
+  selectDisc?: SelectDisc,
 ): Promise<WrittenSet | null> => {
   const { companions, file, onProgress, signal, splitBin } = request;
   // A loose sheet describes its own disc. It extracts only when every track file is there.
@@ -103,19 +109,29 @@ const writeExtractedSet = async (
     await disposeAll(result.outputs);
     return null;
   }
-  const next = await layOutExtractedSet(result.outputs, splitBin, { onProgress, signal }).catch(
-    async (cause: unknown) => {
-      await disposeAll(result.outputs);
-      throw cause;
-    },
-  );
+  const warnings = [...(result.warnings ?? [])];
+  let next: ExtractedSet;
+  try {
+    const selected = sheetDiscs ? undefined : await selectDisc?.(localizer, result.outputs);
+    if (selected) {
+      warnings.push(...selected.warnings);
+      const kept = new Set(selected.outputs);
+      const skipped = result.outputs.filter((output) => !kept.has(output));
+      result.outputs = selected.outputs;
+      await disposeAll(skipped);
+    }
+    next = await layOutExtractedSet(result.outputs, splitBin, { onProgress, signal });
+  } catch (cause) {
+    await disposeAll(result.outputs);
+    throw cause;
+  }
   if (isStale()) {
     await disposeAll([...next.base, ...next.created]);
     return null;
   }
   // The disc warnings have their own wording beside the switch.
   if (sheetDiscs) return { set: { ...next, discs: sheetDiscs }, warnings: [] };
-  return { set: next, warnings: result.warnings ?? [] };
+  return { set: next, warnings };
 };
 
 type RunContext = { isStale: () => boolean; onProgress: RunProgressHandler; signal: AbortSignal };
@@ -155,7 +171,7 @@ const useWrittenZip = (keptZip: PublicOutput | null, outputs: PublicOutput[]) =>
 };
 
 /** Extract and Convert share the BIN layout, extraction and ZIP downloads. Unmounting releases outputs. */
-const useExtractSession = (localizer: Localizer) => {
+const useExtractSession = (localizer: Localizer, selectDisc?: SelectDisc) => {
   const [extracted, setExtracted] = useState<ExtractedSet>(EMPTY_SET);
   const { discs, outputs } = extracted;
   const [split, setSplitState] = useState(false);
@@ -236,13 +252,13 @@ const useExtractSession = (localizer: Localizer) => {
       };
       await runExtraction(labels, async ({ isStale, onProgress, signal }) => {
         const request = { companions, file, onProgress, signal, splitBin: splitRef.current };
-        const written = await writeExtractedSet(localizer, request, isStale);
+        const written = await writeExtractedSet(localizer, request, isStale, selectDisc);
         if (!written) return;
         publishSet(written.set);
         setWarnings(written.warnings);
       });
     },
-    [clearOutputs, localizer, publishSet, runExtraction],
+    [clearOutputs, localizer, publishSet, runExtraction, selectDisc],
   );
 
   /** Change the BIN layout, rewriting the files already extracted. */

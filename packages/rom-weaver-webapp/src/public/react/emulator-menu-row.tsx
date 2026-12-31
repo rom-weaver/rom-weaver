@@ -1,3 +1,4 @@
+import { useAnyFileAccept } from "./use-any-file-accept.ts";
 import { useId, useRef } from "react";
 import { areAlphaToolsEnabled } from "../../lib/alpha-tools.ts";
 import { DropdownSelect } from "./components/ds/dropdown-select.tsx";
@@ -9,6 +10,7 @@ import { useServerAddFiles } from "./use-server-add-files.tsx";
 
 /** Takes a save or a save state from this device. With alpha tools on, a server that is set up offers its files too. */
 const FileButton = ({ text, disabled, onFile }: { text: string; disabled: boolean; onFile: (file: File) => void }) => {
+  const accept = useAnyFileAccept();
   const inputRef = useRef<HTMLInputElement>(null);
   const server = useServerAddFiles(inputRef, {
     multiple: false,
@@ -21,6 +23,7 @@ const FileButton = ({ text, disabled, onFile }: { text: string; disabled: boolea
       <label className="btn slim emulator-menu-file" data-disabled={disabled || undefined}>
         <span>{text}</span>
         <input
+          accept={accept}
           className="sr-only"
           disabled={disabled}
           onChange={(event) => {

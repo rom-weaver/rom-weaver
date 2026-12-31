@@ -4,6 +4,7 @@ import { setWorkbenchActivity } from "../../lib/activity-store.ts";
 import { getErrorMessage } from "../../lib/errors.ts";
 import { getLocalizedEngineErrorMessage } from "../../presentation/errors.ts";
 import { formatByteSize } from "../../presentation/workflow-presentation.ts";
+import { UseInApplyButton } from "../../public/react/send-files-button.tsx";
 import { Notice } from "../../public/react/components/ds/feedback.tsx";
 import { OutputRunAction } from "../../public/react/components/ds/workflow-output-step.tsx";
 import { FileCard } from "../../public/react/components/ds/file-card.tsx";
@@ -484,13 +485,14 @@ const PpfUndoForm = ({ onSessionChange, pageDrop }: PpfUndoFormProps) => {
                   saveStarted={saveStarted}
                 />
               }
+              next={<UseInApplyButton disabled={locked} files={[output]} />}
+              startOver={<StartOverButton disabled={locked} show={!!output} />}
             />
             {error ? (
               <Notice level="error" onDismiss={() => setError("")} onRetry={runOrDownload}>
                 {error}
               </Notice>
             ) : null}
-            <StartOverButton disabled={locked} show={!!output} />
           </StepSection>
         </>
       )}

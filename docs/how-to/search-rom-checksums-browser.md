@@ -1,8 +1,8 @@
 # Search ROM checksums: CRC32, MD5, SHA-1
 
-Use rom-weaver's ROM hash checker to look up a ROM by CRC32, MD5, or SHA-1 checksum without adding a file.
+Look up a game by its checksum (also called a hash—the unique file code listed in a patch's readme or ROM database) without adding a ROM file.
 
-To identify a file, use [Identify a ROM by checksum](identify-roms-browser.md). To calculate or compare hashes, use [Calculate ROM checksums](checksum-roms-browser.md).
+To identify a file you already have, use [Identify a ROM by checksum](identify-roms-browser.md). To calculate or compare hashes for a file, use [Calculate ROM checksums](checksum-roms-browser.md).
 
 <a id="search-rom-checksums-in-the-browser"></a>
 
@@ -13,6 +13,7 @@ To identify a file, use [Identify a ROM by checksum](identify-roms-browser.md). 
 
 - [Look up an existing hash](#look-up-an-existing-hash)
 - [Search by game name](#search-by-game-name)
+  - [Find the ROM a patch needs](#find-the-rom-a-patch-needs)
 - [Check your file against a result](#check-your-file-against-a-result)
 
 <!-- END doctoc -->
@@ -22,38 +23,42 @@ To identify a file, use [Identify a ROM by checksum](identify-roms-browser.md). 
 1. Open a fresh [Identify page](https://rom-weaver.com/identify-rom).
 2. Paste your hash into **Identify by checksum or game name**.
 3. Wait for the lookup to finish.
-4. Select a release, even for a single result.
-5. Read the expected ROM's **Checks**. Its **Simple** header shows the console and identification status. Switch to **Detailed** for its **Identify** drawer.
+4. Select a release, even if only one result appears.
+5. Read the expected ROM's **Checks**. The **Simple** header shows the console and match status; use the **Simple / Detailed** switch at the top of the panel (or in **Settings**) to turn on **Detailed** view for the **Identify** section.
 
-Paste the hexadecimal value without an algorithm label or `0x` prefix. Either letter case works.
+Paste only the letters and numbers of the hash, without a label or `0x` prefix (for example, `46df91ad`, not `CRC32: 0x46df91ad`). Uppercase and lowercase both work.
 
 | Algorithm | Hash length |
 | --- | --- |
-| CRC32 | 8 hexadecimal characters |
-| MD5 | 32 hexadecimal characters |
-| SHA-1 | 40 hexadecimal characters |
+| CRC32 | 8 characters |
+| MD5 | 32 characters |
+| SHA-1 | 40 characters |
 
 For SHA-256 and other hashes, use [Checksum](checksum-roms-browser.md). This lookup does not support them.
 
-The lookup treats every 32-character value as an MD5. A RetroAchievements (RA) hash has the same length but covers different bytes, so it does not find the game. Paste the MD5 instead. [Checksum a file](checksum-roms-browser.md) calculates the MD5. It adds the RA hash when rom-weaver detects a console that RetroAchievements supports.
+RetroAchievements (RA) hashes are also 32 characters long, so this search treats them as MD5 and will not find the game. Use [Checksum](checksum-roms-browser.md) to calculate **RA** instead, or paste the game's MD5 here.
 
-You can also paste a hash into the **Find games (by name/checksum), tools, docs, or settings...** search. On a computer, it is in the top bar. On a phone, it is at the bottom of **Menu**. Select a game to open its details in Identify.
+You can also paste a hash into the **Find games (by name/checksum), tools, docs, or settings...** search in the top bar (or at the bottom of **Menu** on a phone). Select a game to open its details in Identify.
 
 ## Search by game name
 
 1. Enter a game name in **Identify by checksum or game name**.
-2. Select the game, then its release.
-3. Read the expected checksums. In **Detailed** view, open **Identify** for region and revision where available.
+2. Select the game, then choose its release.
+3. Read the expected checksums. Switch to **Detailed** view at the top of the panel (or in **Settings**) and open **Identify** for region and revision details.
 
-The same box finds a game by its ID. `SLUS-00594` is a disc serial, and `BPEE` is a Game Boy Advance code. A match shows the ID beside the console and lists the releases that carry it. Not every release has a recorded ID. Search by name if an ID finds nothing.
+The same box finds a game by its ID, such as a disc serial (`SLUS-00594`) or a Game Boy Advance code (`BPEE`). A match shows the ID beside the console and lists the releases that carry it. Search by name if an ID finds nothing, since not every release has a recorded ID.
 
-A multi-disc game is listed once for each release, with its disc numbers. The expected ROM card shows the checksums of every disc. When a checksum or game ID named one disc, that disc is marked. Discs that the database does not number stay separate.
+A multi-disc game is listed once for each release, with its disc numbers. The expected ROM card shows the checksums of every disc and marks any disc matched by your checksum or ID. Discs that the database does not number stay separate.
 
-With [your own server](test-roms-in-browser.md#play-roms-from-your-own-server) set up, the game's card also has **On your server**. It lists the server's ROMs and patches that match the game's name.
+With [your own server](play-roms-from-folder-or-server.md#play-roms-from-your-own-server) set up, the game's card also includes **On your server**. It lists matching ROMs and patches from your server.
 
-Press **Escape** to close the results and keep your search text. Press an arrow key or click the search box to reopen them.
+Press **Escape** to close the results while keeping your search text. Press an arrow key or click the search box to reopen them.
 
-Select **Try a checksum lookup** in the empty search box, then choose the matching Tetris release.
+To test the search without your own hash, select **Try a checksum lookup** in the empty search box, then choose the matching Tetris release.
+
+### Find the ROM a patch needs
+
+Apply has the same search. Use **Identify by checksum or game name** below its empty file box, or inside **ROM**, to look up the checksums and size of the release a patch needs. The search is hidden when a patch or [weave](../explanation/bundles.md) (patch bundle) already names its ROM.
 
 ## Check your file against a result
 

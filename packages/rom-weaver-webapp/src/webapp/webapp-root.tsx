@@ -101,7 +101,9 @@ import { RelatedStrip } from "./components/related-strip.tsx";
 import { Masthead } from "./components/shell.tsx";
 import { type ClaimFiles, FileClaimContext } from "../public/react/components/ds/file-claim-context.tsx";
 import { HeroDetailsContext } from "../public/react/components/ds/hero-details-context.tsx";
+import { type SendFiles, SendFilesContext } from "../public/react/send-files-context.tsx";
 import { ServerFilesContext } from "../public/react/components/ds/server-files-context.tsx";
+import { SaveSyncHost } from "../public/react/save-sync-host.tsx";
 import { SaveToServerHost } from "../public/react/save-to-server-host.tsx";
 import { SERVER_FILES } from "../public/react/server-files.tsx";
 import { WorkflowAbout } from "./components/workflow-about.tsx";
@@ -800,8 +802,32 @@ const resolveCreatorEntry = (
 const urlSessionRequest = (urlSession: WebappRootProps["urlSession"], notFound: boolean) =>
   notFound ? null : (urlSession?.request ?? null);
 
-const isApplyBenchEmpty = ({ patcherSession }: WebappRootProps["state"]) =>
-  !(patcherSession.romFilePresent || patcherSession.patchCount);
+/** What the Apply page holds. The stored patcher session cannot tell, because Weave writes to it too. */
+const useApplyBench = (actions: WebappRootProps["actions"]) => {
+  const [romCount, setRomCount] = useState(0);
+  const [patchCount, setPatchCount] = useState(0);
+  const { onPatcherInputsChange, onPatcherPatchesChange } = actions;
+  const onInputsChange = useCallback<typeof onPatcherInputsChange>(
+    (inputs) => {
+      setRomCount(inputs.length);
+      onPatcherInputsChange(inputs);
+    },
+    [onPatcherInputsChange],
+  );
+  const onPatchesChange = useCallback<typeof onPatcherPatchesChange>(
+    (patches) => {
+      setPatchCount(patches.length);
+      onPatcherPatchesChange(patches);
+    },
+    [onPatcherPatchesChange],
+  );
+  // A cleared form remounts empty without reporting it.
+  const markEmpty = useCallback(() => {
+    setRomCount(0);
+    setPatchCount(0);
+  }, []);
+  return { isEmpty: !(romCount || patchCount), markEmpty, onInputsChange, onPatchesChange };
+};
 
 const renderAgentApproval = (dialog: WebappRootProps["agentApprovalDialog"]) =>
   dialog ? (
@@ -891,6 +917,8 @@ function WebappRoot({
   // finished outputs) in component state, so unmounting on tab switch would
   // silently discard the user's work. Each form mounts on first visit and then
   // stays mounted but hidden, which preserves state across tab switches.
+  const applyBench = useApplyBench(actions);
+  const { markEmpty: markApplyEmpty } = applyBench;
   const [visitedViews, setVisitedViews] = useState<readonly WebappView[]>([state.currentView]);
   const [identifyLookupRequest, setIdentifyLookupRequest] = useState<{
     id: number;
@@ -1178,6 +1206,10 @@ function WebappRoot({
       finishChoice?.();
     },
     [actions, enqueuePageDrop, notFound],
+  );
+  const sendFiles = useMemo<SendFiles>(
+    () => ({ applyIsFree: applyBench.isEmpty, send: (view, files) => void deliverDrop(view, files) }),
+    [applyBench.isEmpty, deliverDrop],
   );
   // A 404 page's tab switch loads a new page, which would drop the server game asked for.
   const selectRemoteFileTab = useCallback(
@@ -1540,6 +1572,7 @@ function WebappRoot({
       if (view === "patcher") {
         setApplyRomLookupRequest(undefined);
         resetApplySessionOverrides();
+        markApplyEmpty();
       }
       actions.onResetView?.(view);
       setViewResetKeys((previous) => ({ ...previous, [view]: (previous[view] ?? 0) + 1 }));
@@ -1547,7 +1580,7 @@ function WebappRoot({
         window.scrollTo({ top: 0 });
       }
     },
-    [actions],
+    [actions, markApplyEmpty],
   );
   const workflowPanelHead = (view: WebappView) => (
     <WorkflowPanelHead threads={usesThreads(view)}>
@@ -1669,181 +1702,182 @@ function WebappRoot({
             <PausedGameBanner active={state.currentView !== "test"} onOpenTest={() => handleSelectTab("test")} />
             <ActivityWakeLock pageHasPendingChanges={pageHasPendingChanges} />
             <SupportPrompt />
-            <ServerFilesContext.Provider value={SERVER_FILES}>
-              <main className={notFound ? "workbench is-not-found" : "workbench"} id="main-content" tabIndex={-1}>
-                {notFound ? (
-                  <NotFoundPage onSelectTab={handleSelectTab} />
-                ) : (
-                  <>
-                    {isViewMounted("home") ? (
-                      // `panel` puts this in the workbench's shared grid cell (banners.css).
-                      // Without it, the drop veil takes row 1. The landing page then
-                      // starts a veil's height down the page.
-                      <div className="panel" hidden={state.currentView !== "home"}>
-                        <LoadErrorBoundary area="home" onReload={reloadAfterLoadFailure}>
-                          <Suspense fallback={null}>
-                            <HomePageRoute baseUrl={resolvedAssetBaseUrl} onFiles={routeFiles} />
-                          </Suspense>
-                        </LoadErrorBoundary>
-                      </div>
-                    ) : null}
-                    {workflowPanel(
-                      "patcher",
-                      <ApplyPatchRoute
-                        cheatsPage={workflowEntry === "apply-cheats"}
-                        onScreen={state.currentView === "patcher"}
-                        weaveSession={weaveSession}
-                        onAlwaysPatchAnyway={actions.onAlwaysPatchAnyway}
-                        onWeavePackageChange={actions.onPatcherWeavePackageChange}
-                        onInputsChange={actions.onPatcherInputsChange}
-                        onPatchesChange={actions.onPatcherPatchesChange}
-                        onSelectTab={handleSelectTab}
-                        onSelectView={() => handleSelectTab("test")}
-                        onReplaceWeaveToPlay={(files) => {
-                          handleStartOverView("patcher");
-                          startWeavePlay(files);
-                        }}
-                        onSettingsChange={actions.onPatcherSettingsChange}
-                        pageDrop={pageDropFor("patcher")}
-                        romLookupRequest={applyRomLookupRequest}
-                        startup={state.startup}
-                      />,
-                    )}
-                    {workflowPanel(
-                      "weave",
-                      <WeaveRoute
-                        mode="weave"
-                        weaveSession={weaveSession}
-                        onAlwaysPatchAnyway={actions.onAlwaysPatchAnyway}
-                        onWeavePackageChange={actions.onPatcherWeavePackageChange}
-                        onInputsChange={actions.onPatcherInputsChange}
-                        onPatchesChange={actions.onPatcherPatchesChange}
-                        onSelectTab={handleSelectTab}
-                        onSelectView={() => handleSelectTab("test")}
-                        onSettingsChange={actions.onPatcherSettingsChange}
-                        pageDrop={pageDropFor("weave")}
-                        startup={state.startup}
-                      />,
-                    )}
-                    {workflowPanel(
-                      "creator",
-                      <CreatePatchRoute
-                        entry={creatorEntry}
-                        onModifiedChange={actions.onCreatorModifiedChange}
-                        onOriginalChange={actions.onCreatorOriginalChange}
-                        onPatchTypeChange={actions.onCreatorPatchTypeChange}
-                        onSelectTab={handleSelectTab}
-                        onSettingsChange={actions.onCreatorSettingsChange}
-                        onTryPatch={
-                          // Apply adds to the files it holds. A patch is therefore only tried on an empty bench.
-                          isApplyBenchEmpty(state) ? (files) => void deliverDrop("patcher", files) : undefined
-                        }
-                        pageDrop={pageDropFor("creator")}
-                      />,
-                    )}
-                    {workflowPanel(
-                      "docs",
-                      <DocsPageRoute
-                        active={state.currentView === "docs"}
-                        holdsWork={holdsWork}
-                        onConvertFiles={routeGuideFiles}
-                        onReload={reloadAfterLoadFailure}
-                        onSelectTab={handleSelectTab}
-                        slug={docsSlug}
-                      />,
-                    )}
-                    {workflowPanel(
-                      "whats-new",
-                      <WhatsNewPageRoute
-                        active={state.currentView === "whats-new"}
-                        onReload={actions.onReloadUpdate}
-                        since={updatedSince.since}
-                        updateReady={pageUpdate.ready}
-                      />,
-                    )}
-                    {workflowPanel(
-                      "extract",
-                      <ExtractRouteForm
-                        onUseFilesInConvert={(files) => deliverDrop("convert", files, { convertMode: "files" })}
-                        pageDrop={pageDropFor("extract")}
-                      />,
-                    )}
-                    {workflowPanel(
-                      "compress",
-                      <CompressRouteForm
-                        onSessionChange={actions.onCompressSessionChange}
-                        onUseFilesInTrim={(files) => deliverDrop("trim", files)}
-                        pageDrop={pageDropFor("compress")}
-                        requestedFormat={requestedOutput ?? undefined}
-                      />,
-                    )}
-                    {workflowPanel(
-                      "convert",
-                      <ConvertRouteForm
-                        entry={workflowEntry === "convert-save" ? "saves" : undefined}
-                        onSessionChange={actions.onConvertSessionChange}
-                        onUseFilesInCreate={(files) => deliverDrop("creator", files)}
-                        pageDrop={pageDropFor("convert")}
-                      />,
-                    )}
-                    {workflowPanel(
-                      "identify",
-                      <IdentifyRouteForm
-                        lookupRequest={identifyLookupRequest}
-                        onLookupResultChange={carryIdentifyResultToApply}
-                        onUseFilesInApply={(files) => deliverDrop("patcher", files)}
-                        onSelectTab={handleSelectTab}
-                        pageDrop={pageDropFor("identify")}
-                      />,
-                    )}
-                    {workflowPanel("checksum", <ChecksumRouteForm pageDrop={pageDropFor("checksum")} />)}
-                    {workflowPanel(
-                      "test",
-                      <EmulatorTestRoute
-                        active={state.currentView === "test"}
-                        onPlayWeave={playWeave}
-                        skippedSaves={skippedSaves}
-                        onDismissSkippedSaves={clearSkippedSaves}
-                        pageDrop={pageDropFor("test")}
-                      />,
-                    )}
-                    {workflowPanel(
-                      "trim",
-                      <TrimPatchRoute
-                        onOutputFormatChange={actions.onTrimOutputFormatChange}
-                        onSelectTab={handleSelectTab}
-                        onSettingsChange={actions.onTrimSettingsChange}
-                        onSourceChange={actions.onTrimSourceChange}
-                        pageDrop={pageDropFor("trim")}
-                      />,
-                    )}
-                    {workflowPanel(
-                      "ppf-undo",
-                      <PpfUndoRouteForm
-                        onSessionChange={actions.onPpfUndoSessionChange}
-                        pageDrop={pageDropFor("ppf-undo")}
-                      />,
-                    )}
-                    {workflowPanel(
-                      "playlist",
-                      <PlaylistRouteForm
-                        onSessionChange={actions.onPlaylistSessionChange}
-                        pageDrop={pageDropFor("playlist")}
-                      />,
-                    )}
-                    {workflowPanel(
-                      "save-editor",
-                      <SaveEditorRouteForm
-                        onSessionChange={actions.onSaveEditorSessionChange}
-                        onSelectTab={handleSelectTab}
-                        pageDrop={pageDropFor("save-editor")}
-                      />,
-                    )}
-                  </>
-                )}
-                <DropVeil dragging={pageDragging} routing={dropRouting} />
-              </main>
-            </ServerFilesContext.Provider>
+            <SendFilesContext.Provider value={sendFiles}>
+              <ServerFilesContext.Provider value={SERVER_FILES}>
+                <main className={notFound ? "workbench is-not-found" : "workbench"} id="main-content" tabIndex={-1}>
+                  {notFound ? (
+                    <NotFoundPage onSelectTab={handleSelectTab} />
+                  ) : (
+                    <>
+                      {isViewMounted("home") ? (
+                        // `panel` puts this in the workbench's shared grid cell (banners.css).
+                        // Without it, the drop veil takes row 1. The landing page then
+                        // starts a veil's height down the page.
+                        <div className="panel" hidden={state.currentView !== "home"}>
+                          <LoadErrorBoundary area="home" onReload={reloadAfterLoadFailure}>
+                            <Suspense fallback={null}>
+                              <HomePageRoute baseUrl={resolvedAssetBaseUrl} onFiles={routeFiles} />
+                            </Suspense>
+                          </LoadErrorBoundary>
+                        </div>
+                      ) : null}
+                      {workflowPanel(
+                        "patcher",
+                        <ApplyPatchRoute
+                          cheatsPage={workflowEntry === "apply-cheats"}
+                          onScreen={state.currentView === "patcher"}
+                          weaveSession={weaveSession}
+                          onAlwaysPatchAnyway={actions.onAlwaysPatchAnyway}
+                          onWeavePackageChange={actions.onPatcherWeavePackageChange}
+                          onInputsChange={applyBench.onInputsChange}
+                          onPatchesChange={applyBench.onPatchesChange}
+                          onSelectTab={handleSelectTab}
+                          onSelectView={() => handleSelectTab("test")}
+                          onReplaceWeaveToPlay={(files) => {
+                            handleStartOverView("patcher");
+                            startWeavePlay(files);
+                          }}
+                          onSettingsChange={actions.onPatcherSettingsChange}
+                          pageDrop={pageDropFor("patcher")}
+                          romLookupRequest={applyRomLookupRequest}
+                          startup={state.startup}
+                        />,
+                      )}
+                      {workflowPanel(
+                        "weave",
+                        <WeaveRoute
+                          mode="weave"
+                          weaveSession={weaveSession}
+                          onAlwaysPatchAnyway={actions.onAlwaysPatchAnyway}
+                          onWeavePackageChange={actions.onPatcherWeavePackageChange}
+                          onInputsChange={actions.onPatcherInputsChange}
+                          onPatchesChange={actions.onPatcherPatchesChange}
+                          onSelectTab={handleSelectTab}
+                          onSelectView={() => handleSelectTab("test")}
+                          onSettingsChange={actions.onPatcherSettingsChange}
+                          pageDrop={pageDropFor("weave")}
+                          startup={state.startup}
+                        />,
+                      )}
+                      {workflowPanel(
+                        "creator",
+                        <CreatePatchRoute
+                          entry={creatorEntry}
+                          onModifiedChange={actions.onCreatorModifiedChange}
+                          onOriginalChange={actions.onCreatorOriginalChange}
+                          onPatchTypeChange={actions.onCreatorPatchTypeChange}
+                          onSelectTab={handleSelectTab}
+                          onSettingsChange={actions.onCreatorSettingsChange}
+                          onTryPatch={
+                            // Apply adds to the files it holds. A patch is therefore only tried on an empty bench.
+                            applyBench.isEmpty ? (files) => void deliverDrop("patcher", files) : undefined
+                          }
+                          pageDrop={pageDropFor("creator")}
+                        />,
+                      )}
+                      {workflowPanel(
+                        "docs",
+                        <DocsPageRoute
+                          active={state.currentView === "docs"}
+                          holdsWork={holdsWork}
+                          onConvertFiles={routeGuideFiles}
+                          onReload={reloadAfterLoadFailure}
+                          onSelectTab={handleSelectTab}
+                          slug={docsSlug}
+                        />,
+                      )}
+                      {workflowPanel(
+                        "whats-new",
+                        <WhatsNewPageRoute
+                          active={state.currentView === "whats-new"}
+                          onReload={actions.onReloadUpdate}
+                          since={updatedSince.since}
+                          updateReady={pageUpdate.ready}
+                        />,
+                      )}
+                      {workflowPanel(
+                        "extract",
+                        <ExtractRouteForm
+                          onUseFilesInConvert={(files) => deliverDrop("convert", files, { convertMode: "files" })}
+                          pageDrop={pageDropFor("extract")}
+                        />,
+                      )}
+                      {workflowPanel(
+                        "compress",
+                        <CompressRouteForm
+                          onSessionChange={actions.onCompressSessionChange}
+                          onUseFilesInTrim={(files) => deliverDrop("trim", files)}
+                          pageDrop={pageDropFor("compress")}
+                          requestedFormat={requestedOutput ?? undefined}
+                        />,
+                      )}
+                      {workflowPanel(
+                        "convert",
+                        <ConvertRouteForm
+                          entry={workflowEntry === "convert-save" ? "saves" : undefined}
+                          onSessionChange={actions.onConvertSessionChange}
+                          onUseFilesInCreate={(files) => deliverDrop("creator", files)}
+                          pageDrop={pageDropFor("convert")}
+                        />,
+                      )}
+                      {workflowPanel(
+                        "identify",
+                        <IdentifyRouteForm
+                          lookupRequest={identifyLookupRequest}
+                          onLookupResultChange={carryIdentifyResultToApply}
+                          onSelectTab={handleSelectTab}
+                          pageDrop={pageDropFor("identify")}
+                        />,
+                      )}
+                      {workflowPanel("checksum", <ChecksumRouteForm pageDrop={pageDropFor("checksum")} />)}
+                      {workflowPanel(
+                        "test",
+                        <EmulatorTestRoute
+                          active={state.currentView === "test"}
+                          onPlayWeave={playWeave}
+                          skippedSaves={skippedSaves}
+                          onDismissSkippedSaves={clearSkippedSaves}
+                          pageDrop={pageDropFor("test")}
+                        />,
+                      )}
+                      {workflowPanel(
+                        "trim",
+                        <TrimPatchRoute
+                          onOutputFormatChange={actions.onTrimOutputFormatChange}
+                          onSelectTab={handleSelectTab}
+                          onSettingsChange={actions.onTrimSettingsChange}
+                          onSourceChange={actions.onTrimSourceChange}
+                          pageDrop={pageDropFor("trim")}
+                        />,
+                      )}
+                      {workflowPanel(
+                        "ppf-undo",
+                        <PpfUndoRouteForm
+                          onSessionChange={actions.onPpfUndoSessionChange}
+                          pageDrop={pageDropFor("ppf-undo")}
+                        />,
+                      )}
+                      {workflowPanel(
+                        "playlist",
+                        <PlaylistRouteForm
+                          onSessionChange={actions.onPlaylistSessionChange}
+                          pageDrop={pageDropFor("playlist")}
+                        />,
+                      )}
+                      {workflowPanel(
+                        "save-editor",
+                        <SaveEditorRouteForm
+                          onSessionChange={actions.onSaveEditorSessionChange}
+                          onSelectTab={handleSelectTab}
+                          pageDrop={pageDropFor("save-editor")}
+                        />,
+                      )}
+                    </>
+                  )}
+                  <DropVeil dragging={pageDragging} routing={dropRouting} />
+                </main>
+              </ServerFilesContext.Provider>
+            </SendFilesContext.Provider>
             <PageFooter />
             <span className="shell-threads-identity" hidden />
             {/* the dock is fixed, so the column reserves its height through the one
@@ -1852,6 +1886,7 @@ function WebappRoot({
           </div>
           <ActivityFinishMarker />
           <SaveToServerHost />
+          <SaveSyncHost />
           {logOpen ? (
             <ServerFilesContext.Provider value={SERVER_FILES}>
               <LazyDialog area="console" onClose={closeDialog} onReload={reloadAfterLoadFailure} source={LOG_DIALOG}>

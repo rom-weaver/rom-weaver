@@ -42,6 +42,7 @@ const CreateOutputAction = ({
         icon: <Stamp aria-hidden="true" />,
         id: "patch-builder-button-try",
         label: localizer.message("ui.finished.tryPatch"),
+        note: { full: localizer.message("ui.result.opensApply"), short: localizer.message("ui.result.inApply") },
         onClick: onTryPatch,
       }
     : undefined;

@@ -17,19 +17,19 @@ The steps themselves live in [Verify a download](../how-to/verify-downloads.md);
 
 ## What build provenance proves
 
-Platform archives and the webapp ZIP carry signed [build provenance][slsa]. So do npm packages and container images. Provenance records the build identity and source commit. Uploading a file to a release does not create this build record.
+Platform archives and the webapp ZIP carry signed [build provenance][slsa]—a tamper-evident receipt from GitHub proving the official automated build created that file from our public code. npm packages and container images carry it too. Uploading a file by hand to a release does not create this build receipt.
 
-The install scripts query GitHub for this repository's SLSA record for the downloaded digest. They trust the API response over TLS. They do not validate the signature locally or require a particular workflow identity. A signature check can add those restrictions. Provenance describes where an artifact came from; it does not establish that its code is correct.
+The install scripts ask GitHub over an encrypted HTTPS (TLS) connection for the SLSA build receipt matching the downloaded file's fingerprint (digest). They trust GitHub's HTTPS response without checking the cryptographic signature locally or locking to a specific workflow file. You can run a full signature check yourself if you want stricter verification. Build provenance proves where a download was built, not that its code is bug-free.
 
-Because it is the release workflow's own attestation, it only exists for releases cut after provenance was added. Verifying an asset from an earlier release correctly reports NOT VERIFIED - there is no build provenance to find.
+Because the release workflow creates this receipt automatically, it only exists for releases published after provenance was added. Verifying a file from an earlier release correctly reports NOT VERIFIED because no build receipt exists for it.
 
 ## Why the predicate type filter is mandatory
 
-Immutable releases make GitHub attest every release automatically, and that attestation lists the digest of every asset in it - so an unfiltered query returns a hit for any file in any release, and the check passes on files nothing built. That automatic attestation only says "this was in release X," which is also true of an asset a stolen token uploaded to the draft. Filtering to SLSA provenance excludes release-membership records. Restricting the signer to a particular workflow is a separate check.
+GitHub automatically attaches a generic release note to every file in a release, listing all file fingerprints in that release—even if someone uploaded or swapped a file manually using a stolen token. Checking without a filter would match any file in a release, whether the official build created it or not. Filtering specifically for SLSA build provenance ignores those generic release notes and accepts only files created by the automated build. Restricting the signer to one specific workflow is a separate check.
 
 ## Why there is no `.sha256` sidecar
 
-Altered bytes hash to something no attestation covers, so the provenance check refuses them - which is why no `.sha256` sidecar is published any more. A sidecar could not have added anything, having shipped from the same place as the binary: an attacker who can replace the download can replace the sidecar beside it.
+Any change to a download's bytes produces a different fingerprint that no build receipt covers, so the provenance check refuses it. That is why rom-weaver no longer publishes separate `.sha256` checksum text files (sidecars) beside downloads. A checksum file hosted in the same place as the download cannot protect you if an attacker can replace both files.
 
 ## Why the install scripts skip `gh` and `cosign`
 

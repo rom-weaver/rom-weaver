@@ -1,3 +1,4 @@
+import { useAnyFileAccept } from "../../use-any-file-accept.ts";
 import { ChevronDown, Upload } from "lucide-react";
 import { type MouseEvent, type ReactNode, type Ref, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { readDataTransferFiles } from "../../../../lib/input/dropped-files.ts";
@@ -245,6 +246,7 @@ const DropZone = ({
 }) => {
   const localizer = useUiLocalizer();
   const generatedInputId = useId();
+  const anyFileAccept = useAnyFileAccept();
   const resolvedInputId = inputId || generatedInputId;
   const [dragging, setDragging] = useState(false);
   const [reading, setReading] = useState(false);
@@ -353,7 +355,7 @@ const DropZone = ({
         </>
       )}
       <input
-        accept={accept}
+        accept={accept ?? anyFileAccept}
         aria-label={typeof label === "string" ? label : localizer.message("ui.drop.addFiles")}
         className="sr-only"
         disabled={disabled}

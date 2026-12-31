@@ -1,6 +1,6 @@
 # Convert ISO to RVZ online
 
-Compress a GameCube or Wii ISO to RVZ with local browser compression. Use this RVZ converter without uploads or an account.
+Compress a GameCube or Wii disc image to RVZ locally in your browser. Your game stays on your device, with no uploads or account.
 
 <a id="compress-iso-to-rvz-online"></a>
 
@@ -17,29 +17,28 @@ Compress a GameCube or Wii ISO to RVZ with local browser compression. Use this R
 
 ## Add the ISO
 
-1. Open [Compress](https://rom-weaver.com/compress-files).
-2. Add one GameCube or Wii `.iso`, `.gcm`, or `.wbfs` file to **Inputs**. You can also choose it with **Choose an ISO file** on this page. Or drop it here to open Compress with it.
-3. Remove other files before choosing the output format.
+To start right here, select **Choose an ISO file** on this page, or drop your file onto the page.
 
-Use a valid GameCube or Wii disc image. Renaming another console's image to `.iso` does not make it compatible with RVZ.
+1. Or open [Compress](https://rom-weaver.com/compress-files) and add one GameCube or Wii `.iso`, `.gcm`, or `.wbfs` file to **Inputs**.
+2. Remove any extra files so only that one disc is in **Inputs**.
 
-Compress takes a whole `.wbfs` file. If yours is split into `.wbf1` and later parts, [extract it to ISO](extract-files-browser.md) first.
+Use a real GameCube or Wii disc image. Renaming another console's file to `.iso` will not let it become an RVZ.
 
-For a disc inside ZIP, 7z, or another supported container, add the container to Compress. Select the disc image, then select **Add 1 file**.
+Compress takes a single unsplit `.wbfs` file. If your game is split into `.wbfs`, `.wbf1`, and later parts for a FAT32 drive, [extract it to ISO](convert-wbfs-to-iso-browser.md#extract-the-iso) first.
+
+If your disc is inside a `.zip`, `.7z`, or `.wbfs` file, add that file to Compress, select the disc entry, and select **Add 1 file**.
 
 ## Create the RVZ
 
-1. In **Output**, choose **RVZ**.
-2. Enter the output filename without its extension.
-3. Keep the default compression settings, or open **Options** to change the level or block size.
-4. Select **Compress** and wait for the result.
-5. The `.rvz` file downloads when it is ready. If it did not save, select the **Download** button.
+1. In **Output**, choose `.rvz` from the format dropdown.
+2. Keep the output filename or type a new name without the extension.
+3. Keep the default **Options** settings (recommended for most users), or open **Options** to adjust compression level or block size.
+4. Select **Compress & download** and wait for the browser to finish.
+5. Your `.rvz` file downloads when ready. If it did not save, select **Download again** (or the filename download button).
 
-Block size defaults to 131072 bytes. Enter a power of two from 32768 to 1073741824 bytes. Examples include 32768, 65536, and 1048576. Invalid values show an error before compression starts.
+If `.rvz` is missing from **Output**, make sure **Inputs** holds only one GameCube or Wii disc. Multiple files offer archive formats (`.zip` or `.7z`) instead. An `.iso` from another console, such as a PS2 DVD or PC disc, will not offer `.rvz`.
 
-If RVZ is unavailable, check that **Inputs** contains only one compatible disc image. Multiple files offer archive output instead. An `.iso` that rom-weaver does not recognise as a GameCube or Wii disc, such as a DVD image, is not offered RVZ.
-
-Keep the page open until compression and download finish. To stop compression, use the cancel control on the progress bar.
+Keep this tab open until compression and download finish. To stop early, select the cancel button on the progress bar.
 
 <figure class="docs-screenshot">
   <picture data-docs-screenshot-theme="light">
@@ -59,26 +58,26 @@ Keep the page open until compression and download finish. To stop compression, u
 
 ## Try it with a practice disc
 
-Extract [practice-disc.rvz](../samples/practice-discs/practice-disc.rvz) to get `practice-disc.iso`, a 1,048,576-byte synthetic GameCube image. Add the ISO to Compress and choose **RVZ**.
+[Extract](convert-rvz-to-iso-browser.md) [practice-disc.rvz](../samples/practice-discs/practice-disc.rvz) to get `practice-disc.iso` (`1,048,576` bytes). This is a small test file, not a playable game, so it will not boot in an emulator.
 
-Extract your new RVZ and check the ISO again. Its SHA-1 is `cdb3b5b9a22d56bb13987dbb408ef961a19b9761` both times, because RVZ is lossless.
+Add `practice-disc.iso` to Compress and choose `.rvz`. Extract your new `.rvz` back to ISO and check its SHA-1 checksum (digital fingerprint). It is `cdb3b5b9a22d56bb13987dbb408ef961a19b9761` both times because RVZ is lossless.
 
 ## If the conversion fails
 
 | What you see | What to do |
 | --- | --- |
-| **RVZ** is missing from **Output** | Keep one `.iso`, `.gcm`, or `.wbfs` in **Inputs**. It must hold a GameCube or Wii disc, whatever its name says. |
+| `.rvz` is missing from **Output** | Keep one `.iso`, `.gcm`, or single `.wbfs` in **Inputs**. It must be a GameCube or Wii disc inside, whatever its filename says. |
 | The disc is from another console | Use [CHD](convert-to-chd-browser.md) for a CD or DVD image. |
 | The page runs out of memory or storage | Close other heavy tabs and free disk space, or use [native compression](work-with-archives.md#compress-a-rom-or-disc-image-instead). |
 
 ## Check the result
 
-Open the RVZ in an emulator that supports RVZ for your console. Keep the original ISO until you check the result.
+Open the `.rvz` file in Dolphin or another emulator that supports RVZ. Keep your original ISO until you test the new file.
 
-To compare the uncompressed bytes, [decompress the RVZ back to ISO](convert-rvz-to-iso-browser.md). Compare that ISO's checksum with the original in [Checksum file](https://rom-weaver.com/file-checksum).
+To double-check that no game data changed, [decompress the RVZ back to ISO](convert-rvz-to-iso-browser.md). Compare that ISO's checksum with your original ISO in [Checksum file](https://rom-weaver.com/file-checksum).
 
-Keep enough free storage for the ISO and compressed output. The resulting file size depends on the disc contents and compression settings.
+Leave enough free space on your device for the ISO and the compressed output. Final file size depends on the game and settings. (If you adjust **Block size** in **Options**, it defaults to `131072` bytes and accepts powers of two from `32768` to `1073741824` bytes, such as `65536` or `1048576`.)
 
-To change the game first, [patch the GameCube or Wii disc](patch-gamecube-wii-games-browser.md). Apply can save it as RVZ.
+To apply a mod or translation first, [patch the GameCube or Wii disc](patch-gamecube-wii-games-browser.md) and save it as `.rvz`.
 
 [Choosing a compression format](../explanation/compression-formats.md) compares RVZ with CHD and Z3DS. For other discs, use the [CHD converter](convert-to-chd-browser.md), including for [BIN/CUE to CHD](convert-to-chd-browser.md#convert-a-bincue-disc-to-chd).

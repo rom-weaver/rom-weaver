@@ -1,6 +1,6 @@
 # Jugar y probar ROMs en el navegador
 
-Juega ROMs locales y juegos parcheados en el navegador con el emulador de rom-weaver, sin subidas ni cuenta. Las partidas se quedan en tu navegador.
+Juega ROMs locales y juegos parcheados en el navegador con el emulador integrado de rom-weaver, sin subidas ni cuenta. Las partidas se quedan en tu dispositivo.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -17,7 +17,7 @@ Juega ROMs locales y juegos parcheados en el navegador con el emulador de rom-we
 
 ## Plataformas compatibles
 
-El emulador del navegador usa EmulatorJS y reproduce juegos de estos sistemas:
+El emulador del navegador reproduce juegos de estos sistemas:
 
 - Nintendo: NES, Famicom Disk System, SNES, Game Boy, Game Boy Color, GBA, Virtual Boy, Nintendo 64, DS, 3DS, GameCube y Wii.
 - Sega: Master System, Game Gear, Mega Drive, 32X y Saturn.
@@ -27,22 +27,22 @@ El emulador del navegador usa EmulatorJS y reproduce juegos de estos sistemas:
 - Bandai: WonderSwan y WonderSwan Color.
 - Sony: PlayStation, PlayStation 2 y PSP.
 
-Para Dreamcast o Sega CD necesitas un emulador de esa plataforma. Que rom-weaver convierta, parchee o identifique una ROM no significa que el reproductor del navegador la admita. La [compatibilidad del emulador del navegador](../../reference/formats.md#browser-emulator-support) (en inglés) lista los límites exactos de plataformas y núcleos.
+Para GameCube puedes añadir una imagen de disco o un programa independiente de GameCube (archivo `.dol`). Para PlayStation 2 y Saturn no necesitas añadir tu propio firmware de arranque de consola (archivo BIOS): ya vienen incluidos. Para Dreamcast o Sega CD necesitas un emulador de esa plataforma. Que rom-weaver convierta, parchee o identifique una ROM no significa que el reproductor del navegador la admita. La [compatibilidad del emulador del navegador](../../reference/formats.md#browser-emulator-support) (en inglés) lista los límites exactos de plataformas y núcleos.
 
 ## Cargar una ROM
 
-1. Abre el [ROM Emulator](https://rom-weaver.com/rom-emulator).
-2. Suelta una ROM en **Load a game** o selecciona esa zona para elegir un archivo.
+1. Abre el [Emulador de ROM](https://rom-weaver.com/rom-emulator).
+2. Suelta una ROM en **Load a game** o selecciona esa zona para elegir un archivo. También sirve un ZIP o 7z: si contiene varios juegos, elige uno. Una hoja `.cue` y sus archivos de pista `.bin` cuentan como una sola opción.
 3. Si el reproductor muestra **START GAME**, selecciónalo. En dispositivos táctiles puede hacer falta ese toque antes de reproducir.
 4. Usa la barra de control bajo el juego, o encima en un dispositivo táctil. **Menú** pausa el juego y se abre a un lado. Selecciona **Continuar** o **Menú** otra vez para volver.
 
-El menú tiene las secciones **Juego**, **Estados guardados**, **Partida guardada**, **Imagen**, **Captura**, **Controles**, **Trucos** y **Opciones del núcleo**. Un reproductor estrecho elige la sección de una lista. La búsqueda encuentra ajustes en todas ellas.
+El menú tiene las secciones **Juego**, **Estados guardados**, **Partida guardada**, **Imagen**, **Captura**, **Controles**, **Trucos** y **Opciones del núcleo**. Un reproductor estrecho elige la sección de una lista. **Buscar un ajuste** busca en todas ellas.
 
 El juego se pausa con su sonido al cambiar a otra aplicación o pestaña o al bloquear la pantalla, y continúa al volver. En iPhone e iPad conserva el sonido en modo silencioso.
 
-También puedes añadir un ZIP o 7z. rom-weaver muestra el progreso de la extracción y abre una ROM compatible del archivo. Una CHD de PlayStation, Mega Drive o Genesis se abre sin extraerla, como una CHD de PlayStation 2. Una CHD identificada como Sega CD o Mega-CD no tiene núcleo incluido y no se reproduce.
+Una CHD de PlayStation, Mega Drive o Genesis se abre sin extraerla, como una CHD de PlayStation 2. Una CHD identificada como Sega CD o Mega-CD no tiene núcleo incluido y no se reproduce.
 
-Si necesitas un archivo de práctica, abre el [ROM Emulator guiado](https://rom-weaver.com/rom-emulator?guide=play). Carga una diminuta ROM homebrew de NES de este proyecto.
+Si necesitas un archivo de práctica, abre el [Emulador de ROM guiado](https://rom-weaver.com/rom-emulator?guide=play). Carga una diminuta ROM homebrew de NES de este proyecto.
 
 ## Probar un resultado de Aplicar
 
@@ -60,27 +60,33 @@ Una prueba de emulador no demuestra que todas las partes de un parche funcionen.
 
 ## Partidas y guardado
 
+rom-weaver guarda dos tipos de progreso: **estados guardados** (instantáneas del emulador en el momento exacto) y **partidas guardadas dentro del juego** (las que haces dentro del propio juego, a menudo llamadas SRAM).
+
 **Guardar** en la barra del reproductor guarda un estado en la siguiente ranura libre. Cuando las nueve ranuras están ocupadas, **Guardar** sustituye la ranura resaltada. Selecciona **Cargar** para ver las ranuras como imágenes y elige una para volver a ella. **Deshacer** revierte un guardado, una carga o un borrado.
+
+Nota: rom-weaver 0.30.0 actualizó sus motores de emulación (núcleos), por lo que los estados guardados de una versión anterior pueden no cargar, aunque las partidas guardadas dentro del juego no se ven afectadas.
 
 En **Estados guardados** puedes seleccionar el nombre de una ranura para sustituirla, descargarla o borrarla. **Guardar aquí ahora** fija dónde escribe el siguiente **Guardar**. **Donde lo dejaste** contiene el punto que guardó el último **Detener**. **Cargar un archivo de estado** carga un estado descargado. Las teclas rápidas del emulador usan las mismas ranuras.
 
 La partida del juego (SRAM) se guarda mientras juegas. **Partida guardada** lista las partidas recientes y marca la que está en uso. Selecciona una anterior para reiniciar el juego desde ella. **Partidas a conservar** decide cuántas guarda la lista: 3, 5, 10 o 20. También puedes exportar o importar un archivo de partida allí. PlayStation 2, PSP, GameCube, Wii y Nintendo 3DS no tienen lista: guardan en una tarjeta compartida o en carpetas.
 
-Los estados guardados y la SRAM se quedan en este navegador. Cada partida usa el SHA-1 de la ROM como identidad; por eso la misma ROM encuentra su partida aunque renombres el archivo. Un disco de PlayStation, Saturn o GameCube también encuentra su partida después de comprimirlo o extraerlo, por ejemplo de BIN a CHD o de ISO a RVZ. [IDs de partida del navegador](../../reference/formats.md#browser-save-ids) (en inglés) lista los formatos que comparten partida.
+Los estados guardados y la SRAM se quedan en este navegador. Cada partida usa la suma de verificación SHA-1 de la ROM como identidad; por eso la misma ROM encuentra su partida aunque renombres el archivo. El panel sobre la pantalla del reproductor muestra el nombre del archivo actual y el SHA-1 completo, o el ID de guardado de un disco. Un disco de PlayStation, Saturn o GameCube también encuentra su partida después de comprimirlo o extraerlo, por ejemplo de BIN a CHD o de ISO a RVZ. [IDs de partida del navegador](../../reference/formats.md#browser-save-ids) (en inglés) lista los formatos que comparten partida.
 
 ## Exportar y restaurar partidas
 
-Exporta una partida antes de borrar los datos del navegador o cambiar a otro navegador.
+Exporta una partida antes de borrar los datos del navegador o cambiar a otro navegador. Las partidas de Nintendo 3DS se guardan en carpetas y no aparecen en **Partidas del emulador**.
 
-1. Carga la ROM en la [página del ROM Emulator](https://rom-weaver.com/rom-emulator).
+1. Carga la ROM en la página [Emulador de ROM](https://rom-weaver.com/rom-emulator).
 2. Crea un estado guardado desde la barra del reproductor o guarda dentro del juego.
 3. Abre **Ajustes** y selecciona **Partidas y almacenamiento**. En un teléfono, abre **Menú** → **Almacenamiento**.
 4. Busca la ROM en **Partidas del emulador**.
 5. Selecciona **Exportar** y conserva el archivo ZIP descargado.
 
-Para restaurar la partida en un navegador que tenga la misma ROM, abre **Ajustes** → **Partidas y almacenamiento**, selecciona **Importar partida**, elige el ZIP exportado de rom-weaver y selecciona **Importar**. Confirma que el nombre de la ROM y el SHA-1 aparecen en **Partidas del emulador** y carga la misma ROM en el emulador. La partida del juego se carga automáticamente; para un estado, selecciona **Cargar** en la barra del reproductor y luego la imagen de la ranura.
+Para restaurar la partida en un navegador que tenga la misma ROM, abre **Ajustes** → **Partidas y almacenamiento**, selecciona **Importar partida**, elige el ZIP exportado de rom-weaver y selecciona **Importar**. Confirma que el nombre de la ROM y el SHA-1 aparecen en **Partidas del emulador** y carga la misma ROM en el emulador. La partida del juego se carga automáticamente; para un estado, selecciona **Cargar** en la barra del reproductor y luego la imagen de la ranura. Para importar un archivo de partida sin comprimir (`.srm`, `.sav` o `.state`), elige el archivo, selecciona **SRAM** o **Estado guardado** e introduce el SHA-1 de la ROM o el ID de guardado del disco copiado del panel superior del reproductor o de **Partidas y almacenamiento** / **Identificar**.
 
-**Partidas y almacenamiento** también acepta la exportación JSON sin comprimir anterior. Con **Exportar todas las partidas** guardas todas las partidas. Conserva el ZIP aparte de los datos del navegador. Contiene una copia JSON por juego. Un juego cuya partida no se puede exportar queda fuera y el panel muestra su nombre. Importa el ZIP para restaurar todas las partidas que contiene; la página indica cuántas se importaron. También puedes soltar un ZIP o JSON exportado en cualquier página: **Partidas y almacenamiento** se abre con el archivo listo para importar.
+La copia de seguridad solo sustituye la partida si contiene una. Las ranuras que no figuran en la copia se conservan en el dispositivo. Esto también se aplica a las copias en conflicto. Además, al importar una copia en conflicto, en cada ranura ocupada se conserva el estado más reciente. Si falta alguna de las dos fechas, se conserva el estado del dispositivo.
+
+**Partidas y almacenamiento** también acepta la exportación JSON sin comprimir anterior. Con **Exportar partidas y ajustes** (o **Exportar todas las partidas** si no hay ajustes personalizados del emulador) guardas todas las partidas. Conserva el ZIP aparte de los datos del navegador. Contiene una copia JSON por juego. Un juego cuya partida no se puede exportar queda fuera y el panel muestra su nombre. Importa el ZIP para restaurar todas las partidas que contiene; la página indica cuántas se importaron. También puedes soltar un ZIP o JSON exportado en cualquier página: **Partidas y almacenamiento** se abre con el archivo listo para importar.
 
 ## Pantalla completa y otras funciones
 

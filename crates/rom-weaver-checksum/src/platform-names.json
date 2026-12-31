@@ -110,11 +110,13 @@
     ],
     "Commodore Amiga CD32": [
       "amiga cd32",
-      "cd32"
+      "cd32",
+      "commodore cd32"
     ],
     "Commodore Amiga CDTV": [
       "amiga cdtv",
-      "cdtv"
+      "cdtv",
+      "commodore cdtv"
     ],
     "Fujitsu FM Towns series": [
       "fm towns"
@@ -189,11 +191,13 @@
     ],
     "NEC PC-98 series": [
       "pc-98",
-      "pc98"
+      "pc98",
+      "nec pc-98"
     ],
     "NEC PC-FX & PC-FXGA": [
       "pc-fx",
-      "pcfx"
+      "pcfx",
+      "nec pc-fx"
     ],
     "Namco - Sega - Nintendo Triforce": [
       "triforce"
@@ -205,7 +209,8 @@
       "neo geo cd",
       "ngcd",
       "neogeocd",
-      "neocd"
+      "neocd",
+      "snk neo geo cd"
     ],
     "Neo Geo Pocket": [
       "ngp"
@@ -346,7 +351,8 @@
       "palm"
     ],
     "Panasonic 3DO Interactive Multiplayer": [
-      "3do"
+      "3do",
+      "the 3do company 3do"
     ],
     "Philips CD-i": [
       "cd-i",
@@ -609,6 +615,12 @@
       "lynx",
       "atarilynx"
     ],
+    "commodore amiga cd32": [
+      "commodore cd32"
+    ],
+    "commodore amiga cdtv": [
+      "commodore cdtv"
+    ],
     "family computer disk system": [
       "fds",
       "famicom disk system"
@@ -619,6 +631,9 @@
     "microsoft xbox 360": [
       "xbox 360",
       "xbox360"
+    ],
+    "nec pc 98 series": [
+      "nec pc-98"
     ],
     "nec pc engine cd turbografx cd": [
       "pc engine cd",
@@ -637,6 +652,9 @@
       "pcengine",
       "pce",
       "supergrafx"
+    ],
+    "nec pc fx pc fxga": [
+      "nec pc-fx"
     ],
     "neo geo cd": [
       "neo geo cd",
@@ -746,6 +764,9 @@
     "nintendo wii u": [
       "wii u",
       "wiiu"
+    ],
+    "panasonic 3do interactive multiplayer": [
+      "the 3do company 3do"
     ],
     "sega 32x": [
       "32x",

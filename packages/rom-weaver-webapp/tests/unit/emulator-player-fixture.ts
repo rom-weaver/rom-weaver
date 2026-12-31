@@ -1,6 +1,14 @@
 import { runInNewContext } from "node:vm";
 
 /**
+ * Gives the player's messages and the fake database's requests, all 0 ms timers, this many turns of the event loop.
+ * Unlike a fixed time, a busy computer cannot use them up before those timers run.
+ */
+export const settle = async (turns = 100) => {
+  for (let turn = 0; turn < turns; turn += 1) await new Promise((resolve) => setTimeout(resolve, 0));
+};
+
+/**
  * A minimal IndexedDB whose requests settle in later tasks. `version` and `storeNames` make a database that an earlier
  * build left behind. Its upgrade runs only for a newer version.
  */
@@ -94,6 +102,8 @@ export const createMemoryIndexedDb = ({ version = 0, storeNames = [] as string[]
   return {
     /** Makes the next request to open the database take this long. */
     delayNextOpen: (ms: number) => delays.push(ms),
+    /** How many of those delays no request has taken yet. */
+    pendingDelays: () => delays.length,
     factory: { open } as unknown as IDBFactory,
     /** The records whose values were read, by store and key. */
     reads,

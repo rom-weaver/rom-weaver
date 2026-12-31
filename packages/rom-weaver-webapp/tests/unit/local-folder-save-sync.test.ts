@@ -6,6 +6,7 @@ import {
   adoptEmulatorSave,
   clearEmulatorSavePreview,
   configureEmulatorSaveStorage,
+  createEmulatorSaveExport,
   deleteEmulatorStateSlot,
   importEmulatorSave,
   listEmulatorSaves,
@@ -14,6 +15,7 @@ import {
   registerEmulatorSaveBridge,
   saveEmulatorSram,
   saveEmulatorStateSlot,
+  saveEmulatorStopState,
   setEmulatorSavePreview,
   waitForPendingEmulatorSave,
 } from "../../src/storage/browser/emulator-saves.ts";
@@ -280,6 +282,19 @@ describe("reconcileLocalFolderSavesOnLaunch", () => {
     expect(textOf(saves.readFile("game.srm"))).toBe("newer-disk");
     expect(textOf((await readEmulatorSave(saveId))?.sram)).toBe("newer-disk");
     expect((await readLocalFolderSyncMeta(saveId))?.sram?.sha256).toBe(await sha256Hex(diskSave));
+  });
+
+  it("marks the stopped place outdated when it pulls a newer disk save", async () => {
+    const saveId = newSaveId();
+    const oldSave = text("old-common");
+    await saveEmulatorSram({ data: oldSave, gameId: saveId, gameName: saveId, label: "game.gb" });
+    await saveEmulatorStopState({ data: text("place"), gameId: saveId, gameName: saveId, label: "game.gb" });
+    saves.addFile("game.srm", text("newer-disk"));
+    await writeMeta(saveId, { sram: await cursorFor("game.srm", oldSave) });
+
+    await launch(saveId);
+
+    expect((await readEmulatorSave(saveId))?.stop?.outdated).toBe(true);
   });
 
   it("pushes a newer browser save when the disk save still matches the cursor", async () => {
@@ -1047,7 +1062,29 @@ describe("disk write-back", () => {
     expect(saves.entryNames().filter((name) => name.includes(".conflict-"))).toEqual([]);
   });
 
-  it("removes synced slot 1 disk file when a slotless SRAM-only backup replaces the game save", async () => {
+  it("syncs a state-only backup without rewriting the in-game save", async () => {
+    const gameId = newSaveId();
+    const game = { gameId, gameName: gameId, label: "Game" };
+    const sram = text("local-progress");
+    await writeMeta(gameId);
+    ensureLocalFolderSaveSyncStarted();
+    await saveEmulatorSram({ ...game, data: sram });
+    await flushLocalFolderSyncQueue(gameId);
+    const cursor = (await readLocalFolderSyncMeta(gameId))?.sram;
+    expect(cursor?.size).toBe(sram.byteLength);
+    const handle = saves.getFileNode("game.srm")?.handle as FileSystemFileHandle;
+    const writes = vi.spyOn(handle, "createWritable");
+
+    await importEmulatorSave(createEmulatorSaveExport({ ...game, state: text("state"), updatedAt: 1 }).blob);
+    await flushLocalFolderSyncQueue(gameId);
+    expect(textOf(saves.readFile("game.slot1.state"))).toBe("state");
+    expect(writes).not.toHaveBeenCalled();
+    expect(saves.readFile("game.srm")).toEqual(sram);
+    expect((await readLocalFolderSyncMeta(gameId))?.sram).toEqual(cursor);
+    expect((await readEmulatorSave(gameId))?.sram).toEqual(sram);
+  });
+
+  it("keeps the synced slot 1 disk file when a slotless SRAM-only backup replaces the game save", async () => {
     const saveId = newSaveId();
     ensureLocalFolderSaveSyncStarted();
     await writeMeta(saveId);
@@ -1077,12 +1114,12 @@ describe("disk write-back", () => {
     await importEmulatorSave(backup);
     await flushLocalFolderSyncQueue(saveId);
 
-    expect(saves.getFileNode("game.slot1.state")).toBeUndefined();
-    expect((await readLocalFolderSyncMeta(saveId))?.slots?.[1]).toBeUndefined();
+    expect(textOf(saves.readFile("game.slot1.state"))).toBe("slot1-before-import");
+    expect((await readLocalFolderSyncMeta(saveId))?.slots?.[1]?.fileName).toBe("game.slot1.state");
     expect(textOf(saves.readFile("game.srm"))).toBe("sram-only");
 
     const relaunch = await launch(saveId);
     expect(relaunch).toMatchObject({ pulledSlots: [], status: "synced" });
-    expect((await readEmulatorSave(saveId))?.state).toBeUndefined();
+    expect((await readEmulatorSave(saveId))?.state).toEqual(text("slot1-before-import"));
   });
 });

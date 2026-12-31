@@ -1,62 +1,80 @@
-# Cara mengubah ISO atau BIN/CUE ke CHD online
+# Ubah ISO atau BIN/CUE ke CHD online
 
-Kompres ISO atau BIN/CUE menjadi CHD langsung di browser. Anda tidak perlu membuat akun atau mengunggah berkas.
-
-Antarmuka aplikasi belum tersedia dalam bahasa Indonesia. Karena itu, nama tombol di bawah ini ditulis dalam bahasa Inggris seperti yang tampil di layar.
+Kompres citra cakram ISO, BIN/CUE, atau GDI menjadi CHD langsung di browser. Cakram Anda tetap di perangkat, tanpa unggahan atau akun.
 
 <!-- START doctoc -->
 ## Table of contents
 
-- [Tambahkan satu cakram](#tambahkan-satu-cakram)
-- [Ubah BIN/CUE dengan beberapa trek ke CHD](#ubah-bincue-dengan-beberapa-trek-ke-chd)
-- [Buat dan unduh CHD](#buat-dan-unduh-chd)
-- [Jika pilihan CHD tidak tersedia](#jika-pilihan-chd-tidak-tersedia)
-- [Periksa hasil dan ruang penyimpanan](#periksa-hasil-dan-ruang-penyimpanan)
+- [Tambahkan cakram](#tambahkan-cakram)
+- [Buat berkas CHD](#buat-berkas-chd)
+- [Ubah cakram BIN/CUE ke CHD](#ubah-cakram-bincue-ke-chd)
+- [Jika konversi gagal](#jika-konversi-gagal)
+- [Periksa kompatibilitas dan penyimpanan](#periksa-kompatibilitas-dan-penyimpanan)
 
 <!-- END doctoc -->
 
-## Tambahkan satu cakram
+## Tambahkan cakram
 
-1. Buka [Compress](https://rom-weaver.com/compress-files?output=chd).
-2. Untuk DVD, tambahkan berkas `.iso` saja. Untuk CD atau GD-ROM, tambahkan berkas `.cue` atau `.gdi` beserta semua treknya. Anda juga dapat memilih berkas dengan **Choose an ISO or CUE/BIN disc** di halaman ini. Atau letakkan di sini untuk membukanya di Compress.
-3. Pastikan bagian **Inputs** hanya berisi berkas dari satu cakram.
+Untuk mulai langsung di sini, pilih **Pilih cakram ISO atau CUE/BIN** di halaman ini, atau jatuhkan berkas cakram Anda ke halaman. Pemilih itu menyaring berkas `.iso`, `.cue`, dan `.bin`. Untuk cakram `.gdi`, jatuhkan `.gdi` dan semua berkas treknya ke halaman ini, atau tambahkan langsung di **Kompres**.
 
-Jika Anda membuka Compress dari halaman ini, **CHD** terpilih otomatis setelah berkasnya memenuhi syarat. Pilihan **Output** lain yang Anda buat tetap dipertahankan.
+1. Buka [Kompres](https://rom-weaver.com/compress-files?output=chd).
+2. Tambahkan berkas `.iso` Anda, atau tambahkan lembar `.cue` atau `.gdi` bersama setiap berkas trek yang tercantum di dalamnya.
+3. Sisakan hanya berkas dari satu cakram itu di bagian **Masukan**.
 
-Jika berkas masih dalam ZIP atau 7z, tambahkan arsip tersebut. Pilih ISO atau seluruh berkas CUE dan BIN untuk satu cakram. Pilih **Add 1 file** atau **Add N files** sesuai jumlah berkas.
+Anda juga dapat langsung menambahkan arsip `.zip` atau `.7z` tanpa mengekstraknya lebih dulu. Pilih ISO atau set CUE/BIN lengkap di dalamnya, lalu pilih **Tambahkan 1 berkas** (atau **Tambahkan 2 berkas**, dan seterusnya).
 
-## Ubah BIN/CUE dengan beberapa trek ke CHD
+Jika Anda menambahkan satu berkas `.bin`, **Kompres** meminta lembar `.cue`-nya dan berkas trek lainnya. Setelah semua berkas yang diperlukan berada di **Masukan**, **Kompres** memilih `.chd` otomatis kecuali Anda sudah memilih format lain.
 
-Misalnya, `gim.cue` mencantumkan `trek01.bin` dan `trek02.bin`. Tambahkan ketiga berkas sekaligus, termasuk trek audio. Pertahankan nama asli setiap trek agar sesuai dengan isi CUE.
+Untuk CD dengan musik atau dialog suara, pastikan menyertakan semua trek audio. Lihat [Ubah cakram BIN/CUE ke CHD](#ubah-cakram-bincue-ke-chd) di bawah.
 
-Jika pilihan **CHD** tidak muncul, periksa bagian **Inputs**.
+## Buat berkas CHD
 
-- Tambahkan berkas BIN untuk setiap baris `FILE` dalam CUE.
-- Pastikan setiap nama berkas trek unik, meskipun treknya berasal dari folder berbeda.
-- Keluarkan berkas CUE kedua dan berkas lain yang tidak tercantum dalam CUE.
+1. Di bagian **Keluaran**, pastikan `.chd` terpilih di menu tarik-turun format.
+2. Pertahankan nama di sebelah `.chd`, atau ketik nama berkas baru tanpa ekstensi.
+3. Pertahankan pengaturan bawaan, atau buka **Opsi** untuk menyesuaikan kompresi.
+4. Pilih **Kompres & unduh** dan tunggu hingga browser selesai.
+5. Berkas `.chd` Anda terunduh saat sudah siap. Jika tidak tersimpan, pilih **Download again** (atau tombol unduh nama berkasnya).
 
-Jika hanya ada satu BIN tanpa CUE, rom-weaver [memeriksa isinya](../../reference/formats.md#container-and-compression-formats) (bahasa Inggris). Pilihan **CHD** tersedia jika ukuran sektor sesuai dan isinya dikenali sebagai CD. Mengganti ekstensi BIN menjadi ISO tidak mengubah susunan sektor.
+CHD hanya berfungsi dengan citra cakram CD, Dreamcast GD-ROM, atau DVD yang lengkap, bukan berkas kartrid atau berkas `.bin` yang diganti namanya. **Keluaran** hanya menawarkan `.chd` jika **Masukan** berisi cakram yang kompatibel. Masukan lain menawarkan `.zip` atau `.7z` (serta `.rvz` untuk cakram GameCube atau Wii, bahkan yang sudah dipangkas).
 
-## Buat dan unduh CHD
+Untuk citra hard disk atau `.bin` mentah, pilih `.chd` sebagai keluaran di **Terapkan** atau **Weave**. Untuk jenis masukan lain, lihat [kompresi lewat aplikasi lokal](../../how-to/work-with-archives.md#compress-a-rom-or-disc-image-instead) dan [referensi format](../../reference/formats.md#container-and-compression-formats) (keduanya bahasa Inggris).
 
-1. Di bagian **Output**, pilih **CHD**.
-2. Biarkan nama di sebelah `.chd` atau masukkan nama baru tanpa ekstensi. Misalnya, ketik `gim` untuk menghasilkan `gim.chd`.
-3. Gunakan pengaturan bawaan atau buka **Options** untuk memilih metode kompresi.
-4. Pilih **Compress** dan tunggu hingga proses selesai.
-5. Berkas `.chd` terunduh saat sudah siap. Jika tidak tersimpan, pilih tombol **Download**.
+## Ubah cakram BIN/CUE ke CHD
 
-## Jika pilihan CHD tidak tersedia
+Lembar cue (`.cue`) adalah berkas teks biasa yang mencantumkan nama berkas dan urutan trek cakram. Dump CD dua trek sering terlihat seperti ini.
 
-Untuk satu ISO, ukuran berkas harus kelipatan 2.048 atau 2.352 bita. Jika ukurannya tidak sesuai, Anda tetap dapat memilih **ZIP** atau **7z**. Pilihan **RVZ** juga tersedia jika rom-weaver mengenali cakram GameCube atau Wii.
+- `game.cue`
+- `game (Track 1).bin`
+- `game (Track 2).bin`
 
-**Compress** hanya membuat CHD dari CD, GD-ROM, dan DVD. Untuk citra hard disk atau data mentah, pilih keluaran **CHD** di **Apply** atau **Weave**. Lihat juga [panduan kompresi lewat aplikasi lokal](../../how-to/work-with-archives.md#compress-a-rom-or-disc-image-instead) (bahasa Inggris).
+Tambahkan ketiga berkas ke **Masukan** dan pilih `.chd`. Masukkan `game` sebagai nama berkas keluaran, lalu pilih **Kompres & unduh**. Kedua trek dikemas menjadi `game.chd`.
 
-## Periksa hasil dan ruang penyimpanan
+Jika lembar cue hanya mencantumkan satu berkas `.bin`, tambahkan hanya `.bin` itu dan `.cue`-nya.
 
-Sediakan ruang untuk berkas asli, trek sementara, hasil kompresi, dan salinan yang diunduh. Besarnya penghematan ruang bergantung pada isi cakram. Jika memori atau ruang penyimpanan sering habis, coba [kompresi lokal](../../how-to/work-with-archives.md#create-a-chd-from-a-cuebin-set) (bahasa Inggris).
+Jika `.chd` tidak ada di **Keluaran**, periksa berkas di **Masukan**.
 
-Dukungan CHD bergantung pada sistem dan versi emulator. [Ekstrak kembali CHD](extract-chd-browser.md) dan uji gim di emulator sebelum menghapus berkas asli.
+- Tambahkan setiap berkas trek yang tercantum di dalam lembar cue.
+- Pulihkan trek yang diganti namanya ke nama persis di dalam berkas `.cue` (huruf besar/kecil dan folder tidak masalah).
+- Jika dua trek memiliki nama dasar yang sama, ubah namanya dan buka berkas `.cue` di Notepad atau TextEdit untuk memperbarui daftar nama `.bin` agar cocok.
+- Hapus lembar `.cue` tambahan atau berkas apa pun yang tidak tercantum di dalam lembar cue.
+- Tambahkan lembar `.cue` jika Anda hanya menambahkan berkas `.bin`.
 
-Untuk mengubah gim PS2 lebih dulu, [terapkan patch pada cakramnya](../../how-to/patch-ps2-games-browser.md) (bahasa Inggris). Apply dapat menyimpan hasilnya sebagai CHD.
+## Jika konversi gagal
 
-Untuk DVD, bandingkan checksum kedua ISO dengan [Checksum](https://rom-weaver.com/file-checksum). Untuk CD, bandingkan trek hanya jika kedua hasil memakai pembagian berkas BIN yang sama. Anda juga dapat mencoba [latihan dengan cakram contoh](../../tutorials/patch-compressed-disc.md) (bahasa Inggris).
+| Yang Anda lihat | Yang perlu dilakukan |
+| --- | --- |
+| `.chd` tidak ada di **Keluaran** | Untuk CD, periksa [lembar cue dan treknya](#ubah-cakram-bincue-ke-chd). Untuk ISO atau BIN tunggal, berkas harus berupa citra cakram lengkap (kelipatan utuh sektor cakram 2.048 atau 2.352 bita) dan lolos pemeriksaan cakram di [referensi format](../../reference/formats.md#container-and-compression-formats) (bahasa Inggris). Mengganti nama `.bin` menjadi `.iso` tidak mengonversinya. |
+| `.bin` hanya menawarkan `.zip` dan `.7z` | Tambahkan lembar `.cue`-nya. Berkas `.bin` kartrid tidak dapat menjadi CHD. |
+| Halaman kehabisan memori atau ruang penyimpanan | Tutup tab lain yang berat dan kosongkan ruang disk, atau gunakan [kompresi lewat aplikasi lokal](../../how-to/work-with-archives.md#create-a-chd-from-a-cuebin-set) (bahasa Inggris). |
+
+## Periksa kompatibilitas dan penyimpanan
+
+CHD memperkecil berkas cakram sambil mempertahankan tata letak cakram sepenuhnya. Dukungan emulator bervariasi menurut konsol dan versi emulator.
+
+Sediakan ruang kosong di perangkat Anda untuk berkas sumber, ruang kerja browser, berkas keluaran, dan unduhan. Batas penyimpanan dan memori browser bervariasi menurut perangkat, dan penghematan ruang tidak dijamin. Jika galat memori atau penyimpanan berulang, gunakan [kompresi lewat aplikasi lokal](../../how-to/work-with-archives.md#create-a-chd-from-a-cuebin-set) (bahasa Inggris).
+
+Sebelum menghapus cakram asli Anda, uji `.chd` di emulator Anda. Anda juga dapat mengekstraknya dan membandingkan checksum (sidik jari digital) ISO DVD di [Checksum berkas](https://rom-weaver.com/file-checksum). Bandingkan checksum trek CD hanya jika kedua salinan memakai tata letak trek yang sama (satu `.bin` gabungan vs berkas `.bin` terpisah per trek).
+
+Untuk menguji alur kerja dengan aman terlebih dahulu, coba [tutorial cakram contoh](../../tutorials/patch-compressed-disc.md) (bahasa Inggris). Untuk mematch gim PS2 sebelum mengompres, [terapkan patch pada cakramnya](../../how-to/patch-ps2-games-browser.md) (bahasa Inggris) dan pilih `.chd` sebagai keluaran.
+
+Untuk membongkar CHD nanti, ikuti [Ubah CHD ke ISO, BIN/CUE, atau GDI](extract-chd-browser.md). [Memilih format kompresi](../../explanation/compression-formats.md) (bahasa Inggris) membandingkan CHD dengan RVZ dan arsip.

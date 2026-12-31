@@ -1,8 +1,8 @@
 # Decode ECM CD images to BIN online
 
-Decode a `.bin.ecm` or `.ecm` CD image to `.bin` in your browser. The output matches `unecm`. Your file stays on your device.
+Decode a `.bin.ecm` or `.ecm` CD image back to a standard `.bin` disc file in your browser. Your file stays on your device.
 
-ECM (Error Code Modeler) stores a CD image without the parts that can be rebuilt. Extract restores the sectors and checks the checksum stored inside the file. For other formats, use [Convert files](convert-files-browser.md).
+ECM shrinks CD images by removing disc data that can be rebuilt later. Extract restores that data and checks the file for errors. For other formats, use [Convert files](convert-files-browser.md).
 
 <!-- START doctoc -->
 ## Table of contents
@@ -19,31 +19,31 @@ ECM (Error Code Modeler) stores a CD image without the parts that can be rebuilt
 
 1. Open [Extract](https://rom-weaver.com/extract-files).
 2. Add one `.bin.ecm` or `.ecm` file to **Archive**. Use **Choose an archive or disc image** on this page, or drop the file here.
-3. Wait until **Files** shows the decoded file. Extract removes the `.ecm` suffix only: `Disc (USA).bin.ecm` becomes `Disc (USA).bin`.
-4. Keep the file selected, select **Download 1 file**, and save it.
+3. Wait until **Files** shows the decoded file. Extract removes the `.ecm` ending only: `Disc (USA).bin.ecm` becomes `Disc (USA).bin`.
+4. Keep the file checked, select **Download 1 file**, and save it.
 
-A source named `Disc.ecm` with no `.bin` part becomes `Disc`. Extract writes no extension. Rename the download to `Disc.bin` before using it. Keep the matching `.cue` sheet beside the `.bin`, with its original filename.
+This restores the standard `.bin` disc file your emulator needs and checks its built-in error check. If the file is damaged, Extract stops without saving a broken output.
 
-The decoded bytes match `unecm` output. Mode 2 sectors are written as 2336-byte sectors without sync or header. `unecm` writes them that way.
+If your source file is named `Disc.ecm` without `.bin`, Extract writes `Disc` with no file extension. Rename the saved file to `Disc.bin` before using it. Keep the matching `.cue` sheet (the text index file listing the disc's tracks) beside the `.bin`, using its original filename.
 
-Extract rebuilds the sync, mode byte, EDC, and ECC of sectors ECM removed. It checks the checksum stored in the file. A mismatch fails without writing an output.
+The decoded file matches `unecm` output byte for byte, including 2336-byte Mode 2 sectors.
 
 ## Decode in Convert
 
 1. Open [Convert](https://rom-weaver.com/convert-files).
-2. Add the `.bin.ecm` or `.ecm` file under **ROMs and files**.
+2. Add the `.bin.ecm` or `.ecm` file to **Inputs** (under **ROMs and files**).
 3. In **Output**, keep **Raw / extracted**.
-4. Select **Convert**. The decoded file downloads when it is ready. If it did not save, select the **Download** button.
+4. Select **Convert & download** (or **Convert** on some mobile browsers). The decoded file downloads when ready. If it did not auto-save, select the **Download again** (or **Download**) button shown with the filename.
 
-Convert removes only the `.ecm` suffix here too.
+Convert removes only the `.ecm` ending here too.
 
 ## Compress the BIN to CHD
 
-After decoding, follow [Convert BIN/CUE to CHD](convert-to-chd-browser.md#convert-a-bincue-disc-to-chd) if your emulator reads CHD. Add the `.bin` and its matching `.cue`, if you have one, to **Compress**. Choose `.chd`.
+After decoding, follow [Convert BIN/CUE to CHD](convert-to-chd-browser.md#convert-a-bincue-disc-to-chd) if your emulator reads `.chd`. Add the `.bin` and its matching `.cue` sheet (if you have one) to **Compress**, then choose **.chd**.
 
-With a complete `.cue`, `.chd` is offered once every track the sheet names is added. For a lone `.bin`, `.chd` needs a whole number of 2048- or 2352-byte sectors. The file must also pass the browser's CD content check.
+With a complete `.cue` sheet, **.chd** appears once every track listed in the sheet is added. A lone `.bin` without a `.cue` only offers **.chd** if it has standard 2048- or 2352-byte sectors and passes the browser's CD check.
 
-Otherwise **Output** offers `.zip` and `.7z`. A whole-sector `.bin` identified as a GameCube or Wii image also offers `.rvz`. The [CHD converter guide](convert-to-chd-browser.md#add-the-disc) explains the rules.
+A bare `.bin` decoded from a Mode 2 ECM file (2336-byte sectors) often lacks its `.cue` sheet and fails that single-file check. Without a matching `.cue`, **Output** offers **.zip** and **.7z** (or **.rvz** for a recognized GameCube or Wii disc). If you have no `.cue` file, use [native compression](work-with-archives.md#compress-a-rom-or-disc-image-instead).
 
 ## If the conversion fails
 
@@ -51,15 +51,15 @@ Otherwise **Output** offers `.zip` and `.7z`. A whole-sector `.bin` identified a
 | --- | --- |
 | **is not an archive or disc image that Extract can open** | The file is not an ECM image, or it was renamed. Get the original file. Add the `.bin.ecm` file itself, not a `.cue` or `.bin` beside it. |
 | A notice that the file is **not an ecm image** and is missing its signature | The file is not ECM data or its header is damaged. Copy or download it again. |
-| **ecm checksum mismatch** | The decoded data does not match the checksum stored in the file. The copy is damaged or incomplete. Compare its size with the source. Then copy or download it again. |
+| **ecm checksum mismatch** | The decoded data does not match the checksum (digital fingerprint) stored inside the file. Your copy is damaged or incomplete, so copy or download it again. |
 | The ECM stream ends before its end marker and checksum | The file is cut short. Get the complete `.ecm` file. |
-| `.chd` is missing from **Output** | Add the matching `.cue` with every track it names. Check that the decoded `.bin` has whole CD sectors and passes the disc check. A 2336-byte Mode 2 image may not match the browser's CD rules. Use [native compression](work-with-archives.md#compress-a-rom-or-disc-image-instead). |
+| **.chd** is missing from **Output** | Add the matching `.cue` sheet with every track it names. Without a `.cue`, a 2336-byte Mode 2 `.bin` fails the browser's single-file CD check; use [native compression](work-with-archives.md#compress-a-rom-or-disc-image-instead). |
 | The page runs out of memory or storage | Close other heavy tabs and free disk space, or use [native extraction](work-with-archives.md#extract-an-archive). |
 
 ## Check the result
 
-Extract verifies the ECM file's own checksum while decoding. Add the output `.bin` to [Checksum file](https://rom-weaver.com/file-checksum). Compare its CRC32, MD5, or SHA-1 with the expected dump checksum.
+Extract verifies the ECM file's built-in checksum while decoding. To check your output against a game database, add the decoded `.bin` to [Checksum file](https://rom-weaver.com/file-checksum) and paste the expected value into **Compare with an expected checksum**.
 
-With **Auto extract** checked, Checksum file opens a `.bin.ecm` and shows its checksums. They should match your extracted `.bin`. Clear **Auto extract** to checksum the `.ecm` file itself. That value differs because the container bytes differ.
+With **Auto extract** checked, Checksum file decodes a `.bin.ecm` automatically so its checksums match your extracted `.bin`. Clear **Auto extract** to checksum the compressed `.ecm` file itself, which gives a different value.
 
 Test the `.bin` and its `.cue` in your emulator before removing the `.ecm`. The [format reference](../reference/formats.md#container-and-compression-formats) lists ECM and CHD support limits.

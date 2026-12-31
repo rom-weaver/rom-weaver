@@ -153,6 +153,7 @@ const cheatsStep = <div data-testid="cheats-step">cheats</div>;
 
 const renderView = ({
   cheatsOn,
+  cheatsPage,
   cheatsPresent,
   weaveMetaById,
   weaveExpectedRomChecks,
@@ -174,6 +175,7 @@ const renderView = ({
   ui,
 }: {
   cheatsOn?: boolean;
+  cheatsPage?: boolean;
   cheatsPresent?: boolean;
   weaveMetaById?: Parameters<typeof ApplyWorkflowFormView>[0]["weaveMetaById"];
   weaveExpectedRomChecks?: Parameters<typeof ApplyWorkflowFormView>[0]["weaveExpectedRomChecks"];
@@ -211,6 +213,7 @@ const renderView = ({
     <RomWeaverSettingsProvider settings={resolvedSettings}>
       <ApplyWorkflowFormView
         cheatsOn={cheatsOn}
+        cheatsPage={cheatsPage}
         cheatsPresent={cheatsPresent}
         weaveMetaById={weaveMetaById}
         cheats={({ renderStack }) =>
@@ -1444,6 +1447,20 @@ describe("apply workflow view - staged bench", () => {
     expect(drop?.compareDocumentPosition(cheats as Node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it.each([
+    { cheatsFirst: true, mode: "apply" as const, prompt: "Add your patch files (optional)" },
+    { cheatsFirst: false, mode: "create" as const, prompt: "Add your patch files" },
+  ])("orders the cheats page prompts in $mode mode", ({ cheatsFirst, mode, prompt }) => {
+    const ui = { ...createEmptyPatcherUiState(), romInputs: [romRow("game.bin")] };
+    const { container } = renderView({ cheatsPage: true, mode, ui });
+    const patchStep = container.querySelector("#rom-weaver-row-patch-stack");
+    const drop = patchStep?.querySelector(".needs-input");
+    const cheats = container.querySelector("[data-testid=cheats-step]");
+    expect(drop?.textContent).toBe(prompt);
+    const position = cheats?.compareDocumentPosition(drop as Node) ?? 0;
+    expect(Boolean(position & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(cheatsFirst);
+  });
+
   it("uses a matched title on the ROM card and keeps it out of Checks", () => {
     const rom = romRow("game.bin");
     rom.info = {
@@ -1876,7 +1893,7 @@ describe("apply workflow view - completed output actions", () => {
 
   it("offers to play the finished ROM, after the download", () => {
     const { container } = completedOutputView("show", "show");
-    const label = container.querySelector("#rom-weaver-button-test-emulator .play-label");
+    const label = container.querySelector("#rom-weaver-button-test-emulator .result-btn-label");
     expect(label?.textContent).toBe("Play it");
     expect(finishedButtons(container)).toEqual([
       ["rom-weaver-button-apply", true],
@@ -2209,9 +2226,10 @@ describe("apply workflow view - weave controls", () => {
 
     const job = container.querySelector("#rom-weaver-weave-job");
     const toggle = job?.querySelector(".cks-head");
-    expect(toggle?.textContent).toContain("Download the weave");
+    expect(toggle?.textContent).toContain("Weave file");
+    expect(job?.querySelector(".result-job-title")?.textContent).toBe("Download the weave");
     expect(toggle?.getAttribute("aria-expanded")).toBe("false");
-    expect(toggle?.querySelector(".readouts")?.textContent).toBe("optional");
+    expect(toggle?.closest(".result-jobs")).toBeTruthy();
     expect(job?.querySelector(".weave-job")?.classList).not.toContain("is-open");
     fireEvent.click(toggle as HTMLButtonElement);
     expect(toggle?.getAttribute("aria-expanded")).toBe("true");
@@ -2271,7 +2289,8 @@ describe("apply workflow view - weave controls", () => {
     expect(job?.querySelector(".optsnote")).toBeNull();
     expect(job?.querySelectorAll("#rom-weaver-select-weave-output-header")).toHaveLength(1);
     expect(job?.contains(applyJob)).toBe(true);
-    expect(applyJob?.querySelector(".cks-head")?.textContent).toContain("Download this ROM");
+    expect(applyJob?.querySelector(".cks-head")?.textContent).toContain("Patched ROM");
+    expect(applyJob?.querySelector(".result-job-title")?.textContent).toBe("Download this ROM");
     expect(applyJob?.querySelector(".cks-head")?.getAttribute("aria-expanded")).toBe("false");
     expect(Array.from(container.querySelectorAll(".step-num"), (el) => el.textContent)).not.toContain("5");
     expect(applyJob?.querySelector(".weave-job")?.classList).not.toContain("is-open");

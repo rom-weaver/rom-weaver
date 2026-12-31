@@ -18,6 +18,7 @@ mod chain_source;
 mod cheat_stage;
 mod compression;
 mod dry_run;
+mod flag_conflicts;
 mod header;
 mod input_prep;
 mod n64;
@@ -32,6 +33,7 @@ mod step_plan;
 use self::chain_source::*;
 use self::cheat_stage::*;
 use self::compression::*;
+pub(crate) use self::flag_conflicts::*;
 pub(super) use self::header::AutoHeaderEvidence;
 use self::header::*;
 use self::input_prep::*;
@@ -492,16 +494,16 @@ impl CliApp {
 
     /// Refuse a planned `--select` that neither the ROM nor a patch archive can use.
     pub(super) fn plan_patch_apply_select(&self, args: &PatchApplyCommand) -> Result<()> {
-        self.plan_patch_select(
-            &SelectFlag {
-                flag: "--select",
-                select: &args.select,
-                no_extract: args.no_extract,
-            },
-            &args.input,
-            &args.patches,
-            &args.patch_select,
-        )
+        let selection = SelectFlag {
+            flag: "--select",
+            select: &args.select,
+            no_extract: args.no_extract,
+        };
+        // A `.dcp` is itself a ZIP, but its apply opens no archive to pick from.
+        if let Some(dcp) = args.patches.iter().find(|patch| Self::is_dcp_patch(patch)) {
+            return Self::refuse_unused_select(&selection, dcp, 0);
+        }
+        self.plan_patch_select(&selection, &args.input, &args.patches, &args.patch_select)
     }
 
     /// [`Self::plan_select`] for a ROM and the patches without a `--patch-select` of their own.

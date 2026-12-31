@@ -96,6 +96,7 @@ they prove whole-workspace correctness.
 - Before changing CSS, design-system styles, or CSS tooling, read and follow
   [the CSS rules](.agents/references/css.md).
 - Relative imports only in TypeScript (no path aliases).
+- Never add screenshots to a branch just for a PR description.
 
 ## Documentation
 

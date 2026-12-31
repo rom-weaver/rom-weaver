@@ -50,7 +50,7 @@ The download is named after the ROM and the patch, such as `game [hack].gba`. Yo
 
 ## What a UPS patch checks
 
-A UPS patch stores three CRC32 checksums, and Apply compares each one for you.
+A UPS patch stores three CRC32 checksums (short digital fingerprints of the files), and Apply compares each one for you.
 
 | Stored checksum | What a match proves |
 | --- | --- |
@@ -60,7 +60,7 @@ A UPS patch stores three CRC32 checksums, and Apply compares each one for you.
 
 Open the patch card's **Checks** to see the values. **Input** lists the values your ROM matched and **Patch result** lists the values of the file you will get.
 
-A UPS patch also matches the ROM it produces. With an already patched copy, **Checks** still shows a check mark, and applying gives back the original ROM. Compare **Patch result** with the author's checksum when you are unsure which copy you have.
+A UPS patch also matches the ROM it produces. If your ROM is already patched, **Checks** still shows a check mark, and applying it will undo the patch back to the original ROM. Select the check mark on **Checks** first: if it says “The input matches what this patch produces,” your ROM is already patched.
 
 ## If the checks fail
 
@@ -70,7 +70,7 @@ Open the ROM card's **Checks** to compare the values. **Computed** is your ROM, 
 
 The usual causes are the wrong region or revision, or a ROM changed by another patch. Tap **Choose another ROM** and pick the right one; it replaces the wrong one. [Fix a source ROM checksum mismatch](fix-checksum-errors.md) covers each cause in order.
 
-**Patch it anyway** skips the check. It does not repair the ROM, so the result may not work. Turn on **Always patch anyway** before you confirm to skip it for every patch. To check again, turn on **Only patch ROMs whose checksum matches** in Settings.
+**Patch it anyway** skips the check. It does not repair the ROM, so the result may not work. Turn on **Always patch anyway, for every patch. You can change this in Settings.** before you confirm to skip it for every patch. To check again, turn on **Only patch ROMs whose checksum matches** in Settings.
 
 If the card shows **Patch file is damaged**, download the patch again. Then open the card's **Patch actions** menu and choose **Replace patch**. Apply cannot check the ROM against a damaged patch.
 
@@ -81,11 +81,11 @@ If the card shows **Patch file is damaged**, download the patch again. Then open
 3. Read the **Checks** line. It shows a check mark: the patch expects CRC32 `3e30b9b3`, and the ROM has it.
 4. Choose **Apply & download**.
 
-The game's message changes from `HELLO WORLD` to `ROM WORLD`. The patched ROM is still 24,592 bytes. Its SHA-1 in [Checksum file](https://rom-weaver.com/file-checksum) is `888a122bc19f2146fb459420f99166b3649a7029`.
+The game's message changes from `HELLO WORLD` to `ROM WORLD`. The patched ROM is still 24,592 bytes. To verify it in [Checksum file](https://rom-weaver.com/file-checksum), paste `888a122bc19f2146fb459420f99166b3649a7029` into **Compare with an expected checksum**.
 
 ## Test the patched ROM
 
-After Apply finishes, choose **Play it** to play the result in the browser. [Test an Apply result](test-roms-in-browser.md#test-an-apply-result) explains what that test does and does not prove.
+After Apply finishes, choose **Play it** to play the result in the browser. [Test an Apply result](test-patched-roms-browser.md#test-an-apply-result) explains what that test does and does not prove.
 
 ## Related
 

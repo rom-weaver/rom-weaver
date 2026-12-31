@@ -30,9 +30,6 @@ mod platform {
         metadata: &Metadata,
         fresh: &Path,
     ) -> Option<&'static str> {
-        if metadata.nlink() > 1 {
-            return Some("other hard links would keep the old content");
-        }
         let Ok(fresh_metadata) = fs::metadata(fresh) else {
             return Some("a new file in the directory could not be inspected");
         };
@@ -55,13 +52,6 @@ mod platform {
         #[cfg(target_os = "macos")]
         if let Some(reason) = macos::rename_would_lose(target, metadata, fresh, &fresh_metadata) {
             return Some(reason);
-        }
-        let parent = target
-            .parent()
-            .filter(|parent| !parent.as_os_str().is_empty())
-            .unwrap_or_else(|| Path::new("."));
-        if free_bytes(parent).is_some_and(|free| free < metadata.len()) {
-            return Some("the volume has no room for both copies");
         }
         None
     }
@@ -186,19 +176,6 @@ mod platform {
         len
     }
 
-    /// Bytes an unprivileged writer can still use on the volume holding `dir`.
-    fn free_bytes(dir: &Path) -> Option<u64> {
-        let dir = c_path(dir)?;
-        let mut stats = std::mem::MaybeUninit::<libc::statvfs>::uninit();
-        // SAFETY: `dir` is a valid C string and `stats` is valid for one `statvfs`.
-        if unsafe { libc::statvfs(dir.as_ptr(), stats.as_mut_ptr()) } != 0 {
-            return None;
-        }
-        // SAFETY: a successful `statvfs` filled `stats`.
-        let stats = unsafe { stats.assume_init() };
-        Some(widen(stats.f_bavail).saturating_mul(widen(stats.f_frsize)))
-    }
-
     /// What macOS keeps outside the extended attributes it lists: ACLs and file flags.
     #[cfg(target_os = "macos")]
     mod macos {
@@ -265,11 +242,6 @@ mod platform {
                 copy
             }
         }
-    }
-
-    /// `statvfs` field widths differ by platform; some are already `u64`.
-    fn widen(value: impl Into<u64>) -> u64 {
-        value.into()
     }
 }
 

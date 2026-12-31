@@ -30,6 +30,15 @@ const WORKFLOW_LEADS: Record<ApplyFormMode, WorkflowLead> = {
   apply: { line1: "ui.hero.thesis", description: "ui.hero.applyDescription" },
 };
 
+type CheatsPageKind = { cheatsPage: boolean; createPage: boolean };
+
+/** Apply cheats only. Cheat patch creation keeps the Apply and Create order and wording. */
+export const isApplyCheatsPage = ({ cheatsPage, createPage }: CheatsPageKind) => cheatsPage && !createPage;
+
+/** The label of the button that opens the cheat picker. */
+export const getAddCheatsLabelId = (page: CheatsPageKind) =>
+  isApplyCheatsPage(page) ? "ui.home.goCheats" : "ui.apply.tutorial.addCheats";
+
 /** The guide and the hero copy of a page. The cheat entry pages keep their workflow and swap in the cheat ones. */
 export const resolveWorkflowIntro = (mode: ApplyFormMode, cheatsPage: boolean) => {
   if (!cheatsPage || mode === "weave") return { guide: WORKFLOW_GUIDES[mode], lead: WORKFLOW_LEADS[mode] };

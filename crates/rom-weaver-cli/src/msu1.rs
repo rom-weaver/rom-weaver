@@ -9,6 +9,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+use super::extract_command::{register_missing_dirs, remove_created_empty_dirs};
 use super::*;
 use rom_weaver_core::{IoOp, IoResultExt, TempPathAllocator, read_up_to};
 
@@ -641,8 +642,14 @@ impl CliApp {
             None,
         );
         let output = Path::new(&plan.output);
-        fs::create_dir_all(output).io_op(IoOp::CreateDir, output)?;
-        let written = copy_pack_files(pack, plan, force)?;
+        let created_dirs = register_missing_dirs(output);
+        let written = fs::create_dir_all(output)
+            .io_op(IoOp::CreateDir, output)
+            .and_then(|()| copy_pack_files(pack, plan, force))
+            .inspect_err(|_| remove_created_empty_dirs(&created_dirs))?;
+        for dir in &created_dirs {
+            rom_weaver_core::complete_in_progress_output(dir);
+        }
         let track_count = plan
             .files
             .iter()
@@ -756,6 +763,7 @@ fn copy_pack_files(pack: &Msu1Pack, plan: &Msu1PackPlan, force: bool) -> Result<
     let mut written = Vec::new();
     let mut made: Vec<PathBuf> = Vec::new();
     let result = (|| -> Result<()> {
+        let mut replacements = Vec::new();
         for ((source, _), target) in pack.materialized_files().zip(plan.target_paths()) {
             token.check()?;
             if rom_weaver_core::paths_refer_to_same_file(source, &target) {
@@ -765,14 +773,15 @@ fn copy_pack_files(pack: &Msu1Pack, plan: &Msu1PackPlan, force: bool) -> Result<
             if force && fs::symlink_metadata(&target).is_ok() {
                 let staged = rom_weaver_core::StagedOutput::new(&target)?;
                 rom_weaver_core::copy_file_naming_paths(source, staged.path())?;
-                staged.commit()?;
+                replacements.push(staged);
             } else {
                 copy_to_new_file(source, &target, &token, &mut made)?;
             }
             trace!(from = %source.display(), to = %target.display(), "copied MSU-1 pack file");
             written.push(target);
         }
-        token.check()
+        token.check()?;
+        rom_weaver_core::StagedOutput::commit_all(replacements)
     })();
     if let Err(error) = result {
         for path in &made {

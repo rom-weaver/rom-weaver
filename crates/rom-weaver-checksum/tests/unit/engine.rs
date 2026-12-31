@@ -23,15 +23,17 @@ use super::{
     CRC32C_PARALLEL_MIN_BYTES_PER_THREAD, CRC32C_PARALLEL_THRESHOLD, ChecksumMode, ChecksumPlan,
     ChecksumProgress, ChecksumProgressTracker, ChecksumSourceRef, Crc16State,
     FANOUT_PARALLEL_THRESHOLD, MAX_EAGER_MAP_RANGE_BYTES, MappedRange, NativeChecksumEngine,
-    ResolvedRange, STREAMING_PARALLEL_THRESHOLD, StreamingChecksum, StreamingChecksumTiming,
-    adler32_checksum, adler32_combine, checksum_reader_values_with_progress,
-    collect_parallel_partials_mapped, collect_parallel_partials_stream, combine_adler32_partials,
-    combine_crc16_partials, combine_crc32_partials, combine_crc32c_partials,
-    compute_parallel_adler32, compute_parallel_blake3, compute_parallel_crc16,
-    compute_parallel_crc32, compute_parallel_crc32c, compute_parallel_fanout, compute_sequential,
+    ParallelSingleAlgorithm, ResolvedRange, STREAMING_PARALLEL_THRESHOLD, StreamingChecksum,
+    StreamingChecksumTiming, adler32_checksum, adler32_combine,
+    checksum_reader_values_with_progress, collect_parallel_partials_mapped,
+    collect_parallel_partials_stream, combine_adler32_partials, combine_crc16_partials,
+    combine_crc32_partials, combine_crc32c_partials, compute_parallel_adler32,
+    compute_parallel_blake3, compute_parallel_crc16, compute_parallel_crc32,
+    compute_parallel_crc32c, compute_parallel_fanout, compute_sequential,
     compute_sequential_stream, crc16_arc_combine, crc32_parallel_chunk_size, crc32c_append,
     execute_plan, gf2_matrix_square_u16, gf2_matrix_times_u16, map_range, parallel_max_threads,
-    partition_algorithms, plan_checksum, supported_algorithms, tuned_chunk_size,
+    parallel_table_is_sound, partition_algorithms, plan_checksum, supported_algorithms,
+    tuned_chunk_size,
 };
 use crate::test_deadline::within_deadline;
 use crate::{
@@ -2457,4 +2459,20 @@ fn streaming_checksum_count_context_and_resolved_range_edges() {
     assert!(with_start.explicit);
     let with_len = ResolvedRange::from_request(&file, Some(0), Some(4)).unwrap();
     assert!(with_len.explicit);
+}
+
+#[test]
+fn a_parallel_entry_needs_two_full_threads_at_its_threshold() {
+    let sound = |threshold, max_threads| {
+        parallel_table_is_sound(&[ParallelSingleAlgorithm {
+            algorithm: Algorithm::Crc32,
+            mode: ChecksumMode::ParallelCrc32,
+            threshold,
+            min_bytes_per_thread: 8,
+            max_threads,
+        }])
+    };
+    assert!(sound(16, 2));
+    assert!(!sound(15, 2), "one byte short of two full threads");
+    assert!(!sound(16, 1), "one thread is not parallel");
 }

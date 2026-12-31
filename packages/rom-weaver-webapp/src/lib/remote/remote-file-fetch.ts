@@ -341,4 +341,4 @@ async function fetchRemoteFiles(entries: readonly RemoteFetchEntry[], signal?: A
 }
 
 export type { RemoteFetchEntry, RemoteFetchErrorKind, RemoteFile };
-export { fetchRemoteFile, fetchRemoteFiles, RemoteFetchError };
+export { fetchRemoteFile, fetchRemoteFiles, openRemoteResponse, RemoteFetchError };

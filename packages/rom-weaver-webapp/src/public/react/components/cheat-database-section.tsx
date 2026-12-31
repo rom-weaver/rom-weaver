@@ -4,6 +4,7 @@ import type { IdentifyCatalog } from "../../../lib/identify/identify-catalog.ts"
 import {
   cheatDelivery,
   filterCheats,
+  searchCheatRecords,
   isSelectableCheat,
   type CheatDatabaseClient,
   type CheatDatabaseRecord,
@@ -713,11 +714,7 @@ export const AddCheatsDialog = (props: AddCheatsDialogProps) => {
 
   const visible = useMemo(() => {
     if (!props.inspection) return filterCheats(props.records, query);
-    const needle = query.trim().toLocaleLowerCase();
-    if (!needle) return props.records;
-    return props.records.filter((source) =>
-      `${source.description}\n${source.rawCode || ""}`.toLocaleLowerCase().includes(needle),
-    );
+    return searchCheatRecords(props.records, query);
   }, [props.inspection, props.records, query]);
   const pageCount = Math.max(1, Math.ceil(visible.length / DIALOG_PAGE_SIZE));
   const currentPage = Math.min(page, pageCount - 1);
@@ -819,6 +816,8 @@ export type CheatDatabaseSectionProps = {
   validationMessage?: string;
   positionOffset?: number;
   renderStack?: (stack: CheatStackRenderState) => ReactNode;
+  /** The add button's text. The Apply cheats page uses the short one. */
+  addLabel?: "ui.apply.tutorial.addCheats" | "ui.home.goCheats";
 };
 
 type CheatDatabaseProgress = Pick<
@@ -968,6 +967,7 @@ export const CheatDatabaseSection = ({
   validationMessage,
   positionOffset = 0,
   renderStack,
+  addLabel = "ui.apply.tutorial.addCheats",
 }: CheatDatabaseSectionProps) => {
   const localizer = useUiLocalizer();
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -1227,7 +1227,7 @@ export const CheatDatabaseSection = ({
         <span className="cheat-add-copy">
           <span className="cheat-add-label">
             <WandSparkles aria-hidden="true" />
-            {localizer.message("ui.apply.tutorial.addCheats")}
+            {localizer.message(addLabel)}
           </span>
           <small>
             {unsupportedSystem

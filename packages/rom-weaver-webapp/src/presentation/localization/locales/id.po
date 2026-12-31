@@ -15,168 +15,18 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.related.kindGuide"
+#~ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.weaveExport.optional"
+#~ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
+#~ msgid "ui.related.kindTool"
+#~ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1101,7 +951,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.goCheats"
-msgstr ""
+msgstr "Tambahkan cheat"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1231,12 +1081,17 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.create.needsModified"
-msgstr ""
+msgstr "Tambahkan ROM yang sudah diubah"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.needsPatches"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.needsPatchesOptional"
+msgstr "Tambahkan file patch Anda (opsional)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1406,6 +1261,11 @@ msgstr "Terapkan patch BPS"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.routePatch"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.applyPpfGuide"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -2695,6 +2555,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.result.clear"
+msgstr "Kosongkan"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.clearAll"
 msgstr ""
 
@@ -2810,6 +2675,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.support.coffeeShort"
+msgstr "Kopi"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.combinedPatch.description"
 msgstr ""
 
@@ -2817,6 +2687,16 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.noteCreateMixed"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.combined"
+msgstr "Gabungan"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.combinedPatch"
+msgstr "Patch gabungan"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2907,6 +2787,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.nav.short.compress"
 msgstr "Kompres"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.compress.runDownload"
+msgstr "Kompres & unduh"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3062,6 +2947,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.nav.short.convert"
 msgstr "Konversi"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.runDownload"
+msgstr "Konversi & unduh"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4285,6 +4175,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.result.editSaveShort"
+msgstr "Edit save"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.docs.shelf.saves"
 msgstr "Edit save"
 
@@ -4302,6 +4197,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.choiceEditSave"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.editSave"
+msgstr "Edit save ini"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4652,6 +4552,11 @@ msgstr "Ekstrak berkas dari CHD, RVZ, dan arsip."
 #: src/presentation/localization/messages.ts
 msgid "ui.errorRecovery.archiveGuide"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.usedGdi"
+msgstr "Menggunakan {gdi} sebagai pengganti {cue} untuk mempertahankan posisi trek."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5120,11 +5025,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.related.kindGuide"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.docs.guidePages"
 msgstr "Halaman panduan"
 
@@ -5375,6 +5275,16 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.result.inApply"
+msgstr "Di Terapkan"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.inEmulator"
+msgstr "Di emulator"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.playlist.formatFolder"
 msgstr ""
 
@@ -5387,6 +5297,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.playlist.readoutInPlace"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.inSaveEditor"
+msgstr "Di editor"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5652,6 +5567,16 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "settings.keepTestedRomsHelp"
 msgstr "Menyimpan salinan setiap ROM yang Anda mainkan di Emulator agar dapat dibuka lagi tanpa menambahkan berkas. Menonaktifkan opsi ini tetap menyimpan salinan yang sudah ada."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.keepsFiles"
+msgstr "Semua file tetap dipakai"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.keepsFile"
+msgstr "File ini tetap dipakai"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6240,6 +6165,11 @@ msgstr "Lebih dari satu ROM dijatuhkan"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.result.more"
+msgstr "Lainnya untuk file ini"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.mostUsed"
 msgstr ""
 
@@ -6262,6 +6192,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.moveUp"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.msu1"
+msgstr "Paket audio MSU-1"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6632,6 +6567,11 @@ msgstr "Tidak ada berkas yang Anda tambahkan yang dapat digunakan di sini."
 #: src/presentation/localization/messages.ts
 msgid "error.NO_COMPATIBLE_PATCH"
 msgstr "Tidak ada patch ini yang cocok untuk ROM ini. Pilih ROM yang menjadi dasar pembuatannya."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.checksum.notAvailable"
+msgstr "Tidak tersedia"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7025,12 +6965,22 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.related.hintGuide"
-msgstr ""
+msgid "ui.result.opensApply"
+msgstr "Dibuka di Terapkan"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.weaveExport.optional"
+msgid "ui.result.opensEmulator"
+msgstr "Dibuka di emulator"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.opensSaveEditor"
+msgstr "Dibuka di editor save"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.related.hintGuide"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -7425,6 +7375,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.result.patchedRom"
+msgstr "ROM hasil patch"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.cheats.outputSummary"
 msgstr ""
 
@@ -7695,6 +7650,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.result.playSave"
+msgstr "Mainkan save"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.routeTestBody"
 msgstr ""
 
@@ -7707,6 +7667,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.choicePlaySave"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.testInRom"
+msgstr "Mainkan dengan save ini"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8007,6 +7972,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.rawSaveSize"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.viewCheatsNote"
+msgstr "Hanya baca"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8632,6 +8602,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.lpl.description"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.playlist"
+msgstr "Playlist RetroArch"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9775,6 +9750,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.result.clearNote"
+msgstr "Mulai lagi"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.log.tabStatus"
 msgstr "Status"
 
@@ -10101,11 +10081,6 @@ msgstr "Uji"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.file.test"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.saves.editor.testInRom"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -10720,6 +10695,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.checksum.md5Mismatch"
+msgstr "File ini tidak cocok dengan MD5 yang Anda masukkan. Nilai ini mungkin hash RetroAchievements. Hitung RA untuk memeriksanya."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "error.CHECKSUM_MISMATCH"
 msgstr "Checksum berkas ini tidak cocok dengan yang diharapkan. Pastikan Anda memilih ROM yang benar."
 
@@ -10910,11 +10890,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.related.kindTool"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.docs.tools"
 msgstr "Alat untuk panduan ini"
 
@@ -11052,6 +11027,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.finished.tryPatch"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.tryWeave"
+msgstr "Coba weave"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11250,8 +11230,18 @@ msgstr "Gunakan ROM duplikat?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.result.useInApply"
+msgstr "Pakai di Terapkan"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.about.extractBody3"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.useFilesInApply"
+msgstr "Pakai semua ini di Terapkan"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11365,6 +11355,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.result.viewCheats"
+msgstr "Lihat cheat"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.tools.github"
 msgstr "Lihat kode di GitHub"
 
@@ -11467,6 +11462,11 @@ msgstr "Weave + patch"
 #: src/presentation/localization/messages.ts
 msgid "ui.settings.option.weavePackage.rom"
 msgstr "Weave + ROM + patch"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.weaveFile"
+msgstr "File weave"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -12040,10 +12040,35 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.checksum.notAvailable"
-msgstr "Tidak tersedia"
+msgid "ui.checksum.chdCheck"
+msgstr "Periksa CHD"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.checksum.md5Mismatch"
-msgstr "File ini tidak cocok dengan MD5 yang Anda masukkan. Nilai ini mungkin hash RetroAchievements. Hitung RA untuk memeriksanya."
+msgid "ui.checksum.chdCheckCancel"
+msgstr "Batalkan pemeriksaan CHD"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.checksum.chdCheckRunning"
+msgstr "Memeriksa {name}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.checksum.chdCheckPassed"
+msgstr "{name} utuh. Datanya cocok dengan SHA-1 di header-nya."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.checksum.chdCheckNotRun"
+msgstr "{name} tidak dapat diperiksa. {reason}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.checksum.chdCheckNoSha"
+msgstr "{name} dapat dibaca, tetapi tidak menyimpan SHA-1 untuk dibandingkan dengan datanya."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.checksum.chdCheckFailed"
+msgstr "{name} gagal diperiksa. {reason}"
