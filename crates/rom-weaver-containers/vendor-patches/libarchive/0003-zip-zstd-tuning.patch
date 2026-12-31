@@ -1,8 +1,8 @@
 diff --git a/libarchive/archive_write_set_format_zip.c b/libarchive/archive_write_set_format_zip.c
-index e61176ce7b..07dd443144 100644
+index fd67a10d..9750c8f5 100644
 --- a/libarchive/archive_write_set_format_zip.c
 +++ b/libarchive/archive_write_set_format_zip.c
-@@ -229,6 +229,11 @@ struct zip {
+@@ -227,6 +227,11 @@ struct zip {
     on lots of platforms (but not all). */
  #define zipmin(a, b) ((a) > (b) ? (b) : (a))
  
@@ -14,7 +14,7 @@ index e61176ce7b..07dd443144 100644
  static ssize_t archive_write_zip_data(struct archive_write *,
  		   const void *buff, size_t s);
  static int archive_write_zip_close(struct archive_write *);
-@@ -250,6 +255,72 @@ static int is_traditional_pkware_encryption_supported(void);
+@@ -247,6 +252,72 @@ static int is_traditional_pkware_encryption_supported(void);
  static int init_winzip_aes_encryption(struct archive_write *);
  static int is_winzip_aes_encryption_supported(int encryption);
  
@@ -87,7 +87,7 @@ index e61176ce7b..07dd443144 100644
  #ifdef HAVE_LZMA_H
  /* ZIP's LZMA format requires the use of a alas not exposed in LibLZMA
   * function to write the ZIP header. Given our internal version never
-@@ -1428,17 +1499,30 @@ archive_write_zip_header(struct archive_write *a, struct archive_entry *entry)
+@@ -1432,17 +1503,30 @@ archive_write_zip_header(struct archive_write *a, struct archive_entry *entry)
  #if defined(HAVE_ZSTD_H) && HAVE_ZSTD_compressStream
  	case COMPRESSION_ZSTD:
  		{

@@ -1,5 +1,5 @@
 diff --git a/libarchive/archive_write_add_filter_bzip2.c b/libarchive/archive_write_add_filter_bzip2.c
-index 94b342d41b..aa71b1dcf4 100644
+index 53908783..ba2553f9 100644
 --- a/libarchive/archive_write_add_filter_bzip2.c
 +++ b/libarchive/archive_write_add_filter_bzip2.c
 @@ -29,6 +29,15 @@
@@ -41,7 +41,7 @@ index 94b342d41b..aa71b1dcf4 100644
  #if ARCHIVE_VERSION_NUMBER < 4000000
  int
  archive_write_set_compression_bzip2(struct archive *a)
-@@ -53,13 +71,36 @@ archive_write_set_compression_bzip2(struct archive *a)
+@@ -53,12 +71,35 @@ archive_write_set_compression_bzip2(struct archive *a)
  }
  #endif
  
@@ -58,13 +58,11 @@ index 94b342d41b..aa71b1dcf4 100644
 +};
 +#endif
 +
- struct private_data {
+ struct bzip2 {
  	int		 compression_level;
 +	int		 threads;
  #if defined(HAVE_BZLIB_H) && defined(BZ_CONFIG_ERROR)
  	bz_stream	 stream;
-+	int		 stream_valid;
- 	int64_t		 total_in;
  	char		*compressed;
  	size_t		 compressed_buffer_size;
 +#if HAVE_BZIP2_THREADS
@@ -74,20 +72,21 @@ index 94b342d41b..aa71b1dcf4 100644
 +	struct bzip2_mt_job *mt_jobs;
 +	size_t		 mt_job_head;
 +	size_t		 mt_job_count;
++	int		 mt_submitted;
 +#endif
  #else
  	struct archive_write_program_data *pdata;
  #endif
-@@ -92,6 +133,7 @@ archive_write_add_filter_bzip2(struct archive *_a)
- 		return (ARCHIVE_FATAL);
- 	}
- 	data->compression_level = 9; /* default */
-+	data->threads = 1;
+@@ -89,6 +130,7 @@ archive_write_add_filter_bzip2(struct archive *a)
+ 	bzip2 = calloc(1, sizeof(*bzip2));
+ 	if (bzip2 == NULL)
+ 		goto memerr;
++	bzip2->threads = 1;
+ #if defined(HAVE_BZLIB_H) && defined(BZ_CONFIG_ERROR)
+ 	bzip2->compression_level = 9;
  
- 	f->data = data;
- 	f->options = &archive_compressor_bzip2_options;
-@@ -116,6 +158,22 @@ archive_write_add_filter_bzip2(struct archive *_a)
- #endif
+@@ -131,6 +173,22 @@ archive_compressor_bzip2_free(struct archive_write_filter *f)
+ 	return (ARCHIVE_OK);
  }
  
 +static int
@@ -109,9 +108,9 @@ index 94b342d41b..aa71b1dcf4 100644
  /*
   * Set write options.
   */
-@@ -139,6 +197,37 @@ archive_compressor_bzip2_options(struct archive_write_filter *f,
- 		if (data->compression_level < 1)
- 			data->compression_level = 1;
+@@ -154,6 +212,37 @@ archive_compressor_bzip2_options(struct archive_write_filter *f,
+ 		if (bzip2->compression_level < 1)
+ 			bzip2->compression_level = 1;
  		return (ARCHIVE_OK);
 +	} else if (strcmp(key, "threads") == 0) {
 +		intmax_t threads;
@@ -142,116 +141,64 @@ index 94b342d41b..aa71b1dcf4 100644
 +			return (ARCHIVE_FAILED);
 +		}
 +#endif
-+		data->threads = (int)threads;
++		bzip2->threads = (int)threads;
 +		return (ARCHIVE_OK);
  	}
  
  	/* Note: The "warn" return is just to inform the options
-@@ -158,6 +247,15 @@ archive_compressor_bzip2_options(struct archive_write_filter *f,
+@@ -173,6 +262,15 @@ archive_compressor_bzip2_options(struct archive_write_filter *f,
  	(st)->stream.next_in = (char *)(uintptr_t)(const void *)(src)
  static int drive_compressor(struct archive_write_filter *,
- 		    struct private_data *, int finishing);
+ 		    struct bzip2 *, int finishing);
 +#if HAVE_BZIP2_THREADS
 +static int drive_compressor_mt(struct archive_write_filter *,
-+		    struct private_data *, const void *, size_t);
++		    struct bzip2 *, const void *, size_t);
 +static int finish_compressor_mt(struct archive_write_filter *,
-+		    struct private_data *);
++		    struct bzip2 *);
 +static int setup_compressor_mt(struct archive_write_filter *,
-+		    struct private_data *);
-+static void free_compressor_mt(struct private_data *);
++		    struct bzip2 *);
++static void free_compressor_mt(struct bzip2 *);
 +#endif
  
  /*
   * Setup callback.
-@@ -168,6 +266,11 @@ archive_compressor_bzip2_open(struct archive_write_filter *f)
- 	struct private_data *data = (struct private_data *)f->data;
+@@ -183,6 +281,11 @@ archive_compressor_bzip2_open(struct archive_write_filter *f)
+ 	struct bzip2 *bzip2 = f->data;
  	int ret;
  
 +#if HAVE_BZIP2_THREADS
-+	if (data->threads > 1)
-+		return (setup_compressor_mt(f, data));
++	if (bzip2->threads > 1)
++		return (setup_compressor_mt(f, bzip2));
 +#endif
 +
- 	if (data->compressed == NULL) {
+ 	if (bzip2->compressed == NULL) {
  		size_t bs = 65536, bpb;
  		if (f->archive->magic == ARCHIVE_WRITE_MAGIC) {
-@@ -192,11 +295,13 @@ archive_compressor_bzip2_open(struct archive_write_filter *f)
- 	data->stream.next_out = data->compressed;
- 	data->stream.avail_out = (uint32_t)data->compressed_buffer_size;
- 	f->write = archive_compressor_bzip2_write;
-+	data->stream_valid = 0;
- 
- 	/* Initialize compression library */
- 	ret = BZ2_bzCompressInit(&(data->stream),
- 	    data->compression_level, 0, 30);
- 	if (ret == BZ_OK) {
-+		data->stream_valid = 1;
- 		f->data = data;
- 		return (ARCHIVE_OK);
- 	}
-@@ -242,6 +347,11 @@ archive_compressor_bzip2_write(struct archive_write_filter *f,
- 	/* Update statistics */
- 	data->total_in += length;
+@@ -252,6 +355,11 @@ archive_compressor_bzip2_write(struct archive_write_filter *f,
+ {
+ 	struct bzip2 *bzip2 = f->data;
  
 +#if HAVE_BZIP2_THREADS
-+	if (data->threads > 1 && data->mt_jobs != NULL)
-+		return (drive_compressor_mt(f, data, buff, length));
++	if (bzip2->threads > 1 && bzip2->mt_jobs != NULL)
++		return (drive_compressor_mt(f, bzip2, buff, length));
 +#endif
 +
  	/* Compress input data to output buffer */
- 	SET_NEXT_IN(data, buff);
- 	data->stream.avail_in = (uint32_t)length;
-@@ -260,6 +370,11 @@ archive_compressor_bzip2_close(struct archive_write_filter *f)
- 	struct private_data *data = (struct private_data *)f->data;
+ 	SET_NEXT_IN(bzip2, buff);
+ 	bzip2->stream.avail_in = (uint32_t)length;
+@@ -270,6 +378,11 @@ archive_compressor_bzip2_close(struct archive_write_filter *f)
+ 	struct bzip2 *bzip2 = f->data;
  	int ret;
  
 +#if HAVE_BZIP2_THREADS
-+	if (data->threads > 1 && data->mt_jobs != NULL)
-+		return (finish_compressor_mt(f, data));
++	if (bzip2->threads > 1 && bzip2->mt_jobs != NULL)
++		return (finish_compressor_mt(f, bzip2));
 +#endif
 +
  	/* Finish compression cycle. */
- 	ret = drive_compressor(f, data, 1);
+ 	ret = drive_compressor(f, bzip2, 1);
  	if (ret == ARCHIVE_OK) {
-@@ -269,13 +384,16 @@ archive_compressor_bzip2_close(struct archive_write_filter *f)
- 		    data->compressed_buffer_size - data->stream.avail_out);
- 	}
- 
--	switch (BZ2_bzCompressEnd(&(data->stream))) {
--	case BZ_OK:
--		break;
--	default:
--		archive_set_error(f->archive, ARCHIVE_ERRNO_PROGRAMMER,
--		    "Failed to clean up compressor");
--		ret = ARCHIVE_FATAL;
-+	if (data->stream_valid) {
-+		switch (BZ2_bzCompressEnd(&(data->stream))) {
-+		case BZ_OK:
-+			data->stream_valid = 0;
-+			break;
-+		default:
-+			archive_set_error(f->archive, ARCHIVE_ERRNO_PROGRAMMER,
-+			    "Failed to clean up compressor");
-+			ret = ARCHIVE_FATAL;
-+		}
- 	}
- 	return ret;
- }
-@@ -286,8 +404,12 @@ archive_compressor_bzip2_free(struct archive_write_filter *f)
- 	struct private_data *data = (struct private_data *)f->data;
- 
- 	/* May already have been called, but not necessarily. */
--	(void)BZ2_bzCompressEnd(&(data->stream));
-+	if (data->stream_valid)
-+		(void)BZ2_bzCompressEnd(&(data->stream));
- 
-+#if HAVE_BZIP2_THREADS
-+	free_compressor_mt(data);
-+#endif
- 	free(data->compressed);
- 	free(data);
- 	f->data = NULL;
-@@ -351,6 +473,273 @@ drive_compressor(struct archive_write_filter *f,
+@@ -347,6 +460,273 @@ drive_compressor(struct archive_write_filter *f,
  	}
  }
  
@@ -350,10 +297,10 @@ index 94b342d41b..aa71b1dcf4 100644
 +}
 +
 +static int
-+bzip2_mt_drain(struct archive_write_filter *f, struct private_data *data)
++bzip2_mt_drain(struct archive_write_filter *f, struct bzip2 *bzip2)
 +{
-+	while (data->mt_job_count > 0) {
-+		struct bzip2_mt_job *job = &data->mt_jobs[data->mt_job_head];
++	while (bzip2->mt_job_count > 0) {
++		struct bzip2_mt_job *job = &bzip2->mt_jobs[bzip2->mt_job_head];
 +		int ret;
 +
 +		ret = bzip2_mt_join(f, job);
@@ -365,17 +312,17 @@ index 94b342d41b..aa71b1dcf4 100644
 +			return (ARCHIVE_FATAL);
 +		free(job->out);
 +		memset(job, 0, sizeof(*job));
-+		data->mt_job_head = (data->mt_job_head + 1) %
-+		    (size_t)data->threads;
-+		data->mt_job_count--;
-+		if (data->mt_job_count < (size_t)data->threads)
++		bzip2->mt_job_head = (bzip2->mt_job_head + 1) %
++		    (size_t)bzip2->threads;
++		bzip2->mt_job_count--;
++		if (bzip2->mt_job_count < (size_t)bzip2->threads)
 +			return (ARCHIVE_OK);
 +	}
 +	return (ARCHIVE_OK);
 +}
 +
 +static int
-+bzip2_mt_submit(struct archive_write_filter *f, struct private_data *data,
++bzip2_mt_submit(struct archive_write_filter *f, struct bzip2 *bzip2,
 +    int force)
 +{
 +	struct bzip2_mt_job *job;
@@ -383,39 +330,39 @@ index 94b342d41b..aa71b1dcf4 100644
 +	size_t job_index;
 +	int ret;
 +
-+	if (data->mt_chunk_used == 0 && !force)
++	if (bzip2->mt_chunk_used == 0 && !force)
 +		return (ARCHIVE_OK);
-+	if (data->mt_job_count >= (size_t)data->threads) {
-+		ret = bzip2_mt_drain(f, data);
++	if (bzip2->mt_job_count >= (size_t)bzip2->threads) {
++		ret = bzip2_mt_drain(f, bzip2);
 +		if (ret != ARCHIVE_OK)
 +			return (ret);
 +	}
-+	if (data->mt_job_count >= (size_t)data->threads) {
++	if (bzip2->mt_job_count >= (size_t)bzip2->threads) {
 +		archive_set_error(f->archive, ARCHIVE_ERRNO_MISC,
 +		    "Internal error queueing bzip2 worker thread");
 +		return (ARCHIVE_FATAL);
 +	}
-+	if (data->mt_chunk_used > UINT_MAX) {
++	if (bzip2->mt_chunk_used > UINT_MAX) {
 +		archive_set_error(f->archive, ARCHIVE_ERRNO_MISC,
 +		    "Internal error queueing bzip2 worker thread");
 +		return (ARCHIVE_FATAL);
 +	}
 +
-+	job_index = (data->mt_job_head + data->mt_job_count) %
-+	    (size_t)data->threads;
-+	job = &data->mt_jobs[job_index];
++	job_index = (bzip2->mt_job_head + bzip2->mt_job_count) %
++	    (size_t)bzip2->threads;
++	job = &bzip2->mt_jobs[job_index];
 +	memset(job, 0, sizeof(*job));
-+	in_alloc = data->mt_chunk_used == 0 ? 1 : data->mt_chunk_used;
++	in_alloc = bzip2->mt_chunk_used == 0 ? 1 : bzip2->mt_chunk_used;
 +	job->in = malloc(in_alloc);
 +	if (job->in == NULL) {
 +		archive_set_error(f->archive, ENOMEM,
 +		    "Can't allocate memory for bzip2 worker input");
 +		return (ARCHIVE_FATAL);
 +	}
-+	if (data->mt_chunk_used > 0)
-+		memcpy(job->in, data->mt_chunk, data->mt_chunk_used);
-+	job->in_size = (unsigned int)data->mt_chunk_used;
-+	job->compression_level = data->compression_level;
++	if (bzip2->mt_chunk_used > 0)
++		memcpy(job->in, bzip2->mt_chunk, bzip2->mt_chunk_used);
++	job->in_size = (unsigned int)bzip2->mt_chunk_used;
++	job->compression_level = bzip2->compression_level;
 +	ret = pthread_create(&job->thread, NULL, bzip2_mt_worker, job);
 +	if (ret != 0) {
 +		free(job->in);
@@ -424,32 +371,32 @@ index 94b342d41b..aa71b1dcf4 100644
 +		    "Couldn't create bzip2 worker thread");
 +		return (ARCHIVE_FATAL);
 +	}
-+	data->mt_job_count++;
-+	data->mt_chunk_used = 0;
++	bzip2->mt_job_count++;
++	bzip2->mt_submitted = 1;
++	bzip2->mt_chunk_used = 0;
 +	return (ARCHIVE_OK);
 +}
 +
 +static int
-+setup_compressor_mt(struct archive_write_filter *f, struct private_data *data)
++setup_compressor_mt(struct archive_write_filter *f, struct bzip2 *bzip2)
 +{
-+	data->mt_chunk_size = bzip2_mt_chunk_size(data->compression_level);
-+	data->mt_chunk = malloc(data->mt_chunk_size);
-+	data->mt_jobs = calloc((size_t)data->threads, sizeof(*data->mt_jobs));
-+	if (data->mt_chunk == NULL || data->mt_jobs == NULL) {
-+		free(data->mt_chunk);
-+		free(data->mt_jobs);
-+		data->mt_chunk = NULL;
-+		data->mt_jobs = NULL;
++	bzip2->mt_chunk_size = bzip2_mt_chunk_size(bzip2->compression_level);
++	bzip2->mt_chunk = malloc(bzip2->mt_chunk_size);
++	bzip2->mt_jobs = calloc((size_t)bzip2->threads, sizeof(*bzip2->mt_jobs));
++	if (bzip2->mt_chunk == NULL || bzip2->mt_jobs == NULL) {
++		free(bzip2->mt_chunk);
++		free(bzip2->mt_jobs);
++		bzip2->mt_chunk = NULL;
++		bzip2->mt_jobs = NULL;
 +		archive_set_error(f->archive, ENOMEM,
 +		    "Can't allocate data for threaded bzip2 compression");
 +		return (ARCHIVE_FATAL);
 +	}
-+	f->write = archive_compressor_bzip2_write;
 +	return (ARCHIVE_OK);
 +}
 +
 +static int
-+drive_compressor_mt(struct archive_write_filter *f, struct private_data *data,
++drive_compressor_mt(struct archive_write_filter *f, struct bzip2 *bzip2,
 +    const void *buff, size_t length)
 +{
 +	const char *p = (const char *)buff;
@@ -458,22 +405,22 @@ index 94b342d41b..aa71b1dcf4 100644
 +	while (length > 0) {
 +		size_t bytes;
 +
-+		while (data->mt_job_count >= (size_t)data->threads) {
-+			ret = bzip2_mt_drain(f, data);
++		while (bzip2->mt_job_count >= (size_t)bzip2->threads) {
++			ret = bzip2_mt_drain(f, bzip2);
 +			if (ret != ARCHIVE_OK)
 +				return (ret);
 +		}
 +
-+		bytes = data->mt_chunk_size - data->mt_chunk_used;
++		bytes = bzip2->mt_chunk_size - bzip2->mt_chunk_used;
 +		if (bytes > length)
 +			bytes = length;
-+		memcpy(data->mt_chunk + data->mt_chunk_used, p, bytes);
-+		data->mt_chunk_used += bytes;
++		memcpy(bzip2->mt_chunk + bzip2->mt_chunk_used, p, bytes);
++		bzip2->mt_chunk_used += bytes;
 +		p += bytes;
 +		length -= bytes;
 +
-+		if (data->mt_chunk_used == data->mt_chunk_size) {
-+			ret = bzip2_mt_submit(f, data, 0);
++		if (bzip2->mt_chunk_used == bzip2->mt_chunk_size) {
++			ret = bzip2_mt_submit(f, bzip2, 0);
 +			if (ret != ARCHIVE_OK)
 +				return (ret);
 +		}
@@ -482,15 +429,15 @@ index 94b342d41b..aa71b1dcf4 100644
 +}
 +
 +static int
-+finish_compressor_mt(struct archive_write_filter *f, struct private_data *data)
++finish_compressor_mt(struct archive_write_filter *f, struct bzip2 *bzip2)
 +{
 +	int ret;
 +
-+	ret = bzip2_mt_submit(f, data, data->total_in == 0);
++	ret = bzip2_mt_submit(f, bzip2, !bzip2->mt_submitted);
 +	if (ret != ARCHIVE_OK)
 +		return (ret);
-+	while (data->mt_job_count > 0) {
-+		ret = bzip2_mt_drain(f, data);
++	while (bzip2->mt_job_count > 0) {
++		ret = bzip2_mt_drain(f, bzip2);
 +		if (ret != ARCHIVE_OK)
 +			return (ret);
 +	}
@@ -498,38 +445,48 @@ index 94b342d41b..aa71b1dcf4 100644
 +}
 +
 +static void
-+free_compressor_mt(struct private_data *data)
++free_compressor_mt(struct bzip2 *bzip2)
 +{
 +	size_t i;
 +
-+	if (data->mt_jobs != NULL) {
-+		for (i = 0; i < data->mt_job_count; i++) {
++	if (bzip2->mt_jobs != NULL) {
++		for (i = 0; i < bzip2->mt_job_count; i++) {
 +			struct bzip2_mt_job *job;
 +
-+			job = &data->mt_jobs[(data->mt_job_head + i) %
-+			    (size_t)data->threads];
++			job = &bzip2->mt_jobs[(bzip2->mt_job_head + i) %
++			    (size_t)bzip2->threads];
 +			if (!job->joined)
 +				pthread_join(job->thread, NULL);
 +			free(job->in);
 +			free(job->out);
 +		}
 +	}
-+	free(data->mt_jobs);
-+	free(data->mt_chunk);
-+	data->mt_jobs = NULL;
-+	data->mt_chunk = NULL;
-+	data->mt_job_count = 0;
++	free(bzip2->mt_jobs);
++	free(bzip2->mt_chunk);
++	bzip2->mt_jobs = NULL;
++	bzip2->mt_chunk = NULL;
++	bzip2->mt_job_count = 0;
 +}
 +#endif
 +
- #else /* HAVE_BZLIB_H && BZ_CONFIG_ERROR */
+ static void
+ free_data(struct bzip2 *bzip2)
+ {
+@@ -354,6 +734,9 @@ free_data(struct bzip2 *bzip2)
+ 		/* May already have been called, but not necessarily. */
+ 		(void)BZ2_bzCompressEnd(&(bzip2->stream));
  
- static int
++#if HAVE_BZIP2_THREADS
++		free_compressor_mt(bzip2);
++#endif
+ 		free(bzip2->compressed);
+ 		free(bzip2);
+ 	}
 diff --git a/tar/bsdtar.1 b/tar/bsdtar.1
-index 0062789e27..3531491a88 100644
+index 6efbe7cf..15b755fc 100644
 --- a/tar/bsdtar.1
 +++ b/tar/bsdtar.1
-@@ -612,6 +612,11 @@ and for extract and list modes in
+@@ -669,6 +669,11 @@ and for extract and list modes in
  Examples of supported options:
  .Pp
  .Bl -tag -compact -width indent

@@ -51,7 +51,7 @@ macro_rules! regular_archive_read_operations {
         fn probe(&self, source: &Path) -> ProbeConfidence {
             probe_regular_archive_with_libarchive(
                 source,
-                self.descriptor.name,
+                self.descriptor,
                 LibarchiveProbeFormat::$variant,
             )
         }
