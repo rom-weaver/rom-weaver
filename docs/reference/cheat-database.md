@@ -2,25 +2,27 @@
 
 Supported cheat-code systems, match types, and ROM patch export limits in rom-weaver, with database sources and local storage behavior.
 
+Baking a cheat writes it permanently into a copy of your ROM, so codes that only change live console memory (RAM) while the game runs cannot be baked.
+
 <!-- START doctoc -->
 ## Table of contents
 
 - [Supported systems](#supported-systems)
-- [Delivery classes](#delivery-classes)
+- [Which cheats can be built into a ROM](#which-cheats-can-be-built-into-a-rom)
 - [Match classes](#match-classes)
 - [Patch export](#patch-export)
 - [Data source](#data-source)
 - [CLI database directory](#cli-database-directory)
 - [Storage and network behavior](#storage-and-network-behavior)
+- [Weaves](#weaves)
 - [Shard file](#shard-file)
 - [Preserved source fields](#preserved-source-fields)
-- [Weaves](#weaves)
 
 <!-- END doctoc -->
 
 ## Supported systems
 
-| Database system | Rust decoders |
+| Database system | Supported cheat formats |
 | --- | --- |
 | Nintendo Entertainment System | Game Genie, Pro Action Replay, Pro Action Rocky |
 | Super Nintendo Entertainment System | Game Genie, Pro Action Replay, Gold Finger |
@@ -38,24 +40,26 @@ The database stores these explicit code kinds: `game-genie`, `pro-action-replay`
 
 Gold Finger codes can write one to three consecutive SNES ROM bytes. `XX` marks an unused trailing byte. SRAM Gold Finger codes are unsupported. The address is a ROM offset without a 512-byte copier header.
 
-The GBA versioned kinds preserve the complete code block. The non-`raw` kinds decrypt their device format before classification. The `raw` kinds accept the corresponding decrypted form. Only writes that resolve to cartridge ROM can be baked. Runtime-memory writes, conditionals, and device operations without a ROM write remain unsupported.
+The GBA versioned kinds keep the full code block so encrypted codes can be decoded before checking where they write. The `raw` kinds accept already-decrypted codes. Only writes to the cartridge ROM itself can be baked; codes that write to live console memory (RAM), check in-game conditions, or perform other device actions remain unsupported.
 
-## Delivery classes
+<a id="delivery-classes"></a>
+
+## Which cheats can be built into a ROM
 
 | Class | Meaning | Output |
 | --- | --- | --- |
-| ROM cheat | Every subcode decodes to a cartridge ROM address | Ordered ROM write step |
+| ROM cheat | Every line (subcode) writes to a cartridge ROM address | Ordered ROM write step |
 | Unsupported | The code cannot bake into the ROM | Disabled, with a reason |
 
-An unsupported row shows its reason and cannot be selected. Reasons include: the code targets runtime memory, some of its linked subcodes target runtime memory, the entry needs a parameter value, or the entry is a structured RetroArch memory entry rather than a native code.
+An unsupported row shows its reason and cannot be selected. Reasons include: the code writes to live console memory, one of its linked lines writes to console memory, the code needs you to fill in a parameter value, or the entry is a structured RetroArch memory entry rather than a native cheat code.
 
 ## Match classes
 
 | Match | Meaning |
 | --- | --- |
-| Exact | A known checksum matched a canonical release record and its cheat set. |
-| Title | The normalized file name matched, but the ROM checksum did not match. |
-| Manual | The user selected a game record. |
+| Exact | The ROM's checksum matched a known game in the database. |
+| Title | The cleaned-up file name matched a game title, though the ROM checksum did not match. |
+| Manual | You selected a game record yourself. |
 | None | rom-weaver found no automatic game match. |
 
 Title and manual matches can target another region or revision.
@@ -76,7 +80,7 @@ Procedure: [Save a ROM cheat as a patch](../how-to/use-browser-cheats.md#save-a-
 
 ## Data source
 
-The shards derive from the `cht/` directories of `libretro/libretro-database` at the same pinned revision as the identify packs. The identify index (`index.json`, `sources.libretro.revision`) records that revision, and the Cheats section shows it.
+The per-console cheat database files (shards) come from the `cht/` directories of `libretro/libretro-database` at the same fixed snapshot (pinned revision) as the identify packs. The identify index (`index.json`, `sources.libretro.revision`) records that revision, and the Cheats section shows it.
 
 Source [libretro/libretro-database](https://github.com/libretro/libretro-database)
 
@@ -88,7 +92,7 @@ The distribution includes the full license text and the source revision in the t
 
 Game titles and release checksums come from the same Libretro DAT files that build the platform's identify pack, so a cheat match and an identify match agree on the ROM.
 
-Before packaging, the build removes structured RetroArch entries, empty or placeholder codes (`?`, or `XX` except in Game Genie codes on NES, Genesis, and 32X, where `X` is a code letter), and entries whose every subcode has a known runtime-memory address. Gold Finger `XX` data slots are unused bytes, not parameters. Encrypted and versioned GBA blocks remain intact for the Rust decoder. Mixed entries remain for the ROM-dependent decoder to classify; an entry remains unsupported if any subcode cannot bake.
+Before packaging, the build removes structured RetroArch entries, empty or placeholder codes (`?`, or `XX` except in Game Genie codes on NES, Genesis, and 32X, where `X` is a code letter), and entries where every line writes to live console memory. Gold Finger `XX` data slots are unused bytes, not parameters. Encrypted and versioned GBA blocks stay intact for the decoder, and mixed entries are checked against the ROM's bytes; an entry stays unsupported if any line cannot bake.
 
 ## CLI database directory
 
@@ -131,9 +135,25 @@ A dedicated browser worker parses each shard and restores the fields the file le
 
 The hosted app requests shards only from its own origin. It makes no runtime request to Libretro.
 
+<a id="bundles"></a>
+
+## Weaves
+
+A weave's optional top-level `cheats` array records a selection: each entry carries the record `id`, the `source` database and `revision`, the `description`, and a `code` snapshot with its optional `codeKind`.
+
+`weave create --cheat` and `patch apply --emit-weave` write the array. Applying the weave resolves each entry by `id` against the database at `--cheat-database`, and falls back to its `code` snapshot when the database is absent. An unresolvable entry fails the apply unless it is marked `optional`.
+
+For the field list, see [CLI reference](cli.md#bundle-cheats).
+
+For the CLI task, see [Bake cheat codes into a ROM](../how-to/bake-cheat-codes.md).
+
+For the browser task, see [Use cheats in the browser](../how-to/use-browser-cheats.md).
+
+For the baking model, see [ROM cheats](../explanation/rom-cheats.md).
+
 ## Shard file
 
-A shard is one JSON document: `schemaVersion` (currently `2`), `system`, `sourceRevision`, and `games`. Each game carries its `id`, `title`, `normalizedTitle`, `regions`, `revisions`, `checksums`, and `cheats`. A shard does not record which Libretro `.cht` file a cheat came from.
+This section describes the internal JSON format of a per-console cheat database file (shard). A shard is one JSON document: `schemaVersion` (currently `2`), `system`, `sourceRevision`, and `games`. Each game carries its `id`, `title`, `normalizedTitle`, `regions`, `revisions`, `checksums`, and `cheats`. A shard does not record which Libretro `.cht` file a cheat came from.
 
 The file stores each cheat record without the values a reader derives. The CLI and the browser worker restore them the same way:
 
@@ -156,19 +176,3 @@ Record IDs do not depend on the file layout, so a weave written against an earli
 Each imported record keeps the original code, every `cheatN_*` value, unknown fields, source index, and source revision. A source record without a `cheatN_enable` line reads as `enable = false`.
 
 rom-weaver does not synthesize RetroArch memory handlers. It only decodes the native code fields the source record already carries.
-
-<a id="bundles"></a>
-
-## Weaves
-
-A weave's optional top-level `cheats` array records a selection: each entry carries the record `id`, the `source` database and `revision`, the `description`, and a `code` snapshot with its optional `codeKind`.
-
-`weave create --cheat` and `patch apply --emit-weave` write the array. Applying the weave resolves each entry by `id` against the database at `--cheat-database`, and falls back to its `code` snapshot when the database is absent. An unresolvable entry fails the apply unless it is marked `optional`.
-
-For the field list, see [CLI reference](cli.md#bundle-cheats).
-
-For the CLI task, see [Bake cheat codes into a ROM](../how-to/bake-cheat-codes.md).
-
-For the browser task, see [Use cheats in the browser](../how-to/use-browser-cheats.md).
-
-For the baking model, see [ROM cheats](../explanation/rom-cheats.md).

@@ -22,85 +22,82 @@ Change preferences, prepare offline assets, back up game saves, and manage local
 
 ## Change preferences
 
-Open **Settings** from navigation, or **Menu** → **Settings** at the bottom-right on a phone. Change preferences, then select **Save**.
+1. Open **Settings** from the navigation bar, or **Menu** → **Settings** at the bottom-right on a phone.
+2. Change the settings you want. Select the information button beside any setting to read what it does.
+3. **Theme**, **Accent**, **Emulator**, **Your server**, **Optional ROM databases**, and the **Advanced** toggle save immediately. Everything else saves when you select **Save** (or select **Defaults** to restore starting values).
+
+On phones, leave Settings with bottom-right **Close**, a right swipe from the left edge, or your browser's back gesture.
 
 <a id="open-a-section-on-a-phone"></a>
 
 To jump to a group of settings, select its name under **Settings** at the side, or along the top on a phone.
 
-On a computer, the other sections, such as **Offline app** and **Saves & storage**, are listed beside the settings. On a phone, each section has its own entry in **Menu**. **Offline** opens **Offline app**, and **Storage** opens **Saves & storage**. On a computer, **Find** is in the top bar. On a phone, it is at the bottom of **Menu**.
+On a computer, **Offline app** and **Saves & storage** sit beside Settings, and **Find** is in the top bar. On a phone, **Menu** holds separate entries for **Settings**, **Offline** (opens **Offline app**), **Storage** (opens **Saves & storage**), and **Find**.
 
-Select the information button beside a setting to read what it does.
+The settings most likely to change how a job behaves:
+
+- **Only patch ROMs whose checksum matches** (on by default): stops patching if your ROM does not match the file the patch expects.
+- **Repair the header checksum** (off by default): updates the internal checksum inside the patched ROM on systems that use one.
+- **Name outputs after the identified title** (on by default): names downloads using the matched game title instead of the input filename.
+- **Verify boot after Apply** (off by default): tests whether the patched game boots in a hidden emulator on supported systems.
+- **Keep tested ROMs on this device** (off by default): keeps a copy of each ROM you play in the Emulator so you do not have to pick it again.
+- **Enable alpha tools** (off by default): adds [saving exported saves to your own WebDAV server](emulator-saves-browser.md#keep-saves-on-your-own-server).
+- **Show practice-run links** and **Ask for support after a run**: toggle sample links under empty drop zones for [practice runs](../reference/guided-runs.md) and the optional support card shown after a run.
+- **Advanced**: reveals **Threads** (parallel CPU workers; keep automatic unless your device slows down or runs low on memory), **Codecs**, and **RVZ**.
+
+In **Emulator**, **All games** holds defaults, **System** overrides one console, and **Game** overrides one ROM. Live changes to screen filters (shaders), speed, controls, and volume apply to a running game immediately; **Rewind** and **Aspect ratio** apply after restarting the game. See [Test ROMs in the browser](test-roms-in-browser.md) for the in-player menu.
+
+Apart from **Enable alpha tools**, no setting hides or unlocks a feature. The Save Editor's **Beta** badge marks a newer tool that is open to everyone. A self-hosted copy can set different starting values, and **Defaults** returns to that copy's values.
 
 | Group | Settings |
 | --- | --- |
-| Webapp | **Language**, **Accent**, **File size units**, **Log level**, **Show detailed file information**, **Keep an offline copy**, **Show practice-run links**, **Ask for support after a run**, **Enable alpha tools** |
-| Compression | **Download format**, **Compression level**, **Threads** |
-| Codecs and RVZ | ZIP, 7z, RVZ, CD, and DVD codecs, and the RVZ block size |
+| Webapp | **Theme**, **Language**, **Accent**, **File size units**, **Log level**, **Show detailed file information**, **Keep an offline copy**, **Show practice-run links**, **Ask for support after a run**, **Enable alpha tools** |
+| Compression | **Download format**, **Compression level**, and (with **Advanced** on) **Threads** |
+| Codecs *(Advanced)* | **ZIP**, **7z**, **RVZ**, **CD**, and **DVD** compression methods |
+| RVZ *(Advanced)* | **Block size** |
 | Behavior | **What a shared weave includes**, **Download after patching**, **Open the Emulator after patching**, **Verify boot after Apply**, **Store emulator saves on this device**, **Keep tested ROMs on this device**, **Repair the header checksum**, **Name outputs after the identified title**, **Only patch ROMs whose checksum matches** |
-| Emulator | **All games**, **System**, and **Game** scopes; **Video & speed**, **Audio**, **Controls & on-screen pad**, and **Core options** |
-
-**Emulator** in **Settings** saves immediately, like **Theme**, **Accent**, and **Your server**. **All games** holds defaults, **System** overrides one system, and **Game** overrides one ROM by SHA-1. It covers **Video & speed**, **Audio**, **Controls & on-screen pad**, and **Core options**. See [Test ROMs in the browser](test-roms-in-browser.md) for the in-player menu.
-
-The ones most likely to change a result:
-
-- **Only patch ROMs whose checksum matches** is on by default. It stops Apply when a patch was made for a different ROM.
-- **Repair the header checksum** (off by default) corrects the checksum stored inside the patched game, for systems that have one.
-- **Name outputs after the identified title** (on by default) uses the identified game name. Turn it off to name outputs after the input file.
-- **Verify boot after Apply** is off by default. It boots the result in a hidden emulator, for systems the Emulator can play.
-- **Keep tested ROMs on this device** (off by default) keeps a copy of each ROM you play in the Emulator.
-- **Enable alpha tools** (off by default) adds [saving exported saves to a WebDAV server](emulator-saves-browser.md#keep-saves-on-your-own-server).
-
-**Show practice-run links** adds links such as **Patch a practice ROM** below empty drop zones for [practice runs](../reference/guided-runs.md). **Ask for support after a run** shows a small card after a successful run, under the download when the workflow has one. The card links to buying a coffee or starring the project. Turning it off, or choosing **Don’t ask** on the card, stops it. **Advanced** shows **Threads**, the codecs, and the RVZ block size. Keep automatic thread selection unless limiting resources.
-
-A self-hosted copy can choose other starting values. Your saved changes still apply there, and **Defaults** returns to that copy's values.
-
-Apart from **Enable alpha tools**, no setting hides or unlocks a feature. The Save Editor's **Beta** badge marks a newer tool that is open to everyone.
-
-On phones, leave Settings with bottom-right **Close**, a right swipe from the left edge, or the browser's back gesture.
-
-Navigation’s separate **Theme** (light, dark, or system) and **Accent** (highlight color) controls apply immediately, as do the Theme and Accent choices inside the Settings dialog. **Optional ROM databases** download or delete immediately. Toggling **Advanced** persists immediately, while edits to the fields it reveals wait for **Save**.
-
-**Emulator** settings save immediately too. Live changes to shaders, speed, controls, and volume apply to a running game. **Rewind** and **Aspect ratio** apply after restarting the game. Other settings in **Webapp**, **Compression**, **Codecs and RVZ**, and **Behavior** wait for **Save**.
+| Emulator | **All games**, **System**, and **Game** scopes; **Video & speed**, **Audio**, **Controls & on-screen pad**, and **Core options** (system-specific settings) |
+| Your server | Connect a personal file server (WebDAV, web folder listing, or public S3 bucket) to browse and play ROMs from it |
+| Optional ROM databases | Pick which extra game-identification databases to keep cached for offline use |
 
 ## Prepare for offline use
 
-1. While online, confirm **Keep an offline copy** is on in **Settings** (it starts on). If you turned it off, enable it and select **Save**. If browser data saver is on, open **Offline app**. On a phone, use **Menu** → **Offline**. Then select **Download offline copy**.
+1. While online, confirm **Keep an offline copy** is on in **Settings** (it starts on). If you turned it off, enable it and select **Save**. If your browser's data-saver mode is on, open **Offline app** (on a phone, **Menu** → **Offline**) and select **Download offline copy**.
 2. Wait for the app's offline download to finish.
 3. Reopen **Settings** and select the **Optional ROM databases** you need. These choices download immediately.
 
-**Offline active** in **Offline app** confirms caching is complete. It covers the app, built-in identify and cheat databases, every emulator core, and selected **Optional ROM databases**. Keep ROMs and patches locally. Browser-menu installation does not verify these resources.
+**Offline active** in **Offline app** confirms caching is complete. It covers the app, built-in identify and cheat databases, every emulator core, and selected **Optional ROM databases**. Keep ROMs and patches on your device; installing the site from a browser menu does not verify these resources on its own.
 
 Before relying on offline use, disconnect, reopen rom-weaver, and run a small local job.
 
-Remote weaves need network access unless their files are local. Browser storage eviction can remove cached assets.
+Shared links that fetch files online still need internet access. Your browser may automatically clear cached files if your device runs low on disk space.
 
 [Offline behavior](../explanation/local-first.md#offline) explains these limits. [Play and test a ROM](test-roms-in-browser.md) covers emulator controls.
 
 ## Back up saves and manage storage
 
-Before clearing site data, [export emulator saves](emulator-saves-browser.md#export-and-restore-a-save). **Export saves & settings** backs up saves and emulator settings together.
+Before clearing site data, [export emulator saves](emulator-saves-browser.md#export-and-restore-a-save). Select **Export all saves** (which changes to **Export saves & settings** if you have saved custom emulator settings).
 
-Inspect saves in **Saves & storage** (on a phone, **Menu** → **Storage**). Enable **Advanced** to include working files. Clear an **Optional ROM databases** selection in Settings to remove that group's cached data.
+Inspect saves in **Saves & storage** (on a phone, **Menu** → **Storage**). Enable **Advanced** to include temporary working files. Uncheck an **Optional ROM databases** entry in Settings to remove that group's cached data.
 
 Remove only unneeded data: browser site-data controls can erase the entire app cache.
 
-See [Privacy](../legal/privacy.md) for stored data and [Webapp status](../hosting/webapp-runtime-status.md) for version/offline labels.
+See [Privacy](../legal/privacy.md) for stored data and [Webapp status](../hosting/webapp-runtime-status.md) for version and offline labels.
 
 ## Fix storage, memory, save, and archive errors
 
-Paste an error into **Find** to reach its steps here. Storage is the disk space the browser lets rom-weaver keep between jobs. Memory is what a job holds while it runs. Freeing storage does not fix a memory error.
+Paste an error into **Find** to reach its steps here. Storage is the disk space the browser lets rom-weaver keep between jobs, while memory is what a job uses while it runs. Freeing storage does not fix a memory error.
 
 ### Browser storage is full
 
 The job's error reads "Couldn't save the result. Free up storage, or choose a folder the browser can write to."
 
-1. Select **Open Saves & storage** in the error, or open **Settings**, then **Saves & storage**. On a phone, open **Menu** → **Storage**.
+1. Select **Open Saves & storage** in the error, or open **Settings**, then **Saves & storage** (on a phone, **Menu** → **Storage**).
 2. Delete kept ROMs you no longer need. Deleting a kept ROM keeps its save.
-3. Clear any **Optional ROM databases** selection you do not use. You can download it again later.
+3. Uncheck any **Optional ROM databases** selection you do not use; you can download it again later.
 4. Close **Saves & storage**, then select **Try again**.
 
-If you saved into a folder, choose one the browser can write to, or download the result instead. Free disk space on the device too, because browsers base their storage limit on it. Before you clear site data, [export your saves](emulator-saves-browser.md#export-and-restore-a-save): clearing it removes saves, kept ROMs, and the offline copy. See [Keep tested ROMs across visits](play-roms-from-folder-or-server.md#keep-tested-roms-across-visits) for how kept ROMs use storage.
+If you saved into a folder, choose one the browser can write to, or download the result instead. Free disk space on your device too, because browsers base their storage limit on it. Before clearing site data, [export your saves](emulator-saves-browser.md#export-and-restore-a-save), because clearing it removes saves, kept ROMs, and the offline copy. See [Keep tested ROMs across visits](play-roms-from-folder-or-server.md#keep-tested-roms-across-visits) for how kept ROMs use storage.
 
 ### There wasn't enough memory to finish this
 
@@ -114,11 +111,11 @@ If the error keeps coming back for the same file, use the native [command-line i
 
 ### A save won't load or doesn't appear
 
-rom-weaver finds a save by the ROM's Secure Hash Algorithm 1 (SHA-1) checksum, not its file name. A patched, trimmed, or differently dumped ROM has another SHA-1. It does not find the original ROM's save. PlayStation, Saturn, and GameCube discs use a save ID instead, which [most formats of a disc share](../reference/formats.md#browser-save-ids).
+rom-weaver matches each save to the exact game file using its SHA-1 digital fingerprint, not its filename. Renaming a file keeps your save, while patching, trimming, or using a different copy creates a new file that will not see the old save. PlayStation, Saturn, and GameCube discs share a **Save ID** across formats instead.
 
-1. Load the ROM in the Emulator. The panel above the player shows its file name and SHA-1, or its save ID for a disc.
+1. Load the ROM in the Emulator. The panel above the player shows its filename and SHA-1, or its **Save ID** for a disc.
 2. Open **Settings**, then **Saves & storage** (on a phone, **Menu** → **Storage**). Compare that value with each save's ROM fingerprint.
-3. If no fingerprint matches, load the exact ROM you played before. Or [import the save](emulator-saves-browser.md#export-and-restore-a-save) with the value shown for the ROM you load now.
+3. If no fingerprint matches, load the exact ROM you played before, or [import the save](emulator-saves-browser.md#export-and-restore-a-save) using the value shown for the ROM you load now.
 
 New saves are not stored while **Store emulator saves on this device** is off. A save dropped without its ROM waits in the Emulator until you add a ROM for the same system.
 
@@ -131,4 +128,4 @@ The job's error reads "This archive is damaged or unsupported. Choose another ar
 3. Download the archive again. An incomplete download can cause this error. If the source lists a checksum, [compare it](checksum-roms-browser.md).
 4. If it still fails, extract the archive on your device and add the file inside.
 
-rom-weaver opens archives inside other archives, up to 8 levels deep. A job stops if they are nested deeper. If so, extract the outer archive on your device. Then add the file inside or the inner archive.
+rom-weaver opens archives inside other archives, up to 8 levels deep. If they are nested deeper, extract the outer archive on your device first, then add the file or inner archive inside.

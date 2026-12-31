@@ -34,7 +34,7 @@ O download é nomeado pela ROM e pelo patch, como `game [hack].sfc`. Sua ROM ori
 
 ## O que um patch BPS verifica
 
-Um patch BPS guarda três checksums CRC32, e o Aplicar compara cada um para você.
+Um patch BPS guarda três checksums CRC32 (impressões digitais curtas dos arquivos), e o Aplicar compara cada um para você.
 
 | Checksum guardado | O que uma correspondência prova |
 | --- | --- |
@@ -52,7 +52,7 @@ Com a ROM errada, o cartão do patch diz **Este patch precisa de outra ROM**. El
 
 As causas habituais são a região ou revisão erradas, ou uma cópia que já recebeu outro patch. Toque em **Escolher outra ROM** e selecione a correta; ela substitui a errada. [Corrigir erros de checksum de uma ROM](fix-checksum-errors.md) trata cada causa em ordem.
 
-**Aplicar o patch mesmo assim** ignora a verificação. Ele não conserta a ROM, então o resultado pode não funcionar. Ative **Sempre aplicar o patch mesmo assim** antes de confirmar para ignorar a verificação em todos os patches. Para verificar de novo, ative **Só aplicar patches em ROMs com checksum correspondente** em **Configurações**.
+**Aplicar o patch mesmo assim** ignora a verificação. Ele não conserta a ROM, então o resultado pode não funcionar. Ative **Sempre aplicar o patch mesmo assim, em todos os patches. Você pode mudar isso em Configurações.** antes de confirmar para ignorar a verificação em todos os patches. Para verificar de novo, ative **Só aplicar patches em ROMs com checksum correspondente** em **Configurações**.
 
 Se o cartão mostrar **O arquivo de patch está danificado**, baixe o patch de novo. Depois abra o menu **Ações do patch** no cartão e escolha **Substituir patch**. O Aplicar não consegue verificar a ROM com um patch danificado.
 
@@ -63,7 +63,7 @@ Se o cartão mostrar **O arquivo de patch está danificado**, baixe o patch de n
 3. Leia a linha **Verificações**. Ela mostra uma marca de verificação: o patch espera CRC32 `3e30b9b3`, e a ROM o tem.
 4. Escolha **Aplicar e baixar**.
 
-A mensagem do jogo muda de `HELLO WORLD` para `ROM WORLD`. A ROM modificada continua com 24592 bytes. O SHA-1 dela no [Checksum de arquivo](https://rom-weaver.com/file-checksum) é `888a122bc19f2146fb459420f99166b3649a7029`.
+A mensagem do jogo muda de `HELLO WORLD` para `ROM WORLD`. A ROM modificada continua com 24.592 bytes. Para conferi-la no [Checksum de arquivo](https://rom-weaver.com/file-checksum), cole `888a122bc19f2146fb459420f99166b3649a7029` em **Comparar com um checksum esperado**.
 
 ## Testar a ROM modificada
 

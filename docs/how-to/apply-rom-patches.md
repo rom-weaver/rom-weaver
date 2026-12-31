@@ -36,7 +36,7 @@ No game handy? [Practice on supplied files](../tutorials/first-patch.md).
 - **The patch**, such as a `.bps`, `.ips`, `.ups`, or `.xdelta` file. It holds only changes, so an emulator cannot run it. You can leave it zipped.
 - **Your own copy of the exact release the author names**, with the same region and revision.
 
-Read the author's notes for a checksum, a header, and the order when there are several patches. Compare the checksum, not the filename; [how patching works](../explanation/how-patching-works.md#what-a-checksum-proves-and-what-a-filename-does-not) explains why.
+Read the author's notes before you start. Look for a checksum (a file's digital fingerprint), whether the ROM needs a header (extra 512 bytes on some cartridge dumps), and the order if there are several patches. Match the checksum, not the filename. [How patching works](../explanation/how-patching-works.md#what-a-checksum-proves-and-what-a-filename-does-not) explains why.
 
 <a id="add-the-files"></a>
 
@@ -73,7 +73,7 @@ Keep your clean copy. You need it for the next version of the patch.
 
 Patches run top to bottom. Set **Applies to** on each patch to choose what it changes:
 
-- Keep **Automatic** for checksum inference.
+- Keep **Automatic** so rom-weaver figures out which file each patch expects.
 - Choose **Original ROM** for the clean source.
 - Choose **Previous patch's result** for the preceding result.
 
@@ -81,15 +81,15 @@ Once checks run, **Automatic** shows what they detected, such as **Original ROM 
 
 Drag a numbered handle to reorder; keyboard users can focus it and follow its announced controls. Switch optional patches **On** or **Off** only in tested combinations. Skipping a required base can break dependent patches.
 
-Recheck **Checks** after changing order, inputs, or switches. Input checks describe the authored state. Embedded output checks describe a standalone patch's result, not necessarily the combined stack.
+Recheck **Checks** after changing order, inputs, or switches. Input checks show what a patch expects before it runs. Built-in output checks show what one patch produces on its own, not necessarily the final result after several patches run together.
 
-[Patch the supplied synthetic CHD](../tutorials/patch-compressed-disc.md) for a verified example: `01-first.bps` reads the Original; `02-second.bps` requires its output. The tutorial supplies intermediate and final checksums. Use your author's tested states for your own files.
+For a worked multi-patch example, see [Patch the supplied compressed disc](../tutorials/patch-compressed-disc.md).
 
 ## Add cheats to the patch order
 
 To start with a ROM and cheat codes, open [Apply cheat codes](https://rom-weaver.com/apply-cheats).
 
-In **Patches & Cheats**, select **Add cheats to the patch order**, then choose database entries or **Add code manually**. Place each code where it must run; it changes the preceding result. Check game/revision when matching by title, and resolve unsupported-code or write-conflict errors. [Use cheats](use-browser-cheats.md) covers validation, export, and offline use.
+In **Patches & Cheats**, select **Add cheats** (it reads **Add cheats to the patch order** on the main Apply page). Choose database entries or **Add code manually**. Place each code where it must run; it changes the preceding result. Check the game and revision when matching by title, and fix any unsupported-code or write-conflict errors (two codes trying to change the same spot). [Use cheats](use-browser-cheats.md) covers validation, export, and offline use.
 
 ## Choose the output and apply
 
@@ -99,12 +99,12 @@ If **Apply & download** is disabled, wait for checksumming and resolve the nearb
 | --- | --- |
 | The game as it was, patched | Its own extension, such as **.gba**. This is already chosen for most games. |
 | A smaller disc image | A disc format, such as **.chd**. This is already chosen for disc images. |
-| The raw disc files | **.bin/.cue** or **.gdi**. They download together in one uncompressed ZIP. |
+| The raw disc files | **.bin/.cue**, **.gdi**, **.iso**, or **None** (for an unidentified CD CHD). Multi-file discs download together in one uncompressed ZIP. |
 | An archive | **.zip** or **.7z** |
 
 Type the filename without an extension; the format adds it. Then choose **Apply & download**, wait, and save the new file.
 
-Open **Options** for compression, the output header, or what happens after patching. For one BIN per track on a multi-track disc, turn on **Split BIN by track** there ([merge or split BIN/CUE](merge-bin-cue-browser.md)).
+Open **Options** for compression settings, **Output Header**, or what happens after patching (such as **Open the Emulator after patching**). For one BIN per track on a multi-track disc, turn on **Split BIN by track** there ([merge or split BIN/CUE](merge-bin-cue-browser.md)).
 
 <figure class="docs-screenshot">
   <picture data-docs-screenshot-theme="light">
@@ -140,7 +140,7 @@ Expand **Combined patch**, set its filename and format, then choose **Create pat
 
 A weave ZIP dropped on Home, Docs, or What's New opens in **Apply Patches** or **Weave Patches**.
 
-Add the [weave recipe](../explanation/bundles.md) to **Inputs**, or open the author's link. The page you land on decides where the download is:
+Add the `.zip` or `.json` weave file (a packaged list of patches and settings; see [what weaves are](../explanation/bundles.md)) to **Inputs**, or open the author's link. The page you land on decides where the download is:
 
 - **A weave file added to Apply:** supply the matching ROM for a patch-only weave. Review the optional switches, and choose **Apply & download**.
 - **A link that opens the weave:** it opens the **Weave** page. Add your matching ROM and review the optional switches. Then expand **Patched ROM**, and choose **Apply & download**. **Share weave** downloads the weave again, not the patched ROM.
@@ -149,9 +149,9 @@ To publish one, follow [Create a weave](create-bundles.md).
 
 ## Rename an MSU-1 audio pack
 
-An MSU-1 audio pack plays only when its `.msu` and `.pcm` files follow the ROM's name. For a Super Nintendo ROM, open **MSU-1 audio pack** under the Apply step. Use **Choose pack folder** or **Choose pack files**.
+An MSU-1 audio pack adds custom CD-quality soundtracks to Super Nintendo hacks. It plays only when its `.msu` and `.pcm` files match the ROM's name. For a Super Nintendo ROM, open **MSU-1 audio pack** under the Apply step. Use **Choose pack folder** or **Choose pack files**.
 
-The drawer names the pack after the output file. It lists missing track numbers and tracks without the `MSU1` signature. **Download renamed pack** saves a ZIP of the renamed files; unzip it beside the patched ROM. The CLI equivalent is in [Apply patches from the CLI](cli-apply.md#bring-an-msu-1-audio-pack-along).
+The drawer names the pack after the output file. It lists missing track numbers and `.pcm` tracks missing the `MSU1` tag inside the audio file. **Download renamed pack** saves a ZIP of the renamed files; unzip it beside the patched ROM. For the command-line version, see [Apply patches from the CLI](cli-apply.md#bring-an-msu-1-audio-pack-along).
 
 The chosen pack goes with the result to the Emulator; see [Play with an MSU-1 audio pack](test-roms-in-browser.md#play-with-an-msu-1-audio-pack). To share it in a weave, follow [Include an MSU-1 audio pack](create-bundles.md#include-an-msu-1-audio-pack).
 
@@ -159,12 +159,12 @@ The chosen pack goes with the result to the Emulator; see [Play with an MSU-1 au
 
 ## Apply a Dreamcast DCP patch
 
-1. Add the Dreamcast disc: its `.gdi` or GD-ROM `.cue` with every track file, a GD-ROM CHD, or a ZIP or 7z of them. A GD-ROM cue does not need density markers; Dreamcast self-boot and MIL-CD CD-Rs are not GD-ROMs.
+1. Add the Dreamcast GD-ROM disc: a `.gdi` or `.cue` with every track file, a GD-ROM `.chd`, or a ZIP or 7z holding them. Standard GD-ROM disc dumps work here, not burned self-boot CD-Rs.
 2. Check that the disc matches the DCP author's required release. A DCP carries no checksums, so Apply cannot check it for you.
 3. Add the `.dcp` as the only patch, with no cheats turned on. Its card targets the whole disc and has no track, header, or checks controls.
 4. [Choose the output and apply](#choose-the-output-and-apply): CHD, ZIP, 7z, or the uncompressed disc.
 
-rom-weaver rebuilds the disc's GD-ROM data track, with its sector layout in the [CLI reference](../reference/cli.md#output-and-compression), and keeps every other track as it was. If the card says the DCP must be applied on its own, remove or turn off the other patches and cheats. If it asks for a GD-ROM disc, add the disc instead of a single file. The [CLI DCP procedure](cli-apply.md#apply-a-dreamcast-dcp-patch) produces the same disc.
+rom-weaver rebuilds the disc's GD-ROM data track and keeps every other track as it was. If the card says the DCP must be applied on its own, remove or turn off the other patches and cheats. If it asks for a GD-ROM disc, add the full disc instead of a single file. For the command-line version, see [Apply a Dreamcast DCP patch](cli-apply.md#apply-a-dreamcast-dcp-patch).
 
 <a id="apply-aps-apsgba-rup-and-other-patch-formats"></a>
 
@@ -174,15 +174,15 @@ rom-weaver rebuilds the disc's GD-ROM data track, with its sector layout in the 
 
 The same steps cover APS, APSGBA, RUP, SOLID, GDIFF, PAT/FireFlower, EBP, BDF/BSDIFF40, BSP, MOD/PMSR, DLDI, and DPS. They also cover single-file HDiffPatch and HPatchZ patches (`.hdiff`, `.hpatchz`). Compare the author's checksum before you apply.
 
-Some HDiffPatch files are recognized but unsupported: directory patches marked `HDIFF19`, windowed `HDIFFW26` patches, `ENDSLEY/BSDIFF43` patches, and patches compressed with lz4, brotli, lzham, tuz, or 7zXZ. Use the author's own patching tool for those. NINJA1 and PDS cannot be applied.
+Some HDiffPatch files are recognized but unsupported: folder patches, windowed patches, and patches using certain compression formats. Use the author's own patching tool for those. NINJA1 and PDS patches cannot be applied.
 
 [Patch formats](../reference/formats.md#patch-formats) lists every extension and limit.
 
 ## Read the ROM and patch cards
 
-The ROM card shows filename, size, system, and checksums. A filename mismatch is advisory; checksum or size mismatches are strict. Open **Checks** for details.
+The ROM card shows filename, size, system, and checksums. A filename mismatch is just a heads-up if the size and checksums match. A size or checksum mismatch stops patching. Open **Checks** for details.
 
-Patch cards show format, position, and input/output checks. The three-dot **Patch actions** menu edits details, replaces the file, or removes it. Header controls appear where applicable.
+Patch cards show format, position, and input/output checks. The three-dot **Patch actions** menu edits details, replaces the file, or removes it. **ROM header** controls appear for cartridge systems that use copier headers.
 
 <figure class="docs-screenshot">
   <picture data-docs-screenshot-theme="light">

@@ -1,6 +1,8 @@
 # Z3DS oder ZCCI in CCI umwandeln
 
-Für Kartuschen-Dumps benennst du `.3ds` in `.cci` um oder umgekehrt. [Wandle eine entschlüsselte `.cia` in `.cci` um](convert-cia-to-cci-browser.md). Entpacke `.z3ds` oder `.zcci` hier ohne Uploads.
+Entpacke komprimierte 3DS-Dateien im Browser wieder zu normalen Dateien oder [wandle eine entschlüsselte `.cia` in `.cci` um](convert-cia-to-cci-browser.md).
+
+Unterstützt werden `.z3ds`, `.zcci`, `.zcxi`, `.zcia` und `.z3dsx`; deine Dateien bleiben auf deinem Gerät. Tipp: Bei Kartuschenspielen haben `.3ds` und `.cci` dasselbe Format; du kannst also die eine Dateiendung in die andere umbenennen.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -16,47 +18,45 @@ Für Kartuschen-Dumps benennst du `.3ds` in `.cci` um oder umgekehrt. [Wandle ei
 ## Nintendo-3DS-Datei entpacken
 
 1. Öffne [Extrahieren](https://rom-weaver.com/extract-files).
-2. Füge eine Datei `.z3ds`, `.zcci`, `.zcxi`, `.zcia` oder `.z3dsx` unter **Archiv** hinzu, wähle sie mit **Z3DS-Datei wählen** auf dieser Seite oder lege sie hier ab, um Extrahieren damit zu öffnen.
+2. Füge eine Datei `.z3ds`, `.zcci`, `.zcxi`, `.zcia` oder `.z3dsx` unter **Archiv** hinzu. Du kannst auch **Z3DS-Datei wählen** auf dieser Seite nutzen oder die Datei hier ablegen, um Extrahieren damit zu öffnen.
 3. Warte, bis die unkomprimierte Datei unter **Dateien** erscheint.
 4. Lass diese Datei ausgewählt und wähle **1 Datei herunterladen**.
 5. Speichere den Download, bevor du eine weitere komprimierte Datei hinzufügst.
 
-Lass die Seite offen, bis Extraktion und Download abgeschlossen sind. Um die Extraktion zu stoppen, nutze das Abbrechen-Steuerelement in der Fortschrittsleiste.
+Lass die Seite offen, bis Extraktion und Download abgeschlossen sind. Um die Extraktion zu stoppen, wähle die Abbrechen-Schaltfläche (**×**) in der Fortschrittsleiste.
 
-Wenn deine komprimierte Datei in einem ZIP- oder 7z-Archiv liegt, kannst du stattdessen dieses Archiv hinzufügen. Extrahieren öffnet auch unterstützte Container, die es darin findet.
+Wenn deine komprimierte Datei in einem `.zip`- oder `.7z`-Archiv liegt, kannst du stattdessen dieses Archiv hinzufügen. Extrahieren öffnet auch unterstützte komprimierte Dateien, die es darin findet.
 
 ## Mit einer Übungskartusche testen
 
-Speichere [practice-cartridge.zcci](../../samples/practice-discs/practice-cartridge.zcci) und füge sie zu Extrahieren hinzu. Diese 484 Bytes große Datei ist ein synthetisches Kartuschen-Image, kein Spiel. Ein Emulator kann sie nicht starten.
+Speichere [practice-cartridge.zcci](../../samples/practice-discs/practice-cartridge.zcci) und füge sie zu Extrahieren hinzu. Diese 484 Bytes große Datei ist ein kleines Test-Kartuschen-Image und kein echtes Spiel; ein Emulator kann sie nicht starten.
 
-Extrahieren erstellt `practice-cartridge.cci` mit 1048576 Bytes. Der SHA-1 in [Prüfsumme berechnen](https://rom-weaver.com/file-checksum) lautet `71a452b2343241da261b0efb08603f1a9b1e3c1c`.
+Extrahieren erstellt `practice-cartridge.cci` mit 1.048.576 Bytes. Ihre SHA-1-Prüfsumme (digitaler Fingerabdruck) in [Datei-Prüfsumme](https://rom-weaver.com/file-checksum) lautet `71a452b2343241da261b0efb08603f1a9b1e3c1c`.
 
 ## Extrahierten Dateinamen prüfen
 
 Verwende den Dateinamen, der unter **Dateien** angezeigt wird. Aus `.zcia` wird `.cia`, aus `.zcci` wird `.cci`, aus `.zcxi` wird `.cxi` und aus `.z3dsx` wird `.3dsx`.
 
-Aus einer `.z3ds` kann eine `.cci` werden, wenn ihr Inhalt ein Kartuschen-Image kennzeichnet. Es entsteht nicht immer ein Dateiname mit `.3ds`.
+Eine `.z3ds`-Datei ergibt `.cci`, wenn ihr Inhalt ein Kartuschen-Image ist, und endet nicht immer auf `.3ds`. Eine `.zcci` ist ein komprimiertes `.cci`-Kartuschen-Image; beim Entpacken erhältst du wieder `.cci`.
 
-Eine `.zcci` ist ein `.cci`-Kartuschen-Image, das mit Z3DS komprimiert wurde. Beim Entpacken erhältst du wieder die `.cci`-Datei.
-
-Die [Z3DS-Dateinamenreferenz](../../reference/formats.md#z3ds-filename-variants) (auf Englisch) zeigt die vollständige Zuordnung. Das Umbenennen von `.zcia` in `.z3ds` wandelt CIA-Inhalte nicht in ein Kartuschen-Image um. Dafür musst du [CIA in CCI umwandeln](convert-cia-to-cci-browser.md).
+Die [Z3DS-Dateinamenreferenz](../../reference/formats.md#z3ds-filename-variants) (auf Englisch) zeigt die vollständige Liste. Das Umbenennen von `.zcia` in `.z3ds` wandelt ein CIA-Paket nicht in ein Kartuschen-Image um; dafür musst du [CIA in CCI umwandeln](convert-cia-to-cci-browser.md).
 
 ## Wenn die Umwandlung fehlschlägt
 
 | Was du siehst | Was du tun kannst |
 | --- | --- |
-| **ist kein Archiv und kein Disc-Image, das Extrahieren öffnen kann** | Die Datei ist innen kein Z3DS, egal was der Name sagt. Besorge die ursprüngliche komprimierte Datei erneut. |
+| **ist kein Archiv und kein Disc-Image, das Extrahieren öffnen kann** | Die Datei enthält innen keine Z3DS-Daten, egal was ihr Name sagt. Besorge die ursprüngliche komprimierte Datei erneut. |
 | Die Extraktion bricht mit einem Fehler ab | Die Datei ist unvollständig oder beschädigt. Vergleiche Größe oder Prüfsumme mit der Quelle und kopiere oder lade sie erneut herunter. |
-| Der Emulator lehnt die extrahierte Datei ab | Die Extraktion entschlüsselt keine ROM. Prüfe, ob dein Emulator eine entschlüsselte Kopie braucht. |
+| Der Emulator lehnt die extrahierte Datei ab | Das Entpacken entfernt nur die Z3DS-Komprimierung. Wenn das Spiel verschlüsselt von einer 3DS ausgelesen wurde, ohne es vorher zu entschlüsseln, starten die meisten Emulatoren es weiterhin nicht. |
 
 ## Ergebnis und Speicher prüfen
 
-Öffne die extrahierte Datei in einem kompatiblen Emulator oder Werkzeug. Die Extraktion entfernt nur die Komprimierung; sie entschlüsselt die ROM weder noch ändert sie ihr zugrunde liegendes Format.
+Öffne die extrahierte Datei in einem kompatiblen Emulator oder Werkzeug. Das Entpacken entfernt nur die Z3DS-Komprimierung; es entschlüsselt keine verschlüsselte ROM und ändert ihr Spielformat nicht.
 
-Wenn du die ursprüngliche unkomprimierte Datei hast, vergleiche ihre Prüfsumme mit dem Download in [Prüfsumme berechnen](https://rom-weaver.com/file-checksum).
+Wenn du die Prüfsumme der ursprünglichen unkomprimierten Datei hast, prüfe deinen Download in [Datei-Prüfsumme](https://rom-weaver.com/file-checksum) und füge den erwarteten Wert in **Mit einer erwarteten Prüfsumme vergleichen** ein.
 
-Stelle sicher, dass Browser und Downloadziel genug freien Speicher für die unkomprimierte Datei haben. Behalte die komprimierte Kopie, bis du den Download prüfst.
+Stelle sicher, dass Browser und Download-Ordner genug freien Speicher für die unkomprimierte Datei haben. Behalte die komprimierte Kopie, bis du den Download prüfst.
 
-Für einen Patch musst du nicht zuerst entpacken: [Patche die 3DS-ROM](../../how-to/patch-3ds-roms-browser.md) (auf Englisch) so, wie sie ist.
+Für einen Patch musst du eine Datei nicht vorher entpacken. [Patche die 3DS-ROM](../../how-to/patch-3ds-roms-browser.md) (auf Englisch) so, wie sie ist.
 
 Für den umgekehrten Weg [komprimierst du eine Nintendo-3DS-ROM zu Z3DS](convert-to-z3ds-browser.md). Für andere Container nutze [Dateien extrahieren](../../how-to/extract-files-browser.md) (auf Englisch).

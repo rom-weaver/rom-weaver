@@ -78,7 +78,7 @@ scoop bucket add rom-weaver https://github.com/rom-weaver/scoop-bucket
 scoop install rom-weaver
 ```
 
-Scoop stores the generated manpages under the app directory's `docs\man` folder. Find that directory with `scoop prefix rom-weaver`; Windows has no standard manpath.
+Scoop stores the command manual pages under the app directory's `docs\man` folder. Find that directory with `scoop prefix rom-weaver`.
 
 ## Install script (macOS, Linux)
 
@@ -88,9 +88,9 @@ curl -fsSL https://rom-weaver.com/install.sh | sh
 
 The script installs the latest release to `~/.local/bin`, with man pages and shell completions in the standard per-user folders. In a shell that does not accept this line, wrap it: `sh -c 'curl -fsSL https://rom-weaver.com/install.sh | sh'`.
 
-It checks the build provenance of the download and refuses a binary that fails. If the check cannot run, it warns and continues. [Verify a download](verify-downloads.md) shows how to run the check yourself.
+It automatically checks that the download came from an official rom-weaver build and refuses a binary that fails. If the check cannot reach GitHub, it warns and continues. [Verify a download](verify-downloads.md) shows how to run the check yourself.
 
-Put options directly before `sh`. Before `curl`, they never reach the script, and it installs the latest release without a message:
+Put options directly before `sh`. Putting them before `curl` never passes them to the script, so it installs the latest release with no warning:
 
 ```bash
 curl -fsSL https://rom-weaver.com/install.sh | ROM_WEAVER_VERSION=X.Y.Z sh
@@ -101,9 +101,10 @@ curl -fsSL https://rom-weaver.com/install.sh | ROM_WEAVER_VERSION=X.Y.Z sh
 | `ROM_WEAVER_VERSION=X.Y.Z` | Installs that release. |
 | `ROM_WEAVER_INSTALL_DIR="$HOME/bin"` | Installs to another folder. |
 | `ROM_WEAVER_WITH_EMULATOR=1` | Also installs the [emulator runtime](test-roms-cli.md) for `rom-weaver test`. |
-| `ROM_WEAVER_REQUIRE_ATTESTATION=1` | Stops when the provenance check cannot run. |
-| `ROM_WEAVER_MAN_DIR` | Changes the man page folder, `~/.local/share/man/man1`. |
-| `ROM_WEAVER_BASH_COMPLETION_DIR`, `ROM_WEAVER_ZSH_COMPLETION_DIR`, `ROM_WEAVER_FISH_COMPLETION_DIR`, `ROM_WEAVER_ELVISH_COMPLETION_DIR` | Change the completion folder for that shell. |
+| `ROM_WEAVER_REQUIRE_ATTESTATION=1` | Stops when the official-build check cannot run. |
+| `ROM_WEAVER_SKIP_ATTESTATION=1` | Skips the official-build check. Use only if you trust the download and the check is blocking a needed install. |
+| `ROM_WEAVER_MAN_DIR` | Changes the command manual page folder, `~/.local/share/man/man1`. |
+| `ROM_WEAVER_BASH_COMPLETION_DIR`, `ROM_WEAVER_ZSH_COMPLETION_DIR`, `ROM_WEAVER_FISH_COMPLETION_DIR`, `ROM_WEAVER_ELVISH_COMPLETION_DIR` | Change the Tab autocomplete folder for that shell. |
 
 A downloaded copy lists them all with `sh install.sh --help`.
 
@@ -111,7 +112,7 @@ The script also checks the data and documentation archives. It skips data that f
 
 ## Install script (Windows)
 
-The PowerShell equivalent, installing to `%LOCALAPPDATA%\rom-weaver\bin`. It reads `ROM_WEAVER_VERSION`, `ROM_WEAVER_INSTALL_DIR`, `ROM_WEAVER_SKIP_ATTESTATION`, and `ROM_WEAVER_REQUIRE_ATTESTATION`, and runs the same checks. The binary has the identify and cheat databases built in. For an older release that lacks them, the script downloads them. That needs `brotli` on `PATH`. Set `$env:ROM_WEAVER_WITH_EMULATOR = '1'` to install the [emulator runtime](test-roms-cli.md) too. Manpages go under `docs\man` (Windows has no standard manpath), and PowerShell completion goes under `completions`.
+The PowerShell equivalent installs to `%LOCALAPPDATA%\rom-weaver\bin`. It supports `ROM_WEAVER_VERSION`, `ROM_WEAVER_INSTALL_DIR`, `ROM_WEAVER_SKIP_ATTESTATION`, and `ROM_WEAVER_REQUIRE_ATTESTATION`, and runs the same checks. The binary has the game-identify and cheat databases built in. Older releases without built-in databases download them separately, which needs `brotli` on `PATH`. Set `$env:ROM_WEAVER_WITH_EMULATOR = '1'` to install the [emulator runtime](test-roms-cli.md) too. Command manual pages go under `docs\man`, and the PowerShell Tab autocomplete script goes under `completions`.
 
 ```powershell
 irm https://raw.githubusercontent.com/rom-weaver/rom-weaver/main/install.ps1 | iex
@@ -127,18 +128,16 @@ Remove-Item Env:ROM_WEAVER_VERSION
 
 ## npm
 
-The only channel covering every supported target at once. Needs Node.js 22+. The unscoped `rom-weaver` package points at the `@rom-weaver/cli` launcher, whose binary arrives through a platform-specific optional dependency, so only your platform's binary is downloaded.
-
-Global installs of either package install the generated manpages on Unix. A local npm install keeps the pages under the package's `docs/man` directory.
+Covers every supported platform in one package. Needs Node.js 22 or newer. On macOS and Linux, a global install also adds command manual pages. A local install keeps them under the package's `docs/man` directory.
 
 ```bash
 npm install --global rom-weaver
 ```
 
-Use the scoped launcher directly for a one-off run, or as a dev dependency for a repository's scripts:
+Run `rom-weaver` once without installing it globally, or add `@rom-weaver/cli` as a project dev dependency:
 
 ```bash
-npx @rom-weaver/cli probe --input game.iso
+npx rom-weaver probe --input game.iso
 npm install --save-dev @rom-weaver/cli
 ```
 
@@ -186,9 +185,9 @@ docker run --rm \
 
 The image's working directory is `/work`; mount the directory holding your ROMs there and pass paths under `/work`. Arguments after the image name go straight to `rom-weaver`, so `--help` and every subcommand work unchanged. The generated manpages are present under `/usr/local/share/man/man1`; the image has no `man(1)` program, so use the [CLI reference](../reference/cli.md) or copy a page out with `docker cp`.
 
-`--user "$(id -u):$(id -g)"` is what makes the output usable. Bind-mounted files keep their host ownership. Without that flag, the container runs as the base image's `nonroot` user (uid 65532). The container may refuse permission to read your files, and anything it writes ends up owned by a uid that does not exist on the host. rom-weaver reads no user config, and the image bundles its databases under `/usr/local/share`. Normal commands therefore need no home directory or matching container account.
+`--user "$(id -u):$(id -g)"` keeps output files owned by your normal user account on your computer. Without that flag, the container runs as an isolated container account (`uid 65532`). The container may lack permission to read your ROMs, and any files it writes end up owned by a user ID your computer does not recognize. `rom-weaver` needs no user config file, and the image already includes its databases, so normal commands need no container home folder.
 
-The image is distroless. It contains the CLI, runtime libraries, databases, and packaged documentation, but no shell. `--entrypoint sh` cannot start a shell in this image.
+The image contains only the `rom-weaver` tool, its runtime libraries, databases, and manual pages—there is no interactive shell inside. `--entrypoint sh` cannot start a shell in this image.
 
 Mount read-only sources with `:ro` and give writes their own destination:
 
@@ -244,7 +243,7 @@ One archive serves as many machines as you like. Use the archive built for the v
 
 Every method here installs a binary built for the release: macOS arm64 and x86-64; Linux x86-64 GNU plus x86-64, arm64, and i686 musl; and Windows arm64, x86-64, and x86.
 
-The macOS builds need macOS 11 or later. The install script, Homebrew, and npm use the static musl builds on Linux. Those need no particular C library. The x86-64 GNU archive on the [release page](https://github.com/rom-weaver/rom-weaver/releases) needs glibc 2.39 or later.
+The macOS builds need macOS 11 or later. On Linux, the install script, Homebrew, npm, and the static `musl` archives on the [release page](https://github.com/rom-weaver/rom-weaver/releases) bundle what they need and work on almost any Linux system. Pick the `x86-64 GNU` archive only if you specifically need a system-linked build on a newer Linux with `glibc` 2.39 or later.
 
 Release binaries have the identify and cheat databases built in. Some install methods deliver only the executable, so `rom-weaver man --install` adds the manpages. A source build has no built-in data and needs `rom-weaver setup`.
 
@@ -267,7 +266,9 @@ Cargo, cargo-binstall, and mise install the executable only; run `rom-weaver man
 
 ## Install shell completions
 
-The Homebrew and script installers already place completion files. On Windows and for zsh you also load them, as below. The `@rom-weaver/cli` npm package ships them under `docs/completions`. For the other install methods, print the script for your shell and save it where that shell looks for one. Then start a new shell:
+Set up Tab autocomplete for `rom-weaver` commands.
+
+The Homebrew and script installers already save completion files for you. On Windows and for zsh, you also need to load them in your profile as shown below. The `@rom-weaver/cli` npm package includes them under `docs/completions`. For other install methods, save the script for your shell where it looks for completions, then open a new terminal:
 
 ```bash
 # bash
@@ -285,7 +286,7 @@ rom-weaver completions fish > ~/.config/fish/completions/rom-weaver.fish
 
 `bash`, `zsh`, `fish`, `powershell`, and `elvish` are supported.
 
-Zsh reads `~/.zfunc` only when it is on `fpath`. Add `fpath=(~/.zfunc $fpath)` to `~/.zshrc`, above the `compinit` line. This also applies to the completion file the install script writes there.
+Zsh only loads completion files from `~/.zfunc` if that folder is in `fpath` before autocomplete starts. Add `fpath=(~/.zfunc $fpath)` to `~/.zshrc`, above the `compinit` line. Do this even if you used the install script.
 
 The Windows install script saves the PowerShell completion but does not load it. Add this line to your PowerShell profile, the file `$PROFILE` names. Use your own folder if you set `ROM_WEAVER_INSTALL_DIR`:
 
