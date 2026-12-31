@@ -207,7 +207,7 @@ const getCheatsTutorialSteps = (
   cheatsPage: boolean,
 ): readonly SampleTutorialStep[] => [
   {
-    actions: [["checks", "Checks"]],
+    actions: [["checks", "Hashes"]],
     body: "This checksum-matched homebrew ROM unlocks a small practice catalog for this guide.",
     target: "#rom-weaver-row-file-rom",
     title: "Start with the practice ROM",

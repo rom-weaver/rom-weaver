@@ -29,7 +29,7 @@ const getTrimFixLabel = (trim: TrimFixDetails | null | undefined, localizer: Loc
 };
 
 /* Trim padding detail (bytes/mode/cert), shown as a labeled sub-group inside the
-   Checks drawer only when trim padding was actually detected. */
+   Hashes drawer only when trim padding was actually detected. */
 const TrimFixGroup = ({ trim }: { trim?: TrimFixDetails | null }) => {
   const localizer = useUiLocalizer();
   if (!trim?.detected) return null;
@@ -45,7 +45,7 @@ const formatExtractTimingMs = (ms?: number): string | undefined =>
   typeof ms === "number" && Number.isFinite(ms) ? `${Math.round(ms)}ms` : undefined;
 
 /* Decode/checksum/overlap split for the extract that produced this file, shown as a
-   labeled sub-group inside the same Checks drawer as the checksums. */
+   labeled sub-group inside the same Hashes drawer as the checksums. */
 const ExtractTimingGroup = ({ timing }: { timing?: ExtractTiming }) => {
   const localizer = useUiLocalizer();
   if (!timing) return null;
@@ -264,7 +264,7 @@ const DatabaseCheckRows = ({ checksums }: { checksums?: Record<string, string> }
 const wholeByteValue = (bytes: number | undefined): string =>
   typeof bytes === "number" && Number.isFinite(bytes) ? String(Math.floor(bytes)) : "";
 
-/* The weave's expected-ROM rows inside the same Checks drawer, each carrying a
+/* The weave's expected-ROM rows inside the same Hashes drawer, each carrying a
    per-row match/mismatch mark against the computed checksums - so the
    expectation survives the ghost card once the real ROM is staged. */
 const ExpectedChecksGroup = ({
@@ -438,7 +438,7 @@ type ChecksumGroupData = {
 
 /* Every labeled checksum set uses this same group anatomy. Transform variants
    and disc tracks differ in where their values come from, not how they read in
-   the Checks drawer. */
+   the Hashes drawer. */
 const ChecksumGroup = ({ group }: { group: ChecksumGroupData }) => {
   const { byteValue = "", checksums, database } = group;
   const bytesRow =
@@ -468,7 +468,7 @@ const ChecksumGroup = ({ group }: { group: ChecksumGroupData }) => {
 };
 
 /* Checksum variants (headerless, auto-trimmed…) render as labeled sub-groups
-   inside the same Checks drawer as the raw checksums. */
+   inside the same Hashes drawer as the raw checksums. */
 const VariantGroups = ({
   bytes,
   database,
@@ -662,7 +662,7 @@ const SourceInfoList = ({
   expected?: SourceInfoExpectedChecks;
   extractTiming?: ExtractTiming;
   integrated?: boolean;
-  /** Section heading; defaults to "Checks". Disc cards pass the track filename. */
+  /** Section heading; defaults to "Hashes". Disc cards pass the track filename. */
   label?: string;
   lead?: ReactNode;
   onToggle?: (open: boolean) => void;
@@ -757,7 +757,7 @@ const SourceInfoList = ({
   );
 };
 
-/** One track's data inside a disc's unified Checks section. */
+/** One track's data inside a disc's unified Hashes section. */
 type DiscTrackPanelInfo = {
   id: string;
   label: string;
@@ -766,7 +766,7 @@ type DiscTrackPanelInfo = {
   progress?: SourceInfoProgress | null;
 };
 
-/** A multi-track disc's per-bin checksums under the same Checks drawer used by
+/** A multi-track disc's per-bin checksums under the same Hashes drawer used by
  * single-file checksum variants. Each track is one labeled checksum group. */
 const DiscTracksPanel = ({
   integrated,

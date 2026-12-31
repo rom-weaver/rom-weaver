@@ -30,7 +30,7 @@ A patch file cannot run in an emulator until you apply it to the ROM. An in-game
 1. Open [Apply](https://rom-weaver.com/apply-rom-patches).
 2. Drop the `.gba` ROM and the patch into **Inputs**, or choose **Add files**.
 3. Wait for **Reading** and **Checksumming** to finish.
-4. Read the patch card's **Checks** line and fix any mismatch before applying.
+4. Read the patch card's **Hashes** line and fix any mismatch before applying.
 5. In **Apply**, keep the `.gba` output format and enter a name if you want one. Open **Options** to choose ZIP/7z compression or testing after the run.
 6. Choose **Apply & download** and save the patched ROM.
 
@@ -40,8 +40,8 @@ A patch file cannot run in an emulator until you apply it to the ROM. An in-game
 
 A checksum is a digital fingerprint of a file's exact contents (such as a CRC32, MD5, or SHA-1 code). What Apply checks depends on the patch format:
 
-- A BPS or UPS patch stores built-in checksums, so Apply blocks **Apply & download** on the wrong ROM. With a UPS patch, an already patched ROM also matches and switches back to the original ROM, so check **Patch result** inside **Checks** on the patch card against the author's checksum.
-- An IPS patch stores no checksums, and some xdelta patches include a built-in check for the original ROM while others do not. If **Checks** says **Ready, not checked**, open **Checks** on the patch card, pick the checksum type from **Add** beside **Input**, and paste the author's value so Apply checks your ROM first. If the author gives no checksum, match the region and revision by hand.
+- A BPS or UPS patch stores built-in checksums, so Apply blocks **Apply & download** on the wrong ROM. With a UPS patch, an already patched ROM also matches and switches back to the original ROM, so check **Patch result** inside **Hashes** on the patch card against the author's checksum.
+- An IPS patch stores no checksums, and some xdelta patches include a built-in check for the original ROM while others do not. If **Hashes** says **Ready, not checked**, open **Hashes** on the patch card, pick the checksum type from **Add** beside **Input**, and paste the author's value so Apply checks your ROM first. If the author gives no checksum, match the region and revision by hand.
 
 When the author's checksum matches your ROM, the patch card shows **Matches the ROM**. On a mismatch, Apply says **This patch needs a different ROM**. [Fix a source ROM checksum mismatch](fix-checksum-errors.md) lists wrong region, revision, trim, header, or earlier edits. Do not bypass the check to repair a mismatch.
 
@@ -72,7 +72,7 @@ A booting game does not prove every byte is right. Compare the author's checksum
 | What you see | What to do |
 | --- | --- |
 | **This patch needs a different ROM.** | Use the exact region and revision the patch names. Check whether your dump is trimmed, and restore or use an untrimmed clean ROM. See [Fix a source ROM checksum mismatch](fix-checksum-errors.md). |
-| **Ready, not checked** on an IPS or xdelta patch | The patch carries no usable source check. Open **Checks** on the patch card, pick the checksum type from **Add** beside **Input**, and paste the author's value. |
+| **Ready, not checked** on an IPS or xdelta patch | The patch carries no usable source check. Open **Hashes** on the patch card, pick the checksum type from **Add** beside **Input**, and paste the author's value. |
 | **Patch file is damaged.** | Download the patch again. Then use **Patch actions** → **Replace patch**. |
 | **Apply & download** is disabled | Wait for checksumming to finish and resolve the warning beside the button. Fix the source ROM or replace the patch first. |
 | A ZIP or 7z holds several files | Choose the ROM or patch entry the author names in the selection prompt. |

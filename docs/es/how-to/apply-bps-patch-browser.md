@@ -27,7 +27,7 @@ Un ZIP o 7z que contenga cualquiera de los dos archivos funciona tal cual.
 1. Abre [Aplicar](https://rom-weaver.com/apply-rom-patches).
 2. Suelta la ROM y el archivo `.bps` en **Entradas** o elige **Añadir archivos**.
 3. Espera a que termine **Calculando sumas de verificación**.
-4. Lee la línea **Comprobaciones** de la tarjeta del parche. Debe mostrar una marca de verificación. En la vista **Simple** también muestra **BPS**.
+4. Lee la línea **Hashes** de la tarjeta del parche. Debe mostrar una marca de verificación. En la vista **Simple** también muestra **BPS**.
 5. Elige **Aplicar y descargar** y guarda la ROM parcheada.
 
 La descarga se nombra según la ROM y el parche, como `game [hack].sfc`. Tu ROM original no cambia. [Elegir la salida y aplicar](apply-rom-patches.md) cubre el nombre, la salida ZIP o 7z y otras opciones.
@@ -42,13 +42,13 @@ Un parche BPS guarda tres sumas de verificación CRC32 (huellas digitales cortas
 | ROM de origen, con su tamaño | Tu ROM es la que el autor parcheó |
 | ROM parcheada, con su tamaño | El resultado es el que creó el autor |
 
-Abre **Comprobaciones** en la tarjeta del parche para ver los valores. **Entrada** enumera los valores de la ROM de origen y **Resultado del parche** los de la ROM parcheada. La marca de verificación significa que tu ROM coincide con los valores de entrada.
+Abre **Hashes** en la tarjeta del parche para ver los valores. **Entrada** enumera los valores de la ROM de origen y **Resultado del parche** los de la ROM parcheada. La marca de verificación significa que tu ROM coincide con los valores de entrada.
 
 Aplicar compara al final la ROM parcheada y se detiene con un error si difiere.
 
 ## Si fallan las comprobaciones
 
-Con la ROM equivocada, la tarjeta del parche dice **Este parche necesita otra ROM**. Nombra la ROM que necesita el parche y la que añadiste. **Aplicar y descargar** sigue bloqueado. Para comparar los valores tú mismo, abre **Comprobaciones** en la tarjeta de la ROM: **Calculado** es tu ROM y **Esperado** es lo que pide el parche.
+Con la ROM equivocada, la tarjeta del parche dice **Este parche necesita otra ROM**. Nombra la ROM que necesita el parche y la que añadiste. **Aplicar y descargar** sigue bloqueado. Para comparar los valores tú mismo, abre **Hashes** en la tarjeta de la ROM: **Calculado** es tu ROM y **Esperado** es lo que pide el parche.
 
 Las causas habituales son la región o revisión equivocadas, o una copia que ya tiene otro parche. Toca **Elegir otra ROM** y escoge la correcta; sustituye a la incorrecta. [Corregir errores de suma de verificación de una ROM](fix-checksum-errors.md) aborda cada causa en orden.
 
@@ -60,7 +60,7 @@ Si la tarjeta muestra **El archivo del parche está dañado**, descarga el parch
 
 1. Guarda [hello-world.nes](https://rom-weaver.com/hello-world.nes), una ROM homebrew pequeña, y [hello-to-rom.bps](../../samples/practice-patches/hello-to-rom.bps), un parche de 34 bytes.
 2. Añade ambos a [Aplicar](https://rom-weaver.com/apply-rom-patches).
-3. Lee la línea **Comprobaciones**. Muestra una marca de verificación: el parche espera CRC32 `3e30b9b3` y la ROM lo tiene.
+3. Lee la línea **Hashes**. Muestra una marca de verificación: el parche espera CRC32 `3e30b9b3` y la ROM lo tiene.
 4. Elige **Aplicar y descargar**.
 
 El mensaje del juego cambia de `HELLO WORLD` a `ROM WORLD`. La ROM parcheada sigue ocupando 24592 bytes. Para comprobarlo en [Sumas de verificación](https://rom-weaver.com/file-checksum), pega `888a122bc19f2146fb459420f99166b3649a7029` en **Comparar con una suma de verificación esperada**.

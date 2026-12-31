@@ -28,7 +28,7 @@ Never done this before? The [guided Create tour](https://rom-weaver.com/create-r
 4. If they landed in the wrong slots, choose **Swap** between the two cards.
 5. Wait until reading and checksum (digital fingerprint) checks finish.
 
-Each card shows the file name, size, detected system, and checksums. Open **Checks** to copy a fingerprint for your release notes or confirm you picked the right files.
+Each card shows the file name, size, detected system, and checksums. Open **Hashes** to copy a fingerprint for your release notes or confirm you picked the right files.
 
 <figure class="docs-screenshot">
   <picture data-docs-screenshot-theme="light">

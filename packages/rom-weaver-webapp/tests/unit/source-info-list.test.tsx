@@ -9,7 +9,7 @@ beforeAll(async () => {
   await loadCatalog("de");
 });
 
-it("keeps the ROM name out of the Checks drawer", () => {
+it("keeps the ROM name out of the Hashes drawer", () => {
   const { container } = render(
     <SourceInfoList
       bytes={1024}

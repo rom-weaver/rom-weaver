@@ -29,7 +29,7 @@ Wenn das Spiel für GameCube, Wii, PS2, 3DS, Game Boy Advance, Super Nintendo, N
 ## ROM in vier Schritten patchen
 
 1. Öffne [Anwenden](https://rom-weaver.com/apply-rom-patches) und lege beide Dateien unter **Eingaben** ab, oder wähle **Dateien hinzufügen**. Ein Ordner, ZIP, 7z oder RAR funktioniert ebenfalls. Falls gefragt, wähle die Datei, die der Autor genannt hat.
-2. Warte auf **Prüfungen** auf der Patch-Karte:
+2. Warte auf **Hashes** auf der Patch-Karte:
    - **Ein Häkchen:** Wähle das Häkchen aus, um zu sehen, was übereinstimmt. Wenn dort „Die Eingabe entspricht dem, was dieser Patch erzeugt.“ steht, macht der Patch die Änderung rückgängig – starte zum Patchen mit der sauberen Original-ROM.
    - **Bereit, nicht geprüft:** Dieser Patch kann die ROM nicht selbst prüfen. [Vergleiche die Prüfsumme des Autors](../../how-to/checksum-roms-browser.md) (auf Englisch) selbst.
    - **Dieser Patch braucht eine andere ROM:** [Behebe zuerst den Prüfsummenfehler](fix-checksum-errors.md).
@@ -61,7 +61,7 @@ Sobald die Prüfungen durchgelaufen sind, zeigt **Automatisch** an, was erkannt 
 
 Ziehe einen nummerierten Griff, um die Reihenfolge zu ändern; mit der Tastatur kannst du ihn fokussieren und den angesagten Hinweisen folgen. Schalte optionale Patches nur in getesteten Kombinationen **Ein** oder **Aus**. Das Auslassen einer benötigten Basis kann abhängige Patches unbrauchbar machen.
 
-Prüfe **Prüfungen** nach Änderungen an Reihenfolge, Eingaben oder Schaltern erneut. Eingabeprüfungen zeigen, was ein Patch vor dem Ausführen erwartet. Eingebaute Ausgabeprüfungen zeigen, was ein einzelner Patch allein erzeugt – nicht unbedingt das Endergebnis, wenn mehrere Patches zusammen laufen.
+Prüfe **Hashes** nach Änderungen an Reihenfolge, Eingaben oder Schaltern erneut. Eingabeprüfungen zeigen, was ein Patch vor dem Ausführen erwartet. Eingebaute Ausgabeprüfungen zeigen, was ein einzelner Patch allein erzeugt – nicht unbedingt das Endergebnis, wenn mehrere Patches zusammen laufen.
 
 ## Ausgabe wählen
 

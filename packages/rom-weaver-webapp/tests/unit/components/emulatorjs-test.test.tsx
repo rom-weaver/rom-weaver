@@ -1083,7 +1083,7 @@ describe("EmulatorTestView", () => {
     expect(screen.queryByText(/does not match/)).toBeNull();
   });
 
-  it("names the game once, on the game card, and copies the SHA-1 from its Checks", async () => {
+  it("names the game once, on the game card, and copies the SHA-1 from its Hashes", async () => {
     stubObjectUrls();
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
     const writeText = vi.fn().mockResolvedValue(undefined);
@@ -1097,7 +1097,7 @@ describe("EmulatorTestView", () => {
     expect(gameNames("hello-world")).toHaveLength(1);
     expect(gameNames("hello-world")[0]?.getAttribute("title")).toBe("hello-world.nes");
     expect(screen.queryByRole("button", { name: /^Copy NAME/ })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /^Checks/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Hashes/ }));
     fireEvent.click(screen.getByRole("button", { name: `Copy SHA-1 ${"A".repeat(40)}` }));
 
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));

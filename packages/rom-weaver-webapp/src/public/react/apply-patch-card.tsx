@@ -45,7 +45,7 @@ type PatchCardProps = {
   /** A loaded weave's patch list matches this card list; metadata may still be landing. */
   weaveSessionMatches?: boolean;
   canReorder: boolean;
-  /** Plain-language chain verdict for the Checks drawer header readout. */
+  /** Plain-language chain verdict for the Hashes drawer header readout. */
   chainChip?: { text: string; warn?: boolean } | null;
   /** The loaded weave's name for the ROM this run needs. */
   expectedRomName?: string;
@@ -226,12 +226,12 @@ const resolvePatchCardStatus = (
   isDisabled: boolean,
   wrongRomAllowance: WrongRomAllowance | undefined,
 ) => {
-  // Keep the Extract and Checks drawers mounted to limit layout shifts.
+  // Keep the Extract and Hashes drawers mounted to limit layout shifts.
   // The Reading status covers patch extraction and parsing; verification follows.
   const staging = !!item.progress;
   const stagingProps = staging ? toWorkflowFileProgressProps(item.progress) : null;
   // A disabled patch is out of the run: its (stale) verification verdict
-  // stays off the card; the Checks drawer stays editable (metadata only).
+  // stays off the card; the Hashes drawer stays editable (metadata only).
   const verdict = getPatchCardVerdict(item.validationState, isDisabled);
   const needsAnotherRom = verdict === "bad" && isWrongRomPatch(item);
   const settledState: typeof verdict | "warn" = needsAnotherRom && wrongRomAllowance ? "warn" : verdict;
@@ -245,7 +245,7 @@ const resolvePatchCardStatus = (
     staging,
     verdict,
     // Verification runs once the ROM is ready, as a deferred dry run on the full card body (Extract +
-    // Checks). A top-edge bar shows that work, after the "Reading…" staging bar.
+    // Hashes). A top-edge bar shows that work, after the "Reading…" staging bar.
     verifying: !(staging || isDisabled) && item.validationState === "verifying",
   };
 };
@@ -525,7 +525,7 @@ const PatchCard = ({
               typeLabel={item.format?.toUpperCase()}
             />
           ) : null}
-          {/* Reserve the Checks drawer through staging even before the parse
+          {/* Reserve the Hashes drawer through staging even before the parse
               lands - a patch still loading has no requirements yet, so it
               renders collapsed and empty (identical to a resolved no-checks
               patch). Mirrors the ROM card: keeping the drawer mounted holds the

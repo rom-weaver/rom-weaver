@@ -31,7 +31,7 @@ Um ZIP ou 7z que contenha qualquer um dos arquivos funciona como está.
 1. Abra o [Aplicar](https://rom-weaver.com/apply-rom-patches).
 2. Solte a ROM e o arquivo `.ips` em **Entradas** ou escolha **Adicionar arquivos**.
 3. Aguarde o fim de **Calculando checksums**.
-4. [Confira a ROM você mesmo](#conferir-a-rom-voc%C3%AA-mesmo). A linha **Verificações** do cartão do patch mostra **Pronto, não verificado** para qualquer ROM, porque o patch não tem checksum para comparar. Na visualização **Simples**, também mostra **IPS**.
+4. [Confira a ROM você mesmo](#conferir-a-rom-voc%C3%AA-mesmo). A linha **Hashes** do cartão do patch mostra **Pronto, não verificado** para qualquer ROM, porque o patch não tem checksum para comparar. Na visualização **Simples**, também mostra **IPS**.
 5. Escolha **Aplicar e baixar** e salve a ROM modificada.
 
 O download é nomeado pela ROM e pelo patch, como `game [hack].sfc`. Sua ROM original não é alterada. [Escolher a saída e aplicar](apply-rom-patches.md) cobre o nome do arquivo, a saída ZIP ou 7z e outras opções.
@@ -42,7 +42,7 @@ Um patch IPS não guarda checksum da ROM, do resultado nem dele mesmo. O Aplicar
 
 Quando o autor fornece um CRC32, MD5 ou SHA-1, deixe o Aplicar compará-lo:
 
-1. Abra **Verificações** no cartão do patch.
+1. Abra **Hashes** no cartão do patch.
 2. Ao lado de **Entrada: ROM original (detectada)** (ou **Entrada: Detecção automática**), abra **Adicionar** e escolha o tipo de checksum.
 3. Cole o valor do autor e pressione Enter.
 
@@ -64,7 +64,7 @@ Um patch IPS não consegue iniciar uma alteração em 16 MiB ou além disso. Pat
 
 1. Salve [hello-world.nes](https://rom-weaver.com/hello-world.nes), uma pequena ROM homebrew, e [hello-to-rom.ips](../../samples/practice-patches/hello-to-rom.ips), um patch de 18 bytes.
 2. Adicione ambos ao [Aplicar](https://rom-weaver.com/apply-rom-patches).
-3. Abra **Verificações** no cartão do patch. Ao lado de **Entrada: ROM original (detectada)** (ou **Entrada: Detecção automática**), abra **Adicionar**, escolha **CRC32** e cole `3e30b9b3`. O patch IPS não consegue verificá-lo para você, então isso permite que o Aplicar faça a verificação.
+3. Abra **Hashes** no cartão do patch. Ao lado de **Entrada: ROM original (detectada)** (ou **Entrada: Detecção automática**), abra **Adicionar**, escolha **CRC32** e cole `3e30b9b3`. O patch IPS não consegue verificá-lo para você, então isso permite que o Aplicar faça a verificação.
 4. Escolha **Aplicar e baixar**.
 
 A mensagem do jogo muda de `HELLO WORLD` para `ROM WORLD`. A ROM modificada continua com 24.592 bytes. Para conferi-la no [Checksum de arquivo](https://rom-weaver.com/file-checksum), cole `888a122bc19f2146fb459420f99166b3649a7029` em **Comparar com um checksum esperado**.

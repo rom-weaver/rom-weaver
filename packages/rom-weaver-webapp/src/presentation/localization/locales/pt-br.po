@@ -815,7 +815,7 @@ msgstr "Um patch só funciona na ROM exata para a qual foi feito, por isso este 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.applyBody2"
-msgstr "Um patch só funciona na ROM exata que o autor usou. Patches BPS registram o checksum dessa ROM, por isso Verificações mostra se ela corresponde antes de você aplicar. Uma divergência geralmente indica região ou revisão errada, um cabeçalho ou uma cópia que já recebeu um patch."
+msgstr "Um patch só funciona na ROM exata que o autor usou. Patches BPS registram o checksum dessa ROM, por isso Hashes mostra se ela corresponde antes de você aplicar. Uma divergência geralmente indica região ou revisão errada, um cabeçalho ou uma cópia que já recebeu um patch."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2380,17 +2380,17 @@ msgstr "Verificando…"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.checks"
-msgstr "Verificações"
+msgstr "Hashes"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.checks"
-msgstr "Verificações"
+msgstr "Hashes"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.checks.title"
-msgstr "Verificações"
+msgstr "Hashes"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7010,7 +7010,7 @@ msgstr "Controle na tela"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.view.simpleSummary"
-msgstr "Um painel Verificações por arquivo: console, identificada ou não, checksums."
+msgstr "Um painel Hashes por arquivo: console, identificada ou não, checksums."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7125,12 +7125,12 @@ msgstr "Abre arquivos compactados e contêineres antes de calcular os checksums.
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.create.tutorial.original.tryIt"
-msgstr "Abra Verificações para ver os checksums dela."
+msgstr "Abra Hashes para ver os checksums dela."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.rom.tryIt"
-msgstr "Abra Verificações para ver o CRC32, o MD5 e o SHA-1."
+msgstr "Abra Hashes para ver o CRC32, o MD5 e o SHA-1."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -12195,7 +12195,7 @@ msgstr "Você está na visualização Detalhada: painéis Arquivos e Identificar
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.view.simpleBody"
-msgstr "Você está na visualização Simples: um painel Verificações por arquivo."
+msgstr "Você está na visualização Simples: um painel Hashes por arquivo."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

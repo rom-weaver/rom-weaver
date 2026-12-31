@@ -49,7 +49,7 @@ export type RomRowDeps = {
   verificationStates: Map<string, "bad" | "ok">;
   ui: PatcherUiController;
   /** The weave's expected base-ROM checks - an "Expected" group with match
-   * marks inside the staged ROM's Checks drawer (single-ROM sessions only). */
+   * marks inside the staged ROM's Hashes drawer (single-ROM sessions only). */
   expectedChecks?: ParsedWeaveChecks;
   /** Advisory expected logical ROM basename from weave `rom.name`. */
   expectedName?: string;

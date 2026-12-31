@@ -23,7 +23,7 @@ Files stay on your device. Comparing formats instead of converting? Read [BPS vs
 
 1. Open [Create a ROM patch](https://rom-weaver.com/create-rom-patch).
 2. Add the clean ROM and the patch together. Create switches to **Patches & cheats** and shows the ROM as **Original**.
-3. Open the patch card's **Checks** to confirm there is no [checksum mismatch](fix-checksum-errors.md). Formats without built-in checksums (such as `.ips`) cannot warn you if you pick the wrong ROM, so double-check that you loaded the exact clean ROM the patch expects.
+3. Open the patch card's **Hashes** to confirm there is no [checksum mismatch](fix-checksum-errors.md). Formats without built-in checksums (such as `.ips`) cannot warn you if you pick the wrong ROM, so double-check that you loaded the exact clean ROM the patch expects.
 4. In **Create patch**, choose the new format (such as `.bps` or `.ips`) from the format dropdown beside the filename box.
 5. Choose **Create patch & download**.
 

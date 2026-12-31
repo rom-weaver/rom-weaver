@@ -31,7 +31,7 @@ Un ZIP o 7z que contenga cualquiera de los dos archivos funciona tal cual.
 1. Abre [Aplicar](https://rom-weaver.com/apply-rom-patches).
 2. Suelta la ROM y el archivo `.ips` en **Entradas** o elige **Añadir archivos**.
 3. Espera a que termine **Calculando sumas de verificación**.
-4. [Comprueba la ROM tú mismo](#comprobar-la-rom-t%C3%BA-mismo). La línea **Comprobaciones** de la tarjeta del parche muestra **Listo, sin comprobar** para cualquier ROM, porque el parche no tiene suma de verificación que comparar. En la vista **Simple** también muestra **IPS**.
+4. [Comprueba la ROM tú mismo](#comprobar-la-rom-t%C3%BA-mismo). La línea **Hashes** de la tarjeta del parche muestra **Listo, sin comprobar** para cualquier ROM, porque el parche no tiene suma de verificación que comparar. En la vista **Simple** también muestra **IPS**.
 5. Elige **Aplicar y descargar** y guarda la ROM parcheada.
 
 La descarga se nombra según la ROM y el parche, como `game [hack].sfc`. Tu ROM original no cambia. [Elegir la salida y aplicar](apply-rom-patches.md) cubre el nombre, la salida ZIP o 7z y otras opciones.
@@ -42,7 +42,7 @@ Un parche IPS no guarda suma de verificación de la ROM, del resultado ni de sí
 
 Cuando el autor da una CRC32, MD5 o SHA-1, deja que Aplicar la compare:
 
-1. Abre **Comprobaciones** en la tarjeta del parche.
+1. Abre **Hashes** en la tarjeta del parche.
 2. Junto a **Entrada: ROM original (automático)** (o **Entrada: Detección automática**), abre **Añadir** y elige el tipo de suma de verificación.
 3. Pega el valor del autor y pulsa Enter.
 
@@ -64,7 +64,7 @@ Un parche IPS no puede empezar un cambio en 16 MiB ni más allá. Los parches pa
 
 1. Guarda [hello-world.nes](https://rom-weaver.com/hello-world.nes), una ROM homebrew pequeña, y [hello-to-rom.ips](../../samples/practice-patches/hello-to-rom.ips), un parche de 18 bytes.
 2. Añade ambos a [Aplicar](https://rom-weaver.com/apply-rom-patches).
-3. Abre **Comprobaciones** en la tarjeta del parche. Junto a **Entrada: ROM original (automático)** (o **Entrada: Detección automática**), abre **Añadir**, elige **CRC32** y pega `3e30b9b3`. El parche IPS no puede comprobarla por ti, así que esto permite que Aplicar la verifique.
+3. Abre **Hashes** en la tarjeta del parche. Junto a **Entrada: ROM original (automático)** (o **Entrada: Detección automática**), abre **Añadir**, elige **CRC32** y pega `3e30b9b3`. El parche IPS no puede comprobarla por ti, así que esto permite que Aplicar la verifique.
 4. Elige **Aplicar y descargar**.
 
 El mensaje del juego cambia de `HELLO WORLD` a `ROM WORLD`. La ROM parcheada sigue ocupando 24592 bytes. Para comprobarlo en [Sumas de verificación](https://rom-weaver.com/file-checksum), pega `888a122bc19f2146fb459420f99166b3649a7029` en **Comparar con una suma de verificación esperada**.

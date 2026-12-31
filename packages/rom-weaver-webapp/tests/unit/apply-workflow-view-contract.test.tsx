@@ -847,9 +847,9 @@ describe("apply workflow view - empty bench", () => {
     expect(card?.textContent).toContain("Identifying");
     expect(card?.textContent).toContain("Files");
     // A still-identifying archive has no parsed requirements, so the skeleton
-    // reserves no Options/Checks drawer that would then vanish or move.
+    // reserves no Options/Hashes drawer that would then vanish or move.
     expect(card?.textContent).not.toContain("Options");
-    expect(card?.textContent).not.toContain("Checks");
+    expect(card?.textContent).not.toContain("Hashes");
   });
 
   it("previews the disc sheet drawer when archive listing finds one", () => {
@@ -858,9 +858,9 @@ describe("apply workflow view - empty bench", () => {
       ui: createEmptyPatcherUiState(),
     });
     const labels = Array.from(container.querySelectorAll(".rw-pending .cks-head .lab")).map((el) => el.textContent);
-    // Identify sits between the sheet and Checks, exactly where the resolved
+    // Identify sits between the sheet and Hashes, exactly where the resolved
     // ROM card puts it, so the ghost card does not reorder on arrival.
-    expect(labels).toEqual(["Files", "CUE", "Identify", "Checks"]);
+    expect(labels).toEqual(["Files", "CUE", "Identify", "Hashes"]);
   });
 
   it("shows the practice files as a loading card while they download", async () => {
@@ -885,7 +885,7 @@ describe("apply workflow view - empty bench", () => {
     expect(card?.textContent).toContain("first-weave");
     expect(card?.textContent).toContain("Loading practice files");
     expect(card?.textContent).toContain("Files");
-    expect(card?.textContent).not.toContain("Checks");
+    expect(card?.textContent).not.toContain("Hashes");
 
     await act(async () => finishDownload({ blob: () => Promise.resolve(new Blob(["sample"])), ok: true }));
     await vi.waitFor(() => expect(onUnifiedDrop).toHaveBeenCalledOnce());
@@ -1140,8 +1140,8 @@ describe("apply workflow view - staged bench", () => {
     );
     // The ROM's Identify drawer is reserved through staging too: the title
     // lookup only runs once the checksums land, and a drawer that appeared then
-    // pushed Checks down mid-stage.
-    expect(romLabels).toEqual(["Files", "Identify", "Checks"]);
+    // pushed Hashes down mid-stage.
+    expect(romLabels).toEqual(["Files", "Identify", "Hashes"]);
     const identify = container.querySelector("#rom-weaver-list-input-stack .identify-drawer");
     // The placeholder says why it is empty; the resolved drawer carries no such line.
     expect(identify?.textContent).toContain("Identifying");
@@ -1150,11 +1150,11 @@ describe("apply workflow view - staged bench", () => {
     const patchLabels = Array.from(container.querySelectorAll("#rom-weaver-list-patch-stack .cks-head .lab")).map(
       (el) => el.textContent,
     );
-    // The Checks drawer is reserved through staging (collapsed and empty until
+    // The Hashes drawer is reserved through staging (collapsed and empty until
     // requirements arrive) so the patch card holds its resolved height from
     // first paint, mirroring the ROM card. No Options drawer yet: a staging
     // patch offers no header choice.
-    expect(patchLabels).toEqual(["Files", "Checks"]);
+    expect(patchLabels).toEqual(["Files", "Hashes"]);
     // Detailed view stacks the drawers as flush sections of each card.
     expect(container.querySelectorAll("#rom-weaver-list-input-stack .cks:not(.is-integrated)")).toHaveLength(0);
     expect(container.querySelectorAll("#rom-weaver-list-patch-stack .cks:not(.is-integrated)")).toHaveLength(0);
@@ -1183,7 +1183,7 @@ describe("apply workflow view - staged bench", () => {
     expect(stageBar?.style.width).toBe("62.5%");
   });
 
-  it("keeps Checks on a staging patch once real requirements are known", () => {
+  it("keeps Hashes on a staging patch once real requirements are known", () => {
     const patch = patchItem("change.bps");
     patch.format = "BPS";
     patch.progress = { label: "Reading change.bps", percent: 80 } as PatchStackItemState["progress"];
@@ -1193,7 +1193,7 @@ describe("apply workflow view - staged bench", () => {
     const patchLabels = Array.from(container.querySelectorAll("#rom-weaver-list-patch-stack .cks-head .lab")).map(
       (el) => el.textContent,
     );
-    expect(patchLabels).toEqual(["Checks"]);
+    expect(patchLabels).toEqual(["Hashes"]);
   });
 
   it("separates authored checks from stack input and repeats a named predecessor's output evidence", () => {
@@ -1437,7 +1437,7 @@ describe("apply workflow view - staged bench", () => {
     expect(container.querySelectorAll("button.needs-input").length).toBe(0);
   });
 
-  it("hides ROM and patch Files drawers in simple view but keeps Checks", () => {
+  it("hides ROM and patch Files drawers in simple view but keeps Hashes", () => {
     const ui = { ...createEmptyPatcherUiState(), romInputs: [romRow("game.bin")] };
     const { container } = renderView({
       patches: [patchItem("change.ips")],
@@ -1449,8 +1449,8 @@ describe("apply workflow view - staged bench", () => {
     const patchCard = container.querySelector("#rom-weaver-list-patch-stack .card.patch");
     expect(romCard?.querySelector(".extract-d")).toBeNull();
     expect(patchCard?.querySelector(".extract-d")).toBeNull();
-    expect(romCard?.textContent).toContain("Checks");
-    expect(patchCard?.textContent).toContain("Checks");
+    expect(romCard?.textContent).toContain("Hashes");
+    expect(patchCard?.textContent).toContain("Hashes");
     expect(
       Array.from(patchCard?.querySelectorAll(".patch-checks .cks-head .rb") || []).map((el) => el.textContent),
     ).toContain("IPS");
@@ -1484,7 +1484,7 @@ describe("apply workflow view - staged bench", () => {
     expect(Boolean(position & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(cheatsFirst);
   });
 
-  it("uses a matched title on the ROM card and keeps it out of Checks", () => {
+  it("uses a matched title on the ROM card and keeps it out of Hashes", () => {
     const rom = romRow("game.bin");
     rom.info = {
       ...rom.info,
@@ -1546,7 +1546,7 @@ describe("apply workflow view - staged bench", () => {
     const romCard = container.querySelector("#rom-weaver-list-input-stack .card.file");
 
     const checks = Array.from(romCard?.querySelectorAll(".cks") || []).find((drawer) =>
-      drawer.textContent?.includes("Checks"),
+      drawer.textContent?.includes("Hashes"),
     );
     expect(checks?.textContent).toContain("Headerless");
     expect(checks?.textContent).toContain("c".repeat(32));
@@ -2407,7 +2407,7 @@ describe("apply workflow view - weave controls", () => {
 });
 
 /**
- * The staging Checks skeleton exists to reserve the height the resolved drawer will occupy, so the
+ * The staging Hashes skeleton exists to reserve the height the resolved drawer will occupy, so the
  * two layouts have to agree on their GROUPS - a head the reservation forgets (or invents) is a
  * layout shift at the exact moment the card is supposed to settle. These pin that agreement.
  */

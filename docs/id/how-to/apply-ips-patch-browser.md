@@ -31,7 +31,7 @@ ZIP atau 7z yang berisi salah satunya dapat langsung dipakai tanpa diekstrak dul
 1. Buka [Terapkan](https://rom-weaver.com/apply-rom-patches).
 2. Letakkan ROM dan berkas `.ips` ke **Masukan**, atau pilih **Tambahkan berkas**.
 3. Tunggu sampai **Menghitung checksum** selesai.
-4. [Periksa ROM sendiri](#periksa-rom-sendiri). Baris **Pemeriksaan** di kartu patch menampilkan **Siap, belum diperiksa** untuk ROM apa pun, karena patch tidak menyimpan checksum untuk dibandingkan. Di tampilan **Simple**, kartu juga menampilkan **IPS**.
+4. [Periksa ROM sendiri](#periksa-rom-sendiri). Baris **Hash** di kartu patch menampilkan **Siap, belum diperiksa** untuk ROM apa pun, karena patch tidak menyimpan checksum untuk dibandingkan. Di tampilan **Simple**, kartu juga menampilkan **IPS**.
 5. Pilih **Terapkan & unduh**, lalu simpan ROM hasilnya.
 
 Hasil unduhan diberi nama menurut ROM dan patch, misalnya `game [hack].sfc`. ROM asli Anda tetap tidak berubah. [Pilih hasil keluaran](apply-rom-patches.md#pilih-hasil-keluaran) membahas nama berkas, keluaran ZIP atau 7z, dan opsi lainnya.
@@ -42,7 +42,7 @@ Patch IPS tidak menyimpan checksum ROM, hasil, maupun dirinya sendiri. **Terapka
 
 Bila pembuat memberikan CRC32, MD5, atau SHA-1, biarkan **Terapkan** membandingkannya:
 
-1. Buka **Pemeriksaan** di kartu patch.
+1. Buka **Hash** di kartu patch.
 2. Di samping **Input: Original ROM (detected)** (atau **Input: Automatic detection**), buka **Add** dan pilih jenis checksum.
 3. Tempel nilai dari pembuat lalu tekan Enter.
 
@@ -64,7 +64,7 @@ Patch IPS tidak dapat memulai perubahan pada atau melewati 16 MiB. Patch untuk b
 
 1. Simpan [hello-world.nes](https://rom-weaver.com/hello-world.nes), ROM homebrew kecil, dan [hello-to-rom.ips](../../samples/practice-patches/hello-to-rom.ips), patch berukuran 18 bita.
 2. Tambahkan keduanya ke [Terapkan](https://rom-weaver.com/apply-rom-patches).
-3. Buka **Pemeriksaan** di kartu patch. Di samping **Input: Original ROM (detected)** (atau **Input: Automatic detection**), buka **Add**, pilih **CRC32**, lalu tempel `3e30b9b3`. Patch IPS tidak dapat memeriksanya untuk Anda, jadi cara ini membuat **Terapkan** memeriksanya.
+3. Buka **Hash** di kartu patch. Di samping **Input: Original ROM (detected)** (atau **Input: Automatic detection**), buka **Add**, pilih **CRC32**, lalu tempel `3e30b9b3`. Patch IPS tidak dapat memeriksanya untuk Anda, jadi cara ini membuat **Terapkan** memeriksanya.
 4. Pilih **Terapkan & unduh**.
 
 Pesan gim berubah dari `HELLO WORLD` menjadi `ROM WORLD`. ROM hasil patch tetap berukuran 24.592 bita. Untuk memverifikasinya di [Checksum berkas](https://rom-weaver.com/file-checksum), tempel `888a122bc19f2146fb459420f99166b3649a7029` ke **Compare with an expected checksum**.

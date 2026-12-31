@@ -33,7 +33,7 @@ Le contenu de votre ROM ne correspond pas à ce que le patch attend. Veillez à 
 Un patch BPS ou UPS enregistre le CRC32 de la ROM dont il a été créé. Recherchez cette valeur pour connaître la version nécessaire.
 
 1. Ouvrez [Appliquer](https://rom-weaver.com/apply-rom-patches) et ajoutez votre ROM et le patch.
-2. Ouvrez **Vérifications** sur la carte ROM, ou **Entrée** sous **Vérifications** sur la carte du patch. Comparez le CRC32 **Attendue** avec le CRC32 **Calculée** de votre ROM.
+2. Ouvrez **Hachages** sur la carte ROM, ou **Entrée** sous **Hachages** sur la carte du patch. Comparez le CRC32 **Attendue** avec le CRC32 **Calculée** de votre ROM.
 3. Ouvrez une nouvelle [page Identifier](https://rom-weaver.com/identify-rom).
 4. Collez le CRC32 attendu dans **Identify by checksum or game name**, puis sélectionnez la version.
 5. Revenez à [Appliquer](https://rom-weaver.com/apply-rom-patches), touchez **Choisir une autre ROM** sur la carte du patch et choisissez votre propre copie de cette version. Elle remplace la mauvaise ROM.
@@ -46,7 +46,7 @@ Pour IPS, xdelta et les autres formats, prenez la somme attendue dans les notes 
 
 ## Quels avertissements pouvez-vous ignorer ?
 
-Ouvrez **Vérifications** sur les cartes ROM et patch. Vous pouvez ignorer une différence de nom de fichier si la taille et les sommes de contrôle correspondent. Une différence de taille ou de somme signifie que le fichier lui-même est différent.
+Ouvrez **Hachages** sur les cartes ROM et patch. Vous pouvez ignorer une différence de nom de fichier si la taille et les sommes de contrôle correspondent. Une différence de taille ou de somme signifie que le fichier lui-même est différent.
 
 Appliquer s'arrête sur une différence tant que **Appliquer uniquement les ROM dont la somme correspond** est activé dans **Paramètres** (il est activé par défaut). Pour appliquer quand même une fois, sélectionnez **Appliquer quand même** sur la carte et confirmez. Activez **Toujours appliquer quand même, pour chaque patch. Vous pouvez le modifier dans les Paramètres.** dans cette fenêtre pour désactiver ce réglage.
 
@@ -75,7 +75,7 @@ Les fichiers `.z64`, `.v64` et `.n64` utilisent souvent différents ordres d'oct
 
 ## Mauvais ordre des patchs
 
-Le premier patch peut réussir tandis que le suivant échoue. Vérifiez alors **S'applique à** et **Vérifications** sur chaque patch. Un patch dépendant doit suivre le résultat qu'il attend ; **Original ROM** lit la source propre. Rétablissez l'ordre et les interrupteurs requis par l'auteur. N'utilisez que des combinaisons optionnelles testées.
+Le premier patch peut réussir tandis que le suivant échoue. Vérifiez alors **S'applique à** et **Hachages** sur chaque patch. Un patch dépendant doit suivre le résultat qu'il attend ; **Original ROM** lit la source propre. Rétablissez l'ordre et les interrupteurs requis par l'auteur. N'utilisez que des combinaisons optionnelles testées.
 
 ## Fichiers déjà modifiés
 

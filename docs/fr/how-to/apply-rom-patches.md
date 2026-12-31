@@ -18,7 +18,7 @@ Ajoutez un patch à une ROM en quatre étapes avec le [patcheur ROM en ligne](ht
 ## Patcher une ROM en quatre étapes
 
 1. Ouvrez [Appliquer](https://rom-weaver.com/apply-rom-patches) et déposez les deux fichiers dans **Entrées**, ou choisissez **Ajouter des fichiers**. Un dossier, une archive ZIP, 7z ou RAR fonctionne aussi. Si on vous le demande, choisissez le fichier indiqué par l'auteur.
-2. Attendez la fin de **Calcul des sommes de contrôle**, puis lisez **Vérifications** sur la carte du patch :
+2. Attendez la fin de **Calcul des sommes de contrôle**, puis lisez **Hachages** sur la carte du patch :
    - Une coche : sélectionnez la coche pour voir ce qui correspond. Si elle indique « The input matches what this patch produces », le patch annulera la modification ; pour patcher le jeu, partez de la ROM propre.
    - **Prêt, non vérifié** : ce patch ne peut pas vérifier la ROM lui-même. [Comparez la somme de contrôle de l'auteur](../../how-to/checksum-roms-browser.md) vous-même.
    - **Ce patch nécessite une autre ROM** : [corrigez l'erreur](fix-checksum-errors.md) d'abord.
@@ -52,7 +52,7 @@ Avec IPS, Appliquer peut réussir sans erreur même si la ROM est mauvaise.
 
 Les patchs s'exécutent de haut en bas. Faites glisser la poignée numérotée pour changer l'ordre, et suivez l'ordre indiqué par les auteurs. Mettez les patchs facultatifs sur **On** ou **Off** uniquement dans les combinaisons testées.
 
-Après un changement d'ordre, d'entrée ou d'interrupteur, vérifiez à nouveau **Vérifications**. Les vérifications d'entrée montrent ce qu'un patch attend avant de s'exécuter. Les vérifications de sortie intégrées montrent ce qu'un patch produit seul, pas forcément le résultat final après plusieurs patchs combinés. Choisissez ce que chaque patch modifie dans **S'applique à** : laissez **Automatic** pour que rom-weaver détecte la bonne cible (qui affiche ensuite **Original ROM (detected)** une fois les vérifications terminées), ou choisissez **Original ROM** ou **Previous patch's result**.
+Après un changement d'ordre, d'entrée ou d'interrupteur, vérifiez à nouveau **Hachages**. Les vérifications d'entrée montrent ce qu'un patch attend avant de s'exécuter. Les vérifications de sortie intégrées montrent ce qu'un patch produit seul, pas forcément le résultat final après plusieurs patchs combinés. Choisissez ce que chaque patch modifie dans **S'applique à** : laissez **Automatic** pour que rom-weaver détecte la bonne cible (qui affiche ensuite **Original ROM (detected)** une fois les vérifications terminées), ou choisissez **Original ROM** ou **Previous patch's result**.
 
 ## Choisir la sortie
 

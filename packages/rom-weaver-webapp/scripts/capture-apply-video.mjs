@@ -97,7 +97,7 @@ try {
   await page.getByText("Hello to ROM", { exact: true }).waitFor();
   await page.waitForFunction(() => document.querySelector("#rom-weaver-button-apply")?.disabled === false);
   await pause(1700);
-  const checks = page.getByRole("button", { name: /^Checks/ }).first();
+  const checks = page.getByRole("button", { name: /^Hashes/ }).first();
   await move(checks);
   await pause(200);
   await checks.click();

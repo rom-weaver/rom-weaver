@@ -503,7 +503,7 @@
   }
 }
 
-/* A patch Checks header carries a long validation summary plus timing. Let the
+/* A patch Hashes header carries a long validation summary plus timing. Let the
    summary shrink while the timing stays readable. */
 .rw-app .patch-checks > .cks-head .readouts > .rb.muted {
   flex: 0 1 auto;

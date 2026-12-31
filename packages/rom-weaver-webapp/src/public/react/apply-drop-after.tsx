@@ -108,7 +108,7 @@ const PendingDropCard = ({ drop }: { drop: PendingDrop }) => {
           <span />
         </Drawer>
       ) : null}
-      {/* Same drawer order the resolved ROM card uses: sheets, Identify, Checks. */}
+      {/* Same drawer order the resolved ROM card uses: sheets, Identify, Hashes. */}
       {drop.kind === "rom" ? <PendingIdentifyDrawer /> : null}
       {drop.kind === "rom" ? (
         <Drawer

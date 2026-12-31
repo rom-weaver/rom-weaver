@@ -38,7 +38,7 @@ The tiny homebrew NES ROM (`hello-world.nes`) and two patches appear on the page
 
 The guide points at three more parts of the Apply page. Each tip has a **Try it** line with one thing to do. Use **Continue** to move on, then **Done** to close the guide.
 
-1. **Check your original ROM** highlights the **ROM** card (with the file's digital fingerprints, called checksums) and the **Simple** / **Detailed** switch in the header bar above. Switch to **Detailed** to also see **Files** and **Identify**, or stay on **Simple** for just **Checks**. Either view works for this tutorial.
+1. **Check your original ROM** highlights the **ROM** card (with the file's digital fingerprints, called checksums) and the **Simple** / **Detailed** switch in the header bar above. Switch to **Detailed** to also see **Files** and **Identify**, or stay on **Simple** for just **Hashes**. Either view works for this tutorial.
 2. **Patches and cheats** shows two independent changes. One changes `HELLO` to `ROM`, and the other changes `WORLD` to `WEAVER`. Cheats join the same list from **Add cheats to the patch order**; leave every cheat off to get this tutorial's expected output.
 3. **Apply & download** highlights the output controls you use in the next step.
 

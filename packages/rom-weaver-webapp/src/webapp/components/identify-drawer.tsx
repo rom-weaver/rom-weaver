@@ -335,7 +335,7 @@ const IdentifyDrawer = ({
 
 /* Staging form of the Identify drawer. A ROM's title lookup only starts once
    its checksums land, so without this the drawer is simply absent while the
-   card stages and then pushes the Checks drawer down when it arrives. The
+   card stages and then pushes the Hashes drawer down when it arrives. The
    placeholder holds that slot, in the same position and with the same head
    height as the resolved drawer. */
 const PendingIdentifyDrawer = ({ integrated, platformTag }: { integrated?: boolean; platformTag?: string }) => {
