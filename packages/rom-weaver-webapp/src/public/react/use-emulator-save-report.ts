@@ -150,6 +150,8 @@ const useEmulatorSaveReport = ({
     saveLoadStatus,
     saveMessage: showSaveMessage
       ? {
+          // A preview warns that progress is not stored, so it stays, like a failure.
+          closesItself: saveLoadStatus === "loaded" && !isPreviewOnly,
           dismiss: () => setDismissedSaveMessage(saveMessageKey),
           status: saveLoadStatus,
           text: saveLoadText(saveLoadStatus, currentGame, isPreviewOnly, localizer),

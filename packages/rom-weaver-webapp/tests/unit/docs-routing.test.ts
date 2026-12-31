@@ -157,6 +157,13 @@ describe("groupDocNavigationRoutes", () => {
       "docs/patch-ds-roms",
       "docs/patch-ps1-games",
     ]);
+    expect(slugsOn("Play & test")).toEqual([
+      "docs/play-roms",
+      "docs/emulator-saves",
+      "docs/play-from-folder-or-server",
+      "docs/test-patched-roms",
+      "docs/test-roms-cli",
+    ]);
     expect(slugsOn("Edit saves")).toEqual([
       "docs/edit-game-saves",
       "docs/pokemon-save-editor",

@@ -137,6 +137,17 @@ const restartCurrentGameWithSave = (id: string) => {
   }));
 };
 
+/** Calls `listener` when another game takes over, or the same one starts again with another save. */
+const subscribeGameRestart = (listener: () => void) => {
+  const currentRun = ({ currentGameId, entries }: EmulatorSessionState) => {
+    const entry = entries.find(({ id }) => id === currentGameId);
+    return entry && `${entry.savePreviewRevision ?? 0}:${entry.id}`;
+  };
+  return store.subscribe((state, previous) => {
+    if (currentRun(state) !== currentRun(previous)) listener();
+  });
+};
+
 const addEntry = (entry: EmulatorSessionEntry) => {
   store.setState((state) => {
     for (const existing of state.entries) {
@@ -338,6 +349,7 @@ export {
   restartCurrentGameWithSave,
   setCurrentGame,
   setMsu1Files,
+  subscribeGameRestart,
   useClosedGameName,
   useEmulatorSession,
 };

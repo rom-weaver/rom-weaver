@@ -193,6 +193,7 @@ const buildStackViewState = ({
       canRemove: !(busy || disabled),
       chainVerdict: patchInfo?.chainVerdict,
       checksumCompared: patchInfo?.checksumCompared === true,
+      noChecksum: patchInfo?.noChecksum === true,
       checksumTiming: patchInfo?.checksumTiming || "",
       decompressionTimeMs: patchInfo?.decompressionTimeMs,
       detailText: patchInfo?.targetLabel || "",

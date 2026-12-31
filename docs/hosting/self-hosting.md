@@ -165,7 +165,7 @@ docker compose down
 
 ### Store ROMs and saves on the server
 
-Mount a folder at `/data` and the container serves it to the app over WebDAV, at `storage/` on the same address. Visitors find it set up under **Your server** in Settings, and play ROMs from it. [Saving exported saves to it](../how-to/test-roms-in-browser.md#keep-saves-on-your-own-server) is an alpha feature: each visitor turns on **Enable alpha tools**, or set `ROM_WEAVER_DEFAULT_ALPHA_TOOLS_ENABLED=true` to start them with it on.
+Mount a folder at `/data` and the container serves it to the app over WebDAV, at `storage/` on the same address. Visitors find it set up under **Your server** in Settings, and play ROMs from it. [Saving exported saves to it](../how-to/emulator-saves-browser.md#keep-saves-on-your-own-server) is an alpha feature: each visitor turns on **Enable alpha tools**, or set `ROM_WEAVER_DEFAULT_ALPHA_TOOLS_ENABLED=true` to start them with it on.
 
 | Folder | What the app can do |
 | --- | --- |
@@ -202,7 +202,7 @@ Storage is on only when something is mounted at or under `/data`. Set `ROM_WEAVE
 
 ### Seed default settings
 
-Each visitor's preferences live in their own browser. The container can choose the values that visitors start from. Set a `ROM_WEAVER_DEFAULT_` variable for each preference, named like the CLI's `ROM_WEAVER_` variables:
+Each visitor's preferences live in their own browser. The container can choose the values that visitors start from. Set a `ROM_WEAVER_DEFAULT_` variable for each preference, using the same `ROM_WEAVER_` prefix convention:
 
 ```bash
 docker run --detach --name rom-weaver-webapp \
@@ -243,7 +243,9 @@ With Compose, uncomment the `settings.toml` line under `volumes:` in `docker-com
 
 [Webapp container defaults](env-vars.md#webapp-container-defaults) lists every setting and its values. The container logs the defaults it applies when it starts. It refuses to start on an unknown name or an unreadable boolean. It also refuses a file line it cannot use, and names that line.
 
-The defaults apply to every preference a visitor has not changed. A visitor's saved choice still wins, and **Defaults** in Settings returns to the container's values. A browser keeps the last defaults it loaded, so offline visits use them too. The service worker may save a copy of `host-config/settings.js`. A controlled page waits at most 3.5 seconds for that file. Then it uses the saved copy. Without one, it uses the values the browser kept. The browser also keeps the last [preset server](#preset-your-server). A changed default then applies from a later load. A first visit waits for the network. Theme is not a setting and always starts from the visitor's system preference.
+- **Visitor choices win:** Defaults apply to every preference a visitor has not changed. A visitor's saved choice still wins, and **Defaults** in Settings returns to the container's values.
+- **Offline caching:** A browser keeps the last defaults and [preset server](#preset-your-server) it loaded, so offline visits use them too. The service worker may save a copy of `host-config/settings.js`. A controlled page waits at most 3.5 seconds for the network copy, then falls back to the saved copy or the values the browser kept. A changed default applies on a later load, while a first visit waits for the network.
+- **Theme:** Theme is not a setting and always starts from the visitor's system preference.
 
 The container writes the defaults to `/srv/host-config/settings.js`. With `--read-only`, add `--tmpfs /srv/host-config:mode=1777` so it can; without `mode=1777`, Docker makes the mount writable only by root, and the server does not run as root. A static host can edit that file in its copy of the build instead; keep its `globalThis.ROM_WEAVER_HOST_SETTINGS = {...};` form and use the setting names from the app, such as `{"byteUnits":"binary","onboardingEnabled":false}`.
 
@@ -261,11 +263,11 @@ docker run --detach --name rom-weaver-webapp \
 
 With Compose, put the same lines in `rom-weaver.env`. `ROM_WEAVER_SERVER_KIND` is `webdav` (the default), `http-index` for a web server folder listing, or `s3` for a public bucket with the Amazon S3 (Simple Storage Service) API.
 
-The visitor's browser connects to that address itself, not through the container. The address must be reachable from their device, use HTTPS when the app does, and allow this site with CORS (cross-origin resource sharing). See [Play ROMs from your own server](../how-to/test-roms-in-browser.md#play-roms-from-your-own-server) for what the server has to allow.
+The visitor's browser connects to that address itself, not through the container. The address must be reachable from their device, use HTTPS when the app does, and allow this site with CORS (cross-origin resource sharing). See [Play ROMs from your own server](../how-to/play-roms-from-folder-or-server.md#play-roms-from-your-own-server) for what the server has to allow.
 
 Everyone who opens the app can read the address and user name. So the container accepts no password: each visitor types it. A visitor who enters their own server, or presses **Forget server**, keeps that choice in their browser.
 
-The container writes this to the same `/srv/host-config/settings.js` as the defaults, so `--read-only` needs the same `--tmpfs`. On a static host, add `globalThis.ROM_WEAVER_HOST_SERVER = {"kind":"webdav","rootUrl":"https://files.example.com/dav/roms/","username":""};` to that file.
+The container writes this to the same `/srv/host-config/settings.js` file as the defaults, so `--read-only` needs the same `--tmpfs`. On a static host, add `globalThis.ROM_WEAVER_HOST_SERVER = {"kind":"webdav","rootUrl":"https://files.example.com/dav/roms/","username":""};` to `host-config/settings.js`.
 
 ## Static files
 
@@ -364,7 +366,12 @@ Production builds register `rom-weaver-service-worker.js` using the app's relati
 
 The service worker precaches the build and checks for updates. It can also add the cross-origin isolation headers to responses inside its scope when the host cannot configure them. It cannot alter the first document response before it controls the page, so server or proxy headers remain the preferred setup.
 
-Once the offline copy is complete, a page load races the network against it. Neither side waits for the other. The offline copy answers the load as soon as it is ready. The network request then finishes in the background and refreshes the runtime cache. If the network answers first with a successful page, the worker compares the two pages. An identical page is the same build, and the offline copy serves it. A different page is a newer deploy, and the worker serves that one. The worker compares page bodies, so the host needs no `ETag` or `Last-Modified` header. The worker asks the browser to start page requests while it wakes (navigation preload). The browser sends the `Service-Worker-Navigation-Preload` request header with them, which a static host can ignore. An incomplete offline copy, or one with no page for the path, skips the race. The page load then goes to the network. If the network fails or stalls for 3.5 seconds, a cached copy answers. Without a cached copy, the load waits for the network or fails with it. Manifest requests go to the network and fall back to the cache when it fails.
+Once the offline copy is complete, a page load races the network against the saved offline copy. Neither side waits for the other:
+
+- **Offline copy answers fast:** The offline copy loads the page as soon as it is ready, while the network request finishes in the background to refresh the cache.
+- **Network answers first:** If the network responds first with a successful page, the worker compares the two page bodies (no `ETag` or `Last-Modified` header needed). An identical page serves the offline copy; a changed page serves the newer deploy.
+- **Incomplete or missing offline copy:** If the offline copy is incomplete or lacks that path, the load goes straight to the network. If the network fails or stalls for 3.5 seconds, a cached copy answers if available; otherwise the load waits for the network or fails with it.
+- **Navigation preload and manifests:** The worker asks the browser to start page requests while it wakes, sending the `Service-Worker-Navigation-Preload` header (which a static host can ignore). Manifest requests go to the network and fall back to the cache only when offline.
 
 On first install, the worker claims the app and the client may reload once to gain control and establish isolation. The boot gate retries a stalled controlled-but-unisolated page only within a bounded budget, then releases the page instead of reloading forever. If `crossOriginIsolated` is still false, the threaded WASM runtime will not be available; fix the response headers, HTTPS trust, service-worker scope, or browser support rather than treating the fallback as equivalent to a correctly configured deployment.
 

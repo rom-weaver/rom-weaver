@@ -1,8 +1,8 @@
 # Converter CHD em ISO, BIN/CUE ou GDI online
 
-Descompacte um CHD localmente no navegador com este conversor de CHD para ISO, sem enviar o disco para lugar nenhum.
+Descompacte um arquivo de disco CHD em ISO, BIN/CUE ou GDI direto no navegador, sem envios nem conta. Os arquivos ficam no seu dispositivo.
 
-DVDs geram ISO, CDs geram BIN/CUE. GD-ROMs do Dreamcast geram BIN/CUE por padrão, ou GDI com **Dividir BIN por faixa**.
+DVDs geram ISO. CDs geram BIN/CUE. GD-ROMs de Dreamcast geram BIN/CUE por padrão, ou GDI quando **Dividir BIN por faixa** está ativado.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -16,40 +16,41 @@ DVDs geram ISO, CDs geram BIN/CUE. GD-ROMs do Dreamcast geram BIN/CUE por padrã
 
 ## Extrair o disco
 
-1. Abra o [Extrair](https://rom-weaver.com/extract-files).
-2. Adicione um arquivo `.chd` em **Arquivo**. Você também pode escolhê-lo com **Escolher um arquivo CHD ou RVZ** nesta página. Ou solte-o aqui para abrir o Extrair com ele.
-3. Para um CD com várias trilhas, escolha **Um arquivo BIN** ou **Um arquivo BIN por trilha**.
-4. Aguarde até que os arquivos extraídos apareçam em **Arquivos**.
+Para começar aqui mesmo, selecione **Escolher um arquivo CHD ou RVZ** nesta página ou solte seu arquivo `.chd` na página.
 
-O Extrair aceita um arquivo compactado ou uma imagem de disco por vez. Cancele pela barra de progresso e use **Extrair novamente** para recomeçar.
+1. Ou abra o [Extrair](https://rom-weaver.com/extract-files) e adicione um arquivo `.chd` em **Arquivo**.
+2. Aguarde até que os arquivos descompactados apareçam em **Arquivos**. Um CD ou GD-ROM sai como um arquivo `.bin` e um `.cue` por padrão.
+3. Para CDs com várias trilhas ou GD-ROMs de Dreamcast, **Opções** aparece em **Arquivos** com **Dividir BIN por faixa**. Deixe desativado para a maioria dos emuladores de CD, ou ative se a sua ferramenta ou emulador de Dreamcast precisar de um `.bin` por trilha (ou trilhas `.gdi`).
+
+O Extrair processa uma imagem de disco por vez. Você pode cancelar pela barra de progresso e selecionar **Extrair novamente** para rodar de novo com outro layout de trilhas.
 
 ## Baixar os arquivos do disco
 
-1. Para um DVD, selecione a ISO e escolha **Baixar 1 arquivo**.
-2. Para um CD ou GD-ROM, selecione a folha (CUE ou GDI) e todas as trilhas.
-3. Escolha **Baixar N arquivos como ZIP** quando houver vários arquivos.
-4. Quando o ZIP estiver pronto, o navegador o salva. Se isso não acontecer, selecione **Baixar `<nome>.zip`**.
-5. Descompacte o ZIP antes de abrir o disco no emulador.
+Todos os arquivos descompactados vêm selecionados por padrão.
 
-Mantenha a folha CUE ou GDI e as trilhas juntas, com os nomes originais. Use o resultado exibido em **Arquivos**. Nem todo CHD vira ISO; renomear um BIN para ISO não converte os setores.
+1. Para um DVD (um arquivo `.iso`), selecione **Baixar 1 arquivo**.
+2. Para um CD ou GD-ROM, mantenha a folha `.cue` ou `.gdi` e todos os arquivos de trilha selecionados e selecione o botão de download em ZIP (como **Baixar 2 arquivos como ZIP**).
+3. Quando o ZIP terminar, o navegador o salva. Se não for salvo, selecione **Baixar `<nome>.zip`**.
+4. Descompacte o arquivo baixado antes de abrir o disco.
+5. Abra o arquivo `.iso`, `.cue` ou `.gdi` no seu emulador (não um arquivo de trilha `.bin`).
+
+Mantenha a folha `.cue` ou `.gdi` e os arquivos de trilha na mesma pasta com os nomes originais. Nem todo CHD pode virar ISO, e renomear um arquivo `.bin` para `.iso` não funciona.
 
 ## Se a conversão falhar
 
 | O que aparece | O que fazer |
 | --- | --- |
-| **não é um arquivo compactado nem uma imagem de disco que o Extrair consiga abrir** | O conteúdo não é CHD, seja qual for o nome. Obtenha de novo o `.chd` original. |
-| O CHD não abre | O arquivo costuma estar incompleto. Compare o tamanho ou o checksum com a origem e copie ou baixe o arquivo de novo. |
-| Você esperava uma ISO, mas recebeu BIN/CUE | O CHD contém um CD, não um DVD. Abra o `.cue` no emulador. |
-| Falta memória ou espaço de armazenamento | Feche outras abas pesadas e libere espaço em disco, ou use a [extração nativa](../../how-to/work-with-archives.md#extract-a-chd) (em inglês). |
+| **não é um arquivo compactado nem uma imagem de disco que o Extrair consiga abrir** | O arquivo não é um CHD válido por dentro, seja qual for o nome dele. Baixe ou copie o `.chd` original de novo. |
+| O CHD não abre | O arquivo costuma estar incompleto. Compare o tamanho ou o checksum (impressão digital) com a origem e copie ou baixe o arquivo de novo. |
+| Você esperava uma ISO, mas recebeu BIN/CUE | O CHD contém um jogo de CD, não um DVD. Abra o arquivo `.cue` no seu emulador. |
+| A página fica sem memória ou espaço de armazenamento | Feche outras abas pesadas e libere espaço em disco, ou use a [extração nativa](../../how-to/work-with-archives.md#extract-a-chd) (em inglês). |
 
 ## Conferir o resultado e o armazenamento
 
-Reserve espaço para o disco descompactado, para o armazenamento de trabalho do navegador e para o download. Cotas e memória variam de acordo com o dispositivo. Mantenha esta página aberta até o download terminar.
+Deixe espaço livre suficiente no seu dispositivo para o disco descompactado, o espaço de trabalho do navegador e o download salvo. Os limites de armazenamento do navegador e a memória variam por dispositivo, e você deve manter esta aba aberta até o download terminar. Para erros repetidos de memória ou armazenamento, use a [extração nativa](../../how-to/work-with-archives.md#extract-a-chd) (em inglês).
 
-O [tutorial do disco sintético](../../tutorials/patch-compressed-disc.md) oferece um exemplo seguro (em inglês): depois dos dois patches, **Um arquivo BIN** gera 32.768 bytes com SHA-1 `ebce631d802abe7c450e3f6cb658f9679701fdd6`. Confira o BIN extraído com o [Checksum de arquivo](https://rom-weaver.com/file-checksum), e não o CHD ou o CUE. Esse exemplo pequeno não testa discos de vários gigabytes.
+Antes de apagar o `.chd`, confira se todas as trilhas estão presentes e teste o disco descompactado no seu emulador. Para testar primeiro com um CHD pequeno de prática, siga o [tutorial do disco sintético](../../tutorials/patch-compressed-disc.md) (em inglês).
 
-Para o seu disco, confirme que todas as trilhas estão presentes e teste no emulador antes de apagar o CHD. Um CD que gera BIN/CUE em vez de ISO é o comportamento esperado.
+Você não precisa descompactar um CHD de PS2 só para aplicar um patch. [Aplique o patch no jogo de PS2](../../how-to/patch-ps2-games-browser.md) (em inglês) direto como CHD.
 
-Para aplicar um patch em um disco de PS2, você não precisa extraí-lo antes. [Aplique-o no jogo de PS2](../../how-to/patch-ps2-games-browser.md) (em inglês) em CHD.
-
-Para compactar o disco de novo, siga [Converter ISO ou BIN/CUE em CHD](convert-to-chd-browser.md). Ou vá direto para [Converter um disco BIN/CUE em CHD](convert-to-chd-browser.md#converter-um-disco-bincue-em-chd). Para outros arquivos, use o guia [Extrair arquivos](../../how-to/extract-files-browser.md) (em inglês). Todo o processamento acontece no seu dispositivo. Nenhum arquivo é enviado.
+Para compactar o disco de novo, use o [conversor de CHD](convert-to-chd-browser.md) ou siga [Converter BIN/CUE em CHD](convert-to-chd-browser.md#converter-um-disco-bincue-em-chd). Para outros arquivos compactados, siga [Extrair arquivos](../../how-to/extract-files-browser.md) (em inglês).

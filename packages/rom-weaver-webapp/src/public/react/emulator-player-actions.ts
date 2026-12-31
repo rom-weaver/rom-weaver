@@ -14,6 +14,7 @@ import { savesToServer } from "../../lib/remote/save-export.ts";
 import { exportSaveBytes, getFileStem } from "./emulator-download.ts";
 import { takePlayerState } from "./emulator-stopped-game.ts";
 import { useUiLocalizer } from "./settings-context.tsx";
+import { useLatestRef } from "./use-latest-ref.ts";
 
 /** The first free slot. With none free, the one written last, which Save then replaces. */
 const nextStateSlot = (slots: readonly EmulatorStateSlot[]) => {
@@ -36,7 +37,8 @@ type StateActionContext = {
   stopped: boolean;
   resumeWith: (data: Uint8Array) => void;
   send: (command: EmulatorPlayerCommand, value?: unknown, focus?: boolean) => void;
-  showToast: (text: string, undo?: () => void) => void;
+  /** `slot` is the slot that the message says was written or deleted. */
+  showToast: (text: string, undo?: () => void, slot?: number) => void;
   onSlotsChanged: () => void;
   onFailed: (reason: unknown) => void;
 };
@@ -70,12 +72,17 @@ const usePlayerStateActions = ({
     [frameRef, saveId],
   );
 
+  // A ref, because the page passes a new function on every render.
+  const resumeWithRef = useLatestRef(resumeWith);
   /** Puts the game back where `takePlayerState` found it. */
   const returnTo = useCallback(() => {
     const before = takePlayerState(frameRef.current);
     if (!before) return undefined;
-    return () => postState(before.data);
-  }, [frameRef, postState]);
+    // A copy, because the original belongs to a frame that can be gone when Undo is pressed.
+    const data = new Uint8Array(before.data);
+    // A stopped game has no frame, so it starts again at that place.
+    return () => (frameRef.current ? postState(data) : resumeWithRef.current(data));
+  }, [frameRef, postState, resumeWithRef]);
 
   const baseName = getFileStem(fileName);
   const download = useCallback(
@@ -152,7 +159,7 @@ const usePlayerStateActions = ({
       savingRef.current = undefined;
       if (!ok) return showToast(localizer.message("ui.player.stateFailed"));
       const id = saving?.replaced ? "ui.player.replacedSlot" : "ui.player.savedSlot";
-      return showToast(localizer.message(id, { slot }), saving?.undo);
+      return showToast(localizer.message(id, { slot }), saving?.undo, slot);
     },
     [localizer, showToast],
   );
@@ -235,7 +242,7 @@ const usePlayerStateActions = ({
           await saveEmulatorStateSlot({ ...previous, gameId: saveId, gameName: saveId, label: fileName, slot });
           onSlotsChanged();
         };
-        showToast(localizer.message("ui.player.deletedSlot", { slot }), () => void restore().catch(onFailed));
+        showToast(localizer.message("ui.player.deletedSlot", { slot }), () => void restore().catch(onFailed), slot);
       } catch (reason) {
         onFailed(reason);
       }

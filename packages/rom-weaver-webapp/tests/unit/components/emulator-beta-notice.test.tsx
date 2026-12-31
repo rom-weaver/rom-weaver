@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EmulatorBetaNotice } from "../../../src/public/react/components/emulator-beta-notice.tsx";
 import { RomWeaverSettingsProvider } from "../../../src/public/react/settings-context.tsx";
 
@@ -11,6 +11,8 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   frame.remove();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 const notice = (core: string | undefined, entryId = "game-1", platform?: string) => (
@@ -41,6 +43,25 @@ describe("the beta notice over the player", () => {
   it("stays dismissed for the game, and returns for the next one", () => {
     const view = render(notice("3ds"));
     fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    view.rerender(notice("3ds"));
+    expect(frame.childElementCount).toBe(0);
+    view.rerender(notice("3ds", "game-2"));
+    expect(screen.getByText("Nintendo 3DS support is in beta")).toBeTruthy();
+  });
+
+  it("closes by itself for the game, and returns for the next one", () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("IntersectionObserver", undefined);
+    const wait = (ms: number) => {
+      act(() => {
+        vi.advanceTimersByTime(ms);
+      });
+    };
+    const view = render(notice("3ds"));
+    wait(9999);
+    expect(screen.getByText("Nintendo 3DS support is in beta")).toBeTruthy();
+    wait(1);
+    expect(frame.childElementCount).toBe(0);
     view.rerender(notice("3ds"));
     expect(frame.childElementCount).toBe(0);
     view.rerender(notice("3ds", "game-2"));

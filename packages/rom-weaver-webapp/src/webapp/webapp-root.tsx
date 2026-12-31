@@ -568,12 +568,16 @@ const PanelViewToggle = ({ detailed, onChange }: { detailed: boolean; onChange: 
   );
 };
 
+/** The page's thread count, a Detailed view control. Simple keeps it mounted but hidden
+ * so the prerendered node survives hydration and the parser-time resolver can fill it. */
 const PanelThreadCount = ({
   count,
+  hidden,
   onOpenThreads,
   onPreloadSettings,
 }: {
   count: number;
+  hidden: boolean;
   onOpenThreads: () => void;
   onPreloadSettings?: () => void;
 }) => {
@@ -586,6 +590,7 @@ const PanelThreadCount = ({
       className="panel-threads-btn"
       data-thread-plural={plural}
       data-thread-singular={singular}
+      hidden={hidden}
       onClick={onOpenThreads}
       onFocus={onPreloadSettings}
       onPointerDown={onPreloadSettings}
@@ -1582,6 +1587,7 @@ function WebappRoot({
       {usesThreads(view) ? (
         <PanelThreadCount
           count={threadCount}
+          hidden={state.settings.detailedViewEnabled !== true}
           onOpenThreads={() => openSettingsTab(SETTINGS_FIELD_METADATA.threads.id)}
           onPreloadSettings={preloadSettingsPanel}
         />

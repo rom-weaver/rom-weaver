@@ -66,6 +66,8 @@ type StagedInputInfo = {
   checksumPreflightMismatch?: boolean;
   /** True when the preflight has a source CRC32 to compare (vs. only a dry-run apply). */
   checksumCompared?: boolean;
+  /** The parsed patch declares no checksum. */
+  noChecksum?: boolean;
   /** This patch's slice of the chain verification plan (drives the chain chip). */
   chainVerdict?: {
     direction?: "forward" | "reverse";

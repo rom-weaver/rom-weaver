@@ -44,7 +44,7 @@ type MenuGame = {
   onRestartWithSave: () => void;
   onImportSave: (file: File) => void;
   onCopySlot: (element: HTMLElement | null) => void;
-  showToast: (text: string, undo?: () => void) => void;
+  showToast: (text: string, undo?: () => void, slot?: number) => void;
 };
 
 type PlayerMenuPanelProps = {
