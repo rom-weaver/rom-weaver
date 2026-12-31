@@ -15,10 +15,13 @@ import { flushSync } from "react-dom";
 import { appPathHref } from "../app-routes.ts";
 import { DocsNavigation } from "../docs-navigation.tsx";
 import { BrandMark } from "./brand-mark.tsx";
+import { FindDialog } from "./find-dialog.tsx";
 import { FIND_SHORTCUT_HINT, FindPalette } from "./find-palette.tsx";
 import type { FindAction } from "../find-index.ts";
 import type { Localizer } from "../../presentation/localization/index.ts";
-import type { RomLookupSelection } from "../../public/react/use-rom-lookup.ts";
+import type { RomLookupResult } from "../../public/react/use-rom-lookup.ts";
+import { useScopedFind } from "./use-find-request.ts";
+import { useKeyboardInset } from "./use-keyboard-inset.ts";
 import { useRomWeaverSettings, useUiLocalizer } from "../../public/react/settings-context.tsx";
 import type { ServiceWorkerStatus } from "../pwa/service-worker-cache-state.ts";
 import { Github } from "./shell-common.tsx";
@@ -42,9 +45,6 @@ import {
   resolveRuntimeState,
   useHydratedServiceWorkerStatus,
 } from "./runtime-status.tsx";
-
-/* Browser toolbars take less than this from the visual viewport; keyboards take more. */
-const KEYBOARD_MIN_HEIGHT = 120;
 
 /** The extra name and dot a control labelled `name` carries while unread news waits. */
 const newsMark = (hasNews: boolean, localizer: Localizer, name: string) =>
@@ -129,6 +129,7 @@ const Masthead = ({
   onPreloadLog,
   onOpenSettings,
   onOpenSettingsField,
+  onApplyQuery,
   onIdentifyQuery,
   serviceWorkerStatus,
   offlineProgress = null,
@@ -169,8 +170,10 @@ const Masthead = ({
   onOpenSettings: () => void;
   /** Find's deep link into one settings field; falls back to plain Settings. */
   onOpenSettingsField?: (fieldId: string) => void;
-  /** Send a Find title or checksum result to the Identify workflow. */
-  onIdentifyQuery?: (selection: RomLookupSelection) => void;
+  /** Send a game picked in Find to Apply's or the cheats page's missing ROM. */
+  onApplyQuery?: (result: RomLookupResult, scope: "apply" | "cheats") => void;
+  /** Send a game picked in Find to the Identify workflow. */
+  onIdentifyQuery?: (result: RomLookupResult) => void;
   serviceWorkerStatus?: ServiceWorkerStatus | null;
   offlineProgress?: OfflineWarmupDisplayProgress | null;
   previewRuntimeState?: RuntimeState | null;
@@ -231,17 +234,39 @@ const Masthead = ({
      asks for the box. iOS raises the keyboard only for a focus made inside the
      keypress, on a field that is already rendered, so the sheet MUST commit
      before this returns. */
-  const openTools = useCallback((focusFind: boolean) => {
-    flushSync(() => {
-      setFindOpen(false);
-      // A header popover would paint over the sheet.
-      setOpenTool(null);
-      setMenuMounted(true);
-      setMenuOpen(true);
-    });
-    if (focusFind) document.querySelector<HTMLInputElement>("#menu-sheet .find-input")?.focus();
+  const showMenu = useCallback(() => {
+    setFindOpen(false);
+    // A header popover would paint over the sheet.
+    setOpenTool(null);
+    setMenuMounted(true);
+    setMenuOpen(true);
   }, []);
+  const openTools = useCallback(
+    (focusFind: boolean) => {
+      flushSync(showMenu);
+      if (focusFind) document.querySelector<HTMLInputElement>("#menu-sheet .find-input")?.focus();
+    },
+    [showMenu],
+  );
   const closeMenu = useCallback(() => setMenuOpen(false), []);
+  /* A page's search field opens the Find box this width has; a field inside a
+     dialog gets its own Find over that dialog. */
+  const scopedFind = useScopedFind({
+    isShellFindOpen: menuOpen || findOpen,
+    onApplyQuery,
+    onIdentifyQuery,
+    show: (inDialog) => {
+      if (inDialog) return;
+      if (window.matchMedia("(max-width: 999px)").matches) {
+        showMenu();
+        return;
+      }
+      setOpenTool(null);
+      setMenuOpen(false);
+      setFindOpen(true);
+    },
+  });
+  const { sheetRequest } = scopedFind;
   /* Desktop docs pages stack the docs navigation over the tool rail; the arrow
      rolls it back without leaving the page. */
   const [railLevel, setRailLevel] = useState(railLevelFor(currentTab));
@@ -301,9 +326,6 @@ const Masthead = ({
     switch (action.type) {
       case "view":
         onSelectTab(action.view);
-        break;
-      case "identify":
-        onIdentifyQuery?.(action.selection);
         break;
       case "server-file":
         requestRemoteChoice(action.entry);
@@ -377,38 +399,7 @@ const Masthead = ({
     };
   }, [menuOpen]);
 
-  /* The on-screen keyboard covers the dock without resizing the layout
-     viewport on iOS, so the sheet reads the visual viewport and sits on top of
-     the keyboard instead of behind it. iOS also pans the page, so
-     the inset can be smaller than the dock. */
-  useEffect(() => {
-    const viewport = window.visualViewport;
-    if (!(menuOpen && viewport)) return undefined;
-    const root = document.documentElement;
-    const clear = () => {
-      root.style.removeProperty("--keyboard-inset");
-      root.style.removeProperty("--keyboard-view-height");
-    };
-    const update = () => {
-      const layoutHeight = Math.max(window.innerHeight, root.clientHeight);
-      // Scale cancels pinch zoom, which shrinks the visual viewport as well.
-      if (layoutHeight - viewport.height * viewport.scale < KEYBOARD_MIN_HEIGHT) {
-        clear();
-        return;
-      }
-      const covered = Math.max(0, layoutHeight - viewport.height - viewport.offsetTop);
-      root.style.setProperty("--keyboard-inset", `${Math.round(covered)}px`);
-      root.style.setProperty("--keyboard-view-height", `${Math.round(viewport.height)}px`);
-    };
-    update();
-    viewport.addEventListener("resize", update);
-    viewport.addEventListener("scroll", update);
-    return () => {
-      viewport.removeEventListener("resize", update);
-      viewport.removeEventListener("scroll", update);
-      clear();
-    };
-  }, [menuOpen]);
+  useKeyboardInset(menuOpen || !!scopedFind.dialogRequest);
 
   // Pointer-down rather than click so a press that starts outside dismisses
   // before the target's own handler runs.
@@ -824,9 +815,11 @@ const Masthead = ({
               localizer={localizer}
               onAction={onFindAction}
               onClose={closeFind}
+              onPick={scopedFind.pickGame}
               open={findOpen}
+              request={sheetRequest}
               sources={findSources}
-              triggerRef={findTriggerRef}
+              triggerRef={scopedFind.returnFocusRef(findTriggerRef)}
             />
           </div>
           <div className="topbar-tools">{headerTools("desktop")}</div>
@@ -868,6 +861,7 @@ const Masthead = ({
       />
       {/* The parser-time resolver runs here, after the identity slots exist. */}
       <span className="shell-identity" hidden />
+      <FindDialog find={scopedFind} localizer={localizer} onAction={onFindAction} sources={findSources} />
       <MenuSheet
         appearance={appearanceTiles("sheet", true)}
         localizer={localizer}
@@ -880,9 +874,11 @@ const Masthead = ({
             localizer={localizer}
             onAction={onFindAction}
             onClose={closeMenu}
+            onPick={scopedFind.pickGame}
             open={menuOpen}
+            request={sheetRequest}
             sources={findSources}
-            triggerRef={menuTriggerRef}
+            triggerRef={scopedFind.returnFocusRef(menuTriggerRef)}
           />
         }
         sections={[

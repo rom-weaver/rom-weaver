@@ -1125,11 +1125,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.wrongRom.crcOnly"
-msgstr "une ROM avec CRC32 {crc32}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.apply.drop.info.weave"
 msgstr ""
 
@@ -1137,6 +1132,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.inputHandling.weaveIndex"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.crcOnly"
+msgstr "une ROM avec CRC32 {crc32}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2780,6 +2780,11 @@ msgstr "Choisir des fichiers"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.convert.chooseInside"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.docs.chooseChecksumFiles"
 msgstr "Choisir des fichiers à hacher"
 
@@ -2957,6 +2962,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.remoteLibrary.searchClear"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.find.clearOrClose"
+msgstr "Effacer la recherche ou revenir"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3147,11 +3157,6 @@ msgstr "Compresser et télécharger"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.containerCompressNote"
 msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.compress.xisoTrimNotice"
-msgstr "XISO n'est pas un format de sortie ici, mais Rogner peut reconstruire cette image de disque Xbox en XISO."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4305,11 +4310,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.convert.chooseInside"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.convert.drop"
 msgstr "Déposez une ROM ou une image de disque à convertir"
 
@@ -4581,6 +4581,11 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.test.tutorial.controls"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.home.guidesEmulating"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -7245,6 +7250,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.find.scopeHint"
+msgstr "Ou saisissez {keyword}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.loomOriginal"
 msgstr ""
 
@@ -7805,6 +7815,21 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.home.guidePlayRoms"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.playFolderServerGuide"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.playGcWiiGuide"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.test.tutorial.play.title"
 msgstr "Jouer"
 
@@ -7825,7 +7850,17 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.play3dsGuide"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.setting.playPause"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.playPs2Guide"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -8490,6 +8525,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.find.removeScope"
+msgstr "Retirer {page}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.removeDisc"
 msgstr ""
 
@@ -8895,21 +8935,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.settings.option.defaultCompression.specialOnly"
-msgstr "Format spécifique à la ROM uniquement"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.settings.option.defaultCompression.sevenZipSpecial"
-msgstr "Format spécifique à la ROM, sinon .7z"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.settings.option.defaultCompression.zipSpecial"
-msgstr "Spécifique à la ROM, sinon brut ou .zip"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "error.SOURCE_UNSUPPORTED"
 msgstr "ROM Weaver ne peut pas ouvrir ce type de fichier."
 
@@ -8980,6 +9005,21 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.settings.option.defaultCompression.specialOnly"
+msgstr "Format spécifique à la ROM uniquement"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.settings.option.defaultCompression.sevenZipSpecial"
+msgstr "Format spécifique à la ROM, sinon .7z"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.settings.option.defaultCompression.zipSpecial"
+msgstr "Spécifique à la ROM, sinon brut ou .zip"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.fileTypes.roms"
 msgstr ""
 
@@ -9046,6 +9086,11 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.player.bar.save"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.emulatorSavesGuide"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -9425,6 +9470,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.find.searchGamesFor"
+msgstr "Chercher des jeux pour {page}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.localFolder.search"
 msgstr ""
 
@@ -9650,11 +9700,6 @@ msgstr "Afficher les guides navigateur"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.identify.showChecksums"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.docs.showCli"
 msgstr "Afficher les guides CLI"
 
@@ -9677,6 +9722,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.localFolder.showMore"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.find.showMore"
+msgstr "Afficher plus"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10065,6 +10115,11 @@ msgstr "Soutenir le projet"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.emulatorSupportGuide"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.formatsHeading"
 msgstr ""
 
@@ -10246,6 +10301,11 @@ msgstr "Guides de tâches"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.errorRecovery.details"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.testPatchedGuide"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -11265,6 +11325,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.find.typeGame"
+msgstr "Saisissez un nom de jeu ou une somme de contrôle"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.unchanged"
 msgstr ""
 
@@ -11935,6 +12000,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.compress.xisoTrimNotice"
+msgstr "XISO n'est pas un format de sortie ici, mais Rogner peut reconstruire cette image de disque Xbox en XISO."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.about.identifyLookupAnswer"
 msgstr ""
 
@@ -12191,49 +12261,4 @@ msgstr "Les téléchargements ZIP ne sont pas disponibles dans ce navigateur."
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.archives"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.guidesEmulating"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.guidePlayRoms"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.hero.playFolderServerGuide"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.hero.playGcWiiGuide"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.hero.play3dsGuide"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.hero.playPs2Guide"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.hero.emulatorSavesGuide"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.hero.emulatorSupportGuide"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.hero.testPatchedGuide"
 msgstr ""

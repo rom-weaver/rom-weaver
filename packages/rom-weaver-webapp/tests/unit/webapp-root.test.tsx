@@ -41,6 +41,9 @@ vi.mock("../../src/webapp/app-base.ts", () => ({
 }));
 
 const mocks = vi.hoisted(() => ({
+  onApplyQuery: undefined as Parameters<
+    typeof import("../../src/webapp/components/shell.tsx").Masthead
+  >[0]["onApplyQuery"],
   fetchChangelog: vi.fn(),
   mastheadFails: false,
   queryOfflineReadyState: vi.fn(async () => null),
@@ -81,6 +84,7 @@ vi.mock("../../src/webapp/components/shell.tsx", async (importOriginal) => {
     ...actual,
     Masthead: (props: Parameters<typeof actual.Masthead>[0]) => {
       if (mocks.mastheadFails) throw new TypeError("Failed to fetch dynamically imported module");
+      mocks.onApplyQuery = props.onApplyQuery;
       return <actual.Masthead {...props} />;
     },
   };
@@ -353,6 +357,25 @@ describe("the workbench shell", () => {
     const toolLink = container.querySelector(".not-found-page .related-row-tool");
     expect(toolLink?.textContent).toContain("Emulator");
     expect(toolLink?.getAttribute("href")).toBe("/rom-emulator");
+  });
+
+  it.each(["apply", "cheats"] as const)("opens the %s page for a release Find picked for it", async (scope) => {
+    window.history.replaceState({}, "", "/identify-rom");
+    const { called } = await renderRoot({ currentView: "identify" });
+
+    act(() =>
+      mocks.onApplyQuery?.(
+        {
+          checks: { checksums: { crc32: "3610a686" } },
+          foundBy: "checksum",
+          identification: { matches: [], status: "matched" },
+        },
+        scope,
+      ),
+    );
+
+    if (scope === "apply") expect(called("onSelectView")).toHaveBeenCalledWith("patcher", { leaveEntryPage: true });
+    else await waitFor(() => expect(window.location.pathname).toBe("/apply-cheats"));
   });
 
   it("leads with the docs and Find when a docs address is missing", async () => {

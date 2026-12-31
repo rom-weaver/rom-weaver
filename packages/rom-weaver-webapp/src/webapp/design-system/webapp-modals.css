@@ -9,6 +9,15 @@
   place-items: center;
   padding: var(--sp-l);
 }
+@media (max-width: 999px) {
+  .rw-modal.find-modal {
+    place-items: end center;
+    padding: var(--sp-s) var(--sp-s) calc(var(--sp-s) + var(--keyboard-inset, 0px));
+  }
+  .rw-modal.find-modal .rw-modal-card {
+    height: min(82dvh, var(--keyboard-view-height, 100dvh) - var(--sp-l));
+  }
+}
 /**
  * Lock document scrolling while any custom modal is present, and release it after the last modal closes.
  */

@@ -16,73 +16,134 @@ const releaseComponentName = (component: ParsedIdentifyExpectedComponent) => {
   return `Component ${component.ordinal + 1}`;
 };
 
-const ReleaseChecksums = ({ components }: { components: ParsedIdentifyExpectedComponent[] | undefined }) => {
+const CHECKSUM_LABELS = { crc32: "CRC32", md5: "MD5", sha1: "SHA-1", sha256: "SHA-256" };
+
+/** A checksum somebody searched for, shown on the release it found. */
+type SearchedChecksum = { algorithm: (typeof EXPECTED_ROM_CHECK_ORDER)[number]; value: string };
+
+/** Text with every word of the query marked, so a reader sees why the result is here. */
+const MarkedWords = ({ query, text }: { query: string; text: string }) => {
+  const words = query
+    .trim()
+    .split(/\s+/u)
+    .filter(Boolean)
+    .map((word) => word.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"));
+  if (!words.length) return text;
+  // Splitting on a capture group puts the matches at the odd indexes.
+  let start = 0;
+  return text.split(new RegExp(`(${words.join("|")})`, "giu")).map((part, index) => {
+    const key = start;
+    start += part.length;
+    if (index % 2 === 0) return part;
+    return (
+      <mark className="find-match" key={key}>
+        {part}
+      </mark>
+    );
+  });
+};
+
+/** Names a release's components. NES header variants are named by what they are, not by their DAT extension. */
+const useComponentName = (components: ParsedIdentifyExpectedComponent[]) => {
   const localizer = useUiLocalizer();
-  const hasUnheaderedNes = components?.some((component) => /\.unh$/iu.test(component.filename || ""));
-  const componentName = (component: ParsedIdentifyExpectedComponent) => {
+  const hasUnheaderedNes = components.some((component) => /\.unh$/iu.test(component.filename || ""));
+  return (component: ParsedIdentifyExpectedComponent) => {
     if (/\.unh$/iu.test(component.filename || "")) return localizer.message("ui.identify.unheaderedRom");
     if (hasUnheaderedNes && /\.nes$/iu.test(component.filename || ""))
       return localizer.message("ui.identify.headeredRom");
-    return releaseComponentName(component);
+    return components.length > 1 || hasUnheaderedNes ? releaseComponentName(component) : "";
   };
-  const available = (components || [])
-    .map((component) => ({
-      component,
-      hasChecksums: EXPECTED_ROM_CHECK_ORDER.some((algorithm) => component[algorithm]),
-    }))
-    .filter(({ hasChecksums }) => hasChecksums);
-  if (!available.length) return null;
-  const hasMultipleComponents = available.length > 1;
-  if (!(hasMultipleComponents || hasUnheaderedNes)) return null;
+};
+
+const hasChecksum = (component: ParsedIdentifyExpectedComponent) =>
+  EXPECTED_ROM_CHECK_ORDER.some((algorithm) => component[algorithm]);
+
+const ReleaseComponents = ({ components }: { components: ParsedIdentifyExpectedComponent[] }) => {
+  const available = components.filter(hasChecksum);
+  const componentName = useComponentName(available);
+  const named = available.filter((component) => componentName(component));
+  if (!named.length) return null;
   return (
     <span className="identify-search-result-components">
-      {available.map(({ component }) => (
+      {named.map((component) => (
         <span
           className="identify-search-result-component"
           key={`${component.ordinal}/${component.filename || component.role}`}
         >
-          {hasMultipleComponents || hasUnheaderedNes ? (
-            <span className="identify-search-result-component-name">{componentName(component)}</span>
-          ) : null}
+          <span className="identify-search-result-component-name">{componentName(component)}</span>
         </span>
       ))}
     </span>
   );
 };
 
+/** Only the searched checksum, and the variant of the release that carries it. */
+const MatchedChecksum = ({
+  checksum,
+  components,
+}: {
+  checksum: SearchedChecksum;
+  components: ParsedIdentifyExpectedComponent[];
+}) => {
+  const componentName = useComponentName(components);
+  const matched = components.find((component) => component[checksum.algorithm]?.toLowerCase() === checksum.value);
+  const variant = matched ? componentName(matched) : "";
+  return (
+    <span className="identify-search-result-components">
+      {variant ? <span className="identify-search-result-component-name">{variant}</span> : null}
+      <span className="identify-search-result-checksum">
+        <span className="identify-search-result-checksum-label">{CHECKSUM_LABELS[checksum.algorithm]}</span>{" "}
+        <mark className="find-match mono">{checksum.value}</mark>
+      </span>
+    </span>
+  );
+};
+
 const RomSearchResultSummary = (
-  props:
+  props: { query?: string } & (
     | { kind: "title"; title: ExpectedRomTitle }
     /** `discs` numbers the discs the row stands for, when it stands for more than one. */
-    | { kind: "version"; match: ParsedIdentifyTitleMatch; discs?: string[] },
+    | { kind: "version"; match: ParsedIdentifyTitleMatch; discs?: string[]; checksum?: SearchedChecksum }
+  ),
 ) => {
   const localizer = useUiLocalizer();
+  const query = props.query ?? "";
   if (props.kind === "title")
     return (
       <>
-        <span className="identify-search-result-name">{props.title.name}</span>
+        <span className="identify-search-result-name">
+          <MarkedWords query={query} text={props.title.name} />
+        </span>
         <span className="identify-search-result-meta">
           <PlatformName name={props.title.platform} />
-          {props.title.serial ? ` · ${props.title.serial}` : null}
+          {props.title.serial ? (
+            <>
+              {" · "}
+              <MarkedWords query={query} text={props.title.serial} />
+            </>
+          ) : null}
         </span>
       </>
     );
-  const { discs, match } = props;
+  const { checksum, discs, match } = props;
   const dumpKinds = (match.dumpTags || []).filter((tag) => tag.trim()).map(identifyDumpTagLabel);
   const discList = discs ? `${localizer.message("ui.apply.disc")} ${discs.join(", ")}` : undefined;
   const details = [match.region, match.revision, ...dumpKinds, discList].filter(Boolean);
+  const components = match.expectedComponents || [];
   return (
     <>
       <span className="identify-search-result-name">
-        {displayTitle(discs ? withoutDiscMarker(match.name) : match.name)}
+        <MarkedWords query={query} text={displayTitle(discs ? withoutDiscMarker(match.name) : match.name)} />
       </span>
       <span className="identify-search-result-meta">
         <PlatformName name={match.platform} />
         {details.length ? ` · ${details.join(" · ")}` : null}
       </span>
-      {discs ? null : <ReleaseChecksums components={match.expectedComponents} />}
+      {checksum ? <MatchedChecksum checksum={checksum} components={components} /> : null}
+      {checksum || discs ? null : <ReleaseComponents components={components} />}
     </>
   );
 };
 
 export { EXPECTED_ROM_CHECK_ORDER, releaseComponentName, RomSearchResultSummary };
+export type { SearchedChecksum };

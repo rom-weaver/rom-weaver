@@ -275,4 +275,4 @@ const InfoDialog = ({
   );
 };
 
-export { ConfirmDialog, InfoDialog, Modal };
+export { ConfirmDialog, InfoDialog, Modal, ModalShell };

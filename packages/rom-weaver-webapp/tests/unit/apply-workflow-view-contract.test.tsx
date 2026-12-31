@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { act, cleanup, fireEvent, render, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { shouldIdentifySource } from "../../src/lib/input/input-identification-policy.ts";
+import { openFindFromField } from "./find-request-fixture.ts";
 import { ApplyDropAfter } from "../../src/public/react/apply-drop-after.tsx";
 import { ApplyWorkflowFormView } from "../../src/public/react/apply-workflow-form-view.tsx";
 import { notifyGuidedSampleView, requestGuidedSampleStart } from "../../src/public/react/guided-sample-start.ts";
@@ -150,6 +151,30 @@ const withTargets = (item: PatchStackItemState): PatchStackItemState => ({
 // The only production caller (apply-patch-form) supplies the cheat card inside
 // the Patches step, so the harness supplies a stand-in for that card.
 const cheatsStep = <div data-testid="cheats-step">cheats</div>;
+
+/** Picks a release in Find for whichever page's search field is on screen. */
+const pickReleaseInFind = () => {
+  const request = openFindFromField();
+  expect(request.scope).toBe("apply");
+  act(() =>
+    request.deliver({
+      checks: { checksums: { crc32: "3610a686" } },
+      foundBy: "checksum",
+      identification: {
+        matches: [
+          {
+            algorithm: "crc32",
+            database: "No-Intro",
+            name: "Metroid Fusion (USA)",
+            platform: "Nintendo - Game Boy Advance",
+            variant: "raw",
+          },
+        ],
+        status: "matched",
+      },
+    }),
+  );
+};
 
 const renderView = ({
   cheatsOn,
@@ -414,18 +439,6 @@ describe("apply workflow view - empty bench", () => {
   });
 
   it("shows checksum search immediately, then fills the bench on a match", async () => {
-    lookupExpectedRom.mockResolvedValue({
-      matches: [
-        {
-          algorithm: "crc32",
-          database: "No-Intro",
-          name: "Metroid Fusion (USA)",
-          platform: "Nintendo - Game Boy Advance",
-          variant: "raw",
-        },
-      ],
-      status: "matched",
-    });
     const { container } = renderView({ ui: createEmptyPatcherUiState() });
     // Apply keeps the optional checksum path out of the primary drop target.
     const step = container.querySelector("section.step.unified-drop-step") as HTMLElement;
@@ -437,21 +450,7 @@ describe("apply workflow view - empty bench", () => {
     expect(search.closest(".cks-body")).toBeNull();
     expect(search.querySelector("label")?.textContent).toBe("Identify by checksum or game name");
 
-    const input = container.querySelector("#rom-weaver-rom-search") as HTMLInputElement;
-    await act(async () => {
-      fireEvent.change(input, { target: { value: "abcd" } });
-    });
-    // Typing is not an answer, so nothing flips.
-    expect(container.querySelector(".drop.hero")).toBeTruthy();
-    expect(container.querySelector(".ghost-steps")).toBeTruthy();
-
-    await act(async () => {
-      fireEvent.change(input, { target: { value: "3610a686" } });
-      fireEvent.submit(search);
-    });
-    await vi.waitFor(() => expect(container.querySelector(".identify-search-result-btn--version")).toBeTruthy());
-    expect(container.querySelector("#rom-weaver-weave-rom-expectation")).toBeNull();
-    fireEvent.click(container.querySelector(".identify-search-result-btn--version") as HTMLButtonElement);
+    pickReleaseInFind();
     await vi.waitFor(() => expect(container.querySelector("#rom-weaver-weave-rom-expectation")).toBeTruthy());
     // A match lays the whole run out, the way a patches-only weave does.
     expect(container.querySelector(".drop.hero")).toBeNull();
@@ -459,18 +458,16 @@ describe("apply workflow view - empty bench", () => {
     const numbers = Array.from(container.querySelectorAll(".step-num")).map((el) => el.textContent);
     expect(numbers).toEqual(["1", "2", "3", "4"]);
     expect(container.querySelector("#rom-weaver-weave-rom-expectation")?.textContent).toContain("Metroid Fusion (USA)");
-    // The search moves into step 2 as the refine row, keeping what was typed.
+    // The search moves into step 2 as the refine row.
     const romStep = container.querySelector("#rom-weaver-row-file-rom") as HTMLElement;
     const refine = romStep.querySelector("#rom-weaver-rom-search-form") as HTMLElement;
     expect(refine.classList.contains("identify-search--compact")).toBe(true);
-    expect((refine.querySelector("#rom-weaver-rom-search") as HTMLInputElement).value).toBe("3610a686");
     expect(step.querySelector("#rom-weaver-rom-search-form")).toBeNull();
     expect(step.textContent).toContain("Add the ROM or patches");
 
-    // Clearing the card restores the hero with an empty search.
+    // Clearing the card restores the hero.
     fireEvent.click(romStep.querySelector('button[aria-label="Clear the expected ROM"]') as HTMLButtonElement);
     await vi.waitFor(() => expect(container.querySelector(".drop.hero")).toBeTruthy());
-    expect((container.querySelector("#rom-weaver-rom-search") as HTMLInputElement).value).toBe("");
   });
 
   it("starts with the expected ROM selected in Identify", async () => {
@@ -540,18 +537,6 @@ describe("apply workflow view - empty bench", () => {
   });
 
   it("keeps the checksum search open in step 2 while patches wait for a ROM", async () => {
-    lookupExpectedRom.mockResolvedValue({
-      matches: [
-        {
-          algorithm: "crc32",
-          database: "No-Intro",
-          name: "Metroid Fusion (USA)",
-          platform: "Nintendo - Game Boy Advance",
-          variant: "raw",
-        },
-      ],
-      status: "matched",
-    });
     const { container } = renderView({ patches: [patchItem("change.ips")], ui: createEmptyPatcherUiState() });
     // Patches alone retire the hero, so the search lives in the empty ROM step.
     expect(container.querySelector(".drop.hero")).toBeNull();
@@ -564,14 +549,7 @@ describe("apply workflow view - empty bench", () => {
     expect(romStep.querySelector(".identify-search-disclosure")).toBeNull();
     expect(search.querySelector(".identify-search-label")?.textContent).toBeTruthy();
 
-    const input = romStep.querySelector("#rom-weaver-rom-search") as HTMLInputElement;
-    await act(async () => {
-      fireEvent.change(input, { target: { value: "3610a686" } });
-      fireEvent.submit(search);
-    });
-    await vi.waitFor(() => expect(container.querySelector(".identify-search-result-btn--version")).toBeTruthy());
-    expect(container.querySelector("#rom-weaver-weave-rom-expectation")).toBeNull();
-    fireEvent.click(container.querySelector(".identify-search-result-btn--version") as HTMLButtonElement);
+    pickReleaseInFind();
     await vi.waitFor(() => expect(container.querySelector("#rom-weaver-weave-rom-expectation")).toBeTruthy());
     expect(container.querySelector("#rom-weaver-weave-rom-expectation")?.textContent).toContain("Metroid Fusion (USA)");
     // The match replaces the open search with the refine row - one search per step.

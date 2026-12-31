@@ -9,12 +9,7 @@ import { getCheatHeaderStripConflict } from "../../lib/cheats/header-guard.ts";
 import { findWrongRomPatchIndex, hasDamagedPatch, type WrongRomRecovery } from "./apply-wrong-rom.ts";
 import type { CheatStackRenderState } from "./components/cheat-database-section.tsx";
 import { Notice } from "./components/ds/feedback.tsx";
-import {
-  databaseOnlyChecks,
-  ROM_LOOKUP_MESSAGES,
-  romLookupSource,
-  type RomExpectation,
-} from "./components/ds/rom-expectation-card.tsx";
+import { databaseOnlyChecks, romLookupSource, type RomExpectation } from "./components/ds/rom-expectation-card.tsx";
 import { NeedsInput } from "./components/ds/layout.tsx";
 import {
   getViewTutorialStep,
@@ -41,7 +36,7 @@ import { useStagedFiles } from "./staged-files.ts";
 import type { WeavePatchMeta } from "./use-weave-apply-session.ts";
 import type { PatchInputBasis } from "./patch-input-basis.ts";
 import { useExpectedRomIdentification } from "./use-expected-rom-identification.ts";
-import { useRomLookup, type RomLookupResultRequest } from "./use-rom-lookup.ts";
+import { useRomLookup, type RomLookupResultRequest, ROM_LOOKUP_MESSAGES } from "./use-rom-lookup.ts";
 import type { PendingDrop } from "./use-unified-apply-drop.ts";
 import {
   buildRomVerificationStates,
@@ -1045,6 +1040,7 @@ function ApplyWorkflowFormView({
             baseConflict={baseConflict}
             createPage={createPage}
             expected={{
+              cheatsPage,
               clearManualRomLookup,
               expectation: romExpectation,
               identification: expectedRomIdentification,

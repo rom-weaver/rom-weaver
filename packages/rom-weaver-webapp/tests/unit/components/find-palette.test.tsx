@@ -5,9 +5,11 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { RomWeaverSettingsProvider } from "../../../src/public/react/settings-context.tsx";
 import { Masthead } from "../../../src/webapp/components/shell.tsx";
 import type { WorkflowTab } from "../../../src/webapp/components/shell.tsx";
+import { requestFind } from "../../../src/webapp/find-scope.ts";
 
 const identifyMocks = vi.hoisted(() => ({
   lookupExpectedRom: vi.fn(),
+  searchExpectedRomByName: vi.fn(),
   searchExpectedRomTitles: vi.fn(),
 }));
 
@@ -20,6 +22,7 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   identifyMocks.lookupExpectedRom.mockReset();
+  identifyMocks.searchExpectedRomByName.mockReset();
   identifyMocks.searchExpectedRomTitles.mockReset();
 });
 
@@ -244,21 +247,42 @@ describe("Find", () => {
       titles: [{ name: "Sonic the Hedgehog", platform: "Sega Genesis", slug: "sega-genesis" }],
     });
     const onIdentifyQuery = vi.fn();
-    const { container, getByText } = render(withSettings(<Masthead {...props} onIdentifyQuery={onIdentifyQuery} />));
+    const { container } = render(withSettings(<Masthead {...props} onIdentifyQuery={onIdentifyQuery} />));
     fireEvent.click(container.querySelector(".topbar-find") as HTMLButtonElement);
     fireEvent.change(findInput(container), { target: { value: "sonic" } });
     await act(() => vi.advanceTimersByTimeAsync(300));
 
-    const result = getByText("Sonic the Hedgehog");
-    fireEvent.click(result.closest('[role="option"]') as HTMLElement);
+    const result = gameOption(container, "Sonic the Hedgehog");
+    expect(result.querySelector(".find-identify-result")?.classList.contains("identify-search-result-btn")).toBe(true);
+    identifyMocks.searchExpectedRomByName.mockResolvedValueOnce({ matches: [release("Sonic the Hedgehog (USA)")] });
+    await act(async () => fireEvent.click(result));
+    expect(onIdentifyQuery).not.toHaveBeenCalled();
+    await act(async () => fireEvent.click(gameOption(container, "Sonic the Hedgehog (USA)")));
 
-    expect(onIdentifyQuery).toHaveBeenCalledWith({
-      kind: "title",
-      query: "sonic",
-      title: { name: "Sonic the Hedgehog", platform: "Sega Genesis", slug: "sega-genesis" },
-    });
-    expect(result.closest(".find-identify-result")?.classList.contains("identify-search-result-btn")).toBe(true);
+    expect(onIdentifyQuery).toHaveBeenCalledWith(
+      expect.objectContaining({ foundBy: "name", identification: expect.objectContaining({ status: "matched" }) }),
+    );
     expect(container.querySelector(".find-palette")).toBeNull();
+  });
+
+  it("lists only a title's releases once one is opened from global search", async () => {
+    vi.useFakeTimers();
+    identifyMocks.searchExpectedRomTitles.mockResolvedValueOnce({
+      status: "ok",
+      titles: [{ name: "Patch Quest", platform: "Sega Genesis", slug: "sega-genesis" }],
+    });
+    identifyMocks.searchExpectedRomByName.mockResolvedValueOnce({ matches: [release("Patch Quest (USA)")] });
+    const { container } = render(withSettings(<Masthead {...props} />));
+    fireEvent.click(container.querySelector(".topbar-find") as HTMLButtonElement);
+    fireEvent.change(findInput(container), { target: { value: "patch" } });
+    await act(() => vi.advanceTimersByTimeAsync(300));
+    // The word also names app pages, so there are other rows to drop.
+    expect(container.querySelectorAll(".find-option:not(.is-identify)").length).toBeGreaterThan(0);
+
+    await act(async () => fireEvent.click(gameOption(container, "Patch Quest")));
+
+    expect(container.querySelectorAll(".find-option:not(.is-identify)")).toHaveLength(0);
+    expect(container.querySelectorAll(".find-option.is-identify")).toHaveLength(1);
   });
 
   it("keeps a keyboard selection when identify results arrive", async () => {
@@ -353,5 +377,250 @@ describe("Find", () => {
     // Closing the sheet takes its Find box with it.
     fireEvent.click(container.querySelector(".dock-menu") as HTMLButtonElement);
     expect(container.querySelector("#menu-sheet .find-palette")).toBeNull();
+  });
+});
+
+const release = (name: string, expectedComponents: object[] = [{ crc32: "3337ec46" }]) => ({
+  database: "No-Intro",
+  expectedComponents,
+  name,
+  platform: "Test System",
+  variant: "raw",
+});
+
+const titles = (count: number) => ({
+  status: "ok",
+  titles: Array.from({ length: count }, (_, index) => ({
+    name: `Super Game ${index + 1}`,
+    platform: "Test System",
+    slug: "test-system",
+  })),
+});
+
+const gameOption = (container: HTMLElement, name: string) => {
+  const option = [...container.querySelectorAll<HTMLElement>('.find-results [role="option"]')].find(
+    (row) => row.querySelector(".identify-search-result-name")?.textContent === name,
+  );
+  if (!option) throw new Error(`no game row named ${name}`);
+  return option;
+};
+
+const games = (container: HTMLElement) => container.querySelectorAll(".find-option.is-identify");
+const chip = (container: HTMLElement) => container.querySelector<HTMLButtonElement>(".find-chip");
+const showMore = (container: HTMLElement) => container.querySelector<HTMLButtonElement>(".find-option.is-more");
+
+describe("Find with a page chip", () => {
+  const openFind = (extra: Partial<Parameters<typeof Masthead>[0]> = {}) => {
+    vi.useFakeTimers();
+    const view = render(withSettings(<Masthead {...props} {...extra} />));
+    fireEvent.click(view.container.querySelector(".topbar-find") as HTMLButtonElement);
+    return view.container;
+  };
+  const typeQuery = async (container: HTMLElement, value: string) => {
+    fireEvent.change(findInput(container), { target: { value } });
+    await act(() => vi.advanceTimersByTimeAsync(300));
+  };
+  /** A page's search field: a button that asks for Find with its chip. */
+  const askFromPage = async (scope: "apply" | "cheats", options: { dialog?: boolean; query?: string } = {}) => {
+    vi.useFakeTimers();
+    const deliver = vi.fn();
+    const onApplyQuery = vi.fn();
+    const view = render(withSettings(<Masthead {...props} onApplyQuery={onApplyQuery} />));
+    const host = document.createElement("div");
+    if (options.dialog) host.setAttribute("role", "dialog");
+    const trigger = document.createElement("button");
+    host.append(trigger);
+    document.body.append(host);
+    const { query } = options;
+    await act(async () => {
+      requestFind({ deliver, scope, trigger, ...(query ? { query } : {}) });
+      await vi.advanceTimersByTimeAsync(300);
+    });
+    return { container: view.container, deliver, host, onApplyQuery, trigger };
+  };
+
+  it.each([
+    ["identify:zelda", "Identify", "zelda"],
+    ["APPLY:  zelda", "Apply", "zelda"],
+    ["Cheats:", "Cheats", ""],
+  ])("turns a leading %s keyword into the chip", async (typed, label, rest) => {
+    identifyMocks.searchExpectedRomTitles.mockResolvedValue(titles(0));
+    const container = openFind();
+    await typeQuery(container, typed);
+    expect(chip(container)?.textContent).toBe(label);
+    expect(findInput(container).value).toBe(rest);
+  });
+
+  it("replaces the chip on a new keyword and reads one inside the text as written", async () => {
+    identifyMocks.searchExpectedRomTitles.mockResolvedValue(titles(0));
+    const container = openFind();
+    await typeQuery(container, "apply:");
+    await typeQuery(container, "cheats:mario");
+    expect(container.querySelectorAll(".find-chip")).toHaveLength(1);
+    expect(chip(container)?.textContent).toBe("Cheats");
+    await typeQuery(container, "mario identify:");
+    expect(chip(container)?.textContent).toBe("Cheats");
+    expect(findInput(container).value).toBe("mario identify:");
+  });
+
+  it("removes the chip with Backspace on an empty box or a press on the chip", async () => {
+    identifyMocks.searchExpectedRomTitles.mockResolvedValue(titles(0));
+    const container = openFind();
+    await typeQuery(container, "apply:z");
+    fireEvent.keyDown(findInput(container), { key: "Backspace" });
+    expect(chip(container)).not.toBeNull();
+    await typeQuery(container, "");
+    fireEvent.keyDown(findInput(container), { key: "Backspace" });
+    expect(chip(container)).toBeNull();
+
+    await typeQuery(container, "apply:");
+    fireEvent.click(chip(container) as HTMLButtonElement);
+    expect(chip(container)).toBeNull();
+    expect(document.activeElement).toBe(findInput(container));
+  });
+
+  it("offers a game search for a page named by part of its name", async () => {
+    identifyMocks.searchExpectedRomTitles.mockResolvedValue(titles(0));
+    const container = openFind();
+    await typeQuery(container, "c");
+    expect(container.textContent).not.toContain("Search games for Cheats");
+    await typeQuery(container, "che");
+    const offer = [...container.querySelectorAll<HTMLElement>('[role="option"]')][0] as HTMLElement;
+    expect(offer.textContent).toContain("Search games for Cheats");
+    await act(async () => fireEvent.click(offer));
+    expect(chip(container)?.textContent).toBe("Cheats");
+    expect(findInput(container).value).toBe("");
+  });
+
+  it("lists only games, ten at a time, with every searched word marked", async () => {
+    identifyMocks.searchExpectedRomTitles.mockResolvedValue(titles(25));
+    const container = openFind();
+    await typeQuery(container, "apply:super game");
+    expect(games(container)).toHaveLength(10);
+    expect(container.querySelectorAll('[role="option"]')).toHaveLength(11);
+    const marked = [...(games(container)[0] as Element).querySelectorAll(".find-match")].map(
+      (mark) => mark.textContent,
+    );
+    expect(marked).toEqual(["Super", "Game"]);
+
+    fireEvent.click(showMore(container) as HTMLButtonElement);
+    expect(games(container)).toHaveLength(20);
+    expect(container.querySelector('[aria-selected="true"]')?.textContent).toContain("Super Game 11");
+    fireEvent.click(showMore(container) as HTMLButtonElement);
+    expect(games(container)).toHaveLength(25);
+    expect(showMore(container)).toBeNull();
+
+    await typeQuery(container, "super");
+    expect(games(container)).toHaveLength(10);
+  });
+
+  it("lists a title's releases, goes back, and hands the picked release to the page that asked", async () => {
+    identifyMocks.searchExpectedRomTitles.mockResolvedValue(titles(2));
+    identifyMocks.searchExpectedRomByName.mockResolvedValue({ matches: [release("Super Game 1 (USA)")] });
+    const { container, deliver, onApplyQuery } = await askFromPage("apply", { query: "super" });
+
+    await act(async () => fireEvent.click(gameOption(container, "Super Game 1")));
+    expect(games(container)).toHaveLength(1);
+    fireEvent.click(container.querySelector(".find-head button") as HTMLButtonElement);
+    expect(games(container)).toHaveLength(2);
+
+    await act(async () => fireEvent.click(gameOption(container, "Super Game 1")));
+    await act(async () => fireEvent.click(gameOption(container, "Super Game 1 (USA)")));
+    expect(deliver).toHaveBeenCalledWith(expect.objectContaining({ foundBy: "name" }));
+    expect(onApplyQuery).not.toHaveBeenCalled();
+    expect(container.querySelector(".find-palette")).toBeNull();
+  });
+
+  it("sends a game picked under a typed chip to that page", async () => {
+    identifyMocks.lookupExpectedRom.mockResolvedValue({ matches: [release("Game (USA)")], status: "matched" });
+    const onApplyQuery = vi.fn();
+    const onIdentifyQuery = vi.fn();
+    const container = openFind({ onApplyQuery, onIdentifyQuery });
+    await typeQuery(container, "cheats:3337ec46");
+    await act(async () => fireEvent.click(gameOption(container, "Game (USA)")));
+    expect(onApplyQuery).toHaveBeenCalledWith(expect.objectContaining({ foundBy: "checksum" }), "cheats");
+    expect(onIdentifyQuery).not.toHaveBeenCalled();
+  });
+
+  it("shows only the searched checksum and the variant that carries it", async () => {
+    const components = [
+      { crc32: "3337ec46", filename: "Game.nes", md5: "1".repeat(32), ordinal: 0, role: "rom" },
+      { crc32: "d445f698", filename: "Game.unh", md5: "2".repeat(32), ordinal: 0, role: "rom" },
+    ];
+    identifyMocks.lookupExpectedRom.mockResolvedValue({
+      matches: [release("Game (USA)", components)],
+      status: "matched",
+    });
+    const container = openFind();
+    await typeQuery(container, "apply:D445F698");
+    const row = games(container)[0] as Element;
+    expect(row.querySelector(".identify-search-result-checksum")?.textContent).toBe("CRC32 d445f698");
+    expect(row.querySelector(".identify-search-result-checksum mark")?.textContent).toBe("d445f698");
+    expect(row.querySelector(".identify-search-result-component-name")?.textContent).toBe("Unheadered ROM");
+    expect(row.textContent).not.toContain("3337ec46");
+    expect(row.textContent).not.toContain("MD5");
+
+    await typeQuery(container, "d445f69");
+    expect(games(container)).toHaveLength(0);
+    expect(identifyMocks.lookupExpectedRom).toHaveBeenCalledTimes(1);
+  });
+
+  it("clears the query on the first press of the close button and goes back on the second", async () => {
+    identifyMocks.searchExpectedRomTitles.mockResolvedValue(titles(1));
+    const { container, trigger } = await askFromPage("apply", { query: "super" });
+    const close = () => container.querySelector<HTMLButtonElement>(".find-close") as HTMLButtonElement;
+
+    fireEvent.click(close());
+    expect(findInput(container).value).toBe("");
+    expect(chip(container)?.textContent).toBe("Apply");
+    expect(document.activeElement).toBe(findInput(container));
+
+    fireEvent.click(close());
+    expect(container.querySelector(".find-palette")).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it("takes focus again on the first tap after an app switch, so the keyboard comes back", async () => {
+    const { container } = await askFromPage("apply");
+    const input = findInput(container);
+    const tap = (target: Element) => {
+      const touches = [{ clientX: 1, clientY: 1 }];
+      fireEvent.touchStart(target, { touches });
+      fireEvent.touchEnd(target);
+    };
+    let refocused = 0;
+    input.addEventListener("focus", () => {
+      refocused += 1;
+    });
+
+    tap(document.body);
+    expect(refocused).toBe(0);
+
+    fireEvent(window, new Event("pagehide"));
+    expect(document.activeElement).toBe(input);
+    tap(container.querySelector(".find-chip") as Element);
+    expect(refocused).toBe(0);
+    tap(document.body);
+    expect(refocused).toBe(1);
+    expect(document.activeElement).toBe(input);
+  });
+
+  it("forgets a page's chip once it closes", async () => {
+    const { container } = await askFromPage("cheats");
+    expect(chip(container)?.textContent).toBe("Cheats");
+    fireEvent.keyDown(findInput(container), { key: "Escape" });
+    fireEvent.click(container.querySelector(".topbar-find") as HTMLButtonElement);
+    expect(chip(container)).toBeNull();
+  });
+
+  it("opens over a dialog for a search field inside one", async () => {
+    const { host } = await askFromPage("cheats", { dialog: true });
+    const box = document.querySelector<HTMLInputElement>(".find-modal .find-input");
+    expect(box).not.toBeNull();
+    expect(document.activeElement).toBe(box);
+    expect(document.querySelector("#find-palette")).toBeNull();
+    fireEvent.keyDown(box as HTMLInputElement, { key: "Escape" });
+    expect(document.querySelector(".find-modal")).toBeNull();
+    host.remove();
   });
 });

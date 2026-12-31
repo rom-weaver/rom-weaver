@@ -2854,6 +2854,12 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.find.kindGuide": msg({ id: "ui.find.kindGuide", message: "Guide" }),
   "ui.find.kindSetting": msg({ id: "ui.find.kindSetting", message: "Setting" }),
   "ui.find.kindTool": msg({ id: "ui.find.kindTool", message: "Tool" }),
+  "ui.find.clearOrClose": msg({ id: "ui.find.clearOrClose", message: "Clear search or go back" }),
+  "ui.find.removeScope": msg({ id: "ui.find.removeScope", message: "Remove {page}" }),
+  "ui.find.scopeHint": msg({ id: "ui.find.scopeHint", message: "Or type {keyword}" }),
+  "ui.find.searchGamesFor": msg({ id: "ui.find.searchGamesFor", message: "Search games for {page}" }),
+  "ui.find.showMore": msg({ id: "ui.find.showMore", message: "Show more" }),
+  "ui.find.typeGame": msg({ id: "ui.find.typeGame", message: "Type a game name or checksum" }),
   "ui.find.label": msg({ id: "ui.find.label", message: "Find" }),
   "ui.find.placeholder": msg({
     id: "ui.find.placeholder",
@@ -3637,7 +3643,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.identify.versionResultsList": msg({ id: "ui.identify.versionResultsList", message: "Versions" }),
   "ui.identify.headeredRom": msg({ id: "ui.identify.headeredRom", message: "Headered ROM" }),
-  "ui.identify.showChecksums": msg({ id: "ui.identify.showChecksums", message: "Show checksums" }),
   "ui.identify.unheaderedRom": msg({ id: "ui.identify.unheaderedRom", message: "Unheadered ROM" }),
   "ui.identify.versionsBack": msg({ id: "ui.identify.versionsBack", message: "Other games" }),
   "ui.identify.versionsNoMatch": msg({

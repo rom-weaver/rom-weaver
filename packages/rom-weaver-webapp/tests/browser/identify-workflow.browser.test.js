@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { page } from "vitest/browser";
+import { findInput, mountFindHost, pickGame, typeInFind } from "./find-host.js";
 import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
 import "../../src/webapp/design-system/index.css";
 // deferred.css ships lazily in production (webapp.ts loads it at boot); the drawer
@@ -50,6 +51,7 @@ const candidate = (path, status, matches = []) => ({
 
 let root;
 let host;
+let unmountFind;
 
 const settle = () => new Promise((resolve) => globalThis.setTimeout(resolve, 40));
 const waitFor = (predicate) => vi.waitUntil(predicate, { interval: 25, timeout: 5000 });
@@ -62,10 +64,6 @@ const waitForText = async (text) => {
 };
 const buttonMatching = (pattern) =>
   [...host.querySelectorAll("button")].find((button) => pattern.test(button.textContent));
-const submitSearch = () => {
-  host.querySelector(".identify-search")?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
-};
-
 const mountIdentifyForm = async () => {
   host = document.createElement("div");
   host.className = "rw-app";
@@ -113,11 +111,13 @@ beforeEach(async () => {
   lookupExpectedRom.mockReset();
   searchExpectedRomByName.mockReset();
   searchExpectedRomTitles.mockReset();
+  unmountFind = mountFindHost();
 });
 
 afterEach(() => {
   root?.unmount();
   host?.remove();
+  unmountFind();
 });
 
 test("a matched ROM shows its title, its evidence, and a colour-free identified marker", async () => {
@@ -221,9 +221,8 @@ test("a dropped ROM and a checksum search both show the match's hack links", asy
     status: "matched",
   }));
   await mountIdentifyForm();
-  setHashInput("3610A686");
-  submitSearch();
-  await chooseRelease("Tetris (World) (Rev 1)");
+  await searchInFind("3610A686");
+  await pickGame("Tetris (World) (Rev 1)");
   await waitFor(() => isLinked(checksumUrl));
 
   const input = host.querySelector("#identify-input-picker");
@@ -414,6 +413,8 @@ for (const [width, height] of [
       status: "matched",
     });
     await page.viewport(width, height);
+    // Only the form is measured: the shell header mounted bare has none of the app's layout around it.
+    unmountFind();
     await mountIdentifyForm();
     await selectRom("collection.zip");
     await runIdentify();
@@ -429,18 +430,9 @@ for (const [width, height] of [
   });
 }
 
-const setHashInput = (value) => {
-  const input = host.querySelector(".identify-search-input");
-  const descriptor = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), "value");
-  descriptor?.set?.call(input, value);
-  input.dispatchEvent(new Event("input", { bubbles: true }));
-};
-
-const chooseRelease = async (name) => {
-  await waitFor(() =>
-    [...host.querySelectorAll(".identify-search-result-btn")].find((button) => button.textContent.includes(name)),
-  );
-  [...host.querySelectorAll(".identify-search-result-btn")].find((button) => button.textContent.includes(name)).click();
+const searchInFind = async (value) => {
+  host.querySelector(".identify-search-open").click();
+  await typeInFind(value);
 };
 
 test("an empty form shows the ghost steps next to the ROM search", async () => {
@@ -455,10 +447,10 @@ test("the sample checksum searches and opens a match without a ROM", async () =>
   await mountIdentifyForm();
   await page.getByRole("button", { name: "Try a checksum lookup" }).click();
   await waitFor(() => lookupExpectedRom.mock.calls.length > 0);
-  expect(host.querySelector(".identify-search-input").value).toBe("46df91ad");
+  expect(findInput().value).toBe("46df91ad");
   expect(lookupExpectedRom).toHaveBeenCalledWith({ checksums: { crc32: "46df91ad" } }, expect.anything());
   expect(identifyRom).not.toHaveBeenCalled();
-  await chooseRelease("Tetris (World) (Rev 1)");
+  await pickGame("Tetris (World) (Rev 1)");
   await waitFor(() => host.querySelector("#identify-container-expected-rom"));
   expect(buttonMatching(/Try a checksum lookup/)).toBeUndefined();
 });
@@ -466,9 +458,8 @@ test("the sample checksum searches and opens a match without a ROM", async () =>
 test("a pasted checksum raises the expected-ROM card without a file", async () => {
   lookupExpectedRom.mockResolvedValue({ matches: [gbaMatch("Metroid Fusion (USA)")], status: "matched" });
   await mountIdentifyForm();
-  setHashInput("3610A686");
-  submitSearch();
-  await chooseRelease("Metroid Fusion (USA)");
+  await searchInFind("3610A686");
+  await pickGame("Metroid Fusion (USA)");
   await waitFor(() => host.querySelector("#identify-container-expected-rom"));
 
   expect(lookupExpectedRom).toHaveBeenCalledWith({ checksums: { crc32: "3610a686" } }, expect.anything());
@@ -496,9 +487,8 @@ test("a multi-component identified ROM fills every expected check group", async 
     status: "matched",
   });
   await mountIdentifyForm();
-  setHashInput("abcd1234");
-  submitSearch();
-  await chooseRelease("Disc Game (USA)");
+  await searchInFind("abcd1234");
+  await pickGame("Disc Game (USA)");
   await waitFor(() => host.querySelector("#identify-container-expected-rom"));
   const card = host.querySelector("#identify-container-expected-rom");
   expect(card).not.toBeNull();
@@ -514,109 +504,24 @@ test("a multi-component identified ROM fills every expected check group", async 
 test("text that is not a checksum searches the titles, and no title is not an answer", async () => {
   searchExpectedRomTitles.mockResolvedValue({ status: "ok", titles: [] });
   await mountIdentifyForm();
-  setHashInput("not-a-hash");
-  submitSearch();
-  await waitForText("No game in the identification data");
+  await searchInFind("not-a-hash");
+  await waitFor(() =>
+    document.querySelector(".find-empty")?.textContent.includes("No game in the identification data"),
+  );
 
   expect(lookupExpectedRom).not.toHaveBeenCalled();
   expect(searchExpectedRomTitles).toHaveBeenCalledWith("not-a-hash", expect.anything());
-  expect(host.querySelector(".identify-search-error")).not.toBeNull();
   // A non-answer never opens step 2: the hero and its ghost steps stay put.
   expect(host.querySelector(".ghost-steps")).not.toBeNull();
   expect(host.querySelector(".unified-drop-step--hero")).not.toBeNull();
 });
 
-test("reopening title results keeps the selected game visible", async () => {
-  searchExpectedRomTitles.mockResolvedValue({
-    status: "ok",
-    titles: Array.from({ length: 50 }, (_, index) => ({
-      name: `Game ${index}`,
-      platform: "Nintendo - Game Boy Advance",
-      slug: `game-${index}`,
-    })),
-  });
-  await mountIdentifyForm();
-  setHashInput("games");
-  submitSearch();
-  await waitFor(() => host.querySelectorAll('[role="option"]').length === 50);
-  const input = host.querySelector(".identify-search-input");
-  input.focus();
-  const press = (key) => input.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key }));
-  const selectedVisible = () => {
-    const selected = host.querySelector('[role="option"][aria-selected="true"]');
-    const list = host.querySelector('[role="listbox"]');
-    if (!(selected && list)) return false;
-    const row = selected.getBoundingClientRect();
-    const viewport = list.getBoundingClientRect();
-    return row.top >= viewport.top - 1 && row.bottom <= viewport.bottom + 1;
-  };
-
-  press("ArrowUp");
-  await waitFor(selectedVisible);
-  expect(host.querySelector('[role="option"][aria-selected="true"]').textContent).toContain("Game 49");
-  press("Escape");
-  await waitFor(() => !host.querySelector('[role="listbox"]'));
-  press("ArrowUp");
-  await waitFor(() => host.querySelector('[role="listbox"]'));
-  await waitFor(selectedVisible);
-  expect(host.querySelector('[role="option"][aria-selected="true"]').textContent).toContain("Game 49");
-});
-
-test.each(["Pokemon Emerald", "Metroid Fusion"])(
-  "an external title handoff reopens dismissed results for %s",
-  async (nextTitle) => {
-    const renderRequest = (id, name) => {
-      searchExpectedRomByName.mockResolvedValue({ status: "matched", matches: [gbaMatch(`${name} (USA)`)] });
-      root.render(
-        createElement(
-          RomWeaverSettingsProvider,
-          { settings: { detailedViewEnabled: true } },
-          createElement(IdentifyForm, {
-            lookupRequest: {
-              id,
-              selection: {
-                kind: "title",
-                query: name,
-                title: { name, platform: "Nintendo - Game Boy Advance", slug: "nintendo-game-boy-advance" },
-              },
-            },
-          }),
-        ),
-      );
-    };
-    await mountIdentifyForm();
-    renderRequest(1, "Metroid Fusion");
-    await waitFor(() => host.querySelector('[role="option"]'));
-    const input = host.querySelector('[role="combobox"]');
-    input.focus();
-    input.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "Escape" }));
-    await waitFor(() => !host.querySelector('[role="listbox"]'));
-    expect(input.value).toBe("Metroid Fusion");
-    input.blur();
-
-    renderRequest(2, nextTitle);
-    // The handoff calls the search before React commits the new text. The call count alone can pass before the text renders.
-    await waitFor(
-      () =>
-        searchExpectedRomByName.mock.calls.length === 2 &&
-        !host.querySelector('[aria-busy="true"]') &&
-        host.querySelector('[role="option"]')?.textContent.includes(`${nextTitle} (USA)`),
-    );
-    const nextInput = host.querySelector('[role="combobox"]');
-    expect(nextInput.value).toBe(nextTitle);
-    expect(nextInput.getAttribute("aria-expanded")).toBe("true");
-    expect(host.querySelector('[role="option"]').textContent).toContain(`${nextTitle} (USA)`);
-  },
-);
-
 test("a wrong-length checksum names the accepted lengths", async () => {
   await mountIdentifyForm();
-  setHashInput("abc123abc123");
-  submitSearch();
-  await waitForText("40 (SHA-1)");
+  await searchInFind("abc123abc123");
+  await waitFor(() => document.querySelector(".find-empty")?.textContent.includes("40 (SHA-1)"));
 
   expect(lookupExpectedRom).not.toHaveBeenCalled();
-  expect(host.querySelector(".identify-search-error")).not.toBeNull();
 });
 
 test("staging a file keeps the expectation and verifies the ROM against it", async () => {
@@ -628,9 +533,8 @@ test("staging a file keeps the expectation and verifies the ROM against it", asy
   });
   await mountIdentifyForm();
   // The staged candidate carries crc32 abcd1234, so this is the matching paste.
-  setHashInput("abcd1234");
-  submitSearch();
-  await chooseRelease("Metroid Fusion (USA)");
+  await searchInFind("abcd1234");
+  await pickGame("Metroid Fusion (USA)");
   await waitFor(() => host.querySelector("#identify-container-expected-rom"));
 
   await selectRom("other.gba");
@@ -651,9 +555,8 @@ test("a staged ROM that misses the pasted checksum faults the step", async () =>
     status: "matched",
   });
   await mountIdentifyForm();
-  setHashInput("deadbeef");
-  submitSearch();
-  await chooseRelease("Metroid Fusion (USA)");
+  await searchInFind("deadbeef");
+  await pickGame("Metroid Fusion (USA)");
   await waitFor(() => host.querySelector("#identify-container-expected-rom"));
 
   await selectRom("other.gba");

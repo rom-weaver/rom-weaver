@@ -59,7 +59,7 @@ import { chosenConvertMode } from "./convert-mode.ts";
 // back into the entry and defeats the split below.
 import { RomWeaverSettingsProvider } from "../public/react/settings-context.tsx";
 import { setActiveSelectionForm } from "../public/react/input-selection-handler.ts";
-import type { RomLookupResult, RomLookupResultRequest, RomLookupSelection } from "../public/react/use-rom-lookup.ts";
+import type { RomLookupResult, RomLookupResultRequest } from "../public/react/use-rom-lookup.ts";
 import { useUiLocalizer } from "../public/react/settings-context.tsx";
 import {
   type DropEntry,
@@ -931,10 +931,7 @@ function WebappRoot({
   const applyBench = useApplyBench(actions);
   const { markEmpty: markApplyEmpty } = applyBench;
   const [visitedViews, setVisitedViews] = useState<readonly WebappView[]>([state.currentView]);
-  const [identifyLookupRequest, setIdentifyLookupRequest] = useState<{
-    id: number;
-    selection: RomLookupSelection;
-  }>();
+  const [identifyLookupRequest, setIdentifyLookupRequest] = useState<RomLookupResultRequest>();
   const identifyLookupIdRef = useRef(0);
   const [applyRomLookupRequest, setApplyRomLookupRequest] = useState<RomLookupResultRequest>();
   const applyRomLookupIdRef = useRef(0);
@@ -1443,9 +1440,9 @@ function WebappRoot({
   }, []);
   const isViewMounted = (view: WebappView) => state.currentView === view || visitedViews.includes(view);
   const openIdentifyLookup = useCallback(
-    (selection: RomLookupSelection) => {
+    (result: RomLookupResult) => {
       identifyLookupIdRef.current += 1;
-      setIdentifyLookupRequest({ id: identifyLookupIdRef.current, selection });
+      setIdentifyLookupRequest({ id: identifyLookupIdRef.current, result });
       handleSelectTab("identify");
     },
     [handleSelectTab],
@@ -1454,6 +1451,20 @@ function WebappRoot({
     applyRomLookupIdRef.current += 1;
     setApplyRomLookupRequest({ id: applyRomLookupIdRef.current, result });
   }, []);
+  const openApplyLookup = useCallback(
+    (result: RomLookupResult, scope: "apply" | "cheats") => {
+      // The cheats page has its own address; the document's soft navigation opens it.
+      if (scope === "cheats") {
+        const link = document.createElement("a");
+        link.href = appPathHref("apply-cheats", resolvedAssetBaseUrl);
+        document.body.append(link);
+        link.click();
+        link.remove();
+      } else handleSelectTab("patcher");
+      carryIdentifyResultToApply(result);
+    },
+    [carryIdentifyResultToApply, handleSelectTab, resolvedAssetBaseUrl],
+  );
 
   const planOpenViewClaim = useCallback(
     (names: readonly { name: string }[]) => (notFound ? null : planFileClaim(state.currentView, names)),
@@ -1699,6 +1710,7 @@ function WebappRoot({
               onPreloadLog={preloadLogDialog}
               onOpenSettings={() => openSettingsTab()}
               onOpenSettingsField={openSettingsTab}
+              onApplyQuery={openApplyLookup}
               onIdentifyQuery={openIdentifyLookup}
               serviceWorkerStatus={serviceWorkerCache.serviceWorkerStatus}
               offlineProgress={previewOfflineProgress}

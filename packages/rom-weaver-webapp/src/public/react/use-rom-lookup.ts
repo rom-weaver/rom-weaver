@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { Localizer } from "../../presentation/localization/index.ts";
 import {
   type ExpectedRomTitle,
   lookupExpectedRom,
@@ -61,15 +62,6 @@ type RomLookupResult = {
   discs?: RomDisc[];
 };
 
-type RomLookupSelection =
-  | { kind: "title"; query: string; title: ExpectedRomTitle }
-  | {
-      foundBy: "checksum" | "name";
-      kind: "version";
-      match: ParsedIdentifyTitleMatch;
-      query: string;
-    };
-
 type RomLookupResultRequest = { id: number; result: RomLookupResult | undefined };
 
 type RomLookupMessages = {
@@ -121,6 +113,19 @@ const checksForMatch = (match: ParsedIdentifyTitleMatch): ParsedWeaveChecks => {
 };
 
 const matchedBy = (names: string[] | undefined) => (names ? { matchedReleases: names } : {});
+
+/* Every message the lookup reports - one catalog entry per wording, so the
+   pages and Find cannot drift apart. */
+const ROM_LOOKUP_MESSAGES = (localizer: Localizer): RomLookupMessages => ({
+  failed: localizer.message("ui.identify.searchFailed"),
+  hashInvalid: localizer.message("ui.identify.hashInvalid"),
+  hashNoMatch: localizer.message("ui.identify.hashNoMatch"),
+  hashUnavailable: localizer.message("ui.identify.hashUnavailable"),
+  nameNoMatch: localizer.message("ui.identify.nameNoMatch"),
+  nameUnavailable: localizer.message("ui.identify.nameUnavailable"),
+  tooShort: localizer.message("ui.identify.nameTooShort"),
+  versionsNoMatch: localizer.message("ui.identify.versionsNoMatch"),
+});
 
 /** Look up the other discs when the settled release is one disc of a game. */
 const useDiscSet = (
@@ -382,39 +387,6 @@ const useRomLookup = (messages: RomLookupMessages, { includeHackLinks }: { inclu
     [begin, fail, includeHackLinks, messages, onProgress, stale],
   );
 
-  /** Apply a record already selected by another app surface without repeating its search. */
-  const select = useCallback(
-    (selection: RomLookupSelection) => {
-      if (selection.kind === "title") {
-        cancel();
-        setState({ ...IDLE, text: selection.query, titles: [selection.title] });
-        void chooseTitle(selection.title);
-        return;
-      }
-      cancel();
-      const record = checksForMatch(selection.match);
-      const hash = selection.query.trim().toLowerCase();
-      const algorithm = selection.foundBy === "checksum" ? identifyHashAlgorithm(hash) : undefined;
-      setState({
-        ...IDLE,
-        result: {
-          checks: {
-            ...record,
-            checksums: {
-              ...record.checksums,
-              ...(algorithm ? { [algorithm]: hash } : {}),
-            },
-          },
-          foundBy: selection.foundBy,
-          identification: { matches: [selection.match], status: "matched" },
-          ...matchedBy(algorithm ? [selection.match.name] : undefined),
-        },
-        text: selection.query,
-      });
-    },
-    [cancel, chooseTitle],
-  );
-
   /** Carry a settled expected ROM between workflows without reading identification data again. */
   const selectResult = useCallback(
     (result: RomLookupResult) => {
@@ -452,14 +424,7 @@ const useRomLookup = (messages: RomLookupMessages, { includeHackLinks }: { inclu
   // say so instead of promising results.
   const hex = state.text.trim().toLowerCase();
   const incompleteHash = /^[0-9a-f]+$/u.test(hex) && hex.length >= MIN_HASH_LENGTH && !identifyHashAlgorithm(hex);
-  return { ...state, choose, chooseTitle, clear, incompleteHash, leaveTitle, search, select, selectResult, setText };
+  return { ...state, choose, chooseTitle, clear, incompleteHash, leaveTitle, search, selectResult, setText };
 };
 
-export {
-  checksForMatch,
-  useRomLookup,
-  type RomLookupMessages,
-  type RomLookupResult,
-  type RomLookupResultRequest,
-  type RomLookupSelection,
-};
+export { checksForMatch, ROM_LOOKUP_MESSAGES, useRomLookup, type RomLookupResult, type RomLookupResultRequest };

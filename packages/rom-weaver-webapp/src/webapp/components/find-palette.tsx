@@ -1,15 +1,20 @@
-import { Search } from "lucide-react";
+import { Search, X } from "lucide-react";
 import type { KeyboardEvent, RefObject } from "react";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { scanRemoteIndex } from "../../lib/remote/remote-index.ts";
+import type { ExpectedRomTitle } from "../../lib/apply/expected-rom-lookup.ts";
 import type { Localizer } from "../../presentation/localization/index.ts";
 import { RomSearchResultSummary } from "../../public/react/components/ds/rom-search-result-summary.tsx";
+import type { RomLookupResult } from "../../public/react/use-rom-lookup.ts";
+import { discParts } from "../../lib/identify/disc-set.ts";
 import type { FindAction, FindEntry, FindIndex, FindKind, FindResult, FindSources } from "../find-index.ts";
-import { createFindIndex, loadGuideRoutes, loadIdentifyFindEntries, searchFind } from "../find-index.ts";
+import { createFindIndex, loadGuideRoutes } from "../find-index.ts";
+import { FIND_SCOPE_LABELS, type FindScope } from "../find-scope.ts";
 import { appPathHref } from "../app-routes.ts";
 import { findSearchToken } from "../docs-search.mjs";
-import { useServerFindEntries } from "../find-server.ts";
 import { focusMainLanding } from "../focus-main.ts";
+import { type FindSearchRequest, useFindSearch } from "./use-find-search.ts";
+import { useKeyboardReturn } from "./use-keyboard-return.ts";
 
 const KIND_MESSAGE: Record<
   FindKind,
@@ -58,6 +63,31 @@ const getMovedIndex = (key: string, activeIndex: number, count: number): number 
   return null;
 };
 
+/** Rows that change what Find lists, so it stays open and keeps the keyboard up. */
+const staysInFind = ({ action }: FindEntry) =>
+  action.type === "title" || action.type === "scope" || action.type === "more";
+
+/** Keeps focus, and so the on-screen keyboard, on the box while a control is pressed. */
+const keepFocus = (event: React.MouseEvent) => event.preventDefault();
+
+const GameRow = ({ action, query }: { action: FindAction; query: string }) => {
+  if (action.type === "title") return <RomSearchResultSummary kind="title" query={query} title={action.title} />;
+  if (action.type !== "release") return null;
+  const { checksum, releases } = action;
+  const discs = releases.length > 1 ? releases.map((release) => discParts(release.name)?.disc ?? "") : undefined;
+  return (
+    <RomSearchResultSummary
+      kind="version"
+      match={releases[0] as (typeof releases)[number]}
+      query={query}
+      {...(checksum ? { checksum } : {})}
+      {...(discs ? { discs } : {})}
+    />
+  );
+};
+
+const isGame = ({ action }: FindEntry) => action.type === "title" || action.type === "release";
+
 const FindOptionContent = ({
   localizer,
   query,
@@ -68,14 +98,10 @@ const FindOptionContent = ({
   result: FindResult;
 }) => {
   const { entry } = result;
-  if (entry.action.type === "identify")
+  if (isGame(entry))
     return (
       <span className="find-identify-result identify-search-result-btn">
-        {entry.action.selection.kind === "title" ? (
-          <RomSearchResultSummary kind="title" title={entry.action.selection.title} />
-        ) : (
-          <RomSearchResultSummary kind="version" match={entry.action.selection.match} />
-        )}
+        <GameRow action={entry.action} query={query} />
       </span>
     );
   return (
@@ -110,8 +136,9 @@ const FindOption = ({
   const { entry } = result;
   const shared = {
     "aria-selected": active,
-    className: `find-option${entry.action.type === "identify" ? " is-identify" : ""}${active ? " is-active" : ""}`,
+    className: `find-option${isGame(entry) ? " is-identify" : ""}${entry.action.type === "more" ? " is-more" : ""}${active ? " is-active" : ""}`,
     id,
+    onMouseDown: staysInFind(entry) ? keepFocus : undefined,
     onPointerEnter: onHighlight,
     role: "option",
     tabIndex: -1,
@@ -135,26 +162,116 @@ const FindOption = ({
     );
   return (
     <button {...shared} onClick={onActivate} type="button">
-      {inner}
+      {entry.action.type === "more" ? entry.label : inner}
     </button>
   );
 };
 
+/** The chosen title above its releases, with the way back to the other games. */
+const ReleasesHead = ({
+  localizer,
+  onBack,
+  title,
+}: {
+  localizer: Localizer;
+  onBack: () => void;
+  title: ExpectedRomTitle;
+}) => (
+  <div className="find-head">
+    <span>{localizer.message("ui.identify.versionResults", { platform: title.platform, title: title.name })}</span>
+    <button className="btn ghost slim" onClick={onBack} onMouseDown={keepFocus} type="button">
+      {localizer.message("ui.identify.versionsBack")}
+    </button>
+  </div>
+);
+
+/** What Find says when it has no rows, and the problem or progress of a game search. */
+const FindMessage = ({
+  baseHref,
+  error,
+  localizer,
+  nothingFound,
+  note,
+  onClose,
+}: {
+  baseHref: string;
+  error: boolean;
+  localizer: Localizer;
+  nothingFound: boolean;
+  note: string;
+  onClose: () => void;
+}) => {
+  if (note)
+    return (
+      <p className="find-empty" role={error ? "alert" : undefined}>
+        {note}
+      </p>
+    );
+  if (!nothingFound) return null;
+  return (
+    <p className="find-empty">
+      {localizer.message("ui.find.empty")}.{" "}
+      <a href={appPathHref("docs", baseHref)} onClick={onClose}>
+        {localizer.message("ui.notFound.browseDocs")}
+      </a>
+    </p>
+  );
+};
+
+/** The page the search delivers its game to; a press removes it. */
+const FindChip = ({ localizer, onRemove, scope }: { localizer: Localizer; onRemove: () => void; scope: FindScope }) => {
+  const page = localizer.message(FIND_SCOPE_LABELS[scope]);
+  return (
+    <button
+      aria-label={localizer.message("ui.find.removeScope", { page })}
+      className="find-chip"
+      onClick={onRemove}
+      onMouseDown={keepFocus}
+      type="button"
+    >
+      {page}
+      <X aria-hidden="true" />
+    </button>
+  );
+};
+
+/** What a screen reader hears about the list. A lookup error is announced by its own alert. */
+const findStatus = (
+  {
+    error,
+    note,
+    results,
+    showResults,
+    nothingFound,
+  }: { error: boolean; note: string; results: FindResult[]; showResults: boolean; nothingFound: boolean },
+  localizer: Localizer,
+) => {
+  if (note) return error ? "" : note;
+  if (nothingFound) return localizer.message("ui.find.empty");
+  if (!showResults) return "";
+  const count = results.filter((result) => result.entry.action.type !== "more").length;
+  return localizer.messageCount("ui.find.resultCount", count);
+};
+
 /**
- * Find: one box that reaches every tool, setting, app surface and guide.
+ * Find: one box that reaches every tool, setting, app surface, guide and game.
  * Desktop drops it under the masthead; the phone layout pins it above the
  * dock with the input at the bottom edge and the best match right above it
  * (see find.css). The result list is a listbox driven from the input, so
  * focus never leaves the box: arrows move the active option, Enter opens it.
- * `embedded` renders the same box inside the phone's Menu sheet: the sheet
- * owns dismissal, and an empty box shows the sheet's own nav instead of results.
+ * A page chip limits it to games, delivered to that page.
+ * `embedded` renders the same box inside a container that owns dismissal: the
+ * phone's Menu sheet, where an empty box shows the sheet's own nav instead of
+ * results, or a dialog over another dialog.
  */
 const FindPalette = ({
   embedded = false,
   localizer,
   onAction,
   onClose,
+  onPick,
   open,
+  request,
   sources,
   triggerRef,
 }: {
@@ -162,36 +279,26 @@ const FindPalette = ({
   localizer: Localizer;
   onAction: (action: FindAction, entry: FindEntry) => void;
   onClose: () => void;
+  /** Takes a chosen game; `scope` is the chip it was chosen under. */
+  onPick: (scope: FindScope | null, result: RomLookupResult) => void;
   open: boolean;
+  /** A page's search field asking for its chip, and maybe a filled box. */
+  request?: FindSearchRequest | undefined;
   sources: Omit<FindSources, "localizer">;
-  triggerRef: RefObject<HTMLButtonElement | null>;
+  triggerRef: RefObject<HTMLElement | null>;
 }) => {
   const inputId = useId();
   const listId = `${inputId}-options`;
   const statusId = `${inputId}-status`;
   const paletteRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
-  const [query, setQuery] = useState("");
   const [activeEntryId, setActiveEntryId] = useState<string | null>(null);
   const [index, setIndex] = useState<FindIndex>(() => createFindIndex({ ...sources, localizer }));
-  const [identifyEntries, setIdentifyEntries] = useState<FindEntry[]>([]);
-  const hasQuery = query.trim().length > 0;
-  // An empty embedded box lists nothing: the sheet's own nav stands in, so the
-  // combobox MUST NOT announce or point at options that are not on screen.
-  const showResults = hasQuery || !embedded;
-  const serverEntries = useServerFindEntries({ identified: identifyEntries, localizer, open, query });
-  const results: FindResult[] = useMemo(
-    () =>
-      showResults
-        ? [
-            ...searchFind(index, query),
-            ...[...serverEntries, ...identifyEntries].map((entry) => ({ entry, score: Number.MAX_SAFE_INTEGER })),
-          ]
-        : [],
-    [identifyEntries, index, query, serverEntries, showResults],
-  );
+  const find = useFindSearch({ embedded, index, localizer, open, request });
+  const { hasQuery, lookup, note, query, results, scope, showResults } = find;
   const selectedResultIndex = activeEntryId ? results.findIndex((result) => result.entry.id === activeEntryId) : -1;
   const activeIndex = Math.max(0, selectedResultIndex);
+  useKeyboardReturn(inputRef, open);
 
   // The static index is rebuilt when the entries it derives from change; the
   // guides join it once their chunks land, which the first search triggers.
@@ -209,29 +316,18 @@ const FindPalette = ({
     };
   }, [hasQuery, index.guides.length, open]);
 
+  // A choice made by the lookup is the pick: hand it on and close.
+  const pickRef = useRef({ onClose, onPick, scope });
+  pickRef.current = { onClose, onPick, scope };
   useEffect(() => {
-    setIdentifyEntries([]);
-    if (!(open && hasQuery)) return undefined;
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => {
-      const identifyLabel = index.entries.find((entry) => entry.id === "tool:identify")?.label ?? "Identify ROM";
-      void loadIdentifyFindEntries(query, identifyLabel, controller.signal).then(
-        (entries) => {
-          if (!controller.signal.aborted) setIdentifyEntries(entries);
-        },
-        () => undefined,
-      );
-    }, 300);
-    return () => {
-      window.clearTimeout(timer);
-      controller.abort();
-    };
-  }, [hasQuery, index.entries, open, query]);
+    if (!lookup.result) return;
+    const pick = pickRef.current;
+    pick.onClose();
+    pick.onPick(pick.scope, lookup.result);
+  }, [lookup.result]);
 
   useEffect(() => {
     if (!open) {
-      setQuery("");
-      setIdentifyEntries([]);
       setActiveEntryId(null);
       return undefined;
     }
@@ -255,11 +351,40 @@ const FindPalette = ({
 
   const close = () => {
     onClose();
-    triggerRef.current?.focus();
+    const focusTrigger = () => triggerRef.current?.focus();
+    focusTrigger();
+    // A field behind the Menu sheet takes no focus until the closed sheet commits.
+    queueMicrotask(focusTrigger);
+  };
+  const clearOrClose = () => {
+    if (!query) return close();
+    setActiveEntryId(null);
+    find.search("");
+    inputRef.current?.focus();
+  };
+  const removeScope = () => {
+    setActiveEntryId(null);
+    find.setScope(null);
+    inputRef.current?.focus();
+  };
+  /** Acts on a row that changes what Find lists. */
+  const refine = (action: FindAction) => {
+    setActiveEntryId(action.type === "more" ? action.nextId : null);
+    if (action.type === "title") void lookup.chooseTitle(action.title);
+    else if (action.type === "more") find.showMore();
+    else if (action.type === "scope") {
+      find.setScope(action.scope);
+      find.search("");
+    }
+    inputRef.current?.focus();
   };
   const activate = (result: FindResult) => {
+    const { action } = result.entry;
+    if (staysInFind(result.entry)) return refine(action);
+    // The lookup settles the release, and the effect above delivers it.
+    if (action.type === "release") return lookup.choose(action.releases[0] as (typeof action.releases)[number]);
     // The server's matches show here, so Find stays open while the folders are read.
-    if (result.entry.action.type === "server-search") {
+    if (action.type === "server-search") {
       void scanRemoteIndex();
       inputRef.current?.focus();
       return;
@@ -268,14 +393,13 @@ const FindPalette = ({
     // A guide row is a real link and the document's soft navigation opens it;
     // dispatching a view switch as well would double-route (and on the 404
     // shell would drop the slug).
-    if (!followsLink(result.entry)) onAction(result.entry.action, result.entry);
+    if (!followsLink(result.entry)) onAction(action, result.entry);
     // The activated row is gone, so focus would fall to BODY. Dialog openers
     // restore focus themselves and external links leave the page.
-    const { type } = result.entry.action;
-    const changesPage = type === "view" || type === "identify" || type === "changelog";
+    const changesPage = action.type === "view" || action.type === "changelog";
     if (changesPage || followsLink(result.entry)) focusMainLanding();
     // The dialog about the file hands focus back where it found it.
-    else if (type === "server-file") triggerRef.current?.focus();
+    else if (action.type === "server-file") triggerRef.current?.focus();
   };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "Escape") {
@@ -283,7 +407,16 @@ const FindPalette = ({
       close();
       return;
     }
-    if (!results.length) return;
+    if (event.key === "Backspace" && scope && !query) {
+      event.preventDefault();
+      removeScope();
+      return;
+    }
+    if (results.length) onResultKey(event);
+    // Enter retries a game search that failed.
+    else if (event.key === "Enter" && scope) void lookup.search();
+  };
+  const onResultKey = (event: KeyboardEvent<HTMLInputElement>) => {
     const movedIndex = getMovedIndex(event.key, activeIndex, results.length);
     if (movedIndex !== null) {
       event.preventDefault();
@@ -296,10 +429,9 @@ const FindPalette = ({
 
   if (!open) return null;
   const label = localizer.message("ui.find.label");
-  let status = "";
-  if (showResults && results.length === 0) status = localizer.message("ui.find.empty");
-  else if (showResults) status = localizer.messageCount("ui.find.resultCount", results.length);
-  // Inside the sheet the box is a search landmark; on its own it is the dialog.
+  const nothingFound = showResults && !scope && !find.drilled && results.length === 0;
+  const status = findStatus({ error: !!lookup.error, note, nothingFound, results, showResults }, localizer);
+  // Inside a container the box is a search landmark; on its own it is the dialog.
   const frame = embedded
     ? ({ "aria-label": label, role: "search" } as const)
     : ({ "aria-label": label, id: "find-palette", role: "dialog" } as const);
@@ -307,11 +439,12 @@ const FindPalette = ({
     <div
       {...frame}
       className={embedded ? "find-palette is-embedded" : "find-palette"}
-      data-has-query={hasQuery || undefined}
+      data-has-query={hasQuery || !!scope || undefined}
       ref={paletteRef}
     >
       <div className="find-box">
         <Search aria-hidden="true" />
+        {scope ? <FindChip localizer={localizer} onRemove={removeScope} scope={scope} /> : null}
         <input
           aria-activedescendant={results.length ? optionId(listId, activeIndex) : undefined}
           aria-autocomplete="list"
@@ -321,33 +454,48 @@ const FindPalette = ({
           aria-label={label}
           autoComplete="off"
           className="find-input"
+          enterKeyHint="search"
           id={inputId}
           onChange={(event) => {
             setActiveEntryId(null);
-            setQuery(event.currentTarget.value);
+            find.type(event.currentTarget.value, !!(event.nativeEvent as InputEvent).isComposing);
           }}
+          onCompositionEnd={(event) => find.type(event.currentTarget.value, false)}
           onKeyDown={onKeyDown}
-          placeholder={localizer.message("ui.find.placeholder")}
+          placeholder={localizer.message(scope ? "ui.identify.searchPlaceholder" : "ui.find.placeholder")}
           ref={inputRef}
           role="combobox"
+          spellCheck={false}
           type="search"
           value={query}
         />
         <span aria-hidden="true" className="find-key">
           {FIND_SHORTCUT_HINT}
         </span>
+        {!embedded || hasQuery || scope ? (
+          <button
+            aria-label={localizer.message("ui.find.clearOrClose")}
+            className="find-close"
+            onClick={clearOrClose}
+            onMouseDown={keepFocus}
+            type="button"
+          >
+            <X aria-hidden="true" />
+          </button>
+        ) : null}
       </div>
       <p aria-live="polite" className="sr-only" id={statusId} role="status">
         {status}
       </p>
-      {showResults && results.length === 0 ? (
-        <p className="find-empty">
-          {localizer.message("ui.find.empty")}.{" "}
-          <a href={appPathHref("docs", index.baseHref)} onClick={onClose}>
-            {localizer.message("ui.notFound.browseDocs")}
-          </a>
-        </p>
-      ) : null}
+      {lookup.title ? <ReleasesHead localizer={localizer} onBack={lookup.leaveTitle} title={lookup.title} /> : null}
+      <FindMessage
+        baseHref={index.baseHref}
+        error={!!lookup.error}
+        localizer={localizer}
+        nothingFound={nothingFound}
+        note={note}
+        onClose={onClose}
+      />
       {showResults && results.length > 0 ? (
         <div aria-label={label} className="find-results" id={listId} role="listbox">
           {results.map((result, resultIndex) => {

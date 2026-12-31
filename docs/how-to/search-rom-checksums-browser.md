@@ -21,9 +21,9 @@ To identify a file you already have, use [Identify a ROM by checksum](identify-r
 ## Look up an existing hash
 
 1. Open a fresh [Identify page](https://rom-weaver.com/identify-rom).
-2. Paste your hash into **Identify by checksum or game name**.
-3. Wait for the lookup to finish.
-4. Select a release, even if only one result appears.
+2. Select the **Identify by checksum or game name** field. Search opens with an **Identify** label in its box.
+3. Paste your hash and wait for the lookup to finish. Only an exact match counts.
+4. Select a release, even if only one result appears. Each result shows the checksum you searched and whether it matched the headered or unheadered ROM.
 5. Read the expected ROM's **Properties**. The **Simple** header shows the console and match status; use the **Simple / Detailed** switch at the top of the panel (or in **Settings**) to turn on **Detailed** view for the **Identify** section.
 
 Paste only the letters and numbers of the hash, without a label or `0x` prefix (for example, `46df91ad`, not `CRC32: 0x46df91ad`). Uppercase and lowercase both work.
@@ -40,10 +40,12 @@ RetroAchievements (RA) hashes are also 32 characters long, so this search treats
 
 You can also paste a hash into the **Find games (by name/checksum), tools, docs, or settings...** search in the top bar (or at the bottom of **Menu** on a phone). Select a game to open its details in Identify.
 
+To limit that search to the games for one page, start your text with `identify:`, `apply:`, or `cheats:`. To search everything again, select the page label in the box, or press **Backspace** in the empty box.
+
 ## Search by game name
 
-1. Enter a game name in **Identify by checksum or game name**.
-2. Select the game, then choose its release.
+1. Select the **Identify by checksum or game name** field and enter a game name.
+2. Select the game, then choose its release. **Other games** returns to the list, and **Show more** adds more games to a long one.
 3. Read the expected checksums. Switch to **Detailed** view at the top of the panel (or in **Settings**) and open **Identify** for region and revision details.
 
 The same box finds a game by its ID, such as a disc serial (`SLUS-00594`) or a Game Boy Advance code (`BPEE`). A match shows the ID beside the console and lists the releases that carry it. Search by name if an ID finds nothing, since not every release has a recorded ID.
@@ -52,13 +54,13 @@ A multi-disc game is listed once for each release, with its disc numbers. The ex
 
 With [your own server](play-roms-from-folder-or-server.md#play-roms-from-your-own-server) set up, the game's card also includes **On your server**. It lists matching ROMs and patches from your server.
 
-Press **Escape** to close the results while keeping your search text. Press an arrow key or click the search box to reopen them.
+Select **×** once to clear your text, and again to close search. **Escape** closes it at once.
 
-To test the search without your own hash, select **Try a checksum lookup** in the empty search box, then choose the matching Tetris release.
+To test the search without your own hash, select **Try a checksum lookup** beside the field, then choose the matching Tetris release.
 
 ### Find the ROM a patch needs
 
-Apply has the same search. Use **Identify by checksum or game name** below its empty file box, or inside **ROM**, to look up the checksums and size of the release a patch needs. The search is hidden when a patch or [weave](../explanation/bundles.md) (patch bundle) already names its ROM.
+Apply has the same search. Select **Identify by checksum or game name** below its empty file box, or inside **ROM**, to look up the checksums and size of the release a patch needs. The search is hidden when a patch or [weave](../explanation/bundles.md) (patch bundle) already names its ROM.
 
 ## Check your file against a result
 
