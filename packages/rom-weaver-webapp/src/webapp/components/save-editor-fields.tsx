@@ -528,6 +528,7 @@ const SaveFieldsStep = ({
   busy,
   editing,
   error,
+  errorIsFailure,
   fieldQuery,
   onDismissError,
   onFieldQueryChange,
@@ -539,6 +540,7 @@ const SaveFieldsStep = ({
   busy: boolean;
   editing: SaveFieldEditing;
   error: string;
+  errorIsFailure: boolean;
   fieldQuery: string;
   onDismissError: () => void;
   onFieldQueryChange: (query: string) => void;
@@ -570,7 +572,7 @@ const SaveFieldsStep = ({
         </p>
       )}
       {error ? (
-        <Notice level="error" onDismiss={onDismissError}>
+        <Notice copyDetails={errorIsFailure} level="error" onDismiss={onDismissError}>
           {error}
         </Notice>
       ) : null}

@@ -317,6 +317,7 @@ describe("ApplyPatchForm - empty mount", () => {
     const { container } = renderForm({ startup: { message: "WASM boot failed", status: "error" } });
 
     expect(container.textContent).toContain("WASM boot failed");
+    expect(container.querySelector('[role="alert"] button[aria-label="Copy details"]')).not.toBeNull();
     expect(latestFakeWorkflow).toBeNull();
   });
 });

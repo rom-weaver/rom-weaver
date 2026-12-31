@@ -968,7 +968,9 @@ function ApplyWorkflowFormView({
     return (
       <section className="panel" id="rom-weaver-container">
         <div className="step-body">
-          <Notice level="error">{startup.message || localizer.message("ui.apply.loadFailed")}</Notice>
+          <Notice copyDetails level="error">
+            {startup.message || localizer.message("ui.apply.loadFailed")}
+          </Notice>
         </div>
       </section>
     );

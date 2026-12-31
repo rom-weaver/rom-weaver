@@ -632,6 +632,7 @@ describe("a guide that fails to load", () => {
     await waitFor(() =>
       expect(container.querySelector('#panel-docs [role="alert"]')?.textContent).toContain("This guide didn’t load."),
     );
+    expect(container.querySelector('#panel-docs [role="alert"] button[aria-label="Copy details"]')).not.toBeNull();
     expect(container.querySelector("#panel-docs .docs-article h1")).not.toBeNull();
     expect(reload).not.toHaveBeenCalled();
   });
