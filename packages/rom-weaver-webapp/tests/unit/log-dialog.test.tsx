@@ -299,6 +299,12 @@ describe("previous session view", () => {
   });
 });
 
+/** The app, browser and device lines that open an exported log end at the first empty line. */
+const splitExport = (text: unknown) => {
+  const [header = "", ...body] = String(text).split("\n\n");
+  return { body: body.join("\n\n"), header };
+};
+
 describe("copy feedback", () => {
   it("flashes the copied state on a trace line and clears it", async () => {
     vi.useFakeTimers();
@@ -342,9 +348,11 @@ describe("copy feedback", () => {
     fireEvent.click(container.querySelector(".log-actions .log-icon-btn") as HTMLButtonElement);
     await settle();
 
-    expect(copyToClipboard).toHaveBeenCalledWith(
-      '09:08:07.123 INFO  runner: pipeline started {"attempt":2}\n09:08:07.123 INFO  runner: done',
-    );
+    const { body, header } = splitExport(vi.mocked(copyToClipboard).mock.calls[0]?.[0]);
+    expect(body).toBe('09:08:07.123 INFO  runner: pipeline started {"attempt":2}\n09:08:07.123 INFO  runner: done');
+    expect(header).toContain(navigator.userAgent);
+    expect(header).toContain("Log: level warn, from 2024-05-04T09:08:07.123Z");
+    expect(header).not.toContain("last visit");
     expect(container.querySelector(".log-icon-btn.copied")).not.toBeNull();
   });
 });
@@ -359,10 +367,9 @@ describe("log download", () => {
 
     fireEvent.click(downloadButton(container) as HTMLButtonElement);
 
-    expect(triggerBrowserDownload).toHaveBeenCalledWith(
-      "09:08:07.123 INFO  runner: pipeline started",
-      "rom-weaver-log.txt",
-    );
+    const [text, fileName] = vi.mocked(triggerBrowserDownload).mock.calls[0] ?? [];
+    expect(splitExport(text).body).toBe("09:08:07.123 INFO  runner: pipeline started");
+    expect(fileName).toBe("rom-weaver-log.txt");
   });
 
   it("names the previous session's file", () => {
@@ -373,7 +380,7 @@ describe("log download", () => {
     fireEvent.click(downloadButton(container) as HTMLButtonElement);
 
     expect(triggerBrowserDownload).toHaveBeenCalledWith(
-      expect.stringContaining("previous run"),
+      expect.stringMatching(/from the last visit[^]*previous run/),
       "rom-weaver-previous-log.txt",
     );
   });
@@ -387,7 +394,7 @@ describe("log download", () => {
     fireEvent.click(downloadButton(container) as HTMLButtonElement);
 
     expect(triggerBrowserDownload).toHaveBeenCalledWith(
-      expect.stringContaining("/user-files/game.iso"),
+      expect.stringMatching(/^file .*\/user-files\/game\.iso$/),
       "rom-weaver-opfs.txt",
     );
   });

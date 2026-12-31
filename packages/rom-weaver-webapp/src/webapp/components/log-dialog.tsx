@@ -39,6 +39,7 @@ import { listBrowserOpfs } from "../../storage/browser/browser-opfs-cleanup.ts";
 import { LOG_LEVELS, type LogLevel } from "../../types/logging.ts";
 import { getActiveBrowserVirtualFiles, type BrowserVirtualFile } from "../../workers/protocol/browser-virtual-files.ts";
 import type { BrowserOpfsEntry } from "../../workers/protocol/browser-opfs-worker-client.ts";
+import { formatLogReportHeader } from "../log-report.ts";
 import { getLastSessionEntries, getLogEntries, type LogStoreEntry, subscribeLogEntries } from "../log-store.ts";
 import { APP_VERSION, COMMITS_SINCE_VERSION, COMMIT_HASH, DIRTY_HASH, GIT_BRANCH } from "../build-version.ts";
 import { CHANNEL_BADGE } from "../build-channel.ts";
@@ -987,7 +988,12 @@ const logExportText = (
   showingOpfs: boolean,
   entries: readonly LogStoreEntry[],
   opfsEntries: readonly StorageEntry[],
-): string => (showingOpfs ? opfsEntries.map(formatOpfsEntry).join("\n") : entries.map(formatCopyLine).join("\n"));
+  report: { lastVisit: boolean; logLevel: LogLevel },
+): string => {
+  if (showingOpfs) return opfsEntries.map(formatOpfsEntry).join("\n");
+  const header = formatLogReportHeader({ ...report, startedAt: entries[0]?.timestamp });
+  return `${header}\n\n${entries.map(formatCopyLine).join("\n")}`;
+};
 
 /**
  * Copy all and download for whichever listing the body is showing. Desktop
@@ -1942,8 +1948,11 @@ const LogDialog = ({
   }, [filter, opfsEntries]);
   const showingExport = hasExport(tab, advanced);
   const exportText = useMemo(
-    () => (showingExport ? logExportText(tab === "storage", visible, visibleOpfs) : ""),
-    [showingExport, tab, visible, visibleOpfs],
+    () =>
+      showingExport
+        ? logExportText(tab === "storage", visible, visibleOpfs, { lastVisit: showingPrevious, logLevel: currentLevel })
+        : "",
+    [currentLevel, showingExport, showingPrevious, tab, visible, visibleOpfs],
   );
   useEffect(() => {
     if (!(open && tab === "logs")) return;
