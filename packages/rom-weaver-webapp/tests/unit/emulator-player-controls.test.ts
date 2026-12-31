@@ -209,6 +209,18 @@ describe("player controls frame script", () => {
     expect(player.posted.at(-1)).toMatchObject({ state: { canChangeSpeed: false } });
   });
 
+  it.each([
+    { api: "the MediaRecorder stand-in", value: { isTypeSupported: () => false }, calls: 0 },
+    { api: "MediaRecorder", value: vi.fn(), calls: 1 },
+  ])("records only where the browser can, with $api", async ({ value, calls }) => {
+    const player = startControls();
+    const screenRecord = vi.fn();
+    Object.assign(player.emulator, { screenRecord });
+    player.window.MediaRecorder = value;
+    await player.command("record", true);
+    expect(screenRecord).toHaveBeenCalledTimes(calls);
+  });
+
   it("ignores commands that do not come from the app page", async () => {
     const player = startControls();
     await player.send({ command: "pause", kind: "player-command" }, {});
