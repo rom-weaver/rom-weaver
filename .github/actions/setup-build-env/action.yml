@@ -180,6 +180,12 @@ runs:
         restore-keys: |
           sccache-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-
 
+    # A runner starts clean, so incremental state only adds time and enlarges the caches.
+    # .config/mise.toml leaves this unset for local builds.
+    - name: Turn off incremental Cargo builds
+      shell: bash
+      run: echo "CARGO_INCREMENTAL=0" >> "$GITHUB_ENV"
+
     # GITHUB_ENV gives every later `mise run` step the selected-tool restriction.
     - name: Select mise tools
       if: inputs.tools != ''

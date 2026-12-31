@@ -108,3 +108,23 @@ test("sccache comes from the mise pin, not the old apt package", () => {
   const install = readFileSync(new URL("./install-system-dependencies.mjs", import.meta.url), "utf8");
   assert.doesNotMatch(install, /INSTALL_SCCACHE/u);
 });
+
+// sccache cannot cache incremental compilations, and a cached target would keep their state.
+test("CI builds without incremental compilation", (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "incremental-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const envFile = join(directory, "github-env");
+  const body = step("Turn off incremental Cargo builds");
+  assert.doesNotMatch(body, /^      if:/mu);
+  execFileSync("bash", ["-e", "-o", "pipefail", "-c", body.match(/^      run: (.+)$/mu)[1]], {
+    env: { ...process.env, GITHUB_ENV: envFile },
+  });
+  assert.equal(readFileSync(envFile, "utf8"), "CARGO_INCREMENTAL=0\n");
+  assertStepsInOrder("Turn off incremental Cargo builds", "Install mise-pinned tools");
+});
+
+// Any value overrides Cargo's profiles, and a mise value would also replace CI's.
+test("local builds leave CARGO_INCREMENTAL unset", () => {
+  const mise = readFileSync(new URL("../../.config/mise.toml", import.meta.url), "utf8");
+  assert.doesNotMatch(mise, /^CARGO_INCREMENTAL\b/mu);
+});

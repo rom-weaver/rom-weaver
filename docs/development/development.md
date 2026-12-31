@@ -28,7 +28,7 @@ Install these system tools before the first build:
 - [mise](https://mise.jdx.dev/installing-mise.html), which installs and pins everything in [`.config/mise.toml`](../../.config/mise.toml) - including Rust and Node.js, so neither is a prerequisite here
 - CMake, Ninja, pkg-config, Clang with libclang, and a native compiler toolchain. `mise run clippy`, `mise run ci`, and the pre-commit hook build with `--all-features`, which runs bindgen and needs libclang
 - [WASI SDK](https://github.com/WebAssembly/wasi-sdk/releases) v33 or newer for web builds
-- ccache and sccache are installed by mise at the versions pinned in `.config/mise.toml`. ccache reuses compiled C objects and sccache reuses Rust compiler results, across target directories and worktrees. The pre-commit hook's Cargo checks take dependencies from sccache. They build workspace crates incrementally, which re-checks an edited crate faster
+- ccache and sccache are installed by mise at the versions pinned in `.config/mise.toml`. ccache reuses compiled C objects and sccache reuses Rust compiler results, across target directories and worktrees. Local builds take dependencies from sccache and build workspace crates incrementally, so an edit recompiles only the changed parts of a crate. Leave `CARGO_INCREMENTAL` unset: `0` rebuilds an edited crate from scratch, and sccache exits when it is `1`
 
 On macOS with Homebrew:
 
