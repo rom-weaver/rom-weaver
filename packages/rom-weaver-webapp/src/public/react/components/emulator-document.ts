@@ -1087,15 +1087,10 @@ ${TAKE_CORE_STATE_SCRIPT}
         };
         // The dolphin core refuses a load while it is still starting, and says nothing the page can hear. It gives a
         // state from the moment it takes one, so ask until it does.
-        const coreTakesStates = (core) => {
-          const state = takeCoreState(core);
-          if (state) core._free(state.address);
-          return !!state;
-        };
         const loadUnpacked = async (bytes) => {
           const data = await unpack(bytes);
           const manager = window.EJS_emulator.gameManager;
-          if (!(await waitForCore(() => coreTakesStates(manager.Module), ${CORE_START_WAIT_MS}))) {
+          if (!(await waitForCore(() => takeCoreState(manager.Module), ${CORE_START_WAIT_MS}))) {
             throw new Error("The core did not start");
           }
           const remove = () => {

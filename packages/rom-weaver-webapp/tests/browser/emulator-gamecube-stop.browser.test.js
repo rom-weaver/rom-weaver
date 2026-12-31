@@ -56,6 +56,26 @@ const unusedMemory = (state) => {
   return longest.at + Math.floor(longest.length / 2);
 };
 
+/**
+ * Lists each state buffer the app frees. The core frees its own at the next state, and a second free corrupts its
+ * memory, which crashes the game or the browser only now and then.
+ */
+const watchStateFrees = (core) => {
+  const { _free, _save_state_info } = core;
+  const states = new Set();
+  const freed = [];
+  core._save_state_info = () => {
+    const info = _save_state_info();
+    states.add(Number(core.UTF8ToString(info).split("|")[1]));
+    return info;
+  };
+  core._free = (address) => {
+    if (states.has(address)) freed.push(address);
+    _free(address);
+  };
+  return freed;
+};
+
 const mountPlayer = (rom) => {
   addEntry({
     id: "gc",
@@ -86,6 +106,7 @@ test("Stop on a GameCube game keeps its place, and Resume returns to it", async 
   await pause(5000);
   // Restart and Load take no state from this core: it takes too long to compress for their Undo.
   expect(currentPlayer().__romWeaverTakeStopState()).toBeNull();
+  const freedStates = watchStateFrees(currentPlayer().EJS_emulator.gameManager.Module);
 
   const { data, gameName, gameLabel } = currentPlayer().__romWeaverPackStopState();
   saveIds.push(gameName);
@@ -107,6 +128,8 @@ test("Stop on a GameCube game keeps its place, and Resume returns to it", async 
   player.postMessage({ data: packed, gameId: gameName, kind: "load-state", source: "rom-weaver-emulator" }, "*");
   expect(await canStopDuringLoad).toBe(false);
   await expect.poll(() => player.__romWeaverCanStop(), { timeout: 60_000 }).toBe(true);
+  // Both the Stop state and the load have taken a state by now.
+  expect(freedStates).toEqual([]);
 
   fireEvent.click(screen.getByRole("button", { hidden: true, name: "Stop" }));
   await resume();
