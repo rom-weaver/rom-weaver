@@ -166,6 +166,6 @@ describe("activity store", () => {
     setWorkbenchActivity("extract", { saving: true, state: "running" });
     setWorkbenchActivity("extract", { state: "idle" });
     configureLogger({ level: "warn", sink: null });
-    expect(steps).toEqual(["extract: running", "extract: failed", "extract: saving the output"]);
+    expect(steps).toEqual(["run: extract: running", "run: extract: failed", "run: extract: saving the output"]);
   });
 });

@@ -30,6 +30,7 @@ import {
   removeRequestedOutputFromSearch,
   type RequestedOutput,
   removeCreatorModeFromSearch,
+  VIEW_TO_ROUTE_SLUG,
 } from "./app-routes.ts";
 import {
   localizedWorkflowSlug,
@@ -382,7 +383,7 @@ const logViewStep = () => {
   const { currentView } = webappController.getState();
   if (currentView === loggedView) return;
   loggedView = currentView;
-  logStep("page", `showing ${currentView}`);
+  logStep("page", `showing ${VIEW_TO_ROUTE_SLUG[currentView] || "home"}`);
 };
 logViewStep();
 webappController.subscribe(logViewStep);

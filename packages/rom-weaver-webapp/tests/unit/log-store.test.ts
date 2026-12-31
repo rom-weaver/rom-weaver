@@ -342,12 +342,12 @@ describe("steps in the log", () => {
     expect(messages()).toEqual(["stored the in-game save"]);
     vi.advanceTimersByTime(1000);
     save();
-    logging.logStep("page", "showing test");
+    logging.logStep("page", "showing rom-emulator");
     save();
     expect(messages()).toEqual([
       "stored the in-game save",
       "stored the in-game save",
-      "showing test",
+      "showing rom-emulator",
       "stored the in-game save",
     ]);
   });
@@ -357,8 +357,8 @@ describe("steps in the log", () => {
     logging.logStep("emulator", "started the game");
     setHidden(true);
     const stored = JSON.parse(localStorage.getItem("currentLog") ?? "[]") as { message: string }[];
-    expect(stored.map(({ message }) => message)).toEqual(["started the game", "hidden"]);
+    expect(stored.map(({ message }) => message)).toEqual(["started the game", "page hidden"]);
     setHidden(false);
-    expect(messages().at(-1)).toBe("shown again");
+    expect(messages().at(-1)).toBe("page shown again");
   });
 });

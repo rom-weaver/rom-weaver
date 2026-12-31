@@ -67,6 +67,9 @@ const notifyRunEdges = (workflowId: string, previous: WorkbenchActivity | undefi
   }
 };
 
+/** The log list hides the namespace on a phone, so the text of a step MUST make sense alone. */
+const RUN_STEPS = { done: "done", failed: "failed", running: "running", staging: "reading files" };
+
 const setWorkbenchActivity = (
   workflowId: string,
   next: Partial<WorkbenchActivity> & { state: WorkbenchActivityState },
@@ -87,7 +90,7 @@ const setWorkbenchActivity = (
   else activities.set(workflowId, merged);
   // Idle and ready follow from the visitor's own edits. The other states read, write or finish something.
   if (merged.state !== previous?.state && merged.state !== "idle" && merged.state !== "ready") {
-    logStep(workflowId, merged.saving ? "saving the output" : merged.state);
+    logStep("run", `${workflowId}: ${merged.saving ? "saving the output" : RUN_STEPS[merged.state]}`);
   }
   // Checked before the published state: a run that starts while another one runs leaves it unchanged.
   notifyRunEdges(workflowId, previous, merged);

@@ -269,7 +269,7 @@ const installLogStore = () => {
   // A phone can end a hidden page without any event, and no frame comes to write the last entries.
   if (typeof document !== "undefined")
     document.addEventListener("visibilitychange", () => {
-      logStep("page", document.hidden ? "hidden" : "shown again");
+      logStep("page", document.hidden ? "page hidden" : "page shown again");
       if (!document.hidden) return;
       flushBootRecords();
       persistCurrentLog();
