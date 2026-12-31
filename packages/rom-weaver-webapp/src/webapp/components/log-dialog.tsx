@@ -10,7 +10,6 @@ import {
   MonitorCheck,
   RefreshCw,
   RotateCcw,
-  Save,
   ScrollText,
   Settings,
   Trash2,
@@ -891,49 +890,28 @@ const ConsoleNav = ({
   );
 };
 
-/**
- * Save/restore for the settings tab, in the head beside the close button;
- * absent handlers drop their buttons. On a phone Save floats over the panel
- * instead (dialogs.css), so it needs no bar of its own.
- */
+/** Restores the defaults from the settings tab's head, beside the close button; absent without a handler. */
 const SettingsHeadActions = ({
   localizer,
   onRestoreDefaults,
-  onSaveSettings,
 }: {
   localizer: Localizer;
   onRestoreDefaults?: () => void;
-  onSaveSettings?: () => void;
-}) => {
-  if (!(onRestoreDefaults || onSaveSettings)) return null;
-  return (
+}) =>
+  onRestoreDefaults ? (
     <div className="console-head-actions settings-actions">
-      {onRestoreDefaults ? (
-        <button
-          aria-label={localizer.message("ui.settings.defaults")}
-          className="btn ghost settings-defaults"
-          onClick={onRestoreDefaults}
-          title={localizer.message("ui.settings.defaults")}
-          type="button"
-        >
-          <RotateCcw aria-hidden="true" />
-          <span className="bl">{localizer.message("ui.settings.defaults")}</span>
-        </button>
-      ) : null}
-      {onSaveSettings ? (
-        <button
-          className="btn primary settings-save"
-          onClick={onSaveSettings}
-          title={localizer.message("ui.settings.save")}
-          type="button"
-        >
-          <Save aria-hidden="true" />
-          <span className="bl">{localizer.message("ui.settings.save")}</span>
-        </button>
-      ) : null}
+      <button
+        aria-label={localizer.message("ui.settings.defaults")}
+        className="btn ghost settings-defaults"
+        onClick={onRestoreDefaults}
+        title={localizer.message("ui.settings.defaults")}
+        type="button"
+      >
+        <RotateCcw aria-hidden="true" />
+        <span className="bl">{localizer.message("ui.settings.defaults")}</span>
+      </button>
     </div>
-  );
-};
+  ) : null;
 
 /** Current-vs-previous session switch; only shown when a previous session exists. */
 const LogViewToggle = ({
@@ -1664,7 +1642,6 @@ const ConsoleHead = ({
   localizer,
   onClose,
   onRestoreDefaults,
-  onSaveSettings,
   showingExport,
   showingPrevious,
   tab,
@@ -1675,7 +1652,6 @@ const ConsoleHead = ({
   localizer: Localizer;
   onClose: () => void;
   onRestoreDefaults?: () => void;
-  onSaveSettings?: () => void;
   showingExport: boolean;
   showingPrevious: boolean;
   tab: LogDialogTab;
@@ -1688,13 +1664,7 @@ const ConsoleHead = ({
       <p className="console-description">{localizer.message(TAB_DESCRIPTIONS[tab])}</p>
     </div>
     <AdvancedSwitch advanced={advanced} id="console-advanced-phone" localizer={localizer} />
-    {tab === "settings" ? (
-      <SettingsHeadActions
-        localizer={localizer}
-        onRestoreDefaults={onRestoreDefaults}
-        onSaveSettings={onSaveSettings}
-      />
-    ) : null}
+    {tab === "settings" ? <SettingsHeadActions localizer={localizer} onRestoreDefaults={onRestoreDefaults} /> : null}
     {showingExport ? (
       <LogExportActions
         copyFeedback={copyFeedback}
@@ -1737,7 +1707,6 @@ const LogDialog = ({
   licensesHref,
   onOpenWhatsNew,
   onRestoreDefaults,
-  onSaveSettings,
   onTabChange,
   serviceWorkerStatus,
   offlineProgress = null,
@@ -1766,7 +1735,6 @@ const LogDialog = ({
   /** Opens the What's New page, which owns the full changelog. */
   onOpenWhatsNew?: () => void;
   onRestoreDefaults?: () => void;
-  onSaveSettings?: () => void;
   onTabChange?: (tab: LogDialogTab) => void;
   serviceWorkerStatus?: ServiceWorkerStatus | null;
   offlineProgress?: OfflineWarmupDisplayProgress | null;
@@ -2029,7 +1997,6 @@ const LogDialog = ({
             localizer={localizer}
             onClose={onClose}
             onRestoreDefaults={onRestoreDefaults}
-            onSaveSettings={onSaveSettings}
             showingExport={showingExport}
             showingPrevious={showingPrevious}
             tab={tab}

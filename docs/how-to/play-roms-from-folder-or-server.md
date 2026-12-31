@@ -106,7 +106,7 @@ The choices use the file's name. A `.zip` counts as a patch only when its name s
 ## Keep tested ROMs across visits
 
 1. Open **Settings** and enable **Keep tested ROMs on this device**.
-2. Select **Save**. Accept the browser's persistent-storage prompt if shown.
+2. Accept the browser's persistent-storage prompt if shown.
 3. Open a ROM in the Emulator and start the game.
 4. After keeping finishes, reload the page. Find it under **Kept ROMs**.
 5. Select **Play** to prepare the original file again and load its matching save.

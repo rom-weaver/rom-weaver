@@ -24,7 +24,9 @@ Change preferences, prepare offline assets, back up game saves, and manage local
 
 1. Open **Settings** from the navigation bar, or **Menu** → **Settings** at the bottom-right on a phone.
 2. Change the settings you want. Select the information button beside any setting to read what it does.
-3. **Theme**, **Accent**, **Emulator**, **Your server**, **Optional ROM databases**, and the **Advanced** toggle save immediately. Everything else saves when you select **Save** (or select **Defaults** to restore starting values).
+3. Every change saves as you make it. A field marked as not valid keeps its last saved value.
+
+To restore starting values, select **Defaults** and confirm. **Emulator** and **Your server** settings stay as they are.
 
 On phones, leave Settings with bottom-right **Close**, a right swipe from the left edge, or your browser's back gesture.
 
@@ -62,7 +64,7 @@ Apart from **Enable alpha tools**, no setting hides or unlocks a feature. The Sa
 
 ## Prepare for offline use
 
-1. While online, confirm **Keep an offline copy** is on in **Settings** (it starts on). If you turned it off, enable it and select **Save**. If your browser's data-saver mode is on, open **Offline app** (on a phone, **Menu** → **Offline**) and select **Download offline copy**.
+1. While online, confirm **Keep an offline copy** is on in **Settings** (it starts on). If you turned it off, enable it. If your browser's data-saver mode is on, open **Offline app** (on a phone, **Menu** → **Offline**) and select **Download offline copy**.
 2. Wait for the app's offline download to finish.
 3. Reopen **Settings** and select the **Optional ROM databases** you need. These choices download immediately.
 

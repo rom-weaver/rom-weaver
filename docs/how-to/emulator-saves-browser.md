@@ -189,7 +189,6 @@ Besides those methods, the server must allow `GET` and `PUT` with CORS. Sync als
 
 1. Open **Settings**.
 2. Clear **Store emulator saves on this device**.
-3. Select **Save**.
 
 New save states and SRAM are not stored while this setting is off. The Emulator warns about it beside the game. The player menu does not offer stored saves or save states then. Existing saves remain in **Saves & storage** until you delete them.
 

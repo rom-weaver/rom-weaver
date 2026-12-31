@@ -145,7 +145,6 @@ type ControllerOptions = {
   initialHistoryMode?: RouteHistoryMode;
   onApplySettings: (settings: ReturnType<typeof loadSettings>) => void;
   onLocalizationChange: (language: string) => void;
-  onFocusField: (fieldId: string) => void;
   onCreatorViewRequested: (options?: { fallbackOnError?: boolean }) => boolean;
   onConfirmViewLeave?: (context: { currentView: WebappView; nextView: WebappView }) => boolean;
   storage?: Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -291,20 +290,17 @@ const createWebappRootController = (options: ControllerOptions) => {
       currentView,
       draftSettings,
       nextCurrentView,
-      syncDraftSettings,
       validation,
     }: {
       currentView: WebappView;
       draftSettings?: SettingsDraftState;
       nextCurrentView: WebappView;
-      syncDraftSettings?: boolean;
       validation?: ValidationState;
     },
   ): Partial<WebappState> => {
     const nextState: Partial<WebappState> = { settings: copySettings(nextSettings) };
     if (nextCurrentView !== currentView) nextState.currentView = nextCurrentView;
     if (draftSettings) nextState.draftSettings = draftSettings;
-    if (syncDraftSettings) nextState.draftSettings = copySettings(nextSettings);
     if (validation) nextState.validation = validation;
     return nextState;
   };
@@ -313,7 +309,6 @@ const createWebappRootController = (options: ControllerOptions) => {
     nextSettings: SettingsState,
     optionsForApply?: {
       draftSettings?: SettingsDraftState;
-      syncDraftSettings?: boolean;
       syncLanguageRoute?: boolean;
       validation?: ValidationState;
     },
@@ -337,7 +332,24 @@ const createWebappRootController = (options: ControllerOptions) => {
     options.onLocalizationChange(nextSettings.language);
   };
 
-  /** Saves settings changed outside the Settings dialog, without committing its other draft edits. */
+  /** Saves a whole set of settings, and shows `draftSettings` in the Settings dialog. */
+  const saveSettingsNow = (
+    nextSettings: SettingsState,
+    draftSettings: SettingsDraftState,
+    validation: ValidationState = emptyValidation(),
+  ) => {
+    const { settings } = store.getState();
+    if (areSettingsEqual(nextSettings, settings)) {
+      setState({ draftSettings, validation });
+      return;
+    }
+    const languageChanged = nextSettings.language !== settings.language;
+    if (languageChanged) preferredLanguage = nextSettings.language;
+    persistSettings(nextSettings);
+    applyCommittedSettings(nextSettings, { draftSettings, syncLanguageRoute: languageChanged, validation });
+  };
+
+  /** Saves settings changed outside the Settings dialog, and keeps what its fields show. */
   const saveSettingNow = (
     changed: Partial<
       Pick<
@@ -397,11 +409,9 @@ const createWebappRootController = (options: ControllerOptions) => {
       return this.selectView(mode, { ...optionsForSelection, allowDisabledAlpha: true });
     },
     closeSettings() {
-      if (!store.getState().settingsDialogOpen) return;
-      setState({ settingsDialogOpen: false });
-    },
-    discardDraftSettings() {
       const state = store.getState();
+      if (!state.settingsDialogOpen) return;
+      // Every valid change is already saved, so this only drops text that was never valid.
       setState({
         draftSettings: copySettings(state.settings),
         settingsDialogOpen: false,
@@ -496,37 +506,9 @@ const createWebappRootController = (options: ControllerOptions) => {
       }
     },
     restoreDefaults() {
-      const draftSettings = getDefaultSettings();
-      // Theme and accent apply immediately everywhere else in the dialog, so resetting them does too.
       setThemePreference("auto");
-      const nextSettings = { ...copySettings(store.getState().settings), accent: draftSettings.accent };
-      persistSettings(nextSettings);
-      applyCommittedSettings(nextSettings, {
-        draftSettings,
-        validation: {
-          invalidFields: [],
-          messages: ["Defaults staged. Theme and accent reset now; save and close to apply the rest."],
-        },
-      });
-    },
-    saveDraftSettings() {
-      const state = store.getState();
-      const validation = validateSettingsDraft(state.draftSettings, state.settings);
-      if (validation.messages.length) {
-        setState({ validation });
-        if (validation.invalidFields[0]) options.onFocusField(validation.invalidFields[0]);
-        return false;
-      }
-      const languageChanged = validation.settings.language !== state.settings.language;
-      if (languageChanged) preferredLanguage = validation.settings.language;
-      persistSettings(validation.settings);
-      applyCommittedSettings(validation.settings, {
-        syncDraftSettings: true,
-        syncLanguageRoute: languageChanged,
-        validation: emptyValidation(),
-      });
-      setState({ settingsDialogOpen: false });
-      return true;
+      const nextSettings = getDefaultSettings();
+      saveSettingsNow(nextSettings, copySettings(nextSettings));
     },
     selectView(mode: string, optionsForSelection?: ViewSelectionOptions) {
       const state = store.getState();
@@ -606,7 +588,7 @@ const createWebappRootController = (options: ControllerOptions) => {
       const nextSettings = { ...copySettings(state.settings), logLevel: level };
       persistSettings(nextSettings);
       // Commit + persist + re-apply (configureLogger and the per-run logLevel
-      // both read this), while preserving any unsaved settings-panel draft.
+      // both read this), and keep what the settings fields show.
       applyCommittedSettings(nextSettings, {
         draftSettings: { ...state.draftSettings, logLevel: level },
       });
@@ -712,6 +694,7 @@ const createWebappRootController = (options: ControllerOptions) => {
     subscribe(listener: () => void) {
       return store.subscribe(listener);
     },
+    /** Shows an edit made in Settings and saves it at once. */
     updateDraftSetting(field: keyof WebappState["draftSettings"], value: string | boolean) {
       const state = store.getState();
       const currentDraft = state.draftSettings;
@@ -727,12 +710,10 @@ const createWebappRootController = (options: ControllerOptions) => {
             }
           : { ...currentDraft, [field]: value };
       const validation = validateSettingsDraft(nextDraft, state.settings);
-      setState({
-        draftSettings: nextDraft,
-        validation: validation.messages.length ? validation : emptyValidation(),
-      });
+      // A field that is not valid keeps its saved value there, so the others still save.
+      saveSettingsNow(validation.settings, nextDraft, validation.messages.length ? validation : emptyValidation());
     },
   };
 };
 
-export { areSettingsEqual, createWebappRootController };
+export { createWebappRootController };

@@ -6,7 +6,7 @@ import {
   serializeSettingsForStorage,
 } from "../../src/webapp/settings/settings-state.ts";
 
-test("saving a Settings language change on a localized route keeps the new localized URL", async () => {
+test("a Settings language change on a localized route keeps the new localized URL", async () => {
   const previousUrl = location.href;
   const previousStorage = localStorage.getItem(LOCAL_STORAGE_SETTINGS_ID);
   const stored = serializeSettingsForStorage({ ...getDefaultSettings(), language: "de" });
@@ -34,8 +34,11 @@ test("saving a Settings language change on a localized route keeps the new local
     language.dispatchEvent(new Event("change", { bubbles: true }));
     await expect.poll(() => document.querySelector("#settings-language")?.value).toBe("pt-br");
 
-    await page.elementLocator(document.querySelector(".settings-save")).click();
     await expect.poll(() => location.pathname).toBe("/pt-br/apply-rom-patches");
+    const getCloseButton = () => document.querySelector(".log-dlg .console-head .dlg-x");
+    // The locator goes by the button's name, so wait until the new language has loaded.
+    await expect.poll(() => getCloseButton()?.getAttribute("aria-label")).toBe("Fechar");
+    await page.elementLocator(getCloseButton()).click();
     await expect.poll(() => document.querySelector(".log-dlg")).toBeNull();
     expect(document.title).toContain("Patcher de ROM online");
     await expect.poll(() => canonical.getAttribute("href")).toBe("https://rom-weaver.com/pt-br/apply-rom-patches");

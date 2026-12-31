@@ -90,7 +90,6 @@ const createNoopActions = () => ({
   onReloadUpdate: () => undefined,
   onReset: () => undefined,
   onRestoreDefaults: () => undefined,
-  onSaveClose: () => undefined,
   onSelectView: () => undefined,
   onPpfUndoSessionChange: () => undefined,
   onSaveEditorSessionChange: () => undefined,
@@ -1779,7 +1778,7 @@ test("a phone console swipe closes past a quarter of the width and springs back 
   await page.viewport(1280, 900);
 });
 
-test("a phone console Close that opens the discard prompt keeps the page in place", async () => {
+test("a phone console Close keeps the page in place until the settings close", async () => {
   await page.viewport(393, 844);
   const settings = getDefaultSettings();
   const onCloseSettings = vi.fn();
