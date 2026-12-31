@@ -40,6 +40,8 @@ type EmulatorPlayerState = {
   canSaveState: boolean;
   /** The core has fast forward, slow motion and rewind. */
   canChangeSpeed: boolean;
+  /** The browser has MediaRecorder. */
+  canRecord: boolean;
   disc: number;
   discCount: number;
   rewind: boolean;
@@ -266,6 +268,8 @@ ${PLAYER_MENU_SCRIPT}
             console.warn("Could not read the EmulatorJS menus", error);
           }
         };
+        // The app page puts a stand-in object in place of a missing MediaRecorder.
+        const canRecord = () => typeof window.MediaRecorder === "function";
         const readState = () => {
           const manager = emulator.gameManager;
           const discCount = manager.getDiskCount();
@@ -283,6 +287,7 @@ ${PLAYER_MENU_SCRIPT}
               (emulator.config && emulator.config.hideSettings) || [],
               "fastForward",
             ),
+            canRecord: canRecord(),
             disc: discCount > 1 ? manager.getCurrentDisk() : 0,
             discCount: discCount > 1 ? discCount : 1,
             rewind: !!emulator.rewindEnabled,
@@ -477,7 +482,7 @@ ${TAKE_CORE_STATE_SCRIPT}
               recorder.stop();
               recorder = null;
             // Without MediaRecorder, screenRecord() throws after it starts a draw loop that never stops.
-            } else if (value && !recorder && typeof window.MediaRecorder === "function") {
+            } else if (value && !recorder && canRecord()) {
               recorder = emulator.screenRecord();
               // A paused game records a still picture, so recording starts the game.
               if (recorder && menuSession) menuSession.resume = true;

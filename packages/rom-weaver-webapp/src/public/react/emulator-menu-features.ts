@@ -400,6 +400,23 @@ const captureRows = (context: MenuContext, settings: SettingPicker): MenuRow[] =
   const shot = text("ui.player.group.screenshot");
   const recording = text("ui.player.group.recording");
   const at = (group: string, label: MessageId): Placement => ({ group, label: text(label), tab: "capture" });
+  // Built even when left out below: a setting that no section picks shows up in the core section.
+  const recordingRows: MenuRow[] = [
+    {
+      control: { checked: player?.recording === true, kind: "toggle", onChange: (on) => send("record", on) },
+      ejsName: "Start Screen Recording, Stop Screen Recording",
+      group: recording,
+      key: "record",
+      label: text("ui.player.record"),
+      needsGame: true,
+      tab: "capture",
+    },
+    ...settings.pick("screenRecordFPS", at(recording, "ui.player.setting.frameRate")),
+    ...settings.pick("screenRecordFormat", at(recording, "ui.player.setting.format")),
+    ...settings.pick("screenRecordUpscale", at(recording, "ui.player.setting.size")),
+    ...settings.pick("screenRecordVideoBitrate", at(recording, "ui.player.setting.videoQuality")),
+    ...settings.pick("screenRecordAudioBitrate", at(recording, "ui.player.setting.audioQuality")),
+  ];
   return [
     action(
       {
@@ -415,20 +432,7 @@ const captureRows = (context: MenuContext, settings: SettingPicker): MenuRow[] =
     ...settings.pick("screenshotSource", at(shot, "ui.player.setting.source")),
     ...settings.pick("screenshotFormat", at(shot, "ui.player.setting.format")),
     ...settings.pick("screenshotUpscale", at(shot, "ui.player.setting.size")),
-    {
-      control: { checked: player?.recording === true, kind: "toggle", onChange: (on) => send("record", on) },
-      ejsName: "Start Screen Recording, Stop Screen Recording",
-      group: recording,
-      key: "record",
-      label: text("ui.player.record"),
-      needsGame: true,
-      tab: "capture",
-    },
-    ...settings.pick("screenRecordFPS", at(recording, "ui.player.setting.frameRate")),
-    ...settings.pick("screenRecordFormat", at(recording, "ui.player.setting.format")),
-    ...settings.pick("screenRecordUpscale", at(recording, "ui.player.setting.size")),
-    ...settings.pick("screenRecordVideoBitrate", at(recording, "ui.player.setting.videoQuality")),
-    ...settings.pick("screenRecordAudioBitrate", at(recording, "ui.player.setting.audioQuality")),
+    ...(player?.canRecord === false ? [] : recordingRows),
   ];
 };
 

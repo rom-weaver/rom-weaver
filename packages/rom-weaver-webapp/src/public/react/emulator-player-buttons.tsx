@@ -205,7 +205,9 @@ const toolButtons = (state: BarState, actions: BarActions, localizer: Localizer)
       onClick: actions.screenshot,
       priority: 12,
     },
-    {
+  );
+  if (player?.canRecord !== false) {
+    buttons.push({
       caption: localizer.message("ui.player.bar.record"),
       icon: CircleDot,
       id: "record",
@@ -213,7 +215,9 @@ const toolButtons = (state: BarState, actions: BarActions, localizer: Localizer)
       onClick: actions.record,
       pressed: player?.recording === true,
       priority: 14,
-    },
+    });
+  }
+  buttons.push(
     {
       caption: localizer.message("ui.player.bar.pad"),
       icon: Joystick,
