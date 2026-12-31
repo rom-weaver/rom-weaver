@@ -1863,7 +1863,7 @@ const createEmulatorDocument = (
       } catch (error) {
         console.warn('Could not configure the EmulatorJS audio session', error);
       }
-      // EmulatorJS calls MediaRecorder.isTypeSupported while it starts a game, and fails without the API.
+      // EmulatorJS calls MediaRecorder.isTypeSupported while it starts a game, and fails when MediaRecorder is missing.
       if (!window.MediaRecorder) window.MediaRecorder = { isTypeSupported: () => false };
       EJS_DEBUG_XX = false;
       EJS_threads = ${threads};

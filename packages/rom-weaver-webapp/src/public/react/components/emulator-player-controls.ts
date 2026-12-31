@@ -480,7 +480,7 @@ ${TAKE_CORE_STATE_SCRIPT}
             if (!value && recorder) {
               recorder.stop();
               recorder = null;
-            // Without the API, screenRecord() throws after it starts a draw loop that never stops.
+            // Without MediaRecorder, screenRecord() throws after it starts a draw loop that never stops.
             } else if (value && !recorder && typeof window.MediaRecorder === "function") {
               recorder = emulator.screenRecord();
               // A paused game records a still picture, so recording starts the game.
