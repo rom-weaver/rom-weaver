@@ -554,6 +554,7 @@ const FindPalette = ({
   localizer,
   onAction,
   onClose,
+  onLeave,
   onPick,
   open,
   request,
@@ -564,6 +565,8 @@ const FindPalette = ({
   localizer: Localizer;
   onAction: (action: FindAction, entry: FindEntry) => void;
   onClose: () => void;
+  /** Also called when a row or link closes Find to open something else. */
+  onLeave?: () => void;
   /** Takes a chosen game; `scope` is the chip it was chosen under. */
   onPick: (scope: FindScope | null, result: RomLookupResult) => void;
   open: boolean;
@@ -593,8 +596,12 @@ const FindPalette = ({
     // A field behind the Menu sheet takes no focus until the closed sheet commits.
     queueMicrotask(focusTrigger);
   };
+  const leave = () => {
+    onClose();
+    onLeave?.();
+  };
   const activate = (result: FindResult) =>
-    activateResult(result, { find, inputRef, onAction, onClose, setActiveEntryId, triggerRef });
+    activateResult(result, { find, inputRef, onAction, onClose: leave, setActiveEntryId, triggerRef });
 
   if (!open) return null;
   const label = localizer.message("ui.find.label");
@@ -633,7 +640,7 @@ const FindPalette = ({
         localizer={localizer}
         nothingFound={nothingFound}
         note={note}
-        onClose={onClose}
+        onClose={leave}
       />
       {showResults && results.length > 0 ? (
         <FindResults

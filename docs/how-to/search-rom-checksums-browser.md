@@ -23,7 +23,7 @@ To identify a file you already have, use [Identify a ROM by checksum](identify-r
 1. Open a fresh [Identify page](https://rom-weaver.com/identify-rom).
 2. Select the **Identify by checksum or game name** field. Search opens with an **Identify** label in its box.
 3. Paste your hash and wait for the lookup to finish. Only an exact match counts.
-4. Select a release, even if only one result appears. Each result shows the checksum you searched and whether it matched the headered or unheadered ROM.
+4. Select a release, even if only one result appears. Each result shows the checksum you searched. An NES release that lists both a headered and an unheadered ROM also says which of the two your hash matched.
 5. Read the expected ROM's **Properties**. The **Simple** header shows the console and match status; use the **Simple / Detailed** switch at the top of the panel (or in **Settings**) to turn on **Detailed** view for the **Identify** section.
 
 Paste only the letters and numbers of the hash, without a label or `0x` prefix (for example, `46df91ad`, not `CRC32: 0x46df91ad`). Uppercase and lowercase both work.

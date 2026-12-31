@@ -1,4 +1,4 @@
-import { createElement } from "react";
+import { createElement, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { page, userEvent } from "vitest/browser";
 import { findInput, gameRows, mountFindHost, pickGame, typeInFind } from "./find-host.js";
@@ -27,6 +27,7 @@ const { RomExpectationCard, RomSearchField } =
   await import("../../src/public/react/components/ds/rom-expectation-card.tsx");
 const { ROM_LOOKUP_MESSAGES, useRomLookup } = await import("../../src/public/react/use-rom-lookup.ts");
 const { useUiLocalizer } = await import("../../src/public/react/settings-context.tsx");
+const { AddCheatsDialog } = await import("../../src/public/react/components/cheat-database-section.tsx");
 
 const FUSION = { name: "Metroid Fusion", platform: "Nintendo - Game Boy Advance", slug: "nintendo-game-boy-advance" };
 const ZERO_MISSION = {
@@ -72,6 +73,21 @@ const SearchHarness = () => {
       : null,
     createElement(RomSearchField, { localizer, lookup, scope: "apply" }),
   );
+};
+
+const CheatsDialogHarness = () => {
+  const [open, setOpen] = useState(true);
+  return createElement(AddCheatsDialog, {
+    addedIds: new Set(),
+    gamePicker: createElement(SearchHarness),
+    onAdd: () => undefined,
+    onClose: () => setOpen(false),
+    onRemove: () => undefined,
+    open,
+    records: [],
+    stackCount: 0,
+    title: "Cheats",
+  });
 };
 
 let root;
@@ -262,4 +278,23 @@ test("a search field inside a dialog gets Find over that dialog, above the keybo
   } finally {
     await page.viewport(1280, 900);
   }
+});
+
+test.each([
+  ["a game", "metroid", () => pickGame("Metroid Fusion")],
+  ["a row", "settings", async () => (await waitFor(() => document.querySelector(".find-option"))).click()],
+])("leaving a dialog's Find through %s closes that dialog", async (_, query, leave) => {
+  searchExpectedRomTitles.mockResolvedValue({ status: "ok", titles: [FUSION] });
+  searchExpectedRomByName.mockResolvedValue({ status: "ok", matches: [match("Metroid Fusion (USA)")] });
+  root.render(createElement(CheatsDialogHarness));
+  await waitFor(() => document.querySelector("dialog:modal") && getField());
+  await openFind();
+  (await waitFor(() => document.querySelector(".find-chip"))).click();
+  await waitFor(() => !document.querySelector(".find-chip"));
+  await typeInFind(query);
+  await leave();
+  // A title lists its releases first; picking one is what leaves.
+  if (query === "metroid") await pickGame("Metroid Fusion (USA)");
+  await waitFor(() => !document.querySelector(".find-modal"));
+  await waitFor(() => !document.querySelector("dialog:modal"));
 });

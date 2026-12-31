@@ -24,6 +24,7 @@ const FindDialog = ({
         localizer={localizer}
         onAction={onAction}
         onClose={find.clear}
+        onLeave={find.closeHostDialog}
         onPick={find.pickGame}
         open
         request={find.dialogRequest}

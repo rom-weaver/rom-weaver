@@ -60,17 +60,26 @@ const useScopedFind = ({
   useEffect(() => {
     if (sheetRequest && !isShellFindOpen) clear();
   }, [clear, isShellFindOpen, sheetRequest]);
+  /** A dialog's Find that leaves MUST close that dialog, which would stay modal over whatever opens. */
+  const closeHostDialog = () => {
+    dialogRequest?.trigger.closest("dialog")?.dispatchEvent(new Event("cancel", { cancelable: true }));
+  };
   /** Delivers a picked game to the chip's page; the field that asked keeps the reader where they are. */
   const pickGame = (scope: FindScope | null, result: RomLookupResult) => {
-    if (request && request.scope === scope) request.deliver(result);
-    else if (scope === "apply" || scope === "cheats") onApplyQuery?.(result, scope);
+    if (request && request.scope === scope) {
+      request.deliver(result);
+      // A dialog hands focus back itself as it closes.
+      if (!dialogRequest) focusMainLanding();
+      return;
+    }
+    closeHostDialog();
+    if (scope === "apply" || scope === "cheats") onApplyQuery?.(result, scope);
     else onIdentifyQuery?.(result);
-    // A dialog hands focus back itself as it closes.
-    if (!dialogRequest) focusMainLanding();
+    focusMainLanding();
   };
   /** What gets focus as the shell's Find closes: the field that asked, else its usual opener. */
   const returnFocusRef = (opener: RefObject<HTMLElement | null>) => (sheetRequest ? triggerRef : opener);
-  return { clear, dialogRequest, pickGame, returnFocusRef, sheetRequest, triggerRef };
+  return { clear, closeHostDialog, dialogRequest, pickGame, returnFocusRef, sheetRequest, triggerRef };
 };
 
 export { useScopedFind };

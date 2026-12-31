@@ -5,6 +5,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { RomWeaverSettingsProvider } from "../../../src/public/react/settings-context.tsx";
 import { Masthead } from "../../../src/webapp/components/shell.tsx";
 import type { WorkflowTab } from "../../../src/webapp/components/shell.tsx";
+import * as findIndex from "../../../src/webapp/find-index.ts";
 import { requestFind } from "../../../src/webapp/find-scope.ts";
 
 const identifyMocks = vi.hoisted(() => ({
@@ -283,6 +284,21 @@ describe("Find", () => {
 
     expect(container.querySelectorAll(".find-option:not(.is-identify)")).toHaveLength(0);
     expect(container.querySelectorAll(".find-option.is-identify")).toHaveLength(1);
+  });
+
+  it("does not search again while the arrows move the selection", async () => {
+    const searchFind = vi.spyOn(findIndex, "searchFind");
+    const { container } = render(withSettings(<Masthead {...props} />));
+    fireEvent.keyDown(document, { key: "/" });
+    fireEvent.change(findInput(container), { target: { value: "apply" } });
+    // Server and identify entries and the guides settle first: each is a reason to search again.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 1000)));
+    const searches = searchFind.mock.calls.length;
+    expect(searches).toBeGreaterThan(0);
+    fireEvent.keyDown(findInput(container), { key: "ArrowDown" });
+    fireEvent.keyDown(findInput(container), { key: "ArrowDown" });
+    expect(searchFind.mock.calls.length).toBe(searches);
+    searchFind.mockRestore();
   });
 
   it("keeps a keyboard selection when identify results arrive", async () => {

@@ -9,6 +9,7 @@ import { useServerFindEntries } from "../find-server.ts";
 const UNSCOPED_GAME_LIMIT = 4;
 /** Games a chip lists at first, and how many "Show more" adds. */
 const SCOPED_GAME_PAGE = 10;
+const NO_ENTRIES: readonly FindEntry[] = [];
 
 type FindSearchRequest = { id: number; scope: FindScope; query?: string };
 
@@ -135,22 +136,24 @@ const useFindSearch = ({
   let limit = scope ? shown : UNSCOPED_GAME_LIMIT;
   // A title's releases are all listed: "Show more" adds games, not releases.
   if (drilled) limit = games.length;
-  const visibleGames = games.slice(0, limit);
+  const visibleGames = useMemo(() => games.slice(0, limit), [games, limit]);
   const serverEntries = useServerFindEntries({
-    identified: gamesOnly ? [] : visibleGames,
+    identified: gamesOnly ? NO_ENTRIES : visibleGames,
     localizer,
     open,
     query: gamesOnly ? "" : query,
   });
 
-  let results: FindResult[] = [];
-  if (gamesOnly) results = asResults(gameRows(games, limit, localizer));
-  else if (showResults)
-    results = [
+  // The guide text search is too slow to repeat on every hover, arrow key or progress tick.
+  const results = useMemo((): FindResult[] => {
+    if (gamesOnly) return asResults(gameRows(games, limit, localizer));
+    if (!showResults) return [];
+    return [
       ...asResults(scopeOffers(query, localizer)),
       ...searchFind(index, query),
       ...asResults([...serverEntries, ...visibleGames]),
     ];
+  }, [games, gamesOnly, index, limit, localizer, query, serverEntries, showResults, visibleGames]);
   const note = gamesOnly ? gameNote(lookup, query, visibleGames.length, localizer) : "";
 
   return { ...find, drilled, hasQuery, note, results, showResults };
