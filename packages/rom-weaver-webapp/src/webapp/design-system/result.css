@@ -557,6 +557,15 @@
 .rw-app .emulator-offer-slot:not(:empty) + .emulator-toast {
   margin-block-start: 0;
 }
+/* The menu fills a player this narrow. A message or notice from before it waits behind it. */
+@container emulator-player (max-width: 52.5rem) {
+  .rw-app .emulator-toast.is-behind-menu {
+    visibility: hidden;
+  }
+  .rw-app .emulator-player-stage.has-menu .emulator-save-offer {
+    pointer-events: none;
+  }
+}
 .rw-app .emulator-toast-card {
   display: flex;
   gap: var(--sp-s);

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { join } from "./components/ds/cx.ts";
 import { EmulatorDismissButton } from "./components/emulator-dismiss-button.tsx";
+import { EMULATOR_STATES_CHANGED_EVENT } from "../../storage/browser/emulator-state-slots.ts";
 import { useUiLocalizer } from "./settings-context.tsx";
 import { useLatestRef } from "./use-latest-ref.ts";
 
@@ -41,14 +43,39 @@ const usePlayerToast = (game: string | undefined) => {
   useEffect(() => {
     if (undoable.current && undoable.current.game !== game) hideToast();
   }, [game, hideToast]);
+  // An Undo would write over a state that was imported after it.
+  useEffect(() => {
+    const changed = (event: Event) => {
+      const { detail } = event as CustomEvent<{ gameId: string; isImported?: boolean }>;
+      if (detail.isImported && detail.gameId === game) hideToast();
+    };
+    window.addEventListener(EMULATOR_STATES_CHANGED_EVENT, changed);
+    return () => window.removeEventListener(EMULATOR_STATES_CHANGED_EVENT, changed);
+  }, [game, hideToast]);
   useEffect(() => () => clearTimeout(timer.current), []);
   return { hideToast, showToast, toast: toast?.game === game ? toast : undefined };
 };
 
-const PlayerToastView = ({ toast, onDone }: { toast: PlayerToast | undefined; onDone: () => void }) => {
+/** Whether the message was there before `menu` opened. A message about something done in the menu was not. */
+const useIsToastBehindMenu = (menu: object | undefined, toast: PlayerToast | undefined) => {
+  const opened = useRef({ lastId: 0, menu });
+  if (opened.current.menu !== menu) opened.current = { lastId: toast?.id ?? 0, menu };
+  return Boolean(menu && toast && toast.id <= opened.current.lastId);
+};
+
+const PlayerToastView = ({
+  isBehindMenu = false,
+  toast,
+  onDone,
+}: {
+  /** A menu that fills the player hides the message until it closes. */
+  isBehindMenu?: boolean;
+  toast: PlayerToast | undefined;
+  onDone: () => void;
+}) => {
   const localizer = useUiLocalizer();
   return (
-    <div className="emulator-toast" role="status">
+    <div className={join("emulator-toast", isBehindMenu && "is-behind-menu")} role="status">
       {toast ? (
         <div className="emulator-toast-card" key={toast.id}>
           <span>{toast.text}</span>
@@ -73,4 +100,4 @@ const PlayerToastView = ({ toast, onDone }: { toast: PlayerToast | undefined; on
   );
 };
 
-export { PlayerToastView, usePlayerToast };
+export { PlayerToastView, useIsToastBehindMenu, usePlayerToast };

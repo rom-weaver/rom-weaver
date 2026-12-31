@@ -40,8 +40,6 @@ vi.mock("../../../src/storage/browser/emulator-saves.ts", async (importOriginal)
   deleteEmulatorStateSlot,
   listEmulatorStateSlots,
   addEmulatorRecentSave: saved.add,
-  announceEmulatorStates: (gameId: string) =>
-    window.dispatchEvent(new CustomEvent("rom-weaver-emulator-states-changed", { detail: { gameId, ok: true } })),
   deleteEmulatorRecentSave: saved.remove,
   flushEmulatorPlayerSave: saved.flush,
   listEmulatorRecentSaves: saved.list,

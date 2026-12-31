@@ -30,6 +30,10 @@ vi.mock("../../../src/public/react/emulator-download.ts", async (importOriginal)
   ...(await importOriginal<typeof import("../../../src/public/react/emulator-download.ts")>()),
   exportSaveBytes: exportedSave,
 }));
+// The real conversion runs in the WASM worker.
+vi.mock("../../../src/platform/browser/browser-save-convert-api.ts", () => ({
+  convertSaves: async ({ files }: { files: File[] }) => ({ files, warnings: [] }),
+}));
 const failStopWrite = vi.hoisted(() => ({ reason: undefined as Error | undefined }));
 vi.mock("../../../src/public/react/emulator-game-urls.ts", () => ({
   createEmulatorGameUrl: () => "blob:game",
@@ -362,6 +366,36 @@ describe("Stop", () => {
     expect(document.querySelector("iframe")).toBeNull();
     fireEvent.click(screen.getByRole("button", { hidden: true, name: "Start from the beginning" }));
     expect(await findFrame()).toBeTruthy();
+  });
+
+  it.each([
+    {
+      change: "a save state is imported",
+      run: () => importEmulatorSavePart({ data: new Uint8Array([4]), part: "state", sha1: SHA1, slot: 2 }),
+    },
+    {
+      change: "a dropped save restarts the game",
+      run: async () => {
+        const input = document.querySelector('.emulator-test-view input[type="file"]') as HTMLInputElement;
+        const files = [new File([new Uint8Array([4, 5])], "game.srm")];
+        fireEvent.change(input, { target: { files } });
+      },
+    },
+  ])("drops an Undo from before $change", async ({ run }) => {
+    openView();
+    const { frame } = await play();
+    act(() => {
+      const state = { canSaveState: true, disc: 0, discCount: 1 };
+      const data = { gameId: SHA1, kind: "player-state", source: "rom-weaver-emulator", state };
+      window.dispatchEvent(new MessageEvent("message", { data, source: frame.contentWindow }));
+    });
+    fireEvent.click(screen.getByRole("button", { hidden: true, name: "Restart" }));
+    const findUndo = () => screen.queryByRole("button", { hidden: true, name: "Undo" });
+    expect(findUndo()).toBeTruthy();
+    await act(async () => {
+      await run();
+    });
+    await waitFor(() => expect(findUndo()).toBeNull());
   });
 
   it("applies restart-only settings on Start from the beginning after Stop", async () => {

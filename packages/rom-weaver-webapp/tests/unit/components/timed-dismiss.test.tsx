@@ -98,24 +98,32 @@ describe("a notice that closes by itself", () => {
     expect(onDismiss).toHaveBeenCalledOnce();
   });
 
-  it("waits while an idle fullscreen player fades it out", async () => {
+  it.each([
+    { hidden: "an idle fullscreen player fades it out", name: "data-idle", on: "", testId: "player" },
+    { hidden: "the menu covers it", name: "class", on: "emulator-player-stage has-menu", testId: "stage" },
+  ])("waits while $hidden", async ({ name, on, testId }) => {
     render(
       <div className="emulator-player-shell" data-testid="player">
-        <Row subject="copied" />
+        <div className="emulator-player-stage" data-testid="stage">
+          <Row subject="copied" />
+        </div>
       </div>,
     );
-    const player = screen.getByTestId("player");
+    const target = screen.getByTestId(testId);
+    const before = target.getAttribute(name);
     const row = screen.getByTestId("row");
-    const setIdle = async (isIdle: boolean) => {
-      row.style.pointerEvents = isIdle ? "none" : "";
-      player.toggleAttribute("data-idle", isIdle);
+    const setHidden = async (isHidden: boolean) => {
+      row.style.pointerEvents = isHidden ? "none" : "";
+      if (isHidden) target.setAttribute(name, on);
+      else if (before === null) target.removeAttribute(name);
+      else target.setAttribute(name, before);
       await act(() => vi.advanceTimersByTimeAsync(0));
     };
     wait(3000);
-    await setIdle(true);
+    await setHidden(true);
     wait(60_000);
     expect(onDismiss).not.toHaveBeenCalled();
-    await setIdle(false);
+    await setHidden(false);
     wait(9990);
     expect(onDismiss).not.toHaveBeenCalled();
     wait(10);

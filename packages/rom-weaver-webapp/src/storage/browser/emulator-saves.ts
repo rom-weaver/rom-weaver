@@ -1752,6 +1752,7 @@ const writeEmulatorSave = async (record: EmulatorSaveRecord): Promise<void> => {
 const storeImportedEmulatorSave = async (record: EmulatorSaveRecord): Promise<EmulatorSaveRecord> => {
   if (record.gameId === PS2_MEMORY_CARD_ID && record.sram) assertPs2MemoryCard(record.sram);
   await writeEmulatorSave(record);
+  announceImportedStates(record.gameId);
   return record;
 };
 
@@ -1965,9 +1966,10 @@ const importEmulatorSavePart = async ({
     });
     const record = await readEmulatorSave(gameId);
     if (!record) throw new Error("The imported save state was not stored.");
+    announceImportedStates(gameId);
     return record;
   }
-  return updatePart(
+  const record = await updatePart(
     part,
     {
       data: bytes,
@@ -1977,6 +1979,8 @@ const importEmulatorSavePart = async ({
     },
     { preserveMetadata: true, markStopOutdated: true },
   );
+  announceImportedStates(gameId);
+  return record;
 };
 
 /**
@@ -2431,6 +2435,9 @@ const announce = (name: string, detail: Record<string, unknown>) => {
 /** The views of a game listen for its own ID. They also do so while its saves go to a conflicting copy. */
 const announceSaves = (gameId: string) =>
   announce(EMULATOR_SAVES_CHANGED_EVENT, { gameId: gameId.replace(CONFLICTING_COPY, "") });
+/** Like [announceEmulatorStates], for a save that came from a file and replaced what the player knew. */
+const announceImportedStates = (gameId: string) =>
+  announce(EMULATOR_STATES_CHANGED_EVENT, { gameId, isImported: true, ok: true });
 /** Tells every view of a game that its stored states changed. */
 const announceEmulatorStates = (gameId: string) => announce(EMULATOR_STATES_CHANGED_EVENT, { gameId, ok: true });
 

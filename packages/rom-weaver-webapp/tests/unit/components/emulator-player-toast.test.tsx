@@ -1,7 +1,11 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { PlayerToastView, usePlayerToast } from "../../../src/public/react/emulator-player-toast.tsx";
+import {
+  PlayerToastView,
+  useIsToastBehindMenu,
+  usePlayerToast,
+} from "../../../src/public/react/emulator-player-toast.tsx";
 import { RomWeaverSettingsProvider } from "../../../src/public/react/settings-context.tsx";
 
 afterEach(() => {
@@ -64,6 +68,29 @@ it("does not bring an Undo back when its game is loaded again", () => {
   rerender({ game: "second" });
   rerender({ game: "first" });
   expect(result.current.toast).toBeUndefined();
+});
+
+it("puts a message behind a menu that opens after it, until the menu closes", () => {
+  vi.useFakeTimers();
+  const { rerender, result } = renderHook(
+    ({ menu }: { menu?: object }) => {
+      const toast = usePlayerToast("game");
+      return { ...toast, isBehind: useIsToastBehindMenu(menu, toast.toast) };
+    },
+    { initialProps: {} },
+  );
+  act(() => result.current.showToast("Saved to slot 1", vi.fn()));
+  expect(result.current.isBehind).toBe(false);
+  rerender({ menu: {} });
+  expect(result.current.isBehind).toBe(true);
+  // A message about something done in the menu shows over it, and the older one goes back behind it.
+  act(() => result.current.showToast("Saved a screenshot"));
+  expect(result.current.isBehind).toBe(false);
+  wait(10_000);
+  expect(result.current.toast?.text).toBe("Saved to slot 1");
+  expect(result.current.isBehind).toBe(true);
+  rerender({});
+  expect(result.current.isBehind).toBe(false);
 });
 
 it("closes a message with an Undo from its own button, without undoing", () => {

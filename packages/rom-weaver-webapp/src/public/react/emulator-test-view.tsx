@@ -725,7 +725,7 @@ const EmulatorTestView = ({
   const playerToast = usePlayerToast(saveId);
   // A ref, because a language change MUST NOT register the running player again.
   const localizerRef = useLatestRef(localizer);
-  const { showToast } = playerToast;
+  const { hideToast, showToast } = playerToast;
   // A save that did not sync, whether while playing or just before this player mounted.
   useEffect(() => {
     const show = () => {
@@ -1177,10 +1177,12 @@ const EmulatorTestView = ({
       setSaveWarnings({ gameId: game.id, list: save.warnings, revision });
       setError(null);
       beforeRestart();
+      // An Undo would bring back the save that this one replaces.
+      hideToast();
       restartCurrentGameWithSave(game.id);
       return true;
     },
-    [busy, loadedGameRef, setPreviewOnlyGameId, setSaveWarnings],
+    [busy, hideToast, loadedGameRef, setPreviewOnlyGameId, setSaveWarnings],
   );
   const attachDroppedMsu1 = useCallback(
     (msu1Files: File[]) => {
@@ -1382,6 +1384,8 @@ const EmulatorTestView = ({
   /** A chosen save restarts the player, and the offer that led to it is reported. */
   const restartWithChangedSave = (entryId: string) => {
     saveReport.expectOfferRestart(entryId);
+    // An Undo would bring back the save that this one replaces.
+    hideToast();
     restartCurrentGameWithSave(entryId);
   };
   const unloadGame = () => {
