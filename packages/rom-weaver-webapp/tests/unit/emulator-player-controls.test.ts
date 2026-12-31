@@ -219,6 +219,9 @@ describe("player controls frame script", () => {
     player.window.MediaRecorder = value;
     await player.command("record", true);
     expect(screenRecord).toHaveBeenCalledTimes(calls);
+    await player.command("menu-data");
+    const states = player.posted.filter((message) => message.kind === "player-state");
+    expect(states.at(-1)).toMatchObject({ state: { canRecord: calls === 1 } });
   });
 
   it("ignores commands that do not come from the app page", async () => {
