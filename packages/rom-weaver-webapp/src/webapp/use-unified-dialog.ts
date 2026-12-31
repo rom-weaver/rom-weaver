@@ -86,8 +86,8 @@ const useUnifiedDialog = (actions: WebappRootProps["actions"], state: WebappRoot
   const showTab = useCallback(
     (tab: LogDialogTab, fromHistory = false) => {
       preloadLogDialog();
-      // Reaching Settings MUST refresh its fields exactly the way the gear does,
-      // or the panel would edit stale ones.
+      // Reaching Settings MUST refresh its fields exactly as the gear does.
+      // Otherwise the panel would edit stale ones.
       if (tab === "settings") {
         preloadSettingsPanel();
         settingsCloseArmedRef.current = false;

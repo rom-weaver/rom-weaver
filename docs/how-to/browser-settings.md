@@ -32,7 +32,7 @@ On phones, leave Settings with bottom-right **Close**, a right swipe from the le
 
 <a id="open-a-section-on-a-phone"></a>
 
-To jump to a group of settings, select its name under **Settings** at the side, or along the top on a phone.
+Select a group under **Settings** at the side, or along the top on a phone. That jumps to the group.
 
 On a computer, **Offline app** and **Saves & storage** sit beside Settings, and **Find** is in the top bar. On a phone, **Menu** holds separate entries for **Settings**, **Offline** (opens **Offline app**), **Storage** (opens **Saves & storage**), and **Find**.
 

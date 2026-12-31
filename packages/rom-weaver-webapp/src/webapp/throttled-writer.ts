@@ -1,4 +1,4 @@
-/** Writes a value at once, then at most once per interval, always ending on the latest one. */
+/** Writes at once, then at most once per interval, always ending on the latest value. */
 const createThrottledWriter = <T>(write: (value: T) => void, intervalMs: number) => {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let waiting: { value: T } | null = null;

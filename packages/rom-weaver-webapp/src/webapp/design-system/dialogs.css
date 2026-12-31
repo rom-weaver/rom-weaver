@@ -172,8 +172,8 @@
 .rw-app .log-dlg .dock {
   display: none;
 }
-/* The tabs join the sidebar's own column, so the open Settings tab's groups can
-   sit right under it. */
+/* The tabs join the sidebar's own column.
+   The open Settings tab's groups can sit right under it. */
 .rw-app .console-tabs {
   display: contents;
 }
@@ -1478,8 +1478,8 @@
 .rw-app .gtitle .info {
   margin-inline-start: 8px;
 }
-/* On the settings panel a group has no plate: its title and the lines between
-   its rows hold it together. */
+/* On the settings panel a group has no plate.
+   Its title and the lines between its rows hold it together. */
 .rw-app .settings-panel > .setgroup {
   padding: 0;
   margin-block-end: var(--sp-xl);

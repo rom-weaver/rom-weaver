@@ -642,7 +642,7 @@ const renderWebappRoot = (): undefined => {
     actions: {
       onCancelConfirmation: () => closeConfirmationDialog(false),
       onCloseSettings: () => {
-        // Back closes Settings under an open question, which must not stay answerable.
+        // Back closes Settings under an open question, which MUST NOT stay answerable.
         if (resolvePendingConfirmation) closeConfirmationDialog(false);
         webappController.closeSettings();
       },

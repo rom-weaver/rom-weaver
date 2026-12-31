@@ -6,7 +6,7 @@ type SettingsSection = { id: string; title: string };
 
 const HAND_SCROLL_EVENTS = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
 
-/** Slack below the pane's top edge within which a group already counts as the one being read. */
+/** Slack below the pane's top edge; a group within it is the one being read. */
 const CURRENT_SLACK_PX = 32;
 
 const sectionGroups = (body: HTMLElement) =>
@@ -23,8 +23,8 @@ const readSections = (body: HTMLElement): SettingsSection[] =>
 const readCurrent = (body: HTMLElement, selected: string | null): string => {
   const groups = sectionGroups(body);
   const top = body.getBoundingClientRect().top + CURRENT_SLACK_PX;
-  // The last groups can be too short to reach the top, so the end of the panel means the last one,
-  // or the selected one while it is still in view.
+  // Short last groups cannot reach the top. At the panel's end, the last group counts,
+  // unless the selected one is in view.
   if (body.scrollTop > 0 && body.scrollTop + body.clientHeight >= body.scrollHeight - 1) {
     const chosen = groups.find((group) => group.id === selected);
     const isInView = chosen && chosen.getBoundingClientRect().top >= body.getBoundingClientRect().top;
@@ -37,10 +37,8 @@ const sameSections = (left: readonly SettingsSection[], right: readonly Settings
   left.length === right.length &&
   left.every((section, index) => section.id === right[index]?.id && section.title === right[index]?.title);
 
-/**
- * The groups on the settings panel and the one being read. Read from the page:
- * the panel loads late, Advanced adds groups, and some groups arrive with their data.
- */
+/** The groups on the settings panel and the one being read. Read from the page.
+ * The panel loads late, Advanced adds groups, and some arrive with their data. */
 const useSettingsSections = (bodyRef: RefObject<HTMLElement | null>, active: boolean) => {
   const [sections, setSections] = useState<SettingsSection[]>([]);
   const [current, setCurrent] = useState("");

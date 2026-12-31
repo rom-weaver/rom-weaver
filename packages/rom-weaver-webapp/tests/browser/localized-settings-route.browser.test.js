@@ -59,8 +59,7 @@ test("a Settings language change on a localized route keeps the new localized UR
     expect(JSON.parse(localStorage.getItem(LOCAL_STORAGE_SETTINGS_ID) ?? "{}").common?.language).toBe("fr");
     await expect.poll(() => canonical.getAttribute("href")).toBe("https://rom-weaver.com/fr/apply-rom-patches");
 
-    // Back under the reset question must not leave it answerable.
-    // Closing on Back re-pushes the console entry and pops it again; let that finish.
+    // Back under the reset question MUST NOT leave it answerable.
     await new Promise((resolve) => setTimeout(resolve, 500));
     expect(location.hash).toBe("");
     await page.elementLocator(document.querySelector(".topbar-tools .settings-tool")).click();

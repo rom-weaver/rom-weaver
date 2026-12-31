@@ -603,8 +603,8 @@ const createWebappRootController = (options: ControllerOptions) => {
       if (state.settings.logLevel === level) return;
       const nextSettings = { ...copySettings(state.settings), logLevel: level };
       persistSettings(nextSettings);
-      // Commit + persist + re-apply (configureLogger and the per-run logLevel
-      // both read this), and keep what the settings fields show.
+      // Commit and persist the level, then re-apply it. configureLogger and the per-run logLevel
+      // both read it. Keep what the settings fields show.
       applyCommittedSettings(nextSettings, {
         draftSettings: { ...state.draftSettings, logLevel: level },
       });
