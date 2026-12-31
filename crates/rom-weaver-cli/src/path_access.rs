@@ -260,7 +260,7 @@ pub(super) fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), RomWeaverErr
     })
 }
 
-/// The error for a replacement that could not go to `target`, after moving `backup` back there.
+/// The error for a replacement that could not reach `target`, after moving `backup` back.
 /// When the move back fails too, the message says where the old file is.
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) fn restore_backup(
