@@ -10,8 +10,8 @@ use clap::{
 };
 
 use crate::{
-    CheatAction, CheatSubcommand, Commands, HeaderCommands, PatchCommands, ToolsCommands,
-    WeaveCommands,
+    CheatAction, CheatSubcommand, Commands, HeaderCommands, PatchCommands, SaveCommands,
+    ToolsCommands, WeaveCommands,
 };
 
 const FILE: &str = "file";
@@ -39,6 +39,30 @@ pub(crate) fn decorate(command: Command) -> Command {
                 .mut_subcommand("remove", decorate_scalar)
                 .mut_subcommand("add", decorate_scalar)
                 .mut_subcommand("repair", decorate_scalar)
+        })
+        .mut_subcommand("save", |save| {
+            save.mut_subcommand("identify", decorate_scalar)
+                .mut_subcommand("inspect", decorate_scalar)
+                .mut_subcommand("get", |get| {
+                    // The derived field needs a value until `resolve_save` moves it here.
+                    let get = get.override_usage(
+                        "rom-weaver save get [OPTIONS] <--input <SAVE>|FILE> <FIELD>",
+                    );
+                    decorate_file_then(get, "field").mut_arg("field", |arg| {
+                        arg.default_value_if("input", ArgPredicate::IsPresent, "")
+                            .hide_default_value(true)
+                    })
+                })
+                .mut_subcommand("set", |set| {
+                    let set = set.override_usage(
+                        "rom-weaver save set [OPTIONS] <--input <SAVE>|FILE> <FIELD=VALUE>...",
+                    );
+                    decorate_file_then(set, "assignments")
+                })
+                .mut_subcommand("export-schema", |schema| {
+                    schema.arg(file_arg()).group(input_forms())
+                })
+                .mut_subcommand("convert", decorate_many)
         })
         .mut_subcommand("playlist", |playlist| {
             decorate_many(playlist).mut_arg(FILE, |file| {
@@ -131,6 +155,10 @@ pub(crate) fn resolve(command: &mut Commands, matches: &ArgMatches) -> Result<()
             args.action = CheatAction::List;
             Ok(())
         }
+        Commands::Save(save) => match command_matches.subcommand() {
+            Some((_, save_matches)) => resolve_save(save, save_matches),
+            None => Ok(()),
+        },
         Commands::Rename(args) => resolve_many(&mut args.input, command_matches),
         Commands::Verify(args) => resolve_scalar(&mut args.input, command_matches),
         Commands::Bundle(WeaveCommands::Parse(args)) => {
@@ -154,6 +182,17 @@ fn decorate_scalar(command: Command) -> Command {
         })
         .arg(file_arg())
         .group(input_forms())
+}
+
+/// For a command whose `FILE` comes before another positional, `next`. With `-i, --input`, the
+/// first positional belongs to `next`, which clap cannot express, so `resolve_save` moves it.
+/// clap then shows `next` as optional, so callers MUST write the usage line themselves.
+fn decorate_file_then(command: Command, next: &'static str) -> Command {
+    decorate_scalar(command).mut_arg(next, |arg| {
+        arg.index(2)
+            .required(false)
+            .required_unless_present("input")
+    })
 }
 
 /// `checksum` takes repeated `-i, --input`, or `FILE`s as a shell glob expands them.
@@ -232,6 +271,58 @@ fn resolve_checksum(
     }
     *more_inputs = files.cloned().collect();
     Ok(())
+}
+
+fn resolve_save(save: &mut SaveCommands, matches: &ArgMatches) -> Result<(), Error> {
+    match save {
+        SaveCommands::Identify(args) => resolve_scalar(&mut args.input, matches),
+        SaveCommands::Inspect(args) => resolve_scalar(&mut args.input, matches),
+        SaveCommands::ExportSchema(args) => resolve_optional(&mut args.input, matches),
+        SaveCommands::Convert(args) => resolve_many(&mut args.input, matches),
+        SaveCommands::Get(args) => {
+            let Some(field) = value_after_input_flag("FIELD", matches)? else {
+                return resolve_scalar(&mut args.input, matches);
+            };
+            if matches.value_source("field") == Some(ValueSource::CommandLine) {
+                return Err(conflicting_input_forms());
+            }
+            args.field = field;
+            Ok(())
+        }
+        SaveCommands::Set(args) => {
+            let Some(first) = value_after_input_flag("FIELD=VALUE", matches)? else {
+                return resolve_scalar(&mut args.input, matches);
+            };
+            // A first value without `=` is a second save, not an assignment.
+            if !first.contains('=') {
+                return Err(conflicting_input_forms());
+            }
+            args.assignments.insert(0, first);
+            Ok(())
+        }
+        SaveCommands::ListGames(_) | SaveCommands::Create(_) => Ok(()),
+    }
+}
+
+/// The first positional when `-i, --input` gave the file: clap stores it in `FILE`, but it is a
+/// `name`. `None` without `-i`.
+fn value_after_input_flag(name: &str, matches: &ArgMatches) -> Result<Option<String>, Error> {
+    if matches.value_source("input") != Some(ValueSource::CommandLine) {
+        return Ok(None);
+    }
+    let Some(value) = matches.get_one::<PathBuf>(FILE) else {
+        return Err(Error::raw(
+            ErrorKind::MissingRequiredArgument,
+            format!("the {name} argument is missing"),
+        ));
+    };
+    match value.to_str() {
+        Some(value) => Ok(Some(value.to_owned())),
+        None => Err(Error::raw(
+            ErrorKind::InvalidUtf8,
+            format!("the {name} argument is not valid UTF-8"),
+        )),
+    }
 }
 
 /// Resolves the positional alias of a subcommand nested one level down, such as `header remove`.
