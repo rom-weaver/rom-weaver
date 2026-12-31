@@ -647,7 +647,7 @@ ${TAKE_CORE_STATE_SCRIPT}
             };
           }
           if (frontend) {
-            // The app reports what the state hotkeys did. EmulatorJS's own messages say that an empty slot loaded.
+            // EmulatorJS's own messages say that an empty slot loaded.
             frontend.displayMessage = (text, _time, suffix) => {
               if (text === "SET SAVE STATE SLOT TO") post("slot-chosen", { slot: Number(suffix) });
             };
