@@ -957,22 +957,17 @@ fn a_name_that_cannot_name_a_file_is_refused_before_anything_changes() {
     let pack = pack.to_str().expect("utf-8");
     let out = format!("{}/out/", temp.path().display());
     let before = tree(temp.path());
-    let names: &[&str] = if cfg!(windows) {
-        &["a/b", "a:b"]
-    } else {
-        &["a/b"]
-    };
-    for name in names {
-        for args in [
-            ["rename", "-i", &one, "--name", name].to_vec(),
-            ["rename", "-i", pack, "--name", name].to_vec(),
-            ["playlist", "-i", &one, "-o", &out, "--name", name].to_vec(),
-        ] {
-            let json = run(&args, 2);
+    // The commands clean other characters, such as `:`. A folder separator stays an error.
+    let name = "a/b";
+    for args in [
+        ["rename", "-i", &one, "--name", name].to_vec(),
+        ["rename", "-i", pack, "--name", name].to_vec(),
+        ["playlist", "-i", &one, "-o", &out, "--name", name].to_vec(),
+    ] {
+        let json = run(&args, 2);
 
-            assert!(json.to_string().contains(name), "{json}");
-            assert_eq!(tree(temp.path()), before, "{args:?}");
-        }
+        assert!(json.to_string().contains(name), "{json}");
+        assert_eq!(tree(temp.path()), before, "{args:?}");
     }
     if cfg!(windows) {
         let playlist = format!("{}/a:b.m3u", temp.path().display());

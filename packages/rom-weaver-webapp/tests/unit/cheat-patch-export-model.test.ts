@@ -146,7 +146,7 @@ describe("getCheatPatchFileName", () => {
 
   it("replaces characters a file name cannot carry", () => {
     expect(getCheatPatchFileName("game.sfc", [romCheat("a", "Lives: 9/9", "AAAA")], "ips")).toBe(
-      "game - Lives- 9-9.ips",
+      "game - Lives - 9 9.ips",
     );
   });
 
