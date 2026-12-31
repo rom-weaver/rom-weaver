@@ -156,8 +156,9 @@ describe("offline warm-up (service worker side)", () => {
   });
 
   it("finishes the install and keeps it ready after a worker restart when the lockfile has file digests", async () => {
+    const digest = await sha256Hex("emulatorjs-asset");
     const options = {
-      emulatorJsFiles: Object.fromEntries(manifest.files.map((file, index) => [file.path, `digest-${index}`])),
+      emulatorJsFiles: Object.fromEntries(manifest.files.map((file) => [file.path, digest])),
       identifyOptionalGroups: [],
     };
     const warmup = await createWarmup(createFetcher(), options);
@@ -167,6 +168,18 @@ describe("offline warm-up (service worker side)", () => {
     const restarted = await createWarmup(restartedFetcher, options);
     expect(await restarted.getReadyState()).toMatchObject({ ready: true });
     expect(fetchedUrls(restartedFetcher)).toEqual([]);
+  });
+
+  it("does not cache an emulator file whose bytes differ from the lockfile digest", async () => {
+    const digest = await sha256Hex("emulatorjs-asset");
+    const files = Object.fromEntries(manifest.files.map((file) => [file.path, digest]));
+    files["cores/core.wasm"] = await sha256Hex("the released core");
+    const warmup = await createWarmup(createFetcher(), { emulatorJsFiles: files, identifyOptionalGroups: [] });
+    await expect(warmup.runNextUnit()).rejects.toThrow("cores/core.wasm");
+    const cache = await cacheStorage.open(EMULATORJS_CACHE);
+    const urls = (await cache.keys()).map((request) => request.url);
+    expect(urls.filter((url) => url.endsWith("cores/core.wasm"))).toEqual([]);
+    expect(urls.filter((url) => url.endsWith("loader.js"))).toHaveLength(1);
   });
 
   it("does not download unrelated units for empty, unknown, or unselected group requests", async () => {

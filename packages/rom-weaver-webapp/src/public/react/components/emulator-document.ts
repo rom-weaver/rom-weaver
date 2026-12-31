@@ -1,6 +1,7 @@
 import { EMULATOR_7Z_WORKER_SOURCE } from "../../../wasm/generated/emulator-7z-worker.ts";
 import { PS2_MEMORY_CARD_ID, PSP_SAVEDATA_DIR } from "../../../storage/browser/emulator-saves.ts";
 import { PSP_PLAYER_LOCK } from "../../../storage/browser/psp-memory-stick.ts";
+import { createStartupWatchScript } from "./emulator-startup-watch.ts";
 import { INPUT_REMAPS } from "../emulator-pad-layouts.ts";
 import {
   EMULATOR_UI_OPTION_KEYS,
@@ -1669,6 +1670,7 @@ const playerBridgeScripts = (dataUrl: string, gameName: string, core: string, op
       options.headless
         ? ""
         : `
+    <script>${createStartupWatchScript(gameName)}</script>
     <script>${createReportPlayerLoad(options.saveId || gameName)}</script>
     <script>${LABEL_MENU_BUTTONS}</script>`
     }

@@ -777,6 +777,13 @@ const queryOfflineReadyState = async (nav?: NavigatorLike): Promise<OfflineReady
   }
 };
 
+/** Has the service worker check and drop its emulator files. Null when no worker controls the page. */
+const repairEmulatorJsCache = async (nav?: NavigatorLike): Promise<Record<string, unknown> | null> => {
+  const controller = (nav ?? getGlobalNavigator())?.serviceWorker?.controller;
+  if (!controller || typeof MessageChannel !== "function") return null;
+  return postPump(controller, "repair-emulatorjs-cache", undefined, CACHE_INVENTORY_TIMEOUT_MS);
+};
+
 /** One-shot inventory of files held by the background offline caches. */
 const queryOfflineCachedFiles = async (nav?: NavigatorLike): Promise<OfflineCachedFile[]> => {
   const controller = (nav ?? getGlobalNavigator())?.serviceWorker?.controller;
@@ -801,6 +808,7 @@ export {
   queryOfflineCachedFiles,
   queryOfflineReadyState,
   readInitialOfflineReady,
+  repairEmulatorJsCache,
   resumeOfflineWarmup,
   scheduleOfflineWarmup,
   setOfflineWarmupEnabled,
