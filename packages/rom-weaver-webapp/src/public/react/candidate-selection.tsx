@@ -33,33 +33,67 @@ const createSelectionSkippedError = (): CandidateSelectionError => {
   return error;
 };
 
-const toSelectionItem = (
-  { candidate, sizeLabel, warningLabel }: ReturnType<typeof getCandidateDisplayItems>[number],
-  isPatchRole: boolean,
+/** Split a candidate's breadcrumbs into where it is listed and the folders that stay on its row. */
+const placeCandidate = (
+  candidate: ReturnType<typeof getCandidateDisplayItems>[number]["candidate"],
   sourceName: string,
-): SelectionItem => {
-  const primaryLabel = candidate.type === "file" ? candidate.fileName : candidate.label;
+  nested: boolean,
+) => {
   // The first breadcrumb is the source archive, shown as a sub-heading unless the dialog already
   // names it. The rest is the folder path, joined into the name so the entry reads "folder › patch".
   const breadcrumbs = stripOperationScopeChain(
     (candidate.breadcrumbs || []).map((segment) => segment.trim()).filter(Boolean),
     (segment) => segment,
   );
+  // With an archive inside an archive, rows are listed under the archive that holds them.
+  if (nested) {
+    const depth = (candidate.type === "file" && candidate.archiveDepth) || 1;
+    return {
+      folderSegments: breadcrumbs.slice(depth),
+      group: breadcrumbs.slice(0, depth).join(" › ") || undefined,
+      subheading: undefined,
+    };
+  }
   const [archiveLabel, ...folderSegments] = breadcrumbs;
+  return {
+    folderSegments,
+    group: undefined,
+    subheading: archiveLabel && archiveLabel !== sourceName ? archiveLabel : undefined,
+  };
+};
+
+const toSelectionItem = (
+  { candidate, sizeLabel, warningLabel }: ReturnType<typeof getCandidateDisplayItems>[number],
+  isPatchRole: boolean,
+  sourceName: string,
+  nested: boolean,
+): SelectionItem => {
+  const primaryLabel = candidate.type === "file" ? candidate.fileName : candidate.label;
+  const { folderSegments, group, subheading } = placeCandidate(candidate, sourceName, nested);
   const nameWithFolder = folderSegments.length ? `${folderSegments.join(" › ")} › ${primaryLabel}` : primaryLabel;
   // The same-named "replace from archive" default is pre-checked and tagged so the eye lands on it.
   // Every candidate stays selectable.
   const defaultSelected = candidate.type === "file" && candidate.defaultSelected;
   return {
     defaultSelected: defaultSelected || undefined,
+    group,
     id: candidate.id,
     matches: (defaultSelected && isPatchRole) || undefined,
     name: nameWithFolder,
     note: warningLabel || undefined,
     selectable: candidate.selectable,
     sizeLabel: sizeLabel || undefined,
-    subheading: archiveLabel && archiveLabel !== sourceName ? archiveLabel : undefined,
+    subheading,
   };
+};
+
+const toSelectionItems = (
+  displayItems: ReturnType<typeof getCandidateDisplayItems>,
+  isPatchRole: boolean,
+  sourceName: string,
+): SelectionItem[] => {
+  const nested = displayItems.some(({ candidate }) => candidate.type === "file" && (candidate.archiveDepth ?? 1) > 1);
+  return displayItems.map((displayItem) => toSelectionItem(displayItem, isPatchRole, sourceName, nested));
 };
 
 const getSelectionHint = (prompt: { hasSelectable: boolean; isMultiRomPrompt: boolean }): MessageId => {
@@ -95,7 +129,7 @@ function CandidateSelectionDialog({
   const isPatchRole = request.role === "patch";
   const displayItems = getCandidateDisplayItems(request, localizer);
   const selectableCount = displayItems.filter(({ candidate }) => candidate.selectable).length;
-  const items = displayItems.map((displayItem) => toSelectionItem(displayItem, isPatchRole, request.sourceName));
+  const items = toSelectionItems(displayItems, isPatchRole, request.sourceName);
   const keepSource =
     request.keepSourceLabel && onKeepSource
       ? {

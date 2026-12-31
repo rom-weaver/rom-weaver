@@ -137,6 +137,35 @@ describe("CandidateSelectionDialog", () => {
     expect(screen.getByText("inner.zip")).toBeTruthy();
   });
 
+  it("groups rows under their archive only when an archive is nested", () => {
+    const patch = singleRequest().candidates[0] as CandidateSelectionPrompt["candidates"][number];
+    const onSelectMany = vi.fn();
+    render(
+      <CandidateSelectionDialog
+        onCancel={vi.fn()}
+        onSelect={vi.fn()}
+        onSelectMany={onSelectMany}
+        state={{
+          request: singleRequest({
+            candidates: [
+              { ...patch, archiveDepth: 2, breadcrumbs: ["patches.zip", "inner.zip", "sub"], id: "patch-inner" },
+              { ...patch, archiveDepth: 1, breadcrumbs: ["patches.zip"], id: "patch-outer" },
+            ],
+            multiSelect: true,
+          }),
+          resolve: vi.fn(),
+          reject: vi.fn(),
+        }}
+      />,
+    );
+
+    expect(screen.getByText("patches.zip › inner.zip")).toBeTruthy();
+    expect(screen.getByText("patches.zip")).toBeTruthy();
+    expect(screen.getByText("sub › folder/update.ips")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Add 2 patches" }));
+    expect(onSelectMany).toHaveBeenCalledWith(["patch-inner", "patch-outer"]);
+  });
+
   it("uses file wording without the patch match tag for a non-patch multi-select", () => {
     const onSelectMany = vi.fn();
     render(

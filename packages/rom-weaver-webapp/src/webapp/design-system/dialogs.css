@@ -1397,6 +1397,12 @@
   min-width: 0;
 }
 /* Preserve paths that distinguish duplicate filenames. */
+.rw-app .selcheckwrap .pick-group {
+  padding-block: var(--sp-s) var(--sp-2xs);
+  font-size: 0.68rem;
+  color: var(--ink-3);
+  overflow-wrap: anywhere;
+}
 .rw-app .pick-row .pick-crumb {
   font-size: 0.68rem;
   color: var(--ink-3);
