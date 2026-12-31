@@ -12,10 +12,11 @@
 import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
 
+import { WASM_APP_MODULE, WASM_MODULES, wasmModuleFiles } from "./wasm-modules.mjs";
 import { PINNED_CRATE_VERSION } from "./wasm-version-pin.mjs";
 
 const EXPECTED_MAX_PAGES = 65536; // 4 GiB / 64 KiB
-const BASE_REQUIRED_FILES = ["rom-weaver-app.wasm", "NOTICE", "WEBAPP_NOTICE", "notices.md"];
+const BASE_REQUIRED_FILES = [...WASM_MODULES, "NOTICE", "WEBAPP_NOTICE", "notices.md"];
 const REQUIRED_DIRS = ["third_party/licenses"];
 
 const EXTERNAL_KIND = { func: 0, table: 1, memory: 2, global: 3 };
@@ -23,7 +24,7 @@ const LIMITS_HAS_MAX = 0x01;
 const LIMITS_SHARED = 0x02;
 
 export function getRequiredArtifactFiles({ dev = false } = {}) {
-  return dev ? BASE_REQUIRED_FILES : [...BASE_REQUIRED_FILES, "rom-weaver-app.wasm.br"];
+  return dev ? BASE_REQUIRED_FILES : [...BASE_REQUIRED_FILES, ...wasmModuleFiles(".br")];
 }
 
 class Reader {
@@ -151,7 +152,8 @@ function main() {
   }
   if (!ok) return;
 
-  verifyModule(path.join(dir, "rom-weaver-app.wasm"));
+  // A development build stays in one piece, so its save part is empty and has no memory to check.
+  for (const name of dev ? [WASM_APP_MODULE] : WASM_MODULES) verifyModule(path.join(dir, name));
 }
 
 /** Checks the module for a pinned crate version and a shared 4 GiB imported memory. */
@@ -183,7 +185,7 @@ function verifyModule(wasmPath) {
   }
 
   console.log(
-    `ok: shared imported memory, minimum ${limits.minimum} pages, maximum ${limits.maximum} pages (4 GiB)`,
+    `ok: ${path.basename(wasmPath)}: shared imported memory, minimum ${limits.minimum} pages, maximum ${limits.maximum} pages (4 GiB)`,
   );
 }
 

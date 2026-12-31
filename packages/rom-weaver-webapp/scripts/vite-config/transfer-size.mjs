@@ -3,7 +3,7 @@ import path from "node:path";
 import { brotliCompressBuffer } from "../../../../scripts/wasm/brotli-compress.mjs";
 
 // The install weighs each file by its download size, not its stored size.
-// Cloudflare serves the app wasm's `.br` sidecar as-is, compresses other compressible
+// Cloudflare serves each wasm module's `.br` sidecar as-is, compresses other compressible
 // content types on the fly, and sends the rest raw.
 //
 // Every extension the offline install fetches that is not already compressed MUST be listed here.
@@ -31,14 +31,14 @@ const isCompressedOnTheFly = (filePath) => {
 
 const memo = new Map();
 
-/** Whether `filePath` names the hashed app wasm asset. */
-export const isAppWasm = (filePath) => /^rom-weaver-app-[\w-]+\.wasm$/u.test(path.basename(filePath));
+/** Whether `filePath` names the hashed asset of a wasm module that the build emits. */
+export const isWasmModule = (filePath) => /^rom-weaver-(?:app|save)-[\w-]+\.wasm$/u.test(path.basename(filePath));
 
-/** Bytes a client downloads for `filePath` in production, never above the raw size. The app wasm's `.br` sidecar MUST already be written. */
+/** Bytes a client downloads for `filePath` in production, never above the raw size. A wasm module's `.br` sidecar MUST already be written. */
 export const expectedTransferBytes = (filePath) => {
   const rawSize = fs.statSync(filePath).size;
   const sidecar = `${filePath}.br`;
-  if (isAppWasm(filePath) && fs.existsSync(sidecar)) return Math.min(rawSize, fs.statSync(sidecar).size);
+  if (isWasmModule(filePath) && fs.existsSync(sidecar)) return Math.min(rawSize, fs.statSync(sidecar).size);
   if (!isCompressedOnTheFly(filePath) || rawSize === 0) return rawSize;
   const { mtimeMs } = fs.statSync(filePath);
   const key = `${filePath}:${rawSize}:${mtimeMs}`;

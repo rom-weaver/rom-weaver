@@ -30,6 +30,7 @@ import {
   withRomWeaverForcedThreads,
 } from "../../wasm/index.ts";
 import browserWasmUrl from "../../wasm/rom-weaver-app.wasm?url";
+import browserSaveWasmUrl from "../../wasm/rom-weaver-save.wasm?url";
 import browserOpfsProxyWorkerUrl from "../../wasm/workers/browser-opfs-proxy-worker.ts?worker&url";
 import browserRunnerWorkerUrl from "../../wasm/workers/browser-runner-worker.ts?worker&url";
 import browserThreadWorkerUrl from "../../wasm/workers/browser-wasi-thread-worker.ts?worker&url";
@@ -136,11 +137,11 @@ let operationScheduler: OperationScheduler | null = null;
 // Bound graceful disposal so a worker blocked in a synchronous wait cannot block a reset.
 const RUNNER_DISPOSE_GRACE_MS = 2000;
 
-// Page-thread cache entries are keyed by URL so a changed asset recompiles.
-let cachedBrowserWasmModule: { module: WebAssembly.Module; wasmUrl: string } | null = null;
+// Page-thread cache entries are keyed by URL. The app module and its save part each have one.
+const cachedBrowserWasmModules = new Map<string, WebAssembly.Module>();
 
 // Coalesce concurrent first compiles for the same URL.
-let inflightBrowserWasmCompile: { promise: Promise<WebAssembly.Module>; wasmUrl: string } | null = null;
+const inflightBrowserWasmCompiles = new Map<string, Promise<WebAssembly.Module>>();
 
 const nowMs = () =>
   typeof performance !== "undefined" && typeof performance.now === "function" ? performance.now() : Date.now();
@@ -167,15 +168,17 @@ const compileBrowserWasmModule = async (wasmUrl: string): Promise<WebAssembly.Mo
 // Compile and cache the module on first use. A failure leaves the worker-side wasmUrl fallback available.
 const getCachedBrowserWasmModule = async (wasmUrl?: string): Promise<WebAssembly.Module | undefined> => {
   if (!wasmUrl) return undefined;
-  if (cachedBrowserWasmModule?.wasmUrl === wasmUrl) {
+  const cached = cachedBrowserWasmModules.get(wasmUrl);
+  if (cached) {
     emitWasmCacheTrace("wasm module cache hit (skipping fetch+compile)", { wasmUrl });
-    return cachedBrowserWasmModule.module;
+    return cached;
   }
   // Concurrent preload shares the in-flight compile.
-  if (inflightBrowserWasmCompile?.wasmUrl === wasmUrl) {
+  const inflight = inflightBrowserWasmCompiles.get(wasmUrl);
+  if (inflight) {
     emitWasmCacheTrace("wasm module compile in flight; awaiting shared page-thread compile", { wasmUrl });
     try {
-      return await inflightBrowserWasmCompile.promise;
+      return await inflight;
     } catch {
       return undefined;
     }
@@ -183,10 +186,10 @@ const getCachedBrowserWasmModule = async (wasmUrl?: string): Promise<WebAssembly
   emitWasmCacheTrace("wasm module cache miss; compiling on page thread", { wasmUrl });
   const startedAt = nowMs();
   const promise = compileBrowserWasmModule(wasmUrl);
-  inflightBrowserWasmCompile = { promise, wasmUrl };
+  inflightBrowserWasmCompiles.set(wasmUrl, promise);
   try {
     const module = await promise;
-    cachedBrowserWasmModule = { module, wasmUrl };
+    cachedBrowserWasmModules.set(wasmUrl, module);
     emitWasmCacheTrace("wasm module compiled and cached", {
       compileMs: Number((nowMs() - startedAt).toFixed(1)),
       wasmUrl,
@@ -199,8 +202,14 @@ const getCachedBrowserWasmModule = async (wasmUrl?: string): Promise<WebAssembly
     });
     return undefined;
   } finally {
-    if (inflightBrowserWasmCompile?.promise === promise) inflightBrowserWasmCompile = null;
+    inflightBrowserWasmCompiles.delete(wasmUrl);
   }
+};
+
+/** Downloads and compiles the part of the app module that only save commands use. A failure leaves it to the first save. */
+const preloadRomWeaverSavePart = async () => {
+  if (!canUseThreadedBrowserWasm()) return;
+  await getCachedBrowserWasmModule(browserSaveWasmUrl);
 };
 
 const describeVirtualFilesForTrace = (files: BrowserVirtualFile[]) => {
@@ -507,6 +516,8 @@ const createRunnerAbortError = () => {
 // Stop waiting for the engine once the run is cancelled. The awaited work goes on, because other runs can share it.
 const waitUnlessAborted = <T>(pending: Promise<T>, signal: AbortSignal | undefined): Promise<T> => {
   if (!signal) return pending;
+  // A signal that aborted before this call sends no event.
+  if (signal.aborted) return Promise.reject(createRunnerAbortError());
   return new Promise<T>((resolve, reject) => {
     const abort = () => reject(createRunnerAbortError());
     signal.addEventListener("abort", abort, { once: true });
@@ -548,6 +559,20 @@ const acquireRunnerLease = async (signal: AbortSignal | undefined): Promise<RomW
       );
     throw error;
   });
+};
+
+/** Takes what one run needs: a runner, and the save part for a save command. The two download together. */
+const acquireRunEngine = async (commandType: string, signal: AbortSignal | undefined) => {
+  if (signal?.aborted) throw createRunnerAbortError();
+  const loadingSavePart = commandType === "save" ? getCachedBrowserWasmModule(browserSaveWasmUrl) : undefined;
+  const lease = await acquireRunnerLease(signal);
+  // Only a cancelled run rejects here, and the check below handles it.
+  const saveModule = loadingSavePart && (await waitUnlessAborted(loadingSavePart, signal).catch(() => undefined));
+  if (signal?.aborted) {
+    lease.terminate();
+    throw createRunnerAbortError();
+  }
+  return { lease, saveOptions: loadingSavePart ? { saveModule, saveWasmUrl: browserSaveWasmUrl } : {} };
 };
 
 const noteRunScratchCleanup = (
@@ -717,12 +742,7 @@ const runRomWeaverJson = async (commandOrRequest: RomWeaverRunInput, options?: R
   };
 
   const dispatchRun = async (assignedThreads: number): Promise<RomWeaverRunnerRunJsonResult> => {
-    if (signal?.aborted) throw createRunnerAbortError();
-    const lease = await acquireRunnerLease(signal);
-    if (signal?.aborted) {
-      lease.terminate();
-      throw createRunnerAbortError();
-    }
+    const { lease, saveOptions } = await acquireRunEngine(command.type, signal);
     lease.noteWorkload(operationBytes);
     emitRunnerTraceLine(
       options,
@@ -732,7 +752,7 @@ const runRomWeaverJson = async (commandOrRequest: RomWeaverRunInput, options?: R
     const scratchPath = await createRunScratchDir();
     const opfsRunId = createVfsPathId();
     const releaseRunScratch = registerBrowserOpfsRunScratch(opfsRunId);
-    const leaseRunOptions = createLeaseRunOptions(scratchPath, opfsRunId);
+    const leaseRunOptions = { ...createLeaseRunOptions(scratchPath, opfsRunId), ...saveOptions };
     const recycleUnrecoverableError = (error: unknown) => {
       if (isRunnerUnrecoverableError(error)) {
         emitRunnerTraceLine(options, "runJson unrecoverable failure; terminating runner");
@@ -967,6 +987,7 @@ export {
   getRomWeaverFailureMessage,
   getRomWeaverRunnerMetadata,
   noteRomWeaverIoBatch,
+  preloadRomWeaverSavePart,
   recycleWarmRomWeaverRunner,
   resetRomWeaverRunner,
   resolveMaxConcurrentRunners,

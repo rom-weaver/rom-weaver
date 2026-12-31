@@ -422,6 +422,34 @@ describe("createRomWeaverBrowserOpfs run", () => {
     await runner.dispose();
   });
 
+  describe("save commands", () => {
+    const listGames = { args: { args: {}, type: "list-games" as const }, type: "save" as const };
+    const instantiatedModules = () => vi.mocked(WebAssembly.instantiate).mock.calls.map(([module]) => module);
+
+    it("bring the save part, and other commands run without it", async () => {
+      const saveModule = await WebAssembly.compile(EMPTY_WASM);
+      const runner = await createRunner();
+      await runner.run(listGames, { saveModule, saveWasmUrl: "/save.wasm" });
+      await runner.run(compressCommand());
+      expect(instantiatedModules()).toEqual([wasmModule, wasmModule]);
+      // Threads connect the part to their own instance, so the run hands it to them.
+      expect(harness.spawnerArgs.map((args) => args.runtime.saveModule)).toEqual([saveModule, undefined]);
+      expect(harness.spawnerArgs[0].runtime.saveWasmUrl).toBe("/save.wasm");
+    });
+
+    it("compile the package's save part once when the page brings none, and retry a failed download", async () => {
+      const fetchWasm = vi.fn(async () => new Response(EMPTY_WASM));
+      fetchWasm.mockRejectedValueOnce(new TypeError("offline"));
+      vi.stubGlobal("fetch", fetchWasm);
+      const runner = await createRunner();
+      expect(await runner.run(listGames)).toMatchObject({ error: new TypeError("offline"), ok: false });
+      expect(await runner.run(listGames)).toMatchObject({ ok: true });
+      expect(await runner.run(listGames)).toMatchObject({ ok: true });
+      expect(fetchWasm).toHaveBeenCalledTimes(2);
+      expect(fetchWasm).toHaveBeenLastCalledWith(expect.stringMatching(/rom-weaver-save\.wasm$/));
+    });
+  });
+
   it("leaves the rayon globals unset on a non-threaded run", async () => {
     const runner = await createRunner();
     await runner.run(compressCommand());

@@ -23,7 +23,8 @@ import {
   resolveSiteOrigin,
 } from "./vite-config/channel.mjs";
 import { matchPagesHeaders, parsePagesHeaders } from "./pages-headers.mjs";
-import { isAppWasm } from "./vite-config/transfer-size.mjs";
+import { WASM_MODULES } from "../../../scripts/wasm/wasm-modules.mjs";
+import { isWasmModule } from "./vite-config/transfer-size.mjs";
 import {
   ALPHA_WORKFLOW_ROUTES,
   CHANGELOG_DATA_SCRIPT_ID,
@@ -433,10 +434,12 @@ assertExcludes(headers, "/rom-weaver-service-worker.js\n  ! Cache-Control", "ser
 for (const pattern of ["/assets/*.pack", "/assets/*.bin"])
   assertIncludes(headers, `${pattern}\n  Content-Type: application/x-protobuf\n`, "compressible identify content type");
 const functionRoutes = JSON.parse(read("_routes.json"));
-// A routed asset invokes a Pages Function on every request, so only the wasm may be listed.
+// A routed asset invokes a Pages Function on every request, so only the wasm modules may be listed.
 const assetRoutes = functionRoutes.include.filter((route) => route.startsWith("/assets/"));
-if (!(assetRoutes.length === 1 && isAppWasm(assetRoutes[0])))
-  throw new Error(`_routes.json must route only the app wasm under /assets/, found: ${JSON.stringify(assetRoutes)}`);
+if (!(assetRoutes.length === WASM_MODULES.length && assetRoutes.every(isWasmModule)))
+  throw new Error(
+    `_routes.json must route only the wasm modules under /assets/, found: ${JSON.stringify(assetRoutes)}`,
+  );
 const matchesFunctionRoute = (pathname, patterns) =>
   patterns.some((pattern) =>
     new RegExp(

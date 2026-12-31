@@ -1,6 +1,6 @@
 # WASM scripts
 
-This directory contains the scripts that build, check, compress, and exercise `rom-weaver-app.wasm`. Run the public tasks from the repository root:
+This directory contains the scripts that build, check, compress, and exercise `rom-weaver-app.wasm` and its save part, `rom-weaver-save.wasm`. Run the public tasks from the repository root:
 
 ```bash
 mise run wasm-check
@@ -8,7 +8,9 @@ mise run build-wasm-fast
 mise run build-wasm-prod
 ```
 
-`build-app.mjs` copies a finished module from the shared cache in `wasm-artifact-cache.mjs` when another checkout already built the same inputs. Otherwise it builds a copy of the workspace with the crate version pinned (`wasm-version-pin.mjs`; see the [development guide](../../docs/development/development.md#build-and-run-the-webapp)). Code compiled into the module MUST use `rom_weaver_core::app_version()`, not `env!("CARGO_PKG_VERSION")`. `verify-wasm-artifact.mjs` fails a module that contains the pinned version. The [development guide](../../docs/development/development.md#build-and-run-the-webapp) lists the key inputs and overrides.
+`build-app.mjs` copies the finished files from the shared cache in `wasm-artifact-cache.mjs` when another checkout already built the same inputs. Otherwise it builds a copy of the workspace with the crate version pinned (`wasm-version-pin.mjs`; see the [development guide](../../docs/development/development.md#build-and-run-the-webapp)). Code compiled into the module MUST use `rom_weaver_core::app_version()`, not `env!("CARGO_PKG_VERSION")`. `verify-wasm-artifact.mjs` fails a module that contains the pinned version. The [development guide](../../docs/development/development.md#build-and-run-the-webapp) lists the key inputs and overrides.
+
+`split-save-part.mjs` runs after `wasm-opt` in a production build. It reads the call graph, moves the functions that only save commands reach into `rom-weaver-save.wasm` with `wasm-split`, and fails when the save part is too small. Development builds stay in one piece and write an empty save part.
 
 Production WASM sidecars use Brotli quality 11 with Node's default 22-bit window. The larger 24-bit window used for other build assets increased the compressed module size in the measured production build. Both paths preserve the decoded WASM bytes.
 

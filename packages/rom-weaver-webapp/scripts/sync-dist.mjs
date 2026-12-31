@@ -19,6 +19,8 @@ const DIST_WASM_DIR = resolve(process.cwd(), ARTIFACTS_DIR_INPUT);
 const REQUIRED_DIST_COPIES = [
   { src: "rom-weaver-app.wasm", dst: "rom-weaver-app.wasm" },
   { src: "rom-weaver-app.wasm.br", dst: "rom-weaver-app.wasm.br" },
+  { src: "rom-weaver-save.wasm", dst: "rom-weaver-save.wasm" },
+  { src: "rom-weaver-save.wasm.br", dst: "rom-weaver-save.wasm.br" },
 ];
 const REQUIRED_LICENSE_FILES = ["NOTICE", "WEBAPP_NOTICE", "notices.md"];
 
