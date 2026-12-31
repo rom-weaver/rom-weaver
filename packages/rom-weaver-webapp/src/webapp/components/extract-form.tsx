@@ -449,6 +449,7 @@ const ExtractForm = ({ onUseFilesInConvert, pageDrop }: ExtractFormProps) => {
       ))}
       {error ? (
         <Notice
+          copyDetails
           level="error"
           onDismiss={() => setError("")}
           onRetry={source ? () => void extract(source, companionFiles) : undefined}

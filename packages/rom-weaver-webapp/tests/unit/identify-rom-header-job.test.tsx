@@ -69,6 +69,15 @@ describe("IdentifyRomHeaderJob", () => {
     expect(triggerBrowserDownload).not.toHaveBeenCalled();
   });
 
+  it("offers the details of a failed edit", async () => {
+    editRomHeader.mockRejectedValue(new Error("The disk is full"));
+    render(<IdentifyRomHeaderJob files={[entry(1, "game.sfc")]} />);
+    openDrawer();
+    fireEvent.click(await screen.findByRole("button", { name: "Fix the checksum" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("The disk is full");
+    expect(screen.getByRole("button", { name: "Copy details" })).toBeTruthy();
+  });
+
   it("says an archive with several ROMs needs one extracted first", async () => {
     readRomHeader.mockRejectedValue(
       Object.assign(new Error("probe payload resolution is ambiguous for `/work/two.zip`"), {

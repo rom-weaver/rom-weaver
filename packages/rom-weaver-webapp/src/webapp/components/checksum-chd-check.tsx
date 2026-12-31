@@ -26,7 +26,9 @@ const ChdCheckVerdict = ({ name, state }: { name: string; state: CheckState }) =
   const localizer = useUiLocalizer();
   if (state.status === "failed")
     return (
-      <Notice level="error">{localizer.message("ui.checksum.chdCheckFailed", { name, reason: state.reason })}</Notice>
+      <Notice copyDetails level="error">
+        {localizer.message("ui.checksum.chdCheckFailed", { name, reason: state.reason })}
+      </Notice>
     );
   if (state.status === "unchecked")
     return (

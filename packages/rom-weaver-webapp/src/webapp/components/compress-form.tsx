@@ -257,7 +257,7 @@ const CompressNotices = ({
         </Notice>
       ))}
       {error ? (
-        <Notice level="error" onDismiss={onDismissError} onRetry={onRetry}>
+        <Notice copyDetails level="error" onDismiss={onDismissError} onRetry={onRetry}>
           {error}
         </Notice>
       ) : null}

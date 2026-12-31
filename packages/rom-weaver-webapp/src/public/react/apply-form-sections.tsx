@@ -41,13 +41,16 @@ const getApplySupportedFiles = (localizer: ReturnType<typeof useUiLocalizer>) =>
     { extensions: ARCHIVE_FILE_EXTENSIONS, label: localizer.message("ui.apply.fileTypes.archives") },
   ] as const;
 
+/** Why the last drop was not taken. `failed` is set when reading it failed, not only when a file was refused. */
+export type DropError = { failed: boolean; message: string };
+
 /** What the drop zone shows under its box. `romLookup` is set while the search belongs here. */
 const ApplyAfterDropZone = ({
   dropError,
   pendingDrops,
   romLookup,
 }: {
-  dropError: string | null;
+  dropError: DropError | null;
   pendingDrops: PendingDrop[];
   romLookup: RomLookup | undefined;
 }) => {
@@ -55,7 +58,11 @@ const ApplyAfterDropZone = ({
   return (
     <>
       <ApplyDropAfter pendingDrops={pendingDrops} />
-      {dropError ? <Notice level="error">{dropError}</Notice> : null}
+      {dropError ? (
+        <Notice copyDetails={dropError.failed} level="error">
+          {dropError.message}
+        </Notice>
+      ) : null}
       {/* Apply keeps the search available without competing with the
           primary file-drop action. The form moves to step 2 after a match. */}
       {romLookup ? <RomSearch localizer={localizer} lookup={romLookup} sampleChecksum={SAMPLE_CHECKSUM} /> : null}
@@ -84,7 +91,7 @@ export const ApplyDropStep = ({
   assetBaseUrl: string | undefined;
   beforeDropZone: ReactNode;
   cheatsPage: boolean;
-  dropError: string | null;
+  dropError: DropError | null;
   empty: boolean;
   inputId: string;
   mode: ApplyFormMode;

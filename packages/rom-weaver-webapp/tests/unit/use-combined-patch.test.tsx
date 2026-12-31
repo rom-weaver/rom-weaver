@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, cleanup, renderHook } from "@testing-library/react";
+import { act, cleanup, render, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { BrowserCreateResult } from "../../src/platform/browser/browser-api.ts";
 import { getEnabledPatchTargetSizes } from "../../src/public/react/apply-workflow-snapshot-store.ts";
@@ -273,6 +273,9 @@ describe("useCombinedPatch", () => {
     await act(async () => result.current.run());
     expect(result.current.busy).toBe(false);
     expect(onError).toHaveBeenCalledOnce();
+    const failed = render(<>{result.current.outputProps.action}</>);
+    expect(failed.getByRole("button", { name: "ui.common.copyDetails" })).toBeTruthy();
+    failed.unmount();
     await act(async () => result.current.run());
     expect(run).toHaveBeenCalledTimes(2);
     unmount();
