@@ -87,7 +87,7 @@ const PlayerTitleRow = ({ title, system, ...save }: SaveAgeProps & { title: stri
   );
 };
 
-/** Names the game in fullscreen. On the page the game card does, and shows the save age in `saveAgeSlot`. */
+/** In fullscreen, this names the game. Otherwise it shows the save age in `saveAgeSlot`, on the game card. */
 const PlayerHeading = ({
   fullscreen,
   saveAgeSlot,

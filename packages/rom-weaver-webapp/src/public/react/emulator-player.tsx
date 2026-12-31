@@ -331,7 +331,7 @@ const EmulatorPlayer = ({
         ref={shellRef}
       >
         <PlayerHeading
-          fullscreen={fullscreen || pseudoFullscreen}
+          fullscreen={fullscreen}
           onOpenSaves={() => menuState.open("menu", "save")}
           saveId={identity.saveId}
           saveAgeSlot={saveAgeSlot}
