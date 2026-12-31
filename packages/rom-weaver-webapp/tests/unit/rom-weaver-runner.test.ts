@@ -107,8 +107,13 @@ vi.mock("../../src/workers/rom-weaver/runner-control.ts", async () =>
   ),
 );
 
-const { getRomWeaverRunnerMetadata, resetRomWeaverRunner, runRomWeaverJson, warmupRomWeaverRunner } =
-  await import("../../src/workers/rom-weaver/rom-weaver-runner.ts");
+const {
+  getRomWeaverRunnerMetadata,
+  preloadRomWeaverSaveModule,
+  resetRomWeaverRunner,
+  runRomWeaverJson,
+  warmupRomWeaverRunner,
+} = await import("../../src/workers/rom-weaver/rom-weaver-runner.ts");
 
 const { resetBrowserTransientOpfs } = await import("../../src/storage/browser/browser-opfs-cleanup.ts");
 const { estimateOpWorkingSetBytes, isMobileRuntime } = await import("../../src/lib/runtime/op-memory-estimate.ts");
@@ -294,6 +299,52 @@ describe("browser runner lifecycle", () => {
     }
     expect(firstDone).toHaveBeenCalledOnce();
     expect(secondDone).toHaveBeenCalledOnce();
+  });
+});
+
+describe("the save module", () => {
+  const savesFetched = () =>
+    vi.mocked(fetch).mock.calls.filter(([url]) => String(url).includes("rom-weaver-save.wasm")).length;
+
+  // The module stays cached for the page, so these steps share one test.
+  it("downloads for the first save only, and reaches save commands alone", async () => {
+    await runRomWeaverJson(command("probe"));
+    expect(savesFetched()).toBe(0);
+    expect(state.run.mock.calls.at(-1)?.[1]).not.toHaveProperty("saveWasmUrl");
+
+    // Without cross-origin isolation no module can run, so the page downloads none.
+    vi.stubGlobal("crossOriginIsolated", false);
+    await preloadRomWeaverSaveModule();
+    expect(savesFetched()).toBe(0);
+    vi.stubGlobal("crossOriginIsolated", true);
+
+    // A cancelled save stops waiting for the download, which the next save shares.
+    let finishDownload!: () => void;
+    const downloaded = new Promise<void>((resolve) => {
+      finishDownload = resolve;
+    });
+    const respond = globalThis.fetch;
+    const slowFetch: typeof fetch = async (...args) => {
+      await downloaded;
+      return respond(...args);
+    };
+    vi.stubGlobal("fetch", vi.fn(slowFetch));
+    const controller = new AbortController();
+    const cancelled = runRomWeaverJson(command("save"), { signal: controller.signal });
+    await vi.waitFor(() => expect(savesFetched()).toBe(1));
+    controller.abort();
+    await expect(cancelled).rejects.toMatchObject({ name: "AbortError" });
+    expect(state.run).toHaveBeenCalledTimes(1);
+
+    const preloaded = preloadRomWeaverSaveModule();
+    const saved = runRomWeaverJson(command("save"));
+    finishDownload();
+    await Promise.all([preloaded, saved]);
+    expect(savesFetched()).toBe(1);
+    expect(state.run.mock.calls.at(-1)?.[1]).toMatchObject({
+      saveModule: expect.any(WebAssembly.Module),
+      saveWasmUrl: expect.stringContaining("rom-weaver-save.wasm"),
+    });
   });
 });
 

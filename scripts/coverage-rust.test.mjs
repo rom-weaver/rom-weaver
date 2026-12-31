@@ -24,6 +24,7 @@ test("coverage includes feature gated examples, accumulates profiles and records
       (args) =>
         args.includes("typescript-types,wasm-app") &&
         args.includes("rom-weaver-app") &&
+        args.includes("rom-weaver-save") &&
         args.includes("rom-weaver-typegen"),
     ),
   );

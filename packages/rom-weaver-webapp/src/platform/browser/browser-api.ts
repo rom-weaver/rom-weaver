@@ -46,6 +46,7 @@ import { type DiscBundleSheet, prepareDiscEmulatorBundle } from "./emulator-disc
 import { preparePbpEmulatorBundle } from "./emulator-pbp-bundle.ts";
 import { scheduleBrowserRuntimeWarmupExtraction } from "./browser-runtime-warmup.ts";
 import { createRuntimeOutputFromVfs, readRuntimeOutputRange } from "../../storage/vfs/runtime-output.ts";
+import { preloadRomWeaverSaveModule } from "../../workers/rom-weaver/runner-control.ts";
 // The public browser API is itself lazy-loaded by workflow routes. Keep the
 // heavy workflow runtime behind that boundary so importing the API types and
 // route shell does not make the runner part of the shared initial graph.
@@ -55,6 +56,8 @@ const assertPublicSources = createPublicSourcesValidator<BrowserSourceRef>(
   createPublicSourceValidator({ environmentLabel: "browser" }),
 );
 type BrowserRuntimePreloadOptions = {
+  /** The page runs save commands, so download their module too. */
+  saves?: boolean;
   threads?: WorkerSettings["threads"] | null;
 };
 type BrowserCreatePatchFormatCandidatesInput = {
@@ -612,6 +615,8 @@ const resolveRuntimePreloadThreads = (threads: BrowserRuntimePreloadOptions["thr
 };
 
 const preloadBrowserRuntime = (options: BrowserRuntimePreloadOptions = {}) => {
+  // A failed preload leaves the download to the first save.
+  if (options.saves) void preloadRomWeaverSaveModule().catch(() => undefined);
   const threads = resolveRuntimePreloadThreads(options.threads);
   const preloadKey = String(threads);
   if (runtimePreloadKey === preloadKey) return runtimePreloadPromise;

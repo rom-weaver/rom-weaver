@@ -4,14 +4,14 @@ import { describe, expect, it } from "vitest";
 import { resolveWorkerErrorKind } from "../../src/wasm/workers/worker-error-utils.ts";
 
 // Read the panic marker from Rust so this contract detects drift across the Rust/TypeScript boundary.
-const WASM_MAIN_SOURCE = readFileSync(
-  fileURLToPath(new URL("../../../../crates/rom-weaver-cli/src/wasm_main.rs", import.meta.url)),
+const WASM_ENTRY_SOURCE = readFileSync(
+  fileURLToPath(new URL("../../../../crates/rom-weaver-cli/src/wasm_entry.rs", import.meta.url)),
   "utf8",
 );
 
-const markerMatch = WASM_MAIN_SOURCE.match(/const WASM_PANIC_MARKER:\s*&str\s*=\s*"([^"]*)";/);
+const markerMatch = WASM_ENTRY_SOURCE.match(/const WASM_PANIC_MARKER:\s*&str\s*=\s*"([^"]*)";/);
 if (!markerMatch) {
-  throw new Error("Could not find WASM_PANIC_MARKER const in crates/rom-weaver-cli/src/wasm_main.rs");
+  throw new Error("Could not find WASM_PANIC_MARKER const in crates/rom-weaver-cli/src/wasm_entry.rs");
 }
 const WASM_PANIC_MARKER = markerMatch[1] as string;
 

@@ -422,6 +422,36 @@ describe("createRomWeaverBrowserOpfs run", () => {
     await runner.dispose();
   });
 
+  describe("save commands", () => {
+    const listGames = { args: { args: {}, type: "list-games" as const }, type: "save" as const };
+    const instantiatedModules = () => vi.mocked(WebAssembly.instantiate).mock.calls.map(([module]) => module);
+
+    it("run in the save module, and other commands in the app module", async () => {
+      const saveModule = await WebAssembly.compile(EMPTY_WASM);
+      const runner = await createRunner();
+      const trace: string[] = [];
+      const options = { onTraceNonJsonLine: (line: string) => trace.push(line), saveModule, saveWasmUrl: "/save.wasm" };
+      await runner.run(listGames, options);
+      await runner.run(compressCommand(), options);
+      expect(instantiatedModules()).toEqual([saveModule, wasmModule]);
+      expect(instantiatedModules()[0]).toBe(saveModule);
+      expect(harness.spawnerArgs.map((args) => args.wasmModule === saveModule)).toEqual([true, false]);
+      expect(trace.find((line) => line.includes("run start"))).toContain("wasm=save.wasm");
+    });
+
+    it("compile the package's save module once when the page brings none, and retry a failed download", async () => {
+      const fetchWasm = vi.fn(async () => new Response(EMPTY_WASM));
+      fetchWasm.mockRejectedValueOnce(new TypeError("offline"));
+      vi.stubGlobal("fetch", fetchWasm);
+      const runner = await createRunner();
+      expect(await runner.run(listGames)).toMatchObject({ error: new TypeError("offline"), ok: false });
+      expect(await runner.run(listGames)).toMatchObject({ ok: true });
+      expect(await runner.run(listGames)).toMatchObject({ ok: true });
+      expect(fetchWasm).toHaveBeenCalledTimes(2);
+      expect(fetchWasm).toHaveBeenLastCalledWith(expect.stringMatching(/rom-weaver-save\.wasm$/));
+    });
+  });
+
   it("leaves the rayon globals unset on a non-threaded run", async () => {
     const runner = await createRunner();
     await runner.run(compressCommand());

@@ -1759,7 +1759,7 @@ jobs:
         run: >-
           cargo nextest run --workspace --locked --no-fail-fast
           --features rom-weaver-cli/typescript-types,rom-weaver-cli/wasm-app
-          --lib --bins --tests --example rom-weaver-typegen --example rom-weaver-app
+          --lib --bins --tests --example rom-weaver-typegen --example rom-weaver-app --example rom-weaver-save
 
       - name: Rust doc tests
         run: >-
@@ -2674,7 +2674,7 @@ jobs:
           STATUS_CONTEXT: Webapp Deploy / ${{ matrix.target.channel }}
         run: node scripts/ci/deployment-status.mjs
 
-      # Every app wasm request invokes a Pages Function. A zone Cache Rule makes
+      # Every wasm module request invokes a Pages Function. A zone Cache Rule makes
       # the edge cache those responses, so the function runs roughly once per URL
       # and edge location, not per request. Assets are content-hashed and immutable.
       # Pages are static, send no-cache, and run no function. respect_origin keeps

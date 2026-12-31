@@ -550,6 +550,11 @@ impl PatchRegistry {
         }
     }
 
+    /// A registry holding exactly `handlers`, for hosts that supply their own.
+    pub fn from_handlers(handlers: Vec<Arc<dyn PatchHandler>>) -> Self {
+        Self { handlers }
+    }
+
     pub fn handlers(&self) -> &[Arc<dyn PatchHandler>] {
         &self.handlers
     }

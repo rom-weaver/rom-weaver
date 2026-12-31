@@ -9,11 +9,12 @@ import { join } from "node:path";
 import process from "node:process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
+import { WASM_MODULES } from "../wasm/wasm-modules.mjs";
 import { fetchVerifiedWasm, firstVerifiedRun, gh, reportVerified, WASM_DIRECTORY } from "./fetch-verified-wasm.mjs";
 import { DEFAULT_BRANCH, isTrustedRun, newestFirst } from "./resolve-wasm-run.mjs";
 
 // The files the build emits. The job regenerates the attribution files from its own checkout.
-export const MODULE_FILES = ["rom-weaver-app.wasm", "rom-weaver-app.wasm.br", "rom-weaver-app.wasm.prod.sha256"];
+export const MODULE_FILES = WASM_MODULES.flatMap((name) => [name, `${name}.br`, `${name}.prod.sha256`]);
 
 const LISTED_RUNS = 10;
 const BASIS_SCRIPT = fileURLToPath(new URL("../wasm/wasm-cache-basis.sh", import.meta.url));

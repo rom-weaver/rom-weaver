@@ -20,6 +20,8 @@ export const coverageSelections = [
       "rom-weaver-typegen",
       "--example",
       "rom-weaver-app",
+      "--example",
+      "rom-weaver-save",
     ],
   },
 ];

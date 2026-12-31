@@ -113,6 +113,14 @@ required-features = ["wasm-app"]
 # marker; see tests/unit/wasm_main.rs.
 test = true
 
+# The browser downloads this module when a page first runs a save command.
+[[example]]
+name = "rom-weaver-save"
+path = "src/wasm_save_main.rs"
+required-features = ["wasm-app"]
+# Runs the `#[cfg(test)]` module in tests/unit/wasm_save_main.rs.
+test = true
+
 [[example]]
 name = "rom-weaver-typegen"
 path = "src/typegen_main.rs"

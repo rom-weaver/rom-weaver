@@ -43,7 +43,7 @@ The Generation III handler treats one valid slot plus one empty slot as valid wi
 - Native Rust callbacks implement game rules that need conditional fields, arithmetic, validation, or linked writes.
 - `SchemaSaveHandler` handles every game definition. It supports fresh generation only when the definition has a checked initializer.
 - `crates/rom-weaver-cli/src/save_command.rs` owns CLI paths, output files, dry runs, force checks, and reports.
-- The browser calls the same command path through the WASM worker. Keep file access in the existing OPFS worker boundary.
+- The browser calls the same command path through the WASM worker, in its own module (`rom-weaver-save.wasm`). Keep file access in the existing OPFS worker boundary.
 
 Return structured recognition, integrity, field, and change data. Do not make a front end parse display text to decide whether a save is safe to edit.
 

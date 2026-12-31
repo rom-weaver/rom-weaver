@@ -714,6 +714,36 @@ describe("rom-weaver-wasm browser runner parity", () => {
     );
   });
 
+  it("runs save commands in the save module, which the app module's commands never load", async () => {
+    await withTempFixture(async ({ dir, sourcePath, worker }) => {
+      const runWithModule = async (request) => {
+        const trace = [];
+        const result = await worker.runJson(request, { onTraceNonJsonLine: (line) => trace.push(line) });
+        return { module: trace.join("\n").match(/run start .*wasm=([^\s?]+)/)?.[1], result };
+      };
+      const save = (type, args) => ({ args: { args, type }, type: "save" });
+      const path = `${dir}/new.srm`;
+
+      const created = await runWithModule(
+        save("create", {
+          assignments: ["slot_1.resources.rupees=999"],
+          force: true,
+          game: "zelda-a-link-to-the-past",
+          output: path,
+        }),
+      );
+      expect(created.module).toMatch(/^rom-weaver-save/);
+      assertRunJsonSucceeded(created.result, { command: "save-create" });
+      const inspected = await runWithModule(save("inspect", { input: path }));
+      assertRunJsonSucceeded(inspected.result, { command: "save-inspect" });
+      expect(JSON.stringify(inspected.result.events.at(-1).details)).toContain("999");
+
+      const checksum = await runWithModule(["checksum", "--input", sourcePath, "--algo", "crc32", "--no-extract"]);
+      expect(checksum.module).toMatch(/^rom-weaver-app/);
+      assertRunJsonSucceeded(checksum.result, { command: "checksum" });
+    });
+  });
+
   it("runner auto-selects threaded wasm when runtime capability is available", async () => {
     await withTempFixture(
       async ({ init }) => {

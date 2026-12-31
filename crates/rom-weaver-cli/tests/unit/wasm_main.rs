@@ -1,9 +1,15 @@
-use super::{WASM_PANIC_MARKER, parse_wasm_run_request};
+use rom_weaver_app::RomWeaverRunRequest;
+
+use super::wasm_entry::{self, WASM_PANIC_MARKER};
+
+fn parse_wasm_run_request(input: &str) -> Result<RomWeaverRunRequest, String> {
+    wasm_entry::parse_wasm_run_request(input)
+}
 
 #[test]
 fn panic_marker_is_the_literal_the_js_host_pins() {
     // The webapp-side counterpart lives in
-    // packages/rom-weaver-webapp/tests/unit/wasm-panic-marker.test.mjs and
+    // packages/rom-weaver-webapp/tests/unit/wasm-panic-marker.test.ts and
     // hard-codes this same string - there is no single source of truth
     // shared across the Rust/JS boundary, so this assertion is the guard
     // against the two silently drifting apart.

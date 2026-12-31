@@ -28,14 +28,37 @@ impl CliApp {
         dry_run: bool,
     ) -> Self {
         Self {
+            containers: ContainerRegistry::new(),
+            patches: PatchRegistry::new(),
+            ..Self::new_for_saves(
+                reporter,
+                prompter,
+                emit_progress_events,
+                interactive_selection_enabled,
+                assume_yes,
+                dry_run,
+            )
+        }
+    }
+
+    /// An app that opens no container or patch, so the save module links none of their code.
+    pub(super) fn new_for_saves(
+        reporter: Arc<dyn ProgressSink>,
+        prompter: Arc<dyn SelectionPrompter>,
+        emit_progress_events: bool,
+        interactive_selection_enabled: bool,
+        assume_yes: bool,
+        dry_run: bool,
+    ) -> Self {
+        Self {
             reporter,
             prompter,
             emit_progress_events,
             interactive_selection_enabled,
             assume_yes,
             dry_run,
-            containers: ContainerRegistry::new(),
-            patches: PatchRegistry::new(),
+            containers: ContainerRegistry::from_handlers(Vec::new()),
+            patches: PatchRegistry::from_handlers(Vec::new()),
             checksum: NativeChecksumEngine,
             extraction_warnings: std::sync::Mutex::new(Vec::new()),
         }
@@ -84,19 +107,53 @@ impl CliApp {
                 WeaveCommands::Parse(args) => self.run_weave_parse(args),
                 WeaveCommands::Schema => self.run_weave_schema(),
             },
-            Commands::Save(SaveCommands::Set(mut args)) => {
-                args.dry_run |= self.dry_run;
-                self.run_save_set(args)
-            }
-            Commands::Save(SaveCommands::Create(mut args)) => {
-                args.dry_run |= self.dry_run;
-                self.run_save(SaveCommands::Create(args))
-            }
-            Commands::Save(command) => self.run_save(command),
+            #[cfg(not(target_arch = "wasm32"))]
+            Commands::Save(command) => self.run_save_command(command),
+            // The browser runs saves in `rom-weaver-save.wasm`. A call here would link the save engine twice.
+            #[cfg(target_arch = "wasm32")]
+            Commands::Save(command) => self.finish(
+                Self::save_command_name(&command),
+                OperationReport::failed(
+                    OperationFamily::Save,
+                    None,
+                    "validate",
+                    "save commands run in rom-weaver-save.wasm".to_string(),
+                    None,
+                ),
+            ),
             Commands::Header(command) => self.run_header(command),
             Commands::Tools(command) => self.run_tools(command),
             Commands::Verify(args) => self.run_chd_verify(args),
             Commands::PlanExtractBatch(args) => self.run_plan_extract_batch(args),
+        }
+    }
+
+    /// Runs one save command. The CLI and the save module share it.
+    pub(super) fn run_save_command(&self, mut command: SaveCommands) -> AppRunOutcome {
+        if self.dry_run
+            && let Some(outcome) = self.plan_save_dry_run(&command)
+        {
+            return outcome;
+        }
+        if let SaveCommands::Set(args) = &mut command {
+            args.dry_run |= self.dry_run;
+        }
+        if let SaveCommands::Create(args) = &mut command {
+            args.dry_run |= self.dry_run;
+        }
+        self.run_save(command)
+    }
+
+    pub(super) fn save_command_name(command: &SaveCommands) -> &'static str {
+        match command {
+            SaveCommands::Identify(_) => "save-identify",
+            SaveCommands::ListGames(_) => "save-list-games",
+            SaveCommands::Create(_) => "save-create",
+            SaveCommands::Inspect(_) => "save-inspect",
+            SaveCommands::Get(_) => "save-get",
+            SaveCommands::Set(_) => "save-set",
+            SaveCommands::ExportSchema(_) => "save-export-schema",
+            SaveCommands::Convert(_) => "save-convert",
         }
     }
 
@@ -123,14 +180,7 @@ impl CliApp {
             Commands::Bundle(WeaveCommands::Create(_)) => "weave-create",
             Commands::Bundle(WeaveCommands::Parse(_)) => "weave-parse",
             Commands::Bundle(WeaveCommands::Schema) => "weave-schema",
-            Commands::Save(SaveCommands::Identify(_)) => "save-identify",
-            Commands::Save(SaveCommands::ListGames(_)) => "save-list-games",
-            Commands::Save(SaveCommands::Create(_)) => "save-create",
-            Commands::Save(SaveCommands::Inspect(_)) => "save-inspect",
-            Commands::Save(SaveCommands::Get(_)) => "save-get",
-            Commands::Save(SaveCommands::Set(_)) => "save-set",
-            Commands::Save(SaveCommands::ExportSchema(_)) => "save-export-schema",
-            Commands::Save(SaveCommands::Convert(_)) => "save-convert",
+            Commands::Save(command) => Self::save_command_name(command),
             Commands::Patch(PatchCommands::Undo(_))
             | Commands::Tools(ToolsCommands::PpfUndo(_)) => "patch-undo",
             Commands::Verify(_) | Commands::Tools(ToolsCommands::ChdVerify(_)) => "verify",

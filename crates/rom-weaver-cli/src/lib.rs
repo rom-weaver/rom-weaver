@@ -885,6 +885,23 @@ pub struct RomWeaverRunRequest {
     pub output: RomWeaverRunOutputOptions,
 }
 
+/// A [`RomWeaverRunRequest`] whose command is a save command. The JSON is the same.
+/// The separate type keeps every other command out of the save module.
+#[derive(Clone, Debug, Deserialize)]
+pub struct SaveRunRequest {
+    pub command: SaveRunCommand,
+    #[serde(default)]
+    pub dry_run: bool,
+    #[serde(default)]
+    pub output: RomWeaverRunOutputOptions,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(tag = "type", content = "args", rename_all = "kebab-case")]
+pub enum SaveRunCommand {
+    Save(SaveCommands),
+}
+
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "typescript-types", derive(TS))]
 pub struct RomWeaverRunOutputOptions {
@@ -1253,6 +1270,28 @@ pub fn run_request(request: RomWeaverRunRequest, stdout_is_tty: bool) -> ExitCod
     )
 }
 
+/// [`run_request`] for the save module. It links no container, patch, or checksum command.
+/// Save commands never ask for a selection, so it takes no prompter.
+pub fn run_save_request(request: SaveRunRequest) -> ExitCode {
+    let SaveRunCommand::Save(command) = request.command;
+    let options = RunCommandOptions {
+        dry_run: request.dry_run,
+        ..RunCommandOptions::from_output(request.output, false)
+    };
+    start_command(CliApp::save_command_name(&command), &command, &options);
+    let app = CliApp::new_for_saves(
+        Arc::new(TimingProgressSink::new(Arc::new(DiagnosticProgressSink {
+            inner: Arc::new(JsonProgressSink),
+        }))),
+        Arc::new(rom_weaver_core::NoninteractivePrompter),
+        options.emit_progress_events,
+        options.interactive_selection_enabled,
+        options.assume_yes,
+        options.dry_run,
+    );
+    ExitCode::from(app.run_save_command(command).exit_code)
+}
+
 /// Run one command with caller-provided terminal IO. The front-end injects the `reporter` (JSON or
 /// a human renderer) and the `prompter` (stdin-backed or non-interactive), so this crate stays free
 /// of presentation concerns.
@@ -1274,23 +1313,7 @@ pub fn run_command_outcome(
     reporter: Arc<dyn ProgressSink>,
     prompter: Arc<dyn SelectionPrompter>,
 ) -> AppRunOutcome {
-    init_logging(options.log_level, options.dep_trace, options.json);
-    let command_name = CliApp::command_name(&command);
-    info!(
-        command = command_name,
-        version = rom_weaver_core::app_version().unwrap_or("unknown"),
-        dry_run = options.dry_run,
-        interactive = options.interactive_selection_enabled,
-        "starting command"
-    );
-    log_command_options(&command);
-    debug!(
-        json = options.json,
-        emit_progress_events = options.emit_progress_events,
-        log_level = ?options.log_level,
-        command = ?command,
-        "running rom-weaver command"
-    );
+    start_command(CliApp::command_name(&command), &command, &options);
     let reporter = Arc::new(DiagnosticProgressSink { inner: reporter });
     RomWeaverApp::run(
         command,
@@ -1305,7 +1328,31 @@ pub fn run_command_outcome(
     )
 }
 
-fn log_command_options(command: &Commands) {
+/// Sets up logging, then logs the command and its options.
+fn start_command(
+    command_name: &str,
+    command: &(impl Serialize + std::fmt::Debug),
+    options: &RunCommandOptions,
+) {
+    init_logging(options.log_level, options.dep_trace, options.json);
+    info!(
+        command = command_name,
+        version = rom_weaver_core::app_version().unwrap_or("unknown"),
+        dry_run = options.dry_run,
+        interactive = options.interactive_selection_enabled,
+        "starting command"
+    );
+    log_command_options(command);
+    debug!(
+        json = options.json,
+        emit_progress_events = options.emit_progress_events,
+        log_level = ?options.log_level,
+        command = ?command,
+        "running rom-weaver command"
+    );
+}
+
+fn log_command_options(command: &impl Serialize) {
     if !tracing::enabled!(tracing::Level::INFO) {
         return;
     }

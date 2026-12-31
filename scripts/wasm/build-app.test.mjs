@@ -6,6 +6,7 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { WASM_MODULES } from "./wasm-modules.mjs";
 import { createWasmSourceFingerprint } from "./wasm-source-fingerprint.mjs";
 import { PINNED_CRATE_VERSION } from "./wasm-version-pin.mjs";
 
@@ -25,7 +26,7 @@ function createProject() {
   };
   for (const [file, text] of [["Cargo.lock", PROJECT_LOCK], ["Cargo.toml", PROJECT_MANIFEST], [".cargo/config.toml", "config"], [".config/mise.toml", "mise"], ["crates/example/lib.rs", "one"], ["scripts/gen-third-party-licenses.mjs", ""]])
     write(path.join(root, file), text);
-  // The fake cargo fails unless FAKE_CARGO_MODULE names a module to write. FAKE_CARGO_EDIT makes it rewrite that file mid-build. FAKE_CARGO_REVERT then restores the original text.
+  // The fake cargo fails unless FAKE_CARGO_MODULE names the app module to write, with the save module beside it. FAKE_CARGO_EDIT makes it rewrite that file mid-build. FAKE_CARGO_REVERT then restores the original text.
   const cargo = [
     '[ "$1" = "--version" ] && exit 0',
     'echo "$@" >> "$FAKE_CARGO_LOG"',
@@ -34,6 +35,7 @@ function createProject() {
     '[ -z "$FAKE_CARGO_REVERT" ] || printf one > "$FAKE_CARGO_EDIT"',
     'mkdir -p "$(dirname "$FAKE_CARGO_MODULE")"',
     'echo built-module > "$FAKE_CARGO_MODULE"',
+    'echo built-save-module > "$(dirname "$FAKE_CARGO_MODULE")/rom-weaver-save.wasm"',
   ].join("\n");
   const tools = { cargo, rustc: "echo /fake-sysroot", strip: "echo strip 1", clang: "echo clang 1" };
   for (const [name, body] of Object.entries(tools)) {
@@ -62,7 +64,7 @@ function createProject() {
       },
     });
   const installModule = (recordedFingerprint) => {
-    fs.writeFileSync(path.join(wasmDir, "rom-weaver-app.wasm"), "production-module");
+    for (const name of WASM_MODULES) fs.writeFileSync(path.join(wasmDir, name), "production-module");
     fs.writeFileSync(path.join(wasmDir, "rom-weaver-app.wasm.source.sha256"), `${recordedFingerprint}\n`);
   };
   const cargoCalls = () => (fs.existsSync(cargoLog) ? fs.readFileSync(cargoLog, "utf8").trim().split("\n") : []);
@@ -106,14 +108,27 @@ test("a kept module gets a quick sidecar unless a production build made it", { s
   const project = createProject();
   try {
     project.installModule(project.fingerprint());
-    const sidecar = path.join(project.wasmDir, "rom-weaver-app.wasm.br");
+    const sidecars = WASM_MODULES.map((name) => path.join(project.wasmDir, `${name}.br`));
     assert.equal(project.run("fast").status, 0);
-    assert.ok(fs.existsSync(sidecar), "a module without a sidecar gets one");
+    for (const sidecar of sidecars) assert.ok(fs.existsSync(sidecar), `a module without a sidecar gets one: ${sidecar}`);
 
-    fs.rmSync(sidecar);
-    fs.writeFileSync(path.join(project.wasmDir, "rom-weaver-app.wasm.prod.sha256"), "production\n");
+    for (const sidecar of sidecars) fs.rmSync(sidecar);
+    for (const name of WASM_MODULES) fs.writeFileSync(path.join(project.wasmDir, `${name}.prod.sha256`), "production\n");
     assert.equal(project.run("fast").status, 0);
-    assert.ok(!fs.existsSync(sidecar), "a production module keeps its own sidecar state");
+    for (const sidecar of sidecars) assert.ok(!fs.existsSync(sidecar), `a production module keeps its own sidecar state: ${sidecar}`);
+  } finally {
+    fs.rmSync(project.dir, { recursive: true, force: true });
+  }
+});
+
+test("a fast build rebuilds when the save module is missing", { skip }, () => {
+  const project = createProject();
+  try {
+    project.installModule(project.fingerprint());
+    fs.rmSync(path.join(project.wasmDir, "rom-weaver-save.wasm"));
+    assert.equal(project.run("fast", { FAKE_CARGO_MODULE: project.builtModule }).status, 0);
+    assert.match(project.cargoCalls()[0], /--example rom-weaver-app --example rom-weaver-save /);
+    assert.equal(fs.readFileSync(path.join(project.wasmDir, "rom-weaver-save.wasm"), "utf8"), "built-save-module\n");
   } finally {
     fs.rmSync(project.dir, { recursive: true, force: true });
   }

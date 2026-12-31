@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   noteRomWeaverIoBatch: vi.fn(),
+  preloadRomWeaverSaveModule: vi.fn(),
   recycleWarmRomWeaverRunner: vi.fn(),
   warmupRomWeaverRunner: vi.fn(),
 }));
@@ -50,9 +51,11 @@ describe("rom-weaver runner control", () => {
     expect(markAllStale).toHaveBeenCalledTimes(1);
 
     await control.noteRomWeaverIoBatch([10, 20]);
+    await control.preloadRomWeaverSaveModule();
     await control.recycleWarmRomWeaverRunner(4);
     await expect(control.warmupRomWeaverRunner(2)).resolves.toEqual({ warmed: true });
     expect(mocks.noteRomWeaverIoBatch).toHaveBeenCalledWith([10, 20]);
+    expect(mocks.preloadRomWeaverSaveModule).toHaveBeenCalledOnce();
     expect(mocks.recycleWarmRomWeaverRunner).toHaveBeenCalledWith(4);
     expect(mocks.warmupRomWeaverRunner).toHaveBeenCalledWith(2);
   });

@@ -1052,7 +1052,7 @@ function WebappRoot({
     } else {
       cancelPreload = scheduleBrowserRuntimePreload(() => {
         if (cancelled) return;
-        void preloadBrowserRuntime({ threads }).then(scheduleDialogPreload);
+        void preloadBrowserRuntime({ saves: state.currentView === "save-editor", threads }).then(scheduleDialogPreload);
       });
     }
     return () => {

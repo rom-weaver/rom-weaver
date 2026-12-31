@@ -76,7 +76,8 @@ RUN for file in \
         crates/rom-weaver-patches/src/lib.rs crates/rom-weaver-patches/tests/integration.rs \
         crates/rom-weaver-save/src/lib.rs crates/rom-weaver-save/tests/integration.rs \
         crates/rom-weaver-cli/src/lib.rs crates/rom-weaver-cli/src/main.rs \
-        crates/rom-weaver-cli/src/wasm_main.rs crates/rom-weaver-cli/src/typegen_main.rs \
+        crates/rom-weaver-cli/src/wasm_main.rs crates/rom-weaver-cli/src/wasm_save_main.rs \
+        crates/rom-weaver-cli/src/typegen_main.rs \
         crates/rom-weaver-cli/tests/integration.rs crates/rom-weaver-cli/examples/generate_manpages.rs; do \
         mkdir -p "$(dirname "$file")" && printf 'fn main() {}\n' > "$file"; \
     done \
@@ -94,7 +95,8 @@ RUN touch crates/rom-weaver-checksum/src/lib.rs \
         crates/rom-weaver-patches/src/lib.rs crates/rom-weaver-patches/tests/integration.rs \
         crates/rom-weaver-save/src/lib.rs crates/rom-weaver-save/tests/integration.rs \
         crates/rom-weaver-cli/src/lib.rs crates/rom-weaver-cli/src/main.rs \
-        crates/rom-weaver-cli/src/wasm_main.rs crates/rom-weaver-cli/src/typegen_main.rs \
+        crates/rom-weaver-cli/src/wasm_main.rs crates/rom-weaver-cli/src/wasm_save_main.rs \
+        crates/rom-weaver-cli/src/typegen_main.rs \
         crates/rom-weaver-cli/tests/integration.rs crates/rom-weaver-cli/examples/generate_manpages.rs \
     && cargo build --locked --release --package rom-weaver-cli --bins --example generate_manpages \
     && target/release/examples/generate_manpages --write \

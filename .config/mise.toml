@@ -245,7 +245,7 @@ depends = ["identify-data"]
 # feature-unifies per invocation, so every crate compiles once. The nextest run
 # holds the workspace's tests plus the examples' 18.
 run = [
-  "cargo nextest run --workspace --features rom-weaver-cli/typescript-types,rom-weaver-cli/wasm-app --lib --bins --tests --example rom-weaver-typegen --example rom-weaver-app",
+  "cargo nextest run --workspace --features rom-weaver-cli/typescript-types,rom-weaver-cli/wasm-app --lib --bins --tests --example rom-weaver-typegen --example rom-weaver-app --example rom-weaver-save",
   "cargo test --quiet --doc --workspace --features rom-weaver-cli/typescript-types,rom-weaver-cli/wasm-app",
 ]
 

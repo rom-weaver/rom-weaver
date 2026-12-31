@@ -25,11 +25,8 @@ impl CliApp {
     /// existing detailed planners.
     pub(super) fn plan_dry_run(&self, command: &Commands) -> Option<AppRunOutcome> {
         match command {
-            // Save writes render their field-level preview and integrity summary.
-            // The shared planner MUST NOT intercept them.
-            Commands::Compress(_)
-            | Commands::Trim(_)
-            | Commands::Save(SaveCommands::Set(_) | SaveCommands::Create(_)) => None,
+            // `run_save_command` plans the save commands.
+            Commands::Compress(_) | Commands::Trim(_) | Commands::Save(_) => None,
             Commands::Patch(PatchCommands::Apply(args)) if self.plain_patch_plan(args) => None,
             Commands::Patch(PatchCommands::Apply(args)) => {
                 Some(self.plan_patch_apply_dry_run(args))
@@ -76,21 +73,6 @@ impl CliApp {
             Commands::Cheat(args) => {
                 Some(self.plan_read_only_input("cheat", OperationFamily::Patch, &args.input))
             }
-            Commands::Save(
-                SaveCommands::Identify(SaveIdentifyCommand { input, .. })
-                | SaveCommands::Inspect(SaveInspectCommand { input, .. })
-                | SaveCommands::Get(SaveGetCommand { input, .. })
-                | SaveCommands::ExportSchema(SaveExportSchemaCommand {
-                    input: Some(input), ..
-                }),
-            ) => Some(self.plan_read_only_input(
-                Self::command_name(command),
-                OperationFamily::Save,
-                input,
-            )),
-            Commands::Save(SaveCommands::Convert(args)) => {
-                Some(self.plan_save_convert_dry_run(args))
-            }
             Commands::Patch(PatchCommands::Validate(args)) => {
                 Some(self.plan_patch_validate_dry_run(args))
             }
@@ -133,6 +115,29 @@ impl CliApp {
             Commands::Playlist(args) => Some(self.plan_playlist_dry_run(args)),
             Commands::Rename(args) => Some(self.plan_rename_dry_run(args)),
             _ => Some(self.read_only_dry_run(Self::command_name(command))),
+        }
+    }
+
+    /// [`Self::plan_dry_run`] for the save commands.
+    pub(super) fn plan_save_dry_run(&self, command: &SaveCommands) -> Option<AppRunOutcome> {
+        match command {
+            // Save writes render their field-level preview and integrity summary.
+            // The shared planner MUST NOT intercept them.
+            SaveCommands::Set(_) | SaveCommands::Create(_) => None,
+            SaveCommands::Identify(SaveIdentifyCommand { input, .. })
+            | SaveCommands::Inspect(SaveInspectCommand { input, .. })
+            | SaveCommands::Get(SaveGetCommand { input, .. })
+            | SaveCommands::ExportSchema(SaveExportSchemaCommand {
+                input: Some(input), ..
+            }) => Some(self.plan_read_only_input(
+                Self::save_command_name(command),
+                OperationFamily::Save,
+                input,
+            )),
+            SaveCommands::Convert(args) => Some(self.plan_save_convert_dry_run(args)),
+            SaveCommands::ListGames(_) | SaveCommands::ExportSchema(_) => {
+                Some(self.read_only_dry_run(Self::save_command_name(command)))
+            }
         }
     }
 

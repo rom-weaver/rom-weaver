@@ -86,6 +86,11 @@ const recycleWarmRomWeaverRunner = async (threads?: RuntimeValue) => {
   await runner.recycleWarmRomWeaverRunner(threads);
 };
 
+const preloadRomWeaverSaveModule = async () => {
+  const runner = await loadRomWeaverRunner();
+  await runner.preloadRomWeaverSaveModule();
+};
+
 const warmupRomWeaverRunner = async (threads?: RuntimeValue) => {
   const runner = await loadRomWeaverRunner();
   return runner.warmupRomWeaverRunner(threads);
@@ -95,6 +100,7 @@ export {
   getInputSelectionRequestCount,
   markRomWeaverRunnerStale,
   noteRomWeaverIoBatch,
+  preloadRomWeaverSaveModule,
   recycleWarmRomWeaverRunner,
   registerRunnerLifecycle,
   resetRomWeaverRunner,

@@ -16,8 +16,10 @@ import {
   assertDedicatedWorkerRuntime,
   assertDirectoryHandle,
   canUseThreadedWasmRuntime,
+  DEFAULT_BROWSER_SAVE_WASM_URL,
   normalizeRuntimeMounts,
   resolveBrowserModule,
+  type ResolvedBrowserModule,
   verifyWritableOpfsRoot,
 } from "./browser-opfs-runtime-env.ts";
 import type {
@@ -86,6 +88,41 @@ const MAX_BROWSER_RAYON_GLOBAL_THREADS = 8;
 type BrowserOpfsProxyRuntime = Awaited<ReturnType<typeof startOpfsProxyRuntime>>;
 type BrowserThreadSpawner = ReturnType<typeof createBrowserWasiThreadSpawner>;
 type BrowserOpfsMountCache = ReturnType<typeof createBrowserOpfsMountCache>;
+
+/** A compiled module, and what its imports ask of the host. */
+type RunModule = ResolvedBrowserModule & {
+  importsEnvMemory: boolean;
+  importsWasiThreadSpawn: boolean;
+  moduleImports: WebAssembly.ModuleImportDescriptor[];
+  threaded: boolean;
+};
+
+const describeRunModule = (resolved: ResolvedBrowserModule): RunModule => {
+  const moduleImports = WebAssembly.Module.imports(resolved.module);
+  const importsEnvMemory = needsEnvMemoryImport(moduleImports);
+  const importsWasiThreadSpawn = needsWasiThreadSpawnImport(moduleImports);
+  const threaded = importsEnvMemory || importsWasiThreadSpawn;
+  assertThreadedRuntimeIfNeeded(threaded, resolved.wasmUrl);
+  return { ...resolved, importsEnvMemory, importsWasiThreadSpawn, moduleImports, threaded };
+};
+
+/** Picks the module for each run: the save module for save commands, and the app module for the rest. */
+const createRunModuleSelector = (appModule: RunModule) => {
+  // One runner serves many saves, so it compiles each save module once.
+  const compiled = new Map<string, Promise<RunModule>>();
+  return async (command: { type?: unknown }, { saveModule, saveWasmUrl }: BrowserOpfsRunOptions) => {
+    if (command.type !== "save") return appModule;
+    const wasmUrl = saveWasmUrl ?? DEFAULT_BROWSER_SAVE_WASM_URL;
+    let pending = compiled.get(wasmUrl);
+    if (!pending) {
+      pending = resolveBrowserModule({ module: saveModule, wasmUrl }).then(describeRunModule);
+      compiled.set(wasmUrl, pending);
+      // A failed download MUST NOT stay cached, so the next save tries again.
+      pending.catch(() => compiled.delete(wasmUrl));
+    }
+    return pending;
+  };
+};
 
 const invalidateMountCacheBeforeRun = async ({
   enabled,
@@ -377,15 +414,9 @@ export async function createRomWeaverBrowserOpfs(options: BrowserOpfsCreateOptio
   assertDirectoryHandle(opfsHandle, "opfsHandle");
   await verifyWritableOpfsRoot(opfsHandle);
 
-  const { module, wasmUrl, wasmByteLength, wasmSha } = await resolveBrowserModule({
-    module: options.module,
-    wasmUrl: options.wasmUrl,
-  });
-  const moduleImports = WebAssembly.Module.imports(module);
-  const importsEnvMemory = needsEnvMemoryImport(moduleImports);
-  const importsWasiThreadSpawn = needsWasiThreadSpawnImport(moduleImports);
-  const threaded = importsEnvMemory || importsWasiThreadSpawn;
-  assertThreadedRuntimeIfNeeded(threaded, wasmUrl);
+  const appModule = describeRunModule(await resolveBrowserModule({ module: options.module, wasmUrl: options.wasmUrl }));
+  const { threaded, wasmUrl } = appModule;
+  const selectRunModule = createRunModuleSelector(appModule);
   const runtimeMounts = normalizeRuntimeMounts(options.runtimeMounts ?? [workGuestPath]);
   const baseMountHandles = normalizeMountHandleMap({
     mountHandles: {
@@ -426,13 +457,12 @@ export async function createRomWeaverBrowserOpfs(options: BrowserOpfsCreateOptio
   // Attach the thread-worker census before anything can create a thread worker: the pool starts
   // pre-warming the moment it is constructed, so its shells would otherwise go uncounted.
   attachThreadWorkerCensus(opfsProxy.transfer);
-  const threadWorkerPool =
-    threaded && importsWasiThreadSpawn
-      ? createBrowserWasiThreadWorkerPool({
-          initialSize: resolveBrowserThreadPoolSizeFromCount(baseDefaultThreads ?? resolveBrowserDefaultThreads()),
-          threadWorkerUrl: options.threadWorkerUrl,
-        })
-      : null;
+  const threadWorkerPool = appModule.importsWasiThreadSpawn
+    ? createBrowserWasiThreadWorkerPool({
+        initialSize: resolveBrowserThreadPoolSizeFromCount(baseDefaultThreads ?? resolveBrowserDefaultThreads()),
+        threadWorkerUrl: options.threadWorkerUrl,
+      })
+    : null;
   // Pool prewarming starts in a microtask without delaying runner initialization.
   // Threaded runs await the shells they need; unthreaded work can start while the pool warms.
 
@@ -466,10 +496,12 @@ export async function createRomWeaverBrowserOpfs(options: BrowserOpfsCreateOptio
       // Surface the (once-per-runner) proxy worker's traces through this run's trace channel.
       opfsProxy.setTrace(trace);
       opfsProxy.client.resetWriteError();
-      trace(
-        `[browser-opfs] run start command=${formatCommandForTrace(command)} threaded=${threaded} wasm=${basenameForTrace(wasmUrl)} wasmBytes=${wasmByteLength ?? "?"} wasmSha=${wasmSha || "?"}`,
-      );
+      let runModule: RunModule;
       try {
+        runModule = await selectRunModule(command, runOptions);
+        trace(
+          `[browser-opfs] run start command=${formatCommandForTrace(command)} threaded=${runModule.threaded} wasm=${basenameForTrace(runModule.wasmUrl)} wasmBytes=${runModule.wasmByteLength ?? "?"} wasmSha=${runModule.wasmSha || "?"}`,
+        );
         await invalidateMountCacheBeforeRun({
           enabled: !!runOptions.invalidateMountCacheBeforeRun,
           mountCache,
@@ -480,13 +512,14 @@ export async function createRomWeaverBrowserOpfs(options: BrowserOpfsCreateOptio
         trace(`[browser-opfs] run failed ${formatErrorForTrace(error)}`);
         return { command, error, exitCode: 1, ok: false, request, stderr: "", stdout: "" };
       }
+      const { importsWasiThreadSpawn, module } = runModule;
       const env = createRunEnv({
         requestedThreadCount: parseRequestedThreadCount(request),
         runEnv: runOptions.env,
-        threaded,
+        threaded: runModule.threaded,
       });
       const opfsRunId = runOptions.env?.ROM_WEAVER_OPFS_RUN_ID || createVfsPathId();
-      const sharedMemory = createRunWasmMemory(importsEnvMemory, options);
+      const sharedMemory = createRunWasmMemory(runModule.importsEnvMemory, options);
       const wasmMemory = sharedMemory?.memory;
       addRunEnv(env, opfsRunId, sharedMemory);
       const envList = Object.entries(env).map(([key, value]) => `${key}=${String(value)}`);
@@ -521,7 +554,7 @@ export async function createRomWeaverBrowserOpfs(options: BrowserOpfsCreateOptio
       const resolvedSyncAccessMode = resolveRunSyncAccessMode({
         baseMode: options.syncAccessMode,
         runMode: runOptions.syncAccessMode,
-        threaded,
+        threaded: runModule.threaded,
       });
       const wasiArgs = ["rom-weaver"];
       const requestStdin = serializeRunRequestForStdin(request);
@@ -536,7 +569,7 @@ export async function createRomWeaverBrowserOpfs(options: BrowserOpfsCreateOptio
         runOptions,
         threadWorkerPool,
         envList,
-        moduleImports,
+        moduleImports: runModule.moduleImports,
         runtime: {
           cwdMountPath: workGuestPath,
           debugWasi,

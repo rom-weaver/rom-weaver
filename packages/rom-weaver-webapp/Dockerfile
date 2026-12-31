@@ -184,7 +184,8 @@ FROM identified AS wasm-prebuilt
 # carry is exactly the silent staleness this has to refuse.
 RUN set -eux; \
     dir=packages/rom-weaver-webapp/src/wasm; \
-    for file in rom-weaver-app.wasm rom-weaver-app.wasm.br rom-weaver-app.wasm.prod.sha256; do \
+    for file in rom-weaver-app.wasm rom-weaver-app.wasm.br rom-weaver-app.wasm.prod.sha256 \
+      rom-weaver-save.wasm rom-weaver-save.wasm.br rom-weaver-save.wasm.prod.sha256; do \
       test -s "$dir/$file" || { echo "WASM=prebuilt but $file is missing from the build context" >&2; exit 1; }; \
     done
 
