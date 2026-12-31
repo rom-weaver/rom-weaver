@@ -711,6 +711,12 @@ describe("the unified dialog", () => {
     },
   );
 
+  it.each([false, true])("shows the thread count only in Detailed view (detailed: %s)", async (detailedViewEnabled) => {
+    const { container } = await renderRoot({ currentView: "patcher", detailedViewEnabled });
+    const button = container.querySelector("#panel-patcher .panel-threads-btn") as HTMLButtonElement;
+    expect(button.hidden).toBe(!detailedViewEnabled);
+  });
+
   it.each(["identify", "test", "ppf-undo", "save-editor"] as const)(
     "does not show the thread setting on %s",
     async (view) => {

@@ -1,5 +1,6 @@
 import { Plus, TriangleAlert } from "lucide-react";
 import { Fragment, useEffect, useRef, useState } from "react";
+import type { Localizer } from "../../presentation/localization/index.ts";
 import type { ParsedWeaveChecks } from "../../types/weave.ts";
 import {
   CHECK_FIELDS_PAIRED,
@@ -48,6 +49,26 @@ const ChainChipReadout = ({ chip, index }: { chip: { text: string; warn?: boolea
     {chip.text}
   </span>
 );
+
+/** The drawer header's line: the chain verdict, or why nothing was compared. Only a passed dry
+ * run explains a missing checksum, so a pending or failed check never claims one. */
+const resolveHeaderNote = ({
+  chainChip,
+  index,
+  item,
+  localizer,
+  ok,
+}: {
+  chainChip?: { text: string; warn?: boolean } | null;
+  index: number;
+  item: PatchStackItemState;
+  localizer: Localizer;
+  ok: boolean;
+}) => {
+  if (chainChip) return <ChainChipReadout chip={chainChip} index={index} />;
+  if (!(ok && item.noChecksum && preflightBasisFor(item) === "applied")) return undefined;
+  return <span id={`rom-weaver-patch-no-checksum-${index}`}>{localizer.message("ui.patch.noChecksum")}</span>;
+};
 
 /** The checks another card already declares for this patch's input state, as read-only evidence. */
 const SharedInputChecks = ({
@@ -258,7 +279,7 @@ const PatchChecksDrawer = ({
       label={localizer.message("ui.patch.checks")}
       match={bad ? { label: null, ok: false } : undefined}
       summary={patchType ? <DrawerReadout>{patchType}</DrawerReadout> : undefined}
-      sublabel={!(disabled || verifying) && chainChip ? <ChainChipReadout chip={chainChip} index={index} /> : undefined}
+      sublabel={disabled || verifying ? undefined : resolveHeaderNote({ chainChip, index, item, localizer, ok })}
       timing={disabled ? undefined : CHECKSUM_TIMING_LABEL(item.checksumTiming, localizer.message("ui.patch.checks"))}
       verifying={verifying}
     >

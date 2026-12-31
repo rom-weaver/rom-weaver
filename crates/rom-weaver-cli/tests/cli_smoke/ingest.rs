@@ -1463,6 +1463,40 @@ fn ingest_identifies_rup_source_from_endpoint_md5() {
 }
 
 #[test]
+fn ingest_reports_the_source_digest_of_an_armored_xdelta() {
+    let temp = setup_temp_dir();
+    let digest = "ab".repeat(32);
+    let header = format!("tgt.bin#{digest}//src.bin#{digest}/");
+    // A VCDIFF header with an application header, then one window that adds "x".
+    let mut bytes = vec![0xd6, 0xc3, 0xc4, 0x00, 0x04];
+    if header.len() >= 128 {
+        bytes.push(0x80 | (header.len() >> 7) as u8);
+    }
+    bytes.push((header.len() & 0x7f) as u8);
+    bytes.extend_from_slice(header.as_bytes());
+    bytes.extend_from_slice(&[0, 7, 1, 0, 1, 1, 0, b'x', 2]);
+    let patch = temp.child("armored.xdelta");
+    fs::write(patch.path(), bytes).expect("write patch");
+
+    let terminal = ingest_terminal(&[
+        "ingest",
+        "--input",
+        patch.path().to_str().expect("patch path"),
+        "--output",
+        temp.child("ingest-armor-out")
+            .path()
+            .to_str()
+            .expect("output path"),
+        "--json",
+    ]);
+    let descriptor = &terminal["details"]["ingest"]["patches"][0];
+    assert_eq!(
+        descriptor["source_checksum_variants"],
+        serde_json::json!([{ "blake3": digest }])
+    );
+}
+
+#[test]
 fn ingest_prefers_solid_endpoint_md5_over_conflicting_filename_md5() {
     let temp = setup_temp_dir();
     let source = b"SOLID source identity fixture";

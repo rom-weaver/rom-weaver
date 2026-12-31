@@ -941,7 +941,7 @@ test("the workflow heading sheds labels only when they would cover the step titl
     }
   }
   // English fits both switch words at a common phone width, so it keeps them.
-  mountWebappRoot({ settings: { ...getDefaultSettings(), language: "en", threads: 16 } });
+  mountWebappRoot({ settings: { ...getDefaultSettings(), detailedViewEnabled: true, language: "en", threads: 16 } });
   await page.viewport(390, 844);
   await expect.poll(clearance, { timeout: 2000 }).toBeGreaterThanOrEqual(8);
   const toggleLabels = [...document.querySelectorAll("#panel-patcher .panel-view-toggle span")];

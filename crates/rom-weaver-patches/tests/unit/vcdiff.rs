@@ -4546,6 +4546,26 @@ fn armored_patch_verifies_source_and_target_digests() {
 }
 
 #[test]
+fn parse_reports_the_armored_source_digest() {
+    for (header, expected) in [
+        (
+            armored_header(HELLO_OLD_BLAKE3, HELLO_NEW_BLAKE3),
+            serde_json::json!(HELLO_OLD_BLAKE3),
+        ),
+        ("tgt.bin//src.bin/".to_string(), serde_json::Value::Null),
+    ] {
+        let temp = create_temp_dir();
+        let patch_path = temp.join("armored.xdelta");
+        fs::write(&patch_path, armored_hello_patch(header)).expect("write patch");
+        let report = VcdiffPatchHandler::new(&crate::xdelta::XDELTA)
+            .parse(&patch_path, &test_context())
+            .expect("parse patch");
+        let details = report.details.expect("parse details");
+        assert_eq!(details["patch"]["source_blake3"], expected);
+    }
+}
+
+#[test]
 fn app_headers_without_a_full_armor_digest_stay_opaque() {
     let uppercase = HELLO_OLD_BLAKE3.to_uppercase();
     let headers = [

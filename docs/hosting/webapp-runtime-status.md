@@ -4,7 +4,7 @@ The webapp top bar shows the build version tag, project links, and **Settings**.
 
 On a phone, those three are in **Menu**.
 
-The Apply, Create, Weave, and Trim headers show the active worker thread count.
+In **Detailed** view, the Apply, Create, Weave, and Trim headers show the active worker thread count.
 
 <a id="webapp-masthead-metadata"></a>
 

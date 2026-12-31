@@ -2136,7 +2136,7 @@ describe("apply workflow view - weave controls", () => {
     const onPatchInputBasisChange = vi.fn();
     const compress = { fields: [], note: "Compression note" };
     const { container } = render(
-      <RomWeaverSettingsProvider settings={{}}>
+      <RomWeaverSettingsProvider settings={{ detailedViewEnabled: true }}>
         <ApplyWorkflowFormView
           weaveExport={{ ...weaveExport(), busy: true }}
           weaveTools={weaveTools(() => undefined)}
