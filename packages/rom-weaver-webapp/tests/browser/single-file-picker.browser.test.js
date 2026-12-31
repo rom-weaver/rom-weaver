@@ -20,8 +20,8 @@ const applyIosRules = () => {
     for (const rule of [...parent.cssRules]) {
       if (rule instanceof CSSSupportsRule && rule.cssText.includes(".single-file")) {
         for (const inner of rule.cssRules) {
-          parent.insertRule(inner.cssText, parent.cssRules.length);
-          added.push([parent, parent.cssRules[parent.cssRules.length - 1]]);
+          const index = parent.insertRule(inner.cssText, parent.cssRules.length);
+          added.push([parent, parent.cssRules[index]]);
         }
       } else if (rule.cssRules && "insertRule" in rule && !(rule instanceof CSSStyleRule)) visit(rule);
     }
