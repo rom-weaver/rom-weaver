@@ -911,7 +911,7 @@ msgstr "A patch only works on the exact ROM it was made for, so this card lists 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.applyBody2"
-msgstr "A patch only works on the exact ROM its author used. BPS patches record that ROM's checksum, so Hashes shows a match or a mismatch before you apply. A mismatch usually means the wrong region or revision, a header, or a copy that is already patched."
+msgstr "A patch only works on the exact ROM its author used. BPS patches record that ROM's checksum, so File info shows a match or a mismatch before you apply. A mismatch usually means the wrong region or revision, a header, or a copy that is already patched."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2476,17 +2476,17 @@ msgstr "Checking…"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.checks"
-msgstr "Hashes"
+msgstr "File info"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.checks"
-msgstr "Hashes"
+msgstr "File info"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.checks.title"
-msgstr "Hashes"
+msgstr "File info"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7101,7 +7101,7 @@ msgstr "On-screen pad"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.view.simpleSummary"
-msgstr "One Hashes drawer per file: console, identified or not, checksums."
+msgstr "One File info drawer per file: console, identified or not, checksums."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7216,12 +7216,12 @@ msgstr "Open archives and containers before calculating checksums. Turn off to c
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.create.tutorial.original.tryIt"
-msgstr "Open Hashes to see its checksums."
+msgstr "Open File info to see its checksums."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.rom.tryIt"
-msgstr "Open Hashes to see the CRC32, MD5 and SHA-1."
+msgstr "Open File info to see the CRC32, MD5 and SHA-1."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -12291,7 +12291,7 @@ msgstr "You're in Detailed view: Files and Identify drawers on every file, plus 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.view.simpleBody"
-msgstr "You're in Simple view: one Hashes drawer per file."
+msgstr "You're in Simple view: one File info drawer per file."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

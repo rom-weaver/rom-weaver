@@ -25,7 +25,7 @@ Aplica un parche xdelta a una ROM o un disco con la página [Aplicar](https://ro
 1. Abre [Aplicar](https://rom-weaver.com/apply-rom-patches).
 2. Suelta la ROM o la imagen de disco y el parche en **Entradas** o elige **Añadir archivos**.
 3. Espera a que termine **Calculando sumas de verificación**. Si te pregunta, elige la entrada que indica el autor.
-4. [Comprueba el archivo de origen](#comprobar-el-archivo-de-origen). La línea **Hashes** de la tarjeta del parche muestra una marca de verificación o **Listo, sin comprobar**. En la vista **Simple** también muestra **XDELTA** o **VCDIFF**.
+4. [Comprueba el archivo de origen](#comprobar-el-archivo-de-origen). La línea **Info del archivo** de la tarjeta del parche muestra una marca de verificación o **Listo, sin comprobar**. En la vista **Simple** también muestra **XDELTA** o **VCDIFF**.
 5. Elige **Aplicar y descargar** y guarda el resultado.
 
 La descarga se nombra según el archivo de origen y el parche, como `game [hack].bin`. Tu archivo original no cambia.
@@ -46,7 +46,7 @@ Tras una comprobación fallida, [Corregir errores de suma de verificación de un
 
 1. Guarda [hello-world.nes](https://rom-weaver.com/hello-world.nes), una ROM homebrew pequeña, y [hello-to-rom.xdelta](../../samples/practice-patches/hello-to-rom.xdelta), un parche de 88 bytes.
 2. Añade ambos a [Aplicar](https://rom-weaver.com/apply-rom-patches).
-3. Abre **Hashes** en la tarjeta del parche. Junto a **Entrada: ROM original (automático)** (o **Entrada: Detección automática**), abre **Añadir**, elige **CRC32** y pega `3e30b9b3`. Así Aplicar comprobará la ROM de origen por ti.
+3. Abre **Info del archivo** en la tarjeta del parche. Junto a **Entrada: ROM original (automático)** (o **Entrada: Detección automática**), abre **Añadir**, elige **CRC32** y pega `3e30b9b3`. Así Aplicar comprobará la ROM de origen por ti.
 4. Elige **Aplicar y descargar**.
 
 El mensaje del juego cambia de `HELLO WORLD` a `ROM WORLD`. La ROM parcheada sigue ocupando 24592 bytes. Para comprobarlo en [Sumas de verificación](https://rom-weaver.com/file-checksum), pega `888a122bc19f2146fb459420f99166b3649a7029` en **Comparar con una suma de verificación esperada**.

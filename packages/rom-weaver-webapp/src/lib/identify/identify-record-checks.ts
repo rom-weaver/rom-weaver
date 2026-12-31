@@ -1,6 +1,6 @@
 /**
  * What the identification database says the matched ROM's checks are, shaped
- * for the Hashes drawer.
+ * for the File info drawer.
  *
  * A matched record knows every algorithm and the exact byte size before any
  * byte is hashed, so it can complete a drawer the local run left half empty -

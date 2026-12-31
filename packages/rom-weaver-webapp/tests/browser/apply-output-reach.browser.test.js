@@ -3,7 +3,7 @@ import { expect, onTestFinished, test } from "vitest";
 import { page } from "vitest/browser";
 import { ApplyPatchForm } from "../../src/public/react/index.tsx";
 import "../../src/webapp/design-system/index.css";
-// The patch cards' Hashes headers are styled here; without it their readouts wrap and move Apply.
+// The patch cards' File info headers are styled here; without it their readouts wrap and move Apply.
 import "../../src/webapp/design-system/deferred.css";
 import {
   installPatcherTestHooks,

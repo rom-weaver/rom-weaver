@@ -111,7 +111,7 @@ If the error keeps coming back for the same file, use the native [command-line i
 
 rom-weaver matches each save to the exact game file using its SHA-1 digital fingerprint, not its filename. Renaming a file keeps your save, while patching, trimming, or using a different copy creates a new file that will not see the old save. PlayStation, Saturn, and GameCube discs share a **Save ID** across formats instead.
 
-1. Load the ROM in the Emulator. Open **Hashes** on the card above the player for its SHA-1, or its **Save ID** for a disc.
+1. Load the ROM in the Emulator. Open **File info** on the card above the player for its SHA-1, or its **Save ID** for a disc.
 2. Open **Settings**, then **Saves & storage** (on a phone, **Menu** → **Storage**). Compare that value with each save's ROM fingerprint.
 3. If no fingerprint matches, load the exact ROM you played before, or [import the save](emulator-saves-browser.md#export-and-restore-a-save) using the value shown for the ROM you load now.
 

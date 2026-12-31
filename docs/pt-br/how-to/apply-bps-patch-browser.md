@@ -27,7 +27,7 @@ Um ZIP ou 7z que contenha qualquer um dos arquivos funciona como está.
 1. Abra o [Aplicar](https://rom-weaver.com/apply-rom-patches).
 2. Solte a ROM e o arquivo `.bps` em **Entradas** ou escolha **Adicionar arquivos**.
 3. Aguarde o fim de **Calculando checksums**.
-4. Leia a linha **Hashes** no cartão do patch. Ela deve mostrar uma marca de verificação. Na visualização **Simples**, também mostra **BPS**.
+4. Leia a linha **Info do arquivo** no cartão do patch. Ela deve mostrar uma marca de verificação. Na visualização **Simples**, também mostra **BPS**.
 5. Escolha **Aplicar e baixar** e salve a ROM modificada.
 
 O download é nomeado pela ROM e pelo patch, como `game [hack].sfc`. Sua ROM original não é alterada. [Escolher a saída e aplicar](apply-rom-patches.md) cobre o nome do arquivo, a saída ZIP ou 7z e outras opções.
@@ -42,13 +42,13 @@ Um patch BPS guarda três checksums CRC32 (impressões digitais curtas dos arqui
 | ROM de origem, com o tamanho | Sua ROM é a que o autor modificou |
 | ROM modificada, com o tamanho | O resultado é o que o autor criou |
 
-Abra **Hashes** no cartão do patch para ver os valores. **Entrada** lista os valores da ROM de origem e **Resultado do patch** os da ROM modificada. A marca de verificação significa que a sua ROM corresponde aos valores de entrada.
+Abra **Info do arquivo** no cartão do patch para ver os valores. **Entrada** lista os valores da ROM de origem e **Resultado do patch** os da ROM modificada. A marca de verificação significa que a sua ROM corresponde aos valores de entrada.
 
 O Aplicar compara a ROM modificada por último e para com um erro se ela diferir.
 
 ## Se as verificações falharem
 
-Com a ROM errada, o cartão do patch diz **Este patch precisa de outra ROM**. Ele nomeia a ROM que o patch precisa e a que você adicionou. **Aplicar e baixar** continua bloqueado. Para comparar os valores você mesmo, abra **Hashes** no cartão da ROM: **Calculado** é a sua ROM e **Esperado** é o que o patch pede.
+Com a ROM errada, o cartão do patch diz **Este patch precisa de outra ROM**. Ele nomeia a ROM que o patch precisa e a que você adicionou. **Aplicar e baixar** continua bloqueado. Para comparar os valores você mesmo, abra **Info do arquivo** no cartão da ROM: **Calculado** é a sua ROM e **Esperado** é o que o patch pede.
 
 As causas habituais são a região ou revisão erradas, ou uma cópia que já recebeu outro patch. Toque em **Escolher outra ROM** e selecione a correta; ela substitui a errada. [Corrigir erros de checksum de uma ROM](fix-checksum-errors.md) trata cada causa em ordem.
 
@@ -60,7 +60,7 @@ Se o cartão mostrar **O arquivo de patch está danificado**, baixe o patch de n
 
 1. Salve [hello-world.nes](https://rom-weaver.com/hello-world.nes), uma pequena ROM homebrew, e [hello-to-rom.bps](../../samples/practice-patches/hello-to-rom.bps), um patch de 34 bytes.
 2. Adicione ambos ao [Aplicar](https://rom-weaver.com/apply-rom-patches).
-3. Leia a linha **Hashes**. Ela mostra uma marca de verificação: o patch espera CRC32 `3e30b9b3`, e a ROM o tem.
+3. Leia a linha **Info do arquivo**. Ela mostra uma marca de verificação: o patch espera CRC32 `3e30b9b3`, e a ROM o tem.
 4. Escolha **Aplicar e baixar**.
 
 A mensagem do jogo muda de `HELLO WORLD` para `ROM WORLD`. A ROM modificada continua com 24.592 bytes. Para conferi-la no [Checksum de arquivo](https://rom-weaver.com/file-checksum), cole `888a122bc19f2146fb459420f99166b3649a7029` em **Comparar com um checksum esperado**.

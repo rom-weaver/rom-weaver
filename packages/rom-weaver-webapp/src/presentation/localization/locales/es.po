@@ -911,7 +911,7 @@ msgstr "Un parche solo funciona con la ROM exacta para la que se hizo, así que 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.applyBody2"
-msgstr "Un parche solo funciona con la ROM exacta que usó su autor. Los parches BPS registran la suma de verificación de esa ROM, así que Hashes muestra si coincide antes de aplicarlo. Si no coincide, lo habitual es una región o revisión equivocada, una cabecera o una copia ya parcheada."
+msgstr "Un parche solo funciona con la ROM exacta que usó su autor. Los parches BPS registran la suma de verificación de esa ROM, así que Info del archivo muestra si coincide antes de aplicarlo. Si no coincide, lo habitual es una región o revisión equivocada, una cabecera o una copia ya parcheada."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2476,17 +2476,17 @@ msgstr "Comprobando…"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.checks"
-msgstr "Hashes"
+msgstr "Info del archivo"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.checks"
-msgstr "Hashes"
+msgstr "Info del archivo"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.checks.title"
-msgstr "Hashes"
+msgstr "Info del archivo"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7106,7 +7106,7 @@ msgstr "Mando en pantalla"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.view.simpleSummary"
-msgstr "Un cajón de Hashes por archivo: consola, identificado o no, sumas de verificación."
+msgstr "Un cajón Info del archivo para cada archivo: consola, identificado o no, sumas de verificación."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7221,12 +7221,12 @@ msgstr "Abre archivos comprimidos y contenedores antes de calcular las sumas de 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.create.tutorial.original.tryIt"
-msgstr "Abre Hashes para ver sus sumas de verificación."
+msgstr "Abre Info del archivo para ver sus sumas de verificación."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.rom.tryIt"
-msgstr "Abre Hashes para ver CRC32, MD5 y SHA-1."
+msgstr "Abre Info del archivo para ver CRC32, MD5 y SHA-1."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -12291,7 +12291,7 @@ msgstr "Estás en la vista Detallada: cajones de Archivos e Identificar en cada 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.view.simpleBody"
-msgstr "Estás en la vista Simple: un cajón de Hashes por archivo."
+msgstr "Estás en la vista Simple: un cajón Info del archivo para cada archivo."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

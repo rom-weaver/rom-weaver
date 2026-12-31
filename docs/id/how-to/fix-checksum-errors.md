@@ -31,7 +31,7 @@ Isi ROM Anda tidak cocok dengan yang diharapkan patch. Pastikan Anda membandingk
 Patch BPS atau UPS mencatat CRC32 dari ROM yang dipakai untuk membuatnya. Cari nilai itu untuk mengetahui rilis yang Anda perlukan.
 
 1. Buka [Terapkan](https://rom-weaver.com/apply-rom-patches) dan tambahkan ROM dan patch Anda.
-2. Buka **Hash** di kartu ROM, atau **Masukan** di bawah **Hash** pada kartu patch. Bandingkan CRC32 **Diharapkan** dengan CRC32 **Dihitung** milik ROM Anda.
+2. Buka **Info berkas** di kartu ROM, atau **Masukan** di bawah **Info berkas** pada kartu patch. Bandingkan CRC32 **Diharapkan** dengan CRC32 **Dihitung** milik ROM Anda.
 3. Buka halaman [Kenali](https://rom-weaver.com/identify-rom) yang baru.
 4. Tempel CRC32 yang diharapkan ke **Identify by checksum or game name**, lalu pilih rilisnya.
 5. Kembali ke [Terapkan](https://rom-weaver.com/apply-rom-patches), ketuk **Pilih ROM lain** di kartu patch, lalu pilih salinan Anda sendiri dari rilis itu. ROM itu menggantikan ROM yang salah.
@@ -42,7 +42,7 @@ Untuk IPS, xdelta, dan format lain, ambil checksum yang diharapkan dari catatan 
 
 ## Peringatan mana yang bisa diabaikan?
 
-Buka **Hash** di kartu ROM dan kartu patch. Anda dapat mengabaikan nama berkas yang berbeda bila ukuran berkas dan checksum-nya cocok. Ukuran atau checksum yang berbeda berarti berkasnya sendiri memang berbeda.
+Buka **Info berkas** di kartu ROM dan kartu patch. Anda dapat mengabaikan nama berkas yang berbeda bila ukuran berkas dan checksum-nya cocok. Ukuran atau checksum yang berbeda berarti berkasnya sendiri memang berbeda.
 
 **Terapkan** berhenti pada perbedaan selama **Hanya tambal ROM yang checksum-nya cocok** aktif di **Pengaturan** (aktif secara bawaan). Untuk mematch sekali saja meski berbeda, pilih **Tambal saja** di kartu lalu konfirmasi. Aktifkan **Selalu tambal saja, untuk setiap patch. Anda dapat mengubahnya di Pengaturan.** di dialog tersebut untuk menonaktifkan pengaturannya.
 
@@ -71,7 +71,7 @@ Berkas `.z64`, `.v64`, dan `.n64` umumnya memakai urutan bita yang berbeda (cara
 
 ## Urutan patch yang salah
 
-Patch pertama mungkin lolos sementara patch berikutnya gagal. Lalu periksa **Berlaku untuk** dan **Hash** pada setiap patch. Patch yang bergantung harus mengikuti hasil yang diharapkannya; **Original ROM** membaca sumber yang bersih. Pulihkan urutan dan sakelar wajib dari pembuatnya. Gunakan hanya kombinasi opsional yang sudah teruji.
+Patch pertama mungkin lolos sementara patch berikutnya gagal. Lalu periksa **Berlaku untuk** dan **Info berkas** pada setiap patch. Patch yang bergantung harus mengikuti hasil yang diharapkannya; **Original ROM** membaca sumber yang bersih. Pulihkan urutan dan sakelar wajib dari pembuatnya. Gunakan hanya kombinasi opsional yang sudah teruji.
 
 ## Berkas yang sudah diubah
 

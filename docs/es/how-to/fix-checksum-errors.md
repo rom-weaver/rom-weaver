@@ -33,7 +33,7 @@ El contenido de tu ROM no coincide con lo que espera el parche. Asegúrate de co
 Un parche BPS o UPS registra la CRC32 de la ROM con la que se creó. Busca ese valor para saber qué versión necesitas.
 
 1. Abre [Aplicar](https://rom-weaver.com/apply-rom-patches) y añade tu ROM y el parche.
-2. Abre **Hashes** en la tarjeta de la ROM, o **Entrada** bajo **Hashes** en la tarjeta del parche. Compara la CRC32 **Esperado** con la CRC32 **Calculado** de tu ROM.
+2. Abre **Info del archivo** en la tarjeta de la ROM, o **Entrada** bajo **Info del archivo** en la tarjeta del parche. Compara la CRC32 **Esperado** con la CRC32 **Calculado** de tu ROM.
 3. Abre una página nueva de [Identificar](https://rom-weaver.com/identify-rom).
 4. Pega la CRC32 esperada en **Identificar por suma de verificación o nombre del juego** y selecciona la versión.
 5. Vuelve a [Aplicar](https://rom-weaver.com/apply-rom-patches), toca **Elegir otra ROM** en la tarjeta del parche y elige tu propia copia de esa versión. Sustituye a la ROM equivocada.
@@ -46,7 +46,7 @@ Para IPS, xdelta y otros formatos, toma la suma de verificación esperada de las
 
 ## ¿Qué advertencias puedes ignorar?
 
-Abre **Hashes** en las tarjetas de la ROM y del parche. Puedes ignorar una diferencia en el nombre del archivo si el tamaño y las sumas de verificación coinciden. Una diferencia de tamaño o de suma de verificación significa que el archivo en sí es distinto.
+Abre **Info del archivo** en las tarjetas de la ROM y del parche. Puedes ignorar una diferencia en el nombre del archivo si el tamaño y las sumas de verificación coinciden. Una diferencia de tamaño o de suma de verificación significa que el archivo en sí es distinto.
 
 Aplicar se detiene ante una diferencia mientras **Parchear solo las ROM cuya suma de verificación coincida** esté activado en **Ajustes** (viene activado por defecto). Para parchear una vez de todos modos, selecciona **Parchear de todos modos** en la tarjeta y confirma. Activa **Parchear siempre de todos modos, con cualquier parche. Puedes cambiarlo en Ajustes.** en ese diálogo para desactivar el ajuste.
 
@@ -75,7 +75,7 @@ Los archivos `.z64`, `.v64` y `.n64` suelen usar órdenes de bytes distintos (fo
 
 ## Orden de parches equivocado
 
-Si el primer parche pasa pero el siguiente falla, revisa **Se aplica a** y **Hashes** en cada parche. Un parche dependiente debe seguir al resultado que espera; **ROM original** lee el origen limpio. Restaura el orden y los interruptores obligatorios del autor. Usa solo combinaciones opcionales probadas.
+Si el primer parche pasa pero el siguiente falla, revisa **Se aplica a** y **Info del archivo** en cada parche. Un parche dependiente debe seguir al resultado que espera; **ROM original** lee el origen limpio. Restaura el orden y los interruptores obligatorios del autor. Usa solo combinaciones opcionales probadas.
 
 ## Archivos ya modificados
 

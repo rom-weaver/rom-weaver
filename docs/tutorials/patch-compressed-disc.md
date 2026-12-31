@@ -43,7 +43,7 @@ The patches run on the unpacked disc data file (BIN), not on the compressed CHD 
 4. Confirm the second patch's **Applies to** menu shows **Previous patch's result (detected)**, or choose **Previous patch's result**.
 5. Confirm both patch cards pass their checks (no mismatch warning appears).
 
-The first patch produces an updated BIN with SHA-1 `b94e0943f9d487bb1a8961dfdce4494bf83d2160`. The second patch expects that middle result. Applying `02-second.bps` directly to the original disc fails its starting-file check (source checksum). If `01-first.bps` shows a mismatch warning, open **Hashes** on the ROM card and confirm the unpacked BIN's SHA-1 is `ba1af47af57aed5590c30358f4b7dc247cf26e94`.
+The first patch produces an updated BIN with SHA-1 `b94e0943f9d487bb1a8961dfdce4494bf83d2160`. The second patch expects that middle result. Applying `02-second.bps` directly to the original disc fails its starting-file check (source checksum). If `01-first.bps` shows a mismatch warning, open **File info** on the ROM card and confirm the unpacked BIN's SHA-1 is `ba1af47af57aed5590c30358f4b7dc247cf26e94`.
 
 ## Step 4: download a compressed result
 

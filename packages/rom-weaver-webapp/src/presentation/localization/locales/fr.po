@@ -2191,17 +2191,17 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.checks"
-msgstr "Hachages"
+msgstr "Infos du fichier"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.checks"
-msgstr "Hachages"
+msgstr "Infos du fichier"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.checks.title"
-msgstr "Hachages"
+msgstr "Infos du fichier"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

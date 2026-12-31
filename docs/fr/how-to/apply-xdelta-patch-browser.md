@@ -27,7 +27,7 @@ Vous n'avez pas besoin d'installer xdelta.
 1. Ouvrez [Appliquer](https://rom-weaver.com/apply-rom-patches).
 2. Déposez la ROM ou l'image de disque et le patch dans **Entrées**, ou choisissez **Ajouter des fichiers**.
 3. Attendez la fin de **Calcul des sommes de contrôle**. Si on vous le demande, choisissez l'entrée nommée par l'auteur.
-4. [Vérifiez le fichier source](#vérifier-le-fichier-source). La ligne **Hachages** de la carte du patch affiche une coche ou **Prêt, non vérifié**. En vue **Simple**, elle affiche aussi **XDELTA** ou **VCDIFF**.
+4. [Vérifiez le fichier source](#vérifier-le-fichier-source). La ligne **Infos du fichier** de la carte du patch affiche une coche ou **Prêt, non vérifié**. En vue **Simple**, elle affiche aussi **XDELTA** ou **VCDIFF**.
 5. Choisissez **Appliquer et télécharger** et enregistrez le résultat.
 
 Le téléchargement porte le nom du fichier source et du patch, par exemple `game [hack].bin`. Votre fichier d'origine reste inchangé.
@@ -48,7 +48,7 @@ Après une vérification échouée, [Corriger une erreur de somme de contrôle](
 
 1. Enregistrez [hello-world.nes](https://rom-weaver.com/hello-world.nes), une petite ROM homebrew, et [hello-to-rom.xdelta](../../samples/practice-patches/hello-to-rom.xdelta), un patch de 88 octets.
 2. Ajoutez les deux à [Appliquer](https://rom-weaver.com/apply-rom-patches).
-3. Ouvrez **Hachages** sur la carte du patch. À côté de **Input: Original ROM (detected)** (ou **Input: Automatic detection**), ouvrez **Add**, choisissez **CRC32**, et collez `3e30b9b3`. Cela permet à Appliquer de vérifier la ROM source pour vous.
+3. Ouvrez **Infos du fichier** sur la carte du patch. À côté de **Input: Original ROM (detected)** (ou **Input: Automatic detection**), ouvrez **Add**, choisissez **CRC32**, et collez `3e30b9b3`. Cela permet à Appliquer de vérifier la ROM source pour vous.
 4. Choisissez **Appliquer et télécharger**.
 
 Le message du jeu passe de `HELLO WORLD` à `ROM WORLD`. La ROM modifiée fait toujours 24 592 octets. Pour la vérifier dans [Checksum de fichier](https://rom-weaver.com/file-checksum), collez `888a122bc19f2146fb459420f99166b3649a7029` dans **Compare with an expected checksum**.

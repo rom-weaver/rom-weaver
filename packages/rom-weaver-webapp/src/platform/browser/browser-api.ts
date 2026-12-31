@@ -249,7 +249,7 @@ const identifyRom = async (
   try {
     // Disc sheets are metadata sidecars. They do not contain ROM bytes and the
     // ingest result cannot calculate checksums for them, so showing one as a
-    // candidate creates an empty Hashes drawer before the real track rows.
+    // candidate creates an empty File info drawer before the real track rows.
     const romAssets = result.assets.filter((asset) => asset.kind !== "cue" && asset.kind !== "gdi");
     const candidates = romAssets.map((asset) => toIdentifyCandidate(asset, fileName, identifyUnavailable));
     // An archive that yielded extracted leaves names itself so the UI can show
