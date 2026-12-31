@@ -39,6 +39,7 @@ import {
 import { RemoteLaunchNotice } from "./remote-launch-notice.tsx";
 import { reconcileRemoteLaunch, useRemoteLaunchSync } from "./remote-launch-sync.ts";
 import { createEmulatorGameIdentity } from "./components/emulator-document.ts";
+import { EmulatorGameCard } from "./emulator-game-card.tsx";
 import { EmulatorPlayerArea, PlayerHeaderButtons } from "./emulator-player.tsx";
 import { usePlayerToast } from "./emulator-player-toast.tsx";
 import { readPlayerMessage } from "./emulator-player-message.ts";
@@ -90,7 +91,6 @@ import {
 import { startOpenRequest } from "./emulator-open-request.ts";
 import {
   type EmulatorError,
-  GameChecksums,
   KeepNotice,
   Msu1Controls,
   PendingSaveTray,
@@ -735,6 +735,7 @@ const EmulatorTestView = ({
   const [ignoredSaves, setIgnoredSaves] = useState<{ names: string[]; used: string }>();
   const [offerSlot, setOfferSlot] = useState<HTMLDivElement | null>(null);
   const [copySlot, setCopySlot] = useState<HTMLElement | null>(null);
+  const [saveAgeSlot, setSaveAgeSlot] = useState<HTMLElement | null>(null);
   // What to tell the running game's player about the stored save it did not start with.
   const [saveNotice, setSaveNotice] = useState<{ saveId: string; kind: keyof typeof SAVE_NOTICES }>();
   const saveId = currentIdentity?.saveId;
@@ -1683,8 +1684,8 @@ const EmulatorTestView = ({
             num="2"
             title="Play"
           >
+            <EmulatorGameCard game={currentGame} key={currentGame.id} saveAgeSlotRef={setSaveAgeSlot} />
             <div className="card emulator-player">
-              <GameChecksums checking={fdsChecking} game={currentGame} showStage={showStage} />
               <Msu1Controls
                 disabled={loadingGame}
                 game={currentGame}
@@ -1741,6 +1742,7 @@ const EmulatorTestView = ({
                 preparing={preparing}
                 pseudoFullscreen={pseudoFullscreen}
                 registerFrame={registerPlayerFrame}
+                saveAgeSlot={saveAgeSlot}
                 savePreviewRevision={savePreviewRevision}
                 shellRef={playerShellRef}
                 showStage={showStage}

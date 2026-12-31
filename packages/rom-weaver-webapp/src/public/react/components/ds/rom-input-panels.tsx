@@ -27,6 +27,8 @@ type RomInputInfoPanelProps = {
   /** Weave-expected ROM checks, rendered as an "Expected" group with match marks. */
   expected?: SourceInfoExpectedChecks;
   extractTiming?: ExtractTiming;
+  /** Leave out the checksums that neither the run nor the database supplies. */
+  hideEmptyRows?: boolean;
   lead?: ReactNode;
   onToggle?: (open: boolean) => void;
   open?: boolean;

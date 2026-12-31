@@ -74,7 +74,7 @@ Der Spielstand des Spiels (SRAM) wird beim Spielen gespeichert. Unter **Spielsta
 
 Speicherstände und SRAM bleiben in diesem Browser. Jeder Spielstand nutzt die SHA-1-Prüfsumme der ROM als Kennung; deshalb findet dieselbe ROM ihren Spielstand auch nach dem Umbenennen der Datei. Auch eine PlayStation-, Saturn- oder GameCube-Disc findet ihren Spielstand nach dem Komprimieren oder Extrahieren, etwa von BIN zu CHD oder von ISO zu RVZ. Die [Browser-Speicher-IDs](../../reference/formats.md#browser-save-ids) (auf Englisch) listen die Formate auf, die sich einen Spielstand teilen.
 
-Das Feld über dem Spielbildschirm zeigt den aktuellen Dateinamen und vollständigen SHA-1 oder die Spielstand-ID einer Disc. **Spielstände & Speicher** zeigt denselben Wert als ROM-Fingerabdruck. Diese Werte brauchst du nur, wenn du ein Spielstandproblem untersuchst.
+Die Karte über dem Spielbildschirm zeigt den Titel des Spiels, sonst den Dateinamen. Öffne darauf **Prüfungen** für den vollständigen SHA-1 oder die Spielstand-ID einer Disc. **Spielstände & Speicher** zeigt denselben Wert als ROM-Fingerabdruck. Diese Werte brauchst du nur, wenn du ein Spielstandproblem untersuchst.
 
 ## Spielstände exportieren und wiederherstellen
 

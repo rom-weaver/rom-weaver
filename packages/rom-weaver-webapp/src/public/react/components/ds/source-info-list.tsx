@@ -527,18 +527,23 @@ const BaseCheckRows = ({
   byteValue,
   checksums,
   database,
+  hideEmptyRows,
 }: {
   byteValue: string;
   checksums?: SourceInfoChecksums | null;
   database?: DatabaseFill;
-}) => (
-  <>
-    <FilledCheckRow computed={checksums?.crc32 || ""} databaseValue={database?.checksums.crc32} label="CRC32" />
-    <FilledCheckRow computed={byteValue} databaseValue={databaseByteValue(database)} label="BYTES" />
-    <FilledCheckRow computed={checksums?.md5 || ""} databaseValue={database?.checksums.md5} label="MD5" />
-    <FilledCheckRow computed={checksums?.sha1 || ""} databaseValue={database?.checksums.sha1} label="SHA-1" />
-  </>
-);
+  hideEmptyRows?: boolean;
+}) => {
+  const rows = [
+    { computed: checksums?.crc32 || "", databaseValue: database?.checksums.crc32, label: "CRC32" },
+    { computed: byteValue, databaseValue: databaseByteValue(database), label: "BYTES" },
+    { computed: checksums?.md5 || "", databaseValue: database?.checksums.md5, label: "MD5" },
+    { computed: checksums?.sha1 || "", databaseValue: database?.checksums.sha1, label: "SHA-1" },
+  ];
+  return rows
+    .filter(({ computed, databaseValue }) => !hideEmptyRows || computed || databaseValue)
+    .map((row) => <FilledCheckRow {...row} key={row.label} />);
+};
 
 /** Every computed group plus the expected one, for a file that fails an expectation. */
 const UnmatchedCheckGroups = ({
@@ -638,6 +643,7 @@ const SourceInfoList = ({
   defaultOpen = false,
   expected,
   extractTiming,
+  hideEmptyRows,
   integrated,
   label,
   lead,
@@ -661,6 +667,8 @@ const SourceInfoList = ({
    * per-row match marks against the computed values. */
   expected?: SourceInfoExpectedChecks;
   extractTiming?: ExtractTiming;
+  /** Leave out the checksums that neither the run nor the database supplies. */
+  hideEmptyRows?: boolean;
   integrated?: boolean;
   /** Section heading; defaults to "Checks". Disc cards pass the track filename. */
   label?: string;
@@ -713,7 +721,9 @@ const SourceInfoList = ({
     : undefined;
   const expectedMismatch =
     !!assertedChecks && !expectedMatch && hasExpectedMismatch(assertedChecks, checksums, byteValue);
-  const baseRows = <BaseCheckRows byteValue={byteValue} checksums={checksums} database={baseDatabase} />;
+  const baseRows = (
+    <BaseCheckRows byteValue={byteValue} checksums={checksums} database={baseDatabase} hideEmptyRows={hideEmptyRows} />
+  );
   return (
     <ChecksumList
       action={expectedMismatch ? <ExpectedMismatchInfo /> : undefined}
