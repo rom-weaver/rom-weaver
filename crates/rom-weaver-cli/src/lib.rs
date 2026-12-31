@@ -523,6 +523,9 @@ Patches are checked as a chain by default, each against the output of the one
 before it. Pass --independent to check each one against the original ROM
 instead and get a verdict per patch.
 
+To check a weave, pass it with --weave, or as --input when it holds or names its
+own ROM. It runs as `patch apply` would run it, and the result is discarded.
+
 What the exit status means:
 
   (no flag)   Every patch is checked. Exit 0 means they all passed; a failed
@@ -2254,8 +2257,8 @@ pub use command_args::{
     PlaylistCommand, PpfUndoCommand, ProbeCommand, RecipeRom, RecipeRomChecks, RenameCommand,
     SaveConvertCommand, SaveCreateCommand, SaveDetectionArgs, SaveExportSchemaCommand,
     SaveGetCommand, SaveIdentifyCommand, SaveInspectCommand, SaveListGamesCommand, SaveSetCommand,
-    SetupCommand, ThreadArgs, TransferMode, TrimCommand, WeaveCreateCommand, WeaveCreatePatchSpec,
-    WeaveParseCommand,
+    SetupCommand, ThreadArgs, TransferMode, TrimCommand, ValidateWeaveArgs, WeaveCreateCommand,
+    WeaveCreatePatchSpec, WeaveParseCommand,
 };
 
 mod expect_tokens;

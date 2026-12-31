@@ -194,6 +194,14 @@ By default, `rom-weaver` checks checksums automatically to decide which ROM each
 
 Pass `--independent` to check each patch separately and report every verdict. The command exits `1` if any patch fails. Use `--expect-in ALGO=HEX` to check the ROM itself.
 
+To check a weave before you share or apply it, pass the weave in place of the patches:
+
+```bash
+rom-weaver patch validate --input original.sfc --weave rom-weaver-weave.json
+```
+
+A weave that holds its own ROM needs only `--input release.zip`. Add `--with "Name"` to include an optional patch.
+
 ## Bring an MSU-1 audio pack along
 
 An MSU-1 audio pack (CD-quality replacement soundtrack files for Super Nintendo games) plays only when its files follow the ROM's name. Pass the pack folder with `--msu1`. The copies go beside the patched ROM as `Game (Hack).msu`, `Game (Hack)-1.pcm`, and so on:

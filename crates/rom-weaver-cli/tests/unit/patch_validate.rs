@@ -57,6 +57,7 @@ fn headered_snes_rom() -> Vec<u8> {
 fn validate_command(input: &Path, patches: Vec<PathBuf>) -> PatchValidateCommand {
     PatchValidateCommand {
         input: input.to_path_buf(),
+        weave: ValidateWeaveArgs::default(),
         select: Vec::new(),
         patch_select: Vec::new(),
         filter: Vec::new(),

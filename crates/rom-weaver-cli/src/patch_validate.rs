@@ -15,6 +15,8 @@ mod independent;
 mod plan;
 mod reports;
 mod sequential;
+#[cfg(not(target_arch = "wasm32"))]
+mod weave;
 
 use self::reports::{
     is_implausible_output_error, patch_structure_failure, patch_validate_passed_report,
@@ -63,6 +65,10 @@ impl CliApp {
         if let Some(report) = Self::unseekable_rom_input_failure("patch validate", &args.input) {
             return self.finish("patch-validate", report);
         }
+        #[cfg(not(target_arch = "wasm32"))]
+        if args.patches.is_empty() {
+            return self.run_weave_validate(args);
+        }
         let PatchValidateCommand {
             input,
             select,
@@ -70,6 +76,7 @@ impl CliApp {
             no_extract,
             no_ignore,
             patches,
+            weave: _,
             patch_select,
             assume_in,
             expect_in,

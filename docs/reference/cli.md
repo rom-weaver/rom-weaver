@@ -756,7 +756,13 @@ The recipe is [Bake cheat codes into a ROM](../how-to/bake-cheat-codes.md).
 
 `patch validate` parses and checks the patch chain without keeping an output ROM. It can write temporary files while applying patches. It verifies the checksums available in each format; formats without result checks cannot establish that the output matches the author's intent. When a chain of more than one patch fails, the error names the failing patch and its position. An example is ``patch 2/2 (`followup.bps`): ...``. `patch apply` uses the same form.
 
-With `--dry-run`, `patch validate` validates no patches. The only checks: the ROM and patches can be read, and an archive can use `--select`. It says that no patches were validated and exits `0`.
+`patch validate` also checks a [weave](#weaves). Pass the weave with `--weave`, or pass it as `--input` when it names or holds its own ROM. The command runs the weave as `patch apply` does, in a temporary folder, and discards the result. It gives the same verdict as `patch apply` for the ROM, the patches, the cheats, and the checksums that the weave records. It does not check the output name or its compression, so a weave needs no output name.
+
+- `--with`, `--without`, and `--without-cheats` choose the parts of the weave to check, as on `patch apply`.
+- `--patch`, `--patch-select`, `--patch-basis`, `--patch-input-check`, `--patch-output-check`, `--independent`, and `--plan` cannot be used with a weave.
+- `--expect-in` accepts only checksums with a weave.
+
+With `--dry-run`, `patch validate` validates no patches. The only checks: the ROM and the patches or weave can be read, and an archive can use `--select`. It says that no patches were validated and exits `0`.
 
 - `--expect-in` adds a check on the ROM itself, and accepts a checksum (`ALGO=HEX`), an exact size (`size=N`), or a minimum size (`min-size=N`).
 - `--patch-header` and `--n64-byte-order` put the ROM in the form the patches expect before checking; N64 byte order defaults to matching the patch's source CRC32.

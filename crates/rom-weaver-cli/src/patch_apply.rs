@@ -454,6 +454,7 @@ impl CliApp {
             emit_checks: None,
             emit_steps: None,
             applied_cheats: &mut Vec::new(),
+            check_dir: None,
         });
         let report = Self::plan_msu1_pack_beside_output(report, msu1_pack, force);
         self.finish("patch-apply", report)
@@ -740,6 +741,7 @@ impl CliApp {
                     .then_some(&mut emit_checks),
                 emit_steps: emit_inputs.as_mut().map(|inputs| &mut inputs.steps),
                 applied_cheats: &mut applied_cheats,
+                check_dir: None,
             })
         };
         Self::cleanup_temp_paths(&zipped_dcp_temp_paths);
@@ -1027,6 +1029,63 @@ struct RunPatchApplyLoopInputs<'a> {
 
 #[cfg(not(target_arch = "wasm32"))]
 impl CliApp {
+    /// Runs the weave of `args` as `patch apply` would, with every output inside `check_dir`.
+    /// Returns the report and how many patches ran. Emits no terminal report.
+    pub(super) fn check_weave_apply(
+        &self,
+        mut args: PatchApplyCommand,
+        check_dir: PathBuf,
+        context: &OperationContext,
+    ) -> Result<(OperationReport, usize)> {
+        let original_input = args.input.clone();
+        let local_weave = args.bundle.clone().filter(|path| path.exists());
+        let mut weave = self.resolve_weave_apply(&mut args, context)?;
+        let mut warnings = weave
+            .as_ref()
+            .map(|weave| weave.warnings.clone())
+            .unwrap_or_default();
+        if let Some(pack) = weave.as_mut().and_then(|weave| weave.msu1.take()) {
+            // The run copies the pack last and turns a problem with it into a warning.
+            match super::msu1::plan_apply_msu1_copy(
+                &pack,
+                Some(&check_dir.join("checked.sfc")),
+                true,
+            ) {
+                Ok(plan) => warnings.extend(plan.warnings()),
+                Err(warning) => warnings.push(warning),
+            }
+        }
+        let zipped_dcp_temp_paths = self.unwrap_zipped_dcp_patch(&mut args, context);
+        args.inherit_shared_patch_basis(
+            weave
+                .as_ref()
+                .map_or(PatchBasisMode::Auto, |weave| weave.patch_basis),
+        );
+        args.no_compress = true;
+        let patch_count = args.patches.len();
+        let mut report = if args.patches.iter().any(|patch| Self::is_dcp_patch(patch)) {
+            let extension = args.input.extension().unwrap_or_default();
+            args.output = Some(check_dir.join("checked").with_extension(extension));
+            self.run_dcp_apply(args, weave.as_ref(), &[original_input])
+        } else {
+            self.run_patch_apply_resolved(RunPatchApplyResolvedInputs {
+                args,
+                weave_resolution: weave,
+                original_input,
+                local_weave,
+                msu1_sources: Vec::new(),
+                products: &mut PatchApplyProducts::default(),
+                emit_checks: None,
+                emit_steps: None,
+                applied_cheats: &mut Vec::new(),
+                check_dir: Some(check_dir),
+            })
+        };
+        Self::cleanup_temp_paths(&zipped_dcp_temp_paths);
+        Self::append_report_warnings(&mut report, warnings);
+        Ok((report, patch_count))
+    }
+
     /// Runs `patch apply` on plain files: no weave lookup, no sidecars, and
     /// no terminal report.
     pub(super) fn run_plain_patch_apply(
@@ -1045,6 +1104,7 @@ impl CliApp {
             emit_checks: None,
             emit_steps: None,
             applied_cheats: &mut Vec::new(),
+            check_dir: None,
         });
         (report, products)
     }
@@ -1072,6 +1132,9 @@ struct RunPatchApplyResolvedInputs<'a> {
     emit_checks: Option<&'a mut Result<EmitWeaveChecks>>,
     emit_steps: Option<&'a mut Vec<PatchApplyStepMetadata>>,
     applied_cheats: &'a mut Vec<WeaveCheatEntry>,
+    /// Set by `patch validate`: the run writes its plain ROM in this folder, whatever output its
+    /// weave names, for the caller to discard.
+    check_dir: Option<PathBuf>,
 }
 
 #[cfg(test)]

@@ -1341,6 +1341,10 @@ impl CliApp {
                 return outcome;
             }
         }
+        #[cfg(not(target_arch = "wasm32"))]
+        if args.patches.is_empty() {
+            return self.plan_weave_validate_dry_run(command, args);
+        }
         let selection = SelectFlag {
             flag: "--select",
             select: &args.select,
@@ -1363,6 +1367,55 @@ impl CliApp {
             "dry run: patch-validate only checked that the ROM and patches can be read; no patches were validated",
             PlanReportOptions {
                 read_only: true,
+                notes: vec![
+                    "no patches were validated; run without --dry-run to validate them".to_string(),
+                ],
+                ..PlanReportOptions::default()
+            },
+        )
+    }
+
+    /// [`Self::plan_patch_validate_dry_run`] for a run whose patches come from a weave.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn plan_weave_validate_dry_run(
+        &self,
+        command: &str,
+        args: &PatchValidateCommand,
+    ) -> AppRunOutcome {
+        let weave = match self.weave_check_command(args.clone()) {
+            Ok(apply) => apply.bundle,
+            Err(error) => {
+                let report = OperationReport::failed_with_error(
+                    OperationFamily::Patch,
+                    None,
+                    "validate",
+                    error,
+                    None,
+                );
+                return self.finish(command, report);
+            }
+        };
+        let mut downloads = Vec::new();
+        if let Some(weave) = &weave {
+            if let Some(url) = super::weave_apply::weave_ref_as_url(weave) {
+                downloads.push(url.to_string());
+            } else if let Some(outcome) =
+                self.plan_readable_file(command, OperationFamily::Patch, weave)
+            {
+                return outcome;
+            }
+        }
+        trace!(
+            ?weave,
+            "patch validate dry run: weave readable, nothing validated"
+        );
+        self.plan_report(
+            command,
+            OperationFamily::Command,
+            "dry run: patch-validate only checked that the input and weave can be read; no patches were validated",
+            PlanReportOptions {
+                read_only: true,
+                downloads,
                 notes: vec![
                     "no patches were validated; run without --dry-run to validate them".to_string(),
                 ],
