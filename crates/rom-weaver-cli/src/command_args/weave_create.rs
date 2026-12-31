@@ -370,7 +370,6 @@ Record one input ROM rule for every patch. An individual --patch-basis overrides
         arg(
             long = "weave",
             value_name = "ARCHIVE",
-            visible_alias = "bundle",
             help = "Also pack the weave and its ROM and patches into one shareable archive, such as release.zip"
         )
     )]
@@ -396,7 +395,6 @@ Record one input ROM rule for every patch. An individual --patch-basis overrides
         arg(
             long = "weave-rom",
             value_name = "ROM",
-            visible_alias = "bundle-rom",
             conflicts_with = "no_bundle_rom",
             help = "Pack this file into --weave as the ROM, while --input supplies the checksums and metadata"
         )
@@ -409,7 +407,6 @@ Record one input ROM rule for every patch. An individual --patch-basis overrides
         not(target_arch = "wasm32"),
         arg(
             long = "no-weave-rom",
-            visible_alias = "no-bundle-rom",
             help = "Keep the ROM out of --weave and record only its checksums, so whoever applies the weave brings their own copy"
         )
     )]

@@ -175,7 +175,7 @@ describe("a player that does not start", () => {
     frame.game.givesState = false;
     frame.attach();
     frame.start();
-    expect(frame.heard().slice(1)).toEqual([{ kind: "player-failed", reason: "game" }]);
+    expect(frame.heard().slice(1)).toEqual([{ kind: "player-failed", reason: "game", refused: true }]);
     expect(frame.native.toggleMainLoop).toHaveBeenCalledExactlyOnceWith(0);
     // Stop closes a game that does not run.
     expect(frame.window.__romWeaverGameStarted).toBe(false);

@@ -105,7 +105,8 @@ const createPlayerStatusScript = ({ core, gameIdLiteral }: { core: string; gameI
           } else if (checksLeft > 1) {
             setTimeout(() => settleStart(manager, checksLeft - 1), ${REFUSED_CHECK_MS});
           } else {
-            end("player-failed", { reason: "game" });
+            // Another try would end the same way.
+            end("player-failed", { reason: "game", refused: true });
             manager.toggleMainLoop(0);
           }
         };

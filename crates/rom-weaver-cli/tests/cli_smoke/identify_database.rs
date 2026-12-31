@@ -2089,24 +2089,12 @@ fn old_database_topics_open_the_database_man_pages() {
 }
 
 #[test]
-fn legacy_database_and_patch_weave_spellings_are_hidden_from_help() {
+fn legacy_database_spelling_is_hidden_from_help() {
     let help = |args: &[&str]| String::from_utf8(command_stdout(args, 0)).expect("UTF-8 help");
 
     let identify = help(&["identify", "--help"]);
     assert!(!identify.contains("Commands:"), "{identify}");
-    let patch = help(&["patch", "--help"]);
-    assert!(
-        !patch
-            .lines()
-            .any(|line| line.split_whitespace().next() == Some("weave")),
-        "{patch}"
-    );
-    for args in [
-        &["patch", "weave", "--help"][..],
-        &["identify", "database", "--help"][..],
-    ] {
-        assert!(help(args).contains("Usage:"), "{args:?}");
-    }
+    assert!(help(&["identify", "database", "--help"]).contains("Usage:"));
     let database = help(&["database", "--help"]);
     for subcommand in ["list", "status", "path", "remove", "install", "update"] {
         assert!(

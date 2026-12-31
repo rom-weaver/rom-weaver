@@ -838,6 +838,22 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.player.menu": msg({ id: "ui.player.menu", message: "Menu" }),
   "ui.player.sound": msg({ id: "ui.player.sound", message: "Sound" }),
+  "ui.player.startFailed": msg({
+    id: "ui.player.startFailed",
+    message: "The game did not start. The app log has the details.",
+  }),
+  "ui.player.startRetryDefaults": msg({
+    id: "ui.player.startRetryDefaults",
+    message: "The game did not start. Trying default settings. Your settings are kept.",
+  }),
+  "ui.player.startRetryDownload": msg({
+    id: "ui.player.startRetryDownload",
+    message: "The game did not start. Downloading the emulator again.",
+  }),
+  "ui.player.startedWithDefaults": msg({
+    id: "ui.player.startedWithDefaults",
+    message: "Started with default settings. Your settings are kept, and one of them may stop this game.",
+  }),
   "ui.player.resume": msg({ id: "ui.player.resume", message: "Resume" }),
   "ui.player.loading": msg({ id: "ui.player.loading", message: "Loading…" }),
   "ui.player.restartNeeded": msg({

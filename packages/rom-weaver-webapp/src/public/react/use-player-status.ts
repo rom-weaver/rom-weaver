@@ -2,6 +2,7 @@ import { type RefObject, useEffect, useState } from "react";
 import { createLogger } from "../../lib/logging.ts";
 import { type PlayerMessage, readPlayerMessage } from "./emulator-player-message.ts";
 import { useLatestRef } from "./use-latest-ref.ts";
+import { canRetryStart, isLastStart } from "./use-startup-recovery.ts";
 
 const logger = createLogger("emulator");
 
@@ -43,6 +44,8 @@ const readStatus = ({ kind, message, percent, reason, step }: PlayerMessage): Pl
       return { phase: "crashed" };
     case "player-failed":
       return { phase: "failed", reason: readFailReason(reason) };
+    case "startup-failed":
+      return { phase: "failed", reason: "start" };
     case "player-load-failed":
       return { phase: "failed", reason: "loader" };
     // Azahar's own reason for a game it could not load, which it otherwise only logs behind a black screen.
@@ -72,7 +75,13 @@ const endLogLine = (status: PlayerStatus) => {
 
 const isPlayerOver = (status: PlayerStatus | undefined) => status?.phase === "failed" || status?.phase === "crashed";
 
-/** What the current player says about its start and its end. A new game URL means a new player. */
+/** A failed start that the next try replaces. */
+const RETRYING: PlayerStatus = { phase: "loading", step: "start" };
+
+/**
+ * What the current player says about its start and its end. A new game URL means a new player. A start that is tried
+ * again still counts as loading, and `useStartupRecovery` logs it.
+ */
 const usePlayerStatus = ({
   core,
   frameRef,
@@ -90,6 +99,8 @@ const usePlayerStatus = ({
   useEffect(() => {
     if (!(gameUrl && saveId)) return undefined;
     let over = false;
+    // A start that only took too long can still end well.
+    let stalled = false;
     // A player can repeat itself. Each kind of end is logged once.
     const logged = new Set<string>();
     const logEnd = (next: PlayerStatus) => {
@@ -102,10 +113,16 @@ const usePlayerStatus = ({
       const data = readPlayerMessage(event, frameRef.current, saveId);
       const next = data && readStatus(data);
       if (!next) return;
-      logEnd(next);
+      const isRetried = canRetryStart(data) && !isLastStart(frameRef.current);
+      if (!isRetried) logEnd(next);
       // The first end is the cause. What a dead player says after it is not.
-      if (over) return;
+      if (over && !(stalled && next.phase === "running")) return;
+      if (isRetried) {
+        setStatus(RETRYING);
+        return;
+      }
       over = isPlayerOver(next);
+      stalled = data.reason === "stalled";
       setStatus(next);
     };
     window.addEventListener("message", receive);

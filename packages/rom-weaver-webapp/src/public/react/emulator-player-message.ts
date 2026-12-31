@@ -1,10 +1,12 @@
 type PlayerMessage = {
   gameId?: unknown;
   kind?: unknown;
+  loadingText?: unknown;
   message?: unknown;
   percent?: unknown;
   preview?: unknown;
   reason?: unknown;
+  refused?: unknown;
   source?: unknown;
   step?: unknown;
 };

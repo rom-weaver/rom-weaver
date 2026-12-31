@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 /** What the Emulator page shows over a player that loads, waits for a tap, fails to start or crashes. */
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { copyToClipboard } from "../../../src/lib/clipboard.ts";
 import { addEntry, disposeEntry, getEmulatorSessionState } from "../../../src/public/react/emulator-session-store.ts";
@@ -53,7 +53,16 @@ const openGame = async () => {
     const data = { ...details, gameId: SHA1, kind, source: "rom-weaver-emulator" };
     await act(async () => void window.dispatchEvent(new MessageEvent("message", { data, source })));
   };
-  return { frame, tell };
+  /** Ends every start that the page makes by itself. */
+  const endEveryStart = async (kind: string, details: Record<string, unknown> = {}) => {
+    for (let retry = 1; retry <= 2; retry += 1) {
+      const ended = await findFrame();
+      await tell(kind, details);
+      await waitFor(async () => expect(await findFrame()).not.toBe(ended));
+    }
+    await tell(kind, details);
+  };
+  return { endEveryStart, frame, tell };
 };
 
 describe("the Emulator page over its player", () => {
@@ -96,7 +105,7 @@ describe("the Emulator page over its player", () => {
 
   it("offers another ROM for a game that the core refused", async () => {
     const { tell } = await openGame();
-    await tell("player-failed", { reason: "game" });
+    await tell("player-failed", { reason: "game", refused: true });
     expect(card()?.textContent).toContain("This game didn't start");
     expect(card()?.textContent).toContain("The NES emulator can't read my-hack.nes.");
     expect(screen.getByRole("alert").textContent).toContain("This game didn't start The NES emulator can't read");
@@ -105,14 +114,38 @@ describe("the Emulator page over its player", () => {
     expect(browse).toHaveBeenCalledOnce();
   });
 
+  it("keeps the progress up while a failed start is tried again", async () => {
+    const { frame, tell } = await openGame();
+    await tell("player-progress", { percent: 43, step: "download" });
+    await tell("player-failed", { reason: "download" });
+    expect(card()).toBeNull();
+    expect(status()?.textContent).toContain("Starting the game");
+    expect(screen.queryByRole("alert")).toBeNull();
+    await waitFor(async () => expect(await findFrame()).not.toBe(frame));
+    await tell("player-running");
+    expect(status()).toBeNull();
+  });
+
+  it("takes its last word back when a start that took too long still ends well", async () => {
+    const { endEveryStart, tell } = await openGame();
+    await endEveryStart("startup-failed", { reason: "stalled" });
+    expect(card()?.textContent).toContain("This game didn't start");
+    // The card says it all.
+    expect(document.querySelector(".emulator-toast-card")).toBeNull();
+    await tell("player-running");
+    expect(status()).toBeNull();
+  });
+
   it.each([
     ["player-failed", { reason: "download" }, "The emulator didn't download", "Try again"],
     ["player-load-failed", {}, "The emulator could not be loaded.", "Try again"],
     ["player-failed", { reason: "start" }, "This game didn't start", "Try again"],
     ["player-crashed", {}, "The game stopped working", "Start again"],
   ])("starts a fresh player after %s %j", async (kind, details, title, action) => {
-    const { frame, tell } = await openGame();
-    await tell(kind, details);
+    const { endEveryStart, tell } = await openGame();
+    if (kind === "player-crashed") await tell(kind, details);
+    else await endEveryStart(kind, details);
+    const frame = await findFrame();
     expect(card()?.textContent).toContain(title);
     // The first end is the cause, so what a dead player says later changes nothing.
     await tell("player-running");

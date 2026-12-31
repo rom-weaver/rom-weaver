@@ -836,18 +836,56 @@ fn identify_pack_slugs_value() -> Value {
     })
 }
 
+fn takes_threads(command: &clap::Command) -> bool {
+    command.get_arguments().any(|arg| arg.get_id() == "threads")
+}
+
+/// The `tools` wire tags that take `threads`. The CLI spells each one another way, so this reads
+/// the command it runs.
+fn threaded_tools_paths(root: &clap::Command, config: &ts_rs::Config) -> Vec<String> {
+    let mut paths = tagged_enum_type_literals::<ToolsCommands>(config);
+    paths.retain(|tag| {
+        let current: &[&str] = match tag.as_str() {
+            "ppf-undo" => &["patch", "undo"],
+            "chd-verify" => &["verify"],
+            "msu1" => &["rename"],
+            "lpl" => &["playlist"],
+            other => panic!("command tag `tools/{other}` names no current command"),
+        };
+        takes_threads(current.iter().fold(root, |command, name| {
+            command.find_subcommand(name).expect("current command")
+        }))
+    });
+    paths.iter().map(|tag| format!("tools/{tag}")).collect()
+}
+
+/// The `name/subtype` tags of one command family that take `threads`.
+fn threaded_subtype_paths(name: &str, command: &clap::Command, subtypes: &[String]) -> Vec<String> {
+    let mut paths = Vec::new();
+    for subtype in subtypes {
+        // No clap subcommand, so add its path here. It takes `threads` as its siblings do.
+        if name == "header" && subtype == "n64-byte-order" {
+            paths.push(format!("{name}/{subtype}"));
+            continue;
+        }
+        let subcommand = command
+            .find_subcommand(subtype)
+            .unwrap_or_else(|| panic!("command tag `{name}/{subtype}` has no clap subcommand"));
+        if takes_threads(subcommand) {
+            paths.push(format!("{name}/{subtype}"));
+        }
+    }
+    paths
+}
+
 /// Command paths whose arguments take `threads`, read from the CLI definition so
 /// the browser clamps and injects budgets for exactly the commands that accept one.
 fn threaded_commands_value() -> Value {
-    fn takes_threads(command: &clap::Command) -> bool {
-        command.get_arguments().any(|arg| arg.get_id() == "threads")
-    }
     let config = ts_rs::Config::default();
     let root = cli_command();
-    let nested: [(&str, Vec<String>); 5] = [
+    let nested: [(&str, Vec<String>); 4] = [
         ("patch", tagged_enum_type_literals::<PatchCommands>(&config)),
         ("weave", tagged_enum_type_literals::<WeaveCommands>(&config)),
-        ("tools", tagged_enum_type_literals::<ToolsCommands>(&config)),
         ("save", tagged_enum_type_literals::<SaveCommands>(&config)),
         (
             "header",
@@ -860,25 +898,17 @@ fn threaded_commands_value() -> Value {
         if name == "plan-extract-batch" {
             continue;
         }
+        if name == "tools" {
+            paths.extend(threaded_tools_paths(&root, &config));
+            continue;
+        }
         let command = root
             .find_subcommand(&name)
             .unwrap_or_else(|| panic!("command tag `{name}` has no clap subcommand"));
         if takes_threads(command) {
             paths.push(name);
         } else if let Some((_, subtypes)) = nested.iter().find(|(family, _)| *family == name) {
-            for subtype in subtypes {
-                // No clap subcommand, so add its path here. It takes `threads` as its siblings do.
-                if name == "header" && subtype == "n64-byte-order" {
-                    paths.push(format!("{name}/{subtype}"));
-                    continue;
-                }
-                let subcommand = command.find_subcommand(subtype).unwrap_or_else(|| {
-                    panic!("command tag `{name}/{subtype}` has no clap subcommand")
-                });
-                if takes_threads(subcommand) {
-                    paths.push(format!("{name}/{subtype}"));
-                }
-            }
+            paths.extend(threaded_subtype_paths(&name, command, subtypes));
         }
     }
     paths.sort();

@@ -284,22 +284,6 @@ fn cheat_flags_without_a_cheat_are_usage_errors() {
         }
         assert!(!files.path("out.bin").exists(), "{flag}");
     }
-    // `weave` is another name for the same command.
-    files.fails(
-        &[
-            "weave",
-            "-i",
-            "game.bin",
-            "--patch",
-            "change.ips",
-            "-o",
-            "out.bin",
-            "--game",
-            "x",
-        ],
-        2,
-        "--game",
-    );
     files.run(
         &[&apply[..], &["--code-kind", "auto", "--no-compress"]].concat(),
         0,

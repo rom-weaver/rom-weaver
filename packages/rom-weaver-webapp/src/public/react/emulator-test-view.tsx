@@ -816,11 +816,15 @@ const EmulatorTestView = ({
   }, [currentGame, romSha1, saveId]);
   // A ref, because the stopped game is read further down, after the player's state.
   const takeResumeStateRef = useRef<(entryId: string | undefined) => Uint8Array | undefined>(undefined);
+  // Nothing moves until EmulatorJS has loaded. The page says so when that takes long.
+  const [isLoadSlow, setLoadSlow] = useState(false);
   const registerPlayerFrame = useCallback(
     (frame: HTMLIFrameElement | null) => {
       iframeRef.current = frame;
       if (!(frame && saveId)) return undefined;
       setSaveNotice(undefined);
+      // A new frame, such as a retry, has only begun to load.
+      setLoadSlow(false);
       forgetSaveLoadFailure();
       const unregister = registerEmulatorSaveBridge(frame, saveId, {
         onReadFailed: () => setSaveNotice({ kind: "unread", saveId }),
@@ -938,8 +942,6 @@ const EmulatorTestView = ({
 
   const loadedCore = coreOfGame(currentGame);
   const playerStatus = usePlayerStatus({ core: loadedCore, frameRef: iframeRef, gameUrl, saveId });
-  // Nothing moves until EmulatorJS has loaded. The page says so when that takes long.
-  const [isLoadSlow, setLoadSlow] = useState(false);
   useEmulatorProblemLog(error, isLoadSlow, loadedCore);
   useEffect(() => {
     if (!(gameUrl && saveId)) return undefined;

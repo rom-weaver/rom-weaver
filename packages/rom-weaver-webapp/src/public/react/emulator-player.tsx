@@ -1,6 +1,7 @@
 import { ArrowLeft } from "lucide-react";
 import { type CSSProperties, type Ref, type RefCallback, type RefObject, useRef, useState } from "react";
 import {
+  createDefaultEmulatorSettingsStore,
   EMULATOR_SYSTEMS,
   resolveEmulatorSettings,
   resolveInheritedControls,
@@ -42,6 +43,7 @@ import { useRomWeaverSettings } from "./settings-context.tsx";
 import { PlayerPlaceholder } from "./emulator-test-view-parts.tsx";
 import { usePlayerMenu } from "./use-player-menu.ts";
 import { isPlayerOver, type PlayerStatus } from "./use-player-status.ts";
+import { useStartupRecovery } from "./use-startup-recovery.ts";
 
 const THEME_COLORS = {
   dark: { backgroundColor: "#13120f", backgroundInk: "#edf0f5" },
@@ -191,6 +193,10 @@ const PlayerHeaderButtons = ({
   </div>
 );
 
+/** The card over a player that ended says what happened. A short message about it would say it twice. */
+const toastBeside = (status: PlayerStatus | undefined, toast: ReturnType<typeof usePlayerToast>["toast"]) =>
+  isPlayerOver(status) && !toast?.undo ? undefined : toast;
+
 type EmulatorPlayerProps = {
   core: string;
   dialogRef: Ref<HTMLDialogElement>;
@@ -263,11 +269,29 @@ const EmulatorPlayer = ({
   const emulatorSettings = useEmulatorSettings();
   const wii = isWiiPlatform(game.platform);
   const checksum = identity.checksum || game.checksum || "";
-  const resolvedSettings = resolveEmulatorSettings(emulatorSettings, {
-    core,
-    sha1: checksum,
-    system: padSystem(core, wii),
+  const settingsTarget = { core, sha1: checksum, system: padSystem(core, wii) };
+  const userSettings = resolveEmulatorSettings(emulatorSettings, settingsTarget);
+  const attempt = useStartupRecovery({
+    // Public bug reports include this log, so it has no file name or cheat text.
+    details: { core, settings: { ...userSettings, cheats: userSettings.cheats.length } },
+    iframeRef,
+    playerKey,
+    saveId: identity.saveId,
+    showToast: playerToast.showToast,
   });
+  // The last try leaves out the stored settings without changing them.
+  const settingsStore = attempt === 2 ? createDefaultEmulatorSettingsStore() : emulatorSettings;
+  // Sound stays as the user left it. Sound cannot stop a game.
+  // A muted game MUST NOT turn loud.
+  const resolvedSettings =
+    attempt === 2
+      ? {
+          ...resolveEmulatorSettings(settingsStore, settingsTarget),
+          muted: userSettings.muted,
+          volume: userSettings.volume,
+        }
+      : userSettings;
+  const launchKey = `${playerKey}:${attempt}`;
   const language = emulatorLanguage(uiSettings);
   // No player while the game is stopped, or while its stop state is looked up.
   const mounted = !(stoppedGame.checking || stoppedGame.stopped);
@@ -282,10 +306,10 @@ const EmulatorPlayer = ({
       gameUrl,
       language,
       msu1Files,
-      playerKey,
+      playerKey: launchKey,
       resolved: resolvedSettings,
       saveId: identity.saveId,
-      settingsStore: emulatorSettings,
+      settingsStore,
       wii,
     },
     mounted,
@@ -354,7 +378,8 @@ const EmulatorPlayer = ({
               <iframe
                 allow="autoplay; fullscreen; gamepad"
                 allowFullScreen
-                key={playerKey}
+                data-start-attempt={attempt}
+                key={launchKey}
                 // The view can be hidden before the player exists to hear about it.
                 onLoad={onFrameLoad}
                 ref={registerFrame}
@@ -392,7 +417,7 @@ const EmulatorPlayer = ({
             <PlayerToastView
               isBehindMenu={isToastBehindMenu}
               onDone={playerToast.hideToast}
-              toast={playerToast.toast}
+              toast={toastBeside(playerStatus, playerToast.toast)}
             />
           </div>
           <div className="emulator-menu-host" ref={setMenuHost} />
