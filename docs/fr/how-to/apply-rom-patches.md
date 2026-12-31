@@ -17,25 +17,26 @@ Ajoutez un patch à une ROM en quatre étapes avec le [patcheur ROM en ligne](ht
 
 ## Patcher une ROM en quatre étapes
 
-1. Ouvrez [Appliquer](https://rom-weaver.com/apply-rom-patches).
-2. Déposez la ROM d'origine et le patch dans **Entrées**, ou choisissez **Ajouter des fichiers**.
-3. Attendez la fin de **Calcul des sommes de contrôle**, puis ouvrez **Vérifications** sur la carte du patch.
-4. Choisissez **Appliquer et télécharger** et enregistrez la ROM modifiée.
+1. Ouvrez [Appliquer](https://rom-weaver.com/apply-rom-patches) et déposez les deux fichiers dans **Entrées**, ou choisissez **Ajouter des fichiers**. Un dossier, une archive ZIP, 7z ou RAR fonctionne aussi. Si on vous le demande, choisissez le fichier indiqué par l'auteur.
+2. Attendez la fin de **Calcul des sommes de contrôle**, puis lisez **Vérifications** sur la carte du patch :
+   - Une coche : sélectionnez la coche pour voir ce qui correspond. Si elle indique « The input matches what this patch produces », le patch annulera la modification ; pour patcher le jeu, partez de la ROM propre.
+   - **Prêt, non vérifié** : ce patch ne peut pas vérifier la ROM lui-même. [Comparez la somme de contrôle de l'auteur](../../how-to/checksum-roms-browser.md) vous-même.
+   - **Ce patch nécessite une autre ROM** : [corrigez l'erreur](fix-checksum-errors.md) d'abord.
+3. Choisissez **Appliquer et télécharger** et enregistrez le nouveau fichier. Votre ROM d'origine reste inchangée.
+4. Si **Jouer** est disponible, choisissez-le pour [tester le résultat](test-roms-in-browser.md).
 
-Votre ROM d'origine reste inchangée. Un fichier `.bps`, `.ips` ou `.ups` est un patch, pas un jeu. L'émulateur n'ouvre que la ROM produite par l'application.
+Gardez votre copie propre : vous en aurez besoin pour la prochaine version du patch. Un fichier `.bps`, `.ips` ou `.ups` est un patch, pas un jeu ; l'émulateur n'ouvre que la ROM produite par l'application.
 
-Pas encore de fichiers ? Ouvrez l'[exercice guidé](https://rom-weaver.com/apply-rom-patches?guide=apply) et appuyez deux fois sur **Continuer** pour charger une ROM homebrew et deux patchs.
+Pas encore de fichiers ? Ouvrez l'[exercice guidé](https://rom-weaver.com/apply-rom-patches?guide=apply) et appuyez deux fois sur **Continue** pour charger une ROM homebrew et deux patchs.
 
 ## Ce qu'il vous faut
 
-- **ROM d'origine :** votre propre copie du jeu dans la version exacte indiquée par l'auteur du patch.
-- **Patch :** le fichier `.bps`, `.ips`, `.ups`, `.xdelta`, `.ppf` ou un autre [format pris en charge](../../reference/formats.md#patch-formats).
-
-Une archive ZIP, 7z ou RAR contenant l'un des deux fichiers fonctionne sans extraction préalable.
+- **ROM d'origine :** votre propre copie du jeu dans la version exacte indiquée par l'auteur du patch, avec la même région et la même révision.
+- **Patch :** le fichier `.bps`, `.ips`, `.ups`, `.xdelta`, `.ppf` ou un autre [format pris en charge](../../reference/formats.md#patch-formats). Vous pouvez le laisser zippé.
 
 Si le jeu est sur GameCube, Wii, PS2, 3DS, Game Boy Advance, Super Nintendo, Nintendo DS ou PlayStation 1, lisez le guide de votre console : [GameCube et Wii](../../how-to/patch-gamecube-wii-games-browser.md), [PS2](../../how-to/patch-ps2-games-browser.md), [3DS](../../how-to/patch-3ds-roms-browser.md), [Game Boy Advance](../../how-to/patch-gba-roms-browser.md), [Super Nintendo](../../how-to/patch-snes-roms-browser.md), [Nintendo DS](../../how-to/patch-ds-roms-browser.md) ou [PlayStation 1](../../how-to/patch-ps1-games-browser.md). Un dump 3DS chiffré et un dump déchiffré sont deux fichiers différents : un patch pour l'un ne fonctionne pas sur l'autre.
 
-Vérifiez dans les notes de l'auteur la région, la révision et la somme de contrôle. Vérifiez aussi si la ROM doit avoir un en-tête. Comparez la somme de contrôle, pas le nom de fichier.
+Lisez les notes de l'auteur avant de commencer. Recherchez la somme de contrôle (l'empreinte numérique d'un fichier), si la ROM doit avoir un en-tête (512 octets supplémentaires sur certains dumps de cartouche), et l'ordre s'il y a plusieurs patchs. Comparez la somme de contrôle, pas le nom de fichier. [Comment fonctionne le patchage](../../explanation/how-patching-works.md#what-a-checksum-proves-and-what-a-filename-does-not) explique pourquoi.
 
 ## Ce que vérifie chaque format
 
@@ -43,21 +44,22 @@ Vérifiez dans les notes de l'auteur la région, la révision et la somme de con
 | --- | --- |
 | BPS et UPS | Le patch enregistre le CRC32 de la bonne ROM, et Appliquer le compare pour vous |
 | xdelta et VCDIFF | Dépend de la création du patch ; comparez aussi la somme publiée par l'auteur |
-| IPS et IPS32 | Aucune ; comparez la somme publiée par l'auteur avec [Checksum](https://rom-weaver.com/file-checksum) |
+| IPS et IPS32 | Aucune ; comparez la somme publiée par l'auteur avec [Checksum de fichier](https://rom-weaver.com/file-checksum) |
 
 Avec IPS, Appliquer peut réussir sans erreur même si la ROM est mauvaise.
 
 ## Appliquer plusieurs patchs dans l'ordre
 
-Les patchs s'exécutent de haut en bas. Faites glisser la poignée numérotée pour changer l'ordre, et suivez l'ordre indiqué par les auteurs. Désactivez un patch pour l'omettre.
+Les patchs s'exécutent de haut en bas. Faites glisser la poignée numérotée pour changer l'ordre, et suivez l'ordre indiqué par les auteurs. Mettez les patchs facultatifs sur **On** ou **Off** uniquement dans les combinaisons testées.
 
-Après un changement d'ordre, ouvrez à nouveau **Vérifications**. Un patch peut être prévu pour la ROM d'origine ou pour le résultat du patch précédent. Choisissez-le dans **S'applique à** pour chaque patch, ou laissez **Automatique** pour que rom-weaver le détecte.
+Après un changement d'ordre, d'entrée ou d'interrupteur, vérifiez à nouveau **Vérifications**. Les vérifications d'entrée montrent ce qu'un patch attend avant de s'exécuter. Les vérifications de sortie intégrées montrent ce qu'un patch produit seul, pas forcément le résultat final après plusieurs patchs combinés. Choisissez ce que chaque patch modifie dans **S'applique à** : laissez **Automatic** pour que rom-weaver détecte la bonne cible (qui affiche ensuite **Original ROM (detected)** une fois les vérifications terminées), ou choisissez **Original ROM** ou **Previous patch's result**.
 
 ## Choisir la sortie
 
 1. Sous **Appliquer**, saisissez le nom de fichier sans extension.
-2. Gardez le format de la ROM, sauf si vous avez besoin de **.zip**, **.7z** ou d'un format de disque compressé.
-3. Choisissez **Appliquer et télécharger**.
+2. Gardez le format de la ROM, sauf si vous avez besoin de **.zip**, **.7z** ou d'un format de disque compressé (comme **.chd**). Pour les disques bruts multi-fichiers, **.bin/.cue**, **.gdi**, **.iso** ou **Aucun** (pour un CHD CD non identifié) se téléchargent ensemble dans un seul ZIP non compressé.
+3. Ouvrez **Options** pour les réglages de compression, **Output Header**, ou ce qui se passe après le patch (comme **Ouvrir l'émulateur après le patch**).
+4. Choisissez **Appliquer et télécharger**.
 
 ## Si la ROM ne correspond pas
 
@@ -68,9 +70,9 @@ La carte affiche **Ce patch nécessite une autre ROM** et Appliquer est bloqué.
 - un en-tête de copieur en trop ou manquant sur une ROM Super Nintendo ;
 - des patchs dans le mauvais ordre.
 
-La carte indique ce que le patch **Nécessite** et ce que vous avez **Ajouté**. Choisissez **Choisir une autre ROM** pour la remplacer. **Appliquer quand même** contourne la vérification sans réparer la ROM : le jeu peut ne pas démarrer ou échouer plus tard. L'option **Appliquer uniquement les ROM dont la somme correspond** dans les Paramètres est activée par défaut ; si vous la désactivez, rom-weaver applique sans s'arrêter.
+La carte indique **Il nécessite** et **Vous avez ajouté**. Choisissez **Choisir une autre ROM** pour la remplacer. **Appliquer quand même** contourne la vérification sans réparer la ROM : le jeu peut ne pas démarrer ou échouer plus tard. L'option **Appliquer uniquement les ROM dont la somme correspond** dans les **Paramètres** est activée par défaut ; si vous la désactivez, rom-weaver applique sans s'arrêter.
 
-Si la carte affiche **Le fichier du patch est endommagé**, téléchargez à nouveau le patch.
+Si la carte affiche **Patch file is damaged**, téléchargez à nouveau le patch.
 
 [Corriger une erreur de somme de contrôle](fix-checksum-errors.md) parcourt chaque cause dans l'ordre.
 
@@ -78,4 +80,4 @@ Si la carte affiche **Le fichier du patch est endommagé**, téléchargez à nou
 
 Choisissez **Jouer** pour tester la ROM modifiée dans le navigateur, ou ouvrez-la dans votre émulateur. Testez les parties modifiées par le patch : atteindre l'écran titre ne prouve pas que tout fonctionne.
 
-Le [guide complet](../../how-to/apply-rom-patches.md) traite des codes de triche, des patchs Dreamcast, de l'audio MSU-1 et de la création d'un patch combiné. Les formats individuels sont détaillés dans [Appliquer un patch BPS](apply-bps-patch-browser.md), [Appliquer un patch IPS](apply-ips-patch-browser.md) et [Appliquer un patch xdelta](apply-xdelta-patch-browser.md).
+Le [guide complet](../../how-to/apply-rom-patches.md) traite des codes de triche, des weaves, des patchs Dreamcast, de l'audio MSU-1 et de la création d'un patch combiné. Les formats individuels sont détaillés dans [Appliquer un patch BPS](apply-bps-patch-browser.md), [Appliquer un patch IPS](apply-ips-patch-browser.md) et [Appliquer un patch xdelta](apply-xdelta-patch-browser.md).

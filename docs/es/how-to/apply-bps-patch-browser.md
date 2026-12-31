@@ -1,6 +1,6 @@
-# Aplicar un parche BPS a una ROM online
+# Aplicar un parche BPS a una ROM
 
-Aplica un parche BPS a una ROM con la página [Aplicar](https://rom-weaver.com/apply-rom-patches) de rom-weaver. Comprueba que tu ROM sea la que espera el parche. Los archivos se quedan en tu dispositivo.
+Aplica un parche BPS a una ROM en la página [Aplicar](https://rom-weaver.com/apply-rom-patches). Comprueba que tu ROM sea la que espera el parche. Los archivos se quedan en tu dispositivo.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -34,7 +34,7 @@ La descarga se nombra según la ROM y el parche, como `game [hack].sfc`. Tu ROM 
 
 ## Qué comprueba un parche BPS
 
-Un parche BPS guarda tres sumas de verificación CRC32, y Aplicar compara cada una por ti.
+Un parche BPS guarda tres sumas de verificación CRC32 (huellas digitales cortas de los archivos), y Aplicar compara cada una por ti.
 
 | Suma guardada | Qué demuestra una coincidencia |
 | --- | --- |
@@ -52,7 +52,7 @@ Con la ROM equivocada, la tarjeta del parche dice **Este parche necesita otra RO
 
 Las causas habituales son la región o revisión equivocadas, o una copia que ya tiene otro parche. Toca **Elegir otra ROM** y escoge la correcta; sustituye a la incorrecta. [Corregir errores de suma de verificación de una ROM](fix-checksum-errors.md) aborda cada causa en orden.
 
-**Parchear de todos modos** omite la comprobación. No repara la ROM, así que es posible que el resultado no funcione. Activa **Parchear siempre de todos modos** antes de confirmar para omitirla en todos los parches. Para volver a comprobar, activa **Parchear solo las ROM cuya suma de verificación coincida** en **Ajustes**.
+**Parchear de todos modos** omite la comprobación. No repara la ROM, así que es posible que el resultado no funcione. Activa **Parchear siempre de todos modos, con cualquier parche. Puedes cambiarlo en Ajustes.** antes de confirmar para omitirla en todos los parches. Para volver a comprobar, activa **Parchear solo las ROM cuya suma de verificación coincida** en **Ajustes**.
 
 Si la tarjeta muestra **El archivo del parche está dañado**, descarga el parche de nuevo. Después abre el menú **Acciones del parche** en la tarjeta y elige **Reemplazar parche**. Aplicar no puede comprobar la ROM con un parche dañado.
 
@@ -63,7 +63,7 @@ Si la tarjeta muestra **El archivo del parche está dañado**, descarga el parch
 3. Lee la línea **Comprobaciones**. Muestra una marca de verificación: el parche espera CRC32 `3e30b9b3` y la ROM lo tiene.
 4. Elige **Aplicar y descargar**.
 
-El mensaje del juego cambia de `HELLO WORLD` a `ROM WORLD`. La ROM parcheada sigue ocupando 24592 bytes. Su SHA-1 en [Sumas de verificación](https://rom-weaver.com/file-checksum) es `888a122bc19f2146fb459420f99166b3649a7029`.
+El mensaje del juego cambia de `HELLO WORLD` a `ROM WORLD`. La ROM parcheada sigue ocupando 24592 bytes. Para comprobarlo en [Sumas de verificación](https://rom-weaver.com/file-checksum), pega `888a122bc19f2146fb459420f99166b3649a7029` en **Comparar con una suma de verificación esperada**.
 
 ## Probar la ROM parcheada
 

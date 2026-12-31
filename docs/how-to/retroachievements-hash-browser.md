@@ -2,7 +2,7 @@
 
 Calculate a ROM's RetroAchievements (RA) hash in your browser. Compare it with the value on the RetroAchievements page. No file leaves your device.
 
-The RA hash is 32 hexadecimal characters, like MD5. It follows a platform rule, not every stored byte. Use [Checksum file](https://rom-weaver.com/file-checksum) to calculate RA. Compare it with the value on the game's RetroAchievements page.
+The RA hash is a 32-character code, like an MD5 checksum. Unlike a standard MD5, RetroAchievements skips extra cartridge headers or unused disc sectors depending on the console, so its hash usually differs from the file's MD5. Use [Checksum file](https://rom-weaver.com/file-checksum) to calculate **RA** and compare it with the game's RetroAchievements page.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -10,55 +10,44 @@ The RA hash is 32 hexadecimal characters, like MD5. It follows a platform rule, 
 - [Calculate the RA hash](#calculate-the-ra-hash)
 - [Compare with an expected hash](#compare-with-an-expected-hash)
 - [If the RA hash is missing](#if-the-ra-hash-is-missing)
-- [Check the result](#check-the-result)
 
 <!-- END doctoc -->
 
 ## Calculate the RA hash
 
 1. Open [Checksum file](https://rom-weaver.com/file-checksum).
-2. Add a ROM file to **Input**. Use **Choose files to checksum** on this page, or drop it here. If an archive holds several files, choose the ROM inside it.
-3. Under **Options**, in **Checksums to calculate**, select **RA**. CRC32, MD5, and SHA-1 are selected by default; RA is never a default.
-4. Leave **Auto extract** checked to open archives and containers. Clear it to checksum the file as stored.
-5. Under **Checksums**, wait for the results. If **RA** is still pending, select **Calculate RA**.
-6. Read the **RA** row. Select it to copy the 32-character value.
+2. Under **Options** (below **Input** on the page), select **RA** in **Checksums to calculate**. Selecting **RA** before adding your file avoids having to run a second calculation afterward.
+3. Leave **Auto extract** checked to open archives and disc containers (such as ZIP, 7z, or CHD), or clear it to hash the file as stored.
+4. Under **Input**, drop a ROM onto the page or select **Choose files to checksum**. If an archive holds several files, choose the ROM inside it.
+5. Wait for **Checksums** to finish. If you turned on **RA** after adding the file, select **Calculate RA**.
+6. Read the **RA** row and select it to copy the 32-character value.
 
-Each added file gets its own result card. A new drop replaces the earlier files. Changing an algorithm does not remove results already calculated. To stop a long calculation, cancel it from the progress bar; previous results stay available.
+Each added file gets its own result card, and a new drop replaces the earlier files. Changing an algorithm does not erase results already calculated. To stop a long calculation, cancel it from the progress bar.
 
 ## Compare with an expected hash
 
 1. Copy the RetroAchievements hash from the game's page on [RetroAchievements](https://retroachievements.org).
 2. Paste it into **Compare with an expected checksum** on Checksum file.
-3. Read the result under the field. A match names the matching algorithm, for example `Match: the RA of this file.`. If the RA hash also equals a selected MD5, the verdict names MD5.
+3. Read the result under the field. A match names the matching algorithm, such as `Match: the RA of this file.` (or MD5 if both hashes happen to be identical).
 
-The field accepts hexadecimal characters and removes an optional `0x` prefix. A 32-character value could be an MD5 or an RA hash. Select **RA** and calculate it first.
+The field accepts letters and numbers and removes an optional `0x` prefix. Because an RA hash and an MD5 are both 32 characters long, select and calculate **RA** before comparing.
 
-If RA is not selected or computed, the value can match an MD5 variant instead. For example, **Header removed** on an NES ROM can match. The notice under the field also tells you to calculate RA. If the value matches no computed MD5, the field shows an error instead: the file does not match the MD5 you entered, and the value may be a RetroAchievements hash. Calculate **RA** to check it.
+If **RA** is not calculated yet, the value can match an alternate MD5 form instead—such as **Header removed** on an NES ROM (which hashes the game without its 16-byte NES file header). If nothing matches, a notice tells you to calculate **RA** to check whether the pasted value is a RetroAchievements hash.
 
-Compare a RetroAchievements hash with **RA**. Compare a dump database or [Identify a ROM](identify-roms-browser.md) hash with **MD5**. A different MD5 does not mean the ROM is wrong.
+Compare a RetroAchievements hash with **RA**, and a hash from a ROM catalog (such as No-Intro or Redump) or [Identify a ROM](identify-roms-browser.md) with **MD5**. A different MD5 does not mean your ROM is wrong.
 
-The [ROM checksum search](search-rom-checksums-browser.md) treats every 32-character value as MD5. It does not find a game from its RA hash. For per-platform rules and input limits, see the [checksum support reference](../reference/formats.md#checksum-support).
+The [ROM checksum search](search-rom-checksums-browser.md) treats every 32-character value as MD5 and will not find a game from its RA hash. For per-platform rules and input limits, see the [checksum support reference](../reference/formats.md#checksum-support).
 
 ## If the RA hash is missing
 
 | What you see | What to do |
 | --- | --- |
-| `ra was not computed: no RetroAchievements platform was detected for this input` | The file is not a detected console ROM or disc image. Check that you added the game ROM itself. Do not add a patch, save, text file, or archive with **Auto extract** cleared. |
-| `ra was not computed: a streamed disc image cannot be hashed because disc hashing needs a seekable file` | Extract the disc image from the stream or archive first. Then add the extracted `.iso` or disc image to Checksum file. |
-| `ra was not computed: <platform> has no disc hash rule`, or `ra was not computed: <platform> has no cartridge hash rule and the file was not read as a disc image` | That platform has no RetroAchievements rule in rom-weaver. A Wii disc, for example, has no disc hash rule. |
-| `ra was not computed: the <platform> image did not match its RetroAchievements hash rule` | The file is not a valid image for its detected platform or is damaged. Get a clean dump. |
+| `ra was not computed: no RetroAchievements platform was detected for this input` | The file is not a detected console ROM or disc image. Make sure you added the game ROM itself, not a patch, save, text file, or an archive with **Auto extract** cleared. |
+| `ra was not computed: a streamed disc image cannot be hashed because disc hashing needs a seekable file` | Extract the disc image from a single-file wrapper (such as `.gz`, `.xz`, or `.zst`) or archive first, then add the extracted `.iso` or disc image. |
+| `ra was not computed: <platform> has no disc hash rule`, or `ra was not computed: <platform> has no cartridge hash rule and the file was not read as a disc image` | That console has no RetroAchievements hash rule in rom-weaver (for example, Wii discs). |
+| `ra was not computed: the <platform> image did not match its RetroAchievements hash rule` | The file is damaged or not a valid image for that console. Try a clean, unmodified copy of the game. |
 | The compare field says **Calculate RA** | Select **RA** and calculate it before comparing a 32-character value. |
-| A pasted RA hash matches **MD5** with a **Header removed** variant | For NES and similar rules, that variant holds the same bytes as the RA hash. Select **RA** and calculate it to compare the RA row directly. |
-| The compare field says **RA could not be calculated for every file** | At least one added file has no RA hash. Remove the other files or check the file's platform and input limits. |
+| A pasted RA hash matches **MD5** with a **Header removed** variant | For NES and similar consoles, that variant covers the same bytes as the RA hash. Select and calculate **RA** to compare the **RA** row directly. |
+| The compare field says **RA could not be calculated for every file** | At least one added file has no RA hash. Remove the other files or check the platform limits above. |
 
-## Check the result
-
-Save [hello-world.nes](https://rom-weaver.com/hello-world.nes), a small homebrew NES ROM. Add it to Checksum file, select **RA**, and select **Calculate RA**.
-
-The RA hash is `1382ef83648c8d89a6ce7d2260657824`, while the whole-file MD5 is `df0e55e0f744b2d9734ef90e4454aa8f`. The RA hash equals the **Header removed** MD5 variant. Both hash the bytes after the 16-byte NES header.
-
-Paste `1382ef83648c8d89a6ce7d2260657824` into **Compare with an expected checksum**. Do this after RA is computed. The page then reads `Match: the RA of this file.`.
-
-Before RA is computed, a paste can match the **Header removed** MD5 variant. If the value came from a dump database, compare it with **MD5**.
-
-[Checksum a file](checksum-roms-browser.md) covers the other algorithms. [Fix a checksum mismatch](fix-checksum-errors.md) covers mismatched patch sources.
+To practice with a sample ROM, follow [Your first patch in the browser](../tutorials/first-patch.md). For other checksum algorithms, see [Checksum a file](checksum-roms-browser.md); for mismatched patch sources, see [Fix a checksum mismatch](fix-checksum-errors.md).

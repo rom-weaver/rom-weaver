@@ -34,7 +34,7 @@ Le téléchargement porte le nom de la ROM et du patch, par exemple `game [hack]
 
 ## Ce que vérifie un patch BPS
 
-Un patch BPS enregistre trois sommes CRC32, et Appliquer compare chacune pour vous.
+Un patch BPS enregistre trois sommes de contrôle CRC32 (de courtes empreintes numériques des fichiers), et Appliquer compare chacune pour vous.
 
 | Somme enregistrée | Ce que prouve une correspondance |
 | --- | --- |
@@ -52,9 +52,9 @@ Avec la mauvaise ROM, la carte du patch indique **Ce patch nécessite une autre 
 
 Les causes habituelles sont une mauvaise région ou révision, ou une copie déjà modifiée. Touchez **Choisir une autre ROM** et sélectionnez la bonne ; elle remplace la mauvaise. [Corriger une erreur de somme de contrôle](fix-checksum-errors.md) traite chaque cause dans l'ordre.
 
-**Appliquer quand même** contourne la vérification. Cela ne répare pas la ROM : le résultat peut ne pas fonctionner. Activez **Toujours appliquer quand même, pour chaque patch** avant de confirmer pour ignorer la vérification sur tous les patchs. Pour revérifier, activez **Appliquer uniquement les ROM dont la somme correspond** dans les Paramètres.
+**Appliquer quand même** contourne la vérification. Cela ne répare pas la ROM : le résultat peut ne pas fonctionner. Activez **Toujours appliquer quand même, pour chaque patch. Vous pouvez le modifier dans les Paramètres.** avant de confirmer pour ignorer la vérification sur tous les patchs. Pour revérifier, activez **Appliquer uniquement les ROM dont la somme correspond** dans les **Paramètres**.
 
-Si la carte affiche **Le fichier du patch est endommagé**, téléchargez à nouveau le patch. Ouvrez ensuite le menu **Actions du patch** et choisissez **Remplacer le patch**. Appliquer ne peut pas vérifier la ROM avec un patch endommagé.
+Si la carte affiche **Patch file is damaged**, téléchargez à nouveau le patch. Ouvrez ensuite le menu **Actions du patch** de la carte et choisissez **Remplacer le patch**. Appliquer ne peut pas vérifier la ROM avec un patch endommagé.
 
 ## Essayer avec les fichiers d'exemple
 
@@ -63,7 +63,7 @@ Si la carte affiche **Le fichier du patch est endommagé**, téléchargez à nou
 3. Lisez la ligne **Vérifications**. Elle affiche une coche : le patch attend le CRC32 `3e30b9b3`, et la ROM le possède.
 4. Choisissez **Appliquer et télécharger**.
 
-Le message du jeu passe de `HELLO WORLD` à `ROM WORLD`. La ROM modifiée fait toujours 24 592 octets. Son SHA-1 dans [Checksum](https://rom-weaver.com/file-checksum) est `888a122bc19f2146fb459420f99166b3649a7029`.
+Le message du jeu passe de `HELLO WORLD` à `ROM WORLD`. La ROM modifiée fait toujours 24 592 octets. Pour la vérifier dans [Checksum de fichier](https://rom-weaver.com/file-checksum), collez `888a122bc19f2146fb459420f99166b3649a7029` dans **Compare with an expected checksum**.
 
 ## Tester la ROM modifiée
 

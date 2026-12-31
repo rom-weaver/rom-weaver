@@ -20,7 +20,7 @@ Playing from a folder needs a Chromium-based browser. For one game at a time, [l
 
 ## Play ROMs from a local folder
 
-In Chromium-based browsers, the Emulator plays ROMs straight from a folder on your device. It does not copy them into browser storage. Safari and Firefox lack the folder picker, so they show no **Local folder** section. There, use **Load a game** or [Keep tested ROMs across visits](#keep-tested-roms-across-visits) instead.
+In Chrome, Edge, Brave, and other Chromium-based browsers, the Emulator plays ROMs straight from a folder on your device without copying them into browser storage. Safari and Firefox lack this folder picker, so they hide **Local folder**—use **Load a game** or [Keep tested ROMs across visits](#keep-tested-roms-across-visits) instead.
 
 1. Open [ROM Emulator](https://rom-weaver.com/rom-emulator).
 2. Under **Load a game**, find **Local folder** and select **Choose ROMs folder**.
@@ -75,14 +75,9 @@ To keep saves in step with a WebDAV server, see [Sync saves and settings](emulat
 
 ### Let the site read your server
 
-The server must allow requests from the rom-weaver site with cross-origin resource sharing ([CORS](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS)):
+Your server must use HTTPS (not plain HTTP), and public S3 buckets must allow anonymous listing and reading. It must also allow requests from rom-weaver using cross-origin resource sharing ([CORS](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS))—allowing rom-weaver's origin, `GET` and `PROPFIND`, and the `Authorization`, `Content-Type`, and `Depth` headers, while answering `OPTIONS` preflight checks without requiring sign-in.
 
-- Allow the site's origin, the `GET` and `PROPFIND` methods, and the `Authorization`, `Content-Type`, and `Depth` request headers.
-- Answer the `OPTIONS` preflight request without asking for a sign-in.
-- Use HTTPS. A page served over HTTPS cannot read a plain HTTP server.
-- An S3 bucket must allow public listing and reading; requests are not signed.
-
-Nextcloud does not send these headers by default, so it needs server configuration first.
+Nextcloud does not send these CORS headers by default, so configure them on the server first.
 
 ### Search your server
 

@@ -1,8 +1,8 @@
 # 3DS to Z3DS and ZCCI: compress 3DS ROMs online
 
-Compress `.3ds`, `.cci`, `.cxi`, `.cia`, `.3dsx`, or `.app` files in your browser. Most types keep a matching extension; `.3ds` becomes `.zcci` and `.app` becomes `.zcxi`.
+Shrink Nintendo 3DS files into compressed Z3DS formats in your browser to save space for emulators like Azahar. Files stay on your device.
 
-Files stay on your device.
+Supported inputs are cartridge games (`.3ds`, `.cci`), install packages (`.cia`), and standalone apps or homebrew (`.cxi`, `.app`, `.3dsx`). Compress turns `.3ds` or `.cci` into `.zcci`, `.cxi` or `.app` into `.zcxi`, `.cia` into `.zcia`, and `.3dsx` into `.z3dsx`.
 
 <a id="compress-nintendo-3ds-roms-to-z3ds-in-the-browser"></a>
 
@@ -22,63 +22,61 @@ Files stay on your device.
 ## Add the Nintendo 3DS file
 
 1. Open [Compress](https://rom-weaver.com/compress-files).
-2. Add one `.3ds`, `.cci`, `.cxi`, `.cia`, `.3dsx`, or `.app` file to **Inputs**, or choose it with **Choose a Nintendo 3DS file** on this page, or drop it here to open Compress with it.
-3. Remove other files before choosing the output format.
+2. Add one `.3ds`, `.cci`, `.cxi`, `.cia`, `.3dsx`, or `.app` file to **Inputs**. You can also use **Choose a Nintendo 3DS file** on this page, or drop it here to open Compress with it.
+3. Remove any other files from **Inputs** before choosing the output format.
 
-For a ROM inside ZIP, 7z, or an existing compressed 3DS file, add that file to Compress. Select the ROM, then select **Add 1 file**.
+For a ROM inside a `.zip`, `.7z`, or existing compressed 3DS file, add that file to Compress. Select the ROM inside it, then select **Add 1 file**.
 
 ## Create the compressed file
 
-1. In **Output**, choose **Z3DS**.
-2. Enter the output filename without its extension.
+1. In **Output**, choose the matching compressed format (**.zcci** for `.3ds`/`.cci`, **.zcxi** for `.cxi`/`.app`, **.zcia** for `.cia`, or **.z3dsx** for `.3dsx`).
+2. Change the output filename if you want (leave out the file extension).
 3. Keep the default compression level, or open **Options** to change it.
-4. Select **Compress & download** and wait for the result.
-5. The compressed file downloads when it is ready. If it did not save, select the **Download** button.
+4. Select **Compress & download** (or **Compress** on some mobile browsers) and wait for it to finish.
+5. The compressed file downloads when ready. If it did not auto-save, select the **Download again** (or **Download**) button shown with the filename.
 
-The Z3DS option covers every supported 3DS subtype. For example, a `.cia` input produces `.zcia`, while `.3dsx` produces `.z3dsx`.
+Compress shows the exact compressed extension that matches the file you added (for example, `.3ds` gives **.zcci**, while `.cia` gives **.zcia**). Keep the extension Compress assigns. The [Z3DS filename reference](../reference/formats.md#z3ds-filename-variants) lists each mapping.
 
-Keep the extension assigned by Compress. The [Z3DS filename reference](../reference/formats.md#z3ds-filename-variants) lists each mapping.
-
-If Z3DS is unavailable, check the input extension and keep only one file in **Inputs**. Changing an extension does not convert the contents, and Z3DS compression fails for a file that is not 3DS content.
+If the compressed format is missing from **Output**, check the file extension and keep only one file in **Inputs**. Renaming a file extension does not convert its contents, and compression fails if the file is not real 3DS data.
 
 <figure class="docs-screenshot">
   <picture data-docs-screenshot-theme="light">
     <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/compress-z3ds-mobile-light.avif" width="1170" height="1207">
     <source type="image/avif" srcset="../screenshots/compress-z3ds-desktop-light.avif" width="1770" height="1034">
     <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/compress-z3ds-mobile-light.webp" width="1170" height="1207">
-    <img src="../screenshots/compress-z3ds-desktop-light.webp" alt="Compress with a practice CCI and Z3DS selected in the light theme" width="1770" height="1034" loading="lazy" decoding="async">
+    <img src="../screenshots/compress-z3ds-desktop-light.webp" alt="Compress with a practice CCI and .zcci selected in the light theme" width="1770" height="1034" loading="lazy" decoding="async">
   </picture>
   <picture data-docs-screenshot-theme="dark">
     <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/compress-z3ds-mobile-dark.avif" width="1170" height="1207">
     <source type="image/avif" srcset="../screenshots/compress-z3ds-desktop-dark.avif" width="1770" height="1034">
     <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/compress-z3ds-mobile-dark.webp" width="1170" height="1207">
-    <img src="../screenshots/compress-z3ds-desktop-dark.webp" alt="Compress with a practice CCI and Z3DS selected in the dark theme" width="1770" height="1034" loading="lazy" decoding="async">
+    <img src="../screenshots/compress-z3ds-desktop-dark.webp" alt="Compress with a practice CCI and .zcci selected in the dark theme" width="1770" height="1034" loading="lazy" decoding="async">
   </picture>
-  <figcaption>A practice cartridge image with Z3DS selected.</figcaption>
+  <figcaption>A practice cartridge image with .zcci selected.</figcaption>
 </figure>
 
 ## Try it with a practice cartridge
 
-Extract [practice-cartridge.zcci](../samples/practice-discs/practice-cartridge.zcci) to get `practice-cartridge.cci`, a 1,048,576-byte synthetic cartridge image. Add it to Compress and choose **Z3DS**. The output is `practice-cartridge.zcci`.
+[Extract](extract-z3ds-browser.md) [practice-cartridge.zcci](../samples/practice-discs/practice-cartridge.zcci) to get `practice-cartridge.cci`, a 1,048,576-byte test file (not a real game). Add it to Compress and choose **.zcci** to create `practice-cartridge.zcci`.
 
-Extract your new file and check the CCI again. Its SHA-1 is `71a452b2343241da261b0efb08603f1a9b1e3c1c` both times, because Z3DS is lossless.
+Extract your new file and check `practice-cartridge.cci` in [Checksum file](https://rom-weaver.com/file-checksum). Its SHA-1 checksum (digital fingerprint) is `71a452b2343241da261b0efb08603f1a9b1e3c1c` both times, because Z3DS is lossless (no data is lost or altered).
 
 ## If the conversion fails
 
 | What you see | What to do |
 | --- | --- |
-| **Z3DS** is missing from **Output** | Keep one file in **Inputs** and check that its extension is in [the list above](#add-the-nintendo-3ds-file). |
-| Compression fails | The file is not 3DS content, whatever its name says. Get the original file again. |
+| **.zcci**, **.zcxi**, **.zcia**, or **.z3dsx** is missing from **Output** | Keep one file in **Inputs** and check that its extension is in [the list above](#add-the-nintendo-3ds-file). |
+| Compression fails | The file is not valid 3DS data, whatever its name says. Copy or download the original file again. |
 | The page runs out of memory or storage | Close other heavy tabs and free disk space, or use [native compression](work-with-archives.md#compress-a-rom-or-disc-image-instead). |
 
 ## Check the result
 
-Test the compressed file in an emulator that supports its Z3DS subtype. Keep the original until you check the result.
+Test the compressed file in an emulator that supports its Z3DS format. Keep the original file until you check the result.
 
-To check the uncompressed bytes, [extract the compressed file](extract-z3ds-browser.md). Compare its checksum with the original in [Checksum file](https://rom-weaver.com/file-checksum).
+To verify the uncompressed data, [extract the compressed file](extract-z3ds-browser.md), add it to [Checksum file](https://rom-weaver.com/file-checksum), and paste the original checksum into **Compare with an expected checksum**.
 
-Keep enough free storage for the original and compressed output. Compression does not decrypt a ROM or convert a CIA package into a cartridge image. To convert one, follow [CIA to CCI](convert-cia-to-cci-browser.md).
+Keep enough free storage for both the original file and the compressed output. Compression does not remove Nintendo console encryption (so an encrypted dump still will not run in an emulator). It also does not convert a `.cia` install package into a cartridge image; to do that, follow [CIA to CCI](convert-cia-to-cci-browser.md).
 
-To change the game first, [patch the 3DS ROM](patch-3ds-roms-browser.md); Apply can save it compressed.
+To apply a game mod or translation first, [patch the 3DS ROM](patch-3ds-roms-browser.md); the **Apply** page can save the patched file compressed.
 
 [Choosing a compression format](../explanation/compression-formats.md#3ds-rom-compression-z3ds) explains Z3DS compatibility. For GameCube and Wii discs, use [ISO to RVZ](convert-to-rvz-browser.md).

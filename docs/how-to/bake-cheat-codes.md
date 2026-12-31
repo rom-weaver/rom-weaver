@@ -2,6 +2,8 @@
 
 Write supported cheat-device codes permanently into a ROM with `rom-weaver patch apply --code`. The effect needs no cheat device or emulator cheat list.
 
+Only codes that rewrite game data or instructions in the ROM can be baked permanently. Codes that alter live memory while you play (such as infinite health or live timers) only work while running in an emulator or cheat device.
+
 To share the same change as a patch file instead, see [Share a cheat as a patch](#share-a-cheat-as-a-patch).
 
 <!-- START doctoc -->
@@ -58,7 +60,7 @@ rom-weaver patch apply \
   --no-compress --output game-coded.bin
 ```
 
-`--code-system` accepts `nes`, `snes`, `genesis`, `32x`, `sms`, `gamegear`, `sg1000`, `gameboy`, `gameboy-color`, `gba`, and `psx`. `psx` and `sg1000` have no cheat database, so pass their codes directly or in a weave with code snapshots. `--code-kind` accepts `auto` (the default), `game-genie`, `gameshark`/`par`, `xploder`, `pro-action-rocky`, `gold-finger`, `game-shark-v1`, `game-shark-v1-raw`, `action-replay-v3`, and `action-replay-v3-raw`.
+`--code-system` accepts `nes`, `snes`, `genesis`, `32x`, `sms`, `gamegear`, `sg1000`, `gameboy`, `gameboy-color`, `gba`, and `psx`. `psx` and `sg1000` have no built-in cheat database, so pass their codes with `--code` or inside a weave that saves the raw code. `--code-kind` accepts `auto` (the default), `game-genie`, `gameshark`/`par`, `xploder`, `pro-action-rocky`, `gold-finger`, `game-shark-v1`, `game-shark-v1-raw`, `action-replay-v3`, and `action-replay-v3-raw`.
 
 A Master System Game Genie code works the same way:
 
@@ -70,19 +72,24 @@ rom-weaver patch apply \
   --output game-coded.sms
 ```
 
-Use `gba` with `--code-kind xploder` for raw Xploder Advance codes. The tool cannot bake GBA RAM writes into a ROM. GBA ROM-patch codes use four words, for example:
+Use `--code-system gba --code-kind xploder` for raw Xploder Advance codes. Only GBA codes that patch the ROM itself can be baked (live memory/RAM writes cannot). GBA ROM-patch codes use four 8-digit hex blocks inside one `--code` value:
 
-```text
-00000000 18000004 0000ABCD 00000000
+```bash
+rom-weaver patch apply \
+  --input game.gba \
+  --code "00000000 18000004 0000ABCD 00000000" \
+  --code-system gba \
+  --code-kind xploder \
+  --output game-coded.gba
 ```
 
-Select `pro-action-rocky` explicitly for NES or Famicom codes. Its eight hexadecimal digits are ambiguous with other NES formats.
+Select `--code-kind pro-action-rocky` explicitly for NES or Famicom codes, because its eight hex digits look like other NES formats.
 
-Use `game-shark-v1` for encrypted GameShark or Action Replay v1/v2 blocks. Use `action-replay-v3` for encrypted Action Replay or GameShark v3 blocks. Select the matching `-raw` kind only when the block is already decrypted. Keep every line of a block in one `--code` value. The decoder rejects a block unless its supported writes resolve to the cartridge ROM.
+Use `game-shark-v1` for encrypted GameShark or Action Replay v1/v2 code blocks, and `action-replay-v3` for encrypted Action Replay or GameShark v3 blocks. Only use the matching `-raw` kind when the code block is already decrypted. Keep every line of a multi-line code block inside one `--code` value; `rom-weaver` rejects the block unless its writes land inside the cartridge ROM.
 
-SNES Gold Finger codes use `gold-finger`. Automatic detection recognizes their 14-character shape. `XX` marks an unused second or third data byte. The tool rejects SRAM codes.
+SNES Gold Finger codes use `--code-kind gold-finger`, which auto-detection recognizes from their 14-character format (`XX` marks an unused byte). Codes that target save memory (SRAM) are rejected.
 
-Use `psx` with `--code-kind xploder` for plain PlayStation constant writes. The input must be a PS-X EXE. The tool maps writes in the loaded executable to file offsets. Encrypted and conditional codes stay runtime-only.
+Use `--code-system psx --code-kind xploder` for plain PlayStation constant-write codes. The input must be an uncompressed PlayStation executable (`PS-X EXE`) so `rom-weaver` can map memory addresses to file offsets. Encrypted and conditional ("if/when") codes only work at runtime.
 
 ## Combine codes with a patch
 
@@ -125,13 +132,13 @@ rom-weaver patch create \
 
 ## Use the cheat database instead of typing codes
 
-Release binaries have the database built in. With a source build such as `cargo install`, install the shards once:
+Release binaries have the cheat database built in. With a source build such as `cargo install`, install the built-in cheat lists (`cheats` shards beside the game-identify packs) once:
 
 ```bash
 rom-weaver setup
 ```
 
-That puts them in `cheats` beside the identify packs. Every cheat flag finds the built-in or installed shards by default. `--cheat-database DIR` and `$ROM_WEAVER_CHEAT_DATABASE` point somewhere else.
+Every cheat flag finds the built-in or installed cheat lists by default. `--cheat-database DIR` and `$ROM_WEAVER_CHEAT_DATABASE` point somewhere else.
 
 See what the database has for a ROM:
 
@@ -139,7 +146,7 @@ See what the database has for a ROM:
 rom-weaver cheat list --input game.nes
 ```
 
-Each row is an ID, a delivery, the raw code, and a description. A `rom` entry can be baked into the ROM; an `unsupported` entry cannot.
+Each row shows an ID, whether it can be baked (`rom` works, `unsupported` cannot), the raw code, and a description.
 
 Bake the entries you want:
 
@@ -153,7 +160,7 @@ rom-weaver patch apply \
 
 Select by ID when a description names more than one entry; the run fails rather than guessing. Selecting an `unsupported` entry fails and names it.
 
-Two `rom` cheats that write different values to the same byte fail with `cheat_write_conflict`. Add `--allow-cheat-conflicts` to let the last one win.
+If two `rom` cheats try to write different values to the same byte, the run stops with a conflict error (`cheat_write_conflict`). Add `--allow-cheat-conflicts` to let the last one win.
 
 ## Build a patch from database cheats
 
@@ -161,7 +168,7 @@ Two `rom` cheats that write different values to the same byte fail with `cheat_w
 rom-weaver patch create --original game.nes --cheat "Infinite lives" --output cheats.ips
 ```
 
-Only `rom` entries can go in a patch. Select each entry with `--cheat`; repeat the flag for several entries. The report names selected entries it cannot bake in `details.skipped_cheats`. Without `--cheat`, provide `--modified`, `--patch`, or `--code`.
+Only `rom` entries can go in a patch. Select each entry with `--cheat`; repeat the flag for several entries. Plain CLI output reports how many selected entries were skipped in its summary message, while `--json` lists their descriptions under `details.skipped_cheats`. Without `--cheat`, provide `--modified`, `--patch`, or `--code`.
 
 ## Prove what you produced
 

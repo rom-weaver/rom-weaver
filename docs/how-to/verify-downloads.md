@@ -1,21 +1,43 @@
 # Verify a download
 
-Check the build provenance attached to a rom-weaver release archive, npm package, or container image.
+Confirm that a `rom-weaver` release archive, npm package, or container image was built by this project and was not tampered with.
 
-The install scripts run the first check automatically; use this page to verify a file by hand, to check the full signature, or to change how strict the install scripts are. Why the checks are shaped this way is covered in [Release provenance](../explanation/release-provenance.md).
+The install scripts run a quick official-build check automatically. Use this page to check a downloaded archive, npm package, or Docker image yourself, verify its full cryptographic signature, or change how strict the install scripts are. For background on how these checks work, see [Release provenance](../explanation/release-provenance.md).
 
 <!-- START doctoc -->
 ## Table of contents
 
-- [Verify a file you downloaded by hand](#verify-a-file-you-downloaded-by-hand)
-- [Check the signature](#check-the-signature)
+- [Verify with one command (recommended)](#verify-with-one-command-recommended)
+- [Verify without GitHub CLI (API lookup)](#verify-without-github-cli-api-lookup)
 - [Control the install scripts' check](#control-the-install-scripts-check)
 
 <!-- END doctoc -->
 
-## Verify a file you downloaded by hand
+<a id="check-the-signature"></a>
 
-Hash the file and query GitHub for this repository's SLSA build provenance for those bytes. This uses `curl` and a SHA-256 tool. It checks for a provenance record through GitHub's API; it does not validate the signature or restrict the signer to a particular workflow:
+## Verify with one command (recommended)
+
+Use the GitHub CLI (`gh`) to check both the official build record and its cryptographic signature. Sign in to `gh` before running these commands:
+
+```bash
+gh attestation verify rom-weaver-linux-x64-musl.tar.gz --repo rom-weaver/rom-weaver
+gh attestation verify oci://ghcr.io/rom-weaver/rom-weaver-cli:latest \
+  --repo rom-weaver/rom-weaver
+```
+
+To verify that only a specific GitHub Actions workflow built the file, add `--signer-workflow` with the workflow path. See the [GitHub CLI verification reference](https://cli.github.com/manual/gh_attestation_verify).
+
+If you installed `rom-weaver` with npm, run this from the folder containing the package to check its signature and build record:
+
+```bash
+npm audit signatures
+```
+
+<a id="verify-a-file-you-downloaded-by-hand"></a>
+
+## Verify without GitHub CLI (API lookup)
+
+If you do not have `gh`, hash the downloaded file and ask GitHub's API whether an official build record exists for those exact bytes. This checks GitHub's API response over HTTPS rather than verifying the cryptographic signature locally:
 
 ```bash
 file=rom-weaver-linux-x64-musl.tar.gz
@@ -62,44 +84,23 @@ if ($count -gt 0) {
 }
 ```
 
-Keep the `predicate_type` filter: without it, a release-membership attestation can satisfy the query without any build provenance. [Why the predicate type filter is mandatory](../explanation/release-provenance.md#why-the-predicate-type-filter-is-mandatory) explains what the unfiltered query actually matches.
+Keep the `?predicate_type=https://slsa.dev/provenance/v1` filter in the URL. Without it, GitHub can match a release-tag record even when no official build record exists. See [Why the predicate type filter is mandatory](../explanation/release-provenance.md#why-the-predicate-type-filter-is-mandatory).
 
-An asset from a release cut before provenance was added correctly reports NOT VERIFIED - there is no attestation to find. See [what build provenance proves](../explanation/release-provenance.md#what-build-provenance-proves).
-
-## Check the signature
-
-The queries above trust GitHub's API response over TLS. To validate the attestation signature and identity, use `gh` with the repository restriction. Sign in to `gh` before these network lookups:
-
-```bash
-gh attestation verify rom-weaver-linux-x64-musl.tar.gz --repo rom-weaver/rom-weaver
-gh attestation verify oci://ghcr.io/rom-weaver/rom-weaver-cli:latest \
-  --repo rom-weaver/rom-weaver
-```
-
-These commands accept SLSA provenance from the named repository. To restrict the signer to a specific workflow, use `--signer-workflow` with the path that built that artifact. See the [GitHub CLI verification reference](https://cli.github.com/manual/gh_attestation_verify).
-
-From a project directory containing the installed npm package, check package signatures and available provenance with:
-
-```bash
-npm audit signatures
-```
+Older releases published before build records were added always report `NOT VERIFIED`. See [What build provenance proves](../explanation/release-provenance.md#what-build-provenance-proves).
 
 ## Control the install scripts' check
 
-The install scripts run the digest query against the file they just downloaded. For the binary, a definite negative stops the install; an unanswered question does not:
+The install scripts automatically run the API lookup above on the downloaded `rom-weaver` binary:
 
-| Outcome | Behavior |
+| Result | What the script does |
 | --- | --- |
-| This repository attested these bytes | installs |
-| Nothing attested them - empty response or HTTP 404 | **refuses** |
-| The check could not run - offline, rate-limited, 5xx | warns, installs |
+| Official build record found | Installs normally |
+| No build record found (empty response or HTTP 404) | **Refuses** to install |
+| Check could not reach GitHub (offline, rate-limited, or server error) | Warns and installs anyway |
 
-The documentation archive gets the same query, after the script installs the binary. The identify data gets the same query when the script downloads it. That happens only for an older release whose binary lacks it:
+After installing the binary, the script runs the same check on the documentation archive (a missing record stops the script, leaving the binary installed) and, on older releases, on the game-identify data (a missing record skips the data; run `rom-weaver setup` later). See [Why an unanswered check installs anyway](../explanation/release-provenance.md#why-an-unanswered-check-installs-anyway) for why unreachable checks warn instead of failing.
 
-- A definite negative for the identify data skips it and keeps the install going. Run `rom-weaver setup` to install it.
-- A definite negative for the documentation archive stops the script, with the binary already installed.
-
-[Why an unanswered check installs anyway](../explanation/release-provenance.md#why-an-unanswered-check-installs-anyway) covers the reasoning behind that last row. Every refusal prints the way past it:
+If the script refuses a download you trust and need to install anyway, you can bypass the check with `ROM_WEAVER_SKIP_ATTESTATION=1`. **Warning:** this skips tampering and origin verification, so only use it when you trust the file and know why the check failed.
 
 ```bash
 sh -c 'curl -fsSL \
@@ -107,9 +108,9 @@ sh -c 'curl -fsSL \
   ROM_WEAVER_SKIP_ATTESTATION=1 sh'
 ```
 
-The assignment belongs on `sh`, not on `curl`: putting it at the front of the pipeline sets it for the download and not for the script that reads the variable, so the install refuses again.
+Put the variable right before `sh`, not before `curl`. Putting it before `curl` never reaches the install script, so the install refuses again.
 
-In PowerShell, set the variable in the session, then run the script again:
+In PowerShell, set the variable in your session first, then run the script:
 
 ```powershell
 $env:ROM_WEAVER_SKIP_ATTESTATION = '1'
@@ -117,4 +118,4 @@ irm https://raw.githubusercontent.com/rom-weaver/rom-weaver/main/install.ps1 | i
 Remove-Item Env:ROM_WEAVER_SKIP_ATTESTATION
 ```
 
-Setting `ROM_WEAVER_REQUIRE_ATTESTATION=1` also turns the could-not-run warning into a refusal. A binary that could not be verified is then not installed. Identify data that could not be verified is skipped, and an unverified documentation archive stops the script.
+To make the install script refuse whenever GitHub is unreachable too, set `ROM_WEAVER_REQUIRE_ATTESTATION=1` before running it. Under that setting, an unreachable binary check cancels the install, an unreachable data check skips the data, and an unreachable docs check stops the script.
