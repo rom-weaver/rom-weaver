@@ -5,6 +5,7 @@ import {
   WORKFLOW_ENTRY_ROUTES,
 } from "./workflow-seo.mjs";
 import { CONSOLE_HASH_PREFIX, deferConsoleRouteRebase } from "./console-route-rebase.ts";
+import { createThrottledWriter } from "./throttled-writer.ts";
 import { applyAccent } from "./accent.ts";
 import {
   copySettings,
@@ -105,6 +106,9 @@ const writeWorkflowViewToPath = (view: WebappView, historyMode: RouteHistoryMode
   window.history[historyMode === "push" ? "pushState" : "replaceState"](window.history.state, "", nextUrl);
 };
 
+/** Shortest time between two writes of the saved settings. */
+const SETTINGS_SAVE_INTERVAL_MS = 500;
+
 /** Updates the localized workflow URL to match the UI language chosen in Settings. */
 const writeLanguageRouteToPath = (
   view: WebappView,
@@ -123,7 +127,7 @@ const writeLanguageRouteToPath = (
   const currentUrl = new URL(window.location.href);
   if (currentUrl.hash.startsWith(CONSOLE_HASH_PREFIX)) {
     nextUrl.hash = currentUrl.hash;
-    deferConsoleRouteRebase(nextUrl.pathname);
+    deferConsoleRouteRebase(currentUrl.pathname, nextUrl.pathname);
   }
   if (nextUrl.href === currentUrl.href) return;
   window.history.replaceState(window.history.state, "", nextUrl);
@@ -263,7 +267,7 @@ const createWebappRootController = (options: ControllerOptions) => {
     store.setState(nextState);
   };
 
-  const persistSettings = (settingsToPersist: SettingsState = store.getState().settings) => {
+  const settingsWriter = createThrottledWriter((settingsToPersist: SettingsState) => {
     if (options.storage) {
       // A localized route's forced language MUST NOT overwrite the saved preference.
       const persistedSettings = { ...copySettings(settingsToPersist), language: preferredLanguage };
@@ -273,7 +277,9 @@ const createWebappRootController = (options: ControllerOptions) => {
       else if (!serializedSettings && typeof options.storage.removeItem === "function")
         options.storage.removeItem(LOCAL_STORAGE_SETTINGS_ID);
     }
-  };
+  }, SETTINGS_SAVE_INTERVAL_MS);
+  const persistSettings = (settingsToPersist: SettingsState = store.getState().settings) =>
+    settingsWriter.push(settingsToPersist);
 
   const emitCommittedSettings = () => {
     options.onApplySettings(store.getState().settings);
@@ -416,7 +422,8 @@ const createWebappRootController = (options: ControllerOptions) => {
     closeSettings() {
       const state = store.getState();
       if (!state.settingsDialogOpen) return;
-      // Every valid change is already saved, so this only drops text that was never valid.
+      settingsWriter.flush();
+      // Every valid change is saved, so this only drops text that was never valid.
       setState({
         draftSettings: copySettings(state.settings),
         settingsDialogOpen: false,
@@ -439,7 +446,13 @@ const createWebappRootController = (options: ControllerOptions) => {
         validation: hasUnsavedDraftChanges ? state.validation : emptyValidation(),
       });
     },
+    /** Writes a save the throttle still holds, before the page goes away. */
+    flushSettings() {
+      settingsWriter.flush();
+    },
     reloadPersistedSettings() {
+      // Another tab's newer save wins over one still waiting here.
+      settingsWriter.cancel();
       const state = store.getState();
       const previousSettings = copySettings(state.settings);
       const loadedSettings = loadSettings(options.storage);

@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import type { Localizer } from "../../presentation/localization/index.ts";
 import { prefersReducedMotion } from "../../public/react/components/ds/flat-transition.ts";
 
 type SettingsSection = { id: string; title: string };
+
+const HAND_SCROLL_EVENTS = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
 
 /** Slack below the pane's top edge within which a group already counts as the one being read. */
 const CURRENT_SLACK_PX = 32;
@@ -18,11 +20,16 @@ const readSections = (body: HTMLElement): SettingsSection[] =>
     title: group.querySelector(":scope > .gtitle")?.textContent ?? "",
   }));
 
-const readCurrent = (body: HTMLElement): string => {
+const readCurrent = (body: HTMLElement, selected: string | null): string => {
   const groups = sectionGroups(body);
-  // The last groups can be too short to reach the top, so the end of the panel means the last one.
-  if (body.scrollTop > 0 && body.scrollTop + body.clientHeight >= body.scrollHeight - 1) return groups.at(-1)?.id ?? "";
   const top = body.getBoundingClientRect().top + CURRENT_SLACK_PX;
+  // The last groups can be too short to reach the top, so the end of the panel means the last one,
+  // or the selected one while it is still in view.
+  if (body.scrollTop > 0 && body.scrollTop + body.clientHeight >= body.scrollHeight - 1) {
+    const chosen = groups.find((group) => group.id === selected);
+    const isInView = chosen && chosen.getBoundingClientRect().top >= body.getBoundingClientRect().top;
+    return (isInView ? chosen : groups.at(-1))?.id ?? "";
+  }
   return groups.findLast((group) => group.getBoundingClientRect().top <= top)?.id ?? groups[0]?.id ?? "";
 };
 
@@ -37,13 +44,18 @@ const sameSections = (left: readonly SettingsSection[], right: readonly Settings
 const useSettingsSections = (bodyRef: RefObject<HTMLElement | null>, active: boolean) => {
   const [sections, setSections] = useState<SettingsSection[]>([]);
   const [current, setCurrent] = useState("");
+  const selectedRef = useRef<string | null>(null);
   useEffect(() => {
     const body = bodyRef.current;
     if (!(active && body)) {
       setSections([]);
       return undefined;
     }
-    const updateCurrent = () => setCurrent(readCurrent(body));
+    const updateCurrent = () => setCurrent(readCurrent(body, selectedRef.current));
+    // Scrolling by hand ends the selection.
+    const forget = () => {
+      selectedRef.current = null;
+    };
     const update = () => {
       const next = readSections(body);
       setSections((previous) => (sameSections(previous, next) ? previous : next));
@@ -56,13 +68,24 @@ const useSettingsSections = (bodyRef: RefObject<HTMLElement | null>, active: boo
     const size = typeof ResizeObserver === "function" ? new ResizeObserver(updateCurrent) : undefined;
     size?.observe(body);
     body.addEventListener("scroll", updateCurrent, { passive: true });
+    for (const type of HAND_SCROLL_EVENTS) body.addEventListener(type, forget, { passive: true });
     return () => {
       observer.disconnect();
       size?.disconnect();
       body.removeEventListener("scroll", updateCurrent);
+      for (const type of HAND_SCROLL_EVENTS) body.removeEventListener(type, forget);
+      forget();
     };
   }, [active, bodyRef]);
-  return { current, sections };
+  const select = useCallback((id: string) => {
+    selectedRef.current = id;
+    // Already at the end, selecting a group there scrolls nothing.
+    setCurrent(id);
+    document
+      .getElementById(id)
+      ?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
+  }, []);
+  return { current, sections, select };
 };
 
 /** Links to the settings groups: beside them on a computer, along the top on a phone. */
@@ -71,11 +94,13 @@ const SettingsSectionList = ({
   current,
   localizer,
   sections,
+  select,
 }: {
   className: string;
   current: string;
   localizer: Localizer;
   sections: readonly SettingsSection[];
+  select: (id: string) => void;
 }) => {
   const listRef = useRef<HTMLUListElement | null>(null);
   // Along the top of a phone the list scrolls sideways, so the current link has to follow.
@@ -93,11 +118,7 @@ const SettingsSectionList = ({
             aria-current={section.id === current ? "true" : undefined}
             className="settings-section-link"
             data-section={section.id}
-            onClick={() =>
-              document
-                .getElementById(section.id)
-                ?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" })
-            }
+            onClick={() => select(section.id)}
             type="button"
           >
             {section.title}

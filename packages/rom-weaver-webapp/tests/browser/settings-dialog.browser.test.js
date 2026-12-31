@@ -171,6 +171,17 @@ for (const [width, list] of [
       .toBeLessThan(32);
     await expect.poll(() => behavior.getAttribute("aria-current")).toBe("true");
     expect(links().filter((link) => link.hasAttribute("aria-current"))).toEqual([behavior]);
+
+    // On a tall window the second-to-last group cannot reach the top.
+    await page.viewport(width, 2000);
+    body.scrollTop = body.scrollHeight;
+    const beforeLast = links().at(-2);
+    await expect.poll(() => links().at(-1).getAttribute("aria-current")).toBe("true");
+    body.scrollTop = 0;
+    await expect.poll(() => links()[0].getAttribute("aria-current")).toBe("true");
+    beforeLast.click();
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    expect(links().filter((link) => link.hasAttribute("aria-current"))).toEqual([beforeLast]);
   });
 }
 

@@ -823,6 +823,7 @@ if (typeof window !== "undefined" && typeof window.addEventListener === "functio
   window.addEventListener(ONBOARDING_DISMISS_EVENT, () => webappController.setOnboardingEnabled(false));
   // "Don't ask" on the support prompt also turns the setting off. The Settings switch can bring it back.
   window.addEventListener(SUPPORT_PROMPT_OFF_EVENT, () => webappController.setSupportPromptEnabled(false));
+  window.addEventListener("pagehide", () => webappController.flushSettings());
   // A real page unload - reload, address bar, closing the tab - is the one
   // exit the app cannot soft-navigate. Everything else that could lose staged
   // work already asks first; this was the hole. The browser writes its own

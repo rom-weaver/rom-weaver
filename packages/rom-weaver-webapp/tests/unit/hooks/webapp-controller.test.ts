@@ -314,6 +314,21 @@ describe("createWebappRootController over the vanilla store", () => {
     expect(controller.getState().validation.invalidFields).toHaveLength(1);
   });
 
+  it("writes a burst of edits once more after the first, with the latest value", () => {
+    vi.useFakeTimers();
+    const storage = createStorage();
+    const setItem = vi.spyOn(storage, "setItem");
+    const controller = createController(storage);
+    controller.openSettings();
+
+    for (const language of ["de", "es", "fr"]) controller.updateDraftSetting("language", language);
+    expect(setItem).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(500);
+    expect(setItem).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(storage.getItem("rom-weaver-settings") ?? "{}").common?.language).toBe("fr");
+    vi.useRealTimers();
+  });
+
   it("commits and persists a language change", () => {
     const controller = createController();
     controller.setLanguage("de");
@@ -330,11 +345,13 @@ describe("createWebappRootController over the vanilla store", () => {
     expect(controller.getState().settings.offlineCopyEnabled).toBe(false);
     expect(controller.getState().draftSettings.offlineCopyEnabled).toBe(false);
     expect(controller.getState().draftSettings.language).toBe("de");
+    controller.flushSettings();
     expect(JSON.parse(storage.getItem("rom-weaver-settings") ?? "{}").common?.offlineCopyEnabled).toBe(false);
 
     controller.setOfflineCopyEnabled(true);
     expect(controller.getState().settings.offlineCopyEnabled).toBe(true);
     expect(controller.getState().draftSettings.language).toBe("de");
+    controller.flushSettings();
     expect(JSON.parse(storage.getItem("rom-weaver-settings") ?? "{}").common).toEqual({ language: "de" });
 
     controller.updateDraftSetting("offlineCopyEnabled", false);
@@ -359,6 +376,7 @@ describe("createWebappRootController over the vanilla store", () => {
     expect(controller.getState().settings.threads).toBe(1);
 
     controller.updateDraftSetting("weavePackage", "rom");
+    controller.flushSettings();
     expect(stored().compression.threads).toBe(1);
     expect(stored().output.weavePackage).toBe("rom");
     expect(controller.getState().validation.invalidFields).toHaveLength(1);
@@ -408,6 +426,7 @@ describe("createWebappRootController over the vanilla store", () => {
     expect(document.documentElement.getAttribute("data-theme-preference")).toBe("auto");
     expect(controller.getState().settings.accent).toBe(getDefaultSettings().accent);
     expect(controller.getState().draftSettings.accent).toBe(getDefaultSettings().accent);
+    controller.flushSettings();
     expect(JSON.parse(storage.getItem("rom-weaver-settings") ?? "{}").common?.accent).not.toBe("woad");
   });
 
