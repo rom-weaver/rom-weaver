@@ -259,6 +259,15 @@ describe("player controls frame script", () => {
     expect(player.posted.at(-1)).toMatchObject({ kind: "state-failed", slot: 2 });
   });
 
+  it("tells the page that the load hotkey could not read its slot, and only once", async () => {
+    const player = startControls();
+    (player.gameManager.quickLoad as (slot: string) => void)("2");
+    await player.send({ kind: "load-failed", slot: 2 });
+    await player.send({ data: null, kind: "load-state", slot: 2 });
+    const answers = player.posted.filter((message) => String(message.kind).startsWith("slot-"));
+    expect(answers).toEqual([expect.objectContaining({ kind: "slot-load-failed", slot: 2 })]);
+  });
+
   it("shows none of EmulatorJS's own messages, and passes on the slot that its hotkey chose", () => {
     const player = startControls();
     const before = player.posted.length;

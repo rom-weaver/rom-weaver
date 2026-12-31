@@ -9960,6 +9960,11 @@ msgstr "Slot {slot} is empty"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.loadSlotFailed"
+msgstr "Slot {slot} could not be loaded."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.slotIndex"
 msgstr "slot {slot}, index {index}"
 

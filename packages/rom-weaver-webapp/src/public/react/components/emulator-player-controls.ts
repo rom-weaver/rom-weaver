@@ -547,6 +547,11 @@ ${TAKE_CORE_STATE_SCRIPT}
           const message = event.data;
           if (!message || message.source !== channel || message.gameId !== gameId) return;
           try {
+            if (message.kind === "load-failed" && message.slot === hotkeyLoadSlot) {
+              hotkeyLoadSlot = null;
+              post("slot-load-failed", { slot: message.slot });
+              return;
+            }
             if (message.kind === "load-state") {
               const { data, slot } = message;
               // The bridge script loads stored bytes. A slot the app does not hold may still be held by the core.

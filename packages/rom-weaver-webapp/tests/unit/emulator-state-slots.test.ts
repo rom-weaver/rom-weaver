@@ -122,7 +122,7 @@ const createPlayer = () => {
     await vi.waitFor(() => expect(replies.length).toBeGreaterThan(count));
     return replies.at(-1)?.data;
   };
-  return { dispose, load, save };
+  return { dispose, load, replies, save };
 };
 
 const record = async () => (await listEmulatorSaves()).find((save) => save.gameId === gameId);
@@ -139,6 +139,18 @@ beforeEach(() => {
 });
 
 describe("emulator state slots", () => {
+  it("tells the player when a slot cannot be read, rather than that it is empty", async () => {
+    const player = createPlayer();
+    vi.stubGlobal("indexedDB", {
+      open: () => {
+        throw new Error("Connection to Indexed Database server lost");
+      },
+    });
+    await player.load(2);
+    expect(player.replies).toEqual([expect.objectContaining({ kind: "load-failed", slot: 2 })]);
+    player.dispose();
+  });
+
   it("shows a state saved before slots existed as slot 1", async () => {
     expect(await listEmulatorStateSlots(gameId)).toEqual([{ slot: 1, size: 1 }]);
     expect(stores.has("state-slots")).toBe(true);
