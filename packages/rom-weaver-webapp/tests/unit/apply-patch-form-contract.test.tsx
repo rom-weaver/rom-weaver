@@ -359,6 +359,28 @@ describe("ApplyPatchForm - staging a dropped ROM", () => {
     );
   });
 
+  it.each([
+    ["a refused file", ["Disc.wbf1"], false, /split WBFS/],
+    ["a drop that cannot be read", ["rom-weaver-weave.json", "rom-weaver-weave.json"], true, /more than one weave/],
+  ])("offers details of %s only when reading failed", async (_case, names, failed, expected) => {
+    const { container } = renderForm();
+    const fileInput = container.querySelector("#rom-weaver-input-file-unified") as HTMLInputElement;
+    const files = names.map((name) => new File(['{"version":1,"patches":"none"}'], name));
+
+    await act(async () => {
+      Object.defineProperty(fileInput, "files", { configurable: true, value: files });
+      fireEvent.change(fileInput);
+    });
+
+    // The cheat database is not deployed here, so its own alert is set aside.
+    const dropAlert = await vi.waitFor(() => {
+      const alert = container.querySelector('[role="alert"]:not(#rom-weaver-cheat-load-error)');
+      expect(alert?.textContent).toMatch(expected);
+      return alert as HTMLElement;
+    });
+    expect(dropAlert.querySelector('button[aria-label="Copy details"]') !== null).toBe(failed);
+  });
+
   it("stages a dropped ROM through the fake workflow and discloses the rest of the bench", async () => {
     const { container } = renderForm();
     const fileInput = container.querySelector("#rom-weaver-input-file-unified") as HTMLInputElement;

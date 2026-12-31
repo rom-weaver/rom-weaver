@@ -40,7 +40,7 @@ import { LOG_LEVELS, type LogLevel } from "../../types/logging.ts";
 import { getActiveBrowserVirtualFiles, type BrowserVirtualFile } from "../../workers/protocol/browser-virtual-files.ts";
 import type { BrowserOpfsEntry } from "../../workers/protocol/browser-opfs-worker-client.ts";
 import { formatCopyLine, formatTimestamp, renderLine } from "../log-lines.ts";
-import { formatLogReportHeader } from "../log-report.ts";
+import { formatLogReport } from "../log-report.ts";
 import { getLastSessionEntries, getLogEntries, type LogStoreEntry, subscribeLogEntries } from "../log-store.ts";
 import {
   APP_VERSION,
@@ -988,8 +988,7 @@ const logExportText = ({
   showingOpfs: boolean;
 }): string => {
   if (showingOpfs) return opfsEntries.map(formatOpfsEntry).join("\n");
-  const header = formatLogReportHeader({ lastVisit, logLevel, startedAt: entries[0]?.timestamp });
-  return `${header}\n\n${entries.map(formatCopyLine).join("\n")}`;
+  return formatLogReport({ entries, lastVisit, logLevel });
 };
 
 /**

@@ -34,6 +34,7 @@ import type {
 import { waitForPatchStackReady } from "./wait-for-patch-stack-ready.ts";
 import { type ApplyFormMode, getAddCheatsLabelId } from "./apply-form-state.ts";
 import type { StagedInputInfo } from "./apply-session-types.ts";
+import type { DropError } from "./apply-form-sections.tsx";
 import { ApplyWorkflowFormView } from "./apply-workflow-form-view.tsx";
 import { CheatDatabaseSection } from "./components/cheat-database-section.tsx";
 import { getPracticeCheatCatalog } from "./guided-cheat-sample.ts";
@@ -2050,12 +2051,12 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
   // until their ROM-vs-patch bucket is classified.
   // A drop that cannot be read (malformed weave, missing patch file) is dropped from the bench;
   // keep its message on the page until the next drop so the user is not left with an empty state.
-  const [dropError, setDropError] = useState<string | null>(null);
+  const [dropError, setDropError] = useState<DropError | null>(null);
   const { onDrop: rawUnifiedDrop, pendingDrops } = useUnifiedApplyDrop(
     resolvedUiController,
     setLocalWeaveSession,
     (error) => {
-      setDropError(formatCodedErrorForDisplay(error, localizer));
+      setDropError({ failed: true, message: formatCodedErrorForDisplay(error, localizer) });
       props.onError?.(error);
     },
     selectFile,
@@ -2065,7 +2066,10 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
         rejection.names.length,
         { names: localizer.formatList(rejection.names) },
       );
-      setDropError((current) => (current ? `${current} ${message}` : message));
+      setDropError((current) => ({
+        failed: !!current?.failed,
+        message: current ? `${current.message} ${message}` : message,
+      }));
     },
   );
   const weaveBench = useWeavePlayBench(weavePlay, {

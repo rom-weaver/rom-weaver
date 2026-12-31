@@ -473,7 +473,7 @@ const renderDropFeedback = ({
         </Notice>
       ) : null}
       {dropError ? (
-        <Notice id="patch-builder-input-error" level="error">
+        <Notice copyDetails id="patch-builder-input-error" level="error">
           <WorkflowErrorMessage message={dropError} />
         </Notice>
       ) : null}

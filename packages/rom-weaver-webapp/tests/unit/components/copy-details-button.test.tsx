@@ -5,6 +5,7 @@ import { copyToClipboard } from "../../../src/lib/clipboard.ts";
 import { configureLogger, createLogger, flushDeferredLogs } from "../../../src/lib/logging.ts";
 import { Notice } from "../../../src/public/react/components/ds/feedback.tsx";
 import { RomWeaverSettingsProvider } from "../../../src/public/react/settings-context.tsx";
+import { WorkflowErrorMessage } from "../../../src/public/react/workflow-error-message.tsx";
 import { installLogStore } from "../../../src/webapp/log-store.ts";
 
 vi.mock("../../../src/lib/clipboard.ts", () => ({ copyToClipboard: vi.fn(async () => undefined) }));
@@ -47,6 +48,24 @@ describe("Copy details on an error", () => {
     expect(lines).toContain("copy-test: step 11\n");
     expect(lines).toMatch(/copy-test: step 60$/);
     expect(screen.getByRole("button", { name: "Copied" })).toBeTruthy();
+  });
+
+  it("keeps the shown lines apart and leaves out the controls", async () => {
+    render(
+      <RomWeaverSettingsProvider settings={{}}>
+        <Notice copyDetails level="error">
+          <WorkflowErrorMessage message="ARCHIVE_READ_FAILED: bad header" />
+        </Notice>
+      </RomWeaverSettingsProvider>,
+    );
+    const shown = document.querySelector(".notice-copy") as HTMLElement;
+    const advice = shown.firstChild?.textContent?.trim();
+    expect(shown.querySelector("a, summary")).not.toBeNull();
+
+    await act(async () => void fireEvent.click(button() as HTMLElement));
+
+    const text = String(vi.mocked(copyToClipboard).mock.calls[0]?.[0]);
+    expect(text).toContain(`\n\nError: ${advice}\nARCHIVE_READ_FAILED: bad header`);
   });
 
   it("is only on errors that ask for it", () => {

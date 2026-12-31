@@ -4,13 +4,33 @@ import { formatErrorReport } from "../../../../webapp/log-report.ts";
 import { useUiLocalizer } from "../../settings-context.tsx";
 import { useClipboardCopy } from "./use-clipboard-copy.ts";
 
+/** Elements whose text starts and ends its own line. */
+const BLOCK_ELEMENTS = "details, div, li, ol, p, ul";
+
+/** The text a notice shows, one line for each break or block, without the labels of its controls. */
+const readShownText = (node: Node): string => {
+  if (node instanceof Element) {
+    if (node.matches("a, button, summary")) return "";
+    if (node.matches("br")) return "\n";
+  }
+  if (!node.hasChildNodes()) return node.textContent ?? "";
+  const text = Array.from(node.childNodes, readShownText).join("");
+  return node instanceof Element && node.matches(BLOCK_ELEMENTS) ? `\n${text}\n` : text;
+};
+
 /** Copies the error that its notice shows, with the app, the device and the newest log lines, for a bug report. */
 const CopyDetailsButton = () => {
   const localizer = useUiLocalizer();
   const buttonRef = useRef<HTMLButtonElement>(null);
   const { copied, copy } = useClipboardCopy(() => {
     const shown = buttonRef.current?.closest(".notice")?.querySelector(".notice-copy");
-    return formatErrorReport(shown?.textContent ?? "");
+    const lines = shown ? readShownText(shown).split("\n") : [];
+    return formatErrorReport(
+      lines
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .join("\n"),
+    );
   });
   const label = localizer.message(copied ? "ui.player.copied" : "ui.common.copyDetails");
   return (

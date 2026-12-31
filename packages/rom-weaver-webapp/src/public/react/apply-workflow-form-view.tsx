@@ -62,7 +62,13 @@ import { SectionNotice } from "./apply-section-notice.tsx";
 import { usePendingCardMorph } from "./apply-drop-after.tsx";
 import { clearGuidedSampleQuery } from "./guided-sample-start.ts";
 import { ApplyOutputSteps, buildApplyOutputProps, OutputNotice } from "./apply-form-output-steps.tsx";
-import { ApplyDropStep, ApplyGhostSteps, ApplyPatchStep, ApplyRomStep } from "./apply-form-sections.tsx";
+import {
+  ApplyDropStep,
+  ApplyGhostSteps,
+  ApplyPatchStep,
+  ApplyRomStep,
+  type DropError,
+} from "./apply-form-sections.tsx";
 import {
   type ApplyFormMode,
   areInputsStaging,
@@ -675,7 +681,7 @@ function ApplyWorkflowFormView({
   patchEnablement?: PatchEnablement;
   patchInputBasis?: PatchInputBasis;
   onPatchInputBasisChange?: (index: number, basis: PatchInputBasis) => void;
-  dropError?: string | null;
+  dropError?: DropError | null;
   pendingDrops?: PendingDrop[];
   romLookupRequest?: RomLookupResultRequest;
   startup?: StartupState;
