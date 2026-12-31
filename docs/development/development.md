@@ -137,25 +137,30 @@ Release assets have no folders. Each stock file therefore needs a unique file na
 
 To publish and pin an update:
 
-1. On a new branch, change `version` and set the `files` hashes to the current CDN files. Run this in `packages/rom-weaver-webapp`:
+1. On a new branch, change `version` and set the `files` hashes to the current CDN files. The script also saves the files locally, because the pre-push build cannot get them from the old release. Run it in `packages/rom-weaver-webapp`:
 
    ```bash
    node --input-type=module <<'EOF'
    import { createHash } from "node:crypto";
-   import { readFileSync, writeFileSync } from "node:fs";
+   import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+   import { dirname } from "node:path";
    const lockFile = "vendor/emulatorjs.lock.json";
    const lock = JSON.parse(readFileSync(lockFile, "utf8"));
    for (const path of Object.keys(lock.files)) {
      if (path in lock.sources) continue;
      const response = await fetch(`https://cdn.emulatorjs.org/nightly/data/${path}`);
      if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
-     lock.files[path] = createHash("sha256").update(Buffer.from(await response.arrayBuffer())).digest("hex");
+     const body = Buffer.from(await response.arrayBuffer());
+     lock.files[path] = createHash("sha256").update(body).digest("hex");
+     const target = `vendor/emulatorjs/data/${path}`;
+     mkdirSync(dirname(target), { recursive: true });
+     writeFileSync(target, body);
    }
    writeFileSync(lockFile, `${JSON.stringify(lock, null, 2)}\n`);
    EOF
    ```
 
-2. Commit and push the branch. Leave `baseUrl` unchanged for now.
+2. Commit and push the branch. Leave `baseUrl` unchanged and do not open a pull request yet: its checks would fail.
 3. Find the [EmulatorJS commit](https://github.com/EmulatorJS/EmulatorJS/commits/main) that the CDN serves, usually the newest on `main`. Start the publish workflow with both full commit IDs:
 
    ```bash
