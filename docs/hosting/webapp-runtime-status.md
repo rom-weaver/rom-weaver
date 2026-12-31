@@ -1,8 +1,8 @@
 # Webapp top bar and status
 
-The webapp top bar shows the build version tag, project links, and **Settings**.
+The webapp top bar shows the build version tag, project links, and **Settings**. The navigation sidebar has the offline-status icon, **Theme**, and **Accent**.
 
-The navigation sidebar has the offline-status icon, **Theme**, and **Accent**. On a phone, those three are in **Menu**.
+On a phone, those three are in **Menu**.
 
 The Apply, Create, Weave, and Trim headers show the active worker thread count.
 
