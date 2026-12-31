@@ -86,6 +86,7 @@ export const SaveConverter = ({ hidden, onHandOver, onSessionChange, pageDrop }:
   useEffect(() => {
     setWorkbenchActivity(ACTIVITY_KEY, {
       state: activityState({ busy, error, hasResult: !!result, hasFiles: staged.length > 0 }),
+      tool: "save converter",
     });
   }, [busy, error, result, staged.length]);
   useEffect(() => () => setWorkbenchActivity(ACTIVITY_KEY, { state: "idle" }), []);

@@ -412,7 +412,7 @@ const CompressForm = ({ pageDrop, onSessionChange, onUseFilesInTrim, requestedFo
       hasOutput: !!output,
       staging,
     });
-    setWorkbenchActivity("compress-form", { saving: downloadBusy && !busy, state });
+    setWorkbenchActivity("compress-form", { saving: downloadBusy && !busy, state, tool: "compress" });
   }, [busy, discRun.preparing, downloadBusy, error, files.length, output, staging]);
 
   useEffect(() => () => setWorkbenchActivity("compress-form", { state: "idle" }), []);

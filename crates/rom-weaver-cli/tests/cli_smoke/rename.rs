@@ -164,7 +164,7 @@ fn rename_playlist_needs_output_for_discs_in_different_folders() {
 
     let out = temp.path().join("out");
     let mut with_output = args.to_vec();
-    with_output.extend(["-o", out.to_str().expect("utf-8")]);
+    with_output.extend(["-o", out.to_str().expect("utf-8"), "--mode", "move"]);
     run(&with_output, 0);
 
     assert_eq!(
@@ -264,6 +264,68 @@ fn rename_copies_an_msu1_archive_only_when_asked() {
 
     assert_eq!(text(&temp.path().join("New.msu")), "data");
     assert!(archive.exists());
+}
+
+#[test]
+fn rename_into_a_folder_copies_unless_move_is_asked() {
+    for (mode, verb, done, stays) in [
+        (&[][..], "copy", "copied", true),
+        (&["--mode", "move"], "rename", "renamed", false),
+    ] {
+        let temp = setup_temp_dir();
+        let dir = temp.path().join("discs");
+        let one = write_disc(&dir, "d1");
+        let out = temp.path().join("out");
+        let out_text = out.to_str().expect("utf-8");
+        let before = tree(&dir);
+        let mut args = vec!["rename", "-i", &one, "--name", "X", "-o", out_text];
+        args.extend(mode);
+
+        let plan = run(&[&args[..], &["--dry-run"]].concat(), 0);
+        let label = plan["label"].as_str().expect("label");
+        assert!(label.contains(&format!("would {verb} these")), "{label}");
+        assert_eq!(tree(&dir), before);
+        assert!(!out.exists());
+
+        let report = run(&args, 0);
+        assert_eq!(report["label"], format!("{done} 2 file(s)"));
+        assert_eq!(text(&out.join("X (Disc 1).cue")), sheet("X (Disc 1).bin"));
+        assert_eq!(text(&out.join("X (Disc 1).bin")), "d1");
+        if stays {
+            assert_eq!(tree(&dir), before);
+        } else {
+            assert!(tree(&dir).is_empty());
+        }
+    }
+}
+
+#[test]
+fn rename_copies_an_msu1_pack_or_archive_into_a_folder() {
+    let temp = setup_temp_dir();
+    let pack = temp.path().join("Pack");
+    fs::create_dir_all(&pack).expect("pack folder");
+    fs::write(pack.join("Old.msu"), "data").expect("msu");
+    let archive = temp.path().join("Pack.msu1");
+    super::msu1::write_zip(&archive, &[("Old.msu", b"data")]);
+    for (index, input) in [&pack, &archive].into_iter().enumerate() {
+        let out = temp.path().join(format!("out-{index}"));
+        run(
+            &[
+                "rename",
+                "-i",
+                input.to_str().expect("utf-8"),
+                "--name",
+                "New",
+                "-o",
+                out.to_str().expect("utf-8"),
+            ],
+            0,
+        );
+
+        assert_eq!(text(&out.join("New.msu")), "data");
+        assert!(input.exists());
+    }
+    assert_eq!(text(&pack.join("Old.msu")), "data");
 }
 
 #[test]
@@ -393,7 +455,9 @@ fn a_move_refuses_a_symlinked_disc_sheet_and_copy_keeps_the_link() {
 
         for args in [
             &["rename", "-i", link_text, "--name", "X"][..],
-            &["rename", "-i", link_text, "--name", "X", "-o", out_text],
+            &[
+                "rename", "-i", link_text, "--name", "X", "-o", out_text, "--mode", "move",
+            ],
             &["rename", "-i", link_text, "--name", "X", "--playlist"],
             &["rename", "-i", link_text, "--name", "X", "--dry-run"],
             &["playlist", "-i", link_text, "--rename", "--name", "X"],
@@ -602,6 +666,8 @@ fn a_move_that_cannot_delete_its_originals_fails_and_leaves_one_copy() {
             "X",
             "-o",
             out.to_str().expect("utf-8"),
+            "--mode",
+            "move",
         ],
         1,
     );

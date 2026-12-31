@@ -6,6 +6,7 @@ import { CreatePatchForm } from "../../src/public/react/create-patch-form.tsx";
 import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
 import { TrimPatchForm } from "../../src/public/react/trim-form.tsx";
 import { PpfUndoForm } from "../../src/webapp/components/ppf-undo-form.tsx";
+import { recordRunSteps } from "./run-steps.ts";
 
 const mocks = vi.hoisted(() => ({
   ingest: vi.fn(),
@@ -143,6 +144,16 @@ describe.each(FORMS)("%s after a failed run", (_name, runLabel, form) => {
     await waitFor(() => expect(mocks.saveAs).toHaveBeenCalledOnce());
     expect(mocks.run).toHaveBeenCalledTimes(2);
     expect(alert()).toBeNull();
+  });
+
+  it("logs the run as failed", async () => {
+    mocks.run.mockRejectedValueOnce(new Error("The engine failed"));
+    const { alert, press } = await renderReady(runLabel, form);
+    const log = recordRunSteps();
+    await press(runLabel);
+    await waitFor(() => expect(alert()?.textContent).toContain("The engine failed"));
+    await waitFor(() => expect(log.steps.at(-1)).toMatch(/: failed$/));
+    log.stop();
   });
 
   it("runs again from its own button without dismissing the error first", async () => {

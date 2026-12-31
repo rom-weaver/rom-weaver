@@ -765,7 +765,14 @@ const useWeaveExport = ({
     [],
   );
 
-  useWorkbenchActivity(useId(), { busy, completed: downloadableOutput !== null, queued: false, saving: isSavingAgain });
+  useWorkbenchActivity(useId(), {
+    busy,
+    completed: downloadableOutput !== null,
+    failed: !!error,
+    queued: false,
+    saving: isSavingAgain,
+    tool: "weave",
+  });
   return {
     msu1: msu1Files?.length
       ? {

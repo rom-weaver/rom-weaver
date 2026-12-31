@@ -306,3 +306,73 @@ describe("log store boot deferral", () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe("steps in the log", () => {
+  const load = async () => {
+    vi.resetModules();
+    vi.useFakeTimers();
+    vi.stubGlobal("requestIdleCallback", undefined);
+    vi.spyOn(console, "info").mockImplementation(() => undefined);
+    localStorage.clear();
+    const logging = await import("../../src/lib/logging.ts");
+    const store = await import("../../src/webapp/log-store.ts");
+    logging.configureLogger({ level: "info" });
+    store.installLogStore();
+    logging.flushDeferredLogs();
+    return { logging, messages: () => store.getLogEntries().map((entry) => entry.message) };
+  };
+  const setHidden = (hidden: boolean) => {
+    vi.spyOn(document, "hidden", "get").mockReturnValue(hidden);
+    document.dispatchEvent(new Event("visibilitychange"));
+  };
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    localStorage.clear();
+  });
+
+  it("logs a step that repeats once a minute, and again after another step", async () => {
+    const { logging, messages } = await load();
+    const save = () => logging.logStep("emulator", "stored the in-game save", { size: 32_768 });
+    save();
+    vi.advanceTimersByTime(59_000);
+    save();
+    expect(messages()).toEqual(["stored the in-game save"]);
+    vi.advanceTimersByTime(1000);
+    save();
+    logging.logStep("page", "showing rom-emulator");
+    save();
+    expect(messages()).toEqual([
+      "stored the in-game save",
+      "stored the in-game save",
+      "showing rom-emulator",
+      "stored the in-game save",
+    ]);
+  });
+
+  it("stores the log as the page is hidden, because a phone can end it without another event", async () => {
+    const { logging, messages } = await load();
+    logging.logStep("emulator", "started the game");
+    setHidden(true);
+    const stored = JSON.parse(localStorage.getItem("currentLog") ?? "[]") as { message: string }[];
+    expect(stored.map(({ message }) => message)).toEqual(["started the game", "page hidden"]);
+    setHidden(false);
+    expect(messages().at(-1)).toBe("page shown again");
+  });
+
+  it("stores what a hidden page logs, although no frame comes", async () => {
+    const { logging } = await load();
+    await vi.runOnlyPendingTimersAsync();
+    // A hidden page is given no frame.
+    vi.stubGlobal("requestAnimationFrame", () => 0);
+    // Leaves a frame pending from before the page was hidden.
+    logging.logStep("run", "extract: running");
+    setHidden(true);
+    logging.logStep("run", "extract: failed");
+    await vi.runOnlyPendingTimersAsync();
+    expect(localStorage.getItem("currentLog")).toContain("extract: failed");
+    setHidden(false);
+  });
+});
