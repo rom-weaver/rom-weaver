@@ -11,9 +11,8 @@ const TOAST_MS = 5200;
 type PlayerToast = { game: string | undefined; id: number; slot?: number; text: string; undo?: () => void };
 
 /**
- * One short message at a time. One with an Undo stays until the visitor uses or closes it, or another Undo takes its
- * place. A message without one shows for a while, and then the Undo is back. If both are about the same state `slot`,
- * the Undo is dropped, because it would overwrite what the slot holds now. Another `game` never shows either.
+ * One short message at a time for `game`. A message without an Undo shows briefly, and then the last Undo is back,
+ * unless both are about the same state `slot`: that Undo would overwrite what the slot holds now.
  */
 const usePlayerToast = (game: string | undefined) => {
   const [toast, setToast] = useState<PlayerToast>();
@@ -40,21 +39,25 @@ const usePlayerToast = (game: string | undefined) => {
     undoable.current = undefined;
     setToast(undefined);
   }, []);
+  const dropUndo = useCallback(() => {
+    undoable.current = undefined;
+    setToast((current) => (current?.undo ? undefined : current));
+  }, []);
   // An Undo can hold a whole save state, so it goes with its game.
   useEffect(() => {
     if (undoable.current && undoable.current.game !== game) hideToast();
   }, [game, hideToast]);
   // An Undo would bring back the save that the restart replaced.
-  useEffect(() => subscribeGameRestart(hideToast), [hideToast]);
+  useEffect(() => subscribeGameRestart(dropUndo), [dropUndo]);
   // An Undo would write over a state that was imported after it.
   useEffect(() => {
     const changed = (event: Event) => {
       const { detail } = event as CustomEvent<{ gameId: string; isImported?: boolean }>;
-      if (detail.isImported && detail.gameId === game) hideToast();
+      if (detail.isImported && detail.gameId === game) dropUndo();
     };
     window.addEventListener(EMULATOR_STATES_CHANGED_EVENT, changed);
     return () => window.removeEventListener(EMULATOR_STATES_CHANGED_EVENT, changed);
-  }, [game, hideToast]);
+  }, [game, dropUndo]);
   useEffect(() => () => clearTimeout(timer.current), []);
   return { hideToast, showToast, toast: toast?.game === game ? toast : undefined };
 };

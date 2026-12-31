@@ -14,7 +14,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/** The report for a game that starts with its stored save, unless `savePreviewRevision` counts a save that was loaded. */
+/** The report for a game that starts with its stored save, or with a loaded one if `savePreviewRevision` is set. */
 const openReport = (savePreviewRevision = 0) => {
   const frame = document.createElement("iframe");
   document.body.append(frame);

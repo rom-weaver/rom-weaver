@@ -9,9 +9,8 @@ const ACTIVITY_EVENTS = ["pointermove", "pointerdown", "focusin", "keydown"] as 
 /**
  * Dismisses a notice once it has been on screen for `NOTICE_MS`. Attach the returned ref to its element.
  *
- * The time starts over when `subject` changes, when the visitor uses the notice, and when it comes back on screen. A
- * notice with keyboard focus in it stays. The time also waits while an idle fullscreen player fades its notices out, and
- * while the menu covers them. Without a `subject`, nothing is timed.
+ * The time starts over when `subject` changes, or when the visitor uses the notice or can see it again. Without a
+ * `subject`, nothing is timed.
  */
 const useTimedDismiss = <T extends HTMLElement>(onDismiss: () => void, subject: string | undefined): RefCallback<T> => {
   const onDismissRef = useLatestRef(onDismiss);

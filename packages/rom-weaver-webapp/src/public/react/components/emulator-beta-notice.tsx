@@ -5,8 +5,8 @@ import { EmulatorPlayerNotice } from "./emulator-player-notice.tsx";
 import { getBetaSystem } from "./emulatorjs.ts";
 
 /**
- * A row over the picture of a beta system's game, like the save offer's. It shows for each game that loads, and closes
- * by itself. A dismissal holds for that game, even across restarts.
+ * A row over the picture of a beta system's game, like the save offer's. A dismissal holds for that game, even across
+ * restarts.
  */
 const EmulatorBetaNotice = ({
   core,

@@ -8,6 +8,7 @@ import {
   restartCurrentGameWithSave,
   type EmulatorSessionEntry,
 } from "../../../src/public/react/emulator-session-store.ts";
+import { publishSaveSyncNotice } from "../../../src/lib/remote/save-sync-state.ts";
 import { useStoppedGame } from "../../../src/public/react/emulator-stopped-game.ts";
 import { usePlayerToast } from "../../../src/public/react/emulator-player-toast.tsx";
 import { usePlayerSaves } from "../../../src/public/react/emulator-player-saves.ts";
@@ -405,6 +406,17 @@ describe("Stop", () => {
       await run();
     });
     await waitFor(() => expect(findUndo()).toBeNull());
+  });
+
+  it("keeps a failed sync on screen when the same game is loaded again", async () => {
+    openView();
+    await play();
+    act(() => publishSaveSyncNotice({ kind: "error", messageId: "ui.saveSync.failed", saveId: SHA1 }));
+    const findWarning = () => screen.queryByText("Could not sync with your server.");
+    expect(findWarning()).toBeTruthy();
+    await act(async () => addEntry(entry({ id: "again" })));
+    expect(findWarning()).toBeTruthy();
+    act(() => publishSaveSyncNotice(null));
   });
 
   it("applies restart-only settings on Start from the beginning after Stop", async () => {
