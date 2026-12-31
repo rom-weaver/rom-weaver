@@ -177,7 +177,11 @@ const HeaderActions = ({ entryId, file, headingId, info }: HeaderActionsProps) =
           </button>
         ))}
       </div>
-      {state.error ? <Notice level="error">{state.error}</Notice> : null}
+      {state.error ? (
+        <Notice copyDetails level="error">
+          {state.error}
+        </Notice>
+      ) : null}
       {state.warnings.map((warning) => (
         <Notice key={warning} level="warn">
           {warning}

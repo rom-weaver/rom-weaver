@@ -85,6 +85,7 @@ export const SaveSourceTabs = ({
 export const SaveBrowsePanel = ({
   busy,
   error,
+  errorIsFailure,
   filter,
   hidden,
   onError,
@@ -94,6 +95,7 @@ export const SaveBrowsePanel = ({
 }: {
   busy: boolean;
   error: string;
+  errorIsFailure: boolean;
   filter: BrowseFilter;
   hidden: boolean;
   onError: (message: string) => void;
@@ -110,7 +112,11 @@ export const SaveBrowsePanel = ({
       onGenerate={onGenerate}
       onOpenProfile={onOpenProfile}
     />
-    {error ? <Notice level="error">{error}</Notice> : null}
+    {error ? (
+      <Notice copyDetails={errorIsFailure} level="error">
+        {error}
+      </Notice>
+    ) : null}
   </div>
 );
 

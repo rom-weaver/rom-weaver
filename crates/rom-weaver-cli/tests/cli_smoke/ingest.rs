@@ -104,6 +104,29 @@ fn ingest_lz4_payload_completes_create_and_apply() {
     assert_eq!(fs::read(applied.path()).unwrap(), modified);
 }
 
+/// The LZMA filter engages on these header bytes and fails to decode them, so
+/// opening the file as an archive reports a decode error, not a format miss.
+#[test]
+fn ingest_accepts_a_raw_rom_whose_header_resembles_lzma() {
+    let temp = setup_temp_dir();
+    let mut rom = vec![0, 0, 0x80, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0];
+    rom.resize(262_144, 0xff);
+    let source = temp.child("data.bin");
+    fs::write(source.path(), &rom).unwrap();
+    let output = temp.child("ingested");
+    let terminal = ingest_terminal(&[
+        "ingest",
+        "--input",
+        source.path().to_str().unwrap(),
+        "--output",
+        output.path().to_str().unwrap(),
+        "--json",
+    ]);
+    let assets = terminal["details"]["ingest"]["assets"].as_array().unwrap();
+    assert_eq!(assets.len(), 1, "a raw ROM must ingest as one asset");
+    assert_eq!(assets[0]["file_name"], "data.bin");
+}
+
 /// Ingest a two-track CD CHD against a per-track (Redump-shaped) pack: every
 /// track resolves to the disc's title, through its own single-blob lookup or
 /// the disc-group fingerprint built from the streamed track checksums. A first

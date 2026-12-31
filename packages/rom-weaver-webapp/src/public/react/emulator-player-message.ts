@@ -1,4 +1,11 @@
-type PlayerMessage = { gameId?: unknown; kind?: unknown; preview?: unknown; source?: unknown };
+type PlayerMessage = {
+  gameId?: unknown;
+  kind?: unknown;
+  loadingText?: unknown;
+  preview?: unknown;
+  reason?: unknown;
+  source?: unknown;
+};
 
 /** What this view's player says about its own game. Any other message gives undefined. */
 const readPlayerMessage = (

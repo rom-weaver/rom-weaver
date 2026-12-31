@@ -22,11 +22,7 @@ impl ContainerHandlerOperations for TarContainerHandler {
         if !self.descriptor.matches_path(source) {
             return ProbeConfidence::Extension;
         }
-        probe_regular_archive_with_libarchive(
-            source,
-            self.descriptor.name,
-            LibarchiveProbeFormat::Tar,
-        )
+        probe_regular_archive_with_libarchive(source, self.descriptor, LibarchiveProbeFormat::Tar)
     }
 
     fn probe_details(

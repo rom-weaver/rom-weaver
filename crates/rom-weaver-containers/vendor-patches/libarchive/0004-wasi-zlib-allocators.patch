@@ -1,5 +1,5 @@
 diff --git a/libarchive/archive_read_support_filter_gzip.c b/libarchive/archive_read_support_filter_gzip.c
-index 726385e328..3048b7a077 100644
+index 4cd1b65b..23ac056e 100644
 --- a/libarchive/archive_read_support_filter_gzip.c
 +++ b/libarchive/archive_read_support_filter_gzip.c
 @@ -49,6 +49,7 @@
@@ -9,28 +9,28 @@ index 726385e328..3048b7a077 100644
 +#include "archive_zlib_private.h"
  
  #ifdef HAVE_ZLIB_H
- struct private_data {
-@@ -360,6 +361,7 @@ consume_header(struct archive_read_filter *self)
- 	state->stream.next_in = (unsigned char *)(uintptr_t)
- 	    __archive_read_filter_ahead(self->upstream, 1, &avail);
- 	state->stream.avail_in = (uInt)avail;
-+	archive_zlib_set_allocators(&(state->stream));
- 	ret = inflateInit2(&(state->stream),
+ struct gzip {
+@@ -364,6 +365,7 @@ consume_header(struct archive_read_filter *f)
+ 	if (avail > max_in)
+ 		avail = max_in;
+ 	gzip->stream.avail_in = (uInt)avail;
++	archive_zlib_set_allocators(&(gzip->stream));
+ 	ret = inflateInit2(&(gzip->stream),
  	    -15 /* Don't check for zlib header */);
  
 diff --git a/libarchive/archive_read_support_format_7zip.c b/libarchive/archive_read_support_format_7zip.c
-index 8926ac50a1..7dd4e32dfd 100644
+index a86b589d..92303f47 100644
 --- a/libarchive/archive_read_support_format_7zip.c
 +++ b/libarchive/archive_read_support_format_7zip.c
-@@ -58,6 +58,7 @@
+@@ -59,6 +59,7 @@
  #include "archive_read_private.h"
  #include "archive_time_private.h"
  #include "archive_endian.h"
 +#include "archive_zlib_private.h"
  
- #ifndef HAVE_ZLIB_H
- #include "archive_crc32.h"
-@@ -1576,9 +1577,11 @@ init_decompression(struct archive_read *a, struct _7zip *zip,
+ 
+ 
+@@ -1641,9 +1642,11 @@ init_decompression(struct archive_read *a, struct _7zip *zip,
  #ifdef HAVE_ZLIB_H
  		if (zip->stream_valid)
  			r = inflateReset(&(zip->stream));
@@ -44,7 +44,7 @@ index 8926ac50a1..7dd4e32dfd 100644
  			archive_set_error(&a->archive, ARCHIVE_ERRNO_MISC,
  			    "Couldn't initialize zlib stream");
 diff --git a/libarchive/archive_read_support_format_cab.c b/libarchive/archive_read_support_format_cab.c
-index bf8ac6b1ca..479d91ffb3 100644
+index b351a9e6..27059aea 100644
 --- a/libarchive/archive_read_support_format_cab.c
 +++ b/libarchive/archive_read_support_format_cab.c
 @@ -47,6 +47,7 @@
@@ -54,8 +54,8 @@ index bf8ac6b1ca..479d91ffb3 100644
 +#include "archive_zlib_private.h"
  
  
- struct lzx_dec {
-@@ -1447,9 +1448,11 @@ cab_read_ahead_cfdata_deflate(struct archive_read *a, ssize_t *avail)
+ /*
+@@ -1575,9 +1576,11 @@ cab_read_ahead_cfdata_deflate(struct archive_read *a, ssize_t *avail)
  		cab->stream.total_out = 0;
  		if (cab->stream_valid)
  			r = inflateReset(&cab->stream);
@@ -69,10 +69,10 @@ index bf8ac6b1ca..479d91ffb3 100644
  			archive_set_error(&a->archive, ARCHIVE_ERRNO_MISC,
  			    "Can't initialize deflate decompression");
 diff --git a/libarchive/archive_read_support_format_iso9660.c b/libarchive/archive_read_support_format_iso9660.c
-index c69fcd272b..ee8334eba4 100644
+index 42db04c9..d9a93dc5 100644
 --- a/libarchive/archive_read_support_format_iso9660.c
 +++ b/libarchive/archive_read_support_format_iso9660.c
-@@ -50,6 +50,7 @@
+@@ -51,6 +51,7 @@
  #include "archive_private.h"
  #include "archive_read_private.h"
  #include "archive_string.h"
@@ -80,7 +80,7 @@ index c69fcd272b..ee8334eba4 100644
  
  /*
   * An overview of ISO 9660 format:
-@@ -1659,8 +1660,10 @@ zisofs_read_data(struct archive_read *a,
+@@ -1650,8 +1651,10 @@ zisofs_read_data(struct archive_read *a,
  		/* Initialize compression library for new block. */
  		if (zisofs->stream_valid)
  			r = inflateReset(&zisofs->stream);
@@ -93,18 +93,18 @@ index c69fcd272b..ee8334eba4 100644
  			archive_set_error(&a->archive, ARCHIVE_ERRNO_MISC,
  			    "Can't initialize zisofs decompression");
 diff --git a/libarchive/archive_read_support_format_xar.c b/libarchive/archive_read_support_format_xar.c
-index 874501fc07..5f6eaaefad 100644
+index fdb73cd9..048259ed 100644
 --- a/libarchive/archive_read_support_format_xar.c
 +++ b/libarchive/archive_read_support_format_xar.c
-@@ -58,6 +58,7 @@
- #include "archive_entry_locale.h"
+@@ -52,6 +52,7 @@
  #include "archive_private.h"
  #include "archive_read_private.h"
+ #include "archive_xml_private.h"
 +#include "archive_zlib_private.h"
  
- #if (!defined(HAVE_LIBXML_XMLREADER_H) && \
-      !defined(HAVE_BSDXML_H) && !defined(HAVE_EXPAT_H) && \
-@@ -1472,8 +1473,10 @@ decompression_init(struct archive_read *a, enum enctype encoding)
+ #if !defined(ARCHIVE_XML_READ) ||\
+     !defined(HAVE_ZLIB_H) || \
+@@ -1504,8 +1505,10 @@ decompression_init(struct archive_read *a, enum enctype encoding)
  	case GZIP:
  		if (xar->stream_valid)
  			r = inflateReset(&(xar->stream));
@@ -117,18 +117,18 @@ index 874501fc07..5f6eaaefad 100644
  			archive_set_error(&a->archive, ARCHIVE_ERRNO_MISC,
  			    "Couldn't initialize zlib stream");
 diff --git a/libarchive/archive_read_support_format_zip.c b/libarchive/archive_read_support_format_zip.c
-index 00796b288a..bf97ce8f13 100644
+index c5bdd27f..99c63793 100644
 --- a/libarchive/archive_read_support_format_zip.c
 +++ b/libarchive/archive_read_support_format_zip.c
-@@ -73,6 +73,7 @@
+@@ -77,6 +77,7 @@
  #include "archive_read_private.h"
  #include "archive_time_private.h"
  #include "archive_ppmd8_private.h"
 +#include "archive_zlib_private.h"
  
- #ifndef HAVE_ZLIB_H
- #include "archive_crc32.h"
-@@ -2522,9 +2523,11 @@ zip_deflate_init(struct archive_read *a, struct zip *zip)
+ 
+ 
+@@ -3042,9 +3043,11 @@ zip_deflate_init(struct archive_read *a, struct zip *zip)
  	if (!zip->decompress_init) {
  		if (zip->stream_valid)
  			r = inflateReset(&zip->stream);
@@ -142,10 +142,10 @@ index 00796b288a..bf97ce8f13 100644
  			archive_set_error(&a->archive, ARCHIVE_ERRNO_MISC,
  			    "Can't initialize ZIP decompression");
 diff --git a/libarchive/archive_write_add_filter_gzip.c b/libarchive/archive_write_add_filter_gzip.c
-index 0a2f22408b..9fd9b011b0 100644
+index bbc5b20c..3c2d0631 100644
 --- a/libarchive/archive_write_add_filter_gzip.c
 +++ b/libarchive/archive_write_add_filter_gzip.c
-@@ -43,6 +43,7 @@
+@@ -44,6 +44,7 @@
  #include "archive_private.h"
  #include "archive_string.h"
  #include "archive_write_private.h"
@@ -153,19 +153,19 @@ index 0a2f22408b..9fd9b011b0 100644
  
  #if ARCHIVE_VERSION_NUMBER < 4000000
  int
-@@ -278,6 +279,7 @@ archive_compressor_gzip_open(struct archive_write_filter *f)
- 	f->write = archive_compressor_gzip_write;
+@@ -275,6 +276,7 @@ archive_compressor_gzip_open(struct archive_write_filter *f)
+ 	}
  
  	/* Initialize compression library. */
-+	archive_zlib_set_allocators(&(data->stream));
- 	init_success = deflateInit2(&(data->stream),
- 	    data->compression_level,
++	archive_zlib_set_allocators(&(gzip->stream));
+ 	init_success = deflateInit2(&(gzip->stream),
+ 	    gzip->compression_level,
  	    Z_DEFLATED,
 diff --git a/libarchive/archive_write_set_format_7zip.c b/libarchive/archive_write_set_format_7zip.c
-index 1bbd24d632..3d682ff2b5 100644
+index ac04ad9b..733db41c 100644
 --- a/libarchive/archive_write_set_format_7zip.c
 +++ b/libarchive/archive_write_set_format_7zip.c
-@@ -64,6 +64,7 @@
+@@ -62,6 +62,7 @@
  #include "archive_time_private.h"
  #include "archive_write_private.h"
  #include "archive_write_set_format_private.h"
@@ -173,7 +173,7 @@ index 1bbd24d632..3d682ff2b5 100644
  
  /*
   * Codec ID
-@@ -1854,6 +1855,7 @@ compression_init_encoder_deflate(struct archive *a,
+@@ -1834,6 +1835,7 @@ compression_init_encoder_deflate(struct archive *a,
  	strm->next_out = lastrm->next_out;
  	strm->avail_out = (uInt)lastrm->avail_out;
  	strm->total_out = (uLong)lastrm->total_out;
@@ -182,7 +182,7 @@ index 1bbd24d632..3d682ff2b5 100644
  	    (withheader)?15:-15,
  	    8, Z_DEFAULT_STRATEGY) != Z_OK) {
 diff --git a/libarchive/archive_write_set_format_iso9660.c b/libarchive/archive_write_set_format_iso9660.c
-index 359a273736..e2f1816497 100644
+index eed3ab75..5ca3d5c8 100644
 --- a/libarchive/archive_write_set_format_iso9660.c
 +++ b/libarchive/archive_write_set_format_iso9660.c
 @@ -57,6 +57,7 @@
@@ -191,9 +191,9 @@ index 359a273736..e2f1816497 100644
  #include "archive_write_private.h"
 +#include "archive_zlib_private.h"
  
- #if defined(_WIN32) && !defined(__CYGWIN__)
+ #if defined(_WIN32) && !defined(__CYGWIN__) || defined(__wasi__)
  #define getuid()			0
-@@ -7391,6 +7392,7 @@ zisofs_init_zstream(struct archive_write *a)
+@@ -7450,6 +7451,7 @@ zisofs_init_zstream(struct archive_write *a)
  	if (iso9660->zisofs.stream_valid)
  		r = deflateReset(&(iso9660->zisofs.stream));
  	else {
@@ -201,7 +201,7 @@ index 359a273736..e2f1816497 100644
  		r = deflateInit(&(iso9660->zisofs.stream),
  		    iso9660->zisofs.compression_level);
  		iso9660->zisofs.stream_valid = 1;
-@@ -7960,8 +7962,10 @@ zisofs_extract(struct archive_write *a, struct zisofs_extract *zisofs,
+@@ -8020,8 +8022,10 @@ zisofs_extract(struct archive_write *a, struct zisofs_extract *zisofs,
  		/* Initialize compression library for new block. */
  		if (zisofs->stream_valid)
  			r = inflateReset(&zisofs->stream);
@@ -214,18 +214,18 @@ index 359a273736..e2f1816497 100644
  			archive_set_error(&a->archive, ARCHIVE_ERRNO_MISC,
  			    "Can't initialize zisofs decompression");
 diff --git a/libarchive/archive_write_set_format_xar.c b/libarchive/archive_write_set_format_xar.c
-index 6ecccdef64..962ba7eda7 100644
+index bda6092a..edb6af92 100644
 --- a/libarchive/archive_write_set_format_xar.c
 +++ b/libarchive/archive_write_set_format_xar.c
-@@ -62,6 +62,7 @@
- #include "archive_rb.h"
+@@ -52,6 +52,7 @@
  #include "archive_string.h"
  #include "archive_write_private.h"
+ #include "archive_xml_private.h"
 +#include "archive_zlib_private.h"
  
  /*
   * Differences to xar utility.
-@@ -2702,6 +2703,7 @@ compression_init_encoder_gzip(struct archive *a,
+@@ -2781,6 +2782,7 @@ compression_init_encoder_gzip(struct archive *a,
  	strm->next_out = lastrm->next_out;
  	strm->avail_out = (uInt)lastrm->avail_out;
  	strm->total_out = (uLong)lastrm->total_out;
@@ -234,18 +234,18 @@ index 6ecccdef64..962ba7eda7 100644
  	    (withheader)?15:-15,
  	    8, Z_DEFAULT_STRATEGY) != Z_OK) {
 diff --git a/libarchive/archive_write_set_format_zip.c b/libarchive/archive_write_set_format_zip.c
-index 07dd443144..3fd6ceba73 100644
+index 9750c8f5..ac505201 100644
 --- a/libarchive/archive_write_set_format_zip.c
 +++ b/libarchive/archive_write_set_format_zip.c
-@@ -73,6 +73,7 @@
+@@ -74,6 +74,7 @@
  #include "archive_time_private.h"
  #include "archive_write_private.h"
  #include "archive_write_set_format_private.h"
 +#include "archive_zlib_private.h"
  
- #ifndef HAVE_ZLIB_H
- #include "archive_crc32.h"
-@@ -1476,6 +1477,7 @@ archive_write_zip_header(struct archive_write *a, struct archive_entry *entry)
+ 
+ 
+@@ -1480,6 +1481,7 @@ archive_write_zip_header(struct archive_write *a, struct archive_entry *entry)
  		zip->stream.deflate.opaque = Z_NULL;
  		zip->stream.deflate.next_out = zip->buf;
  		zip->stream.deflate.avail_out = (uInt)zip->len_buf;
@@ -255,7 +255,7 @@ index 07dd443144..3fd6ceba73 100644
  			archive_set_error(&a->archive, ENOMEM,
 diff --git a/libarchive/archive_zlib_private.h b/libarchive/archive_zlib_private.h
 new file mode 100644
-index 0000000000..5be7bc2abf
+index 00000000..5be7bc2a
 --- /dev/null
 +++ b/libarchive/archive_zlib_private.h
 @@ -0,0 +1,54 @@

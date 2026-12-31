@@ -1,20 +1,20 @@
 diff --git a/libarchive/archive_write_set_format_7zip.c b/libarchive/archive_write_set_format_7zip.c
 --- a/libarchive/archive_write_set_format_7zip.c
 +++ b/libarchive/archive_write_set_format_7zip.c
-@@ -45,6 +45,12 @@
- #endif
+@@ -46,6 +46,12 @@
  #if HAVE_LZMA_H
  #include <lzma.h>
-+#endif
+ #endif
 +#if ROM_WEAVER_7Z_SDK_LZMA2_ENCODER
 +/* 7-Zip's own LZMA2 encoder (public domain LZMA SDK, vendored at
 + * crates/rom-weaver-containers/lzma-sdk), behind an opaque header because
 + * libarchive's archive_ppmd_private.h collides with the SDK's 7zTypes.h. */
 +#include "rom_weaver_lzma_sdk.h"
- #endif
++#endif
  #ifdef HAVE_ZLIB_H
  #include <zlib.h>
-@@ -193,6 +199,7 @@
+ #endif
+@@ -191,6 +197,7 @@
  	pthread_mutex_t		*progress_mutex;
  	uint64_t		*encoded_bytes;
  	pthread_cond_t		*progress_cond;	/* NULL when unavailable */
@@ -22,7 +22,7 @@ diff --git a/libarchive/archive_write_set_format_7zip.c b/libarchive/archive_wri
  	int			 done;		/* set under progress_mutex */
  };
  
-@@ -216,6 +223,17 @@
+@@ -214,6 +221,17 @@
  	size_t			 job_head;
  	size_t			 job_count;
  	size_t			 threads;
@@ -40,17 +40,18 @@ diff --git a/libarchive/archive_write_set_format_7zip.c b/libarchive/archive_wri
  	size_t			 job_limit;
  	int			 end_marker_written;
  	void			(*progress_callback)(void *, uint64_t);
-@@ -2374,13 +2392,23 @@
+@@ -2353,14 +2371,24 @@
+ 	struct lzma2_mt_job *job = (struct lzma2_mt_job *)arg;
  
  	compression_lzma2_mt_encode(job);
- 	/*
++	/*
 +	 * The input (seed + block) is only needed while encoding; free it
 +	 * here so a completed block parked in the ring holds just its
 +	 * compressed output.
 +	 */
 +	free(job->in);
 +	job->in = NULL;
-+	/*
+ 	/*
  	 * Mark completion under the progress lock and wake the main thread so
 -	 * a drain blocked on this block stops waiting, whether the encode
 -	 * succeeded or failed.
@@ -66,7 +67,7 @@ diff --git a/libarchive/archive_write_set_format_7zip.c b/libarchive/archive_wri
  		pthread_cond_broadcast(job->progress_cond);
  		pthread_mutex_unlock(job->progress_mutex);
  	}
-@@ -2481,7 +2509,7 @@
+@@ -2461,7 +2489,7 @@
  
  		free(job->out);
  		memset(job, 0, sizeof(*job));
@@ -75,7 +76,7 @@ diff --git a/libarchive/archive_write_set_format_7zip.c b/libarchive/archive_wri
  		strm->job_count--;
  		if (lastrm->avail_out == 0)
  			return (ARCHIVE_OK);
-@@ -2513,6 +2541,52 @@
+@@ -2493,6 +2521,52 @@
  	strm->history_len += len;
  }
  
@@ -128,7 +129,7 @@ diff --git a/libarchive/archive_write_set_format_7zip.c b/libarchive/archive_wri
  static int
  compression_lzma2_mt_submit(struct archive *a, struct lzma2_mt_stream *strm)
  {
-@@ -2528,14 +2602,16 @@
+@@ -2508,14 +2582,16 @@
  		    "Internal error queueing lzma2 worker thread");
  		return (ARCHIVE_FATAL);
  	}
@@ -146,7 +147,7 @@ diff --git a/libarchive/archive_write_set_format_7zip.c b/libarchive/archive_wri
  		archive_set_error(a, ENOMEM,
  		    "Can't allocate memory for lzma2 worker input");
  		return (ARCHIVE_FATAL);
-@@ -2550,9 +2626,12 @@
+@@ -2530,9 +2606,12 @@
  	job->encoded_bytes = &strm->encoded_bytes;
  	job->progress_cond = strm->progress_cond_ready ?
  	    &strm->progress_cond : NULL;
@@ -159,7 +160,7 @@ diff --git a/libarchive/archive_write_set_format_7zip.c b/libarchive/archive_wri
  		free(job->in);
  		memset(job, 0, sizeof(*job));
  		archive_set_error(a, ret,
-@@ -2585,6 +2664,8 @@
+@@ -2565,6 +2644,8 @@
  	}
  	strm->opt = *lzma_opt;
  	strm->threads = (size_t)threads;
@@ -168,7 +169,7 @@ diff --git a/libarchive/archive_write_set_format_7zip.c b/libarchive/archive_wri
  	strm->job_limit = strm->threads;
  	strm->progress_callback = progress_callback;
  	strm->progress_callback_data = progress_callback_data;
-@@ -2599,24 +2680,43 @@
+@@ -2579,24 +2660,43 @@
  		return (ARCHIVE_FATAL);
  	}
  	/*
@@ -221,7 +222,7 @@ diff --git a/libarchive/archive_write_set_format_7zip.c b/libarchive/archive_wri
  	if (strm->history_cap > 0)
  		strm->history = malloc(strm->history_cap);
  	if (strm->chunk == NULL || strm->jobs == NULL ||
-@@ -2637,6 +2737,14 @@
+@@ -2617,6 +2717,14 @@
  	if (strm->progress_mutex_ready &&
  	    pthread_cond_init(&strm->progress_cond, NULL) == 0)
  		strm->progress_cond_ready = 1;
@@ -236,7 +237,7 @@ diff --git a/libarchive/archive_write_set_format_7zip.c b/libarchive/archive_wri
  	lastrm->real_stream = strm;
  	lastrm->valid = 1;
  	lastrm->code = compression_code_lzma2_mt;
-@@ -2740,7 +2848,7 @@
+@@ -2720,7 +2828,7 @@
  	if (strm != NULL) {
  		for (i = 0; i < strm->job_count; i++) {
  			struct lzma2_mt_job *job =
@@ -245,11 +246,10 @@ diff --git a/libarchive/archive_write_set_format_7zip.c b/libarchive/archive_wri
  			if (!job->joined)
  				pthread_join(job->thread, NULL);
  			free(job->in);
-@@ -2760,6 +2868,118 @@
- 	return (ARCHIVE_OK);
+@@ -2741,6 +2849,118 @@
  }
  #endif
-+
+ 
 +#if ROM_WEAVER_7Z_SDK_LZMA2_ENCODER
 +/*
 + * LZMA2 through 7-Zip's own encoder, with the SDK's native block
@@ -361,13 +361,15 @@ diff --git a/libarchive/archive_write_set_format_7zip.c b/libarchive/archive_wri
 +	return (choice == NULL || strcmp(choice, "liblzma") != 0);
 +}
 +#endif /* ROM_WEAVER_7Z_SDK_LZMA2_ENCODER */
- 
++
  /*
   * Round an uncompressed-size hint up to the smallest LZMA2-representable
-@@ -2804,6 +3024,29 @@
+  * dictionary size (2^n or 3*2^(n-1)), capped at the preset dictionary, so the
+@@ -2783,6 +3003,29 @@
+ 		    "Internal error initializing compression library");
  		return (ARCHIVE_FATAL);
  	}
- 	/*
++	/*
 +	 * Use 7-Zip's per-level LZMA2 dictionary table (probed from 7zz
 +	 * 26.02: 256 KiB at -mx1 up to 256 MiB at -mx8/9) instead of
 +	 * liblzma's smaller presets, so archive sizes stay at parity with
@@ -390,11 +392,10 @@ diff --git a/libarchive/archive_write_set_format_7zip.c b/libarchive/archive_wri
 +			lzma_opt.dict_size =
 +			    (uint32_t)1 << (sizeof(size_t) / 2 + 24);
 +	}
-+	/*
+ 	/*
  	 * A dictionary larger than the data can never be referenced, so reduce
  	 * it to the input size (rounded up to the next representable dictionary
- 	 * and capped at the preset). For LZMA2 this also shrinks the per-thread
-@@ -2812,6 +3055,22 @@
+@@ -2792,6 +3035,22 @@
  	if (size_hint > 0 && size_hint < (uint64_t)lzma_opt.dict_size)
  		lzma_opt.dict_size =
  		    lzma_reduce_dict_size(size_hint, lzma_opt.dict_size);

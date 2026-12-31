@@ -1680,7 +1680,7 @@ jobs:
       && needs.changes.outputs.rust == 'true'
     env:
       CARGO_TERM_COLOR: always
-      # The mise legs get this from .config/mise.toml's [env]; this leg bypasses mise.
+      # Other legs get this from the setup-build-env action; this leg does not use it.
       # Incremental artifacts only bloat the rust-cache save.
       CARGO_INCREMENTAL: "0"
       # rust-lld (lld-link flavor, ships with the toolchain) links large test

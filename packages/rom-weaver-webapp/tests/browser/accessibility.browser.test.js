@@ -868,7 +868,6 @@ const DIALOGS = {
       onClose: noop,
       onLevelChange: noop,
       onRestoreDefaults: noop,
-      onSaveSettings: noop,
       open: true,
       settingsPanel: createElement(SettingsPanel, {
         draftSettings: settingsDraft,

@@ -26,6 +26,8 @@ const COMMITS_SINCE_VERSION = stampedBuildInfo?.commitsSinceVersion ?? null;
 const GIT_BRANCH = stampedBuildInfo?.gitBranch ?? "";
 const DIRTY_HASH = stampedBuildInfo?.dirtyHash ?? "";
 
+const COMMIT_LABEL = COMMIT_HASH ? `${COMMIT_HASH.slice(0, 8)}${DIRTY_HASH ? "*" : ""}` : "";
+
 const formatBuildVersion = ({ commitHash, dirtyHash, version, versionBranch, versionIsTagged }: BuildInfo) => {
   // A clean build of the tagged release commit is just the version, no suffix.
   if (versionIsTagged && !dirtyHash) return version;
@@ -34,4 +36,4 @@ const formatBuildVersion = ({ commitHash, dirtyHash, version, versionBranch, ver
 };
 const APP_BUILD_VERSION = stampedBuildInfo ? formatBuildVersion(stampedBuildInfo) : "";
 
-export { APP_BUILD_VERSION, APP_VERSION, COMMITS_SINCE_VERSION, COMMIT_HASH, DIRTY_HASH, GIT_BRANCH };
+export { APP_BUILD_VERSION, APP_VERSION, COMMITS_SINCE_VERSION, COMMIT_HASH, COMMIT_LABEL, DIRTY_HASH, GIT_BRANCH };

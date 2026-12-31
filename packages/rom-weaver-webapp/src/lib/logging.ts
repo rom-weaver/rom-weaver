@@ -55,6 +55,8 @@ const normalizeLogLevel = (value: unknown, fallback: LogLevel = "warn"): LogLeve
   return isLogLevel(normalized) ? normalized : fallback;
 };
 
+const getLogLevel = (): LogLevel => globalLogLevel;
+
 /** True when a record at `level` would be delivered; lets callers skip work that only feeds a log line. */
 const isLogLevelEnabled = (level: LogRecord["level"]): boolean => shouldLog(level, globalLogLevel);
 
@@ -179,6 +181,22 @@ const emitLogRecord = (
   deliverLogRecord({ details, level, message, namespace, timestamp });
 };
 
+/** How long an identical step is left out. */
+const STEP_REPEAT_MS = 60_000;
+let lastStep = { at: 0, text: "" };
+
+/**
+ * Logs a step the visitor or app took, at the default level. Steps MUST be rare and MUST NOT hold file names or
+ * addresses, because people paste the log in public bug reports.
+ */
+const logStep = (namespace: string, message: string, details?: LogDetails) => {
+  const text = JSON.stringify([namespace, message, details]);
+  const at = Date.now();
+  if (text === lastStep.text && at - lastStep.at < STEP_REPEAT_MS) return;
+  lastStep = { at, text };
+  emitLogRecord(namespace, "info", message, details);
+};
+
 type DeferredLogRecord = Pick<LogRecord, "level" | "message" | "namespace" | "timestamp"> & { details?: LogDetails };
 
 const deferredRecords: DeferredLogRecord[] = [];
@@ -262,5 +280,7 @@ export {
   emitTraceLog,
   flushDeferredLogs,
   getConsoleLogSink,
+  getLogLevel,
   isLogLevelEnabled,
+  logStep,
 };

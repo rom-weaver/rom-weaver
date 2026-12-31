@@ -62,7 +62,13 @@ import { SectionNotice } from "./apply-section-notice.tsx";
 import { usePendingCardMorph } from "./apply-drop-after.tsx";
 import { clearGuidedSampleQuery } from "./guided-sample-start.ts";
 import { ApplyOutputSteps, buildApplyOutputProps, OutputNotice } from "./apply-form-output-steps.tsx";
-import { ApplyDropStep, ApplyGhostSteps, ApplyPatchStep, ApplyRomStep } from "./apply-form-sections.tsx";
+import {
+  ApplyDropStep,
+  ApplyGhostSteps,
+  ApplyPatchStep,
+  ApplyRomStep,
+  type DropError,
+} from "./apply-form-sections.tsx";
 import {
   type ApplyFormMode,
   areInputsStaging,
@@ -675,7 +681,7 @@ function ApplyWorkflowFormView({
   patchEnablement?: PatchEnablement;
   patchInputBasis?: PatchInputBasis;
   onPatchInputBasisChange?: (index: number, basis: PatchInputBasis) => void;
-  dropError?: string | null;
+  dropError?: DropError | null;
   pendingDrops?: PendingDrop[];
   romLookupRequest?: RomLookupResultRequest;
   startup?: StartupState;
@@ -740,18 +746,16 @@ function ApplyWorkflowFormView({
   useStagedFiles(holdsApplyFiles(inputsStaging, romInputs, patches));
   const stagingStage = localizer.message("ui.drop.staging");
   useEffect(() => {
-    setWorkbenchActivity(
-      APPLY_ACTIVITY_KEY,
-      resolveApplyActivity({
-        applyDone,
-        applyFailed,
-        applyStage,
-        doneStage,
-        inputsStaging,
-        running: !!applyProgress,
-        stagingStage,
-      }),
-    );
+    const activity = resolveApplyActivity({
+      applyDone,
+      applyFailed,
+      applyStage,
+      doneStage,
+      inputsStaging,
+      running: !!applyProgress,
+      stagingStage,
+    });
+    setWorkbenchActivity(APPLY_ACTIVITY_KEY, { ...activity, tool: "apply" });
   }, [applyProgress, applyStage, applyFailed, applyDone, doneStage, inputsStaging, stagingStage]);
   const wovenSteps = running || applyDone;
 
@@ -962,7 +966,9 @@ function ApplyWorkflowFormView({
     return (
       <section className="panel" id="rom-weaver-container">
         <div className="step-body">
-          <Notice level="error">{startup.message || localizer.message("ui.apply.loadFailed")}</Notice>
+          <Notice copyDetails level="error">
+            {startup.message || localizer.message("ui.apply.loadFailed")}
+          </Notice>
         </div>
       </section>
     );

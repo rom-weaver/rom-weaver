@@ -111,7 +111,7 @@ const TrimNotice = ({
   onRetry?: () => void;
 }) =>
   message ? (
-    <Notice id={id} level={level} onDismiss={onDismiss} onRetry={onRetry}>
+    <Notice copyDetails id={id} level={level} onDismiss={onDismiss} onRetry={onRetry}>
       {message}
     </Notice>
   ) : null;
@@ -1115,7 +1115,13 @@ function TrimPatchForm(props: TrimPatchFormProps) {
   );
 
   // The selvage status strip mirrors this workflow's job state.
-  useWorkbenchActivity(workflowIdRef.current, { busy, completed: !!completedOutput, queued: trimQueued });
+  useWorkbenchActivity(workflowIdRef.current, {
+    busy,
+    completed: !!completedOutput,
+    failed: !!message,
+    queued: trimQueued,
+    tool: "trim",
+  });
 
   const createOutputModel = (): TrimPatchFormViewModel["output"] => ({
     action: (

@@ -61,14 +61,14 @@ RANLIB_wasm32_wasip1_threads = "{{ env.WASI_RANLIB }}"
 CFLAGS_wasm32_wasip1_threads = "-matomics -mbulk-memory -msimd128"
 CXXFLAGS_wasm32_wasip1_threads = "-matomics -mbulk-memory -msimd128"
 
-# sccache owns incremental reuse, so disable Cargo incremental builds. Resolve
-# the wrapper dynamically: an empty value builds normally on hosts without
+# sccache caches dependencies. Dev and test builds compile workspace crates incrementally.
+# CARGO_INCREMENTAL MUST stay unset here. 0 rebuilds an edited crate from scratch, and
+# sccache exits when it is 1. CI sets it to 0 in the setup-build-env action.
+# Resolve the wrapper dynamically: an empty value builds normally on hosts without
 # sccache instead of breaking every Cargo invocation. `tools = true` puts the
 # pinned sccache ahead of any system copy on PATH. The larger cache avoids
-# churn across worktrees. The pre-commit hook's .config/mise.hook.toml clears
-# CARGO_INCREMENTAL so edited workspace crates rebuild incrementally.
+# churn across worktrees.
 RUSTC_WRAPPER = { value = "{{ exec(command='command -v sccache || true') | trim }}", tools = true }
-CARGO_INCREMENTAL = { value = "{{ exec(command='test -n \"$CI\" || command -v sccache >/dev/null 2>&1 && echo 0 || echo 1') | trim }}", tools = true }
 # Read the process value so parent worktree defaults cannot replace the limit.
 SCCACHE_CACHE_SIZE = "{{ get_env(name='SCCACHE_CACHE_SIZE', default='100G') }}"
 
@@ -130,6 +130,8 @@ env.CARGO_TARGET_DIR = "{{ config_root }}/target/wasm-fast"
 env.CARGO_PROFILE_WASM_RELEASE_LTO = "off"
 env.CARGO_PROFILE_WASM_RELEASE_CODEGEN_UNITS = "16"
 env.CARGO_PROFILE_WASM_RELEASE_OPT_LEVEL = "1"
+# The wasm-release profile turns this off for shipped modules; CI's CARGO_INCREMENTAL=0 still wins.
+env.CARGO_PROFILE_WASM_RELEASE_INCREMENTAL = "true"
 env.CFLAGS_wasm32_wasip1 = "-msimd128 -O1"
 env.CXXFLAGS_wasm32_wasip1 = "-msimd128 -O1"
 env.CFLAGS_wasm32_wasip1_threads = "-matomics -mbulk-memory -msimd128 -O1"

@@ -4034,13 +4034,12 @@ fn tools_chd_verify_rejects_non_chd_input() {
 }
 
 #[test]
-fn old_tools_chd_verify_spelling_keeps_its_flags_and_reports_verify() {
+fn verify_names_itself_in_every_progress_event() {
     let temp = setup_temp_dir();
     let (_, parent, child) = write_parent_child_pair(&temp);
     let json = run_json_events(
         &[
-            "tools",
-            "chd-verify",
+            "verify",
             "-i",
             path_str(&child),
             "--parent",

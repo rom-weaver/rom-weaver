@@ -10,6 +10,7 @@ rom-weaver is a Rust workspace with a native CLI and a React webapp backed by a 
 - [Prerequisites](#prerequisites)
 - [Clone and bootstrap](#clone-and-bootstrap)
 - [Build and run the webapp](#build-and-run-the-webapp)
+  - [Update the stock EmulatorJS files](#update-the-stock-emulatorjs-files)
 - [Build and run the native CLI](#build-and-run-the-native-cli)
 - [Test and lint](#test-and-lint)
 - [Generated files](#generated-files)
@@ -28,7 +29,10 @@ Install these system tools before the first build:
 - [mise](https://mise.jdx.dev/installing-mise.html), which installs and pins everything in [`.config/mise.toml`](../../.config/mise.toml) - including Rust and Node.js, so neither is a prerequisite here
 - CMake, Ninja, pkg-config, Clang with libclang, and a native compiler toolchain. `mise run clippy`, `mise run ci`, and the pre-commit hook build with `--all-features`, which runs bindgen and needs libclang
 - [WASI SDK](https://github.com/WebAssembly/wasi-sdk/releases) v33 or newer for web builds
-- ccache and sccache are installed by mise at the versions pinned in `.config/mise.toml`. ccache reuses compiled C objects and sccache reuses Rust compiler results, across target directories and worktrees. The pre-commit hook's Cargo checks take dependencies from sccache. They build workspace crates incrementally, which re-checks an edited crate faster
+- ccache and sccache are installed by mise at the versions pinned in `.config/mise.toml`. ccache reuses compiled C objects and sccache reuses Rust compiler results, across target directories and worktrees.
+  - Local dev, test, and `build-wasm-fast` builds compile workspace crates incrementally. An edit recompiles only the changed parts of a crate. Dependencies still come from sccache
+  - Release, `build-wasm`, and `build-wasm-prod` builds are not incremental
+  - Leave `CARGO_INCREMENTAL` unset. `0` rebuilds an edited crate from scratch, and sccache exits when it is `1`
 
 On macOS with Homebrew:
 
@@ -92,7 +96,7 @@ Open the URL that the server prints. The local certificate may need a browser ex
 
 `npm run dev` runs `build-wasm-fast` when the artifact is missing or its sources changed. The source fingerprint ignores installed tools, so run `ROM_WEAVER_WASM_FORCE=1 mise run build-wasm-fast` after upgrading one. A fast module is slower and larger than a production one. Measure speed or size with `mise run build-wasm-prod`.
 
-The PlayStation 2 core in `packages/rom-weaver-webapp/vendor/emulatorjs.lock.json` does not come from the EmulatorJS CDN. It is TabStationToo (PCSX2 compiled to WebAssembly), packed as an EmulatorJS core by the `emulatorjs-core` branch of `rom-weaver/TabStationToo`. Its BIOS is rom-weaver's OpenPS2BIOS build. The lock's `sources` map holds their download URLs: release assets for the core and BIOS, and raw files at a pinned commit for the licences.
+The PlayStation 2 core in `packages/rom-weaver-webapp/vendor/emulatorjs.lock.json` is not a stock EmulatorJS build. It is TabStationToo (PCSX2 compiled to WebAssembly), packed as an EmulatorJS core by the `emulatorjs-core` branch of `rom-weaver/TabStationToo`. Its BIOS is rom-weaver's OpenPS2BIOS build. The lock's `sources` map holds their download URLs: release assets for the core and BIOS, and raw files at a pinned commit for the licences.
 
 To pin another release, change those URLs and the matching SHA-256 values under `files`. Also change the release tags in `packages/rom-weaver-webapp/vendor/emulatorjs/NOTICE`.
 
@@ -127,6 +131,52 @@ npm run prepare:dist -- /path/to/wasm-artifacts
 ```
 
 See the [WASM runtime notes](../../packages/rom-weaver-webapp/src/wasm/README.md) for the browser OPFS and worker API.
+
+### Update the stock EmulatorJS files
+
+`packages/rom-weaver-webapp/vendor/emulatorjs.lock.json` pins each EmulatorJS file by SHA-256. Files without a `sources` entry are stock upstream builds. They download from `baseUrl`, a release of [rom-weaver/EmulatorJS](https://github.com/rom-weaver/EmulatorJS/releases). The upstream content delivery network (CDN) overwrites its nightly files in place, so builds never download from it.
+
+Release assets have no folders. Each stock file therefore needs a unique file name.
+
+To publish and pin an update:
+
+1. On a new branch, change `version` and set the `files` hashes to the current CDN files. The script also saves the files locally, because the pre-push build cannot get them from the old release. Run it in `packages/rom-weaver-webapp`:
+
+   ```bash
+   node --input-type=module <<'EOF'
+   import { createHash } from "node:crypto";
+   import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+   import { dirname } from "node:path";
+   const lockFile = "vendor/emulatorjs.lock.json";
+   const lock = JSON.parse(readFileSync(lockFile, "utf8"));
+   for (const path of Object.keys(lock.files)) {
+     if (path in lock.sources) continue;
+     const response = await fetch(`https://cdn.emulatorjs.org/nightly/data/${path}`);
+     if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
+     const body = Buffer.from(await response.arrayBuffer());
+     lock.files[path] = createHash("sha256").update(body).digest("hex");
+     const target = `vendor/emulatorjs/data/${path}`;
+     mkdirSync(dirname(target), { recursive: true });
+     writeFileSync(target, body);
+   }
+   writeFileSync(lockFile, `${JSON.stringify(lock, null, 2)}\n`);
+   EOF
+   ```
+
+2. Commit and push the branch. Leave `baseUrl` unchanged and do not open a pull request yet: its checks would fail.
+3. Find the [EmulatorJS commit](https://github.com/EmulatorJS/EmulatorJS/commits/main) that the CDN serves, usually the newest on `main`. Start the publish workflow with both full commit IDs:
+
+   ```bash
+   gh workflow run rom-weaver-release.yml -R rom-weaver/EmulatorJS \
+     -f lock_ref=<rom-weaver-commit> -f emulatorjs_commit=<emulatorjs-commit>
+   ```
+
+   The workflow checks every hash, then publishes a new `data-<date>-<time>` release with licenses and source links. It publishes nothing if a check fails. If it asks for a source entry, update `.github/rom-weaver/sources.json` in that repository.
+
+4. Set `baseUrl` to the release's download URL, with a trailing slash. Change the release tag in `packages/rom-weaver-webapp/vendor/emulatorjs/NOTICE`.
+5. Run `node scripts/ensure-emulatorjs.mjs --force` in `packages/rom-weaver-webapp`. It downloads every file and checks its hash.
+
+Never replace or delete the assets of a published release. Older commits still download them. Do not add stock files to `sources`: `scripts/ci/check-emulator-runtime.mjs` skips the cores listed there.
 
 ## Build and run the native CLI
 

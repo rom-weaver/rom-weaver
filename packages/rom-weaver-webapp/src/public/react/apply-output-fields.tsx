@@ -263,6 +263,7 @@ const ApplyErrorNotice = ({
   if (!notice?.visible) return null;
   return (
     <Notice
+      copyDetails
       id="rom-weaver-row-error-message"
       level={notice.level === "warning" ? "warn" : "error"}
       onDismiss={notice.dismissible ? () => noticeController?.dismiss?.() : undefined}
@@ -568,7 +569,9 @@ export const WeaveOutputStep = ({
         <>
           {combinedCheats ? <p className="patch-off-note">{localizer.message("ui.weaveExport.cheatSteps")}</p> : null}
           {weaveExport.error || weaveExport.blockedReason ? (
-            <Notice level="error">{weaveExport.error || weaveExport.blockedReason}</Notice>
+            <Notice copyDetails={!!weaveExport.error} level="error">
+              {weaveExport.error || weaveExport.blockedReason}
+            </Notice>
           ) : null}
           <WeaveExportAction weaveActionLabel={weaveActionLabel} weaveExport={weaveExport} disabled={disabled} />
         </>
@@ -700,7 +703,9 @@ export const WeaveSecondaryJob = ({
       {combinedCheats ? <p className="patch-off-note">{localizer.message("ui.weaveExport.cheatSteps")}</p> : null}
       <WeaveOutputFields weaveExport={weaveExport} weaveTools={weaveTools} />
       {weaveExport.error || weaveExport.blockedReason ? (
-        <Notice level="error">{weaveExport.error || weaveExport.blockedReason}</Notice>
+        <Notice copyDetails={!!weaveExport.error} level="error">
+          {weaveExport.error || weaveExport.blockedReason}
+        </Notice>
       ) : null}
       <WeaveExportAction weaveActionLabel={weaveActionLabel} weaveExport={weaveExport} disabled={disabled} />
     </SecondaryOutputJob>

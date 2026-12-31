@@ -1,7 +1,7 @@
 diff --git a/libarchive/archive_util.c b/libarchive/archive_util.c
 --- a/libarchive/archive_util.c
 +++ b/libarchive/archive_util.c
-@@ -479,10 +479,14 @@
+@@ -441,10 +441,14 @@
  	if (__archive_issetugid() == 0)
  		tmp = getenv("TMPDIR");
  	if (tmp == NULL)

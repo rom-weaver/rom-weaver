@@ -1,4 +1,4 @@
-import { createLogger } from "./logging.ts";
+import { createLogger, logStep } from "./logging.ts";
 
 /**
  * Vanilla store for the workbench status strip. Forms publish per-workflow
@@ -17,6 +17,14 @@ type WorkbenchActivity = {
   stage: string;
   /** Running only to save an output, so it starts and finishes no run. */
   saving?: boolean;
+};
+
+type WorkbenchActivityUpdate = Partial<WorkbenchActivity> & {
+  state: WorkbenchActivityState;
+  /** Set while the staging is a download. */
+  downloading?: boolean;
+  /** Set when the run that ends with this update failed. */
+  failed?: boolean;
 };
 
 const logger = createLogger("activity-store");
@@ -67,9 +75,28 @@ const notifyRunEdges = (workflowId: string, previous: WorkbenchActivity | undefi
   }
 };
 
+/** The log list hides the namespace on a phone, so the text of a step MUST make sense alone. */
+const RUN_STEPS = { done: "done", failed: "failed", running: "running", staging: "reading files" };
+
+/** The step the log records for this change, if any. */
+const describeRunStep = (previous: WorkbenchActivity | undefined, next: WorkbenchActivityUpdate) => {
+  // Checked first: saving a finished output again can leave the state at done.
+  // A form can change its state under a save, so only the start of the save is a step.
+  if (next.saving) return previous?.saving ? null : "saving the output";
+  // Some forms settle a failed run at done or idle, so the flag outranks the state.
+  if (next.failed && previous?.state === "running") return RUN_STEPS.failed;
+  // Idle and ready follow from the visitor's own edits. The other states read, write or finish something.
+  if (next.state === previous?.state || next.state === "idle" || next.state === "ready") return null;
+  return next.downloading ? "downloading" : RUN_STEPS[next.state];
+};
+
+/**
+ * `workflowId` is the publisher's slot and can be generated. `tool` is the readable name the log records and
+ * MUST hold no file name or address; only an idle publish, which logs nothing, may omit it.
+ */
 const setWorkbenchActivity = (
   workflowId: string,
-  next: Partial<WorkbenchActivity> & { state: WorkbenchActivityState },
+  next: WorkbenchActivityUpdate & ({ state: "idle"; tool?: string } | { tool: string }),
 ) => {
   const merged: WorkbenchActivity = {
     stage: next.stage ?? "",
@@ -85,6 +112,8 @@ const setWorkbenchActivity = (
   // pin the published state above another workflow's live run.
   if (merged.state === "idle") activities.delete(workflowId);
   else activities.set(workflowId, merged);
+  const step = describeRunStep(previous, next);
+  if (step) logStep("run", `${next.tool}: ${step}`);
   // Checked before the published state: a run that starts while another one runs leaves it unchanged.
   notifyRunEdges(workflowId, previous, merged);
   const nextPublished = derivePublished();
@@ -125,6 +154,7 @@ const subscribeWorkbenchRunFinish = (listener: (workflowId: string) => void) => 
   };
 };
 
+export type { WorkbenchActivityUpdate };
 export {
   getWorkbenchActivity,
   setWorkbenchActivity,

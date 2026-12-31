@@ -1,8 +1,8 @@
 diff --git a/libarchive/archive_write_set_format_zip.c b/libarchive/archive_write_set_format_zip.c
-index 81d3db0db0..e61176ce7b 100644
+index 7e57e5ef..fd67a10d 100644
 --- a/libarchive/archive_write_set_format_zip.c
 +++ b/libarchive/archive_write_set_format_zip.c
-@@ -178,7 +178,10 @@ struct zip {
+@@ -176,7 +176,10 @@ struct zip {
  	struct archive_string_conv *opt_sconv;
  	struct archive_string_conv *sconv_default;
  	enum compression requested_compression;
@@ -14,7 +14,7 @@ index 81d3db0db0..e61176ce7b 100644
  	int init_default_conversion;
  	enum encryption encryption_type;
  	short threads;
-@@ -335,6 +338,15 @@ fake_crc32(unsigned long crc, const void *buff, size_t len)
+@@ -332,6 +335,15 @@ fake_crc32(uint32_t crc, const void *buff, size_t len)
  	return 0;
  }
  
@@ -30,7 +30,7 @@ index 81d3db0db0..e61176ce7b 100644
  static int
  archive_write_zip_options(struct archive_write *a, const char *key,
      const char *val)
-@@ -398,19 +410,51 @@ archive_write_zip_options(struct archive_write *a, const char *key,
+@@ -395,19 +407,51 @@ archive_write_zip_options(struct archive_write *a, const char *key,
  		return (ret);
  	} else if (strcmp(key, "compression-level") == 0) {
  		char *endptr;
@@ -87,7 +87,7 @@ index 81d3db0db0..e61176ce7b 100644
  			zip->requested_compression = COMPRESSION_STORE;
  			return ARCHIVE_OK;
  		} else {
-@@ -744,7 +788,7 @@ archive_write_set_format_zip(struct archive *_a)
+@@ -727,7 +771,7 @@ archive_write_set_format_zip(struct archive *_a)
  	zip->requested_compression = COMPRESSION_UNSPECIFIED;
  	/* Following the 7-zip write support's lead, setting the default
  	 * compression level explicitly to 6 no matter what. */
@@ -96,7 +96,7 @@ index 81d3db0db0..e61176ce7b 100644
  	/* Following the xar write support's lead, the default number of
  	 * threads is 1 (i.e. the xz compression, the only one caring about
  	 * that, not being multi-threaded even if the multi-threaded encoder
-@@ -1383,15 +1427,10 @@ archive_write_zip_header(struct archive_write *a, struct archive_entry *entry)
+@@ -1387,15 +1431,10 @@ archive_write_zip_header(struct archive_write *a, struct archive_entry *entry)
  #endif
  #if defined(HAVE_ZSTD_H) && HAVE_ZSTD_compressStream
  	case COMPRESSION_ZSTD:
@@ -116,10 +116,10 @@ index 81d3db0db0..e61176ce7b 100644
  			archive_set_error(&a->archive, ENOMEM,
  			    "Can't init zstd compressor");
 diff --git a/libarchive/archive_write_set_options.3 b/libarchive/archive_write_set_options.3
-index c3de50c8fe..22585af9da 100644
+index df721b12..bcf368c2 100644
 --- a/libarchive/archive_write_set_options.3
 +++ b/libarchive/archive_write_set_options.3
-@@ -653,17 +653,19 @@ and other special entries.
+@@ -671,17 +671,19 @@ and other special entries.
  .It Cm compression-level
  The value is interpreted as a decimal integer specifying the
  compression level.
@@ -142,7 +142,7 @@ index c3de50c8fe..22585af9da 100644
 +.Dq store
 +unless
  .Dq zstd
--compression (in order of priority, depending on what libraries 
+-compression (in order of priority, depending on what libraries
 -are linked) with the given level.
 +compression is selected, in which case level 0 requests zstd's default level.
  .It Cm threads

@@ -2,11 +2,11 @@
   "version": 1,
   "name": "libarchive",
   "source": {
-    "url": "https://codeload.github.com/libarchive/libarchive/tar.gz/ded82291ab41d5e355831b96b0e1ff49e24d8939",
-    "revision": "ded82291ab41d5e355831b96b0e1ff49e24d8939",
-    "sha256": "042f0efe7147063ff9ba10f1a38ed080e949bcbd04bdbf3592b8846dd11b1da2",
+    "url": "https://codeload.github.com/libarchive/libarchive/tar.gz/68acf70c1fb6e490e45bbd0c29590945c29a069d",
+    "revision": "68acf70c1fb6e490e45bbd0c29590945c29a069d",
+    "sha256": "cf875d124925b97c2eb4e4969171c149a6628c2e04aec922c082f0e1144eca60",
     "format": "tar",
-    "root": "libarchive-ded82291ab41d5e355831b96b0e1ff49e24d8939"
+    "root": "libarchive-68acf70c1fb6e490e45bbd0c29590945c29a069d"
   },
   "destination": "crates/rom-weaver-containers/libarchive/vendor/libarchive",
   "exclude": [
@@ -24,6 +24,7 @@
     "contrib",
     "build/autoconf",
     "build/ci",
+    "build/la-lint",
     "build/release",
     "build/utils",
     "build/autogen.sh",
@@ -148,17 +149,6 @@
       ]
     },
     {
-      "file": "0011-archive_read_support_format_zip.patch",
-      "stage": "source",
-      "reason": "Accept a completed Zstd ZIP entry when the input frame is fully consumed.",
-      "upstream": {
-        "status": "local"
-      },
-      "tests": [
-        "cargo test -p rom-weaver-cli --test integration zip_zstd_large_incompressible_payload_round_trips"
-      ]
-    },
-    {
       "file": "0012-7zip_sdk_null_advance.patch",
       "stage": "build",
       "reason": "Avoid advancing a null SDK input pointer for zero input.",
@@ -166,17 +156,6 @@
         "status": "local"
       },
       "tests": ["cargo test -p rom-weaver-containers --lib seven_z_short_period_matches_round_trip"]
-    },
-    {
-      "file": "0013-gzip_validation.patch",
-      "stage": "build",
-      "reason": "Validate gzip member CRC32 and uncompressed size.",
-      "upstream": {
-        "status": "local"
-      },
-      "tests": [
-        "cargo test -p rom-weaver-cli --test integration gzip_concatenated_members_validate_each_crc_and_size"
-      ]
     },
     {
       "file": "0014-gzip_eof_validation.patch",
@@ -264,6 +243,15 @@
       "reason": "Decode 7z Deflate64 folders with the Rust streaming decoder.",
       "upstream": { "status": "local" },
       "tests": ["cargo test -p rom-weaver-cli --test integration deflate64", "node scripts/apply-matrix/cli/run.mjs --filter reference.7z.source.deflate64-codec"]
+    },
+    {
+      "file": "0023-raw-empty-stream.patch",
+      "stage": "source",
+      "reason": "Accept a compressed empty file when the raw format is selected explicitly; since 3.8.12 the open call rejects a selected format whose bid is negative.",
+      "upstream": {
+        "status": "local"
+      },
+      "tests": ["cargo test -p rom-weaver-cli --test integration valid_empty_compressed_streams_extract_to_files_and_stdout"]
     }
   ],
   "materialized": false,

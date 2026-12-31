@@ -355,7 +355,7 @@ const ExtractForm = ({ onUseFilesInConvert, pageDrop }: ExtractFormProps) => {
       hasOutput: outputs.length > 0,
       staging: false,
     });
-    setWorkbenchActivity(EXTRACT_ACTIVITY_KEY, { saving: downloadBusy && !busy, state });
+    setWorkbenchActivity(EXTRACT_ACTIVITY_KEY, { saving: downloadBusy && !busy, state, tool: "extract" });
   }, [busy, downloadBusy, error, outputs.length, source]);
   useEffect(() => () => setWorkbenchActivity(EXTRACT_ACTIVITY_KEY, { state: "idle" }), []);
 
@@ -449,6 +449,7 @@ const ExtractForm = ({ onUseFilesInConvert, pageDrop }: ExtractFormProps) => {
       ))}
       {error ? (
         <Notice
+          copyDetails
           level="error"
           onDismiss={() => setError("")}
           onRetry={source ? () => void extract(source, companionFiles) : undefined}

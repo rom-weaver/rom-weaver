@@ -21,7 +21,7 @@ use crate::libarchive::{
     WriteFilter as LibarchiveCreateFilter, WriteFormat as LibarchiveCreateFormat,
     list_regular_archive_entries,
     probe_regular_archive as probe_regular_archive_with_libarchive_impl,
-    probe_regular_archive_format, read_nested_regular_archive_entry_prefixes,
+    probe_regular_archive_confidence, read_nested_regular_archive_entry_prefixes,
     read_regular_archive_entry_prefixes, visit_selected_regular_archive_entries,
 };
 use rayon::prelude::*;
@@ -702,13 +702,10 @@ type LibarchiveProbeSummary = crate::libarchive::RegularArchiveProbeSummary;
 
 pub(crate) fn probe_regular_archive_with_libarchive(
     source: &Path,
-    format_name: &str,
+    descriptor: &rom_weaver_core::FormatDescriptor,
     expected: LibarchiveProbeFormat,
 ) -> ProbeConfidence {
-    match probe_regular_archive_format(source, format_name, expected) {
-        Ok(true) => ProbeConfidence::Signature,
-        _ => ProbeConfidence::Extension,
-    }
+    probe_regular_archive_confidence(source, descriptor, expected)
 }
 
 pub(crate) fn probe_regular_archive_details_with_libarchive(

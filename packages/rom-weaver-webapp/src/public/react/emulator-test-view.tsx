@@ -103,6 +103,7 @@ import {
 } from "./emulator-test-view-parts.tsx";
 import { resolveGuidedSampleHref } from "./guided-sample-start.ts";
 import { useRomWeaverAssetBaseUrl, useRomWeaverSettings, useUiLocalizer } from "./settings-context.tsx";
+import { createLogger } from "../../lib/logging.ts";
 import { getErrorCode } from "../../presentation/errors.ts";
 import type { RemoteEntry } from "../../lib/remote/remote-directory.ts";
 import { rememberRemoteKept } from "../../lib/remote/remote-kept.ts";
@@ -117,12 +118,15 @@ import { RemoteLibraryPanel } from "./remote-library-panel.tsx";
 import { RemotePlayRequest } from "./remote-play-request-view.tsx";
 import { useEmulatorGameUrl } from "./use-emulator-game-url.ts";
 import { type SaveWarnings, useEmulatorSaveReport } from "./use-emulator-save-report.ts";
+import { useEmulatorSteps } from "./use-emulator-steps.ts";
 import { useFdsCheck } from "./use-fds-check.ts";
 import { useLatestRef } from "./use-latest-ref.ts";
 import { useFullscreenDialog, usePlayerFullscreen } from "./use-player-fullscreen.ts";
 import type { PageFileDrop } from "./public-types.ts";
 import { usePageDropForwarder } from "./workflow-form-effects.ts";
 import { guideLink, WORKFLOW_GUIDES } from "./workflow-guides.ts";
+
+const logger = createLogger("emulator");
 
 const TEST_COMPANION_ACCEPT = TEST_COMPANION_EXTENSIONS.map((extension) => `.${extension}`).join(",");
 
@@ -638,6 +642,24 @@ const useCurrentGame = () => {
   return { currentGame, currentGameId, currentIdentity, loadedGameRef };
 };
 
+/** Puts what the page reports in the app log. A save that fails every second is logged once. */
+const useEmulatorProblemLog = (
+  error: EmulatorError | null,
+  playerLoad: "failed" | "slow" | undefined,
+  core: string | null | undefined,
+) => {
+  const { code, detail, summary } = error ?? {};
+  // A ref, because another game's core MUST NOT log the last load again.
+  const coreRef = useLatestRef(core);
+  useEffect(() => {
+    if (summary) logger.error(summary, { code, detail });
+  }, [code, detail, summary]);
+  useEffect(() => {
+    if (playerLoad === "failed") logger.error("the player could not load its files", { core: coreRef.current });
+    else if (playerLoad === "slow") logger.warn("the player takes long to load", { core: coreRef.current });
+  }, [coreRef, playerLoad]);
+};
+
 /** Builds the MSU-1 pack for the running game once its audio tracks are waiting. */
 const useMsu1Pack = ({
   currentGameId,
@@ -717,6 +739,7 @@ const EmulatorTestView = ({
   // What to tell the running game's player about the stored save it did not start with.
   const [saveNotice, setSaveNotice] = useState<{ saveId: string; kind: keyof typeof SAVE_NOTICES }>();
   const saveId = currentIdentity?.saveId;
+  useEmulatorSteps({ core: coreOfGame(currentGame), game: currentGame, iframeRef, saveId });
   const remoteLaunch = useRemoteLaunchSync({
     core: coreOfGame(currentGame),
     platform: currentGame?.platform,
@@ -809,11 +832,15 @@ const EmulatorTestView = ({
   }, [saveId]);
   // A ref, because the stopped game is read further down, after the player's state.
   const takeResumeStateRef = useRef<(entryId: string | undefined) => Uint8Array | undefined>(undefined);
+  // The frame is black until EmulatorJS has loaded. The page says why when that fails or takes long.
+  const [playerLoad, setPlayerLoad] = useState<"failed" | "slow">();
   const registerPlayerFrame = useCallback(
     (frame: HTMLIFrameElement | null) => {
       iframeRef.current = frame;
       if (!(frame && saveId)) return undefined;
       setSaveNotice(undefined);
+      // A new frame, such as a retry, has not failed to load.
+      setPlayerLoad(undefined);
       forgetSaveLoadFailure();
       const unregister = registerEmulatorSaveBridge(frame, saveId, {
         onReadFailed: () => setSaveNotice({ kind: "unread", saveId }),
@@ -929,8 +956,7 @@ const EmulatorTestView = ({
     savePreviewRevision,
   });
 
-  // The frame is black until EmulatorJS has loaded. The page says why when that fails or takes long.
-  const [playerLoad, setPlayerLoad] = useState<"failed" | "slow">();
+  useEmulatorProblemLog(error, playerLoad, coreOfGame(currentGame));
   useEffect(() => {
     if (!(gameUrl && saveId)) return undefined;
     const handlePlayerLoad = (event: MessageEvent<unknown>) => {
@@ -1376,7 +1402,7 @@ const EmulatorTestView = ({
   // An app update reloads a hidden page that reports no activity. That would end a load that is still running, and
   // lose a held save that only this page has.
   const loadActivity = loadActivityOf(busy || sampleLoading, pendingSave);
-  useEffect(() => setWorkbenchActivity(TEST_ACTIVITY_KEY, { state: loadActivity }), [loadActivity]);
+  useEffect(() => setWorkbenchActivity(TEST_ACTIVITY_KEY, { state: loadActivity, tool: "test" }), [loadActivity]);
   useEffect(() => () => setWorkbenchActivity(TEST_ACTIVITY_KEY, { state: "idle" }), []);
 
   useEffect(

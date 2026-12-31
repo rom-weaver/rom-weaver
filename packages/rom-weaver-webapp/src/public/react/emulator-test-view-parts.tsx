@@ -52,7 +52,7 @@ const TestErrorNotice = ({
   onRetry: () => void;
   canRetry: boolean;
 }) => (
-  <Notice id="emulator-test-error" level="error" onDismiss={error.blocksPlayer ? undefined : onDismiss}>
+  <Notice copyDetails id="emulator-test-error" level="error" onDismiss={error.blocksPlayer ? undefined : onDismiss}>
     <b>{error.summary}</b> {error.detail}
     <StorageFullRecovery
       code={error.code}
@@ -328,7 +328,7 @@ const PlayerLoadNotice = ({ status }: { status: "failed" | "slow" | undefined })
   const localizer = useUiLocalizer();
   if (status === "failed") {
     return (
-      <Notice id="emulator-test-player-failed" level="error">
+      <Notice copyDetails id="emulator-test-player-failed" level="error">
         <b>{localizer.message("ui.test.playerFailed.summary")}</b> {localizer.message("ui.test.playerFailed.detail")}
       </Notice>
     );

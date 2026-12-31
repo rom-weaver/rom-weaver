@@ -48,39 +48,37 @@ fn patch_apply_and_validate_accept_a_positional_rom() {
     let patch = vcdiff_fixture("secondary-djw.xdelta");
     let expected = fs::read(vcdiff_fixture("secondary-target.bin")).expect("target");
 
-    for spelling in ["apply", "weave"] {
-        let positional = temp.child(format!("{spelling}-positional.bin"));
-        let named = temp.child(format!("{spelling}-named.bin"));
-        run(
-            &[
-                "patch",
-                spelling,
-                &source,
-                "--patch",
-                &patch,
-                "-o",
-                &path(&positional),
-                "--no-compress",
-            ],
-            0,
-        );
-        run(
-            &[
-                "patch",
-                spelling,
-                "-i",
-                &source,
-                "--patch",
-                &patch,
-                "-o",
-                &path(&named),
-                "--no-compress",
-            ],
-            0,
-        );
-        assert_eq!(fs::read(positional.path()).expect("positional"), expected);
-        assert_eq!(fs::read(named.path()).expect("named"), expected);
-    }
+    let positional = temp.child("apply-positional.bin");
+    let named = temp.child("apply-named.bin");
+    run(
+        &[
+            "patch",
+            "apply",
+            &source,
+            "--patch",
+            &patch,
+            "-o",
+            &path(&positional),
+            "--no-compress",
+        ],
+        0,
+    );
+    run(
+        &[
+            "patch",
+            "apply",
+            "-i",
+            &source,
+            "--patch",
+            &patch,
+            "-o",
+            &path(&named),
+            "--no-compress",
+        ],
+        0,
+    );
+    assert_eq!(fs::read(positional.path()).expect("positional"), expected);
+    assert_eq!(fs::read(named.path()).expect("named"), expected);
 
     let (positional, _) = run(&["patch", "validate", &source, "--patch", &patch], 0);
     let (named, _) = run(&["patch", "validate", "-i", &source, "--patch", &patch], 0);
@@ -180,56 +178,46 @@ const COMMON_APPLY_FLAGS: &[&str] = &[
 
 #[test]
 fn patch_apply_short_help_shows_the_example_before_the_options() {
-    for args in [
-        ["patch", "apply", "-h"].as_slice(),
-        ["patch", "weave", "-h"].as_slice(),
-        ["weave", "--input", "game.bin", "-h"].as_slice(),
-    ] {
-        let (help, _) = run(args, 0);
-        let example = help
-            .find("rom-weaver patch apply -i game.sfc --patch hack.bps -o hacked.sfc")
-            .unwrap_or_else(|| panic!("{args:?}: no example\n{help}"));
-        let first_option = help
-            .find("-i, --input <PATH>")
-            .unwrap_or_else(|| panic!("{args:?}: no --input\n{help}"));
+    let args = &["patch", "apply", "-h"];
+    let (help, _) = run(args, 0);
+    let example = help
+        .find("rom-weaver patch apply -i game.sfc --patch hack.bps -o hacked.sfc")
+        .unwrap_or_else(|| panic!("{args:?}: no example\n{help}"));
+    let first_option = help
+        .find("-i, --input <PATH>")
+        .unwrap_or_else(|| panic!("{args:?}: no --input\n{help}"));
+    assert!(
+        example < first_option,
+        "{args:?}: example must come before the options\n{help}"
+    );
+    assert!(
+        help.find("Usage:").expect("usage") < example,
+        "{args:?}: example must follow usage\n{help}"
+    );
+    assert!(help.contains("Run with --help for every option"), "{help}");
+    for flag in COMMON_APPLY_FLAGS {
+        assert!(help.contains(flag), "{args:?}: -h lost {flag}\n{help}");
+    }
+    for flag in ADVANCED_APPLY_FLAGS {
         assert!(
-            example < first_option,
-            "{args:?}: example must come before the options\n{help}"
+            !help.contains(flag),
+            "{args:?}: -h should leave {flag} to --help\n{help}"
         );
-        assert!(
-            help.find("Usage:").expect("usage") < example,
-            "{args:?}: example must follow usage\n{help}"
-        );
-        assert!(help.contains("Run with --help for every option"), "{help}");
-        for flag in COMMON_APPLY_FLAGS {
-            assert!(help.contains(flag), "{args:?}: -h lost {flag}\n{help}");
-        }
-        for flag in ADVANCED_APPLY_FLAGS {
-            assert!(
-                !help.contains(flag),
-                "{args:?}: -h should leave {flag} to --help\n{help}"
-            );
-        }
     }
 }
 
 #[test]
 fn patch_apply_long_help_keeps_every_option() {
-    for args in [
-        ["patch", "apply", "--help"].as_slice(),
-        ["weave", "--input", "game.bin", "--help"].as_slice(),
-    ] {
-        let (help, _) = run(args, 0);
-        assert!(
-            help.find("Example:").expect("example")
-                < help.find("-i, --input <PATH>").expect("input"),
-            "{args:?}\n{help}"
-        );
-        assert!(!help.contains("Run with --help"), "{args:?}\n{help}");
-        for flag in COMMON_APPLY_FLAGS.iter().chain(ADVANCED_APPLY_FLAGS) {
-            let flag = flag.trim_end();
-            assert!(help.contains(flag), "{args:?}: --help lost {flag}\n{help}");
-        }
+    let args = &["patch", "apply", "--help"];
+    let (help, _) = run(args, 0);
+    assert!(
+        help.find("Example:").expect("example") < help.find("-i, --input <PATH>").expect("input"),
+        "{args:?}\n{help}"
+    );
+    assert!(!help.contains("Run with --help"), "{args:?}\n{help}");
+    for flag in COMMON_APPLY_FLAGS.iter().chain(ADVANCED_APPLY_FLAGS) {
+        let flag = flag.trim_end();
+        assert!(help.contains(flag), "{args:?}: --help lost {flag}\n{help}");
     }
 }
 

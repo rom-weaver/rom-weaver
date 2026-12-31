@@ -40,6 +40,8 @@ type EmulatorPlayerState = {
   canSaveState: boolean;
   /** The core has fast forward, slow motion and rewind. */
   canChangeSpeed: boolean;
+  /** The browser has MediaRecorder. */
+  canRecord: boolean;
   disc: number;
   discCount: number;
   rewind: boolean;
@@ -162,6 +164,8 @@ const createPlayerControlsScript = ({
         let suppressSettings = false;
         const lastOptions = {};
         let quickLoadFromMemory = null;
+        // The slot that the load hotkey asked for, until its answer arrives.
+        let hotkeyLoadSlot = null;
         let recorder = null;
         // Whether the pad hears keyboard and gamepad presses, and what they hold.
         let watchPad = false;
@@ -264,6 +268,8 @@ ${PLAYER_MENU_SCRIPT}
             console.warn("Could not read the EmulatorJS menus", error);
           }
         };
+        // The app page puts a stand-in object in place of a missing MediaRecorder.
+        const canRecord = () => typeof window.MediaRecorder === "function";
         const readState = () => {
           const manager = emulator.gameManager;
           const discCount = manager.getDiskCount();
@@ -281,6 +287,7 @@ ${PLAYER_MENU_SCRIPT}
               (emulator.config && emulator.config.hideSettings) || [],
               "fastForward",
             ),
+            canRecord: canRecord(),
             disc: discCount > 1 ? manager.getCurrentDisk() : 0,
             discCount: discCount > 1 ? discCount : 1,
             rewind: !!emulator.rewindEnabled,
@@ -407,20 +414,16 @@ ${TAKE_CORE_STATE_SCRIPT}
           const state = takeCoreState(core);
           if (!state) throw new Error("The core gave no state");
           const { address, size } = state;
-          try {
-            const gzip = new CompressionStream("gzip");
-            const packed = new Response(gzip.readable).arrayBuffer();
-            const writer = gzip.writable.getWriter();
-            const part = 4 * 1024 * 1024;
-            // Each slice is a copy, because a stream takes no view of a threaded core's shared memory.
-            for (let at = address; at < address + size; at += part) {
-              await writer.write(core.HEAPU8.slice(at, Math.min(at + part, address + size)));
-            }
-            await writer.close();
-            return new Uint8Array(await packed);
-          } finally {
-            core._free(address);
+          const gzip = new CompressionStream("gzip");
+          const packed = new Response(gzip.readable).arrayBuffer();
+          const writer = gzip.writable.getWriter();
+          const part = 4 * 1024 * 1024;
+          // Each slice is a copy, because a stream takes no view of a threaded core's shared memory.
+          for (let at = address; at < address + size; at += part) {
+            await writer.write(core.HEAPU8.slice(at, Math.min(at + part, address + size)));
           }
+          await writer.close();
+          return new Uint8Array(await packed);
         };
         // The same call for Stop on a core whose state is compressed. Its data is a promise.
         window.__romWeaverPackStopState = () => {
@@ -478,7 +481,8 @@ ${TAKE_CORE_STATE_SCRIPT}
             if (!value && recorder) {
               recorder.stop();
               recorder = null;
-            } else if (value && !recorder) {
+            // Without MediaRecorder, screenRecord() throws after it starts a draw loop that never stops.
+            } else if (value && !recorder && canRecord()) {
               recorder = emulator.screenRecord();
               // A paused game records a still picture, so recording starts the game.
               if (recorder && menuSession) menuSession.resume = true;
@@ -544,10 +548,21 @@ ${TAKE_CORE_STATE_SCRIPT}
           const message = event.data;
           if (!message || message.source !== channel || message.gameId !== gameId) return;
           try {
-            // The bridge script loads stored bytes. A slot the app does not hold may still be held by the core.
-            if (message.kind === "load-state" && !message.data && message.slot) {
-              const path = "/" + message.slot + "-quick.state";
-              if (quickLoadFromMemory && emulator.gameManager.FS.analyzePath(path).exists) quickLoadFromMemory(message.slot);
+            if (message.kind === "load-failed" && message.slot === hotkeyLoadSlot) {
+              hotkeyLoadSlot = null;
+              post("slot-load-failed", { slot: message.slot });
+              return;
+            }
+            if (message.kind === "load-state") {
+              const { data, slot } = message;
+              // The bridge script loads stored bytes. A slot the app does not hold may still be held by the core.
+              const isHeld = !data && !!slot && !!quickLoadFromMemory &&
+                emulator.gameManager.FS.analyzePath("/" + slot + "-quick.state").exists;
+              if (isHeld) quickLoadFromMemory(slot);
+              if (slot && slot === hotkeyLoadSlot) {
+                hotkeyLoadSlot = null;
+                post(data || isHeld ? "slot-loaded" : "slot-empty", { slot });
+              }
               return;
             }
             if (message.kind !== "player-command" || !Object.hasOwn(commands, message.command)) return;
@@ -624,9 +639,23 @@ ${TAKE_CORE_STATE_SCRIPT}
             manager.quickSave = function (slot) {
               const saved = quickSave.apply(this, arguments);
               if (saved) saveState(Number(slot) || 1);
+              else post("state-failed", { slot: Number(slot) || 1 });
               return saved;
             };
-            manager.quickLoad = (slot) => post("request-load-state", { slot: Number(slot) || 1 });
+            manager.quickLoad = (slot) => {
+              hotkeyLoadSlot = Number(slot) || 1;
+              post("request-load-state", { slot: hotkeyLoadSlot });
+            };
+          }
+          if (frontend) {
+            // EmulatorJS's own messages say that an empty slot loaded.
+            frontend.displayMessage = (text, _time, suffix) => {
+              if (text === "SET SAVE STATE SLOT TO") post("slot-chosen", { slot: Number(suffix) });
+            };
+            // EmulatorJS writes the missing title of its drop panel as "undefined".
+            const dropPanel = frontend.elements && frontend.elements.statePopupPanel;
+            const dropTitle = dropPanel && dropPanel.parentElement && dropPanel.parentElement.querySelector("h4");
+            if (dropTitle) dropTitle.remove();
           }
           const simulateInput = manager.simulateInput;
           if (simulateInput) {

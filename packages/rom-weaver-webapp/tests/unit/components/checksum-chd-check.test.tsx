@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { RomWeaverSettingsProvider } from "../../../src/public/react/settings-context.tsx";
 import { ChecksumChdCheck, isChdFile } from "../../../src/webapp/components/checksum-chd-check.tsx";
+import { recordRunSteps } from "../run-steps.ts";
 
 const mocks = vi.hoisted(() => ({ verify: vi.fn() }));
 vi.mock("../../../src/platform/browser/workflow-runtime.ts", () => ({
@@ -48,6 +49,16 @@ describe("ChecksumChdCheck", () => {
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("disc.chd failed the check.");
     expect(alert.textContent).toContain("data sha1 mismatch");
+    expect(screen.getByRole("button", { name: "Copy details" })).toBeTruthy();
+  });
+
+  it("logs a check that fails as a failed run", async () => {
+    mocks.verify.mockRejectedValue(new Error("data sha1 mismatch"));
+    const log = recordRunSteps();
+    check();
+    await screen.findByRole("alert");
+    expect(log.steps).toEqual(["chd check: running", "chd check: failed"]);
+    log.stop();
   });
 
   it("does not call a differential CHD without its parent damaged", async () => {

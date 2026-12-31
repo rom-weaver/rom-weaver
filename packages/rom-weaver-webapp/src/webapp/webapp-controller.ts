@@ -4,6 +4,8 @@ import {
   readWorkflowLocaleFromPathname,
   WORKFLOW_ENTRY_ROUTES,
 } from "./workflow-seo.mjs";
+import { CONSOLE_HASH_PREFIX, deferConsoleRouteRebase } from "./console-route-rebase.ts";
+import { createThrottledWriter } from "./throttled-writer.ts";
 import { applyAccent } from "./accent.ts";
 import {
   copySettings,
@@ -18,6 +20,7 @@ import {
   type SettingsState,
   serializeSettingsForStorage,
   validateSettingsDraft,
+  SETTINGS_FIELD_ID_TO_KEY,
 } from "./settings/settings-state.ts";
 import { setThemePreference } from "./theme.ts";
 import { APP_BASE_PATH } from "./app-base.ts";
@@ -103,6 +106,9 @@ const writeWorkflowViewToPath = (view: WebappView, historyMode: RouteHistoryMode
   window.history[historyMode === "push" ? "pushState" : "replaceState"](window.history.state, "", nextUrl);
 };
 
+/** Shortest time between two writes of the saved settings. */
+const SETTINGS_SAVE_INTERVAL_MS = 500;
+
 /** Updates the localized workflow URL to match the UI language chosen in Settings. */
 const writeLanguageRouteToPath = (
   view: WebappView,
@@ -119,7 +125,10 @@ const writeLanguageRouteToPath = (
   const nextUrl = new URL(localizedWorkflowSlug(slug, language), readAppBaseUrl());
   nextUrl.search = window.location.search;
   const currentUrl = new URL(window.location.href);
-  if (currentUrl.hash.startsWith("#console-")) nextUrl.hash = currentUrl.hash;
+  if (currentUrl.hash.startsWith(CONSOLE_HASH_PREFIX)) {
+    nextUrl.hash = currentUrl.hash;
+    deferConsoleRouteRebase(currentUrl.pathname, nextUrl.pathname, language);
+  }
   if (nextUrl.href === currentUrl.href) return;
   window.history.replaceState(window.history.state, "", nextUrl);
 };
@@ -145,7 +154,6 @@ type ControllerOptions = {
   initialHistoryMode?: RouteHistoryMode;
   onApplySettings: (settings: ReturnType<typeof loadSettings>) => void;
   onLocalizationChange: (language: string) => void;
-  onFocusField: (fieldId: string) => void;
   onCreatorViewRequested: (options?: { fallbackOnError?: boolean }) => boolean;
   onConfirmViewLeave?: (context: { currentView: WebappView; nextView: WebappView }) => boolean;
   storage?: Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -259,7 +267,7 @@ const createWebappRootController = (options: ControllerOptions) => {
     store.setState(nextState);
   };
 
-  const persistSettings = (settingsToPersist: SettingsState = store.getState().settings) => {
+  const settingsWriter = createThrottledWriter((settingsToPersist: SettingsState) => {
     if (options.storage) {
       // A localized route's forced language MUST NOT overwrite the saved preference.
       const persistedSettings = { ...copySettings(settingsToPersist), language: preferredLanguage };
@@ -269,7 +277,9 @@ const createWebappRootController = (options: ControllerOptions) => {
       else if (!serializedSettings && typeof options.storage.removeItem === "function")
         options.storage.removeItem(LOCAL_STORAGE_SETTINGS_ID);
     }
-  };
+  }, SETTINGS_SAVE_INTERVAL_MS);
+  const persistSettings = (settingsToPersist: SettingsState = store.getState().settings) =>
+    settingsWriter.push(settingsToPersist);
 
   const emitCommittedSettings = () => {
     options.onApplySettings(store.getState().settings);
@@ -291,20 +301,17 @@ const createWebappRootController = (options: ControllerOptions) => {
       currentView,
       draftSettings,
       nextCurrentView,
-      syncDraftSettings,
       validation,
     }: {
       currentView: WebappView;
       draftSettings?: SettingsDraftState;
       nextCurrentView: WebappView;
-      syncDraftSettings?: boolean;
       validation?: ValidationState;
     },
   ): Partial<WebappState> => {
     const nextState: Partial<WebappState> = { settings: copySettings(nextSettings) };
     if (nextCurrentView !== currentView) nextState.currentView = nextCurrentView;
     if (draftSettings) nextState.draftSettings = draftSettings;
-    if (syncDraftSettings) nextState.draftSettings = copySettings(nextSettings);
     if (validation) nextState.validation = validation;
     return nextState;
   };
@@ -313,7 +320,6 @@ const createWebappRootController = (options: ControllerOptions) => {
     nextSettings: SettingsState,
     optionsForApply?: {
       draftSettings?: SettingsDraftState;
-      syncDraftSettings?: boolean;
       syncLanguageRoute?: boolean;
       validation?: ValidationState;
     },
@@ -337,8 +343,25 @@ const createWebappRootController = (options: ControllerOptions) => {
     options.onLocalizationChange(nextSettings.language);
   };
 
-  /** Saves settings changed outside the Settings dialog, without committing its other draft edits. */
-  const saveSettingNow = (
+  /** Saves a whole set of settings, and shows `draftSettings` in the Settings dialog. */
+  const saveSettingsNow = (
+    nextSettings: SettingsState,
+    draftSettings: SettingsDraftState,
+    validation: ValidationState = emptyValidation(),
+  ) => {
+    const { settings } = store.getState();
+    if (areSettingsEqual(nextSettings, settings)) {
+      setState({ draftSettings, validation });
+      return;
+    }
+    const languageChanged = nextSettings.language !== settings.language;
+    if (languageChanged) preferredLanguage = nextSettings.language;
+    persistSettings(nextSettings);
+    applyCommittedSettings(nextSettings, { draftSettings, syncLanguageRoute: languageChanged, validation });
+  };
+
+  /** Saves settings changed outside the Settings dialog, and keeps what its fields show. */
+  const saveOutsideChange = (
     changed: Partial<
       Pick<
         SettingsState,
@@ -350,10 +373,8 @@ const createWebappRootController = (options: ControllerOptions) => {
       >
     >,
   ) => {
-    const { draftSettings, settings } = store.getState();
-    const nextSettings = { ...copySettings(settings), ...changed };
-    persistSettings(nextSettings);
-    applyCommittedSettings(nextSettings, { draftSettings: { ...draftSettings, ...changed } });
+    const { draftSettings, settings, validation } = store.getState();
+    saveSettingsNow({ ...copySettings(settings), ...changed }, { ...draftSettings, ...changed }, validation);
   };
 
   const commitMode = (
@@ -397,11 +418,10 @@ const createWebappRootController = (options: ControllerOptions) => {
       return this.selectView(mode, { ...optionsForSelection, allowDisabledAlpha: true });
     },
     closeSettings() {
-      if (!store.getState().settingsDialogOpen) return;
-      setState({ settingsDialogOpen: false });
-    },
-    discardDraftSettings() {
       const state = store.getState();
+      if (!state.settingsDialogOpen) return;
+      settingsWriter.flush();
+      // Every valid change is saved, so this only drops text that was never valid.
       setState({
         draftSettings: copySettings(state.settings),
         settingsDialogOpen: false,
@@ -424,7 +444,13 @@ const createWebappRootController = (options: ControllerOptions) => {
         validation: hasUnsavedDraftChanges ? state.validation : emptyValidation(),
       });
     },
+    /** Writes a save the throttle still holds, before the page goes away. */
+    flushSettings() {
+      settingsWriter.flush();
+    },
     reloadPersistedSettings() {
+      // Another tab's newer save wins over one still waiting here.
+      settingsWriter.cancel();
       const state = store.getState();
       const previousSettings = copySettings(state.settings);
       const loadedSettings = loadSettings(options.storage);
@@ -496,37 +522,9 @@ const createWebappRootController = (options: ControllerOptions) => {
       }
     },
     restoreDefaults() {
-      const draftSettings = getDefaultSettings();
-      // Theme and accent apply immediately everywhere else in the dialog, so resetting them does too.
       setThemePreference("auto");
-      const nextSettings = { ...copySettings(store.getState().settings), accent: draftSettings.accent };
-      persistSettings(nextSettings);
-      applyCommittedSettings(nextSettings, {
-        draftSettings,
-        validation: {
-          invalidFields: [],
-          messages: ["Defaults staged. Theme and accent reset now; save and close to apply the rest."],
-        },
-      });
-    },
-    saveDraftSettings() {
-      const state = store.getState();
-      const validation = validateSettingsDraft(state.draftSettings, state.settings);
-      if (validation.messages.length) {
-        setState({ validation });
-        if (validation.invalidFields[0]) options.onFocusField(validation.invalidFields[0]);
-        return false;
-      }
-      const languageChanged = validation.settings.language !== state.settings.language;
-      if (languageChanged) preferredLanguage = validation.settings.language;
-      persistSettings(validation.settings);
-      applyCommittedSettings(validation.settings, {
-        syncDraftSettings: true,
-        syncLanguageRoute: languageChanged,
-        validation: emptyValidation(),
-      });
-      setState({ settingsDialogOpen: false });
-      return true;
+      const nextSettings = getDefaultSettings();
+      saveSettingsNow(nextSettings, copySettings(nextSettings));
     },
     selectView(mode: string, optionsForSelection?: ViewSelectionOptions) {
       const state = store.getState();
@@ -566,12 +564,12 @@ const createWebappRootController = (options: ControllerOptions) => {
       if (state.settings.weavePackage === value) return;
       const validValues = new Set(SETTINGS_FIELD_METADATA.weavePackage.validValues || []);
       if (!validValues.has(value)) return;
-      saveSettingNow({ weavePackage: value });
+      saveOutsideChange({ weavePackage: value });
     },
     setRequireInputChecksumMatch(requireInputChecksumMatch: boolean) {
       const state = store.getState();
       if (state.settings.requireInputChecksumMatch === requireInputChecksumMatch) return;
-      saveSettingNow({ requireInputChecksumMatch });
+      saveOutsideChange({ requireInputChecksumMatch });
     },
     setCreatorModifiedState(file: unknown) {
       updateCreatorSession({ modifiedFilePresent: !!file });
@@ -605,23 +603,23 @@ const createWebappRootController = (options: ControllerOptions) => {
       if (state.settings.logLevel === level) return;
       const nextSettings = { ...copySettings(state.settings), logLevel: level };
       persistSettings(nextSettings);
-      // Commit + persist + re-apply (configureLogger and the per-run logLevel
-      // both read this), while preserving any unsaved settings-panel draft.
+      // Commit and persist the level, then re-apply it. configureLogger and the per-run logLevel
+      // both read it. Keep what the settings fields show.
       applyCommittedSettings(nextSettings, {
         draftSettings: { ...state.draftSettings, logLevel: level },
       });
     },
     setOnboardingEnabled(enabled: boolean) {
       if (store.getState().settings.onboardingEnabled === enabled) return;
-      saveSettingNow({ onboardingEnabled: enabled });
+      saveOutsideChange({ onboardingEnabled: enabled });
     },
     setSupportPromptEnabled(enabled: boolean) {
       if (store.getState().settings.supportPromptEnabled === enabled) return;
-      saveSettingNow({ supportPromptEnabled: enabled });
+      saveOutsideChange({ supportPromptEnabled: enabled });
     },
     setDetailedViewEnabled(enabled: boolean) {
       if (store.getState().settings.detailedViewEnabled === enabled) return;
-      saveSettingNow({ detailedViewEnabled: enabled });
+      saveOutsideChange({ detailedViewEnabled: enabled });
     },
     setOfflineCopyEnabled(enabled: boolean) {
       const state = store.getState();
@@ -712,6 +710,7 @@ const createWebappRootController = (options: ControllerOptions) => {
     subscribe(listener: () => void) {
       return store.subscribe(listener);
     },
+    /** Shows an edit made in Settings and saves it at once. */
     updateDraftSetting(field: keyof WebappState["draftSettings"], value: string | boolean) {
       const state = store.getState();
       const currentDraft = state.draftSettings;
@@ -727,12 +726,20 @@ const createWebappRootController = (options: ControllerOptions) => {
             }
           : { ...currentDraft, [field]: value };
       const validation = validateSettingsDraft(nextDraft, state.settings);
-      setState({
-        draftSettings: nextDraft,
-        validation: validation.messages.length ? validation : emptyValidation(),
-      });
+      // A field that is not valid keeps its saved value there, so the others still save.
+      const keptValues = Object.fromEntries(
+        validation.invalidFields.map((fieldId) => {
+          const key = SETTINGS_FIELD_ID_TO_KEY[fieldId] as keyof typeof state.settings;
+          return [key, state.settings[key]];
+        }),
+      );
+      saveSettingsNow(
+        { ...validation.settings, ...keptValues },
+        nextDraft,
+        validation.messages.length ? validation : emptyValidation(),
+      );
     },
   };
 };
 
-export { areSettingsEqual, createWebappRootController };
+export { createWebappRootController };
