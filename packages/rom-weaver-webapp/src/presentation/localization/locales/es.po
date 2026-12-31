@@ -9965,6 +9965,16 @@ msgstr "Ranura {slot}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.slotEmpty"
+msgstr "La ranura {slot} está vacía"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.loadSlotFailed"
+msgstr "No se pudo cargar la ranura {slot}."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.slotIndex"
 msgstr "ranura {slot} · índice {index}"
 

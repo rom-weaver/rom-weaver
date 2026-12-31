@@ -2693,9 +2693,14 @@ const handleSaveMessage = async (event: MessageEvent<unknown>, session: Emulator
     await sendResumeState(session);
   }
   if (kind === "request-load-state") {
-    await answerSaveRequest(session, "load-state", {
-      slot: isStateSlot(event.data.slot) ? event.data.slot : undefined,
-    });
+    const slot = isStateSlot(event.data.slot) ? event.data.slot : undefined;
+    try {
+      await answerSaveRequest(session, "load-state", { slot });
+    } catch (error) {
+      // The load hotkey waits for an answer, and an empty one would say that the slot is empty.
+      postToSession(session, { gameId: session.gameId, kind: "load-failed", slot, source: MESSAGE_SOURCE });
+      throw error;
+    }
   }
 };
 
