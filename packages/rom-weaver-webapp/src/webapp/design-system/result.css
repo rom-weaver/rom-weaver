@@ -243,7 +243,6 @@
 .rw-app .emulator-save-offer .btn:not(.primary) {
   background: var(--plate);
 }
-/* The game card names what plays below it. */
 .rw-app .emulator-game-card {
   margin-block-end: var(--sp-s);
 }
