@@ -4,7 +4,7 @@ import { createEmulatorDocument } from "../../src/public/react/components/emulat
 
 const ORIGIN = "https://roms.example.test";
 
-/** Runs the player frame's script that repeats its problems on the page's console, which the app log records. */
+/** Runs the frame script that copies problems to the page's console. */
 const openFrame = (options: Parameters<typeof createEmulatorDocument>[4] = {}) => {
   const html = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game.nes", "nes", options);
   const start = html.lastIndexOf("(() => {", html.indexOf("'[emulator] '"));
@@ -77,7 +77,7 @@ describe("the problems of a player's frame", () => {
         parent: { __romWeaverEmulatorGames: new Map(), console: page, location: { origin: ORIGIN } },
       },
     });
-    // In the document's order. As in a browser, a throw is an `error` event for the listeners added before it.
+    // Runs scripts in document order. A throw reaches `error` listeners added before it.
     for (const [, script = ""] of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) {
       try {
         runInContext(script, context);

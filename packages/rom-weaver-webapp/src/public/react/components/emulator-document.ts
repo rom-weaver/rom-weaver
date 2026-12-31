@@ -595,15 +595,13 @@ const createReportCoreErrors = (gameId: string) => `
 const coreErrorsScript = (gameName: string, options: EmulatorDocumentOptions) => `
     <script>${createReportCoreErrors(options.saveId || gameName)}</script>`;
 
-/** The most different lines that one player adds to the app log, and the most characters of each. */
+/** Caps the lines one player adds to the app log, by count and length. */
 const FORWARDED_LINES = 200;
 const FORWARDED_LINE_CHARS = 4000;
 
 /**
- * The app log records the page's console, not this frame's. This repeats the frame's warnings, errors and uncaught
- * errors on the page's console. A core can print one line on every frame, so a repeated line is sent again only on its
- * 10th time and each later power of ten. The site's address is left out, because people paste the log in public bug
- * reports. The script MUST run first, to get what later scripts throw and to run before any that wraps these methods.
+ * Copies the frame's problems to the page's console, which the app log reads.
+ * It MUST run first, before other scripts throw or wrap the console.
  */
 const FORWARD_PLAYER_ERRORS = `
       (() => {
@@ -614,7 +612,7 @@ const FORWARD_PLAYER_ERRORS = `
         const describe = (value) => {
           if (typeof value === 'string') return value;
           if (!value || typeof value.message !== 'string') return String(JSON.stringify(value, withoutBytes));
-          // The stack starts with the message in Chrome, and leaves it out in Safari and Firefox.
+          // Chrome's stack starts with the message. Safari and Firefox leave it out.
           const stack = value.stack || '';
           if (stack && stack.includes(value.message)) return stack;
           // Not String(value): an ErrorEvent or a plain object gives "[object ...]".
