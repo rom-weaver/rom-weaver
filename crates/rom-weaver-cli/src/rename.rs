@@ -22,11 +22,11 @@ struct RenamePlan {
 }
 
 /// What a run in `mode` does to the files, before and after.
-fn mode_verbs(mode: TransferMode) -> (&'static str, &'static str) {
+fn mode_verbs(mode: TransferMode) -> (&'static str, &'static str, &'static str) {
     match mode {
-        TransferMode::Move => ("rename", "renamed"),
-        TransferMode::Copy => ("copy", "copied"),
-        TransferMode::Hardlink => ("hard link", "hard linked"),
+        TransferMode::Move => ("rename", "renaming", "renamed"),
+        TransferMode::Copy => ("copy", "copying", "copied"),
+        TransferMode::Hardlink => ("hard link", "hard linking", "hard linked"),
     }
 }
 
@@ -186,6 +186,7 @@ impl CliApp {
     }
 
     fn apply_rename(&self, plan: RenamePlan) -> Result<OperationReport> {
+        let (_, doing, done) = mode_verbs(plan.mode);
         self.emit_running(
             OperationLabel {
                 command: RENAME_COMMAND,
@@ -193,7 +194,7 @@ impl CliApp {
                 format: None,
             },
             RENAME_COMMAND,
-            format!("renaming {} file(s)", plan.changes.len()),
+            format!("{doing} {} file(s)", plan.changes.len()),
             None,
             None,
         );
@@ -204,7 +205,6 @@ impl CliApp {
             &|_, _| Ok(()),
             &relocate::NATIVE_FILE_CALLS,
         )?);
-        let (_, done) = mode_verbs(plan.mode);
         let mut report = OperationReport::succeeded(
             OperationFamily::Command,
             None,
@@ -230,7 +230,7 @@ impl CliApp {
                     .details
                     .unwrap_or_else(|| ("rename", json!(rename_list(&plan.changes))));
                 let lines = change_lines(plan.changes);
-                let (verb, _) = mode_verbs(plan.mode);
+                let (verb, ..) = mode_verbs(plan.mode);
                 self.plan_report(
                     RENAME_COMMAND,
                     OperationFamily::Command,

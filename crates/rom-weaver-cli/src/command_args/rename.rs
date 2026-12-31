@@ -16,8 +16,8 @@ pub enum TransferMode {
 }
 
 impl TransferMode {
-    /// What `rename` and `playlist` do without `--mode`: an output folder gets copies, and a
-    /// rename where the files are moves them.
+    /// The default without `--mode`: a copy when the run has an output folder to copy into,
+    /// otherwise a move.
     pub(crate) fn default_for(has_output_folder: bool) -> Self {
         if has_output_folder {
             Self::Copy

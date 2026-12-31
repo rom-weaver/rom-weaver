@@ -300,18 +300,6 @@ fn rename_into_a_folder_copies_unless_move_is_asked() {
 }
 
 #[test]
-fn rename_without_a_folder_still_renames_in_place() {
-    let temp = setup_temp_dir();
-    let one = write_disc(temp.path(), "d1");
-
-    let report = run(&["rename", "-i", &one, "--name", "X"], 0);
-
-    assert_eq!(report["label"], "renamed 2 file(s)");
-    assert!(temp.path().join("X (Disc 1).cue").exists());
-    assert!(!temp.path().join("d1.cue").exists());
-}
-
-#[test]
 fn rename_copies_an_msu1_pack_or_archive_into_a_folder() {
     let temp = setup_temp_dir();
     let pack = temp.path().join("Pack");

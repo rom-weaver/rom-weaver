@@ -298,7 +298,8 @@ An MSU-1 pack takes the ROM's name: `Game.msu`, `Game-1.pcm`, and so on:
 
 Without -o the originals are renamed where they are. -o copies them into
 another folder under the new names and leaves the originals. --mode move, copy,
-or hardlink picks one of these. A ZIP or .msu1 input needs -o or --mode copy.
+or hardlink picks one of these. A ZIP or .msu1 input can only be copied, so it
+needs -o or --mode copy, and --mode move and hardlink fail on it.
 --dry-run lists each old and new name. A file that already has a new name stops the command
 without --force, and a failed run puts every file back. --force never replaces
 a track of the disc that its sheet does not list."
