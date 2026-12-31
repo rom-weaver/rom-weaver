@@ -247,7 +247,7 @@ describe("player controls frame script", () => {
     await player.send({ data, kind: "load-state", slot: 2 });
     const answers = () => player.posted.filter((message) => String(message.kind).startsWith("slot-"));
     expect(answers()).toEqual([expect.objectContaining({ kind, slot: 2 })]);
-    // The app's own Load button reports for itself.
+    // The app's own Load button sends no slot message.
     await player.send({ data, kind: "load-state", slot: 2 });
     expect(answers()).toHaveLength(1);
   });
