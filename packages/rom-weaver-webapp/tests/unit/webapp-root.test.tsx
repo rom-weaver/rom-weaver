@@ -47,6 +47,7 @@ const mocks = vi.hoisted(() => ({
   fetchChangelog: vi.fn(),
   mastheadFails: false,
   onRomSearchableChange: undefined as ((searchable: boolean) => void) | undefined,
+  romLookupRequest: undefined as unknown,
   queryOfflineReadyState: vi.fn(async () => null),
   requestEmulatorStartFromUserAction: vi.fn(),
   scheduleOfflineWarmup: vi.fn(() => () => undefined),
@@ -98,6 +99,7 @@ vi.mock("../../src/public/react/apply-patch-form.tsx", async (importOriginal) =>
     ...actual,
     ApplyPatchForm: (props: Parameters<typeof actual.ApplyPatchForm>[0]) => {
       if (props.onRomSearchableChange) mocks.onRomSearchableChange = props.onRomSearchableChange;
+      mocks.romLookupRequest = props.romLookupRequest;
       return <actual.ApplyPatchForm {...props} />;
     },
   };
@@ -424,6 +426,8 @@ describe("the workbench shell", () => {
     expect(leaveFind).toHaveBeenCalledOnce();
     expect(called("onResetView")).toHaveBeenCalledWith("patcher");
     await expectOpened(scope, called);
+    // The reset clears a pending lookup, so the pick has to land after it.
+    await waitFor(() => expect(mocks.romLookupRequest).toBeDefined());
   });
 
   it("leads with the docs and Find when a docs address is missing", async () => {
