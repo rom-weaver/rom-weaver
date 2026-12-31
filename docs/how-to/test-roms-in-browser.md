@@ -1,6 +1,6 @@
 # Play and test ROMs online: browser emulator
 
-Emulate, play, and test local ROMs and patched games before downloading them. Open [ROM Emulator](https://rom-weaver.com/rom-emulator) to play local games through EmulatorJS.
+Emulate, play, and test local ROMs and patched games before downloading them. Open [ROM Emulator](https://rom-weaver.com/rom-emulator) to play local games in the built-in browser emulator.
 
 Play games for these systems:
 
@@ -42,7 +42,7 @@ If you need a practice file, open [guided ROM Emulator](https://rom-weaver.com/r
 ## Load a ROM
 
 1. Open [ROM Emulator](https://rom-weaver.com/rom-emulator).
-2. Drop your ROM onto **Load a game**, or select that area to choose a file. A ZIP or 7z works too. If it holds several games, choose one. A disc sheet and its tracks count as one choice.
+2. Drop your ROM onto **Load a game**, or select that area to choose a file. A ZIP or 7z works too—if it holds several games, choose one. A `.cue` sheet and its `.bin` track files count as one choice.
 3. If the player shows **START GAME**, select it.
 4. Use the control bar beside the game to save, load, or open **Menu**. Menu pauses the game. Select **Resume** to go back.
 
@@ -106,7 +106,7 @@ The game pauses when you switch away or lock the screen, and carries on when you
 | --- | --- |
 | PlayStation 2 | Beta. All games share one memory card. Save states, rewind, fast forward, and slow motion are not available. |
 | Nintendo 3DS | Beta. Tap or click the lower picture to use the touch screen. See [Nintendo 3DS controls](#nintendo-3ds-controls). |
-| GameCube | Add a disc image or a DOL file. |
+| GameCube | Add a disc image or a standalone GameCube program (`.dol` file). |
 | Wii | Beta. No Wii game has been tested yet. Wii saves cannot be loaded or imported. |
 | Saturn | Starts with the 4 MB RAM expansion cartridge inserted. For broken graphics or a freeze, see [Saturn memory cartridge](#saturn-memory-cartridge). |
 | Sega CD, Dreamcast | These do not play here. Use an emulator for that console. |
@@ -131,7 +131,7 @@ To link straight to a game, open a hosted weave on the Emulator page: `https://r
 
 ## Use the on-screen pad
 
-A system with a known layout gets its own buttons. Other cores get a generic pad. The pad appears by itself on a touch screen and hides while a gamepad is connected.
+A system with a known layout gets its own buttons. Other consoles get a generic pad. The pad appears by itself on a touch screen and hides while a gamepad is connected.
 
 With a mouse, select **Pad** on the control bar. Or set **Show the pad** to **On** in **Menu**, under **Controls**. There, each button shows its keyboard key by default.
 
@@ -205,14 +205,14 @@ The browser remembers the choice for that game.
 
 ### Bundled BIOS files
 
-PlayStation 2 games run on [OpenPS2BIOS](https://github.com/rom-weaver/OpenPS2BIOS), and Saturn games on [SaturnOpenBios](https://github.com/rom-weaver/saturn-open-bios). You do not need to add a BIOS file. The shared PlayStation 2 memory card is kept with your other emulator saves.
+PlayStation 2 games run on [OpenPS2BIOS](https://github.com/rom-weaver/OpenPS2BIOS), and Saturn games on [SaturnOpenBios](https://github.com/rom-weaver/saturn-open-bios), so you do not need to add your own console startup firmware (BIOS file). The shared PlayStation 2 memory card is kept with your other emulator saves.
 
 ## Play with an MSU-1 audio pack
 
 An MSU-1 audio pack adds CD-quality music to a Super Nintendo game made for it. The Emulator offers the pack controls only for a Super Nintendo ROM.
 
 1. Load the Super Nintendo ROM.
-2. Under **Play**, select **Add MSU-1 pack**. Choose the pack's `.msu` data file and `.pcm` tracks together, or one ZIP or `.msu1` archive. You can also drop those files on the page while the game is loaded.
+2. Under step **2 Play** (above the game screen), select **Add MSU-1 pack**. Choose the pack's `.msu` data file and `.pcm` tracks together, or one ZIP or `.msu1` archive. You can also drop those files on the page while the game is loaded.
 3. Wait for **MSU-1 pack attached**, then play.
 
 The pack's files do not need the ROM's name. The Emulator renames its own copy of the pack to match the game and leaves your files as they are.
@@ -230,8 +230,8 @@ Two warnings can appear under **MSU-1 pack attached**:
 
 ## Fix a game that does not start
 
-- **No emulator core for this system:** check [browser emulator support](../reference/formats.md#browser-emulator-support).
-- **WebGL 2 is required:** enable hardware acceleration or use a browser that supports WebGL 2.
+- **No emulator core for this system:** check [browser emulator support](../reference/formats.md#browser-emulator-support) to see if that console is supported.
+- **WebGL 2 is required:** enable hardware acceleration in your browser settings, or use a browser that supports 3D graphics (WebGL 2).
 - **An archive does not load:** extract it yourself, then add the ROM file. See [This archive is damaged or unsupported](browser-settings.md#this-archive-is-damaged-or-unsupported).
 - **The player has no sound on iPhone or iPad:** start the game inside the player. Safari requires that direct tap before it enables audio.
 - **A save is missing or does not load:** see [Fix a save that does not load](emulator-saves-browser.md#fix-a-save-that-does-not-load).
