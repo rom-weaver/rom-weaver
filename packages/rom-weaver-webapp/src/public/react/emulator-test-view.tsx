@@ -117,6 +117,7 @@ import { RemoteLibraryPanel } from "./remote-library-panel.tsx";
 import { RemotePlayRequest } from "./remote-play-request-view.tsx";
 import { useEmulatorGameUrl } from "./use-emulator-game-url.ts";
 import { type SaveWarnings, useEmulatorSaveReport } from "./use-emulator-save-report.ts";
+import { useEmulatorSteps } from "./use-emulator-steps.ts";
 import { useFdsCheck } from "./use-fds-check.ts";
 import { useLatestRef } from "./use-latest-ref.ts";
 import { useFullscreenDialog, usePlayerFullscreen } from "./use-player-fullscreen.ts";
@@ -716,6 +717,7 @@ const EmulatorTestView = ({
   // What to tell the running game's player about the stored save it did not start with.
   const [saveNotice, setSaveNotice] = useState<{ saveId: string; kind: keyof typeof SAVE_NOTICES }>();
   const saveId = currentIdentity?.saveId;
+  useEmulatorSteps({ core: coreOfGame(currentGame), game: currentGame, iframeRef, saveId });
   const remoteLaunch = useRemoteLaunchSync({
     core: coreOfGame(currentGame),
     platform: currentGame?.platform,

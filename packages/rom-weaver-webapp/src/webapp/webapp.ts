@@ -5,7 +5,7 @@ import { flushSync } from "react-dom";
 import { createRoot, hydrateRoot, type Root } from "react-dom/client";
 import { getWorkbenchActivity } from "../lib/activity-store.ts";
 import { collectBrowserInfo } from "../lib/browser-info.ts";
-import { configureLogger, createLogger } from "../lib/logging.ts";
+import { configureLogger, createLogger, logStep } from "../lib/logging.ts";
 import { disposeAllEntries, getEmulatorSessionState } from "../public/react/emulator-session-store.ts";
 import {
   GUIDED_SAMPLE_VIEWS,
@@ -377,6 +377,15 @@ if (FORCE_HTTPS_HOSTS.indexOf(location.hostname) !== -1 && location.protocol ===
   location.href = window.location.href.replace("http:", "https:");
 else serviceWorkerClient.initialize();
 logger.info("Browser environment", collectBrowserInfo());
+let loggedView = "";
+const logViewStep = () => {
+  const { currentView } = webappController.getState();
+  if (currentView === loggedView) return;
+  loggedView = currentView;
+  logStep("page", `showing ${currentView}`);
+};
+logViewStep();
+webappController.subscribe(logViewStep);
 applicationStatusReady = true;
 
 // The landing tab's workflow form is its own chunk. Start it at module

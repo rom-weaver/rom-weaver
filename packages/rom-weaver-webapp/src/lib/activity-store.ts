@@ -1,4 +1,4 @@
-import { createLogger } from "./logging.ts";
+import { createLogger, logStep } from "./logging.ts";
 
 /**
  * Vanilla store for the workbench status strip. Forms publish per-workflow
@@ -85,6 +85,10 @@ const setWorkbenchActivity = (
   // pin the published state above another workflow's live run.
   if (merged.state === "idle") activities.delete(workflowId);
   else activities.set(workflowId, merged);
+  // Idle and ready follow from the visitor's own edits. The other states read, write or finish something.
+  if (merged.state !== previous?.state && merged.state !== "idle" && merged.state !== "ready") {
+    logStep(workflowId, merged.saving ? "saving the output" : merged.state);
+  }
   // Checked before the published state: a run that starts while another one runs leaves it unchanged.
   notifyRunEdges(workflowId, previous, merged);
   const nextPublished = derivePublished();

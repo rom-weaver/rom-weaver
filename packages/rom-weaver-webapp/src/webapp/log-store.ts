@@ -4,6 +4,7 @@ import {
   deferLogRecords,
   flushDeferredLogs,
   getConsoleLogSink,
+  logStep,
   type LogSink,
 } from "../lib/logging.ts";
 import type { LogLevel, LogRecord } from "../types/logging.ts";
@@ -262,6 +263,14 @@ const installLogStore = () => {
   // An abrupt termination can lose entries since the last completed storage write.
   if (typeof window !== "undefined")
     window.addEventListener("pagehide", () => {
+      flushBootRecords();
+      persistCurrentLog();
+    });
+  // A phone can end a hidden page without any event, and no frame comes to write the last entries.
+  if (typeof document !== "undefined")
+    document.addEventListener("visibilitychange", () => {
+      logStep("page", document.hidden ? "hidden" : "shown again");
+      if (!document.hidden) return;
       flushBootRecords();
       persistCurrentLog();
     });

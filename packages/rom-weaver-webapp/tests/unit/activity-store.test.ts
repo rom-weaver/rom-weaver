@@ -6,6 +6,7 @@ import {
   subscribeWorkbenchRunFinish,
   subscribeWorkbenchRunStart,
 } from "../../src/lib/activity-store.ts";
+import { configureLogger } from "../../src/lib/logging.ts";
 
 /**
  * Workbench activity store: forms publish job state, the selvage subscribes.
@@ -149,5 +150,22 @@ describe("activity store", () => {
     setWorkbenchActivity("apply", { state: "idle" });
     expect(getWorkbenchActivity().stage).toBe("Trimming");
     setWorkbenchActivity("trim", { state: "idle" });
+  });
+
+  it("logs each step of a run, without its stage text or the visitor's own edits", () => {
+    const steps: string[] = [];
+    configureLogger({
+      level: "info",
+      sink: ({ message, namespace }) => steps.push(`${namespace}: ${message}`),
+    });
+    setWorkbenchActivity("extract", { state: "ready" });
+    setWorkbenchActivity("extract", { stage: "Extract - 5%", state: "running" });
+    setWorkbenchActivity("extract", { stage: "Extract - 50%", state: "running" });
+    setWorkbenchActivity("extract", { state: "failed" });
+    setWorkbenchActivity("extract", { state: "idle" });
+    setWorkbenchActivity("extract", { saving: true, state: "running" });
+    setWorkbenchActivity("extract", { state: "idle" });
+    configureLogger({ level: "warn", sink: null });
+    expect(steps).toEqual(["extract: running", "extract: failed", "extract: saving the output"]);
   });
 });

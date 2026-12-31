@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { configureLogger } from "../../src/lib/logging.ts";
 import { createEmulatorDocument } from "../../src/public/react/components/emulator-document.ts";
 import {
   clearEmulatorSavePreview,
@@ -108,6 +109,17 @@ describe("the once-a-second save check", () => {
     ]);
     await player.checks(3);
     expect(player.posted("settle-sram")).toHaveLength(1);
+  });
+
+  it("logs a stored save by its size, not by its game", async () => {
+    const steps: unknown[] = [];
+    configureLogger({ level: "info", sink: ({ details, message }) => steps.push([message, details]) });
+    // A size of its own, because the log leaves out a step that repeats within a minute.
+    const player = await play({ blank: [0xff, 0xff, 0xff] });
+    player.saveInGame([3, 4, 5]);
+    await player.checks();
+    configureLogger({ level: "warn", sink: null });
+    expect(steps).toEqual([["stored the in-game save", { size: 3 }]]);
   });
 
   it.each([
