@@ -120,7 +120,7 @@ The CLI reads a per-user `full-v1/` install first. Next come the built-in tree, 
 
 The default `bundled-identify-data` feature enables the built-in and packaged data. Builds without it ignore both.
 
-`database install-group` downloads or imports one optional group. It merges the group into the local database. It does not remove other installed groups.
+`database install GROUP` downloads or imports one optional group. It merges the group into the local database. It does not remove other installed groups.
 
 ## Cheat shards
 
@@ -134,7 +134,7 @@ The file stores each record once, without the values a reader derives (`id`, `sy
 
 The webapp stages `assets/identify-cheats-<slug>.json` and its `.br` sidecar. Each shard belongs to its platform's identify pack group.
 
-The CLI release tree stores shards under `cheats/<slug>.json.br`. The `database install-group` command installs them beside the packs. The `database remove` command deletes them with the packs.
+The CLI release tree stores shards under `cheats/<slug>.json.br`. The `database install GROUP` command installs them beside the packs. The `database remove` command deletes them with the packs.
 
 To add a platform, add a `CHEAT_PLATFORMS` entry whose key is an identify platform name and whose `cheatSystem` is a Rust `CheatSystem` identifier. Every cheat platform needs a Rust `CheatSystem` decoder.
 

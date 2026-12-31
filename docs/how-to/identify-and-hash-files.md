@@ -200,7 +200,7 @@ Check what is installed with `rom-weaver database list`. If Identify reports tha
 Prebuilt release binaries already include every optional group. With a source build, you can install `optional-arcade`, `optional-computers`, `optional-engines`, `optional-mobile`, or `optional-extended` (`optional-computers` adds supported home computer systems):
 
 ```bash
-rom-weaver database install-group optional-computers
+rom-weaver database install optional-computers
 ```
 
 Use `--from ARCHIVE` to import a downloaded group archive without internet access.
