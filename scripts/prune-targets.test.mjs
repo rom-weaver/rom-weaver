@@ -44,14 +44,16 @@ test("an active target loses only unused incremental dirs and old deps files", (
     file(join(target, "debug/deps/new"), 0);
     file(join(target, "debug/incremental/x/y"), 30);
     file(join(target, "wasm32-wasip1-threads/debug/incremental/z"), 30);
+    file(join(target, "wasm-fast/wasm32-wasip1-threads/wasm-release/incremental/w"), 30);
     file(join(target, "release/incremental/fresh/s-1/q"), 0);
     file(join(target, "debug/build/keep"), 30);
     const plan = planTarget(target, cutoff());
-    assert.deepEqual(plan.map((item) => item.kind).sort(), ["incremental", "incremental", "old deps"]);
+    assert.deepEqual(plan.map((item) => item.kind).sort(), ["incremental", "incremental", "incremental", "old deps"]);
     for (const item of plan) applyPlan(item);
     assert.equal(existsSync(join(target, "debug/deps/old")), false);
     assert.equal(existsSync(join(target, "debug/deps/new")), true);
     assert.equal(existsSync(join(target, "debug/incremental")), false);
+    assert.equal(existsSync(join(target, "wasm-fast/wasm32-wasip1-threads/wasm-release/incremental")), false);
     assert.equal(existsSync(join(target, "release/incremental/fresh/s-1/q")), true);
     assert.equal(existsSync(join(target, "debug/build/keep")), true);
   });
