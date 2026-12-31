@@ -1409,7 +1409,7 @@ fn database_remove_deletes_an_installed_pack_and_refuses_the_rest() {
 }
 
 #[test]
-fn database_import_redump_builds_a_pack_from_a_local_zip() {
+fn database_install_from_builds_a_pack_from_a_local_zip() {
     let temp = assert_fs::TempDir::new().expect("temporary directory");
     let database = temp.path().join("db");
     let dump = dat_zip(
@@ -1420,9 +1420,11 @@ fn database_import_redump_builds_a_pack_from_a_local_zip() {
     );
 
     let (app, sink) = recording_app();
-    let outcome = app.run_identify_database(IdentifyDatabaseCommands::ImportRedump(Box::new(
-        IdentifyDatabaseImportCommand {
-            input: dump,
+    let outcome = app.run_identify_database(IdentifyDatabaseCommands::Install(Box::new(
+        IdentifyDatabaseInstallCommand {
+            system: None,
+            all: false,
+            from: Some(dump),
             directory: IdentifyDatabaseDirCommand {
                 database_dir: Some(database.clone()),
             },
@@ -1462,9 +1464,9 @@ fn database_install_from_a_local_zip_honors_the_system_selector() {
     let (app, sink) = recording_app();
     assert_eq!(
         app.run_identify_database(install(None, false)).status,
-        OperationStatus::Failed
+        OperationStatus::Succeeded
     );
-    assert!(last_report(&sink).0.contains("pass a system name or --all"));
+    assert!(last_report(&sink).0.starts_with("imported 1 platform"));
 
     let (app, sink) = recording_app();
     assert_eq!(
@@ -1556,9 +1558,10 @@ fn database_update_without_installed_redump_packs_is_an_error() {
 fn database_install_group_rejects_an_invalid_group_id() {
     let temp = assert_fs::TempDir::new().expect("temporary directory");
     let (app, sink) = recording_app();
-    let outcome = app.run_identify_database(IdentifyDatabaseCommands::InstallGroup(Box::new(
-        IdentifyDatabaseGroupCommand {
-            group: "Not A Group".to_string(),
+    let outcome = app.run_identify_database(IdentifyDatabaseCommands::Install(Box::new(
+        IdentifyDatabaseInstallCommand {
+            system: Some("optional-Not A Group".to_string()),
+            all: false,
             from: Some(temp.path().join("absent.tar.br")),
             directory: IdentifyDatabaseDirCommand {
                 database_dir: Some(temp.path().to_path_buf()),

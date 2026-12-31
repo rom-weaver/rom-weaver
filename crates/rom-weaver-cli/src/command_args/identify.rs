@@ -224,26 +224,26 @@ pub enum IdentifyDatabaseCommands {
     #[cfg_attr(
         not(target_arch = "wasm32"),
         command(
-            name = "import-redump",
-            about = "Build identify packs from local Redump DAT ZIP files"
+            about = "Install a Redump system pack or an optional pack group",
+            long_about = "\
+Install a Redump system pack or an optional pack group.
+
+A system pack is downloaded from Redump:
+
+  rom-weaver database install psx
+
+--from reads a local Redump DAT ZIP instead. Without a system it installs every
+system in the ZIP:
+
+  rom-weaver database install --from redump.zip
+
+An optional pack group comes from this version's GitHub release, or from a local
+group archive with --from:
+
+  rom-weaver database install optional-computers
+
+`setup` installs the default database, which these packs add to."
         )
-    )]
-    ImportRedump(Box<IdentifyDatabaseImportCommand>),
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        command(
-            about = "Install the full identify database for this rom-weaver version, as `setup` does"
-        )
-    )]
-    InstallAll(Box<SetupCommand>),
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        command(about = "Download and install one optional identify pack group")
-    )]
-    InstallGroup(Box<IdentifyDatabaseGroupCommand>),
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        command(about = "Download and install one Redump system pack (or --all)")
     )]
     Install(Box<IdentifyDatabaseInstallCommand>),
     #[cfg_attr(
@@ -294,28 +294,13 @@ pub struct IdentifyDatabaseSystemCommand {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[cfg_attr(not(target_arch = "wasm32"), derive(Args))]
 #[cfg_attr(feature = "typescript-types", derive(TS))]
-pub struct IdentifyDatabaseImportCommand {
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(value_name = "ZIP", help = "Local Redump DAT ZIP file to import")
-    )]
-    pub input: PathBuf,
-    #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
-    #[serde(flatten)]
-    #[cfg_attr(feature = "typescript-types", ts(flatten))]
-    pub directory: IdentifyDatabaseDirCommand,
-}
-
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[cfg_attr(not(target_arch = "wasm32"), derive(Args))]
-#[cfg_attr(feature = "typescript-types", derive(TS))]
 pub struct IdentifyDatabaseInstallCommand {
     #[cfg_attr(
         not(target_arch = "wasm32"),
         arg(
-            value_name = "SYSTEM",
-            required_unless_present = "all",
-            help = "System name, or a common short name such as psx"
+            value_name = "SYSTEM|GROUP",
+            required_unless_present_any = ["all", "from"],
+            help = crate::identify_builtin::INSTALL_NAME_HELP
         )
     )]
     #[serde(default)]
@@ -326,7 +311,7 @@ pub struct IdentifyDatabaseInstallCommand {
         arg(
             long,
             conflicts_with = "system",
-            help = "Install every system in the download or --from file"
+            help = "Install every system Redump has, or every one in the --from ZIP"
         )
     )]
     #[serde(default)]
@@ -336,8 +321,8 @@ pub struct IdentifyDatabaseInstallCommand {
         not(target_arch = "wasm32"),
         arg(
             long = "from",
-            value_name = "ZIP",
-            help = "Local Redump DAT ZIP file; omit to download from Redump"
+            value_name = "FILE",
+            help = "Local Redump DAT ZIP, or the archive of a group; omit to download"
         )
     )]
     #[serde(default)]
@@ -349,30 +334,13 @@ pub struct IdentifyDatabaseInstallCommand {
     pub directory: IdentifyDatabaseDirCommand,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[cfg_attr(not(target_arch = "wasm32"), derive(Args))]
-#[cfg_attr(feature = "typescript-types", derive(TS))]
-pub struct IdentifyDatabaseGroupCommand {
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(value_name = "GROUP", help = crate::identify_builtin::OPTIONAL_GROUPS_HELP)
-    )]
-    pub group: String,
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(
-            long = "from",
-            value_name = "ARCHIVE",
-            help = "Local group archive; omit to download the archive for this version"
-        )
-    )]
-    #[serde(default)]
-    #[cfg_attr(feature = "typescript-types", ts(optional))]
-    pub from: Option<PathBuf>,
-    #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
-    #[serde(flatten)]
-    #[cfg_attr(feature = "typescript-types", ts(flatten))]
-    pub directory: IdentifyDatabaseDirCommand,
+impl IdentifyDatabaseInstallCommand {
+    /// The optional pack group to install, when the name is one.
+    pub(crate) fn group(&self) -> Option<&str> {
+        self.system
+            .as_deref()
+            .filter(|name| crate::identify_builtin::is_group_name(name))
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

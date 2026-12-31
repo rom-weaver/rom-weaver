@@ -758,7 +758,7 @@ fn group_archive_entries(stage: &Path, group: &str) -> Result<GroupArchiveEntrie
     }
     if archive_group.default {
         return Err(RomWeaverError::Validation(format!(
-            "identify pack group `{group}` is included by install-all"
+            "identify pack group `{group}` is part of the default database, which `setup` installs"
         )));
     }
     let expected: std::collections::BTreeSet<_> =
@@ -1093,9 +1093,14 @@ fn download_archive_bytes(url: &str) -> Result<Vec<u8>> {
     )
 }
 
-/// Help for the `install-group` argument. A test keeps it in step with [`OPTIONAL_GROUPS`].
+/// Help for the `database install` name. A test keeps it in step with [`OPTIONAL_GROUPS`].
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) const OPTIONAL_GROUPS_HELP: &str = "Group to install: optional-arcade, optional-computers, optional-engines, optional-mobile, or optional-extended";
+pub(crate) const INSTALL_NAME_HELP: &str = "System name, or a common short name such as psx. Or a pack group: optional-arcade, optional-computers, optional-engines, optional-mobile, or optional-extended";
+
+/// Whether a `database install` name is a pack group. No system name starts this way.
+pub(super) fn is_group_name(name: &str) -> bool {
+    name.starts_with("optional-")
+}
 
 /// The optional groups the release publishes archives for.
 #[cfg(not(target_arch = "wasm32"))]
@@ -1954,7 +1959,7 @@ mod tests {
             .collect();
         assert_eq!(published, OPTIONAL_GROUPS);
         for group in OPTIONAL_GROUPS {
-            assert!(OPTIONAL_GROUPS_HELP.contains(group), "help omits {group}");
+            assert!(INSTALL_NAME_HELP.contains(group), "help omits {group}");
         }
     }
 
@@ -2344,7 +2349,7 @@ mod tests {
         );
         assert!(
             error_text(group_archive_entries(default_group.path(), "optional"))
-                .contains("is included by install-all")
+                .contains("is part of the default database")
         );
     }
 

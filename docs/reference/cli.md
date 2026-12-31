@@ -506,10 +506,10 @@ Native builds only; the browser build reports them as unsupported. Every subcomm
 | `status` | List the installed pack files: slug, format, size, and sha256. |
 | `path` | Print the identify database directory. |
 | `remove <SYSTEM>` | Remove one system's installed packs and cheat shards from the user database directory. |
-| `install-all` | Install the default database for this rom-weaver version. The same as [`setup`](#setup), with the same flags. |
-| `install-group <GROUP> [--from <ARCHIVE>]` | Download or import one optional pack group: `optional-arcade`, `optional-computers`, `optional-engines`, `optional-mobile`, or `optional-extended`. |
-| `import-redump <ZIP>` | Build a pack from a local Redump DAT ZIP. |
-| `install <SYSTEM> \| --all [--from <ZIP>]` | Install one Redump system pack, or every platform in the dump with `--all`. Without `--from`, download the DAT from Redump. |
+| `install <SYSTEM> [--from <ZIP>]` | Install one Redump system pack, from a download or a local Redump DAT ZIP. |
+| `install --from <ZIP>` | Install a pack for every system in a local Redump DAT ZIP. |
+| `install --all` | Download and install the pack of every Redump system. With `--from`, the same as `install --from` alone. |
+| `install <GROUP> [--from <ARCHIVE>]` | Install one optional pack group, from a download or a local archive: `optional-arcade`, `optional-computers`, `optional-engines`, `optional-mobile`, or `optional-extended`. |
 | `update [SYSTEM] [--from <ZIP>]` | Update one or all installed Redump packs. Without `--from`, download current DAT files. |
 
 `status` includes raw packs in the database directory and compressed packs under `full-v1/packs/`. Size and SHA-256 describe the stored file bytes, including compression. When both copies exist for one slug, the raw pack takes precedence. `remove` deletes both copies and their cheat shards; it does not delete data packaged beside the executable.
@@ -518,7 +518,7 @@ Each optional pack records its release and sha256 in `index.json`. The CLI uses 
 
 Lookup leaves installed files in place.
 
-These subcommands change the database: `install-all`, `install-group`, `import-redump`, `install`, `update`, and `remove`. Each prints one line on stderr that says what it did. `-q` hides it. An import that leaves out games over the size limits of a pack also warns with their count, which JSON reports in `details.skipped_over_caps`.
+[`setup`](#setup) installs the default database. These subcommands change it afterwards: `install`, `update`, and `remove`. Each prints one line on stderr that says what it did. `-q` hides it. An import that leaves out games over the size limits of a pack also warns with their count, which JSON reports in `details.skipped_over_caps`.
 
 `<SYSTEM>` is a canonical platform name or alias. Platforms that OpenGood covers stay built in and do not install from Redump.
 
