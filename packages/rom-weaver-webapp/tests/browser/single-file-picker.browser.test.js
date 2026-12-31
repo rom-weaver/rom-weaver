@@ -17,7 +17,7 @@ const SERVER = {
 const applyIosRules = () => {
   const added = [];
   const visit = (parent) => {
-    for (const rule of [...parent.cssRules]) {
+    for (const rule of parent.cssRules) {
       if (rule instanceof CSSSupportsRule && rule.cssText.includes(".single-file")) {
         for (const inner of rule.cssRules) {
           const index = parent.insertRule(inner.cssText, parent.cssRules.length);
