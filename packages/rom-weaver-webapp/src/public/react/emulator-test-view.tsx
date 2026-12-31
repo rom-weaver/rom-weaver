@@ -42,7 +42,7 @@ import { createEmulatorGameIdentity } from "./components/emulator-document.ts";
 import { EmulatorPlayerArea, PlayerHeaderButtons } from "./emulator-player.tsx";
 import { usePlayerToast } from "./emulator-player-toast.tsx";
 import { readPlayerMessage } from "./emulator-player-message.ts";
-import { describePlayerEnd } from "./emulator-player-status-view.tsx";
+import { describeGameEnd, PlayerEndAnnouncement } from "./emulator-player-status-view.tsx";
 import {
   convertPlayerSave,
   hasSaveFile,
@@ -75,7 +75,6 @@ import {
   fdsStartOf,
   hasFdsDiskSignature,
   hasWebgl2,
-  isWiiPlatform,
   prefetchEmulatorAssets,
   PS2_CORE,
 } from "./components/emulatorjs.ts";
@@ -1488,14 +1487,7 @@ const EmulatorTestView = ({
     const frame = iframeRef.current?.contentWindow as (Window & { __romWeaverGameStarted?: boolean }) | null;
     return { started: frame?.__romWeaverGameStarted === true, startReady: Boolean(getAgentStartButton()) };
   };
-  const playerEnd =
-    currentGame && currentCore
-      ? describePlayerEnd(localizer, playerStatus, {
-          core: currentCore,
-          fileName: currentGame.fileName,
-          wii: isWiiPlatform(currentGame.platform),
-        })
-      : undefined;
+  const playerEnd = describeGameEnd(localizer, playerStatus, currentGame, currentCore);
   useAgentWorkflow("test", {
     getState: () => ({
       source: describeAgentSource(currentGame?.blob),
@@ -1687,13 +1679,8 @@ const EmulatorTestView = ({
               <SaveStorageOffNotice storageEnabled={settings.emulatorSaveStorageEnabled !== false} />
               <SaveLoadMessage message={saveReport.saveMessage} />
               <SaveWarningsNotice warnings={saveReport.shownSaveWarnings} />
-              {isLoadSlow ? <PlayerSlowNotice /> : null}
-              {/* The card is in the dialog that stands in for fullscreen, which is closed otherwise. */}
-              {playerEnd ? (
-                <p className="sr-only" role="alert">
-                  {[playerEnd.summary, playerEnd.detail].filter(Boolean).join(" ")}
-                </p>
-              ) : null}
+              <PlayerSlowNotice slow={isLoadSlow} />
+              <PlayerEndAnnouncement end={playerEnd} />
               <RemoteLaunchNotice syncing={remoteLaunch.syncing} />
               <EmulatorPlayerArea
                 blocked={webglBlocked}

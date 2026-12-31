@@ -1581,6 +1581,9 @@ const playerControlsScript = (gameName: string, core: string, options: EmulatorD
     inputRemap: INPUT_REMAPS[core],
   });
 
+const playerStatusScript = (gameName: string, core: string, { saveId }: EmulatorDocumentOptions) =>
+  createPlayerStatusScript({ core, gameIdLiteral: toScriptString(saveId || gameName) });
+
 /** A Wii disc keeps its saves in the console's own storage. So only a GameCube game gets the memory card. */
 const dolphinPlayerScripts = (gameName: string, { headless, saveId, wii }: EmulatorDocumentOptions) => `
     <script>${FORWARD_DOLPHIN_PERF_LINES}</script>
@@ -1637,7 +1640,7 @@ const playerBridgeScripts = (dataUrl: string, gameName: string, core: string, op
     })}</script>
     <script>${TAG_PLAYER_SETTINGS}</script>
     <script>${playerControlsScript(gameName, core, options)}</script>
-    <script>${createPlayerStatusScript({ core, gameIdLiteral: toScriptString(options.saveId || gameName) })}</script>`
+    <script>${playerStatusScript(gameName, core, options)}</script>`
     }`;
 
 /**

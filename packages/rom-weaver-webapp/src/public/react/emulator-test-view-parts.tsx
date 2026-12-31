@@ -353,8 +353,9 @@ const SaveStorageOffNotice = ({ storageEnabled }: { storageEnabled: boolean }) =
   );
 };
 
-const PlayerSlowNotice = () => {
+const PlayerSlowNotice = ({ slow }: { slow: boolean }) => {
   const localizer = useUiLocalizer();
+  if (!slow) return null;
   return (
     <Notice id="emulator-test-player-slow" level="warn">
       <b>{localizer.message("ui.test.playerSlow.summary")}</b> {localizer.message("ui.test.playerSlow.detail")}

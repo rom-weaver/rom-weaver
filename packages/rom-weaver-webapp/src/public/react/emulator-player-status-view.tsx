@@ -4,7 +4,9 @@ import type { Localizer } from "../../presentation/localization/index.ts";
 import { EMULATOR_SYSTEMS } from "../../storage/browser/emulator-settings-schema.ts";
 import { join } from "./components/ds/cx.ts";
 import { FileProgress } from "./components/ds/feedback.tsx";
+import { isWiiPlatform } from "./components/emulatorjs.ts";
 import { padSystem } from "./emulator-pad-layouts.ts";
+import type { EmulatorSessionEntry } from "./emulator-session-store.ts";
 import { readHasInGameSave } from "./emulator-stopped-game.ts";
 import { useUiLocalizer } from "./settings-context.tsx";
 import type { PlayerStatus } from "./use-player-status.ts";
@@ -51,6 +53,24 @@ const describePlayerEnd = (localizer: Localizer, status: PlayerStatus | undefine
       return { detail: localizer.message("ui.player.failed.start"), summary: didNotStart };
   }
 };
+
+const describeGameEnd = (
+  localizer: Localizer,
+  status: PlayerStatus | undefined,
+  game: EmulatorSessionEntry | null | undefined,
+  core: string | null | undefined,
+) =>
+  game && core
+    ? describePlayerEnd(localizer, status, { core, fileName: game.fileName, wii: isWiiPlatform(game.platform) })
+    : undefined;
+
+/** Lies outside the card's place, which is in the dialog that stands in for fullscreen and is closed otherwise. */
+const PlayerEndAnnouncement = ({ end }: { end: ReturnType<typeof describePlayerEnd> }) =>
+  end ? (
+    <p className="sr-only" role="alert">
+      {[end.summary, end.detail].filter(Boolean).join(" ")}
+    </p>
+  ) : null;
 
 const LOADING_LABELS = {
   download: "ui.player.loading.download",
@@ -140,4 +160,4 @@ const PlayerStatusView = ({ onPlay, ...props }: PlayerStatusViewProps) => {
   );
 };
 
-export { describePlayerEnd, PlayerStatusView };
+export { describeGameEnd, PlayerEndAnnouncement, PlayerStatusView };
