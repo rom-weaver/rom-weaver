@@ -160,10 +160,10 @@ const usePlaylistReport = ({
     onSessionChange(busy === "rename" || busy === "zip" || holdsZip);
   }, [busy, holdsZip, onSessionChange]);
   useEffect(() => {
-    setWorkbenchActivity(
-      PLAYLIST_ACTIVITY_KEY,
-      getPlaylistActivity({ busy: !!busy, done, error, hasSource, localizer, planning }),
-    );
+    setWorkbenchActivity(PLAYLIST_ACTIVITY_KEY, {
+      ...getPlaylistActivity({ busy: !!busy, done, error, hasSource, localizer, planning }),
+      tool: "playlist",
+    });
   }, [busy, done, error, hasSource, localizer, planning]);
   useEffect(() => () => setWorkbenchActivity(PLAYLIST_ACTIVITY_KEY, { state: "idle" }), []);
 };

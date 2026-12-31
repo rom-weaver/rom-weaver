@@ -49,7 +49,13 @@ const ChecksumChdCheck = ({ file }: { file: File }) => {
   const workflowIdRef = useRef(createReactWorkflowId("react-chd-check"));
   const running = state.status === "running";
 
-  useWorkbenchActivity(workflowIdRef.current, { busy: running, completed: state.status === "done", queued: false });
+  useWorkbenchActivity(workflowIdRef.current, {
+    busy: running,
+    completed: state.status === "done",
+    failed: state.status === "failed" || state.status === "unchecked",
+    queued: false,
+    tool: "chd check",
+  });
   // A removed or replaced file stops its check.
   useEffect(() => () => abortRef.current?.abort(), []);
 

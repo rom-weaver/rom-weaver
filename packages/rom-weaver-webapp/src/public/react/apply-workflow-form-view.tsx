@@ -740,18 +740,16 @@ function ApplyWorkflowFormView({
   useStagedFiles(holdsApplyFiles(inputsStaging, romInputs, patches));
   const stagingStage = localizer.message("ui.drop.staging");
   useEffect(() => {
-    setWorkbenchActivity(
-      APPLY_ACTIVITY_KEY,
-      resolveApplyActivity({
-        applyDone,
-        applyFailed,
-        applyStage,
-        doneStage,
-        inputsStaging,
-        running: !!applyProgress,
-        stagingStage,
-      }),
-    );
+    const activity = resolveApplyActivity({
+      applyDone,
+      applyFailed,
+      applyStage,
+      doneStage,
+      inputsStaging,
+      running: !!applyProgress,
+      stagingStage,
+    });
+    setWorkbenchActivity(APPLY_ACTIVITY_KEY, { ...activity, tool: "apply" });
   }, [applyProgress, applyStage, applyFailed, applyDone, doneStage, inputsStaging, stagingStage]);
   const wovenSteps = running || applyDone;
 
