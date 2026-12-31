@@ -89,7 +89,8 @@ const useStartupRecovery = ({
       const failure = { ...latest.current.details, attempt, loadingText: data.loadingText, reason: data.reason };
       void recover(failure, attempt, latest.current.showToast, latest.current.localizer).then(() => {
         // A slow load can still start while the emulator files are checked.
-        if (current && !state.started && !state.ended && attempt < 2) setRecovery({ attempt: attempt === 0 ? 1 : 2, playerKey });
+        if (!current || state.started || state.ended || attempt === 2) return;
+        setRecovery({ attempt: attempt === 0 ? 1 : 2, playerKey });
       });
     };
     window.addEventListener("message", onMessage);
