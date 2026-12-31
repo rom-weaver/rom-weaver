@@ -14,12 +14,75 @@ const makeController = (selectFile?: SelectFileSpy) =>
   new ApplyWorkflowController<unknown, unknown>({} as never, { selectFile: selectFile as never });
 
 const manifestEvent = (sourceId: string, fileNames: string[]) => ({
-  details: { patch_manifest: { patches: fileNames.map((file_name) => ({ file_name })) }, sourceId },
+  details: {
+    patch_manifest: { patches: fileNames.map((file_name) => ({ file_name, leaf_path: `/out/${file_name}` })) },
+    sourceId,
+  },
 });
 
 const sidecar = (fileName: string): PreparedSidecarPatch => ({ file: { fileName }, parentCompressions: [] }) as never;
 
 describe("apply controller streamed sidecar early-surface", () => {
+  it("names the source and inner archives, and applies the picked one of two same-named patches", async () => {
+    const selectFile = vi.fn<SelectFileSpy>((request) => ({ id: request.candidates[1]?.id as string }));
+    const controller = makeController(selectFile) as never as {
+      maybeSurfaceEarlySidecarPatches: (event: unknown) => void;
+      applyEarlySidecarSelection: (stage: unknown, sidecars: PreparedSidecarPatch[]) => Promise<boolean>;
+      addFannedOutPatch: (file: unknown) => Promise<void>;
+    };
+    const applied: unknown[] = [];
+    controller.addFannedOutPatch = async (file) => {
+      applied.push(file);
+    };
+
+    controller.maybeSurfaceEarlySidecarPatches({
+      details: {
+        patch_manifest: {
+          patches: [
+            { archive_depth: 1, file_name: "fix.ips", leaf_path: "/out/fix.ips" },
+            { archive_depth: 2, archive_path: ["Inner.zip"], file_name: "fix.ips", leaf_path: "/out/fix.ips" },
+          ],
+          source_file_name: "Mixed.zip",
+        },
+        sourceId: "input-1",
+      },
+    });
+    const top = sidecar("fix.ips");
+    const inner = { ...sidecar("fix.ips"), archivePath: ["Inner.zip"] };
+    await controller.applyEarlySidecarSelection({ state: { id: "input-1" } }, [top, inner]);
+
+    const request = selectFile.mock.calls[0]?.[0];
+    expect(request?.sourceName).toBe("Mixed.zip");
+    expect(request?.candidates).toMatchObject([
+      { archiveDepth: 1, breadcrumbs: ["Mixed.zip"], fileName: "fix.ips" },
+      { archiveDepth: 2, breadcrumbs: ["Mixed.zip", "Inner.zip"], fileName: "fix.ips" },
+    ]);
+    expect(applied).toHaveLength(1);
+    expect(applied[0]).toBe(inner.file);
+  });
+
+  it("titles the dialog with the dropped file's name, not the normalized manifest name", async () => {
+    const selectFile = vi.fn<SelectFileSpy>((request) => ({ id: request.candidates[0]?.id as string }));
+    const controller = makeController(selectFile) as never as {
+      maybeSurfaceEarlySidecarPatches: (event: unknown) => void;
+      earlySidecarSelectionInFlight: Map<string, Promise<void>>;
+    };
+    const event = manifestEvent("input-1", ["a.bps", "b.bps"]);
+
+    controller.maybeSurfaceEarlySidecarPatches({
+      details: {
+        ...event.details,
+        fileName: "_Mixed?.zip",
+        patch_manifest: { ...event.details.patch_manifest, source_file_name: "Mixed_.zip" },
+      },
+    });
+    await controller.earlySidecarSelectionInFlight.get("input-1");
+
+    const request = selectFile.mock.calls[0]?.[0];
+    expect(request?.sourceName).toBe("_Mixed?.zip");
+    expect(request?.candidates[0]?.breadcrumbs).toEqual(["_Mixed?.zip"]);
+  });
+
   it("opens the multi-select dialog for 2+ streamed sidecars and captures the pick", async () => {
     const selectFile = vi.fn<SelectFileSpy>((request) => {
       const id = request.candidates[1]?.id as string;

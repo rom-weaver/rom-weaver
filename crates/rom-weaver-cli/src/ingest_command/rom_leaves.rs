@@ -194,12 +194,10 @@ impl CliApp {
             // Unnamed leaves MUST use patch signatures; other bytes remain raw ROM candidates.
             if self.is_patch_payload(Path::new(path)) {
                 trace!(leaf = path, "ingest leaf classified as a patch");
-                signature_patches.push(self.build_patch_descriptor(
-                    Path::new(path),
-                    None,
-                    None,
-                    context,
-                )?);
+                let mut descriptor =
+                    self.build_patch_descriptor(Path::new(path), None, None, context)?;
+                Self::apply_archive_location(&mut descriptor, leaf);
+                signature_patches.push(descriptor);
                 continue;
             }
             let mut asset = IngestRomAsset {
@@ -436,7 +434,7 @@ impl CliApp {
             return Err(RomWeaverError::Validation(report.label));
         }
         let elapsed_ms = started.elapsed().as_millis().min(u32::MAX as u128) as u32;
-        let (leaves, _nested_count) = self.assemble_extracted_leaves(
+        let (mut leaves, _nested_count, unpacked_dirs) = self.assemble_extracted_leaves(
             crate::extract_command::AssembleExtractedLeavesInputs {
                 format_name: handler.descriptor().name,
                 source,
@@ -453,6 +451,7 @@ impl CliApp {
                 context,
             },
         )?;
+        Self::attach_archive_locations(&mut leaves, out_dir, &unpacked_dirs);
         Ok(leaves)
     }
 

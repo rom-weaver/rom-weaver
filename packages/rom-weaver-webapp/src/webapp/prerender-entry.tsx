@@ -51,7 +51,6 @@ const createPrerenderActions = (): WebappRootProps["actions"] => ({
   onReset: noop,
   onResetView: noop,
   onRestoreDefaults: noop,
-  onSaveClose: noop,
   onSelectView: noop,
   onStartGuide: noop,
   onPpfUndoSessionChange: noop,
@@ -92,7 +91,6 @@ const renderLandingShellHtml = async ({
     const controller = createWebappRootController({
       onApplySettings: noop,
       onCreatorViewRequested: () => true,
-      onFocusField: noop,
       onLocalizationChange: noop,
       storage: undefined,
     });
