@@ -62,7 +62,10 @@ const useScopedFind = ({
   }, [clear, isShellFindOpen, sheetRequest]);
   /** A dialog's Find that leaves MUST close that dialog, which would stay modal over whatever opens. */
   const closeHostDialog = () => {
-    dialogRequest?.trigger.closest("dialog")?.dispatchEvent(new Event("cancel", { cancelable: true }));
+    const dialog = dialogRequest?.trigger.closest("dialog");
+    dialog?.dispatchEvent(new Event("cancel", { cancelable: true }));
+    // Close now: a dialog the destination opens in this same update would render inside a modal one.
+    dialog?.close();
   };
   /** Delivers a picked game to the chip's page; the field that asked keeps the reader where they are. */
   const pickGame = (scope: FindScope | null, result: RomLookupResult) => {

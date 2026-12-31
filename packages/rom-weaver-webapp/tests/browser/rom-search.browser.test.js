@@ -298,3 +298,22 @@ test.each([
   await waitFor(() => !document.querySelector(".find-modal"));
   await waitFor(() => !document.querySelector("dialog:modal"));
 });
+
+test("a dialog is already closed when its Find opens another one", async () => {
+  unmountFind();
+  let modalAtOpen;
+  unmountFind = mountFindHost({
+    onOpenSettings: () => {
+      modalAtOpen = document.querySelector("dialog:modal");
+    },
+  });
+  root.render(createElement(CheatsDialogHarness));
+  await waitFor(() => document.querySelector("dialog:modal") && getField());
+  await openFind();
+  (await waitFor(() => document.querySelector(".find-chip"))).click();
+  await waitFor(() => !document.querySelector(".find-chip"));
+  await typeInFind("settings");
+  (await waitFor(() => document.querySelector(".find-option"))).click();
+  await waitFor(() => modalAtOpen !== undefined);
+  expect(modalAtOpen).toBeNull();
+});

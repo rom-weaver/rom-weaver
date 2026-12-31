@@ -22,12 +22,12 @@ const PROPS = {
 
 const waitFor = (predicate) => vi.waitUntil(predicate, { interval: 25, timeout: 5000 });
 
-export const mountFindHost = () => {
+export const mountFindHost = (props = {}) => {
   const host = document.createElement("div");
   host.className = "rw-app";
   document.body.append(host);
   const root = createRoot(host);
-  root.render(createElement(Masthead, PROPS));
+  root.render(createElement(Masthead, { ...PROPS, ...props }));
   return () => {
     root.unmount();
     host.remove();
