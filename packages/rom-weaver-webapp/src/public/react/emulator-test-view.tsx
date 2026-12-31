@@ -1688,6 +1688,12 @@ const EmulatorTestView = ({
               <SaveLoadMessage message={saveReport.saveMessage} />
               <SaveWarningsNotice warnings={saveReport.shownSaveWarnings} />
               {isLoadSlow ? <PlayerSlowNotice /> : null}
+              {/* The card is in the dialog that stands in for fullscreen, which is closed otherwise. */}
+              {playerEnd ? (
+                <p className="sr-only" role="alert">
+                  {[playerEnd.summary, playerEnd.detail].filter(Boolean).join(" ")}
+                </p>
+              ) : null}
               <RemoteLaunchNotice syncing={remoteLaunch.syncing} />
               <EmulatorPlayerArea
                 blocked={webglBlocked}

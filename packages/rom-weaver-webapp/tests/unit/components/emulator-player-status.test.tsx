@@ -25,6 +25,7 @@ const SHA1 = "c".repeat(40);
 const findFrame = async () => (await screen.findByTitle("EmulatorJS test for my-hack.nes")) as HTMLIFrameElement;
 const button = (name: string) => screen.getByRole("button", { hidden: true, name });
 const status = () => document.querySelector(".emulator-status");
+const card = () => document.querySelector(".emulator-stopped-card");
 
 /** Opens the page with a game, and speaks for the script in its player's frame. */
 const openGame = async () => {
@@ -94,11 +95,11 @@ describe("the Emulator page over its player", () => {
   it("offers another ROM for a game that the core refused", async () => {
     const { tell } = await openGame();
     await tell("player-failed", { reason: "game" });
-    const card = screen.getByRole("alert");
-    expect(card.textContent).toContain("This game didn't start");
-    expect(card.textContent).toContain("The NES emulator can't read my-hack.nes.");
+    expect(card()?.textContent).toContain("This game didn't start");
+    expect(card()?.textContent).toContain("The NES emulator can't read my-hack.nes.");
+    expect(screen.getByRole("alert").textContent).toContain("This game didn't start The NES emulator can't read");
     const browse = vi.spyOn(document.getElementById("emulator-test-file-input") as HTMLElement, "click");
-    fireEvent.click(card.querySelector("button") as HTMLButtonElement);
+    fireEvent.click(card()?.querySelector("button") as HTMLButtonElement);
     expect(browse).toHaveBeenCalledOnce();
   });
 
@@ -110,10 +111,11 @@ describe("the Emulator page over its player", () => {
   ])("starts a fresh player after %s %j", async (kind, details, title, action) => {
     const { frame, tell } = await openGame();
     await tell(kind, details);
-    expect(screen.getByRole("alert").textContent).toContain(title);
+    expect(card()?.textContent).toContain(title);
     // The first end is the cause, so what a dead player says later changes nothing.
     await tell("player-running");
     await act(async () => void fireEvent.click(button(action)));
+    expect(card()).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
     const next = await findFrame();
     expect(next).not.toBe(frame);
@@ -123,9 +125,8 @@ describe("the Emulator page over its player", () => {
   it("gives the core's own reason when it has one", async () => {
     const { tell } = await openGame();
     await tell("core-error", { message: "The ROM format is not supported." });
-    const card = screen.getByRole("alert");
-    expect(card.textContent).toContain("The emulator could not start this game.");
-    expect(card.textContent).toContain("The ROM format is not supported.");
+    expect(card()?.textContent).toContain("The emulator could not start this game.");
+    expect(card()?.textContent).toContain("The ROM format is not supported.");
   });
 
   it("says that the in-game save is kept only when there is one, and takes no more commands", async () => {
@@ -136,7 +137,7 @@ describe("the Emulator page over its player", () => {
     });
     expect(button("Pause")).toHaveProperty("disabled", false);
     await tell("player-crashed");
-    expect(screen.getByRole("alert").textContent).not.toContain("in-game save");
+    expect(card()?.textContent).not.toContain("in-game save");
     expect(button("Pause")).toHaveProperty("disabled", true);
     expect(button("Stop")).toHaveProperty("disabled", false);
 

@@ -90,7 +90,7 @@ const PlayerEndCard = ({ game, onChooseRom, onRestart, saveId, status }: Omit<Pl
   if (!end) return null;
   const crashed = status?.phase === "crashed";
   return (
-    <div className="emulator-stopped-card" role="alert">
+    <div className="emulator-stopped-card">
       <h3>{end.summary}</h3>
       {end.detail ? <p>{end.detail}</p> : null}
       {crashed ? <KeptSaveLine saveId={saveId} /> : null}
