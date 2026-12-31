@@ -574,7 +574,9 @@ fn playlist_writes_the_same_lpl_as_the_tools_wire_tag() {
             request["db_name"] = "Test System".into();
             request["path_prefix"] = "/storage/roms".into();
         }
-        assert_eq!(run_tools_wire("lpl", request, false).command, "playlist");
+        let wire = run_tools_wire("lpl", request, false);
+        assert_eq!(wire.status, OperationStatus::Succeeded, "{}", wire.label);
+        assert_eq!(wire.command, "playlist");
         let mut new_args = args.clone();
         new_args.extend(["-o", path_str(&new)]);
         let mut dry_run = games.spelled(&["playlist"], &new_args);
