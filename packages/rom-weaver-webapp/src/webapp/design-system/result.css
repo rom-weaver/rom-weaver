@@ -361,6 +361,7 @@
   position: absolute;
   inset-block-start: var(--sp-s);
   inset-inline-end: var(--sp-s);
+  padding: 0;
 }
 /* Keeps the title clear of the button in the corner. */
 .rw-app .emulator-stopped-card:has(> .x) > h3 {
