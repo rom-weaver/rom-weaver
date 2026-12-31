@@ -2795,6 +2795,70 @@ fn ingest_nested_named_and_extensionless_patches_share_one_manifest() {
     assert_eq!(manifests, [["a.bps", "b.bps", "hack"]], "{events:?}");
 }
 
+/// Nested archives unpack into stem-named folders, so the manifest has to carry the real inner
+/// archive names; it is what tells two same-named patches apart in the host's picker.
+#[test]
+fn ingest_patch_manifest_names_the_inner_archive_of_each_patch() {
+    let temp = setup_temp_dir();
+    let rom = temp.child("game.nes");
+    fs::write(rom.path(), with_nes_header(b"mixed rom payload")).expect("rom fixture");
+    let members = temp.child("members");
+    fs::create_dir_all(members.path()).expect("members dir");
+    let inner_patch = members.path().join("fix.bps");
+    fs::write(&inner_patch, banded_bps()).expect("inner patch");
+    let inner = temp.child("Inner.zip");
+    zip_members(&temp, inner.path(), &[inner_patch.as_path()]);
+    let top_patch = temp.child("fix.bps");
+    fs::write(top_patch.path(), banded_bps()).expect("top patch");
+    let outer = temp.child("Mixed.zip");
+    zip_members(
+        &temp,
+        outer.path(),
+        &[rom.path(), top_patch.path(), inner.path()],
+    );
+    let output = temp.child("manifest-names-out");
+    let events = run_json_events(
+        &[
+            "ingest",
+            "--input",
+            outer.path().to_str().expect("path"),
+            "--output",
+            output.path().to_str().expect("path"),
+            "--jsonl",
+        ],
+        0,
+    );
+    let manifest = events
+        .iter()
+        .find(|event| event["stage"] == "patch-manifest")
+        .expect("patch-manifest event");
+    let manifest = &manifest["details"]["patch_manifest"];
+    assert_eq!(manifest["source_file_name"], "Mixed.zip");
+    let mut locations: Vec<(u64, String)> = manifest["patches"]
+        .as_array()
+        .expect("manifest patches")
+        .iter()
+        .map(|patch| {
+            let mut names: Vec<&str> = patch["archive_path"]
+                .as_array()
+                .map(|names| names.iter().filter_map(|name| name.as_str()).collect())
+                .unwrap_or_default();
+            names.push(patch["file_name"].as_str().expect("file_name"));
+            let depth = patch["archive_depth"].as_u64().expect("archive_depth");
+            (depth, names.join("/"))
+        })
+        .collect();
+    locations.sort();
+    assert_eq!(
+        locations,
+        [
+            (1, "fix.bps".to_string()),
+            (2, "Inner.zip/fix.bps".to_string())
+        ],
+        "{events:?}"
+    );
+}
+
 /// An extension-less compressed dump ingested with `--output` set to its own directory would
 /// extract onto the source path; ingest must refuse and leave the source untouched, for payloads
 /// below and above the 8 MiB mark.

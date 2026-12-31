@@ -34,6 +34,7 @@ type PatchArchiveLeaf = {
   // Libretro sidecar apply order when ingest name-matched this patch to the source's ROM; absent for
   // an unmatched patch. Drives the non-interactive (headless) auto-apply of name-matched sidecars.
   sidecarOrder?: number;
+  archivePath?: string[];
 };
 
 // Each ambiguous patch selection extracts every branch ONCE; the resulting (materialized) leaf files
@@ -173,6 +174,7 @@ const buildPatchArchiveLeaf = async (
     file,
     parentCompressions,
     ...(typeof descriptor.sidecarOrder === "number" ? { sidecarOrder: descriptor.sidecarOrder } : {}),
+    ...(descriptor.archivePath ? { archivePath: descriptor.archivePath } : {}),
   };
 };
 

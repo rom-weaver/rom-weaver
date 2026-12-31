@@ -266,6 +266,16 @@ filename_size?: number | null,
  */
 sidecar_order?: number | null,
 /**
+ * Folders and inner archives (with their extensions) between the source archive and this
+ * patch, outermost first. Excludes the source archive and the patch's own name.
+ */
+archive_path?: Array<string>,
+/**
+ * How many leading names, counting the source archive, lead to the archive holding this
+ * patch: 1 is the source archive. Absent for a bare patch.
+ */
+archive_depth?: number | null,
+/**
  * `true` when a registered handler accepted the leaf's metadata, so the host
  * can use it without extracting it again. This is not full action-record validation.
  */

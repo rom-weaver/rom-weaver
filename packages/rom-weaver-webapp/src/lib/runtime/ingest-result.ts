@@ -268,6 +268,7 @@ export const parsePatchDescriptor = (value: unknown): ParsedPatchDescriptor | un
     recordCount: toNumberValue(record.record_count),
     filenameSize: toNumberValue(record.filename_size),
     sidecarOrder: toNumberValue(record.sidecar_order),
+    archivePath: Array.isArray(record.archive_path) ? record.archive_path.map(String) : undefined,
     sourceIdentification: parseIdentifyLookup(record.source_identification),
     sourceChecksumVariants: sourceChecksumVariants.length ? sourceChecksumVariants : undefined,
   });

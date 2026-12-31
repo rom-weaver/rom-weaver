@@ -9,6 +9,18 @@ pub(super) struct NestedExtractRequest<'a> {
     pub(super) overwrite: bool,
 }
 
+/// Unpack folder and container file name pairs, one per nested container.
+pub(super) type UnpackedDirs = Vec<(PathBuf, String)>;
+
+fn record_unpacked_dir(unpacked_dirs: &mut UnpackedDirs, source: &Path, out_dir: &Path) {
+    if let Some(name) = source.file_name() {
+        unpacked_dirs.push((
+            fs::canonicalize(out_dir).unwrap_or_else(|_| out_dir.to_path_buf()),
+            name.to_string_lossy().into_owned(),
+        ));
+    }
+}
+
 /// The result of descending nested archives during a single `extract` command.
 pub(super) struct NestedExtractOutcome {
     /// Number of nested containers that were extracted.
@@ -18,6 +30,9 @@ pub(super) struct NestedExtractOutcome {
     /// `emitted_files` detail objects (with checksums when requested) for every file produced by the
     /// nested levels, in extraction order.
     pub(super) emitted_details: Vec<Value>,
+    /// Each folder a nested container was unpacked into, with that container's file name. The
+    /// folder is named after the stem, so this is the only record of the real name.
+    pub(super) unpacked_dirs: UnpackedDirs,
     /// Failure message of the first recognized NFS head that could not be decoded (for example a
     /// missing or wrong `htk.bin`). The raw files stay as plain outputs; only a caller that needs the
     /// decoded disc (Apply/ingest) turns this into an error.
@@ -75,6 +90,7 @@ impl CliApp {
         let mut nested_count = 0usize;
         let mut descended: HashSet<String> = HashSet::new();
         let mut emitted_details: Vec<Value> = Vec::new();
+        let mut unpacked_dirs = UnpackedDirs::new();
         let mut unreadable_nfs: Option<RomWeaverError> = None;
         let mut processed = HashSet::new();
         processed.insert(root_source.clone());
@@ -264,6 +280,7 @@ impl CliApp {
             let step_elapsed_ms = step_started.elapsed().as_millis().min(u32::MAX as u128) as u32;
             descended.insert(canonical_source_key);
             nested_count = nested_count.saturating_add(1);
+            record_unpacked_dir(&mut unpacked_dirs, &source, &nested_out_dir);
             // Take this level's outputs from the handler's authoritative report (every container
             // handler records its full emitted set), then surface them as a succeeded step event and
             // accumulate them for leaf selection by the caller. Tag each output with this step's elapsed
@@ -326,6 +343,7 @@ impl CliApp {
             count: nested_count,
             descended,
             emitted_details,
+            unpacked_dirs,
             unreadable_nfs,
         })
     }

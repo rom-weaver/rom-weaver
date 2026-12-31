@@ -20,6 +20,44 @@ const manifestEvent = (sourceId: string, fileNames: string[]) => ({
 const sidecar = (fileName: string): PreparedSidecarPatch => ({ file: { fileName }, parentCompressions: [] }) as never;
 
 describe("apply controller streamed sidecar early-surface", () => {
+  it("names the source and inner archives, and applies the picked one of two same-named patches", async () => {
+    const selectFile = vi.fn<SelectFileSpy>((request) => ({ id: request.candidates[1]?.id as string }));
+    const controller = makeController(selectFile) as never as {
+      maybeSurfaceEarlySidecarPatches: (event: unknown) => void;
+      applyEarlySidecarSelection: (stage: unknown, sidecars: PreparedSidecarPatch[]) => Promise<boolean>;
+      addFannedOutPatch: (file: unknown) => Promise<void>;
+    };
+    const applied: unknown[] = [];
+    controller.addFannedOutPatch = async (file) => {
+      applied.push(file);
+    };
+
+    controller.maybeSurfaceEarlySidecarPatches({
+      details: {
+        patch_manifest: {
+          patches: [
+            { archive_depth: 1, file_name: "fix.ips" },
+            { archive_depth: 2, archive_path: ["Inner.zip"], file_name: "fix.ips" },
+          ],
+          source_file_name: "Mixed.zip",
+        },
+        sourceId: "input-1",
+      },
+    });
+    const top = sidecar("fix.ips");
+    const inner = { ...sidecar("fix.ips"), archivePath: ["Inner.zip"] };
+    await controller.applyEarlySidecarSelection({ state: { id: "input-1" } }, [top, inner]);
+
+    const request = selectFile.mock.calls[0]?.[0];
+    expect(request?.sourceName).toBe("Mixed.zip");
+    expect(request?.candidates).toMatchObject([
+      { archiveDepth: 1, breadcrumbs: ["Mixed.zip"], fileName: "fix.ips" },
+      { archiveDepth: 2, breadcrumbs: ["Mixed.zip", "Inner.zip"], fileName: "fix.ips" },
+    ]);
+    expect(applied).toHaveLength(1);
+    expect(applied[0]).toBe(inner.file);
+  });
+
   it("opens the multi-select dialog for 2+ streamed sidecars and captures the pick", async () => {
     const selectFile = vi.fn<SelectFileSpy>((request) => {
       const id = request.candidates[1]?.id as string;
