@@ -27,7 +27,7 @@ Aplica una traducción, un ROM hack u otro parche en el navegador. Usa este [par
 
 Conserva tu copia limpia; la necesitarás para la siguiente versión del parche. Un archivo `.bps`, `.ips` o `.ups` es un parche, no un juego: el emulador solo abre la ROM creada al aplicarlo.
 
-¿Aún no tienes archivos? Abre la [práctica guiada](https://rom-weaver.com/apply-rom-patches?guide=apply) y pulsa **Continuar** dos veces para cargar una ROM homebrew y dos parches.
+¿Aún no tienes archivos? Abre la [práctica guiada](https://rom-weaver.com/apply-rom-patches?guide=apply) y pulsa **Usar archivos de práctica** para cargar una ROM homebrew y dos parches.
 
 ## Qué necesitas
 

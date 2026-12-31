@@ -28,8 +28,7 @@ That is all you need to know to start. [How patching works](../explanation/how-p
 ## Step 1: load the practice files
 
 1. Open [guided Apply](https://rom-weaver.com/apply-rom-patches?guide=apply).
-2. Choose **Continue** without adding anything.
-3. Choose **Continue** again.
+2. Choose **Use practice files**.
 
 The tiny homebrew NES ROM (`hello-world.nes`) and two patches appear on the page, and the guide moves to its next tip. Nothing is uploaded, and no commercial game data is involved.
 
@@ -88,7 +87,7 @@ To see the sample files for yourself, choose **Download a test weave** from **Pa
 
 This tutorial is written against the guided sample, so the usual surprises have simple causes:
 
-- **The page was empty when it opened.** That is expected: the guide waits for you to add files. Choose **Continue** twice on the guide card to use the practice files.
+- **The page was empty when it opened.** That is expected: the guide waits for you to add files. Choose **Use practice files** on the guide card.
 - **No guide card appeared.** Open [guided Apply](https://rom-weaver.com/apply-rom-patches?guide=apply) again from this link. On the plain [Apply](https://rom-weaver.com/apply-rom-patches) page, the same guide is **Patch a practice ROM** › **Start a practice run** under the empty drop zone.
 - **The button was greyed out.** Every file has to finish reading and checksumming first. The notice nearest the disabled button always says what it is still waiting for.
 - **The patches were in the other order.** That is valid for this sample. Both patches target the original ROM, so either order produces the same result.

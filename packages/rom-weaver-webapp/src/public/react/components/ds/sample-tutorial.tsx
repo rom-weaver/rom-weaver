@@ -97,6 +97,8 @@ type SampleTutorialStep = {
   /** Document-level selector for a control that sits outside the target but
       belongs to the step - it is lifted clear of the scrim alongside it. */
   lift?: string;
+  /** Names what Continue does on this step, such as loading the practice files. */
+  continueLabel?: string;
   /** Continue waits while this is set: the step needs the reader to do
       something first, such as adding the files every later step looks at. */
   locked?: boolean;
@@ -1136,6 +1138,7 @@ const TutorialCopy = ({
 const TutorialActions = ({
   bodyId,
   busy,
+  continueLabel,
   detailsOpen,
   finalStep,
   firstStep,
@@ -1148,6 +1151,7 @@ const TutorialActions = ({
 }: {
   bodyId: string;
   busy: boolean;
+  continueLabel?: string;
   detailsOpen: boolean;
   finalStep: boolean;
   firstStep: boolean;
@@ -1160,7 +1164,8 @@ const TutorialActions = ({
   waiting: boolean;
 }) => {
   const localizer = useUiLocalizer();
-  const nextLabel = finalStep ? localizer.message("ui.tutorial.done") : localizer.message("ui.tutorial.continue");
+  const nextLabel =
+    continueLabel ?? (finalStep ? localizer.message("ui.tutorial.done") : localizer.message("ui.tutorial.continue"));
   return (
     <>
       <button
@@ -1742,6 +1747,7 @@ const SampleTutorial = ({
             <TutorialActions
               bodyId={bodyId}
               busy={busy}
+              continueLabel={step.continueLabel}
               detailsOpen={detailsOpen}
               finalStep={finalStep}
               foldable={foldable}

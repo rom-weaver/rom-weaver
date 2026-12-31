@@ -7765,6 +7765,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.tutorial.usePractice"
+msgstr "Gunakan berkas latihan"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.tutorial.instructions"
 msgstr ""
 

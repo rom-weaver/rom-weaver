@@ -1291,8 +1291,8 @@ test.each([
 });
 
 test("guided Apply scrolls its first card clear of the dock on a phone", async () => {
-  // The phone drop zone is taller than the screen, and the first card hangs
-  // below it rather than covering its Add files button.
+  // The first card hangs below the phone drop zone rather than covering its
+  // Add files button.
   await page.viewport(390, 844);
   mountWebappRoot({ initialView: "patcher" });
   await expect
@@ -1347,7 +1347,8 @@ test("guided Apply scrolls its first card back on screen when More opens the res
 test("guided Apply scrolls its first card clear of the dock again when the first reveal scroll is cut short", async () => {
   // The browser can drop a smooth scroll and still send scrollend, with the page
   // where it started. That MUST NOT count as the reveal landing.
-  await page.viewport(390, 844);
+  // Short enough that the card needs a scroll to clear the dock.
+  await page.viewport(390, 560);
   const scrollBy = vi.spyOn(window, "scrollBy").mockImplementationOnce(() => {
     window.setTimeout(() => window.dispatchEvent(new Event("scrollend")), 5);
   });
@@ -1374,7 +1375,8 @@ test("guided Apply scrolls its first card clear of the dock again when the first
 test("guided Apply scrolls its card clear of the dock again when the More reveal scroll is cut short", async () => {
   // Scrolling first spends the row's re-reveals, so More's reveal has no budget
   // left to retry with.
-  await page.viewport(390, 844);
+  // Short enough that the opened card needs a scroll to clear the dock.
+  await page.viewport(390, 560);
   mountWebappRoot({ initialView: "patcher" });
   await expect
     .poll(() => document.querySelector(".sample-tutorial-start .sample-tutorial-start-chip"))
@@ -1420,7 +1422,7 @@ test("guided Apply opens no drawers on desktop and keeps its last row and Apply 
   document.querySelector(".sample-tutorial-start-primary").click();
   await expect.poll(() => document.querySelector('.sample-tutorial-dialog[data-step="1"]')).toBeTruthy();
   const guide = document.querySelector(".sample-tutorial-dialog");
-  for (const step of ["2", "3", "4", "5"]) {
+  for (const step of ["3", "4", "5"]) {
     await expect.poll(() => guide.dataset.moving).toBeUndefined();
     guide.querySelector(".sample-tutorial-next").click();
     await expect.poll(() => guide.dataset.step, { timeout: 15000 }).toBe(step);
@@ -1429,8 +1431,8 @@ test("guided Apply opens no drawers on desktop and keeps its last row and Apply 
     // the new one.
     await expect.poll(() => guide.dataset.moving).toBeUndefined();
     await expect.poll(() => document.querySelector(".sample-tutorial-target")).toBeTruthy();
-    // Identify is the other way in, so it frames its search before any files.
-    expect(document.querySelector(".sample-tutorial-target").matches(".identify-search")).toBe(step === "2");
+    // The practice files bring their ROM, so the run passes over Identify.
+    expect(document.querySelector(".sample-tutorial-target .identify-search")).toBeNull();
     // The ROM's Checks opens by itself when the practice weave supplies them.
     const opened = [...document.querySelectorAll(".sample-tutorial-target .cks > .cks-head")].filter(
       (head) =>
@@ -1450,10 +1452,9 @@ test("guided Apply opens no drawers on desktop and keeps its last row and Apply 
   );
 });
 
-test("guided Apply opens no drawers on a phone and shows Identify on its search before any files", async () => {
+test("guided Apply opens no drawers on a phone and shows Identify on its search when only a patch is in", async () => {
   // A phone card folds to its Try it, so no two steps may fold to the same
-  // line; Identify frames the search it explains, which only the empty bench
-  // shows; and an opened drawer - the optional weave job on the last step -
+  // line; Identify frames the ROM step that holds the search it explains; and an opened drawer - the optional weave job on the last step -
   // would stretch its row past the screen.
   await page.viewport(390, 844);
   mountWebappRoot({ initialView: "patcher" });
@@ -1465,6 +1466,12 @@ test("guided Apply opens no drawers on a phone and shows Identify on its search 
   document.querySelector(".sample-tutorial-start-primary").click();
   await expect.poll(() => document.querySelector('.sample-tutorial-dialog[data-step="1"]')).toBeTruthy();
   const guide = document.querySelector(".sample-tutorial-dialog");
+  const transfer = new DataTransfer();
+  transfer.items.add(selectionPatch("early.ips"));
+  const input = document.querySelector("#rom-weaver-input-file-unified");
+  input.files = transfer.files;
+  input.dispatchEvent(new Event("change", { bubbles: true }));
+  await expect.poll(patchNames).toEqual(["early.ips"]);
   await expect.poll(() => guide.dataset.moving).toBeUndefined();
   const tryIts = [];
   for (const step of ["2", "3", "4", "5"]) {
@@ -1474,7 +1481,7 @@ test("guided Apply opens no drawers on a phone and shows Identify on its search 
     await expect.poll(() => guide.dataset.moving).toBeUndefined();
     await expect.poll(() => document.querySelector(".sample-tutorial-target")).toBeTruthy();
     tryIts.push(guide.querySelector(".sample-tutorial-try")?.textContent);
-    expect(document.querySelector(".sample-tutorial-target").matches(".identify-search")).toBe(step === "2");
+    expect(document.querySelector(".sample-tutorial-target .identify-search") !== null).toBe(step === "2");
     expect(guide.querySelector(".sample-tutorial-compare") !== null).toBe(step === "3");
     // The ROM's Checks opens by itself when the practice weave supplies them.
     const opened = [...document.querySelectorAll(".sample-tutorial-target .cks > .cks-head")].filter(

@@ -2,7 +2,7 @@
 
 Terapkan patch terjemahan atau ROM hack ke salinan gim Anda dengan [penerap patch ROM online](https://rom-weaver.com/apply-rom-patches) gratis ini. Tanpa unggahan atau akun.
 
-Belum punya gim siap pakai? Coba [latihan dengan berkas contoh](../../tutorials/first-patch.md) (bahasa Inggris), atau buka [latihan terpandu](https://rom-weaver.com/apply-rom-patches?guide=apply) lalu tekan **Continue** dua kali untuk memuat ROM homebrew dan dua patch.
+Belum punya gim siap pakai? Coba [latihan dengan berkas contoh](../../tutorials/first-patch.md) (bahasa Inggris), atau buka [latihan terpandu](https://rom-weaver.com/apply-rom-patches?guide=apply) lalu tekan **Gunakan berkas latihan** untuk memuat ROM homebrew dan dua patch.
 
 <!-- START doctoc -->
 ## Table of contents

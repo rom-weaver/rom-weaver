@@ -16,14 +16,14 @@ A guided run is a card that walks one browser workflow step by step on homebrew 
 
 | Run                                                                          | Steps | Files                                                            |
 | ---------------------------------------------------------------------------- | ----- | ---------------------------------------------------------------- |
-| [Apply](https://rom-weaver.com/apply-rom-patches?guide=apply)                    | 5     | Waits for you to add files; **Continue** loads `first-weave.zip` |
+| [Apply](https://rom-weaver.com/apply-rom-patches?guide=apply)                    | 5     | Waits for your files; **Use practice files** adds `first-weave.zip` |
 | [Apply cheats](https://rom-weaver.com/apply-rom-patches?guide=apply-cheats)      | 4     | Loads `hello-world.nes`                                          |
 | [Weave](https://rom-weaver.com/weave-rom-patches?guide=weave)                    | 4     | Loads `first-weave.zip`                                          |
 | [Create](https://rom-weaver.com/create-rom-patch?guide=create)               | 5     | Loads `hello-world.nes` and `modified-world.nes`                 |
 | [Create cheats](https://rom-weaver.com/create-rom-patch?guide=create-cheats) | 4     | Loads `hello-world.nes`                                          |
 | [ROM Emulator](https://rom-weaver.com/rom-emulator?guide=play)               | 2     | Loads `hello-world.nes`                                          |
 
-Guided Apply walks through five steps: add your files, optionally search Identify by game name or checksum, check your original ROM (in **Simple** or **Detailed** view), review patches and cheats, and apply. Once you add a ROM or a patch that supplies ROM checks, the Identify search hides and **Continue** skips over it. Pressing **Continue** through the empty starting steps loads `first-weave.zip` automatically. [Your first patch in the browser](../tutorials/first-patch.md) follows this run to a verified checksum.
+Guided Apply walks through five steps: add your files, optionally search Identify by game name or checksum, check your original ROM (in **Simple** or **Detailed** view), review patches and cheats, and apply. With no files in, the first step's button is **Use practice files**; it loads `first-weave.zip` and moves to the ROM. Once you add a ROM or a patch that supplies ROM checks, the Identify search hides and **Continue** skips over it. With only a ROM or only a patch in, pressing **Continue** through the starting steps still loads `first-weave.zip`. [Your first patch in the browser](../tutorials/first-patch.md) follows this run to a verified checksum.
 
 On Apply, Create, and Weave, the **Simple** and **Detailed** buttons switch how much detail each card shows without moving to the next step. On Apply, the comparison refers to the Identify search before files are added and to the Detailed view's **Identify** drawer once a ROM is loaded.
 
@@ -53,7 +53,7 @@ All of these feed **Inputs**, which puts each file on its card.
 | Drop a folder                 | Every file inside, including subfolders; hidden files are skipped                                             |
 | **Add files**                 | The file picker; touch screens show **Tap to choose files**                                                   |
 | Archives                      | ZIP, 7z, RAR, tar, and nested archives; see [container formats](formats.md#container-and-compression-formats) |
-| **Continue** with no files in | Guided Apply only: on the Identify step, loads `first-weave.zip` onto the bench                               |
+| **Use practice files**        | Guided Apply only: on the first step, loads `first-weave.zip` onto the bench                                  |
 | **Try with sample files**     | Adds `first-weave.zip` to an empty page, without a guide                                                      |
 | **Download first-weave.zip**  | The guide card's first step: saves it to add by any route above                                               |
 

@@ -1427,7 +1427,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.apply.tutorial.addFiles.tryIt": msg({
     id: "ui.apply.tutorial.addFiles.tryIt",
-    message: "Add a ROM and at least one patch. No files yet? Press Continue twice to use the practice files.",
+    message: "Add a ROM and at least one patch. No files yet? Use ours: a tiny free game and two patches.",
   }),
   "ui.apply.tutorial.addFiles.readyTryIt": msg({
     id: "ui.apply.tutorial.addFiles.readyTryIt",
@@ -2152,6 +2152,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.tutorial.loadingProgress": msg({ id: "ui.tutorial.loadingProgress", message: "Loading practice files" }),
   "ui.tutorial.loadingTitle": msg({ id: "ui.tutorial.loadingTitle", message: "Loading practice files" }),
   "ui.tutorial.practiceFiles": msg({ id: "ui.tutorial.practiceFiles", message: "Practice files:" }),
+  "ui.tutorial.usePractice": msg({ id: "ui.tutorial.usePractice", message: "Use practice files" }),
   "ui.tutorial.downloadPractice": msg({ id: "ui.tutorial.downloadPractice", message: "Download {file}" }),
   "ui.tutorial.preparing": msg({ id: "ui.tutorial.preparing", message: "Preparing practice files…" }),
   "ui.tutorial.preparingProgress": msg({ id: "ui.tutorial.preparingProgress", message: "Preparing practice files" }),

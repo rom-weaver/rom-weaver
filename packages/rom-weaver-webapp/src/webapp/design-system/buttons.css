@@ -112,6 +112,12 @@
   opacity: 0.45;
   transform: none;
 }
+/* Phones: the first step has nowhere to go back to, and its main button's longer label needs the room. */
+@media (max-width: 640px) {
+  .rw-app .sample-tutorial-dialog[data-step="1"] .sample-tutorial-actions > .btn.ghost {
+    display: none;
+  }
+}
 /* The home hero's picker is the page's one big call to action. `.btn.lg` is in this layer. */
 .rw-app .btn.home-pick {
   min-height: 54px;

@@ -1090,7 +1090,7 @@ msgstr "Adicionar uma ROM"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.addFiles.tryIt"
-msgstr "Adicione uma ROM e pelo menos um patch. Ainda não tem arquivos? Pressione Continuar duas vezes para usar os arquivos de prática."
+msgstr "Adicione uma ROM e pelo menos um patch. Ainda não tem arquivos? Use os nossos: um pequeno jogo gratuito e dois patches."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8001,6 +8001,11 @@ msgstr "Arquivos de prática"
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.practiceFiles"
 msgstr "Arquivos de prática:"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.tutorial.usePractice"
+msgstr "Usar arquivos de prática"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
