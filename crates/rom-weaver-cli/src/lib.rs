@@ -455,7 +455,7 @@ leaves the input as it is."
         )
     )]
     Header(HeaderCommands),
-    /// Old wire tags with no command-line spelling.
+    /// Wire tags with no command-line spelling.
     #[cfg_attr(not(target_arch = "wasm32"), command(skip))]
     Tools(ToolsCommands),
     #[cfg_attr(
