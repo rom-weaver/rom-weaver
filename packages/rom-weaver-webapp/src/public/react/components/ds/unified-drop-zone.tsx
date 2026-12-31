@@ -215,6 +215,7 @@ const UnifiedDropZone = ({
         ),
       }
     : { hintCoarse: localizer.message("ui.drop.tap"), label: addLabel };
+  // The single-file button goes straight to the device, whose last folder is the reason to press it.
   return (
     <StepSection
       className={
@@ -239,6 +240,7 @@ const UnifiedDropZone = ({
         heroAction={localizer.message("ui.drop.addFiles")}
         inputRef={inputRef}
         multiple={multiple}
+        onBrowseSingleStart={onBrowseStart}
         onBrowseStart={(event) => {
           onBrowseStart?.(event);
           server.onClick(event);

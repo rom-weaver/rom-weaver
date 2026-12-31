@@ -2,6 +2,7 @@ import { trackSelectionDelivery } from "../../lib/input/selection-delivery.ts";
 import { appPathHref } from "../app-routes.ts";
 import { useRef, useState, useSyncExternalStore } from "react";
 import { Check, Copy, Download, Server, Terminal, Upload } from "lucide-react";
+import { SingleFilePicker } from "../../public/react/components/ds/single-file-picker.tsx";
 import { useClipboardCopy } from "../../public/react/components/ds/use-clipboard-copy.ts";
 import { useAnyFileAccept } from "../../public/react/use-any-file-accept.ts";
 import { HomeLoom } from "./home-loom.tsx";
@@ -206,6 +207,12 @@ const HomePage = ({ baseUrl, onFiles }: HomePageProps): React.ReactElement => {
                   type="file"
                 />
               </label>
+              <SingleFilePicker
+                accept={anyFileAccept}
+                label="ui.drop.chooseSingle"
+                multiple
+                onFiles={(files, event) => trackSelectionDelivery(event, onFiles?.(files))}
+              />
               {server.dialog}
               <span className="home-drop-hint">{localizer.message("ui.drop.homeDrop")}</span>
               <p className="home-practice">

@@ -125,6 +125,26 @@
   font-size: 1.125rem;
   font-weight: 750;
 }
+/* The second add-files button. Only iPhone and iPad support -webkit-touch-callout, so only they show it,
+   from the first paint of the prerendered page. */
+.rw-app .btn.single-file {
+  display: none;
+  height: auto;
+  min-height: 48px;
+  padding: var(--sp-xs) var(--sp-m);
+  font-size: 0.88rem;
+  background: var(--plate);
+  border-radius: var(--r-m);
+}
+.rw-app .btn.single-file:has(:focus-visible) {
+  outline: 2px solid var(--thread-text);
+  outline-offset: 2px;
+}
+@supports (-webkit-touch-callout: none) {
+  .rw-app .btn.single-file {
+    display: inline-flex;
+  }
+}
 /* The finished run scrolls this button into view (see `RunButton`); the margin is
    what keeps it off the phone dock, which is fixed over the end of the column.
    `--dock-h` is 0 above the dock threshold, so desktop just gets the breathing

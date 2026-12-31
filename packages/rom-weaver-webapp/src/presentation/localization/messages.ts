@@ -2869,6 +2869,8 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.drop.applyBeforeTestTitle": msg({ id: "ui.drop.applyBeforeTestTitle", message: "Apply the patch first?" }),
   "ui.drop.homeChoose": msg({ id: "ui.drop.homeChoose", message: "Choose files" }),
+  "ui.drop.addSingle": msg({ id: "ui.drop.addSingle", message: "Add single file" }),
+  "ui.drop.chooseSingle": msg({ id: "ui.drop.chooseSingle", message: "Choose single file" }),
   "ui.drop.homeDrop": msg({ id: "ui.drop.homeDrop", message: "or drop files here" }),
   "ui.drop.noteApplyFiles": msg({ id: "ui.drop.noteApplyFiles", message: "Open these files in Apply." }),
   "ui.drop.noteApplyFirst": msg({

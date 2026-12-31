@@ -2604,6 +2604,16 @@ msgstr "Escolher arquivos"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.drop.addSingle"
+msgstr "Adicionar um só arquivo"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.chooseSingle"
+msgstr "Escolher um só arquivo"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.docs.chooseChecksumFiles"
 msgstr "Escolher arquivos para calcular o checksum"
 

@@ -6,6 +6,7 @@ import { perfNow, recordDrop } from "../../../../lib/runtime/perf-latency.ts";
 import { InfoToggle } from "../../../../presentation/react/info-toggle.tsx";
 import { useUiLocalizer } from "../../settings-context.tsx";
 import { join } from "./cx.ts";
+import { SingleFilePicker } from "./single-file-picker.tsx";
 
 // Stamp the perceived-latency start for each incoming file so the eventual
 // command can emit a drop -> done measure. Shared by the drop and picker paths.
@@ -210,6 +211,7 @@ const DropZone = ({
   disabled,
   reading: readingLabel,
   onBrowseStart,
+  onBrowseSingleStart,
   onDropStart,
   onFiles,
   id,
@@ -230,6 +232,7 @@ const DropZone = ({
   big?: boolean;
   /** Hero without its own border (the input step already frames it). */
   bare?: boolean;
+  /** Take several files. On iPhone and iPad this also adds a button that picks one. */
   multiple?: boolean;
   accept?: string;
   disabled?: boolean;
@@ -239,6 +242,8 @@ const DropZone = ({
   onDropStart?: () => void;
   /** Fires from the file input's user activation, before the picker opens. */
   onBrowseStart?: (event: MouseEvent<HTMLInputElement>) => void;
+  /** The same for the button that picks one file, which does not fire `onBrowseStart`. */
+  onBrowseSingleStart?: (event: MouseEvent<HTMLInputElement>) => void;
   onFiles: (files: File[]) => void;
   id?: string;
   inputId?: string;
@@ -247,6 +252,7 @@ const DropZone = ({
   const localizer = useUiLocalizer();
   const generatedInputId = useId();
   const anyFileAccept = useAnyFileAccept();
+  const inputAccept = accept ?? anyFileAccept;
   const resolvedInputId = inputId || generatedInputId;
   const [dragging, setDragging] = useState(false);
   const [reading, setReading] = useState(false);
@@ -273,9 +279,8 @@ const DropZone = ({
     };
   }, [dragging]);
 
-  const emit = (list: FileList | null) => {
-    if (!list || list.length === 0) return;
-    const files = Array.from(list);
+  const emit = (files: File[]) => {
+    if (!files.length) return;
     stampDroppedFiles(files, perfNow());
     onDropStart?.();
     onFiles(files);
@@ -289,6 +294,17 @@ const DropZone = ({
       {reading ? <span aria-hidden="true" className="spinner" /> : <Upload aria-hidden="true" />}
       {big ? heroAction : labelBody}
     </span>
+  );
+
+  const singleFilePicker = (
+    <SingleFilePicker
+      accept={inputAccept}
+      disabled={disabled}
+      label="ui.drop.addSingle"
+      multiple={multiple}
+      onBrowseStart={onBrowseSingleStart}
+      onFiles={emit}
+    />
   );
 
   // A <label> wrapping the hidden file input is natively clickable and
@@ -332,6 +348,22 @@ const DropZone = ({
         });
       }}
     >
+      {/* First, so focus reaches it before the single-file button. */}
+      <input
+        accept={inputAccept}
+        aria-label={typeof label === "string" ? label : localizer.message("ui.drop.addFiles")}
+        className="sr-only"
+        disabled={disabled}
+        id={resolvedInputId}
+        multiple={multiple}
+        onClick={onBrowseStart}
+        onChange={(event) => {
+          emit(Array.from(event.currentTarget.files ?? []));
+          event.currentTarget.value = "";
+        }}
+        ref={inputRef}
+        type="file"
+      />
       {lead}
       {big ? (
         <>
@@ -340,6 +372,7 @@ const DropZone = ({
           <div className="fell">
             <span aria-hidden="true" className="fell-thread" />
             {mainNode}
+            {singleFilePicker}
             <span aria-hidden="true" className="fell-thread" />
           </div>
           {/* woven cloth below the fell: the drop instruction, then the format reed */}
@@ -352,23 +385,9 @@ const DropZone = ({
         <>
           {mainNode}
           <DropHints hint={hint} hintCoarse={hintCoarse} />
+          {singleFilePicker}
         </>
       )}
-      <input
-        accept={accept ?? anyFileAccept}
-        aria-label={typeof label === "string" ? label : localizer.message("ui.drop.addFiles")}
-        className="sr-only"
-        disabled={disabled}
-        id={resolvedInputId}
-        multiple={multiple}
-        onClick={onBrowseStart}
-        onChange={(event) => {
-          emit(event.currentTarget.files);
-          event.currentTarget.value = "";
-        }}
-        ref={inputRef}
-        type="file"
-      />
     </label>
   );
 };

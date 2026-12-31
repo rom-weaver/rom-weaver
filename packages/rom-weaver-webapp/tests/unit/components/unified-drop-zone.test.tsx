@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
-import { fireEvent, render } from "@testing-library/react";
+import { act, fireEvent, render } from "@testing-library/react";
+import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { UnifiedDropZone } from "../../../src/public/react/components/ds/unified-drop-zone.tsx";
@@ -162,5 +163,63 @@ describe("UnifiedDropZone", () => {
     const click = vi.spyOn(input, "click");
     fireEvent.click(container.querySelector(".step-head-action") as HTMLButtonElement);
     expect(click).toHaveBeenCalledTimes(1);
+  });
+
+  // CSS shows the button on iPhone and iPad only; single-file-picker.browser.test.js covers that.
+  describe("the single-file button", () => {
+    const zone = (props: Partial<Parameters<typeof UnifiedDropZone>[0]> = {}) => (
+      <UnifiedDropZone
+        accept=".nes"
+        addLabel="Add more"
+        heroLabel="Drop files"
+        heroLabelCoarse="Tap to add files"
+        inputId="zone-input"
+        onFiles={() => undefined}
+        {...props}
+      />
+    );
+    const singleInput = (container: HTMLElement) =>
+      container.querySelector<HTMLInputElement>(".single-file input") as HTMLInputElement;
+
+    it.each([true, false])("is in the static HTML, and hydration changes nothing (empty zone: %s)", async (big) => {
+      const container = document.createElement("div");
+      container.innerHTML = renderToString(zone({ big }));
+      const prerendered = container.innerHTML;
+      expect(container.querySelector(".single-file")?.textContent).toBe("Add single file");
+
+      const onRecoverableError = vi.fn();
+      const root = await act(async () => hydrateRoot(container, zone({ big }), { onRecoverableError }));
+      expect(onRecoverableError).not.toHaveBeenCalled();
+      expect(container.innerHTML).toBe(prerendered);
+      await act(async () => root.unmount());
+    });
+
+    it("takes one file beside a picker that takes several", () => {
+      const { container } = render(zone());
+      expect(container.querySelector<HTMLInputElement>("#zone-input")?.multiple).toBe(true);
+      expect(singleInput(container).multiple).toBe(false);
+      expect(singleInput(container).accept).toBe(".nes");
+    });
+
+    it("is left out of a zone that takes one file", () => {
+      const { container } = render(zone({ multiple: false }));
+      expect(container.querySelector(".single-file")).toBeNull();
+    });
+
+    it("hands over picks from both buttons in order", () => {
+      const picks: string[][] = [];
+      const { container } = render(zone({ onFiles: (files) => picks.push(files.map((file) => file.name)) }));
+      const several = container.querySelector("#zone-input") as HTMLInputElement;
+      fireEvent.change(singleInput(container), { target: { files: [new File(["a"], "game.nes")] } });
+      fireEvent.change(several, { target: { files: [new File(["b"], "hack.ips"), new File(["c"], "font.ips")] } });
+      fireEvent.change(singleInput(container), { target: { files: [new File(["d"], "last.ips")] } });
+      expect(picks).toEqual([["game.nes"], ["hack.ips", "font.ips"], ["last.ips"]]);
+    });
+
+    it("is disabled with the zone", () => {
+      const { container } = render(zone({ disabled: true }));
+      expect(container.querySelector(".single-file")?.getAttribute("aria-disabled")).toBe("true");
+      expect(singleInput(container).disabled).toBe(true);
+    });
   });
 });

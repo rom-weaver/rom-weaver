@@ -2415,6 +2415,16 @@ msgstr "Pilih berkas"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.drop.addSingle"
+msgstr "Tambahkan satu berkas"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.chooseSingle"
+msgstr "Pilih satu berkas"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.docs.chooseChecksumFiles"
 msgstr "Pilih berkas untuk dihitung checksum-nya"
 
