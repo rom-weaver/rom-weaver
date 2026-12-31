@@ -2,7 +2,7 @@
 
 The webapp top bar shows the build version tag and an offline-status icon button, alongside theme, accent, and settings controls.
 
-The Apply, Create, Weave, and Trim headers show the active worker thread count.
+In **Detailed** view, the Apply, Create, Weave, and Trim headers show the active worker thread count.
 
 <a id="webapp-masthead-metadata"></a>
 

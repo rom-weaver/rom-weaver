@@ -195,6 +195,13 @@ impl CliApp {
         {
             descriptor.source_checksum_variants =
                 Self::source_checksum_variants(patch.get("endpoints"));
+            // An armored xdelta declares its source digest in the application header.
+            if let Some(blake3) = patch.get("source_blake3").and_then(Value::as_str) {
+                descriptor.source_checksum_variants.push(BTreeMap::from([(
+                    String::from("blake3"),
+                    blake3.to_string(),
+                )]));
+            }
             if let Some(format) = patch.get("format").and_then(Value::as_str) {
                 descriptor.format = format.to_string();
             } else if let Some(format) = report.format.clone() {

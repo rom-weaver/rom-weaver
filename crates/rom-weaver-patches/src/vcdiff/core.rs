@@ -312,9 +312,15 @@ impl PatchHandler for VcdiffPatchHandler {
             Some(100.0),
             None,
         );
+        let armor_source = patch
+            .app_header
+            .as_deref()
+            .and_then(|header| parse_armor_hashes(header).source);
         report.details = Some(json!({
             "patch": {
                 "format": self.descriptor.name,
+                // Not an `endpoints` entry: the chain planner does not hash with BLAKE3.
+                "source_blake3": armor_source,
                 "minimum_source_size": minimum_source_size,
                 "record_count": patch.windows.len(),
                 "source_window_count": source_windows,

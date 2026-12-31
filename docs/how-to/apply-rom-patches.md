@@ -71,7 +71,7 @@ Keep your clean copy. You need it for the next version of the patch.
 
 ## Apply multiple patches in order
 
-Patches run top to bottom. Set **Applies to** on each patch to choose what it changes:
+Patches run top to bottom. Set **Applies to** on each patch to choose what it changes. The first enabled patch always reads the original ROM, so **Simple** view shows the menu from the next patch on:
 
 - Keep **Automatic** so rom-weaver figures out which file each patch expects.
 - Choose **Original ROM** for the clean source.

@@ -50,6 +50,8 @@ type PatchCardProps = {
   /** The loaded weave's name for the ROM this run needs. */
   expectedRomName?: string;
   handleProps: ReorderHandleProps;
+  /** An enabled patch sits above this one, so there is a patch output to run on. */
+  hasEarlierPatch: boolean;
   /** An earlier enabled patch writes to this patch's implicit target lane. */
   hasImplicitPredecessor: boolean;
   index: number;
@@ -288,6 +290,7 @@ const PatchRunOptions = ({
 const PatchCardControls = ({
   basisChoice,
   basisDisabled,
+  hasEarlierPatch,
   hasImplicitPredecessor,
   index,
   inert,
@@ -306,6 +309,7 @@ const PatchCardControls = ({
   PatchCardProps,
   | "basisChoice"
   | "basisDisabled"
+  | "hasEarlierPatch"
   | "hasImplicitPredecessor"
   | "index"
   | "isDisabled"
@@ -320,16 +324,21 @@ const PatchCardControls = ({
   | "stripDisabled"
 > & { inert: boolean; status: ReturnType<typeof resolvePatchCardStatus> }) => {
   const localizer = useUiLocalizer();
+  const { detailedViewEnabled = false } = useRomWeaverSettings();
   const showRunOptions = !(staging || isDisabled || item.dcp);
+  // With no patch above it, the ROM is the only input, so Simple leaves the target out.
+  // A weave that names a patch output keeps it, so a bad reference stays fixable.
+  const hasTargetChoice = hasEarlierPatch || (!!meta?.input && "patch" in meta.input);
+  // A DCP runs alone on the whole disc: the engine picks the data track, and it has no
+  // header, byte order, chain basis, or checks to choose.
+  const showRunsOn = !(staging || item.dcp) && (detailedViewEnabled || hasTargetChoice);
   return (
     <span className="patch-card-meta-controls" inert={inert}>
       {onTogglePatch ? (
         <PatchEnableToggle disabled={isDisabled} fileName={item.fileName} onToggle={() => onTogglePatch(index)} />
       ) : null}
       <PatchAuthoredMeta index={index} meta={meta} />
-      {/* A DCP runs alone on the whole disc: the engine picks the data track, and it has no
-              header, byte order, chain basis, or checks to choose. */}
-      {staging || item.dcp ? null : (
+      {showRunsOn ? (
         <PatchRunsOnSelect
           basis={basisChoice}
           disabled={basisDisabled || !!item.optionsDisabled}
@@ -343,7 +352,7 @@ const PatchCardControls = ({
           predecessors={predecessors}
           previousBasisAvailable={previousBasisAvailable}
         />
-      )}
+      ) : null}
       {showRunOptions ? (
         <PatchRunOptions
           index={index}
@@ -373,6 +382,7 @@ const PatchCard = ({
   chainChip,
   expectedRomName,
   handleProps,
+  hasEarlierPatch,
   hasImplicitPredecessor,
   index,
   orderIndex = index,
@@ -451,6 +461,7 @@ const PatchCard = ({
         <PatchCardControls
           basisChoice={basisChoice}
           basisDisabled={basisDisabled}
+          hasEarlierPatch={hasEarlierPatch}
           hasImplicitPredecessor={hasImplicitPredecessor}
           index={index}
           inert={menuOpen}

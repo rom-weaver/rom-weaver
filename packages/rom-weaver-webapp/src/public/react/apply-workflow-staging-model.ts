@@ -235,6 +235,27 @@ const getPatchValidationDetails = (patch: ApplyWorkflowPatchState) => {
   };
 };
 
+/** Formats whose only checks on the source are the ones their parse reports. APSGBA, APS and
+ * the Paper Mario format check the ROM in ways the report leaves out, so they are not listed. */
+const REPORTS_SOURCE_CHECKSUMS = new Set([
+  "BDF/BSDIFF40",
+  "DPS",
+  "EBP",
+  "GDIFF",
+  "IPS",
+  "IPS32",
+  "PAT",
+  "PPF",
+  "VCDIFF",
+  "XDELTA",
+]);
+
+/** True only when a parsed patch is known to declare no checksum. An unparsed patch is unknown. */
+const declaresNoChecksum = (requirements: ApplyWorkflowPatchState["requirements"]) =>
+  !!requirements?.format &&
+  REPORTS_SOURCE_CHECKSUMS.has(requirements.format.toUpperCase()) &&
+  !(requirements.hasSourceChecksums || requirements.sourceCrc32 || requirements.targetCrc32);
+
 const toPatchStageInfo = (
   patch: ApplyWorkflowPatchState | undefined,
   originalName: string,
@@ -281,6 +302,7 @@ const toPatchStageInfo = (
     n64AutoMode: patch.n64Resolution?.mode,
     n64ByteOrderChoice: patch.n64ByteOrderChoice,
     n64SourceOrder: patch.n64Resolution?.sourceOrder,
+    noChecksum: declaresNoChecksum(patch.requirements),
     id: patch.id,
     order,
     parentCompressions: patch.parentCompressions,
