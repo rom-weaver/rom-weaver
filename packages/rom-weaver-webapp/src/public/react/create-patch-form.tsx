@@ -1361,7 +1361,12 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
 
   const createFileInputAccept = getFileInputAcceptAttributes();
   // The selvage status strip mirrors this workflow's job state.
-  useWorkbenchActivity(workflowIdRef.current, { busy, completed: !!completedOutput, queued: createQueued });
+  useWorkbenchActivity(workflowIdRef.current, {
+    busy,
+    completed: !!completedOutput,
+    queued: createQueued,
+    tool: "create patch",
+  });
 
   // Switching the naming source discards any hand-typed name: the toggle picks
   // which automatic name is used, and a manual name would hide the result.

@@ -299,7 +299,13 @@ const useCombinedPatch = ({
       </>
     ),
   };
-  useWorkbenchActivity(useId(), { busy, completed: Boolean(completed), queued: false, saving: isSavingAgain });
+  useWorkbenchActivity(useId(), {
+    busy,
+    completed: Boolean(completed),
+    queued: false,
+    saving: isSavingAgain,
+    tool: "combined patch",
+  });
   return {
     busy,
     done: Boolean(completed),

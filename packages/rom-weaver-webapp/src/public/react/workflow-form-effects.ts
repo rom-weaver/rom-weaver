@@ -128,6 +128,8 @@ type WorkbenchActivityOptions = {
   busy: boolean;
   queued: boolean;
   completed: boolean;
+  /** The readable name the log records for this form's runs. */
+  tool: string;
   /** The run only saves its finished output again, so it is not reported as a new run. */
   saving?: boolean;
 };
@@ -141,13 +143,13 @@ type WorkbenchActivityOptions = {
  */
 const useWorkbenchActivity = (
   workflowId: string,
-  { busy, queued, completed, saving = false }: WorkbenchActivityOptions,
+  { busy, queued, completed, saving = false, tool }: WorkbenchActivityOptions,
 ) => {
   useEffect(() => {
-    if (busy || queued) setWorkbenchActivity(workflowId, { saving, state: "running" });
-    else if (completed) setWorkbenchActivity(workflowId, { state: "done" });
+    if (busy || queued) setWorkbenchActivity(workflowId, { saving, state: "running", tool });
+    else if (completed) setWorkbenchActivity(workflowId, { state: "done", tool });
     else setWorkbenchActivity(workflowId, { state: "idle" });
-  }, [workflowId, busy, queued, completed, saving]);
+  }, [workflowId, busy, queued, completed, saving, tool]);
   useEffect(
     () => () => {
       setWorkbenchActivity(workflowId, { state: "idle" });

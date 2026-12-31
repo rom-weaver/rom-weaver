@@ -1377,7 +1377,7 @@ const EmulatorTestView = ({
   // An app update reloads a hidden page that reports no activity. That would end a load that is still running, and
   // lose a held save that only this page has.
   const loadActivity = loadActivityOf(busy || sampleLoading, pendingSave);
-  useEffect(() => setWorkbenchActivity(TEST_ACTIVITY_KEY, { state: loadActivity }), [loadActivity]);
+  useEffect(() => setWorkbenchActivity(TEST_ACTIVITY_KEY, { state: loadActivity, tool: "test" }), [loadActivity]);
   useEffect(() => () => setWorkbenchActivity(TEST_ACTIVITY_KEY, { state: "idle" }), []);
 
   useEffect(

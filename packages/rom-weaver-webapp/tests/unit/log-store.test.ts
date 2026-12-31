@@ -361,4 +361,18 @@ describe("steps in the log", () => {
     setHidden(false);
     expect(messages().at(-1)).toBe("page shown again");
   });
+
+  it("stores what a hidden page logs, although no frame comes", async () => {
+    const { logging } = await load();
+    await vi.runOnlyPendingTimersAsync();
+    // A hidden page is given no frame.
+    vi.stubGlobal("requestAnimationFrame", () => 0);
+    // Leaves a frame pending from before the page was hidden.
+    logging.logStep("run", "extract: running");
+    setHidden(true);
+    logging.logStep("run", "extract: failed");
+    await vi.runOnlyPendingTimersAsync();
+    expect(localStorage.getItem("currentLog")).toContain("extract: failed");
+    setHidden(false);
+  });
 });

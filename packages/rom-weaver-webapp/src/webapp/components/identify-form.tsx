@@ -1,6 +1,6 @@
 import { RotateCcw, Stamp } from "lucide-react";
 import { memo, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { setWorkbenchActivity } from "../../lib/activity-store.ts";
+import { setWorkbenchActivity, type WorkbenchActivityUpdate } from "../../lib/activity-store.ts";
 import { createLogger } from "../../lib/logging.ts";
 import {
   IDENTIFY_STATUS_LABEL,
@@ -176,7 +176,7 @@ const getIdentifyActivity = ({
   entries: IdentifyEntry[];
   error: string;
   unavailable: boolean;
-}): Parameters<typeof setWorkbenchActivity>[1] => {
+}): WorkbenchActivityUpdate => {
   if (busyEntry) return { stage: busyEntry.stage || "Identify ROM", state: "running" };
   if (error) return { state: "failed" };
   const settled = entries.filter((entry) => entry.result);
@@ -653,7 +653,10 @@ const IdentifyForm = ({
   const result = only?.result ?? null;
   const unavailable = entries.some((entry) => entry.result?.status === "unavailable");
   useEffect(() => {
-    setWorkbenchActivity(IDENTIFY_ACTIVITY_KEY, getIdentifyActivity({ busyEntry, entries, error, unavailable }));
+    setWorkbenchActivity(IDENTIFY_ACTIVITY_KEY, {
+      ...getIdentifyActivity({ busyEntry, entries, error, unavailable }),
+      tool: "identify",
+    });
   }, [busyEntry, entries, error, unavailable]);
 
   useEffect(

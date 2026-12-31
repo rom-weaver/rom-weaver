@@ -834,6 +834,7 @@ const ChecksumForm = ({ pageDrop }: ChecksumFormProps) => {
     setAlgorithms((previous) => (on ? [...previous, algorithm] : previous.filter((entry) => entry !== algorithm)));
 
   useWorkbenchActivity(workflowIdRef.current, {
+    tool: "checksum",
     busy,
     completed: files.length > 0,
     queued: false,

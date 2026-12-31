@@ -184,6 +184,8 @@ const push = (record: LogRecord) => {
   if (persistChars > PERSIST_MAX_CHARS * 2) dropOldestPersistLines(isPersistSizeAllowed);
   snapshotDirty = true;
   scheduleFlush();
+  // A hidden page gets no frame, so its lines are stored without one.
+  if (typeof document !== "undefined" && document.hidden) persistCurrentLogWhenDue();
 };
 
 /* Rust `tracing` lines ride inside log messages ("2026-…Z TRACE

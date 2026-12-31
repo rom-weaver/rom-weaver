@@ -384,7 +384,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
       hasOutput: !!output,
       staging: false,
     });
-    setWorkbenchActivity("save-editor", { state });
+    setWorkbenchActivity("save-editor", { state, tool: "save editor" });
   }, [busy, document, error, output, source]);
   useEffect(() => () => setWorkbenchActivity("save-editor", { state: "idle" }), []);
   useEffect(

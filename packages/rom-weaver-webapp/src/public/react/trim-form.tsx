@@ -1115,7 +1115,7 @@ function TrimPatchForm(props: TrimPatchFormProps) {
   );
 
   // The selvage status strip mirrors this workflow's job state.
-  useWorkbenchActivity(workflowIdRef.current, { busy, completed: !!completedOutput, queued: trimQueued });
+  useWorkbenchActivity(workflowIdRef.current, { busy, completed: !!completedOutput, queued: trimQueued, tool: "trim" });
 
   const createOutputModel = (): TrimPatchFormViewModel["output"] => ({
     action: (
