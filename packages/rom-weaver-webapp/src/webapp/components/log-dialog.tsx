@@ -39,6 +39,7 @@ import { listBrowserOpfs } from "../../storage/browser/browser-opfs-cleanup.ts";
 import { LOG_LEVELS, type LogLevel } from "../../types/logging.ts";
 import { getActiveBrowserVirtualFiles, type BrowserVirtualFile } from "../../workers/protocol/browser-virtual-files.ts";
 import type { BrowserOpfsEntry } from "../../workers/protocol/browser-opfs-worker-client.ts";
+import { formatCopyLine, formatTimestamp, renderLine } from "../log-lines.ts";
 import { formatLogReportHeader } from "../log-report.ts";
 import { getLastSessionEntries, getLogEntries, type LogStoreEntry, subscribeLogEntries } from "../log-store.ts";
 import { APP_VERSION, COMMITS_SINCE_VERSION, COMMIT_HASH, DIRTY_HASH, GIT_BRANCH } from "../build-version.ts";
@@ -96,11 +97,6 @@ const PREVIEW_STATE_LABELS: Record<RuntimeState, string> = {
 const normalizeLevel = (value: string | undefined): LogLevel =>
   value && (LOG_LEVELS as readonly string[]).includes(value) ? (value as LogLevel) : "warn";
 
-const formatTimestamp = (iso: string) => {
-  const timePart = iso.split("T")[1] || iso;
-  return timePart.replace("Z", "").slice(0, 12);
-};
-
 // Limit rendered detail text so a large log entry does not fill the view.
 // The JSON serialization itself still processes the whole detail object.
 const MAX_DETAILS_CHARS = 4096;
@@ -128,21 +124,7 @@ const formatDetails = (details: LogStoreEntry["details"]) => {
   }
 };
 
-// Filter capped UI lines to avoid repeated large serialization; copy and download retain full details.
-const renderLine = (entry: LogStoreEntry, detailsText: string) =>
-  `${formatTimestamp(entry.timestamp)} ${entry.level.toUpperCase().padEnd(5)} ${entry.namespace}: ${entry.message}${detailsText ? ` ${detailsText}` : ""}`;
-
-const serializeDetails = (details: LogStoreEntry["details"]): string => {
-  if (!details || Object.keys(details).length === 0) return "";
-  try {
-    return JSON.stringify(details);
-  } catch {
-    return "";
-  }
-};
-
 const formatLine = (entry: LogStoreEntry) => renderLine(entry, formatDetails(entry.details));
-const formatCopyLine = (entry: LogStoreEntry) => renderLine(entry, serializeDetails(entry.details));
 
 const formatOpfsSize = (size: number | undefined) => (size === undefined ? "—" : `${size.toLocaleString()} B`);
 type StorageEntry = BrowserOpfsEntry & { virtual?: boolean };

@@ -2849,6 +2849,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.channel.prPreview": msg({ id: "ui.channel.prPreview", message: "Pull request preview" }),
   "ui.common.close": msg({ id: "ui.common.close", message: "Close" }),
   "ui.common.copy": msg({ id: "ui.common.copy", message: "Copy" }),
+  "ui.common.copyDetails": msg({ id: "ui.common.copyDetails", message: "Copy details" }),
   "ui.common.cancel": msg({ id: "ui.common.cancel", message: "Cancel" }),
   "ui.common.dismiss": msg({ id: "ui.common.dismiss", message: "Dismiss" }),
   "ui.common.retry": msg({ id: "ui.common.retry", message: "Retry" }),

@@ -302,7 +302,13 @@ const EntryErrors = ({
   <>
     {entries.map((entry) =>
       entry.error ? (
-        <Notice key={entry.id} level="error" onDismiss={() => onDismiss(entry.id)} onRetry={() => onRetry(entry)}>
+        <Notice
+          copyDetails
+          key={entry.id}
+          level="error"
+          onDismiss={() => onDismiss(entry.id)}
+          onRetry={() => onRetry(entry)}
+        >
           {entries.length > 1 ? `${entry.file.name}: ${entry.error}` : entry.error}
         </Notice>
       ) : null,

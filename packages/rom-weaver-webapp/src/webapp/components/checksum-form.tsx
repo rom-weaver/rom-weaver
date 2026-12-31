@@ -1033,7 +1033,13 @@ const ChecksumForm = ({ pageDrop }: ChecksumFormProps) => {
         </StepSection>
       )}
       {errors.map((entry) => (
-        <Notice key={entry.id} level="error" onDismiss={entry.dismissError} onRetry={() => void entry.calculate()}>
+        <Notice
+          copyDetails
+          key={entry.id}
+          level="error"
+          onDismiss={entry.dismissError}
+          onRetry={() => void entry.calculate()}
+        >
           {entry.error}
         </Notice>
       ))}

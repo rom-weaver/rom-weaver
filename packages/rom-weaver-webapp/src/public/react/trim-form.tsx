@@ -111,7 +111,7 @@ const TrimNotice = ({
   onRetry?: () => void;
 }) =>
   message ? (
-    <Notice id={id} level={level} onDismiss={onDismiss} onRetry={onRetry}>
+    <Notice copyDetails id={id} level={level} onDismiss={onDismiss} onRetry={onRetry}>
       {message}
     </Notice>
   ) : null;

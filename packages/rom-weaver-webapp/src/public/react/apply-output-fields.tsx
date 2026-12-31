@@ -263,6 +263,7 @@ const ApplyErrorNotice = ({
   if (!notice?.visible) return null;
   return (
     <Notice
+      copyDetails
       id="rom-weaver-row-error-message"
       level={notice.level === "warning" ? "warn" : "error"}
       onDismiss={notice.dismissible ? () => noticeController?.dismiss?.() : undefined}

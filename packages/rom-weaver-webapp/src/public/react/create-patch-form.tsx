@@ -507,6 +507,7 @@ const renderCreateOutputNotice = ({
   if (message && messagePlacement === "output") {
     return (
       <Notice
+        copyDetails
         id="patch-builder-row-error-message"
         level={errorCode === "AMBIGUOUS_SELECTION" ? "warn" : "error"}
         onDismiss={isDismissible ? onDismiss : undefined}

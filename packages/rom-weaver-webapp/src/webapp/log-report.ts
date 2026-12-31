@@ -1,6 +1,9 @@
+import { getLogLevel } from "../lib/logging.ts";
 import type { LogLevel } from "../types/logging.ts";
 import { CHANNEL_BADGE } from "./build-channel.ts";
 import { APP_VERSION, COMMIT_HASH, COMMITS_SINCE_VERSION, DIRTY_HASH } from "./build-version.ts";
+import { formatCopyLine } from "./log-lines.ts";
+import { getLogEntries } from "./log-store.ts";
 import { readPwaState } from "./pwa/pwa-state.ts";
 
 const describeBuild = () => {
@@ -33,4 +36,14 @@ const formatLogReportHeader = ({
     ...(lastVisit ? ["This log is from the last visit. That visit may have used another version."] : []),
   ].join("\n");
 
-export { formatLogReportHeader };
+/** Enough lines to show what came before an error, and few enough to paste in a message. */
+const ERROR_REPORT_LINES = 50;
+
+/** What **Copy details** on an error gives: the app and device, the error as shown, and the newest log lines. */
+const formatErrorReport = (message: string): string => {
+  const entries = getLogEntries().slice(-ERROR_REPORT_LINES);
+  const header = formatLogReportHeader({ logLevel: getLogLevel(), startedAt: entries[0]?.timestamp });
+  return [header, `Error: ${message.trim()}`, entries.map(formatCopyLine).join("\n")].filter(Boolean).join("\n\n");
+};
+
+export { formatErrorReport, formatLogReportHeader };

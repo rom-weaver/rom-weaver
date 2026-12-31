@@ -216,7 +216,13 @@ export const SaveConverter = ({ hidden, onHandOver, onSessionChange, pageDrop }:
                 view="save-editor"
               />
             }
-            secondary={error ? <Notice level="error">{error}</Notice> : null}
+            secondary={
+              error ? (
+                <Notice copyDetails level="error">
+                  {error}
+                </Notice>
+              ) : null
+            }
             startOver={<StartOverButton disabled={busy} onStartOver={startOver} show={!!result} />}
             title={localizer.message("ui.apply.outputOptions.output")}
             woven={!!result}

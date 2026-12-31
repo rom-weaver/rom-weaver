@@ -16,6 +16,7 @@ export const SectionNotice = ({
   if (!state.visible) return null;
   return (
     <Notice
+      copyDetails
       id={id}
       level={state.level === "warning" ? "warn" : "error"}
       onDismiss={state.dismissible ? onDismiss : undefined}

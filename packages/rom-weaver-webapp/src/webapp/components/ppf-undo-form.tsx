@@ -489,7 +489,7 @@ const PpfUndoForm = ({ onSessionChange, pageDrop }: PpfUndoFormProps) => {
               startOver={<StartOverButton disabled={locked} show={!!output} />}
             />
             {error ? (
-              <Notice level="error" onDismiss={() => setError("")} onRetry={runOrDownload}>
+              <Notice copyDetails level="error" onDismiss={() => setError("")} onRetry={runOrDownload}>
                 {error}
               </Notice>
             ) : null}
