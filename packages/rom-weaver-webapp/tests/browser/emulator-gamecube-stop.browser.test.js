@@ -57,8 +57,8 @@ const unusedMemory = (state) => {
 };
 
 /**
- * Lists each state buffer the app frees. The core frees its own at the next state, and a second free corrupts its
- * memory, which crashes the game or the browser only now and then.
+ * Lists each state buffer the app frees. The core frees its own at the next state.
+ * A second free corrupts its memory, which crashes the game or browser now and then.
  */
 const watchStateFrees = (core) => {
   const { _free, _save_state_info } = core;
