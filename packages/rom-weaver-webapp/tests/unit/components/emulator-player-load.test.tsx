@@ -3,10 +3,12 @@
 import { runInNewContext } from "node:vm";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { configureLogger } from "../../../src/lib/logging.ts";
 import { createEmulatorDocument } from "../../../src/public/react/components/emulator-document.ts";
 import { addEntry, disposeEntry, getEmulatorSessionState } from "../../../src/public/react/emulator-session-store.ts";
 import { EmulatorTestView } from "../../../src/public/react/emulator-test-view.tsx";
 import { RomWeaverSettingsProvider } from "../../../src/public/react/settings-context.tsx";
+import type { LogRecord } from "../../../src/types/logging.ts";
 
 vi.mock("../../../src/public/react/emulator-game-urls.ts", () => ({
   createEmulatorGameUrl: () => "blob:game",
@@ -117,6 +119,7 @@ describe("the Emulator page", () => {
     cleanup();
     for (const { id } of getEmulatorSessionState().entries) disposeEntry(id);
     vi.restoreAllMocks();
+    configureLogger({ sink: null });
   });
   const load = (id: string) =>
     act(async () =>
@@ -166,5 +169,21 @@ describe("the Emulator page", () => {
     await tell("one", "player-loaded");
     expect(screen.queryByText(SLOW)).toBeNull();
     expect(frame.isConnected).toBe(true);
+  });
+
+  it("logs a failed load, and an error that repeats only once", async () => {
+    const records: LogRecord[] = [];
+    configureLogger({ sink: (record) => records.push(record) });
+    render(
+      <RomWeaverSettingsProvider settings={{}}>
+        <EmulatorTestView />
+      </RomWeaverSettingsProvider>,
+    );
+    await load("one");
+    await tell("one", "player-load-failed");
+    await tell("one", "core-error");
+    await tell("one", "core-error");
+    const logged = records.filter(({ namespace }) => namespace === "emulator").map(({ message }) => message);
+    expect(logged).toEqual(["the player could not load its files", "The emulator could not start this game."]);
   });
 });
