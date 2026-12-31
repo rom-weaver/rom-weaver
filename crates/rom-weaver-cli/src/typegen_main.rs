@@ -862,6 +862,25 @@ fn threaded_tools_paths(root: &clap::Command, config: &ts_rs::Config) -> Vec<Str
     paths.iter().map(|tag| format!("tools/{tag}")).collect()
 }
 
+/// The `name/subtype` tags of one command family that take `threads`.
+fn threaded_subtype_paths(name: &str, command: &clap::Command, subtypes: &[String]) -> Vec<String> {
+    let mut paths = Vec::new();
+    for subtype in subtypes {
+        // No clap subcommand, so add its path here. It takes `threads` as its siblings do.
+        if name == "header" && subtype == "n64-byte-order" {
+            paths.push(format!("{name}/{subtype}"));
+            continue;
+        }
+        let subcommand = command
+            .find_subcommand(subtype)
+            .unwrap_or_else(|| panic!("command tag `{name}/{subtype}` has no clap subcommand"));
+        if takes_threads(subcommand) {
+            paths.push(format!("{name}/{subtype}"));
+        }
+    }
+    paths
+}
+
 /// Command paths whose arguments take `threads`, read from the CLI definition so
 /// the browser clamps and injects budgets for exactly the commands that accept one.
 fn threaded_commands_value() -> Value {
@@ -892,19 +911,7 @@ fn threaded_commands_value() -> Value {
         if takes_threads(command) {
             paths.push(name);
         } else if let Some((_, subtypes)) = nested.iter().find(|(family, _)| *family == name) {
-            for subtype in subtypes {
-                // No clap subcommand, so add its path here. It takes `threads` as its siblings do.
-                if name == "header" && subtype == "n64-byte-order" {
-                    paths.push(format!("{name}/{subtype}"));
-                    continue;
-                }
-                let subcommand = command.find_subcommand(subtype).unwrap_or_else(|| {
-                    panic!("command tag `{name}/{subtype}` has no clap subcommand")
-                });
-                if takes_threads(subcommand) {
-                    paths.push(format!("{name}/{subtype}"));
-                }
-            }
+            paths.extend(threaded_subtype_paths(&name, command, subtypes));
         }
     }
     paths.sort();
