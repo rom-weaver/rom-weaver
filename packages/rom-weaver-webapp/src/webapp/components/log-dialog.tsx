@@ -41,7 +41,14 @@ import { getActiveBrowserVirtualFiles, type BrowserVirtualFile } from "../../wor
 import type { BrowserOpfsEntry } from "../../workers/protocol/browser-opfs-worker-client.ts";
 import { formatLogReportHeader } from "../log-report.ts";
 import { getLastSessionEntries, getLogEntries, type LogStoreEntry, subscribeLogEntries } from "../log-store.ts";
-import { APP_VERSION, COMMITS_SINCE_VERSION, COMMIT_HASH, DIRTY_HASH, GIT_BRANCH } from "../build-version.ts";
+import {
+  APP_VERSION,
+  COMMIT_DISTANCE_LABEL,
+  COMMIT_HASH,
+  COMMIT_LABEL,
+  DIRTY_HASH,
+  GIT_BRANCH,
+} from "../build-version.ts";
 import { CHANNEL_BADGE } from "../build-channel.ts";
 import { GITHUB_URL } from "../project-links.ts";
 import {
@@ -425,18 +432,19 @@ const StatusRows = ({
 
 /** Version, commit, branch, channel or PR, and environment of the running build. */
 const BuildFacts = ({ localizer }: { localizer: Localizer }) => {
-  const distance =
-    typeof COMMITS_SINCE_VERSION === "number" && COMMITS_SINCE_VERSION > 0 ? `+${COMMITS_SINCE_VERSION}` : "";
   const rows: Array<[string, React.ReactNode]> = [
     [
       localizer.message("ui.status.version"),
-      <span className="status-build-id" key="version">{`v${APP_VERSION}${distance}${DIRTY_HASH ? "*" : ""}`}</span>,
+      <span
+        className="status-build-id"
+        key="version"
+      >{`v${APP_VERSION}${COMMIT_DISTANCE_LABEL}${DIRTY_HASH ? "*" : ""}`}</span>,
     ],
     [
       localizer.message("ui.status.commit"),
       COMMIT_HASH ? (
         <a href={`${GITHUB_BASE}/commit/${COMMIT_HASH}`} key="commit" rel="noreferrer" target="_blank">
-          <code>{`${COMMIT_HASH.slice(0, 8)}${DIRTY_HASH ? "*" : ""}`}</code>
+          <code>{COMMIT_LABEL}</code>
         </a>
       ) : (
         "—"
@@ -984,14 +992,21 @@ const logDownloadName = (showingOpfs: boolean, showingPrevious: boolean) => {
 };
 
 /** The text Copy all and Download hand over for whichever listing the body is showing. */
-const logExportText = (
-  showingOpfs: boolean,
-  entries: readonly LogStoreEntry[],
-  opfsEntries: readonly StorageEntry[],
-  report: { lastVisit: boolean; logLevel: LogLevel },
-): string => {
+const logExportText = ({
+  entries,
+  lastVisit,
+  logLevel,
+  opfsEntries,
+  showingOpfs,
+}: {
+  entries: readonly LogStoreEntry[];
+  lastVisit: boolean;
+  logLevel: LogLevel;
+  opfsEntries: readonly StorageEntry[];
+  showingOpfs: boolean;
+}): string => {
   if (showingOpfs) return opfsEntries.map(formatOpfsEntry).join("\n");
-  const header = formatLogReportHeader({ ...report, startedAt: entries[0]?.timestamp });
+  const header = formatLogReportHeader({ lastVisit, logLevel, startedAt: entries[0]?.timestamp });
   return `${header}\n\n${entries.map(formatCopyLine).join("\n")}`;
 };
 
@@ -1950,7 +1965,13 @@ const LogDialog = ({
   const exportText = useMemo(
     () =>
       showingExport
-        ? logExportText(tab === "storage", visible, visibleOpfs, { lastVisit: showingPrevious, logLevel: currentLevel })
+        ? logExportText({
+            entries: visible,
+            lastVisit: showingPrevious,
+            logLevel: currentLevel,
+            opfsEntries: visibleOpfs,
+            showingOpfs: tab === "storage",
+          })
         : "",
     [currentLevel, showingExport, showingPrevious, tab, visible, visibleOpfs],
   );
