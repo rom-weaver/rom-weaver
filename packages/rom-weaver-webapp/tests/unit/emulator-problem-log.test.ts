@@ -37,7 +37,9 @@ describe("the problems of a player's frame", () => {
     player.console.error("Could not load the state", "bad size");
     player.console.log("a core's own chatter");
 
-    expect(player.lines("warn")).toEqual([expect.stringMatching(/^\[emulator\] Could not save the state Error: quota/)]);
+    expect(player.lines("warn")).toEqual([
+      expect.stringMatching(/^\[emulator\] Could not save the state Error: quota/),
+    ]);
     expect(player.lines("error")).toEqual(["[emulator] Could not load the state bad size"]);
     expect(player.frame.warn).toHaveBeenCalledExactlyOnceWith("Could not save the state", reason);
     expect(player.frame.error).toHaveBeenCalledOnce();
