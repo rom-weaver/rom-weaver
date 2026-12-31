@@ -596,6 +596,64 @@ const createReportCoreErrors = (gameId: string) => `
 const coreErrorsScript = (gameName: string, options: EmulatorDocumentOptions) => `
     <script>${createReportCoreErrors(options.saveId || gameName)}</script>`;
 
+/** Caps the lines one player adds to the app log, by count and length. */
+const FORWARDED_LINES = 200;
+const FORWARDED_LINE_CHARS = 4000;
+
+/**
+ * Copies the frame's problems to the page's console, which the app log reads.
+ * It MUST run first, before other scripts throw or wrap the console.
+ */
+const FORWARD_PLAYER_ERRORS = `
+      (() => {
+        const counts = new Map();
+        let full = false;
+        const withoutBytes = (_key, value) =>
+          value && typeof value.byteLength === 'number' ? '[' + value.byteLength + ' bytes]' : value;
+        const describe = (value) => {
+          if (typeof value === 'string') return value;
+          if (!value || typeof value.message !== 'string') return String(JSON.stringify(value, withoutBytes));
+          // Chrome's stack starts with the message. Safari and Firefox leave it out.
+          const stack = value.stack || '';
+          if (stack && stack.includes(value.message)) return stack;
+          // Not String(value): an ErrorEvent or a plain object gives "[object ...]".
+          const heading = [value.name, value.message].filter(Boolean).join(': ');
+          return (heading + '\\n' + stack).trim();
+        };
+        const describeReadable = (value) => {
+          try {
+            return describe(value);
+          } catch {
+            return '[unreadable]';
+          }
+        };
+        const send = (level, values) => {
+          // A failure to report MUST NOT stop the player.
+          try {
+            const page = window.parent;
+            const line = values.map(describeReadable).join(' ').split(page.location.origin).join('').slice(0, ${FORWARDED_LINE_CHARS});
+            const count = (counts.get(line) || 0) + 1;
+            if (count === 1 && counts.size >= ${FORWARDED_LINES}) {
+              if (!full) page.console.warn('[emulator] The player reported more problems. The log leaves them out.');
+              full = true;
+              return;
+            }
+            counts.set(line, count);
+            if (!/^10*$/.test(count)) return;
+            page.console[level]('[emulator] ' + line + (count > 1 ? ' (' + count + ' times)' : ''));
+          } catch {}
+        };
+        for (const level of ['warn', 'error']) {
+          const print = console[level];
+          console[level] = function (...values) {
+            print.apply(console, values);
+            send(level, values);
+          };
+        }
+        window.addEventListener('error', (event) => send('error', ['Uncaught', event.error || event.message]));
+        window.addEventListener('unhandledrejection', (event) => send('error', ['Unhandled rejection:', event.reason]));
+      })();`;
+
 /** A slow connection MUST NOT end a load. Past this limit, the page only says that it takes long. */
 const PLAYER_LOAD_SLOW_SECONDS = 120;
 
@@ -1799,6 +1857,7 @@ const createEmulatorDocument = (
   </head>
   <body>
     <div id="game"></div>
+    <script>${FORWARD_PLAYER_ERRORS}</script>
     <script>
       try {
         if (navigator.audioSession) navigator.audioSession.type = 'playback';

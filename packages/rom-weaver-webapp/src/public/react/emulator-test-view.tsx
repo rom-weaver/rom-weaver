@@ -104,6 +104,7 @@ import {
 } from "./emulator-test-view-parts.tsx";
 import { resolveGuidedSampleHref } from "./guided-sample-start.ts";
 import { useRomWeaverAssetBaseUrl, useRomWeaverSettings, useUiLocalizer } from "./settings-context.tsx";
+import { createLogger } from "../../lib/logging.ts";
 import { getErrorCode } from "../../presentation/errors.ts";
 import type { RemoteEntry } from "../../lib/remote/remote-directory.ts";
 import { rememberRemoteKept } from "../../lib/remote/remote-kept.ts";
@@ -125,6 +126,8 @@ import { usePlayerStatus } from "./use-player-status.ts";
 import type { PageFileDrop } from "./public-types.ts";
 import { usePageDropForwarder } from "./workflow-form-effects.ts";
 import { guideLink, WORKFLOW_GUIDES } from "./workflow-guides.ts";
+
+const logger = createLogger("emulator");
 
 const TEST_COMPANION_ACCEPT = TEST_COMPANION_EXTENSIONS.map((extension) => `.${extension}`).join(",");
 
@@ -640,6 +643,22 @@ const useCurrentGame = () => {
   return { currentGame, currentGameId, currentIdentity, loadedGameRef };
 };
 
+/**
+ * Puts what the page reports in the app log. A save that fails every second is logged once. `usePlayerStatus` logs why
+ * a player ended.
+ */
+const useEmulatorProblemLog = (error: EmulatorError | null, isLoadSlow: boolean, core: string | null | undefined) => {
+  const { code, detail, summary } = error ?? {};
+  // A ref, because another game's core MUST NOT log the last load again.
+  const coreRef = useLatestRef(core);
+  useEffect(() => {
+    if (summary) logger.error(summary, { code, detail });
+  }, [code, detail, summary]);
+  useEffect(() => {
+    if (isLoadSlow) logger.warn("the player takes long to load", { core: coreRef.current });
+  }, [coreRef, isLoadSlow]);
+};
+
 /** Builds the MSU-1 pack for the running game once its audio tracks are waiting. */
 const useMsu1Pack = ({
   currentGameId,
@@ -915,9 +934,11 @@ const EmulatorTestView = ({
     savePreviewRevision,
   });
 
-  const playerStatus = usePlayerStatus({ frameRef: iframeRef, gameUrl, saveId });
+  const loadedCore = coreOfGame(currentGame);
+  const playerStatus = usePlayerStatus({ core: loadedCore, frameRef: iframeRef, gameUrl, saveId });
   // Nothing moves until EmulatorJS has loaded. The page says so when that takes long.
   const [isLoadSlow, setLoadSlow] = useState(false);
+  useEmulatorProblemLog(error, isLoadSlow, loadedCore);
   useEffect(() => {
     if (!(gameUrl && saveId)) return undefined;
     const handlePlayerLoad = (event: MessageEvent<unknown>) => {

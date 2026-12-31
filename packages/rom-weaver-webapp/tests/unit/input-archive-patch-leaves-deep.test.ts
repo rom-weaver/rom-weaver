@@ -74,9 +74,10 @@ describe("nested patch archive leaf resolution", () => {
       archive,
       [
         descriptor("/work/operations/123e4567-e89b-12d3-a456-426614174000/nested/first.ips", "first.ips", {
+          archivePath: ["nested.zip"],
           sidecarOrder: 2,
         }),
-        descriptor("/work/nested/second.bps", "second.bps", { sidecarOrder: 1 }),
+        descriptor("/work/nested/second.bps", "second.bps", { archivePath: ["nested.zip"], sidecarOrder: 1 }),
       ] as never,
       [
         output("/work/operations/123e4567-e89b-12d3-a456-426614174000/nested/first.ips"),
@@ -90,7 +91,7 @@ describe("nested patch archive leaf resolution", () => {
     expect(leaves).toHaveLength(2);
     expect(leaves[0]).toMatchObject({
       candidate: {
-        breadcrumbs: ["patches.zip", "nested"],
+        breadcrumbs: ["patches.zip", "nested.zip"],
         fileName: "first.ips",
         id: expect.stringContaining("input-3-"),
         path: "/work/operations/123e4567-e89b-12d3-a456-426614174000/nested/first.ips",
@@ -99,13 +100,13 @@ describe("nested patch archive leaf resolution", () => {
       file: first,
       parentCompressions: [
         { depth: 0, decompressionTimeMs: 12, fileName: "patches.zip", kind: "archive" },
-        { depth: 1, fileName: "nested", kind: "archive" },
+        { depth: 1, fileName: "nested.zip", kind: "archive" },
       ],
       sidecarOrder: 2,
     });
     expect(leaves[1]?.parentCompressions).toEqual([
       { depth: 0, decompressionTimeMs: 12, fileName: "patches.zip", kind: "archive" },
-      { depth: 1, fileName: "nested", kind: "archive" },
+      { depth: 1, fileName: "nested.zip", kind: "archive" },
     ]);
     expect(mocks.attachIngestPatchRequirements).toHaveBeenCalledTimes(2);
 

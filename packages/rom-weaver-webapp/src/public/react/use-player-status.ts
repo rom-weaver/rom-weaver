@@ -1,8 +1,9 @@
 import { type RefObject, useEffect, useState } from "react";
 import { createLogger } from "../../lib/logging.ts";
 import { type PlayerMessage, readPlayerMessage } from "./emulator-player-message.ts";
+import { useLatestRef } from "./use-latest-ref.ts";
 
-const logger = createLogger("emulator-player-status");
+const logger = createLogger("emulator");
 
 type FailReason =
   /** The core refused the game. */
@@ -56,29 +57,55 @@ const readStatus = ({ kind, message, percent, reason, step }: PlayerMessage): Pl
   }
 };
 
+const END_LOG_LINES: Readonly<Record<FailReason, string>> = {
+  core: "The emulator could not start this game.",
+  download: "the player could not download the emulator",
+  game: "the emulator refused the game",
+  loader: "the player could not load its files",
+  start: "the player failed while it was starting",
+};
+
+const endLogLine = (status: PlayerStatus) => {
+  if (status.phase === "crashed") return "the game stopped working";
+  return status.phase === "failed" ? END_LOG_LINES[status.reason] : undefined;
+};
+
 const isPlayerOver = (status: PlayerStatus | undefined) => status?.phase === "failed" || status?.phase === "crashed";
 
 /** What the current player says about its start and its end. A new game URL means a new player. */
 const usePlayerStatus = ({
+  core,
   frameRef,
   gameUrl,
   saveId,
 }: {
+  /** Named in the app log. */
+  core: string | null | undefined;
   frameRef: RefObject<HTMLIFrameElement | null>;
   gameUrl: string | null;
   saveId: string | undefined;
 }): PlayerStatus | undefined => {
   const [status, setStatus] = useState<PlayerStatus>();
+  const coreRef = useLatestRef(core);
   useEffect(() => {
     if (!(gameUrl && saveId)) return undefined;
     let over = false;
+    // A player can repeat itself. Each kind of end is logged once.
+    const logged = new Set<string>();
+    const logEnd = (next: PlayerStatus) => {
+      const line = endLogLine(next);
+      if (!line || logged.has(line)) return;
+      logged.add(line);
+      logger.error(line, { core: coreRef.current, detail: next.phase === "failed" ? next.detail : undefined });
+    };
     const receive = (event: MessageEvent<unknown>) => {
       const data = readPlayerMessage(event, frameRef.current, saveId);
       const next = data && readStatus(data);
+      if (!next) return;
+      logEnd(next);
       // The first end is the cause. What a dead player says after it is not.
-      if (!next || over) return;
+      if (over) return;
       over = isPlayerOver(next);
-      if (over) logger.warn("the player ended", next);
       setStatus(next);
     };
     window.addEventListener("message", receive);
@@ -86,7 +113,7 @@ const usePlayerStatus = ({
       window.removeEventListener("message", receive);
       setStatus(undefined);
     };
-  }, [frameRef, gameUrl, saveId]);
+  }, [coreRef, frameRef, gameUrl, saveId]);
   return gameUrl ? status : undefined;
 };
 

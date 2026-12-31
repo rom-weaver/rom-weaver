@@ -154,9 +154,8 @@ describe("LogDialog", () => {
     expect(onOpenWhatsNew).toHaveBeenCalledTimes(1);
   });
 
-  it("opens on Settings, mounts the panel there, and offers Defaults and Save", () => {
+  it("opens on Settings, mounts the panel there, and offers Defaults", () => {
     const onRestoreDefaults = vi.fn();
-    const onSaveSettings = vi.fn();
     const { container, getByRole } = render(
       <RomWeaverSettingsProvider settings={{}}>
         <LogDialog
@@ -164,7 +163,6 @@ describe("LogDialog", () => {
           onClose={() => undefined}
           onLevelChange={() => undefined}
           onRestoreDefaults={onRestoreDefaults}
-          onSaveSettings={onSaveSettings}
           open
           settingsPanel={<div className="settings-panel-stub" />}
         />
@@ -178,8 +176,6 @@ describe("LogDialog", () => {
 
     fireEvent.click(getByRole("button", { name: "Defaults" }));
     expect(onRestoreDefaults).toHaveBeenCalledTimes(1);
-    fireEvent.click(getByRole("button", { name: "Save" }));
-    expect(onSaveSettings).toHaveBeenCalledTimes(1);
   });
 
   it("keeps update reload in the banner instead of duplicating it on Status", () => {

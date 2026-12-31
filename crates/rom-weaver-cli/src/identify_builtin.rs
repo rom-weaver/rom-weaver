@@ -1014,10 +1014,14 @@ fn install_group_archive(database_dir: &Path, group: &str, archive: &[u8]) -> Re
         fs::rename(database_dir, &backup)?;
     }
     if let Err(error) = fs::rename(&install, database_dir) {
-        if backup.exists() {
-            let _ = fs::rename(&backup, database_dir);
-        }
         let _ = fs::remove_dir_all(&stage);
+        if backup.exists() {
+            return Err(super::path_access::restore_backup(
+                &backup,
+                database_dir,
+                error,
+            ));
+        }
         return Err(error.into());
     }
     if backup.exists()
@@ -1186,7 +1190,7 @@ pub(super) fn install_all(database_dir: &Path, from: Option<&Path>) -> Result<us
     }
     if let Err(error) = fs::rename(&stage, &target) {
         if backup.exists() {
-            let _ = fs::rename(&backup, &target);
+            return Err(super::path_access::restore_backup(&backup, &target, error));
         }
         return Err(error.into());
     }

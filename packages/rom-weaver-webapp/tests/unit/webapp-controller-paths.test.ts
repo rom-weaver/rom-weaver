@@ -63,7 +63,6 @@ const createController = ({
     onApplySettings: vi.fn(),
     onConfirmViewLeave,
     onCreatorViewRequested,
-    onFocusField: vi.fn(),
     onLocalizationChange: vi.fn(),
     storage,
   });
@@ -74,12 +73,17 @@ beforeEach(() => {
 });
 
 describe("hasDraftSettingsChanges", () => {
-  it("is false for an untouched draft and true once a field differs", () => {
+  it("is false once a valid edit saves and true while a field is not valid", () => {
     const controller = createController();
 
     expect(controller.hasDraftSettingsChanges()).toBe(false);
 
     controller.updateDraftSetting("fixChecksum", !getDefaultSettings().fixChecksum);
+
+    expect(controller.getState().settings.fixChecksum).toBe(!getDefaultSettings().fixChecksum);
+    expect(controller.hasDraftSettingsChanges()).toBe(false);
+
+    controller.updateDraftSetting("rvzBlockSize", "not-a-size");
 
     expect(controller.hasDraftSettingsChanges()).toBe(true);
   });
@@ -104,6 +108,20 @@ describe("reloadPersistedSettings", () => {
     expect(controller.reloadPersistedSettings()).toBe(before);
   });
 
+  it("drops a held save when another tab saved newer settings", () => {
+    const storage = createStorage();
+    const controller = createController({ storage });
+    controller.setAccent("woad");
+    controller.setDetailedViewEnabled(true);
+    persistExternalSettings(storage, { fixChecksum: !getDefaultSettings().fixChecksum });
+
+    controller.reloadPersistedSettings();
+    controller.flushSettings();
+
+    const saved = JSON.parse(storage.getItem(LOCAL_STORAGE_SETTINGS_ID) ?? "{}");
+    expect(saved.common?.accent).toBeUndefined();
+  });
+
   it("adopts the persisted settings wholesale when the draft is untouched", () => {
     const storage = createStorage();
     const controller = createController({ storage });
@@ -119,7 +137,7 @@ describe("reloadPersistedSettings", () => {
   it("keeps the edited draft field while taking every other one from storage", () => {
     const storage = createStorage();
     const controller = createController({ storage });
-    controller.updateDraftSetting("rvzBlockSize", "262144");
+    controller.updateDraftSetting("rvzBlockSize", "not-a-size");
     persistExternalSettings(storage, { fixChecksum: !getDefaultSettings().fixChecksum, rvzBlockSize: 524288 });
 
     controller.reloadPersistedSettings();
@@ -128,7 +146,7 @@ describe("reloadPersistedSettings", () => {
     expect(state.settings.rvzBlockSize).toBe(524288);
     expect(state.settings.fixChecksum).toBe(!getDefaultSettings().fixChecksum);
     // The field the user was editing survives the reload; every untouched one follows storage.
-    expect(state.draftSettings.rvzBlockSize).toBe("262144");
+    expect(state.draftSettings.rvzBlockSize).toBe("not-a-size");
     expect(state.draftSettings.fixChecksum).toBe(state.settings.fixChecksum);
   });
 });
@@ -439,11 +457,12 @@ describe("localized tool routes", () => {
     expect(JSON.parse(storage.getItem(LOCAL_STORAGE_SETTINGS_ID) ?? "{}").common?.language).toBe("de");
 
     controller.setDetailedViewEnabled(true);
+    controller.flushSettings();
     expect(JSON.parse(storage.getItem(LOCAL_STORAGE_SETTINGS_ID) ?? "{}").common?.language).toBe("de");
 
     controller.openSettings();
     controller.updateDraftSetting("weavePackage", "rom");
-    expect(controller.saveDraftSettings()).toBe(true);
+    controller.flushSettings();
     expect(controller.getState().settings).toMatchObject({ language: "es", weavePackage: "rom" });
     expect(JSON.parse(storage.getItem(LOCAL_STORAGE_SETTINGS_ID) ?? "{}").common?.language).toBe("de");
   });
@@ -456,7 +475,6 @@ describe("localized tool routes", () => {
 
     controller.openSettings();
     controller.updateDraftSetting("language", "pt-br");
-    expect(controller.saveDraftSettings()).toBe(true);
 
     expect(window.location.pathname).toBe("/pt-br/apply-rom-patches");
     expect(controller.getState().settings.language).toBe("pt-br");
