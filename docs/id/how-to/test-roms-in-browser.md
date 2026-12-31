@@ -33,7 +33,7 @@ Untuk Dreamcast atau Sega CD, Anda memerlukan emulator untuk konsol itu. Mengonv
 
 1. Buka [Emulator ROM](https://rom-weaver.com/rom-emulator).
 2. Letakkan ROM Anda di **Load a game**, atau pilih area itu untuk memilih berkas. ZIP atau 7z juga bisa—jika berisi beberapa gim, pilih satu. Lembar `.cue` dan berkas trek `.bin`-nya dihitung sebagai satu pilihan.
-3. Bila pemutar menampilkan **START GAME**, pilih tombol itu.
+3. Bila pemutar menampilkan **Play**, pilih tombol itu.
 4. Gunakan bilah kontrol di samping gim untuk menyimpan, memuat, atau membuka **Menu**. **Menu** menjeda gim; pilih **Resume** untuk kembali.
 
 **Menu** memiliki bagian **Play**, **Save states**, **In-game save**, **Picture**, **Capture**, **Controls**, **Cheats**, dan **Core options**. **Find a setting** mencari di semua bagian itu.

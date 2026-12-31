@@ -358,4 +358,4 @@ const useStoppedGame = ({
 };
 
 export type { StoppedGame };
-export { takePlayerState, useStoppedGame };
+export { readHasInGameSave, takePlayerState, useStoppedGame };

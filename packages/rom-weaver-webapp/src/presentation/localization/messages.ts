@@ -972,6 +972,23 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message: "The in-game save could not be stored.",
   }),
   "ui.player.stopped.startOver": msg({ id: "ui.player.stopped.startOver", message: "Start from the beginning" }),
+  "ui.player.crashed.title": msg({ id: "ui.player.crashed.title", message: "The game stopped working" }),
+  "ui.player.crashed.saved": msg({ id: "ui.player.crashed.saved", message: "Your last in-game save is kept." }),
+  "ui.player.crashed.startAgain": msg({ id: "ui.player.crashed.startAgain", message: "Start again" }),
+  "ui.player.failed.title": msg({ id: "ui.player.failed.title", message: "This game didn't start" }),
+  "ui.player.failed.game": msg({
+    id: "ui.player.failed.game",
+    message: "The {system} emulator can't read {fileName}. The file may be damaged, or for another system.",
+  }),
+  "ui.player.failed.core": msg({ id: "ui.player.failed.core", message: "The emulator could not start this game." }),
+  "ui.player.failed.download": msg({ id: "ui.player.failed.download", message: "The emulator didn't download" }),
+  "ui.player.failed.start": msg({
+    id: "ui.player.failed.start",
+    message: "The emulator ran into a problem while it was starting.",
+  }),
+  "ui.player.loading.download": msg({ id: "ui.player.loading.download", message: "Downloading the {system} emulator" }),
+  "ui.player.loading.start": msg({ id: "ui.player.loading.start", message: "Starting the game" }),
+  "ui.player.loading.unpack": msg({ id: "ui.player.loading.unpack", message: "Unpacking the {system} emulator" }),
   "ui.player.stopFailed.summary": msg({ id: "ui.player.stopFailed.summary", message: "The game is still running." }),
   "ui.player.stopFailed.detail": msg({
     id: "ui.player.stopFailed.detail",
@@ -1189,7 +1206,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.test.playerFailed.detail": msg({
     id: "ui.test.playerFailed.detail",
-    message: "Check your connection, then select Stop and load the game again.",
+    message: "Check your connection, then try again.",
   }),
   "ui.test.playerSlow.summary": msg({
     id: "ui.test.playerSlow.summary",

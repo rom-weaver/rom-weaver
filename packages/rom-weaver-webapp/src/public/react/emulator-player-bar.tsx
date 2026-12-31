@@ -185,6 +185,8 @@ type EmulatorPlayerBarProps = {
   fullscreen: boolean;
   /** The screen is a touch screen, which gets fewer buttons. */
   touch: boolean;
+  /** The player failed or crashed. It takes no commands. */
+  dead?: boolean;
   /** Set while the game is stopped and has no player. */
   stopped: boolean;
   canResume: boolean;
@@ -225,6 +227,7 @@ const EmulatorPlayerBar = ({
   storageEnabled,
   fullscreen,
   touch,
+  dead = false,
   stopped,
   canResume,
   onStop,
@@ -249,7 +252,8 @@ const EmulatorPlayerBar = ({
     scopeRef.current = next;
     setScopeState(next);
   }, []);
-  const [player, setPlayer] = useState<EmulatorPlayerState>();
+  const [reportedPlayer, setPlayer] = useState<EmulatorPlayerState>();
+  const player = dead ? undefined : reportedPlayer;
   const [slots, setSlots] = useState<EmulatorStateSlot[]>([]);
   // A player reports only once its game has started. Each new player has a bar of its own.
   const isRunning = player !== undefined && !stopped;
@@ -505,7 +509,7 @@ const EmulatorPlayerBar = ({
   }, [localizer, recording, showToast]);
 
   useFullscreenIdle({
-    active: fullscreen && !(menuOpen || stopped || player?.paused),
+    active: fullscreen && !(menuOpen || dead || stopped || player?.paused),
     frameRef,
     saveId,
     shellRef,

@@ -43,7 +43,7 @@ If you need a practice file, open [guided ROM Emulator](https://rom-weaver.com/r
 
 1. Open [ROM Emulator](https://rom-weaver.com/rom-emulator).
 2. Drop your ROM onto **Load a game**, or select that area to choose a file. A ZIP or 7z works too—if it holds several games, choose one. A `.cue` sheet and its `.bin` track files count as one choice.
-3. If the player shows **START GAME**, select it.
+3. If the player shows **Play**, select it.
 4. Use the control bar beside the game to save, load, or open **Menu**. Menu pauses the game. Select **Resume** to go back.
 
 The game pauses when you switch away or lock the screen, and carries on when you return. If Safari stays silent after that, tap once. On iPhone and iPad, the game keeps its sound in silent mode.

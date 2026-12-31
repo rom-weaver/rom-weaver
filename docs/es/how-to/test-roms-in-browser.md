@@ -33,7 +33,7 @@ Para GameCube puedes añadir una imagen de disco o un programa independiente de 
 
 1. Abre el [Emulador de ROM](https://rom-weaver.com/rom-emulator).
 2. Suelta una ROM en **Load a game** o selecciona esa zona para elegir un archivo. También sirve un ZIP o 7z: si contiene varios juegos, elige uno. Una hoja `.cue` y sus archivos de pista `.bin` cuentan como una sola opción.
-3. Si el reproductor muestra **START GAME**, selecciónalo. En dispositivos táctiles puede hacer falta ese toque antes de reproducir.
+3. Si el reproductor muestra **Jugar**, selecciónalo. En dispositivos táctiles puede hacer falta ese toque antes de reproducir.
 4. Usa la barra de control bajo el juego, o encima en un dispositivo táctil. **Menú** pausa el juego y se abre a un lado. Selecciona **Continuar** o **Menú** otra vez para volver.
 
 El menú tiene las secciones **Juego**, **Estados guardados**, **Partida guardada**, **Imagen**, **Captura**, **Controles**, **Trucos** y **Opciones del núcleo**. Un reproductor estrecho elige la sección de una lista. **Buscar un ajuste** busca en todas ellas.

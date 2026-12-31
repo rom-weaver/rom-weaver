@@ -96,7 +96,8 @@ type EmulatorPlayerCommand =
 const PLAYER_CONTROLS_STYLE = `
       html.rw-native-controls #game .ejs_menu_bar,html.rw-native-controls #game .ejs_context_menu{display:none!important}
       html.rw-native-controls #game .ejs_virtualGamepad_open{display:none!important}
-      #game .ejs_virtualGamepad_parent{display:none!important}`;
+      #game .ejs_virtualGamepad_parent{display:none!important}
+      #game .ejs_start_button,#game .ejs_loading_text,html:not(.rw-native-controls) #game .ejs_menu_bar{visibility:hidden!important}`;
 
 /** The EmulatorJS buttons the app's bar and menu replace or have no use for. */
 const HIDDEN_PLAYER_BUTTONS = [

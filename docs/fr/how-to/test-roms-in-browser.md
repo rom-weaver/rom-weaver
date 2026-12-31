@@ -35,7 +35,7 @@ Les jeux PlayStation 2 et Saturn utilisent des micrologiciels de démarrage int�
 
 1. Ouvrez l'[Émulateur ROM](https://rom-weaver.com/rom-emulator).
 2. Déposez une ROM sur **Load a game**, ou sélectionnez cette zone pour choisir un fichier. Une archive ZIP ou 7z fonctionne aussi ; si elle contient plusieurs jeux, choisissez-en un. Une feuille `.cue` et ses fichiers de pistes `.bin` comptent comme un seul choix.
-3. Si le lecteur affiche **START GAME**, sélectionnez-le. Sur les appareils tactiles, un appui peut être nécessaire avant la lecture.
+3. Si le lecteur affiche **Play**, sélectionnez-le. Sur les appareils tactiles, un appui peut être nécessaire avant la lecture.
 4. Utilisez la barre de contrôle à côté du jeu pour sauvegarder, charger ou ouvrir **Menu**. **Menu** met le jeu en pause. Sélectionnez **Resume**, ou **Menu** à nouveau, pour revenir.
 
 **Menu** contient les sections **Play**, **Save states**, **In-game save**, **Picture**, **Capture**, **Controls**, **Cheats** et **Core options**. **Find a setting** parcourt toutes ces sections.

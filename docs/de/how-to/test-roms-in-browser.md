@@ -35,7 +35,7 @@ Für Dreamcast oder Sega CD brauchst du einen Emulator für diese Konsole. PlayS
 
 1. Öffne den [ROM-Emulator](https://rom-weaver.com/rom-emulator).
 2. Lege deine ROM auf **Load a game** ab oder wähle den Bereich aus, um eine Datei zu wählen. Ein ZIP- oder 7z-Archiv funktioniert auch – enthält es mehrere Spiele, wähle eines aus. Eine `.cue`-Datei und ihre `.bin`-Track-Dateien zählen als eine Auswahl.
-3. Wenn der Player **START GAME** zeigt, wähle es aus.
+3. Wenn der Player **Spielen** zeigt, wähle es aus.
 4. Nutze die Steuerleiste neben dem Spiel zum Sichern, Laden oder Öffnen von **Menü**. **Menü** pausiert das Spiel; wähle **Weiter**, um zurückzukehren.
 
 Das Menü enthält die Bereiche **Spielen**, **Speicherstände**, **Spielstand**, **Bild**, **Aufnahme**, **Steuerung**, **Cheats** und **Core-Optionen**. **Suchen** durchsucht alle Bereiche.

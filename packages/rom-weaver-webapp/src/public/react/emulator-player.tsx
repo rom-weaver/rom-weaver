@@ -32,6 +32,7 @@ import { prepareEmulatorAudioContext } from "./emulator-audio-context.ts";
 import { useCloseConfirm } from "./emulator-close-confirm.tsx";
 import { EmulatorPlayerBar } from "./emulator-player-bar.tsx";
 import { padSystem, type PadSystem } from "./emulator-pad-layouts.ts";
+import { PlayerStatusView } from "./emulator-player-status-view.tsx";
 import { PlayerToastView, useIsToastBehindMenu, type usePlayerToast } from "./emulator-player-toast.tsx";
 import { PlayerTitleRow } from "./emulator-player-title.tsx";
 import type { EmulatorSessionEntry } from "./emulator-session-store.ts";
@@ -40,6 +41,7 @@ import { StoppedView } from "./emulator-stopped-view.tsx";
 import { useRomWeaverSettings } from "./settings-context.tsx";
 import { PlayerPlaceholder } from "./emulator-test-view-parts.tsx";
 import { usePlayerMenu } from "./use-player-menu.ts";
+import { isPlayerOver, type PlayerStatus } from "./use-player-status.ts";
 
 const THEME_COLORS = {
   dark: { backgroundColor: "#13120f", backgroundInk: "#edf0f5" },
@@ -200,6 +202,8 @@ type EmulatorPlayerProps = {
   identity: ReturnType<typeof createEmulatorGameIdentity>;
   iframeRef: RefObject<HTMLIFrameElement | null>;
   msu1Files: Record<string, string> | undefined;
+  /** The way out of a game that the core refused. */
+  onChooseRom: () => void;
   onFrameLoad: () => void;
   onRestartPlayer: () => void;
   onToggleFullscreen: () => void;
@@ -210,6 +214,7 @@ type EmulatorPlayerProps = {
   onImportSave: (file: File) => void;
   onRestartWithSave: () => void;
   playerToast: ReturnType<typeof usePlayerToast>;
+  playerStatus: PlayerStatus | undefined;
   pseudoFullscreen: boolean;
   registerFrame: RefCallback<HTMLIFrameElement>;
   savePreviewRevision: number;
@@ -235,6 +240,7 @@ const EmulatorPlayer = ({
   identity,
   iframeRef,
   msu1Files,
+  onChooseRom,
   onFrameLoad,
   onRestartPlayer,
   onToggleFullscreen,
@@ -243,6 +249,7 @@ const EmulatorPlayer = ({
   onImportSave,
   onRestartWithSave,
   playerToast,
+  playerStatus,
   pseudoFullscreen,
   registerFrame,
   savePreviewRevision,
@@ -360,7 +367,25 @@ const EmulatorPlayer = ({
           </div>
           {stopped ? (
             <StoppedView onResume={stoppedGame.resume} onStartOver={stoppedGame.startOver} stopped={stopped} />
-          ) : null}
+          ) : (
+            <PlayerStatusView
+              game={{ core, fileName: game.fileName, wii }}
+              onChooseRom={onChooseRom}
+              onPlay={() => {
+                const frame = iframeRef.current;
+                prepareEmulatorAudioContext(identity.gameName);
+                // EmulatorJS starts from its own button, which stays hidden.
+                frame?.contentDocument?.querySelector<HTMLElement>(".ejs_start_button")?.click();
+                frame?.focus({ preventScroll: true });
+              }}
+              onRestart={() => {
+                prepareEmulatorAudioContext(identity.gameName);
+                onRestartPlayer();
+              }}
+              saveId={identity.saveId}
+              status={playerStatus}
+            />
+          )}
           {/* A message lies just under the copy row, so it never moves a button. */}
           <div className="emulator-player-notes">
             <div className="emulator-offer-slot" ref={offerSlotRef} />
@@ -374,6 +399,7 @@ const EmulatorPlayer = ({
         </div>
         <EmulatorPlayerBar
           canResume={Boolean(stopped?.resume)}
+          dead={isPlayerOver(playerStatus)}
           frameRef={iframeRef}
           fullscreen={fullscreen}
           game={menuGame}

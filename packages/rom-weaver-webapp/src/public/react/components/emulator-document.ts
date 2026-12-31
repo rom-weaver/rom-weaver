@@ -16,6 +16,7 @@ import { TAKE_CORE_STATE_SCRIPT } from "./emulator-core-state.ts";
 import { NGP_FLASH_SCRIPT } from "./emulator-ngp-flash.ts";
 import { HIDE_PLAYER_BUTTONS, PLAYER_CONTROLS_STYLE, createPlayerControlsScript } from "./emulator-player-controls.ts";
 import { TAG_PLAYER_SETTINGS } from "./emulator-player-menu-script.ts";
+import { createPlayerStatusScript } from "./emulator-player-status-script.ts";
 import { SAVE_CHECK_SCRIPT } from "./emulator-save-check.ts";
 import {
   coreKeepsSaveList,
@@ -601,7 +602,7 @@ const PLAYER_LOAD_SLOW_SECONDS = 120;
 /**
  * Until `loader.js` has put a player on `window.EJS_emulator`, the frame is black. EmulatorJS reports a file it
  * could not load only on the console. This tells the page about that. It also reports a load in which no file has
- * arrived for a long time. The player shows its own errors from then on. The script MUST run before `loader.js`.
+ * arrived for a long time. The player status script reports later failures. This script MUST run before `loader.js`.
  */
 const createReportPlayerLoad = (gameId: string) => `
       (() => {
@@ -1276,7 +1277,8 @@ const playerConfigScript = (gameName: string) => `
       // EmulatorJS creates its own context after the activation has expired.
       const romWeaverAudioBridge = window.parent !== window ? window.parent.__romWeaverEmulatorAudio : null;
       const romWeaverHasPreparedAudio = !!romWeaverAudioBridge && romWeaverAudioBridge.hasPrepared(${toScriptString(gameName)});
-      EJS_startOnLoaded = !(navigator.maxTouchPoints > 0) || romWeaverHasPreparedAudio;${HIDE_PLAYER_BUTTONS}`;
+      const romWeaverStartsUntapped = !!romWeaverAudioBridge && romWeaverAudioBridge.startsUntapped();
+      EJS_startOnLoaded = !(navigator.maxTouchPoints > 0) || romWeaverHasPreparedAudio || romWeaverStartsUntapped;${HIDE_PLAYER_BUTTONS}`;
 
 const HEADLESS_CONFIG = `
       // A boot check MUST NOT touch the saved EmulatorJS settings, take focus
@@ -1634,7 +1636,8 @@ const playerBridgeScripts = (dataUrl: string, gameName: string, core: string, op
       wii: options.wii,
     })}</script>
     <script>${TAG_PLAYER_SETTINGS}</script>
-    <script>${playerControlsScript(gameName, core, options)}</script>`
+    <script>${playerControlsScript(gameName, core, options)}</script>
+    <script>${createPlayerStatusScript({ core, gameIdLiteral: toScriptString(options.saveId || gameName) })}</script>`
     }`;
 
 /**

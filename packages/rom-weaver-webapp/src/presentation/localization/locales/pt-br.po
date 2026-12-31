@@ -2335,7 +2335,7 @@ msgstr "Verifique sua conexão e tente de novo. Se não resolver, recarregue a p
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.test.playerFailed.detail"
-msgstr "Verifique sua conexão, selecione Stop e carregue o jogo de novo."
+msgstr "Verifique sua conexão e tente de novo."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4171,6 +4171,11 @@ msgstr "Baixando"
 #: src/presentation/localization/messages.ts
 msgid "ui.remoteLibrary.downloading"
 msgstr "Baixando {fileName}: {size}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.loading.download"
+msgstr "Baixando o emulador de {system}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9984,6 +9989,11 @@ msgstr "Comece um weave para compartilhar."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.crashed.startAgain"
+msgstr "Começar de novo"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.stopped.startOver"
 msgstr "Começar do início"
 
@@ -10021,6 +10031,11 @@ msgstr "Inicie o jogo e abra o menu do player."
 #: src/presentation/localization/messages.ts
 msgid "ui.pausedGame.detail"
 msgstr "Iniciar outra ação ou adicionar mais de 1 GiB de arquivos fecha o jogo para liberar memória. O progresso desde o último save dentro do jogo é perdido."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.loading.start"
+msgstr "Iniciando o jogo"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10514,8 +10529,18 @@ msgstr "Não foi possível carregar o emulador."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.failed.core"
+msgstr "O emulador não conseguiu iniciar este jogo."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.verifyBoot.failedToStart"
 msgstr "O emulador não conseguiu iniciar esta ROM."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.failed.download"
+msgstr "O emulador não foi baixado"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10526,6 +10551,11 @@ msgstr "O emulador está demorando para carregar."
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.applyBeforeTestBody"
 msgstr "O emulador executa a ROM como ela está. Aplique os patches primeiro e depois jogue o resultado."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.failed.start"
+msgstr "O emulador teve um problema ao iniciar."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10591,6 +10621,11 @@ msgstr "O jogo iniciou, mas não foi possível guardar a ROM. Libere espaço em 
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.weavePlay.waiting"
 msgstr "O jogo começa assim que o weave for aplicado."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.crashed.title"
+msgstr "O jogo parou de funcionar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10839,6 +10874,11 @@ msgstr "Não foi possível ler o save armazenado, então o jogo começou sem ele
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.failed.game"
+msgstr "O emulador de {system} não consegue ler {fileName}. O arquivo pode estar danificado ou ser de outro sistema."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.cheats.warn.unidentifiedSystem"
 msgstr "O sistema desta ROM não foi identificado. Identifique o jogo ou escolha um sistema abaixo."
 
@@ -11016,6 +11056,11 @@ msgstr "Esta pasta está vazia."
 #: src/presentation/localization/messages.ts
 msgid "ui.player.scope.game"
 msgstr "Este jogo"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.failed.title"
+msgstr "Este jogo não iniciou"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11471,6 +11516,11 @@ msgstr "Descompacte ou mude o formato."
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.loading"
 msgstr "Descompactando uma ROM pequena e dois patches e verificando cada um."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.loading.unpack"
+msgstr "Descompactando o emulador de {system}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -12231,6 +12281,11 @@ msgstr "Seus arquivos já estão aqui. Continue para vê-los."
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.sampleBusy"
 msgstr "Seus arquivos ainda estão na bancada. Remova-os primeiro para carregar os arquivos de exemplo."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.crashed.saved"
+msgstr "Seu último save dentro do jogo foi mantido."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

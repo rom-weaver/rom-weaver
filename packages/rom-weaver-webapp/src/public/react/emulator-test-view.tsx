@@ -42,6 +42,7 @@ import { createEmulatorGameIdentity } from "./components/emulator-document.ts";
 import { EmulatorPlayerArea, PlayerHeaderButtons } from "./emulator-player.tsx";
 import { usePlayerToast } from "./emulator-player-toast.tsx";
 import { readPlayerMessage } from "./emulator-player-message.ts";
+import { describePlayerEnd } from "./emulator-player-status-view.tsx";
 import {
   convertPlayerSave,
   hasSaveFile,
@@ -74,6 +75,7 @@ import {
   fdsStartOf,
   hasFdsDiskSignature,
   hasWebgl2,
+  isWiiPlatform,
   prefetchEmulatorAssets,
   PS2_CORE,
 } from "./components/emulatorjs.ts";
@@ -94,7 +96,7 @@ import {
   KeepNotice,
   Msu1Controls,
   PendingSaveTray,
-  PlayerLoadNotice,
+  PlayerSlowNotice,
   RomLoadProgress,
   SaveLoadMessage,
   SaveStorageOffNotice,
@@ -120,6 +122,7 @@ import { type SaveWarnings, useEmulatorSaveReport } from "./use-emulator-save-re
 import { useFdsCheck } from "./use-fds-check.ts";
 import { useLatestRef } from "./use-latest-ref.ts";
 import { useFullscreenDialog, usePlayerFullscreen } from "./use-player-fullscreen.ts";
+import { usePlayerStatus } from "./use-player-status.ts";
 import type { PageFileDrop } from "./public-types.ts";
 import { usePageDropForwarder } from "./workflow-form-effects.ts";
 import { guideLink, WORKFLOW_GUIDES } from "./workflow-guides.ts";
@@ -791,21 +794,6 @@ const EmulatorTestView = ({
       window.removeEventListener("message", started);
     };
   }, [currentGame, romSha1, saveId]);
-  useEffect(() => {
-    if (!saveId) return undefined;
-    // Azahar's own reason for a game it could not load, which it otherwise only logs behind a black screen.
-    const coreError = (event: MessageEvent) => {
-      if (event.source !== iframeRef.current?.contentWindow) return;
-      const data = event.data as { source?: string; kind?: string; gameId?: string; message?: unknown } | null;
-      if (data?.source !== "rom-weaver-emulator" || data.kind !== "core-error" || data.gameId !== saveId) return;
-      setError({
-        detail: typeof data.message === "string" && data.message.trim() ? data.message : "The emulator gave no reason.",
-        summary: "The emulator could not start this game.",
-      });
-    };
-    window.addEventListener("message", coreError);
-    return () => window.removeEventListener("message", coreError);
-  }, [saveId]);
   // A ref, because the stopped game is read further down, after the player's state.
   const takeResumeStateRef = useRef<(entryId: string | undefined) => Uint8Array | undefined>(undefined);
   const registerPlayerFrame = useCallback(
@@ -928,21 +916,21 @@ const EmulatorTestView = ({
     savePreviewRevision,
   });
 
-  // The frame is black until EmulatorJS has loaded. The page says why when that fails or takes long.
-  const [playerLoad, setPlayerLoad] = useState<"failed" | "slow">();
+  const playerStatus = usePlayerStatus({ frameRef: iframeRef, gameUrl, saveId });
+  // Nothing moves until EmulatorJS has loaded. The page says so when that takes long.
+  const [isLoadSlow, setLoadSlow] = useState(false);
   useEffect(() => {
     if (!(gameUrl && saveId)) return undefined;
     const handlePlayerLoad = (event: MessageEvent<unknown>) => {
       const data = readPlayerMessage(event, iframeRef.current, saveId);
       if (!data) return;
-      if (data.kind === "player-load-failed") setPlayerLoad("failed");
-      else if (data.kind === "player-load-slow") setPlayerLoad("slow");
-      else if (data.kind === "player-loaded") setPlayerLoad(undefined);
+      if (data.kind === "player-load-slow") setLoadSlow(true);
+      else if (data.kind === "player-loaded" || data.kind === "player-load-failed") setLoadSlow(false);
     };
     window.addEventListener("message", handlePlayerLoad);
     return () => {
       window.removeEventListener("message", handlePlayerLoad);
-      setPlayerLoad(undefined);
+      setLoadSlow(false);
     };
   }, [gameUrl, saveId]);
 
@@ -1500,6 +1488,14 @@ const EmulatorTestView = ({
     const frame = iframeRef.current?.contentWindow as (Window & { __romWeaverGameStarted?: boolean }) | null;
     return { started: frame?.__romWeaverGameStarted === true, startReady: Boolean(getAgentStartButton()) };
   };
+  const playerEnd =
+    currentGame && currentCore
+      ? describePlayerEnd(localizer, playerStatus, {
+          core: currentCore,
+          fileName: currentGame.fileName,
+          wii: isWiiPlatform(currentGame.platform),
+        })
+      : undefined;
   useAgentWorkflow("test", {
     getState: () => ({
       source: describeAgentSource(currentGame?.blob),
@@ -1508,7 +1504,7 @@ const EmulatorTestView = ({
         : null,
       busy,
       preparing,
-      error,
+      error: error ?? playerEnd ?? null,
       progress: loadProgress,
       canPlay,
       player: getAgentPlayerState(),
@@ -1691,7 +1687,7 @@ const EmulatorTestView = ({
               <SaveStorageOffNotice storageEnabled={settings.emulatorSaveStorageEnabled !== false} />
               <SaveLoadMessage message={saveReport.saveMessage} />
               <SaveWarningsNotice warnings={saveReport.shownSaveWarnings} />
-              <PlayerLoadNotice status={playerLoad} />
+              {isLoadSlow ? <PlayerSlowNotice /> : null}
               <RemoteLaunchNotice syncing={remoteLaunch.syncing} />
               <EmulatorPlayerArea
                 blocked={webglBlocked}
@@ -1705,12 +1701,17 @@ const EmulatorTestView = ({
                 iframeRef={iframeRef}
                 msu1Files={msu1Files}
                 offerSlotRef={setOfferSlot}
+                onChooseRom={() => {
+                  prepareEmulatorAudioContext();
+                  document.getElementById("emulator-test-file-input")?.click();
+                }}
                 onCopySlot={setCopySlot}
                 onFrameLoad={sendVisibility}
                 onImportSave={(file) => stageOrApplyDroppedSave([file], [])}
                 onRestartPlayer={restartPlayer}
                 onRestartWithSave={() => restartWithChangedSave(currentGame.id)}
                 onToggleFullscreen={toggleFullscreen}
+                playerStatus={playerStatus}
                 playerToast={playerToast}
                 preparing={preparing}
                 pseudoFullscreen={pseudoFullscreen}
