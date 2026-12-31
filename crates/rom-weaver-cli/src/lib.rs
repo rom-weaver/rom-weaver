@@ -296,9 +296,10 @@ An MSU-1 pack takes the ROM's name: `Game.msu`, `Game-1.pcm`, and so on:
 
   rom-weaver rename -i 'Pack/' --rom 'Game (Hack).sfc' -o roms/snes
 
-The originals move. --mode copy or hardlink leaves them, and a ZIP or .msu1
-input needs --mode copy. -o puts the files in another folder. --dry-run lists
-each old and new name. A file that already has a new name stops the command
+Without -o the originals are renamed where they are. -o copies them into
+another folder under the new names and leaves the originals. --mode move, copy,
+or hardlink picks one of these. A ZIP or .msu1 input needs -o or --mode copy.
+--dry-run lists each old and new name. A file that already has a new name stops the command
 without --force, and a failed run puts every file back. --force never replaces
 a track of the disc that its sheet does not list."
         )

@@ -964,8 +964,8 @@ To change the byte order of an N64 ROM, use [`convert`](#convert) with a `.z64`,
 | `-i`, `--input PATH` | A disc file, or an MSU-1 folder, ZIP, `.msu1` archive, `.msu` file, or `.pcm` track. Repeat for each. |
 | `--rom ROM` | Name the files after this ROM, without its ROM or disc image extension. Any other dot stays, so `Hack v1.2` keeps its name. For a ROM in a `.zip`, `.zipx`, or `.7z` file, both extensions are dropped, so `Game (Hack).sfc.zip` gives `Game (Hack)`. |
 | `--name NAME` | The new name. Overrides the `--rom` name. On Windows it cannot contain `:`. |
-| `-o`, `--output DIR` | The folder the files go in. Without it, each file stays in its own folder. |
-| `--mode MODE` | `move` (default), `copy`, or `hardlink`. |
+| `-o`, `--output DIR` | The folder to copy the renamed files into. Without it, each file is renamed in its own folder. |
+| `--mode MODE` | `move`, `copy`, or `hardlink`. The default is `copy` with `--output` and `move` without it, as for [`playlist`](#playlist). |
 | `--playlist` | Also write `<name>.m3u` beside the renamed discs, or in `--output`. Discs only. Discs in different folders need `--output`. |
 | `--force` | Replace files that already have the new names, except an [unlisted track](#unlisted-tracks). |
 | `--dry-run` | List each old and new name without changing them. A ZIP or `.msu1` input is unpacked to a temporary folder. |
@@ -974,7 +974,7 @@ Discs are numbered and renamed as [`playlist --rename`](#playlist) does: `<name>
 
 All names are checked before any file changes. A failed or cancelled run puts every file back. If a deleted original cannot be restored, its new file stays. A second Ctrl-C before the changes are made stops at once. Originals can then be left beside their old names with `.rw-aside-` in the name. A move that cannot delete an original fails the same way. A file that already has a new name stops the command without `--force`, and a file that takes a new name during the run stops it even with `--force`. Once every change is made, Ctrl-C no longer undoes them: the command lists the files and exits with code 130.
 
-`copy` and `hardlink` leave the originals, so they never replace one. A rewritten sheet is always a new file, never a link. A ZIP or `.msu1` input needs `--mode copy`. `hardlink` fails across filesystems. `move` across filesystems copies each file, compares the copy, and then deletes the original. `move` needs permission to delete each original. It does not take a symlinked `.cue` or `.gdi`, or a relative symlink to another folder, where it would break; use `--mode copy`. `hardlink` of a symlink links the file it points to.
+`copy` and `hardlink` leave the originals, so they never replace one. A rewritten sheet is always a new file, never a link. A ZIP or `.msu1` input can only be copied, so without `--output` it needs `--mode copy`. `hardlink` fails across filesystems. `move` across filesystems copies each file, compares the copy, and then deletes the original. `move` needs permission to delete each original. It does not take a symlinked `.cue` or `.gdi`, or a relative symlink to another folder, where it would break; use `--mode copy`. `hardlink` of a symlink links the file it points to.
 
 An MSU-1 pack renamed without `--output` stays in its folder. If `--rom` is in another folder, the command warns that emulators will not find the pack.
 

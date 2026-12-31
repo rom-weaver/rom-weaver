@@ -89,7 +89,7 @@ No. You supply your own games. It includes only small homebrew (free, community-
 
 ### Will it overwrite my original?
 
-No, with one exception: Playlist can rename discs in a folder you let it change. The CLI changes or moves originals only when you run `rename` (unless you pass `--mode copy` or `--mode hardlink`), `playlist --rename` or `playlist --mode move`, or when you pass `--in-place` or `--force`. [When your original files change](explanation/local-first.md#when-your-original-files-change) has the details.
+No, with one exception: Playlist can rename discs in a folder you let it change. The CLI changes or moves originals only when you rename them where they are with `rename` or `playlist --rename`, when you pass `--mode move`, or when you pass `--in-place` or `--force`. [When your original files change](explanation/local-first.md#when-your-original-files-change) has the details.
 
 ### Can I share the result?
 

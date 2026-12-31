@@ -15,6 +15,18 @@ pub enum TransferMode {
     Hardlink,
 }
 
+impl TransferMode {
+    /// What `rename` and `playlist` do without `--mode`: an output folder gets copies, and a
+    /// rename where the files are moves them.
+    pub(crate) fn default_for(has_output_folder: bool) -> Self {
+        if has_output_folder {
+            Self::Copy
+        } else {
+            Self::Move
+        }
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[cfg_attr(not(target_arch = "wasm32"), derive(Args))]
 pub struct RenameCommand {
@@ -55,7 +67,7 @@ pub struct RenameCommand {
             short,
             long,
             value_name = "DIR",
-            help = "The folder the renamed files go in [default: each file's own folder]"
+            help = "The folder to copy the renamed files into; --mode move moves them [default: each file's own folder, where they are renamed]"
         )
     )]
     #[serde(default)]
@@ -65,7 +77,7 @@ pub struct RenameCommand {
         arg(
             long,
             value_enum,
-            help = "Move the originals, copy them, or hard link them. A ZIP or .msu1 input needs copy [default: move]"
+            help = "Move the originals, copy them, or hard link them. A ZIP or .msu1 input can only be copied [default: copy with --output, else move]"
         )
     )]
     #[serde(default)]

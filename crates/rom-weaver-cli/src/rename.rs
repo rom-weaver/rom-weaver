@@ -21,6 +21,15 @@ struct RenamePlan {
     _pack: Option<msu1::Msu1Pack>,
 }
 
+/// What a run in `mode` does to the files, before and after.
+fn mode_verbs(mode: TransferMode) -> (&'static str, &'static str) {
+    match mode {
+        TransferMode::Move => ("rename", "renamed"),
+        TransferMode::Copy => ("copy", "copied"),
+        TransferMode::Hardlink => ("hard link", "hard linked"),
+    }
+}
+
 /// One `old -> new` line for each pair, each starting on its own line.
 pub(super) fn change_lines(changes: impl IntoIterator<Item = (PathBuf, PathBuf)>) -> String {
     changes
@@ -143,7 +152,10 @@ fn check_every_input_is_msu1(inputs: &[PathBuf]) -> Result<()> {
 }
 
 fn plan_rename(args: &RenameCommand) -> Result<RenamePlan> {
-    let mode = args.mode.unwrap_or(TransferMode::Move);
+    let mode = args
+        .mode
+        .unwrap_or_else(|| TransferMode::default_for(args.output.is_some()));
+    trace!(?mode, output = ?args.output, "planning a rename");
     if args.input.iter().any(|input| is_msu1_input(input)) {
         check_every_input_is_msu1(&args.input)?;
         plan_pack_rename(args, mode)
@@ -192,11 +204,7 @@ impl CliApp {
             &|_, _| Ok(()),
             &relocate::NATIVE_FILE_CALLS,
         )?);
-        let done = match plan.mode {
-            TransferMode::Move => "renamed",
-            TransferMode::Copy => "copied",
-            TransferMode::Hardlink => "hard linked",
-        };
+        let (_, done) = mode_verbs(plan.mode);
         let mut report = OperationReport::succeeded(
             OperationFamily::Command,
             None,
@@ -222,10 +230,11 @@ impl CliApp {
                     .details
                     .unwrap_or_else(|| ("rename", json!(rename_list(&plan.changes))));
                 let lines = change_lines(plan.changes);
+                let (verb, _) = mode_verbs(plan.mode);
                 self.plan_report(
                     RENAME_COMMAND,
                     OperationFamily::Command,
-                    &format!("dry run: would rename these files; nothing written{lines}"),
+                    &format!("dry run: would {verb} these files; nothing written{lines}"),
                     dry_run::PlanReportOptions {
                         writes: plan
                             .ops
