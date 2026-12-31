@@ -756,6 +756,78 @@ fn layered_gzip_validates_every_filter_before_emitting_output() {
         assert_eq!(fs::read(archive.path()).unwrap(), valid);
     }
 }
+#[test]
+fn gzip_wrapped_uuencode_rejects_a_bad_terminator() {
+    let temp = setup_temp_dir();
+    let mut tar = tar::Builder::new(Vec::new());
+    let mut header = tar::Header::new_gnu();
+    header.set_size(3);
+    header.set_mode(0o644);
+    header.set_cksum();
+    tar.append_data(&mut header, "payload.bin", &b"abc"[..])
+        .unwrap();
+    let mut tar_bytes = tar.into_inner().unwrap();
+    tar_bytes.resize(131_072, 0);
+
+    let uuencode = |bytes: &[u8], terminator: &str| {
+        let mut out = b"begin 644 payload.tar\n".to_vec();
+        for line in bytes.chunks(45) {
+            out.push(line.len() as u8 + 32);
+            for chunk in line.chunks(3) {
+                let a = chunk[0];
+                let b = chunk.get(1).copied().unwrap_or(0);
+                let c = chunk.get(2).copied().unwrap_or(0);
+                for value in [
+                    a >> 2,
+                    (a << 4 | b >> 4) & 63,
+                    (b << 2 | c >> 6) & 63,
+                    c & 63,
+                ] {
+                    out.push(value + 32);
+                }
+            }
+            out.push(b'\n');
+        }
+        out.extend_from_slice(format!("`\n{terminator}\n").as_bytes());
+        out
+    };
+    let gzip = |bytes: &[u8]| {
+        let mut encoder = GzEncoder::new(Vec::new(), DeflateCompression::default());
+        encoder.write_all(bytes).unwrap();
+        encoder.finish().unwrap()
+    };
+    let pad = |mut value: Vec<u8>| {
+        value.resize(value.len() + 131_072, 0);
+        value
+    };
+
+    // A valid outer gzip wrapping a uuencoded TAR whose terminator line is
+    // "bad" instead of "end": the uu filter cannot finish decoding, so the
+    // extraction must fail rather than silently fall back to writing the raw
+    // decompressed bytes. libarchive 3.8.12 surfaces the decode error at probe
+    // time, which previously downgraded this to the plain gzip handler.
+    let archive = temp.child("inner-uu.tar.gz");
+    let damaged = gzip(&pad(uuencode(&tar_bytes, "bad")));
+    fs::write(archive.path(), &damaged).unwrap();
+    let output = binary()
+        .args(["extract", archive.to_str().unwrap(), "--output", "-"])
+        .output()
+        .unwrap();
+    assert_eq!(
+        output.status.code(),
+        Some(1),
+        "bad uu terminator bypassed validation"
+    );
+    assert!(output.stdout.is_empty(), "partial binary output");
+
+    // The same stream with the correct terminator extracts the payload.
+    let valid = gzip(&pad(uuencode(&tar_bytes, "end")));
+    fs::write(archive.path(), &valid).unwrap();
+    assert_eq!(
+        command_stdout(&["extract", archive.to_str().unwrap(), "--output", "-"], 0),
+        b"abc"
+    );
+}
 
 #[test]
 fn gzip_preserves_inner_xz_validation_before_emitting_output() {

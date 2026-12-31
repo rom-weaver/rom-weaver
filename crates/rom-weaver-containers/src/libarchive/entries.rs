@@ -147,10 +147,18 @@ pub fn probe_regular_archive_confidence(
     let mut reader = match open_regular_archive_reader(source, format_name) {
         Ok(reader) => reader,
         Err(error) => {
-            return if open_error_is_decoder_corruption(&error) {
-                rom_weaver_core::ProbeConfidence::Signature
-            } else {
+            // Open failed before libarchive chose a format. A clean "not this
+            // format" miss (or a storage/allocation problem any handler would
+            // hit) is left to a weaker handler. Anything else coded as a read
+            // failure means a filter in this format's chain engaged and the
+            // payload could not be decoded - a corrupt or incomplete instance
+            // of this format - so claim it and let the handler surface the
+            // error, rather than ceding to a single-codec handler that would
+            // write out the raw, undecoded bytes with a success exit code.
+            return if open_error_is_format_miss(&error) {
                 rom_weaver_core::ProbeConfidence::Extension
+            } else {
+                rom_weaver_core::ProbeConfidence::Signature
             };
         }
     };
@@ -166,17 +174,21 @@ pub fn probe_regular_archive_confidence(
     }
 }
 
-/// True when an open failure is a nested decompression-filter corruption rather
-/// than a clean format miss, a seek failure, an allocation failure or a storage
-/// problem. Only genuine decoder corruption ("Corrupted input data" from
-/// xz/lzma, or a generic "decompression failed" from bzip2/zstd/lz4) counts, so
-/// a non-matching file is never claimed by chance.
-fn open_error_is_decoder_corruption(error: &RomWeaverError) -> bool {
+/// True when an open failure is a clean "not this format" miss (or a storage or
+/// allocation problem any handler would hit), rather than a decode failure that
+/// means a corrupt instance of this format. libarchive reports a miss with the
+/// fixed strings "Unrecognized archive format" / "No formats registered"; a
+/// read failure with any other message (e.g. "Corrupted input data",
+/// "Insufficient compressed data", a filter decompression or truncation error)
+/// means this format's filter chain engaged on data it could not decode.
+/// Storage and out-of-memory failures carry their own error codes, so they are
+/// treated as misses here and left to the normal error path.
+fn open_error_is_format_miss(error: &RomWeaverError) -> bool {
     if error.code() != Some(rom_weaver_core::ERROR_CODE_ARCHIVE_READ_FAILED) {
-        return false;
+        return true;
     }
     let message = error.to_string();
-    message.contains("Corrupted input data") || message.contains("decompression failed")
+    message.contains("Unrecognized archive format") || message.contains("No formats registered")
 }
 
 pub fn probe_regular_archive(
