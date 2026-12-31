@@ -177,6 +177,7 @@ export {
   isRemoteSourceKind,
   OPEN_SETTINGS_EVENT,
   REMOTE_SERVER_FIELD_ID,
+  readHostSaveFolder,
   readRemotePassword,
   readRemoteSaveFolder,
   readRemoteServer,

@@ -13,6 +13,9 @@ Do not mount rom-weaver at the root of an origin that also serves other apps. At
   - [Run the published image](#run-the-published-image)
     - [Make certificates readable](#make-certificates-readable)
   - [Run with Compose](#run-with-compose)
+    - [Serve it under a path](#serve-it-under-a-path)
+    - [What the container sends](#what-the-container-sends)
+    - [Use HTTPS without a proxy](#use-https-without-a-proxy)
   - [Store ROMs and saves on the server](#store-roms-and-saves-on-the-server)
   - [Seed default settings](#seed-default-settings)
   - [Preset your server](#preset-your-server)
@@ -95,32 +98,48 @@ To use another host port:
 PORT=3000 docker compose up --detach
 ```
 
-The container serves HTTP on port 8080. Configure your HTTPS proxy with a browser-trusted certificate. For an Nginx subpath route, set `BASE_PATH` on the container to the same prefix and proxy to it:
+The container serves HTTP on port 8080. Put your HTTPS proxy in front of it with a browser-trusted certificate. For a dedicated subdomain, route its `/` location to the container.
 
-```bash
-BASE_PATH=/rom-weaver/ docker compose up --detach
-```
+#### Serve it under a path
 
-```nginx
-location = /rom-weaver {
-    return 308 /rom-weaver/$is_args$args;
-}
+1. Start the container with `BASE_PATH` set to your path, such as `/rom-weaver/`:
 
-location /rom-weaver/ {
-    client_max_body_size 128m; # Saves uploaded to the server's storage.
-    proxy_pass http://127.0.0.1:8080/;
-    proxy_redirect default;
-    proxy_redirect / /rom-weaver/;
-}
-```
+   ```bash
+   BASE_PATH=/rom-weaver/ docker compose up --detach
+   ```
 
-Keep both trailing slashes: they remove `/rom-weaver/` from forwarded requests. The `proxy_redirect` rules preserve that prefix on redirects, including legacy URLs. The container supplies COOP/COEP headers and precompressed Brotli files. It answers a path with no file, such as a missing `/assets/` chunk or an unknown route, with a real 404 status, because the build prerenders every route to a file.
+2. Proxy the same path to it. In Nginx:
 
-The proxy strips the prefix, so the container cannot see it. `BASE_PATH` tells the container: it serves the 404 page with its asset and link URLs re-rooted on that prefix, so the page loads styled, runs, and keeps its links inside `/rom-weaver/`. The leading and trailing `/` are optional, so `rom-weaver`, `/rom-weaver`, and `/rom-weaver/` all mean the same. Use only letters, digits, `.`, `_`, `~`, `-`, and single `/` separators; the container refuses to start on anything else, and logs the effective prefix when it starts. With `--read-only`, add `--tmpfs /tmp`, where the re-rooted page is written. Unset or `/` serves the page for a root deployment. Without `BASE_PATH` behind a subpath, the 404 page keeps its status and text but loads unstyled and its links leave the prefix. Besides the 404 page, `BASE_PATH` sets the address of the built-in [storage](#store-roms-and-saves-on-the-server). Every other page is written for the origin root, and the app re-roots its links on its own base once it loads, so a link clicked before the app loads goes to the origin root.
+   ```nginx
+   location = /rom-weaver {
+       return 308 /rom-weaver/$is_args$args;
+   }
 
-For a dedicated subdomain, route its `/` location to the same container.
+   location /rom-weaver/ {
+       client_max_body_size 128m; # Saves uploaded to the server's storage.
+       proxy_pass http://127.0.0.1:8080/;
+       proxy_redirect default;
+       proxy_redirect / /rom-weaver/;
+   }
+   ```
 
-Without a proxy, enable container HTTPS. With neither certificate file in the mounted directory, it generates a seven-day self-signed certificate for `localhost`:
+   Keep both trailing slashes: they remove `/rom-weaver/` from forwarded requests. The `proxy_redirect` rules put it back on redirects, including legacy URLs.
+
+3. Check the container's log. It prints the path it uses when it starts.
+
+`BASE_PATH` takes letters, digits, `.`, `_`, `~`, `-`, and single `/` separators. The slashes at each end are optional. Anything else stops the container. With `--read-only`, add `--tmpfs /tmp`, where the container writes its 404 page.
+
+Without `BASE_PATH`, the 404 page loads unstyled and its links leave your path. The built-in [storage](#store-roms-and-saves-on-the-server) also gets the wrong address.
+
+A link clicked before the app has finished loading goes to the root of your site. The app corrects its links once it loads.
+
+#### What the container sends
+
+The container supplies COOP/COEP headers and precompressed Brotli files. It answers a path with no file, such as a missing `/assets/` chunk or an unknown route, with a real 404 status, because the build prerenders every route to a file.
+
+#### Use HTTPS without a proxy
+
+Enable HTTPS in the container. With neither certificate file in the mounted directory, it generates a seven-day self-signed certificate for `localhost`:
 
 ```bash
 HTTPS_PORT=8443 docker compose up --detach
@@ -146,7 +165,7 @@ docker compose down
 
 ### Store ROMs and saves on the server
 
-Mount a folder at `/data` and the container serves it to the app over WebDAV, at `storage/` on the same address. Visitors find it set up under **Your server** in Settings, and play ROMs from it. [Saving exported saves to it](../how-to/test-roms-in-browser.md#keep-saves-on-your-own-server) is an alpha feature: each visitor turns on **Enable alpha tools**, or set `ROM_WEAVER_DEFAULT_ALPHA_TOOLS_ENABLED=true` to start them with it on.
+Mount a folder at `/data` and the container serves it to the app over WebDAV, at `storage/` on the same address. Visitors find it set up under **Your server** in Settings, and play ROMs from it. [Saving exported saves to it](../how-to/emulator-saves-browser.md#keep-saves-on-your-own-server) is an alpha feature: each visitor turns on **Enable alpha tools**, or set `ROM_WEAVER_DEFAULT_ALPHA_TOOLS_ENABLED=true` to start them with it on.
 
 | Folder | What the app can do |
 | --- | --- |
@@ -183,7 +202,7 @@ Storage is on only when something is mounted at or under `/data`. Set `ROM_WEAVE
 
 ### Seed default settings
 
-Each visitor's preferences live in their own browser. The container can choose the values that visitors start from. Set a `ROM_WEAVER_DEFAULT_` variable for each preference, named like the CLI's `ROM_WEAVER_` variables:
+Each visitor's preferences live in their own browser. The container can choose the values that visitors start from. Set a `ROM_WEAVER_DEFAULT_` variable for each preference, using the same `ROM_WEAVER_` prefix convention:
 
 ```bash
 docker run --detach --name rom-weaver-webapp \
@@ -224,7 +243,9 @@ With Compose, uncomment the `settings.toml` line under `volumes:` in `docker-com
 
 [Webapp container defaults](env-vars.md#webapp-container-defaults) lists every setting and its values. The container logs the defaults it applies when it starts. It refuses to start on an unknown name or an unreadable boolean. It also refuses a file line it cannot use, and names that line.
 
-The defaults apply to every preference a visitor has not changed. A visitor's saved choice still wins, and **Defaults** in Settings returns to the container's values. A browser keeps the last defaults it loaded, so offline visits use them too. The service worker may save a copy of `host-config/settings.js`. A controlled page waits at most 3.5 seconds for that file. Then it uses the saved copy. Without one, it uses the values the browser kept. The browser also keeps the last [preset server](#preset-your-server). A changed default then applies from a later load. A first visit waits for the network. Theme is not a setting and always starts from the visitor's system preference.
+- **Visitor choices win:** Defaults apply to every preference a visitor has not changed. A visitor's saved choice still wins, and **Defaults** in Settings returns to the container's values.
+- **Offline caching:** A browser keeps the last defaults and [preset server](#preset-your-server) it loaded, so offline visits use them too. The service worker may save a copy of `host-config/settings.js`. A controlled page waits at most 3.5 seconds for the network copy, then falls back to the saved copy or the values the browser kept. A changed default applies on a later load, while a first visit waits for the network.
+- **Theme:** Theme is not a setting and always starts from the visitor's system preference.
 
 The container writes the defaults to `/srv/host-config/settings.js`. With `--read-only`, add `--tmpfs /srv/host-config:mode=1777` so it can; without `mode=1777`, Docker makes the mount writable only by root, and the server does not run as root. A static host can edit that file in its copy of the build instead; keep its `globalThis.ROM_WEAVER_HOST_SETTINGS = {...};` form and use the setting names from the app, such as `{"byteUnits":"binary","onboardingEnabled":false}`.
 
@@ -242,11 +263,11 @@ docker run --detach --name rom-weaver-webapp \
 
 With Compose, put the same lines in `rom-weaver.env`. `ROM_WEAVER_SERVER_KIND` is `webdav` (the default), `http-index` for a web server folder listing, or `s3` for a public bucket with the Amazon S3 (Simple Storage Service) API.
 
-The visitor's browser connects to that address itself, not through the container. The address must be reachable from their device, use HTTPS when the app does, and allow this site with CORS (cross-origin resource sharing). See [Play ROMs from your own server](../how-to/test-roms-in-browser.md#play-roms-from-your-own-server) for what the server has to allow.
+The visitor's browser connects to that address itself, not through the container. The address must be reachable from their device, use HTTPS when the app does, and allow this site with CORS (cross-origin resource sharing). See [Play ROMs from your own server](../how-to/play-roms-from-folder-or-server.md#play-roms-from-your-own-server) for what the server has to allow.
 
 Everyone who opens the app can read the address and user name. So the container accepts no password: each visitor types it. A visitor who enters their own server, or presses **Forget server**, keeps that choice in their browser.
 
-The container writes this to the same `/srv/host-config/settings.js` as the defaults, so `--read-only` needs the same `--tmpfs`. On a static host, add `globalThis.ROM_WEAVER_HOST_SERVER = {"kind":"webdav","rootUrl":"https://files.example.com/dav/roms/","username":""};` to that file.
+The container writes this to the same `/srv/host-config/settings.js` file as the defaults, so `--read-only` needs the same `--tmpfs`. On a static host, add `globalThis.ROM_WEAVER_HOST_SERVER = {"kind":"webdav","rootUrl":"https://files.example.com/dav/roms/","username":""};` to `host-config/settings.js`.
 
 ## Static files
 
@@ -345,7 +366,12 @@ Production builds register `rom-weaver-service-worker.js` using the app's relati
 
 The service worker precaches the build and checks for updates. It can also add the cross-origin isolation headers to responses inside its scope when the host cannot configure them. It cannot alter the first document response before it controls the page, so server or proxy headers remain the preferred setup.
 
-Once the offline copy is complete, a page load races the network against it. Neither side waits for the other. The offline copy answers the load as soon as it is ready. The network request then finishes in the background and refreshes the runtime cache. If the network answers first with a successful page, the worker compares the two pages. An identical page is the same build, and the offline copy serves it. A different page is a newer deploy, and the worker serves that one. The worker compares page bodies, so the host needs no `ETag` or `Last-Modified` header. The worker asks the browser to start page requests while it wakes (navigation preload). The browser sends the `Service-Worker-Navigation-Preload` request header with them, which a static host can ignore. An incomplete offline copy, or one with no page for the path, skips the race. The page load then goes to the network. If the network fails or stalls for 3.5 seconds, a cached copy answers. Without a cached copy, the load waits for the network or fails with it. Manifest requests go to the network and fall back to the cache when it fails.
+Once the offline copy is complete, a page load races the network against the saved offline copy. Neither side waits for the other:
+
+- **Offline copy answers fast:** The offline copy loads the page as soon as it is ready, while the network request finishes in the background to refresh the cache.
+- **Network answers first:** If the network responds first with a successful page, the worker compares the two page bodies (no `ETag` or `Last-Modified` header needed). An identical page serves the offline copy; a changed page serves the newer deploy.
+- **Incomplete or missing offline copy:** If the offline copy is incomplete or lacks that path, the load goes straight to the network. If the network fails or stalls for 3.5 seconds, a cached copy answers if available; otherwise the load waits for the network or fails with it.
+- **Navigation preload and manifests:** The worker asks the browser to start page requests while it wakes, sending the `Service-Worker-Navigation-Preload` header (which a static host can ignore). Manifest requests go to the network and fall back to the cache only when offline.
 
 On first install, the worker claims the app and the client may reload once to gain control and establish isolation. The boot gate retries a stalled controlled-but-unisolated page only within a bounded budget, then releases the page instead of reloading forever. If `crossOriginIsolated` is still false, the threaded WASM runtime will not be available; fix the response headers, HTTPS trust, service-worker scope, or browser support rather than treating the fallback as equivalent to a correctly configured deployment.
 

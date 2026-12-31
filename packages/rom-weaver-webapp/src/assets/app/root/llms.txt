@@ -74,7 +74,10 @@ The homepage and published tool pages have Markdown alternatives at `/index.md` 
 - [Convert BPS to IPS and other ROM patch formats](https://rom-weaver.com/docs/convert-patch-format): Rebuild a BPS, IPS, UPS, or xdelta patch in another format. You need the clean ROM it was made for.
 - [Create patches guide](https://rom-weaver.com/docs/create-rom-patches): Compare Original and Modified, create a patch, then test the downloaded artifact.
 - [Share multiple ROM patches as one weave](https://rom-weaver.com/docs/create-bundles): Build, download, test, and publish a patch-only weave in the browser's Apply workflow.
-- [Play and test ROMs guide](https://rom-weaver.com/docs/play-roms): Play a local ROM or test an Apply result in the browser. Check platform support and manage local saves.
+- [Play and test ROMs guide](https://rom-weaver.com/docs/play-roms): Play a local ROM in the browser. Covers platform support, controls, settings, weaves, and MSU-1 audio packs.
+- [Save, load, and back up emulator saves](https://rom-weaver.com/docs/emulator-saves): Use save states and in-game saves, or load a save from another emulator. Export backups and sync with a WebDAV server.
+- [Play ROMs from a folder or your own server](https://rom-weaver.com/docs/play-from-folder-or-server): Play a ROM library from a local folder, WebDAV server, web folder, or S3 bucket. Covers the cross-origin (CORS) settings a server needs.
+- [Test a patched ROM in your browser](https://rom-weaver.com/docs/test-patched-roms): Open an Apply result in the browser emulator, or check that it boots after patching.
 - [Fix a source ROM checksum mismatch](https://rom-weaver.com/docs/fix-checksum-errors): Fix `Source ROM checksum mismatch` (RomPatcher.js) or `target window checksum mismatch` (xdelta) by checking the expected CRC32 or header mismatch.
 - [How to use the online game save editor](https://rom-weaver.com/docs/edit-game-saves): Inspect a supported game save, preview changes, download a copy, and test it with a matching ROM.
 - [Edit Pokémon saves](https://rom-weaver.com/docs/pokemon-save-editor): Browser steps to edit a Generation I to VI Pokémon save. Generations I to V edit trainer details, money, and badges. Generation VI edits money, Battle Points, and Poké Miles.

@@ -519,6 +519,11 @@ msgstr "{fileName} está pausado no Emulador."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saveSync.unreadable"
+msgstr "{fileName} no seu servidor não é um arquivo que este app consiga usar, por isso ficou como estava."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.test.closedGame.summary"
 msgstr "{fileName} foi fechado para liberar memória."
 
@@ -2189,6 +2194,11 @@ msgstr "Mudar o sistema"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saveSync.conflictServerTime"
+msgstr "Alterado no seu servidor: {date}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.create.changes"
 msgstr "Alterações"
 
@@ -3359,6 +3369,11 @@ msgstr "Não foi possível sincronizar {fileName} com a pasta de saves."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saveSync.failed"
+msgstr "Não foi possível sincronizar com o seu servidor."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.test.saveOffer.undoFailed"
 msgstr "Não foi possível desfazer a cópia."
 
@@ -4484,6 +4499,11 @@ msgstr "Saves do emulador e os arquivos que este navegador guarda."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saveSync.conflictSettings"
+msgstr "Configurações do emulador"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.kindSettings"
 msgstr "Configurações do emulador"
 
@@ -5514,6 +5534,16 @@ msgstr "Save do jogo guardado agora há pouco"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saveSync.conflictSram"
+msgstr "Save do jogo: {game}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saveSync.note"
+msgstr "Os saves do jogo, os save states e as configurações do emulador são copiados para {folder} no seu servidor."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.include"
 msgstr "Incluir {name}"
 
@@ -5746,6 +5776,11 @@ msgstr "Mantenha as ROMs aqui. Os patches são ignorados."
 #: src/presentation/localization/messages.ts
 msgid "ui.settings.identifyPacksNote"
 msgstr "Mantenha estes disponíveis offline. Os bancos desativados ainda são baixados quando uma ROM precisa deles. Desativar um deles remove a cópia em cache."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saveSync.keepDevice"
+msgstr "Manter a deste aparelho"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6786,6 +6821,16 @@ msgstr "Não no navegador. Qualquer resultado é baixado como um novo arquivo."
 #: src/presentation/localization/messages.ts
 msgid "ui.identify.noMatchBody"
 msgstr "Não consta nos dados de identificação. Desconhecida não quer dizer corrompida: pode ser homebrew, modificada ou uma revisão não listada. Os checksums estão abaixo."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saveSync.later"
+msgstr "Agora não"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saveSync.skipped"
+msgstr "Não sincronizado, porque o seu servidor tem uma cópia diferente. Inicie o jogo de novo ou selecione Sincronizar agora para escolher."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9199,6 +9244,11 @@ msgstr "Save state"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saveSync.conflictState"
+msgstr "Save state {slot}: {game}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.sizes"
 msgstr "Save state {state}, save do jogo {sram}"
 
@@ -9311,6 +9361,11 @@ msgstr "Saves e armazenamento"
 #: src/presentation/localization/messages.ts
 msgid "ui.player.setting.stopNote"
 msgstr "Salva um estado sozinho"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saveSync.synced"
+msgstr "Os saves e as configurações estão sincronizados com o seu servidor."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10164,8 +10219,23 @@ msgstr "Sincronizar agora"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saveSync.now"
+msgstr "Sincronizar agora"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saveSync.label"
+msgstr "Sincronizar saves e configurações do emulador"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.localFolder.savesSync"
 msgstr "Sincronizar saves com esta pasta"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saveSync.syncing"
+msgstr "Sincronizando…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10884,6 +10954,11 @@ msgstr "Este dispositivo"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saveSync.conflictNote"
+msgstr "Este aparelho e o seu servidor têm cópias diferentes. A que você não mantiver fica no servidor como arquivo de conflito."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.loadFailed.dialogTitle"
 msgstr "Não foi possível abrir"
 
@@ -11439,6 +11514,11 @@ msgstr "Usar estes em Aplicar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saveSync.keepServer"
+msgstr "Usar a do servidor"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.combinedPatch.romChoice.title"
 msgstr "Usar esta ROM como"
 
@@ -11824,6 +11904,11 @@ msgstr "Quais checksums posso calcular?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saveSync.conflictTitle"
+msgstr "Qual cópia você quer manter?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.about.saveEditorGamesQuestion"
 msgstr "Quais jogos o Editor de saves pode editar?"
 
@@ -12196,6 +12281,11 @@ msgstr "Seu servidor não permite gravar nesta pasta."
 #: src/presentation/localization/messages.ts
 msgid "ui.remoteSave.error.full"
 msgstr "Seu servidor está sem espaço."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saveSync.denied"
+msgstr "O seu servidor recusou o login. Confira o usuário e a senha nas Configurações."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

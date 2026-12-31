@@ -1,10 +1,10 @@
-# Webapp masthead metadata
+# Webapp top bar and status
 
-The masthead shows the version tag, project links, and **Settings**. The sidebar has the offline status, **Theme**, and **Accent**.
-
-On a phone, those three are in **Menu**.
+The webapp top bar shows the build version tag, project links, and **Settings**. The navigation sidebar has the offline-status icon, **Theme**, and **Accent**. On a phone, those three are in **Menu**.
 
 The Apply, Create, Weave, and Trim headers show the active worker thread count.
+
+<a id="webapp-masthead-metadata"></a>
 
 <!-- START doctoc -->
 ## Table of contents
@@ -19,34 +19,34 @@ The Apply, Create, Weave, and Trim headers show the active worker thread count.
 
 | Value | Where | Meaning |
 | --- | --- | --- |
-| `vX.Y.Z` | Masthead build tag | A clean build on the version commit. Selecting it opens **What's new**. |
-| `vX.Y.Zb`, `vX.Y.Zd`, `vX.Y.Zn` | Masthead build tag | A beta (`b`), dev (`d`), or nightly (`n`) channel build. |
-| `vX.Y.Z+N` | Masthead build tag | A build made `N` commits after that version. `+N` is omitted on the version commit. |
-| `vX.Y.Z*` (trailing `*`) | Masthead build tag | Uncommitted changes were present when the build was made. |
-| `PR-#N / vX.Y.Z…` | Masthead build tag | A pull-request preview build; selecting it opens the pull request on GitHub. |
+| `vX.Y.Z` | Top bar build tag | A clean build on the version commit. Selecting it opens **What's new**. |
+| `vX.Y.Zb`, `vX.Y.Zd`, `vX.Y.Zn` | Top bar build tag | A beta (`b`), dev (`d`), or nightly (`n`) channel build. |
+| `vX.Y.Z+N` | Top bar build tag | A build made `N` commits after that version. `+N` is omitted on the version commit. |
+| `vX.Y.Z*` (trailing `*`) | Top bar build tag | Uncommitted changes were present when the build was made. |
+| `PR-#N / vX.Y.Z…` | Top bar build tag | A pull-request preview build; selecting it opens the pull request on GitHub. |
 | `<N> thread` / `<N> threads` | Panel header (Apply, Create, Weave, Trim) | Configured worker thread budget. Selecting it opens **Settings**. |
 
-On stable builds, the build tag tooltip shows the full build identifier: `vX.Y.Z`, or `vX.Y.Z+[branch.]<sha|dirty.<hash>>` for non-tagged or dirty builds. The **About** tab in **Settings** (also reachable from **Offline app**) lists **Version**, **Commit** (eight-character SHA, with `*` when dirty), **Branch**, **Channel** or **Pull request**, and **Environment** (**Browser tab** or **Installed app (PWA)**).
+On stable builds, the build tag tooltip shows the full build identifier: `vX.Y.Z`, or `vX.Y.Z+[branch.]<sha|dirty.<hash>>` for non-tagged or dirty builds. The **About** tab (next to **Settings** and **Offline app**) lists **Version**, **Commit** (eight-character SHA, with `*` when there were uncommitted changes), **Branch**, **Channel** or **Pull request**, and **Environment** (**Browser tab** or **Installed app (PWA)**).
 
 ## Runtime values
 
-The navigation shows a live icon beside **Offline app**. Selecting it opens **Offline app**. While an update waits, the masthead shows the same icon as a button. Its tooltip and accessible label name the state.
+The navigation sidebar shows a live offline-status icon beside **Offline app**. Selecting it opens **Offline app**. While an update waits, the top bar also shows the icon as a button. Its tooltip and accessible label reflect the current state.
 
 **Offline app** shows that one state, with a progress bar while the copy downloads. **What the offline icon can show** lists the other states. **Download details** has the file count and size:
 
 | State (`data-sw`) | Label | Meaning |
 | --- | --- | --- |
-| `active` | **Offline active** | The service worker controls the page and the offline copy (app, emulator cores, and required or selected databases) is cached. |
-| `ready` | **Offline ready** | The offline copy is cached in this browser; the controlling worker state is not yet verified over `MessageChannel`. |
+| `active` | **Offline active** | The background offline worker controls this tab and the offline copy (app, emulator cores, and required or selected databases) is saved. |
+| `ready` | **Offline ready** | The offline copy is saved in this browser, though the background offline worker is not yet confirmed active on this tab. |
 | `update` | **Update available** | A newer version finished downloading in the background. Reload to switch to it. |
-| `installing` | **Saving the app** / **Saving an offline copy** | Caching the app precache or background offline assets. When totals are known, the icon shows a progress ring and percentage. Each file weighs its download size (`transferSizeBytes`), or its stored size if none is recorded. The build records it from the brotli sidecar, or estimates brotli for on-the-fly text. Each file also adds 16 KiB for its request and cache write. Only the work left when the install starts counts, so an update that keeps most files opens at 0%. The shown number counts up one point at a time. It does not fall while the set of files is unchanged, so it holds while a failed download is retried. |
+| `installing` | **Saving the app** / **Saving an offline copy** | Saving the app files or background offline files. When totals are known, the icon shows a progress ring and percentage. Each file counts its compressed download size (or stored size if unknown) plus 16 KiB for request overhead, and only remaining files count when an install starts (so an update that keeps most files starts at 0%). The percentage only counts forward and holds steady while a failed download retries. |
 | `online` | **Offline copy disabled** | **Keep an offline copy** is turned off, so automatic offline downloads are paused. |
-| `disabled` | **Offline support off** | Service-worker offline support is disabled, unavailable in this browser context, or registration failed. |
+| `disabled` | **Offline support off** | Offline support is disabled, unavailable in this browser context, or failed to start. |
 
-Before React hydrates, the inline resolver in `index.html` sets the initial icon and state synchronously. It reads `data-service-worker-enabled`, `navigator.serviceWorker.controller`, and cached offline readiness so the masthead never flashes.
+When a page loads, an early check reads your saved offline status right away so the offline icon shows the right state immediately without flashing.
 
 ## Theme
 
-The navigation includes separate **Theme** (light, dark, or system) and **Accent** (highlight color) controls. System appearance follows the device preference. Documentation screenshots follow the active theme.
+The navigation sidebar includes separate **Theme** (light, dark, or system) and **Accent** (highlight color) controls. System appearance follows the device preference. Documentation screenshots follow the active theme.
 
 Procedure: [Change browser preferences](../how-to/browser-settings.md#change-preferences).

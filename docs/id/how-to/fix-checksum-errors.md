@@ -1,15 +1,15 @@
-# Cara memperbaiki galat checksum ROM
+# Perbaiki galat checksum ROM sumber
 
-Perbaiki Source ROM checksum mismatch (RomPatcher.js) atau target window checksum mismatch (xdelta): cocokkan CRC32 yang diharapkan atau header.
+Perbaiki galat ketidakcocokan checksum saat ROM Anda bukan versi persis yang diharapkan patch, misalnya salah revisi atau memiliki header tambahan.
 
-Antarmuka aplikasi belum tersedia dalam bahasa Indonesia. Karena itu, nama tombol di bawah ini ditulis dalam bahasa Inggris seperti yang tampil di layar.
+Contohnya adalah versi v1.0 alih-alih v1.1 (seperti Pokémon FireRed) atau berkas dengan header copier tambahan (512 bita yang ditambahkan oleh dumper kartrid lama), yang memicu `Source ROM checksum mismatch` (RomPatcher.js), `target window checksum mismatch` (xdelta), atau **Patch ini membutuhkan ROM yang berbeda** di rom-weaver. Temukan penyebabnya, lalu pilih ROM yang tepat; **Tambal saja** hanya melewati pemeriksaan tanpa memperbaiki ROM.
 
 <!-- START doctoc -->
 ## Table of contents
 
 - [Apa arti peringatannya?](#apa-arti-peringatannya)
 - [Temukan ROM yang diharapkan patch](#temukan-rom-yang-diharapkan-patch)
-- [Pesan mana yang ketat?](#pesan-mana-yang-ketat)
+- [Peringatan mana yang bisa diabaikan?](#peringatan-mana-yang-bisa-diabaikan)
 - [Periksa penyebab ini secara berurutan](#periksa-penyebab-ini-secara-berurutan)
 - [Wilayah atau revisi yang salah](#wilayah-atau-revisi-yang-salah)
 - [Berkas yang salah di dalam arsip](#berkas-yang-salah-di-dalam-arsip)
@@ -22,36 +22,36 @@ Antarmuka aplikasi belum tersedia dalam bahasa Indonesia. Karena itu, nama tombo
 
 ## Apa arti peringatannya?
 
-Apply melaporkannya sebagai **This patch needs a different ROM** dan menyebut ROM yang dibutuhkan bila basis datanya mencantumkannya. Pematch lain memakai kata berbeda: RomPatcher.js menampilkan `Source ROM checksum mismatch`, dan xdelta3 menampilkan `target window checksum mismatch`. Masing-masing biasanya menandakan berkas awal yang salah.
+**Terapkan** melaporkannya sebagai **Patch ini membutuhkan ROM yang berbeda** dan menyebut ROM yang dibutuhkan bila basis datanya mencantumkannya. Pematch lain memakai kata berbeda: RomPatcher.js menampilkan `Source ROM checksum mismatch`, dan xdelta3 menampilkan `target window checksum mismatch`. Masing-masing biasanya menandakan berkas awal yang salah.
 
-Bita yang diperiksa berbeda dari berkas yang diharapkan. Bandingkan algoritme yang sama di [Checksum](https://rom-weaver.com/file-checksum). BPS dan UPS membawa pemeriksaan; untuk IPS, gunakan catatan pembuatnya. [Checksum versus nama berkas](../../explanation/how-patching-works.md#what-a-checksum-proves-and-what-a-filename-does-not) (bahasa Inggris) menjelaskan bukti yang ada.
+Isi ROM Anda tidak cocok dengan yang diharapkan patch. Pastikan Anda membandingkan jenis checksum yang sama (seperti CRC32, MD5, atau SHA-1) di [Checksum berkas](https://rom-weaver.com/file-checksum). Patch BPS dan UPS menyimpan pemeriksaan di dalamnya; untuk IPS, gunakan catatan pembuatnya. [Checksum versus nama berkas](../../explanation/how-patching-works.md#what-a-checksum-proves-and-what-a-filename-does-not) (bahasa Inggris) menjelaskan alasannya.
 
 ## Temukan ROM yang diharapkan patch
 
-Patch BPS atau UPS mencatat CRC32 ROM yang dipakai untuk membuatnya. Cari nilai itu untuk mengetahui rilis yang Anda perlukan.
+Patch BPS atau UPS mencatat CRC32 dari ROM yang dipakai untuk membuatnya. Cari nilai itu untuk mengetahui rilis yang Anda perlukan.
 
-1. Buka [Apply](https://rom-weaver.com/apply-rom-patches) dan tambahkan ROM dan patch Anda.
-2. Buka **Checks** di kartu ROM, atau **Input** di bawah **Checks** pada kartu patch. Bandingkan CRC32 **Expected** dengan CRC32 **Computed** milik ROM Anda.
-3. Buka halaman [Identify](https://rom-weaver.com/identify-rom) yang baru.
+1. Buka [Terapkan](https://rom-weaver.com/apply-rom-patches) dan tambahkan ROM dan patch Anda.
+2. Buka **Pemeriksaan** di kartu ROM, atau **Masukan** di bawah **Pemeriksaan** pada kartu patch. Bandingkan CRC32 **Diharapkan** dengan CRC32 **Dihitung** milik ROM Anda.
+3. Buka halaman [Kenali](https://rom-weaver.com/identify-rom) yang baru.
 4. Tempel CRC32 yang diharapkan ke **Identify by checksum or game name**, lalu pilih rilisnya.
-5. Kembali ke [Apply](https://rom-weaver.com/apply-rom-patches), ketuk **Choose another ROM** di kartu patch, lalu pilih salinan Anda sendiri dari rilis itu. ROM itu menggantikan ROM yang salah.
+5. Kembali ke [Terapkan](https://rom-weaver.com/apply-rom-patches), ketuk **Pilih ROM lain** di kartu patch, lalu pilih salinan Anda sendiri dari rilis itu. ROM itu menggantikan ROM yang salah.
 
-Misalnya, Identify menyebut CRC32 `DD88761C` sebagai `Pokemon - Fire Red Version (U) (V1.0) [!]` dan `84EE4776` sebagai `Pokemon - Fire Red Version (U) (V1.1) [!]`. Patch yang dibuat untuk satu versi gagal pada versi lainnya.
+Misalnya, **Kenali** menyebut CRC32 `DD88761C` sebagai `Pokemon - Fire Red Version (U) (V1.0) [!]` dan `84EE4776` sebagai `Pokemon - Fire Red Version (U) (V1.1) [!]`. Patch yang dibuat dari satu versi gagal pada versi lainnya.
 
 Untuk IPS, xdelta, dan format lain, ambil checksum yang diharapkan dari catatan pembuatnya. [Cari checksum ROM](../../how-to/search-rom-checksums-browser.md) (bahasa Inggris) membahas pencarian berdasarkan CRC32, MD5, atau SHA-1.
 
-## Pesan mana yang ketat?
+## Peringatan mana yang bisa diabaikan?
 
-Buka **Checks** di kartun kartu. Nama berkas yang berbeda bersifat saran bila ukuran dan checksum cocok. Ukuran atau checksum yang berbeda perlu diselidiki.
+Buka **Pemeriksaan** di kartu ROM dan kartu patch. Anda dapat mengabaikan nama berkas yang berbeda bila ukuran berkas dan checksum-nya cocok. Ukuran atau checksum yang berbeda berarti berkasnya sendiri memang berbeda.
 
-Apply berhenti pada perbedaan selama **Only patch ROMs whose checksum matches** aktif di **Settings**, yang merupakan bawaan. Untuk mematch sekali saja meski berbeda, pilih **Patch it anyway** di kartu lalu konfirmasi. **Always patch anyway, for every patch** dalam konfirmasi itu akan menonaktifkan pengaturan tersebut.
+**Terapkan** berhenti pada perbedaan selama **Hanya tambal ROM yang checksum-nya cocok** aktif di **Pengaturan** (aktif secara bawaan). Untuk mematch sekali saja meski berbeda, pilih **Tambal saja** di kartu lalu konfirmasi. Aktifkan **Selalu tambal saja, untuk setiap patch. Anda dapat mengubahnya di Pengaturan.** di dialog tersebut untuk menonaktifkan pengaturannya.
 
 ## Periksa penyebab ini secara berurutan
 
-1. Pastikan wilayah, revisi, keadaan header, algoritme checksum, tata letak cakram, dan urutan patch dari pembuatnya. Tanyakan detail yang belum ada.
-2. Pilih Original yang bersih. Gunakan [Identify](https://rom-weaver.com/identify-rom) untuk sumber yang tidak dikenal.
-3. Bandingkan checksum ROM atau trek hasil ekstraksi, bukan hash kontainer ZIP, RVZ, atau CHD.
-4. Periksa penyebab yang sesuai di bawah; ubah satu hal setiap kali.
+1. Pastikan catatan pembuatnya: wilayah, revisi, apakah header copier diperlukan, jenis checksum (CRC32, MD5, atau SHA-1), format cakram, dan urutan patch.
+2. Mulailah dengan salinan gim yang bersih dan belum diubah. Gunakan [Kenali](https://rom-weaver.com/identify-rom) jika Anda tidak yakin versi mana yang Anda miliki.
+3. Bandingkan checksum ROM atau trek cakram di dalam `.zip`, `.rvz`, atau `.chd`, bukan berkas arsipnya itu sendiri.
+4. Periksa setiap penyebab di bawah secara berurutan, dengan mengubah satu hal setiap kali.
 
 ## Wilayah atau revisi yang salah
 
@@ -59,22 +59,22 @@ Gunakan rilis yang didokumentasikan. Nama berkas atau layar judul yang mirip tid
 
 ## Berkas yang salah di dalam arsip
 
-Beralihlah ke **Detailed**, lalu buka **Files** di kartu ROM. Pilih ROM atau trek yang diharapkan, bukan sekadar BIN terbesar. Simpan lembar CUE atau GDI bersama trek pendampingnya. Hapus dan tambahkan ulang arsipnya untuk memperbaiki pilihan.
+Beralihlah ke **Detailed**, lalu buka **Berkas** di kartu ROM untuk melihat berkas mana di dalam arsip Anda yang dipilih. Untuk memilih ROM atau trek lain (bukan sekadar `.bin` terbesar), hapus dan tambahkan ulang arsipnya lalu pilih entri yang tepat saat diminta. Simpan lembar `.cue` atau `.gdi` bersama semua berkas treknya.
 
 ## Perbedaan header kartrid
 
-Header copier, sering berukuran 512 bita, menggeser offset dan checksum. Pertahankan penanganan otomatis kecuali diinstruksikan sebaliknya. Periksa kontrol header di kartu patch dan **Output Header** di bawah **Apply** → **Options** untuk unduhan. rom-weaver memeriksa bentuk ber-header dan tanpa header bila bukti patch mengizinkan. Penanganan masukan dan header keluaran yang diunduh adalah pilihan yang terpisah.
+Header copier (tambahan 512 bita di awal berkas yang ditambahkan oleh perangkat cadangan kartrid lama) menggeser setiap posisi bita dan mengubah checksum. Pertahankan pilihan otomatis di **ROM header** pada kartu patch kecuali pembuat menyatakan sebaliknya. Gunakan **Output Header** di bawah **Terapkan** → **Opsi** untuk mengatur apakah ROM yang diunduh tetap menyertakan atau menghapus header tersebut. Penanganan masukan dan header keluaran adalah pilihan yang terpisah.
 
 ## Urutan bita Nintendo 64
 
-`.z64`, `.v64`, dan `.n64` umumnya memakai urutan bita yang berbeda. Penanganan otomatis mencoba urutan yang dibuktikan oleh checksum dan memulihkan urutan masukan pada keluaran. Ekstensi saja bukan bukti.
+Berkas `.z64`, `.v64`, dan `.n64` umumnya memakai urutan bita yang berbeda (cara dumper N64 menyusun data gim yang sama). Penanganan otomatis mencoba urutan bita yang cocok dengan checksum dan memulihkan urutan masukan Anda saat menyimpan. Ekstensi berkas saja tidak membuktikan urutan bitanya.
 
 ## Urutan patch yang salah
 
-Jika patch pertama lolos tetapi patch berikutnya gagal, periksa **Applies to** dan **Checks** pada setiap patch. Patch yang bergantung harus mengikuti hasil yang diharapkannya; **Original ROM** membaca sumber yang bersih. Pulihkan urutan dan sakelar wajib dari pembuatnya. Gunakan hanya kombinasi opsional yang sudah teruji.
+Patch pertama mungkin lolos sementara patch berikutnya gagal. Lalu periksa **Berlaku untuk** dan **Pemeriksaan** pada setiap patch. Patch yang bergantung harus mengikuti hasil yang diharapkannya; **Original ROM** membaca sumber yang bersih. Pulihkan urutan dan sakelar wajib dari pembuatnya. Gunakan hanya kombinasi opsional yang sudah teruji.
 
 ## Berkas yang sudah diubah
 
-Kembali ke salinan yang bersih kecuali rilisnya secara eksplisit meminta masukan bertahap. Berkas yang sudah dipatch, dilatih, dipotong, atau diedit masih dapat menyala meski bitanya salah. Bila perlu, ulangi proses dumping yang sah.
+Kembali ke salinan gim yang belum diubah kecuali pembuat menyatakan untuk mematch di atas patch sebelumnya. Berkas yang sudah dipatch, dump yang diubah trainer, berkas yang dipangkas (padding kosongnya dibuang), atau salinan yang sudah diedit masih dapat menyala meski bitanya berbeda. Bila perlu, dump ulang salinan gim Anda.
 
-Setelah pemeriksaan cocok, kembali ke [Apply](https://rom-weaver.com/apply-rom-patches). Lihat [mengapa memaksa melewati perbedaan itu berisiko](../../explanation/how-patching-works.md#why-forcing-past-a-mismatch-is-risky) atau [validasi CLI](../../how-to/cli-apply.md#check-patches-without-writing-anything) (bahasa Inggris) untuk diagnostik lebih lanjut.
+Setelah pemeriksaan cocok, kembali ke [Terapkan](https://rom-weaver.com/apply-rom-patches). Lihat [mengapa memaksa melewati perbedaan itu berisiko](../../explanation/how-patching-works.md#why-forcing-past-a-mismatch-is-risky) atau [validasi CLI](../../how-to/cli-apply.md#check-patches-without-writing-anything) (bahasa Inggris) untuk diagnostik lebih lanjut.
