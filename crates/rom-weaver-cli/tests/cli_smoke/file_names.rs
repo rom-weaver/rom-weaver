@@ -329,7 +329,8 @@ fn an_msu1_pack_gets_a_clean_typed_name() {
     assert_eq!(files(&pack), ["Zelda - Two.msu"]);
 }
 
-/// Emulators look for the ROM's exact name, so the pack follows it even where Windows would refuse it.
+/// Emulators look for the ROM's exact name.
+/// The pack follows it, even where Windows would refuse it.
 #[cfg(unix)]
 #[test]
 fn an_msu1_pack_keeps_the_exact_name_of_its_rom() {

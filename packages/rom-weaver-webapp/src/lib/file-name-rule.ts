@@ -1,6 +1,6 @@
 /**
- * One rule for the file names rom-weaver makes: any name it returns works on Windows, macOS, Linux,
- * and FAT or exFAT SD cards.
+ * One rule for the file names rom-weaver makes.
+ * Any name it returns works on Windows, macOS, Linux, and FAT or exFAT SD cards.
  *
  * The CLI has the same rule in `crates/rom-weaver-core/src/file_name.rs`. Both MUST pass
  * `crates/rom-weaver-core/tests/fixtures/file-name-rule.json`.
@@ -43,7 +43,10 @@ const fitFileName = (name: string, limit: number): string => {
   return `${stem.replace(TRAILING_DOTS_AND_SPACES, "")}${extension}`;
 };
 
-/** `text`, part of a file name, with `:` as ` - ` and each other run of refused characters as a space. */
+/**
+ * `text`, part of a file name, with `:` as ` - `, or a space beside a `-`.
+ * Each other run of refused characters becomes a space.
+ */
 const replaceRefusedCharacters = (text: string): string => {
   const readable = text.replace(CONTROL_CHARACTERS, "").replace(TOKEN_SEPARATOR, "$1=");
   return readable.replace(REFUSED_RUN, (run: string, offset: number) => {

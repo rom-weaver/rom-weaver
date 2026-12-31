@@ -400,8 +400,7 @@ rom_info?: boolean, parent?: string, select?: Array<string>, filter?: Array<Filt
 
 export type ExtractCommand = { input: string, select?: Array<string>, filter?: Array<FilterKind>, output: string, split_bin?: boolean, parent?: string, no_ignore?: boolean, no_nested_extract?: boolean, force?: boolean, checksum?: Array<string>, checksum_rom?: Array<string>, probe?: boolean,
 /**
- * Clean output names in the browser too. The command line always does. The browser finds staged
- * files by their stored names, so only a run whose files the user downloads asks for it.
+ * Clean output names in the browser too. The command line always does.
  */
 clean_names?: boolean, threads?: ThreadBudget, };
 

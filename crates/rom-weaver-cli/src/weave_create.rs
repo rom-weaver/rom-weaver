@@ -1091,7 +1091,7 @@ fn assign_weave_member_paths(
     let mut assign = |source: &Path, preferred: String| -> Result<String> {
         // Weave paths may never contain `:` (weave_parse rejects it), but input names can,
         // e.g. `hack [crc32:1a2b3c4d].ips`; the member name inside the archive is ours to pick.
-        // `extract` renames what the file name rule refuses, so the definition must not name that.
+        // `extract` renames what the file name rule refuses, so the definition MUST NOT name that.
         let preferred = FileNameRule::default().clean_or_placeholder(&preferred.replace(':', "_"));
         if let Some((member, _)) = members
             .iter()

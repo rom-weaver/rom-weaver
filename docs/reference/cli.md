@@ -317,7 +317,7 @@ Differential CHDs written by rom-weaver are read by `chdman extractraw`/`extract
 
 ## File names
 
-`extract`, `rename`, and `playlist` write names that Windows, macOS, Linux, and FAT or exFAT SD cards accept. A name that is already accepted stays as it is. Paths given with `--output` are used as typed, and `playlist` without `--rename` keeps the disc files' names.
+`extract`, `rename`, and `playlist` write names that Windows, macOS, Linux, and FAT or exFAT SD cards accept. A name that is already accepted stays as it is. Paths given with `--output` are used as typed. `playlist` without `--rename` keeps the disc files' names.
 
 | In the name | Written as |
 | --- | --- |
@@ -333,11 +333,11 @@ Differential CHDs written by rom-weaver are read by `chdman extractraw`/`extract
 
 `--replace-char CHAR` writes one character in place of each `<`, `>`, `:`, `"`, `/`, `\`, `|`, `?`, or `*` instead. A `:` in a checksum or size token still becomes `=`. `CHAR` cannot be one of those characters or a control character.
 
-When two extracted files would get one name because of a change, the later one gets ` (2)`, ` (3)`, and so on, as does a changed folder name that a file already has. References in an extracted `.cue`, `.gdi`, or `.m3u` to renamed files change to match, and its checksum is of the changed file. `extract` warns with the number of renamed files and the first old and new name.
+A change can give two extracted files one name. The later one then gets ` (2)`, ` (3)`, and so on. So does a changed folder name that a file already has. An extracted `.cue`, `.gdi`, or `.m3u` is updated to name the renamed files. Its checksum is of the changed file. `extract` warns with the number of renamed files and the first old and new name.
 
-`probe` lists names as the input spells them, and `extract --select` and `checksum --select` take those names.
+`probe` lists names as the input spells them. `extract --select` and `checksum --select` take those names.
 
-An MSU-1 pack named with `--rom` keeps the ROM's exact name, because emulators match the two.
+An MSU-1 (SNES audio add-on) pack named with `--rom` keeps the ROM's exact name, because emulators match the two.
 
 ## Convert
 
@@ -1034,7 +1034,7 @@ A folder output copies the discs into it. `--mode move` moves them and `--mode h
 
 Disc numbers come from `Disc 1`, `(Disc 2)`, `[Disk 3]`, `CD1`, and `.disc02` in the file name, compared as numbers (`Disc 2` before `Disc 10`). Files without a number follow the numbered ones, in name order. Files that a given `.cue` or `.gdi` names are track files, not discs, and are not listed. An `.sbi` input beside a disc input of the same name is that disc's companion and is not listed either. The playlist uses UTF-8, one `/`-separated path per line, LF line endings, and no `#EXTM3U` header.
 
-The game name drops the disc marker with its brackets, a TOSEC count such as ` of 2`, and the separators before it. `Game (USA) (Disc 1).cue` gives `Game (USA)`, and `Game (Disc 1 of 2)[!].gdi` gives `Game[!]`. A name with `/` or `\` is rejected. Other characters follow [File names](#file-names).
+The game name drops the disc marker with its brackets, a count such as ` of 2`, and the separators before it. `Game (USA) (Disc 1).cue` gives `Game (USA)`, and `Game (Disc 1 of 2)[!].gdi` gives `Game[!]`. A name with `/` or `\` is rejected. Other characters follow [File names](#file-names).
 
 A ZIP or folder output holds the playlist as `<game>.m3u`, each disc by its file name, and the files each disc needs: the files its `.cue` or `.gdi` names, at their relative paths, the `.img`, `.sub`, or `.mdf` stored with a `.ccd` or `.mds`, and the LibCrypt `.sbi` that shares the disc's name, such as `Game (Disc 1).sbi` beside `Game (Disc 1).cue`. Two different files that would share a path are rejected, and so is a sheet that names two files whose names differ only in case. Each layout places them like this:
 

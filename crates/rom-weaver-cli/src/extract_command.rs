@@ -198,8 +198,8 @@ impl CliApp {
         self.finish("extract", report)
     }
 
-    /// The context of an `extract`. The command line always writes clean names. The browser finds
-    /// staged files by their archive names, so it asks for clean names with `clean_names`.
+    /// The context of an `extract`. The command line always writes clean names.
+    /// In the browser, names stay as the archive spells them unless `clean_names` is set.
     pub(super) fn extract_context(
         &self,
         threads: ThreadBudget,

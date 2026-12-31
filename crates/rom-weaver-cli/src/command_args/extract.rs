@@ -134,8 +134,7 @@ pub struct ExtractCommand {
     #[serde(flatten)]
     #[cfg_attr(feature = "typescript-types", ts(skip))]
     pub file_names: FileNameArgs,
-    /// Clean output names in the browser too. The command line always does. The browser finds staged
-    /// files by their stored names, so only a run whose files the user downloads asks for it.
+    /// Clean output names in the browser too. The command line always does.
     #[cfg_attr(not(target_arch = "wasm32"), arg(skip))]
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]

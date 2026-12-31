@@ -135,8 +135,8 @@ fn checked_game_name(name: &str, rule: FileNameRule) -> Option<String> {
     Some(rule.clean(name.trim())).filter(|name| !name.is_empty())
 }
 
-/// `game`, cut so that the longest file name composed from it stays within the length limit: the
-/// playlist's, and under a rename each disc's and track's.
+/// `game`, cut so every file name composed from it fits the length limit.
+/// Those are the playlist's name and, under a rename, each disc's and track's.
 fn fit_game_name(game: &str, discs: &[PlannedDisc], rename: bool) -> String {
     let reserved = discs
         .iter()
@@ -535,8 +535,8 @@ fn disc_companions(
     Ok(companions)
 }
 
-/// The track files the disc sheet `input` names. A bundle copies them, so it refuses a name that
-/// points outside the sheet's folder or is missing.
+/// The track files the disc sheet `input` names.
+/// A bundle copies them, so it refuses missing names and names outside the sheet's folder.
 fn sheet_companions(
     input: &Path,
     bundle: bool,
@@ -569,8 +569,8 @@ fn sheet_companions(
     Ok(companions)
 }
 
-/// The parser keeps one of two names that differ only by case, so a copied sheet could name a track
-/// the bundle lacks on a case-sensitive filesystem.
+/// The parser keeps one of two names that differ only by case.
+/// A copied sheet could then name a track the bundle lacks on a case-sensitive filesystem.
 fn check_one_spelling(input: &Path, referenced_files: &[String]) -> Result<()> {
     let mut written = Vec::new();
     super::patch_apply_disc::rewrite_sheet(input, |reference| {

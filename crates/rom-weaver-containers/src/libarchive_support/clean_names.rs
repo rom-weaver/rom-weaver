@@ -16,7 +16,7 @@ use tracing::debug;
 use super::LibarchiveExtractTask;
 use crate::extract_support::{ExtractedFileChecksum, hash_extracted_file};
 
-/// A sheet or playlist is a few KB. A larger file with such a name is something else.
+/// Largest sheet or playlist whose file references are rewritten.
 const SHEET_BYTE_LIMIT: u64 = 4 * 1024 * 1024;
 
 /// `path` as a case-insensitive filesystem compares it.
@@ -24,8 +24,8 @@ fn folded(path: &Path) -> String {
     path.to_string_lossy().to_lowercase()
 }
 
-/// Keep two entries whose clean names are the same as two files: the later one is numbered, as is a
-/// renamed folder that would take a file's name. An entry whose archive name was fine keeps it.
+/// Keep entries with one clean name as separate files by numbering later ones and clashing folders.
+/// An entry whose archive name was fine keeps it.
 pub(super) fn separate_task_names(
     tasks: &mut [LibarchiveExtractTask],
     out_dir: &Path,
@@ -256,8 +256,8 @@ impl<'a> ExtractedFiles<'a> {
         Self(files)
     }
 
-    /// The file the archive path `name` means. The exact spelling wins over another letter case,
-    /// and a file that keeps its name wins over a renamed one.
+    /// The file the archive path `name` means. The exact spelling wins over another letter case.
+    /// Then a file that keeps its name wins over a renamed one.
     fn find(&self, name: &str) -> Option<&ExtractedFile<'a>> {
         let candidates = self.0.get(&name.to_lowercase())?;
         let has_exact = candidates.iter().any(|file| file.archive_name == name);
@@ -267,9 +267,8 @@ impl<'a> ExtractedFiles<'a> {
             .min_by_key(|file| file.new_path.is_some())
     }
 
-    /// What `reference`, from a sheet in the archive's `folder`, is called after the extract. A
-    /// file that is not in this archive may come out of one inside it, whose names are cleaned the
-    /// same way.
+    /// The post-extract name of `reference`, from a sheet in the archive's `folder`. A file missing
+    /// here may come from a nested archive, which cleans names the same way.
     fn new_reference(&self, reference: &str, folder: &str, rule: FileNameRule) -> String {
         if leaves_archive(reference) {
             return reference.to_string();

@@ -1,5 +1,5 @@
-//! One rule for the file names rom-weaver makes: any name it returns works on Windows, macOS,
-//! Linux, and FAT or exFAT SD cards.
+//! One rule for the file names rom-weaver makes.
+//! Any name it returns works on Windows, macOS, Linux, and FAT or exFAT SD cards.
 //!
 //! The web app has the same rule in `lib/file-name-rule.ts`, because it names files before the
 //! WebAssembly module loads. Both MUST pass `tests/fixtures/file-name-rule.json`.
@@ -20,13 +20,14 @@ const TOKEN_LABELS: [&str; 10] = [
 /// How to make a name every filesystem accepts.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct FileNameRule {
-    /// Stands in for each refused character. `None` makes `:` read as ` - ` and the rest a space.
+    /// Stands in for each refused character. `None` makes `:` read as ` - `, or a space beside a `-`.
+    /// The rest read as a space.
     replacement: Option<char>,
 }
 
 impl FileNameRule {
-    /// The rule with `replacement` in place of each refused character, or `None` when a file name
-    /// cannot hold `replacement` either.
+    /// The rule with `replacement` in place of each refused character.
+    /// `None` when a file name cannot hold `replacement` either.
     pub fn with_replacement(replacement: char) -> Option<Self> {
         (!is_refused(replacement) && !replacement.is_control()).then_some(Self {
             replacement: Some(replacement),
@@ -62,9 +63,8 @@ impl FileNameRule {
         }
     }
 
-    /// The `/`-separated `path` with each of its names cleaned. It is text and not a `Path`, which
-    /// on Windows reads the start of `A: B` as a drive. `.`, `..`, and a leading `/` stay for the
-    /// caller to check.
+    /// The `/`-separated `path` with each name cleaned; `.`, `..`, and a leading `/` stay unchecked.
+    /// It takes text because a Windows `Path` reads the start of `A: B` as a drive.
     pub fn clean_path(&self, path: &str) -> String {
         let names: Vec<String> = path
             .split('/')

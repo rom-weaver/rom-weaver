@@ -1,9 +1,8 @@
 use super::*;
 use rom_weaver_core::FileNameRule;
 
-// The `--replace-char` option of the commands that name files. The browser cleans names itself, so
-// it is not part of the TypeScript types. Plain comment on purpose: a `///` doc would set clap about
-// text on the flattening command.
+// The `--replace-char` option of the commands that name files. Plain comment on purpose: a `///` doc
+// would set clap about text on the flattening command.
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
 #[cfg_attr(not(target_arch = "wasm32"), derive(Args))]
 pub struct FileNameArgs {

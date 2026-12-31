@@ -256,8 +256,8 @@ impl OperationContext {
             .cloned()
     }
 
-    /// The rule for the names of files the user gets. `None` keeps names as the source has them,
-    /// as temporary files need: the browser and the patch commands find those by name.
+    /// The rule for the names of files the user gets. `None` keeps names as the source has them.
+    /// Temporary files need that, because the browser and patch commands find them by name.
     pub fn file_name_rule(&self) -> Option<FileNameRule> {
         self.file_name_rule
     }

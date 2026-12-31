@@ -269,8 +269,8 @@ impl CliApp {
         expanded
     }
 
-    /// The selections `extract` hands to `handler`: the typed `selections`, matched to the names it
-    /// writes, plus the parts and key of every selected NFS disc.
+    /// The typed `selections`, matched to the names `handler` writes, for `extract` to hand it.
+    /// Adds the parts and key of every selected NFS disc.
     pub(super) fn expanded_extract_selections(
         handler: &dyn ContainerHandler,
         source: &Path,
@@ -308,8 +308,8 @@ impl CliApp {
             .collect())
     }
 
-    /// `probe` lists names as the source spells them, and a handler that names its output after the
-    /// source writes the cleaned name. A selection of the first also selects the second.
+    /// `probe` lists source spellings, but a handler naming output after the source writes it cleaned.
+    /// A selection of the first also selects the second.
     fn written_name_selections(
         handler: &dyn ContainerHandler,
         probe: &ContainerProbeRequest,
