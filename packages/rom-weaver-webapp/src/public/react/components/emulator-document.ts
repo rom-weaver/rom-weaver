@@ -602,8 +602,8 @@ const FORWARDED_LINE_CHARS = 4000;
 /**
  * The app log records the page's console, not this frame's. This repeats the frame's warnings, errors and uncaught
  * errors on the page's console. A core can print one line on every frame, so a repeated line is sent again only on its
- * 10th, 100th and 1000th time. The site's address is left out, because people paste the log in public bug reports.
- * The script MUST run before any script that wraps these console methods.
+ * 10th time and each later power of ten. The site's address is left out, because people paste the log in public bug
+ * reports. The script MUST run first, to get what later scripts throw and to run before any that wraps these methods.
  */
 const FORWARD_PLAYER_ERRORS = `
       (() => {
@@ -616,13 +616,23 @@ const FORWARD_PLAYER_ERRORS = `
           if (!value || typeof value.message !== 'string') return String(JSON.stringify(value, withoutBytes));
           // The stack starts with the message in Chrome, and leaves it out in Safari and Firefox.
           const stack = value.stack || '';
-          return stack.includes(value.message) ? stack : (value + '\\n' + stack).trim();
+          if (stack && stack.includes(value.message)) return stack;
+          // Not String(value): an ErrorEvent or a plain object gives "[object ...]".
+          const heading = [value.name, value.message].filter(Boolean).join(': ');
+          return (heading + '\\n' + stack).trim();
+        };
+        const describeReadable = (value) => {
+          try {
+            return describe(value);
+          } catch {
+            return '[unreadable]';
+          }
         };
         const send = (level, values) => {
-          // A value that cannot be read MUST NOT stop the player.
+          // A failure to report MUST NOT stop the player.
           try {
             const page = window.parent;
-            const line = values.map(describe).join(' ').split(page.location.origin).join('').slice(0, ${FORWARDED_LINE_CHARS});
+            const line = values.map(describeReadable).join(' ').split(page.location.origin).join('').slice(0, ${FORWARDED_LINE_CHARS});
             const count = (counts.get(line) || 0) + 1;
             if (count === 1 && counts.size >= ${FORWARDED_LINES}) {
               if (!full) page.console.warn('[emulator] The player reported more problems. The log leaves them out.');
@@ -1642,7 +1652,6 @@ const n3dsPlayerScripts = ({ headless }: EmulatorDocumentOptions) =>
     <script>${N3DS_INPUT}</script>`;
 
 const playerBridgeScripts = (dataUrl: string, gameName: string, core: string, options: EmulatorDocumentOptions) => `
-    <script>${FORWARD_PLAYER_ERRORS}</script>
     <script>${options.headless ? HEADLESS_AUDIO_CONTEXT_SCRIPT : createEmulatorAudioContextBridgeScript(gameName)}</script>
     <script>${createPrepareEmulatorJs(options.headless ? "#000" : (options.colorInk ?? "#000"))}</script>
     <script>${createShippedCoresScript(dataUrl)}</script>${core === "3ds" ? coreErrorsScript(gameName, options) : ""}
@@ -1839,6 +1848,7 @@ const createEmulatorDocument = (
   </head>
   <body>
     <div id="game"></div>
+    <script>${FORWARD_PLAYER_ERRORS}</script>
     <script>
       try {
         if (navigator.audioSession) navigator.audioSession.type = 'playback';

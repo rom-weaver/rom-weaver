@@ -648,13 +648,15 @@ const useEmulatorProblemLog = (
   core: string | null | undefined,
 ) => {
   const { code, detail, summary } = error ?? {};
+  // A ref, because another game's core MUST NOT log the last load again.
+  const coreRef = useLatestRef(core);
   useEffect(() => {
     if (summary) logger.error(summary, { code, detail });
   }, [code, detail, summary]);
   useEffect(() => {
-    if (playerLoad === "failed") logger.error("the player could not load its files", { core });
-    else if (playerLoad === "slow") logger.warn("the player takes long to load", { core });
-  }, [core, playerLoad]);
+    if (playerLoad === "failed") logger.error("the player could not load its files", { core: coreRef.current });
+    else if (playerLoad === "slow") logger.warn("the player takes long to load", { core: coreRef.current });
+  }, [coreRef, playerLoad]);
 };
 
 /** Builds the MSU-1 pack for the running game once its audio tracks are waiting. */

@@ -121,12 +121,12 @@ describe("the Emulator page", () => {
     vi.restoreAllMocks();
     configureLogger({ sink: null });
   });
-  const load = (id: string) =>
+  const load = (id: string, core = "nes") =>
     act(async () =>
       addEntry({
         blob: new Blob(["game"]),
         checksum: SHA1,
-        core: "nes",
+        core,
         fileName: `${id}.nes`,
         id,
         sizeBytes: 4,
@@ -185,5 +185,24 @@ describe("the Emulator page", () => {
     await tell("one", "core-error");
     const logged = records.filter(({ namespace }) => namespace === "emulator").map(({ message }) => message);
     expect(logged).toEqual(["the player could not load its files", "The emulator could not start this game."]);
+  });
+
+  it.each([
+    ["another core's game replaces it", () => load("two", "gba")],
+    ["it is closed", async () => act(async () => disposeEntry("one"))],
+  ])("does not log a failed load again when %s", async (_name, leave) => {
+    const records: LogRecord[] = [];
+    configureLogger({ sink: (record) => records.push(record) });
+    render(
+      <RomWeaverSettingsProvider settings={{}}>
+        <EmulatorTestView />
+      </RomWeaverSettingsProvider>,
+    );
+    await load("one");
+    await tell("one", "player-load-failed");
+    await leave();
+    expect(screen.queryByText(FAILED)).toBeNull();
+    const logged = records.filter(({ namespace }) => namespace === "emulator").map(({ message }) => message);
+    expect(logged).toEqual(["the player could not load its files"]);
   });
 });

@@ -269,11 +269,11 @@ const vendoredEmulatorFiles = Object.keys(
 
 const readEmulatorConfig = (system: string) => {
   const document = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game", system);
-  const script = document.slice(document.indexOf("<script>") + "<script>".length, document.indexOf("</script>"));
+  const script = document.split("<script>").find((part) => part.includes("EJS_gameID"));
   const window: Record<string, unknown> = {};
   window.parent = window;
   const context: Record<string, unknown> = { navigator: { maxTouchPoints: 0 }, window };
-  runInNewContext(script, context);
+  runInNewContext(script?.split("</script>")[0] ?? "", context);
   return context as { EJS_threads: boolean; EJS_defaultOptions: Record<string, string> };
 };
 

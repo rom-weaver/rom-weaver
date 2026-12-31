@@ -1,4 +1,4 @@
-import { runInNewContext } from "node:vm";
+import { createContext, runInContext, runInNewContext } from "node:vm";
 import { describe, expect, it, vi } from "vitest";
 import { createEmulatorDocument } from "../../src/public/react/components/emulator-document.ts";
 
@@ -55,6 +55,61 @@ describe("the problems of a player's frame", () => {
       "[emulator] Uncaught Script error.",
       '[emulator] Unhandled rejection: {"errno":28}',
     ]);
+  });
+
+  it("include what the settings script warns about and throws", () => {
+    const html = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game.sfc", "snes", {
+      msu1Files: { "/game.msu": "blob:gone" },
+    });
+    const page = { error: vi.fn(), warn: vi.fn() };
+    const listeners = new Map<string, (event: unknown) => void>();
+    const audioSession = {
+      set type(_value: string) {
+        throw new Error("audio denied");
+      },
+    };
+    const context = createContext({
+      console: { error: vi.fn(), log: vi.fn(), warn: vi.fn() },
+      navigator: { audioSession, maxTouchPoints: 0 },
+      window: {
+        addEventListener: (type: string, listener: (event: unknown) => void) => listeners.set(type, listener),
+        parent: { __romWeaverEmulatorGames: new Map(), console: page, location: { origin: ORIGIN } },
+      },
+    });
+    // In the document's order. As in a browser, a throw is an `error` event for the listeners added before it.
+    for (const [, script = ""] of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) {
+      try {
+        runInContext(script, context);
+      } catch (error) {
+        listeners.get("error")?.({ error });
+        break;
+      }
+    }
+
+    expect(page.warn.mock.calls).toEqual([
+      [expect.stringMatching(/^\[emulator\] Could not configure the EmulatorJS audio session Error: audio denied/)],
+    ]);
+    expect(page.error.mock.calls).toEqual([
+      // `vm` puts the source line ahead of the message in the stack.
+      [expect.stringMatching(/^\[emulator\] Uncaught [\s\S]*Error: Missing MSU-1 file: \/game\.msu/)],
+    ]);
+  });
+
+  it.each([
+    [{ message: "worker died" }, "worker died"],
+    [{ message: "no space", name: "QuotaExceededError" }, "QuotaExceededError: no space"],
+  ])("include the message of an object without a stack (%o)", (value, text) => {
+    const player = openFrame();
+    player.console.error("Failed", value);
+    expect(player.lines("error")).toEqual([`[emulator] Failed ${text}`]);
+  });
+
+  it("keep the rest of a line when one value cannot be read", () => {
+    const player = openFrame();
+    const loop: Record<string, unknown> = {};
+    loop.self = loop;
+    player.console.error("Failed", loop, 1n, { size: 1n }, "at boot");
+    expect(player.lines("error")).toEqual(["[emulator] Failed [unreadable] [unreadable] [unreadable] at boot"]);
   });
 
   it("keep the message of an error whose stack leaves it out", () => {
