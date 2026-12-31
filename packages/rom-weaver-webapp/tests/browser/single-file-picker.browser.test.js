@@ -1,18 +1,35 @@
 import { createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { page } from "vitest/browser";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { ServerFilesContext } from "../../src/public/react/components/ds/server-files-context.tsx";
 import { UnifiedDropZone } from "../../src/public/react/components/ds/unified-drop-zone.tsx";
 import "../../src/webapp/design-system/index.css";
 
 // The button sits inside the file picker's label, so only a real browser shows which picker a tap opens.
 
-const IPHONE_AGENT =
-  "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1";
 const SERVER = {
   Dialog: () => createElement("div", { role: "dialog" }, "Server files"),
   hasServer: () => true,
+};
+
+/** Copies out the rules that only iPhone and iPad apply, so this browser applies them. Returns the undo. */
+const applyIosRules = () => {
+  const added = [];
+  const visit = (parent) => {
+    for (const rule of [...parent.cssRules]) {
+      if (rule instanceof CSSSupportsRule && rule.cssText.includes(".single-file")) {
+        for (const inner of rule.cssRules) {
+          parent.insertRule(inner.cssText, parent.cssRules.length);
+          added.push([parent, parent.cssRules[parent.cssRules.length - 1]]);
+        }
+      } else if (rule.cssRules && "insertRule" in rule && !(rule instanceof CSSStyleRule)) visit(rule);
+    }
+  };
+  for (const sheet of document.styleSheets) visit(sheet);
+  return () => {
+    for (const [parent, rule] of added) parent.deleteRule([...parent.cssRules].indexOf(rule));
+  };
 };
 
 let root;
@@ -27,7 +44,7 @@ const recordPicker = (event) => {
 };
 
 const box = (selector) => container.querySelector(selector).getBoundingClientRect();
-const tapSingle = () => page.getByRole("button", { name: "Add single file" }).click();
+const tapSingle = () => page.elementLocator(container.querySelector(".single-file")).click();
 
 const renderZone = async (props, server = null) => {
   root.render(
@@ -53,7 +70,6 @@ const renderZone = async (props, server = null) => {
 beforeEach(async () => {
   await page.viewport(393, 852);
   opened = [];
-  Object.defineProperty(navigator, "userAgent", { configurable: true, value: IPHONE_AGENT });
   window.addEventListener("click", recordPicker);
   container = document.createElement("div");
   document.body.appendChild(container);
@@ -64,54 +80,66 @@ afterEach(() => {
   root.unmount();
   container.remove();
   window.removeEventListener("click", recordPicker);
-  delete navigator.userAgent;
 });
 
-test.each([
-  ["empty", true, ".main.bead"],
-  ["filled", false, ".main.btnish"],
-])("opens one picker per tap in an %s drop zone", async (_state, big, addFiles) => {
-  const onBrowseStart = vi.fn();
-  await renderZone({ big, onBrowseStart });
-
-  await tapSingle();
-  expect(opened).toEqual(["one"]);
-  expect(onBrowseStart).toHaveBeenCalledTimes(1);
-
-  await page.elementLocator(container.querySelector(addFiles)).click();
-  expect(opened).toEqual(["one", "several"]);
-  expect(onBrowseStart).toHaveBeenCalledTimes(2);
+test.each([true, false])("stays hidden away from iPhone and iPad (empty zone: %s)", async (big) => {
+  await renderZone({ big });
+  expect(getComputedStyle(container.querySelector(".single-file")).display).toBe("none");
 });
 
-test("goes straight to the device from the single-file button when a server is set up", async () => {
-  await renderZone({ big: true }, SERVER);
+describe("on iPhone and iPad", () => {
+  let undo;
+  beforeAll(() => {
+    undo = applyIosRules();
+  });
+  afterAll(() => undo());
 
-  await tapSingle();
-  expect(opened).toEqual(["one"]);
-  expect(container.querySelector('[role="dialog"]')).toBeNull();
+  test.each([
+    ["empty", true, ".main.bead"],
+    ["filled", false, ".main.btnish"],
+  ])("opens one picker per tap in an %s drop zone", async (_state, big, addFiles) => {
+    const onBrowseStart = vi.fn();
+    await renderZone({ big, onBrowseStart });
 
-  await page.elementLocator(container.querySelector(".main.bead")).click();
-  expect(opened).toEqual(["one"]);
-  await expect.poll(() => container.querySelector('[role="dialog"]')).toBeTruthy();
-});
+    await tapSingle();
+    expect(opened).toEqual(["one"]);
+    expect(onBrowseStart).toHaveBeenCalledTimes(1);
 
-test.each([375, 393, 1024])("puts both buttons on one row of the empty drop zone at %ipx", async (width) => {
-  await page.viewport(width, 852);
-  await renderZone({ big: true });
-  const add = box(".main.bead");
-  const single = box(".single-file");
-  const zone = box(".drop");
-  expect(Math.abs(single.top - add.top)).toBeLessThan(2);
-  expect(single.left).toBeGreaterThan(add.right);
-  expect(single.right).toBeLessThanOrEqual(zone.right);
-  expect(add.left).toBeGreaterThanOrEqual(zone.left);
-  expect(single.height).toBeGreaterThanOrEqual(44);
-});
+    await page.elementLocator(container.querySelector(addFiles)).click();
+    expect(opened).toEqual(["one", "several"]);
+    expect(onBrowseStart).toHaveBeenCalledTimes(2);
+  });
 
-test("puts the button under the add row once files are added", async () => {
-  await renderZone({ big: false });
-  const single = box(".single-file");
-  expect(single.top).toBeGreaterThanOrEqual(box(".main.btnish").bottom);
-  expect(single.bottom).toBeLessThanOrEqual(box(".drop").bottom);
-  expect(single.height).toBeGreaterThanOrEqual(44);
+  test("goes straight to the device from the single-file button when a server is set up", async () => {
+    await renderZone({ big: true }, SERVER);
+
+    await tapSingle();
+    expect(opened).toEqual(["one"]);
+    expect(container.querySelector('[role="dialog"]')).toBeNull();
+
+    await page.elementLocator(container.querySelector(".main.bead")).click();
+    expect(opened).toEqual(["one"]);
+    await expect.poll(() => container.querySelector('[role="dialog"]')).toBeTruthy();
+  });
+
+  test.each([375, 393, 1024])("puts both buttons on one row of the empty drop zone at %ipx", async (width) => {
+    await page.viewport(width, 852);
+    await renderZone({ big: true });
+    const add = box(".main.bead");
+    const single = box(".single-file");
+    const zone = box(".drop");
+    expect(Math.abs(single.top - add.top)).toBeLessThan(2);
+    expect(single.left).toBeGreaterThan(add.right);
+    expect(single.right).toBeLessThanOrEqual(zone.right);
+    expect(add.left).toBeGreaterThanOrEqual(zone.left);
+    expect(single.height).toBeGreaterThanOrEqual(44);
+  });
+
+  test("puts the button under the add row once files are added", async () => {
+    await renderZone({ big: false });
+    const single = box(".single-file");
+    expect(single.top).toBeGreaterThanOrEqual(box(".main.btnish").bottom);
+    expect(single.bottom).toBeLessThanOrEqual(box(".drop").bottom);
+    expect(single.height).toBeGreaterThanOrEqual(44);
+  });
 });

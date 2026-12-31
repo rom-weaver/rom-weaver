@@ -211,7 +211,7 @@ const HomePage = ({ baseUrl, onFiles }: HomePageProps): React.ReactElement => {
                 accept={anyFileAccept}
                 label="ui.drop.chooseSingle"
                 multiple
-                onFiles={(files) => void onFiles?.(files)}
+                onFiles={(files, event) => trackSelectionDelivery(event, onFiles?.(files))}
               />
               {server.dialog}
               <span className="home-drop-hint">{localizer.message("ui.drop.homeDrop")}</span>

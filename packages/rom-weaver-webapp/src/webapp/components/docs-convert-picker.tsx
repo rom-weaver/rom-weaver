@@ -49,7 +49,7 @@ const DocsConvertPicker = ({ onFiles, slug }: DocsConvertPickerProps) => {
         accept={accept}
         label="ui.drop.chooseSingle"
         multiple={conversion.multiple}
-        onFiles={(files) => void onFiles?.(files)}
+        onFiles={(files, event) => trackSelectionDelivery(event, onFiles?.(files))}
       />
       {server.dialog}
       <span className="docs-convert-hint">{localizer.message("ui.docs.convertPickHint")}</span>

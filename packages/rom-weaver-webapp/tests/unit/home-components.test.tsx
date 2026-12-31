@@ -265,16 +265,7 @@ describe("HomePage", () => {
     expect(picked.map((batch) => batch.map((file) => file.name))).toEqual([["game.sfc", "hack.ips"]]);
   });
 
-  it("adds a button that picks one file on iPhone", () => {
-    vi.stubGlobal(
-      "navigator",
-      navigatorWith({
-        maxTouchPoints: 5,
-        platform: "iPhone",
-        userAgent:
-          "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1",
-      }),
-    );
+  it("has a button that picks one file, which CSS shows on iPhone and iPad", () => {
     const picked: File[][] = [];
     const { container } = render(
       <RomWeaverSettingsProvider settings={{ language: "en" }}>
@@ -284,7 +275,7 @@ describe("HomePage", () => {
     expect(container.querySelector(".home-pick")?.textContent).toBe("Choose files");
     expect(container.querySelector<HTMLInputElement>("#home-file-input")?.multiple).toBe(true);
     expect(container.querySelector(".single-file")?.textContent).toBe("Choose single file");
-    const single = container.querySelector(".single-file + input") as HTMLInputElement;
+    const single = container.querySelector(".single-file input") as HTMLInputElement;
     expect(single.multiple).toBe(false);
     fireEvent.change(single, { target: { files: [new File(["rom"], "game.sfc")] } });
     expect(picked.map((batch) => batch.map((file) => file.name))).toEqual([["game.sfc"]]);

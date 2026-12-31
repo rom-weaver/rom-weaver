@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
-import { fireEvent, render } from "@testing-library/react";
+import { act, fireEvent, render } from "@testing-library/react";
+import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { UnifiedDropZone } from "../../../src/public/react/components/ds/unified-drop-zone.tsx";
 import {
   APPLY_FORMAT_GUIDES,
@@ -18,7 +19,6 @@ import {
   WORKFLOW_GUIDES,
 } from "../../../src/public/react/workflow-guides.ts";
 import { DOC_SOURCES } from "../../../src/webapp/docs-routing.mjs";
-import { navigatorWith } from "../navigator-test-utils.ts";
 
 /**
  * The step 1 Inputs section contract: hero vs add-row state classes, the composed
@@ -165,16 +165,11 @@ describe("UnifiedDropZone", () => {
     expect(click).toHaveBeenCalledTimes(1);
   });
 
-  describe("on iPhone and iPad", () => {
-    const setDevice = (userAgent: string, platform: string, maxTouchPoints: number) =>
-      vi.stubGlobal("navigator", navigatorWith({ maxTouchPoints, platform, userAgent }));
-    const IPHONE = [
-      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1",
-      "iPhone",
-      5,
-    ] as const;
+  // CSS shows the button on iPhone and iPad only; single-file-picker.browser.test.js covers that.
+  describe("the single-file button", () => {
     const zone = (props: Partial<Parameters<typeof UnifiedDropZone>[0]> = {}) => (
       <UnifiedDropZone
+        accept=".nes"
         addLabel="Add more"
         heroLabel="Drop files"
         heroLabelCoarse="Tap to add files"
@@ -183,71 +178,35 @@ describe("UnifiedDropZone", () => {
         {...props}
       />
     );
-    const singleButton = (container: HTMLElement) =>
-      container.querySelector<HTMLButtonElement>("button.single-file") as HTMLButtonElement;
     const singleInput = (container: HTMLElement) =>
-      container.querySelector<HTMLInputElement>(".single-file + input[type=file]") as HTMLInputElement;
+      container.querySelector<HTMLInputElement>(".single-file input") as HTMLInputElement;
 
-    afterEach(() => vi.unstubAllGlobals());
+    it.each([true, false])("is in the static HTML, and hydration changes nothing (empty zone: %s)", async (big) => {
+      const container = document.createElement("div");
+      container.innerHTML = renderToString(zone({ big }));
+      const prerendered = container.innerHTML;
+      expect(container.querySelector(".single-file")?.textContent).toBe("Add single file");
 
-    it.each([
-      ["an iPhone", ...IPHONE],
-      [
-        "Chrome on an iPhone",
-        "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/137.0 Mobile/15E148 Safari/604.1",
-        "iPhone",
-        5,
-      ],
-      [
-        "an iPad that asks for desktop sites",
-        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15",
-        "MacIntel",
-        5,
-      ],
-    ])("adds a button that picks one file on %s", (_device, userAgent, platform, touchPoints) => {
-      setDevice(userAgent, platform, touchPoints);
-      const { container } = render(zone({ accept: ".nes" }));
+      const onRecoverableError = vi.fn();
+      const root = await act(async () => hydrateRoot(container, zone({ big }), { onRecoverableError }));
+      expect(onRecoverableError).not.toHaveBeenCalled();
+      expect(container.innerHTML).toBe(prerendered);
+      await act(async () => root.unmount());
+    });
+
+    it("takes one file beside a picker that takes several", () => {
+      const { container } = render(zone());
       expect(container.querySelector<HTMLInputElement>("#zone-input")?.multiple).toBe(true);
-      expect(singleButton(container).textContent).toBe("Add single file");
       expect(singleInput(container).multiple).toBe(false);
       expect(singleInput(container).accept).toBe(".nes");
     });
 
-    it.each([
-      [
-        "a Mac",
-        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15",
-        "MacIntel",
-        0,
-      ],
-      [
-        "Android",
-        "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0 Mobile Safari/537.36",
-        "Linux armv81",
-        5,
-      ],
-    ])("has only the picker for several files on %s", (_device, userAgent, platform, touchPoints) => {
-      setDevice(userAgent, platform, touchPoints);
-      const { container } = render(zone());
-      expect(container.querySelector<HTMLInputElement>("#zone-input")?.multiple).toBe(true);
-      expect(container.querySelector(".single-file")).toBeNull();
-    });
-
-    it("has no second button in a zone that takes one file", () => {
-      setDevice(...IPHONE);
+    it("is left out of a zone that takes one file", () => {
       const { container } = render(zone({ multiple: false }));
       expect(container.querySelector(".single-file")).toBeNull();
     });
 
-    it("prerenders without the button, so the static HTML is the same on every device", () => {
-      setDevice(...IPHONE);
-      const html = renderToString(zone({ big: true }));
-      expect(html).toMatch(/<input[^>]* multiple=""/);
-      expect(html).not.toContain("single-file");
-    });
-
     it("hands over picks from both buttons in order", () => {
-      setDevice(...IPHONE);
       const picks: string[][] = [];
       const { container } = render(zone({ onFiles: (files) => picks.push(files.map((file) => file.name)) }));
       const several = container.querySelector("#zone-input") as HTMLInputElement;
@@ -257,10 +216,9 @@ describe("UnifiedDropZone", () => {
       expect(picks).toEqual([["game.nes"], ["hack.ips", "font.ips"], ["last.ips"]]);
     });
 
-    it("disables the button with the zone", () => {
-      setDevice(...IPHONE);
+    it("is disabled with the zone", () => {
       const { container } = render(zone({ disabled: true }));
-      expect(singleButton(container).disabled).toBe(true);
+      expect(container.querySelector(".single-file")?.getAttribute("aria-disabled")).toBe("true");
       expect(singleInput(container).disabled).toBe(true);
     });
   });

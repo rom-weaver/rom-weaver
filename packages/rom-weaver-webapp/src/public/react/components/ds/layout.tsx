@@ -348,6 +348,22 @@ const DropZone = ({
         });
       }}
     >
+      {/* First, so focus reaches it before the single-file button. */}
+      <input
+        accept={inputAccept}
+        aria-label={typeof label === "string" ? label : localizer.message("ui.drop.addFiles")}
+        className="sr-only"
+        disabled={disabled}
+        id={resolvedInputId}
+        multiple={multiple}
+        onClick={onBrowseStart}
+        onChange={(event) => {
+          emit(Array.from(event.currentTarget.files ?? []));
+          event.currentTarget.value = "";
+        }}
+        ref={inputRef}
+        type="file"
+      />
       {lead}
       {big ? (
         <>
@@ -372,21 +388,6 @@ const DropZone = ({
           {singleFilePicker}
         </>
       )}
-      <input
-        accept={inputAccept}
-        aria-label={typeof label === "string" ? label : localizer.message("ui.drop.addFiles")}
-        className="sr-only"
-        disabled={disabled}
-        id={resolvedInputId}
-        multiple={multiple}
-        onClick={onBrowseStart}
-        onChange={(event) => {
-          emit(Array.from(event.currentTarget.files ?? []));
-          event.currentTarget.value = "";
-        }}
-        ref={inputRef}
-        type="file"
-      />
     </label>
   );
 };
