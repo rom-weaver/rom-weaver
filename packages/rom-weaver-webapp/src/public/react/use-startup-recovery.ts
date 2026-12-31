@@ -2,6 +2,7 @@ import { type RefObject, useEffect, useState } from "react";
 import { createLogger } from "../../lib/logging.ts";
 import { repairEmulatorJsCache } from "../../webapp/pwa/offline-warmup-client.ts";
 import { useUiLocalizer } from "./settings-context.tsx";
+import { readPlayerMessage } from "./emulator-player-message.ts";
 import { useLatestRef } from "./use-latest-ref.ts";
 
 const logger = createLogger("emulator-startup");
@@ -12,15 +13,10 @@ type StartupAttempt = 0 | 1 | 2;
 /** The frame's messages for a load that stopped and for files that never ran. */
 const FAILURE_KINDS = new Set(["player-load-failed", "startup-failed"]);
 
-const readFrameMessage = (event: MessageEvent, frame: HTMLIFrameElement | null) => {
-  if (event.source !== frame?.contentWindow) return null;
-  const data = event.data as { source?: string; kind?: string; reason?: string; loadingText?: string } | null;
-  return data?.source === "rom-weaver-emulator" ? data : null;
-};
-
 type StartupRecoveryInput = {
   iframeRef: RefObject<HTMLIFrameElement | null>;
   playerKey: string;
+  saveId: string;
   /** Logged with each failure, to show what the player ran with. */
   details: Record<string, unknown>;
   showToast: (text: string) => void;
@@ -43,7 +39,13 @@ const recover = async (
 };
 
 /** Retries a player that does not start: first with fresh emulator files, then with default settings. */
-const useStartupRecovery = ({ iframeRef, playerKey, details, showToast }: StartupRecoveryInput): StartupAttempt => {
+const useStartupRecovery = ({
+  iframeRef,
+  playerKey,
+  saveId,
+  details,
+  showToast,
+}: StartupRecoveryInput): StartupAttempt => {
   const [recovery, setRecovery] = useState<{ playerKey: string; attempt: StartupAttempt }>({ attempt: 0, playerKey });
   const attempt = recovery.playerKey === playerKey ? recovery.attempt : 0;
   const localizer = useUiLocalizer();
@@ -52,12 +54,12 @@ const useStartupRecovery = ({ iframeRef, playerKey, details, showToast }: Startu
     let current = true;
     let started = false;
     const onMessage = (event: MessageEvent) => {
-      const data = readFrameMessage(event, iframeRef.current);
+      const data = readPlayerMessage(event, iframeRef.current, saveId);
       if (!data) return;
       if (data.kind === "game-started") started = true;
       if (data.kind === "game-started" && attempt === 2)
         latest.current.showToast(latest.current.localizer.message("ui.player.startedWithDefaults"));
-      if (!FAILURE_KINDS.has(data.kind ?? "")) return;
+      if (!FAILURE_KINDS.has(String(data.kind))) return;
       const failure = { ...latest.current.details, attempt, loadingText: data.loadingText, reason: data.reason };
       void recover(failure, attempt, latest.current.showToast, latest.current.localizer).then(() => {
         // A slow load can still start while the emulator files are checked.
@@ -69,7 +71,7 @@ const useStartupRecovery = ({ iframeRef, playerKey, details, showToast }: Startu
       current = false;
       window.removeEventListener("message", onMessage);
     };
-  }, [attempt, iframeRef, latest, playerKey]);
+  }, [attempt, iframeRef, latest, playerKey, saveId]);
   return attempt;
 };
 

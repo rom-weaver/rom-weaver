@@ -681,10 +681,10 @@ const createReportPlayerLoad = (gameId: string) => `
         window.addEventListener('error', (event) => {
           if (/\\/loader\\.js$/.test((event.target && event.target.src) || event.filename || '')) fail();
         }, true);
-        // An error after the loader's first download is a rejection. A loader kept from an older version of the app
-        // ends that way.
+        // An error after the loader's first download, or a throw while it builds EmulatorJS, is a rejection. A
+        // loader kept from an older version of the app ends that way.
         window.addEventListener('unhandledrejection', ({ reason }) => {
-          if (/\\/loader\\.js/.test((reason && reason.stack) || '')) fail();
+          if (/\\/(loader|emulator(\\.min)?)\\.js/.test((reason && reason.stack) || '')) fail();
         });
         let files = 0;
         let idleSeconds = 0;
@@ -1655,7 +1655,9 @@ const n3dsPlayerScripts = ({ headless }: EmulatorDocumentOptions) =>
     <script>${N3DS_PLAYER}</script>
     <script>${N3DS_INPUT}</script>`;
 
-const playerBridgeScripts = (dataUrl: string, gameName: string, core: string, options: EmulatorDocumentOptions) => `
+const playerBridgeScripts = (dataUrl: string, gameName: string, core: string, options: EmulatorDocumentOptions) => {
+  const saveId = options.saveId || gameName;
+  return `
     <script>${options.headless ? HEADLESS_AUDIO_CONTEXT_SCRIPT : createEmulatorAudioContextBridgeScript(gameName)}</script>
     <script>${createPrepareEmulatorJs(options.headless ? "#000" : (options.colorInk ?? "#000"))}</script>
     <script>${createShippedCoresScript(dataUrl)}</script>${core === "3ds" ? coreErrorsScript(gameName, options) : ""}
@@ -1670,8 +1672,8 @@ const playerBridgeScripts = (dataUrl: string, gameName: string, core: string, op
       options.headless
         ? ""
         : `
-    <script>${createStartupWatchScript(gameName)}</script>
-    <script>${createReportPlayerLoad(options.saveId || gameName)}</script>
+    <script>${createStartupWatchScript(saveId)}</script>
+    <script>${createReportPlayerLoad(saveId)}</script>
     <script>${LABEL_MENU_BUTTONS}</script>`
     }
     <script>${TOLERATE_WAKE_LOCK_DENIAL}</script>${core === "dolphin" ? dolphinPlayerScripts(gameName, options) : ""}${
@@ -1690,12 +1692,13 @@ const playerBridgeScripts = (dataUrl: string, gameName: string, core: string, op
       core,
       gameLabel: options.gameLabel || gameName,
       muted: options.muted,
-      saveId: options.saveId || gameName,
+      saveId,
       wii: options.wii,
     })}</script>
     <script>${TAG_PLAYER_SETTINGS}</script>
     <script>${playerControlsScript(gameName, core, options)}</script>`
     }`;
+};
 
 /**
  * Unpack 7z cores with the WebAssembly decoder; EmulatorJS's asm.js one is several times slower.

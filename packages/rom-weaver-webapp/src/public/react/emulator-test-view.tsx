@@ -831,11 +831,15 @@ const EmulatorTestView = ({
   }, [saveId]);
   // A ref, because the stopped game is read further down, after the player's state.
   const takeResumeStateRef = useRef<(entryId: string | undefined) => Uint8Array | undefined>(undefined);
+  // The frame is black until EmulatorJS has loaded. The page says why when that fails or takes long.
+  const [playerLoad, setPlayerLoad] = useState<"failed" | "slow">();
   const registerPlayerFrame = useCallback(
     (frame: HTMLIFrameElement | null) => {
       iframeRef.current = frame;
       if (!(frame && saveId)) return undefined;
       setSaveNotice(undefined);
+      // A new frame, such as a retry, has not failed to load.
+      setPlayerLoad(undefined);
       forgetSaveLoadFailure();
       const unregister = registerEmulatorSaveBridge(frame, saveId, {
         onReadFailed: () => setSaveNotice({ kind: "unread", saveId }),
@@ -951,8 +955,6 @@ const EmulatorTestView = ({
     savePreviewRevision,
   });
 
-  // The frame is black until EmulatorJS has loaded. The page says why when that fails or takes long.
-  const [playerLoad, setPlayerLoad] = useState<"failed" | "slow">();
   useEmulatorProblemLog(error, playerLoad, coreOfGame(currentGame));
   useEffect(() => {
     if (!(gameUrl && saveId)) return undefined;
@@ -961,8 +963,7 @@ const EmulatorTestView = ({
       if (!data) return;
       if (data.kind === "player-load-failed") setPlayerLoad("failed");
       else if (data.kind === "player-load-slow") setPlayerLoad("slow");
-      // A started game also clears the failure that an earlier try of it reported.
-      else if (data.kind === "player-loaded" || data.kind === "game-started") setPlayerLoad(undefined);
+      else if (data.kind === "player-loaded") setPlayerLoad(undefined);
     };
     window.addEventListener("message", handlePlayerLoad);
     return () => {

@@ -265,6 +265,7 @@ const EmulatorPlayer = ({
     details: { core, settings: { ...userSettings, cheats: userSettings.cheats.length } },
     iframeRef,
     playerKey,
+    saveId: identity.saveId,
     showToast: playerToast.showToast,
   });
   // The last try leaves out the stored settings without changing them.

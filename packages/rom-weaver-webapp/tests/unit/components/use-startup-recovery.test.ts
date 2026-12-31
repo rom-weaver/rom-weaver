@@ -17,11 +17,14 @@ const frameWindow = {} as Window;
 const startRecovery = () => {
   const showToast = vi.fn();
   const iframeRef = { current: { contentWindow: frameWindow } as HTMLIFrameElement };
-  const hook = renderHook((playerKey: string) => useStartupRecovery({ details: {}, iframeRef, playerKey, showToast }), {
-    initialProps: "first game",
-  });
+  const hook = renderHook(
+    (playerKey: string) => useStartupRecovery({ details: {}, iframeRef, playerKey, saveId: "game", showToast }),
+    {
+      initialProps: "first game",
+    },
+  );
   const send = (kind: string, source: Window = frameWindow) => {
-    const event = new MessageEvent("message", { data: { kind, source: "rom-weaver-emulator" } });
+    const event = new MessageEvent("message", { data: { gameId: "game", kind, source: "rom-weaver-emulator" } });
     Object.defineProperty(event, "source", { value: source });
     act(() => {
       window.dispatchEvent(event);

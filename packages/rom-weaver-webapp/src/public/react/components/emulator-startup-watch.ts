@@ -6,7 +6,7 @@ const STARTUP_POLL_MS = 1_000;
  * Player script that reports a start that fails or stops moving once EmulatorJS shows its loading text. Failures
  * before that are reported by the player load script.
  */
-const createStartupWatchScript = (gameName: string) => `
+const createStartupWatchScript = (saveId: string) => `
       (() => {
         let lastText = null;
         let stalledMs = 0;
@@ -25,7 +25,7 @@ const createStartupWatchScript = (gameName: string) => `
           window.parent.postMessage({
             source: "rom-weaver-emulator",
             kind: "startup-failed",
-            gameId: ${JSON.stringify(gameName).replaceAll("<", "\\u003c")},
+            gameId: ${JSON.stringify(saveId).replaceAll("<", "\\u003c")},
             reason: failed ? "failed" : "stalled",
             loadingText: text,
           }, "*");
