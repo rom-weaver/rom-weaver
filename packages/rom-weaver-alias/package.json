@@ -53,10 +53,6 @@
   },
   "man": [
     "docs/man/rom-weaver.1",
-    "docs/man/rom-weaver-bundle.1",
-    "docs/man/rom-weaver-bundle-create.1",
-    "docs/man/rom-weaver-bundle-parse.1",
-    "docs/man/rom-weaver-bundle-schema.1",
     "docs/man/rom-weaver-cheat.1",
     "docs/man/rom-weaver-cheat-list.1",
     "docs/man/rom-weaver-checksum.1",

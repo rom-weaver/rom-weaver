@@ -1328,12 +1328,8 @@ fn patch_streams_match_file_output_and_preserve_sources() {
         fs::read(patch.path()).unwrap()
     );
 
-    for prefix in [
-        vec!["patch", "apply"],
-        vec!["weave"],
-        vec!["patch", "weave"],
-    ] {
-        let mut args = prefix;
+    {
+        let mut args = vec!["patch", "apply"];
         args.extend([
             "--input",
             original.path().to_str().unwrap(),

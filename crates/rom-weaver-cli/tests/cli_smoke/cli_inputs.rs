@@ -77,11 +77,7 @@ fn noninteractive_tui_suggests_valid_commands() {
 fn patch_apply_help_explains_explicit_bin_output_exception() {
     let temp = setup_temp_dir();
     let home = temp.path().to_str().expect("isolated home");
-    for args in [
-        ["patch", "apply", "--help"].as_slice(),
-        ["patch", "weave", "--help"].as_slice(),
-        ["weave", "--input", "game.bin", "--help"].as_slice(),
-    ] {
+    for args in [["patch", "apply", "--help"].as_slice()] {
         let output = command_stdout_with_env(
             args,
             &[

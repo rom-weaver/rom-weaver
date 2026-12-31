@@ -1,14 +1,9 @@
 use super::*;
 
-/// `patch apply` and its top-level `weave` spelling are the same command, so
-/// they share one set of help strings. Without this the alias would show a
-/// shorter help than the command it aliases.
 pub const PATCH_APPLY_ABOUT: &str = "Apply one or more patches to a ROM, in order";
 
 pub const PATCH_APPLY_LONG_ABOUT: &str = "\
 Apply one or more patches to a ROM, in order.
-
-The old spelling `rom-weaver weave --input ...` runs this same command.
 
 Repeat --patch once per patch. They run left to right, each one on the result
 of the last. --input takes a plain ROM, an archive, or a single-payload
@@ -224,7 +219,6 @@ the ROM inside the input archive."
         arg(
             long = "weave",
             value_name = "WEAVE",
-            visible_alias = "bundle",
             help_heading = "Archives and weaves",
             help = "Follow a rom-weaver-weave.json recipe: a file path, or an http(s) URL",
             long_help = "\
@@ -675,7 +669,6 @@ output is written back in the order the input arrived in."
         not(target_arch = "wasm32"),
         arg(
             long = "emit-weave",
-            visible_alias = "emit-bundle",
             value_name = "PATH",
             help_heading = "Archives and weaves",
             help = "Also write a rom-weaver-weave.json recording this run, so someone else can repeat it",

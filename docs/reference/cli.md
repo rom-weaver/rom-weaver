@@ -157,14 +157,10 @@ These alternate names invoke the same command or option:
 | --- | --- |
 | `rom-weaver probe` | `rom-weaver inspect` |
 | `rom-weaver database ...` | `rom-weaver identify database ...` |
-| `rom-weaver weave create/parse/schema` | `rom-weaver bundle create/parse/schema` |
-| `--weave`, `--emit-weave` | `--bundle`, `--emit-bundle` |
-| `--weave-rom`, `--no-weave-rom` | `--bundle-rom`, `--no-bundle-rom` |
-| `rom-weaver patch apply --input ...` | `rom-weaver weave --input ...`, `rom-weaver patch weave --input ...` |
 | `trim --revert` | `trim --untrim`, `trim --restore` |
 | `trim --revert-marker` | `trim --reversible` |
 
-The legacy top-level `weave` apply spelling requires flags, such as `weave --input game.sfc --patch fix.ips`. `weave --help` lists recipe subcommands; `weave create`, `weave parse`, and `weave schema` manage recipes.
+`weave create`, `weave parse`, and `weave schema` manage weave recipes. `patch apply` applies one.
 
 Format names have alternates too, accepted anywhere `--format` is: `7zip` for `7z`, `3ds` for `z3ds` (except on `convert`, where `3ds` is the uncompressed image), `xdelta3` for `xdelta`, `bsdiff` for `bdf`, and more. The [format tables](formats.md) list every one.
 
@@ -186,7 +182,7 @@ Native human stdout contains only requested results. An explicit file output is 
 
 When rom-weaver infers an output name or writes additional files, it prints those names.
 
-On an interactive stderr, a line that already states the result, such as `patch apply: wrote PATH`, replaces the `COMMAND: complete` line. Each of these lines spells a command group and its subcommand with a space, as in `patch apply`. An alias prints its canonical name, such as `weave create` for `bundle create`.
+On an interactive stderr, a line that already states the result, such as `patch apply: wrote PATH`, replaces the `COMMAND: complete` line. Each of these lines spells a command group and its subcommand with a space, as in `patch apply`. An alias prints its canonical name, such as `probe` for `inspect`.
 
 `--help` wraps to the terminal width, up to 100 columns. When stdout is not a terminal, help keeps its source line breaks.
 
@@ -242,7 +238,7 @@ With `--json`, the catalog object keeps `containers`, `patches`, and `codecs`, n
 Native `extract`, `compress`, and `convert` accept `-` as an input path or as `--output`. These native commands also accept `--output -`:
 
 - `patch create`
-- `patch apply`, including the legacy `weave --input` and `patch weave` spellings
+- `patch apply`
 - `weave create`
 - `trim`
 - `save create`, `save set`, and `save convert`
@@ -649,7 +645,7 @@ The directory layout is in [Cheat database reference](cheat-database.md). The re
 
 ## Patching
 
-The flags shared by `patch apply` (also spelled `patch weave` or legacy `weave --input`) and `patch validate`. The task-shaped recipes live in [Apply patches from the CLI](../how-to/cli-apply.md).
+The flags shared by `patch apply` and `patch validate`. The task-shaped recipes live in [Apply patches from the CLI](../how-to/cli-apply.md).
 
 Under `Basic`, `patch apply --help` puts the common `--input`, `--patch`, and `--output` task first. The complete list uses the `Basic`, `Archives and weaves`, `Checksums`, `Compatibility`, `Cheats`, and `Performance` headings.
 
@@ -868,7 +864,7 @@ When every recorded cheat is `optional` and none resolves, a weave with no patch
 
 `weave parse` names each cheat and whether it is optional. JSON reports expose both `details.weave` and `details.bundle`; creation reports expose both `details.weave_create` and `details.bundle_create`.
 
-Recipe and output-path fields retain their bundle aliases. Command identifiers and validation codes retain their published `bundle` spellings. Legacy command, flag, Rust, and TypeScript names remain available.
+Recipe and output-path fields retain their bundle aliases. Command identifiers and validation codes retain their published `bundle` spellings. Legacy Rust and TypeScript names remain available. The command line accepts only the `weave` names.
 
 `weave parse` accepts archive selection options for packaged weaves. A plain JSON recipe references paths and has no archive members to unpack.
 

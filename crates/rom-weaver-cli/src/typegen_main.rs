@@ -847,10 +847,9 @@ fn threaded_commands_value() -> Value {
     }
     let config = ts_rs::Config::default();
     let root = cli_command();
-    let nested: [(&str, Vec<String>); 5] = [
+    let nested: [(&str, Vec<String>); 4] = [
         ("patch", tagged_enum_type_literals::<PatchCommands>(&config)),
         ("weave", tagged_enum_type_literals::<WeaveCommands>(&config)),
-        ("tools", tagged_enum_type_literals::<ToolsCommands>(&config)),
         ("save", tagged_enum_type_literals::<SaveCommands>(&config)),
         (
             "header",
@@ -861,6 +860,25 @@ fn threaded_commands_value() -> Value {
     for name in tagged_enum_type_literals::<Commands>(&config) {
         // Pure planning: its `threads` field is the budget to plan for, not a worker spawn.
         if name == "plan-extract-batch" {
+            continue;
+        }
+        // Wire tags only: each runs a command that the CLI spells another way.
+        if name == "tools" {
+            for subtype in tagged_enum_type_literals::<ToolsCommands>(&config) {
+                let current: &[&str] = match subtype.as_str() {
+                    "ppf-undo" => &["patch", "undo"],
+                    "chd-verify" => &["verify"],
+                    "msu1" => &["rename"],
+                    "lpl" => &["playlist"],
+                    other => panic!("command tag `tools/{other}` names no current command"),
+                };
+                let command = current.iter().fold(&root, |command, name| {
+                    command.find_subcommand(name).expect("current command")
+                });
+                if takes_threads(command) {
+                    paths.push(format!("{name}/{subtype}"));
+                }
+            }
             continue;
         }
         let command = root

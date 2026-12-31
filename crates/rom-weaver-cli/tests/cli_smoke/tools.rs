@@ -98,13 +98,13 @@ fn tools_ppf_undo_restores_the_original_rom() {
 }
 
 #[test]
-fn old_tools_ppf_undo_spelling_reports_patch_undo_and_still_streams_stdout() {
+fn patch_undo_reports_its_name_and_streams_stdout() {
     let temp = setup_temp_dir();
     let (rom, patch, original, _) = undo_fixture(&temp);
     let output = temp.child("restored.gba").path().to_path_buf();
     let mut args = vec![
-        "tools",
-        "ppf-undo",
+        "patch",
+        "undo",
         "--no-compress",
         "-i",
         rom.to_str().expect("rom path"),
@@ -151,7 +151,7 @@ fn patch_undo_rejects_patches_that_are_not_ppf3() {
 }
 
 #[test]
-fn help_lists_the_new_commands_and_hides_the_old_spellings() {
+fn help_lists_verify_and_undo() {
     let help = |args: &[&str]| String::from_utf8(command_stdout(args, 0)).expect("help text");
     let listed = |text: &str, name: &str| {
         text.lines()
@@ -159,10 +159,6 @@ fn help_lists_the_new_commands_and_hides_the_old_spellings() {
     };
     assert!(listed(&help(&["--help"]), "verify"));
     assert!(listed(&help(&["patch", "--help"]), "undo"));
-    let tools = help(&["tools", "--help"]);
-    for old in ["ppf-undo", "chd-verify", "msu1", "lpl"] {
-        assert!(!listed(&tools, old), "{old}: {tools}");
-    }
 }
 
 #[test]
@@ -1517,16 +1513,6 @@ fn tools_ppf_undo_failure_names_the_output_path() {
         );
     }
     fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).expect("restore");
-}
-
-#[test]
-fn old_tools_topics_open_the_current_man_pages() {
-    for (old, new) in [
-        (["man", "tools", "ppf-undo"], &["man", "patch", "undo"][..]),
-        (["man", "tools", "chd-verify"], &["man", "verify"][..]),
-    ] {
-        assert_eq!(command_stdout(&old, 0), command_stdout(new, 0), "{old:?}");
-    }
 }
 
 #[test]

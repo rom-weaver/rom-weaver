@@ -9,10 +9,7 @@ use clap::{
     parser::ValueSource,
 };
 
-use crate::{
-    CheatAction, CheatSubcommand, Commands, HeaderCommands, PatchCommands, ToolsCommands,
-    WeaveCommands,
-};
+use crate::{CheatAction, CheatSubcommand, Commands, HeaderCommands, PatchCommands, WeaveCommands};
 
 const FILE: &str = "file";
 const INPUT_FORMS: &str = "input_forms";
@@ -33,7 +30,6 @@ pub(crate) fn decorate(command: Command) -> Command {
         .mut_subcommand("weave", |weave| {
             weave.mut_subcommand("parse", decorate_scalar)
         })
-        .mut_subcommand("tools", |tools| tools.mut_subcommand("lpl", decorate_many))
         .mut_subcommand("header", |header| {
             header
                 .mut_subcommand("remove", decorate_scalar)
@@ -91,10 +87,6 @@ pub(crate) fn resolve(command: &mut Commands, matches: &ArgMatches) -> Result<()
         Commands::Compress(args) => resolve_many(&mut args.input, command_matches),
         Commands::Convert(args) => resolve_scalar(&mut args.input, command_matches),
         Commands::Trim(args) => resolve_many(&mut args.input, command_matches),
-        Commands::Tools(ToolsCommands::Lpl(args)) => match command_matches.subcommand() {
-            Some((_, lpl_matches)) => resolve_many(&mut args.input, lpl_matches),
-            None => Ok(()),
-        },
         Commands::Header(HeaderCommands::Remove(args)) => {
             resolve_nested_scalar(&mut args.input, command_matches)
         }
