@@ -5,11 +5,12 @@ import { useLatestRef } from "./use-latest-ref.ts";
 
 const TOAST_MS = 5200;
 
-type PlayerToast = { game: string | undefined; id: number; text: string; undo?: () => void };
+type PlayerToast = { game: string | undefined; id: number; slot?: number; text: string; undo?: () => void };
 
 /**
  * One short message at a time. One with an Undo stays until the visitor uses or closes it, or another Undo takes its
- * place. A message without one shows for a while, and then the Undo is back. Another `game` never shows either.
+ * place. A message without one shows for a while, and then the Undo is back, unless both are about the same state
+ * `slot`: that Undo would overwrite what the slot holds now. Another `game` never shows either.
  */
 const usePlayerToast = (game: string | undefined) => {
   const [toast, setToast] = useState<PlayerToast>();
@@ -18,12 +19,13 @@ const usePlayerToast = (game: string | undefined) => {
   const undoable = useRef<PlayerToast>(undefined);
   const gameRef = useLatestRef(game);
   const showToast = useCallback(
-    (text: string, undo?: () => void) => {
+    (text: string, undo?: () => void, slot?: number) => {
       // An action of an earlier game ended late.
       if (game !== gameRef.current) return;
       clearTimeout(timer.current);
       nextId.current += 1;
-      const next = { game, id: nextId.current, text, undo };
+      const next = { game, id: nextId.current, slot, text, undo };
+      if (slot !== undefined && undoable.current?.slot === slot) undoable.current = undefined;
       setToast(next);
       if (undo) undoable.current = next;
       else timer.current = setTimeout(() => setToast(undoable.current), TOAST_MS);

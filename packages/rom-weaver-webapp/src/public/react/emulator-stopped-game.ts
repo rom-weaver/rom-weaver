@@ -333,10 +333,12 @@ const useStoppedGame = ({
     }
     return undefined;
   };
+  // The Undo that runs an earlier `leave` can come after a Stop.
+  const shownRef = useLatestRef(shown);
   /** `restarts`: the caller restarts the player itself, with the save the state belongs to. */
   const leave = (resume: Uint8Array | undefined, { restarts = false } = {}) => {
     onLeave();
-    leftRef.current = shown;
+    leftRef.current = shownRef.current;
     const next = revisionRef.current + (restarts ? 1 : 0);
     resumeRef.current = resume && entryId && stopKey ? { data: resume, entryId, revision: next, stopKey } : undefined;
     setStopped(undefined);

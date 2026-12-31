@@ -37,7 +37,8 @@ type StateActionContext = {
   stopped: boolean;
   resumeWith: (data: Uint8Array) => void;
   send: (command: EmulatorPlayerCommand, value?: unknown, focus?: boolean) => void;
-  showToast: (text: string, undo?: () => void) => void;
+  /** `slot` is the slot that the message says was written or deleted. */
+  showToast: (text: string, undo?: () => void, slot?: number) => void;
   onSlotsChanged: () => void;
   onFailed: (reason: unknown) => void;
 };
@@ -158,7 +159,7 @@ const usePlayerStateActions = ({
       savingRef.current = undefined;
       if (!ok) return showToast(localizer.message("ui.player.stateFailed"));
       const id = saving?.replaced ? "ui.player.replacedSlot" : "ui.player.savedSlot";
-      return showToast(localizer.message(id, { slot }), saving?.undo);
+      return showToast(localizer.message(id, { slot }), saving?.undo, slot);
     },
     [localizer, showToast],
   );
@@ -241,7 +242,7 @@ const usePlayerStateActions = ({
           await saveEmulatorStateSlot({ ...previous, gameId: saveId, gameName: saveId, label: fileName, slot });
           onSlotsChanged();
         };
-        showToast(localizer.message("ui.player.deletedSlot", { slot }), () => void restore().catch(onFailed));
+        showToast(localizer.message("ui.player.deletedSlot", { slot }), () => void restore().catch(onFailed), slot);
       } catch (reason) {
         onFailed(reason);
       }

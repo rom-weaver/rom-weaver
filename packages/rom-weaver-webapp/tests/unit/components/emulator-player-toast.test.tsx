@@ -45,6 +45,19 @@ it("keeps a message with an Undo, and brings it back after one without", () => {
   expect(result.current.toast).toBeUndefined();
 });
 
+it("drops the Undo of a slot that was written since, and keeps the Undo of another slot", () => {
+  vi.useFakeTimers();
+  const { result } = renderHook(() => usePlayerToast("game"));
+  act(() => result.current.showToast("Saved to slot 1", vi.fn(), 1));
+  // A hotkey save has no Undo.
+  act(() => result.current.showToast("Saved to slot 2", undefined, 2));
+  wait(10_000);
+  expect(result.current.toast?.text).toBe("Saved to slot 1");
+  act(() => result.current.showToast("Saved to slot 1", undefined, 1));
+  wait(10_000);
+  expect(result.current.toast).toBeUndefined();
+});
+
 it("does not bring an Undo back when its game is loaded again", () => {
   const { rerender, result } = renderHook(({ game }) => usePlayerToast(game), { initialProps: { game: "first" } });
   act(() => result.current.showToast("Deleted slot 1", vi.fn()));

@@ -704,26 +704,41 @@ describe("a pending Resume", () => {
     expect(Array.from(next.memory())).toEqual([8, 8]);
   });
 
+  const options = {
+    busy: false,
+    checksum: SHA1,
+    core: "snes",
+    entryId: "game",
+    frameRef: { current: null },
+    onLeave: () => undefined,
+    onStopFailed: () => undefined,
+    onStopped: () => undefined,
+    onUnload: () => undefined,
+    saveId: SHA1,
+    storageEnabled: false,
+  };
+
   it("stays with a state whose save restarts the player, also from an older callback", () => {
-    const options = {
-      busy: false,
-      checksum: SHA1,
-      core: "snes",
-      entryId: "game",
-      frameRef: { current: null },
-      onLeave: () => undefined,
-      onStopFailed: () => undefined,
-      onStopped: () => undefined,
-      onUnload: () => undefined,
-      saveId: SHA1,
-      storageEnabled: false,
-    };
     const hook = renderHook((revision) => useStoppedGame({ ...options, revision }), { initialProps: 0 });
     const older = hook.result.current.resumeWith;
     hook.rerender(1);
     act(() => older(new Uint8Array([4]), { restarts: true }));
     hook.rerender(2);
     expect(hook.result.current.takeResumeState("game")).toEqual(new Uint8Array([4]));
+  });
+
+  it("goes back to the stopped view when Stop follows the Undo of an earlier action at once", async () => {
+    await saveEmulatorStopState({ data: new Uint8Array([5]), gameId: SHA1, gameName: SHA1, label: "game.sfc" });
+    const onUnload = vi.fn();
+    const hook = renderHook(() => useStoppedGame({ ...options, onUnload, revision: 0, storageEnabled: true }));
+    // An Undo keeps the function from before the Stop.
+    const older = hook.result.current.resumeWith;
+    await waitFor(() => expect(hook.result.current.stopped?.kind).toBe("saved"));
+    act(() => older(new Uint8Array([4])));
+    expect(hook.result.current.stopped).toBeUndefined();
+    await act(() => hook.result.current.stop());
+    expect(hook.result.current.stopped?.kind).toBe("saved");
+    expect(onUnload).not.toHaveBeenCalled();
   });
 });
 
