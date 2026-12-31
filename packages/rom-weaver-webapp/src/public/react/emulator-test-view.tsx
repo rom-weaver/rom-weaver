@@ -103,6 +103,7 @@ import {
 } from "./emulator-test-view-parts.tsx";
 import { resolveGuidedSampleHref } from "./guided-sample-start.ts";
 import { useRomWeaverAssetBaseUrl, useRomWeaverSettings, useUiLocalizer } from "./settings-context.tsx";
+import { createLogger } from "../../lib/logging.ts";
 import { getErrorCode } from "../../presentation/errors.ts";
 import type { RemoteEntry } from "../../lib/remote/remote-directory.ts";
 import { rememberRemoteKept } from "../../lib/remote/remote-kept.ts";
@@ -123,6 +124,8 @@ import { useFullscreenDialog, usePlayerFullscreen } from "./use-player-fullscree
 import type { PageFileDrop } from "./public-types.ts";
 import { usePageDropForwarder } from "./workflow-form-effects.ts";
 import { guideLink, WORKFLOW_GUIDES } from "./workflow-guides.ts";
+
+const logger = createLogger("emulator");
 
 const TEST_COMPANION_ACCEPT = TEST_COMPANION_EXTENSIONS.map((extension) => `.${extension}`).join(",");
 
@@ -638,6 +641,24 @@ const useCurrentGame = () => {
   return { currentGame, currentGameId, currentIdentity, loadedGameRef };
 };
 
+/** Puts what the page reports in the app log. A save that fails every second is logged once. */
+const useEmulatorProblemLog = (
+  error: EmulatorError | null,
+  playerLoad: "failed" | "slow" | undefined,
+  core: string | null | undefined,
+) => {
+  const { code, detail, summary } = error ?? {};
+  // A ref, because another game's core MUST NOT log the last load again.
+  const coreRef = useLatestRef(core);
+  useEffect(() => {
+    if (summary) logger.error(summary, { code, detail });
+  }, [code, detail, summary]);
+  useEffect(() => {
+    if (playerLoad === "failed") logger.error("the player could not load its files", { core: coreRef.current });
+    else if (playerLoad === "slow") logger.warn("the player takes long to load", { core: coreRef.current });
+  }, [coreRef, playerLoad]);
+};
+
 /** Builds the MSU-1 pack for the running game once its audio tracks are waiting. */
 const useMsu1Pack = ({
   currentGameId,
@@ -930,6 +951,7 @@ const EmulatorTestView = ({
 
   // The frame is black until EmulatorJS has loaded. The page says why when that fails or takes long.
   const [playerLoad, setPlayerLoad] = useState<"failed" | "slow">();
+  useEmulatorProblemLog(error, playerLoad, coreOfGame(currentGame));
   useEffect(() => {
     if (!(gameUrl && saveId)) return undefined;
     const handlePlayerLoad = (event: MessageEvent<unknown>) => {
