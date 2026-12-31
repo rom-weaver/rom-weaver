@@ -409,20 +409,16 @@ ${TAKE_CORE_STATE_SCRIPT}
           const state = takeCoreState(core);
           if (!state) throw new Error("The core gave no state");
           const { address, size } = state;
-          try {
-            const gzip = new CompressionStream("gzip");
-            const packed = new Response(gzip.readable).arrayBuffer();
-            const writer = gzip.writable.getWriter();
-            const part = 4 * 1024 * 1024;
-            // Each slice is a copy, because a stream takes no view of a threaded core's shared memory.
-            for (let at = address; at < address + size; at += part) {
-              await writer.write(core.HEAPU8.slice(at, Math.min(at + part, address + size)));
-            }
-            await writer.close();
-            return new Uint8Array(await packed);
-          } finally {
-            core._free(address);
+          const gzip = new CompressionStream("gzip");
+          const packed = new Response(gzip.readable).arrayBuffer();
+          const writer = gzip.writable.getWriter();
+          const part = 4 * 1024 * 1024;
+          // Each slice is a copy, because a stream takes no view of a threaded core's shared memory.
+          for (let at = address; at < address + size; at += part) {
+            await writer.write(core.HEAPU8.slice(at, Math.min(at + part, address + size)));
           }
+          await writer.close();
+          return new Uint8Array(await packed);
         };
         // The same call for Stop on a core whose state is compressed. Its data is a promise.
         window.__romWeaverPackStopState = () => {

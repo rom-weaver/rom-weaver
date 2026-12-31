@@ -396,7 +396,8 @@ describe("player controls frame script", () => {
     const packed = await player.packStopState()?.data;
     const state = new Blob([packed as Uint8Array<ArrayBuffer>]).stream().pipeThrough(new DecompressionStream("gzip"));
     expect(new Uint8Array(await new Response(state).arrayBuffer())).toEqual(memory.slice(8, 8 + size));
-    expect(_free).toHaveBeenCalledWith(8);
+    // The core frees its state buffer itself.
+    expect(_free).not.toHaveBeenCalled();
     expect(getState).not.toHaveBeenCalled();
   });
 
