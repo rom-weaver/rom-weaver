@@ -71,7 +71,7 @@ export function planTarget(target, cutoff) {
     return [{ kind: "stale target", path: target, bytes: measure(files), files, remove: target }];
   }
   const plan = [];
-  for (const dir of dirsNamed(target, "incremental", 3)) {
+  for (const dir of dirsNamed(target, "incremental", 4)) {
     if (hasRecentFile(dir, cutoff, 4)) continue;
     const files = [...filesUnder(dir)];
     plan.push({ kind: "incremental", path: dir, bytes: measure(files), files, remove: dir });
