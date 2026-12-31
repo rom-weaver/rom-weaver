@@ -243,18 +243,9 @@
 .rw-app .emulator-save-offer .btn:not(.primary) {
   background: var(--plate);
 }
-.rw-app .emulator-player-copy {
-  overflow: hidden;
-  border-block-end: 1px solid var(--seam);
-  border-radius: 0;
-}
-.rw-app .emulator-player-copy .ckrows {
-  display: flex;
-  margin-inline: 0;
-}
-.rw-app .emulator-player-copy .ck:not(.req) {
-  width: 100%;
-  margin-inline: 0;
+/* The game card names what plays below it. */
+.rw-app .emulator-game-card {
+  margin-block-end: var(--sp-s);
 }
 /**
  * The core aspect ratio determines player width at the bounded viewport-relative height.

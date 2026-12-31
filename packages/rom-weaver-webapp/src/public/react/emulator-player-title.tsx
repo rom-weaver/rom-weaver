@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { getRunningSaveId, readEmulatorRecentSaveTime } from "../../storage/browser/emulator-saves.ts";
 import { EMULATOR_SAVES_CHANGED_EVENT } from "../../storage/browser/emulator-state-slots.ts";
 import { formatAge } from "./emulator-save-age.ts";
@@ -33,45 +34,69 @@ const useStoredSaveTime = (saveId: string, hasSaveList: boolean) => {
   return time;
 };
 
-const PlayerTitleRow = ({
-  title,
-  system,
-  saveId,
-  hasSaveList,
-  onOpenSaves,
-}: {
-  title: string;
-  system: string;
+type SaveAgeProps = {
   saveId: string;
   hasSaveList: boolean;
   onOpenSaves: () => void;
-}) => {
+};
+
+/** When this game was last saved, in words. */
+const useSaveAge = ({ saveId, hasSaveList }: SaveAgeProps) => {
   const localizer = useUiLocalizer();
   const time = useStoredSaveTime(saveId, hasSaveList);
-  const age = time ? formatAge(time.savedAt, time.readAt, localizer.locale) : "";
+  if (!time) return undefined;
   // Under a second, the formatted age is a bare "now". In some languages that reads badly after the verb.
-  const justNow = time !== undefined && time.readAt - time.savedAt < 1000;
+  if (time.readAt - time.savedAt < 1000) {
+    return {
+      long: localizer.message("ui.player.saveStoredJustNow"),
+      short: localizer.message("ui.player.saveStoredShortJustNow"),
+    };
+  }
+  const age = (style: "long" | "short") => formatAge(time.savedAt, time.readAt, localizer.locale, style);
+  return {
+    long: localizer.message("ui.player.saveStored", { age: age("long") }),
+    short: localizer.message("ui.player.saveStoredShort", { age: age("short") }),
+  };
+};
+
+/** The save age on the game card above the player. */
+const CardSaveAge = (props: SaveAgeProps) => {
+  const age = useSaveAge(props);
+  if (!age) return null;
+  return (
+    <button className="btn slim ghost" onClick={props.onOpenSaves} title={age.long} type="button">
+      {age.short}
+    </button>
+  );
+};
+
+const PlayerTitleRow = ({ title, system, ...save }: SaveAgeProps & { title: string; system: string }) => {
+  const age = useSaveAge(save);
   return (
     <div className="emulator-player-title">
       {/* A long name is cut short to fit, so the full name is on hover. */}
       <b title={title}>{title}</b>
       <span>{system}</span>
       {age ? (
-        <button className="emulator-save-age" onClick={onOpenSaves} type="button">
-          <span className="is-long">
-            {justNow
-              ? localizer.message("ui.player.saveStoredJustNow")
-              : localizer.message("ui.player.saveStored", { age })}
-          </span>
-          <span className="is-short">
-            {justNow
-              ? localizer.message("ui.player.saveStoredShortJustNow")
-              : localizer.message("ui.player.saveStoredShort", { age })}
-          </span>
+        <button className="emulator-save-age" onClick={save.onOpenSaves} type="button">
+          <span className="is-long">{age.long}</span>
+          <span className="is-short">{age.short}</span>
         </button>
       ) : null}
     </div>
   );
 };
 
-export { PlayerTitleRow };
+/** Names the game in fullscreen. On the page the game card does, and shows the save age in `saveAgeSlot`. */
+const PlayerHeading = ({
+  fullscreen,
+  saveAgeSlot,
+  system,
+  title,
+  ...save
+}: SaveAgeProps & { fullscreen: boolean; saveAgeSlot: HTMLElement | null; title: string; system: string }) => {
+  if (fullscreen) return <PlayerTitleRow {...save} system={system} title={title} />;
+  return saveAgeSlot ? createPortal(<CardSaveAge {...save} />, saveAgeSlot) : null;
+};
+
+export { PlayerHeading, PlayerTitleRow };

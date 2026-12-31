@@ -33,7 +33,7 @@ import { useCloseConfirm } from "./emulator-close-confirm.tsx";
 import { EmulatorPlayerBar } from "./emulator-player-bar.tsx";
 import { padSystem, type PadSystem } from "./emulator-pad-layouts.ts";
 import { PlayerToastView, useIsToastBehindMenu, type usePlayerToast } from "./emulator-player-toast.tsx";
-import { PlayerTitleRow } from "./emulator-player-title.tsx";
+import { PlayerHeading } from "./emulator-player-title.tsx";
 import type { EmulatorSessionEntry } from "./emulator-session-store.ts";
 import type { useStoppedGame } from "./emulator-stopped-game.ts";
 import { StoppedView } from "./emulator-stopped-view.tsx";
@@ -212,8 +212,10 @@ type EmulatorPlayerProps = {
   playerToast: ReturnType<typeof usePlayerToast>;
   pseudoFullscreen: boolean;
   registerFrame: RefCallback<HTMLIFrameElement>;
+  /** Where the game card above the player shows when the game was last saved. */
+  saveAgeSlot: HTMLElement | null;
   savePreviewRevision: number;
-  /** The element that goes fullscreen: the title, the game picture and the player bar. */
+  /** The element that goes fullscreen: the game picture, the player bar and, in fullscreen, the title. */
   shellRef: RefObject<HTMLDivElement | null>;
   stoppedGame: ReturnType<typeof useStoppedGame>;
   storageEnabled: boolean;
@@ -221,7 +223,7 @@ type EmulatorPlayerProps = {
 };
 
 /**
- * The player: its title, the picture and whatever lies over it, and the controls. The whole of it goes fullscreen.
+ * The player: the picture and whatever lies over it, and the controls. The whole of it goes fullscreen, with a title.
  * Where the browser has no fullscreen, a dialog stands in for it. It stays mounted while the game restarts or is
  * stopped, so fullscreen does too.
  */
@@ -245,6 +247,7 @@ const EmulatorPlayer = ({
   playerToast,
   pseudoFullscreen,
   registerFrame,
+  saveAgeSlot,
   savePreviewRevision,
   shellRef,
   stoppedGame,
@@ -327,9 +330,11 @@ const EmulatorPlayer = ({
         )}
         ref={shellRef}
       >
-        <PlayerTitleRow
+        <PlayerHeading
+          fullscreen={fullscreen || pseudoFullscreen}
           onOpenSaves={() => menuState.open("menu", "save")}
           saveId={identity.saveId}
+          saveAgeSlot={saveAgeSlot}
           hasSaveList={coreKeepsSaveList(core)}
           system={game.platform || core.toUpperCase()}
           title={game.fileName}
