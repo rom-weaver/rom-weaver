@@ -14,6 +14,7 @@ import { useUiLocalizer } from "./settings-context.tsx";
 import { toWorkflowChecksumProgressProps, toWorkflowFileProgressProps } from "./workflow-run-hooks.ts";
 import {
   type RomIdentificationState,
+  resolveRomCardState,
   resolveRomIdentification,
   buildPatchIdentificationLookup,
 } from "./apply-rom-expectations.ts";
@@ -191,16 +192,6 @@ const renderRomCardMeta = (input: {
   if (input.identificationStatus === "ambiguous") {
     return <span className="rb mono muted">{IDENTIFY_STATUS_LABEL.ambiguous}</span>;
   }
-  return undefined;
-};
-
-const resolveRomCardState = (
-  verificationState: "bad" | "ok" | undefined,
-  identificationStatus: RomInputRowState["info"]["identificationStatus"],
-): "bad" | "ok" | "warn" | undefined => {
-  if (verificationState === "bad") return "bad";
-  if (identificationStatus === "ambiguous") return "warn";
-  if (verificationState === "ok" || identificationStatus === "matched") return "ok";
   return undefined;
 };
 

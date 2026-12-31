@@ -46,7 +46,7 @@ A message confirms each save, load, delete, and restart. Select **Undo** in it t
 
 rom-weaver stores the game's in-game save (static RAM, or SRAM) as you play. **In-game save** lists the recent saves and marks the one in use. Select an older one to restart the game from it. **Undo** takes you back to where you were.
 
-**Saves to keep** sets how many the list holds: 3, 5, 10, or 20. You can also export or import a save file there. The save age in the player's title opens this section.
+**Saves to keep** sets how many the list holds: 3, 5, 10, or 20. You can also export or import a save file there. The save age on the card above the player opens this section. In fullscreen, it is in the player's title.
 
 PlayStation 2, PSP, GameCube, Wii, and Nintendo 3DS games have no list. They save to a shared card or to folders.
 

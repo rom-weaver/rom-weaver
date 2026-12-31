@@ -58,9 +58,9 @@ const largeBlob = () => {
   return blob;
 };
 
-const show = (entry: EmulatorSessionEntry) =>
+const show = (entry: EmulatorSessionEntry, settings: { detailedViewEnabled?: boolean } = {}) =>
   render(
-    <RomWeaverSettingsProvider settings={{}}>
+    <RomWeaverSettingsProvider settings={settings}>
       <EmulatorGameCard game={entry} saveAgeSlotRef={() => undefined} />
     </RomWeaverSettingsProvider>,
   );
@@ -93,9 +93,11 @@ describe("the game card", () => {
     expect(checks().getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(checks());
     expect(copyButton(`Copy SHA-1 ${SHA1}`)).toBeTruthy();
+    checks().focus();
     finish({ candidates: [candidate()] });
     await waitFor(() => expect(copyButton("Copy CRC32 12345678")).toBeTruthy());
     expect(checks().getAttribute("aria-expanded")).toBe("true");
+    expect(document.activeElement).toBe(checks());
   });
 
   it("keeps the file name of a game that no database lists, with its checksums", async () => {
@@ -105,6 +107,34 @@ describe("the game card", () => {
     await waitFor(() => expect(copyButton("Copy CRC32 12345678")).toBeTruthy());
     expect(shownName()).toBe("dump");
     expect(document.querySelector(".emulator-game-card.ok")).toBeNull();
+  });
+
+  it("names the game after the entry that was loaded, not the first one in its archive", async () => {
+    const other = candidate({
+      checksums: { sha1: "c".repeat(40) },
+      matches: [{ ...match, name: "Other Game (USA)" }],
+    });
+    mocks.identifyRom.mockResolvedValue({ candidates: [other, candidate()] });
+    show(game());
+    await waitFor(() => expect(shownName()).toBe("Example Game (USA)"));
+  });
+
+  it("looks a small game up by its SHA-1 when no entry read from it has that SHA-1", async () => {
+    mocks.identifyRom.mockResolvedValue({ candidates: [candidate({ checksums: { sha1: "c".repeat(40) } })] });
+    mocks.lookupExpectedRom.mockResolvedValue({
+      matches: [{ ...match, name: "Found By SHA-1 (USA)" }],
+      status: "matched",
+    });
+    show(game());
+    await waitFor(() => expect(shownName()).toBe("Found By SHA-1 (USA)"));
+  });
+
+  it("leaves the system to the Identify drawer in Detailed view", () => {
+    show(game({ fileName: "game.chd", platform: "Sony PlayStation", saveIds: async () => [SHA1] }), {
+      detailedViewEnabled: true,
+    });
+    expect(checks().textContent).not.toContain("PSX");
+    expect(screen.getByRole("button", { name: /^Identify/ }).textContent).toContain("PSX");
   });
 
   it("looks a large game up by its SHA-1, without reading it again", async () => {

@@ -243,3 +243,14 @@ export const buildPatchIdentificationLookup = (identification: RomIdentification
     status: identification.status,
   } as const;
 };
+
+/** The border of a ROM card: a failed check wins over what the databases say. */
+export const resolveRomCardState = (
+  verificationState: "bad" | "ok" | undefined,
+  identificationStatus: RomInputRowState["info"]["identificationStatus"],
+): "bad" | "ok" | "warn" | undefined => {
+  if (verificationState === "bad") return "bad";
+  if (identificationStatus === "ambiguous") return "warn";
+  if (verificationState === "ok" || identificationStatus === "matched") return "ok";
+  return undefined;
+};
