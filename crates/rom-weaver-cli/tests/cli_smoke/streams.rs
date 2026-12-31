@@ -799,11 +799,8 @@ fn gzip_wrapped_uuencode_rejects_a_bad_terminator() {
         value
     };
 
-    // A valid outer gzip wrapping a uuencoded TAR whose terminator line is
-    // "bad" instead of "end": the uu filter cannot finish decoding, so the
-    // extraction must fail rather than silently fall back to writing the raw
-    // decompressed bytes. libarchive 3.8.12 surfaces the decode error at probe
-    // time, which previously downgraded this to the plain gzip handler.
+    // The terminator is "bad", not "end", so the uu filter cannot finish decoding. Extraction
+    // must fail instead of writing the raw decompressed bytes.
     let archive = temp.child("inner-uu.tar.gz");
     let damaged = gzip(&pad(uuencode(&tar_bytes, "bad")));
     fs::write(archive.path(), &damaged).unwrap();
