@@ -7,6 +7,7 @@ fn task(index: usize, name: &str, is_dir: bool) -> LibarchiveExtractTask {
     LibarchiveExtractTask {
         index,
         archive_name: name.to_string(),
+        entry_path: name.to_string(),
         output_path: Path::new("out").join(&path),
         write_path: Path::new("out").join(&path),
         relative_path: path,
@@ -90,14 +91,13 @@ fn a_warning_names_one_renamed_file_and_counts_the_rest() {
 
 #[test]
 fn references_follow_the_files_they_name() {
-    let files = HashMap::from([
-        (
-            "disc/game: a (track 1).bin".to_string(),
-            "Numbered (2).bin".to_string(),
-        ),
-        ("top?.bin".to_string(), "top.bin".to_string()),
-    ]);
     let rule = FileNameRule::default();
+    let mut tasks = [
+        task(0, "disc/Game: A (Track 1).bin", false),
+        task(1, "top?.bin", false),
+    ];
+    tasks[0].relative_path = PathBuf::from("disc/Numbered (2).bin");
+    let files = ExtractedFiles::new(&tasks, rule);
     for (reference, expected) in [
         ("Game: A (Track 1).bin", "Numbered (2).bin"),
         ("./GAME: A (Track 1).BIN", "./Numbered (2).bin"),
@@ -109,7 +109,7 @@ fn references_follow_the_files_they_name() {
         ("/dump/a?.bin", "/dump/a?.bin"),
         ("http://host/a?.bin", "http://host/a?.bin"),
     ] {
-        assert_eq!(new_reference(reference, "disc", &files, rule), expected);
+        assert_eq!(files.new_reference(reference, "disc", rule), expected);
     }
 }
 
@@ -123,4 +123,9 @@ fn a_playlist_keeps_its_comments_labels_and_line_ends() {
         renamed,
         "\u{feff}#EXTM3U: ?\r\n  a - 1.cue|Disc: 1\r\n\r\nb.cue\n c.cue"
     );
+}
+
+#[test]
+fn a_file_does_not_take_a_cleaned_folder_name() {
+    assert_eq!(clean(&["Art?/", "Art*"]), ["Art", "Art (2)"]);
 }

@@ -816,6 +816,8 @@ pub(crate) fn read_nested_regular_archive_entry_prefixes_with_libarchive(
 struct LibarchiveExtractTask {
     index: usize,
     archive_name: String,
+    /// The entry's `/`-separated path as stored, before surrounding spaces are trimmed.
+    entry_path: String,
     relative_path: PathBuf,
     output_path: PathBuf,
     write_path: PathBuf,
@@ -1081,6 +1083,7 @@ fn build_libarchive_extract_tasks(
         let task = LibarchiveExtractTask {
             index: entry.index,
             archive_name: archive_name.clone(),
+            entry_path: entry_path.replace('\\', "/"),
             relative_path: relative,
             write_path: output_path.clone(),
             output_path,
@@ -2242,6 +2245,7 @@ mod tests {
         LibarchiveExtractTask {
             index,
             archive_name: relative_path.to_string_lossy().into_owned(),
+            entry_path: relative_path.to_string_lossy().into_owned(),
             relative_path,
             write_path: output_path.clone(),
             output_path,
@@ -2564,6 +2568,7 @@ mod tests {
         LibarchiveExtractTask {
             index,
             archive_name: relative_path.to_string_lossy().into_owned(),
+            entry_path: relative_path.to_string_lossy().into_owned(),
             output_path: relative_path.clone(),
             write_path: relative_path.clone(),
             relative_path,

@@ -41,8 +41,14 @@ impl FileNameRule {
             None => replace_runs(name),
         };
         // Windows drops these from the end of a name.
-        let name = trim_end(&replaced);
-        let name = self.avoid_device_name(name);
+        let trimmed = trim_end(&replaced);
+        // A stem made only of refused characters would leave a hidden file with no extension.
+        let stemmed = if trimmed.starts_with('.') && !name.starts_with('.') {
+            format!("{}{trimmed}", self.placeholder())
+        } else {
+            trimmed.to_string()
+        };
+        let name = self.avoid_device_name(&stemmed);
         fit(&name, "")
     }
 
@@ -194,15 +200,17 @@ fn fit(name: &str, suffix: &str) -> String {
         .filter(|&index| index > 0 && name.len() - index <= EXTENSION_BYTE_LIMIT)
         .unwrap_or(name.len());
     let (stem, extension) = name.split_at(extension_start);
-    let room = NAME_BYTE_LIMIT - suffix.len() - extension.len();
+    let stem = shorten_file_stem(stem, suffix.len() + extension.len());
+    format!("{stem}{suffix}{extension}")
+}
+
+/// `stem`, cut so that it and `reserved_bytes` more fit in one file name.
+pub fn shorten_file_stem(stem: &str, reserved_bytes: usize) -> &str {
+    let room = NAME_BYTE_LIMIT.saturating_sub(reserved_bytes);
     if stem.len() <= room {
-        return format!("{stem}{suffix}{extension}");
+        return stem;
     }
-    let mut end = room;
-    while !stem.is_char_boundary(end) {
-        end -= 1;
-    }
-    format!("{}{suffix}{extension}", trim_end(&stem[..end]))
+    trim_end(&stem[..stem.floor_char_boundary(room)])
 }
 
 #[cfg(test)]

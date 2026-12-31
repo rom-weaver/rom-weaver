@@ -7,6 +7,7 @@ import {
   getRomSpecificCompressionFormatRegistration,
 } from "../../lib/compression/container-format-registry.ts";
 import { getFileNameExtension } from "../../lib/path-utils.ts";
+import { cleanFileName } from "../../lib/file-name-rule.ts";
 import {
   createProgressViewModel,
   createProgressViewModelFromEvent,
@@ -175,15 +176,10 @@ const weaveMetadataSignature = (metadata: ReadonlyMap<string, WeavePatchMeta>): 
   JSON.stringify([...metadata.entries()]);
 
 /** Turn a weave name into a safe weave file base name. */
-const slugFileName = (value: string): string =>
-  value
-    .trim()
-    .replace(/[\\/:*?"<>|]+/g, " ")
-    .trim()
-    .replace(/\s+/g, "-");
+const slugFileName = (value: string): string => cleanFileName(value.trim()).replace(/\s+(?:-\s+)?/g, "-");
 
 const getWeaveFileName = (exportName: string | undefined, format: string) =>
-  `${slugFileName(exportName || "") || "rw-weave"}.${format}`;
+  cleanFileName(`${slugFileName(exportName || "") || "rw-weave"}.${format}`);
 
 const formatMetaChecks = (checks: WeavePatchMeta["inputChecks"]): string =>
   Object.entries({

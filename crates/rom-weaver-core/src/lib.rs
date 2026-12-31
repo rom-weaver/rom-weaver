@@ -81,7 +81,7 @@ pub use error_codes::{
     VALIDATION_CODE_EXTRACT_NO_CONTAINER, VALIDATION_CODE_WBFS_SIZE_MISMATCH, WorkflowErrorCode,
     failure_exit_code, workflow_error_code,
 };
-pub use file_name::{FileNameRule, number_file_name};
+pub use file_name::{FileNameRule, number_file_name, shorten_file_stem};
 pub use formatting::format_human_bytes;
 pub use io::{
     BlockCacheReader, ChunkPlanner, DEFAULT_BLOCK_CACHE_MAX_BLOCKS, DEFAULT_BLOCK_CACHE_SIZE_BYTES,
@@ -145,7 +145,7 @@ pub use save::{
     candidate_save_formats, convert_save, detect_save, parse_save, unwrap_save_container,
     unwrap_save_container_for, validate_save_edits,
 };
-pub use selection::{SelectionMatcher, normalize_archive_name};
+pub use selection::{SelectionMatcher, literal_selection, normalize_archive_name};
 pub use suggest::{closest_name, did_you_mean_suffix};
 pub use threads::{
     SharedThreadPool, ThreadBudget, ThreadCapability, ThreadExecution, ThreadMode,

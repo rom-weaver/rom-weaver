@@ -5,7 +5,7 @@ use super::{
 };
 use crate::path_access::path_basename;
 use rom_weaver_core::{
-    CUE_HIGH_DENSITY_MARKER, CUE_SINGLE_DENSITY_MARKER,
+    CUE_HIGH_DENSITY_MARKER, CUE_SINGLE_DENSITY_MARKER, FileNameRule,
     disc_sheet_reference_range as reference_range, disc_sheet_token_range as token,
     gdi_field_range, is_cue_rem_marker, push_renamed_reference,
 };
@@ -17,45 +17,7 @@ const RAW_SECTOR_SIZE: &str = "2352";
 const RAW_CUE_TRACK_MODE: &str = "MODE1/2352";
 
 fn portable_file_name(name: &str) -> bool {
-    name.is_ascii()
-        && !name.is_empty()
-        && !name.ends_with(['.', ' '])
-        && !name
-            .chars()
-            .any(|c| c.is_control() || "\\/:*?\"<>|".contains(c))
-        && !matches!(
-            name.split('.')
-                .next()
-                .unwrap_or_default()
-                .trim_end_matches(' ')
-                .to_ascii_uppercase()
-                .as_str(),
-            "CON"
-                | "CONIN$"
-                | "CONOUT$"
-                | "CLOCK$"
-                | "PRN"
-                | "AUX"
-                | "NUL"
-                | "COM1"
-                | "COM2"
-                | "COM3"
-                | "COM4"
-                | "COM5"
-                | "COM6"
-                | "COM7"
-                | "COM8"
-                | "COM9"
-                | "LPT1"
-                | "LPT2"
-                | "LPT3"
-                | "LPT4"
-                | "LPT5"
-                | "LPT6"
-                | "LPT7"
-                | "LPT8"
-                | "LPT9"
-        )
+    name.is_ascii() && !name.is_empty() && FileNameRule::default().clean(name) == name
 }
 
 /// Reserve existing simple ASCII names first so rebasing cannot steal a later

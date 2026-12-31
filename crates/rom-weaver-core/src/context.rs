@@ -267,6 +267,12 @@ impl OperationContext {
         self
     }
 
+    /// This context with every name as the archive or source spells it.
+    pub fn without_file_name_rule(mut self) -> Self {
+        self.file_name_rule = None;
+        self
+    }
+
     /// `name`, which a handler made for its output, cleaned by [`Self::file_name_rule`].
     pub fn output_file_name(&self, name: String) -> String {
         match self.file_name_rule {

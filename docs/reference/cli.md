@@ -317,22 +317,25 @@ Differential CHDs written by rom-weaver are read by `chdman extractraw`/`extract
 
 ## File names
 
-`extract`, `rename`, and `playlist` write names that Windows, macOS, Linux, and FAT or exFAT SD cards accept. A name that is already accepted stays as it is. Paths given with `--output` are used as typed.
+`extract`, `rename`, and `playlist` write names that Windows, macOS, Linux, and FAT or exFAT SD cards accept. A name that is already accepted stays as it is. Paths given with `--output` are used as typed, and `playlist` without `--rename` keeps the disc files' names.
 
 | In the name | Written as |
 | --- | --- |
 | `:` | ` - `, so `Zelda: Majora's Mask` becomes `Zelda - Majora's Mask`. A space when a `-` is already beside it. |
 | `<`, `>`, `"`, `/`, `\`, `\|`, `?`, `*` | One space for each run. |
 | Any of these at the start or end, or before the extension | Nothing. |
+| A stem made only of these, as in `?.bin` | `_` as the stem, as in `_.bin`. |
 | Control characters | Nothing. |
 | Dots and spaces at the end | Nothing. |
-| A Windows device name, such as `CON` or `COM1`, with or without an extension | The name with `_` after it, as in `CON_.bin`. |
+| A Windows device name, such as `CON` or `COM1`, with or without an extension | The name with `_`, or the `--replace-char` character, after it, as in `CON_.bin`. |
 | More than 255 bytes of UTF-8 | A shorter name with the same extension. |
 | `:` in a checksum or size token, such as `[crc32:1a2b3c4d]` | `=`, which the patch commands also read. |
 
-`--replace-char CHAR` writes one character in place of each `<`, `>`, `:`, `"`, `/`, `\`, `|`, `?`, or `*` instead. It cannot be one of those or a control character.
+`--replace-char CHAR` writes one character in place of each `<`, `>`, `:`, `"`, `/`, `\`, `|`, `?`, or `*` instead. A `:` in a checksum or size token still becomes `=`. `CHAR` cannot be one of those characters or a control character.
 
-When two extracted files would get one name because of a change, the later one gets ` (2)`, ` (3)`, and so on. The file names inside an extracted `.cue`, `.gdi`, or `.m3u` change to match, and its checksum is of the changed file. `extract` warns with the names it changed.
+When two extracted files would get one name because of a change, the later one gets ` (2)`, ` (3)`, and so on, as does a changed folder name that a file already has. References in an extracted `.cue`, `.gdi`, or `.m3u` to renamed files change to match, and its checksum is of the changed file. `extract` warns with the number of renamed files and the first old and new name.
+
+`probe` lists names as the input spells them, and `extract --select` and `checksum --select` take those names.
 
 An MSU-1 pack named with `--rom` keeps the ROM's exact name, because emulators match the two.
 

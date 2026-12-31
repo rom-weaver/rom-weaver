@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use super::display_text::display_text;
 use super::relocate::{self, FileOp};
 use super::*;
+use rom_weaver_core::shorten_file_stem;
 
 const RENAME_COMMAND: &str = "rename";
 
@@ -67,12 +68,16 @@ fn new_name(args: &RenameCommand) -> Result<String> {
 
 /// The new name of an MSU-1 pack. Emulators look for the ROM's exact name, so only a typed name is
 /// cleaned.
-fn pack_name(args: &RenameCommand) -> Result<String> {
+fn pack_name(args: &RenameCommand, suffix_bytes: usize) -> Result<String> {
     let name = new_name(args)?;
     if args.name.is_none() || name.contains(['/', '\\']) || matches!(name.trim(), "." | "..") {
         return Ok(name);
     }
-    Ok(args.file_names.rule().clean(&name))
+    let cleaned = args.file_names.rule().clean(&name);
+    if cleaned.is_empty() {
+        return Err(playlist::unusable_name_error(&name));
+    }
+    Ok(shorten_file_stem(&cleaned, suffix_bytes).to_string())
 }
 
 /// A warning when an in-place rename leaves the pack away from its ROM.
@@ -113,7 +118,8 @@ fn plan_pack_rename(args: &RenameCommand, mode: TransferMode) -> Result<RenamePl
         )));
     }
     let pack = msu1::read_pack(&args.input)?;
-    let (plan, mut ops) = msu1::plan_pack_rename(&pack, &pack_name(args)?, args.output.as_deref())?;
+    let name = pack_name(args, pack.longest_suffix_bytes())?;
+    let (plan, mut ops) = msu1::plan_pack_rename(&pack, &name, args.output.as_deref())?;
     relocate::check(&mut ops, mode, Some(args.force))?;
     let changes = plan
         .files

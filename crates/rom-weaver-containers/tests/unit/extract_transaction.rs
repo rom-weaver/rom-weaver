@@ -21,6 +21,7 @@ fn file_task(index: usize, relative_path: &str) -> LibarchiveExtractTask {
     LibarchiveExtractTask {
         index,
         archive_name: relative_path.to_string_lossy().into_owned(),
+        entry_path: relative_path.to_string_lossy().into_owned(),
         output_path: relative_path.clone(),
         write_path: relative_path.clone(),
         relative_path,

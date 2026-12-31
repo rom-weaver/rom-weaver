@@ -382,17 +382,7 @@ impl CliApp {
                         current.display()
                     )));
                 }
-                let selection = member
-                    .chars()
-                    .fold(String::new(), |mut selection, character| {
-                        match character {
-                            '*' => selection.push_str("[*]"),
-                            '?' => selection.push_str("[?]"),
-                            '[' => selection.push_str("[[]"),
-                            _ => selection.push(character),
-                        }
-                        selection
-                    });
+                let selection = literal_selection(&member);
                 let out_dir = context.temp_paths().next_path(labels.temp_prefix, None);
                 fs::create_dir_all(&out_dir)?;
                 cleanup_paths.push(out_dir.clone());

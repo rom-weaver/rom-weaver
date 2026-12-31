@@ -20,6 +20,7 @@ describe("checkGameName", () => {
   it("refuses reserved characters, Windows device names, and a trailing dot", () => {
     expect(checkGameName("A/B")).toBe("characters");
     expect(checkGameName("CON")).toBe("windows");
+    for (const device of ["CONIN$", "clock$", "COM\u00b9", "aux .v2"]) expect(checkGameName(device)).toBe("windows");
     expect(checkGameName("Game.")).toBe("dot");
     expect(checkGameName("  ")).toBeNull();
   });

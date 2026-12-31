@@ -17,6 +17,9 @@
     [": ?/ ", ""],
     ["", ""],
     ["...", ""],
+    ["?.bin", "_.bin"],
+    ["???.cue", "_.cue"],
+    ["?:.tar.gz", "_.tar.gz"],
     ["Zel\u0000da\u007f\n Hack\u0085", "Zelda Hack"],
     ["Game.", "Game"],
     ["Game. . ", "Game"],
@@ -39,6 +42,7 @@
     ["Zelda: Majora's Mask.z64", "Zelda_ Majora's Mask.z64"],
     ["a<b>c\"d|e?f*g\\h/i", "a_b_c_d_e_f_g_h_i"],
     ["Where in Time?.sfc", "Where in Time_.sfc"],
+    ["?.bin", "_.bin"],
     ["Hack [crc32:1a2b3c4d].ips", "Hack [crc32=1a2b3c4d].ips"],
     ["CON.bin", "CON_.bin"],
     ["Game.", "Game"]

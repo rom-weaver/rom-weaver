@@ -968,6 +968,26 @@ fn weave_create_archive_member_names_replace_colons() {
     fs::remove_dir_all(&dir).ok();
 }
 
+// A member `extract` would rename leaves the definition naming a file that is not there.
+#[cfg(not(windows))]
+#[test]
+fn weave_create_archive_member_names_follow_the_file_name_rule() {
+    let dir = scratch_dir("archive-refused-member");
+    let patch = write_fixture(&dir, "What?.ips", &ips_patch_bytes());
+    let app = test_app();
+    let args = WeaveCreateCommand {
+        patch: vec![patch],
+        bundle: Some(dir.join("release.zip")),
+        ..base_args(&dir)
+    };
+    let context = app.context(args.threading.threads);
+
+    let result = app.weave_create_inner(&args, &context).expect("create");
+
+    assert_eq!(result.bundle.patches[0].path.as_deref(), Some("What.ips"));
+    fs::remove_dir_all(&dir).ok();
+}
+
 #[test]
 fn weave_create_validates_the_archive_format_before_writing_the_definition() {
     let dir = scratch_dir("invalid-archive-format");

@@ -11,6 +11,7 @@ use super::weave_parse::{
 use super::weave_schema::WEAVE_JSON_SCHEMA_V1_URL;
 use super::weave_schema::cheat_entry_count_label;
 use super::*;
+use rom_weaver_core::FileNameRule;
 
 const MSU1_MEMBER_DIRECTORY: &str = "msu1";
 
@@ -1090,7 +1091,8 @@ fn assign_weave_member_paths(
     let mut assign = |source: &Path, preferred: String| -> Result<String> {
         // Weave paths may never contain `:` (weave_parse rejects it), but input names can,
         // e.g. `hack [crc32:1a2b3c4d].ips`; the member name inside the archive is ours to pick.
-        let preferred = preferred.replace(':', "_");
+        // `extract` renames what the file name rule refuses, so the definition must not name that.
+        let preferred = FileNameRule::default().clean_or_placeholder(&preferred.replace(':', "_"));
         if let Some((member, _)) = members
             .iter()
             .find(|(_, existing)| same_weave_payload(existing, source))
@@ -1151,7 +1153,9 @@ fn weave_msu1_member_name(args: &WeaveCreateCommand, source: &Path, name: &str) 
             )));
         }
     }
-    let name = name.trim().replace([':', '\\'], "_");
+    // One character for one keeps a pack's track names matching its data file's.
+    let underscore = FileNameRule::with_replacement('_').unwrap_or_default();
+    let name = underscore.clean_path(&name.trim().replace(':', "_"));
     weave_msu1_member_path(&format!("{MSU1_MEMBER_DIRECTORY}/{name}"))
 }
 

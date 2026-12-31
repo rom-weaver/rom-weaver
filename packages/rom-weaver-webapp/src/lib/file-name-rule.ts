@@ -11,6 +11,8 @@ const FILE_NAME_BYTE_LIMIT = 255;
 /** A longer "extension" is part of the title, as in `Vol. 2 The Long Way Home`. */
 const EXTENSION_BYTE_LIMIT = 16;
 const CONTROL_CHARACTERS = /\p{Cc}/gu;
+/** A character no file name can hold. */
+const REFUSED_CHARACTER = /[<>:"/\\|?*\p{Cc}]/u;
 /** Refused characters with the spaces around them. The lookbehind keeps long runs of spaces linear. */
 const REFUSED_RUN = /(?<!\p{White_Space})\p{White_Space}*[<>:"/\\|?*][<>:"/\\|?*\p{White_Space}]*/gu;
 /** Windows drops these from the end of a name. */
@@ -58,8 +60,10 @@ const replaceRefusedCharacters = (text: string): string => {
  * as it is. Empty when nothing usable is left.
  */
 const cleanFileName = (name: string, byteLimit = FILE_NAME_BYTE_LIMIT): string => {
-  const trimmed = replaceRefusedCharacters(name).replace(TRAILING_DOTS_AND_SPACES, "").replace(DEVICE_NAME, "$&_");
-  return fitFileName(trimmed, byteLimit);
+  const trimmed = replaceRefusedCharacters(name).replace(TRAILING_DOTS_AND_SPACES, "");
+  // A stem made only of refused characters would leave a hidden file with no extension.
+  const stemmed = trimmed.startsWith(".") && !name.startsWith(".") ? `_${trimmed}` : trimmed;
+  return fitFileName(stemmed.replace(DEVICE_NAME, "$&_"), byteLimit);
 };
 
-export { cleanFileName, replaceRefusedCharacters };
+export { cleanFileName, DEVICE_NAME, REFUSED_CHARACTER, replaceRefusedCharacters };

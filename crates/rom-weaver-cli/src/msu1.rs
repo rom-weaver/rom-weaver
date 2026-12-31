@@ -387,6 +387,14 @@ impl Msu1Pack {
         self.data_file.iter().chain(self.tracks.values())
     }
 
+    /// Bytes of the longest text after the pack name in a file of this pack.
+    pub(super) fn longest_suffix_bytes(&self) -> usize {
+        self.tracks
+            .keys()
+            .map(|number| format!("-{number}.{TRACK_EXTENSION}").len())
+            .fold(".".len() + DATA_EXTENSION.len(), usize::max)
+    }
+
     /// Yields `(path, original_name)` for each pack file; staged paths exist until `self` drops.
     pub(super) fn materialized_files(&self) -> impl Iterator<Item = (&Path, &str)> {
         self.pack_files()

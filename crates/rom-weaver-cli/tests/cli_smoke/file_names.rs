@@ -352,3 +352,295 @@ fn an_msu1_pack_keeps_the_exact_name_of_its_rom() {
 
     assert_eq!(files(temp.path()), ["Zelda: Two.msu", "Zelda: Two.sfc"]);
 }
+
+fn extract(temp: &TempDir, entries: &[(&str, &[u8])]) -> PathBuf {
+    let zip = temp.path().join("in.zip");
+    write_zip(&zip, entries);
+    let out = temp.path().join("out");
+    run(
+        &[
+            "extract",
+            "-i",
+            zip.to_str().expect("utf-8"),
+            "-o",
+            out.to_str().expect("utf-8"),
+        ],
+        0,
+    );
+    out
+}
+
+#[test]
+fn a_sheet_naming_no_renamed_file_keeps_its_bytes() {
+    let temp = setup_temp_dir();
+    let upper = sheet("GAME.BIN");
+    let out = extract(
+        &temp,
+        &[
+            ("game.bin", b"track"),
+            ("game.cue", upper.as_bytes()),
+            ("other?.bin", b"other"),
+        ],
+    );
+
+    assert_eq!(read(out.join("game.cue")), upper);
+}
+
+/// Only a case-sensitive filesystem can hold both tracks.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_sheet_keeps_the_file_it_names_among_case_variants() {
+    let temp = setup_temp_dir();
+    let cue = sheet("Game.bin");
+    let out = extract(
+        &temp,
+        &[
+            ("Game.bin", b"one"),
+            ("GAME.bin", b"two"),
+            ("game.cue", cue.as_bytes()),
+        ],
+    );
+
+    assert_eq!(read(out.join("game.cue")), cue);
+}
+
+/// The clean names collide, so only the exact spelling says which file a sheet means.
+#[test]
+fn a_sheet_follows_the_exact_spelling_of_a_renamed_file() {
+    let temp = setup_temp_dir();
+    let out = extract(
+        &temp,
+        &[
+            ("A?.bin", b"upper"),
+            ("a?.bin", b"lower"),
+            ("x.cue", sheet("a?.bin").as_bytes()),
+        ],
+    );
+
+    assert_eq!(read(out.join("x.cue")), sheet("a (2).bin"));
+    assert_eq!(read(out.join("a (2).bin")), "lower");
+}
+
+#[cfg(unix)]
+#[test]
+fn entries_that_differ_in_trailing_spaces_stay_two_files() {
+    let temp = setup_temp_dir();
+    let cue = sheet("a.bin");
+    let out = extract(
+        &temp,
+        &[
+            ("a.bin ", b"spaced"),
+            ("a.bin", b"plain"),
+            ("a.cue", cue.as_bytes()),
+        ],
+    );
+
+    assert_eq!(files(&out), ["a (2).bin", "a.bin", "a.cue"]);
+    assert_eq!(read(out.join("a.bin")), "plain");
+    assert_eq!(read(out.join("a.cue")), cue);
+}
+
+#[test]
+fn a_cleaned_folder_moves_off_a_file_of_its_name() {
+    let temp = setup_temp_dir();
+    let out = extract(
+        &temp,
+        &[
+            ("d", b"file"),
+            ("d?/x.bin", b"track"),
+            ("x.cue", sheet("d?/x.bin").as_bytes()),
+        ],
+    );
+
+    assert_eq!(files(&out), ["d", "d (2)/x.bin", "x.cue"]);
+    assert_eq!(read(out.join("x.cue")), sheet("d (2)/x.bin"));
+}
+
+#[test]
+fn a_stem_of_refused_characters_becomes_the_placeholder() {
+    let temp = setup_temp_dir();
+    let out = extract(
+        &temp,
+        &[("?.bin", b"track"), ("???.cue", sheet("?.bin").as_bytes())],
+    );
+
+    assert_eq!(files(&out), ["_.bin", "_.cue"]);
+    assert_eq!(read(out.join("_.cue")), sheet("_.bin"));
+}
+
+#[test]
+fn warnings_from_an_inner_archive_reach_the_report() {
+    let temp = setup_temp_dir();
+    let inner = temp.path().join("inner.zip");
+    let mut latin = b"REM \xff\n".to_vec();
+    latin.extend_from_slice(sheet("Game: A.bin").as_bytes());
+    write_zip(&inner, &[("Game: A.bin", b"track"), ("x.cue", &latin)]);
+    let zip = temp.path().join("in.zip");
+    write_zip(&zip, &[("inner.zip", &fs::read(&inner).expect("inner"))]);
+    let out = temp.path().join("out");
+
+    let report = run(
+        &[
+            "extract",
+            "-i",
+            zip.to_str().expect("utf-8"),
+            "-o",
+            out.to_str().expect("utf-8"),
+        ],
+        0,
+    );
+
+    let warnings = report["details"]["warnings"].to_string();
+    assert!(warnings.contains("renamed `Game: A.bin`"), "{report}");
+    assert!(warnings.contains("`x.cue` is not UTF-8"), "{report}");
+}
+
+#[test]
+fn an_msu1_name_with_nothing_usable_is_quoted_as_typed() {
+    let temp = setup_temp_dir();
+    let pack = temp.path().join("pack");
+    fs::create_dir(&pack).expect("pack");
+    fs::write(pack.join("Old.msu"), "data").expect("msu");
+
+    let report = run(
+        &[
+            "rename",
+            "-i",
+            pack.to_str().expect("utf-8"),
+            "--name",
+            "???",
+        ],
+        2,
+    );
+
+    assert!(report.to_string().contains("`???`"), "{report}");
+}
+
+#[test]
+fn composed_names_stay_within_the_length_limit() {
+    let temp = setup_temp_dir();
+    fs::write(temp.path().join("d1.bin"), "track").expect("bin");
+    fs::write(temp.path().join("d1.cue"), sheet("d1.bin")).expect("cue");
+    let cue = temp.path().join("d1.cue");
+    let pack = temp.path().join("pack");
+    fs::create_dir(&pack).expect("pack");
+    fs::write(pack.join("Old-1.pcm"), "audio").expect("pcm");
+    fs::write(pack.join("Old.msu"), "data").expect("msu");
+    let name = "n".repeat(300);
+    let out = temp.path().join("out");
+    let out_text = format!("{}/", out.display());
+
+    for (command, flag) in [("rename", "--playlist"), ("playlist", "--rename")] {
+        run(
+            &[
+                command,
+                "-i",
+                cue.to_str().expect("utf-8"),
+                "-o",
+                &out_text,
+                "--name",
+                &name,
+                flag,
+            ],
+            0,
+        );
+        assert_eq!(files(&out).len(), 3, "{command}");
+        fs::remove_dir_all(&out).expect("remove output");
+    }
+    run(
+        &[
+            "rename",
+            "-i",
+            pack.to_str().expect("utf-8"),
+            "--name",
+            &name,
+        ],
+        0,
+    );
+}
+
+/// Only a Unix filesystem can hold an input with such a name.
+#[cfg(unix)]
+#[test]
+fn every_name_probe_lists_can_be_selected() {
+    let temp = setup_temp_dir();
+    let dir = temp.path();
+    let text = |name: &str| dir.join(name).to_str().expect("utf-8").to_string();
+    fs::write(dir.join("t.bin"), vec![0u8; 2048 * 16]).expect("bin");
+    fs::write(dir.join("t.cue"), sheet("t.bin")).expect("cue");
+    fs::write(dir.join("t.iso"), build_test_gamecube_iso(4096)).expect("iso");
+    for (input, packed) in [("t.cue", "Game: X.chd"), ("t.iso", "Game: A.rvz")] {
+        // `compress` gets a plain name, since a `:` there reads as something else on Windows.
+        let built = format!("built.{}", packed.rsplit_once('.').expect("extension").1);
+        run(&["compress", "-i", &text(input), "-o", &text(&built)], 0);
+        fs::rename(dir.join(built), dir.join(packed)).expect("rename");
+    }
+    fs::copy(dir.join("Game: A.rvz"), dir.join("Game .rvz")).expect("copy");
+    write_zip(
+        &dir.join("Game: Z.zip"),
+        &[("Game: A.nes", b"first"), ("b.nes", b"second")],
+    );
+
+    for (packed, listed, written) in [
+        ("Game: X.chd", "Game: X.cue", "Game - X.cue"),
+        ("Game: X.chd", "Game: X.bin", "Game - X.bin"),
+        ("Game: A.rvz", "Game: A.iso", "Game - A.iso"),
+        ("Game .rvz", "Game .iso", "Game.iso"),
+        ("Game: Z.zip", "Game: A.nes", "Game - A.nes"),
+    ] {
+        let source = text(packed);
+        // `probe` fails on an archive of two ROMs, naming both.
+        let code = i32::from(packed.ends_with(".zip"));
+        let report = run(&["probe", "-i", &source], code).to_string();
+        assert!(report.contains(listed), "{packed}: {report}");
+
+        // A cue selects its tracks too, so `checksum` cannot pick one payload from it.
+        if !listed.ends_with(".cue") {
+            run(&["checksum", "-i", &source, "--select", listed], 0);
+        }
+        let out = dir.join("out");
+        let out_text = text("out");
+        let mut args = vec![
+            "extract", "-i", &source, "-o", &out_text, "--select", listed,
+        ];
+        run(&args, 0);
+        assert!(out.join(written).is_file(), "{listed}: {:?}", files(&out));
+        fs::remove_dir_all(&out).expect("remove output");
+        args.push("--dry-run");
+        run(&args, 0);
+    }
+}
+
+#[test]
+fn a_sheet_reference_through_a_parent_folder_still_resolves() {
+    let temp = setup_temp_dir();
+    let cue = sheet("sub/../Game?.bin");
+    let out = extract(
+        &temp,
+        &[
+            ("sub/a.txt", b"a"),
+            ("Game?.bin", b"track"),
+            ("t.cue", cue.as_bytes()),
+        ],
+    );
+
+    assert_eq!(read(out.join("t.cue")), sheet("sub/../Game.bin"));
+}
+
+/// Only a case-sensitive filesystem can hold both folders.
+#[cfg(target_os = "linux")]
+#[test]
+fn folders_that_differ_in_case_stay_apart() {
+    let temp = setup_temp_dir();
+    let cue = sheet("Game?.bin");
+    let out = extract(
+        &temp,
+        &[
+            ("Dir/a?.bin", b"a"),
+            ("dir/Game?.bin", b"track"),
+            ("dir/t.cue", cue.as_bytes()),
+        ],
+    );
+
+    assert_eq!(files(&out), ["Dir/a.bin", "dir/Game.bin", "dir/t.cue"]);
+}
