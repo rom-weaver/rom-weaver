@@ -414,20 +414,6 @@ fn playlist_zip_and_compress_refuse_an_explicit_move_or_hardlink() {
     assert!(!zip.exists() && !folder.exists());
 }
 
-#[test]
-fn tools_msu1_is_hidden_from_help() {
-    let help = String::from_utf8(command_stdout(&["tools", "--help"], 0)).expect("utf-8");
-    assert!(!help.contains("msu1"), "{help}");
-}
-
-#[test]
-fn old_msu1_topic_opens_the_rename_man_page() {
-    assert_eq!(
-        command_stdout(&["man", "tools", "msu1"], 0),
-        command_stdout(&["man", "rename"], 0)
-    );
-}
-
 fn human(args: &[&str]) -> String {
     String::from_utf8(command_stdout(args, 0)).expect("utf-8")
 }

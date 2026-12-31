@@ -1,5 +1,6 @@
 use super::identify::identify_pack_with_entries;
 use super::shared::*;
+use rom_weaver_core::OperationStatus;
 
 fn path_str(path: &Path) -> &str {
     path.to_str().expect("utf-8 path")
@@ -70,9 +71,9 @@ impl Games {
         zip
     }
 
-    /// `tools lpl` with `args`, searching only the test pack.
+    /// `playlist` with `args`, searching only the test pack.
     fn args<'a>(&'a self, args: &[&'a str]) -> Vec<&'a str> {
-        self.spelled(&["tools", "lpl"], args)
+        self.spelled(&["playlist"], args)
     }
 
     /// `command` with `args`, searching only the test pack.
@@ -224,7 +225,7 @@ fn tools_lpl_stops_on_a_file_identify_cannot_name_unless_allowed() {
     );
     assert!(
         !label.contains("--select"),
-        "tools lpl has no --select: {label}"
+        "a .lpl run has no --select: {label}"
     );
     assert!(label.contains("--allow-unidentified"), "{label}");
     assert!(!output.exists(), "a refused run writes nothing");
@@ -381,7 +382,7 @@ fn tools_lpl_refuses_a_bad_request_before_identifying() {
         (
             "an output without the .lpl extension",
             vec!["-i", path_str(&hello), "-o", path_str(&not_lpl)],
-            "must end in .lpl",
+            "applies only to a .lpl --output",
             2,
         ),
         (
@@ -527,7 +528,7 @@ fn playlist_identifies_the_inputs_of_an_lpl_output() {
 }
 
 #[test]
-fn playlist_writes_the_same_lpl_as_tools_lpl() {
+fn playlist_writes_the_same_lpl_as_the_tools_wire_tag() {
     let games = Games::new();
     let hello = games.rom("hello.bin");
     let world = games.rom("world.bin");
@@ -561,9 +562,21 @@ fn playlist_writes_the_same_lpl_as_tools_lpl() {
         ];
         args.extend_from_slice(flags);
 
-        let mut old_args = args.clone();
-        old_args.extend(["-o", path_str(&old)]);
-        run_single_json_event(&games.args(&old_args), 0);
+        // The web app sends the `tools` tag, which has no command-line spelling.
+        let mut request = serde_json::json!({
+            "input": [&world, &hello, &homebrew],
+            "output": &old,
+            "allow_unidentified": true,
+            "database": [&games.pack],
+            "database_dir": &games.no_installed_packs,
+        });
+        if !flags.is_empty() {
+            request["db_name"] = "Test System".into();
+            request["path_prefix"] = "/storage/roms".into();
+        }
+        let wire = run_tools_wire("lpl", request, false);
+        assert_eq!(wire.status, OperationStatus::Succeeded, "{}", wire.label);
+        assert_eq!(wire.command, "playlist");
         let mut new_args = args.clone();
         new_args.extend(["-o", path_str(&new)]);
         let mut dry_run = games.spelled(&["playlist"], &new_args);
@@ -657,13 +670,28 @@ fn playlist_takes_positional_files_only_for_lpl() {
 }
 
 #[test]
-fn tools_is_hidden_and_its_lpl_topic_opens_the_playlist_page() {
+fn help_and_completions_name_no_tools_command() {
     let help = String::from_utf8(command_stdout(&["--help"], 0)).expect("utf-8");
     assert!(!help.contains("tools"), "{help}");
     let script = String::from_utf8(command_stdout(&["completions", "bash"], 0)).expect("utf-8");
     assert!(!script.contains("ppf__undo"), "{script}");
-    assert_eq!(
-        command_stdout(&["man", "tools", "lpl"], 0),
-        command_stdout(&["man", "playlist"], 0)
+}
+
+#[test]
+fn the_lpl_wire_tag_refuses_an_output_without_the_lpl_extension() {
+    let temp = setup_temp_dir();
+    let rom = temp.path().join("game.bin");
+    fs::write(&rom, b"hello").expect("rom");
+    let output = temp.path().join("games.json");
+
+    let request = serde_json::json!({ "input": [&rom], "output": &output });
+    let report = run_tools_wire("lpl", request, false);
+
+    assert_eq!(report.status, OperationStatus::Failed);
+    assert!(
+        report.label.contains("must end in .lpl"),
+        "{}",
+        report.label
     );
+    assert!(!output.exists());
 }

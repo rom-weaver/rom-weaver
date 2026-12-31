@@ -1,4 +1,4 @@
-//! `tools msu1`: rename an MSU-1 audio pack to follow a ROM.
+//! The `tools msu1` wire tag: rename an MSU-1 audio pack to follow a ROM.
 //!
 //! An MSU-1 pack is a data file `<game>.msu` and numbered audio tracks `<game>-<n>.pcm`.
 //! Emulators and flash carts load the pack only when `<game>` is the ROM's file name without its

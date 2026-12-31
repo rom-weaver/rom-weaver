@@ -103,7 +103,7 @@ impl LplRequest {
         let output_name = file_name_of(output);
         if !has_lpl_suffix(&output_name) {
             return Err(RomWeaverError::usage(format!(
-                "tools lpl --output `{}` must end in .lpl, the extension RetroArch reads playlists from",
+                "playlist output `{}` must end in .lpl, the extension RetroArch reads playlists from",
                 output.display()
             )));
         }

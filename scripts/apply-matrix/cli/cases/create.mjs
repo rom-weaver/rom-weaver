@@ -407,7 +407,7 @@ export const register = () => {
     ctx.ok(ctx.apply(ctx.fx("rom/base.bin"), patch, out), "apply ppf with undo data");
     ctx.same(out, ctx.fx("rom/same.bin"), "ppf-undo round trip");
     const back = ctx.tmp("undone.bin");
-    ctx.ok(ctx.run(["tools", "ppf-undo", "--input", out, "--patch", patch, "--output", back, "--no-compress"]), "tools ppf-undo");
+    ctx.ok(ctx.run(["patch", "undo", "--input", out, "--patch", patch, "--output", back, "--no-compress"]), "patch undo");
     ctx.same(back, ctx.fx("rom/base.bin"), "ppf-undo restores the original");
   });
   add("create.solid.metadata-flags", ["create", "solid", "options"], (ctx) => {

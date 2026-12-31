@@ -433,7 +433,6 @@ footer recording what was cut."
         command(
             subcommand,
             name = "weave",
-            visible_alias = "bundle",
             about = "Build and read rom-weaver-weave.json patch recipes"
         )
     )]
@@ -458,10 +457,8 @@ leaves the input as it is."
         )
     )]
     Header(HeaderCommands),
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        command(subcommand, hide = true, about = "One-off recovery tools")
-    )]
+    /// Wire tags with no command-line spelling.
+    #[cfg_attr(not(target_arch = "wasm32"), command(skip))]
     Tools(ToolsCommands),
     #[cfg_attr(
         not(target_arch = "wasm32"),
@@ -475,7 +472,7 @@ leaves the input as it is."
 }
 
 impl Commands {
-    /// Maps an old `tools` spelling to its current command, so callers see one command shape.
+    /// Maps the `ppf-undo` and `chd-verify` wire tags to their current commands.
     #[must_use]
     pub fn with_current_name(self) -> Self {
         match self {
@@ -498,7 +495,6 @@ pub enum PatchCommands {
     #[cfg_attr(
         not(target_arch = "wasm32"),
         command(
-            alias = "weave",
             about = PATCH_APPLY_ABOUT,
             long_about = PATCH_APPLY_LONG_ABOUT,
             after_help = PATCH_APPLY_AFTER_HELP,
@@ -649,8 +645,9 @@ weave with the checksums filled in."
     Schema,
 }
 
+/// Wire tags the web app and older callers send. The command line spells them `patch undo`,
+/// `verify`, `rename`, and `playlist`.
 #[derive(Clone, Debug, Serialize, Deserialize)]
-#[cfg_attr(not(target_arch = "wasm32"), derive(Subcommand))]
 #[cfg_attr(feature = "typescript-types", derive(TS))]
 #[serde(rename_all = "kebab-case", tag = "type", content = "args")]
 #[cfg_attr(
@@ -658,41 +655,9 @@ weave with the checksums filled in."
     ts(rename_all = "kebab-case", tag = "type", content = "args")
 )]
 pub enum ToolsCommands {
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        command(hide = true, about = "Old spelling of `patch undo`")
-    )]
     PpfUndo(Box<PpfUndoCommand>),
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        command(hide = true, about = "Old spelling of `verify`")
-    )]
     ChdVerify(ChdVerifyCommand),
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        command(
-            hide = true,
-            about = "Rename an MSU-1 audio pack to match a ROM, and check its tracks",
-            long_about = "\
-Copy an MSU-1 audio pack under the names a ROM needs, and check each track.
-
-Emulators and flash carts load a pack only when its files follow the ROM's
-name: `Game.sfc` needs `Game.msu` and `Game-1.pcm`, `Game-2.pcm`, and so on.
-Pass a folder, ZIP, .msu1 archive or individual files with --input and the ROM
-with --rom. Copies go beside the ROM or in --output. Originals stay untouched.
-
-  rom-weaver tools msu1 --input 'Pack/' --rom 'Game (Hack).sfc'
-
-Warnings cover missing tracks, the .msu data file, invalid track headers,
-incomplete audio frames and loop points outside the track.
-`patch apply --msu1 PACK` does the same for the ROM it writes."
-        )
-    )]
     Msu1(Msu1Command),
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        command(hide = true, about = "Old spelling of `playlist` with a `.lpl` output")
-    )]
     Lpl(LplCommand),
 }
 
@@ -968,7 +933,7 @@ impl RomWeaverApp {
         prompter: Arc<dyn SelectionPrompter>,
     ) -> AppRunOutcome {
         let reporter = Arc::new(TimingProgressSink::new(reporter));
-        // The hidden `tools lpl` spelling runs as `playlist`.
+        // The `tools lpl` wire tag runs as `playlist`.
         let command = match command {
             Commands::Tools(ToolsCommands::Lpl(args)) => Commands::Playlist(args.into()),
             command => command,
