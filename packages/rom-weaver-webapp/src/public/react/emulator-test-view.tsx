@@ -961,7 +961,8 @@ const EmulatorTestView = ({
       if (!data) return;
       if (data.kind === "player-load-failed") setPlayerLoad("failed");
       else if (data.kind === "player-load-slow") setPlayerLoad("slow");
-      else if (data.kind === "player-loaded") setPlayerLoad(undefined);
+      // A started game also clears the failure that an earlier try of it reported.
+      else if (data.kind === "player-loaded" || data.kind === "game-started") setPlayerLoad(undefined);
     };
     window.addEventListener("message", handlePlayerLoad);
     return () => {

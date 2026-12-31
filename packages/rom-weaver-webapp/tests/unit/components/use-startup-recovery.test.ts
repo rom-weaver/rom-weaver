@@ -46,6 +46,17 @@ describe("useStartupRecovery", () => {
     expect(repairEmulatorJsCache).toHaveBeenCalledTimes(1);
   });
 
+  it("retries a player that could not load, unless the game starts while the files are checked", async () => {
+    const { result, send } = startRecovery();
+    send("player-load-failed");
+    await waitFor(() => expect(result.current).toBe(1));
+    send("startup-failed");
+    send("game-started");
+    // Lets the repair of the second report settle.
+    await act(() => Promise.resolve());
+    expect(result.current).toBe(1);
+  });
+
   it("starts over for another game and ignores other frames", async () => {
     const { result, rerender, send } = startRecovery();
     send("startup-failed", {} as Window);

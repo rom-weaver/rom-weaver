@@ -261,7 +261,8 @@ const EmulatorPlayer = ({
   const settingsTarget = { core, sha1: checksum, system: padSystem(core, wii) };
   const userSettings = resolveEmulatorSettings(emulatorSettings, settingsTarget);
   const attempt = useStartupRecovery({
-    details: { core, file: game.fileName, settings: userSettings },
+    // The log goes into public bug reports, so it carries no file name and no cheat text.
+    details: { core, settings: { ...userSettings, cheats: userSettings.cheats.length } },
     iframeRef,
     playerKey,
     showToast: playerToast.showToast,

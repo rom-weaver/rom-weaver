@@ -9,7 +9,7 @@ const player = window as unknown as PlayerWindow;
 
 const watch = () => {
   const posted = vi.spyOn(window.parent, "postMessage").mockImplementation(() => undefined);
-  const context = { clearInterval, console: { error: () => undefined }, document, setInterval, window };
+  const context = { clearInterval, document, setInterval, window };
   runInNewContext(createStartupWatchScript("game"), context);
   return posted;
 };
@@ -50,10 +50,12 @@ describe("player startup watch", () => {
     expect(posted).toHaveBeenCalledWith(expect.objectContaining({ kind: "startup-failed", reason: "stalled" }), "*");
   });
 
-  it("reports an emulator whose scripts never ran", () => {
+  it("waits for Start after a load that was slower than one check", () => {
     const posted = watch();
-    vi.advanceTimersByTime(92_000);
-    expect(posted).toHaveBeenCalledWith(expect.objectContaining({ kind: "startup-failed" }), "*");
+    vi.advanceTimersByTime(2_000);
+    player.EJS_emulator = {};
+    vi.advanceTimersByTime(200_000);
+    expect(posted).not.toHaveBeenCalled();
   });
 
   it("stays quiet once the game has started", () => {
