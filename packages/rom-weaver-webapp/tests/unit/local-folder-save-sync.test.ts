@@ -3,6 +3,7 @@ import { sha256Hex } from "../../src/lib/identify/sha256-hex.ts";
 import { PS2_CORE } from "../../src/public/react/components/emulatorjs.ts";
 import {
   PS2_MEMORY_CARD_ID,
+  PSP_MEMORY_STICK_ID,
   adoptEmulatorSave,
   clearEmulatorSavePreview,
   configureEmulatorSaveStorage,
@@ -42,7 +43,13 @@ import {
   type LocalFolderFileCursor,
   type LocalFolderSyncMeta,
 } from "../../src/storage/browser/local-folder-store.ts";
-import { createFakeDirectory, installLocalFolderGlobals, type DirectoryNode } from "./local-folder-fixture.ts";
+import { createStoredZip } from "../../src/storage/shared/stored-zip.ts";
+import {
+  createFakeDirectory,
+  gameCubeCard,
+  installLocalFolderGlobals,
+  type DirectoryNode,
+} from "./local-folder-fixture.ts";
 
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
@@ -442,7 +449,8 @@ describe("save naming", () => {
     expect(coreSyncsSram(PS2_CORE)).toBe(true);
     expect(coreSyncsSram("gb")).toBe(true);
     expect(coreSyncsSram("nes")).toBe(true);
-    expect(coreSyncsSram("dolphin")).toBe(false);
+    expect(coreSyncsSram("dolphin")).toBe(true);
+    expect(coreSyncsSram("wii")).toBe(false);
     expect(coreSyncsSram("psp")).toBe(false);
     expect(coreSyncsSram("3ds")).toBe(false);
     expect(coreSyncsSram("atari7800")).toBe(false);
@@ -1121,5 +1129,118 @@ describe("disk write-back", () => {
     const relaunch = await launch(saveId);
     expect(relaunch).toMatchObject({ pulledSlots: [], status: "synced" });
     expect((await readEmulatorSave(saveId))?.state).toEqual(text("slot1-before-import"));
+  });
+});
+
+const pspStick = (value: string) => createStoredZip([{ bytes: text(value), path: "GAME/DATA.BIN" }]);
+const readDisk = async (name: string) => {
+  const handle = await saves.handle.getFileHandle(name).catch(() => null);
+  return handle ? new Uint8Array(await (await handle.getFile()).arrayBuffer()) : undefined;
+};
+const writeDisk = async (name: string, bytes: Uint8Array<ArrayBuffer>) => {
+  const writable = await (await saves.handle.getFileHandle(name, { create: true })).createWritable();
+  await writable.write(bytes);
+  await writable.close();
+};
+const launchGameCube = (saveId: string) =>
+  launch(saveId, { core: "dolphin", fileName: "g.rvz", relativePath: "g.rvz" });
+const launchPsp = (saveId: string) => launch(saveId, { core: "psp", fileName: "p.iso", relativePath: "p.iso" });
+
+describe("GameCube and PSP saves", () => {
+  it("writes a GameCube card to the folder", async () => {
+    const card = gameCubeCard({ save: "RWSE00", writes: 1 });
+    const saveId = newSaveId();
+    await saveSram(saveId, card);
+    await launchGameCube(saveId);
+    expect(await readDisk("g.srm")).toEqual(card);
+  });
+
+  it("brings a GameCube card in the folder to a device without one", async () => {
+    await writeDisk("g.srm", gameCubeCard({ save: "RWSE00", writes: 1 }));
+    const saveId = newSaveId();
+    await launchGameCube(saveId);
+    expect((await readEmulatorSave(saveId))?.sram).toEqual(gameCubeCard({ save: "RWSE00", writes: 1 }));
+  });
+
+  it("does not take a new GameCube card as a save, but takes one whose saves were deleted", async () => {
+    const saveId = newSaveId();
+    await writeDisk("g.srm", gameCubeCard({ writes: 0 }));
+    await launchGameCube(saveId);
+    expect(await readEmulatorSave(saveId)).toBeUndefined();
+
+    ensureLocalFolderSaveSyncStarted();
+    await saveSram(saveId, gameCubeCard({ save: "RWSE00", writes: 1 }));
+    await writeDisk("g.srm", gameCubeCard({ save: "RWSE00", writes: 1 }));
+    await launchGameCube(saveId);
+    await saveSram(saveId, gameCubeCard({ writes: 2 }));
+    await flushLocalFolderSyncQueue();
+    expect(await readDisk("g.srm")).toEqual(gameCubeCard({ writes: 2 }));
+  });
+
+  it("keeps a card that only the player's storage has when the folder holds another", async () => {
+    vi.stubGlobal("IDBKeyRange", { bound: () => undefined });
+    const saveId = newSaveId();
+    const card = gameCubeCard({ save: "RWSE00", writes: 1 });
+    globals.indexedDb.seed("/data/saves", "FILE_DATA", {
+      key: `/data/saves/dolphin-emu/${saveId}.srm`,
+      value: { contents: card },
+    });
+    await writeDisk("g.srm", gameCubeCard({ save: "RWSE01", writes: 2 }));
+    expect((await launchGameCube(saveId)).status).toBe("conflict");
+    expect((await readEmulatorSave(saveId))?.sram).toEqual(card);
+  });
+
+  it("does not store the new card that a GameCube player starts with", async () => {
+    const saveId = newSaveId();
+    const session = registerBridgeSession(saveId);
+    await loadSessionSave(session);
+    session.send({ data: gameCubeCard({ writes: 0 }), kind: "save-sram" });
+    await waitForPendingEmulatorSave();
+    expect(await readEmulatorSave(saveId)).toBeUndefined();
+    session.unregister();
+  });
+
+  it("writes the PSP memory stick at launch, and brings it to a device without one", async () => {
+    await saveSram(PSP_MEMORY_STICK_ID, pspStick("one"));
+    await launchPsp(newSaveId());
+    expect(await readDisk("psp-memory-stick.zip")).toEqual(pspStick("one"));
+  });
+
+  it("pulls a memory stick, and no other file, from the folder", async () => {
+    await writeDisk("psp-memory-stick.zip", new Uint8Array(text("not a zip")));
+    await launchPsp(newSaveId());
+    expect(await readEmulatorSave(PSP_MEMORY_STICK_ID)).toBeUndefined();
+
+    await writeDisk("psp-memory-stick.zip", pspStick("theirs"));
+    await launchPsp(newSaveId());
+    expect((await readEmulatorSave(PSP_MEMORY_STICK_ID))?.sram).toEqual(pspStick("theirs"));
+  });
+
+  it("replaces the memory stick under a running PSP game only for the launch that replaces that game", async () => {
+    await saveSram(PSP_MEMORY_STICK_ID, pspStick("one"));
+    await syncAllMappedLocalFolderSaves();
+    await writeDisk("psp-memory-stick.zip", pspStick("theirs"));
+    vi.spyOn(navigator.locks, "query").mockResolvedValue({ held: [{ name: "rom-weaver-psp-player" }] });
+    await syncAllMappedLocalFolderSaves();
+    expect((await readEmulatorSave(PSP_MEMORY_STICK_ID))?.sram).toEqual(pspStick("one"));
+    await launchPsp(newSaveId());
+    expect((await readEmulatorSave(PSP_MEMORY_STICK_ID))?.sram).toEqual(pspStick("theirs"));
+  });
+
+  it("keeps the memory stick's label when Sync now pulls it", async () => {
+    await saveSram(PSP_MEMORY_STICK_ID, pspStick("one"));
+    await syncAllMappedLocalFolderSaves();
+    await writeDisk("psp-memory-stick.zip", pspStick("theirs"));
+    await syncAllMappedLocalFolderSaves();
+    expect(await readEmulatorSave(PSP_MEMORY_STICK_ID)).toMatchObject({
+      label: "PlayStation Portable memory stick",
+      sram: pspStick("theirs"),
+    });
+  });
+
+  it("sends a memory stick with Sync now before any PSP game has launched", async () => {
+    await saveSram(PSP_MEMORY_STICK_ID, pspStick("one"));
+    await syncAllMappedLocalFolderSaves();
+    expect(await readDisk("psp-memory-stick.zip")).toEqual(pspStick("one"));
   });
 });

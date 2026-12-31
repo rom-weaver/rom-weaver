@@ -1,14 +1,15 @@
 import { useEffect, useState } from "react";
 import { isSaveSyncEnabled } from "../../lib/remote/save-sync-state.ts";
+import { getSaveTargetCore } from "./components/emulatorjs.ts";
 
-type LaunchTarget = { core: string; fileName: string; saveId: string };
+type LaunchTarget = { core: string; platform: string | undefined; fileName: string; saveId: string };
 
 /** Loaded only with sync on. A failure to load it MUST NOT stop the game. */
-const reconcileRemoteLaunch = async ({ core, fileName, saveId }: LaunchTarget): Promise<void> => {
+const reconcileRemoteLaunch = async ({ core, platform, fileName, saveId }: LaunchTarget): Promise<void> => {
   if (!isSaveSyncEnabled()) return;
   try {
     const { syncRemoteSavesOnLaunch } = await import("../../storage/browser/remote-save-sync.ts");
-    await syncRemoteSavesOnLaunch({ core, name: fileName, saveId });
+    await syncRemoteSavesOnLaunch({ core: getSaveTargetCore(core, platform), name: fileName, saveId });
   } catch (error) {
     console.warn("[save-sync] could not sync before the game started", error);
   }
@@ -21,11 +22,13 @@ const reconcileRemoteLaunch = async ({ core, fileName, saveId }: LaunchTarget): 
 const useRemoteLaunchSync = ({
   entryId,
   core,
+  platform,
   fileName,
   saveId,
 }: {
   entryId: string | undefined;
   core: string | null | undefined;
+  platform: string | undefined;
   fileName: string | undefined;
   saveId: string | undefined;
 }) => {
@@ -41,13 +44,13 @@ const useRemoteLaunchSync = ({
   useEffect(() => {
     if (!(syncing && entryId && core && saveId)) return undefined;
     let current = true;
-    void reconcileRemoteLaunch({ core, fileName: fileName ?? saveId, saveId }).then(() => {
+    void reconcileRemoteLaunch({ core, platform, fileName: fileName ?? saveId, saveId }).then(() => {
       if (current) setReadyId(entryId);
     });
     return () => {
       current = false;
     };
-  }, [syncing, entryId, core, fileName, saveId]);
+  }, [syncing, entryId, core, platform, fileName, saveId]);
   /** Holds the player on `check` and on the sync alike. */
   const gate = <T extends { checking: boolean }>(check: T): T => ({ ...check, checking: check.checking || syncing });
   /** `markSynced` marks an entry as synced, so no sync runs for it. */

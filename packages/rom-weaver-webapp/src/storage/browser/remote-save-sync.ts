@@ -29,10 +29,11 @@ import {
   importPs2MemoryCard,
   isEmptySram,
   isEmulatorSaveStorageEnabled,
-  isErasedPsxCard,
+  isErasedSaveCard,
   isEmulatorSaveInPlayer,
   listEmulatorSaveSha1s,
   PS2_MEMORY_CARD_ID,
+  PSP_MEMORY_STICK_ID,
   readEmulatorSave,
   readEmulatorStateSlot,
   registerEmulatorSaveSyncObserver,
@@ -55,8 +56,11 @@ import {
   formatConflictStamp,
   formatSaveFileName,
   hashBytes,
+  isSharedSaveId,
   isValidDiskSram,
 } from "./local-folder-save-sync.ts";
+import { captureGameCubeCards } from "./player-fs.ts";
+import { capturePspMemoryStick, isPspStickInPlayer, PSP_MEMORY_STICK_LABEL } from "./psp-memory-stick.ts";
 
 const logger = createLogger("remote-save-sync");
 const LOCK_NAME = "rom-weaver-remote-save-sync";
@@ -79,6 +83,8 @@ type SyncItem = {
   slot?: number;
   saveId?: string;
   name?: string;
+  /** Set for a launch, where the player that runs now is about to go. */
+  replacesPlayer?: boolean;
   conflictFileName: (stamp: string) => string;
   /** This device's copy, or undefined when it holds nothing worth sending. */
   readLocal: (cursor: SyncCursor | undefined) => Promise<Uint8Array | undefined>;
@@ -162,7 +168,7 @@ const inspectSram = (saveId: string, bytes: Uint8Array): ReturnType<SyncItem["in
 };
 
 const sramItem = (saveId: string, name: string | undefined): SyncItem => {
-  const baseName = saveId === PS2_MEMORY_CARD_ID ? PS2_MEMORY_CARD_ID : "save";
+  const baseName = isSharedSaveId(saveId) ? saveId : "save";
   return {
     conflictFileName: (stamp) => formatConflictFileName(baseName, { part: "sram" }, stamp),
     digest: hashBytes,
@@ -175,7 +181,7 @@ const sramItem = (saveId: string, name: string | undefined): SyncItem => {
       const sram = (await readEmulatorSave(saveId))?.sram;
       if (!sram) return undefined;
       // A card erased in-game counts only after a sync. A new blank card never replaces a save.
-      if (cursor && isErasedPsxCard(sram)) return sram;
+      if (cursor && isErasedSaveCard(sram)) return sram;
       // A card this app cannot import is still returned, so that nothing is pulled over it.
       return inspectSram(saveId, sram) === "blank" ? undefined : sram;
     },
@@ -210,10 +216,10 @@ const stateItem = (saveId: string, slot: number, name: string | undefined): Sync
     }),
 });
 
-/** The PS2 card is shared by every PS2 game, and their save states stay in the browser. */
+/** A shared card or memory stick has no save states here. */
 const gameItems = (saveId: string, { name, sram }: { name?: string; sram: boolean }): SyncItem[] => {
   const items = sram ? [sramItem(saveId, name)] : [];
-  if (saveId === PS2_MEMORY_CARD_ID) return items;
+  if (isSharedSaveId(saveId)) return items;
   for (let slot = 1; slot <= EMULATOR_STATE_SLOTS; slot += 1) items.push(stateItem(saveId, slot, name));
   return items;
 };
@@ -307,7 +313,7 @@ const readServerCopy = async (task: ItemTask): Promise<ServerCopy> => {
   const kind = item.inspect(bytes);
   if (kind === "foreign") return { foreign: true, sha: null };
   // A card erased in-game on another device is a change, as it is here.
-  const counts = kind === "ok" || Boolean(cursor && item.part === "sram" && isErasedPsxCard(bytes));
+  const counts = kind === "ok" || Boolean(cursor && item.part === "sram" && isErasedSaveCard(bytes));
   return { bytes, sha: counts ? await item.digest(bytes) : null };
 };
 
@@ -325,7 +331,7 @@ const sendLocal = async (task: ItemTask, local: { bytes: Uint8Array; sha: string
 const takeServer = async (task: ItemTask, server: ServerCopy): Promise<ItemResult> => {
   const bytes = server.bytes ?? (task.entry ? await download(task, task.entry.url) : undefined);
   // Asked again, as a player can start while the file downloads.
-  if (!(bytes && server.sha) || isInPlayer(task.item)) return { status: "same" };
+  if (!(bytes && server.sha) || (await isInPlayer(task.item))) return { status: "same" };
   await task.item.writeLocal(bytes);
   agreed(task, server.sha);
   return { status: "pulled" };
@@ -403,11 +409,14 @@ const endsRun = (error: unknown, { listed, expired }: { listed: boolean; expired
   return refused || expired || unreachable;
 };
 
-const isInPlayer = ({ saveId }: SyncItem) => saveId !== undefined && isEmulatorSaveInPlayer(saveId);
+const isInPlayer = async ({ replacesPlayer, saveId }: SyncItem): Promise<boolean> => {
+  if (saveId === PSP_MEMORY_STICK_ID) return !replacesPlayer && isPspStickInPlayer();
+  return saveId !== undefined && isEmulatorSaveInPlayer(saveId);
+};
 
 /** Under a running player only this device's copy can win a conflict, as that replaces nothing here. */
-const optionsFor = (item: SyncItem, { keep, pull }: SyncOptions) => {
-  if (!isInPlayer(item)) return { keep, pull };
+const optionsFor = async (item: SyncItem, { keep, pull }: SyncOptions) => {
+  if (!(await isInPlayer(item))) return { keep, pull };
   return { keep: keep === "device" ? keep : undefined, pull: false };
 };
 
@@ -425,7 +434,7 @@ const syncItems = async (
         listing = await listSyncFolder(connection, item.folder);
         listings.set(item.folder, listing);
       }
-      const result = await syncItem({ connection, item, listing }, optionsFor(item, options));
+      const result = await syncItem({ connection, item, listing }, await optionsFor(item, options));
       if (result.status === "conflict") summary.conflicts.push(result.conflict);
       if (result.status === "foreign") summary.foreign.push(itemKey(item));
     } catch (error) {
@@ -531,15 +540,15 @@ const markDeleted = (item: SyncItem) => {
   });
 };
 
-/** A save ID becomes a folder name, so only a ROM's SHA-1 or the PS2 card is sent. */
-const isSyncedSaveId = (saveId: string) => saveId === PS2_MEMORY_CARD_ID || /^[a-f0-9]{40}$/.test(saveId);
+/** A save ID becomes a folder name, so only a ROM's SHA-1 or a shared save is sent. */
+const isSyncedSaveId = (saveId: string) => isSharedSaveId(saveId) || /^[a-f0-9]{40}$/.test(saveId);
 
 const handleSaveEvent = (event: EmulatorSaveSyncEvent) => {
   if (event.kind === "adopted" || event.kind === "sram-conflict") return;
   if (!(isSaveSyncEnabled() && isSyncedSaveId(event.gameId)) || pulling.has(event.gameId)) return;
   if (event.kind === "sram") void queuePush(sramItem(event.gameId, undefined));
   else if (event.kind === "state") {
-    if (event.gameId !== PS2_MEMORY_CARD_ID) void queuePush(stateItem(event.gameId, event.slot, undefined));
+    if (!isSharedSaveId(event.gameId)) void queuePush(stateItem(event.gameId, event.slot, undefined));
   } else if (event.kind === "sram-removed") void markDeleted(sramItem(event.gameId, undefined));
   else void markDeleted(stateItem(event.gameId, event.slot, undefined));
 };
@@ -591,7 +600,14 @@ const syncRemoteSavesOnLaunch = async ({
   startRemoteSaveSync();
   try {
     await waitForPendingEmulatorSave();
+    if (core === "psp") await capturePspMemoryStick();
+    if (core === "dolphin") await captureGameCubeCards();
     const saves = isEmulatorSaveStorageEnabled() ? gameItems(saveId, { name, sram: coreSyncsSram(core) }) : [];
+    if (core === "psp" && isEmulatorSaveStorageEnabled()) {
+      // The launched game replaces the one that runs here, so that one MUST NOT hold back the pull. A player elsewhere
+      // keeps its later saves as a conflicting copy.
+      saves.unshift({ ...sramItem(PSP_MEMORY_STICK_ID, PSP_MEMORY_STICK_LABEL), replacesPlayer: true });
+    }
     // Settings and the in-game save go first. A slow server then runs out of time on save states, not them.
     const summary = await syncAndAsk([settingsItem(), ...saves], { launch: true });
     if (summary) reportSummary(summary, saveId);
@@ -606,9 +622,11 @@ const syncAllRemoteSaves = async (): Promise<void> => {
   startRemoteSaveSync();
   try {
     await waitForPendingEmulatorSave();
+    await capturePspMemoryStick();
+    await captureGameCubeCards();
     const items: SyncItem[] = [];
     if (isEmulatorSaveStorageEnabled()) {
-      for (const saveId of [...(await listEmulatorSaveSha1s()), PS2_MEMORY_CARD_ID]) {
+      for (const saveId of [...(await listEmulatorSaveSha1s()), PS2_MEMORY_CARD_ID, PSP_MEMORY_STICK_ID]) {
         const record = await readEmulatorSave(saveId);
         if (record) items.push(...gameItems(saveId, { name: record.label, sram: true }));
       }

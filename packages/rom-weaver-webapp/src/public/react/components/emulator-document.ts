@@ -1,5 +1,6 @@
 import { EMULATOR_7Z_WORKER_SOURCE } from "../../../wasm/generated/emulator-7z-worker.ts";
-import { PS2_MEMORY_CARD_ID } from "../../../storage/browser/emulator-saves.ts";
+import { PS2_MEMORY_CARD_ID, PSP_SAVEDATA_DIR } from "../../../storage/browser/emulator-saves.ts";
+import { PSP_PLAYER_LOCK } from "../../../storage/browser/psp-memory-stick.ts";
 import { INPUT_REMAPS } from "../emulator-pad-layouts.ts";
 import {
   EMULATOR_UI_OPTION_KEYS,
@@ -772,6 +773,7 @@ type BridgeScriptOptions = {
   gameLabel: string;
   muted?: boolean;
   saveId: string;
+  wii?: boolean;
 };
 
 /** EmulatorJS cores that need their save in the save folder before `retro_load_game`, by core id. */
@@ -841,7 +843,7 @@ const createPreBootSaveScript = (gameName: string, isNgp: boolean) => `
 
 const createEmulatorBridgeScript = (
   gameName: string,
-  { cheats, core, gameLabel, muted, saveId }: BridgeScriptOptions,
+  { cheats, core, gameLabel, muted, saveId, wii }: BridgeScriptOptions,
 ) => {
   const isNgp = core === "ngp";
   const preBootScript = PRE_BOOT_SAVE_SYSTEMS.has(core) ? createPreBootSaveScript(gameName, isNgp) : "";
@@ -872,10 +874,11 @@ const createEmulatorBridgeScript = (
         };${isNgp ? NGP_FLASH_SCRIPT : ""}
         const readLiveFlash = ${isNgp ? `(manager) => { try { return extractNgpFlash(manager.getState()); } catch { return null; } }` : "null"};
 ${SAVE_CHECK_SCRIPT}
-        const saveCheck = keepsSaveList
+        // A GameCube game saves to a memory card in save memory, which lists no recent saves to settle one into.
+        const saveCheck = keepsSaveList || ${core === "dolphin" && !wii}
           ? createSaveCheck(
               () => window.EJS_emulator.gameManager,
-              (bytes) => send("settle-sram", bytes),
+              keepsSaveList ? (bytes) => send("settle-sram", bytes) : () => {},
               readLiveFlash ? { read: readLiveFlash, post: (bytes) => onSram(bytes) } : null,
               "rom-weaver-untouched-save:" + gameId,
             )
@@ -1376,6 +1379,15 @@ const WII_PLAYER = createNamedPlayer(
           16: "TILT RIGHT", 17: "TILT LEFT", 18: "TILT DOWN", 19: "TILT UP",`,
 );
 
+/** Player script source that creates a folder and its parents. */
+const MAKE_DIR_SOURCE = `const makeDir = (FS, path) => {
+          let current = '';
+          for (const part of path.split('/').filter(Boolean)) {
+            current += '/' + part;
+            if (!FS.analyzePath(current).exists) FS.mkdir(current);
+          }
+        };`;
+
 /**
  * Dolphin keeps its card as one `.gci` file per save, and reads them only as the core starts. RetroArch gives each
  * core its own folder under EmulatorJS's save folder (`sort_savefiles_enable`), named after the core's library.
@@ -1394,18 +1406,12 @@ const createGameCubeCardScript = (saveId: string) => `
         const card = host ? host.get(gameId) : null;
         if (!card) return;
         const saveDir = '/data/saves';
+        ${MAKE_DIR_SOURCE}
         const report = (kind, preview) =>
           window.parent.postMessage({ source: 'rom-weaver-emulator', kind, gameId, preview }, '*');
         // The game code, the maker code, and the file name together name a save on a card.
         const identity = (bytes) => [...bytes.subarray(0, 6), ...bytes.subarray(8, 40)].join();
         const placeSaves = (FS) => {
-          const makeDir = (path) => {
-            let current = '';
-            for (const part of path.split('/').filter(Boolean)) {
-              current += '/' + part;
-              if (!FS.analyzePath(current).exists) FS.mkdir(current);
-            }
-          };
           const placed = card.files.map(({ bytes, path }) => ({ bytes, path: ${toScriptString(DOLPHIN_CARD_DIR)} + path }));
           const folderOf = (path) => path.slice(0, path.lastIndexOf('/'));
           const stored = new Set();
@@ -1426,7 +1432,7 @@ const createGameCubeCardScript = (saveId: string) => `
             FS.mount(FS.filesystems.MEMFS, {}, saveDir);
           }
           for (const { bytes, path } of placed) {
-            makeDir(folderOf(path));
+            makeDir(FS, folderOf(path));
             // Another save can have the same file name, which leaves out characters that a card allows.
             let freePath = path;
             for (let copy = 2; FS.analyzePath(freePath).exists; copy += 1)
@@ -1447,6 +1453,82 @@ const createGameCubeCardScript = (saveId: string) => `
               }
             });
         `)}
+      })();`;
+
+/**
+ * Puts the page's PSP memory stick in the player's file system before the game starts, and passes on every change the
+ * game makes there.
+ */
+const createPspMemoryStickScript = () => `
+      (() => {
+        const host = window.parent !== window ? window.parent.__romWeaverPspMemoryStick?.open() : null;
+        if (!host) return;
+        const root = ${toScriptString(PSP_SAVEDATA_DIR)};
+        ${MAKE_DIR_SOURCE}
+        const readFiles = (FS) => {
+          const files = [];
+          const walk = (folder) => {
+            for (const name of FS.readdir(folder)) {
+              if (name === '.' || name === '..') continue;
+              const path = folder + name;
+              if (FS.isDir(FS.stat(path).mode)) walk(path + '/');
+              else files.push({ path: path.slice(root.length), bytes: FS.readFile(path) });
+            }
+          };
+          if (FS.analyzePath(root).exists) walk(root);
+          return files;
+        };
+        const applyPlan = async (FS, { hash, write, remove }) => {
+          for (const path of remove) {
+            FS.unlink(root + path);
+            // A game would take an emptied save folder for a damaged save.
+            const folders = path.split('/').slice(0, -1);
+            while (folders.length && FS.readdir(root + folders.join('/')).length === 2) {
+              FS.rmdir(root + folders.join('/'));
+              folders.pop();
+            }
+          }
+          for (const { path, bytes } of write) {
+            makeDir(FS, (root + path).slice(0, (root + path).lastIndexOf('/')));
+            FS.writeFile(root + path, bytes);
+          }
+          // A player closed before this write would leave the old files to pass as a change of the player's.
+          await new Promise((resolve, reject) => FS.syncfs(false, (error) => (error ? reject(error) : resolve())));
+          host.applied(hash);
+        };
+        // A game writes a save as several files, so wait for them all.
+        const watch = (FS) => {
+          const { IDBFS } = FS.filesystems;
+          const queuePersist = IDBFS.queuePersist;
+          let timer;
+          IDBFS.queuePersist = function (...args) {
+            clearTimeout(timer);
+            timer = setTimeout(() => {
+              Promise.resolve()
+                .then(() => host.changed(readFiles(FS)))
+                .catch((error) => console.error('Could not keep the PSP saves', error));
+            }, 1000);
+            return queuePersist.apply(this, args);
+          };
+        };
+        navigator.locks?.request(${toScriptString(PSP_PLAYER_LOCK)}, { mode: 'shared' }, () => new Promise(() => {}));
+        ${createEmulatorHook(`            if (!value || typeof value.startGame !== 'function') return;
+            const startGame = value.startGame;
+            value.startGame = function (...args) {
+              const FS = this.gameManager.FS;
+              const start = async () => {
+                try {
+                  const plan = await host.load(readFiles(FS));
+                  if (plan) await applyPlan(FS, plan);
+                } catch (error) {
+                  console.error('Could not put the PSP saves in the player', error);
+                }
+                watch(FS);
+                startGame.apply(this, args);
+              };
+              void start();
+            };
+`)}
       })();`;
 
 /**
@@ -1530,6 +1612,11 @@ const playerBridgeScripts = (dataUrl: string, gameName: string, core: string, op
     <script>${TOLERATE_WAKE_LOCK_DENIAL}</script>${core === "dolphin" ? dolphinPlayerScripts(gameName, options) : ""}${
       core === "3ds" ? n3dsPlayerScripts(options) : ""
     }${
+      core === "psp" && !options.headless
+        ? `
+    <script>${createPspMemoryStickScript()}</script>`
+        : ""
+    }${
       options.headless
         ? ""
         : `
@@ -1539,6 +1626,7 @@ const playerBridgeScripts = (dataUrl: string, gameName: string, core: string, op
       gameLabel: options.gameLabel || gameName,
       muted: options.muted,
       saveId: options.saveId || gameName,
+      wii: options.wii,
     })}</script>
     <script>${TAG_PLAYER_SETTINGS}</script>
     <script>${playerControlsScript(gameName, core, options)}</script>`

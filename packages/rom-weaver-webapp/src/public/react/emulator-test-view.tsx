@@ -20,6 +20,7 @@ import {
   stageEmulatorCardFiles,
   stagePendingTestSave,
   type PendingTestSave,
+  PSP_MEMORY_STICK_ID,
 } from "../../storage/browser/emulator-saves.ts";
 import { bumpOfflineWarmupPriority } from "../../webapp/pwa/offline-warmup-client.ts";
 import { resolveAssetUrl } from "./asset-url.ts";
@@ -717,6 +718,7 @@ const EmulatorTestView = ({
   const saveId = currentIdentity?.saveId;
   const remoteLaunch = useRemoteLaunchSync({
     core: coreOfGame(currentGame),
+    platform: currentGame?.platform,
     entryId: currentGame?.id,
     fileName: currentGame?.fileName,
     saveId,
@@ -726,16 +728,18 @@ const EmulatorTestView = ({
   // A ref, because a language change MUST NOT register the running player again.
   const localizerRef = useLatestRef(localizer);
   const { showToast } = playerToast;
+  const hasMemoryStick = coreOfGame(currentGame) === "psp";
   // A save that did not sync, whether while playing or just before this player mounted.
   useEffect(() => {
     const show = () => {
       const notice = readSaveSyncNotice();
-      if (!(notice && saveId) || notice.saveId !== saveId || Date.now() - notice.at > SYNC_NOTICE_FRESH_MS) return;
+      const isThisGame = notice?.saveId === saveId || (hasMemoryStick && notice?.saveId === PSP_MEMORY_STICK_ID);
+      if (!(notice && saveId && isThisGame) || Date.now() - notice.at > SYNC_NOTICE_FRESH_MS) return;
       showToast(localizerRef.current.message(notice.messageId, notice.values));
     };
     show();
     return subscribeSaveSyncNotice(show);
-  }, [localizerRef, saveId, showToast]);
+  }, [hasMemoryStick, localizerRef, saveId, showToast]);
   const romSha1 = currentIdentity?.checksum;
   const currentGameName = currentIdentity?.gameName;
   const pendingMsu1Files = currentGame?.pendingMsu1Files;
@@ -1103,10 +1107,15 @@ const EmulatorTestView = ({
         const { gameName, saveId: loadedSaveId } = createEmulatorGameIdentity(entry);
         await reconcileLocalFolderLaunch(
           localEntry,
-          { core, fileName: loaded.fileName, saveId: loadedSaveId },
+          { core: getSaveTargetCore(core, loaded.platform), fileName: loaded.fileName, saveId: loadedSaveId },
           stopIfCancelled,
         );
-        await reconcileRemoteLaunch({ core, fileName: loaded.fileName, saveId: loadedSaveId });
+        await reconcileRemoteLaunch({
+          core,
+          platform: loaded.platform,
+          fileName: loaded.fileName,
+          saveId: loadedSaveId,
+        });
         stopIfCancelled();
         markLaunchSynced(entry.id);
         const held = await readPendingTestSaves();

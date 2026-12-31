@@ -40,6 +40,8 @@ const listed = async (gameId = SHA1) => (await listEmulatorRecentSaves(gameId)).
 /** A running player that has asked for its stored save and received the answer. */
 const play = async ({
   core = "snes",
+  /** The dolphin core runs a Wii disc. */
+  wii = false,
   takeResumeState = undefined as (() => Uint8Array | undefined) | undefined,
   /** Runs before the game starts. */
   prepare = undefined as ((player: ReturnType<typeof attachPlayer>) => void) | undefined,
@@ -50,7 +52,7 @@ const play = async ({
   browserStorage = new Map<string, string>(),
 } = {}) => {
   const frame = document.createElement("iframe");
-  frame.srcdoc = createEmulatorDocument("/emulatorjs/data/", "blob:game", SHA1, core, { saveId: SHA1 });
+  frame.srcdoc = createEmulatorDocument("/emulatorjs/data/", "blob:game", SHA1, core, { saveId: SHA1, wii });
   document.body.append(frame);
   const player = attachPlayer(frame, blank, browserStorage);
   unregister.push(registerEmulatorSaveBridge(frame, SHA1, { takeResumeState }));
@@ -263,13 +265,28 @@ describe("the once-a-second save check", () => {
     expect(player.posted("save-sram")).toHaveLength(1);
   });
 
-  it.each(["psp", "dolphin", "3ds"])("leaves a %s game on its present save path", async (core) => {
-    const player = await play({ core });
+  it.each([
+    ["psp", { core: "psp" }],
+    ["Wii", { core: "dolphin", wii: true }],
+    ["3ds", { core: "3ds" }],
+  ])("leaves a %s game on its present save path", async (_case, game) => {
+    const player = await play(game);
     expect(player.posted("request-load-sram")[0]).not.toHaveProperty("history");
     expect(() => player.check()).toThrow("No save check is due");
     player.gameManager.saveSaveFiles();
     player.gameManager.saveSaveFiles();
     expect(player.posted("save-sram")).toHaveLength(2);
+  });
+
+  it("stores a changed GameCube card on the check, and lists no recent save", async () => {
+    await importSave([1, 2]);
+    const player = await play({ core: "dolphin" });
+    player.saveInGame([3, 4]);
+    await player.checks(3);
+    expect(await stored()).toEqual([3, 4]);
+    expect(player.posted("save-sram")).toHaveLength(1);
+    expect(player.posted("settle-sram")).toEqual([]);
+    expect(await listed()).not.toContainEqual([3, 4]);
   });
 
   it("waits for a GameCube save path for as long as the game is paused", async () => {
