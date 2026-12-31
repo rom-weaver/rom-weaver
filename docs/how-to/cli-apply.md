@@ -208,7 +208,7 @@ To rename a pack for a ROM you already have:
 rom-weaver rename -i "Game MSU-1 pack/" --rom "Game (Hack).sfc" -o .
 ```
 
-Both warn on missing tracks and bad tracks. `rename` copies the pack into the `-o` folder and keeps your original pack; add `--mode move` to move it instead. Without `-o`, it renames the pack where it is. [`rename`](../reference/cli.md#rename) lists the flags and checks.
+Both warn on missing tracks and bad tracks. `rename` copies the pack into the `-o` folder and keeps the original. Add `--mode move` to move it instead. Without `-o`, it renames the pack where it is. [`rename`](../reference/cli.md#rename) lists the flags and checks.
 
 ## Undo a PPF patch
 

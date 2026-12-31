@@ -16,8 +16,7 @@ pub enum TransferMode {
 }
 
 impl TransferMode {
-    /// The default without `--mode`: a copy when the run has an output folder to copy into,
-    /// otherwise a move.
+    /// Without `--mode`, copy when `has_output_folder` is true; otherwise move.
     pub(crate) fn default_for(has_output_folder: bool) -> Self {
         if has_output_folder {
             Self::Copy

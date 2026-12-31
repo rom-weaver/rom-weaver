@@ -21,7 +21,7 @@ struct RenamePlan {
     _pack: Option<msu1::Msu1Pack>,
 }
 
-/// What a run in `mode` does to the files, before and after.
+/// The verb, its -ing form, and its past tense for `mode`.
 fn mode_verbs(mode: TransferMode) -> (&'static str, &'static str, &'static str) {
     match mode {
         TransferMode::Move => ("rename", "renaming", "renamed"),
