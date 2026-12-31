@@ -380,7 +380,7 @@ describe("log download", () => {
     fireEvent.click(downloadButton(container) as HTMLButtonElement);
 
     expect(triggerBrowserDownload).toHaveBeenCalledWith(
-      expect.stringMatching(/from the last visit[^]*previous run/),
+      expect.stringMatching(/from the last visit[\s\S]*previous run/),
       "rom-weaver-previous-log.txt",
     );
   });
