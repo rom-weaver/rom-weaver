@@ -7,7 +7,10 @@ import { useLatestRef } from "./use-latest-ref.ts";
 
 const logger = createLogger("emulator-startup");
 
-/** 0 is the normal start, 1 follows a cache repair, and 2 also leaves out the user's settings. */
+/**
+ * 0 is the normal start. 1 follows a cache check.
+ * 2 uses default settings, except sound.
+ */
 type StartupAttempt = 0 | 1 | 2;
 
 /** The frame's messages for a load that stopped and for files that never ran. */
@@ -38,7 +41,7 @@ const recover = async (
   logger.warn("checked the offline emulator files", { report });
 };
 
-/** Retries a player that does not start: first with fresh emulator files, then with default settings. */
+/** Retries a player that does not start: a cache check first, then default settings. */
 const useStartupRecovery = ({
   iframeRef,
   playerKey,

@@ -261,7 +261,7 @@ const EmulatorPlayer = ({
   const settingsTarget = { core, sha1: checksum, system: padSystem(core, wii) };
   const userSettings = resolveEmulatorSettings(emulatorSettings, settingsTarget);
   const attempt = useStartupRecovery({
-    // The log goes into public bug reports, so it carries no file name and no cheat text.
+    // Public bug reports include this log, so it has no file name or cheat text.
     details: { core, settings: { ...userSettings, cheats: userSettings.cheats.length } },
     iframeRef,
     playerKey,
@@ -270,7 +270,8 @@ const EmulatorPlayer = ({
   });
   // The last try leaves out the stored settings without changing them.
   const settingsStore = attempt === 2 ? createDefaultEmulatorSettingsStore() : emulatorSettings;
-  // Sound stays as the user left it: it cannot stop a game, and a muted game MUST NOT turn loud.
+  // Sound stays as the user left it. Sound cannot stop a game.
+  // A muted game MUST NOT turn loud.
   const resolvedSettings =
     attempt === 2
       ? {

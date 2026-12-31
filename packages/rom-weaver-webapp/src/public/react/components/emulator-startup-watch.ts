@@ -1,10 +1,10 @@
-/** How long the loading text may stay the same, with the page visible, before startup counts as failed. */
+/** How long the loading text may stay unchanged while visible before startup fails. */
 const STARTUP_STALL_MS = 90_000;
 const STARTUP_POLL_MS = 1_000;
 
 /**
- * Player script that reports a start that fails or stops moving once EmulatorJS shows its loading text. Failures
- * before that are reported by the player load script.
+ * Player script that reports a failed or stalled start, once the loading text shows.
+ * The player load script reports failures before that.
  */
 const createStartupWatchScript = (saveId: string) => `
       (() => {
@@ -13,7 +13,7 @@ const createStartupWatchScript = (saveId: string) => `
         const timer = setInterval(() => {
           if (window.__romWeaverGameStarted) return clearInterval(timer);
           const element = document.querySelector(".ejs_loading_text");
-          // No loading text exists while EmulatorJS itself loads, or while a touch device waits for Start.
+          // No loading text exists while EmulatorJS loads, or while touch devices await Start.
           if (!element && lastText === null) return;
           const text = element ? element.textContent : "";
           if (text !== lastText) stalledMs = 0;

@@ -962,7 +962,7 @@ const serveEmulatorJsAsset = async ({ request, url }: { request: Request; url: U
 
   const assetRequest = toCredentiallessNoCorsRequest(request, credentialless);
   let fetchedResponse = await fetchForInteractive(assetRequest);
-  // The manifest's stamp is a revision of the whole set, not a digest of the manifest.
+  // The manifest's stamp covers the whole set; it is not the manifest's digest.
   const lockedSha256 = url.pathname === EMULATORJS_MANIFEST_PATH ? undefined : expectedStamp;
   let isLockedCopy = fetchedResponse.ok && offlineCopyRequestedEnabled;
   if (isLockedCopy && lockedSha256 && !(await matchesSha256(fetchedResponse.clone(), lockedSha256))) {
@@ -1823,8 +1823,8 @@ const replyWithCachedFiles = (event: ExtendableMessageEvent, { replyTo }: Messag
 };
 
 /**
- * Reports cached emulator files whose bytes differ from the lock, then drops the whole emulator cache so the next
- * start downloads it again. The cache stays when the server cannot be reached, so offline play is not lost.
+ * Reports cached emulator files that differ from the lock, then drops the emulator cache.
+ * The next start downloads it again. The cache stays when the server is unreachable.
  */
 const repairEmulatorJsCache = async () => {
   const cache = await caches.open(EMULATORJS_CACHE_NAME);

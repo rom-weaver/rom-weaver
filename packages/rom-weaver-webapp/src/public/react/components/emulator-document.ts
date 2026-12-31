@@ -681,8 +681,8 @@ const createReportPlayerLoad = (gameId: string) => `
         window.addEventListener('error', (event) => {
           if (/\\/loader\\.js$/.test((event.target && event.target.src) || event.filename || '')) fail();
         }, true);
-        // An error after the loader's first download, or a throw while it builds EmulatorJS, is a rejection. A
-        // loader kept from an older version of the app ends that way.
+        // An error after the first download, or while building EmulatorJS, is a rejection.
+        // A loader kept from an older version of the app ends that way.
         window.addEventListener('unhandledrejection', ({ reason }) => {
           if (/\\/(loader|emulator(\\.min)?)\\.js/.test((reason && reason.stack) || '')) fail();
         });
