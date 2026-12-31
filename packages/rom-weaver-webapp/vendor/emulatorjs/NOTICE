@@ -16,6 +16,7 @@ Self-hosted cores:
 @emulatorjs/core-mupen64plus_next (LICENSE)
 @emulatorjs/core-pcsx_rearmed (COPYING)
 @emulatorjs/core-picodrive (COPYING)
+@emulatorjs/core-ppsspp (LICENSE.TXT)
 @emulatorjs/core-prosystem (License.txt)
 @emulatorjs/core-smsplus
 @emulatorjs/core-snes9x (LICENSE)
@@ -25,6 +26,12 @@ tabstationtoo (GPL-3.0-or-later): PCSX2 compiled to WebAssembly and packed as an
 EmulatorJS core. Source: https://github.com/rom-weaver/TabStationToo/tree/emulatorjs-core-43337b5
 
 Source: https://github.com/EmulatorJS/EmulatorJS
+
+The EmulatorJS runtime and the @emulatorjs cores above are unmodified upstream
+builds, downloaded from this release:
+https://github.com/rom-weaver/EmulatorJS/releases/tag/data-20261231-184617
+Its SOURCES.md links the matching source for the runtime and each core.
+Its LICENSES.txt holds their license texts.
 
 The Azahar core (GPL-3.0-or-later; license.txt inside the core file) is rebuilt
 from Azahar 2127.1.1 with EmulatorJS's patches. Source and license:

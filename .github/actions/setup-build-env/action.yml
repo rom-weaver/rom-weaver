@@ -94,8 +94,8 @@ inputs:
   emulatorjs-cache:
     description: >-
       Restore (or fetch and save) the pinned EmulatorJS core drop the webapp
-      build vendors, so a job does not re-download ~14 MB from the (flaky)
-      EmulatorJS CDN every run.
+      build vendors, so a job does not download it from GitHub releases
+      every run.
     default: "false"
   playwright:
     description: Install Playwright browsers and their system dependencies.

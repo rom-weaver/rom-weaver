@@ -87,7 +87,8 @@ const browserLock = JSON.parse(
     "utf8",
   ),
 );
-// Cores hosted outside the EmulatorJS CDN have a "sources" entry.
+// Only cores that are not stock EmulatorJS builds have a "sources" entry.
+// Stock cores come from baseUrl and must have a native counterpart.
 // The browser-only Dolphin and TabStationToo (PCSX2) builds have no native counterpart.
 // EmulatorJS names some Mednafen/Stella cores differently from the native runtime catalog.
 const NATIVE_CORE_EQUIVALENTS = {

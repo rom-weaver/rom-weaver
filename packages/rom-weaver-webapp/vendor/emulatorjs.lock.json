@@ -1,6 +1,6 @@
 {
   "version": "nightly-20260725",
-  "baseUrl": "https://cdn.emulatorjs.org/nightly/data/",
+  "baseUrl": "https://github.com/rom-weaver/EmulatorJS/releases/download/data-20261231-184617/",
   "sources": {
     "cores/azahar-thread-wasm.data": "https://github.com/rom-weaver/azahar/releases/download/emulatorjs-2127.1.1-rw11/azahar-thread-wasm.data",
     "cores/dolphin-thread-wasm.data": "https://github.com/rom-weaver/dolphin/releases/download/emulatorjs-v0.1.11/dolphin-thread-wasm.data",

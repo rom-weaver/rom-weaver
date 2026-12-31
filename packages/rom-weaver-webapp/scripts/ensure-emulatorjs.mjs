@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 
-// Materializes vendor/emulatorjs/data from the pinned EmulatorJS CDN drop.
+// Materializes vendor/emulatorjs/data from the pinned EmulatorJS release.
 // vendor/emulatorjs.lock.json pins the version and each file's SHA-256;
 // missing or stale files are fetched, and a digest mismatch fails the build.
+// baseUrl is a rom-weaver/EmulatorJS release. Release assets have no folders,
+// so each file downloads by its file name alone.
 // Files under "sources" download from their own URL, not baseUrl.
 // Their digests stay under "files".
 //
@@ -11,7 +13,7 @@
 //
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, posix, resolve } from "node:path";
 import process from "node:process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -39,7 +41,8 @@ export const isFileCurrent = (targetPath, expectedHash) => {
   return sha256(readFileSync(targetPath)) === expectedHash;
 };
 
-export const sourceUrlOf = (lock, relativePath) => lock.sources?.[relativePath] ?? `${lock.baseUrl}${relativePath}`;
+export const sourceUrlOf = (lock, relativePath) =>
+  lock.sources?.[relativePath] ?? `${lock.baseUrl}${posix.basename(relativePath)}`;
 
 const removeUnlistedFiles = (directory, lockedPaths, relativeDirectory = "") => {
   if (!existsSync(directory)) return;
