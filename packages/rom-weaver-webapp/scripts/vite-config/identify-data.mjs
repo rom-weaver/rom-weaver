@@ -47,7 +47,7 @@ const identifyPackEntry = (system) => ({
   url: `assets/identify-${system.file}?sha256=${system.sha256}`,
 });
 // A cheat shard installs with the group that owns its platform's pack, so the
-// Settings toggle, the warm-up and `database install` all carry cheats along.
+// Settings toggle, the warm-up and `database install GROUP` all carry cheats along.
 const identifyCheatEntriesForSlugs = (slugs) =>
   (identifyDataIndex.cheats ?? []).filter((entry) => slugs.includes(entry.slug)).map(identifyPackEntry);
 // Default packs are downloaded by the background warm-up rather than precached:

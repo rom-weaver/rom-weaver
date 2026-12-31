@@ -815,7 +815,8 @@ fn database_install_needs_something_to_install() {
     assert!(!dir.exists(), "nothing is written");
 }
 
-/// `setup` keeps an installed database unless `--from` or `--force` is given.
+/// `setup` keeps an installed database unless `--from` or `--force` is given, or another
+/// rom-weaver release wrote the copy.
 #[test]
 fn setup_keeps_or_replaces_an_installed_database() {
     let temp = setup_temp_dir();
@@ -829,50 +830,48 @@ fn setup_keeps_or_replaces_an_installed_database() {
     let missing = temp.child("absent.tar.br");
     let missing = missing.path().to_str().expect("missing path");
 
-    {
-        let dir = temp.child("identify");
-        let packs = dir.path().join("full-v1/packs");
-        fs::create_dir_all(&packs).expect("packs dir");
-        fs::write(packs.join("stale.pack.br"), b"pack").expect("pack fixture");
-        let base = [
-            "setup",
-            "--database-dir",
-            dir.path().to_str().expect("dir path"),
-        ];
-        let run = |extra: &[&str], code: i32| {
-            command_output_with_env(&[&base[..], extra].concat(), &[], code)
-        };
-        let json = |extra: &[&str], code: i32| {
-            parse_single_json_line(&run(&[extra, &["--json"]].concat(), code).stdout)
-        };
+    let dir = temp.child("identify");
+    let packs = dir.path().join("full-v1/packs");
+    fs::create_dir_all(&packs).expect("packs dir");
+    fs::write(packs.join("stale.pack.br"), b"pack").expect("pack fixture");
+    let base = [
+        "setup",
+        "--database-dir",
+        dir.path().to_str().expect("dir path"),
+    ];
+    let run = |extra: &[&str], code: i32| {
+        command_output_with_env(&[&base[..], extra].concat(), &[], code)
+    };
+    let json = |extra: &[&str], code: i32| {
+        parse_single_json_line(&run(&[extra, &["--json"]].concat(), code).stdout)
+    };
 
-        let kept = json(&[], 0);
-        assert_eq!(kept["details"]["downloaded"], false, "{kept}");
-        assert_eq!(kept["details"]["packs"], 1);
-        assert!(packs.join("stale.pack.br").exists());
-        let told = run(&[], 0);
-        assert!(told.stdout.is_empty());
-        let told = String::from_utf8_lossy(&told.stderr).into_owned();
-        assert!(told.contains("already installed (1 pack(s))"), "{told}");
-        assert!(run(&["--quiet"], 0).stderr.is_empty());
+    let kept = json(&[], 0);
+    assert_eq!(kept["details"]["downloaded"], false, "{kept}");
+    assert_eq!(kept["details"]["packs"], 1);
+    assert!(packs.join("stale.pack.br").exists());
+    let told = run(&[], 0);
+    assert!(told.stdout.is_empty());
+    let told = String::from_utf8_lossy(&told.stderr).into_owned();
+    assert!(told.contains("already installed (1 pack(s))"), "{told}");
+    assert!(run(&["--quiet"], 0).stderr.is_empty());
 
-        for extra in [&["--from", missing][..], &["--from", missing, "--dry-run"]] {
-            let failed = json(extra, 1);
-            assert!(
-                failed["label"].to_string().contains("absent.tar.br"),
-                "{failed}"
-            );
-        }
-        let plan = json(&["--force", "--dry-run"], 0);
-        assert_eq!(
-            plan["details"]["downloads"],
-            serde_json::json!(["identify database release assets"])
+    for extra in [&["--from", missing][..], &["--from", missing, "--dry-run"]] {
+        let failed = json(extra, 1);
+        assert!(
+            failed["label"].to_string().contains("absent.tar.br"),
+            "{failed}"
         );
-        let installed = json(&["--from", archive, "--force"], 0);
-        assert_eq!(installed["details"]["packs"], 1);
-        assert!(!packs.join("stale.pack.br").exists());
-        assert!(packs.join("nintendo-game-boy-advance.pack.br").exists());
     }
+    let plan = json(&["--force", "--dry-run"], 0);
+    assert_eq!(
+        plan["details"]["downloads"],
+        serde_json::json!(["identify database release assets"])
+    );
+    let installed = json(&["--from", archive, "--force"], 0);
+    assert_eq!(installed["details"]["packs"], 1);
+    assert!(!packs.join("stale.pack.br").exists());
+    assert!(packs.join("nintendo-game-boy-advance.pack.br").exists());
 }
 
 #[test]
@@ -2041,6 +2040,12 @@ fn database_spellings_accept_the_same_subcommands_and_flags() {
         let [new, old] = both_database_spellings(&tail).map(|out| report_without_timing(&out));
         assert_eq!(new["command"], "database", "{subcommand:?}: {new}");
         assert_eq!(new, old, "{subcommand:?}");
+        if subcommand == ["install", "optional-computers"] {
+            assert_eq!(
+                new["details"]["downloads"],
+                serde_json::json!(["identify pack group archive"])
+            );
+        }
     }
     assert!(!dir.exists(), "a dry run writes nothing");
 }
