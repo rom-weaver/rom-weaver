@@ -38,7 +38,13 @@ const useTimedDismiss = <T extends HTMLElement>(onDismiss: () => void, subject: 
           });
       observer?.observe(element);
       const player = element.closest(".emulator-player-shell");
-      const idleObserver = new MutationObserver(restart);
+      let wasFadedOut = isFadedOut();
+      // A touch screen goes idle without a fade, and that MUST NOT start the time over.
+      const idleObserver = new MutationObserver(() => {
+        if (isFadedOut() === wasFadedOut) return;
+        wasFadedOut = !wasFadedOut;
+        restart();
+      });
       if (player) idleObserver.observe(player, { attributeFilter: ["data-idle"] });
       restart();
       document.addEventListener("visibilitychange", restart);

@@ -85,6 +85,19 @@ describe("a notice that closes by itself", () => {
     expect(onDismiss).toHaveBeenCalledOnce();
   });
 
+  it("closes on time in a player that goes idle without a fade", async () => {
+    render(
+      <div className="emulator-player-shell" data-testid="player">
+        <Row subject="copied" />
+      </div>,
+    );
+    wait(6000);
+    screen.getByTestId("player").toggleAttribute("data-idle", true);
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    wait(4000);
+    expect(onDismiss).toHaveBeenCalledOnce();
+  });
+
   it("waits while an idle fullscreen player fades it out", async () => {
     render(
       <div className="emulator-player-shell" data-testid="player">
