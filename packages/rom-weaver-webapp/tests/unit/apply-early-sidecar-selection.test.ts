@@ -14,7 +14,10 @@ const makeController = (selectFile?: SelectFileSpy) =>
   new ApplyWorkflowController<unknown, unknown>({} as never, { selectFile: selectFile as never });
 
 const manifestEvent = (sourceId: string, fileNames: string[]) => ({
-  details: { patch_manifest: { patches: fileNames.map((file_name) => ({ file_name })) }, sourceId },
+  details: {
+    patch_manifest: { patches: fileNames.map((file_name) => ({ file_name, leaf_path: `/out/${file_name}` })) },
+    sourceId,
+  },
 });
 
 const sidecar = (fileName: string): PreparedSidecarPatch => ({ file: { fileName }, parentCompressions: [] }) as never;
@@ -36,8 +39,8 @@ describe("apply controller streamed sidecar early-surface", () => {
       details: {
         patch_manifest: {
           patches: [
-            { archive_depth: 1, file_name: "fix.ips" },
-            { archive_depth: 2, archive_path: ["Inner.zip"], file_name: "fix.ips" },
+            { archive_depth: 1, file_name: "fix.ips", leaf_path: "/out/fix.ips" },
+            { archive_depth: 2, archive_path: ["Inner.zip"], file_name: "fix.ips", leaf_path: "/out/fix.ips" },
           ],
           source_file_name: "Mixed.zip",
         },
@@ -56,6 +59,28 @@ describe("apply controller streamed sidecar early-surface", () => {
     ]);
     expect(applied).toHaveLength(1);
     expect(applied[0]).toBe(inner.file);
+  });
+
+  it("titles the dialog with the dropped file's name, not the normalized manifest name", async () => {
+    const selectFile = vi.fn<SelectFileSpy>((request) => ({ id: request.candidates[0]?.id as string }));
+    const controller = makeController(selectFile) as never as {
+      maybeSurfaceEarlySidecarPatches: (event: unknown) => void;
+      earlySidecarSelectionInFlight: Map<string, Promise<void>>;
+    };
+    const event = manifestEvent("input-1", ["a.bps", "b.bps"]);
+
+    controller.maybeSurfaceEarlySidecarPatches({
+      details: {
+        ...event.details,
+        fileName: "_Mixed?.zip",
+        patch_manifest: { ...event.details.patch_manifest, source_file_name: "Mixed_.zip" },
+      },
+    });
+    await controller.earlySidecarSelectionInFlight.get("input-1");
+
+    const request = selectFile.mock.calls[0]?.[0];
+    expect(request?.sourceName).toBe("_Mixed?.zip");
+    expect(request?.candidates[0]?.breadcrumbs).toEqual(["_Mixed?.zip"]);
   });
 
   it("opens the multi-select dialog for 2+ streamed sidecars and captures the pick", async () => {

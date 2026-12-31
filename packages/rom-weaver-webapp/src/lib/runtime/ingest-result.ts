@@ -269,6 +269,7 @@ export const parsePatchDescriptor = (value: unknown): ParsedPatchDescriptor | un
     filenameSize: toNumberValue(record.filename_size),
     sidecarOrder: toNumberValue(record.sidecar_order),
     archivePath: Array.isArray(record.archive_path) ? record.archive_path.map(String) : undefined,
+    archiveDepth: toNumberValue(record.archive_depth),
     sourceIdentification: parseIdentifyLookup(record.source_identification),
     sourceChecksumVariants: sourceChecksumVariants.length ? sourceChecksumVariants : undefined,
   });

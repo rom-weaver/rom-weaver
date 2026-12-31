@@ -2859,6 +2859,50 @@ fn ingest_patch_manifest_names_the_inner_archive_of_each_patch() {
     );
 }
 
+/// Without an inner archive, the folder is all that tells two same-named patches apart.
+#[test]
+fn ingest_patch_manifest_names_the_folder_of_each_patch() {
+    let temp = setup_temp_dir();
+    let rom = temp.child("game.nes");
+    fs::write(rom.path(), with_nes_header(b"mixed rom payload")).expect("rom fixture");
+    let folders = ["a", "b"].map(|name| {
+        let folder = temp.child(name);
+        fs::create_dir_all(folder.path()).expect("patch folder");
+        fs::write(folder.path().join("fix.ips"), b"PATCHEOF").expect("patch");
+        folder
+    });
+    let outer = temp.child("Mixed.zip");
+    zip_members(
+        &temp,
+        outer.path(),
+        &[rom.path(), folders[0].path(), folders[1].path()],
+    );
+    let output = temp.child("manifest-folders-out");
+    let events = run_json_events(
+        &[
+            "ingest",
+            "--input",
+            outer.path().to_str().expect("path"),
+            "--output",
+            output.path().to_str().expect("path"),
+            "--jsonl",
+        ],
+        0,
+    );
+    let manifest = events
+        .iter()
+        .find(|event| event["stage"] == "patch-manifest")
+        .expect("patch-manifest event");
+    let mut archive_paths: Vec<String> = manifest["details"]["patch_manifest"]["patches"]
+        .as_array()
+        .expect("manifest patches")
+        .iter()
+        .map(|patch| patch["archive_path"].to_string())
+        .collect();
+    archive_paths.sort();
+    assert_eq!(archive_paths, [r#"["a"]"#, r#"["b"]"#], "{events:?}");
+}
+
 /// An extension-less compressed dump ingested with `--output` set to its own directory would
 /// extract onto the source path; ingest must refuse and leave the source untouched, for payloads
 /// below and above the 8 MiB mark.

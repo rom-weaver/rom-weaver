@@ -657,7 +657,8 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
     // A lone sidecar auto-adds later (no prompt); only two or more open the multi-select dialog.
     if (patches.length < 2) return;
     this.trace("patch.implicit.early-surface.start", { count: patches.length, stageId });
-    const sourceFileName = typeof manifest.source_file_name === "string" ? manifest.source_file_name : "";
+    // `fileName` is the input stage's dropped name; the manifest's is the normalized virtual file name.
+    const sourceFileName = String(details.fileName || manifest.source_file_name || "");
     this.earlySidecarSelectionInFlight.set(
       stageId,
       this.surfaceEarlySidecarSelection(stageId, buildSidecarManifestRequest(sourceFileName, patches)),
@@ -686,8 +687,6 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
     }
   }
 
-  /** Synthetic multi-select request over the streamed sidecar file names - dialog ids/labels only
-   * (each candidate id is its file name); the chosen leaves are applied later from `sidecarPatches`. */
   /** Apply an early `patch-manifest` pick: await any in-flight dialog, then fan the chosen sidecars
    * out from the already-materialized leaves (no second dialog, no re-ingest). Returns whether an
    * early pick was handled, including an empty pick. */
