@@ -159,8 +159,8 @@ describe("CandidateSelectionDialog", () => {
       />,
     );
 
-    expect(screen.getByText("patches.zip › inner.zip")).toBeTruthy();
-    expect(screen.getByText("patches.zip")).toBeTruthy();
+    const headings = [...document.querySelectorAll(".pick-group")].map((heading) => heading.textContent);
+    expect(headings).toEqual(["inner.zippatches.zip1 file", "patches.zip1 file"]);
     expect(screen.getByText("sub › folder/update.ips")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Add 2 patches" }));
     expect(onSelectMany).toHaveBeenCalledWith(["patch-inner", "patch-outer"]);

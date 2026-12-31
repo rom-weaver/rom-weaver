@@ -50,7 +50,10 @@ const placeCandidate = (
     const depth = (candidate.type === "file" && candidate.archiveDepth) || 1;
     return {
       folderSegments: breadcrumbs.slice(depth),
-      group: breadcrumbs.slice(0, depth).join(" › ") || undefined,
+      group: {
+        name: breadcrumbs[depth - 1] ?? sourceName,
+        parent: breadcrumbs.slice(0, depth - 1).join(" › "),
+      },
       subheading: undefined,
     };
   }

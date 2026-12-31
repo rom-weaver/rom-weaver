@@ -1398,10 +1398,45 @@
 }
 /* Preserve paths that distinguish duplicate filenames. */
 .rw-app .selcheckwrap .pick-group {
-  padding-block: var(--sp-s) var(--sp-2xs);
-  font-size: 0.68rem;
-  color: var(--ink-3);
+  display: flex;
+  gap: var(--sp-s);
+  align-items: center;
+  padding: var(--sp-s) var(--sp-m);
+  margin-block-start: var(--sp-m);
+  background: var(--plate-2);
+  border-inline-start: 4px solid var(--thread);
+  border-radius: var(--r-s);
+}
+.rw-app .pick-group svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--thread-text);
+}
+.rw-app .pick-group-main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
   overflow-wrap: anywhere;
+}
+.rw-app .pick-group-name {
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+.rw-app .pick-group-parent,
+.rw-app .pick-group-count {
+  font-size: 0.72rem;
+  color: var(--ink-3);
+}
+.rw-app .pick-group-count {
+  flex: none;
+}
+.rw-app .pick-rows {
+  display: contents;
+}
+.rw-app .pick-group-rows {
+  margin-inline-start: var(--sp-l);
 }
 .rw-app .pick-row .pick-crumb {
   font-size: 0.68rem;

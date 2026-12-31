@@ -1,4 +1,4 @@
-import { Check, Minus } from "lucide-react";
+import { Archive, Check, Minus } from "lucide-react";
 import { Fragment, type ReactNode, useState } from "react";
 import { useUiLocalizer } from "../../settings-context.tsx";
 import { join } from "./cx.ts";
@@ -23,8 +23,8 @@ type SelectionItem = {
   icon?: ReactNode;
   /** Checked when the multi-select picker first opens. */
   defaultSelected?: boolean;
-  /** Rows sharing a group are listed together under it as a heading. */
-  group?: string;
+  /** Rows from the same archive are listed together under it. `parent` is the path holding it. */
+  group?: { name: string; parent: string };
   selectable: boolean;
 };
 
@@ -60,7 +60,7 @@ const PickBox = ({ state }: { state: "all" | "none" | "some" }) => (
 const groupItems = (items: SelectionItem[]) => {
   const groups = new Map<string, SelectionItem[]>();
   for (const item of items) {
-    const key = item.group ?? "";
+    const key = item.group ? `${item.group.parent}\n${item.group.name}` : "";
     const rows = groups.get(key);
     if (rows) rows.push(item);
     else groups.set(key, [item]);
@@ -177,32 +177,51 @@ const SelectionCheckList = ({
         </div>
       ) : null}
       <div className="seltree picklist">
-        {groupItems(items).map(([group, rows]) => (
-          <Fragment key={group}>
-            {group ? <div className="pick-group mono">{group}</div> : null}
-            {rows.map((item) =>
-              item.selectable ? (
-                // The checkbox stays real but visually hidden (.pick-input) for
-                // keyboard + SR; the drawn box shows its state.
-                <label className={join("selnode", "selrow", "selcheck", "pick-row", keeping && "skip")} key={item.id}>
-                  <input
-                    checked={selected.has(item.id)}
-                    className="pick-input"
-                    disabled={keeping}
-                    onChange={() => toggle(item.id)}
-                    type="checkbox"
-                  />
-                  <PickBox state={selected.has(item.id) ? "all" : "none"} />
-                  <SelectionRowBody item={item} />
-                </label>
-              ) : (
-                <div className={join("selnode", "selrow", "pick-row", "skip", "off")} key={item.id}>
-                  <SelectionRowBody item={item} />
+        {groupItems(items).map(([key, rows]) => {
+          const group = rows[0]?.group;
+          return (
+            <Fragment key={key}>
+              {group ? (
+                <div className="pick-group">
+                  <Archive aria-hidden="true" />
+                  <span className="pick-group-main mono">
+                    <span className="pick-group-name">{group.name}</span>
+                    {group.parent ? <span className="pick-group-parent">{group.parent}</span> : null}
+                  </span>
+                  <span className="pick-group-count">
+                    {localizer.message("ui.patch.fileCount", { count: rows.length })}
+                  </span>
                 </div>
-              ),
-            )}
-          </Fragment>
-        ))}
+              ) : null}
+              <div className={group ? "pick-group-rows" : "pick-rows"}>
+                {rows.map((item) =>
+                  item.selectable ? (
+                    // The checkbox stays real but visually hidden (.pick-input) for
+                    // keyboard + SR; the drawn box shows its state.
+                    <label
+                      className={join("selnode", "selrow", "selcheck", "pick-row", keeping && "skip")}
+                      key={item.id}
+                    >
+                      <input
+                        checked={selected.has(item.id)}
+                        className="pick-input"
+                        disabled={keeping}
+                        onChange={() => toggle(item.id)}
+                        type="checkbox"
+                      />
+                      <PickBox state={selected.has(item.id) ? "all" : "none"} />
+                      <SelectionRowBody item={item} />
+                    </label>
+                  ) : (
+                    <div className={join("selnode", "selrow", "pick-row", "skip", "off")} key={item.id}>
+                      <SelectionRowBody item={item} />
+                    </div>
+                  ),
+                )}
+              </div>
+            </Fragment>
+          );
+        })}
       </div>
       {keepSource ? (
         <label className="selkeep">

@@ -90,6 +90,9 @@ html:has(.log-dlg[open]) {
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+.rw-modal.select-modal .rw-modal-card {
+  width: 100%;
+}
 .rw-modal.select-modal .modal-body {
   padding-block-start: var(--sp-s);
 }
