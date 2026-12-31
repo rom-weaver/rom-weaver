@@ -26,6 +26,11 @@ const COMMITS_SINCE_VERSION = stampedBuildInfo?.commitsSinceVersion ?? null;
 const GIT_BRANCH = stampedBuildInfo?.gitBranch ?? "";
 const DIRTY_HASH = stampedBuildInfo?.dirtyHash ?? "";
 
+const COMMITS_AHEAD = Math.max(COMMITS_SINCE_VERSION ?? 0, 0);
+const COMMIT_DISTANCE_LABEL = COMMITS_AHEAD ? `+${COMMITS_AHEAD}` : "";
+/** The 8-character commit, with `*` for a dirty build; "" when the build has no commit. */
+const COMMIT_LABEL = COMMIT_HASH ? `${COMMIT_HASH.slice(0, 8)}${DIRTY_HASH ? "*" : ""}` : "";
+
 const formatBuildVersion = ({ commitHash, dirtyHash, version, versionBranch, versionIsTagged }: BuildInfo) => {
   // A clean build of the tagged release commit is just the version, no suffix.
   if (versionIsTagged && !dirtyHash) return version;
@@ -34,4 +39,14 @@ const formatBuildVersion = ({ commitHash, dirtyHash, version, versionBranch, ver
 };
 const APP_BUILD_VERSION = stampedBuildInfo ? formatBuildVersion(stampedBuildInfo) : "";
 
-export { APP_BUILD_VERSION, APP_VERSION, COMMITS_SINCE_VERSION, COMMIT_HASH, DIRTY_HASH, GIT_BRANCH };
+export {
+  APP_BUILD_VERSION,
+  APP_VERSION,
+  COMMITS_AHEAD,
+  COMMITS_SINCE_VERSION,
+  COMMIT_DISTANCE_LABEL,
+  COMMIT_HASH,
+  COMMIT_LABEL,
+  DIRTY_HASH,
+  GIT_BRANCH,
+};

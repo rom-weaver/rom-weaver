@@ -59,8 +59,12 @@ describe("the lines that open a copied log", () => {
     expect(header).not.toMatch(/secret|nas\.example|token|https?:/);
   });
 
-  it("warn that a log from the last visit can come from another version", async () => {
-    const header = (await loadHeader(BUILD))({ lastVisit: true, logLevel: "warn", startedAt: undefined });
+  it("give a log from the last visit no level or page of the current visit", async () => {
+    const formatHeader = await loadHeader(BUILD);
+    const header = formatHeader({ lastVisit: true, logLevel: "warn", startedAt: "2026-12-30T06:00:00.000Z" });
+    expect(header).toContain("\nLog: from 2026-12-30T06:00:00.000Z\n");
     expect(header).toContain("That visit may have used another version.");
+    expect(header).not.toMatch(/Page:|level/);
+    expect(formatHeader({ lastVisit: true, logLevel: "warn", startedAt: undefined })).not.toMatch(/Page:|Log:/);
   });
 });
