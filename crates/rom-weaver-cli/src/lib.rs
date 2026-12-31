@@ -2244,6 +2244,7 @@ pub use parse_weave_for_fuzzing as parse_bundle_for_fuzzing;
 mod command_args;
 #[cfg(not(target_arch = "wasm32"))]
 pub use command_args::ConvertCommand;
+pub use command_args::ValidateWeaveArgs;
 pub use command_args::{
     ArchiveSelectionArgs, ChdVerifyCommand, CheatAction, CheatCommand, CheatListArgs,
     CheatSelectionArgs, CheatSubcommand, ChecksumCommand, CompressCommand, ExtractCommand,
@@ -2257,8 +2258,8 @@ pub use command_args::{
     PlaylistCommand, PpfUndoCommand, ProbeCommand, RecipeRom, RecipeRomChecks, RenameCommand,
     SaveConvertCommand, SaveCreateCommand, SaveDetectionArgs, SaveExportSchemaCommand,
     SaveGetCommand, SaveIdentifyCommand, SaveInspectCommand, SaveListGamesCommand, SaveSetCommand,
-    SetupCommand, ThreadArgs, TransferMode, TrimCommand, ValidateWeaveArgs, WeaveCreateCommand,
-    WeaveCreatePatchSpec, WeaveParseCommand,
+    SetupCommand, ThreadArgs, TransferMode, TrimCommand, WeaveCreateCommand, WeaveCreatePatchSpec,
+    WeaveParseCommand,
 };
 
 mod expect_tokens;
