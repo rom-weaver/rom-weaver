@@ -1,11 +1,9 @@
-import { DEFAULT_VFS_ROOT } from "../../storage/vfs/path.ts";
 import type { ParsedPatchDescriptor } from "../../types/ingest.ts";
 import type { CandidateSelectionRequest, SelectionFileCandidate } from "../../types/selection.ts";
 import type { PublicOutput } from "../../types/workflow-runtime-types.ts";
 import { attachIngestPatchRequirements, patchProbeRequirementsFromDescriptor } from "../apply/patch-apply-service.ts";
 import { RomWeaverError } from "../errors.ts";
 import { createPatchFileFromPublicOutput } from "../runtime/public-output-bin-file.ts";
-import { stripOperationScopeChain } from "../runtime/run-output-paths.ts";
 import { getPatchFileCleanup, type PatchFileInstance } from "./binary-service.ts";
 import {
   ensureValidatedPatchArchiveEntryCleanup,
@@ -45,8 +43,6 @@ type PatchArchiveLeaf = {
 type RegisteredPatchLeaf = { file: PatchFileInstance; parentCompressions: InputParentCompression[] };
 const patchLeafFilesByRequest = new WeakMap<CandidateSelectionRequest, Map<string, RegisteredPatchLeaf>>();
 
-const PATCH_LEAF_ROOT_SEGMENTS = DEFAULT_VFS_ROOT.split("/").filter(Boolean);
-
 const stripExtension = (name: string): string => name.replace(/\.[^.]+$/, "");
 
 /** Pick the leaf that best matches `preferredName` (a "replace from archive"
@@ -64,20 +60,6 @@ const matchPreferredPatchLeaf = <TLeaf extends { candidate: { fileName: string }
   if (exact) return exact;
   const wantedStem = stripExtension(wanted);
   return leaves.find((leaf) => stripExtension(getBaseFileName(leaf.candidate.fileName).toLowerCase()) === wantedStem);
-};
-
-/** Derive archive breadcrumbs by removing `/work` and internal
- * `operations/<uuid>` segments while preserving shared nested folders. */
-const derivePatchLeafBreadcrumbs = (path: string): string[] => {
-  const dirSegments = String(path || "")
-    .split("/")
-    .filter(Boolean)
-    .slice(0, -1);
-  let start = 0;
-  while (start < PATCH_LEAF_ROOT_SEGMENTS.length && dirSegments[start] === PATCH_LEAF_ROOT_SEGMENTS[start]) {
-    start += 1;
-  }
-  return stripOperationScopeChain(dirSegments.slice(start), (segment) => segment);
 };
 
 /** Discover and describe every nested patch in one recursive ingest. Cache
@@ -151,7 +133,7 @@ const buildPatchArchiveLeaf = async (
     return null;
   }
   attachIngestPatchRequirements(file, patchProbeRequirementsFromDescriptor(descriptor));
-  const breadcrumbs = [archiveFile.fileName || "archive", ...derivePatchLeafBreadcrumbs(displayPath)];
+  const breadcrumbs = [archiveFile.fileName || "archive", ...(descriptor.archivePath ?? [])];
   const parentCompressions: InputParentCompression[] = breadcrumbs.map((entryName, depth) => ({
     depth,
     fileName: entryName,
