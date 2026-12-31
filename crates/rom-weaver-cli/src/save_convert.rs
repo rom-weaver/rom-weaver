@@ -4,9 +4,10 @@ use std::collections::HashSet;
 
 use super::save_command::{free_marked_path, save_error_report, save_report, write_save_output};
 use super::*;
-use rom_weaver_core::{
+use rom_weaver_core::paths_refer_to_same_file;
+use rom_weaver_save::{
     DEFAULT_SAVE_FILL, SAVE_ROM_HEADER_SIZE, SaveConversion, SaveConvertInput, SaveConvertOptions,
-    SaveLayout, convert_save, paths_refer_to_same_file,
+    SaveLayout, convert_save,
 };
 
 const SAVE_CONVERT_COMMAND: &str = "save-convert";

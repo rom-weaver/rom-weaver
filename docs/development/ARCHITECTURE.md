@@ -52,6 +52,7 @@ A React webapp drives the WASM build over a JSON event protocol.
 | `crates/rom-weaver-checksum` | Checksum engines (crc32/md5/sha*/blake3/crc32c/crc16/adler32), the streaming variant engine shared by `checksum` and extract flows, and the platform-dependent RetroAchievements hash (outside the algorithm table). |
 | `crates/rom-weaver-containers` | Container registry + per-format handlers (`src/handlers/*.rs`: zip, 7z, tar*, rvz, z3ds, pbp, cso, ...), native CHD implementation (`src/chd`), and the libarchive wrapper/bindings/build integration (`src/libarchive`, `libarchive/`). |
 | `crates/rom-weaver-patches` | Patch format handlers (`src/{ips,bps,ups,ppf,rup,...}.rs`), one file per format, including VCDIFF/xdelta encode+decode (the `src/xdelta.rs` handler over the `src/vcdiff/` codec, parallel window encoding; also exposes `apply_patch_bytes` for in-memory VCDIFF apply, used by `.dcp`). |
+| `crates/rom-weaver-save` | Save engine: containers, physical formats, the typed game catalog, checked field edits, and save conversion. Only `rom-weaver-cli` depends on it. |
 | `crates/rom-weaver-cli/src/gdrom` | Dreamcast GD-ROM / CD data-track filesystem: read (`sector` cooking of `MODE1/2352`, `iso9660` parse, `GdRomFs` tree view with the +45000 LBA bias) and write (`iso_writer` authors a cooked ISO9660 image, `mode1` re-encodes EDC/ECC into raw `MODE1/2352`). Pure Rust, wasm-safe. |
 | `crates/rom-weaver-cli/src/dcp` | Universal Dreamcast Patcher (`.dcp`) format: ZIP central-directory reader + entry inflate (`zip`), entry classification (`manifest`), per-file apply (`apply`), and full data-track rebuild (`rebuild`). Builds on the app's `gdrom` module + `rom-weaver-patches`'s `xdelta` module. |
 | `crates/rom-weaver-cli` | The installable package: the `rom_weaver_app` command library, native `rom-weaver` CLI, `rom-weaver-app` WASM entrypoint, type generator, argument parsing, and reporters. |
@@ -59,7 +60,7 @@ A React webapp drives the WASM build over a JSON event protocol.
 | `packages/rom-weaver-webapp` | Webapp: workflow controllers, runtime adapters, React forms, workers, PWA shell. |
 | `scripts/` | Benches, worktree setup, and WASM toolchain helpers (`scripts/wasm/`); build orchestration moved to `.config/mise.toml` (`mise run build-wasm-fast`). |
 
-Crate dependency flow is one-directional: `core` ← format crates (`checksum`/`containers`/`patches`) ← `cli`. Libarchive is an internal `containers` module rather than another package. The CLI package's `dcp` module consumes its `gdrom` module (data-track filesystem) and `patches`' `xdelta` module (per-file VCDIFF apply).
+Crate dependency flow is one-directional: `core` ← format crates (`checksum`/`containers`/`patches`/`save`) ← `cli`. Libarchive is an internal `containers` module rather than another package. The CLI package's `dcp` module consumes its `gdrom` module (data-track filesystem) and `patches`' `xdelta` module (per-file VCDIFF apply).
 
 ## Core abstractions (`crates/rom-weaver-core/src/registry.rs`)
 
@@ -200,7 +201,7 @@ The [webapp integration guide](../hosting/webapp-integration.md) documents URL a
 
 ## Save engine, identify, emulation, and MCP
 
-- **Save engine.** `crates/rom-weaver-core/src/save/` owns save containers, formats, the typed schema catalog, and layout conversion. The CLI `save` command and the browser Save Editor use the same Rust handlers. See [Save Editor development](save-editor.md).
+- **Save engine.** `crates/rom-weaver-save/src/` owns save containers, formats, the typed schema catalog, and layout conversion. The CLI `save` command and the browser Save Editor use the same Rust handlers. See [Save Editor development](save-editor.md).
 - **Identify.** `scripts/build-identify-index.mjs` builds RWFP1 packs from pinned Libretro and OpenGood data. The CLI (`identify_command.rs`, `identify_database.rs`) and the webapp read the same Brotli assets. See [ROM identify data](identify-data.md).
 - **Emulation.** `rom-weaver test` boots a ROM with a separate RetroArch and libretro runtime that the CLI does not embed. Its code is in `rom_test` and `emulator_runtime` in `crates/rom-weaver-cli`. The webapp's Emulator page runs self-hosted EmulatorJS cores. See [Native emulator runtime](emulator-runtime.md).
 - **MCP and discovery.** `packages/rom-weaver-webapp/functions/` holds the Cloudflare Pages Functions. `mcp.js` passes requests to `src/webapp/mcp-server.mjs`, which only searches the documentation and lists formats. Static and Docker deployments do not serve it.

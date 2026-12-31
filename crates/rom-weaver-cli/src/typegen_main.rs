@@ -44,15 +44,17 @@ use rom_weaver_containers::{
 use rom_weaver_core::{
     CONTAINER_FILTER_FILE_EXTENSIONS, ERROR_CODE_WORKFLOW_CODES, OperationFamily, OperationStatus,
     PATCH_FILTER_FILE_EXTENSIONS, PatchApplyDirection, PatchEndpointSelection, ProgressEvent,
-    RAW_SAVE_FILE_EXTENSIONS, ROM_FILTER_FILE_EXTENSIONS, RomWeaverErrorKind, SaveChangePreview,
-    SaveConstraint, SaveContainerKind, SaveDocument, SaveEdit, SaveEditResult, SaveField,
-    SaveFieldChange, SaveFieldKind, SaveGameCandidate, SaveGameDefinition, SaveGameFile,
-    SaveGameIdentity, SaveGameVariant, SaveIntegrity, SaveIntegrityIssue, SaveIntegrityState,
-    SaveLayout, SaveRecognition, SaveRecognitionConfidence, SaveRecognitionOutcome,
-    SaveRecognitionReason, SaveSection, SaveSystem, SaveValue, ThreadBudget, ThreadExecution,
-    ThreadMode, WorkflowErrorCode,
+    ROM_FILTER_FILE_EXTENSIONS, RomWeaverErrorKind, ThreadBudget, ThreadExecution, ThreadMode,
+    WorkflowErrorCode,
 };
 use rom_weaver_patches::PatchRegistry;
+use rom_weaver_save::{
+    RAW_SAVE_FILE_EXTENSIONS, SaveChangePreview, SaveConstraint, SaveContainerKind, SaveDocument,
+    SaveEdit, SaveEditResult, SaveField, SaveFieldChange, SaveFieldKind, SaveGameCandidate,
+    SaveGameDefinition, SaveGameFile, SaveGameIdentity, SaveGameVariant, SaveIntegrity,
+    SaveIntegrityIssue, SaveIntegrityState, SaveLayout, SaveRecognition, SaveRecognitionConfidence,
+    SaveRecognitionOutcome, SaveRecognitionReason, SaveSection, SaveSystem, SaveValue,
+};
 use serde_json::{Map, Value, json};
 use ts_rs::TS;
 

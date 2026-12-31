@@ -66,7 +66,7 @@ In later versions, Komac rebuilds each `Installers` entry and keeps the top-leve
 
 ## Cargo trusted publishing
 
-The workspace's five crates are published and configured for trusted publishing: `rom-weaver-core`, `rom-weaver-checksum`, `rom-weaver-containers`, `rom-weaver-patches`, and `rom-weaver-cli`. Each crates.io publisher uses:
+The workspace publishes six crates: `rom-weaver-core`, `rom-weaver-checksum`, `rom-weaver-containers`, `rom-weaver-patches`, `rom-weaver-save`, and `rom-weaver-cli`. All except `rom-weaver-save` are published and configured for trusted publishing; `rom-weaver-save` still needs the bootstrap publish below before the first release that contains it. Each crates.io publisher uses:
 
 - repository: `rom-weaver/rom-weaver`;
 - workflow: `cargo-publish.yml`;

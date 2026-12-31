@@ -5,6 +5,7 @@ members = [
     "crates/rom-weaver-containers",
     "crates/rom-weaver-core",
     "crates/rom-weaver-patches",
+    "crates/rom-weaver-save",
 ]
 resolver = "2"
 
@@ -255,6 +256,9 @@ opt-level = 3
 opt-level = 3
 
 [profile.dev.package.rom-weaver-core]
+opt-level = 3
+
+[profile.dev.package.rom-weaver-save]
 opt-level = 3
 
 [profile.release]

@@ -151,7 +151,7 @@ run = "node {{ config_root }}/scripts/wasm/build-twiggy.mjs"
 
 [tasks.fmt]
 description = "Check Rust formatting"
-run = "cargo fmt --package rom-weaver-checksum --package rom-weaver-cli --package rom-weaver-containers --package rom-weaver-core --package rom-weaver-patches --check"
+run = "cargo fmt --package rom-weaver-checksum --package rom-weaver-cli --package rom-weaver-containers --package rom-weaver-core --package rom-weaver-patches --package rom-weaver-save --check"
 
 [tasks.clippy]
 description = "Lint the workspace with clippy (warnings are errors)"

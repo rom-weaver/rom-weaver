@@ -1,7 +1,7 @@
 #![no_main]
 //! Fuzzes the save wrappers and every conversion target with files that open like a known wrapper.
 use libfuzzer_sys::fuzz_target;
-use rom_weaver_core::save::{
+use rom_weaver_save::{
     SaveConvertInput, SaveConvertOptions, SaveLayout, SaveSystem, convert_save,
     unwrap_save_container_for,
 };

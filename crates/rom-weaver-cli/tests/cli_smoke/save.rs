@@ -1,11 +1,11 @@
 use super::{msu1::sorted_names, shared::*};
 
 #[allow(dead_code)] // quality-reason: the shared builder also serves tests that read real saves
-#[path = "../../../rom-weaver-core/tests/unit/ps2_fixtures.rs"]
+#[path = "../../../rom-weaver-save/tests/unit/ps2_fixtures.rs"]
 mod ps2_fixtures;
-#[path = "../../../rom-weaver-core/tests/unit/vmu_fixtures.rs"]
+#[path = "../../../rom-weaver-save/tests/unit/vmu_fixtures.rs"]
 mod vmu_fixtures;
-use rom_weaver_core::SaveContainerKind;
+use rom_weaver_save::SaveContainerKind;
 
 const SIGNATURE: u32 = 0x0801_2025;
 

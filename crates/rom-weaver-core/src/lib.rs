@@ -23,7 +23,6 @@ mod progress;
 mod prompt;
 mod registry;
 mod report_details;
-pub mod save;
 mod selection;
 mod suggest;
 mod threads;
@@ -129,18 +128,6 @@ pub use report_details::{
     attach_emitted_file_paths, attach_extraction_details, build_emitted_file_detail,
     build_known_emitted_file_detail, emitted_path_key, insert_thread_execution_details,
     operation_report_details,
-};
-pub use save::{
-    ConvertedSave, DEFAULT_SAVE_FILL, RAW_SAVE_FILE_EXTENSIONS, SAVE_ROM_HEADER_SIZE,
-    SaveChangePreview, SaveConfidence, SaveConstraint, SaveContainerKind, SaveConversion,
-    SaveConvertInput, SaveConvertOptions, SaveDetectionInput, SaveDocument, SaveEdit,
-    SaveEditResult, SaveField, SaveFieldChange, SaveFieldKind, SaveFieldValue, SaveFormatCandidate,
-    SaveGameCandidate, SaveGameDefinition, SaveGameFile, SaveGameIdentity, SaveGameRegistry,
-    SaveGameVariant, SaveIntegrity, SaveIntegrityIssue, SaveIntegrityState, SaveLayout,
-    SaveRecognition, SaveRecognitionConfidence, SaveRecognitionOutcome, SaveRecognitionReason,
-    SaveSection, SaveSystem, SaveValue, SchemaSaveHandler, apply_save_edits,
-    candidate_save_formats, convert_save, detect_save, parse_save, unwrap_save_container,
-    unwrap_save_container_for, validate_save_edits,
 };
 pub use selection::{SelectionMatcher, normalize_archive_name};
 pub use suggest::{closest_name, did_you_mean_suffix};

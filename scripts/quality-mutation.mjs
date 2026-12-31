@@ -21,7 +21,7 @@ const CONFIGS = {
     testTimeoutSeconds: 300,
     note: "scope, test-file and save-catalog exclusions; no equivalent claims",
     excluded: {
-      path: "crates/rom-weaver-core/src/save/schema/catalog/**",
+      path: "crates/rom-weaver-save/src/schema/catalog/**",
       reason: "Declarative save field offsets are too many to mutate weekly",
     },
   },
