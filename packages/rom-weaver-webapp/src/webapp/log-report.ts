@@ -1,6 +1,6 @@
 import type { LogLevel } from "../types/logging.ts";
-import { CHANNEL_BADGE } from "./build-channel.ts";
-import { APP_VERSION, COMMIT_DISTANCE_LABEL, COMMIT_LABEL } from "./build-version.ts";
+import { CHANNEL_BADGE, COMMIT_DISTANCE_LABEL } from "./build-channel.ts";
+import { APP_VERSION, COMMIT_LABEL } from "./build-version.ts";
 import { readPwaState } from "./pwa/pwa-state.ts";
 
 const describeBuild = () => {

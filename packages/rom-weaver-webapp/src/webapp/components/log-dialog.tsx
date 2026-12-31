@@ -41,15 +41,8 @@ import { getActiveBrowserVirtualFiles, type BrowserVirtualFile } from "../../wor
 import type { BrowserOpfsEntry } from "../../workers/protocol/browser-opfs-worker-client.ts";
 import { formatLogReportHeader } from "../log-report.ts";
 import { getLastSessionEntries, getLogEntries, type LogStoreEntry, subscribeLogEntries } from "../log-store.ts";
-import {
-  APP_VERSION,
-  COMMIT_DISTANCE_LABEL,
-  COMMIT_HASH,
-  COMMIT_LABEL,
-  DIRTY_HASH,
-  GIT_BRANCH,
-} from "../build-version.ts";
-import { CHANNEL_BADGE } from "../build-channel.ts";
+import { APP_VERSION, COMMIT_HASH, COMMIT_LABEL, DIRTY_HASH, GIT_BRANCH } from "../build-version.ts";
+import { CHANNEL_BADGE, COMMIT_DISTANCE_LABEL } from "../build-channel.ts";
 import { GITHUB_URL } from "../project-links.ts";
 import {
   downloadOfflineCopy,
