@@ -124,7 +124,7 @@ Open **Options** for compression settings, **Output Header**, or what happens af
 
 ### Output details
 
-- **Filenames:** characters Windows rejects (`< > : " / \ | ? *`) become spaces, and control characters are removed. This applies to the saved file, archive entries, and cue sheet references. The field keeps what you typed. A name with nothing usable left gets the automatic name.
+- **Filenames:** `:` becomes ` - ` and the other characters Windows rejects (`< > " / \ | ? *`) become spaces. This applies to the saved file, archive entries, and cue sheet references. The field keeps what you typed. A name with nothing usable left gets the automatic name.
 - **`.bin` files:** the format starts on **.chd** only when the contents show a CD image ([content check](../reference/formats.md#container-and-compression-formats)) or a supplied cue sheet names the file. A cartridge `.bin` stays on **.bin**.
 - **Disc files:** with one disc, the saved CUE or GDI takes the output filename. The BINs of a CUE disc do too. GDI track files keep their names, which some Dreamcast loaders require.
 

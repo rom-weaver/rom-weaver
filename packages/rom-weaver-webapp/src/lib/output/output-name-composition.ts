@@ -1,3 +1,5 @@
+import { replaceRefusedCharacters } from "../file-name-rule.ts";
+
 const PATCH_PREFIX_SEPARATOR_REGEX = /^[\s._\-:+|/\\]+/;
 const PATCH_PREFIX_BOUNDARY_REGEX = /^[\s._\-:+|/\\()[\]]/;
 // Trailing `[label]` in a patch name (for example `super awesome [big jump by foo v1.0]`).
@@ -23,10 +25,7 @@ type PatchOutputMetadata = {
 };
 
 const sanitizePatchMetadataPart = (value: unknown): string =>
-  Array.from(String(value || ""))
-    .filter((character) => character.charCodeAt(0) >= 32)
-    .join("")
-    .replace(/[<>:"/\\|?*\u005b\u005d]+/g, " ")
+  replaceRefusedCharacters(String(value || "").replace(/[[\]]+/g, " "))
     .replace(/\s+/g, " ")
     .trim();
 

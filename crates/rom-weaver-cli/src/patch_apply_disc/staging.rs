@@ -4,11 +4,14 @@ use super::{
     DiscFile, DiscSheetKind, IoOp, IoResultExt, Path, PathBuf, Result, RomWeaverError, fs,
 };
 use crate::path_access::path_basename;
-use rom_weaver_core::{CUE_HIGH_DENSITY_MARKER, CUE_SINGLE_DENSITY_MARKER, is_cue_rem_marker};
+use rom_weaver_core::{
+    CUE_HIGH_DENSITY_MARKER, CUE_SINGLE_DENSITY_MARKER,
+    disc_sheet_reference_range as reference_range, disc_sheet_token_range as token,
+    gdi_field_range, is_cue_rem_marker, push_renamed_reference,
+};
 use std::collections::BTreeSet;
 
 const GDI_SECTOR_SIZE_FIELD: usize = 3;
-const GDI_FILE_FIELD: usize = 4;
 const COOKED_SECTOR_SIZE: &str = "2048";
 const RAW_SECTOR_SIZE: &str = "2352";
 const RAW_CUE_TRACK_MODE: &str = "MODE1/2352";
@@ -98,54 +101,6 @@ pub(super) fn output_names(sheets: &[PathBuf], names: &[String]) -> Vec<String> 
             unreachable!("finite disc references cannot exhaust output names")
         })
         .collect()
-}
-
-/// Token content range plus next-token offset, retaining whitespace and quotes.
-/// These are the same boundaries used by the core disc-sheet enumerator.
-fn token(text: &str, start: usize) -> Option<(std::ops::Range<usize>, usize)> {
-    let rest = &text[start..];
-    let start = start + rest.len() - rest.trim_start().len();
-    let rest = &text[start..];
-    if let Some(quoted) = rest.strip_prefix('"') {
-        let end = start + 1 + quoted.find('"')?;
-        Some((start + 1..end, end + 1))
-    } else if !rest.is_empty() {
-        let end = start + rest.find(char::is_whitespace).unwrap_or(rest.len());
-        Some((start..end, end))
-    } else {
-        None
-    }
-}
-
-/// Byte range of the 0-based `field` on a GDI track line, if it has one.
-fn gdi_field_range(line: &str, field: usize) -> Option<std::ops::Range<usize>> {
-    let mut end = 0;
-    for _ in 0..field {
-        end = token(line, end).map(|(_, end)| end).unwrap_or(line.len());
-    }
-    token(line, end).map(|(range, _)| range)
-}
-
-/// Byte range of the file reference on one sheet line, if it has one.
-/// `saw_gdi_header` tracks the GDI track-count line across calls.
-fn reference_range(
-    kind: DiscSheetKind,
-    line: &str,
-    saw_gdi_header: &mut bool,
-) -> Option<std::ops::Range<usize>> {
-    match kind {
-        DiscSheetKind::Cue => token(line, 0).and_then(|(keyword, end)| {
-            (!line.trim_start().starts_with('"') && line[keyword].eq_ignore_ascii_case("FILE"))
-                .then(|| token(line, end).map(|(range, _)| range))
-                .flatten()
-        }),
-        DiscSheetKind::Gdi if line.trim().is_empty() => None,
-        DiscSheetKind::Gdi if !*saw_gdi_header => {
-            *saw_gdi_header = true;
-            None
-        }
-        DiscSheetKind::Gdi => gdi_field_range(line, GDI_FILE_FIELD),
-    }
 }
 
 /// Byte range of the mode (`MODE1/2048`) on a CUE `TRACK` line, if it is one.
@@ -285,16 +240,7 @@ pub(crate) fn rewrite_sheet(
             continue;
         };
         let name = rename(&line[range.clone()])?;
-        let quote = !line[..range.start].ends_with('"') && name.contains(char::is_whitespace);
-        output.push_str(&line[..range.start]);
-        if quote {
-            output.push('"');
-        }
-        output.push_str(&name);
-        if quote {
-            output.push('"');
-        }
-        output.push_str(&line[range.end..]);
+        push_renamed_reference(&mut output, line, &range, &name);
         written.push(name);
     }
     // Reject any unhandled reference before copying track bytes.

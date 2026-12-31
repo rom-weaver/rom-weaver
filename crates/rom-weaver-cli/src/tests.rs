@@ -712,6 +712,8 @@ fn extract_rejects_the_ra_checksum_body() {
             checksum: checksum.iter().map(ToString::to_string).collect(),
             checksum_rom: checksum_rom.iter().map(ToString::to_string).collect(),
             probe: false,
+            file_names: Default::default(),
+            clean_names: false,
             threading: ThreadArgs {
                 threads: ThreadBudget::Fixed(1),
             },
@@ -771,6 +773,8 @@ fn nested_extract_auto_extracts_all_branches_body() {
         checksum: Vec::new(),
         checksum_rom: Vec::new(),
         probe: false,
+        file_names: Default::default(),
+        clean_names: false,
         threading: ThreadArgs {
             threads: ThreadBudget::Fixed(1),
         },

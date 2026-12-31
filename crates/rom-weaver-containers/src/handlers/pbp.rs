@@ -788,15 +788,10 @@ impl PbpContainerHandler {
 
     fn build_disc_outputs(
         &self,
-        source: &Path,
+        source_stem: &str,
         discs: &[PbpDiscEntry],
         split_bin: bool,
     ) -> Vec<PbpDiscOutput> {
-        let source_stem = source
-            .file_stem()
-            .and_then(|value| value.to_str())
-            .filter(|value| !value.is_empty())
-            .unwrap_or("output");
         discs
             .iter()
             .map(|disc| {
@@ -833,8 +828,10 @@ impl PbpContainerHandler {
     ) -> Result<OperationReport> {
         let archive = self.parse_archive(&request.source)?;
         Self::ensure_has_ps1_discs(&request.source, &archive)?;
-        let outputs = self.build_disc_outputs(&request.source, &archive.discs, true);
-        let merged = self.build_disc_outputs(&request.source, &archive.discs, false);
+        let outputs =
+            self.build_disc_outputs(&context.output_stem(&request.source), &archive.discs, true);
+        let merged =
+            self.build_disc_outputs(&context.output_stem(&request.source), &archive.discs, false);
         fs::create_dir_all(&request.out_dir)?;
         let extract_plan = plan_disc_extract(request, &outputs)?;
         check_disc_outputs(
@@ -1126,11 +1123,15 @@ impl ContainerHandlerOperations for PbpContainerHandler {
     fn list_entries(
         &self,
         request: &ContainerProbeRequest,
-        _context: &OperationContext,
+        context: &OperationContext,
     ) -> Result<Vec<String>> {
         let archive = self.parse_archive(&request.source)?;
         Self::ensure_has_ps1_discs(&request.source, &archive)?;
-        let outputs = self.build_disc_outputs(&request.source, &archive.discs, request.split_bin);
+        let outputs = self.build_disc_outputs(
+            &context.output_stem(&request.source),
+            &archive.discs,
+            request.split_bin,
+        );
         let mut entries = Vec::new();
         for output in outputs {
             entries.push(output.cue_name);
@@ -1142,11 +1143,15 @@ impl ContainerHandlerOperations for PbpContainerHandler {
     fn validate_extract(
         &self,
         request: &ContainerExtractRequest,
-        _context: &OperationContext,
+        context: &OperationContext,
     ) -> Result<()> {
         let archive = self.parse_archive(&request.source)?;
         Self::ensure_has_ps1_discs(&request.source, &archive)?;
-        let outputs = self.build_disc_outputs(&request.source, &archive.discs, request.split_bin);
+        let outputs = self.build_disc_outputs(
+            &context.output_stem(&request.source),
+            &archive.discs,
+            request.split_bin,
+        );
         let extract_plan = plan_disc_extract(request, &outputs)?;
         check_disc_outputs(request, &outputs, &extract_plan, check_output_available)
     }
@@ -1161,7 +1166,8 @@ impl ContainerHandlerOperations for PbpContainerHandler {
         }
         let archive = self.parse_archive(&request.source)?;
         Self::ensure_has_ps1_discs(&request.source, &archive)?;
-        let outputs = self.build_disc_outputs(&request.source, &archive.discs, false);
+        let outputs =
+            self.build_disc_outputs(&context.output_stem(&request.source), &archive.discs, false);
         fs::create_dir_all(&request.out_dir)?;
 
         let selection_requested = !request.selections.is_empty();

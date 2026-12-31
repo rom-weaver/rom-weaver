@@ -65,6 +65,16 @@ fn new_name(args: &RenameCommand) -> Result<String> {
     Ok(msu1::Msu1Target::beside_rom(rom)?.name)
 }
 
+/// The new name of an MSU-1 pack. Emulators look for the ROM's exact name, so only a typed name is
+/// cleaned.
+fn pack_name(args: &RenameCommand) -> Result<String> {
+    let name = new_name(args)?;
+    if args.name.is_none() || name.contains(['/', '\\']) || matches!(name.trim(), "." | "..") {
+        return Ok(name);
+    }
+    Ok(args.file_names.rule().clean(&name))
+}
+
 /// A warning when an in-place rename leaves the pack away from its ROM.
 fn pack_folder_warning(args: &RenameCommand, ops: &[FileOp]) -> Result<Option<String>> {
     let (None, Some(rom)) = (&args.output, &args.rom) else {
@@ -103,7 +113,7 @@ fn plan_pack_rename(args: &RenameCommand, mode: TransferMode) -> Result<RenamePl
         )));
     }
     let pack = msu1::read_pack(&args.input)?;
-    let (plan, mut ops) = msu1::plan_pack_rename(&pack, &new_name(args)?, args.output.as_deref())?;
+    let (plan, mut ops) = msu1::plan_pack_rename(&pack, &pack_name(args)?, args.output.as_deref())?;
     relocate::check(&mut ops, mode, Some(args.force))?;
     let changes = plan
         .files

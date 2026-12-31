@@ -37,6 +37,7 @@ use rom_weaver_core::{
 };
 use tracing::{debug, trace};
 
+mod clean_names;
 mod transaction;
 
 use transaction::{LibarchiveExtractTransaction, ensure_extract_path_has_no_links};
@@ -56,8 +57,9 @@ use crate::{
     },
     extract_support::{
         ContainerProgressContext, ExtractChecksumTiming, ExtractHasher, ExtractTiming,
-        ExtractedFileChecksum, attach_extract_checksum_details, emit_container_step_progress,
-        emit_extract_identity, emit_variant_plan, ensure_extract_output_available,
+        ExtractedFileChecksum, attach_extract_checksum_details, attach_report_warnings,
+        emit_container_step_progress, emit_extract_identity, emit_variant_plan,
+        ensure_extract_output_available,
     },
 };
 
@@ -2019,9 +2021,10 @@ fn libarchive_extract_report(
 /// The entries `request` selects, with their destinations.
 fn plan_libarchive_extract(
     request: &ContainerExtractRequest,
+    context: &OperationContext,
     format_name: &str,
 ) -> Result<Vec<LibarchiveExtractTask>> {
-    build_libarchive_extract_tasks(
+    let mut tasks = build_libarchive_extract_tasks(
         &request.source,
         &request.out_dir,
         &request.selections,
@@ -2029,7 +2032,11 @@ fn plan_libarchive_extract(
         request.ignore_common_files,
         request.containing_archive.is_some() || request.kind_filter.include_containers,
         format_name,
-    )
+    )?;
+    if let Some(rule) = context.file_name_rule() {
+        clean_names::clean_task_names(&mut tasks, &request.out_dir, rule);
+    }
+    Ok(tasks)
 }
 
 /// Refuse destinations behind an existing link or already occupied. `check_output` is
@@ -2052,9 +2059,10 @@ fn check_libarchive_destinations(
 
 pub(crate) fn validate_regular_archive_extract_with_libarchive(
     request: &ContainerExtractRequest,
+    context: &OperationContext,
     format_name: &'static str,
 ) -> Result<()> {
-    let tasks = plan_libarchive_extract(request, format_name)?;
+    let tasks = plan_libarchive_extract(request, context, format_name)?;
     debug!(
         format = format_name,
         tasks = tasks.len(),
@@ -2070,7 +2078,7 @@ pub(crate) fn extract_regular_archive_with_libarchive(
     format_name: &'static str,
 ) -> Result<OperationReport> {
     fs::create_dir_all(&request.out_dir)?;
-    let destination_tasks = plan_libarchive_extract(request, format_name)?;
+    let destination_tasks = plan_libarchive_extract(request, context, format_name)?;
     let total_tasks = destination_tasks.len();
     let total_file_bytes =
         libarchive_extract_total_file_bytes(&destination_tasks).filter(|total| *total > 0);
@@ -2088,7 +2096,7 @@ pub(crate) fn extract_regular_archive_with_libarchive(
         LibarchiveExtractTransaction::new(&request.out_dir, request.overwrite, format_name)?;
     let tasks = transaction.stage_tasks(&destination_tasks)?;
 
-    let (execution, written_bytes, output_checksums) = run_libarchive_extract(
+    let (execution, written_bytes, mut output_checksums) = run_libarchive_extract(
         request,
         &tasks,
         context,
@@ -2097,16 +2105,29 @@ pub(crate) fn extract_regular_archive_with_libarchive(
         total_tasks,
     )?;
 
+    let mut warnings = Vec::new();
+    if let Some(rule) = context.file_name_rule() {
+        warnings.extend(clean_names::renamed_files_warning(&tasks, rule));
+        warnings.extend(clean_names::update_sheets(
+            &tasks,
+            rule,
+            context,
+            &mut output_checksums,
+        )?);
+    }
+
     transaction.commit(&tasks)?;
 
-    Ok(libarchive_extract_report(
+    let mut report = libarchive_extract_report(
         request,
         &destination_tasks,
         format_name,
         execution,
         written_bytes,
         output_checksums,
-    ))
+    );
+    attach_report_warnings(&mut report, warnings);
+    Ok(report)
 }
 
 #[cfg(test)]

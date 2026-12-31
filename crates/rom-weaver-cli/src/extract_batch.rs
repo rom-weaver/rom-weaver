@@ -280,6 +280,8 @@ mod tests {
                 checksum: Vec::new(),
                 checksum_rom: Vec::new(),
                 probe: false,
+                file_names: Default::default(),
+                clean_names: false,
                 threading: ThreadArgs {
                     threads: ThreadBudget::Auto,
                 },

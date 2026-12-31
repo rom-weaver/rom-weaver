@@ -35,12 +35,13 @@ describe("gameNameFromTitle", () => {
     ["Final Fantasy VII (USA) (Disc 3 of 3)", "Final Fantasy VII (USA)"],
     ["Final Fantasy VII (USA) (Disc 2) (Rev 1)", "Final Fantasy VII (USA) (Rev 1)"],
     ["Crash Bandicoot (Europe)", "Crash Bandicoot (Europe)"],
+    ["Game: The Sequel (Disc 1)", "Game - The Sequel"],
   ])("names the game of %s", (title, name) => {
     expect(gameNameFromTitle(title)).toBe(name);
   });
 
   it("gives no name when the title cannot name a file", () => {
-    expect(gameNameFromTitle("Game: The Sequel (Disc 1)")).toBe("");
+    expect(gameNameFromTitle("??? (Disc 1)")).toBe("");
     expect(gameNameFromTitle("(Disc 1)")).toBe("");
   });
 });

@@ -367,9 +367,11 @@ impl ContainerHandlerOperations for StreamContainerHandler {
     fn list_entries(
         &self,
         request: &ContainerProbeRequest,
-        _context: &OperationContext,
+        context: &OperationContext,
     ) -> Result<Vec<String>> {
-        Ok(vec![self.output_name(&request.source)])
+        Ok(vec![
+            context.output_file_name(self.output_name(&request.source)),
+        ])
     }
 
     /// The single payload's leading bytes, decompressing only that far.
@@ -378,9 +380,9 @@ impl ContainerHandlerOperations for StreamContainerHandler {
         request: &ContainerProbeRequest,
         entries: &[String],
         max_len: usize,
-        _context: &OperationContext,
+        context: &OperationContext,
     ) -> Result<BTreeMap<String, Vec<u8>>> {
-        let name = self.output_name(&request.source);
+        let name = context.output_file_name(self.output_name(&request.source));
         if max_len == 0 || !entries.contains(&name) {
             return Ok(BTreeMap::new());
         }
@@ -414,7 +416,7 @@ impl ContainerHandlerOperations for StreamContainerHandler {
         let execution = context.plan_threads(self.extract_thread_capability());
         fs::create_dir_all(&request.out_dir)?;
 
-        let output_name = self.output_name(&request.source);
+        let output_name = context.output_file_name(self.output_name(&request.source));
         let mut selections = SelectionMatcher::new(&request.selections);
         if !selections.matches(&output_name) {
             selections.ensure_all_matched()?;
@@ -466,9 +468,9 @@ impl ContainerHandlerOperations for StreamContainerHandler {
     fn validate_extract(
         &self,
         request: &ContainerExtractRequest,
-        _context: &OperationContext,
+        context: &OperationContext,
     ) -> Result<()> {
-        let output_name = self.output_name(&request.source);
+        let output_name = context.output_file_name(self.output_name(&request.source));
         request.ensure_single_output_selected(&output_name)?;
         let output_path = request.out_dir.join(output_name);
         request.check_output(&output_path)

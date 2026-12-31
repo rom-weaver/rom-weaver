@@ -375,13 +375,8 @@ struct CciPlan {
 }
 
 impl CiaContainerHandler {
-    fn output_name(source: &Path) -> String {
-        let stem = source
-            .file_stem()
-            .and_then(|value| value.to_str())
-            .filter(|value| !value.is_empty())
-            .unwrap_or("output");
-        format!("{stem}.cci")
+    fn output_name(source: &Path, context: &OperationContext) -> String {
+        format!("{}.cci", context.output_stem(source))
     }
 
     fn read_package(source: &Path) -> Result<(File, CiaPackage)> {
@@ -391,8 +386,11 @@ impl CiaContainerHandler {
     }
 
     /// Reads the package and refuses one that cannot become a CCI. Callers check the output path.
-    fn plan_extract(request: &ContainerExtractRequest) -> Result<CciPlan> {
-        let output_name = Self::output_name(&request.source);
+    fn plan_extract(
+        request: &ContainerExtractRequest,
+        context: &OperationContext,
+    ) -> Result<CciPlan> {
+        let output_name = Self::output_name(&request.source, context);
         request.ensure_single_output_selected(&output_name)?;
         let (source_file, package) = Self::read_package(&request.source)?;
         let layout = package.cci_layout()?;
@@ -504,9 +502,9 @@ impl ContainerHandlerOperations for CiaContainerHandler {
     fn list_entries(
         &self,
         request: &ContainerProbeRequest,
-        _context: &OperationContext,
+        context: &OperationContext,
     ) -> Result<Vec<String>> {
-        Ok(vec![Self::output_name(&request.source)])
+        Ok(vec![Self::output_name(&request.source, context)])
     }
 
     fn extract(
@@ -514,7 +512,7 @@ impl ContainerHandlerOperations for CiaContainerHandler {
         request: &ContainerExtractRequest,
         context: &OperationContext,
     ) -> Result<OperationReport> {
-        let mut plan = Self::plan_extract(request)?;
+        let mut plan = Self::plan_extract(request, context)?;
         let output_path = plan.output_path.clone();
         let CciLayout {
             file_size,
@@ -573,16 +571,16 @@ impl ContainerHandlerOperations for CiaContainerHandler {
         );
         let report = attach_extraction_details(report, 1, 1, file_size, &execution);
         let mut report = attach_extract_checksum_details(report, checksum.into_iter().collect());
-        attach_integrity_warnings(&mut report, warnings);
+        attach_report_warnings(&mut report, warnings);
         Ok(attach_emitted_file_paths(report, &[output_path]))
     }
 
     fn validate_extract(
         &self,
         request: &ContainerExtractRequest,
-        _context: &OperationContext,
+        context: &OperationContext,
     ) -> Result<()> {
-        let plan = Self::plan_extract(request)?;
+        let plan = Self::plan_extract(request, context)?;
         request.check_output(&plan.output_path)
     }
 

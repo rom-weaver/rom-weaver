@@ -134,6 +134,8 @@ const invokeRomWeaverCompressionCreateWorker = async (
 };
 
 type RomWeaverExtractWorkerInput = {
+  /** Clean the output names. Leave unset where the caller finds files by their stored names. */
+  cleanNames?: boolean;
   inputPath: string;
   interactiveSelectionEnabled?: boolean;
   knownInputPaths?: string[];
@@ -165,6 +167,7 @@ const runRomWeaverExtractWorker = async (
     input: inputPath,
     output: outDirPath,
     ...(select.length ? { select } : {}),
+    ...(input.cleanNames ? { clean_names: true } : {}),
     ...(input.noIgnore ? { no_ignore: true } : {}),
     ...(input.noNestedExtract ? { no_nested_extract: true } : {}),
     ...(typeof input.splitBin === "boolean" ? { split_bin: input.splitBin } : {}),

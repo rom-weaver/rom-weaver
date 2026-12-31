@@ -649,6 +649,21 @@ pub(crate) fn hash_extracted_file(
     hasher.finish(output_path)
 }
 
+/// Add `warnings` to the report's text and details.
+pub(crate) fn attach_report_warnings(report: &mut OperationReport, warnings: Vec<String>) {
+    if warnings.is_empty() {
+        return;
+    }
+    for warning in &warnings {
+        report.label.push_str("; warning=");
+        report.label.push_str(warning);
+    }
+    let details = report.details.get_or_insert_with(|| json!({}));
+    if let Some(details) = details.as_object_mut() {
+        details.insert("warnings".to_string(), json!(warnings));
+    }
+}
+
 pub(crate) fn attach_extract_checksum_details(
     mut report: OperationReport,
     checksums: Vec<ExtractedFileChecksum>,

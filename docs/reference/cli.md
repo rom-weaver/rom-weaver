@@ -11,6 +11,7 @@ Installation is covered in [Install the CLI](../how-to/install-cli.md), and the 
   - [Alternate names](#alternate-names)
 - [Binary pipelines](#binary-pipelines)
 - [Reaching inside archives](#reaching-inside-archives)
+- [File names](#file-names)
 - [Convert](#convert)
 - [Trim](#trim)
   - [Trim a folder](#trim-a-folder)
@@ -313,6 +314,27 @@ Joined archives extract normally, including complete archives with volume-like n
 The parent's SHA-1 must match the one the child records. A wrong parent, a parent passed for a CHD that has none, or `--parent` with a non-CHD input is an error. Without `--parent`, `probe` still reports a differential CHD's header and parent SHA-1, but `extract` fails and names the missing parent.
 
 Differential CHDs written by rom-weaver are read by `chdman extractraw`/`extractcd -ip`, and the reverse. A parent that is itself a differential CHD is not supported.
+
+## File names
+
+`extract`, `rename`, and `playlist` write names that Windows, macOS, Linux, and FAT or exFAT SD cards accept. A name that is already accepted stays as it is. Paths given with `--output` are used as typed.
+
+| In the name | Written as |
+| --- | --- |
+| `:` | ` - `, so `Zelda: Majora's Mask` becomes `Zelda - Majora's Mask`. A space when a `-` is already beside it. |
+| `<`, `>`, `"`, `/`, `\`, `\|`, `?`, `*` | One space for each run. |
+| Any of these at the start or end, or before the extension | Nothing. |
+| Control characters | Nothing. |
+| Dots and spaces at the end | Nothing. |
+| A Windows device name, such as `CON` or `COM1`, with or without an extension | The name with `_` after it, as in `CON_.bin`. |
+| More than 255 bytes of UTF-8 | A shorter name with the same extension. |
+| `:` in a checksum or size token, such as `[crc32:1a2b3c4d]` | `=`, which the patch commands also read. |
+
+`--replace-char CHAR` writes one character in place of each `<`, `>`, `:`, `"`, `/`, `\`, `|`, `?`, or `*` instead. It cannot be one of those or a control character.
+
+When two extracted files would get one name because of a change, the later one gets ` (2)`, ` (3)`, and so on. The file names inside an extracted `.cue`, `.gdi`, or `.m3u` change to match, and its checksum is of the changed file. `extract` warns with the names it changed.
+
+An MSU-1 pack named with `--rom` keeps the ROM's exact name, because emulators match the two.
 
 ## Convert
 
@@ -959,7 +981,8 @@ To change the byte order of an N64 ROM, use [`convert`](#convert) with a `.z64`,
 | --- | --- |
 | `-i`, `--input PATH` | A disc file, or an MSU-1 folder, ZIP, `.msu1` archive, `.msu` file, or `.pcm` track. Repeat for each. |
 | `--rom ROM` | Name the files after this ROM, without its ROM or disc image extension. Any other dot stays, so `Hack v1.2` keeps its name. For a ROM in a `.zip`, `.zipx`, or `.7z` file, both extensions are dropped, so `Game (Hack).sfc.zip` gives `Game (Hack)`. |
-| `--name NAME` | The new name. Overrides the `--rom` name. On Windows it cannot contain `:`. |
+| `--name NAME` | The new name. Overrides the `--rom` name. It cannot contain `/` or `\`. Other characters follow [File names](#file-names). |
+| `--replace-char CHAR` | The character to write for each one that [File names](#file-names) replaces. |
 | `-o`, `--output DIR` | The folder to copy the renamed files into. Without it, each file is renamed in its own folder. |
 | `--mode MODE` | `move`, `copy`, or `hardlink`. The default is `copy` with `--output` and `move` without it, as for [`playlist`](#playlist). |
 | `--playlist` | Also write `<name>.m3u` beside the renamed discs, or in `--output`. Discs only. Discs in different folders need `--output`. |
@@ -995,6 +1018,7 @@ A folder output copies the discs into it. `--mode move` moves them and `--mode h
 | `-i`, `--input DISC` | A disc file (`.cue`, `.gdi`, `.chd`, `.iso`, `.pbp`, and so on). Repeat for each disc. |
 | `-o`, `--output PATH` | The `.m3u`, `.zip`, or folder to write. |
 | `--name GAME` | The game's name. Defaults to the `.zip` name, else the first disc's name without its extension and disc marker. Not valid with an `.m3u` output, which names the playlist itself. |
+| `--replace-char CHAR` | The character to write for each one that [File names](#file-names) replaces in the game's name. |
 | `--layout LAYOUT` | How a ZIP or folder output arranges the files (default `flat`). |
 | `--rename` | Name the discs `<game> (Disc N)`, with their track files, sheets, and LibCrypt `.sbi` to match. Without a ZIP or folder output, renames the discs in place. |
 | `--mode MODE` | `copy`, `move`, or `hardlink`. The default is `copy` for a folder output and `move` when `--rename` renames the discs in place. A ZIP output and `--compress` only copy. Not allowed for a plain `.m3u` output, or no output, without `--rename`. |
@@ -1007,7 +1031,7 @@ A folder output copies the discs into it. `--mode move` moves them and `--mode h
 
 Disc numbers come from `Disc 1`, `(Disc 2)`, `[Disk 3]`, `CD1`, and `.disc02` in the file name, compared as numbers (`Disc 2` before `Disc 10`). Files without a number follow the numbered ones, in name order. Files that a given `.cue` or `.gdi` names are track files, not discs, and are not listed. An `.sbi` input beside a disc input of the same name is that disc's companion and is not listed either. The playlist uses UTF-8, one `/`-separated path per line, LF line endings, and no `#EXTM3U` header.
 
-The game name drops the disc marker with its brackets, a TOSEC count such as ` of 2`, and the separators before it. `Game (USA) (Disc 1).cue` gives `Game (USA)`, and `Game (Disc 1 of 2)[!].gdi` gives `Game[!]`. A name with `/`, `\`, or `"` is rejected, and on Windows one with `:`.
+The game name drops the disc marker with its brackets, a TOSEC count such as ` of 2`, and the separators before it. `Game (USA) (Disc 1).cue` gives `Game (USA)`, and `Game (Disc 1 of 2)[!].gdi` gives `Game[!]`. A name with `/` or `\` is rejected. Other characters follow [File names](#file-names).
 
 A ZIP or folder output holds the playlist as `<game>.m3u`, each disc by its file name, and the files each disc needs: the files its `.cue` or `.gdi` names, at their relative paths, the `.img`, `.sub`, or `.mdf` stored with a `.ccd` or `.mds`, and the LibCrypt `.sbi` that shares the disc's name, such as `Game (Disc 1).sbi` beside `Game (Disc 1).cue`. Two different files that would share a path are rejected, and so is a sheet that names two files whose names differ only in case. Each layout places them like this:
 

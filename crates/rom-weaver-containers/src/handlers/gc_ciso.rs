@@ -53,9 +53,9 @@ impl ContainerHandlerOperations for GcCisoContainerHandler {
     fn list_entries(
         &self,
         request: &ContainerProbeRequest,
-        _context: &OperationContext,
+        context: &OperationContext,
     ) -> Result<Vec<String>> {
-        Ok(GC_CISO_NOD_CORE.list_entries(&request.source))
+        Ok(GC_CISO_NOD_CORE.list_entries(&request.source, context))
     }
 
     fn extract(

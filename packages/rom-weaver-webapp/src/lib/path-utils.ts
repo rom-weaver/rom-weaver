@@ -1,4 +1,5 @@
 import { ROM_WEAVER_COMPRESSION_METADATA } from "../wasm/generated/rom-weaver-format-metadata.ts";
+import { cleanFileName } from "./file-name-rule.ts";
 
 type FileNameValue = unknown;
 
@@ -116,20 +117,17 @@ const joinPath = (directory: string, fileName: string): string => {
   return `${normalizedDirectory}${separator}${fileName}`;
 };
 
-// Characters Windows (and most archive extractors) reject in a file name, plus
-// control characters. Typed and generated output names share this rule.
-const RESERVED_FILE_NAME_CHARS_REGEX = /[<>:"/\\|?*]+/g;
+const CONTROL_CHARACTERS_REGEX = /\p{Cc}/gu;
 const WHITESPACE_RUN_REGEX = /\s+/g;
+// Leaves room for an extension, which many output names gain later.
+const OUTPUT_NAME_BYTE_LIMIT = 240;
 
 const sanitizeFileNamePart = (value: string | null | undefined, fallback: string): string => {
-  const withoutControlCharacters = Array.from(String(value || ""))
-    .filter((char) => char.charCodeAt(0) >= 32)
-    .join("");
-  const sanitized = withoutControlCharacters
-    .replace(RESERVED_FILE_NAME_CHARS_REGEX, " ")
+  const text = String(value || "")
+    .replace(CONTROL_CHARACTERS_REGEX, "")
     .replace(WHITESPACE_RUN_REGEX, " ")
     .trim();
-  return sanitized || fallback;
+  return cleanFileName(text, OUTPUT_NAME_BYTE_LIMIT) || fallback;
 };
 
 /**

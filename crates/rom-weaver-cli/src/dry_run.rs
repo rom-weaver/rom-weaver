@@ -440,7 +440,8 @@ impl CliApp {
         &self,
         args: &ExtractCommand,
     ) -> std::result::Result<(), Box<OperationReport>> {
-        let context = self.context(args.threading.threads);
+        let context =
+            self.extract_context(args.threading.threads, args.file_names, args.clean_names);
         let threads = context.single_thread_execution();
         if args.output.exists() && !args.output.is_dir() {
             return Err(Box::new(OperationReport::failed_with_error(

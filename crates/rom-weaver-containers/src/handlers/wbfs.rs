@@ -809,17 +809,17 @@ impl ContainerHandlerOperations for WbfsContainerHandler {
     fn list_entries(
         &self,
         request: &ContainerProbeRequest,
-        _context: &OperationContext,
+        context: &OperationContext,
     ) -> Result<Vec<String>> {
-        Ok(WBFS_NOD_CORE.list_entries(&request.source))
+        Ok(WBFS_NOD_CORE.list_entries(&request.source, context))
     }
 
     fn list_entry_records(
         &self,
         request: &ContainerProbeRequest,
-        _context: &OperationContext,
+        context: &OperationContext,
     ) -> Result<Vec<ContainerListEntry>> {
-        WBFS_NOD_CORE.list_entry_records_for_probe(&request.source)
+        WBFS_NOD_CORE.list_entry_records_for_probe(&request.source, context)
     }
 
     fn extract(

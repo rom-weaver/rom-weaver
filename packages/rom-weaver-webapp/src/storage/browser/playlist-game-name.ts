@@ -1,3 +1,5 @@
+import { cleanFileName } from "../../lib/file-name-rule.ts";
+
 // Characters and names that Windows, macOS, or Linux cannot give a file.
 const RESERVED_NAME_CHARACTERS = /[<>:"/\\|?*\p{Cc}]/u;
 const RESERVED_WINDOWS_NAMES = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
@@ -26,9 +28,9 @@ const checkGameName = (name: string): GameNameProblem | null => {
 // Database titles name one disc of a game: `Final Fantasy VII (USA) (Disc 1)`.
 const DISC_MARKER = /\s*\(Disc \d+(?: of \d+)?\)/gi;
 
-/** The game's name from a database title, without its disc marker. Empty when no file can carry it. */
+/** The game's name from a database title, without its disc marker, cleaned to name a file. Empty when nothing usable is left. */
 const gameNameFromTitle = (title: string) => {
-  const name = title.replace(DISC_MARKER, "").trim();
+  const name = cleanFileName(title.replace(DISC_MARKER, "").trim());
   return checkGameName(name) ? "" : name;
 };
 

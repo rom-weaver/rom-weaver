@@ -13,7 +13,7 @@ use unicode_normalization::UnicodeNormalization;
 use super::relocate::{self, FileOp, OpContent};
 use super::weave_apply;
 use super::*;
-use rom_weaver_core::{IoOp, IoResultExt, natural_cmp_ignore_case as natural_cmp};
+use rom_weaver_core::{FileNameRule, IoOp, IoResultExt, natural_cmp_ignore_case as natural_cmp};
 
 const PLAYLIST_FORMAT: &str = "m3u";
 
@@ -124,16 +124,13 @@ pub(super) fn opens_a_stream(name: &str) -> bool {
     cfg!(windows) && name.contains(':')
 }
 
-/// `name` when it can name a file and folder of its own, trimmed. A sheet quotes its file
-/// names, so a game name MUST NOT contain `"`.
-fn checked_game_name(name: &str) -> Option<String> {
-    let name = name.trim();
-    let valid = !matches!(name, "" | "." | "..")
-        && !name
-            .chars()
-            .any(|c| c.is_control() || matches!(c, '/' | '\\' | '"'))
-        && !opens_a_stream(name);
-    valid.then(|| name.to_string())
+/// `name` as a file and folder name that every filesystem accepts, or `None` when nothing usable is
+/// left. A folder separator is a path in the wrong place, so it is refused and not replaced.
+fn checked_game_name(name: &str, rule: FileNameRule) -> Option<String> {
+    if name.contains(['/', '\\']) {
+        return None;
+    }
+    Some(rule.clean(name.trim())).filter(|name| !name.is_empty())
 }
 
 /// Whether `name` has a drive prefix, a root, or a `..` part. Both `/` and `\` separate, and the
@@ -1114,10 +1111,11 @@ fn resolve_game_name(
     kind: PlaylistOutput,
     discs: &[PlannedDisc],
 ) -> Result<String> {
+    let rule = args.file_names.rule();
     match (&args.name, &args.output) {
-        (Some(name), _) => checked_game_name(name).ok_or_else(|| {
+        (Some(name), _) => checked_game_name(name, rule).ok_or_else(|| {
             RomWeaverError::usage(format!(
-                "--name `{name}` cannot name a file; leave out `/`, `\\`, `\"`, and on Windows `:`"
+                "--name `{name}` cannot name a file; use a letter or digit, and leave out `/` and `\\`"
             ))
         }),
         (None, Some(output)) if kind != PlaylistOutput::Folder => {
@@ -1130,11 +1128,11 @@ fn resolve_game_name(
                     "output name `{name}` cannot name a file on Windows; leave out `:`"
                 )));
             }
-            Ok(name)
+            Ok(rule.clean_or_placeholder(&name))
         }
         _ => {
             let first = file_name_of(&discs[0].path);
-            checked_game_name(&game_name(&first)).ok_or_else(|| {
+            checked_game_name(&game_name(&first), rule).ok_or_else(|| {
                 RomWeaverError::Validation(format!(
                     "cannot name the game from `{first}`; pass --name"
                 ))
@@ -1544,9 +1542,9 @@ pub(super) fn plan_rename_command(
     game: &str,
     mode: TransferMode,
 ) -> Result<PlaylistJob> {
-    let game = checked_game_name(game).ok_or_else(|| {
+    let game = checked_game_name(game, args.file_names.rule()).ok_or_else(|| {
         RomWeaverError::usage(format!(
-            "`{game}` cannot name a file; leave out `/`, `\\`, `\"`, and on Windows `:`"
+            "`{game}` cannot name a file; use a letter or digit, and leave out `/` and `\\`"
         ))
     })?;
     check_inputs_are_files("rename", &args.input)?;

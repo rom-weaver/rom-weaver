@@ -223,6 +223,15 @@ describe("browser archive runtime", () => {
     expect(await files[0]?.text()).not.toContain("folder/");
   });
 
+  it("cleans the extracted names only when asked", async () => {
+    const runtime = createBrowserArchiveRuntime(io as never);
+    const source = new File(["archive"], "game.zip");
+    state.extractAll.mockResolvedValue([]);
+    await runtime.extract?.({ source, entries: [], extractAll: true });
+    await runtime.extract?.({ source, entries: [], extractAll: true, options: { cleanNames: true } });
+    expect(state.extractAll.mock.calls.map(([request]) => request.cleanNames)).toEqual([undefined, true]);
+  });
+
   it("rejects companion filenames that collide after disc staging normalization", async () => {
     const runtime = createBrowserArchiveRuntime(io as never);
     await expect(

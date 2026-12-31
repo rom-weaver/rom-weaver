@@ -9,6 +9,7 @@ mod disc_sheet;
 mod env;
 mod error;
 mod error_codes;
+mod file_name;
 mod formatting;
 mod io;
 mod media_topology;
@@ -54,9 +55,10 @@ pub use context::{
 };
 pub use disc_sheet::{
     CUE_HIGH_DENSITY_MARKER, CUE_SINGLE_DENSITY_MARKER, DiscSheetKind, DiscSheetRefs,
-    detect_disc_sheet, enumerate_disc_sheet_file_names, enumerate_disc_sheet_refs,
-    enumerate_gdi_file_offsets, is_cue_rem_marker, parse_disc_sheet_refs_from_text,
-    sibling_gdi_path, split_byte_order_mark,
+    detect_disc_sheet, disc_sheet_reference_range, disc_sheet_token_range,
+    enumerate_disc_sheet_file_names, enumerate_disc_sheet_refs, enumerate_gdi_file_offsets,
+    gdi_field_range, is_cue_rem_marker, parse_disc_sheet_refs_from_text, push_renamed_reference,
+    rename_disc_sheet_references, sibling_gdi_path, split_byte_order_mark,
 };
 pub use env::{app_version, env_u64, env_u64_opt};
 pub use error::{
@@ -79,6 +81,7 @@ pub use error_codes::{
     VALIDATION_CODE_EXTRACT_NO_CONTAINER, VALIDATION_CODE_WBFS_SIZE_MISMATCH, WorkflowErrorCode,
     failure_exit_code, workflow_error_code,
 };
+pub use file_name::{FileNameRule, number_file_name};
 pub use formatting::format_human_bytes;
 pub use io::{
     BlockCacheReader, ChunkPlanner, DEFAULT_BLOCK_CACHE_MAX_BLOCKS, DEFAULT_BLOCK_CACHE_SIZE_BYTES,

@@ -232,6 +232,8 @@ type CompressionEntryInput = RuntimeCompressionEntryInput;
 type CompressionWorkflowOptions = {
   threads?: number | string;
   chdSplitBin?: boolean;
+  /** Clean the names of the extracted files, and the references to them in cue, gdi and m3u files. */
+  cleanNames?: boolean;
   /** Probe only: also report which members a trim would extract (`probe --trim-members`). */
   trimMembers?: boolean;
   /** Probe only. Also read the disc ID that all containers of a disc share (`probe --disc-id`). */
