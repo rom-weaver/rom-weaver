@@ -2202,7 +2202,11 @@ describe("EmulatorJS route", () => {
 
   it("stores one copy of a core whatever version query it is requested with", async () => {
     const coreUrl = `${APP_ORIGIN}/emulatorjs/data/cores/fceumm-thread-wasm.data`;
-    const harness = await loadWorker({ emulatorJsFiles: { "cores/fceumm-thread-wasm.data": "nes-hash" } });
+    const harness = await loadWorker({
+      emulatorJsFiles: {
+        "cores/fceumm-thread-wasm.data": "0d45f5fd462b8c70bffb10021ac1bcff3f58f29b1faf7568595095427d42812c",
+      },
+    });
     harness.fetchStub.handlers.set(`${coreUrl}?v=1`, () => new Response("core", { status: 200 }));
 
     await routed(harness, harness.emulatorJsRoute, new Request(`${coreUrl}?v=1`));
@@ -2211,6 +2215,49 @@ describe("EmulatorJS route", () => {
     await expect(second.text()).resolves.toBe("core");
     expect(harness.fetchStub.stub).toHaveBeenCalledTimes(1);
     expect([...(harness.cacheStorage.caches.get(EMULATORJS_CACHE_NAME)?.entries.keys() ?? [])]).toEqual([coreUrl]);
+  });
+
+  it("downloads a core again past the HTTP cache, and never stores one that differs from the lockfile", async () => {
+    const coreUrl = `${APP_ORIGIN}/emulatorjs/data/cores/fceumm-thread-wasm.data`;
+    const harness = await loadWorker({
+      emulatorJsFiles: {
+        "cores/fceumm-thread-wasm.data": "0d45f5fd462b8c70bffb10021ac1bcff3f58f29b1faf7568595095427d42812c",
+      },
+    });
+    harness.fetchStub.handlers.set(coreUrl, () => new Response("stale core", { status: 200 }));
+
+    const response = await routed(harness, harness.emulatorJsRoute, new Request(coreUrl));
+
+    await expect(response.text()).resolves.toBe("stale core");
+    expect(harness.fetchStub.stub).toHaveBeenCalledTimes(2);
+    expect([...(harness.cacheStorage.caches.get(EMULATORJS_CACHE_NAME)?.entries.keys() ?? [])]).toEqual([]);
+  });
+
+  it.each([
+    ["drops", "the server answers", 200, true],
+    ["keeps", "the server cannot be reached", 503, false],
+  ])("%s the emulator cache on repair when %s", async (_verb, _when, status, cleared) => {
+    const coreUrl = `${APP_ORIGIN}/emulatorjs/data/cores/fceumm-thread-wasm.data`;
+    const harness = await loadWorker({
+      emulatorJsFiles: {
+        "cores/fceumm-thread-wasm.data": "0d45f5fd462b8c70bffb10021ac1bcff3f58f29b1faf7568595095427d42812c",
+      },
+      seedCaches: async (cacheStorage) => {
+        const cache = await cacheStorage.open(EMULATORJS_CACHE_NAME);
+        await cache.put(new Request(coreUrl), new Response("damaged"));
+      },
+    });
+    harness.fetchStub.handlers.set(`${APP_ORIGIN}/emulatorjs/manifest.json`, () => new Response("{}", { status }));
+    const replies: Array<Record<string, unknown>> = [];
+
+    await dispatch(harness.scope, "message", {
+      data: { action: "repair-emulatorjs-cache" },
+      ports: [{ postMessage: (message: unknown) => replies.push(message as Record<string, unknown>) }],
+    });
+
+    expect(replies.at(-1)).toMatchObject({ cleared, mismatched: ["cores/fceumm-thread-wasm.data"] });
+    expect(harness.cacheStorage.caches.has(EMULATORJS_CACHE_NAME)).toBe(!cleared);
+    expect(vi.mocked(harness.warmup.reset).mock.calls.length > 0).toBe(cleared);
   });
 
   it("serves a downloaded EmulatorJS asset when storage is full", async () => {
@@ -2276,7 +2323,9 @@ describe("EmulatorJS route", () => {
 
   it("re-fetches a cached EmulatorJS core when its locked SHA-256 changed", async () => {
     const harness = await loadWorker({
-      emulatorJsFiles: { "cores/snes9x-thread-wasm.data": "new-hash" },
+      emulatorJsFiles: {
+        "cores/snes9x-thread-wasm.data": "f95b7edf066d04ba03cc49253d0702362e2ff4d54bb9a2b089f708a706e3449a",
+      },
       seedCaches: async (cacheStorage) => {
         const cache = await cacheStorage.open(EMULATORJS_CACHE_NAME);
         await cache.put(
@@ -2300,7 +2349,9 @@ describe("EmulatorJS route", () => {
     const stored = await harness.cacheStorage.caches
       .get(EMULATORJS_CACHE_NAME)
       ?.match(`${APP_ORIGIN}/emulatorjs/data/cores/snes9x-thread-wasm.data`);
-    expect(stored?.headers.get("x-rom-weaver-emulatorjs-sha256")).toBe("new-hash");
+    expect(stored?.headers.get("x-rom-weaver-emulatorjs-sha256")).toBe(
+      "f95b7edf066d04ba03cc49253d0702362e2ff4d54bb9a2b089f708a706e3449a",
+    );
   });
 
   it("removes only changed or deleted EmulatorJS files on activate and keeps unchanged cores", async () => {

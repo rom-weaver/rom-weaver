@@ -345,6 +345,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saveSync.unreadable"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.test.closedGame.summary"
 msgstr ""
 
@@ -400,6 +405,21 @@ msgstr "{name} dan bagian-bagiannya lebih panjang dari yang disebutkan header WB
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.checksum.chdCheckNoSha"
+msgstr "{name} dapat dibaca, tetapi tidak menyimpan SHA-1 untuk dibandingkan dengan datanya."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.checksum.chdCheckNotRun"
+msgstr "{name} tidak dapat diperiksa. {reason}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.checksum.chdCheckFailed"
+msgstr "{name} gagal diperiksa. {reason}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.extract.ciaUseConvert"
 msgstr "{name} adalah paket Nintendo 3DS, bukan arsip. Konversi mengubahnya menjadi citra kartrid CCI."
 
@@ -417,6 +437,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.extract.ciaEncrypted"
 msgstr "{name} terenkripsi, dan rom-weaver tidak memiliki kunci konsol. Dekripsi dulu, lalu konversi."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.checksum.chdCheckPassed"
+msgstr "{name} utuh. Datanya cocok dengan SHA-1 di header-nya."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1027,6 +1052,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.about.applyBody3"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.addSingle"
+msgstr "Tambahkan satu berkas"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1930,6 +1960,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.checksum.chdCheckCancel"
+msgstr "Batalkan pemeriksaan CHD"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.common.cancelOperation"
 msgstr "Batalkan operasi"
 
@@ -2015,6 +2050,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saveSync.conflictServerTime"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.create.changes"
 msgstr ""
 
@@ -2065,6 +2105,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.cheatDatabase"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.cheats.details"
 msgstr ""
 
@@ -2107,6 +2152,11 @@ msgstr "Cheat sebagai Patch"
 #: src/presentation/localization/messages.ts
 msgid "ui.about.applyCheatsBody3"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.checksum.chdCheck"
+msgstr "Periksa CHD"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2157,6 +2207,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.rom.title"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.checksum.chdCheckRunning"
+msgstr "Memeriksa {name}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2415,16 +2470,6 @@ msgstr "Pilih berkas"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.drop.addSingle"
-msgstr "Tambahkan satu berkas"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.drop.chooseSingle"
-msgstr "Pilih satu berkas"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.docs.chooseChecksumFiles"
 msgstr "Pilih berkas untuk dihitung checksum-nya"
 
@@ -2487,6 +2532,11 @@ msgstr "Pilih ROM atau arsip"
 #: src/presentation/localization/messages.ts
 msgid "ui.localFolder.savesChoose"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.chooseSingle"
+msgstr "Pilih satu berkas"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3191,6 +3241,11 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.localFolder.sync.writeFailed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saveSync.failed"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -4120,6 +4175,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.editCheat"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.routeSaveBody"
 msgstr ""
 
@@ -4131,6 +4191,11 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.routeSave"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.editCheatTitle"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -4316,6 +4381,11 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.console.storageDescription"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saveSync.conflictSettings"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -4577,11 +4647,6 @@ msgstr "Ekstrak berkas dari CHD, RVZ, dan arsip."
 #: src/presentation/localization/messages.ts
 msgid "ui.errorRecovery.archiveGuide"
 msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.convert.usedGdi"
-msgstr "Menggunakan {gdi} sebagai pengganti {cue} untuk mempertahankan posisi trek."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5350,6 +5415,16 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saveSync.conflictSram"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saveSync.note"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.include"
 msgstr ""
 
@@ -5582,6 +5657,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.settings.identifyPacksNote"
 msgstr "Simpan ini secara offline. Basis data yang dimatikan tetap diunduh saat ROM membutuhkannya. Menonaktifkan satu menghapus salinan cache-nya."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saveSync.keepDevice"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6440,6 +6520,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.cheatNoGame"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.cheats.warn.noMatch"
 msgstr ""
 
@@ -6620,6 +6705,16 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saveSync.later"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saveSync.skipped"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.expectedMismatch"
 msgstr ""
 
@@ -6677,11 +6772,6 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.player.pad.off"
 msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.patch.noChecksum"
-msgstr "Patch tidak memiliki checksum"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7335,6 +7425,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.patch.noChecksum"
+msgstr "Patch tidak memiliki checksum"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.drop.choicePatch"
 msgstr ""
 
@@ -7787,11 +7882,6 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.practiceFiles"
 msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.tutorial.usePractice"
-msgstr "Gunakan berkas latihan"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8925,6 +9015,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.saveCheat"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.integrity.valid"
 msgstr ""
 
@@ -9026,6 +9121,11 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.kindState"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saveSync.conflictState"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -9141,6 +9241,11 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.player.setting.stopNote"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saveSync.synced"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -9785,6 +9890,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.startedWithDefaults"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.pausedGame.detail"
 msgstr ""
 
@@ -10005,12 +10115,27 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saveSync.now"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.localFolder.syncNow"
 msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saveSync.label"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.localFolder.savesSync"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saveSync.syncing"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -10311,6 +10436,21 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.unidentified"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.startRetryDownload"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.startFailed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.startRetryDefaults"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -10726,6 +10866,11 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.remoteLibrary.thisDevice"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saveSync.conflictNote"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -11280,6 +11425,16 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.tutorial.usePractice"
+msgstr "Gunakan berkas latihan"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saveSync.keepServer"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.result.useFilesInApply"
 msgstr "Pakai semua ini di Terapkan"
 
@@ -11292,6 +11447,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.related.useRomInApply"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.usedGdi"
+msgstr "Menggunakan {gdi} sebagai pengganti {cue} untuk mempertahankan posisi trek."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11670,6 +11830,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saveSync.conflictTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.about.saveEditorGamesQuestion"
 msgstr ""
 
@@ -12035,6 +12200,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saveSync.denied"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.compress.z3dsNeeds3ds"
 msgstr "Z3DS hanya menyimpan berkas Nintendo 3DS, dan {name} bukan salah satunya. Pilih format keluaran lain."
 
@@ -12067,38 +12237,3 @@ msgstr "Unduhan ZIP tidak tersedia di browser ini."
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.archives"
 msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.checksum.chdCheck"
-msgstr "Periksa CHD"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.checksum.chdCheckCancel"
-msgstr "Batalkan pemeriksaan CHD"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.checksum.chdCheckRunning"
-msgstr "Memeriksa {name}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.checksum.chdCheckPassed"
-msgstr "{name} utuh. Datanya cocok dengan SHA-1 di header-nya."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.checksum.chdCheckNotRun"
-msgstr "{name} tidak dapat diperiksa. {reason}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.checksum.chdCheckNoSha"
-msgstr "{name} dapat dibaca, tetapi tidak menyimpan SHA-1 untuk dibandingkan dengan datanya."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.checksum.chdCheckFailed"
-msgstr "{name} gagal diperiksa. {reason}"

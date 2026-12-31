@@ -222,6 +222,15 @@ const sha256HexOf = async (bytes: ArrayBuffer) => {
   return [...digest].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 };
 
+const matchesSha256 = async (response: Response, expected: string) =>
+  (await sha256HexOf(await response.arrayBuffer())) === expected;
+
+const assertLockedSha256 = async (bytes: ArrayBuffer, expected: string | undefined, path: string) => {
+  if (expected && (await sha256HexOf(bytes)) !== expected) {
+    throw new Error(`EmulatorJS warm-up download does not match the locked SHA-256: ${path}`);
+  }
+};
+
 /**
  * Transfer and stored sizes of one cached entry. The stamped measurement wins,
  * then Content-Length; failing both, a response with no Content-Encoding was
@@ -912,6 +921,7 @@ const createOfflineWarmup = ({
     const response = await fetchForWarmup(url);
     if (!response.ok) throw new Error(`EmulatorJS warm-up download failed with HTTP ${response.status}: ${unit.path}`);
     const buffer = await readWithByteProgress(response, weightedByteProgress(unit, onBytes));
+    await assertLockedSha256(buffer, expectedSha256, unit.path);
     // Stamp the headers first, so the cache stores the buffer, not a stream.
     // Headless Chrome's Cache.put can fail on a large streamed body.
     const stamped = withEmulatorJsSha256(new Response(null, response), expectedSha256);
@@ -1231,6 +1241,7 @@ export {
   createOfflineWarmup,
   EMULATORJS_COMPLETE_MARKER_PATH,
   EMULATORJS_SHA256_HEADER,
+  matchesSha256,
   emulatorJsRevisionOf,
   withEmulatorJsSha256,
 };
