@@ -1,5 +1,5 @@
-// The picker for the streamed `patch-manifest` event: the sidecar patches of a ROM-bearing archive,
-// listed before the ROM has finished hashing.
+// Picker for the streamed `patch-manifest` event.
+// Lists a ROM-bearing archive's sidecar patches before the ROM finishes hashing.
 import type { ParsedPatchDescriptor } from "../../types/ingest.ts";
 import type { CandidateSelectionRequest } from "../../types/selection.ts";
 import { parsePatchDescriptor } from "../runtime/ingest-result.ts";

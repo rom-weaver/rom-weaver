@@ -57,7 +57,7 @@ export interface ParsedPatchDescriptor {
   sidecarOrder?: number;
   /** Folders and inner archives between the source archive and the patch, outermost first. */
   archivePath?: string[];
-  /** Names, counting the source archive, down to the archive holding the patch; absent for a bare patch. */
+  /** Names, starting at the source archive, down to the archive holding the patch. Absent for a bare patch. */
   archiveDepth?: number;
   /** Whether Rust recognized + parsed the patch magic (the validity the host no longer re-derives). */
   isValidPatch: boolean;

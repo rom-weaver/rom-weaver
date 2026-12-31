@@ -2795,8 +2795,8 @@ fn ingest_nested_named_and_extensionless_patches_share_one_manifest() {
     assert_eq!(manifests, [["a.bps", "b.bps", "hack"]], "{events:?}");
 }
 
-/// Nested archives unpack into stem-named folders, so the manifest has to carry the real inner
-/// archive names; it is what tells two same-named patches apart in the host's picker.
+/// Nested archives unpack into stem-named folders.
+/// The manifest MUST carry the real inner archive names.
 #[test]
 fn ingest_patch_manifest_names_the_inner_archive_of_each_patch() {
     let temp = setup_temp_dir();

@@ -266,7 +266,7 @@ filename_size?: number | null,
  */
 sidecar_order?: number | null,
 /**
- * Folders and inner archives (with their extensions) between the source archive and this
+ * Folders and inner archives (with extensions) between the source archive and this
  * patch, outermost first. Excludes the source archive and the patch's own name.
  */
 archive_path?: Array<string>,

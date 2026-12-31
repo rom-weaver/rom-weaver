@@ -116,9 +116,8 @@ impl CliApp {
         Self::remove_unselected_leaves(out_dir, unnamed_leaves, &kept);
     }
 
-    /// Record on each extracted leaf where it sits below the source archive: the folders and inner
-    /// archives leading to it, under their real names, and how many of the leading names (counting
-    /// the source archive itself) reach the archive that holds it.
+    /// Sets `archive_path` to the folders and inner archives above each leaf, under their real names.
+    /// `archive_depth` counts the leading names, including the source archive, that reach its archive.
     pub(super) fn attach_archive_locations(
         leaves: &mut [Value],
         out_dir: &Path,

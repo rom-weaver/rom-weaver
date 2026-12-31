@@ -30,8 +30,8 @@ pub(super) struct NestedExtractOutcome {
     /// `emitted_files` detail objects (with checksums when requested) for every file produced by the
     /// nested levels, in extraction order.
     pub(super) emitted_details: Vec<Value>,
-    /// Each folder a nested container was unpacked into, with that container's file name. The
-    /// folder is named after the stem, so this is the only record of the real name.
+    /// Each folder a nested container was unpacked into, with that container's file name.
+    /// The folder takes the file's stem, so this field keeps the real name.
     pub(super) unpacked_dirs: UnpackedDirs,
     /// Failure message of the first recognized NFS head that could not be decoded (for example a
     /// missing or wrong `htk.bin`). The raw files stay as plain outputs; only a caller that needs the

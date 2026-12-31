@@ -255,7 +255,7 @@ pub struct PatchDescriptor {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
     pub sidecar_order: Option<u32>,
-    /// Folders and inner archives (with their extensions) between the source archive and this
+    /// Folders and inner archives (with extensions) between the source archive and this
     /// patch, outermost first. Excludes the source archive and the patch's own name.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
