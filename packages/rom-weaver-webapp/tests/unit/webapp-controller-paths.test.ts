@@ -108,6 +108,20 @@ describe("reloadPersistedSettings", () => {
     expect(controller.reloadPersistedSettings()).toBe(before);
   });
 
+  it("drops a held save when another tab saved newer settings", () => {
+    const storage = createStorage();
+    const controller = createController({ storage });
+    controller.setAccent("woad");
+    controller.setDetailedViewEnabled(true);
+    persistExternalSettings(storage, { fixChecksum: !getDefaultSettings().fixChecksum });
+
+    controller.reloadPersistedSettings();
+    controller.flushSettings();
+
+    const saved = JSON.parse(storage.getItem(LOCAL_STORAGE_SETTINGS_ID) ?? "{}");
+    expect(saved.common?.accent).toBeUndefined();
+  });
+
   it("adopts the persisted settings wholesale when the draft is untouched", () => {
     const storage = createStorage();
     const controller = createController({ storage });
@@ -443,10 +457,12 @@ describe("localized tool routes", () => {
     expect(JSON.parse(storage.getItem(LOCAL_STORAGE_SETTINGS_ID) ?? "{}").common?.language).toBe("de");
 
     controller.setDetailedViewEnabled(true);
+    controller.flushSettings();
     expect(JSON.parse(storage.getItem(LOCAL_STORAGE_SETTINGS_ID) ?? "{}").common?.language).toBe("de");
 
     controller.openSettings();
     controller.updateDraftSetting("weavePackage", "rom");
+    controller.flushSettings();
     expect(controller.getState().settings).toMatchObject({ language: "es", weavePackage: "rom" });
     expect(JSON.parse(storage.getItem(LOCAL_STORAGE_SETTINGS_ID) ?? "{}").common?.language).toBe("de");
   });

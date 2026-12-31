@@ -127,7 +127,7 @@ const writeLanguageRouteToPath = (
   const currentUrl = new URL(window.location.href);
   if (currentUrl.hash.startsWith(CONSOLE_HASH_PREFIX)) {
     nextUrl.hash = currentUrl.hash;
-    deferConsoleRouteRebase(currentUrl.pathname, nextUrl.pathname);
+    deferConsoleRouteRebase(currentUrl.pathname, nextUrl.pathname, language);
   }
   if (nextUrl.href === currentUrl.href) return;
   window.history.replaceState(window.history.state, "", nextUrl);
@@ -361,7 +361,7 @@ const createWebappRootController = (options: ControllerOptions) => {
   };
 
   /** Saves settings changed outside the Settings dialog, and keeps what its fields show. */
-  const saveSettingNow = (
+  const saveOutsideChange = (
     changed: Partial<
       Pick<
         SettingsState,
@@ -373,10 +373,8 @@ const createWebappRootController = (options: ControllerOptions) => {
       >
     >,
   ) => {
-    const { draftSettings, settings } = store.getState();
-    const nextSettings = { ...copySettings(settings), ...changed };
-    persistSettings(nextSettings);
-    applyCommittedSettings(nextSettings, { draftSettings: { ...draftSettings, ...changed } });
+    const { draftSettings, settings, validation } = store.getState();
+    saveSettingsNow({ ...copySettings(settings), ...changed }, { ...draftSettings, ...changed }, validation);
   };
 
   const commitMode = (
@@ -566,12 +564,12 @@ const createWebappRootController = (options: ControllerOptions) => {
       if (state.settings.weavePackage === value) return;
       const validValues = new Set(SETTINGS_FIELD_METADATA.weavePackage.validValues || []);
       if (!validValues.has(value)) return;
-      saveSettingNow({ weavePackage: value });
+      saveOutsideChange({ weavePackage: value });
     },
     setRequireInputChecksumMatch(requireInputChecksumMatch: boolean) {
       const state = store.getState();
       if (state.settings.requireInputChecksumMatch === requireInputChecksumMatch) return;
-      saveSettingNow({ requireInputChecksumMatch });
+      saveOutsideChange({ requireInputChecksumMatch });
     },
     setCreatorModifiedState(file: unknown) {
       updateCreatorSession({ modifiedFilePresent: !!file });
@@ -613,15 +611,15 @@ const createWebappRootController = (options: ControllerOptions) => {
     },
     setOnboardingEnabled(enabled: boolean) {
       if (store.getState().settings.onboardingEnabled === enabled) return;
-      saveSettingNow({ onboardingEnabled: enabled });
+      saveOutsideChange({ onboardingEnabled: enabled });
     },
     setSupportPromptEnabled(enabled: boolean) {
       if (store.getState().settings.supportPromptEnabled === enabled) return;
-      saveSettingNow({ supportPromptEnabled: enabled });
+      saveOutsideChange({ supportPromptEnabled: enabled });
     },
     setDetailedViewEnabled(enabled: boolean) {
       if (store.getState().settings.detailedViewEnabled === enabled) return;
-      saveSettingNow({ detailedViewEnabled: enabled });
+      saveOutsideChange({ detailedViewEnabled: enabled });
     },
     setOfflineCopyEnabled(enabled: boolean) {
       const state = store.getState();

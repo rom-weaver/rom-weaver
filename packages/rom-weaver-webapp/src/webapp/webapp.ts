@@ -871,7 +871,7 @@ if (typeof window !== "undefined" && typeof window.addEventListener === "functio
   // Back/forward carries the browser's own scroll restoration; only a click
   // decides where the reader lands.
   window.addEventListener("popstate", () => {
-    rebasePoppedConsoleRoute();
+    rebasePoppedConsoleRoute(webappController.getState().settings.language);
     syncRouteFromUrl();
   });
   document.addEventListener("click", (event) => {

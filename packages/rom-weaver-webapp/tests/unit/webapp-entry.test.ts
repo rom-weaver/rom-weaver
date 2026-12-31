@@ -402,6 +402,18 @@ describe("boot", () => {
     expect(JSON.parse(localStorage.getItem(LOCAL_STORAGE_SETTINGS_ID) ?? "{}").common?.language).toBe("pt-br");
   });
 
+  it("writes a held settings save when the page goes away", async () => {
+    await loadWebapp();
+    const savedAccent = () => JSON.parse(localStorage.getItem(LOCAL_STORAGE_SETTINGS_ID) ?? "{}").common?.accent;
+
+    latest().actions.onAccentChange("woad");
+    latest().actions.onAccentChange("plum");
+    expect(savedAccent()).toBe("woad");
+    window.dispatchEvent(new Event("pagehide"));
+
+    expect(savedAccent()).toBe("plum");
+  });
+
   it("flushes a render that was queued while hydration was still open", async () => {
     mocks.renderDuringHydration = true;
 
