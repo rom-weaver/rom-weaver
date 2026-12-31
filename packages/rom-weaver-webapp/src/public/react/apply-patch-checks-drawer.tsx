@@ -19,7 +19,6 @@ import { useUiLocalizer } from "./settings-context.tsx";
 import type { WeavePatchMeta } from "./use-weave-apply-session.ts";
 import type { PatchInputBasis } from "./patch-input-basis.ts";
 import {
-  CHECKSUM_TIMING_LABEL,
   getPatchVerificationRows,
   PreflightSuccess,
   preflightBasisFor,
@@ -280,7 +279,11 @@ const PatchChecksDrawer = ({
       match={bad ? { label: null, ok: false } : undefined}
       summary={patchType ? <DrawerReadout>{patchType}</DrawerReadout> : undefined}
       sublabel={disabled || verifying ? undefined : resolveHeaderNote({ chainChip, index, item, localizer, ok })}
-      timing={disabled ? undefined : CHECKSUM_TIMING_LABEL(item.checksumTiming, localizer.message("ui.patch.checks"))}
+      timing={
+        disabled || !item.checksumTiming
+          ? undefined
+          : localizer.message("ui.apply.checksumTiming", { timing: item.checksumTiming })
+      }
       verifying={verifying}
     >
       {sides.map(({ addableFields, builtInRows, editableFields, markFor, metaField, side, userValue, warningFor }) => {
