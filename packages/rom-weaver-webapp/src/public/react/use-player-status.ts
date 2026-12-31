@@ -80,7 +80,7 @@ const RETRYING: PlayerStatus = { phase: "loading", step: "start" };
 
 /**
  * What the current player says about its start and its end. A new game URL means a new player. A start that is tried
- * again still counts as loading, and `useStartupRecovery` logs it.
+ * again still counts as loading.
  */
 const usePlayerStatus = ({
   core,
@@ -113,11 +113,10 @@ const usePlayerStatus = ({
       const data = readPlayerMessage(event, frameRef.current, saveId);
       const next = data && readStatus(data);
       if (!next) return;
-      const isRetried = canRetryStart(data) && !isLastStart(frameRef.current);
-      if (!isRetried) logEnd(next);
+      logEnd(next);
       // The first end is the cause. What a dead player says after it is not.
       if (over && !(stalled && next.phase === "running")) return;
-      if (isRetried) {
+      if (canRetryStart(data) && !isLastStart(frameRef.current)) {
         setStatus(RETRYING);
         return;
       }
