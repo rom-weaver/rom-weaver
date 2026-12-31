@@ -485,6 +485,16 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.find.scopeHint"
+#~ msgstr "Atau ketik {keyword}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.find.searchGamesFor"
+#~ msgstr "Cari game untuk {page}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ""
 
@@ -917,6 +927,11 @@ msgstr "{name}, diperbarui sejak kunjungan terakhir Anda"
 #: src/presentation/localization/messages.ts
 msgid "ui.docs.andMore"
 msgstr "{names}, dan lainnya"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.find.resetBody"
+msgstr "{page} sudah memiliki ROM, atau patch atau weave yang menentukan ROM yang dibutuhkan. Atur ulang akan menghapus berkas di halaman, lalu menggunakan game yang Anda pilih."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5850,6 +5865,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.find.resetCancel"
+msgstr "Pertahankan yang ada"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.titleEmphasis"
 msgstr ""
 
@@ -7247,11 +7267,6 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.identify.title"
 msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.find.scopeHint"
-msgstr "Atau ketik {keyword}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8740,6 +8755,16 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.find.resetConfirm"
+msgstr "Atur ulang dan gunakan"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.find.resetTitle"
+msgstr "Atur ulang dan gunakan game ini?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.settings.emulator.resetConfirmTitle"
 msgstr "Atur ulang pengaturan emulator?"
 
@@ -9467,11 +9492,6 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.browse.search"
 msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.find.searchGamesFor"
-msgstr "Cari game untuk {page}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

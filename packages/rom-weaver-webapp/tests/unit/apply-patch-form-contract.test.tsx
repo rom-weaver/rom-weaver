@@ -313,6 +313,16 @@ describe("ApplyPatchForm - empty mount", () => {
     expect(latestFakeWorkflow).toBeNull();
   });
 
+  it("reports that a picked game has no place once a ROM is staged", async () => {
+    const onRomSearchableChange = vi.fn();
+    const { unmount } = renderForm({ onRomSearchableChange });
+    expect(onRomSearchableChange).toHaveBeenLastCalledWith(true);
+    unmount();
+
+    renderForm({ defaultInputs: [new File(["rom"], "game.bin")], onRomSearchableChange });
+    await vi.waitFor(() => expect(onRomSearchableChange).toHaveBeenLastCalledWith(false));
+  });
+
   it("renders a startup error before constructing an ApplyWorkflow", () => {
     const { container } = renderForm({ startup: { message: "WASM boot failed", status: "error" } });
 

@@ -42,6 +42,8 @@ You can also paste a hash into the **Find games (by name/checksum), tools, docs,
 
 To limit that search to the games for one page, start your text with `identify:`, `apply:`, or `cheats:`. To search everything again, select the page label in the box, or press **Backspace** in the empty box.
 
+Apply and Cheats take a picked game only while they have no ROM and no patch or weave that says which ROM it needs. Otherwise, Find asks first: **Reset and use it** clears the page and uses the game, and **Keep what I have** changes nothing.
+
 ## Search by game name
 
 1. Select the **Identify by checksum or game name** field and enter a game name.

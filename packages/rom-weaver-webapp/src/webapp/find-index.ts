@@ -19,7 +19,6 @@ import { groupDiscReleases } from "../lib/identify/disc-set.ts";
 import type { ExpectedRomTitle } from "../lib/apply/expected-rom-lookup.ts";
 import type { RemoteEntry } from "../lib/remote/remote-directory.ts";
 import type { SearchedChecksum } from "../public/react/components/ds/rom-search-result-summary.tsx";
-import type { FindScope } from "./find-scope.ts";
 
 const logger = createLogger("find-index");
 
@@ -31,7 +30,6 @@ type FindAction =
   | { type: "title"; title: ExpectedRomTitle }
   /** One release, or the same release of each disc of a game. */
   | { type: "release"; releases: ParsedIdentifyTitleMatch[]; checksum?: SearchedChecksum | undefined }
-  | { type: "scope"; scope: FindScope }
   /** Lists ten more games; `nextId` is the first of them. */
   | { type: "more"; nextId: string }
   /** Asks what to do with a file from the visitor's server. */

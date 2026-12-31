@@ -49,7 +49,8 @@ const useScopedFind = ({
 }: {
   /** The Menu sheet or the top bar's Find is open. */
   isShellFindOpen: boolean;
-  onApplyQuery: ((result: RomLookupResult, scope: "apply" | "cheats") => void) | undefined;
+  /** MUST call `leaveFind` before it opens the page, and not at all if the reader declines. */
+  onApplyQuery: ((result: RomLookupResult, scope: "apply" | "cheats", leaveFind: () => void) => void) | undefined;
   onIdentifyQuery: ((result: RomLookupResult) => void) | undefined;
   show: (inDialog: boolean) => void;
 }) => {
@@ -75,10 +76,15 @@ const useScopedFind = ({
       if (!dialogRequest) focusMainLanding();
       return;
     }
-    closeHostDialog();
-    if (scope === "apply" || scope === "cheats") onApplyQuery?.(result, scope);
-    else onIdentifyQuery?.(result);
-    focusMainLanding();
+    const leaveFind = () => {
+      closeHostDialog();
+      focusMainLanding();
+    };
+    if (scope === "apply" || scope === "cheats") onApplyQuery?.(result, scope, leaveFind);
+    else {
+      leaveFind();
+      onIdentifyQuery?.(result);
+    }
   };
   /** What gets focus as the shell's Find closes: the field that asked, else its usual opener. */
   const returnFocusRef = (opener: RefObject<HTMLElement | null>) => (sheetRequest ? triggerRef : opener);

@@ -39,13 +39,6 @@ const splitScopeKeyword = (text: string, localizer: Localizer): { scope: FindSco
   return null;
 };
 
-/** The scopes whose page name the query is the start of. One character is too little to guess from. */
-const scopesNamed = (query: string, localizer: Localizer): FindScope[] => {
-  const typed = query.trim().toLowerCase();
-  if (typed.length < 2) return [];
-  return FIND_SCOPES.filter((scope) => scopeNames(scope, localizer).some((name) => name.startsWith(typed)));
-};
-
 const FIND_REQUEST_EVENT = "rom-weaver:find";
 
 const requestFind = (request: ScopedFindRequest) => {
@@ -59,5 +52,5 @@ const onFindRequest = (listener: (request: ScopedFindRequest) => void) => {
   return () => document.removeEventListener(FIND_REQUEST_EVENT, handle);
 };
 
-export { FIND_SCOPE_LABELS, onFindRequest, requestFind, scopesNamed, splitScopeKeyword };
+export { FIND_SCOPE_LABELS, onFindRequest, requestFind, splitScopeKeyword };
 export type { FindScope, ScopedFindRequest };

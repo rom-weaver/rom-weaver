@@ -336,6 +336,33 @@ describe("Find", () => {
     expect(onSelectTab).toHaveBeenCalledWith("weave");
   });
 
+  it.each([
+    ["apply", "patcher"],
+    ["appl", "patcher"],
+    ["identify", "identify"],
+    ["ident", "identify"],
+    ["cheats", "apply-cheats"],
+    ["chea", "apply-cheats"],
+  ])("opens the page on Enter for the typed name %s", (typed, page) => {
+    const onSelectTab = vi.fn();
+    const tabs = [
+      ...TABS,
+      { group: "roms" as const, href: "identify-rom", icon: <svg />, id: "identify", label: "Identify ROM" },
+    ];
+    const entryLinks = [{ href: "apply-cheats", icon: <svg />, id: "apply-cheats", label: "Apply cheats" }];
+    const { container } = render(
+      withSettings(<Masthead {...props} entryLinks={entryLinks} onSelectTab={onSelectTab} tabs={tabs} />),
+    );
+    fireEvent.click(container.querySelector(".topbar-find") as HTMLButtonElement);
+    fireEvent.change(findInput(container), { target: { value: typed } });
+    expect(container.querySelector(".find-chip")).toBeNull();
+    const first = container.querySelector('[role="option"]') as HTMLElement;
+    fireEvent.keyDown(findInput(container), { key: "Enter" });
+
+    expect(container.querySelector(".find-chip")).toBeNull();
+    expect([onSelectTab.mock.calls[0]?.[0], first.getAttribute("href")]).toContain(page);
+  });
+
   it("uses the guide link for a CLI-only command", () => {
     const onSelectTab = vi.fn();
     const { container, getByRole } = render(withSettings(<Masthead {...props} onSelectTab={onSelectTab} />));
@@ -495,17 +522,16 @@ describe("Find with a page chip", () => {
     expect(document.activeElement).toBe(findInput(container));
   });
 
-  it("offers a game search for a page named by part of its name", async () => {
-    identifyMocks.searchExpectedRomTitles.mockResolvedValue(titles(0));
-    const container = openFind();
-    await typeQuery(container, "c");
-    expect(container.textContent).not.toContain("Search games for Cheats");
-    await typeQuery(container, "che");
-    const offer = [...container.querySelectorAll<HTMLElement>('[role="option"]')][0] as HTMLElement;
-    expect(offer.textContent).toContain("Search games for Cheats");
-    await act(async () => fireEvent.click(offer));
-    expect(chip(container)?.textContent).toBe("Cheats");
-    expect(findInput(container).value).toBe("");
+  it("leaves focus on Find's opener when the page declines a picked game", async () => {
+    identifyMocks.searchExpectedRomTitles.mockResolvedValue([]);
+    identifyMocks.lookupExpectedRom.mockResolvedValue({ matches: [release("Game (USA)")], status: "matched" });
+    const onApplyQuery = vi.fn();
+    const container = openFind({ onApplyQuery });
+    await typeQuery(container, "apply:3337ec46");
+    await act(async () => fireEvent.click(gameOption(container, "Game (USA)")));
+
+    expect(onApplyQuery).toHaveBeenCalledOnce();
+    expect(document.activeElement).toBe(container.querySelector(".topbar-find"));
   });
 
   it("lists only games, ten at a time, with every searched word marked", async () => {
@@ -554,7 +580,11 @@ describe("Find with a page chip", () => {
     const container = openFind({ onApplyQuery, onIdentifyQuery });
     await typeQuery(container, "cheats:3337ec46");
     await act(async () => fireEvent.click(gameOption(container, "Game (USA)")));
-    expect(onApplyQuery).toHaveBeenCalledWith(expect.objectContaining({ foundBy: "checksum" }), "cheats");
+    expect(onApplyQuery).toHaveBeenCalledWith(
+      expect.objectContaining({ foundBy: "checksum" }),
+      "cheats",
+      expect.any(Function),
+    );
     expect(onIdentifyQuery).not.toHaveBeenCalled();
   });
 

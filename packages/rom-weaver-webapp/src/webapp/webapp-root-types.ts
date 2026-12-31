@@ -91,6 +91,8 @@ type WebappRootProps = {
     onRestoreDefaults: () => void;
     onCancelConfirmation: () => void;
     onConfirmConfirmation: () => void;
+    /** Asks before a picked game replaces what the Apply page holds. Resolves false to keep it. */
+    onConfirmPickReset: (scope: "apply" | "cheats") => Promise<boolean>;
     /** Resolves false to block an external link (footer GitHub/donate) when staged work would be lost. */
     onConfirmExternalNavigation: (href: string) => Promise<boolean>;
     onCreatorModifiedChange: (file: unknown) => void;

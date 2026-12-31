@@ -485,6 +485,16 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.find.scopeHint"
+#~ msgstr "Ou saisissez {keyword}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.find.searchGamesFor"
+#~ msgstr "Chercher des jeux pour {page}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ""
 
@@ -917,6 +927,11 @@ msgstr "{name}, mis à jour depuis votre dernière visite"
 #: src/presentation/localization/messages.ts
 msgid "ui.docs.andMore"
 msgstr "{names}, et plus"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.find.resetBody"
+msgstr "{page} contient déjà une ROM, ou un patch ou un weave qui indique la ROM requise. La réinitialisation efface les fichiers de la page, puis utilise le jeu choisi."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5850,6 +5865,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.find.resetCancel"
+msgstr "Garder l’existant"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.titleEmphasis"
 msgstr ""
 
@@ -7247,11 +7267,6 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.identify.title"
 msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.find.scopeHint"
-msgstr "Ou saisissez {keyword}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8740,6 +8755,16 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.find.resetConfirm"
+msgstr "Réinitialiser et l’utiliser"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.find.resetTitle"
+msgstr "Réinitialiser et utiliser ce jeu ?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.settings.emulator.resetConfirmTitle"
 msgstr "Réinitialiser les réglages de l'émulateur ?"
 
@@ -9467,11 +9492,6 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.browse.search"
 msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.find.searchGamesFor"
-msgstr "Chercher des jeux pour {page}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

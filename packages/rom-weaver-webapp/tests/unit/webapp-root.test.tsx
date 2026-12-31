@@ -46,6 +46,7 @@ const mocks = vi.hoisted(() => ({
   >[0]["onApplyQuery"],
   fetchChangelog: vi.fn(),
   mastheadFails: false,
+  onRomSearchableChange: undefined as ((searchable: boolean) => void) | undefined,
   queryOfflineReadyState: vi.fn(async () => null),
   requestEmulatorStartFromUserAction: vi.fn(),
   scheduleOfflineWarmup: vi.fn(() => () => undefined),
@@ -86,6 +87,18 @@ vi.mock("../../src/webapp/components/shell.tsx", async (importOriginal) => {
       if (mocks.mastheadFails) throw new TypeError("Failed to fetch dynamically imported module");
       mocks.onApplyQuery = props.onApplyQuery;
       return <actual.Masthead {...props} />;
+    },
+  };
+});
+
+// Lets a test report what the Apply form holds without staging files.
+vi.mock("../../src/public/react/apply-patch-form.tsx", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../src/public/react/apply-patch-form.tsx")>();
+  return {
+    ...actual,
+    ApplyPatchForm: (props: Parameters<typeof actual.ApplyPatchForm>[0]) => {
+      if (props.onRomSearchableChange) mocks.onRomSearchableChange = props.onRomSearchableChange;
+      return <actual.ApplyPatchForm {...props} />;
     },
   };
 });
@@ -359,11 +372,8 @@ describe("the workbench shell", () => {
     expect(toolLink?.getAttribute("href")).toBe("/rom-emulator");
   });
 
-  it.each(["apply", "cheats"] as const)("opens the %s page for a release Find picked for it", async (scope) => {
-    window.history.replaceState({}, "", "/identify-rom");
-    const { called } = await renderRoot({ currentView: "identify" });
-
-    act(() =>
+  const pickInFind = async (scope: "apply" | "cheats", leaveFind: () => void) => {
+    await act(async () =>
       mocks.onApplyQuery?.(
         {
           checks: { checksums: { crc32: "3610a686" } },
@@ -371,11 +381,49 @@ describe("the workbench shell", () => {
           identification: { matches: [], status: "matched" },
         },
         scope,
+        leaveFind,
       ),
     );
+  };
 
+  const expectOpened = async (scope: "apply" | "cheats", called: (name: string) => ReturnType<typeof vi.fn>) => {
     if (scope === "apply") expect(called("onSelectView")).toHaveBeenCalledWith("patcher", { leaveEntryPage: true });
     else await waitFor(() => expect(window.location.pathname).toBe("/apply-cheats"));
+  };
+
+  it.each(["apply", "cheats"] as const)("opens the %s page for a release Find picked for it", async (scope) => {
+    window.history.replaceState({}, "", "/identify-rom");
+    const { called } = await renderRoot({ currentView: "identify" });
+    const leaveFind = vi.fn();
+
+    await pickInFind(scope, leaveFind);
+
+    expect(called("onConfirmPickReset")).not.toHaveBeenCalled();
+    expect(leaveFind).toHaveBeenCalledOnce();
+    expect(called("onResetView")).not.toHaveBeenCalled();
+    await expectOpened(scope, called);
+  });
+
+  it.each(["apply", "cheats"] as const)("asks before a picked game resets the %s page", async (scope) => {
+    window.history.replaceState({}, "", "/apply-rom-patches");
+    const { called } = await renderRoot();
+    await waitFor(() => expect(mocks.onRomSearchableChange).toBeDefined());
+    act(() => mocks.onRomSearchableChange?.(false));
+    const leaveFind = vi.fn();
+
+    called("onConfirmPickReset").mockResolvedValueOnce(false);
+    await pickInFind(scope, leaveFind);
+    expect(called("onConfirmPickReset")).toHaveBeenCalledWith(scope);
+    expect(leaveFind).not.toHaveBeenCalled();
+    expect(called("onResetView")).not.toHaveBeenCalled();
+    expect(called("onSelectView")).not.toHaveBeenCalled();
+    expect(window.location.pathname).toBe("/apply-rom-patches");
+
+    called("onConfirmPickReset").mockResolvedValueOnce(true);
+    await pickInFind(scope, leaveFind);
+    expect(leaveFind).toHaveBeenCalledOnce();
+    expect(called("onResetView")).toHaveBeenCalledWith("patcher");
+    await expectOpened(scope, called);
   });
 
   it("leads with the docs and Find when a docs address is missing", async () => {

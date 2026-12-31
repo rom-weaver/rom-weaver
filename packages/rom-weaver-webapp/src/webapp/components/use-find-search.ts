@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Localizer } from "../../presentation/localization/index.ts";
 import { ROM_LOOKUP_MESSAGES, useRomLookup } from "../../public/react/use-rom-lookup.ts";
 import { type FindEntry, type FindIndex, type FindResult, gameEntries, searchFind } from "../find-index.ts";
-import { FIND_SCOPE_LABELS, type FindScope, scopesNamed, splitScopeKeyword } from "../find-scope.ts";
+import { type FindScope, splitScopeKeyword } from "../find-scope.ts";
 import { useServerFindEntries } from "../find-server.ts";
 
 /** Games Find lists beside the tools, settings and guides. */
@@ -24,16 +24,6 @@ const appEntry = (action: FindEntry["action"], id: string, label: string): FindE
   kind: "app",
   label,
 });
-
-const scopeOffers = (query: string, localizer: Localizer): FindEntry[] =>
-  scopesNamed(query, localizer).map((scope) => ({
-    ...appEntry(
-      { scope, type: "scope" },
-      `scope:${scope}`,
-      localizer.message("ui.find.searchGamesFor", { page: localizer.message(FIND_SCOPE_LABELS[scope]) }),
-    ),
-    hint: localizer.message("ui.find.scopeHint", { keyword: `${scope}:` }),
-  }));
 
 /** The shown games, then "Show more" while some are left. */
 const gameRows = (games: readonly FindEntry[], count: number, localizer: Localizer): FindEntry[] => {
@@ -148,11 +138,7 @@ const useFindSearch = ({
   const results = useMemo((): FindResult[] => {
     if (gamesOnly) return asResults(gameRows(games, limit, localizer));
     if (!showResults) return [];
-    return [
-      ...asResults(scopeOffers(query, localizer)),
-      ...searchFind(index, query),
-      ...asResults([...serverEntries, ...visibleGames]),
-    ];
+    return [...searchFind(index, query), ...asResults([...serverEntries, ...visibleGames])];
   }, [games, gamesOnly, index, limit, localizer, query, serverEntries, showResults, visibleGames]);
   const note = gamesOnly ? gameNote(lookup, query, visibleGames.length, localizer) : "";
 

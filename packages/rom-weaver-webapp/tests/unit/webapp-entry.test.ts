@@ -772,6 +772,24 @@ describe("confirmation dialog", () => {
     await expect(confirmed).resolves.toBe(false);
   });
 
+  it("asks before a picked game resets the page, naming it", async () => {
+    await loadWebapp();
+
+    const confirmed = latest().actions.onConfirmPickReset("cheats");
+    await flush();
+    expect(latest().confirmationDialog).toMatchObject({
+      cancelLabel: "Keep what I have",
+      confirmLabel: "Reset and use it",
+      message:
+        "Cheats already has a ROM, or a patch or weave that says which ROM it needs. Resetting clears the files on the page, then uses the game you picked.",
+      open: true,
+      title: "Reset and use this game?",
+    });
+
+    latest().actions.onConfirmConfirmation();
+    await expect(confirmed).resolves.toBe(true);
+  });
+
   it("lets an external navigation through when nothing is staged", async () => {
     await loadWebapp();
 

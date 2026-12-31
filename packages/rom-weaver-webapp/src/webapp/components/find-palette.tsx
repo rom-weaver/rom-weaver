@@ -64,8 +64,7 @@ const getMovedIndex = (key: string, activeIndex: number, count: number): number 
 };
 
 /** Rows that change what Find lists, so it stays open and keeps the keyboard up. */
-const staysInFind = ({ action }: FindEntry) =>
-  action.type === "title" || action.type === "scope" || action.type === "more";
+const staysInFind = ({ action }: FindEntry) => action.type === "title" || action.type === "more";
 
 /** Keeps focus, and so the on-screen keyboard, on the box while a control is pressed. */
 const keepFocus = (event: React.MouseEvent) => event.preventDefault();
@@ -357,10 +356,6 @@ const refineList = (action: FindAction, { find, inputRef, setActiveEntryId }: Ac
   setActiveEntryId(action.type === "more" ? action.nextId : null);
   if (action.type === "title") void find.lookup.chooseTitle(action.title);
   else if (action.type === "more") find.showMore();
-  else if (action.type === "scope") {
-    find.setScope(action.scope);
-    find.search("");
-  }
   inputRef.current?.focus();
 };
 
@@ -586,7 +581,6 @@ const FindPalette = ({
   const { activeIndex, setActiveEntryId } = useActiveRow(results, listId, open);
   useKeyboardReturn(inputRef, open);
   useGuideRoutes(open && hasQuery && index.guides.length === 0, setIndex);
-  usePickDelivery(lookup.result, { onClose, onPick, scope });
   useStandaloneDismiss({ embedded, inputRef, onClose, open, paletteRef, triggerRef });
 
   const close = () => {
@@ -596,6 +590,9 @@ const FindPalette = ({
     // A field behind the Menu sheet takes no focus until the closed sheet commits.
     queueMicrotask(focusTrigger);
   };
+  // Closing with focus on the opener gives a prompt about the pick somewhere to hand focus back to.
+  usePickDelivery(lookup.result, { onClose: close, onPick, scope });
+
   const leave = () => {
     onClose();
     onLeave?.();

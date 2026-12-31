@@ -56,6 +56,7 @@ import {
 import { captureShellClicks, replayShellClicks, replayShellSelections } from "./shell-click-replay.ts";
 import { getUnloadConfirmationMessageId, shouldWarnBeforeUnload } from "./unload-guard.ts";
 import { readUrlSessionRequest } from "./url-session/url-session-request.ts";
+import { FIND_SCOPE_LABELS } from "./find-scope.ts";
 import { createWebappRootController } from "./webapp-controller.ts";
 import { readPwaState } from "./components/shell.tsx";
 import { getSoftNavigationUrl } from "./soft-navigation.ts";
@@ -182,6 +183,17 @@ function requestAgentApproval(description: string) {
   return new Promise<boolean>((resolve) => {
     resolvePendingAgentApproval = resolve;
     renderWebappRootIfReady();
+  });
+}
+
+function confirmPickReset(scope: "apply" | "cheats") {
+  const localizer = getAppLocalizer();
+  return requestConfirmation({
+    cancelLabel: localizer.message("ui.find.resetCancel"),
+    confirmLabel: localizer.message("ui.find.resetConfirm"),
+    level: "discard",
+    message: localizer.message("ui.find.resetBody", { page: localizer.message(FIND_SCOPE_LABELS[scope]) }),
+    title: localizer.message("ui.find.resetTitle"),
   });
 }
 
@@ -658,6 +670,7 @@ const renderWebappRoot = (): undefined => {
       },
       onAccentChange: (accent) => webappController.setAccent(accent),
       onConfirmConfirmation: () => closeConfirmationDialog(true),
+      onConfirmPickReset: confirmPickReset,
       onConfirmExternalNavigation: async () => {
         const navigationGuardState = getNavigationGuardState();
         if (!shouldWarnBeforeUnload(navigationGuardState)) return true;

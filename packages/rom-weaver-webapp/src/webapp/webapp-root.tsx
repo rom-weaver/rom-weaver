@@ -1451,21 +1451,6 @@ function WebappRoot({
     applyRomLookupIdRef.current += 1;
     setApplyRomLookupRequest({ id: applyRomLookupIdRef.current, result });
   }, []);
-  const openApplyLookup = useCallback(
-    (result: RomLookupResult, scope: "apply" | "cheats") => {
-      // The cheats page has its own address; the document's soft navigation opens it.
-      if (scope === "cheats") {
-        const link = document.createElement("a");
-        link.href = appPathHref("apply-cheats", resolvedAssetBaseUrl);
-        document.body.append(link);
-        link.click();
-        link.remove();
-      } else handleSelectTab("patcher");
-      carryIdentifyResultToApply(result);
-    },
-    [carryIdentifyResultToApply, handleSelectTab, resolvedAssetBaseUrl],
-  );
-
   const planOpenViewClaim = useCallback(
     (names: readonly { name: string }[]) => (notFound ? null : planFileClaim(state.currentView, names)),
     [notFound, state.currentView],
@@ -1603,6 +1588,29 @@ function WebappRoot({
       }
     },
     [actions, markApplyEmpty],
+  );
+  /** False while the mounted Apply form could only drop a game picked elsewhere. */
+  const applyTakesPickRef = useRef(true);
+  const onRomSearchableChange = useCallback((searchable: boolean) => {
+    applyTakesPickRef.current = searchable;
+  }, []);
+  const openApplyLookup = useCallback(
+    async (result: RomLookupResult, scope: "apply" | "cheats", leaveFind: () => void) => {
+      const needsReset = !applyTakesPickRef.current;
+      if (needsReset && !(await actions.onConfirmPickReset(scope))) return;
+      leaveFind();
+      if (needsReset) handleStartOverView("patcher");
+      // The cheats page has its own address; the document's soft navigation opens it.
+      if (scope === "cheats") {
+        const link = document.createElement("a");
+        link.href = appPathHref("apply-cheats", resolvedAssetBaseUrl);
+        document.body.append(link);
+        link.click();
+        link.remove();
+      } else handleSelectTab("patcher");
+      carryIdentifyResultToApply(result);
+    },
+    [actions, carryIdentifyResultToApply, handleSelectTab, handleStartOverView, resolvedAssetBaseUrl],
   );
   const settingsDraft = state.draftSettings as Parameters<typeof getSettingsUiState>[0];
   const settingsProps = {
@@ -1777,6 +1785,7 @@ function WebappRoot({
                           onSettingsChange={actions.onPatcherSettingsChange}
                           pageDrop={pageDropFor("patcher")}
                           romLookupRequest={applyRomLookupRequest}
+                          onRomSearchableChange={onRomSearchableChange}
                           startup={state.startup}
                         />,
                       )}

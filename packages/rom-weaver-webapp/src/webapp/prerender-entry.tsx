@@ -31,6 +31,7 @@ const createPrerenderActions = (): WebappRootProps["actions"] => ({
   onCancelConfirmation: noop,
   onCloseSettings: noop,
   onConfirmConfirmation: noop,
+  onConfirmPickReset: async () => false,
   onConfirmExternalNavigation: () => Promise.resolve(true),
   onCreatorModifiedChange: noop,
   onCreatorOriginalChange: noop,

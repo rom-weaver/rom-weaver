@@ -622,6 +622,7 @@ function ApplyWorkflowFormView({
   dropError = null,
   pendingDrops: stagedDrops = [],
   romLookupRequest,
+  onRomSearchableChange,
   startup = { message: "", status: "ready" },
 }: {
   combinedPatch?: ReturnType<typeof useCombinedPatch>;
@@ -679,6 +680,7 @@ function ApplyWorkflowFormView({
   dropError?: DropError | null;
   pendingDrops?: PendingDrop[];
   romLookupRequest?: RomLookupResultRequest;
+  onRomSearchableChange?: ((searchable: boolean) => void) | undefined;
   startup?: StartupState;
 }) {
   const uiController = controllers.ui;
@@ -770,6 +772,7 @@ function ApplyWorkflowFormView({
     });
   const expectedRomIdentification = useExpectedRomIdentification(identifiableChecks, awaitsRom);
   const { clearManualRomLookup, manualRomLookup, romLookup } = useManualRomLookup(canSearchRom, romLookupRequest);
+  useEffect(() => onRomSearchableChange?.(canSearchRom), [canSearchRom, onRomSearchableChange]);
   const romExpectation = resolveRomExpectation({
     awaitsDeclaredRom,
     expectedRomChecks,

@@ -659,6 +659,16 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.find.scopeHint"
+#~ msgstr "Ou digite {keyword}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.find.searchGamesFor"
+#~ msgstr "Buscar jogos para {page}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", uma extensão de saída. O seletor de formato já adiciona a extensão; remova-a para evitar um nome duplicado."
 
@@ -1091,6 +1101,11 @@ msgstr "{name}, atualizado desde a sua última visita"
 #: src/presentation/localization/messages.ts
 msgid "ui.docs.andMore"
 msgstr "{names} e mais"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.find.resetBody"
+msgstr "{page} já tem uma ROM, ou um patch ou weave que informa qual ROM é necessária. Redefinir apaga os arquivos da página e usa o jogo escolhido."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6024,6 +6039,11 @@ msgstr "Manter a deste aparelho"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.find.resetCancel"
+msgstr "Manter o que tenho"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.titleEmphasis"
 msgstr "Mantenha seus arquivos no seu dispositivo."
 
@@ -7421,11 +7441,6 @@ msgstr "ou solte os arquivos aqui"
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.identify.title"
 msgstr "Ou identifique sua ROM original"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.find.scopeHint"
-msgstr "Ou digite {keyword}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8914,6 +8929,16 @@ msgstr "Redefinir tudo"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.find.resetConfirm"
+msgstr "Redefinir e usar"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.find.resetTitle"
+msgstr "Redefinir e usar este jogo?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.settings.emulator.resetConfirmTitle"
 msgstr "Redefinir as configurações do emulador?"
 
@@ -9641,11 +9666,6 @@ msgstr "Buscar ROM hacks"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.browse.search"
 msgstr "Pesquisar jogos"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.find.searchGamesFor"
-msgstr "Buscar jogos para {page}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

@@ -2830,6 +2830,14 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.env.thread": msg({ id: "ui.env.thread", message: "thread" }),
   "ui.find.empty": msg({ id: "ui.find.empty", message: "Nothing matches" }),
   "ui.find.exactMatch": msg({ id: "ui.find.exactMatch", message: "Exact match" }),
+  "ui.find.resetTitle": msg({ id: "ui.find.resetTitle", message: "Reset and use this game?" }),
+  "ui.find.resetBody": msg({
+    id: "ui.find.resetBody",
+    message:
+      "{page} already has a ROM, or a patch or weave that says which ROM it needs. Resetting clears the files on the page, then uses the game you picked.",
+  }),
+  "ui.find.resetCancel": msg({ id: "ui.find.resetCancel", message: "Keep what I have" }),
+  "ui.find.resetConfirm": msg({ id: "ui.find.resetConfirm", message: "Reset and use it" }),
   "ui.find.weaveHint": msg({
     id: "ui.find.weaveHint",
     message: "Build patch weaves and optionally apply them.",
@@ -2856,8 +2864,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.find.kindTool": msg({ id: "ui.find.kindTool", message: "Tool" }),
   "ui.find.clearOrClose": msg({ id: "ui.find.clearOrClose", message: "Clear search or go back" }),
   "ui.find.removeScope": msg({ id: "ui.find.removeScope", message: "Remove {page}" }),
-  "ui.find.scopeHint": msg({ id: "ui.find.scopeHint", message: "Or type {keyword}" }),
-  "ui.find.searchGamesFor": msg({ id: "ui.find.searchGamesFor", message: "Search games for {page}" }),
   "ui.find.showMore": msg({ id: "ui.find.showMore", message: "Show more" }),
   "ui.find.typeGame": msg({ id: "ui.find.typeGame", message: "Type a game name or checksum" }),
   "ui.find.label": msg({ id: "ui.find.label", message: "Find" }),

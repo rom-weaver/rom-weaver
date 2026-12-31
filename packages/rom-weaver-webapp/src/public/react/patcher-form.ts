@@ -114,6 +114,8 @@ type ApplyPatchFormProps = {
   defaultSettings?: ApplyPatchFormSettings;
   pageDrop?: PageFileDrop | null;
   romLookupRequest?: RomLookupResultRequest;
+  /** Reports whether the form can use a game picked elsewhere: no ROM staged and none declared. */
+  onRomSearchableChange?: (searchable: boolean) => void;
   disabled?: boolean;
   threads?: number | string;
   containerInputsEnabled?: boolean;

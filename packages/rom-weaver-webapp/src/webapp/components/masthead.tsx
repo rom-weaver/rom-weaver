@@ -253,7 +253,7 @@ const Masthead = ({
   /** Find's deep link into one settings field; falls back to plain Settings. */
   onOpenSettingsField?: (fieldId: string) => void;
   /** Send a game picked in Find to Apply's or the cheats page's missing ROM. */
-  onApplyQuery?: (result: RomLookupResult, scope: "apply" | "cheats") => void;
+  onApplyQuery?: (result: RomLookupResult, scope: "apply" | "cheats", leaveFind: () => void) => void;
   /** Send a game picked in Find to the Identify workflow. */
   onIdentifyQuery?: (result: RomLookupResult) => void;
   serviceWorkerStatus?: ServiceWorkerStatus | null;
