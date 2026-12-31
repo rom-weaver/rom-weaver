@@ -22,6 +22,21 @@ const canRetryStart = ({ kind, refused }: PlayerMessage) => FAILURE_KINDS.has(St
 /** The frame's messages for a player that ended for good, unless `canRetryStart` says otherwise. */
 const END_KINDS = new Set(["core-error", "player-crashed", "player-failed"]);
 
+/** What one try has said so far. */
+type TryState = { ended: boolean; failed: boolean; started: boolean };
+
+/** Notes what the frame says. True for its first failure: more than one script in the frame can report the same one. */
+const isNewFailure = (state: TryState, data: PlayerMessage) => {
+  if (data.kind === "game-started") state.started = true;
+  if (!canRetryStart(data)) {
+    if (END_KINDS.has(String(data.kind))) state.ended = true;
+    return false;
+  }
+  if (state.failed || state.ended) return false;
+  state.failed = true;
+  return true;
+};
+
 /** Whether the player in `frame` is the last one that starts by itself. */
 const isLastStart = (frame: HTMLIFrameElement | null) => frame?.dataset.startAttempt === "2";
 
@@ -64,26 +79,17 @@ const useStartupRecovery = ({
   const latest = useLatestRef({ details, localizer, showToast });
   useEffect(() => {
     let current = true;
-    let started = false;
-    // More than one script in the frame can report the same failure.
-    let failed = false;
-    let ended = false;
+    const state: TryState = { ended: false, failed: false, started: false };
     const onMessage = (event: MessageEvent) => {
       const data = readPlayerMessage(event, iframeRef.current, saveId);
       if (!data) return;
-      if (data.kind === "game-started") started = true;
       if (data.kind === "game-started" && attempt === 2)
         latest.current.showToast(latest.current.localizer.message("ui.player.startedWithDefaults"));
-      if (!canRetryStart(data)) {
-        if (END_KINDS.has(String(data.kind))) ended = true;
-        return;
-      }
-      if (failed || ended) return;
-      failed = true;
+      if (!isNewFailure(state, data)) return;
       const failure = { ...latest.current.details, attempt, loadingText: data.loadingText, reason: data.reason };
       void recover(failure, attempt, latest.current.showToast, latest.current.localizer).then(() => {
         // A slow load can still start while the emulator files are checked.
-        if (current && !started && !ended && attempt < 2) setRecovery({ attempt: attempt === 0 ? 1 : 2, playerKey });
+        if (current && !state.started && !state.ended && attempt < 2) setRecovery({ attempt: attempt === 0 ? 1 : 2, playerKey });
       });
     };
     window.addEventListener("message", onMessage);
