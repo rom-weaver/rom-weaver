@@ -39,7 +39,6 @@ it("offers to try a patch again once Apply is cleared", async () => {
   const controller = createWebappRootController({
     onApplySettings: noop,
     onCreatorViewRequested: () => true,
-    onFocusField: noop,
     onLocalizationChange: noop,
     storage: undefined,
   });

@@ -77,7 +77,7 @@ type WebappRootProps = {
     onStartGuide: (guide: GuidedSample) => void;
     onSelectView: (view: WebappView, options?: { leaveEntryPage: boolean }) => void;
     onDetailedViewEnabledChange: (enabled: boolean) => void;
-    /** Masthead quick pickers commit straight to settings - no draft, no Save. */
+    /** Masthead quick pickers commit straight to settings. */
     onAccentChange: (accent: string) => void;
     onLanguageChange: (language: string) => void;
     onDraftChange: (field: string, value: string | boolean) => void;
@@ -89,7 +89,6 @@ type WebappRootProps = {
     onCloseSettings: () => void;
     onReloadUpdate: () => void;
     onRestoreDefaults: () => void;
-    onSaveClose: () => void;
     onCancelConfirmation: () => void;
     onConfirmConfirmation: () => void;
     /** Resolves false to block an external link (footer GitHub/donate) when staged work would be lost. */

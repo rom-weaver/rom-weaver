@@ -790,7 +790,6 @@ const hasPendingChanges = (state: WebappRootProps["state"]) =>
     convertActive: state.convertSession?.active ?? false,
     saveEditorActive: state.saveEditorSession?.active ?? false,
     trimState: state.trimSession,
-    webappState: state,
   });
 
 /** The cheat page owns its mode; elsewhere a `?mode=` request picks it. */
@@ -1061,6 +1060,7 @@ function WebappRoot({
     };
   }, [notFound, state.currentView, threads]);
   const {
+    changeSetting,
     closeDialog,
     closeDialogForNavigation,
     handleDialogTabChange,
@@ -1073,7 +1073,6 @@ function WebappRoot({
     openStorageTab,
     preloadLogDialog,
     preloadSettingsPanel,
-    saveSettings,
     settingsFocusHint,
   } = useUnifiedDialog(actions, state);
   // A backup the dialog closed on before Saves & storage mounted MUST NOT import on a later visit.
@@ -1908,7 +1907,6 @@ function WebappRoot({
                       handleSelectTab(id);
                     }}
                     onRestoreDefaults={actions.onRestoreDefaults}
-                    onSaveSettings={saveSettings}
                     onTabChange={handleDialogTabChange}
                     open={logOpen}
                     serviceWorkerStatus={serviceWorkerCache.serviceWorkerStatus}
@@ -1933,10 +1931,10 @@ function WebappRoot({
                           <SettingsPanel
                             draftSettings={state.draftSettings as Parameters<typeof getSettingsUiState>[0]}
                             onDraftChange={(field, value) =>
-                              // The accent previews and persists at once, like the theme; the rest wait for Save.
+                              // The accent fades to its new color, like the theme.
                               field === "accent" && typeof value === "string"
                                 ? runAppearanceTransition(() => actions.onAccentChange(value), "accent")
-                                : actions.onDraftChange(field, value)
+                                : changeSetting(field, value)
                             }
                             uiState={getSettingsUiState(
                               state.draftSettings as Parameters<typeof getSettingsUiState>[0],

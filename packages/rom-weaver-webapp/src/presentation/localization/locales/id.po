@@ -3500,6 +3500,21 @@ msgstr "Bawaan"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.settings.resetTitle"
+msgstr "Reset pengaturan?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.settings.resetConfirm"
+msgstr "Reset pengaturan"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.settings.resetBody"
+msgstr "Tema, warna aksen, dan pengaturan di sini kembali ke bawaan. Pengaturan emulator dan server tidak berubah."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.delete"
 msgstr ""
 
@@ -3687,11 +3702,6 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.confirm.discardConfirm"
 msgstr "Buang perubahan"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.confirm.discardTitle"
-msgstr "Buang perubahan pengaturan?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8900,11 +8910,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.settings.save"
-msgstr "Simpan"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.cheats.saveAsPatch"
 msgstr ""
 
@@ -9452,6 +9457,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.settings.title"
 msgstr "Pengaturan"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.settings.sections"
+msgstr "Bagian pengaturan"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10606,7 +10616,7 @@ msgstr "Tema"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.console.settingsDescription"
-msgstr ""
+msgstr "Perubahan langsung disimpan."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11887,16 +11897,6 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.wrongRom.anywayOn"
 msgstr "Anda memilih untuk tetap menambal. Game mungkin tidak dapat dimulai atau rusak nanti."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.confirm.discardBody"
-msgstr "Anda memiliki perubahan pengaturan yang belum disimpan. Tutup pengaturan dan buang perubahan?"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.confirm.reloadSettings"
-msgstr "Anda memiliki perubahan pengaturan yang belum disimpan. Muat ulang dan hilangkan perubahan?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

@@ -10,7 +10,6 @@ import {
   MonitorCheck,
   RefreshCw,
   RotateCcw,
-  Save,
   ScrollText,
   Settings,
   Trash2,
@@ -57,6 +56,7 @@ import { isReactWebappDevelopmentMode } from "../development-defaults.ts";
 import { setAdvancedSettings, useAdvancedSettings } from "../advanced-settings.ts";
 import { ADVANCED_SETTINGS_FIELDS, SETTINGS_FIELD_ID_TO_KEY } from "../settings/settings-state.ts";
 import { EmulatorSavesPanel, type EmulatorSaveImportRequest } from "./emulator-saves-panel.tsx";
+import { SettingsSectionList, useSettingsSections } from "./settings-sections.tsx";
 import { KeptRomsPanel } from "../../public/react/kept-roms-panel.tsx";
 import { LocalFolderPanel } from "../../public/react/local-folder-panel.tsx";
 import {
@@ -825,6 +825,7 @@ const ConsoleNav = ({
   offlinePercent,
   onSelect,
   runtimeState,
+  settingsSections,
   tab,
 }: {
   advanced: boolean;
@@ -832,6 +833,8 @@ const ConsoleNav = ({
   offlinePercent: number | null;
   onSelect: (tab: LogDialogTab) => void;
   runtimeState: RuntimeState;
+  /** The open Settings tab's groups; the stylesheet places them right under its tab. */
+  settingsSections: ReactNode;
   tab: LogDialogTab;
 }) => {
   const tabsRef = useRef<HTMLDivElement | null>(null);
@@ -878,6 +881,7 @@ const ConsoleNav = ({
           );
         })}
       </div>
+      {settingsSections}
       <div className="console-nav-foot">
         <AdvancedSwitch advanced={advanced} id="console-advanced-desktop" localizer={localizer} />
         <span className="console-build">{`v${APP_VERSION}`}</span>
@@ -886,49 +890,28 @@ const ConsoleNav = ({
   );
 };
 
-/**
- * Save/restore for the settings tab, in the head beside the close button;
- * absent handlers drop their buttons. On a phone Save floats over the panel
- * instead (dialogs.css), so it needs no bar of its own.
- */
+/** Restores the defaults from the settings tab's head, beside the close button; absent without a handler. */
 const SettingsHeadActions = ({
   localizer,
   onRestoreDefaults,
-  onSaveSettings,
 }: {
   localizer: Localizer;
   onRestoreDefaults?: () => void;
-  onSaveSettings?: () => void;
-}) => {
-  if (!(onRestoreDefaults || onSaveSettings)) return null;
-  return (
+}) =>
+  onRestoreDefaults ? (
     <div className="console-head-actions settings-actions">
-      {onRestoreDefaults ? (
-        <button
-          aria-label={localizer.message("ui.settings.defaults")}
-          className="btn ghost settings-defaults"
-          onClick={onRestoreDefaults}
-          title={localizer.message("ui.settings.defaults")}
-          type="button"
-        >
-          <RotateCcw aria-hidden="true" />
-          <span className="bl">{localizer.message("ui.settings.defaults")}</span>
-        </button>
-      ) : null}
-      {onSaveSettings ? (
-        <button
-          className="btn primary settings-save"
-          onClick={onSaveSettings}
-          title={localizer.message("ui.settings.save")}
-          type="button"
-        >
-          <Save aria-hidden="true" />
-          <span className="bl">{localizer.message("ui.settings.save")}</span>
-        </button>
-      ) : null}
+      <button
+        aria-label={localizer.message("ui.settings.defaults")}
+        className="btn ghost settings-defaults"
+        onClick={onRestoreDefaults}
+        title={localizer.message("ui.settings.defaults")}
+        type="button"
+      >
+        <RotateCcw aria-hidden="true" />
+        <span className="bl">{localizer.message("ui.settings.defaults")}</span>
+      </button>
     </div>
-  );
-};
+  ) : null;
 
 /** Current-vs-previous session switch; only shown when a previous session exists. */
 const LogViewToggle = ({
@@ -1659,7 +1642,6 @@ const ConsoleHead = ({
   localizer,
   onClose,
   onRestoreDefaults,
-  onSaveSettings,
   showingExport,
   showingPrevious,
   tab,
@@ -1670,7 +1652,6 @@ const ConsoleHead = ({
   localizer: Localizer;
   onClose: () => void;
   onRestoreDefaults?: () => void;
-  onSaveSettings?: () => void;
   showingExport: boolean;
   showingPrevious: boolean;
   tab: LogDialogTab;
@@ -1683,13 +1664,7 @@ const ConsoleHead = ({
       <p className="console-description">{localizer.message(TAB_DESCRIPTIONS[tab])}</p>
     </div>
     <AdvancedSwitch advanced={advanced} id="console-advanced-phone" localizer={localizer} />
-    {tab === "settings" ? (
-      <SettingsHeadActions
-        localizer={localizer}
-        onRestoreDefaults={onRestoreDefaults}
-        onSaveSettings={onSaveSettings}
-      />
-    ) : null}
+    {tab === "settings" ? <SettingsHeadActions localizer={localizer} onRestoreDefaults={onRestoreDefaults} /> : null}
     {showingExport ? (
       <LogExportActions
         copyFeedback={copyFeedback}
@@ -1732,7 +1707,6 @@ const LogDialog = ({
   licensesHref,
   onOpenWhatsNew,
   onRestoreDefaults,
-  onSaveSettings,
   onTabChange,
   serviceWorkerStatus,
   offlineProgress = null,
@@ -1761,7 +1735,6 @@ const LogDialog = ({
   /** Opens the What's New page, which owns the full changelog. */
   onOpenWhatsNew?: () => void;
   onRestoreDefaults?: () => void;
-  onSaveSettings?: () => void;
   onTabChange?: (tab: LogDialogTab) => void;
   serviceWorkerStatus?: ServiceWorkerStatus | null;
   offlineProgress?: OfflineWarmupDisplayProgress | null;
@@ -1807,7 +1780,10 @@ const LogDialog = ({
     },
     [onTabChange],
   );
-  useSettingsFieldFocus(open && tab === "settings", settingsFocusHint);
+  const settingsOpen = open && tab === "settings";
+  useSettingsFieldFocus(settingsOpen, settingsFocusHint);
+  const settingsBodyRef = useRef<HTMLDivElement | null>(null);
+  const settingsSections = useSettingsSections(settingsBodyRef, settingsOpen);
   const runtimeState =
     previewRuntimeState ?? resolveRuntimeState(serviceWorkerStatus, updateReady, offlineProgress, offlineCopyEnabled);
   const offlineCopy = useSyncExternalStore(subscribeOfflineCopyState, getOfflineCopyState, getInitialOfflineCopyState);
@@ -2008,6 +1984,9 @@ const LogDialog = ({
           offlinePercent={installPercent(runtimeState, offlineProgress)}
           onSelect={selectTab}
           runtimeState={runtimeState}
+          settingsSections={
+            <SettingsSectionList className="console-sections" localizer={localizer} {...settingsSections} />
+          }
           tab={tab}
         />
         <section aria-labelledby="console-pane-title" className="console-pane">
@@ -2018,20 +1997,24 @@ const LogDialog = ({
             localizer={localizer}
             onClose={onClose}
             onRestoreDefaults={onRestoreDefaults}
-            onSaveSettings={onSaveSettings}
             showingExport={showingExport}
             showingPrevious={showingPrevious}
             tab={tab}
           />
           {tab === "settings" ? (
-            <div
-              aria-labelledby="logtab-settings"
-              className="dlg-body settings-body"
-              id="logpanel-settings"
-              role="tabpanel"
-            >
-              {settingsPanel}
-            </div>
+            <>
+              {/* Phone only: the sidebar's section list, along the top. */}
+              <SettingsSectionList className="settings-sections-bar" localizer={localizer} {...settingsSections} />
+              <div
+                aria-labelledby="logtab-settings"
+                className="dlg-body settings-body"
+                id="logpanel-settings"
+                ref={settingsBodyRef}
+                role="tabpanel"
+              >
+                {settingsPanel}
+              </div>
+            </>
           ) : null}
           {tab === "offline" ? (
             <OfflinePanel
