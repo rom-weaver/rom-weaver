@@ -65,12 +65,12 @@ const auditDialogKeyboard = async (page, trigger, dialog) => {
   await expect(trigger).toBeFocused();
 };
 
-const auditDirtySettings = async (page, trigger, dialog) => {
+const auditSettingsChanges = async (page, trigger, dialog) => {
   const openSettings = async () => {
     await tabTo(page, trigger);
     await page.keyboard.press("Enter");
   };
-  const confirmation = page.getByRole("dialog", { name: "Discard settings changes?", exact: true });
+  const confirmation = page.getByRole("dialog", { name: "Reset settings?", exact: true });
   const detailed = page.locator("#settings-detailed-view-enabled");
   const stagedFile = page.locator("#rom-weaver-list-input-stack");
   await page.locator("#rom-weaver-input-file-unified").setInputFiles({
@@ -80,53 +80,52 @@ const auditDirtySettings = async (page, trigger, dialog) => {
   });
   await expect(stagedFile).toContainText("settings-retained.bin");
   for (const method of ["Close", "Escape", "Back"]) {
-    process.stdout.write(`CHECK dirty Settings recovery: ${method}\n`);
+    process.stdout.write(`CHECK Settings changes survive ${method}\n`);
     await openSettings();
     const saved = await detailed.isChecked();
     await detailed.setChecked(!saved);
     // Phone widths also show the dock Close slot; the header X comes first in the DOM.
-    const close = dialog.getByRole("button", { name: "Close", exact: true }).first();
-    if (method === "Close") await close.click();
+    if (method === "Close") await dialog.getByRole("button", { name: "Close", exact: true }).first().click();
     else if (method === "Escape") await page.keyboard.press("Escape");
     else await page.goBack();
-    await expect(confirmation).toBeVisible();
-    await expectFocusInside(confirmation);
-    await expect(confirmation.getByRole("button", { name: "Keep editing" })).toBeVisible();
-    await tabTo(page, confirmation.getByRole("button", { name: "Keep editing" }));
-    await page.keyboard.press("Enter");
-    await expect(confirmation).toBeHidden();
-    await expect(dialog).toBeVisible();
-    await expect(detailed).toBeChecked({ checked: !saved });
-    await expect(page).toHaveURL(/#console-settings$/);
-    await expectFocusInside(dialog);
-
-    // Safari does not focus buttons on pointer clicks. Establish the keyboard
-    // opener explicitly before asserting that cancellation returns focus to it.
-    await tabTo(page, close);
-    await page.keyboard.press("Enter");
-    await expect(confirmation).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(confirmation).toBeHidden();
-    await expect(dialog).toBeVisible();
-    await expect(close).toBeFocused();
-
-    // Back must still ask after cancelling the first request.
-    await page.goBack();
-    await expect(confirmation).toBeVisible();
-    await confirmation.getByRole("button", { name: "Discard changes" }).click();
     await expect(dialog).toBeHidden();
+    await expect(confirmation).toBeHidden();
     await expect(page).not.toHaveURL(/#console-/);
     await expect(trigger).toBeFocused();
     await expect(stagedFile).toContainText("settings-retained.bin");
     await openSettings();
-    await expect(detailed).toBeChecked({ checked: saved });
-    await close.click();
+    await expect(detailed).toBeChecked({ checked: !saved });
+    await dialog.getByRole("button", { name: "Close", exact: true }).first().click();
     await expect(dialog).toBeHidden();
     await expect(page).not.toHaveURL(/#console-/);
   }
 
+  process.stdout.write("CHECK Settings Defaults question\n");
   await openSettings();
-  await expect(dialog).toContainText("Theme and accent apply immediately. Other settings apply when you save.");
+  await detailed.setChecked(true);
+  const defaults = dialog.getByRole("button", { name: "Defaults", exact: true });
+  await tabTo(page, defaults);
+  await page.keyboard.press("Enter");
+  await expect(confirmation).toBeVisible();
+  await expectFocusInside(confirmation);
+  await page.keyboard.press("Escape");
+  await expect(confirmation).toBeHidden();
+  await expect(dialog).toBeVisible();
+  await expect(defaults).toBeFocused();
+  await expect(detailed).toBeChecked();
+  await page.keyboard.press("Enter");
+  await tabTo(page, confirmation.getByRole("button", { name: "Reset settings", exact: true }));
+  await page.keyboard.press("Enter");
+  await expect(confirmation).toBeHidden();
+  await expect(dialog).toBeVisible();
+  await expectFocusInside(dialog);
+  await expect(detailed).not.toBeChecked();
+  await dialog.getByRole("button", { name: "Close", exact: true }).first().click();
+  await expect(dialog).toBeHidden();
+  await expect(page).not.toHaveURL(/#console-/);
+
+  await openSettings();
+  await expect(dialog).toContainText("Changes save as you make them.");
   await dialog.getByRole("button", { name: "Dark", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await dialog.getByRole("button", { name: "Close", exact: true }).first().click();
@@ -173,8 +172,7 @@ export const runAccessibleNavigationAudit = async (createContext, baseUrl) => {
       await page.keyboard.press("Enter");
       await expect(settingsDialog).toBeVisible();
       await expect.poll(() => settingsDialog.ariaSnapshot()).toMatch(/- heading "Settings" \[level=2\]/);
-      await expect(settingsDialog.getByRole("button", { name: "Save", exact: true })).toHaveCount(1);
-      await tabTo(page, settingsDialog.getByRole("button", { name: "Save", exact: true }));
+      await tabTo(page, settingsDialog.getByRole("button", { name: "Close", exact: true }).first());
       await page.keyboard.press("Enter");
       await expect(settingsDialog).toBeHidden();
       await expect(page).not.toHaveURL(/#console-/);
@@ -197,9 +195,9 @@ export const runAccessibleNavigationAudit = async (createContext, baseUrl) => {
       const input = page.locator("#rom-weaver-input-file-unified");
       await expect(input).toHaveAccessibleName("Drop or click to add ROMs, patches, weaves, or archives");
       await chooseFilesByKeyboard(page, input, []);
-      await auditDirtySettings(page, settings, settingsDialog);
+      await auditSettingsChanges(page, settings, settingsDialog);
       process.stdout.write(
-        `PASS accessible navigation (${viewport.width}px: skip link, dialog names/focus, keyboard file picker, dirty Settings recovery)\n`,
+        `PASS accessible navigation (${viewport.width}px: skip link, dialog names/focus, keyboard file picker, Settings changes)\n`,
       );
     } finally {
       await context.close();

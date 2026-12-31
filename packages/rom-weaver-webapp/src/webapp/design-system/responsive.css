@@ -173,40 +173,21 @@
   .rw-app .log-dlg .log-actions-head {
     display: none;
   }
+  /* The close button's box beside it, with the same invisible touch halo. */
   .rw-app .log-dlg .console-head-actions .settings-defaults {
-    inline-size: 36px;
-    height: 36px;
+    position: relative;
+    inline-size: 30px;
+    height: 30px;
     padding-inline: 0;
-    border-radius: var(--r-m);
+    border-radius: var(--r-s);
+  }
+  .rw-app .log-dlg .console-head-actions .settings-defaults::after {
+    position: absolute;
+    inset: -7px;
+    content: "";
   }
   .rw-app .log-dlg .settings-defaults .bl {
     display: none;
-  }
-  /* Save floats over the panel's foot, in thumb reach, instead of spending a
-     bar's height; the panel ends with room enough that it never covers the
-     last field. */
-  .rw-app .log-dlg .console-pane {
-    position: relative;
-  }
-  .rw-app .log-dlg .console-head-actions .settings-save {
-    position: absolute;
-    inset-block-end: var(--sp-l);
-    inset-inline-end: max(var(--sp-l), var(--safe-r));
-    z-index: 2;
-    inline-size: auto;
-    height: 48px;
-    padding-inline: 20px;
-    font-size: 0.95rem;
-    border-radius: var(--r-m);
-    box-shadow: var(--overlay-shadow);
-  }
-  /* The narrow-desktop rule that drops head buttons to icons matches a phone's
-     width too; floating Save keeps its label. */
-  .rw-app .log-dlg .settings-save .bl {
-    display: inline;
-  }
-  .rw-app .log-dlg .settings-body {
-    padding-block-end: calc(48px + 2 * var(--sp-l));
   }
   /* Source tabs need their own row to keep translated labels and the level picker readable. */
   .rw-app .log-dlg .log-controls {

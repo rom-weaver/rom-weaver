@@ -52,7 +52,7 @@ const RemoteServerSettings = () => {
   };
 
   return (
-    <div className="setgroup">
+    <div className="setgroup" id="settings-group-your-server">
       <div className="gtitle">{localizer.message("ui.remoteLibrary.title")}</div>
       <p className="identify-pack-note">{localizer.message("ui.remoteLibrary.settingsNote")}</p>
       {areAlphaToolsEnabled() && fields.kind === "webdav" ? (
