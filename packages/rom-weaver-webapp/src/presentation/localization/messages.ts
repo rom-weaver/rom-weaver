@@ -1162,6 +1162,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.player.cheats": msg({ id: "ui.player.cheats", message: "Cheats" }),
   "ui.player.screenshot": msg({ id: "ui.player.screenshot", message: "Screenshot" }),
   "ui.player.slot": msg({ id: "ui.player.slot", message: "Slot {slot}" }),
+  "ui.player.slotEmpty": msg({ id: "ui.player.slotEmpty", message: "Slot {slot} is empty" }),
   "ui.player.emptySlot": msg({ id: "ui.player.emptySlot", message: "Empty" }),
   "ui.player.storageOff": msg({
     id: "ui.player.storageOff",

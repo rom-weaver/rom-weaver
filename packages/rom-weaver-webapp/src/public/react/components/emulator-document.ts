@@ -622,6 +622,11 @@ const createReportPlayerLoad = (gameId: string) => `
         window.addEventListener('error', (event) => {
           if (/\\/loader\\.js$/.test((event.target && event.target.src) || event.filename || '')) fail();
         }, true);
+        // An error after the loader's first download is a rejection. A loader kept from an older version of the app
+        // ends that way.
+        window.addEventListener('unhandledrejection', ({ reason }) => {
+          if (/\\/loader\\.js/.test((reason && reason.stack) || '')) fail();
+        });
         let files = 0;
         let idleSeconds = 0;
         let slow = false;

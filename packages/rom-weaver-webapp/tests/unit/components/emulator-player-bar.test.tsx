@@ -729,6 +729,23 @@ describe("player menu save states", () => {
     bar.receive({ kind: "state-failed" });
     await waitFor(() => expect(screen.getByText(/could not be stored/)).toBeTruthy());
   });
+
+  it.each([
+    ["slot-loaded", true, "Loaded slot 2"],
+    ["slot-empty", true, "Slot 2 is empty"],
+    ["slot-chosen", true, "Slot 2"],
+    ["save-state", false, "Saved to slot 2"],
+  ])("says what a state hotkey did: %s", async (kind, storageEnabled, text) => {
+    const bar = startBar({ storageEnabled });
+    bar.receive({ kind, slot: 2 });
+    await waitFor(() => expect(screen.getByText(text)).toBeTruthy());
+  });
+
+  it("leaves a state that is being stored to the message that follows", () => {
+    const bar = startBar({ storageEnabled: true });
+    bar.receive({ kind: "save-state", slot: 2 });
+    expect(screen.queryByText("Saved to slot 2")).toBeNull();
+  });
 });
 
 describe("bar fit", () => {

@@ -60,6 +60,8 @@ type FrameMessage = {
   change?: EmulatorSettingsChange;
   /** Inputs that the keyboard or a gamepad holds. */
   inputs?: number[];
+  /** The save state slot that a hotkey used. */
+  slot?: number;
 };
 
 type ScopePreference = { explicit: boolean; value: MenuScope };
@@ -392,6 +394,16 @@ const EmulatorPlayerBar = ({
           if (message.data) showToast(localizer.message("ui.player.screenshotTaken", { fileName: name }));
         },
       ],
+      [
+        "save-state",
+        ({ slot = 1 }) => {
+          // With save storage off nothing is stored, but the game itself keeps a hotkey's state until it closes.
+          if (!storageEnabled) showToast(localizer.message("ui.player.savedSlot", { slot }));
+        },
+      ],
+      ["slot-chosen", ({ slot = 1 }) => showToast(localizer.message("ui.player.slot", { slot }))],
+      ["slot-empty", ({ slot = 1 }) => showToast(localizer.message("ui.player.slotEmpty", { slot }))],
+      ["slot-loaded", ({ slot = 1 }) => showToast(localizer.message("ui.player.loadedSlot", { slot }))],
       ["resumed", () => showToast(localizer.message("ui.player.resumed"))],
       ["resume-failed", () => showToast(localizer.message("ui.player.resumeFailed"))],
       [
@@ -423,6 +435,7 @@ const EmulatorPlayerBar = ({
     setMenuData,
     showMenu,
     showToast,
+    storageEnabled,
   ]);
 
   useEffect(() => {
