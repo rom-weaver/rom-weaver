@@ -3,7 +3,7 @@ import { logStep } from "../../lib/logging.ts";
 import { readPlayerMessage } from "./emulator-player-message.ts";
 import type { EmulatorSessionEntry } from "./emulator-session-store.ts";
 
-/** Logs when a game opens, starts and closes, by its core and size. Its name stays out of the log. */
+/** Logs when a game opens (with its core and size), starts (with its core), and closes. Its name is never logged. */
 const useEmulatorSteps = ({
   core,
   game,

@@ -128,7 +128,7 @@ type WorkbenchActivityOptions = {
   busy: boolean;
   queued: boolean;
   completed: boolean;
-  /** The form shows an error, so a run that ends now is logged as failed. */
+  /** Whether the form shows an error. */
   failed: boolean;
   /** The readable name the log records for this form's runs. */
   tool: string;

@@ -21,9 +21,9 @@ type WorkbenchActivity = {
 
 type WorkbenchActivityUpdate = Partial<WorkbenchActivity> & {
   state: WorkbenchActivityState;
-  /** The staging is a download, so the logged step says so. */
+  /** Set while the staging is a download. */
   downloading?: boolean;
-  /** The run that ends with this update failed. Only the logged step reads it. */
+  /** Set when the run that ends with this update failed. */
   failed?: boolean;
 };
 
@@ -91,8 +91,8 @@ const describeRunStep = (previous: WorkbenchActivity | undefined, next: Workbenc
 };
 
 /**
- * `workflowId` is the publisher's slot and can be a generated ID. `tool` is the readable name the log records, so it
- * MUST hold no file name or address. Only an idle publish, which logs nothing, can omit it.
+ * `workflowId` is the publisher's slot and can be generated. `tool` is the readable name the log records and
+ * MUST hold no file name or address; only an idle publish, which logs nothing, may omit it.
  */
 const setWorkbenchActivity = (
   workflowId: string,

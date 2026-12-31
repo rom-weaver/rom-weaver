@@ -179,14 +179,13 @@ const emitLogRecord = (
   deliverLogRecord({ details, level, message, namespace, timestamp });
 };
 
-/** For this long, a step that is the same as the last one tells nothing new. A running game can save every second. */
+/** How long an identical step is left out. */
 const STEP_REPEAT_MS = 60_000;
 let lastStep = { at: 0, text: "" };
 
 /**
- * Log a step that the visitor or the app took, so a log that ends in an error or a crash shows what came before it.
- * The default level keeps it. Steps MUST be rare. They MUST NOT hold file names or addresses, because people paste the
- * log in public bug reports.
+ * Logs a step the visitor or app took, at the default level. Steps MUST be rare and MUST NOT hold file names or
+ * addresses, because people paste the log in public bug reports.
  */
 const logStep = (namespace: string, message: string, details?: LogDetails) => {
   const text = JSON.stringify([namespace, message, details]);
