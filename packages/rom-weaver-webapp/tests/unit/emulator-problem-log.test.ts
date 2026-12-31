@@ -26,6 +26,7 @@ const openFrame = (options: Parameters<typeof createEmulatorDocument>[4] = {}) =
     fire: (type: string, event: unknown) => listeners.get(type)?.(event),
     frame,
     lines,
+    page,
   };
 };
 
@@ -146,11 +147,12 @@ describe("the problems of a player's frame", () => {
     expect(lines.at(-1)).toBe("[emulator] The player reported more problems. The log leaves them out.");
   });
 
-  it("do not stop the player when they cannot be read", () => {
+  it("do not stop the player when the page cannot take them", () => {
     const player = openFrame();
-    const loop: Record<string, unknown> = {};
-    loop.self = loop;
-    expect(() => player.console.error("Failed", loop)).not.toThrow();
+    player.page.error.mockImplementation(() => {
+      throw new Error("log full");
+    });
+    expect(() => player.console.error("Failed")).not.toThrow();
     expect(player.frame.error).toHaveBeenCalledOnce();
   });
 });
