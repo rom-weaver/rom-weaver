@@ -1,13 +1,17 @@
 # Corrigir erros de checksum de uma ROM
 
-Corrija Source ROM checksum mismatch (RomPatcher.js) ou target window checksum mismatch (xdelta): confira o CRC32 esperado ou o cabeçalho.
+Corrija erros de checksum como **Este patch precisa de outra ROM**, `Source ROM checksum mismatch` ou `target window checksum mismatch`.
+
+Sua ROM não é a versão exata que o patch espera — por exemplo, v1.0 em vez de v1.1 (como Pokémon FireRed), ou um arquivo com um cabeçalho de copiador extra (512 bytes adicionados por antigos leitores de cartucho). Este guia ajuda a corrigir esses avisos do rom-weaver, do RomPatcher.js e do xdelta.
+
+Descubra a causa e escolha a ROM certa. **Aplicar o patch mesmo assim** ignora a verificação; ele não conserta a ROM.
 
 <!-- START doctoc -->
 ## Table of contents
 
 - [O que o aviso significa?](#o-que-o-aviso-significa)
 - [Encontrar a ROM que o patch espera](#encontrar-a-rom-que-o-patch-espera)
-- [Quais mensagens são rigorosas?](#quais-mensagens-s%C3%A3o-rigorosas)
+- [Quais avisos você pode ignorar?](#quais-avisos-voc%C3%AA-pode-ignorar)
 - [Verificar estas causas em ordem](#verificar-estas-causas-em-ordem)
 - [Região ou revisão erradas](#regi%C3%A3o-ou-revis%C3%A3o-erradas)
 - [Arquivo errado dentro de um arquivo compactado](#arquivo-errado-dentro-de-um-arquivo-compactado)
@@ -22,7 +26,7 @@ Corrija Source ROM checksum mismatch (RomPatcher.js) ou target window checksum m
 
 O Aplicar informa **Este patch precisa de outra ROM** e nomeia a ROM necessária quando o banco de dados a lista. Outros aplicadores usam palavras diferentes: o RomPatcher.js mostra `Source ROM checksum mismatch`, e o xdelta3 mostra `target window checksum mismatch`. Cada um costuma indicar o arquivo inicial errado.
 
-Os bytes verificados diferem do arquivo esperado. Compare o mesmo algoritmo no [Checksum de arquivo](https://rom-weaver.com/file-checksum). BPS e UPS trazem verificações; para IPS, use as notas do autor. [Checksums versus nomes de arquivo](../../explanation/how-patching-works.md#what-a-checksum-proves-and-what-a-filename-does-not) (em inglês) explica as evidências.
+O conteúdo da sua ROM não corresponde ao que o patch espera. Confira se você está comparando o mesmo tipo de checksum (como CRC32, MD5 ou SHA-1) no [Checksum de arquivo](https://rom-weaver.com/file-checksum). Patches BPS e UPS carregam verificações dentro deles; para IPS, use as notas do autor. [Checksums versus nomes de arquivo](../../explanation/how-patching-works.md#what-a-checksum-proves-and-what-a-filename-does-not) (em inglês) explica por quê.
 
 ## Encontrar a ROM que o patch espera
 
@@ -38,18 +42,18 @@ Por exemplo, o Identificar nomeia o CRC32 `DD88761C` como `Pokemon - Fire Red Ve
 
 Para IPS, xdelta e outros formatos, pegue o checksum esperado nas notas do autor. [Buscar checksums de ROM](../../how-to/search-rom-checksums-browser.md) (em inglês) cobre a busca por CRC32, MD5 ou SHA-1.
 
-## Quais mensagens são rigorosas?
+## Quais avisos você pode ignorar?
 
-Abra **Verificações** nos cartões. Um nome de arquivo diferente é um aviso se o tamanho e os checksums coincidem. Uma diferença de tamanho ou de checksum precisa ser investigada.
+Abra **Verificações** nos cartões da ROM e do patch. Você pode ignorar uma diferença no nome do arquivo se o tamanho e os checksums coincidirem. Uma diferença de tamanho ou de checksum significa que o arquivo em si é outro.
 
-O Aplicar para em uma divergência enquanto **Só aplicar patches em ROMs com checksum correspondente** estiver ativado em **Configurações**, o que é padrão. Para aplicar uma vez mesmo assim, selecione **Aplicar o patch mesmo assim** no cartão e confirme. **Sempre aplicar o patch mesmo assim, em todos os patches** nessa confirmação desativa a configuração.
+O Aplicar para em uma divergência enquanto **Só aplicar patches em ROMs com checksum correspondente** estiver ativado em **Configurações** (vem ativado por padrão). Para aplicar uma vez mesmo assim, selecione **Aplicar o patch mesmo assim** no cartão e confirme. Ative **Sempre aplicar o patch mesmo assim, em todos os patches. Você pode mudar isso em Configurações.** nessa caixa de diálogo para desativar essa opção.
 
 ## Verificar estas causas em ordem
 
-1. Confirme a região, revisão, estado do cabeçalho, algoritmo de checksum, layout do disco e ordem dos patches do autor. Peça os detalhes que faltarem.
-2. Selecione uma ROM original limpa. Use o [Identificar](https://rom-weaver.com/identify-rom) para uma origem desconhecida.
-3. Compare os checksums da ROM ou trilha extraída, não os hashes do contêiner ZIP, RVZ ou CHD.
-4. Confira a causa correspondente abaixo; altere uma coisa de cada vez.
+1. Confirme as notas do autor: região, revisão, se um cabeçalho de copiador é necessário, tipo de checksum (CRC32, MD5 ou SHA-1), formato de disco e ordem dos patches.
+2. Comece com uma cópia limpa e sem modificações do jogo. Use o [Identificar](https://rom-weaver.com/identify-rom) se não tiver certeza de qual versão você tem.
+3. Compare o checksum da ROM ou da trilha de disco dentro de um `.zip`, `.rvz` ou `.chd`, não do arquivo compactado em si.
+4. Verifique cada causa abaixo em ordem, mudando uma coisa de cada vez.
 
 ## Região ou revisão erradas
 
@@ -57,15 +61,15 @@ Use a versão documentada. Nomes de arquivo ou telas de título parecidos não p
 
 ## Arquivo errado dentro de um arquivo compactado
 
-Mude para **Detalhada** e abra **Arquivos** no cartão da ROM. Escolha a ROM ou trilha esperada, não simplesmente o BIN maior. Mantenha as folhas CUE ou GDI e as trilhas companheiras juntas. Remova e adicione o arquivo compactado novamente para corrigir uma seleção.
+Mude para **Detalhada** e abra **Arquivos** no cartão da ROM para ver qual arquivo dentro do pacote foi escolhido. Para escolher outra ROM ou trilha (não simplesmente o `.bin` maior), remova e adicione o arquivo compactado novamente e escolha a entrada certa quando solicitado. Mantenha as folhas `.cue` ou `.gdi` junto com todos os arquivos de trilha.
 
 ## Diferenças de cabeçalho de cartucho
 
-Um cabeçalho de copiador, geralmente de 512 bytes, desloca os offsets e os checksums. Mantenha o tratamento automático, a menos que seja instruído de outra forma. Confira o controle de cabeçalho no cartão do patch e **Cabeçalho da saída** em **Aplicar** → **Opções** para o download. O rom-weaver verifica formas com e sem cabeçalho quando as evidências do patch permitem. O tratamento da entrada e o cabeçalho da saída baixada são escolhas separadas.
+Um cabeçalho de copiador (512 bytes extras adicionados no início por aparelhos antigos de backup de cartucho) desloca todas as posições de bytes e altera o checksum. Mantenha a escolha automática em **Cabeçalho da ROM** no cartão do patch, a menos que o autor diga o contrário. Use **Cabeçalho da saída** em **Aplicar** → **Opções** para controlar se a ROM baixada mantém ou remove esse cabeçalho. O tratamento da entrada e o cabeçalho da saída são escolhas separadas.
 
 ## Ordem de bytes do Nintendo 64
 
-`.z64`, `.v64` e `.n64` costumam usar ordens de bytes diferentes. O tratamento automático tenta a ordem comprovada pelo checksum e restaura a ordem de entrada na saída. As extensões sozinhas não são prova.
+Arquivos `.z64`, `.v64` e `.n64` costumam usar ordens de bytes diferentes (formas com que leitores de N64 organizam os mesmos dados do jogo). O tratamento automático tenta a ordem de bytes que corresponde ao checksum e restaura a ordem da sua entrada ao salvar. A extensão do arquivo sozinha não prova a ordem dos bytes.
 
 ## Ordem de patches errada
 
@@ -73,6 +77,6 @@ Se o primeiro patch passar e o seguinte falhar, confira **Se aplica a** e **Veri
 
 ## Arquivos já modificados
 
-Volte à cópia limpa, a menos que a versão peça expressamente uma entrada incremental. Arquivos modificados, treinados, cortados ou editados ainda podem iniciar com bytes errados. Se necessário, repita o seu processo legal de dump.
+Volte para uma cópia sem modificações do jogo, a menos que o autor diga para aplicar o patch por cima de um patch anterior. Arquivos já modificados, dumps com trainers, arquivos cortados (sem o preenchimento vazio) ou cópias editadas ainda podem iniciar mesmo com bytes diferentes. Se necessário, faça um novo dump da sua cópia do jogo.
 
 Quando as verificações coincidirem, volte ao [Aplicar](https://rom-weaver.com/apply-rom-patches). Veja [por que forçar uma divergência é arriscado](../../explanation/how-patching-works.md#why-forcing-past-a-mismatch-is-risky) ou [validação pela CLI](../../how-to/cli-apply.md#check-patches-without-writing-anything) (em inglês) para mais diagnósticos.

@@ -1,4 +1,4 @@
-# Aplicar un parche xdelta a ROM o disco online
+# Aplicar parche xdelta a ROM o disco
 
 Aplica un parche xdelta a una ROM o un disco con la página [Aplicar](https://rom-weaver.com/apply-rom-patches) de rom-weaver. No necesitas instalar xdelta. Los archivos se quedan en tu dispositivo.
 
@@ -18,27 +18,27 @@ Aplica un parche xdelta a una ROM o un disco con la página [Aplicar](https://ro
 
 - El parche: un archivo `.xdelta`, `.delta`, `.dat` o `.vcdiff`. Solo contiene cambios, no el juego.
 - Tu propia copia de la ROM, imagen de disco o pista exacta que indica el autor del parche.
-- Las notas del autor: región, revisión, disposición de la imagen y una suma de verificación cuando la den.
+- Las notas del autor: región, revisión, qué formato de disco espera (como `.iso` o `.bin`/`.cue`) y una suma de verificación (una huella digital del archivo) cuando la den.
 
 ## Aplicar el parche xdelta
 
 1. Abre [Aplicar](https://rom-weaver.com/apply-rom-patches).
 2. Suelta la ROM o la imagen de disco y el parche en **Entradas** o elige **Añadir archivos**.
 3. Espera a que termine **Calculando sumas de verificación**. Si te pregunta, elige la entrada que indica el autor.
-4. [Comprueba el archivo de origen](#comprobar-el-archivo-de-origen). La línea **Comprobaciones** de la tarjeta del parche muestra un círculo de comprobación o **Listo, sin comprobar**. En la vista **Simple** también muestra **XDELTA** o **VCDIFF**.
+4. [Comprueba el archivo de origen](#comprobar-el-archivo-de-origen). La línea **Comprobaciones** de la tarjeta del parche muestra una marca de verificación o **Listo, sin comprobar**. En la vista **Simple** también muestra **XDELTA** o **VCDIFF**.
 5. Elige **Aplicar y descargar** y guarda el resultado.
 
 La descarga se nombra según el archivo de origen y el parche, como `game [hack].bin`. Tu archivo original no cambia.
 
 ## Comprobar el archivo de origen
 
-Un parche xdelta no tiene una suma de verificación fija del archivo que espera, salvo que el autor use la opción armor de xdelta3. Lo que detecta depende de cómo lo creó el autor.
+Algunos parches xdelta guardan una huella digital integrada del archivo (llamada armor) o comprobaciones por bloque (llamadas sumas de ventana) para detectar el archivo de origen equivocado. Otros se aplican sin comprobar. Lo que detecta Aplicar depende de cómo creó el parche su autor.
 
-- Un parche creado con la opción armor guarda un digest BLAKE3 del origen. Un origen equivocado falla con el mensaje `source file BLAKE3 mismatch` y bloquea **Aplicar y descargar**.
-- Un parche con sumas de ventana detecta un origen equivocado. La tarjeta muestra **Este parche necesita otra ROM** con el mensaje `target window checksum mismatch` y bloquea **Aplicar y descargar**.
+- Un parche creado con armor guarda una suma de verificación BLAKE3 del archivo de origen. Un origen equivocado falla con el mensaje `input checksum mismatch for blake3...` y bloquea **Aplicar y descargar**.
+- Un parche con sumas de ventana comprueba cada bloque a medida que avanza. Un origen equivocado muestra **Este parche necesita otra ROM** con el mensaje `output checksum mismatch for adler32 at offset ...` y bloquea **Aplicar y descargar**.
 - Un parche sin ninguno de los dos se aplica a un origen equivocado sin avisar.
 
-En parches sin armor, **Listo, sin comprobar** significa que el parche solo se aplica, así que compara la suma de verificación del autor tú mismo. Añádela como comprobación de entrada en la tarjeta del parche, como en [Comprobar la ROM tú mismo](apply-ips-patch-browser.md#comprobar-la-rom-t%C3%BA-mismo). Un archivo equivocado fallará entonces la comprobación.
+En parches sin armor, **Listo, sin comprobar** significa que el parche solo se aplica sin comprobar antes el origen. Añade la suma de verificación del autor como comprobación de entrada en la tarjeta del parche, como en [Comprobar la ROM tú mismo](apply-ips-patch-browser.md#comprobar-la-rom-t%C3%BA-mismo). Un archivo equivocado fallará entonces la comprobación.
 
 Tras una comprobación fallida, [Corregir errores de suma de verificación de una ROM](fix-checksum-errors.md) lista las causas. Un archivo nuevo soltado en **Entradas** sustituye al equivocado.
 
@@ -46,22 +46,22 @@ Tras una comprobación fallida, [Corregir errores de suma de verificación de un
 
 1. Guarda [hello-world.nes](https://rom-weaver.com/hello-world.nes), una ROM homebrew pequeña, y [hello-to-rom.xdelta](../../samples/practice-patches/hello-to-rom.xdelta), un parche de 88 bytes.
 2. Añade ambos a [Aplicar](https://rom-weaver.com/apply-rom-patches).
-3. Compara la CRC32 de la tarjeta de la ROM con `3e30b9b3`.
+3. Abre **Comprobaciones** en la tarjeta del parche. Junto a **Entrada: ROM original (automático)** (o **Entrada: Detección automática**), abre **Añadir**, elige **CRC32** y pega `3e30b9b3`. Así Aplicar comprobará la ROM de origen por ti.
 4. Elige **Aplicar y descargar**.
 
-El mensaje del juego cambia de `HELLO WORLD` a `ROM WORLD`. La ROM parcheada sigue ocupando 24592 bytes. Su SHA-1 en [Sumas de verificación](https://rom-weaver.com/file-checksum) es `888a122bc19f2146fb459420f99166b3649a7029`.
+El mensaje del juego cambia de `HELLO WORLD` a `ROM WORLD`. La ROM parcheada sigue ocupando 24592 bytes. Para comprobarlo en [Sumas de verificación](https://rom-weaver.com/file-checksum), pega `888a122bc19f2146fb459420f99166b3649a7029` en **Comparar con una suma de verificación esperada**.
 
 ## Parchear una imagen de disco
 
 Para archivos y formatos de salida de una consola, consulta cómo parchear [GameCube o Wii](../../how-to/patch-gamecube-wii-games-browser.md) o [PS2](../../how-to/patch-ps2-games-browser.md) (en inglés). Para una imagen de cartucho 3DS, consulta [Aplicar un parche a una ROM de 3DS](../../how-to/patch-3ds-roms-browser.md) (en inglés).
 
-Un parche de disco encaja con una disposición exacta de la imagen. Añade los archivos que indica el autor:
+Un parche de disco espera un formato de disco exacto. Añade los archivos que indica el autor:
 
 - un `.iso` por sí solo;
 - un disco BIN/CUE con su `.cue` y todas sus pistas `.bin`;
 - una CHD, RVZ, ZIP o 7z tal cual, porque Aplicar la desempaqueta primero.
 
-Una extensión `.bin` o `.iso` no demuestra la disposición, así que compara la suma del autor con la imagen o la pista, no con el archivo comprimido que la rodea.
+Una extensión `.bin` o `.iso` por sí sola no garantiza el formato de disco correcto. Compara la suma de verificación del autor con la imagen de disco o la pista de su interior, no con el archivo comprimido que la rodea.
 
 La salida de una imagen de disco empieza en un formato comprimido, como **.chd**. [Elegir la salida y aplicar](apply-rom-patches.md) explica cómo conservar archivos sin procesar. Los discos grandes necesitan memoria y almacenamiento libres; [los límites del navegador](../../explanation/local-first.md#what-this-costs-you) (en inglés) da los detalles.
 

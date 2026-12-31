@@ -23,23 +23,21 @@ A guided run is a card that walks one browser workflow step by step on homebrew 
 | [Create cheats](https://rom-weaver.com/create-rom-patch?guide=create-cheats) | 4     | Loads `hello-world.nes`                                          |
 | [ROM Emulator](https://rom-weaver.com/rom-emulator?guide=play)               | 2     | Loads `hello-world.nes`                                          |
 
-Guided Apply's steps are add your files, or identify the original ROM by game name or checksum instead, then check your original ROM (with the Simple and Detailed views), patches and cheats, and apply. **Continue** on the first step moves to the Identify search under the empty drop zone; there, **Continue** with no files in loads `first-weave.zip`. Once a ROM is added or the patches supply the ROM checks, the page hides the search, and **Continue** and **Back** pass over it; with a ROM but no patch yet, **Continue** on the first step loads `first-weave.zip` instead. [Your first patch in the browser](../tutorials/first-patch.md) follows it to a verified checksum.
+Guided Apply walks through five steps: add your files, optionally search Identify by game name or checksum, check your original ROM (in **Simple** or **Detailed** view), review patches and cheats, and apply. Once you add a ROM or a patch that supplies ROM checks, the Identify search hides and **Continue** skips over it. Pressing **Continue** through the empty starting steps loads `first-weave.zip` automatically. [Your first patch in the browser](../tutorials/first-patch.md) follows this run to a verified checksum.
 
-Apply, Create, and Weave include a Simple/Detailed comparison. Its buttons change the live view without advancing the guide. Apply frames the Identify search before any files are added; the comparison names the Detailed view’s Identify drawer.
+On Apply, Create, and Weave, the **Simple** and **Detailed** buttons switch how much detail each card shows without moving to the next step. On Apply, the comparison refers to the Identify search before files are added and to the Detailed view's **Identify** drawer once a ROM is loaded.
 
-Guide cards fit their content without an internal scrollbar. The first step includes a click/drop demonstration; reduced-motion preferences disable its movement.
+Guide cards fit their content without an internal scrollbar, and the first step includes a click-and-drop animation unless reduced-motion is enabled. On narrow screens (640 px wide or less), steps with a **Try it** tip start compact with just the title, **Try it**, and navigation buttons; tap **More** to read the full explanation and download the practice files.
 
-On screens 640 px wide or narrower, a step with a **Try it** line shows its title, **Try it**, and buttons. **More** shows the step's explanation, including the first step's demonstration and practice-file download, and stays open on later steps. The guide does not open a patch's menu for you on these screens.
-
-A step that needs a control the page does not show, such as the **Simple/Detailed** switch, is left out. **✕** or Esc ends a run; files already added stay. The guide never opens drawers, including the optional download jobs. A patch menu opened by the guide closes again when it ends, including after its final action.
+Steps for controls that are not currently visible (such as the **Simple** / **Detailed** switch) are skipped automatically. Press **✕** or Esc at any time to leave a guided run without removing any files you already added; any patch menu the guide opened closes when the guide ends.
 
 ## Where a run starts
 
 - A link with `?guide=`, as in the table above. It works even when the sample link is hidden.
 - The sample link below an empty drop zone, named for its page:
-  - **Patch a practice ROM** offers Apply, Apply cheats, and **Try with sample files**.
-  - **Make a patch from practice ROMs** offers Create and Create cheats.
-  - **Share practice patches as a weave** and **Play a practice ROM** offer their own run.
+  - **Patch a practice ROM** offers **Start a practice run**, **Apply cheats to a ROM**, and **Try with sample files**.
+  - **Make a patch from practice ROMs** offers **Start a practice run** and **Create a patch from cheats**.
+  - **Share practice patches as a weave** offers **Start a practice weave**, and **Play a practice ROM** offers **Start a practice run**.
 
 **Try with sample files** is not a guided run. It adds the practice files to an empty Apply page without a guide card. It applies nothing. When files are already added, it keeps them and opens guided Apply with a message instead. [Its link](https://rom-weaver.com/apply-rom-patches?guide=apply-sample) uses `?guide=apply-sample`.
 

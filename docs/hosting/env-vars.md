@@ -92,13 +92,13 @@ The container refuses to start on an unknown `ROM_WEAVER_DEFAULT_` name, a boole
 | `ROM_WEAVER_DEFAULT_POST_APPLY_TEST_BEHAVIOR` | Open the Emulator after patching | `show`, `auto-show`, `hide` | `show` |
 | `ROM_WEAVER_DEFAULT_VERIFY_BOOT_AFTER_APPLY` | Verify boot after Apply | boolean | `false` |
 | `ROM_WEAVER_DEFAULT_COMPRESSION_PROFILE` | Compression level | `min`, `very-low`, `low`, `medium`, `high`, `very-high`, `max` | `max` |
-| `ROM_WEAVER_DEFAULT_CHD_CREATE_CD_CODECS` | Advanced: CD codecs (CHD) | comma-separated `cdzs`, `cdlz`, `cdzl`, `cdfl`, each with an optional `:LEVEL` | `cdlz,cdzl,cdfl` |
-| `ROM_WEAVER_DEFAULT_CHD_CREATE_DVD_CODECS` | Advanced: DVD codecs (CHD) | comma-separated `zstd`, `lzma`, `zlib`, `huff`, `flac`, each with an optional `:LEVEL` | `lzma,zlib,huff,flac` |
-| `ROM_WEAVER_DEFAULT_RVZ_CODEC` | Advanced: RVZ codec | `zstd[:LEVEL]` | `zstd` |
-| `ROM_WEAVER_DEFAULT_RVZ_BLOCK_SIZE` | Advanced: RVZ block size | power of two from 32768 bytes | `131072` |
-| `ROM_WEAVER_DEFAULT_SEVEN_ZIP_CODEC` | Advanced: 7z codec | `lzma2[:LEVEL]` | `lzma2` |
-| `ROM_WEAVER_DEFAULT_ZIP_CODEC` | Advanced: ZIP codec | `deflate`, `store`, or `zstd`, with an optional `:LEVEL` | `deflate` |
-| `ROM_WEAVER_DEFAULT_THREADS` | Advanced: Threads | `auto` or a thread count | `auto` |
+| `ROM_WEAVER_DEFAULT_CHD_CREATE_CD_CODECS` | Advanced (Codecs): CD | comma-separated `cdzs`, `cdlz`, `cdzl`, `cdfl`, each with an optional `:LEVEL` | `cdlz,cdzl,cdfl` |
+| `ROM_WEAVER_DEFAULT_CHD_CREATE_DVD_CODECS` | Advanced (Codecs): DVD | comma-separated `zstd`, `lzma`, `zlib`, `huff`, `flac`, each with an optional `:LEVEL` | `lzma,zlib,huff,flac` |
+| `ROM_WEAVER_DEFAULT_RVZ_CODEC` | Advanced (Codecs): RVZ | `zstd[:LEVEL]` | `zstd` |
+| `ROM_WEAVER_DEFAULT_RVZ_BLOCK_SIZE` | Advanced (RVZ): Block size | power of two from 32768 bytes | `131072` |
+| `ROM_WEAVER_DEFAULT_SEVEN_ZIP_CODEC` | Advanced (Codecs): 7z | `lzma2[:LEVEL]` | `lzma2` |
+| `ROM_WEAVER_DEFAULT_ZIP_CODEC` | Advanced (Codecs): ZIP | `deflate`, `store`, or `zstd`, with an optional `:LEVEL` | `deflate` |
+| `ROM_WEAVER_DEFAULT_THREADS` | Advanced (Compression): Threads | `auto` or a thread count | `auto` |
 
 ## Test / build-only knobs
 

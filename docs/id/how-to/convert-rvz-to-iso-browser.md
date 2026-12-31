@@ -1,54 +1,52 @@
-# Cara mengubah RVZ ke ISO secara online
+# Cara mengubah RVZ ke ISO online
 
-Ubah RVZ GameCube atau Wii menjadi ISO langsung di browser tanpa memasang Dolphin. Berkas tetap di perangkat Anda selama proses ekstraksi.
-
-Antarmuka aplikasi belum tersedia dalam bahasa Indonesia. Karena itu, nama tombol di bawah ini ditulis dalam bahasa Inggris seperti yang tampil di layar.
+Ekstrak citra cakram GameCube atau Wii RVZ menjadi ISO langsung di browser. Tidak perlu memasang Dolphin, dan gim Anda tetap di perangkat Anda.
 
 <!-- START doctoc -->
 ## Table of contents
 
-- [Ekstrak dan unduh ISO](#ekstrak-dan-unduh-iso)
+- [Ekstrak ISO](#ekstrak-iso)
 - [Coba dengan cakram latihan](#coba-dengan-cakram-latihan)
 - [Jika konversi gagal](#jika-konversi-gagal)
-- [Periksa hasilnya](#periksa-hasilnya)
-- [Jika ruang penyimpanan tidak cukup](#jika-ruang-penyimpanan-tidak-cukup)
+- [Periksa kompatibilitas dan penyimpanan](#periksa-kompatibilitas-dan-penyimpanan)
 
 <!-- END doctoc -->
 
-## Ekstrak dan unduh ISO
+## Ekstrak ISO
 
-1. Buka [Extract](https://rom-weaver.com/extract-files).
-2. Tambahkan satu berkas `.rvz` ke bagian **Archive**. Anda juga dapat memilihnya dengan **Choose a CHD or RVZ file** di halaman ini. Atau letakkan di sini untuk membukanya di Extract.
-3. Tunggu hingga berkas ISO muncul di bagian **Files**. Misalnya, `gim.rvz` akan menghasilkan `gim.iso`.
-4. Pastikan berkas ISO tetap terpilih, lalu pilih **Download 1 file**.
-5. Simpan berkas `.iso` dan biarkan tab tetap terbuka sampai unduhan selesai.
+Untuk mulai langsung di sini, pilih **Pilih berkas CHD atau RVZ** di halaman ini, atau jatuhkan berkas `.rvz` Anda ke halaman.
 
-Tambahkan berkas RVZ berikutnya setelah unduhan selesai.
+1. Atau buka [Ekstrak](https://rom-weaver.com/extract-files) dan tambahkan satu berkas `.rvz` ke bagian **Arsip**.
+2. Tunggu hingga berkas `.iso` Anda muncul di bagian **Files**, dengan mempertahankan nama berkas RVZ Anda (mengubah `.rvz` menjadi `.iso`).
+3. Pastikan berkas ISO tetap dicentang.
+4. Pilih **Unduh 1 berkas** dan simpan berkas `.iso`.
+
+**Ekstrak** menangani satu citra cakram sekaligus. Tunggu sampai unduhan selesai sebelum menambahkan berkas lain.
 
 ## Coba dengan cakram latihan
 
-Simpan [practice-disc.rvz](../../samples/practice-discs/practice-disc.rvz), lalu tambahkan ke Extract. Berkas berukuran 2.728 bita ini adalah citra GameCube buatan, bukan gim. Emulator tidak dapat menjalankannya.
+Unduh [practice-disc.rvz](../../samples/practice-discs/practice-disc.rvz), lalu tambahkan ke **Ekstrak**. Berkas berukuran 2.728 bita ini adalah berkas uji GameCube kecil, bukan gim yang dapat dimainkan, sehingga emulator tidak dapat menjalankannya.
 
-Extract menghasilkan `practice-disc.iso` berukuran 1.048.576 bita. SHA-1 berkas itu di [Checksum](https://rom-weaver.com/file-checksum) adalah `cdb3b5b9a22d56bb13987dbb408ef961a19b9761`.
+**Ekstrak** menghasilkan `practice-disc.iso` (`1.048.576` bita). Checksum SHA-1 (sidik jari digital) berkas itu di [Checksum berkas](https://rom-weaver.com/file-checksum) adalah `cdb3b5b9a22d56bb13987dbb408ef961a19b9761`.
 
 ## Jika konversi gagal
 
 | Yang Anda lihat | Yang perlu dilakukan |
 | --- | --- |
-| **is not an archive or disc image that Extract can open** | Isi berkas bukan RVZ, apa pun nama berkasnya. Dapatkan kembali berkas `.rvz` yang asli. |
+| **bukan arsip atau citra cakram yang dapat dibuka Ekstrak** | Isi berkas bukan RVZ, apa pun nama berkasnya. Unduh atau salin kembali berkas `.rvz` yang asli. |
 | Ekstraksi berhenti di tengah jalan karena galat | RVZ tidak lengkap atau rusak. Bandingkan ukuran atau checksum dengan sumbernya, lalu salin atau unduh ulang. |
-| Memori atau ruang penyimpanan habis | Lihat [Jika ruang penyimpanan tidak cukup](#jika-ruang-penyimpanan-tidak-cukup). |
+| Halaman kehabisan memori atau ruang penyimpanan | Tutup tab lain yang berat dan kosongkan ruang disk, atau gunakan [ekstraksi lewat aplikasi lokal](../../how-to/work-with-archives.md#extract-an-iso-from-rvz) (bahasa Inggris). |
 
-## Periksa hasilnya
+## Periksa kompatibilitas dan penyimpanan
 
-Jika Anda masih menyimpan ISO asli, buka [Checksum](https://rom-weaver.com/file-checksum). Bandingkan nilai checksum ISO asli dan ISO hasil ekstraksi dengan algoritme yang sama.
+RVZ menghemat ruang penyimpanan untuk cakram GameCube dan Wii. ISO biasa memakan lebih banyak ruang, sekitar 1,4 GB untuk cakram GameCube atau 4,4 GB untuk cakram Wii standar, tetapi berfungsi di lebih banyak alat.
 
-Uji ISO di emulator sebelum menghapus RVZ. Untuk menerapkan patch, Anda tidak memerlukan ISO. [Terapkan patch pada cakram GameCube atau Wii](../../how-to/patch-gamecube-wii-games-browser.md) (bahasa Inggris) langsung dalam format RVZ. Untuk mengompresnya kembali, ikuti [panduan mengubah ISO ke RVZ](convert-to-rvz-browser.md).
+Sediakan ruang kosong yang cukup untuk ISO hasil ekstraksi, ruang kerja browser, dan berkas unduhan yang disimpan. Batas memori dan penyimpanan browser bervariasi menurut perangkat, jadi biarkan tab ini tetap terbuka sampai unduhan selesai. Jika galat memori atau penyimpanan berulang, gunakan [ekstraksi lewat aplikasi lokal](../../how-to/work-with-archives.md#extract-an-iso-from-rvz) (bahasa Inggris).
 
-## Jika ruang penyimpanan tidak cukup
+Misalnya, `my-disc.rvz` diekstrak menjadi `my-disc.iso`. Jika Anda masih menyimpan ISO asli, bandingkan checksum-nya di [Checksum berkas](https://rom-weaver.com/file-checksum) dengan `.iso` hasil ekstraksi, bukan dengan checksum `.rvz`. Simpan RVZ sampai Anda menguji ISO-nya.
 
-Berkas ISO biasanya lebih besar daripada RVZ. Sediakan ruang untuk ISO hasil ekstraksi, berkas sementara browser, dan salinan yang diunduh.
+Untuk format lain, gunakan [Ekstrak berkas](../../how-to/extract-files-browser.md) (bahasa Inggris). [Memilih format kompresi](../../explanation/compression-formats.md) (bahasa Inggris) membandingkan RVZ dengan format lain.
 
-Ukuran maksimum bergantung pada memori perangkat, kuota browser, dan ruang kosong. Tutup tab lain yang berat dan kosongkan ruang disk. Jika ekstraksi terus gagal, coba [ekstraksi RVZ lewat aplikasi lokal](../../how-to/work-with-archives.md#extract-an-iso-from-rvz) (bahasa Inggris).
+Anda tidak memerlukan ISO hanya untuk menerapkan patch. [Terapkan patch pada cakram GameCube atau Wii](../../how-to/patch-gamecube-wii-games-browser.md) (bahasa Inggris) langsung sebagai RVZ.
 
-Untuk format lain, lihat [panduan ekstraksi berkas](../../how-to/extract-files-browser.md) (bahasa Inggris).
+Untuk mengompres ISO kembali, ikuti [Ubah ISO ke RVZ](convert-to-rvz-browser.md).

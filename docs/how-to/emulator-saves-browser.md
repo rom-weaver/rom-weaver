@@ -24,9 +24,11 @@ Saves stay in this browser unless you export or sync them. To change what is ins
 
 ## Save and load your place
 
-**Save** in the player bar stores a save state in the next free slot. When all nine slots are in use, **Save** replaces the outlined slot. Select **Load** to see the slots as pictures. Select a picture to return to it.
+rom-weaver keeps two kinds of progress: **save states** (instant emulator snapshots of your exact moment) and **in-game saves** (saves made inside the game itself, often called SRAM).
 
-rom-weaver 0.30.0 replaced the emulator and the cores for every system. A save state from an earlier version may not resume correctly. This does not affect saves made inside the game.
+**Save** in the player bar stores a save state in the next free slot. When all nine slots are in use, **Save** replaces the outlined slot. Select **Load** to see the slots as pictures and pick one to jump back to it.
+
+Note: rom-weaver 0.30.0 updated its emulator engines (cores), so save states from an earlier version may not load, though in-game saves are unaffected.
 
 In **Save states**:
 
@@ -50,7 +52,7 @@ Save states and SRAM stay in this browser.
 
 Each save uses the ROM's SHA-1 checksum as its identity. The record also stores the file name as a display name. Thus, the same ROM finds its save after you rename the file. A PlayStation, Saturn, or GameCube disc also finds its save after you compress or extract it. Examples are BIN to CHD and ISO to RVZ. See [Browser save IDs](../reference/formats.md#browser-save-ids) for the formats that share a save.
 
-The panel above EmulatorJS shows the current file name and complete SHA-1, or the save ID of a disc. **Saves & storage** shows the same value as a ROM fingerprint. You only need these values when you troubleshoot a save mismatch.
+The panel above the player screen shows the current file name and complete SHA-1, or the save ID of a disc. **Saves & storage** shows the same value as a ROM fingerprint. You only need these values when you troubleshoot a save mismatch.
 
 While the game is stopped, **Load** and **Menu** still open. Picking a state or a save there starts the game with it.
 
@@ -130,13 +132,13 @@ To back up every game, select **Export saves & settings** in **Saves & storage**
 
 ### Import a raw save file
 
-To import a raw SRAM or save-state file:
+To import an uncompressed save file (`.srm`, `.sav`, or `.state`):
 
 1. Open **Settings**, then select **Saves & storage**. On a phone, open [**Menu** → **Storage**](browser-settings.md#open-a-section-on-a-phone).
 2. Select **Import save**.
-3. Choose the raw SRAM or save-state file.
-4. Select **SRAM** or **Save state**. For a save state, choose its slot.
-5. Enter the ROM's 40-character SHA-1, or the save ID that the Emulator shows for a disc.
+3. Choose the `.srm`, `.sav`, or `.state` file.
+4. Select **SRAM** (for an in-game save) or **Save state** (and choose its slot).
+5. Enter the ROM's 40-character SHA-1, or the disc save ID (copied from the fingerprint panel above the player screen, or from **Saves & storage** / **Identify**).
 6. Select **Import**. A save whose extension names its system, such as `.dsv` or `.eep`, is converted first.
 
 The import merges with any other save part for the same SHA-1. You can select **Delete** before the import if you want to test the complete restore process.
