@@ -10,6 +10,7 @@ import {
   Search,
   Settings,
 } from "lucide-react";
+import type { ComponentProps, Dispatch, ReactNode, SetStateAction } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { appPathHref } from "../app-routes.ts";
@@ -106,6 +107,87 @@ const describeRuntime = (
     runtimeTitle: detail ? `${spokenLabel} · ${detail}` : spokenLabel,
   };
 };
+
+/** `/` from anywhere outside a text field, plus the ⌘K / Ctrl+K alias. */
+const useFindShortcut = ({
+  openTools,
+  setFindOpen,
+  setMenuOpen,
+}: {
+  openTools: (focusFind: boolean) => void;
+  setFindOpen: Dispatch<SetStateAction<boolean>>;
+  setMenuOpen: Dispatch<SetStateAction<boolean>>;
+}) => {
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!isFindShortcut(event)) return;
+      // A modal dialog makes the shell inert; the shortcut must not open a
+      // palette nobody can reach behind its backdrop.
+      if (document.querySelector("dialog[open]")) return;
+      event.preventDefault();
+      // Below the threshold the top bar is hidden and Find lives in Menu, so
+      // the shortcut opens Menu; Escape then has a visible trigger to return to.
+      if (window.matchMedia("(max-width: 999px)").matches) {
+        if (document.getElementById("menu-sheet")?.hidden === false) setMenuOpen(false);
+        else openTools(true);
+        return;
+      }
+      setMenuOpen(false);
+      setFindOpen((open) => !open);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [openTools, setFindOpen, setMenuOpen]);
+};
+
+/** The build tag, and beside it the runtime chip when the header previews one. */
+const BuildFacts = ({
+  runtimeStatus,
+  showRuntimeStatus,
+  version,
+  ...tag
+}: Omit<ComponentProps<typeof BuildTag>, "version"> & {
+  runtimeStatus: ReactNode;
+  showRuntimeStatus: boolean;
+  version: string | undefined;
+}) => (
+  <span className="build-facts">
+    {version ? <BuildTag {...tag} version={version} /> : null}
+    {showRuntimeStatus ? <span className="build-runtime">{runtimeStatus}</span> : null}
+  </span>
+);
+
+/** The mark and wordmark, with the build facts under the wordmark or in their own row. */
+const Brand = ({
+  buildFacts,
+  buildFactsBelow,
+  homeHref,
+  localizer,
+}: {
+  buildFacts: ReactNode;
+  buildFactsBelow: boolean;
+  homeHref: string;
+  localizer: Localizer;
+}) => (
+  <span className="brand">
+    {/* The wordmark link below is the one labelled home link; the mark is a
+        pointer-only duplicate, hidden from assistive tech and the tab order. */}
+    <span aria-hidden="true" className="brand-mark-wrap">
+      <a className="brand-mark-link" href={homeHref} tabIndex={-1}>
+        <BrandMark />
+      </a>
+    </span>
+    <span className="brand-copy">
+      <a aria-label={localizer.message("ui.nav.home")} className="brand-word-link" href={homeHref}>
+        <span className="brand-word">
+          ROM <b>Weaver</b>
+        </span>
+      </a>
+      {buildFactsBelow ? null : buildFacts}
+    </span>
+    {buildFactsBelow ? <span className="title-build-row">{buildFacts}</span> : null}
+  </span>
+);
 
 const Masthead = ({
   channelBadge,
@@ -359,27 +441,7 @@ const Masthead = ({
         break;
     }
   };
-  // `/` from anywhere outside a text field, plus the ⌘K / Ctrl+K alias.
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (!isFindShortcut(event)) return;
-      // A modal dialog makes the shell inert; the shortcut must not open a
-      // palette nobody can reach behind its backdrop.
-      if (document.querySelector("dialog[open]")) return;
-      event.preventDefault();
-      // Below the threshold the top bar is hidden and Find lives in Menu, so
-      // the shortcut opens Menu; Escape then has a visible trigger to return to.
-      if (window.matchMedia("(max-width: 999px)").matches) {
-        if (document.getElementById("menu-sheet")?.hidden === false) setMenuOpen(false);
-        else openTools(true);
-        return;
-      }
-      setMenuOpen(false);
-      setFindOpen((open) => !open);
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [openTools]);
+  useFindShortcut({ openTools, setFindOpen, setMenuOpen });
 
   /* The sheet covers the page and its scrim blocks pointer input, so the
      keyboard has to agree: what the sheet covers goes inert while it is open,
@@ -644,20 +706,6 @@ const Masthead = ({
   // No alpha workflow claims a dock slot, so the dock needs no reveal pass.
   const dockTabs = tabs.filter((tab) => tab.dock && !tab.alpha);
   const menuLabel = localizer.message("ui.tools.menu");
-  const buildTag = version ? (
-    <BuildTag
-      channelBadge={channelBadge}
-      commitsSinceVersion={commitsSinceVersion}
-      confirmExternalNavigation={confirmExternalNavigation}
-      dirty={dirty}
-      githubBaseHref={githubBaseHref}
-      hasNews={hasNews}
-      localizer={localizer}
-      onOpenWhatsNew={onOpenWhatsNew}
-      version={version}
-      versionTitle={versionTitle}
-    />
-  ) : null;
   const headerStatus = (
     <StatusChip
       iconOnly
@@ -673,24 +721,32 @@ const Masthead = ({
     />
   );
   const buildFacts = (
-    <span className="build-facts">
-      {buildTag}
-      {previewVersionStatus ? (
-        <span className="build-runtime">
-          <StatusChip
-            label={headerRuntimeLabel}
-            localizer={localizer}
-            onOpenStatus={() => {
-              closeMenu();
-              onOpenStatus();
-            }}
-            percent={runtimePercent}
-            state={runtimeState}
-            title={runtimeTitle}
-          />
-        </span>
-      ) : null}
-    </span>
+    <BuildFacts
+      channelBadge={channelBadge}
+      commitsSinceVersion={commitsSinceVersion}
+      confirmExternalNavigation={confirmExternalNavigation}
+      dirty={dirty}
+      githubBaseHref={githubBaseHref}
+      hasNews={hasNews}
+      localizer={localizer}
+      onOpenWhatsNew={onOpenWhatsNew}
+      runtimeStatus={
+        <StatusChip
+          label={headerRuntimeLabel}
+          localizer={localizer}
+          onOpenStatus={() => {
+            closeMenu();
+            onOpenStatus();
+          }}
+          percent={runtimePercent}
+          state={runtimeState}
+          title={runtimeTitle}
+        />
+      }
+      showRuntimeStatus={previewVersionStatus}
+      version={version}
+      versionTitle={versionTitle}
+    />
   );
   /* Theme, accent, and settings appear in the chrome (the top bar on desktop,
      the brand row on the phone) and again inside navigation, so each copy owns
@@ -758,24 +814,12 @@ const Masthead = ({
         <div className="side-col">
           <div className="shell-head">
             <div className="shell-head-top">
-              <span className="brand">
-                {/* The wordmark link below is the one labelled home link; the mark is a
-                    pointer-only duplicate, hidden from assistive tech and the tab order. */}
-                <span aria-hidden="true" className="brand-mark-wrap">
-                  <a className="brand-mark-link" href={homeHref} tabIndex={-1}>
-                    <BrandMark />
-                  </a>
-                </span>
-                <span className="brand-copy">
-                  <a aria-label={localizer.message("ui.nav.home")} className="brand-word-link" href={homeHref}>
-                    <span className="brand-word">
-                      ROM <b>Weaver</b>
-                    </span>
-                  </a>
-                  {previewVersionStatus ? null : buildFacts}
-                </span>
-                {previewVersionStatus ? <span className="title-build-row">{buildFacts}</span> : null}
-              </span>
+              <Brand
+                buildFacts={buildFacts}
+                buildFactsBelow={previewVersionStatus}
+                homeHref={homeHref}
+                localizer={localizer}
+              />
               {/* The phone carries the same tools, in the same order, as the desktop top bar. */}
               <div className="shell-head-tools">{headerTools("phone")}</div>
             </div>

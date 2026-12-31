@@ -1,5 +1,5 @@
 import { Search, X } from "lucide-react";
-import type { KeyboardEvent, RefObject } from "react";
+import type { Dispatch, KeyboardEvent, RefObject, SetStateAction } from "react";
 import { useEffect, useId, useRef, useState } from "react";
 import { scanRemoteIndex } from "../../lib/remote/remote-index.ts";
 import type { ExpectedRomTitle } from "../../lib/apply/expected-rom-lookup.ts";
@@ -253,6 +253,291 @@ const findStatus = (
   return localizer.messageCount("ui.find.resultCount", count);
 };
 
+/** The static index, rebuilt when the entries it derives from change. */
+const useFindIndex = (sources: Omit<FindSources, "localizer">, localizer: Localizer) => {
+  const [index, setIndex] = useState<FindIndex>(() => createFindIndex({ ...sources, localizer }));
+  useEffect(() => {
+    setIndex((current) => createFindIndex({ ...sources, localizer }, current.guides));
+  }, [localizer, sources]);
+  return [index, setIndex] as const;
+};
+
+/** The guides join the index once their chunks land, which the first search triggers. */
+const useGuideRoutes = (wanted: boolean, setIndex: Dispatch<SetStateAction<FindIndex>>) => {
+  useEffect(() => {
+    if (!wanted) return undefined;
+    let live = true;
+    void loadGuideRoutes().then((guides) => {
+      if (live && guides.length > 0) setIndex((current) => ({ ...current, guides }));
+    });
+    return () => {
+      live = false;
+    };
+  }, [setIndex, wanted]);
+};
+
+/** A choice made by the lookup is the pick: hand it on and close. */
+const usePickDelivery = (
+  picked: RomLookupResult | undefined,
+  target: {
+    onClose: () => void;
+    onPick: (scope: FindScope | null, result: RomLookupResult) => void;
+    scope: FindScope | null;
+  },
+) => {
+  const targetRef = useRef(target);
+  targetRef.current = target;
+  useEffect(() => {
+    if (!picked) return;
+    const { onClose, onPick, scope } = targetRef.current;
+    onClose();
+    onPick(scope, picked);
+  }, [picked]);
+};
+
+/** The row the arrow keys are on, kept scrolled into view. */
+const useActiveRow = (results: FindResult[], listId: string, open: boolean) => {
+  const [activeEntryId, setActiveEntryId] = useState<string | null>(null);
+  const selectedResultIndex = activeEntryId ? results.findIndex((result) => result.entry.id === activeEntryId) : -1;
+  const activeIndex = Math.max(0, selectedResultIndex);
+  useEffect(() => {
+    if (!open) setActiveEntryId(null);
+  }, [open]);
+  useEffect(() => {
+    if (!open) return;
+    document.getElementById(optionId(listId, activeIndex))?.scrollIntoView({ block: "nearest" });
+  }, [activeIndex, listId, open]);
+  return { activeIndex, setActiveEntryId };
+};
+
+/** A standalone Find takes focus when it opens and closes on a press outside it. */
+const useStandaloneDismiss = ({
+  embedded,
+  inputRef,
+  onClose,
+  open,
+  paletteRef,
+  triggerRef,
+}: {
+  embedded: boolean;
+  inputRef: RefObject<HTMLInputElement | null>;
+  onClose: () => void;
+  open: boolean;
+  paletteRef: RefObject<HTMLDivElement | null>;
+  triggerRef: RefObject<HTMLElement | null>;
+}) => {
+  useEffect(() => {
+    // Menu opens for browsing; its Find box takes focus only when the opener asks.
+    if (!open || embedded) return undefined;
+    inputRef.current?.focus();
+    const dismiss = (event: Event) => {
+      const target = event.target;
+      if (!(target instanceof Node)) return;
+      if (paletteRef.current?.contains(target) || triggerRef.current?.contains(target)) return;
+      onClose();
+    };
+    document.addEventListener("pointerdown", dismiss);
+    return () => document.removeEventListener("pointerdown", dismiss);
+  }, [embedded, inputRef, onClose, open, paletteRef, triggerRef]);
+};
+
+type FindSearch = ReturnType<typeof useFindSearch>;
+
+type ActivationContext = {
+  find: FindSearch;
+  inputRef: RefObject<HTMLInputElement | null>;
+  onAction: (action: FindAction, entry: FindEntry) => void;
+  onClose: () => void;
+  setActiveEntryId: (id: string | null) => void;
+  triggerRef: RefObject<HTMLElement | null>;
+};
+
+/** Acts on a row that changes what Find lists. */
+const refineList = (action: FindAction, { find, inputRef, setActiveEntryId }: ActivationContext) => {
+  setActiveEntryId(action.type === "more" ? action.nextId : null);
+  if (action.type === "title") void find.lookup.chooseTitle(action.title);
+  else if (action.type === "more") find.showMore();
+  else if (action.type === "scope") {
+    find.setScope(action.scope);
+    find.search("");
+  }
+  inputRef.current?.focus();
+};
+
+/** Closes Find and opens what the row names. */
+const leaveForEntry = (entry: FindEntry, { onAction, onClose, triggerRef }: ActivationContext) => {
+  const { action } = entry;
+  onClose();
+  // A guide row is a real link and the document's soft navigation opens it;
+  // dispatching a view switch as well would double-route (and on the 404
+  // shell would drop the slug).
+  if (!followsLink(entry)) onAction(action, entry);
+  // The activated row is gone, so focus would fall to BODY. Dialog openers
+  // restore focus themselves and external links leave the page.
+  const changesPage = action.type === "view" || action.type === "changelog";
+  if (changesPage || followsLink(entry)) focusMainLanding();
+  // The dialog about the file hands focus back where it found it.
+  else if (action.type === "server-file") triggerRef.current?.focus();
+};
+
+const activateResult = ({ entry }: FindResult, context: ActivationContext) => {
+  const { action } = entry;
+  if (staysInFind(entry)) return refineList(action, context);
+  // The lookup settles the release, and usePickDelivery delivers it.
+  if (action.type === "release")
+    return context.find.lookup.choose(action.releases[0] as (typeof action.releases)[number]);
+  // The server's matches show here, so Find stays open while the folders are read.
+  if (action.type === "server-search") {
+    void scanRemoteIndex();
+    context.inputRef.current?.focus();
+    return;
+  }
+  leaveForEntry(entry, context);
+};
+
+/** The search input with its chip and clear button. */
+const FindBox = ({
+  activeIndex,
+  embedded,
+  find,
+  inputId,
+  inputRef,
+  listId,
+  localizer,
+  onDismiss,
+  setActiveEntryId,
+  statusId,
+}: {
+  activeIndex: number;
+  embedded: boolean;
+  find: FindSearch;
+  inputId: string;
+  inputRef: RefObject<HTMLInputElement | null>;
+  listId: string;
+  localizer: Localizer;
+  onDismiss: () => void;
+  setActiveEntryId: (id: string | null) => void;
+  statusId: string;
+}) => {
+  const { hasQuery, lookup, query, results, scope } = find;
+  const clearOrClose = () => {
+    if (!query) return onDismiss();
+    setActiveEntryId(null);
+    find.search("");
+    inputRef.current?.focus();
+  };
+  const removeScope = () => {
+    setActiveEntryId(null);
+    find.setScope(null);
+    inputRef.current?.focus();
+  };
+  const onResultKey = (event: KeyboardEvent<HTMLInputElement>) => {
+    const movedIndex = getMovedIndex(event.key, activeIndex, results.length);
+    if (movedIndex !== null) {
+      event.preventDefault();
+      setActiveEntryId(results[movedIndex]?.entry.id ?? null);
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      if (results[activeIndex]) document.getElementById(optionId(listId, activeIndex))?.click();
+    }
+  };
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      onDismiss();
+      return;
+    }
+    if (event.key === "Backspace" && scope && !query) {
+      event.preventDefault();
+      removeScope();
+      return;
+    }
+    if (results.length) onResultKey(event);
+    // Enter retries a game search that failed.
+    else if (event.key === "Enter" && scope) void lookup.search();
+  };
+  return (
+    <div className="find-box">
+      <Search aria-hidden="true" />
+      {scope ? <FindChip localizer={localizer} onRemove={removeScope} scope={scope} /> : null}
+      <input
+        aria-activedescendant={results.length ? optionId(listId, activeIndex) : undefined}
+        aria-autocomplete="list"
+        aria-controls={results.length ? listId : undefined}
+        aria-describedby={statusId}
+        aria-expanded={results.length > 0}
+        aria-label={localizer.message("ui.find.label")}
+        autoComplete="off"
+        className="find-input"
+        enterKeyHint="search"
+        id={inputId}
+        onChange={(event) => {
+          setActiveEntryId(null);
+          find.type(event.currentTarget.value, !!(event.nativeEvent as InputEvent).isComposing);
+        }}
+        onCompositionEnd={(event) => find.type(event.currentTarget.value, false)}
+        onKeyDown={onKeyDown}
+        placeholder={localizer.message(scope ? "ui.identify.searchPlaceholder" : "ui.find.placeholder")}
+        ref={inputRef}
+        role="combobox"
+        spellCheck={false}
+        type="search"
+        value={query}
+      />
+      <span aria-hidden="true" className="find-key">
+        {FIND_SHORTCUT_HINT}
+      </span>
+      {!embedded || hasQuery || scope ? (
+        <button
+          aria-label={localizer.message("ui.find.clearOrClose")}
+          className="find-close"
+          onClick={clearOrClose}
+          onMouseDown={keepFocus}
+          type="button"
+        >
+          <X aria-hidden="true" />
+        </button>
+      ) : null}
+    </div>
+  );
+};
+
+/** The listbox of rows the input drives. */
+const FindResults = ({
+  activeIndex,
+  label,
+  listId,
+  localizer,
+  onActivate,
+  onHighlight,
+  query,
+  results,
+}: {
+  activeIndex: number;
+  label: string;
+  listId: string;
+  localizer: Localizer;
+  onActivate: (result: FindResult) => void;
+  onHighlight: (id: string) => void;
+  query: string;
+  results: FindResult[];
+}) => (
+  <div aria-label={label} className="find-results" id={listId} role="listbox">
+    {results.map((result, resultIndex) => (
+      <FindOption
+        active={resultIndex === activeIndex}
+        id={optionId(listId, resultIndex)}
+        key={result.entry.id}
+        localizer={localizer}
+        onActivate={() => onActivate(result)}
+        onHighlight={() => onHighlight(result.entry.id)}
+        query={query}
+        result={result}
+      />
+    ))}
+  </div>
+);
+
 /**
  * Find: one box that reaches every tool, setting, app surface, guide and game.
  * Desktop drops it under the masthead; the phone layout pins it above the
@@ -292,62 +577,14 @@ const FindPalette = ({
   const statusId = `${inputId}-status`;
   const paletteRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
-  const [activeEntryId, setActiveEntryId] = useState<string | null>(null);
-  const [index, setIndex] = useState<FindIndex>(() => createFindIndex({ ...sources, localizer }));
+  const [index, setIndex] = useFindIndex(sources, localizer);
   const find = useFindSearch({ embedded, index, localizer, open, request });
   const { hasQuery, lookup, note, query, results, scope, showResults } = find;
-  const selectedResultIndex = activeEntryId ? results.findIndex((result) => result.entry.id === activeEntryId) : -1;
-  const activeIndex = Math.max(0, selectedResultIndex);
+  const { activeIndex, setActiveEntryId } = useActiveRow(results, listId, open);
   useKeyboardReturn(inputRef, open);
-
-  // The static index is rebuilt when the entries it derives from change; the
-  // guides join it once their chunks land, which the first search triggers.
-  useEffect(() => {
-    setIndex((current) => createFindIndex({ ...sources, localizer }, current.guides));
-  }, [localizer, sources]);
-  useEffect(() => {
-    if (!(open && hasQuery) || index.guides.length > 0) return undefined;
-    let live = true;
-    void loadGuideRoutes().then((guides) => {
-      if (live && guides.length > 0) setIndex((current) => ({ ...current, guides }));
-    });
-    return () => {
-      live = false;
-    };
-  }, [hasQuery, index.guides.length, open]);
-
-  // A choice made by the lookup is the pick: hand it on and close.
-  const pickRef = useRef({ onClose, onPick, scope });
-  pickRef.current = { onClose, onPick, scope };
-  useEffect(() => {
-    if (!lookup.result) return;
-    const pick = pickRef.current;
-    pick.onClose();
-    pick.onPick(pick.scope, lookup.result);
-  }, [lookup.result]);
-
-  useEffect(() => {
-    if (!open) {
-      setActiveEntryId(null);
-      return undefined;
-    }
-    // Menu opens for browsing; its Find box takes focus only when the opener asks.
-    if (embedded) return undefined;
-    inputRef.current?.focus();
-    const dismiss = (event: Event) => {
-      const target = event.target;
-      if (!(target instanceof Node)) return;
-      if (paletteRef.current?.contains(target) || triggerRef.current?.contains(target)) return;
-      onClose();
-    };
-    document.addEventListener("pointerdown", dismiss);
-    return () => document.removeEventListener("pointerdown", dismiss);
-  }, [embedded, onClose, open, triggerRef]);
-
-  useEffect(() => {
-    if (!open) return;
-    document.getElementById(optionId(listId, activeIndex))?.scrollIntoView({ block: "nearest" });
-  }, [activeIndex, listId, open]);
+  useGuideRoutes(open && hasQuery && index.guides.length === 0, setIndex);
+  usePickDelivery(lookup.result, { onClose, onPick, scope });
+  useStandaloneDismiss({ embedded, inputRef, onClose, open, paletteRef, triggerRef });
 
   const close = () => {
     onClose();
@@ -356,76 +593,8 @@ const FindPalette = ({
     // A field behind the Menu sheet takes no focus until the closed sheet commits.
     queueMicrotask(focusTrigger);
   };
-  const clearOrClose = () => {
-    if (!query) return close();
-    setActiveEntryId(null);
-    find.search("");
-    inputRef.current?.focus();
-  };
-  const removeScope = () => {
-    setActiveEntryId(null);
-    find.setScope(null);
-    inputRef.current?.focus();
-  };
-  /** Acts on a row that changes what Find lists. */
-  const refine = (action: FindAction) => {
-    setActiveEntryId(action.type === "more" ? action.nextId : null);
-    if (action.type === "title") void lookup.chooseTitle(action.title);
-    else if (action.type === "more") find.showMore();
-    else if (action.type === "scope") {
-      find.setScope(action.scope);
-      find.search("");
-    }
-    inputRef.current?.focus();
-  };
-  const activate = (result: FindResult) => {
-    const { action } = result.entry;
-    if (staysInFind(result.entry)) return refine(action);
-    // The lookup settles the release, and the effect above delivers it.
-    if (action.type === "release") return lookup.choose(action.releases[0] as (typeof action.releases)[number]);
-    // The server's matches show here, so Find stays open while the folders are read.
-    if (action.type === "server-search") {
-      void scanRemoteIndex();
-      inputRef.current?.focus();
-      return;
-    }
-    onClose();
-    // A guide row is a real link and the document's soft navigation opens it;
-    // dispatching a view switch as well would double-route (and on the 404
-    // shell would drop the slug).
-    if (!followsLink(result.entry)) onAction(action, result.entry);
-    // The activated row is gone, so focus would fall to BODY. Dialog openers
-    // restore focus themselves and external links leave the page.
-    const changesPage = action.type === "view" || action.type === "changelog";
-    if (changesPage || followsLink(result.entry)) focusMainLanding();
-    // The dialog about the file hands focus back where it found it.
-    else if (action.type === "server-file") triggerRef.current?.focus();
-  };
-  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      close();
-      return;
-    }
-    if (event.key === "Backspace" && scope && !query) {
-      event.preventDefault();
-      removeScope();
-      return;
-    }
-    if (results.length) onResultKey(event);
-    // Enter retries a game search that failed.
-    else if (event.key === "Enter" && scope) void lookup.search();
-  };
-  const onResultKey = (event: KeyboardEvent<HTMLInputElement>) => {
-    const movedIndex = getMovedIndex(event.key, activeIndex, results.length);
-    if (movedIndex !== null) {
-      event.preventDefault();
-      setActiveEntryId(results[movedIndex]?.entry.id ?? null);
-    } else if (event.key === "Enter") {
-      event.preventDefault();
-      if (results[activeIndex]) document.getElementById(optionId(listId, activeIndex))?.click();
-    }
-  };
+  const activate = (result: FindResult) =>
+    activateResult(result, { find, inputRef, onAction, onClose, setActiveEntryId, triggerRef });
 
   if (!open) return null;
   const label = localizer.message("ui.find.label");
@@ -442,48 +611,18 @@ const FindPalette = ({
       data-has-query={hasQuery || !!scope || undefined}
       ref={paletteRef}
     >
-      <div className="find-box">
-        <Search aria-hidden="true" />
-        {scope ? <FindChip localizer={localizer} onRemove={removeScope} scope={scope} /> : null}
-        <input
-          aria-activedescendant={results.length ? optionId(listId, activeIndex) : undefined}
-          aria-autocomplete="list"
-          aria-controls={results.length ? listId : undefined}
-          aria-describedby={statusId}
-          aria-expanded={results.length > 0}
-          aria-label={label}
-          autoComplete="off"
-          className="find-input"
-          enterKeyHint="search"
-          id={inputId}
-          onChange={(event) => {
-            setActiveEntryId(null);
-            find.type(event.currentTarget.value, !!(event.nativeEvent as InputEvent).isComposing);
-          }}
-          onCompositionEnd={(event) => find.type(event.currentTarget.value, false)}
-          onKeyDown={onKeyDown}
-          placeholder={localizer.message(scope ? "ui.identify.searchPlaceholder" : "ui.find.placeholder")}
-          ref={inputRef}
-          role="combobox"
-          spellCheck={false}
-          type="search"
-          value={query}
-        />
-        <span aria-hidden="true" className="find-key">
-          {FIND_SHORTCUT_HINT}
-        </span>
-        {!embedded || hasQuery || scope ? (
-          <button
-            aria-label={localizer.message("ui.find.clearOrClose")}
-            className="find-close"
-            onClick={clearOrClose}
-            onMouseDown={keepFocus}
-            type="button"
-          >
-            <X aria-hidden="true" />
-          </button>
-        ) : null}
-      </div>
+      <FindBox
+        activeIndex={activeIndex}
+        embedded={embedded}
+        find={find}
+        inputId={inputId}
+        inputRef={inputRef}
+        listId={listId}
+        localizer={localizer}
+        onDismiss={close}
+        setActiveEntryId={setActiveEntryId}
+        statusId={statusId}
+      />
       <p aria-live="polite" className="sr-only" id={statusId} role="status">
         {status}
       </p>
@@ -497,23 +636,16 @@ const FindPalette = ({
         onClose={onClose}
       />
       {showResults && results.length > 0 ? (
-        <div aria-label={label} className="find-results" id={listId} role="listbox">
-          {results.map((result, resultIndex) => {
-            const { entry } = result;
-            return (
-              <FindOption
-                active={resultIndex === activeIndex}
-                id={optionId(listId, resultIndex)}
-                key={entry.id}
-                localizer={localizer}
-                onActivate={() => activate(result)}
-                onHighlight={() => setActiveEntryId(entry.id)}
-                query={query}
-                result={result}
-              />
-            );
-          })}
-        </div>
+        <FindResults
+          activeIndex={activeIndex}
+          label={label}
+          listId={listId}
+          localizer={localizer}
+          onActivate={activate}
+          onHighlight={setActiveEntryId}
+          query={query}
+          results={results}
+        />
       ) : null}
     </div>
   );

@@ -99,33 +99,32 @@ const MatchedChecksum = ({
   );
 };
 
-const RomSearchResultSummary = (
-  props: { query?: string } & (
-    | { kind: "title"; title: ExpectedRomTitle }
-    /** `discs` numbers the discs the row stands for, when it stands for more than one. */
-    | { kind: "version"; match: ParsedIdentifyTitleMatch; discs?: string[]; checksum?: SearchedChecksum }
-  ),
-) => {
+type VersionRow = {
+  match: ParsedIdentifyTitleMatch;
+  /** Numbers the discs the row stands for, when it stands for more than one. */
+  discs?: string[];
+  checksum?: SearchedChecksum;
+};
+
+const TitleSummary = ({ query, title }: { query: string; title: ExpectedRomTitle }) => (
+  <>
+    <span className="identify-search-result-name">
+      <MarkedWords query={query} text={title.name} />
+    </span>
+    <span className="identify-search-result-meta">
+      <PlatformName name={title.platform} />
+      {title.serial ? (
+        <>
+          {" · "}
+          <MarkedWords query={query} text={title.serial} />
+        </>
+      ) : null}
+    </span>
+  </>
+);
+
+const VersionSummary = ({ checksum, discs, match, query }: VersionRow & { query: string }) => {
   const localizer = useUiLocalizer();
-  const query = props.query ?? "";
-  if (props.kind === "title")
-    return (
-      <>
-        <span className="identify-search-result-name">
-          <MarkedWords query={query} text={props.title.name} />
-        </span>
-        <span className="identify-search-result-meta">
-          <PlatformName name={props.title.platform} />
-          {props.title.serial ? (
-            <>
-              {" · "}
-              <MarkedWords query={query} text={props.title.serial} />
-            </>
-          ) : null}
-        </span>
-      </>
-    );
-  const { checksum, discs, match } = props;
   const dumpKinds = (match.dumpTags || []).filter((tag) => tag.trim()).map(identifyDumpTagLabel);
   const discList = discs ? `${localizer.message("ui.apply.disc")} ${discs.join(", ")}` : undefined;
   const details = [match.region, match.revision, ...dumpKinds, discList].filter(Boolean);
@@ -143,6 +142,14 @@ const RomSearchResultSummary = (
       {checksum || discs ? null : <ReleaseComponents components={components} />}
     </>
   );
+};
+
+const RomSearchResultSummary = (
+  props: { query?: string } & ({ kind: "title"; title: ExpectedRomTitle } | ({ kind: "version" } & VersionRow)),
+) => {
+  const query = props.query ?? "";
+  if (props.kind === "title") return <TitleSummary query={query} title={props.title} />;
+  return <VersionSummary {...props} query={query} />;
 };
 
 export { EXPECTED_ROM_CHECK_ORDER, releaseComponentName, RomSearchResultSummary };
