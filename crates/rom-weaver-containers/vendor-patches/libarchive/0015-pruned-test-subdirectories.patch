@@ -1,11 +1,3 @@
-diff --git a/libarchive/CMakeLists.txt b/libarchive/CMakeLists.txt
---- a/libarchive/CMakeLists.txt
-+++ b/libarchive/CMakeLists.txt
-@@ -289,4 +289,3 @@
-   INSTALL(FILES ${include_HEADERS} DESTINATION include)
- ENDIF()
- 
--add_subdirectory(test)
 diff --git a/cat/CMakeLists.txt b/cat/CMakeLists.txt
 --- a/cat/CMakeLists.txt
 +++ b/cat/CMakeLists.txt
@@ -17,15 +9,23 @@ diff --git a/cat/CMakeLists.txt b/cat/CMakeLists.txt
 diff --git a/cpio/CMakeLists.txt b/cpio/CMakeLists.txt
 --- a/cpio/CMakeLists.txt
 +++ b/cpio/CMakeLists.txt
-@@ -52,4 +52,3 @@
+@@ -54,4 +54,3 @@
  ENDIF(ENABLE_CPIO)
  
  # Test suite
 -add_subdirectory(test)
+diff --git a/libarchive/CMakeLists.txt b/libarchive/CMakeLists.txt
+--- a/libarchive/CMakeLists.txt
++++ b/libarchive/CMakeLists.txt
+@@ -293,4 +293,3 @@
+   INSTALL(FILES ${include_HEADERS} DESTINATION include)
+ ENDIF()
+ 
+-add_subdirectory(test)
 diff --git a/tar/CMakeLists.txt b/tar/CMakeLists.txt
 --- a/tar/CMakeLists.txt
 +++ b/tar/CMakeLists.txt
-@@ -52,4 +52,3 @@
+@@ -69,4 +69,3 @@
    ENDIF(ENABLE_INSTALL)
  ENDIF(ENABLE_TAR)
  
@@ -33,7 +33,7 @@ diff --git a/tar/CMakeLists.txt b/tar/CMakeLists.txt
 diff --git a/unzip/CMakeLists.txt b/unzip/CMakeLists.txt
 --- a/unzip/CMakeLists.txt
 +++ b/unzip/CMakeLists.txt
-@@ -44,4 +44,3 @@
+@@ -65,4 +65,3 @@
    ENDIF(ENABLE_INSTALL)
  ENDIF(ENABLE_UNZIP)
  

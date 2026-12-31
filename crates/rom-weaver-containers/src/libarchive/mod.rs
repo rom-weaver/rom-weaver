@@ -73,9 +73,10 @@ pub(crate) use ffi::{
 pub use entries::{
     RegularArchiveEntryMetadata, RegularArchiveFileEntry, RegularArchiveProbeFormat,
     RegularArchiveProbeSummary, SelectedRegularArchiveEntry, list_regular_archive_entries,
-    list_regular_archive_file_entries, probe_regular_archive, probe_regular_archive_format,
-    read_nested_regular_archive_entry_prefixes, read_regular_archive_entry_prefixes,
-    visit_selected_regular_archive_entries, with_regular_archive_file_entry_reader,
+    list_regular_archive_file_entries, probe_regular_archive, probe_regular_archive_confidence,
+    probe_regular_archive_format, read_nested_regular_archive_entry_prefixes,
+    read_regular_archive_entry_prefixes, visit_selected_regular_archive_entries,
+    with_regular_archive_file_entry_reader,
 };
 pub(crate) use read::with_streamed_regular_archive;
 pub use read::{ReadArchive, ReadFilter, with_raw_stream_reader};

@@ -1,7 +1,7 @@
 diff --git a/libarchive/archive_read_support_format_7zip.c b/libarchive/archive_read_support_format_7zip.c
 --- a/libarchive/archive_read_support_format_7zip.c
 +++ b/libarchive/archive_read_support_format_7zip.c
-@@ -3737,7 +3737,18 @@
+@@ -3983,7 +3983,18 @@
  			r = extract_pack_stream(a, 0);
  			if (r < 0)
  				return (r);

@@ -121,6 +121,64 @@ pub fn probe_regular_archive_format(
     ))
 }
 
+/// Probe confidence for a libarchive "regular" format, distinguishing a clean
+/// miss from a format that matched but could not be fully read.
+///
+/// `Signature` means this format owns the file; `Extension` leaves it to a
+/// weaker (e.g. extension-only) match. Beyond a clean match, two damaged cases
+/// still report `Signature` so the file is handled by its real format and a
+/// corrupt archive surfaces an error instead of being silently handed to a
+/// weaker single-codec handler that would emit raw, undecoded bytes:
+///
+///   * libarchive opened the file and chose a format, but reading the first
+///     header failed (corrupt data, or a split volume whose data is seeked
+///     past) - reported as `Signature` only when the chosen format is the one
+///     being probed, so a 7z volume probed as zip is not misclaimed.
+///   * opening failed outright because a nested decompression filter decoded
+///     into corrupt data (e.g. a damaged xz stream inside a gzip wrapper),
+///     where no format is chosen yet - reported as `Signature` for the
+///     compression-wrapper format. libarchive 3.8.12 surfaces this at open
+///     time for small streams, where 3.8.7 only reached it during extraction.
+pub fn probe_regular_archive_confidence(
+    source: &Path,
+    format_name: &str,
+    expected: RegularArchiveProbeFormat,
+) -> rom_weaver_core::ProbeConfidence {
+    let mut reader = match open_regular_archive_reader(source, format_name) {
+        Ok(reader) => reader,
+        Err(error) => {
+            return if open_error_is_decoder_corruption(&error) {
+                rom_weaver_core::ProbeConfidence::Signature
+            } else {
+                rom_weaver_core::ProbeConfidence::Extension
+            };
+        }
+    };
+    // Read the first header so libarchive commits to a format; the entry data
+    // itself is not needed. A clean match and a damaged archive of this format
+    // both report Signature; a different format (or none) is left to its own
+    // handler.
+    let _ = reader.next_entry();
+    if regular_archive_format_matches(reader.format(), expected) {
+        rom_weaver_core::ProbeConfidence::Signature
+    } else {
+        rom_weaver_core::ProbeConfidence::Extension
+    }
+}
+
+/// True when an open failure is a nested decompression-filter corruption rather
+/// than a clean format miss, a seek failure, an allocation failure or a storage
+/// problem. Only genuine decoder corruption ("Corrupted input data" from
+/// xz/lzma, or a generic "decompression failed" from bzip2/zstd/lz4) counts, so
+/// a non-matching file is never claimed by chance.
+fn open_error_is_decoder_corruption(error: &RomWeaverError) -> bool {
+    if error.code() != Some(rom_weaver_core::ERROR_CODE_ARCHIVE_READ_FAILED) {
+        return false;
+    }
+    let message = error.to_string();
+    message.contains("Corrupted input data") || message.contains("decompression failed")
+}
+
 pub fn probe_regular_archive(
     source: &Path,
     format_name: &str,

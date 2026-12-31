@@ -1,11 +1,10 @@
 diff --git a/libarchive/archive_read_support_format_7zip.c b/libarchive/archive_read_support_format_7zip.c
 --- a/libarchive/archive_read_support_format_7zip.c
 +++ b/libarchive/archive_read_support_format_7zip.c
-@@ -48,6 +48,15 @@
- #endif
+@@ -49,6 +49,15 @@
  #ifdef HAVE_ZSTD_H
  #include <zstd.h>
-+#endif
+ #endif
 +#if ROM_WEAVER_7Z_SDK_DECODER
 +/* 7-Zip's own LZMA1/LZMA2 coders (public domain LZMA SDK, vendored at
 + * crates/rom-weaver-containers/lzma-sdk). They decode the same bitstream as
@@ -14,10 +13,11 @@ diff --git a/libarchive/archive_read_support_format_7zip.c b/libarchive/archive_
 + * opaque header - libarchive's own archive_ppmd_private.h defines
 + * IByteIn/IByteOut with the same names and a different layout. */
 +#include "rom_weaver_lzma_sdk.h"
- #endif
++#endif
  
  #include "archive.h"
-@@ -323,6 +332,10 @@
+ #include "archive_entry.h"
+@@ -322,6 +331,10 @@
  #ifdef HAVE_LZMA_H
  	lzma_stream		 lzstream;
  	int			 lzstream_valid;
@@ -28,7 +28,7 @@ diff --git a/libarchive/archive_read_support_format_7zip.c b/libarchive/archive_
  #endif
  	/* Decoding bzip2 data. */
  #if defined(HAVE_BZLIB_H) && defined(BZ_CONFIG_ERROR)
-@@ -1329,6 +1342,30 @@
+@@ -1351,6 +1364,30 @@
  	return (b);
  }
  
@@ -59,21 +59,21 @@ diff --git a/libarchive/archive_read_support_format_7zip.c b/libarchive/archive_
  static int
  init_decompression(struct archive_read *a, struct _7zip *zip,
      const struct _7z_coder *coder1, const struct _7z_coder *coder2)
-@@ -1337,6 +1374,13 @@
- 
+@@ -1360,6 +1397,13 @@
  	zip->codec = coder1->codec;
  	zip->codec2 = -1;
-+
+ 
 +#if ROM_WEAVER_7Z_SDK_DECODER
 +	/* A folder that is not LZMA at all must not keep the previous folder's
 +	 * dictionary alive - it can be hundreds of megabytes. */
 +	if (zip->codec != _7Z_LZMA && zip->codec != _7Z_LZMA2)
 +		free_sdk_lzma_decoder(zip);
 +#endif
- 
++
  	switch (zip->codec) {
  	case _7Z_COPY:
-@@ -1484,6 +1528,23 @@
+ 	case _7Z_BZ2:
+@@ -1535,6 +1579,23 @@
  			}
  		}
  
@@ -97,7 +97,7 @@ diff --git a/libarchive/archive_read_support_format_7zip.c b/libarchive/archive_
  		if (zip->codec == _7Z_LZMA2)
  			filters[fi].id = LZMA_FILTER_LZMA2;
  		else
-@@ -1763,6 +1824,33 @@
+@@ -1848,6 +1909,33 @@
  	}
  #ifdef HAVE_LZMA_H
  	case _7Z_LZMA: case _7Z_LZMA2:
@@ -131,13 +131,13 @@ diff --git a/libarchive/archive_read_support_format_7zip.c b/libarchive/archive_
  		zip->lzstream.next_in = t_next_in;
  		zip->lzstream.avail_in = t_avail_in;
  		zip->lzstream.next_out = t_next_out;
-@@ -2007,6 +2095,9 @@
- #ifdef HAVE_LZMA_H
+@@ -2153,6 +2241,9 @@
  	if (zip->lzstream_valid)
  		lzma_end(&(zip->lzstream));
-+#endif
+ #endif
 +#if ROM_WEAVER_7Z_SDK_DECODER
 +	free_sdk_lzma_decoder(zip);
- #endif
++#endif
  #if defined(HAVE_BZLIB_H) && defined(BZ_CONFIG_ERROR)
  	if (zip->bzstream_valid) {
+ 		if (BZ2_bzDecompressEnd(&(zip->bzstream)) != BZ_OK) {

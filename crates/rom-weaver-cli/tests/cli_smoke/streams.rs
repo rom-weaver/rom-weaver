@@ -559,10 +559,10 @@ fn gzip_concatenated_members_validate_each_crc_and_size() {
     let output = command_stdout(&["extract", source.to_str().unwrap(), "--output", "-"], 0);
     assert_eq!(output, expected);
     for (offset, label) in [
-        (first_member.len() - 8, "gzip CRC32 mismatch"),
-        (first_member.len() - 4, "gzip uncompressed size mismatch"),
-        (valid.len() - 8, "gzip CRC32 mismatch"),
-        (valid.len() - 4, "gzip uncompressed size mismatch"),
+        (first_member.len() - 8, "Gzip: CRC32 error"),
+        (first_member.len() - 4, "Gzip: Uncompressed size error"),
+        (valid.len() - 8, "Gzip: CRC32 error"),
+        (valid.len() - 4, "Gzip: Uncompressed size error"),
     ] {
         let mut damaged = valid.clone();
         damaged[offset] ^= 1;
@@ -737,7 +737,15 @@ fn layered_gzip_validates_every_filter_before_emitting_output() {
                 "{label}: layered gzip bypassed integrity validation"
             );
             assert!(output.stdout.is_empty(), "{label}: partial binary output");
-            assert!(String::from_utf8_lossy(&output.stderr).contains("gzip"));
+            // libarchive 3.8.12 capitalized the gzip filter error strings
+            // ("gzip CRC32 mismatch" -> "Gzip: CRC32 error"); match
+            // case-insensitively so this still asserts the error names the
+            // gzip layer without pinning the exact upstream wording.
+            assert!(
+                String::from_utf8_lossy(&output.stderr)
+                    .to_lowercase()
+                    .contains("gzip")
+            );
             assert_eq!(fs::read(archive.path()).unwrap(), damaged);
         }
         fs::write(archive.path(), &valid).unwrap();
