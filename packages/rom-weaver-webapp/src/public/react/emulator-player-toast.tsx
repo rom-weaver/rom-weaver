@@ -1,5 +1,5 @@
-import { X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { EmulatorDismissButton } from "./components/emulator-dismiss-button.tsx";
 import { useUiLocalizer } from "./settings-context.tsx";
 import { useLatestRef } from "./use-latest-ref.ts";
 
@@ -64,15 +64,7 @@ const PlayerToastView = ({ toast, onDone }: { toast: PlayerToast | undefined; on
               >
                 {localizer.message("ui.player.undo")}
               </button>
-              <button
-                aria-label={localizer.message("ui.common.dismiss")}
-                className="emulator-pending-discard"
-                onClick={onDone}
-                title={localizer.message("ui.common.dismiss")}
-                type="button"
-              >
-                <X aria-hidden="true" />
-              </button>
+              <EmulatorDismissButton onDismiss={onDone} />
             </>
           ) : null}
         </div>

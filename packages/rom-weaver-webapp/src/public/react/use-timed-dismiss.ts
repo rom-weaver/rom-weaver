@@ -10,7 +10,7 @@ const ACTIVITY_EVENTS = ["pointermove", "pointerdown", "focusin", "keydown"] as 
  * Dismisses a notice once it has been on screen for `NOTICE_MS`. Attach the returned ref to its element.
  *
  * The time starts over when `subject` changes, when the visitor uses the notice, and when it comes back on screen. A
- * notice with keyboard focus in it stays. Without a `subject`, nothing is timed.
+ * notice with keyboard focus in it stays. The time also waits while an idle fullscreen player fades its notices out. Without a `subject`, nothing is timed.
  */
 const useTimedDismiss = <T extends HTMLElement>(onDismiss: () => void, subject: string | undefined): RefCallback<T> => {
   const onDismissRef = useLatestRef(onDismiss);
@@ -19,9 +19,11 @@ const useTimedDismiss = <T extends HTMLElement>(onDismiss: () => void, subject: 
       if (!(element && subject)) return undefined;
       let timer: ReturnType<typeof setTimeout> | undefined;
       let isInView = typeof IntersectionObserver !== "function";
+      // The fade also takes the pointer events away, at once. The opacity lags behind.
+      const isFadedOut = () => getComputedStyle(element).pointerEvents === "none";
       const restart = () => {
         clearTimeout(timer);
-        if (isInView && !document.hidden) timer = setTimeout(close, NOTICE_MS);
+        if (isInView && !document.hidden && !isFadedOut()) timer = setTimeout(close, NOTICE_MS);
       };
       const close = () => {
         if (element.querySelector(":focus-visible")) restart();
@@ -35,12 +37,16 @@ const useTimedDismiss = <T extends HTMLElement>(onDismiss: () => void, subject: 
             restart();
           });
       observer?.observe(element);
+      const player = element.closest(".emulator-player-shell");
+      const idleObserver = new MutationObserver(restart);
+      if (player) idleObserver.observe(player, { attributeFilter: ["data-idle"] });
       restart();
       document.addEventListener("visibilitychange", restart);
       for (const type of ACTIVITY_EVENTS) element.addEventListener(type, restart);
       return () => {
         clearTimeout(timer);
         observer?.disconnect();
+        idleObserver.disconnect();
         document.removeEventListener("visibilitychange", restart);
         for (const type of ACTIVITY_EVENTS) element.removeEventListener(type, restart);
       };

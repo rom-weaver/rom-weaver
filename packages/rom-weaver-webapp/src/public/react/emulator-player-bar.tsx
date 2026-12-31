@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { listEmulatorStateSlots, type EmulatorStateSlot } from "../../storage/browser/emulator-saves.ts";
+import {
+  announceEmulatorStates,
+  listEmulatorStateSlots,
+  type EmulatorStateSlot,
+} from "../../storage/browser/emulator-saves.ts";
 import { EMULATOR_STATES_CHANGED_EVENT } from "../../storage/browser/emulator-state-slots.ts";
 import {
   diffControlsFromBase,
@@ -335,6 +339,8 @@ const EmulatorPlayerBar = ({
   }, [fail, saveId]);
 
   const refresh = useCallback(() => void refreshSlots(), [refreshSlots]);
+  // The bar that asked can be gone when an Undo runs, so the change goes to the one on screen.
+  const announceSlots = useCallback(() => announceEmulatorStates(saveId), [saveId]);
   const clearChosenSlot = useCallback(() => setChosenSlot(undefined), []);
   const nextSlot = chosenSlot ?? nextStateSlot(slots);
   const actions = usePlayerStateActions({
@@ -344,7 +350,7 @@ const EmulatorPlayerBar = ({
     frameRef,
     onFailed: fail,
     onSaved: clearChosenSlot,
-    onSlotsChanged: refresh,
+    onSlotsChanged: announceSlots,
     resumeWith: game.resumeWith,
     saveId,
     send,
@@ -422,9 +428,9 @@ const EmulatorPlayerBar = ({
   useEffect(() => {
     const changed = (event: Event) => {
       const { detail } = event as CustomEvent<{ gameId: string; ok: boolean; slot?: number }>;
-      // Stop's own state has no slot, and the stopped view reports it.
-      if (detail.gameId !== saveId || detail.slot === undefined) return;
-      stateStored(detail.slot, detail.ok);
+      if (detail.gameId !== saveId) return;
+      // Stop's own state and an undone change have no slot here. They are reported elsewhere.
+      if (detail.slot !== undefined) stateStored(detail.slot, detail.ok);
       // A failed save leaves the slots as they were. The page already reports why it failed.
       if (detail.ok) refresh();
     };

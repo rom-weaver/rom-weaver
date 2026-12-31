@@ -85,6 +85,30 @@ describe("a notice that closes by itself", () => {
     expect(onDismiss).toHaveBeenCalledOnce();
   });
 
+  it("waits while an idle fullscreen player fades it out", async () => {
+    render(
+      <div className="emulator-player-shell" data-testid="player">
+        <Row subject="copied" />
+      </div>,
+    );
+    const player = screen.getByTestId("player");
+    const row = screen.getByTestId("row");
+    const setIdle = async (isIdle: boolean) => {
+      row.style.pointerEvents = isIdle ? "none" : "";
+      player.toggleAttribute("data-idle", isIdle);
+      await act(() => vi.advanceTimersByTimeAsync(0));
+    };
+    wait(3000);
+    await setIdle(true);
+    wait(60_000);
+    expect(onDismiss).not.toHaveBeenCalled();
+    await setIdle(false);
+    wait(9990);
+    expect(onDismiss).not.toHaveBeenCalled();
+    wait(10);
+    expect(onDismiss).toHaveBeenCalledOnce();
+  });
+
   it("counts only while it is in view", () => {
     let report: (isIntersecting: boolean) => void = () => undefined;
     const disconnect = vi.fn();

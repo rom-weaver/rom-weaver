@@ -1368,7 +1368,7 @@ const saveEmulatorStopState = async (update: EmulatorSaveUpdate & { thumbnail?: 
       deleteUnreferenced({ blobs: states, games }, { gameId, keys: previous?.stop ? [previous.stop.key] : [] });
     };
   });
-  announceStates(gameId);
+  announceEmulatorStates(gameId);
 };
 
 /**
@@ -2431,7 +2431,8 @@ const announce = (name: string, detail: Record<string, unknown>) => {
 /** The views of a game listen for its own ID. They also do so while its saves go to a conflicting copy. */
 const announceSaves = (gameId: string) =>
   announce(EMULATOR_SAVES_CHANGED_EVENT, { gameId: gameId.replace(CONFLICTING_COPY, "") });
-const announceStates = (gameId: string) => announce(EMULATOR_STATES_CHANGED_EVENT, { gameId, ok: true });
+/** Tells every view of a game that its stored states changed. */
+const announceEmulatorStates = (gameId: string) => announce(EMULATOR_STATES_CHANGED_EVENT, { gameId, ok: true });
 
 const storePlayerState = async (message: EmulatorSaveMessage, data: Uint8Array, session: EmulatorSaveSession) => {
   const { gameId, slot } = message;
@@ -2670,6 +2671,7 @@ export type {
 };
 export {
   addEmulatorRecentSave,
+  announceEmulatorStates,
   deleteEmulatorRecentSave,
   flushEmulatorPlayerSave,
   getRunningSaveId,
