@@ -1,6 +1,6 @@
 # Loaded only when MISE_ENV=hook: the pre-commit Cargo checks and setup-worktree's primes.
 # .config/mise.toml already leaves CARGO_INCREMENTAL unset. Clearing it here also drops an
-# inherited value: 1 makes sccache exit, and 0 makes a commit rebuild every edited crate.
+# inherited value. 1 makes sccache exit. 0 makes a commit rebuild every edited crate.
 # `tools = true` keeps this after a value from an older parent checkout.
 [env]
 CARGO_INCREMENTAL = { value = false, tools = true }

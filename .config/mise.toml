@@ -61,9 +61,9 @@ RANLIB_wasm32_wasip1_threads = "{{ env.WASI_RANLIB }}"
 CFLAGS_wasm32_wasip1_threads = "-matomics -mbulk-memory -msimd128"
 CXXFLAGS_wasm32_wasip1_threads = "-matomics -mbulk-memory -msimd128"
 
-# sccache caches dependencies and Cargo builds workspace crates incrementally, so
-# CARGO_INCREMENTAL MUST stay unset here: 0 rebuilds an edited crate from scratch,
-# and sccache exits when it is 1. CI sets it to 0 in the setup-build-env action.
+# sccache caches dependencies. Dev and test builds compile workspace crates incrementally.
+# CARGO_INCREMENTAL MUST stay unset here. 0 rebuilds an edited crate from scratch, and
+# sccache exits when it is 1. CI sets it to 0 in the setup-build-env action.
 # Resolve the wrapper dynamically: an empty value builds normally on hosts without
 # sccache instead of breaking every Cargo invocation. `tools = true` puts the
 # pinned sccache ahead of any system copy on PATH. The larger cache avoids
