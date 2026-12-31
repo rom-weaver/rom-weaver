@@ -781,7 +781,8 @@ const queryOfflineReadyState = async (nav?: NavigatorLike): Promise<OfflineReady
 const repairEmulatorJsCache = async (nav?: NavigatorLike): Promise<Record<string, unknown> | null> => {
   const controller = (nav ?? getGlobalNavigator())?.serviceWorker?.controller;
   if (!controller || typeof MessageChannel !== "function") return null;
-  return postPump(controller, "repair-emulatorjs-cache", undefined, CACHE_INVENTORY_TIMEOUT_MS);
+  // Hashing a full offline copy takes a while; the worker's keepalives hold the request open.
+  return postPump(controller, "repair-emulatorjs-cache", undefined, KEEPALIVE_SILENCE_TIMEOUT_MS);
 };
 
 /** One-shot inventory of files held by the background offline caches. */

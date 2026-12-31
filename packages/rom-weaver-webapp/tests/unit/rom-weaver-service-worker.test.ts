@@ -2233,6 +2233,33 @@ describe("EmulatorJS route", () => {
     expect([...(harness.cacheStorage.caches.get(EMULATORJS_CACHE_NAME)?.entries.keys() ?? [])]).toEqual([]);
   });
 
+  it.each([
+    ["drops", "the server answers", 200, true],
+    ["keeps", "the server cannot be reached", 503, false],
+  ])("%s the emulator cache on repair when %s", async (_verb, _when, status, cleared) => {
+    const coreUrl = `${APP_ORIGIN}/emulatorjs/data/cores/fceumm-thread-wasm.data`;
+    const harness = await loadWorker({
+      emulatorJsFiles: {
+        "cores/fceumm-thread-wasm.data": "0d45f5fd462b8c70bffb10021ac1bcff3f58f29b1faf7568595095427d42812c",
+      },
+      seedCaches: async (cacheStorage) => {
+        const cache = await cacheStorage.open(EMULATORJS_CACHE_NAME);
+        await cache.put(new Request(coreUrl), new Response("damaged"));
+      },
+    });
+    harness.fetchStub.handlers.set(`${APP_ORIGIN}/emulatorjs/manifest.json`, () => new Response("{}", { status }));
+    const replies: Array<Record<string, unknown>> = [];
+
+    await dispatch(harness.scope, "message", {
+      data: { action: "repair-emulatorjs-cache" },
+      ports: [{ postMessage: (message: unknown) => replies.push(message as Record<string, unknown>) }],
+    });
+
+    expect(replies.at(-1)).toMatchObject({ cleared, mismatched: ["cores/fceumm-thread-wasm.data"] });
+    expect(harness.cacheStorage.caches.has(EMULATORJS_CACHE_NAME)).toBe(!cleared);
+    expect(vi.mocked(harness.warmup.reset).mock.calls.length > 0).toBe(cleared);
+  });
+
   it("serves a downloaded EmulatorJS asset when storage is full", async () => {
     const harness = await loadWorker();
     await failCacheWrites(harness, EMULATORJS_CACHE_NAME);

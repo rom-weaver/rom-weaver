@@ -675,6 +675,21 @@ msgstr "{name} and its parts are longer than its WBFS header says. Remove any .w
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.checksum.chdCheckNoSha"
+msgstr "{name} can be read, but it stores no SHA-1 to compare its data with."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.checksum.chdCheckNotRun"
+msgstr "{name} could not be checked. {reason}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.checksum.chdCheckFailed"
+msgstr "{name} failed the check. {reason}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.extract.ciaUseConvert"
 msgstr "{name} is a Nintendo 3DS package, not an archive. Convert turns it into a CCI cartridge image."
 
@@ -692,6 +707,11 @@ msgstr "{name} is deleted from this device. This cannot be undone. Its saves are
 #: src/presentation/localization/messages.ts
 msgid "ui.extract.ciaEncrypted"
 msgstr "{name} is encrypted, and rom-weaver has no console keys. Decrypt it first, then convert it."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.checksum.chdCheckPassed"
+msgstr "{name} is intact. Its data matches the SHA-1 in its header."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1302,6 +1322,11 @@ msgstr "Add or remove a cheat"
 #: src/presentation/localization/messages.ts
 msgid "ui.about.applyBody3"
 msgstr "Add several patches to apply them in order, or add supported cheat codes. Choose a plain file or a compressed output. Your original ROM stays unchanged."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.addSingle"
+msgstr "Add single file"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2205,6 +2230,11 @@ msgstr "Cancel applying"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.checksum.chdCheckCancel"
+msgstr "Cancel CHD check"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.common.cancelOperation"
 msgstr "Cancel operation"
 
@@ -2395,6 +2425,11 @@ msgstr "Cheats share the patch order with any IPS, BPS, or other patches you add
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.checksum.chdCheck"
+msgstr "Check CHD"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.cheats.checkCode"
 msgstr "Check code"
 
@@ -2442,6 +2477,11 @@ msgstr "Check your connection. The game starts as soon as it has loaded."
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.rom.title"
 msgstr "Check your original ROM"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.checksum.chdCheckRunning"
+msgstr "Checking {name}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2700,16 +2740,6 @@ msgstr "Choose files"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.drop.addSingle"
-msgstr "Add single file"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.drop.chooseSingle"
-msgstr "Choose single file"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.docs.chooseChecksumFiles"
 msgstr "Choose files to checksum"
 
@@ -2772,6 +2802,11 @@ msgstr "Choose ROMs or archives"
 #: src/presentation/localization/messages.ts
 msgid "ui.localFolder.savesChoose"
 msgstr "Choose saves folder"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.chooseSingle"
+msgstr "Choose single file"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8120,11 +8155,6 @@ msgstr "Practice files:"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.tutorial.usePractice"
-msgstr "Use practice files"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.tutorial.instructions"
 msgstr "Practice run steps"
 
@@ -10130,6 +10160,11 @@ msgstr "Start the game, then open the player menu."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.startedWithDefaults"
+msgstr "Started with default settings. Your settings are kept, and one of them may stop this game."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.pausedGame.detail"
 msgstr "Starting another action, or adding more than 1 GiB of files, closes it to free memory. Progress since its last in-game save is lost."
 
@@ -10672,6 +10707,21 @@ msgstr "The game closes."
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.unidentified"
 msgstr "The game could not be identified."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.startRetryDownload"
+msgstr "The game did not start. Downloading the emulator again."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.startFailed"
+msgstr "The game did not start. The app log has the details."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.startRetryDefaults"
+msgstr "The game did not start. Trying default settings. Your settings are kept."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11645,13 +11695,18 @@ msgstr "Use it when an emulator, disc tool, or patch needs the uncompressed imag
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.result.useFilesInApply"
-msgstr "Use these in Apply"
+msgid "ui.tutorial.usePractice"
+msgstr "Use practice files"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.saveSync.keepServer"
 msgstr "Use the server's"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.useFilesInApply"
+msgstr "Use these in Apply"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -12452,38 +12507,3 @@ msgstr "ZIP downloads are not available in this browser."
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.archives"
 msgstr "ZIP, 7z and weaves"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.checksum.chdCheck"
-msgstr "Check CHD"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.checksum.chdCheckCancel"
-msgstr "Cancel CHD check"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.checksum.chdCheckRunning"
-msgstr "Checking {name}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.checksum.chdCheckPassed"
-msgstr "{name} is intact. Its data matches the SHA-1 in its header."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.checksum.chdCheckNotRun"
-msgstr "{name} could not be checked. {reason}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.checksum.chdCheckNoSha"
-msgstr "{name} can be read, but it stores no SHA-1 to compare its data with."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.checksum.chdCheckFailed"
-msgstr "{name} failed the check. {reason}"

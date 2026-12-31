@@ -268,7 +268,15 @@ const EmulatorPlayer = ({
   });
   // The last try leaves out the stored settings without changing them.
   const settingsStore = attempt === 2 ? createDefaultEmulatorSettingsStore() : emulatorSettings;
-  const resolvedSettings = attempt === 2 ? resolveEmulatorSettings(settingsStore, settingsTarget) : userSettings;
+  // Sound stays as the user left it: it cannot stop a game, and a muted game MUST NOT turn loud.
+  const resolvedSettings =
+    attempt === 2
+      ? {
+          ...resolveEmulatorSettings(settingsStore, settingsTarget),
+          muted: userSettings.muted,
+          volume: userSettings.volume,
+        }
+      : userSettings;
   const launchKey = `${playerKey}:${attempt}`;
   const language = emulatorLanguage(uiSettings);
   // No player while the game is stopped, or while its stop state is looked up.

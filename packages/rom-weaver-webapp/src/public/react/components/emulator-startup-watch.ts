@@ -25,8 +25,8 @@ const createStartupWatchScript = (gameName: string) => `
         const timer = setInterval(() => {
           if (window.__romWeaverGameStarted) return clearInterval(timer);
           const element = document.querySelector(".ejs_loading_text");
-          // Nothing loads until the player presses Start.
-          if (!element && lastText === null) return;
+          // On a touch device, a loaded EmulatorJS waits for Start. Without EmulatorJS, its scripts never ran.
+          if (!element && lastText === null && window.EJS_emulator) return;
           const text = element ? element.textContent : "";
           if (text !== lastText) stalledMs = 0;
           else if (!document.hidden) stalledMs += ${STARTUP_POLL_MS};

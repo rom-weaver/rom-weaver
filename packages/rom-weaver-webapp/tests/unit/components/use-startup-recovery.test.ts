@@ -39,7 +39,7 @@ describe("useStartupRecovery", () => {
     send("startup-failed");
     await waitFor(() => expect(result.current).toBe(2));
     send("game-started");
-    expect(showToast).toHaveBeenLastCalledWith(expect.stringContaining("default settings"));
+    expect(showToast).toHaveBeenLastCalledWith(expect.stringContaining("may stop this game"));
     send("startup-failed");
     await waitFor(() => expect(showToast).toHaveBeenLastCalledWith(expect.stringContaining("app log")));
     expect(result.current).toBe(2);

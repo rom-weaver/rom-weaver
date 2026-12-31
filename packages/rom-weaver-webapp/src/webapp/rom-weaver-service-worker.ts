@@ -1838,22 +1838,24 @@ const repairEmulatorJsCache = async () => {
     checked += 1;
     if (!(await matchesSha256(stored, expected))) mismatched.push(relativePath);
   }
-  const probe = await fetch(new URL(EMULATORJS_MANIFEST_PATH, self.location.origin), { cache: "no-store" }).catch(
+  const probe = await fetch(new URL(EMULATORJS_MANIFEST_PATH, self.location.origin).href, { cache: "no-store" }).catch(
     (error: unknown) => {
       logServiceWorker("emulatorjs repair cannot reach the server", { error: formatError(error) });
       return undefined;
     },
   );
   const cleared = probe?.ok === true && (await caches.delete(EMULATORJS_CACHE_NAME));
+  // The warm-up queue counts the deleted files as held until it is rebuilt.
+  if (cleared) offlineWarmup.reset();
   logServiceWorker("repaired emulatorjs cache", { checked, cleared, mismatched });
   return { checked, cleared, mismatched };
 };
 
-const replyWithEmulatorJsRepair = (event: ExtendableMessageEvent, { replyTo }: MessageReplies) => {
+const replyWithEmulatorJsRepair = ({ settleReply }: MessageReplies) => {
   const repair = repairEmulatorJsCache()
     .then((report) => ({ action: "emulatorjs-repaired", ...report }))
     .catch((error) => ({ action: "emulatorjs-repair-failed", error: formatError(error) }));
-  event.waitUntil(repair.then(replyTo));
+  settleReply(repair);
 };
 
 const replyWithIdentifyGroupState = (event: ExtendableMessageEvent, { replyTo }: MessageReplies) => {
@@ -1922,7 +1924,7 @@ self.addEventListener("message", (event) => {
     case "get-offline-cached-files":
       return replyWithCachedFiles(event, replies);
     case "repair-emulatorjs-cache":
-      return replyWithEmulatorJsRepair(event, replies);
+      return replyWithEmulatorJsRepair(replies);
     case "get-identify-pack-group-state":
       return replyWithIdentifyGroupState(event, replies);
     case "set-identify-pack-group-wanted":
