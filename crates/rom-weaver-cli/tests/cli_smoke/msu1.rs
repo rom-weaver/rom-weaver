@@ -1,5 +1,6 @@
 use super::shared::*;
 use assert_cmd::cargo::cargo_bin_cmd;
+use rom_weaver_core::OperationStatus;
 
 /// An MSU-1 header with a zero loop point followed by `samples`.
 fn track(samples: &[u8]) -> Vec<u8> {
@@ -976,4 +977,35 @@ fn a_forced_msu1_copy_replaces_files_from_a_read_only_pack() {
     );
     let replaced = fs::metadata(out.join("Hack.msu")).expect("data file");
     assert!(!replaced.permissions().readonly());
+}
+
+#[test]
+fn the_msu1_wire_tag_plans_and_then_copies_a_pack_beside_its_rom() {
+    let temp = setup_temp_dir();
+    let pack = temp.path().join("pack");
+    write_files(&pack, &[("Old.msu", b"data".to_vec())]);
+    let rom = temp.path().join("New.sfc");
+    fs::write(&rom, b"rom").expect("rom");
+    let copy = temp.path().join("New.msu");
+    let request = serde_json::json!({ "input": [&pack], "rom": &rom });
+
+    let plan = run_tools_wire("msu1", request.clone(), true);
+    assert_eq!(plan.status, OperationStatus::Succeeded, "{}", plan.label);
+    assert!(
+        plan.label.starts_with("dry run: would copy"),
+        "{}",
+        plan.label
+    );
+    assert!(!copy.exists());
+
+    let report = run_tools_wire("msu1", request, false);
+    assert_eq!(
+        report.status,
+        OperationStatus::Succeeded,
+        "{}",
+        report.label
+    );
+    assert_eq!(report.command, "rename");
+    assert_eq!(fs::read(copy).expect("copy"), b"data");
+    assert!(pack.join("Old.msu").exists());
 }

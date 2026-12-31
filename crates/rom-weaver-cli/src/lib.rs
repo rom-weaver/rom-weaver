@@ -470,7 +470,7 @@ leaves the input as it is."
 }
 
 impl Commands {
-    /// Maps an old `tools` wire tag to its current command, so callers see one command shape.
+    /// Maps the `ppf-undo` and `chd-verify` wire tags to their current commands.
     #[must_use]
     pub fn with_current_name(self) -> Self {
         match self {

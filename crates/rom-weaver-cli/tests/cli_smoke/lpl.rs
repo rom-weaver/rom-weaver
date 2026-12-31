@@ -1,5 +1,6 @@
 use super::identify::identify_pack_with_entries;
 use super::shared::*;
+use rom_weaver_core::OperationStatus;
 
 fn path_str(path: &Path) -> &str {
     path.to_str().expect("utf-8 path")
@@ -526,35 +527,6 @@ fn playlist_identifies_the_inputs_of_an_lpl_output() {
     assert!(!output.exists());
 }
 
-/// Runs the `tools` request the web app sends, and returns the command its result names.
-fn run_tools_wire(tool: &str, args: serde_json::Value) -> String {
-    use std::sync::Arc;
-
-    use rom_weaver_app::{AppRunOptions, RomWeaverApp};
-    use rom_weaver_core::{NoninteractivePrompter, OperationStatus, RecordingProgressSink};
-
-    let command = serde_json::from_value(serde_json::json!({
-        "type": "tools", "args": { "type": tool, "args": args }
-    }))
-    .expect("wire command");
-    let sink = Arc::new(RecordingProgressSink::default());
-    let outcome = RomWeaverApp::run(
-        command,
-        AppRunOptions {
-            emit_progress_events: false,
-            interactive_selection_enabled: false,
-            assume_yes: false,
-            dry_run: false,
-        },
-        sink.clone(),
-        Arc::new(NoninteractivePrompter),
-    );
-    let events = sink.snapshot();
-    let last = events.last().expect("terminal event");
-    assert_eq!(outcome.status, OperationStatus::Succeeded, "{}", last.label);
-    last.command.clone()
-}
-
 #[test]
 fn playlist_writes_the_same_lpl_as_the_tools_wire_tag() {
     let games = Games::new();
@@ -602,7 +574,7 @@ fn playlist_writes_the_same_lpl_as_the_tools_wire_tag() {
             request["db_name"] = "Test System".into();
             request["path_prefix"] = "/storage/roms".into();
         }
-        assert_eq!(run_tools_wire("lpl", request), "playlist");
+        assert_eq!(run_tools_wire("lpl", request, false).command, "playlist");
         let mut new_args = args.clone();
         new_args.extend(["-o", path_str(&new)]);
         let mut dry_run = games.spelled(&["playlist"], &new_args);
@@ -696,28 +668,28 @@ fn playlist_takes_positional_files_only_for_lpl() {
 }
 
 #[test]
-fn the_msu1_wire_tag_still_copies_a_pack_beside_its_rom() {
-    let temp = setup_temp_dir();
-    let pack = temp.path().join("pack");
-    fs::create_dir_all(&pack).expect("pack");
-    fs::write(pack.join("Old.msu"), b"data").expect("data file");
-    let rom = temp.path().join("New.sfc");
-    fs::write(&rom, b"rom").expect("rom");
-
-    let request = serde_json::json!({ "input": [&pack], "rom": &rom });
-    assert_eq!(run_tools_wire("msu1", request), "rename");
-
-    assert_eq!(
-        fs::read(temp.path().join("New.msu")).expect("copy"),
-        b"data"
-    );
-    assert!(pack.join("Old.msu").exists());
-}
-
-#[test]
 fn help_and_completions_name_no_tools_command() {
     let help = String::from_utf8(command_stdout(&["--help"], 0)).expect("utf-8");
     assert!(!help.contains("tools"), "{help}");
     let script = String::from_utf8(command_stdout(&["completions", "bash"], 0)).expect("utf-8");
     assert!(!script.contains("ppf__undo"), "{script}");
+}
+
+#[test]
+fn the_lpl_wire_tag_refuses_an_output_without_the_lpl_extension() {
+    let temp = setup_temp_dir();
+    let rom = temp.path().join("game.bin");
+    fs::write(&rom, b"hello").expect("rom");
+    let output = temp.path().join("games.json");
+
+    let request = serde_json::json!({ "input": [&rom], "output": &output });
+    let report = run_tools_wire("lpl", request, false);
+
+    assert_eq!(report.status, OperationStatus::Failed);
+    assert!(
+        report.label.contains("must end in .lpl"),
+        "{}",
+        report.label
+    );
+    assert!(!output.exists());
 }

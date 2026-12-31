@@ -1328,21 +1328,20 @@ fn patch_streams_match_file_output_and_preserve_sources() {
         fs::read(patch.path()).unwrap()
     );
 
-    {
-        let mut args = vec!["patch", "apply"];
-        args.extend([
-            "--input",
-            original.path().to_str().unwrap(),
-            "--patch",
-            patch.path().to_str().unwrap(),
-            "--no-compress",
-            "-o",
-            "-",
-            "--progress",
-            "--verbose",
-        ]);
-        assert_eq!(command_stdout(&args, 0), target);
-    }
+    let args = [
+        "patch",
+        "apply",
+        "--input",
+        original.path().to_str().unwrap(),
+        "--patch",
+        patch.path().to_str().unwrap(),
+        "--no-compress",
+        "-o",
+        "-",
+        "--progress",
+        "--verbose",
+    ];
+    assert_eq!(command_stdout(&args, 0), target);
     let archive = command_stdout(
         &[
             "patch",
@@ -1422,7 +1421,8 @@ fn binary_patch_output_rejects_ambiguous_formats_and_side_effects() {
             "pack",
         ],
         vec![
-            "weave",
+            "patch",
+            "apply",
             "--input",
             "missing",
             "-o",
