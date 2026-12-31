@@ -53,7 +53,7 @@ const TestErrorNotice = ({
   onRetry: () => void;
   canRetry: boolean;
 }) => (
-  <Notice id="emulator-test-error" level="error" onDismiss={error.blocksPlayer ? undefined : onDismiss}>
+  <Notice copyDetails id="emulator-test-error" level="error" onDismiss={error.blocksPlayer ? undefined : onDismiss}>
     <b>{error.summary}</b> {error.detail}
     <StorageFullRecovery
       code={error.code}

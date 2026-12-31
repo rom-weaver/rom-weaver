@@ -3,6 +3,7 @@ import type { CSSProperties, ReactNode, Ref, RefObject } from "react";
 import { useEffect, useRef } from "react";
 import { usePressThroughLayoutShift } from "../../../../presentation/react/use-press-through-layout-shift.ts";
 import { useUiLocalizer } from "../../settings-context.tsx";
+import { CopyDetailsButton } from "./copy-details-button.tsx";
 import { join } from "./cx.ts";
 import { prefersReducedMotion } from "./flat-transition.ts";
 import { StorageFullRecovery } from "../../storage-full-recovery.tsx";
@@ -20,6 +21,7 @@ const Notice = ({
   id,
   children,
   className,
+  copyDetails,
   dismissLabel,
   onDismiss,
   onRetry,
@@ -29,6 +31,8 @@ const Notice = ({
   id?: string;
   children: ReactNode;
   className?: string;
+  /** Set where work failed, not where the visitor only has to change an entry. Only an error shows the button. */
+  copyDetails?: boolean;
   dismissLabel?: string;
   onDismiss?: () => void;
   onRetry?: () => void;
@@ -46,6 +50,7 @@ const Notice = ({
           <StorageFullRecovery message={children} onRetry={onRetry} />
         ) : null}
       </span>
+      {copyDetails && level === "error" ? <CopyDetailsButton /> : null}
       {onDismiss ? (
         <button
           aria-label={resolvedDismissLabel}

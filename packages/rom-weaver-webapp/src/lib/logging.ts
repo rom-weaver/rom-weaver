@@ -55,6 +55,8 @@ const normalizeLogLevel = (value: unknown, fallback: LogLevel = "warn"): LogLeve
   return isLogLevel(normalized) ? normalized : fallback;
 };
 
+const getLogLevel = (): LogLevel => globalLogLevel;
+
 /** True when a record at `level` would be delivered; lets callers skip work that only feeds a log line. */
 const isLogLevelEnabled = (level: LogRecord["level"]): boolean => shouldLog(level, globalLogLevel);
 
@@ -278,6 +280,7 @@ export {
   emitTraceLog,
   flushDeferredLogs,
   getConsoleLogSink,
+  getLogLevel,
   isLogLevelEnabled,
   logStep,
 };

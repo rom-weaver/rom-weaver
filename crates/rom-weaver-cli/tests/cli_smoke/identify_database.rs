@@ -713,10 +713,111 @@ fn setup_reports_an_installed_database_without_downloading() {
     );
 }
 
-/// `database install-all` is `setup` under another name. It keeps an installed database and
-/// takes the same `--from` and `--force`.
+/// `database install` takes a ZIP with or without a system, or a pack group.
 #[test]
-fn install_all_and_setup_behave_the_same() {
+fn database_install_takes_a_zip_alone_a_system_or_a_group() {
+    let temp = setup_temp_dir();
+    let dump = temp.child("redump.zip");
+    fs::write(
+        dump.path(),
+        store_zip(&[
+            (
+                "Sony - PlayStation.dat",
+                &redump_dat(&[("Game (USA)", b"playstation payload")]),
+            ),
+            (
+                "Sega - Saturn.dat",
+                &redump_dat_for("Sega - Saturn", &[("Game (USA)", b"saturn payload")]),
+            ),
+        ]),
+    )
+    .expect("dump fixture");
+    let dump = dump.path().to_str().expect("dump path");
+    let group = temp.child("group.tar.br");
+    fs::write(
+        group.path(),
+        identify_data_archive_for_group(
+            &[("Commodore 64", "commodore-64")],
+            Some("optional-computers"),
+            false,
+        ),
+    )
+    .expect("group fixture");
+    let group = group.path().to_str().expect("group path");
+
+    for (index, (args, packs)) in [
+        (
+            &["--from", dump][..],
+            &["sega-saturn.pack", "sony-playstation.pack"][..],
+        ),
+        (
+            &["--all", "--from", dump],
+            &["sega-saturn.pack", "sony-playstation.pack"],
+        ),
+        (&["psx", "--from", dump], &["sony-playstation.pack"]),
+        (
+            &["optional-computers", "--from", group],
+            &["commodore-64.pack"],
+        ),
+    ]
+    .iter()
+    .enumerate()
+    {
+        let dir = temp.child(format!("db-{index}"));
+        fs::create_dir_all(dir.path()).expect("database dir");
+        let dir_arg = dir.path().to_str().expect("dir path");
+        let args = [
+            &["database", "install"],
+            *args,
+            &["--database-dir", dir_arg, "--json"],
+        ]
+        .concat();
+        let report = parse_single_json_line(&command_stdout(&args, 0));
+        assert_eq!(report["status"], "succeeded", "{args:?}: {report}");
+        let status = parse_single_json_line(&command_stdout(
+            &["database", "status", "--database-dir", dir_arg, "--json"],
+            0,
+        ));
+        let mut slugs: Vec<String> = status["details"]["packs"]
+            .as_array()
+            .expect("packs")
+            .iter()
+            .map(|pack| format!("{}.pack", pack["slug"].as_str().expect("slug")))
+            .collect();
+        slugs.sort();
+        assert_eq!(slugs, *packs, "{args:?}: {status}");
+    }
+}
+
+#[test]
+fn database_install_needs_something_to_install() {
+    let temp = setup_temp_dir();
+    let dir = temp.child("db").path().to_path_buf();
+    let dir_arg = dir.to_str().expect("dir path");
+    for (args, expected) in [
+        (&["install"][..], "<SYSTEM|GROUP>"),
+        (&["install", "psx", "--all"], "cannot be used with"),
+        (&["install", "optional-bogus"], "optional-computers"),
+        (&["install", "bogus"], "database list"),
+        (&["install-all"], "unrecognized subcommand"),
+        (
+            &["install-group", "optional-computers"],
+            "unrecognized subcommand",
+        ),
+        (&["import-redump", "dump.zip"], "unrecognized subcommand"),
+    ] {
+        let args = [&["database"], args, &["--database-dir", dir_arg]].concat();
+        let output = command_output_with_env(&args, &[], 2);
+        let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+        assert!(stderr.contains(expected), "{args:?}: {stderr}");
+    }
+    assert!(!dir.exists(), "nothing is written");
+}
+
+/// `setup` keeps an installed database unless `--from` or `--force` is given. It also replaces
+/// a copy from another rom-weaver release.
+#[test]
+fn setup_keeps_or_replaces_an_installed_database() {
     let temp = setup_temp_dir();
     let archive = temp.child("rom-weaver-identify-data.tar.br");
     fs::write(
@@ -728,53 +829,48 @@ fn install_all_and_setup_behave_the_same() {
     let missing = temp.child("absent.tar.br");
     let missing = missing.path().to_str().expect("missing path");
 
-    for (index, command) in [&["setup"][..], &["database", "install-all"]]
-        .iter()
-        .enumerate()
-    {
-        let dir = temp.child(format!("identify-{index}"));
-        let packs = dir.path().join("full-v1/packs");
-        fs::create_dir_all(&packs).expect("packs dir");
-        fs::write(packs.join("stale.pack.br"), b"pack").expect("pack fixture");
-        let base = [
-            command,
-            &["--database-dir", dir.path().to_str().expect("dir path")][..],
-        ]
-        .concat();
-        let run = |extra: &[&str], code: i32| {
-            command_output_with_env(&[&base[..], extra].concat(), &[], code)
-        };
-        let json = |extra: &[&str], code: i32| {
-            parse_single_json_line(&run(&[extra, &["--json"]].concat(), code).stdout)
-        };
+    let dir = temp.child("identify");
+    let packs = dir.path().join("full-v1/packs");
+    fs::create_dir_all(&packs).expect("packs dir");
+    fs::write(packs.join("stale.pack.br"), b"pack").expect("pack fixture");
+    let base = [
+        "setup",
+        "--database-dir",
+        dir.path().to_str().expect("dir path"),
+    ];
+    let run = |extra: &[&str], code: i32| {
+        command_output_with_env(&[&base[..], extra].concat(), &[], code)
+    };
+    let json = |extra: &[&str], code: i32| {
+        parse_single_json_line(&run(&[extra, &["--json"]].concat(), code).stdout)
+    };
 
-        let kept = json(&[], 0);
-        assert_eq!(kept["details"]["downloaded"], false, "{kept}");
-        assert_eq!(kept["details"]["packs"], 1);
-        assert!(packs.join("stale.pack.br").exists());
-        let told = run(&[], 0);
-        assert!(told.stdout.is_empty());
-        let told = String::from_utf8_lossy(&told.stderr).into_owned();
-        assert!(told.contains("already installed (1 pack(s))"), "{told}");
-        assert!(run(&["--quiet"], 0).stderr.is_empty());
+    let kept = json(&[], 0);
+    assert_eq!(kept["details"]["downloaded"], false, "{kept}");
+    assert_eq!(kept["details"]["packs"], 1);
+    assert!(packs.join("stale.pack.br").exists());
+    let told = run(&[], 0);
+    assert!(told.stdout.is_empty());
+    let told = String::from_utf8_lossy(&told.stderr).into_owned();
+    assert!(told.contains("already installed (1 pack(s))"), "{told}");
+    assert!(run(&["--quiet"], 0).stderr.is_empty());
 
-        for extra in [&["--from", missing][..], &["--from", missing, "--dry-run"]] {
-            let failed = json(extra, 1);
-            assert!(
-                failed["label"].to_string().contains("absent.tar.br"),
-                "{failed}"
-            );
-        }
-        let plan = json(&["--force", "--dry-run"], 0);
-        assert_eq!(
-            plan["details"]["downloads"],
-            serde_json::json!(["identify database release assets"])
+    for extra in [&["--from", missing][..], &["--from", missing, "--dry-run"]] {
+        let failed = json(extra, 1);
+        assert!(
+            failed["label"].to_string().contains("absent.tar.br"),
+            "{failed}"
         );
-        let installed = json(&["--from", archive, "--force"], 0);
-        assert_eq!(installed["details"]["packs"], 1);
-        assert!(!packs.join("stale.pack.br").exists());
-        assert!(packs.join("nintendo-game-boy-advance.pack.br").exists());
     }
+    let plan = json(&["--force", "--dry-run"], 0);
+    assert_eq!(
+        plan["details"]["downloads"],
+        serde_json::json!(["identify database release assets"])
+    );
+    let installed = json(&["--from", archive, "--force"], 0);
+    assert_eq!(installed["details"]["packs"], 1);
+    assert!(!packs.join("stale.pack.br").exists());
+    assert!(packs.join("nintendo-game-boy-advance.pack.br").exists());
 }
 
 #[test]
@@ -1198,14 +1294,14 @@ fn database_install_group_rejects_invalid_names_and_wrong_archives_without_write
     let index = fs::read(dir.join("full-v1/index.json")).unwrap();
     let archive = temp.child("full.tar.br");
     for (group, expected) in [
-        ("../escape", "invalid identify pack group"),
+        ("optional-../escape", "invalid identify pack group"),
         ("optional-computers", "does not contain group"),
     ] {
         let report = parse_single_json_line(&command_stdout(
             &[
                 "identify",
                 "database",
-                "install-group",
+                "install",
                 group,
                 "--from",
                 archive.to_str().unwrap(),
@@ -1287,7 +1383,7 @@ fn database_install_group_merges_reinstalls_and_preserves_data_on_digest_failure
         &[
             "identify",
             "database",
-            "install-group",
+            "install",
             "optional-consoles",
             "--from",
             seed.to_str().unwrap(),
@@ -1306,7 +1402,7 @@ fn database_install_group_merges_reinstalls_and_preserves_data_on_digest_failure
     let args = [
         "identify",
         "database",
-        "install-group",
+        "install",
         "optional-computers",
         "--from",
         archive.to_str().unwrap(),
@@ -1436,7 +1532,8 @@ fn import_skips_records_over_pack_caps_and_reports_the_count() {
         &[
             "identify",
             "database",
-            "import-redump",
+            "install",
+            "--from",
             temp.child("redump.zip").path().to_str().expect("zip path"),
             "--database-dir",
             dir.to_str().expect("dir path"),
@@ -1489,7 +1586,7 @@ fn database_changes_say_what_they_did_on_stderr() {
     const PLAYSTATION: &str = "installed the Sony PlayStation pack (1 game(s))\n";
     for (args, warning, line) in [
         (
-            &["import-redump", dump][..],
+            &["install", "--from", dump][..],
             SKIPPED,
             "installed 2 packs (2 game(s))\n",
         ),
@@ -1501,7 +1598,7 @@ fn database_changes_say_what_they_did_on_stderr() {
             "installed the Sega Saturn pack (1 game(s))\n",
         ),
         (
-            &["install-group", "optional-computers", "--from", group],
+            &["install", "optional-computers", "--from", group],
             "",
             "installed 1 identify pack(s) from group `optional-computers`\n",
         ),
@@ -1522,7 +1619,8 @@ fn database_changes_say_what_they_did_on_stderr() {
     }
     let quiet = [
         "database",
-        "import-redump",
+        "install",
+        "--from",
         dump,
         "--database-dir",
         dir,
@@ -1534,7 +1632,7 @@ fn database_changes_say_what_they_did_on_stderr() {
 }
 
 #[test]
-fn import_redump_builds_packs_and_identify_uses_them() {
+fn install_from_a_zip_builds_packs_and_identify_uses_them() {
     let temp = setup_temp_dir();
     let payload = b"imported redump payload".to_vec();
     let dat = redump_dat(&[("Imported Game (USA)", &payload)]);
@@ -1548,7 +1646,8 @@ fn import_redump_builds_packs_and_identify_uses_them() {
         &[
             "identify",
             "database",
-            "import-redump",
+            "install",
+            "--from",
             temp.child("redump.zip").path().to_str().expect("zip path"),
             "--database-dir",
             dir_arg,
@@ -1768,7 +1867,7 @@ fn database_remove_accepts_a_setup_only_pack() {
 }
 
 #[test]
-fn database_import_redump_rejects_a_non_zip_file() {
+fn database_install_from_rejects_a_non_zip_file() {
     let temp = setup_temp_dir();
     let dump = temp.child("notzip.zip");
     fs::write(dump.path(), b"plain text, not an archive").expect("fixture");
@@ -1776,7 +1875,8 @@ fn database_import_redump_rejects_a_non_zip_file() {
         &[
             "identify",
             "database",
-            "import-redump",
+            "install",
+            "--from",
             dump.path().to_str().unwrap(),
             "--database-dir",
             temp.child("db").path().to_str().unwrap(),
@@ -1794,8 +1894,8 @@ fn database_install_group_rejects_unknown_groups_before_downloading() {
         &[
             "identify",
             "database",
-            "install-group",
-            "bogus",
+            "install",
+            "optional-bogus",
             "--database-dir",
             temp.path().to_str().unwrap(),
             "--json",
@@ -1919,16 +2019,15 @@ fn database_spellings_accept_the_same_subcommands_and_flags() {
     let dir = temp.child("untouched-db").path().to_path_buf();
     let dir_arg = dir.to_str().expect("dir path");
 
-    let subcommands: [&[&str]; 10] = [
+    let subcommands: [&[&str]; 9] = [
         &["list"],
         &["status"],
         &["path"],
         &["remove", "Sony PlayStation"],
-        &["import-redump", zip],
+        &["install", "--from", zip],
         &["install", "Sony PlayStation"],
         &["install", "--all", "--from", zip],
-        &["install-group", "optional-computers"],
-        &["install-all"],
+        &["install", "optional-computers"],
         &["update", "--from", zip],
     ];
     for subcommand in subcommands {
@@ -1940,6 +2039,12 @@ fn database_spellings_accept_the_same_subcommands_and_flags() {
         let [new, old] = both_database_spellings(&tail).map(|out| report_without_timing(&out));
         assert_eq!(new["command"], "database", "{subcommand:?}: {new}");
         assert_eq!(new, old, "{subcommand:?}");
+        if subcommand == ["install", "optional-computers"] {
+            assert_eq!(
+                new["details"]["downloads"],
+                serde_json::json!(["identify pack group archive"])
+            );
+        }
     }
     assert!(!dir.exists(), "a dry run writes nothing");
 }
@@ -2003,17 +2108,7 @@ fn legacy_database_and_patch_weave_spellings_are_hidden_from_help() {
         assert!(help(args).contains("Usage:"), "{args:?}");
     }
     let database = help(&["database", "--help"]);
-    for subcommand in [
-        "list",
-        "status",
-        "path",
-        "remove",
-        "import-redump",
-        "install-all",
-        "install-group",
-        "install",
-        "update",
-    ] {
+    for subcommand in ["list", "status", "path", "remove", "install", "update"] {
         assert!(
             database
                 .lines()

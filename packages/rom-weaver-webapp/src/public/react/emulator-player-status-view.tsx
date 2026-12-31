@@ -2,6 +2,7 @@ import { Play, RotateCcw, Upload } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { Localizer } from "../../presentation/localization/index.ts";
 import { EMULATOR_SYSTEMS } from "../../storage/browser/emulator-settings-schema.ts";
+import { CopyDetailsButton } from "./components/ds/copy-details-button.tsx";
 import { join } from "./components/ds/cx.ts";
 import { FileProgress } from "./components/ds/feedback.tsx";
 import { isWiiPlatform } from "./components/emulatorjs.ts";
@@ -127,6 +128,7 @@ const PlayerEndCard = ({ game, onChooseRom, onRestart, saveId, status }: Omit<Pl
           </button>
         )}
       </div>
+      <CopyDetailsButton text={[end.summary, end.detail].filter(Boolean).join(" ")} />
     </div>
   );
 };

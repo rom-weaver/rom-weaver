@@ -42,8 +42,8 @@
 :root[data-theme="light"] .notice.warn b {
   color: #7a5300;
 }
-/* notice dismiss matches the row-control size (--ctrl-h) like the card buttons */
-.rw-app .notice .x {
+/* A notice's or player card's icon buttons match the row-control size (--ctrl-h) like the card buttons. */
+.rw-app :is(.notice, .emulator-stopped-card) .x {
   display: grid;
   flex: none;
   place-items: center;
@@ -58,17 +58,17 @@
   opacity: 0.6;
 }
 @media (hover: hover) {
-  .rw-app .notice .x:hover {
+  .rw-app :is(.notice, .emulator-stopped-card) .x:hover {
     background: color-mix(in oklab, currentColor 12%, transparent);
     opacity: 1;
   }
 }
 /* Touch devices need active feedback because they lack hover. */
-.rw-app .notice .x:active {
+.rw-app :is(.notice, .emulator-stopped-card) .x:active {
   background: color-mix(in oklab, currentColor 12%, transparent);
   opacity: 1;
 }
-.rw-app .notice .x svg {
+.rw-app :is(.notice, .emulator-stopped-card) .x svg {
   width: 14px;
   height: 14px;
   margin: 0;

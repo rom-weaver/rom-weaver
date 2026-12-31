@@ -3385,6 +3385,11 @@ msgstr "Copiar código"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.common.copyDetails"
+msgstr "Copiar detalles"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.docs.copyFailed"
 msgstr "No se pudo copiar"
 

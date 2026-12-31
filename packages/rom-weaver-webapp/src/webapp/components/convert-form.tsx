@@ -399,7 +399,7 @@ const ConvertNotices = ({
         </Notice>
       ))}
       {error ? (
-        <Notice level="error" onDismiss={onDismissErrors} onRetry={onRetry}>
+        <Notice copyDetails level="error" onDismiss={onDismissErrors} onRetry={onRetry}>
           {error}
         </Notice>
       ) : null}

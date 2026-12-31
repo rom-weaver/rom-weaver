@@ -357,6 +357,15 @@
 .rw-app .emulator-stopped-card p {
   color: var(--ink-2);
 }
+.rw-app .emulator-stopped-card > .x {
+  position: absolute;
+  inset-block-start: var(--sp-s);
+  inset-inline-end: var(--sp-s);
+}
+/* Keeps the title clear of the button in the corner. */
+.rw-app .emulator-stopped-card:has(> .x) > h3 {
+  padding-inline-end: var(--ctrl-h);
+}
 .rw-app .emulator-stopped-actions {
   display: flex;
   flex-wrap: wrap;

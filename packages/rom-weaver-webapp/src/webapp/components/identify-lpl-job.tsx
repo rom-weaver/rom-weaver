@@ -137,7 +137,11 @@ const LplDownload = ({ playlist }: { playlist: { fileName: string; text: string 
 
   return (
     <>
-      {downloadError ? <Notice level="error">{downloadError}</Notice> : null}
+      {downloadError ? (
+        <Notice copyDetails level="error">
+          {downloadError}
+        </Notice>
+      ) : null}
       <button
         className="btn primary slim weave-share"
         disabled={!playlist}

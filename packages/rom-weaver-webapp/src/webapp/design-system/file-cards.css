@@ -285,7 +285,7 @@
 /* Remove user-agent padding so icon glyphs center. */
 .rw-app .copy,
 .rw-app .cue-copy,
-.rw-app .notice .x,
+.rw-app :is(.notice, .emulator-stopped-card) .x,
 .dlg-x,
 .rw-app .cancel,
 .rw-app .stage-cancel,

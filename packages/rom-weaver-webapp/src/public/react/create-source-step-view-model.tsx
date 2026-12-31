@@ -72,6 +72,7 @@ const renderSourceNotice = (
   if (message && messagePlacement === role) {
     return (
       <Notice
+        copyDetails
         id={`patch-builder-${role}-error-message`}
         level={errorCode === "AMBIGUOUS_SELECTION" ? "warn" : "error"}
         onDismiss={messageDismissible ? clearWorkflowMessage : undefined}
@@ -83,7 +84,7 @@ const renderSourceNotice = (
   const sourceNoticeMessage = getSourceNoticeMessage(sourceState);
   if (!sourceNoticeMessage) return null;
   return (
-    <Notice id={`patch-builder-${role}-error-message`} level={getSourceNoticeLevel(sourceState)}>
+    <Notice copyDetails id={`patch-builder-${role}-error-message`} level={getSourceNoticeLevel(sourceState)}>
       <WorkflowErrorMessage code={getSourceNoticeCode(sourceState)} message={sourceNoticeMessage} />
     </Notice>
   );

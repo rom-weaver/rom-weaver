@@ -2,10 +2,12 @@
 /** What the Emulator page shows over a player that loads, waits for a tap, fails to start or crashes. */
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { copyToClipboard } from "../../../src/lib/clipboard.ts";
 import { addEntry, disposeEntry, getEmulatorSessionState } from "../../../src/public/react/emulator-session-store.ts";
 import { EmulatorTestView } from "../../../src/public/react/emulator-test-view.tsx";
 import { RomWeaverSettingsProvider } from "../../../src/public/react/settings-context.tsx";
 
+vi.mock("../../../src/lib/clipboard.ts", () => ({ copyToClipboard: vi.fn(async () => undefined) }));
 const urls = vi.hoisted(() => ({ count: 0 }));
 vi.mock("../../../src/public/react/emulator-game-urls.ts", () => ({
   createEmulatorGameUrl: () => {
@@ -120,6 +122,15 @@ describe("the Emulator page over its player", () => {
     const next = await findFrame();
     expect(next).not.toBe(frame);
     expect(frame.isConnected).toBe(false);
+  });
+
+  it("copies the reason of a failed start for a bug report", async () => {
+    const { tell } = await openGame();
+    await tell("core-error", { message: "The ROM format is not supported." });
+    await act(async () => void fireEvent.click(button("Copy details")));
+    expect(String(vi.mocked(copyToClipboard).mock.calls[0]?.[0])).toContain(
+      "\n\nError: The emulator could not start this game. The ROM format is not supported.",
+    );
   });
 
   it("gives the core's own reason when it has one", async () => {

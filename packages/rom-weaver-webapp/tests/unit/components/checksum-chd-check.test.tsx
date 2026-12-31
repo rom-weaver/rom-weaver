@@ -49,6 +49,7 @@ describe("ChecksumChdCheck", () => {
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("disc.chd failed the check.");
     expect(alert.textContent).toContain("data sha1 mismatch");
+    expect(screen.getByRole("button", { name: "Copy details" })).toBeTruthy();
   });
 
   it("logs a check that fails as a failed run", async () => {
