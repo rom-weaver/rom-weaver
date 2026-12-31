@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import cases from "../../../../crates/rom-weaver-core/tests/unit/file-name-rule.json";
+import cases from "../../../../crates/rom-weaver-core/tests/fixtures/file-name-rule.json";
 import { cleanFileName, replaceRefusedCharacters } from "../../src/lib/file-name-rule.ts";
 import { sanitizeFileNamePart } from "../../src/lib/path-utils.ts";
 

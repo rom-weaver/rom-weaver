@@ -24,7 +24,7 @@ struct Cases {
 }
 
 fn cases() -> Cases {
-    serde_json::from_str(include_str!("file-name-rule.json")).expect("shared cases")
+    serde_json::from_str(include_str!("../fixtures/file-name-rule.json")).expect("shared cases")
 }
 
 fn underscore() -> FileNameRule {

@@ -3,7 +3,7 @@
  * and FAT or exFAT SD cards.
  *
  * The CLI has the same rule in `crates/rom-weaver-core/src/file_name.rs`. Both MUST pass
- * `crates/rom-weaver-core/tests/unit/file-name-rule.json`.
+ * `crates/rom-weaver-core/tests/fixtures/file-name-rule.json`.
  */
 
 /** Longest name most file systems take, in UTF-8 bytes. */

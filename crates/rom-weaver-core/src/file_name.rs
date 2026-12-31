@@ -2,7 +2,7 @@
 //! Linux, and FAT or exFAT SD cards.
 //!
 //! The web app has the same rule in `lib/file-name-rule.ts`, because it names files before the
-//! WebAssembly module loads. Both MUST pass `tests/unit/file-name-rule.json`.
+//! WebAssembly module loads. Both MUST pass `tests/fixtures/file-name-rule.json`.
 
 use std::path::{Component, Path, PathBuf};
 
