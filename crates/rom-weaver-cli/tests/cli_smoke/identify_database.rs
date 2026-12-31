@@ -713,8 +713,7 @@ fn setup_reports_an_installed_database_without_downloading() {
     );
 }
 
-/// One `database install` covers what separate commands did: a ZIP with or without a system, and
-/// a pack group.
+/// `database install` takes a ZIP with or without a system, or a pack group.
 #[test]
 fn database_install_takes_a_zip_alone_a_system_or_a_group() {
     let temp = setup_temp_dir();
@@ -815,8 +814,8 @@ fn database_install_needs_something_to_install() {
     assert!(!dir.exists(), "nothing is written");
 }
 
-/// `setup` keeps an installed database unless `--from` or `--force` is given, or another
-/// rom-weaver release wrote the copy.
+/// `setup` keeps an installed database unless `--from` or `--force` is given. It also replaces
+/// a copy from another rom-weaver release.
 #[test]
 fn setup_keeps_or_replaces_an_installed_database() {
     let temp = setup_temp_dir();
