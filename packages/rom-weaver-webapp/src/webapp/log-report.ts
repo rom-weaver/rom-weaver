@@ -1,7 +1,7 @@
 import { getLogLevel } from "../lib/logging.ts";
 import type { LogLevel } from "../types/logging.ts";
-import { CHANNEL_BADGE } from "./build-channel.ts";
-import { APP_VERSION, COMMIT_DISTANCE_LABEL, COMMIT_LABEL } from "./build-version.ts";
+import { CHANNEL_BADGE, COMMIT_DISTANCE_LABEL } from "./build-channel.ts";
+import { APP_VERSION, COMMIT_LABEL } from "./build-version.ts";
 import { formatCopyLine } from "./log-lines.ts";
 import { getLogEntries, type LogStoreEntry } from "./log-store.ts";
 import { readPwaState } from "./pwa/pwa-state.ts";

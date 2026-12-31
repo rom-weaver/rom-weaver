@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createLogger } from "../../lib/logging.ts";
 import type { Localizer } from "../../presentation/localization/index.ts";
-import { APP_VERSION, COMMITS_AHEAD } from "../build-version.ts";
+import { COMMITS_AHEAD } from "../build-channel.ts";
+import { APP_VERSION } from "../build-version.ts";
 import { isNewRelease, type UpdatedSince } from "../last-seen-version.ts";
 import {
   type ChangelogEntry,
