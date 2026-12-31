@@ -3385,6 +3385,11 @@ msgstr "Code kopieren"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.common.copyDetails"
+msgstr "Details kopieren"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.docs.copyFailed"
 msgstr "Kopieren fehlgeschlagen"
 
@@ -3790,6 +3795,21 @@ msgstr "Standardwerte"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.settings.resetTitle"
+msgstr "Einstellungen zurücksetzen?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.settings.resetConfirm"
+msgstr "Einstellungen zurücksetzen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.settings.resetBody"
+msgstr "Design, Akzentfarbe und die Einstellungen hier werden auf die Standardwerte zurückgesetzt. Emulator- und Servereinstellungen bleiben unverändert."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.delete"
 msgstr "Löschen"
 
@@ -3977,11 +3997,6 @@ msgstr "Disc-Layout kann nicht zugeordnet werden"
 #: src/presentation/localization/messages.ts
 msgid "ui.confirm.discardConfirm"
 msgstr "Änderungen verwerfen"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.confirm.discardTitle"
-msgstr "Änderungen an den Einstellungen verwerfen?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9235,11 +9250,6 @@ msgstr "Sichern"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.settings.save"
-msgstr "Speichern"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.cheats.saveAsPatch"
 msgstr "Als Patch speichern"
 
@@ -9805,6 +9815,11 @@ msgstr "Einstellungen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.settings.sections"
+msgstr "Bereiche der Einstellungen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.loadFailed.settings"
 msgstr "Die Einstellungen wurden nicht geladen."
 
@@ -9952,6 +9967,16 @@ msgstr "Slot {n}"
 #: src/presentation/localization/messages.ts
 msgid "ui.player.slot"
 msgstr "Slot {slot}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.slotEmpty"
+msgstr "Slot {slot} ist leer"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.loadSlotFailed"
+msgstr "Slot {slot} konnte nicht geladen werden."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10971,7 +10996,7 @@ msgstr "Design"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.console.settingsDescription"
-msgstr "Design und Akzentfarbe werden sofort angewendet. Andere Einstellungen werden beim Speichern übernommen."
+msgstr "Änderungen werden sofort gespeichert."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -12267,16 +12292,6 @@ msgstr "Du hast {platform} von Hand gewählt."
 #: src/presentation/localization/messages.ts
 msgid "ui.wrongRom.anywayOn"
 msgstr "Du hast dich entschieden, trotzdem zu patchen. Das Spiel startet vielleicht nicht oder geht später kaputt."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.confirm.discardBody"
-msgstr "Du hast ungespeicherte Änderungen an den Einstellungen. Einstellungen schließen und verwerfen?"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.confirm.reloadSettings"
-msgstr "Du hast ungespeicherte Änderungen an den Einstellungen. Neu laden und verlieren?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

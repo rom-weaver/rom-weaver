@@ -1031,6 +1031,7 @@ describe("PlaylistForm", () => {
 
     const field = await screen.findByLabelText("Game name");
     await screen.findByText(/Type a game name/);
+    expect(screen.queryByRole("button", { name: "Copy details" })).toBeNull();
     expect(screen.queryByRole("button", { name: /^Create/ })).toBeNull();
 
     fireEvent.change(field, { target: { value: "FF7" } });
@@ -1250,6 +1251,7 @@ describe("PlaylistForm", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Create Game.zip" }));
     const notice = (await screen.findByText("The browser ran out of storage")).closest(".notice") as HTMLElement;
+    expect(within(notice).getByRole("button", { name: "Copy details" })).toBeTruthy();
     fireEvent.click(within(notice).getByRole("button", { name: "Dismiss" }));
     expect(screen.queryByText("The browser ran out of storage")).toBeNull();
   });

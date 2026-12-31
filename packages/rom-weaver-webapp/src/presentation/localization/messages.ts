@@ -55,13 +55,8 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.compress.z3dsNeeds3ds",
     message: "Z3DS only stores Nintendo 3DS files, and {name} is not one. Choose another output format.",
   }),
-  "ui.confirm.discardBody": msg({
-    id: "ui.confirm.discardBody",
-    message: "You have unsaved settings changes. Close settings and discard them?",
-  }),
   "ui.confirm.discardCancel": msg({ id: "ui.confirm.discardCancel", message: "Keep editing" }),
   "ui.confirm.discardConfirm": msg({ id: "ui.confirm.discardConfirm", message: "Discard changes" }),
-  "ui.confirm.discardTitle": msg({ id: "ui.confirm.discardTitle", message: "Discard settings changes?" }),
   "ui.confirm.leaveBody": msg({
     id: "ui.confirm.leaveBody",
     message: "Leaving the app may lose your added files and finished output. Open the link anyway?",
@@ -72,10 +67,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.confirm.reloadPlaylist": msg({
     id: "ui.confirm.reloadPlaylist",
     message: "Leaving Make playlist now can leave discs half renamed or lose its ZIP. Leave anyway?",
-  }),
-  "ui.confirm.reloadSettings": msg({
-    id: "ui.confirm.reloadSettings",
-    message: "You have unsaved settings changes. Reload and lose them?",
   }),
   "ui.confirm.reloadTitle": msg({ id: "ui.confirm.reloadTitle", message: "Reload and lose changes?" }),
   "ui.confirm.reloadWork": msg({
@@ -1162,6 +1153,8 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.player.cheats": msg({ id: "ui.player.cheats", message: "Cheats" }),
   "ui.player.screenshot": msg({ id: "ui.player.screenshot", message: "Screenshot" }),
   "ui.player.slot": msg({ id: "ui.player.slot", message: "Slot {slot}" }),
+  "ui.player.slotEmpty": msg({ id: "ui.player.slotEmpty", message: "Slot {slot} is empty" }),
+  "ui.player.loadSlotFailed": msg({ id: "ui.player.loadSlotFailed", message: "Slot {slot} could not be loaded." }),
   "ui.player.emptySlot": msg({ id: "ui.player.emptySlot", message: "Empty" }),
   "ui.player.storageOff": msg({
     id: "ui.player.storageOff",
@@ -2849,6 +2842,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.channel.prPreview": msg({ id: "ui.channel.prPreview", message: "Pull request preview" }),
   "ui.common.close": msg({ id: "ui.common.close", message: "Close" }),
   "ui.common.copy": msg({ id: "ui.common.copy", message: "Copy" }),
+  "ui.common.copyDetails": msg({ id: "ui.common.copyDetails", message: "Copy details" }),
   "ui.common.cancel": msg({ id: "ui.common.cancel", message: "Cancel" }),
   "ui.common.dismiss": msg({ id: "ui.common.dismiss", message: "Dismiss" }),
   "ui.common.retry": msg({ id: "ui.common.retry", message: "Retry" }),
@@ -3218,7 +3212,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.console.reportIssue": msg({ id: "ui.console.reportIssue", message: "Report an issue" }),
   "ui.console.settingsDescription": msg({
     id: "ui.console.settingsDescription",
-    message: "Theme and accent apply immediately. Other settings apply when you save.",
+    message: "Changes save as you make them.",
   }),
   "ui.console.storage": msg({ id: "ui.console.storage", message: "Saves & storage" }),
   "ui.console.storageDescription": msg({
@@ -3951,12 +3945,19 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.settings.chdDvd": msg({ id: "ui.settings.chdDvd", message: "DVD" }),
   "ui.settings.codec": msg({ id: "ui.settings.codec", message: "Codec" }),
   "ui.settings.defaults": msg({ id: "ui.settings.defaults", message: "Defaults" }),
+  "ui.settings.resetTitle": msg({ id: "ui.settings.resetTitle", message: "Reset settings?" }),
+  "ui.settings.resetConfirm": msg({ id: "ui.settings.resetConfirm", message: "Reset settings" }),
+  "ui.settings.resetBody": msg({
+    id: "ui.settings.resetBody",
+    message:
+      "Theme, accent, and the settings here return to their defaults. Emulator and server settings stay as they are.",
+  }),
   "ui.settings.reset": msg({ id: "ui.settings.reset", message: "Reset" }),
   "ui.settings.rvzBlockSize": msg({ id: "ui.settings.rvzBlockSize", message: "Block size" }),
   "ui.settings.rvzCodec": msg({ id: "ui.settings.rvzCodec", message: "RVZ" }),
-  "ui.settings.save": msg({ id: "ui.settings.save", message: "Save" }),
   "ui.settings.sevenZipCodec": msg({ id: "ui.settings.sevenZipCodec", message: "7z" }),
   "ui.settings.title": msg({ id: "ui.settings.title", message: "Settings" }),
+  "ui.settings.sections": msg({ id: "ui.settings.sections", message: "Settings sections" }),
   "ui.view.simple": msg({ id: "ui.view.simple", message: "Simple" }),
   "ui.view.detailed": msg({ id: "ui.view.detailed", message: "Detailed" }),
   "ui.settings.zipCodec": msg({ id: "ui.settings.zipCodec", message: "ZIP" }),

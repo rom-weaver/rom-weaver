@@ -3,7 +3,12 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { subscribeWorkbenchRunFinish } from "../../../src/lib/activity-store.ts";
-import { SecondaryOutputJob } from "../../../src/public/react/apply-output-fields.tsx";
+import {
+  SecondaryOutputJob,
+  WeaveOutputStep,
+  WeaveSecondaryJob,
+  type WeaveExportState,
+} from "../../../src/public/react/apply-output-fields.tsx";
 import { ResultCard } from "../../../src/public/react/components/ds/result-actions.tsx";
 import { SendFilesButton, UseInApplyButton } from "../../../src/public/react/send-files-button.tsx";
 import { SendFilesContext } from "../../../src/public/react/send-files-context.tsx";
@@ -57,7 +62,7 @@ describe("a finished output saved again", () => {
     const finished = vi.fn();
     const stop = subscribeWorkbenchRunFinish(finished);
     const Run = (props: { busy: boolean; saving?: boolean }) => {
-      useWorkbenchActivity("save-again", { ...props, completed: true, queued: false });
+      useWorkbenchActivity("save-again", { ...props, completed: true, failed: false, queued: false, tool: "trim" });
       return null;
     };
     const { rerender } = render(<Run busy />);
@@ -103,6 +108,7 @@ describe("SendFilesButton", () => {
     renderWith(<UseInApplyButton files={[broken]} />);
     fireEvent.click(screen.getByRole("button"));
     expect(await screen.findByText("The file is gone")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Copy details" })).toBeTruthy();
   });
 
   it.each([
@@ -128,5 +134,60 @@ describe("SendFilesButton", () => {
     cleanup();
     renderWith(play());
     expect(screen.queryByRole("button")).toBeNull();
+  });
+});
+
+describe("a Weave export notice", () => {
+  const weaveExport: WeaveExportState = {
+    busy: false,
+    cancelExport: () => undefined,
+    downloadable: false,
+    error: "",
+    format: "zip",
+    progress: null,
+    ready: true,
+    runExport: async () => undefined,
+    setFormat: () => undefined,
+    setWeaveRom: () => undefined,
+    weaveRom: false,
+  };
+  const weaveTools = { hasOptionalEntries: false, outputVerification: null, setWeavePackage: () => undefined };
+
+  const outputStepProps = {
+    fileName: "game",
+    jobs: null,
+    onFileNameChange: () => undefined,
+    onFormatChange: () => undefined,
+    originals: [],
+    startOver: null,
+    weaveActionLabel: "Share",
+  };
+
+  it.each([
+    ["the output step", WeaveOutputStep],
+    ["the optional job", WeaveSecondaryJob],
+  ])("offers the details of a failed export only, in %s", (_place, Weave) => {
+    const show = (state: Partial<WeaveExportState>) => {
+      const view = renderWith(
+        <Weave
+          {...outputStepProps}
+          disabled={false}
+          weaveExport={{ ...weaveExport, ...state }}
+          weaveTools={weaveTools}
+        />,
+      );
+      const drawer = view.container.querySelector("#rom-weaver-weave-job button");
+      if (drawer) fireEvent.click(drawer);
+      return view;
+    };
+    const button = () => screen.queryByRole("button", { name: "Copy details" });
+
+    const blocked = show({ blockedReason: "Fix the checksum entry" });
+    expect(screen.getByRole("alert").textContent).toContain("Fix the checksum entry");
+    expect(button()).toBeNull();
+    blocked.unmount();
+
+    show({ error: "The archive could not be written" });
+    expect(button()).not.toBeNull();
   });
 });

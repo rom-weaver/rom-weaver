@@ -4,6 +4,7 @@ import {
   deferLogRecords,
   flushDeferredLogs,
   getConsoleLogSink,
+  logStep,
   type LogSink,
 } from "../lib/logging.ts";
 import type { LogLevel, LogRecord } from "../types/logging.ts";
@@ -183,6 +184,8 @@ const push = (record: LogRecord) => {
   if (persistChars > PERSIST_MAX_CHARS * 2) dropOldestPersistLines(isPersistSizeAllowed);
   snapshotDirty = true;
   scheduleFlush();
+  // A hidden page gets no frame, so its lines are stored without one.
+  if (typeof document !== "undefined" && document.hidden) persistCurrentLogWhenDue();
 };
 
 /* Rust `tracing` lines ride inside log messages ("2026-…Z TRACE
@@ -262,6 +265,14 @@ const installLogStore = () => {
   // An abrupt termination can lose entries since the last completed storage write.
   if (typeof window !== "undefined")
     window.addEventListener("pagehide", () => {
+      flushBootRecords();
+      persistCurrentLog();
+    });
+  // A phone can end a hidden page without any event, and no frame comes to write the last entries.
+  if (typeof document !== "undefined")
+    document.addEventListener("visibilitychange", () => {
+      logStep("page", document.hidden ? "page hidden" : "page shown again");
+      if (!document.hidden) return;
       flushBootRecords();
       persistCurrentLog();
     });

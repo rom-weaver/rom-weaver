@@ -526,6 +526,7 @@ describe("SaveEditor", () => {
     fireEvent.change(input, { target: { files: [new File(["save"], "game.sav")] } });
     fireEvent.click(await screen.findByRole("button", { name: /Ruby/ }));
     expect(await screen.findByText("The selected slot is empty.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Copy details" })).not.toBeNull();
     const sapphire = screen.getByRole("button", { name: /Sapphire/ }) as HTMLButtonElement;
     await waitFor(() => expect(sapphire.disabled).toBe(false));
     fireEvent.click(sapphire);
@@ -541,6 +542,7 @@ describe("SaveEditor", () => {
     if (!(input instanceof HTMLInputElement)) throw new Error("save input missing");
     fireEvent.change(input, { target: { files: [new File(["save"], "game.sav")] } });
     expect(await screen.findByText("The selected slot is empty.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Copy details" })).not.toBeNull();
   });
 
   it("takes Reset all back with Undo reset until the next edit", async () => {
@@ -673,7 +675,11 @@ describe("SaveEditor", () => {
     await openBrowse();
     fireEvent.click(screen.getByRole("button", { name: /Zelda/ }));
     await waitFor(() => expect(screen.getByText("Generation failed")).toBeTruthy());
+    expect(screen.queryByRole("button", { name: "Copy details" })).not.toBeNull();
     expect(screen.getByRole("button", { name: /Zelda/ })).toBeTruthy();
+    // The drop tab shows the same failure.
+    fireEvent.click(screen.getByRole("button", { name: "Drop a save" }));
+    expect(screen.queryByRole("button", { name: "Copy details" })).not.toBeNull();
   });
   it("filters games by search text and system", async () => {
     listSaveGames.mockResolvedValueOnce({
@@ -1260,6 +1266,7 @@ describe("SaveEditor", () => {
       await waitFor(() => expect(screen.getByText(/save states aren't supported/i)).toBeTruthy());
       expect(identifySave).not.toHaveBeenCalled();
       expect(screen.queryByLabelText("Output format")).toBeNull();
+      expect(screen.queryByRole("button", { name: "Copy details" })).toBeNull();
     },
   );
 

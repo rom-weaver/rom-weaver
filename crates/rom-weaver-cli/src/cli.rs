@@ -11,10 +11,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use clap::{ArgAction, CommandFactory, FromArgMatches, Parser, Subcommand};
 #[cfg(not(target_arch = "wasm32"))]
 use rom_weaver_app::{
-    Commands, LogLevel, PATCH_APPLY_AFTER_HELP, PATCH_APPLY_AFTER_LONG_HELP,
-    PATCH_APPLY_HELP_TEMPLATE, PATCH_APPLY_LONG_ABOUT, PatchApplyCommand, PatchCommands,
-    RecipeRomChecks, RomWeaverRunOutputOptions, RunCommandOptions, SaveCommands, WeaveCommands,
-    run_command, run_command_outcome,
+    Commands, LogLevel, PatchCommands, RecipeRomChecks, RomWeaverRunOutputOptions,
+    RunCommandOptions, SaveCommands, WeaveCommands, run_command, run_command_outcome,
 };
 #[cfg(not(target_arch = "wasm32"))]
 use rom_weaver_core::{
@@ -290,19 +288,6 @@ enum CliCommand {
     Test(crate::rom_test::TestCommand),
     #[command(about = "Install or inspect the optional native emulator runtime")]
     Emulator(crate::emulator_runtime::EmulatorCommand),
-    /// Top-level spelling of `patch apply`. Normalized away in [`main_entry`]
-    /// before dispatch, so it never reaches the shared `Commands` enum.
-    #[command(
-        name = "legacy-weave-apply",
-        override_usage = "rom-weaver weave [OPTIONS] --input <PATH>",
-        hide = true,
-        about = "Apply one or more patches to a ROM, in order (same as `patch apply`)",
-        long_about = PATCH_APPLY_LONG_ABOUT,
-        after_help = PATCH_APPLY_AFTER_HELP,
-        after_long_help = PATCH_APPLY_AFTER_LONG_HELP,
-        help_template = PATCH_APPLY_HELP_TEMPLATE,
-    )]
-    Weave(Box<PatchApplyCommand>),
     #[command(
         about = "Print a tab-completion script for your shell",
         long_about = "\
@@ -499,11 +484,7 @@ pub fn cli_command() -> clap::Command {
         })
         .mut_subcommand("cheat", |cheat| {
             cheat.mut_subcommand("list", crate::command_args::decorate_cheat_list)
-        })
-        .mut_subcommand(
-            "legacy-weave-apply",
-            crate::command_args::shorten_patch_apply_help,
-        );
+        });
     let command = with_plain_thread_errors(command);
     crate::streams::decorate(crate::cli_inputs::decorate(command.mut_subcommand(
         "checksum",
@@ -677,86 +658,6 @@ fn color_override(color: bool, no_color: bool) -> Option<bool> {
     None
 }
 
-#[cfg(not(target_arch = "wasm32"))]
-fn normalize_legacy_weave_args(args: Vec<std::ffi::OsString>) -> Vec<std::ffi::OsString> {
-    let is_display = |error: &clap::Error| {
-        matches!(
-            error.kind(),
-            clap::error::ErrorKind::DisplayHelp | clap::error::ErrorKind::DisplayVersion
-        )
-    };
-    let command = cli_command();
-    let canonical_error = match command.clone().try_get_matches_from(&args) {
-        Ok(_) => return args,
-        Err(error) if is_display(&error) => return args,
-        Err(error) => error,
-    };
-    // Partial matches retain a selected recipe subcommand even when its flags
-    // fail validation; those diagnostics must never become apply diagnostics.
-    if command
-        .clone()
-        .ignore_errors(true)
-        .try_get_matches_from(&args)
-        .is_ok_and(|matches| {
-            matches
-                .subcommand_matches("weave")
-                .is_some_and(|weave| weave.subcommand_name().is_some())
-        })
-    {
-        return args;
-    }
-    // A rejected apply flag identifies legacy syntax even when another argument
-    // is missing or invalid. Keep recipe subcommand errors on the canonical path.
-    let legacy_flag_error = canonical_error
-        .get(clap::error::ContextKind::InvalidArg)
-        .and_then(|value| match value {
-            clap::error::ContextValue::String(value) => Some(value.as_str()),
-            _ => None,
-        })
-        .is_some_and(|invalid| {
-            command
-                .find_subcommand("legacy-weave-apply")
-                .expect("legacy apply command")
-                .get_arguments()
-                .any(|arg| {
-                    !arg.is_global_set()
-                        && (arg
-                            .get_long()
-                            .into_iter()
-                            .chain(arg.get_all_aliases().into_iter().flatten())
-                            .any(|long| invalid == format!("--{long}"))
-                            || arg
-                                .get_short()
-                                .into_iter()
-                                .chain(arg.get_all_short_aliases().into_iter().flatten())
-                                .any(|short| invalid == format!("-{short}")))
-                })
-        });
-    for (index, arg) in args.iter().enumerate().skip(1) {
-        if arg != "weave" {
-            continue;
-        }
-        let mut legacy = args.clone();
-        legacy[index] = "legacy-weave-apply".into();
-        match cli_command().try_get_matches_from(&legacy) {
-            Ok(matches) if matches.subcommand_name() == Some("legacy-weave-apply") => {
-                return legacy;
-            }
-            Err(error) if is_display(&error) || legacy_flag_error => {
-                let mut prefix = legacy[..=index].to_vec();
-                prefix.extend(["--input".into(), "compatibility-probe.bin".into()]);
-                if let Ok(matches) = cli_command().try_get_matches_from(prefix)
-                    && matches.subcommand_name() == Some("legacy-weave-apply")
-                {
-                    return legacy;
-                }
-            }
-            _ => {}
-        }
-    }
-    args
-}
-
 /// `help --help` and `help patch --help` ask for help about help; print the
 /// target's help instead of failing the `help` subcommand's own parse.
 #[cfg(not(target_arch = "wasm32"))]
@@ -801,7 +702,7 @@ fn normalize_help_args(args: Vec<std::ffi::OsString>) -> Vec<std::ffi::OsString>
 
 #[cfg(not(target_arch = "wasm32"))]
 pub fn main_entry() -> ExitCode {
-    let args = normalize_legacy_weave_args(normalize_help_args(std::env::args_os().collect()));
+    let args = normalize_help_args(std::env::args_os().collect());
     let mode = OutputMode::from_args(&args);
     crate::stdout_output::finish(run_cli(args, mode), mode.is_json())
 }
@@ -1052,12 +953,7 @@ fn named_command(args: &[std::ffi::OsString]) -> Option<String> {
     }
     let name = match path.as_slice() {
         [] => return None,
-        ["legacy-weave-apply", ..] => "patch-apply".to_owned(),
         ["identify", _, ..] => "database".to_owned(),
-        ["tools", "ppf-undo", ..] => "patch-undo".to_owned(),
-        ["tools", "chd-verify", ..] => "verify".to_owned(),
-        ["tools", "msu1", ..] => "rename".to_owned(),
-        ["tools", "lpl", ..] => "playlist".to_owned(),
         ["patch" | "weave" | "save" | "header", command, ..] => format!("{}-{command}", path[0]),
         [command, ..] => (*command).to_owned(),
     };
@@ -1245,8 +1141,7 @@ fn run_cli(args: Vec<std::ffi::OsString>, mode: OutputMode) -> ExitCode {
         );
     }
     if let Some(message) = missing_argument(&cli).or_else(|| match &cli.command {
-        CliCommand::Weave(command)
-        | CliCommand::App(Commands::Patch(PatchCommands::Apply(command))) => {
+        CliCommand::App(Commands::Patch(PatchCommands::Apply(command))) => {
             command.unused_cheat_flag(command.may_bring_weave_cheats())
         }
         _ => None,
@@ -1270,22 +1165,9 @@ fn run_cli(args: Vec<std::ffi::OsString>, mode: OutputMode) -> ExitCode {
     if let Some(command) = native_command {
         return run_native_command(&cli, mode, command);
     }
-    // `weave` is a top-level spelling of `patch apply`; fold it into the shared
-    // enum so everything downstream sees exactly one command shape.
-    cli.command = match cli.command {
-        CliCommand::Weave(command) => {
-            CliCommand::App(Commands::Patch(PatchCommands::Apply(command)))
-        }
-        CliCommand::App(command) => CliCommand::App(command.with_current_name()),
-        other => other,
-    };
     if let CliCommand::App(Commands::Patch(PatchCommands::Apply(command))) = &mut cli.command
-        && let Some(apply_matches) = match matches.subcommand() {
-            // Top-level `weave` puts the apply args one level shallower than `patch apply`.
-            Some(("legacy-weave-apply", apply_matches)) => Some(apply_matches),
-            Some((_, patch_matches)) => patch_matches.subcommand().map(|(_, args)| args),
-            None => None,
-        }
+        && let Some((_, patch_matches)) = matches.subcommand()
+        && let Some((_, apply_matches)) = patch_matches.subcommand()
     {
         command.align_patch_header_modes(apply_matches);
         command.align_patch_basis(apply_matches);
@@ -1767,7 +1649,7 @@ fn run_apply_tui(
 mod tests {
     use super::{
         COMMAND_GROUPS, Cli, cancelled_message, cli_command, color_override, default_progress,
-        normalize_legacy_weave_args, progress_override,
+        progress_override,
     };
     use crate::native_output::OutputMode;
     use clap::{FromArgMatches, Parser};
@@ -1815,24 +1697,9 @@ mod tests {
         );
     }
 
-    /// `weave` is accepted as a spelling of `patch apply` on the CLI (both
-    /// top-level and under `patch`) and on the JSON wire the wasm layer uses.
+    /// The JSON wire accepts `weave` for `patch apply`. The command line does not.
     #[test]
-    fn weave_is_accepted_everywhere() {
-        for argv in [
-            ["rom-weaver", "weave", "--input", "a.nes"].as_slice(),
-            ["rom-weaver", "patch", "weave", "--input", "a.nes"].as_slice(),
-        ] {
-            assert!(
-                cli_command()
-                    .try_get_matches_from(normalize_legacy_weave_args(
-                        argv.iter().map(std::ffi::OsString::from).collect()
-                    ))
-                    .is_ok(),
-                "{argv:?} parses"
-            );
-        }
-
+    fn weave_names_patch_apply_only_on_the_wire() {
         let weave: rom_weaver_app::PatchCommands =
             serde_json::from_str(r#"{"type":"weave","args":{"input":"a.nes"}}"#)
                 .expect("weave tag deserializes");
@@ -1843,177 +1710,6 @@ mod tests {
                 .expect("serialize")
                 .contains(r#""type":"apply""#)
         );
-    }
-
-    #[test]
-    fn weave_compatibility_preserves_canonical_commands_and_argument_values() {
-        for argv in [
-            vec![
-                "rom-weaver",
-                "weave",
-                "--json",
-                "create",
-                "--output",
-                "recipe.json",
-            ],
-            vec![
-                "rom-weaver",
-                "--json",
-                "weave",
-                "parse",
-                "--input",
-                "recipe.json",
-            ],
-            vec!["rom-weaver", "checksum", "--input", "weave", "--json"],
-            vec!["rom-weaver", "checksum", "--input", "weave", "--unknown"],
-            vec!["rom-weaver", "patch", "weave", "--input", "game.bin"],
-        ] {
-            let args: Vec<std::ffi::OsString> = argv.iter().map(std::ffi::OsString::from).collect();
-            assert_eq!(normalize_legacy_weave_args(args.clone()), args, "{argv:?}");
-        }
-        for argv in [
-            vec!["rom-weaver", "weave", "--input", "game.bin"],
-            vec!["rom-weaver", "--json", "weave", "--input", "game.bin"],
-        ] {
-            let normalized =
-                normalize_legacy_weave_args(argv.iter().map(std::ffi::OsString::from).collect());
-            let matches = cli_command()
-                .try_get_matches_from(normalized)
-                .expect("legacy apply");
-            assert_eq!(matches.subcommand_name(), Some("legacy-weave-apply"));
-        }
-    }
-
-    #[test]
-    fn legacy_weave_help_preserves_canonical_help_and_argument_values() {
-        for argv in [
-            vec!["rom-weaver", "weave", "--help"],
-            vec!["rom-weaver", "weave", "--help", "create"],
-            vec!["rom-weaver", "checksum", "--input", "weave", "--help"],
-            vec![
-                "rom-weaver",
-                "patch",
-                "weave",
-                "--input",
-                "game.bin",
-                "--help",
-            ],
-        ] {
-            let args: Vec<std::ffi::OsString> = argv.iter().map(std::ffi::OsString::from).collect();
-            assert_eq!(normalize_legacy_weave_args(args.clone()), args);
-        }
-        for argv in [
-            vec!["rom-weaver", "weave", "--input", "game.bin", "--help"],
-            vec![
-                "rom-weaver",
-                "--json",
-                "weave",
-                "--input",
-                "game.bin",
-                "--help",
-            ],
-        ] {
-            let normalized =
-                normalize_legacy_weave_args(argv.iter().map(std::ffi::OsString::from).collect());
-            assert!(normalized.iter().any(|arg| arg == "legacy-weave-apply"));
-            let error = cli_command()
-                .try_get_matches_from(normalized)
-                .expect_err("help exits");
-            assert_eq!(error.kind(), clap::error::ErrorKind::DisplayHelp);
-            assert_eq!(error.exit_code(), 0);
-            assert!(error.to_string().contains("Apply one or more patches"));
-            assert!(!error.to_string().contains("legacy-weave-apply"));
-        }
-    }
-
-    #[test]
-    fn legacy_weave_invalid_arguments_keep_apply_diagnostics() {
-        for (argv, expected) in [
-            (
-                vec!["rom-weaver", "weave", "--bundle", "recipe.json"],
-                "--input <PATH>",
-            ),
-            (
-                vec!["rom-weaver", "weave", "--input=a.bin", "--bogus"],
-                "'--bogus'",
-            ),
-            (
-                vec!["rom-weaver", "weave", "--patch", "x.ips"],
-                "--input <PATH>",
-            ),
-            (
-                vec!["rom-weaver", "weave", "--input", "a.bin", "--bogus"],
-                "'--bogus'",
-            ),
-            (
-                vec!["rom-weaver", "weave", "-i", "a.bin", "-p", "x.ips"],
-                "'-p'",
-            ),
-            (
-                vec!["rom-weaver", "--json", "weave", "--patch", "x.ips"],
-                "--input <PATH>",
-            ),
-        ] {
-            let normalized =
-                normalize_legacy_weave_args(argv.iter().map(std::ffi::OsString::from).collect());
-            let error = cli_command()
-                .try_get_matches_from(normalized)
-                .expect_err("invalid apply");
-            assert!(error.to_string().contains(expected), "{argv:?}: {error}");
-            assert!(!error.to_string().contains("legacy-weave-apply"), "{error}");
-        }
-        for argv in [
-            vec![
-                "rom-weaver",
-                "weave",
-                "parse",
-                "--input",
-                "r.json",
-                "--cheat",
-                "x",
-            ],
-            vec![
-                "rom-weaver",
-                "weave",
-                "create",
-                "--output",
-                "r.json",
-                "--codec",
-                "zstd",
-            ],
-            vec![
-                "rom-weaver",
-                "weave",
-                "create",
-                "--output",
-                "r.json",
-                "--emit-bundle",
-                "e.json",
-            ],
-            vec![
-                "rom-weaver",
-                "--json",
-                "weave",
-                "parse",
-                "--input",
-                "r.json",
-                "--cheat",
-                "x",
-            ],
-            vec!["rom-weaver", "weave", "create", "--bogus"],
-            vec!["rom-weaver", "weave", "--json", "parse", "--bogus"],
-            vec![
-                "rom-weaver",
-                "checksum",
-                "--input",
-                "weave",
-                "--patch",
-                "x.ips",
-            ],
-        ] {
-            let args: Vec<std::ffi::OsString> = argv.iter().map(std::ffi::OsString::from).collect();
-            assert_eq!(normalize_legacy_weave_args(args.clone()), args, "{argv:?}");
-        }
     }
 
     #[test]
@@ -2034,45 +1730,61 @@ mod tests {
     }
 
     #[test]
-    fn legacy_recipe_command_and_flags_are_accepted() {
-        // `--weave-rom` and `--no-weave-rom` conflict, so each spelling is parsed apart.
-        for command in ["weave", "bundle"] {
-            for flags in [
-                ["--weave", "--weave-rom", "--no-weave-rom"],
-                ["--bundle", "--bundle-rom", "--no-bundle-rom"],
-            ] {
-                for (rom_flag, rom_value) in [(flags[1], Some("game.bin")), (flags[2], None)] {
-                    let mut argv = vec![
-                        "rom-weaver",
-                        command,
-                        "create",
-                        "--output",
-                        "recipe.json",
-                        flags[0],
-                        "release.zip",
-                        rom_flag,
-                    ];
-                    argv.extend(rom_value);
-                    assert!(
-                        cli_command().try_get_matches_from(&argv).is_ok(),
-                        "{argv:?}"
-                    );
-                }
-            }
-        }
-        for flag in ["--weave", "--bundle", "--emit-weave", "--emit-bundle"] {
+    fn dropped_command_and_flag_names_are_refused() {
+        let recipe = ["--output", "recipe.json"];
+        let apply = ["patch", "apply", "--input", "game.bin"];
+        for argv in [
+            &["bundle", "create", "--output", "recipe.json"][..],
+            &["bundle", "parse", "--input", "recipe.json"],
+            &["bundle", "schema"],
+            &["weave", "--input", "game.bin", "--patch", "x.ips"],
+            &["patch", "weave", "--input", "game.bin", "--patch", "x.ips"],
+            &["tools", "ppf-undo"],
+            &["tools", "chd-verify"],
+            &["tools", "msu1"],
+            &["tools", "lpl"],
+            &[&["weave", "create"], &recipe[..], &["--bundle", "r.zip"]].concat(),
+            &[
+                &["weave", "create"],
+                &recipe[..],
+                &["--bundle-rom", "g.bin"],
+            ]
+            .concat(),
+            &[&["weave", "create"], &recipe[..], &["--no-bundle-rom"]].concat(),
+            &[&apply[..], &["--bundle", "recipe.json"]].concat(),
+            &[&apply[..], &["--emit-bundle", "recipe.json"]].concat(),
+        ] {
+            let argv = [&["rom-weaver"], argv].concat();
+            let error = cli_command()
+                .try_get_matches_from(&argv)
+                .expect_err("dropped name");
             assert!(
-                cli_command()
-                    .try_get_matches_from([
-                        "rom-weaver",
-                        "patch",
-                        "apply",
-                        "--input",
-                        "game.bin",
-                        flag,
-                        "recipe.json"
-                    ])
-                    .is_ok()
+                matches!(
+                    error.kind(),
+                    clap::error::ErrorKind::InvalidSubcommand
+                        | clap::error::ErrorKind::UnknownArgument
+                ),
+                "{argv:?}: {error}"
+            );
+        }
+    }
+
+    #[test]
+    fn weave_flags_are_accepted() {
+        for rom in [&["--weave-rom", "game.bin"][..], &["--no-weave-rom"]] {
+            let create = ["rom-weaver", "weave", "create", "--output", "recipe.json"];
+            let argv = [&create[..], &["--weave", "release.zip"], rom].concat();
+            assert!(
+                cli_command().try_get_matches_from(&argv).is_ok(),
+                "{argv:?}"
+            );
+        }
+        for flag in ["--weave", "--emit-weave"] {
+            let apply = ["rom-weaver", "patch", "apply", "--input", "game.bin"];
+            let argv = [&apply[..], &[flag, "recipe.json"]].concat();
+            assert!(
+                cli_command().try_get_matches_from(&argv).is_ok(),
+                "{argv:?}"
             );
         }
     }
@@ -2102,11 +1814,7 @@ mod tests {
                 });
             }
             assert!(
-                cli_command()
-                    .try_get_matches_from(normalize_legacy_weave_args(
-                        argv.iter().map(std::ffi::OsString::from).collect()
-                    ))
-                    .is_ok(),
+                cli_command().try_get_matches_from(&argv).is_ok(),
                 "{flag} parses for patch apply"
             );
         }

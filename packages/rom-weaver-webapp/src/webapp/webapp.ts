@@ -5,7 +5,7 @@ import { flushSync } from "react-dom";
 import { createRoot, hydrateRoot, type Root } from "react-dom/client";
 import { getWorkbenchActivity } from "../lib/activity-store.ts";
 import { collectBrowserInfo } from "../lib/browser-info.ts";
-import { configureLogger, createLogger } from "../lib/logging.ts";
+import { configureLogger, createLogger, logStep } from "../lib/logging.ts";
 import { disposeAllEntries, getEmulatorSessionState } from "../public/react/emulator-session-store.ts";
 import {
   GUIDED_SAMPLE_VIEWS,
@@ -30,6 +30,7 @@ import {
   removeRequestedOutputFromSearch,
   type RequestedOutput,
   removeCreatorModeFromSearch,
+  VIEW_TO_ROUTE_SLUG,
 } from "./app-routes.ts";
 import {
   localizedWorkflowSlug,
@@ -53,16 +54,12 @@ import {
   type SettingsState,
 } from "./settings/settings-state.ts";
 import { captureShellClicks, replayShellClicks, replayShellSelections } from "./shell-click-replay.ts";
-import {
-  getUnloadConfirmationMessageId,
-  shouldConfirmDiscardSettings,
-  shouldWarnBeforeUnload,
-} from "./unload-guard.ts";
+import { getUnloadConfirmationMessageId, shouldWarnBeforeUnload } from "./unload-guard.ts";
 import { readUrlSessionRequest } from "./url-session/url-session-request.ts";
 import { createWebappRootController } from "./webapp-controller.ts";
 import { readPwaState } from "./components/shell.tsx";
 import { getSoftNavigationUrl } from "./soft-navigation.ts";
-import { consumePendingConsoleRouteRebase } from "./use-unified-dialog.ts";
+import { rebasePoppedConsoleRoute } from "./console-route-rebase.ts";
 import { resolveThreads, selectViewWithTransition, WebappRoot } from "./webapp-root.tsx";
 import { preloadDocsRouteHtml, preloadWorkflowRoute } from "./workflow-routes.tsx";
 import {
@@ -365,10 +362,6 @@ const webappController = createWebappRootController({
   initialHistoryMode: isNotFoundPage ? "none" : "replace",
   onApplySettings: applySettingsToRuntime,
   onCreatorViewRequested: () => true,
-  onFocusField: (fieldId) => {
-    const field = document.getElementById(fieldId);
-    if (field) field.focus();
-  },
   onLocalizationChange: () => undefined,
   storage: settingsStorage,
 });
@@ -377,6 +370,15 @@ if (FORCE_HTTPS_HOSTS.indexOf(location.hostname) !== -1 && location.protocol ===
   location.href = window.location.href.replace("http:", "https:");
 else serviceWorkerClient.initialize();
 logger.info("Browser environment", collectBrowserInfo());
+let loggedView = "";
+const logViewStep = () => {
+  const { currentView } = webappController.getState();
+  if (currentView === loggedView) return;
+  loggedView = currentView;
+  logStep("page", `showing ${VIEW_TO_ROUTE_SLUG[currentView] || "home"}`);
+};
+logViewStep();
+webappController.subscribe(logViewStep);
 applicationStatusReady = true;
 
 // The landing tab's workflow form is its own chunk. Start it at module
@@ -470,7 +472,6 @@ const getNavigationGuardState = () => {
       outputName: state.trimSession.outputName,
       sourceFilePresent: state.trimSession.sourceFilePresent,
     },
-    webappState: state,
   };
 };
 
@@ -651,22 +652,9 @@ const renderWebappRoot = (): undefined => {
     actions: {
       onCancelConfirmation: () => closeConfirmationDialog(false),
       onCloseSettings: () => {
-        const state = webappController.getState();
-        if (!shouldConfirmDiscardSettings(state)) {
-          webappController.closeSettings();
-          return;
-        }
-        void (async () => {
-          const localizer = getAppLocalizer();
-          const accepted = await requestConfirmation({
-            cancelLabel: localizer.message("ui.confirm.discardCancel"),
-            confirmLabel: localizer.message("ui.confirm.discardConfirm"),
-            level: "discard",
-            message: localizer.message("ui.confirm.discardBody"),
-            title: localizer.message("ui.confirm.discardTitle"),
-          });
-          if (accepted) webappController.discardDraftSettings();
-        })();
+        // Back closes Settings under an open question, which MUST NOT stay answerable.
+        if (resolvePendingConfirmation) closeConfirmationDialog(false);
+        webappController.closeSettings();
       },
       onAccentChange: (accent) => webappController.setAccent(accent),
       onConfirmConfirmation: () => closeConfirmationDialog(true),
@@ -734,9 +722,18 @@ const renderWebappRoot = (): undefined => {
         })();
       },
       onResetView: (view) => webappController.resetView(view),
-      onRestoreDefaults: () => webappController.restoreDefaults(),
-      onSaveClose: () => {
-        webappController.saveDraftSettings();
+      onRestoreDefaults: () => {
+        void (async () => {
+          const localizer = getAppLocalizer();
+          const accepted = await requestConfirmation({
+            cancelLabel: localizer.message("ui.common.cancel"),
+            confirmLabel: localizer.message("ui.settings.resetConfirm"),
+            level: "discard",
+            message: localizer.message("ui.settings.resetBody"),
+            title: localizer.message("ui.settings.resetTitle"),
+          });
+          if (accepted) webappController.restoreDefaults();
+        })();
       },
       onSelectView: (view, options) => {
         // A routed drop can recover the missing-page document without losing its files.
@@ -836,6 +833,7 @@ if (typeof window !== "undefined" && typeof window.addEventListener === "functio
   window.addEventListener(ONBOARDING_DISMISS_EVENT, () => webappController.setOnboardingEnabled(false));
   // "Don't ask" on the support prompt also turns the setting off. The Settings switch can bring it back.
   window.addEventListener(SUPPORT_PROMPT_OFF_EVENT, () => webappController.setSupportPromptEnabled(false));
+  window.addEventListener("pagehide", () => webappController.flushSettings());
   // A real page unload - reload, address bar, closing the tab - is the one
   // exit the app cannot soft-navigate. Everything else that could lose staged
   // work already asks first; this was the hole. The browser writes its own
@@ -883,8 +881,7 @@ if (typeof window !== "undefined" && typeof window.addEventListener === "functio
   // Back/forward carries the browser's own scroll restoration; only a click
   // decides where the reader lands.
   window.addEventListener("popstate", () => {
-    const rebasedUrl = consumePendingConsoleRouteRebase();
-    if (rebasedUrl) window.history.replaceState(window.history.state, "", rebasedUrl);
+    rebasePoppedConsoleRoute(webappController.getState().settings.language);
     syncRouteFromUrl();
   });
   document.addEventListener("click", (event) => {

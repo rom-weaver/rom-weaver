@@ -3385,6 +3385,11 @@ msgstr "Copy code"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.common.copyDetails"
+msgstr "Copy details"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.docs.copyFailed"
 msgstr "Copy failed"
 
@@ -3790,6 +3795,21 @@ msgstr "Defaults"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.settings.resetTitle"
+msgstr "Reset settings?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.settings.resetConfirm"
+msgstr "Reset settings"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.settings.resetBody"
+msgstr "Theme, accent, and the settings here return to their defaults. Emulator and server settings stay as they are."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.delete"
 msgstr "Delete"
 
@@ -3977,11 +3997,6 @@ msgstr "Disc layout can't be matched"
 #: src/presentation/localization/messages.ts
 msgid "ui.confirm.discardConfirm"
 msgstr "Discard changes"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.confirm.discardTitle"
-msgstr "Discard settings changes?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9230,11 +9245,6 @@ msgstr "Save"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.settings.save"
-msgstr "Save"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.cheats.saveAsPatch"
 msgstr "Save as patch"
 
@@ -9800,6 +9810,11 @@ msgstr "Settings"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.settings.sections"
+msgstr "Settings sections"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.loadFailed.settings"
 msgstr "Settings didn’t load."
 
@@ -9947,6 +9962,16 @@ msgstr "Slot {n}"
 #: src/presentation/localization/messages.ts
 msgid "ui.player.slot"
 msgstr "Slot {slot}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.slotEmpty"
+msgstr "Slot {slot} is empty"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.loadSlotFailed"
+msgstr "Slot {slot} could not be loaded."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10966,7 +10991,7 @@ msgstr "Theme"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.console.settingsDescription"
-msgstr "Theme and accent apply immediately. Other settings apply when you save."
+msgstr "Changes save as you make them."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -12267,16 +12292,6 @@ msgstr "You chose {platform} by hand."
 #: src/presentation/localization/messages.ts
 msgid "ui.wrongRom.anywayOn"
 msgstr "You chose to patch it anyway. The game may not start, or may break later."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.confirm.discardBody"
-msgstr "You have unsaved settings changes. Close settings and discard them?"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.confirm.reloadSettings"
-msgstr "You have unsaved settings changes. Reload and lose them?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

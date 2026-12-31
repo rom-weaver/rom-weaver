@@ -428,7 +428,14 @@ fn directory_input_gets_one_shared_message_in_every_command() {
             "--output",
             &out("k"),
         ]),
-        strings(&["--dry-run", "identify", "database", "import-redump", &f.dir]),
+        strings(&[
+            "--dry-run",
+            "identify",
+            "database",
+            "install",
+            "--from",
+            &f.dir,
+        ]),
         strings(&[
             "--dry-run",
             "identify",
@@ -458,7 +465,8 @@ fn directory_input_gets_one_shared_message_in_every_command() {
         strings(&[
             "identify",
             "database",
-            "import-redump",
+            "install",
+            "--from",
             &f.dir,
             "--database-dir",
             &out("db1"),
@@ -485,7 +493,7 @@ fn directory_input_gets_one_shared_message_in_every_command() {
         strings(&[
             "identify",
             "database",
-            "install-group",
+            "install",
             "optional-computers",
             "--from",
             &f.dir,

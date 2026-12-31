@@ -26,7 +26,9 @@ const ChdCheckVerdict = ({ name, state }: { name: string; state: CheckState }) =
   const localizer = useUiLocalizer();
   if (state.status === "failed")
     return (
-      <Notice level="error">{localizer.message("ui.checksum.chdCheckFailed", { name, reason: state.reason })}</Notice>
+      <Notice copyDetails level="error">
+        {localizer.message("ui.checksum.chdCheckFailed", { name, reason: state.reason })}
+      </Notice>
     );
   if (state.status === "unchecked")
     return (
@@ -49,7 +51,13 @@ const ChecksumChdCheck = ({ file }: { file: File }) => {
   const workflowIdRef = useRef(createReactWorkflowId("react-chd-check"));
   const running = state.status === "running";
 
-  useWorkbenchActivity(workflowIdRef.current, { busy: running, completed: state.status === "done", queued: false });
+  useWorkbenchActivity(workflowIdRef.current, {
+    busy: running,
+    completed: state.status === "done",
+    failed: state.status === "failed" || state.status === "unchecked",
+    queued: false,
+    tool: "chd check",
+  });
   // A removed or replaced file stops its check.
   useEffect(() => () => abortRef.current?.abort(), []);
 

@@ -8,7 +8,7 @@
   "required": ["version", "patches"],
   "properties": {
     "$schema": {
-      "description": "Optional JSON Schema reference so editors bind autocomplete/validation when this bundle is hand-authored. Preserved verbatim by `bundle create --from`; never required.",
+      "description": "Optional JSON Schema reference so editors bind autocomplete/validation when this bundle is hand-authored. Preserved verbatim by `weave create --from`; never required.",
       "type": "string"
     },
     "version": {

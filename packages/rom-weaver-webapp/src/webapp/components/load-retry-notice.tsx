@@ -15,7 +15,7 @@ type LoadRetryNoticeProps = {
 const LoadRetryNotice = ({ message, onReload, onRetry }: LoadRetryNoticeProps) => {
   const localizer = useUiLocalizer();
   return (
-    <Notice level="error">
+    <Notice copyDetails level="error">
       {message ? <b>{message} </b> : null}
       {localizer.message("ui.loadFailed.retryCopy")}
       <br />

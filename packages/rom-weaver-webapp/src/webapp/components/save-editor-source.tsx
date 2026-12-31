@@ -329,6 +329,7 @@ const EmulatorSaveList = ({
 const SaveSourcePicker = ({
   busy,
   error,
+  errorIsFailure,
   onChooseSave,
   onDismissProfile,
   requestedName,
@@ -336,6 +337,7 @@ const SaveSourcePicker = ({
 }: {
   busy: boolean;
   error: string;
+  errorIsFailure: boolean;
   onChooseSave: (record: EmulatorSaveRecord) => void;
   onDismissProfile: () => void;
   /** The game that Find & browse asked the next dropped save to open with. */
@@ -347,7 +349,11 @@ const SaveSourcePicker = ({
     <div className="drop-tray save-editor-sources">
       <EmulatorSaveList busy={busy} onChoose={onChooseSave} saves={saves} />
     </div>
-    {error ? <Notice level="error">{error}</Notice> : null}
+    {error ? (
+      <Notice copyDetails={errorIsFailure} level="error">
+        {error}
+      </Notice>
+    ) : null}
   </>
 );
 

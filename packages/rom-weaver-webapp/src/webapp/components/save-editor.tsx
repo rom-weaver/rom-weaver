@@ -284,7 +284,9 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
   /* The edits that were last saved. Leaving them behind loses nothing, so nothing asks about them. */
   const [savedEdits, setSavedEdits] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  // `isFailure` is off for a file that the editor refuses, which only needs another file.
+  const [{ message: error, isFailure: errorIsFailure }, setErrorState] = useState({ isFailure: false, message: "" });
+  const setError = useCallback((message: string) => setErrorState({ isFailure: !!message, message }), []);
   const [profiles, setProfiles] = useState<SaveGameDefinition[] | null>(null);
   const [selectedProfile, setSelectedProfile] = useState("");
   const { clear: clearRequestedProfile, request: requestProfile, requested: requestedProfile } = useRequestedProfile();
@@ -372,7 +374,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
     setSelectedProfile("");
     setSavedEdits("");
     forgetReset();
-  }, [clearOutput, forgetReset]);
+  }, [clearOutput, forgetReset, setError]);
   useEffect(() => {
     onSessionChange(Boolean(source || document || output || Object.keys(values).length));
   }, [document, onSessionChange, output, source, values]);
@@ -384,7 +386,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
       hasOutput: !!output,
       staging: false,
     });
-    setWorkbenchActivity("save-editor", { state });
+    setWorkbenchActivity("save-editor", { state, tool: "save editor" });
   }, [busy, document, error, output, source]);
   useEffect(() => () => setWorkbenchActivity("save-editor", { state: "idle" }), []);
   useEffect(
@@ -495,10 +497,12 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
       endRequest(request);
     }
   };
+  const refuseSaveState = () =>
+    setErrorState({ isFailure: false, message: localizer.message("ui.saves.editor.saveStateUnsupported") });
   const selectSource = (file: File, romSha1?: string) => {
     resetEditor();
     if (EMULATOR_SAVE_STATE_EXTENSION.test(file.name)) {
-      setError(localizer.message("ui.saves.editor.saveStateUnsupported"));
+      refuseSaveState();
       return;
     }
     setSource(file);
@@ -549,7 +553,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
   /** Opens another file in place of the open save. A save state cannot be opened, so it leaves edits alone. */
   const replaceSource = (file: File) => {
     if (discard.hasEdits && EMULATOR_SAVE_STATE_EXTENSION.test(file.name)) {
-      setError(localizer.message("ui.saves.editor.saveStateUnsupported"));
+      refuseSaveState();
       return;
     }
     discard.guard(() => selectSource(file));
@@ -839,6 +843,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
       <SaveBrowsePanel
         busy={busy}
         error={error}
+        errorIsFailure={errorIsFailure}
         filter={browseFilter}
         hidden={sourceMode !== "browse"}
         onError={setError}
@@ -887,6 +892,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
               <SaveSourcePicker
                 busy={busy}
                 error={error}
+                errorIsFailure={errorIsFailure}
                 onChooseSave={chooseEmulatorSave}
                 onDismissProfile={clearRequestedProfile}
                 requestedName={requestedProfile?.name}
@@ -937,6 +943,7 @@ const SaveEditor = ({ onSessionChange, onSelectTab, pageDrop }: SaveEditorProps)
               values,
             }}
             error={error}
+            errorIsFailure={errorIsFailure}
             fieldQuery={fieldQuery}
             onDismissError={() => setError("")}
             onFieldQueryChange={setFieldQuery}

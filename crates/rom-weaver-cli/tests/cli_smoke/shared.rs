@@ -1355,3 +1355,33 @@ pub(crate) fn output_with_file_size_limit(args: &[&str], limit: u64) -> std::pro
     }
     command.output().expect("run rom-weaver")
 }
+
+/// Runs the `tools` request the web app sends, and returns its terminal event.
+pub(super) fn run_tools_wire(
+    tool: &str,
+    args: serde_json::Value,
+    dry_run: bool,
+) -> rom_weaver_core::ProgressEvent {
+    use std::sync::Arc;
+
+    use rom_weaver_app::{AppRunOptions, RomWeaverApp};
+    use rom_weaver_core::{NoninteractivePrompter, RecordingProgressSink};
+
+    let command = serde_json::from_value(serde_json::json!({
+        "type": "tools", "args": { "type": tool, "args": args }
+    }))
+    .expect("wire command");
+    let sink = Arc::new(RecordingProgressSink::default());
+    RomWeaverApp::run(
+        command,
+        AppRunOptions {
+            emit_progress_events: false,
+            interactive_selection_enabled: false,
+            assume_yes: false,
+            dry_run,
+        },
+        sink.clone(),
+        Arc::new(NoninteractivePrompter),
+    );
+    sink.snapshot().pop().expect("terminal event")
+}

@@ -162,6 +162,8 @@ const createPlayerControlsScript = ({
         let suppressSettings = false;
         const lastOptions = {};
         let quickLoadFromMemory = null;
+        // The slot that the load hotkey asked for, until its answer arrives.
+        let hotkeyLoadSlot = null;
         let recorder = null;
         // Whether the pad hears keyboard and gamepad presses, and what they hold.
         let watchPad = false;
@@ -544,10 +546,21 @@ ${TAKE_CORE_STATE_SCRIPT}
           const message = event.data;
           if (!message || message.source !== channel || message.gameId !== gameId) return;
           try {
-            // The bridge script loads stored bytes. A slot the app does not hold may still be held by the core.
-            if (message.kind === "load-state" && !message.data && message.slot) {
-              const path = "/" + message.slot + "-quick.state";
-              if (quickLoadFromMemory && emulator.gameManager.FS.analyzePath(path).exists) quickLoadFromMemory(message.slot);
+            if (message.kind === "load-failed" && message.slot === hotkeyLoadSlot) {
+              hotkeyLoadSlot = null;
+              post("slot-load-failed", { slot: message.slot });
+              return;
+            }
+            if (message.kind === "load-state") {
+              const { data, slot } = message;
+              // The bridge script loads stored bytes. A slot the app does not hold may still be held by the core.
+              const isHeld = !data && !!slot && !!quickLoadFromMemory &&
+                emulator.gameManager.FS.analyzePath("/" + slot + "-quick.state").exists;
+              if (isHeld) quickLoadFromMemory(slot);
+              if (slot && slot === hotkeyLoadSlot) {
+                hotkeyLoadSlot = null;
+                post(data || isHeld ? "slot-loaded" : "slot-empty", { slot });
+              }
               return;
             }
             if (message.kind !== "player-command" || !Object.hasOwn(commands, message.command)) return;
@@ -624,9 +637,23 @@ ${TAKE_CORE_STATE_SCRIPT}
             manager.quickSave = function (slot) {
               const saved = quickSave.apply(this, arguments);
               if (saved) saveState(Number(slot) || 1);
+              else post("state-failed", { slot: Number(slot) || 1 });
               return saved;
             };
-            manager.quickLoad = (slot) => post("request-load-state", { slot: Number(slot) || 1 });
+            manager.quickLoad = (slot) => {
+              hotkeyLoadSlot = Number(slot) || 1;
+              post("request-load-state", { slot: hotkeyLoadSlot });
+            };
+          }
+          if (frontend) {
+            // EmulatorJS's own messages say that an empty slot loaded.
+            frontend.displayMessage = (text, _time, suffix) => {
+              if (text === "SET SAVE STATE SLOT TO") post("slot-chosen", { slot: Number(suffix) });
+            };
+            // EmulatorJS writes the missing title of its drop panel as "undefined".
+            const dropPanel = frontend.elements && frontend.elements.statePopupPanel;
+            const dropTitle = dropPanel && dropPanel.parentElement && dropPanel.parentElement.querySelector("h4");
+            if (dropTitle) dropTitle.remove();
           }
           const simulateInput = manager.simulateInput;
           if (simulateInput) {

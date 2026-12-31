@@ -3100,6 +3100,11 @@ msgstr "Copier le code"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.common.copyDetails"
+msgstr "Copier les détails"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.docs.copyFailed"
 msgstr "Échec de la copie"
 
@@ -3500,6 +3505,21 @@ msgstr "Par défaut"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.settings.resetTitle"
+msgstr "Réinitialiser les paramètres ?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.settings.resetConfirm"
+msgstr "Réinitialiser"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.settings.resetBody"
+msgstr "Le thème, la couleur d’accent et les paramètres de cette page reprennent leurs valeurs par défaut. Ceux de l’émulateur et du serveur ne changent pas."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.delete"
 msgstr ""
 
@@ -3687,11 +3707,6 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.confirm.discardConfirm"
 msgstr "Abandonner les modifications"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.confirm.discardTitle"
-msgstr "Abandonner les modifications des réglages ?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8900,11 +8915,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.settings.save"
-msgstr "Enregistrer"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.cheats.saveAsPatch"
 msgstr ""
 
@@ -9455,6 +9465,11 @@ msgstr "Paramètres"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.settings.sections"
+msgstr "Sections des paramètres"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.loadFailed.settings"
 msgstr ""
 
@@ -9601,6 +9616,16 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.player.slot"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.slotEmpty"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.loadSlotFailed"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -10606,7 +10631,7 @@ msgstr "Thème"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.console.settingsDescription"
-msgstr ""
+msgstr "Les modifications sont enregistrées aussitôt."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11887,16 +11912,6 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.wrongRom.anywayOn"
 msgstr "Vous avez choisi d'appliquer quand même. Le jeu peut ne pas démarrer ou se corrompre plus tard."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.confirm.discardBody"
-msgstr "Vous avez des modifications de réglages non enregistrées. Fermer les réglages et les abandonner ?"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.confirm.reloadSettings"
-msgstr "Vous avez des modifications de réglages non enregistrées. Recharger et les perdre ?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

@@ -3289,6 +3289,11 @@ msgstr "Copiar código"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.common.copyDetails"
+msgstr "Copiar detalhes"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.docs.copyFailed"
 msgstr "Falha ao copiar"
 
@@ -3694,6 +3699,21 @@ msgstr "Padrões"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.settings.resetTitle"
+msgstr "Redefinir as configurações?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.settings.resetConfirm"
+msgstr "Redefinir configurações"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.settings.resetBody"
+msgstr "O tema, a cor de destaque e as configurações daqui voltam aos padrões. As configurações do emulador e do servidor não mudam."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.delete"
 msgstr "Excluir"
 
@@ -3881,11 +3901,6 @@ msgstr "Não é possível comparar o layout do disco"
 #: src/presentation/localization/messages.ts
 msgid "ui.confirm.discardConfirm"
 msgstr "Descartar alterações"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.confirm.discardTitle"
-msgstr "Descartar as alterações das configurações?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9139,11 +9154,6 @@ msgstr "Salvar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.settings.save"
-msgstr "Salvar"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.cheats.saveAsPatch"
 msgstr "Salvar como patch"
 
@@ -9709,6 +9719,11 @@ msgstr "Configurações"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.settings.sections"
+msgstr "Seções das configurações"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.loadFailed.settings"
 msgstr "As configurações não carregaram."
 
@@ -9856,6 +9871,16 @@ msgstr "Slot {n}"
 #: src/presentation/localization/messages.ts
 msgid "ui.player.slot"
 msgstr "Slot {slot}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.slotEmpty"
+msgstr "O slot {slot} está vazio"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.loadSlotFailed"
+msgstr "Não foi possível carregar o slot {slot}."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10875,7 +10900,7 @@ msgstr "Tema"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.console.settingsDescription"
-msgstr "O tema e a cor de destaque mudam na hora. As outras configurações valem quando você salva."
+msgstr "As mudanças são salvas na hora."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -12171,16 +12196,6 @@ msgstr "Você escolheu {platform} manualmente."
 #: src/presentation/localization/messages.ts
 msgid "ui.wrongRom.anywayOn"
 msgstr "Você escolheu aplicar o patch mesmo assim. O jogo pode não iniciar ou falhar mais adiante."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.confirm.discardBody"
-msgstr "Você tem alterações não salvas nas configurações. Fechar e descartá-las?"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.confirm.reloadSettings"
-msgstr "Você tem alterações não salvas nas configurações. Recarregar e perdê-las?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

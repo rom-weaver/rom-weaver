@@ -834,8 +834,10 @@ const ChecksumForm = ({ pageDrop }: ChecksumFormProps) => {
     setAlgorithms((previous) => (on ? [...previous, algorithm] : previous.filter((entry) => entry !== algorithm)));
 
   useWorkbenchActivity(workflowIdRef.current, {
+    tool: "checksum",
     busy,
     completed: files.length > 0,
+    failed: errors.length > 0,
     queued: false,
   });
 
@@ -1033,7 +1035,13 @@ const ChecksumForm = ({ pageDrop }: ChecksumFormProps) => {
         </StepSection>
       )}
       {errors.map((entry) => (
-        <Notice key={entry.id} level="error" onDismiss={entry.dismissError} onRetry={() => void entry.calculate()}>
+        <Notice
+          copyDetails
+          key={entry.id}
+          level="error"
+          onDismiss={entry.dismissError}
+          onRetry={() => void entry.calculate()}
+        >
           {entry.error}
         </Notice>
       ))}
