@@ -73,23 +73,27 @@ it("does not bring an Undo back when its game is loaded again", () => {
 it("puts a message behind a menu that opens after it, until the menu closes", () => {
   vi.useFakeTimers();
   const { rerender, result } = renderHook(
-    ({ menu }: { menu?: object }) => {
+    ({ isMenuOpen }: { isMenuOpen: boolean }) => {
       const toast = usePlayerToast("game");
-      return { ...toast, isBehind: useIsToastBehindMenu(menu, toast.toast) };
+      return { ...toast, isBehind: useIsToastBehindMenu(isMenuOpen, toast.toast) };
     },
-    { initialProps: {} },
+    { initialProps: { isMenuOpen: false } },
   );
   act(() => result.current.showToast("Saved to slot 1", vi.fn()));
   expect(result.current.isBehind).toBe(false);
-  rerender({ menu: {} });
+  rerender({ isMenuOpen: true });
   expect(result.current.isBehind).toBe(true);
-  // A message about something done in the menu shows over it, and the older one goes back behind it.
+  // A message about a menu action shows in front. The older one then goes back behind.
   act(() => result.current.showToast("Saved a screenshot"));
   expect(result.current.isBehind).toBe(false);
   wait(10_000);
   expect(result.current.toast?.text).toBe("Saved to slot 1");
   expect(result.current.isBehind).toBe(true);
-  rerender({});
+  rerender({ isMenuOpen: false });
+  expect(result.current.isBehind).toBe(false);
+  // A message without an Undo closes by itself, so the menu MUST NOT hide it.
+  act(() => result.current.showToast("Could not sync the save"));
+  rerender({ isMenuOpen: true });
   expect(result.current.isBehind).toBe(false);
 });
 

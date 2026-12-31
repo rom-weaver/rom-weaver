@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { join } from "./components/ds/cx.ts";
 import { EmulatorDismissButton } from "./components/emulator-dismiss-button.tsx";
 import { EMULATOR_STATES_CHANGED_EVENT } from "../../storage/browser/emulator-state-slots.ts";
+import { subscribeGameRestart } from "./emulator-session-store.ts";
 import { useUiLocalizer } from "./settings-context.tsx";
 import { useLatestRef } from "./use-latest-ref.ts";
 
@@ -11,8 +12,8 @@ type PlayerToast = { game: string | undefined; id: number; slot?: number; text: 
 
 /**
  * One short message at a time. One with an Undo stays until the visitor uses or closes it, or another Undo takes its
- * place. A message without one shows for a while, and then the Undo is back, unless both are about the same state
- * `slot`: that Undo would overwrite what the slot holds now. Another `game` never shows either.
+ * place. A message without one shows for a while, and then the Undo is back. If both are about the same state `slot`,
+ * the Undo is dropped, because it would overwrite what the slot holds now. Another `game` never shows either.
  */
 const usePlayerToast = (game: string | undefined) => {
   const [toast, setToast] = useState<PlayerToast>();
@@ -43,6 +44,8 @@ const usePlayerToast = (game: string | undefined) => {
   useEffect(() => {
     if (undoable.current && undoable.current.game !== game) hideToast();
   }, [game, hideToast]);
+  // An Undo would bring back the save that the restart replaced.
+  useEffect(() => subscribeGameRestart(hideToast), [hideToast]);
   // An Undo would write over a state that was imported after it.
   useEffect(() => {
     const changed = (event: Event) => {
@@ -56,11 +59,11 @@ const usePlayerToast = (game: string | undefined) => {
   return { hideToast, showToast, toast: toast?.game === game ? toast : undefined };
 };
 
-/** Whether the message was there before `menu` opened. A message about something done in the menu was not. */
-const useIsToastBehindMenu = (menu: object | undefined, toast: PlayerToast | undefined) => {
-  const opened = useRef({ lastId: 0, menu });
-  if (opened.current.menu !== menu) opened.current = { lastId: toast?.id ?? 0, menu };
-  return Boolean(menu && toast && toast.id <= opened.current.lastId);
+/** Whether an Undo was there before the menu opened. A message without one closes soon, so it stays in front. */
+const useIsToastBehindMenu = (isMenuOpen: boolean, toast: PlayerToast | undefined) => {
+  const opened = useRef({ isMenuOpen, lastId: 0 });
+  if (opened.current.isMenuOpen !== isMenuOpen) opened.current = { isMenuOpen, lastId: toast?.id ?? 0 };
+  return Boolean(isMenuOpen && toast?.undo && toast.id <= opened.current.lastId);
 };
 
 const PlayerToastView = ({

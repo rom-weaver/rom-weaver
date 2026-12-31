@@ -62,7 +62,9 @@ Uji emulator tidak membuktikan bahwa setiap bagian patch berfungsi. Simpan berka
 
 rom-weaver menyimpan dua jenis kemajuan: **save state** (potret instan emulator dari momen tepat Anda) dan **save dalam gim** (penyimpanan yang dibuat di dalam gim itu sendiri, sering disebut SRAM).
 
-**Save** di bilah pemutar menyimpan save state ke slot kosong berikutnya. Saat kesembilan slot terisi, **Save** menggantikan slot yang bergaris tepi. Pilih **Load** untuk melihat slot sebagai gambar dan pilih satu untuk melompat kembali ke sana. **Undo** membatalkan penyimpanan, pemuatan, atau penghapusan. Pesan dengan **Undo** tetap tampil sampai Anda menutupnya, melakukan hal lain yang dapat dibatalkan, atau menimpa slot yang dipulihkannya. **Undo** setelah memuat atau memulai ulang membuang kemajuan sejak saat itu.
+**Save** di bilah pemutar menyimpan save state ke slot kosong berikutnya. Saat kesembilan slot terisi, **Save** menggantikan slot yang bergaris tepi. Pilih **Load** untuk melihat slot sebagai gambar dan pilih satu untuk melompat kembali ke sana. **Undo** membatalkan penyimpanan, pemuatan, atau penghapusan.
+
+Pesan dengan **Undo** tetap tampil sampai Anda menutupnya, melakukan hal lain yang dapat dibatalkan, atau menimpa slot yang dipulihkannya. **Undo** setelah memuat atau memulai ulang membuang kemajuan sejak saat itu.
 
 Catatan: rom-weaver 0.30.0 memperbarui mesin emulator (core)-nya, sehingga save state dari versi sebelumnya mungkin tidak dapat dimuat, meskipun save dalam gim tidak terpengaruh.
 

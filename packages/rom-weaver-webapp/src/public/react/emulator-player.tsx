@@ -281,7 +281,7 @@ const EmulatorPlayer = ({
     mounted,
   );
   const menuState = usePlayerMenu(playerKey, identity.saveId);
-  const isToastBehindMenu = useIsToastBehindMenu(menuState.menu, playerToast.toast);
+  const isToastBehindMenu = useIsToastBehindMenu(Boolean(menuState.menu), playerToast.toast);
   const [menuHost, setMenuHost] = useState<HTMLDivElement | null>(null);
   const [padHost, setPadHost] = useState<HTMLDivElement | null>(null);
   const { stopped, stopKey } = stoppedGame;

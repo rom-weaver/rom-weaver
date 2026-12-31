@@ -62,7 +62,9 @@ Ein Emulatortest beweist nicht, dass jeder Teil eines Patches funktioniert. Beha
 
 rom-weaver speichert zwei Arten von Fortschritt: **Speicherstände** (sofortige Emulator-Schnappschüsse genau deines Moments) und **Spielstände im Spiel** (im Spiel selbst gespeicherte Daten, oft SRAM genannt).
 
-**Sichern** in der Player-Leiste speichert einen Speicherstand im nächsten freien Slot. Sind alle neun Slots belegt, ersetzt **Sichern** den umrandeten Slot. Wähle **Laden**, um die Slots als Bilder zu sehen und einen zum Zurückspringen auszuwählen. Mit **Rückgängig** nimmst du einen Speicher-, Lade- oder Löschvorgang zurück. Eine Meldung mit **Rückgängig** bleibt, bis du sie schließt, etwas anderes tust, das sich rückgängig machen lässt, oder den Slot überschreibst, den sie wiederherstellt. **Rückgängig** nach dem Laden oder einem Neustart verwirft den Fortschritt seitdem.
+**Sichern** in der Player-Leiste speichert einen Speicherstand im nächsten freien Slot. Sind alle neun Slots belegt, ersetzt **Sichern** den umrandeten Slot. Wähle **Laden**, um die Slots als Bilder zu sehen und einen zum Zurückspringen auszuwählen. Mit **Rückgängig** nimmst du einen Speicher-, Lade- oder Löschvorgang zurück.
+
+Eine Meldung mit **Rückgängig** bleibt, bis du sie schließt, etwas anderes tust, das sich rückgängig machen lässt, oder den Slot überschreibst, den sie wiederherstellt. **Rückgängig** nach dem Laden oder einem Neustart verwirft den Fortschritt seitdem.
 
 Hinweis: rom-weaver 0.30.0 hat seine Emulator-Engines (Cores) aktualisiert; Speicherstände einer älteren Version laden daher möglicherweise nicht, im Spiel selbst gespeicherte Spielstände sind jedoch nicht betroffen.
 

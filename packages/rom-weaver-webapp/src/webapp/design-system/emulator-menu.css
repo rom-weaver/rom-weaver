@@ -420,6 +420,13 @@ button.emulator-tile-name {
     --menu-inline: 100%;
     border-inline-start: 0;
   }
+  /* The menu fills the player, so a message or notice from before it waits behind it. */
+  .rw-app .emulator-toast.is-behind-menu {
+    visibility: hidden;
+  }
+  .rw-app .emulator-player-stage.has-menu .emulator-save-offer {
+    pointer-events: none;
+  }
 }
 @container emulator-player (min-width: 52.5rem) {
   /* What lies over the picture stays beside the menu. The menu's script moves the picture itself. */

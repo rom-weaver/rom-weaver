@@ -30,7 +30,7 @@ const useTimedDismiss = <T extends HTMLElement>(onDismiss: () => void, subject: 
         if (element.querySelector(":focus-visible")) restart();
         else onDismissRef.current();
       };
-      // The view stays mounted while another workflow tab is shown, so its notices go out of view there too.
+      // The view stays mounted under other workflow tabs, so its notices go out of view too.
       const observer = isInView
         ? undefined
         : new IntersectionObserver((entries) => {
@@ -40,7 +40,7 @@ const useTimedDismiss = <T extends HTMLElement>(onDismiss: () => void, subject: 
       observer?.observe(element);
       const player = element.closest(".emulator-player-shell");
       let wasHidden = isHidden();
-      // A touch screen goes idle without a fade, and a wide player shows its menu beside the notice. That MUST NOT start the time over.
+      // A touch screen goes idle without a fade. A wide player shows its menu beside the notice. That MUST NOT start the time over.
       const playerObserver = new MutationObserver(() => {
         if (isHidden() === wasHidden) return;
         wasHidden = !wasHidden;

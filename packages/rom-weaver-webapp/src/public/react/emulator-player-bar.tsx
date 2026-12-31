@@ -339,7 +339,7 @@ const EmulatorPlayerBar = ({
   }, [fail, saveId]);
 
   const refresh = useCallback(() => void refreshSlots(), [refreshSlots]);
-  // The bar that asked can be gone when an Undo runs, so the change goes to the one on screen.
+  // An Undo can run after its bar is gone, so this tells the bar on screen.
   const announceSlots = useCallback(() => announceEmulatorStates(saveId), [saveId]);
   const clearChosenSlot = useCallback(() => setChosenSlot(undefined), []);
   const nextSlot = chosenSlot ?? nextStateSlot(slots);

@@ -9,6 +9,7 @@ import {
   type EmulatorSessionEntry,
 } from "../../../src/public/react/emulator-session-store.ts";
 import { useStoppedGame } from "../../../src/public/react/emulator-stopped-game.ts";
+import { usePlayerToast } from "../../../src/public/react/emulator-player-toast.tsx";
 import { usePlayerSaves } from "../../../src/public/react/emulator-player-saves.ts";
 import { PlayerTitleRow } from "../../../src/public/react/emulator-player-title.tsx";
 import { EmulatorTestView } from "../../../src/public/react/emulator-test-view.tsx";
@@ -374,6 +375,14 @@ describe("Stop", () => {
       run: () => importEmulatorSavePart({ data: new Uint8Array([4]), part: "state", sha1: SHA1, slot: 2 }),
     },
     {
+      change: "a save from the editor restarts the game",
+      run: async () => restartCurrentGameWithSave("game"),
+    },
+    {
+      change: "the same game is loaded again",
+      run: async () => addEntry(entry({ id: "again" })),
+    },
+    {
       change: "a dropped save restarts the game",
       run: async () => {
         const input = document.querySelector('.emulator-test-view input[type="file"]') as HTMLInputElement;
@@ -536,6 +545,30 @@ describe("Stop", () => {
 
     await act(() => result.current.remove(older));
     await waitFor(() => expect(listed()).not.toContainEqual([1, 9]));
+  });
+
+  it("keeps the Undo of the older save that restarted the game", async () => {
+    const context = {
+      core: "snes",
+      fileName: "game.sfc",
+      frameRef: { current: null },
+      onFailed: vi.fn(),
+      onRestartWithSave: () => restartCurrentGameWithSave("game"),
+      resumeWith: vi.fn(),
+      saveId: SHA1,
+    };
+    const { result } = renderHook(
+      () => {
+        const toast = usePlayerToast(SHA1);
+        return { saves: usePlayerSaves({ ...context, showToast: toast.showToast }), toast };
+      },
+      {
+        wrapper: ({ children }) => <RomWeaverSettingsProvider settings={{}}>{children}</RomWeaverSettingsProvider>,
+      },
+    );
+    await act(() => result.current.saves.pick(new Uint8Array([2, 3])));
+    expect(getEmulatorSessionState().entries[0]?.savePreviewRevision).toBe(1);
+    expect(result.current.toast.toast?.undo).toBeTruthy();
   });
 
   it("removes the report that the game still runs once a Stop succeeds", async () => {
