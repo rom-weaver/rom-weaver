@@ -839,12 +839,32 @@ fn identify_pack_slugs_value() -> Value {
     })
 }
 
+fn takes_threads(command: &clap::Command) -> bool {
+    command.get_arguments().any(|arg| arg.get_id() == "threads")
+}
+
+/// The `tools` wire tags that take `threads`. The CLI spells each one another way, so this reads
+/// the command it runs.
+fn threaded_tools_paths(root: &clap::Command, config: &ts_rs::Config) -> Vec<String> {
+    let mut paths = tagged_enum_type_literals::<ToolsCommands>(config);
+    paths.retain(|tag| {
+        let current: &[&str] = match tag.as_str() {
+            "ppf-undo" => &["patch", "undo"],
+            "chd-verify" => &["verify"],
+            "msu1" => &["rename"],
+            "lpl" => &["playlist"],
+            other => panic!("command tag `tools/{other}` names no current command"),
+        };
+        takes_threads(current.iter().fold(root, |command, name| {
+            command.find_subcommand(name).expect("current command")
+        }))
+    });
+    paths.iter().map(|tag| format!("tools/{tag}")).collect()
+}
+
 /// Command paths whose arguments take `threads`, read from the CLI definition so
 /// the browser clamps and injects budgets for exactly the commands that accept one.
 fn threaded_commands_value() -> Value {
-    fn takes_threads(command: &clap::Command) -> bool {
-        command.get_arguments().any(|arg| arg.get_id() == "threads")
-    }
     let config = ts_rs::Config::default();
     let root = cli_command();
     let nested: [(&str, Vec<String>); 4] = [
@@ -862,23 +882,8 @@ fn threaded_commands_value() -> Value {
         if name == "plan-extract-batch" {
             continue;
         }
-        // Wire tags only: each runs a command that the CLI spells another way.
         if name == "tools" {
-            for subtype in tagged_enum_type_literals::<ToolsCommands>(&config) {
-                let current: &[&str] = match subtype.as_str() {
-                    "ppf-undo" => &["patch", "undo"],
-                    "chd-verify" => &["verify"],
-                    "msu1" => &["rename"],
-                    "lpl" => &["playlist"],
-                    other => panic!("command tag `tools/{other}` names no current command"),
-                };
-                let command = current.iter().fold(&root, |command, name| {
-                    command.find_subcommand(name).expect("current command")
-                });
-                if takes_threads(command) {
-                    paths.push(format!("{name}/{subtype}"));
-                }
-            }
+            paths.extend(threaded_tools_paths(&root, &config));
             continue;
         }
         let command = root

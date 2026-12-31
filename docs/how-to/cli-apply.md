@@ -40,8 +40,6 @@ rom-weaver patch apply \
   --output patched.zip
 ```
 
-`patch apply` is the canonical spelling; `weave` remains accepted for compatibility.
-
 An output extension matching the ROM file inside your input or archive writes a plain ROM, so `translated.sfc` needs no `--no-compress`. Ambiguous disc-image extensions such as `.bin` still require `--no-compress` or `--compress-format`. A registered container extension such as `.zip` still compresses the result. Use `--no-compress` to force raw bytes. The [output reference](../reference/cli.md#output-and-compression) lists compression overrides and aliases.
 
 For an ordinary file apply, omit `--output` to write a new file in the same folder, such as `original-patched.sfc`. Existing names are preserved by adding a numeric suffix. Applying a weave (a saved recipe file, `rom-weaver-weave.json`) uses the output file name stored in the weave; a weave without one still requires `--output`.

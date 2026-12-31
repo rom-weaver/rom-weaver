@@ -224,7 +224,7 @@ fn tools_lpl_stops_on_a_file_identify_cannot_name_unless_allowed() {
     );
     assert!(
         !label.contains("--select"),
-        "tools lpl has no --select: {label}"
+        "a .lpl run has no --select: {label}"
     );
     assert!(label.contains("--allow-unidentified"), "{label}");
     assert!(!output.exists(), "a refused run writes nothing");
