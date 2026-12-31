@@ -136,26 +136,25 @@ pub fn probe_regular_archive_format(
 ///     being probed, so a 7z volume probed as zip is not misclaimed.
 ///   * opening failed outright because a nested decompression filter decoded
 ///     into corrupt data (e.g. a damaged xz stream inside a gzip wrapper),
-///     where no format is chosen yet - reported as `Signature` for the
-///     compression-wrapper format. libarchive 3.8.12 surfaces this at open
-///     time for small streams, where 3.8.7 only reached it during extraction.
+///     where no format is chosen yet - reported as `Signature` only when the
+///     file name matches the probed format, because the filters also engage on
+///     raw files whose first bytes resemble a compressed stream.
 pub fn probe_regular_archive_confidence(
     source: &Path,
-    format_name: &str,
+    descriptor: &rom_weaver_core::FormatDescriptor,
     expected: RegularArchiveProbeFormat,
 ) -> rom_weaver_core::ProbeConfidence {
-    let mut reader = match open_regular_archive_reader(source, format_name) {
+    let mut reader = match open_regular_archive_reader(source, descriptor.name) {
         Ok(reader) => reader,
         Err(error) => {
             // Open failed before libarchive chose a format. A clean "not this
             // format" miss (or a storage/allocation problem any handler would
             // hit) is left to a weaker handler. Anything else coded as a read
-            // failure means a filter in this format's chain engaged and the
-            // payload could not be decoded - a corrupt or incomplete instance
-            // of this format - so claim it and let the handler surface the
-            // error, rather than ceding to a single-codec handler that would
+            // failure on a file named like this format is a corrupt or
+            // incomplete instance of it, so claim it and let the handler surface
+            // the error, rather than ceding to a single-codec handler that would
             // write out the raw, undecoded bytes with a success exit code.
-            return if open_error_is_format_miss(&error) {
+            return if open_error_is_format_miss(&error) || !descriptor.matches_path(source) {
                 rom_weaver_core::ProbeConfidence::Extension
             } else {
                 rom_weaver_core::ProbeConfidence::Signature
@@ -175,14 +174,13 @@ pub fn probe_regular_archive_confidence(
 }
 
 /// True when an open failure is a clean "not this format" miss (or a storage or
-/// allocation problem any handler would hit), rather than a decode failure that
-/// means a corrupt instance of this format. libarchive reports a miss with the
-/// fixed strings "Unrecognized archive format" / "No formats registered"; a
-/// read failure with any other message (e.g. "Corrupted input data",
-/// "Insufficient compressed data", a filter decompression or truncation error)
-/// means this format's filter chain engaged on data it could not decode.
-/// Storage and out-of-memory failures carry their own error codes, so they are
-/// treated as misses here and left to the normal error path.
+/// allocation problem any handler would hit), rather than a decode failure.
+/// libarchive reports a miss with the fixed strings "Unrecognized archive
+/// format" / "No formats registered"; a read failure with any other message
+/// (e.g. "Corrupted input data", "Insufficient compressed data") means a filter
+/// engaged on data it could not decode. Storage and out-of-memory failures carry
+/// their own error codes, so they are treated as misses here and left to the
+/// normal error path.
 fn open_error_is_format_miss(error: &RomWeaverError) -> bool {
     if error.code() != Some(rom_weaver_core::ERROR_CODE_ARCHIVE_READ_FAILED) {
         return true;

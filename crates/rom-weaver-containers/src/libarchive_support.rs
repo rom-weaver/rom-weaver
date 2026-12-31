@@ -702,11 +702,12 @@ type LibarchiveProbeSummary = crate::libarchive::RegularArchiveProbeSummary;
 
 pub(crate) fn probe_regular_archive_with_libarchive(
     source: &Path,
-    format_name: &str,
+    descriptor: &rom_weaver_core::FormatDescriptor,
     expected: LibarchiveProbeFormat,
 ) -> ProbeConfidence {
-    probe_regular_archive_confidence(source, format_name, expected)
+    probe_regular_archive_confidence(source, descriptor, expected)
 }
+
 pub(crate) fn probe_regular_archive_details_with_libarchive(
     source: &Path,
     format_name: &str,

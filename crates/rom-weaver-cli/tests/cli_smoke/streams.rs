@@ -737,10 +737,8 @@ fn layered_gzip_validates_every_filter_before_emitting_output() {
                 "{label}: layered gzip bypassed integrity validation"
             );
             assert!(output.stdout.is_empty(), "{label}: partial binary output");
-            // libarchive 3.8.12 capitalized the gzip filter error strings
-            // ("gzip CRC32 mismatch" -> "Gzip: CRC32 error"); match
-            // case-insensitively so this still asserts the error names the
-            // gzip layer without pinning the exact upstream wording.
+            // Match case-insensitively: the error must name the gzip layer, but
+            // its exact wording belongs to libarchive.
             assert!(
                 String::from_utf8_lossy(&output.stderr)
                     .to_lowercase()
