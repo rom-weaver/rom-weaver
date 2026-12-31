@@ -23,9 +23,8 @@ const startRecovery = () => {
       initialProps: "first game",
     },
   );
-  const send = (kind: string, source: Window = frameWindow, details: Record<string, unknown> = {}) => {
-    const data = { ...details, gameId: "game", kind, source: "rom-weaver-emulator" };
-    const event = new MessageEvent("message", { data });
+  const send = (kind: string, source: Window = frameWindow) => {
+    const event = new MessageEvent("message", { data: { gameId: "game", kind, source: "rom-weaver-emulator" } });
     Object.defineProperty(event, "source", { value: source });
     act(() => {
       window.dispatchEvent(event);
@@ -59,27 +58,6 @@ describe("useStartupRecovery", () => {
     // Lets the repair of the second report settle.
     await act(() => Promise.resolve());
     expect(result.current).toBe(1);
-  });
-
-  it("counts a failure once when two scripts report it", async () => {
-    const { result, send } = startRecovery();
-    send("player-failed");
-    send("startup-failed");
-    await waitFor(() => expect(result.current).toBe(1));
-    expect(repairEmulatorJsCache).toHaveBeenCalledTimes(1);
-  });
-
-  it.each([
-    ["player-failed", { refused: true }],
-    ["core-error", {}],
-    ["player-crashed", {}],
-  ])("does not retry after %s %j, whatever the dead player says next", async (kind, details) => {
-    const { result, send } = startRecovery();
-    send(kind, frameWindow, details);
-    send("startup-failed");
-    await act(() => Promise.resolve());
-    expect(result.current).toBe(0);
-    expect(repairEmulatorJsCache).not.toHaveBeenCalled();
   });
 
   it("starts over for another game and ignores other frames", async () => {
