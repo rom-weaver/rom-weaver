@@ -60,7 +60,7 @@ Um teste de emulador não prova que todas as partes de um patch funcionam. Mante
 
 ## Saves e gravação
 
-**Salvar** na barra do player guarda um save state no próximo slot livre. Quando os nove slots estão ocupados, **Salvar** substitui o slot contornado. Selecione **Abrir** para ver os slots como imagens e escolha uma imagem para voltar a ela. **Desfazer** reverte uma gravação, abertura ou exclusão.
+**Salvar** na barra do player guarda um save state no próximo slot livre. Quando os nove slots estão ocupados, **Salvar** substitui o slot contornado. Selecione **Abrir** para ver os slots como imagens e escolha uma imagem para voltar a ela. **Desfazer** reverte uma gravação, abertura ou exclusão. Uma mensagem com **Desfazer** fica até você fechá-la, fazer outra coisa que possa ser desfeita ou salvar por cima do slot que ela restaura. **Desfazer** depois de abrir um save state ou reiniciar descarta o progresso feito desde então.
 
 O rom-weaver 0.30.0 substituiu o emulador e os núcleos de todos os sistemas. Ao carregar um save state de uma versão anterior, o jogo pode não continuar corretamente. Isso não afeta os saves feitos dentro do jogo.
 

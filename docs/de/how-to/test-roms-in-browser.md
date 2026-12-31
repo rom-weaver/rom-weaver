@@ -58,7 +58,7 @@ Ein Emulatortest beweist nicht, dass jeder Teil eines Patches funktioniert. Beha
 
 ## Spielstände und Speichern
 
-**Sichern** in der Player-Leiste speichert einen Speicherstand im nächsten freien Slot. Sind alle neun Slots belegt, ersetzt **Sichern** den umrandeten Slot. Wähle **Laden**, um die Slots als Bilder zu sehen, und wähle ein Bild, um dorthin zurückzukehren. Mit **Rückgängig** nimmst du einen Speicher-, Lade- oder Löschvorgang zurück.
+**Sichern** in der Player-Leiste speichert einen Speicherstand im nächsten freien Slot. Sind alle neun Slots belegt, ersetzt **Sichern** den umrandeten Slot. Wähle **Laden**, um die Slots als Bilder zu sehen, und wähle ein Bild, um dorthin zurückzukehren. Mit **Rückgängig** nimmst du einen Speicher-, Lade- oder Löschvorgang zurück. Eine Meldung mit **Rückgängig** bleibt, bis du sie schließt, etwas anderes tust, das sich rückgängig machen lässt, oder den Slot überschreibst, den sie wiederherstellt. **Rückgängig** nach dem Laden oder einem Neustart verwirft den Fortschritt seitdem.
 
 Mit rom-weaver 0.30.0 wurden der Emulator und die Kerne für alle Systeme ausgetauscht. Ein Speicherstand aus einer älteren Version lässt sich daher möglicherweise nicht richtig laden. Davon sind Spielstände, die du im Spiel selbst gespeichert hast, nicht betroffen.
 

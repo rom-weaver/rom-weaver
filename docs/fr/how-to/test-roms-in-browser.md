@@ -58,7 +58,7 @@ Un test d'émulateur ne prouve pas que chaque partie d'un patch fonctionne. Gard
 
 ## Sauvegardes et enregistrement
 
-**Enregistrer** dans la barre du lecteur stocke un état de sauvegarde dans le prochain emplacement libre. Quand les neuf emplacements sont utilisés, **Enregistrer** remplace l'emplacement encadré. Sélectionnez **Charger** pour voir les emplacements en images, puis une image pour y revenir. **Annuler** annule une sauvegarde, un chargement ou une suppression.
+**Enregistrer** dans la barre du lecteur stocke un état de sauvegarde dans le prochain emplacement libre. Quand les neuf emplacements sont utilisés, **Enregistrer** remplace l'emplacement encadré. Sélectionnez **Charger** pour voir les emplacements en images, puis une image pour y revenir. **Annuler** annule une sauvegarde, un chargement ou une suppression. Un message avec **Annuler** reste affiché jusqu'à ce que vous le fermiez, fassiez une autre action annulable ou enregistriez par-dessus l'emplacement qu'il restaure. **Annuler** après un chargement ou un redémarrage supprime la progression faite depuis.
 
 rom-weaver 0.30.0 a remplacé l’émulateur et les cœurs de tous les systèmes. La partie risque de mal reprendre si vous chargez un état de sauvegarde créé avec une version antérieure. Les sauvegardes effectuées dans le jeu ne sont pas concernées.
 

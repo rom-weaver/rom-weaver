@@ -38,7 +38,7 @@ In **Save states**:
 
 The emulator's state hotkeys use the same slots.
 
-A message confirms each save, load, delete, and restart. Select **Undo** in it to go back. A message with **Undo** stays until you close it or do something else that can be undone. **Undo** after a load or a restart drops the progress made since.
+A message confirms each save, load, delete, and restart. Select **Undo** in it to go back. A message with **Undo** stays until you close it, do something else that can be undone, or save over the slot that it restores. **Undo** after a load or a restart drops the progress made since.
 
 rom-weaver stores the game's in-game save (static RAM, or SRAM) as you play. **In-game save** lists the recent saves and marks the one in use. Select an older one to restart the game from it. **Undo** takes you back to where you were.
 

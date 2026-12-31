@@ -60,7 +60,7 @@ Una prueba de emulador no demuestra que todas las partes de un parche funcionen.
 
 ## Partidas y guardado
 
-**Guardar** en la barra del reproductor guarda un estado en la siguiente ranura libre. Cuando las nueve ranuras están ocupadas, **Guardar** sustituye la ranura resaltada. Selecciona **Cargar** para ver las ranuras como imágenes y elige una para volver a ella. **Deshacer** revierte un guardado, una carga o un borrado.
+**Guardar** en la barra del reproductor guarda un estado en la siguiente ranura libre. Cuando las nueve ranuras están ocupadas, **Guardar** sustituye la ranura resaltada. Selecciona **Cargar** para ver las ranuras como imágenes y elige una para volver a ella. **Deshacer** revierte un guardado, una carga o un borrado. Un mensaje con **Deshacer** permanece hasta que lo cierras, haces otra cosa que se puede deshacer o guardas encima de la ranura que restaura. **Deshacer** después de una carga o un reinicio descarta el progreso hecho desde entonces.
 
 rom-weaver 0.30.0 cambió el emulador y los núcleos de todos los sistemas. Es posible que la partida no se reanude correctamente al cargar un estado de una versión anterior. Esto no afecta a las partidas guardadas dentro del juego.
 

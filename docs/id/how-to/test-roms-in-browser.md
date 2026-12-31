@@ -62,7 +62,7 @@ Uji emulator tidak membuktikan bahwa setiap bagian patch berfungsi. Simpan origi
 
 ## Save dan penyimpanan
 
-**Save** di bilah pemutar menyimpan save state ke slot kosong berikutnya. Saat kesembilan slot terisi, **Save** menggantikan slot yang bergaris tepi. Pilih **Load** untuk melihat slot sebagai gambar, lalu pilih gambar untuk kembali ke sana. **Undo** membatalkan penyimpanan, pemuatan, atau penghapusan.
+**Save** di bilah pemutar menyimpan save state ke slot kosong berikutnya. Saat kesembilan slot terisi, **Save** menggantikan slot yang bergaris tepi. Pilih **Load** untuk melihat slot sebagai gambar, lalu pilih gambar untuk kembali ke sana. **Undo** membatalkan penyimpanan, pemuatan, atau penghapusan. Pesan dengan **Undo** tetap tampil sampai Anda menutupnya, melakukan hal lain yang dapat dibatalkan, atau menimpa slot yang dipulihkannya. **Undo** setelah memuat atau memulai ulang membuang kemajuan sejak saat itu.
 
 rom-weaver 0.30.0 mengganti emulator dan inti untuk semua sistem. Permainan mungkin tidak berlanjut dengan benar saat Anda memuat save state dari versi sebelumnya. Hal ini tidak memengaruhi penyimpanan yang dilakukan di dalam game.
 
