@@ -1,6 +1,6 @@
 # Create game saves in the browser
 
-Create a fresh save, edit its properties, and download a copy. Fresh saves are available for some profiles; see the [save editor reference](../reference/save-editor.md).
+Create a fresh save, edit its properties, and download a copy. Fresh saves are available for five games; see the [save editor reference](../reference/save-editor.md).
 
 For Pokémon, [edit a save made by the game](edit-pokemon-saves-browser.md).
 
@@ -22,23 +22,24 @@ The editor can make a new save for five games:
 - Mario Kart 64
 - GoldenEye 007 (File 1)
 
-**Find & browse** also lists every other supported game. The editor asks you to drop your own save for those games. It does the same for other files of the games above.
+**Find & browse** also lists every other supported game. For those games—and for other slots of the five games above—the editor asks you to drop your own save.
 
 1. Open [Save Editor](https://rom-weaver.com/rom-save-editor).
 2. Select the **Find & browse** tab above the drop zone. Type in **Search games** or pick a system to narrow the list.
-3. Select the game's card or its **File 1** button. The editor opens the new save. For Zelda, **File 1** gives raw numeric codes.
-4. Change the properties you need. **Find a property** filters the fields. Fields outside the filter keep their pending edits.
-5. Select **Preview changes**, then **Write edited copy**. **Write edited copy** writes the file and starts the download where the browser allows it. The button then reads **Download edited copy**; select it to save the file again. Without edits, write the default save directly. Change the output name or extension in step **3**. Under **Options**, set **Compression** to **ZIP** or **7z** to write the save in an archive.
-6. Select **Choose ROM and test**. In the Emulator, add the ROM for that game. It starts the ROM with the save.
+3. Select the game's card. For *The Legend of Zelda: A Link to the Past*, select the game's card for named choices like equipment; only select **File 1** if you want raw numeric codes.
+4. Change the properties you need. Use **Find a property** to filter the list; hidden fields still keep your pending edits.
+5. Optional: Under **3 Write**, change the output filename or extension, or open **Options** and set **Compression** to **ZIP** or **7z** to download the save inside an archive.
+6. Select **Preview changes** (if you made edits), then select **Write edited copy**. This creates the file and starts the download where your browser allows it. The button then reads **Download edited copy** if you need to save another copy.
+7. Select **Choose ROM and test** (or **Play with this save** if a matching ROM is already open in the Emulator). In the Emulator, add the ROM for that game to play with your new save.
 
-A new Zelda save has one file named `LINK`, three hearts, and two empty slots. Change **File 1 player name** to rename it.
+A new Zelda save starts with one file named `LINK`, three hearts, and two empty slots. If you opened the Zelda game card, change **File 1 player name** to rename it. If you opened **File 1**, it shows **Name glyph 1 code** through **Name glyph 6 code** instead.
 
-A new Super Mario World save has one file at Yoshi's House and two empty slots.
+A new Super Mario World save starts with one file at Yoshi's House and two empty slots.
 
-The card and its **File 1** button write the same bytes. For Zelda, the card offers named choices such as equipment. **File 1** offers raw numeric codes instead. For Super Mario World both open the same properties. [The reference](../reference/save-editor.md#save-generation) has the details.
+For both Super Mario World and Zelda, the game card and **File 1** write the exact same bytes. For Super Mario World, both show the same fields. See [Save generation](../reference/save-editor.md#save-generation) for details.
 
 ## Start from an existing save
 
-Follow [Edit a game save](edit-game-saves.md) for recognition, previews, downloads, and testing with a matching ROM. The input stays unchanged.
+Follow [Edit a game save](edit-game-saves.md) to open your own save, preview edits, download a copy, and test it with a matching ROM. Your original file stays unchanged.
 
-The [support reference](../reference/save-editor.md) lists the games, editable fields, and generation limits. For terminal commands, use [Create saves with the CLI](create-game-saves-cli.md).
+The [support reference](../reference/save-editor.md) lists all supported games, editable fields, and limits. For terminal commands, use [Create saves with the CLI](create-game-saves-cli.md).

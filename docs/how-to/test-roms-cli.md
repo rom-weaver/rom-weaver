@@ -1,10 +1,10 @@
 # Test a ROM from the CLI
 
-Use the native CLI to start a ROM for a fixed frame count and capture the final frame. This is a smoke test.
+Launch a ROM in a built-in emulator without a window for a few seconds and take a screenshot to verify it boots (600 frames is about 10 seconds at 60 fps).
 
-It proves that the ROM starts in the packaged emulator core. It does not test controller input, later gameplay, or game completion.
+This quick check proves that the ROM starts cleanly. It does not test controller input, later gameplay, or game completion.
 
-Native testing supports Linux x86-64 with GNU libc 2.35 or later (Ubuntu 22.04 and Debian 12 qualify). It also supports macOS on Intel and Apple Silicon, and Windows x64. The packaged runtime uses headless RetroArch and libretro cores. The RetroArch frontend is built without networking.
+Native testing works on Linux x86-64 (Ubuntu 22.04, Debian 12, or newer), macOS (Intel and Apple Silicon), and Windows x64. The packaged runtime runs offline with no network access and needs no display server or GPU.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -17,54 +17,48 @@ Native testing supports Linux x86-64 with GNU libc 2.35 or later (Ubuntu 22.04 a
 
 ## Install the runtime
 
-Install the CLI version that you want to use. On Linux, the N64 and PSP cores need the system OpenGL loader library, even with software rendering. mGBA needs the system zlib library. On Debian or Ubuntu, install these libraries:
-
-```sh
-sudo apt-get install libgl1 zlib1g
-```
-
-No display server or GPU is required. Then install the matching runtime. The [install scripts](install-cli.md#install-script-macos-linux) can do this in the same run when `ROM_WEAVER_WITH_EMULATOR=1` is set. Otherwise run:
+First install the `rom-weaver` CLI, then install its matching emulator runtime (if you used an install script with `ROM_WEAVER_WITH_EMULATOR=1`, you already have it):
 
 ```sh
 rom-weaver emulator install
 ```
 
-The command selects the runtime for the CLI's operating system and architecture. It downloads `rom-weaver-emulator-PLATFORM.tar.gz` and its SHA-256 file from the matching GitHub release. A newly built version cannot download its runtime until that release is published.
+On Debian or Ubuntu Linux, N64, PSP, and GBA emulator cores also need two system libraries installed first:
 
-For an offline install, select the archive that matches your CLI:
+```sh
+sudo apt-get install libgl1 zlib1g
+```
+
+`rom-weaver emulator install` picks the runtime for your operating system and CPU, then downloads `rom-weaver-emulator-PLATFORM.tar.gz` and its `.sha256` checksum file from the matching GitHub release. A newly built unreleased version cannot download a runtime until its release is published.
+
+For an offline install, download the matching runtime archive and its `.sha256` file from the [GitHub release page](https://github.com/rom-weaver/rom-weaver/releases):
 
 | CLI host | `PLATFORM` |
 | --- | --- |
-| Linux x86-64 with GNU libc | `linux-x64-gnu` |
+| Linux x86-64 | `linux-x64-gnu` |
 | macOS Intel | `darwin-x64` |
 | macOS Apple Silicon | `darwin-arm64` |
 | Windows x64 | `win32-x64` |
 
-Download that runtime archive and obtain its SHA-256 value. Use Git Bash for these commands on Windows. This example uses Linux:
+Copy the SHA-256 hash from the `.sha256` file and install from the local archive (use Git Bash for these commands on Windows, or replace the variables directly):
 
 ```sh
 archive=rom-weaver-emulator-linux-x64-gnu.tar.gz
-```
-
-```sh
 sha256=SHA256
-```
-
-```sh
 rom-weaver emulator install --archive "$archive" --sha256 "$sha256"
 ```
 
-The offline form works before publication when you have a locally built runtime archive. Both forms verify the archive, manifest, RetroArch binary, cores, and packaged system assets before installation.
+Both online and offline installs verify the archive, manifest, and emulator files before installing. The offline form works before a release is published if you built a runtime archive locally.
 
-`emulator install` keeps a runtime that is already installed. Add `--force` to install it again, for example when `rom-weaver emulator info` reports a checksum mismatch:
+`emulator install` keeps a runtime that is already installed. Add `--force` to reinstall it, for example if `rom-weaver emulator info` reports a checksum mismatch:
 
 ```sh
 rom-weaver emulator install --force
 ```
 
-The offline form replaces the installed runtime without `--force`.
+The offline `--archive` form replaces an existing runtime without `--force`.
 
-Neither form deletes files of yours. The one file kind they delete beyond the runtime itself is a RetroArch core options file, `bin/config/<core>/<core>.opt`, which `test` in releases up to v0.30.0 wrote on Windows. If the directory holds a file that is not part of the runtime, the command names it and stops. Move that file, or choose another `--runtime-dir`. If `manifest.json` is missing or damaged, delete or move the directory and install again.
+Installing never deletes your own files. If the runtime folder contains an unexpected file, the command names it and stops; move that file or pass another `--runtime-dir`. (Troubleshooting: if `manifest.json` is missing or damaged, delete or move the folder and reinstall; on Windows, updating from releases up to v0.30.0 automatically cleans up old `bin/config/<core>/<core>.opt` files.)
 
 Check the installed runtime:
 
@@ -80,17 +74,17 @@ Run 600 frames and save the final frame:
 rom-weaver test game.nes --frames 600 --screenshot frame.png
 ```
 
-The CLI chooses a core when exactly one installed core accepts the input extension. Select a core when extensions overlap:
+The CLI picks the emulator plugin (core) automatically when only one installed core handles that file extension. Pick a core with `--core` when an extension like `.bin` is shared by several consoles:
 
 ```sh
 rom-weaver test game.bin --core genesis_plus_gx --screenshot frame.png
 ```
 
-Run `rom-weaver emulator info` to list installed core IDs, platforms, extensions, and required firmware.
+Run `rom-weaver emulator info` to list installed core IDs, supported systems, file extensions, and required console BIOS files (firmware).
 
-The command refuses to replace an existing screenshot. It also captures and hashes a frame when you omit `--screenshot`; the temporary image is removed after the test.
+The command refuses to overwrite an existing screenshot. If you omit `--screenshot`, it still captures and hashes a final frame, then deletes the temporary image.
 
-The RetroArch frontend has no networking support. A custom `--runtime-dir` can name a different executable. rom-weaver does not place that executable in an operating-system network sandbox.
+The packaged emulator has networking disabled. If you point `--runtime-dir` at a different emulator executable, `rom-weaver` does not place that custom executable in an operating-system network sandbox.
 
 Use `--timeout` to change the 30-second wall-clock limit:
 
@@ -106,7 +100,7 @@ rom-weaver test games.zip --select 'Games/Mario.nes' --screenshot mario.png
 
 For CUE, GDI, and M3U inputs, keep relative track and playlist files beside the selected file. The CLI copies those companions into its private workspace. References must stay inside the source directory.
 
-Some games need firmware. The installed manifest lists unconditional requirements; individual disc formats can require additional files. Supply your firmware directory:
+Some systems need console BIOS files (firmware). `rom-weaver emulator info` lists the always-required files, and some disc formats need extra files too. Point `--system-dir` at your firmware folder:
 
 ```sh
 rom-weaver test game.nds --core melonds --system-dir firmware
@@ -120,13 +114,13 @@ For automation, add `--json`. A successful result reports `status: "smoke-tested
 rom-weaver --json test game.nes --frames 600 --screenshot frame.png
 ```
 
-`--dry-run` shows the input, requested runtime directory, and planned screenshot. It downloads and writes nothing, and starts no emulator. It fails when the input is missing or the screenshot already exists. It does not check the runtime. Add `--json` to see the whole plan, including the requested runtime directory, core, and frame count.
+Plain `--dry-run` prints the planned message, input ROM (`ROM:`), and screenshot path (`Screenshot:` when `--screenshot` is passed). It downloads and writes nothing, starts no emulator, and does not check the runtime, though it still fails if the input is missing or the screenshot already exists. Add `--json` to see the full plan, including `runtime_dir`, `core`, and `requested_frames`.
 
 See the [`test` and `emulator` reference](../reference/cli.md#native-rom-testing) for every option and result field.
 
 ## Attach an MSU-1 audio pack
 
-For a Super Nintendo ROM, the CLI attaches an MSU-1 audio pack that sits beside the ROM under the ROM's name. Beside `Game.sfc`, it looks for `Game.msu` and attaches it with its `Game-N.pcm` tracks. Without `Game.msu`, it attaches `Game.msu1`. Tracks without `Game.msu`, and a pack under another name, are not attached.
+For a Super Nintendo ROM, the CLI automatically attaches an MSU-1 audio pack (CD-quality replacement soundtrack files) that sits beside the ROM with the same base name. Beside `Game.sfc`, it looks for `Game.msu` and its `Game-N.pcm` tracks, or `Game.msu1` if `Game.msu` is absent. Track files without `Game.msu`, or packs under a different name, are not attached.
 
 Pass `--msu1` to attach a pack under any name. It takes a pack folder, a `.zip` or `.msu1` archive, or the `.msu` and `.pcm` files, one per `--msu1`:
 

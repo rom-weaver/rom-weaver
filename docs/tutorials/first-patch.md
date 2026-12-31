@@ -1,6 +1,6 @@
 # Your first patch in the browser
 
-Patch a supplied homebrew ROM in your browser, then check the result. You need no install, no account, and no files of your own.
+Patch a tiny, free community-made (homebrew) test ROM in your browser, then check the result. You need no install, no account, and no files of your own.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -10,17 +10,16 @@ Patch a supplied homebrew ROM in your browser, then check the result. You need n
 - [Step 2: look at what you added](#step-2-look-at-what-you-added)
 - [Step 3: apply the patches](#step-3-apply-the-patches)
 - [Step 4: check that you got the right bytes](#step-4-check-that-you-got-the-right-bytes)
-- [Step 5: try the other two samples](#step-5-try-the-other-two-samples)
-- [Step 6: try a cheat-code sample](#step-6-try-a-cheat-code-sample)
 - [If something looked different](#if-something-looked-different)
 - [What you learned](#what-you-learned)
+- [Try next (optional)](#try-next-optional)
 - [Next](#next)
 
 <!-- END doctoc -->
 
 ## What you are about to do
 
-A patch is a small file that describes changes to one exact version of a game. rom-weaver combines your game file and the patch into a new file, and leaves your original alone.
+A patch is a small file that describes changes to one exact version of a game. rom-weaver combines your game file and the patch into a new file, and leaves your original untouched.
 
 That is all you need to know to start. [How patching works](../explanation/how-patching-works.md) explains the rest once you have seen it happen.
 
@@ -31,21 +30,21 @@ That is all you need to know to start. [How patching works](../explanation/how-p
 1. Open [guided Apply](https://rom-weaver.com/apply-rom-patches?guide=apply).
 2. Choose **Use practice files**.
 
-A tiny homebrew NES ROM and two patches appear, and the guide moves to its next tip. Nothing is uploaded, and no commercial game data is involved.
+The tiny homebrew NES ROM (`hello-world.nes`) and two patches appear on the page, and the guide moves to its next tip. Nothing is uploaded, and no commercial game data is involved.
 
-**To add them by hand instead,** choose **Download first-weave.zip** on the guide card, then drop the ZIP on the drop area and choose **Continue**. On a phone, the button is under **More**.
+**To add them by hand instead,** choose **Download first-weave.zip** on the guide card. A **weave** is a single file that bundles patches and settings together. Drop `first-weave.zip` onto the drop area and choose **Continue**. On a phone, **Download first-weave.zip** is under **More**.
 
 ## Step 2: look at what you added
 
 The guide points at three more parts of the Apply page. Each tip has a **Try it** line with one thing to do. Use **Continue** to move on, then **Done** to close the guide.
 
-1. **Check your original ROM** frames the **ROM** card, which lists the file's checksums, and lifts the **Simple/Detailed** switch beside it. It fills in the active view. Choose **Detailed** to add the **Files** and **Identify** drawers. Choose **Simple** to keep one **Checks** drawer per file. Either view works for this tutorial.
-2. **Patches and cheats** shows two independent changes. One changes `HELLO` to `ROM`. The other changes `WORLD` to `WEAVER`. Cheats join the same list from **Add cheats to the patch order**; leave every cheat off to preserve this tutorial's expected output.
-3. **Apply & download** names the output controls you use in the next step.
+1. **Check your original ROM** highlights the **ROM** card (with the file's digital fingerprints, called checksums) and the **Simple** / **Detailed** switch in the header bar above. Switch to **Detailed** to also see **Files** and **Identify**, or stay on **Simple** for just **Checks**. Either view works for this tutorial.
+2. **Patches and cheats** shows two independent changes. One changes `HELLO` to `ROM`, and the other changes `WORLD` to `WEAVER`. Cheats join the same list from **Add cheats to the patch order**; leave every cheat off to get this tutorial's expected output.
+3. **Apply & download** highlights the output controls you use in the next step.
 
 ## Step 3: apply the patches
 
-In **Apply**, check that **Output format** shows **.nes**, then choose **Apply & download**.
+In **Apply**, check that the format dropdown next to the filename box shows **.nes**, then choose **Apply & download**.
 
 This downloads the ROM itself, not a ZIP archive. The checksum in the next step describes that ROM.
 
@@ -68,13 +67,13 @@ Your browser downloads a new ROM. The sample ROM you started from is untouched.
 2. Add the downloaded ROM and wait for **Checksums** to show the results.
 3. Paste the SHA-1 below into **Compare with an expected checksum**. Read the result under the field.
 
-The finished sample displays `ROM WEAVER`. Its SHA-1 is:
+If you open the downloaded ROM in an emulator (such as rom-weaver's built-in [ROM Emulator](https://rom-weaver.com/rom-emulator)), the game shows `ROM WEAVER` on screen. To verify the file directly, compare its SHA-1 checksum:
 
 ```text
 844b844c845dc99aa4f13a83b6c9cf639684ae8a
 ```
 
-To check SHA-256 instead, select **SHA-256** on the same page, then **Calculate SHA-256**. The same file has this value:
+To check SHA-256 instead, select **SHA-256** under **Options** › **Checksums to calculate**, then choose **Calculate SHA-256** under **Checksums**. The same file has this value:
 
 ```text
 7ac8001dcbcbff45cd5cebb5b0655192021fbbdf27533aa961347194ab3e836e
@@ -83,24 +82,6 @@ To check SHA-256 instead, select **SHA-256** on the same page, then **Calculate 
 A match checks that you downloaded the expected result. [Checksums](../explanation/how-patching-works.md#what-a-checksum-proves-and-what-a-filename-does-not) explains what this comparison establishes.
 
 To see the sample files for yourself, choose **Download a test weave** from **Patch a practice ROM** on the empty Apply page, or [download `first-weave.zip`](https://rom-weaver.com/first-weave.zip).
-
-## Step 5: try the other two samples
-
-The same practice files drive two more guided runs:
-
-- [Guided Create](https://rom-weaver.com/create-rom-patch?guide=create) makes a patch from two homebrew ROMs.
-- [Guided Weave Patches](https://rom-weaver.com/weave-rom-patches?guide=weave) turns the Apply Patches sample into a patch-only release archive.
-
-These are optional follow-up exercises. [Guided practice runs](../reference/guided-runs.md) lists every guided run, its steps, and its files.
-
-## Step 6: try a cheat-code sample
-
-The supplied homebrew ROM also has guided cheat-code exercises:
-
-- [Guided Apply cheats](https://rom-weaver.com/apply-rom-patches?guide=apply-cheats) adds a working practice code to the patch order.
-- [Guided Create cheats](https://rom-weaver.com/create-rom-patch?guide=create-cheats) turns a working practice code into a patch.
-
-These guides label the sample as practice. The checksum above is still the result of the two-patch tutorial. A cheat changes the output bytes, so do not expect that checksum after you select one.
 
 ## If something looked different
 
@@ -117,6 +98,21 @@ None of these can damage anything here. The files are homebrew, and your input f
 ## What you learned
 
 You applied two independent patches, downloaded the result, and verified it with a checksum. You can also disable either patch and apply only the change you need. A real patch differs only in that you supply the game file.
+
+<a id="step-5-try-the-other-two-samples"></a>
+
+<a id="step-6-try-a-cheat-code-sample"></a>
+
+## Try next (optional)
+
+Once you finish this tutorial, you can try more guided runs with the same practice files:
+
+- [Guided Create](https://rom-weaver.com/create-rom-patch?guide=create) makes a patch from two homebrew ROMs.
+- [Guided Weave Patches](https://rom-weaver.com/weave-rom-patches?guide=weave) turns the Apply Patches sample into a patch-only release archive.
+- [Guided Apply cheats](https://rom-weaver.com/apply-rom-patches?guide=apply-cheats) adds a working practice cheat code to the patch order.
+- [Guided Create cheats](https://rom-weaver.com/create-rom-patch?guide=create-cheats) turns a working practice cheat code into a patch.
+
+Because cheat codes change the patched ROM, do not expect Step 4's checksum if you turn a cheat on. [Guided practice runs](../reference/guided-runs.md) lists every guided run, its steps, and its files.
 
 ## Next
 

@@ -1,15 +1,17 @@
 # Corriger une erreur de somme de contrôle
 
-Une erreur de somme de contrôle signifie que votre ROM n'est pas le fichier attendu : mauvaise région, révision, en-tête ou copie déjà modifiée.
+Votre ROM n'est pas la version exacte attendue par le patch. Ce guide explique comment identifier la bonne ROM et résoudre l'erreur.
 
-Trouvez la cause, puis corrigez l'entrée. **Appliquer quand même** contourne la vérification ; cela ne répare pas la ROM.
+Par exemple, il s'agit parfois d'une v1.0 au lieu d'une v1.1 (comme Pokémon Rouge Feu), ou d'un fichier avec un en-tête de copieur supplémentaire (512 octets ajoutés par d'anciens lecteurs de cartouches). Ce guide aide à corriger `Source ROM checksum mismatch` (RomPatcher.js), `target window checksum mismatch` (xdelta) ou **Ce patch nécessite une autre ROM** dans rom-weaver.
+
+Trouvez la cause, puis choisissez la bonne ROM. **Appliquer quand même** contourne la vérification ; cela ne répare pas la ROM.
 
 <!-- START doctoc -->
 ## Table of contents
 
 - [Que signifie l'avertissement ?](#que-signifie-lavertissement-)
 - [Trouver la ROM attendue par le patch](#trouver-la-rom-attendue-par-le-patch)
-- [Quels messages sont stricts ?](#quels-messages-sont-stricts-)
+- [Quels avertissements pouvez-vous ignorer ?](#quels-avertissements-pouvez-vous-ignorer-)
 - [Vérifier ces causes dans l'ordre](#v%C3%A9rifier-ces-causes-dans-lordre)
 - [Mauvaise région ou révision](#mauvaise-r%C3%A9gion-ou-r%C3%A9vision)
 - [Mauvais fichier dans une archive](#mauvais-fichier-dans-une-archive)
@@ -24,34 +26,36 @@ Trouvez la cause, puis corrigez l'entrée. **Appliquer quand même** contourne l
 
 Appliquer l'indique par **Ce patch nécessite une autre ROM** et nomme la ROM requise quand sa base de données la contient. D'autres patcheurs le formulent autrement : RomPatcher.js affiche `Source ROM checksum mismatch`, xdelta3 affiche `target window checksum mismatch`. Cela signifie généralement que le fichier de départ est mauvais.
 
-Les octets vérifiés diffèrent du fichier attendu. Comparez le même algorithme dans [Checksum](https://rom-weaver.com/file-checksum). BPS et UPS contiennent des vérifications ; pour IPS, utilisez les notes de l'auteur. [Sommes de contrôle et noms de fichiers](../../explanation/how-patching-works.md#what-a-checksum-proves-and-what-a-filename-does-not) explique les preuves.
+Le contenu de votre ROM ne correspond pas à ce que le patch attend. Veillez à comparer le même type de somme de contrôle (comme CRC32, MD5 ou SHA-1) dans [Checksum de fichier](https://rom-weaver.com/file-checksum). Les patchs BPS et UPS embarquent des vérifications ; pour IPS, utilisez les notes de l'auteur. [Sommes de contrôle et noms de fichiers](../../explanation/how-patching-works.md#what-a-checksum-proves-and-what-a-filename-does-not) explique pourquoi.
 
 ## Trouver la ROM attendue par le patch
 
 Un patch BPS ou UPS enregistre le CRC32 de la ROM dont il a été créé. Recherchez cette valeur pour connaître la version nécessaire.
 
 1. Ouvrez [Appliquer](https://rom-weaver.com/apply-rom-patches) et ajoutez votre ROM et le patch.
-2. Ouvrez **Vérifications** sur la carte ROM, ou **Entrée** sous **Vérifications** sur la carte du patch. Comparez le CRC32 **Attendu** avec le CRC32 **Calculé** de votre ROM.
+2. Ouvrez **Vérifications** sur la carte ROM, ou **Entrée** sous **Vérifications** sur la carte du patch. Comparez le CRC32 **Attendue** avec le CRC32 **Calculée** de votre ROM.
 3. Ouvrez une nouvelle [page Identifier](https://rom-weaver.com/identify-rom).
-4. Collez le CRC32 attendu dans **Identifier par somme de contrôle ou nom de jeu**, puis sélectionnez la version.
+4. Collez le CRC32 attendu dans **Identify by checksum or game name**, puis sélectionnez la version.
 5. Revenez à [Appliquer](https://rom-weaver.com/apply-rom-patches), touchez **Choisir une autre ROM** sur la carte du patch et choisissez votre propre copie de cette version. Elle remplace la mauvaise ROM.
 
 Par exemple, Identifier nomme le CRC32 `DD88761C` comme `Pokemon - Fire Red Version (U) (V1.0) [!]` et `84EE4776` comme `Pokemon - Fire Red Version (U) (V1.1) [!]`. Un patch créé pour l'une échoue sur l'autre.
 
 Pour IPS, xdelta et les autres formats, prenez la somme attendue dans les notes de l'auteur. [Rechercher des sommes de contrôle de ROM](../../how-to/search-rom-checksums-browser.md) traite de la recherche par CRC32, MD5 ou SHA-1.
 
-## Quels messages sont stricts ?
+<a id="quels-messages-sont-stricts-"></a>
 
-Ouvrez **Vérifications** sur les cartes. Un nom de fichier différent est un simple avis si la taille et les sommes correspondent. Une taille ou une somme différente doit être examinée.
+## Quels avertissements pouvez-vous ignorer ?
 
-Appliquer s'arrête sur une différence tant que **Appliquer uniquement les ROM dont la somme correspond** est activé dans les Paramètres, ce qui est le cas par défaut. Pour appliquer quand même une fois, sélectionnez **Appliquer quand même** sur la carte et confirmez. **Toujours appliquer quand même, pour chaque patch** dans cette confirmation désactive l'option.
+Ouvrez **Vérifications** sur les cartes ROM et patch. Vous pouvez ignorer une différence de nom de fichier si la taille et les sommes de contrôle correspondent. Une différence de taille ou de somme signifie que le fichier lui-même est différent.
+
+Appliquer s'arrête sur une différence tant que **Appliquer uniquement les ROM dont la somme correspond** est activé dans **Paramètres** (il est activé par défaut). Pour appliquer quand même une fois, sélectionnez **Appliquer quand même** sur la carte et confirmez. Activez **Toujours appliquer quand même, pour chaque patch. Vous pouvez le modifier dans les Paramètres.** dans cette fenêtre pour désactiver ce réglage.
 
 ## Vérifier ces causes dans l'ordre
 
-1. Confirmez la région, la révision, l'état de l'en-tête, l'algorithme de somme, la disposition du disque et l'ordre des patchs indiqués par l'auteur. Demandez les détails manquants.
-2. Choisissez une ROM d'origine propre. Utilisez [Identifier](https://rom-weaver.com/identify-rom) pour une source inconnue.
-3. Comparez les sommes des ROM ou pistes extraites, pas les hachages des conteneurs ZIP, RVZ ou CHD.
-4. Vérifiez la cause correspondante ci-dessous ; changez une chose à la fois.
+1. Confirmez les notes de l'auteur : région, révision, nécessité éventuelle d'un en-tête de copieur, type de somme (CRC32, MD5 ou SHA-1), format du disque et ordre des patchs.
+2. Partez d'une copie propre et non modifiée du jeu. Utilisez [Identifier](https://rom-weaver.com/identify-rom) si vous n'êtes pas sûr de votre version.
+3. Comparez la somme de contrôle de la ROM ou de la piste de disque à l'intérieur d'un `.zip`, `.rvz` ou `.chd`, pas celle du fichier d'archive lui-même.
+4. Vérifiez chaque cause ci-dessous dans l'ordre, en ne changeant qu'une chose à la fois.
 
 ## Mauvaise région ou révision
 
@@ -59,22 +63,22 @@ Utilisez la version documentée. Des noms de fichier ou des écrans titre simila
 
 ## Mauvais fichier dans une archive
 
-Passez en **Détaillé**, puis ouvrez **Fichiers** sur la carte ROM. Choisissez la ROM ou la piste attendue, pas simplement le plus gros BIN. Gardez les feuilles CUE/GDI et les pistes associées ensemble. Retirez l'archive et ajoutez-la à nouveau pour corriger une sélection.
+Passez en **Detailed**, puis ouvrez **Fichiers** sur la carte ROM pour voir quel fichier de votre archive a été choisi. Pour choisir une autre ROM ou piste (pas simplement le plus gros `.bin`), retirez et ajoutez à nouveau l'archive puis sélectionnez la bonne entrée lorsqu'on vous le demande. Gardez les feuilles `.cue` ou `.gdi` avec tous leurs fichiers de pistes.
 
 ## Différences d'en-tête de cartouche
 
-Un en-tête de copieur, souvent 512 octets, modifie les décalages et les sommes. Gardez le traitement automatique sauf indication contraire. Vérifiez le contrôle d'en-tête sur la carte du patch, et **En-tête de sortie** sous **Appliquer** → **Options** pour le téléchargement. rom-weaver vérifie les formes avec et sans en-tête lorsque les indices du patch le permettent. Le traitement de l'entrée et l'en-tête de la sortie téléchargée sont deux choix distincts.
+Un en-tête de copieur (512 octets supplémentaires ajoutés au début par d'anciens appareils de sauvegarde de cartouche) décale chaque position d'octet et modifie la somme de contrôle. Gardez le choix automatique dans **ROM header** sur la carte du patch, sauf indication contraire de l'auteur. Utilisez **Output Header** sous **Appliquer** → **Options** pour choisir si la ROM téléchargée garde ou retire cet en-tête. Le traitement de l'entrée et l'en-tête de sortie sont deux choix distincts.
 
 ## Ordre des octets Nintendo 64
 
-`.z64`, `.v64` et `.n64` utilisent souvent des ordres d'octets différents. Le traitement automatique essaie l'ordre prouvé par la somme de contrôle et rétablit l'ordre d'entrée en sortie. Les extensions seules ne sont pas une preuve.
+Les fichiers `.z64`, `.v64` et `.n64` utilisent souvent différents ordres d'octets (des façons dont les lecteurs N64 arrangent les mêmes données de jeu). Le traitement automatique essaie l'ordre d'octets qui correspond à la somme de contrôle et rétablit l'ordre de votre fichier d'entrée lors de l'enregistrement. L'extension seule ne prouve pas l'ordre des octets.
 
 ## Mauvais ordre des patchs
 
-Le premier patch peut réussir tandis que le suivant échoue. Vérifiez alors **S'applique à** et **Vérifications** sur chaque patch. Un patch dépendant doit suivre le résultat qu'il attend ; **ROM d'origine** lit la source propre. Rétablissez l'ordre et les interrupteurs requis par l'auteur. N'utilisez que des combinaisons optionnelles testées.
+Le premier patch peut réussir tandis que le suivant échoue. Vérifiez alors **S'applique à** et **Vérifications** sur chaque patch. Un patch dépendant doit suivre le résultat qu'il attend ; **Original ROM** lit la source propre. Rétablissez l'ordre et les interrupteurs requis par l'auteur. N'utilisez que des combinaisons optionnelles testées.
 
 ## Fichiers déjà modifiés
 
-Revenez à la copie propre, sauf si la version exige explicitement une entrée incrémentale. Des fichiers patchés, entraînés, rognés ou modifiés peuvent encore démarrer tout en ayant de mauvais octets. Si nécessaire, répétez votre processus de dump légal.
+Revenez à une copie non modifiée du jeu, sauf si l'auteur indique de patcher par-dessus un patch précédent. Les fichiers déjà patchés, modifiés par un trainer, rognés (avec le remplissage vide supprimé) ou édités peuvent encore démarrer même si leurs octets diffèrent. Si nécessaire, créez une nouvelle copie (dump) de votre jeu.
 
-Une fois les vérifications conformes, revenez à [Appliquer](https://rom-weaver.com/apply-rom-patches). Voir [pourquoi forcer malgré une différence est risqué](../../explanation/how-patching-works.md#why-forcing-past-a-mismatch-is-risky) ou [la validation CLI](../../how-to/cli-apply.md#validate-a-patch-chain) pour d'autres diagnostics.
+Une fois les vérifications conformes, revenez à [Appliquer](https://rom-weaver.com/apply-rom-patches). Voir [pourquoi forcer malgré une différence est risqué](../../explanation/how-patching-works.md#why-forcing-past-a-mismatch-is-risky) ou [la validation CLI](../../how-to/cli-apply.md#check-patches-without-writing-anything) pour d'autres diagnostics.

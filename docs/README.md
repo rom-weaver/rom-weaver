@@ -87,6 +87,9 @@ Patch, convert, identify, cheat, edit saves for, and play the games you already 
 ### Play, cheat, and save
 
 - [Play a game](how-to/test-roms-in-browser.md), or [use cheats](how-to/use-browser-cheats.md)
+- [Play from a folder or your own server](how-to/play-roms-from-folder-or-server.md)
+- [Save, load, and back up your progress](how-to/emulator-saves-browser.md)
+- [Test a patched game](how-to/test-patched-roms-browser.md)
 - [Edit a save](how-to/edit-game-saves.md), [start a fresh one](how-to/create-game-saves-browser.md), or [convert one for another emulator](how-to/convert-game-saves-browser.md)
 - Save guides by console: [GBA](how-to/edit-gba-saves-browser.md), [DS](how-to/edit-ds-saves-browser.md), [SNES](how-to/edit-snes-saves-browser.md), [N64](how-to/edit-n64-saves-browser.md), [GameCube](how-to/edit-gamecube-saves-browser.md), [PS1](how-to/edit-ps1-saves-browser.md), [PS2](how-to/edit-ps2-saves-browser.md)
 - Save guides by series: [Pokémon](how-to/edit-pokemon-saves-browser.md), [Zelda](how-to/edit-zelda-saves-browser.md), [Mario](how-to/edit-mario-saves-browser.md)

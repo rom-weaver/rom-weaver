@@ -69,7 +69,7 @@ Find rom-weaver guides for ROM patching, checksum errors, supported files, priva
 
 ### Can I try it without a game file?
 
-Yes. [Your first patch](tutorials/first-patch.md) uses supplied homebrew files, and so does every [guided practice run](reference/guided-runs.md).
+Yes. [Your first patch](tutorials/first-patch.md) uses supplied homebrew (free, community-made) test files, and so does every [guided practice run](reference/guided-runs.md).
 
 <a id="where-are-save-editor-and-make-playlist"></a>
 
@@ -85,11 +85,11 @@ No. Your browser does the work, and your files are not sent to a rom-weaver serv
 
 ### Does rom-weaver include games?
 
-No. You supply your own games. It comes only with small homebrew practice files. See [a patch is not a game](explanation/how-patching-works.md#a-patch-is-not-a-game).
+No. You supply your own games. It includes only small homebrew (free, community-made) practice files. See [a patch is not a game](explanation/how-patching-works.md#a-patch-is-not-a-game).
 
 ### Will it overwrite my original?
 
-No, with one exception: Playlist can rename discs in a folder you let it change. The CLI does so only when you pass `--in-place` or `--force`. [When your original files change](explanation/local-first.md#when-your-original-files-change) has the details.
+No, with one exception: Playlist can rename discs in a folder you let it change. The CLI changes or moves originals only when you run `rename` (unless you pass `--mode copy` or `--mode hardlink`), `playlist --rename` or `playlist --mode move`, or when you pass `--in-place` or `--force`. [When your original files change](explanation/local-first.md#when-your-original-files-change) has the details.
 
 ### Can I share the result?
 
@@ -132,7 +132,7 @@ Yes, and RAR too. [Add the archive in the browser](how-to/apply-rom-patches.md#a
 <!-- Not a yes-or-no question, but search results show this entry for the
      error text, so it answers before it links. -->
 
-Your ROM is not the exact file the patch was made for. The usual causes are the wrong region or revision, a header, or a copy that is already patched. Work through [Fix a source ROM checksum mismatch](how-to/fix-checksum-errors.md).
+Your ROM is not the exact file the patch was made for (its digital fingerprint, or checksum, does not match). The usual causes are the wrong region or revision, extra header bytes, or a copy that is already patched. Work through [Fix a source ROM checksum mismatch](how-to/fix-checksum-errors.md).
 
 ### Does patch order matter?
 
@@ -140,13 +140,13 @@ Yes. A later patch can overwrite an earlier one, and some patches need another o
 
 ### Why is Apply and Download disabled?
 
-[Check why Apply is unavailable](how-to/apply-rom-patches.md#choose-the-output-and-apply).
+[Check why Apply & download is disabled](how-to/apply-rom-patches.md#choose-the-output-and-apply).
 
 ## Creating a patch
 
 ### What are Original and Modified?
 
-[Original and Modified](how-to/create-rom-patches.md).
+[Original and Modified](how-to/create-rom-patches.md#add-original-and-modified).
 
 ### How do I know the patch really works?
 
@@ -198,7 +198,7 @@ Yes, with a CRC32, MD5, or SHA-1. [Search ROM checksums](how-to/search-rom-check
 
 ### How do I calculate a RetroAchievements hash?
 
-[Calculate and compare a RetroAchievements hash](how-to/retroachievements-hash-browser.md).
+[Calculate and compare a RetroAchievements hash](how-to/retroachievements-hash-browser.md) (the game fingerprint RetroAchievements checks).
 
 ### Can I compress or extract without a patch?
 
@@ -216,7 +216,7 @@ Yes, if it holds a DVD. A CD comes out as BIN/CUE, and a Dreamcast disc as BIN/C
 
 ### Can I make a trimmed ROM larger again?
 
-[Restoration limits](reference/formats.md#trim-support) and [the CLI procedure](how-to/cli-trim.md#put-the-padding-back).
+Only for supported formats where unused filler bytes (padding) were removed from the end. See [restoration limits](reference/formats.md#trim-support) and [the CLI procedure](how-to/cli-trim.md#put-the-padding-back).
 
 ### Can I undo a patch?
 
@@ -228,11 +228,11 @@ No. Save inside the game and edit that save instead. See [unsupported data](refe
 
 ### Where are the console save editor guides?
 
-[GameCube](how-to/edit-gamecube-saves-browser.md), [Nintendo DS](how-to/edit-ds-saves-browser.md), [Nintendo 64](how-to/edit-n64-saves-browser.md), [PlayStation 2](how-to/edit-ps2-saves-browser.md), and [Super Nintendo](how-to/edit-snes-saves-browser.md) saves each have a step-by-step guide.
+[Game Boy Advance](how-to/edit-gba-saves-browser.md), [GameCube](how-to/edit-gamecube-saves-browser.md), [Nintendo DS](how-to/edit-ds-saves-browser.md), [Nintendo 64](how-to/edit-n64-saves-browser.md), [PlayStation 1](how-to/edit-ps1-saves-browser.md), [PlayStation 2](how-to/edit-ps2-saves-browser.md), and [Super Nintendo](how-to/edit-snes-saves-browser.md) saves each have a step-by-step guide.
 
 ### How do I back up my progress?
 
-[Export and restore emulator saves](how-to/test-roms-in-browser.md#export-and-restore-a-save).
+[Export and restore emulator saves](how-to/emulator-saves-browser.md#export-and-restore-a-save).
 
 ## Devices, browsers, and offline
 

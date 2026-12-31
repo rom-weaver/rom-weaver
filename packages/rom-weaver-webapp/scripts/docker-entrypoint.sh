@@ -529,6 +529,7 @@ storage_location() {
     if [ -n "$saves_writable" ]; then
       storage_location /storage/saves/ "$data_dir/saves/" \
         'dav_methods PUT;' \
+        'create_full_put_path on;' \
         'dav_access user:rw group:rw all:r;'
     fi
   fi
