@@ -532,6 +532,12 @@ describe("createEmulatorDocument", () => {
     expect(config.EJS_defaultOptions.yabause_addon_cartridge).toBe("4M_ram");
   });
 
+  it("starts PSP games on the model whose memory the core can hold", () => {
+    expect(readEmulatorConfig("psp").EJS_defaultOptions.ppsspp_psp_model).toBe("psp_1000");
+    const headless = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game", "psp", { headless: true });
+    expect(headless).toContain('"ppsspp_psp_model":"psp_1000"');
+  });
+
   it.each(Object.keys(EMULATORJS_SYSTEM_CORES).filter((system) => system !== "segaSaturn"))(
     "leaves the Saturn cartridge option unset for %s",
     (system) => {
@@ -1490,47 +1496,6 @@ describe("createEmulatorDocument", () => {
     { core: "3ds", gameName: "game", onDemand: true },
   ])("reads $gameName on $core on demand: $onDemand", ({ core, gameName, onDemand }) => {
     expect(readGameFileScript("blob:game", gameName, core).includes("XMLHttpRequest")).toBe(onDemand);
-  });
-
-  it.each([
-    { canvas: [256, 240], dpr: 1, headless: true, reported: [480, 450] },
-    { canvas: [414, 276], dpr: 1, headless: false, reported: [480, 320] },
-    { canvas: [640, 136], dpr: 1, headless: false, reported: [1280, 272] },
-    { canvas: [414, 276], dpr: 2, headless: false, reported: undefined },
-    { canvas: [0, 0], dpr: 1, headless: false, reported: undefined },
-  ])("tells the PSP core about a canvas it can draw in ($canvas at $dpr)", ({ canvas, dpr, headless, reported }) => {
-    const html = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game.iso", "psp", { headless });
-    const script = html.split("<script>").find((part) => part.includes("ResizeObserver")) ?? "";
-    let observed: (entries: unknown[]) => void = () => undefined;
-    class FakeObserver {
-      constructor(callback: typeof observed) {
-        observed = callback;
-      }
-    }
-    const window = { devicePixelRatio: dpr, ResizeObserver: FakeObserver };
-    runInNewContext(script.split("</script>")[0] ?? "", { window });
-    const callback = vi.fn();
-    Reflect.construct(window.ResizeObserver, [callback]);
-
-    const contentRect = { height: canvas[1], width: canvas[0] };
-    const device = { blockSize: contentRect.height * dpr, inlineSize: contentRect.width * dpr };
-    const entry = { contentRect, devicePixelContentBoxSize: [device], target: { nodeName: "CANVAS" } };
-    const older = { contentRect, target: entry.target };
-    const other = { contentRect, target: { nodeName: "DIV" } };
-    observed([entry, older, other]);
-    const [first, second, third] = callback.mock.calls[0]?.[0] ?? [];
-    expect(third).toBe(other);
-    if (!reported) {
-      expect([first, second]).toEqual([entry, older]);
-      return;
-    }
-    const size = [{ blockSize: reported[1], inlineSize: reported[0] }];
-    expect(first).toMatchObject({ devicePixelContentBoxSize: size, target: entry.target });
-    expect(second).toMatchObject({ devicePixelContentBoxSize: size });
-  });
-
-  it("leaves the canvas size alone for other cores", () => {
-    expect(createEmulatorDocument("/emulatorjs/data/", "blob:game", "game", "nes")).not.toContain("extends Observer");
   });
 
   it.each([

@@ -26,7 +26,7 @@ const shoot = async (player) => {
   note(png ? `shot ${png.length}` : "no shot");
 };
 
-test.each([0, 1])("player%s", async (n) => {
+test.each([0, 1, 2, 3])("player%s", async (n) => {
   start = performance.now();
   const rom = new File([roms.buildPspElf()], "LOOP.elf");
   const id = `psp${n}`;
@@ -42,15 +42,15 @@ test.each([0, 1])("player%s", async (n) => {
   disposeEntry(id);
 }, 60_000);
 
-test.each([[640, 480, false], [256, 240, false], [256, 240, true]])("frame%sx%s %s", async (width, height, old) => {
+test.each([[256, 240, 1], [256, 240, 2], [256, 240, 3], [320, 240, 1], [640, 480, 1]])("frame%sx%s %s", async (width, height, old) => {
   start = performance.now();
   const { gameId, gameName } = createEmulatorGameIdentity({ checksum: "c".repeat(40), core: "psp", fileName: "a.elf" });
   const iframe = document.createElement("iframe");
   iframe.style.cssText = `width:${width}px;height:${height}px`;
   let html = createEmulatorDocument("/emulatorjs/data/", createEmulatorGameUrl(new Blob([roms.buildPspElf()])), gameName, "psp", { gameId, headless: true });
-  if (old) html = html.replace("scale > 1 &&", "false &&");
   iframe.srcdoc = html;
   document.body.append(iframe);
+  iframe.addEventListener("load", () => iframe.contentWindow.addEventListener("error", (e) => note("ERR " + e.message)));
   const frames = () => { try { return iframe.contentWindow.EJS_emulator.gameManager.getFrameNum(); } catch { return 0; } };
   for (let i = 0; i < 80 && frames() < 60; i += 1) await sleep(200);
   await sleep(1500);
