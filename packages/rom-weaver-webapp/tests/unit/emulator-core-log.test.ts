@@ -61,13 +61,63 @@ const openCore = async (level: LogLevel, { core = "nes", headless = false } = {}
     const options: RuntimeOptions = { print: native.print, printErr: native.printErr };
     window.EJS_Runtime = (given) => {
       print = given.printErr;
-      return Promise.resolve({ FS, callMain: native.callMain });
+      return Promise.resolve({ callMain: native.callMain, FS });
     };
     const module = await window.EJS_Runtime(options);
     module.callMain(["/game.nes"]);
   }
   return { events, files, frameConsole, native, print: (text: string) => print(text), window };
 };
+
+/** What a core finds in its options file, once RetroArch has asked EmulatorJS for it. */
+const readCoreOptions = async (level: LogLevel, core: string) => {
+  configureLogger({ level });
+  const host = (globalThis as { __romWeaverCoreLog?: unknown }).__romWeaverCoreLog;
+  const window: Record<string, unknown> = { parent: { __romWeaverCoreLog: host, location: { origin: ORIGIN } } };
+  const context = createContext({ console, document: { addEventListener: vi.fn() }, performance, setTimeout, window });
+  runInContext(createCoreLogScript({ core }), context);
+  const files = new Map<string, string>();
+  const FS = {
+    readFile: (path: string) => files.get(path) ?? "",
+    writeFile: (path: string, text: string) => files.set(path, text),
+  };
+  const callbacks = { setupCoreSettingFile: (path: string) => void FS.writeFile(path, 'saved = "1"\n') };
+  window.EJS_Runtime = () => Promise.resolve({ callbacks, callMain: vi.fn(), FS });
+  const start = window.EJS_Runtime as (options: object) => Promise<{ callMain: (args: string[]) => void }>;
+  (await start({})).callMain([]);
+  callbacks.setupCoreSettingFile("/core.opt");
+  return files.get("/core.opt");
+};
+
+describe("a core that rom-weaver builds", () => {
+  it.each([
+    ["dolphin", "info", 'dolphin_log_level = "3"'],
+    ["dolphin", "debug", 'dolphin_log_level = "4"'],
+    ["dolphin", "trace", 'dolphin_log_level = "5"'],
+    ["3ds", "info", 'citra_log_level = "Info"'],
+    ["3ds", "debug", 'citra_log_level = "Info"'],
+    ["3ds", "trace", 'citra_log_level = "Trace"'],
+  ] as const)("prints as much as the log needs: %s at %s", async (core, level, option) => {
+    expect(await readCoreOptions(level, core)).toBe(`${option}\nsaved = "1"\n`);
+  });
+
+  it("leaves the options of other cores and of a log that is off as they are", async () => {
+    expect(await readCoreOptions("trace", "nes")).toBe('saved = "1"\n');
+    expect(await readCoreOptions("off", "dolphin")).toBe('saved = "1"\n');
+  });
+
+  it.each([
+    ["info", "info"],
+    ["debug", "dev"],
+    ["trace", "debug"],
+  ] as const)("gets its level through the page on PlayStation 2: %s", async (level, own) => {
+    const { window } = await openCore(level, { core: PS2_CORE });
+    expect(window.__romWeaverPs2LogLevel).toBe(own);
+    expect(createEmulatorDocument("/data/", "blob:game", "game.iso", PS2_CORE)).toContain(
+      "logLevel: window.__romWeaverPs2LogLevel",
+    );
+  });
+});
 
 describe("a core's log", () => {
   it.each([
@@ -85,6 +135,16 @@ describe("a core's log", () => {
   it("keeps the 3DS core's info lines, which say why a game did not start", async () => {
     const { files } = await openCore("info", { core: "3ds" });
     expect(files.config).toContain("libretro_log_level = 1\n");
+  });
+
+  it("reads the level that the core itself names, when another line's tag comes first", async () => {
+    const { print } = await openCore("trace", { core: "dolphin" });
+    print("[libretro WARN] 00:01:002 DVDThread.cpp:262 D[DVD]: Starting a read");
+    print("[libretro WARN] 00:01:002 OGLGfx.cpp:95 E[Host GPU]: GL_INVALID_OPERATION");
+    print("[libretro WARN] 00:01:002 FileMonitor.cpp:85 W[FileMon]:      12 kB opening.bnr");
+    print("[libretro WARN] [   0.5] Service.FS <Trace> file.cpp:Read:61: Read romfs");
+    print("[libretro WARN] 00:01:003 EXI_DeviceIPL.cpp:306 N[OSREPORT]: Start game");
+    expect(records.map(({ level }) => level)).toEqual(["trace", "error", "trace", "trace", "debug"]);
   });
 
   it("is left alone when logging is off", async () => {
@@ -241,6 +301,17 @@ describe("below the debug level, a core's log", () => {
 });
 
 describe("a core that prints without end", () => {
+  it("keeps room for warnings and errors when its trace lines use up the rest", async () => {
+    const { print } = await openCore("trace");
+    for (let line = 0; line < 1000; line += 1) print(`[libretro DEBUG] Read file: offset=${line}`);
+    print("[libretro ERROR] memory fault");
+    expect(lines()).toHaveLength(603);
+    expect(lines().slice(-2)).toEqual([
+      "warn emulator:nes: The core printed too much. The log leaves out 399 lines.",
+      "error emulator:nes: [libretro ERROR] memory fault",
+    ]);
+  });
+
   it("has its repeated lines counted", async () => {
     const { print } = await openCore("debug");
     for (let time = 0; time < 250; time += 1) print("[libretro WARN] bad access");

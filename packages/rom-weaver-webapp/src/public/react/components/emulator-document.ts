@@ -789,7 +789,7 @@ const createPs2DiscScript = (waitForCard: boolean) => `
           } catch {}
         };
         const disc = ${FIND_GAME_BLOB};
-        window.EJS_tabStationToo = { waitForCard: ${waitForCard} };
+        window.EJS_tabStationToo = { logLevel: window.__romWeaverPs2LogLevel, waitForCard: ${waitForCard} };
         if (!disc) return;
         window.EJS_tabStationToo.disc = disc;
         ${createGameFetchScript("Promise.resolve(new ArrayBuffer(4))")}
