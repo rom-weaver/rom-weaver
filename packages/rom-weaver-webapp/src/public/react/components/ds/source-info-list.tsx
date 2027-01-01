@@ -91,6 +91,13 @@ type SourceInfoExpectedChecks = {
 
 const EXPECTED_CHECK_LABELS: Record<string, string> = { crc32: "CRC32", md5: "MD5", sha1: "SHA-1" };
 
+/** The checksums a drawer holds, by name, such as "CRC32 · MD5 · SHA-1". The closed header shows them. */
+const checksumNames = (has: (algorithm: string, label: string) => boolean): string | undefined =>
+  Object.entries(EXPECTED_CHECK_LABELS)
+    .filter(([algorithm, label]) => has(algorithm, label))
+    .map(([, label]) => label)
+    .join(" · ") || undefined;
+
 const expectedRowMark = (expected: string, computed: string | undefined): "bad" | "ok" | undefined => {
   const actual = (computed || "").trim().toLowerCase();
   if (!actual) return undefined;
@@ -638,7 +645,6 @@ const SatisfiedCheckGroups = ({
 const SourceInfoList = ({
   bytes,
   checksums,
-  closedReadout,
   checksumVariants,
   database,
   defaultOpen = false,
@@ -663,8 +669,6 @@ const SourceInfoList = ({
    * rows the run computed no value for, in the one group the record describes -
    * a record matched through a transform speaks for that variant, not the file. */
   database?: IdentifyRecordChecks;
-  /** A header value for the closed drawer only, such as the file's checksum. */
-  closedReadout?: ReactNode;
   defaultOpen?: boolean;
   /** Weave-expected checks for this file, rendered as an "Expected" group with
    * per-row match marks against the computed values. */
@@ -692,6 +696,7 @@ const SourceInfoList = ({
   if (pending?.length) {
     return (
       <PendingChecks
+        contents={checksumNames((_, label) => pending.some((group) => group.rows?.some((row) => row.label === label)))}
         defaultOpen={defaultOpen}
         groups={buildStagingGroups(pending, expected, !!assertedChecks, localizer)}
         integrated={integrated}
@@ -727,10 +732,16 @@ const SourceInfoList = ({
   const baseRows = (
     <BaseCheckRows byteValue={byteValue} checksums={checksums} database={baseDatabase} hideEmptyRows={hideEmptyRows} />
   );
+  const listedChecksums: Array<Record<string, string | undefined> | null | undefined> = [
+    checksums,
+    database?.checksums,
+    assertedChecks?.checksums,
+    ...variantRows.map((variant) => variant.checksums),
+  ];
   return (
     <ChecksumList
       action={expectedMismatch ? <ExpectedMismatchInfo /> : undefined}
-      closedReadout={closedReadout}
+      contents={checksumNames((algorithm) => listedChecksums.some((listed) => listed?.[algorithm]))}
       defaultOpen={defaultOpen}
       integrated={integrated}
       label={label ?? localizer.message("ui.checks.title")}
@@ -803,6 +814,9 @@ const DiscTracksPanel = ({
   if (!tracks.length) return null;
   return (
     <ChecksumList
+      contents={checksumNames((algorithm) =>
+        tracks.some((track) => track.checksums?.[algorithm as keyof SourceInfoChecksums]),
+      )}
       defaultOpen={false}
       integrated={integrated}
       label={localizer.message("ui.checks.title")}

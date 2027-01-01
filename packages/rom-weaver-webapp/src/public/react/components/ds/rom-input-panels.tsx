@@ -4,7 +4,6 @@ import type { ChecksumVariant, ExtractTiming } from "../../../../types/checksum.
 import type { ParsedIdentifyLookupResult } from "../../../../types/identify.ts";
 import { useRomWeaverSettings, useUiLocalizer } from "../../settings-context.tsx";
 import { DiscSheetsPanel } from "./cue-panel.tsx";
-import { DrawerReadout } from "./drawer.tsx";
 import { RomIdentificationReadouts } from "./rom-identification-readouts.tsx";
 import { IdentifyDrawer, PendingIdentifyDrawer } from "../../../../webapp/components/identify-drawer.tsx";
 import {
@@ -83,25 +82,6 @@ const IdentifySlot = ({
   );
 };
 
-/** Characters of a SHA-1 the closed drawer shows; a CRC32 is this long in full. */
-const QUICK_CHECKSUM_CHARS = 8;
-
-/**
- * The file's own checksum, readable without opening the drawer. A database's claimed checksums stay out: only their
- * rows can mark them as such.
- */
-const quickChecksum = (checksums?: SourceInfoChecksums | null) => {
-  const { crc32, sha1 } = checksums ?? {};
-  if (!(crc32 || sha1)) return undefined;
-  return (
-    <DrawerReadout className="quick-sum">
-      {/* A phone drops the algorithm, so the value stays whole. */}
-      <span className="quick-sum-name">{crc32 ? "CRC32 " : "SHA-1 "}</span>
-      {crc32 || `${sha1?.slice(0, QUICK_CHECKSUM_CHARS)}…`}
-    </DrawerReadout>
-  );
-};
-
 const RomInputPanels = ({
   info = {},
   identification,
@@ -149,7 +129,6 @@ const RomInputPanels = ({
         <SourceInfoList
           {...sourceInfo}
           {...(open === undefined ? {} : { open })}
-          closedReadout={quickChecksum(sourceInfo.checksums)}
           integrated
           lead={checksLead}
           summary={summary}
