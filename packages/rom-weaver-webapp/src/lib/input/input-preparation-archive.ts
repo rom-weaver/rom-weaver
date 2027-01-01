@@ -756,6 +756,7 @@ const attachSidecarPatches = async (
       file: leaf.file,
       parentCompressions: leaf.parentCompressions,
       ...(typeof leaf.sidecarOrder === "number" ? { sidecarOrder: leaf.sidecarOrder } : {}),
+      ...(leaf.archivePath ? { archivePath: leaf.archivePath } : {}),
     }));
     traceArchivePreparation(options, "input.archive.descent.sidecar-patches", {
       count: sidecarLeaves.length,

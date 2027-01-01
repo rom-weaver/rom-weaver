@@ -579,6 +579,21 @@ msgstr "{name} e suas partes são maiores do que o cabeçalho WBFS indica. Remov
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.checksum.chdCheckNoSha"
+msgstr "{name} pode ser lido, mas não guarda um SHA-1 para comparar os dados."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.checksum.chdCheckNotRun"
+msgstr "Não foi possível verificar {name}. {reason}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.checksum.chdCheckFailed"
+msgstr "{name} não passou na verificação. {reason}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.extract.ciaUseConvert"
 msgstr "{name} é um pacote de Nintendo 3DS, não um arquivo compactado. O Converter transforma o pacote em uma imagem de cartucho CCI."
 
@@ -596,6 +611,11 @@ msgstr "{name} é removido deste dispositivo. Esta ação não pode ser desfeita
 #: src/presentation/localization/messages.ts
 msgid "ui.extract.ciaEncrypted"
 msgstr "{name} está criptografado, e o rom-weaver não tem chaves de console. Descriptografe o arquivo primeiro e depois converta."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.checksum.chdCheckPassed"
+msgstr "{name} está íntegro. Os dados correspondem ao SHA-1 do cabeçalho."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1206,6 +1226,11 @@ msgstr "Adicionar ou remover um cheat"
 #: src/presentation/localization/messages.ts
 msgid "ui.about.applyBody3"
 msgstr "Adicione vários patches para aplicá-los em ordem ou inclua códigos de trapaça compatíveis. Escolha um arquivo comum ou uma saída compactada. Sua ROM original não é alterada."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.addSingle"
+msgstr "Adicionar um só arquivo"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2109,6 +2134,11 @@ msgstr "Cancelar a aplicação"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.checksum.chdCheckCancel"
+msgstr "Cancelar a verificação do CHD"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.common.cancelOperation"
 msgstr "Cancelar a operação"
 
@@ -2299,6 +2329,11 @@ msgstr "As trapaças entram na mesma ordem dos patches IPS, BPS e outros que voc
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.checksum.chdCheck"
+msgstr "Verificar CHD"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.cheats.checkCode"
 msgstr "Verificar código"
 
@@ -2346,6 +2381,11 @@ msgstr "Verifique sua conexão. O jogo começa assim que ele carregar."
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.rom.title"
 msgstr "Confira sua ROM original"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.checksum.chdCheckRunning"
+msgstr "Verificando {name}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2604,16 +2644,6 @@ msgstr "Escolher arquivos"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.drop.addSingle"
-msgstr "Adicionar um só arquivo"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.drop.chooseSingle"
-msgstr "Escolher um só arquivo"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.docs.chooseChecksumFiles"
 msgstr "Escolher arquivos para calcular o checksum"
 
@@ -2676,6 +2706,11 @@ msgstr "Escolher ROMs ou arquivos compactados"
 #: src/presentation/localization/messages.ts
 msgid "ui.localFolder.savesChoose"
 msgstr "Escolher pasta de saves"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.chooseSingle"
+msgstr "Escolher um só arquivo"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3289,6 +3324,11 @@ msgstr "Copiar código"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.common.copyDetails"
+msgstr "Copiar detalhes"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.docs.copyFailed"
 msgstr "Falha ao copiar"
 
@@ -3694,6 +3734,21 @@ msgstr "Padrões"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.settings.resetTitle"
+msgstr "Redefinir as configurações?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.settings.resetConfirm"
+msgstr "Redefinir configurações"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.settings.resetBody"
+msgstr "O tema, a cor de destaque e as configurações daqui voltam aos padrões. As configurações do emulador e do servidor não mudam."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.delete"
 msgstr "Excluir"
 
@@ -3881,11 +3936,6 @@ msgstr "Não é possível comparar o layout do disco"
 #: src/presentation/localization/messages.ts
 msgid "ui.confirm.discardConfirm"
 msgstr "Descartar alterações"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.confirm.discardTitle"
-msgstr "Descartar as alterações das configurações?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4771,11 +4821,6 @@ msgstr "Extraia arquivos de CHD, RVZ e arquivos compactados."
 #: src/presentation/localization/messages.ts
 msgid "ui.errorRecovery.archiveGuide"
 msgstr "Guia de Extrair arquivos (abre em uma nova aba)"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.convert.usedGdi"
-msgstr "Foi usado {gdi} no lugar de {cue} para manter as posições das faixas."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8014,11 +8059,6 @@ msgstr "Arquivos de prática:"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.tutorial.usePractice"
-msgstr "Usar arquivos de prática"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.tutorial.instructions"
 msgstr "Etapas da prática"
 
@@ -9139,11 +9179,6 @@ msgstr "Salvar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.settings.save"
-msgstr "Salvar"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.cheats.saveAsPatch"
 msgstr "Salvar como patch"
 
@@ -9709,6 +9744,11 @@ msgstr "Configurações"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.settings.sections"
+msgstr "Seções das configurações"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.loadFailed.settings"
 msgstr "As configurações não carregaram."
 
@@ -9856,6 +9896,16 @@ msgstr "Slot {n}"
 #: src/presentation/localization/messages.ts
 msgid "ui.player.slot"
 msgstr "Slot {slot}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.slotEmpty"
+msgstr "O slot {slot} está vazio"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.loadSlotFailed"
+msgstr "Não foi possível carregar o slot {slot}."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10011,6 +10061,11 @@ msgstr "Inicie o jogo para usá-los."
 #: src/presentation/localization/messages.ts
 msgid "ui.test.tutorial.play.tryIt"
 msgstr "Inicie o jogo e abra o menu do player."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.startedWithDefaults"
+msgstr "Iniciado com as configurações padrão. Suas configurações são mantidas, e uma delas pode impedir este jogo de iniciar."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10559,6 +10614,21 @@ msgstr "Não foi possível identificar o jogo."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.startRetryDownload"
+msgstr "O jogo não iniciou. Baixando o emulador novamente."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.startFailed"
+msgstr "O jogo não iniciou. O log do app tem os detalhes."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.startRetryDefaults"
+msgstr "O jogo não iniciou. Tentando com as configurações padrão. Suas configurações são mantidas."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.stopFailed.summary"
 msgstr "O jogo continua em execução."
 
@@ -10875,7 +10945,7 @@ msgstr "Tema"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.console.settingsDescription"
-msgstr "O tema e a cor de destaque mudam na hora. As outras configurações valem quando você salva."
+msgstr "As mudanças são salvas na hora."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11529,13 +11599,18 @@ msgstr "Use-o quando um emulador, uma ferramenta de disco ou um patch precisar d
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.result.useFilesInApply"
-msgstr "Usar estes em Aplicar"
+msgid "ui.tutorial.usePractice"
+msgstr "Usar arquivos de prática"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.saveSync.keepServer"
 msgstr "Usar a do servidor"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.useFilesInApply"
+msgstr "Usar estes em Aplicar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11546,6 +11621,11 @@ msgstr "Usar esta ROM como"
 #: src/presentation/localization/messages.ts
 msgid "ui.related.useRomInApply"
 msgstr "Usar esta ROM no Aplicar"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.usedGdi"
+msgstr "Foi usado {gdi} no lugar de {cue} para manter as posições das faixas."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -12174,16 +12254,6 @@ msgstr "Você escolheu aplicar o patch mesmo assim. O jogo pode não iniciar ou 
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.confirm.discardBody"
-msgstr "Você tem alterações não salvas nas configurações. Fechar e descartá-las?"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.confirm.reloadSettings"
-msgstr "Você tem alterações não salvas nas configurações. Recarregar e perdê-las?"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.disc.youllGet"
 msgstr "Você receberá"
 
@@ -12341,38 +12411,3 @@ msgstr "O download de ZIP não está disponível neste navegador."
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.archives"
 msgstr "ZIP, 7z e weaves"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.checksum.chdCheck"
-msgstr "Verificar CHD"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.checksum.chdCheckCancel"
-msgstr "Cancelar a verificação do CHD"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.checksum.chdCheckRunning"
-msgstr "Verificando {name}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.checksum.chdCheckPassed"
-msgstr "{name} está íntegro. Os dados correspondem ao SHA-1 do cabeçalho."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.checksum.chdCheckNotRun"
-msgstr "Não foi possível verificar {name}. {reason}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.checksum.chdCheckNoSha"
-msgstr "{name} pode ser lido, mas não guarda um SHA-1 para comparar os dados."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.checksum.chdCheckFailed"
-msgstr "{name} não passou na verificação. {reason}"

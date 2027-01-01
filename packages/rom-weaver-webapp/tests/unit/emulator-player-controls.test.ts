@@ -49,6 +49,8 @@ const startControls = ({
     toggleSlowMotion: vi.fn(),
   };
   const changeSettingOption = vi.fn();
+  const dropTitle = { remove: vi.fn() };
+  const showNativeMessage = vi.fn();
   const emulator = {
     Module: undefined as
       | { AL?: { currentCtx?: { sources?: Record<string, { gain?: { gain?: { value: number } } }> } } }
@@ -71,9 +73,11 @@ const startControls = ({
       changeSettingOption,
       checkGamepadInputs: vi.fn(),
       clearRemapTarget: vi.fn(),
+      displayMessage: showNativeMessage as (text: string, time?: number, suffix?: string, type?: string) => void,
       elements: {
         menu: { classList: { add: vi.fn(), contains: () => false, remove: vi.fn() } },
         parent: { focus: vi.fn() },
+        statePopupPanel: { parentElement: { querySelector: (tag: string) => (tag === "h4" ? dropTitle : null) } },
       },
       gamepadLabels: [] as unknown[],
       gamepadSelection: ["", "", "", ""],
@@ -142,6 +146,7 @@ const startControls = ({
     },
   );
   const originalQuickLoad = gameManager.quickLoad;
+  const originalQuickSave = gameManager.quickSave;
   const originalSimulateInput = gameManager.simulateInput;
   (window.__romWeaverStartControls as (player: unknown) => void)(emulator);
   const send = async (data: Message, source: unknown = parent) => {
@@ -165,14 +170,17 @@ const startControls = ({
   const player = {
     command,
     drawImage,
+    dropTitle,
     emulator,
     gameManager,
     holdFrames,
     move,
     originalQuickLoad,
+    originalQuickSave,
     originalSimulateInput,
     posted,
     send,
+    showNativeMessage,
   };
   const settingsChanges = () =>
     posted
@@ -201,6 +209,21 @@ describe("player controls frame script", () => {
     expect(player.posted.at(-1)).toMatchObject({ state: { canChangeSpeed: false } });
   });
 
+  it.each([
+    { api: "the MediaRecorder stand-in", value: { isTypeSupported: () => false }, calls: 0 },
+    { api: "MediaRecorder", value: vi.fn(), calls: 1 },
+  ])("records only where the browser can, with $api", async ({ value, calls }) => {
+    const player = startControls();
+    const screenRecord = vi.fn();
+    Object.assign(player.emulator, { screenRecord });
+    player.window.MediaRecorder = value;
+    await player.command("record", true);
+    expect(screenRecord).toHaveBeenCalledTimes(calls);
+    await player.command("menu-data");
+    const states = player.posted.filter((message) => message.kind === "player-state");
+    expect(states.at(-1)).toMatchObject({ state: { canRecord: calls === 1 } });
+  });
+
   it("ignores commands that do not come from the app page", async () => {
     const player = startControls();
     await player.send({ command: "pause", kind: "player-command" }, {});
@@ -226,6 +249,52 @@ describe("player controls frame script", () => {
     await player.send({ data: null, kind: "load-state", slot: 4 });
     expect(player.originalQuickLoad).toHaveBeenCalledTimes(1);
     expect(player.originalQuickLoad).toHaveBeenCalledWith(2);
+  });
+
+  it.each([
+    ["a stored state", { data: new Uint8Array([1]), held: false }, "slot-loaded"],
+    ["a state that only the game holds", { data: null, held: true }, "slot-loaded"],
+    ["an empty slot", { data: null, held: false }, "slot-empty"],
+  ])("tells the page what the load hotkey found: %s", async (_name, { data, held }, kind) => {
+    const player = startControls();
+    if (held) (player.gameManager.quickSave as (slot: string) => boolean)("2");
+    (player.gameManager.quickLoad as (slot: string) => void)("2");
+    await player.send({ data, kind: "load-state", slot: 2 });
+    const answers = () => player.posted.filter((message) => String(message.kind).startsWith("slot-"));
+    expect(answers()).toEqual([expect.objectContaining({ kind, slot: 2 })]);
+    // The app's own Load button sends no slot message.
+    await player.send({ data, kind: "load-state", slot: 2 });
+    expect(answers()).toHaveLength(1);
+  });
+
+  it("reports a hotkey save that failed", () => {
+    const player = startControls();
+    player.originalQuickSave.mockReturnValue(false);
+    (player.gameManager.quickSave as (slot: string) => boolean)("2");
+    expect(player.posted.at(-1)).toMatchObject({ kind: "state-failed", slot: 2 });
+  });
+
+  it("tells the page that the load hotkey could not read its slot, and only once", async () => {
+    const player = startControls();
+    (player.gameManager.quickLoad as (slot: string) => void)("2");
+    await player.send({ kind: "load-failed", slot: 2 });
+    await player.send({ data: null, kind: "load-state", slot: 2 });
+    const answers = player.posted.filter((message) => String(message.kind).startsWith("slot-"));
+    expect(answers).toEqual([expect.objectContaining({ kind: "slot-load-failed", slot: 2 })]);
+  });
+
+  it("shows none of EmulatorJS's own messages, and passes on the slot that its hotkey chose", () => {
+    const player = startControls();
+    const before = player.posted.length;
+    player.emulator.frontend.displayMessage("LOADED STATE FROM SLOT", undefined, " 1", "success");
+    expect(player.posted).toHaveLength(before);
+    player.emulator.frontend.displayMessage("SET SAVE STATE SLOT TO", undefined, " 3");
+    expect(player.posted.at(-1)).toMatchObject({ kind: "slot-chosen", slot: 3 });
+    expect(player.showNativeMessage).not.toHaveBeenCalled();
+  });
+
+  it("removes the title that EmulatorJS writes as undefined on its drop panel", () => {
+    expect(startControls().dropTitle.remove).toHaveBeenCalledTimes(1);
   });
 
   it("answers Stop with the state at once, and with its picture when that arrives", async () => {
@@ -330,7 +399,8 @@ describe("player controls frame script", () => {
     const packed = await player.packStopState()?.data;
     const state = new Blob([packed as Uint8Array<ArrayBuffer>]).stream().pipeThrough(new DecompressionStream("gzip"));
     expect(new Uint8Array(await new Response(state).arrayBuffer())).toEqual(memory.slice(8, 8 + size));
-    expect(_free).toHaveBeenCalledWith(8);
+    // The core frees its state buffer itself.
+    expect(_free).not.toHaveBeenCalled();
     expect(getState).not.toHaveBeenCalled();
   });
 

@@ -6,7 +6,7 @@ import { BrowserOpfsMount } from "../../src/wasm/browser-opfs-mount.ts";
 import { OpfsProxyError, type OpfsProxyClient } from "../../src/wasm/browser-opfs-proxy-client.ts";
 import type { BrowserOpfsMountCache } from "../../src/wasm/browser-opfs-mounts.ts";
 import type { FileSystemDirectoryHandleLike, RomWeaverRunInput } from "../../src/wasm/browser-opfs-runtime-types.ts";
-import { WasiRandomAccessFileInode } from "../../src/wasm/browser-opfs-wasi-file-inode.ts";
+import { type RandomAccessFileLike, WasiRandomAccessFileInode } from "../../src/wasm/browser-opfs-wasi-file-inode.ts";
 
 const wasi = wasiShim.wasi;
 
@@ -95,6 +95,7 @@ function makeProxyClient() {
     client: client as unknown as OpfsProxyClient,
     events,
     files,
+    mocks: client,
     moved,
     setMoveError(error: Error | null) {
       moveError = error;
@@ -643,5 +644,368 @@ describe("PreparedWasiPreopenDirectory namespace operations", () => {
     expect(fd.path_remove_directory("full")).toBe(wasi.ERRNO_NOTEMPTY);
     expect(fd.path_remove_directory("empty")).toBe(wasi.ERRNO_SUCCESS);
     expect(mount.contents.has("empty")).toBe(false);
+  });
+});
+
+/** An adapter over a byte array, as an input file has: no idle pool, no lazy open. */
+function makeMemoryFile(initial: number[] = []) {
+  let bytes = Uint8Array.from(initial);
+  const file = {
+    close: vi.fn(),
+    flush: vi.fn(),
+    readAt: vi.fn((offset: number | bigint, dst: Uint8Array) => {
+      const chunk = bytes.subarray(Number(offset), Number(offset) + dst.byteLength);
+      dst.set(chunk);
+      return chunk.byteLength;
+    }),
+    size: vi.fn(() => bytes.byteLength),
+    truncate: vi.fn((size: number) => {
+      const next = new Uint8Array(size);
+      next.set(bytes.subarray(0, size));
+      bytes = next;
+    }),
+    writeAt: vi.fn((offset: number | bigint, data: Uint8Array) => {
+      const start = Number(offset);
+      const next = new Uint8Array(Math.max(bytes.byteLength, start + data.byteLength));
+      next.set(bytes);
+      next.set(data, start);
+      bytes = next;
+      return data.byteLength;
+    }),
+  } satisfies RandomAccessFileLike;
+  return { bytes: () => [...bytes], file };
+}
+
+/** Builds the fds of one `/work` mount that holds `entries`. */
+async function buildMount({
+  entries = {},
+  overrides = {},
+  writableRoots,
+}: {
+  entries?: Record<string, wasiShim.Inode>;
+  overrides?: Partial<Parameters<typeof buildBrowserOpfsWasiFds>[0]>;
+  writableRoots?: string[];
+} = {}) {
+  const mount = makeMount({
+    contents: new Map(Object.entries(entries)),
+    proxyClient: proxy.client,
+    ...(writableRoots ? { writableRoots } : {}),
+  });
+  const { result } = await build({ mountCache: makeMountCache({ "/work": mount }), ...overrides });
+  const fd = result.fds[3];
+  if (!fd) throw new Error("build must return a mount preopen");
+  return { fd: fd as PreopenLike, mount, result };
+}
+
+const createOutput = (fd: PreopenLike, name: string) =>
+  fd.path_open(0, name, wasi.OFLAGS_CREAT, wasi.RIGHTS_FD_WRITE, 0n, 0);
+
+describe("fd build details", () => {
+  const preopenName = (fd: wasiShim.Fd | undefined) =>
+    new TextDecoder().decode(fd?.fd_prestat_get().prestat?.inner.pr_name);
+
+  it("names the preopens after the mount path and the guest cwd", async () => {
+    const { result } = await buildMount();
+    expect(preopenName(result.fds[3])).toBe("/work");
+    expect(preopenName(result.fds[4])).toBe(".");
+  });
+
+  it("traces each step of a build that is not virtual-only", async () => {
+    const mountCache = makeMountCache({ "/work": makeMount({ proxyClient: proxy.client }) });
+    const acquire = vi.spyOn(mountCache, "acquire");
+    await build({ mountCache });
+    expect(acquire).toHaveBeenCalledWith(expect.objectContaining({ virtualOnly: false }));
+    expect(trace).toEqual([
+      "[browser-opfs] build fds enter mounts=1 virtualOnly=false virtualFiles=count=0",
+      "[browser-opfs] mount acquire start path=/work",
+      "[browser-opfs] mount acquire done path=/work",
+      "[browser-opfs] mount virtual files start path=/work count=0",
+      "[browser-opfs] mount virtual files done path=/work mounted=0",
+      "[browser-opfs] mount startRun done path=/work",
+      "[browser-opfs] build fds leave fds=5 mounts=1",
+    ]);
+  });
+
+  it("says how to provide a missing directory handle", async () => {
+    await expect(build({ mountHandles: {} })).rejects.toThrow(
+      "No directory handle provided for runtime mount /work. Provide options.mountHandles or runOptions.mountHandles.",
+    );
+  });
+
+  it("needs no trace sink", async () => {
+    const { result } = await buildMount({ overrides: { trace: undefined, virtualOnlyMounts: true } });
+    expect(result.fds).toHaveLength(5);
+  });
+
+  it("reports the original failure without a trace sink when every cleanup fails too", async () => {
+    const primary = new Error("mount acquisition failed");
+    const first = makeMount({ proxyClient: proxy.client });
+    vi.spyOn(first, "finishRun")
+      .mockImplementationOnce(() => undefined)
+      .mockImplementation(() => {
+        throw new Error("mount cleanup failed");
+      });
+    const close = vi.fn(() => {
+      throw new Error("close cleanup failed");
+    });
+    await expect(
+      build({
+        mountCache: makeMountCache({ "/work": first }, (path) => {
+          if (path === "/cache") throw primary;
+        }),
+        mountHandles: { "/cache": directoryHandle, "/work": directoryHandle },
+        runCloseables: [{ close }],
+        runtimeMounts: ["/work", "/cache"],
+        trace: undefined,
+      }),
+    ).rejects.toBe(primary);
+    expect(close).toHaveBeenCalledOnce();
+  });
+});
+
+describe("mount path operations", () => {
+  const readOnlyInode = () => new WasiRandomAccessFileInode(makeMemoryFile([1]).file, { readonly: true });
+
+  it("creates a directory when an open asks for one", async () => {
+    const { fd, mount } = await buildMount();
+    const opened = fd.path_open(0, "made", wasi.OFLAGS_CREAT | wasi.OFLAGS_DIRECTORY, 0n, 0n, 0);
+    expect(opened.ret).toBe(wasi.ERRNO_SUCCESS);
+    expect(opened.fd_obj).toBeInstanceOf(wasiShim.OpenDirectory);
+    expect(mount.contents.get("made")).toBeInstanceOf(wasiShim.Directory);
+  });
+
+  it("does not trace an open that works", async () => {
+    const { fd } = await buildMount({ entries: { "in.bin": new wasiShim.File([1]) } });
+    trace.length = 0;
+    expect(fd.path_open(0, "in.bin", 0, 0n, 0n, 0).ret).toBe(wasi.ERRNO_SUCCESS);
+    expect(trace).toEqual([]);
+  });
+
+  it("opens an output's proxy file as writable", async () => {
+    const { fd } = await buildMount();
+    createOutput(fd, "out.bin").fd_obj?.fd_write(new Uint8Array([1]));
+    expect(proxy.mocks.open).toHaveBeenCalledWith("/work/out.bin", { create: true, oflags: 0, writable: true });
+  });
+
+  it("returns errnos without a trace sink", async () => {
+    const { fd } = await buildMount({ entries: { "ro.bin": readOnlyInode() }, overrides: { trace: undefined } });
+    expect(fd.path_open(0, "ro.bin", 0, wasi.RIGHTS_FD_WRITE, 0n, 0).ret).toBe(wasi.ERRNO_PERM);
+    expect(fd.path_open(0, "missing.bin", 0, 0n, 0n, 0).ret).toBe(wasi.ERRNO_NOENT);
+    expect(fd.path_open(0, "missing/out.bin", wasi.OFLAGS_CREAT, 0n, 0n, 0).ret).toBe(wasi.ERRNO_NOENT);
+
+    createOutput(fd, "out.bin").fd_obj?.fd_close();
+    proxy.setMoveError(new Error("move failed"));
+    expect(fd.renameFile("out.bin", "final.bin")).toBe(wasi.ERRNO_IO);
+    proxy.setUnlinkError(new Error("unlink failed"));
+    expect(fd.path_unlink("out.bin").ret).toBe(wasi.ERRNO_SUCCESS);
+  });
+
+  it("reports a NUL in a path as invalid", async () => {
+    const { fd } = await buildMount();
+    expect(fd.path_create_directory("a\0b")).toBe(wasi.ERRNO_INVAL);
+    expect(fd.path_link("a\0b", new wasiShim.File([]), false)).toBe(wasi.ERRNO_INVAL);
+    expect(fd.path_unlink("a\0b")).toEqual({ inode_obj: null, ret: wasi.ERRNO_INVAL });
+  });
+
+  it("refuses to create a directory over a file or in a missing directory", async () => {
+    const file = new wasiShim.File([1]);
+    const { fd, mount } = await buildMount({ entries: { "in.bin": file } });
+    expect(fd.path_create_directory("in.bin")).toBe(wasi.ERRNO_EXIST);
+    expect(mount.contents.get("in.bin")).toBe(file);
+    expect(fd.path_create_directory("missing/dir")).toBe(wasi.ERRNO_NOENT);
+  });
+
+  it("reports a missing file as missing even under a read-only root", async () => {
+    const { fd } = await buildMount({ writableRoots: [] });
+    expect(fd.path_unlink_file("gone.bin")).toBe(wasi.ERRNO_NOENT);
+  });
+});
+
+describe("unlink", () => {
+  it("does not touch OPFS for a path with no entry", async () => {
+    const { fd } = await buildMount();
+    expect(fd.path_unlink("gone.bin")).toEqual({ inode_obj: null, ret: wasi.ERRNO_NOENT });
+    expect(proxy.mocks.unlink).not.toHaveBeenCalled();
+  });
+
+  it("traces an OPFS removal that fails, unless OPFS never had the entry", async () => {
+    const { fd } = await buildMount();
+    for (const name of ["a.bin", "b.bin", "c.bin"]) createOutput(fd, name);
+    trace.length = 0;
+
+    proxy.setUnlinkError(new OpfsProxyError("no entry", wasi.ERRNO_NOENT));
+    expect(fd.path_unlink("a.bin").ret).toBe(wasi.ERRNO_SUCCESS);
+    expect(trace).toEqual([]);
+
+    proxy.setUnlinkError(new OpfsProxyError("busy", wasi.ERRNO_BUSY));
+    expect(fd.path_unlink("b.bin").ret).toBe(wasi.ERRNO_SUCCESS);
+    proxy.setUnlinkError(new Error("unknown"));
+    expect(fd.path_unlink("c.bin").ret).toBe(wasi.ERRNO_SUCCESS);
+    expect(trace).toEqual([
+      `[browser-opfs] path unlink failed path=b.bin errno=${wasi.ERRNO_BUSY}`,
+      `[browser-opfs] path unlink failed path=c.bin errno=${wasi.ERRNO_IO}`,
+    ]);
+  });
+
+  it("opens the handle of a file with an open fd first, so OPFS removes it when that fd closes", async () => {
+    const { fd } = await buildMount();
+    const opened = createOutput(fd, "temp.bin");
+    expect(proxy.mocks.open).not.toHaveBeenCalled();
+
+    expect(fd.path_unlink_file("temp.bin")).toBe(wasi.ERRNO_SUCCESS);
+
+    expect(proxy.mocks.open).toHaveBeenCalledOnce();
+    expect(proxy.events).toEqual(["unlink"]);
+    expect(opened.fd_obj?.fd_write(new Uint8Array([1])).ret).toBe(wasi.ERRNO_SUCCESS);
+  });
+
+  it("closes and removes a file that has no idle pool", async () => {
+    const { file } = makeMemoryFile([1]);
+    const { fd, mount } = await buildMount({ entries: { "in.bin": new WasiRandomAccessFileInode(file) } });
+    expect(fd.path_unlink_file("in.bin")).toBe(wasi.ERRNO_SUCCESS);
+    expect(file.close).toHaveBeenCalledOnce();
+    expect(mount.contents.has("in.bin")).toBe(false);
+    expect(proxy.unlinked).toEqual(["/work/in.bin"]);
+  });
+});
+
+describe("rename", () => {
+  it("closes the parked handle before the move and opens the moved file without creating it", async () => {
+    const { fd } = await buildMount();
+    const opened = createOutput(fd, "staged.bin");
+    opened.fd_obj?.fd_write(new Uint8Array([1, 2]));
+    opened.fd_obj?.fd_close();
+    proxy.mocks.move.mockImplementationOnce((from, to) => {
+      proxy.events.push("move");
+      proxy.files.set(to, proxy.files.get(from) ?? new Uint8Array(0));
+      proxy.files.delete(from);
+    });
+
+    expect(fd.renameFile("staged.bin", "final.bin")).toBe(wasi.ERRNO_SUCCESS);
+    expect(proxy.events).toEqual(["close", "move"]);
+
+    expect(fd.path_open(0, "final.bin", 0, 0n, 0n, 0).fd_obj?.fd_read(8).data).toEqual(new Uint8Array([1, 2]));
+    expect(proxy.mocks.open).toHaveBeenLastCalledWith("/work/final.bin", { create: false, oflags: 0, writable: true });
+  });
+
+  it("moves an output that has no idle pool", async () => {
+    const { file } = makeMemoryFile([1]);
+    const { fd } = await buildMount({
+      entries: { "staged.bin": new WasiRandomAccessFileInode(file, { closeOnLastFdClose: true }) },
+    });
+    expect(fd.renameFile("staged.bin", "final.bin")).toBe(wasi.ERRNO_SUCCESS);
+    expect(file.close).toHaveBeenCalledOnce();
+    expect(proxy.moved).toEqual([["/work/staged.bin", "/work/final.bin"]]);
+  });
+
+  it("refuses to move an input, whose handle stays open for the whole run", async () => {
+    const { fd } = await buildMount({
+      entries: { "in.bin": new WasiRandomAccessFileInode(makeMemoryFile([1]).file) },
+    });
+    expect(fd.renameFile("in.bin", "final.bin")).toBe(wasi.ERRNO_BUSY);
+    expect(proxy.moved).toEqual([]);
+  });
+
+  it("needs both ends of the move to be writable", async () => {
+    const output = () => new WasiRandomAccessFileInode(makeMemoryFile([1]).file, { closeOnLastFdClose: true });
+    const { fd } = await buildMount({
+      entries: { "in.bin": output(), out: new wasiShim.Directory(new Map([["a.bin", output()]])) },
+      writableRoots: ["/work/out"],
+    });
+    expect(fd.renameFile("in.bin", "out/b.bin")).toBe(wasi.ERRNO_ROFS);
+    expect(fd.renameFile("out/a.bin", "b.bin")).toBe(wasi.ERRNO_ROFS);
+    expect(proxy.moved).toEqual([]);
+    expect(fd.renameFile("out/a.bin", "out/b.bin")).toBe(wasi.ERRNO_SUCCESS);
+  });
+
+  it("traces a move that fails", async () => {
+    const { fd } = await buildMount();
+    createOutput(fd, "staged.bin").fd_obj?.fd_close();
+    trace.length = 0;
+    proxy.setMoveError(new OpfsProxyError("move unsupported", wasi.ERRNO_NOTSUP));
+    fd.renameFile("staged.bin", "final.bin");
+    expect(trace).toEqual([`[browser-opfs] path move failed from=staged.bin to=final.bin errno=${wasi.ERRNO_NOTSUP}`]);
+  });
+});
+
+describe("link", () => {
+  it("refuses the mount root and a missing directory", async () => {
+    const { fd } = await buildMount();
+    const inode = new wasiShim.File([1]);
+    expect(fd.path_link(".", inode, false)).toBe(wasi.ERRNO_INVAL);
+    expect(fd.path_link("missing/in.bin", inode, false)).toBe(wasi.ERRNO_NOENT);
+  });
+
+  it.each([
+    { existing: () => new wasiShim.File([9]), name: "an in-memory file" },
+    {
+      existing: () => new WasiRandomAccessFileInode(makeMemoryFile([9]).file, { readonly: true }),
+      name: "a read-only file",
+    },
+  ])("replaces $name instead of copying into it", async ({ existing }) => {
+    const { fd, mount } = await buildMount({ entries: { "in.bin": existing() } });
+    const inode = new wasiShim.File([1]);
+    expect(fd.path_link("in.bin", inode, false)).toBe(wasi.ERRNO_SUCCESS);
+    expect(mount.contents.get("in.bin")).toBe(inode);
+  });
+
+  it("leaves only the source's bytes, flushed, in a longer target", async () => {
+    const target = makeMemoryFile([1, 2, 3, 4]);
+    const inode = new WasiRandomAccessFileInode(target.file);
+    const { fd, mount } = await buildMount({ entries: { "out.bin": inode } });
+
+    expect(fd.path_link("out.bin", new wasiShim.File([5, 6]), false)).toBe(wasi.ERRNO_SUCCESS);
+    expect(target.bytes()).toEqual([5, 6]);
+    expect(target.file.flush).toHaveBeenCalledOnce();
+
+    const source = new WasiRandomAccessFileInode(makeMemoryFile([7]).file);
+    expect(fd.path_link("out.bin", source, false)).toBe(wasi.ERRNO_SUCCESS);
+    expect(target.bytes()).toEqual([7]);
+    expect(target.file.flush).toHaveBeenCalledTimes(2);
+    expect(mount.contents.get("out.bin")).toBe(inode);
+  });
+
+  it("does not rewrite a file linked onto itself", async () => {
+    const { bytes, file } = makeMemoryFile([1, 2]);
+    const inode = new WasiRandomAccessFileInode(file);
+    const { fd } = await buildMount({ entries: { "out.bin": inode } });
+    expect(fd.path_link("out.bin", inode, false)).toBe(wasi.ERRNO_SUCCESS);
+    expect(file.truncate).not.toHaveBeenCalled();
+    expect(file.writeAt).not.toHaveBeenCalled();
+    expect(bytes()).toEqual([1, 2]);
+  });
+
+  /** Links a source with a scripted `readAt` onto an empty output. `reads` lists each requested range. */
+  async function linkScriptedSource(size: number, results: number[]) {
+    const reads: Array<{ length: number; offset: number }> = [];
+    const source = makeMemoryFile();
+    source.file.size.mockReturnValue(size);
+    source.file.readAt.mockImplementation((offset, dst) => {
+      const result = results[reads.length];
+      if (result === undefined) throw new Error("the copy must not read again");
+      reads.push({ length: dst.byteLength, offset: Number(offset) });
+      dst.fill(reads.length);
+      return result;
+    });
+    const target = makeMemoryFile();
+    const { fd } = await buildMount({ entries: { "out.bin": new WasiRandomAccessFileInode(target.file) } });
+    expect(fd.path_link("out.bin", new WasiRandomAccessFileInode(source.file), false)).toBe(wasi.ERRNO_SUCCESS);
+    return { reads, target };
+  }
+
+  it("continues after a short read and never asks for bytes past the source's size", async () => {
+    const { reads, target } = await linkScriptedSource(5, [2, 3]);
+    expect(reads).toEqual([
+      { length: 5, offset: 0 },
+      { length: 3, offset: 2 },
+    ]);
+    expect(target.bytes()).toEqual([1, 1, 2, 2, 2]);
+  });
+
+  it.each([0, -29])("stops when a read returns %d", async (result) => {
+    const { target } = await linkScriptedSource(3, [1, result]);
+    expect(target.bytes()).toEqual([1, 0, 0]);
+    expect(target.file.writeAt).toHaveBeenCalledOnce();
+    expect(target.file.flush).toHaveBeenCalledOnce();
   });
 });

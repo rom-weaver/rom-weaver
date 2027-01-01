@@ -1,6 +1,7 @@
 import { createLogger } from "../lib/logging.ts";
 import type { Accent } from "./accent.ts";
-import { channelBadgeFor } from "./build-tag-text.mjs";
+import { channelBadgeFor, commitDistance } from "./build-tag-text.mjs";
+import { COMMITS_SINCE_VERSION } from "./build-version.ts";
 
 /**
  * The build channel supplies the masthead badge and default UI accent.
@@ -52,4 +53,7 @@ logger.debug("Resolved build channel", {
 
 const IS_PRODUCTION_CHANNEL = ACTIVE_CHANNEL === "prod";
 
-export { CHANNEL_BADGE, DEFAULT_CHANNEL_ACCENT, IS_PRODUCTION_CHANNEL };
+const COMMITS_AHEAD = commitDistance(COMMITS_SINCE_VERSION);
+const COMMIT_DISTANCE_LABEL = COMMITS_AHEAD ? `+${COMMITS_AHEAD}` : "";
+
+export { CHANNEL_BADGE, COMMIT_DISTANCE_LABEL, COMMITS_AHEAD, DEFAULT_CHANNEL_ACCENT, IS_PRODUCTION_CHANNEL };

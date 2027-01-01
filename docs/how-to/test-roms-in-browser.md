@@ -55,13 +55,13 @@ The game pauses when you switch away or lock the screen, and carries on when you
     <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/test-player-mobile-light.avif" width="1170" height="2314">
     <source type="image/avif" srcset="../screenshots/test-player-desktop-light.avif" width="1770" height="1489">
     <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/test-player-mobile-light.webp" width="1170" height="2314">
-    <img src="../screenshots/test-player-desktop-light.webp" alt="Emulator player showing the HELLO WORLD homebrew ROM and its SHA-1 fingerprint in the light theme" width="1770" height="1489" loading="lazy" decoding="async">
+    <img src="../screenshots/test-player-desktop-light.webp" alt="Emulator player showing the HELLO WORLD homebrew ROM in the light theme" width="1770" height="1489" loading="lazy" decoding="async">
   </picture>
   <picture data-docs-screenshot-theme="dark">
     <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/test-player-mobile-dark.avif" width="1170" height="2314">
     <source type="image/avif" srcset="../screenshots/test-player-desktop-dark.avif" width="1770" height="1489">
     <source media="(max-width: 520px)" type="image/webp" srcset="../screenshots/test-player-mobile-dark.webp" width="1170" height="2314">
-    <img src="../screenshots/test-player-desktop-dark.webp" alt="Emulator player showing the HELLO WORLD homebrew ROM and its SHA-1 fingerprint in the dark theme" width="1770" height="1489" loading="lazy" decoding="async">
+    <img src="../screenshots/test-player-desktop-dark.webp" alt="Emulator player showing the HELLO WORLD homebrew ROM in the dark theme" width="1770" height="1489" loading="lazy" decoding="async">
   </picture>
   <figcaption>The supplied homebrew ROM runs in the Emulator. The fingerprint identifies the file used for stored saves.</figcaption>
 </figure>
@@ -230,6 +230,7 @@ Two warnings can appear under **MSU-1 pack attached**:
 
 ## Fix a game that does not start
 
+- **A game stops while loading:** the player retries by itself. It first downloads the emulator again if the server is reachable. It then uses default settings. Your saves and settings are kept. If it still does not start, copy the app log into a bug report. Do not clear the site data, which deletes your saves.
 - **No emulator core for this system:** check [browser emulator support](../reference/formats.md#browser-emulator-support) to see if that console is supported.
 - **WebGL 2 is required:** enable hardware acceleration in your browser settings, or use a browser that supports 3D graphics (WebGL 2).
 - **An archive does not load:** extract it yourself, then add the ROM file. See [This archive is damaged or unsupported](browser-settings.md#this-archive-is-damaged-or-unsupported).

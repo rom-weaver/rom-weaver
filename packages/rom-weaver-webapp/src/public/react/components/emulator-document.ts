@@ -1,6 +1,7 @@
 import { EMULATOR_7Z_WORKER_SOURCE } from "../../../wasm/generated/emulator-7z-worker.ts";
 import { PS2_MEMORY_CARD_ID, PSP_SAVEDATA_DIR } from "../../../storage/browser/emulator-saves.ts";
 import { PSP_PLAYER_LOCK } from "../../../storage/browser/psp-memory-stick.ts";
+import { createStartupWatchScript } from "./emulator-startup-watch.ts";
 import { INPUT_REMAPS } from "../emulator-pad-layouts.ts";
 import {
   EMULATOR_UI_OPTION_KEYS,
@@ -595,6 +596,64 @@ const createReportCoreErrors = (gameId: string) => `
 const coreErrorsScript = (gameName: string, options: EmulatorDocumentOptions) => `
     <script>${createReportCoreErrors(options.saveId || gameName)}</script>`;
 
+/** Caps the lines one player adds to the app log, by count and length. */
+const FORWARDED_LINES = 200;
+const FORWARDED_LINE_CHARS = 4000;
+
+/**
+ * Copies the frame's problems to the page's console, which the app log reads.
+ * It MUST run first, before other scripts throw or wrap the console.
+ */
+const FORWARD_PLAYER_ERRORS = `
+      (() => {
+        const counts = new Map();
+        let full = false;
+        const withoutBytes = (_key, value) =>
+          value && typeof value.byteLength === 'number' ? '[' + value.byteLength + ' bytes]' : value;
+        const describe = (value) => {
+          if (typeof value === 'string') return value;
+          if (!value || typeof value.message !== 'string') return String(JSON.stringify(value, withoutBytes));
+          // Chrome's stack starts with the message. Safari and Firefox leave it out.
+          const stack = value.stack || '';
+          if (stack && stack.includes(value.message)) return stack;
+          // Not String(value): an ErrorEvent or a plain object gives "[object ...]".
+          const heading = [value.name, value.message].filter(Boolean).join(': ');
+          return (heading + '\\n' + stack).trim();
+        };
+        const describeReadable = (value) => {
+          try {
+            return describe(value);
+          } catch {
+            return '[unreadable]';
+          }
+        };
+        const send = (level, values) => {
+          // A failure to report MUST NOT stop the player.
+          try {
+            const page = window.parent;
+            const line = values.map(describeReadable).join(' ').split(page.location.origin).join('').slice(0, ${FORWARDED_LINE_CHARS});
+            const count = (counts.get(line) || 0) + 1;
+            if (count === 1 && counts.size >= ${FORWARDED_LINES}) {
+              if (!full) page.console.warn('[emulator] The player reported more problems. The log leaves them out.');
+              full = true;
+              return;
+            }
+            counts.set(line, count);
+            if (!/^10*$/.test(count)) return;
+            page.console[level]('[emulator] ' + line + (count > 1 ? ' (' + count + ' times)' : ''));
+          } catch {}
+        };
+        for (const level of ['warn', 'error']) {
+          const print = console[level];
+          console[level] = function (...values) {
+            print.apply(console, values);
+            send(level, values);
+          };
+        }
+        window.addEventListener('error', (event) => send('error', ['Uncaught', event.error || event.message]));
+        window.addEventListener('unhandledrejection', (event) => send('error', ['Unhandled rejection:', event.reason]));
+      })();`;
+
 /** A slow connection MUST NOT end a load. Past this limit, the page only says that it takes long. */
 const PLAYER_LOAD_SLOW_SECONDS = 120;
 
@@ -622,6 +681,11 @@ const createReportPlayerLoad = (gameId: string) => `
         window.addEventListener('error', (event) => {
           if (/\\/loader\\.js$/.test((event.target && event.target.src) || event.filename || '')) fail();
         }, true);
+        // An error after the first download, or while building EmulatorJS, is a rejection.
+        // A loader kept from an older version of the app ends that way.
+        window.addEventListener('unhandledrejection', ({ reason }) => {
+          if (/\\/(loader|emulator(\\.min)?)\\.js/.test((reason && reason.stack) || '')) fail();
+        });
         let files = 0;
         let idleSeconds = 0;
         let slow = false;
@@ -1023,15 +1087,10 @@ ${TAKE_CORE_STATE_SCRIPT}
         };
         // The dolphin core refuses a load while it is still starting, and says nothing the page can hear. It gives a
         // state from the moment it takes one, so ask until it does.
-        const coreTakesStates = (core) => {
-          const state = takeCoreState(core);
-          if (state) core._free(state.address);
-          return !!state;
-        };
         const loadUnpacked = async (bytes) => {
           const data = await unpack(bytes);
           const manager = window.EJS_emulator.gameManager;
-          if (!(await waitForCore(() => coreTakesStates(manager.Module), ${CORE_START_WAIT_MS}))) {
+          if (!(await waitForCore(() => takeCoreState(manager.Module), ${CORE_START_WAIT_MS}))) {
             throw new Error("The core did not start");
           }
           const remove = () => {
@@ -1591,7 +1650,9 @@ const n3dsPlayerScripts = ({ headless }: EmulatorDocumentOptions) =>
     <script>${N3DS_PLAYER}</script>
     <script>${N3DS_INPUT}</script>`;
 
-const playerBridgeScripts = (dataUrl: string, gameName: string, core: string, options: EmulatorDocumentOptions) => `
+const playerBridgeScripts = (dataUrl: string, gameName: string, core: string, options: EmulatorDocumentOptions) => {
+  const saveId = options.saveId || gameName;
+  return `
     <script>${options.headless ? HEADLESS_AUDIO_CONTEXT_SCRIPT : createEmulatorAudioContextBridgeScript(gameName)}</script>
     <script>${createPrepareEmulatorJs(options.headless ? "#000" : (options.colorInk ?? "#000"))}</script>
     <script>${createShippedCoresScript(dataUrl)}</script>${core === "3ds" ? coreErrorsScript(gameName, options) : ""}
@@ -1606,7 +1667,8 @@ const playerBridgeScripts = (dataUrl: string, gameName: string, core: string, op
       options.headless
         ? ""
         : `
-    <script>${createReportPlayerLoad(options.saveId || gameName)}</script>
+    <script>${createStartupWatchScript(saveId)}</script>
+    <script>${createReportPlayerLoad(saveId)}</script>
     <script>${LABEL_MENU_BUTTONS}</script>`
     }
     <script>${TOLERATE_WAKE_LOCK_DENIAL}</script>${core === "dolphin" ? dolphinPlayerScripts(gameName, options) : ""}${
@@ -1625,12 +1687,13 @@ const playerBridgeScripts = (dataUrl: string, gameName: string, core: string, op
       core,
       gameLabel: options.gameLabel || gameName,
       muted: options.muted,
-      saveId: options.saveId || gameName,
+      saveId,
       wii: options.wii,
     })}</script>
     <script>${TAG_PLAYER_SETTINGS}</script>
     <script>${playerControlsScript(gameName, core, options)}</script>`
     }`;
+};
 
 /**
  * Unpack 7z cores with the WebAssembly decoder; EmulatorJS's asm.js one is several times slower.
@@ -1788,12 +1851,15 @@ const createEmulatorDocument = (
   </head>
   <body>
     <div id="game"></div>
+    <script>${FORWARD_PLAYER_ERRORS}</script>
     <script>
       try {
         if (navigator.audioSession) navigator.audioSession.type = 'playback';
       } catch (error) {
         console.warn('Could not configure the EmulatorJS audio session', error);
       }
+      // EmulatorJS calls MediaRecorder.isTypeSupported while it starts a game, and fails when MediaRecorder is missing.
+      if (!window.MediaRecorder) window.MediaRecorder = { isTypeSupported: () => false };
       EJS_DEBUG_XX = false;
       EJS_threads = ${threads};
       EJS_defaultOptions = ${toScriptJson(defaultOptions)};

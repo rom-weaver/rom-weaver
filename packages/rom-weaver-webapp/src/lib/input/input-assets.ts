@@ -26,6 +26,8 @@ type PreparedSidecarPatch = {
   file: PatchFileInstance;
   parentCompressions: InputParentCompression[];
   sidecarOrder?: number;
+  /** Folders and inner archives between the source archive and the patch. */
+  archivePath?: string[];
 };
 
 type InputAsset = {

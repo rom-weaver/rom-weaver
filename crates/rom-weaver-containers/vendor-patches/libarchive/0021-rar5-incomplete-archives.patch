@@ -1,43 +1,27 @@
 diff --git a/libarchive/archive_read_support_format_rar5.c b/libarchive/archive_read_support_format_rar5.c
 --- a/libarchive/archive_read_support_format_rar5.c
 +++ b/libarchive/archive_read_support_format_rar5.c
-@@ -952,13 +952,9 @@
- 	const uint8_t* p;
- 	uint8_t b;
+@@ -2301,6 +2301,12 @@
+ 		return ret;
+ 	}
  
--	/* We will read maximum of 8 bytes. We don't have to handle the
--	 * situation to read the RAR5 variable-sized value stored at the end of
--	 * the file, because such situation will never happen. */
--	if(!read_ahead(a, 8, &p))
--		return 0;
--
- 	for(shift = 0, i = 0; i < 8; i++, shift += 7) {
-+		if(!read_ahead(a, i + 1, &p))
-+			return 0;
- 		b = p[i];
- 
- 		/* Strip the MSB from the input byte and add the resulting
-@@ -2119,6 +2115,12 @@
- 
- 	if(!read_var_sized(a, &archive_flags, NULL)) {
- 		return ARCHIVE_EOF;
-+	}
-+
 +	if(archive_flags & (VOLUME | VOLUME_NUMBER)) {
 +		archive_set_error(&a->archive, ARCHIVE_ERRNO_FILE_FORMAT,
 +		    "Multivolume RAR5 archives are not supported");
 +		return ARCHIVE_FATAL;
- 	}
++	}
++
+ 	rar5->main.volume = (archive_flags & VOLUME) > 0;
+ 	rar5->main.solid = (archive_flags & SOLID) > 0;
  
- 	rar->main.volume = (archive_flags & VOLUME) > 0;
-@@ -2390,7 +2392,18 @@
+@@ -2613,7 +2619,18 @@
  			    ARCHIVE_ERRNO_FILE_FORMAT,
  			    "Encryption is not supported");
  			return ARCHIVE_FATAL;
 -		case HEAD_ENDARC:
 +		case HEAD_ENDARC: {
 +			size_t end_flags;
-+			if(!read_var_sized(a, &end_flags, NULL)) {
++			if(read_var_sized(a, &end_flags, NULL) != ARCHIVE_OK) {
 +				archive_set_error(&a->archive, ARCHIVE_ERRNO_FILE_FORMAT,
 +				    "Truncated RAR5 end marker");
 +				return ARCHIVE_FATAL;
@@ -47,10 +31,10 @@ diff --git a/libarchive/archive_read_support_format_rar5.c b/libarchive/archive_
 +				    "Multivolume RAR5 archives are not supported");
 +				return ARCHIVE_FATAL;
 +			}
- 			rar->main.endarc = 1;
+ 			rar5->main.endarc = 1;
  
  			/* After encountering an end of file marker, we need
-@@ -2420,6 +2433,7 @@
+@@ -2643,6 +2660,7 @@
  			} else {
  				return ARCHIVE_EOF;
  			}
@@ -58,33 +42,54 @@ diff --git a/libarchive/archive_read_support_format_rar5.c b/libarchive/archive_
  		case HEAD_MARK:
  			return ARCHIVE_EOF;
  		default:
-@@ -2557,6 +2571,12 @@
- 		ret = process_base_block(a, entry);
+@@ -2786,6 +2804,12 @@
  	} while(ret == ARCHIVE_RETRY ||
- 			(rar->main.endarc > 0 && ret == ARCHIVE_OK));
-+
-+	if(ret == ARCHIVE_EOF && !rar->main.endarc) {
+ 			(rar5->main.endarc > 0 && ret == ARCHIVE_OK));
+ 
++	if(ret == ARCHIVE_EOF && !rar5->main.endarc) {
 +		archive_set_error(&a->archive, ARCHIVE_ERRNO_FILE_FORMAT,
 +		    "Truncated RAR5 archive: missing end marker");
 +		return ARCHIVE_FATAL;
 +	}
- 
++
  	return ret;
  }
-@@ -4236,12 +4256,26 @@
+ 
+@@ -4524,6 +4548,12 @@
+ 		}
+ }
+ 
++/* Stored entries advance their own pointer instead of the window's. */
++static int64_t unpacked_position(const struct rar5 *rar5) {
++	return rar5->cstate.method == 0 ? rar5->cstate.last_unstore_ptr :
++	    rar5->cstate.last_write_ptr;
++}
++
+ static int rar5_read_data(struct archive_read *a, const void **buff,
+     size_t *size, int64_t *offset) {
+ 	struct rar5 *rar5 = a->format->data;
+@@ -4579,7 +4609,7 @@
+ 		 * so that a sparse-file aware caller does not have to
+ 		 * guess where it is. */
+ 		if (offset)
+-			*offset = rar5->cstate.last_write_ptr;
++			*offset = unpacked_position(rar5);
+ 		return ARCHIVE_EOF;
  	}
  
- 	ret = do_unpack(a, rar, buff, size, offset);
-+	if(ret == ARCHIVE_EOF && !rar->skip_mode &&
-+	    (rar->file.bytes_remaining != 0 ||
-+	    (rar->cstate.method == 0 ? rar->cstate.last_unstore_ptr :
-+	    rar->cstate.last_write_ptr) != rar->file.unpacked_size)) {
+@@ -4603,12 +4633,24 @@
+ 		rar5->file.failed = 1;
+ 		return ret;
+ 	}
++	if(ret == ARCHIVE_EOF && !rar5->skip_mode &&
++	    (rar5->file.bytes_remaining != 0 ||
++	    unpacked_position(rar5) != rar5->file.unpacked_size)) {
 +		archive_set_error(&a->archive, ARCHIVE_ERRNO_FILE_FORMAT,
 +		    "Truncated RAR5 file data");
 +		return ARCHIVE_FATAL;
 +	}
-+	if(ret == ARCHIVE_EOF && !rar->skip_mode) {
-+		rar->file.eof = 1;
++	if(ret == ARCHIVE_EOF && !rar5->skip_mode) {
++		rar5->file.eof = 1;
 +		ret = verify_global_checksums(a);
 +		return ret == ARCHIVE_OK ? ARCHIVE_EOF : ret;
 +	}
@@ -92,10 +97,9 @@ diff --git a/libarchive/archive_read_support_format_rar5.c b/libarchive/archive_
  		return ret;
  	}
  
- 	if(rar->file.bytes_remaining == 0 &&
--			rar->cstate.last_write_ptr == rar->file.unpacked_size)
-+			(rar->cstate.method == 0 ? rar->cstate.last_unstore_ptr :
-+			rar->cstate.last_write_ptr) == rar->file.unpacked_size)
+ 	if(rar5->file.bytes_remaining == 0 &&
+-			rar5->cstate.last_write_ptr == rar5->file.unpacked_size)
++			unpacked_position(rar5) == rar5->file.unpacked_size)
  	{
  		/* If all bytes of current file were processed, run
  		 * finalization.

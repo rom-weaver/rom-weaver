@@ -357,7 +357,7 @@ jobs:
         run: node scripts/wasm/verify-wasm-artifact.mjs packages/rom-weaver-webapp/src/wasm
 
       # The build's ensure-emulatorjs step hash-checks every vendored file
-      # against the lock, so a restored cache skips the CDN fetch.
+      # against the lock, so a restored cache skips the release download.
       - name: Cache EmulatorJS vendor drop
         if: steps.release-pr.outputs.found == 'true'
         uses: actions/cache@v6
@@ -726,7 +726,7 @@ jobs:
       # the prerelease routing (the GitHub prerelease flag, the npm dist-tag,
       # and the docker series tags). The label follows the channel on its own.
       # The build's ensure-emulatorjs step hash-checks every vendored file
-      # against the lock, so a restored cache skips the CDN fetch.
+      # against the lock, so a restored cache skips the release download.
       - name: Cache EmulatorJS vendor drop
         uses: actions/cache@v6
         with:

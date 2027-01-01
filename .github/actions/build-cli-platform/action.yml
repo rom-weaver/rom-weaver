@@ -125,8 +125,12 @@ runs:
 
     # rust-cache drops workspace crates; sccache reuses their unchanged compilations.
     # Native wrappers cannot run inside cross-rs containers.
+    # The cache only speeds up the build. Its download can fail on a runner with a network
+    # problem, and the build then runs without it.
     - name: Set up Rust compiler cache
+      id: sccache
       if: inputs.build != 'cross' && inputs.cache-restore == 'true'
+      continue-on-error: true
       uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
       with:
         version: v0.17.0
@@ -137,7 +141,9 @@ runs:
       env:
         CACHE_NAMESPACE: rom-weaver-cli-native-v1-${{ inputs.package }}
         CACHE_MODE: ${{ inputs.cache-save == 'true' && 'READ_WRITE' || 'READ_ONLY' }}
+        SCCACHE_OUTCOME: ${{ steps.sccache.outcome }}
       run: |
+        [[ "$SCCACHE_OUTCOME" == success ]] || exit 0
         {
           echo "RUSTC_WRAPPER=$SCCACHE_PATH"
           echo "SCCACHE_GHA_ENABLED=true"

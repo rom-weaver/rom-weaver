@@ -399,7 +399,7 @@ const ConvertNotices = ({
         </Notice>
       ))}
       {error ? (
-        <Notice level="error" onDismiss={onDismissErrors} onRetry={onRetry}>
+        <Notice copyDetails level="error" onDismiss={onDismissErrors} onRetry={onRetry}>
           {error}
         </Notice>
       ) : null}
@@ -603,7 +603,7 @@ const ConvertForm = ({
       hasOutput,
       staging,
     });
-    setWorkbenchActivity(ACTIVITY_KEY, { saving: downloadBusy && !busy, state });
+    setWorkbenchActivity(ACTIVITY_KEY, { saving: downloadBusy && !busy, state, tool: "convert" });
   }, [busy, disabled, downloadBusy, error, files.length, hasOutput, staging]);
 
   useEffect(() => () => setWorkbenchActivity(ACTIVITY_KEY, { state: "idle" }), []);

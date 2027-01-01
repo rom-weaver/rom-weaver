@@ -417,6 +417,20 @@ const openTab = (tab: string) => {
   press("tab", tab);
 };
 
+describe("player recording", () => {
+  it("leaves out recording and its settings in a browser that cannot record", () => {
+    const bar = startBar({}, { canRecord: false });
+    expect(screen.queryByRole("button", { name: /record/i })).toBeNull();
+    openTab("Capture");
+    bar.receive({ kind: "menu-data", menu: menuWith(setting("screenRecordFPS", "Frame rate", ON_OFF, "enabled")) });
+    const panel = () => within(screen.getByRole("tabpanel"));
+    expect(panel().getByRole("button", { name: "Take" })).toBeTruthy();
+    expect(panel().queryByRole("switch")).toBeNull();
+    press("tab", "Core options");
+    expect(panel().queryByRole("switch")).toBeNull();
+  });
+});
+
 describe("player menu play section", () => {
   it("restarts at once from the menu, with Undo", () => {
     const bar = startBar();
@@ -728,6 +742,24 @@ describe("player menu save states", () => {
     press("button", "Load a save state");
     bar.receive({ kind: "state-failed" });
     await waitFor(() => expect(screen.getByText(/could not be stored/)).toBeTruthy());
+  });
+
+  it.each([
+    ["slot-loaded", true, "Loaded slot 2"],
+    ["slot-empty", true, "Slot 2 is empty"],
+    ["slot-chosen", true, "Slot 2"],
+    ["slot-load-failed", true, "Slot 2 could not be loaded."],
+    ["save-state", false, "Saved to slot 2"],
+  ])("says what a state hotkey did: %s", async (kind, storageEnabled, text) => {
+    const bar = startBar({ storageEnabled });
+    bar.receive({ kind, slot: 2 });
+    await waitFor(() => expect(screen.getByText(text)).toBeTruthy());
+  });
+
+  it("leaves a state that is being stored to the message that follows", () => {
+    const bar = startBar({ storageEnabled: true });
+    bar.receive({ kind: "save-state", slot: 2 });
+    expect(screen.queryByText("Saved to slot 2")).toBeNull();
   });
 });
 

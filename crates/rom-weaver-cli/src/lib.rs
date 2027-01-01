@@ -204,8 +204,8 @@ nothing. Run it once after building rom-weaver from source, such as with
 
 A build without the data downloads it from this version's GitHub release into
 the per-user data directory, and repeating setup reports that copy. --force
-installs a per-user copy on any build. `database install-all` is the same
-command, and `database install-group` adds the optional packs."
+installs a per-user copy on any build. `database install` adds Redump and
+optional packs."
         )
     )]
     // Database installation uses native data directories; the browser stages packs separately.
@@ -297,9 +297,11 @@ An MSU-1 pack takes the ROM's name: `Game.msu`, `Game-1.pcm`, and so on:
 
   rom-weaver rename -i 'Pack/' --rom 'Game (Hack).sfc' -o roms/snes
 
-The originals move. --mode copy or hardlink leaves them, and a ZIP or .msu1
-input needs --mode copy. -o puts the files in another folder. --dry-run lists
-each old and new name. A file that already has a new name stops the command
+Without -o the originals are renamed where they are. -o copies them into
+another folder under the new names and leaves the originals. --mode move, copy,
+or hardlink picks one of these. A ZIP or .msu1 input can only be copied, so it
+needs -o or --mode copy, and --mode move and hardlink fail on it.
+--dry-run lists each old and new name. A file that already has a new name stops the command
 without --force, and a failed run puts every file back. --force never replaces
 a track of the disc that its sheet does not list."
         )
@@ -432,7 +434,6 @@ footer recording what was cut."
         command(
             subcommand,
             name = "weave",
-            visible_alias = "bundle",
             about = "Build and read rom-weaver-weave.json patch recipes"
         )
     )]
@@ -457,10 +458,8 @@ leaves the input as it is."
         )
     )]
     Header(HeaderCommands),
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        command(subcommand, hide = true, about = "One-off recovery tools")
-    )]
+    /// Wire tags with no command-line spelling.
+    #[cfg_attr(not(target_arch = "wasm32"), command(skip))]
     Tools(ToolsCommands),
     #[cfg_attr(
         not(target_arch = "wasm32"),
@@ -474,7 +473,7 @@ leaves the input as it is."
 }
 
 impl Commands {
-    /// Maps an old `tools` spelling to its current command, so callers see one command shape.
+    /// Maps the `ppf-undo` and `chd-verify` wire tags to their current commands.
     #[must_use]
     pub fn with_current_name(self) -> Self {
         match self {
@@ -497,7 +496,6 @@ pub enum PatchCommands {
     #[cfg_attr(
         not(target_arch = "wasm32"),
         command(
-            alias = "weave",
             about = PATCH_APPLY_ABOUT,
             long_about = PATCH_APPLY_LONG_ABOUT,
             after_help = PATCH_APPLY_AFTER_HELP,
@@ -648,8 +646,9 @@ weave with the checksums filled in."
     Schema,
 }
 
+/// Wire tags the web app and older callers send. The command line spells them `patch undo`,
+/// `verify`, `rename`, and `playlist`.
 #[derive(Clone, Debug, Serialize, Deserialize)]
-#[cfg_attr(not(target_arch = "wasm32"), derive(Subcommand))]
 #[cfg_attr(feature = "typescript-types", derive(TS))]
 #[serde(rename_all = "kebab-case", tag = "type", content = "args")]
 #[cfg_attr(
@@ -657,41 +656,9 @@ weave with the checksums filled in."
     ts(rename_all = "kebab-case", tag = "type", content = "args")
 )]
 pub enum ToolsCommands {
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        command(hide = true, about = "Old spelling of `patch undo`")
-    )]
     PpfUndo(Box<PpfUndoCommand>),
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        command(hide = true, about = "Old spelling of `verify`")
-    )]
     ChdVerify(ChdVerifyCommand),
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        command(
-            hide = true,
-            about = "Rename an MSU-1 audio pack to match a ROM, and check its tracks",
-            long_about = "\
-Copy an MSU-1 audio pack under the names a ROM needs, and check each track.
-
-Emulators and flash carts load a pack only when its files follow the ROM's
-name: `Game.sfc` needs `Game.msu` and `Game-1.pcm`, `Game-2.pcm`, and so on.
-Pass a folder, ZIP, .msu1 archive or individual files with --input and the ROM
-with --rom. Copies go beside the ROM or in --output. Originals stay untouched.
-
-  rom-weaver tools msu1 --input 'Pack/' --rom 'Game (Hack).sfc'
-
-Warnings cover missing tracks, the .msu data file, invalid track headers,
-incomplete audio frames and loop points outside the track.
-`patch apply --msu1 PACK` does the same for the ROM it writes."
-        )
-    )]
     Msu1(Msu1Command),
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        command(hide = true, about = "Old spelling of `playlist` with a `.lpl` output")
-    )]
     Lpl(LplCommand),
 }
 
@@ -967,7 +934,7 @@ impl RomWeaverApp {
         prompter: Arc<dyn SelectionPrompter>,
     ) -> AppRunOutcome {
         let reporter = Arc::new(TimingProgressSink::new(reporter));
-        // The hidden `tools lpl` spelling runs as `playlist`.
+        // The `tools lpl` wire tag runs as `playlist`.
         let command = match command {
             Commands::Tools(ToolsCommands::Lpl(args)) => Commands::Playlist(args.into()),
             command => command,
@@ -2245,17 +2212,16 @@ pub use command_args::{
     ArchiveSelectionArgs, ChdVerifyCommand, CheatAction, CheatCommand, CheatListArgs,
     CheatSelectionArgs, CheatSubcommand, ChecksumCommand, CompressCommand, ExtractCommand,
     HeaderAddCommand, HeaderCommonArgs, HeaderRemoveCommand, HeaderRepairCommand, IdentifyCommand,
-    IdentifyDatabaseCommands, IdentifyDatabaseDirCommand, IdentifyDatabaseGroupCommand,
-    IdentifyDatabaseImportCommand, IdentifyDatabaseInstallCommand, IdentifyDatabaseSystemCommand,
-    IdentifyDatabaseUpdateCommand, IdentifySubcommands, IngestCommand, LplCommand, LplOptions,
-    Msu1Command, N64ByteOrderCommand, PATCH_APPLY_ABOUT, PATCH_APPLY_AFTER_HELP,
-    PATCH_APPLY_AFTER_LONG_HELP, PATCH_APPLY_HELP_TEMPLATE, PATCH_APPLY_LONG_ABOUT,
-    PatchApplyCommand, PatchCreateCommand, PatchValidateCommand, PlanExtractBatchCommand,
-    PlaylistCommand, PpfUndoCommand, ProbeCommand, RecipeRom, RecipeRomChecks, RenameCommand,
-    SaveConvertCommand, SaveCreateCommand, SaveDetectionArgs, SaveExportSchemaCommand,
-    SaveGetCommand, SaveIdentifyCommand, SaveInspectCommand, SaveListGamesCommand, SaveSetCommand,
-    SetupCommand, ThreadArgs, TransferMode, TrimCommand, WeaveCreateCommand, WeaveCreatePatchSpec,
-    WeaveParseCommand,
+    IdentifyDatabaseCommands, IdentifyDatabaseDirCommand, IdentifyDatabaseInstallCommand,
+    IdentifyDatabaseSystemCommand, IdentifyDatabaseUpdateCommand, IdentifySubcommands,
+    IngestCommand, LplCommand, LplOptions, Msu1Command, N64ByteOrderCommand, PATCH_APPLY_ABOUT,
+    PATCH_APPLY_AFTER_HELP, PATCH_APPLY_AFTER_LONG_HELP, PATCH_APPLY_HELP_TEMPLATE,
+    PATCH_APPLY_LONG_ABOUT, PatchApplyCommand, PatchCreateCommand, PatchValidateCommand,
+    PlanExtractBatchCommand, PlaylistCommand, PpfUndoCommand, ProbeCommand, RecipeRom,
+    RecipeRomChecks, RenameCommand, SaveConvertCommand, SaveCreateCommand, SaveDetectionArgs,
+    SaveExportSchemaCommand, SaveGetCommand, SaveIdentifyCommand, SaveInspectCommand,
+    SaveListGamesCommand, SaveSetCommand, SetupCommand, ThreadArgs, TransferMode, TrimCommand,
+    WeaveCreateCommand, WeaveCreatePatchSpec, WeaveParseCommand,
 };
 
 mod expect_tokens;

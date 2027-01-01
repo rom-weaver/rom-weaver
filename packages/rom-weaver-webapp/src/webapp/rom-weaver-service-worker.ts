@@ -22,6 +22,7 @@ import {
   createOfflineWarmup,
   EMULATORJS_COMPLETE_MARKER_PATH,
   EMULATORJS_SHA256_HEADER,
+  matchesSha256,
   emulatorJsRevisionOf,
   withEmulatorJsSha256,
 } from "./offline-warmup.ts";
@@ -959,8 +960,18 @@ const serveEmulatorJsAsset = async ({ request, url }: { request: Request; url: U
     return withCrossOriginIsolationHeaders(cachedResponse, credentialless) || cachedResponse;
   }
 
-  const fetchedResponse = await fetchForInteractive(toCredentiallessNoCorsRequest(request, credentialless));
-  if (fetchedResponse.ok && offlineCopyRequestedEnabled) {
+  const assetRequest = toCredentiallessNoCorsRequest(request, credentialless);
+  let fetchedResponse = await fetchForInteractive(assetRequest);
+  // The manifest's stamp covers the whole set; it is not the manifest's digest.
+  const lockedSha256 = url.pathname === EMULATORJS_MANIFEST_PATH ? undefined : expectedStamp;
+  let isLockedCopy = fetchedResponse.ok && offlineCopyRequestedEnabled;
+  if (isLockedCopy && lockedSha256 && !(await matchesSha256(fetchedResponse.clone(), lockedSha256))) {
+    logServiceWorker("emulatorjs file does not match its locked sha256, downloading again", { url: cacheUrl });
+    fetchedResponse = await fetchForInteractive(assetRequest, { cache: "reload" });
+    isLockedCopy = fetchedResponse.ok && (await matchesSha256(fetchedResponse.clone(), lockedSha256));
+    if (!isLockedCopy) logServiceWorker("emulatorjs file still does not match, not cached", { url: cacheUrl });
+  }
+  if (isLockedCopy) {
     await writeIfRoom(() =>
       offlineCopyPolicy.write(
         async () =>
@@ -1811,6 +1822,42 @@ const replyWithCachedFiles = (event: ExtendableMessageEvent, { replyTo }: Messag
   event.waitUntil(query.then(replyTo));
 };
 
+/**
+ * Reports cached emulator files that differ from the lock, then drops the emulator cache.
+ * The next start downloads it again. The cache stays when the server is unreachable.
+ */
+const repairEmulatorJsCache = async () => {
+  const cache = await caches.open(EMULATORJS_CACHE_NAME);
+  const mismatched: string[] = [];
+  let checked = 0;
+  for (const request of await cache.keys()) {
+    const relativePath = emulatorJsRelativePath(new URL(request.url).pathname);
+    const expected = relativePath ? EMULATORJS_FILES[relativePath] : undefined;
+    const stored = expected ? await cache.match(request) : undefined;
+    if (!(relativePath && expected && stored)) continue;
+    checked += 1;
+    if (!(await matchesSha256(stored, expected))) mismatched.push(relativePath);
+  }
+  const probe = await fetch(new URL(EMULATORJS_MANIFEST_PATH, self.location.origin).href, { cache: "no-store" }).catch(
+    (error: unknown) => {
+      logServiceWorker("emulatorjs repair cannot reach the server", { error: formatError(error) });
+      return undefined;
+    },
+  );
+  const cleared = probe?.ok === true && (await caches.delete(EMULATORJS_CACHE_NAME));
+  // The warm-up queue counts the deleted files as held until it is rebuilt.
+  if (cleared) offlineWarmup.reset();
+  logServiceWorker("repaired emulatorjs cache", { checked, cleared, mismatched });
+  return { checked, cleared, mismatched };
+};
+
+const replyWithEmulatorJsRepair = ({ settleReply }: MessageReplies) => {
+  const repair = repairEmulatorJsCache()
+    .then((report) => ({ action: "emulatorjs-repaired", ...report }))
+    .catch((error) => ({ action: "emulatorjs-repair-failed", error: formatError(error) }));
+  settleReply(repair);
+};
+
 const replyWithIdentifyGroupState = (event: ExtendableMessageEvent, { replyTo }: MessageReplies) => {
   const query = offlineWarmup
     .getIdentifyGroupState()
@@ -1876,6 +1923,8 @@ self.addEventListener("message", (event) => {
       return replyWithReadyState(replies);
     case "get-offline-cached-files":
       return replyWithCachedFiles(event, replies);
+    case "repair-emulatorjs-cache":
+      return replyWithEmulatorJsRepair(replies);
     case "get-identify-pack-group-state":
       return replyWithIdentifyGroupState(event, replies);
     case "set-identify-pack-group-wanted":

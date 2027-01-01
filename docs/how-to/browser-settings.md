@@ -24,11 +24,15 @@ Change preferences, prepare offline assets, back up game saves, and manage local
 
 1. Open **Settings** from the navigation bar, or **Menu** → **Settings** at the bottom-right on a phone.
 2. Change the settings you want. Select the information button beside any setting to read what it does.
-3. **Theme**, **Accent**, **Emulator**, **Your server**, **Optional ROM databases**, and the **Advanced** toggle save immediately. Everything else saves when you select **Save** (or select **Defaults** to restore starting values).
+3. Every change saves as you make it. A field marked as not valid keeps its last saved value.
+
+To restore starting values, select **Defaults** and confirm. **Emulator** and **Your server** settings stay as they are.
 
 On phones, leave Settings with bottom-right **Close**, a right swipe from the left edge, or your browser's back gesture.
 
 <a id="open-a-section-on-a-phone"></a>
+
+Select a group under **Settings** at the side, or along the top on a phone. That jumps to the group.
 
 On a computer, **Offline app** and **Saves & storage** sit beside Settings, and **Find** is in the top bar. On a phone, **Menu** holds separate entries for **Settings**, **Offline** (opens **Offline app**), **Storage** (opens **Saves & storage**), and **Find**.
 
@@ -60,7 +64,7 @@ Apart from **Enable alpha tools**, no setting hides or unlocks a feature. The Sa
 
 ## Prepare for offline use
 
-1. While online, confirm **Keep an offline copy** is on in **Settings** (it starts on). If you turned it off, enable it and select **Save**. If your browser's data-saver mode is on, open **Offline app** (on a phone, **Menu** → **Offline**) and select **Download offline copy**.
+1. While online, confirm **Keep an offline copy** is on in **Settings** (it starts on). If you turned it off, enable it. If your browser's data-saver mode is on, open **Offline app** (on a phone, **Menu** → **Offline**) and select **Download offline copy**.
 2. Wait for the app's offline download to finish.
 3. Reopen **Settings** and select the **Optional ROM databases** you need. These choices download immediately.
 
@@ -111,7 +115,7 @@ If the error keeps coming back for the same file, use the native [command-line i
 
 rom-weaver matches each save to the exact game file using its SHA-1 digital fingerprint, not its filename. Renaming a file keeps your save, while patching, trimming, or using a different copy creates a new file that will not see the old save. PlayStation, Saturn, and GameCube discs share a **Save ID** across formats instead.
 
-1. Load the ROM in the Emulator. The panel above the player shows its filename and SHA-1, or its **Save ID** for a disc.
+1. Load the ROM in the Emulator. Open **Checks** on the card above the player. It shows the SHA-1, or the **Save ID** for a disc.
 2. Open **Settings**, then **Saves & storage** (on a phone, **Menu** → **Storage**). Compare that value with each save's ROM fingerprint.
 3. If no fingerprint matches, load the exact ROM you played before, or [import the save](emulator-saves-browser.md#export-and-restore-a-save) using the value shown for the ROM you load now.
 

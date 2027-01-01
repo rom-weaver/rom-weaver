@@ -157,14 +157,10 @@ These alternate names invoke the same command or option:
 | --- | --- |
 | `rom-weaver probe` | `rom-weaver inspect` |
 | `rom-weaver database ...` | `rom-weaver identify database ...` |
-| `rom-weaver weave create/parse/schema` | `rom-weaver bundle create/parse/schema` |
-| `--weave`, `--emit-weave` | `--bundle`, `--emit-bundle` |
-| `--weave-rom`, `--no-weave-rom` | `--bundle-rom`, `--no-bundle-rom` |
-| `rom-weaver patch apply --input ...` | `rom-weaver weave --input ...`, `rom-weaver patch weave --input ...` |
 | `trim --revert` | `trim --untrim`, `trim --restore` |
 | `trim --revert-marker` | `trim --reversible` |
 
-The legacy top-level `weave` apply spelling requires flags, such as `weave --input game.sfc --patch fix.ips`. `weave --help` lists recipe subcommands; `weave create`, `weave parse`, and `weave schema` manage recipes.
+`weave create`, `weave parse`, and `weave schema` manage weave recipes. `patch apply` applies one.
 
 Format names have alternates too, accepted anywhere `--format` is: `7zip` for `7z`, `3ds` for `z3ds` (except on `convert`, where `3ds` is the uncompressed image), `xdelta3` for `xdelta`, `bsdiff` for `bdf`, and more. The [format tables](formats.md) list every one.
 
@@ -186,7 +182,7 @@ Native human stdout contains only requested results. An explicit file output is 
 
 When rom-weaver infers an output name or writes additional files, it prints those names.
 
-On an interactive stderr, a line that already states the result, such as `patch apply: wrote PATH`, replaces the `COMMAND: complete` line. Each of these lines spells a command group and its subcommand with a space, as in `patch apply`. An alias prints its canonical name, such as `weave create` for `bundle create`.
+On an interactive stderr, a line that already states the result, such as `patch apply: wrote PATH`, replaces the `COMMAND: complete` line. Each of these lines spells a command group and its subcommand with a space, as in `patch apply`. An alias prints its canonical name, such as `probe` for `inspect`.
 
 `--help` wraps to the terminal width, up to 100 columns. When stdout is not a terminal, help keeps its source line breaks.
 
@@ -242,7 +238,7 @@ With `--json`, the catalog object keeps `containers`, `patches`, and `codecs`, n
 Native `extract`, `compress`, and `convert` accept `-` as an input path or as `--output`. These native commands also accept `--output -`:
 
 - `patch create`
-- `patch apply`, including the legacy `weave --input` and `patch weave` spellings
+- `patch apply`
 - `weave create`
 - `trim`
 - `save create`, `save set`, and `save convert`
@@ -506,10 +502,10 @@ Native builds only; the browser build reports them as unsupported. Every subcomm
 | `status` | List the installed pack files: slug, format, size, and sha256. |
 | `path` | Print the identify database directory. |
 | `remove <SYSTEM>` | Remove one system's installed packs and cheat shards from the user database directory. |
-| `install-all` | Install the default database for this rom-weaver version. The same as [`setup`](#setup), with the same flags. |
-| `install-group <GROUP> [--from <ARCHIVE>]` | Download or import one optional pack group: `optional-arcade`, `optional-computers`, `optional-engines`, `optional-mobile`, or `optional-extended`. |
-| `import-redump <ZIP>` | Build a pack from a local Redump DAT ZIP. |
-| `install <SYSTEM> \| --all [--from <ZIP>]` | Install one Redump system pack, or every platform in the dump with `--all`. Without `--from`, download the DAT from Redump. |
+| `install <SYSTEM> [--from <ZIP>]` | Install one Redump system pack, from a download or a local Redump DAT ZIP. |
+| `install --from <ZIP>` | Install a pack for every system in a local Redump DAT ZIP. |
+| `install --all` | Download and install the pack of every Redump system. With `--from`, the same as `install --from` alone. |
+| `install <GROUP> [--from <ARCHIVE>]` | Install one optional pack group, from a download or a local archive: `optional-arcade`, `optional-computers`, `optional-engines`, `optional-mobile`, or `optional-extended`. |
 | `update [SYSTEM] [--from <ZIP>]` | Update one or all installed Redump packs. Without `--from`, download current DAT files. |
 
 `status` includes raw packs in the database directory and compressed packs under `full-v1/packs/`. Size and SHA-256 describe the stored file bytes, including compression. When both copies exist for one slug, the raw pack takes precedence. `remove` deletes both copies and their cheat shards; it does not delete data packaged beside the executable.
@@ -518,7 +514,7 @@ Each optional pack records its release and sha256 in `index.json`. The CLI uses 
 
 Lookup leaves installed files in place.
 
-These subcommands change the database: `install-all`, `install-group`, `import-redump`, `install`, `update`, and `remove`. Each prints one line on stderr that says what it did. `-q` hides it. An import that leaves out games over the size limits of a pack also warns with their count, which JSON reports in `details.skipped_over_caps`.
+[`setup`](#setup) installs the default database. These subcommands change it afterwards: `install`, `update`, and `remove`. Each prints one line on stderr that says what it did. `-q` hides it. An import that leaves out games over the size limits of a pack also warns with their count, which JSON reports in `details.skipped_over_caps`.
 
 `<SYSTEM>` is a canonical platform name or alias. Platforms that OpenGood covers stay built in and do not install from Redump.
 
@@ -649,7 +645,7 @@ The directory layout is in [Cheat database reference](cheat-database.md). The re
 
 ## Patching
 
-The flags shared by `patch apply` (also spelled `patch weave` or legacy `weave --input`) and `patch validate`. The task-shaped recipes live in [Apply patches from the CLI](../how-to/cli-apply.md).
+The flags shared by `patch apply` and `patch validate`. The task-shaped recipes live in [Apply patches from the CLI](../how-to/cli-apply.md).
 
 Under `Basic`, `patch apply --help` puts the common `--input`, `--patch`, and `--output` task first. The complete list uses the `Basic`, `Archives and weaves`, `Checksums`, `Compatibility`, `Cheats`, and `Performance` headings.
 
@@ -868,7 +864,7 @@ When every recorded cheat is `optional` and none resolves, a weave with no patch
 
 `weave parse` names each cheat and whether it is optional. JSON reports expose both `details.weave` and `details.bundle`; creation reports expose both `details.weave_create` and `details.bundle_create`.
 
-Recipe and output-path fields retain their bundle aliases. Command identifiers and validation codes retain their published `bundle` spellings. Legacy command, flag, Rust, and TypeScript names remain available.
+Recipe and output-path fields retain their bundle aliases. Command identifiers and validation codes retain their published `bundle` spellings. Legacy Rust and TypeScript names remain available. The command line accepts only the `weave` names.
 
 `weave parse` accepts archive selection options for packaged weaves. A plain JSON recipe references paths and has no archive members to unpack.
 
@@ -964,8 +960,8 @@ To change the byte order of an N64 ROM, use [`convert`](#convert) with a `.z64`,
 | `-i`, `--input PATH` | A disc file, or an MSU-1 folder, ZIP, `.msu1` archive, `.msu` file, or `.pcm` track. Repeat for each. |
 | `--rom ROM` | Name the files after this ROM, without its ROM or disc image extension. Any other dot stays, so `Hack v1.2` keeps its name. For a ROM in a `.zip`, `.zipx`, or `.7z` file, both extensions are dropped, so `Game (Hack).sfc.zip` gives `Game (Hack)`. |
 | `--name NAME` | The new name. Overrides the `--rom` name. On Windows it cannot contain `:`. |
-| `-o`, `--output DIR` | The folder the files go in. Without it, each file stays in its own folder. |
-| `--mode MODE` | `move` (default), `copy`, or `hardlink`. |
+| `-o`, `--output DIR` | The folder to copy the renamed files into. Without it, each file is renamed in its own folder. |
+| `--mode MODE` | `move`, `copy`, or `hardlink`. The default is `copy` with `--output` and `move` without it, as for [`playlist`](#playlist). |
 | `--playlist` | Also write `<name>.m3u` beside the renamed discs, or in `--output`. Discs only. Discs in different folders need `--output`. |
 | `--force` | Replace files that already have the new names, except an [unlisted track](#unlisted-tracks). |
 | `--dry-run` | List each old and new name without changing them. A ZIP or `.msu1` input is unpacked to a temporary folder. |
@@ -974,7 +970,7 @@ Discs are numbered and renamed as [`playlist --rename`](#playlist) does: `<name>
 
 All names are checked before any file changes. A failed or cancelled run puts every file back. If a deleted original cannot be restored, its new file stays. A second Ctrl-C before the changes are made stops at once. Originals can then be left beside their old names with `.rw-aside-` in the name. A move that cannot delete an original fails the same way. A file that already has a new name stops the command without `--force`, and a file that takes a new name during the run stops it even with `--force`. Once every change is made, Ctrl-C no longer undoes them: the command lists the files and exits with code 130.
 
-`copy` and `hardlink` leave the originals, so they never replace one. A rewritten sheet is always a new file, never a link. A ZIP or `.msu1` input needs `--mode copy`. `hardlink` fails across filesystems. `move` across filesystems copies each file, compares the copy, and then deletes the original. `move` needs permission to delete each original. It does not take a symlinked `.cue` or `.gdi`, or a relative symlink to another folder, where it would break; use `--mode copy`. `hardlink` of a symlink links the file it points to.
+`copy` and `hardlink` leave the originals, so they never replace one. A rewritten sheet is always a new file, never a link. A ZIP or `.msu1` input can only be copied. Without `--output`, it needs `--mode copy`. `hardlink` fails across filesystems. `move` across filesystems copies each file, compares the copy, and then deletes the original. `move` needs permission to delete each original. It does not take a symlinked `.cue` or `.gdi`, or a relative symlink to another folder, where it would break; use `--mode copy`. `hardlink` of a symlink links the file it points to.
 
 An MSU-1 pack renamed without `--output` stays in its folder. If `--rom` is in another folder, the command warns that emulators will not find the pack.
 

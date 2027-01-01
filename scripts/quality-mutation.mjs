@@ -139,7 +139,9 @@ export function mutationArgs({
   if (diff) args.push("--in-diff", diff);
   if (shard) {
     parseShard(shard);
-    args.push("--shard", shard);
+    // Consecutive ranges put all of one slow crate in one shard, which then ran past 4 hours.
+    // Dealing the mutants out one at a time gives every shard a share of each crate.
+    args.push("--shard", shard, "--sharding", "round-robin");
   }
   if (list) args.push("--list", "--json");
   return args;

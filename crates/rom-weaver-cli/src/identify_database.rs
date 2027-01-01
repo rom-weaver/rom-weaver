@@ -1,6 +1,6 @@
 //! The installed identify database: the per-user pack directory, its platform
 //! catalog, and lazy pack loading. It also covers the `database` subcommands
-//! (list, status, path, remove, import-redump, install-all, install-group, install, update).
+//! (list, status, path, remove, install, update).
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -881,9 +881,6 @@ pub(super) fn remove_replaced_packs(database_dir: &Path, slugs: &[String]) -> Re
 /// run both check before any work.
 pub(super) fn identify_database_input(command: &IdentifyDatabaseCommands) -> Option<&Path> {
     match command {
-        IdentifyDatabaseCommands::ImportRedump(args) => Some(&args.input),
-        IdentifyDatabaseCommands::InstallAll(args) => args.from.as_deref(),
-        IdentifyDatabaseCommands::InstallGroup(args) => args.from.as_deref(),
         IdentifyDatabaseCommands::Install(args) => args.from.as_deref(),
         IdentifyDatabaseCommands::Update(args) => args.from.as_deref(),
         IdentifyDatabaseCommands::List(_)
@@ -898,9 +895,10 @@ pub(super) fn identify_database_input(command: &IdentifyDatabaseCommands) -> Opt
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) fn validate_identify_database_args(command: &IdentifyDatabaseCommands) -> Result<()> {
     match command {
-        IdentifyDatabaseCommands::InstallGroup(args) => {
-            super::identify_builtin::validate_group_id(&args.group)
-        }
+        IdentifyDatabaseCommands::Install(args) => match args.group() {
+            Some(group) => super::identify_builtin::validate_group_id(group),
+            None => Ok(()),
+        },
         _ => Ok(()),
     }
 }
@@ -970,11 +968,6 @@ impl CliApp {
             IdentifyDatabaseCommands::Status(args) => identify_database_status(*args),
             IdentifyDatabaseCommands::Path(args) => identify_database_path(*args),
             IdentifyDatabaseCommands::Remove(args) => identify_database_remove(*args),
-            IdentifyDatabaseCommands::ImportRedump(args) => identify_database_import_redump(*args),
-            IdentifyDatabaseCommands::InstallAll(args) => {
-                full_database_report(*args, "database", "install-all")
-            }
-            IdentifyDatabaseCommands::InstallGroup(args) => identify_database_install_group(*args),
             IdentifyDatabaseCommands::Install(args) => identify_database_install(*args),
             IdentifyDatabaseCommands::Update(args) => identify_database_update(*args),
         }
@@ -1098,7 +1091,7 @@ impl CliApp {
         }
         #[cfg(not(target_arch = "wasm32"))]
         {
-            let report = self.run_setup_inner(command).unwrap_or_else(|error| {
+            let report = install_full_database(command).unwrap_or_else(|error| {
                 OperationReport::failed_with_error(
                     OperationFamily::Command,
                     Some("setup".to_string()),
@@ -1110,21 +1103,11 @@ impl CliApp {
             self.finish("setup", report)
         }
     }
-
-    #[cfg(not(target_arch = "wasm32"))]
-    fn run_setup_inner(&self, command: SetupCommand) -> Result<OperationReport> {
-        full_database_report(command, "setup", "setup")
-    }
 }
 
-/// Install the full identify database unless one is in place, and report it. `setup` and
-/// `database install-all` share this, and differ only in how the report names them.
+/// Install the full identify database unless one is in place, and report it.
 #[cfg(not(target_arch = "wasm32"))]
-fn full_database_report(
-    command: SetupCommand,
-    format: &str,
-    stage: &str,
-) -> Result<OperationReport> {
+fn install_full_database(command: SetupCommand) -> Result<OperationReport> {
     let SetupCommand {
         database_dir,
         from,
@@ -1160,15 +1143,12 @@ fn full_database_report(
             (packs, format!("installed {packs} identify pack(s)"), true)
         }
     };
-    debug!(
-        format,
-        packs, installed_now, "full identify database is in place"
-    );
+    debug!(packs, installed_now, "full identify database is in place");
 
     let mut report = OperationReport::succeeded(
         OperationFamily::Command,
-        Some(format.to_string()),
-        stage,
+        Some("setup".to_string()),
+        "setup",
         label,
         Some(100.0),
         None,
@@ -1342,82 +1322,61 @@ fn identify_database_remove(args: IdentifyDatabaseSystemCommand) -> Result<Opera
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn identify_database_import_redump(args: IdentifyDatabaseImportCommand) -> Result<OperationReport> {
-    let provider = IdentifyPackProvider::new(args.directory.database_dir)?;
-    let (imported, skipped, over_caps) =
-        import_redump_dat(&args.input, provider.database_dir(), None)?;
-    Ok(import_report(
-        provider.database_dir(),
-        &imported,
-        &skipped,
-        over_caps,
-    ))
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-fn identify_database_install_group(args: IdentifyDatabaseGroupCommand) -> Result<OperationReport> {
-    let provider = IdentifyPackProvider::new(args.directory.database_dir)?;
-    let count = super::identify_builtin::install_group(
-        provider.database_dir(),
-        &args.group,
-        args.from.as_deref(),
-    )?;
+fn install_optional_group(
+    provider: &IdentifyPackProvider,
+    group: &str,
+    from: Option<&Path>,
+) -> Result<OperationReport> {
+    let count = super::identify_builtin::install_group(provider.database_dir(), group, from)?;
     let mut report = OperationReport::succeeded(
         OperationFamily::Command,
         Some("database".to_string()),
         "install-group",
-        format!(
-            "installed {count} identify pack(s) from group `{}`",
-            args.group
-        ),
+        format!("installed {count} identify pack(s) from group `{group}`"),
         Some(100.0),
         None,
     );
     report.details = Some(json!({
         "database_dir": provider.database_dir().to_string_lossy(),
-        "group": args.group,
+        "group": group,
         "packs": count,
         "version": env!("CARGO_PKG_VERSION"),
     }));
     Ok(report)
 }
 
+/// `database install`: an optional group, or Redump packs from a download or a local ZIP. A ZIP
+/// without a system name installs every system in it, as `--all` does.
 #[cfg(not(target_arch = "wasm32"))]
 fn identify_database_install(args: IdentifyDatabaseInstallCommand) -> Result<OperationReport> {
-    let provider = IdentifyPackProvider::new(args.directory.database_dir)?;
-    if let Some(from) = args.from {
-        let only_platform = if args.all {
-            None
-        } else if let Some(system) = args.system.as_deref() {
-            Some(resolve_install_platform(&provider, system)?)
-        } else {
-            return Err(RomWeaverError::usage(
-                "pass a system name or --all to `database install`",
-            ));
-        };
-        let (imported, skipped, over_caps) =
-            import_redump_dat(&from, provider.database_dir(), only_platform.as_deref())?;
-        return Ok(import_report(
-            provider.database_dir(),
-            &imported,
-            &skipped,
-            over_caps,
-        ));
+    let provider = IdentifyPackProvider::new(args.directory.database_dir.clone())?;
+    if let Some(group) = args.group() {
+        return install_optional_group(&provider, group, args.from.as_deref());
     }
-    let platforms: Vec<String> = if args.all {
-        REDUMP_SYSTEMS
-            .iter()
-            .map(|(name, _)| (*name).to_string())
-            .collect()
-    } else if let Some(system) = args.system {
-        vec![resolve_install_platform(&provider, &system)?]
-    } else {
-        return Err(RomWeaverError::usage(
-            "pass a system name or --all to `database install`",
-        ));
+    let platform = args
+        .system
+        .as_deref()
+        .map(|system| resolve_install_platform(&provider, system))
+        .transpose()?;
+    trace!(?platform, all = args.all, from = ?args.from, "installing Redump packs");
+    let (imported, skipped, over_caps) = match (&args.from, platform) {
+        (Some(from), platform) => {
+            import_redump_dat(from, provider.database_dir(), platform.as_deref())?
+        }
+        (None, Some(platform)) => download_and_import_redump(&[platform], provider.database_dir())?,
+        (None, None) if args.all => {
+            let every: Vec<String> = REDUMP_SYSTEMS
+                .iter()
+                .map(|(name, _)| (*name).to_string())
+                .collect();
+            download_and_import_redump(&every, provider.database_dir())?
+        }
+        (None, None) => {
+            return Err(RomWeaverError::usage(
+                "pass a system name or --all to `database install`, a pack group, or a ZIP with --from",
+            ));
+        }
     };
-    let (imported, skipped, over_caps) =
-        download_and_import_redump(&platforms, provider.database_dir())?;
     Ok(import_report(
         provider.database_dir(),
         &imported,

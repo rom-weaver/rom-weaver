@@ -1,7 +1,7 @@
 diff --git a/libarchive/archive_string.c b/libarchive/archive_string.c
 --- a/libarchive/archive_string.c
 +++ b/libarchive/archive_string.c
-@@ -1710,6 +1710,16 @@
+@@ -1744,6 +1744,16 @@
  		return (NULL);
  	}
  

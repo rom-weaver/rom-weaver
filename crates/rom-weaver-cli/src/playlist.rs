@@ -1483,11 +1483,8 @@ fn checked_mode(args: &PlaylistCommand, kind: PlaylistOutput) -> Result<Transfer
     }
     // A folder output leaves the originals unless asked to move them. The browser's engine run
     // keeps moving within the directory it staged.
-    let default = if kind == PlaylistOutput::Folder && !cfg!(target_arch = "wasm32") {
-        TransferMode::Copy
-    } else {
-        TransferMode::Move
-    };
+    let copies = kind == PlaylistOutput::Folder && !cfg!(target_arch = "wasm32");
+    let default = TransferMode::default_for(copies);
     Ok(args.mode.unwrap_or(default))
 }
 

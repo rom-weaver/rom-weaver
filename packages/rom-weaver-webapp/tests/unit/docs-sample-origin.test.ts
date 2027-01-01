@@ -7,7 +7,7 @@ const PREVIEW = "https://pr-225.rom-weaver-preview.pages.dev/";
 
 const GUIDE = `<pre tabindex="0"><code class="language-bash">curl --fail --location --output first-weave.zip \\
   ${PRODUCTION}/first-weave.zip
-rom-weaver weave --input first-weave.zip --output woven.bin --no-compress
+rom-weaver patch apply --input first-weave.zip --output woven.bin --no-compress
 </code></pre>
 <p>Open the <a href="/weave?weave=first-weave.zip">practice run</a> on ${PRODUCTION}.</p>
 <pre tabindex="0"><code class="language-bash">rom-weaver --help

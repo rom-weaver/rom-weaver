@@ -6,7 +6,7 @@ import {
   readPlayerPreferences,
 } from "./emulator-state-slots.ts";
 import { bytesEqual } from "../../lib/bytes-equal.ts";
-import { createLogger } from "../../lib/logging.ts";
+import { createLogger, logStep } from "../../lib/logging.ts";
 
 /**
  * The EmulatorJS document bridge sends state and in-game save (SRAM) bytes to this store through save/load callbacks.
@@ -2411,7 +2411,17 @@ const registerEmulatorSaveSyncObserver = (observer: (event: EmulatorSaveSyncEven
   };
 };
 
+const SAVE_STEPS: Record<EmulatorSaveSyncEvent["kind"], string> = {
+  adopted: "moved a save to its shared ID",
+  sram: "stored the in-game save",
+  "sram-conflict": "stored the in-game save as a second copy",
+  "sram-removed": "removed the in-game save",
+  state: "stored a save state",
+  "state-deleted": "deleted a save state",
+};
+
 const notifySaveSync = (event: EmulatorSaveSyncEvent): void => {
+  logStep("emulator", SAVE_STEPS[event.kind], "data" in event ? { size: event.data.byteLength } : undefined);
   for (const observer of saveSyncObservers) {
     try {
       observer(event);
@@ -2683,9 +2693,14 @@ const handleSaveMessage = async (event: MessageEvent<unknown>, session: Emulator
     await sendResumeState(session);
   }
   if (kind === "request-load-state") {
-    await answerSaveRequest(session, "load-state", {
-      slot: isStateSlot(event.data.slot) ? event.data.slot : undefined,
-    });
+    const slot = isStateSlot(event.data.slot) ? event.data.slot : undefined;
+    try {
+      await answerSaveRequest(session, "load-state", { slot });
+    } catch (error) {
+      // The load hotkey waits for an answer, and an empty one would say that the slot is empty.
+      postToSession(session, { gameId: session.gameId, kind: "load-failed", slot, source: MESSAGE_SOURCE });
+      throw error;
+    }
   }
 };
 

@@ -9,9 +9,9 @@ pub use libc::mode_t;
 #[cfg(windows)]
 pub type mode_t = ::std::os::raw::c_ushort;
 
-pub const ARCHIVE_VERSION_NUMBER: i32 = 3008007;
-pub const ARCHIVE_VERSION_ONLY_STRING: &[u8; 6] = b"3.8.7\0";
-pub const ARCHIVE_VERSION_STRING: &[u8; 17] = b"libarchive 3.8.7\0";
+pub const ARCHIVE_VERSION_NUMBER: i32 = 3008012;
+pub const ARCHIVE_VERSION_ONLY_STRING: &[u8; 7] = b"3.8.12\0";
+pub const ARCHIVE_VERSION_STRING: &[u8; 18] = b"libarchive 3.8.12\0";
 pub const ARCHIVE_EOF: i32 = 1;
 pub const ARCHIVE_OK: i32 = 0;
 pub const ARCHIVE_RETRY: i32 = -10;
@@ -33,6 +33,7 @@ pub const ARCHIVE_FILTER_LZOP: i32 = 11;
 pub const ARCHIVE_FILTER_GRZIP: i32 = 12;
 pub const ARCHIVE_FILTER_LZ4: i32 = 13;
 pub const ARCHIVE_FILTER_ZSTD: i32 = 14;
+pub const ARCHIVE_FILTER_B64: i32 = 15;
 pub const ARCHIVE_COMPRESSION_NONE: i32 = 0;
 pub const ARCHIVE_COMPRESSION_GZIP: i32 = 1;
 pub const ARCHIVE_COMPRESSION_BZIP2: i32 = 2;
@@ -44,6 +45,7 @@ pub const ARCHIVE_COMPRESSION_UU: i32 = 7;
 pub const ARCHIVE_COMPRESSION_RPM: i32 = 8;
 pub const ARCHIVE_COMPRESSION_LZIP: i32 = 9;
 pub const ARCHIVE_COMPRESSION_LRZIP: i32 = 10;
+pub const ARCHIVE_COMPRESSION_B64: i32 = 15;
 pub const ARCHIVE_FORMAT_BASE_MASK: i32 = 16711680;
 pub const ARCHIVE_FORMAT_CPIO: i32 = 65536;
 pub const ARCHIVE_FORMAT_CPIO_POSIX: i32 = 65537;

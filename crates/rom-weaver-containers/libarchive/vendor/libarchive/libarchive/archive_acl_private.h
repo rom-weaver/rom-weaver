@@ -27,10 +27,14 @@
 #define ARCHIVE_ACL_PRIVATE_H_INCLUDED
 
 #ifndef __LIBARCHIVE_BUILD
+#ifndef __LIBARCHIVE_TEST
 #error This header is only to be used internally to libarchive.
+#endif
 #endif
 
 #include "archive_string.h"
+
+#define	ARCHIVE_ACL_MAX_ENTRIES	16384
 
 struct archive_acl_entry {
 	struct archive_acl_entry *next;
@@ -44,7 +48,9 @@ struct archive_acl_entry {
 struct archive_acl {
 	mode_t		mode;
 	struct archive_acl_entry	*acl_head;
+	struct archive_acl_entry	*acl_tail;
 	struct archive_acl_entry	*acl_p;
+	size_t		 acl_entry_count;
 	int		 acl_state;	/* See acl_next for details. */
 	wchar_t		*acl_text_w;
 	char		*acl_text;

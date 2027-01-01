@@ -1,6 +1,7 @@
 import { ArrowLeft } from "lucide-react";
 import { type CSSProperties, type Ref, type RefCallback, type RefObject, useRef, useState } from "react";
 import {
+  createDefaultEmulatorSettingsStore,
   EMULATOR_SYSTEMS,
   resolveEmulatorSettings,
   resolveInheritedControls,
@@ -33,13 +34,14 @@ import { useCloseConfirm } from "./emulator-close-confirm.tsx";
 import { EmulatorPlayerBar } from "./emulator-player-bar.tsx";
 import { padSystem, type PadSystem } from "./emulator-pad-layouts.ts";
 import { PlayerToastView, useIsToastBehindMenu, type usePlayerToast } from "./emulator-player-toast.tsx";
-import { PlayerTitleRow } from "./emulator-player-title.tsx";
+import { PlayerHeading } from "./emulator-player-title.tsx";
 import type { EmulatorSessionEntry } from "./emulator-session-store.ts";
 import type { useStoppedGame } from "./emulator-stopped-game.ts";
 import { StoppedView } from "./emulator-stopped-view.tsx";
 import { useRomWeaverSettings } from "./settings-context.tsx";
 import { PlayerPlaceholder } from "./emulator-test-view-parts.tsx";
 import { usePlayerMenu } from "./use-player-menu.ts";
+import { useStartupRecovery } from "./use-startup-recovery.ts";
 
 const THEME_COLORS = {
   dark: { backgroundColor: "#13120f", backgroundInk: "#edf0f5" },
@@ -212,8 +214,10 @@ type EmulatorPlayerProps = {
   playerToast: ReturnType<typeof usePlayerToast>;
   pseudoFullscreen: boolean;
   registerFrame: RefCallback<HTMLIFrameElement>;
+  /** Where the game card above the player shows when the game was last saved. */
+  saveAgeSlot: HTMLElement | null;
   savePreviewRevision: number;
-  /** The element that goes fullscreen: the title, the game picture and the player bar. */
+  /** The element that goes fullscreen: the game picture, the player bar and, in fullscreen, the title. */
   shellRef: RefObject<HTMLDivElement | null>;
   stoppedGame: ReturnType<typeof useStoppedGame>;
   storageEnabled: boolean;
@@ -221,7 +225,7 @@ type EmulatorPlayerProps = {
 };
 
 /**
- * The player: its title, the picture and whatever lies over it, and the controls. The whole of it goes fullscreen.
+ * The player: the picture and whatever lies over it, and the controls. The whole of it goes fullscreen, with a title.
  * Where the browser has no fullscreen, a dialog stands in for it. It stays mounted while the game restarts or is
  * stopped, so fullscreen does too.
  */
@@ -245,6 +249,7 @@ const EmulatorPlayer = ({
   playerToast,
   pseudoFullscreen,
   registerFrame,
+  saveAgeSlot,
   savePreviewRevision,
   shellRef,
   stoppedGame,
@@ -256,11 +261,29 @@ const EmulatorPlayer = ({
   const emulatorSettings = useEmulatorSettings();
   const wii = isWiiPlatform(game.platform);
   const checksum = identity.checksum || game.checksum || "";
-  const resolvedSettings = resolveEmulatorSettings(emulatorSettings, {
-    core,
-    sha1: checksum,
-    system: padSystem(core, wii),
+  const settingsTarget = { core, sha1: checksum, system: padSystem(core, wii) };
+  const userSettings = resolveEmulatorSettings(emulatorSettings, settingsTarget);
+  const attempt = useStartupRecovery({
+    // Public bug reports include this log, so it has no file name or cheat text.
+    details: { core, settings: { ...userSettings, cheats: userSettings.cheats.length } },
+    iframeRef,
+    playerKey,
+    saveId: identity.saveId,
+    showToast: playerToast.showToast,
   });
+  // The last try leaves out the stored settings without changing them.
+  const settingsStore = attempt === 2 ? createDefaultEmulatorSettingsStore() : emulatorSettings;
+  // Sound stays as the user left it. Sound cannot stop a game.
+  // A muted game MUST NOT turn loud.
+  const resolvedSettings =
+    attempt === 2
+      ? {
+          ...resolveEmulatorSettings(settingsStore, settingsTarget),
+          muted: userSettings.muted,
+          volume: userSettings.volume,
+        }
+      : userSettings;
+  const launchKey = `${playerKey}:${attempt}`;
   const language = emulatorLanguage(uiSettings);
   // No player while the game is stopped, or while its stop state is looked up.
   const mounted = !(stoppedGame.checking || stoppedGame.stopped);
@@ -275,10 +298,10 @@ const EmulatorPlayer = ({
       gameUrl,
       language,
       msu1Files,
-      playerKey,
+      playerKey: launchKey,
       resolved: resolvedSettings,
       saveId: identity.saveId,
-      settingsStore: emulatorSettings,
+      settingsStore,
       wii,
     },
     mounted,
@@ -327,9 +350,11 @@ const EmulatorPlayer = ({
         )}
         ref={shellRef}
       >
-        <PlayerTitleRow
+        <PlayerHeading
+          fullscreen={fullscreen}
           onOpenSaves={() => menuState.open("menu", "save")}
           saveId={identity.saveId}
+          saveAgeSlot={saveAgeSlot}
           hasSaveList={coreKeepsSaveList(core)}
           system={game.platform || core.toUpperCase()}
           title={game.fileName}
@@ -347,7 +372,7 @@ const EmulatorPlayer = ({
               <iframe
                 allow="autoplay; fullscreen; gamepad"
                 allowFullScreen
-                key={playerKey}
+                key={launchKey}
                 // The view can be hidden before the player exists to hear about it.
                 onLoad={onFrameLoad}
                 ref={registerFrame}

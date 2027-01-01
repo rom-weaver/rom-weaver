@@ -1,7 +1,7 @@
 diff --git a/libarchive/archive_read_support_format_zip.c b/libarchive/archive_read_support_format_zip.c
 --- a/libarchive/archive_read_support_format_zip.c
 +++ b/libarchive/archive_read_support_format_zip.c
-@@ -1041,7 +1041,11 @@
+@@ -1389,7 +1389,11 @@
  
  	/* Windows archivers sometimes use backslash as the directory
  	 * separator. Normalize to slash. */
@@ -13,7 +13,7 @@ diff --git a/libarchive/archive_read_support_format_zip.c b/libarchive/archive_r
  	    (wp = archive_entry_pathname_w(entry)) != NULL) {
  		if (wcschr(wp, L'/') == NULL && wcschr(wp, L'\\') != NULL) {
  			size_t i;
-@@ -1084,7 +1088,10 @@
+@@ -1432,7 +1436,10 @@
  
  	/* Make sure directories end in '/' */
  	if ((zip_entry->mode & AE_IFMT) == AE_IFDIR) {

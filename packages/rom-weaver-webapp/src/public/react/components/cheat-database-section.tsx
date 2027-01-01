@@ -856,12 +856,12 @@ const CheatStackNotices = ({
 }) => (
   <>
     {patchError ? (
-      <Notice id="rom-weaver-cheat-patch-error" level="error" onDismiss={onDismissPatchError}>
+      <Notice copyDetails id="rom-weaver-cheat-patch-error" level="error" onDismiss={onDismissPatchError}>
         {patchError}
       </Notice>
     ) : null}
     {classificationError ? (
-      <Notice id="rom-weaver-cheat-classify-error" level="error">
+      <Notice copyDetails id="rom-weaver-cheat-classify-error" level="error">
         {classificationError}
       </Notice>
     ) : null}
@@ -871,7 +871,7 @@ const CheatStackNotices = ({
       </Notice>
     ) : null}
     {loadErrorMessage ? (
-      <Notice id="rom-weaver-cheat-load-error" level="error">
+      <Notice copyDetails id="rom-weaver-cheat-load-error" level="error">
         {loadErrorMessage}
       </Notice>
     ) : null}

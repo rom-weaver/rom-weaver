@@ -112,7 +112,6 @@ rom-weaver probe --input game.chd --json
 
 Some commands and flags have alternate names:
 
-- `rom-weaver weave --input ...` is a compatibility spelling of `patch apply`. `weave create`, `weave parse`, and `weave schema` manage weave recipes.
 - `inspect` is an alias for `probe`.
 - `trim --untrim` and `trim --restore` are aliases for `trim --revert`.
 

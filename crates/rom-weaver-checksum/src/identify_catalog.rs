@@ -418,6 +418,28 @@ mod tests {
     }
 
     #[test]
+    fn entries_with_one_pack_or_one_name_are_the_same_platform() {
+        let entry = |canonical: &str, aliases: &[&str], slug: &str| {
+            serde_json::from_value::<IdentifyPlatformCatalogEntry>(platform_json(
+                canonical, aliases, slug,
+            ))
+            .expect("entry parses")
+        };
+        let playstation = entry("Sony PlayStation", &["psx"], "sony-playstation");
+        let same_pack = entry("PS One", &["ps1"], "sony-playstation");
+        let same_name = entry("PlayStation", &["PSX"], "playstation");
+        let other = entry("Sega Saturn", &["saturn"], "sega-saturn");
+        for (left, right, same) in [
+            (&playstation, &same_pack, true),
+            (&playstation, &same_name, true),
+            (&playstation, &other, false),
+        ] {
+            assert_eq!(left.is_same_platform(right), same, "{left:?} {right:?}");
+            assert_eq!(right.is_same_platform(left), same, "{right:?} {left:?}");
+        }
+    }
+
+    #[test]
     fn rejects_wrong_format_string() {
         let bytes = serde_json::to_vec(&serde_json::json!({
             "format": "rom-weaver-identify-catalog-v2",

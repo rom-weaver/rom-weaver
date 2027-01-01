@@ -1029,9 +1029,8 @@ pub(super) fn write_save_output(path: &Path, bytes: &[u8], force: bool) -> Resul
                     RomWeaverError::io_path(rom_weaver_core::IoOp::Write, path, backup_error)
                 })?;
                 if let Err(install_error) = fs::rename(&staged, path) {
-                    let _ = fs::rename(&backup, path);
-                    return Err(RomWeaverError::io_path(
-                        rom_weaver_core::IoOp::Write,
+                    return Err(super::path_access::restore_backup(
+                        &backup,
                         path,
                         install_error,
                     ));

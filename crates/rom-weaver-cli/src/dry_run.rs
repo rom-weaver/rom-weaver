@@ -127,7 +127,7 @@ impl CliApp {
                 let output = (args.output.as_path(), args.common.force);
                 Some(self.plan_header_tool_dry_run(command, &args.input, None, output))
             }
-            Commands::Setup(args) => Some(self.plan_full_database_dry_run("setup", args)),
+            Commands::Setup(args) => Some(self.plan_setup_dry_run(args)),
             Commands::Identify(args) => Some(self.plan_identify_dry_run(args)),
             Commands::Database(command) => Some(self.plan_database_dry_run(command)),
             Commands::Playlist(args) => Some(self.plan_playlist_dry_run(args)),
@@ -1063,8 +1063,8 @@ impl CliApp {
         self.finish(command, report)
     }
 
-    /// Plans `setup` and `database install-all`, which do the same work.
-    fn plan_full_database_dry_run(&self, command: &str, args: &SetupCommand) -> AppRunOutcome {
+    fn plan_setup_dry_run(&self, args: &SetupCommand) -> AppRunOutcome {
+        let command = "setup";
         if let Some(outcome) = args
             .from
             .as_ref()
@@ -1165,21 +1165,14 @@ impl CliApp {
                         .to_string(),
                 ],
             ),
-            IdentifyDatabaseCommands::ImportRedump(args) => self.database_import_plan(
-                args.directory.database_dir.as_ref(),
-                "import local Redump data",
-                None,
-            ),
-            IdentifyDatabaseCommands::InstallAll(args) => {
-                self.plan_full_database_dry_run("database", args)
-            }
-            IdentifyDatabaseCommands::InstallGroup(args) => self.database_import_plan(
-                args.directory.database_dir.as_ref(),
-                "install the identify pack group",
-                args.from
-                    .is_none()
-                    .then(|| "identify pack group archive".to_string()),
-            ),
+            IdentifyDatabaseCommands::Install(args) if args.group().is_some() => self
+                .database_import_plan(
+                    args.directory.database_dir.as_ref(),
+                    "install the identify pack group",
+                    args.from
+                        .is_none()
+                        .then(|| "identify pack group archive".to_string()),
+                ),
             IdentifyDatabaseCommands::Install(args) => self.database_import_plan(
                 args.directory.database_dir.as_ref(),
                 "install Redump identify packs",

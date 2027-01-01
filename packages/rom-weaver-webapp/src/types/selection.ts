@@ -6,6 +6,8 @@ type SelectionRole = "input" | "modified" | "original" | "patch";
 
 type SelectionFileCandidate = {
   type: "file";
+  /** How many leading breadcrumbs lead to the archive holding this file. 1 is the source archive. */
+  archiveDepth?: number;
   breadcrumbs?: string[];
   /** Pre-select (and mark as "matches") this candidate when the multi-select picker opens - the
    * same-named default for a "replace from archive" pick. The user can still change the selection. */

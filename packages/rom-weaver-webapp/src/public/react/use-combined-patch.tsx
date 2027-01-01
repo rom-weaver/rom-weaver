@@ -284,7 +284,11 @@ const useCombinedPatch = ({
     action: (
       <>
         <p className="patch-off-note">{localizer.message("ui.combinedPatch.description")}</p>
-        {error ? <Notice level="error">{error}</Notice> : null}
+        {error ? (
+          <Notice copyDetails level="error">
+            {error}
+          </Notice>
+        ) : null}
         {busy ? (
           <CombinedPatchProgress onCancel={() => controller.current?.abort()} progress={progress} />
         ) : (
@@ -299,7 +303,14 @@ const useCombinedPatch = ({
       </>
     ),
   };
-  useWorkbenchActivity(useId(), { busy, completed: Boolean(completed), queued: false, saving: isSavingAgain });
+  useWorkbenchActivity(useId(), {
+    busy,
+    completed: Boolean(completed),
+    failed: !!error,
+    queued: false,
+    saving: isSavingAgain,
+    tool: "combined patch",
+  });
   return {
     busy,
     done: Boolean(completed),

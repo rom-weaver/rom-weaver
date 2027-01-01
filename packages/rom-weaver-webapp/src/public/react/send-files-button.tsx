@@ -89,7 +89,11 @@ const SendFilesButton = ({ disabled, files, label, needsFreeApply, note, romName
         note={note ?? { full: localizer.message(target.note), short: localizer.message(target.shortNote) }}
         onClick={() => void send()}
       />
-      {error ? <Notice level="error">{error}</Notice> : null}
+      {error ? (
+        <Notice copyDetails level="error">
+          {error}
+        </Notice>
+      ) : null}
     </>
   );
 };

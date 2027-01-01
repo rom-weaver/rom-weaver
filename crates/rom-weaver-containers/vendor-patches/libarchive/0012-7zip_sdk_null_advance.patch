@@ -1,7 +1,7 @@
 diff --git a/libarchive/archive_write_set_format_7zip.c b/libarchive/archive_write_set_format_7zip.c
 --- a/libarchive/archive_write_set_format_7zip.c
 +++ b/libarchive/archive_write_set_format_7zip.c
-@@ -2901,10 +2901,13 @@
+@@ -2881,10 +2881,13 @@
  		    ARCHIVE_ERRNO_MISC, "lzma2 compression failed (%d)", r);
  		return (ARCHIVE_FATAL);
  	}

@@ -12,7 +12,8 @@
 /**
  * Lock document scrolling while any custom modal is present, and release it after the last modal closes.
  */
-html:has(.rw-modal) {
+html:has(.rw-modal),
+html:has(.log-dlg[open]) {
   overflow: hidden;
 }
 .rw-modal-backdrop {

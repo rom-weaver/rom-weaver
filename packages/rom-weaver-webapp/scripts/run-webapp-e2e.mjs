@@ -277,6 +277,11 @@ const openSettingsPanel = async (page) => {
   await page.getByRole("dialog").waitFor({ state: "visible" });
 };
 
+const closeSettingsPanel = async (page) => {
+  await page.locator("dialog.log-dlg .dlg-x:visible").first().click();
+  await page.getByRole("dialog").waitFor({ state: "hidden" });
+};
+
 const hydrationRuntimeProblems = (result, testCase) => {
   const problems = [];
   if (!result.threadRetained) problems.push("thread node was replaced");
@@ -1015,7 +1020,7 @@ const runAccessibilityAudit = async (createContext, baseUrl) => {
         await setTheme(theme);
         await openSettingsPanel(page);
         await scanLiveApp(page, `Settings (${viewport.label}, ${theme})`);
-        await page.locator(".settings-actions .btn.primary:visible").click();
+        await closeSettingsPanel(page);
       }
       for (const tab of ["patcher", "creator"]) {
         await openNav();
@@ -1059,8 +1064,7 @@ const runAccessibilityAudit = async (createContext, baseUrl) => {
     await page.locator(".codec-combobox-list").waitFor({ state: "visible" });
     await scanVariants(page, "codec combobox");
     await page.locator(".codec-combobox-option").first().click();
-    await page.locator(".settings-actions .btn.primary:visible").click();
-    await page.getByRole("dialog").waitFor({ state: "hidden" });
+    await closeSettingsPanel(page);
 
     await openNav();
     await navRow("logs").click();
@@ -1414,7 +1418,7 @@ const createWorkerReuseCorpus = () => {
 const configureUncompressedOutput = async (page) => {
   await openSettingsPanel(page);
   await page.locator("#settings-default-compression").selectOption("none");
-  await page.locator(".settings-actions .btn.primary:visible").click();
+  await closeSettingsPanel(page);
 };
 
 const buildPpfUndoPatch = (records, undo = true) => {

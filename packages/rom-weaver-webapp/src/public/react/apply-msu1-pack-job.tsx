@@ -187,7 +187,12 @@ const PackPickers = ({ disabled, onFiles }: { disabled: boolean; onFiles: (files
 const PlanStatus = ({ state }: { state: PlanState }) => {
   const localizer = useUiLocalizer();
   if (state.status === "reading") return <p role="status">{localizer.message("ui.msu1.reading")}</p>;
-  if (state.status === "failed") return <Notice level="error">{state.message}</Notice>;
+  if (state.status === "failed")
+    return (
+      <Notice copyDetails level="error">
+        {state.message}
+      </Notice>
+    );
   if (state.status !== "ready") return null;
   const { plan } = state.result;
   const trackCount = plan.files.filter((file) => typeof file.track === "number").length;
@@ -289,7 +294,11 @@ const Msu1PackJob = ({ romName, disabled, files, onFiles }: Msu1PackJobProps) =>
         </button>
       ) : null}
       <PlanStatus state={planState} />
-      {zipError ? <Notice level="error">{zipError}</Notice> : null}
+      {zipError ? (
+        <Notice copyDetails level="error">
+          {zipError}
+        </Notice>
+      ) : null}
       {zipButton}
     </SecondaryOutputJob>
   );
