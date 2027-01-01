@@ -66,7 +66,7 @@ In later versions, Komac rebuilds each `Installers` entry and keeps the top-leve
 
 ## Cargo trusted publishing
 
-The workspace's five crates are published and configured for trusted publishing: `rom-weaver-core`, `rom-weaver-checksum`, `rom-weaver-containers`, `rom-weaver-patches`, and `rom-weaver-cli`. Each crates.io publisher uses:
+The workspace publishes six crates: `rom-weaver-core`, `rom-weaver-checksum`, `rom-weaver-containers`, `rom-weaver-patches`, `rom-weaver-save`, and `rom-weaver-cli`. All except `rom-weaver-save` are published and configured for trusted publishing. `rom-weaver-save` still needs the bootstrap publish below before the first release that contains it. Each crates.io publisher uses:
 
 - repository: `rom-weaver/rom-weaver`;
 - workflow: `cargo-publish.yml`;
@@ -80,7 +80,13 @@ mise run identify-data
 cargo publish --locked --allow-dirty --package <crate>
 ```
 
-Do not change the release pull request after this bootstrap publish. Configure the trusted publisher above, then merge. The automated Cargo job sees that the version already exists and skips it; later releases use short-lived OIDC credentials and do not need a stored Cargo token.
+Cargo checks the crate against its workspace dependencies on crates.io. A new crate MUST be published together with any unreleased workspace crate it needs. `rom-weaver-save` depends on `rom-weaver-core`, so its first publish names both:
+
+```bash
+cargo publish --locked --allow-dirty --package rom-weaver-core --package rom-weaver-save
+```
+
+Do not change the release pull request after this bootstrap publish. Configure the trusted publisher above, then merge. The automated Cargo job skips versions that already exist. Later releases use short-lived OIDC credentials and need no stored Cargo token.
 
 ## npm trusted publishing
 

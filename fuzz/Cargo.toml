@@ -18,6 +18,7 @@ crc32fast = "=1.5.2"
 rom-weaver-cli = { path = "../crates/rom-weaver-cli", default-features = false, features = ["fuzzing"] }
 rom-weaver-core = { path = "../crates/rom-weaver-core" }
 rom-weaver-patches = { path = "../crates/rom-weaver-patches" }
+rom-weaver-save = { path = "../crates/rom-weaver-save" }
 
 [[bin]]
 name = "ips_apply"

@@ -242,7 +242,7 @@ Run the independent property checks:
 cargo test -p rom-weaver-patches --test integration behavior_properties::
 cargo test -p rom-weaver-containers --test integration behavior_properties::
 cargo test -p rom-weaver-checksum edge_checksum_chunking
-cargo test -p rom-weaver-core single_money_edit_preserves
+cargo test -p rom-weaver-save single_money_edit_preserves
 ```
 
 Set `PROPTEST_CASES=256` for deeper runs. Preserve a reported proptest regression seed when fixing failures. The patch suite includes boundary sizes, independent streaming apply paths, thread budgets and an explicit UPS scan/chunk boundary matrix.

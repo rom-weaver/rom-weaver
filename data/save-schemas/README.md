@@ -1,6 +1,6 @@
 # Save schema source catalog
 
-The application defines its save layouts and editing rules as typed Rust under [`crates/rom-weaver-core/src/save/schema/catalog/`](../../crates/rom-weaver-core/src/save/schema/catalog). This directory keeps the source attribution and license for those definitions. It does not contain runtime schema packs.
+The application defines its save layouts and editing rules as typed Rust under [`crates/rom-weaver-save/src/schema/catalog/`](../../crates/rom-weaver-save/src/schema/catalog). This directory keeps the source attribution and license for those definitions. It does not contain runtime schema packs.
 
 The default registry includes 2035 profiles. 22 come from the original seven game-family definitions, and 2013 are additional. Existing IDs remain stable, including IDs that end in `-schema`. A profile selects one fixed region, slot, player, or storage variant.
 

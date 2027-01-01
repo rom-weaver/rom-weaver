@@ -1834,6 +1834,7 @@ dependencies = [
  "rom-weaver-containers",
  "rom-weaver-core",
  "rom-weaver-patches",
+ "rom-weaver-save",
  "serde",
  "serde_json",
  "sha2",
@@ -1922,7 +1923,6 @@ dependencies = [
 name = "rom-weaver-core"
 version = "0.30.0"
 dependencies = [
- "aes",
  "assert_fs",
  "bzip2",
  "flate2",
@@ -1932,7 +1932,6 @@ dependencies = [
  "same-file",
  "serde",
  "serde_json",
- "sha1",
  "strsim",
  "thiserror",
  "tracing",
@@ -1960,6 +1959,20 @@ dependencies = [
  "sha1",
  "suffix_array",
  "tracing",
+]
+
+[[package]]
+name = "rom-weaver-save"
+version = "0.30.0"
+dependencies = [
+ "aes",
+ "flate2",
+ "rom-weaver-core",
+ "serde",
+ "serde_json",
+ "sha1",
+ "tracing",
+ "ts-rs",
 ]
 
 [[package]]

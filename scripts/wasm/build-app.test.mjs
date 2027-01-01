@@ -6,6 +6,7 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { WASM_MODULES } from "./wasm-modules.mjs";
 import { createWasmSourceFingerprint } from "./wasm-source-fingerprint.mjs";
 import { PINNED_CRATE_VERSION } from "./wasm-version-pin.mjs";
 
@@ -62,7 +63,7 @@ function createProject() {
       },
     });
   const installModule = (recordedFingerprint) => {
-    fs.writeFileSync(path.join(wasmDir, "rom-weaver-app.wasm"), "production-module");
+    for (const name of WASM_MODULES) fs.writeFileSync(path.join(wasmDir, name), "production-module");
     fs.writeFileSync(path.join(wasmDir, "rom-weaver-app.wasm.source.sha256"), `${recordedFingerprint}\n`);
   };
   const cargoCalls = () => (fs.existsSync(cargoLog) ? fs.readFileSync(cargoLog, "utf8").trim().split("\n") : []);
@@ -106,14 +107,27 @@ test("a kept module gets a quick sidecar unless a production build made it", { s
   const project = createProject();
   try {
     project.installModule(project.fingerprint());
-    const sidecar = path.join(project.wasmDir, "rom-weaver-app.wasm.br");
+    const sidecars = WASM_MODULES.map((name) => path.join(project.wasmDir, `${name}.br`));
     assert.equal(project.run("fast").status, 0);
-    assert.ok(fs.existsSync(sidecar), "a module without a sidecar gets one");
+    for (const sidecar of sidecars) assert.ok(fs.existsSync(sidecar), `a module without a sidecar gets one: ${sidecar}`);
 
-    fs.rmSync(sidecar);
+    for (const sidecar of sidecars) fs.rmSync(sidecar);
     fs.writeFileSync(path.join(project.wasmDir, "rom-weaver-app.wasm.prod.sha256"), "production\n");
     assert.equal(project.run("fast").status, 0);
-    assert.ok(!fs.existsSync(sidecar), "a production module keeps its own sidecar state");
+    for (const sidecar of sidecars) assert.ok(!fs.existsSync(sidecar), `a production module keeps its own sidecar state: ${sidecar}`);
+  } finally {
+    fs.rmSync(project.dir, { recursive: true, force: true });
+  }
+});
+
+test("a fast build rebuilds when the save part is missing, and leaves it empty", { skip }, () => {
+  const project = createProject();
+  try {
+    project.installModule(project.fingerprint());
+    fs.rmSync(path.join(project.wasmDir, "rom-weaver-save.wasm"));
+    assert.equal(project.run("fast", { FAKE_CARGO_MODULE: project.builtModule }).status, 0);
+    assert.match(project.cargoCalls()[0], /--example rom-weaver-app --profile/);
+    assert.ok(WebAssembly.validate(fs.readFileSync(path.join(project.wasmDir, "rom-weaver-save.wasm"))));
   } finally {
     fs.rmSync(project.dir, { recursive: true, force: true });
   }

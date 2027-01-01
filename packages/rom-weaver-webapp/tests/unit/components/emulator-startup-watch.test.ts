@@ -3,7 +3,11 @@ import { runInNewContext } from "node:vm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createStartupWatchScript } from "../../../src/public/react/components/emulator-startup-watch.ts";
 
-type PlayerWindow = Window & { EJS_emulator?: { failedToStart?: boolean }; __romWeaverGameStarted?: boolean };
+type PlayerWindow = Window & {
+  EJS_emulator?: { failedToStart?: boolean };
+  __romWeaverGameStarted?: boolean;
+  __romWeaverReportCoreProblems?: () => void;
+};
 
 const player = window as unknown as PlayerWindow;
 
@@ -28,6 +32,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   delete player.EJS_emulator;
   delete player.__romWeaverGameStarted;
+  delete player.__romWeaverReportCoreProblems;
 });
 
 describe("player startup watch", () => {
@@ -40,6 +45,8 @@ describe("player startup watch", () => {
 
   it("reports loading text that stays the same for 90 seconds, not one that moves", () => {
     player.EJS_emulator = {};
+    const reportProblems = vi.fn();
+    player.__romWeaverReportCoreProblems = reportProblems;
     const posted = watch();
     showLoading("Download 10%");
     vi.advanceTimersByTime(60_000);
@@ -48,6 +55,7 @@ describe("player startup watch", () => {
     expect(posted).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1_000);
     expect(posted).toHaveBeenCalledWith(expect.objectContaining({ kind: "startup-failed", reason: "stalled" }), "*");
+    expect(reportProblems).toHaveBeenCalledOnce();
   });
 
   it("waits for Start after a load that was slower than one check", () => {

@@ -1,0 +1,35 @@
+[package]
+name = "rom-weaver-save"
+authors.workspace = true
+description = "Save engine for rom-weaver: save containers and formats, the typed game catalog, checked field edits with checksum repair, and save conversion."
+keywords = ["save", "save-editor", "memory-card", "rom", "emulation"]
+categories = ["emulators"]
+edition.workspace = true
+homepage.workspace = true
+license.workspace = true
+publish.workspace = true
+readme = "README.md"
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+autotests = false
+
+[features]
+typescript-types = ["dep:ts-rs"]
+
+[dependencies]
+aes.workspace = true
+flate2.workspace = true
+rom-weaver-core = { path = "../rom-weaver-core", version = "0.30.0" }
+serde.workspace = true
+serde_json.workspace = true
+sha1.workspace = true
+tracing.workspace = true
+ts-rs = { workspace = true, optional = true, features = ["serde-json-impl"] }
+
+[[test]]
+name = "integration"
+path = "tests/integration.rs"
+
+[lints]
+workspace = true

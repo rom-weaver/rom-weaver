@@ -5,6 +5,7 @@ members = [
     "crates/rom-weaver-containers",
     "crates/rom-weaver-core",
     "crates/rom-weaver-patches",
+    "crates/rom-weaver-save",
 ]
 resolver = "2"
 
@@ -257,6 +258,9 @@ opt-level = 3
 [profile.dev.package.rom-weaver-core]
 opt-level = 3
 
+[profile.dev.package.rom-weaver-save]
+opt-level = 3
+
 [profile.release]
 lto = "thin"
 strip = true
@@ -272,4 +276,9 @@ incremental = false
 lto = "thin"
 opt-level = 3
 panic = "abort"
-strip = "symbols"
+# The build splits the module by function name (scripts/wasm/split-save-part.mjs), then strips the names.
+strip = "debuginfo"
+
+# Two files compress worse than one. Smaller save code makes up for it.
+[profile.wasm-release.package.rom-weaver-save]
+opt-level = "s"

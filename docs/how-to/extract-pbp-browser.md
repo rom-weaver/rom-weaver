@@ -27,7 +27,7 @@ Keep each `.cue` sheet (the text index file that tells your emulator how to load
 
 Extract opens one file per run. Add another file only after the download finishes. Extract accepts PS1 PBPs; a PSP PBP stops with a message instead of writing files.
 
-A supported PSP PBP plays directly on the Emulator page. The [format reference](../reference/formats.md#browser-emulator-support) explains supported PSP PBP layouts.
+A supported PSP PBP plays directly on the Emulator page. The [format reference](../reference/formats.md#pbp-disc-images) explains supported PSP PBP layouts.
 
 ## Split tracks or convert to CHD
 
@@ -61,4 +61,4 @@ Add each extracted `.bin` to [Checksum file](https://rom-weaver.com/file-checksu
 
 Keep each `.cue` sheet with its `.bin` files. If you open the `.cue` in a text editor, check that the filenames listed inside match your `.bin` filenames.
 
-Test the `.cue` and `.bin` files in a PlayStation emulator before removing the original PBP. A single-disc PBP shares the same save slot as its extracted `.bin` and `.chd`, so your progress appears for either. The [PBP format support notes](../reference/formats.md#browser-emulator-support) list the extraction and emulator limits.
+Test the `.cue` and `.bin` files in a PlayStation emulator before removing the original PBP. A single-disc PBP shares the same save slot as its extracted `.bin` and `.chd`, so your progress appears for either. The [PBP format support notes](../reference/formats.md#pbp-disc-images) and [Emulator support](../reference/emulator-support.md#disc-images-archives-and-compressed-roms) list the extraction and emulator limits.

@@ -67,6 +67,7 @@ After Apply finishes, select **Play it** to test the result in the browser Emula
 
 ## Related
 
+- [Play Nintendo 3DS ROMs online](play-3ds-roms-browser.md): run a patched decrypted 3DS ROM in the browser Emulator.
 - [CIA to CCI](convert-cia-to-cci-browser.md): convert a decrypted `.cia` install package before patching.
 - [Compress 3DS ROMs to Z3DS](convert-to-z3ds-browser.md): compress a ROM without patching it.
 - [Extract Z3DS files](extract-z3ds-browser.md): unpack a Z3DS file for another tool.
