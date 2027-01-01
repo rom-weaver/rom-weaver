@@ -9581,7 +9581,7 @@ msgstr "Speicherstände"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.test.storageOff.detail"
-msgstr "Das Speichern ist deaktiviert, daher gehen Spielstände verloren, wenn das Spiel geschlossen wird. Aktiviere „Emulator-Spielstände auf diesem Gerät speichern“ in den Einstellungen, um sie zu behalten."
+msgstr "Das Speichern ist deaktiviert, daher gehen Spielstände verloren, wenn das Spiel geschlossen wird. Aktiviere „Emulator-Spielstände auf diesem Gerät speichern“ unter Spielstände & Speicher, um sie zu behalten."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11447,6 +11447,11 @@ msgstr "Titel"
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.titleLookupUnavailable"
 msgstr "Titelsuche nicht verfügbar"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saveSync.where"
+msgstr "Um Spielstände und Emulator-Einstellungen mit diesem Server zu synchronisieren, öffne Spielstände & Speicher."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

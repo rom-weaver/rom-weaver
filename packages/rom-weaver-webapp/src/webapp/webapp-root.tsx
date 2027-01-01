@@ -119,7 +119,7 @@ import { docLocale } from "./docs-routing.mjs";
 import { resolveHostIngestFiles, subscribeHostIngest } from "./host-ingest.ts";
 import { runAppearanceTransition } from "./appearance-transition.ts";
 import { ABOUT_URL, GITHUB_URL, PRIVACY_URL, SUPPORT_URL } from "./project-links.ts";
-import { getSettingsUiState, SETTINGS_FIELD_METADATA } from "./settings/settings-state.ts";
+import { getSettingsUiState, SETTINGS_FIELD_METADATA, type SettingsFieldKey } from "./settings/settings-state.ts";
 import { shouldWarnBeforeUnload } from "./unload-guard.ts";
 import type { WebappView } from "./webapp-state-types.ts";
 import { UrlSessionBanner } from "./url-session/url-session-banner.tsx";
@@ -1592,6 +1592,28 @@ function WebappRoot({
     },
     [actions, markApplyEmpty],
   );
+  const settingsPart = (fields?: readonly SettingsFieldKey[]) => (
+    <LazyPart
+      area="settings"
+      renderFailure={(retry) => <SettingsLoadFailed onReload={reloadAfterLoadFailure} onRetry={retry} />}
+      source={SETTINGS_PANEL}
+    >
+      {(SettingsPanel) => (
+        <SettingsPanel
+          fields={fields}
+          draftSettings={state.draftSettings as Parameters<typeof getSettingsUiState>[0]}
+          onDraftChange={(field, value) =>
+            // The accent fades to its new color, like the theme.
+            field === "accent" && typeof value === "string"
+              ? runAppearanceTransition(() => actions.onAccentChange(value), "accent")
+              : changeSetting(field, value)
+          }
+          uiState={getSettingsUiState(state.draftSettings as Parameters<typeof getSettingsUiState>[0])}
+          validation={state.validation}
+        />
+      )}
+    </LazyPart>
+  );
   const workflowPanelHead = (view: WebappView) => (
     <WorkflowPanelHead threads={usesThreads(view)}>
       {usesThreads(view) ? (
@@ -1930,31 +1952,8 @@ function WebappRoot({
                     settingsFocusHint={settingsFocusHint}
                     emulatorSaveImport={saveImport}
                     onEmulatorSaveImportStarted={clearSaveImport}
-                    settingsPanel={
-                      <LazyPart
-                        area="settings"
-                        renderFailure={(retry) => (
-                          <SettingsLoadFailed onReload={reloadAfterLoadFailure} onRetry={retry} />
-                        )}
-                        source={SETTINGS_PANEL}
-                      >
-                        {(SettingsPanel) => (
-                          <SettingsPanel
-                            draftSettings={state.draftSettings as Parameters<typeof getSettingsUiState>[0]}
-                            onDraftChange={(field, value) =>
-                              // The accent fades to its new color, like the theme.
-                              field === "accent" && typeof value === "string"
-                                ? runAppearanceTransition(() => actions.onAccentChange(value), "accent")
-                                : changeSetting(field, value)
-                            }
-                            uiState={getSettingsUiState(
-                              state.draftSettings as Parameters<typeof getSettingsUiState>[0],
-                            )}
-                            validation={state.validation}
-                          />
-                        )}
-                      </LazyPart>
-                    }
+                    renderSetting={(field) => settingsPart([field])}
+                    settingsPanel={settingsPart()}
                     updateReady={pageUpdate.ready}
                   />
                 )}

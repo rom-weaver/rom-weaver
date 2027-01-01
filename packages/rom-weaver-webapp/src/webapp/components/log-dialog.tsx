@@ -56,11 +56,17 @@ import type { ServiceWorkerStatus } from "../pwa/service-worker-cache-state.ts";
 import type { OfflineCachedFile } from "../offline-warmup.ts";
 import { isReactWebappDevelopmentMode } from "../development-defaults.ts";
 import { setAdvancedSettings, useAdvancedSettings } from "../advanced-settings.ts";
-import { ADVANCED_SETTINGS_FIELDS, SETTINGS_FIELD_ID_TO_KEY } from "../settings/settings-state.ts";
+import {
+  ADVANCED_SETTINGS_FIELDS,
+  SETTINGS_FIELD_ID_TO_KEY,
+  type SettingsFieldKey,
+} from "../settings/settings-state.ts";
 import { EmulatorSavesPanel, type EmulatorSaveImportRequest } from "./emulator-saves-panel.tsx";
 import { SettingsSectionList, useSettingsSections } from "./settings-sections.tsx";
 import { KeptRomsPanel } from "../../public/react/kept-roms-panel.tsx";
 import { LocalFolderPanel } from "../../public/react/local-folder-panel.tsx";
+import { SaveSyncSettings } from "../../public/react/save-sync-settings.tsx";
+import { IdentifyPackSettings } from "./identify-pack-settings.tsx";
 import {
   describeWarmupUnit,
   installingRuntimeLabel,
@@ -1385,6 +1391,7 @@ const LogsStoragePanel = ({
   opfsEntries,
   opfsError,
   opfsLoading,
+  renderSetting,
   scrollTop,
   showingPrevious,
   tab,
@@ -1409,6 +1416,7 @@ const LogsStoragePanel = ({
   opfsEntries: readonly StorageEntry[];
   opfsError: string | null;
   opfsLoading: boolean;
+  renderSetting?: (field: SettingsFieldKey) => ReactNode;
   scrollTop: number;
   showingPrevious: boolean;
   tab: LogDialogTab;
@@ -1416,26 +1424,31 @@ const LogsStoragePanel = ({
   viewportHeight: number;
 }) => {
   const showingOpfs = tab === "storage";
+  const storagePanels = (
+    <>
+      <EmulatorSavesPanel
+        active
+        importRequest={emulatorSaveImport}
+        onImportStarted={onEmulatorSaveImportStarted}
+        setting={renderSetting?.("emulatorSaveStorageEnabled")}
+      />
+      <KeptRomsPanel setting={renderSetting?.("keepTestedRomsEnabled")} />
+      <LocalFolderPanel compact />
+      <SaveSyncSettings />
+    </>
+  );
   // The raw OPFS listing is a debugging tool, so without Advanced the storage
   // section is the emulator saves alone.
   if (showingOpfs && !advanced) {
     return (
       <div aria-labelledby="logtab-storage" className="dlg-body storage-body" id="logpanel-storage" role="tabpanel">
-        <EmulatorSavesPanel active importRequest={emulatorSaveImport} onImportStarted={onEmulatorSaveImportStarted} />
-        <KeptRomsPanel />
-        <LocalFolderPanel compact />
+        {storagePanels}
       </div>
     );
   }
   return (
     <>
-      {showingOpfs ? (
-        <div className="storage-saves">
-          <EmulatorSavesPanel active importRequest={emulatorSaveImport} onImportStarted={onEmulatorSaveImportStarted} />
-          <KeptRomsPanel />
-          <LocalFolderPanel compact />
-        </div>
-      ) : null}
+      {showingOpfs ? <div className="storage-saves">{storagePanels}</div> : null}
       <div className="dlg-subhead">
         {showingOpfs ? (
           <h3 className="dlg-section-title storage-section-title" id="storage-opfs-title">
@@ -1623,6 +1636,9 @@ const OfflinePanel = ({
         />
       ) : null}
     </StatusRows>
+    <div className="settings-panel">
+      <IdentifyPackSettings />
+    </div>
     {isReactWebappDevelopmentMode() && onPreviewStateChange ? (
       <OfflinePreviewControl onChange={onPreviewStateChange} previewState={previewState} />
     ) : null}
@@ -1709,6 +1725,7 @@ const LogDialog = ({
   onOfflineCopyEnabledChange,
   settingsFocusHint,
   settingsPanel,
+  renderSetting,
   emulatorSaveImport = null,
   onEmulatorSaveImportStarted,
   updateReady = false,
@@ -1738,6 +1755,8 @@ const LogDialog = ({
   settingsFocusHint?: SettingsFocusHint | null;
   /** The lazy settings panel, mounted only while its tab is showing. */
   settingsPanel?: ReactNode;
+  /** One switch from the settings panel, for the section that owns its list. */
+  renderSetting?: (field: SettingsFieldKey) => ReactNode;
   /** Save backups dropped on the page for Saves & storage to import. */
   emulatorSaveImport?: EmulatorSaveImportRequest | null;
   onEmulatorSaveImportStarted?: () => void;
@@ -1776,7 +1795,7 @@ const LogDialog = ({
     [onTabChange],
   );
   const settingsOpen = open && tab === "settings";
-  useSettingsFieldFocus(settingsOpen, settingsFocusHint);
+  useSettingsFieldFocus(open && (tab === "settings" || tab === "storage"), settingsFocusHint);
   const settingsBodyRef = useRef<HTMLDivElement | null>(null);
   const settingsSections = useSettingsSections(settingsBodyRef, settingsOpen);
   const runtimeState =
@@ -2067,6 +2086,7 @@ const LogDialog = ({
               opfsEntries={visibleOpfs}
               opfsError={opfsError}
               opfsLoading={opfsLoading}
+              renderSetting={renderSetting}
               scrollTop={scrollTop}
               showingPrevious={showingPrevious}
               tab={tab}

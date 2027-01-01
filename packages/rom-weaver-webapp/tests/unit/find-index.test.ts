@@ -99,6 +99,15 @@ describe("app screens in Find", () => {
   });
 });
 
+describe("settings that sit beside their lists", () => {
+  it("still lists them, under the screen that shows them", () => {
+    const { entries } = createFindIndex(sources);
+    const entry = (id: string) => entries.find((candidate) => candidate.id === id);
+    expect(entry("setting:emulatorSaveStorageEnabled")?.hint).toBe("Settings · Saves & storage");
+    expect(entry("setting:keepTestedRomsEnabled")?.hint).toBe("Settings · Saves & storage");
+  });
+});
+
 describe("createFindIndex in German", () => {
   it("shows localized settings group titles yet still finds them by the English name", async () => {
     await preloadCatalog("de");

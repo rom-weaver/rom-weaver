@@ -171,8 +171,9 @@ To save, the server must also allow the `PUT` method with CORS. [Let the site re
 
 Sync is part of the same alpha feature. It needs a WebDAV server and starts off.
 
-1. Open **Settings** and find **Your server**.
-2. Select **Sync saves and emulator settings**.
+1. Set up the server in **Settings**, under **Your server**.
+2. Open **Saves & storage** and find **Your server**.
+3. Select **Sync saves and emulator settings**.
 
 Sync copies in-game saves, save states, and emulator settings to `rom-weaver-sync` on the server. Each game has its own folder there, named with the SHA-1 of the ROM. PlayStation 2 games share one folder, `ps2-memory-card`. A GameCube game's folder holds its whole memory card as `save.srm`. PSP games share `psp-memory-stick/psp-memory-stick.zip`, which holds their save folders. On a preset server with a save folder, `rom-weaver-sync` is inside that folder.
 
@@ -189,7 +190,7 @@ Besides those methods, the server must allow `GET` and `PUT` with CORS. Sync als
 
 ## Disable save storage
 
-1. Open **Settings**.
+1. Open **Saves & storage**.
 2. Clear **Store emulator saves on this device**.
 
 New save states and SRAM are not stored while this setting is off. The Emulator warns about it beside the game. The player menu does not offer stored saves or save states then. Existing saves remain in **Saves & storage** until you delete them.

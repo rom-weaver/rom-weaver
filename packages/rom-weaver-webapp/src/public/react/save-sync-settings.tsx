@@ -9,11 +9,11 @@ import {
   subscribeSaveSyncNotice,
   syncFolderPath,
 } from "../../lib/remote/save-sync-state.ts";
-import type { RemoteServer } from "../../lib/remote/remote-server.ts";
+import { areAlphaToolsEnabled } from "../../lib/alpha-tools.ts";
+import { readRemoteServer, type RemoteServer } from "../../lib/remote/remote-server.ts";
 import { useUiLocalizer } from "./settings-context.tsx";
 
-/** The sync switch in Settings, below the server it belongs to. */
-const SaveSyncSettings = ({ server }: { server: RemoteServer }) => {
+const SaveSyncControls = ({ server }: { server: RemoteServer }) => {
   const localizer = useUiLocalizer();
   useSyncExternalStore(subscribeSaveSyncEnabled, readSaveSyncRevision, readSaveSyncRevision);
   const notice = useSyncExternalStore(subscribeSaveSyncNotice, readSaveSyncNotice, readSaveSyncNotice);
@@ -61,6 +61,21 @@ const SaveSyncSettings = ({ server }: { server: RemoteServer }) => {
         </p>
       ) : null}
     </>
+  );
+};
+
+/** Sync with the visitor's server, in Saves & storage beside the folder that syncs the same saves. */
+const SaveSyncSettings = () => {
+  const localizer = useUiLocalizer();
+  const server = readRemoteServer();
+  if (!areAlphaToolsEnabled() || server?.kind !== "webdav") return null;
+  return (
+    <section aria-labelledby="storage-server-sync-title" className="emulator-saves-panel">
+      <h3 className="dlg-section-title" id="storage-server-sync-title">
+        {localizer.message("ui.remoteLibrary.title")}
+      </h3>
+      <SaveSyncControls server={server} />
+    </section>
   );
 };
 

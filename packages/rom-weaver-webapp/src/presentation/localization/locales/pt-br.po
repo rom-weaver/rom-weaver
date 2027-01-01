@@ -9485,7 +9485,7 @@ msgstr "Estados salvos"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.test.storageOff.detail"
-msgstr "O armazenamento de saves está desligado, então os saves do jogo são perdidos quando o jogo fecha. Para mantê-los, ative “Guardar saves do emulador neste dispositivo” em Configurações."
+msgstr "O armazenamento de saves está desligado, então os saves do jogo são perdidos quando o jogo fecha. Para mantê-los, ative “Guardar saves do emulador neste dispositivo” em Saves e armazenamento."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11351,6 +11351,11 @@ msgstr "Título"
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.titleLookupUnavailable"
 msgstr "Pesquisa de títulos indisponível"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saveSync.where"
+msgstr "Para sincronizar saves e configurações do emulador com este servidor, abra Saves e armazenamento."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

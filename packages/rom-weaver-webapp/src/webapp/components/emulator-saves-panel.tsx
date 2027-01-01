@@ -1,6 +1,6 @@
 import { isStandaloneEmulatorSettingsFileName } from "../../storage/shared/emulator-backup-file-name.ts";
 import { Download, RefreshCw, Trash2, Upload } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Localizer } from "../../presentation/localization/index.ts";
 import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 import { formatByteSize } from "../../presentation/workflow-presentation.ts";
@@ -490,11 +490,14 @@ const EmulatorSavesPanel = ({
   active = true,
   importRequest = null,
   onImportStarted,
+  setting,
 }: {
   active?: boolean;
   importRequest?: EmulatorSaveImportRequest | null;
   /** Called once the request is taken, so a remounted panel does not import it again. */
   onImportStarted?: () => void;
+  /** The switch that decides whether new saves are stored. */
+  setting?: ReactNode;
 }) => {
   const localizer = useUiLocalizer();
   const emulatorSettings = useEmulatorSettings();
@@ -676,6 +679,7 @@ const EmulatorSavesPanel = ({
           onRefresh={() => void refresh()}
         />
       </div>
+      {setting}
       <ImportResultNotices {...importResult} />
       {error ? (
         <p className="emulator-saves-error" role="alert">

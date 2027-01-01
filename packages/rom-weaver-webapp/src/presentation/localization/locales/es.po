@@ -9581,7 +9581,7 @@ msgstr "Estados guardados"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.test.storageOff.detail"
-msgstr "El almacenamiento de partidas está desactivado, así que las partidas se pierden al cerrar el juego. Para conservarlas, activa «Guardar las partidas del emulador en este dispositivo» en Ajustes."
+msgstr "El almacenamiento de partidas está desactivado, así que las partidas se pierden al cerrar el juego. Para conservarlas, activa «Guardar las partidas del emulador en este dispositivo» en Partidas y almacenamiento."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11447,6 +11447,11 @@ msgstr "Título"
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.titleLookupUnavailable"
 msgstr "Búsqueda de título no disponible"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saveSync.where"
+msgstr "Para sincronizar partidas y ajustes del emulador con este servidor, abre Partidas y almacenamiento."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

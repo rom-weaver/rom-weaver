@@ -5,6 +5,7 @@ import { saveRemoteServer } from "../../../src/lib/remote/remote-server.ts";
 import { askSaveSyncChoice, isSaveSyncEnabled, setSaveSyncEnabled } from "../../../src/lib/remote/save-sync-state.ts";
 import { useRemoteLaunchSync } from "../../../src/public/react/remote-launch-sync.ts";
 import { RemoteServerSettings } from "../../../src/public/react/remote-server-settings.tsx";
+import { SaveSyncSettings } from "../../../src/public/react/save-sync-settings.tsx";
 import { SaveSyncHost } from "../../../src/public/react/save-sync-host.tsx";
 import { RomWeaverSettingsProvider } from "../../../src/public/react/settings-context.tsx";
 
@@ -19,7 +20,7 @@ vi.mock("../../../src/storage/browser/remote-save-sync.ts", () => ({
 const show = () =>
   render(
     <RomWeaverSettingsProvider settings={{}}>
-      <RemoteServerSettings />
+      <SaveSyncSettings />
       <SaveSyncHost />
     </RomWeaverSettingsProvider>,
   );
@@ -38,11 +39,26 @@ afterEach(() => {
   delete document.documentElement.dataset.alphaToolsEnabled;
 });
 
-describe("Save sync in Settings", () => {
+describe("Save sync in Saves & storage", () => {
   it("is offered only with alpha tools", () => {
     delete document.documentElement.dataset.alphaToolsEnabled;
     show();
     expect(syncSwitch()).toBeNull();
+  });
+
+  it("is offered only once a WebDAV server is set up", () => {
+    saveRemoteServer({ kind: "s3", rootUrl: "https://bucket.example/", username: "" });
+    show();
+    expect(syncSwitch()).toBeNull();
+  });
+
+  it("is named from the server's own settings", () => {
+    render(
+      <RomWeaverSettingsProvider settings={{}}>
+        <RemoteServerSettings />
+      </RomWeaverSettingsProvider>,
+    );
+    expect(screen.getByText(/open Saves & storage/)).toBeTruthy();
   });
 
   it("starts off, and syncs when turned on", async () => {

@@ -2,9 +2,8 @@
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
-import { getDefaultSettings, getSettingsUiState } from "../../src/webapp/settings/settings-state.ts";
-import { SettingsPanel } from "../../src/webapp/webapp-settings.tsx";
-import { createEmptyValidationState } from "../../src/webapp/webapp-state-types.ts";
+import { IdentifyPackSettings } from "../../src/webapp/components/identify-pack-settings.tsx";
+import { getDefaultSettings } from "../../src/webapp/settings/settings-state.ts";
 
 const group = (overrides: Record<string, unknown> = {}) => ({
   id: "optional-computers",
@@ -30,12 +29,7 @@ const renderSettings = () => {
   const draftSettings = getDefaultSettings();
   return render(
     <RomWeaverSettingsProvider settings={draftSettings}>
-      <SettingsPanel
-        draftSettings={draftSettings}
-        onDraftChange={() => undefined}
-        uiState={getSettingsUiState(draftSettings)}
-        validation={createEmptyValidationState()}
-      />
+      <IdentifyPackSettings />
     </RomWeaverSettingsProvider>,
   );
 };

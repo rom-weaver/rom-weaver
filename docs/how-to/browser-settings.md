@@ -42,7 +42,6 @@ The settings most likely to change how a job behaves:
 - **Repair the header checksum** (off by default): updates the internal checksum inside the patched ROM on systems that use one.
 - **Name outputs after the identified title** (on by default): names downloads using the matched game title instead of the input filename.
 - **Verify boot after Apply** (off by default): tests whether the patched game boots in a hidden emulator on supported systems.
-- **Keep tested ROMs on this device** (off by default): keeps a copy of each ROM you play in the Emulator so you do not have to pick it again.
 - **Enable alpha tools** (off by default): adds [saving exported saves to your own WebDAV server](emulator-saves-browser.md#keep-saves-on-your-own-server).
 - **Show practice-run links** and **Ask for support after a run**: toggle sample links under empty drop zones for [practice runs](../reference/guided-runs.md) and the optional support card shown after a run.
 - **Advanced**: reveals **Threads** (parallel CPU workers; keep automatic unless your device slows down or runs low on memory), **Codecs**, **RVZ**, and **File names**.
@@ -58,16 +57,20 @@ Apart from **Enable alpha tools**, no setting hides or unlocks a feature. The Sa
 | Codecs *(Advanced)* | **ZIP**, **7z**, **RVZ**, **CD**, and **DVD** compression methods |
 | RVZ *(Advanced)* | **Block size** |
 | File names *(Advanced)* | **Replacement character** and **Keep original file names** |
-| Behavior | **What a shared weave includes**, **Download after patching**, **Open the Emulator after patching**, **Verify boot after Apply**, **Store emulator saves on this device**, **Keep tested ROMs on this device**, **Repair the header checksum**, **Name outputs after the identified title**, **Only patch ROMs whose checksum matches** |
+| Behavior | **What a shared weave includes**, **Download after patching**, **Open the Emulator after patching**, **Verify boot after Apply**, **Repair the header checksum**, **Name outputs after the identified title**, **Only patch ROMs whose checksum matches** |
 | Emulator | **All games**, **System**, and **Game** scopes; **Video & speed**, **Audio**, **Controls & on-screen pad**, and **Core options** (system-specific settings) |
 | Your server | Connect a personal file server (WebDAV, web folder listing, or public S3 bucket) to browse and play ROMs from it |
-| Optional ROM databases | Pick which extra game-identification databases to keep cached for offline use |
+
+A few choices sit beside what they control instead:
+
+- **Saves & storage:** **Store emulator saves on this device** (on by default), **Keep tested ROMs on this device** (off by default), which keeps a copy of each ROM you play in the Emulator so you do not have to pick it again, and [syncing](emulator-saves-browser.md#sync-saves-and-settings).
+- **Offline app:** **Optional ROM databases**, the extra game-identification databases to keep for offline use.
 
 ## Prepare for offline use
 
 1. While online, confirm **Keep an offline copy** is on in **Settings** (it starts on). If you turned it off, enable it. If your browser's data-saver mode is on, open **Offline app** (on a phone, **Menu** → **Offline**) and select **Download offline copy**.
 2. Wait for the app's offline download to finish.
-3. Reopen **Settings** and select the **Optional ROM databases** you need. These choices download immediately.
+3. In **Offline app**, select the **Optional ROM databases** you need. These choices download immediately.
 
 **Offline active** in **Offline app** confirms caching is complete. It covers the app, built-in identify and cheat databases, every emulator core, and selected **Optional ROM databases**. Keep ROMs and patches on your device; installing the site from a browser menu does not verify these resources on its own.
 
@@ -81,7 +84,7 @@ Shared links that fetch files online still need internet access. Your browser ma
 
 Before clearing site data, [export emulator saves](emulator-saves-browser.md#export-and-restore-a-save). Select **Export all saves** (which changes to **Export saves & settings** if you have saved custom emulator settings).
 
-Inspect saves in **Saves & storage** (on a phone, **Menu** → **Storage**). Enable **Advanced** to include temporary working files. Uncheck an **Optional ROM databases** entry in Settings to remove that group's cached data.
+Inspect saves in **Saves & storage** (on a phone, **Menu** → **Storage**). Enable **Advanced** to include temporary working files. Uncheck an **Optional ROM databases** entry in **Offline app** to remove that group's cached data.
 
 Remove only unneeded data: browser site-data controls can erase the entire app cache.
 
@@ -97,8 +100,8 @@ The job's error reads "Couldn't save the result. Free up storage, or choose a fo
 
 1. Select **Open Saves & storage** in the error, or open **Settings**, then **Saves & storage** (on a phone, **Menu** → **Storage**).
 2. Delete kept ROMs you no longer need. Deleting a kept ROM keeps its save.
-3. Uncheck any **Optional ROM databases** selection you do not use; you can download it again later.
-4. Close **Saves & storage**, then select **Try again**.
+3. In **Offline app**, uncheck any **Optional ROM databases** selection you do not use; you can download it again later.
+4. Close **Settings**, then select **Try again**.
 
 If you saved into a folder, choose one the browser can write to, or download the result instead. Free disk space on your device too, because browsers base their storage limit on it. Before clearing site data, [export your saves](emulator-saves-browser.md#export-and-restore-a-save), because clearing it removes saves, kept ROMs, and the offline copy. See [Keep tested ROMs across visits](play-roms-from-folder-or-server.md#keep-tested-roms-across-visits) for how kept ROMs use storage.
 

@@ -3,6 +3,7 @@ import { createLogger } from "../lib/logging.ts";
 import { OPEN_SETTINGS_EVENT } from "../lib/remote/remote-server.ts";
 import { requestPersistentStorage } from "../storage/browser/persistent-storage.ts";
 import type { LogDialogTab, SettingsFocusHint } from "./components/log-dialog.tsx";
+import { SETTINGS_FIELD_METADATA, STORAGE_TAB_FIELDS } from "./settings/settings-metadata.ts";
 import type { WebappRootProps } from "./webapp-root-types.ts";
 import { CONSOLE_HASH_PREFIX } from "./console-route-rebase.ts";
 
@@ -68,6 +69,10 @@ const leaveConsoleHistory = () => {
   window.history.replaceState(window.history.state, "", url);
 };
 
+/** The section that shows a settings field. */
+const tabForField = (fieldId: string | undefined): LogDialogTab =>
+  STORAGE_TAB_FIELDS.some((key) => SETTINGS_FIELD_METADATA[key].id === fieldId) ? "storage" : "settings";
+
 /** Open state, active section, and close flow of the settings console. */
 const useUnifiedDialog = (actions: WebappRootProps["actions"], state: WebappRootProps["state"]) => {
   const [logOpen, setLogOpen] = useState(false);
@@ -86,9 +91,9 @@ const useUnifiedDialog = (actions: WebappRootProps["actions"], state: WebappRoot
   const showTab = useCallback(
     (tab: LogDialogTab, fromHistory = false) => {
       preloadLogDialog();
-      // Reaching Settings MUST refresh its fields exactly as the gear does.
-      // Otherwise the panel would edit stale ones.
-      if (tab === "settings") {
+      // Reaching a section with settings MUST refresh its fields exactly as the gear does.
+      // Otherwise it would edit stale ones.
+      if (tab === "settings" || tab === "storage") {
         preloadSettingsPanel();
         settingsCloseArmedRef.current = false;
         actions.onOpenSettings();
@@ -105,7 +110,7 @@ const useUnifiedDialog = (actions: WebappRootProps["actions"], state: WebappRoot
   const openSettingsTab = useCallback(
     (fieldId?: string) => {
       setSettingsFocusHint(fieldId ? { fieldId, token: Date.now() } : null);
-      showTab("settings");
+      showTab(tabForField(fieldId));
     },
     [showTab],
   );
