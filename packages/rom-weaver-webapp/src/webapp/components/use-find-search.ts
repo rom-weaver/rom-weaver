@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Localizer } from "../../presentation/localization/index.ts";
-import { ROM_LOOKUP_MESSAGES, useRomLookup } from "../../public/react/use-rom-lookup.ts";
+import { MIN_QUERY_LENGTH, ROM_LOOKUP_MESSAGES, useRomLookup } from "../../public/react/use-rom-lookup.ts";
 import { type FindEntry, type FindIndex, type FindResult, gameEntries, searchFind } from "../find-index.ts";
 import { type FindScope, splitScopeKeyword } from "../find-scope.ts";
 import { useServerFindEntries } from "../find-server.ts";
@@ -41,7 +41,7 @@ const gameNote = (lookup: ReturnType<typeof useRomLookup>, query: string, count:
   if (count) return "";
   const length = query.trim().length;
   if (!length) return localizer.message("ui.find.typeGame");
-  return localizer.message(length < 2 ? "ui.identify.nameTooShort" : "ui.identify.nameNoMatch");
+  return localizer.message(length < MIN_QUERY_LENGTH ? "ui.identify.nameTooShort" : "ui.identify.nameNoMatch");
 };
 
 /** The box's text, chip and page of games, over the ROM lookup that answers them. */

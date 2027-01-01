@@ -1,4 +1,4 @@
-import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
+import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { RomLookupResult } from "../../public/react/use-rom-lookup.ts";
 import { type FindScope, onFindRequest, type ScopedFindRequest } from "../find-scope.ts";
@@ -18,7 +18,8 @@ const useFindRequest = (show: (inDialog: boolean) => void) => {
   const idRef = useRef(0);
   const showRef = useRef(show);
   showRef.current = show;
-  useEffect(
+  // Layout effect: the shell replays an early tap from one.
+  useLayoutEffect(
     () =>
       onFindRequest((asked) => {
         const inDialog = !!asked.trigger.closest('[role="dialog"], dialog');

@@ -17,7 +17,7 @@ import { identifyHashAlgorithm } from "../../types/identify.ts";
 const logger = createLogger("rom-lookup");
 
 /** Smallest name the search accepts; one character matches most of the index. */
-const MIN_QUERY_LENGTH = 2;
+export const MIN_QUERY_LENGTH = 2;
 
 const SEARCH_DELAY_MS = 300;
 
