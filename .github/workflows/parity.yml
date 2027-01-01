@@ -328,7 +328,7 @@ jobs:
           node scripts/bench-browser-compare.mjs \
             --base "$PERF_DIR/base" \
             --candidate "$GITHUB_WORKSPACE" \
-            --out "$PERF_DIR/out" | tee -a "$GITHUB_STEP_SUMMARY"
+            --rounds 2 --slow-candidate 80 --out "$PERF_DIR/out" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Upload browser performance results
         if: ${{ !cancelled() }}
