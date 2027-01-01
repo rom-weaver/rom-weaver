@@ -2553,7 +2553,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message: "Replacement character",
   }),
   "settings.language": msg({ id: "settings.language", message: "Language" }),
-  "settings.levelOverride": msg({ id: "settings.levelOverride", message: "Custom compression level" }),
   "settings.logLevel": msg({ id: "settings.logLevel", message: "Log level" }),
   "settings.onboardingEnabled": msg({
     id: "settings.onboardingEnabled",

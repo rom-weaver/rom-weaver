@@ -64,6 +64,7 @@ describe("English source catalog", () => {
     const code = readCode();
     // A template such as `ui.about.${key}Title` counts as a reader of every `ui.about.` message.
     // `${string}` is a type, which reads nothing.
+    // `settings.${key}` and `error.${code}` cover their whole groups, so a dead message there passes.
     const builtPrefixes = [...code.matchAll(/`((?:ui|settings|error)\.(?:[\w.-]*\.)?)\$\{(?!string\})/gu)].map(
       (match) => match[1] ?? "",
     );
