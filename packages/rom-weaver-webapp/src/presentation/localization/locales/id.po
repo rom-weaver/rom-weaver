@@ -605,6 +605,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.playlist.nameSeparators"
+msgstr "Nama game tidak boleh berisi / atau \\."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.playlist.nameCharacters"
 msgstr ""
 
@@ -2057,6 +2062,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.create.changes"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.console.settingsDescription"
+msgstr "Perubahan langsung disimpan."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3560,21 +3570,6 @@ msgstr "Bawaan"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.settings.resetTitle"
-msgstr "Reset pengaturan?"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.settings.resetConfirm"
-msgstr "Reset pengaturan"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.settings.resetBody"
-msgstr "Tema, warna aksen, dan pengaturan di sini kembali ke bawaan. Pengaturan emulator dan server tidak berubah."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.player.delete"
 msgstr ""
 
@@ -4745,6 +4740,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.settings.section.fileNames"
+msgstr "Nama berkas"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "settings.byteUnits"
 msgstr "Satuan ukuran berkas"
 
@@ -5622,6 +5622,11 @@ msgstr "Lanjut menyunting"
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.header.keepInfo"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "settings.keepFileNames"
+msgstr "Pertahankan nama berkas asli"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6882,6 +6887,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.settings.emulator.padTitle"
 msgstr "Pad layar"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.settings.suggestion.fileNameReplaceChar"
+msgstr "Satu karakter untuk menggantikan setiap karakter yang ditolak Windows atau kartu SD, misalnya _ untuk : atau ?. Kosongkan untuk menulis tanda hubung bagi : dan spasi bagi yang lain."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8620,6 +8630,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "settings.fileNameReplaceChar"
+msgstr "Karakter pengganti"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.replacementInput"
 msgstr ""
 
@@ -8672,6 +8687,16 @@ msgstr "Atur ulang pengaturan emulator?"
 #: src/presentation/localization/messages.ts
 msgid "ui.player.setting.resetBindings"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.settings.resetConfirm"
+msgstr "Reset pengaturan"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.settings.resetTitle"
+msgstr "Reset pengaturan?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9575,13 +9600,13 @@ msgstr "Pengaturan"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.settings.sections"
-msgstr "Bagian pengaturan"
+msgid "ui.loadFailed.settings"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.loadFailed.settings"
-msgstr ""
+msgid "ui.settings.sections"
+msgstr "Bagian pengaturan"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9730,12 +9755,12 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.player.slotEmpty"
+msgid "ui.player.loadSlotFailed"
 msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.player.loadSlotFailed"
+msgid "ui.player.slotEmpty"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -10130,12 +10155,12 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.saveSync.now"
+msgid "ui.localFolder.syncNow"
 msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.localFolder.syncNow"
+msgid "ui.saveSync.now"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -10810,8 +10835,8 @@ msgstr "Tema"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.console.settingsDescription"
-msgstr "Perubahan langsung disimpan."
+msgid "ui.settings.resetBody"
+msgstr "Tema, warna aksen, dan pengaturan di sini kembali ke bawaan. Pengaturan emulator dan server tidak berubah."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11857,6 +11882,11 @@ msgstr "Yang baru"
 #: src/presentation/localization/messages.ts
 msgid "ui.settings.suggestion.identifiedOutputName"
 msgstr "Jika nonaktif, nama keluaran berasal dari nama berkas masukan."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.settings.suggestion.keepFileNames"
+msgstr "Jika aktif, nama tetap memuat karakter seperti : dan ?. Windows dan kartu SD dapat menolak berkas itu, dan browser Anda masih dapat mengubah nama saat menyimpan unduhan."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

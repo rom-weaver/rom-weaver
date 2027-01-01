@@ -875,6 +875,11 @@ msgstr "Ein Spiel ist geladen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.playlist.nameSeparators"
+msgstr "Ein Spielname darf weder / noch \\ enthalten."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.playlist.nameCharacters"
 msgstr "Ein Spielname darf keines der Zeichen < > : \" / \\ | ? oder * enthalten."
 
@@ -2327,6 +2332,11 @@ msgstr "Auf deinem Server geändert: {date}"
 #: src/presentation/localization/messages.ts
 msgid "ui.create.changes"
 msgstr "Änderungen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.console.settingsDescription"
+msgstr "Änderungen werden sofort gespeichert."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3830,21 +3840,6 @@ msgstr "Standardwerte"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.settings.resetTitle"
-msgstr "Einstellungen zurücksetzen?"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.settings.resetConfirm"
-msgstr "Einstellungen zurücksetzen"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.settings.resetBody"
-msgstr "Design, Akzentfarbe und die Einstellungen hier werden auf die Standardwerte zurückgesetzt. Emulator- und Servereinstellungen bleiben unverändert."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.player.delete"
 msgstr "Löschen"
 
@@ -5015,6 +5010,11 @@ msgstr "Datei {n}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.settings.section.fileNames"
+msgstr "Dateinamen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "settings.byteUnits"
 msgstr "Dateigrößeneinheiten"
 
@@ -5892,6 +5892,11 @@ msgstr "Weiter bearbeiten"
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.header.keepInfo"
 msgstr "Header behalten: Die gepatchte Ausgabe enthält den ROM-Header."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "settings.keepFileNames"
+msgstr "Ursprüngliche Dateinamen behalten"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7152,6 +7157,11 @@ msgstr "Bildschirm-Pad"
 #: src/presentation/localization/messages.ts
 msgid "ui.settings.emulator.padTitle"
 msgstr "Bildschirm-Pad"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.settings.suggestion.fileNameReplaceChar"
+msgstr "Ein Zeichen, das jedes von Windows oder SD-Karten abgelehnte Zeichen ersetzt, zum Beispiel _ für : oder ?. Leer lassen, um einen Bindestrich für : und ein Leerzeichen für die anderen zu schreiben."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8890,6 +8900,11 @@ msgstr "Platz {slot} ersetzt"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "settings.fileNameReplaceChar"
+msgstr "Ersatzzeichen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.replacementInput"
 msgstr "Ersatz-Patch-Datei oder Archiv"
 
@@ -8942,6 +8957,16 @@ msgstr "Emulator-Einstellungen zurücksetzen?"
 #: src/presentation/localization/messages.ts
 msgid "ui.player.setting.resetBindings"
 msgstr "Zurücksetzen oder alle löschen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.settings.resetConfirm"
+msgstr "Einstellungen zurücksetzen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.settings.resetTitle"
+msgstr "Einstellungen zurücksetzen?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9845,13 +9870,13 @@ msgstr "Einstellungen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.settings.sections"
-msgstr "Bereiche der Einstellungen"
+msgid "ui.loadFailed.settings"
+msgstr "Die Einstellungen wurden nicht geladen."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.loadFailed.settings"
-msgstr "Die Einstellungen wurden nicht geladen."
+msgid "ui.settings.sections"
+msgstr "Bereiche der Einstellungen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10000,13 +10025,13 @@ msgstr "Slot {slot}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.player.slotEmpty"
-msgstr "Slot {slot} ist leer"
+msgid "ui.player.loadSlotFailed"
+msgstr "Slot {slot} konnte nicht geladen werden."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.player.loadSlotFailed"
-msgstr "Slot {slot} konnte nicht geladen werden."
+msgid "ui.player.slotEmpty"
+msgstr "Slot {slot} ist leer"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11080,8 +11105,8 @@ msgstr "Design"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.console.settingsDescription"
-msgstr "Änderungen werden sofort gespeichert."
+msgid "ui.settings.resetBody"
+msgstr "Design, Akzentfarbe und die Einstellungen hier werden auf die Standardwerte zurückgesetzt. Emulator- und Servereinstellungen bleiben unverändert."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -12127,6 +12152,11 @@ msgstr "Neuigkeiten"
 #: src/presentation/localization/messages.ts
 msgid "ui.settings.suggestion.identifiedOutputName"
 msgstr "Wenn deaktiviert, leiten sich die Ausgabenamen stattdessen vom Namen der Eingabedatei ab."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.settings.suggestion.keepFileNames"
+msgstr "Wenn aktiviert, behalten Namen Zeichen wie : und ?. Windows und SD-Karten können solche Dateien ablehnen, und dein Browser kann einen Namen beim Speichern eines Downloads trotzdem ändern."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

@@ -96,6 +96,8 @@ The container refuses to start on an unknown `ROM_WEAVER_DEFAULT_` name, a boole
 | `ROM_WEAVER_DEFAULT_CHD_CREATE_DVD_CODECS` | Advanced (Codecs): DVD | comma-separated `zstd`, `lzma`, `zlib`, `huff`, `flac`, each with an optional `:LEVEL` | `lzma,zlib,huff,flac` |
 | `ROM_WEAVER_DEFAULT_RVZ_CODEC` | Advanced (Codecs): RVZ | `zstd[:LEVEL]` | `zstd` |
 | `ROM_WEAVER_DEFAULT_RVZ_BLOCK_SIZE` | Advanced (RVZ): Block size | power of two from 32768 bytes | `131072` |
+| `ROM_WEAVER_DEFAULT_FILE_NAME_REPLACE_CHAR` | Advanced (File names): Replacement character | one character other than `<`, `>`, `:`, `"`, `/`, `\`, `\|`, `?`, or `*` | none |
+| `ROM_WEAVER_DEFAULT_KEEP_FILE_NAMES` | Advanced (File names): Keep original file names | boolean | `false` |
 | `ROM_WEAVER_DEFAULT_SEVEN_ZIP_CODEC` | Advanced (Codecs): 7z | `lzma2[:LEVEL]` | `lzma2` |
 | `ROM_WEAVER_DEFAULT_ZIP_CODEC` | Advanced (Codecs): ZIP | `deflate`, `store`, or `zstd`, with an optional `:LEVEL` | `deflate` |
 | `ROM_WEAVER_DEFAULT_THREADS` | Advanced (Compression): Threads | `auto` or a thread count | `auto` |

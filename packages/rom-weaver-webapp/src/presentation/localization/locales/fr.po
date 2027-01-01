@@ -605,6 +605,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.playlist.nameSeparators"
+msgstr "Un nom de jeu ne peut pas contenir / ni \\."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.playlist.nameCharacters"
 msgstr ""
 
@@ -2057,6 +2062,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.create.changes"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.console.settingsDescription"
+msgstr "Les modifications sont enregistrées aussitôt."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3560,21 +3570,6 @@ msgstr "Par défaut"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.settings.resetTitle"
-msgstr "Réinitialiser les paramètres ?"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.settings.resetConfirm"
-msgstr "Réinitialiser"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.settings.resetBody"
-msgstr "Le thème, la couleur d’accent et les paramètres de cette page reprennent leurs valeurs par défaut. Ceux de l’émulateur et du serveur ne changent pas."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.player.delete"
 msgstr ""
 
@@ -4745,6 +4740,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.settings.section.fileNames"
+msgstr "Noms de fichiers"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "settings.byteUnits"
 msgstr "Unités de taille de fichier"
 
@@ -5622,6 +5622,11 @@ msgstr "Continuer à modifier"
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.header.keepInfo"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "settings.keepFileNames"
+msgstr "Conserver les noms de fichiers d'origine"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6882,6 +6887,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.settings.emulator.padTitle"
 msgstr "Pad à l'écran"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.settings.suggestion.fileNameReplaceChar"
+msgstr "Un caractère écrit à la place de chacun de ceux que Windows ou les cartes SD refusent, comme _ pour : ou ?. Laissez vide pour écrire un tiret pour : et une espace pour les autres."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8620,6 +8630,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "settings.fileNameReplaceChar"
+msgstr "Caractère de remplacement"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.replacementInput"
 msgstr ""
 
@@ -8672,6 +8687,16 @@ msgstr "Réinitialiser les réglages de l'émulateur ?"
 #: src/presentation/localization/messages.ts
 msgid "ui.player.setting.resetBindings"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.settings.resetConfirm"
+msgstr "Réinitialiser"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.settings.resetTitle"
+msgstr "Réinitialiser les paramètres ?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9575,13 +9600,13 @@ msgstr "Paramètres"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.settings.sections"
-msgstr "Sections des paramètres"
+msgid "ui.loadFailed.settings"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.loadFailed.settings"
-msgstr ""
+msgid "ui.settings.sections"
+msgstr "Sections des paramètres"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9730,12 +9755,12 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.player.slotEmpty"
+msgid "ui.player.loadSlotFailed"
 msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.player.loadSlotFailed"
+msgid "ui.player.slotEmpty"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -10130,12 +10155,12 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.saveSync.now"
+msgid "ui.localFolder.syncNow"
 msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.localFolder.syncNow"
+msgid "ui.saveSync.now"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -10810,8 +10835,8 @@ msgstr "Thème"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.console.settingsDescription"
-msgstr "Les modifications sont enregistrées aussitôt."
+msgid "ui.settings.resetBody"
+msgstr "Le thème, la couleur d’accent et les paramètres de cette page reprennent leurs valeurs par défaut. Ceux de l’émulateur et du serveur ne changent pas."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11857,6 +11882,11 @@ msgstr "Nouveautés"
 #: src/presentation/localization/messages.ts
 msgid "ui.settings.suggestion.identifiedOutputName"
 msgstr "Si désactivé, les noms de sortie dérivent du nom du fichier d'entrée."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.settings.suggestion.keepFileNames"
+msgstr "Si activé, les noms gardent des caractères comme : et ?. Windows et les cartes SD peuvent refuser ces fichiers, et votre navigateur peut encore modifier un nom lors du téléchargement."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

@@ -198,7 +198,7 @@ impl CliApp {
         self.finish("extract", report)
     }
 
-    /// The context of an `extract`. The command line always writes clean names.
+    /// The context of an `extract`. The command line writes clean names unless `--keep-names` is set.
     /// In the browser, names stay as the archive spells them unless `clean_names` is set.
     pub(super) fn extract_context(
         &self,
@@ -207,7 +207,8 @@ impl CliApp {
         clean_names: bool,
     ) -> OperationContext {
         let context = self.context(threads);
-        if clean_names || cfg!(not(target_arch = "wasm32")) {
+        let cleans = clean_names || cfg!(not(target_arch = "wasm32"));
+        if cleans && !file_names.keep_names {
             context.with_file_name_rule(file_names.rule())
         } else {
             context

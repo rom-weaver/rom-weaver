@@ -2706,6 +2706,14 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "settings.identifiedOutputName",
     message: "Name outputs after the identified title",
   }),
+  "settings.keepFileNames": msg({
+    id: "settings.keepFileNames",
+    message: "Keep original file names",
+  }),
+  "settings.fileNameReplaceChar": msg({
+    id: "settings.fileNameReplaceChar",
+    message: "Replacement character",
+  }),
   "settings.language": msg({ id: "settings.language", message: "Language" }),
   "settings.levelOverride": msg({ id: "settings.levelOverride", message: "Custom compression level" }),
   "settings.logLevel": msg({ id: "settings.logLevel", message: "Log level" }),
@@ -3693,6 +3701,10 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.playlist.nameCharacters",
     message: 'A game name cannot contain < > : " / \\ | ? or *.',
   }),
+  "ui.playlist.nameSeparators": msg({
+    id: "ui.playlist.nameSeparators",
+    message: "A game name cannot contain / or \\.",
+  }),
   "ui.playlist.nameWindows": msg({ id: "ui.playlist.nameWindows", message: 'Windows reserves the name "{name}".' }),
   "ui.playlist.nameDot": msg({ id: "ui.playlist.nameDot", message: "A game name cannot end with a dot." }),
   "ui.playlist.nameLength": msg({
@@ -4271,6 +4283,17 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.settings.suggestion.identifiedOutputName": msg({
     id: "ui.settings.suggestion.identifiedOutputName",
     message: "When off, output names derive from the input file name instead.",
+  }),
+  "ui.settings.section.fileNames": msg({ id: "ui.settings.section.fileNames", message: "File names" }),
+  "ui.settings.suggestion.keepFileNames": msg({
+    id: "ui.settings.suggestion.keepFileNames",
+    message:
+      "When on, names keep characters such as : and ?. Windows and SD cards can refuse those files, and your browser may still change a name when it saves a download.",
+  }),
+  "ui.settings.suggestion.fileNameReplaceChar": msg({
+    id: "ui.settings.suggestion.fileNameReplaceChar",
+    message:
+      "One character to write for each one that Windows or SD cards refuse, such as _ for : or ?. Leave it empty to write a dash for : and a space for the others.",
   }),
   "ui.settings.suggestion.logLevel": msg({
     id: "ui.settings.suggestion.logLevel",

@@ -47,6 +47,16 @@
     ["CON.bin", "CON_.bin"],
     ["Game.", "Game"]
   ],
+  "keep": [
+    ["Zelda: Majora's Mask.z64", "Zelda: Majora's Mask.z64"],
+    ["Where in Time?.sfc", "Where in Time?.sfc"],
+    ["CON.bin", "CON.bin"],
+    ["Game.", "Game."],
+    ["Hack [crc32:1a2b3c4d].ips", "Hack [crc32:1a2b3c4d].ips"],
+    ["Fate/Stay\\Night\n.bin", "Fate Stay Night.bin"],
+    ["..", ""],
+    ["/", ""]
+  ],
   "tooLong": [
     { "unit": "a", "count": 251, "suffix": ".bin", "keeps": 251 },
     { "unit": "a", "count": 252, "suffix": ".bin", "keeps": 251 },

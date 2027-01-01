@@ -1,4 +1,4 @@
-import { cleanFileName, DEVICE_NAME, REFUSED_CHARACTER } from "../../lib/file-name-rule.ts";
+import { cleanFileName, DEVICE_NAME, getFileNameSettings, REFUSED_CHARACTER } from "../../lib/file-name-rule.ts";
 
 // File systems limit a name in bytes, not in UTF-16 units. The longest name a rename makes is a
 // two-digit disc's two-digit track: `<game> (Disc 99) (Track 99).bin`.
@@ -9,15 +9,24 @@ const textEncoder = new TextEncoder();
 /** These words end the planner error that asks for a game name. It happens for discs named only by number. */
 const GAME_NAME_NEEDED = "Type a game name";
 
-type GameNameProblem = "characters" | "dot" | "length" | "windows";
+type GameNameProblem = "characters" | "dot" | "length" | "separators" | "windows";
+
+/** What no game name can hold, even when the user keeps names as they are. */
+const SEPARATOR_OR_CONTROL = /[/\\\p{Cc}]/u;
+
+const checkCharacters = (name: string): GameNameProblem | null => {
+  if (getFileNameSettings().keepNames) return SEPARATOR_OR_CONTROL.test(name) ? "separators" : null;
+  if (REFUSED_CHARACTER.test(name)) return "characters";
+  if (DEVICE_NAME.test(name)) return "windows";
+  return name.endsWith(".") ? "dot" : null;
+};
 
 /** Why a game name cannot name its playlist and renamed discs; null when it can. */
 const checkGameName = (name: string): GameNameProblem | null => {
   const trimmed = name.trim();
   if (!trimmed) return null;
-  if (REFUSED_CHARACTER.test(trimmed)) return "characters";
-  if (DEVICE_NAME.test(trimmed)) return "windows";
-  if (trimmed.endsWith(".")) return "dot";
+  const problem = checkCharacters(trimmed);
+  if (problem) return problem;
   if (textEncoder.encode(`${trimmed}${LONGEST_RENAMED_FILE_SUFFIX}`).length > FILE_NAME_BYTE_LIMIT) return "length";
   return null;
 };

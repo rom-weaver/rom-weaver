@@ -34,7 +34,16 @@ describe("SettingsPanel sections", () => {
     expect(queryByRole("button", { name: /advanced/i })).toBeNull();
     act(() => setAdvancedSettings(true));
     expect(container.querySelector("#settings-worker-threads")).not.toBeNull();
-    expect(titles()).toEqual(["Webapp", "Codecs", "RVZ", "Compression", "Behavior", "Emulator", "Your server"]);
+    expect(titles()).toEqual([
+      "Webapp",
+      "Codecs",
+      "RVZ",
+      "File names",
+      "Compression",
+      "Behavior",
+      "Emulator",
+      "Your server",
+    ]);
     act(() => setAdvancedSettings(false));
   });
 

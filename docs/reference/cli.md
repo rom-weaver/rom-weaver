@@ -336,6 +336,10 @@ Differential CHDs written by rom-weaver are read by `chdman extractraw`/`extract
 
 `--replace-char CHAR` writes one character in place of each `<`, `>`, `:`, `"`, `/`, `\`, `|`, `?`, or `*` instead. A `:` in a checksum or size token still becomes `=`. `CHAR` cannot be one of those characters or a control character.
 
+`--keep-names` turns these rules off: `extract` writes names as the input spells them, and its sheets are not changed. `rename` and `playlist` still refuse `/` and `\`, drop control characters, and shorten a name over 255 bytes. Windows and SD cards can refuse the files. On Windows, a name with `:` can lose its data in `extract`; `rename` and `playlist` refuse it. `--keep-names` and `--replace-char` cannot be used together.
+
+The webapp has the same choices under **File names** in its Advanced settings.
+
 A change can give two extracted files one name. The later one then gets ` (2)`, ` (3)`, and so on. So does a changed folder name that a file already has. An extracted `.cue`, `.gdi`, or `.m3u` is updated to name the renamed files. Its checksum is of the changed file. `extract` warns with the number of renamed files and the first old and new name.
 
 `probe` lists names as the input spells them. `extract --select` and `checksum --select` take those names.
@@ -989,6 +993,7 @@ To change the byte order of an N64 ROM, use [`convert`](#convert) with a `.z64`,
 | `--rom ROM` | Name the files after this ROM, without its ROM or disc image extension. Any other dot stays, so `Hack v1.2` keeps its name. For a ROM in a `.zip`, `.zipx`, or `.7z` file, both extensions are dropped, so `Game (Hack).sfc.zip` gives `Game (Hack)`. |
 | `--name NAME` | The new name. Overrides the `--rom` name. It cannot contain `/` or `\`. Other characters follow [File names](#file-names). |
 | `--replace-char CHAR` | The character to write for each one that [File names](#file-names) replaces. |
+| `--keep-names` | Write the name without the [File names](#file-names) changes. |
 | `-o`, `--output DIR` | The folder to copy the renamed files into. Without it, each file is renamed in its own folder. |
 | `--mode MODE` | `move`, `copy`, or `hardlink`. The default is `copy` with `--output` and `move` without it, as for [`playlist`](#playlist). |
 | `--playlist` | Also write `<name>.m3u` beside the renamed discs, or in `--output`. Discs only. Discs in different folders need `--output`. |
@@ -1025,6 +1030,7 @@ A folder output copies the discs into it. `--mode move` moves them and `--mode h
 | `-o`, `--output PATH` | The `.m3u`, `.zip`, or folder to write. |
 | `--name GAME` | The game's name. Defaults to the `.zip` name, else the first disc's name without its extension and disc marker. Not valid with an `.m3u` output, which names the playlist itself. |
 | `--replace-char CHAR` | The character to write for each one that [File names](#file-names) replaces in the game's name. |
+| `--keep-names` | Write the name without the [File names](#file-names) changes. |
 | `--layout LAYOUT` | How a ZIP or folder output arranges the files (default `flat`). |
 | `--rename` | Name the discs `<game> (Disc N)`, with their track files, sheets, and LibCrypt `.sbi` to match. Without a ZIP or folder output, renames the discs in place. |
 | `--mode MODE` | `copy`, `move`, or `hardlink`. The default is `copy` for a folder output and `move` when `--rename` renames the discs in place. A ZIP output and `--compress` only copy. Not allowed for a plain `.m3u` output, or no output, without `--rename`. |

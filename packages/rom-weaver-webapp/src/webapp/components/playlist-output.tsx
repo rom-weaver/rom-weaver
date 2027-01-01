@@ -223,6 +223,7 @@ const NAME_PROBLEM_MESSAGES: Record<GameNameProblem, MessageId> = {
   characters: "ui.playlist.nameCharacters",
   dot: "ui.playlist.nameDot",
   length: "ui.playlist.nameLength",
+  separators: "ui.playlist.nameSeparators",
   windows: "ui.playlist.nameWindows",
 };
 

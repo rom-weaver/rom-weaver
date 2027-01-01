@@ -23,6 +23,8 @@ pub struct FileNameRule {
     /// Stands in for each refused character. `None` makes `:` read as ` - `, or a space beside a `-`.
     /// The rest read as a space.
     replacement: Option<char>,
+    /// Replaces only folder separators, which no single name can hold.
+    keeps_names: bool,
 }
 
 impl FileNameRule {
@@ -31,12 +33,25 @@ impl FileNameRule {
     pub fn with_replacement(replacement: char) -> Option<Self> {
         (!is_refused(replacement) && !replacement.is_control()).then_some(Self {
             replacement: Some(replacement),
+            keeps_names: false,
         })
+    }
+
+    /// The rule that keeps a name as spelled, even one that Windows or an SD card refuses.
+    /// Folder separators and control characters still go, and the name still fits the length limit.
+    pub fn keeping_names() -> Self {
+        Self {
+            replacement: None,
+            keeps_names: true,
+        }
     }
 
     /// `name`, one file or folder name, as every filesystem accepts it. A name that is already fine
     /// stays as it is. Empty when nothing usable is left.
     pub fn clean(&self, name: &str) -> String {
+        if self.keeps_names {
+            return fit(&replace_separators(name), "");
+        }
         let replaced = match self.replacement {
             Some(replacement) => replace_each(name, replacement),
             None => replace_runs(name),
@@ -143,6 +158,22 @@ fn separates_token(before: &str, after: Option<char>) -> bool {
         });
     let label = before[label_start..].to_ascii_lowercase();
     TOKEN_LABELS.contains(&label.as_str())
+}
+
+fn replace_separators(name: &str) -> String {
+    let replaced: String = name
+        .chars()
+        .filter(|character| !character.is_control())
+        .map(|character| match character {
+            '/' | '\\' => ' ',
+            _ => character,
+        })
+        .collect();
+    match replaced.trim() {
+        // These name a folder, not a file.
+        "." | ".." => String::new(),
+        trimmed => trimmed.to_string(),
+    }
 }
 
 fn replace_each(name: &str, replacement: char) -> String {

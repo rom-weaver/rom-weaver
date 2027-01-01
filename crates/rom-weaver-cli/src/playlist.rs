@@ -132,7 +132,7 @@ fn checked_game_name(name: &str, rule: FileNameRule) -> Option<String> {
     if name.contains(['/', '\\']) {
         return None;
     }
-    Some(rule.clean(name.trim())).filter(|name| !name.is_empty())
+    Some(rule.clean(name.trim())).filter(|name| !name.is_empty() && !opens_a_stream(name))
 }
 
 /// `game`, cut so every file name composed from it fits the length limit.

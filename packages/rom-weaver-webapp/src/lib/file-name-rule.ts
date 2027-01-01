@@ -25,6 +25,35 @@ const DEVICE_NAME = /^(?:con|prn|aux|nul|conin\$|conout\$|clock\$|(?:com|lpt)[1-
  */
 const TOKEN_SEPARATOR = /(?<![a-z0-9])(crc32|md5|sha1|sha256|blake3|crc32c|crc16|adler32|bytes|size):(?=[0-9a-f])/gi;
 
+const FOLDER_SEPARATORS = /[/\\]/g;
+/** Each refused character on its own, for a replacement written one for one. */
+const EACH_REFUSED = /[<>:"/\\|?*]/g;
+
+/** The user's file name choices. They match the CLI's `--keep-names` and `--replace-char`. */
+type FileNameSettings = {
+  /** Keep names as spelled, except for what no single file name can hold. */
+  keepNames: boolean;
+  /** One character written for each refused one. Empty for the readable default. */
+  replaceChar: string;
+};
+
+let fileNameSettings: FileNameSettings = { keepNames: false, replaceChar: "" };
+const getFileNameSettings = (): FileNameSettings => fileNameSettings;
+/** Settings apply on the main thread only: workers do not name files. */
+const setFileNameSettings = (next: FileNameSettings): void => {
+  fileNameSettings = next;
+};
+
+/** Whether a file name can hold `text` in place of each refused character. */
+const isReplaceChar = (text: string): boolean => Array.from(text).length === 1 && !REFUSED_CHARACTER.test(text);
+
+/** The choices as engine arguments for the commands that name files. */
+const fileNameArguments = (): { keep_names?: boolean; replace_char?: string } => {
+  const { keepNames, replaceChar } = fileNameSettings;
+  if (keepNames) return { keep_names: true };
+  return replaceChar ? { replace_char: replaceChar } : {};
+};
+
 const textEncoder = new TextEncoder();
 const byteLength = (text: string): number => textEncoder.encode(text).length;
 
@@ -45,10 +74,14 @@ const fitFileName = (name: string, limit: number): string => {
 
 /**
  * `text`, part of a file name, with `:` as ` - `, or a space beside a `-`.
- * Each other run of refused characters becomes a space.
+ * Each other run of refused characters becomes a space. The user's {@link FileNameSettings} can change this.
  */
 const replaceRefusedCharacters = (text: string): string => {
-  const readable = text.replace(CONTROL_CHARACTERS, "").replace(TOKEN_SEPARATOR, "$1=");
+  const printable = text.replace(CONTROL_CHARACTERS, "");
+  if (fileNameSettings.keepNames) return printable.replace(FOLDER_SEPARATORS, " ");
+  const readable = printable.replace(TOKEN_SEPARATOR, "$1=");
+  const { replaceChar } = fileNameSettings;
+  if (replaceChar) return readable.replace(EACH_REFUSED, () => replaceChar);
   return readable.replace(REFUSED_RUN, (run: string, offset: number) => {
     const before = readable[offset - 1];
     const after = readable[offset + run.length];
@@ -63,10 +96,30 @@ const replaceRefusedCharacters = (text: string): string => {
  * as it is. Empty when nothing usable is left.
  */
 const cleanFileName = (name: string, byteLimit = FILE_NAME_BYTE_LIMIT): string => {
+  if (fileNameSettings.keepNames) {
+    const kept = replaceRefusedCharacters(name).trim();
+    // These name a folder, not a file.
+    return kept === "." || kept === ".." ? "" : fitFileName(kept, byteLimit);
+  }
+  const { replaceChar } = fileNameSettings;
+  // A dot or space cannot stand for a whole name.
+  const placeholder = replaceChar && replaceChar !== "." && replaceChar !== " " ? replaceChar : "_";
   const trimmed = replaceRefusedCharacters(name).replace(TRAILING_DOTS_AND_SPACES, "");
   // A stem made only of refused characters would leave a hidden file with no extension.
-  const stemmed = trimmed.startsWith(".") && !name.startsWith(".") ? `_${trimmed}` : trimmed;
-  return fitFileName(stemmed.replace(DEVICE_NAME, "$&_"), byteLimit);
+  const stemmed = trimmed.startsWith(".") && !name.startsWith(".") ? `${placeholder}${trimmed}` : trimmed;
+  return fitFileName(
+    stemmed.replace(DEVICE_NAME, (device) => `${device}${placeholder}`),
+    byteLimit,
+  );
 };
 
-export { cleanFileName, DEVICE_NAME, REFUSED_CHARACTER, replaceRefusedCharacters };
+export {
+  cleanFileName,
+  DEVICE_NAME,
+  fileNameArguments,
+  getFileNameSettings,
+  isReplaceChar,
+  REFUSED_CHARACTER,
+  replaceRefusedCharacters,
+  setFileNameSettings,
+};

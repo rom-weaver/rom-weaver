@@ -645,3 +645,77 @@ fn folders_that_differ_in_case_stay_apart() {
 
     assert_eq!(files(&out), ["Dir/a.bin", "dir/Game.bin", "dir/t.cue"]);
 }
+
+#[test]
+fn replace_char_and_keep_names_cannot_be_combined() {
+    let temp = setup_temp_dir();
+    let zip = temp.path().join("in.zip");
+    write_zip(&zip, &[("a.bin", b"a")]);
+    let out = temp.path().join("out");
+    let args = [
+        "extract",
+        "-i",
+        zip.to_str().expect("utf-8"),
+        "-o",
+        out.to_str().expect("utf-8"),
+        "--keep-names",
+        "--replace-char",
+        "_",
+    ];
+    Command::cargo_bin("rom-weaver")
+        .expect("binary")
+        .args(args)
+        .assert()
+        .code(2);
+    assert!(!out.exists());
+}
+
+// Windows refuses these names, or stores the data in a stream of a shorter one.
+#[cfg(not(windows))]
+#[test]
+fn keep_names_leaves_names_and_sheets_as_they_are() {
+    let temp = setup_temp_dir();
+    let zip = temp.path().join("in.zip");
+    let cue = sheet("Zelda: A?.bin");
+    write_zip(
+        &zip,
+        &[
+            ("Disc: 1/Zelda: A?.cue", cue.as_bytes()),
+            ("Disc: 1/Zelda: A?.bin", b"track"),
+            ("CON.bin", b"con"),
+        ],
+    );
+    let out = temp.path().join("out");
+    let report = run(
+        &[
+            "extract",
+            "-i",
+            zip.to_str().expect("utf-8"),
+            "-o",
+            out.to_str().expect("utf-8"),
+            "--keep-names",
+        ],
+        0,
+    );
+    assert_eq!(
+        files(&out),
+        ["CON.bin", "Disc: 1/Zelda: A?.bin", "Disc: 1/Zelda: A?.cue"]
+    );
+    assert_eq!(read(out.join("Disc: 1/Zelda: A?.cue")), cue);
+    assert_eq!(report["warnings"].as_array().map_or(0, Vec::len), 0);
+
+    let disc = temp.path().join("Old (Disc 1).iso");
+    fs::write(&disc, b"disc").expect("disc");
+    run(
+        &[
+            "rename",
+            "-i",
+            disc.to_str().expect("utf-8"),
+            "--name",
+            "Zelda: A?",
+            "--keep-names",
+        ],
+        0,
+    );
+    assert!(temp.path().join("Zelda: A? (Disc 1).iso").exists());
+}

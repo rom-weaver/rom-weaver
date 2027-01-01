@@ -6,6 +6,7 @@ import {
 } from "./workflow-seo.mjs";
 import { CONSOLE_HASH_PREFIX, deferConsoleRouteRebase } from "./console-route-rebase.ts";
 import { createThrottledWriter } from "./throttled-writer.ts";
+import { setFileNameSettings } from "../lib/file-name-rule.ts";
 import { applyAccent } from "./accent.ts";
 import {
   copySettings,
@@ -227,6 +228,9 @@ const settingsForRoute = (settings: SettingsState, pathname: string | undefined)
   return routeLocale ? { ...copySettings(settings), language: routeLocale } : copySettings(settings);
 };
 
+const applyFileNameSettings = ({ fileNameReplaceChar, keepFileNames }: SettingsState) =>
+  setFileNameSettings({ keepNames: keepFileNames, replaceChar: fileNameReplaceChar });
+
 const createWebappRootController = (options: ControllerOptions) => {
   const loadedSettings = loadSettings(options.storage);
   // A localized route renders in its own language when it loads. Loading it
@@ -236,6 +240,7 @@ const createWebappRootController = (options: ControllerOptions) => {
     loadedSettings,
     typeof window === "undefined" ? undefined : window.location.pathname,
   );
+  applyFileNameSettings(settings);
   // Before the React tree renders, so the accent tokens resolve on first paint.
   applyAccent(settings.accent);
   // A direct route MUST keep its requested view through the first render. The
@@ -332,6 +337,7 @@ const createWebappRootController = (options: ControllerOptions) => {
     const nextCurrentView = alphaToolsDisabled
       ? normalizeWorkflowViewForSettings(currentView, nextSettings)
       : currentView;
+    applyFileNameSettings(nextSettings);
     // Set before the state change: its render reads the attribute to tell whether PS2 games can play.
     document.documentElement.dataset.alphaToolsEnabled = nextSettings.alphaToolsEnabled ? "true" : "false";
     if (optionsForApply?.syncLanguageRoute && previousSettings.language !== nextSettings.language)
