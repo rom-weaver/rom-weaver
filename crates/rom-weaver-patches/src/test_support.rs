@@ -98,6 +98,25 @@ impl Drop for TestDir {
     }
 }
 
+/// Runs `read` on a file that holds `bytes`.
+pub(crate) fn with_temp_file<T>(bytes: &[u8], read: impl FnOnce(&Path) -> T) -> T {
+    let temp = TestDir::new();
+    let path = temp.child("input.bin");
+    fs::write(&path, bytes).expect("temp file");
+    read(&path)
+}
+
+/// Runs `read` on two files that hold `first` and `second`.
+pub(crate) fn with_temp_files<T>(
+    first: &[u8],
+    second: &[u8],
+    read: impl FnOnce(&Path, &Path) -> T,
+) -> T {
+    with_temp_file(first, |first| {
+        with_temp_file(second, |second| read(first, second))
+    })
+}
+
 pub(crate) fn test_context_with_threads(temp: &TestDir, threads: usize) -> OperationContext {
     test_context_with_threads_named(temp, threads, "temp")
 }

@@ -44,7 +44,7 @@ const readEnglishCatalog = async () => {
   return catalog ?? {};
 };
 
-/** Every source and build script, without the catalogs themselves. */
+/** Source and build scripts, without tests and the message catalogs. */
 const readCode = () =>
   ["../../src", "../../scripts"]
     .flatMap((folder) => {
@@ -59,7 +59,7 @@ const readCode = () =>
 const TEST_ONLY_IDS = new Set(["ui.theme.toDark", "ui.theme.toLight", "ui.tools.log"]);
 
 describe("English source catalog", () => {
-  // Knip sees `messages.ts` as one export, so it cannot report a message that lost its last reader.
+  // Knip sees `messages.ts` as one export, so it misses messages that lost their last reader.
   it("holds no message that the code never names", () => {
     const code = readCode();
     // A template such as `ui.about.${key}Title` counts as a reader of every `ui.about.` message.
@@ -68,6 +68,7 @@ describe("English source catalog", () => {
     const builtPrefixes = [...code.matchAll(/`((?:ui|settings|error)\.(?:[\w.-]*\.)?)\$\{(?!string\})/gu)].map(
       (match) => match[1] ?? "",
     );
+    // Any quoted dotted name counts as a reader, such as "ui.log.tabStorage".
     const quotedIds = new Set([...code.matchAll(/["'`]([\w-]+(?:\.[\w-]+)+)["'`]/gu)].map((match) => match[1]));
     const unused = [...readSourceMessages().messages.keys()].filter(
       (id) => !(quotedIds.has(id) || TEST_ONLY_IDS.has(id) || builtPrefixes.some((prefix) => id.startsWith(prefix))),

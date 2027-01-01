@@ -1967,6 +1967,7 @@ version = "0.30.0"
 dependencies = [
  "aes",
  "flate2",
+ "rayon",
  "rom-weaver-core",
  "serde",
  "serde_json",

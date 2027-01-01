@@ -17,12 +17,15 @@ type PendingArchive = {
   name: string;
   percent: number | null;
   phase: "extracting" | "reading";
+  /** The staged file this archive already has. It stays until the picker adds something. */
+  replaces?: number;
   size: number;
 };
-type StagedArchiveEntry = { file: File; id: number; sourceName: string };
+/** `packed` marks an archive to add as it is. */
+type StagedArchiveEntry = { file: File; id: number; packed?: boolean; sourceName: string };
 type CompressArchiveInputsOptions = {
   nextId: () => number;
-  onAdd: (entries: StagedArchiveEntry[]) => void;
+  onAdd: (entries: StagedArchiveEntry[], replaces?: number) => void;
   onError: (message: string) => void;
 };
 
@@ -79,6 +82,11 @@ const takeChosenEntries = async (
   return picked;
 };
 
+/** A staged archive that fails to open is already there. A new one is added as it is. */
+const addMissing = (replaces: number | undefined, add: () => void) => {
+  if (replaces === undefined) add();
+};
+
 /** Lists one archive and asks which entries to add. Hands over the picked ones, extracting if needed. */
 const openArchiveJob = async (job: ArchiveOpenJob) => {
   const { file, progress } = job;
@@ -102,7 +110,7 @@ const openArchiveJob = async (job: ArchiveOpenJob) => {
 };
 
 /**
- * Opens dropped archives and compressed disc images for Compress, the way Apply opens its inputs:
+ * Opens archives for Compress and Convert, and compressed disc images for Compress, as Apply does:
  * list the entries, ask which ones to add, then extract only those. Nothing is extracted before the
  * answer, so Keep packed and unpicked entries cost no storage. The picker always opens, even for one
  * entry, because its Keep packed switch adds the archive unchanged. An archive that cannot be listed
@@ -144,8 +152,15 @@ const useCompressArchiveInputs = ({ nextId, onAdd, onError }: CompressArchiveInp
     [localizer, selectFile],
   );
 
+  const release = useCallback((stagedId: number) => {
+    const output = ownedRef.current.get(stagedId);
+    if (!output) return;
+    ownedRef.current.delete(stagedId);
+    void disposeOpenedOutputs([output]);
+  }, []);
+
   const open = useCallback(
-    async (file: File) => {
+    async (file: File, replaces?: number) => {
       const pendingId = nextId();
       const abort = new AbortController();
       abortsRef.current.set(pendingId, abort);
@@ -153,7 +168,7 @@ const useCompressArchiveInputs = ({ nextId, onAdd, onError }: CompressArchiveInp
         setPending((previous) => previous.map((entry) => (entry.id === pendingId ? { ...entry, ...changes } : entry)));
       setPending((previous) => [
         ...previous,
-        { id: pendingId, name: file.name, percent: null, phase: "reading", size: file.size },
+        { id: pendingId, name: file.name, percent: null, phase: "reading", replaces, size: file.size },
       ]);
       const progress = {
         onProgress: (event: { percent?: number | null }) => {
@@ -162,7 +177,16 @@ const useCompressArchiveInputs = ({ nextId, onAdd, onError }: CompressArchiveInp
         signal: abort.signal,
       };
       const isStopped = () => abort.signal.aborted || !mountedRef.current;
-      const addUnchanged = () => onAdd([{ file, id: nextId(), sourceName: file.name }]);
+      const addUnchanged = () => {
+        const id = nextId();
+        // The file gets a new id, so its stored copy moves to that id.
+        if (replaces !== undefined) {
+          const stored = ownedRef.current.get(replaces);
+          ownedRef.current.delete(replaces);
+          if (stored) ownedRef.current.set(id, stored);
+        }
+        onAdd([{ file, id, packed: true, sourceName: file.name }], replaces);
+      };
       const job: ArchiveOpenJob = {
         chooseEntries,
         file,
@@ -180,7 +204,8 @@ const useCompressArchiveInputs = ({ nextId, onAdd, onError }: CompressArchiveInp
             return { file: entry.file, id, sourceName: file.name };
           });
           logger.trace("open.staged", { chosen: staged.length, fileName: file.name, listed });
-          onAdd(staged);
+          onAdd(staged, replaces);
+          if (replaces !== undefined) release(replaces);
         },
         progress,
         unstaged: [],
@@ -193,7 +218,7 @@ const useCompressArchiveInputs = ({ nextId, onAdd, onError }: CompressArchiveInp
         // A file that cannot be opened still packs as-is, so it is added unchanged rather than dropped.
         const reason = cause instanceof Error ? cause.message : String(cause);
         logger.debug("open.failed; adding unchanged", { fileName: file.name, reason });
-        addUnchanged();
+        addMissing(replaces, addUnchanged);
         onError(`${file.name} could not be opened, so it was added unchanged. ${reason}`);
       } finally {
         abortsRef.current.delete(pendingId);
@@ -202,17 +227,10 @@ const useCompressArchiveInputs = ({ nextId, onAdd, onError }: CompressArchiveInp
         if (mountedRef.current) setPending((previous) => previous.filter((entry) => entry.id !== pendingId));
       }
     },
-    [chooseEntries, nextId, onAdd, onError],
+    [chooseEntries, nextId, onAdd, onError, release],
   );
 
   const cancel = useCallback((pendingId: number) => abortsRef.current.get(pendingId)?.abort(), []);
-
-  const release = useCallback((stagedId: number) => {
-    const output = ownedRef.current.get(stagedId);
-    if (!output) return;
-    ownedRef.current.delete(stagedId);
-    void disposeOpenedOutputs([output]);
-  }, []);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -231,4 +249,4 @@ const useCompressArchiveInputs = ({ nextId, onAdd, onError }: CompressArchiveInp
   return { cancel, dialog: candidateSelectionDialog, open, pending, release };
 };
 
-export { useCompressArchiveInputs };
+export { type PendingArchive, useCompressArchiveInputs };
