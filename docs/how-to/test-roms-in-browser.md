@@ -123,7 +123,7 @@ A CHD inside a ZIP or 7z works too. A PlayStation or Saturn disc with several tr
 ## Play a weave
 
 1. Open [ROM Emulator](https://rom-weaver.com/rom-emulator).
-2. Drop the [weave](../explanation/bundles.md) onto the page. Add the matching ROM with it if the weave does not include one. You can also drop the weave on the home page and select **Emulate**.
+2. Drop the [weave](../explanation/bundles.md) onto the page. Add the matching ROM with it if the weave does not include one. You can also drop the weave on the home page and select **ROM Emulator**.
 3. ROM Weaver applies the weave on the Apply page, then opens the game. It does not download the result; download it from Apply if you want the file.
 
 A weave with optional patches or recorded cheats stops on Apply first. Make your choices, then apply it to play. That run follows your download setting. A weave without its ROM waits there until you add it.

@@ -1665,11 +1665,6 @@ msgstr "Add cheats"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.routeCheats"
-msgstr "Add cheats"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.cheats.addTitleGame"
 msgstr "Add cheats for {title}"
 
@@ -1955,11 +1950,6 @@ msgstr "Apply a BPS patch"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.routePatch"
-msgstr "Apply a patch"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.hero.applyPpfGuide"
 msgstr "Apply a PPF patch"
 
@@ -2042,11 +2032,6 @@ msgstr "Apply it and play the result."
 #: src/presentation/localization/messages.ts
 msgid "ui.file.patchTarget"
 msgstr "Apply patch into"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.applyPatchCta"
-msgstr "Apply Patches"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3390,11 +3375,6 @@ msgstr "Compare a clean ROM with your edited copy and download the difference as
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.routeChecksum"
-msgstr "Compare checksums"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.about.ppfUndoVerifyAnswer"
 msgstr "Compare it with a known checksum before you patch it again. PPF Undo cannot undo other patch formats or rebuild bytes the patch did not save."
 
@@ -3441,11 +3421,6 @@ msgstr "Compress"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.compress"
-msgstr "Compress"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.goCompress"
 msgstr "Compress"
 
 #. js-lingui-explicit-id
@@ -3612,11 +3587,6 @@ msgstr "Convert"
 #: src/presentation/localization/messages.ts
 msgid "ui.convert.runDownload"
 msgstr "Convert & download"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.routeConvert"
-msgstr "Convert a file"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3920,11 +3890,6 @@ msgstr "Create & download patch"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.routeEdited"
-msgstr "Create a patch"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.docs.toolCreateCheats"
 msgstr "Create a patch from cheat codes"
 
@@ -3972,11 +3937,6 @@ msgstr "Create makes a patch file you can share. Apply writes supported cheat co
 #: src/presentation/localization/messages.ts
 msgid "ui.combinedPatch.title"
 msgstr "Create patch"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.drop.routeCreate"
-msgstr "Create Patch"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4760,11 +4720,6 @@ msgstr "Edit a game save in the browser and download it with every checksum reca
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.routeSave"
-msgstr "Edit a save"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.player.editCheatTitle"
 msgstr "Edit cheat"
 
@@ -4892,11 +4847,6 @@ msgstr "Empty"
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.routeTest"
 msgstr "Emulate"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.routeTest"
-msgstr "Emulate a ROM"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5177,11 +5127,6 @@ msgstr "Extract again"
 #: src/presentation/localization/messages.ts
 msgid "ui.about.extractBody2"
 msgstr "Extract also opens ZIP, 7z, and other archives, plus Nintendo 3DS Z3DS, ZCCI, ZCXI, ZCIA, and Z3DSX files. Download one file, or several as a single ZIP."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.routeExtract"
-msgstr "Extract files"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5782,11 +5727,6 @@ msgstr "Identify"
 #: src/presentation/localization/messages.ts
 msgid "ui.nav.short.identify"
 msgstr "Identify"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.routeUnknown"
-msgstr "Identify a ROM"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6542,11 +6482,6 @@ msgstr "Make a patch from practice ROMs"
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.romsMakePatchTitle"
 msgstr "Make a patch from these ROMs?"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.routePlaylist"
-msgstr "Make a playlist"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8312,11 +8247,6 @@ msgstr "Powered by"
 #: src/presentation/localization/messages.ts
 msgid "ui.about.ppfUndoBody3"
 msgstr "PPF patches are common for PlayStation games. Check the restored copy against a known checksum before you patch it again."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.goPpfUndo"
-msgstr "PPF undo"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11535,11 +11465,6 @@ msgstr "Trim"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.routeTrim"
-msgstr "Trim a ROM"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.drop.choiceTrim"
 msgstr "Trim it"
 
@@ -12047,11 +11972,6 @@ msgstr "Weave file"
 #: src/presentation/localization/messages.ts
 msgid "ui.weaveExport.outputFilename"
 msgstr "Weave output name (without extension)"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.routeWeave"
-msgstr "Weave patches"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
