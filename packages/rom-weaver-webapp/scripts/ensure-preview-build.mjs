@@ -8,7 +8,7 @@
 
 import path from "node:path";
 import process from "node:process";
-import { mtimeMs, newestMtime, PACKAGE_DIR, REPO_ROOT, run, WASM_ARTIFACT } from "./build-utils.mjs";
+import { mtimeMs, newestMtime, PACKAGE_DIR, REPO_ROOT, run, WASM_ARTIFACTS } from "./build-utils.mjs";
 
 // This runs the vite build in its own process ahead of dev-server.mjs, so it
 // needs the same default or preview would serve a production-stamped bundle.
@@ -49,7 +49,7 @@ if (String(process.env.ROM_WEAVER_PREVIEW_SKIP_BUILD || "") === "1") {
   // --- vite gate ----------------------------------------------------------
   const distMtime = mtimeMs(DIST_INDEX);
   const newestWeb = newestMtime(WEB_ROOTS, WEB_FILES, null);
-  const newestWasmMtime = mtimeMs(WASM_ARTIFACT) || 0;
+  const newestWasmMtime = Math.max(...WASM_ARTIFACTS.map((file) => mtimeMs(file) || 0));
 
   let viteReason = null;
   if (forceVite) viteReason = "forced via ROM_WEAVER_PREVIEW_FORCE";

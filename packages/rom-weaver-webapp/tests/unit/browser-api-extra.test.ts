@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   invokeRomWeaverPpfUndoWorker: vi.fn(),
   loadIdentifyPackSelection: vi.fn(),
   preloadCapability: vi.fn(),
+  preloadRomWeaverSavePart: vi.fn(async () => undefined),
   readBrowserOpfsPrefix: vi.fn(),
   scheduleBrowserRuntimeWarmupExtraction: vi.fn(),
   runtime: {
@@ -37,6 +38,10 @@ vi.mock("../../src/platform/browser/emulator-pbp-bundle.ts", () => ({
 }));
 
 vi.mock("../../src/platform/browser/workflow-runtime.ts", () => ({ browserRuntime: mocks.runtime }));
+vi.mock("../../src/workers/rom-weaver/runner-control.ts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../src/workers/rom-weaver/runner-control.ts")>()),
+  preloadRomWeaverSavePart: mocks.preloadRomWeaverSavePart,
+}));
 vi.mock("../../src/platform/browser/browser-asset-base.ts", () => ({
   configureBrowserAssetBaseUrl: mocks.configureBrowserAssetBaseUrl,
 }));
@@ -485,6 +490,9 @@ describe("browser runtime helpers", () => {
       threads: 3,
     });
     expect(mocks.scheduleBrowserRuntimeWarmupExtraction).toHaveBeenCalledTimes(1);
+    expect(mocks.preloadRomWeaverSavePart).not.toHaveBeenCalled();
+    await api.preloadBrowserRuntime({ saves: true, threads: 3 });
+    expect(mocks.preloadRomWeaverSavePart).toHaveBeenCalledTimes(1);
 
     mocks.runtime.preload.preloadCapability.mockRejectedValueOnce(new Error("warmup failed"));
     await api.preloadBrowserRuntime({ threads: 4 });

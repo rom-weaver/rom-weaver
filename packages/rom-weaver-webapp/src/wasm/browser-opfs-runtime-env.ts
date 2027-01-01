@@ -5,6 +5,8 @@ import { normalizeGuestPath } from "./rom-weaver-runtime-utils.ts";
 declare const FileSystemSyncAccessHandle: unknown;
 
 const DEFAULT_BROWSER_WASM_URLS = [new URL("./rom-weaver-app.wasm", import.meta.url).href];
+/** The part of the app module that only save commands use (browser-wasm-save-part.ts). */
+export const DEFAULT_BROWSER_SAVE_WASM_URL = new URL("./rom-weaver-save.wasm", import.meta.url).href;
 const PROBE_REMOVE_RETRY_DELAYS_MS = [25, 50, 100, 200, 400, 800];
 const STALE_WRITABLE_PROBE_AGE_MS = 60_000;
 const WRITABLE_PROBE_TIMESTAMP = /^\.rw-probe-(\d+)-/;

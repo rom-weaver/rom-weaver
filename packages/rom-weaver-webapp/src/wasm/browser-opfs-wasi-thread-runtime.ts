@@ -43,6 +43,7 @@ import {
   THREAD_SLOT_STATE_STARTING,
   threadStartControlFromBuffer,
 } from "./browser-wasi-thread-protocol.ts";
+import { createSavePartLink } from "./browser-wasm-save-part.ts";
 import { createWasmEnvImports } from "./rom-weaver-runtime-utils.ts";
 
 const THREAD_WORKER_MOUNT_CACHE = createBrowserOpfsMountCache();
@@ -235,11 +236,18 @@ export async function __runRomWeaverBrowserWasiThread(payload: BrowserWasiThread
       wasmModule,
     });
     trace(`[browser-opfs-thread] instantiate start tid=${tidLabel}`);
+    const savePart = createSavePartLink(
+      moduleImports,
+      { saveModule: runtime.saveModule, saveWasmUrl: runtime.saveWasmUrl },
+      trace,
+    );
     const instance = (await WebAssembly.instantiate(wasmModule, {
+      ...savePart.imports,
       env: createWasmEnvImports(sharedMemory),
       wasi_snapshot_preview1: threadWasi.wasiImport,
       ...(needsWasiThreadSpawnImport(moduleImports) ? { wasi: { "thread-spawn": nestedThreadSpawner.spawn } } : {}),
     })) as WasiThreadInstance;
+    savePart.attach(instance);
     trace(`[browser-opfs-thread] instantiate done tid=${tidLabel}`);
 
     threadWasi.inst = instance;
