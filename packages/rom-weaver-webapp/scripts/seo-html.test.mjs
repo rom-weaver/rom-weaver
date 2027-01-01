@@ -53,6 +53,23 @@ const routeShell = `<!doctype html><html><head>
 <link rel="canonical" href="old">
 </head><body></body></html>`;
 
+test("index.html fallback descriptions stay in sync with the home workflow route", () => {
+  const indexHtml = fs.readFileSync(path.join(rootDir, "index.html"), "utf8");
+  const expected = WORKFLOW_SEO_ROUTES.home.description;
+  const nodes = [...documentNodes(parseDocument(indexHtml))];
+  const contentOf = (attrName, attrValue) =>
+    nodes
+      .find(
+        (node) =>
+          node.nodeName === "meta" &&
+          node.attrs?.some((attribute) => attribute.name === attrName && attribute.value === attrValue),
+      )
+      ?.attrs?.find((attribute) => attribute.name === "content")?.value;
+  assert.equal(contentOf("name", "description"), expected);
+  assert.equal(contentOf("property", "og:description"), expected);
+  assert.equal(contentOf("name", "twitter:description"), expected);
+});
+
 test("workflow descriptions propagate to metadata and structured data", () => {
   const expectedNames = {
     home: "ROM Weaver",

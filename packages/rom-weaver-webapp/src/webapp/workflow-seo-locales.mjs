@@ -27,17 +27,17 @@ const WORKFLOW_SEO_ROUTE_SLUGS = Object.freeze([
 const WORKFLOW_SEO_TEXT = Object.freeze({
   es: `
 ROM Weaver: Parcheador y kit de ROM en línea
-Parcheador y kit de ROM gratis en línea: aplica BPS, IPS, UPS y xdelta, convierte CHD o RVZ a ISO e identifica ROMs localmente. Sin subidas.
+Parcheador y kit de ROM gratis en línea: aplica BPS, IPS, UPS y xdelta, convierte CHD o RVZ a ISO, edita partidas y juega en tu navegador. Sin subidas.
 Empaqueta parches de ROM en un tejido | ROM Weaver
 Agrupa varios parches de ROM, su orden y sus sumas de verificación en un tejido local en tu navegador y aplícalo con verificación. Sin subidas.
 Crea parches de ROM en línea | ROM Weaver
-Crea parches BPS, IPS, IPS32, UPS, xdelta, VCDIFF, PPF y más en línea desde ROMs modificados o códigos de truco compatibles. Sin subidas.
+Crea parches BPS, IPS, UPS, xdelta, PPF, RUP, BDF, APS y más en línea desde ROMs modificados o códigos de truco compatibles. Sin subidas.
 Calculadora CRC32, MD5 y SHA online | ROM Weaver
 Calcula CRC32, MD5, SHA-1, SHA-256 y hashes de RetroAchievements (RA) localmente en tu navegador. Comprueba ROMs o archivos contra hashes esperados.
 ISO a CHD y RVZ: comprime ROMs online | ROM Weaver
-Convierte ISO, BIN/CUE o GDI a CHD, ISO de GameCube/Wii a RVZ y ROMs de 3DS a Z3DS/ZCCI localmente en tu navegador, además de ZIP y 7z. Sin subidas.
+Comprime ISO o BIN/CUE a CHD o PBP, ISO a CSO, ZSO o RVZ y ROMs de 3DS a Z3DS/ZCCI en tu navegador, además de ZIP y 7z. Sin subidas.
 Convierte ROMs online: CHD, RVZ, ISO y Z3DS | ROM Weaver
-Convierte ISO o BIN/CUE a CHD, ISO a RVZ o CHD, RVZ, Z3DS y archivos comprimidos de vuelta a archivos sin procesar, y partidas, localmente. Sin subidas.
+Convierte discos a CHD, RVZ, PBP, CSO o ZSO, extrae CHD, RVZ, Z3DS y archivos a su formato original y convierte partidas en línea. Sin subidas.
 Conversor RVZ a ISO y CHD a ISO online | ROM Weaver
 Convierte RVZ a ISO y CHD a ISO, BIN/CUE o GDI localmente en tu navegador. Extrae ZIP, 7z, RAR y ROMs de 3DS Z3DS o ZCCI. Sin subidas.
 Identificador de ROMs y sumas de verificación | ROM Weaver
@@ -63,17 +63,17 @@ Convierte partidas entre formatos de emulador y flashcart, como DSV, SPS, SRM y 
 `,
   de: `
 ROM Weaver: Online-ROM-Patcher und Toolkit
-Kostenlos: ROM-Patcher und Toolkit. BPS-, IPS-, UPS- und xdelta-Patches anwenden, CHD oder RVZ zu ISO wandeln und ROMs lokal identifizieren. Ohne Upload.
+Kostenloser Online-ROM-Patcher: BPS-, IPS-, UPS- und xdelta-Patches anwenden, CHD oder RVZ zu ISO wandeln, Saves bearbeiten und spielen. Ohne Upload.
 Mehrere ROM-Patches zu einem Weave bündeln | ROM Weaver
 Mehrere ROM-Patches, ihre Reihenfolge und Prüfsummen lokal im Browser zu einem Weave bündeln und mit Prüfung anwenden. Ohne Upload.
 ROM-Patches online erstellen | ROM Weaver
-Erstelle BPS-, IPS-, IPS32-, UPS-, xdelta-, VCDIFF-, PPF- und weitere ROM-Patches online aus geänderten ROMs oder unterstützten Cheat-Codes. Ohne Upload.
+Erstelle BPS-, IPS-, UPS-, xdelta-, PPF-, RUP-, BDF-, APS- und weitere ROM-Patches online aus geänderten ROMs oder Cheat-Codes. Ohne Upload.
 CRC32-, MD5- & SHA-Prüfsummen online | ROM Weaver
 Berechne CRC32, MD5, SHA-1, SHA-256 und RetroAchievements-Hashes (RA) lokal im Browser. Prüfe ROMs oder Dateien gegen erwartete Prüfsummen.
 ISO zu CHD & RVZ: ROMs online komprimieren | ROM Weaver
-ISO, BIN/CUE oder GDI zu CHD, GameCube-/Wii-ISO zu RVZ und 3DS-ROMs zu Z3DS/ZCCI lokal im Browser umwandeln, dazu ZIP und 7z. Ohne Upload.
+Komprimiere ISO oder BIN/CUE zu CHD oder PBP, ISO zu CSO, ZSO oder RVZ und 3DS-ROMs zu Z3DS/ZCCI im Browser, sowie ZIP und 7z. Ohne Upload.
 ROMs online umwandeln: CHD, RVZ, ISO & Z3DS | ROM Weaver
-ISO oder BIN/CUE zu CHD, ISO zu RVZ oder CHD, RVZ, Z3DS und Archive zurück in Rohdateien umwandeln, dazu Spielstände, lokal im Browser. Ohne Upload.
+Wandle Discs in CHD, RVZ, PBP, CSO oder ZSO um, entpacke CHD, RVZ, Z3DS und Archive und konvertiere Spielstände im Browser. Ohne Upload.
 RVZ zu ISO & CHD zu ISO Konverter online | ROM Weaver
 RVZ zu ISO und CHD zu ISO, BIN/CUE oder GDI lokal im Browser umwandeln. ZIP-, 7z- und RAR-Archive sowie Z3DS/ZCCI-3DS-ROMs extrahieren. Ohne Upload.
 ROM-Identifikator & Prüfsummenprüfer online | ROM Weaver
@@ -99,17 +99,17 @@ Spielstände zwischen Emulator- und Flashcart-Formaten wie DSV, SPS, SRM und SAV
 `,
   "pt-br": `
 ROM Weaver: Patcher de ROM e kit online
-Patcher e kit de ROM grátis online: aplique patches BPS, IPS, UPS e xdelta, converta CHD ou RVZ para ISO e identifique ROMs localmente. Sem uploads.
+Patcher e kit de ROM grátis online: aplique BPS, IPS, UPS e xdelta, converta CHD ou RVZ para ISO, edite saves e jogue no navegador. Sem uploads.
 Junte vários patches de ROM em um weave | ROM Weaver
 Agrupe vários patches de ROM, sua ordem e somas de verificação em um weave local no navegador e aplique com verificação. Sem uploads.
 Crie patches de ROM online | ROM Weaver
-Crie patches BPS, IPS, IPS32, UPS, xdelta, VCDIFF, PPF e outros online a partir de ROMs modificadas ou códigos de trapaça compatíveis. Sem uploads.
+Crie patches BPS, IPS, UPS, xdelta, PPF, RUP, BDF, APS e outros online a partir de ROMs modificadas ou códigos de trapaça compatíveis. Sem uploads.
 Calculadora CRC32, MD5 e SHA online | ROM Weaver
 Calcule CRC32, MD5, SHA-1, SHA-256 e hashes do RetroAchievements (RA) localmente no navegador. Verifique ROMs ou arquivos contra hashes esperados.
 ISO para CHD e RVZ: comprima ROMs | ROM Weaver
-Converta ISO, BIN/CUE ou GDI para CHD, ISO de GameCube/Wii para RVZ e ROMs de 3DS para Z3DS/ZCCI localmente no navegador, além de ZIP e 7z. Sem uploads.
+Comprima ISO ou BIN/CUE em CHD ou PBP, ISO em CSO, ZSO ou RVZ e ROMs de 3DS em Z3DS/ZCCI no navegador, além de ZIP e 7z. Sem uploads.
 Converta ROMs online: CHD, RVZ, ISO e Z3DS | ROM Weaver
-Converta ISO ou BIN/CUE para CHD, ISO para RVZ ou CHD, RVZ, Z3DS e arquivos compactados de volta para arquivos brutos, e saves, localmente. Sem uploads.
+Converta discos em CHD, RVZ, PBP, CSO ou ZSO, extraia CHD, RVZ, Z3DS e arquivos para formato bruto e converta saves no navegador. Sem uploads.
 Conversor RVZ para ISO e CHD para ISO | ROM Weaver
 Converta RVZ para ISO e CHD para ISO, BIN/CUE ou GDI localmente no navegador. Extraia arquivos ZIP, 7z, RAR e ROMs de 3DS Z3DS ou ZCCI. Sem uploads.
 Identificador de ROM e verificador de hash | ROM Weaver
@@ -135,17 +135,17 @@ Converta saves entre formatos de emulador e flashcart, como DSV, SPS, SRM e SAV,
 `,
   id: `
 ROM Weaver: Patch ROM & toolkit online
-Patcher dan toolkit ROM gratis online: terapkan patch BPS, IPS, UPS, dan xdelta, ubah CHD atau RVZ ke ISO, dan kenali ROM secara lokal. Tanpa unggahan.
+Patcher dan toolkit ROM gratis online: terapkan BPS, IPS, UPS, dan xdelta, ubah CHD atau RVZ ke ISO, edit save, dan main di browser. Tanpa unggahan.
 Gabungkan beberapa patch ROM jadi weave | ROM Weaver
 Gabungkan beberapa patch ROM, urutannya, dan checksum menjadi satu weave secara lokal di browser Anda, lalu terapkan dengan verifikasi. Tanpa unggahan.
 Buat patch ROM online | ROM Weaver
-Buat patch ROM BPS, IPS, IPS32, UPS, xdelta, VCDIFF, PPF, dan lainnya secara online dari ROM atau kode cheat yang didukung. Tanpa unggahan.
+Buat patch ROM BPS, IPS, UPS, xdelta, PPF, RUP, BDF, APS, dan lainnya secara online dari ROM modifikasi atau kode cheat yang didukung. Tanpa unggahan.
 Kalkulator checksum CRC32, MD5 & SHA | ROM Weaver
 Hitung hash CRC32, MD5, SHA-1, SHA-256, dan RetroAchievements (RA) secara lokal di browser. Periksa ROM atau berkas terhadap hash yang diharapkan.
 ISO ke CHD & RVZ: kompres ROM online | ROM Weaver
-Ubah ISO, BIN/CUE, atau GDI ke CHD, ISO GameCube/Wii ke RVZ, dan ROM 3DS ke Z3DS/ZCCI secara lokal di browser, plus ZIP dan 7z. Tanpa unggahan.
+Kompres ISO atau BIN/CUE ke CHD atau PBP, ISO ke CSO, ZSO, atau RVZ, dan ROM 3DS ke Z3DS/ZCCI di browser Anda, plus ZIP dan 7z. Tanpa unggahan.
 Konversi ROM online: CHD, RVZ, ISO & Z3DS | ROM Weaver
-Ubah ISO atau BIN/CUE ke CHD, ISO ke RVZ, atau CHD, RVZ, Z3DS, dan arsip kembali ke berkas mentah, plus save game, secara lokal di browser. Tanpa unggahan.
+Ubah cakram ke CHD, RVZ, PBP, CSO, atau ZSO, ekstrak CHD, RVZ, Z3DS, dan arsip ke berkas mentah, dan konversi save di browser. Tanpa unggahan.
 Konverter RVZ ke ISO & CHD ke ISO | ROM Weaver
 Ekstrak berkas dari arsip ZIP, 7z, dan RAR, citra cakram CHD dan RVZ, serta ROM 3DS Z3DS atau ZCCI secara lokal di browser. Tanpa unggahan.
 Pengenal ROM & pemeriksa checksum online | ROM Weaver
@@ -171,17 +171,17 @@ Ubah save game antarformat emulator dan flashcart, seperti DSV, SPS, SRM, dan SA
 `,
   fr: `
 ROM Weaver : patcheur et boîte à outils ROM
-Patcheur et boîte à outils ROM gratuits en ligne : patchs BPS, IPS, UPS et xdelta, CHD ou RVZ en ISO et identification locale des ROM. Sans envoi.
+Patcheur et boîte à outils ROM en ligne : patchs BPS, IPS, UPS et xdelta, CHD ou RVZ en ISO, sauvegardes et jeu local dans le navigateur. Sans envoi.
 Regrouper plusieurs patchs ROM en weave | ROM Weaver
 Regroupez plusieurs patchs ROM, leur ordre et leurs sommes de contrôle dans un weave local, puis appliquez-le avec vérification. Sans envoi.
 Créer des patchs ROM en ligne | ROM Weaver
-Créez des patchs ROM BPS, IPS, IPS32, UPS, xdelta, VCDIFF, PPF et autres en ligne depuis des ROM modifiées ou des codes de triche compatibles. Sans envoi.
+Créez des patchs ROM BPS, IPS, UPS, xdelta, PPF, RUP, BDF, APS et autres en ligne depuis des ROM modifiées ou des codes de triche. Sans envoi.
 Calculateur de checksums CRC32, MD5 et SHA | ROM Weaver
 Calculez CRC32, MD5, SHA-1, SHA-256 et hachages RetroAchievements (RA) localement dans le navigateur. Vérifiez vos fichiers contre les hachages attendus.
 ISO en CHD et RVZ : compresser des ROM | ROM Weaver
-Convertissez ISO, BIN/CUE ou GDI en CHD, une ISO GameCube/Wii en RVZ et des ROM 3DS en Z3DS/ZCCI localement dans le navigateur, plus ZIP et 7z. Sans envoi.
+Compressez ISO ou BIN/CUE en CHD ou PBP, ISO en CSO, ZSO ou RVZ et ROM 3DS en Z3DS/ZCCI dans le navigateur, plus ZIP et 7z. Sans envoi.
 Convertir des ROM : CHD, RVZ, ISO et Z3DS | ROM Weaver
-Convertissez ISO ou BIN/CUE en CHD, ISO en RVZ, CHD, RVZ, Z3DS et archives en fichiers bruts, et sauvegardes, localement dans le navigateur. Sans envoi.
+Convertissez vos disques en CHD, RVZ, PBP, CSO ou ZSO, extrayez CHD, RVZ, Z3DS et archives, et convertissez vos sauvegardes en ligne. Sans envoi.
 Convertisseur RVZ en ISO et CHD en ISO | ROM Weaver
 Extrayez des fichiers d'archives ZIP, 7z et RAR, d'images disque CHD et RVZ et de ROM 3DS Z3DS ou ZCCI localement dans votre navigateur. Sans envoi.
 Identifiant de ROM et vérificateur de hash | ROM Weaver

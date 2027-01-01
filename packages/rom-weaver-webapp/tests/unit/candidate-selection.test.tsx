@@ -114,6 +114,58 @@ describe("CandidateSelectionDialog", () => {
     expect(onSelectMany).toHaveBeenCalledWith(["patch-a", "patch-c"]);
   });
 
+  it("names the archive once, and keeps a nested archive's name on its row", () => {
+    const patch = singleRequest().candidates[0] as CandidateSelectionPrompt["candidates"][number];
+    render(
+      <CandidateSelectionDialog
+        onCancel={vi.fn()}
+        onSelect={vi.fn()}
+        onSelectMany={vi.fn()}
+        state={{
+          request: singleRequest({
+            candidates: [patch, { ...patch, breadcrumbs: ["inner.zip"], id: "patch-inner" }],
+            multiSelect: true,
+          }),
+          resolve: vi.fn(),
+          reject: vi.fn(),
+        }}
+      />,
+    );
+
+    const dialog = screen.getByRole("dialog", { name: "Which patches?" });
+    expect(dialog.textContent?.split("patches.zip")).toHaveLength(2);
+    expect(screen.getByText("inner.zip")).toBeTruthy();
+  });
+
+  it("groups rows under their archive only when an archive is nested", () => {
+    const patch = singleRequest().candidates[0] as CandidateSelectionPrompt["candidates"][number];
+    const onSelectMany = vi.fn();
+    render(
+      <CandidateSelectionDialog
+        onCancel={vi.fn()}
+        onSelect={vi.fn()}
+        onSelectMany={onSelectMany}
+        state={{
+          request: singleRequest({
+            candidates: [
+              { ...patch, archiveDepth: 2, breadcrumbs: ["patches.zip", "inner.zip", "sub"], id: "patch-inner" },
+              { ...patch, archiveDepth: 1, breadcrumbs: ["patches.zip"], id: "patch-outer" },
+            ],
+            multiSelect: true,
+          }),
+          resolve: vi.fn(),
+          reject: vi.fn(),
+        }}
+      />,
+    );
+
+    const headings = [...document.querySelectorAll(".pick-group")].map((heading) => heading.textContent);
+    expect(headings).toEqual(["inner.zippatches.zip1 file", "patches.zip1 file"]);
+    expect(screen.getByText("sub › folder/update.ips")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Add 2 patches" }));
+    expect(onSelectMany).toHaveBeenCalledWith(["patch-inner", "patch-outer"]);
+  });
+
   it("uses file wording without the patch match tag for a non-patch multi-select", () => {
     const onSelectMany = vi.fn();
     render(
@@ -142,7 +194,8 @@ describe("CandidateSelectionDialog", () => {
       />,
     );
 
-    expect(screen.getByText("Select the files you want to add, then choose Add files.")).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Which files?" })).toBeTruthy();
+    expect(screen.getByText("Found in disc.zip")).toBeTruthy();
     expect(screen.queryByText("matches patch")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Add 2 files" }));
     expect(onSelectMany).toHaveBeenCalledWith(["0", "1"]);

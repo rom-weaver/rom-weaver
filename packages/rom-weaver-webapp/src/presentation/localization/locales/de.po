@@ -6535,6 +6535,21 @@ msgstr "Es wurden mehrere ROMs abgelegt"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.select.foundIn"
+msgstr "Gefunden in {source}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.select.whichPatches"
+msgstr "Welche Patches?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.select.whichFiles"
+msgstr "Welche Dateien?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.result.more"
 msgstr "Mehr mit dieser Datei"
 
@@ -9782,16 +9797,6 @@ msgstr "Wähle „Speicherordner erneut verbinden“, um Spielstände wieder auf
 #: src/presentation/localization/messages.ts
 msgid "ui.extract.selectFiles"
 msgstr "Wähle die Dateien zum Herunterladen aus. Mehrere Dateien werden gemeinsam als ein ZIP heruntergeladen. Die Dateien bleiben in diesem Browser, bis du eine andere Datei hinzufügst oder diese Seite verlässt."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.select.filesHint"
-msgstr "Wähle die Dateien, die du hinzufügen willst, und drücke dann Dateien hinzufügen."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.select.patchesHint"
-msgstr "Wähle die Patches, die du hinzufügen willst, und drücke dann Patches hinzufügen."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

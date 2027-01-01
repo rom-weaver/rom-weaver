@@ -54,7 +54,7 @@ The tap and bucket repositories are public. The token must target the organizati
      --publisher rom-weaver --publisher-url https://github.com/rom-weaver \
      --package-name rom-weaver --package-url https://rom-weaver.com \
      --moniker rom-weaver --license AGPL-3.0-or-later \
-     --short-description "Local-first offline toolkit for ROMs and ROM hack patches" \
+     --short-description "ROM patcher and toolkit CLI: apply or create BPS, IPS, UPS, xdelta, and PPF patches; convert CHD, RVZ, Z3DS, PBP, and ISO; identify ROMs; bake cheats; edit or convert saves. No telemetry." \
      --urls "$base/rom-weaver-win32-x64-msvc.zip" \
        "$base/rom-weaver-win32-ia32-msvc.zip" \
        "$base/rom-weaver-win32-arm64-msvc.zip"
