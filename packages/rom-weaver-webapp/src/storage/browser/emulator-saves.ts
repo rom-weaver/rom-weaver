@@ -1035,7 +1035,7 @@ type EmulatorSaveCopy = {
   previous?: EmulatorSaveRecord;
 };
 
-/** A place stored before a user replaced the in-game save holds older save memory, as after a sync. */
+/** A place stored before the in-game save changed holds older save memory. */
 const stopAfterSaveChange = (previous: EmulatorSaveRecord | undefined, sram: Uint8Array | undefined) => {
   const stop = previous?.stop;
   if (!(stop && sram) || isSameSram(sram, previous.sram)) return stop;
@@ -2488,7 +2488,8 @@ const storePlayerSram = async (message: EmulatorSaveMessage, data: Uint8Array, s
       outcome = target;
       isRefused = target === "refused";
       if (target === "save") {
-        const next = { ...previous, ...(conflictId ? copy : own), gameId: saveId };
+        const stop = stopAfterSaveChange(previous, data);
+        const next = { ...previous, ...(conflictId ? copy : own), gameId: saveId, stop };
         putRecordListing(stores, next, { additions: message.replaced ? replacedSave(previous, next) : [] });
         return;
       }

@@ -4,8 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   addEntry,
   disposeEntry,
+  finishMsu1Pack,
   getEmulatorSessionState,
   restartCurrentGameWithSave,
+  setMsu1Files,
   type EmulatorSessionEntry,
 } from "../../../src/public/react/emulator-session-store.ts";
 import { publishSaveSyncNotice } from "../../../src/lib/remote/save-sync-state.ts";
@@ -147,11 +149,11 @@ describe("exports", () => {
   });
 });
 
-const tellPage = (frame: HTMLIFrameElement, kind: string) =>
+const tellPage = (frame: HTMLIFrameElement, kind: string, details: Record<string, unknown> = {}) =>
   act(() => {
     window.dispatchEvent(
       new MessageEvent("message", {
-        data: { gameId: SHA1, kind, source: "rom-weaver-emulator" },
+        data: { ...details, gameId: SHA1, kind, source: "rom-weaver-emulator" },
         origin: window.location.origin,
         source: frame.contentWindow,
       }),
@@ -322,6 +324,64 @@ describe("Stop", () => {
       await waitFor(async () => expect(await findFrame()).not.toBe(crashed));
       pressStop();
       await waitFor(() => expect(getEmulatorSessionState().entries).toEqual([]));
+    });
+  });
+
+  describe("while a fresh player of a game that was resumed loads", () => {
+    const restartFromMenu = (frame: HTMLIFrameElement) => {
+      tellPage(frame, "player-state", { state: { canSaveState: true, disc: 0, discCount: 1, rewind: false } });
+      fireEvent.click(screen.getByRole("button", { hidden: true, name: "Menu" }));
+      act(() => {
+        setEmulatorOption({ kind: "global" }, { name: "rewindEnabled", value: "enabled" });
+      });
+      fireEvent.click(screen.getByRole("button", { hidden: true, name: "Restart to apply" }));
+    };
+    const addMsu1Pack = () => {
+      const files = [new File(["track"], "game-1.pcm")];
+      const pack = {
+        dispose: async () => undefined,
+        plan: {
+          bad_tracks: [],
+          files: [],
+          ignored: [],
+          missing_tracks: [],
+          name: "game",
+          output: "game",
+          pack_name: "game",
+          skipped: [],
+        },
+        sources: [],
+      };
+      act(() => {
+        setMsu1Files("game", files);
+        finishMsu1Pack("game", files, pack);
+      });
+    };
+    const replaceResumedPlayer = async (replace: (frame: HTMLIFrameElement) => void, hasStarted: boolean) => {
+      await saveEmulatorStopState({ data: new Uint8Array([9]), gameId: SHA1, gameName: SHA1, label: "game.sfc" });
+      openView();
+      fireEvent.click(await findResume());
+      const { frame } = await play();
+      const frameWindow = frame.contentWindow as Window & Record<string, unknown>;
+      frameWindow.__romWeaverCanStop = () => hasStarted;
+      replace(frame);
+      await waitFor(async () => expect(await findFrame()).not.toBe(frame));
+    };
+
+    it.each([
+      ["the menu restarted it", restartFromMenu],
+      ["it got an MSU-1 pack", addMsu1Pack],
+    ])("Stop does not go back to the place the game ran on from when %s", async (_case, replace) => {
+      await replaceResumedPlayer(replace, true);
+      // The open menu has a Stop too.
+      fireEvent.click(screen.getAllByRole("button", { hidden: true, name: "Stop" })[0] as HTMLElement);
+      await waitFor(() => expect(getEmulatorSessionState().entries).toEqual([]));
+    });
+
+    it("Stop goes back to the place that the replaced player had not reached yet", async () => {
+      await replaceResumedPlayer(addMsu1Pack, false);
+      pressStop();
+      await findResume();
     });
   });
 

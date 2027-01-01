@@ -23,6 +23,8 @@ type TakenState = {
 /** What the page calls inside the player's frame. */
 type PlayerWindow = Window & {
   __romWeaverGameStarted?: boolean;
+  /** False until the player has loaded its save and the place it returns to. */
+  __romWeaverCanStop?: () => boolean;
   __romWeaverTakeStopState?: () => TakenState | null;
   /** For a state too large to keep as it is. Only Stop asks for one. */
   __romWeaverPackStopState?: () => (Omit<TakenState, "data"> & { data: Promise<Uint8Array> }) | null;
@@ -52,6 +54,10 @@ type StoppedGame = StopOutcome & { entryId: string; revision: number };
 const playerWindow = (frame: HTMLIFrameElement | null) => (frame?.contentWindow ?? null) as PlayerWindow | null;
 
 const hasStartedGame = (frame: HTMLIFrameElement | null) => playerWindow(frame)?.__romWeaverGameStarted === true;
+
+/** Whether the game runs on from the place its player was to return to. */
+const isPastItsPlace = (frame: HTMLIFrameElement) =>
+  hasStartedGame(frame) && playerWindow(frame)?.__romWeaverCanStop?.() !== false;
 
 /** The running game's state. It is null when the player can't give one now, undefined when taking it failed. */
 const takePlayerState = (frame: HTMLIFrameElement | null) => {
@@ -280,6 +286,10 @@ const useStoppedGame = ({
     leftRef.current = undefined;
     if (storageEnabled && stopKey) void retireStoredPlace(stopKey, Date.now());
   }, [crashed, stopKey, storageEnabled]);
+  /** Call this while the frame of a player that goes away is still in the page. */
+  const onPlayerRemoved = (frame: HTMLIFrameElement) => {
+    if (isPastItsPlace(frame)) leftRef.current = undefined;
+  };
   const takeLeft = () => {
     const left = leftRef.current;
     leftRef.current = undefined;
@@ -354,6 +364,7 @@ const useStoppedGame = ({
   };
   return {
     checking: needsCheck,
+    onPlayerRemoved,
     resume: () => leave(shown?.resume),
     /** The next player returns to this state. It also leaves the stopped view. */
     resumeWith: leave,
