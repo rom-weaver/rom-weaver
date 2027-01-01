@@ -273,7 +273,7 @@ fn save_convert_streams_no_format_that_can_write_several_files() {
 fn save_convert_puts_a_cheat_device_export_onto_a_memory_card() {
     let export = fs::read(
         Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../rom-weaver-core/tests/fixtures/saves/ps2-export.max"),
+            .join("../rom-weaver-save/tests/fixtures/saves/ps2-export.max"),
     )
     .unwrap();
     let temp = setup_temp_dir();

@@ -17,7 +17,7 @@
   <a href="https://github.com/rom-weaver/rom-weaver/blob/main/LICENSE"><img alt="AGPL-3.0-or-later license" src="https://img.shields.io/badge/license-AGPL--3.0--or--later-365d82"></a>
 </p>
 
-> **Beta software.** The `rom-weaver` command is the supported interface. Its four library dependencies (`rom-weaver-core`, `-checksum`, `-containers`, and `-patches`) expose internal Rust APIs; direct use is unsupported.
+> **Beta software.** The `rom-weaver` command is the supported interface. Its five library dependencies (`rom-weaver-core`, `-checksum`, `-containers`, `-patches`, and `-save`) expose internal Rust APIs; direct use is unsupported.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -129,6 +129,7 @@ The [CLI reference](https://rom-weaver.com/docs/cli) covers commands, shared fla
 | [`rom-weaver-checksum`](https://crates.io/crates/rom-weaver-checksum) | Checksum engines and the streaming variant engine. |
 | [`rom-weaver-containers`](https://crates.io/crates/rom-weaver-containers) | Archive, disc-image, and ROM-specific compression handlers. |
 | [`rom-weaver-patches`](https://crates.io/crates/rom-weaver-patches) | ROM patch format handlers. |
+| [`rom-weaver-save`](https://crates.io/crates/rom-weaver-save) | Save containers, game catalog, checked edits, and conversion. |
 
 ## Stability
 

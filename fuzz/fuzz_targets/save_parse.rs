@@ -1,6 +1,6 @@
 #![no_main]
 use libfuzzer_sys::fuzz_target;
-use rom_weaver_core::save::{SaveDetectionInput, SaveGameRegistry};
+use rom_weaver_save::{SaveDetectionInput, SaveGameRegistry};
 
 fuzz_target!(|data: &[u8]| {
     if data.is_empty() || data.len() > 4096 {
