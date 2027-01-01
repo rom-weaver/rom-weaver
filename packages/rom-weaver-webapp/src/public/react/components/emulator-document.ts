@@ -830,7 +830,7 @@ ${KEEP_LENT_CONTEXT_OPEN}
 /** A resumed state is on screen after the core's frame number rises this many times. */
 const RESUMED_FRAME_ADVANCES = 2;
 /** How often a Resume loads a state that the core drops. */
-const MAX_RESUME_LOADS = 4;
+const MAX_RESUME_LOADS = 60;
 const MAX_CHECKED_STATE_BYTES = 32 * 1024 * 1024;
 const CORE_POLL_MS = 100;
 const SAVE_PATH_WAIT_MS = 10_000;
@@ -1169,14 +1169,17 @@ ${TAKE_CORE_STATE_SCRIPT}
           }
           const manager = window.EJS_emulator.gameManager;
           let loads = 0;
+          const startedAt = performance.now();
           const check = (before) => {
             const now = copyState(manager, bytes);
+            if (loads < 4) console.debug("DIAGNOSTIC load " + loads + " frame " + manager.getFrameNum() + " before " + !!before + " now " + !!now + " gone " + (before && now ? hasGoneTo(bytes, before, now) : "?") + " file " + manager.FS.analyzePath("/game.state").exists);
             if (now && !(before && hasGoneTo(bytes, before, now))) {
               if (loads < ${MAX_RESUME_LOADS}) load();
               else failed("The core did not load the state");
               return;
             }
             resuming = false;
+            console.debug("DIAGNOSTIC resumed after " + loads + " loads, " + Math.round(performance.now() - startedAt) + " ms, compared " + !!now);
             // The dolphin core has started before it gets a state. Any other core that gives none to compare can have dropped it.
             window.parent.postMessage({ source, kind: "resumed", gameId, gameName, isSure: !!now || isPacked(bytes) }, "*");
           };

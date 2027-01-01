@@ -374,7 +374,7 @@ describe("a Resume", () => {
       prepare: dropLoads(Number.POSITIVE_INFINITY),
       takeResumeState: () => new Uint8Array([7, 7]),
     });
-    for (let frame = 0; frame < 20; frame += 1) player.runFrame();
+    for (let frame = 0; frame < 200; frame += 1) player.runFrame();
     expect(player.posted("resumed")).toEqual([]);
     expect(player.posted("resume-failed")).toHaveLength(1);
     expect(logged).toHaveBeenCalledOnce();

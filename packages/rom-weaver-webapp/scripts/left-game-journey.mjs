@@ -123,9 +123,23 @@ export const runLeftGameJourney = async (createContext, baseUrl) => {
     await watcher.close();
 
     const second = await openGame();
+    const lines = [];
+    second.on("console", (message) => lines.push(message.text().slice(0, 300)));
     await second.getByRole("heading", { exact: true, name: "Auto save" }).waitFor({ state: "visible" });
     await second.locator(".emulator-stopped .btn.primary").click();
-    await second.getByText("Back where you stopped").first().waitFor({ state: "attached" });
+    await second
+      .getByText("Back where you stopped")
+      .first()
+      .waitFor({ state: "attached" })
+      .catch(async (error) => {
+        process.stdout.write(`DIAGNOSTIC page ${(await second.locator("body").innerText()).slice(0, 1500)}\n`);
+        throw error;
+      })
+      .finally(() => {
+        for (const line of lines.filter((text) => /DIAGNOSTIC|rror|\[emulator/.test(text))) {
+          process.stdout.write(`DIAGNOSTIC console ${line}\n`);
+        }
+      });
     const after = await countedFrames(second);
     if (after < kept.frames) throw new Error(`the game went back to frame ${after}, but it was left at ${kept.frames}`);
     process.stdout.write(`PASS a closed tab keeps the place of its game (frame ${kept.frames}, then ${after})\n`);
