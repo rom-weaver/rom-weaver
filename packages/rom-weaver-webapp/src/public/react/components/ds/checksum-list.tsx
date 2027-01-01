@@ -170,6 +170,7 @@ const ChecksumReadouts = ({
 /** Collapsible container for checksum rows with a summary label, timing, and optional verdict. */
 const ChecksumList = ({
   action,
+  contents,
   label,
   timing,
   match,
@@ -186,6 +187,8 @@ const ChecksumList = ({
   children,
 }: {
   action?: ReactNode;
+  /** See {@link Drawer}: the closed header names the checksums inside. */
+  contents?: string;
   label: ReactNode;
   timing?: ReactNode;
   match?: ChecksumMatch;
@@ -211,6 +214,7 @@ const ChecksumList = ({
       action={action}
       bodyClassName={bodyClassName}
       className={className}
+      contents={contents}
       defaultOpen={defaultOpen}
       integrated={integrated}
       label={label}
@@ -258,6 +262,7 @@ type ChecksumPendingGroup = {
  * resolved group's class so heights line up exactly.
  */
 const PendingChecks = ({
+  contents,
   groups,
   label,
   groupClassName = "ck-group",
@@ -267,6 +272,7 @@ const PendingChecks = ({
   summary,
   integrated,
 }: {
+  contents?: string;
   groups: ChecksumPendingGroup[];
   label?: ReactNode;
   groupClassName?: string;
@@ -279,6 +285,7 @@ const PendingChecks = ({
   const localizer = useUiLocalizer();
   return (
     <ChecksumList
+      contents={contents}
       defaultOpen={defaultOpen}
       integrated={integrated}
       label={label ?? localizer.message("ui.checks.title")}

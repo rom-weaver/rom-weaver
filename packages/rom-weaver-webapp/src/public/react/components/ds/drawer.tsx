@@ -54,6 +54,7 @@ const Drawer = ({
   label,
   labelIcon,
   readouts,
+  contents,
   defaultOpen = false,
   open,
   onToggle,
@@ -70,6 +71,8 @@ const Drawer = ({
   labelIcon?: ReactNode;
   /** Right-edge readout chips / marks ({@link DrawerReadout}, {@link DrawerMark}). */
   readouts?: ReactNode;
+  /** What the body lists, named beside the label while the drawer is closed. */
+  contents?: string;
   defaultOpen?: boolean;
   open?: boolean;
   onToggle?: (open: boolean) => void;
@@ -104,6 +107,7 @@ const Drawer = ({
           {labelIcon}
           {label}
         </span>
+        {contents && !isOpen ? <span className="cks-contents"> {contents} </span> : null}
         {readouts ? <span className="readouts">{readouts}</span> : null}
       </button>
       {action ? <span className="drawer-action">{action}</span> : null}

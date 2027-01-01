@@ -339,6 +339,29 @@
 .rw-app .cks.is-open > .cks-head .lab {
   color: var(--ink);
 }
+/* What the closed drawer lists, named beside its label. The names keep to one
+   line: they give up their space before the chips do, and a name without room
+   wraps out of sight whole. */
+.rw-app .cks .lab:has(+ .cks-contents) {
+  flex: none;
+  margin-inline-end: 0;
+}
+.rw-app .cks .cks-contents {
+  flex: 0 999 auto;
+  min-width: min-content;
+  height: 1.3em;
+  margin-inline: var(--sp-xs) auto;
+  overflow: hidden;
+  font-size: 0.72rem;
+  line-height: 1.3;
+  color: var(--ink-3);
+}
+@media (max-width: 449px) {
+  .rw-app .cks .cks-contents {
+    margin-inline-start: 0;
+    font-size: 0.66rem;
+  }
+}
 /* Keep each header value in a separate readout chip. */
 .rw-app .cks > .cks-head .readouts {
   display: inline-flex;

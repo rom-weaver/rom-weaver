@@ -139,4 +139,31 @@ describe("RomInputPanels view detail", () => {
     expect(open(false, true)).toBe(true);
     expect(open(true, false)).toBe(false);
   });
+
+  it("names the checksums inside the closed heading, without their values", () => {
+    const crc32 = "1234abcd";
+    const md5 = "0123456789abcdef0123456789abcdef";
+    const sha1 = "0123456789abcdef0123456789abcdef01234567";
+    const heading = (props: Parameters<typeof RomInputPanels>[0]) =>
+      render(
+        <RomWeaverSettingsProvider settings={{ detailedViewEnabled: false }}>
+          <RomInputPanels {...props} />
+        </RomWeaverSettingsProvider>,
+      ).container.querySelector(".cks-head");
+    const contents = (props: Parameters<typeof RomInputPanels>[0]) =>
+      heading(props)?.querySelector(".cks-contents")?.textContent?.replaceAll("\u00a0", " ").trim();
+
+    const closed = { info: { bytes: 4, checksums: { crc32, md5, sha1 }, open: false } };
+    expect(contents(closed)).toBe("CRC32 · MD5 · SHA-1");
+    expect(heading(closed)?.textContent).not.toContain(crc32);
+    // Only what the drawer holds: a large file may have a SHA-1 alone.
+    expect(contents({ info: { checksums: { sha1 }, open: false } })).toBe("SHA-1");
+    expect(contents({ info: { bytes: 4, open: false } })).toBeUndefined();
+    // A file still staging names the planned rows, so the heading keeps its height.
+    const pending = [{ id: "raw", rows: [{ label: "CRC32", length: 8 }] }];
+    expect(contents({ info: { open: false, pending } })).toBe("CRC32");
+    expect(contents({ tracks: [{ checksums: { crc32, sha1 }, id: "1", label: "Track 1" }] })).toBe("CRC32 · SHA-1");
+    // The open drawer's rows name them.
+    expect(contents({ info: { bytes: 4, checksums: { crc32 }, open: true } })).toBeUndefined();
+  });
 });
