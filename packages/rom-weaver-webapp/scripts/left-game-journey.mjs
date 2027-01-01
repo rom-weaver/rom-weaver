@@ -68,7 +68,11 @@ const newestAutoSave = (page) =>
             const wanted = [...mark].map((character) => character.charCodeAt(0));
             const start = state.findIndex((_, index) => wanted.every((byte, offset) => state[index + offset] === byte));
             const at = start + wanted.length;
-            return resolve({ frames: state[at] + state[at + 1] * 256, savedAt: newest.savedAt });
+            return resolve({
+              bytes: [...state].join(","),
+              frames: state[at] + state[at + 1] * 256,
+              savedAt: newest.savedAt,
+            });
           };
         };
       }),
@@ -121,6 +125,9 @@ export const runLeftGameJourney = async (createContext, baseUrl) => {
       return newestAutoSave(watcher);
     });
     await watcher.close();
+    process.stdout.write(
+      `DIAGNOSTIC kept ${kept.frames} ${Buffer.from(kept.bytes.split(",").map(Number)).toString("base64")}\n`,
+    );
 
     const second = await openGame();
     const lines = [];
@@ -132,6 +139,26 @@ export const runLeftGameJourney = async (createContext, baseUrl) => {
       .first()
       .waitFor({ state: "attached" })
       .catch(async (error) => {
+        const iframe = await second.locator("iframe[title^='EmulatorJS test for']").elementHandle();
+        const frame = await iframe.contentFrame();
+        const report = await frame.evaluate(async (text) => {
+          const manager = window.EJS_emulator.gameManager;
+          const read = () => [...new Uint8Array(manager.getState())].join(",");
+          const own = new Uint8Array(manager.getState());
+          const kept = new Uint8Array(text.split(",").map(Number));
+          const wait = () => new Promise((resolve) => setTimeout(resolve, 3000));
+          await wait();
+          const before = read();
+          manager.loadState(own);
+          await wait();
+          const afterOwn = read();
+          manager.loadState(kept);
+          await wait();
+          return { afterKept: read(), afterOwn, before, own: [...own].join(",") };
+        }, kept.bytes);
+        for (const [name, bytes] of Object.entries(report)) {
+          process.stdout.write(`DIAGNOSTIC ${name} ${Buffer.from(bytes.split(",").map(Number)).toString("base64")}\n`);
+        }
         process.stdout.write(`DIAGNOSTIC page ${(await second.locator("body").innerText()).slice(0, 1500)}\n`);
         throw error;
       })
