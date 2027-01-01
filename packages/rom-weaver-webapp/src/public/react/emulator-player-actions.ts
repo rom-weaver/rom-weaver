@@ -4,6 +4,7 @@ import {
   listEmulatorStateSlots,
   keepEmulatorPlaceApart,
   readEmulatorStateSlotData,
+  releaseEmulatorPlace,
   saveEmulatorStateSlot,
   type EmulatorStateSlot,
   type EmulatorStopState,
@@ -26,6 +27,8 @@ const nextStateSlot = (slots: readonly EmulatorStateSlot[]) => {
 type StateActionContext = {
   frameRef: RefObject<HTMLIFrameElement | null>;
   saveId: string;
+  /** Where the game's own place is stored. */
+  stopKey: string | undefined;
   fileName: string;
   storageEnabled: boolean;
   /** The slot the player picked for the next Save. */
@@ -47,6 +50,7 @@ type StateActionContext = {
 const usePlayerStateActions = ({
   frameRef,
   saveId,
+  stopKey,
   fileName,
   storageEnabled,
   chosenSlot,
@@ -74,15 +78,20 @@ const usePlayerStateActions = ({
 
   // A ref, because the page passes a new function on every render.
   const resumeWithRef = useLatestRef(resumeWith);
-  /** Puts the game back where `takePlayerState` found it. */
+  /** The game is about to go somewhere else, so its next place leaves the stored one readable. */
+  const releasePlace = useCallback(() => {
+    if (stopKey) releaseEmulatorPlace(stopKey);
+  }, [stopKey]);
+  /** Puts the game back where `takePlayerState` found it. Call this before the game goes somewhere else. */
   const returnTo = useCallback(() => {
+    releasePlace();
     const before = takePlayerState(frameRef.current);
     if (!before) return undefined;
     // A copy, because the original belongs to a frame that can be gone when Undo is pressed.
     const data = new Uint8Array(before.data);
     // A stopped game has no frame, so it starts again at that place.
     return () => (frameRef.current ? postState(data) : resumeWithRef.current(data));
-  }, [frameRef, postState, resumeWithRef]);
+  }, [frameRef, postState, releasePlace, resumeWithRef]);
 
   const baseName = getFileStem(fileName);
   const download = useCallback(
@@ -257,6 +266,7 @@ const usePlayerStateActions = ({
     loadFile,
     loadSlot,
     loadStopState,
+    releasePlace,
     restart,
     save,
     saveFailed,

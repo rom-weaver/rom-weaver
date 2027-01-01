@@ -84,6 +84,9 @@ type MenuContext = {
   /** Undefined while save storage is off, when stored saves stay as they are. */
   savesKept: number | undefined;
   setSavesKept: (count: number) => void;
+  /** The game's place is kept without a Stop. */
+  keepsPlace: boolean;
+  setKeepsPlace: (on: boolean) => void;
   /** Unset while there is no save to export. */
   exportSave: (() => void) | undefined;
   importSave: (file: File) => void;
@@ -310,6 +313,15 @@ const stateRows = (context: MenuContext, settings: SettingPicker): MenuRow[] => 
       key: "slotSize",
       label: text("ui.player.setting.pictureSize"),
       searchOnly: true,
+      tab: "states",
+    },
+    {
+      control: { checked: context.keepsPlace, kind: "toggle", onChange: context.setKeepsPlace },
+      ejsName: "",
+      group,
+      key: "keepsPlace",
+      label: text("ui.player.setting.keepsPlace"),
+      note: text("ui.player.setting.keepsPlaceNote"),
       tab: "states",
     },
     ...settings.pick("save-state-location", { group, label: text("ui.player.setting.stateLocation"), tab: "states" }),

@@ -837,7 +837,7 @@ const setEmulatorPadDirection = (system: PadSystem, direction: PadDirection | un
   });
 
 const setEmulatorPlayerPreferences = (
-  patch: Partial<EmulatorPlayerPreferences>,
+  patch: Partial<Omit<EmulatorPlayerPreferences, "keepsPlace"> & { keepsPlace: boolean }>,
   options: MutationOptions = {},
 ): EmulatorSettingsStore =>
   updateSettings((store) => {
@@ -848,6 +848,11 @@ const setEmulatorPlayerPreferences = (
     }
     if (patch.savesKept !== undefined && EMULATOR_RECENT_SAVE_COUNTS.some((count) => count === patch.savesKept)) {
       store.global.player.savesKept = patch.savesKept;
+      changed = true;
+    }
+    if (patch.keepsPlace !== undefined) {
+      if (patch.keepsPlace) delete store.global.player.keepsPlace;
+      else store.global.player.keepsPlace = false;
       changed = true;
     }
     return changed;

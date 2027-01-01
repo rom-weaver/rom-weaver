@@ -1,10 +1,14 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { createElement } from "react";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { disposeEntry, getEmulatorSessionState } from "../../src/public/react/emulator-session-store.ts";
 import { EmulatorTestView } from "../../src/public/react/emulator-test-view.tsx";
 import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
-import { deleteEmulatorSave, listEmulatorSaves } from "../../src/storage/browser/emulator-saves.ts";
+import {
+  deleteEmulatorSave,
+  listEmulatorSaves,
+  readEmulatorStopState,
+} from "../../src/storage/browser/emulator-saves.ts";
 import { selectFileInputs } from "./patcher-test-shared.js";
 
 // The vendored EmulatorJS files MUST be present.
@@ -43,6 +47,7 @@ const countInCore = () => {
 const storedCounts = async () => (await listEmulatorSaves()).map(({ sram }) => sram?.[1]);
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   cleanup();
   for (const { id } of getEmulatorSessionState().entries) disposeEntry(id);
   for (const { gameId } of await listEmulatorSaves()) await deleteEmulatorSave(gameId);
@@ -78,4 +83,35 @@ test("Stop stores the save of a running game, and the next play continues from i
   await play(2);
   stop();
   await expect.poll(storedCounts).toEqual([2]);
+}, 180_000);
+
+// Each boot of this game adds one to its count. So only a return to the place shows the count from before.
+test("a game whose page was hidden offers its place on the next visit, and goes back to it", async () => {
+  render(createElement(RomWeaverSettingsProvider, { settings: {} }, createElement(EmulatorTestView)));
+  const open = () =>
+    selectFileInputs(document.getElementById("emulator-test-file-input"), [
+      new File([buildSaveCounterRom()], "Save counter.nes"),
+    ]);
+  open();
+  await expect.poll(countInCore, { timeout: 60_000 }).toBe(1);
+  // A game that only just started has no place worth keeping.
+  await expect.poll(() => player().EJS_emulator.gameManager.getFrameNum(), { timeout: 60_000 }).toBeGreaterThan(600);
+  const isHidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+  document.dispatchEvent(new Event("visibilitychange"));
+  await expect.poll(storedCounts).toEqual([1]);
+  const [{ gameId }] = await listEmulatorSaves();
+  const place = await readEmulatorStopState(gameId);
+  expect(place).toMatchObject({ isAuto: true, isOutdated: false });
+  expect(new TextDecoder().decode(place.data.subarray(0, 7))).toBe("RASTATE");
+
+  act(() => {
+    for (const { id } of getEmulatorSessionState().entries) disposeEntry(id);
+  });
+  isHidden.mockReturnValue(false);
+  document.dispatchEvent(new Event("visibilitychange"));
+  open();
+  await screen.findByText("Where you left off", {}, { timeout: 10_000 });
+  fireEvent.click(document.querySelector(".emulator-stopped .btn.primary"));
+  await screen.findByText("Back where you stopped", {}, { timeout: 60_000 });
+  expect(countInCore()).toBe(1);
 }, 180_000);

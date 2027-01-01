@@ -395,7 +395,12 @@ type EmulatorPadGlobalPreferences = {
   doubleTapClick: boolean;
 };
 
-type EmulatorPlayerPreferences = { slotSize: EmulatorSlotSize; savesKept: number };
+type EmulatorPlayerPreferences = {
+  slotSize: EmulatorSlotSize;
+  savesKept: number;
+  /** Set only when the visitor turned this off. */
+  keepsPlace?: false;
+};
 
 type EmulatorGlobalSettings = {
   options: EmulatorOptionMap;
@@ -604,6 +609,7 @@ const normalizePlayerPreferences = (raw: unknown): EmulatorPlayerPreferences => 
   return {
     savesKept: savesKept ?? EMULATOR_RECENT_SAVE_DEFAULT,
     slotSize: pickOneOf(EMULATOR_SLOT_SIZES, source.slotSize, "small"),
+    ...(source.keepsPlace === false ? { keepsPlace: false } : {}),
   };
 };
 
@@ -812,7 +818,7 @@ const padMatchesDefault = (pad: EmulatorPadGlobalPreferences): boolean =>
   padHasDefaultChoices(pad) && padHasDefaultToggles(pad);
 
 const playerMatchesDefault = (player: EmulatorPlayerPreferences): boolean =>
-  player.savesKept === EMULATOR_RECENT_SAVE_DEFAULT && player.slotSize === "small";
+  player.savesKept === EMULATOR_RECENT_SAVE_DEFAULT && player.slotSize === "small" && player.keepsPlace === undefined;
 
 const hasSystemOverride = (override: EmulatorSystemOverride): boolean =>
   Object.keys(override.options ?? {}).length > 0 ||
@@ -977,6 +983,7 @@ const validatePlayerPreferences = (raw: unknown): EmulatorPlayerPreferences => {
       throw new Error("Invalid emulator settings: global.player.savesKept is not valid.");
     }
   }
+  if (source.keepsPlace !== undefined) expectBoolean(source.keepsPlace, "global.player.keepsPlace");
   return normalizePlayerPreferences(source);
 };
 

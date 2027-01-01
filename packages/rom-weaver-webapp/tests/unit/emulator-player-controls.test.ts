@@ -163,7 +163,8 @@ const startControls = ({
     (
       window.__romWeaverTakeStopState as () => { data: Uint8Array; thumbnail: Promise<Uint8Array | undefined> } | null
     )();
-  const packStopState = () => (window.__romWeaverPackStopState as () => { data: Promise<Uint8Array> } | null)();
+  const packStopState = (isWanted?: () => boolean) =>
+    (window.__romWeaverPackStopState as (isWanted?: () => boolean) => { data: Promise<Uint8Array> } | null)(isWanted);
   const holdFrames = () => {
     drawsFrames = false;
   };
@@ -402,6 +403,39 @@ describe("player controls frame script", () => {
     // The core frees its state buffer itself.
     expect(_free).not.toHaveBeenCalled();
     expect(getState).not.toHaveBeenCalled();
+  });
+
+  describe("a compressed state that the page takes by itself", () => {
+    const start = () => {
+      const player = startControls({ packsStopState: true });
+      // Nine megabytes, so it is read in several parts.
+      const size = 9 * 1024 * 1024;
+      const slice = vi.fn((from: number, to: number) => new Uint8Array(to - from));
+      Object.assign(player.gameManager, {
+        Module: { HEAPU8: { slice }, UTF8ToString: () => `${size}|8|1`, _save_state_info: () => 1 },
+      });
+      return { ...player, slice };
+    };
+
+    it("ends once it is no longer wanted, before it reads on", async () => {
+      const player = start();
+      let isWanted = true;
+      const data = player.packStopState(() => isWanted)?.data;
+      isWanted = false;
+      await expect(data).rejects.toThrow("no longer wanted");
+      expect(player.slice).toHaveBeenCalledTimes(1);
+    });
+
+    it("gives way to Stop, whose state takes the place of the one it reads", async () => {
+      const player = start();
+      const own = player.packStopState(() => true)?.data;
+      const stop = player.packStopState()?.data;
+      // One more of its own would take the memory from Stop.
+      expect(player.packStopState(() => true)).toBeNull();
+      await expect(own).rejects.toThrow("no longer wanted");
+      expect((await stop)?.byteLength).toBeGreaterThan(0);
+      expect(player.packStopState(() => true)).not.toBeNull();
+    });
   });
 
   it("turns slow motion on and off, and reports it", async () => {

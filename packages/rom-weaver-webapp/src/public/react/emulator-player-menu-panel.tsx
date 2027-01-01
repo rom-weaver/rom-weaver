@@ -144,6 +144,8 @@ const PlayerMenuPanel = (props: PlayerMenuPanelProps) => {
     exportSave: sram && (() => saves.exportBytes(sram)),
     fullscreen: props.fullscreen,
     holdRewind: pending.holdRewind,
+    keepsPlace: preferences.keepsPlace !== false,
+    setKeepsPlace: (keepsPlace) => change({ keepsPlace }),
     importSave: (file) => {
       game.onImportSave(file);
       onClose();

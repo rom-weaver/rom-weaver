@@ -33,6 +33,7 @@ const saved = vi.hoisted(() => ({
   saveSlot: vi.fn(async () => undefined),
   slotData: vi.fn(async () => undefined as unknown),
   stopState: vi.fn(async () => undefined as unknown),
+  earlierPlace: vi.fn(async () => undefined as unknown),
   keepApart: vi.fn(async () => false),
 }));
 vi.mock("../../../src/storage/browser/emulator-saves.ts", async (importOriginal) => ({
@@ -45,6 +46,7 @@ vi.mock("../../../src/storage/browser/emulator-saves.ts", async (importOriginal)
   listEmulatorRecentSaves: saved.list,
   readEmulatorSave: async () => ({ sram: new Uint8Array([1, 9]) }),
   readEmulatorStateSlotData: saved.slotData,
+  readEmulatorEarlierPlace: saved.earlierPlace,
   readEmulatorStopState: saved.stopState,
   keepEmulatorPlaceApart: saved.keepApart,
   replaceEmulatorSaveSram: saved.replace,
@@ -693,6 +695,29 @@ describe("player menu save states", () => {
         data: new Uint8Array([3]),
       }),
     );
+  });
+
+  it("names a place that was kept without a Stop, and the one from before a fresh start", async () => {
+    saved.stopState.mockResolvedValue({ data: new Uint8Array([3]), isAuto: true, savedAt: stored.savedAt });
+    saved.earlierPlace.mockResolvedValueOnce({ data: new Uint8Array([2]), savedAt: stored.savedAt });
+    const bar = startBar({ stopped: true, storageEnabled: true });
+    press("button", "Load a save state");
+    await waitFor(() => expect(screen.getByText("Before you started over")).toBeTruthy());
+    expect(screen.getByText("Where you left off")).toBeTruthy();
+    expect(screen.getByText(/^Kept automatically, /)).toBeTruthy();
+    fireEvent.click(document.querySelectorAll(".emulator-stop-row button")[1] as HTMLElement);
+    await waitFor(() => expect(bar.game.resumeWith).toHaveBeenCalledWith(new Uint8Array([2])));
+  });
+
+  it("turns the kept place off and on", () => {
+    startBar({ storageEnabled: true });
+    press("button", "Load a save state");
+    const keep = screen.getByRole<HTMLInputElement>("switch", { name: /Keep my place automatically/ });
+    expect(keep.checked).toBe(true);
+    fireEvent.click(keep);
+    expect(readEmulatorSettings().global.player.keepsPlace).toBe(false);
+    fireEvent.click(keep);
+    expect(readEmulatorSettings().global.player.keepsPlace).toBeUndefined();
   });
 
   it("offers no Undo after it loads a place older than the stored save", async () => {

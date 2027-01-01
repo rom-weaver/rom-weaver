@@ -361,10 +361,11 @@ const EmulatorPlayerBar = ({
     saveId,
     send,
     showToast,
+    stopKey: game.stopKey,
     stopped: !isRunning,
     storageEnabled,
   });
-  const { stateStored, saveFailed, downloadTaken } = actions;
+  const { stateStored, saveFailed, downloadTaken, releasePlace } = actions;
 
   const openMenu = useCallback(
     (opener: MenuOpener) => {
@@ -407,10 +408,22 @@ const EmulatorPlayerBar = ({
       ],
       ["slot-chosen", ({ slot = 1 }) => showToast(localizer.message("ui.player.slot", { slot }))],
       ["slot-empty", ({ slot = 1 }) => showToast(localizer.message("ui.player.slotEmpty", { slot }))],
-      ["slot-loaded", ({ slot = 1 }) => showToast(localizer.message("ui.player.loadedSlot", { slot }))],
+      [
+        "slot-loaded",
+        ({ slot = 1 }) => {
+          releasePlace();
+          showToast(localizer.message("ui.player.loadedSlot", { slot }));
+        },
+      ],
       ["slot-load-failed", ({ slot = 1 }) => showToast(localizer.message("ui.player.loadSlotFailed", { slot }))],
       ["resumed", () => showToast(localizer.message("ui.player.resumed"))],
-      ["resume-failed", () => showToast(localizer.message("ui.player.resumeFailed"))],
+      [
+        "resume-failed",
+        () => {
+          releasePlace();
+          showToast(localizer.message("ui.player.resumeFailed"));
+        },
+      ],
       [
         "state-failed",
         () => {
@@ -435,6 +448,7 @@ const EmulatorPlayerBar = ({
     fileName,
     frameRef,
     localizer,
+    releasePlace,
     saveFailed,
     saveId,
     setMenuData,

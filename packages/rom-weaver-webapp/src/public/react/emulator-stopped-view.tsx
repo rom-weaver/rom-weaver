@@ -1,6 +1,7 @@
 import { Play, RotateCcw } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePictureUrl } from "./emulator-picture-url.ts";
+import { formatAge } from "./emulator-save-age.ts";
 import type { StoppedGame } from "./emulator-stopped-game.ts";
 import { useUiLocalizer } from "./settings-context.tsx";
 
@@ -18,6 +19,17 @@ const STOPPED_MESSAGES = {
 const isUnstoredPlace = ({ resume, kind }: StoppedGame) =>
   Boolean(resume) && (kind === "failed" || kind === "unstored");
 
+/** What to know before going back to a place from an earlier visit. */
+const StoredPlaceNotes = ({ stored }: { stored: NonNullable<StoppedGame["stored"]> }) => {
+  const localizer = useUiLocalizer();
+  return (
+    <>
+      {stored.isOutdated ? <p>{localizer.message("ui.player.stopped.newerSave")}</p> : null}
+      {stored.isOtherBuild ? <p>{localizer.message("ui.player.stopped.otherBuild")}</p> : null}
+    </>
+  );
+};
+
 /** The picture's place after Stop: what was saved, and the ways back into the game. */
 const StoppedView = ({
   stopped,
@@ -30,7 +42,9 @@ const StoppedView = ({
 }) => {
   const localizer = useUiLocalizer();
   const mainRef = useRef<HTMLButtonElement>(null);
-  const { thumbnail, resume } = stopped;
+  const { thumbnail, resume, stored } = stopped;
+  // Read once: the age is that of the moment the view opened.
+  const [now] = useState(Date.now);
   const picture = usePictureUrl(thumbnail);
   const [withSave, withoutSave] = STOPPED_MESSAGES[stopped.kind];
   useEffect(() => mainRef.current?.focus({ preventScroll: true }), []);
@@ -38,8 +52,13 @@ const StoppedView = ({
     <div className="emulator-stopped">
       {picture ? <img alt="" src={picture} /> : null}
       <div className="emulator-stopped-card">
-        <h3>{localizer.message("ui.player.stopped.title")}</h3>
-        <p>{localizer.message(stopped.hasInGameSave ? withSave : withoutSave)}</p>
+        <h3>{localizer.message(stored?.isAuto ? "ui.player.whereLeft" : "ui.player.stopped.title")}</h3>
+        <p>
+          {stored?.isAuto
+            ? localizer.message("ui.player.stopped.kept", { age: formatAge(stored.savedAt, now, localizer.locale) })
+            : localizer.message(stopped.hasInGameSave ? withSave : withoutSave)}
+        </p>
+        {stored ? <StoredPlaceNotes stored={stored} /> : null}
         {isUnstoredPlace(stopped) ? <p>{localizer.message("ui.player.stopped.held")}</p> : null}
         <div className="emulator-stopped-actions">
           {resume ? (
