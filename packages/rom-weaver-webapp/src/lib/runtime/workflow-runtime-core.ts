@@ -686,8 +686,8 @@ const createSharedCompressionRuntime = (
     },
   };
   const extract = async (request: Parameters<NonNullable<WorkflowRuntime["compression"]["extract"]>>[0]) => {
-    // One extract reads every container: the Rust core detects the format and descends nested containers, so a disc
-    // image needs no step of its own.
+    // One extract reads every container. The Rust core detects formats and descends into nested containers.
+    // Disc images need no separate step.
     if (!archiveRuntime.extract) throw new Error("Archive compression extraction is unavailable");
     return archiveRuntime.extract(request);
   };
