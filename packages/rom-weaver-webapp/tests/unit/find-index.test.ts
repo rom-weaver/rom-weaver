@@ -97,6 +97,15 @@ describe("app screens in Find", () => {
     expect(labels("storage")).toContain("Saves & storage");
     expect(labels("diagnostics")).toEqual(expect.arrayContaining(["Offline app", "Saves & storage", "Logs"]));
   });
+
+  it.each([
+    ["fr", "stockage"],
+    ["id", "penyimpanan"],
+  ])("answers in %s to the short name on the phone menu", async (locale, query) => {
+    await preloadCatalog(locale);
+    const index = createFindIndex({ ...sources, localizer: createLocalizer(locale) });
+    expect(searchFind(index, query).map(({ entry }) => entry.id)).toContain("app:storage");
+  });
 });
 
 describe("settings that sit beside their lists", () => {

@@ -62,8 +62,10 @@ describe("English source catalog", () => {
   // Knip sees `messages.ts` as one export, so it cannot report a message that lost its last reader.
   it("holds no message that the code never names", () => {
     const code = readCode();
-    // `ui.about.${key}Title` names every message that starts with `ui.about.`.
-    const builtPrefixes = [...code.matchAll(/`((?:ui|settings|error)\.(?:[\w.-]*\.)?)\$\{/gu)].map(
+    // A template such as `ui.about.${key}Title` counts as a reader of every `ui.about.` message.
+    // `${string}` is a type, which reads nothing.
+    // `settings.${key}` and `error.${code}` cover their whole groups, so a dead message there passes.
+    const builtPrefixes = [...code.matchAll(/`((?:ui|settings|error)\.(?:[\w.-]*\.)?)\$\{(?!string\})/gu)].map(
       (match) => match[1] ?? "",
     );
     const quotedIds = new Set([...code.matchAll(/["'`]([\w-]+(?:\.[\w-]+)+)["'`]/gu)].map((match) => match[1]));
