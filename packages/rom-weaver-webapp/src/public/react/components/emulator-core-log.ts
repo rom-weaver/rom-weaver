@@ -32,7 +32,10 @@ const KEPT_FIRST_PROBLEMS = 10;
 /** Script for a repeated line: its text for the 1st, 10th, 100th time and so on, and nothing for the others. */
 const COUNTED_LINE = `(line, count) => (/^10*$/.test(count) ? line + (count > 1 ? " (" + count + " times)" : "") : "")`;
 
-/** The core option for how much a core prints, and its values. Cores that rom-weaver builds itself have one. */
+/**
+ * The core option for how much a core prints, and its values. Cores that rom-weaver builds itself have one, except
+ * PlayStation 2, which takes its level from the page.
+ */
 const CORE_LOG_OPTIONS: Record<string, { name: string; trace: string; debug: string; quiet: string }> = {
   // The 3DS player reads why a game did not start from the core's info lines.
   "3ds": { debug: "Info", name: "citra_log_level", quiet: "Info", trace: "Trace" },
@@ -208,7 +211,7 @@ const createCoreLogScript = ({ core, headless }: { core: string; headless?: bool
 ${
   core === PS2_CORE
     ? `        // The disc script hands this to the core, which prints its warnings and errors as information.
-        window.__romWeaverPs2LogLevel = trace ? "debug" : live ? "dev" : "info";
+        window.__romWeaverPs2LogLevel = { trace: "debug", debug: "dev" }[logLevel] || "info";
         // This core prints straight to the console, all levels at once.
         const log = console.log;
         console.log = function (...args) {
@@ -225,7 +228,7 @@ ${
           if (typeof setUp !== "function") return;
           callbacks.setupCoreSettingFile = (path) => {
             setUp(path);
-            const value = trace ? option.trace : live ? option.debug : option.quiet;
+            const value = { trace: option.trace, debug: option.debug }[logLevel] || option.quiet;
             FS.writeFile(path, option.name + ' = "' + value + '"\\n' + FS.readFile(path, { encoding: "utf8" }));
           };
         };

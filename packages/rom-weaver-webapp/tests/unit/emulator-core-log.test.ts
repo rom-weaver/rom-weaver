@@ -1,5 +1,5 @@
 /** What a core prints and what of it reaches the app log. Runs the frame's real script. */
-import { createContext, runInContext } from "node:vm";
+import { createContext, runInContext, runInNewContext } from "node:vm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { configureLogger } from "../../src/lib/logging.ts";
 import { createCoreLogScript, installCoreLogHost } from "../../src/public/react/components/emulator-core-log.ts";
@@ -15,6 +15,7 @@ type Frame = {
 };
 
 const ORIGIN = "https://roms.example.test";
+const CONFIG_PATH = "/home/web_user/.config/retroarch/retroarch.cfg";
 const records: LogRecord[] = [];
 const lines = () => records.map(({ level, message, namespace }) => `${level} ${namespace}: ${message}`);
 
@@ -47,13 +48,12 @@ const openCore = async (level: LogLevel, { core = "nes", headless = false } = {}
     window,
   });
   runInContext(createCoreLogScript({ core, headless }), context);
-  const files = { config: "audio_latency = 64\n" };
+  const files = new Map([[CONFIG_PATH, "audio_latency = 64\n"]]);
   const FS = {
-    readFile: () => files.config,
-    writeFile: (_path: string, text: string) => {
-      files.config = text;
-    },
+    readFile: (path: string) => files.get(path) ?? "",
+    writeFile: (path: string, text: string) => void files.set(path, text),
   };
+  const callbacks = { setupCoreSettingFile: (path: string) => FS.writeFile(path, 'saved = "1"\n') };
   const native = { callMain: vi.fn(), print: vi.fn(), printErr: vi.fn() };
   let print: Print = (text) => frameConsole.log(text);
   // TabStationToo prints to the console, and its options go no further.
@@ -61,32 +61,17 @@ const openCore = async (level: LogLevel, { core = "nes", headless = false } = {}
     const options: RuntimeOptions = { print: native.print, printErr: native.printErr };
     window.EJS_Runtime = (given) => {
       print = given.printErr;
-      return Promise.resolve({ callMain: native.callMain, FS });
+      return Promise.resolve({ callbacks, callMain: native.callMain, FS });
     };
     const module = await window.EJS_Runtime(options);
     module.callMain(["/game.nes"]);
   }
-  return { events, files, frameConsole, native, print: (text: string) => print(text), window };
-};
-
-/** What a core finds in its options file, once RetroArch has asked EmulatorJS for it. */
-const readCoreOptions = async (level: LogLevel, core: string) => {
-  configureLogger({ level });
-  const host = (globalThis as { __romWeaverCoreLog?: unknown }).__romWeaverCoreLog;
-  const window: Record<string, unknown> = { parent: { __romWeaverCoreLog: host, location: { origin: ORIGIN } } };
-  const context = createContext({ console, document: { addEventListener: vi.fn() }, performance, setTimeout, window });
-  runInContext(createCoreLogScript({ core }), context);
-  const files = new Map<string, string>();
-  const FS = {
-    readFile: (path: string) => files.get(path) ?? "",
-    writeFile: (path: string, text: string) => files.set(path, text),
+  /** What the core finds in its options file, once RetroArch has asked EmulatorJS for it. */
+  const readCoreOptions = () => {
+    callbacks.setupCoreSettingFile("/core.opt");
+    return files.get("/core.opt");
   };
-  const callbacks = { setupCoreSettingFile: (path: string) => void FS.writeFile(path, 'saved = "1"\n') };
-  window.EJS_Runtime = () => Promise.resolve({ callbacks, callMain: vi.fn(), FS });
-  const start = window.EJS_Runtime as (options: object) => Promise<{ callMain: (args: string[]) => void }>;
-  (await start({})).callMain([]);
-  callbacks.setupCoreSettingFile("/core.opt");
-  return files.get("/core.opt");
+  return { events, files, frameConsole, native, print: (text: string) => print(text), readCoreOptions, window };
 };
 
 describe("a core that rom-weaver builds", () => {
@@ -98,12 +83,13 @@ describe("a core that rom-weaver builds", () => {
     ["3ds", "debug", 'citra_log_level = "Info"'],
     ["3ds", "trace", 'citra_log_level = "Trace"'],
   ] as const)("prints as much as the log needs: %s at %s", async (core, level, option) => {
-    expect(await readCoreOptions(level, core)).toBe(`${option}\nsaved = "1"\n`);
+    const { readCoreOptions } = await openCore(level, { core });
+    expect(readCoreOptions()).toBe(`${option}\nsaved = "1"\n`);
   });
 
   it("leaves the options of other cores and of a log that is off as they are", async () => {
-    expect(await readCoreOptions("trace", "nes")).toBe('saved = "1"\n');
-    expect(await readCoreOptions("off", "dolphin")).toBe('saved = "1"\n');
+    expect((await openCore("trace")).readCoreOptions()).toBe('saved = "1"\n');
+    expect((await openCore("off", { core: "dolphin" })).readCoreOptions()).toBe('saved = "1"\n');
   });
 
   it.each([
@@ -113,9 +99,11 @@ describe("a core that rom-weaver builds", () => {
   ] as const)("gets its level through the page on PlayStation 2: %s", async (level, own) => {
     const { window } = await openCore(level, { core: PS2_CORE });
     expect(window.__romWeaverPs2LogLevel).toBe(own);
-    expect(createEmulatorDocument("/data/", "blob:game", "game.iso", PS2_CORE)).toContain(
-      "logLevel: window.__romWeaverPs2LogLevel",
-    );
+    const html = createEmulatorDocument("/data/", "blob:game", "game.iso", PS2_CORE);
+    const at = html.indexOf("window.EJS_tabStationToo =");
+    const discScript = html.slice(html.lastIndexOf("(() => {", at), html.indexOf("})();", at) + 5);
+    runInNewContext(discScript, { console: { log: vi.fn() }, window });
+    expect(window.EJS_tabStationToo).toMatchObject({ logLevel: own });
   });
 });
 
@@ -127,14 +115,14 @@ describe("a core's log", () => {
   ] as const)("is asked of RetroArch at the %s level", async (level, frontend, libretro) => {
     const { files, native } = await openCore(level);
     expect(native.callMain).toHaveBeenCalledExactlyOnceWith(["-v", "/game.nes"]);
-    expect(files.config).toBe(
+    expect(files.get(CONFIG_PATH)).toBe(
       `audio_latency = 64\nfrontend_log_level = ${frontend}\nlibretro_log_level = ${libretro}\n`,
     );
   });
 
   it("keeps the 3DS core's info lines, which say why a game did not start", async () => {
     const { files } = await openCore("info", { core: "3ds" });
-    expect(files.config).toContain("libretro_log_level = 1\n");
+    expect(files.get(CONFIG_PATH)).toContain("libretro_log_level = 1\n");
   });
 
   it("reads the level that the core itself names, when another line's tag comes first", async () => {
