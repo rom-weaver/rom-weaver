@@ -159,6 +159,9 @@ describe("groupDocNavigationRoutes", () => {
     ]);
     expect(slugsOn("Play & test")).toEqual([
       "docs/play-roms",
+      "docs/play-ps2-games",
+      "docs/play-gamecube-wii-games",
+      "docs/play-3ds-roms",
       "docs/emulator-saves",
       "docs/play-from-folder-or-server",
       "docs/test-patched-roms",

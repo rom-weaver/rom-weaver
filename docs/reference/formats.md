@@ -2,7 +2,7 @@
 
 This reference lists patch formats, containers, codecs, checksums, trim support, header handling, and browser emulators.
 
-The [feature map](features.md) explains the capabilities in plain words. [Cheat systems](cheat-database.md) and [editable game saves](save-editor.md) have separate support tables.
+The [feature map](features.md) explains the capabilities in plain words. [Emulator support](emulator-support.md), [cheat systems](cheat-database.md), and [editable game saves](save-editor.md) have separate support tables.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -14,15 +14,12 @@ The [feature map](features.md) explains the capabilities in plain words. [Cheat 
   - [CSO and ZSO output](#cso-and-zso-output)
   - [Z3DS filename variants](#z3ds-filename-variants)
   - [CIA to CCI](#cia-to-cci)
+  - [PBP disc images](#pbp-disc-images)
 - [Create-time codecs](#create-time-codecs)
 - [Checksum support](#checksum-support)
 - [Trim support](#trim-support)
 - [Header detection and repair](#header-detection-and-repair)
 - [Browser emulator support](#browser-emulator-support)
-  - [Technical details for GameCube and PBP files](#technical-details-for-gamecube-and-pbp-files)
-  - [Browser save IDs](#browser-save-ids)
-  - [Versions of a game](#versions-of-a-game)
-  - [Platforms without a browser core](#platforms-without-a-browser-core)
 
 <!-- END doctoc -->
 
@@ -255,6 +252,16 @@ A `.cia` inside an archive, or one restored from `.zcia`, stays a `.cia`. To get
 
 Browser procedure: [convert CIA to CCI](../how-to/convert-cia-to-cci-browser.md). Terminal procedure: [Convert a 3DS CIA to CCI](../how-to/work-with-archives.md#convert-a-3ds-cia-to-cci).
 
+### PBP disc images
+
+A PlayStation 1 PBP opens like a disc archive: single-disc PBPs extract to `<name>.cue` and `<name>.bin`, and multi-disc PBPs extract as `<name>.disc01.cue` / `<name>.disc01.bin`, `<name>.disc02.cue`, and so on. Browser procedure: [extract a PS1 EBOOT.PBP](../how-to/extract-pbp-browser.md).
+
+`compress --format pbp`, browser **Compress files**, and browser **Convert files** create PlayStation 1 PBPs from 1 to 5 Mode 2/2352 `.cue` disc sets (or a single raw PlayStation 1 Mode 2/2352 `.bin`), keeping CD audio tracks (**Compress files**, **Convert files**, **Apply Patches**, and **PPF undo** offer PBP for matching PS1 discs, while Mode 1/2352 `.cue`, `.gdi`, and Dreamcast discs fail with `disc.not_ps1`). A PSP PBP stays untouched and is passed straight to the PSP core without extracting its `DATA.PSAR` contents.
+
+- **PS1 PBP audio and block sizing:** Audio beyond the ISO volume is kept when the TOC describes audio, track 1 starts at `00:00:00`, and the leadout fits the ISO volume and validated index table (PSXPackager's full-BIN leadout convention); other layouts use the ISO volume. Populated blocks must cover the disc extent (surplus blocks warn and are ignored; the final block may be short or padded). `checksum` and `identify` require `--select <name>.bin` (or `<name>.discNN.bin` for multi-disc). Single-disc PBPs share [their save ID](emulator-support.md#browser-save-ids) with BIN and CHD; multi-disc PBPs use the full PBP SHA-1 and retain the inner PBP identity across outer archives.
+- **PSP PBP container checks:** Accepted layouts are an empty `DATA.PSAR`, `DATA.PSAR` starting with `NPUMDIMG` (at least its 256-byte header), or a nonempty `DATA.PSAR` paired with a `DATA.PSP` executable having a 52-byte ELF32 little-endian version-1 MIPS header (machine 8, version 1, header size 52) or `~PSP` with at least its 336-byte PRX header. All eight section offsets must be nondecreasing, start at or after byte 40, and stay within the file. `PSISOIMG0000` and `PSTITLEIMG000000` prefixes take precedence as PS1 discs; unknown versions, truncated `NPUMDIMG` headers, or unrecognized PSAR data are rejected. `probe` identifies the layout while direct `extract` leaves PSP PBPs intact; `checksum`, `identify`, loading into workflows, and nested archives keep them byte-identical. Format references: [PBP format specification](https://www.psdevwiki.com/ps3/PBP), [PPSSPP PBP reader](https://github.com/hrydgard/ppsspp/blob/master/Core/ELF/PBPReader.h), [loader](https://github.com/hrydgard/ppsspp/blob/master/Core/Loaders.cpp), [NPUMDIMG reader](https://github.com/hrydgard/ppsspp/blob/master/Core/FileSystems/BlockDevices.cpp), and [PRX header](https://github.com/hrydgard/ppsspp/blob/master/Core/ELF/PrxDecrypter.h).
+- **PBP boot verification:** Verified on Linux headless Chromium with legal homebrew single-disc and two-disc PS1 PBPs (including core disc switching) and an empty-`DATA.PSAR` PSP `EBOOT.PBP` ([verification notes](../development/emulator-pbp-verification.md)); commercial multi-disc games and in-game disc-swap prompts are unverified.
+
 ## Create-time codecs
 
 | Output | Supported `--codec` values |
@@ -339,101 +346,19 @@ For format specifications and upstream implementations, see [`references.md`](..
 
 ## Browser emulator support
 
-The Emulator page supports these platforms:
+<a id="technical-details-for-gamecube-and-pbp-files"></a>
 
-- Atari 2600
-- Atari 7800
-- Atari Lynx
-- Bandai WonderSwan and WonderSwan Color
-- NEC PC Engine, TurboGrafx-16, and SuperGrafx
-- Nintendo Entertainment System
-- Nintendo Famicom Disk System (runs with the bundled [FreeDiskSysROM](https://github.com/rom-weaver/FreeDiskSysROM) BIOS)
-- Nintendo Game Boy
-- Nintendo Game Boy Color
-- Nintendo Game Boy Advance
-- Nintendo Virtual Boy
-- Nintendo 3DS (beta; Azahar 2127.1.1 core rebuilt for EmulatorJS from [rom-weaver/azahar](https://github.com/rom-weaver/azahar); needs a decrypted ROM). The player reads `.zcci`, `.zcxi`, and `.z3dsx` files compressed. A `.cia` or `.zcia` is an install package and cannot be played.
-- Nintendo GameCube (runs with the self-hosted [Dolphin](https://github.com/rom-weaver/dolphin) core and its bundled system files)
-- Nintendo 64
-- Nintendo DS
-- Super Nintendo Entertainment System
-- Sega Game Gear
-- Sega Master System
-- Sega Mega Drive or Genesis
-- Sega 32X
-- Sega Saturn (runs with the bundled [SaturnOpenBios](https://github.com/rom-weaver/saturn-open-bios) BIOS)
-- SNK Neo Geo Pocket and Neo Geo Pocket Color
-- Sony PlayStation
-- Sony PlayStation 2 (beta; runs with the bundled [OpenPS2BIOS](https://github.com/rom-weaver/OpenPS2BIOS) BIOS; no save states)
-- Sony PSP
+<a id="browser-save-ids"></a>
 
-**Wii (beta).** A Wii disc in any of the GameCube disc formats below runs on the Dolphin core. The on-screen controls are an upright Wii Remote, with no pointer, Nunchuk, or Classic Controller. Saves cannot be loaded or imported. No Wii game has been tested yet.
+<a id="versions-of-a-game"></a>
 
-**GameCube.** The Dolphin core accepts `.iso`, `.gcm`, `.dol`, and compressed `.rvz`, `.wia`, `.gcz`, and `.ciso` discs (streaming 1 MiB pieces on demand without unpacking the whole disc into memory). GameCube discs skip the whole-disc SHA-1 and need WebGL 2 plus a browser tab that supports threaded WebAssembly. When the core cannot boot a disc, the Apply boot check reports the error under **Blank or crashed** (with a 45-second timeout instead of 15 seconds). Homebrew and one commercial game have been tested; other commercial games may not run.
+<a id="platforms-without-a-browser-core"></a>
 
-**PlayStation 1 and PSP (`.pbp`).** A PlayStation 1 PBP opens like a disc archive: single-disc PBPs extract to `<name>.cue` and `<name>.bin`, and multi-disc PBPs extract as `<name>.disc01.cue` / `<name>.disc01.bin`, `<name>.disc02.cue`, and so on. Browser procedure: [extract a PS1 EBOOT.PBP](../how-to/extract-pbp-browser.md). On the Emulator page, ROM Weaver extracts and bundles up to 5 discs into an M3U playlist ZIP so you can switch discs in the emulator menu, though large multi-disc games can exceed browser storage or memory.
+[Emulator support](emulator-support.md) owns the complete console tables, core list, bundled BIOS files, save behavior, and limits for both the browser emulator and native CLI testing:
 
-`compress --format pbp`, browser **Compress files**, and browser **Convert files** create PlayStation 1 PBPs from 1 to 5 Mode 2/2352 `.cue` disc sets (or a single raw PlayStation 1 Mode 2/2352 `.bin`), keeping CD audio tracks (**Compress files**, **Convert files**, **Apply Patches**, and **PPF undo** offer PBP for matching PS1 discs, while Mode 1/2352 `.cue`, `.gdi`, and Dreamcast discs fail with `disc.not_ps1`). A PSP PBP stays untouched and is passed straight to the PSP core without extracting its `DATA.PSAR` contents.
+- [All 26 browser systems and 22 cores](emulator-support.md#browser-emulator-systems)
+- [Platforms without a browser core](emulator-support.md#platforms-without-a-browser-core) (Sega CD, Sega Dreamcast, NEC PC Engine CD)
+- [Browser save IDs](emulator-support.md#browser-save-ids) and [versions of a game](emulator-support.md#versions-of-a-game)
+- [Native CLI testing cores](emulator-support.md#native-cli-testing-cores)
 
-**CHD and multi-track discs.** The Emulator page passes PlayStation, PlayStation 2, and Mega Drive/Genesis `.chd` files directly to the core without unpacking them (PS2 CHDs stay packed inside ZIP/7z too), while other `.chd` files (including Saturn) are unpacked first. Multi-track PlayStation or Saturn discs are sent as a `.zip` containing the cue sheet and track files so CD audio works, and single-track `MODE1/2048` or `MODE2/2048` `.bin` discs are passed as `.iso`.
-
-### Technical details for GameCube and PBP files
-
-- **GameCube runtime requirements:** Dolphin needs `dolphin-sys.zip` (served from ROM Weaver's own origin and unpacked before start) and a cross-origin isolated page (`SharedArrayBuffer`); without isolation, loading a ROM fails with `"requires SharedArrayBuffer and cross-origin isolation"`. The core is GPL-2.0-or-later ([core notice](https://rom-weaver.com/emulatorjs/NOTICE), [About](../legal/about.md)).
-- **PBP boot verification:** Verified on Linux headless Chromium with legal homebrew single-disc and two-disc PS1 PBPs (including core disc switching) and an empty-`DATA.PSAR` PSP `EBOOT.PBP` ([verification notes](../development/emulator-pbp-verification.md)); commercial multi-disc games and in-game disc-swap prompts are unverified.
-- **PS1 PBP audio and block sizing:** Audio beyond the ISO volume is kept when the TOC describes audio, track 1 starts at `00:00:00`, and the leadout fits the ISO volume and validated index table (PSXPackager's full-BIN leadout convention); other layouts use the ISO volume. Populated blocks must cover the disc extent (surplus blocks warn and are ignored; the final block may be short or padded). `checksum` and `identify` require `--select <name>.bin` (or `<name>.discNN.bin` for multi-disc). Single-disc PBPs share [their save ID](#browser-save-ids) with BIN and CHD; multi-disc PBPs use the full PBP SHA-1 and retain the inner PBP identity across outer archives.
-- **PSP PBP container checks:** Accepted layouts are an empty `DATA.PSAR`, `DATA.PSAR` starting with `NPUMDIMG` (at least its 256-byte header), or a nonempty `DATA.PSAR` paired with a `DATA.PSP` executable having a 52-byte ELF32 little-endian version-1 MIPS header (machine 8, version 1, header size 52) or `~PSP` with at least its 336-byte PRX header. All eight section offsets must be nondecreasing, start at or after byte 40, and stay within the file. `PSISOIMG0000` and `PSTITLEIMG000000` prefixes take precedence as PS1 discs; unknown versions, truncated `NPUMDIMG` headers, or unrecognized PSAR data are rejected. `probe` identifies the layout while direct `extract` leaves PSP PBPs intact; `checksum`, `identify`, loading into workflows, and nested archives keep them byte-identical. Format references: [PBP format specification](https://www.psdevwiki.com/ps3/PBP), [PPSSPP PBP reader](https://github.com/hrydgard/ppsspp/blob/master/Core/ELF/PBPReader.h), [loader](https://github.com/hrydgard/ppsspp/blob/master/Core/Loaders.cpp), [NPUMDIMG reader](https://github.com/hrydgard/ppsspp/blob/master/Core/FileSystems/BlockDevices.cpp), and [PRX header](https://github.com/hrydgard/ppsspp/blob/master/Core/ELF/PrxDecrypter.h).
-- **Emulator extension mapping:** Disc images keep their real extension (`.iso`, `.cue`, `.img`, `.mds`, `.mdf`, `.ccd`, `.gdi`, `.toc`, `.cso`, `.pbp`, `.m3u`, `.zip`, and `.bin` on PlayStation/Saturn); for Saturn `.bin`, `.img`, and `.mdf`, EmulatorJS synthesizes a raw 2352-byte track cue sheet.
-
-### Browser save IDs
-
-The Emulator page stores a save under a 40-digit ID, not under the file name. For most games it is the SHA-1 of the ROM. An archive does not change it, because the page hashes the ROM inside. These games have an ID that several formats share:
-
-| System | Formats that share a save | What the ID covers |
-| ------ | ------------------------- | ------------------ |
-| PlayStation, Saturn | Track 1 BIN, one BIN of all tracks, CHD with compressed hunks, single-disc PBP, and an archive of any of these | Every whole 8-sector hunk of the first track, up to the end of its ISO volume. Audio tracks are not covered. |
-| GameCube | ISO, GCM, RVZ, WIA, GCZ, CISO, and an ISO in an archive | The disc header, the main executable, the file table, and 8 evenly spaced 128 KiB pieces of the file data. |
-| PSP | ISO, CSO, and CHD | The SHA-1 of the ISO. |
-| Nintendo 3DS | CCI or `.3ds` and its `.zcci` or `.z3ds`; CXI and its `.zcxi`; 3DSX and its `.z3dsx` | The SHA-1 of the uncompressed file. |
-| PlayStation 2 | Every game | None. All games share one memory card. |
-
-A patch gives a disc another ID when it changes a covered byte. A GameCube patch that keeps the executable and the file table, and changes only file data between the pieces, shares the original's save.
-
-These files keep an ID of their own, so another format does not find their save:
-
-- A CHD without compression, a CHD of version 4 or older, a CHD that needs a parent, and a CHD with stored subcode or an unusual hunk size.
-- An image with 2048-byte sectors, such as an ISO of a PlayStation disc. It lacks bytes that the BIN has.
-- A PBP with more than one disc.
-- A CXI and a CCI of one 3DS game. They are different files, and a CIA does not play.
-
-A save from before formats shared an ID moves to the shared ID the next time you load the file it belongs to. It moves only if it is that file's only such save and the shared ID has no save yet. When two formats of one disc already have different saves, neither is replaced. Each file keeps its own save until you delete one of them.
-
-### Versions of a game
-
-Two ROMs with different save IDs can be versions of one game. The Emulator page [offers to copy a save](../how-to/emulator-saves-browser.md#start-a-hack-with-the-original-games-save) between them when their ROMs name the same game:
-
-| System | What names the game |
-| ------ | ------------------- |
-| Game Boy Advance, Nintendo DS, Nintendo 64 | The game code without its region letter, so regions match |
-| Game Boy, Game Boy Color | The header title and, when present, the maker's code without its region letter |
-| Super Nintendo | The header title |
-| Mega Drive, Genesis, 32X | The serial number without its revision |
-| Master System, Game Gear | The product code |
-| PlayStation | The program name in `SYSTEM.CNF`, such as `SLUS_005.94`. Regions have different ones. |
-| Saturn | The product number |
-
-- A ROM that you patched on Apply also matches the save of the ROM it was made from. A PlayStation or Saturn disc with raw CD tracks shares one save ID across its formats, so it usually matches through the table only.
-- A hack that changes the name in the table does not match. Neither does a PlayStation PBP, or a ROM that you load from a file for a system that the table leaves out, such as the NES.
-- A save from before ROM Weaver recorded these names matches after you load its own ROM once.
-- PlayStation 2 games need no copy, because all of them share one memory card.
-- The offer does not cover GameCube, whose saves stay on the player's own memory card.
-
-### Platforms without a browser core
-
-ROM Weaver does not bundle EmulatorJS cores for these platforms:
-
-- Sega CD
-- Sega Dreamcast
-- NEC PC Engine CD
-
-[Load and test a ROM](../how-to/test-roms-in-browser.md) covers the browser controls. Patch and container support do not imply emulator support.
+For PBP container validation and audio layout rules, see [PBP disc images](#pbp-disc-images). For browser controls and step-by-step playback, see [Play and test ROMs](../how-to/test-roms-in-browser.md). Patch and container support do not imply emulator support.
