@@ -88,6 +88,17 @@ describe("createFindIndex", () => {
   });
 });
 
+describe("app screens in Find", () => {
+  it("names each screen as the menu does and still answers to its old name", () => {
+    const index = createFindIndex(sources);
+    const labels = (query: string) => searchFind(index, query).map(({ entry }) => entry.label);
+
+    expect(labels("status")).toContain("Offline app");
+    expect(labels("storage")).toContain("Saves & storage");
+    expect(labels("diagnostics")).toEqual(expect.arrayContaining(["Offline app", "Saves & storage", "Logs"]));
+  });
+});
+
 describe("createFindIndex in German", () => {
   it("shows localized settings group titles yet still finds them by the English name", async () => {
     await preloadCatalog("de");

@@ -300,6 +300,461 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.home.flowWeaveBringBefore"
+#~ msgstr "A patch chain you have set up in Apply, or a"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.flowCreateGet"
+#~ msgstr "A patch in the format you choose, small enough to share."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.masthead.slogan"
+#~ msgstr "A ROM & Patch toolkit"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.flowApplyBring"
+#~ msgstr "A ROM and one or more patches, in any order you choose."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.flowTestBring"
+#~ msgstr "A ROM you just patched, or one from disk."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.apply.archive.info.recipe"
+#~ msgstr "A rom-weaver weave is a portable recipe for applying a patch chain to a ROM; it is not a pre-patched ROM."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.weaveProofDescription"
+#~ msgstr "A weave records the input checksum, every patch in order, and the expected output. Months later you can show where a file came from, or hand the weave to someone and they get the same bytes."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.status.about"
+#~ msgstr "About rom-weaver, its license, and privacy"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.remoteLibrary.pick"
+#~ msgstr "Add"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.flowCreateBring"
+#~ msgstr "An original file and your modified copy."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.nestedArchives"
+#~ msgstr "and nested archives"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.tools.appearance"
+#~ msgstr "Appearance"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.chain.appliesAfter"
+#~ msgstr "applies after patch {n}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.flowApply"
+#~ msgstr "Apply Patches"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.related.applyTool"
+#~ msgstr "Apply tool"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.apply.archive.title"
+#~ msgstr "Archive"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.apply.archive.type"
+#~ msgstr "Archive type"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.basis.auto"
+#~ msgstr "auto"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.theme.auto"
+#~ msgstr "Auto"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.bring"
+#~ msgstr "Bring"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.step.cheats"
+#~ msgstr "Cheats as a Patch"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.create.tutorial.cheats.body"
+#~ msgstr "Choose Patches & cheats above the file picker to build from ordered changes. Modified ROM is the default; switching modes keeps your inputs."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.patch.basisHelp"
+#~ msgstr "Choose whether these checks are for the original ROM or for the previous patch's result."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.containers"
+#~ msgstr "Containers"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.weaveExport.createRom"
+#~ msgstr "Create {format} ROM weave"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.weaveExport.create"
+#~ msgstr "Create {format} weave"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.log.dialogLabel"
+#~ msgstr "Diagnostics"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.runtime.downloadOfflineHint"
+#~ msgstr "Downloads remaining files, even with data saver on."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.cliItem2"
+#~ msgstr "Every command can print line-delimited JSON for scripts."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.chain.expectsFirst"
+#~ msgstr "expects patch {n} first"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.apply.archive.summary"
+#~ msgstr "Exports this session as a portable rom-weaver weave defined by rom-weaver-weave.json."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.extract.cancelled"
+#~ msgstr "Extraction cancelled. Choose Extract again to pick a track layout."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.fullTable"
+#~ msgstr "full table"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.get"
+#~ msgstr "Get"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.identify.hideChecksums"
+#~ msgstr "Hide checksums"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.step.identify"
+#~ msgstr "Identify"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.installCli"
+#~ msgstr "Install the CLI"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.installWith"
+#~ msgstr "Install with one of"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.tools.language"
+#~ msgstr "Language"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.chain.matchesRom"
+#~ msgstr "matches your ROM"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.chain.matchesRomVariant"
+#~ msgstr "matches your ROM ({variant})"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.tools.tools"
+#~ msgstr "Menu"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.mostUsed"
+#~ msgstr "most used"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.webappItem1"
+#~ msgstr "No install, no account. Open a page and drop files in."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.frontendsEyebrow"
+#~ msgstr "One engine, two frontends"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.flowWeaveGet"
+#~ msgstr "One file that pins patch order, expected checksums, and output names. Open it and the workflow is ready to run."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.open"
+#~ msgstr "Open"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.remoteLibrary.open"
+#~ msgstr "Open"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.openFlow"
+#~ msgstr "Open {flow}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.webappItem4"
+#~ msgstr "Open a weave link and the patch chain is staged for you."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.create.tutorial.cheats.title"
+#~ msgstr "Optional: build from patches & cheats"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.basis.base"
+#~ msgstr "original ROM"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.weaveExport.headerNotSaved"
+#~ msgstr "Output header changes apply only to this session."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.create.tutorial.cheatCodes"
+#~ msgstr "Patches & cheats"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.workflowsEyebrow"
+#~ msgstr "Pick a workflow"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.frontendsDescription"
+#~ msgstr "Pick the one that fits the job. Both use the same engine."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.basis.previous"
+#~ msgstr "previous patch's result"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.extract.readUnavailable"
+#~ msgstr "Reading files is not available in this browser."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.extract.readingTracks"
+#~ msgstr "Reading the tracks in {name}…"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.reads"
+#~ msgstr "reads"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.readsAndWrites"
+#~ msgstr "reads and writes"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.cliFoot"
+#~ msgstr "Release binaries have the identify and cheat databases built in, including those from cargo-binstall and mise. A cargo install source build needs rom-weaver setup to download them. Every install method, with checksums and shell completions, is in the install guide."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.apply.removeRom"
+#~ msgstr "Remove ROM"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.runtime.removeOfflineHint"
+#~ msgstr "Removes downloaded app files. Your files, saves, and settings stay on this device."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.identify.searchAsYouType"
+#~ msgstr "Results appear as you type - no need to press Search."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.identify.search"
+#~ msgstr "Search"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.identify.searchAgain"
+#~ msgstr "Search again"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.weaveExport.shareTitle"
+#~ msgstr "Share this patch recipe (for patch creators)"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.flowWeaveBringAfter"
+#~ msgstr "someone sent you."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.log.tabStatus"
+#~ msgstr "Status"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.create.tutorial.cheats.tryIt"
+#~ msgstr "Switch to Patches & cheats and open the practice catalog."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.log.tabTest"
+#~ msgstr "Test"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.apply.archive.info.contents"
+#~ msgstr "The archive holds that index and the patch files. Including the original ROM is optional; a patch-only weave asks the player for a matching file."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.combinedPatch.unavailable"
+#~ msgstr "The combined patch is unavailable in this browser."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.flowApplyGet"
+#~ msgstr "The patched ROM with checksums checked. Save the chain as a weave to replay or share it."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.apply.archive.info.index"
+#~ msgstr "The required rom-weaver-weave.json index contains the schema version, ROM details and checks, ordered patches, and output defaults and checks."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.flowTestGet"
+#~ msgstr "The ROM running in this tab, so you can check the patch before you save it."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.frontendsTitle"
+#~ msgstr "The same Rust core, in a tab or in a shell."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.weaveProof"
+#~ msgstr "The weave is the proof"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.apply.archive.info.apply"
+#~ msgstr "The weave supplies instructions and verification data; rom-weaver still applies the patches."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.patch.basisLabel"
+#~ msgstr "These checks are for"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.output.notSaved"
+#~ msgstr "These choices are not saved. Change your defaults in Settings."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.chain.verifiedDuringWeave"
+#~ msgstr "verified during apply"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.webappFoot"
+#~ msgstr "Want your own copy? Host it yourself from static files or a Docker image."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.webapp"
+#~ msgstr "Webapp"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.status.offlineLegend"
+#~ msgstr "What the offline states mean"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.localFirstEyebrow"
+#~ msgstr "Why local-first"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.codecCompressionSettings"
+#~ msgstr "with codec-aware compression settings"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.copierHeader"
+#~ msgstr "with copier-header detection and repair"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.writes"
+#~ msgstr "writes"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.localFirstTitle"
+#~ msgstr "Your collection is yours. The tool should act like it."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", an output extension. The format selector adds the extension; remove it to avoid a doubled name."
 
@@ -920,16 +1375,6 @@ msgstr "A one-time tip on Ko-fi. No account needed."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.flowWeaveBringBefore"
-msgstr "A patch chain you have set up in Apply, or a"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.flowCreateGet"
-msgstr "A patch in the format you choose, small enough to share."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.rom.body"
 msgstr "A patch only works on the exact ROM it was made for, so this card lists the ROM's checksums. The practice ROM, hello-world.nes, is a tiny homebrew game made for this guide."
 
@@ -955,33 +1400,13 @@ msgstr "A PPF3 patch can store the original bytes it replaces. PPF Undo reads th
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.masthead.slogan"
-msgstr "A ROM & Patch toolkit"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.flowApplyBring"
-msgstr "A ROM and one or more patches, in any order you choose."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.wrongRom.crcOnly"
 msgstr "a ROM with CRC32 {crc32}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.flowTestBring"
-msgstr "A ROM you just patched, or one from disk."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.apply.drop.info.weave"
 msgstr "A rom-weaver weave is a portable patch recipe: a rom-weaver-weave.json index, archived with its patches and optionally a ROM."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.archive.info.recipe"
-msgstr "A rom-weaver weave is a portable recipe for applying a patch chain to a ROM; it is not a pre-patched ROM."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1017,11 +1442,6 @@ msgstr "A weave is a recipe, so it starts with the ROM the patches expect. The s
 #: src/presentation/localization/messages.ts
 msgid "ui.about.weaveBody1"
 msgstr "A weave packs several ROM patches into one ZIP or 7z file, together with the order they apply in and the checksums of the ROM they expect. Use it for a release that needs more than one patch."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.weaveProofDescription"
-msgstr "A weave records the input checksum, every patch in order, and the expected output. Months later you can show where a file came from, or hand the weave to someone and they get the same bytes."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1095,11 +1515,6 @@ msgstr "About playing and testing ROMs online"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.status.about"
-msgstr "About rom-weaver, its license, and privacy"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.about.checksumTitle"
 msgstr "About the checksum calculator"
 
@@ -1156,11 +1571,6 @@ msgstr "Access to the folder expired. Reconnect folder and try again."
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.addCheckLabel"
-msgstr "Add"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.remoteLibrary.pick"
 msgstr "Add"
 
 #. js-lingui-explicit-id
@@ -1480,16 +1890,6 @@ msgstr "An .m3u playlist lists the discs of a multi-disc game in order. Emulator
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.flowCreateBring"
-msgstr "An original file and your modified copy."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.nestedArchives"
-msgstr "and nested archives"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.test.closedGame.detail"
 msgstr "Another action started, or more than 1 GiB of files was added, while it was paused. Its in-game save is kept, so load it again to continue."
 
@@ -1512,16 +1912,6 @@ msgstr "App"
 #: src/presentation/localization/messages.ts
 msgid "ui.tools.app"
 msgstr "App"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.tools.appearance"
-msgstr "Appearance"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.chain.appliesAfter"
-msgstr "applies after patch {n}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1655,11 +2045,6 @@ msgstr "Apply patch into"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.flowApply"
-msgstr "Apply Patches"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.home.applyPatchCta"
 msgstr "Apply Patches"
 
@@ -1690,17 +2075,7 @@ msgstr "Apply to all"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.related.applyTool"
-msgstr "Apply tool"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.extract.archive"
-msgstr "Archive"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.archive.title"
 msgstr "Archive"
 
 #. js-lingui-explicit-id
@@ -1712,11 +2087,6 @@ msgstr "Archive"
 #: src/presentation/localization/messages.ts
 msgid "ui.identifyDrawer.archiveMember"
 msgstr "Archive member"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.archive.type"
-msgstr "Archive type"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1772,16 +2142,6 @@ msgstr "Audio quality"
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.author"
 msgstr "Author"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.basis.auto"
-msgstr "auto"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.theme.auto"
-msgstr "Auto"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1987,11 +2347,6 @@ msgstr "Branch"
 #: src/presentation/localization/messages.ts
 msgid "ui.docs.breadcrumb"
 msgstr "Breadcrumb"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.bring"
-msgstr "Bring"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2425,11 +2780,6 @@ msgstr "Cheats are not supported for this ROM's system yet."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.step.cheats"
-msgstr "Cheats as a Patch"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.about.applyCheatsBody3"
 msgstr "Cheats share the patch order with any IPS, BPS, or other patches you add. To share a set of cheats as a file, create a patch from cheat codes instead."
 
@@ -2522,21 +2872,6 @@ msgstr "Checking which cheats can be written into the ROM…"
 #: src/presentation/localization/messages.ts
 msgid "ui.cheats.checking"
 msgstr "Checking…"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.patch.checks"
-msgstr "Properties"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.tutorial.checks"
-msgstr "Properties"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.checks.title"
-msgstr "Properties"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2790,11 +3125,6 @@ msgstr "Choose pack folder"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.create.tutorial.cheats.body"
-msgstr "Choose Patches & cheats above the file picker to build from ordered changes. Modified ROM is the default; switching modes keeps your inputs."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.chooseRomTest"
 msgstr "Choose ROM and test"
 
@@ -2862,11 +3192,6 @@ msgstr "Choose whether Download runs automatically and whether its button stays 
 #: src/presentation/localization/messages.ts
 msgid "ui.settings.suggestion.postApplyTest"
 msgstr "Choose whether the Emulator opens automatically and whether its button stays visible."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.patch.basisHelp"
-msgstr "Choose whether these checks are for the original ROM or for the previous patch's result."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3245,11 +3570,6 @@ msgstr "Container: {name}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.containers"
-msgstr "Containers"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.tutorial.continue"
 msgstr "Continue"
 
@@ -3582,16 +3902,6 @@ msgstr "Create"
 #: src/presentation/localization/messages.ts
 msgid "ui.playlist.zipCreate"
 msgstr "Create {fileName}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.weaveExport.createRom"
-msgstr "Create {format} ROM weave"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.weaveExport.create"
-msgstr "Create {format} weave"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3942,11 +4252,6 @@ msgstr "Development"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.convert.layout.gme"
 msgstr "DexDrive memory card (.gme)"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.log.dialogLabel"
-msgstr "Diagnostics"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4317,11 +4622,6 @@ msgstr "Downloading {fileName}: {size}"
 #: src/presentation/localization/messages.ts
 msgid "ui.player.loading.download"
 msgstr "Downloading the {system} emulator"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.runtime.downloadOfflineHint"
-msgstr "Downloads remaining files, even with data saver on."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4740,11 +5040,6 @@ msgstr "Esc or ✕ leaves the guide."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.cliItem2"
-msgstr "Every command can print line-delimited JSON for scripts."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.home.trustOriginalsBody"
 msgstr "Every result is a new file."
 
@@ -4825,11 +5120,6 @@ msgstr "Expected ROM"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.chain.expectsFirst"
-msgstr "expects patch {n} first"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.docs.shelf.explanation"
 msgstr "Explanation"
 
@@ -4867,11 +5157,6 @@ msgstr "Export settings"
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.weaveTutorial.download.body"
 msgstr "Exporting a recipe does not apply patches. Press Share weave to check and download the setup; the control then becomes Download ZIP weave."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.archive.summary"
-msgstr "Exports this session as a portable rom-weaver weave defined by rom-weaver-weave.json."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4962,11 +5247,6 @@ msgstr "Extracting {name}…"
 #: src/presentation/localization/messages.ts
 msgid "ui.stage.extractingWith"
 msgstr "Extracting & {verb}…"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.extract.cancelled"
-msgstr "Extraction cancelled. Choose Extract again to pick a track layout."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5185,6 +5465,11 @@ msgstr "Found by game search - add the ROM to verify it"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.select.foundIn"
+msgstr "Found in {source}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.setting.frameRate"
 msgstr "Frame rate"
 
@@ -5232,11 +5517,6 @@ msgstr "From other versions of this game"
 #: src/presentation/localization/messages.ts
 msgid "ui.player.bar.full"
 msgstr "Full"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.fullTable"
-msgstr "full table"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5350,11 +5630,6 @@ msgstr "Genesis, Mega Drive, or 32X ROM (optional)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.get"
-msgstr "Get"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.home.cliWalkthrough"
 msgstr "Get started with the CLI"
 
@@ -5422,11 +5697,6 @@ msgstr "Health"
 #: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.hideVariants"
 msgstr "Hide {count} more {count, plural, one {variant} other {variants}}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.identify.hideChecksums"
-msgstr "Hide checksums"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5511,11 +5781,6 @@ msgstr "Identify"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.nav.short.identify"
-msgstr "Identify"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.step.identify"
 msgstr "Identify"
 
 #. js-lingui-explicit-id
@@ -5742,16 +6007,6 @@ msgstr "Inputs"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.installMethod"
 msgstr "Install method"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.installCli"
-msgstr "Install the CLI"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.installWith"
-msgstr "Install with one of"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6006,11 +6261,6 @@ msgstr "Language"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "settings.language"
-msgstr "Language"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.tools.language"
 msgstr "Language"
 
 #. js-lingui-explicit-id
@@ -6410,16 +6660,6 @@ msgstr "Matches the ROM"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.chain.matchesRom"
-msgstr "matches your ROM"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.chain.matchesRomVariant"
-msgstr "matches your ROM ({variant})"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.player.bar.max"
 msgstr "Max"
 
@@ -6436,11 +6676,6 @@ msgstr "Menu"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.tools.menu"
-msgstr "Menu"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.tools.tools"
 msgstr "Menu"
 
 #. js-lingui-explicit-id
@@ -6550,28 +6785,8 @@ msgstr "More than one ROM was dropped"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.select.foundIn"
-msgstr "Found in {source}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.select.whichPatches"
-msgstr "Which patches?"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.select.whichFiles"
-msgstr "Which files?"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.result.more"
 msgstr "More with this file"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.mostUsed"
-msgstr "most used"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6842,11 +7057,6 @@ msgstr "No games match."
 #: src/presentation/localization/messages.ts
 msgid "ui.player.noSaves"
 msgstr "No in-game save yet. It shows here as soon as the game saves."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.webappItem1"
-msgstr "No install, no account. Open a page and drop files in."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7180,23 +7390,13 @@ msgstr "One character to write for each one that Windows or SD cards refuse, suc
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.tutorial.view.simpleSummary"
-msgstr "One Properties drawer per file: console, identified or not, checksums."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.frontendsEyebrow"
-msgstr "One engine, two frontends"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.flowWeaveGet"
-msgstr "One file that pins patch order, expected checksums, and output names. Open it and the workflow is ready to run."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.cheats.codesPlaceholder"
 msgstr "One per line or joined with +"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.tutorial.view.simpleSummary"
+msgstr "One Properties drawer per file: console, identified or not, checksums."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7245,16 +7445,6 @@ msgstr "Open"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.open"
-msgstr "Open"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.remoteLibrary.open"
-msgstr "Open"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.identify.open"
 msgstr "Open"
 
@@ -7270,18 +7460,8 @@ msgstr "Open {fileName}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.openFlow"
-msgstr "Open {flow}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.about.testBody2"
 msgstr "Open a ROM, ZIP, or 7z file, or send a patched result straight from Apply. Saves stay in your browser, and you can export and restore them."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.webappItem4"
-msgstr "Open a weave link and the patch chain is staged for you."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7292,16 +7472,6 @@ msgstr "Open any of these directly, with no need to extract first."
 #: src/presentation/localization/messages.ts
 msgid "ui.checksum.autoExtractHelp"
 msgstr "Open archives and containers before calculating checksums. Turn off to checksum the original file."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.create.tutorial.original.tryIt"
-msgstr "Open Properties to see its checksums."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.tutorial.rom.tryIt"
-msgstr "Open Properties to see the CRC32, MD5 and SHA-1."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7342,6 +7512,16 @@ msgstr "Open Options to change the codec or compression level. To turn CHD or RV
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.openProfile"
 msgstr "Open profile"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.create.tutorial.original.tryIt"
+msgstr "Open Properties to see its checksums."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.tutorial.rom.tryIt"
+msgstr "Open Properties to see the CRC32, MD5 and SHA-1."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7405,11 +7585,6 @@ msgstr "Optional ROM databases"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.create.tutorial.cheats.title"
-msgstr "Optional: build from patches & cheats"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.localFolder.savesDescription"
 msgstr "Optionally sync in-game saves and save states with a saves subfolder on this device."
 
@@ -7457,11 +7632,6 @@ msgstr "Original"
 #: src/presentation/localization/messages.ts
 msgid "ui.create.identicalInputs"
 msgstr "Original and Modified have identical contents, so the patch would change nothing. Check that you chose the right files."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.basis.base"
-msgstr "original ROM"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7532,11 +7702,6 @@ msgstr "Output format"
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.header.title"
 msgstr "Output Header"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.weaveExport.headerNotSaved"
-msgstr "Output header changes apply only to this session."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7835,11 +8000,6 @@ msgstr "Patches & cheats"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.create.tutorial.cheatCodes"
-msgstr "Patches & cheats"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.step.patchesCheats"
 msgstr "Patches & Cheats"
 
@@ -7945,11 +8105,6 @@ msgstr "Pick a tool, or choose files above and rom-weaver opens the right one."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.workflowsEyebrow"
-msgstr "Pick a workflow"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.about.applyCheatsBody2"
 msgstr "Pick codes from the built-in list or enter your own. rom-weaver detects the system and code type, and you can override them, for example to choose the exact GameShark or Action Replay version of a Game Boy Advance code."
 
@@ -7957,11 +8112,6 @@ msgstr "Pick codes from the built-in list or enter your own. rom-weaver detects 
 #: src/presentation/localization/messages.ts
 msgid "ui.create.tutorial.pickCheats"
 msgstr "Pick from the cheat database"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.frontendsDescription"
-msgstr "Pick the one that fits the job. Both use the same engine."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8275,11 +8425,6 @@ msgstr "Previous"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.basis.previous"
-msgstr "previous patch's result"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.patchInputs.previous"
 msgstr "Previous patch's result"
 
@@ -8317,6 +8462,21 @@ msgstr "Progress"
 #: src/presentation/localization/messages.ts
 msgid "ui.tools.project"
 msgstr "Project"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.patch.checks"
+msgstr "Properties"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.tutorial.checks"
+msgstr "Properties"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.checks.title"
+msgstr "Properties"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8500,11 +8660,6 @@ msgstr "Reading"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.extract.readUnavailable"
-msgstr "Reading files is not available in this browser."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.drop.staging"
 msgstr "Reading files…"
 
@@ -8540,11 +8695,6 @@ msgstr "Reading the save…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.extract.readingTracks"
-msgstr "Reading the tracks in {name}…"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.apply.drop.readingWeave"
 msgstr "Reading weave"
 
@@ -8552,16 +8702,6 @@ msgstr "Reading weave"
 #: src/presentation/localization/messages.ts
 msgid "ui.remoteLibrary.reading"
 msgstr "Reading your folders"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.reads"
-msgstr "reads"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.readsAndWrites"
-msgstr "reads and writes"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8665,11 +8805,6 @@ msgstr "Related"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.cliFoot"
-msgstr "Release binaries have the identify and cheat databases built in, including those from cargo-binstall and mise. A cargo install source build needs rom-weaver setup to download them. Every install method, with checksums and shell completions, is in the install guide."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.drop.release"
 msgstr "Release to add files"
 
@@ -8765,11 +8900,6 @@ msgstr "Remove ROM"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.apply.removeRom"
-msgstr "Remove ROM"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.removeSave"
 msgstr "Remove save"
 
@@ -8807,11 +8937,6 @@ msgstr "Remove unused padding."
 #: src/presentation/localization/messages.ts
 msgid "ui.keptRoms.removed"
 msgstr "Removed by the browser"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.runtime.removeOfflineHint"
-msgstr "Removes downloaded app files. Your files, saves, and settings stay on this device."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9022,11 +9147,6 @@ msgstr "Restarted with that save"
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.toolsDescription"
 msgstr "Restore the original ROM with a PPF3 patch that includes undo data."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.identify.searchAsYouType"
-msgstr "Results appear as you type - no need to press Search."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9645,18 +9765,8 @@ msgstr "Search"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.identify.search"
-msgstr "Search"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.identify.tryIt"
 msgstr "Search a game name or checksum, or press Continue to use the practice files."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.identify.searchAgain"
-msgstr "Search again"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9910,11 +10020,6 @@ msgstr "Share the small patch instead of the ROM. To change your own copy straig
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.weaveExport.shareTitle"
-msgstr "Share this patch recipe (for patch creators)"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.weaveExport.share"
 msgstr "Share weave"
 
@@ -10085,11 +10190,6 @@ msgstr "Some weave track checks were skipped because the title database was not 
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.flowWeaveBringAfter"
-msgstr "someone sent you."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.status.cachedFilesSortBy"
 msgstr "Sort by {column}"
 
@@ -10217,11 +10317,6 @@ msgstr "Starting the game"
 #: src/presentation/localization/messages.ts
 msgid "ui.result.clearNote"
 msgstr "Starts over"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.log.tabStatus"
-msgstr "Status"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10415,11 +10510,6 @@ msgstr "Switch to Modified ROM and compare it with the current original."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.create.tutorial.cheats.tryIt"
-msgstr "Switch to Patches & cheats and open the practice catalog."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.tutorial.view.detailedTryIt"
 msgstr "Switch to Simple to go back to one drawer per file. Your choice is saved."
 
@@ -10555,11 +10645,6 @@ msgstr "Technical details"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.log.tabTest"
-msgstr "Test"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.file.test"
 msgstr "Test ROM"
 
@@ -10600,8 +10685,8 @@ msgstr "That page is not here."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.apply.archive.info.contents"
-msgstr "The archive holds that index and the patch files. Including the original ROM is optional; a patch-only weave asks the player for a matching file."
+msgid "ui.player.failed.game"
+msgstr "The {system} emulator can't read {fileName}. The file may be damaged, or for another system."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10672,11 +10757,6 @@ msgstr "The CLI reference lists this command."
 #: src/presentation/localization/messages.ts
 msgid "ui.cheats.classifyFailed"
 msgstr "The code could not be classified."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.combinedPatch.unavailable"
-msgstr "The combined patch is unavailable in this browser."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10950,11 +11030,6 @@ msgstr "The patch's source checksum was compared and passed."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.flowApplyGet"
-msgstr "The patched ROM with checksums checked. Save the chain as a weave to replay or share it."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.deleteStopBody"
 msgstr "The place where you stopped {label} is deleted from this device. This cannot be undone."
 
@@ -10985,11 +11060,6 @@ msgstr "The practice ROM is a tiny homebrew NES game. You can also drop your own
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.apply.archive.info.index"
-msgstr "The required rom-weaver-weave.json index contains the schema version, ROM details and checks, ordered patches, and output defaults and checks."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.apply.emulator.missingChecksum"
 msgstr "The retained ROM has no SHA-1 checksum."
 
@@ -11005,18 +11075,8 @@ msgstr "the ROM named on the page you downloaded the patch from"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.flowTestGet"
-msgstr "The ROM running in this tab, so you can check the patch before you save it."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.urlSession.romKept"
 msgstr "The ROM you added was kept."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.frontendsTitle"
-msgstr "The same Rust core, in a tab or in a shell."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11065,11 +11125,6 @@ msgstr "The stored save could not be read, so the game started without it."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.player.failed.game"
-msgstr "The {system} emulator can't read {fileName}. The file may be damaged, or for another system."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.cheats.warn.unidentifiedSystem"
 msgstr "The system of this ROM was not identified. Identify its game or choose a system below."
 
@@ -11082,16 +11137,6 @@ msgstr "The task stopped unexpectedly. Reload the page and try again."
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.weaveTutorial.safeWeave.body"
 msgstr "The weave download is separate from Apply. Weave + patches shares the recipe and patches without putting a copyrighted ROM in the download."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.weaveProof"
-msgstr "The weave is the proof"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.archive.info.apply"
-msgstr "The weave supplies instructions and verification data; rom-weaver still applies the patches."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11122,16 +11167,6 @@ msgstr "There is no server to send your files to"
 #: src/presentation/localization/messages.ts
 msgid "error.OUT_OF_MEMORY"
 msgstr "There wasn't enough memory to finish this."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.patch.basisLabel"
-msgstr "These checks are for"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.output.notSaved"
-msgstr "These choices are not saved. Change your defaults in Settings."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11860,11 +11895,6 @@ msgstr "Variant class"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.chain.verifiedDuringWeave"
-msgstr "verified during apply"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.apply.verifyBoot.label"
 msgstr "Verify boot after Apply"
 
@@ -11960,18 +11990,13 @@ msgstr "Waiting for a matching ROM."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.webappFoot"
-msgstr "Want your own copy? Host it yourself from static files or a Docker image."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.apply.validation.damagedPatchWarning"
 msgstr "Warning: applying anyway uses the damaged patch as is and may produce a wrong or corrupt result. The ROM is not verified."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.settings.suggestion.emulatorSaveStorage"
-msgstr "Warning: If you turn this off, new save states and in-game saves are not stored. Existing saves remain until you delete them in Storage."
+msgstr "Warning: If you turn this off, new save states and in-game saves are not stored. Existing saves remain until you delete them in Saves & storage."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -12042,11 +12067,6 @@ msgstr "Weave ROM patches"
 #: src/presentation/localization/messages.ts
 msgid "ui.remoteLibrary.kindHttp"
 msgstr "Web folder listing"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.webapp"
-msgstr "Webapp"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -12135,11 +12155,6 @@ msgstr "What the offline icon can show"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.status.offlineLegend"
-msgstr "What the offline states mean"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.patch.descriptionPlaceholder"
 msgstr "What this patch changes"
 
@@ -12190,6 +12205,11 @@ msgstr "Which copy do you want to keep?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.select.whichFiles"
+msgstr "Which files?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.about.saveEditorGamesQuestion"
 msgstr "Which games can the Save Editor edit?"
 
@@ -12202,6 +12222,11 @@ msgstr "Which patch formats can I apply?"
 #: src/presentation/localization/messages.ts
 msgid "ui.about.ppfUndoDataQuestion"
 msgstr "Which patches can PPF Undo undo?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.select.whichPatches"
+msgstr "Which patches?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -12230,11 +12255,6 @@ msgstr "Why does my ROM not match the patch?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.localFirstEyebrow"
-msgstr "Why local-first"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.home.faqOriginalQuestion"
 msgstr "Will it overwrite my original?"
 
@@ -12247,16 +12267,6 @@ msgstr "Windows reserves the name \"{name}\"."
 #: src/presentation/localization/messages.ts
 msgid "ui.settings.option.postApply.show"
 msgstr "With a button"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.codecCompressionSettings"
-msgstr "with codec-aware compression settings"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.copierHeader"
-msgstr "with copier-header detection and repair"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -12307,11 +12317,6 @@ msgstr "Write supported cheat codes into a copy of your ROM and download it. The
 #: src/presentation/localization/messages.ts
 msgid "ui.home.routeCheatsBody"
 msgstr "Write supported codes into the ROM so they work in any emulator."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.writes"
-msgstr "writes"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -12457,11 +12462,6 @@ msgstr "Your browser and saves folder both have different saves for {fileNames}.
 #: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.expectationAuthorityManual"
 msgstr "your checksum"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.localFirstTitle"
-msgstr "Your collection is yours. The tool should act like it."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

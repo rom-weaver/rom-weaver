@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { formatter } from "@lingui/format-po";
 import { describe, expect, it } from "vitest";
@@ -43,7 +44,35 @@ const readEnglishCatalog = async () => {
   return catalog ?? {};
 };
 
+/** Every source and build script, without the catalogs themselves. */
+const readCode = () =>
+  ["../../src", "../../scripts"]
+    .flatMap((folder) => {
+      const root = fileURLToPath(new URL(folder, import.meta.url));
+      return readdirSync(root, { recursive: true, encoding: "utf8" })
+        .filter((file) => /\.(?:mjs|tsx?)$/u.test(file) && !/\.test\.|[\\/]locales[\\/]|messages\.ts$/u.test(file))
+        .map((file) => readFileSync(join(root, file), "utf8"));
+    })
+    .join("\n");
+
+/** Messages that only `localization-ui.test.ts` reads. */
+const TEST_ONLY_IDS = new Set(["ui.theme.toDark", "ui.theme.toLight", "ui.tools.log"]);
+
 describe("English source catalog", () => {
+  // Knip sees `messages.ts` as one export, so it cannot report a message that lost its last reader.
+  it("holds no message that the code never names", () => {
+    const code = readCode();
+    // `ui.about.${key}Title` names every message that starts with `ui.about.`.
+    const builtPrefixes = [...code.matchAll(/`((?:ui|settings|error)\.(?:[\w.-]*\.)?)\$\{/gu)].map(
+      (match) => match[1] ?? "",
+    );
+    const quotedIds = new Set([...code.matchAll(/["'`]([\w-]+(?:\.[\w-]+)+)["'`]/gu)].map((match) => match[1]));
+    const unused = [...readSourceMessages().messages.keys()].filter(
+      (id) => !(quotedIds.has(id) || TEST_ONLY_IDS.has(id) || builtPrefixes.some((prefix) => id.startsWith(prefix))),
+    );
+    expect(unused).toEqual([]);
+  });
+
   it("reads every message call in messages.ts", () => {
     const { calls, messages } = readSourceMessages();
     expect(calls).toBeGreaterThan(0);
