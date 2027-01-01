@@ -115,8 +115,11 @@ These commands accept one positional `FILE` instead of `-i`/`--input`:
 - `weave parse`
 - `cheat list`
 - the `header` commands
+- `save identify`, `save inspect`, `save get`, `save set`, and `save export-schema`
 
-Patches stay on `--patch`. Supplying both forms is an error. `compress`, `trim`, `rename`, and `playlist` with a `.lpl` output accept multiple positional files and repeated `--input` values; mixed forms retain their command-line order. `checksum` also accepts several of either form, but not a mix of the two. The `save` commands take only a positional `SAVE`.
+Patches stay on `--patch`. Supplying both forms is an error.
+
+`compress`, `trim`, `rename`, `save convert`, and `playlist` with a `.lpl` output accept multiple positional files and repeated `--input` values; mixed forms retain their command-line order. `checksum` also accepts several of either form, but not a mix of the two. `save get` and `save set` read a positional file before the field. `save get game.sav trainer.money` and `save get -i game.sav trainer.money` are the same.
 
 `--` ends option parsing for filenames that start with `-`. The native aliases do not change the JSON/WASM command schema.
 
@@ -581,7 +584,7 @@ The command fails, with exit code 1, when a hunk cannot be read or decoded; the 
 
 ## Save Editor
 
-`save identify`, `inspect`, `get`, `set`, and `export-schema` take a save path. `identify`, `inspect`, `get`, and `export-schema` do not write a file. `get` also takes one field ID.
+`save identify`, `inspect`, `get`, `set`, and `export-schema` take one save: a positional path, or `-i` or `--input`. `identify`, `inspect`, `get`, and `export-schema` do not write a file. `get` also takes one field ID.
 
 `save export-schema` requires a save path, including when `--game` selects the handler. A missing path is a usage error with exit code 2.
 
@@ -599,7 +602,7 @@ Without `-o` or `--output`, `save set` writes a free sibling name such as `game-
 
 Text-mode `save set` and `save create` print each save warning as a `warning:` line on stderr. Human dry-run output shows field changes and a no-write notice. [Create saves with the CLI](../how-to/create-game-saves-cli.md) gives the procedures.
 
-`save convert` takes one or more save paths and a required `-f` or `--format`. Only a Nintendo 64 target takes more than one: `n64-srm`, `n64-files`, or `retroarch` with `--system n64`. The `retroarch` target requires `--system`.
+`save convert` takes one or more saves, as positional paths or repeated `-i` or `--input`. It also requires `-f` or `--format`. Only a Nintendo 64 target takes more than one: `n64-srm`, `n64-files`, or `retroarch` with `--system n64`. The `retroarch` target requires `--system`.
 
 Without `-o` or `--output`, it writes beside the first source, under the same name with the target's extension. It adds `-converted` when that name is the source or already exists. With `n64-files`, or when a memory card holds several saves, `--output` names a folder, and the default is the first source's folder. An explicit output path must not exist unless `--force` is present. It must not name a source, template, or ROM.
 

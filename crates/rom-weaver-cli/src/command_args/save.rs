@@ -101,7 +101,12 @@ pub struct SaveCreateCommand {
 pub struct SaveIdentifyCommand {
     #[cfg_attr(
         not(target_arch = "wasm32"),
-        arg(value_name = "SAVE", help = "Save file to read")
+        arg(
+            short = 'i',
+            long = "input",
+            value_name = "SAVE",
+            help = "Save file to read"
+        )
     )]
     pub input: PathBuf,
     #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
@@ -116,7 +121,12 @@ pub struct SaveIdentifyCommand {
 pub struct SaveInspectCommand {
     #[cfg_attr(
         not(target_arch = "wasm32"),
-        arg(value_name = "SAVE", help = "Save file to read")
+        arg(
+            short = 'i',
+            long = "input",
+            value_name = "SAVE",
+            help = "Save file to read"
+        )
     )]
     pub input: PathBuf,
     #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
@@ -141,7 +151,12 @@ pub struct SaveInspectCommand {
 pub struct SaveGetCommand {
     #[cfg_attr(
         not(target_arch = "wasm32"),
-        arg(value_name = "SAVE", help = "Save file to read")
+        arg(
+            short = 'i',
+            long = "input",
+            value_name = "SAVE",
+            help = "Save file to read"
+        )
     )]
     pub input: PathBuf,
     #[cfg_attr(
@@ -161,7 +176,12 @@ pub struct SaveGetCommand {
 pub struct SaveSetCommand {
     #[cfg_attr(
         not(target_arch = "wasm32"),
-        arg(value_name = "SAVE", help = "Save file to read")
+        arg(
+            short = 'i',
+            long = "input",
+            value_name = "SAVE",
+            help = "Save file to read"
+        )
     )]
     pub input: PathBuf,
     #[cfg_attr(
@@ -216,8 +236,9 @@ pub struct SaveExportSchemaCommand {
     #[cfg_attr(
         not(target_arch = "wasm32"),
         arg(
+            short = 'i',
+            long = "input",
             value_name = "SAVE",
-            required = true,
             help = "Save file to validate and read the field schema from"
         )
     )]
@@ -236,8 +257,9 @@ pub struct SaveConvertCommand {
     #[cfg_attr(
         not(target_arch = "wasm32"),
         arg(
+            short = 'i',
+            long = "input",
             value_name = "SAVE",
-            required = true,
             help = "Save file to convert. For a Nintendo 64 format, list every separate save of the game. A Controller Pak named -1.mpk to -4.mpk goes to that port, others fill the free ports in order, and two files for one port are refused"
         )
     )]

@@ -1819,6 +1819,126 @@ fn save_export_schema_requires_the_save_operand_as_a_usage_error() {
     assert!(usage.contains("<SAVE>"), "{usage}");
 }
 
+#[test]
+fn save_commands_accept_the_input_flag_like_a_positional_save() {
+    let temp = setup_temp_dir();
+    let source = temp.child("game.sav");
+    fs::write(source.path(), emerald_fixture()).unwrap();
+    let save = source.path().to_str().unwrap();
+    let game = ["--game", "pokemon-emerald"];
+    for (before, after) in [
+        (vec!["save", "identify"], vec!["--json"]),
+        (vec!["save", "inspect"], vec!["--json"]),
+        (vec!["save", "export-schema"], vec!["--json"]),
+        (vec!["save", "get"], vec!["trainer.money", "--json"]),
+        (
+            vec!["save", "set"],
+            vec!["trainer.money=5", "trainer.coins=7", "-n", "--json"],
+        ),
+        (
+            vec!["save", "convert"],
+            vec!["--format", "raw", "-n", "--json"],
+        ),
+    ] {
+        let selects_game = before[1] != "convert";
+        let run = |input: &[&str]| {
+            let mut args = [before.as_slice(), input, after.as_slice()].concat();
+            if selects_game {
+                args.extend(game);
+            }
+            let mut report = run_single_json_event(&args, 0);
+            report.as_object_mut().unwrap().remove("elapsed_ms");
+            report
+        };
+        let positional = run(&[save]);
+        assert_eq!(run(&["-i", save]), positional, "{before:?}");
+        assert_eq!(run(&["--input", save]), positional, "{before:?}");
+    }
+    let trailing = command_stdout(
+        &[
+            "save",
+            "get",
+            "trainer.money",
+            "-i",
+            save,
+            "--game",
+            "pokemon-emerald",
+        ],
+        0,
+    );
+    let positional = command_stdout(
+        &[
+            "save",
+            "get",
+            save,
+            "trainer.money",
+            "--game",
+            "pokemon-emerald",
+        ],
+        0,
+    );
+    assert_eq!(trailing, positional);
+}
+
+#[test]
+fn save_commands_refuse_both_input_forms_and_name_what_is_missing() {
+    for (args, expected) in [
+        (vec!["save", "identify"], "--input <SAVE>|FILE"),
+        (vec!["save", "get", "a.sav"], "<FIELD>"),
+        (vec!["save", "get", "-i", "a.sav"], "FIELD"),
+        (vec!["save", "set", "a.sav"], "<FIELD=VALUE>"),
+        (vec!["save", "set", "-i", "a.sav"], "FIELD=VALUE"),
+        (vec!["save", "identify", "-i", "a.sav", "b.sav"], "not both"),
+        (
+            vec!["save", "export-schema", "-i", "a.sav", "b.sav"],
+            "not both",
+        ),
+        (
+            vec!["save", "get", "-i", "a.sav", "b.sav", "lives"],
+            "not both",
+        ),
+        (
+            vec!["save", "set", "-i", "a.sav", "b.sav", "lives=1"],
+            "not both",
+        ),
+    ] {
+        let assert = Command::cargo_bin("rom-weaver")
+            .expect("binary")
+            .args(&args)
+            .assert()
+            .code(2);
+        let stderr = String::from_utf8_lossy(&assert.get_output().stderr).into_owned();
+        assert!(stderr.contains(expected), "{args:?}: {stderr}");
+        assert!(stderr.contains("Usage:"), "{args:?}: {stderr}");
+    }
+}
+
+#[test]
+fn save_set_names_a_mistyped_assignment_after_the_input_flag() {
+    let assert = Command::cargo_bin("rom-weaver")
+        .expect("binary")
+        .args(["save", "set", "-i", "a.sav", "trainer.money", "999999"])
+        .assert()
+        .code(2);
+    let stderr = String::from_utf8_lossy(&assert.get_output().stderr).into_owned();
+    assert!(
+        stderr.contains("`trainer.money` is not a FIELD=VALUE assignment"),
+        "{stderr}"
+    );
+}
+
+#[test]
+fn save_man_pages_show_the_values_as_required() {
+    for (command, value) in [("get", "FIELD"), ("set", "FIELD=VALUE")] {
+        let page = command_stdout(&["man", "save", command], 0);
+        let page = String::from_utf8_lossy(&page)
+            .replace("\\fI", "")
+            .replace("\\fR", "");
+        assert!(page.contains(&format!("<{value}>")), "{page}");
+        assert!(page.contains("[FILE]"), "{page}");
+    }
+}
+
 /// A card whose first catalog file is a garbage Grandia save, followed by a valid Final Fantasy X save.
 fn card_with_garbage_before_ffx() -> Vec<u8> {
     const GARBAGE: &str = "BESLES-50498G02";
