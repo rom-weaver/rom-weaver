@@ -733,7 +733,8 @@ export async function runPatchMatrix({ runJson, opfsHandle, dir, sourcePath, fix
   }
   await writeGuestFile(opfsHandle, chdSourcePath, chdSource);
   await writeGuestFile(opfsHandle, originalPath, toBytes("abcdefgh"));
-  await writeGuestFile(opfsHandle, modifiedPath, toBytes("a1XYZf!!!"));
+  const modified = toBytes("a1XYZf!!!");
+  await writeGuestFile(opfsHandle, modifiedPath, modified);
 
   assertRunJsonSucceeded(
     await runJson(["compress", "--input", chdSourcePath, "--format", "chd", "--output", chdPath, "--threads", "1"]),
@@ -792,6 +793,7 @@ export async function runPatchMatrix({ runJson, opfsHandle, dir, sourcePath, fix
       }),
       { command: "patch-apply" },
     );
+    expect(await readGuestFile(opfsHandle, outputPath), outputPath).toEqual(modified);
   }
 
   assertRunJsonSucceeded(
@@ -831,6 +833,9 @@ export async function runPatchMatrix({ runJson, opfsHandle, dir, sourcePath, fix
       patchPath: fixtures.vcdiffPatchPath,
     }),
     { command: "patch-apply" },
+  );
+  expect(await readGuestFile(opfsHandle, appliedXdeltaPath)).toEqual(
+    await readGuestFile(opfsHandle, fixtures.vcdiffTargetPath),
   );
 }
 

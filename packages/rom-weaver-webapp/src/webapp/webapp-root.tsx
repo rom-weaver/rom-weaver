@@ -1826,6 +1826,7 @@ function WebappRoot({
                           entry={workflowEntry === "convert-save" ? "saves" : undefined}
                           onSessionChange={actions.onConvertSessionChange}
                           onUseFilesInCreate={(files) => deliverDrop("creator", files)}
+                          onUseFilesInTrim={(files) => deliverDrop("trim", files)}
                           pageDrop={pageDropFor("convert")}
                         />,
                       )}

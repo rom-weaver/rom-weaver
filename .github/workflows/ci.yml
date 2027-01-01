@@ -633,6 +633,22 @@ jobs:
           path: .agent/quality-signals/reference.json
           if-no-files-found: ignore
 
+  # Opens and edits every save of a public collection, fetched at a pinned commit.
+  save-collection:
+    name: Saves (public collection)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    needs: changes
+    if: github.ref_type != 'tag' && needs.changes.outputs.nightly_checks == 'true'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-build-env
+        with:
+          tools: rust
+          cache-save: "false"
+      - name: Open and edit every save
+        run: mise run test-save-collection
+
   # Build selected images on native runners to check the source-build paths without emulation.
   # The shared identify tree and optional cached WASM module avoid duplicate builds.
   docker:
@@ -2320,6 +2336,7 @@ jobs:
         wasm,
         quality-fast,
         quality-reference,
+        save-collection,
         rust-host,
         rust-lint,
         cli-platforms,
@@ -2357,6 +2374,14 @@ jobs:
           '${{ needs.changes.result }}'
           '${{ needs.quality-fast.outputs.reference }}'
           'quality-reference=${{ needs.quality-reference.result }}'
+
+      - name: Verify save collection
+        if: ${{ !cancelled() }}
+        run: >-
+          node scripts/ci/assert-jobs.mjs
+          '${{ needs.changes.result }}'
+          '${{ needs.changes.outputs.nightly_checks }}'
+          'save-collection=${{ needs.save-collection.result }}'
 
       # One call per selection flag: these jobs do not share a flag. The
       # prebuilt smoke has a flag of its own because a pull request skips it

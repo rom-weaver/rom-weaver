@@ -518,13 +518,9 @@ impl<R: Read> HdiffFileParser<R> {
     }
 }
 
-enum HdiffOldData {
-    #[cfg(test)]
-    Bytes(Vec<u8>),
-    Cached {
-        len: usize,
-        reader: Arc<SharedBlockCacheReader>,
-    },
+struct HdiffOldData {
+    len: usize,
+    reader: Arc<SharedBlockCacheReader>,
 }
 
 impl HdiffOldData {
@@ -537,18 +533,14 @@ impl HdiffOldData {
         let len = usize::try_from(fs::metadata(path)?.len()).map_err(|_| {
             RomWeaverError::Validation("HDiffPatch input size overflowed usize".into())
         })?;
-        Ok(Self::Cached {
+        Ok(Self {
             len,
             reader: Arc::new(reader),
         })
     }
 
     fn len(&self) -> usize {
-        match self {
-            #[cfg(test)]
-            Self::Bytes(bytes) => bytes.len(),
-            Self::Cached { len, .. } => *len,
-        }
+        self.len
     }
 
     fn read_into(&self, start: usize, output: &mut [u8]) -> Result<()> {
@@ -560,25 +552,9 @@ impl HdiffOldData {
                 "HDiffPatch source range exceeded bounds".into(),
             ));
         }
-        match self {
-            #[cfg(test)]
-            Self::Bytes(bytes) => output.copy_from_slice(&bytes[start..end]),
-            Self::Cached { reader, .. } => reader.read_exact_at(start as u64, output)?,
-        }
+        self.reader.read_exact_at(start as u64, output)?;
         Ok(())
     }
-}
-
-#[cfg(test)]
-struct ParsedPatchFile {
-    bytes: Vec<u8>,
-    variant: ParsedPatchVariant,
-}
-
-#[cfg(test)]
-fn parse_hdiff_patch_bytes(bytes: Vec<u8>) -> Result<ParsedPatchFile> {
-    let variant = parse_hdiff_patch_view(bytes.as_slice())?;
-    Ok(ParsedPatchFile { bytes, variant })
 }
 
 /// Layouts `hdiffz` can write that are valid HDiffPatch patches but are not implemented here.
@@ -758,127 +734,6 @@ fn check_hdiffsf20_header_sizes(
     Ok(())
 }
 
-#[cfg(test)]
-fn parse_hdiff_patch_view(raw: &[u8]) -> Result<ParsedPatchVariant> {
-    reject_unsupported_layout(raw)?;
-    let (header_text, mut index) = read_null_terminated_bytes(raw, 1024)?;
-    let parts = header_text.split(|&byte| byte == b'&').collect::<Vec<_>>();
-    if parts.len() < 2 {
-        return Err(RomWeaverError::Validation(
-            "HDiffPatch header is incomplete".into(),
-        ));
-    }
-
-    let magic = String::from_utf8_lossy(parts[0]);
-    let compression_name = parts[1];
-
-    let variant = if magic == "HDIFF13" {
-        let new_data_size = read_var_u64(raw, &mut index, "new_data_size")?;
-        let old_data_size = read_var_u64(raw, &mut index, "old_data_size")?;
-        let cover_count = read_var_u64(raw, &mut index, "cover_count")?;
-        let cover_buf_size = read_var_u64(raw, &mut index, "cover_buf_size")?;
-        let compress_cover_buf_size = read_var_u64(raw, &mut index, "compress_cover_buf_size")?;
-        let rle_ctrl_buf_size = read_var_u64(raw, &mut index, "rle_ctrl_buf_size")?;
-        let compress_rle_ctrl_buf_size =
-            read_var_u64(raw, &mut index, "compress_rle_ctrl_buf_size")?;
-        let rle_code_buf_size = read_var_u64(raw, &mut index, "rle_code_buf_size")?;
-        let compress_rle_code_buf_size =
-            read_var_u64(raw, &mut index, "compress_rle_code_buf_size")?;
-        let new_data_diff_size = read_var_u64(raw, &mut index, "new_data_diff_size")?;
-        let compress_new_data_diff_size =
-            read_var_u64(raw, &mut index, "compress_new_data_diff_size")?;
-        let has_compressed_chunks = hdiff13_has_compressed_chunks(
-            compress_cover_buf_size,
-            compress_rle_ctrl_buf_size,
-            compress_rle_code_buf_size,
-            compress_new_data_diff_size,
-        );
-
-        ParsedPatchVariant::SingleFile13(ParsedHdiff13 {
-            compression: HdiffCompression::resolve(compression_name, has_compressed_chunks)?,
-            old_data_size,
-            new_data_size,
-            cover_count,
-            cover_buf_size,
-            compress_cover_buf_size,
-            rle_ctrl_buf_size,
-            compress_rle_ctrl_buf_size,
-            rle_code_buf_size,
-            compress_rle_code_buf_size,
-            new_data_diff_size,
-            compress_new_data_diff_size,
-            header_end: index,
-        })
-    } else if magic == "HDIFFSF20" {
-        let new_data_size = read_var_u64(raw, &mut index, "new_data_size")?;
-        let old_data_size = read_var_u64(raw, &mut index, "old_data_size")?;
-        let cover_count = read_var_u64(raw, &mut index, "cover_count")?;
-        let step_mem_size = read_var_u64(raw, &mut index, "step_mem_size")?;
-        let uncompressed_size = read_var_u64(raw, &mut index, "uncompressed_size")?;
-        let compressed_size = read_var_u64(raw, &mut index, "compressed_size")?;
-        check_hdiffsf20_header_sizes(
-            new_data_size,
-            step_mem_size,
-            uncompressed_size,
-            compressed_size,
-        )?;
-
-        ParsedPatchVariant::SingleStream20(ParsedHdiffSf20 {
-            compression: HdiffCompression::resolve(compression_name, compressed_size > 0)?,
-            old_data_size,
-            new_data_size,
-            cover_count,
-            step_mem_size,
-            uncompressed_size,
-            compressed_size,
-            diff_data_pos: index,
-        })
-    } else if magic == "HDIFF19" {
-        let is_input_dir = read_bool_byte(raw, &mut index, "is_input_dir")?;
-        let is_output_dir = read_bool_byte(raw, &mut index, "is_output_dir")?;
-
-        let _input_dir_count = read_var_u64(raw, &mut index, "input_dir_count")?;
-        let input_sum_size = read_var_u64(raw, &mut index, "input_sum_size")?;
-        let _output_dir_count = read_var_u64(raw, &mut index, "output_dir_count")?;
-        let output_sum_size = read_var_u64(raw, &mut index, "output_sum_size")?;
-
-        reject_hdiff19_non_directory_layout(is_input_dir, is_output_dir)?;
-
-        ParsedPatchVariant::Directory19(ParsedHdiffDir19 {
-            compression: HdiffCompression::parse_bytes(compression_name)?,
-            old_data_size: input_sum_size,
-            new_data_size: output_sum_size,
-        })
-    } else {
-        return Err(RomWeaverError::ValidationCode(
-            hdiff_validation_code("HDIFF_MAGIC_UNSUPPORTED")
-                .with_message("HDiffPatch magic is not supported")
-                .with_field("magic", magic.as_ref()),
-        ));
-    };
-
-    Ok(variant)
-}
-
-#[cfg(test)]
-fn apply_hdiff13(old_bytes: &[u8], patch_bytes: &[u8], header: &ParsedHdiff13) -> Result<Vec<u8>> {
-    let old_data = HdiffOldData::Bytes(old_bytes.to_vec());
-    apply_hdiff13_with_chunk_parallelism(&old_data, patch_bytes, header, false)
-}
-
-#[cfg(test)]
-fn apply_hdiff13_with_chunk_parallelism(
-    old_data: &HdiffOldData,
-    patch_bytes: &[u8],
-    header: &ParsedHdiff13,
-    parallel_chunks: bool,
-) -> Result<Vec<u8>> {
-    let chunks = read_hdiff13_chunks_from_patch_bytes(patch_bytes, header, parallel_chunks)?;
-    let mut output = Vec::new();
-    apply_hdiff13_with_chunks(old_data, header, chunks, &mut output)?;
-    Ok(output)
-}
-
 #[derive(Debug)]
 struct Hdiff13Chunks {
     cover_raw: Vec<u8>,
@@ -929,113 +784,6 @@ fn hdiff13_chunk_offsets(
         ));
     }
     Ok((cover_start, rle_ctrl_start, rle_code_start, new_diff_start))
-}
-
-#[cfg(test)]
-fn read_hdiff13_chunks_from_patch_bytes(
-    patch_bytes: &[u8],
-    header: &ParsedHdiff13,
-    parallel_chunks: bool,
-) -> Result<Hdiff13Chunks> {
-    let patch_len = u64::try_from(patch_bytes.len())
-        .map_err(|_| RomWeaverError::Validation("HDiffPatch patch length overflowed u64".into()))?;
-    let (cover_start, rle_ctrl_start, rle_code_start, new_diff_start) =
-        hdiff13_chunk_offsets(header, patch_len)?;
-
-    let (cover_raw, rle_ctrl_raw, rle_code_raw, new_diff_raw) = if parallel_chunks {
-        let ((cover_raw, rle_ctrl_raw), (rle_code_raw, new_diff_raw)) = rayon::join(
-            || {
-                rayon::join(
-                    || {
-                        read_hdiff_chunk(
-                            patch_bytes,
-                            cover_start,
-                            header.cover_buf_size,
-                            header.compress_cover_buf_size,
-                            header.compression,
-                            "cover",
-                        )
-                    },
-                    || {
-                        read_hdiff_chunk(
-                            patch_bytes,
-                            rle_ctrl_start,
-                            header.rle_ctrl_buf_size,
-                            header.compress_rle_ctrl_buf_size,
-                            header.compression,
-                            "rle_ctrl",
-                        )
-                    },
-                )
-            },
-            || {
-                rayon::join(
-                    || {
-                        read_hdiff_chunk(
-                            patch_bytes,
-                            rle_code_start,
-                            header.rle_code_buf_size,
-                            header.compress_rle_code_buf_size,
-                            header.compression,
-                            "rle_code",
-                        )
-                    },
-                    || {
-                        read_hdiff_chunk(
-                            patch_bytes,
-                            new_diff_start,
-                            header.new_data_diff_size,
-                            header.compress_new_data_diff_size,
-                            header.compression,
-                            "new_data_diff",
-                        )
-                    },
-                )
-            },
-        );
-        (cover_raw?, rle_ctrl_raw?, rle_code_raw?, new_diff_raw?)
-    } else {
-        (
-            read_hdiff_chunk(
-                patch_bytes,
-                cover_start,
-                header.cover_buf_size,
-                header.compress_cover_buf_size,
-                header.compression,
-                "cover",
-            )?,
-            read_hdiff_chunk(
-                patch_bytes,
-                rle_ctrl_start,
-                header.rle_ctrl_buf_size,
-                header.compress_rle_ctrl_buf_size,
-                header.compression,
-                "rle_ctrl",
-            )?,
-            read_hdiff_chunk(
-                patch_bytes,
-                rle_code_start,
-                header.rle_code_buf_size,
-                header.compress_rle_code_buf_size,
-                header.compression,
-                "rle_code",
-            )?,
-            read_hdiff_chunk(
-                patch_bytes,
-                new_diff_start,
-                header.new_data_diff_size,
-                header.compress_new_data_diff_size,
-                header.compression,
-                "new_data_diff",
-            )?,
-        )
-    };
-    Ok(Hdiff13Chunks {
-        cover_raw,
-        rle_ctrl_raw,
-        rle_code_raw,
-        new_diff_raw,
-    })
 }
 
 fn read_hdiff13_chunks_from_patch_reader(
@@ -1450,16 +1198,6 @@ fn hdiff13_apply_thread_capability(header: &ParsedHdiff13) -> ThreadCapability {
     }
 }
 
-#[cfg(test)]
-fn apply_hdiffsf20(
-    old_bytes: &[u8],
-    patch_bytes: &[u8],
-    header: &ParsedHdiffSf20,
-) -> Result<Vec<u8>> {
-    let old_data = HdiffOldData::Bytes(old_bytes.to_vec());
-    Ok(apply_hdiffsf20_with_step_parallelism(&old_data, patch_bytes, header, false)?.output)
-}
-
 fn hdiffsf20_apply_thread_capability(header: &ParsedHdiffSf20) -> ThreadCapability {
     let cover_count = usize::try_from(header.cover_count).unwrap_or(usize::MAX);
     if cover_count > 1 {
@@ -1467,17 +1205,6 @@ fn hdiffsf20_apply_thread_capability(header: &ParsedHdiffSf20) -> ThreadCapabili
     } else {
         ThreadCapability::single_threaded()
     }
-}
-
-#[cfg(test)]
-fn apply_hdiffsf20_with_step_parallelism(
-    old_data: &HdiffOldData,
-    patch_bytes: &[u8],
-    header: &ParsedHdiffSf20,
-    enable_parallel_steps: bool,
-) -> Result<HdiffSf20ApplyOutput> {
-    let diff = read_hdiffsf20_diff_from_patch_bytes(patch_bytes, header)?;
-    apply_hdiffsf20_with_diff(old_data, diff.as_slice(), header, enable_parallel_steps)
 }
 
 fn apply_hdiffsf20_with_step_parallelism_from_reader(
@@ -1489,33 +1216,6 @@ fn apply_hdiffsf20_with_step_parallelism_from_reader(
 ) -> Result<HdiffSf20ApplyOutput> {
     let diff = read_hdiffsf20_diff_from_patch_reader(patch_reader, patch_len, header)?;
     apply_hdiffsf20_with_diff(old_data, diff.as_slice(), header, enable_parallel_steps)
-}
-
-#[cfg(test)]
-fn read_hdiffsf20_diff_from_patch_bytes(
-    patch_bytes: &[u8],
-    header: &ParsedHdiffSf20,
-) -> Result<Vec<u8>> {
-    let diff_start = header.diff_data_pos;
-    let diff_raw_len = hdiff_chunk_raw_size(header.uncompressed_size, header.compressed_size);
-    let diff_end = add_usize_u64(diff_start, diff_raw_len, "HDIFFSF20 diff end")?;
-    if diff_end > patch_bytes.len() {
-        return Err(RomWeaverError::Validation(
-            "HDIFFSF20 payload exceeded patch length".into(),
-        ));
-    }
-
-    let diff = if header.compressed_size == 0 {
-        patch_bytes[diff_start..diff_end].to_vec()
-    } else {
-        decompress_hdiff_payload(
-            header.compression,
-            &patch_bytes[diff_start..diff_end],
-            header.uncompressed_size,
-            "HDIFFSF20 payload",
-        )?
-    };
-    Ok(diff)
 }
 
 fn read_hdiffsf20_diff_from_patch_reader(
@@ -1943,48 +1643,6 @@ fn render_hdiffsf20_step(
     }
 
     Ok(())
-}
-
-#[cfg(test)]
-fn read_hdiff_chunk(
-    patch_bytes: &[u8],
-    start: usize,
-    plain_size: u64,
-    compressed_size: u64,
-    compression: HdiffCompression,
-    label: &'static str,
-) -> Result<Vec<u8>> {
-    let raw_size = hdiff_chunk_raw_size(plain_size, compressed_size);
-    let end = add_usize_u64(start, raw_size, label)?;
-    if end > patch_bytes.len() {
-        return Err(RomWeaverError::ValidationCode(
-            hdiff_validation_code("HDIFF_CHUNK_EXCEEDED_PATCH_LENGTH")
-                .with_field("label", label)
-                .with_field("end", end)
-                .with_field("patch_len", patch_bytes.len()),
-        ));
-    }
-
-    if compressed_size == 0 {
-        let plain_len = usize::try_from(plain_size).map_err(|_| {
-            RomWeaverError::ValidationCode(
-                hdiff_validation_code("HDIFF_CHUNK_SIZE_OVERFLOW_USIZE")
-                    .with_field("label", label)
-                    .with_field("plain_size", plain_size),
-            )
-        })?;
-        return Ok(patch_bytes[start..start + plain_len].to_vec());
-    }
-
-    if compression == HdiffCompression::NoComp {
-        return Err(RomWeaverError::ValidationCode(
-            hdiff_validation_code("HDIFF_CHUNK_COMPRESSED_BYTES_WITH_NOCOMP")
-                .with_field("label", label),
-        ));
-    }
-
-    let compressed = &patch_bytes[start..end];
-    decompress_hdiff_payload(compression, compressed, plain_size, label)
 }
 
 fn read_hdiff_chunk_from_reader(
@@ -2464,25 +2122,6 @@ fn take_new_diff<'a>(
     let start = *source_index;
     *source_index += len;
     Ok(&mut source[start..*source_index])
-}
-
-#[cfg(test)]
-fn read_null_terminated_bytes(bytes: &[u8], max_len: usize) -> Result<(Vec<u8>, usize)> {
-    let limit = bytes.len().min(max_len);
-    for index in 0..limit {
-        if bytes[index] == 0 {
-            return Ok((bytes[..index].to_vec(), index + 1));
-        }
-    }
-
-    Err(RomWeaverError::Validation(
-        "HDiffPatch header was missing null terminator".into(),
-    ))
-}
-
-#[cfg(test)]
-fn read_bool_byte(bytes: &[u8], index: &mut usize, label: &'static str) -> Result<bool> {
-    Ok(read_u8_slice(bytes, index, label)? != 0)
 }
 
 fn read_u8_slice(bytes: &[u8], index: &mut usize, label: &'static str) -> Result<u8> {

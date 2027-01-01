@@ -10,20 +10,45 @@ use rom_weaver_core::{
 };
 
 use super::{
-    CREATE_THREAD_SCAN_CHUNK_BYTES, FILE_ID_BEGIN_MARKER, FILE_ID_END_MARKER, FileIdTrailerKind,
-    PPF_HEADER_MIN_SIZE, PPF_VALIDATION_BLOCK_SIZE, PPF2_BLOCKCHECK_OFFSET, PpfPatchHandler,
-    PpfRecord, PpfVersion, collect_ppf_chunk_diff_runs, collect_ppf_chunk_diff_runs_from_bytes,
-    detect_file_id_len_from_footer_magic_path, parse_ppf_bytes, parse_ppf_file,
-    parse_records_v1_v2_from_path, parse_records_v3_from_path, undo_ppf,
+    CREATE_THREAD_SCAN_CHUNK_BYTES, PPF_HEADER_MIN_SIZE, PPF_VALIDATION_BLOCK_SIZE,
+    PPF2_BLOCKCHECK_OFFSET, PpfPatchHandler, PpfRecord, PpfVersion, collect_ppf_chunk_diff_runs,
+    collect_ppf_chunk_diff_runs_from_bytes, detect_file_id_len_from_footer_magic_path,
+    parse_ppf_file, parse_records_v1_v2_from_path, parse_records_v3_from_path, undo_ppf,
 };
 use crate::{
     PPF, read_original_modified_chunk,
     test_support::{
         TestDir, assert_scan_threads_follow_four_mebibyte_chunks,
         assert_streaming_and_parallel_round_trips, finishes_within_deadline,
-        test_context_with_threads,
+        test_context_with_threads, with_temp_file,
     },
 };
+
+const FILE_ID_BEGIN_MARKER: &[u8] = b"@BEGIN_FILE_ID.DIZ";
+const FILE_ID_END_MARKER: &[u8] = b"@END_FILE_ID.DIZ";
+
+/// Parses `bytes` from a file, as the shipped parser reads a patch.
+fn parse_ppf_bytes(bytes: &[u8]) -> rom_weaver_core::Result<super::ParsedPpfPatch> {
+    with_temp_file(bytes, parse_ppf_file)
+}
+
+/// Scans `bytes` in a file for a file_id footer, as the shipped parser does.
+fn footer_magic_len(
+    bytes: &[u8],
+    length_size: usize,
+    overhead: usize,
+    label: &str,
+) -> rom_weaver_core::Result<usize> {
+    with_temp_file(bytes, |path| {
+        detect_file_id_len_from_footer_magic_path(
+            path,
+            bytes.len() as u64,
+            length_size,
+            overhead,
+            label,
+        )
+    })
+}
 
 /// Regression: when the modified file grows past the original, every new byte -- including a
 /// 0x00 -- is new content and must be recorded. The main-thread-read path buffers the original
@@ -1331,8 +1356,7 @@ fn append_ppf2_file_id_diz_trailer(bytes: &mut Vec<u8>, diz: &str) {
 }
 
 /// Writes `bytes` to a fresh patch file and returns the `parse_ppf_file` error string,
-/// failing the test if parsing unexpectedly succeeds. Exercises the production (path-based)
-/// parser rather than the in-memory `#[cfg(test)]` helper.
+/// failing the test if parsing unexpectedly succeeds.
 fn parse_file_err(bytes: &[u8]) -> String {
     let temp = TestDir::new();
     let patch_path = temp.child("malformed.ppf");
@@ -2053,104 +2077,17 @@ fn parse_bytes_rejects_ppf3_undo_data_that_runs_past_the_patch() {
 }
 
 #[test]
-fn file_id_marker_scan_ignores_patches_without_markers() {
-    assert_eq!(
-        super::detect_file_id_len_from_markers(b"no markers at all", 0, FileIdTrailerKind::V3)
-            .expect("scan"),
-        None
-    );
-}
-
-#[test]
-fn file_id_marker_scan_ignores_markers_before_the_payload() {
-    let mut bytes = Vec::new();
-    bytes.extend_from_slice(FILE_ID_BEGIN_MARKER);
-    bytes.extend_from_slice(b"note");
-    bytes.extend_from_slice(FILE_ID_END_MARKER);
-    bytes.extend_from_slice(&4u16.to_le_bytes());
-
-    assert_eq!(
-        super::detect_file_id_len_from_markers(&bytes, 8, FileIdTrailerKind::V3).expect("scan"),
-        None
-    );
-}
-
-#[test]
-fn file_id_marker_scan_ignores_a_begin_marker_without_an_end_marker() {
-    let mut bytes = Vec::new();
-    bytes.extend_from_slice(FILE_ID_BEGIN_MARKER);
-    bytes.extend_from_slice(b"note");
-
-    assert_eq!(
-        super::detect_file_id_len_from_markers(&bytes, 0, FileIdTrailerKind::V3).expect("scan"),
-        None
-    );
-}
-
-#[test]
-fn file_id_marker_scan_accepts_a_two_byte_trailer_length() {
-    let mut bytes = Vec::new();
-    bytes.extend_from_slice(FILE_ID_BEGIN_MARKER);
-    bytes.extend_from_slice(b"note");
-    bytes.extend_from_slice(FILE_ID_END_MARKER);
-    bytes.extend_from_slice(&4u16.to_le_bytes());
-
-    assert_eq!(
-        super::detect_file_id_len_from_markers(&bytes, 0, FileIdTrailerKind::V3).expect("scan"),
-        Some(bytes.len())
-    );
-}
-
-#[test]
-fn file_id_marker_scan_accepts_a_four_byte_trailer_length_for_ppf2() {
-    let mut bytes = Vec::new();
-    bytes.extend_from_slice(FILE_ID_BEGIN_MARKER);
-    bytes.extend_from_slice(b"note");
-    bytes.extend_from_slice(FILE_ID_END_MARKER);
-    bytes.extend_from_slice(&4u32.to_le_bytes());
-
-    assert_eq!(
-        super::detect_file_id_len_from_markers(&bytes, 0, FileIdTrailerKind::V2).expect("scan"),
-        Some(bytes.len())
-    );
-}
-
-#[test]
-fn file_id_marker_scan_rejects_a_trailer_length_that_disagrees_with_the_payload() {
-    let mut bytes = Vec::new();
-    bytes.extend_from_slice(FILE_ID_BEGIN_MARKER);
-    bytes.extend_from_slice(b"note");
-    bytes.extend_from_slice(FILE_ID_END_MARKER);
-    bytes.extend_from_slice(&99u16.to_le_bytes());
-
-    assert_eq!(
-        super::detect_file_id_len_from_markers(&bytes, 0, FileIdTrailerKind::V3).expect("scan"),
-        None
-    );
-}
-
-#[test]
-fn file_id_marker_scan_rejects_a_trailer_of_an_unexpected_width() {
-    let mut bytes = Vec::new();
-    bytes.extend_from_slice(FILE_ID_BEGIN_MARKER);
-    bytes.extend_from_slice(b"note");
-    bytes.extend_from_slice(FILE_ID_END_MARKER);
-    bytes.extend_from_slice(&[4, 0, 0]);
-
-    assert_eq!(
-        super::detect_file_id_len_from_markers(&bytes, 0, FileIdTrailerKind::V3).expect("scan"),
-        None
-    );
-}
-
-#[test]
 fn file_id_length_falls_back_to_the_ppf2_footer_magic() {
     let mut bytes = vec![0u8; 64];
     bytes.extend_from_slice(b".DIZ");
     bytes.extend_from_slice(&6u32.to_le_bytes());
 
     assert_eq!(
-        super::detect_file_id_len_v2(&bytes, 0).expect("scan"),
+        with_temp_file(&bytes, |path| super::detect_file_id_len_v2_from_path(
+            path,
+            bytes.len() as u64
+        ))
+        .expect("scan"),
         6 + super::PPF2_FILE_ID_OVERHEAD
     );
 }
@@ -2162,7 +2099,11 @@ fn file_id_length_falls_back_to_the_unpadded_ppf3_footer_magic() {
     bytes.extend_from_slice(&6u16.to_le_bytes());
 
     assert_eq!(
-        super::detect_file_id_len_v3(&bytes, 0).expect("scan"),
+        with_temp_file(&bytes, |path| super::detect_file_id_len_v3_from_path(
+            path,
+            bytes.len() as u64
+        ))
+        .expect("scan"),
         6 + super::PPF3_FILE_ID_OVERHEAD
     );
 }
@@ -2174,19 +2115,20 @@ fn file_id_length_falls_back_to_the_padded_ppf3_footer_magic() {
     bytes.extend_from_slice(&6u32.to_le_bytes());
 
     assert_eq!(
-        super::detect_file_id_len_v3(&bytes, 0).expect("scan"),
+        with_temp_file(&bytes, |path| super::detect_file_id_len_v3_from_path(
+            path,
+            bytes.len() as u64
+        ))
+        .expect("scan"),
         6 + super::PPF3_FILE_ID_PADDED_OVERHEAD
     );
 }
 
 #[test]
 fn footer_magic_scan_reports_no_file_id_for_short_or_unmarked_patches() {
+    assert_eq!(footer_magic_len(b"ab", 4, 38, "PPF2").expect("short"), 0);
     assert_eq!(
-        super::detect_file_id_len_from_footer_magic(b"ab", 4, 38, "PPF2").expect("short"),
-        0
-    );
-    assert_eq!(
-        super::detect_file_id_len_from_footer_magic(&[0u8; 32], 4, 38, "PPF2").expect("no magic"),
+        footer_magic_len(&[0u8; 32], 4, 38, "PPF2").expect("no magic"),
         0
     );
 }
@@ -2197,8 +2139,7 @@ fn footer_magic_scan_rejects_an_unsupported_length_field_width() {
     bytes.extend_from_slice(b".DIZ");
     bytes.extend_from_slice(&[0u8; 3]);
 
-    let error = super::detect_file_id_len_from_footer_magic(&bytes, 3, 10, "PPF3")
-        .expect_err("unsupported width");
+    let error = footer_magic_len(&bytes, 3, 10, "PPF3").expect_err("unsupported width");
     assert!(
         error
             .to_string()
@@ -2212,8 +2153,7 @@ fn footer_magic_scan_rejects_a_file_id_larger_than_the_patch() {
     bytes.extend_from_slice(b".DIZ");
     bytes.extend_from_slice(&9000u32.to_le_bytes());
 
-    let error = super::detect_file_id_len_from_footer_magic(&bytes, 4, 38, "PPF2")
-        .expect_err("file_id larger than patch");
+    let error = footer_magic_len(&bytes, 4, 38, "PPF2").expect_err("file_id larger than patch");
     assert!(
         error
             .to_string()
@@ -2296,36 +2236,6 @@ fn parse_file_rejects_ppf3_whose_file_id_swallows_the_payload() {
     assert!(
         error.contains("PPF3 payload ended before record data started"),
         "{error}"
-    );
-}
-
-#[test]
-fn subslice_searches_treat_an_empty_needle_as_a_match_at_each_end() {
-    assert_eq!(super::find_subslice(b"abc", b""), Some(0));
-    assert_eq!(super::rfind_subslice(b"abc", b""), Some(3));
-    assert_eq!(super::find_subslice(b"abcabc", b"bc"), Some(1));
-    assert_eq!(super::rfind_subslice(b"abcabc", b"bc"), Some(4));
-    assert_eq!(super::find_subslice(b"abc", b"zz"), None);
-}
-
-#[test]
-fn little_endian_reads_reject_offsets_past_the_buffer() {
-    assert_eq!(super::read_u16_le(&[0x34, 0x12], 0).expect("u16"), 0x1234);
-    assert_eq!(
-        super::read_u64_le(&[1, 0, 0, 0, 0, 0, 0, 0], 0).expect("u64"),
-        1
-    );
-    assert!(
-        super::read_u16_le(&[0u8; 1], 0)
-            .expect_err("u16 past end")
-            .to_string()
-            .contains("u16 read exceeded patch bounds")
-    );
-    assert!(
-        super::read_u64_le(&[0u8; 4], 0)
-            .expect_err("u64 past end")
-            .to_string()
-            .contains("u64 read exceeded patch bounds")
     );
 }
 

@@ -394,112 +394,6 @@ fn parse_apsgba_file(path: &Path) -> Result<ParsedApsGbaPatch> {
     })
 }
 
-#[cfg(test)]
-fn parse_apsgba_bytes(bytes: &[u8]) -> Result<ParsedApsGbaPatch> {
-    if bytes.len() < APS_GBA_HEADER_SIZE {
-        return Err(RomWeaverError::Validation(
-            "APSGBA patch is too small to contain a valid header".into(),
-        ));
-    }
-    if &bytes[..APS_GBA_MAGIC.len()] != APS_GBA_MAGIC {
-        return Err(crate::coded_validation(
-            "APS_GBA_HEADER_INVALID",
-            "Patch header invalid",
-        ));
-    }
-    let payload_len = bytes
-        .len()
-        .checked_sub(APS_GBA_HEADER_SIZE)
-        .ok_or_else(|| {
-            RomWeaverError::Validation("APSGBA patch header length underflowed".into())
-        })?;
-    if !is_apsgba_record_length(bytes.len() as u64) {
-        return Err(RomWeaverError::Validation(
-            "APSGBA patch has an invalid record payload length".into(),
-        ));
-    }
-
-    let source_size = read_u32_le(bytes, 4)?;
-    let target_size = read_u32_le(bytes, 8)?;
-    let record_count = payload_len / APS_GBA_RECORD_SIZE;
-    let mut records = Vec::with_capacity(record_count);
-
-    let mut cursor = APS_GBA_HEADER_SIZE;
-    for _ in 0..record_count {
-        let offset = read_u32_le(bytes, cursor)?;
-        cursor += 4;
-        let source_crc16 = read_u16_le(bytes, cursor)?;
-        cursor += 2;
-        let target_crc16 = read_u16_le(bytes, cursor)?;
-        cursor += 2;
-        let next_cursor = cursor
-            .checked_add(APS_GBA_BLOCK_SIZE)
-            .ok_or_else(|| RomWeaverError::Validation("APSGBA record cursor overflowed".into()))?;
-        let xor_bytes = bytes[cursor..next_cursor].to_vec();
-        cursor = next_cursor;
-
-        records.push(ApsGbaRecord {
-            offset,
-            source_crc16,
-            target_crc16,
-            xor_bytes,
-        });
-    }
-
-    Ok(ParsedApsGbaPatch {
-        source_size,
-        target_size,
-        records,
-    })
-}
-
-#[cfg(test)]
-fn create_apsgba_patch_bytes(source: &[u8], target: &[u8]) -> Result<CreatedApsGbaPatch> {
-    let source_size = u32::try_from(source.len()).map_err(|_| {
-        RomWeaverError::Validation("APSGBA source size exceeded 32-bit header range".into())
-    })?;
-    let target_size = u32::try_from(target.len()).map_err(|_| {
-        RomWeaverError::Validation("APSGBA target size exceeded 32-bit header range".into())
-    })?;
-
-    let mut records = Vec::new();
-    let max_len = source.len().max(target.len());
-    let block_count = max_len.div_ceil(APS_GBA_BLOCK_SIZE);
-
-    for block_index in 0..block_count {
-        let offset = block_index * APS_GBA_BLOCK_SIZE;
-        let source_crc16 = crc16_range(source, offset, APS_GBA_BLOCK_SIZE);
-        let target_crc16 = crc16_range(target, offset, APS_GBA_BLOCK_SIZE);
-
-        let mut xor_bytes = vec![0u8; APS_GBA_BLOCK_SIZE];
-        let mut changed = false;
-        for (index, byte) in xor_bytes.iter_mut().enumerate() {
-            let source_byte = source.get(offset + index).copied().unwrap_or(0);
-            let target_byte = target.get(offset + index).copied().unwrap_or(0);
-            *byte = source_byte ^ target_byte;
-            changed |= *byte != 0;
-        }
-
-        if changed {
-            let record_offset = u32::try_from(offset).map_err(|_| {
-                RomWeaverError::Validation("APSGBA block offset exceeded 32-bit range".into())
-            })?;
-            records.push(ApsGbaRecord {
-                offset: record_offset,
-                source_crc16,
-                target_crc16,
-                xor_bytes,
-            });
-        }
-    }
-
-    Ok(finalize_created_apsgba_patch(
-        source_size,
-        target_size,
-        records,
-    ))
-}
-
 fn apply_apsgba_patch_in_memory(
     patch: &ParsedApsGbaPatch,
     source: &[u8],
@@ -853,13 +747,6 @@ fn read_at_most(file: &mut File, offset: u64, buffer: &mut [u8]) -> Result<usize
     Ok(rom_weaver_core::read_full(file, buffer)?)
 }
 
-#[cfg(test)]
-fn crc16_range(bytes: &[u8], offset: usize, len: usize) -> u16 {
-    let start = offset.min(bytes.len());
-    let end = offset.saturating_add(len).min(bytes.len());
-    crc16_padded_block(&bytes[start..end])
-}
-
 /// CRC16 of one record block as A-Ptch computes it: always over the full 64 KiB, so a block that
 /// ends at or lies past EOF counts as zero-padded.
 fn crc16_padded_block(block: &[u8]) -> u16 {
@@ -897,17 +784,6 @@ pub(crate) fn is_apsgba_record_length(file_len: u64) -> bool {
     file_len
         .checked_sub(APS_GBA_HEADER_SIZE as u64)
         .is_some_and(|payload| payload % APS_GBA_RECORD_SIZE as u64 == 0)
-}
-
-#[cfg(test)]
-fn read_u16_le(bytes: &[u8], offset: usize) -> Result<u16> {
-    let end = offset
-        .checked_add(2)
-        .ok_or_else(|| RomWeaverError::Validation("APSGBA u16 offset overflowed".into()))?;
-    let window = bytes.get(offset..end).ok_or_else(|| {
-        RomWeaverError::Validation("APSGBA patch ended unexpectedly while reading u16".into())
-    })?;
-    Ok(u16::from_le_bytes([window[0], window[1]]))
 }
 
 fn read_u32_le(bytes: &[u8], offset: usize) -> Result<u32> {

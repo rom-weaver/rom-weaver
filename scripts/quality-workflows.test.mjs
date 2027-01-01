@@ -18,6 +18,7 @@ test("nightly, manual, and release pull request analysis runs use the selected s
     ["quality-fast", "nightly_checks"],
     ["quality-analysis", "quality_signals"],
     ["quality-reference", "nightly_checks"],
+    ["save-collection", "nightly_checks"],
   ]) {
     assert.ok(ci.jobs[name].if.includes(`needs.changes.outputs.${tier} == 'true'`));
     assert.ok(!ci.jobs[name].if.includes("github.event_name"));
@@ -45,6 +46,14 @@ test("nightly, manual, and release pull request analysis runs use the selected s
   for (const consumer of [guardrails, ci.jobs["quality-fast"].steps.find((step) => step.id === "plan")]) {
     assert.ok(!consumer.env.QUALITY_BASE.includes("mutation_base"), "only mutation uses its own base");
   }
+});
+test("the save collection job gates the nightly and runs the pinned task", () => {
+  const job = ci.jobs["save-collection"];
+  assert.equal(job["continue-on-error"], undefined);
+  assert.ok(ci.jobs.gate.needs.includes("save-collection"));
+  assert.ok(job.steps.some((step) => step.run === "mise run test-save-collection"));
+  const task = readFileSync(".config/mise.toml", "utf8").match(/^\[tasks\.test-save-collection\]\n[^]*?^\[/mu)[0];
+  assert.match(task, /^commit=[0-9a-f]{40}$/mu, "the collection is fetched at one commit");
 });
 test("per-change Rust checks do not require the nightly quality jobs", () => {
   assert.ok(ci.jobs.gate.needs.includes("quality-fast"));

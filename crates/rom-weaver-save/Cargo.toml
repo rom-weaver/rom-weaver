@@ -27,6 +27,9 @@ sha1.workspace = true
 tracing.workspace = true
 ts-rs = { workspace = true, optional = true, features = ["serde-json-impl"] }
 
+[dev-dependencies]
+rayon.workspace = true
+
 [[test]]
 name = "integration"
 path = "tests/integration.rs"

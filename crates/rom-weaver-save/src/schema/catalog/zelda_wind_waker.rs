@@ -112,7 +112,7 @@ mod tests {
             "europe.gci",
             "japan.gci",
             "korea.gci",
-            "usa.gci",
+            "usacanada.gci",
             "empty.gci",
             "deleted.gci",
         ] {
@@ -121,7 +121,7 @@ mod tests {
             fix(&mut expected);
             assert_eq!(expected, input, "{name} checksums");
         }
-        for name in ["europe.gci", "japan.gci", "korea.gci", "usa.gci"] {
+        for name in ["europe.gci", "japan.gci", "korea.gci", "usacanada.gci"] {
             let input = real_save(game, name);
             let used = (0..SLOTS)
                 .find(|slot| input[FIRST_NAME_BYTE + slot * STRIDE] != 0)

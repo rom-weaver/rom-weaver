@@ -35,12 +35,13 @@ pub(crate) fn schemas() -> Vec<SchemaSaveHandler> {
             ],
             signatures: vec![SignatureDefinition { offset: 0, bytes: b"BAKU".to_vec() }],
             checksums: checksums(base),
-            description: "Edits playtime, difficulty and Rainbow Palace in one occupied slot of canonical 512-byte EEPROM. Packed stage times and byte-swapped images are unsupported. Requires a game-made template.".into(),
+            description: "Edits playtime, difficulty and Rainbow Palace in one occupied slot of a canonical 512-byte EEPROM or a copy padded to 2 KiB. Packed stage times and byte-swapped images are unsupported. Requires a game-made template.".into(),
             runtime: runtime::Runtime { checks: vec![rules::Check {
                 when: None, assert: rules::Condition::new(move |bytes| Ok(bytes[base + 0xc] != 0)),
                 code: "save_slot_empty".into(), message: "The selected Bomberman 64 slot is empty.".into(),
                 section_id: None, warning: None,
             }], save_format: Some("n64_eeprom_512".into()), ..Default::default() },
+            padded_sizes: vec![PADDED_N64_EEPROM_SIZE],
             ..GameDefinition::new(format!("bomberman-64-canonical-eeprom-slot-{}", slot + 1),
                 format!("Bomberman 64 (EEPROM, Slot {})", slot + 1), "nintendo-64".into(), 512)
         }
@@ -77,16 +78,12 @@ mod tests {
                 selected_game: Some(identity.id.clone()),
                 rom_sha1: None,
             };
+            let edits = [SaveEdit {
+                field: "playtime_seconds".into(),
+                value: SaveValue::U32(123),
+            }];
             let output = handler
-                .apply(
-                    &input,
-                    &identity,
-                    &[SaveEdit {
-                        field: "playtime_seconds".into(),
-                        value: SaveValue::U32(123),
-                    }],
-                    false,
-                )
+                .apply(&input, &identity, &edits, false)
                 .unwrap()
                 .bytes
                 .unwrap();
@@ -97,6 +94,7 @@ mod tests {
                 .iter()
                 .fold(0u8, |a, b| a.wrapping_add(*b));
             assert_eq!(output, expected);
+            assert_padded_copy_edits_alike(&handler, &input, &edits, PADDED_N64_EEPROM_SIZE);
             assert!(
                 handler
                     .apply(&input, &identity, &[], false)
