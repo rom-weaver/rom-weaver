@@ -1,5 +1,19 @@
 use super::*;
 
+/// The first save preview with its checksum. Deleting a save in the game clears it, but the game data
+/// stays and still passes its own checksums.
+const PREVIEW_START: usize = 0x14;
+const CLEARED_PREVIEW: [u8; 4] = [0; 4];
+
+/// Rejects an empty or deleted save, as the upstream editor does. An edit would write part of the preview back.
+fn holds_a_save() -> rules::Check {
+    rules::Check::new(
+        "solatorobo_no_save",
+        "this Solatorobo save is empty or was deleted in the game",
+        |bytes| !bytes[PREVIEW_START..].starts_with(&CLEARED_PREVIEW),
+    )
+}
+
 pub(crate) fn schemas() -> Vec<SchemaSaveHandler> {
     let codecs = BTreeMap::from([]);
 
@@ -83,11 +97,68 @@ fn game_solatorobo_red_the_hunter_desmume() -> GameDefinition {
                 ..ChecksumDefinition::new(ChecksumAlgorithm::Xor8, 68)
             },
         ],
+        runtime: runtime::Runtime {
+            checks: vec![holds_a_save()],
+            ..Default::default()
+        },
         ..GameDefinition::new(
             "solatorobo-red-the-hunter-desmume".into(),
             "Solatorobo: Red the Hunter (DeSmuME raw save)".into(),
             "nintendo-ds".into(),
             8192,
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const PREVIEW_CHECKED: std::ops::Range<usize> = 0x15..0x28;
+
+    fn xor(bytes: &[u8]) -> u8 {
+        bytes.iter().fold(0, |sum, byte| sum ^ byte)
+    }
+
+    /// A save with 55 rings in the game data and in both previews.
+    fn save() -> Vec<u8> {
+        let mut bytes = vec![0; 8192];
+        bytes[..15].copy_from_slice(b"CODASAVE_00000b");
+        for rings in [0x20, 0x50, 0x78] {
+            bytes[rings] = 55;
+        }
+        bytes[PREVIEW_START] = xor(&bytes[PREVIEW_CHECKED]);
+        bytes[0x44] = xor(&bytes[0x45..0x58]);
+        bytes[0x41] = xor(&bytes[0x58..0x6a0]);
+        bytes
+    }
+
+    fn open(bytes: Vec<u8>) -> Result<SaveDocument> {
+        let handler = schemas().remove(0);
+        let identity = handler.definitions().remove(0).identity;
+        let input = SaveDetectionInput {
+            bytes,
+            selected_game: Some(identity.id.clone()),
+            rom_sha1: None,
+        };
+        handler.parse(&input, &identity)
+    }
+
+    #[test]
+    fn a_deleted_save_is_rejected() {
+        let document = open(save()).unwrap();
+        let rings = document
+            .fields
+            .iter()
+            .find(|field| field.id == "general.rings");
+        assert_eq!(rings.unwrap().value, SaveValue::U32(55));
+
+        let mut deleted = save();
+        deleted[PREVIEW_START..PREVIEW_CHECKED.end].fill(0);
+        assert!(matches!(
+            open(deleted),
+            Err(rom_weaver_core::RomWeaverError::ValidationCode(error))
+                if error.code() == "solatorobo_no_save"
+        ));
     }
 }

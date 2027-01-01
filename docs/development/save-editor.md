@@ -106,6 +106,14 @@ cargo test -p rom-weaver-save
 cargo test -p rom-weaver-cli --test integration cli_smoke::
 ```
 
+Run the real-save tests when a profile, a container, or the schema engine changed. They need `tests/saves` of a [Game Tools Collection](https://github.com/RyudoSynbios/game-tools-collection) checkout, and the saves must stay out of this repository:
+
+```bash
+GTC_SAVES_DIR=/path/to/game-tools-collection/tests/saves cargo test -p rom-weaver-save --lib -- --ignored --skip final_fantasy_crystal_chronicles
+```
+
+One of them edits up to six fields of every profile, writes each old value back, and compares every byte. A difference that cannot harm a save MUST be listed with its reason in `KNOWN_DIFFERENCES` in `crates/rom-weaver-save/src/schema/catalog/gtc_restore.rs`. An entry that no save needs fails the test.
+
 Run type generation when Rust command or metadata types changed:
 
 ```bash

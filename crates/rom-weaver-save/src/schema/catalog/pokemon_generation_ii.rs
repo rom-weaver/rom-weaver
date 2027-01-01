@@ -29,6 +29,8 @@ fn crystal_seen(scope: &FieldScope) -> Vec<FieldDefinition> {
     dex_field(scope, "seen", 3584)
 }
 
+// Gold and Silver keep the options only at 0x2000. The Crystal mirror at 0x1200 is party data in
+// their backup copy, so these option fields MUST NOT have a copy there.
 fn default() -> GameDefinition {
     {
         let mut fields = vec![
@@ -74,51 +76,43 @@ fn default() -> GameDefinition {
             .copies(vec![5653]),
             catalog_field("options.text_speed", "Text speed", 8192, Storage::U8)
                 .description("Text delay; changing it preserves the other option bits".into())
-                .copies(vec![4608])
                 .choices(choices(&[("fast", 1), ("medium", 3), ("slow", 5)]))
                 .mask(7),
             catalog_field("options.battle_scene", "Battle scene", 8192, Storage::Bit)
                 .bit(7)
                 .description("Show battle animations".into())
-                .inverted(true)
-                .copies(vec![4608]),
+                .inverted(true),
             catalog_field("options.battle_style", "Battle style", 8192, Storage::Bit)
                 .bit(6)
                 .description("Prompt before switching Pokémon".into())
-                .inverted(true)
-                .copies(vec![4608]),
+                .inverted(true),
             catalog_field("options.sound_stereo", "Stereo sound", 8192, Storage::Bit)
                 .bit(5)
-                .description("Raw mono or stereo sound flag".into())
-                .copies(vec![4608]),
+                .description("Raw mono or stereo sound flag".into()),
             catalog_field(
                 "options.text_box_frame_raw",
                 "Text box frame byte",
                 8194,
                 Storage::U8,
-            )
-            .copies(vec![4610]),
+            ),
             catalog_field(
                 "options.text_box_flags",
                 "Text box flags",
                 8195,
                 Storage::U8,
-            )
-            .copies(vec![4611]),
+            ),
             catalog_field(
                 "options.printer_brightness",
                 "Printer brightness",
                 8196,
                 Storage::U8,
-            )
-            .copies(vec![4612]),
+            ),
             catalog_field(
                 "options.menu_account_raw",
                 "Menu account byte",
                 8197,
                 Storage::U8,
-            )
-            .copies(vec![4613]),
+            ),
             catalog_field(
                 "trainer.name_glyph_01",
                 "Trainer name glyph 1",

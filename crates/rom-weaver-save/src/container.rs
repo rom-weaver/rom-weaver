@@ -530,9 +530,22 @@ fn parse_shark_port(bytes: &[u8]) -> Option<SaveContainer> {
     let inner = cursor + SHARK_PORT_INFO_SIZE..payload.end;
     let mut crc_cursor = payload.end;
     let stored_crc = read_u32(bytes, &mut crc_cursor)?;
-    let mut warnings = Vec::new();
     let computed_crc = shark_port_checksum(&bytes[payload.clone()]);
-    if stored_crc != computed_crc {
+    // Some exports state half the size of a 128 KiB save and have no checksum, so the bytes here are
+    // the rest of the save. A checksum written over them would damage it.
+    let has_checksum = stored_crc == computed_crc || crc_cursor == bytes.len();
+    trace!(
+        stored_crc,
+        computed_crc, has_checksum, "read the SharkPortSave checksum"
+    );
+    let mut warnings = Vec::new();
+    if !has_checksum {
+        warnings.push(format!(
+            "the GameShark SP save has {} more bytes than its header states and no checksum; \
+             they are kept unchanged",
+            bytes.len() - payload.end
+        ));
+    } else if stored_crc != computed_crc {
         warnings.push(format!(
             "the GameShark SP save checksum does not match its data \
              (stored 0x{stored_crc:08x}, computed 0x{computed_crc:08x}); \
@@ -540,7 +553,7 @@ fn parse_shark_port(bytes: &[u8]) -> Option<SaveContainer> {
         ));
     }
     Some(SaveContainer {
-        checksum: Some((payload, crc_cursor - 4)),
+        checksum: has_checksum.then_some((payload, crc_cursor - 4)),
         warnings,
         ..SaveContainer::plain(SaveContainerKind::SharkPortSave, bytes, inner)
     })
@@ -1165,5 +1178,51 @@ mod tests {
         let mut ragged = psv_fixture(1);
         ragged.push(0);
         assert!(unwrap_save_container(&ragged).is_none());
+    }
+
+    /// A `.sps` whose header states `stated` bytes of `save`, then `tail`.
+    fn shark_port_fixture(save: &[u8], stated: usize, tail: &[u8]) -> Vec<u8> {
+        let mut bytes = (SHARK_PORT_MAGIC.len() as u32).to_le_bytes().to_vec();
+        bytes.extend_from_slice(SHARK_PORT_MAGIC);
+        bytes.extend_from_slice(&[0; 16]);
+        bytes.extend_from_slice(&((SHARK_PORT_INFO_SIZE + stated) as u32).to_le_bytes());
+        bytes.extend_from_slice(&[0; SHARK_PORT_INFO_SIZE]);
+        bytes.extend_from_slice(save);
+        bytes.extend_from_slice(tail);
+        bytes
+    }
+
+    #[test]
+    fn a_shark_port_checksum_never_overwrites_the_rest_of_a_save() {
+        let save: Vec<u8> = (0..0x20000u32).map(|index| (index % 251) as u8).collect();
+        let first = save.len() / 2;
+        let wrapped = shark_port_fixture(&save, first, &[]);
+        let (container, mut inner) = unwrap_save_container(&wrapped).expect("sps");
+        assert!(inner == save[..first]);
+        let warning = &container.warnings()[0];
+        assert!(warning.contains("65536 more bytes"), "{warning}");
+        inner[0] ^= 1;
+        let mut expected = wrapped.clone();
+        let save_start = wrapped.len() - save.len();
+        expected[save_start] ^= 1;
+        assert!(container.wrap(&inner).unwrap() == expected);
+    }
+
+    #[test]
+    fn a_shark_port_checksum_at_its_place_is_repaired() {
+        let save = vec![7u8; 0x10000];
+        let payload = [&[0; SHARK_PORT_INFO_SIZE][..], &save].concat();
+        let right = shark_port_checksum(&payload).to_le_bytes();
+        let more = [&right[..], b"more"].concat();
+        // A wrong checksum that ends the file, and a right one with bytes after it.
+        for (tail, warnings) in [(vec![0xff; 4], 1), (more, 0)] {
+            let wrapped = shark_port_fixture(&save, save.len(), &tail);
+            let (container, inner) = unwrap_save_container(&wrapped).expect("sps");
+            assert_eq!(container.warnings().len(), warnings);
+            let output = container.wrap(&inner).unwrap();
+            let checksum = wrapped.len() - tail.len();
+            assert_eq!(output[checksum..checksum + 4], right);
+            assert_eq!(output[checksum + 4..], wrapped[checksum + 4..]);
+        }
     }
 }

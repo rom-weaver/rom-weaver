@@ -269,6 +269,8 @@ Zelda II stores no checksum. After the game is finished, its containers, items, 
 
 Final Fantasy IV covers the Japanese version and the USA version, which is titled Final Fantasy II. The USA version is untested.
 
+An ActRaiser save opens only with the profile of its own region.
+
 The Final Fantasy IV, Final Fantasy V, Lufia, Seiken Densetsu 3, and Yoshi's Island profiles hold every slot of a save. A new level does not change the other values.
 
 ### Game Boy
@@ -442,6 +444,8 @@ Perfect Dark has one cartridge-save profile and three Controller Pak note profil
 | The Legend of Zelda: Spirit Tracks | 1 | Yes |
 | Tomodachi Collection | 1 | Yes |
 | WWE SmackDown vs. Raw 2010 (Nintendo DS) | 1 | Yes |
+
+A Solatorobo save that was deleted in the game does not open.
 
 Automatically recognized games, except Pokémon Generation IV and V, accept saves of these sizes, raw or in a [container](#save-containers):
 
