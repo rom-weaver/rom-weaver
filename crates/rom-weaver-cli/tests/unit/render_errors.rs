@@ -89,3 +89,39 @@ fn only_commands_that_can_skip_the_check_name_the_flag() {
         None
     );
 }
+
+#[test]
+fn an_unrecognized_save_names_the_save_commands_only_while_recognizing() {
+    let unsupported = |stage: &str| {
+        let mut event = event(
+            "save-inspect",
+            RomWeaverError::ValidationCode(ValidationCodeError::new(
+                rom_weaver_core::ERROR_CODE_OPERATION_UNSUPPORTED,
+            )),
+        );
+        event.stage = stage.to_string();
+        event
+    };
+    let hint = next_step(&unsupported("recognize")).expect("hint");
+    assert!(hint.contains("save identify"), "{hint}");
+    assert_eq!(next_step(&unsupported("edit")), None);
+}
+
+#[test]
+fn only_a_code_tag_that_ends_the_text_is_dropped() {
+    let text = |label: &str| {
+        let mut event = event("save-edit", RomWeaverError::usage("unused"));
+        event.label = label.to_string();
+        event.error_code = Some("save_locked".to_string());
+        event.error_fields = None;
+        human_event_error(&event)
+    };
+    assert_eq!(text("save is locked [save_locked]"), "save is locked");
+    // Text after the fields or before the closing parenthesis means that this is no tag.
+    for label in [
+        "slot [save_locked] (first) is locked",
+        "slot [save_locked] is locked (first)",
+    ] {
+        assert_eq!(text(label), label);
+    }
+}

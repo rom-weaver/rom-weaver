@@ -1810,7 +1810,7 @@ describe("work an app update must not interrupt", () => {
     pendingSaveMocks.readPendingTestSave.mockResolvedValue({ ...held, memoryOnly: true });
     render(withSettings(<EmulatorTestView />));
     await screen.findByText("game.sav");
-    expect(getWorkbenchActivity().state).toBe("ready");
+    await waitFor(() => expect(getWorkbenchActivity().state).toBe("ready"));
     pendingSaveMocks.readPendingTestSave.mockResolvedValue(undefined);
     fireEvent.click(screen.getByRole("button", { name: "Discard save" }));
     await waitFor(() => expect(getWorkbenchActivity().state).toBe("idle"));

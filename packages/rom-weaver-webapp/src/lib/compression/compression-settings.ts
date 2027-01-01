@@ -51,7 +51,7 @@ const parseRvzCodecLevel = (value: string | null | undefined): ParsedCodecLevel 
 };
 
 const getCompressionProfileIndex = (validProfiles: string[], profile: string | null | undefined): number =>
-  Math.max(0, validProfiles.indexOf(compressionManager.normalizeCompressionProfile(profile, "max")));
+  Math.max(0, validProfiles.indexOf(compressionManager.normalizeCompressionProfile(profile)));
 
 const getCompressionProfileFromIndex = (
   validProfiles: string[],
@@ -59,7 +59,7 @@ const getCompressionProfileFromIndex = (
   fallback: string | null | undefined,
 ): string => {
   const index = parseInt(String(value), 10);
-  return validProfiles[index] || compressionManager.normalizeCompressionProfile(fallback, "max");
+  return validProfiles[index] || compressionManager.normalizeCompressionProfile(fallback);
 };
 
 const getCompressionProfileLabel = (profile: string | null | undefined): string => {
@@ -82,9 +82,15 @@ const getOptionalCompressionLevel = (
   return parsed === null ? fallback : parsed;
 };
 
+/** The levels a codec accepts. A codec without levels of its own gets the range of the profile levels. */
+const getCodecLevelRange = (codec: string, profileLevels: { max: number; min: number }) => ({
+  max: getGeneratedCompressionCodecLevelMax(codec) ?? profileLevels.max,
+  min: getGeneratedCompressionCodecLevelMin(codec) ?? profileLevels.min,
+});
+
 const resolveCompressionLevels = (source?: CompressionSettingsSource | null) => {
   const settings = source || {};
-  const compressionProfile = compressionManager.normalizeCompressionProfile(settings.compressionProfile, "max");
+  const compressionProfile = compressionManager.normalizeCompressionProfile(settings.compressionProfile);
   const rvzCodecSetting = parseRvzCodecLevel(settings.rvzCodec);
   const sevenZipCodecSetting = parseCodecLevel(
     settings.sevenZipCodec,
@@ -99,18 +105,10 @@ const resolveCompressionLevels = (source?: CompressionSettingsSource | null) => 
   const rvzCodec = rvzCodecSetting.codec;
   const sevenZipCodec = sevenZipCodecSetting.codec;
   const zipCodec = zipCodecSetting.codec;
-  const rvzLevelMax = getGeneratedCompressionCodecLevelMax(rvzCodec) ?? COMPRESSION_PROFILE_LEVELS.zstd.max;
-  const rvzLevelMin = getGeneratedCompressionCodecLevelMin(rvzCodec) ?? COMPRESSION_PROFILE_LEVELS.zstd.min;
-  const sevenZipLevelMax =
-    getGeneratedCompressionCodecLevelMax(sevenZipCodec) ?? COMPRESSION_PROFILE_LEVELS.standard.max;
-  const sevenZipLevelMin =
-    getGeneratedCompressionCodecLevelMin(sevenZipCodec) ?? COMPRESSION_PROFILE_LEVELS.standard.min;
-  const z3dsLevelMax =
-    getGeneratedCompressionCodecLevelMax(COMPRESSION_DEFAULTS.z3dsCodec) ?? COMPRESSION_PROFILE_LEVELS.zstd.max;
-  const z3dsLevelMin =
-    getGeneratedCompressionCodecLevelMin(COMPRESSION_DEFAULTS.z3dsCodec) ?? COMPRESSION_PROFILE_LEVELS.zstd.min;
-  const zipLevelMax = getGeneratedCompressionCodecLevelMax(zipCodec) ?? COMPRESSION_PROFILE_LEVELS.standard.max;
-  const zipLevelMin = getGeneratedCompressionCodecLevelMin(zipCodec) ?? COMPRESSION_PROFILE_LEVELS.standard.min;
+  const rvzLevels = getCodecLevelRange(rvzCodec, COMPRESSION_PROFILE_LEVELS.zstd);
+  const sevenZipLevels = getCodecLevelRange(sevenZipCodec, COMPRESSION_PROFILE_LEVELS.standard);
+  const z3dsLevels = getCodecLevelRange(COMPRESSION_DEFAULTS.z3dsCodec, COMPRESSION_PROFILE_LEVELS.zstd);
+  const zipLevels = getCodecLevelRange(zipCodec, COMPRESSION_PROFILE_LEVELS.standard);
 
   return {
     compressionProfile: compressionProfile,
@@ -118,15 +116,15 @@ const resolveCompressionLevels = (source?: CompressionSettingsSource | null) => 
     rvzCompressionLevel: getOptionalCompressionLevel(
       rvzCodecSetting.level ?? settings.rvzCompressionLevel,
       compressionManager.getCompressionProfileLevel(compressionProfile, rvzCodec),
-      rvzLevelMin,
-      rvzLevelMax,
+      rvzLevels.min,
+      rvzLevels.max,
     ),
     sevenZipCodec: sevenZipCodec,
     sevenZipLevel: getOptionalCompressionLevel(
       sevenZipCodecSetting.level ?? settings.sevenZipLevel,
-      compressionManager.getCompressionProfileLevel(compressionProfile, sevenZipCodec, "7z"),
-      sevenZipLevelMin,
-      sevenZipLevelMax,
+      compressionManager.getCompressionProfileLevel(compressionProfile, sevenZipCodec),
+      sevenZipLevels.min,
+      sevenZipLevels.max,
     ),
     z3dsCompressionLevel:
       settings.z3dsCompressionLevel === "default"
@@ -134,8 +132,8 @@ const resolveCompressionLevels = (source?: CompressionSettingsSource | null) => 
         : getOptionalCompressionLevel(
             settings.z3dsCompressionLevel,
             compressionManager.getCompressionProfileLevel(compressionProfile, COMPRESSION_DEFAULTS.z3dsCodec),
-            z3dsLevelMin,
-            z3dsLevelMax,
+            z3dsLevels.min,
+            z3dsLevels.max,
           ),
     zipCodec: zipCodec,
     zipLevel:
@@ -143,9 +141,9 @@ const resolveCompressionLevels = (source?: CompressionSettingsSource | null) => 
         ? COMPRESSION_PROFILE_LEVELS.standard.max
         : getOptionalCompressionLevel(
             zipCodecSetting.level ?? settings.zipLevel,
-            compressionManager.getCompressionProfileLevel(compressionProfile, zipCodec, "zip"),
-            zipLevelMin,
-            zipLevelMax,
+            compressionManager.getCompressionProfileLevel(compressionProfile, zipCodec),
+            zipLevels.min,
+            zipLevels.max,
           ),
   };
 };

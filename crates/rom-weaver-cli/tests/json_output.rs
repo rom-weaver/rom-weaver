@@ -15,6 +15,32 @@ fn command() -> Command {
 }
 
 #[test]
+fn man_install_logs_a_json_diagnostic_only_when_verbose() {
+    let temp = TempDir::new().expect("temp directory");
+    for (flags, logs) in [
+        (&[][..], false),
+        (&["-v"][..], true),
+        (&["-vv"][..], true),
+        (&["--quiet"][..], false),
+    ] {
+        let output = command()
+            .args(["man", "checksum", "--install", "--json", "--man-dir"])
+            .arg(temp.path())
+            .args(flags)
+            .assert()
+            .success()
+            .get_output()
+            .clone();
+        let stderr = String::from_utf8(output.stderr).expect("utf8");
+        assert_eq!(
+            stderr.contains("installed 1 man page to"),
+            logs,
+            "{flags:?}: {stderr}"
+        );
+    }
+}
+
+#[test]
 fn json_is_one_complete_document_with_optional_stderr_progress() {
     let temp = TempDir::new().expect("temp directory");
     let input = temp.child("game.bin");

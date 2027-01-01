@@ -27,7 +27,7 @@ use crate::yay0::{YAY0_MAGIC, decode_yay0};
 
 const PMSR_MAGIC: &[u8; 4] = b"PMSR";
 const PMSR_HEADER_SIZE: usize = 8;
-const PMSR_IO_BUFFER_SIZE: usize = 64 * 1024;
+const PMSR_IO_BUFFER_SIZE: usize = 65_536;
 const CREATE_SCAN_CHUNK_BYTES: usize = 4 * 1024 * 1024;
 const PAPER_MARIO_USA10_CRC32: u32 = 0xA7F5CD7E;
 const PAPER_MARIO_USA10_FILE_SIZE: u64 = 41_943_040;

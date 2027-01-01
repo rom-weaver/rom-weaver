@@ -95,7 +95,9 @@ test("diff runs retain config and baseline and broad runs omit diff filter", () 
 });
 
 test("broad mutation sharding is explicit and invalid shards fail", () => {
-  assert.ok(mutationArgs({ output: "out", shard: "1/16" }).includes("1/16"));
+  const sharded = mutationArgs({ output: "out", shard: "1/16" });
+  assert.ok(sharded.includes("1/16"));
+  assert.equal(sharded[sharded.indexOf("--sharding") + 1], "round-robin");
   assert.throws(() => mutationArgs({ output: "out", shard: "16/16" }), /shard/);
   assert.throws(() => mutationArgs({ output: "out", shard: "17/16" }), /exceeds/);
 });

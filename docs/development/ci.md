@@ -1025,7 +1025,7 @@ The independent signals below target plausible incorrect implementations and cha
 
 `quality-deep.yml` runs nightly and by dispatch, with independent jobs and timeouts. They are a 98-shard broad mutation sweep split over seven nights (one or more selected shards on dispatch), 15-minute-per-target fuzzing, native sanitizers, Miri, Kani, 256-case Rust patch/container properties, and a separate production-WASM browser lifecycle/resource lane. The lanes other than mutation run on Thursday. Ordinary Rust property tests default to 32 cases.
 
-`plan-mutation` (`scripts/quality-deep-plan.mjs`) gives each night every seventh shard, 14 in all, and expands `mutation_shard=all` into all 98. The night comes from the date, so a skipped run is not made up until the next week. Manual dispatch accepts a single `i/n` shard or shard indices like `1,3,4,5`.
+`plan-mutation` (`scripts/quality-deep-plan.mjs`) gives each night every seventh shard, 14 in all, and expands `mutation_shard=all` into all 98. The night comes from the date, so a skipped run is not made up until the next week. Manual dispatch accepts a single `i/n` shard or shard indices like `1,3,4,5`. Both Rust mutation lanes deal mutants to shards one at a time (`--sharding round-robin`), so no shard gets a whole slow crate.
 
 Each `mutation-sweep` job has a 360-minute timeout, with up to 20 running at once. All 14 of a night start together. The slowest needs most of the 3 hours before 6 AM. It sets `QUALITY_MUTATION_JOBS=1` for one `cargo-mutants` worker per 4-core runner. One worker prevents CPU and memory starvation.
 

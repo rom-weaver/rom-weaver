@@ -229,6 +229,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  // Writes a settings save that the throttle still holds. Otherwise it lands in the next test.
+  window.dispatchEvent(new Event("pagehide"));
   vi.restoreAllMocks();
 });
 

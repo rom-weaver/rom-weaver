@@ -770,6 +770,14 @@ unsafe extern "C" {
     fn __sanitizer_purge_allocator();
 }
 
+/// ASan settings for this target. The default 256 MiB quarantine of freed memory took a 15-minute
+/// run past the 1 GiB limit. One input frees about 50 MiB on average, so 128 MiB still holds the
+/// blocks of the last two or so for use-after-free detection.
+#[unsafe(no_mangle)]
+pub extern "C" fn __asan_default_options() -> *const std::ffi::c_char {
+    c"quarantine_size_mb=128".as_ptr()
+}
+
 /// Inputs between allocator purges. AddressSanitizer (ASan) keeps freed memory in its quarantine.
 /// That memory counts toward the fuzzer's 1 GiB resident set size (RSS) limit. Purging releases
 /// it, so a PlayStation 2 card or large save cannot exceed the limit.

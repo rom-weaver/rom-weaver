@@ -7,32 +7,31 @@ const collectCodecString = (candidate: string, push: PushCodecEntry) => {
   for (const entry of candidate.split(/[,+]/)) push(entry);
 };
 
-const getCodecObjectEntry = (name: string, value: unknown): string | null => {
-  if (!name || value == null || value === false) return null;
+/** The codec list entry for one `name: level` pair; empty when the value turns the codec off or is not a level. */
+const getCodecObjectEntry = (name: string, value: unknown): string => {
+  if (!name) return "";
   if (value === true) return name;
-  if (typeof value === "number") return Number.isFinite(value) ? `${name}:${Math.floor(value)}` : null;
-  if (typeof value !== "string") return null;
+  if (typeof value === "number") return Number.isFinite(value) ? `${name}:${Math.floor(value)}` : "";
+  if (typeof value !== "string") return "";
   const normalized = value.trim();
-  if (!normalized || normalized === "0" || normalized.toLowerCase() === "false") return null;
+  if (!normalized || normalized === "0" || normalized.toLowerCase() === "false") return "";
   return normalized.toLowerCase() === "true" ? name : `${name}:${normalized}`;
 };
 
 const collectCodecObject = (candidate: Record<string, unknown>, push: PushCodecEntry) => {
   for (const [codecName, codecValue] of Object.entries(candidate)) {
-    const name = codecName.trim();
-    const entry = getCodecObjectEntry(name, codecValue);
-    if (entry) push(entry);
+    push(getCodecObjectEntry(codecName.trim(), codecValue));
   }
 };
 
 const collectCodecValue = (candidate: unknown, push: PushCodecEntry): void => {
   if (candidate == null) return;
-  if (Array.isArray(candidate)) {
-    for (const entry of candidate) collectCodecValue(entry, push);
-    return;
-  }
   if (typeof candidate === "string") {
     collectCodecString(candidate, push);
+    return;
+  }
+  if (Array.isArray(candidate)) {
+    for (const entry of candidate) collectCodecValue(entry, push);
     return;
   }
   if (typeof candidate === "number") {
@@ -57,10 +56,7 @@ const normalizeCodecEntries = (value: unknown): string[] => {
 };
 
 const normalizeCompressionLevelProfile = (value: unknown): string | null => {
-  const normalized = String(value || "")
-    .trim()
-    .toLowerCase();
-  if (!normalized) return null;
+  const normalized = String(value).trim().toLowerCase();
   return isCompressionLevelProfile(normalized) ? normalized : null;
 };
 
