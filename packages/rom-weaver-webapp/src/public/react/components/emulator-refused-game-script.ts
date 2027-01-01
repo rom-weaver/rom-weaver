@@ -1,15 +1,18 @@
-/** FCEUmm and Mupen64Plus. With these, the empty core that follows a refused game crashes the whole page. */
-const CORES_THAT_CRASH_EMPTY: ReadonlySet<string> = new Set(["n64", "nes"]);
+import { PS2_CORE } from "./emulatorjs.ts";
+
+/** These cores say in their own way that they refused a game. */
+const CORES_WITH_OWN_REPORT: ReadonlySet<string> = new Set(["3ds", "dolphin", PS2_CORE]);
 
 /**
- * Fails the start of a game that the core refuses. RetroArch goes on with an empty core, and the page crashes when
- * EmulatorJS asks it for its options or resets its cheats.
+ * Fails the start of a game that the core refuses. RetroArch goes on with an empty core and a black picture. With
+ * FCEUmm and Mupen64Plus, the page also crashes when EmulatorJS asks that core for its options or resets its cheats.
  *
  * It MUST run after the core log script, whose `EJS_Runtime` hook it keeps, and before `loader.js`.
  */
 const createRefusedGameScript = (core: string) =>
-  CORES_THAT_CRASH_EMPTY.has(core)
-    ? `
+  CORES_WITH_OWN_REPORT.has(core)
+    ? ""
+    : `
       (() => {
         const refusal = /\\[ERROR\\] \\[Content\\]:? Failed to load content/;
         const previous = Object.getOwnPropertyDescriptor(window, "EJS_Runtime");
@@ -62,7 +65,6 @@ const createRefusedGameScript = (core: string) =>
             if (typeof runtime === "function") runtime = startCore(runtime);
           },
         });
-      })();`
-    : "";
+      })();`;
 
 export { createRefusedGameScript };

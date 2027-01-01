@@ -81,6 +81,7 @@ test.each([
   // Without an early end, these two crash the whole page.
   ["nes", "broken.nes", /Not an iNES file[\s\S]*Failed to load content/],
   ["n64", "broken.z64", /Failed to load content/],
+  ["psx", "broken.bin", /invalid CD image[\s\S]*Failed to load content/],
   ["dolphin", "broken.iso", /Could not boot[\s\S]*Failed to load content/],
   ["3ds", "broken.3ds", /SET_MESSAGE: Failed to load ROM/],
   [PS2_CORE, "broken-ps2.iso", /Failed to get ELF name/],
