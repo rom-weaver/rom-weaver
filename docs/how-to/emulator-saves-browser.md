@@ -8,6 +8,7 @@ Saves stay in this browser unless you export or sync them. To change what is ins
 ## Table of contents
 
 - [Save and load your place](#save-and-load-your-place)
+- [Go back to a game you left](#go-back-to-a-game-you-left)
 - [Start a hack with the original game's save](#start-a-hack-with-the-original-games-save)
 - [Load a save from another emulator](#load-a-save-from-another-emulator)
 - [Export and restore a save](#export-and-restore-a-save)
@@ -34,7 +35,7 @@ In **Save states**:
 
 - Select a slot's name to replace, download, or delete it. For an empty slot, **Save here next** makes the next **Save** write there.
 - Pick the picture size from the list above the slots.
-- **Where you stopped** holds the place that the last **Stop** kept.
+- **Where you stopped** holds the place that the last **Stop** kept. **Where you left off** holds one that was [kept automatically](#go-back-to-a-game-you-left).
 - **Load a state file** loads a downloaded state.
 - To get a file from **Save** instead, set **When you save a state** to **Download**.
 
@@ -57,6 +58,29 @@ Each save uses the ROM's SHA-1 checksum as its identity. The record also stores 
 The card above the player shows the game's title, or its file name if unidentified. Open **Properties** on it for the complete SHA-1, or the save ID of a disc. **Saves & storage** shows the same value as a ROM fingerprint. You only need these values when you troubleshoot a save mismatch.
 
 While the game is stopped, **Load** and **Menu** still open. Picking a state or a save there starts the game with it.
+
+## Go back to a game you left
+
+ROM Weaver keeps your place when you leave a running game without **Stop**. To go back to it:
+
+1. Load the same ROM in the Emulator. **Where you left off** shows when the place was kept.
+2. Select **Resume**. Or select **Start from the beginning** to start the game from its in-game save.
+
+ROM Weaver keeps your place when you hide or close the tab, open another page, or choose another ROM. It also does so about once a minute while you play, and soon after you save inside the game. If the browser closes the page without warning, you can thus lose about a minute. A large save state, such as a Nintendo 64 one, is kept less often. A game that ran for less than about ten seconds keeps no place.
+
+Some systems have limits:
+
+- **PSP, Nintendo 3DS, GameCube, and Wii:** the place is kept only as you leave, and only on a computer. On a phone or tablet, select **Stop** before you leave.
+- **GameCube and Wii:** the place takes a few seconds to store after you hide the tab. Before you close the tab, select **Stop**.
+- **PlayStation 2:** there are no save states, so save inside the game.
+
+If you start from the beginning, the place you did not use stays. Find it in **Save states** as **Before you started over**. It stays until you start over again from a newer place.
+
+If the in-game save is newer than the place, the Emulator says so. Start from the beginning to use that save. If you select **Resume**, what you save next goes to a [conflicting copy](#fix-a-conflicting-or-unreadable-save), so the newer save stays.
+
+An update of ROM Weaver can change the emulator. A place from before may then not open, and the Emulator warns you. The in-game save still works.
+
+To turn this off, open **Menu**, then **Save states**, and turn off **Keep my place automatically**. **Stop** still keeps your place. Places are not kept while [save storage is off](#disable-save-storage), and a backup or sync does not include them.
 
 ## Start a hack with the original game's save
 
@@ -120,7 +144,7 @@ Restore the save in a browser that has the same ROM:
 
 **Saves & storage** also accepts the older uncompressed JSON export.
 
-A game that holds only the place from **Stop** shows as **Where you stopped**. It has no backup.
+A game that holds only a kept place shows as **Where you stopped**. It has no backup.
 
 You can also drop an exported ZIP or JSON file on any page. **Saves & storage** opens with the file ready to import; select **Import** to restore it. If the drop also holds ROMs, those are opened first.
 
@@ -181,7 +205,7 @@ Sync copies in-game saves, save states, and emulator settings to `rom-weaver-syn
 - A save made here is sent as it is stored. A settings change is sent three seconds after the last change.
 - **Sync now** covers your settings and every game with a save on this device. A game you have not played here gets its saves when you first start it.
 - If both this device and the server changed, nothing is written until you choose. You are asked when you start a game or select **Sync now**. The other one stays on the server, in a file with `conflict` in its name, such as `psp-memory-stick.conflict-YYYYMMDD-HHmmss.zip`.
-- If a newer in-game save arrives, or you import or edit one, after you stop a game, **Resume** keeps what you save next as a conflicting copy on this device. PlayStation saves go to the newer memory card instead.
+- If a newer in-game save arrives, or you import or edit one, after you stop or leave a game, **Resume** keeps what you save next as a conflicting copy on this device. PlayStation saves go to the newer memory card instead.
 - Deleting one save state here keeps the server's copy, and it stays deleted here. Deleting all of a game's saves here restores the server's copies on its next start.
 
 Do the same on each device. Turn sync on after entering the password, because a new tab asks for it again.
@@ -193,7 +217,7 @@ Besides those methods, the server must allow `GET` and `PUT` with CORS. Sync als
 1. Open **Saves & storage**.
 2. Clear **Store emulator saves on this device**.
 
-New save states and SRAM are not stored while this setting is off. The Emulator warns about it beside the game. The player menu does not offer stored saves or save states then. Existing saves remain in **Saves & storage** until you delete them.
+New save states, places, and SRAM are not stored while this setting is off. The Emulator warns about it beside the game. The player menu does not offer stored saves or save states then. Existing saves remain in **Saves & storage** until you delete them.
 
 Use the **Delete** action in **Saves & storage** to remove one game's saves. It asks first, and you can select **Export** in that question to keep a copy. Use your browser's site-data controls to remove all ROM Weaver data.
 

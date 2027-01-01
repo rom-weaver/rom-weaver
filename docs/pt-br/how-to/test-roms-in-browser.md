@@ -94,9 +94,9 @@ Um backup só substitui o save do jogo se contiver um. Se contiver apenas save s
 
 Selecione **Ampliar** na barra do player para entrar em tela cheia, e **Sair** para sair. Com um mouse, a barra flutua sobre a imagem e se esconde após 3 segundos sem movimento. No iPhone e no iPad, o botão usa um player de toda a viewport; o Safari não oferece tela cheia para esse tipo de conteúdo. Um player estreito mostra menos botões; as outras ações ficam em **Menu**.
 
-Selecione **Escolher outra ROM** para substituir o jogo atual. Selecione **Parar** na barra do player para parar o jogo. O ROM Weaver guarda sua posição e o save do jogo e mantém a ROM: selecione **Continuar** para voltar ao mesmo ponto ou **Começar do início** para reiniciar o jogo. Depois de recarregar ou fechar a página, adicione a mesma ROM para ter **Continuar** de novo.
+Selecione **Escolher outra ROM** para substituir o jogo atual. Selecione **Parar** na barra do player para parar o jogo. O ROM Weaver guarda sua posição e o save do jogo e mantém a ROM: selecione **Continuar** para voltar ao mesmo ponto ou **Começar do início** para reiniciar o jogo. Depois de recarregar ou fechar a página, adicione a mesma ROM para ter **Continuar** de novo. **Continuar** também aparece se você sair de um jogo em andamento sem **Parar**, por exemplo ao fechar a aba.
 
-Um jogo pausado com mais de 128 MiB, como uma imagem de disco, fecha quando outra ação começa, por exemplo Aplicar ou Compactar. Ele também fecha se você adicionar mais de 1 GiB de arquivos de uma vez em outra página. Um aviso nas outras páginas alerta enquanto esse jogo está pausado. O save do jogo é mantido, mas o progresso desde o último salvamento se perde; carregue o jogo de novo para continuar.
+Um jogo pausado com mais de 128 MiB, como uma imagem de disco, fecha quando outra ação começa, por exemplo Aplicar ou Compactar. Ele também fecha se você adicionar mais de 1 GiB de arquivos de uma vez em outra página. Um aviso nas outras páginas alerta enquanto esse jogo está pausado. O save do jogo é mantido e, na maioria dos sistemas, sua posição também. Caso contrário, o progresso desde o último salvamento se perde; carregue o jogo de novo para continuar.
 
 ## MSU-1, servidores e armazenamento
 

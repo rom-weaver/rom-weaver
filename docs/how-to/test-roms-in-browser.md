@@ -171,11 +171,13 @@ Select **Stop** in the player bar to stop the game. ROM Weaver stores your place
 - Select **Resume** to return to the same place.
 - Select **Start from the beginning** to start the game again.
 
-After you reload or close the page, add the same ROM to get **Resume** back. The next **Stop** replaces the stored place. A system without save states offers only **Start from the beginning**. Select **Stop** again on a stopped game, and confirm, to close it.
+After you reload or close the page, add the same ROM to get **Resume** back. A system without save states offers only **Start from the beginning**. Select **Stop** again on a stopped game, and confirm, to close it.
+
+You also get **Resume** back when you leave a game without **Stop**. See [Go back to a game you left](emulator-saves-browser.md#go-back-to-a-game-you-left).
 
 The game pauses when you leave the Emulator page or hide the browser tab. It resumes when you return.
 
-A paused game larger than 128 MiB, such as a disc image, closes when another action starts, for example Apply or Compress. It also closes when you add more than 1 GiB of files at once on another page. This frees memory for that work. A banner on the other pages warns while such a game is paused. ROM Weaver stores the game's in-game save when it pauses, but progress since the last in-game save is lost. Load the game again to continue.
+A paused game larger than 128 MiB, such as a disc image, closes when another action starts, for example Apply or Compress. It also closes when you add more than 1 GiB of files at once on another page. This frees memory for that work. A banner on the other pages warns while such a game is paused. ROM Weaver stores the game's in-game save when it pauses, and your place too if [it keeps places for that system](emulator-saves-browser.md#go-back-to-a-game-you-left). Otherwise, progress since the last in-game save is lost. Load the game again to continue.
 
 ## Console notes
 

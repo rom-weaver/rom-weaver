@@ -94,9 +94,9 @@ Cadangan mengganti save dalam gim hanya jika berisi save tersebut; jika hanya be
 
 Pilih **Full** di bilah pemutar untuk masuk layar penuh, dan **Exit** untuk keluar. Dengan mouse, bilahnya melayang di atas gambar dan tersembunyi setelah 3 detik tanpa gerakan. Di iPhone dan iPad, tombol itu memakai pemutar selayar jendela karena Safari tidak menawarkan layar penuh untuk konten jenis ini. Pemutar sempit menampilkan lebih sedikit tombol; aksi lain ada di **Menu**.
 
-Pilih **Choose another ROM** untuk mengganti gim saat ini. Pilih **Stop** di bilah pemutar untuk menghentikan gim. ROM Weaver menyimpan posisi dan save dalam gim, serta mempertahankan ROM: pilih **Resume** untuk kembali ke posisi yang sama atau **Start from the beginning** untuk memulai ulang. Setelah memuat ulang atau menutup halaman, tambahkan ROM yang sama untuk mendapatkan **Resume** lagi.
+Pilih **Choose another ROM** untuk mengganti gim saat ini. Pilih **Stop** di bilah pemutar untuk menghentikan gim. ROM Weaver menyimpan posisi dan save dalam gim, serta mempertahankan ROM: pilih **Resume** untuk kembali ke posisi yang sama atau **Start from the beginning** untuk memulai ulang. Setelah memuat ulang atau menutup halaman, tambahkan ROM yang sama untuk mendapatkan **Resume** lagi. **Resume** juga muncul jika Anda meninggalkan gim yang berjalan tanpa **Stop**, misalnya dengan menutup tab.
 
-Gim terjeda yang lebih besar dari 128 MiB, seperti citra cakram, ditutup saat aksi lain dimulai, misalnya **Terapkan** atau **Kompres**. Gim itu juga ditutup jika Anda menambahkan lebih dari 1 GiB berkas sekaligus di halaman lain. Peringatan di halaman lain muncul saat gim seperti itu terjeda. Save dalam gim dipertahankan, tetapi kemajuan sejak penyimpanan terakhir hilang; muat gim lagi untuk melanjutkan.
+Gim terjeda yang lebih besar dari 128 MiB, seperti citra cakram, ditutup saat aksi lain dimulai, misalnya **Terapkan** atau **Kompres**. Gim itu juga ditutup jika Anda menambahkan lebih dari 1 GiB berkas sekaligus di halaman lain. Peringatan di halaman lain muncul saat gim seperti itu terjeda. Save dalam gim dipertahankan, begitu juga posisi Anda di sebagian besar sistem. Jika tidak, kemajuan sejak penyimpanan terakhir hilang; muat gim lagi untuk melanjutkan.
 
 ## MSU-1, server, dan penyimpanan
 
