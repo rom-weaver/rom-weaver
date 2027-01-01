@@ -11,6 +11,7 @@ import { EmulatorTestView } from "../../src/public/react/emulator-test-view.tsx"
 import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
 import { deleteEmulatorSave, listEmulatorSaves } from "../../src/storage/browser/emulator-saves.ts";
 import { expectPicture } from "./emulator-picture.js";
+import { currentPlayer, expectResumeReturnsToPlace, reachPlace, stopGame } from "./emulator-stop-place.js";
 import { selectFileInputs } from "./patcher-test-shared.js";
 import { sha1Hex } from "../wasm/test-helpers.mjs";
 
@@ -18,8 +19,6 @@ import { sha1Hex } from "../wasm/test-helpers.mjs";
 // pinned, hash-checked copies from scripts/ci/emulator-fixtures.json into vendor/test-roms/.
 const BOOT_TIMEOUT_MS = 150_000;
 const CASE_TIMEOUT_MS = 180_000;
-
-const currentPlayer = () => document.querySelector("#emulator-test-player iframe")?.contentWindow;
 
 const readFixture = async (name) => {
   const base64 = await server.commands.readFile(`vendor/test-roms/${name}`, "base64").catch((error) => {
@@ -152,9 +151,13 @@ const SYSTEMS = [
   },
 ];
 
-afterEach(async () => {
+const closeGame = () => {
   cleanup();
   for (const { id } of getEmulatorSessionState().entries) disposeEntry(id);
+};
+
+afterEach(async () => {
+  closeGame();
   localStorage.removeItem(PAD_PREFERENCES_KEY);
   for (const { gameId } of await listEmulatorSaves()) await deleteEmulatorSave(gameId);
 });
@@ -205,6 +208,28 @@ test.each(SYSTEMS)(
 
     expect(screen.queryByRole("alert")?.textContent).toBeUndefined();
     expect(errors).toEqual([]);
+  },
+  CASE_TIMEOUT_MS,
+);
+
+test.each(SYSTEMS)(
+  "Resume returns to the place where Stop left a $core game",
+  async ({ file, playName }) => {
+    const rom = await readGameRom(file, playName);
+    const openGame = () => {
+      mountTestView();
+      selectFileInputs(document.getElementById("emulator-test-file-input"), [rom]);
+    };
+    openGame();
+    await startRunning();
+    await reachPlace();
+    const { checksum } = getEmulatorSessionState().entries[0];
+    await stopGame();
+    const reopen = () => {
+      closeGame();
+      openGame();
+    };
+    await expectResumeReturnsToPlace(checksum, { reopen, timeout: BOOT_TIMEOUT_MS });
   },
   CASE_TIMEOUT_MS,
 );
