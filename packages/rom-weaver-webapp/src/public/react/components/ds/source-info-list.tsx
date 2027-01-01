@@ -91,12 +91,13 @@ type SourceInfoExpectedChecks = {
 
 const EXPECTED_CHECK_LABELS: Record<string, string> = { crc32: "CRC32", md5: "MD5", sha1: "SHA-1" };
 
-/** The checksums a drawer holds, by name, such as "CRC32 · MD5 · SHA-1". The closed header shows them. */
+/** The checksums a drawer holds, by name, such as "CRC32 · MD5 · SHA-1". The closed header shows them, and each dot
+ * stays with the name after it, so a name that wraps out of sight takes its dot along. */
 const checksumNames = (has: (algorithm: string, label: string) => boolean): string | undefined =>
   Object.entries(EXPECTED_CHECK_LABELS)
     .filter(([algorithm, label]) => has(algorithm, label))
     .map(([, label]) => label)
-    .join(" · ") || undefined;
+    .join(" ·\u00a0") || undefined;
 
 const expectedRowMark = (expected: string, computed: string | undefined): "bad" | "ok" | undefined => {
   const actual = (computed || "").trim().toLowerCase();

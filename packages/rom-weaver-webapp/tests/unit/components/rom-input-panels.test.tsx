@@ -151,7 +151,7 @@ describe("RomInputPanels view detail", () => {
         </RomWeaverSettingsProvider>,
       ).container.querySelector(".cks-head");
     const contents = (props: Parameters<typeof RomInputPanels>[0]) =>
-      heading(props)?.querySelector(".cks-contents")?.textContent?.trim();
+      heading(props)?.querySelector(".cks-contents")?.textContent?.replaceAll("\u00a0", " ").trim();
 
     const closed = { info: { bytes: 4, checksums: { crc32, md5, sha1 }, open: false } };
     expect(contents(closed)).toBe("CRC32 · MD5 · SHA-1");
