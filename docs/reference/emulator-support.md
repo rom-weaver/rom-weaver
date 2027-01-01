@@ -102,7 +102,7 @@ How each system stores in-game saves and states in the browser:
 | GameCube | Per-region `.gci` card folder (no recent-saves list); drop `.gci`, `.gcs`, `.sav`, `.gcp`, or Dolphin `MemoryCardA*.raw` / `MemoryCardB*.raw` | 9 browser slots + compressed stop place | Supported |
 | PlayStation 2 (PS2) | One shared 8 MiB memory card for all games (no recent-saves list); drop `.ps2`, `.psu`, `.max`, `.cbs` | Stop place only, no slots | Not supported |
 | PlayStation Portable (PSP) | One shared memory stick folder (no recent-saves list); single save files cannot be dropped | 9 browser slots + stop place | Supported |
-| Nintendo 3DS | Folder-based saves (not listed in **Saves & storage**; cannot drop single save files) | 9 browser slots + stop place, but the core does not load them yet | Supported |
+| Nintendo 3DS | Folder-based saves (not listed in **Saves & storage**; cannot drop single save files) | 9 browser slots + stop place | Supported |
 | Nintendo Wii | Console storage folders; saves cannot be loaded or imported | 9 browser slots + compressed stop place | Supported |
 | Atari 2600, Atari 7800, Atari Lynx | No in-game save files | 9 browser slots + stop place | Supported |
 

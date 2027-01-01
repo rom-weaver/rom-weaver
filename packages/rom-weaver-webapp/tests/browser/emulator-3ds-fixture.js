@@ -28,10 +28,15 @@ const DRAW_TOP_SCREEN = [
   SPIN,
 ];
 
+const HEADER_3DSX = 0x2c;
+const RELOC_HEADER_3DSX = 8;
+/** Where the code starts in the file that `build3dsxTestProgram` returns. */
+export const N3DSX_PROGRAM_START = HEADER_3DSX + RELOC_HEADER_3DSX * 3;
+
 /** A 3DSX homebrew: header, three empty relocation headers, then code, rodata and data. */
 export const build3dsxTestProgram = () => {
-  const headerSize = 0x2c;
-  const relocHeaderSize = 8;
+  const headerSize = HEADER_3DSX;
+  const relocHeaderSize = RELOC_HEADER_3DSX;
   const codeSize = DRAW_TOP_SCREEN.length * 4;
   const segmentSize = 4;
   const bytes = new Uint8Array(headerSize + relocHeaderSize * 3 + codeSize + segmentSize * 2);

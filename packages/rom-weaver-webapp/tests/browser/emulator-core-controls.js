@@ -118,7 +118,7 @@ export const testCoreControls = (cases, bootTimeoutMs) =>
       expect(within(view).queryByRole("button", { hidden: true, name: "Resume" }), view.textContent).not.toBeNull();
       expect(currentPlayer()).toBeFalsy();
 
-      // Each of these compresses its state. GameCube and PS2 have tests of their own.
+      // Each of these compresses its state, and has a test of its own.
       if (COMPRESSED_STATES.has(core)) return;
       const reopen = () => {
         closeGame();
