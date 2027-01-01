@@ -45,8 +45,8 @@ const waitUntil = async (read, isDone, label, timeoutMs = 60_000) => {
   }
 };
 
-/** The places that a leaving page wrote and no page has read since. */
-const leftPlaces = (page) =>
+/** When the newest place was kept. A closing page leaves it beside the game's record, or still moves it there. */
+const newestPlaceTime = (page) =>
   page.evaluate(
     () =>
       new Promise((resolve, reject) => {
@@ -54,11 +54,13 @@ const leftPlaces = (page) =>
         opening.onerror = () => reject(opening.error);
         opening.onsuccess = () => {
           const database = opening.result;
-          const keys = database.transaction("state-slots").objectStore("state-slots").getAllKeys();
-          keys.onerror = () => reject(keys.error);
-          keys.onsuccess = () => {
+          const transaction = database.transaction(["games", "state-slots"]);
+          const records = transaction.objectStore("games").getAll();
+          const states = transaction.objectStore("state-slots").getAll();
+          transaction.onabort = () => reject(transaction.error);
+          transaction.oncomplete = () => {
             database.close();
-            resolve(keys.result.filter((key) => String(key).endsWith("/left")));
+            resolve(Math.max(0, ...[...records.result, ...states.result].map(({ stop }) => stop?.savedAt ?? 0)));
           };
         };
       }),
@@ -141,19 +143,16 @@ export const runLeftGameJourney = async (createContext, baseUrl) => {
       "frames counted before the close",
       120_000,
     );
-    // The running page also stores places on its own, and reads them back at once.
-    await waitUntil(
-      () => leftPlaces(watcher),
-      (places) => places.length === 0,
-      "left places of the running page",
-    );
+    const closedAt = Date.now();
     const closed = first.waitForEvent("close");
     await first.close({ runBeforeUnload: true });
     await closed;
+    // The running page also stores places on its own, but all of those are older.
     await waitUntil(
-      () => leftPlaces(watcher),
-      (places) => places.length === 1,
-      "left places after the close",
+      () => newestPlaceTime(watcher),
+      (keptAt) => keptAt >= closedAt,
+      `the place of a tab closed at ${closedAt}`,
+      10_000,
     );
     await watcher.close();
 
