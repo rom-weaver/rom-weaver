@@ -281,7 +281,6 @@ type CompressionExtractInput = {
   companionFiles?: File[];
   entries: string[];
   format?: string;
-  outputName?: string;
   options?: CompressionWorkflowOptions;
   /** Extract the whole container as a single recursive descent (the Rust core resolves one payload
    * per nested level via the interactive selection callback), ignoring `entries`. Returns the bottom

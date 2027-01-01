@@ -100,7 +100,6 @@ vi.mock("../../src/platform/browser/workflow-runtime-helpers.ts", () => ({
   normalizeEntryPath: (path: string) => path.replace(/\\/gu, "/"),
   normalizeRomSpecificEntryNameForSource: (entry: string, _staged: string, source: string) =>
     entry.replace(/^staged-/u, "").replace(/^[^.]+/u, source.replace(/\.[^.]+$/u, "")),
-  replaceProgressSourceLabel: (progress: unknown) => progress,
   toLevelProfile: (level: unknown) => level,
   uniqueNonEmptyStrings: (values: string[]) => [...new Set(values.filter(Boolean))],
   withCodecLevel: (codec: unknown, level: unknown) =>
@@ -119,9 +118,7 @@ vi.mock("../../src/platform/browser/workflow-runtime-vfs-cleanup.ts", () => ({
     `/work/fallback/${name}`,
   ],
   readTextFromBrowserVfs: vi.fn(async () => 'FILE "track.bin" BINARY'),
-  selectPreferredExtractedFile: vi.fn(async ({ emittedFiles }: { emittedFiles: unknown[] }) => emittedFiles[0]),
   sumBrowserVfsPathBytes: vi.fn(async (paths: string[]) => paths.length * 10),
-  waitForBrowserVfsPath: vi.fn(async () => true),
   writeTextToBrowserVfs: vi.fn(async () => undefined),
 }));
 
