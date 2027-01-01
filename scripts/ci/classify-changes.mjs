@@ -58,6 +58,7 @@ export const REPO_LINT_CI_HELPERS = new Set([
 // request. Their tests MUST run in `repo-lint` without webapp dependencies;
 // `classify-changes.test.mjs` checks that its test step lists every one.
 export const ROOT_LEAF_SCRIPTS = [
+  "bench-browser-compare",
   "bench-disc-tools",
   "generate-compressed-disc-sample",
   "markdownlint-no-soft-line-breaks",

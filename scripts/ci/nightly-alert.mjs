@@ -2,8 +2,9 @@
 
 // Keeps one tracking issue in step with the scheduled CI run: a failing nightly opens it or comments
 // on the open one, and a passing nightly comments "recovered" and closes it. A second issue tracks the
-// advisory `Quality signal` jobs the same way, because they never fail the run. The workflow runs this
-// only on the `schedule` event, after the gate and those jobs.
+// advisory `Quality signal` jobs the same way, because they never fail the run. `parity.yml` runs this
+// too, for an issue of its own. Both workflows run this only on the `schedule` event, after the jobs it
+// judges.
 //
 // Required env:
 //   GH_TOKEN            token with issues:write and actions:read
@@ -11,6 +12,8 @@
 //   GITHUB_RUN_ID       the nightly run
 //   GITHUB_SHA          the commit it tested
 //   NEEDS_JSON          the `needs` context of the alert job as JSON; each entry has a `result`
+// Optional env:
+//   ALERT_WORKFLOW      the workflow file that runs this: `ci.yml` (the default) or `parity.yml`
 
 import process from "node:process";
 import { pathToFileURL } from "node:url";
@@ -22,7 +25,6 @@ import { createGitHubApi } from "./github-api.mjs";
 export const ALERT_TITLE = "Nightly CI is failing on main";
 export const ALERT_AUTHOR = "github-actions[bot]";
 export const ALERT_LABEL = "nightly-ci-failure";
-const WORKFLOW_FILE = "ci.yml";
 const LABEL_COLOR = "d73a4a";
 const LABEL_DESCRIPTION = "Opened and closed by the scheduled CI run";
 
@@ -116,6 +118,24 @@ const ADVISORY_TRACKER = {
   recovery: (run) => `Recovered: the advisory quality jobs in the scheduled CI run passed.\n\n${runLine(run)}`,
 };
 
+export const PARITY_TITLE = "Nightly parity or performance checks are failing on main";
+export const PARITY_LABEL = "nightly-parity-failure";
+const PARITY_TRACKER = {
+  title: PARITY_TITLE,
+  label: PARITY_LABEL,
+  labelDescription: "Opened and closed by the scheduled parity and performance run",
+  opening: (run) =>
+    `The scheduled parity and performance run failed. A slowdown can show on one runner type only, so read the job summary's table and processor first. Later failing nights comment here; the issue closes when a night passes.\n\n${failureText(run)}`,
+  failure: failureText,
+  recovery: (run) => `Recovered: the scheduled parity and performance run passed.\n\n${runLine(run)}`,
+};
+
+// Only `ci.yml` has advisory jobs.
+const WORKFLOWS = {
+  "ci.yml": { tracker: NIGHTLY_TRACKER, advisory: true },
+  "parity.yml": { tracker: PARITY_TRACKER, advisory: false },
+};
+
 // A run's jobs are not a bare array, so the `paginate` helper cannot read them. The total is the
 // only reliable page count; a short page is not proof of the last one.
 export async function listRunJobs({ api, repo, runId }) {
@@ -141,9 +161,9 @@ async function listRunJobsOrWarn({ api, repo, runId, warn }) {
 // A re-run of an older scheduled run keeps the `schedule` event, so without this a passing re-run of
 // last week's nightly would close the issue while today's is still red. A re-attempt of the newest
 // run keeps its id and still counts.
-export async function newestNightlyId({ api, repo, branch }) {
+export async function newestNightlyId({ api, repo, branch, workflow = "ci.yml" }) {
   const response = await api(
-    `/repos/${repo}/actions/workflows/${WORKFLOW_FILE}/runs?event=schedule&branch=${encodeURIComponent(branch)}&per_page=1`,
+    `/repos/${repo}/actions/workflows/${workflow}/runs?event=schedule&branch=${encodeURIComponent(branch)}&per_page=1`,
   );
   return response.workflow_runs[0]?.id;
 }
@@ -152,12 +172,15 @@ export async function newestNightlyId({ api, repo, branch }) {
 // is the harmful direction, but never stops a failure from being reported.
 export async function runAlert({ env, api, paginate, warn, notice }) {
   const { GITHUB_REPOSITORY: repo, GITHUB_RUN_ID: runId, GITHUB_SHA: sha, NEEDS_JSON } = env;
+  const workflow = env.ALERT_WORKFLOW ?? "ci.yml";
+  if (!Object.hasOwn(WORKFLOWS, workflow)) throw new Error(`no alert is set up for ${workflow}`);
+  const { tracker, advisory: hasAdvisoryJobs } = WORKFLOWS[workflow];
   const repoUrl = `${env.GITHUB_SERVER_URL ?? "https://github.com"}/${repo}`;
   const outcome = nightlyOutcome(JSON.parse(NEEDS_JSON));
   if (outcome !== "unknown") {
     let newest;
     try {
-      newest = await newestNightlyId({ api, repo, branch: env.GITHUB_REF_NAME ?? "main" });
+      newest = await newestNightlyId({ api, repo, branch: env.GITHUB_REF_NAME ?? "main", workflow });
     } catch (error) {
       if (outcome === "recovered") throw error;
       warn(`finding the newest scheduled run failed; reporting this one: ${error.message}`);
@@ -171,8 +194,8 @@ export async function runAlert({ env, api, paginate, warn, notice }) {
   const run = { runUrl: `${repoUrl}/actions/runs/${runId}`, sha, repoUrl };
   const jobs = outcome === "unknown" ? undefined : await listRunJobsOrWarn({ api, repo, runId, warn });
   const failed = outcome === "failing" && jobs ? failedJobNames(jobs) : [];
-  const summary = await reconcile({ api, paginate, repo, outcome, run, failed, warn });
-  if (!jobs) return `nightly ${outcome}: ${summary}`;
+  const summary = await reconcile({ api, paginate, repo, outcome, run, failed, warn, tracker });
+  if (!jobs || !hasAdvisoryJobs) return `nightly ${outcome}: ${summary}`;
   const advisory = await reconcileAdvisory({ api, paginate, repo, run, jobs, warn });
   return `nightly ${outcome}: ${summary}${advisory ? `; advisory: ${advisory}` : ""}`;
 }

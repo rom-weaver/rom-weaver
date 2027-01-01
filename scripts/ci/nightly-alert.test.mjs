@@ -10,6 +10,8 @@ import {
   ALERT_AUTHOR,
   ALERT_LABEL,
   ALERT_TITLE,
+  PARITY_LABEL,
+  PARITY_TITLE,
   failedJobNames,
   listRunJobs,
   nightlyOutcome,
@@ -21,6 +23,7 @@ const require = createRequire(import.meta.url);
 const { load } = require("js-yaml");
 const ci = load(readFileSync(new URL("../../.github/workflows/ci.yml", import.meta.url), "utf8"));
 const alertJob = ci.jobs["nightly-alert"];
+const parity = load(readFileSync(new URL("../../.github/workflows/parity.yml", import.meta.url), "utf8"));
 
 const repo = "owner/repo";
 const run = {
@@ -242,6 +245,7 @@ async function alert(
     jobsFail = false,
     jobs = [{ name: "Rust (host)", conclusion: "failure" }],
     needs = { gate: { result: gate } },
+    workflow,
   },
 ) {
   const issuesApi = state.api;
@@ -266,6 +270,7 @@ async function alert(
       GITHUB_SHA: run.sha,
       GITHUB_REF_NAME: "main",
       NEEDS_JSON: JSON.stringify(needs),
+      ...(workflow && { ALERT_WORKFLOW: workflow }),
     },
     api,
     paginate: state.paginate,
@@ -291,6 +296,29 @@ test("only the newest scheduled run acts on the issue", async () => {
 
   const newest = fakeGitHub({ issues: [{ number: 7, state: "open", title: ALERT_TITLE }] });
   assert.equal((await alert(newest, { gate: "success", newest: 42 })).line, "nightly recovered: closed #7");
+});
+
+test("the parity workflow keeps an issue of its own", async () => {
+  const state = fakeGitHub({ issues: [{ number: 7, state: "open", title: ALERT_TITLE }] });
+  const night = (result) => ({
+    newest: 42,
+    workflow: "parity.yml",
+    needs: { parity: { result: "success" }, perf: { result: "success" }, "browser-perf": { result } },
+    jobs: [
+      { name: "Browser performance vs latest release", conclusion: "failure" },
+      { name: "Quality signal (x)", conclusion: "failure" },
+    ],
+  });
+  assert.equal((await alert(state, night("failure"))).line, "nightly failing: opened #101");
+  const [nightly, parityIssue] = state.issues;
+  assert.equal(parityIssue.title, PARITY_TITLE);
+  assert.deepEqual(parityIssue.labels, [{ name: PARITY_LABEL }]);
+  assert.match(parityIssue.body, /^- Browser performance vs latest release$/mu);
+  assert.ok(state.calls.some((entry) => entry.includes("/actions/workflows/parity.yml/runs?")));
+
+  assert.equal((await alert(state, night("success"))).line, "nightly recovered: closed #101");
+  assert.equal(nightly.state, "open", "the CI nightly's issue is left alone");
+  await assert.rejects(alert(state, { ...night("failure"), workflow: "other.yml" }), /no alert is set up for other\.yml/u);
 });
 
 test("a failed stale-run lookup still reports a failure but never closes the issue", async () => {
@@ -437,4 +465,16 @@ test("the alert job runs the script with the needs context and a read-only check
   assert.equal(alert.run, "node scripts/ci/nightly-alert.mjs");
   assert.equal(alert.env.NEEDS_JSON, "${{ toJSON(needs) }}");
   assert.equal(alert.env.GH_TOKEN, "${{ github.token }}");
+});
+
+test("the parity workflow's alert follows the same rules and judges every other job", () => {
+  const { "nightly-alert": job, ...judged } = parity.jobs;
+  assert.deepEqual(job.needs, Object.keys(judged));
+  assert.equal(job.if, alertJob.if);
+  assert.deepEqual(job.permissions, alertJob.permissions);
+  for (const [name, { permissions }] of Object.entries(judged)) assert.notEqual(permissions?.issues, "write", name);
+  const [checkout, alert] = job.steps;
+  assert.deepEqual(checkout, alertJob.steps[0]);
+  assert.equal(alert.run, alertJob.steps[1].run);
+  assert.deepEqual(alert.env, { ...alertJob.steps[1].env, ALERT_WORKFLOW: "parity.yml" });
 });

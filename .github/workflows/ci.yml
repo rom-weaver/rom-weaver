@@ -393,6 +393,7 @@ jobs:
       - name: Leaf script tests
         run: >-
           node --test
+          scripts/bench-browser-compare.test.mjs
           scripts/markdownlint-no-soft-line-breaks.test.mjs
           scripts/pre-push.test.mjs
           scripts/quality-deep-plan.test.mjs
@@ -2505,7 +2506,7 @@ jobs:
           key: webapp-bundle-${{ runner.os }}-${{ github.sha }}
 
   # Keeps one issue open while the nightly fails (scripts/ci/nightly-alert.mjs). The gate covers
-  # every job that can fail this workflow's run (parity.yml is separate and does not alert):
+  # every job that can fail this workflow's run (parity.yml has an alert of its own):
   # `security` only warns, and the deploy and advisory quality jobs are `continue-on-error`.
   # `issues: write` is granted to this job only, and the job exists only on the `schedule` event:
   # pull requests, pushes, and manual runs never start a runner for it. It also waits for the
