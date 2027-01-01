@@ -333,4 +333,14 @@ mod tests {
         }
         total
     }
+
+    #[test]
+    fn a_hunk_reader_gives_back_the_whole_hunk() {
+        let data = data();
+        let mut chd = chd(&data);
+        let mut reader = HunkBufReader::new(&mut chd.hunk(1).unwrap()).unwrap();
+        reader.read_exact(&mut [0; 10]).unwrap();
+        let hunk = HUNK_BYTES as usize;
+        assert!(reader.into_inner() == data[hunk..2 * hunk]);
+    }
 }

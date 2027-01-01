@@ -1341,3 +1341,19 @@ fn game_boy_battery_saves_cover_every_cartridge_ram_size() {
         .collect();
     assert_eq!(sizes, [512, 2048, 8192, 32768, 131072]);
 }
+
+#[test]
+fn a_code_breaker_header_may_be_longer_but_not_shorter_than_the_known_one() {
+    let known = 124;
+    let with_header_size = |size: usize| {
+        let mut header = CBS_EXPORT[..known].to_vec();
+        header.resize(size, 0);
+        header[8..12].copy_from_slice(&(size as u32).to_le_bytes());
+        ps2_archive::to_psu(&[&header, &CBS_EXPORT[known..]].concat()).map(|(_, psu)| psu)
+    };
+    let expected = ps2_archive::to_psu(CBS_EXPORT).map(|(_, psu)| psu);
+    assert!(expected.is_some());
+    assert_eq!(with_header_size(known), expected);
+    assert_eq!(with_header_size(known + 60), expected);
+    assert_eq!(with_header_size(known - 1), None);
+}

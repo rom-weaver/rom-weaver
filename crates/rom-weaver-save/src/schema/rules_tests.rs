@@ -83,3 +83,26 @@ fn store_applies_native_side_effect_after_testing_condition() {
     assert_eq!(bytes, [3, 7]);
     assert!(store.validate(1).is_err());
 }
+
+#[test]
+fn signed_scalars_take_exactly_their_storage_range() {
+    for (storage, min, max) in [
+        (Storage::I8, i64::from(i8::MIN), i64::from(i8::MAX)),
+        (Storage::I16Le, i64::from(i16::MIN), i64::from(i16::MAX)),
+        (Storage::I32Be, i64::from(i32::MIN), i64::from(i32::MAX)),
+    ] {
+        let scalar = Scalar {
+            offset: 0,
+            storage,
+            mask: None,
+        };
+        let mut bytes = [0; 4];
+        for value in [min, -1, max] {
+            scalar.write(&mut bytes, value).unwrap();
+            assert_eq!(scalar.read(&bytes).unwrap(), value);
+        }
+        for value in [min - 1, max + 1] {
+            assert!(scalar.write(&mut bytes, value).is_err(), "took {value}");
+        }
+    }
+}

@@ -1587,3 +1587,18 @@ fn a_failed_forced_disc_conversion_replaces_no_file() {
     }
     assert_eq!(fs::read_dir(out.path()).expect("output folder").count(), 4);
 }
+
+#[test]
+fn a_gamecube_container_is_refused_as_wbfs_before_the_run() {
+    let temp = setup_temp_dir();
+    let plain = temp.child("disc.iso");
+    fs::write(plain.path(), build_test_gamecube_iso(0x20_0000)).expect("iso");
+    let wia = temp.child("disc.wia");
+    write_wia_fixture_from_iso(plain.path(), wia.path());
+    refused(
+        wia.path(),
+        temp.child("disc.wbfs").path(),
+        &[],
+        (1, "wbfs create only supports Wii disc images"),
+    );
+}

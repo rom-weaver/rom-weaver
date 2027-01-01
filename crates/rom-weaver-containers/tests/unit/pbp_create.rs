@@ -642,3 +642,79 @@ fn rejects_redundant_track_bad_codec_bad_level_and_cleans_up_on_cancel() {
     assert_eq!(err.kind(), rom_weaver_core::RomWeaverErrorKind::Cancelled);
     assert!(!out.exists(), "cancelled create must delete partial output");
 }
+
+#[test]
+fn rejects_a_volume_size_whose_highest_byte_passes_the_disc_end() {
+    let temp = TempDir::new("volume-size");
+    let bin = temp.join("game.bin");
+    let size_offset =
+        PVD_SECTOR * SECTOR_BYTES + MODE2_FORM1_USER_DATA_OFFSET + PVD_VOLUME_SIZE_OFFSET;
+    for byte in 0..4 {
+        let mut disc = build_ps1_data_track(32, Some("SLUS_012.34"), "BOOT", 0x11);
+        disc[size_offset + byte] = 0x21;
+        fs::write(&bin, disc).unwrap();
+        let error = PbpContainerHandler
+            .validate_create(
+                &create_request(vec![bin.clone()], temp.join("game.pbp"), None),
+                &context(&temp, Some(1)),
+            )
+            .unwrap_err();
+        assert!(
+            error.to_string().contains("outside its disc bounds"),
+            "byte {byte}: {error}"
+        );
+    }
+}
+
+#[test]
+fn the_create_heap_reserve_covers_every_worker_stack() {
+    let per_worker = |workers| create_heap_reserve(workers + 1) - create_heap_reserve(workers);
+    // Two queued tasks and one fill buffer, 512 KiB of deflate state, and a 2 MiB stack.
+    let expected = 3 * TASK_BYTES + 524_288 + 2_097_152;
+    assert_eq!(per_worker(1), expected);
+    assert_eq!(per_worker(7), expected);
+}
+
+#[test]
+fn the_toc_lists_each_track_start_with_and_without_the_lead_in() {
+    let entry = |track_type, track_number, index01_frames| PbpTocEntry {
+        track_type,
+        track_number,
+        index01_frames,
+    };
+    let disc = PbpDiscPlan {
+        source_path: PathBuf::new(),
+        disc_id: DEFAULT_DISC_ID,
+        tracks: Vec::new(),
+        toc: vec![
+            entry(TRACK_TYPE_MODE2_RAW, 1, 0),
+            entry(TRACK_TYPE_AUDIO, 12, 75 * 61 + 3),
+        ],
+        total_sectors: 75 * 130 + 7,
+        block_count: 0,
+    };
+    let mut header = vec![0; PSAR_DISC_HEADER_BYTES];
+    write_toc(&mut header, &disc);
+    let base = PbpContainerHandler::PSAR_TOC_OFFSET as usize;
+    assert_eq!(header[base + 27..base + 30], [0x02, 0x10, 0x07]);
+    assert_eq!(
+        header[base + 30..base + 50],
+        [
+            [TRACK_TYPE_MODE2_RAW, 0, 0x01, 0, 0, 0, 0, 0x00, 0x02, 0x00],
+            [
+                TRACK_TYPE_AUDIO,
+                0,
+                0x12,
+                0x01,
+                0x01,
+                0x03,
+                0,
+                0x01,
+                0x03,
+                0x03
+            ],
+        ]
+        .concat()
+    );
+    assert!(header[base + 50..].iter().all(|byte| *byte == 0));
+}

@@ -244,6 +244,50 @@ struct GdiPendingTrack {
     swap_audio_on_read: bool,
 }
 
+/// Splits a byte stream into CD frames, whatever the size of its chunks.
+#[derive(Default)]
+struct CdFrameSplitter {
+    /// The start of a frame that the last chunk cut off.
+    partial: Vec<u8>,
+}
+
+impl CdFrameSplitter {
+    const FRAME_BYTES: usize = ChdContainerHandler::CD_FRAME_BYTES as usize;
+
+    fn push(
+        &mut self,
+        mut chunk: &[u8],
+        on_frame: &mut impl FnMut(&[u8]) -> Result<()>,
+    ) -> Result<()> {
+        if !self.partial.is_empty() {
+            let missing = Self::FRAME_BYTES - self.partial.len();
+            let (head, rest) = chunk.split_at(missing.min(chunk.len()));
+            self.partial.extend_from_slice(head);
+            if self.partial.len() < Self::FRAME_BYTES {
+                return Ok(());
+            }
+            on_frame(&self.partial)?;
+            self.partial.clear();
+            chunk = rest;
+        }
+        let frames = chunk.chunks_exact(Self::FRAME_BYTES);
+        self.partial.extend_from_slice(frames.remainder());
+        for frame in frames {
+            on_frame(frame)?;
+        }
+        Ok(())
+    }
+
+    fn finish(self) -> Result<()> {
+        if !self.partial.is_empty() {
+            return Err(RomWeaverError::Validation(
+                "cd/gd chd payload ended with a partial frame".to_string(),
+            ));
+        }
+        Ok(())
+    }
+}
+
 impl ChdContainerHandler {
     /// Resolve a cue sheet into unpadded CD-shaped tracks plus the number of the
     /// first track that falls inside a GD-ROM high-density area (when the sheet
@@ -1301,40 +1345,11 @@ impl ChdContainerHandler {
     where
         F: FnMut(&[u8]) -> Result<()>,
     {
-        let frame_len = Self::CD_FRAME_BYTES as usize;
-        let mut frame = vec![0_u8; frame_len];
-        let mut filled = 0_usize;
+        let mut splitter = CdFrameSplitter::default();
         chd.stream_with_progress(thread_count, on_progress, cancel, |chunk| {
-            let mut offset = 0_usize;
-            while offset < chunk.len() {
-                if filled == 0 {
-                    let full_frame_bytes = ((chunk.len() - offset) / frame_len) * frame_len;
-                    let full_frame_end = offset + full_frame_bytes;
-                    while offset < full_frame_end {
-                        on_frame(&chunk[offset..offset + frame_len])?;
-                        offset += frame_len;
-                    }
-                    if offset == chunk.len() {
-                        break;
-                    }
-                }
-                let copy_len = (frame_len - filled).min(chunk.len() - offset);
-                frame[filled..filled + copy_len].copy_from_slice(&chunk[offset..offset + copy_len]);
-                filled += copy_len;
-                offset += copy_len;
-                if filled == frame_len {
-                    on_frame(&frame)?;
-                    filled = 0;
-                }
-            }
-            Ok(())
+            splitter.push(chunk, &mut on_frame)
         })?;
-        if filled != 0 {
-            return Err(RomWeaverError::Validation(
-                "cd/gd chd payload ended with a partial frame".to_string(),
-            ));
-        }
-        Ok(())
+        splitter.finish()
     }
 
     pub(super) fn extract_cd(

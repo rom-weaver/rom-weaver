@@ -83,7 +83,7 @@ impl ChdReadSession {
         ChdMediaKind::Raw
     }
 
-    fn codec_from_raw(raw: u32) -> ChdCodec {
+    pub(super) fn codec_from_raw(raw: u32) -> ChdCodec {
         match raw {
             0 => ChdCodec::NONE,
             1 | 2 => ChdCodec::ZLIB,

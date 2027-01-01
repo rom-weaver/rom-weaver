@@ -918,3 +918,19 @@ fn wbfs_split_commit_failure_cleans_up_uncommitted_new_parts() {
     );
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[cfg(unix)]
+#[test]
+fn continuation_parts_report_a_folder_that_cannot_be_read() {
+    let dir = temp_dir("unreadable-folder");
+    let missing = dir.join("missing").join("game.wbfs");
+    assert!(
+        wbfs_existing_continuation_parts(&missing)
+            .unwrap()
+            .is_empty()
+    );
+    // Longer than any file system allows, so the folder cannot even be looked up.
+    let unreadable = dir.join("a".repeat(4096)).join("game.wbfs");
+    assert!(wbfs_existing_continuation_parts(&unreadable).is_err());
+    let _ = fs::remove_dir_all(&dir);
+}

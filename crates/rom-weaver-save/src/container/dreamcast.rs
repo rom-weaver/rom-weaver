@@ -188,12 +188,10 @@ impl DreamcastFile {
             blocks.push(next);
         }
         let last = *blocks.last()?;
-        let mut unique = blocks.clone();
-        unique.sort_unstable();
-        unique.dedup();
+        // A chain that repeats a block never leaves that loop, so an ending chain has no repeats.
         let ends = u16_at(bytes, fat_block * BLOCK_SIZE + last * 2)? == usize::from(FAT_ENTRY_LAST);
         // Blocks 0..=199 hold data; the rest are the system, FAT, and directory blocks.
-        if count == 0 || unique.len() != blocks.len() || blocks.iter().any(|b| *b >= 200) || !ends {
+        if count == 0 || blocks.iter().any(|b| *b >= 200) || !ends {
             return None;
         }
         Some(Self {
@@ -535,5 +533,38 @@ mod tests {
         swap_words(&mut payload);
         image[DCI_HEADER_SIZE..].copy_from_slice(&payload);
         assert!(unwrap_save_container(&image).is_none());
+    }
+
+    #[test]
+    fn a_vmu_file_whose_block_chain_is_damaged_is_not_unwrapped() {
+        let fat = FAT_BLOCK * BLOCK_SIZE;
+        // The file fills blocks 199 down to 195.
+        for (what, block, next) in [
+            ("repeats its blocks", 197, 199u16),
+            ("repeats its last block", 196, 196),
+            ("enters a system block", 198, 200),
+            ("never ends", 195, 194),
+            ("ends early", 197, FAT_ENTRY_LAST),
+        ] {
+            let mut image = vmu(&[(NAME, 199)]);
+            assert!(unwrap_save_container(&image).is_some());
+            image[fat + block * 2..fat + block * 2 + 2].copy_from_slice(&next.to_le_bytes());
+            assert!(unwrap_save_container(&image).is_none(), "{what}");
+        }
+    }
+    #[test]
+    fn a_vmu_file_that_ends_in_a_system_block_is_not_unwrapped() {
+        let fat = FAT_BLOCK * BLOCK_SIZE;
+        // The file fills blocks 198 down to 194; its last block moves to `target`.
+        let moved_to = |target: usize| {
+            let mut image = vmu(&[(NAME, 198)]);
+            image.copy_within(194 * BLOCK_SIZE..195 * BLOCK_SIZE, target * BLOCK_SIZE);
+            for (block, next) in [(195, target as u16), (target, FAT_ENTRY_LAST)] {
+                image[fat + block * 2..fat + block * 2 + 2].copy_from_slice(&next.to_le_bytes());
+            }
+            image
+        };
+        assert!(unwrap_save_container(&moved_to(199)).is_some());
+        assert!(unwrap_save_container(&moved_to(200)).is_none());
     }
 }

@@ -333,3 +333,30 @@ fn save_convert_puts_a_cheat_device_export_onto_a_memory_card() {
     let over_template = [path_str(&again), "-o", path_str(&again), "--force"];
     convert(&[&blocked[..], &over_template[..]].concat(), 1);
 }
+
+#[test]
+fn save_convert_dry_run_reports_the_warnings_of_the_run() {
+    let temp = setup_temp_dir();
+    let input = write(&temp, "game.sav", &pseudo_random_bytes(8 * KIB, 9));
+    let output = temp.path().join("cut.sav");
+    let args = [
+        path_str(&input),
+        "-o",
+        path_str(&output),
+        "-f",
+        "raw",
+        "--size",
+        "4096",
+        "--truncate",
+    ];
+    let planned = convert(&[&args[..], &["-n"]].concat(), 0);
+    assert!(!output.exists());
+    assert_eq!(
+        planned["details"]["writes"],
+        serde_json::json!([path_str(&output)])
+    );
+    let run = convert(&args, 0);
+    let warnings = &planned["details"]["warnings"];
+    assert_eq!(warnings.as_array().map(Vec::len), Some(1), "{planned}");
+    assert_eq!(*warnings, run["details"]["warnings"]);
+}

@@ -615,4 +615,33 @@ mod shared_reader_tests {
         ChdReader::new(reopened).read_to_end(&mut decoded).unwrap();
         assert_eq!(decoded, child_data);
     }
+
+    #[test]
+    fn a_parent_reference_across_two_hunks_reports_the_whole_hunk() {
+        let options = ChdWriteOptions::new(4096, 512).compression(&[CodecType::ZLibV5]);
+        let data: Vec<_> = (0..4096 * 3)
+            .map(|i| ((i * 17 + i / 251) % 256) as u8)
+            .collect();
+        let mut writer = ChdWriter::new(Cursor::new(Vec::new()), options.clone()).unwrap();
+        writer.write_all(&data).unwrap();
+        let mut parent = Chd::open(writer.finish().unwrap(), None).unwrap();
+        for units in [0, 1, 5] {
+            let mut writer =
+                ChdWriter::with_parent(Cursor::new(Vec::new()), options.clone(), &mut parent)
+                    .unwrap();
+            let child_data = &data[512 * units..][..4096];
+            writer.write_all(child_data).unwrap();
+            let child_file = writer.finish().unwrap();
+            let mut child = Chd::open(child_file, Some(Box::new(parent))).unwrap();
+            let mut out = child.get_hunksized_buffer();
+            let read = child
+                .hunk(0)
+                .unwrap()
+                .read_hunk_in(&mut Vec::new(), &mut out)
+                .unwrap();
+            assert_eq!(read, 4096, "{units} units into the parent");
+            assert_eq!(out, child_data);
+            parent = *child.into_inner().1.unwrap();
+        }
+    }
 }

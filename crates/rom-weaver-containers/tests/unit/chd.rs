@@ -1840,3 +1840,70 @@ fn chd_metadata_entries_are_stored_back_to_back() {
     let second = V5_HEADER_BYTES + header + 5;
     assert_eq!(offsets, [V5_HEADER_BYTES, second, second + header + 3]);
 }
+
+#[test]
+fn every_raw_codec_tag_maps_to_its_codec_and_label() {
+    let handler = ChdContainerHandler;
+    for (raw, codec, label) in [
+        (0, ChdCodec::NONE, "store"),
+        (1, ChdCodec::ZLIB, "zlib"),
+        (2, ChdCodec::ZLIB, "zlib"),
+        (ChdCodec::ZLIB.raw(), ChdCodec::ZLIB, "zlib"),
+        (ChdCodec::ZSTD.raw(), ChdCodec::ZSTD, "zstd"),
+        (ChdCodec::LZMA.raw(), ChdCodec::LZMA, "lzma"),
+        (ChdCodec::HUFFMAN.raw(), ChdCodec::HUFFMAN, "huff"),
+        (ChdCodec::AVHUFF.raw(), ChdCodec::AVHUFF, "avhuff"),
+        (ChdCodec::FLAC.raw(), ChdCodec::FLAC, "flac"),
+        (ChdCodec::CD_ZLIB.raw(), ChdCodec::CD_ZLIB, "cdzl"),
+        (ChdCodec::CD_ZSTD.raw(), ChdCodec::CD_ZSTD, "cdzs"),
+        (ChdCodec::CD_LZMA.raw(), ChdCodec::CD_LZMA, "cdlz"),
+        (ChdCodec::CD_FLAC.raw(), ChdCodec::CD_FLAC, "cdfl"),
+        (3, ChdCodec::NONE, "store"),
+    ] {
+        let mapped = ChdReadSession::codec_from_raw(raw);
+        assert_eq!(mapped, codec, "{raw:#x}");
+        assert_eq!(handler.codec_label(mapped), label, "{raw:#x}");
+    }
+    assert_eq!(handler.codec_label(ChdCodec(3)), "unknown");
+}
+
+#[test]
+fn a_wave_file_that_cannot_be_read_reports_the_read_error() {
+    /// Serves `bytes`, then fails where a file would end.
+    struct FailsAtEnd(std::io::Cursor<Vec<u8>>);
+    impl Read for FailsAtEnd {
+        fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+            match self.0.read(buf)? {
+                0 => Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied)),
+                count => Ok(count),
+            }
+        }
+    }
+    impl Seek for FailsAtEnd {
+        fn seek(&mut self, position: SeekFrom) -> std::io::Result<u64> {
+            self.0.seek(position)
+        }
+    }
+
+    let mut wave = b"RIFF\0\0\0\0WAVEfmt \x10\0\0\0".to_vec();
+    wave.extend_from_slice(&1_u16.to_le_bytes());
+    wave.extend_from_slice(&2_u16.to_le_bytes());
+    wave.extend_from_slice(&44_100_u32.to_le_bytes());
+    wave.extend_from_slice(&176_400_u32.to_le_bytes());
+    wave.extend_from_slice(&4_u16.to_le_bytes());
+    wave.extend_from_slice(&16_u16.to_le_bytes());
+    wave.extend_from_slice(b"data");
+    wave.extend_from_slice(&2352_u32.to_le_bytes());
+    wave.extend_from_slice(&[7; 2352]);
+
+    let path = Path::new("track.wav");
+    let whole = ChdContainerHandler::parse_wave_chunks(std::io::Cursor::new(wave.clone()), path);
+    assert_eq!(whole.unwrap(), (44, 2352));
+    let error =
+        ChdContainerHandler::parse_wave_chunks(FailsAtEnd(std::io::Cursor::new(wave)), path)
+            .unwrap_err();
+    assert!(
+        matches!(&error, RomWeaverError::Io(source) if source.kind() == std::io::ErrorKind::PermissionDenied),
+        "{error:?}"
+    );
+}

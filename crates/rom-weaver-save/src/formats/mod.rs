@@ -190,4 +190,31 @@ mod tests {
         assert!(candidate_save_formats(&[0u8; 1000]).is_empty());
         assert!(candidate_save_formats(&[]).is_empty());
     }
+
+    #[test]
+    fn size_only_formats_accept_the_size_their_name_states() {
+        let named = nintendo_ds::FORMATS
+            .iter()
+            .chain(snes::FORMATS)
+            .map(|format| {
+                let words: Vec<&str> = format.display_name.split(' ').collect();
+                let [.., amount, unit] = words[..] else {
+                    panic!("{} names no size", format.id);
+                };
+                let unit = match unit {
+                    "B" => 1,
+                    "KiB" => 1024,
+                    "MiB" => 1_048_576,
+                    other => panic!("{} names the unit {other}", format.id),
+                };
+                assert_eq!(
+                    format.supported_sizes,
+                    [amount.parse::<usize>().unwrap() * unit],
+                    "{}",
+                    format.id
+                );
+            })
+            .count();
+        assert!(named > 10);
+    }
 }

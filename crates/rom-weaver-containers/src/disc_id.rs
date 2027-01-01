@@ -82,6 +82,38 @@ impl ReadAheadStream {
     fn window_end(&self) -> u64 {
         self.window_start + self.window.len() as u64
     }
+
+    /// Copies the bytes that the window holds at `offset` to the start of `buf` and counts them.
+    fn copy_held(&self, buf: &mut [u8], offset: u64) -> usize {
+        let Some(held) = offset
+            .checked_sub(self.window_start)
+            .and_then(|start| self.window.get(usize::try_from(start).ok()?..))
+        else {
+            return 0;
+        };
+        let count = buf.len().min(held.len());
+        buf[..count].copy_from_slice(&held[..count]);
+        count
+    }
+
+    /// Starts the window at `offset`, with at least the `wanted` bytes that the file still has.
+    fn move_window(&mut self, offset: u64, wanted: usize) -> io::Result<()> {
+        // A read that continues the last one is part of a long run. Read further.
+        let ahead = if offset == self.window_end() {
+            (self.window.len() * 2).clamp(MIN_READ_BYTES, MAX_READ_BYTES)
+        } else {
+            MIN_READ_BYTES
+        };
+        let mut window = std::mem::take(&mut self.window);
+        let (file, len) = self.file()?;
+        let left = usize::try_from(len.saturating_sub(offset)).unwrap_or(usize::MAX);
+        window.resize(wanted.max(ahead).min(left), 0);
+        file.seek(SeekFrom::Start(offset))?;
+        file.read_exact(&mut window)?;
+        self.window = window;
+        self.window_start = offset;
+        Ok(())
+    }
 }
 
 impl Clone for ReadAheadStream {
@@ -92,35 +124,18 @@ impl Clone for ReadAheadStream {
 }
 
 impl DiscStream for ReadAheadStream {
-    fn read_exact_at(&mut self, mut buf: &mut [u8], mut offset: u64) -> io::Result<()> {
-        while !buf.is_empty() {
-            if (self.window_start..self.window_end()).contains(&offset) {
-                let start = (offset - self.window_start) as usize;
-                let count = buf.len().min(self.window.len() - start);
-                let (filled, rest) = buf.split_at_mut(count);
-                filled.copy_from_slice(&self.window[start..start + count]);
-                offset += count as u64;
-                buf = rest;
-                continue;
-            }
-            // A read that continues the last one is part of a long run. Read further.
-            let ahead = if offset == self.window_end() {
-                (self.window.len() * 2).clamp(MIN_READ_BYTES, MAX_READ_BYTES)
-            } else {
-                MIN_READ_BYTES
-            };
-            let mut window = std::mem::take(&mut self.window);
-            let (file, len) = self.file()?;
-            let left = usize::try_from(len.saturating_sub(offset)).unwrap_or(usize::MAX);
-            if left == 0 {
-                return Err(io::ErrorKind::UnexpectedEof.into());
-            }
-            window.resize(buf.len().max(ahead).min(left), 0);
-            file.seek(SeekFrom::Start(offset))?;
-            file.read_exact(&mut window)?;
-            self.window = window;
-            self.window_start = offset;
+    fn read_exact_at(&mut self, buf: &mut [u8], offset: u64) -> io::Result<()> {
+        let held = self.copy_held(buf, offset);
+        let rest = &mut buf[held..];
+        if rest.is_empty() {
+            return Ok(());
         }
+        self.move_window(offset + held as u64, rest.len())?;
+        let filled = self
+            .window
+            .get(..rest.len())
+            .ok_or(io::ErrorKind::UnexpectedEof)?;
+        rest.copy_from_slice(filled);
         Ok(())
     }
 

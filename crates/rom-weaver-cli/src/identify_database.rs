@@ -998,12 +998,13 @@ fn resolve_install_platform(provider: &IdentifyPackProvider, system: &str) -> Re
 fn download_and_import_redump(
     platforms: &[String],
     database_dir: &Path,
+    download: impl Fn(&str, &Path) -> Result<PathBuf>,
 ) -> Result<(Vec<ImportedSystem>, Vec<String>, usize)> {
     let mut imported = Vec::new();
     let mut skipped = Vec::new();
     let mut over_caps = 0;
     for platform in platforms {
-        let path = download_redump_dat(platform, database_dir)?;
+        let path = download(platform, database_dir)?;
         let result = import_redump_dat(&path, database_dir, Some(platform));
         let _ = fs::remove_file(&path);
         let (mut next, mut next_skipped, next_over_caps) = result?;
@@ -1363,13 +1364,15 @@ fn identify_database_install(args: IdentifyDatabaseInstallCommand) -> Result<Ope
         (Some(from), platform) => {
             import_redump_dat(from, provider.database_dir(), platform.as_deref())?
         }
-        (None, Some(platform)) => download_and_import_redump(&[platform], provider.database_dir())?,
+        (None, Some(platform)) => {
+            download_and_import_redump(&[platform], provider.database_dir(), download_redump_dat)?
+        }
         (None, None) if args.all => {
             let every: Vec<String> = REDUMP_SYSTEMS
                 .iter()
                 .map(|(name, _)| (*name).to_string())
                 .collect();
-            download_and_import_redump(&every, provider.database_dir())?
+            download_and_import_redump(&every, provider.database_dir(), download_redump_dat)?
         }
         (None, None) => {
             return Err(RomWeaverError::usage(
@@ -1420,7 +1423,7 @@ fn identify_database_update(args: IdentifyDatabaseUpdateCommand) -> Result<Opera
         ));
     }
     let (imported, skipped, over_caps) =
-        download_and_import_redump(&platforms, provider.database_dir())?;
+        download_and_import_redump(&platforms, provider.database_dir(), download_redump_dat)?;
     Ok(import_report(
         provider.database_dir(),
         &imported,

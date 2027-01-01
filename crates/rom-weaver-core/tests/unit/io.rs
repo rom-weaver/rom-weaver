@@ -1708,3 +1708,28 @@ fn syncing_or_committing_a_set_reports_an_output_that_was_never_written() {
     assert_eq!(fs::read(&unwritten).expect("read"), b"new");
     assert!(staged_siblings(temp.path()).is_empty());
 }
+
+#[test]
+fn block_cache_reader_keeps_exactly_max_blocks() {
+    let temp_file = io_temp_path("exact-capacity.bin");
+    let payload = (0..128u8).collect::<Vec<_>>();
+    fs::write(&temp_file, &payload).expect("write payload");
+
+    for max_blocks in [1usize, 2, 3] {
+        let mut reader = BlockCacheReader::open(&temp_file, 32, max_blocks).expect("reader");
+        for block in 0..4usize {
+            let start = block * 32;
+            assert_eq!(
+                reader.read_vec_at(start as u64, 32).expect("read block"),
+                payload[start..start + 32]
+            );
+            assert_eq!(
+                reader.watermark().current_bytes,
+                32 * (block + 1).min(max_blocks),
+                "after block {block} of a {max_blocks}-block cache"
+            );
+        }
+    }
+
+    fs::remove_file(&temp_file).expect("cleanup temp file");
+}
