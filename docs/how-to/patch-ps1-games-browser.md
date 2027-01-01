@@ -1,6 +1,6 @@
 # How to patch PlayStation 1 games online
 
-Patch a PlayStation 1 disc image in your browser with rom-weaver's [Apply](https://rom-weaver.com/apply-rom-patches) page. Load BIN/CUE, CHD, or PBP discs with PPF, xdelta, or BPS patches.
+Patch a PlayStation 1 disc image in your browser with ROM Weaver's [Apply](https://rom-weaver.com/apply-rom-patches) page. Load BIN/CUE, CHD, or PBP discs with PPF, xdelta, or BPS patches.
 
 The files stay on your device, and your original disc image is never changed.
 

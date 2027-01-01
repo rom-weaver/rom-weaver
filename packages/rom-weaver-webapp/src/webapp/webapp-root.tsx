@@ -464,7 +464,7 @@ const syncWorkflowSeoMetadata = (
   if (entry) baseRoute = WORKFLOW_ENTRY_ROUTES[entry];
   if (!baseRoute) {
     const tab = WORKFLOW_TABS.find((entry) => entry.id === view);
-    document.title = withChannelBadge(tab ? `${tab.label} | rom-weaver` : "rom-weaver", CHANNEL_BADGE);
+    document.title = withChannelBadge(tab ? `${tab.label} | ROM Weaver` : "ROM Weaver", CHANNEL_BADGE);
     return;
   }
   const route = createLocalizedWorkflowRoute(baseRoute, localeCode);

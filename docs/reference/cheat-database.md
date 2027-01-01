@@ -1,6 +1,6 @@
 # Cheat database reference
 
-Supported cheat-code systems, match types, and ROM patch export limits in rom-weaver, with database sources and local storage behavior.
+Supported cheat-code systems, match types, and ROM patch export limits in ROM Weaver, with database sources and local storage behavior.
 
 Baking a cheat writes it permanently into a copy of your ROM, so codes that only change live console memory (RAM) while the game runs cannot be baked.
 
@@ -34,7 +34,7 @@ Baking a cheat writes it permanently into a copy of your ROM, so codes that only
 | Game Boy Color | Game Genie, GameShark |
 | Game Boy Advance | Xploder, GameShark v1/v2, Action Replay v3 |
 
-rom-weaver does not offer database systems outside this table.
+ROM Weaver does not offer database systems outside this table.
 
 The database stores these explicit code kinds: `game-genie`, `pro-action-replay`, `gold-finger`, `xploder`, `pro-action-rocky`, `game-shark-v1`, `game-shark-v1-raw`, `action-replay-v3`, and `action-replay-v3-raw`. Generic GBA GameShark and Action Replay file names remain `xploder` because the device name does not identify the encryption version.
 
@@ -60,7 +60,7 @@ An unsupported row shows its reason and cannot be selected. Reasons include: the
 | Exact | The ROM's checksum matched a known game in the database. |
 | Title | The cleaned-up file name matched a game title, though the ROM checksum did not match. |
 | Manual | You selected a game record yourself. |
-| None | rom-weaver found no automatic game match. |
+| None | ROM Weaver found no automatic game match. |
 
 Title and manual matches can target another region or revision.
 
@@ -74,7 +74,7 @@ The browser's **Save as patch** action exports one supported ROM cheat. Its auto
 | 16 MiB through 107,374,182 bytes | BPS |
 | More than 107,374,182 bytes | xdelta |
 
-The 107,374,182-byte cutoff is rom-weaver's creation policy, not a limit of the BPS format. BPS create holds the original and the patched ROM in memory together, so the pair can total at most 214,748,364 bytes.
+The 107,374,182-byte cutoff is ROM Weaver's creation policy, not a limit of the BPS format. BPS create holds the original and the patched ROM in memory together, so the pair can total at most 214,748,364 bytes.
 
 Procedure: [Save a ROM cheat as a patch](../how-to/use-browser-cheats.md#save-a-rom-cheat-as-a-patch).
 
@@ -86,7 +86,7 @@ Source [libretro/libretro-database](https://github.com/libretro/libretro-databas
 
 License CC-BY-SA-4.0
 
-The generated shards are an adapted database under CC-BY-SA-4.0. rom-weaver's code license does not replace that data license. ShareAlike applies to redistributed adaptations of this database.
+The generated shards are an adapted database under CC-BY-SA-4.0. ROM Weaver's code license does not replace that data license. ShareAlike applies to redistributed adaptations of this database.
 
 The distribution includes the full license text and the source revision in the third-party notices.
 
@@ -175,4 +175,4 @@ Record IDs do not depend on the file layout, so a weave written against an earli
 
 Each imported record keeps the original code, every `cheatN_*` value, unknown fields, source index, and source revision. A source record without a `cheatN_enable` line reads as `enable = false`.
 
-rom-weaver does not synthesize RetroArch memory handlers. It only decodes the native code fields the source record already carries.
+ROM Weaver does not synthesize RetroArch memory handlers. It only decodes the native code fields the source record already carries.

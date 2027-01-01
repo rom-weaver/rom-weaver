@@ -54,7 +54,7 @@ Cuando el autor no da una suma de verificación, iguala la región y la revisió
 
 Algunos volcados de cartucho empiezan con una cabecera de copiadora (512 bytes adicionales añadidos por antiguos dispositivos de copia). Desplaza todas las posiciones en las que escribe un parche IPS.
 
-rom-weaver lee el parche en busca de indicios sobre qué forma espera. Un indicio no es una prueba. Mantén la elección automática en **Cabecera de la ROM** salvo que el autor diga lo contrario; [Diferencias de cabecera de cartucho](fix-checksum-errors.md#diferencias-de-cabecera-de-cartucho) cubre los controles.
+ROM Weaver lee el parche en busca de indicios sobre qué forma espera. Un indicio no es una prueba. Mantén la elección automática en **Cabecera de la ROM** salvo que el autor diga lo contrario; [Diferencias de cabecera de cartucho](fix-checksum-errors.md#diferencias-de-cabecera-de-cartucho) cubre los controles.
 
 ## IPS32 y ROM grandes
 

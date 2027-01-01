@@ -44,14 +44,14 @@ describe("createDocsRouteHtml", () => {
       "@type": "Organization",
       "@id": "https://rom-weaver.com/#organization",
       logo: "https://rom-weaver.com/icon-512.png",
-      name: "rom-weaver",
+      name: "ROM Weaver",
       sameAs: ["https://github.com/rom-weaver/rom-weaver", "https://www.npmjs.com/package/rom-weaver"],
       url: "https://rom-weaver.com/",
     });
     expect(findGraphEntity(html, "BreadcrumbList")).toEqual({
       "@type": "BreadcrumbList",
       itemListElement: [
-        { "@type": "ListItem", item: "https://rom-weaver.com/", name: "rom-weaver", position: 1 },
+        { "@type": "ListItem", item: "https://rom-weaver.com/", name: "ROM Weaver", position: 1 },
         { "@type": "ListItem", item: "https://rom-weaver.com/docs", name: "Documentation", position: 2 },
         { "@type": "ListItem", item: "https://rom-weaver.com/docs/faq", name: "FAQ", position: 3 },
       ],

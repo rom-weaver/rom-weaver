@@ -891,7 +891,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.extract.ciaEncrypted"
-msgstr "{name} est chiffré et rom-weaver n'a pas les clés de console. Déchiffrez-le d'abord, puis convertissez-le."
+msgstr "{name} est chiffré et ROM Weaver n'a pas les clés de console. Déchiffrez-le d'abord, puis convertissez-le."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1151,7 +1151,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "error.INVALID_SETTINGS"
-msgstr "Un réglage contient une valeur que rom-weaver ne peut pas utiliser. Vérifiez les Paramètres ou appuyez sur Réinitialiser."
+msgstr "Un réglage contient une valeur que ROM Weaver ne peut pas utiliser. Vérifiez les Paramètres ou appuyez sur Réinitialiser."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1546,7 +1546,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "settings.onboardingHelp"
-msgstr "Ajoute un lien comme « Patcher une ROM d'entraînement » sous les zones de dépôt vides. Il lance un parcours guidé avec les fichiers fournis par rom-weaver."
+msgstr "Ajoute un lien comme « Patcher une ROM d'entraînement » sous les zones de dépôt vides. Il lance un parcours guidé avec les fichiers fournis par ROM Weaver."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9031,7 +9031,7 @@ msgstr "Spécifique à la ROM, sinon brut ou .zip"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "error.SOURCE_UNSUPPORTED"
-msgstr "rom-weaver ne peut pas ouvrir ce type de fichier."
+msgstr "ROM Weaver ne peut pas ouvrir ce type de fichier."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9041,7 +9041,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "error.INVALID_INPUT"
-msgstr "rom-weaver n'a pas pu utiliser les fichiers que vous avez ajoutés."
+msgstr "ROM Weaver n'a pas pu utiliser les fichiers que vous avez ajoutés."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9051,7 +9051,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "error.UNSUPPORTED_FORMAT"
-msgstr "rom-weaver ne prend pas en charge ce format de fichier."
+msgstr "ROM Weaver ne prend pas en charge ce format de fichier."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9071,7 +9071,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.nav.home"
-msgstr "Accueil rom-weaver"
+msgstr "Accueil ROM Weaver"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11061,7 +11061,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "error.PATCH_PARSE_FAILED"
-msgstr "Ce fichier de patch est endommagé ou dans un format que rom-weaver ne prend pas en charge."
+msgstr "Ce fichier de patch est endommagé ou dans un format que ROM Weaver ne prend pas en charge."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

@@ -29,7 +29,7 @@ For one single `.wbfs`, `.gcz`, `.wia`, or GameCube `.ciso` file, select **Choos
 
 Extract handles one disc per run. Wait until your download finishes before adding another file. Split WBFS sets only work in Extract; other browser tools take a single unsplit `.wbfs` file.
 
-GameCube `.ciso` shares its file extension with PSP CSO. rom-weaver checks the inside of the file automatically to tell them apart. If you have a PSP `.ciso`, use [Decompress CSO or ZSO to ISO](convert-cso-to-iso-browser.md).
+GameCube `.ciso` shares its file extension with PSP CSO. ROM Weaver checks the inside of the file automatically to tell them apart. If you have a PSP `.ciso`, use [Decompress CSO or ZSO to ISO](convert-cso-to-iso-browser.md).
 
 ## Convert to ISO instead
 

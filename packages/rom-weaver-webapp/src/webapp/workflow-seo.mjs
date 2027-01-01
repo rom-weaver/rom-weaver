@@ -1,8 +1,8 @@
 import { readExtensionlessRoutePath } from "./app-route-path.mjs";
 import { WORKFLOW_SEO_LOCALES } from "./workflow-seo-locales.mjs";
 
-const SITE_NAME = "rom-weaver";
-const SITE_ALTERNATE_NAMES = Object.freeze(["RomWeaver", "Rom Weaver", "rom weaver"]);
+const SITE_NAME = "ROM Weaver";
+const SITE_ALTERNATE_NAMES = Object.freeze(["rom-weaver", "RomWeaver", "Rom Weaver", "rom weaver"]);
 const ORGANIZATION_ID = "https://rom-weaver.com/#organization";
 const CHANGELOG_DATA_SCRIPT_ID = "rom-weaver-changelog-data";
 
@@ -307,7 +307,7 @@ const routeSocialImageUrl = (slug) =>
 
 /** Describes `social-preview.png`; index.html carries the same text. */
 const SITE_SOCIAL_IMAGE_ALT =
-  "rom-weaver: Your ROM workflow. One toolkit. Patch, Convert, Compress, Identify, Cheat, Edit saves, Play. rom-weaver.com.";
+  "ROM Weaver: Your ROM workflow. One toolkit. Patch, Convert, Compress, Identify, Cheat, Edit saves, Play. rom-weaver.com.";
 
 /**
  * The link-preview image tags of a page, as `[attribute, name, content]`.
@@ -371,7 +371,7 @@ const ALPHA_WORKFLOW_ROUTES = Object.freeze({});
 
 // An indexed page outside WORKFLOW_SEO_ROUTES. Its content is fetched release notes, so it has no Markdown twin.
 const WHATS_NEW_ROUTE = Object.freeze({
-  description: "Release notes for rom-weaver: what changed in each version of the browser app and command-line tool.",
+  description: "Release notes for ROM Weaver: what changed in each version of the browser app and command-line tool.",
   slug: "whats-new",
   title: `What's new | ${SITE_NAME}`,
 });

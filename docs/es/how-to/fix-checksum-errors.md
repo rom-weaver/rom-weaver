@@ -2,7 +2,7 @@
 
 Tu ROM no coincide con la versión que espera el parche. Corrige **Este parche necesita otra ROM** y errores de `checksum mismatch`.
 
-Por ejemplo, puedes tener la v1.0 en lugar de la v1.1 (como en Pokémon Rojo Fuego) o un archivo con una cabecera de copiadora adicional (512 bytes añadidos por antiguos volcadores de cartuchos). Esta guía ayuda a corregir `Source ROM checksum mismatch` (RomPatcher.js), `target window checksum mismatch` (xdelta) o **Este parche necesita otra ROM** en rom-weaver.
+Por ejemplo, puedes tener la v1.0 en lugar de la v1.1 (como en Pokémon Rojo Fuego) o un archivo con una cabecera de copiadora adicional (512 bytes añadidos por antiguos volcadores de cartuchos). Esta guía ayuda a corregir `Source ROM checksum mismatch` (RomPatcher.js), `target window checksum mismatch` (xdelta) o **Este parche necesita otra ROM** en ROM Weaver.
 
 Encuentra la causa y elige la ROM correcta. **Parchear de todos modos** omite la comprobación; no repara la ROM.
 

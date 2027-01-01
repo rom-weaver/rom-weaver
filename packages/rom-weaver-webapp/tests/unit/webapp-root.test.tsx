@@ -278,7 +278,7 @@ describe("the workbench shell", () => {
     expect(container.querySelector("#panel-patcher")).not.toBeNull();
     expect(container.querySelector("#panel-patcher")?.hasAttribute("hidden")).toBe(false);
     expect(container.querySelector("#panel-creator")).toBeNull();
-    expect(document.title).toContain("rom-weaver");
+    expect(document.title).toContain("ROM Weaver");
     expect(document.documentElement.dataset.alphaToolsEnabled).toBeDefined();
   });
 
@@ -933,7 +933,7 @@ describe("the What's new route", () => {
     expect(panel).not.toBeNull();
     expect(panel?.hasAttribute("hidden")).toBe(false);
     expect(panel?.querySelector(".workflow-panel-head")).toBeNull();
-    expect(document.title).toBe(withChannelBadge("What's new | rom-weaver", CHANNEL_BADGE));
+    expect(document.title).toBe(withChannelBadge("What's new | ROM Weaver", CHANNEL_BADGE));
   });
 
   it("reaches the route from the version chip", async () => {
@@ -1677,14 +1677,14 @@ describe("page metadata per view", () => {
   it("titles Trim from its indexed SEO route", async () => {
     await renderRoot({ currentView: "trim" });
 
-    expect(document.title).toBe(withChannelBadge("Trim ROMs online: NDS, GBA, 3DS & Xbox | rom-weaver", CHANNEL_BADGE));
+    expect(document.title).toBe(withChannelBadge("Trim ROMs online: NDS, GBA, 3DS & Xbox | ROM Weaver", CHANNEL_BADGE));
   });
 
   it("uses the marketing title for a view that has one", async () => {
     await renderRoot({ currentView: "test" });
 
-    expect(document.title).not.toBe("Test | rom-weaver");
-    expect(document.title).toContain("rom-weaver");
+    expect(document.title).not.toBe("Test | ROM Weaver");
+    expect(document.title).toContain("ROM Weaver");
   });
 });
 

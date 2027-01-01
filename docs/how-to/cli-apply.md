@@ -88,7 +88,7 @@ rom-weaver patch apply \
   --no-compress --output - | gzip > translated.sfc.gz
 ```
 
-To have rom-weaver produce the archive itself, replace `--no-compress` with `--compress-format zip` and redirect stdout to a ZIP file. The operation finishes in temporary storage before it writes stdout. See the [binary pipeline reference](../reference/cli.md#binary-pipelines) for storage requirements and restrictions.
+To have ROM Weaver produce the archive itself, replace `--no-compress` with `--compress-format zip` and redirect stdout to a ZIP file. The operation finishes in temporary storage before it writes stdout. See the [binary pipeline reference](../reference/cli.md#binary-pipelines) for storage requirements and restrictions.
 
 ## Pick one patch out of an archive
 

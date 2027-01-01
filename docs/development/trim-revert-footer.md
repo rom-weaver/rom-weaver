@@ -17,7 +17,7 @@ The trimmed file is `[trimmed ROM data][footer]`. Readers that ignore bytes beyo
 
 ## Layout (12 bytes, appended at end of file)
 
-All multi-byte integers are **little-endian**. Every footer rom-weaver writes uses this layout.
+All multi-byte integers are **little-endian**. Every footer ROM Weaver writes uses this layout.
 
 | Offset | Size | Field        | Description                                                        |
 |-------:|-----:|--------------|--------------------------------------------------------------------|
@@ -30,7 +30,7 @@ All multi-byte integers are **little-endian**. Every footer rom-weaver writes us
 
 ## Legacy layout (14 bytes, `RWT\x01`)
 
-Releases since v0.10.0 wrote a 14-byte footer. rom-weaver no longer writes it but still reads it, so files trimmed by those releases keep restoring.
+Releases since v0.10.0 wrote a 14-byte footer. ROM Weaver no longer writes it but still reads it, so files trimmed by those releases keep restoring.
 
 | Offset | Size | Field        | Description                                                        |
 |-------:|-----:|--------------|--------------------------------------------------------------------|
@@ -47,7 +47,7 @@ Standard CRC-32/IEEE (polynomial `0xEDB88320`, init `0xFFFFFFFF`, reflected, fin
 
 XISO trimming rejects `--revert-marker` and `--revert`, including inputs with an existing footer. Rebuilding an XISO cannot be reversed by appending padding.
 
-For NDS-family, GBA, and 3DS ROMs, on `--revert`, before the format-specific size heuristics, rom-weaver looks for a footer at the end of the file in this order, and treats the first match as a footer only if **both** its magic and its CRC-32 validate:
+For NDS-family, GBA, and 3DS ROMs, on `--revert`, before the format-specific size heuristics, ROM Weaver looks for a footer at the end of the file in this order, and treats the first match as a footer only if **both** its magic and its CRC-32 validate:
 
 1. The final 14 bytes as a legacy `RWT\x01` footer.
 2. The final 12 bytes as a current `RW` footer.

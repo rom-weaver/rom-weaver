@@ -28,7 +28,7 @@ describe("presentation errors", () => {
 
   it("localizes known codes and keeps the original detail", () => {
     expect(formatCodedErrorForDisplay(codedError("bad selection", "INVALID_INPUT"))).toBe(
-      "INVALID_INPUT: rom-weaver couldn't use the files you added. Details: bad selection",
+      "INVALID_INPUT: ROM Weaver couldn't use the files you added. Details: bad selection",
     );
   });
 

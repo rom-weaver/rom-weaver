@@ -29,7 +29,7 @@ Der Browser-Emulator spielt Spiele für diese Systeme:
 - Bandai: WonderSwan und WonderSwan Color.
 - Sony: PlayStation, PlayStation 2 und PSP.
 
-Für Dreamcast oder Sega CD brauchst du einen Emulator für diese Konsole. PlayStation 2 nutzt das eingebaute [OpenPS2BIOS](https://github.com/rom-weaver/OpenPS2BIOS) und Saturn nutzt [SaturnOpenBios](https://github.com/rom-weaver/saturn-open-bios), du brauchst also keine eigene Start-Firmware (BIOS-Datei). Bei GameCube kannst du ein Disc-Image oder ein eigenständiges GameCube-Programm (`.dol`-Datei) laden. Dass rom-weaver eine ROM umwandelt, patcht oder identifiziert, heißt nicht, dass der Browser-Player sie unterstützt. Die genauen Plattform- und Kernlimits listet die [Browser-Emulator-Unterstützung](../../reference/formats.md#browser-emulator-support) (auf Englisch).
+Für Dreamcast oder Sega CD brauchst du einen Emulator für diese Konsole. PlayStation 2 nutzt das eingebaute [OpenPS2BIOS](https://github.com/rom-weaver/OpenPS2BIOS) und Saturn nutzt [SaturnOpenBios](https://github.com/rom-weaver/saturn-open-bios), du brauchst also keine eigene Start-Firmware (BIOS-Datei). Bei GameCube kannst du ein Disc-Image oder ein eigenständiges GameCube-Programm (`.dol`-Datei) laden. Dass ROM Weaver eine ROM umwandelt, patcht oder identifiziert, heißt nicht, dass der Browser-Player sie unterstützt. Die genauen Plattform- und Kernlimits listet die [Browser-Emulator-Unterstützung](../../reference/formats.md#browser-emulator-support) (auf Englisch).
 
 ## ROM laden
 
@@ -60,13 +60,13 @@ Ein Emulatortest beweist nicht, dass jeder Teil eines Patches funktioniert. Beha
 
 ## Spielstände und Speichern
 
-rom-weaver speichert zwei Arten von Fortschritt: **Speicherstände** (sofortige Emulator-Schnappschüsse genau deines Moments) und **Spielstände im Spiel** (im Spiel selbst gespeicherte Daten, oft SRAM genannt).
+ROM Weaver speichert zwei Arten von Fortschritt: **Speicherstände** (sofortige Emulator-Schnappschüsse genau deines Moments) und **Spielstände im Spiel** (im Spiel selbst gespeicherte Daten, oft SRAM genannt).
 
 **Sichern** in der Player-Leiste speichert einen Speicherstand im nächsten freien Slot. Sind alle neun Slots belegt, ersetzt **Sichern** den umrandeten Slot. Wähle **Laden**, um die Slots als Bilder zu sehen und einen zum Zurückspringen auszuwählen. Mit **Rückgängig** nimmst du einen Speicher-, Lade- oder Löschvorgang zurück.
 
 Eine Meldung mit **Rückgängig** bleibt, bis du sie schließt, etwas anderes tust, das sich rückgängig machen lässt, oder den Slot überschreibst, den sie wiederherstellt. **Rückgängig** nach dem Laden oder einem Neustart verwirft den Fortschritt seitdem.
 
-Hinweis: rom-weaver 0.30.0 hat seine Emulator-Engines (Cores) aktualisiert; Speicherstände einer älteren Version laden daher möglicherweise nicht, im Spiel selbst gespeicherte Spielstände sind jedoch nicht betroffen.
+Hinweis: ROM Weaver 0.30.0 hat seine Emulator-Engines (Cores) aktualisiert; Speicherstände einer älteren Version laden daher möglicherweise nicht, im Spiel selbst gespeicherte Spielstände sind jedoch nicht betroffen.
 
 Unter **Speicherstände** kannst du den Namen eines Slots wählen, um ihn zu ersetzen, herunterzuladen oder zu löschen. **Als Nächstes hier** legt fest, wohin der nächste Speichervorgang schreibt. Der Eintrag **Wo du gestoppt hast** hält die Stelle, die zuletzt mit **Stopp** gesichert wurde. Mit **Speicherstand-Datei laden** lädst du einen heruntergeladenen Stand. Die Hotkeys des Emulators nutzen dieselben Slots.
 
@@ -96,9 +96,9 @@ Mit **Spielstände & Einstellungen exportieren** in **Spielstände & Speicher** 
 
 Wähle **Vollbild** in der Player-Leiste, um in den Vollbildmodus zu wechseln, und **Ende**, um ihn zu verlassen. Mit einer Maus schwebt die Leiste über dem Bild und blendet sich nach 3 Sekunden ohne Bewegung aus. Auf iPhone und iPad nutzt die Schaltfläche einen Player über den gesamten sichtbaren Bereich; Safari bietet für diese Inhalte kein Vollbild an. Ein schmaler Player zeigt weniger Schaltflächen; die übrigen Aktionen findest du in **Menü**.
 
-Wähle **Andere ROM wählen**, um das aktuelle Spiel zu ersetzen. Wähle **Stopp** in der Player-Leiste, um das Spiel zu beenden. rom-weaver speichert deine Stelle und den Spielstand im Spiel und behält die ROM: Mit **Weiter** kehrst du an dieselbe Stelle zurück, mit **Von vorn beginnen** startest du das Spiel neu. Nach dem Neuladen oder Schließen der Seite fügst du dieselbe ROM erneut hinzu, um wieder **Weiter** zu erhalten.
+Wähle **Andere ROM wählen**, um das aktuelle Spiel zu ersetzen. Wähle **Stopp** in der Player-Leiste, um das Spiel zu beenden. ROM Weaver speichert deine Stelle und den Spielstand im Spiel und behält die ROM: Mit **Weiter** kehrst du an dieselbe Stelle zurück, mit **Von vorn beginnen** startest du das Spiel neu. Nach dem Neuladen oder Schließen der Seite fügst du dieselbe ROM erneut hinzu, um wieder **Weiter** zu erhalten.
 
-Ein pausiertes Spiel mit mehr als 128 MiB, etwa ein Disc-Image, wird geschlossen, wenn eine andere Aktion beginnt, zum Beispiel Anwenden oder Komprimieren. Es wird auch geschlossen, wenn du auf einer anderen Seite mehr als 1 GiB Dateien auf einmal hinzufügst. Ein Hinweis auf den anderen Seiten warnt, solange ein solches Spiel pausiert ist. rom-weaver speichert den Spielstand beim Pausieren, aber Fortschritt seit dem letzten Spielstand im Spiel geht verloren; lade das Spiel erneut, um weiterzuspielen.
+Ein pausiertes Spiel mit mehr als 128 MiB, etwa ein Disc-Image, wird geschlossen, wenn eine andere Aktion beginnt, zum Beispiel Anwenden oder Komprimieren. Es wird auch geschlossen, wenn du auf einer anderen Seite mehr als 1 GiB Dateien auf einmal hinzufügst. Ein Hinweis auf den anderen Seiten warnt, solange ein solches Spiel pausiert ist. ROM Weaver speichert den Spielstand beim Pausieren, aber Fortschritt seit dem letzten Spielstand im Spiel geht verloren; lade das Spiel erneut, um weiterzuspielen.
 
 ## MSU-1-Audio, Server und Speicher
 

@@ -1,6 +1,6 @@
 # Browser concurrency protocols
 
-rom-weaver runs its WASM engine in a dedicated worker. That engine can start more WASI workers for parallel work. Two `SharedArrayBuffer` protocols keep thread startup and browser file access safe.
+ROM Weaver runs its WASM engine in a dedicated worker. That engine can start more WASI workers for parallel work. Two `SharedArrayBuffer` protocols keep thread startup and browser file access safe.
 
 Both protocols require a cross-origin-isolated page, `SharedArrayBuffer`, and `Atomics`. This page describes the contract. The TypeScript constants remain the source of truth.
 

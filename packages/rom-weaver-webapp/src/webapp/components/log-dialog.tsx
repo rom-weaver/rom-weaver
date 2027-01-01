@@ -485,7 +485,7 @@ const AboutPanel = ({
 }) => (
   <>
     <section className="status-group about-ident">
-      <h3 className="about-name">{`rom-weaver ${APP_VERSION}`}</h3>
+      <h3 className="about-name">{`ROM Weaver ${APP_VERSION}`}</h3>
       <p className="about-tagline">{localizer.message("ui.console.aboutTagline")}</p>
     </section>
     <BuildFacts localizer={localizer} />
