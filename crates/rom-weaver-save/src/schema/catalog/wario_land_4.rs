@@ -9,7 +9,8 @@ pub(crate) fn schemas() -> Vec<SchemaSaveHandler> {
         "game-boy-advance".into(),
         0x2000,
     );
-    game.description = "Edits medals, difficulty, stored money in tens, and Super Hard Mode in raw 8 KiB Europe/USA saves. Both complementary checksums are validated in each initialized slot. Requires a game-made template; Japanese and header-shifted layouts are unsupported.".into();
+    game.description = "Edits medals, difficulty, stored money in tens, and Super Hard Mode in 32 KiB Europe/USA saves, whole or cut to the 8 KiB in use. Both complementary checksums are validated in each initialized slot. Requires a game-made template; Japanese and header-shifted layouts are unsupported.".into();
+    game.padded_sizes = vec![GBA_SRAM_SIZE];
     game.signatures = vec![SignatureDefinition {
         offset: 0xc,
         bytes: b"AGBWarioLand".to_vec(),
@@ -163,6 +164,7 @@ mod tests {
         expected[0x51c..0x51e].copy_from_slice(&321u16.to_le_bytes());
         repair(&mut expected);
         assert_eq!(out, expected);
+        assert_padded_copy_edits_alike(&handler, &input, &edits, GBA_SRAM_SIZE);
         assert!(
             handler
                 .apply(&input, &identity, &[], false)

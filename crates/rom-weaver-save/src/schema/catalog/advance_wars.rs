@@ -8,7 +8,8 @@ pub(crate) fn schemas() -> Vec<SchemaSaveHandler> {
         "game-boy-advance".into(),
         0x10000,
     );
-    game.description = "Edits points and coins in raw 64 KiB Europe/USA/Japan saves. Selects the first highest-counter system record with type 0x0518 and validates its sum/complement checksum before writing. Preserves every other record and the counter. Campaign state, names, and wrappers are omitted; requires a game-made template.".into();
+    game.description = "Edits points and coins in raw 64 KiB Europe/USA/Japan saves or a copy padded to 128 KiB. Selects the first highest-counter system record with type 0x0518 and validates its sum/complement checksum before writing. Preserves every other record and the counter. Campaign state, names, and wrappers are omitted; requires a game-made template.".into();
+    game.padded_sizes = vec![PADDED_GBA_FLASH_SIZE];
     game.signatures = vec![SignatureDefinition {
         offset: 0xf000,
         bytes: b"wars".to_vec(),
@@ -124,6 +125,7 @@ mod tests {
         expected[0x4386..0x438a].copy_from_slice(&4321u32.to_le_bytes());
         repair(&mut expected, 0x4000);
         assert_eq!(out, expected);
+        assert_padded_copy_edits_alike(&handler, &input, &edits, PADDED_GBA_FLASH_SIZE);
         assert!(
             handler
                 .apply(&input, &identity, &[], false)

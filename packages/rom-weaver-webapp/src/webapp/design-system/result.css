@@ -935,7 +935,7 @@
 .rw-app :is(.netplay-invite, .netplay-actions) .btn {
   min-block-size: 44px;
 }
-/* The workflow's own switch and Reset lie over the top of the panel, where the first step leaves room for them. */
+/* The workflow's own controls lie over the top of the panel, where the first step leaves room for them. */
 .rw-app .netplay-guest {
   margin-block-start: calc(var(--step-lead, 0px) + var(--step-pt, 0px) + 2.5rem);
   margin-block-end: var(--sp-m);

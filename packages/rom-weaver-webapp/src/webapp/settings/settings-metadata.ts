@@ -286,8 +286,6 @@ const SETTINGS_PANEL_SECTIONS: ReadonlyArray<{ fields: SettingsFieldKey[]; title
       "postApplyDownloadBehavior",
       "postApplyTestBehavior",
       "verifyBootAfterApply",
-      "emulatorSaveStorageEnabled",
-      "keepTestedRomsEnabled",
       "fixChecksum",
       "identifiedOutputName",
       "requireInputChecksumMatch",
@@ -296,6 +294,15 @@ const SETTINGS_PANEL_SECTIONS: ReadonlyArray<{ fields: SettingsFieldKey[]; title
     titleId: "ui.settings.section.behavior",
   },
 ];
+
+/** Fields that sit beside the lists they control, in Saves & storage. */
+const STORAGE_TAB_FIELDS = [
+  "emulatorSaveStorageEnabled",
+  "keepTestedRomsEnabled",
+] as const satisfies readonly SettingsFieldKey[];
+
+/** The console sections that hold settings fields. */
+const SETTINGS_FIELD_TABS: ReadonlySet<string> = new Set(["settings", "storage"]);
 
 /** Anchor id of a settings panel group. */
 const settingsGroupId = (title: string) => `settings-group-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
@@ -315,16 +322,6 @@ const ADVANCED_SETTINGS_FIELDS: ReadonlySet<SettingsFieldKey> = new Set<Settings
   "fileNameReplaceChar",
   "keepFileNames",
 ]);
-
-const POST_APPLY_LABEL_IDS: Readonly<Record<string, MessageId>> = {
-  Automatically: "ui.settings.option.postApply.autoShow",
-  "With a button": "ui.settings.option.postApply.show",
-  Never: "ui.settings.option.postApply.hide",
-};
-const withPostApplyLabelId = (option: { label: string; value: string }): SettingsChoiceOption => ({
-  ...option,
-  labelId: POST_APPLY_LABEL_IDS[option.label] as MessageId,
-});
 
 const SETTINGS_FIELD_METADATA: { [K in SettingsFieldKey]: SettingsFieldMetadata<K> } = {
   alphaToolsEnabled: {
@@ -395,7 +392,7 @@ const SETTINGS_FIELD_METADATA: { [K in SettingsFieldKey]: SettingsFieldMetadata<
     kind: "select",
     label: getSettingsLabel("postApplyDownloadBehavior"),
     labelId: "settings.postApplyDownloadBehavior",
-    options: POST_APPLY_DOWNLOAD_BEHAVIOR_OPTIONS.map(withPostApplyLabelId),
+    options: [...POST_APPLY_DOWNLOAD_BEHAVIOR_OPTIONS],
     validationLabel: "Download after patching",
     validValues: POST_APPLY_DOWNLOAD_BEHAVIOR_OPTIONS.map((option) => option.value),
   },
@@ -407,7 +404,7 @@ const SETTINGS_FIELD_METADATA: { [K in SettingsFieldKey]: SettingsFieldMetadata<
     kind: "select",
     label: getSettingsLabel("postApplyTestBehavior"),
     labelId: "settings.postApplyTestBehavior",
-    options: POST_APPLY_TEST_BEHAVIOR_OPTIONS.map(withPostApplyLabelId),
+    options: [...POST_APPLY_TEST_BEHAVIOR_OPTIONS],
     validationLabel: "Open the Emulator after patching",
     validValues: POST_APPLY_TEST_BEHAVIOR_OPTIONS.map((option) => option.value),
   },
@@ -897,6 +894,8 @@ export {
   copySettings,
   settingsGroupId,
   SETTINGS_PANEL_SECTIONS,
+  SETTINGS_FIELD_TABS,
+  STORAGE_TAB_FIELDS,
   getCompressionProfileFromIndex,
   getBuiltInDefaultSettings,
   getDefaultSettings,

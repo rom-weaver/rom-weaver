@@ -400,6 +400,18 @@ describe("log download", () => {
   });
 });
 
+describe("switches beside what they control", () => {
+  it("puts each storage switch in the panel whose list it controls", () => {
+    const { getByTestId } = renderDialog({
+      initialTab: "storage",
+      renderSetting: (field) => <span data-testid={field} />,
+    });
+    const panelTitle = (field: string) => getByTestId(field).closest("section")?.querySelector("h3")?.textContent;
+    expect(panelTitle("emulatorSaveStorageEnabled")).toBe("Emulator saves");
+    expect(panelTitle("keepTestedRomsEnabled")).toBe("Kept ROMs");
+  });
+});
+
 describe("OPFS inspector", () => {
   // The raw listing is an Advanced view.
   beforeEach(() => setAdvancedSettings(true));

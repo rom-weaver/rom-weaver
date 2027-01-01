@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { formatByteSize } from "../../presentation/workflow-presentation.ts";
 import {
   deleteKeptRom,
@@ -18,11 +18,14 @@ const KeptRomsPanel = ({
   onPlay,
   disabled = false,
   onPlayStart,
+  setting,
 }: {
   active?: boolean;
   disabled?: boolean;
   onPlay?: (source: KeptRomPlayback) => Promise<unknown>;
   onPlayStart?: () => AbortSignal;
+  /** The switch that decides whether new ROMs are kept. */
+  setting?: ReactNode;
 }) => {
   const localizer = useUiLocalizer();
   const [roms, setRoms] = useState<KeptRom[]>([]);
@@ -130,6 +133,7 @@ const KeptRomsPanel = ({
           </button>
         )}
       </div>
+      {setting}
       {persistence ? <p role="status">{localizer.message(`ui.keptRoms.persistence.${persistence}`)}</p> : null}
       {error ? (
         <p className="emulator-saves-error" role="status">

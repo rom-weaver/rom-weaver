@@ -22,7 +22,7 @@ const RemoteChoiceHost = ({
     <RemoteFileDialog
       entry={entry}
       from={from}
-      labelFor={(view) => view}
+      labelFor={(view) => (view === "patcher" ? "Apply Patches" : view)}
       onClose={clearRemoteChoice}
       onOpenFiles={onOpenFiles}
       onSelectTab={onSelectTab}

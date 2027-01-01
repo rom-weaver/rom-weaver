@@ -8,14 +8,29 @@ use rom_weaver_core::{
     PatchValidateRequest, ProbeConfidence, ThreadCapability,
 };
 
-use super::{CREATE_SCAN_CHUNK_BYTES, PmsrPatchHandler, create_pmsr_patch_bytes, parse_pmsr_bytes};
+use super::{CREATE_SCAN_CHUNK_BYTES, PmsrPatchHandler};
 use crate::{
     MOD,
     test_support::{
         RoundTripCase, TestDir, assert_round_trip, finishes_within_deadline, report_endpoints,
-        test_context_with_threads,
+        test_context_with_threads, with_temp_file, with_temp_files,
     },
 };
+
+/// Parses `bytes` from a file, as the shipped parser reads a patch.
+fn parse_pmsr_bytes(bytes: &[u8]) -> rom_weaver_core::Result<super::ParsedPmsrPatch> {
+    with_temp_file(bytes, super::parse_pmsr_file)
+}
+
+/// Creates a patch from `source` and `target`, each read from a file.
+fn create_pmsr_patch_bytes(
+    source: &[u8],
+    target: &[u8],
+) -> rom_weaver_core::Result<super::CreatedPmsrPatch> {
+    with_temp_files(source, target, |source, target| {
+        super::create_pmsr_patch_streaming(source, target)
+    })
+}
 
 fn streaming_create(
     original: &Path,

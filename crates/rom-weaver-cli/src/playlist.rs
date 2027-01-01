@@ -1969,6 +1969,8 @@ pub(super) fn write_staged_output(
     }
     debug!(output = %output.display(), staged = staged.is_staged(), "writing output");
     write(staged.path())?;
+    // Flushing can take a while, and a Ctrl-C during it counts too.
+    staged.sync()?;
     // A Ctrl-C after the last write ends the run, and the registry removes a new output. So a
     // cancelled run never keeps it.
     rom_weaver_core::process_cancellation_token().check()?;

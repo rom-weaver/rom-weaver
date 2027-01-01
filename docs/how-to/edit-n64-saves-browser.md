@@ -36,7 +36,7 @@ The editor checks stored save checks when opening the file and updates them in t
 | What you see | What to do |
 | --- | --- |
 | **The game could not be identified.** | Select **Choose game profile**, pick the game, slot, and storage type from the **Choose a profile** list, then select **Open profile**. Unsupported games stay unsupported. |
-| A byte-swapped save is rejected | Some saves from flashcarts or cartridge dumps store their bytes in reversed order instead of standard emulator byte order. Use [Convert save](#byte-order-and-combined-saves) with **Swap byte order between flashcart and emulator** turned on; Ocarina of Time, Super Mario 64, Paper Mario, and the Mario Party games require standard emulator byte order. |
+| A byte-swapped save is rejected | Some saves from flashcarts or cartridge dumps store their bytes in reversed order instead of standard emulator byte order. Use [Convert save](#byte-order-and-combined-saves) with **Swap byte order between flashcart and emulator** turned on; Ocarina of Time, Super Mario 64, and the Mario Party games require standard emulator byte order. |
 | A Controller Pak is rejected | The Controller Pak has no save entry for that game, has several matching save entries, or has more save entries than the game's slots allow. Use the Controller Pak file that holds the game's save. |
 | A DexDrive `.n64` file switches Convert to **ROMs and files** | `.n64` is also a Nintendo 64 ROM extension. Select **Saves** before adding it in Convert, or drop it directly on the Save Editor page. In the Emulator, rename the DexDrive file to `.mpk` first. |
 | A combined `.srm` does not show the game's progress | Check the byte order and make sure the file includes that game's save section inside the combined `.srm`. Split or swap byte order with [Convert save](#byte-order-and-combined-saves). |
@@ -58,7 +58,7 @@ Every other Nintendo 64 profile needs a save made by the game. In [Save Editor](
 
 ## Byte order and combined saves
 
-Nintendo 64 EEPROM and Controller Pak saves open only in standard emulator byte order. Some 32 KiB SRAM files and Majora's Mask FlashRAM saves open in either standard or reversed flashcart byte order, and edits keep that order. Ocarina of Time, Super Mario 64, Paper Mario, and both Mario Party games reject saves with reversed byte order.
+Nintendo 64 EEPROM and Controller Pak saves open only in standard emulator byte order. Some 32 KiB SRAM files and 128 KiB FlashRAM files open in either standard or reversed flashcart byte order, and edits keep that order. Ocarina of Time, Super Mario 64, and both Mario Party games reject saves with reversed byte order.
 
 A combined Mupen64Plus `.srm` stores its SRAM and FlashRAM in either byte order. Use [Convert save](https://rom-weaver.com/convert-save) to fix byte order or convert between separate files and a combined `.srm`:
 

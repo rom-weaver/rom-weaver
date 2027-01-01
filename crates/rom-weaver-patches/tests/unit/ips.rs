@@ -17,17 +17,33 @@ use super::{
     UNCHANGED_GAP_COALESCE_LIMIT, adjust_record_len_for_reserved_offset, checked_add,
     collect_ips_diff_runs_from_bytes, create_ips_patch_streaming, find_next_rle_split, flavor_name,
     ips_create_chunk_count, ips_create_thread_capability, max_parallel_chunks, parse_ebp_metadata,
-    parse_ips_bytes, parse_ips_bytes_with_validation, parse_ips_file, probe_ips_records,
-    read_u24 as decode_u24, read_u32 as decode_u32, records_overlap, repeated_prefix_len,
-    truncate_size_required, validate_ips_create_flips_limits, warn_if_records_exceed_truncate_size,
-    write_ips_runs_to_output, write_literal_record, write_offset, write_optimized_record_window,
-    write_rle_record,
+    parse_ips_file, probe_ips_records, read_u24 as decode_u24, read_u32 as decode_u32,
+    records_overlap, repeated_prefix_len, truncate_size_required, validate_ips_create_flips_limits,
+    warn_if_records_exceed_truncate_size, write_ips_runs_to_output, write_literal_record,
+    write_offset, write_optimized_record_window, write_rle_record,
 };
 use crate::{
     EBP, IPS, IPS32,
     shared::runs::merge_adjacent_runs,
-    test_support::{TestDir, finishes_within_deadline, test_context_with_threads_named},
+    test_support::{
+        TestDir, finishes_within_deadline, test_context_with_threads_named, with_temp_file,
+    },
 };
+
+/// Parses `bytes` from a file, as the shipped parser reads a patch.
+fn parse_ips_bytes_with_validation(
+    bytes: &[u8],
+    flavor: IpsFlavor,
+    validation: PatchChecksumValidation,
+) -> rom_weaver_core::Result<super::ParsedIpsPatch> {
+    with_temp_file(bytes, |path| {
+        super::parse_ips_file(path, flavor, validation)
+    })
+}
+
+fn parse_ips_bytes(bytes: &[u8], flavor: IpsFlavor) -> Result<super::ParsedIpsPatch> {
+    parse_ips_bytes_with_validation(bytes, flavor, PatchChecksumValidation::Strict)
+}
 
 #[derive(Debug)]
 enum TestIpsRecord {

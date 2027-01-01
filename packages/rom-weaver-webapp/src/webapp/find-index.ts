@@ -7,7 +7,12 @@ import type { WorkflowTab } from "./components/shell.tsx";
 import type { WorkflowEntryLink } from "./components/shell-nav.tsx";
 import { DOC_LANGUAGE_NAMES } from "./docs-routing.mjs";
 import { isFlagQuery, searchDocs } from "./docs-search.mjs";
-import { SETTINGS_FIELD_METADATA, SETTINGS_PANEL_SECTIONS, settingsGroupId } from "./settings/settings-metadata.ts";
+import {
+  SETTINGS_FIELD_METADATA,
+  SETTINGS_PANEL_SECTIONS,
+  STORAGE_TAB_FIELDS,
+  settingsGroupId,
+} from "./settings/settings-metadata.ts";
 import { identifyHashAlgorithm } from "../types/identify.ts";
 import type { RemoteEntry } from "../lib/remote/remote-directory.ts";
 import type { RomLookupSelection } from "../public/react/use-rom-lookup.ts";
@@ -342,25 +347,25 @@ const createStaticEntries = ({
     },
     {
       action: { type: "status" },
-      hint: message("ui.log.dialogLabel"),
+      hint: message("ui.settings.title"),
       id: "app:status",
-      keywords: "status offline install cache service worker version build environment threads",
+      keywords: `${message("ui.status.offline")} diagnostics status offline install cache service worker version build environment threads`,
       kind: "app",
-      label: message("ui.log.tabStatus"),
+      label: message("ui.console.offline"),
     },
     {
       action: { type: "storage" },
-      hint: message("ui.log.dialogLabel"),
+      hint: message("ui.settings.title"),
       id: "app:storage",
-      keywords: "storage disk space cached files saves opfs quota",
+      keywords: `${message("ui.log.tabStorage")} diagnostics storage disk space cached files saves opfs quota`,
       kind: "app",
-      label: message("ui.log.tabStorage"),
+      label: message("ui.console.storage"),
     },
     {
       action: { type: "logs" },
-      hint: message("ui.log.dialogLabel"),
+      hint: message("ui.settings.title"),
       id: "app:logs",
-      keywords: "logs trace debug console errors",
+      keywords: "diagnostics logs trace debug console errors",
       kind: "app",
       label: message("ui.log.tabLogs"),
     },
@@ -393,7 +398,10 @@ const createStaticEntries = ({
       kind: "app",
       label: message("ui.footer.donate"),
     });
-  const settings: FindEntry[] = SETTINGS_PANEL_SECTIONS.flatMap((section) =>
+  const settings: FindEntry[] = [
+    ...SETTINGS_PANEL_SECTIONS,
+    { fields: [...STORAGE_TAB_FIELDS], title: "Storage", titleId: "ui.console.storage" as const },
+  ].flatMap((section) =>
     section.fields.map((key) => ({
       action: { type: "settings" as const, fieldId: SETTINGS_FIELD_METADATA[key].id },
       hint: `${message("ui.settings.title")} · ${section.titleId ? message(section.titleId) : section.title}`,

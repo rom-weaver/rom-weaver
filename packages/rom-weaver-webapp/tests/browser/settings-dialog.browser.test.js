@@ -7,7 +7,7 @@ import { ConfirmDialog } from "../../src/public/react/components/ds/modal.tsx";
 import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
 import { LogDialog } from "../../src/webapp/components/log-dialog.tsx";
 import { getDefaultSettings } from "../../src/webapp/settings/settings-state.ts";
-import { SettingsPanel } from "../../src/webapp/webapp-settings.tsx";
+import { SettingsPanel, SettingsSwitch } from "../../src/webapp/webapp-settings.tsx";
 import { createEmptyValidationState } from "../../src/webapp/webapp-state-types.ts";
 import "../../src/webapp/design-system/index.css";
 import "../../src/webapp/design-system/deferred.css";
@@ -68,8 +68,13 @@ afterEach(async () => {
 const settings = () => page.getByRole("dialog", { name: "Settings", exact: true });
 const confirmation = () => page.getByRole("dialog", { name: "Reset settings?", exact: true });
 
-const SettingsPanelHarness = ({ language = "en" }) => {
+const SettingsPanelHarness = ({ language = "en", tab = "settings" }) => {
   const [draftSettings, setDraftSettings] = useState(() => ({ ...getDefaultSettings(), language }));
+  const shared = {
+    draftSettings,
+    onDraftChange: (field, value) => setDraftSettings((draft) => ({ ...draft, [field]: value })),
+    validation: createEmptyValidationState(),
+  };
   return createElement(
     "div",
     { className: "rw-app" },
@@ -77,26 +82,23 @@ const SettingsPanelHarness = ({ language = "en" }) => {
       RomWeaverSettingsProvider,
       { settings: draftSettings },
       createElement(LogDialog, {
-        initialTab: "settings",
+        initialTab: tab,
         onClose: () => undefined,
         onLevelChange: () => undefined,
         open: true,
-        settingsPanel: createElement(SettingsPanel, {
-          draftSettings,
-          onDraftChange: (field, value) => setDraftSettings((draft) => ({ ...draft, [field]: value })),
-          validation: createEmptyValidationState(),
-        }),
+        renderSetting: (fieldKey) => createElement(SettingsSwitch, { fieldKey, ...shared }),
+        settingsPanel: createElement(SettingsPanel, shared),
       }),
     ),
   );
 };
 
-for (const [role, label] of [
-  ["checkbox", "Store emulator saves on this device"],
-  ["combobox", "File size units"],
+for (const [role, label, tab] of [
+  ["checkbox", "Store emulator saves on this device", "storage"],
+  ["combobox", "File size units", "settings"],
 ]) {
   test(`Settings help for ${label} is hit-testable inside the native modal`, async () => {
-    root.render(createElement(SettingsPanelHarness));
+    root.render(createElement(SettingsPanelHarness, { tab }));
     const input = page.getByRole(role, { name: label, exact: true });
     await expect.element(input).toBeVisible();
     const trigger = page.getByRole("button", { name: `About ${label}`, exact: true });
@@ -219,11 +221,14 @@ test("an open codec list stays on screen when the window changes size", async ()
 });
 
 for (const width of [320, 1280]) {
-  for (const language of ["en", "de", "es", "pt-br"]) {
-    test(`Settings toggle targets do not overlap adjacent help at ${width}px in ${language}`, async () => {
+  for (const [language, tab] of ["en", "de", "es", "pt-br"].flatMap((name) => [
+    [name, "settings"],
+    [name, "storage"],
+  ])) {
+    test(`The ${tab} toggle targets do not overlap adjacent help at ${width}px in ${language}`, async () => {
       await page.viewport(width, 900);
       await preloadCatalog(language);
-      root.render(createElement(SettingsPanelHarness, { language }));
+      root.render(createElement(SettingsPanelHarness, { language, tab }));
       // The dialog opens in an effect. Until then its labels have no box.
       await expect.poll(() => document.querySelector("dialog:modal .setchecks label.popt.opt")).not.toBeNull();
       // A replaced hover transition rejects `finished`, which would fail `Promise.all`.

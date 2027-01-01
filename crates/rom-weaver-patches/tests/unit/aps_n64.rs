@@ -7,14 +7,38 @@ use rom_weaver_core::{
 
 use super::{
     APS_N64_CART_ID_OFFSET, APS_N64_CRC_OFFSET, APS_N64_MODE, ApsDiffRun, ApsN64PatchHandler,
-    ApsRecord, create_aps_patch_bytes, create_aps_patch_with_records, encode_runs_as_aps_records,
-    parse_aps_bytes, parse_aps_file,
+    ApsRecord, create_aps_patch_with_records, encode_runs_as_aps_records, parse_aps_file,
 };
 use crate::{
     APS,
     shared::runs::{AdjacentRun, merge_adjacent_runs},
-    test_support::{TestDir, report_endpoints, test_context_with_threads},
+    test_support::{
+        TestDir, report_endpoints, test_context_with_threads, with_temp_file, with_temp_files,
+    },
 };
+
+/// Parses `bytes` from a file, as the shipped parser reads a patch.
+fn parse_aps_bytes(bytes: &[u8]) -> rom_weaver_core::Result<super::ParsedApsPatch> {
+    with_temp_file(bytes, super::parse_aps_file)
+}
+
+/// Creates a patch from `source` and `target`, each read from a file.
+fn create_aps_patch_bytes(
+    source: &[u8],
+    target: &[u8],
+) -> rom_weaver_core::Result<super::CreatedApsPatch> {
+    let temp = TestDir::new();
+    let context = test_context_with_threads(&temp, 1);
+    with_temp_files(source, target, |source_path, target_path| {
+        super::create_aps_patch_from_files(
+            source_path,
+            source.len() as u64,
+            target_path,
+            target.len() as u64,
+            &context,
+        )
+    })
+}
 
 #[derive(Clone)]
 enum TestRecord {
@@ -833,7 +857,11 @@ fn parse_aps_bytes_rejects_truncated_headers_and_records() {
     truncated_n64[5] = APS_N64_MODE;
     let error =
         parse_aps_bytes(&truncated_n64).expect_err("a truncated N64 header must be rejected");
-    assert!(error.to_string().contains("APS N64 header was truncated"));
+    assert!(
+        error
+            .to_string()
+            .contains("APS patch ended unexpectedly while reading APS N64 header")
+    );
 
     let mut short_record = build_aps_patch(
         0,
@@ -886,7 +914,7 @@ fn parse_aps_bytes_rejects_truncated_headers_and_records() {
     assert!(
         error
             .to_string()
-            .contains("APS record data exceeded patch bounds")
+            .contains("APS patch ended unexpectedly while reading APS record data")
     );
 }
 

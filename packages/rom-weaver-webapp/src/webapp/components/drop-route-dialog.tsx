@@ -50,7 +50,7 @@ type RouteQuestion = { options: RouteOption[]; subtitle: string; title: string }
 type DropRouteDialogProps = {
   /** The workflow's navigation icon, shown beside its choice. */
   iconFor?: (view: WebappView) => ReactNode;
-  /** The nav label of a workflow that has no route-specific name here. */
+  /** The name a workflow has in the menu and in Find. */
   labelFor: (view: WebappView, localizer: Localizer) => string;
   onCancel: () => void;
   onDeliver: (view: WebappView, files: File[]) => void;
@@ -66,13 +66,6 @@ type QuestionBuilders = {
   option: (view: WebappView, note: MessageId, label?: string) => RouteOption;
   page: (view: WebappView) => string;
   stay: (note: MessageId) => RouteOption;
-};
-
-const PAGE_NAMES: Partial<Record<WebappView, MessageId>> = {
-  creator: "ui.drop.routeCreate",
-  patcher: "ui.home.applyPatchCta",
-  test: "ui.drop.routeTest",
-  weave: "ui.find.weavesApplyPatch",
 };
 
 // One ROM: every job that works for it, each naming what the file becomes.
@@ -195,10 +188,7 @@ const askAboutServerFile = (
 
 const DropRouteDialog = ({ iconFor, labelFor, onCancel, onDeliver, request }: DropRouteDialogProps) => {
   const localizer = useUiLocalizer();
-  const page = (view: WebappView) => {
-    const id = PAGE_NAMES[view];
-    return id ? localizer.message(id) : labelFor(view, localizer);
-  };
+  const page = (view: WebappView) => labelFor(view, localizer);
   const option = (view: WebappView, note: MessageId, label = page(view)): RouteOption => ({
     label,
     note: localizer.message(note),

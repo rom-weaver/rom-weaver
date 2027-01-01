@@ -30,7 +30,8 @@ fn game(version: usize, slot: usize) -> GameDefinition {
         0x10000,
     )
     .file_of(title, slot + 1);
-    game.description = "Edits gold with its save preview and the current step count in the selected initialized file of a raw 64 KiB Europe/USA/localized-Europe/Japan save. Uses the first matching physical slot tag, validates complete record byte sums, and preserves other files and records. Requires a game-made template; names, party, inventory, and wrappers are omitted.".into();
+    game.description = "Edits gold with its save preview and the current step count in the selected initialized file of a raw 64 KiB Europe/USA/localized-Europe/Japan save or a copy padded to 128 KiB. Uses the first matching physical slot tag, validates complete record byte sums, and preserves other files and records. Requires a game-made template; names, party, inventory, and wrappers are omitted.".into();
+    game.padded_sizes = vec![PADDED_GBA_FLASH_SIZE];
     let record_size = if version == 0 { 0x1000 } else { 0x3000 };
     game.fields = vec![
         catalog_field("gold", "Gold", 0x260, Storage::U32Le)
@@ -171,6 +172,7 @@ mod tests {
                 }
                 record(&mut expected, 0, length, slot);
                 assert_eq!(out, expected);
+                assert_padded_copy_edits_alike(&handler, &input, &edits, PADDED_GBA_FLASH_SIZE);
                 assert!(
                     handler
                         .apply(&input, &identity, &[], false)

@@ -117,4 +117,4 @@ Jika tidak dapat terhubung, coba jaringan lain, misalnya Wi-Fi rumah. Sebagian j
 
 Emulator juga mendukung paket audio MSU-1 untuk gim Super Nintendo, menyalin save ke ROM hack, memuat save dari emulator lain, ROM dari folder lokal atau server Anda sendiri, serta penyimpanan ke server WebDAV. Fitur itu, pengaturan lain, dan cara mengatasi gim yang tidak mau menyala dijelaskan di [panduan lengkap](../../how-to/test-roms-in-browser.md) (bahasa Inggris).
 
-Jika ruang atau memori penuh, tutup tab lain yang berat, kosongkan ruang disk, atau nonaktifkan **Simpan save emulator di perangkat ini** di **Pengaturan**. Save state dan SRAM baru tidak akan disimpan; yang sudah ada tetap di **Saves & storage** sampai Anda menghapusnya.
+Jika ruang atau memori penuh, tutup tab lain yang berat, kosongkan ruang disk, atau nonaktifkan **Simpan save emulator di perangkat ini** di **Saves & storage**. Save state dan SRAM baru tidak akan disimpan; yang sudah ada tetap di sana sampai Anda menghapusnya.
