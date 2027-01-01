@@ -710,6 +710,12 @@ fn compressed_tar_is_detected_by_content_when_the_name_gives_no_format() {
     // The tar magic without a matching header checksum is not a tar.
     let mut wrong_checksum = tar_bytes.clone();
     wrong_checksum[0] ^= 1;
+    // A matching header checksum without the tar magic is not enough either.
+    let mut no_magic = tar_bytes.clone();
+    no_magic[257..265].fill(0);
+    no_magic[148..156].fill(b' ');
+    let sum: u32 = no_magic[..512].iter().map(|&byte| u32::from(byte)).sum();
+    no_magic[148..155].copy_from_slice(format!("{sum:06o}\0").as_bytes());
 
     let temp = setup_temp_dir();
     for (label, compressed, expected) in [
@@ -717,6 +723,7 @@ fn compressed_tar_is_detected_by_content_when_the_name_gives_no_format() {
         ("bzip2 tar", TAR_BZ2.to_vec(), b"abc"),
         ("xz tar", TAR_XZ.to_vec(), b"abc"),
         ("wrong checksum", gzip(&wrong_checksum), &wrong_checksum),
+        ("no magic", gzip(&no_magic), &no_magic),
         ("shorter than a header", gzip(b"short"), b"short"),
         ("empty", gzip(b""), b""),
     ] {

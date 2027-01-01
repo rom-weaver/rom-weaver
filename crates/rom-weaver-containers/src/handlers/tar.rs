@@ -1,31 +1,33 @@
 use super::regular_archive::regular_archive_read_operations;
+use super::stream::StreamCompression;
 use super::*;
 use tracing::trace;
 
 pub(crate) struct TarContainerHandler {
     descriptor: &'static FormatDescriptor,
+    /// The codec around the tar, or `None` for a plain tar.
+    compression: Option<StreamCompression>,
 }
 
 impl TarContainerHandler {
-    pub(crate) const fn new(descriptor: &'static FormatDescriptor) -> Self {
-        Self { descriptor }
-    }
-
-    /// The codec around the tar and its signature, or `None` for a plain tar.
-    fn compression(&self) -> Option<(LibarchiveReadFilter, &'static [u8])> {
-        match self.descriptor.name {
-            "tar.gz" => Some((LibarchiveReadFilter::Gzip, &GZIP_SIGNATURE)),
-            "tar.bz2" => Some((LibarchiveReadFilter::Bzip2, &BZIP2_SIGNATURE)),
-            "tar.xz" => Some((LibarchiveReadFilter::Xz, &XZ_SIGNATURE)),
-            _ => None,
+    pub(crate) const fn new(
+        descriptor: &'static FormatDescriptor,
+        compression: Option<StreamCompression>,
+    ) -> Self {
+        Self {
+            descriptor,
+            compression,
         }
     }
 
     fn decodes_to_tar_header(&self, source: &Path) -> bool {
-        let Some((filter, signature)) = self.compression() else {
+        let Some(compression) = self.compression else {
             return false;
         };
-        if !file_starts_with(source, signature) {
+        let Some(filter) = compression.libarchive_read_filter() else {
+            return false;
+        };
+        if !compression.matches_signature(source) {
             return false;
         }
         let is_tar = match self.read_first_block(source, filter) {
@@ -50,20 +52,17 @@ impl TarContainerHandler {
         source: &Path,
         filter: LibarchiveReadFilter,
     ) -> Result<[u8; TAR_BLOCK_BYTES]> {
-        let name = self.descriptor.name;
-        let mut archive = libarchive_open_read_stream(source, name, filter)?;
-        let mut block = [0_u8; TAR_BLOCK_BYTES];
-        let mut filled = 0;
-        if archive.next_header(name)? {
-            while filled < block.len() {
-                let read = archive.read_data(&mut block[filled..], name)?;
-                if read == 0 {
-                    break;
-                }
-                filled += read;
-            }
-        }
-        Ok(block)
+        crate::libarchive::with_raw_stream_reader(
+            source,
+            self.descriptor.name,
+            filter,
+            0x1_0000,
+            |reader| {
+                let mut block = [0_u8; TAR_BLOCK_BYTES];
+                rom_weaver_core::read_full(reader, &mut block)?;
+                Ok(block)
+            },
+        )
     }
 }
 
