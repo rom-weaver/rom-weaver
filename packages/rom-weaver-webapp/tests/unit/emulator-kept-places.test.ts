@@ -45,6 +45,14 @@ const leave = async (value: number, options?: Parameters<typeof keep>[1]) => {
   await expect(kept).rejects.toThrow("Connection to Indexed Database server lost.");
 };
 
+/** The same, in a browser that drops what the closing page handed to IndexedDB. */
+const leaveUnstored = async (value: number, options?: Parameters<typeof keep>[1]) => {
+  await prepareEmulatorPlaces();
+  database.refuseWrites("state-slots");
+  await expect(keep(value, { isLeaving: true, ...options })).rejects.toThrow();
+  database.refuseWrites("");
+};
+
 /** A mounted player that holds `memory` and read `stored`. */
 const mountPlayer = async (memory: Uint8Array) => {
   const frame = document.createElement("iframe");
@@ -79,6 +87,7 @@ afterEach(async () => {
   (await connect()).onclose?.(new Event("close"));
   configureEmulatorSaveStorage(true);
   document.body.replaceChildren();
+  localStorage.clear();
   vi.unstubAllGlobals();
 });
 
@@ -103,6 +112,48 @@ describe("a place kept without a Stop", () => {
     // The second read finds it in the record.
     expect(await last()).toBe(1);
     expect((await readEmulatorSave(gameId))?.stop?.auto).toBe(true);
+  });
+
+  it("is there when the browser dropped what the closing page wrote to IndexedDB", async () => {
+    await importSave(1, 2);
+    const unregister = await mountPlayer(bytes(3, 4));
+    await leaveUnstored(1, { thumbnail: bytes(9) });
+    unregister();
+    expect(await readEmulatorStopState(gameId)).toMatchObject({
+      data: bytes(1),
+      isAuto: true,
+      isOutdated: false,
+      thumbnail: bytes(9),
+    });
+    expect(Object.keys(localStorage)).toEqual([]);
+    expect(await last()).toBe(1);
+  });
+
+  it("leaves no second copy once IndexedDB has it, and none of a large state", async () => {
+    const kept = new Map<string, string>();
+    const setItem = vi.fn((key: string, value: string) => void kept.set(key, value));
+    vi.stubGlobal("localStorage", {
+      clear: () => kept.clear(),
+      getItem: (key: string) => kept.get(key) ?? null,
+      removeItem: (key: string) => kept.delete(key),
+      setItem,
+    });
+    await keep(1, { isLeaving: true });
+    expect(setItem).toHaveBeenCalledOnce();
+    expect(kept.size).toBe(0);
+    await keep(2, { data: new Uint8Array(3 * 1024 * 1024), isLeaving: true });
+    expect(setItem).toHaveBeenCalledOnce();
+  });
+
+  it("does not bring back a dropped one over a newer Stop, another game's, or deleted saves", async () => {
+    await leaveUnstored(1);
+    expect(await readEmulatorStopState("b".repeat(40))).toBeUndefined();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await stop(2);
+    expect(await last()).toBe(2);
+    await leaveUnstored(3);
+    await deleteEmulatorSave(gameId);
+    expect(await last()).toBeUndefined();
   });
 
   it("does not replace a Stop that came after it", async () => {

@@ -82,6 +82,7 @@ const storePlace = (
     data,
     gameId: ids.stopKey,
     gameName,
+    isLeaving: !picture,
     label,
     picture,
     saveId: ids.saveId,

@@ -1,3 +1,4 @@
+import { bytesToBase64, readLeftCopy, removeLeftCopy, writeLeftCopy } from "./emulator-left-copy.ts";
 import { isRecord } from "./emulator-settings-schema.ts";
 import {
   EMULATOR_SAVES_CHANGED_EVENT,
@@ -1275,6 +1276,7 @@ const listEmulatorSaves = async (): Promise<EmulatorSaveRecord[]> => {
 
 /** A place that no record names yet. Else it would bring a deleted game back. */
 const deleteLeftPlace = async (gameId: string): Promise<void> => {
+  if (readLeftPlaceCopy(gameId)) removeLeftCopy();
   const key = leftPlaceKey(gameId);
   const place = await readTransaction<LeftPlace>((store) => store.get(key), STATE_STORE_NAME);
   if (!place) return;
@@ -1570,8 +1572,26 @@ const writeLeftPlace = (database: IDBDatabase, place: LeftPlace, blob: StoredSta
 const isOlderThanSave = ({ saves, stop }: LeftPlace, stored: Uint8Array | undefined) =>
   stop.outdated === true || (!!stored && !saves.some((save) => isSameSram(save, stored)));
 
+/** What a leaving page wrote outside IndexedDB, when it is a place of this game. */
+const readLeftPlaceCopy = (gameId: string) => {
+  const copy = readLeftCopy<{ blob: StoredStateBlob; place: LeftPlace }>();
+  return copy?.place?.gameId === gameId && copy.blob?.data && normalizeStop(copy.place.stop) ? copy : undefined;
+};
+
+/** Brings back a place that IndexedDB never got, because the browser dropped the closing page's write. */
+const restoreLeftPlace = async (gameId: string): Promise<void> => {
+  const copy = readLeftPlaceCopy(gameId);
+  if (!copy) return;
+  const { blob, place } = copy;
+  const left = await readTransaction<LeftPlace>((store) => store.get(leftPlaceKey(gameId)), STATE_STORE_NAME);
+  const known = [left?.stop, (await readEmulatorSave(gameId))?.stop];
+  if (!known.some((stop) => stop && stop.savedAt >= place.stop.savedAt)) await writeLeftPlaceLater(place, blob);
+  removeLeftCopy();
+};
+
 /** Moves a place that a leaving page wrote into the game's record. */
 const adoptLeftPlace = async (gameId: string): Promise<void> => {
+  await restoreLeftPlace(gameId);
   const key = leftPlaceKey(gameId);
   // Most reads find none, and those need no write.
   if (!(await readTransaction<LeftPlace>((store) => store.get(key), STATE_STORE_NAME))) return;
@@ -1650,6 +1670,8 @@ type KeptPlace = EmulatorSaveUpdate & {
   /** The place waits for this. Without it, the place is written before this function first waits. */
   picture?: Promise<Uint8Array | undefined>;
   thumbnail?: Uint8Array;
+  /** The page can be closing. */
+  isLeaving?: boolean;
 };
 
 /** Keeps the running game's place without a Stop, also for a page that is closing. */
@@ -1672,6 +1694,7 @@ const keepEmulatorPlace = async (kept: KeptPlace): Promise<void> => {
   const place: LeftPlace = { gameId, gameName, label, saves, stop };
   const thumbnail = picture ? await picture : kept.thumbnail;
   const blob = { data, ...(thumbnail ? { thumbnail } : {}) };
+  if (kept.isLeaving) writeLeftCopy({ blob, place });
   const written = writeLeftPlaceNow(place, blob) ?? writeLeftPlaceLater(place, blob);
   await Promise.all([
     written,
@@ -1823,14 +1846,6 @@ const replaceEmulatorSaveSram = async (
   announceSaves(gameId);
   notifySaveSync({ data: new Uint8Array(data), gameId, kind: "sram" });
   return copyRecord(next);
-};
-
-const bytesToBase64 = (bytes: Uint8Array): string => {
-  let binary = "";
-  for (let offset = 0; offset < bytes.length; offset += 0x8000) {
-    binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
-  }
-  return btoa(binary);
 };
 
 const base64ToBytes = (value: unknown, label: string): Uint8Array => {
