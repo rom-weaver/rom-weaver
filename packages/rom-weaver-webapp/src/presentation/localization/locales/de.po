@@ -4741,7 +4741,7 @@ msgstr "Jedes Ergebnis ist eine neue Datei."
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.convertBody3"
-msgstr "Alles läuft lokal im Browser ohne Uploads. Für Mehrdatei-Archive oder das Filtern von Archiveinträgen nutze Komprimieren oder Extrahieren. Zum Umwandeln von Spielständen wähle über dem Ablagebereich „Spielstände“."
+msgstr "Alles läuft lokal im Browser ohne Uploads. Zum Umwandeln von Spielständen wähle über dem Ablagebereich „Spielstände“."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

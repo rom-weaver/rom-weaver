@@ -4741,7 +4741,7 @@ msgstr "Cada resultado es un archivo nuevo."
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.convertBody3"
-msgstr "Todo se ejecuta localmente en tu navegador sin subidas. Para archivar varios archivos o filtrar entradas de archivo, usa Comprimir o Extraer. Para convertir partidas guardadas, elige Partidas encima de la zona de carga."
+msgstr "Todo se ejecuta localmente en tu navegador sin subidas. Para convertir partidas guardadas, elige Partidas encima de la zona de carga."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

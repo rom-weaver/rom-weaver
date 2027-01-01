@@ -4645,7 +4645,7 @@ msgstr "Todo resultado é um novo arquivo."
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.convertBody3"
-msgstr "Tudo roda localmente no seu navegador, sem envios. Para compactar vários arquivos juntos ou escolher itens de um arquivo compactado, use o Compactar ou o Extrair. Para converter saves, escolha Saves acima da área de soltar."
+msgstr "Tudo roda localmente no seu navegador, sem envios. Para converter saves, escolha Saves acima da área de soltar."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

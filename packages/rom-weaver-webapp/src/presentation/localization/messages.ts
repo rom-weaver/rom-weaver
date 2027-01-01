@@ -3475,7 +3475,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.about.convertBody3": msg({
     id: "ui.about.convertBody3",
     message:
-      "Everything runs locally in your browser with no uploads. For multi-file archiving or archive entry filtering, use Compress or Extract. To convert game saves, choose Saves above the drop area.",
+      "Everything runs locally in your browser with no uploads. To convert game saves, choose Saves above the drop area.",
   }),
   "ui.about.convertSaveTitle": msg({ id: "ui.about.convertSaveTitle", message: "About converting game saves" }),
   "ui.about.convertSaveBody1": msg({
