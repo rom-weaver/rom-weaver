@@ -9916,7 +9916,7 @@ msgstr "CLI-Anleitungen anzeigen"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "settings.detailedViewEnabled"
-msgstr "Detaillierte Eigenschaftenrmationen anzeigen"
+msgstr "Detaillierte Dateiinformationen anzeigen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
