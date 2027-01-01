@@ -485,7 +485,7 @@ function SettingsPanel({ draftSettings, uiState, validation, onDraftChange }: Se
   );
 }
 
-/** The switch for one setting, for a section that places it beside the list it controls. */
+/** The switch for one setting, as wide as its section. */
 const SettingsSwitch = ({ uiState, ...props }: SettingsPanelProps & { fieldKey: SettingsFieldKey }) => (
   <div className="settings-panel settings-panel-wide">
     <div className="setchecks">

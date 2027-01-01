@@ -100,9 +100,9 @@ The index is browser data only. `scripts/build-identify-release-data.mjs` remove
 
 ## Browser installation
 
-The web build emits each pack as a Brotli static asset. The service worker precaches `index.json` and `catalog.json` with the app under one service-worker revision. Packs, the checksum router, the title index, and the game ID index are not precached. The background warm-up downloads the default group, which includes the router and both indexes. It also downloads the optional groups the user ticked in Settings.
+The web build emits each pack as a Brotli static asset. The service worker precaches `index.json` and `catalog.json` with the app under one service-worker revision. Packs, the checksum router, the title index, and the game ID index are not precached. The background warm-up downloads the default group, which includes the router and both indexes. It also downloads the optional groups the user ticked in **Offline app**.
 
-The Settings page can install a complete optional group. The service worker checks every pack before it marks the group as installed.
+The **Offline app** screen can install a complete optional group. The service worker checks every pack before it marks the group as installed.
 
 Computer systems use the `optional-computers` group.
 

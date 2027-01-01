@@ -113,6 +113,7 @@ const useUnifiedDialog = (actions: WebappRootProps["actions"], state: WebappRoot
   const openSettingsTab = useCallback(
     (fieldId?: string) => {
       showTab(tabForField(fieldId));
+      // `showTab` clears the focus hint, so the new one MUST come after it.
       if (fieldId) setSettingsFocusHint({ fieldId, token: Date.now() });
     },
     [showTab],

@@ -809,7 +809,7 @@
   max-inline-size: 720px;
   margin-inline: auto;
 }
-/* Where the other rows fill their section, the settings fill it too. */
+/* As wide as the section, like the other rows there. */
 .rw-app .settings-panel-wide {
   max-inline-size: none;
   margin-inline: 0;

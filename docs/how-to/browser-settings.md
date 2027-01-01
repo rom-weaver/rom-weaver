@@ -63,7 +63,8 @@ Apart from **Enable alpha tools**, no setting hides or unlocks a feature. The Sa
 
 A few choices sit beside what they control instead:
 
-- **Saves & storage:** **Store emulator saves on this device** (on by default), **Keep tested ROMs on this device** (off by default), which keeps a copy of each ROM you play in the Emulator so you do not have to pick it again, and [syncing](emulator-saves-browser.md#sync-saves-and-settings).
+- **Saves & storage:** **Store emulator saves on this device** (on by default), and [syncing](emulator-saves-browser.md#sync-saves-and-settings).
+- **Saves & storage:** **Keep tested ROMs on this device** (off by default). It keeps a copy of each ROM you play in the Emulator, so you do not have to pick it again.
 - **Offline app:** **Optional ROM databases**, the extra game-identification databases to keep for offline use.
 
 ## Prepare for offline use
@@ -100,7 +101,7 @@ The job's error reads "Couldn't save the result. Free up storage, or choose a fo
 
 1. Select **Open Saves & storage** in the error, or open **Settings**, then **Saves & storage** (on a phone, **Menu** → **Storage**).
 2. Delete kept ROMs you no longer need. Deleting a kept ROM keeps its save.
-3. In **Offline app**, uncheck any **Optional ROM databases** selection you do not use; you can download it again later.
+3. In **Offline app**, turn off any **Optional ROM databases** you do not use. You can download them again later.
 4. Close **Settings**, then select **Try again**.
 
 If you saved into a folder, choose one the browser can write to, or download the result instead. Free disk space on your device too, because browsers base their storage limit on it. Before clearing site data, [export your saves](emulator-saves-browser.md#export-and-restore-a-save), because clearing it removes saves, kept ROMs, and the offline copy. See [Keep tested ROMs across visits](play-roms-from-folder-or-server.md#keep-tested-roms-across-visits) for how kept ROMs use storage.

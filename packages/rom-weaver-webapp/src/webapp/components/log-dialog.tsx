@@ -1772,7 +1772,7 @@ const LogDialog = ({
   settingsFocusHint?: SettingsFocusHint | null;
   /** The lazy settings panel, mounted only while its tab is showing. */
   settingsPanel?: ReactNode;
-  /** One switch from the settings panel, for the section that owns its list. */
+  /** The switch for one setting. */
   renderSetting?: (field: SettingsFieldKey) => ReactNode;
   /** Save backups dropped on the page for Saves & storage to import. */
   emulatorSaveImport?: EmulatorSaveImportRequest | null;

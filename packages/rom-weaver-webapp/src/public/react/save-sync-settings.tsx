@@ -66,7 +66,7 @@ const SaveSyncControls = ({ server }: { server: RemoteServer }) => {
   );
 };
 
-/** Sync with the visitor's server, in Saves & storage beside the folder that syncs the same saves. */
+/** Save sync with the visitor's server. Shows nothing without alpha tools and a WebDAV server. */
 const SaveSyncSettings = () => {
   const localizer = useUiLocalizer();
   const server = readRemoteServer();
