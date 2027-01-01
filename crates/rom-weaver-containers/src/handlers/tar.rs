@@ -99,8 +99,8 @@ impl ContainerHandlerOperations for TarContainerHandler {
     }
 
     fn probe(&self, source: &Path) -> ProbeConfidence {
-        // Libarchive tar probing can succeed on arbitrary binary payloads, so a file without a
-        // tar-family extension needs a compressed tar header that passes a stricter check.
+        // Libarchive tar probing can succeed on arbitrary binary payloads. Without a tar-family
+        // extension, the file MUST pass a stricter header check.
         if !self.descriptor.matches_path(source) {
             return if self.decodes_to_tar_header(source) {
                 ProbeConfidence::Signature
