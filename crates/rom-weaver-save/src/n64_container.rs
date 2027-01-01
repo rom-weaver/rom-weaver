@@ -60,6 +60,8 @@ pub(super) enum N64Layout {
     Combined,
     /// A 32 KiB file that may be SRAM with the bytes of every 32-bit word reversed.
     SwappableSram,
+    /// A 128 KiB file that may be FlashRAM with the bytes of every 32-bit word reversed.
+    SwappableFlash,
 }
 
 /// A byte range of the file a game reads and writes. A swapped window holds each 32-bit word
@@ -76,6 +78,7 @@ impl N64Layout {
             MUPEN64PLUS_COMBINED_SIZE => Self::Combined,
             PAK_SET_SIZE if bytes.chunks_exact(PAK_SIZE).any(is_controller_pak) => Self::PakSet,
             SRAM_SIZE => Self::SwappableSram,
+            FLASH_SIZE => Self::SwappableFlash,
             _ => return None,
         };
         trace!(?layout, size = bytes.len(), "recognized an N64 save layout");
@@ -87,7 +90,13 @@ impl N64Layout {
             Self::PakSet => "Mupen64Plus Controller Pak set",
             Self::Combined => "Mupen64Plus combined save",
             Self::SwappableSram => "word-swapped SRAM",
+            Self::SwappableFlash => "word-swapped FlashRAM",
         }
+    }
+
+    /// Whether the whole file is one device that the game MAY read without a window.
+    pub(super) fn is_swappable(self) -> bool {
+        matches!(self, Self::SwappableSram | Self::SwappableFlash)
     }
 
     /// Every window a game saving to `device` could use, in the order to try them. Emulators may
@@ -106,12 +115,16 @@ impl N64Layout {
                 },
             ]
         };
-        match (self, device) {
-            (Self::SwappableSram, N64Device::Sram) => vec![N64Window {
-                range: 0..SRAM_SIZE,
+        let swapped = |size: usize| {
+            vec![N64Window {
+                range: 0..size,
                 swapped: true,
-            }],
-            (Self::SwappableSram, _) => Vec::new(),
+            }]
+        };
+        match (self, device) {
+            (Self::SwappableSram, N64Device::Sram) => swapped(SRAM_SIZE),
+            (Self::SwappableFlash, N64Device::Flash) => swapped(FLASH_SIZE),
+            (Self::SwappableSram | Self::SwappableFlash, _) => Vec::new(),
             (Self::PakSet, N64Device::ControllerPak) => pak_windows(0),
             (Self::PakSet, _) => Vec::new(),
             (Self::Combined, N64Device::ControllerPak) => pak_windows(PAKS_OFFSET),

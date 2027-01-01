@@ -102,27 +102,27 @@ The profiles expose only the fields listed here. Checksums and structural valida
 | Games | Profiles | Accepted storage | Editable scope |
 | --- | ---: | --- | --- |
 | Sonic Advance, Sonic Advance 2, Sonic Advance 3 | 3 | Raw 64 KiB GBA Flash | Emerald, character, and menu unlock flags; selected rotating record only |
-| Wario Land 4 | 1 | Raw 8 KiB GBA EEPROM, Europe/USA | Difficulty, medals, stored money, and the Super Hard Mode unlock in occupied files |
-| Konami Krazy Racers | 1 | Raw 8 KiB GBA EEPROM, Europe/USA | Coins, item quantities, and character unlocks in occupied files |
-| WarioWare, Inc.: Minigame Mania | 1 | Raw 8 KiB GBA EEPROM | Gender and independently stored high scores |
+| Wario Land 4 | 1 | Raw 32 KiB GBA SRAM, or its first 8 KiB, Europe/USA | Difficulty, medals, stored money, and the Super Hard Mode unlock in occupied files |
+| Konami Krazy Racers | 1 | Raw 32 KiB GBA SRAM, or its first 8 KiB, Europe/USA | Coins, item quantities, and character unlocks in occupied files |
+| WarioWare, Inc.: Minigame Mania | 1 | Raw 32 KiB GBA SRAM, or its first 8 KiB | Gender and independently stored high scores |
 | Castlevania: Harmony of Dissonance | 1 | Raw 32 KiB GBA SRAM | Gold, experience, level, maximum HP and MP; linked gold and level previews |
-| Advance Wars | 1 | Raw 64 KiB GBA Flash | Points and coins in the selected system record |
-| Golden Sun, Golden Sun: The Lost Age | 6 | Raw 64 KiB GBA Flash | Gold with its preview and step count; fixed file profiles |
+| Advance Wars | 1 | Raw 64 KiB GBA Flash, or padded to 128 KiB | Points and coins in the selected system record |
+| Golden Sun, Golden Sun: The Lost Age | 6 | Raw 64 KiB GBA Flash, or padded to 128 KiB | Gold with its preview and step count; fixed file profiles |
 | Kuru Kuru Kururin | 1 | Raw 32 KiB GBA SRAM | Rank, difficulty, and independent unlocks; selected section only |
 | The Legend of Zelda: The Minish Cap | 1 | Raw 8 KiB GBA EEPROM with reversed eight-byte words | Mysterious Shell quantities in occupied files |
 | Sonic Rush | 1 | Raw 8 KiB DS save | Independently stored menu fields in the selected rotating record |
 | Castlevania: Dawn of Sorrow, Castlevania: Order of Ecclesia | 2 | Raw 8 KiB DS save | Gold in occupied files; Dawn of Sorrow also exposes mode unlocks |
 | Game Boy Camera | 1 | Raw 128 KiB Game Boy SRAM | Packed-decimal record counts and Space Fever II/Ball high scores; photo data preserved |
 | Kingdom Hearts: Chain of Memories | 1 | Raw 32 KiB GBA SRAM | Shared Riku Story/Link unlock and title-screen choice/switch |
-| Bomberman 64 | 3 | Canonical 512 B N64 EEPROM | Playtime, hard difficulty, and Rainbow Palace; fixed slot profiles |
+| Bomberman 64 | 3 | Canonical 512 B N64 EEPROM, or padded to 2 KiB | Playtime, hard difficulty, and Rainbow Palace; fixed slot profiles |
 | Super Smash Bros | 1 | Canonical 32 KiB N64 SRAM | Independent unlocks and arcade score/bonus fields |
-| Paper Mario | 4 | Canonical 128 KiB N64 FlashRAM | Coins, Star Pieces, and Star Points; newest occupied record for each file |
+| Paper Mario | 4 | 128 KiB N64 FlashRAM, canonical or word-swapped | Coins, Star Pieces, and Star Points; newest occupied record for each file |
 | The Legend of Zelda: Ocarina of Time | 3 | Canonical 32 KiB N64 SRAM | Death count and rupees in the basic wallet range, 0–99; primary/backup recovery and paired writes |
-| Banjo-Kazooie | 3 | Canonical 512 B N64 EEPROM | Eggs, red feathers, and gold feathers; fixed file profiles |
+| Banjo-Kazooie | 3 | Canonical 512 B N64 EEPROM, or padded to 2 KiB | Eggs, red feathers, and gold feathers; fixed file profiles |
 | GoldenEye 007 | 4 | Canonical 512 B N64 EEPROM, or padded to 2 KiB | Mission times with their cleared markers, cheats, and options; fixed file profiles |
 | Banjo-Tooie | 3 | Canonical 2 KiB N64 EEPROM | Egg, feather, honeycomb, glowbo, and other inventory counters; fixed file profiles |
 | Donkey Kong 64 | 3 | Canonical 2 KiB N64 EEPROM | Health, characters, basic moves, coins, banana fairies, battle crowns, boss keys, and locks; fixed file profiles |
-| Pokémon Snap | 2 | Canonical 128 KiB N64 FlashRAM | Challenge scores, furthest unlocked course with its mirrored word, and control options; Europe/USA/Australia and Japan profiles |
+| Pokémon Snap | 2 | 128 KiB N64 FlashRAM, canonical or word-swapped | Challenge scores, furthest unlocked course with its mirrored word, and control options; Europe/USA/Australia and Japan profiles |
 | Mystical Ninja Starring Goemon | 3 | Controller Pak note, or a raw 3,840-byte note | Location, character roster and powers, items, castles, fortune dolls, and visited places in each occupied slot; CRC repair per slot; Europe, USA, and Japan profiles |
 | Mystical Ninja 2 Starring Goemon, Japan | 4 | Canonical 32 KiB N64 SRAM | Sound in the options record; location, character roster, powers, costumes, and per-player stats in each occupied slot; CRC repair per record |
 | Mystical Ninja 2 Starring Goemon, Europe/USA | 8 | Controller Pak note (raw 0x700 or 0x800 bytes, or 32 KiB pak) | Sound and, in Europe, language in the options record; the Japan slot fields in each occupied slot; CRC repair per record |
@@ -256,7 +256,7 @@ Mystical Ninja Starring Goemon covers the Controller Pak note layout from [Game 
 
 The PlayStation role-playing batch adds five titles and 375 profiles. The Silent Hill profiles omit the options section, which the game copies into every Silent Hill block. They expose only populated slots, in the order the game lists them. Resident Evil excludes the Windows port.
 
-In the tables, *canonical* means the console's big-endian byte order. Nintendo 64 EEPROM and Controller Pak saves open only in that order. A 32 KiB SRAM file also opens with each 32-bit word reversed. So does a Majora's Mask FlashRAM file. The SRAM and FlashRAM in a libretro `.srm` open in either order. An edit keeps the file's order. The Minish Cap profile accepts only its stated EEPROM word order. Regional boundaries and omitted fields are recorded in each profile's description.
+In the tables, *canonical* means the console's big-endian byte order. Nintendo 64 EEPROM and Controller Pak saves open only in that order. A 32 KiB SRAM or 128 KiB FlashRAM file also opens with each 32-bit word reversed. The SRAM and FlashRAM in a libretro `.srm` open in either order. An edit keeps the file's order. The Minish Cap profile accepts only its stated EEPROM word order. Regional boundaries and omitted fields are recorded in each profile's description.
 
 Most definitions derive from [Game Tools Collection revision `6f5d8064050eec83eb4f2a910743c121a70655c9`](https://github.com/RyudoSynbios/game-tools-collection/tree/6f5d8064050eec83eb4f2a910743c121a70655c9); Mystical Ninja 2 Starring Goemon, CTR: Crash Team Racing, Gran Turismo, Tomb Raider II Starring Lara Croft, Tony Hawk's Skateboarding, and the five PlayStation role-playing titles (Final Fantasy IX, Final Fantasy Tactics, Kagero: Deception II, Resident Evil, and Silent Hill) derive from [revision `15d71340c3f1717745139c2e0774510cd37dfbdd`](https://github.com/RyudoSynbios/game-tools-collection/tree/15d71340c3f1717745139c2e0774510cd37dfbdd). Tekken 2, Tekken 3, Shining Force III, Shining the Holy Ark, Castlevania (Nintendo 64), The Legend of Zelda: Majora's Mask, Holy Magic Century, Rayman 2, Micro Machines 64 Turbo, and the Mystical Ninja 2 and Blast Corps Controller Pak profiles derive from [revision `ea24938c403e5e6b54a14d701b791f654080faa5`](https://github.com/RyudoSynbios/game-tools-collection/tree/ea24938c403e5e6b54a14d701b791f654080faa5). Each catalog module links its exact source directory. Ocarina of Time backup and checksum behavior follows [zeldaret/oot revision `52a510f379afd143aaa0375be9f1e190369572e1`](https://github.com/zeldaret/oot/blob/52a510f379afd143aaa0375be9f1e190369572e1/src/code/z_sram.c). Final Fantasy VIII's CRC lookup variant follows [Hyne revision `54cc50dc133897b9db45f9deab5167e9d14de0fc`](https://github.com/myst6re/hyne/blob/54cc50dc133897b9db45f9deab5167e9d14de0fc/src/SaveData.cpp); its last table entry differs from the standard CCITT table. Final Fantasy IX's block CRC is CRC-16/MCRF4XX, checked against the [CRC catalogue](https://reveng.sourceforge.io/crc-catalogue/16.htm#crc.cat.crc-16-mcrf4xx).
 

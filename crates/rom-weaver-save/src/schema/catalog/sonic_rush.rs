@@ -2,6 +2,8 @@ use super::*;
 
 // Layout, counter selection, menu flags, and complemented standard CRC32: https://github.com/RyudoSynbios/game-tools-collection/tree/6f5d8064050eec83eb4f2a910743c121a70655c9/src/lib/templates/sonic-rush/saveEditor
 // generateCrcCcitt selects the CRC32 table for this u32 field, despite its name (MIT; LICENSE-GAME-TOOLS-COLLECTION).
+const SIGNATURE: &[u8] = b"sonic_rush_";
+
 pub(crate) fn schemas() -> Vec<SchemaSaveHandler> {
     let mut game = GameDefinition::new(
         "sonic-rush".into(),
@@ -10,10 +12,6 @@ pub(crate) fn schemas() -> Vec<SchemaSaveHandler> {
         0x2000,
     );
     game.description = "Edits independent Time Attack and Sound Test menu unlocks in raw 8 KiB Europe/USA/Japan saves. Validates the standard CRC32 of the first highest-counter 0x320-byte record and preserves every other record. Progression, story flags, race times, wrappers, and larger padded layouts are omitted; requires a game-made template.".into();
-    game.signatures = vec![SignatureDefinition {
-        offset: 0,
-        bytes: b"sonic_rush_".to_vec(),
-    }];
     for (bit, id, label) in [
         (0, "time_attack", "Time Attack unlocked"),
         (1, "sound_test", "Sound Test unlocked"),
@@ -36,15 +34,17 @@ pub(crate) fn schemas() -> Vec<SchemaSaveHandler> {
                     physical_offset: base,
                     length: 0x320,
                 }],
-                // Upstream validates the physical file header before selecting its newest record. Both headers MUST survive logical remapping checks.
-                signatures: [0, base]
-                    .into_iter()
-                    .map(|offset| layout::Signature {
-                        offset,
-                        bytes: b"sonic_rush_".to_vec(),
-                    })
-                    .collect(),
+                // The game signs only the first record and leaves the header of every other record
+                // as erased flash, so the file header MUST be checked at its physical offset.
+                signatures: vec![layout::Signature {
+                    offset: 0,
+                    bytes: SIGNATURE.to_vec(),
+                }],
                 predicates: vec![rules::Condition::new(move |bytes| {
+                    let header = &bytes[base..base + SIGNATURE.len()];
+                    if header != SIGNATURE && header.iter().any(|byte| *byte != 0xff) {
+                        return Ok(false);
+                    }
                     let count =
                         u32::from_le_bytes(bytes[base + 0x10..base + 0x14].try_into().unwrap());
                     Ok(count > 0
@@ -119,6 +119,37 @@ mod tests {
                 table[((crc ^ u32::from(*byte)) & 0xff) as usize] ^ (crc >> 8)
             });
         bytes[base + 0xc..base + 0x10].copy_from_slice(&crc.to_le_bytes());
+    }
+
+    /// The game signs the first record only. The other records keep an erased header.
+    #[test]
+    fn a_game_made_save_opens_and_edits_its_newest_record() {
+        let handler = schemas().remove(0);
+        let identity = handler.definitions().remove(0).identity;
+        let mut bytes = vec![0; 0x2000];
+        for record in 0..10 {
+            let base = record * 0x320;
+            bytes[base..base + 0xc].fill(0xff);
+            let count = if record == 4 { 2u32 } else { 1 };
+            bytes[base + 0x10..base + 0x14].copy_from_slice(&count.to_le_bytes());
+            repair(&mut bytes, base);
+        }
+        let mut input = SaveDetectionInput {
+            bytes,
+            selected_game: Some(identity.id.clone()),
+            rom_sha1: None,
+        };
+        let edits = [SaveEdit {
+            field: "unlocks.time_attack".into(),
+            value: SaveValue::Bool(true),
+        }];
+        assert!(handler.apply(&input, &identity, &edits, false).is_err());
+        input.bytes[..0xc].copy_from_slice(b"sonic_rush_\0");
+        let edited = handler.apply(&input, &identity, &edits, false).unwrap();
+        let mut expected = input.bytes.clone();
+        expected[0xc80 + 0x15] |= 1;
+        repair(&mut expected, 0xc80);
+        assert_eq!(edited.bytes, Some(expected));
     }
 
     #[test]
