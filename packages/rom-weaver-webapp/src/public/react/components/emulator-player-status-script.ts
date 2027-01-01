@@ -45,6 +45,7 @@ const createPlayerStatusScript = ({ core, gameIdLiteral }: { core: string; gameI
           window.__romWeaverGameStarted = false;
           window.__romWeaverPlayerEnd = kind;
           report(kind, details);
+          if (window.__romWeaverReportCoreProblems) window.__romWeaverReportCoreProblems();
         };
         let lastProgress = "";
         const progress = (step, percent) => {

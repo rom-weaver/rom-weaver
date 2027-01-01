@@ -223,6 +223,10 @@ export interface RomWeaverBrowserOpfsOptions {
 }
 
 export interface RomWeaverBrowserOpfsRunOptions extends RomWeaverRunOptions {
+  /** Compiled save part (`rom-weaver-save.wasm`), from the same build as the app module. Without it, a save command compiles `saveWasmUrl`. */
+  saveModule?: WebAssembly.Module;
+  /** URL of the save part. Defaults to the package artifact URL. */
+  saveWasmUrl?: string;
   mountHandles?: Record<string, FileSystemDirectoryHandleLike>;
   virtualFiles?: RomWeaverBrowserVirtualFile[];
   /**

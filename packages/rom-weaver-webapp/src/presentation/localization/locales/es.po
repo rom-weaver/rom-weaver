@@ -8181,7 +8181,7 @@ msgstr "Juega una ROM en el emulador o importa una partida de ROM Weaver."
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.testBody1"
-msgstr "Juega una ROM en tu navegador con EmulatorJS para comprobar que un juego o un parche nuevo funciona. El emulador ejecuta juegos de NES, SNES, Game Boy, Game Boy Advance, Nintendo 64, Nintendo DS, PlayStation y otros sistemas compatibles."
+msgstr "Juega una ROM en tu navegador con EmulatorJS para comprobar que un juego o un parche nuevo funciona. El emulador ejecuta NES, SNES, Game Boy, GBA, N64, Nintendo DS, Nintendo 3DS, GameCube, Wii, PlayStation, PlayStation 2, PSP, Sega Saturn y otros sistemas compatibles."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -12602,3 +12602,48 @@ msgstr "Las descargas en ZIP no están disponibles en este navegador."
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.archives"
 msgstr "ZIP, 7z y weaves"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.home.guidesEmulating"
+msgstr "Guías del emulador"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.home.guidePlayRoms"
+msgstr "Jugar y probar ROMs"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.playFolderServerGuide"
+msgstr "Jugar desde una carpeta o servidor"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.playGcWiiGuide"
+msgstr "Jugar juegos de GameCube y Wii"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.play3dsGuide"
+msgstr "Jugar ROMs de Nintendo 3DS"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.playPs2Guide"
+msgstr "Jugar juegos de PS2"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.emulatorSavesGuide"
+msgstr "Guardar y respaldar partidas del emulador"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.emulatorSupportGuide"
+msgstr "Sistemas emulados compatibles"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.testPatchedGuide"
+msgstr "Probar una ROM parcheada"

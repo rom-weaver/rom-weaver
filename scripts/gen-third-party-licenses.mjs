@@ -523,7 +523,7 @@ function main() {
   const source = inSourceRows();
   const npm = target === "cli" ? [] : loadWebappRows();
   // Both delivery targets MUST retain attribution for the shared game data
-  // and the PlayStation save-signing code ported into rom-weaver-core.
+  // and the PlayStation save-signing code ported into rom-weaver-save.
   const identifyData = [
     ...identifyDataRows(),
     {
@@ -536,7 +536,7 @@ function main() {
       licenseFiles: [
         path.join(
           REPO_ROOT,
-          "crates/rom-weaver-core/src/save/schema/catalog/LICENSE-GAME-TOOLS-COLLECTION",
+          "crates/rom-weaver-save/src/schema/catalog/LICENSE-GAME-TOOLS-COLLECTION",
         ),
       ],
     },
@@ -550,7 +550,7 @@ function main() {
       licenseFiles: [
         path.join(
           REPO_ROOT,
-          "crates/rom-weaver-core/src/save/schema/catalog/LICENSE-THPS2-SAVE-EDITOR",
+          "crates/rom-weaver-save/src/schema/catalog/LICENSE-THPS2-SAVE-EDITOR",
         ),
       ],
     },
@@ -564,7 +564,7 @@ function main() {
       licenseFiles: [
         path.join(
           REPO_ROOT,
-          "crates/rom-weaver-core/src/save/schema/catalog/LICENSE-OH-MOTHER-EARTHBOUND",
+          "crates/rom-weaver-save/src/schema/catalog/LICENSE-OH-MOTHER-EARTHBOUND",
         ),
       ],
     },
@@ -578,7 +578,7 @@ function main() {
       licenseFiles: [
         path.join(
           REPO_ROOT,
-          "crates/rom-weaver-core/src/save/schema/catalog/LICENSE-FFCC-GCI",
+          "crates/rom-weaver-save/src/schema/catalog/LICENSE-FFCC-GCI",
         ),
       ],
     },
@@ -592,7 +592,7 @@ function main() {
       licenseFiles: [
         path.join(
           REPO_ROOT,
-          "crates/rom-weaver-core/src/save/schema/catalog/LICENSE-LORDLY-CALIBER",
+          "crates/rom-weaver-save/src/schema/catalog/LICENSE-LORDLY-CALIBER",
         ),
       ],
     },
@@ -603,7 +603,7 @@ function main() {
       source:
         "https://github.com/superctr/buram/blob/98c27a650be9c8f8e35271f44f5d127ba450edb6/buram.c",
       license: "MIT",
-      licenseFiles: [path.join(REPO_ROOT, "crates/rom-weaver-core/src/save/schema/catalog/LICENSE-BURAM")],
+      licenseFiles: [path.join(REPO_ROOT, "crates/rom-weaver-save/src/schema/catalog/LICENSE-BURAM")],
     },
     {
       kind: "source",
@@ -612,7 +612,7 @@ function main() {
       source:
         "https://github.com/bucanero/apollo-ps3/blob/4d0bb83d2011048a23f652259d241bf6c3395d60/source/psv_resign.c",
       license: "GPL-3.0",
-      licenseFiles: [path.join(REPO_ROOT, "crates/rom-weaver-core/src/save/LICENSE-APOLLO-PS3")],
+      licenseFiles: [path.join(REPO_ROOT, "crates/rom-weaver-save/src/LICENSE-APOLLO-PS3")],
     },
   ];
   // The Test page self-hosts a Dolphin core build; its NOTICE links the source.

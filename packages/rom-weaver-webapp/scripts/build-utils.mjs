@@ -5,10 +5,11 @@ import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
+import { WASM_MODULES } from "../../../scripts/wasm/wasm-modules.mjs";
 
 export const PACKAGE_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const REPO_ROOT = path.resolve(PACKAGE_DIR, "..", "..");
-export const WASM_ARTIFACT = path.join(PACKAGE_DIR, "src", "wasm", "rom-weaver-app.wasm");
+export const WASM_ARTIFACTS = WASM_MODULES.map((name) => path.join(PACKAGE_DIR, "src", "wasm", name));
 
 export const mtimeMs = (filePath) => {
   try {

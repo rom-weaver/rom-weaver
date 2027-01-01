@@ -52,7 +52,7 @@ PlayStation 2, PSP, GameCube, Wii, and Nintendo 3DS games have no list. They sav
 
 Save states and SRAM stay in this browser.
 
-Each save uses the ROM's SHA-1 checksum as its identity. The record also stores the file name as a display name. Thus, the same ROM finds its save after you rename the file. A PlayStation, Saturn, or GameCube disc also finds its save after you compress or extract it. Examples are BIN to CHD and ISO to RVZ. See [Browser save IDs](../reference/formats.md#browser-save-ids) for the formats that share a save.
+Each save uses the ROM's SHA-1 checksum as its identity. The record also stores the file name as a display name. Thus, the same ROM finds its save after you rename the file. A PlayStation, Saturn, or GameCube disc also finds its save after you compress or extract it. Examples are BIN to CHD and ISO to RVZ. See [Browser save IDs](../reference/emulator-support.md#browser-save-ids) for the formats that share a save.
 
 The card above the player shows the game's title, or its file name if unidentified. Open **Properties** on it for the complete SHA-1, or the save ID of a disc. **Saves & storage** shows the same value as a ROM fingerprint. You only need these values when you troubleshoot a save mismatch.
 
@@ -70,7 +70,7 @@ The offer closes after 10 seconds, or later if you are using it. The message wit
 
 The save that you copy from stays as it is. Later progress in one version does not change the other. A copy may not work when the versions store their saves differently, so check the game's Continue menu. Save states are not copied, because a state fits only the ROM that made it.
 
-A copy does not delete any save. Saves stored before it, or between it and **Undo**, stay in the game's recent saves. See [Versions of a game](../reference/formats.md#versions-of-a-game) for how ROM Weaver recognizes them.
+A copy does not delete any save. Saves stored before it, or between it and **Undo**, stay in the game's recent saves. See [Versions of a game](../reference/emulator-support.md#versions-of-a-game) for how ROM Weaver recognizes them.
 
 ## Load a save from another emulator
 

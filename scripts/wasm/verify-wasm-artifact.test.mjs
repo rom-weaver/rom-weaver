@@ -6,9 +6,11 @@ import { getRequiredArtifactFiles } from "./verify-wasm-artifact.mjs";
 test("development artifacts do not require the production Brotli sibling", () => {
   assert.deepEqual(getRequiredArtifactFiles({ dev: true }), [
     "rom-weaver-app.wasm",
+    "rom-weaver-save.wasm",
     "NOTICE",
     "WEBAPP_NOTICE",
     "notices.md",
   ]);
-  assert.ok(getRequiredArtifactFiles().includes("rom-weaver-app.wasm.br"));
+  for (const sidecar of ["rom-weaver-app.wasm.br", "rom-weaver-save.wasm.br"])
+    assert.ok(getRequiredArtifactFiles().includes(sidecar), sidecar);
 });

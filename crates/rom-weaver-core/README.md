@@ -58,6 +58,7 @@ Optional features:
 | [`rom-weaver-checksum`](https://crates.io/crates/rom-weaver-checksum) | Checksum engines and the streaming variant engine. |
 | [`rom-weaver-containers`](https://crates.io/crates/rom-weaver-containers) | Archive, disc-image, and ROM-specific compression handlers. |
 | [`rom-weaver-patches`](https://crates.io/crates/rom-weaver-patches) | ROM patch format handlers. |
+| [`rom-weaver-save`](https://crates.io/crates/rom-weaver-save) | Save containers, game catalog, checked edits, and conversion. |
 | [`rom-weaver-cli`](https://crates.io/crates/rom-weaver-cli) | The `rom-weaver` binary and the command library both frontends share. |
 
 ## Stability

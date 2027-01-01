@@ -97,6 +97,7 @@ The editor checks stored save checks and updates them in the edited copy. Some g
 
 ## Related
 
+- [Play GameCube and Wii games online](play-gamecube-wii-games-browser.md): load a `.gci` or memory card save in the browser Emulator.
 - [How to use the online game save editor](edit-game-saves.md): recognition, safety checks, and backups for every supported game.
 - [Edit Zelda saves](edit-zelda-saves-browser.md) and [edit Mario saves](edit-mario-saves-browser.md): many GameCube titles appear in these game-family guides.
 - [Convert game saves](convert-game-saves-browser.md): split a memory card or change a save's format.

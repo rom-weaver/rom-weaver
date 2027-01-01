@@ -32,7 +32,11 @@ path = "src/lib.rs"
 [features]
 default = ["bundled-identify-data"]
 bundled-identify-data = []
-typescript-types = ["dep:ts-rs", "rom-weaver-core/typescript-types"]
+typescript-types = [
+  "dep:ts-rs",
+  "rom-weaver-core/typescript-types",
+  "rom-weaver-save/typescript-types",
+]
 wasm-app = []
 # Exposes the production weave validator to the separately locked fuzz harness.
 fuzzing = []
@@ -47,6 +51,7 @@ rom-weaver-checksum = { path = "../rom-weaver-checksum", version = "0.30.0" }
 rom-weaver-containers = { path = "../rom-weaver-containers", version = "0.30.0" }
 rom-weaver-core = { path = "../rom-weaver-core", version = "0.30.0" }
 rom-weaver-patches = { path = "../rom-weaver-patches", version = "0.30.0" }
+rom-weaver-save = { path = "../rom-weaver-save", version = "0.30.0" }
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true

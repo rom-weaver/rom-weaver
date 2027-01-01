@@ -13,6 +13,7 @@ import { useEmulatorSettings } from "../../storage/browser/emulator-settings.ts"
 import { installPspMemoryStickHost } from "../../storage/browser/psp-memory-stick.ts";
 import { ACCENTS, DEFAULT_ACCENT } from "../../webapp/accent-palette.mjs";
 import { join } from "./components/ds/cx.ts";
+import { installCoreLogHost } from "./components/emulator-core-log.ts";
 import {
   createEmulatorDocument,
   type createEmulatorGameIdentity,
@@ -138,6 +139,7 @@ const createLaunchSnapshot = (input: LaunchInput): LaunchSnapshot => {
   const system = padSystem(core, wii);
   // Here, so that every route that starts a player has it.
   if (core === "psp") installPspMemoryStickHost();
+  installCoreLogHost();
   const options = documentOptionsFor(input, system);
   const srcDoc = input.gameUrl
     ? createEmulatorDocument(emulatorAssetUrl("emulatorjs/data/"), input.gameUrl, gameName, core, options)

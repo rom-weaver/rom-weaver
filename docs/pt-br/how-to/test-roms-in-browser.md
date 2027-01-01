@@ -27,7 +27,7 @@ O emulador do navegador roda jogos destes sistemas:
 - Bandai: WonderSwan e WonderSwan Color.
 - Sony: PlayStation, PlayStation 2 e PSP.
 
-Para Dreamcast ou Sega CD, você precisa de um emulador dessa plataforma. Converter, aplicar patch ou identificar uma ROM no ROM Weaver não significa que o player do navegador a suporte. A [compatibilidade do emulador do navegador](../../reference/formats.md#browser-emulator-support) (em inglês) lista os limites exatos das plataformas e dos núcleos.
+Para Dreamcast ou Sega CD, você precisa de um emulador dessa plataforma. Converter, aplicar patch ou identificar uma ROM no ROM Weaver não significa que o player do navegador a suporte. A [compatibilidade do emulador](../../reference/emulator-support.md) (em inglês) lista os limites exatos das plataformas e dos núcleos. Há também guias por console para [PlayStation 2](../../how-to/play-ps2-games-browser.md), [GameCube e Wii](../../how-to/play-gamecube-wii-games-browser.md) e [Nintendo 3DS](../../how-to/play-3ds-roms-browser.md) (em inglês).
 
 ## Carregar uma ROM
 
@@ -72,7 +72,7 @@ Em **Estados salvos**, você pode selecionar o nome de um slot para substituí-l
 
 O save do jogo (SRAM) é armazenado enquanto você joga. **Jogo salvo** lista os saves recentes e marca o que está em uso. Selecione um anterior para reiniciar o jogo a partir dele. **Jogos salvos a manter** define quantos a lista guarda: 3, 5, 10 ou 20. Você também pode exportar ou importar um arquivo de save ali. PlayStation 2, PSP, GameCube, Wii e Nintendo 3DS não têm lista: eles gravam em um cartão compartilhado ou em pastas.
 
-Save states e SRAM ficam neste navegador. Cada save usa o SHA-1 da ROM como identidade; por isso a mesma ROM encontra seu save mesmo depois de renomear o arquivo. Um disco de PlayStation, Saturn ou GameCube também encontra seu save depois de compactar ou extrair, por exemplo de BIN para CHD ou de ISO para RVZ. [IDs de save do navegador](../../reference/formats.md#browser-save-ids) (em inglês) lista os formatos que compartilham um save.
+Save states e SRAM ficam neste navegador. Cada save usa o SHA-1 da ROM como identidade; por isso a mesma ROM encontra seu save mesmo depois de renomear o arquivo. Um disco de PlayStation, Saturn ou GameCube também encontra seu save depois de compactar ou extrair, por exemplo de BIN para CHD ou de ISO para RVZ. [IDs de save do navegador](../../reference/emulator-support.md#browser-save-ids) (em inglês) lista os formatos que compartilham um save.
 
 ## Exportar e restaurar saves
 

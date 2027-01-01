@@ -6,7 +6,7 @@ use std::{
 
 use super::*;
 use rom_weaver_core::paths_refer_to_same_file;
-use rom_weaver_core::{
+use rom_weaver_save::{
     SaveDetectionInput, SaveDocument, SaveEdit, SaveField, SaveFormatCandidate, SaveGameIdentity,
     SaveGameRegistry, SaveRecognition, SaveRecognitionOutcome, SaveRecognitionReason, SaveValue,
     candidate_save_formats,
@@ -122,7 +122,7 @@ impl CliApp {
             .and_then(|identity| registry.parse(&input, identity).ok());
         // Report the raw save, not the outer file, when the save is inside a
         // wrapper such as a GameShark SP export or a DeSmuME .dsv.
-        let container = rom_weaver_core::unwrap_save_container_for(
+        let container = rom_weaver_save::unwrap_save_container_for(
             &input.bytes,
             input
                 .selected_game
@@ -222,7 +222,7 @@ impl CliApp {
                 Some(json!({ SAVE_DETAILS_KEY: {
                     "recognition": recognition,
                     "document": document,
-                    "raw_offset": rom_weaver_core::save::unwrap_save_container_for(&input.bytes, input.selected_game.as_deref().or(Some(identity.id.as_str())))
+                    "raw_offset": rom_weaver_save::unwrap_save_container_for(&input.bytes, input.selected_game.as_deref().or(Some(identity.id.as_str())))
                         .map_or(0, |(container, _)| container.inner_offset()),
                     "raw_save": raw_save,
                 }})),
@@ -580,7 +580,7 @@ fn detect_for_edit(
         }
         // A Dreamcast VMU card with several games opens the first one listed.
         SaveRecognitionOutcome::Ambiguous { candidates }
-            if rom_weaver_core::save::is_vmu_image(&input.bytes) =>
+            if rom_weaver_save::is_vmu_image(&input.bytes) =>
         {
             let identity = candidates[0].identity.clone();
             Ok((recognition, identity))
@@ -616,7 +616,7 @@ fn unsupported_save_message(
                 .definitions()
                 .into_iter()
                 .find(|definition| {
-                    definition.identity.id == rom_weaver_core::save::split_game_selection(game).0
+                    definition.identity.id == rom_weaver_save::split_game_selection(game).0
                 })
                 .map_or_else(|| game.clone(), |definition| definition.identity.name);
             format!(
@@ -868,7 +868,7 @@ fn save_value_text(value: &SaveValue) -> String {
 /// The input's bytes, or the save in the layout an edit writes when the input's is only read.
 fn unchanged_save(input: &SaveDetectionInput, identity: &SaveGameIdentity) -> Result<Vec<u8>> {
     let selection = input.selected_game.as_deref().or(Some(&identity.id));
-    match rom_weaver_core::unwrap_save_container_for(&input.bytes, selection) {
+    match rom_weaver_save::unwrap_save_container_for(&input.bytes, selection) {
         Some((container, inner)) if container.output_extension().is_some() => {
             container.wrap(&inner)
         }
@@ -882,7 +882,7 @@ fn edited_extension(
     identity: &SaveGameIdentity,
 ) -> Option<&'static str> {
     let selection = input.selected_game.as_deref().or(Some(&identity.id));
-    rom_weaver_core::unwrap_save_container_for(&input.bytes, selection)?
+    rom_weaver_save::unwrap_save_container_for(&input.bytes, selection)?
         .0
         .output_extension()
 }

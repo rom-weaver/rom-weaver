@@ -75,6 +75,9 @@ The homepage and published tool pages have Markdown alternatives at `/index.md` 
 - [Create patches guide](https://rom-weaver.com/docs/create-rom-patches): Compare Original and Modified, create a patch, then test the downloaded artifact.
 - [Share multiple ROM patches as one weave](https://rom-weaver.com/docs/create-bundles): Build, download, test, and publish a patch-only weave in the browser's Apply workflow.
 - [Play and test ROMs guide](https://rom-weaver.com/docs/play-roms): Play a local ROM in the browser. Covers platform support, controls, settings, weaves, and MSU-1 audio packs.
+- [Play PS2 games online in your browser](https://rom-weaver.com/docs/play-ps2-games): Emulate PlayStation 2 ISO, BIN/CUE, and CHD discs in the browser with bundled OpenPS2BIOS and shared memory card saves.
+- [Play GameCube and Wii games online](https://rom-weaver.com/docs/play-gamecube-wii-games): Emulate GameCube and Wii (Beta) ISO, RVZ, GCM, and DOL files in the browser with on-demand streaming and bundled Dolphin system files.
+- [Play Nintendo 3DS ROMs online](https://rom-weaver.com/docs/play-3ds-roms): Emulate decrypted Nintendo 3DS `.3ds`, `.cci`, `.zcci`, `.cxi`, and `.3dsx` ROMs in the browser on the Azahar core.
 - [Save, load, and back up emulator saves](https://rom-weaver.com/docs/emulator-saves): Use save states and in-game saves, or load a save from another emulator. Export backups and sync with a WebDAV server.
 - [Play ROMs from a folder or your own server](https://rom-weaver.com/docs/play-from-folder-or-server): Play a ROM library from a local folder, WebDAV server, web folder, or S3 bucket. Covers the cross-origin (CORS) settings a server needs.
 - [Test a patched ROM in your browser](https://rom-weaver.com/docs/test-patched-roms): Open an Apply result in the browser emulator, or check that it boots after patching.
@@ -204,7 +207,8 @@ The homepage and published tool pages have Markdown alternatives at `/index.md` 
 - [BPS vs IPS, UPS, xdelta, PPF: ROM patch formats](https://rom-weaver.com/docs/patch-formats): Compare BPS vs IPS, UPS, xdelta, and PPF by checksum validation, size limits, disc layout, and compatible patchers.
 - [Compression formats guide](https://rom-weaver.com/docs/compression-formats): Pick format-specific compression such as CHD, RVZ, or Z3DS, plus ZIP and 7z. Learn when trimming beats compressing.
 - [Release provenance](https://rom-weaver.com/docs/release-provenance): What download verification proves and why the checks are shaped the way they are.
-- [Supported formats](https://rom-weaver.com/docs/supported-formats): Patch, container, codec, checksum, trim, header, and browser emulator support.
+- [Supported formats](https://rom-weaver.com/docs/supported-formats): Patch, container, codec, checksum, trim, and header support.
+- [Emulator support](https://rom-weaver.com/docs/emulator-support): All 26 browser emulator systems, 22 cores, file formats, bundled BIOS files, save rules, unsupported consoles, and 22 CLI testing cores.
 - [Cheat database](https://rom-weaver.com/docs/cheat-database): Supported systems, matching, delivery classes, offline behavior, and licensing.
 - [Save Editor support](https://rom-weaver.com/docs/game-save-support): Supported games, editable fields, recognition rules, and integrity checks.
 
