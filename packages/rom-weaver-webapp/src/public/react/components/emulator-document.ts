@@ -290,10 +290,12 @@ const SINGLE_THREADED_CORES: ReadonlySet<string> = new Set(["segaSaturn"]);
 /**
  * Core options applied by default for one core only. The yabause core emulates
  * a RAM expansion cartridge that some Saturn games need to boot and that a few
- * others run faster with, and it ships with none. A value the user saved in
- * the EmulatorJS settings menu still wins over these defaults.
+ * others run faster with, and it ships with none. The ppsspp core holds a PSP-1000's 32 MB of memory and no more.
+ * As a PSP-2000, it gives a homebrew program 64 MB, overwrites its own memory and can crash. A value the user saved
+ * in the EmulatorJS settings menu still wins over these defaults.
  */
 const CORE_DEFAULT_OPTIONS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  psp: { ppsspp_psp_model: "psp_1000" },
   segaSaturn: { yabause_addon_cartridge: "4M_ram" },
 };
 
@@ -1592,39 +1594,6 @@ const createPspMemoryStickScript = () => `
       })();`;
 
 /**
- * The ppsspp core stops with "memory access out of bounds" when its canvas is smaller than the console's 480x272
- * picture. A narrow window and the hidden boot check are smaller. RetroArch takes the canvas size from a
- * ResizeObserver, so this reports a larger one in the same shape. The browser scales the picture down.
- */
-const PSP_CANVAS_SIZE = `
-      (() => {
-        const enlarge = (entry) => {
-          if (entry.target.nodeName !== 'CANVAS') return entry;
-          const box = entry.devicePixelContentBoxSize?.[0];
-          const width = box ? box.inlineSize : entry.contentRect.width * window.devicePixelRatio;
-          const height = box ? box.blockSize : entry.contentRect.height * window.devicePixelRatio;
-          const scale = Math.max(480 / width, 272 / height);
-          if (!(scale > 1 && Number.isFinite(scale))) return entry;
-          const size = { inlineSize: Math.ceil(width * scale), blockSize: Math.ceil(height * scale) };
-          return { target: entry.target, contentRect: entry.contentRect, devicePixelContentBoxSize: [size] };
-        };
-        const Observer = window.ResizeObserver;
-        window.ResizeObserver = class extends Observer {
-          constructor(callback) {
-            super((entries, observer) => callback(entries.map(enlarge), observer));
-          }
-        };
-      })();`;
-
-const pspPlayerScripts = ({ headless }: EmulatorDocumentOptions) => `
-    <script>${PSP_CANVAS_SIZE}</script>${
-      headless
-        ? ""
-        : `
-    <script>${createPspMemoryStickScript()}</script>`
-    }`;
-
-/**
  * Limit EmulatorJS to shipped cores, because saving another core stops the game from starting. Its constructor can
  * already download a core, so the loader imports a wrapper that patches the class first.
  *
@@ -1711,7 +1680,12 @@ const playerBridgeScripts = (dataUrl: string, gameName: string, core: string, op
     }
     <script>${TOLERATE_WAKE_LOCK_DENIAL}</script>${core === "dolphin" ? dolphinPlayerScripts(gameName, options) : ""}${
       core === "3ds" ? n3dsPlayerScripts(options) : ""
-    }${core === "psp" ? pspPlayerScripts(options) : ""}${
+    }${
+      core === "psp" && !options.headless
+        ? `
+    <script>${createPspMemoryStickScript()}</script>`
+        : ""
+    }${
       options.headless
         ? ""
         : `
