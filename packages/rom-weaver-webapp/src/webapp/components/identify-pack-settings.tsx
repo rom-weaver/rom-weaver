@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import type { IdentifyPackGroupState } from "../../platform/browser/identify-packs.ts";
 import { useUiLocalizer } from "../../public/react/settings-context.tsx";
-import { settingsGroupId } from "../settings/settings-state.ts";
 
 /**
  * Optional ROM databases are opt-in. An unticked group is never downloaded in
@@ -50,25 +49,27 @@ const IdentifyPackSettings = () => {
     }
   };
   return (
-    <div className="setgroup" id={settingsGroupId("ROM databases")}>
-      <div className="gtitle">{localizer.message("ui.settings.identifyPacks")}</div>
-      <p className="identify-pack-note">{localizer.message("ui.settings.identifyPacksNote")}</p>
-      <div className="setchecks">
-        {groups.map((group) => (
-          <label className="popt opt identify-pack-opt" key={group.id}>
-            <input
-              checked={group.wanted}
-              disabled={busy[group.id] === true}
-              onChange={(event) => void toggle(group, event.currentTarget.checked)}
-              type="checkbox"
-            />
-            <span className="identify-pack-label">{group.label}</span>
-            <span className="identify-pack-size">{localizer.formatBytes(group.sizeBytes)}</span>
-          </label>
-        ))}
+    <section className="status-group">
+      <h3 className="dlg-section-title">{localizer.message("ui.settings.identifyPacks")}</h3>
+      <div className="settings-panel">
+        <p className="identify-pack-note">{localizer.message("ui.settings.identifyPacksNote")}</p>
+        <div className="setchecks">
+          {groups.map((group) => (
+            <label className="popt opt identify-pack-opt" key={group.id}>
+              <input
+                checked={group.wanted}
+                disabled={busy[group.id] === true}
+                onChange={(event) => void toggle(group, event.currentTarget.checked)}
+                type="checkbox"
+              />
+              <span className="identify-pack-label">{group.label}</span>
+              <span className="identify-pack-size">{localizer.formatBytes(group.sizeBytes)}</span>
+            </label>
+          ))}
+        </div>
+        {error ? <span className="validation bad">{error}</span> : null}
       </div>
-      {error ? <span className="validation bad">{error}</span> : null}
-    </div>
+    </section>
   );
 };
 

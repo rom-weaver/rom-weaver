@@ -809,6 +809,10 @@
   max-inline-size: 720px;
   margin-inline: auto;
 }
+/* In a plate the switches line up with its title and its other rows. */
+.rw-app .status-group > .settings-panel {
+  max-inline-size: none;
+}
 /* Deep link landing cue: the focus ring says where, this says "here". */
 .rw-app .field-flash {
   border-radius: var(--r-s);

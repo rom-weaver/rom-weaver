@@ -1657,9 +1657,7 @@ const OfflinePanel = ({
         />
       ) : null}
     </StatusRows>
-    <div className="settings-panel">
-      <IdentifyPackSettings />
-    </div>
+    <IdentifyPackSettings />
     {isReactWebappDevelopmentMode() && onPreviewStateChange ? (
       <OfflinePreviewControl onChange={onPreviewStateChange} previewState={previewState} />
     ) : null}
