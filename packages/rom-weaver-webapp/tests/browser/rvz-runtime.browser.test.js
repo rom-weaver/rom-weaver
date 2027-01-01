@@ -81,16 +81,16 @@ test("rom-weaver runtime extracts an RVZ staged through browser OPFS", async () 
         [checksumResult.error?.message, checksumResult.error?.stack].filter(Boolean).join("\n"),
     ).toBe(true);
     const extractResult = await browserRuntime.compression.extract?.({
-      entries: ["game.iso"],
+      descendSinglePayload: true,
+      entries: [],
       format: "rvz",
       options: {
         threads: 8,
       },
-      outputName: "game.iso",
       source,
     });
     extractOutput = extractResult?.output || null;
-    expect(extractOutput?.fileName).toBe("game.iso");
+    expect(extractOutput?.fileName).toBe(`game-${runId}.iso`);
     expect(extractOutput?.size).toBeGreaterThan(0);
     expect(extractOutput?.path).toMatch(/^\/work\/operations\/[^/]+\/[^/]+\.iso$/);
     const outputScopePath = extractOutput?.path.replace(/\/[^/]+$/, "") || "";
@@ -120,12 +120,12 @@ test.each([32768, 65536, 1048576])(
     let roundtripOutput = null;
     try {
       const extractResult = await browserRuntime.compression.extract?.({
-        entries: ["game.iso"],
+        descendSinglePayload: true,
+        entries: [],
         format: "rvz",
         options: {
           threads: 1,
         },
-        outputName: "game.iso",
         source,
       });
       extractedOutput = extractResult?.output || null;
@@ -155,10 +155,10 @@ test.each([32768, 65536, 1048576])(
       const compressed = await (await browserRuntime.publicOutput.getBlob(createdOutput)).arrayBuffer();
       expect(new DataView(compressed).getUint32(84, false)).toBe(blockSize);
       const roundtrip = await browserRuntime.compression.extract?.({
-        entries: ["roundtrip.iso"],
+        descendSinglePayload: true,
+        entries: [],
         format: "rvz",
         options: { threads: 1 },
-        outputName: "roundtrip.iso",
         source: createdOutput,
       });
       roundtripOutput = roundtrip?.output || null;

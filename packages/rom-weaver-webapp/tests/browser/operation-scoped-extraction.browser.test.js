@@ -134,10 +134,10 @@ test("Z3DS extraction owns and removes its operation scope", async () => {
   let output = null;
   try {
     const result = await extract({
-      entries: ["game.cci"],
+      descendSinglePayload: true,
+      entries: [],
       format: "z3ds",
       options: { threads: 1 },
-      outputName: "game.cci",
       source: await createZcciFixtureFile(),
     });
     output = result.output;
